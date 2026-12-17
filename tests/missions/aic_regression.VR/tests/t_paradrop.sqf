@@ -41,7 +41,7 @@ private _alive = { alive _x } count _u;
 private _spread = 0;
 { private _a = _x; { _spread = _spread max (_a distance2D _x); } forEach _u; } forEach _u;
 [_id, _spread < 500, format ["stick landed within %1 m", round _spread]] call AIC_T_check;
-[_id, ((_u select 1) getVariable ["dummy", 0]) == 0 && { ({ _x == "FirstAidKit" } count backpackItems (_u select 1)) == 2 }, "backpack contents kept"] call AIC_T_check;
+[_id, ({ _x == "FirstAidKit" } count backpackItems (_u select 1)) == 2, "backpack contents kept"] call AIC_T_check;
 sleep 14;
 private _left = (nearestObjects [getPosATL (_u select 0), ["ParachuteBase"], 600]) select { (crew _x) isEqualTo [] };
 [_id, _left isEqualTo [], format ["empty parachutes cleaned up (%1 left)", count _left]] call AIC_T_check;

@@ -6,7 +6,7 @@
         actually know (no omniscience).
 
         Algorithm (one engine target query per observer):
-          - collect the leaders of all commanded groups once ([pos, group, leader]);
+          - collect the leaders of all commanded groups once ([group, leader]);
           - every observer leader lists what it knows within AIC_INTEL_RANGE
             (nearTargets: perceived position, perceived side, position
             error, the object). A leader on a headless client cannot be
@@ -16,8 +16,9 @@
             recognised it as a hostile side, and the group it belongs to
             (its own group, or its commander's for a vehicle) is a contact;
           - perceived position = the observer's with the smallest position
-            error (z forced to 0, ATL), lastSeen = that observer's
-            targetKnowledge last-seen time;
+            error (z forced to 0, ATL; "err" preserved on the contact
+            record), lastSeen = newest targetKnowledge last-seen time across
+            all observers;
           - detected groups get a fresh contact record (type / power via
             AIC_fnc_classifyGroup / AIC_fnc_groupPower, counting only the
             members and vehicles some observer knows: record "known", the
@@ -66,8 +67,7 @@ private _hcKnown = [] call AIC_fnc_hcKnown;
 
 // ------------------------------------------------------------ own observers
 private _observers = ((_cmd getOrDefault ["groups", []]) select { !isNull _x && { alive leader _x } }) apply {
-    private _ldr = leader _x;
-    [getPosATL _ldr, _x, _ldr]
+    [_x, leader _x]
 };
 
 // ------------------------------------------------------------ previous contacts by group hash
@@ -100,18 +100,23 @@ if (_groupData isEqualType createHashMap) then {
 // one target query per observer leader: every target it knows about with the
 // perceived position, perceived side and position error, in one engine call
 if (_observers isNotEqualTo []) then {
-    private _best = createHashMap; // hashValue enemy group -> [error, pos, observer leader, probe, group, lastSeen (remote) or -1]
+    private _best = createHashMap; // hashValue enemy group -> [minErr, bestPos, group, maxSeen]
     private _observed = createHashMap; // hashValue enemy group -> objects of it some observer knows
     {
-        _x params ["", "_ownGroup", "_ownLeader"];
-        private _job = _reconJobs getOrDefault [hashValue _ownGroup, [createHashMap, createHashMap, -1]];
-        private _reconKeys = _job select 1;
-        private _reconStart = _job select 2;
-        private _isRecon = (hashValue _ownGroup) in _reconJobs;
+        _x params ["_ownGroup", "_ownLeader"];
+        private _ownKey = hashValue _ownGroup;
+        private _isRecon = _ownKey in _reconJobs;
+        private _reconKeys = 0;
+        private _reconStart = -1;
+        if (_isRecon) then {
+            private _job = _reconJobs get _ownKey;
+            _reconKeys = _job select 1;
+            _reconStart = _job select 2;
+        };
         private _local = local _ownLeader;
         // remote rows carry the last-seen time as a 7th element
         private _rows = if (_local) then { _ownLeader nearTargets AIC_INTEL_RANGE } else {
-            (_hcKnown getOrDefault [hashValue _ownGroup, [[]]]) select 0
+            (_hcKnown getOrDefault [_ownKey, [[]]]) select 0
         };
         {
             _x params ["_tPos", "", "_tSide", "", "_obj", "_err", ["_rSeen", -1]];
@@ -125,55 +130,64 @@ if (_observers isNotEqualTo []) then {
             private _eg = if (_obj isKindOf "CAManBase") then { group _obj } else { group (effectiveCommander _obj) };
             if (isNull _eg) then { continue };
             private _key = hashValue _eg;
+            if !(_err isEqualType 0) then { _err = 1e6; };
+            // [knownByGroup, knownByUnit, lastSeen, lastThreat, side, errorMargin, position]
+            private _seenAt = if (_local) then {
+                private _tk = _ownLeader targetKnowledge _obj;
+                if (count _tk >= 3 && { (_tk select 2) isEqualType 0 }) then { _tk select 2 } else { -1 }
+            } else {
+                if (_rSeen isEqualType 0) then { _rSeen } else { -1 }
+            };
             // a scout confirms only what it saw itself on this job, lately
             // (not knowledge its group had before it set out)
-            if (_isRecon) then {
-                private _seenAt = if (_local) then {
-                    private _tk = _ownLeader targetKnowledge _obj;
-                    if (count _tk >= 3) then { _tk select 2 } else { -1 }
-                } else { _rSeen };
-                if (_seenAt isEqualType 0 && { _seenAt > _reconStart } && { (_now - _seenAt) <= AIC_EST_FRESH }) then {
-                    _reconKeys set [_key, true];
-                };
+            if (_isRecon && { _seenAt > _reconStart } && { (_now - _seenAt) <= AIC_EST_FRESH }) then {
+                _reconKeys set [_key, true];
             };
             private _objs = _observed getOrDefault [_key, []];
             _objs pushBackUnique _obj;
             _observed set [_key, _objs];
             private _cur = _best getOrDefault [_key, []];
-            if (_cur isEqualTo [] || { _err < (_cur select 0) }) then {
-                _best set [_key, [_err, [_tPos select 0, _tPos select 1, 0], _ownLeader, _obj, _eg, [-1, _rSeen] select !_local]];
+            if (_cur isEqualTo []) then {
+                _best set [_key, [_err, [_tPos select 0, _tPos select 1, 0], _eg, _seenAt]];
+            } else {
+                if (_err < (_cur select 0)) then {
+                    _cur set [0, _err];
+                    _cur set [1, [_tPos select 0, _tPos select 1, 0]];
+                };
+                if (_seenAt > (_cur select 3)) then {
+                    _cur set [3, _seenAt];
+                };
             };
         } forEach _rows;
     } forEach _observers;
 
     {
-        _y params ["_err", "_bestPos", "_ownLeader", "_probe", "_eg", "_rSeen"];
+        _y params ["_err", "_bestPos", "_eg", "_lastSeen"];
         // a misread side is no contact
         private _eSide = side _eg;
         if (!(_eSide in [west, east, independent, civilian]) || { _eSide == _side } || { (_side getFriend _eSide) >= AIC_HOSTILE_FRIEND }) then { continue };
         private _alive = (units _eg) select { alive _x };
         if (_alive isEqualTo []) then { continue };
 
-        // [knownByGroup, knownByUnit, lastSeen, lastThreat, side, errorMargin, position]
-        private _lastSeen = _rSeen;
-        if (local _ownLeader) then {
-            private _tk = _ownLeader targetKnowledge _probe;
-            if (count _tk >= 7) then {
-                private _seenAt = _tk select 2;
-                if (_seenAt isEqualType 0) then { _lastSeen = _seenAt; };
-            };
-        };
-        // reported-only targets may have no valid sighting time
-        if (_lastSeen <= 0) then { _lastSeen = _now; };
         if ((_bestPos select 0) == 0 && { (_bestPos select 1) == 0 }) then {
             private _ePos = getPosATL (_alive select 0);
             _bestPos = [_ePos select 0, _ePos select 1, 0];
         };
 
-        private _known = (_observed get _x) select { alive _x };
+        private _known = (_observed getOrDefault [_x, []]) select { alive _x };
         private _rec = _previous getOrDefault [_x, createHashMap];
+        private _prevSeen = _rec getOrDefault ["lastSeen", -1];
+        if !(_prevSeen isEqualType 0) then { _prevSeen = -1; };
+        if (_lastSeen <= 0) then {
+            // reported-only targets with no direct sighting keep their real
+            // timestamp if known, otherwise fall back to now
+            _lastSeen = if (_prevSeen > 0) then { _prevSeen } else { _now };
+        } else {
+            _lastSeen = _lastSeen max _prevSeen;
+        };
         _rec set ["group", _eg];
         _rec set ["pos", _bestPos];
+        _rec set ["err", _err];
         _rec set ["known", _known];
         // at least one man: a contact is never nothing (also when the members
         // seen are dead and the rest was never seen: [] would mean "all")
@@ -184,7 +198,7 @@ if (_observers isNotEqualTo []) then {
             _rec set ["type", [_eg, _known] call AIC_fnc_classifyGroup];
             _rec set ["power", ([_eg, _known] call AIC_fnc_groupPower) max 1];
         };
-        _rec set ["lastSeen", _lastSeen max (_rec getOrDefault ["lastSeen", -1])];
+        _rec set ["lastSeen", _lastSeen];
         _contacts pushBack _rec;
         _seen set [_x, true];
     } forEach _best;

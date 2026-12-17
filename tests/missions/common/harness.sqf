@@ -50,12 +50,28 @@ AIC_T_cmd = {
 
 AIC_T_cleanup = {
     { [_x] call AIC_fnc_removeCommander; } forEach [west, east, independent];
-    { { if (!isNull objectParent _x) then { deleteVehicle objectParent _x }; deleteVehicle _x; } forEach units _x; deleteGroup _x; }
-        forEach (allGroups select { side _x != civilian });
+    {
+        { if (!isNull objectParent _x) then { deleteVehicle objectParent _x }; deleteVehicle _x; } forEach units _x;
+        if (!isNil "AIC_fnc_deleteGroup") then {
+            [_x] call AIC_fnc_deleteGroup;
+        } else {
+            if (local _x) then { deleteGroup _x; } else { _x remoteExecCall ["deleteGroup", groupOwner _x]; };
+        };
+    } forEach (allGroups select { side _x != civilian });
     { deleteVehicle _x; } forEach (vehicles select { !(_x isKindOf "Logic") });
     { if ((toLowerANSI _x) find "aic_" == 0) then { deleteMarker _x; }; } forEach allMapMarkers;
     // what AIC_fnc_fortifyCycle built
     { deleteVehicle _x; } forEach ((allMissionObjects "All") select { (_x getVariable ["AIC_fortSide", sideUnknown]) isNotEqualTo sideUnknown });
+    if (!isNil "AIC_ns" && { AIC_ns isEqualType createHashMap }) then {
+        AIC_ns set ["debug", false];
+        AIC_ns set ["profile", false];
+    };
+    AIC_T_sbfShots = nil;
+    AIC_T_hotFired = nil;
+    if (!isNil "AIC_T_savedDate") then {
+        setDate AIC_T_savedDate;
+        AIC_T_savedDate = nil;
+    };
     sleep 1;
 };
 
@@ -85,7 +101,12 @@ AIC_T_run = { params ["_tests"]; [_tests] spawn {
     };
     // AIC_T_ONLY (runner ONLY=<text>): only the test files whose name has it
     private _only = missionNamespace getVariable ["AIC_T_ONLY", ""];
-    if (_only isNotEqualTo "") then { _tests = _tests select { (_x find _only) >= 0 }; };
+    if (_only isNotEqualTo "") then {
+        _tests = _tests select { (_x find _only) >= 0 };
+        if (_tests isEqualTo []) then {
+            diag_log text format ["AIC_TEST|ONLY|SKIP|AIC_T_ONLY='%1' matched 0 test files in %2", _only, worldName];
+        };
+    };
     {
         private _file = _x;
         diag_log text format ["AIC_TEST|RUN|%1", _file];

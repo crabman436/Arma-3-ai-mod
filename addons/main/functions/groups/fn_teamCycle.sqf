@@ -59,13 +59,17 @@ private _fnc_free = {
     params ["_r"];
     private _grp = _r get "group";
     private _engaged = _r getOrDefault ["lastEngaged", -1e6];
+    private _recover = _r getOrDefault ["recover", createHashMap];
+    private _brokenUntil = _r getOrDefault ["brokenUntil", -1];
     // (a group emptied by a merge, perhaps still listing its men while the
     // join travels to a headless client)
     !((_r getOrDefault ["merged", false]) isEqualTo true)
     && {!((_r getOrDefault ["staged", false]) isEqualTo true)}
     && {!((hashValue _grp) in _assaultGroups)}
     && {(_r getOrDefault ["type", ""]) isEqualTo "INF"}
-    && {!((_r getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED", "RETREAT"])}
+    && {!((_r getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED", "RETREAT", "RTB", "SUPPLY", "SUPPORT"])}
+    && {!(_recover isEqualType createHashMap && {count _recover > 0})}
+    && {!(_brokenUntil isEqualType 0 && {_brokenUntil > time})}
     && {!(_grp getVariable ["AIC_exclude", false])}
     && {!(_grp getVariable ["AIC_noSplit", false])}
     && {!dynamicSimulationEnabled _grp}
@@ -105,6 +109,9 @@ private _records = (values _groupData) select {
 };
 
 private _merges = 0;
+// groups touched by an async joinSilent this cycle (teams or remnants) must not
+// be merged again in remnants while HC unit counts are stale
+private _used = [];
 
 // ------------------------------------------------------------ teams
 private _teams = createHashMap;
@@ -160,6 +167,8 @@ private _teams = createHashMap;
                 && {(groupOwner (_rec get "group")) isEqualTo (groupOwner _leadGrp)}
             ) then {
                 [_rec, _lead] call _fnc_merge;
+                _used pushBackUnique (_rec get "group");
+                _used pushBackUnique _leadGrp;
                 _joined = _joined + 1;
             };
         } forEach _list;
@@ -176,7 +185,6 @@ private _teams = createHashMap;
 } forEach _teams;
 
 // ------------------------------------------------------------ remnants
-private _used = [];
 {
     private _rec = _x;
     private _grp = _rec get "group";
@@ -189,14 +197,21 @@ private _used = [];
         || {!([_rec] call _fnc_free)}
     ) then {continue};
 
+    private _rTask = _rec getOrDefault ["task", "IDLE"];
+    private _rObj = _rec getOrDefault ["objective", ""];
     private _best = createHashMap;
     private _bestDist = AIC_REMNANT_JOIN_RADIUS;
     {
         private _other = _x;
         private _oGrp = _other get "group";
+        private _oTask = _other getOrDefault ["task", "IDLE"];
+        private _oObj = _other getOrDefault ["objective", ""];
+        private _compat = (_rTask isEqualTo _oTask && {_rObj isEqualTo _oObj})
+            || {_rTask isEqualTo "IDLE" && {_oTask in ["DEFEND", "PATROL"]} && {_rObj in ["", _oObj]}};
         private _d = (leader _oGrp) distance2D (leader _grp);
         if (
             _oGrp isNotEqualTo _grp
+            && {_compat}
             && {_d < _bestDist}
             && {!(_oGrp in _used)}
             && {(([_other] call _fnc_size) + _size) <= AIC_SQUAD_MAX_SIZE}

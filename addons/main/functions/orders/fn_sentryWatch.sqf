@@ -78,14 +78,23 @@ if (([_cmd, "replanOnContact"] call AIC_fnc_getSetting) isEqualTo true) then {
     [_cmd, format ["alarm at %1", _id]] call AIC_fnc_requestReplan;
 };
 
-// the whole place wakes and learns of it
+// only groups at the place (DEFEND / PATROL / IDLE nearby) wake and learn of it
+private _objPos = _obj getOrDefault ["pos", []];
+private _objR = _obj getOrDefault ["radius", 300];
+if (!(_objR isEqualType 0) || {_objR <= 0}) then {_objR = 300};
+private _nearR = (_objR * 1.5) max (_objR + 300);
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 private _told = 0;
 {
     private _r = _y;
-    if (_r isEqualType createHashMap && {(_r getOrDefault ["home", ""]) isEqualTo _id || {(_r getOrDefault ["objective", ""]) isEqualTo _id}}) then {
+    if (
+        _r isEqualType createHashMap
+        && {(_r getOrDefault ["home", ""]) isEqualTo _id || {(_r getOrDefault ["objective", ""]) isEqualTo _id}}
+        && {(_r getOrDefault ["task", ""]) in ["DEFEND", "PATROL", "IDLE"]}
+    ) then {
         private _g = _r getOrDefault ["group", grpNull];
-        if (!isNull _g) then {
+        private _ldr = leader _g;
+        if (!isNull _g && {!isNull _ldr} && {alive _ldr} && {count _objPos < 2 || {(_ldr distance2D _objPos) <= _nearR}}) then {
             [_cmd, _g, false] call AIC_fnc_setGroupSim;
             [_g, "reveal", [_spotted, 2.5]] call AIC_fnc_do;
             _told = _told + 1;

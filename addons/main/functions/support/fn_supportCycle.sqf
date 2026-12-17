@@ -50,7 +50,8 @@
         alone.
 
         Jev advice (commander "advice", AIC_fnc_jevAdvisor; "jevWeight" 0
-        = off): prep_fires p > AIC_ADVICE_YES while the main effort's
+        = off): prep_fires p > AIC_ADVICE_YES with confidence >=
+        AIC_ADVICE_SURE while the main effort's
         assault (or, without a main effort, the one staging assault) is in
         state "STAGE" puts that objective first for the artillery only
         (the commander's "prepTarget" and the CAS order are left as they
@@ -95,7 +96,9 @@ if ((([_cmd, "jevWeight"] call AIC_fnc_getSetting) max 0) > 0 && { count _advice
     if !(_rec isEqualType createHashMap) then { _rec = createHashMap; };
     private _p = _rec getOrDefault ["value", 0];
     if !(_p isEqualType 0) then { _p = 0; };
-    if (_p > AIC_ADVICE_YES) then {
+    private _conf = _rec getOrDefault ["confidence", 0];
+    if !(_conf isEqualType 0) then { _conf = 0; };
+    if (_p > AIC_ADVICE_YES && { _conf >= AIC_ADVICE_SURE }) then {
         private _assaults = _cmd getOrDefault ["assaults", createHashMap];
         if !(_assaults isEqualType createHashMap) then { _assaults = createHashMap; };
         private _mainEffort = (_advice getOrDefault ["main_effort", createHashMap]) getOrDefault ["value", ""];
@@ -141,14 +144,18 @@ if (!_heliWeather) then {
     } forEach _groups;
 };
 
-// (smoke asked for by an assault, or an assault going in at night, needs no
-// known threat)
+// (smoke asked for by an assault, preparatory fire, or an assault going in
+// at night, needs no known threat)
 private _assaultsAll = _cmd getOrDefault ["assaults", createHashMap];
 if !(_assaultsAll isEqualType createHashMap) then { _assaultsAll = createHashMap; };
 private _anyGo = ((values _assaultsAll) findIf { _x isEqualType createHashMap && { (_x getOrDefault ["state", ""]) isEqualTo "GO" } }) >= 0;
 private _smokeReqs = _cmd getOrDefault ["smokeRequests", []];
 if !(_smokeReqs isEqualType []) then { _smokeReqs = []; };
-if (_threats isEqualTo [] && { count _prepPos < 2 } && { _smokeReqs isEqualTo [] } && { !_anyGo }) exitWith { [false, false] };
+private _prep = _cmd getOrDefault ["prepTarget", []];
+private _hasPrepTarget = _prep isEqualType [] && { count _prep >= 2 }
+    && { (_prep select 0) isEqualType [] } && { count (_prep select 0) >= 2 }
+    && { (_prep select 1) isEqualType 0 } && { (_now - (_prep select 1)) <= AIC_PREP_FIRE_TIME };
+if (_threats isEqualTo [] && { count _prepPos < 2 } && { !_hasPrepTarget } && { _smokeReqs isEqualTo [] } && { !_anyGo }) exitWith { [false, false] };
 
 // newest sighting inside a cluster
 private _fnc_freshness = {
@@ -175,10 +182,13 @@ private _fnc_groupsOfType = {
 
 // an assault just started (AIC_fnc_assaultCycle, "prepTarget"): the clusters
 // on its objective come first for AIC_PREP_FIRE_TIME seconds
-private _prep = _cmd getOrDefault ["prepTarget", []];
 private _fnc_prepFirst = {
     params ["_list", ["_p", _prep]];
-    if (count _p < 2 || { (_now - (_p select 1)) > AIC_PREP_FIRE_TIME }) exitWith { _list };
+    if (
+        !(_p isEqualType []) || { count _p < 2 }
+        || { !((_p select 0) isEqualType []) } || { count (_p select 0) < 2 }
+        || { !((_p select 1) isEqualType 0) } || { (_now - (_p select 1)) > AIC_PREP_FIRE_TIME }
+    ) exitWith { _list };
     private _pPos = _p select 0;
     (_list select { ((_x get "pos") distance2D _pPos) < 600 }) + (_list select { ((_x get "pos") distance2D _pPos) >= 600 })
 };
@@ -204,19 +214,36 @@ if ((([_cmd, "useArtillery"] call AIC_fnc_getSetting) isEqualTo true) && { _useS
     private _artyGroups = [["ARTY"]] call _fnc_groupsOfType;
     if (_artyGroups isEqualTo []) exitWith {};
     private _sideS = _cmd getOrDefault ["side", sideUnknown];
-    // the first battery with a gun that can fire this kind at the point
+    // the nearest battery with a free gun that can fire this kind at the point
     private _fnc_battery = {
         params ["_kind", "_target"];
         private _found = grpNull;
+        private _bestDist = 1e9;
         {
             private _grp = _x;
-            private _ok = (units _grp) findIf {
+            private _checked = [];
+            private _grpDist = 1e9;
+            {
                 private _veh = objectParent _x;
-                !isNull _veh && { alive _veh } && { getNumber (configOf _veh >> "artilleryScanner") == 1 }
-                && { alive gunner _veh } && { canFire _veh }
-                && { ((getArtilleryAmmo [_veh]) findIf { ([_x, _kind] call AIC_fnc_artilleryMagScore) >= 0 && { _target inRangeOfArtillery [[_veh], _x] } }) >= 0 }
+                if (
+                    !isNull _veh
+                    && { alive _veh }
+                    && { !(_veh in _checked) }
+                    && { (_veh getVariable ["AIC_gunBusy", -1]) < time }
+                    && { getNumber (configOf _veh >> "artilleryScanner") == 1 }
+                    && { alive gunner _veh }
+                    && { canFire _veh }
+                ) then {
+                    _checked pushBack _veh;
+                    if (((getArtilleryAmmo [_veh]) findIf { ([_x, _kind] call AIC_fnc_artilleryMagScore) >= 0 && { _target inRangeOfArtillery [[_veh], _x] } }) >= 0) then {
+                        _grpDist = _grpDist min (_veh distance2D _target);
+                    };
+                };
+            } forEach (units _grp);
+            if (_grpDist < _bestDist) then {
+                _bestDist = _grpDist;
+                _found = _grp;
             };
-            if (_ok >= 0) exitWith { _found = _grp; };
         } forEach _artyGroups;
         _found
     };
@@ -261,7 +288,7 @@ if ((([_cmd, "useArtillery"] call AIC_fnc_getSetting) isEqualTo true) && { _useS
     };
 
     // --- illumination
-    if (_useIllum && { sunOrMoon < AIC_NIGHT_SUN }) then {
+    if (_useIllum && { ([] call AIC_fnc_timeToNight) == 0 }) then {
         // more than half the men on foot have no night vision
         private _fnc_needsLight = {
             params ["_grps"];
@@ -358,7 +385,7 @@ if (_useArty && { (_now - (_cmd getOrDefault ["lastArtyTime", -1e6])) >= _artyCo
     // rounds (the danger-close check still applies)
     private _prepAt = [];
     if (count _prepPos >= 2) then { _prepAt = _prepPos; } else {
-        if (count _prep >= 2 && { (_now - (_prep select 1)) <= AIC_PREP_FIRE_TIME }) then { _prepAt = _prep select 0; };
+        if (_hasPrepTarget) then { _prepAt = _prep select 0; };
     };
     if (count _prepAt >= 2 && { (_artyTargets findIf { ((_x get "pos") distance2D _prepAt) < 600 }) < 0 }) then {
         _artyTargets = [createHashMapFromArray [["pos", +_prepAt], ["power", 2], ["count", 0], ["contacts", []]]] + _artyTargets;
@@ -375,6 +402,7 @@ if (_useArty && { (_now - (_cmd getOrDefault ["lastArtyTime", -1e6])) >= _artyCo
             if (!isNull _veh
                 && { alive _veh }
                 && { !(_veh in (_guns apply { _x select 0 })) }
+                && { (_veh getVariable ["AIC_gunBusy", -1]) < time }
                 && { getNumber (configOf _veh >> "artilleryScanner") == 1 }
                 && { alive gunner _veh }
                 && { canFire _veh }
@@ -468,9 +496,13 @@ if (_useAir && {_flyWeather}) then {
         if (isNull _veh || { !alive _veh } || { !canMove _veh } || { fuel _veh < 0.25 }) then { continue };
         if (!_heliWeather && { _veh isKindOf "Helicopter" }) then { continue };
         // a plane due for its turnaround is kept for AIC_fnc_rearmCycle (runs
-        // after this; same tests) while a held airfield can take it: a new
-        // sortie would reset its waypoints and postpone it again
-        if (_done && { _veh isKindOf "Plane" }
+        // after this; same tests) while a held airfield can take it and it is
+        // not waiting on a rearmGaveUp cooldown: a new sortie would reset its
+        // waypoints and postpone it again
+        private _rearmGaveUp = _rec getOrDefault ["rearmGaveUp", -1e6];
+        private _rearmRetryReady = !(_rearmGaveUp isEqualType 0) || { (_now - _rearmGaveUp) >= AIC_REARM_RETRY };
+        if (_free && { _veh isKindOf "Plane" }
+            && { _rearmRetryReady }
             && { (fuel _veh) < AIC_PLANE_RTB_FUEL || { (damage _veh) > 0.3 } }
             && { ([_cmd, getPosATL _veh] call AIC_fnc_heldAirfield) isNotEqualTo [] }) then { continue };
 
@@ -503,18 +535,24 @@ if (_useAir && {_flyWeather}) then {
         // danger close: friendly units within the cluster's spread plus the margin
         private _spread = 0;
         { _spread = _spread max (((_x getOrDefault ["pos", _cPos]) distance2D _cPos)); } forEach _contacts;
-        private _close = ([_cPos select 0, _cPos select 1, 0] nearEntities [["CAManBase", "LandVehicle", "Ship", "StaticWeapon"], AIC_CAS_DANGER_CLOSE + _spread]) findIf {
+        private _close = ([_cPos select 0, _cPos select 1, 0] nearEntities [["CAManBase", "LandVehicle", "Ship", "StaticWeapon", "Air"], AIC_CAS_DANGER_CLOSE + _spread]) findIf {
             if (_x isKindOf "CAManBase") then {
                 alive _x && { [side group _x] call _fnc_friendly }
             } else {
-                ((crew _x) findIf { alive _x && { [side group _x] call _fnc_friendly } }) >= 0
+                !(_x isKindOf "Air" && { ((getPosATL _x) select 2) > 50 })
+                && { ((crew _x) findIf { alive _x && { [side group _x] call _fnc_friendly } }) >= 0 }
             }
         };
         if (_close >= 0) then { continue };
         private _airDefence = 0;
         private _armour = 0;
         {
-            _airDefence = _airDefence max ([_x getOrDefault ["group", grpNull]] call AIC_fnc_airDefence);
+            private _cGrp = _x getOrDefault ["group", grpNull];
+            private _cKnown = _x getOrDefault ["known", []];
+            if !(_cKnown isEqualType []) then { _cKnown = []; };
+            if (!("known" in _x) || { _cKnown isNotEqualTo [] }) then {
+                _airDefence = _airDefence max ([_cGrp, _cKnown] call AIC_fnc_airDefence);
+            };
             if ((_x getOrDefault ["type", ""]) in ["ARMOR", "MECH"]) then { _armour = _armour + 1; };
         } forEach _contacts;
         // nobody flies into an anti-air vehicle

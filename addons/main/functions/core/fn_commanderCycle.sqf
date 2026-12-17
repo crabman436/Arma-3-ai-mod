@@ -4,15 +4,18 @@
     Description:
         One full think step of a commander, in contract order:
         register groups, hand ground groups to headless clients
-        (AIC_fnc_hcBalance), update groups, gather intel, cluster threats,
-        update objectives, determine stance, score objectives, Jev advice
-        (AIC_fnc_jevAdvisor, before the stance), garrison
-        homes (AIC_fnc_garrisonCycle homes only), allocate forces and queue
-        the plan's orders (AIC_fnc_queueOrder: they reach the groups after
-        the "orderDelay"; due orders go out through AIC_fnc_drainOrders at
-        the start of the cycle and right after the plan), garrison distribution, transports, airlifts (AIC_fnc_airliftCycle), supply trucks,
-        monitor orders, assaults, squad merges, garbage cleanup, dynamic simulation (park / wake), unit caching, support, debug
-        markers and player reports.
+        (AIC_fnc_hcBalance), update groups, drain due orders
+        (AIC_fnc_drainOrders), gather intel, cluster threats, update
+        objectives, Jev advice (AIC_fnc_jevAdvisor), determine stance, score
+        objectives, garrison homes (AIC_fnc_garrisonCycle homes only),
+        allocate forces and queue the plan's orders (AIC_fnc_queueOrder:
+        they reach the groups after "orderDelay", drained right after via
+        AIC_fnc_drainOrders), garrison distribution, transports, broken-group
+        recovery (AIC_fnc_recoverCycle), airlifts (AIC_fnc_airliftCycle),
+        supply trucks, fortifications (AIC_fnc_fortifyCycle), monitor
+        orders, assaults, squad merges, garbage cleanup, dynamic simulation
+        (park / wake), unit caching, support, plane rearming
+        (AIC_fnc_rearmCycle), debug markers and player reports.
 
         Profiling (AIC_ns "profile" true): the time of every step
         (diag_tickTime, so in the scheduled loop it includes the frames the
@@ -40,54 +43,66 @@ private _prof = !isNil "AIC_ns" && { (AIC_ns getOrDefault ["profile", false]) is
 private _profLast = diag_tickTime;
 private _profStart = _profLast;
 private _profSteps = [];
-#define AIC_PROF(NAME) if (_prof) then { private _n = diag_tickTime; _profSteps pushBack [NAME, _n - _profLast]; _profLast = _n; }
+private _fnc_prof = {
+    params ["_name"];
+    if (_prof) then {
+        private _n = diag_tickTime;
+        _profSteps pushBack [_name, _n - _profLast];
+        _profLast = _n;
+    };
+};
 
 // 1-2. own forces
-[_cmd] call AIC_fnc_registerGroups; AIC_PROF("registerGroups");
+[_cmd] call AIC_fnc_registerGroups; ["registerGroups"] call _fnc_prof;
 // 1a. ground groups to connected headless clients (their AI runs there)
-[_cmd] call AIC_fnc_hcBalance; AIC_PROF("hcBalance");
-[_cmd] call AIC_fnc_updateGroups; AIC_PROF("updateGroups");
+[_cmd] call AIC_fnc_hcBalance; ["hcBalance"] call _fnc_prof;
+[_cmd] call AIC_fnc_updateGroups; ["updateGroups"] call _fnc_prof;
 
 // 2a. orders of earlier plans that fell due during the sleep (after the
 // group refresh: dead and broken groups are dropped from the queue)
-[_cmd] call AIC_fnc_drainOrders; AIC_PROF("drainOrders");
+[_cmd] call AIC_fnc_drainOrders; ["drainOrders"] call _fnc_prof;
 
 // 3-5. picture of the battlefield
-[_cmd] call AIC_fnc_gatherIntel; AIC_PROF("gatherIntel");
-[_cmd] call AIC_fnc_clusterThreats; AIC_PROF("clusterThreats");
-[_cmd] call AIC_fnc_updateObjectives; AIC_PROF("updateObjectives");
+[_cmd] call AIC_fnc_gatherIntel; ["gatherIntel"] call _fnc_prof;
+[_cmd] call AIC_fnc_clusterThreats; ["clusterThreats"] call _fnc_prof;
+[_cmd] call AIC_fnc_updateObjectives; ["updateObjectives"] call _fnc_prof;
 
 // 6. the staff officer first: last cycle's Jev answers become "advice" so the
 // stance, the scores and the planner all act on the same batch; the next batch
 // of questions goes out (answers arrive asynchronously, consumed next cycle)
-[_cmd] call AIC_fnc_jevAdvisor; AIC_PROF("jevAdvisor");
+[_cmd] call AIC_fnc_jevAdvisor; ["jevAdvisor"] call _fnc_prof;
 
 // 6-7. strategy
-[_cmd] call AIC_fnc_determineStance; AIC_PROF("determineStance");
-[_cmd] call AIC_fnc_scoreObjectives; AIC_PROF("scoreObjectives");
+[_cmd] call AIC_fnc_determineStance; ["determineStance"] call _fnc_prof;
+[_cmd] call AIC_fnc_scoreObjectives; ["scoreObjectives"] call _fnc_prof;
 
 // 8. plan and orders. Garrison homes first (homes only, no orders), so the
 // planner sees which groups hold a garrison even on the very first cycle
-[_cmd, true] call AIC_fnc_garrisonCycle; AIC_PROF("garrisonHomes");
+[_cmd, true] call AIC_fnc_garrisonCycle; ["garrisonHomes"] call _fnc_prof;
 private _plan = [_cmd] call AIC_fnc_allocateForces;
 if (isNil "_plan" || { !(_plan isEqualType []) }) then {
     _plan = _cmd getOrDefault ["plan", []];
 };
-AIC_PROF("allocateForces");
+["allocateForces"] call _fnc_prof;
 _cmd set ["lastPlanTime", time];
 
 // Infantry first: vehicles look cheap to the planner and are staffed first, so
 // in plan order an APC would be gone before the squad next to it asks for a ride
 private _planData = _cmd getOrDefault ["groupData", createHashMap];
-private _fnc_planInf = {
-    _x isEqualType createHashMap && {
-        private _g = _x getOrDefault ["group", grpNull];
-        !isNull _g && {((_planData getOrDefault [hashValue _g, createHashMap]) getOrDefault ["type", ""]) isEqualTo "INF"}
-    }
-};
-
+private _infPlan = [];
+private _otherPlan = [];
 {
     if !(_x isEqualType createHashMap) then { continue };
+    private _g = _x getOrDefault ["group", grpNull];
+    if (!isNull _g && { ((_planData getOrDefault [hashValue _g, createHashMap]) getOrDefault ["type", ""]) isEqualTo "INF" }) then {
+        _infPlan pushBack _x;
+    } else {
+        _otherPlan pushBack _x;
+    };
+} forEach _plan;
+_infPlan append _otherPlan;
+
+{
     private _group = _x getOrDefault ["group", grpNull];
     private _task = _x getOrDefault ["task", ""];
     if (isNull _group || { _task isEqualTo "" }) then { continue };
@@ -100,37 +115,37 @@ private _fnc_planInf = {
 
     // a plan reaches the groups after the staff work ("orderDelay"; 0 = at once)
     [_cmd, _group, _task, _pos, _objective] call AIC_fnc_queueOrder;
-} forEach ((_plan select _fnc_planInf) + (_plan select {!(call _fnc_planInf)}));
-[_cmd] call AIC_fnc_drainOrders; AIC_PROF("queue+drain");
+} forEach _infPlan;
+[_cmd] call AIC_fnc_drainOrders; ["queue+drain"] call _fnc_prof;
 
 // 9. logistics: garrisons between owned objectives / bases, then transports
-[_cmd] call AIC_fnc_garrisonCycle; AIC_PROF("garrisonCycle");
-[_cmd] call AIC_fnc_transportCycle; AIC_PROF("transportCycle");
-[_cmd] call AIC_fnc_recoverCycle; AIC_PROF("recoverCycle");
-[_cmd] call AIC_fnc_airliftCycle; AIC_PROF("airliftCycle");
-[_cmd] call AIC_fnc_supplyCycle; AIC_PROF("supplyCycle");
-[_cmd] call AIC_fnc_fortifyCycle; AIC_PROF("fortifyCycle");
+[_cmd] call AIC_fnc_garrisonCycle; ["garrisonCycle"] call _fnc_prof;
+[_cmd] call AIC_fnc_transportCycle; ["transportCycle"] call _fnc_prof;
+[_cmd] call AIC_fnc_recoverCycle; ["recoverCycle"] call _fnc_prof;
+[_cmd] call AIC_fnc_airliftCycle; ["airliftCycle"] call _fnc_prof;
+[_cmd] call AIC_fnc_supplyCycle; ["supplyCycle"] call _fnc_prof;
+[_cmd] call AIC_fnc_fortifyCycle; ["fortifyCycle"] call _fnc_prof;
 
 // 10. follow up on running orders
-[_cmd] call AIC_fnc_monitorOrders; AIC_PROF("monitorOrders");
-[_cmd] call AIC_fnc_assaultCycle; AIC_PROF("assaultCycle");
+[_cmd] call AIC_fnc_monitorOrders; ["monitorOrders"] call _fnc_prof;
+[_cmd] call AIC_fnc_assaultCycle; ["assaultCycle"] call _fnc_prof;
 
 // 10a. split squads back together, remnants into groups with room
-[_cmd] call AIC_fnc_teamCycle; AIC_PROF("teamCycle");
-[_cmd] call AIC_fnc_spreadCycle; AIC_PROF("spreadCycle");
+[_cmd] call AIC_fnc_teamCycle; ["teamCycle"] call _fnc_prof;
+[_cmd] call AIC_fnc_spreadCycle; ["spreadCycle"] call _fnc_prof;
 
 // 10b. garbage: old bodies / wrecks queued by the Killed handlers
-[_cmd] call AIC_fnc_cleanupCycle; AIC_PROF("cleanupCycle");
+[_cmd] call AIC_fnc_cleanupCycle; ["cleanupCycle"] call _fnc_prof;
 
 // 11. park idle garrisons / wake groups that are needed or threatened
-[_cmd] call AIC_fnc_dynSimCycle; AIC_PROF("dynSimCycle");
+[_cmd] call AIC_fnc_dynSimCycle; ["dynSimCycle"] call _fnc_prof;
 // 11a. far from everybody: parked squads stored as data (AIC_fnc_cacheCycle)
-[_cmd] call AIC_fnc_cacheCycle; AIC_PROF("cacheCycle");
+[_cmd] call AIC_fnc_cacheCycle; ["cacheCycle"] call _fnc_prof;
 
 // 12. fire support / CAS
-[_cmd] call AIC_fnc_supportCycle; AIC_PROF("supportCycle");
+[_cmd] call AIC_fnc_supportCycle; ["supportCycle"] call _fnc_prof;
 // 12a. planes out of ammunition or fuel land at a held airfield to rearm
-[_cmd] call AIC_fnc_rearmCycle; AIC_PROF("rearmCycle");
+[_cmd] call AIC_fnc_rearmCycle; ["rearmCycle"] call _fnc_prof;
 
 // 13. presentation
 if (([_cmd, "debugMarkers"] call AIC_fnc_getSetting) isEqualTo true) then {
@@ -144,7 +159,7 @@ if (([_cmd, "debugMarkers"] call AIC_fnc_getSetting) isEqualTo true) then {
 };
 
 [_cmd] call AIC_fnc_report;
-AIC_PROF("debug+report");
+["debug+report"] call _fnc_prof;
 
 if (_prof) then {
     private _stats = _cmd getOrDefault ["profile", createHashMap];

@@ -49,20 +49,22 @@
  *      enemy-held objective nobody has looked at for AIC_EST_HALF_LIFE s
  *      ("ownerTime") is assumed to hold at least AIC_EST_PRIOR_SHARE x
  *      priority x "garrisonPerPriority" ("looked at": max("ownerTime",
- *      "reconTime"); after a look the estimate stands alone, so a recon
- *      that saw nothing lowers the attack's size). So an attack is not
- *      sized down, or released and re-staffed, just because contacts
+ *      "reconTime") where a lost scout with "reconContacts" -1 does not
+ *      count as confirmation; after a look the estimate stands alone, so a
+ *      recon that saw nothing lowers the attack's size). So an attack is
+ *      not sized down, or released and re-staffed, just because contacts
  *      expired.
- *      Required power: ATTACK AIC_ATTACK_RATIO x local threat (floor
+ *      Required power: ATTACK AIC_ATTACK_RATIO (2x) local threat (floor
  *      AIC_ATTACK_MIN_FORCE + 2*min(priority, 3) for enemy-held,
  *      AIC_ATTACK_MIN_FORCE otherwise), times the objective's "attackBoost"
  *      (set by AIC_fnc_assaultCycle when an assault stalls; it only raises
  *      what new staffing aims at, target key "requiredBase" is the
- *      unboosted need the hysteresis below uses); DEFEND 1.2x local threat
- *      (floor 3). An objective whose assault failed or was called off
- *      (objective "failedUntil" in the future) gets no new attack. An
- *      objective with an assault under way (commander "assaults") stays an
- *      ATTACK target in every stance.
+ *      unboosted need the hysteresis below uses); DEFENSIVE counter-attacks
+ *      1.5x cluster power (floor 3); DEFEND 1.2x local threat (floor 3). An
+ *      objective whose assault failed or was called off (objective
+ *      "failedUntil" in the future) gets no new attack. An objective with an
+ *      assault under way (commander "assaults") stays an ATTACK target in
+ *      every stance.
  *      Number of ATTACK objectives staffed at once is capped by stance:
  *      AIC_ATTACKS_OFFENSIVE, AIC_ATTACKS_BALANCED, 1 in DEFENSIVE (lost
  *      bases, assaults under way); a target with groups riding there or a
@@ -94,9 +96,10 @@
  *      its slot and only needs 75% of the unboosted requirement reachable;
  *      below that it is released - except an attack with an assault under
  *      way, which AIC_fnc_assaultCycle alone ends (escalation, abort with
- *      "failedUntil" and a report). Each attack is sized at
- *      AIC_ATTACK_RATIO times the known threat and at least
- *      AIC_ATTACK_MIN_FORCE power.
+ *      "failedUntil" and a report). Each objective attack is sized at
+ *      AIC_ATTACK_RATIO (2x) the known threat and at least
+ *      AIC_ATTACK_MIN_FORCE power (+ 2*min(priority, 3) when enemy-held);
+ *      DEFENSIVE counter-attacks are sized at 1.5x cluster power (floor 3).
  *      A new attack (nobody on it or riding there) passes, in this order:
  *      the failure / advice-abort cooldowns, the cap, the recon step (see
  *      below), the Jev hold, the feasibility test. A queued wave of a
@@ -146,15 +149,17 @@
  *   "role" "QRF", "qrfBase", AIC_fnc_garrisonCycle): a QRF is in the pool
  *   (AIC_fnc_availableGroups with QRFs) but is only staffed onto DEFEND
  *   targets within AIC_QRF_RANGE of its base, never onto an attack, a recon
- *   or a patrol, whatever its garrison's surplus; it is the cheapest
+ *   or a patrol, whatever its garrison's surplus; it stays at its own
+ *   threatened base when unguarded ("present" <= 0), is the cheapest
  *   candidate there (cost x 0.2) and goes as REINFORCE to any target but its
  *   own base. A QRF still on such a job when the target is no longer
  *   threatened keeps its order (AIC_fnc_monitorOrders sends it home
  *   AIC_QRF_RELEASE s later).
  *
  *   Logistics extension:
- *   - Groups on a TRANSPORT, TRANSPORTED or RTB task are never planned (the
- *     transport system owns them). TRANSPORTED groups count toward the
+ *   - Groups on a TRANSPORT, TRANSPORTED or RTB task (or active "recover"
+ *     state, AIC_fnc_recoverCycle) are never planned (the transport /
+ *     recovery system owns them). TRANSPORTED groups count toward the
  *     target of their "final" order, so the planner does not send a second
  *     wave while the first one is still riding.
  *   - When setting "manageGarrisons" is on:
@@ -181,15 +186,15 @@
  *         REINFORCE targets within AIC_THREAT_RADIUS of that post.
  *
  *   Jev advice (commander "advice", AIC_fnc_jevAdvisor; "jevWeight" 0 = off):
- *   - commit_reserve p > 0.5: the reserve ratio is multiplied by
- *     1 - w (p - 0.5) 2 x 0.75 (never below 0.05); with garrisons on, the
- *     bases' desired garrison in "garrisons" shrinks by the same share for
- *     this step, so AIC_fnc_canLeaveGarrison lets the guard go. "advice"
+ *   - commit_reserve p > 0.5: when reserveRatio > 0 it is multiplied by
+ *     1 - w (p - 0.5) 2 x 0.75 (never below 0.05; 0 stays 0); with garrisons
+ *     on, the bases' desired garrison in "garrisons" shrinks by the same share
+ *     for this step, so AIC_fnc_canLeaveGarrison lets the guard go. "advice"
  *     "commit" is NOT set here (AIC_fnc_assaultCycle sets it when an
  *     assault reserve actually went in).
  *   - attack_now p < AIC_ADVICE_NO, intel_stale p > AIC_ADVICE_YES, or risk
- *     >= AIC_ADVICE_RISKY with confidence >= AIC_ADVICE_SURE: no NEW attack
- *     target (objective or counter-attack) is staffed this cycle; targets
+ *     >= AIC_ADVICE_RISKY (each with confidence >= AIC_ADVICE_SURE): no NEW
+ *     attack target (objective or counter-attack) is staffed this cycle; targets
  *     already being fought for continue, scouts still go out (the recon
  *     step runs first), and under "intel too old" an objective looked at
  *     within AIC_RECON_MAX_AGE is not held (the scout's report is the
@@ -330,18 +335,28 @@ private _fnc_adviceValue = {
     if !(_v isEqualType _default) exitWith {_default};
     _v
 };
+private _fnc_adviceConf = {
+    params ["_qid"];
+    private _rec = _advice getOrDefault [_qid, createHashMap];
+    if !(_rec isEqualType createHashMap) exitWith {0};
+    private _c = _rec getOrDefault ["confidence", 0];
+    if !(_c isEqualType 0) then {_c = 0};
+    _c
+};
 private _holdReason = "";
 private _heldTarget = "";
 private _intelHoldText = "intel too old";
 if (_jevWeight > 0 && {count _advice > 0}) then {
-    // commit the reserve: a smaller share stays back (never below 5 %); with
-    // garrisons on, the reserve is the guard of the bases, so their desired
-    // garrison shrinks by the same share for this planner step (the garrison
-    // cycle recomputes it afterwards)
+    // commit the reserve: a smaller share stays back (never below 5 % when
+    // non-zero); with garrisons on, the reserve is the guard of the bases, so
+    // their desired garrison shrinks by the same share for this planner step
+    // (the garrison cycle recomputes it afterwards)
     private _pCommit = ["commit_reserve", 0.5] call _fnc_adviceValue;
     if (_pCommit > 0.5) then {
         private _cut = (_jevWeight * (_pCommit - 0.5) * 2 * 0.75) min 0.95;
-        _reserveRatio = (_reserveRatio * (1 - _cut)) max 0.05;
+        if (_reserveRatio > 0) then {
+            _reserveRatio = (_reserveRatio * (1 - _cut)) max 0.05;
+        };
         {
             private _entry = _y;
             if !(_entry isEqualType createHashMap) then {continue};
@@ -360,15 +375,17 @@ if (_jevWeight > 0 && {count _advice > 0}) then {
         // commitment that did not happen)
     };
 
-    // no new attack this cycle on bad advice; attacks already running go on
-    private _riskRec = _advice getOrDefault ["risk", createHashMap];
-    if !(_riskRec isEqualType createHashMap) then {_riskRec = createHashMap};
-    private _riskConf = _riskRec getOrDefault ["confidence", 0];
-    if !(_riskConf isEqualType 0) then {_riskConf = 0};
+    // no new attack this cycle on bad confident advice; attacks already running go on
     _holdReason = switch (true) do {
-        case ((["attack_now", 1] call _fnc_adviceValue) < AIC_ADVICE_NO): {"the staff advises against attacking now"};
-        case ((["intel_stale", 0] call _fnc_adviceValue) > AIC_ADVICE_YES): {_intelHoldText};
-        case ((["risk", 0] call _fnc_adviceValue) >= AIC_ADVICE_RISKY && {_riskConf >= AIC_ADVICE_SURE}): {"the plan is too risky"};
+        case ((["attack_now", 1] call _fnc_adviceValue) < AIC_ADVICE_NO && {(["attack_now"] call _fnc_adviceConf) >= AIC_ADVICE_SURE}): {
+            "the staff advises against attacking now"
+        };
+        case ((["intel_stale", 0] call _fnc_adviceValue) > AIC_ADVICE_YES && {(["intel_stale"] call _fnc_adviceConf) >= AIC_ADVICE_SURE}): {
+            _intelHoldText
+        };
+        case ((["risk", 0] call _fnc_adviceValue) >= AIC_ADVICE_RISKY && {(["risk"] call _fnc_adviceConf) >= AIC_ADVICE_SURE}): {
+            "the plan is too risky"
+        };
         default {""};
     };
 };
@@ -507,10 +524,18 @@ private _fnc_outpostOk = {
 };
 
 // a quick-reaction force answers DEFEND targets near its base, nothing else
+// (and stays at its own threatened base when it has no other guard)
 private _fnc_qrfOk = {
     params ["_info", "_target"];
-    (_target get "task") == "DEFEND"
-    && {((_info get "qrfPos") distance2D (_target get "pos")) <= AIC_QRF_RANGE}
+    if ((_target get "task") != "DEFEND") exitWith {false};
+    if (((_info get "qrfPos") distance2D (_target get "pos")) > AIC_QRF_RANGE) exitWith {false};
+    private _base = _info get "qrfBase";
+    if ((_target get "id") == _base) exitWith {true};
+    private _gEntry = _garrisons getOrDefault [_base, createHashMap];
+    if ((_gEntry getOrDefault ["present", 0]) <= 0
+        && {(_gEntry getOrDefault ["threat", 0]) > 0
+            || {(_targets findIf {(_x get "task") == "DEFEND" && {(_x get "id") == _base}}) >= 0}}) exitWith {false};
+    true
 };
 
 // the home whose surplus a group draws on when it leaves for this target,
@@ -575,6 +600,9 @@ private _fnc_takeFromGarrison = {
     if (_task == "SUPPORT") then {continue};
     // owned by the transport system
     if (_task in _logisticsTasks) then {_handled set [hashValue _grp, true]; continue};
+    // owned by the recovery system (AIC_fnc_recoverCycle)
+    private _recover = _rec getOrDefault ["recover", createHashMap];
+    if (_recover isEqualType createHashMap && {count _recover > 0}) then {_handled set [hashValue _grp, true]; continue};
     private _strength = _rec getOrDefault ["strength", 1];
     if !(_strength isEqualType 0) then {_strength = 1};
 
@@ -960,10 +988,13 @@ if (_hqThreat > 0) then {
             // leader close by, "ownerTime", or a recon, "reconTime"):
             // assume a garrison. After a look the estimate stands alone, so
             // a recon that saw nothing lowers what the attack is sized for
+            // (a lost scout with "reconContacts" -1 does not drop the floor)
             private _seenAt = _obj getOrDefault ["ownerTime", -1e6];
             if !(_seenAt isEqualType 0) then {_seenAt = -1e6};
+            private _reconContacts = _obj getOrDefault ["reconContacts", 0];
+            if !(_reconContacts isEqualType 0) then {_reconContacts = 0};
             private _reconAt = _obj getOrDefault ["reconTime", -1e6];
-            if (_reconAt isEqualType 0) then {_seenAt = _seenAt max _reconAt};
+            if (_reconAt isEqualType 0 && {_reconContacts >= 0}) then {_seenAt = _seenAt max _reconAt};
             if (_isHostile && {(_now - _seenAt) > AIC_EST_HALF_LIFE}) then {
                 _known = _known max (_priority * _perPriority * AIC_EST_PRIOR_SHARE);
             };
@@ -1062,20 +1093,22 @@ private _reservePos = _hq;
 private _reserveId = "";
 private _reserveRadius = 200;
 private _reserveThreat = _hqThreat;
-{
-    if ((_x getOrDefault ["owner", sideUnknown]) isEqualTo _side) then {
-        private _id = _x getOrDefault ["id", ""];
-        private _r = _x getOrDefault ["radius", 300];
-        if (!(_r isEqualType 0) || {_r <= 0}) then {_r = 300};
-        private _t = [_x get "pos", _r + AIC_OBJ_THREAT_RANGE] call _fnc_threatAt;
-        if (_t > _reserveThreat && {_id isEqualType ""} && {_id != ""}) then {
-            _reserveThreat = _t;
-            _reservePos = _x get "pos";
-            _reserveId = _id;
-            _reserveRadius = _r;
+if (!_manageGarrisons) then {
+    {
+        if ((_x getOrDefault ["owner", sideUnknown]) isEqualTo _side) then {
+            private _id = _x getOrDefault ["id", ""];
+            private _r = _x getOrDefault ["radius", 300];
+            if (!(_r isEqualType 0) || {_r <= 0}) then {_r = 300};
+            private _t = [_x get "pos", _r + AIC_OBJ_THREAT_RANGE] call _fnc_threatAt;
+            if (_t > _reserveThreat && {_id isEqualType ""} && {_id != ""}) then {
+                _reserveThreat = _t;
+                _reservePos = _x get "pos";
+                _reserveId = _id;
+                _reserveRadius = _r;
+            };
         };
-    };
-} forEach _objectives;
+    } forEach _objectives;
+};
 
 // same shape as the planner targets (_fnc_newTarget), so every helper can read it
 private _reserveTarget = createHashMapFromArray [
@@ -1090,8 +1123,8 @@ private _ratio = _reserveRatio * (switch (_stance) do {
     default {1};
 });
 _ratio = _ratio min 0.6;
-private _reserveNeed = _poolPower * _ratio;
 // with garrisons on, BASE_HQ's garrison replaces the HQ reserve
+private _reserveNeed = if (_manageGarrisons) then {0} else {_poolPower * _ratio};
 private _formReserve = !_manageGarrisons && {_reserveNeed > 0} && {(count _pool >= 3) || {_stance == "DEFENSIVE" && {count _pool >= 1}}};
 private _reservePower = 0;
 
@@ -1333,7 +1366,7 @@ private _fnc_release = {
             };
         } else {
             // defending: HQ / reserve site always, others only if it can be held
-            if ((_target get "kind") != "HQ" && {(_target get "id") != _reserveId || {_reserveId == ""}}) then {
+            if ((_target get "kind") != "HQ" && {!_formReserve || {_reserveId == ""} || {(_target get "id") != _reserveId}}) then {
                 _feasible = (_committed + _availEff) >= (_required * 0.6);
             };
         };

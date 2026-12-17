@@ -53,6 +53,7 @@ params [
     ["_garrison", 0, [0]]
 ];
 
+if (!isServer) exitWith { createHashMap };
 if (count _cmd == 0) exitWith { createHashMap };
 if (count _pos < 2) exitWith { createHashMap };
 if !((_pos select 0) isEqualType 0 && { (_pos select 1) isEqualType 0 }) exitWith { createHashMap };
@@ -115,9 +116,16 @@ if (count _existing > 0) then {
     if (count _existing > 0 && { !([_existing] call _fnc_samePlace) }) then {
         // extremely unlikely: same name + same grid square but outside radius
         private _n = 2;
-        while { count ([format ["%1_%2", _id, _n]] call _fnc_findById) > 0 } do { _n = _n + 1; };
-        _id = format ["%1_%2", _id, _n];
-        _existing = createHashMap;
+        private _baseId = _id;
+        private _tryId = format ["%1_%2", _baseId, _n];
+        private _candidate = [_tryId] call _fnc_findById;
+        while { count _candidate > 0 && { !([_candidate] call _fnc_samePlace) } } do {
+            _n = _n + 1;
+            _tryId = format ["%1_%2", _baseId, _n];
+            _candidate = [_tryId] call _fnc_findById;
+        };
+        _id = _tryId;
+        _existing = _candidate;
     };
 };
 

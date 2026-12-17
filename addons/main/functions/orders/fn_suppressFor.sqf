@@ -94,7 +94,7 @@ private _fnc_friendlySide = {
     params ["_s"];
     (_side getFriend _s) >= AIC_HOSTILE_FRIEND && {_s != civilian || {_side == civilian}}
 };
-private _friendlies = (_tPos nearEntities [["CAManBase", "LandVehicle"], _radius + 300]) select {
+private _friendlies = (_tPos nearEntities [["CAManBase", "LandVehicle"], _radius + 450]) select {
     alive _x && {
         if (_x isKindOf "CAManBase") then {[side group _x] call _fnc_friendlySide}
         else {((crew _x) findIf {alive _x && {[side group _x] call _fnc_friendlySide}}) >= 0}
@@ -140,14 +140,20 @@ if (_targets isEqualTo [] && {(time - _goTime) <= AIC_SUPPRESS_OPENING}) then {
         _targets pushBack (AGLToASL _p);
     } forEach [0, -25, 25];
 };
-if (_targets isEqualTo []) exitWith {0};
+if (_targets isEqualTo []) exitWith {
+    { (_x get "group") setVariable ["AIC_suppress", nil]; } forEach _sbf;
+    0
+};
 
 // no fire where our own men are
 _targets = _targets select {
     private _t = ASLToAGL _x;
     (_friendlyPos findIf {(_x distance2D _t) < AIC_SUPPRESS_SAFE}) < 0
 };
-if (_targets isEqualTo []) exitWith {0};
+if (_targets isEqualTo []) exitWith {
+    { (_x get "group") setVariable ["AIC_suppress", nil]; } forEach _sbf;
+    0
+};
 
 // a friendly on the line of fire (2D distance from the segment shooter -> target)
 private _fnc_lineClear = {
@@ -184,7 +190,10 @@ private _given = 0;
         if (((crew _v) findIf {isPlayer _x}) >= 0) then {continue};
         _shooters pushBack _v;
     } forEach (units _g);
-    if (_shooters isEqualTo []) then {continue};
+    if (_shooters isEqualTo []) then {
+        _g setVariable ["AIC_suppress", nil];
+        continue;
+    };
 
     private _jobs = [];
     private _i = 0;
@@ -200,7 +209,10 @@ private _given = 0;
         _i = _i + 1;
         if (_picked isNotEqualTo []) then {_jobs pushBack [_u, _picked]};
     } forEach _shooters;
-    if (_jobs isEqualTo []) then {continue};
+    if (_jobs isEqualTo []) then {
+        _g setVariable ["AIC_suppress", nil];
+        continue;
+    };
 
     _g setVariable ["AIC_suppress", [_jobs, time + AIC_SUPPRESS_HOLD]];
     if !(_g getVariable ["AIC_suppressWatch", false]) then {

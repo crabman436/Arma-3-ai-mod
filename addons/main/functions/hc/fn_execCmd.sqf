@@ -28,7 +28,7 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params ["_t", ["_cmd", "", [""]], ["_a", 0], ["_hop", 0, [0]]];
+params [["_t", objNull, [objNull, grpNull, []]], ["_cmd", "", [""]], ["_a", 0], ["_hop", 0, [0]]];
 
 // a headless client takes it only from the server; the server only from
 // itself or a headless client (AIC_fnc_fromHC), never from a player
@@ -53,9 +53,9 @@ private _fnc_back = {
 };
 
 if (_t isEqualType []) exitWith {
-    private _local = _t select { local _x };
+    private _local = _t select { _x isEqualType objNull && { !isNull _x } && { local _x } };
     if (_local isNotEqualTo []) then { [_local, _a] call _code; };
-    private _rest = _t - _local;
+    private _rest = _t select { _x isEqualType objNull && { !isNull _x } && { !(local _x) } };
     if (_rest isNotEqualTo []) then { [_rest] call _fnc_back; };
 };
 if (isNull _t) exitWith {};

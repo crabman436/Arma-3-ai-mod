@@ -75,17 +75,19 @@ private _expression = ["2*hills + forest + trees - 2*houses - 10*sea", "2*hills 
 // a spot in the band that sees the objective, on the near side first
 private _spot = [];
 private _cover = [];
+private _dryFallback = [];
 {
     private _c = _target getPos [_dMid, _dir + _x];
     if (surfaceIsWater _c) then {continue};
+    if (_dryFallback isEqualTo []) then {_dryFallback = [_c select 0, _c select 1, 0]};
     private _p = [_c, _band, _expression, 0, _target] call AIC_fnc_bestPlace;
     if (_p isNotEqualTo [] && {(_p distance2D _target) >= (_dMin - 50)} && {(_p distance2D _target) <= (_dMax + 50)}) exitWith {_spot = _p};
     if (_cover isEqualTo []) then {
         _cover = [_c, _band, _expression] call AIC_fnc_bestPlace;
-        if (_cover isEqualTo []) then {_cover = [_c select 0, _c select 1, 0]};
     };
 } forEach [0, 30, -30, 60, -60, 90, -90];
 if (_spot isEqualTo []) then {_spot = _cover};
+if (_spot isEqualTo []) then {_spot = _dryFallback};
 if (_spot isEqualTo []) then {
     private _c = _target getPos [_dMid, _dir];
     _spot = [_c select 0, _c select 1, 0];
@@ -127,12 +129,34 @@ if ((_lPos distance2D _target) > _clear) then {
     private _t = (((((_target select 0) - _ax) * _dx + ((_target select 1) - _ay) * _dy) / _len2) max 0) min 1;
     if (([_ax + _t * _dx, _ay + _t * _dy, 0] distance2D _target) < _clear) then {
         private _from = _target getDir _lPos;
-        private _diff = ((_target getDir _spot) - _from + 540) % 360 - 180;
-        private _n = (ceil ((abs _diff) / 60)) max 1;
+        private _shortDiff = ((_target getDir _spot) - _from + 540) % 360 - 180;
+        private _longDiff = if (_shortDiff >= 0) then {_shortDiff - 360} else {_shortDiff + 360};
         private _r = _clear / (cos 30);
-        for "_i" from 1 to _n do {
-            private _p = _target getPos [_r, _from + _diff * _i / _n];
-            if (!surfaceIsWater _p) then {_detour pushBack [_p select 0, _p select 1, 0]};
+        private _fnc_arc = {
+            params ["_d"];
+            private _n = (ceil ((abs _d) / 60)) max 1;
+            private _pts = [];
+            private _allDry = true;
+            for "_i" from 1 to _n do {
+                private _p = _target getPos [_r, _from + _d * _i / _n];
+                if (surfaceIsWater _p) then {
+                    _allDry = false;
+                } else {
+                    _pts pushBack [_p select 0, _p select 1, 0];
+                };
+            };
+            [_allDry, _pts]
+        };
+        ([_shortDiff] call _fnc_arc) params ["_shortAllDry", "_shortPts"];
+        if (_shortAllDry) then {
+            _detour = _shortPts;
+        } else {
+            ([_longDiff] call _fnc_arc) params ["_longAllDry", "_longPts"];
+            if (_longAllDry) then {
+                _detour = _longPts;
+            } else {
+                _detour = if (count _longPts > count _shortPts) then {_longPts} else {_shortPts};
+            };
         };
     };
 };

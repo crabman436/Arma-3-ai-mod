@@ -215,14 +215,20 @@ private _objectives = (_cmd getOrDefault ["objectives", []]) select {
 // _forEachIndex only exists inside forEach, not apply
 private _sortable = [];
 {
-    _sortable pushBack [[_x getOrDefault ["score", 0], 0] call _fnc_num, _forEachIndex];
+    private _score = [_x getOrDefault ["score", 0], 0] call _fnc_num;
+    private _isHq = (_x getOrDefault ["id", ""]) isEqualTo AIC_BASE_ID;
+    private _isBase = (_x getOrDefault ["isBase", false]) isEqualTo true;
+    private _pri = [_x getOrDefault ["priority", 1], 1] call _fnc_num;
+    private _baseRank = [0, 1] select _isBase;
+    if (_isHq) then { _baseRank = 2; };
+    _sortable pushBack [_score, _baseRank, _pri, -_forEachIndex, _forEachIndex];
 } forEach _objectives;
 _sortable sort false;
 private _ownObjs = _objectives select { (_x getOrDefault ["owner", sideUnknown]) isEqualTo _side };
 
 private _objs = [];
 {
-    private _obj = _objectives select (_x select 1);
+    private _obj = _objectives select (_x select 4);
     private _id = _obj get "id";
     private _pos = _obj get "pos";
     private _radius = [_obj getOrDefault ["radius", 300], 300] call _fnc_num;

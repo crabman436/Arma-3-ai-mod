@@ -5,11 +5,13 @@
         Eden module function of AIC_ModuleCommander (server only).
         Reads the module attributes (including the ReplanOnContact checkbox
         and the logistics checkboxes
-        ManageDynSim, ManageGarrisons, UseTransport, ManageCleanup, SplitPassengers,
-        DynamicSquads, StagedAssaults, SpreadGroups, UseVehicleParks, UseSupplyTrucks
-        and GarrisonManStatics, the Jev attributes UseJev and JevWeight, and the
-        realism checkboxes UseMorale, UseRecon and UseQRF), builds a settings
-        HashMap and creates the commander via AIC_fnc_createCommander. Objective modules
+        ManageDynSim, ManageGarrisons, UseTransport, UseParadrop,
+        UseHeadlessClients, ManageCleanup, SplitPassengers, DynamicSquads,
+        StagedAssaults, SpreadGroups, UseVehicleParks, UseSupplyTrucks,
+        GarrisonManStatics and FortifyObjectives, the Jev attributes UseJev and
+        JevWeight, and the realism checkboxes UseMorale, UseRecon and UseQRF),
+        builds a settings HashMap and creates the commander via
+        AIC_fnc_createCommander. Objective modules
         synchronised to this module are registered and added to the
         commander. When the module is deactivated (synced trigger
         deactivates) the commander of that side is removed.
@@ -104,8 +106,8 @@ if (count _cmd == 0) exitWith { true };
         _garrison
     ] call AIC_fnc_addObjective;
     if (count _rec > 0) then {
-        _rec set ["garrison", _garrison];
-        _rec set ["isBase", _isBase];
+        if (_garrison > 0) then { _rec set ["garrison", _garrison]; };
+        if (_isBase) then { _rec set ["isBase", true]; };
     };
 } forEach _objModules;
 

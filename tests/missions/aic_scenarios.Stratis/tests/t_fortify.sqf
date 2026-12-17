@@ -85,6 +85,9 @@ if (_sp isNotEqualTo []) then {
     sleep 3;
     for "_i" from 1 to 4 do { _c set ["fortifyTime", -1e6]; [_c] call AIC_fnc_fortifyCycle; };
     [_id, (fuel _car) > 0.8 && { (damage _car) < 0.2 }, format ["service point: fuel %1, damage %2 (car %3 m from it, speed %4)", (fuel _car) toFixed 2, (damage _car) toFixed 2, round (_car distance2D _sp), round (speed _car)]] call AIC_T_check;
+    { deleteVehicle _x; } forEach crew _car;
+    deleteVehicle _car;
+    deleteGroup (_vc select 1);
 };
 
 // the next owner reuses what stands: no second set of props
@@ -106,4 +109,4 @@ private _propsAfter = count (_all select { !(_x isKindOf "StaticWeapon") });
 private _stacked = _all select { private _o = _x; (_all findIf { _x isNotEqualTo _o && { typeOf _x == typeOf _o } && { (_x distance _o) < 1 } }) >= 0 };
 [_id, _stacked isEqualTo [], format ["new owner stacks nothing on what stands (props %1 -> %2, stacked %3)", _propsBefore, _propsAfter, count _stacked]] call AIC_T_check;
 private _eGuns = (_all select { _x isKindOf "StaticWeapon" && { (_x getVariable ["AIC_fortSide", sideUnknown]) isEqualTo west } && { (crew _x) isEqualTo [] } && { (_x distance2D (_base get "pos")) < 250 } });
-[_id, true, format ["%1 empty west guns left in the base after the east plan", count _eGuns]] call AIC_T_check;
+[_id, _eGuns isEqualTo [], format ["no empty west guns left in the base after the east plan (%1 left)", count _eGuns]] call AIC_T_check;

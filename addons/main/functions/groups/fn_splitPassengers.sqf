@@ -37,6 +37,8 @@
  *   private _new = [_commander] call AIC_fnc_splitPassengers;
  */
 
+#include "\z\aic\addons\main\script_component.hpp"
+
 params [
     ["_commander", createHashMap, [createHashMap]],
     ["_groups", [], [[]]]
@@ -53,6 +55,7 @@ private _created = [];
 if (_groups isEqualTo []) then { _groups = groups _side; };
 
 {
+    if ((count (groups _side)) >= AIC_MAX_SIDE_GROUPS) then {break};
     private _grp = _x;
     if (isNull _grp || {!local _grp}) then {continue};
     if (_grp getVariable ["AIC_exclude", false] || {_grp getVariable ["AIC_noSplit", false]}) then {continue};
@@ -102,11 +105,12 @@ if (_groups isEqualTo []) then { _groups = groups _side; };
 
 // a transport group with several vehicles could only ever carry one squad
 {
+    if ((count (groups _side)) >= AIC_MAX_SIDE_GROUPS) then {break};
     private _grp = _x;
     if (isNull _grp || {!local _grp}) then {continue};
     if (_grp getVariable ["AIC_exclude", false] || {_grp getVariable ["AIC_noSplit", false]}) then {continue};
     private _alive = (units _grp) select {alive _x};
-    if ((_alive findIf {isPlayer _x}) >= 0) then {continue};
+    if (isPlayer (leader _grp) || {(_alive findIf {isPlayer _x}) >= 0}) then {continue};
 
     private _driven = [];
     {
@@ -120,18 +124,27 @@ if (_groups isEqualTo []) then { _groups = groups _side; };
     };
     if (_fighting >= 0) then {continue};
 
+    // keep the leader's vehicle with the original group
+    private _leaderVeh = objectParent (leader _grp);
+    private _keepVeh = if (!isNull _leaderVeh && {_leaderVeh in _driven}) then {_leaderVeh} else {_driven select 0};
+    private _splitCount = 0;
     {
-        if (_forEachIndex > 0) then {
-            private _veh = _x;
-            private _new = createGroup [_side, true];
-            if (!isNull _new) then {
-                [(_alive select {(objectParent _x) isEqualTo _veh}), "joinSilent", _new] call AIC_fnc_do;
-                {_new setVariable [_x, _grp getVariable [_x, false]]} forEach ["AIC_noDynSim", "AIC_keep"];
-                _created pushBack _new;
-            };
+        if (_x isEqualTo _keepVeh) then {continue};
+        if ((count (groups _side)) >= AIC_MAX_SIDE_GROUPS) then {break};
+        private _veh = _x;
+        private _vehCrew = _alive select {(objectParent _x) isEqualTo _veh};
+        if (_vehCrew isEqualTo []) then {continue};
+        private _new = createGroup [_side, true];
+        if (!isNull _new) then {
+            [_vehCrew, "joinSilent", _new] call AIC_fnc_do;
+            {_new setVariable [_x, _grp getVariable [_x, false]]} forEach ["AIC_noDynSim", "AIC_keep"];
+            _created pushBack _new;
+            _splitCount = _splitCount + 1;
         };
     } forEach _driven;
-    ["splitPassengers: %1 group %2 split into %3 single-vehicle transport groups", [_side, groupId _grp, count _driven]] call AIC_fnc_log;
+    if (_splitCount > 0) then {
+        ["splitPassengers: %1 group %2 split into %3 single-vehicle transport groups", [_side, groupId _grp, 1 + _splitCount]] call AIC_fnc_log;
+    };
 } forEach _groups;
 
 _created

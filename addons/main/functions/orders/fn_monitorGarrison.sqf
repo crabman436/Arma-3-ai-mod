@@ -40,6 +40,8 @@
  *   4: ARRAY   - (optional) position of the nearest threat, default [] (none)
  *   5: BOOL    - (optional) man static weapons, default true
  *   6: NUMBER  - (optional) the group's sector (bearing), -1 none, default -1
+ *   7: BOOL    - (optional) hold the pathfinding of placed men
+ *                (AIC_fnc_garrisonPath), default true
  *
  * Returns:
  *   BOOL - true when the garrison is done (all units placed or timed out)
@@ -111,19 +113,29 @@ if (!_valid) exitWith {
 };
 
 // --- garrisoned: stop units at their positions, give up after 120 s
-private _timedOut = (time - (_rec getOrDefault ["garrisonTime", time])) > 120;
+private _age = time - (_rec getOrDefault ["garrisonTime", time]);
+private _timedOut = _age > 120;
 private _atSpot = [];
 {
     private _bp = _x getVariable ["AIC_garrisonPos", []];
     if (_bp isNotEqualTo []) then {
-        if (!isNull (_x getVariable ["AIC_gunnerOf", objNull])) then {
+        private _gun = _x getVariable ["AIC_gunnerOf", objNull];
+        if (!isNull _gun && {alive _gun} && {(gunner _gun) in [objNull, _x]}) then {
             // gunner: done once seated; a slow one keeps walking to his gun
             if (_timedOut || {!isNull objectParent _x}) then {_x setVariable ["AIC_garrisonPos", nil]};
         } else {
+            if (!isNull _gun) then {
+                // gun was destroyed or taken by someone else: release him to settle on foot
+                if ((_gun getVariable ["AIC_gunner", objNull]) isEqualTo _x) then {_gun setVariable ["AIC_gunner", nil]};
+                _x setVariable ["AIC_gunnerOf", nil];
+                _x setVariable ["AIC_garrisonStance", "MIDDLE"];
+                [_x, "unassignVehicle"] call AIC_fnc_do;
+                [[_x], "orderGetIn", false] call AIC_fnc_do;
+            };
             private _there = ((getPosATL _x) distance _bp) < 3;
             // unitReady knows only local units: one on a headless client is
-            // "ready" once it stands still
-            private _ready = if (local _x) then {unitReady _x} else {(speed _x) < 0.5};
+            // "ready" once it stands still (wait past RPC arrival at t=0)
+            private _ready = if (local _x) then {unitReady _x} else {_age > 5 && {(speed _x) < 0.5}};
             if (_ready && {!_there} && {!_timedOut} && {!(_x getVariable ["AIC_garrisonRetry", false])}) then {
                 // the move ended short of the spot (a door the engine gave up
                 // on, a blocked path): once more before it settles for the open
@@ -131,7 +143,9 @@ private _atSpot = [];
                 [_x, "doMove", _bp] call AIC_fnc_do;
             } else {
                 if (_there || {_ready} || {_timedOut}) then {
-                    if (_x != _leader) then {[_x, "doStop"] call AIC_fnc_do};
+                    if (_x != _leader || {_x getVariable ["AIC_sentry", false]} || {(_x getVariable ["AIC_buildingPos", []]) isNotEqualTo []}) then {
+                        [_x, "doStop"] call AIC_fnc_do;
+                    };
                     // at its spot: the stance it was given (UP in a window);
                     // short of it, in the open: crouched, not standing in the street
                     [_x, "setUnitPos", (if (_there) then {_x getVariable ["AIC_garrisonStance", "UP"]} else {"MIDDLE"})] call AIC_fnc_do;

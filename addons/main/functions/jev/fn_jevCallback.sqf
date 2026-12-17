@@ -11,13 +11,13 @@
         [qid, type, value, confidence, probsArray] entries that are stored
         in AIC_ns "jev" "answered" under the tag as a HashMap
             qid -> {"type", "value", "confidence", "probs" (HashMap key -> p)}
-        plus "_time" (time of the answer), "_latency" (s since asked) and
-        "_assault" (the "assault_id" of the request's state when that is a
-        HashMap, else "").
+        plus "_time" (diag_tickTime of the answer), "_latency" (s since asked) and
+        "_assault" (the "assault" of the pending record, or "assault_id" of
+        "state" when that is a HashMap, else "").
         A new HashMap replaces the previous answers of the tag, so a reader
         holding the old one is never changed under its feet. On failure
         payload is the error message; it is kept in "lastError"
-        ([time, id, tag, message]) and logged at most once per
+        ([diag_tickTime, id, tag, message]) and logged at most once per
         AIC_JEV_LOG_THROTTLE s. Malformed data is dropped (and counted as
         failed) without throwing. Stats: "answered" / "failed" /
         "failStreak" (failures in a row: reset by a stored answer; at
@@ -40,6 +40,7 @@
 
 params [["_name", "", [""]], ["_function", "", [""]], ["_data", "", [""]]];
 
+if (!isServer) exitWith { false };
 if (_name isNotEqualTo AIC_JEV_EXT || { _function isNotEqualTo "answer" }) exitWith { false };
 if (isNil "AIC_ns") exitWith { false };
 private _jev = AIC_ns getOrDefault ["jev", createHashMap];
@@ -48,8 +49,9 @@ if (!(_jev isEqualType createHashMap) || { count _jev == 0 }) exitWith { false }
 private _stats = _jev getOrDefault ["stats", createHashMap];
 private _logFailure = {
     params ["_msg", "_args"];
-    if (time - (_jev getOrDefault ["failLogTime", -1e6]) >= AIC_JEV_LOG_THROTTLE) then {
-        _jev set ["failLogTime", time];
+    private _now = diag_tickTime;
+    if (_now - (_jev getOrDefault ["failLogTime", -1e6]) >= AIC_JEV_LOG_THROTTLE) then {
+        _jev set ["failLogTime", _now];
         [_msg, _args] call AIC_fnc_log;
     };
 };
@@ -63,7 +65,7 @@ private _fnc_failed = {
     if (_streak >= AIC_JEV_FAIL_STREAK && { (_jev getOrDefault ["available", false]) isEqualTo true }) then {
         _jev set ["available", false];
         _jev set ["reason", format ["%1 failed requests in a row, last: %2", _streak, _why]];
-        _jev set ["probeTime", time];
+        _jev set ["probeTime", diag_tickTime];
         ["Jev unavailable: %1", [_jev get "reason"]] call AIC_fnc_log;
     };
 };
@@ -89,14 +91,15 @@ if (isNil "_req") exitWith {
     false
 };
 _pending deleteAt _id;
+private _now = diag_tickTime;
 private _tag = _req getOrDefault ["tag", ""];
-private _asked = _req getOrDefault ["time", time];
+private _asked = _req getOrDefault ["time", _now];
 
 // --- failure: the extension passes the HTTP status and detail as the payload
 if (!_ok || { isNil "_payload" } || { !(_payload isEqualType []) }) exitWith {
     private _msg = if (!isNil "_payload" && { _payload isEqualType "" }) then { _payload } else { "no payload" };
     [_msg] call _fnc_failed;
-    _jev set ["lastError", [time, _id, _tag, _msg]];
+    _jev set ["lastError", [_now, _id, _tag, _msg]];
     ["Jev: request %1 (%2) failed: %3", [_id, _tag, _msg]] call _logFailure;
     false
 };
@@ -130,15 +133,18 @@ if (count _answers == 0) exitWith {
     false
 };
 
-_answers set ["_time", time];
-_answers set ["_latency", time - _asked];
+_answers set ["_time", _now];
+_answers set ["_latency", (_now - _asked) max 0];
 // the assault the questions were about travels with the request (jevAsk keeps
-// the state in the pending record), so a late answer names the right assault
-private _reqState = _req getOrDefault ["state", createHashMap];
-private _assault = "";
-if (_reqState isEqualType createHashMap) then {
-    _assault = _reqState getOrDefault ["assault_id", ""];
-    if !(_assault isEqualType "") then { _assault = ""; };
+// "assault" in the pending record), so a late answer names the right assault
+private _assault = _req getOrDefault ["assault", ""];
+if !(_assault isEqualType "") then { _assault = ""; };
+if (_assault isEqualTo "") then {
+    private _reqState = _req getOrDefault ["state", createHashMap];
+    if (_reqState isEqualType createHashMap) then {
+        _assault = _reqState getOrDefault ["assault_id", ""];
+        if !(_assault isEqualType "") then { _assault = ""; };
+    };
 };
 _answers set ["_assault", _assault];
 (_jev getOrDefault ["answered", createHashMap]) set [_tag, _answers];

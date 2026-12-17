@@ -34,4 +34,10 @@ class CfgRemoteExec
         class AIC_fnc_groupEvent { allowedTargets = 2; };
         class AIC_fnc_hcReport { allowedTargets = 2; };
     };
+    class Commands
+    {
+        class switchMove { allowedTargets = 0; };
+        class deleteGroup { allowedTargets = 0; };
+        class sideChat { allowedTargets = 0; };
+    };
 };

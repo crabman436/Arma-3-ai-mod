@@ -84,8 +84,10 @@ if (!_on) exitWith {
     private _rc = _rec getOrDefault ["recover", createHashMap];
     if (!(_rc isEqualType createHashMap) || { count _rc == 0 }) then { continue };
     private _grp = _rec getOrDefault ["group", grpNull];
-    if (isNull _grp || { ({ alive _x } count (units _grp)) == 0 }) then { _rec deleteAt "recover"; continue };
+    private _alive = if (isNull _grp) then { [] } else { (units _grp) select { alive _x } };
+    if (isNull _grp || { _alive isEqualTo [] }) then { _rec deleteAt "recover"; continue };
     private _leader = leader _grp;
+    if (isNull _leader || { !alive _leader }) then { _leader = _alive select 0; };
     private _task = _rec getOrDefault ["task", "IDLE"];
     private _phase = _rc getOrDefault ["phase", ""];
     private _spot = _rc getOrDefault ["spot", []];
@@ -122,21 +124,66 @@ if (!_on) exitWith {
 
     switch (_phase) do {
         case "RALLY": {
-            if (_task isNotEqualTo "RETREAT" || { count _spot >= 2 && { (_leader distance2D _spot) < AIC_RECOVER_ARRIVE } }) then {
+            private _placeId = _rc getOrDefault ["place", ""];
+            private _place = if (_placeId isNotEqualTo "") then { [_cmd, _placeId] call AIC_fnc_getObjective } else { createHashMap };
+            private _placeOwned = count _place > 0 && { (_place getOrDefault ["owner", sideUnknown]) isEqualTo _side };
+            if (_placeId isNotEqualTo "" && { !_placeOwned }) then {
+                // the rally place fell or is gone: redirect to held base if available, else clear
+                _placeId = "";
+                _rc set ["place", ""];
+                if (_hasBase) then {
+                    _spot = +_basePos;
+                    _rc set ["spot", _spot];
+                    _rc set ["place", _baseId];
+                    _placeId = _baseId;
+                    _place = _base;
+                    _placeOwned = true;
+                    _rc set ["tryTime", time];
+                    [_cmd, _grp, "RETREAT", _spot, _baseId, true] call AIC_fnc_issueOrder;
+                    _task = "RETREAT";
+                };
+            };
+            private _pr = _place getOrDefault ["radius", 300];
+            if !(_pr isEqualType 0) then { _pr = 300 };
+            private _arrive = if (_placeOwned) then { AIC_NEAR_HQ_GROUND max (_pr * 1.5) } else { AIC_NEAR_HQ_GROUND };
+            private _arrived = (count _spot < 2)
+                || { (_leader distance2D _spot) < AIC_RECOVER_ARRIVE }
+                || { _task isNotEqualTo "RETREAT" && { (_leader distance2D _spot) < _arrive } };
+            if (!_arrived) then {
+                if (_task isNotEqualTo "RETREAT") then {
+                    if ((time - (_rc getOrDefault ["time", time])) > AIC_RECOVER_TIMEOUT) then {
+                        [_grp, _rec, "could not reach rally spot in time, left to the garrison system"] call _fnc_giveUp;
+                        _changes = _changes + 1;
+                    } else {
+                        if ((time - (_rc getOrDefault ["tryTime", -1e6])) > 60) then {
+                            _rc set ["tryTime", time];
+                            [_cmd, _grp, "RETREAT", _spot, _placeId, true] call AIC_fnc_issueOrder;
+                        };
+                    };
+                };
+            } else {
                 // the spot a held place: its garrison has the group from here
-                if ((_rc getOrDefault ["place", ""]) isNotEqualTo "") then {
-                    private _place = [_cmd, _rc get "place"] call AIC_fnc_getObjective;
-                    if (count _place > 0 && { (_place getOrDefault ["isBase", false]) isEqualTo true }) then {
+                if (_placeOwned) then {
+                    if ((_place getOrDefault ["isBase", false]) isEqualTo true) then {
                         // home already: refill and done (men still missing are
                         // retried while the group stays, as after a ride)
-                        [_cmd, _grp, _rc get "place"] call AIC_fnc_refillGroup;
+                        _rec set ["home", _placeId];
+                        private _added = [_cmd, _grp, _placeId] call AIC_fnc_refillGroup;
+                        if (_added > 0) then {
+                            [_cmd, _grp, false] call AIC_fnc_setGroupSim;
+                            _rec set ["garrisonDone", false];
+                            _rec set ["garrisonToken", -1];
+                        };
+                        if (_task isEqualTo "RETREAT") then {
+                            [_cmd, _grp, "DEFEND", _spot, _placeId, true] call AIC_fnc_issueOrder;
+                        };
                         if (({ alive _x } count (units _grp)) < (_rec getOrDefault ["initialSize", 1])) then {
-                            _rec set ["refillDue", [_rc get "place", time]];
+                            _rec set ["refillDue", [_placeId, time]];
                         };
                         _rec deleteAt "recover";
                         _changes = _changes + 1;
                     } else {
-                        [_cmd, _grp, "DEFEND", _spot, _rc get "place", true] call AIC_fnc_issueOrder;
+                        [_cmd, _grp, "DEFEND", _spot, _placeId, true] call AIC_fnc_issueOrder;
                         _rc set ["phase", "WAIT"];
                         _rc set ["time", time];
                         _changes = _changes + 1;
@@ -184,6 +231,11 @@ if (!_on) exitWith {
             if (_task isNotEqualTo "TRANSPORTED" && { (_leader distance2D _basePos) < (_r * 1.5) }) then {
                 _rec set ["home", _baseId];
                 private _n = [_cmd, _grp, _baseId] call AIC_fnc_refillGroup;
+                if (_n > 0) then {
+                    [_cmd, _grp, false] call AIC_fnc_setGroupSim;
+                    _rec set ["garrisonDone", false];
+                    _rec set ["garrisonToken", -1];
+                };
                 _rec deleteAt "recover";
                 // what could not be replaced now (a threat near the base, the budget
                 // spent) is tried again while the group stays at the base
@@ -222,17 +274,26 @@ if (!_on) exitWith {
     private _due = _rec getOrDefault ["refillDue", []];
     if (!(_due isEqualType []) || { count _due < 2 }) then { continue };
     private _grp = _rec getOrDefault ["group", grpNull];
-    if (isNull _grp || { ({ alive _x } count (units _grp)) == 0 } || { (time - (_due select 1)) > 3600 }) then { _rec deleteAt "refillDue"; continue };
+    private _alive = if (isNull _grp) then { [] } else { (units _grp) select { alive _x } };
+    if (isNull _grp || { _alive isEqualTo [] } || { (time - (_due select 1)) > 3600 }) then { _rec deleteAt "refillDue"; continue };
     if ((time - (_rec getOrDefault ["refillTry", -1e6])) < AIC_RECOVER_RETRY) then { continue };
     _rec set ["refillTry", time];
     private _initial = _rec getOrDefault ["initialSize", 0];
-    if (!(_initial isEqualType 0) || { ({ alive _x } count (units _grp)) >= _initial }) then { _rec deleteAt "refillDue"; continue };
+    if (!(_initial isEqualType 0) || { (count _alive) >= _initial }) then { _rec deleteAt "refillDue"; continue };
     private _b = [_cmd, _due select 0] call AIC_fnc_getObjective;
     private _bPos = _b getOrDefault ["pos", []];
     private _r = _b getOrDefault ["radius", 300];
     if !(_r isEqualType 0) then { _r = 300 };
-    if (count _b == 0 || { !(_bPos isEqualType []) } || { count _bPos < 2 } || { ((getPosATL leader _grp) distance2D _bPos) > (_r * 1.5) }) then { _rec deleteAt "refillDue"; continue };
-    [_cmd, _grp, _due select 0] call AIC_fnc_refillGroup;
+    private _ldr = leader _grp;
+    if (isNull _ldr || { !alive _ldr }) then { _ldr = _alive select 0; };
+    if (count _b == 0 || { (_b getOrDefault ["owner", sideUnknown]) isNotEqualTo _side } || { !(_bPos isEqualType []) } || { count _bPos < 2 } || { ((getPosATL _ldr) distance2D _bPos) > (_r * 1.5) }) then { _rec deleteAt "refillDue"; continue };
+    private _added = [_cmd, _grp, _due select 0] call AIC_fnc_refillGroup;
+    if (_added > 0) then {
+        [_cmd, _grp, false] call AIC_fnc_setGroupSim;
+        _rec set ["garrisonDone", false];
+        _rec set ["garrisonToken", -1];
+        if (((count _alive) + _added) >= _initial) then { _rec deleteAt "refillDue"; };
+    };
 } forEach _groupData;
 
 _changes

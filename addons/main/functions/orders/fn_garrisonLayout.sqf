@@ -99,6 +99,7 @@ for "_b" from 0 to 315 step 45 do {
     private _p = _c getPos [_ringR * 0.85, _b];
     _p = [_p select 0, _p select 1, 0];
     private _q = [_p, (_ringR * 0.25) min 80, "hills + meadow - 2*houses - trees - 10*sea", 7] call AIC_fnc_bestPlace;
+    if (_q isNotEqualTo [] && {isOnRoad _q}) then {_q = []};
     if (_q isEqualTo [] && {!surfaceIsWater _p} && {!isOnRoad _p}
         && {(_p isFlatEmpty [4, -1, 0.4, 4, 0, false]) isNotEqualTo []}) then {_q = _p};
     if (_q isNotEqualTo [] && {!([_q] call AIC_fnc_onRunway)}) then {_outposts pushBack [_b, _q]};

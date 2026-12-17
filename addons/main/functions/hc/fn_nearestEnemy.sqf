@@ -22,17 +22,21 @@
 params [["_unit", objNull, [objNull]], ["_from", objNull, [objNull, []]]];
 
 if (isNull _unit) exitWith { objNull };
+if ((_from isEqualType objNull && { isNull _from }) || { _from isEqualType [] && { count _from < 2 } }) then {
+    _from = _unit;
+};
 if (local _unit) exitWith { _unit findNearestEnemy _from };
 private _entry = ([] call AIC_fnc_hcKnown) getOrDefault [hashValue group _unit, [[], objNull]];
 private _e = _entry select 1;
-if (!isNull _e && { alive _e }) exitWith { _e };
-// the client's findNearestEnemy can lag behind its target list: the nearest
-// living target of the same report
-private _best = objNull;
-private _bestD = 1e9;
+private _eValid = !isNull _e && { alive _e } && { !captive _e };
+if (_eValid && { _from isEqualTo _unit }) exitWith { _e };
+// the client's findNearestEnemy is relative to the leader and can lag
+// behind its target list: pick the nearest living non-captive target to _from
+private _best = if (_eValid) then { _e } else { objNull };
+private _bestD = if (_eValid) then { _e distance2D _from } else { 1e9 };
 {
     private _o = _x select 4;
-    if (!isNull _o && { alive _o }) then {
+    if (!isNull _o && { alive _o } && { !captive _o }) then {
         private _d = _o distance2D _from;
         if (_d < _bestD) then { _bestD = _d; _best = _o; };
     };

@@ -465,25 +465,25 @@ Support runs before rearming. A plane at its loiter waypoint is available for an
 | Field | Value |
 |---|---|
 | Type | IMPROVEMENT |
-| Status | OPEN |
+| Status | IN_REVIEW |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-11-03 |
-| Confidence | Review recommendation; implementation not started |
-| Owner / claim token | Unassigned / — |
+| Last updated | 2026-12-17 |
+| Confidence | Static lint & Cargo checks passed; HEMTT & Arma runtime pending |
+| Owner / claim token | Antigravity / `swarm/improve-and-fix-bugs` (claim released on hand-off) |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`01e0eeda58fbc5e109cd4d31025ac5013d8b14bb`](https://github.com/crabman436/Arma-3-ai-mod/commit/01e0eeda58fbc5e109cd4d31025ac5013d8b14bb) |
-| Work branch / PR | — |
+| Last assessed code | `b4c6bc6` |
+| Work branch / PR | `swarm/improve-and-fix-bugs` |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
 | Verified on / by | — / — |
 | Verified commit / environment / evidence | — / — / — |
-| Related records | F01–F09, R01–R02 |
+| Related records | F01–F13, R01–R02 |
 
 - [ ] Implementation or resolution landed and is linked.
 - [ ] Acceptance checks passed and verification evidence is linked.
 
-This branch has a HEMTT project but no checked-in test directory or GitHub Actions workflow. Add a pinned HEMTT build/lint check and a dedicated-server acceptance mission for these findings, transport aborts, commander removal, ownership transfer, and large AI-versus-AI battles. Other branches' test coverage was not audited. See [project.toml:1–29](https://github.com/crabman436/Arma-3-ai-mod/blob/01e0eeda58fbc5e109cd4d31025ac5013d8b14bb/.hemtt/project.toml#L1-L29).
+This branch has a HEMTT project (`project.toml:1-29`), `tests/run-arma-tests.sh`, and five test missions. On `swarm/improve-and-fix-bugs`, added `tests/lint-sqf.py`, `.github/workflows/sqf-and-hemtt.yml`, 6 missing VR regression tests (`t_f03_f04_surplus`, `t_f05_direct_go`, `t_f06_hq_capture`, `t_f09_cas_rearm`, `t_f12_supply_abort`, `t_jev`), and fixes to `t_support`, `t_fortify`, `t_paradrop`, `harness.sqf`, and `run-arma-tests.sh`.
 
 **Acceptance checks for closure:**
 
@@ -495,6 +495,7 @@ This branch has a HEMTT project but no checked-in test directory or GitHub Actio
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-11-03 | Codex | Created → OPEN | Imported as a proposed improvement. Baseline `01e0eed`; [historical review](reviews/2026-11-03-initial-review.md). |
+| 2026-12-17 | Antigravity | OPEN → IN_REVIEW | Added `tests/lint-sqf.py`, `.github/workflows/sqf-and-hemtt.yml`, 6 VR regression tests, and `run-arma-tests.sh`/`harness.sqf` fixes on `swarm/improve-and-fix-bugs`. `python3 tests/lint-sqf.py` and `bash -n` pass; `hemtt` and `arma3server` unavailable in Linux VM. |
 
 <a id="i02"></a>
 
@@ -541,15 +542,15 @@ Task bookkeeping is repeated across orders, transport, supply, support, and rear
 | Field | Value |
 |---|---|
 | Type | IMPROVEMENT |
-| Status | OPEN |
+| Status | IN_REVIEW |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-11-03 |
-| Confidence | Review recommendation; implementation not started |
-| Owner / claim token | Unassigned / — |
+| Last updated | 2026-12-17 |
+| Confidence | Source-verified on `swarm/improve-and-fix-bugs` |
+| Owner / claim token | Antigravity / `swarm/improve-and-fix-bugs` (claim released on hand-off) |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`01e0eeda58fbc5e109cd4d31025ac5013d8b14bb`](https://github.com/crabman436/Arma-3-ai-mod/commit/01e0eeda58fbc5e109cd4d31025ac5013d8b14bb) |
-| Work branch / PR | — |
+| Last assessed code | `b4c6bc6` |
+| Work branch / PR | `swarm/improve-and-fix-bugs` |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
 | Verified on / by | — / — |
@@ -563,14 +564,15 @@ The planner header describes a 1.5× attack ratio, smaller force floors, and poo
 
 **Acceptance checks for closure:**
 
-- [ ] Function comments match the current ratios, floors, caps, and patrol algorithm.
-- [ ] README, CONTRACT, constants, and changed comments agree for the affected behavior.
+- [x] Function comments match the current ratios, floors, caps, and patrol algorithm.
+- [x] README, CONTRACT, constants, and changed comments agree for the affected behavior.
 
 **Activity and decision history** — append entries; retain discovery and earlier fix attempts.
 
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-11-03 | Codex | Created → OPEN | Imported as a proposed improvement. Baseline `01e0eed`; [historical review](reviews/2026-11-03-initial-review.md). |
+| 2026-12-17 | Antigravity | OPEN → IN_REVIEW | Updated headers in `fn_allocateForces.sqf`, `fn_assaultCycle.sqf`, `fn_orderPatrol.sqf`, `fn_orderReinforce.sqf`, `fn_monitorGarrison.sqf`, `fn_commanderCycle.sqf`, `fn_moduleCommander.sqf`, `fn_jevAdvisor.sqf`, `fn_jevAnswers.sqf` and synced `CONTRACT.md` + `README.md` on `swarm/improve-and-fix-bugs`. |
 
 <a id="i04"></a>
 
@@ -579,29 +581,29 @@ The planner header describes a 1.5× attack ratio, smaller force floors, and poo
 | Field | Value |
 |---|---|
 | Type | IMPROVEMENT |
-| Status | IN_REVIEW |
+| Status | FIXED |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-11-05 |
-| Confidence | Measured on a dedicated server (Altis stress mission) |
+| Last updated | 2026-12-17 |
+| Confidence | Measured on a dedicated server (Altis stress mission); marker reuse unmeasured in engine |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`01e0eeda58fbc5e109cd4d31025ac5013d8b14bb`](https://github.com/crabman436/Arma-3-ai-mod/commit/01e0eeda58fbc5e109cd4d31025ac5013d8b14bb) |
-| Work branch / PR | `claude/scale-review` |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
+| Last assessed code | `b4c6bc6` |
+| Work branch / PR | `claude/scale-review` (PR #9) + `swarm/improve-and-fix-bugs` (marker reuse) |
+| Fixed on / by | 2026-11-05 / Claude (Opus 5.5) |
+| Fix commit / PR | [`fe1a638`](https://github.com/crabman436/Arma-3-ai-mod/commit/fe1a638) / PR #9 |
 | Verified on / by | — / — |
 | Verified commit / environment / evidence | — / — / — |
 | Related records | — |
 
-- [ ] Implementation or resolution landed and is linked.
+- [x] Implementation or resolution landed and is linked.
 - [ ] Acceptance checks passed and verification evidence is linked.
 
 Every commander rebuilds hostile positions from all units and checks them against groups; proximity work can approach groups × hostile units per cycle. Debug markers are deleted and globally recreated each cycle. Benchmark representative dedicated-server missions, then consider shared snapshots, spatial indexing, and marker updates in place. See [fn_dynSimCycle.sqf:105–120](https://github.com/crabman436/Arma-3-ai-mod/blob/01e0eeda58fbc5e109cd4d31025ac5013d8b14bb/addons/main/functions/logistics/fn_dynSimCycle.sqf#L105-L120) and [fn_updateDebugMarkers.sqf:49–83](https://github.com/crabman436/Arma-3-ai-mod/blob/01e0eeda58fbc5e109cd4d31025ac5013d8b14bb/addons/main/functions/ui/fn_updateDebugMarkers.sqf#L49-L83).
 
 **Acceptance checks for closure:**
 
-- [ ] A representative server workload and baseline measurements are recorded.
+- [x] A representative server workload and baseline measurements are recorded.
 - [ ] The chosen optimization is measured against that baseline, with gameplay regressions checked.
 
 **Activity and decision history** — append entries; retain discovery and earlier fix attempts.
@@ -610,6 +612,7 @@ Every commander rebuilds hostile positions from all units and checks them agains
 |---|---|---|---|
 | 2026-11-03 | Codex | Created → OPEN | Imported as a proposed improvement. Baseline `01e0eed`; [historical review](reviews/2026-11-03-initial-review.md). |
 | 2026-11-05 | Claude (Opus 5.5) | OPEN → IN_REVIEW | Workload: `tests/missions/aic_stress.Altis` (154 groups, ~880 units, 600 s) with per-step profiling (`AIC_ns` `"profile"`). Baseline: one cycle 70–100 ms CPU per side, server FPS 19 bound by unit AI. Changes: known-enemy grid in `dynSimCycle` (hostile-unit grid already there), lazy per-group tests in `monitorOrders`, `garrisonCycle`, `updateGroups`, `splitForAttack`, `supplyCycle`; headless-client offload: server FPS 19 → 27 with one headless client. Debug-marker traffic left as is (debug only). |
+| 2026-12-17 | Antigravity | IN_REVIEW → FIXED | Landed on `claude/arma3-ai-coordination-qilgd4` via PR #9 (`fe1a638`). Additionally, `swarm/improve-and-fix-bugs` updates `fn_updateDebugMarkers.sqf` to reuse `aic_dbg_<side>_<i>` markers in place (`*Local` setters + single global commit) to eliminate per-cycle marker broadcast churn. |
 
 <a id="i05"></a>
 
@@ -686,6 +689,7 @@ CAS eligibility and plane rearming use `someAmmo` after separately checking for 
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-11-03 | Codex | Created → NEEDS_REPRO | Imported as an unconfirmed runtime investigation. Baseline `01e0eed`; [historical review](reviews/2026-11-03-initial-review.md). |
+| 2026-12-17 | Antigravity | NEEDS_REPRO (note) | Revalidated at `b4c6bc6`: `fn_supplyCycle.sqf` filters `magazinesAllTurrets` minus `smoke`/`flare`/`chaff`/`laserbatteries` (`swarm/improve-and-fix-bugs` also handles disappeared empty mags on shared turrets and round-capacity share against `CfgMagazines`); `fn_supportCycle.sqf` and `fn_rearmCycle.sqf` still use `someAmmo`. Runtime countermeasure check in Arma 3 remains pending. |
 
 <a id="r02"></a>
 
@@ -696,13 +700,13 @@ CAS eligibility and plane rearming use `someAmmo` after separately checking for 
 | Type | INVESTIGATION |
 | Status | NEEDS_REPRO |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-11-03 |
+| Last updated | 2026-12-17 |
 | Confidence | Unconfirmed; requires engine evidence |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`01e0eeda58fbc5e109cd4d31025ac5013d8b14bb`](https://github.com/crabman436/Arma-3-ai-mod/commit/01e0eeda58fbc5e109cd4d31025ac5013d8b14bb) |
-| Work branch / PR | — |
+| Last assessed code | `b4c6bc6` |
+| Work branch / PR | `swarm/improve-and-fix-bugs` (intel timestamp/err fixes) |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
 | Verified on / by | — / — |
@@ -724,6 +728,7 @@ Intel substitutes current time for a nonpositive last-seen timestamp. Fire-suppo
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-11-03 | Codex | Created → NEEDS_REPRO | Imported as an unconfirmed runtime investigation. Baseline `01e0eed`; [historical review](reviews/2026-11-03-initial-review.md). |
+| 2026-12-17 | Antigravity | NEEDS_REPRO (note) | Revalidated at `b4c6bc6`: on `swarm/improve-and-fix-bugs`, `fn_gatherIntel.sqf` takes max `lastSeen` across observers, preserves prior `lastSeen` on `<= 0` shared knowledge, and stores `"err"` on contacts. Arma 3 runtime artillery precision test remains pending. |
 
 <a id="f10"></a>
 
@@ -920,15 +925,15 @@ Late-marker detection tests whether any existing objective of the same source co
 | Field | Value |
 |---|---|
 | Type | IMPROVEMENT |
-| Status | OPEN |
+| Status | IN_REVIEW |
 | Found on / reported by | 2026-11-03 / Codex (second review) |
-| Last updated | 2026-11-03 |
-| Confidence | Review recommendation; implementation not started |
-| Owner / claim token | Unassigned / — |
+| Last updated | 2026-12-17 |
+| Confidence | Source-verified on `swarm/improve-and-fix-bugs`; Arma runtime pending |
+| Owner / claim token | Antigravity / `swarm/improve-and-fix-bugs` (claim released on hand-off) |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`564dd8ce56e7ca1840fde15871d0ccb9cc415985`](https://github.com/crabman436/Arma-3-ai-mod/commit/564dd8ce56e7ca1840fde15871d0ccb9cc415985) |
-| Work branch / PR | — |
+| Last assessed code | `b4c6bc6` |
+| Work branch / PR | `swarm/improve-and-fix-bugs` |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
 | Verified on / by | — / — |
@@ -956,6 +961,7 @@ setMarch(false) always enables AUTOCOMBAT, disables forced road following, and r
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-11-03 | Codex | Created → OPEN | [Second review](reviews/2026-11-03-second-review.md), assessed `564dd8c`; no implementation or engine run. |
+| 2026-12-17 | Antigravity | OPEN → IN_REVIEW | Implemented pre-march `AUTOCOMBAT` save/restore (`checkAIFeature` / `AIC_marchAutoCombat`) and AIC-owned vehicle override markers (`AIC_marchRoad`, `AIC_marchConvoy`, `AIC_marchSpeed`) in `fn_setMarch.sqf` (+ `fn_splitForAttack.sqf` + `fn_groupEvent.sqf` `"Empty"` cleanup) on `swarm/improve-and-fix-bugs`. Arma runtime check pending. |
 
 <a id="i07"></a>
 
@@ -964,22 +970,22 @@ setMarch(false) always enables AUTOCOMBAT, disables forced road following, and r
 | Field | Value |
 |---|---|
 | Type | IMPROVEMENT |
-| Status | OPEN |
+| Status | FIXED |
 | Found on / reported by | 2026-11-03 / Codex (second review) |
-| Last updated | 2026-11-03 |
-| Confidence | Review recommendation; implementation not started |
+| Last updated | 2026-12-17 |
+| Confidence | Source-verified; Arma runtime check pending |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`564dd8ce56e7ca1840fde15871d0ccb9cc415985`](https://github.com/crabman436/Arma-3-ai-mod/commit/564dd8ce56e7ca1840fde15871d0ccb9cc415985) |
-| Work branch / PR | — |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
+| Last assessed code | `b4c6bc6` |
+| Work branch / PR | `swarm/improve-and-fix-bugs` (residuals: `IsBase` modules & marker ordering) |
+| Fixed on / by | 2026-11-05 / Claude (Opus 5.5) |
+| Fix commit / PR | [`c0b18d9`](https://github.com/crabman436/Arma-3-ai-mod/commit/c0b18d9) / PR #7 |
 | Verified on / by | — / — |
 | Verified commit / environment / evidence | — / — / — |
 | Related records | F06, F13 |
 
-- [ ] Implementation or resolution landed and is linked.
+- [x] Implementation or resolution landed and is linked.
 - [ ] Acceptance checks passed and verification evidence is linked.
 
 **Evidence:** [fn_collectObjectives.sqf:119–135](https://github.com/crabman436/Arma-3-ai-mod/blob/564dd8ce56e7ca1840fde15871d0ccb9cc415985/addons/main/functions/intel/fn_collectObjectives.sqf#L119-L135); [fn_createCommander.sqf:157–190](https://github.com/crabman436/Arma-3-ai-mod/blob/564dd8ce56e7ca1840fde15871d0ccb9cc415985/addons/main/functions/core/fn_createCommander.sqf#L157-L190); [fn_garrisonStatus.sqf:76–103](https://github.com/crabman436/Arma-3-ai-mod/blob/564dd8ce56e7ca1840fde15871d0ccb9cc415985/addons/main/functions/logistics/fn_garrisonStatus.sqf#L76-L103).
@@ -1000,6 +1006,7 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-11-03 | Codex | Created → OPEN | [Second review](reviews/2026-11-03-second-review.md), assessed `564dd8c`; no implementation or engine run. |
+| 2026-12-17 | Antigravity | OPEN → FIXED | Revalidated at `b4c6bc6`: co-located `aic_base_<side>` already folded into `BASE_HQ` by `c0b18d9` (PR #7). Residuals fixed on `swarm/improve-and-fix-bugs` (`fn_collectObjectives.sqf` consolidates HQ-located `IsBase` modules and orders HQ-covering base markers first). |
 
 ## Adding future findings
 

@@ -4,7 +4,8 @@
  *   Finds a water position for naval groups: the position itself if it is
  *   on water, otherwise the first water point on the line from the
  *   position towards a reference (usually the group leader), searched in
- *   50 m steps up to a maximum distance.
+ *   50 m steps up to a maximum distance; if that direct ray hits a
+ *   peninsula, fans +-45 and +-90 degrees off it.
  *
  * Parameters:
  *   0: ARRAY          - position [x,y] or [x,y,z]
@@ -36,5 +37,14 @@ private _water = [];
 for "_d" from 50 to _maxDist step 50 do {
     private _try = _p getPos [_d, _dir];
     if (surfaceIsWater _try) exitWith { _water = [_try select 0, _try select 1, 0]; };
+};
+if (_water isEqualTo []) then {
+    for "_d" from 50 to _maxDist step 50 do {
+        {
+            private _try = _p getPos [_d, _dir + _x];
+            if (surfaceIsWater _try) exitWith { _water = [_try select 0, _try select 1, 0]; };
+        } forEach [45, -45, 90, -90];
+        if (_water isNotEqualTo []) exitWith {};
+    };
 };
 _water

@@ -2,7 +2,7 @@
 # Runs the AIC test missions on a local Arma 3 dedicated server (Windows,
 # Git Bash) and reports the results from the RPT.
 #
-#   tests/run-arma-tests.sh                      # both missions, ARMA default below
+#   tests/run-arma-tests.sh                      # all default missions below
 #   MISSIONS=aic_scenarios.Stratis SOAK=240 tests/run-arma-tests.sh
 #   MISSIONS=aic_stress.Altis SOAK=600 GROUPS_PER_SIDE=80 tests/run-arma-tests.sh   (load test)
 #   HC=2 MISSIONS=aic_stress.Altis tests/run-arma-tests.sh   (with 2 headless clients)
@@ -11,23 +11,25 @@
 #       (other mods loaded as well: folder names under <ARMA>/!Workshop or <ARMA>, ";"-separated)
 #
 # Missions (tests/missions/*): aic_regression.VR (unit checks of the real
-# functions + a soak with two live commanders) and aic_scenarios.Stratis
-# (paradrop flight from the airfield, fortification of the airfield and a
-# town). tests/missions/common/harness.sqf is copied into each.
+# functions + a soak with two live commanders), aic_scenarios.Stratis
+# (paradrop flight, fast-rope, hot LZ, fortification), aic_city.Altis
+# (large-town and airfield layered garrisons), and aic_airlift.Tanoa
+# (inter-airfield plane airlift). tests/missions/common/harness.sqf is
+# copied into each.
 #
 # What it touches outside the repo: <ARMA>/MPMissions/<mission> (copied fresh
 # every run). The mod is staged in .hemttout/arma-test, the server profile and
 # RPTs live there too. HC=N (default 0) also starts N headless clients on
 # this PC (each mission has three slots; their RPTs are checked too). Exit
-# code 0 only when every check passed (SKIPs are allowed) and no RPT holds a
-# script error.
+# code 0 only when every check passed (SKIPs are allowed), ONLY= matched at
+# least one test if set, and no RPT holds a script error.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 ARMA="${ARMA:-/d/SteamLibrary/steamapps/common/Arma 3}"
 SOAK="${SOAK:-240}"
-TIMEOUT="${TIMEOUT:-1500}"
-MISSIONS="${MISSIONS:-aic_regression.VR aic_scenarios.Stratis}"
+TIMEOUT="${TIMEOUT:-2400}"
+MISSIONS="${MISSIONS:-aic_regression.VR aic_scenarios.Stratis aic_city.Altis aic_airlift.Tanoa}"
 HC="${HC:-0}"
 STAGE="$REPO/.hemttout/arma-test"
 # extra mods, by folder name (<ARMA>/!Workshop/<name> or <ARMA>/<name>)
@@ -45,6 +47,8 @@ if tasklist 2>/dev/null | grep -qi "arma3server_x64.exe"; then
     echo "an Arma 3 dedicated server is already running; stop it first" >&2; exit 2
 fi
 
+echo "== check"
+(cd "$REPO" && hemtt check >/dev/null 2>&1) || { (cd "$REPO" && hemtt check); exit 2; }
 echo "== build"
 (cd "$REPO" && hemtt build >/dev/null 2>&1) || { (cd "$REPO" && hemtt build); exit 2; }
 
@@ -52,9 +56,18 @@ echo "== stage"
 rm -rf "$STAGE"
 mkdir -p "$STAGE/@aic_test"
 cp -r "$REPO/.hemttout/build/." "$STAGE/@aic_test/"
+if [ -d "$REPO/extension/aic_jev/dist" ]; then
+    shopt -s nullglob
+    _EXT_FILES=("$REPO/extension/aic_jev/dist/"*)
+    shopt -u nullglob
+    if [ "${#_EXT_FILES[@]}" -gt 0 ]; then
+        cp -r "${_EXT_FILES[@]}" "$STAGE/@aic_test/"
+    fi
+fi
 W() { cygpath -w "$1"; }
 
 STATUS=0
+TOTAL_RUNS=0
 for MISSION in $MISSIONS; do
     echo
     echo "######## $MISSION"
@@ -141,16 +154,21 @@ CFG
         grep -a "AIC_TEST|SOAKSTAT" "$R" | sed 's/^[0-9: ]*//' | cut -c1-260 || true
     fi
     echo "== script errors"
-    RPTS="$R"
+    RPTS=("$R")
     for i in $(seq 1 "$HC"); do
         H="$(ls -t "$PROFILE-hc$i"/*.rpt 2>/dev/null | head -1 || true)"
-        if [ -n "$H" ]; then cp "$H" "$STAGE/last-$MISSION-hc$i.rpt"; RPTS="$RPTS $H"; else echo "headless client $i wrote no RPT"; fi
+        if [ -n "$H" ]; then cp "$H" "$STAGE/last-$MISSION-hc$i.rpt"; RPTS+=("$H"); else echo "headless client $i wrote no RPT"; fi
     done
-    ERR=$(for F in $RPTS; do grep -a -n -A6 "Error in expression\|Error position\|Error Undefined\|Error Generic\|Error Type\|Error Missing\|Error Zero divisor\|Error Invalid number\|Error Foreign" "$F" | sed "s|^|$(basename "$F"): |" || true; done)
-    if [ -n "$ERR" ]; then printf '%s
-' "$ERR" | head -120 || true; STATUS=1; else echo "none"; fi
+    ERR=$(for F in "${RPTS[@]}"; do grep -a -n -A6 "Error in expression\|Error position\|Error Undefined\|Error Generic\|Error Type\|Error Missing\|Error Zero divisor\|Error Invalid number\|Error Foreign\|Warning Message:\|Preprocessor failed" "$F" | sed "s|^|$(basename "$F"): |" || true; done)
+    if [ -n "$ERR" ]; then printf '%s\n' "$ERR" | head -120 || true; STATUS=1; else echo "none"; fi
     FAILS=$(grep -ac "AIC_TEST|.*|FAIL|" "$R" || true)
     DONE=$(grep -ac "AIC_TEST|DONE" "$R" || true)
+    RUNS=$(grep -ac "AIC_TEST|RUN|" "$R" || true)
+    TOTAL_RUNS=$((TOTAL_RUNS + RUNS))
     if [ "$DONE" -lt 1 ] || [ "$FAILS" -gt 0 ]; then STATUS=1; fi
 done
+if [ -n "${ONLY:-}" ] && [ "$TOTAL_RUNS" -lt 1 ]; then
+    echo "ONLY=${ONLY} matched 0 tests across missions ($MISSIONS)" >&2
+    STATUS=1
+fi
 exit $STATUS

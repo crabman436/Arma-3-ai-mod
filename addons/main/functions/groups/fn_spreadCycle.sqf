@@ -44,6 +44,10 @@ private _list = [];
     if (isNull _grp || {(_rec getOrDefault ["type", ""]) isNotEqualTo "INF"}) then {continue};
     private _task = _rec getOrDefault ["task", ""];
     if !(_task in ["IDLE", "ATTACK", "REINFORCE", "DEFEND", "PATROL"]) then {continue};
+    // overwatch (SBF) and recovering groups at rally spots stay where put
+    if ((_rec getOrDefault ["overwatch", false]) isEqualTo true) then {continue};
+    private _recover = _rec getOrDefault ["recover", createHashMap];
+    if (_recover isEqualType createHashMap && {count _recover > 0}) then {continue};
     // a group fighting its way in stays on its lane
     if (_task isEqualTo "ATTACK" && {count (_rec getOrDefault ["taskPos", []]) >= 2}
         && {((leader _grp) distance2D (_rec get "taskPos")) < AIC_CROWD_ATTACK_KEEP}) then {continue};
@@ -62,6 +66,8 @@ private _list = [];
         && {(_rec getOrDefault ["garrisonToken", -1]) isEqualTo (_grp getVariable ["AIC_orderToken", 0])}) then {continue};
     _list pushBack [_rec, _grp, getPosATL _leader];
 } forEach (values _groupData);
+
+if (count _list < AIC_CROWD_GROUPS) exitWith {0};
 
 private _moved = 0;
 private _seen = [];

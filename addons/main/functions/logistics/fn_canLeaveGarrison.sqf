@@ -50,6 +50,8 @@ private _brokenUntil = _rec getOrDefault ["brokenUntil", -1];
 if (_brokenUntil isEqualType 0 && {_brokenUntil > time}
     && {([_cmd, "useMorale"] call AIC_fnc_getSetting) isEqualTo true}) exitWith { false };
 
+if !(([_cmd, "manageGarrisons"] call AIC_fnc_getSetting) isEqualTo true) exitWith { true };
+
 private _home = _rec getOrDefault ["home", ""];
 if (!(_home isEqualType "") || { _home isEqualTo "" }) exitWith { true };
 

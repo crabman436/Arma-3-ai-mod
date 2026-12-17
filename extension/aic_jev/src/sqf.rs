@@ -7,12 +7,15 @@ use arma_rs::{FromArma, FromArmaError};
 /// SQF numbers are 32-bit floats, so more precision would be noise.
 pub const DECIMAL_PLACES: usize = 6;
 
-/// Wraps `text` in double quotes and doubles every embedded double quote,
-/// which is how SQF escapes strings.
+/// Wraps `text` in double quotes, strips interior NUL bytes (so CString FFI
+/// callbacks never fail), and doubles every embedded double quote.
 pub fn escape_string(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len() + 2);
     escaped.push('"');
     for character in text.chars() {
+        if character == '\0' {
+            continue;
+        }
         if character == '"' {
             escaped.push_str("\"\"");
         } else {
@@ -105,6 +108,15 @@ mod tests {
         assert_eq!(escape_string("say \"hi\""), "\"say \"\"hi\"\"\"");
         assert_eq!(escape_string("back\\slash"), "\"back\\slash\"");
         assert_eq!(escape_string("ünïcödé ✓"), "\"ünïcödé ✓\"");
+    }
+
+    #[test]
+    fn escape_string_strips_nul_bytes() {
+        assert_eq!(escape_string("\0"), "\"\"");
+        assert_eq!(escape_string("a\0b\0c"), "\"abc\"");
+        let escaped = escape_string("bad\0\"quote\"\0");
+        assert_eq!(escaped, "\"bad\"\"quote\"\"\"");
+        assert!(std::ffi::CString::new(escaped).is_ok());
     }
 
     #[test]

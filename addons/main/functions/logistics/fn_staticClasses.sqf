@@ -57,10 +57,11 @@ if (_faction isNotEqualTo "") then {
         private _cls = configName _x;
         private _n = toLowerANSI _cls;
         private _sub = toLowerANSI getText (_x >> "editorSubcategory");
-        if (getNumber (_x >> "artilleryScanner") == 1) then { continue };
-        // some magazine on some turret: a real weapon
+        if (getNumber (_x >> "artilleryScanner") == 1 || { getNumber (_x >> "isUav") == 1 }) then { continue };
+        // some real weapon magazine on some turret (not only a laser designator)
         private _mags = [];
         { _mags append getArray (_x >> "magazines"); } forEach ("true" configClasses (_x >> "Turrets"));
+        _mags = _mags select { ((toLowerANSI _x) find "laserbatteries") < 0 };
         if (_mags isEqualTo []) then { continue };
         private _role = switch (true) do {
             case ((_n find "_aa") >= 0 || { (_sub find "_aa") >= 0 }): { "AA" };

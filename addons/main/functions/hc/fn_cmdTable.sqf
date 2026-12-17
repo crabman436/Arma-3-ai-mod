@@ -83,5 +83,12 @@ createHashMapFromArray [
     ["engineOn", { (_this select 0) engineOn (_this select 1) }],
     ["setFuel", { (_this select 0) setFuel (_this select 1) }],
     ["setVehicleAmmo", { (_this select 0) setVehicleAmmo (_this select 1) }],
-    ["doArtilleryFire", { (_this select 0) doArtilleryFire (_this select 1) }]
+    ["doArtilleryFire", { (_this select 0) doArtilleryFire (_this select 1) }],
+    // unit equipment (paradrop backpack restore)
+    ["clearAllItemsFromBackpack", { clearAllItemsFromBackpack (_this select 0); }],
+    ["addItemToBackpack", { (_this select 0) addItemToBackpack (_this select 1); }],
+    // supply cargo
+    ["setRepairCargo", { (_this select 0) setRepairCargo (_this select 1); }],
+    ["setFuelCargo", { (_this select 0) setFuelCargo (_this select 1); }],
+    ["setAmmoCargo", { (_this select 0) setAmmoCargo (_this select 1); }]
 ]

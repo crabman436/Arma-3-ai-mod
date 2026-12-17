@@ -37,7 +37,11 @@ params [
 
 if (!isServer || {isNull _group} || {count _obj == 0}) exitWith {[]};
 if !((_obj getOrDefault ["isBase", false]) isEqualTo true) exitWith {[]};
-if !(([_cmd, "useVehicleParks"] call AIC_fnc_getSetting) isEqualTo true) exitWith {[]};
+if !(([_cmd, "useVehicleParks"] call AIC_fnc_getSetting) isEqualTo true) exitWith {
+    private _rec = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _group, createHashMap];
+    if (count _rec > 0 && { "parkPad" in _rec }) then { _rec set ["parkPad", objNull]; };
+    []
+};
 
 private _key = ["parkSlots", "heliSlots"] select _isHeli;
 
@@ -75,27 +79,31 @@ if !(_key in _obj) then {
             };
         };
     };
-    // nothing fits (the engine's spot sat on a runway): laid out again next time
-    if (_slots isEqualTo []) exitWith {};
+    // cache empty layouts too so unsuitable terrain is not re-scanned every call
     _obj set [_key, _slots];
-    // the way parked vehicles face: out of the base (AIC_fnc_fortifyCycle lines them up)
-    if (!_isHeli) then {_obj set ["parkDir", _dir]};
-    ["%1: %2 park at '%3' with %4 places", [
-        _cmd getOrDefault ["side", sideUnknown], ["vehicle", "helicopter"] select _isHeli,
-        _obj getOrDefault ["name", ""], count _slots
-    ]] call AIC_fnc_log;
+    if (_slots isNotEqualTo []) then {
+        // the way parked vehicles face: out of the base (AIC_fnc_fortifyCycle lines them up)
+        if (!_isHeli) then {_obj set ["parkDir", _dir]};
+        ["%1: %2 park at '%3' with %4 places", [
+            _cmd getOrDefault ["side", sideUnknown], ["vehicle", "helicopter"] select _isHeli,
+            _obj getOrDefault ["name", ""], count _slots
+        ]] call AIC_fnc_log;
+    };
 };
 
+private _groupData = _cmd getOrDefault ["groupData", createHashMap];
+private _rec = _groupData getOrDefault [hashValue _group, createHashMap];
 private _slots = _obj getOrDefault [_key, []];
-if (_slots isEqualTo []) exitWith {[]};
+if (_slots isEqualTo []) exitWith {
+    if (_isHeli && { count _rec > 0 }) then { _rec set ["parkPad", objNull]; };
+    []
+};
 
 // --- find its place --------------------------------------------------------------
 private _claimKey = _key + "Claims";
 private _claims = _obj getOrDefault [_claimKey, createHashMap];
 _obj set [_claimKey, _claims];
-private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 private _id = _obj getOrDefault ["id", ""];
-private _rec = _groupData getOrDefault [hashValue _group, createHashMap];
 
 private _free = -1;
 private _own = -1;
@@ -103,14 +111,14 @@ private _own = -1;
     private _holder = _claims getOrDefault [_forEachIndex, grpNull];
     if (_holder isEqualTo _group) exitWith {_own = _forEachIndex};
     if (_free < 0) then {
-        private _hRec = if (isNull _holder) then {createHashMap} else {_groupData getOrDefault [hashValue _holder, createHashMap]};
         if (
-            isNull _holder
-            // a dead crew's vehicle still standing in it keeps the place taken
-            || {({alive _x} count (units _holder)) == 0 && {((_slots select _forEachIndex) nearEntities [["LandVehicle", "Air"], 5]) isEqualTo []}}
-            // the holder still parks here: its home, or for a group without a
-            // home (helicopters) the base it was given this place at
-            || {
+            if (isNull _holder || {({alive _x} count (units _holder)) == 0}) then {
+                // a dead crew's vehicle still standing in it keeps the place taken
+                ((_slots select _forEachIndex) nearEntities [["LandVehicle", "Air"], 5]) isEqualTo []
+            } else {
+                // the holder still parks here: its home, or for a group without a
+                // home (helicopters) the base it was given this place at
+                private _hRec = _groupData getOrDefault [hashValue _holder, createHashMap];
                 private _hHome = _hRec getOrDefault ["home", ""];
                 _hHome isNotEqualTo _id && {_hHome isNotEqualTo "" || {(_hRec getOrDefault ["parkBase", ""]) isNotEqualTo _id}}
             }

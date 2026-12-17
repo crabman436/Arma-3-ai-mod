@@ -4,7 +4,7 @@
     Description:
         Returns the latest answers stored for a tag by AIC_fnc_jevCallback:
         a HashMap qid -> {"type", "value", "confidence", "probs"} plus
-        "_time" and "_latency" (skip keys starting with "_" when iterating).
+        "_time", "_latency" and "_assault" (skip keys starting with "_" when iterating).
         Empty HashMap while nothing has been answered yet, or when the
         answer is older than maxAge seconds. The stored answers are not
         deleted: the next answer for the tag replaces them.
@@ -34,6 +34,6 @@ if !(_answered isEqualType createHashMap) exitWith { createHashMap };
 
 private _answers = _answered getOrDefault [_tag, createHashMap];
 if !(_answers isEqualType createHashMap) exitWith { createHashMap };
-if (time - (_answers getOrDefault ["_time", -1e6]) > _maxAge) exitWith { createHashMap };
+if (diag_tickTime - (_answers getOrDefault ["_time", -1e6]) > _maxAge) exitWith { createHashMap };
 
 _answers

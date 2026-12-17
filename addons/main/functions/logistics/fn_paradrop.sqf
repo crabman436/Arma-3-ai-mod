@@ -78,7 +78,7 @@ if (_units isEqualTo []) exitWith { scriptNull };
             [_chute, "setVelocity", ((velocity _veh) vectorMultiply 0.3)] call AIC_fnc_do;
         };
         _jumped pushBack [_u, _chute, _saved];
-        [_u] spawn { sleep 3; [_this select 0, "allowDamage", true] call AIC_fnc_do; };
+        [_u] spawn { params ["_u"]; sleep 3; [_u, "allowDamage", true] call AIC_fnc_do; };
         sleep AIC_PARA_SPACING;
     } forEach _units;
 
@@ -90,8 +90,9 @@ if (_units isEqualTo []) exitWith { scriptNull };
         {
             _x params ["_u", "_chute", "_saved"];
             if (_u in _down) then { continue };
+            private _alt = if (surfaceIsWater (getPosASL _u)) then { (getPosASL _u) select 2 } else { (getPosATL _u) select 2 };
             private _landed = !alive _u
-                || { isNull objectParent _u && { isTouchingGround _u || { ((getPosATL _u) select 2) < 2 } } };
+                || { isNull objectParent _u && { isTouchingGround _u || { _alt < 2 } } };
             if (_landed || { (time - _t0) > AIC_PARA_TIMEOUT }) then {
                 _down pushBack _u;
                 [_u, _chute, _saved] spawn {
@@ -104,8 +105,8 @@ if (_units isEqualTo []) exitWith { scriptNull };
                             if ((backpack _u) isEqualTo AIC_PARA_BACKPACK) then { removeBackpackGlobal _u; };
                             if (_bp isNotEqualTo "") then {
                                 _u addBackpackGlobal _bp;
-                                clearAllItemsFromBackpack _u;
-                                { _u addItemToBackpack _x; } forEach _items;
+                                [_u, "clearAllItemsFromBackpack"] call AIC_fnc_do;
+                                { [_u, "addItemToBackpack", _x] call AIC_fnc_do; } forEach _items;
                             };
                         };
                     };

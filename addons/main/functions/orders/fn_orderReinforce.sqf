@@ -1,12 +1,13 @@
 /*
  * Name: AIC_fnc_orderReinforce
  * Description:
- *   Orders a group to reinforce a position: clears waypoints, moves at
- *   FULL speed in AWARE behaviour (COLUMN for vehicles, road-snapped
- *   destination short of the fight), then SEEK AND DESTROY at the
- *   position in COMBAT / RED. Helicopters and planes fly direct.
- *   Naval groups only use water positions. Static weapons and artillery
- *   cannot move and are only set to combat mode RED.
+ *   Orders a group to reinforce a position: clears waypoints, moves in
+ *   AWARE behaviour at NORMAL speed for infantry or FULL speed for
+ *   vehicles and helicopters (COLUMN and road-snapped staging point short
+ *   of the fight for ground vehicles), then SEEK AND DESTROY at the
+ *   position in COMBAT / RED (FULL for air, NORMAL for ground / naval).
+ *   Planes fly direct. Naval groups only use water positions. Static
+ *   weapons and artillery cannot move and are only set to combat mode RED.
  *
  * Parameters:
  *   0: GROUP  - group

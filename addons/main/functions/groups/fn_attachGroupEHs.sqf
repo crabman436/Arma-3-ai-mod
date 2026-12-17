@@ -94,6 +94,12 @@ params [
 
 if (!isServer) exitWith { false };
 if (isNull _group) exitWith { false };
+if (_group getVariable ["AIC_exclude", false]) exitWith { false };
+if (isPlayer (leader _group)) exitWith { false };
+
+if (count _cmd == 0) then { _cmd = [side _group] call AIC_fnc_getCommander; };
+if (count _cmd == 0) exitWith { false };
+if (([_cmd, "excludePlayerGroups"] call AIC_fnc_getSetting) isEqualTo true && { ((units _group) findIf { isPlayer _x }) >= 0 }) exitWith { false };
 
 private _side = _cmd getOrDefault ["side", side _group];
 
@@ -166,9 +172,14 @@ private _fnc_attachUnit = {
     }];
 };
 
-// --- single object (UnitJoined / VehicleAdded)
+// --- single object (UnitJoined / VehicleAdded / refill / uncache)
 if (!isNull _object) exitWith {
+    // do not attach EHs or set AIC_side once the group has been released
+    private _gd = _cmd getOrDefault ["groupData", createHashMap];
+    private _rec = if (_gd isEqualType createHashMap) then { _gd getOrDefault [hashValue _group, createHashMap] } else { createHashMap };
+    if (!(_rec isEqualType createHashMap) || { count _rec == 0 } || { (_rec getOrDefault ["removed", false]) isEqualTo true }) exitWith { false };
     if (_object isKindOf "CAManBase") then {
+        if (isPlayer _object) exitWith { false };
         [_object] call _fnc_attachUnit;
     } else {
         [_object, _side] call _fnc_attachVehicle;
@@ -200,6 +211,8 @@ if (_gd isEqualType createHashMap) then {
 // forwarding handlers a headless client adds to its groups, AIC_fnc_hcAttach)
 _group addEventHandler ["EnemyDetected", {
     params ["_group"];
+    if (!dynamicSimulationEnabled _group && { (time - (_group getVariable ["AIC_seenAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
+    _group setVariable ["AIC_seenAt", time];
     ["engaged", [_group, false]] call AIC_fnc_groupEvent;
 }];
 

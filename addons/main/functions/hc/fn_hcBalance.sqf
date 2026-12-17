@@ -61,7 +61,7 @@ private _load = createHashMap;
 { _load set [_x, 0]; } forEach _hcs;
 {
     private _o = groupOwner _x;
-    if (_o in _load) then { _load set [_o, (_load get _o) + count units _x]; };
+    if (_o in _load) then { _load set [_o, (_load get _o) + ({ alive _x } count units _x)]; };
 } forEach allGroups;
 
 private _moved = 0;
@@ -71,16 +71,20 @@ private _moved = 0;
     private _to = -1;
     private _min = 1e9;
     { if (_y < _min) then { _min = _y; _to = _x; }; } forEach _load;
-    // marks the group as commanded for the headless client's loop, with the
-    // record key the server knows it by (its events may arrive after the
-    // engine deleted an emptied group)
-    _grp setVariable ["AIC_hc", [hashValue _grp, side _grp], true];
-    // disabled AI features may not survive the change of owner: held
-    // garrison men walk again, AIC_fnc_monitorGarrison holds them anew there
-    [_grp, true] call AIC_fnc_garrisonPath;
     if (_grp setGroupOwner _to) then {
-        _load set [_to, _min + count units _grp];
+        // marks the group as commanded for the headless client's loop, with the
+        // record key the server knows it by (its events may arrive after the
+        // engine deleted an emptied group)
+        _grp setVariable ["AIC_hc", [hashValue _grp, side _grp], true];
+        // disabled AI features may not survive the change of owner: held
+        // garrison men walk again, AIC_fnc_monitorGarrison holds them anew there
+        [_grp, true] call AIC_fnc_garrisonPath;
+        _load set [_to, _min + ({ alive _x } count units _grp)];
         _moved = _moved + 1;
+    } else {
+        if ((_grp getVariable ["AIC_hc", []]) isNotEqualTo []) then {
+            _grp setVariable ["AIC_hc", nil, true];
+        };
     };
 } forEach _candidates;
 

@@ -1,19 +1,22 @@
 /*
  * Name: AIC_fnc_orderPatrol
  * Description:
- *   Orders a group to patrol an area: 4-5 random MOVE waypoints within the
- *   radius plus a CYCLE waypoint, SAFE (infantry / vehicles) or AWARE (air)
- *   behaviour, LIMITED speed. Type-aware:
- *     INF          : random land points, STAG COLUMN
+ *   Orders a group to patrol an area: 5-6 ordered MOVE waypoints on a ring
+ *   around the edge plus a CYCLE waypoint, SAFE (infantry / vehicles) or
+ *   AWARE (air) behaviour, LIMITED speed. Type-aware:
+ *     INF          : points moved to best cover within 60 m (AIC_fnc_bestPlace),
+ *                    STAG COLUMN (FILE at night, closer ring), pauses with
+ *                    waypoint timeouts at each point
  *     MOTOR/MECH/
- *     ARMOR        : points snapped to nearby roads, COLUMN
+ *     ARMOR        : points snapped to nearby roads, COLUMN; optional link
+ *                    waypoint to a nearby owned objective
  *     HELI         : radius at least 600, AWARE, NORMAL speed
  *     PLANE        : single LOITER waypoint (radius at least 1500)
- *     NAVAL        : random water points only
+ *     NAVAL        : water points only
  *     STATIC/ARTY  : no waypoints, AWARE
  *   Waypoint positions on water are rejected for land groups (and land
  *   positions for naval groups); if no valid point is found the group
- *   just moves to the centre and holds.
+ *   holds (at the centre, or on water via AIC_fnc_waterPos for NAVAL).
  *
  * Parameters:
  *   0: GROUP  - group
@@ -117,11 +120,17 @@ if (_isGroundVeh && {count _link >= 2} && {_points isNotEqualTo []}) then {
 };
 
 if (_points isEqualTo []) exitWith {
-    private _wp = _group addWaypoint [_center, 0];
+    private _holdPos = _center;
+    if (_isNaval && {!surfaceIsWater _holdPos}) then {
+        private _water = [_holdPos, _leader, (_radius * 2) max 1000] call AIC_fnc_waterPos;
+        if (_water isNotEqualTo []) then { _holdPos = _water; };
+    };
+    if (_isNaval && {!surfaceIsWater _holdPos}) exitWith { false };
+    private _wp = _group addWaypoint [_holdPos, 0];
     _wp setWaypointType "MOVE";
     _wp setWaypointBehaviour "AWARE";
     _wp setWaypointCompletionRadius 30;
-    private _wpH = _group addWaypoint [_center, 0];
+    private _wpH = _group addWaypoint [_holdPos, 0];
     _wpH setWaypointType "HOLD";
     [_group, "setCurrentWaypoint", _wp] call AIC_fnc_do;
     false

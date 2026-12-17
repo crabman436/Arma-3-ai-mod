@@ -38,7 +38,7 @@ params [
     ["_objective", "", [""]]
 ];
 
-if (!isServer) exitWith {false};
+if (!isServer || { isNull _group } || { !local _group }) exitWith { false };
 if !(([_cmd, "dynamicSquads"] call AIC_fnc_getSetting) isEqualTo true) exitWith {false};
 private _rec = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _group, createHashMap];
 if ((_rec getOrDefault ["teamId", 0]) > 0) exitWith {false};

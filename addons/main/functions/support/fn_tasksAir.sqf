@@ -79,11 +79,22 @@ if (_skill isEqualType 0 && { _skill >= 0 }) then {
     } forEach (units _group);
 };
 
+private _vehList = [];
+{
+    private _v = objectParent _x;
+    if (!isNull _v && { alive _v } && { _v isKindOf "Air" }) then {
+        _vehList pushBackUnique _v;
+    };
+} forEach (units _group);
+if (_vehList isEqualTo [] && { !isNull _veh } && { alive _veh }) then { _vehList pushBack _veh; };
+
 // a helicopter back from a job still has its order to land: drop it, or the
-// pilot lands at the target instead of attacking it
-if (_veh isKindOf "Helicopter") then { [_veh, "land", "NONE"] call AIC_fnc_do; };
-// landed with the engine off: the crew does not start it for the sortie by itself
-if (!isEngineOn _veh) then { [_veh, "engineOn", true] call AIC_fnc_do; };
+// pilot lands at the target instead of attacking it; landed with the engine
+// off: the crew does not start it for the sortie by itself
+{
+    if (_x isKindOf "Helicopter") then { [_x, "land", "NONE"] call AIC_fnc_do; };
+    if (!isEngineOn _x) then { [_x, "engineOn", true] call AIC_fnc_do; };
+} forEach _vehList;
 
 // ---------------------------------------------------------------- waypoints
 [_group] call AIC_fnc_clearWaypoints;
@@ -109,11 +120,13 @@ private _preyPower = -1;
     };
 } forEach (_cmd getOrDefault ["knownEnemies", []]);
 if (alive _prey) then {
-    { if (alive _x) then { [_x, "doTarget", _prey] call AIC_fnc_do; }; } forEach (crew _veh);
+    {
+        { if (alive _x) then { [_x, "doTarget", _prey] call AIC_fnc_do; }; } forEach (crew _x);
+    } forEach _vehList;
 };
 
 private _flyHeight = [60, 300] select _isPlane;
-{ [(objectParent _x), "flyInHeight", _flyHeight] call AIC_fnc_do; } forEach (units _group select { alive _x && { !isNull objectParent _x } });
+{ [_x, "flyInHeight", _flyHeight] call AIC_fnc_do; } forEach _vehList;
 
 private _fnc_wp = {
     params ["_p", "_wpType", "_beh", "_mode", "_speed", "_done"];

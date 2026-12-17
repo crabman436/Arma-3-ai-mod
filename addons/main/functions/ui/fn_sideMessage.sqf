@@ -23,6 +23,7 @@ params [
 ];
 
 if (!isServer || { _text isEqualTo "" }) exitWith { false };
+if !(_side in [west, east, independent, civilian]) exitWith { false };
 if ((allPlayers findIf { side group _x == _side && { !(_x isKindOf "HeadlessClient_F") } }) < 0) exitWith { false };
 
 [[_side, "HQ"], _text] remoteExec ["sideChat", _side];

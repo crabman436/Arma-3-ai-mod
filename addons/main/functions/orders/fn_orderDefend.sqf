@@ -66,7 +66,7 @@ params [
     ["_vehPosts", [], [[]]]
 ];
 
-if (isNull _group || {count _pos < 2}) exitWith {false};
+if (!isServer || {isNull _group} || {count _pos < 2}) exitWith {false};
 private _leader = leader _group;
 if (isNull _leader || {!alive _leader}) exitWith {false};
 
@@ -140,8 +140,10 @@ if (_type in ["MOTOR", "MECH", "ARMOR"] && {count _park >= 2}) exitWith {
 
 // --- Ground vehicles with posts of their own (AIC_fnc_garrisonVehicles) ----
 if (_type in ["MOTOR", "MECH", "ARMOR"] && {_vehPosts isNotEqualTo []}) exitWith {
-    (_vehPosts select 0) params ["", "_lp", "_ldir"];
+    (_vehPosts select 0) params ["", "_lp"];
     _lp = [_lp select 0, _lp select 1, 0];
+    private _token = _group getVariable ["AIC_orderToken", 0];
+    _group setVariable ["AIC_vehPost0", [_lp, _token]];
     // the side the group holds: its leader's post (AIC_fnc_garrisonCycle turns it round)
     _group setVariable ["AIC_holdDir", if (count _threatPos >= 2) then {_center getDir _threatPos} else {_center getDir _lp}];
     private _wpM = _group addWaypoint [_lp, 0];
@@ -158,9 +160,12 @@ if (_type in ["MOTOR", "MECH", "ARMOR"] && {_vehPosts isNotEqualTo []}) exitWith
     _wpH setWaypointCompletionRadius 15;
     [_group, "setCurrentWaypoint", _wpM] call AIC_fnc_do;
     // each vehicle keeps its post (after the clearing above, which wipes the
-    // old ones); every other vehicle makes for its own: its crew is taken
+    // old ones); every non-leader vehicle makes for its own: its crew is taken
     // out of the formation first (doStop), or the leader's hold would pull
-    // the vehicle back on the way
+    // the vehicle back on the way (slot 0 included if the leader is on foot
+    // or in an immobile / player vehicle)
+    private _leaderVeh = objectParent _leader;
+    private _watchCount = 0;
     {
         _x params ["_veh", "_p", "_d"];
         if (!isNull _veh && {alive _veh}) then {
@@ -168,17 +173,18 @@ if (_type in ["MOTOR", "MECH", "ARMOR"] && {_vehPosts isNotEqualTo []}) exitWith
             _veh setVariable ["AIC_vehPosted", false];
             _veh setVariable ["AIC_vehHeld", nil];
             _veh setVariable ["AIC_vehSlow", nil];
-            if (_forEachIndex > 0) then {
+            if (_veh isNotEqualTo _leaderVeh) then {
                 [(crew _veh) select {alive _x && {(group _x) isEqualTo _group} && {!isPlayer _x}}, "doStop"] call AIC_fnc_do;
                 [_veh, "doMove", [_p select 0, _p select 1, 0]] call AIC_fnc_do;
+                _watchCount = _watchCount + 1;
             };
         };
     } forEach _vehPosts;
     // a move ends as a drive-through back into the formation: the watcher
-    // halts each vehicle on its post the second it gets there
-    if (count _vehPosts > 1) then {
+    // halts each non-leader vehicle on its post the second it gets there
+    if (_watchCount > 0) then {
         _group setVariable ["AIC_vehWatch", true];
-        [_group, _group getVariable ["AIC_orderToken", 0]] spawn AIC_fnc_vehiclePostWatch;
+        [_group, _token, _threatPos] spawn AIC_fnc_vehiclePostWatch;
     };
     true
 };

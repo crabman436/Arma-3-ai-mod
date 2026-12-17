@@ -1,0 +1,139 @@
+// Jev SQF suite: jevToJSON, jevCallback, jevAnswers, jevState and jevAdvisor hooks
+#include "\z\aic\addons\main\script_component.hpp"
+
+private _id = "JEV";
+if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
+
+// save jev state to restore cleanly at end
+private _jev = AIC_ns getOrDefault ["jev", createHashMap];
+private _savedAvailable = _jev getOrDefault ["available", false];
+private _savedReason = _jev getOrDefault ["reason", ""];
+private _savedProbe = _jev getOrDefault ["probeTime", -1e6];
+private _savedNext = _jev getOrDefault ["nextId", 1];
+private _savedPending = +(_jev getOrDefault ["pending", createHashMap]);
+private _savedAnswered = +(_jev getOrDefault ["answered", createHashMap]);
+private _savedStats = +(_jev getOrDefault ["stats", createHashMap]);
+
+// ---------------------------------------------------------------- jevToJSON
+[_id, ([nil] call AIC_fnc_jevToJSON) isEqualTo "null", "jevToJSON: nil -> null"] call AIC_T_check;
+[_id, ([true] call AIC_fnc_jevToJSON) isEqualTo "true" && { ([false] call AIC_fnc_jevToJSON) isEqualTo "false" }, "jevToJSON: booleans"] call AIC_T_check;
+[_id, ([123456789] call AIC_fnc_jevToJSON) isEqualTo "123456789" && { ([1e-05] call AIC_fnc_jevToJSON) isEqualTo "0.00001" } && { ([-4.25] call AIC_fnc_jevToJSON) isEqualTo "-4.25" },
+    "jevToJSON: integers, small decimals and negatives"] call AIC_T_check;
+private _esc = ["say ""hi"" \ " + toString [10, 9, 13, 1]] call AIC_fnc_jevToJSON;
+[_id, _esc isEqualTo """say \""hi\"" \\ \n\t\r\u0001""", format ["jevToJSON: escaping (%1)", _esc]] call AIC_T_check;
+private _arr = [[1, "two", nil, west, [3]]] call AIC_fnc_jevToJSON;
+[_id, _arr isEqualTo "[1,""two"",null,null,[3]]", format ["jevToJSON: mixed array (%1)", _arr]] call AIC_T_check;
+private _jObj = [createHashMapFromArray [["k", 42], [2, true]]] call AIC_fnc_jevToJSON;
+[_id, (_jObj find """k"":42") >= 0 && { (_jObj find """2"":true") >= 0 }, format ["jevToJSON: HashMap (%1)", _jObj]] call AIC_T_check;
+
+// ---------------------------------------------------------------- jevCallback & jevAnswers
+_jev set ["available", true];
+_jev set ["probeTime", diag_tickTime];
+_jev set ["stats", createHashMapFromArray [["asked", 0], ["answered", 0], ["failed", 0], ["failStreak", 0], ["tokens", 0]]];
+
+private _ignored = ["other_ext", "answer", "[]"] call AIC_fnc_jevCallback;
+private _malformed = ["aic_jev", "answer", "not_an_array"] call AIC_fnc_jevCallback;
+private _stats = _jev get "stats";
+[_id, !_ignored && { !_malformed } && { (_stats getOrDefault ["failed", 0]) == 1 } && { (_stats getOrDefault ["failStreak", 0]) == 1 },
+    "jevCallback ignores foreign extensions and counts malformed payloads"] call AIC_T_check;
+
+private _pending = _jev get "pending";
+_pending set [9001, createHashMapFromArray [
+    ["tag", "test_jev_tag"],
+    ["time", diag_tickTime - 1.5],
+    ["assault", "OBJ_1"],
+    ["state", createHashMapFromArray [["assault_id", "OBJ_1"]]]
+]];
+private _cbOk = ["aic_jev", "answer", str [9001, true, [
+    ["posture", "choice", "defensive", 0.85, [["offensive", 0.05], ["balanced", 0.1], ["defensive", 0.85]]],
+    ["attack_now", "noul", 0.2, 0.6, [["true", 0.2], ["false", 0.8]]],
+    ["risk", "score", 2.8, 0.1, []]
+]]] call AIC_fnc_jevCallback;
+private _ans = ["test_jev_tag", 60] call AIC_fnc_jevAnswers;
+private _ansExpired = ["test_jev_tag", -1] call AIC_fnc_jevAnswers;
+[_id, _cbOk && { !(9001 in _pending) } && { (_stats getOrDefault ["failStreak", -1]) == 0 } && { (_stats getOrDefault ["answered", 0]) == 1 },
+    "jevCallback stores answers, clears pending and resets failStreak"] call AIC_T_check;
+[_id, count _ans > 0 && { ((_ans get "posture") get "value") isEqualTo "defensive" } && { (_ans getOrDefault ["_assault", ""]) isEqualTo "OBJ_1" } && { count _ansExpired == 0 },
+    "jevAnswers returns fresh tag answers with assault_id and hides expired answers"] call AIC_T_check;
+
+// failure streak trips availability
+_stats set ["failStreak", AIC_JEV_FAIL_STREAK - 1];
+_pending set [9002, createHashMapFromArray [["tag", "test_jev_tag"], ["time", diag_tickTime]]];
+private _cbFail = ["aic_jev", "answer", str [9002, false, "HTTP 503"]] call AIC_fnc_jevCallback;
+[_id, !_cbFail && { !(_jev getOrDefault ["available", true]) } && { (_jev getOrDefault ["lastError", []]) param [3, ""] isEqualTo "HTTP 503" },
+    "jevCallback marks Jev unavailable after AIC_JEV_FAIL_STREAK failures"] call AIC_T_check;
+
+// ---------------------------------------------------------------- jevState & jevAdvisor hooks
+private _c = [west, [
+    ["jevEnabled", true], ["jevWeight", 0.6], ["jevMinConfidence", 0.3],
+    ["useRecon", false], ["manageGarrisons", false], ["reserveRatio", 0], ["aggression", 0.5]
+]] call AIC_T_cmd;
+[west, [0, 0] call AIC_T_at, 8] call AIC_T_squad;
+[west, [40, 0] call AIC_T_at, 8] call AIC_T_squad;
+private _e = [east, [0, 1000] call AIC_T_at, 4] call AIC_T_squad;
+sleep 0.5;
+private _obj = [_c, [0, 1000] call AIC_T_at, "TargetTown", 200, 2, "MARKER"] call AIC_fnc_addObjective;
+_obj set ["owner", east];
+_obj set ["estPower", 4];
+_obj set ["estTime", time];
+private _oid = _obj get "id";
+
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+[_c] call AIC_fnc_gatherIntel;
+[_c] call AIC_fnc_clusterThreats;
+[_c] call AIC_fnc_updateObjectives;
+[_c] call AIC_fnc_scoreObjectives;
+
+private _state = [_c] call AIC_fnc_jevState;
+[_id, (_state getOrDefault ["side", ""]) isEqualTo "WEST" && { count (_state getOrDefault ["objs", []]) >= 1 } && { "grp" in _state } && { "intel" in _state },
+    "jevState builds compact commander snapshot"] call AIC_T_check;
+
+// feed advisor_WEST answers directly without hitting extension
+_jev set ["available", true];
+_jev set ["probeTime", diag_tickTime];
+_c set ["lastAdviceAsked", time];
+(_jev get "answered") set ["advisor_WEST", +_ans];
+(_jev get "answered" get "advisor_WEST") set ["_time", diag_tickTime];
+
+private _advNew = [_c] call AIC_fnc_jevAdvisor;
+private _advice = _c get "advice";
+[_id, _advNew && { ((_advice get "posture") get "value") isEqualTo "defensive" } && { !("risk" in _advice) },
+    "jevAdvisor consumes fresh answers and filters entries below jevMinConfidence"] call AIC_T_check;
+
+[_c] call AIC_fnc_determineStance;
+[_id, (_c getOrDefault ["stance", ""]) isEqualTo "DEFENSIVE",
+    format ["determineStance follows Jev posture advice (%1)", _c getOrDefault ["stance", ""]]] call AIC_T_check;
+
+private _plan = [_c] call AIC_fnc_allocateForces;
+private _atkCount = { (_x get "task") == "ATTACK" } count _plan;
+[_id, _atkCount == 0 && { (_advice getOrDefault ["hold_target", ""]) isNotEqualTo "" },
+    format ["allocateForces holds new attack on attack_now advice (hold_target '%1')", _advice getOrDefault ["hold_target", ""]]] call AIC_T_check;
+
+// next jevAdvisor cycle records what became of the last advice
+[_c] call AIC_fnc_jevAdvisor;
+private _last = _c getOrDefault ["adviceLast", createHashMap];
+[_id, (_last getOrDefault ["posture", ""]) isEqualTo "defensive" && { (_last getOrDefault ["stance", ""]) isEqualTo "DEFENSIVE" } && { (_last getOrDefault ["held", ""]) isNotEqualTo "" },
+    "jevAdvisor records adviceLast summary for next state"] call AIC_T_check;
+
+// break_off hook in assaultCycle
+private _wg = (units ((_c get "groups") select 0));
+private _grpW = group (_wg select 0);
+[_c, _grpW, "ATTACK", _obj get "pos", _oid, true] call AIC_fnc_issueOrder;
+_c set ["advice", createHashMapFromArray [
+    ["_assault", _oid],
+    ["break_off", createHashMapFromArray [["type", "noul"], ["value", 0.9], ["confidence", 0.8]]]
+]];
+_c deleteAt "adviceAbortTime";
+[_c] call AIC_fnc_assaultCycle;
+[_id, !(_oid in (_c getOrDefault ["assaults", createHashMap])) && { (_obj getOrDefault ["failReason", ""]) isEqualTo "advice" },
+    format ["assaultCycle aborts assault on break_off advice (failReason '%1')", _obj getOrDefault ["failReason", ""]]] call AIC_T_check;
+
+// restore jev namespace
+_jev set ["available", _savedAvailable];
+_jev set ["reason", _savedReason];
+_jev set ["probeTime", _savedProbe];
+_jev set ["nextId", _savedNext];
+_jev set ["pending", _savedPending];
+_jev set ["answered", _savedAnswered];
+_jev set ["stats", _savedStats];
