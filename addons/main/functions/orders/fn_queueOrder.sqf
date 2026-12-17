@@ -66,6 +66,10 @@ if (!isServer) exitWith {false};
 if (count _cmd == 0 || {isNull _group} || {_task isEqualTo ""}) exitWith {false};
 
 _task = toUpperANSI _task;
+if !(_task in ["IDLE", "ATTACK", "DEFEND", "PATROL", "RETREAT", "REINFORCE", "SUPPORT", "RTB", "TRANSPORT", "TRANSPORTED", "RECON"]) exitWith {
+    ["queueOrder: unknown task '%1' for group %2", [_task, groupId _group]] call AIC_fnc_log;
+    false
+};
 private _queue = _cmd getOrDefault ["orderQueue", -1];
 if !(_queue isEqualType []) then {
     _queue = [];
@@ -112,25 +116,46 @@ if !(_groupData isEqualType createHashMap) then {_groupData = createHashMap};
 private _rec = _groupData getOrDefault [hashValue _group, createHashMap];
 if (count _rec == 0) exitWith {call _fnc_issueNow};
 
-// --- the order the group already has: nothing to write, nothing to wait for
+// --- resolve [] position locally (matching issueOrder) for same-order checks;
+// keep raw _pos in the queue entry so drainOrders matches the plan entry
 private _fnc_validPos = {
     params [["_p", []]];
     _p isEqualType [] && {count _p >= 2} && {(_p select 0) isEqualType 0} && {(_p select 1) isEqualType 0}
 };
+private _home = _rec getOrDefault ["home", ""];
+if !(_home isEqualType "") then {_home = ""};
+private _hq = _cmd getOrDefault ["hq", []];
+if (!(_hq isEqualType []) || {count _hq < 2}) then {_hq = []};
+private _fnc_resolvePos = {
+    params ["_raw", "_t", "_objId", "_homeId"];
+    if ([_raw] call _fnc_validPos) exitWith {[_raw select 0, _raw select 1, 0]};
+    private _objPos = if (_objId isNotEqualTo "") then {([_cmd, _objId] call AIC_fnc_getObjective) getOrDefault ["pos", []]} else {[]};
+    private _homePos = if (_t == "RTB" && {_homeId isNotEqualTo ""}) then {([_cmd, _homeId] call AIC_fnc_getObjective) getOrDefault ["pos", []]} else {[]};
+    private _ldr = leader _group;
+    private _p = switch (true) do {
+        case ([_objPos] call _fnc_validPos): {_objPos};
+        case ([_homePos] call _fnc_validPos): {_homePos};
+        case (_t in ["RETREAT", "DEFEND", "RTB"] && {[_hq] call _fnc_validPos}): {_hq};
+        case (!isNull _ldr && {alive _ldr}): {getPosATL _ldr};
+        default {[]};
+    };
+    if ([_p] call _fnc_validPos) then {[_p select 0, _p select 1, 0]} else {[]}
+};
+private _resolvedPos = [_pos, _task, _objective, _home] call _fnc_resolvePos;
+
+// --- the order the group already has: nothing to write, nothing to wait for
 private _curTask = _rec getOrDefault ["task", "IDLE"];
 private _curObj = _rec getOrDefault ["objective", ""];
 private _curPos = _rec getOrDefault ["taskPos", []];
 private _hasIt = _curTask isEqualTo _task && {
     if (_objective isNotEqualTo "") then {_curObj isEqualTo _objective} else {
         private _tol = [AIC_REISSUE_TOL_FIXED, AIC_REISSUE_TOL_MOVING] select (_task in ["ATTACK", "REINFORCE"]);
-        _curObj isEqualTo "" && {[_curPos] call _fnc_validPos} && {[_pos] call _fnc_validPos} && {(_curPos distance2D _pos) < _tol}
+        _curObj isEqualTo "" && {[_curPos] call _fnc_validPos} && {[_resolvedPos] call _fnc_validPos} && {(_curPos distance2D _resolvedPos) < _tol}
     }
 };
 if (_hasIt) exitWith {call _fnc_issueNow};
 
 // --- delay
-private _home = _rec getOrDefault ["home", ""];
-if !(_home isEqualType "") then {_home = ""};
 // a quick-reaction force on standby is called by radio, like fire support
 private _qrf = _task isEqualTo "REINFORCE" && {(_rec getOrDefault ["role", ""]) isEqualTo "QRF"};
 private _base = switch (true) do {
@@ -143,7 +168,6 @@ private _base = switch (true) do {
 if (_base <= 0) exitWith {call _fnc_issueNow};
 
 private _km = 0;
-private _hq = _cmd getOrDefault ["hq", []];
 if (_task isNotEqualTo "SUPPORT" && {!_qrf} && {[_hq] call _fnc_validPos}) then {
     _km = ((getPosATL (leader _group)) distance2D _hq) / 1000;
 };
@@ -154,11 +178,12 @@ if (_delay <= 0) exitWith {call _fnc_issueNow};
 private _idx = call _fnc_index;
 if (_idx >= 0) then {
     private _old = _queue select _idx;
+    private _oldPos = [_old select 3, _old select 2, _old select 4, _home] call _fnc_resolvePos;
     private _same = (_old select 2) isEqualTo _task && {(_old select 4) isEqualTo _objective} && {
         _objective isNotEqualTo ""
         || {(_old select 3) isEqualTo _pos}
-        || {[_old select 3] call _fnc_validPos && {[_pos] call _fnc_validPos}
-            && {((_old select 3) distance2D _pos) < ([AIC_REISSUE_TOL_FIXED, AIC_REISSUE_TOL_MOVING] select (_task in ["ATTACK", "REINFORCE"]))}}
+        || {[_oldPos] call _fnc_validPos && {[_resolvedPos] call _fnc_validPos}
+            && {(_oldPos distance2D _resolvedPos) < ([AIC_REISSUE_TOL_FIXED, AIC_REISSUE_TOL_MOVING] select (_task in ["ATTACK", "REINFORCE"]))}}
     };
     if (_same) exitWith {};
     _idx = -1;

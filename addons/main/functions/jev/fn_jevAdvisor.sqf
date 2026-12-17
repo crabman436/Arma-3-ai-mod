@@ -24,7 +24,7 @@
            and read from the answers, see AIC_fnc_jevCallback).
            "adviceTime" is set.
            Hooks add "hold_reason" / "hold_target" (allocateForces),
-           "commit" (allocateForces) and "abort" (assaultCycle) to it.
+           "commit" and "abort" (assaultCycle) to it.
         4. Every "jevInterval" s (0 = "loopInterval") the next batch is
            asked with AIC_fnc_jevState as the state: posture (choice),
            attack_now, break_off, commit_reserve, prep_fires, intel_stale
@@ -75,7 +75,7 @@ if (!(_jev isEqualType createHashMap) || { count _jev == 0 }) then {
 if (
     _jev isEqualType createHashMap
     && { !((_jev getOrDefault ["available", false]) isEqualTo true) }
-    && { time - (_jev getOrDefault ["probeTime", -1e6]) >= AIC_JEV_REPROBE }
+    && { diag_tickTime - (_jev getOrDefault ["probeTime", -1e6]) >= AIC_JEV_REPROBE }
     && { !isNil "AIC_fnc_jevInit" }
 ) then {
     call AIC_fnc_jevInit;
@@ -142,7 +142,7 @@ if (count _answers > 0) then {
         _rec set ["confidence", _conf];
         _advice set [_x, _rec];
     } forEach _answers;
-    private _answerTime = _answers getOrDefault ["_time", time];
+    private _answerTime = _answers getOrDefault ["_time", diag_tickTime];
     _isNew = _answerTime isNotEqualTo (_old getOrDefault ["_time", -1]);
     _advice set ["_time", _answerTime];
     // the assault id travels with the request (jevCallback), so an answer
@@ -172,7 +172,7 @@ if (_debug && { _isNew }) then {
 };
 
 // ------------------------------------------------------------------ ask the next batch
-if ((time - (_cmd getOrDefault ["lastAdviceAsked", -1e6])) < _interval) exitWith { _isNew };
+if ((time - (_cmd getOrDefault ["lastAdviceAsked", -1e6])) < ((_interval - 1.5) max 1)) exitWith { _isNew };
 
 private _state = [_cmd] call AIC_fnc_jevState;
 if (!(_state isEqualType createHashMap) || { count _state == 0 }) exitWith { _isNew };

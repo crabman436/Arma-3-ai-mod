@@ -118,11 +118,14 @@ private _fnc_man = {
         private _u = _free select ((_byDist select 0) select 1);
         _u setVariable ["AIC_gunnerOf", _static];
         _u setVariable ["AIC_garrisonPos", getPosATL _static];
+        _u setVariable ["AIC_buildingPos", nil];
+        _u setVariable ["AIC_garrisonSpot", nil];
         _static setVariable ["AIC_gunner", _u];
         if (dynamicSimulationEnabled _grp) then {
             // parked, nobody near: straight onto the gun
             [_u, "moveInGunner", _static] call AIC_fnc_do;
         } else {
+            [_grp, true] call AIC_fnc_garrisonPath;
             [_u, "assignAsGunner", _static] call AIC_fnc_do;
             [[_u], "allowGetIn", true] call AIC_fnc_do;
             [[_u], "orderGetIn", true] call AIC_fnc_do;
@@ -207,9 +210,19 @@ _order sort false;
             _here = _here select { !isNull _x && { alive _x } && { (_x getVariable ["AIC_fortSide", _side]) isEqualTo _side || { (crew _x) isNotEqualTo [] } } };
         };
         if (_here isNotEqualTo []) then {
-            // ours (or neutral): counted as built; a manned gun of another side just blocks the spot
-            private _mine = _here select { (_x getVariable ["AIC_fortSide", _side]) isEqualTo _side };
-            if (_mine isNotEqualTo []) then { _objects pushBack (_mine select 0); };
+            if (_kind isEqualTo "STATIC") then {
+                // ours (or neutral): counted as built; a manned gun of another side just blocks the spot
+                private _mine = _here select { (_x getVariable ["AIC_fortSide", _side]) isEqualTo _side };
+                if (_mine isNotEqualTo []) then { _objects pushBack (_mine select 0); };
+            } else {
+                // PROP / SERVICE / NET: adopt/reclaim existing structure so captured service points work
+                private _mine = _here select { (_x getVariable ["AIC_fortSide", _side]) isEqualTo _side };
+                private _adopted = if (_mine isNotEqualTo []) then { _mine select 0 } else { _here select 0 };
+                if ((_adopted getVariable ["AIC_fortSide", sideUnknown]) isNotEqualTo _side) then {
+                    _adopted setVariable ["AIC_fortSide", _side, true];
+                };
+                _objects pushBack _adopted;
+            };
             continue;
         };
 
@@ -256,7 +269,42 @@ _cmd set ["fortifyCount", _count]; // (standing objects, for the debug log / mis
                     && { (crew _v) isEqualTo [] || { (side (group (effectiveCommander _v))) isEqualTo _side } }) then {
                     if ("FUEL" in _has && { (fuel _v) < 1 }) then { [_v, "setFuel", (((fuel _v) + 0.25) min 1)] call AIC_fnc_do; };
                     if ("REPAIR" in _has && { (damage _v) > 0 }) then { _v setDamage (((damage _v) - 0.25) max 0); };
-                    if ("AMMO" in _has) then { [_v, "setVehicleAmmo", 1] call AIC_fnc_do; };
+                    if ("AMMO" in _has && { ([_v, false] call AIC_fnc_vehicleWeapons) isNotEqualTo [] }) then {
+                        private _vCfg = configOf _v;
+                        private _magCfg = configFile >> "CfgMagazines";
+                        private _armedTurrets = (AIC_ns getOrDefault ["turretWeaponsClasses", createHashMap]) getOrDefault [typeOf _v, []];
+                        private _armedPaths = _armedTurrets apply { _x select 0 };
+                        private _mags = (magazinesAllTurrets _v) select {
+                            private _m = toLowerANSI (_x select 0);
+                            (_x select 1) in _armedPaths && { (["smoke", "flare", "chaff", "laserbatteries"] findIf { (_m find _x) >= 0 }) < 0 }
+                        };
+                        private _needAmmo = !someAmmo _v || { _mags isEqualTo [] } || {
+                            (_mags findIf {
+                                private _cap = getNumber (_magCfg >> (_x select 0) >> "count");
+                                _cap > 0 && { (_x select 2) < _cap }
+                            }) >= 0
+                        } || {
+                            (_armedTurrets findIf {
+                                private _path = _x select 0;
+                                private _tCfg = if (_path isEqualTo [-1]) then { _vCfg } else {
+                                    private _c = _vCfg;
+                                    {
+                                        private _sub = ("true" configClasses (_c >> "Turrets")) param [_x, configNull];
+                                        if (isNull _sub) exitWith { _c = configNull; };
+                                        _c = _sub;
+                                    } forEach _path;
+                                    _c
+                                };
+                                private _defMags = (getArray (_tCfg >> "magazines")) select {
+                                    private _m = toLowerANSI _x;
+                                    (["smoke", "flare", "chaff", "laserbatteries"] findIf { (_m find _x) >= 0 }) < 0
+                                };
+                                private _tm = _mags select { (_x select 1) isEqualTo _path };
+                                _defMags isNotEqualTo [] && { _tm isEqualTo [] || { (count _tm) < (count _defMags) } }
+                            }) >= 0
+                        };
+                        if (_needAmmo) then { [_v, "setVehicleAmmo", 1] call AIC_fnc_do; };
+                    };
                 };
             } forEach (_sp nearEntities [["LandVehicle", "Air"], AIC_FORT_SERVICE_RADIUS]);
         };

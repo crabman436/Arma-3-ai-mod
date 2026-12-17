@@ -52,7 +52,9 @@ if (count _existing > 0) exitWith {
     ["createCommander: commander for %1 already exists", [_side]] call AIC_fnc_log;
     // its loop ended (a script error aborted it) while it is still enabled:
     // it thinks again
-    if ((_existing getOrDefault ["enabled", false]) isEqualTo true && { scriptDone (_existing getOrDefault ["loopHandle", scriptNull]) }) then {
+    if ((_existing getOrDefault ["enabled", false]) isEqualTo true
+        && { !((_existing getOrDefault ["loopPending", false]) isEqualTo true) }
+        && { scriptDone (_existing getOrDefault ["loopHandle", scriptNull]) }) then {
         _existing set ["loopHandle", [_existing] spawn AIC_fnc_commanderLoop];
         ["createCommander: loop of %1 had stopped, restarted", [_side]] call AIC_fnc_log;
     };
@@ -104,6 +106,11 @@ _settings set ["jevWeight", ((_settings get "jevWeight") max 0) min 1];
 _settings set ["jevMinConfidence", ((_settings get "jevMinConfidence") max 0) min 1];
 _settings set ["jevInterval", (_settings get "jevInterval") max 0];
 _settings set ["jevMaxPerMinute", (round (_settings get "jevMaxPerMinute")) max 1];
+_settings set ["airliftDistance", (_settings get "airliftDistance") max 0];
+_settings set ["cacheDistance", (_settings get "cacheDistance") max 0];
+_settings set ["orderDelay", (_settings get "orderDelay") max 0];
+_settings set ["qrfMinVehicleGroups", (round (_settings get "qrfMinVehicleGroups")) max 1];
+_settings set ["replaceLossesPerHour", (round (_settings get "replaceLossesPerHour")) max 0];
 
 // --- commander state
 private _cmd = createHashMapFromArray [
@@ -129,7 +136,8 @@ private _cmd = createHashMapFromArray [
     ["deadQueue", []],
     ["replanRequested", false],
     ["replanReason", ""],
-    ["loopHandle", scriptNull]
+    ["loopHandle", scriptNull],
+    ["loopPending", true]
 ];
 
 _commanders set [_side, _cmd];
@@ -230,8 +238,11 @@ if (([_cmd, "jevEnabled"] call AIC_fnc_getSetting) isEqualTo true) then {
 };
 
 // --- start thinking
-private _handle = [_cmd] spawn AIC_fnc_commanderLoop;
-_cmd set ["loopHandle", _handle];
+if ((_cmd getOrDefault ["enabled", false]) isEqualTo true && { scriptDone (_cmd getOrDefault ["loopHandle", scriptNull]) }) then {
+    private _handle = [_cmd] spawn AIC_fnc_commanderLoop;
+    _cmd set ["loopHandle", _handle];
+};
+_cmd set ["loopPending", false];
 
 ["Commander created for %1: %2 groups, %3 objectives, HQ %4", [
     _side,

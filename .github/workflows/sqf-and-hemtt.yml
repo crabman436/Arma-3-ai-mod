@@ -1,0 +1,52 @@
+name: sqf-and-hemtt
+
+on:
+  push:
+    paths:
+      - "addons/**"
+      - "tests/**"
+      - ".hemtt/**"
+      - ".github/workflows/sqf-and-hemtt.yml"
+      - "mod.cpp"
+      - "README.md"
+      - "CONTRACT.md"
+  pull_request:
+    paths:
+      - "addons/**"
+      - "tests/**"
+      - ".hemtt/**"
+      - ".github/workflows/sqf-and-hemtt.yml"
+      - "mod.cpp"
+      - "README.md"
+      - "CONTRACT.md"
+  workflow_dispatch:
+
+jobs:
+  lint:
+    name: SQF lint & runner syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run SQF linter
+        run: python3 tests/lint-sqf.py
+      - name: Check runner shell syntax
+        run: bash -n tests/run-arma-tests.sh
+
+  hemtt:
+    name: HEMTT check & build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arma-actions/hemtt@v1
+      - name: HEMTT check
+        run: hemtt check
+      - name: HEMTT build
+        run: hemtt build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aic-hemtt-build
+          path: .hemttout/build
+          if-no-files-found: error

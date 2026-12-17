@@ -46,10 +46,16 @@ private _dist = [_cmd, "cacheDistance"] call AIC_fnc_getSetting;
 private _gd = _cmd getOrDefault ["groupData", createHashMap];
 private _records = (values _gd) select { _x isEqualType createHashMap && { !isNull (_x getOrDefault ["group", grpNull]) } };
 
-// caching off: bring every cached group back
+// caching off: bring every cached group back and release HC holds
 if (_dist <= 0) exitWith {
     private _back = 0;
-    { if ((_x getOrDefault ["cache", []]) isNotEqualTo []) then { [_cmd, _x get "group"] call AIC_fnc_uncacheGroup; _back = _back + 1; }; } forEach _records;
+    {
+        _x deleteAt "cacheSeen";
+        _x set ["cacheWanted", false];
+        if ((_x getOrDefault ["cache", []]) isNotEqualTo []) then {
+            if (([_cmd, _x get "group"] call AIC_fnc_uncacheGroup) > 0) then { _back = _back + 1; };
+        };
+    } forEach _records;
     _cmd set ["cacheStats", [0, 0]];
     [0, _back]
 };
@@ -101,7 +107,11 @@ private _men = 0;
     private _leader = leader _grp;
     // (a cached group whose leader is gone: its men come back at once)
     if (!alive _leader) then {
-        if ((_rec getOrDefault ["cache", []]) isNotEqualTo []) then { [_cmd, _grp] call AIC_fnc_uncacheGroup; _back = _back + 1; };
+        _rec deleteAt "cacheSeen";
+        _rec set ["cacheWanted", false];
+        if ((_rec getOrDefault ["cache", []]) isNotEqualTo []) then {
+            if (([_cmd, _grp] call AIC_fnc_uncacheGroup) > 0) then { _back = _back + 1; };
+        };
         continue
     };
     private _lpos = getPosATL _leader;
@@ -110,8 +120,7 @@ private _men = 0;
     private _cache = _rec getOrDefault ["cache", []];
     if (_cache isNotEqualTo []) then {
         if ([_lpos, _backDist] call _fnc_near) then {
-            [_cmd, _grp] call AIC_fnc_uncacheGroup;
-            _back = _back + 1;
+            if (([_cmd, _grp] call AIC_fnc_uncacheGroup) > 0) then { _back = _back + 1; };
         } else {
             _cached = _cached + 1;
             _men = _men + count _cache;

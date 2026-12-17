@@ -55,6 +55,7 @@ if !(_from in _intel) then {
 };
 _intel set [_from, [time, _byGroup]];
 AIC_ns set ["hcIntel", _intel];
+AIC_ns set ["hcKnownCache", nil];
 private _stats = AIC_ns getOrDefault ["hcStats", createHashMap];
 _stats set [_from, [time, _fps, _groups, _units]];
 AIC_ns set ["hcStats", _stats];

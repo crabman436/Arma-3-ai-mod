@@ -146,8 +146,9 @@ private _usedMag = "";
 
     private _vehEta = _veh getArtilleryETA [_target, _chosen];
     if (_vehEta isEqualType 0 && { _vehEta > 0 }) then { _eta = _eta max _vehEta; };
-    // busy until the last round is away: flight time plus a few seconds a round
-    _veh setVariable ["AIC_gunBusy", time + ((_vehEta max 0) min 120) + 4 * _rounds];
+    // busy until the last round is away: turret slew / flight window plus a few seconds a round
+    private _busyPad = if (_vehEta isEqualType 0 && { _vehEta > 0 }) then { (_vehEta min 45) max 15 } else { 30 };
+    _veh setVariable ["AIC_gunBusy", time + _busyPad + 4 * _rounds];
 } forEach _guns;
 
 if (_fired == 0) exitWith {

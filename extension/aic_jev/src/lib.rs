@@ -16,6 +16,8 @@ pub mod jev;
 pub mod key;
 pub mod sqf;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use arma_rs::{Context, Extension, arma};
 
 use sqf::RequestId;
@@ -28,13 +30,44 @@ pub const CALLBACK_NAME: &str = "aic_jev";
 pub const CALLBACK_FUNCTION: &str = "answer";
 /// Largest request body `ask` accepts (the API limit is 64k tokens, far below this).
 pub const MAX_BODY_BYTES: usize = 200 * 1024;
+/// Maximum number of concurrent HTTP worker threads `ask` will spawn.
+pub const MAX_CONCURRENT_WORKERS: usize = 16;
 
 /// Replies to `ask` that are not `"queued"`.
 pub const ERROR_NO_KEY: &str = "error:nokey";
 pub const ERROR_TOO_LARGE: &str = "error:toolarge";
 pub const ERROR_BAD_JSON: &str = "error:badjson";
+pub const ERROR_BUSY: &str = "error:busy";
 pub const ERROR_THREAD: &str = "error:thread";
 pub const REPLY_QUEUED: &str = "queued";
+
+static ACTIVE_WORKERS: AtomicUsize = AtomicUsize::new(0);
+
+struct WorkerGuard<'a>(&'a AtomicUsize);
+
+impl Drop for WorkerGuard<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+fn acquire_worker_slot(counter: &AtomicUsize, max: usize) -> Option<WorkerGuard<'_>> {
+    let mut current = counter.load(Ordering::Acquire);
+    loop {
+        if current >= max {
+            return None;
+        }
+        match counter.compare_exchange_weak(
+            current,
+            current + 1,
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        ) {
+            Ok(_) => return Some(WorkerGuard(counter)),
+            Err(observed) => current = observed,
+        }
+    }
+}
 
 #[arma]
 pub fn init() -> Extension {
@@ -74,9 +107,13 @@ fn ask(context: Context, id: RequestId, model: String, body: String) -> String {
     let Some(api_key) = key::resolve_key() else {
         return ERROR_NO_KEY.to_string();
     };
+    let Some(guard) = acquire_worker_slot(&ACTIVE_WORKERS, MAX_CONCURRENT_WORKERS) else {
+        return ERROR_BUSY.to_string();
+    };
     let worker = std::thread::Builder::new()
         .name("aic_jev-ask".to_string())
         .spawn(move || {
+            let _guard = guard;
             let outcome = http::post_with_retry(&api_key, &request_body);
             let data = jev::callback_data(&id, outcome);
             // The only way this fails is the extension being unloaded; nothing to report to.
@@ -147,5 +184,21 @@ mod tests {
         let extension = init().testing();
         let (_, code) = extension.call("ask", Some(vec!["1".to_string()]));
         assert_ne!(code, 0);
+    }
+
+    #[test]
+    fn worker_slot_bounds_concurrency_and_releases_on_drop() {
+        let counter = AtomicUsize::new(0);
+        let g1 = acquire_worker_slot(&counter, 2).expect("slot 1");
+        let g2 = acquire_worker_slot(&counter, 2).expect("slot 2");
+        assert!(acquire_worker_slot(&counter, 2).is_none());
+        assert_eq!(counter.load(Ordering::Acquire), 2);
+        drop(g1);
+        assert_eq!(counter.load(Ordering::Acquire), 1);
+        let g3 = acquire_worker_slot(&counter, 2).expect("slot 3 after drop");
+        assert_eq!(counter.load(Ordering::Acquire), 2);
+        drop(g2);
+        drop(g3);
+        assert_eq!(counter.load(Ordering::Acquire), 0);
     }
 }

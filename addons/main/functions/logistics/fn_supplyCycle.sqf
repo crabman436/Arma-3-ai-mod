@@ -58,6 +58,21 @@ private _records = (values _groupData) select {
 };
 
 // what this vehicle needs
+private _fnc_turretCfg = {
+    params ["_cfg", "_path"];
+    if (_path isEqualTo [-1]) exitWith {_cfg};
+    {
+        private _sub = ("true" configClasses (_cfg >> "Turrets")) param [_x, configNull];
+        if (isNull _sub) exitWith {_cfg = configNull};
+        _cfg = _sub;
+    } forEach _path;
+    _cfg
+};
+private _fnc_realMag = {
+    params ["_mag"];
+    private _m = toLowerANSI _mag;
+    (["smoke", "flare", "chaff", "laserbatteries"] findIf {(_m find _x) >= 0}) < 0
+};
 private _fnc_needs = {
     params ["_v"];
     private _needs = [];
@@ -65,28 +80,54 @@ private _fnc_needs = {
     if ((fuel _v) < 0.25) then {_needs pushBack "fuel"};
     if (([_v, false] call AIC_fnc_vehicleWeapons) isNotEqualTo []) then {
         // the turrets with real weapons (AIC_fnc_vehicleWeapons' per-class cache)
-        private _armedPaths = ((AIC_ns getOrDefault ["turretWeaponsClasses", createHashMap]) getOrDefault [typeOf _v, []]) apply {_x select 0};
+        private _armedTurrets = (AIC_ns getOrDefault ["turretWeaponsClasses", createHashMap]) getOrDefault [typeOf _v, []];
+        private _armedPaths = _armedTurrets apply {_x select 0};
         private _mags = (magazinesAllTurrets _v) select {
-            private _m = toLowerANSI (_x select 0);
-            (_x select 1) in _armedPaths
-            && {(["smoke", "flare", "chaff", "laserbatteries"] findIf {(_m find _x) >= 0}) < 0}
+            (_x select 1) in _armedPaths && {[_x select 0] call _fnc_realMag}
         };
         if (_mags isEqualTo []) exitWith {_needs pushBack "ammo"};
+        private _vCfg = configOf _v;
+        private _magCfg = configFile >> "CfgMagazines";
         private _sum = 0;
         private _weights = 0;
         private _empty = false;
         {
-            private _path = _x;
+            _x params ["_path", "_weps"];
             private _tm = _mags select {(_x select 1) isEqualTo _path};
-            if (_tm isNotEqualTo []) then {
-                private _share = ({(_x select 2) > 0} count _tm) / (count _tm);
-                if (_share <= 0) then {_empty = true};
-                // the first armed turret is the main gun
-                private _w = [1, 2] select (_forEachIndex == 0);
-                _sum = _sum + _share * _w;
-                _weights = _weights + _w;
+            private _defMags = (getArray (([_vCfg, _path] call _fnc_turretCfg) >> "magazines")) select {[_x] call _fnc_realMag};
+            if (_tm isEqualTo [] && {_defMags isNotEqualTo []}) then {
+                _empty = true;
+            } else {
+                // a weapon on a shared turret whose mags all disappeared when emptied
+                if (_defMags isNotEqualTo [] && {
+                    (_weps findIf {
+                        private _compat = compatibleMagazines _x;
+                        (_defMags findIf {_x in _compat}) >= 0
+                        && {(_tm findIf {(_x select 2) > 0 && {(_x select 0) in _compat}}) < 0}
+                    }) >= 0
+                }) then {
+                    _empty = true;
+                };
+                private _rounds = 0;
+                private _curCap = 0;
+                {
+                    _rounds = _rounds + (_x select 2);
+                    _curCap = _curCap + ((getNumber (_magCfg >> (_x select 0) >> "count")) max 1);
+                } forEach _tm;
+                private _defCap = 0;
+                {_defCap = _defCap + ((getNumber (_magCfg >> _x >> "count")) max 1);} forEach _defMags;
+                private _cap = _defCap max _curCap;
+                if (_cap > 0) then {
+                    private _share = (_rounds / _cap) min 1;
+                    if (_share <= 0) then {_empty = true};
+                    // the first armed turret is the main gun
+                    private _w = [1, 2] select (_forEachIndex == 0);
+                    _sum = _sum + _share * _w;
+                    _weights = _weights + _w;
+                };
             };
-        } forEach _armedPaths;
+            if (_empty) exitWith {};
+        } forEach _armedTurrets;
         if (_empty || {_weights > 0 && {(_sum / _weights) < AIC_SUPPLY_AMMO_LOW}}) then {_needs pushBack "ammo"};
     };
     _needs
@@ -114,12 +155,25 @@ private _fnc_truck = {
 
 private _fnc_finish = {
     params ["_rec"];
-    [_rec get "group"] call AIC_fnc_clearWaypoints;
+    private _grp = _rec get "group";
+    _rec set ["supplyTarget", objNull];
+    private _truck = [_grp] call _fnc_truck;
+    private _baseId = if (!isNull _truck) then {[_cmd, getPosATL _truck] call AIC_fnc_nearestBase} else {""};
+    private _baseObj = if (_baseId isNotEqualTo "") then {[_cmd, _baseId] call AIC_fnc_getObjective} else {createHashMap};
+    private _basePos = _baseObj getOrDefault ["pos", []];
+    private _baseR = _baseObj getOrDefault ["radius", 300];
+    if !(_baseR isEqualType 0) then {_baseR = 300};
+    if (
+        !isNull _truck
+        && {count _basePos >= 2}
+        && {(_truck distance2D _basePos) > (_baseR * 1.5)}
+        && {[_cmd, _grp, "RTB", _basePos, _baseId, true] call AIC_fnc_issueOrder}
+    ) exitWith {};
+    [_grp] call AIC_fnc_clearWaypoints;
     _rec set ["task", "IDLE"];
     _rec set ["taskPos", []];
     _rec set ["taskTime", time];
     _rec set ["objective", ""];
-    _rec set ["supplyTarget", objNull];
 };
 
 // ------------------------------------------------------------ running jobs
@@ -176,15 +230,15 @@ private _taken = [];
 
     if ("repair" in _todo) then {
         _target setDamage 0;
-        _truck setRepairCargo (((getRepairCargo _truck) - 0.25) max 0);
+        [_truck, "setRepairCargo", ((getRepairCargo _truck) - 0.25) max 0] call AIC_fnc_do;
     };
     if ("fuel" in _todo) then {
         [_target, "setFuel", 1] call AIC_fnc_do;
-        _truck setFuelCargo (((getFuelCargo _truck) - 0.25) max 0);
+        [_truck, "setFuelCargo", ((getFuelCargo _truck) - 0.25) max 0] call AIC_fnc_do;
     };
     if ("ammo" in _todo) then {
         [_target, "setVehicleAmmo", 1] call AIC_fnc_do;
-        _truck setAmmoCargo (((getAmmoCargo _truck) - 0.25) max 0);
+        [_truck, "setAmmoCargo", ((getAmmoCargo _truck) - 0.25) max 0] call AIC_fnc_do;
     };
     // a crew that bailed out climbs back in
     {
@@ -236,17 +290,23 @@ private _safe = createHashMap;
     private _rec = _x;
     private _grp = _rec get "group";
     private _truck = [_grp] call _fnc_truck;
+    if (isNull _truck) then {continue};
 
     // filled up again at base
     private _home = _rec getOrDefault ["home", ""];
     private _homeObj = [_cmd, _home] call AIC_fnc_getObjective;
+    private _homePos = _homeObj getOrDefault ["pos", []];
+    private _homeR = _homeObj getOrDefault ["radius", 300];
+    if !(_homeR isEqualType 0) then {_homeR = 300};
     if ((_homeObj getOrDefault ["isBase", false]) isEqualTo true
-        && {(_truck distance2D (_homeObj getOrDefault ["pos", [0, 0, 0]])) < ((_homeObj getOrDefault ["radius", 300]) * 1.5)}) then {
+        && {(_homeObj getOrDefault ["owner", sideUnknown]) isEqualTo _side}
+        && {count _homePos >= 2}
+        && {(_truck distance2D _homePos) < (_homeR * 1.5)}) then {
         {
             switch (_x) do {
-                case "repair": {_truck setRepairCargo 1};
-                case "fuel": {_truck setFuelCargo 1};
-                default {_truck setAmmoCargo 1};
+                case "repair": {[_truck, "setRepairCargo", 1] call AIC_fnc_do};
+                case "fuel": {[_truck, "setFuelCargo", 1] call AIC_fnc_do};
+                default {[_truck, "setAmmoCargo", 1] call AIC_fnc_do};
             };
         } forEach ([_truck] call AIC_fnc_supplyRoles);
     };

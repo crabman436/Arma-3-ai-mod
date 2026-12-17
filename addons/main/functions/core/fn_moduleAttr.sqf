@@ -38,7 +38,11 @@ if (isNil "_value") exitWith { _default };
 switch (true) do {
     case (_default isEqualType 0): {
         if (_value isEqualType 0) exitWith { _value };
-        if (_value isEqualType "") exitWith { parseNumber _value };
+        if (_value isEqualType "") exitWith {
+            private _s = trim _value;
+            if (_s regexMatch "^[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?$") exitWith { parseNumber _s };
+            _default
+        };
         if (_value isEqualType true) exitWith { [0, 1] select _value };
         _default
     };

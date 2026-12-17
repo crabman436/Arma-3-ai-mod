@@ -161,7 +161,12 @@ private _objById = createHashMap; // id -> objective record (only the garrisoned
             private _where = if (_task isEqualTo "PATROL" && { _taskPos isEqualType [] } && { count _taskPos >= 2 }) then {
                 _taskPos
             } else {
-                getPosATL leader _grp
+                private _ldr = leader _grp;
+                if (isNull _ldr || { !alive _ldr }) then {
+                    private _alive = (units _grp) select { alive _x };
+                    if (_alive isNotEqualTo []) then { _ldr = _alive select 0; };
+                };
+                getPosATL _ldr
             };
             private _near = (_where distance2D (_obj get "pos")) <= (_radius * 1.5);
 

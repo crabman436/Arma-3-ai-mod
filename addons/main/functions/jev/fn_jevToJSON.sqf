@@ -31,9 +31,9 @@
         [west] call AIC_fnc_jevToJSON                           -> null
 */
 
-params ["_value"];
+params ["_value", ["_depth", 0, [0]]];
 
-if (isNil "_value") exitWith { "null" };
+if (isNil "_value" || { _depth > 16 }) exitWith { "null" };
 
 switch (true) do {
     // --- string
@@ -96,18 +96,20 @@ switch (true) do {
 
     // --- array
     case (_value isEqualType []): {
+        private _nextDepth = _depth + 1;
         private _items = _value apply {
-            if (isNil "_x") then { "null" } else { [_x] call AIC_fnc_jevToJSON }
+            if (isNil "_x") then { "null" } else { [_x, _nextDepth] call AIC_fnc_jevToJSON }
         };
         "[" + (_items joinString ",") + "]"
     };
 
     // --- object
     case (_value isEqualType createHashMap): {
+        private _nextDepth = _depth + 1;
         private _pairs = [];
         {
             private _key = [str _x, _x] select (_x isEqualType "");
-            private _item = if (isNil "_y") then { "null" } else { [_y] call AIC_fnc_jevToJSON };
+            private _item = if (isNil "_y") then { "null" } else { [_y, _nextDepth] call AIC_fnc_jevToJSON };
             _pairs pushBack (([_key] call AIC_fnc_jevToJSON) + ":" + _item);
         } forEach _value;
         "{" + (_pairs joinString ",") + "}"

@@ -34,7 +34,7 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params ["_t", ["_cmd", "", [""]], ["_a", 0], ["_hop", 0, [0]]];
+params [["_t", objNull, [objNull, grpNull, []]], ["_cmd", "", [""]], ["_a", 0], ["_hop", 0, [0]]];
 
 private _code = (AIC_ns getOrDefault ["cmds", createHashMap]) getOrDefault [_cmd, {}];
 if (_code isEqualTo {}) exitWith {
@@ -42,21 +42,25 @@ if (_code isEqualTo {}) exitWith {
 };
 
 if (_t isEqualType []) exitWith {
-    private _local = _t select { local _x };
-    if (count _local == count _t) exitWith { if (_t isNotEqualTo []) then { [_t, _a] call _code }; };
+    private _valid = _t select { _x isEqualType objNull && { !isNull _x } };
+    if (_valid isEqualTo []) exitWith {};
+    private _local = _valid select { local _x };
     if (_local isNotEqualTo []) then { [_local, _a] call _code; };
-    if (!isServer || { _hop >= AIC_HC_HOPS }) exitWith {};
+    if (count _local == count _valid || { !isServer } || { _hop >= AIC_HC_HOPS }) exitWith {};
     private _by = createHashMap;
     {
-        if !(local _x) then {
+        if (!isNull _x && { !(local _x) }) then {
             private _o = owner _x;
-            _by set [_o, (_by getOrDefault [_o, []]) + [_x]];
+            if (_o > 0) then { _by set [_o, (_by getOrDefault [_o, []]) + [_x]]; };
         };
-    } forEach _t;
+    } forEach _valid;
     { [_y, _cmd, _a, _hop + 1] remoteExecCall ["AIC_fnc_execCmd", _x]; } forEach _by;
 };
 
 if (local _t) exitWith { [_t, _a] call _code; };
 // a null target is local nowhere: nothing to do
 if (isNull _t || { !isServer } || { _hop >= AIC_HC_HOPS }) exitWith {};
-[_t, _cmd, _a, _hop + 1] remoteExecCall ["AIC_fnc_execCmd", if (_t isEqualType grpNull) then { groupOwner _t } else { owner _t }];
+private _owner = if (_t isEqualType grpNull) then { groupOwner _t } else { owner _t };
+if (_owner > 0) then {
+    [_t, _cmd, _a, _hop + 1] remoteExecCall ["AIC_fnc_execCmd", _owner];
+};

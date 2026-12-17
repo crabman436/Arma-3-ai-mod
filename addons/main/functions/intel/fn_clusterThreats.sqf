@@ -36,52 +36,45 @@ if (_contacts isEqualTo []) exitWith {
     []
 };
 
-// power-weighted centre (plain mean if all powers are 0); returns ATL with z = 0
-private _fnc_centre = {
-    params ["_list"];
-    private _sum = [0, 0, 0];
-    private _wSum = 0;
-    {
-        private _w = (_x getOrDefault ["power", 0]) max 0;
-        private _p = _x get "pos";
-        _sum = _sum vectorAdd ([_p select 0, _p select 1, 0] vectorMultiply _w);
-        _wSum = _wSum + _w;
-    } forEach _list;
-    if (_wSum <= 0) then {
-        _sum = [0, 0, 0];
-        {
-            private _p = _x get "pos";
-            _sum = _sum vectorAdd [_p select 0, _p select 1, 0];
-        } forEach _list;
-        _wSum = count _list;
-    };
-    private _c = _sum vectorMultiply (1 / _wSum);
-    [_c select 0, _c select 1, 0]
-};
-
 // strongest contacts first so they seed the clusters
 private _order = [];
-{ _order pushBack [_x getOrDefault ["power", 0], _forEachIndex]; } forEach _contacts;
+{
+    private _p = _x getOrDefault ["power", 0];
+    if !(_p isEqualType 0) then { _p = 0; };
+    _order pushBack [_p, _forEachIndex];
+} forEach _contacts;
 _order sort false;
 
-// working clusters: [centre, contacts]
+// working clusters: [centre, contacts, weightedSum, weightSum, posSum]
 private _clusters = [];
 {
     private _contact = _contacts select (_x select 1);
     private _cPos = _contact get "pos";
+    private _p2 = [_cPos select 0, _cPos select 1, 0];
+    private _rawP = _contact getOrDefault ["power", 0];
+    if !(_rawP isEqualType 0) then { _rawP = 0; };
+    private _w = _rawP max 0;
     private _best = -1;
     private _bestDist = _clusterRange;
     {
-        private _d = ((_x select 0) distance2D _cPos);
+        private _d = ((_x select 0) distance2D _p2);
         if (_d <= _bestDist) then { _best = _forEachIndex; _bestDist = _d; };
     } forEach _clusters;
 
     if (_best < 0) then {
-        _clusters pushBack [[_cPos select 0, _cPos select 1, 0], [_contact]];
+        _clusters pushBack [_p2, [_contact], _p2 vectorMultiply _w, _w, _p2];
     } else {
         private _cl = _clusters select _best;
-        (_cl select 1) pushBack _contact;
-        _cl set [0, [_cl select 1] call _fnc_centre];
+        private _list = _cl select 1;
+        _list pushBack _contact;
+        private _wVec = (_cl select 2) vectorAdd (_p2 vectorMultiply _w);
+        private _wSum = (_cl select 3) + _w;
+        private _pVec = (_cl select 4) vectorAdd _p2;
+        _cl set [2, _wVec];
+        _cl set [3, _wSum];
+        _cl set [4, _pVec];
+        private _c = if (_wSum > 0) then { _wVec vectorMultiply (1 / _wSum) } else { _pVec vectorMultiply (1 / (count _list)) };
+        _cl set [0, [_c select 0, _c select 1, 0]];
     };
 } forEach _order;
 
@@ -96,8 +89,16 @@ while { _merged } do {
             private _a = _clusters select _i;
             private _b = _clusters select _j;
             if (((_a select 0) distance2D (_b select 0)) <= _clusterRange) exitWith {
-                (_a select 1) append (_b select 1);
-                _a set [0, [_a select 1] call _fnc_centre];
+                private _list = _a select 1;
+                _list append (_b select 1);
+                private _wVec = (_a select 2) vectorAdd (_b select 2);
+                private _wSum = (_a select 3) + (_b select 3);
+                private _pVec = (_a select 4) vectorAdd (_b select 4);
+                _a set [2, _wVec];
+                _a set [3, _wSum];
+                _a set [4, _pVec];
+                private _c = if (_wSum > 0) then { _wVec vectorMultiply (1 / _wSum) } else { _pVec vectorMultiply (1 / (count _list)) };
+                _a set [0, [_c select 0, _c select 1, 0]];
                 _clusters deleteAt _j;
                 _merged = true;
             };

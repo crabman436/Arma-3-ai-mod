@@ -48,6 +48,8 @@ private _toWake = (_cmd getOrDefault ["groups", []]) select { _x isEqualType grp
 {
     _toWake pushBackUnique (_x getOrDefault ["group", grpNull]);
     _x set ["parked", false];
+    _x set ["task", "IDLE"];
+    _x set ["rideId", -1];
 
     // remove transport helipads left behind (drop-off LZ and helicopter pickup)
     [_x] call AIC_fnc_deleteHelipads;
@@ -79,6 +81,9 @@ _cmd set ["airlifts", createHashMap];
 // marches end: automatic combat mode and road following back to default
 {
     if (_x isEqualType grpNull && { !isNull _x }) then {
+        if (!isNil { _x getVariable "AIC_hc" }) then {
+            _x setVariable ["AIC_hc", nil, true];
+        };
         [_x, false] call AIC_fnc_setMarch;
         // cached men come back (AIC_fnc_uncacheGroup)
         [_cmd, _x] call AIC_fnc_uncacheGroup;

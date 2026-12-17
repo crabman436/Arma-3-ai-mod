@@ -29,12 +29,35 @@ if (_class in _cache) exitWith {_cache get _class};
 
 private _result = ((toLowerANSI getText (configOf _veh >> "editorSubcategory")) find "_aa") >= 0;
 if (!_result) then {
-    {
-        private _found = (getArray (configFile >> "CfgWeapons" >> _x >> "magazines")) findIf {
+    private _fnc_hasAA = {
+        params ["_mags"];
+        (_mags findIf {
             private _ammo = getText (configFile >> "CfgMagazines" >> _x >> "ammo");
             getNumber (configFile >> "CfgAmmo" >> _ammo >> "airLock") >= 2
-        };
-        if (_found >= 0) exitWith {_result = true};
+        }) >= 0
+    };
+    private _fnc_cfgHasAA = {
+        params ["_cfg"];
+        if ([getArray (_cfg >> "magazines")] call _fnc_hasAA) exitWith {true};
+        private _found = false;
+        {
+            private _wellCfg = configFile >> "CfgMagazineWells" >> _x;
+            if (isClass _wellCfg) then {
+                {
+                    if ([getArray _x] call _fnc_hasAA) exitWith {_found = true};
+                } forEach (configProperties [_wellCfg, "isArray _x", true]);
+            };
+            if (_found) exitWith {};
+        } forEach (getArray (_cfg >> "magazineWell"));
+        _found
+    };
+    {
+        private _wCfg = configFile >> "CfgWeapons" >> _x;
+        if ([_wCfg] call _fnc_cfgHasAA) exitWith {_result = true};
+        {
+            if ((toLowerANSI _x) isNotEqualTo "this" && {[_wCfg >> _x] call _fnc_cfgHasAA}) exitWith {_result = true};
+        } forEach (getArray (_wCfg >> "muzzles"));
+        if (_result) exitWith {};
     } forEach ([_veh, false] call AIC_fnc_vehicleWeapons);
 };
 

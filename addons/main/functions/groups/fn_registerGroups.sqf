@@ -63,25 +63,38 @@ if (_unregistered isNotEqualTo []) then { [_commander, _unregistered] call AIC_f
 private _hcs = [] call AIC_fnc_hcOwners;
 private _eligible = (groups _side) select {
     private _grp = _x;
-    private _alive = (units _grp) select {alive _x};
     !isNull _grp
-    && {_alive isNotEqualTo []}
-    && {!(_grp getVariable ["AIC_exclude", false])}
-    && {!isPlayer (leader _grp)}
-    && {!_excludePlayers || {(_alive findIf {isPlayer _x}) < 0}}
-    // the server's or a headless client's (AIC_fnc_do reaches both)
-    && {local _grp || {(groupOwner _grp) in _hcs}}
+    && {
+        private _alive = (units _grp) select {alive _x};
+        _alive isNotEqualTo []
+        && {!(_grp getVariable ["AIC_exclude", false])}
+        && {!isPlayer (leader _grp)}
+        && {!_excludePlayers || {(_alive findIf {isPlayer _x}) < 0}}
+        // the server's or a headless client's (AIC_fnc_do reaches both)
+        && {local _grp || {(groupOwner _grp) in _hcs}}
+    }
 };
 
 // --- Build new record set ---------------------------------------------------
 private _newData = createHashMap;
+private _registered = [];
 {
     private _grp = _x;
+    if (isNull _grp) then {continue};
     private _key = hashValue _grp;
     private _record = _groupData getOrDefault [_key, createHashMap];
+    if (_record isEqualType createHashMap && {(_record getOrDefault ["removed", false]) isEqualTo true}) then {continue};
 
     if (count _record == 0 || {!((_record getOrDefault ["group", grpNull]) isEqualTo _grp)}) then {
         _record = [_grp] call AIC_fnc_newGroupRecord;
+        // re-check after potential scheduled suspension inside newGroupRecord
+        private _cur = _groupData getOrDefault [_key, createHashMap];
+        if (
+            isNull _grp
+            || {(_record getOrDefault ["removed", false]) isEqualTo true}
+            || {_cur isEqualType createHashMap && {(_cur getOrDefault ["removed", false]) isEqualTo true}}
+            || {({alive _x} count (units _grp)) == 0}
+        ) then {continue};
         if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
             ["Commander %1 took control of group %2 (%3)", [_side, groupId _grp, _record get "type"]] call AIC_fnc_log;
         };
@@ -92,6 +105,15 @@ private _newData = createHashMap;
     if !(_grp getVariable ["AIC_ehAttached", false]) then {
         [_commander, _grp] call AIC_fnc_attachGroupEHs;
     };
+    // re-check after potential scheduled suspension inside attachGroupEHs
+    private _curAfter = _groupData getOrDefault [_key, createHashMap];
+    if (
+        isNull _grp
+        || {(_record getOrDefault ["removed", false]) isEqualTo true}
+        || {_curAfter isEqualType createHashMap && {(_curAfter getOrDefault ["removed", false]) isEqualTo true}}
+        || {({alive _x} count (units _grp)) == 0}
+    ) then {continue};
+
     // a headless client's group (also one put there by the mission): its
     // client forwards events and reports intel for it (AIC_fnc_hcLoop)
     if (!local _grp && {(_grp getVariable ["AIC_hc", []]) isEqualTo []}) then {
@@ -99,6 +121,7 @@ private _newData = createHashMap;
     };
 
     _newData set [_key, _record];
+    _registered pushBack _grp;
 } forEach _eligible;
 
 // --- Drop records of groups no longer under command (in place) --------------
@@ -112,19 +135,44 @@ private _staleKeys = (keys _groupData) select {!(_x in _newData)};
     private _oldGrp = if (_oldRec isEqualType createHashMap) then {_oldRec getOrDefault ["group", grpNull]} else {grpNull};
     if !(_oldGrp isEqualType grpNull) then {_oldGrp = grpNull};
     if (_oldRec isEqualType createHashMap) then {
+        // invisible helipads of a transport ride: only on TRANSPORT, or on
+        // TRANSPORTED whose transport record is gone or no longer TRANSPORT
+        // (never delete pads shared with an active TRANSPORT or riders)
+        private _oldTask = _oldRec getOrDefault ["task", ""];
+        if (_oldTask isEqualTo "TRANSPORT") then {
+            [_oldRec] call AIC_fnc_deleteHelipads;
+        } else {
+            if (_oldTask isEqualTo "TRANSPORTED") then {
+                private _tGrp = _oldRec getOrDefault ["transport", grpNull];
+                private _tRec = if (_tGrp isEqualType grpNull && {!isNull _tGrp}) then {
+                    _groupData getOrDefault [hashValue _tGrp, createHashMap]
+                } else {createHashMap};
+                private _tActive = _tRec isEqualType createHashMap
+                    && {count _tRec > 0}
+                    && {(_tRec getOrDefault ["task", ""]) isEqualTo "TRANSPORT"}
+                    && {!((_tRec getOrDefault ["removed", false]) isEqualTo true)};
+                if (!_tActive) then {
+                    [_oldRec] call AIC_fnc_deleteHelipads;
+                };
+            };
+        };
+    };
+    if (!isNull _oldGrp) then {
+        // stop headless client polling for released groups
+        if (!isNil {_oldGrp getVariable "AIC_hc"}) then {
+            _oldGrp setVariable ["AIC_hc", nil, true];
+        };
         // a released group must never stay frozen by AIC (setGroupSim
         // respects "AIC_noDynSim" itself)
-        if (!isNull _oldGrp && {((_oldRec getOrDefault ["parked", false]) isEqualTo true) || {dynamicSimulationEnabled _oldGrp}}) then {
+        if ((_oldRec isEqualType createHashMap && {(_oldRec getOrDefault ["parked", false]) isEqualTo true}) || {dynamicSimulationEnabled _oldGrp}) then {
             [_commander, _oldGrp, false] call AIC_fnc_setGroupSim;
         };
-        // invisible helipads of a transport ride
-        [_oldRec] call AIC_fnc_deleteHelipads;
+        // a released group gets its automatic combat and free driving back
+        // (no-op unless it marches; sent to its owner through AIC_fnc_do)
+        [_oldGrp, false] call AIC_fnc_setMarch;
+        // and its garrison its pathfinding (AIC_fnc_garrisonPath)
+        [_oldGrp, true] call AIC_fnc_garrisonPath;
     };
-    // a released group gets its automatic combat and free driving back
-    // (no-op unless it marches; sent to its owner through AIC_fnc_do)
-    [_oldGrp, false] call AIC_fnc_setMarch;
-    // and its garrison its pathfinding (AIC_fnc_garrisonPath)
-    if (!isNull _oldGrp) then {[_oldGrp, true] call AIC_fnc_garrisonPath};
     if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
         ["Commander %1 released group %2", [_side, if (isNull _oldGrp) then {"<dead>"} else {groupId _oldGrp}]] call AIC_fnc_log;
     };
@@ -133,7 +181,12 @@ private _staleKeys = (keys _groupData) select {!(_x in _newData)};
 
 // Mutate the existing HashMap so references held elsewhere stay valid
 _groupData merge [_newData, true];
+_registered = _registered select {
+    !isNull _x
+    && {({alive _x} count (units _x)) > 0}
+    && {!(((_groupData getOrDefault [hashValue _x, createHashMap]) getOrDefault ["removed", false]) isEqualTo true)}
+};
 _commander set ["groupData", _groupData];
-_commander set ["groups", _eligible];
+_commander set ["groups", _registered];
 
-_eligible
+_registered

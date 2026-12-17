@@ -55,9 +55,6 @@ private _isParked = dynamicSimulationEnabled _group;
 
 // ---------------------------------------------------------------- wake
 if (!_park) exitWith {
-    // a cached group gets its men back before anything wakes it
-    // (AIC_fnc_uncacheGroup): no order ever reaches half a group
-    if ((_record getOrDefault ["cache", []]) isNotEqualTo []) then { [_cmd, _group] call AIC_fnc_uncacheGroup; };
     if (count _record > 0) then { _record set ["parked", false]; };
     if (_isParked) then {
         _group enableDynamicSimulation false;

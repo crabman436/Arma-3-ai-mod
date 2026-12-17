@@ -85,7 +85,7 @@ if (_version isEqualTo "") then {
 
 _jev set ["available", _available];
 _jev set ["reason", _reason];
-_jev set ["probeTime", time];
+_jev set ["probeTime", diag_tickTime];
 
 // --- answers arrive through the engine's extension callback; install the handler once
 if ((_jev getOrDefault ["ehId", -1]) < 0) then {

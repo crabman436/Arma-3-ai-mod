@@ -133,7 +133,6 @@ if (_useMorale) then {
 {
     private _grp = _x;
     if (!isNull _grp) then {
-        private _alive = (units _grp) select {alive _x};
         private _key = hashValue _grp;
         private _record = _groupData getOrDefault [_key, createHashMap];
 
@@ -148,6 +147,7 @@ if (_useMorale) then {
             continue
         };
 
+        private _alive = (units _grp) select {alive _x};
         if (_alive isEqualTo []) then {
             _record set ["power", 0];
             _record set ["strength", 0];
@@ -179,35 +179,39 @@ if (_useMorale) then {
             private _initial = (_record getOrDefault ["initialSize", count _alive]) max 1;
             private _unitRatio = ((count _alive) / _initial) min 1;
 
-            // vehicles the group crews as its own: a garrison member manning a
-            // town's static gun ("AIC_gunnerOf", AIC_fnc_garrisonBuildings) stays
-            // infantry (AIC_fnc_classifyGroup) and is dismounted by
-            // AIC_fnc_clearWaypoints on the next order, so that gun neither makes
-            // the squad an anti-air crew nor lowers its strength
+            // vehicles the group crews as its own (plus wound/skill totals in one pass):
+            // a garrison member manning a town's static gun ("AIC_gunnerOf",
+            // AIC_fnc_garrisonBuildings) stays infantry (AIC_fnc_classifyGroup) and
+            // is dismounted by AIC_fnc_clearWaypoints on the next order, so that gun
+            // neither makes the squad an anti-air crew nor lowers its strength
             private _crewed = [];
+            private _driven = [];
+            private _woundSum = 0;
+            private _skillSum = 0;
             {
                 private _veh = objectParent _x;
-                if (!isNull _veh && {(_veh getCargoIndex _x) < 0} && {(_x getVariable ["AIC_gunnerOf", objNull]) isNotEqualTo _veh}) then {
-                    _crewed pushBackUnique _veh;
+                _woundSum = _woundSum + (damage _x);
+                if (_useMorale) then {_skillSum = _skillSum + (skill _x)};
+                if (!isNull _veh) then {
+                    if ((_veh getCargoIndex _x) < 0 && {(_x getVariable ["AIC_gunnerOf", objNull]) isNotEqualTo _veh}) then {
+                        _crewed pushBackUnique _veh;
+                    };
+                    if (alive _veh && {!(_veh isKindOf "StaticWeapon")}
+                        && {(group (driver _veh)) isEqualTo _grp || {(group (assignedDriver _veh)) isEqualTo _grp}}) then {
+                        _driven pushBackUnique _veh;
+                    };
+                } else {
+                    private _av = assignedVehicle _x;
+                    if (!isNull _av && {alive _av} && {!(_av isKindOf "StaticWeapon")}
+                        && {(group (driver _av)) isEqualTo _grp || {(group (assignedDriver _av)) isEqualTo _grp}}) then {
+                        _driven pushBackUnique _av;
+                    };
                 };
             } forEach _alive;
 
-            // --- Transport-only ---
-            // the group drives unarmed vehicles (truck, transport helicopter)
-            // and carries at most a few extra men: it carries others and is never
-            // sent to fight (AIC_fnc_availableGroups) or to patrol. Judged by
-            // the vehicles, not by who sits where this moment, so a crew that
-            // stepped out or a lone passenger does not turn a truck into an
-            // attack group
-            private _driven = [];
-            {
-                private _veh = objectParent _x;
-                if (isNull _veh) then {_veh = assignedVehicle _x};
-                if (!isNull _veh && {!(_veh in _driven)} && {alive _veh} && {!(_veh isKindOf "StaticWeapon")}
-                    && {(group (driver _veh)) isEqualTo _grp || {(group (assignedDriver _veh)) isEqualTo _grp}}) then {
-                    _driven pushBackUnique _veh;
-                };
-            } forEach _alive;
+            private _engaged = _record getOrDefault ["lastEngaged", -1e6];
+            private _calmShort = !(_engaged isEqualType 0) || {(time - _engaged) > 60};
+
             // nobody aboard or assigned (a crew that bailed out): the trucks
             // it drove last are still its trucks while they stand close by
             // and can still drive (a crew that abandoned an immobilised
@@ -217,19 +221,35 @@ if (_useMorale) then {
                     alive _x && {isNull (driver _x)} && {((leader _grp) distance2D _x) < 300}
                     && {canMove _x} && {(fuel _x) >= 0.01}
                 };
+                // track unassigned foot units locally: on an HC AIC_fnc_do
+                // assigns asynchronously, so assignedVehicle stays objNull this tick
+                private _pool = _alive select {isNull objectParent _x && {isNull (assignedVehicle _x)}};
                 {
+                    if (_pool isEqualTo []) then {break};
                     private _veh = _x;
                     if (isNull (assignedDriver _veh)) then {
-                        private _back = _alive select {isNull objectParent _x && {isNull (assignedVehicle _x)}};
-                        if (_back isNotEqualTo []) then {
-                            [(_back select 0), "assignAsDriver", _veh] call AIC_fnc_do;
-                            {[_x, "assignAsCargo", _veh] call AIC_fnc_do} forEach (_back select [1, 1]);
-                            // and in they get once it is calm (an armed vehicle's crew
-                            // too: assigned alone they would stand beside it)
-                            private _eng = _record getOrDefault ["lastEngaged", -1e6];
-                            if (!(_eng isEqualType 0) || {(time - _eng) > 60}) then {
-                                [_back select [0, 2], "orderGetIn", true] call AIC_fnc_do;
+                        private _assigned = [];
+                        private _drv = _pool deleteAt 0;
+                        [_drv, "assignAsDriver", _veh] call AIC_fnc_do;
+                        _assigned pushBack _drv;
+                        if (_pool isNotEqualTo []) then {
+                            private _armed = ([_veh] call AIC_fnc_vehicleArmament) > 0;
+                            if (_armed && {isNull (assignedGunner _veh)} && {(_veh emptyPositions "gunner") > 0}) then {
+                                private _gnr = _pool deleteAt 0;
+                                [_gnr, "assignAsGunner", _veh] call AIC_fnc_do;
+                                _assigned pushBack _gnr;
+                            } else {
+                                if ((_veh emptyPositions "cargo") > 0) then {
+                                    private _crg = _pool deleteAt 0;
+                                    [_crg, "assignAsCargo", _veh] call AIC_fnc_do;
+                                    _assigned pushBack _crg;
+                                };
                             };
+                        };
+                        // and in they get once it is calm (an armed vehicle's crew
+                        // too: assigned alone they would stand beside it)
+                        if (_calmShort) then {
+                            [_assigned, "orderGetIn", true] call AIC_fnc_do;
                         };
                     };
                 } forEach _driven;
@@ -247,8 +267,7 @@ if (_useMorale) then {
             _record set ["antiAir", _crewed isNotEqualTo [] && {(_crewed findIf {!([_x] call AIC_fnc_isAntiAir)}) < 0}];
 
             // a transport crew on foot climbs back in once things are calm
-            private _engaged = _record getOrDefault ["lastEngaged", -1e6];
-            if (_transportOnly && {!(_engaged isEqualType 0) || {(time - _engaged) > 60}}) then {
+            if (_transportOnly && {_calmShort}) then {
                 private _foot = _alive select {isNull objectParent _x && {(assignedVehicle _x) in _driven}};
                 if (_foot isNotEqualTo []) then {[_foot, "orderGetIn", true] call AIC_fnc_do};
             };
@@ -265,8 +284,6 @@ if (_useMorale) then {
             };
 
             // Average infantry wounds also lower effective strength slightly
-            private _woundSum = 0;
-            {_woundSum = _woundSum + (damage _x)} forEach _alive;
             private _woundFactor = 1 - 0.5 * (_woundSum / (count _alive));
 
             private _strength = ((_unitRatio * _vehHealth * _woundFactor) max 0) min 1;
@@ -309,9 +326,7 @@ if (_useMorale) then {
                     _record set ["leaderLost", false];
                     _leaderLost = false;
                 };
-                private _skill = 0;
-                {_skill = _skill + (skill _x)} forEach _alive;
-                _skill = _skill / (count _alive);
+                private _skill = _skillSum / (count _alive);
                 // the initial size may have been reset by a reorganisation: use what it is now
                 private _lossTenths = floor (10 * (_recentLosses getOrDefault [_key, 0]) / ((_record getOrDefault ["initialSize", _initial]) max 1));
                 // pinned down (record "lastHit" within 30 s: Hit / FiredNear /
@@ -339,20 +354,25 @@ if (_useMorale) then {
                 // only these groups break, and only their courage is AIC's business
                 private _canBreak = (_record getOrDefault ["type", "INF"]) in ["INF", "MOTOR", "MECH", "ARMOR"]
                     && {!_transportOnly};
-                if (!_broken && {_prev >= AIC_MORALE_BREAK} && {_morale < AIC_MORALE_BREAK}
-                    && {_canBreak}
-                    && {!((_record getOrDefault ["task", "IDLE"]) in ["TRANSPORT", "TRANSPORTED", "RTB"])}) then {
-                    _record set ["brokenUntil", time + AIC_MORALE_BROKEN_TIME];
-                    _record set ["brokenPos", _lPos];
-                    _broken = true;
-                    _justBroke = true;
-                    _breaks pushBack [_grp, _record];
+                private _taskNow = _record getOrDefault ["task", "IDLE"];
+                if (!_broken && {_prev >= AIC_MORALE_BREAK} && {_morale < AIC_MORALE_BREAK} && {_canBreak}) then {
+                    if (_taskNow in ["TRANSPORT", "TRANSPORTED", "RTB"]) then {
+                        // defer dropping below AIC_MORALE_BREAK until dismount/arrival
+                        // so _prev >= AIC_MORALE_BREAK still triggers the break then
+                        _morale = AIC_MORALE_BREAK;
+                    } else {
+                        _record set ["brokenUntil", time + AIC_MORALE_BROKEN_TIME];
+                        _record set ["brokenPos", _lPos];
+                        _broken = true;
+                        _justBroke = true;
+                        _breaks pushBack [_grp, _record];
+                    };
                 };
                 // a just-broken group gets its 0.6 with the retreat order (after the loop)
                 if (_canBreak && {!_justBroke}) then {
                     private _brokenPos = _record getOrDefault ["brokenPos", []];
                     private _firstLeg = _broken
-                        && {(_record getOrDefault ["task", ""]) isEqualTo "RETREAT"}
+                        && {_taskNow isEqualTo "RETREAT"}
                         && {_brokenPos isEqualType []} && {count _brokenPos >= 2}
                         && {(_lPos distance2D _brokenPos) < AIC_RETREAT_FIRST_LEG};
                     private _flee = call {

@@ -35,7 +35,7 @@ if (isNull _veh) exitWith {};
     };
 } forEach (crew _veh);
 if (_veh getVariable ["AIC_vehHeld", false] || {_veh getVariable ["AIC_vehSlow", false]}) then {
-    [_veh, "limitSpeed", 2 * getNumber (configOf _veh >> "maxSpeed")] call AIC_fnc_do;
+    [_veh, "limitSpeed", (2 * getNumber (configOf _veh >> "maxSpeed")) max 200] call AIC_fnc_do;
     [_veh, "forceSpeed", -1] call AIC_fnc_do;
 };
 _veh setVariable ["AIC_vehHeld", nil];

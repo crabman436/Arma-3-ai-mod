@@ -12,18 +12,21 @@
  *   planned in any case (after the first arrival instead while a member is
  *   still getting closer: moved within AIC_STUCK_TIMEOUT s, or its order
  *   still queued; but never later than AIC_ASSAULT_MAX_TOTAL +
- *   AIC_NIGHT_WAIT_MAX s after it was planned, whoever is in place), or at
- *   once if a waiting group comes under fire (record
- *   "lastHit" younger than 30 s: Hit / FiredNear / UnitKilled, not a mere
- *   sighting). With artillery of its own (setting "useArtillery", an ARTY
- *   group) the commander's "prepTarget" is set once AIC_PREP_FIRE_READY of
- *   the power is at the assembly area (assault "prepTime"), and the GO
- *   waits until AIC_PREP_FIRE_DELAY s after that fire (called then if it
- *   was not yet, or is older than AIC_PREP_FIRE_TIME + AIC_PREP_FIRE_DELAY),
- *   unless a group is under fire or the staff says attack_now. While the
- *   stage waits, assault "stagingReason" says why ("night", "prep fire",
- *   "riding", "approaching", "forming"; "" once it goes) for
- *   AIC_fnc_jevState.
+ *   AIC_NIGHT_WAIT_MAX s after it was planned, whoever is in place), or
+ *   when a waiting group comes under fire (record "lastHit" younger than
+ *   30 s: Hit / FiredNear / UnitKilled, not a mere sighting) once half the
+ *   assault's power is in place or the fire has lasted AIC_ASSAULT_WAIT s
+ *   (assault "underFireSince"). With artillery of its own (setting
+ *   "useArtillery", at least one ARTY group with an alive gunner, canFire,
+ *   HE ammo and range to the objective) the commander's "prepTarget" is set
+ *   once AIC_PREP_FIRE_READY of the power is at the assembly area (assault
+ *   "prepTime"), and the GO waits until AIC_PREP_FIRE_DELAY s after that
+ *   fire (called then if it was not yet, or is older than
+ *   AIC_PREP_FIRE_TIME + AIC_PREP_FIRE_DELAY), unless a group is under
+ *   fire, the staff says attack_now, or AIC_ASSAULT_MAX_TOTAL +
+ *   AIC_NIGHT_WAIT_MAX s have elapsed. While the stage waits, assault
+ *   "stagingReason" says why ("night", "prep fire", "riding",
+ *   "approaching", "forming"; "" once it goes) for AIC_fnc_jevState.
  *   Every member is then ordered in through AIC_fnc_issueOrder with force.
  *   "GO": the vehicles on overwatch go in when the infantry has swept the
  *   place without taking it (AIC_ASSAULT_PUSH s after GO with every
@@ -62,35 +65,40 @@
  *   objective ("urban") holds at the assembly area while night
  *   (AIC_fnc_timeToNight) is less than AIC_NIGHT_WAIT_MAX s away, then goes
  *   by the usual rules once it is dark (assault "nightHold" is true while it
- *   waits). It goes at once all the same when a waiting group comes under
- *   fire or the staff advises attack_now, and in any case once it has
- *   existed for AIC_ASSAULT_MAX_TOTAL + AIC_NIGHT_WAIT_MAX s.
+ *   waits). It drops the hold when a waiting group comes under fire (going
+ *   once 0.5 power is ready or after AIC_ASSAULT_WAIT s under fire via
+ *   "underFireSince") or the staff advises attack_now for this assault, and
+ *   in any case once it has existed for AIC_ASSAULT_MAX_TOTAL +
+ *   AIC_NIGHT_WAIT_MAX s.
  *   Jev advice (commander "advice", AIC_fnc_jevAdvisor; "jevWeight" 0 =
  *   off): break_off p > AIC_ADVICE_YES with confidence >= AIC_ADVICE_SURE
  *   calls off the assault the staff was asked about ("advice" "_assault";
  *   never while it waits for the night, assault "nightHold"):
  *   its groups DEFEND their home garrison if still held (else the nearest
- *   held base, else the HQ) with force, riding
- *   groups get that as their final order, the record is dropped, the
+ *   held base, else the HQ) with force, riding groups have their ride
+ *   aborted (or, if aloft in an airlift, their final order set to DEFEND
+ *   home), the record is dropped, the
  *   commander's "adviceAbortTime" and "adviceAbort" [time, id] are set
  *   (no second abort, and no new attack on that objective, for
  *   AIC_ADVICE_ABORT_COOLDOWN s) and "advice" "abort" holds the id for
- *   AIC_fnc_report. attack_now p > AIC_ADVICE_YES advances a staging assault
- *   as soon as any member is at the assembly area.
+ *   AIC_fnc_report. attack_now p > AIC_ADVICE_YES with confidence >=
+ *   AIC_ADVICE_SURE advances the staging assault the staff was asked about
+ *   ("advice" "_assault") as soon as any member is at the assembly area.
  *   Phased assault (realism F): when an assault with infantry goes GO, its
  *   groups on ATTACK get roles (assault "roles": hashValue group -> role,
  *   read by AIC_fnc_orderAssault, which also writes the group record's
  *   "assaultRole"):
  *     "SBF"     - support by fire: vehicle groups with real weapons
- *                 (AIC_fnc_vehicleWeapons) and, with 2+ infantry groups,
- *                 the infantry group with the most machine guns (then the
- *                 fewest men; one outside the objective first); they hold
- *                 an overwatch position
+ *                 (AIC_fnc_vehicleWeapons) outside the objective and, with
+ *                 3+ infantry groups, the infantry group with the most
+ *                 machine guns (then the fewest men; one outside the
+ *                 objective first); they hold an overwatch position
  *     "ASSAULT" - AIC_ASSAULT_SHARE of the other infantry groups (rounded
  *                 up, at least 1), those already inside the objective
- *                 (always ASSAULT, assault "insideAtGo"), then those at the
- *                 assembly area and the strongest first; they go in
- *     "RESERVE" - the rest (only with 3+ infantry groups), held at the
+ *                 (always ASSAULT, assault "insideAtGo", including armed
+ *                 vehicles already inside), then those at the assembly area
+ *                 and the strongest first; they go in
+ *     "RESERVE" - the rest (only with 4+ infantry groups), held at the
  *                 assembly area
  *   Groups joining later have no role and attack as before. The power going
  *   in is that of every group on ATTACK that is not SBF or RESERVE (so the
@@ -143,8 +151,28 @@ private _records = (values _groupData) select {
     && {({alive _x} count (units (_x get "group"))) > 0}
 };
 
-// artillery of our own to prepare an objective before the assault goes in
-private _artyReady = _useArtillery && {(_records findIf {(_x getOrDefault ["type", ""]) isEqualTo "ARTY"}) >= 0};
+// artillery of our own that can prepare an objective (alive gunner, canFire, HE ammo)
+private _artyGuns = [];
+if (_useArtillery) then {
+    {
+        if ((_x getOrDefault ["type", ""]) isEqualTo "ARTY"
+            && {!((_x getOrDefault ["task", "IDLE"]) in ["RETREAT", "TRANSPORT", "TRANSPORTED", "RTB"])}) then {
+            {
+                private _veh = objectParent _x;
+                if (!isNull _veh
+                    && {alive _veh}
+                    && {(_artyGuns findIf {(_x select 0) isEqualTo _veh}) < 0}
+                    && {getNumber (configOf _veh >> "artilleryScanner") == 1}
+                    && {alive gunner _veh}
+                    && {canFire _veh}
+                ) then {
+                    private _mags = (getArtilleryAmmo [_veh]) select {([_x, "HE"] call AIC_fnc_artilleryMagScore) >= 0};
+                    if (_mags isNotEqualTo []) then {_artyGuns pushBack [_veh, _mags]};
+                };
+            } forEach (units (_x get "group"));
+        };
+    } forEach _records;
+};
 
 // Jev advice (AIC_fnc_jevAdvisor), weight 0 = ignore: break_off aborts the
 // assault the staff was asked about (once per AIC_ADVICE_ABORT_COOLDOWN),
@@ -166,7 +194,8 @@ if ((([_cmd, "jevWeight"] call AIC_fnc_getSetting) max 0) > 0 && {count _advice 
         if !(_c isEqualType 0) then {_c = 0};
         [_p, _c]
     };
-    _attackNow = ((["attack_now"] call _fnc_adviceP) select 0) > AIC_ADVICE_YES;
+    (["attack_now"] call _fnc_adviceP) params ["_pAttack", "_cAttack"];
+    _attackNow = _pAttack > AIC_ADVICE_YES && {_cAttack >= AIC_ADVICE_SURE};
     (["break_off"] call _fnc_adviceP) params ["_pBreak", "_cBreak"];
     _breakOff = _pBreak > AIC_ADVICE_YES && {_cBreak >= AIC_ADVICE_SURE}
         && {(time - (_cmd getOrDefault ["adviceAbortTime", -1e6])) >= AIC_ADVICE_ABORT_COOLDOWN};
@@ -240,8 +269,9 @@ private _fnc_assignRoles = {
     _assault set ["insideAtGo", _inside];
     private _roles = createHashMap;
     {
+        private _hv = hashValue (_x get "group");
         if (!((_x getOrDefault ["type", ""]) isEqualTo "INF") && {[_x get "group"] call _fnc_armed}) then {
-            _roles set [hashValue (_x get "group"), "SBF"];
+            _roles set [_hv, ["SBF", "ASSAULT"] select (_hv in _inside)];
         };
     } forEach _list;
     // the machine-gun team: one outside the objective first, then most
@@ -437,7 +467,11 @@ private _started = 0;
         if (count _obj > 0 && {(_obj getOrDefault ["owner", sideUnknown]) isNotEqualTo _side}) then {
             private _until = _obj getOrDefault ["failedUntil", -1];
             if !(_until isEqualType 0) then {_until = -1};
-            _obj set ["failedUntil", _until max (time + AIC_ASSAULT_FAIL_COOLDOWN / 3)];
+            private _newUntil = time + AIC_ASSAULT_FAIL_COOLDOWN / 3;
+            if (_newUntil > _until) then {
+                _obj set ["failedUntil", _newUntil];
+                _obj deleteAt "failReason";
+            };
         };
         _obj deleteAt "attackBoost";
         _assaults deleteAt _id;
@@ -503,13 +537,25 @@ private _started = 0;
             [_cmd, _x get "group", "DEFEND", _dPos, _dId, true] call AIC_fnc_issueOrder;
         } forEach _attacking;
         {
-            // still riding: the transport cycle issues the final order on arrival
             ([_x] call _fnc_regroupDest) params ["_dPos", "_dId"];
-            private _final = _x getOrDefault ["final", createHashMap];
-            if (_final isEqualType createHashMap) then {
-                _final set ["task", "DEFEND"];
-                _final set ["pos", _dPos];
-                _final set ["objective", _dId];
+            private _airborneLift = false;
+            if ("airlift" in _x) then {
+                private _lift = (_cmd getOrDefault ["airlifts", createHashMap]) getOrDefault [_x get "airlift", createHashMap];
+                _airborneLift = _lift isEqualType createHashMap && {(_lift getOrDefault ["phase", "LOAD"]) isNotEqualTo "LOAD"};
+            };
+            if (_airborneLift) then {
+                // already aloft on an airlift: let airliftCycle put them down, then DEFEND home
+                _x set ["taskPos", +_dPos];
+                _x set ["objective", _dId];
+                private _final = _x getOrDefault ["final", createHashMap];
+                if (_final isEqualType createHashMap) then {
+                    _final set ["task", "DEFEND"];
+                    _final set ["pos", +_dPos];
+                    _final set ["objective", _dId];
+                };
+            } else {
+                // abort the ride instead of flying/driving to the aborted stage first
+                [_cmd, _x get "group", "DEFEND", _dPos, _dId, true] call AIC_fnc_issueOrder;
             };
         } forEach _riding;
         _assaults deleteAt _id;
@@ -561,13 +607,15 @@ private _started = 0;
         if (_ready > 0 && {(_assault get "firstArrive") < 0}) then {_assault set ["firstArrive", time]};
         private _first = _assault get "firstArrive";
 
+        private _advGo = _attackNow && {_id isEqualTo _adviceAssault};
         // the staff says attack now: the first groups in place go without
         // waiting for the rest
-        private _early = _attackNow && {_ready > 0} && {!_underFire};
+        private _early = _advGo && {_ready > 0} && {!_underFire};
+        private _maxStageOver = (time - (_assault get "time")) > (AIC_ASSAULT_MAX_TOTAL + AIC_NIGHT_WAIT_MAX);
         // a town is taken in the dark: wait for the night when it is close
         private _nightWait = _nightAssaults && {(_assault getOrDefault ["urban", false]) isEqualTo true}
-            && {!_attackNow} && {!_underFire}
-            && {(time - (_assault get "time")) < (AIC_ASSAULT_MAX_TOTAL + AIC_NIGHT_WAIT_MAX)}
+            && {!_advGo} && {!_underFire}
+            && {!_maxStageOver}
             && {
                 if (_toNight < 0) then {_toNight = [] call AIC_fnc_timeToNight};
                 _toNight > 0 && {_toNight < AIC_NIGHT_WAIT_MAX}
@@ -584,6 +632,13 @@ private _started = 0;
         // assault goes in AIC_PREP_FIRE_DELAY s after the fire was called.
         // A fire older than AIC_PREP_FIRE_TIME + AIC_PREP_FIRE_DELAY (a
         // night hold in between) is called again.
+        private _objPos2D = [(_assault get "pos") select 0, (_assault get "pos") select 1, 0];
+        private _artyReady = _artyGuns isNotEqualTo [] && {
+            (_artyGuns findIf {
+                private _veh = _x select 0;
+                ((_x select 1) findIf {_objPos2D inRangeOfArtillery [[_veh], _x]}) >= 0
+            }) >= 0
+        };
         private _prepTime = _assault getOrDefault ["prepTime", -1];
         if !(_prepTime isEqualType 0) then {_prepTime = -1};
         private _prepFresh = _prepTime >= 0 && {(time - _prepTime) <= (AIC_PREP_FIRE_TIME + AIC_PREP_FIRE_DELAY)};
@@ -624,16 +679,17 @@ private _started = 0;
         };
         private _goNow = !_nightWait && {
             _goFire
-            || {(time - (_assault get "time")) > (AIC_ASSAULT_MAX_TOTAL + AIC_NIGHT_WAIT_MAX)}
+            || {_maxStageOver}
             || {_ready > 0 && {_ready >= (AIC_ASSAULT_READY * _power)}}
             || {_first >= 0 && {(time - _first) > AIC_ASSAULT_WAIT} && {_riding isEqualTo []} && {_pending isEqualTo []}}
             || {_first >= 0 && {(time - _first) > AIC_ASSAULT_MAX_WAIT}}
             || {_totalFrom >= 0 && {(time - _totalFrom) > AIC_ASSAULT_MAX_TOTAL}}
             || {_early}
         };
-        // the guns get their time first (not under fire, not on the staff's go)
+        // the guns get their time first (not under fire, not on the staff's go,
+        // and never past the absolute stage ceiling)
         private _prepWait = false;
-        if (_goNow && {_artyReady} && {!_underFire} && {!_early}) then {
+        if (_goNow && {_artyReady} && {!_underFire} && {!_early} && {!_maxStageOver}) then {
             if (!_prepFresh) then {call _fnc_prepFire};
             if (_prepTime >= 0 && {(time - _prepTime) < AIC_PREP_FIRE_DELAY}) then {_goNow = false; _prepWait = true};
         };
@@ -754,22 +810,25 @@ private _started = 0;
         // the infantry has swept the place without taking it (every assaulting
         // infantry group's waypoints done), or the assault has run twice the
         // push time: the reserve, then the vehicles on overwatch go in to tip it
-        private _infDone = _hasInf && {
-            (_attacking findIf {
-                (_x getOrDefault ["type", ""]) isEqualTo "INF"
-                && {!(([_roles, _x] call _fnc_role) in ["SBF", "RESERVE"])}
-                && {(currentWaypoint (_x get "group")) < (count waypoints (_x get "group"))}
+        private _assaultInf = _attacking select {
+            (_x getOrDefault ["type", ""]) isEqualTo "INF"
+            && {!(([_roles, _x] call _fnc_role) in ["SBF", "RESERVE"])}
+        };
+        private _infDone = _assaultInf isNotEqualTo [] && {
+            (_assaultInf findIf {
+                (currentWaypoint (_x get "group")) < (count waypoints (_x get "group"))
             }) < 0
         };
         if ((_assault get "hasInf") && {_hasInf}
-            && {(_goAge > AIC_ASSAULT_PUSH && {_infDone}) || {_goAge > 2 * AIC_ASSAULT_PUSH}}
-            && {(_attacking findIf {(_x getOrDefault ["overwatch", false]) isEqualTo true}) >= 0}) then {
+            && {(_goAge > AIC_ASSAULT_PUSH && {_infDone}) || {_goAge > 2 * AIC_ASSAULT_PUSH}}) then {
             if ([_assault, _attacking] call _fnc_reserveWaits) then {
                 [_assault, _attacking, "the assault has stalled"] call _fnc_commitReserve;
             } else {
-                _assault set ["hasInf", false];
-                ["%1: assault on '%2' has stalled, the vehicles go in", [_side, _id]] call AIC_fnc_log;
-                [_assault, _attacking] call _fnc_pushOverwatch;
+                if ((_attacking findIf {(_x getOrDefault ["overwatch", false]) isEqualTo true}) >= 0) then {
+                    _assault set ["hasInf", false];
+                    ["%1: assault on '%2' has stalled, the vehicles go in", [_side, _id]] call AIC_fnc_log;
+                    [_assault, _attacking] call _fnc_pushOverwatch;
+                };
             };
         };
         // the infantry is gone: the vehicles have to go in themselves

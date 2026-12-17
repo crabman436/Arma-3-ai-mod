@@ -92,6 +92,9 @@ for "_t" from 1 to (_teams - 1) do {
     private _r = [_grp] call AIC_fnc_newGroupRecord;
     _r set ["home", _rec getOrDefault ["home", ""]];
     _r set ["rideAbortTime", _rec getOrDefault ["rideAbortTime", -1e6]];
+    {
+        if (_x in _rec) then { _r set [_x, _rec get _x]; };
+    } forEach ["morale", "leaderLost", "leaderLostTime", "brokenUntil"];
     [_r, count _team] call _fnc_stamp;
     _groupData set [hashValue _grp, _r];
     [_cmd, _grp] call AIC_fnc_attachGroupEHs;

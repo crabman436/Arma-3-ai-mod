@@ -43,7 +43,7 @@ if (isNull _group) exitWith {};
 // "engaged" to the server, throttled per group (variable: last report time)
 private _fnc_unit = {
     params ["_u"];
-    if (isNull _u || { _u getVariable ["AIC_hcEH", false] }) exitWith {};
+    if (isNull _u || { !alive _u } || { _u getVariable ["AIC_hcEH", false] }) exitWith {};
     _u setVariable ["AIC_hcEH", true];
     _u addEventHandler ["Hit", {
         params ["_u", "_source", "", "_instigator"];
@@ -113,5 +113,7 @@ _group addEventHandler ["VehicleAdded", {
 }];
 _group addEventHandler ["UnitJoined", {
     params ["_g", "_u"];
-    [_g, _u] call AIC_fnc_hcAttach;
+    if (!isNull _u && { alive _u } && { (_g getVariable ["AIC_hc", []]) isNotEqualTo [] }) then {
+        [_g, _u] call AIC_fnc_hcAttach;
+    };
 }];

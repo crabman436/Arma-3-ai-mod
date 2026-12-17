@@ -9,6 +9,7 @@ private _id = "SUPPORT";
 private _pos = [0, 0] call AIC_T_at;
 private _radius = 150;
 private _date = date;
+AIC_T_savedDate = _date;
 // night, so the illumination has a reason (the date is put back at the end)
 setDate [_date select 0, _date select 1, _date select 2, 1, 0];
 sleep 2;
@@ -20,7 +21,27 @@ private _def = [east, _pos, 6] call AIC_T_squad;
 // the attackers, 1.4 km out: two squads without night vision, an APC
 private _atk = [];
 for "_i" from 0 to 1 do { _atk pushBack ([west, ([0, -1400] call AIC_T_at) vectorAdd [(_i - 0.5) * 60, 0, 0], 7] call AIC_T_squad); };
-{ { _x unlinkItem (hmd _x); } forEach units _x; } forEach _atk;
+{
+    {
+        _x unlinkItem (hmd _x);
+        _x addEventHandler ["Hit", {
+            params ["_unit", "_source", "", "_instigator"];
+            private _src = [_instigator, _source] select (isNull _instigator);
+            private _shooter = if (isNull _src || { _src isKindOf "CAManBase" }) then { _src } else { effectiveCommander _src };
+            if (!isNull _shooter && { !(_shooter isEqualTo _unit) } && { (side (group _shooter)) isEqualTo west }) then {
+                _unit setVariable ["AIC_T_lastWestHit", _shooter];
+            };
+        }];
+        _x addEventHandler ["Killed", {
+            params ["_unit", "_killer", "_instigator"];
+            private _src = [_instigator, _killer] select (isNull _instigator);
+            private _shooter = if (isNull _src || { _src isKindOf "CAManBase" }) then { _src } else { effectiveCommander _src };
+            if (!isNull _shooter) then {
+                _unit setVariable ["AIC_T_killer", _shooter];
+            };
+        }];
+    } forEach units _x;
+} forEach _atk;
 ([ "B_APC_Wheeled_01_cannon_F", ([80, -1400] call AIC_T_at)] call AIC_T_veh) params ["_apc", "_apcG"];
 AIC_T_sbfShots = 0;
 _apc addEventHandler ["Fired", { AIC_T_sbfShots = AIC_T_sbfShots + 1; }];
@@ -48,7 +69,7 @@ private _fnc_assault = { (_c getOrDefault ["assaults", createHashMap]) getOrDefa
 waitUntil { sleep 5; ((call _fnc_assault) getOrDefault ["state", ""]) isEqualTo "GO" || { (_obj getOrDefault ["owner", sideUnknown]) isEqualTo west } || { time - _t0 > 900 } };
 private _a = call _fnc_assault;
 [_id, (_a getOrDefault ["state", ""]) isEqualTo "GO", format ["the assault goes in after %1 s (state %2)", round (time - _t0), _a getOrDefault ["state", "-"]]] call AIC_T_check;
-if ((_a getOrDefault ["state", ""]) isNotEqualTo "GO") exitWith { setDate _date; };
+if ((_a getOrDefault ["state", ""]) isNotEqualTo "GO") exitWith { setDate _date; AIC_T_savedDate = nil; };
 private _tGo = time;
 private _roles = _a getOrDefault ["roles", createHashMap];
 [_id, (_roles getOrDefault [hashValue _apcG, ""]) isEqualTo "SBF", format ["the APC is the support by fire (role %1)", _roles getOrDefault [hashValue _apcG, "-"]]] call AIC_T_check;
@@ -76,11 +97,20 @@ if (_night) then {
 };
 [_id, _suppressSeen, format ["the APC on overwatch is given suppression jobs (%1 known contacts)", count (_c getOrDefault ["knownEnemies", []])]] call AIC_T_check;
 [_id, (AIC_T_sbfShots - _shotsBefore) >= 10, format ["the APC fires on the place from overwatch (%1 rounds in %2 s)", AIC_T_sbfShots - _shotsBefore, round (time - _tGo)]] call AIC_T_check;
-// the men of the assault were never shot at by their own support: everybody alive or killed by the east
-private _ownKills = 0;
-{ { if (!alive _x && { (side (group (_x getVariable ["AIC_T_killer", objNull]))) isEqualTo west }) then { _ownKills = _ownKills + 1; }; } forEach units _x; } forEach _atk;
-
 // the place still falls
 waitUntil { sleep 5; (_obj getOrDefault ["owner", sideUnknown]) isEqualTo west || { time - _t0 > 1100 } };
 [_id, (_obj getOrDefault ["owner", sideUnknown]) isEqualTo west, format ["the place is taken after %1 s (%2 defenders left)", round (time - _t0), { alive _x } count units _def]] call AIC_T_check;
+// the men of the assault were never killed by their own support: everybody alive or killed by the east
+private _ownKills = 0;
+{
+    {
+        if (!alive _x) then {
+            private _killer = _x getVariable ["AIC_T_killer", objNull];
+            if (isNull _killer) then { _killer = _x getVariable ["AIC_T_lastWestHit", objNull]; };
+            if (!isNull _killer && { (side (group _killer)) isEqualTo west }) then { _ownKills = _ownKills + 1; };
+        };
+    } forEach units _x;
+} forEach _atk;
+[_id, _ownKills == 0, format ["no friendly-fire kills from own support (%1)", _ownKills]] call AIC_T_check;
 setDate _date;
+AIC_T_savedDate = nil;

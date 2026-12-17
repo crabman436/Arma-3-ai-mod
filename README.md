@@ -36,8 +36,8 @@ original evidence; current status lives in the tracker.
 - **Objectives**: from Eden modules, from `aic_obj*` map markers and, if you
   allow it, from towns, villages and airports near HQ. Ownership is worked out
   from the units in the area, and each objective is scored every cycle.
-- **Force allocation**: attacks are staffed until the attacking force has 1.5
-  times the local enemy strength, threatened objectives are defended, and
+- **Force allocation**: attacks are staffed until the attacking force has twice
+  the local enemy strength, threatened objectives are defended, and
   damaged groups fall back to the nearest place their side holds behind them
   (HQ when there is none). By default (`manageGarrisons` on) the
   `BASE_HQ` garrison and the home garrisons of towns and bases hold the
@@ -163,10 +163,13 @@ All mod-wide state lives in one global HashMap, `AIC_ns`, created by
 | `"defaultSettings"` | HashMap | the default settings, read only by `AIC_fnc_getSetting` |
 | `"jev"` | HashMap | the Jev client state (extension availability, pending requests) |
 
-Further keys are per-class caches that functions fill lazily and never clear
+Further keys are per-class and runtime caches that functions fill lazily
 (`"vehicleTypeClasses"`, `"turretWeaponsClasses"`, `"armamentClasses"`,
 `"antiAirClasses"`, `"supplyRolesClasses"`, `"aaLauncherClasses"`,
-`"mgClasses"`, `"airfields"` / `"airfieldsRead"`); `CONTRACT.md` lists their owners.
+`"mgClasses"`, `"airfields"` / `"airfieldsRead"`, `"runways"`, `"staticClasses"`,
+`"cmds"`, `"hcIntel"`, `"hcStats"`, `"hcRejected"`, `"hcOwnersCache"`,
+`"hcKnownCache"`, `"rideCounter"`, `"ropeOriginCache"`, `"profile"`);
+`CONTRACT.md` lists their owners.
 
 Read it with the accessor functions (`AIC_fnc_getCommander`, ...) or with
 `AIC_ns getOrDefault [key, default]`. Type `AIC_ns` in the debug console to
@@ -228,9 +231,10 @@ change them live through `(_cmd get "settings") set [key, value]`.
 
 The Eden module sets Side, Aggression, LoopInterval, ReplanOnContact, UseArtillery, UseAir,
 AutoObjectives, DebugMarkers, ReportToPlayers, ManageDynSim, ManageGarrisons,
-UseTransport, ManageCleanup, SplitPassengers, DynamicSquads, StagedAssaults,
-SpreadGroups, UseVehicleParks, UseSupplyTrucks, GarrisonManStatics, UseJev,
-JevWeight, UseMorale, UseRecon and UseQRF. The others keep their defaults. The settings
+UseTransport, UseParadrop, UseHeadlessClients, FortifyObjectives, ManageCleanup,
+SplitPassengers, DynamicSquads, StagedAssaults, SpreadGroups, UseVehicleParks,
+UseSupplyTrucks, GarrisonManStatics, UseJev, JevWeight, UseMorale, UseRecon and
+UseQRF. The others keep their defaults. The settings
 for parking, garrisons and transport are listed in the next section, the
 cleanup settings in "Performance and cleanup".
 
@@ -579,7 +583,7 @@ How a transport helicopter puts its squad down depends on where it is going:
   flies low (40 m) and AWARE, so its door gunners can fire, but it never
   switches to COMBAT, which makes AI pilots break off and evade instead of
   landing. It is told to land from 900 m out instead of hovering first. As soon
-  as it touches down the squad is ordered out; anyone still aboard after 20 s
+  as it touches down the squad is ordered out; anyone still aboard after 8 s
   is put out. With the last man out it leaves at once, 1.5 km away from the
   enemy, and the squad goes to COMBAT and clears the LZ. A pickup near the
   enemy, or of a squad under fire, works the same way: in low, it lands at once

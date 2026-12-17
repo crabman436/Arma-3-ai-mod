@@ -28,11 +28,20 @@ if (_mag isEqualTo "") exitWith { -1 };
 
 private _lower = toLowerANSI _mag;
 private _tokens = _lower splitString "_";
+_kind = toUpperANSI _kind;
 if (_kind isEqualTo "SMOKE") exitWith {
-    if ((_lower find "smoke") >= 0 && { (["mine", "guided", "laser"] findIf { (_lower find _x) >= 0 }) < 0 }) then { 1 } else { -1 }
+    if ((_lower find "smoke") >= 0 && { (["mine", "guided", "laser"] findIf { (_lower find _x) >= 0 }) < 0 }) then {
+        [1, 2] select ((_lower find "white") >= 0)
+    } else {
+        -1
+    }
 };
 if (_kind isEqualTo "ILLUM") exitWith {
-    if (((_lower find "flare") >= 0 || { (_lower find "illum") >= 0 }) && { (["mine", "guided", "laser"] findIf { (_lower find _x) >= 0 }) < 0 }) then { 1 } else { -1 }
+    if (((_lower find "flare") >= 0 || { (_lower find "illum") >= 0 }) && { (["mine", "guided", "laser"] findIf { (_lower find _x) >= 0 }) < 0 }) then {
+        [2, 1] select ("ir" in _tokens || { "cir" in _tokens } || { (_lower find "flareir") >= 0 })
+    } else {
+        -1
+    }
 };
 private _excluded = ["smoke", "flare", "illum", "mine", "laser", "guided", "_lg", "atmine", "apers", "demining"]
     findIf { (_lower find _x) >= 0 } >= 0;

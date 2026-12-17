@@ -83,21 +83,77 @@ private _classes = +_roster;
 while { count _classes < _n } do { _classes append _roster };
 
 private _skill = 0;
-{ _skill = _skill + (skill _x) } forEach _alive;
+{ _skill = _skill + (skill _x); } forEach _alive;
 _skill = _skill / (count _alive);
+
+// available seats for MOTOR / MECH / ARMOR replacements (driver, then gunner, then cargo)
+private _type = _rec getOrDefault ["type", "INF"];
+private _seats = [];
+if (_type in ["MOTOR", "MECH", "ARMOR"]) then {
+    private _vehicles = [];
+    {
+        private _v = objectParent _x;
+        if (!isNull _v && { alive _v } && { !(_v isKindOf "StaticWeapon") } && { (locked _v) != 2 } && { (_x getVariable ["AIC_gunnerOf", objNull]) isNotEqualTo _v }) then {
+            _vehicles pushBackUnique _v;
+        };
+        private _av = assignedVehicle _x;
+        if (!isNull _av && { alive _av } && { !(_av isKindOf "StaticWeapon") } && { (locked _av) != 2 }) then {
+            _vehicles pushBackUnique _av;
+        };
+    } forEach _alive;
+    {
+        if (_x isEqualType objNull && { !isNull _x } && { alive _x } && { !(_x isKindOf "StaticWeapon") } && { (locked _x) != 2 }) then {
+            _vehicles pushBackUnique _x;
+        };
+    } forEach (_rec getOrDefault ["ownVehicles", []]);
+
+    {
+        if (isNull (driver _x) && { isNull (assignedDriver _x) || { !alive (assignedDriver _x) } } && { (_x emptyPositions "driver") > 0 }) then {
+            _seats pushBack ["assignAsDriver", _x];
+        };
+    } forEach _vehicles;
+    {
+        if (isNull (gunner _x) && { isNull (assignedGunner _x) || { !alive (assignedGunner _x) } } && { (_x emptyPositions "gunner") > 0 }) then {
+            _seats pushBack ["assignAsGunner", _x];
+        };
+    } forEach _vehicles;
+    {
+        private _veh = _x;
+        private _takenCargo = {
+            isNull objectParent _x
+            && { (assignedVehicle _x) isEqualTo _veh }
+            && { ((assignedVehicleRole _x) param [0, ""]) == "cargo" }
+        } count _alive;
+        private _freeCargo = ((_veh emptyPositions "cargo") - _takenCargo) max 0;
+        for "_c" from 1 to _freeCargo do {
+            _seats pushBack ["assignAsCargo", _veh];
+        };
+    } forEach _vehicles;
+};
+
 // beside the leader (or his vehicle), on a free spot: not in a wall or a hull
 private _lPos = getPosATL (vehicle _leader);
 private _made = 0;
+private _toBoard = [];
 for "_i" from 0 to (_n - 1) do {
     private _cls = _classes select _i;
     private _p = (_lPos getPos [6, random 360]) findEmptyPosition [0, 25, _cls];
     if (_p isEqualTo []) then { _p = _lPos getPos [8 + random 8, random 360]; };
     private _u = _group createUnit [_cls, [_p select 0, _p select 1, 0], [], 0, "CAN_COLLIDE"];
     if (isNull _u) then { continue };
-    _u setSkill _skill;
+    [_u, "setSkill", _skill] call AIC_fnc_do;
     [_cmd, _group, _u] call AIC_fnc_attachGroupEHs;
+    if (_seats isNotEqualTo []) then {
+        (_seats deleteAt 0) params ["_assignCmd", "_veh"];
+        [_u, _assignCmd, _veh] call AIC_fnc_do;
+        _toBoard pushBack _u;
+    };
     _log pushBack time;
     _made = _made + 1;
+};
+if (_toBoard isNotEqualTo []) then {
+    [_toBoard, "allowGetIn", true] call AIC_fnc_do;
+    [_toBoard, "orderGetIn", true] call AIC_fnc_do;
 };
 _refills set [_baseId, _log];
 if (_made > 0) then {

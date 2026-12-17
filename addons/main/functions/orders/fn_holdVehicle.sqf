@@ -37,7 +37,7 @@ if (_held) then {
 };
 _veh setVariable ["AIC_vehHeld", true];
 _veh setVariable ["AIC_vehSlow", nil];
-[_veh, "limitSpeed", 2 * getNumber (configOf _veh >> "maxSpeed")] call AIC_fnc_do;
+[_veh, "limitSpeed", (2 * getNumber (configOf _veh >> "maxSpeed")) max 200] call AIC_fnc_do;
 // what keeps it still: a forced speed of 0 (a driver with his movement off
 // still drives when the vehicle's commander or the formation asks him to)
 [_veh, "forceSpeed", 0] call AIC_fnc_do;

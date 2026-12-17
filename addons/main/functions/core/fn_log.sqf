@@ -18,7 +18,11 @@
 
 params [["_msg", "", [""]], ["_args", [], [[]]]];
 
-private _text = format ([("[AIC] " + _msg)] + _args);
+private _text = if (_args isEqualTo []) then {
+    "[AIC] " + _msg
+} else {
+    format (["[AIC] " + _msg] + _args)
+};
 diag_log text _text;
 
 if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {

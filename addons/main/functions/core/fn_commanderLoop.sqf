@@ -42,7 +42,7 @@ sleep 1;
 
 private _cycle = 0;
 private _earlyReason = "";
-while { _cmd getOrDefault ["enabled", false] } do {
+while { (_cmd getOrDefault ["enabled", false]) isEqualTo true } do {
     private _start = diag_tickTime;
     private _startTime = time;
 

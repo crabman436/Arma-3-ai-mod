@@ -62,14 +62,15 @@ if (_kind isEqualTo "engaged") exitWith {
 private _cmd = [_side] call AIC_fnc_getCommander;
 if (count _cmd == 0) exitWith {};
 
-if (_kind isEqualTo "VehicleAdded") exitWith {
-    if (!isNull _group && { !isNil "_arg" } && { _arg isEqualType objNull }) then { [_cmd, _group, _arg] call AIC_fnc_attachGroupEHs; };
-};
-
 // only groups still under this commander's control
 private _gd = _cmd getOrDefault ["groupData", createHashMap];
 if !(_gd isEqualType createHashMap) exitWith {};
 private _rec = _gd getOrDefault [_key, createHashMap];
+if (!(_rec isEqualType createHashMap) || { count _rec == 0 }) exitWith {};
+
+if (_kind isEqualTo "VehicleAdded") exitWith {
+    if (!isNull _group && { !isNil "_arg" } && { _arg isEqualType objNull }) then { [_cmd, _group, _arg] call AIC_fnc_attachGroupEHs; };
+};
 
 // [time, kind, group hash, objective attacked] for the Jev state; a new
 // array, the cycle may be iterating the old one
@@ -91,7 +92,6 @@ if (_kind isEqualTo "UnitKilled") exitWith {
     if (isNil "_arg" || { !(_arg isEqualType objNull) } || { isNull _arg }) exitWith {};
     private _unit = _arg;
     _unit setVariable ["AIC_killedAt", time];
-    if (!(_rec isEqualType createHashMap) || { count _rec == 0 }) exitWith {};
     ["U"] call _fnc_logLoss;
     if (!isPlayer _unit && { ([_cmd, "manageCleanup"] call AIC_fnc_getSetting) isEqualTo true }) then {
         private _queue = _cmd getOrDefault ["deadQueue", []];
@@ -112,7 +112,6 @@ if (_kind isEqualTo "UnitKilled") exitWith {
 };
 
 if (_kind isEqualTo "Empty") exitWith {
-    if (!(_rec isEqualType createHashMap) || { count _rec == 0 }) exitWith {};
     [_rec] call AIC_fnc_deleteHelipads;
     // a squad merge empties the group without a loss
     if !((_rec getOrDefault ["merged", false]) isEqualTo true) then {
@@ -125,6 +124,10 @@ if (_kind isEqualTo "Empty") exitWith {
     _rec set ["removed", true];
     // a new array, never an in-place delete: a suspended commander cycle may be iterating the old one
     _cmd set ["groups", (_cmd getOrDefault ["groups", []]) select { !isNull _x && { _x isNotEqualTo _group } }];
+    if (!isNull _group && { (_group getVariable ["AIC_marching", false]) || { (_group getVariable ["AIC_marchVehicles", []]) isNotEqualTo [] } }) then {
+        if !(_group getVariable ["AIC_marching", false]) then { _group setVariable ["AIC_marching", true]; };
+        [_group, false] call AIC_fnc_setMarch;
+    };
     if (isNull _group || { _group getVariable ["AIC_keep", false] }) exitWith {};
     if !(([_cmd, "manageCleanup"] call AIC_fnc_getSetting) isEqualTo true) exitWith {};
     [_group] call AIC_fnc_deleteGroup;

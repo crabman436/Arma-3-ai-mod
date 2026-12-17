@@ -26,7 +26,8 @@
 #include "\z\aic\addons\main\script_component.hpp"
 
 params [["_pos", [], [[]]], ["_clear", AIC_FORT_RUNWAY_CLEAR, [0]]];
-if (count _pos < 2 || { isNil "AIC_ns" }) exitWith { false };
+if (count _pos < 2) exitWith { false };
+if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
 
 private _segs = AIC_ns getOrDefault ["runways", -1];
 if (_segs isEqualTo -1) then {

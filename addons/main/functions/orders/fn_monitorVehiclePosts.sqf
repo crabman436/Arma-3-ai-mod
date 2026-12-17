@@ -65,6 +65,7 @@ if ((_rec getOrDefault ["garrisonToken", -1]) isNotEqualTo _token) then {
     _rec set ["garrisonToken", _token];
     _rec set ["garrisonTime", time];
     _rec set ["garrisonDone", false];
+    _rec set ["garrisonWatchDir", -1];
     _rec deleteAt "vehInfPlaced";
     _rec deleteAt "vehDismountTime";
 };
@@ -105,8 +106,9 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
             } forEach _back;
             _rec set ["garrisonDone", false];
             _rec set ["garrisonTime", time];
+            _rec set ["garrisonWatchDir", -1];
             _group setVariable ["AIC_vehWatch", true];
-            [_group, _token] spawn AIC_fnc_vehiclePostWatch;
+            [_group, _token, _threatPos] spawn AIC_fnc_vehiclePostWatch;
         };
     };
     // the leader took over a held vehicle (his own was lost): its driver drives again
@@ -166,10 +168,27 @@ private _moving = 0;
         _moving = _moving + 1;
     };
 } forEach _vehicles;
-if (_moving > 0) exitWith {false};
+if (_moving > 0) exitWith {
+    // re-spawn the watcher if an engagement / HC handover cleared it before all posts settled
+    if (
+        _age < AIC_VEHPOST_TIMEOUT
+        && {!(_group getVariable ["AIC_vehWatch", false])}
+        && {(_vehicles findIf {_x isNotEqualTo _leaderVeh && {!(_x getVariable ["AIC_vehPosted", false])}}) >= 0}
+    ) then {
+        _group setVariable ["AIC_vehWatch", true];
+        [_group, _token, _threatPos] spawn AIC_fnc_vehiclePostWatch;
+    };
+    false
+};
 
 // --- the men in cargo get out and take positions round the leader's post --------------------
-private _post = if (!isNull _leaderVeh) then {(_leaderVeh getVariable ["AIC_vehPost", [getPosATL _leader]]) select 0} else {getPosATL _leader};
+private _post0 = _group getVariable ["AIC_vehPost0", []];
+private _post = switch (true) do {
+    case (_post0 isEqualType [] && {count _post0 >= 2} && {(_post0 select 1) isEqualTo _token}): {_post0 select 0};
+    case (!isNull _leaderVeh && {(_leaderVeh getVariable ["AIC_vehPost", []]) isNotEqualTo []}): {(_leaderVeh getVariable "AIC_vehPost") select 0};
+    case (_vehicles isNotEqualTo []): {((_vehicles select 0) getVariable ["AIC_vehPost", [getPosATL _leader]]) select 0};
+    default {getPosATL _leader};
+};
 if !("vehDismountTime" in _rec) then {
     private _out = [];
     {
@@ -186,7 +205,8 @@ if !("vehDismountTime" in _rec) then {
         ["garrison: group %1 dismounts %2 men at its post", [groupId _group, count _out]] call AIC_fnc_log;
     };
     _rec set ["vehDismountTime", time];
-    _rec set ["garrisonWatchDir", if (_hasThreat) then {(getPosATL _leader) getDir _threatPos} else {-1}];
+    // keep -1 until garrisonDone so posted vehicles turn to any threat on the next cycle
+    _rec set ["garrisonWatchDir", -1];
 };
 // (they need a moment to climb out; a man still aboard after that is told
 // again, for up to AIC_VEHPOST_OUT_MAX s, then he rides along as crew)
@@ -217,4 +237,6 @@ if !((_rec getOrDefault ["vehInfPlaced", false]) isEqualTo true) exitWith {
     if (_sent == 0) then {_rec set ["garrisonDone", true]};
     _sent == 0
 };
-[_group, _rec, _post, AIC_VEHPOST_INF_RADIUS, _threatPos, false, _sector, _holdPath] call AIC_fnc_monitorGarrison
+private _infDone = [_group, _rec, _post, AIC_VEHPOST_INF_RADIUS, _threatPos, false, _sector, _holdPath] call AIC_fnc_monitorGarrison;
+if (_infDone) then {_rec set ["garrisonWatchDir", -1]};
+_infDone

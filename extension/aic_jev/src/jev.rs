@@ -16,7 +16,7 @@ use crate::sqf::{RequestId, escape_string, format_array, format_bool, format_num
 pub const API_URL: &str = "https://api.typesafe.ai/v1/systemone";
 
 /// Parses `body` as a JSON object and fills in `"model"` from `model` when the
-/// body has none. Returns the (re-serialised) body to send.
+/// body has none. Avoids re-serialising `body` when `"model"` is already set.
 pub fn complete_body(body: &str, model: &str) -> Result<String, String> {
     let mut parsed: Value =
         serde_json::from_str(body).map_err(|error| format!("body is not valid JSON: {error}"))?;
@@ -24,9 +24,10 @@ pub fn complete_body(body: &str, model: &str) -> Result<String, String> {
         .as_object_mut()
         .ok_or_else(|| "body must be a JSON object".to_string())?;
     let has_model = object.get("model").is_some_and(|value| !value.is_null());
-    if !has_model && !model.trim().is_empty() {
-        object.insert("model".to_string(), Value::String(model.trim().to_string()));
+    if has_model || model.trim().is_empty() {
+        return Ok(body.to_string());
     }
+    object.insert("model".to_string(), Value::String(model.trim().to_string()));
     serde_json::to_string(&parsed).map_err(|error| error.to_string())
 }
 
@@ -51,34 +52,39 @@ pub fn payload_from_response(body: &str) -> Result<String, String> {
         .ok_or_else(|| "malformed response: no \"answers\" object".to_string())?;
     let entries: Vec<String> = answers
         .iter()
-        .map(|(qid, answer)| answer_entry(qid, answer))
+        .filter_map(|(qid, answer)| answer_entry(qid, answer))
         .collect();
     Ok(format_array(&entries))
 }
 
-/// One `[qid, type, value, confidence, probsArray]` entry.
-fn answer_entry(qid: &str, answer: &Value) -> String {
+/// One `[qid, type, value, confidence, probsArray]` entry, or `None` when a
+/// `"noul"` answer has a missing, `null`, or non-numeric probability.
+fn answer_entry(qid: &str, answer: &Value) -> Option<String> {
     let kind = answer.get("type").and_then(Value::as_str).unwrap_or("");
     let (value, confidence, probabilities) = match kind {
         "noul" => {
-            let probability = number_or_zero(answer.get("noul"));
+            let raw = answer
+                .get("noul")
+                .and_then(Value::as_f64)
+                .filter(|probability| probability.is_finite())?;
+            let probability = raw.clamp(0.0, 1.0);
             (
                 format_number(probability),
                 noul_confidence(probability),
                 vec![
                     ("true".to_string(), probability),
-                    ("false".to_string(), 1.0 - probability),
+                    ("false".to_string(), (1.0 - probability).clamp(0.0, 1.0)),
                 ],
             )
         }
         "choice" => (
             escape_string(answer.get("choice").and_then(Value::as_str).unwrap_or("")),
-            number_or_zero(answer.get("confidence")),
+            number_or_zero(answer.get("confidence")).clamp(0.0, 1.0),
             probabilities_of(answer.get("probabilities")),
         ),
         "score" => (
             format_number(number_or_zero(answer.get("score"))),
-            number_or_zero(answer.get("confidence")),
+            number_or_zero(answer.get("confidence")).clamp(0.0, 1.0),
             probabilities_of(answer.get("probabilities")),
         ),
         _ => (escape_string(""), 0.0, Vec::new()),
@@ -91,22 +97,28 @@ fn answer_entry(qid: &str, answer: &Value) -> String {
             })
             .collect::<Vec<_>>(),
     );
-    format_array(&[
+    Some(format_array(&[
         escape_string(qid),
         escape_string(kind),
         value,
         format_number(confidence),
         probabilities_array,
-    ])
+    ]))
 }
 
 /// A noul answer is a probability `p`; `|2p - 1|` is 0 at "coin flip" and 1 at certainty.
 pub fn noul_confidence(probability: f64) -> f64 {
-    (2.0 * probability - 1.0).abs()
+    if !probability.is_finite() {
+        return 0.0;
+    }
+    (2.0 * probability.clamp(0.0, 1.0) - 1.0).abs()
 }
 
 fn number_or_zero(value: Option<&Value>) -> f64 {
-    value.and_then(Value::as_f64).unwrap_or(0.0)
+    value
+        .and_then(Value::as_f64)
+        .filter(|number| number.is_finite())
+        .unwrap_or(0.0)
 }
 
 /// Flattens a `{key: p}` object into ordered pairs. Numeric keys (score
@@ -117,7 +129,14 @@ fn probabilities_of(value: Option<&Value>) -> Vec<(String, f64)> {
     };
     let mut pairs: Vec<(String, f64)> = object
         .iter()
-        .map(|(key, probability)| (key.clone(), probability.as_f64().unwrap_or(0.0)))
+        .map(|(key, probability)| {
+            let clamped = probability
+                .as_f64()
+                .filter(|number| number.is_finite())
+                .unwrap_or(0.0)
+                .clamp(0.0, 1.0);
+            (key.clone(), clamped)
+        })
         .collect();
     pairs.sort_by_key(|(key, _)| key_order(key));
     pairs
@@ -258,5 +277,54 @@ mod tests {
 
         assert!(complete_body("[1,2]", "jev-latest").is_err());
         assert!(complete_body("{not json", "jev-latest").is_err());
+
+        let formatted = "{\n  \"model\": \"jev-1\",\n  \"state\": \"x\"\n}";
+        assert_eq!(complete_body(formatted, "jev-latest").unwrap(), formatted);
+    }
+
+    #[test]
+    fn null_or_missing_noul_is_skipped_not_confidence_one() {
+        let only_null = r#"{"answers":{"a":{"type":"noul","noul":null}}}"#;
+        assert_eq!(payload_from_response(only_null).unwrap(), "[]");
+
+        let mixed = r#"{"answers":{
+            "missing":{"type":"noul"},
+            "null_val":{"type":"noul","noul":null},
+            "bad_type":{"type":"noul","noul":"nope"},
+            "zero":{"type":"noul","noul":0.0}
+        }}"#;
+        assert_eq!(
+            payload_from_response(mixed).unwrap(),
+            "[[\"zero\",\"noul\",0,1,[[\"true\",0],[\"false\",1]]]]"
+        );
+    }
+
+    #[test]
+    fn probabilities_and_confidence_are_clamped_to_unit_interval() {
+        let body = r#"{"answers":{
+            "hi":{"type":"noul","noul":1.5},
+            "lo":{"type":"noul","noul":-0.25},
+            "c":{"type":"choice","choice":"a","confidence":1.4,"probabilities":{"a":1.2,"b":-0.3}}
+        }}"#;
+        assert_eq!(
+            payload_from_response(body).unwrap(),
+            concat!(
+                "[",
+                "[\"c\",\"choice\",\"a\",1,[[\"a\",1],[\"b\",0]]],",
+                "[\"hi\",\"noul\",1,1,[[\"true\",1],[\"false\",0]]],",
+                "[\"lo\",\"noul\",0,1,[[\"true\",0],[\"false\",1]]]",
+                "]"
+            )
+        );
+    }
+
+    #[test]
+    fn callback_data_strips_nul_bytes() {
+        let id = RequestId::Text("t\0g".to_string());
+        let body = "{\"answers\":{\"q\\u00001\":{\"type\":\"choice\",\"choice\":\"a\\u0000b\",\"confidence\":0.5,\"probabilities\":{\"a\\u0000b\":0.5}}}}";
+        let data = callback_data(&id, Ok(body.to_string()));
+        assert!(!data.contains('\0'));
+        assert!(std::ffi::CString::new(data.clone()).is_ok());
+        assert_eq!(data, "[\"tg\",true,[[\"q1\",\"choice\",\"ab\",0.5,[[\"ab\",0.5]]]]]");
     }
 }

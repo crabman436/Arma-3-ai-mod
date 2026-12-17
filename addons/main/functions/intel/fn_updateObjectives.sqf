@@ -93,6 +93,38 @@ if (_newMarker > -1 || _hqMissing) then {
     _objectives = _cmd getOrDefault ["objectives", []];
 };
 
+// prune MODULE objectives whose Eden logic was deleted (scripted MODULE records have no "logic" key)
+private _removedIds = [];
+private _kept = [];
+{
+    if (
+        _x isEqualType createHashMap
+        && { (_x getOrDefault ["source", ""]) isEqualTo "MODULE" }
+        && { "logic" in _x }
+        && { (_x getOrDefault ["logic", objNull]) isEqualType objNull }
+        && { isNull (_x get "logic") }
+    ) then {
+        private _rid = _x getOrDefault ["id", ""];
+        if (_rid isEqualType "" && { _rid isNotEqualTo "" }) then { _removedIds pushBack _rid; };
+    } else {
+        _kept pushBack _x;
+    };
+} forEach _objectives;
+if (_removedIds isNotEqualTo []) then {
+    _objectives = _kept;
+    _cmd set ["objectives", _objectives];
+    private _index = _cmd getOrDefault ["objectiveIndex", createHashMap];
+    if (_index isEqualType createHashMap) then {
+        { _index deleteAt _x; } forEach _removedIds;
+    };
+    if (!isNil "AIC_ns") then {
+        private _mods = AIC_ns getOrDefault ["objectiveModules", []];
+        if (_mods isEqualType [] && { objNull in _mods }) then {
+            AIC_ns set ["objectiveModules", _mods select { !isNull _x }];
+        };
+    };
+};
+
 if (_objectives isEqualTo []) exitWith { _objectives };
 
 // ------------------------------------------------------------ ownership
@@ -101,7 +133,7 @@ if (count ([civilian] call AIC_fnc_getCommander) > 0) then {
     _countSides pushBack civilian;
 };
 
-private _entityTypes = ["CAManBase", "LandVehicle", "Ship", "Air"];
+private _entityTypes = ["CAManBase", "LandVehicle", "Ship"];
 private _now = time;
 
 // what the commander can see: its leaders, and the contacts they reported
@@ -193,10 +225,6 @@ private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select {
         if (_owner isNotEqualTo _prevOwner) then {
             _obj set ["prevOwner", _prevOwner];
             _obj set ["owner", _owner];
-            // a place of ours lost or contested: the plan is redone at once
-            if (_prevOwner isEqualTo _cmdSide && { ([_cmd, "replanOnContact"] call AIC_fnc_getSetting) isEqualTo true }) then {
-                [_cmd, format ["'%1' lost to %2", _obj getOrDefault ["name", ""], _owner]] call AIC_fnc_requestReplan;
-            };
             if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
                 ["updateObjectives: %1 '%2' owner %3 -> %4 (%5)", [
                     _cmdSide, _obj getOrDefault ["name", ""], _prevOwner, _owner, _counts toArray false

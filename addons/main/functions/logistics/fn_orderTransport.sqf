@@ -70,10 +70,11 @@
             (AIC_fnc_paradrop). Both records get "paradrop" true.
         Ground transports drive AWARE / FULL, helicopters and planes fly CARELESS / FULL.
 
-        Garrison: once the ride is set up the transport group's power is
-        reserved in its home's garrison entry (AIC_fnc_canLeaveGarrison,
-        "released"), unless the crew is transport-only. AIC_fnc_findTransport
-        only checks the surplus, so a ride that fails here reserves nothing.
+        Garrison: before setting up the ride the transport group's power is
+        checked and reserved in its home's garrison entry
+        (AIC_fnc_canLeaveGarrison, "released"), unless the crew is
+        transport-only. AIC_fnc_findTransport only checks the surplus; if
+        canLeaveGarrison returns false here, nothing is modified.
 
         Records:
           transport: task "TRANSPORT", taskPos = drop point, objective "",
@@ -177,6 +178,13 @@ if (isNull _veh) exitWith {
     ["orderTransport: group %1 has no vehicle with %2 free seats for group %3", [groupId _tGroup, _cargoCount, groupId _cGroup]] call AIC_fnc_log;
     false
 };
+if (
+    !((_tRec getOrDefault ["transportOnly", false]) isEqualTo true)
+    && { !([_cmd, _tGroup] call AIC_fnc_canLeaveGarrison) }
+) exitWith {
+    ["orderTransport: group %1 cannot leave its garrison for %2", [groupId _tGroup, groupId _cGroup]] call AIC_fnc_log;
+    false
+};
 private _isPlane = _veh isKindOf "Plane";
 private _isHeli = (_veh isKindOf "Air") && { !_isPlane };
 
@@ -265,18 +273,26 @@ if (_isHeli) then {
 // walks to it; keepFrom: a position the spot may not come nearer to, the
 // target a stand-off was kept from)
 private _fnc_apart = {
-    params ["_p", ["_near", []], ["_maxFrom", 0], ["_keepFrom", []]];
+    params ["_p", ["_near", []], ["_maxFrom", 0], ["_keepFrom", []], ["_isRope", false]];
     if (_busyLz isEqualTo [] || { (_busyLz findIf { (_x distance2D _p) < AIC_LZ_SEPARATION }) < 0 }) exitWith { _p };
-    // a flat, dry spot a little farther out, the first free bearing
+    // a flat, dry spot (or clear rope spot) a little farther out, the first free bearing
     private _found = [];
     private _dKeep = if (_keepFrom isEqualTo []) then { 0 } else { _p distance2D _keepFrom };
     {
         private _q = _p getPos [AIC_LZ_SEPARATION + 40, _x];
         _q = [_q select 0, _q select 1, 0];
-        if (!surfaceIsWater _q && { (_busyLz findIf { (_x distance2D _q) < AIC_LZ_SEPARATION }) < 0 }
-            && { _near isEqualTo [] || { (_q distance2D _near) <= _maxFrom } }
-            && { _keepFrom isEqualTo [] || { (_q distance2D _keepFrom) >= _dKeep } }
-            && { (_q isFlatEmpty [12, -1, 0.3, 12, 0, false]) isNotEqualTo [] }) exitWith { _found = _q; };
+        if (_isRope) then {
+            private _rq = [_q, 40] call AIC_fnc_ropePoint;
+            if (_rq isNotEqualTo [] && { !surfaceIsWater _rq } && { (_busyLz findIf { (_x distance2D _rq) < AIC_LZ_SEPARATION }) < 0 }
+                && { _near isEqualTo [] || { (_rq distance2D _near) <= _maxFrom } }
+                && { _keepFrom isEqualTo [] || { (_rq distance2D _keepFrom) >= _dKeep } }
+                && { ([_cmd, _rq, AIC_ROPE_SAFE_RADIUS] call AIC_fnc_nearestThreat) isEqualTo [] }) exitWith { _found = _rq; };
+        } else {
+            if (!surfaceIsWater _q && { (_busyLz findIf { (_x distance2D _q) < AIC_LZ_SEPARATION }) < 0 }
+                && { _near isEqualTo [] || { (_q distance2D _near) <= _maxFrom } }
+                && { _keepFrom isEqualTo [] || { (_q distance2D _keepFrom) >= _dKeep } }
+                && { (_q isFlatEmpty [12, -1, 0.3, 12, 0, false]) isNotEqualTo [] }) exitWith { _found = _q; };
+        };
     } forEach [0, 90, 180, 270, 45, 135, 225, 315];
     if (_found isEqualTo []) then { _found = _p; };
     _found
@@ -380,7 +396,9 @@ if (_isPlane) then {
             || { (time - (_cRec getOrDefault ["lastEngaged", -1e6])) < 60 } }) then {
         _insert = "HOT";
     };
-    if (_insert isNotEqualTo "ROPE") then {
+    if (_insert isEqualTo "ROPE") then {
+        _dropPos = [[_dropPos select 0, _dropPos select 1, 0], [], 0, _dest, true] call _fnc_apart;
+    } else {
         // apart from the other rides' LZs (and no nearer the target than the stand-off)
         _dropPos = [[_dropPos select 0, _dropPos select 1, 0], [], 0, _dest] call _fnc_apart;
         _lz = createVehicle ["Land_HelipadEmpty_F", _dropPos, [], 0, "CAN_COLLIDE"];
@@ -528,8 +546,9 @@ _cRec set ["final", createHashMapFromArray [
 _cRec set ["transportVeh", _veh];
 _cRec set ["pickupPos", +_pickupPos];
 _cRec set ["dropPos", +_dropPos];
-_cRec set ["lz", _lz];
-_cRec set ["pickupLz", _pickupLz];
+// (the pads belong to the transport record: a cargo abort must not delete them)
+_cRec set ["lz", objNull];
+_cRec set ["pickupLz", objNull];
 _cRec set ["wpGetIn", _wpGetIn select 1];
 _cRec set ["transportPhase", "PICKUP"];
 _cRec set ["paradrop", _isPlane];
@@ -571,13 +590,6 @@ _tRec set ["rideId", _rideId];
 // a helicopter's landing (fast, under fire) or rope insertion is flown by
 // its own watcher, twice a second
 if (_isHeli) then { [_cmd, _cRec, _tRec, _veh, _rideId] call AIC_fnc_heliInsert; };
-
-// the ride is set up, so now the transport's garrison surplus is spoken for
-// (AIC_fnc_findTransport only checks it, nothing to undo when a ride fails;
-// a transport-only crew has no power in its garrison, nothing to reserve)
-if !((_tRec getOrDefault ["transportOnly", false]) isEqualTo true) then {
-    [_cmd, _tGroup] call AIC_fnc_canLeaveGarrison;
-};
 
 ["%1: %2 (%3) picks up group %4 (%5 units) at %6, drop %7 (%8 m from target, %11), then %9 obj '%10'", [
     _side, groupId _tGroup, typeOf _veh, groupId _cGroup, _cargoCount,

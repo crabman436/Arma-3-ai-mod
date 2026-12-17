@@ -160,7 +160,10 @@ private _objById = createHashMap;
 
 // owned objectives and bases a group may call home ("BASE_HQ" only while held)
 private _homes = _objectives select { (_x getOrDefault ["owner", sideUnknown]) isEqualTo _side };
-if (_homes isEqualTo []) exitWith { 0 };
+if (_homes isEqualTo []) exitWith {
+    [_cmd] call AIC_fnc_garrisonStatus;
+    0
+};
 private _homeIds = _homes apply { _x get "id" };
 // the home of last resort: BASE_HQ, or with it lost the owned base the HQ
 // moved to (AIC_fnc_updateObjectives), else the owned objective nearest the HQ
@@ -213,10 +216,22 @@ private _fnc_radius = {
     _r
 };
 
+// living leader of a group (falls back to first alive unit)
+private _fnc_leader = {
+    params ["_grp"];
+    private _l = leader _grp;
+    if (isNull _l || { !alive _l }) then {
+        private _alive = (units _grp) select { alive _x };
+        if (_alive isNotEqualTo []) then { _l = _alive select 0; };
+    };
+    _l
+};
+
 // leader inside radius * 1.5 of an objective record
 private _fnc_atObjective = {
     params ["_grp", "_obj"];
-    ((getPosATL leader _grp) distance2D (_obj get "pos")) <= (([_obj] call _fnc_radius) * 1.5)
+    private _l = [_grp] call _fnc_leader;
+    !isNull _l && { alive _l } && { ((getPosATL _l) distance2D (_obj get "pos")) <= (([_obj] call _fnc_radius) * 1.5) }
 };
 
 // is a threat cluster close enough for this garrison to stand to? An alert
@@ -234,7 +249,8 @@ private _fnc_alert = {
 // does this group's vehicle carry somebody else's troops?
 private _fnc_carrying = {
     params ["_grp"];
-    private _v = objectParent (leader _grp);
+    private _l = [_grp] call _fnc_leader;
+    private _v = if (!isNull _l && { alive _l }) then { objectParent _l } else { objNull };
     !isNull _v && { ((crew _v) findIf { alive _x && { (group _x) isNotEqualTo _grp } }) >= 0 }
 };
 
@@ -281,9 +297,16 @@ private _sentHome = 0;
     if (_task in _settleTasks && { count (_rec getOrDefault ["recover", createHashMap]) == 0 }) then {
         private _home = _rec getOrDefault ["home", ""];
         if !(_home isEqualType "") then { _home = ""; };
-        private _leaderPos = getPosATL leader _grp;
+        private _leader = [_grp] call _fnc_leader;
+        if (isNull _leader || { !alive _leader }) then { continue };
+        private _leaderPos = getPosATL _leader;
         // trucks and other transport-only crews live at a base, never in a town
         private _depot = (_rec getOrDefault ["transportOnly", false]) isEqualTo true;
+        private _ownVehs = _rec getOrDefault ["ownVehicles", []];
+        private _supplyTruck = _depot && {
+            (!isNull objectParent _leader && { ([objectParent _leader] call AIC_fnc_supplyRoles) isNotEqualTo [] })
+            || { (_ownVehs findIf { !isNull _x && { ([_x] call AIC_fnc_supplyRoles) isNotEqualTo [] } }) >= 0 }
+        };
 
         // a post the mission maker placed the group on, away from every
         // garrison: it holds there instead of marching to the HQ base
@@ -356,10 +379,10 @@ private _sentHome = 0;
         // as "incoming" for good, masking the home's deficit.
         if (
             !_homesOnly
-            // a truck first gives squads near it the chance to ask for a ride,
-            // and never leaves with somebody else's troops aboard
+            // a troop transport first gives squads near it the chance to ask for a ride,
+            // and never leaves with somebody else's troops aboard; supply trucks go straight home
             && { if (_depot) then {
-                (time - (_rec getOrDefault ["taskTime", 0])) > AIC_DEPOT_DELAY && { !([_grp] call _fnc_carrying) }
+                (_supplyTruck || { (time - (_rec getOrDefault ["taskTime", 0])) > AIC_DEPOT_DELAY }) && { !([_grp] call _fnc_carrying) }
             } else {
                 _task isEqualTo "IDLE"
             } }
@@ -425,10 +448,19 @@ private _fnc_vehGroupsAt = {
     private _base = _rec getOrDefault ["qrfBase", ""];
     if !(_base isEqualType "") then { _base = ""; };
     private _task = _rec getOrDefault ["task", "IDLE"];
+    private _strength = _rec getOrDefault ["strength", 1];
+    if !(_strength isEqualType 0) then { _strength = 1; };
+    private _morale = _rec getOrDefault ["morale", 1];
+    if !(_morale isEqualType 0) then { _morale = 1; };
     private _why = switch (true) do {
         case (!_useQRF): { "quick-reaction forces are off" };
         case (!(_base in _baseIds)): { "its base is no longer held" };
         case (_base in _qrfHeld): { "the base has one already" };
+        case (!((_rec getOrDefault ["type", ""]) in ["MOTOR", "MECH"])): { "it is no longer motorised or mechanised" };
+        case ((_rec getOrDefault ["transportOnly", false]) isEqualTo true): { "it is transport-only" };
+        case ((_rec getOrDefault ["antiAir", false]) isEqualTo true): { "it is anti-air" };
+        case (_strength < 0.7): { "its strength is too low" };
+        case (_useMorale && { _morale < AIC_MORALE_SHAKY }): { "its morale is shaken" };
         case (([_base] call _fnc_vehGroupsAt) < _qrfMin): { format ["the base has fewer than %1 vehicle groups, it fights with the rest", _qrfMin] };
         case ((_rec getOrDefault ["home", ""]) isNotEqualTo _base): { "it has a new home" };
         case ([_rec] call _fnc_broken): { "it is broken" };
@@ -558,7 +590,10 @@ if (_maxMoves > 0 && { _deficits isNotEqualTo [] }) then {
                 private _homeEntry = _status getOrDefault [_home, createHashMap];
                 private _baseRank = if ((_homeObj getOrDefault ["isBase", false]) isEqualTo true) then { 0 } else { 1 };
                 private _surplus = if (count _homeEntry > 0) then { _homeEntry getOrDefault ["surplus", 0] } else { 1e6 };
-                _ranked pushBack [_baseRank, -_surplus, (getPosATL leader _grp) distance2D _targetPos, _forEachIndex];
+                private _dLeader = [_grp] call _fnc_leader;
+                if (!isNull _dLeader && { alive _dLeader }) then {
+                    _ranked pushBack [_baseRank, -_surplus, (getPosATL _dLeader) distance2D _targetPos, _forEachIndex];
+                };
             };
         } forEach _donors;
         _ranked sort true;
@@ -729,13 +764,16 @@ private _standTo = 0;
             if (!(_engaged isEqualType 0) || { (time - _engaged) > 120 }) then {
                 _rec set ["standTo", false];
                 if (_task isEqualTo "DEFEND") then {
-                    // patrols back out, vehicles back to their place
-                    if ((_rec getOrDefault ["standToFrom", "PATROL"]) isEqualTo "PATROL" && { !([_rec] call _fnc_shaken) }) then {
-                        [_cmd, _grp, "PATROL", _homePos, _home] call AIC_fnc_issueOrder;
+                    // patrols back out, vehicles back to their place; shaken patrols stay on DEFEND
+                    if ((_rec getOrDefault ["standToFrom", "PATROL"]) isEqualTo "PATROL") then {
+                        if !([_rec] call _fnc_shaken) then {
+                            [_cmd, _grp, "PATROL", _homePos, _home] call AIC_fnc_issueOrder;
+                        };
                     } else {
                         [_cmd, _grp, "DEFEND", _homePos, _home, true] call AIC_fnc_issueOrder;
                     };
                 };
+                _rec deleteAt "standToFrom";
             };
         };
     };

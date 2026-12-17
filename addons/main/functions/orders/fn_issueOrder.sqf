@@ -199,6 +199,35 @@ if !([_pos] call _fnc_validPos) then {
 };
 _pos = [_pos select 0, _pos select 1, 0];
 
+// an assault's infantry is carried to its assembly area (or GO line of
+// departure), not into the objective itself
+private _fnc_rideDest = {
+    params ["_g", "_t", "_p", "_o", "_r"];
+    private _dest = +_p;
+    if (_t != "ATTACK") exitWith {_dest};
+    private _gRec = _groupData getOrDefault [hashValue _g, createHashMap];
+    private _gType = _gRec getOrDefault ["type", ""];
+    if !(_gType isEqualType "") then {_gType = ""};
+    if (_gType != "INF") exitWith {_dest};
+    private _gLeader = leader _g;
+    if (isNull _gLeader || {!alive _gLeader}) exitWith {_dest};
+    private _gObj = if (_o isNotEqualTo "") then {[_cmd, _o] call AIC_fnc_getObjective} else {createHashMap};
+    private _inside = count _gObj > 0 && {((getPosATL _gLeader) distance2D _p) < _r};
+    if (_inside) exitWith {_dest};
+    private _a = [_cmd, _g, _p, _o] call AIC_fnc_assaultFor;
+    private _stage = _a getOrDefault ["stage", []];
+    // an assault already going in: to its line of departure, on its side,
+    // not back out to the assembly area
+    if ((_a getOrDefault ["state", ""]) isEqualTo "GO") then {
+        private _dir = _a getOrDefault ["dir", _p getDir _gLeader];
+        if !(_dir isEqualType 0) then {_dir = _p getDir _gLeader};
+        private _q = _p getPos [_r + 300, _dir];
+        if (!surfaceIsWater _q) then {_stage = [_q select 0, _q select 1, 0]};
+    };
+    if (_stage isNotEqualTo []) then {_dest = +_stage};
+    _dest
+};
+
 // --- Forced re-run of a transport ride ----------------------------------------
 if (_task in ["TRANSPORT", "TRANSPORTED"]) exitWith {
     private _r = call {
@@ -221,7 +250,11 @@ if (_task in ["TRANSPORT", "TRANSPORTED"]) exitWith {
         if !(_fTask isEqualType "") then { _fTask = "DEFEND"; };
         private _fObj = _final getOrDefault ["objective", ""];
         if !(_fObj isEqualType "") then { _fObj = ""; };
-        [_cmd, _tGrp, _cGrp, _fPos, _fTask, _fPos, _fObj] call AIC_fnc_orderTransport
+        private _fObjRec = if (_fObj isNotEqualTo "") then {[_cmd, _fObj] call AIC_fnc_getObjective} else {createHashMap};
+        private _fRad = _fObjRec getOrDefault ["radius", _defRadius];
+        if !(_fRad isEqualType 0) then { _fRad = _defRadius; };
+        private _fDest = [_cGrp, _fTask, _fPos, _fObj, _fRad] call _fnc_rideDest;
+        [_cmd, _tGrp, _cGrp, _fDest, _fTask, _fPos, _fObj] call AIC_fnc_orderTransport
     };
     if (isNil "_r" || {!(_r isEqualType true)}) then { _r = false; };
     _r
@@ -251,9 +284,13 @@ if (_task isEqualTo "") exitWith {false};
 // --- A forced order ends a transport pairing ----------------------------------
 if (_curTask isEqualTo "TRANSPORTED") then {
     private _veh = _record getOrDefault ["transportVeh", objNull];
-    // (a flying helicopter lands first, AIC_fnc_transportCycle then gets them out)
+    // (a flying helicopter lands first unless still carrying another main cargo group)
     if (_veh isEqualType objNull) then {
-        [_group, _veh, false, true] call AIC_fnc_dismountCarrier;
+        private _tGrp = _record getOrDefault ["transport", grpNull];
+        private _tRec = if (_tGrp isEqualType grpNull && {!isNull _tGrp}) then {_groupData getOrDefault [hashValue _tGrp, createHashMap]} else {createHashMap};
+        private _busyOther = (_tRec getOrDefault ["task", ""]) isEqualTo "TRANSPORT"
+            && {(_tRec getOrDefault ["transport", grpNull]) isNotEqualTo _group};
+        [_group, _veh, !_busyOther, true] call AIC_fnc_dismountCarrier;
     };
     _record set ["transport", grpNull];
     _record set ["final", createHashMap];
@@ -276,20 +313,7 @@ private _inside = _task == "ATTACK" && {count _objRec > 0}
 
 // --- Where a ride ends ---------------------------------------------------------
 // an assault's troops are carried to its assembly area, not to the objective
-private _rideDest = +_pos;
-if (_task == "ATTACK" && {_type == "INF"} && {!_inside}) then {
-    private _a = [_cmd, _group, _pos, _objective] call AIC_fnc_assaultFor;
-    private _stage = _a getOrDefault ["stage", []];
-    // an assault already going in: to its line of departure, on its side,
-    // not back out to the assembly area
-    if ((_a getOrDefault ["state", ""]) isEqualTo "GO") then {
-        private _dir = _a getOrDefault ["dir", _pos getDir (leader _group)];
-        if !(_dir isEqualType 0) then {_dir = _pos getDir (leader _group)};
-        private _p = _pos getPos [_radius + 300, _dir];
-        if (!surfaceIsWater _p) then {_stage = [_p select 0, _p select 1, 0]};
-    };
-    if (_stage isNotEqualTo []) then {_rideDest = +_stage};
-};
+private _rideDest = [_group, _task, _pos, _objective, _radius] call _fnc_rideDest;
 
 // --- Aboard another commanded group's vehicle ---------------------------------
 // (a squad placed in a helicopter / truck, split off by AIC_fnc_splitPassengers)
@@ -312,14 +336,34 @@ if (_curTask isNotEqualTo "TRANSPORTED") then {
         private _cRec = if (isNull _cGrp) then { createHashMap } else { _groupData getOrDefault [hashValue _cGrp, createHashMap] };
         if (!(_cGrp isEqualTo _group) && { count _cRec > 0 } && { alive _drv }) then {
             private _far = ((getPosATL (leader _group)) distance2D _pos) > ([_cmd, "transportMinDistance"] call AIC_fnc_getSetting);
+            private _useMorale = ([_cmd, "useMorale"] call AIC_fnc_getSetting) isEqualTo true;
+            private _cBroken = _cRec getOrDefault ["brokenUntil", -1];
+            private _cHome = _cRec getOrDefault ["home", ""];
+            if !(_cHome isEqualType "") then { _cHome = ""; };
+            private _cTransportOnly = (_cRec getOrDefault ["transportOnly", false]) isEqualTo true;
+            private _garrisons = _cmd getOrDefault ["garrisons", createHashMap];
+            if !(_garrisons isEqualType createHashMap) then { _garrisons = createHashMap; };
+            private _cEngaged = _cRec getOrDefault ["lastEngaged", -1e6];
+            private _gEngaged = _record getOrDefault ["lastEngaged", -1e6];
+            private _isHeli = (_carrier isKindOf "Air") && { !(_carrier isKindOf "Plane") };
             private _rideOk = _task in ["ATTACK", "REINFORCE", "DEFEND"] && { _far }
                 && { ([_cmd, "useTransport"] call AIC_fnc_getSetting) isEqualTo true }
                 && { (time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN }
                 && { (_cRec getOrDefault ["type", ""]) in ["MOTOR", "MECH", "HELI"] }
                 && { (_cRec getOrDefault ["task", "IDLE"]) in ["IDLE", "DEFEND", "PATROL"] }
-                // a base's quick-reaction force gives no rides (as AIC_fnc_findTransport)
+                // a base's quick-reaction force and anti-air vehicles give no rides (as AIC_fnc_findTransport)
                 && { (_cRec getOrDefault ["role", ""]) isNotEqualTo "QRF" }
-                && { canMove _carrier };
+                && { !((_cRec getOrDefault ["antiAir", false]) isEqualTo true) }
+                && { !_useMorale || { !(_cBroken isEqualType 0) } || { _cBroken <= time } }
+                && { _cTransportOnly || { (((_garrisons getOrDefault [_cHome, createHashMap]) getOrDefault ["threat", 0]) max 0) <= 0 } }
+                && { !(_cEngaged isEqualType 0) || { (time - _cEngaged) >= 60 } }
+                && { !(_gEngaged isEqualType 0) || { (time - _gEngaged) >= 60 } }
+                && { ([_cmd, getPosATL (leader _group), AIC_PICKUP_DANGER_RADIUS] call AIC_fnc_nearestThreat) isEqualTo [] }
+                && { !_isHeli || { (([_cmd, "useAir"] call AIC_fnc_getSetting) isEqualTo true) && { [true] call AIC_fnc_flyingWeather } } }
+                && { alive _carrier && { canMove _carrier } && { (locked _carrier) != 2 } }
+                && { (fuel _carrier) >= ([AIC_RIDE_MIN_FUEL, AIC_RIDE_MIN_FUEL_AIR] select (_carrier isKindOf "Air")) }
+                && { ([_carrier, _cGrp, _group] call AIC_fnc_freeSeats) >= count _alive }
+                && { _cTransportOnly || { [_cmd, _cGrp] call AIC_fnc_canLeaveGarrison } };
             if (_rideOk) then {
                 _cGrp setVariable ["AIC_transportVehicle", _carrier];
                 private _r = [_cmd, _cGrp, _group, _rideDest, _task, _pos, _objective] call AIC_fnc_orderTransport;

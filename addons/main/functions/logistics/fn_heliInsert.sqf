@@ -103,12 +103,33 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
     private _boarded = false;
     private _t0 = time;
 
+    private _groupData = _cmd getOrDefault ["groupData", createHashMap];
+    if !(_groupData isEqualType createHashMap) then { _groupData = createHashMap; };
+    private _fnc_isRiding = {
+        params ["_g", "_r"];
+        _g isEqualType grpNull && { !isNull _g } && { _r isEqualType createHashMap } && { count _r > 0 }
+        && { ({ alive _x } count (units _g)) > 0 }
+        && { (_r getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" }
+        && { (_r getOrDefault ["transport", grpNull]) isEqualTo _tGroup }
+        && { !((_r getOrDefault ["transportPhase", ""]) in ["RALLY", ""]) }
+    };
     private _fnc_valid = {
-        alive _veh && { !isNull _cGroup } && { !isNull _tGroup }
+        (_cmd getOrDefault ["enabled", false]) isEqualTo true
+        && { alive _veh } && { !isNull _tGroup }
         && { (_tRec getOrDefault ["rideId", -2]) isEqualTo _rideId }
-        && { (_cRec getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" }
-        && { (_cRec getOrDefault ["transport", grpNull]) isEqualTo _tGroup }
-        && { !((_cRec getOrDefault ["transportPhase", ""]) in ["RALLY", ""]) }
+        && { (_tRec getOrDefault ["task", ""]) isEqualTo "TRANSPORT" }
+        && {
+            ([_cGroup, _cRec] call _fnc_isRiding)
+            || {
+                private _pt = _tRec getOrDefault ["transport", grpNull];
+                _pt isEqualType grpNull && { [_pt, _groupData getOrDefault [hashValue _pt, createHashMap]] call _fnc_isRiding }
+            }
+            || {
+                ((_tRec getOrDefault ["riders", []]) findIf {
+                    _x isEqualType grpNull && { [_x, _groupData getOrDefault [hashValue _x, createHashMap]] call _fnc_isRiding }
+                }) >= 0
+            }
+        }
     };
     private _fnc_threatNear = {
         params ["_p", "_r"];
@@ -150,11 +171,39 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
     };
     private _fnc_landOn = {
         params ["_pad", "_mode"];
+        private _lzPos = if (_pad isEqualType objNull && { !isNull _pad }) then { getPosATL _pad } else { getPosATL _veh };
+        private _mine = hashValue (group (driver _veh));
+        private _heliVehs = [];
+        {
+            private _r = _y;
+            if (_r isEqualType createHashMap && { (_r getOrDefault ["type", ""]) isEqualTo "HELI" } && { (_r getOrDefault ["task", ""]) in ["TRANSPORT", "RTB"] }) then {
+                private _hv = _r getOrDefault ["transportVeh", objNull];
+                if (!(_hv isEqualType objNull) || { isNull _hv }) then { _hv = objectParent (leader (_r getOrDefault ["group", grpNull])); };
+                if (!isNull _hv && { alive _hv }) then { _heliVehs pushBackUnique _hv; };
+            };
+        } forEach _groupData;
+        private _other = _heliVehs findIf {
+            _x isNotEqualTo _veh && { alive _x } && { (_x distance2D _lzPos) < AIC_LZ_SEPARATION }
+            && { [_x] call AIC_fnc_isLanded || { ((getPosATL _x) select 2) < AIC_LZ_HOLD_ALT && {
+                private _theirs = hashValue (group (driver _x));
+                private _order = [_theirs, _mine];
+                _order sort true;
+                _theirs isNotEqualTo _mine && { (_order select 0) isEqualTo _theirs }
+            } } }
+        };
+        if (_other >= 0) exitWith {
+            if ((time - (_veh getVariable ["AIC_landHoldLog", -1e6])) > 60) then {
+                _veh setVariable ["AIC_landHoldLog", time];
+                ["%1: %2 holds off its landing, %3 is on the LZ", [_side, groupId (group (driver _veh)), typeOf (_heliVehs select _other)]] call AIC_fnc_log;
+            };
+            false
+        };
         // a forced height would hold it up: let go for the landing
         if (_forced) then { [_veh, "flyInHeight", [AIC_HOT_LOW_HEIGHT, false]] call AIC_fnc_do; _forced = false; };
         if (!(_pad isEqualType objNull) || { isNull _pad } || { !(_veh landAt [_pad, _mode]) }) then { [_veh, "land", _mode] call AIC_fnc_do; };
         _landTime = time;
         _cRec set ["landOrderTime", time];
+        true
     };
     private _fnc_unloadWp = {
         params ["_type", "_pos"];
@@ -225,7 +274,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
         // gentle: at most 1 m/s change per tick
         private _v = velocity _veh;
         private _fnc_ease = { params ["_a", "_b"]; _a + (((_b - _a) max -1) min 1) };
-        _veh setVelocity [[_v select 0, _want select 0] call _fnc_ease, [_v select 1, _want select 1] call _fnc_ease, [_v select 2, _vz] call _fnc_ease];
+        [_veh, "setVelocity", [[_v select 0, _want select 0] call _fnc_ease, [_v select 1, _want select 1] call _fnc_ease, [_v select 2, _vz] call _fnc_ease]] call AIC_fnc_do;
         _dist < AIC_ROPE_HOLD_RANGE && { abs (_alt - _tAlt) < 2.5 }
     };
 
@@ -233,9 +282,33 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
         sleep ([0.5, 0.1] select _guide);
         if !(call _fnc_valid) exitWith {};
         if ((time - _t0) > 3600) exitWith {};
-        private _units = (units _cGroup) select { alive _x };
+        // if the original first squad died, aborted, or entered RALLY while
+        // riders remain, switch to the active primary/rider squad
+        if !([_cGroup, _cRec] call _fnc_isRiding) then {
+            private _pt = _tRec getOrDefault ["transport", grpNull];
+            private _pr = if (_pt isEqualType grpNull && { !isNull _pt }) then { _groupData getOrDefault [hashValue _pt, createHashMap] } else { createHashMap };
+            if ([_pt, _pr] call _fnc_isRiding) then {
+                _cGroup = _pt;
+                _cRec = _pr;
+            } else {
+                {
+                    if (_x isEqualType grpNull && { !isNull _x }) then {
+                        private _rr = _groupData getOrDefault [hashValue _x, createHashMap];
+                        if ([_x, _rr] call _fnc_isRiding) exitWith { _cGroup = _x; _cRec = _rr; };
+                    };
+                } forEach (_tRec getOrDefault ["riders", []]);
+            };
+        };
+        private _activeGroups = [];
+        if ([_cGroup, _cRec] call _fnc_isRiding) then { _activeGroups pushBack _cGroup; };
         // the riders (AIC_fnc_joinRide) get out with the first squad
-        { if (_x isEqualType grpNull && { !isNull _x }) then { _units append ((units _x) select { alive _x }); }; } forEach (_tRec getOrDefault ["riders", []]);
+        {
+            if (_x isEqualType grpNull && { !isNull _x } && { [_x, _groupData getOrDefault [hashValue _x, createHashMap]] call _fnc_isRiding }) then {
+                _activeGroups pushBackUnique _x;
+            };
+        } forEach (_tRec getOrDefault ["riders", []]);
+        private _units = [];
+        { _units append ((units _x) select { alive _x }); } forEach _activeGroups;
         if (_units isEqualTo []) exitWith {};
         private _aboard = { (objectParent _x) isEqualTo _veh } count _units;
         private _vPos = getPosATL _veh;
@@ -244,7 +317,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
         // ------------------------------------------------ pickup
         if (!_boarded) then {
             if (_aboard < count _units) then {
-                private _pick = _cRec getOrDefault ["pickupPos", _vPos];
+                private _pick = _tRec getOrDefault ["pickupPos", _cRec getOrDefault ["pickupPos", _vPos]];
                 private _d = _vPos distance2D _pick;
                 if (time >= _nextThreat) then {
                     _nextThreat = time + 5;
@@ -278,27 +351,32 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
                 _cRec set ["ropeBusy", false];
                 _cRec set ["ropeDone", true];
             };
-            if (_guide) then { [_cRec getOrDefault ["dropPos", getPosATL _veh]] call _fnc_steer; };
+            if (_guide) then { [_tRec getOrDefault ["dropPos", _cRec getOrDefault ["dropPos", getPosATL _veh]]] call _fnc_steer; };
             continue
         };
         // the last man out (down the ropes or off the skids)
         if (_aboard == 0) exitWith {
             if (_mode in ["HOT", "ROPE"] || { _roping }) then {
                 call _fnc_egress;
-                // the squad off the LZ and ready to fight
+                // the squads off the LZ and ready to fight
                 if (_mode isEqualTo "HOT") then {
-                    [_cGroup, "setBehaviour", "COMBAT"] call AIC_fnc_do;
-                    private _fin = (_cRec getOrDefault ["final", createHashMap]) getOrDefault ["pos", []];
-                    if (_fin isEqualType [] && { count _fin >= 2 }) then {
-                        private _l = leader _cGroup;
-                        [_l, "doMove", (getPosATL _l) getPos [40, (getPosATL _l) getDir _fin]] call AIC_fnc_do;
-                    };
+                    {
+                        [_x, "setBehaviour", "COMBAT"] call AIC_fnc_do;
+                        private _xr = _groupData getOrDefault [hashValue _x, createHashMap];
+                        private _fin = (_xr getOrDefault ["final", createHashMap]) getOrDefault ["pos", []];
+                        if (_fin isEqualType [] && { count _fin >= 2 }) then {
+                            private _l = leader _x;
+                            if (!isNull _l && { alive _l }) then {
+                                [_l, "doMove", (getPosATL _l) getPos [40, (getPosATL _l) getDir _fin]] call AIC_fnc_do;
+                            };
+                        };
+                    } forEach _activeGroups;
                 };
                 // 60 s more without the switch to COMBAT (no evading on the way out)
-                waitUntil { sleep 2; !alive _veh || { (time - _egress) > 60 } || { (_tRec getOrDefault ["rideId", -2]) isNotEqualTo _rideId } };
+                waitUntil { sleep 2; !alive _veh || { (_cmd getOrDefault ["enabled", false]) isNotEqualTo true } || { (time - _egress) > 60 } || { (_tRec getOrDefault ["rideId", -2]) isNotEqualTo _rideId } };
             };
         };
-        private _drop = _cRec getOrDefault ["dropPos", _vPos];
+        private _drop = _tRec getOrDefault ["dropPos", _cRec getOrDefault ["dropPos", _vPos]];
         private _d = _vPos distance2D _drop;
 
         // a normal landing turns hot: contact near the LZ, fire on the way
@@ -316,7 +394,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
             if (!_low && { _d < AIC_HOT_LOW_DIST }) then { ["wpUnload"] call _fnc_goHot; _low = true; };
             private _landed = [_veh] call AIC_fnc_isLanded;
             if (!_landed && { _d < AIC_HOT_LAND_DIST } && { _outTime < 0 } && { (time - _landTime) > 30 }) then {
-                [_cRec getOrDefault ["lz", objNull], "GET OUT"] call _fnc_landOn;
+                [_tRec getOrDefault ["lz", objNull], "GET OUT"] call _fnc_landOn;
             };
             if (_landed && { _d < 400 } && { time >= _nextOut }) then {
                 _nextOut = time + 2;
@@ -324,8 +402,8 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
                     _outTime = time;
                     ["%1: %2 is down at the hot LZ, group %3 out", [_side, groupId _tGroup, groupId _cGroup]] call AIC_fnc_log;
                 };
-                [_cGroup, _veh, false, false] call AIC_fnc_dismountCarrier;
-                { if (_x isEqualType grpNull && { !isNull _x }) then { [_x, _veh, false, false] call AIC_fnc_dismountCarrier; }; } forEach (_tRec getOrDefault ["riders", []]);
+                { [_x, _veh, false, false] call AIC_fnc_dismountCarrier; } forEach _activeGroups;
+                { if (_x isEqualType grpNull && { !isNull _x } && { !(_x in _activeGroups) }) then { [_x, _veh, false, false] call AIC_fnc_dismountCarrier; }; } forEach (_tRec getOrDefault ["riders", []]);
                 if ((time - _outTime) > AIC_HOT_UNLOAD_MAX) then {
                     { if ((objectParent _x) isEqualTo _veh) then { [_x, "moveOut"] call AIC_fnc_do; }; } forEach _units;
                 };
@@ -381,7 +459,25 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
             _hold = -1;
             _tries = _tries + 1;
             if (_h isEqualTo []) exitWith { ["no rope points on this helicopter"] call _fnc_ropeOff; };
-            private _next = if (_tries > 3) then { [] } else { [_vPos, 80] call AIC_fnc_ropePoint };
+            private _next = [];
+            if (_tries <= 3) then {
+                _next = [_vPos, 80] call AIC_fnc_ropePoint;
+                // ropePoint checks ring 0 first and may return _vPos itself (same
+                // clear centre while a side door hangs over a roof); search the
+                // 15..80 m rings around _vPos via offset centres instead
+                if (_next isEqualTo [] || { (_next distance2D _vPos) < 5 } || { (_next distance2D _drop) < 5 }) then {
+                    _next = [];
+                    private _rot = (_tries - 1) * 45;
+                    {
+                        private _r = _x;
+                        {
+                            private _cand = [_vPos getPos [_r, _x + _rot], 20] call AIC_fnc_ropePoint;
+                            if (_cand isNotEqualTo [] && { (_cand distance2D _vPos) >= 5 } && { (_cand distance2D _drop) >= 5 }) exitWith { _next = _cand; };
+                        } forEach [0, 90, 180, 270];
+                        if (_next isNotEqualTo []) exitWith {};
+                    } forEach [25, 60];
+                };
+            };
             if (_next isEqualTo [] || { (_next distance2D _vPos) < 5 }) exitWith { ["no rope point near by"] call _fnc_ropeOff; };
             _cRec set ["dropPos", +_next];
             _tRec set ["dropPos", +_next];

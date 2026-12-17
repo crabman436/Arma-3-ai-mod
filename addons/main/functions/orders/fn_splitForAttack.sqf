@@ -69,6 +69,7 @@ if (_via isEqualTo []) exitWith {false};
 private _covered = [_via, 120, "forest + trees - 2*houses - 10*sea"] call AIC_fnc_bestPlace;
 if (_covered isNotEqualTo []) then {_via = _covered};
 
+private _wasMarching = _group getVariable ["AIC_marching", false];
 private _new = [_cmd, _group, 2] call AIC_fnc_splitGroup;
 if (_new isEqualTo []) exitWith {false};
 
@@ -78,6 +79,19 @@ if (_new isEqualTo []) exitWith {false};
 private _team = _new select 0;
 _team setVariable ["AIC_attackVia", _via];
 [_cmd, _team, "ATTACK", _target, _objective] call AIC_fnc_issueOrder;
+// AIC_marching wasn't set on the new team, so setMarch(false) inside issueOrder
+// exits early without re-enabling AUTOCOMBAT on its units
+if (_wasMarching && {!(_team getVariable ["AIC_marching", false])}) then {
+    {
+        if (alive _x && {!isPlayer _x}) then {
+            private _prevAuto = _x getVariable "AIC_marchAutoCombat";
+            _x setVariable ["AIC_marchAutoCombat", nil];
+            if (isNil "_prevAuto" || {_prevAuto isEqualTo true}) then {
+                [_x, "enableAI", "AUTOCOMBAT"] call AIC_fnc_do;
+            };
+        };
+    } forEach (units _team);
+};
 
 ["%1: squad %2 splits for the attack, team %3 flanks via %4", [
     _cmd getOrDefault ["side", sideUnknown], groupId _group, groupId _team, _via apply {round _x}

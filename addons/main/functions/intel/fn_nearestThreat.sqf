@@ -24,21 +24,33 @@ params [
     ["_range", AIC_THREAT_RADIUS, [0]]
 ];
 
-if (count _cmd == 0 || {count _pos < 2}) exitWith {[]};
+if (
+    count _cmd == 0
+    || { count _pos < 2 }
+    || { !((_pos select 0) isEqualType 0) }
+    || { !((_pos select 1) isEqualType 0) }
+) exitWith { [] };
+
+private _threats = _cmd getOrDefault ["threats", []];
+private _known = _cmd getOrDefault ["knownEnemies", []];
 
 private _best = [];
 private _bestDist = _range;
 {
-    if (_x isEqualType createHashMap) then {
-        private _p = _x getOrDefault ["pos", []];
-        if (_p isEqualType [] && {count _p >= 2}) then {
-            private _d = _p distance2D _pos;
-            if (_d < _bestDist) then {
-                _bestDist = _d;
-                _best = [_p select 0, _p select 1, 0];
+    if (_x isEqualType []) then {
+        {
+            if (_x isEqualType createHashMap) then {
+                private _p = _x getOrDefault ["pos", []];
+                if (_p isEqualType [] && { count _p >= 2 } && { (_p select 0) isEqualType 0 } && { (_p select 1) isEqualType 0 }) then {
+                    private _d = _p distance2D _pos;
+                    if (_d < _bestDist) then {
+                        _bestDist = _d;
+                        _best = [_p select 0, _p select 1, 0];
+                    };
+                };
             };
-        };
+        } forEach _x;
     };
-} forEach ((_cmd getOrDefault ["threats", []]) + (_cmd getOrDefault ["knownEnemies", []]));
+} forEach [_threats, _known];
 
 _best

@@ -49,6 +49,7 @@ while { true } do {
         private _rows = (_ldr nearTargets AIC_INTEL_RANGE) select {
             private _ts = _x select 2;
             !isNull (_x select 4)
+            && { alive (_x select 4) }
             && { _ts in [west, east, independent, civilian] }
             && { _ts != _side }
             && { (_side getFriend _ts) < AIC_HOSTILE_FRIEND }

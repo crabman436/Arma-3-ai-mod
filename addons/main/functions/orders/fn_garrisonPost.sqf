@@ -46,7 +46,6 @@ private _layout = [_obj] call AIC_fnc_garrisonLayout;
 if (count _layout == 0) exitWith {[]};
 private _c = _obj get "pos";
 _c = [_c select 0, _c select 1, 0];
-private _r = _layout get "radius";
 private _builtR = _layout get "builtR";
 if (_sector < 0) then {_sector = random 360};
 

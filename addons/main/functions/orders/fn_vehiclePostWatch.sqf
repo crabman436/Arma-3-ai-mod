@@ -28,20 +28,22 @@
  * Parameters:
  *   0: GROUP  - vehicle group
  *   1: NUMBER - the order token the posts belong to
+ *   2: ARRAY  - (optional) position of the nearest threat, default [] (none)
  *
  * Returns:
  *   Nothing (spawned)
  *
  * Example:
  *   _group setVariable ["AIC_vehWatch", true];
- *   [_group, _group getVariable ["AIC_orderToken", 0]] spawn AIC_fnc_vehiclePostWatch;
+ *   [_group, _group getVariable ["AIC_orderToken", 0], _threatPos] spawn AIC_fnc_vehiclePostWatch;
  */
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_group", grpNull, [grpNull]], ["_token", 0, [0]]];
+params [["_group", grpNull, [grpNull]], ["_token", 0, [0]], ["_threatPos", [], [[]]]];
 
-if (isNull _group) exitWith {};
+if (!isServer || {isNull _group}) exitWith {};
+private _hasThreat = count _threatPos >= 2;
 private _t0 = time;
 private _stopping = []; // vehicles halted, waiting to stand still for the engine
 private _slowed = []; // vehicles slowed on the approach, not held yet
@@ -66,9 +68,9 @@ while {call _fnc_live} do {
         private _post = _v getVariable ["AIC_vehPost", []];
         if (_post isEqualTo []) then {continue};
         if (_v getVariable ["AIC_vehPosted", false]) then {
-            // halted: the engine goes off once it stands
+            // halted: the engine goes off once it stands (while no threat is known)
             if (_v in _stopping && {(speed _v) < 1}) then {
-                [_v, "engineOn", false] call AIC_fnc_do;
+                if (!_hasThreat) then {[_v, "engineOn", false] call AIC_fnc_do};
                 _stopping deleteAt (_stopping find _v);
             };
             continue;
@@ -81,7 +83,7 @@ while {call _fnc_live} do {
             if !(call _fnc_live) exitWith {};
             [_v, _group] call AIC_fnc_holdVehicle;
             _slowed deleteAt (_slowed find _v);
-            [_v, "doWatch", _p getPos [300, _dir]] call AIC_fnc_do;
+            [_v, "doWatch", if (_hasThreat) then {_threatPos} else {_p getPos [300, _dir]}] call AIC_fnc_do;
             _v setVariable ["AIC_vehPosted", true];
             _stopping pushBack _v;
             _open = _open - 1;
@@ -101,10 +103,12 @@ while {call _fnc_live} do {
     sleep 1;
 };
 
-// a vehicle still on its way keeps no speed limit from here
-{
-    if (alive _x && {_x getVariable ["AIC_vehSlow", false]}) then {
-        _x setVariable ["AIC_vehSlow", nil];
-        [_x, "limitSpeed", 2 * getNumber (configOf _x >> "maxSpeed")] call AIC_fnc_do;
-    };
-} forEach _slowed;
+// a vehicle still on its way keeps no speed limit from here (only for this order token)
+if (!isNull _group && {(_group getVariable ["AIC_orderToken", 0]) isEqualTo _token}) then {
+    {
+        if (alive _x && {_x getVariable ["AIC_vehSlow", false]}) then {
+            _x setVariable ["AIC_vehSlow", nil];
+            [_x, "limitSpeed", (2 * getNumber (configOf _x >> "maxSpeed")) max 200] call AIC_fnc_do;
+        };
+    } forEach _slowed;
+};

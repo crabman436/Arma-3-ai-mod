@@ -13,6 +13,8 @@ use crate::jev::API_URL;
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// Pause before the single retry.
 pub const RETRY_DELAY: Duration = Duration::from_secs(1);
+/// Maximum pause honoured from a `Retry-After` header on HTTP 429.
+pub const MAX_RETRY_AFTER: Duration = Duration::from_secs(10);
 /// How many times a failed request is retried.
 pub const RETRY_COUNT: usize = 1;
 /// Error bodies are cut to this many characters in the callback message.
@@ -26,6 +28,7 @@ const HTTP_FIRST_SERVER_ERROR: u16 = 500;
 pub struct RequestFailure {
     pub message: String,
     pub retryable: bool,
+    pub retry_after: Option<Duration>,
 }
 
 /// Posts `body` to the API with `api_key`, retrying once on transient failures.
@@ -37,7 +40,7 @@ pub fn post_with_retry(api_key: &str, body: &str) -> Result<String, String> {
         match post_once(API_URL, api_key, body) {
             Ok(response) => return Ok(response),
             Err(failure) if failure.retryable && attempts_left > 0 => {
-                std::thread::sleep(RETRY_DELAY);
+                std::thread::sleep(failure.retry_after.unwrap_or(RETRY_DELAY));
             }
             Err(failure) => return Err(failure.message),
         }
@@ -58,16 +61,28 @@ pub fn post_once(url: &str, api_key: &str, body: &str) -> Result<String, Request
             return Err(RequestFailure {
                 message: format!("transport: {error}"),
                 retryable: true,
+                retry_after: None,
             });
         }
     };
     let status = response.status().as_u16();
+    let retry_after = if status == HTTP_TOO_MANY_REQUESTS {
+        parse_retry_after(
+            response
+                .headers()
+                .get("retry-after")
+                .and_then(|value| value.to_str().ok()),
+        )
+    } else {
+        None
+    };
     let text = match response.body_mut().read_to_string() {
         Ok(text) => text,
         Err(error) => {
             return Err(RequestFailure {
                 message: format!("HTTP {status}: unreadable body: {error}"),
                 retryable: true,
+                retry_after,
             });
         }
     };
@@ -77,7 +92,17 @@ pub fn post_once(url: &str, api_key: &str, body: &str) -> Result<String, Request
     Err(RequestFailure {
         message: format!("HTTP {status}: {}", error_detail(&text)),
         retryable: is_transient_status(status),
+        retry_after,
     })
+}
+
+/// Parses a numeric `Retry-After` header in seconds, capped at `MAX_RETRY_AFTER`.
+pub fn parse_retry_after(header_value: Option<&str>) -> Option<Duration> {
+    let seconds: f64 = header_value?.trim().parse().ok()?;
+    if !seconds.is_finite() || seconds < 0.0 {
+        return None;
+    }
+    Some(Duration::from_secs_f64(seconds).min(MAX_RETRY_AFTER))
 }
 
 /// 429 and every 5xx are worth one more try; 4xx are not.
@@ -132,6 +157,17 @@ mod tests {
         assert!(!is_transient_status(400));
         assert!(!is_transient_status(401));
         assert!(!is_transient_status(404));
+    }
+
+    #[test]
+    fn parse_retry_after_caps_and_rejects_invalid() {
+        assert_eq!(parse_retry_after(None), None);
+        assert_eq!(parse_retry_after(Some(" 3 ")), Some(Duration::from_secs(3)));
+        assert_eq!(parse_retry_after(Some("0")), Some(Duration::ZERO));
+        assert_eq!(parse_retry_after(Some("120")), Some(MAX_RETRY_AFTER));
+        assert_eq!(parse_retry_after(Some("-1")), None);
+        assert_eq!(parse_retry_after(Some("NaN")), None);
+        assert_eq!(parse_retry_after(Some("Wed, 21 Oct 2015 07:28:00 GMT")), None);
     }
 
     #[test]

@@ -94,12 +94,13 @@ private _n = count _men;
 // a lift still loading here for the same airfield, with seats
 private _lift = createHashMap;
 {
+    private _lv = _y get "veh";
     if ((_y get "phase") isEqualTo "LOAD"
         && { ((_y get "from") select 0) isEqualTo (_a select 0) }
         && { ((_y get "to") select 0) isEqualTo (_b select 0) }
         && { (time - (_y get "created")) <= AIC_AIRLIFT_JOIN }
         && { ((_y get "seats") - (_y get "booked")) >= _n }
-        && { alive (_y get "veh") }) exitWith { _lift = _y; };
+        && { alive _lv } && { canMove _lv } && { alive (driver _lv) } && { (locked _lv) != 2 }) exitWith { _lift = _y; };
 } forEach _lifts;
 
 if (count _lift == 0) then {
@@ -112,10 +113,15 @@ if (count _lift == 0) then {
         if !((_r getOrDefault ["task", ""]) isEqualTo "IDLE") then { continue };
         if ((_r getOrDefault ["antiAir", false]) isEqualTo true || { (_r getOrDefault ["airfield", -1]) >= 0 }) then { continue };
         private _v = objectParent (leader _g);
-        if (isNull _v || { !(_v isKindOf "Plane") } || { !alive _v } || { !canMove _v } || { (fuel _v) < 0.4 }) then { continue };
+        if (isNull _v || { !(_v isKindOf "Plane") } || { !alive _v } || { !canMove _v } || { (fuel _v) < 0.4 } || { (locked _v) == 2 }) then { continue };
+        private _drv = driver _v;
+        if (isNull _drv || { !alive _drv } || { (group _drv) isNotEqualTo _g }) then { continue };
         if (!isTouchingGround _v || { (abs (speed _v)) > 2 } || { (_v distance2D (_a select 1)) > AIC_AIRFIELD_TURNAROUND_RANGE }) then { continue };
         if (((crew _v) findIf { isPlayer _x }) >= 0) then { continue };
-        private _seats = _v emptyPositions "Cargo";
+        private _seats = {
+            _x params ["_u", "_role", "_cIdx", "", ["_isFFV", false]];
+            isNull _u && { _role == "cargo" } && { !(_isFFV isEqualTo true) } && { _cIdx < 0 || { !(_v lockedCargo _cIdx) } }
+        } count (fullCrew [_v, "cargo", true]);
         if (_seats < (_n max AIC_AIRLIFT_MIN_SEATS)) then { continue };
         if (_best isEqualTo [] || { _seats > (_best select 2) }) then { _best = [_g, _v, _seats, _r]; };
     } forEach _gd;

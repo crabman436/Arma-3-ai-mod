@@ -84,7 +84,7 @@ _rec set ["ropeAce", false];
         // nobody but these men in a cargo seat (ACE takes every one)
         && { ((fullCrew [_veh, "cargo"]) findIf { !((_x select 0) in _units) }) < 0 }
         && { _heights isNotEqualTo [] }
-        && { (_heights findIf { (_x select 1) > AIC_ROPE_ACE_MAX || { (_x select 1) < AIC_ROPE_MIN } }) < 0 }
+        && { (_heights findIf { !(_x select 3) || { (_x select 1) > AIC_ROPE_ACE_MAX } || { (_x select 1) < AIC_ROPE_MIN } }) < 0 }
     ) then {
         if ((getNumber (_cfg >> "ace_fastroping_enabled")) == 2 && { isNull (_veh getVariable ["ace_fastroping_FRIES", objNull]) }) then {
             [_veh] call ace_fastroping_fnc_equipFRIES;
@@ -139,7 +139,11 @@ _rec set ["ropeAce", false];
             sleep 0.05;
             // the helicopter gone: everybody on a rope falls
             if (!alive _veh) exitWith {
-                { detach (_x select 0); } forEach _active;
+                {
+                    private _u = _x select 0;
+                    detach _u;
+                    if (_anim isNotEqualTo "" && { alive _u }) then { [_u, ""] remoteExec ["switchMove", 0]; };
+                } forEach _active;
                 _active = [];
                 true
             };
@@ -207,7 +211,11 @@ _rec set ["ropeAce", false];
             || { (time - _t0) > AIC_ROPE_RUN_MAX }
         };
         // (timed out: anybody still on a rope is let go)
-        { detach (_x select 0); } forEach _active;
+        {
+            private _u = _x select 0;
+            detach _u;
+            if (_anim isNotEqualTo "" && { alive _u }) then { [_u, ""] remoteExec ["switchMove", 0]; };
+        } forEach _active;
         sleep 1.5;
         { if (!isNull _x) then { ropeDestroy _x; }; } forEach _ropes;
         ["fastRope: %1 put %2 men down %3 ropes in %4 s", [typeOf _veh, count _left, count _use, round (time - _t0)]] call AIC_fnc_log;

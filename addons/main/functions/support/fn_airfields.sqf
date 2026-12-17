@@ -33,7 +33,7 @@ if (isClass _secondary) then {
         private _cfg = _secondary select _i;
         if (isClass _cfg) then {
             private _p = getArray (_cfg >> "ilsPosition");
-            if (count _p >= 2) then { _fields pushBack [_i + 1, [_p select 0, _p select 1, 0]]; };
+            if (count _p >= 2 && { (_p select 0) != 0 || { (_p select 1) != 0 } }) then { _fields pushBack [_i + 1, [_p select 0, _p select 1, 0]]; };
         };
     };
 };

@@ -61,21 +61,47 @@ if !("objectives" in _cmd) then { _cmd set ["objectives", []]; };
 private _defRadius = [_cmd, "objectiveRadius"] call AIC_fnc_getSetting;
 if (_defRadius <= 0) then { _defRadius = [createHashMap, "objectiveRadius"] call AIC_fnc_getSetting; };
 
+private _existingHq = [_cmd, AIC_BASE_ID] call AIC_fnc_getObjective;
+private _hqPos = if (count _existingHq > 0) then {
+    _existingHq getOrDefault ["pos", []]
+} else {
+    _cmd getOrDefault ["hq", []]
+};
+private _hasHq = _hqPos isEqualType [] && { count _hqPos >= 2 } && { (_hqPos select 0) isEqualType 0 } && { (_hqPos select 1) isEqualType 0 };
+private _side = _cmd getOrDefault ["side", sideUnknown];
+
 // ---------------------------------------------------------------- 1. modules
 if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
 private _objectiveModules = AIC_ns getOrDefault ["objectiveModules", []];
 if (_objectiveModules isEqualType []) then {
+    _objectiveModules = _objectiveModules select { !isNull _x };
+    AIC_ns set ["objectiveModules", _objectiveModules];
     {
         private _logic = _x;
-        if (!isNull _logic) then {
-            // AIC_fnc_moduleAttr: the same normalisation AIC_fnc_moduleObjective uses
-            // (addObjective maps radius <= 0 to the default and priority <= 0 to 1)
-            private _name = [_logic, "Name", ""] call AIC_fnc_moduleAttr;
-            private _radius = [_logic, "Radius", _defRadius] call AIC_fnc_moduleAttr;
-            private _priority = [_logic, "Priority", 2] call AIC_fnc_moduleAttr;
-            private _garrison = ([_logic, "Garrison", 0] call AIC_fnc_moduleAttr) max 0;
-            private _isBase = [_logic, "IsBase", false] call AIC_fnc_moduleAttr;
-            [_cmd, getPosATL _logic, _name, _radius, _priority, "MODULE", _isBase, _garrison] call AIC_fnc_addObjective;
+        // AIC_fnc_moduleAttr: the same normalisation AIC_fnc_moduleObjective uses
+        // (addObjective maps radius <= 0 to the default and priority <= 0 to 1)
+        private _name = [_logic, "Name", ""] call AIC_fnc_moduleAttr;
+        private _radius = [_logic, "Radius", _defRadius] call AIC_fnc_moduleAttr;
+        private _priority = [_logic, "Priority", 2] call AIC_fnc_moduleAttr;
+        private _garrison = ([_logic, "Garrison", 0] call AIC_fnc_moduleAttr) max 0;
+        private _isBase = [_logic, "IsBase", false] call AIC_fnc_moduleAttr;
+        private _modPos = getPosATL _logic;
+        private _effRadius = if (_radius <= 0) then { _defRadius } else { _radius };
+        if (
+            _isBase
+            && { _hasHq }
+            && { (_modPos distance2D _hqPos) <= ((_effRadius max (_defRadius min 300)) max 1) }
+        ) then {
+            // an IsBase module standing at the HQ consolidates into BASE_HQ
+            // rather than creating a second isBase record beside it
+            private _hqObj = [_cmd, _hqPos, "HQ", _radius, _priority, "BASE", true, _garrison] call AIC_fnc_addObjective;
+            if (count _hqObj > 0) then {
+                if (count _existingHq == 0) then { _hqObj set ["owner", _side]; };
+                if (_name isNotEqualTo "") then { _hqObj set ["name", _name]; };
+            };
+        } else {
+            private _rec = [_cmd, _modPos, _name, _radius, _priority, "MODULE", _isBase, _garrison] call AIC_fnc_addObjective;
+            if (count _rec > 0) then { _rec set ["logic", _logic]; };
         };
     } forEach _objectiveModules;
 };
@@ -84,17 +110,19 @@ if (_objectiveModules isEqualType []) then {
 private _fnc_markerPriority = {
     params ["_lower", "_default"];
     private _priority = _default;
-    private _pIdx = -1;
     private _from = 0;
     while { true } do {
         private _i = (_lower select [_from]) find "_p";
         if (_i < 0) exitWith {};
-        _pIdx = _from + _i;
+        private _pIdx = _from + _i;
         _from = _pIdx + 2;
-    };
-    if (_pIdx > 0) then {
-        private _num = parseNumber (_lower select [_pIdx + 2]);
-        if (_num > 0) then { _priority = _num; };
+        if (_pIdx > 0) then {
+            private _tail = _lower select [_from];
+            if ((_tail select [0, 1]) in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]) then {
+                private _num = parseNumber _tail;
+                if (_num > 0) then { _priority = _num; };
+            };
+        };
     };
     _priority
 };
@@ -135,9 +163,10 @@ _cmd set ["collectedMarkers", _collected];
 } forEach allMapMarkers;
 
 // ---------------------------------------------------------------- 2b. base markers (own side only)
-private _side = _cmd getOrDefault ["side", sideUnknown];
 private _basePrefix = AIC_MARKER_BASE_PREFIX + toLowerANSI str _side; // west / east / guer / civ
 if (_side in [west, east, independent, civilian]) then {
+    private _hqMarkers = [];
+    private _otherBaseMarkers = [];
     {
         private _marker = _x;
         private _lower = toLowerANSI _marker;
@@ -150,30 +179,43 @@ if (_side in [west, east, independent, civilian]) then {
             private _priority = [_lower, 1] call _fnc_markerPriority;
             private _mPos = getMarkerPos _marker;
             _collected set [_marker, _mPos];
-            private _hqPos = _cmd getOrDefault ["hq", []];
-            // one base per place: two base records at one spot would each
-            // want a garrison and lay out two motor pools on one centre
-            private _sameBase = (_cmd getOrDefault ["objectives", []]) select {
-                (_x getOrDefault ["source", ""]) isEqualTo "BASE"
-                && { ((_x getOrDefault ["pos", [0, 0, 0]]) distance2D _mPos) <= (((_x getOrDefault ["radius", 0]) max _radius) max 1) }
-            };
-            if (_sameBase isNotEqualTo []) then {
-                private _b = _sameBase select 0;
-                if (_priority > (_b getOrDefault ["priority", 0])) then { _b set ["priority", _priority]; };
+            private _entry = [_mPos, _name, _radius, _priority];
+            if (_hasHq && { (_mPos distance2D _hqPos) <= (_radius max 1) }) then {
+                _hqMarkers pushBack [_mPos distance2D _hqPos, -_radius, _entry];
             } else {
-                if (_hqPos isEqualType [] && { count _hqPos >= 2 } && { (_mPos distance2D _hqPos) <= (_radius max 1) }) then {
-                    // the HQ stands on this marker: it is BASE_HQ
-                    private _hqObj = [_cmd, _hqPos, "HQ", _radius, _priority, "BASE", true, 0] call AIC_fnc_addObjective;
-                    if (count _hqObj > 0) then {
-                        _hqObj set ["owner", _side];
-                        _hqObj set ["name", _name];
-                    };
-                } else {
-                    [_cmd, _mPos, _name, _radius, _priority, "BASE", true, 0] call AIC_fnc_addObjective;
-                };
+                _otherBaseMarkers pushBack _entry;
             };
         };
     } forEach allMapMarkers;
+
+    // process the HQ-covering base marker first (nearest to HQ, largest radius
+    // on tie) so a smaller adjacent base marker never blocks BASE_HQ
+    _hqMarkers sort true;
+    private _orderedBaseMarkers = (_hqMarkers apply { _x select 2 }) + _otherBaseMarkers;
+    {
+        _x params ["_mPos", "_name", "_radius", "_priority"];
+        // one base per place: two base records at one spot would each
+        // want a garrison and lay out two motor pools on one centre
+        private _sameBase = (_cmd getOrDefault ["objectives", []]) select {
+            (_x getOrDefault ["isBase", false]) isEqualTo true
+            && { ((_x getOrDefault ["pos", [0, 0, 0]]) distance2D _mPos) <= (((_x getOrDefault ["radius", 0]) max _radius) max 1) }
+        };
+        if (_sameBase isNotEqualTo []) then {
+            private _b = _sameBase select 0;
+            if (_priority > (_b getOrDefault ["priority", 0])) then { _b set ["priority", _priority]; };
+        } else {
+            if (_hasHq && { (_mPos distance2D _hqPos) <= (_radius max 1) }) then {
+                // the HQ stands on this marker: it is BASE_HQ
+                private _hqObj = [_cmd, _hqPos, "HQ", _radius, _priority, "BASE", true, 0] call AIC_fnc_addObjective;
+                if (count _hqObj > 0) then {
+                    _hqObj set ["owner", _side];
+                    _hqObj set ["name", _name];
+                };
+            } else {
+                [_cmd, _mPos, _name, _radius, _priority, "BASE", true, 0] call AIC_fnc_addObjective;
+            };
+        };
+    } forEach _orderedBaseMarkers;
 };
 
 // ---------------------------------------------------------------- 3. locations
@@ -209,9 +251,10 @@ if (([_cmd, "autoObjectives"] call AIC_fnc_getSetting) isEqualTo true) then {
         private _pos = locationPosition _loc;
         _pos = [_pos select 0, _pos select 1, 0];
 
-        // skip if already covered by another objective (e.g. a module placed in the town)
+        // skip if already covered by a non-base objective (e.g. a module placed in the town)
         private _covered = ((_cmd get "objectives") findIf {
-            (_x getOrDefault ["source", ""]) isNotEqualTo "BASE"
+            !((_x getOrDefault ["isBase", false]) isEqualTo true)
+            && { (_x getOrDefault ["source", ""]) isNotEqualTo "BASE" }
             && { ((_x getOrDefault ["pos", [0, 0, 0]]) distance2D _pos) < ((_x getOrDefault ["radius", 0]) max 50) }
         }) > -1;
 
@@ -229,9 +272,8 @@ if (([_cmd, "autoObjectives"] call AIC_fnc_getSetting) isEqualTo true) then {
 };
 
 // ---------------------------------------------------------------- 4. BASE_HQ
-private _hqPos = _cmd getOrDefault ["hq", []];
 if (
-    _hqPos isEqualType [] && { count _hqPos >= 2 } && { (_hqPos select 0) isEqualType 0 } && { (_hqPos select 1) isEqualType 0 }
+    _hasHq
     && { count ([_cmd, AIC_BASE_ID] call AIC_fnc_getObjective) == 0 }
 ) then {
     // id = "<source>_<name>" = "BASE_HQ"; source BASE -> isBase true, owner = own side

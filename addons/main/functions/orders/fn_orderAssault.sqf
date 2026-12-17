@@ -169,14 +169,10 @@ if ((_role isEqualTo "SBF" || {_role isEqualTo "" && {!_isInf} && {_assault get 
     private _sbfFallback = [_stage, _target getPos [_radius + AIC_ASSAULT_OVERWATCH, _assault get "dir"]] select (_stage isEqualTo []);
     // never into the town: a wet overwatch spot falls back to the assembly area
     private _p = [_target getPos [_radius + AIC_ASSAULT_OVERWATCH, _sbfBearing], _sbfFallback] call _fnc_dry;
-    // high ground near it that can actually see the town (terrain line of sight, 2 m up)
-    private _eyeTarget = (AGLToASL _target) vectorAdd [0, 0, 2];
-    {
-        _x params ["_spot", "_score"];
-        if (_score <= 0) exitWith {};
-        private _q = [_spot select 0, _spot select 1, 0];
-        if (!surfaceIsWater _q && {!terrainIntersectASL [(AGLToASL _q) vectorAdd [0, 0, 2], _eyeTarget]}) exitWith {_p = _q};
-    } forEach (selectBestPlaces [_p, 150, "hills - forest - trees - houses - 10*sea", 15, 6]);
+    // high ground near it that can actually see the town (terrain line of sight,
+    // 2 m up; vehicles also require flat, clear ground via isFlatEmpty)
+    private _spot = [_p, 150, "hills - forest - trees - houses - 10*sea", [7, 0] select _isInf, _target] call AIC_fnc_bestPlace;
+    if (_spot isNotEqualTo []) then {_p = _spot};
     private _wp = [_p, "MOVE", "AWARE", "LIMITED", "WEDGE", 40] call _fnc_wp;
     [_p, "HOLD", "AWARE", "LIMITED", "WEDGE", 40] call _fnc_wp;
     [_group, "setCurrentWaypoint", _wp] call AIC_fnc_do;
