@@ -63,10 +63,7 @@ private _fnc_release = {
     private _final = _r getOrDefault ["final", createHashMap];
     _r deleteAt "airlift";
     _r set ["transport", grpNull];
-    _r set ["task", "IDLE"];
-    _r set ["taskPos", []];
-    _r set ["objective", ""];
-    _r set ["taskTime", time];
+    [_r] call AIC_fnc_setIdle;
     if (_withOrder && { _final isEqualType createHashMap } && { (_final getOrDefault ["task", ""]) isNotEqualTo "" }) then {
         [_cmd, _g, _final get "task", _final getOrDefault ["pos", getPosATL (leader _g)], _final getOrDefault ["objective", ""], true] call AIC_fnc_issueOrder;
     };
@@ -93,12 +90,11 @@ private _fnc_freePlane = {
         _r set ["taskPos", +(_field select 1)];
         _r set ["airfield", _field select 0];
         _r set ["turnaround", -1];
+        _r set ["objective", ""];
+        _r set ["taskTime", time];
     } else {
-        _r set ["task", "IDLE"];
-        _r set ["taskPos", []];
+        [_r] call AIC_fnc_setIdle;
     };
-    _r set ["objective", ""];
-    _r set ["taskTime", time];
 };
 // tell the plane to land at an airfield (a VTOL on a pad there)
 private _fnc_land = {

@@ -43,10 +43,10 @@ sleep 0.5;
 
 [_id, (_hqObj getOrDefault ["owner", sideUnknown]) isEqualTo east, format ["captured BASE_HQ owner is %1", _hqObj getOrDefault ["owner", sideUnknown]]] call AIC_T_check;
 [_id, ((_c get "hq") distance2D _altPos) < 5, format ["commander HQ relocated to Alt Base (%1 m off)", round ((_c get "hq") distance2D _altPos)]] call AIC_T_check;
-[_id, ([_c, _hqPos] call AIC_fnc_nearestBase) isEqualTo "BASE_aic_base_west_alt", format ["nearestBase excludes captured HQ (got %1)", [_c, _hqPos] call AIC_fnc_nearestBase]] call AIC_T_check;
+[_id, ([_c, _hqPos] call AIC_fnc_nearestBase) isEqualTo "BASE_Alt Base", format ["nearestBase excludes captured HQ (got %1)", [_c, _hqPos] call AIC_fnc_nearestBase]] call AIC_T_check;
 [_id, (([_c, _hqPos] call AIC_fnc_heldAirfield) param [0, -1]) == 1, format ["heldAirfield excludes captured HQ and picks alt airfield (%1)", ([_c, _hqPos] call AIC_fnc_heldAirfield) param [0, -1]]] call AIC_T_check;
 private _gsLost = [_c] call AIC_fnc_garrisonStatus;
-[_id, !("BASE_HQ" in _gsLost) && { "BASE_aic_base_west_alt" in _gsLost }, "garrisonStatus excludes captured BASE_HQ and keeps Alt Base"] call AIC_T_check;
+[_id, !("BASE_HQ" in _gsLost) && { "BASE_Alt Base" in _gsLost }, "garrisonStatus excludes captured BASE_HQ and keeps Alt Base"] call AIC_T_check;
 
 // west recaptures BASE_HQ
 { deleteVehicle _x; } forEach units _eHq;

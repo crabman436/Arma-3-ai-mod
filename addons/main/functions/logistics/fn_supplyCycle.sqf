@@ -78,12 +78,14 @@ private _fnc_needs = {
     private _needs = [];
     if ((damage _v) > 0.3 || {!canMove _v}) then {_needs pushBack "repair"};
     if ((fuel _v) < 0.25) then {_needs pushBack "fuel"};
-    if (([_v, false] call AIC_fnc_vehicleWeapons) isNotEqualTo []) then {
-        // the turrets with real weapons (AIC_fnc_vehicleWeapons' per-class cache)
-        private _armedTurrets = (AIC_ns getOrDefault ["turretWeaponsClasses", createHashMap]) getOrDefault [typeOf _v, []];
+    // live per-vehicle turrets with real weapons (I05: reflects loadout/pylon changes)
+    private _armedTurrets = [_v, false, true] call AIC_fnc_vehicleWeapons;
+    if (_armedTurrets isNotEqualTo []) then {
         private _armedPaths = _armedTurrets apply {_x select 0};
         private _mags = (magazinesAllTurrets _v) select {
-            (_x select 1) in _armedPaths && {[_x select 0] call _fnc_realMag}
+            private _p = _x select 1;
+            if (_p isEqualTo []) then {_p = [-1]};
+            _p in _armedPaths && {[_x select 0] call _fnc_realMag}
         };
         if (_mags isEqualTo []) exitWith {_needs pushBack "ammo"};
         private _vCfg = configOf _v;
@@ -93,7 +95,11 @@ private _fnc_needs = {
         private _empty = false;
         {
             _x params ["_path", "_weps"];
-            private _tm = _mags select {(_x select 1) isEqualTo _path};
+            private _tm = _mags select {
+                private _p = _x select 1;
+                if (_p isEqualTo []) then {_p = [-1]};
+                _p isEqualTo _path
+            };
             private _defMags = (getArray (([_vCfg, _path] call _fnc_turretCfg) >> "magazines")) select {[_x] call _fnc_realMag};
             if (_tm isEqualTo [] && {_defMags isNotEqualTo []}) then {
                 _empty = true;
@@ -169,11 +175,7 @@ private _fnc_finish = {
         && {(_truck distance2D _basePos) > (_baseR * 1.5)}
         && {[_cmd, _grp, "RTB", _basePos, _baseId, true] call AIC_fnc_issueOrder}
     ) exitWith {};
-    [_grp] call AIC_fnc_clearWaypoints;
-    _rec set ["task", "IDLE"];
-    _rec set ["taskPos", []];
-    _rec set ["taskTime", time];
-    _rec set ["objective", ""];
+    [_rec, true] call AIC_fnc_setIdle;
 };
 
 // ------------------------------------------------------------ running jobs
@@ -357,6 +359,11 @@ private _safe = createHashMap;
     _rec set ["objective", ""];
     _rec set ["lastPos", getPosATL _truck];
     _rec set ["lastMoveTime", time];
+    _rec set ["garrisonToken", -1];
+    _rec set ["garrisonDone", false];
+    _rec set ["defendPost", []];
+    _rec set ["defendPostR", 0];
+    _rec set ["vehPosts", false];
     _rec set ["supplyTarget", _best];
     _rec set ["supplyWp", _wp select 1];
     _rec set ["supplyArrive", -1];

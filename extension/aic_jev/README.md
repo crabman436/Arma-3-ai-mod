@@ -28,9 +28,11 @@ heuristics (see `CONTRACT.md`, section "Jev extension").
 - `bodyJson` is the complete request (`{"model","state","questions"}` as
   documented by TypeSafe). It must be a JSON object and at most 200 KB.
 - Immediate errors: `error:toolarge`, `error:badjson`, `error:nokey`,
+  `error:busy` (all 16 concurrent worker threads are busy),
   `error:thread` (the OS refused to start a worker thread).
-- Network: 10 s timeout for the whole request, one retry after 1 s on
-  HTTP 429, any 5xx or a transport error. All other failures are reported
+- Network: 10 s timeout for the whole request, one retry on HTTP 429, any
+  5xx or a transport error (after 1 s, or after a numeric `Retry-After`
+  delay capped at 10 s on HTTP 429). All other failures are reported
   through the callback.
 
 ## Callback format

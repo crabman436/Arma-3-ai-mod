@@ -243,6 +243,11 @@ private _fnc_relocateLz = {
     if (_p isEqualTo []) exitWith { false };
 
     _rec set [_flag, true];
+    private _rid = _tRec getOrDefault ["rideId", -1];
+    private _ms = _tRec getOrDefault ["lzMoveState", [-2, []]];
+    private _mf = if (_ms isEqualType [] && { count _ms >= 2 } && { (_ms select 0) isEqualTo _rid }) then { +(_ms select 1) } else { [] };
+    _mf pushBackUnique _flag;
+    _tRec set ["lzMoveState", [_rid, _mf]];
     private _pad = _tRec getOrDefault [_padKey, objNull];
     if (_pad isEqualType objNull && { !isNull _pad }) then { deleteVehicle _pad; };
     _pad = createVehicle ["Land_HelipadEmpty_F", _p, [], 0, "CAN_COLLIDE"];
@@ -377,6 +382,26 @@ private _fnc_promoteRider = {
         _tr set ["transport", _pick];
         _tr set ["riders", _riders - [_pick]];
         _pickRec set ["rider", false];
+        private _tp = _tr getOrDefault ["pickupPos", []];
+        if ([_tp] call _fnc_validPos) then { _pickRec set ["pickupPos", +_tp]; };
+        private _td = _tr getOrDefault ["dropPos", []];
+        if ([_td] call _fnc_validPos) then { _pickRec set ["dropPos", +_td]; };
+        private _rid = _tr getOrDefault ["rideId", -1];
+        private _ms = _tr getOrDefault ["lzMoveState", [-2, []]];
+        if (_ms isEqualType [] && { count _ms >= 2 } && { (_ms select 0) isEqualTo _rid }) then {
+            { _pickRec set [_x, true]; } forEach (_ms select 1);
+        };
+        if (count _cr > 0) then {
+            {
+                if ((_cr getOrDefault [_x, false]) isEqualTo true) then { _pickRec set [_x, true]; };
+                private _tk = _x + "Tries";
+                private _t = (_cr getOrDefault [_tk, 0]) max (_pickRec getOrDefault [_tk, 0]);
+                if (_t > 0) then { _pickRec set [_tk, _t]; };
+            } forEach ["pickupLzMoved", "dropLzMoved", "hotLzMoved"];
+            if ((_cr getOrDefault ["pickupHot", false]) isEqualTo true) then { _pickRec set ["pickupHot", true]; };
+            private _ins = _cr getOrDefault ["insert", ""];
+            if (_ins isEqualType "" && { _ins isNotEqualTo "" }) then { _pickRec set ["insert", _ins]; };
+        };
     };
 };
 
@@ -598,7 +623,7 @@ private _fnc_boardFallback = {
                     && { (_first getOrDefault ["transport", grpNull]) isEqualTo _tGroup };
                 private _firstPhase = _first getOrDefault ["transportPhase", ""];
                 if (_aboard == count _units && { _firstPhase isEqualTo "RIDE" || { !_firstActive } }) then { _riderRides = true; };
-                if (!_riderRides && { _firstActive } && { _firstPhase isNotEqualTo "PICKUP" } && { (time - (_first getOrDefault ["phaseTime", time])) > 5 }) then { _riderMissed = true; };
+                if (!_riderRides && { _firstActive } && { _firstPhase isNotEqualTo "PICKUP" }) then { _riderMissed = true; };
             };
             if (_riderRides) exitWith {
                 _rec set ["transportPhase", "RIDE"];
@@ -632,6 +657,9 @@ private _fnc_boardFallback = {
                 };
                 _finals pushBack [_grp, _rec, format ["missed its ride (%1 of %2 aboard)", _aboard, count _units], true];
             };
+            // a rider already all aboard waits for the first squad rather than
+            // triggering the first squad's departure / pickup-LZ deletion below
+            if (_isRider && { _aboard == count _units }) exitWith {};
             // the first squad aboard waits for riders not aboard yet, AIC_RIDE_JOIN_WAIT s at most
             private _waitRiders = false;
             if (!_isRider && { _aboard == count _units }) then {
@@ -1314,14 +1342,7 @@ private _fnc_objPos = {
         };
         [_cmd, _grp, "RTB", +_homePos, "", true] call AIC_fnc_issueOrder
     };
-    if (!_ok) then {
-        _rec set ["task", "IDLE"];
-        _rec set ["taskPos", []];
-        _rec set ["taskTime", time];
-        _rec set ["objective", ""];
-        // off the march too (automatic combat back): no order did it
-        [_grp, false] call AIC_fnc_setMarch;
-    };
+    if (!_ok) then { [_rec] call AIC_fnc_setIdle; };
     _rec set ["transport", grpNull];
     _rec set ["cargoOutTime", -1];
     _changes = _changes + 1;

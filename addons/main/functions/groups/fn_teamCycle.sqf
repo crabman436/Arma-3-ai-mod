@@ -85,14 +85,29 @@ private _fnc_merge = {
     // the emptied group is no loss (AIC_fnc_groupEvent "Empty")
     _from set ["merged", true];
     [_fromGrp] call AIC_fnc_clearWaypoints;
+    private _marching = _toGrp getVariable ["AIC_marching", false];
+    if (!_marching && {_fromGrp getVariable ["AIC_marching", false]}) then {
+        [_fromGrp, false] call AIC_fnc_setMarch;
+    };
     [_units, "joinSilent", _toGrp] call AIC_fnc_do;
     [_units, "doFollow", (leader _toGrp)] call AIC_fnc_do;
     // the newcomers take the state of the group they join (march or not);
-    // directly too: on a headless client the join lands after setMarch below
-    private _marching = _toGrp getVariable ["AIC_marching", false];
-    {[_x, ["enableAI", "disableAI"] select _marching, "AUTOCOMBAT"] call AIC_fnc_do} forEach _units;
-    _toGrp setVariable ["AIC_marching", !_marching];
-    [_toGrp, _marching] call AIC_fnc_setMarch;
+    // setMarch snapshots pre-march AUTOCOMBAT before disabling it, and on a
+    // headless client joinSilent lands after setMarch so snapshot/disable any
+    // newcomers not yet in units _toGrp
+    if (_marching) then {
+        private _inTo = units _toGrp;
+        _toGrp setVariable ["AIC_marching", false];
+        [_toGrp, true] call AIC_fnc_setMarch;
+        {
+            if (!(_x in _inTo) && {!isPlayer _x}) then {
+                if (isNil {_x getVariable "AIC_marchAutoCombat"}) then {
+                    _x setVariable ["AIC_marchAutoCombat", _x checkAIFeature "AUTOCOMBAT"];
+                };
+                [_x, "disableAI", "AUTOCOMBAT"] call AIC_fnc_do;
+            };
+        } forEach _units;
+    };
     _to set ["initialSize", (_to getOrDefault ["initialSize", 1]) + (_from getOrDefault ["initialSize", count _units])];
     _from set ["teamId", 0];
     // positions again, so the newcomers get one as well

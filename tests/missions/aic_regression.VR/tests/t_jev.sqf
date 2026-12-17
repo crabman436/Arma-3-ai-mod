@@ -70,17 +70,23 @@ private _c = [west, [
 ]] call AIC_T_cmd;
 [west, [0, 0] call AIC_T_at, 8] call AIC_T_squad;
 [west, [40, 0] call AIC_T_at, 8] call AIC_T_squad;
-private _e = [east, [0, 1000] call AIC_T_at, 4] call AIC_T_squad;
+private _e = [east, [0, 1200] call AIC_T_at, 4] call AIC_T_squad;
 sleep 0.5;
-private _obj = [_c, [0, 1000] call AIC_T_at, "TargetTown", 200, 2, "MARKER"] call AIC_fnc_addObjective;
+private _obj = [_c, [0, 1200] call AIC_T_at, "TargetBase", 200, 2, "BASE", true] call AIC_fnc_addObjective;
 _obj set ["owner", east];
-_obj set ["estPower", 4];
+_obj set ["estPower", 16];
 _obj set ["estTime", time];
 private _oid = _obj get "id";
 
 [_c] call AIC_fnc_registerGroups;
 [_c] call AIC_fnc_updateGroups;
 [_c] call AIC_fnc_gatherIntel;
+// deterministic enemy power (16 == ownPower 16, aggression 0.5 -> BALANCED
+// 1.0 before Jev "defensive" pulls it below 0.8 to DEFENSIVE)
+_c set ["knownEnemies", [createHashMapFromArray [
+    ["group", _e], ["pos", [0, 1200] call AIC_T_at], ["err", 0], ["type", "INF"], ["power", 16], ["lastSeen", time]
+]]];
+_c set ["enemyPower", 16];
 [_c] call AIC_fnc_clusterThreats;
 [_c] call AIC_fnc_updateObjectives;
 [_c] call AIC_fnc_scoreObjectives;
@@ -107,7 +113,7 @@ private _advice = _c get "advice";
 
 private _plan = [_c] call AIC_fnc_allocateForces;
 private _atkCount = { (_x get "task") == "ATTACK" } count _plan;
-[_id, _atkCount == 0 && { (_advice getOrDefault ["hold_target", ""]) isNotEqualTo "" },
+[_id, _atkCount == 0 && { (_advice getOrDefault ["hold_target", ""]) isEqualTo "TargetBase" },
     format ["allocateForces holds new attack on attack_now advice (hold_target '%1')", _advice getOrDefault ["hold_target", ""]]] call AIC_T_check;
 
 // next jevAdvisor cycle records what became of the last advice

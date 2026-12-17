@@ -22,6 +22,8 @@
         Called by the module framework.
 */
 
+#include "\z\aic\addons\main\script_component.hpp"
+
 params [["_logic", objNull, [objNull]], ["_units", [], [[]]], ["_activated", true, [true]]];
 
 if (!isServer) exitWith { true };
@@ -58,13 +60,37 @@ _objectiveModules pushBackUnique _logic;
 private _pos = getPosATL _logic;
 {
     if (count _y > 0) then {
-        private _rec = [_y, _pos, _name, _radius, _priority, "MODULE", _isBase, _garrison] call AIC_fnc_addObjective;
-        // the merge rule of AIC_fnc_addObjective: another module on the
-        // same record keeps its garrison unless this one asks for one, and
-        // a base stays a base
-        if (count _rec > 0) then {
-            if (_garrison > 0) then { _rec set ["garrison", _garrison]; };
-            if (_isBase) then { _rec set ["isBase", true]; };
+        private _cmd = _y;
+        private _defRadius = [_cmd, "objectiveRadius"] call AIC_fnc_getSetting;
+        if (_defRadius <= 0) then { _defRadius = [createHashMap, "objectiveRadius"] call AIC_fnc_getSetting; };
+        private _existingHq = [_cmd, AIC_BASE_ID] call AIC_fnc_getObjective;
+        private _hqPos = if (count _existingHq > 0) then {
+            _existingHq getOrDefault ["pos", []]
+        } else {
+            _cmd getOrDefault ["hq", []]
+        };
+        private _hasHq = _hqPos isEqualType [] && { count _hqPos >= 2 } && { (_hqPos select 0) isEqualType 0 } && { (_hqPos select 1) isEqualType 0 };
+        private _effRadius = if (_radius <= 0) then { _defRadius } else { _radius };
+        if (
+            _isBase
+            && { _hasHq }
+            && { (_pos distance2D _hqPos) <= ((_effRadius max (_defRadius min 300)) max 1) }
+        ) then {
+            private _hqObj = [_cmd, _hqPos, "HQ", _radius, _priority, "BASE", true, _garrison] call AIC_fnc_addObjective;
+            if (count _hqObj > 0) then {
+                if (count _existingHq == 0) then { _hqObj set ["owner", _cmd getOrDefault ["side", sideUnknown]]; };
+                if (_name isNotEqualTo "") then { _hqObj set ["name", _name]; };
+            };
+        } else {
+            private _rec = [_cmd, _pos, _name, _radius, _priority, "MODULE", _isBase, _garrison] call AIC_fnc_addObjective;
+            // the merge rule of AIC_fnc_addObjective: another module on the
+            // same record keeps its garrison unless this one asks for one, and
+            // a base stays a base
+            if (count _rec > 0) then {
+                if (_garrison > 0) then { _rec set ["garrison", _garrison]; };
+                if (_isBase) then { _rec set ["isBase", true]; };
+                _rec set ["logic", _logic];
+            };
         };
     };
 } forEach (AIC_ns get "commanders");

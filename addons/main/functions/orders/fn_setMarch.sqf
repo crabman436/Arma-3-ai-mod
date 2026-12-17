@@ -37,7 +37,7 @@ params [
     ["_on", false, [false]]
 ];
 
-if (isNull _group) exitWith {false};
+if (!isServer || {isNull _group}) exitWith {false};
 if ((_group getVariable ["AIC_marching", false]) isEqualTo _on) exitWith {_on};
 _group setVariable ["AIC_marching", _on];
 

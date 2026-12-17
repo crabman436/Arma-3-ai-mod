@@ -135,26 +135,24 @@ private _staleKeys = (keys _groupData) select {!(_x in _newData)};
     private _oldGrp = if (_oldRec isEqualType createHashMap) then {_oldRec getOrDefault ["group", grpNull]} else {grpNull};
     if !(_oldGrp isEqualType grpNull) then {_oldGrp = grpNull};
     if (_oldRec isEqualType createHashMap) then {
-        // invisible helipads of a transport ride: only on TRANSPORT, or on
-        // TRANSPORTED whose transport record is gone or no longer TRANSPORT
+        // invisible helipads of a transport ride or VTOL RTB landing: delete
+        // unless this is a TRANSPORTED rider whose transport is still active
         // (never delete pads shared with an active TRANSPORT or riders)
         private _oldTask = _oldRec getOrDefault ["task", ""];
-        if (_oldTask isEqualTo "TRANSPORT") then {
-            [_oldRec] call AIC_fnc_deleteHelipads;
-        } else {
-            if (_oldTask isEqualTo "TRANSPORTED") then {
-                private _tGrp = _oldRec getOrDefault ["transport", grpNull];
-                private _tRec = if (_tGrp isEqualType grpNull && {!isNull _tGrp}) then {
-                    _groupData getOrDefault [hashValue _tGrp, createHashMap]
-                } else {createHashMap};
-                private _tActive = _tRec isEqualType createHashMap
-                    && {count _tRec > 0}
-                    && {(_tRec getOrDefault ["task", ""]) isEqualTo "TRANSPORT"}
-                    && {!((_tRec getOrDefault ["removed", false]) isEqualTo true)};
-                if (!_tActive) then {
-                    [_oldRec] call AIC_fnc_deleteHelipads;
-                };
+        if (_oldTask isEqualTo "TRANSPORTED") then {
+            private _tGrp = _oldRec getOrDefault ["transport", grpNull];
+            private _tRec = if (_tGrp isEqualType grpNull && {!isNull _tGrp}) then {
+                _groupData getOrDefault [hashValue _tGrp, createHashMap]
+            } else {createHashMap};
+            private _tActive = _tRec isEqualType createHashMap
+                && {count _tRec > 0}
+                && {(_tRec getOrDefault ["task", ""]) isEqualTo "TRANSPORT"}
+                && {!((_tRec getOrDefault ["removed", false]) isEqualTo true)};
+            if (!_tActive) then {
+                [_oldRec] call AIC_fnc_deleteHelipads;
             };
+        } else {
+            [_oldRec] call AIC_fnc_deleteHelipads;
         };
     };
     if (!isNull _oldGrp) then {

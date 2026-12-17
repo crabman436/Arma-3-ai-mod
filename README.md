@@ -164,12 +164,13 @@ All mod-wide state lives in one global HashMap, `AIC_ns`, created by
 | `"jev"` | HashMap | the Jev client state (extension availability, pending requests) |
 
 Further keys are per-class and runtime caches that functions fill lazily
-(`"vehicleTypeClasses"`, `"turretWeaponsClasses"`, `"armamentClasses"`,
-`"antiAirClasses"`, `"supplyRolesClasses"`, `"aaLauncherClasses"`,
-`"mgClasses"`, `"airfields"` / `"airfieldsRead"`, `"runways"`, `"staticClasses"`,
-`"cmds"`, `"hcIntel"`, `"hcStats"`, `"hcRejected"`, `"hcOwnersCache"`,
-`"hcKnownCache"`, `"rideCounter"`, `"ropeOriginCache"`, `"profile"`);
-`CONTRACT.md` lists their owners.
+(`"vehicleTypeClasses"`, `"turretPathsClasses"`, `"realWeaponClasses"`,
+`"turretWeaponsClasses"`, `"weaponArmamentClasses"`, `"armamentClasses"`,
+`"weaponAntiAirClasses"`, `"antiAirClasses"`, `"supplyRolesClasses"`,
+`"aaLauncherClasses"`, `"mgClasses"`, `"airfields"` / `"airfieldsRead"`,
+`"runways"`, `"staticClasses"`, `"cmds"`, `"hcIntel"`, `"hcStats"`,
+`"hcRejected"`, `"hcOwnersCache"`, `"hcKnownCache"`, `"rideCounter"`,
+`"ropeOriginCache"`, `"profile"`); `CONTRACT.md` lists their owners.
 
 Read it with the accessor functions (`AIC_fnc_getCommander`, ...) or with
 `AIC_ns getOrDefault [key, default]`. Type `AIC_ns` in the debug console to
@@ -446,11 +447,13 @@ one by one. They gather in an **assembly area** about 750 m out, on the side
 the first group comes from. Each group goes to its own lane there, with vehicles behind the infantry,
 and transports drop their troops there. The assault starts when 70 % of its
 power has arrived, three minutes after the first group got there, after eight
-minutes in any case, or at once if a waiting group comes under fire. When the
-side has artillery, the guns shell the objective once half the force is at
-the assembly area, and the assault waits 90 s for that fire before it goes in
-(not when it is under fire or the staff says attack now). An assault that has
-waited 30 minutes since it was planned goes anyway, unless its groups are
+minutes in any case, or when a waiting group comes under fire and either at
+least half the force is in place or the fire has lasted three minutes
+(`AIC_ASSAULT_WAIT` = 180 s). When the side has artillery, the guns shell the
+objective once half the force is at the assembly area, and the assault waits 90 s
+for that fire before it goes in (not when it is under fire or the staff says
+attack now). An assault that has waited 30 minutes since it was planned goes
+anyway, unless its groups are
 still making their way there (then the 30 minutes count from the first
 arrival); after an hour it goes in any case, with whoever is there. An
 assault that goes straight in (no assembly area found) runs the same clocks
@@ -1350,35 +1353,48 @@ mod.cpp
 3. The finished mod folder `@aic` (from `.hemttout/release`) contains
    `addons/aic_main.pbo`, the key, and `mod.cpp`.
 
-### Regression tests in Arma
+### Regression tests and static checks
 
-`tests/run-arma-tests.sh` (Git Bash on Windows) builds the mod, starts a
-local dedicated server (`arma3server_x64.exe -autoInit`) for each test mission
-and reports from the RPT:
+Static checks (`python3 tests/lint-sqf.py`, also run in CI via
+`.github/workflows/sqf-and-hemtt.yml`) validate balanced delimiters/quotes,
+1:1 `CfgFunctions.hpp` registration, `private` scoping, headers, `AIC_fnc_do`
+command whitelist entries, `AIC_fnc_*` references, `AIC_fnc_getSetting` keys,
+`CfgRemoteExec` targets, `#include` prefixes, mission `initServer.sqf` wiring,
+and `bash -n tests/run-arma-tests.sh`.
 
-- `tests/missions/aic_regression.VR`: the real functions for the fixed tracker
-  findings (F02, F07, F08, F10, F11, F13), a parachute jump from a plane in
-  flight, the replan-on-contact loop timing, then two live commanders fighting
-  for `SOAK` seconds.
-- `tests/missions/aic_scenarios.Stratis`: an airfield base and a village dig
-  in (placement rules, manning, service point, reuse by the next owner), and a
-  whole paradrop ride (the plane at the airfield, boarding, the jump, landing
-  and the plane's turnaround), driven with 20 s cycles.
-- `tests/missions/aic_airlift.Tanoa` (not in the default run): three squads
-  flown by one Blackfish from Tanoa's main airport to the farthest airfield,
-  delivered there with their orders, and the plane turned around.
-- The VR mission also covers garrison pathfinding, unit caching and a whole
-  assault from plan to capture; the Stratis mission a helicopter ride from
-  pickup to the helicopter's refuelling at its base.
+`tests/run-arma-tests.sh` (Git Bash on Windows) runs `hemtt check` and
+`hemtt build`, starts a local dedicated server (`arma3server_x64.exe -autoInit`)
+for each mission in `MISSIONS` (default: `aic_regression.VR`,
+`aic_scenarios.Stratis`, `aic_city.Altis`, and `aic_airlift.Tanoa`), and reports
+from the RPT:
+
+- `tests/missions/aic_regression.VR`: function and regression checks covering
+  F02–F13 (`t_f02_park`, `t_f03_f04_surplus`, `t_f05_direct_go`,
+  `t_f06_hq_capture`, `t_f07_antiair`, `t_f08_power`, `t_f09_cas_rearm` incl.
+  `R01`, `t_f10_march`, `t_f11_split`, `t_f12_supply_abort`, `t_f13_markers`),
+  Jev client/advisor (`t_jev`), `t_paradrop`, `t_replan`, `t_hc`, `t_path`,
+  `t_cache`, `t_assault`, `t_posts`, `t_recover`, `t_lz`, `t_support`,
+  `t_i05_loadout` (per-vehicle loadout/AA cache invalidation and refresh), and
+  a two-commander `t_soak` for `SOAK` seconds.
+- `tests/missions/aic_scenarios.Stratis`: airfield/village fortifications
+  (`t_fortify`), full paradrop sortie (`t_para_flow`), helicopter rides and
+  refuelling (`t_heli_ride`, `t_heli_twice`, `t_heli_riders`), and helicopter
+  insertions (`t_ropes`, `t_fastrope`, `t_hot_lz`), driven with 20 s cycles.
+- `tests/missions/aic_city.Altis`: large-town and airfield layered garrisons
+  (`t_city`, `t_airfield`).
+- `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
+  Tanoa's main airport to the farthest airfield, delivered with their orders,
+  and the plane turned around (`t_airlift`).
 - `tests/missions/aic_stress.Altis` (load test, not in the default run): two
   armies of `GROUPS_PER_SIDE` groups each (default 80), server FPS without
   and with the commanders for `SOAK` seconds, the commanders' per-step cost,
   and one cycle per side measured unscheduled.
 
 `HC=N` also starts N headless clients on the same PC (every mission has three
-slots), and `ONLY=<text>` runs only the test files whose name contains it. The VR mission then checks that a squad is handed over, that commands,
-events and intel cross between the machines, and the stress test reports how
-many groups run on the headless clients and their FPS.
+slots), and `ONLY=<text>` runs only the test files whose name contains it. The
+VR mission then checks that a squad is handed over, that commands, events and
+intel cross between the machines, and the stress test reports how many groups
+run on the headless clients and their FPS.
 
 ```bash
 ARMA="/d/SteamLibrary/steamapps/common/Arma 3" SOAK=240 tests/run-arma-tests.sh
@@ -1391,12 +1407,15 @@ To see where a commander's time goes in your own mission, set
 `AIC_ns set ["profile", true]`: every cycle logs its slowest steps, and the
 commander key `"profile"` sums each step's calls, total and worst time.
 
-It copies each mission (plus `tests/missions/common/harness.sqf`) to
+It copies each mission (plus `tests/missions/common/*.sqf`) to
 `<ARMA>/MPMissions/` and keeps the staged mod, server profiles and RPTs in
 `.hemttout/arma-test`. It refuses to start while another dedicated server
 runs and stops only the server it started. Checks that need DLC data or an
-airfield the map lacks report SKIP. Exit code 0 means every check passed and
-no RPT has a script error.
+airfield the map lacks report `SKIP`. Exit code `0` means `DONE` was logged,
+every executed check passed (`SKIP`s allowed), `ONLY=` (if set) matched at
+least one test across the selected missions, every headless client (if `HC > 0`)
+wrote an RPT, and no server or headless-client RPT has a script error (`1` on
+test/RPT/match failures; `2` on preflight or missing server RPT).
 
 ### Arma 3 Tools: Addon Builder
 
@@ -1429,25 +1448,25 @@ spawns `AIC_fnc_commanderLoop`. The loop calls `AIC_fnc_commanderCycle` every
 | # | Step | Function(s) | Result |
 |---|---|---|---|
 | 1 | Register | `registerGroups` | Picks up new AI groups and drops dead or excluded ones |
-| 2 | Assess own forces | `updateGroups` (`classifyGroup`, `groupPower`) | Strength and power per group, plus `ownPower` |
-| 3 | Gather intel | `gatherIntel` | Enemy contacts from what friendly leaders know, plus `enemyPower` |
+| 1a | Headless offload | `hcBalance` | Moves eligible ground groups to the headless client with fewest units (if `useHeadlessClients`) |
+| 2 | Assess own forces | `updateGroups` (`classifyGroup`, `groupPower`) | Strength, morale and power per group, plus `ownPower` |
+| 2a | Due orders | `drainOrders` | Issues previously queued orders whose delay expired during the sleep |
+| 3 | Gather intel | `gatherIntel` | Enemy contacts from what friendly leaders (and HC reports) know, plus `enemyPower` |
 | 4 | Cluster | `clusterThreats` | Threat clusters within 500 m, sorted by power |
 | 5 | Objectives | `updateObjectives` | Owner of each objective from units in its radius |
 | 6 | Advice | `jevAdvisor` (`jevState`, `jevAsk`, `jevAnswers`) | Last cycle's Jev answers become `advice` and the next batch of questions goes out (if `jevEnabled` and the extension is available), so the stance, the scores and the plan all act on the same batch |
-| 7 | Stance | `determineStance` | Power ratio × aggression gives OFFENSIVE, BALANCED or DEFENSIVE |
-| 8 | Score | `scoreObjectives` | Priority, enemy ownership, distance and local threat |
-| 9 | Plan + orders | `garrisonCycle` (homes only), `allocateForces`, then `queueOrder` per assignment and `drainOrders` | Assignments (ATTACK, DEFEND, PATROL, RETREAT, RECON, ...) wait their order delay in the queue (`orderDelay`; retreats, forced orders and a group's own home go out at once), then `issueOrder` turns them into waypoints through the `order*` functions; infantry entries go first so squads can still claim the vehicles next to them as rides. `drainOrders` also runs right after step 2, for orders that fell due during the sleep |
-| 10 | Garrisons | `garrisonCycle` (`garrisonStatus`, `canLeaveGarrison`) | Homes for groups and garrison refills from bases and surplus towns (if `manageGarrisons`) |
-| 11 | Transport | `transportCycle` (`findTransport`, `orderTransport`) | Rides are followed through pickup, flight and drop; dismounted cargo gets its final order, and empty transports return home |
-| 12 | Supply | `supplyCycle` (`supplyRoles`) | Repair, fuel and ammo trucks are sent to vehicles that need them (if `useSupplyTrucks`) |
-| 13 | Follow-up | `monitorOrders` | Finished tasks go back to IDLE, stuck groups get their orders again, garrisons move into buildings |
-| 14 | Assaults | `assaultCycle` | Staged assaults start once enough of the force has gathered, push their overwatch in or are called off |
-| 15 | Squads | `teamCycle`, `spreadCycle` | Teams of one squad and remnants merge again, bunched-up infantry is spread out (if `dynamicSquads` / `spreadGroups`) |
-| 16 | Cleanup | `cleanupCycle` | Old bodies and wrecks of the side, queued by the Killed handlers, are deleted (if `manageCleanup`) |
-| 17 | Parking | `dynSimCycle` (`setGroupSim`) | Settled groups are parked with dynamic simulation, and needed or threatened ones are woken (if `manageDynSim`) |
-| 18 | Support | `supportCycle` (`fireMission`, `tasksAir`) | Artillery on the strongest in-range threat and CAS from an idle armed aircraft, each with a cooldown |
-| 19 | Rearm | `rearmCycle` (`heldAirfield`) | Planes out of ammunition or fuel land at a held airfield, are restocked and go back to IDLE |
-| 20 | Present | `updateDebugMarkers`, `report` | Debug map markers (group labels show the task, strength, role QRF / SBF / RES and morale or BROKEN) and throttled side-chat reports |
+| 6a | Stance | `determineStance` | Power ratio × aggression (plus Jev `posture` bias) gives OFFENSIVE, BALANCED or DEFENSIVE |
+| 7 | Score | `scoreObjectives` | Priority, enemy ownership, distance and local threat |
+| 8 | Plan + orders | `garrisonCycle` (homes only), `allocateForces`, `queueOrder`, `drainOrders` | Assigns homes first, plans assignments (ATTACK, DEFEND, PATROL, RETREAT, RECON, ...), queues delayed orders (`orderDelay`, infantry first), and issues due orders through `issueOrder` |
+| 9 | Garrisons & logistics | `garrisonCycle`, `transportCycle`, `recoverCycle`, `airliftCycle`, `supplyCycle`, `fortifyCycle` | Garrison refills and stand-to; vehicle/helicopter transport rides; broken-group rally/recovery/refills; inter-airfield plane airlifts; repair/fuel/ammo supply trucks; and objective fortifications/service points |
+| 10 | Follow-up | `monitorOrders` (`setIdle`), `assaultCycle` | Finished tasks reset to IDLE (`AIC_fnc_setIdle`), stuck groups re-issued, garrisons placed, and staged assaults started/escalated/called off |
+| 10a | Squads | `teamCycle`, `spreadCycle` | Teams of one squad and remnants merge again, bunched-up infantry spreads out (if `dynamicSquads` / `spreadGroups`) |
+| 10b | Cleanup | `cleanupCycle` | Old bodies and wrecks of the side, queued by the Killed handlers, are deleted (if `manageCleanup`) |
+| 11 | Parking | `dynSimCycle` (`setGroupSim`) | Settled groups are parked with dynamic simulation, and needed or threatened ones are woken (if `manageDynSim`) |
+| 11a | Unit caching | `cacheCycle` (`cacheGroup`, `uncacheGroup`) | Far idle/garrisoned infantry squads are stored as data and restored when players or enemies approach (if `cacheDistance` > 0) |
+| 12 | Support | `supportCycle` (`fireMission`, `tasksAir`, `hasCombatAmmo`) | Smoke screens, night illumination, preparatory fire, HE artillery and CAS from idle armed aircraft with combat ammo |
+| 12a | Rearm | `rearmCycle` (`heldAirfield`, `hasCombatAmmo`, `setIdle`) | Planes out of combat ammo, low on fuel or damaged land at a held airfield, are restocked and return to IDLE |
+| 13 | Present | `updateDebugMarkers`, `report` | Debug map markers (group labels show the task, strength, role QRF / SBF / RES and morale or BROKEN) and throttled side-chat reports |
 
 Subsystems are split by folder, and each one owns the commander keys listed in
 `CONTRACT.md`:
@@ -1477,12 +1496,13 @@ cluster inside `inRangeOfArtillery`. `fireMission` then picks the best HE-like
 magazine from `getArtilleryAmmo` (no smoke, illumination, mines or guided
 rounds), refuses the mission if any friendly unit is within 150 m, and calls
 `doArtilleryFire`. For air, the commander picks the nearest armed HELI or PLANE
-group that is idle, or is back on its loiter waypoint, and has enough fuel.
-`tasksAir` reveals the known enemies at the target to it and gives it a SAD
-waypoint followed by a LOITER waypoint near HQ.
+group that is idle, or is back on its loiter waypoint, has combat ammunition and
+enough fuel. `tasksAir` reveals the known enemies at the target to it and gives
+it a SAD waypoint followed by a LOITER waypoint near HQ.
 
 Reports go out through `AIC_fnc_sideMessage`, which sends
 `[[side, "HQ"], text] remoteExec ["sideChat", side]`, so
 only players on that side see them. Debug markers are created on the server with
-`createMarker`. Their properties are set with the local setters and broadcast
-once by a final global setter. All markers are deleted and redrawn every cycle.
+`createMarker`, reused in place across cycles (`aic_dbg_<side>_<n>` with local
+setters and one final global setter), and excess markers are deleted when the
+count shrinks.

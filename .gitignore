@@ -1,2 +1,4 @@
 .hemttout/
 releases/
+__pycache__/
+*.pyc

@@ -42,6 +42,7 @@ class CfgFunctions
             class vehicleWeapons {};
             class vehicleArmament {};
             class isAntiAir {};
+            class hasCombatAmmo {};
         };
 
         class intel
@@ -103,6 +104,7 @@ class CfgFunctions
             class queueOrder {};
             class drainOrders {};
             class queuedGroups {};
+            class setIdle {};
         };
 
         class support

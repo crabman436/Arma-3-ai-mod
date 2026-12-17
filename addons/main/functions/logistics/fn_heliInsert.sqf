@@ -239,8 +239,10 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
         [_veh, "flyInHeight", [[100, AIC_HOT_LOW_HEIGHT] select _aware, false]] call AIC_fnc_do;
         _forced = false;
         _height = _aware;
-        private _drop = _cRec getOrDefault ["dropPos", getPosATL _veh];
-        private _from = _cRec getOrDefault ["pickupPos", getPosATL _veh];
+        private _drop = _tRec getOrDefault ["dropPos", []];
+        if !(_drop isEqualType [] && { count _drop >= 2 }) then { _drop = _cRec getOrDefault ["dropPos", getPosATL _veh]; };
+        private _from = _tRec getOrDefault ["pickupPos", []];
+        if !(_from isEqualType [] && { count _from >= 2 }) then { _from = _cRec getOrDefault ["pickupPos", getPosATL _veh]; };
         private _threat = [_cmd, _drop, 2000] call AIC_fnc_nearestThreat;
         private _dir = if (_threat isEqualTo []) then { _drop getDir _from } else { _threat getDir _drop };
         private _p = (getPosATL _veh) getPos [AIC_EGRESS_DIST, _dir];

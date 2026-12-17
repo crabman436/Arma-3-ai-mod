@@ -28,9 +28,10 @@
         task is "IDLE", or "SUPPORT" and it has reached its loiter waypoint
         (or the sortie is older than 600 s), it can move, has fuel > 25 %
         and real weapons (not only countermeasures); a plane done with its
-        sortie and due for its turnaround (fuel below AIC_PLANE_RTB_FUEL or
-        damage above 0.3) is left to AIC_fnc_rearmCycle while a held
-        airfield can take it. With "useTransport" on,
+        sortie and due for its turnaround (no combat ammo, fuel below
+        AIC_PLANE_RTB_FUEL or damage above 0.3) is left to
+        AIC_fnc_rearmCycle while a held airfield can take it. With
+        "useTransport" on,
         helicopters armed only with machine guns (AIC_fnc_vehicleArmament
         < 2, i.e. door gunners) are left to the transport system. Clusters
         already being struck by another air group (within 300 m) are skipped.
@@ -495,6 +496,9 @@ if (_useAir && {_flyWeather}) then {
         private _veh = objectParent leader _grp;
         if (isNull _veh || { !alive _veh } || { !canMove _veh } || { fuel _veh < 0.25 }) then { continue };
         if (!_heliWeather && { _veh isKindOf "Helicopter" }) then { continue };
+        // armed? every turret incl. driver/pilot turret [-1]
+        private _armed = ([_veh, false] call AIC_fnc_vehicleWeapons) isNotEqualTo [];
+        private _hasAmmo = _armed && { [_veh] call AIC_fnc_hasCombatAmmo };
         // a plane due for its turnaround is kept for AIC_fnc_rearmCycle (runs
         // after this; same tests) while a held airfield can take it and it is
         // not waiting on a rearmGaveUp cooldown: a new sortie would reset its
@@ -503,12 +507,10 @@ if (_useAir && {_flyWeather}) then {
         private _rearmRetryReady = !(_rearmGaveUp isEqualType 0) || { (_now - _rearmGaveUp) >= AIC_REARM_RETRY };
         if (_free && { _veh isKindOf "Plane" }
             && { _rearmRetryReady }
-            && { (fuel _veh) < AIC_PLANE_RTB_FUEL || { (damage _veh) > 0.3 } }
+            && { !_hasAmmo || { (fuel _veh) < AIC_PLANE_RTB_FUEL } || { (damage _veh) > 0.3 } }
             && { ([_cmd, getPosATL _veh] call AIC_fnc_heldAirfield) isNotEqualTo [] }) then { continue };
 
-        // armed? every turret incl. driver/pilot turret [-1]
-        private _armed = ([_veh, false] call AIC_fnc_vehicleWeapons) isNotEqualTo [];
-        if (!_armed || { !someAmmo _veh }) then { continue };
+        if (!_hasAmmo) then { continue };
         if (_keepTransports && { _veh isKindOf "Helicopter" } && { ([_veh] call AIC_fnc_vehicleArmament) < 2 }) then { continue };
 
         _available pushBack [_grp, _veh, [6000, 15000] select (_veh isKindOf "Plane"), _veh isKindOf "Plane", _onSortie];
