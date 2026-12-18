@@ -108,10 +108,20 @@ if (_observers isNotEqualTo []) then {
         private _isRecon = _ownKey in _reconJobs;
         private _reconKeys = 0;
         private _reconStart = -1;
+        private _reconObjPos = [];
+        private _reconObjRange = 0;
         if (_isRecon) then {
             private _job = _reconJobs get _ownKey;
+            private _reconObj = _job select 0;
             _reconKeys = _job select 1;
             _reconStart = _job select 2;
+            private _rPos = _reconObj getOrDefault ["pos", []];
+            if (_rPos isEqualType [] && { count _rPos >= 2 } && { (_rPos select 0) isEqualType 0 } && { (_rPos select 1) isEqualType 0 }) then {
+                _reconObjPos = _rPos;
+                private _rRad = _reconObj getOrDefault ["radius", 300];
+                if !(_rRad isEqualType 0) then { _rRad = 300; };
+                _reconObjRange = _rRad + AIC_RECON_CONFIRM_RANGE;
+            };
         };
         private _local = local _ownLeader;
         // remote rows carry the last-seen time as a 7th element
@@ -129,10 +139,33 @@ if (_observers isNotEqualTo []) then {
             && { (_side getFriend _rSide) < AIC_HOSTILE_FRIEND }
         };
         if (_local && { count _rows > AIC_HC_ROWS }) then {
-            private _byDist = [];
-            { _byDist pushBack [(_x select 0) distance2D _ownLeader, _forEachIndex]; } forEach _rows;
-            _byDist sort true;
-            _rows = (_byDist select [0, AIC_HC_ROWS]) apply { _rows select (_x select 1) };
+            if (_isRecon && { _reconObjPos isNotEqualTo [] }) then {
+                // keep targets near the scout's objective ahead of closer distractors
+                private _objIdx = [];
+                private _otherIdx = [];
+                {
+                    private _tPos = _x select 0;
+                    private _entry = [_tPos distance2D _ownLeader, _forEachIndex];
+                    if ((_tPos distance2D _reconObjPos) <= _reconObjRange) then {
+                        _objIdx pushBack _entry;
+                    } else {
+                        _otherIdx pushBack _entry;
+                    };
+                } forEach _rows;
+                _objIdx sort true;
+                private _keep = _objIdx select [0, AIC_HC_ROWS];
+                private _rem = AIC_HC_ROWS - count _keep;
+                if (_rem > 0 && { _otherIdx isNotEqualTo [] }) then {
+                    _otherIdx sort true;
+                    _keep append (_otherIdx select [0, _rem]);
+                };
+                _rows = _keep apply { _rows select (_x select 1) };
+            } else {
+                private _byDist = [];
+                { _byDist pushBack [(_x select 0) distance2D _ownLeader, _forEachIndex]; } forEach _rows;
+                _byDist sort true;
+                _rows = (_byDist select [0, AIC_HC_ROWS]) apply { _rows select (_x select 1) };
+            };
         };
         {
             _x params ["_tPos", "", "", "", "_obj", "_err", ["_rSeen", -1]];
@@ -267,6 +300,7 @@ private _enemyPower = 0;
 
 _cmd set ["knownEnemies", _contacts];
 _cmd set ["enemyPower", _enemyPower];
+_cmd set ["threatGridTime", -1];
 
 if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
     ["gatherIntel: %1 knows %2 enemy groups (power %3, %4 fresh)", [_side, count _contacts, _enemyPower, count _seen]] call AIC_fnc_log;

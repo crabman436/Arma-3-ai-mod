@@ -51,15 +51,16 @@ private _rings = [0, 15, 30, 45, 60, 80, 100, 125, 150, 180] select { _x <= _rad
         if !([_p, AIC_ROPE_MAX] call _fnc_clear) then { continue };
         if !([_p getPos [1.5, 0], AIC_ROPE_MAX] call _fnc_clear) then { continue };
         if !([_p getPos [1.5, 180], AIC_ROPE_MAX] call _fnc_clear) then { continue };
-        // where the rotor turns: nothing higher than AIC_ROPE_CLEAR (4 cardinal checks)
+        // where the rotor turns: nothing higher than AIC_ROPE_CLEAR
+        // (cardinal angles first so common hits exit before diagonal rays)
         private _rotorOk = true;
-        for "_a" from 0 to 270 step 90 do {
-            private _q = _p getPos [AIC_ROPE_ROTOR, _a];
+        {
+            private _q = _p getPos [AIC_ROPE_ROTOR, _x];
             private _g = AGLToASL [_q select 0, _q select 1, 0];
             if ((lineIntersectsSurfaces [_g vectorAdd [0, 0, AIC_ROPE_MAX + 20], _g vectorAdd [0, 0, AIC_ROPE_CLEAR], objNull, objNull, true, 1, "GEOM", "FIRE"]) isNotEqualTo []) exitWith {
                 _rotorOk = false;
             };
-        };
+        } forEach [0, 90, 180, 270, 45, 135, 225, 315];
         if (!_rotorOk) then { continue };
         _found = _p;
     };

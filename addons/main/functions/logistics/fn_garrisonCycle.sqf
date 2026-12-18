@@ -161,8 +161,7 @@ private _objById = createHashMap;
 // owned objectives and bases a group may call home ("BASE_HQ" only while held)
 private _homes = _objectives select { (_x getOrDefault ["owner", sideUnknown]) isEqualTo _side };
 if (_homes isEqualTo []) exitWith {
-    [_cmd] call AIC_fnc_garrisonStatus;
-    _cmd set ["garrisonsTime", time];
+    if (!_homesOnly) then { [_cmd] call AIC_fnc_garrisonStatus; _cmd set ["garrisonsTime", time]; };
     0
 };
 private _homeIds = _homes apply { _x get "id" };

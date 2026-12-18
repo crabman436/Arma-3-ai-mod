@@ -82,7 +82,8 @@ private _fnc_landPlane = {
         private _cfg = configFile >> "CfgWorlds" >> worldName;
         private _sec = _cfg >> "SecondaryAirports";
         if (_fId > 0 && { isClass _sec } && { (_fId - 1) < count _sec }) then {
-            _cfg = _sec select (_fId - 1);
+            private _sub = _sec select (_fId - 1);
+            if (isClass _sub) then { _cfg = _sub; };
         };
         private _ils = getArray (_cfg >> "ilsPosition");
         private _dir = getArray (_cfg >> "ilsDirection");
@@ -102,9 +103,13 @@ private _fnc_landPlane = {
         if (_spot isEqualTo []) then { _spot = [_fPos, 0, 300, 40, 0, 0.15, 0, [], [_fPos, _fPos]] call BIS_fnc_findSafePos; };
         private _pad = createVehicle ["Land_HelipadEmpty_F", [_spot select 0, _spot select 1, 0], [], 0, "CAN_COLLIDE"];
         _rec set ["pickupLz", _pad];
-        if !(_plane landAt [_pad, "LAND"]) then { _plane landAt _fId; };
+        if (local _plane) then {
+            if !(_plane landAt [_pad, "LAND"]) then { _plane landAt _fId; };
+        } else {
+            [_plane, "landAt", [_pad, "LAND"]] call AIC_fnc_do;
+        };
     } else {
-        _plane landAt _fId;
+        [_plane, "landAt", _fId] call AIC_fnc_do;
     };
 };
 
@@ -179,6 +184,7 @@ private _fnc_landPlane = {
             // back to the combat posture the landing took away; a VTOL's
             // landing pad (transport record "pickupLz") is not needed now
             [_rec] call AIC_fnc_deleteHelipads;
+            [_plane, "land", "NONE"] call AIC_fnc_do;
             [_grp, "setBehaviour", "AWARE"] call AIC_fnc_do;
             [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
             [_rec] call AIC_fnc_setIdle;
@@ -189,10 +195,12 @@ private _fnc_landPlane = {
             if ((time - (_rec getOrDefault ["taskTime", time])) > AIC_REARM_TIMEOUT) then {
                 [_rec] call AIC_fnc_deleteHelipads;
                 [_plane, "land", "NONE"] call AIC_fnc_do;
+                [_grp] call AIC_fnc_clearWaypoints;
                 [_grp, "setBehaviour", "AWARE"] call AIC_fnc_do;
                 [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
                 [_rec] call AIC_fnc_setIdle;
                 _rec set ["rearmGaveUp", time];
+                _changes = _changes + 1;
                 ["%1: %2 (%3) never made it down at airfield %4, carries on as it is", [_side, groupId _grp, typeOf _plane, _field]] call AIC_fnc_log;
             };
         };

@@ -116,7 +116,7 @@ private _registered = [];
 
     // a headless client's group (also one put there by the mission): its
     // client forwards events and reports intel for it (AIC_fnc_hcLoop)
-    if (!local _grp && {(_grp getVariable ["AIC_hc", []]) isEqualTo []}) then {
+    if (!local _grp && {(_grp getVariable ["AIC_hc", []]) isNotEqualTo [_key, side _grp]}) then {
         _grp setVariable ["AIC_hc", [_key, side _grp], true];
     };
 
@@ -137,7 +137,9 @@ private _staleKeys = (keys _groupData) select {!(_x in _newData)};
     if (_oldRec isEqualType createHashMap) then {
         // invisible helipads of a transport ride or VTOL RTB landing: delete
         // unless this is a TRANSPORTED rider whose transport is still active
-        // (never delete pads shared with an active TRANSPORT or riders)
+        // (pads live on the transport record; a dropped TRANSPORT deletes them
+        // immediately so they are never leaked, and transportCycle aborts any
+        // remaining TRANSPORTED riders)
         private _oldTask = _oldRec getOrDefault ["task", ""];
         if (_oldTask isEqualTo "TRANSPORTED") then {
             private _tGrp = _oldRec getOrDefault ["transport", grpNull];

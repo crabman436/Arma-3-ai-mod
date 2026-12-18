@@ -114,7 +114,7 @@ if (_kind isEqualTo "UnitKilled") exitWith {
         _rec set ["leaderLostTime", time];
         // an attack that lost its leader is looked at again at once
         if ((_rec getOrDefault ["task", ""]) in ["ATTACK", "REINFORCE"] && { ["replanOnContact"] call _fnc_flag }) then {
-            [_cmd, format ["leader of %1 killed on %2", groupId _group, _rec getOrDefault ["task", ""]]] call AIC_fnc_requestReplan;
+            [_cmd, format ["leader of %1 killed on %2", [groupId _group, _key] select (isNull _group), _rec getOrDefault ["task", ""]]] call AIC_fnc_requestReplan;
         };
     };
     // (a scout hit on the job: "lastHit" ends it in AIC_fnc_monitorOrders)

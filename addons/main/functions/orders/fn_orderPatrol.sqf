@@ -97,9 +97,13 @@ private _turn = selectRandom [1, -1];
 private _coverCache = createHashMap;
 if (_type == "INF") then {
     if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
-    _coverCache = AIC_ns getOrDefault ["patrolCover", createHashMap];
-    if !(_coverCache isEqualType createHashMap) then { _coverCache = createHashMap; };
-    if !("patrolCover" in AIC_ns) then { AIC_ns set ["patrolCover", _coverCache]; };
+    private _rawCache = AIC_ns get "patrolCover";
+    if (isNil "_rawCache" || { !(_rawCache isEqualType createHashMap) }) then {
+        _coverCache = createHashMap;
+        AIC_ns set ["patrolCover", _coverCache];
+    } else {
+        _coverCache = _rawCache;
+    };
 };
 for "_i" from 0 to (_wanted - 1) do {
     private _p = _center getPos [_radius * (0.85 + random 0.3), _start + _turn * _i * 360 / _wanted];
@@ -113,8 +117,10 @@ for "_i" from 0 to (_wanted - 1) do {
         } else {
             if ((_i mod 2) == 0) then {
                 private _cover = [_p, 60, "forest + trees + 0.5*houses - meadow - 10*sea", 0] call AIC_fnc_bestPlace;
-                _coverCache set [_cKey, _cover];
-                if (_cover isNotEqualTo [] && {!surfaceIsWater _cover}) then { _p = _cover; };
+                if (_cover isNotEqualTo [] && {!surfaceIsWater _cover}) then {
+                    _coverCache set [_cKey, _cover];
+                    _p = _cover;
+                };
             } else {
                 private _near = nearestTerrainObjects [_p, ["TREE", "SMALL TREE", "HOUSE", "BUILDING"], 50, true, true];
                 if (_near isNotEqualTo []) then {

@@ -56,7 +56,11 @@ if (!(_hq isEqualType []) || {count _hq < 2}) then {_hq = [0, 0, 0]};
 
 private _threats = _cmd getOrDefault ["threats", []];
 if !(_threats isEqualType []) then {_threats = []};
-_threats = _threats select {_x isEqualType createHashMap && {count (_x getOrDefault ["pos", []]) >= 2}};
+_threats = _threats select {
+    _x isEqualType createHashMap
+    && {(_x getOrDefault ["pos", []]) isEqualType []}
+    && {count (_x getOrDefault ["pos", []]) >= 2}
+};
 
 private _ownPower = _cmd getOrDefault ["ownPower", 0];
 if !(_ownPower isEqualType 0) then {_ownPower = 0};
@@ -86,7 +90,7 @@ if (_mainRec isEqualType createHashMap && {count _mainRec > 0}) then {
     _mainBonus = 1 + _weight * ((_conf max 0) min 1);
 };
 
-private _threatSig = _threats apply { [_x get "pos", _x getOrDefault ["power", 0]] };
+private _threatSig = _threats apply { [+(_x get "pos"), _x getOrDefault ["power", 0]] };
 private _threatCache = createHashMap;
 
 {

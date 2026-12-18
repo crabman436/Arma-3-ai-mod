@@ -562,13 +562,26 @@ private _started = 0;
         } forEach _attacking;
         {
             ([_x] call _fnc_regroupDest) params ["_dPos", "_dId"];
-            private _airborneLift = false;
+            private _airborneRide = false;
             if ("airlift" in _x) then {
                 private _lift = (_cmd getOrDefault ["airlifts", createHashMap]) getOrDefault [_x get "airlift", createHashMap];
-                _airborneLift = _lift isEqualType createHashMap && {(_lift getOrDefault ["phase", "LOAD"]) isNotEqualTo "LOAD"};
+                _airborneRide = _lift isEqualType createHashMap && {(_lift getOrDefault ["phase", "LOAD"]) isNotEqualTo "LOAD"};
+            } else {
+                if ((_x getOrDefault ["transportPhase", ""]) isEqualTo "RIDE") then {
+                    private _tVeh = _x getOrDefault ["transportVeh", objNull];
+                    if (!(_tVeh isEqualType objNull) || {isNull _tVeh}) then {
+                        private _tGrp = _x getOrDefault ["transport", grpNull];
+                        if (_tGrp isEqualType grpNull && {!isNull _tGrp}) then {
+                            private _tRec = _groupData getOrDefault [hashValue _tGrp, createHashMap];
+                            _tVeh = _tRec getOrDefault ["transportVeh", objNull];
+                        };
+                    };
+                    _airborneRide = _tVeh isEqualType objNull && {!isNull _tVeh} && {alive _tVeh}
+                        && {_tVeh isKindOf "Air"} && {!([_tVeh] call AIC_fnc_isLanded)};
+                };
             };
-            if (_airborneLift) then {
-                // already aloft on an airlift: let airliftCycle put them down, then DEFEND home
+            if (_airborneRide) then {
+                // already aloft on an airlift or air transport: let airliftCycle/transportCycle put them down, then DEFEND home
                 _x set ["taskPos", +_dPos];
                 _x set ["objective", _dId];
                 private _final = _x getOrDefault ["final", createHashMap];
@@ -761,7 +774,8 @@ private _started = 0;
         // an assault planned straight in GO (AIC_fnc_assaultFor found no
         // assembly spot) gets its roles on its first cycle, and its groups
         // the orders that go with them
-        if (_hasInf && {!("roles" in _assault)} && {!("rolesTried" in _assault)}) then {
+        if (_hasInf && {!("roles" in _assault)} && {!("rolesTried" in _assault)}
+            && {(_attacking findIf {(_x getOrDefault ["type", ""]) isEqualTo "INF"}) >= 0}) then {
             _assault set ["rolesTried", true];
             _assault set ["hasInf", true];
             [_assault, _attacking, _objRadius] call _fnc_assignRoles;
@@ -782,6 +796,8 @@ private _started = 0;
         // support by fire that fires: the groups on overwatch suppress the
         // defenders while the infantry goes in (AIC_fnc_suppressFor)
         [_cmd, _assault, _attacking, _obj] call AIC_fnc_suppressFor;
+        // commit the reserve first; vehicles on overwatch wait until a later cycle
+        private _reserveCommittedNow = false;
         // the reserve goes in: the assault at the objective's edge (exploit),
         // the assault bleeding, on the staff's advice, or no capture after a
         // long while
@@ -808,6 +824,7 @@ private _started = 0;
             };
             if (_why isNotEqualTo "") then {
                 private _n = [_assault, _attacking, _why] call _fnc_commitReserve;
+                _reserveCommittedNow = true;
                 // AIC_fnc_report: only a commitment that moved groups is announced
                 if (_byAdvice && {_n > 0}) then {
                     _advice set ["commit", true];
@@ -824,8 +841,9 @@ private _started = 0;
             ["%1: assault on '%2' is stalling after %3 s, more force and fire asked for", [_side, _id, round _goAge]] call AIC_fnc_log;
             if ([_assault, _attacking] call _fnc_reserveWaits) then {
                 [_assault, _attacking, "the assault is stalling"] call _fnc_commitReserve;
+                _reserveCommittedNow = true;
             } else {
-                if ((_assault get "hasInf") && {(_attacking findIf {(_x getOrDefault ["overwatch", false]) isEqualTo true}) >= 0}) then {
+                if (!_reserveCommittedNow && {(_assault get "hasInf")} && {(_attacking findIf {(_x getOrDefault ["overwatch", false]) isEqualTo true}) >= 0}) then {
                     _assault set ["hasInf", false];
                     [_assault, _attacking] call _fnc_pushOverwatch;
                 };
@@ -847,8 +865,9 @@ private _started = 0;
             && {(_goAge > AIC_ASSAULT_PUSH && {_infDone}) || {_goAge > 2 * AIC_ASSAULT_PUSH}}) then {
             if ([_assault, _attacking] call _fnc_reserveWaits) then {
                 [_assault, _attacking, "the assault has stalled"] call _fnc_commitReserve;
+                _reserveCommittedNow = true;
             } else {
-                if ((_attacking findIf {(_x getOrDefault ["overwatch", false]) isEqualTo true}) >= 0) then {
+                if (!_reserveCommittedNow && {(_attacking findIf {(_x getOrDefault ["overwatch", false]) isEqualTo true}) >= 0}) then {
                     _assault set ["hasInf", false];
                     ["%1: assault on '%2' has stalled, the vehicles go in", [_side, _id]] call AIC_fnc_log;
                     [_assault, _attacking] call _fnc_pushOverwatch;
@@ -856,7 +875,7 @@ private _started = 0;
             };
         };
         // the infantry is gone: the vehicles have to go in themselves
-        if ((_assault get "hasInf") && {!_hasInf}) then {
+        if (!_reserveCommittedNow && {(_assault get "hasInf")} && {!_hasInf}) then {
             _assault set ["hasInf", false];
             [_assault, _attacking] call _fnc_pushOverwatch;
         };

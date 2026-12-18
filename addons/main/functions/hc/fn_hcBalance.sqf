@@ -59,19 +59,33 @@ private _candidates = (_cmd getOrDefault ["groups", []]) select {
 };
 if (_candidates isEqualTo []) exitWith { 0 };
 
-// units each headless client runs now (commander groupData + hcStats across sides)
+// units each headless client runs now (all commanders' groupData + hcStats)
 private _load = createHashMap;
 { _load set [_x, 0]; } forEach _hcs;
+private _allCmds = if (isNil "AIC_ns") then { createHashMap } else { AIC_ns getOrDefault ["commanders", createHashMap] };
+if !(typeName _allCmds isEqualTo "HASHMAP") then { _allCmds = createHashMap; };
+private _cmdSide = _cmd getOrDefault ["side", sideUnknown];
+private _cmdList = [_cmd];
 {
-    private _rec = _y;
-    if (typeName _rec isEqualTo "HASHMAP") then {
-        private _g = _rec getOrDefault ["group", grpNull];
-        if (!isNull _g && { !(local _g) }) then {
-            private _o = groupOwner _g;
-            if (_o in _load) then { _load set [_o, (_load get _o) + ({ alive _x } count units _g)]; };
-        };
+    if (_x isNotEqualTo _cmdSide && { typeName _y isEqualTo "HASHMAP" }) then {
+        _cmdList pushBack _y;
     };
-} forEach _gd;
+} forEach _allCmds;
+{
+    private _cgd = _x get "groupData";
+    if (!isNil "_cgd" && { typeName _cgd isEqualTo "HASHMAP" }) then {
+        {
+            private _rec = _y;
+            if (typeName _rec isEqualTo "HASHMAP") then {
+                private _g = _rec getOrDefault ["group", grpNull];
+                if (!isNull _g && { !(local _g) }) then {
+                    private _o = groupOwner _g;
+                    if (_o in _load) then { _load set [_o, (_load get _o) + ({ alive _x } count units _g)]; };
+                };
+            };
+        } forEach _cgd;
+    };
+} forEach _cmdList;
 private _stats = if (isNil "AIC_ns") then { nil } else { AIC_ns get "hcStats" };
 if (!isNil "_stats" && { typeName _stats isEqualTo "HASHMAP" }) then {
     {
@@ -89,20 +103,22 @@ private _moved = 0;
     private _to = -1;
     private _min = 1e9;
     { if (_y < _min) then { _min = _y; _to = _x; }; } forEach _load;
+    // marks the group as commanded for the headless client's loop, with the
+    // record key the server knows it by (its events may arrive after the
+    // engine deleted an emptied group)
+    _grp setVariable ["AIC_hc", [hashValue _grp, side _grp], true];
+    // disabled AI features may not survive the change of owner: held
+    // garrison men walk again, AIC_fnc_monitorGarrison holds them anew there
+    [_grp, true] call AIC_fnc_garrisonPath;
+    // replicate AIC_noDynSim once on handover so hcLoop sees it
+    if (_grp getVariable ["AIC_noDynSim", false]) then {
+        _grp setVariable ["AIC_noDynSim", true, true];
+    };
     if (_grp setGroupOwner _to) then {
-        // marks the group as commanded for the headless client's loop, with the
-        // record key the server knows it by (its events may arrive after the
-        // engine deleted an emptied group)
-        _grp setVariable ["AIC_hc", [hashValue _grp, side _grp], true];
-        // disabled AI features may not survive the change of owner: held
-        // garrison men walk again, AIC_fnc_monitorGarrison holds them anew there
-        [_grp, true] call AIC_fnc_garrisonPath;
         _load set [_to, _min + ({ alive _x } count units _grp)];
         _moved = _moved + 1;
     } else {
-        if ((_grp getVariable ["AIC_hc", []]) isNotEqualTo []) then {
-            _grp setVariable ["AIC_hc", nil, true];
-        };
+        _grp setVariable ["AIC_hc", nil, true];
     };
 } forEach _candidates;
 

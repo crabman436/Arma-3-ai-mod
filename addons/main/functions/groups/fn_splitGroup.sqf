@@ -95,6 +95,10 @@ for "_t" from 1 to (_teams - 1) do {
     {
         if (_x in _rec) then { _r set [_x, _rec get _x]; };
     } forEach ["morale", "leaderLost", "leaderLostTime", "brokenUntil"];
+    private _bPos = _rec getOrDefault ["brokenPos", []];
+    if (_bPos isEqualType [] && { _bPos isNotEqualTo [] }) then {
+        _r set ["brokenPos", +_bPos];
+    };
     [_r, count _team] call _fnc_stamp;
     _groupData set [hashValue _grp, _r];
     [_cmd, _grp] call AIC_fnc_attachGroupEHs;

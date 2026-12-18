@@ -113,8 +113,8 @@ private _own = -1;
     if (_free < 0) then {
         if (
             if (isNull _holder || {({alive _x} count (units _holder)) == 0}) then {
-                // a dead crew's vehicle still standing in it keeps the place taken
-                ((_slots select _forEachIndex) nearEntities [["LandVehicle", "Air"], 5]) isEqualTo []
+                // a dead crew's vehicle or wreck still standing in it keeps the place taken
+                (nearestObjects [_slots select _forEachIndex, ["LandVehicle", "Air"], 5]) isEqualTo []
             } else {
                 // the holder still parks here: its home, or for a group without a
                 // home (helicopters) the base it was given this place at
@@ -134,11 +134,13 @@ if (_index < 0) exitWith {
 };
 
 _claims set [_index, _group];
-// a group without a home keeps the claim by it while away (a sortie, a
-// ride); a place at another base frees this one
-_rec set ["parkBase", _id];
-// a helicopter is told to land on its own pad (AIC_fnc_monitorOrders, RTB)
-if (_isHeli) then {
-    _rec set ["parkPad", (_obj getOrDefault ["heliPads", []]) param [_index, objNull]];
+if (count _rec > 0) then {
+    // a group without a home keeps the claim by it while away (a sortie, a
+    // ride); a place at another base frees this one
+    _rec set ["parkBase", _id];
+    // a helicopter is told to land on its own pad (AIC_fnc_monitorOrders, RTB)
+    if (_isHeli) then {
+        _rec set ["parkPad", (_obj getOrDefault ["heliPads", []]) param [_index, objNull]];
+    };
 };
 +(_slots select _index)

@@ -53,7 +53,7 @@ private _isLocal = local _group;
 // a group on a headless client: its leader's reported targets near each
 // sentry stand in for the sentry's own (AI knowledge exists only there)
 private _reported = if (_isLocal) then {[]} else {(([] call AIC_fnc_hcKnown) getOrDefault [hashValue _group, [[]]]) select 0};
-if (!_isLocal && {_reported isEqualTo []}) exitWith {false};
+if (!_isLocal && {_reported isEqualTo []} && {(_sentries findIf {local _x}) < 0}) exitWith {false};
 
 private _spotted = objNull;
 private _where = [];

@@ -71,7 +71,7 @@ while { (_cmd getOrDefault ["enabled", false]) isEqualTo true } do {
 
     waitUntil {
         sleep AIC_REPLAN_POLL;
-        !(_cmd getOrDefault ["enabled", false])
+        !((_cmd getOrDefault ["enabled", false]) isEqualTo true)
         || { time >= _nextCycle }
         || {
             (_cmd getOrDefault ["replanRequested", false]) isEqualTo true

@@ -55,6 +55,7 @@ params [
     ["_kind", "HE", [""]],
     ["_skipDangerClose", false, [false]]
 ];
+_kind = toUpperANSI _kind;
 if !(_kind in ["HE", "SMOKE", "ILLUM"]) then { _kind = "HE"; };
 
 if (!isServer) exitWith { false };
@@ -82,7 +83,11 @@ if (!_skipDangerClose) then {
             if (_x isKindOf "CAManBase") then {
                 [_x] call _fnc_friendly
             } else {
-                !(_x isKindOf "Air" && { ((getPosATL _x) select 2) > 50 })
+                !(_x isKindOf "Air" && {
+                    private _p = getPosASL _x;
+                    private _h = if (surfaceIsWater _p) then { _p select 2 } else { (getPosATL _x) select 2 };
+                    _h > 50
+                })
                 && { ((crew _x) findIf { [_x] call _fnc_friendly }) >= 0 }
             }
         };

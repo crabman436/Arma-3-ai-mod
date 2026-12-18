@@ -100,7 +100,9 @@ private _terrain = ["BUILDING", "HOUSE", "CHURCH", "CHAPEL", "FUELSTATION", "HOS
     "VIEW-TOWER", "LIGHTHOUSE", "WALL", "FENCE", "TREE", "ROCK", "ROCKS", "POWER LINES", "TRANSMITTER", "POWERSOLAR", "POWERWIND"];
 // (what an AIC commander dug in there does not count: the same plan reuses it)
 private _blockPos = ((nearestObjects [_c, ["AllVehicles", "Static", "Thing"], _ring + 180, true]) select {
-    !(_x isKindOf "CAManBase") && { (_x getVariable ["AIC_fortSide", sideUnknown]) isEqualTo sideUnknown }
+    !(_x isKindOf "CAManBase")
+    && { !(_x isKindOf "Air" && { !isTouchingGround _x }) }
+    && { (_x getVariable ["AIC_fortSide", sideUnknown]) isEqualTo sideUnknown }
 }) apply { getPosATL _x };
 private _fnc_spot = {
     params ["_p", ["_clear", 4], ["_onRoadOk", false]];
@@ -255,14 +257,15 @@ private _fnc_inside = {
     private _p = [_c, _rad, "meadow - 3*houses - 2*forest - trees - 10*sea", 12] call AIC_fnc_bestPlace;
     if (_p isNotEqualTo [] && { [_p, _clear] call _fnc_spot }) exitWith { _p };
     // the engine's choice was blocked (an apron, a cluttered base): capped
-    // fallback tries around the centre, then with less room around the spot
+    // fallback tries around the centre (36 probes across three rings), then
+    // with less room around the spot
     private _found = [];
-    for "_b" from 0 to 315 step 45 do {
+    for "_b" from 0 to 330 step 30 do {
         {
             private _q = _c getPos [_x, _b];
             _q = [_q select 0, _q select 1, 0];
             if ([_q, _clear] call _fnc_spot) exitWith { _found = _q; };
-        } forEach [_rad * 0.5, _rad * 0.8];
+        } forEach [_rad * 0.35, _rad * 0.55, _rad * 0.8];
         if (_found isNotEqualTo []) exitWith {};
     };
     if (_found isEqualTo []) then {

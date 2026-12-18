@@ -94,6 +94,7 @@ private _fnc_freePlane = {
         _r set ["taskTime", time];
     } else {
         [_r] call AIC_fnc_setIdle;
+        _cmd deleteAt "airliftReadyCache";
     };
 };
 // tell the plane to land at an airfield (a VTOL on a pad there)
@@ -177,12 +178,12 @@ private _fnc_watchJump = {
             private _pass = (_lift getOrDefault ["passengers", []]) select { !isNull _x };
             private _all = [];
             { _all append ((units _x) select { alive _x && { (objectParent _x) isEqualTo _veh } }); } forEach _pass;
+            _lift set ["jumped", true];
+            _lift set ["phaseTime", time];
             if (_all isNotEqualTo []) then {
                 [_all, _veh] call AIC_fnc_paradrop;
                 ["airlift %1 (%2): %3 drops %4 men over %5", [_id, _side, typeOf _veh, count _all, _jp apply { round _x }]] call AIC_fnc_log;
             };
-            _lift set ["jumped", true];
-            _lift set ["phaseTime", time];
         };
     };
 };
@@ -225,23 +226,33 @@ private _fnc_watchJump = {
 
     switch (_phase) do {
         case "LOAD": {
+            private _exiting = (_lift getOrDefault ["exiting", []]) select { !isNull _x && { ([_x, _veh] call _fnc_inside) isNotEqualTo [] } };
+            if (_exiting isNotEqualTo []) then {
+                // 1 cycle passed since doGetOut: force-eject anyone still inside
+                {
+                    { [_x, "unassignVehicle"] call AIC_fnc_do; [_x, "moveOut"] call AIC_fnc_do; } forEach ([_x, _veh] call _fnc_inside);
+                } forEach _exiting;
+                _exiting = _exiting select { ([_x, _veh] call _fnc_inside) isNotEqualTo [] };
+            };
+            _lift set ["exiting", _exiting];
             private _aboard = _pass select { (count ([_x, _veh] call _fnc_inside)) == ({ alive _x } count units _x) };
             private _age = time - (_lift get "created");
-            if (_pass isEqualTo [] && { _age > AIC_AIRLIFT_JOIN }) exitWith {
+            if (_pass isEqualTo [] && { _exiting isEqualTo [] } && { _age > AIC_AIRLIFT_JOIN }) exitWith {
                 [_lift] call _fnc_freePlane;
                 _lifts deleteAt _id;
                 _changes = _changes + 1;
             };
-            private _go = _pass isNotEqualTo [] && { (count _aboard) == (count _pass) } && { _age > AIC_AIRLIFT_JOIN };
+            private _go = _exiting isEqualTo [] && { _pass isNotEqualTo [] } && { (count _aboard) == (count _pass) } && { _age > AIC_AIRLIFT_JOIN };
             if (!_go && { _age > AIC_AIRLIFT_LOAD_MAX }) then {
-                // late squads go their way on foot (wait a cycle for doGetOut if any were already inside)
-                private _waitOut = false;
+                // late squads go their way on foot (track any still inside until they exit)
                 {
-                    if (([_x, _veh] call _fnc_inside) isNotEqualTo []) then { _waitOut = true; };
+                    if (([_x, _veh] call _fnc_inside) isNotEqualTo []) then { _exiting pushBackUnique _x; };
                     [_x, _veh, true] call _fnc_release;
                 } forEach (_pass - _aboard);
+                _lift set ["exiting", _exiting];
                 _pass = _aboard;
                 _lift set ["passengers", _pass];
+                private _waitOut = _exiting isNotEqualTo [];
                 _go = !_waitOut && { _pass isNotEqualTo [] };
                 if (!_waitOut && { _pass isEqualTo [] }) then {
                     [_lift] call _fnc_freePlane;
@@ -376,9 +387,11 @@ private _fnc_watchJump = {
                 if (_high && { _late || { (_veh distance2D _jp) < AIC_PARA_DROP_RANGE } }) then {
                     private _all = [];
                     { _all append ([_x, _veh] call _fnc_inside); } forEach _pass;
-                    [_all, _veh] call AIC_fnc_paradrop;
                     _lift set ["jumped", true];
                     _lift set ["phaseTime", time];
+                    if (_all isNotEqualTo []) then {
+                        [_all, _veh] call AIC_fnc_paradrop;
+                    };
                 } else {
                     if (_late) then {
                         [_veh, "flyInHeight", AIC_PARA_MIN_HEIGHT + 100] call AIC_fnc_do;

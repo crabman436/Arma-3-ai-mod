@@ -94,7 +94,16 @@ private _fnc_friendlySide = {
     params ["_s"];
     (_side getFriend _s) >= AIC_HOSTILE_FRIEND && {_s != civilian || {_side == civilian}}
 };
-private _friendlies = (_tPos nearEntities [["CAManBase", "LandVehicle"], _radius + 450]) select {
+private _scanR = _radius + 450;
+{
+    private _g = _x get "group";
+    {
+        if (alive _x) then {
+            _scanR = _scanR max ((_x distance2D _tPos) + AIC_SUPPRESS_SAFE);
+        };
+    } forEach (units _g);
+} forEach _sbf;
+private _friendlies = (_tPos nearEntities [["CAManBase", "LandVehicle"], _scanR]) select {
     alive _x && {
         if (_x isKindOf "CAManBase") then {[side group _x] call _fnc_friendlySide}
         else {((crew _x) findIf {alive _x && {[side group _x] call _fnc_friendlySide}}) >= 0}

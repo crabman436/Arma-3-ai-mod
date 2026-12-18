@@ -13,6 +13,10 @@ private _savedNext = _jev getOrDefault ["nextId", 1];
 private _savedPending = +(_jev getOrDefault ["pending", createHashMap]);
 private _savedAnswered = +(_jev getOrDefault ["answered", createHashMap]);
 private _savedStats = +(_jev getOrDefault ["stats", createHashMap]);
+private _hasLastError = "lastError" in _jev;
+private _savedLastError = _jev getOrDefault ["lastError", []];
+private _hasFailLogTime = "failLogTime" in _jev;
+private _savedFailLogTime = _jev getOrDefault ["failLogTime", -1e6];
 
 // ---------------------------------------------------------------- jevToJSON
 [_id, ([nil] call AIC_fnc_jevToJSON) isEqualTo "null", "jevToJSON: nil -> null"] call AIC_T_check;
@@ -143,3 +147,5 @@ _jev set ["nextId", _savedNext];
 _jev set ["pending", _savedPending];
 _jev set ["answered", _savedAnswered];
 _jev set ["stats", _savedStats];
+if (_hasLastError) then { _jev set ["lastError", _savedLastError]; } else { _jev deleteAt "lastError"; };
+if (_hasFailLogTime) then { _jev set ["failLogTime", _savedFailLogTime]; } else { _jev deleteAt "failLogTime"; };

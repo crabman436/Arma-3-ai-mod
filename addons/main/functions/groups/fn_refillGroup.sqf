@@ -91,21 +91,44 @@ private _type = _rec getOrDefault ["type", "INF"];
 private _seats = [];
 if (_type in ["MOTOR", "MECH", "ARMOR"]) then {
     private _vehicles = [];
+    private _fnc_vehUsable = {
+        params ["_v"];
+        !isNull _v
+            && { alive _v }
+            && { !(_v isKindOf "StaticWeapon") }
+            && { (locked _v) != 2 }
+            && { canMove _v }
+            && { (fuel _v) >= 0.01 }
+            && { (_leader distance2D _v) < 300 }
+            && {
+                private _d = driver _v;
+                isNull _d || { !alive _d } || { (group _d) isEqualTo _group }
+            }
+            && {
+                private _ad = assignedDriver _v;
+                isNull _ad || { !alive _ad } || { (group _ad) isEqualTo _group }
+            }
+    };
     {
         private _v = objectParent _x;
-        if (!isNull _v && { alive _v } && { !(_v isKindOf "StaticWeapon") } && { (locked _v) != 2 } && { (_x getVariable ["AIC_gunnerOf", objNull]) isNotEqualTo _v }) then {
+        if (!isNull _v && { (_x getVariable ["AIC_gunnerOf", objNull]) isNotEqualTo _v } && { [_v] call _fnc_vehUsable }) then {
             _vehicles pushBackUnique _v;
         };
         private _av = assignedVehicle _x;
-        if (!isNull _av && { alive _av } && { !(_av isKindOf "StaticWeapon") } && { (locked _av) != 2 }) then {
+        if (!isNull _av && { [_av] call _fnc_vehUsable }) then {
             _vehicles pushBackUnique _av;
         };
     } forEach _alive;
-    {
-        if (_x isEqualType objNull && { !isNull _x } && { alive _x } && { !(_x isKindOf "StaticWeapon") } && { (locked _x) != 2 }) then {
-            _vehicles pushBackUnique _x;
+    private _rawOwn = _rec getOrDefault ["ownVehicles", []];
+    if (_rawOwn isEqualType []) then {
+        private _keptOwn = _rawOwn select { _x isEqualType objNull && { !isNull _x } && { alive _x } };
+        if (count _keptOwn != count _rawOwn) then {
+            _rec set ["ownVehicles", _keptOwn];
         };
-    } forEach (_rec getOrDefault ["ownVehicles", []]);
+        {
+            if ([_x] call _fnc_vehUsable) then { _vehicles pushBackUnique _x; };
+        } forEach _keptOwn;
+    };
 
     {
         if (isNull (driver _x) && { isNull (assignedDriver _x) || { !alive (assignedDriver _x) } } && { (_x emptyPositions "driver") > 0 }) then {
@@ -135,25 +158,34 @@ if (_type in ["MOTOR", "MECH", "ARMOR"]) then {
 private _lPos = getPosATL (vehicle _leader);
 private _made = 0;
 private _toBoard = [];
+private _grpOwner = if (!local _group) then { groupOwner _group } else { 0 };
+private _fnc_doUnit = {
+    params ["_target", "_cmdName", "_arg"];
+    if (_grpOwner > 0 && { _grpOwner != 2 }) then {
+        [_target, _cmdName, _arg, 1] remoteExecCall ["AIC_fnc_execCmd", _grpOwner];
+    } else {
+        [_target, _cmdName, _arg] call AIC_fnc_do;
+    };
+};
 for "_i" from 0 to (_n - 1) do {
     private _cls = _classes select _i;
     private _p = (_lPos getPos [6, random 360]) findEmptyPosition [0, 25, _cls];
     if (_p isEqualTo []) then { _p = _lPos getPos [8 + random 8, random 360]; };
     private _u = _group createUnit [_cls, [_p select 0, _p select 1, 0], [], 0, "CAN_COLLIDE"];
     if (isNull _u) then { continue };
-    [_u, "setSkill", _skill] call AIC_fnc_do;
+    [_u, "setSkill", _skill] call _fnc_doUnit;
     [_cmd, _group, _u] call AIC_fnc_attachGroupEHs;
     if (_seats isNotEqualTo []) then {
         (_seats deleteAt 0) params ["_assignCmd", "_veh"];
-        [_u, _assignCmd, _veh] call AIC_fnc_do;
+        [_u, _assignCmd, _veh] call _fnc_doUnit;
         _toBoard pushBack _u;
     };
     _log pushBack time;
     _made = _made + 1;
 };
 if (_toBoard isNotEqualTo []) then {
-    [_toBoard, "allowGetIn", true] call AIC_fnc_do;
-    [_toBoard, "orderGetIn", true] call AIC_fnc_do;
+    [_toBoard, "allowGetIn", true] call _fnc_doUnit;
+    [_toBoard, "orderGetIn", true] call _fnc_doUnit;
 };
 _refills set [_baseId, _log];
 if (_made > 0) then {

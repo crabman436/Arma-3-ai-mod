@@ -85,7 +85,15 @@ if (
         AIC_ns set ["turretWeaponsClasses", _tClassCache];
     };
     if !(_class in _tClassCache) then {
-        _tClassCache set [_class, +_turrets];
+        private _pylonCfg = configOf _veh >> "Components" >> "TransportPylonsComponent" >> "Pylons";
+        private _cfgPylons = if (isClass _pylonCfg) then {
+            (configProperties [_pylonCfg, "isClass _x", true]) apply { toLowerANSI getText (_x >> "attachment") }
+        } else {
+            []
+        };
+        if (((_sig select 1) apply { toLowerANSI _x }) isEqualTo _cfgPylons) then {
+            _tClassCache set [_class, +_turrets];
+        };
     };
 };
 

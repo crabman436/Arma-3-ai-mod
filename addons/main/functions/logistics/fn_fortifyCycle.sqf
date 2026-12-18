@@ -65,6 +65,8 @@ if ((time - (_cmd getOrDefault ["fortifyTime", -1e6])) < AIC_FORT_INTERVAL) exit
 _cmd set ["fortifyTime", time];
 
 if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
+private _compatCache = AIC_ns getOrDefault ["compatMagsClasses", createHashMap];
+AIC_ns set ["compatMagsClasses", _compatCache];
 private _defMagsCache = AIC_ns getOrDefault ["turretDefMagsClasses", createHashMap];
 AIC_ns set ["turretDefMagsClasses", _defMagsCache];
 
@@ -280,47 +282,108 @@ _cmd set ["fortifyCount", _count]; // (standing objects, for the debug log / mis
                             private _vCfg = configOf _v;
                             private _magCfg = configFile >> "CfgMagazines";
                             private _armedPaths = _armedTurrets apply { _x select 0 };
+                            private _fnc_realMag = {
+                                params ["_mag"];
+                                private _m = toLowerANSI _mag;
+                                (["smoke", "flare", "chaff", "laserbatteries"] findIf { (_m find _x) >= 0 }) < 0
+                            };
+                            private _fnc_turretCfg = {
+                                params ["_cfg", "_path"];
+                                if (_path isEqualTo [-1]) exitWith { _cfg };
+                                {
+                                    private _sub = ("true" configClasses (_cfg >> "Turrets")) param [_x, configNull];
+                                    if (isNull _sub) exitWith { _cfg = configNull; };
+                                    _cfg = _sub;
+                                } forEach _path;
+                                _cfg
+                            };
                             private _mags = (magazinesAllTurrets _v) select {
                                 private _p = _x select 1;
                                 if (_p isEqualTo []) then { _p = [-1]; };
-                                private _m = toLowerANSI (_x select 0);
-                                _p in _armedPaths && { (["smoke", "flare", "chaff", "laserbatteries"] findIf { (_m find _x) >= 0 }) < 0 }
+                                _p in _armedPaths && { [_x select 0] call _fnc_realMag }
                             };
-                            private _needAmmo = (_mags findIf { (_x select 2) > 0 }) < 0 || {
-                                (_mags findIf {
-                                    private _cap = getNumber (_magCfg >> (_x select 0) >> "count");
-                                    _cap > 0 && { (_x select 2) < _cap }
-                                }) >= 0
-                            } || {
-                                (_armedTurrets findIf {
-                                    private _path = _x select 0;
-                                    private _defKey = [_vType, _path];
-                                    if !(_defKey in _defMagsCache) then {
-                                        private _tCfg = if (_path isEqualTo [-1]) then { _vCfg } else {
-                                            private _c = _vCfg;
-                                            {
-                                                private _sub = ("true" configClasses (_c >> "Turrets")) param [_x, configNull];
-                                                if (isNull _sub) exitWith { _c = configNull; };
-                                                _c = _sub;
-                                            } forEach _path;
-                                            _c
-                                        };
-                                        private _dm = (getArray (_tCfg >> "magazines")) select {
-                                            private _m = toLowerANSI _x;
-                                            (["smoke", "flare", "chaff", "laserbatteries"] findIf { (_m find _x) >= 0 }) < 0
-                                        };
-                                        _defMagsCache set [_defKey, _dm];
+                            private _missingAll = [];
+                            {
+                                _x params ["_path", "_weps"];
+                                private _defKey = [_vType, _path];
+                                if !(_defKey in _defMagsCache) then {
+                                    private _dm = (getArray (([_vCfg, _path] call _fnc_turretCfg) >> "magazines")) select { [_x] call _fnc_realMag };
+                                    _defMagsCache set [_defKey, _dm];
+                                };
+                                private _liveCompat = createHashMap;
+                                {
+                                    if !(_x in _compatCache) then {
+                                        _compatCache set [_x, compatibleMagazines _x];
                                     };
-                                    private _defMags = _defMagsCache get _defKey;
-                                    private _tm = _mags select {
-                                        private _p = _x select 1;
-                                        if (_p isEqualTo []) then { _p = [-1]; };
-                                        _p isEqualTo _path
+                                    { _liveCompat set [toLowerANSI _x, true]; } forEach (_compatCache get _x);
+                                } forEach _weps;
+                                private _defMags = (_defMagsCache get _defKey) select { (toLowerANSI _x) in _liveCompat };
+                                if (_defMags isEqualTo []) then { continue };
+                                private _tm = _mags select {
+                                    private _p = _x select 1;
+                                    if (_p isEqualTo []) then { _p = [-1]; };
+                                    _p isEqualTo _path
+                                };
+                                private _curCounts = createHashMap;
+                                {
+                                    private _mk = toLowerANSI (_x select 0);
+                                    _curCounts set [_mk, (_curCounts getOrDefault [_mk, 0]) + 1];
+                                } forEach _tm;
+                                private _miss = [];
+                                {
+                                    private _mk = toLowerANSI _x;
+                                    private _c = _curCounts getOrDefault [_mk, 0];
+                                    if (_c > 0) then {
+                                        _curCounts set [_mk, _c - 1];
+                                    } else {
+                                        _miss pushBack _x;
                                     };
-                                    _defMags isNotEqualTo [] && { _tm isEqualTo [] || { (count _tm) < (count _defMags) } }
-                                }) >= 0
+                                } forEach _defMags;
+                                if (_miss isNotEqualTo []) then {
+                                    _missingAll pushBack [_path, _miss];
+                                };
+                            } forEach _armedTurrets;
+                            private _hasPartial = (_mags findIf {
+                                private _cap = getNumber (_magCfg >> (_x select 0) >> "count");
+                                _cap > 0 && { (_x select 2) < _cap }
+                            }) >= 0;
+                            if (_missingAll isNotEqualTo [] || { _hasPartial }) then {
+                                private _isStock = false;
+                                if (_missingAll isNotEqualTo [] && { (getPylonMagazines _v) isEqualTo [] }) then {
+                                    private _realCache = AIC_ns getOrDefault ["realWeaponClasses", createHashMap];
+                                    AIC_ns set ["realWeaponClasses", _realCache];
+                                    private _ignored = ["horn", "smoke", "flare", "searchlight", "laserdesignator", "fakeweapon", "fake_weapon"];
+                                    private _fnc_realWep = {
+                                        params ["_wep"];
+                                        if !(_wep in _realCache) then {
+                                            private _wl = toLowerANSI _wep;
+                                            _realCache set [_wep, (_ignored findIf { (_wl find _x) >= 0 }) < 0];
+                                        };
+                                        _realCache get _wep
+                                    };
+                                    private _pathCache = AIC_ns getOrDefault ["turretPathsClasses", createHashMap];
+                                    private _paths = _pathCache getOrDefault [_vType, [[-1]] + (allTurrets [_v, false])];
+                                    _isStock = (_paths findIf {
+                                        private _path = _x;
+                                        private _defWeps = ((getArray (([_vCfg, _path] call _fnc_turretCfg) >> "weapons")) select { [_x] call _fnc_realWep }) apply { toLowerANSI _x };
+                                        private _liveWeps = ((_v weaponsTurret _path) select { [_x] call _fnc_realWep }) apply { toLowerANSI _x };
+                                        _defWeps sort true;
+                                        _liveWeps sort true;
+                                        _defWeps isNotEqualTo _liveWeps
+                                    }) < 0;
+                                };
+                                if (_isStock) then {
+                                    [_v, "setVehicleAmmoDef", 1] call AIC_fnc_do;
+                                } else {
+                                    {
+                                        _x params ["_path", "_miss"];
+                                        {
+                                            [_v, "addMagazineTurret", [_x, _path]] call AIC_fnc_do;
+                                        } forEach _miss;
+                                    } forEach _missingAll;
+                                    [_v, "setVehicleAmmo", 1] call AIC_fnc_do;
+                                };
                             };
-                            if (_needAmmo) then { [_v, "setVehicleAmmo", 1] call AIC_fnc_do; };
                         };
                     };
                 };
@@ -335,23 +398,24 @@ _cmd set ["fortifyCount", _count]; // (standing objects, for the debug log / mis
         private _sum = [0, 0, 0];
         { _sum = _sum vectorAdd _x; } forEach _slots;
         private _parkCtr = _sum vectorMultiply (1 / count _slots);
+        private _parkCtrASL = ATLToASL _parkCtr;
         private _maxDist = 0;
         {
-            private _d = _parkCtr distance2D _x;
+            private _d = _parkCtrASL distance (ATLToASL _x);
             if (_d > _maxDist) then { _maxDist = _d; };
         } forEach _slots;
         {
             private _v = _x;
             if (alive _v && { (abs (speed _v)) < 0.5 } && { isTouchingGround _v }
                 && { (abs (((getDir _v) - _pDir + 540) % 360 - 180)) > 10 }
-                && { (_slots findIf { (_x distance _v) < 4 }) >= 0 }
+                && { (_slots findIf { (_x distance2D _v) < 4 }) >= 0 }
                 && { (side (group (effectiveCommander _v))) isEqualTo _side || { (crew _v) isEqualTo [] } }
                 && { allPlayers isEqualTo [] || { (allPlayers findIf { (_x distance _v) < AIC_FORT_PLAYER_NEAR }) < 0 } }) then {
                 // (on its owner, in this order: a parked vehicle may belong to a headless client's group)
                 [_v, "setDir", _pDir] call AIC_fnc_do;
                 [_v, "setPosATL", [(getPosATL _v) select 0, (getPosATL _v) select 1, 0]] call AIC_fnc_do;
             };
-        } forEach (_parkCtr nearEntities [["LandVehicle"], _maxDist + 6]);
+        } forEach (_parkCtr nearEntities [["LandVehicle"], _maxDist + 12]);
     };
 } forEach _objectives;
 

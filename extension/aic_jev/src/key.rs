@@ -4,12 +4,15 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
-use std::time::SystemTime;
+use std::time::{Duration, Instant, SystemTime};
 
 /// Environment variable consulted after `setKey`.
 pub const KEY_ENV_VAR: &str = "TYPESAFE_API_KEY";
 /// File (one line, relative to the game's working directory) consulted last.
 pub const KEY_FILE_NAME: &str = "aic_jev.key";
+/// Maximum age of a cached key-file entry before re-reading, so same-tick
+/// same-length in-place replacements do not stay stale indefinitely.
+pub const KEY_CACHE_TTL: Duration = Duration::from_secs(2);
 
 /// The key set at runtime through `setKey`. Overrides the environment and the file.
 static RUNTIME_KEY: Mutex<Option<String>> = Mutex::new(None);
@@ -19,6 +22,7 @@ struct CachedFileKey {
     path: PathBuf,
     modified: SystemTime,
     len: u64,
+    cached_at: Instant,
     key: Option<String>,
 }
 
@@ -51,10 +55,14 @@ pub fn choose_key(sources: &[&dyn Fn() -> Option<String>]) -> Option<String> {
 }
 
 /// Reads the key file, caching the result against file metadata (`modified()`
-/// and `len()`); missing or unreadable file means "no key".
+/// and `len()`) for at most `KEY_CACHE_TTL`; missing or unreadable file means "no key".
 pub fn read_key_file(path: &Path) -> Option<String> {
+    let mut cache = file_key_cache().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    read_key_file_with_cache(&mut cache, path, KEY_CACHE_TTL)
+}
+
+fn read_key_file_with_cache(cache: &mut Option<CachedFileKey>, path: &Path, ttl: Duration) -> Option<String> {
     let Ok(meta) = std::fs::metadata(path) else {
-        let mut cache = file_key_cache().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         if cache.as_ref().is_some_and(|entry| entry.path == path) {
             *cache = None;
         }
@@ -62,23 +70,23 @@ pub fn read_key_file(path: &Path) -> Option<String> {
     };
     let modified = meta.modified().ok();
     let len = meta.len();
-    if let Some(mtime) = modified {
-        let cache = file_key_cache().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        if let Some(entry) = cache.as_ref()
-            && entry.path == path
-            && entry.modified == mtime
-            && entry.len == len
-        {
-            return entry.key.clone();
-        }
+    let now = Instant::now();
+    if let Some(mtime) = modified
+        && let Some(entry) = cache.as_ref()
+        && entry.path == path
+        && entry.modified == mtime
+        && entry.len == len
+        && now.saturating_duration_since(entry.cached_at) < ttl
+    {
+        return entry.key.clone();
     }
     let key = std::fs::read_to_string(path).ok().and_then(|contents| non_empty(&contents));
     if let Some(mtime) = modified {
-        let mut cache = file_key_cache().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         *cache = Some(CachedFileKey {
             path: path.to_path_buf(),
             modified: mtime,
             len,
+            cached_at: now,
             key: key.clone(),
         });
     }
@@ -158,6 +166,30 @@ mod tests {
         assert_eq!(read_key_file(&path), Some("second-longer-key".to_string()));
         std::fs::remove_file(&path).unwrap();
         assert_eq!(read_key_file(&path), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn read_key_file_refreshes_after_ttl_expiry() {
+        let dir = std::env::temp_dir().join(format!("aic_jev_key_ttl_test_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(KEY_FILE_NAME);
+        let ttl = Duration::from_millis(20);
+        let mut cache = None;
+        std::fs::write(&path, "same-len-1").unwrap();
+        let orig_mtime = std::fs::metadata(&path).unwrap().modified().unwrap();
+        assert_eq!(read_key_file_with_cache(&mut cache, &path, ttl), Some("same-len-1".to_string()));
+        std::fs::write(&path, "same-len-2").unwrap();
+        // Force identical mtime to simulate a same-tick, same-length replacement.
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(orig_mtime)
+            .unwrap();
+        assert_eq!(read_key_file_with_cache(&mut cache, &path, ttl), Some("same-len-1".to_string()));
+        std::thread::sleep(ttl + Duration::from_millis(10));
+        assert_eq!(read_key_file_with_cache(&mut cache, &path, ttl), Some("same-len-2".to_string()));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

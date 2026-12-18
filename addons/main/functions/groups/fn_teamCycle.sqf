@@ -80,7 +80,7 @@ private _fnc_free = {
 };
 
 private _fnc_merge = {
-    params ["_from", "_to"];
+    params ["_from", "_to", ["_deferDefend", false, [false]]];
     private _fromGrp = _from get "group";
     private _toGrp = _to get "group";
     _freeMap deleteAt (hashValue _fromGrp);
@@ -95,27 +95,15 @@ private _fnc_merge = {
     };
     [_units, "joinSilent", _toGrp] call AIC_fnc_do;
     [_units, "doFollow", (leader _toGrp)] call AIC_fnc_do;
-    // the newcomers take the state of the group they join (march or not);
-    // setMarch snapshots pre-march AUTOCOMBAT before disabling it, and on a
-    // headless client joinSilent lands after setMarch so snapshot/disable any
-    // newcomers not yet in units _toGrp
-    if (_marching) then {
-        private _inTo = units _toGrp;
-        _toGrp setVariable ["AIC_marching", false];
-        [_toGrp, true] call AIC_fnc_setMarch;
-        {
-            if (!(_x in _inTo) && {!isPlayer _x}) then {
-                if (isNil {_x getVariable "AIC_marchAutoCombat"}) then {
-                    _x setVariable ["AIC_marchAutoCombat", _x checkAIFeature "AUTOCOMBAT"];
-                };
-                [_x, "disableAI", "AUTOCOMBAT"] call AIC_fnc_do;
-            };
-        } forEach _units;
+    // the newcomers take the state of the group they join: snapshot and disable
+    // AUTOCOMBAT on their owning machine without toggling existing _toGrp units
+    if (_marching && { _units isNotEqualTo [] }) then {
+        [_units, "batch", [["marchAutoCombat", true]]] call AIC_fnc_do;
     };
     _to set ["initialSize", (_to getOrDefault ["initialSize", 1]) + (_from getOrDefault ["initialSize", count _units])];
     _from set ["teamId", 0];
-    // positions again, so the newcomers get one as well
-    if ((_to getOrDefault ["task", ""]) isEqualTo "DEFEND") then {
+    // positions again, so the newcomers get one as well (team merges defer this once per squad)
+    if (!_deferDefend && { (_to getOrDefault ["task", ""]) isEqualTo "DEFEND" }) then {
         [_cmd, _toGrp, "DEFEND", _to getOrDefault ["taskPos", []], _to getOrDefault ["objective", ""], true] call AIC_fnc_issueOrder;
     };
 };
@@ -202,7 +190,7 @@ private _teams = createHashMap;
                 // both on the same machine (server or one headless client)
                 && {(groupOwner _rGrp) isEqualTo _leadOwner}
             ) then {
-                [_rec, _lead] call _fnc_merge;
+                [_rec, _lead, true] call _fnc_merge;
                 _used set [hashValue _rGrp, true];
                 _used set [_leadKey, true];
                 _joined = _joined + 1;
@@ -210,6 +198,10 @@ private _teams = createHashMap;
         } forEach _list;
     };
     if (_joined > 0) then {
+        // re-issue DEFEND once after all merging teams have joined _lead
+        if ((_lead getOrDefault ["task", ""]) isEqualTo "DEFEND") then {
+            [_cmd, _leadGrp, "DEFEND", _lead getOrDefault ["taskPos", []], _lead getOrDefault ["objective", ""], true] call AIC_fnc_issueOrder;
+        };
         _merges = _merges + _joined;
         ["%1: squad %2 is back together (%3 teams joined)", [_side, groupId _leadGrp, _joined]] call AIC_fnc_log;
         if (({(_x getOrDefault ["teamId", 0]) > 0} count _list) < 2) then {_lead set ["teamId", 0]};

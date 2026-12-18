@@ -5,6 +5,10 @@ on:
     paths:
       - "extension/**"
       - ".github/workflows/build-extension.yml"
+  pull_request:
+    paths:
+      - "extension/**"
+      - ".github/workflows/build-extension.yml"
   workflow_dispatch:
 
 env:

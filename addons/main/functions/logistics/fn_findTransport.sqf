@@ -299,8 +299,8 @@ private _byGroup = createHashMap;
     private _rec = _groupData getOrDefault [hashValue _grp, createHashMap];
     if (count _rec == 0 || { !((_rec getOrDefault ["task", "IDLE"]) in ["IDLE", "DEFEND", "PATROL"]) }) then { continue };
     if (!alive _veh || { !canMove _veh }) then { continue };
-    // a broken crew stays where it rallied, transport-only crews too (the gate
-    // of AIC_fnc_canLeaveGarrison, whose answer AIC_fnc_orderTransport does not check)
+    // a broken crew stays where it rallied, transport-only crews too
+    // (AIC_fnc_orderTransport enforces AIC_fnc_canLeaveGarrison only for non-transportOnly crews)
     private _brokenUntil = _rec getOrDefault ["brokenUntil", -1];
     if (_useMorale && { _brokenUntil isEqualType 0 } && { _brokenUntil > time }) then { continue };
     if (!_transportOnly && { !([_grp, _rec] call _fnc_mayLeave) }) then { continue };

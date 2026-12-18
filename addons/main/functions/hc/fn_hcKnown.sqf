@@ -24,18 +24,19 @@
 
 if (isNil "AIC_ns") exitWith { createHashMap };
 
+private _hcs = [] call AIC_fnc_hcOwners;
 private _c = AIC_ns get "hcKnownCache";
 if (
     !isNil "_c"
     && { _c isEqualType [] }
-    && { count _c >= 2 }
+    && { count _c >= 3 }
     && { (_c select 0) isEqualType 0 }
     && { typeName (_c select 1) isEqualTo "HASHMAP" }
+    && { (_c select 2) isEqualTo _hcs }
     && { time >= (_c select 0) }
     && { (time - (_c select 0)) < 1 }
 ) exitWith { _c select 1 };
 
-private _hcs = [] call AIC_fnc_hcOwners;
 private _intel = AIC_ns get "hcIntel";
 if (isNil "_intel" || { !(typeName _intel isEqualTo "HASHMAP") }) then {
     _intel = createHashMap;
@@ -61,5 +62,5 @@ private _order = [];
 _order sort true;
 private _all = createHashMap;
 { _all merge [(_fresh select (_x select 1)) select 1, true]; } forEach _order;
-AIC_ns set ["hcKnownCache", [time, _all]];
+AIC_ns set ["hcKnownCache", [time, _all, +_hcs]];
 _all

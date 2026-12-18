@@ -46,7 +46,8 @@ while { true } do {
         private _g = _x;
         if !(_g getVariable ["AIC_hcEH", false]) then { [_g] call AIC_fnc_hcAttach; };
         _units = _units + ({ alive _x } count units _g);
-        if (dynamicSimulationEnabled _g) then { continue };
+        // groups with AIC_noDynSim may have Eden DynSim enabled without AIC managing them
+        if (dynamicSimulationEnabled _g && { !(_g getVariable ["AIC_noDynSim", false]) }) then { continue };
         private _ldr = leader _g;
         if (!alive _ldr) then { continue };
         private _side = side _g;

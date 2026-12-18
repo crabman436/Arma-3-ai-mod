@@ -57,9 +57,14 @@ if (!_landed && { !_force }) exitWith { false };
 // still in the air without anyone flying it (pilot dead, airframe
 // destroyed): out only with parachutes and only high enough
 // (AIC_fnc_paradrop); lower, they ride it down
-if (_isAir && { !_landed } && { ((getPosATL _carrier) select 2) > 5 }) exitWith {
+private _h = 0;
+if (_isAir && { !_landed }) then {
+    private _p = getPosASL _carrier;
+    _h = if (surfaceIsWater _p) then { _p select 2 } else { (getPosATL _carrier) select 2 };
+};
+if (_isAir && { !_landed } && { _h > 5 }) exitWith {
     private _aboard = (units _group) select { alive _x && { (objectParent _x) isEqualTo _carrier } };
-    if (_aboard isEqualTo [] || { ((getPosATL _carrier) select 2) < (AIC_PARA_MIN_HEIGHT * 0.5) }) exitWith { false };
+    if (_aboard isEqualTo [] || { _h < (AIC_PARA_MIN_HEIGHT * 0.5) }) exitWith { false };
     [_aboard, _carrier] call AIC_fnc_paradrop;
     ["%1: group %2 bails out of %3 by parachute", [side _group, groupId _group, typeOf _carrier]] call AIC_fnc_log;
     true

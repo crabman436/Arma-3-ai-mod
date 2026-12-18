@@ -78,15 +78,22 @@ private _checkBases = _cmdSide in [west, east, independent, civilian];
 private _collected = _cmd getOrDefault ["collectedMarkers", createHashMap];
 if !(_collected isEqualType createHashMap) then { _collected = createHashMap; };
 private _newMarker = false;
+private _deadMarkers = [];
 {
-    if (
-        !(_y isEqualType [])
-        || { count _y < 2 }
-        || { (markerShape _x) isNotEqualTo "" && { ((getMarkerPos _x) distance2D _y) > 1 } }
-    ) exitWith {
+    if (!(_y isEqualType []) || { count _y < 2 }) exitWith {
         _newMarker = true;
     };
+    if ((markerShape _x) isEqualTo "") then {
+        _deadMarkers pushBack _x;
+    } else {
+        if (((getMarkerPos _x) distance2D _y) > 1) exitWith {
+            _newMarker = true;
+        };
+    };
 } forEach _collected;
+if (_deadMarkers isNotEqualTo []) then {
+    { _collected deleteAt _x; } forEach _deadMarkers;
+};
 if (!_newMarker) then {
     private _allMarkers = allMapMarkers;
     if (_allMarkers isNotEqualTo (_cmd getOrDefault ["lastMarkers", []])) then {
@@ -107,27 +114,53 @@ private _hqMissing = count ([_cmd, AIC_BASE_ID] call AIC_fnc_getObjective) == 0;
 if (_newMarker || _hqMissing) then {
     [_cmd] call AIC_fnc_collectObjectives;
     _objectives = _cmd getOrDefault ["objectives", []];
-    _cmd set ["lastMarkers", allMapMarkers];
 };
 
-// prune MODULE objectives whose Eden logic was deleted (scripted MODULE records have no "logic" key)
+// prune MODULE objectives whose Eden logic(s) were deleted (scripted MODULE records have neither "logics" nor "logic")
 private _removedIds = [];
 private _kept = [];
 {
-    if (
-        _x isEqualType createHashMap
-        && { (_x getOrDefault ["source", ""]) isEqualTo "MODULE" }
-        && { "logic" in _x }
-        && { (_x getOrDefault ["logic", objNull]) isEqualType objNull }
-        && { isNull (_x get "logic") }
-    ) then {
+    private _drop = false;
+    if (_x isEqualType createHashMap && { (_x getOrDefault ["source", ""]) isEqualTo "MODULE" }) then {
+        private _hasLogics = "logics" in _x;
+        private _hasLogic = "logic" in _x;
+        if (_hasLogics || _hasLogic) then {
+            private _rawVal = if (_hasLogics) then { _x getOrDefault ["logics", []] } else { [] };
+            private _rawIsArr = _rawVal isEqualType [];
+            private _rawLogics = if (_rawIsArr) then { _rawVal } else { [] };
+            private _liveLogics = [];
+            {
+                if (_x isEqualType objNull && { !isNull _x }) then {
+                    _liveLogics pushBackUnique _x;
+                };
+            } forEach _rawLogics;
+            private _single = _x getOrDefault ["logic", objNull];
+            private _singleIsObj = _single isEqualType objNull;
+            if (_singleIsObj && { !isNull _single }) then {
+                _liveLogics pushBackUnique _single;
+            };
+            if (_liveLogics isEqualTo []) then {
+                if ((_hasLogics && { _rawIsArr }) || { _hasLogic && { _singleIsObj } }) then {
+                    _drop = true;
+                };
+            } else {
+                if (_hasLogics && { _liveLogics isNotEqualTo _rawLogics }) then {
+                    _x set ["logics", _liveLogics];
+                };
+                if (!_singleIsObj || { isNull _single }) then {
+                    _x set ["logic", _liveLogics select 0];
+                };
+            };
+        };
+    };
+    if (_drop) then {
         private _rid = _x getOrDefault ["id", ""];
         if (_rid isEqualType "" && { _rid isNotEqualTo "" }) then { _removedIds pushBack _rid; };
     } else {
         _kept pushBack _x;
     };
 } forEach _objectives;
-if (_removedIds isNotEqualTo []) then {
+if (count _kept < count _objectives) then {
     _objectives = _kept;
     _cmd set ["objectives", _objectives];
     private _index = _cmd getOrDefault ["objectiveIndex", createHashMap];
@@ -165,7 +198,7 @@ private _uGrid = createHashMap;
             private _uPos = if (isNull _veh) then {
                 getPosATL _x
             } else {
-                if (alive _veh && { !(_veh isKindOf "Air") }) then { getPosATL _veh } else { [] }
+                if (alive _veh && { !(_veh isKindOf "Air") } && { isNull (isVehicleCargo _veh) }) then { getPosATL _veh } else { [] }
             };
             if (_uPos isNotEqualTo []) then {
                 private _k = [floor ((_uPos select 0) / _cellSize), floor ((_uPos select 1) / _cellSize)];

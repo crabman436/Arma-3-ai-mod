@@ -14,9 +14,11 @@
         array of units where the engine command takes one (doMove, doFollow,
         orderGetIn, allowGetIn, joinSilent, doWatch, ...).
 
-        "batch" runs an array of `[command, argument]` (or `[command]`) ops
-        against a single target or each element of a target array in one
-        call / RPC (nested "batch" ops are ignored).
+        "batch" runs an array of `[command, argument]` (or `[command]` for
+        unary commands) ops against a single target or each element of a
+        target array in one call / RPC (nested "batch" ops are ignored;
+        binary ops missing an argument are skipped; object-array ops filter
+        out GROUP targets).
 
     Parameters:
         None
@@ -54,6 +56,7 @@ createHashMapFromArray [
     ["limitSpeed", { (_this select 0) limitSpeed (_this select 1) }],
     ["disableAI", { (_this select 0) disableAI (_this select 1) }],
     ["enableAI", { (_this select 0) enableAI (_this select 1) }],
+    ["marchAutoCombat", { private _t = _this select 0; private _on = _this select 1; if !(_on isEqualType true) exitWith {}; private _units = if (_t isEqualType []) then { _t } else { [_t] }; { if (_x isEqualType objNull && { alive _x } && { !isPlayer _x }) then { if (_on) then { if (isNil { _x getVariable "AIC_marchAutoCombat" }) then { _x setVariable ["AIC_marchAutoCombat", _x checkAIFeature "AUTOCOMBAT"]; }; _x disableAI "AUTOCOMBAT"; } else { private _prev = _x getVariable "AIC_marchAutoCombat"; if (!isNil "_prev") then { if (_prev isEqualTo true) then { _x enableAI "AUTOCOMBAT"; } else { _x disableAI "AUTOCOMBAT"; }; _x setVariable ["AIC_marchAutoCombat", nil]; }; }; }; } forEach _units; }],
     ["setSkill", { (_this select 0) setSkill (_this select 1) }],
     ["setVelocity", { (_this select 0) setVelocity (_this select 1) }],
     ["allowDamage", { (_this select 0) allowDamage (_this select 1) }],
@@ -63,8 +66,8 @@ createHashMapFromArray [
     ["join", { (_this select 0) join (_this select 1) }],
     ["reveal", { (_this select 0) reveal (_this select 1) }],
     // vehicles: getting in and out
-    ["orderGetIn", { private _t = _this select 0; if !(_t isEqualType []) then { _t = [_t]; }; _t orderGetIn (_this select 1) }],
-    ["allowGetIn", { private _t = _this select 0; if !(_t isEqualType []) then { _t = [_t]; }; _t allowGetIn (_this select 1) }],
+    ["orderGetIn", { private _t = _this select 0; if (_t isEqualType grpNull) exitWith {}; if !(_t isEqualType []) then { _t = [_t]; } else { _t = _t select { _x isEqualType objNull }; }; if (_t isEqualTo []) exitWith {}; _t orderGetIn (_this select 1) }],
+    ["allowGetIn", { private _t = _this select 0; if (_t isEqualType grpNull) exitWith {}; if !(_t isEqualType []) then { _t = [_t]; } else { _t = _t select { _x isEqualType objNull }; }; if (_t isEqualTo []) exitWith {}; _t allowGetIn (_this select 1) }],
     ["leaveVehicle", { (_this select 0) leaveVehicle (_this select 1) }],
     ["assignAsCargo", { (_this select 0) assignAsCargo (_this select 1) }],
     ["assignAsDriver", { (_this select 0) assignAsDriver (_this select 1) }],
@@ -87,8 +90,12 @@ createHashMapFromArray [
     ["engineOn", { (_this select 0) engineOn (_this select 1) }],
     ["setFuel", { (_this select 0) setFuel (_this select 1) }],
     ["setVehicleAmmo", { (_this select 0) setVehicleAmmo (_this select 1) }],
+    ["setVehicleAmmoDef", { (_this select 0) setVehicleAmmoDef (_this select 1); }],
+    ["addMagazineTurret", { (_this select 0) addMagazineTurret (_this select 1); }],
     ["doArtilleryFire", { (_this select 0) doArtilleryFire (_this select 1) }],
     // unit equipment (paradrop backpack restore)
+    ["removeBackpack", { removeBackpack (_this select 0); }],
+    ["addBackpack", { (_this select 0) addBackpack (_this select 1); }],
     ["clearAllItemsFromBackpack", { clearAllItemsFromBackpack (_this select 0); }],
     ["addItemToBackpack", { (_this select 0) addItemToBackpack (_this select 1); }],
     // supply cargo
@@ -96,5 +103,5 @@ createHashMapFromArray [
     ["setFuelCargo", { (_this select 0) setFuelCargo (_this select 1); }],
     ["setAmmoCargo", { (_this select 0) setAmmoCargo (_this select 1); }],
     // batched commands (one RPC / call for a sequence of ops on the same target(s))
-    ["batch", { private _t = _this select 0; private _ops = _this select 1; private _cmds = AIC_ns get "cmds"; if (isNil "_cmds" || { !(_ops isEqualType []) }) exitWith {}; private _targets = if (_t isEqualType []) then { _t } else { [_t] }; private _arrCmds = ["doFollow", "doWatch", "doStop", "doGetOut", "doMove", "orderGetIn", "allowGetIn", "joinSilent"]; { if (_x isEqualType [] && { count _x >= 1 }) then { private _c = _x select 0; if (_c isEqualType "" && { _c isNotEqualTo "batch" }) then { private _fn = _cmds getOrDefault [_c, {}]; if (_fn isNotEqualTo {}) then { private _arg = if (count _x >= 2) then { _x select 1 } else { 0 }; if (_c in _arrCmds) then { [_targets, _arg] call _fn; } else { { [_x, _arg] call _fn; } forEach _targets; }; }; }; }; } forEach _ops; }]
+    ["batch", { private _t = _this select 0; private _ops = _this select 1; private _cmds = AIC_ns get "cmds"; if (isNil "_cmds" || { !(_ops isEqualType []) }) exitWith {}; private _targets = if (_t isEqualType []) then { _t } else { [_t] }; private _objTargets = _targets select { _x isEqualType objNull }; private _arrCmds = ["doFollow", "doWatch", "doStop", "doGetOut", "doMove", "orderGetIn", "allowGetIn", "joinSilent", "marchAutoCombat"]; private _unaryCmds = ["doStop", "moveOut", "doGetOut", "unassignVehicle", "clearAllItemsFromBackpack", "removeBackpack"]; { if (_x isEqualType [] && { count _x >= 1 }) then { private _c = _x select 0; if (_c isEqualType "" && { _c isNotEqualTo "batch" } && { count _x >= 2 || { _c in _unaryCmds } }) then { private _fn = _cmds getOrDefault [_c, {}]; if (_fn isNotEqualTo {}) then { private _arg = if (count _x >= 2) then { _x select 1 } else { 0 }; if (_c in _arrCmds) then { if (_objTargets isNotEqualTo []) then { [_objTargets, _arg] call _fn; }; } else { { [_x, _arg] call _fn; } forEach _targets; }; }; }; }; } forEach _ops; }]
 ]

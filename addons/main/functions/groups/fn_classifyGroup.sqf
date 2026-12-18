@@ -68,7 +68,7 @@ private _vehPaxCount = createHashMap; // hashValue veh -> known passenger/dismou
         continue;
     };
     // a garrison gunner (AIC_fnc_garrisonBuildings) stays infantry
-    if (isNull _veh || {!isNull (_unit getVariable ["AIC_gunnerOf", objNull])}) then {
+    if (isNull _veh || {(_unit getVariable ["AIC_gunnerOf", objNull]) isEqualTo _veh}) then {
         _infScore = _infScore + 1;
     } else {
         _vehicles pushBackUnique _veh;

@@ -42,6 +42,29 @@ if (isNil "_wCache") then {
     AIC_ns set ["weaponArmamentClasses", _wCache];
 };
 private _level = [0, 2] select (_veh isKindOf "Tank");
+private _fnc_hasHeavy = {
+    params ["_mags"];
+    (_mags findIf {
+        private _ammo = getText (configFile >> "CfgMagazines" >> _x >> "ammo");
+        private _aCfg = configFile >> "CfgAmmo" >> _ammo;
+        getNumber (_aCfg >> "explosive") > 0 && { getNumber (_aCfg >> "indirectHit") > 2 }
+    }) >= 0
+};
+private _fnc_cfgHasHeavy = {
+    params ["_cfg"];
+    if ([getArray (_cfg >> "magazines")] call _fnc_hasHeavy) exitWith { true };
+    private _found = false;
+    {
+        private _wellCfg = configFile >> "CfgMagazineWells" >> _x;
+        if (isClass _wellCfg) then {
+            {
+                if ([getArray _x] call _fnc_hasHeavy) exitWith { _found = true; };
+            } forEach (configProperties [_wellCfg, "isArray _x", true]);
+        };
+        if (_found) exitWith {};
+    } forEach (getArray (_cfg >> "magazineWell"));
+    _found
+};
 
 {
     {
@@ -51,30 +74,28 @@ private _level = [0, 2] select (_veh isKindOf "Tank");
             private _sound = toLowerANSI getText (_wCfg >> "nameSound");
             private _wLow = toLowerANSI _wep;
             private _dLow = toLowerANSI getText (_wCfg >> "displayName");
-            private _heavy = _sound in ["cannon", "rockets", "missiles", "grenade", "gmg"]
+            private _heavy = _sound in ["cannon", "rockets", "missiles", "gmg"]
                 || { (_wLow find "gmg") >= 0 }
                 || { (_dLow find "gmg") >= 0 }
-                || { (_dLow find "grenade") >= 0 }
-                || {
-                    (getArray (_wCfg >> "magazines")) findIf {
-                        private _ammo = getText (configFile >> "CfgMagazines" >> _x >> "ammo");
-                        private _aCfg = configFile >> "CfgAmmo" >> _ammo;
-                        getNumber (_aCfg >> "explosive") > 0 && { getNumber (_aCfg >> "indirectHit") > 2 }
-                    } >= 0
-                };
+                || { (_dLow find "grenade launcher") >= 0 && { (_dLow find "smoke") < 0 } }
+                || { [_wCfg] call _fnc_cfgHasHeavy };
+            if (!_heavy) then {
+                {
+                    if ((toLowerANSI _x) isNotEqualTo "this" && { [_wCfg >> _x] call _fnc_cfgHasHeavy }) exitWith {
+                        _heavy = true;
+                    };
+                } forEach (getArray (_wCfg >> "muzzles"));
+            };
             _wCache set [_wep, [1, 2] select _heavy];
         };
         _level = _level max (_wCache get _wep);
     } forEach (_x select 1);
 } forEach _armedTurrets;
 
+private _rawPylons = getPylonMagazines _veh;
 if (_level < 2) then {
-    private _pylonMags = (getPylonMagazines _veh) select { _x isNotEqualTo "" };
-    if (_pylonMags findIf {
-        private _ammo = getText (configFile >> "CfgMagazines" >> _x >> "ammo");
-        private _aCfg = configFile >> "CfgAmmo" >> _ammo;
-        getNumber (_aCfg >> "explosive") > 0 && { getNumber (_aCfg >> "indirectHit") > 2 }
-    } >= 0) then {
+    private _pylonMags = _rawPylons select { _x isNotEqualTo "" };
+    if ([_pylonMags] call _fnc_hasHeavy) then {
         _level = 2;
     };
 };
@@ -89,7 +110,15 @@ if (isNil "_classCache") then {
 };
 private _class = typeOf _veh;
 if !(_class in _classCache) then {
-    _classCache set [_class, _level];
+    private _pylonCfg = configOf _veh >> "Components" >> "TransportPylonsComponent" >> "Pylons";
+    private _cfgPylons = if (isClass _pylonCfg) then {
+        (configProperties [_pylonCfg, "isClass _x", true]) apply { toLowerANSI getText (_x >> "attachment") }
+    } else {
+        []
+    };
+    if ((_rawPylons apply { toLowerANSI _x }) isEqualTo _cfgPylons) then {
+        _classCache set [_class, _level];
+    };
 };
 
 _level

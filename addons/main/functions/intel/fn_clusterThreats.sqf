@@ -116,7 +116,11 @@ private _threats = [];
 {
     _x params ["_centre", "_list"];
     private _power = 0;
-    { _power = _power + (_x getOrDefault ["power", 0]); } forEach _list;
+    {
+        private _p = _x getOrDefault ["power", 0];
+        if !(_p isEqualType 0) then { _p = 0; };
+        _power = _power + _p;
+    } forEach _list;
     _threats pushBack createHashMapFromArray [
         ["pos", _centre],
         ["power", _power],

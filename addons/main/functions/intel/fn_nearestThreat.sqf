@@ -41,9 +41,36 @@ if (_threats isEqualTo [] && { _known isEqualTo [] }) exitWith { [] };
 private _cellSize = 500;
 private _tCount = count _threats;
 private _kCount = count _known;
-private _tFirst = if (_tCount > 0 && { (_threats select 0) isEqualType createHashMap }) then { (_threats select 0) getOrDefault ["pos", []] } else { [] };
-private _kFirst = if (_kCount > 0 && { (_known select 0) isEqualType createHashMap }) then { (_known select 0) getOrDefault ["pos", []] } else { [] };
-private _stamp = [_tCount, _kCount, _tFirst, _kFirst];
+private _fnc_copyPos = {
+    params ["_arr", "_idx"];
+    if (_idx < 0 || { _idx >= count _arr }) exitWith { [] };
+    private _rec = _arr select _idx;
+    if !(_rec isEqualType createHashMap) exitWith { [] };
+    private _p = _rec getOrDefault ["pos", []];
+    if (_p isEqualType []) then { +_p } else { [] }
+};
+private _tFirst = [_threats, 0] call _fnc_copyPos;
+private _tLast = [_threats, _tCount - 1] call _fnc_copyPos;
+private _kFirst = [_known, 0] call _fnc_copyPos;
+private _kLast = [_known, _kCount - 1] call _fnc_copyPos;
+private _sig = [];
+{
+    {
+        if (_x isEqualType createHashMap) then {
+            private _p = _x getOrDefault ["pos", []];
+            private _pw = _x getOrDefault ["power", 0];
+            if !(_pw isEqualType 0) then { _pw = 0; };
+            if (_p isEqualType [] && { count _p >= 2 } && { (_p select 0) isEqualType 0 } && { (_p select 1) isEqualType 0 }) then {
+                _sig pushBack [_p select 0, _p select 1, _pw];
+            } else {
+                _sig pushBack ["", _pw];
+            };
+        } else {
+            _sig pushBack [];
+        };
+    } forEach _x;
+} forEach [_threats, _known];
+private _stamp = [_tCount, _kCount, _tFirst, _kFirst, _tLast, _kLast, _sig];
 
 private _grid = _cmd getOrDefault ["threatGrid", createHashMap];
 if (

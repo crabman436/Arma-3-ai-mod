@@ -228,14 +228,16 @@ if (_useMorale) then {
                     {
                         if (_pool isEqualTo []) then {break};
                         private _veh = _x;
-                        if (isNull (assignedDriver _veh)) then {
+                        private _ad = assignedDriver _veh;
+                        if (isNull _ad || { !alive _ad }) then {
                             private _assigned = [];
                             private _drv = _pool deleteAt 0;
                             [_drv, "assignAsDriver", _veh] call AIC_fnc_do;
                             _assigned pushBack _drv;
                             if (_pool isNotEqualTo []) then {
                                 private _armed = ([_veh] call AIC_fnc_vehicleArmament) > 0;
-                                if (_armed && {isNull (assignedGunner _veh)} && {(_veh emptyPositions "gunner") > 0}) then {
+                                private _ag = assignedGunner _veh;
+                                if (_armed && { isNull _ag || { !alive _ag } } && { (_veh emptyPositions "gunner") > 0 }) then {
                                     private _gnr = _pool deleteAt 0;
                                     [_gnr, "assignAsGunner", _veh] call AIC_fnc_do;
                                     _assigned pushBack _gnr;

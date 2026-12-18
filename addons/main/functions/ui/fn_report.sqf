@@ -186,7 +186,6 @@ if ((allPlayers findIf { alive _x && { (side group _x) isEqualTo _side } && { !(
     _last deleteAt "pendingCommit";
     _last deleteAt "pendingReserves";
     _last deleteAt "pending";
-    if !("time" in _last) then { _last set ["time", _now]; };
     _cmd set ["lastReport", _last];
     _cmd set ["ordersOut", createHashMap];
     false
@@ -592,9 +591,9 @@ private _text = (_all select [0, AIC_REPORT_PARTS]) joinString ". ";
 if (_rest isNotEqualTo []) then { _text = _text + format [". (%1 more to follow)", count _rest]; };
 
 private _sent = [_side, _text + "."] call AIC_fnc_sideMessage;
+if (!_sent) exitWith { false };
 [_last] call _fnc_storeBaseline;
 _cmd set ["ordersOut", createHashMap];
-if (!_sent) exitWith { false };
 
 _last set ["time", _now];
 _last set ["pending", _rest];

@@ -109,9 +109,9 @@ private _slots = []; // [slot id, position, facing]
 private _need = count _vehicles;
 // 1. approaches, the threatened (or arrival) side first
 private _appr = _layout getOrDefault ["approaches", []];
-private _vergeCache = _layout getOrDefault ["vergeSpots", createHashMap];
+private _vergeCache = _obj getOrDefault ["vergeSpots", createHashMap];
 if !(_vergeCache isEqualType createHashMap) then {_vergeCache = createHashMap};
-if !("vergeSpots" in _layout) then {_layout set ["vergeSpots", _vergeCache]};
+if !("vergeSpots" in _obj) then {_obj set ["vergeSpots", _vergeCache]};
 // (sorted as [bearing diff, index]: never an array of mixed types as a sort key)
 private _order = [];
 {_order pushBack [[_x select 0, _facing] call _fnc_angDiff, _forEachIndex]} forEach _appr;

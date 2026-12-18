@@ -107,7 +107,7 @@ private _hasHq = _hqPos isEqualType [] && { count _hqPos >= 2 } && { (_hqPos sel
 {
     private _mod = _x;
     private _objectives = _cmd getOrDefault ["objectives", []];
-    if ((_objectives findIf { (_x getOrDefault ["logic", objNull]) isEqualTo _mod }) >= 0) then { continue };
+    if ((_objectives findIf { ((_x getOrDefault ["logic", objNull]) isEqualTo _mod) || { _mod in (_x getOrDefault ["logics", []]) } }) >= 0) then { continue };
     private _name = [_mod, "Name", "Objective"] call AIC_fnc_moduleAttr;
     private _radius = ([_mod, "Radius", _defRadius] call AIC_fnc_moduleAttr) max 0;
     private _priority = [_mod, "Priority", 2] call AIC_fnc_moduleAttr;
@@ -126,7 +126,17 @@ private _hasHq = _hqPos isEqualType [] && { count _hqPos >= 2 } && { (_hqPos sel
                 _hqObj set ["owner", _side];
                 _existingHq = _hqObj;
             };
-            if (_name isNotEqualTo "") then { _hqObj set ["name", _name]; };
+            private _oldRad = _hqObj getOrDefault ["radius", 0];
+            if (_effRadius > _oldRad) then { _hqObj set ["radius", _effRadius]; };
+            private _logics = _hqObj getOrDefault ["logics", []];
+            if !(_logics isEqualType []) then { _logics = []; };
+            if !(_mod in _logics) then {
+                if (_name isNotEqualTo "" && { !(_mod getVariable ["AIC_autoName", false]) }) then {
+                    _hqObj set ["name", _name];
+                };
+                _logics pushBack _mod;
+                _hqObj set ["logics", _logics];
+            };
         };
     } else {
         private _rec = [
@@ -142,7 +152,11 @@ private _hasHq = _hqPos isEqualType [] && { count _hqPos >= 2 } && { (_hqPos sel
         if (count _rec > 0) then {
             if (_garrison > 0) then { _rec set ["garrison", _garrison]; };
             if (_isBase) then { _rec set ["isBase", true]; };
-            _rec set ["logic", _mod];
+            if (isNull (_rec getOrDefault ["logic", objNull])) then { _rec set ["logic", _mod]; };
+            private _logics = _rec getOrDefault ["logics", []];
+            if !(_logics isEqualType []) then { _logics = []; };
+            _logics pushBackUnique _mod;
+            _rec set ["logics", _logics];
         };
     };
 } forEach _objModules;

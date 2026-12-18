@@ -69,6 +69,7 @@ private _hqPos = if (count _existingHq > 0) then {
 };
 private _hasHq = _hqPos isEqualType [] && { count _hqPos >= 2 } && { (_hqPos select 0) isEqualType 0 } && { (_hqPos select 1) isEqualType 0 };
 private _side = _cmd getOrDefault ["side", sideUnknown];
+private _allMarkers = allMapMarkers;
 
 // ---------------------------------------------------------------- 1. modules
 if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
@@ -96,12 +97,39 @@ if (_objectiveModules isEqualType []) then {
             // rather than creating a second isBase record beside it
             private _hqObj = [_cmd, _hqPos, "HQ", _radius, _priority, "BASE", true, _garrison] call AIC_fnc_addObjective;
             if (count _hqObj > 0) then {
-                if (count _existingHq == 0) then { _hqObj set ["owner", _side]; };
-                if (_name isNotEqualTo "") then { _hqObj set ["name", _name]; };
+                if (count _existingHq == 0) then {
+                    _hqObj set ["owner", _side];
+                    _existingHq = _hqObj;
+                };
+                private _oldRad = _hqObj getOrDefault ["radius", 0];
+                if (_effRadius > _oldRad) then { _hqObj set ["radius", _effRadius]; };
+                private _logics = _hqObj getOrDefault ["logics", []];
+                if !(_logics isEqualType []) then { _logics = []; };
+                _logics = _logics select { _x isEqualType objNull && { !isNull _x } };
+                if !(_logic in _logics) then {
+                    if (_name isNotEqualTo "" && { !(_logic getVariable ["AIC_autoName", false]) }) then {
+                        _hqObj set ["name", _name];
+                    };
+                    _logics pushBack _logic;
+                    _hqObj set ["logics", _logics];
+                };
             };
         } else {
             private _rec = [_cmd, _modPos, _name, _radius, _priority, "MODULE", _isBase, _garrison] call AIC_fnc_addObjective;
-            if (count _rec > 0) then { _rec set ["logic", _logic]; };
+            if (count _rec > 0) then {
+                private _logics = _rec getOrDefault ["logics", []];
+                if !(_logics isEqualType []) then { _logics = []; };
+                _logics = _logics select { _x isEqualType objNull && { !isNull _x } };
+                private _existingLogic = _rec getOrDefault ["logic", objNull];
+                if (_existingLogic isEqualType objNull && { !isNull _existingLogic }) then {
+                    _logics pushBackUnique _existingLogic;
+                };
+                _logics pushBackUnique _logic;
+                _rec set ["logics", _logics];
+                if !(_existingLogic isEqualType objNull && { !isNull _existingLogic }) then {
+                    _rec set ["logic", _logics param [0, _logic]];
+                };
+            };
         };
     } forEach _objectiveModules;
 };
@@ -160,7 +188,7 @@ _cmd set ["collectedMarkers", _collected];
         [_cmd, getMarkerPos _marker, _name, _radius, _priority, "MARKER"] call AIC_fnc_addObjective;
         _collected set [_marker, getMarkerPos _marker];
     };
-} forEach allMapMarkers;
+} forEach _allMarkers;
 
 // ---------------------------------------------------------------- 2b. base markers (own side only)
 private _basePrefix = AIC_MARKER_BASE_PREFIX + toLowerANSI str _side; // west / east / guer / civ
@@ -186,7 +214,7 @@ if (_side in [west, east, independent, civilian]) then {
                 _otherBaseMarkers pushBack _entry;
             };
         };
-    } forEach allMapMarkers;
+    } forEach _allMarkers;
 
     // process the HQ-covering base marker first (nearest to HQ, largest radius
     // on tie) so a smaller adjacent base marker never blocks BASE_HQ
@@ -208,7 +236,7 @@ if (_side in [west, east, independent, civilian]) then {
                 // the HQ stands on this marker: it is BASE_HQ
                 private _hqObj = [_cmd, _hqPos, "HQ", _radius, _priority, "BASE", true, 0] call AIC_fnc_addObjective;
                 if (count _hqObj > 0) then {
-                    _hqObj set ["owner", _side];
+                    if (count _existingHq == 0) then { _hqObj set ["owner", _side]; };
                     _hqObj set ["name", _name];
                 };
             } else {
@@ -217,6 +245,7 @@ if (_side in [west, east, independent, civilian]) then {
         };
     } forEach _orderedBaseMarkers;
 };
+_cmd set ["lastMarkers", _allMarkers];
 
 // ---------------------------------------------------------------- 3. locations
 if (([_cmd, "autoObjectives"] call AIC_fnc_getSetting) isEqualTo true) then {

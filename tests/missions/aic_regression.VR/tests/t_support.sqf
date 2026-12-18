@@ -36,7 +36,7 @@ for "_i" from 0 to 1 do { _atk pushBack ([west, ([0, -1400] call AIC_T_at) vecto
             params ["_unit", "_killer", "_instigator"];
             private _src = [_instigator, _killer] select (isNull _instigator);
             private _shooter = if (isNull _src || { _src isKindOf "CAManBase" }) then { _src } else { effectiveCommander _src };
-            if (!isNull _shooter) then {
+            if (!isNull _shooter && { !(_shooter isEqualTo _unit) }) then {
                 _unit setVariable ["AIC_T_killer", _shooter];
             };
         }];

@@ -34,8 +34,12 @@ private _objectiveModules = AIC_ns get "objectiveModules";
 
 // --- normalise attributes (AIC_fnc_moduleAttr: the one rule every reader uses)
 private _name = [_logic, "Name", ""] call AIC_fnc_moduleAttr;
+private _autoName = false;
 if (_name isEqualTo "") then {
     _name = format ["Objective %1", count _objectiveModules + 1];
+    _autoName = true;
+} else {
+    _autoName = _logic getVariable ["AIC_autoName", false];
 };
 
 // 0 (or less) = the commander's "objectiveRadius" (AIC_fnc_addObjective)
@@ -49,6 +53,7 @@ private _garrison = ([_logic, "Garrison", 0] call AIC_fnc_moduleAttr) max 0;
 private _isBase = [_logic, "IsBase", false] call AIC_fnc_moduleAttr;
 
 _logic setVariable ["Name", _name];
+if (_autoName) then { _logic setVariable ["AIC_autoName", true]; };
 _logic setVariable ["Radius", _radius];
 _logic setVariable ["Priority", _priority];
 _logic setVariable ["Garrison", _garrison];
@@ -79,7 +84,15 @@ private _pos = getPosATL _logic;
             private _hqObj = [_cmd, _hqPos, "HQ", _radius, _priority, "BASE", true, _garrison] call AIC_fnc_addObjective;
             if (count _hqObj > 0) then {
                 if (count _existingHq == 0) then { _hqObj set ["owner", _cmd getOrDefault ["side", sideUnknown]]; };
-                if (_name isNotEqualTo "") then { _hqObj set ["name", _name]; };
+                private _oldRad = _hqObj getOrDefault ["radius", 0];
+                if (_effRadius > _oldRad) then { _hqObj set ["radius", _effRadius]; };
+                private _logics = _hqObj getOrDefault ["logics", []];
+                if !(_logics isEqualType []) then { _logics = []; };
+                if !(_logic in _logics) then {
+                    if (_name isNotEqualTo "" && { !_autoName }) then { _hqObj set ["name", _name]; };
+                    _logics pushBack _logic;
+                    _hqObj set ["logics", _logics];
+                };
             };
         } else {
             private _rec = [_cmd, _pos, _name, _radius, _priority, "MODULE", _isBase, _garrison] call AIC_fnc_addObjective;
@@ -89,7 +102,11 @@ private _pos = getPosATL _logic;
             if (count _rec > 0) then {
                 if (_garrison > 0) then { _rec set ["garrison", _garrison]; };
                 if (_isBase) then { _rec set ["isBase", true]; };
-                _rec set ["logic", _logic];
+                if (isNull (_rec getOrDefault ["logic", objNull])) then { _rec set ["logic", _logic]; };
+                private _logics = _rec getOrDefault ["logics", []];
+                if !(_logics isEqualType []) then { _logics = []; };
+                _logics pushBackUnique _logic;
+                _rec set ["logics", _logics];
             };
         };
     };

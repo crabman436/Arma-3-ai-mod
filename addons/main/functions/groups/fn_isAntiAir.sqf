@@ -100,7 +100,15 @@ if (isNil "_classCache") then {
 };
 private _class = typeOf _veh;
 if !(_class in _classCache) then {
-    _classCache set [_class, _result];
+    private _pylonCfg = configOf _veh >> "Components" >> "TransportPylonsComponent" >> "Pylons";
+    private _cfgPylons = if (isClass _pylonCfg) then {
+        (configProperties [_pylonCfg, "isClass _x", true]) apply { toLowerANSI getText (_x >> "attachment") }
+    } else {
+        []
+    };
+    if (((getPylonMagazines _veh) apply { toLowerANSI _x }) isEqualTo _cfgPylons) then {
+        _classCache set [_class, _result];
+    };
 };
 
 _result

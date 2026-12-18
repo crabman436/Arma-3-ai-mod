@@ -125,11 +125,33 @@ _rec set ["ropeAce", false];
             if (isClass (configFile >> "CfgMovesMaleSdr" >> "States" >> _x)) exitWith { _anim = _x; };
         } forEach ["ACE_FastRoping", "LadderRifleStatic", "LadderCivilStatic"];
 
+        private _animRecip = createHashMap;
         private _fnc_anim = {
             params ["_u", "_move"];
-            if (_anim isEqualTo "" || { allPlayers isEqualTo [] }) exitWith {};
-            private _near = allPlayers select { (_x distance2D _veh) < 500 };
-            if (_near isNotEqualTo []) then { [_u, _move] remoteExec ["switchMove", _near]; };
+            if (_anim isEqualTo "") exitWith {};
+            private _key = hashValue _u;
+            if (_move isNotEqualTo "") then {
+                private _near = allPlayers select { (_x distance2D _veh) < 500 };
+                private _ownerId = if (!local _u) then { owner _u } else { 0 };
+                if (_near isNotEqualTo [] || { _ownerId > 0 }) then {
+                    _animRecip set [_key, [_near, _ownerId]];
+                    if (_near isNotEqualTo []) then { [_u, _move] remoteExec ["switchMove", _near]; };
+                    if (_ownerId > 0 && { (_near findIf { (owner _x) isEqualTo _ownerId }) < 0 }) then {
+                        [_u, _move] remoteExec ["switchMove", _ownerId];
+                    };
+                };
+            } else {
+                private _saved = _animRecip get _key;
+                _animRecip deleteAt _key;
+                if (!isNil "_saved") then {
+                    _saved params ["_near", "_ownerId"];
+                    private _aliveNear = _near select { !isNull _x };
+                    if (_aliveNear isNotEqualTo []) then { [_u, ""] remoteExec ["switchMove", _aliveNear]; };
+                    if (_ownerId > 0 && { (_aliveNear findIf { (owner _x) isEqualTo _ownerId }) < 0 }) then {
+                        [_u, ""] remoteExec ["switchMove", _ownerId];
+                    };
+                };
+            };
         };
 
         private _ropes = _use apply { ropeCreate [_veh, _x select 0, (((_x select 1) + 1) min AIC_ROPE_MAX) max 2] };
@@ -155,8 +177,13 @@ _rec set ["ropeAce", false];
         private _fnc_retry = {
             params ["_u", "_i", "_q"];
             private _n = (_u getVariable ["AIC_ropeTry", 0]) + 1;
-            _u setVariable ["AIC_ropeTry", _n];
-            if (_n < 10) then { _q pushBack _u; _next set [_i, time + 0.3]; };
+            if (_n < 10) then {
+                _u setVariable ["AIC_ropeTry", _n];
+                _q pushBack _u;
+                _next set [_i, time + 0.3];
+            } else {
+                _u setVariable ["AIC_ropeTry", nil];
+            };
         };
         private _t0 = time;
         waitUntil {
@@ -214,6 +241,7 @@ _rec set ["ropeAce", false];
                 _x params ["_u", "_i", "_s", "_top", "_k", "_at"];
                 if (!alive _u) then {
                     detach _u;
+                    _animRecip deleteAt (hashValue _u);
                     _active set [_forEachIndex, []];
                     continue;
                 };

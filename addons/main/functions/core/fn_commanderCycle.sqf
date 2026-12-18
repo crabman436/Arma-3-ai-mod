@@ -125,7 +125,7 @@ _infPlan append _otherPlan;
 [_cmd] call AIC_fnc_drainOrders; if (_prof) then { ["queue+drain"] call _fnc_prof; };
 
 // 9. logistics: garrisons between owned objectives / bases, then transports
-[_cmd] call AIC_fnc_garrisonCycle; _cmd set ["garrisonsTime", time]; if (_prof) then { ["garrisonCycle"] call _fnc_prof; };
+[_cmd] call AIC_fnc_garrisonCycle; if (_prof) then { ["garrisonCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_transportCycle; if (_prof) then { ["transportCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_recoverCycle; if (_prof) then { ["recoverCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_airliftCycle; if (_prof) then { ["airliftCycle"] call _fnc_prof; };
@@ -162,6 +162,8 @@ if (([_cmd, "debugMarkers"] call AIC_fnc_getSetting) isEqualTo true) then {
         { deleteMarker _x; } forEach _markers;
         _cmd set ["markers", []];
     };
+    _cmd deleteAt "markerMap";
+    _cmd deleteAt "markerState";
 };
 
 [_cmd] call AIC_fnc_report;

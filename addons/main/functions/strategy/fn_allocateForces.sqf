@@ -255,7 +255,7 @@ _threats = _threats select {
     && {(_x getOrDefault ["pos", []]) isEqualType []}
     && {count (_x getOrDefault ["pos", []]) >= 2}
 };
-private _threatSig = _threats apply {[_x get "pos", _x getOrDefault ["power", 0]]};
+private _threatSig = _threats apply {[+(_x get "pos"), _x getOrDefault ["power", 0]]};
 
 private _retreatThreshold = [_cmd, "retreatThreshold"] call AIC_fnc_getSetting;
 private _reserveRatio = (([_cmd, "reserveRatio"] call AIC_fnc_getSetting) max 0) min 1;
@@ -370,6 +370,7 @@ if (_jevWeight > 0 && {count _advice > 0}) then {
         if (_reserveRatio > 0) then {
             _reserveRatio = (_reserveRatio * (1 - _cut)) max 0.05;
         };
+        private _garrisonsMutated = false;
         {
             private _entry = _y;
             if !(_entry isEqualType createHashMap) then {continue};
@@ -381,8 +382,13 @@ if (_jevWeight > 0 && {count _advice > 0}) then {
                 if !(_surplus isEqualType 0) then {_surplus = 0};
                 _entry set ["desired", _desired * (1 - _cut)];
                 _entry set ["surplus", _surplus + _desired * _cut];
+                _garrisonsMutated = true;
             };
         } forEach _garrisons;
+        if (_garrisonsMutated) then {
+            // prevent a follow-up allocateForces call within 2 s from reusing cut values
+            _cmd deleteAt "garrisonsTime";
+        };
         // ("advice" "commit" is AIC_fnc_assaultCycle's: set only when a
         // reserve was actually sent in, so the report never claims a
         // commitment that did not happen)
@@ -1343,15 +1349,7 @@ private _fnc_release = {
             || {(_target getOrDefault ["riders", 0]) > 0}
             || {_liveAssault};
         if (!_holdingReal) then {
-            private _onBuckets = if (_tid == "") then {
-                [_poolByObj getOrDefault ["", []]]
-            } else {
-                if ((_target getOrDefault ["kind", ""]) == "HQ") then {
-                    [_poolByObj getOrDefault [_tid, []], _poolByObj getOrDefault ["", []]]
-                } else {
-                    [_poolByObj getOrDefault [_tid, []]]
-                }
-            };
+            private _onBuckets = [_poolByObj getOrDefault [_tid, []]];
             {
                 if ((_x findIf {
                     !((_x get "hv") in _handled)

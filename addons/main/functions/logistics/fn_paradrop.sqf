@@ -115,25 +115,37 @@ if (_units isEqualTo []) exitWith { scriptNull };
                     [_u, "allowDamage", true] call AIC_fnc_do;
                     _x set [3, -1];
                 };
-                if (!isNull _chute && { (crew _chute) isEqualTo [] }) then { deleteVehicle _chute; };
+                private _timedOut = (time - _t0) > AIC_PARA_TIMEOUT;
+                private _forceDone = (time - _t0) > (AIC_PARA_TIMEOUT + 15);
+                private _inChute = !isNull _chute && { !isNull _u } && { (objectParent _u) isEqualTo _chute };
+                if (!isNull _u && { _inChute || { !isNull attachedTo _u } }) then {
+                    if (_timedOut || { !alive _u }) then {
+                        if (_inChute) then { [_u, "moveOut"] call AIC_fnc_do; };
+                        if (!isNull attachedTo _u) then { detach _u; };
+                    };
+                    if (!_forceDone) then { continue };
+                };
+                if (!isNull _chute && { (crew _chute) isEqualTo [] || { _forceDone && { _inChute } } }) then { deleteVehicle _chute; };
+                if (!isNull _u && { !isNull objectParent _u } && { !_forceDone }) then { continue };
                 if (_saved isNotEqualTo [] && { !isNull _u } && { isNull objectParent _u }) then {
                     _saved params ["_bp", "_items"];
                     if (_bp isNotEqualTo AIC_PARA_BACKPACK) then {
-                        if ((backpack _u) isEqualTo AIC_PARA_BACKPACK) then { removeBackpackGlobal _u; };
-                        if (_bp isNotEqualTo "") then {
-                            _u addBackpackGlobal _bp;
-                            if (_items isEqualTo []) then {
-                                [_u, "clearAllItemsFromBackpack"] call AIC_fnc_do;
-                            } else {
-                                if (local _u) then {
-                                    clearAllItemsFromBackpack _u;
-                                    { _u addItemToBackpack _x; } forEach _items;
-                                } else {
-                                    private _itemOps = [["clearAllItemsFromBackpack"]];
-                                    { _itemOps pushBack ["addItemToBackpack", _x]; } forEach _items;
-                                    [_u, "batch", _itemOps] call AIC_fnc_do;
-                                };
+                        if (local _u) then {
+                            if ((backpack _u) isEqualTo AIC_PARA_BACKPACK) then { removeBackpackGlobal _u; };
+                            if (_bp isNotEqualTo "") then {
+                                _u addBackpackGlobal _bp;
+                                clearAllItemsFromBackpack _u;
+                                { _u addItemToBackpack _x; } forEach _items;
                             };
+                        } else {
+                            private _ops = [];
+                            if ((backpack _u) isEqualTo AIC_PARA_BACKPACK) then { _ops pushBack ["removeBackpack"]; };
+                            if (_bp isNotEqualTo "") then {
+                                _ops pushBack ["addBackpack", _bp];
+                                _ops pushBack ["clearAllItemsFromBackpack"];
+                                { _ops pushBack ["addItemToBackpack", _x]; } forEach _items;
+                            };
+                            if (_ops isNotEqualTo []) then { [_u, "batch", _ops] call AIC_fnc_do; };
                         };
                     };
                 };

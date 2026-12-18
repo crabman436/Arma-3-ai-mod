@@ -415,6 +415,12 @@ private _qrfHome = [];
                     _objRec set ["reconFails", 0];
                     _objRec set ["reconTime", time];
                     _objRec set ["reconContacts", _found];
+                } else {
+                    private _fails = _objRec getOrDefault ["reconFails", 0];
+                    if !(_fails isEqualType 0) then {_fails = 0};
+                    _fails = _fails + 1;
+                    _objRec set ["reconFails", _fails];
+                    if (_fails >= AIC_RECON_MAX_FAILS) then {_objRec set ["reconFailTime", time]};
                 };
             };
             if ((_objRec getOrDefault ["reconGroup", ""]) isEqualTo (hashValue _group)) then {_objRec set ["reconGroup", ""]};
@@ -463,7 +469,8 @@ private _qrfHome = [];
         ] call AIC_fnc_monitorGarrison;
         // the sentries raise the alarm
         if (_inPlace && {[_cmd, _group, _rec] call AIC_fnc_sentryWatch}) then {
-            _alarmMemo deleteAt _objId;
+            private _alarmId = if (_objId isNotEqualTo "") then {_objId} else {_rec getOrDefault ["home", ""]};
+            if (_alarmId isEqualType "" && {_alarmId isNotEqualTo ""}) then {_alarmMemo deleteAt _alarmId};
         };
     };
     // --- vehicle DEFEND with posts of their own (AIC_fnc_garrisonVehicles):
@@ -559,8 +566,16 @@ private _qrfHome = [];
                 [_group] call AIC_fnc_clearWaypoints;
                 // its own place in the helicopter park, if it has one
                 private _pad = _rec getOrDefault ["parkPad", objNull];
-                if (!(_pad isEqualType objNull) || {isNull _pad} || {(_veh distance2D _pad) > 300} || {!(_veh landAt [_pad, "LAND"])}) then {
+                if (!(_pad isEqualType objNull) || {isNull _pad} || {(_veh distance2D _pad) > 300}) then {
                     [_veh, "land", "LAND"] call AIC_fnc_do;
+                } else {
+                    if (local _veh) then {
+                        if !(_veh landAt [_pad, "LAND"]) then {
+                            [_veh, "land", "LAND"] call AIC_fnc_do;
+                        };
+                    } else {
+                        [_veh, "landAt", [_pad, "LAND"]] call AIC_fnc_do;
+                    };
                 };
             };
         };

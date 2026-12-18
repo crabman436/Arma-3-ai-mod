@@ -97,7 +97,7 @@ private _total = count _free;
 private _relGunners = [];
 {
     private _gun = _x getVariable ["AIC_gunnerOf", objNull];
-    if (!isNull _gun && {!alive _gun}) then {
+    if (!isNull _gun && {!alive _gun || {!((gunner _gun) in [objNull, _x])}}) then {
         if ((_gun getVariable ["AIC_gunner", objNull]) isEqualTo _x) then {_gun setVariable ["AIC_gunner", nil]};
         _x setVariable ["AIC_gunnerOf", nil];
         _relGunners pushBack _x;
@@ -328,8 +328,8 @@ if (_free isNotEqualTo [] && {_buildings isNotEqualTo []}) then {
     } forEach _buildings;
     _proxy sort true;
 
-    private _minBuildings = _needMen + 8;
-    private _minPositions = (_needMen * 2) + 8;
+    private _minBuildings = _needMen + 16;
+    private _minPositions = (_needMen * 3) + 12;
     private _collectedPos = 0;
     private _order = [];
     private _freeOf = createHashMap;

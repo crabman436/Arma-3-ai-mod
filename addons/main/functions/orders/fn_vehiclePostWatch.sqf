@@ -66,14 +66,30 @@ private _vehicles = [];
 
 while {call _fnc_live} do {
     private _leaderVeh = objectParent (leader _group);
-    // vehicles that died or lost their post drop out of the bookkeeping
-    _vehicles = _vehicles select {alive _x && {(_x getVariable ["AIC_vehPost", []]) isNotEqualTo []}};
-    _stopping = _stopping select {alive _x};
+    // vehicles that died, lost their post, or lost their crew from this group drop out
+    _vehicles = _vehicles select {
+        private _vCheck = _x;
+        alive _vCheck
+        && {(_vCheck getVariable ["AIC_vehPost", []]) isNotEqualTo []}
+        && {((crew _vCheck) findIf {alive _x && {(group _x) isEqualTo _group} && {(_vCheck getCargoIndex _x) < 0}}) >= 0}
+    };
+    // pick up any non-cargo vehicles newly crewed with a post by this group
+    {
+        private _v = objectParent _x;
+        if (alive _x && {!isNull _v} && {alive _v} && {(_v getCargoIndex _x) < 0} && {!(_v in _vehicles)} && {(_v getVariable ["AIC_vehPost", []]) isNotEqualTo []}) then {
+            _vehicles pushBack _v;
+        };
+    } forEach (units _group);
+    _stopping = _stopping select {alive _x && {_x in _vehicles}};
     _slowed = _slowed select {alive _x};
     private _open = 0;
     {
         private _v = _x;
-        if (_v isEqualTo _leaderVeh) then {continue};
+        if (_v isEqualTo _leaderVeh) then {
+            private _sIdx = _stopping find _v;
+            if (_sIdx >= 0) then {_stopping deleteAt _sIdx};
+            continue;
+        };
         if (_v getVariable ["AIC_vehPosted", false]) then {
             // halted: the engine goes off once it stands (while no threat is known)
             if (_v in _stopping && {(speed _v) < 1}) then {
@@ -103,8 +119,12 @@ while {call _fnc_live} do {
         };
     } forEach _vehicles;
     // the leader took over a held vehicle (his own was lost): let its driver drive
-    if (!isNull _leaderVeh && {_leaderVeh getVariable ["AIC_vehHeld", false]}) then {
-        [_leaderVeh, _group] call AIC_fnc_releaseVehicle;
+    if (!isNull _leaderVeh) then {
+        private _sIdx = _stopping find _leaderVeh;
+        if (_sIdx >= 0) then {_stopping deleteAt _sIdx};
+        if (_leaderVeh getVariable ["AIC_vehHeld", false]) then {
+            [_leaderVeh, _group] call AIC_fnc_releaseVehicle;
+        };
     };
     if (_open == 0 && {_stopping isEqualTo []}) exitWith {};
     sleep 1;

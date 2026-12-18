@@ -668,9 +668,31 @@ def extract_do_commands(expr: str) -> list[str]:
     if lit is not None:
         return [lit]
 
+    def _pair_closes_at_end(text: str) -> bool:
+        depth = 0
+        str_quote: str | None = None
+        i = 0
+        while i < len(text):
+            ch = text[i]
+            if str_quote is not None:
+                if ch == str_quote:
+                    if i + 1 < len(text) and text[i + 1] == str_quote:
+                        i += 2
+                        continue
+                    str_quote = None
+            elif ch in ('"', "'"):
+                str_quote = ch
+            elif ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                depth -= 1
+                if depth == 0:
+                    return i == len(text) - 1
+            i += 1
+        return False
+
     # Code block { ... }: inspect any `exitWith <rhs>` and the final non-empty statement
-    if s.startswith("{") and s.endswith("}"):
-        # Verify brace at 0 closes at len(s) - 1
+    if s.startswith("{") and s.endswith("}") and _pair_closes_at_end(s):
         stmts = [p for p in split_top_level_sqf(s[1:-1], ";") if p]
         cmds: list[str] = []
         for idx, stmt in enumerate(stmts):
@@ -683,35 +705,11 @@ def extract_do_commands(expr: str) -> list[str]:
         return cmds
 
     # Literal array [ ... ]
-    if s.startswith("[") and s.endswith("]"):
-        # Verify '[' at 0 closes at len(s) - 1 via depth check
-        depth = 0
-        str_quote: str | None = None
-        closes_at_end = False
-        i = 0
-        while i < len(s):
-            ch = s[i]
-            if str_quote is not None:
-                if ch == str_quote:
-                    if i + 1 < len(s) and s[i + 1] == str_quote:
-                        i += 2
-                        continue
-                    str_quote = None
-            elif ch in ('"', "'"):
-                str_quote = ch
-            elif ch in "([{":
-                depth += 1
-            elif ch in ")]}":
-                depth -= 1
-                if depth == 0:
-                    closes_at_end = i == len(s) - 1
-                    break
-            i += 1
-        if closes_at_end:
-            cmds = []
-            for elem in split_top_level_sqf(s[1:-1], ","):
-                cmds.extend(extract_do_commands(elem))
-            return cmds
+    if s.startswith("[") and s.endswith("]") and _pair_closes_at_end(s):
+        cmds = []
+        for elem in split_top_level_sqf(s[1:-1], ","):
+            cmds.extend(extract_do_commands(elem))
+        return cmds
 
     kws = _scan_top_level_keywords(s)
 

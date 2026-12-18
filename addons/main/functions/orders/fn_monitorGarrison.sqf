@@ -15,8 +15,9 @@
  *       weapons, buildings, perimeter); "garrisonToken", "garrisonTime"
  *       (time) and "garrisonDone" (true when nobody was sent) are set.
  *     - garrisoned: every unit that reached its position (closer than 3 m)
- *       is stopped there (doStop, the leader keeps his HOLD waypoint
- *       instead), takes its stance (setUnitPos: "UP" in a building,
+ *       is stopped there (doStop; the leader is only stopped when posted as
+ *       a sentry or inside a building, otherwise he keeps his HOLD
+ *       waypoint), takes its stance (setUnitPos: "UP" in a building,
  *       "MIDDLE" on the perimeter) and watches the threat, or outwards
  *       without one (doWatch). A unit whose move ended short of its spot
  *       (unitReady away from it: a door the engine gave up on, a blocked

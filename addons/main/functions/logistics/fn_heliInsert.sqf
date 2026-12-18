@@ -242,6 +242,13 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
         ["TR UNLOAD", []] call _fnc_unloadWp;
         ["%1: %2 gives up the fast rope for group %3 (%4), lands instead", [_side, groupId _tGroup, groupId _cGroup, _why]] call AIC_fnc_log;
     };
+    private _fnc_pos = {
+        params ["_key", "_fallback"];
+        private _p = _tRec getOrDefault [_key, []];
+        if !(_p isEqualType [] && { count _p >= 2 }) then { _p = _cRec getOrDefault [_key, []]; };
+        if !(_p isEqualType [] && { count _p >= 2 }) then { _p = _fallback; };
+        _p
+    };
     private _fnc_egress = {
         _guide = false;
         call _fnc_release;
@@ -249,10 +256,8 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
         [_veh, "flyInHeight", [[100, AIC_HOT_LOW_HEIGHT] select _aware, false]] call AIC_fnc_do;
         _forced = false;
         _height = _aware;
-        private _drop = _tRec getOrDefault ["dropPos", []];
-        if !(_drop isEqualType [] && { count _drop >= 2 }) then { _drop = _cRec getOrDefault ["dropPos", getPosATL _veh]; };
-        private _from = _tRec getOrDefault ["pickupPos", []];
-        if !(_from isEqualType [] && { count _from >= 2 }) then { _from = _cRec getOrDefault ["pickupPos", getPosATL _veh]; };
+        private _drop = ["dropPos", getPosATL _veh] call _fnc_pos;
+        private _from = ["pickupPos", getPosATL _veh] call _fnc_pos;
         private _threat = [_cmd, _drop, 2000] call AIC_fnc_nearestThreat;
         private _dir = if (_threat isEqualTo []) then { _drop getDir _from } else { _threat getDir _drop };
         private _p = (getPosATL _veh) getPos [AIC_EGRESS_DIST, _dir];
@@ -322,6 +327,12 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
         private _units = [];
         { _units append ((units _x) select { alive _x }); } forEach _activeGroups;
         if (_units isEqualTo []) exitWith {};
+        private _stragglers = [];
+        {
+            if (_x isEqualType grpNull && { !isNull _x } && { !(_x in _activeGroups) }) then {
+                _stragglers append ((units _x) select { alive _x && { (objectParent _x) isEqualTo _veh } });
+            };
+        } forEach (_tRec getOrDefault ["riders", []]);
         private _aboard = { (objectParent _x) isEqualTo _veh } count _units;
         private _vPos = getPosATL _veh;
         private _mode = _cRec getOrDefault ["insert", "LAND"];
@@ -330,7 +341,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
         // ------------------------------------------------ pickup
         if (!_boarded) then {
             if (_aboard < count _units) then {
-                private _pick = _tRec getOrDefault ["pickupPos", _cRec getOrDefault ["pickupPos", _vPos]];
+                private _pick = ["pickupPos", _vPos] call _fnc_pos;
                 private _d = _vPos distance2D _pick;
                 if (time >= _nextThreat) then {
                     _nextThreat = time + 5;
@@ -365,11 +376,11 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
                 _cRec set ["ropeBusy", false];
                 _cRec set ["ropeDone", true];
             };
-            if (_guide) then { [_tRec getOrDefault ["dropPos", _cRec getOrDefault ["dropPos", getPosATL _veh]]] call _fnc_steer; };
+            if (_guide) then { [["dropPos", getPosATL _veh] call _fnc_pos] call _fnc_steer; };
             continue;
         };
-        // the last man out (down the ropes or off the skids)
-        if (_aboard == 0) exitWith {
+        // the last man out (down the ropes or off the skids, including any aborted rider stragglers)
+        if (_aboard == 0 && { _stragglers isEqualTo [] }) exitWith {
             if (_mode in ["HOT", "ROPE"] || { _roping }) then {
                 call _fnc_egress;
                 // the squads off the LZ and ready to fight
@@ -390,7 +401,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
                 waitUntil { sleep 2; !alive _veh || { (_cmd getOrDefault ["enabled", false]) isNotEqualTo true } || { (time - _egress) > 60 } || { (_tRec getOrDefault ["rideId", -2]) isNotEqualTo _rideId } };
             };
         };
-        private _drop = _tRec getOrDefault ["dropPos", _cRec getOrDefault ["dropPos", _vPos]];
+        private _drop = ["dropPos", _vPos] call _fnc_pos;
         private _d = _vPos distance2D _drop;
 
         // a normal landing turns hot: contact near the LZ, fire on the way
@@ -420,6 +431,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
                 { if (_x isEqualType grpNull && { !isNull _x } && { !(_x in _activeGroups) }) then { [_x, _veh, false, false] call AIC_fnc_dismountCarrier; }; } forEach (_tRec getOrDefault ["riders", []]);
                 if ((time - _outTime) > AIC_HOT_UNLOAD_MAX) then {
                     { if ((objectParent _x) isEqualTo _veh) then { [_x, "moveOut"] call AIC_fnc_do; }; } forEach _units;
+                    { [_x, "moveOut"] call AIC_fnc_do; } forEach _stragglers;
                 };
             };
             continue;
@@ -430,7 +442,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
             if (_roping) then {
                 // down the ropes: the egress comes with the last man out (above);
                 // men the ropes could not take: the normal landing for them
-                if ((_cRec getOrDefault ["ropeDone", false]) isEqualTo true && { _aboard > 0 }) then {
+                if ((_cRec getOrDefault ["ropeDone", false]) isEqualTo true && { _aboard > 0 || { _stragglers isNotEqualTo [] } }) then {
                     _roping = false;
                     ["no open ground under the ropes"] call _fnc_ropeOff;
                 };
@@ -492,7 +504,9 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
             if (_ok isNotEqualTo []) then {
                 _roping = true;
                 ["%1: %2 hovers %3 m up, group %4 fast-ropes down", [_side, groupId _tGroup, round ((_ok select 0) select 1), groupId _cGroup]] call AIC_fnc_log;
-                [_units select { (objectParent _x) isEqualTo _veh }, _veh, _cRec, _useAce] call AIC_fnc_fastRope;
+                private _toRope = _units select { (objectParent _x) isEqualTo _veh };
+                { _toRope pushBackUnique _x; } forEach _stragglers;
+                [_toRope, _veh, _cRec, _useAce] call AIC_fnc_fastRope;
                 continue;
             };
             // over a roof or water: another point near by (spread across ticks)

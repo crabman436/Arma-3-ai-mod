@@ -33,7 +33,7 @@ params [
 ];
 
 if (!isServer) exitWith { false };
-if !(_cmd getOrDefault ["enabled", false]) exitWith { false };
+if !((_cmd getOrDefault ["enabled", false]) isEqualTo true) exitWith { false };
 
 if ((_cmd getOrDefault ["replanRequested", false]) isEqualTo true) exitWith { true };
 

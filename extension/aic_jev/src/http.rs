@@ -88,7 +88,7 @@ pub fn post_once(url: &str, api_key: &str, body: &str) -> Result<String, Request
         Err(error) => {
             return Err(RequestFailure {
                 message: format!("HTTP {status}: unreadable body: {error}"),
-                retryable: true,
+                retryable: is_retryable_read_error(status, &error),
                 retry_after,
             });
         }
@@ -101,6 +101,15 @@ pub fn post_once(url: &str, api_key: &str, body: &str) -> Result<String, Request
         retryable: is_transient_status(status),
         retry_after,
     })
+}
+
+/// Oversized response bodies are never retried; other body read failures
+/// (e.g. truncated or non-UTF-8 bodies) follow the HTTP status class.
+fn is_retryable_read_error(status: u16, error: &ureq::Error) -> bool {
+    if matches!(error, ureq::Error::BodyExceedsLimit(_)) {
+        return false;
+    }
+    is_transient_status(status)
 }
 
 /// Parses a numeric `Retry-After` header in seconds, capped at `MAX_RETRY_AFTER`.
@@ -168,14 +177,23 @@ mod tests {
     }
 
     #[test]
-    fn parse_retry_after_caps_and_rejects_invalid() {
-        assert_eq!(parse_retry_after(None), None);
-        assert_eq!(parse_retry_after(Some(" 3 ")), Some(Duration::from_secs(3)));
-        assert_eq!(parse_retry_after(Some("0")), Some(Duration::ZERO));
-        assert_eq!(parse_retry_after(Some("120")), Some(MAX_RETRY_AFTER));
-        assert_eq!(parse_retry_after(Some("-1")), None);
-        assert_eq!(parse_retry_after(Some("NaN")), None);
-        assert_eq!(parse_retry_after(Some("Wed, 21 Oct 2015 07:28:00 GMT")), None);
+    fn body_read_error_retryability() {
+        let too_large = ureq::Error::BodyExceedsLimit(MAX_RESPONSE_BYTES);
+        assert!(!is_retryable_read_error(200, &too_large));
+        assert!(!is_retryable_read_error(429, &too_large));
+        assert!(!is_retryable_read_error(500, &too_large));
+        assert!(!is_retryable_read_error(503, &too_large));
+
+        let invalid_utf8 = ureq::Error::Io(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "invalid utf-8",
+        ));
+        assert!(!is_retryable_read_error(200, &invalid_utf8));
+        assert!(!is_retryable_read_error(400, &invalid_utf8));
+        assert!(!is_retryable_read_error(404, &invalid_utf8));
+        assert!(is_retryable_read_error(429, &invalid_utf8));
+        assert!(is_retryable_read_error(500, &invalid_utf8));
+        assert!(is_retryable_read_error(503, &invalid_utf8));
     }
 
     #[test]

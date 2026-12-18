@@ -76,8 +76,8 @@ private _hasLoadLift = false;
         _hasLoadLift = true;
     };
 } forEach _lifts;
-private _idlePlanes = [];
-if (!_hasLoadLift) then {
+private _fnc_idlePlanes = {
+    private _res = [];
     {
         private _r = _y;
         if !(_r isEqualType createHashMap) then { continue };
@@ -85,10 +85,12 @@ if (!_hasLoadLift) then {
             && { (_r getOrDefault ["task", ""]) isEqualTo "IDLE" }
             && { !((_r getOrDefault ["antiAir", false]) isEqualTo true) }
             && { (_r getOrDefault ["airfield", -1]) < 0 }) then {
-            _idlePlanes pushBack _r;
+            _res pushBack _r;
         };
     } forEach _gd;
+    _res
 };
+private _idlePlanes = if (_hasLoadLift) then { [] } else { call _fnc_idlePlanes };
 if (!_hasLoadLift && { _idlePlanes isEqualTo [] }) exitWith {
     _cmd set ["airliftReadyCache", [diag_frameNo, false]];
     false
@@ -134,6 +136,8 @@ private _lift = createHashMap;
 } forEach _lifts;
 
 if (count _lift == 0) then {
+    // if an unrelated LOAD lift skipped the upfront scan, collect idle planes now
+    if (_hasLoadLift) then { _idlePlanes = call _fnc_idlePlanes; };
     // an idle transport plane standing at the airfield, the most seats first
     private _best = [];
     {
@@ -154,7 +158,6 @@ if (count _lift == 0) then {
         if (_best isEqualTo [] || { _seats > (_best select 2) }) then { _best = [_g, _v, _seats, _r]; };
     } forEach _idlePlanes;
     if (_best isEqualTo []) exitWith {};
-    _cmd deleteAt "airliftReadyCache";
     _best params ["_pGrp", "_veh", "_seats", "_pRec"];
     // (a sequence, not the second: two squads planned in one cycle for the
     // same pair of airfields must not share an id)

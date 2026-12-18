@@ -474,7 +474,11 @@ if (_useArty && { (_now - (_cmd getOrDefault ["lastArtyTime", -1e6])) >= _artyCo
                         if (_x isKindOf "CAManBase") then {
                             [_x] call _fnc_artyFriendly
                         } else {
-                            !(_x isKindOf "Air" && { ((getPosATL _x) select 2) > 50 })
+                            !(_x isKindOf "Air" && {
+                                private _p = getPosASL _x;
+                                private _h = if (surfaceIsWater _p) then { _p select 2 } else { (getPosATL _x) select 2 };
+                                _h > 50
+                            })
                             && { ((crew _x) findIf { [_x] call _fnc_artyFriendly }) >= 0 }
                         }
                     };
@@ -647,7 +651,11 @@ if (_useAir && {_flyWeather}) then {
             if (_x isKindOf "CAManBase") then {
                 alive _x && { [side group _x] call _fnc_friendly }
             } else {
-                !(_x isKindOf "Air" && { ((getPosATL _x) select 2) > 50 })
+                !(_x isKindOf "Air" && {
+                    private _p = getPosASL _x;
+                    private _h = if (surfaceIsWater _p) then { _p select 2 } else { (getPosATL _x) select 2 };
+                    _h > 50
+                })
                 && { ((crew _x) findIf { alive _x && { [side group _x] call _fnc_friendly } }) >= 0 }
             }
         };

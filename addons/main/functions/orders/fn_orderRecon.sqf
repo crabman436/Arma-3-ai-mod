@@ -145,17 +145,19 @@ if ((_lPos distance2D _target) > _clear) then {
                     _pts pushBack [_p select 0, _p select 1, 0];
                 };
             };
-            [_allDry, _pts]
+            [_allDry, _pts, _n]
         };
-        ([_shortDiff] call _fnc_arc) params ["_shortAllDry", "_shortPts"];
+        ([_shortDiff] call _fnc_arc) params ["_shortAllDry", "_shortPts", "_shortN"];
         if (_shortAllDry) then {
             _detour = _shortPts;
         } else {
-            ([_longDiff] call _fnc_arc) params ["_longAllDry", "_longPts"];
+            ([_longDiff] call _fnc_arc) params ["_longAllDry", "_longPts", "_longN"];
             if (_longAllDry) then {
                 _detour = _longPts;
             } else {
-                _detour = if (count _longPts > count _shortPts) then {_longPts} else {_shortPts};
+                private _shortFrac = if (_shortN > 0) then {(count _shortPts) / _shortN} else {0};
+                private _longFrac = if (_longN > 0) then {(count _longPts) / _longN} else {0};
+                _detour = if (_longFrac > _shortFrac) then {_longPts} else {_shortPts};
             };
         };
     };

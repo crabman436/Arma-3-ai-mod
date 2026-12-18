@@ -51,5 +51,8 @@ _rec set ["supplyWp", -1];
 _rec set ["supplyArrive", -1];
 _rec set ["airfield", -1];
 _rec set ["turnaround", -1];
+_rec set ["rallyObj", ""];
+_rec set ["rallyHq", false];
+_rec set ["reconArrive", -1];
 
 true
