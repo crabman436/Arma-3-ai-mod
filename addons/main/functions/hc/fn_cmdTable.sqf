@@ -14,6 +14,10 @@
         array of units where the engine command takes one (doMove, doFollow,
         orderGetIn, allowGetIn, joinSilent, doWatch, ...).
 
+        "batch" runs an array of `[command, argument]` (or `[command]`) ops
+        against a single target or each element of a target array in one
+        call / RPC (nested "batch" ops are ignored).
+
     Parameters:
         None
 
@@ -59,8 +63,8 @@ createHashMapFromArray [
     ["join", { (_this select 0) join (_this select 1) }],
     ["reveal", { (_this select 0) reveal (_this select 1) }],
     // vehicles: getting in and out
-    ["orderGetIn", { (_this select 0) orderGetIn (_this select 1) }],
-    ["allowGetIn", { (_this select 0) allowGetIn (_this select 1) }],
+    ["orderGetIn", { private _t = _this select 0; if !(_t isEqualType []) then { _t = [_t]; }; _t orderGetIn (_this select 1) }],
+    ["allowGetIn", { private _t = _this select 0; if !(_t isEqualType []) then { _t = [_t]; }; _t allowGetIn (_this select 1) }],
     ["leaveVehicle", { (_this select 0) leaveVehicle (_this select 1) }],
     ["assignAsCargo", { (_this select 0) assignAsCargo (_this select 1) }],
     ["assignAsDriver", { (_this select 0) assignAsDriver (_this select 1) }],
@@ -90,5 +94,7 @@ createHashMapFromArray [
     // supply cargo
     ["setRepairCargo", { (_this select 0) setRepairCargo (_this select 1); }],
     ["setFuelCargo", { (_this select 0) setFuelCargo (_this select 1); }],
-    ["setAmmoCargo", { (_this select 0) setAmmoCargo (_this select 1); }]
+    ["setAmmoCargo", { (_this select 0) setAmmoCargo (_this select 1); }],
+    // batched commands (one RPC / call for a sequence of ops on the same target(s))
+    ["batch", { private _t = _this select 0; private _ops = _this select 1; private _cmds = AIC_ns get "cmds"; if (isNil "_cmds" || { !(_ops isEqualType []) }) exitWith {}; private _targets = if (_t isEqualType []) then { _t } else { [_t] }; private _arrCmds = ["doFollow", "doWatch", "doStop", "doGetOut", "doMove", "orderGetIn", "allowGetIn", "joinSilent"]; { if (_x isEqualType [] && { count _x >= 1 }) then { private _c = _x select 0; if (_c isEqualType "" && { _c isNotEqualTo "batch" }) then { private _fn = _cmds getOrDefault [_c, {}]; if (_fn isNotEqualTo {}) then { private _arg = if (count _x >= 2) then { _x select 1 } else { 0 }; if (_c in _arrCmds) then { [_targets, _arg] call _fn; } else { { [_x, _arg] call _fn; } forEach _targets; }; }; }; }; } forEach _ops; }]
 ]

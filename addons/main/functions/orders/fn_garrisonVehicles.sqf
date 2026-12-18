@@ -106,44 +106,56 @@ private _fnc_spotOk = {
     && {(nearestTerrainObjects [_p, ["BUILDING", "HOUSE", "WALL", "FENCE", "TREE", "ROCK", "ROCKS"], 2.5, false, true]) isEqualTo []}
 };
 private _slots = []; // [slot id, position, facing]
+private _need = count _vehicles;
 // 1. approaches, the threatened (or arrival) side first
 private _appr = _layout getOrDefault ["approaches", []];
+private _vergeCache = _layout getOrDefault ["vergeSpots", createHashMap];
+if !(_vergeCache isEqualType createHashMap) then {_vergeCache = createHashMap};
+if !("vergeSpots" in _layout) then {_layout set ["vergeSpots", _vergeCache]};
 // (sorted as [bearing diff, index]: never an array of mixed types as a sort key)
 private _order = [];
 {_order pushBack [[_x select 0, _facing] call _fnc_angDiff, _forEachIndex]} forEach _appr;
 _order sort true;
 {
-    private _a = _appr select (_x select 1);
-    _a params ["_b", "_rp", "_dir", "_w"];
-    private _slotId = format ["A%1", _x select 1];
+    if ((count _slots) >= _need) exitWith {};
+    private _idx = _x select 1;
+    private _slotId = format ["A%1", _idx];
     if (_slotId in _claims) then {continue};
-    // beside the road, 20 m inside the ring: the nearest spot with room on
-    // either side, from the verge outwards (a town's streets have little)
-    private _inner = _rp getPos [20, _dir + 180];
-    private _p = [];
-    {
-        private _off = _x;
+    private _a = _appr select _idx;
+    _a params ["_b", "_rp", "_dir", "_w"];
+    private _p = _vergeCache getOrDefault [_idx, []];
+    if (_p isEqualTo []) then {
+        // beside the road, 20 m inside the ring: the nearest spot with room on
+        // either side, from the verge outwards (a town's streets have little)
+        private _inner = _rp getPos [20, _dir + 180];
         {
-            private _q = _inner getPos [(_w / 2) + _off, _dir + _x];
-            _q = [_q select 0, _q select 1, 0];
-            if ([_q] call _fnc_spotOk) exitWith {_p = _q};
-        } forEach [90, -90];
-        if (_p isNotEqualTo []) exitWith {};
-    } forEach [4, 7, 10, 14];
-    if (_p isEqualTo []) then {_p = [_inner select 0, _inner select 1, 0]};
+            private _off = _x;
+            {
+                private _q = _inner getPos [(_w / 2) + _off, _dir + _x];
+                _q = [_q select 0, _q select 1, 0];
+                if ([_q] call _fnc_spotOk) exitWith {_p = _q};
+            } forEach [90, -90];
+            if (_p isNotEqualTo []) exitWith {};
+        } forEach [4, 7, 10, 14];
+        if (_p isEqualTo []) then {_p = [_inner select 0, _inner select 1, 0]};
+        _vergeCache set [_idx, _p];
+    };
     _slots pushBack [_slotId, _p, _dir, "APPROACH"];
 } forEach _order;
 // 2. outposts, the threatened side first
-private _outs = _layout getOrDefault ["outposts", []];
-_order = [];
-{_order pushBack [[_x select 0, _facing] call _fnc_angDiff, _forEachIndex]} forEach _outs;
-_order sort true;
-{
-    private _o = _outs select (_x select 1);
-    private _slotId = format ["O%1", _x select 1];
-    if (_slotId in _claims) then {continue};
-    _slots pushBack [_slotId, _o select 1, _o select 0, "OUTPOST"];
-} forEach _order;
+if ((count _slots) < _need) then {
+    private _outs = _layout getOrDefault ["outposts", []];
+    _order = [];
+    {_order pushBack [[_x select 0, _facing] call _fnc_angDiff, _forEachIndex]} forEach _outs;
+    _order sort true;
+    {
+        if ((count _slots) >= _need) exitWith {};
+        private _o = _outs select (_x select 1);
+        private _slotId = format ["O%1", _x select 1];
+        if (_slotId in _claims) then {continue};
+        _slots pushBack [_slotId, _o select 1, _o select 0, "OUTPOST"];
+    } forEach _order;
+};
 
 // --- hand them out -----------------------------------------------------------------------
 private _posts = [];

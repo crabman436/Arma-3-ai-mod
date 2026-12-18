@@ -59,34 +59,25 @@ params [
 
 if (!isServer || { count _cmd == 0 } || { isNull _group } || { count _pos < 2 }) exitWith { false };
 if !(([_cmd, "useTransport"] call AIC_fnc_getSetting) isEqualTo true) exitWith { false };
-private _units = (units _group) select { alive _x };
-if (_units isEqualTo [] || { (_units findIf { isPlayer _x }) >= 0 }) exitWith { false };
-if ((({ !isNull objectParent _x } count _units) * 2) > count _units) exitWith { false };
-private _leader = leader _group;
-if (isNull _leader || { !alive _leader }) exitWith { false };
-private _lPos = getPosATL _leader;
-_pos = [_pos select 0, _pos select 1, 0];
 
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
-if !(_groupData isEqualType createHashMap) exitWith { false };
-private _rec = _groupData getOrDefault [hashValue _group, createHashMap];
-if (count _rec == 0 || { (_rec getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED"] }) exitWith { false };
-private _side = _cmd getOrDefault ["side", sideUnknown];
+if (!(_groupData isEqualType createHashMap) || { count _groupData == 0 }) exitWith { false };
 
-// --- the rides that can be joined, nearest pickup first -----------------------------
-private _best = [];
-private _bestD = 1e9;
+private _pickupCache = _cmd getOrDefault ["heliPickupCache", [-1, true]];
+if ((_pickupCache select 0) isEqualTo diag_frameNo && { !(_pickupCache select 1) }) exitWith { false };
+
+private _pickups = [];
 {
     private _tRec = _y;
     if !(_tRec isEqualType createHashMap) then { continue };
     if ((_tRec getOrDefault ["task", ""]) isNotEqualTo "TRANSPORT" || { (_tRec getOrDefault ["type", ""]) isNotEqualTo "HELI" }) then { continue };
     if ((_tRec getOrDefault ["paradrop", false]) isEqualTo true || { "airlift" in _tRec }) then { continue };
+    if ((_tRec getOrDefault ["role", ""]) isEqualTo "QRF") then { continue };
     private _tGroup = _tRec getOrDefault ["group", grpNull];
     private _veh = _tRec getOrDefault ["transportVeh", objNull];
     if (!(_tGroup isEqualType grpNull) || { isNull _tGroup } || { !(_veh isEqualType objNull) } || { isNull _veh } || { !alive _veh } || { !canMove _veh }) then { continue };
-    if ((_tRec getOrDefault ["role", ""]) isEqualTo "QRF") then { continue };
     private _cargo = _tRec getOrDefault ["transport", grpNull];
-    if (!(_cargo isEqualType grpNull) || { isNull _cargo } || { _cargo isEqualTo _group }) then { continue };
+    if (!(_cargo isEqualType grpNull) || { isNull _cargo }) then { continue };
     private _cRec = _groupData getOrDefault [hashValue _cargo, createHashMap];
     if (
         (_cRec getOrDefault ["task", ""]) isNotEqualTo "TRANSPORTED"
@@ -100,12 +91,37 @@ private _bestD = 1e9;
     private _final = _cRec getOrDefault ["final", createHashMap];
     private _fPos = if (_final isEqualType createHashMap) then { _final getOrDefault ["pos", []] } else { [] };
     if (!(_pickup isEqualType []) || { count _pickup < 2 } || { !(_fPos isEqualType []) } || { count _fPos < 2 }) then { continue };
+    _pickups pushBack [_tGroup, _tRec, _cargo, _cRec, _veh, _pickup, _fPos];
+} forEach _groupData;
+if (_pickups isEqualTo []) exitWith {
+    _cmd set ["heliPickupCache", [diag_frameNo, false]];
+    false
+};
+
+private _units = (units _group) select { alive _x };
+if (_units isEqualTo [] || { (_units findIf { isPlayer _x }) >= 0 }) exitWith { false };
+if ((({ !isNull objectParent _x } count _units) * 2) > count _units) exitWith { false };
+private _leader = leader _group;
+if (isNull _leader || { !alive _leader }) exitWith { false };
+private _lPos = getPosATL _leader;
+_pos = [_pos select 0, _pos select 1, 0];
+
+private _rec = _groupData getOrDefault [hashValue _group, createHashMap];
+if (count _rec == 0 || { (_rec getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED"] }) exitWith { false };
+private _side = _cmd getOrDefault ["side", sideUnknown];
+
+// --- the rides that can be joined, nearest pickup first -----------------------------
+private _best = [];
+private _bestD = 1e9;
+{
+    _x params ["_tGroup", "_tRec", "_cargo", "_cRec", "_veh", "_pickup", "_fPos"];
+    if (_cargo isEqualTo _group) then { continue };
     private _dPick = _lPos distance2D _pickup;
     if (_dPick > AIC_RIDE_JOIN_RANGE || { (_pos distance2D _fPos) > AIC_RIDE_JOIN_DEST }) then { continue };
     // seats: what is free now, less what the squads already on the ride still need
     private _free = [_veh, _tGroup, _group] call AIC_fnc_freeSeats;
     private _riders = _tRec getOrDefault ["riders", []];
-    if !(_riders isEqualType []) then { _riders = [] };
+    if !(_riders isEqualType []) then { _riders = []; };
     {
         if (_x isEqualType grpNull && { !isNull _x }) then {
             _free = _free - ({ alive _x && { !((objectParent _x) isEqualTo _veh) } } count (units _x));
@@ -113,7 +129,7 @@ private _bestD = 1e9;
     } forEach ([_cargo] + _riders);
     if (_free < count _units) then { continue };
     if (_dPick < _bestD) then { _bestD = _dPick; _best = [_tGroup, _tRec, _cargo, _cRec, _veh, _pickup]; };
-} forEach _groupData;
+} forEach _pickups;
 if (_best isEqualTo []) exitWith { false };
 _best params ["_tGroup", "_tRec", "_cargo", "_cRec", "_veh", "_pickup"];
 

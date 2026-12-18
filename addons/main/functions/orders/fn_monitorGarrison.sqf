@@ -86,9 +86,8 @@ if (_valid && {(_rec getOrDefault ["garrisonDone", false]) isEqualTo true}) exit
         private _old = _rec getOrDefault ["garrisonWatchDir", -1];
         if (_old < 0 || {(abs ((_dir - _old + 540) % 360 - 180)) > 45}) then {
             _rec set ["garrisonWatchDir", _dir];
-            {
-                if (alive _x && {isNull objectParent _x} && {!(_x getVariable ["AIC_sentry", false])}) then {[_x, "doWatch", _threatPos] call AIC_fnc_do};
-            } forEach (units _group);
+            private _watch = (units _group) select {alive _x && {isNull objectParent _x} && {!(_x getVariable ["AIC_sentry", false])}};
+            if (_watch isNotEqualTo []) then {[_watch, "doWatch", _threatPos] call AIC_fnc_do};
         };
     };
     true
@@ -116,6 +115,11 @@ if (!_valid) exitWith {
 private _age = time - (_rec getOrDefault ["garrisonTime", time]);
 private _timedOut = _age > 120;
 private _atSpot = [];
+private _unassign = [];
+private _stopUnits = [];
+private _stanceByMode = createHashMap;
+private _watchThreat = [];
+private _watchOut = [];
 {
     private _bp = _x getVariable ["AIC_garrisonPos", []];
     if (_bp isNotEqualTo []) then {
@@ -131,8 +135,7 @@ private _atSpot = [];
                 if ((_x getVariable ["AIC_buildingPos", []]) isEqualTo [] && {(_x getVariable ["AIC_garrisonStance", ""]) isEqualTo ""}) then {
                     _x setVariable ["AIC_garrisonStance", "MIDDLE"];
                 };
-                [_x, "unassignVehicle"] call AIC_fnc_do;
-                [[_x], "orderGetIn", false] call AIC_fnc_do;
+                _unassign pushBack _x;
             };
             private _there = ((getPosATL _x) distance _bp) < 3;
             // unitReady knows only local units: one on a headless client is
@@ -145,13 +148,24 @@ private _atSpot = [];
                 [_x, "doMove", _bp] call AIC_fnc_do;
             } else {
                 if (_there || {_ready} || {_timedOut}) then {
-                    if (_x != _leader || {_x getVariable ["AIC_sentry", false]} || {(_x getVariable ["AIC_buildingPos", []]) isNotEqualTo []}) then {
-                        [_x, "doStop"] call AIC_fnc_do;
+                    private _isSentry = _x getVariable ["AIC_sentry", false];
+                    if (_x != _leader || {_isSentry} || {(_x getVariable ["AIC_buildingPos", []]) isNotEqualTo []}) then {
+                        _stopUnits pushBack _x;
                     };
                     // at its spot: the stance it was given (UP in a window);
                     // short of it, in the open: crouched, not standing in the street
-                    [_x, "setUnitPos", (if (_there) then {_x getVariable ["AIC_garrisonStance", "UP"]} else {"MIDDLE"})] call AIC_fnc_do;
-                    [_x, "doWatch", (if (_hasThreat && {!(_x getVariable ["AIC_sentry", false])}) then {_threatPos} else {_bp getPos [200, _center getDir _bp]})] call AIC_fnc_do;
+                    private _stance = if (_there) then {_x getVariable ["AIC_garrisonStance", "UP"]} else {"MIDDLE"};
+                    private _sList = _stanceByMode get _stance;
+                    if (isNil "_sList") then {
+                        _stanceByMode set [_stance, [_x]];
+                    } else {
+                        _sList pushBack _x;
+                    };
+                    if (_hasThreat && {!_isSentry}) then {
+                        _watchThreat pushBack _x;
+                    } else {
+                        _watchOut pushBack [_x, _bp getPos [200, _center getDir _bp]];
+                    };
                     _x setVariable ["AIC_garrisonPos", nil];
                     _x setVariable ["AIC_garrisonRetry", nil];
                     // at his spot: nowhere to walk (AIC_fnc_garrisonPath)
@@ -164,6 +178,22 @@ private _atSpot = [];
         };
     };
 } forEach ((units _group) select {alive _x});
+if (_unassign isNotEqualTo []) then {
+    [_unassign, "batch", [["unassignVehicle"], ["orderGetIn", false]]] call AIC_fnc_do;
+};
+if (_stopUnits isNotEqualTo []) then {
+    [_stopUnits, "doStop"] call AIC_fnc_do;
+};
+{
+    [_y, "batch", [["setUnitPos", _x]]] call AIC_fnc_do;
+} forEach _stanceByMode;
+if (_watchThreat isNotEqualTo []) then {
+    [_watchThreat, "doWatch", _threatPos] call AIC_fnc_do;
+};
+{
+    _x params ["_wu", "_wp"];
+    [_wu, "doWatch", _wp] call AIC_fnc_do;
+} forEach _watchOut;
 // (not while the group is engaged: then it may need to move)
 if (_holdPath && {_atSpot isNotEqualTo []} && {(time - (_rec getOrDefault ["lastEngaged", -1e6])) > AIC_PATH_CALM}) then {
     [_group, false, _atSpot] call AIC_fnc_garrisonPath;

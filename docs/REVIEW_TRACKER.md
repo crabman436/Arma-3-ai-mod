@@ -592,7 +592,7 @@ The planner header describes a 1.5× attack ratio, smaller force floors, and poo
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | `b4c6bc6` |
-| Work branch / PR | `claude/scale-review` (PR #9) + `swarm/improve-and-fix-bugs` (marker reuse) |
+| Work branch / PR | `claude/scale-review` (PR #9) + `swarm/improve-and-fix-bugs` (marker reuse & bottleneck pass) |
 | Fixed on / by | 2026-11-05 / Claude (Opus 5.5) |
 | Fix commit / PR | [`fe1a638`](https://github.com/crabman436/Arma-3-ai-mod/commit/fe1a638) / PR #9 |
 | Verified on / by | — / — |
@@ -617,6 +617,7 @@ Every commander rebuilds hostile positions from all units and checks them agains
 | 2026-11-05 | Claude (Opus 5.5) | OPEN → IN_REVIEW | Workload: `tests/missions/aic_stress.Altis` (154 groups, ~880 units, 600 s) with per-step profiling (`AIC_ns` `"profile"`). Baseline: one cycle 70–100 ms CPU per side, server FPS 19 bound by unit AI. Changes: known-enemy grid in `dynSimCycle` (hostile-unit grid already there), lazy per-group tests in `monitorOrders`, `garrisonCycle`, `updateGroups`, `splitForAttack`, `supplyCycle`; headless-client offload: server FPS 19 → 27 with one headless client. Debug-marker traffic left as is (debug only). |
 | 2026-12-17 | Antigravity | IN_REVIEW → FIXED | Landed on `claude/arma3-ai-coordination-qilgd4` via PR #9 (`fe1a638`). Additionally, `swarm/improve-and-fix-bugs` updates `fn_updateDebugMarkers.sqf` to reuse `aic_dbg_<side>_<i>` markers in place (`*Local` setters + single global commit) to eliminate per-cycle marker broadcast churn. |
 | 2026-12-17 | Antigravity | FIXED (note) | Clarified scope: baseline `I04` fixes landed via PR #9 (`fe1a638`), while the additional in-place marker reuse in `fn_updateDebugMarkers.sqf` on `swarm/improve-and-fix-bugs` remains unmerged (`IN_REVIEW` pending PR merge). |
+| 2026-12-17 | Antigravity | FIXED (note) | Second optimization pass landed on unmerged `swarm/improve-and-fix-bugs` (batch `"batch"` RPCs in `cmdTable`, EH/intel/strategy/support/logistics/orders/Jev/stable key-based diffed debug-marker bottlenecks; static lint, Cargo test, and clippy pass; `hemtt` and `arma3server` runtime verification pending). |
 
 <a id="i05"></a>
 

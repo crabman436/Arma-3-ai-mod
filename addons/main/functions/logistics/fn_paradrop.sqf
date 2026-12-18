@@ -40,7 +40,18 @@ if (_units isEqualTo []) exitWith { scriptNull };
 
 [_units, _veh] spawn {
     params ["_units", "_veh"];
-    private _jumped = [];   // [unit, parachute or objNull, saved backpack or []]
+    // [unit, parachute or objNull, saved backpack or [], dmgAt, landedAt, cleaned]
+    private _jumped = [];
+    private _fnc_restoreDmg = {
+        {
+            private _dmgAt = _x select 3;
+            if (_dmgAt >= 0 && { time >= _dmgAt }) then {
+                private _du = _x select 0;
+                if (!isNull _du) then { [_du, "allowDamage", true] call AIC_fnc_do; };
+                _x set [3, -1];
+            };
+        } forEach _jumped;
+    };
     {
         private _u = _x;
         if (!alive _u || { (objectParent _u) isNotEqualTo _veh }) then { continue };
@@ -77,42 +88,58 @@ if (_units isEqualTo []) exitWith { scriptNull };
         } else {
             [_chute, "setVelocity", ((velocity _veh) vectorMultiply 0.3)] call AIC_fnc_do;
         };
-        _jumped pushBack [_u, _chute, _saved];
-        [_u] spawn { params ["_u"]; sleep 3; [_u, "allowDamage", true] call AIC_fnc_do; };
+        _jumped pushBack [_u, _chute, _saved, time + 3, -1, false];
+        call _fnc_restoreDmg;
         sleep AIC_PARA_SPACING;
     } forEach _units;
 
-    // down: empty parachutes go, borrowed parachute backpacks are swapped back
+    // down: damage back on, empty parachutes go, borrowed parachute backpacks are swapped back
     private _t0 = time;
-    private _down = [];
     waitUntil {
-        sleep 2;
+        sleep 1;
+        call _fnc_restoreDmg;
         {
-            _x params ["_u", "_chute", "_saved"];
-            if (_u in _down) then { continue };
-            private _alt = if (surfaceIsWater (getPosASL _u)) then { (getPosASL _u) select 2 } else { (getPosATL _u) select 2 };
-            private _landed = !alive _u
-                || { isNull objectParent _u && { isTouchingGround _u || { _alt < 2 } } };
-            if (_landed || { (time - _t0) > AIC_PARA_TIMEOUT }) then {
-                _down pushBack _u;
-                [_u, _chute, _saved] spawn {
-                    params ["_u", "_chute", "_saved"];
-                    sleep AIC_PARA_CLEANUP;
-                    if (!isNull _chute && { (crew _chute) isEqualTo [] }) then { deleteVehicle _chute; };
-                    if (_saved isNotEqualTo [] && { !isNull _u } && { isNull objectParent _u }) then {
-                        _saved params ["_bp", "_items"];
-                        if (_bp isNotEqualTo AIC_PARA_BACKPACK) then {
-                            if ((backpack _u) isEqualTo AIC_PARA_BACKPACK) then { removeBackpackGlobal _u; };
-                            if (_bp isNotEqualTo "") then {
-                                _u addBackpackGlobal _bp;
+            _x params ["_u", "_chute", "_saved", "_dmgAt", "_landedAt", "_cleaned"];
+            if (_cleaned) then { continue };
+            if (_landedAt < 0) then {
+                private _alt = if (surfaceIsWater (getPosASL _u)) then { (getPosASL _u) select 2 } else { (getPosATL _u) select 2 };
+                private _landed = !alive _u
+                    || { isNull objectParent _u && { isTouchingGround _u || { _alt < 2 } } };
+                if (_landed || { (time - _t0) > AIC_PARA_TIMEOUT }) then {
+                    _landedAt = time;
+                    _x set [4, _landedAt];
+                };
+            };
+            if (_landedAt >= 0 && { (time - _landedAt) >= AIC_PARA_CLEANUP }) then {
+                if (_dmgAt >= 0 && { !isNull _u }) then {
+                    [_u, "allowDamage", true] call AIC_fnc_do;
+                    _x set [3, -1];
+                };
+                if (!isNull _chute && { (crew _chute) isEqualTo [] }) then { deleteVehicle _chute; };
+                if (_saved isNotEqualTo [] && { !isNull _u } && { isNull objectParent _u }) then {
+                    _saved params ["_bp", "_items"];
+                    if (_bp isNotEqualTo AIC_PARA_BACKPACK) then {
+                        if ((backpack _u) isEqualTo AIC_PARA_BACKPACK) then { removeBackpackGlobal _u; };
+                        if (_bp isNotEqualTo "") then {
+                            _u addBackpackGlobal _bp;
+                            if (_items isEqualTo []) then {
                                 [_u, "clearAllItemsFromBackpack"] call AIC_fnc_do;
-                                { [_u, "addItemToBackpack", _x] call AIC_fnc_do; } forEach _items;
+                            } else {
+                                if (local _u) then {
+                                    clearAllItemsFromBackpack _u;
+                                    { _u addItemToBackpack _x; } forEach _items;
+                                } else {
+                                    private _itemOps = [["clearAllItemsFromBackpack"]];
+                                    { _itemOps pushBack ["addItemToBackpack", _x]; } forEach _items;
+                                    [_u, "batch", _itemOps] call AIC_fnc_do;
+                                };
                             };
                         };
                     };
                 };
+                _x set [5, true];
             };
         } forEach _jumped;
-        (count _down) >= (count _jumped)
+        (_jumped findIf { !(_x select 5) }) < 0
     };
 };

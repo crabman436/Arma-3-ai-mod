@@ -3,41 +3,44 @@
 
     Description:
         Redraws the commander's view on the map (server only). Existing
-        global markers named "aic_dbg_<side>_<n>" in the commander's
-        "markers" array are reused in place (updated with *Local setters
-        and one final global setMarkerColor), new indices are created
-        atomically, and only excess markers are deleted when the count
-        shrinks:
-          - HQ: flag icon "HQ (<stance>)"
-          - objectives: area ellipse (border) in the owner's colour plus an
-            icon with "<name> [score]"; bases get a "BASE" prefix and a
-            dashed border. Objectives in the commander's "garrisons"
-            (AIC_fnc_garrisonStatus) add "G <present>/<desired>" (plus
-            " (+<incoming>)" when > 0), with a "!" and a red text colour
-            when the garrison has a net deficit (present + incoming < desired).
-          - threat clusters: red ellipse (size from contact spread) plus
-            an icon "THREAT <power> (<count>)"
-          - own groups: NATO icon in the side's colour with "<task>" text and
-            a thin line (rectangle) from leader to the task position (RECON
-            in purple). The text adds the group's role: "QRF" (record
-            "role"), "SBF" / "RES" (assault role, record "assaultRole";
-            ASSAULT is not marked), and its morale while below 100 %
-            ("M<percent>", record "morale") or "BROKEN" (record
-            "brokenUntil" still running).
+        global markers named "aic_dbg_<side>_<key>" are tracked by stable
+        key in the commander's "markerMap" HashMap (also kept as an active
+        array in "markers") and diffed against "markerState"
+        (markerName -> [_pos2d, _shape, _type, _color, _text, _size, _dir,
+        _brush, _alpha]):
+          - HQ ("hq"): flag icon "HQ (<stance>)"
+          - objectives ("obj_<id>", "objArea_<id>"): area ellipse (border)
+            in the owner's colour plus an icon with "<name> [score]"; bases
+            get a "BASE" prefix and a dashed border. Objectives in the
+            commander's "garrisons" (AIC_fnc_garrisonStatus) add "G
+            <present>/<desired>" (plus " (+<incoming>)" when > 0), with a
+            "!" and a red text colour when the garrison has a net deficit
+            (present + incoming < desired).
+          - threat clusters ("thr_<i>", "thrArea_<i>"): red ellipse (size
+            from contact spread) plus an icon "THREAT <power> (<count>)"
+          - own groups ("grp_<hash>", "line_<hash>"): NATO icon in the
+            side's colour with "<task>" text and a thin line (rectangle)
+            from leader to the task position (RECON in purple). The text
+            adds the group's role: "QRF" (record "role"), "SBF" / "RES"
+            (assault role, record "assaultRole"; ASSAULT is not marked),
+            and its morale while below 100 % ("M<percent>", record
+            "morale") or "BROKEN" (record "brokenUntil" still running).
             Cached groups (record "cache" non-empty) get a " C" suffix,
             other parked groups (dynamic simulation on: record "parked" or
             dynamicSimulationEnabled) get a " Z" suffix, both at alpha 0.4.
-          - transports: a TRANSPORTED group draws a thick khaki line from
-            its leader to the drop point (the transport's "lz" helipad,
-            else its "dropPos" for paradrops/ground, else its TR UNLOAD
-            waypoint, else its airlift destination/jump point, else own
-            taskPos) and a thin line from the drop point to the final
-            order's position. A TRANSPORT group's text names the group(s)
-            it carries (including airlift passengers).
-        Markers are created with createMarker (global) on the server; their
-        properties are set with the *Local setters and one final global
-        setter broadcasts the full marker state once (local-global pattern,
-        minimises network traffic).
+          - transports ("drop_<hash>", "dropNext_<hash>"): a TRANSPORTED
+            group draws a thick khaki line from its leader to the drop
+            point (the transport's "lz" helipad, else its "dropPos" for
+            paradrops/ground, else its TR UNLOAD waypoint, else its airlift
+            destination/jump point, else own taskPos) and a thin line from
+            the drop point to the final order's position. A TRANSPORT
+            group's text names the group(s) it carries (including airlift
+            passengers).
+        Markers are created with createMarker (global) on the server; only
+        properties that changed (or on newly created markers) are updated
+        with *Local setters, and the final global setMarkerColor broadcasts
+        the marker state only when new or changed. Stale markers not drawn
+        in the current cycle are deleted from "markerMap" / "markerState".
 
     Parameters:
         0: HASHMAP - commander
@@ -57,7 +60,22 @@ if (count _cmd == 0) exitWith { 0 };
 private _existing = _cmd getOrDefault ["markers", []];
 if !(_existing isEqualType []) then { _existing = []; };
 _cmd set ["markers", _existing];
-private _idx = 0;
+private _existingSet = createHashMap;
+{
+    if (_x isEqualType "") then { _existingSet set [_x, true]; };
+} forEach _existing;
+
+private _markerMap = _cmd getOrDefault ["markerMap", createHashMap];
+if !(_markerMap isEqualType createHashMap) then { _markerMap = createHashMap; };
+_cmd set ["markerMap", _markerMap];
+
+private _markerState = _cmd getOrDefault ["markerState", createHashMap];
+if !(_markerState isEqualType createHashMap) then { _markerState = createHashMap; };
+_cmd set ["markerState", _markerState];
+
+private _seenKeys = createHashMap;
+private _activeMarkers = [];
+private _activeSet = createHashMap;
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _sideColor = [_side] call AIC_fnc_sideColor;
@@ -68,54 +86,67 @@ private _iconPrefix = switch (_side) do {
     default { "n_" };
 };
 
-// _shape: "ICON" / "ELLIPSE" / "RECTANGLE"; returns marker name or ""
+// _key: stable key; _shape: "ICON" / "ELLIPSE" / "RECTANGLE"; returns marker name or ""
 private _fnc_marker = {
-    params ["_pos", "_shape", ["_type", "mil_dot"], ["_color", "ColorBlack"], ["_text", ""], ["_size", [1, 1]], ["_dir", 0], ["_brush", "Solid"], ["_alpha", 1]];
+    params ["_key", "_pos", "_shape", ["_type", "mil_dot"], ["_color", "ColorBlack"], ["_text", ""], ["_size", [1, 1]], ["_dir", 0], ["_brush", "Solid"], ["_alpha", 1]];
     if !(_pos isEqualType [] && { count _pos >= 2 } && { (_pos select 0) isEqualType 0 } && { (_pos select 1) isEqualType 0 }) exitWith { "" };
 
     private _pos2d = [_pos select 0, _pos select 1];
-    private _name = _prefix + str _idx;
+    private _name = _markerMap getOrDefault [_key, _prefix + _key];
     private _m = _name;
-    if (markerShape _m isEqualTo "") then {
+    private _isNew = markerShape _m isEqualTo "";
+    if (_isNew) then {
         // atomic create + track so a concurrent terminate never leaks a marker
         isNil {
             _m = createMarker [_name, _pos2d];
             if (_m isNotEqualTo "") then {
-                if (_idx < count _existing) then {
-                    _existing set [_idx, _m];
-                } else {
+                _markerMap set [_key, _m];
+                if !(_m in _existingSet) then {
                     _existing pushBack _m;
+                    _existingSet set [_m, true];
                 };
             };
         };
-    } else {
-        _m setMarkerPosLocal _pos2d;
     };
     if (_m isEqualTo "") exitWith { "" };
-    _idx = _idx + 1;
 
-    _m setMarkerShapeLocal _shape;
-    if (_shape == "ICON") then {
-        _m setMarkerTypeLocal _type;
-        _m setMarkerTextLocal _text;
-    } else {
-        _m setMarkerTextLocal "";
-        _m setMarkerBrushLocal _brush;
+    _seenKeys set [_key, true];
+    _activeMarkers pushBack _m;
+    _activeSet set [_m, true];
+
+    private _newState = [_pos2d, _shape, _type, _color, _text, _size, _dir, _brush, _alpha];
+    private _prev = if (_isNew) then { [] } else { _markerState getOrDefault [_m, []] };
+    if (!(_prev isEqualType []) || { count _prev != 9 }) then { _prev = []; };
+    if (count _prev > 0 && { _prev isEqualTo _newState }) exitWith { _m };
+
+    private _all = count _prev == 0;
+    if (!_isNew && { _all || { (_prev select 0) isNotEqualTo _pos2d } }) then {
+        _m setMarkerPosLocal _pos2d;
     };
-    _m setMarkerSizeLocal _size;
-    _m setMarkerDirLocal _dir;
-    _m setMarkerAlphaLocal _alpha;
-    _m setMarkerColor _color; // global setter -> broadcasts the complete marker
+    private _shapeChanged = _all || { (_prev select 1) isNotEqualTo _shape };
+    if (_shapeChanged) then { _m setMarkerShapeLocal _shape; };
+    if (_shape == "ICON") then {
+        if (_all || { _shapeChanged } || { (_prev select 2) isNotEqualTo _type }) then { _m setMarkerTypeLocal _type; };
+        if (_all || { _shapeChanged } || { (_prev select 4) isNotEqualTo _text }) then { _m setMarkerTextLocal _text; };
+    } else {
+        if (_all || { _shapeChanged } || { (_prev select 4) isNotEqualTo "" }) then { _m setMarkerTextLocal ""; };
+        if (_all || { _shapeChanged } || { (_prev select 7) isNotEqualTo _brush }) then { _m setMarkerBrushLocal _brush; };
+    };
+    if (_all || { (_prev select 5) isNotEqualTo _size }) then { _m setMarkerSizeLocal _size; };
+    if (_all || { (_prev select 6) isNotEqualTo _dir }) then { _m setMarkerDirLocal _dir; };
+    if (_all || { (_prev select 8) isNotEqualTo _alpha }) then { _m setMarkerAlphaLocal _alpha; };
+    _m setMarkerColor _color; // global setter -> broadcasts the complete marker when new or changed
+    _markerState set [_m, _newState];
     _m
 };
 
 // ---------------------------------------------------------------- HQ
 private _hq = _cmd getOrDefault ["hq", []];
-[_hq, "ICON", "mil_flag", _sideColor, format ["HQ %1 (%2)", _side, _cmd getOrDefault ["stance", "?"]], [1, 1]] call _fnc_marker;
+["hq", _hq, "ICON", "mil_flag", _sideColor, format ["HQ %1 (%2)", _side, _cmd getOrDefault ["stance", "?"]], [1, 1]] call _fnc_marker;
 
 // line (rectangle) between two positions; returns marker name or ""
 private _fnc_line = {
-    params ["_from", "_to", ["_color", "ColorBlack"], ["_width", 4], ["_alpha", 0.6], ["_brush", "Solid"]];
+    params ["_key", "_from", "_to", ["_color", "ColorBlack"], ["_width", 4], ["_alpha", 0.6], ["_brush", "Solid"]];
     if !(
         _from isEqualType [] && { count _from >= 2 } && { (_from select 0) isEqualType 0 } && { (_from select 1) isEqualType 0 }
         && { _to isEqualType [] } && { count _to >= 2 } && { (_to select 0) isEqualType 0 } && { (_to select 1) isEqualType 0 }
@@ -123,7 +154,7 @@ private _fnc_line = {
     private _dist = _from distance2D _to;
     if (_dist <= 20) exitWith { "" };
     private _mid = [((_from select 0) + (_to select 0)) / 2, ((_from select 1) + (_to select 1)) / 2];
-    [_mid, "RECTANGLE", "", _color, "", [_width, _dist / 2], _from getDir _to, _brush, _alpha] call _fnc_marker
+    [_key, _mid, "RECTANGLE", "", _color, "", [_width, _dist / 2], _from getDir _to, _brush, _alpha] call _fnc_marker
 };
 
 // ---------------------------------------------------------------- objectives
@@ -144,7 +175,9 @@ if !(_garrisons isEqualType createHashMap) then { _garrisons = createHashMap; };
     private _text = format ["%1%2 [%3]", ["", "BASE "] select _isBase, _x getOrDefault ["name", "?"], _score toFixed 1];
     private _textColor = _color;
 
-    private _gar = _garrisons getOrDefault [_x getOrDefault ["id", ""], createHashMap];
+    private _objId = _x getOrDefault ["id", ""];
+    private _keyId = if (_objId isEqualType "" && { _objId isNotEqualTo "" }) then { _objId } else { str _forEachIndex };
+    private _gar = _garrisons getOrDefault [_objId, createHashMap];
     if (_gar isEqualType createHashMap && { count _gar > 0 }) then {
         private _present = _gar getOrDefault ["present", 0];
         private _desired = _gar getOrDefault ["desired", 0];
@@ -160,8 +193,8 @@ if !(_garrisons isEqualType createHashMap) then { _garrisons = createHashMap; };
         if (_deficit) then { _textColor = "ColorRed"; };
     };
 
-    [_pos, "ELLIPSE", "", _color, "", [_radius, _radius], 0, ["Border", "Cross"] select _isBase, 0.8] call _fnc_marker;
-    [_pos, "ICON", ["mil_objective", "mil_flag"] select _isBase, _textColor, _text, [0.8, 0.8]] call _fnc_marker;
+    ["objArea_" + _keyId, _pos, "ELLIPSE", "", _color, "", [_radius, _radius], 0, ["Border", "Cross"] select _isBase, 0.8] call _fnc_marker;
+    ["obj_" + _keyId, _pos, "ICON", ["mil_objective", "mil_flag"] select _isBase, _textColor, _text, [0.8, 0.8]] call _fnc_marker;
 } forEach (_cmd getOrDefault ["objectives", []]);
 
 // ---------------------------------------------------------------- threats
@@ -183,8 +216,9 @@ if !(_garrisons isEqualType createHashMap) then { _garrisons = createHashMap; };
     private _tCount = _x getOrDefault ["count", 0];
     if !(_tCount isEqualType 0) then { _tCount = 0; };
 
-    [_pos, "ELLIPSE", "", "ColorRed", "", [_spread, _spread], 0, "DiagGrid", 0.6] call _fnc_marker;
-    [_pos, "ICON", "mil_warning", "ColorRed",
+    private _thrKey = str _forEachIndex;
+    ["thrArea_" + _thrKey, _pos, "ELLIPSE", "", "ColorRed", "", [_spread, _spread], 0, "DiagGrid", 0.6] call _fnc_marker;
+    ["thr_" + _thrKey, _pos, "ICON", "mil_warning", "ColorRed",
         format ["THREAT %1 (%2)", round _tPower, _tCount], [0.8, 0.8]] call _fnc_marker;
 } forEach (_cmd getOrDefault ["threats", []]);
 
@@ -206,7 +240,8 @@ private _typeIcons = createHashMapFromArray [
 {
     private _grp = _x;
     if (isNull _grp || { isNull leader _grp } || { !alive leader _grp }) then { continue };
-    private _rec = _groupData getOrDefault [hashValue _grp, createHashMap];
+    private _hash = hashValue _grp;
+    private _rec = _groupData getOrDefault [_hash, createHashMap];
     if (count _rec == 0) then { continue };
 
     private _leaderPos = getPosATL leader _grp;
@@ -260,7 +295,7 @@ private _typeIcons = createHashMapFromArray [
         ""
     };
 
-    [_leaderPos, "ICON", _iconPrefix + (_typeIcons getOrDefault [_type, "unknown"]), _sideColor,
+    ["grp_" + _hash, _leaderPos, "ICON", _iconPrefix + (_typeIcons getOrDefault [_type, "unknown"]), _sideColor,
         format ["%1 %2 %3%4%5%6%7%8", groupId _grp, _task, round (_strength * 100), "%", _role, _spirit, _extra, _stateTag],
         [0.7, 0.7], 0, "Solid", [1, 0.4] select _parked] call _fnc_marker;
 
@@ -307,26 +342,36 @@ private _typeIcons = createHashMapFromArray [
             if (_tp isEqualType [] && { count _tp >= 2 }) then { _drop = _tp; };
         };
         if (_drop isEqualTo [] && { _taskPos isEqualType [] } && { count _taskPos >= 2 }) then { _drop = _taskPos; };
-        [_leaderPos, _drop, "ColorKhaki", 8, 0.7] call _fnc_line;
+        ["drop_" + _hash, _leaderPos, _drop, "ColorKhaki", 8, 0.7] call _fnc_line;
 
         private _finalPos = _final getOrDefault ["pos", []];
         if (_drop isNotEqualTo []) then {
-            [_drop, _finalPos, _taskColors getOrDefault [_final getOrDefault ["task", ""], "ColorBlack"], 3, 0.5, "Grid"] call _fnc_line;
+            ["dropNext_" + _hash, _drop, _finalPos, _taskColors getOrDefault [_final getOrDefault ["task", ""], "ColorBlack"], 3, 0.5, "Grid"] call _fnc_line;
         };
     } else {
         if (_task != "IDLE" && { _taskPos isEqualType [] } && { count _taskPos >= 2 }) then {
-            [_leaderPos, _taskPos, _taskColors getOrDefault [_task, "ColorBlack"], 4, [0.6, 0.3] select _parked] call _fnc_line;
+            ["line_" + _hash, _leaderPos, _taskPos, _taskColors getOrDefault [_task, "ColorBlack"], 4, [0.6, 0.3] select _parked] call _fnc_line;
         };
     };
 } forEach (_cmd getOrDefault ["groups", []]);
 
-if (count _existing > _idx) then {
-    isNil {
-        for "_i" from ((count _existing) - 1) to _idx step -1 do {
-            deleteMarker (_existing select _i);
-            _existing deleteAt _i;
+isNil {
+    {
+        if !(_x in _seenKeys) then {
+            private _m = _markerMap deleteAt _x;
+            if (!isNil "_m" && { _m isEqualType "" } && { _m isNotEqualTo "" }) then {
+                _markerState deleteAt _m;
+                if (markerShape _m isNotEqualTo "") then { deleteMarker _m; };
+            };
         };
-    };
+    } forEach (keys _markerMap);
+    {
+        if (!(_x in _activeSet)) then {
+            _markerState deleteAt _x;
+            if (markerShape _x isNotEqualTo "") then { deleteMarker _x; };
+        };
+    } forEach _existing;
+    _cmd set ["markers", _activeMarkers];
 };
 
-_idx
+count _activeMarkers

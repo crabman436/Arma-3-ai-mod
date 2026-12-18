@@ -91,11 +91,17 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
     private _holder = objNull;  // the pilot holding the hover (MOVE off)
     private _low = false;       // low approach set for this leg
     private _landTime = -1e6;   // last landing order
+    private _landHoldUntil = -1e6; // hold-off until another heli clears the LZ
+    private _heliVehs = [];
+    private _heliVehsTime = -1e6;
     private _outTime = -1;      // HOT: when the squad was ordered out
     private _nextOut = 0;
     private _hold = -1;         // ROPE: over the spot since
     private _guide = false;     // ROPE: the watcher flies the last stretch
     private _tries = 0;         // ROPE: rope points tried
+    private _probeQueue = [];   // ROPE: pending [pos, radius] fallback probes across ticks
+    private _probeAnchor = [];
+    private _probeDrop = [];
     private _nearSince = -1;    // ROPE: first time within 300 m
     private _roping = false;    // ROPE: the men are on their way down
     private _egress = -1;       // when it left
@@ -173,15 +179,18 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
         params ["_pad", "_mode"];
         private _lzPos = if (_pad isEqualType objNull && { !isNull _pad }) then { getPosATL _pad } else { getPosATL _veh };
         private _mine = hashValue (group (driver _veh));
-        private _heliVehs = [];
-        {
-            private _r = _y;
-            if (_r isEqualType createHashMap && { (_r getOrDefault ["type", ""]) isEqualTo "HELI" } && { (_r getOrDefault ["task", ""]) in ["TRANSPORT", "RTB"] }) then {
-                private _hv = _r getOrDefault ["transportVeh", objNull];
-                if (!(_hv isEqualType objNull) || { isNull _hv }) then { _hv = objectParent (leader (_r getOrDefault ["group", grpNull])); };
-                if (!isNull _hv && { alive _hv }) then { _heliVehs pushBackUnique _hv; };
-            };
-        } forEach _groupData;
+        if ((time - _heliVehsTime) >= 4) then {
+            _heliVehs = [];
+            {
+                private _r = _y;
+                if (_r isEqualType createHashMap && { (_r getOrDefault ["type", ""]) isEqualTo "HELI" } && { (_r getOrDefault ["task", ""]) in ["TRANSPORT", "RTB"] }) then {
+                    private _hv = _r getOrDefault ["transportVeh", objNull];
+                    if (!(_hv isEqualType objNull) || { isNull _hv }) then { _hv = objectParent (leader (_r getOrDefault ["group", grpNull])); };
+                    if (!isNull _hv && { alive _hv }) then { _heliVehs pushBackUnique _hv; };
+                };
+            } forEach _groupData;
+            _heliVehsTime = time;
+        };
         private _other = _heliVehs findIf {
             _x isNotEqualTo _veh && { alive _x } && { (_x distance2D _lzPos) < AIC_LZ_SEPARATION }
             && { [_x] call AIC_fnc_isLanded || { ((getPosATL _x) select 2) < AIC_LZ_HOLD_ALT && {
@@ -196,6 +205,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
                 _veh setVariable ["AIC_landHoldLog", time];
                 ["%1: %2 holds off its landing, %3 is on the LZ", [_side, groupId (group (driver _veh)), typeOf (_heliVehs select _other)]] call AIC_fnc_log;
             };
+            _landHoldUntil = time + 5;
             false
         };
         // a forced height would hold it up: let go for the landing
@@ -281,7 +291,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
     };
 
     while { true } do {
-        sleep ([0.5, 0.1] select _guide);
+        sleep ([0.5, 0.1] select (_guide || { _probeQueue isNotEqualTo [] }));
         if !(call _fnc_valid) exitWith {};
         if ((time - _t0) > 3600) exitWith {};
         // if the original first squad died, aborted, or entered RALLY while
@@ -315,6 +325,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
         private _aboard = { (objectParent _x) isEqualTo _veh } count _units;
         private _vPos = getPosATL _veh;
         private _mode = _cRec getOrDefault ["insert", "LAND"];
+        if (_mode isNotEqualTo "ROPE" && { _probeQueue isNotEqualTo [] }) then { _probeQueue = []; };
 
         // ------------------------------------------------ pickup
         if (!_boarded) then {
@@ -331,7 +342,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
                 };
                 if (_cRec getOrDefault ["pickupHot", false]) then {
                     if (!_low && { _d < AIC_HOT_LOW_DIST }) then { ["wpLoad"] call _fnc_goHot; _low = true; };
-                    if (_d < AIC_HOT_LAND_DIST && { !([_veh] call AIC_fnc_isLanded) } && { (time - _landTime) > 30 }) then {
+                    if (_d < AIC_HOT_LAND_DIST && { time >= _landHoldUntil } && { (time - _landTime) > 30 } && { !([_veh] call AIC_fnc_isLanded) }) then {
                         [_tRec getOrDefault ["pickupLz", objNull], "GET IN"] call _fnc_landOn;
                     };
                 };
@@ -341,6 +352,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
             _boarded = true;
             _low = false;
             _landTime = -1e6;
+            _landHoldUntil = -1e6;
             if (_mode isNotEqualTo "HOT") then { call _fnc_calm; };
             continue;
         };
@@ -354,7 +366,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
                 _cRec set ["ropeDone", true];
             };
             if (_guide) then { [_tRec getOrDefault ["dropPos", _cRec getOrDefault ["dropPos", getPosATL _veh]]] call _fnc_steer; };
-            continue
+            continue;
         };
         // the last man out (down the ropes or off the skids)
         if (_aboard == 0) exitWith {
@@ -395,7 +407,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
         if (_mode isEqualTo "HOT") then {
             if (!_low && { _d < AIC_HOT_LOW_DIST }) then { ["wpUnload"] call _fnc_goHot; _low = true; };
             private _landed = [_veh] call AIC_fnc_isLanded;
-            if (!_landed && { _d < AIC_HOT_LAND_DIST } && { _outTime < 0 } && { (time - _landTime) > 30 }) then {
+            if (!_landed && { _d < AIC_HOT_LAND_DIST } && { _outTime < 0 } && { time >= _landHoldUntil } && { (time - _landTime) > 30 }) then {
                 [_tRec getOrDefault ["lz", objNull], "GET OUT"] call _fnc_landOn;
             };
             if (_landed && { _d < 400 } && { time >= _nextOut }) then {
@@ -424,6 +436,34 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
                 };
                 continue;
             };
+            // spread fallback ropePoint probes across ticks (at most 1-2 per tick)
+            if (_probeQueue isNotEqualTo []) then {
+                private _next = [];
+                private _budget = 2;
+                while { _probeQueue isNotEqualTo [] && { _budget > 0 } } do {
+                    (_probeQueue deleteAt 0) params ["_pc", "_pr"];
+                    _budget = _budget - ([1, 2] select (_pr > 20));
+                    private _cand = [_pc, _pr] call AIC_fnc_ropePoint;
+                    if (_cand isNotEqualTo [] && { (_cand distance2D _probeAnchor) >= 5 } && { (_cand distance2D _probeDrop) >= 5 }) exitWith {
+                        _next = _cand;
+                        _probeQueue = [];
+                    };
+                };
+                if (_next isNotEqualTo []) then {
+                    _cRec set ["dropPos", +_next];
+                    _tRec set ["dropPos", +_next];
+                    _tRec set ["taskPos", +_next];
+                    _nearSince = -1;
+                    ["MOVE", _next] call _fnc_unloadWp;
+                    [_veh, "flyInHeight", [AIC_ROPE_ALT, true]] call AIC_fnc_do;
+                    ["%1: %2 cannot rope down here, tries %3 m on", [_side, groupId _tGroup, round (_next distance2D _probeAnchor)]] call AIC_fnc_log;
+                } else {
+                    if (_probeQueue isEqualTo []) then {
+                        ["no rope point near by"] call _fnc_ropeOff;
+                    };
+                };
+                continue;
+            };
             if (_d < 300 && { _nearSince < 0 }) then { _nearSince = time; };
             if (_nearSince >= 0 && { (time - _nearSince) > AIC_ROPE_TIMEOUT }) then {
                 ["no hover over open ground in time"] call _fnc_ropeOff;
@@ -444,9 +484,9 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
                 continue;
             };
             private _there = [_drop] call _fnc_steer;
-            if (!_there) then { _hold = -1; continue };
+            if (!_there) then { _hold = -1; continue; };
             if (_hold < 0) then { _hold = time; };
-            if ((time - _hold) < 2) then { continue };
+            if ((time - _hold) < 2) then { continue; };
             private _h = [_veh] call AIC_fnc_ropeHeights;
             private _ok = _h select { (_x select 3) && { (_x select 1) >= AIC_ROPE_MIN } && { (_x select 1) <= AIC_ROPE_MAX } };
             if (_ok isNotEqualTo []) then {
@@ -455,39 +495,35 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
                 [_units select { (objectParent _x) isEqualTo _veh }, _veh, _cRec, _useAce] call AIC_fnc_fastRope;
                 continue;
             };
-            // over a roof or water: another point near by
+            // over a roof or water: another point near by (spread across ticks)
             _guide = false;
             call _fnc_release;
             _hold = -1;
             _tries = _tries + 1;
             if (_h isEqualTo []) exitWith { ["no rope points on this helicopter"] call _fnc_ropeOff; };
-            private _next = [];
-            if (_tries <= 3) then {
-                _next = [_vPos, 80] call AIC_fnc_ropePoint;
-                // ropePoint checks ring 0 first and may return _vPos itself (same
-                // clear centre while a side door hangs over a roof); search the
-                // 15..80 m rings around _vPos via offset centres instead
-                if (_next isEqualTo [] || { (_next distance2D _vPos) < 5 } || { (_next distance2D _drop) < 5 }) then {
-                    _next = [];
-                    private _rot = (_tries - 1) * 45;
-                    {
-                        private _r = _x;
-                        {
-                            private _cand = [_vPos getPos [_r, _x + _rot], 20] call AIC_fnc_ropePoint;
-                            if (_cand isNotEqualTo [] && { (_cand distance2D _vPos) >= 5 } && { (_cand distance2D _drop) >= 5 }) exitWith { _next = _cand; };
-                        } forEach [0, 90, 180, 270];
-                        if (_next isNotEqualTo []) exitWith {};
-                    } forEach [25, 60];
-                };
+            if (_tries > 3) exitWith { ["no rope point near by"] call _fnc_ropeOff; };
+            // ropePoint checks ring 0 first and may return _vPos itself (same
+            // clear centre while a side door hangs over a roof); probe _vPos
+            // first, then cycle the 15..80 m offset rings across subsequent ticks
+            _probeAnchor = _vPos;
+            _probeDrop = _drop;
+            _probeQueue = [];
+            private _rot = (_tries - 1) * 45;
+            {
+                private _r = _x;
+                { _probeQueue pushBack [_vPos getPos [_r, _x + _rot], 20]; } forEach [0, 90, 180, 270];
+            } forEach [25, 60];
+            private _next = [_vPos, 80] call AIC_fnc_ropePoint;
+            if (_next isNotEqualTo [] && { (_next distance2D _probeAnchor) >= 5 } && { (_next distance2D _probeDrop) >= 5 }) then {
+                _probeQueue = [];
+                _cRec set ["dropPos", +_next];
+                _tRec set ["dropPos", +_next];
+                _tRec set ["taskPos", +_next];
+                _nearSince = -1;
+                ["MOVE", _next] call _fnc_unloadWp;
+                [_veh, "flyInHeight", [AIC_ROPE_ALT, true]] call AIC_fnc_do;
+                ["%1: %2 cannot rope down here, tries %3 m on", [_side, groupId _tGroup, round (_next distance2D _probeAnchor)]] call AIC_fnc_log;
             };
-            if (_next isEqualTo [] || { (_next distance2D _vPos) < 5 }) exitWith { ["no rope point near by"] call _fnc_ropeOff; };
-            _cRec set ["dropPos", +_next];
-            _tRec set ["dropPos", +_next];
-            _tRec set ["taskPos", +_next];
-            _nearSince = -1;
-            ["MOVE", _next] call _fnc_unloadWp;
-            [_veh, "flyInHeight", [AIC_ROPE_ALT, true]] call AIC_fnc_do;
-            ["%1: %2 cannot rope down here, tries %3 m on", [_side, groupId _tGroup, round (_next distance2D _vPos)]] call AIC_fnc_log;
             continue;
         };
     };

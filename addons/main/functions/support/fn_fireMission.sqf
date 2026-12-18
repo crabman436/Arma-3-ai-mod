@@ -36,6 +36,7 @@
         2: ARRAY   - target position (2D or 3D)
         3: NUMBER  - (optional) rounds per gun, default 3 (clamped 1..12)
         4: STRING  - (optional) kind: "HE" (default), "SMOKE", "ILLUM"
+        5: BOOL    - (optional) skip danger-close check (caller checked), default false
 
     Returns:
         BOOL - true if at least one gun fired
@@ -51,7 +52,8 @@ params [
     ["_group", grpNull, [grpNull]],
     ["_pos", [], [[]]],
     ["_rounds", 3, [0]],
-    ["_kind", "HE", [""]]
+    ["_kind", "HE", [""]],
+    ["_skipDangerClose", false, [false]]
 ];
 if !(_kind in ["HE", "SMOKE", "ILLUM"]) then { _kind = "HE"; };
 
@@ -65,31 +67,37 @@ _rounds = ((round _rounds) max 1) min 12;
 // ---------------------------------------------------------------- danger close
 // the engine's spatial query instead of a scan of allUnits: men on foot and
 // the crews of vehicles within the radius (aircraft above 50 m are ignored)
-private _dangerRadius = switch (_kind) do { case "SMOKE": { AIC_SMOKE_DANGER }; case "ILLUM": { 0 }; default { 150 }; };
-private _fnc_friendly = {
-    params ["_unit"];
-    alive _unit
-    && { (_side getFriend (side group _unit)) >= AIC_HOSTILE_FRIEND }
-    && { (side group _unit) != civilian || { _side == civilian } }
-};
-private _near = if (_dangerRadius > 0) then { _target nearEntities [["CAManBase", "LandVehicle", "Ship", "Air"], _dangerRadius] } else { [] };
-private _friendlyIdx = _near findIf {
-    if (_x isKindOf "CAManBase") then {
-        [_x] call _fnc_friendly
-    } else {
-        !(_x isKindOf "Air" && { ((getPosATL _x) select 2) > 50 })
-        && { ((crew _x) findIf { [_x] call _fnc_friendly }) >= 0 }
-    }
-};
-if (_friendlyIdx >= 0) exitWith {
-    // (debug only: the refusal repeats every cycle while the friendlies stay)
-    if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
-    ["fireMission (%1): danger close - friendly %2 within %3 m of %4, mission refused", [
-        _side, _near select _friendlyIdx, _dangerRadius, mapGridPosition _target
-    ]] call AIC_fnc_log;
+private _dangerBlocked = false;
+if (!_skipDangerClose) then {
+    private _dangerRadius = switch (_kind) do { case "SMOKE": { AIC_SMOKE_DANGER }; case "ILLUM": { 0 }; default { 150 }; };
+    if (_dangerRadius > 0) then {
+        private _fnc_friendly = {
+            params ["_unit"];
+            alive _unit
+            && { (_side getFriend (side group _unit)) >= AIC_HOSTILE_FRIEND }
+            && { (side group _unit) != civilian || { _side == civilian } }
+        };
+        private _near = _target nearEntities [["CAManBase", "LandVehicle", "Ship", "Air"], _dangerRadius];
+        private _friendlyIdx = _near findIf {
+            if (_x isKindOf "CAManBase") then {
+                [_x] call _fnc_friendly
+            } else {
+                !(_x isKindOf "Air" && { ((getPosATL _x) select 2) > 50 })
+                && { ((crew _x) findIf { [_x] call _fnc_friendly }) >= 0 }
+            }
+        };
+        if (_friendlyIdx >= 0) then {
+            // (debug only: the refusal repeats every cycle while the friendlies stay)
+            if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
+                ["fireMission (%1): danger close - friendly %2 within %3 m of %4, mission refused", [
+                    _side, _near select _friendlyIdx, _dangerRadius, mapGridPosition _target
+                ]] call AIC_fnc_log;
+            };
+            _dangerBlocked = true;
+        };
     };
-    false
 };
+if (_dangerBlocked) exitWith { false };
 
 // ---------------------------------------------------------------- guns
 private _guns = [];

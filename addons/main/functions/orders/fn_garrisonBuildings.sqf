@@ -94,47 +94,76 @@ if (_free isEqualTo []) exitWith {0};
 private _total = count _free;
 
 // release any ex-gunner whose static weapon is gone
+private _relGunners = [];
 {
     private _gun = _x getVariable ["AIC_gunnerOf", objNull];
     if (!isNull _gun && {!alive _gun}) then {
         if ((_gun getVariable ["AIC_gunner", objNull]) isEqualTo _x) then {_gun setVariable ["AIC_gunner", nil]};
         _x setVariable ["AIC_gunnerOf", nil];
-        [_x, "unassignVehicle"] call AIC_fnc_do;
-        [[_x], "orderGetIn", false] call AIC_fnc_do;
+        _relGunners pushBack _x;
     };
 } forEach _free;
+if (_relGunners isNotEqualTo []) then {
+    [_relGunners, "batch", [["unassignVehicle"], ["orderGetIn", false]]] call AIC_fnc_do;
+};
 
 // a change of the watch (dusk): only the extra sentries the night asks for
 // are posted, taken from the men on the perimeter first (they are outside
 // anyway), then from the buildings; the sentries and gunners already posted
 // and everybody else stay where they are
 private _posted = 0;
-// (men held at their spots, AIC_fnc_garrisonPath, may be sent to new posts;
-// posted vehicles stay held)
-[_group, true, [], true] call AIC_fnc_garrisonPath;
+private _isNight = ([] call AIC_fnc_timeToNight) == 0;
+private _wanted = 0;
 if (_sentriesOnly) then {
+    _wanted = switch (true) do {
+        case (_total >= 7): {2};
+        case (_total >= AIC_SENTRY_MIN_GROUP): {1};
+        default {0};
+    };
+    if (_wanted > 0 && {_isNight}) then {
+        _wanted = (2 * _wanted) min (floor (_total / 2));
+    };
     _posted = {alive _x && {_x getVariable ["AIC_sentry", false]}} count (units _group);
+    _wanted = (_wanted - _posted) max 0;
+    if (_wanted <= 0) exitWith {};
     _free = _free select {
         !(_x getVariable ["AIC_sentry", false])
         && {isNull (_x getVariable ["AIC_gunnerOf", objNull])}
     };
+    if (_free isEqualTo []) exitWith { _wanted = 0; };
     _free = (_free select {(_x getVariable ["AIC_garrisonStance", ""]) isNotEqualTo "UP"}) + (_free select {(_x getVariable ["AIC_garrisonStance", ""]) isEqualTo "UP"});
+    _facing = _facing + 180;
 };
+if (_sentriesOnly && {_wanted <= 0}) exitWith {0};
 
-// every enterable building of the place, with its free positions
+// (men held at their spots, AIC_fnc_garrisonPath, may be sent to new posts;
+// posted vehicles stay held)
+[_group, true, [], true] call AIC_fnc_garrisonPath;
+
+// every enterable building of the place, with its free positions cached per call
 private _buildings = (nearestObjects [_c, ["House", "Building"], _radius * 1.2, true]) select {alive _x};
+private _bpCache = createHashMap;
 private _fnc_freePositions = {
     params ["_b"];
-    // claims of units that left or died have lapsed
-    private _claims = (_b getVariable ["AIC_claims", []]) select {
-        _x params ["_p", "_u"];
-        alive _u && {(_u getVariable ["AIC_buildingPos", []]) isEqualTo _p}
+    private _key = hashValue _b;
+    if (_key in _bpCache) exitWith {+(_bpCache get _key)};
+    private _rawClaims = _b getVariable ["AIC_claims", []];
+    private _bps = if (_rawClaims isEqualTo []) then {
+        (_b buildingPos -1) select {((_x select 0) != 0) || {(_x select 1) != 0}}
+    } else {
+        private _taken = [];
+        {
+            _x params ["_p", "_u"];
+            if (alive _u && {(_u getVariable ["AIC_buildingPos", []]) isEqualTo _p}) then {
+                _taken pushBack _p;
+            };
+        } forEach _rawClaims;
+        (_b buildingPos -1) select {
+            (((_x select 0) != 0) || {(_x select 1) != 0}) && {!(_x in _taken)}
+        }
     };
-    _b setVariable ["AIC_claims", _claims];
-    private _taken = _claims apply {_x select 0};
-    (_b buildingPos -1) select {
-        ((_x select 0) != 0 || {(_x select 1) != 0}) && {!(_x in _taken)}
-    }
+    _bpCache set [_key, _bps];
+    +_bps
 };
 private _fnc_claim = {
     params ["_unit", "_b", "_bp", "_stance"];
@@ -142,9 +171,19 @@ private _fnc_claim = {
     _unit setVariable ["AIC_garrisonPos", _bp];
     _unit setVariable ["AIC_buildingPos", _bp];
     _unit setVariable ["AIC_garrisonStance", _stance];
-    private _claims = _b getVariable ["AIC_claims", []];
+    // claims of units that left or died are pruned only when claiming a slot
+    private _claims = (_b getVariable ["AIC_claims", []]) select {
+        _x params ["_p", "_u"];
+        alive _u && {(_u getVariable ["AIC_buildingPos", []]) isEqualTo _p}
+    };
     _claims pushBack [_bp, _unit];
     _b setVariable ["AIC_claims", _claims];
+    private _key = hashValue _b;
+    if (_key in _bpCache) then {
+        private _cached = _bpCache get _key;
+        private _idx = _cached find _bp;
+        if (_idx >= 0) then {_cached deleteAt _idx};
+    };
 };
 
 // --- 1. static weapons ---------------------------------------------------------
@@ -171,9 +210,7 @@ if (_manStatics && {!_sentriesOnly}) then {
             && {!alive _owner || {(_owner getVariable ["AIC_gunnerOf", objNull]) isNotEqualTo _static}}
         ) then {
             private _unit = _free deleteAt 0;
-            [_unit, "assignAsGunner", _static] call AIC_fnc_do;
-            [[_unit], "allowGetIn", true] call AIC_fnc_do;
-            [[_unit], "orderGetIn", true] call AIC_fnc_do;
+            [_unit, "batch", [["assignAsGunner", _static], ["allowGetIn", true], ["orderGetIn", true]]] call AIC_fnc_do;
             _unit setVariable ["AIC_gunnerOf", _static];
             _unit setVariable ["AIC_garrisonPos", getPosATL _static];
             _static setVariable ["AIC_gunner", _unit];
@@ -184,22 +221,18 @@ if (_manStatics && {!_sentriesOnly}) then {
 
 // --- 2. sentries at the edge ---------------------------------------------------
 private _sentries = 0;
-// (a change of the watch counts the whole group on foot, not the men left to place)
-private _men = [count _free, _total] select _sentriesOnly;
-private _wanted = switch (true) do {
-    case (_men >= 7): {2};
-    case (_men >= AIC_SENTRY_MIN_GROUP): {1};
-    default {0};
-};
-// the dark: twice the eyes on the edge, never more than half the group
-// (night as AIC_fnc_timeToNight sees it: dark, or outside sunrise..sunset)
-if (_wanted > 0 && {([] call AIC_fnc_timeToNight) == 0}) then {
-    _wanted = (2 * _wanted) min (floor (_men / 2));
-};
-if (_sentriesOnly) then {
-    // the day sentries keep the near side; the night watch takes the far side
-    _wanted = (_wanted - _posted) max 0;
-    _facing = _facing + 180;
+if (!_sentriesOnly) then {
+    private _men = count _free;
+    _wanted = switch (true) do {
+        case (_men >= 7): {2};
+        case (_men >= AIC_SENTRY_MIN_GROUP): {1};
+        default {0};
+    };
+    // the dark: twice the eyes on the edge, never more than half the group
+    // (night as AIC_fnc_timeToNight sees it: dark, or outside sunrise..sunset)
+    if (_wanted > 0 && {_isNight}) then {
+        _wanted = (2 * _wanted) min (floor (_men / 2));
+    };
 };
 if (_wanted > 0) then {
     private _bearings = switch (_wanted) do {
@@ -274,60 +307,79 @@ if (_sentriesOnly) exitWith {
 };
 
 // --- 3. buildings, spread over the sector --------------------------------------
-// the anchor: the sector's middle, else the threatened edge, else the centre
-private _anchor = switch (true) do {
-    case (_hasSector): {_c getPos [_radius * 0.35, _sector]};
-    case (_hasThreat): {_c getPos [_radius * 0.35, _threatDir]};
-    default {_c};
-};
-// ranked by distance to the anchor less height and size: a tower, an office
-// block or a big house with a roof beats the cottage next to the anchor (one
-// metre of its highest free position is worth AIC_BUILDING_HEIGHT_W m, each
-// free position up to 8 is worth 1.5 m); the free positions are read once
-private _order = [];
-private _freeOf = [];
-{
-    private _bps = [_x] call _fnc_freePositions;
-    _freeOf pushBack _bps;
-    if (_bps isNotEqualTo []) then {
-        private _top = 0;
-        {_top = _top max (_x select 2)} forEach _bps;
-        _order pushBack [(_x distance2D _anchor) - AIC_BUILDING_HEIGHT_W * _top - 1.5 * ((count _bps) min 8), _forEachIndex];
-    };
-} forEach _buildings;
-_order sort true;
-
 private _inside = 0;
-private _used = [];
-// two passes: first only buildings well apart from each other, then the rest
-{
-    private _pass = _x;
+if (_free isNotEqualTo [] && {_buildings isNotEqualTo []}) then {
+    // the anchor: the sector's middle, else the threatened edge, else the centre
+    private _anchor = switch (true) do {
+        case (_hasSector): {_c getPos [_radius * 0.35, _sector]};
+        case (_hasThreat): {_c getPos [_radius * 0.35, _threatDir]};
+        default {_c};
+    };
+    // pre-sort candidates by cheap boundingBox proxy before querying buildingPos -1,
+    // and stop scanning once enough enterable buildings and free positions are collected
+    private _needMen = count _free;
+    private _proxy = [];
     {
-        if (_free isEqualTo []) exitWith {};
-        private _b = _buildings select (_x select 1);
-        if (_b in _used) then {continue};
-        if (_pass == 0 && {(_used findIf {(_x distance2D _b) < 20}) >= 0}) then {continue};
-        private _bps = _freeOf select (_x select 1);
-        if (_bps isEqualTo []) then {continue};
+        private _bb = boundingBoxReal _x;
+        private _dim = (_bb select 1) vectorDiff (_bb select 0);
+        private _h = (_dim select 2) max 0;
+        private _area = ((_dim select 0) max 0) * ((_dim select 1) max 0);
+        _proxy pushBack [(_x distance2D _anchor) - AIC_BUILDING_HEIGHT_W * _h - 1.5 * ((_area / 25) min 8), _forEachIndex];
+    } forEach _buildings;
+    _proxy sort true;
 
-        // high up first; 10 m closer to the threat is worth one metre of height
-        private _rank = [];
-        {
-            _rank pushBack [(if (_hasThreat) then {(_x distance2D _threatPos) / 10} else {0}) - (_x select 2) + random 1, _forEachIndex];
-        } forEach _bps;
-        _rank sort true;
-        // a big building takes more men: one more per 4 positions over 4
-        private _cap = (AIC_GARRISON_PER_BUILDING + floor (((count _bps) - 4) / 4)) max AIC_GARRISON_PER_BUILDING;
-        _cap = _cap min AIC_GARRISON_PER_BUILDING_MAX;
-        for "_i" from 0 to (((count _rank) min _cap) - 1) do {
-            if (_free isEqualTo []) exitWith {};
-            [_free deleteAt 0, _b, _bps select ((_rank select _i) select 1), "UP"] call _fnc_claim;
-            _inside = _inside + 1;
+    private _minBuildings = _needMen + 8;
+    private _minPositions = (_needMen * 2) + 8;
+    private _collectedPos = 0;
+    private _order = [];
+    private _freeOf = createHashMap;
+    {
+        private _idx = _x select 1;
+        private _b = _buildings select _idx;
+        private _bps = [_b] call _fnc_freePositions;
+        if (_bps isNotEqualTo []) then {
+            private _top = 0;
+            {_top = _top max (_x select 2)} forEach _bps;
+            _freeOf set [_idx, _bps];
+            _order pushBack [(_b distance2D _anchor) - AIC_BUILDING_HEIGHT_W * _top - 1.5 * ((count _bps) min 8), _idx];
+            _collectedPos = _collectedPos + (count _bps);
+            if ((count _order) >= _minBuildings && {_collectedPos >= _minPositions}) exitWith {};
         };
-        _used pushBack _b;
-    } forEach _order;
-    if (_free isEqualTo []) exitWith {};
-} forEach [0, 1];
+    } forEach _proxy;
+    _order sort true;
+
+    private _used = [];
+    // two passes: first only buildings well apart from each other, then the rest
+    {
+        private _pass = _x;
+        {
+            if (_free isEqualTo []) exitWith {};
+            private _idx = _x select 1;
+            private _b = _buildings select _idx;
+            if (_b in _used) then {continue};
+            if (_pass == 0 && {(_used findIf {(_x distance2D _b) < 20}) >= 0}) then {continue};
+            private _bps = _freeOf getOrDefault [_idx, []];
+            if (_bps isEqualTo []) then {continue};
+
+            // high up first; 10 m closer to the threat is worth one metre of height
+            private _rank = [];
+            {
+                _rank pushBack [(if (_hasThreat) then {(_x distance2D _threatPos) / 10} else {0}) - (_x select 2) + random 1, _forEachIndex];
+            } forEach _bps;
+            _rank sort true;
+            // a big building takes more men: one more per 4 positions over 4
+            private _cap = (AIC_GARRISON_PER_BUILDING + floor (((count _bps) - 4) / 4)) max AIC_GARRISON_PER_BUILDING;
+            _cap = _cap min AIC_GARRISON_PER_BUILDING_MAX;
+            for "_i" from 0 to (((count _rank) min _cap) - 1) do {
+                if (_free isEqualTo []) exitWith {};
+                [_free deleteAt 0, _b, _bps select ((_rank select _i) select 1), "UP"] call _fnc_claim;
+                _inside = _inside + 1;
+            };
+            _used pushBack _b;
+        } forEach _order;
+        if (_free isEqualTo []) exitWith {};
+    } forEach [0, 1];
+};
 
 // --- 4. perimeter --------------------------------------------------------------
 private _ring = count _free;

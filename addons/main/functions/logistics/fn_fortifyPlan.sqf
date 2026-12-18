@@ -98,17 +98,19 @@ private _fnc_onRunway = { params ["_p"]; [_p] call AIC_fnc_onRunway };
 private _taken = [];
 private _terrain = ["BUILDING", "HOUSE", "CHURCH", "CHAPEL", "FUELSTATION", "HOSPITAL", "RUIN", "BUNKER", "FORTRESS",
     "VIEW-TOWER", "LIGHTHOUSE", "WALL", "FENCE", "TREE", "ROCK", "ROCKS", "POWER LINES", "TRANSMITTER", "POWERSOLAR", "POWERWIND"];
+// (what an AIC commander dug in there does not count: the same plan reuses it)
+private _blockPos = ((nearestObjects [_c, ["AllVehicles", "Static", "Thing"], _ring + 180, true]) select {
+    !(_x isKindOf "CAManBase") && { (_x getVariable ["AIC_fortSide", sideUnknown]) isEqualTo sideUnknown }
+}) apply { getPosATL _x };
 private _fnc_spot = {
     params ["_p", ["_clear", 4], ["_onRoadOk", false]];
     !surfaceIsWater _p
     && { _onRoadOk || { !isOnRoad _p } }
     && { !([_p] call _fnc_onRunway) }
     && { (_taken findIf { (_x distance2D _p) < 8 }) < 0 }
+    && { (_blockPos findIf { (_x distance2D _p) < _clear }) < 0 }
     && { (nearestTerrainObjects [_p, _terrain, _clear, false, true]) isEqualTo [] }
     && { ((ATLToASL _p) isFlatEmpty [-1, -1, 0.3, 3, 0, false, objNull]) isNotEqualTo [] }
-    // (what an AIC commander dug in there does not count: the same plan reuses it)
-    && { ((nearestObjects [_p, ["AllVehicles", "Static", "Thing"], _clear]) findIf {
-        !(_x isKindOf "CAManBase") && { (_x getVariable ["AIC_fortSide", sideUnknown]) isEqualTo sideUnknown } }) < 0 }
 };
 
 // ---------------------------------------------------------------- threat direction
@@ -162,7 +164,7 @@ for "_b" from 0 to 345 step 15 do {
             private _score = (getTerrainHeightASL _p) - _hC + 40 * cos ([_b, _threatDir] call _fnc_angDiff);
             _cands pushBack [_score, _b, _p];
         };
-    } forEach [0, -10, 10, -20, 20];
+    } forEach [0, -10, 10];
 };
 _cands sort false;
 private _chosen = [];
@@ -252,21 +254,25 @@ private _fnc_inside = {
     params ["_rad", ["_clear", 6]];
     private _p = [_c, _rad, "meadow - 3*houses - 2*forest - trees - 10*sea", 12] call AIC_fnc_bestPlace;
     if (_p isNotEqualTo [] && { [_p, _clear] call _fnc_spot }) exitWith { _p };
-    // the engine's choice was blocked (an apron, a cluttered base): fixed
-    // tries around the centre, then with less room around the spot
+    // the engine's choice was blocked (an apron, a cluttered base): capped
+    // fallback tries around the centre, then with less room around the spot
     private _found = [];
-    {
-        private _cl = _x;
-        for "_b" from 0 to 345 step 15 do {
-            {
-                private _q = _c getPos [_x, _b];
-                _q = [_q select 0, _q select 1, 0];
-                if ([_q, _cl] call _fnc_spot) exitWith { _found = _q; };
-            } forEach [_rad * 0.5, _rad * 0.8, _rad * 0.3, _rad, _rad * 0.15];
-            if (_found isNotEqualTo []) exitWith {};
-        };
+    for "_b" from 0 to 315 step 45 do {
+        {
+            private _q = _c getPos [_x, _b];
+            _q = [_q select 0, _q select 1, 0];
+            if ([_q, _clear] call _fnc_spot) exitWith { _found = _q; };
+        } forEach [_rad * 0.5, _rad * 0.8];
         if (_found isNotEqualTo []) exitWith {};
-    } forEach [_clear, (_clear * 0.6) max 3];
+    };
+    if (_found isEqualTo []) then {
+        private _cl = (_clear * 0.6) max 3;
+        for "_b" from 0 to 270 step 90 do {
+            private _q = _c getPos [_rad * 0.35, _b];
+            _q = [_q select 0, _q select 1, 0];
+            if ([_q, _cl] call _fnc_spot) exitWith { _found = _q; };
+        };
+    };
     _found
 };
 

@@ -63,13 +63,23 @@ private _cmd = [_side] call AIC_fnc_getCommander;
 if (count _cmd == 0) exitWith {};
 
 // only groups still under this commander's control
-private _gd = _cmd getOrDefault ["groupData", createHashMap];
-if !(_gd isEqualType createHashMap) exitWith {};
-private _rec = _gd getOrDefault [_key, createHashMap];
-if (!(_rec isEqualType createHashMap) || { count _rec == 0 }) exitWith {};
+private _gd = _cmd get "groupData";
+if (isNil "_gd" || { !(typeName _gd isEqualTo "HASHMAP") }) exitWith {};
+private _rec = _gd get _key;
+if (isNil "_rec" || { !(typeName _rec isEqualTo "HASHMAP") } || { count _rec == 0 }) exitWith {};
 
 if (_kind isEqualTo "VehicleAdded") exitWith {
     if (!isNull _group && { !isNil "_arg" } && { _arg isEqualType objNull }) then { [_cmd, _group, _arg] call AIC_fnc_attachGroupEHs; };
+};
+
+private _settings = _cmd get "settings";
+private _hasSettings = !isNil "_settings" && { typeName _settings isEqualTo "HASHMAP" };
+private _fnc_flag = {
+    params ["_sKey"];
+    private _v = nil;
+    if (_hasSettings) then { _v = _settings get _sKey; };
+    if (!isNil "_v" && { typeName _v isEqualTo "BOOL" }) exitWith { _v };
+    ([_cmd, _sKey] call AIC_fnc_getSetting) isEqualTo true
 };
 
 // [time, kind, group hash, objective attacked] for the Jev state; a new
@@ -77,10 +87,10 @@ if (_kind isEqualTo "VehicleAdded") exitWith {
 private _fnc_logLoss = {
     params ["_k"];
     private _task = _rec getOrDefault ["task", ""];
-    private _final = _rec getOrDefault ["final", createHashMap];
+    private _final = _rec get "final";
     private _attacking = switch (true) do {
         case (_task isEqualTo "ATTACK"): { _rec getOrDefault ["objective", ""] };
-        case (_task isEqualTo "TRANSPORTED" && { _final isEqualType createHashMap } && { (_final getOrDefault ["task", ""]) isEqualTo "ATTACK" }): { _final getOrDefault ["objective", ""] };
+        case (_task isEqualTo "TRANSPORTED" && { !isNil "_final" } && { typeName _final isEqualTo "HASHMAP" } && { (_final getOrDefault ["task", ""]) isEqualTo "ATTACK" }): { _final getOrDefault ["objective", ""] };
         default { "" };
     };
     private _log = (_cmd getOrDefault ["lossLog", []]) + [[time, _k, _key, _attacking]];
@@ -93,7 +103,7 @@ if (_kind isEqualTo "UnitKilled") exitWith {
     private _unit = _arg;
     _unit setVariable ["AIC_killedAt", time];
     ["U"] call _fnc_logLoss;
-    if (!isPlayer _unit && { ([_cmd, "manageCleanup"] call AIC_fnc_getSetting) isEqualTo true }) then {
+    if (!isPlayer _unit && { ["manageCleanup"] call _fnc_flag }) then {
         private _queue = _cmd getOrDefault ["deadQueue", []];
         _queue pushBack _unit;
         _cmd set ["deadQueue", _queue];
@@ -103,7 +113,7 @@ if (_kind isEqualTo "UnitKilled") exitWith {
         _rec set ["leaderLost", true];
         _rec set ["leaderLostTime", time];
         // an attack that lost its leader is looked at again at once
-        if ((_rec getOrDefault ["task", ""]) in ["ATTACK", "REINFORCE"] && { ([_cmd, "replanOnContact"] call AIC_fnc_getSetting) isEqualTo true }) then {
+        if ((_rec getOrDefault ["task", ""]) in ["ATTACK", "REINFORCE"] && { ["replanOnContact"] call _fnc_flag }) then {
             [_cmd, format ["leader of %1 killed on %2", groupId _group, _rec getOrDefault ["task", ""]]] call AIC_fnc_requestReplan;
         };
     };
@@ -129,6 +139,6 @@ if (_kind isEqualTo "Empty") exitWith {
         [_group, false] call AIC_fnc_setMarch;
     };
     if (isNull _group || { _group getVariable ["AIC_keep", false] }) exitWith {};
-    if !(([_cmd, "manageCleanup"] call AIC_fnc_getSetting) isEqualTo true) exitWith {};
+    if !(["manageCleanup"] call _fnc_flag) exitWith {};
     [_group] call AIC_fnc_deleteGroup;
 };

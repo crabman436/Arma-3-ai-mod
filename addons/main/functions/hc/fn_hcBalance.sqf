@@ -40,10 +40,13 @@ if !(([_cmd, "useHeadlessClients"] call AIC_fnc_getSetting) isEqualTo true) exit
 private _hcs = [] call AIC_fnc_hcOwners;
 if (_hcs isEqualTo []) exitWith { 0 };
 
-private _gd = _cmd getOrDefault ["groupData", createHashMap];
+private _gd = _cmd get "groupData";
+if (isNil "_gd" || { !(typeName _gd isEqualTo "HASHMAP") }) exitWith { 0 };
 private _candidates = (_cmd getOrDefault ["groups", []]) select {
-    private _rec = _gd getOrDefault [hashValue _x, createHashMap];
+    private _rec = _gd get (hashValue _x);
     local _x
+    && { !isNil "_rec" }
+    && { typeName _rec isEqualTo "HASHMAP" }
     && { count _rec > 0 }
     && { !(_x getVariable ["AIC_noHC", false]) }
     && { (_rec getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH", "ARMOR"] }
@@ -56,13 +59,28 @@ private _candidates = (_cmd getOrDefault ["groups", []]) select {
 };
 if (_candidates isEqualTo []) exitWith { 0 };
 
-// units each headless client runs now (every side's groups)
+// units each headless client runs now (commander groupData + hcStats across sides)
 private _load = createHashMap;
 { _load set [_x, 0]; } forEach _hcs;
 {
-    private _o = groupOwner _x;
-    if (_o in _load) then { _load set [_o, (_load get _o) + ({ alive _x } count units _x)]; };
-} forEach allGroups;
+    private _rec = _y;
+    if (typeName _rec isEqualTo "HASHMAP") then {
+        private _g = _rec getOrDefault ["group", grpNull];
+        if (!isNull _g && { !(local _g) }) then {
+            private _o = groupOwner _g;
+            if (_o in _load) then { _load set [_o, (_load get _o) + ({ alive _x } count units _g)]; };
+        };
+    };
+} forEach _gd;
+private _stats = if (isNil "AIC_ns") then { nil } else { AIC_ns get "hcStats" };
+if (!isNil "_stats" && { typeName _stats isEqualTo "HASHMAP" }) then {
+    {
+        private _st = _stats get _x;
+        if (!isNil "_st" && { _st isEqualType [] } && { count _st >= 4 } && { (time - (_st select 0)) <= AIC_HC_STALE }) then {
+            _load set [_x, (_load get _x) max (_st select 3)];
+        };
+    } forEach _hcs;
+};
 
 private _moved = 0;
 {

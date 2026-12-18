@@ -52,37 +52,38 @@ private _fnc_suppressActive = {
 };
 
 private _fnc_fireSafe = {
-    params ["_v", "_p"];
+    params ["_v", "_p", "_friendlyData"];
     if (terrainIntersectASL [(getPosASL _v) vectorAdd [0, 0, 2], _p]) exitWith {false};
     private _s = getPosATL _v;
     private _t = ASLToAGL _p;
-    private _vx = (_t select 0) - (_s select 0);
-    private _vy = (_t select 1) - (_s select 1);
+    private _sx = _s select 0;
+    private _sy = _s select 1;
+    private _tx = _t select 0;
+    private _ty = _t select 1;
+    private _vx = _tx - _sx;
+    private _vy = _ty - _sy;
     private _len2 = _vx * _vx + _vy * _vy;
-    private _mid = [((_s select 0) + (_t select 0)) * 0.5, ((_s select 1) + (_t select 1)) * 0.5, 0];
-    private _scanR = (sqrt _len2) * 0.5 + AIC_SUPPRESS_SAFE;
-    private _near = _mid nearEntities [["CAManBase", "LandVehicle"], _scanR];
-    (_near findIf {
-        _x isNotEqualTo _v
-        && {alive _x}
+    private _safe2 = AIC_SUPPRESS_SAFE * AIC_SUPPRESS_SAFE;
+    private _line2 = AIC_SUPPRESS_LINE * AIC_SUPPRESS_LINE;
+    private _vCrew = crew _v;
+    (_friendlyData findIf {
+        _x params ["_fp", "_fo"];
+        _fo isNotEqualTo _v
+        && {!(_fo in _vCrew)}
         && {
-            if (_x isKindOf "CAManBase") then {
-                !(_x in (crew _v)) && {[side group _x] call _fnc_friendlySide}
-            } else {
-                ((crew _x) findIf {alive _x && {[side group _x] call _fnc_friendlySide}}) >= 0
-            }
-        }
-        && {
-            private _fp = getPosATL _x;
-            (_fp distance2D _t) < AIC_SUPPRESS_SAFE
+            private _fx = _fp select 0;
+            private _fy = _fp select 1;
+            private _dtx = _fx - _tx;
+            private _dty = _fy - _ty;
+            (_dtx * _dtx + _dty * _dty) < _safe2
             || {
-                (_fp distance2D _s) >= 30 && {_len2 >= 1} && {
-                    private _wx = (_fp select 0) - (_s select 0);
-                    private _wy = (_fp select 1) - (_s select 1);
+                private _wx = _fx - _sx;
+                private _wy = _fy - _sy;
+                (_wx * _wx + _wy * _wy) >= 900 && {_len2 >= 1} && {
                     private _k = ((_wx * _vx + _wy * _vy) / _len2) max 0 min 1;
-                    private _cx = (_s select 0) + _k * _vx;
-                    private _cy = (_s select 1) + _k * _vy;
-                    ([_cx, _cy, 0] distance2D _fp) < AIC_SUPPRESS_LINE
+                    private _cx = (_sx + _k * _vx) - _fx;
+                    private _cy = (_sy + _k * _vy) - _fy;
+                    (_cx * _cx + _cy * _cy) < _line2
                 }
             }
         }
@@ -100,53 +101,9 @@ private _fnc_mgOf = {
     _mg
 };
 
-// the turret on the point, then a burst
-private _fnc_vehicleBurst = {
-    params ["_v", "_p"];
-    if !(call _fnc_suppressActive) exitWith {};
-    if !([_v, _p] call _fnc_fireSafe) exitWith {};
-    private _g = gunner _v;
-    if (isNull _g || { !alive _g } || { isPlayer _g }) exitWith {};
-    private _role = assignedVehicleRole _g;
-    if (!(_role isEqualType []) || { count _role < 2 } || { !((_role select 1) isEqualType []) }) exitWith {};
-    private _turret = _role select 1;
-    private _mg = [_v, _turret] call _fnc_mgOf;
-    private _ws = weaponState [_v, _turret];
-    if (!(_ws isEqualType []) || { count _ws < 3 }) exitWith {};
-    if (_mg isNotEqualTo "" && { (_ws select 0) isNotEqualTo _mg } && { (_v ammo _mg) > 0 }) then {
-        [_v, "selectWeaponTurret", [_mg, _turret]] call AIC_fnc_do;
-        sleep 0.5;
-        if !(call _fnc_suppressActive) exitWith {};
-        _ws = weaponState [_v, _turret];
-        if (!(_ws isEqualType []) || { count _ws < 3 }) exitWith {};
-    };
-    if !(call _fnc_suppressActive) exitWith {};
-    _ws params ["_wpn", "_muzzle", "_mode"];
-    if (_wpn isEqualTo "" || { _muzzle isEqualTo "" } || { _mode isEqualTo "" } || { (_v ammo _wpn) <= 0 }) exitWith {};
-    private _aim = ASLToAGL _p;
-    [_g, "doWatch", _aim] call AIC_fnc_do;
-    [_v, "doWatch", _aim] call AIC_fnc_do;
-    private _t0 = time;
-    private _onTarget = false;
-    waitUntil {
-        sleep 0.5;
-        if (!(call _fnc_suppressActive) || { isNull _v } || { !alive _v } || { isNull _g } || { !alive _g }) exitWith { true };
-        private _dir = _v weaponDirection _wpn;
-        private _want = vectorNormalized (_p vectorDiff (getPosASL _v));
-        _onTarget = (acos (((_dir vectorCos _want) max -1) min 1)) < AIC_SUPPRESS_AIM;
-        _onTarget || { (time - _t0) > 4 }
-    };
-    if (!_onTarget || { !(call _fnc_suppressActive) } || { isNull _v } || { !alive _v }) exitWith {};
-    if !([_v, _p] call _fnc_fireSafe) exitWith {};
-    private _shots = [AIC_SUPPRESS_VEH_SHOTS, AIC_SUPPRESS_VEH_SHOTS_MG] select (_wpn isEqualTo _mg);
-    for "_i" from 1 to _shots do {
-        if (!(call _fnc_suppressActive) || { isNull _g } || { !alive _g } || { !alive _v } || { (_v ammo _wpn) <= 0 }) exitWith {};
-        [_g, "forceWeaponFire", [_muzzle, _mode]] call AIC_fnc_do;
-        sleep 0.3;
-    };
-};
-
 private _running = true;
+private _nextInfFire = 0;
+private _vehStates = createHashMap;
 while {_running} do {
     private _job = [];
     // check and exit cleanup are atomic so suppressFor cannot race a new job in
@@ -167,20 +124,219 @@ while {_running} do {
         };
     };
     if (!_running) exitWith {};
-    private _t0 = time;
+
+    private _entries = _job select 0;
+    private _now = time;
+
+    // 1. Infantry doSuppressiveFire batched per target every AIC_SUPPRESS_PERIOD s
+    if (_now >= _nextInfFire) then {
+        private _infByTarget = createHashMap;
+        {
+            _x params ["_u", "_p"];
+            if (!isNull _u && {alive _u} && {_u isKindOf "CAManBase"} && {!isPlayer _u} && {(group _u) isEqualTo _group}) then {
+                private _tKey = format ["%1_%2_%3", round (_p select 0), round (_p select 1), round (_p select 2)];
+                private _bucket = _infByTarget get _tKey;
+                if (isNil "_bucket") then {
+                    _infByTarget set [_tKey, [_p, [_u]]];
+                } else {
+                    (_bucket select 1) pushBack _u;
+                };
+            };
+        } forEach _entries;
+        {
+            _y params ["_tgtPos", "_units"];
+            if ((count _units) == 1) then {
+                [_units select 0, "doSuppressiveFire", _tgtPos] call AIC_fnc_do;
+            } else {
+                [_units, "batch", [["doSuppressiveFire", _tgtPos]]] call AIC_fnc_do;
+            };
+        } forEach _infByTarget;
+        _nextInfFire = _now + AIC_SUPPRESS_PERIOD;
+    };
+
+    // 2. Collect active vehicle jobs
+    private _vehJobs = [];
     {
-        if !(call _fnc_suppressActive) exitWith {};
         _x params ["_u", "_p"];
-        // a man of the group, or a vehicle still crewed by the group
-        private _ours = if (_u isKindOf "CAManBase") then {
-            !isPlayer _u && {(group _u) isEqualTo _group}
+        if (!isNull _u && {alive _u} && {!(_u isKindOf "CAManBase")}) then {
+            private _uCrew = crew _u;
+            if ((_uCrew findIf {alive _x && {(group _x) isEqualTo _group}}) >= 0 && {(_uCrew findIf {isPlayer _x}) < 0}) then {
+                _vehJobs pushBack [_u, _p];
+            };
+        };
+    } forEach _entries;
+
+    // Friendly entities near active vehicle jobs, queried at most once per tick when needed
+    private _friendlyBuilt = false;
+    private _friendlyData = [];
+    private _fnc_getFriendlyData = {
+        if (_friendlyBuilt) exitWith {_friendlyData};
+        _friendlyBuilt = true;
+        private _minX = 1e9;
+        private _maxX = -1e9;
+        private _minY = 1e9;
+        private _maxY = -1e9;
+        {
+            _x params ["_v", "_p"];
+            private _vp = getPosATL _v;
+            private _tp = ASLToAGL _p;
+            _minX = _minX min (_vp select 0) min (_tp select 0);
+            _maxX = _maxX max (_vp select 0) max (_tp select 0);
+            _minY = _minY min (_vp select 1) min (_tp select 1);
+            _maxY = _maxY max (_vp select 1) max (_tp select 1);
+        } forEach _vehJobs;
+        private _scanCenter = [(_minX + _maxX) * 0.5, (_minY + _maxY) * 0.5, 0];
+        private _scanR = (_scanCenter distance2D [_maxX, _maxY, 0]) + AIC_SUPPRESS_SAFE;
+        {
+            if (alive _x && {
+                if (_x isKindOf "CAManBase") then {
+                    [side group _x] call _fnc_friendlySide
+                } else {
+                    ((crew _x) findIf {alive _x && {[side group _x] call _fnc_friendlySide}}) >= 0
+                }
+            }) then {
+                _friendlyData pushBack [getPosATL _x, _x];
+            };
+        } forEach (_scanCenter nearEntities [["CAManBase", "LandVehicle"], _scanR]);
+        _friendlyData
+    };
+
+    // 3. Advance non-blocking per-vehicle burst state machine
+    private _wakeAt = _nextInfFire;
+    {
+        _x params ["_v", "_p"];
+        private _vKey = hashValue _v;
+        private _st = _vehStates get _vKey;
+        if (isNil "_st") then {
+            _st = createHashMapFromArray [
+                ["phase", "IDLE"],
+                ["nextBurst", 0],
+                ["nextStep", 0],
+                ["aimStart", 0],
+                ["turret", []],
+                ["mg", ""],
+                ["wpn", ""],
+                ["muzzle", ""],
+                ["mode", ""],
+                ["shotsLeft", 0]
+            ];
+            _vehStates set [_vKey, _st];
+        };
+
+        private _phase = _st get "phase";
+        if (_phase isEqualTo "IDLE" && {_now >= (_st get "nextBurst")}) then {
+            [_v, "doSuppressiveFire", _p] call AIC_fnc_do;
+            _st set ["nextBurst", _now + AIC_SUPPRESS_PERIOD];
+            if ([_v, _p, call _fnc_getFriendlyData] call _fnc_fireSafe) then {
+                private _g = gunner _v;
+                if (!isNull _g && {alive _g} && {!isPlayer _g}) then {
+                    private _role = assignedVehicleRole _g;
+                    if (_role isEqualType [] && {count _role >= 2} && {(_role select 1) isEqualType []}) then {
+                        private _turret = _role select 1;
+                        private _mg = [_v, _turret] call _fnc_mgOf;
+                        private _ws = weaponState [_v, _turret];
+                        if (_ws isEqualType [] && {count _ws >= 3}) then {
+                            _st set ["turret", _turret];
+                            _st set ["mg", _mg];
+                            if (_mg isNotEqualTo "" && {(_ws select 0) isNotEqualTo _mg} && {(_v ammo _mg) > 0}) then {
+                                [_v, "selectWeaponTurret", [_mg, _turret]] call AIC_fnc_do;
+                                _st set ["phase", "SELECT_WAIT"];
+                                _st set ["nextStep", _now + 0.5];
+                            } else {
+                                _ws params ["_wpn", "_muzzle", "_mode"];
+                                if (_wpn isNotEqualTo "" && {_muzzle isNotEqualTo ""} && {_mode isNotEqualTo ""} && {(_v ammo _wpn) > 0}) then {
+                                    [[_g, _v], "doWatch", ASLToAGL _p] call AIC_fnc_do;
+                                    _st set ["wpn", _wpn];
+                                    _st set ["muzzle", _muzzle];
+                                    _st set ["mode", _mode];
+                                    _st set ["aimStart", _now];
+                                    _st set ["phase", "AIM_WAIT"];
+                                    _st set ["nextStep", _now + 0.5];
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+            _phase = _st get "phase";
+        };
+
+        if (_phase isEqualTo "SELECT_WAIT" && {_now >= (_st get "nextStep")}) then {
+            private _g = gunner _v;
+            private _ws = weaponState [_v, _st get "turret"];
+            if (!isNull _g && {alive _g} && {!isPlayer _g} && {_ws isEqualType []} && {count _ws >= 3}) then {
+                _ws params ["_wpn", "_muzzle", "_mode"];
+                if (_wpn isNotEqualTo "" && {_muzzle isNotEqualTo ""} && {_mode isNotEqualTo ""} && {(_v ammo _wpn) > 0}) then {
+                    [[_g, _v], "doWatch", ASLToAGL _p] call AIC_fnc_do;
+                    _st set ["wpn", _wpn];
+                    _st set ["muzzle", _muzzle];
+                    _st set ["mode", _mode];
+                    _st set ["aimStart", _now];
+                    _st set ["phase", "AIM_WAIT"];
+                    _st set ["nextStep", _now + 0.5];
+                } else {
+                    _st set ["phase", "IDLE"];
+                };
+            } else {
+                _st set ["phase", "IDLE"];
+            };
+            _phase = _st get "phase";
+        };
+
+        if (_phase isEqualTo "AIM_WAIT" && {_now >= (_st get "nextStep")}) then {
+            private _g = gunner _v;
+            private _wpn = _st get "wpn";
+            if (isNull _g || {!alive _g} || {isPlayer _g} || {(_v ammo _wpn) <= 0}) then {
+                _st set ["phase", "IDLE"];
+            } else {
+                private _dir = _v weaponDirection _wpn;
+                private _want = vectorNormalized (_p vectorDiff (getPosASL _v));
+                private _onTarget = (acos (((_dir vectorCos _want) max -1) min 1)) < AIC_SUPPRESS_AIM;
+                if (_onTarget) then {
+                    if ([_v, _p, call _fnc_getFriendlyData] call _fnc_fireSafe) then {
+                        private _shots = [AIC_SUPPRESS_VEH_SHOTS, AIC_SUPPRESS_VEH_SHOTS_MG] select (_wpn isEqualTo (_st get "mg"));
+                        _st set ["shotsLeft", _shots];
+                        _st set ["phase", "FIRING"];
+                        _st set ["nextStep", _now];
+                    } else {
+                        _st set ["phase", "IDLE"];
+                    };
+                } else {
+                    if ((_now - (_st get "aimStart")) > 4) then {
+                        _st set ["phase", "IDLE"];
+                    } else {
+                        _st set ["nextStep", _now + 0.5];
+                    };
+                };
+            };
+            _phase = _st get "phase";
+        };
+
+        if (_phase isEqualTo "FIRING" && {_now >= (_st get "nextStep")}) then {
+            private _g = gunner _v;
+            private _wpn = _st get "wpn";
+            private _shotsLeft = _st get "shotsLeft";
+            if (_shotsLeft <= 0 || {isNull _g} || {!alive _g} || {(_v ammo _wpn) <= 0}) then {
+                _st set ["phase", "IDLE"];
+            } else {
+                [_g, "forceWeaponFire", [_st get "muzzle", _st get "mode"]] call AIC_fnc_do;
+                _shotsLeft = _shotsLeft - 1;
+                _st set ["shotsLeft", _shotsLeft];
+                if (_shotsLeft <= 0) then {
+                    _st set ["phase", "IDLE"];
+                } else {
+                    _st set ["nextStep", _now + 0.3];
+                };
+            };
+            _phase = _st get "phase";
+        };
+
+        if (_phase isEqualTo "IDLE") then {
+            _wakeAt = _wakeAt min (_st get "nextBurst");
         } else {
-            ((crew _u) findIf {alive _x && {(group _x) isEqualTo _group}}) >= 0 && {((crew _u) findIf {isPlayer _x}) < 0}
+            _wakeAt = _wakeAt min (_st get "nextStep");
         };
-        if (!isNull _u && {alive _u} && {_ours}) then {
-            [_u, "doSuppressiveFire", _p] call AIC_fnc_do;
-            if !(_u isKindOf "CAManBase") then { [_u, _p] call _fnc_vehicleBurst; };
-        };
-    } forEach (_job select 0);
-    sleep ((AIC_SUPPRESS_PERIOD - (time - _t0)) max 1);
+    } forEach _vehJobs;
+
+    sleep (((_wakeAt - time) max 0.1) min AIC_SUPPRESS_PERIOD);
 };

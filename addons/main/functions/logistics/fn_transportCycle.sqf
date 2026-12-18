@@ -144,19 +144,34 @@ private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 if (!(_groupData isEqualType createHashMap) || { count _groupData == 0 }) exitWith { 0 };
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
-private _records = (values _groupData) select { _x isEqualType createHashMap };
 // (an airlift is flown by AIC_fnc_airliftCycle)
-private _cargoRecs = _records select { (_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" && { !("airlift" in _x) } };
-private _transportRecs = _records select { (_x getOrDefault ["task", ""]) isEqualTo "TRANSPORT" && { !("airlift" in _x) } };
+private _cargoRecs = [];
+private _transportRecs = [];
 // the transport helicopters out on rides or flying home: nobody lands on top of one
 private _heliVehs = [];
 {
-    if ((_x getOrDefault ["type", ""]) isEqualTo "HELI" && { (_x getOrDefault ["task", ""]) in ["TRANSPORT", "RTB"] }) then {
-        private _v = _x getOrDefault ["transportVeh", objNull];
-        if (!(_v isEqualType objNull) || { isNull _v }) then { _v = objectParent (leader (_x getOrDefault ["group", grpNull])); };
-        if (!isNull _v && { alive _v }) then { _heliVehs pushBackUnique _v; };
+    private _r = _y;
+    if !(_r isEqualType createHashMap) then { continue };
+    private _t = _r getOrDefault ["task", ""];
+    if (_t isEqualTo "TRANSPORTED" && { !("airlift" in _r) }) then {
+        _cargoRecs pushBack _r;
+    } else {
+        if (_t isEqualTo "TRANSPORT") then {
+            if !("airlift" in _r) then { _transportRecs pushBack _r; };
+            if ((_r getOrDefault ["type", ""]) isEqualTo "HELI") then {
+                private _v = _r getOrDefault ["transportVeh", objNull];
+                if (!(_v isEqualType objNull) || { isNull _v }) then { _v = objectParent (leader (_r getOrDefault ["group", grpNull])); };
+                if (!isNull _v && { alive _v }) then { _heliVehs pushBackUnique _v; };
+            };
+        } else {
+            if (_t isEqualTo "RTB" && { (_r getOrDefault ["type", ""]) isEqualTo "HELI" }) then {
+                private _v = _r getOrDefault ["transportVeh", objNull];
+                if (!(_v isEqualType objNull) || { isNull _v }) then { _v = objectParent (leader (_r getOrDefault ["group", grpNull])); };
+                if (!isNull _v && { alive _v }) then { _heliVehs pushBackUnique _v; };
+            };
+        };
     };
-} forEach _records;
+} forEach _groupData;
 if (_cargoRecs isEqualTo [] && { _transportRecs isEqualTo [] }) exitWith { 0 };
 
 private _PICKUP_STALL = 240;
@@ -309,11 +324,9 @@ private _fnc_teamRiding = {
     params ["_rec"];
     private _id = _rec getOrDefault ["teamId", 0];
     private _self = _rec get "group";
-    _id > 0 && {(_records findIf {
+    _id > 0 && {(_cargoRecs findIf {
         (_x getOrDefault ["teamId", 0]) isEqualTo _id
         && {(_x getOrDefault ["group", grpNull]) isNotEqualTo _self}
-        && {(_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"}
-        && {!("airlift" in _x)}
         && {(_x getOrDefault ["transportPhase", ""]) isNotEqualTo "RALLY"}
         && {({alive _x} count (units (_x getOrDefault ["group", grpNull]))) > 0}
     }) >= 0}

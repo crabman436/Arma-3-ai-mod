@@ -106,11 +106,26 @@ switch (true) do {
     // --- object
     case (_value isEqualType createHashMap): {
         private _nextDepth = _depth + 1;
+        private _nl = toString [10];
+        private _cr = toString [13];
+        private _tab = toString [9];
         private _pairs = [];
         {
             private _key = [str _x, _x] select (_x isEqualType "");
+            private _quotedKey = if (
+                (_key find """" < 0)
+                && { (_key find "\" < 0) }
+                && { (_key find _nl < 0) }
+                && { (_key find _cr < 0) }
+                && { (_key find _tab < 0) }
+                && { ((toArray _key) findIf { _x < 32 }) < 0 }
+            ) then {
+                """" + _key + """"
+            } else {
+                [_key] call AIC_fnc_jevToJSON
+            };
             private _item = if (isNil "_y") then { "null" } else { [_y, _nextDepth] call AIC_fnc_jevToJSON };
-            _pairs pushBack (([_key] call AIC_fnc_jevToJSON) + ":" + _item);
+            _pairs pushBack (_quotedKey + ":" + _item);
         } forEach _value;
         "{" + (_pairs joinString ",") + "}"
     };

@@ -10,6 +10,13 @@ pub const DECIMAL_PLACES: usize = 6;
 /// Wraps `text` in double quotes, strips interior NUL bytes (so CString FFI
 /// callbacks never fail), and doubles every embedded double quote.
 pub fn escape_string(text: &str) -> String {
+    if !text.contains(['"', '\0']) {
+        let mut escaped = String::with_capacity(text.len() + 2);
+        escaped.push('"');
+        escaped.push_str(text);
+        escaped.push('"');
+        return escaped;
+    }
     let mut escaped = String::with_capacity(text.len() + 2);
     escaped.push('"');
     for character in text.chars() {
@@ -32,13 +39,14 @@ pub fn format_number(value: f64) -> String {
     if !value.is_finite() {
         return "0".to_string();
     }
-    let fixed = format!("{value:.DECIMAL_PLACES$}");
+    let mut fixed = format!("{value:.DECIMAL_PLACES$}");
     let trimmed = fixed.trim_end_matches('0').trim_end_matches('.');
     if trimmed == "-0" {
-        "0".to_string()
-    } else {
-        trimmed.to_string()
+        return "0".to_string();
     }
+    let len = trimmed.len();
+    fixed.truncate(len);
+    fixed
 }
 
 /// SQF boolean literal.
@@ -48,7 +56,20 @@ pub fn format_bool(value: bool) -> &'static str {
 
 /// Joins already formatted SQF items into an SQF array literal.
 pub fn format_array(items: &[String]) -> String {
-    format!("[{}]", items.join(","))
+    if items.is_empty() {
+        return "[]".to_string();
+    }
+    let total_len: usize = items.iter().map(String::len).sum::<usize>() + items.len() + 1;
+    let mut out = String::with_capacity(total_len);
+    out.push('[');
+    for (idx, item) in items.iter().enumerate() {
+        if idx > 0 {
+            out.push(',');
+        }
+        out.push_str(item);
+    }
+    out.push(']');
+    out
 }
 
 /// Collapses control characters (newlines, tabs, ...) into single spaces so an

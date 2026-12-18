@@ -145,8 +145,31 @@ if !(_enemies isEqualType []) then { _enemies = []; };
 private _defRadius = [_cmd, "objectiveRadius"] call AIC_fnc_getSetting;
 private _useQRF = ([_cmd, "useQRF"] call AIC_fnc_getSetting) isEqualTo true
     && {([_cmd, "manageGarrisons"] call AIC_fnc_getSetting) isEqualTo true};
+private _manStatics = ([_cmd, "garrisonManStatics"] call AIC_fnc_getSetting) isEqualTo true;
+private _holdPath = ([_cmd, "garrisonHoldPath"] call AIC_fnc_getSetting) isEqualTo true;
 private _threats = _cmd getOrDefault ["threats", []];
 if !(_threats isEqualType []) then { _threats = []; };
+
+private _noThreats = _threats isEqualTo [] && {_enemies isEqualTo []};
+private _threatMemo = createHashMap;
+private _fnc_nearestThreat = {
+    params ["_pos", ["_range", AIC_THREAT_RADIUS]];
+    if (_noThreats) exitWith {[]};
+    private _key = format ["%1_%2_%3", round (_pos select 0), round (_pos select 1), _range];
+    if (_key in _threatMemo) exitWith {_threatMemo get _key};
+    private _res = [_cmd, _pos, _range] call AIC_fnc_nearestThreat;
+    _threatMemo set [_key, _res];
+    _res
+};
+private _alarmMemo = createHashMap;
+private _fnc_alarmPos = {
+    params ["_oid"];
+    if (_oid isEqualTo "") exitWith {[]};
+    if (_oid in _alarmMemo) exitWith {_alarmMemo get _oid};
+    private _res = [_cmd, _oid] call AIC_fnc_alarmPos;
+    _alarmMemo set [_oid, _res];
+    _res
+};
 
 private _changes = 0;
 private _calmed = 0;
@@ -306,7 +329,7 @@ private _qrfHome = [];
         if (
             _dist < AIC_MARCH_END || {_atStage} || {_atDefPost}
             || {_engaged isEqualType 0 && {(time - _engaged) < 30}}
-            || {([_cmd, _leaderPos, 500] call AIC_fnc_nearestThreat) isNotEqualTo []}
+            || {([_leaderPos, 500] call _fnc_nearestThreat) isNotEqualTo []}
         ) then {
             [_group, false] call AIC_fnc_setMarch;
         };
@@ -429,24 +452,26 @@ private _qrfHome = [];
     // --- infantry DEFEND: occupy buildings once arrived (unscheduled, one
     // step per cycle; AIC_fnc_dynSimCycle parks the group only when done).
     if (_task == "DEFEND" && {_type == "INF"}) then {
-        private _threatPos = [_cmd, _taskPos] call AIC_fnc_nearestThreat;
-        if (_threatPos isEqualTo []) then {_threatPos = [_cmd, _objId] call AIC_fnc_alarmPos};
+        private _threatPos = [_taskPos] call _fnc_nearestThreat;
+        if (_threatPos isEqualTo []) then {_threatPos = [_objId] call _fnc_alarmPos};
         private _inPlace = [
             _group, _rec, [_taskPos, _defPost] select (_defPost isNotEqualTo []), _defR,
             _threatPos,
-            ([_cmd, "garrisonManStatics"] call AIC_fnc_getSetting) isEqualTo true,
+            _manStatics,
             _defSector,
-            ([_cmd, "garrisonHoldPath"] call AIC_fnc_getSetting) isEqualTo true
+            _holdPath
         ] call AIC_fnc_monitorGarrison;
         // the sentries raise the alarm
-        if (_inPlace) then {[_cmd, _group, _rec] call AIC_fnc_sentryWatch};
+        if (_inPlace && {[_cmd, _group, _rec] call AIC_fnc_sentryWatch}) then {
+            _alarmMemo deleteAt _objId;
+        };
     };
     // --- vehicle DEFEND with posts of their own (AIC_fnc_garrisonVehicles):
     // each vehicle settles at its post, the men riding along take positions
     if (_task == "DEFEND" && {_type in ["MOTOR", "MECH", "ARMOR"]} && {(_rec getOrDefault ["vehPosts", false]) isEqualTo true}) then {
-        private _threatPos = [_cmd, _taskPos] call AIC_fnc_nearestThreat;
-        if (_threatPos isEqualTo []) then {_threatPos = [_cmd, _objId] call AIC_fnc_alarmPos};
-        [_cmd, _group, _rec, _threatPos, _defSector, ([_cmd, "garrisonHoldPath"] call AIC_fnc_getSetting) isEqualTo true] call AIC_fnc_monitorVehiclePosts;
+        private _threatPos = [_taskPos] call _fnc_nearestThreat;
+        if (_threatPos isEqualTo []) then {_threatPos = [_objId] call _fnc_alarmPos};
+        [_cmd, _group, _rec, _threatPos, _defSector, _holdPath] call AIC_fnc_monitorVehiclePosts;
     };
 
     // --- completion -----------------------------------------------------------

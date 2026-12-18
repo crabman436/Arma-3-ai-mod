@@ -60,9 +60,40 @@ params [
     ["_objective", "", [""]]
 ];
 
-if (!isServer || { isNull _group } || { count _pos < 2 }) exitWith { false };
+if (!isServer || { count _cmd == 0 } || { isNull _group } || { count _pos < 2 }) exitWith { false };
 if !(([_cmd, "useAirlift"] call AIC_fnc_getSetting) isEqualTo true && { ([_cmd, "useAir"] call AIC_fnc_getSetting) isEqualTo true }) exitWith { false };
 private _gd = _cmd getOrDefault ["groupData", createHashMap];
+if (!(_gd isEqualType createHashMap) || { count _gd == 0 }) exitWith { false };
+
+private _airliftCache = _cmd getOrDefault ["airliftReadyCache", [-1, true]];
+if ((_airliftCache select 0) isEqualTo diag_frameNo && { !(_airliftCache select 1) }) exitWith { false };
+
+private _lifts = _cmd getOrDefault ["airlifts", createHashMap];
+if !(_lifts isEqualType createHashMap) then { _lifts = createHashMap; };
+private _hasLoadLift = false;
+{
+    if ((_y get "phase") isEqualTo "LOAD" && { (time - (_y get "created")) <= AIC_AIRLIFT_JOIN }) exitWith {
+        _hasLoadLift = true;
+    };
+} forEach _lifts;
+private _idlePlanes = [];
+if (!_hasLoadLift) then {
+    {
+        private _r = _y;
+        if !(_r isEqualType createHashMap) then { continue };
+        if ((_r getOrDefault ["type", ""]) isEqualTo "PLANE"
+            && { (_r getOrDefault ["task", ""]) isEqualTo "IDLE" }
+            && { !((_r getOrDefault ["antiAir", false]) isEqualTo true) }
+            && { (_r getOrDefault ["airfield", -1]) < 0 }) then {
+            _idlePlanes pushBack _r;
+        };
+    } forEach _gd;
+};
+if (!_hasLoadLift && { _idlePlanes isEqualTo [] }) exitWith {
+    _cmd set ["airliftReadyCache", [diag_frameNo, false]];
+    false
+};
+
 private _rec = _gd getOrDefault [hashValue _group, createHashMap];
 if (count _rec == 0) exitWith { false };
 private _men = (units _group) select { alive _x };
@@ -87,7 +118,6 @@ if (_b isEqualTo [] || { (_b select 0) isEqualTo (_a select 0) }) exitWith { fal
 private _bDist = (_b select 1) distance2D _pos;
 if (_bDist > AIC_AIRLIFT_DEST || { _bDist > _trip * 0.5 }) exitWith { false };
 
-private _lifts = _cmd getOrDefault ["airlifts", createHashMap];
 _cmd set ["airlifts", _lifts];
 private _n = count _men;
 
@@ -107,11 +137,9 @@ if (count _lift == 0) then {
     // an idle transport plane standing at the airfield, the most seats first
     private _best = [];
     {
-        private _r = _y;
+        private _r = _x;
         private _g = _r getOrDefault ["group", grpNull];
-        if (isNull _g || { (_r getOrDefault ["type", ""]) isNotEqualTo "PLANE" }) then { continue };
-        if !((_r getOrDefault ["task", ""]) isEqualTo "IDLE") then { continue };
-        if ((_r getOrDefault ["antiAir", false]) isEqualTo true || { (_r getOrDefault ["airfield", -1]) >= 0 }) then { continue };
+        if (isNull _g) then { continue };
         private _v = objectParent (leader _g);
         if (isNull _v || { !(_v isKindOf "Plane") } || { !alive _v } || { !canMove _v } || { (fuel _v) < 0.4 } || { (locked _v) == 2 }) then { continue };
         private _drv = driver _v;
@@ -124,8 +152,9 @@ if (count _lift == 0) then {
         } count (fullCrew [_v, "cargo", true]);
         if (_seats < (_n max AIC_AIRLIFT_MIN_SEATS)) then { continue };
         if (_best isEqualTo [] || { _seats > (_best select 2) }) then { _best = [_g, _v, _seats, _r]; };
-    } forEach _gd;
+    } forEach _idlePlanes;
     if (_best isEqualTo []) exitWith {};
+    _cmd deleteAt "airliftReadyCache";
     _best params ["_pGrp", "_veh", "_seats", "_pRec"];
     // (a sequence, not the second: two squads planned in one cycle for the
     // same pair of airfields must not share an id)

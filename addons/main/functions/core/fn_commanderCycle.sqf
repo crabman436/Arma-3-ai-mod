@@ -40,12 +40,15 @@ if !(_cmd getOrDefault ["enabled", false]) exitWith {};
 
 // per-step timing, only while profiling (one variable check per step otherwise)
 private _prof = !isNil "AIC_ns" && { (AIC_ns getOrDefault ["profile", false]) isEqualTo true };
-private _profLast = diag_tickTime;
-private _profStart = _profLast;
+private _profLast = 0;
+private _profStart = 0;
 private _profSteps = [];
-private _fnc_prof = {
-    params ["_name"];
-    if (_prof) then {
+private _fnc_prof = {};
+if (_prof) then {
+    _profLast = diag_tickTime;
+    _profStart = _profLast;
+    _fnc_prof = {
+        params ["_name"];
         private _n = diag_tickTime;
         _profSteps pushBack [_name, _n - _profLast];
         _profLast = _n;
@@ -53,48 +56,51 @@ private _fnc_prof = {
 };
 
 // 1-2. own forces
-[_cmd] call AIC_fnc_registerGroups; ["registerGroups"] call _fnc_prof;
+[_cmd] call AIC_fnc_registerGroups; if (_prof) then { ["registerGroups"] call _fnc_prof; };
 // 1a. ground groups to connected headless clients (their AI runs there)
-[_cmd] call AIC_fnc_hcBalance; ["hcBalance"] call _fnc_prof;
-[_cmd] call AIC_fnc_updateGroups; ["updateGroups"] call _fnc_prof;
+[_cmd] call AIC_fnc_hcBalance; if (_prof) then { ["hcBalance"] call _fnc_prof; };
+[_cmd] call AIC_fnc_updateGroups; if (_prof) then { ["updateGroups"] call _fnc_prof; };
 
 // 2a. orders of earlier plans that fell due during the sleep (after the
 // group refresh: dead and broken groups are dropped from the queue)
-[_cmd] call AIC_fnc_drainOrders; ["drainOrders"] call _fnc_prof;
+[_cmd] call AIC_fnc_drainOrders; if (_prof) then { ["drainOrders"] call _fnc_prof; };
 
 // 3-5. picture of the battlefield
-[_cmd] call AIC_fnc_gatherIntel; ["gatherIntel"] call _fnc_prof;
-[_cmd] call AIC_fnc_clusterThreats; ["clusterThreats"] call _fnc_prof;
-[_cmd] call AIC_fnc_updateObjectives; ["updateObjectives"] call _fnc_prof;
+[_cmd] call AIC_fnc_gatherIntel; if (_prof) then { ["gatherIntel"] call _fnc_prof; };
+[_cmd] call AIC_fnc_clusterThreats; if (_prof) then { ["clusterThreats"] call _fnc_prof; };
+[_cmd] call AIC_fnc_updateObjectives; if (_prof) then { ["updateObjectives"] call _fnc_prof; };
 
 // 6. the staff officer first: last cycle's Jev answers become "advice" so the
 // stance, the scores and the planner all act on the same batch; the next batch
 // of questions goes out (answers arrive asynchronously, consumed next cycle)
-[_cmd] call AIC_fnc_jevAdvisor; ["jevAdvisor"] call _fnc_prof;
+[_cmd] call AIC_fnc_jevAdvisor; if (_prof) then { ["jevAdvisor"] call _fnc_prof; };
 
 // 6-7. strategy
-[_cmd] call AIC_fnc_determineStance; ["determineStance"] call _fnc_prof;
-[_cmd] call AIC_fnc_scoreObjectives; ["scoreObjectives"] call _fnc_prof;
+[_cmd] call AIC_fnc_determineStance; if (_prof) then { ["determineStance"] call _fnc_prof; };
+[_cmd] call AIC_fnc_scoreObjectives; if (_prof) then { ["scoreObjectives"] call _fnc_prof; };
 
 // 8. plan and orders. Garrison homes first (homes only, no orders), so the
 // planner sees which groups hold a garrison even on the very first cycle
-[_cmd, true] call AIC_fnc_garrisonCycle; ["garrisonHomes"] call _fnc_prof;
+[_cmd, true] call AIC_fnc_garrisonCycle; if (_prof) then { ["garrisonHomes"] call _fnc_prof; };
 private _plan = [_cmd] call AIC_fnc_allocateForces;
 if (isNil "_plan" || { !(_plan isEqualType []) }) then {
     _plan = _cmd getOrDefault ["plan", []];
 };
-["allocateForces"] call _fnc_prof;
+if (_prof) then { ["allocateForces"] call _fnc_prof; };
 _cmd set ["lastPlanTime", time];
 
 // Infantry first: vehicles look cheap to the planner and are staffed first, so
 // in plan order an APC would be gone before the squad next to it asks for a ride
-private _planData = _cmd getOrDefault ["groupData", createHashMap];
+private _planData = _cmd get "groupData";
+if (isNil "_planData" || { !(typeName _planData isEqualTo "HASHMAP") }) then { _planData = createHashMap; };
 private _infPlan = [];
 private _otherPlan = [];
 {
-    if !(_x isEqualType createHashMap) then { continue };
+    if !(typeName _x isEqualTo "HASHMAP") then { continue };
     private _g = _x getOrDefault ["group", grpNull];
-    if (!isNull _g && { ((_planData getOrDefault [hashValue _g, createHashMap]) getOrDefault ["type", ""]) isEqualTo "INF" }) then {
+    if (isNull _g) then { continue };
+    private _rec = _planData get (hashValue _g);
+    if (!isNil "_rec" && { typeName _rec isEqualTo "HASHMAP" } && { (_rec getOrDefault ["type", ""]) isEqualTo "INF" }) then {
         _infPlan pushBack _x;
     } else {
         _otherPlan pushBack _x;
@@ -106,7 +112,7 @@ _infPlan append _otherPlan;
     private _group = _x getOrDefault ["group", grpNull];
     private _task = _x getOrDefault ["task", ""];
     if (isNull _group || { _task isEqualTo "" }) then { continue };
-    if ({ alive _x } count units _group == 0) then { continue };
+    if (!alive leader _group && { ((units _group) findIf { alive _x }) < 0 }) then { continue };
 
     private _pos = _x getOrDefault ["pos", []];
     if !(_pos isEqualType []) then { _pos = []; };
@@ -116,36 +122,36 @@ _infPlan append _otherPlan;
     // a plan reaches the groups after the staff work ("orderDelay"; 0 = at once)
     [_cmd, _group, _task, _pos, _objective] call AIC_fnc_queueOrder;
 } forEach _infPlan;
-[_cmd] call AIC_fnc_drainOrders; ["queue+drain"] call _fnc_prof;
+[_cmd] call AIC_fnc_drainOrders; if (_prof) then { ["queue+drain"] call _fnc_prof; };
 
 // 9. logistics: garrisons between owned objectives / bases, then transports
-[_cmd] call AIC_fnc_garrisonCycle; ["garrisonCycle"] call _fnc_prof;
-[_cmd] call AIC_fnc_transportCycle; ["transportCycle"] call _fnc_prof;
-[_cmd] call AIC_fnc_recoverCycle; ["recoverCycle"] call _fnc_prof;
-[_cmd] call AIC_fnc_airliftCycle; ["airliftCycle"] call _fnc_prof;
-[_cmd] call AIC_fnc_supplyCycle; ["supplyCycle"] call _fnc_prof;
-[_cmd] call AIC_fnc_fortifyCycle; ["fortifyCycle"] call _fnc_prof;
+[_cmd] call AIC_fnc_garrisonCycle; _cmd set ["garrisonsTime", time]; if (_prof) then { ["garrisonCycle"] call _fnc_prof; };
+[_cmd] call AIC_fnc_transportCycle; if (_prof) then { ["transportCycle"] call _fnc_prof; };
+[_cmd] call AIC_fnc_recoverCycle; if (_prof) then { ["recoverCycle"] call _fnc_prof; };
+[_cmd] call AIC_fnc_airliftCycle; if (_prof) then { ["airliftCycle"] call _fnc_prof; };
+[_cmd] call AIC_fnc_supplyCycle; if (_prof) then { ["supplyCycle"] call _fnc_prof; };
+[_cmd] call AIC_fnc_fortifyCycle; if (_prof) then { ["fortifyCycle"] call _fnc_prof; };
 
 // 10. follow up on running orders
-[_cmd] call AIC_fnc_monitorOrders; ["monitorOrders"] call _fnc_prof;
-[_cmd] call AIC_fnc_assaultCycle; ["assaultCycle"] call _fnc_prof;
+[_cmd] call AIC_fnc_monitorOrders; if (_prof) then { ["monitorOrders"] call _fnc_prof; };
+[_cmd] call AIC_fnc_assaultCycle; if (_prof) then { ["assaultCycle"] call _fnc_prof; };
 
 // 10a. split squads back together, remnants into groups with room
-[_cmd] call AIC_fnc_teamCycle; ["teamCycle"] call _fnc_prof;
-[_cmd] call AIC_fnc_spreadCycle; ["spreadCycle"] call _fnc_prof;
+[_cmd] call AIC_fnc_teamCycle; if (_prof) then { ["teamCycle"] call _fnc_prof; };
+[_cmd] call AIC_fnc_spreadCycle; if (_prof) then { ["spreadCycle"] call _fnc_prof; };
 
 // 10b. garbage: old bodies / wrecks queued by the Killed handlers
-[_cmd] call AIC_fnc_cleanupCycle; ["cleanupCycle"] call _fnc_prof;
+[_cmd] call AIC_fnc_cleanupCycle; if (_prof) then { ["cleanupCycle"] call _fnc_prof; };
 
 // 11. park idle garrisons / wake groups that are needed or threatened
-[_cmd] call AIC_fnc_dynSimCycle; ["dynSimCycle"] call _fnc_prof;
+[_cmd] call AIC_fnc_dynSimCycle; if (_prof) then { ["dynSimCycle"] call _fnc_prof; };
 // 11a. far from everybody: parked squads stored as data (AIC_fnc_cacheCycle)
-[_cmd] call AIC_fnc_cacheCycle; ["cacheCycle"] call _fnc_prof;
+[_cmd] call AIC_fnc_cacheCycle; if (_prof) then { ["cacheCycle"] call _fnc_prof; };
 
 // 12. fire support / CAS
-[_cmd] call AIC_fnc_supportCycle; ["supportCycle"] call _fnc_prof;
+[_cmd] call AIC_fnc_supportCycle; if (_prof) then { ["supportCycle"] call _fnc_prof; };
 // 12a. planes out of ammunition or fuel land at a held airfield to rearm
-[_cmd] call AIC_fnc_rearmCycle; ["rearmCycle"] call _fnc_prof;
+[_cmd] call AIC_fnc_rearmCycle; if (_prof) then { ["rearmCycle"] call _fnc_prof; };
 
 // 13. presentation
 if (([_cmd, "debugMarkers"] call AIC_fnc_getSetting) isEqualTo true) then {
@@ -159,11 +165,14 @@ if (([_cmd, "debugMarkers"] call AIC_fnc_getSetting) isEqualTo true) then {
 };
 
 [_cmd] call AIC_fnc_report;
-["debug+report"] call _fnc_prof;
+if (_prof) then { ["debug+report"] call _fnc_prof; };
 
 if (_prof) then {
-    private _stats = _cmd getOrDefault ["profile", createHashMap];
-    _cmd set ["profile", _stats];
+    private _stats = _cmd get "profile";
+    if (isNil "_stats" || { !(typeName _stats isEqualTo "HASHMAP") }) then {
+        _stats = createHashMap;
+        _cmd set ["profile", _stats];
+    };
     {
         _x params ["_name", "_dt"];
         private _e = _stats getOrDefault [_name, [0, 0, 0]];

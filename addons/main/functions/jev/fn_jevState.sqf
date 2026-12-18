@@ -109,6 +109,7 @@ private _fnc_types = {
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 if !(_groupData isEqualType createHashMap) then { _groupData = createHashMap; };
 private _records = [];
+private _recCache = []; // [leaderPos, power, task, targetObj]
 private _byType = createHashMap;   // type -> [count, strength sum, power]
 private _transit = 0;
 private _useMorale = ([_cmd, "useMorale"] call AIC_fnc_getSetting) isEqualTo true;
@@ -126,10 +127,11 @@ private _shakyN = 0;
     if (({ alive _x } count units _g) == 0) then { continue };
     _records pushBack _y;
     private _type = _y getOrDefault ["type", "INF"];
+    private _power = [_y getOrDefault ["power", 0], 0] call _fnc_num;
     private _entry = _byType getOrDefault [_type, [0, 0, 0]];
     _entry set [0, (_entry select 0) + 1];
     _entry set [1, (_entry select 1) + ([_y getOrDefault ["strength", 1], 1] call _fnc_num)];
-    _entry set [2, (_entry select 2) + ([_y getOrDefault ["power", 0], 0] call _fnc_num)];
+    _entry set [2, (_entry select 2) + _power];
     _byType set [_type, _entry];
     private _task = _y getOrDefault ["task", ""];
     if (_task isEqualTo "TRANSPORTED") then { _transit = _transit + 1; };
@@ -138,6 +140,15 @@ private _shakyN = 0;
         _qrfN = _qrfN + 1;
         if (_task isEqualTo "REINFORCE") then { _qrfOut = _qrfOut + 1; };
     };
+    private _targetObj = if (_task isEqualTo "TRANSPORTED") then {
+        private _final = _y getOrDefault ["final", createHashMap];
+        if (_final isEqualType createHashMap) then { _final getOrDefault ["objective", ""] } else { "" }
+    } else {
+        _y getOrDefault ["objective", ""]
+    };
+    private _ldr = leader _g;
+    private _leaderPos = if (isNull _ldr) then { [] } else { getPosATL _ldr };
+    _recCache pushBack [_leaderPos, _power, _task, _targetObj];
     // morale of the groups that can break (AIC_fnc_updateGroups)
     if (_useMorale && { _type in ["INF", "MOTOR", "MECH", "ARMOR"] } && { !((_y getOrDefault ["transportOnly", false]) isEqualTo true) }) then {
         private _m = [_y getOrDefault ["morale", 1], 1] call _fnc_num;
@@ -238,19 +249,15 @@ private _objs = [];
     private _scoutKey = _obj getOrDefault ["reconGroup", ""];
     private _scout = _scoutKey isEqualType "" && { _scoutKey isNotEqualTo "" };
     {
-        private _p = [_x getOrDefault ["power", 0], 0] call _fnc_num;
-        if (((leader (_x get "group")) distance2D _pos) <= (_radius * 1.5)) then {
+        _x params ["_leaderPos", "_p", "_task", "_objId"];
+        if (_leaderPos isNotEqualTo [] && { (_leaderPos distance2D _pos) <= (_radius * 1.5) }) then {
             _inside = _inside + _p;
         } else {
-            private _objId = _x getOrDefault ["objective", ""];
-            if ((_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED") then {
-                _objId = (_x getOrDefault ["final", createHashMap]) getOrDefault ["objective", ""];
-            };
-            if (_objId isEqualTo _id && { (_x getOrDefault ["task", ""]) in ["ATTACK", "REINFORCE", "DEFEND", "TRANSPORTED"] }) then {
+            if (_objId isEqualTo _id && { _task in ["ATTACK", "REINFORCE", "DEFEND", "TRANSPORTED"] }) then {
                 _coming = _coming + _p;
             };
         };
-    } forEach _records;
+    } forEach _recCache;
     _objs pushBack createHashMapFromArray [
         ["id", _id],
         ["name", _obj getOrDefault ["name", _id]],
@@ -392,11 +399,11 @@ if (_garrisons isEqualType createHashMap && { count _garrisons > 0 }) then {
     } forEach _garrisons;
 } else {
     {
-        if ((_x getOrDefault ["task", ""]) in ["DEFEND", "IDLE", "PATROL"]
-            && { ((leader (_x get "group")) distance2D _hq) < AIC_NEAR_HQ_HELI }) then {
-            _reserve = _reserve + ([_x getOrDefault ["power", 0], 0] call _fnc_num);
+        _x params ["_leaderPos", "_p", "_task"];
+        if (_leaderPos isNotEqualTo [] && { _task in ["DEFEND", "IDLE", "PATROL"] } && { (_leaderPos distance2D _hq) < AIC_NEAR_HQ_HELI }) then {
+            _reserve = _reserve + _p;
         };
-    } forEach _records;
+    } forEach _recCache;
 };
 
 // ------------------------------------------------------------------ intel age

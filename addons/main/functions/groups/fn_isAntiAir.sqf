@@ -25,7 +25,7 @@ params [["_veh", objNull, [objNull]]];
 
 if (isNull _veh || { !(_veh isKindOf "LandVehicle") }) exitWith { false };
 
-private _turrets = [_veh, false, true] call AIC_fnc_vehicleWeapons;
+private _turrets = [_veh, false, true, true] call AIC_fnc_vehicleWeapons;
 private _vCache = _veh getVariable ["AIC_weaponCache", []];
 if (_vCache isEqualType [] && { count _vCache >= 4 } && { (_vCache select 3) >= 0 }) exitWith {
     (_vCache select 3) == 1
@@ -59,8 +59,11 @@ if (_turrets isNotEqualTo [] || { _pylonMags isNotEqualTo [] }) then {
             _found
         };
 
-        private _wCache = AIC_ns getOrDefault ["weaponAntiAirClasses", createHashMap];
-        AIC_ns set ["weaponAntiAirClasses", _wCache];
+        private _wCache = AIC_ns get "weaponAntiAirClasses";
+        if (isNil "_wCache") then {
+            _wCache = createHashMap;
+            AIC_ns set ["weaponAntiAirClasses", _wCache];
+        };
         {
             {
                 private _wep = _x;
@@ -90,8 +93,11 @@ if (_turrets isNotEqualTo [] || { _pylonMags isNotEqualTo [] }) then {
 if (_vCache isEqualType [] && { count _vCache >= 4 }) then {
     _vCache set [3, [0, 1] select _result];
 };
-private _classCache = AIC_ns getOrDefault ["antiAirClasses", createHashMap];
-AIC_ns set ["antiAirClasses", _classCache];
+private _classCache = AIC_ns get "antiAirClasses";
+if (isNil "_classCache") then {
+    _classCache = createHashMap;
+    AIC_ns set ["antiAirClasses", _classCache];
+};
 private _class = typeOf _veh;
 if !(_class in _classCache) then {
     _classCache set [_class, _result];

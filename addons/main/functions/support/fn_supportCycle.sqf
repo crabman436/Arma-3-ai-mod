@@ -289,7 +289,32 @@ if ((([_cmd, "useArtillery"] call AIC_fnc_getSetting) isEqualTo true) && { _useS
     };
 
     // --- illumination
+    private _hasIllumBattery = false;
     if (_useIllum && { ([] call AIC_fnc_timeToNight) == 0 }) then {
+        private _seenGuns = [];
+        {
+            {
+                private _veh = objectParent _x;
+                if (
+                    !isNull _veh
+                    && { alive _veh }
+                    && { !(_veh in _seenGuns) }
+                    && { (_veh getVariable ["AIC_gunBusy", -1]) < time }
+                    && { getNumber (configOf _veh >> "artilleryScanner") == 1 }
+                    && { alive gunner _veh }
+                    && { canFire _veh }
+                ) then {
+                    _seenGuns pushBack _veh;
+                    if (((getArtilleryAmmo [_veh]) findIf { ([_x, "ILLUM"] call AIC_fnc_artilleryMagScore) >= 0 }) >= 0) then {
+                        _hasIllumBattery = true;
+                    };
+                };
+                if (_hasIllumBattery) exitWith {};
+            } forEach (units _x);
+            if (_hasIllumBattery) exitWith {};
+        } forEach _artyGroups;
+    };
+    if (_hasIllumBattery) then {
         // more than half the men on foot have no night vision
         private _fnc_needsLight = {
             params ["_grps"];
@@ -417,6 +442,14 @@ if (_useArty && { (_now - (_cmd getOrDefault ["lastArtyTime", -1e6])) >= _artyCo
     } forEach _artyGroups;
     if (_batteries isEqualTo []) exitWith {};
 
+    private _artySide = _cmd getOrDefault ["side", sideUnknown];
+    private _fnc_artyFriendly = {
+        params ["_unit"];
+        alive _unit
+        && { (_artySide getFriend (side group _unit)) >= AIC_HOSTILE_FRIEND }
+        && { (side group _unit) != civilian || { _artySide == civilian } }
+    };
+
     {
         private _cluster = _x;
         private _power = _cluster getOrDefault ["power", 0];
@@ -425,14 +458,39 @@ if (_useArty && { (_now - (_cmd getOrDefault ["lastArtyTime", -1e6])) >= _artyCo
         private _target = [_cPos select 0, _cPos select 1, 0];
         private _rounds = ((2 + floor (_power / 4)) min 6) max 2;
 
+        private _dangerChecked = false;
+        private _dangerBlocked = false;
         {
             _x params ["_grp", "_guns"];
             private _inRange = _guns findIf {
                 private _veh = _x select 0;
                 (_x select 1) findIf { _target inRangeOfArtillery [[_veh], _x] } >= 0
             } >= 0;
-            if (_inRange && { [_cmd, _grp, _target, _rounds] call AIC_fnc_fireMission }) exitWith {
-                _artyFired = true;
+            if (_inRange) then {
+                if (!_dangerChecked) then {
+                    _dangerChecked = true;
+                    private _near = _target nearEntities [["CAManBase", "LandVehicle", "Ship", "Air"], 150];
+                    private _friendlyIdx = _near findIf {
+                        if (_x isKindOf "CAManBase") then {
+                            [_x] call _fnc_artyFriendly
+                        } else {
+                            !(_x isKindOf "Air" && { ((getPosATL _x) select 2) > 50 })
+                            && { ((crew _x) findIf { [_x] call _fnc_artyFriendly }) >= 0 }
+                        }
+                    };
+                    if (_friendlyIdx >= 0) then {
+                        _dangerBlocked = true;
+                        if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
+                            ["fireMission (%1): danger close - friendly %2 within %3 m of %4, mission refused", [
+                                _artySide, _near select _friendlyIdx, 150, mapGridPosition _target
+                            ]] call AIC_fnc_log;
+                        };
+                    };
+                };
+                if (_dangerBlocked) exitWith {};
+                if ([_cmd, _grp, _target, _rounds, "HE", true] call AIC_fnc_fireMission) exitWith {
+                    _artyFired = true;
+                };
             };
         } forEach _batteries;
 
@@ -461,6 +519,26 @@ if (_useAir && {_flyWeather}) then {
     // a new sortie waits for the cooldown; an aircraft already up on a sortie
     // with ammunition left goes straight on to the next target
     private _cooldownOver = (_now - (_cmd getOrDefault ["lastAirTime", -1e6])) >= _airCooldown;
+    private _side = _cmd getOrDefault ["side", sideUnknown];
+    private _heldAirfields = -1;
+    private _fnc_ensureHeldAirfields = {
+        if (_heldAirfields isEqualType []) exitWith { _heldAirfields };
+        private _afs = call AIC_fnc_airfields;
+        if (_afs isEqualTo []) exitWith { _heldAirfields = []; _heldAirfields };
+        private _owned = (_cmd getOrDefault ["objectives", []]) select {
+            _x isEqualType createHashMap
+            && { count (_x getOrDefault ["pos", []]) >= 2 }
+            && { (_x getOrDefault ["owner", sideUnknown]) isEqualTo _side }
+        };
+        if (_owned isEqualTo []) exitWith { _heldAirfields = []; _heldAirfields };
+        _heldAirfields = _afs select {
+            private _fPos = _x select 1;
+            (_owned findIf {
+                (_fPos distance2D (_x get "pos")) <= ((_x getOrDefault ["radius", 300]) + AIC_AIRFIELD_HOLD_RANGE)
+            }) >= 0
+        };
+        _heldAirfields
+    };
 
     private _available = [];   // [group, vehicle, maxRange, isPlane, onSortie]
     private _busyTargets = []; // positions currently being struck
@@ -505,10 +583,10 @@ if (_useAir && {_flyWeather}) then {
         // waypoints and postpone it again
         private _rearmGaveUp = _rec getOrDefault ["rearmGaveUp", -1e6];
         private _rearmRetryReady = !(_rearmGaveUp isEqualType 0) || { (_now - _rearmGaveUp) >= AIC_REARM_RETRY };
-        if (_free && { _veh isKindOf "Plane" }
+        if (_veh isKindOf "Plane"
             && { _rearmRetryReady }
             && { !_hasAmmo || { (fuel _veh) < AIC_PLANE_RTB_FUEL } || { (damage _veh) > 0.3 } }
-            && { ([_cmd, getPosATL _veh] call AIC_fnc_heldAirfield) isNotEqualTo [] }) then { continue };
+            && { ([_cmd, getPosATL _veh, call _fnc_ensureHeldAirfields] call AIC_fnc_heldAirfield) isNotEqualTo [] }) then { continue };
 
         if (!_hasAmmo) then { continue };
         if (_keepTransports && { _veh isKindOf "Helicopter" } && { ([_veh] call AIC_fnc_vehicleArmament) < 2 }) then { continue };
@@ -520,7 +598,6 @@ if (_useAir && {_flyWeather}) then {
 
     // own and allied troops: no strike on top of them. Every unit counts, not
     // only group leaders (spread squads, sentries, dismounted crews)
-    private _side = _cmd getOrDefault ["side", sideUnknown];
     private _fnc_friendly = {
         params ["_s"];
         _s isEqualTo _side
@@ -532,9 +609,38 @@ if (_useAir && {_flyWeather}) then {
         private _cPos = _cluster get "pos";
         if (_busyTargets findIf { (_x distance2D _cPos) < 300 } >= 0) then { continue };
 
-        // what is down there: its air defence, and how much of it is armour
+        // 1. any aircraft within reach before doing air-defence or spatial queries
+        private _inRangeAir = [];
+        private _hasPlaneInRange = false;
+        {
+            private _d = (_x select 1) distance2D _cPos;
+            if (_d <= (_x select 2)) then {
+                _inRangeAir pushBack [_x, _d];
+                if (_x select 3) then { _hasPlaneInRange = true; };
+            };
+        } forEach _available;
+        if (_inRangeAir isEqualTo []) then { continue };
+
+        // 2. what is down there: its air defence (early-exit once fatal for all
+        //    in-range aircraft) and how much of it is armour
         private _contacts = (_cluster getOrDefault ["contacts", []]) select { _x isEqualType createHashMap };
-        // danger close: friendly units within the cluster's spread plus the margin
+        private _adStop = [1, 2] select _hasPlaneInRange;
+        private _airDefence = 0;
+        private _armour = 0;
+        private _adAbort = false;
+        {
+            private _cGrp = _x getOrDefault ["group", grpNull];
+            private _cKnown = _x getOrDefault ["known", []];
+            if !(_cKnown isEqualType []) then { _cKnown = []; };
+            if (!("known" in _x) || { _cKnown isNotEqualTo [] }) then {
+                _airDefence = _airDefence max ([_cGrp, _cKnown] call AIC_fnc_airDefence);
+            };
+            if (_airDefence >= _adStop) exitWith { _adAbort = true; };
+            if ((_x getOrDefault ["type", ""]) in ["ARMOR", "MECH"]) then { _armour = _armour + 1; };
+        } forEach _contacts;
+        if (_adAbort) then { continue };
+
+        // 3. danger close: friendly units within the cluster's spread plus the margin
         private _spread = 0;
         { _spread = _spread max (((_x getOrDefault ["pos", _cPos]) distance2D _cPos)); } forEach _contacts;
         private _close = ([_cPos select 0, _cPos select 1, 0] nearEntities [["CAManBase", "LandVehicle", "Ship", "StaticWeapon", "Air"], AIC_CAS_DANGER_CLOSE + _spread]) findIf {
@@ -546,38 +652,25 @@ if (_useAir && {_flyWeather}) then {
             }
         };
         if (_close >= 0) then { continue };
-        private _airDefence = 0;
-        private _armour = 0;
-        {
-            private _cGrp = _x getOrDefault ["group", grpNull];
-            private _cKnown = _x getOrDefault ["known", []];
-            if !(_cKnown isEqualType []) then { _cKnown = []; };
-            if (!("known" in _x) || { _cKnown isNotEqualTo [] }) then {
-                _airDefence = _airDefence max ([_cGrp, _cKnown] call AIC_fnc_airDefence);
-            };
-            if ((_x getOrDefault ["type", ""]) in ["ARMOR", "MECH"]) then { _armour = _armour + 1; };
-        } forEach _contacts;
-        // nobody flies into an anti-air vehicle
-        if (_airDefence >= 2) then { continue };
+
         private _armourShare = if (_contacts isEqualTo []) then { 0 } else { _armour / (count _contacts) };
 
-        // the aircraft that fits the target best: planes for armour, gunships
-        // for infantry, nearer is better, one already up is cheaper to use;
-        // a helicopter never goes where a shoulder launcher was seen
+        // 4. the aircraft that fits the target best: planes for armour, gunships
+        //    for infantry, nearer is better, one already up is cheaper to use;
+        //    a helicopter never goes where a shoulder launcher was seen
         private _best = [];
         private _bestKey = 1e9;
         {
-            _x params ["_grp", "_veh", "_range", "_isPlane", "_onSortie"];
+            _x params ["_entry", "_d"];
+            _entry params ["", "", "", "_isPlane", "_onSortie"];
             if (!_isPlane && { _airDefence >= 1 }) then { continue };
-            private _d = _veh distance2D _cPos;
-            if (_d > _range) then { continue };
             private _suit = if (_isPlane) then { 0.8 + _armourShare } else { 1.2 - 0.4 * _armourShare };
             private _key = (_d / _suit) * ([1, 0.7] select _onSortie);
             if (_key < _bestKey) then {
                 _bestKey = _key;
-                _best = _x;
+                _best = _entry;
             };
-        } forEach _available;
+        } forEach _inRangeAir;
 
         if (_best isNotEqualTo [] && { [_cmd, _best select 0, _cPos] call AIC_fnc_tasksAir }) then {
             _airTasked = true;

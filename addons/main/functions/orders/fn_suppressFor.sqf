@@ -156,18 +156,45 @@ if (_targets isEqualTo []) exitWith {
 };
 
 // a friendly on the line of fire (2D distance from the segment shooter -> target)
+private _targetsAGL = _targets apply {ASLToAGL _x};
+private _tMinX = 1e9;
+private _tMaxX = -1e9;
+private _tMinY = 1e9;
+private _tMaxY = -1e9;
+{
+    _tMinX = _tMinX min (_x select 0);
+    _tMaxX = _tMaxX max (_x select 0);
+    _tMinY = _tMinY min (_x select 1);
+    _tMaxY = _tMaxY max (_x select 1);
+} forEach _targetsAGL;
+
+private _line2 = AIC_SUPPRESS_LINE * AIC_SUPPRESS_LINE;
 private _fnc_lineClear = {
-    params ["_s", "_t"];
-    private _v = [(_t select 0) - (_s select 0), (_t select 1) - (_s select 1)];
-    private _len2 = (_v select 0) ^ 2 + (_v select 1) ^ 2;
+    params ["_s", "_t", "_cands"];
+    private _sx = _s select 0;
+    private _sy = _s select 1;
+    private _tx = _t select 0;
+    private _ty = _t select 1;
+    private _vx = _tx - _sx;
+    private _vy = _ty - _sy;
+    private _len2 = _vx * _vx + _vy * _vy;
     if (_len2 < 1) exitWith {true};
-    (_friendlyPos findIf {
-        private _f = _x;
-        if ((_f distance2D _s) < 30) then {false} else {
-            private _w = [(_f select 0) - (_s select 0), (_f select 1) - (_s select 1)];
-            private _k = ((((_w select 0) * (_v select 0)) + ((_w select 1) * (_v select 1))) / _len2) max 0 min 1;
-            private _c = [(_s select 0) + (_k * (_v select 0)), (_s select 1) + (_k * (_v select 1))];
-            (_c distance2D [_f select 0, _f select 1]) < AIC_SUPPRESS_LINE
+    private _minX = (_sx min _tx) - AIC_SUPPRESS_LINE;
+    private _maxX = (_sx max _tx) + AIC_SUPPRESS_LINE;
+    private _minY = (_sy min _ty) - AIC_SUPPRESS_LINE;
+    private _maxY = (_sy max _ty) + AIC_SUPPRESS_LINE;
+    (_cands findIf {
+        private _fx = _x select 0;
+        private _fy = _x select 1;
+        _fx >= _minX && {_fx <= _maxX} && {_fy >= _minY} && {_fy <= _maxY} && {
+            private _wx = _fx - _sx;
+            private _wy = _fy - _sy;
+            (_wx * _wx + _wy * _wy) >= 900 && {
+                private _k = ((_wx * _vx + _wy * _vy) / _len2) max 0 min 1;
+                private _cx = (_sx + _k * _vx) - _fx;
+                private _cy = (_sy + _k * _vy) - _fy;
+                (_cx * _cx + _cy * _cy) < _line2
+            }
         }
     }) < 0
 };
@@ -195,16 +222,43 @@ private _given = 0;
         continue;
     };
 
+    // filter friendlies to the shooter-group -> targets corridor AABB once per group
+    private _gMinX = _tMinX;
+    private _gMaxX = _tMaxX;
+    private _gMinY = _tMinY;
+    private _gMaxY = _tMaxY;
+    private _shooterPos = [];
+    {
+        private _sp = getPosATL _x;
+        _shooterPos pushBack _sp;
+        _gMinX = _gMinX min (_sp select 0);
+        _gMaxX = _gMaxX max (_sp select 0);
+        _gMinY = _gMinY min (_sp select 1);
+        _gMaxY = _gMaxY max (_sp select 1);
+    } forEach _shooters;
+    _gMinX = _gMinX - AIC_SUPPRESS_LINE;
+    _gMaxX = _gMaxX + AIC_SUPPRESS_LINE;
+    _gMinY = _gMinY - AIC_SUPPRESS_LINE;
+    _gMaxY = _gMaxY + AIC_SUPPRESS_LINE;
+    private _grpFriendlies = _friendlyPos select {
+        private _fx = _x select 0;
+        private _fy = _x select 1;
+        _fx >= _gMinX && {_fx <= _gMaxX} && {_fy >= _gMinY} && {_fy <= _gMaxY}
+    };
+
     private _jobs = [];
     private _i = 0;
+    private _nTgt = count _targets;
     {
         private _u = _x;
-        private _sPos = getPosATL _u;
+        private _sPos = _shooterPos select _forEachIndex;
         // the next target this shooter may fire on, round robin
         private _picked = [];
-        for "_k" from 0 to ((count _targets) - 1) do {
-            private _t = _targets select ((_i + _k) mod (count _targets));
-            if ([_sPos, ASLToAGL _t] call _fnc_lineClear) exitWith {_picked = _t};
+        for "_k" from 0 to (_nTgt - 1) do {
+            private _tIdx = (_i + _k) mod _nTgt;
+            if ([_sPos, _targetsAGL select _tIdx, _grpFriendlies] call _fnc_lineClear) exitWith {
+                _picked = _targets select _tIdx;
+            };
         };
         _i = _i + 1;
         if (_picked isNotEqualTo []) then {_jobs pushBack [_u, _picked]};

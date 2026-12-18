@@ -118,15 +118,24 @@ if (_observers isNotEqualTo []) then {
         private _rows = if (_local) then { _ownLeader nearTargets AIC_INTEL_RANGE } else {
             (_hcKnown getOrDefault [_ownKey, [[]]]) select 0
         };
+        // drop null/dead/non-hostile targets and cap before calling targetKnowledge
+        _rows = _rows select {
+            private _rObj = _x select 4;
+            private _rSide = _x select 2;
+            !isNull _rObj
+            && { alive _rObj }
+            && { _rSide in [west, east, independent, civilian] }
+            && { _rSide != _side }
+            && { (_side getFriend _rSide) < AIC_HOSTILE_FRIEND }
+        };
+        if (_local && { count _rows > AIC_HC_ROWS }) then {
+            private _byDist = [];
+            { _byDist pushBack [(_x select 0) distance2D _ownLeader, _forEachIndex]; } forEach _rows;
+            _byDist sort true;
+            _rows = (_byDist select [0, AIC_HC_ROWS]) apply { _rows select (_x select 1) };
+        };
         {
-            _x params ["_tPos", "", "_tSide", "", "_obj", "_err", ["_rSeen", -1]];
-            // side only comes with enough knowledge: that is the detection threshold
-            if (
-                isNull _obj
-                || { !(_tSide in [west, east, independent, civilian]) }
-                || { _tSide == _side }
-                || { (_side getFriend _tSide) >= AIC_HOSTILE_FRIEND }
-            ) then { continue };
+            _x params ["_tPos", "", "", "", "_obj", "_err", ["_rSeen", -1]];
             private _eg = if (_obj isKindOf "CAManBase") then { group _obj } else { group (effectiveCommander _obj) };
             if (isNull _eg) then { continue };
             private _key = hashValue _eg;

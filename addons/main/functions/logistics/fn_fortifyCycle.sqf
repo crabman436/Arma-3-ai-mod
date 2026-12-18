@@ -64,6 +64,10 @@ if !(([_cmd, "fortifyObjectives"] call AIC_fnc_getSetting) isEqualTo true) exitW
 if ((time - (_cmd getOrDefault ["fortifyTime", -1e6])) < AIC_FORT_INTERVAL) exitWith { 0 };
 _cmd set ["fortifyTime", time];
 
+if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
+private _defMagsCache = AIC_ns getOrDefault ["turretDefMagsClasses", createHashMap];
+AIC_ns set ["turretDefMagsClasses", _defMagsCache];
+
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 private _records = (values _groupData) select { _x isEqualType createHashMap };
@@ -272,6 +276,7 @@ _cmd set ["fortifyCount", _count]; // (standing objects, for the debug log / mis
                     if ("AMMO" in _has) then {
                         private _armedTurrets = [_v, false, true] call AIC_fnc_vehicleWeapons;
                         if (_armedTurrets isNotEqualTo []) then {
+                            private _vType = typeOf _v;
                             private _vCfg = configOf _v;
                             private _magCfg = configFile >> "CfgMagazines";
                             private _armedPaths = _armedTurrets apply { _x select 0 };
@@ -281,7 +286,7 @@ _cmd set ["fortifyCount", _count]; // (standing objects, for the debug log / mis
                                 private _m = toLowerANSI (_x select 0);
                                 _p in _armedPaths && { (["smoke", "flare", "chaff", "laserbatteries"] findIf { (_m find _x) >= 0 }) < 0 }
                             };
-                            private _needAmmo = !([_v] call AIC_fnc_hasCombatAmmo) || { _mags isEqualTo [] } || {
+                            private _needAmmo = (_mags findIf { (_x select 2) > 0 }) < 0 || {
                                 (_mags findIf {
                                     private _cap = getNumber (_magCfg >> (_x select 0) >> "count");
                                     _cap > 0 && { (_x select 2) < _cap }
@@ -289,19 +294,24 @@ _cmd set ["fortifyCount", _count]; // (standing objects, for the debug log / mis
                             } || {
                                 (_armedTurrets findIf {
                                     private _path = _x select 0;
-                                    private _tCfg = if (_path isEqualTo [-1]) then { _vCfg } else {
-                                        private _c = _vCfg;
-                                        {
-                                            private _sub = ("true" configClasses (_c >> "Turrets")) param [_x, configNull];
-                                            if (isNull _sub) exitWith { _c = configNull; };
-                                            _c = _sub;
-                                        } forEach _path;
-                                        _c
+                                    private _defKey = [_vType, _path];
+                                    if !(_defKey in _defMagsCache) then {
+                                        private _tCfg = if (_path isEqualTo [-1]) then { _vCfg } else {
+                                            private _c = _vCfg;
+                                            {
+                                                private _sub = ("true" configClasses (_c >> "Turrets")) param [_x, configNull];
+                                                if (isNull _sub) exitWith { _c = configNull; };
+                                                _c = _sub;
+                                            } forEach _path;
+                                            _c
+                                        };
+                                        private _dm = (getArray (_tCfg >> "magazines")) select {
+                                            private _m = toLowerANSI _x;
+                                            (["smoke", "flare", "chaff", "laserbatteries"] findIf { (_m find _x) >= 0 }) < 0
+                                        };
+                                        _defMagsCache set [_defKey, _dm];
                                     };
-                                    private _defMags = (getArray (_tCfg >> "magazines")) select {
-                                        private _m = toLowerANSI _x;
-                                        (["smoke", "flare", "chaff", "laserbatteries"] findIf { (_m find _x) >= 0 }) < 0
-                                    };
+                                    private _defMags = _defMagsCache get _defKey;
                                     private _tm = _mags select {
                                         private _p = _x select 1;
                                         if (_p isEqualTo []) then { _p = [-1]; };
@@ -318,24 +328,30 @@ _cmd set ["fortifyCount", _count]; // (standing objects, for the debug log / mis
         };
     };
 
-    // parks: standing vehicles turned to the park's facing
+    // parks: standing vehicles turned to the park's facing (one scan over the whole park)
     private _slots = _obj getOrDefault ["parkSlots", []];
     if (_slots isNotEqualTo [] && { "parkDir" in _obj }) then {
         private _pDir = _obj get "parkDir";
+        private _sum = [0, 0, 0];
+        { _sum = _sum vectorAdd _x; } forEach _slots;
+        private _parkCtr = _sum vectorMultiply (1 / count _slots);
+        private _maxDist = 0;
         {
-            private _slot = _x;
-            {
-                private _v = _x;
-                if (alive _v && { (abs (speed _v)) < 0.5 } && { isTouchingGround _v }
-                    && { (abs (((getDir _v) - _pDir + 540) % 360 - 180)) > 10 }
-                    && { (allPlayers findIf { (_x distance _v) < AIC_FORT_PLAYER_NEAR }) < 0 }
-                    && { (side (group (effectiveCommander _v))) isEqualTo _side || { (crew _v) isEqualTo [] } }) then {
-                    // (on its owner, in this order: a parked vehicle may belong to a headless client's group)
-                    [_v, "setDir", _pDir] call AIC_fnc_do;
-                    [_v, "setPosATL", [(getPosATL _v) select 0, (getPosATL _v) select 1, 0]] call AIC_fnc_do;
-                };
-            } forEach (_slot nearEntities [["LandVehicle"], 4]);
+            private _d = _parkCtr distance2D _x;
+            if (_d > _maxDist) then { _maxDist = _d; };
         } forEach _slots;
+        {
+            private _v = _x;
+            if (alive _v && { (abs (speed _v)) < 0.5 } && { isTouchingGround _v }
+                && { (abs (((getDir _v) - _pDir + 540) % 360 - 180)) > 10 }
+                && { (_slots findIf { (_x distance _v) < 4 }) >= 0 }
+                && { (side (group (effectiveCommander _v))) isEqualTo _side || { (crew _v) isEqualTo [] } }
+                && { allPlayers isEqualTo [] || { (allPlayers findIf { (_x distance _v) < AIC_FORT_PLAYER_NEAR }) < 0 } }) then {
+                // (on its owner, in this order: a parked vehicle may belong to a headless client's group)
+                [_v, "setDir", _pDir] call AIC_fnc_do;
+                [_v, "setPosATL", [(getPosATL _v) select 0, (getPosATL _v) select 1, 0]] call AIC_fnc_do;
+            };
+        } forEach (_parkCtr nearEntities [["LandVehicle"], _maxDist + 6]);
     };
 } forEach _objectives;
 

@@ -77,20 +77,37 @@ private _checkBases = _cmdSide in [west, east, independent, civilian];
 // drawings, ...) is rejected before the lookup
 private _collected = _cmd getOrDefault ["collectedMarkers", createHashMap];
 if !(_collected isEqualType createHashMap) then { _collected = createHashMap; };
-private _newMarker = allMapMarkers findIf {
-    private _lower = toLowerANSI _x;
-    (
-        (_lower find AIC_MARKER_OBJ_PREFIX) == 0
-        || { _checkBases && { (_lower find _basePrefix) == 0 } }
-    ) && {
-        private _was = _collected getOrDefault [_x, []];
-        !(_was isEqualType []) || { count _was < 2 } || { ((getMarkerPos _x) distance2D _was) > 1 }
-    }
+private _newMarker = false;
+{
+    if (
+        !(_y isEqualType [])
+        || { count _y < 2 }
+        || { (markerShape _x) isNotEqualTo "" && { ((getMarkerPos _x) distance2D _y) > 1 } }
+    ) exitWith {
+        _newMarker = true;
+    };
+} forEach _collected;
+if (!_newMarker) then {
+    private _allMarkers = allMapMarkers;
+    if (_allMarkers isNotEqualTo (_cmd getOrDefault ["lastMarkers", []])) then {
+        _newMarker = (_allMarkers findIf {
+            private _lower = toLowerANSI _x;
+            (
+                (_lower find AIC_MARKER_OBJ_PREFIX) == 0
+                || { _checkBases && { (_lower find _basePrefix) == 0 } }
+            ) && {
+                private _was = _collected getOrDefault [_x, []];
+                !(_was isEqualType []) || { count _was < 2 } || { ((getMarkerPos _x) distance2D _was) > 1 }
+            }
+        }) > -1;
+        _cmd set ["lastMarkers", _allMarkers];
+    };
 };
 private _hqMissing = count ([_cmd, AIC_BASE_ID] call AIC_fnc_getObjective) == 0;
-if (_newMarker > -1 || _hqMissing) then {
+if (_newMarker || _hqMissing) then {
     [_cmd] call AIC_fnc_collectObjectives;
     _objectives = _cmd getOrDefault ["objectives", []];
+    _cmd set ["lastMarkers", allMapMarkers];
 };
 
 // prune MODULE objectives whose Eden logic was deleted (scripted MODULE records have no "logic" key)
@@ -133,8 +150,32 @@ if (count ([civilian] call AIC_fnc_getCommander) > 0) then {
     _countSides pushBack civilian;
 };
 
-private _entityTypes = ["CAManBase", "LandVehicle", "Ship"];
 private _now = time;
+
+// bucket alive non-captive units of counted sides into 500 m cells once
+// (equivalent to nearEntities [["CAManBase", "LandVehicle", "Ship"], _radius]:
+// infantry on foot and alive crew of living non-Air vehicles)
+private _cellSize = 500;
+private _uGrid = createHashMap;
+{
+    if (alive _x && { !captive _x }) then {
+        private _s = side group _x;
+        if (_s in _countSides) then {
+            private _veh = objectParent _x;
+            private _uPos = if (isNull _veh) then {
+                getPosATL _x
+            } else {
+                if (alive _veh && { !(_veh isKindOf "Air") }) then { getPosATL _veh } else { [] }
+            };
+            if (_uPos isNotEqualTo []) then {
+                private _k = [floor ((_uPos select 0) / _cellSize), floor ((_uPos select 1) / _cellSize)];
+                private _cell = _uGrid getOrDefault [_k, []];
+                if (_cell isEqualTo []) then { _uGrid set [_k, _cell]; };
+                _cell pushBack [[_uPos select 0, _uPos select 1, 0], _s];
+            };
+        };
+    };
+} forEach allUnits;
 
 // what the commander can see: its leaders, and the contacts they reported
 // lately (only fresh ones count for an estimate: filtered once, not per objective)
@@ -150,26 +191,23 @@ private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select {
     if (_pos isEqualType [] && { count _pos >= 2 }) then {
         private _radius = (_obj getOrDefault ["radius", 300]) max 10;
         private _counts = createHashMap; // side -> unit count
+        private _px = _pos select 0;
+        private _py = _pos select 1;
+        private _minX = floor ((_px - _radius) / _cellSize);
+        private _maxX = floor ((_px + _radius) / _cellSize);
+        private _minY = floor ((_py - _radius) / _cellSize);
+        private _maxY = floor ((_py + _radius) / _cellSize);
 
-        {
-            private _ent = _x;
-            if (_ent isKindOf "CAManBase") then {
-                if (alive _ent && { !captive _ent }) then {
-                    private _s = side group _ent;
-                    if (_s in _countSides) then { _counts set [_s, (_counts getOrDefault [_s, 0]) + 1]; };
-                };
-            } else {
-                // aircraft never hold ground, landed or not
-                if (alive _ent && { !(_ent isKindOf "Air") }) then {
-                    {
-                        if (alive _x && { !captive _x }) then {
-                            private _s = side group _x;
-                            if (_s in _countSides) then { _counts set [_s, (_counts getOrDefault [_s, 0]) + 1]; };
-                        };
-                    } forEach (crew _ent);
-                };
+        for "_gx" from _minX to _maxX do {
+            for "_gy" from _minY to _maxY do {
+                {
+                    if (((_x select 0) distance2D _pos) <= _radius) then {
+                        private _s = _x select 1;
+                        _counts set [_s, (_counts getOrDefault [_s, 0]) + 1];
+                    };
+                } forEach (_uGrid getOrDefault [[_gx, _gy], []]);
             };
-        } forEach ([_pos select 0, _pos select 1, 0] nearEntities [_entityTypes, _radius]);
+        };
 
         private _total = 0;
         private _topSide = sideUnknown;
@@ -210,11 +248,20 @@ private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select {
 
         // no omniscience: a change is only seen with own eyes on the place,
         // or when it concerns the own side (we hold it, or we held it)
-        private _eyesOn = (_observers findIf { (_x distance2D _pos) <= _radius }) >= 0;
+        private _obsRange = _radius + AIC_OBSERVE_RANGE;
+        private _eyesOn = false;
+        private _nearObs = false;
+        {
+            private _d = _x distance2D _pos;
+            if (_d <= _obsRange) then {
+                _nearObs = true;
+                if (_d <= _radius) exitWith { _eyesOn = true; };
+            };
+        } forEach _observers;
         private _observed = _eyesOn
+            || { _nearObs }
             || { _owner isEqualTo _cmdSide }
-            || { _prevOwner isEqualTo _cmdSide }
-            || { (_observers findIf { (_x distance2D _pos) <= (_radius + AIC_OBSERVE_RANGE) }) >= 0 };
+            || { _prevOwner isEqualTo _cmdSide };
         if (_observed) then {
             _obj set ["ownerTime", _now];
         } else {

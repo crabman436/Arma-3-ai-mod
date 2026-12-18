@@ -86,6 +86,9 @@ if (_mainRec isEqualType createHashMap && {count _mainRec > 0}) then {
     _mainBonus = 1 + _weight * ((_conf max 0) min 1);
 };
 
+private _threatSig = _threats apply { [_x get "pos", _x getOrDefault ["power", 0]] };
+private _threatCache = createHashMap;
+
 {
     private _obj = _x;
     if (_obj isEqualType createHashMap) then {
@@ -100,13 +103,19 @@ if (_mainRec isEqualType createHashMap && {count _mainRec > 0}) then {
 
             // threat near the objective
             private _threatPower = 0;
-            private _range = _radius + AIC_OBJ_THREAT_RANGE;
-            {
-                if (((_x get "pos") distance2D _pos) <= _range) then {
-                    private _p = _x getOrDefault ["power", 0];
-                    if (_p isEqualType 0) then {_threatPower = _threatPower + _p};
-                };
-            } forEach _threats;
+            if (_threats isNotEqualTo []) then {
+                private _range = _radius + AIC_OBJ_THREAT_RANGE;
+                {
+                    if (((_x get "pos") distance2D _pos) <= _range) then {
+                        private _p = _x getOrDefault ["power", 0];
+                        if (_p isEqualType 0) then {_threatPower = _threatPower + _p};
+                    };
+                } forEach _threats;
+            };
+            private _oid = _obj getOrDefault ["id", ""];
+            if (_oid isEqualType "" && {_oid isNotEqualTo ""}) then {
+                _threatCache set [_oid, [[_pos select 0, _pos select 1], _radius, _threatPower]];
+            };
             private _isOwn = _owner isEqualTo _side;
             private _isUnknown = _owner isEqualTo sideUnknown;
             private _isHostile = !_isOwn && {!_isUnknown} && {(_side getFriend _owner) < AIC_HOSTILE_FRIEND};
@@ -144,7 +153,7 @@ if (_mainRec isEqualType createHashMap && {count _mainRec > 0}) then {
                     _base * 0.2 - _distPenalty * 0.5
                 };
             };
-            if (_mainEffort != "" && {(_obj getOrDefault ["id", ""]) isEqualTo _mainEffort}) then {
+            if (_mainEffort != "" && {_oid isEqualTo _mainEffort}) then {
                 _score = (_score max 0) * _mainBonus;
             };
 
@@ -154,5 +163,7 @@ if (_mainRec isEqualType createHashMap && {count _mainRec > 0}) then {
         };
     };
 } forEach _objectives;
+
+_cmd set ["objThreats", [time, _threatSig, _threatCache]];
 
 _objectives

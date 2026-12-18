@@ -438,21 +438,45 @@ if !(_queue isEqualType []) then {_queue = []};
     };
 } forEach _queue;
 
+private _attackingByObj = createHashMap;
+private _ridingByObj = createHashMap;
+{
+    private _t = _x getOrDefault ["task", ""];
+    if (_t isEqualTo "ATTACK") then {
+        private _oid = _x getOrDefault ["objective", ""];
+        if (_oid isEqualType "") then {
+            private _list = _attackingByObj get _oid;
+            if (isNil "_list") then {
+                _attackingByObj set [_oid, [_x]];
+            } else {
+                _list pushBack _x;
+            };
+        };
+    } else {
+        if (_t isEqualTo "TRANSPORTED") then {
+            private _final = _x getOrDefault ["final", createHashMap];
+            if (_final isEqualType createHashMap && {(_final getOrDefault ["task", ""]) isEqualTo "ATTACK"}) then {
+                private _oid = _final getOrDefault ["objective", ""];
+                if (_oid isEqualType "") then {
+                    private _list = _ridingByObj get _oid;
+                    if (isNil "_list") then {
+                        _ridingByObj set [_oid, [_x]];
+                    } else {
+                        _list pushBack _x;
+                    };
+                };
+            };
+        };
+    };
+} forEach _records;
+
 private _started = 0;
 {
     private _id = _x;
     private _assault = _assaults get _id;
 
-    private _attacking = _records select {
-        (_x getOrDefault ["task", ""]) isEqualTo "ATTACK" && {(_x getOrDefault ["objective", ""]) isEqualTo _id}
-    };
-    private _riding = _records select {
-        private _final = _x getOrDefault ["final", createHashMap];
-        (_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"
-        && {_final isEqualType createHashMap}
-        && {(_final getOrDefault ["objective", ""]) isEqualTo _id}
-        && {(_final getOrDefault ["task", ""]) isEqualTo "ATTACK"}
-    };
+    private _attacking = _attackingByObj getOrDefault [_id, []];
+    private _riding = _ridingByObj getOrDefault [_id, []];
     private _obj = [_cmd, _id] call AIC_fnc_getObjective;
     private _members = _attacking + _riding;
     // ordered there, but the order is still on its way (not yet ATTACK)

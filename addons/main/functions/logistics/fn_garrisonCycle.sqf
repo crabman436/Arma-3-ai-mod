@@ -162,6 +162,7 @@ private _objById = createHashMap;
 private _homes = _objectives select { (_x getOrDefault ["owner", sideUnknown]) isEqualTo _side };
 if (_homes isEqualTo []) exitWith {
     [_cmd] call AIC_fnc_garrisonStatus;
+    _cmd set ["garrisonsTime", time];
     0
 };
 private _homeIds = _homes apply { _x get "id" };
@@ -284,7 +285,7 @@ private _entries = [];
 } forEach _groupData;
 
 if (_entries isEqualTo []) exitWith {
-    if (!_homesOnly) then { [_cmd] call AIC_fnc_garrisonStatus; };
+    if (!_homesOnly) then { [_cmd] call AIC_fnc_garrisonStatus; _cmd set ["garrisonsTime", time]; };
     0
 };
 
@@ -410,9 +411,12 @@ _cmd set ["homesAssigned", true];
 // (homes only: AIC_fnc_allocateForces computes it right after this)
 if (_homesOnly) exitWith { 0 };
 private _status = [_cmd] call AIC_fnc_garrisonStatus;
+_cmd set ["garrisonsTime", time];
 
 // ------------------------------------------------------------ 2a. quick-reaction forces
 private _baseIds = (_homes select { (_x getOrDefault ["isBase", false]) isEqualTo true }) apply { _x get "id" };
+private _baseSet = createHashMap;
+{ _baseSet set [_x, true]; } forEach _baseIds;
 private _qrfHeld = createHashMap; // base id -> true: it has its QRF
 private _qrfNew = 0;
 private _fnc_broken = {
@@ -424,27 +428,43 @@ private _fnc_broken = {
 // motorised / mechanised groups of its own there (a lone APC is not held
 // back from the attacks for it)
 private _qrfMin = round (([_cmd, "qrfMinVehicleGroups"] call AIC_fnc_getSetting) max 1);
-private _fnc_vehGroupsAt = {
-    params ["_baseId"];
-    private _baseObj = _objById get _baseId;
-    {
-        _x params ["_g", "_r"];
-        (_r getOrDefault ["type", ""]) in ["MOTOR", "MECH"]
-        && { (_r getOrDefault ["home", ""]) isEqualTo _baseId }
-        && { (_r getOrDefault ["task", "IDLE"]) in (_settleTasks + ["REINFORCE"]) }
-        && { !((_r getOrDefault ["transportOnly", false]) isEqualTo true) }
-        && { !((_r getOrDefault ["antiAir", false]) isEqualTo true) }
-        // fit for it: not broken, not shot up (the same bar as the naming below)
-        && { (_r getOrDefault ["strength", 1]) >= 0.7 }
-        && { !([_r] call _fnc_broken) }
-        && { !_useMorale || { (_r getOrDefault ["morale", 1]) >= AIC_MORALE_SHAKY } }
-        && { (_r getOrDefault ["role", ""]) isEqualTo "QRF" || { [_g, _baseObj] call _fnc_atObjective } }
-    } count _entries
-};
+private _qrfEntries = [];
+private _vehCounts = createHashMap;
+private _bestVehByBase = createHashMap;
+{
+    _x params ["_grp", "_rec"];
+    private _role = _rec getOrDefault ["role", ""];
+    if (_role isEqualTo "QRF") then { _qrfEntries pushBack _x; };
+    private _home = _rec getOrDefault ["home", ""];
+    if !(_home in _baseSet) then { continue };
+    if !((_rec getOrDefault ["type", ""]) in ["MOTOR", "MECH"]) then { continue };
+    private _task = _rec getOrDefault ["task", "IDLE"];
+    if !(_task in ["IDLE", "DEFEND", "PATROL", "REINFORCE"]) then { continue };
+    if ((_rec getOrDefault ["transportOnly", false]) isEqualTo true) then { continue };
+    if ((_rec getOrDefault ["antiAir", false]) isEqualTo true) then { continue };
+    private _strength = _rec getOrDefault ["strength", 1];
+    if !(_strength isEqualType 0) then { _strength = 1; };
+    if (_strength < 0.7) then { continue };
+    if ([_rec] call _fnc_broken) then { continue };
+    private _morale = _rec getOrDefault ["morale", 1];
+    if !(_morale isEqualType 0) then { _morale = 1; };
+    if (_useMorale && { _morale < AIC_MORALE_SHAKY }) then { continue };
+    private _atBase = (_role isEqualTo "QRF" && { (_rec getOrDefault ["qrfBase", ""]) isEqualTo _home })
+        || { [_grp, _objById get _home] call _fnc_atObjective };
+    if (!_atBase) then { continue };
+    _vehCounts set [_home, (_vehCounts getOrDefault [_home, 0]) + 1];
+    if (_useQRF && { _role isNotEqualTo "QRF" } && { _task in _settleTasks }) then {
+        private _power = _rec getOrDefault ["power", 0];
+        if !(_power isEqualType 0) then { _power = 0; };
+        private _curBest = _bestVehByBase getOrDefault [_home, [-1, []]];
+        if (_power > (_curBest select 0)) then {
+            _bestVehByBase set [_home, [_power, _x]];
+        };
+    };
+} forEach _entries;
 // keep or clear the roles handed out earlier
 {
     _x params ["_grp", "_rec"];
-    if ((_rec getOrDefault ["role", ""]) isNotEqualTo "QRF") then { continue };
     private _base = _rec getOrDefault ["qrfBase", ""];
     if !(_base isEqualType "") then { _base = ""; };
     private _task = _rec getOrDefault ["task", "IDLE"];
@@ -454,14 +474,14 @@ private _fnc_vehGroupsAt = {
     if !(_morale isEqualType 0) then { _morale = 1; };
     private _why = switch (true) do {
         case (!_useQRF): { "quick-reaction forces are off" };
-        case (!(_base in _baseIds)): { "its base is no longer held" };
+        case (!(_base in _baseSet)): { "its base is no longer held" };
         case (_base in _qrfHeld): { "the base has one already" };
         case (!((_rec getOrDefault ["type", ""]) in ["MOTOR", "MECH"])): { "it is no longer motorised or mechanised" };
         case ((_rec getOrDefault ["transportOnly", false]) isEqualTo true): { "it is transport-only" };
         case ((_rec getOrDefault ["antiAir", false]) isEqualTo true): { "it is anti-air" };
         case (_strength < 0.7): { "its strength is too low" };
         case (_useMorale && { _morale < AIC_MORALE_SHAKY }): { "its morale is shaken" };
-        case (([_base] call _fnc_vehGroupsAt) < _qrfMin): { format ["the base has fewer than %1 vehicle groups, it fights with the rest", _qrfMin] };
+        case ((_vehCounts getOrDefault [_base, 0]) < _qrfMin): { format ["the base has fewer than %1 vehicle groups, it fights with the rest", _qrfMin] };
         case ((_rec getOrDefault ["home", ""]) isNotEqualTo _base): { "it has a new home" };
         case ([_rec] call _fnc_broken): { "it is broken" };
         case (!(_task in ["IDLE", "DEFEND", "PATROL", "REINFORCE"])): { format ["it is on %1", _task] };
@@ -475,42 +495,16 @@ private _fnc_vehGroupsAt = {
         _rec deleteAt "qrfThreatTime";
         ["garrisonCycle: %1 group %2 is no longer the QRF of '%3', %4", [_side, groupId _grp, _base, _why]] call AIC_fnc_log;
     };
-} forEach _entries;
+} forEach _qrfEntries;
 // every held base without one gets its strongest ready motorised / mechanised group
 if (_useQRF) then {
     {
         private _baseId = _x;
         if (_baseId in _qrfHeld) then { continue };
-        if (([_baseId] call _fnc_vehGroupsAt) < _qrfMin) then { continue };
-        private _baseObj = _objById get _baseId;
-        private _best = [];
-        private _bestPower = -1;
-        {
-            _x params ["_grp", "_rec"];
-            private _power = _rec getOrDefault ["power", 0];
-            if !(_power isEqualType 0) then { _power = 0; };
-            private _morale = _rec getOrDefault ["morale", 1];
-            if !(_morale isEqualType 0) then { _morale = 1; };
-            private _strength = _rec getOrDefault ["strength", 1];
-            if !(_strength isEqualType 0) then { _strength = 1; };
-            if (
-                _power > _bestPower
-                && { (_rec getOrDefault ["type", ""]) in ["MOTOR", "MECH"] }
-                && { (_rec getOrDefault ["role", ""]) isNotEqualTo "QRF" }
-                && { (_rec getOrDefault ["home", ""]) isEqualTo _baseId }
-                && { (_rec getOrDefault ["task", "IDLE"]) in _settleTasks }
-                && { _strength >= 0.7 }
-                && { !((_rec getOrDefault ["transportOnly", false]) isEqualTo true) }
-                && { !((_rec getOrDefault ["antiAir", false]) isEqualTo true) }
-                && { !_useMorale || { _morale >= AIC_MORALE_SHAKY } }
-                && { !([_rec] call _fnc_broken) }
-                && { [_grp, _baseObj] call _fnc_atObjective }
-            ) then {
-                _best = _x;
-                _bestPower = _power;
-            };
-        } forEach _entries;
-        if (_best isNotEqualTo []) then {
+        if ((_vehCounts getOrDefault [_baseId, 0]) < _qrfMin) then { continue };
+        private _bestPair = _bestVehByBase getOrDefault [_baseId, []];
+        if (_bestPair isNotEqualTo []) then {
+            _bestPair params ["_bestPower", "_best"];
             _best params ["_grp", "_rec"];
             _rec set ["role", "QRF"];
             _rec set ["qrfBase", _baseId];
@@ -524,7 +518,7 @@ if (_useQRF) then {
 };
 
 // a QRF named just now is no guard any more: surpluses as they are now
-if (_qrfNew > 0) then { _status = [_cmd] call AIC_fnc_garrisonStatus; };
+if (_qrfNew > 0) then { _status = [_cmd] call AIC_fnc_garrisonStatus; _cmd set ["garrisonsTime", time]; };
 
 // ------------------------------------------------------------ 3. transfers
 private _moves = 0;
@@ -701,6 +695,7 @@ private _mix = createHashMap;
 
 // ------------------------------------------------------------ 5. stand-to
 private _standTo = 0;
+private _threatByHome = createHashMap;
 {
     _x params ["_grp", "_rec"];
     private _home = _rec getOrDefault ["home", ""];
@@ -744,8 +739,12 @@ private _standTo = 0;
             && { !((_rec getOrDefault ["antiAir", false]) isEqualTo true) }
             && { (time - (_rec getOrDefault ["standToTime", -1e6])) > 120 }
             && {
-                _threatPos = [_cmd, _homePos] call AIC_fnc_nearestThreat;
-                if (_threatPos isEqualTo []) then { _threatPos = [_cmd, _home] call AIC_fnc_alarmPos; };
+                if !(_home in _threatByHome) then {
+                    private _tp = [_cmd, _homePos] call AIC_fnc_nearestThreat;
+                    if (_tp isEqualTo []) then { _tp = [_cmd, _home] call AIC_fnc_alarmPos; };
+                    _threatByHome set [_home, _tp];
+                };
+                _threatPos = _threatByHome get _home;
                 _threatPos isNotEqualTo []
             }
             // parked, or holding the wrong side of the town

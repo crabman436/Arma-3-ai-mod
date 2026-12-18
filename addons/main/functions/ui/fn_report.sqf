@@ -96,6 +96,101 @@ if !(([_cmd, "reportToPlayers"] call AIC_fnc_getSetting) isEqualTo true) exitWit
 };
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
+if ((allPlayers findIf { alive _x && { (side group _x) isEqualTo _side } && { !(_x isKindOf "HeadlessClient_F") } }) < 0) exitWith {
+    private _now = time;
+    private _stance = _cmd getOrDefault ["stance", "BALANCED"];
+    private _objectives = (_cmd getOrDefault ["objectives", []]) select { _x isEqualType createHashMap };
+    private _threats = (_cmd getOrDefault ["threats", []]) select {
+        _x isEqualType createHashMap && {
+            private _p = _x getOrDefault ["pos", []];
+            _p isEqualType [] && { count _p >= 2 } && { (_p select 0) isEqualType 0 } && { (_p select 1) isEqualType 0 }
+        }
+    };
+    private _ownPower = _cmd getOrDefault ["ownPower", 0];
+    if !(_ownPower isEqualType 0) then { _ownPower = 0; };
+    private _majorThreshold = 8 max (0.25 * _ownPower);
+    private _majorThreats = _threats select {
+        private _tp = _x getOrDefault ["power", 0];
+        _tp isEqualType 0 && { _tp >= _majorThreshold }
+    };
+    private _owners = createHashMap;
+    private _fails = createHashMap;
+    private _recons = createHashMap;
+    {
+        private _id = _x getOrDefault ["id", ""];
+        _owners set [_id, _x getOrDefault ["owner", sideUnknown]];
+        private _f = _x getOrDefault ["failedUntil", -1];
+        if (_f isEqualType 0 && { _f > _now }) then { _fails set [_id, _f]; };
+        private _r = _x getOrDefault ["reconTime", -1];
+        if (_r isEqualType 0 && { _r >= 0 }) then { _recons set [_id, _r]; };
+    } forEach _objectives;
+    private _groupData = _cmd getOrDefault ["groupData", createHashMap];
+    if !(_groupData isEqualType createHashMap) then { _groupData = createHashMap; };
+    private _groupState = createHashMap;
+    {
+        if (_y isEqualType createHashMap) then {
+            private _task = _y getOrDefault ["task", "IDLE"];
+            private _home = _y getOrDefault ["home", ""];
+            if !(_task isEqualType "") then { _task = "IDLE"; };
+            if !(_home isEqualType "") then { _home = ""; };
+            private _until = _y getOrDefault ["brokenUntil", -1];
+            _groupState set [_x, [_task, _home, _until isEqualType 0 && { _until > _now }]];
+        };
+    } forEach _groupData;
+    private _advice = _cmd getOrDefault ["advice", createHashMap];
+    if !(_advice isEqualType createHashMap) then { _advice = createHashMap; };
+    private _hold = "";
+    private _holdTarget = _advice getOrDefault ["hold_target", ""];
+    private _holdReason = _advice getOrDefault ["hold_reason", ""];
+    if (_holdTarget isEqualType "" && { _holdReason isEqualType "" } && { _holdTarget != "" } && { _holdReason != "" }) then {
+        _hold = "Attack on " + _holdTarget + " postponed - " + _holdReason;
+    };
+    private _abort = "";
+    private _abortRec = _cmd getOrDefault ["adviceAbort", []];
+    if (_abortRec isEqualType [] && { count _abortRec >= 2 } && { (_abortRec select 0) isEqualType 0 } && { (_abortRec select 1) isEqualType "" }) then {
+        _abort = str (_abortRec select 0) + "|" + (_abortRec select 1);
+    };
+    private _commit = (_advice getOrDefault ["commit", false]) isEqualTo true;
+    private _reserves = createHashMap;
+    private _goes = createHashMap;
+    private _nightHolds = createHashMap;
+    private _assaults = _cmd getOrDefault ["assaults", createHashMap];
+    if !(_assaults isEqualType createHashMap) then { _assaults = createHashMap; };
+    {
+        if !(_y isEqualType createHashMap) then { continue };
+        private _k = _y getOrDefault ["key", _x];
+        private _t = _y getOrDefault ["reserveCommitted", -1];
+        if (_t isEqualType 0 && { _t >= 0 }) then { _reserves set [_k, _x]; };
+        if ((_y getOrDefault ["state", ""]) isEqualTo "GO") then { _goes set [_k, _x]; };
+        if ((_y getOrDefault ["nightHold", false]) isEqualTo true) then { _nightHolds set [_k, _x]; };
+    } forEach _assaults;
+
+    private _last = _cmd getOrDefault ["lastReport", createHashMap];
+    if !(_last isEqualType createHashMap) then { _last = createHashMap; };
+    _last set ["stance", _stance];
+    _last set ["owners", _owners];
+    _last set ["threatPositions", _majorThreats apply { +(_x get "pos") }];
+    _last set ["groupState", _groupState];
+    if (_hold != "") then {
+        _last set ["hold", _hold];
+        _last set ["holdTime", _now];
+    };
+    _last set ["abort", _abort];
+    _last set ["commit", _commit];
+    _last set ["reserves", _reserves];
+    _last set ["goes", _goes];
+    _last set ["fails", _fails];
+    _last set ["recons", _recons];
+    _last set ["nightHolds", _nightHolds];
+    _last deleteAt "pendingHold";
+    _last deleteAt "pendingCommit";
+    _last deleteAt "pendingReserves";
+    _last deleteAt "pending";
+    if !("time" in _last) then { _last set ["time", _now]; };
+    _cmd set ["lastReport", _last];
+    _cmd set ["ordersOut", createHashMap];
+    false
+};
 private _now = time;
 private _throttle = AIC_REPORT_THROTTLE;
 

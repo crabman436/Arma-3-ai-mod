@@ -32,13 +32,16 @@ params [["_t", objNull, [objNull, grpNull, []]], ["_cmd", "", [""]], ["_a", 0], 
 
 // a headless client takes it only from the server; the server only from
 // itself or a headless client (AIC_fnc_fromHC), never from a player
-if (isServer) then {
-    if !([isRemoteExecuted, remoteExecutedOwner] call AIC_fnc_fromHC) then { _cmd = ""; };
+private _ok = if (isServer) then {
+    [isRemoteExecuted, remoteExecutedOwner] call AIC_fnc_fromHC
 } else {
-    if (!isRemoteExecuted || { remoteExecutedOwner != 2 }) then { _cmd = ""; };
+    isRemoteExecuted && { remoteExecutedOwner == 2 }
 };
+if (!_ok) exitWith {};
 if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
-private _code = (AIC_ns getOrDefault ["cmds", createHashMap]) getOrDefault [_cmd, {}];
+private _cmds = AIC_ns get "cmds";
+if (isNil "_cmds" || { !(typeName _cmds isEqualTo "HASHMAP") }) exitWith {};
+private _code = _cmds getOrDefault [_cmd, {}];
 if (_code isEqualTo {}) exitWith {};
 
 // back to the server for whatever is no longer local here
@@ -53,9 +56,14 @@ private _fnc_back = {
 };
 
 if (_t isEqualType []) exitWith {
-    private _local = _t select { _x isEqualType objNull && { !isNull _x } && { local _x } };
+    private _local = [];
+    private _rest = [];
+    {
+        if (_x isEqualType objNull && { !isNull _x }) then {
+            if (local _x) then { _local pushBack _x; } else { _rest pushBack _x; };
+        };
+    } forEach _t;
     if (_local isNotEqualTo []) then { [_local, _a] call _code; };
-    private _rest = _t select { _x isEqualType objNull && { !isNull _x } && { !(local _x) } };
     if (_rest isNotEqualTo []) then { [_rest] call _fnc_back; };
 };
 if (isNull _t) exitWith {};

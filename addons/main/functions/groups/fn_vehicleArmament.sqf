@@ -30,14 +30,17 @@ params [["_veh", objNull, [objNull]]];
 
 if (isNull _veh) exitWith { 0 };
 
-private _armedTurrets = [_veh, false, true] call AIC_fnc_vehicleWeapons;
+private _armedTurrets = [_veh, false, true, true] call AIC_fnc_vehicleWeapons;
 private _vCache = _veh getVariable ["AIC_weaponCache", []];
 if (_vCache isEqualType [] && { count _vCache >= 4 } && { (_vCache select 2) >= 0 }) exitWith {
     _vCache select 2
 };
 
-private _wCache = AIC_ns getOrDefault ["weaponArmamentClasses", createHashMap];
-AIC_ns set ["weaponArmamentClasses", _wCache];
+private _wCache = AIC_ns get "weaponArmamentClasses";
+if (isNil "_wCache") then {
+    _wCache = createHashMap;
+    AIC_ns set ["weaponArmamentClasses", _wCache];
+};
 private _level = [0, 2] select (_veh isKindOf "Tank");
 
 {
@@ -79,8 +82,11 @@ if (_level < 2) then {
 if (_vCache isEqualType [] && { count _vCache >= 4 }) then {
     _vCache set [2, _level];
 };
-private _classCache = AIC_ns getOrDefault ["armamentClasses", createHashMap];
-AIC_ns set ["armamentClasses", _classCache];
+private _classCache = AIC_ns get "armamentClasses";
+if (isNil "_classCache") then {
+    _classCache = createHashMap;
+    AIC_ns set ["armamentClasses", _classCache];
+};
 private _class = typeOf _veh;
 if !(_class in _classCache) then {
     _classCache set [_class, _level];

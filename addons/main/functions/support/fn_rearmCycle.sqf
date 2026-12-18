@@ -42,11 +42,36 @@ params [["_cmd", createHashMap, [createHashMap]]];
 if (!isServer) exitWith { 0 };
 if (count _cmd == 0) exitWith { 0 };
 
-private _useAir = ([_cmd, "useAir"] call AIC_fnc_getSetting) isEqualTo true;
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
-if !(_groupData isEqualType createHashMap) exitWith { 0 };
+if (!(_groupData isEqualType createHashMap) || { count _groupData == 0 }) exitWith { 0 };
+private _planes = (values _groupData) select {
+    _x isEqualType createHashMap && { (_x getOrDefault ["type", ""]) isEqualTo "PLANE" }
+};
+if (_planes isEqualTo []) exitWith { 0 };
+
+private _useAir = ([_cmd, "useAir"] call AIC_fnc_getSetting) isEqualTo true;
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _changes = 0;
+
+private _heldAirfields = -1;
+private _fnc_ensureHeldAirfields = {
+    if (_heldAirfields isEqualType []) exitWith { _heldAirfields };
+    private _afs = call AIC_fnc_airfields;
+    if (_afs isEqualTo []) exitWith { _heldAirfields = []; _heldAirfields };
+    private _owned = (_cmd getOrDefault ["objectives", []]) select {
+        _x isEqualType createHashMap
+        && { count (_x getOrDefault ["pos", []]) >= 2 }
+        && { (_x getOrDefault ["owner", sideUnknown]) isEqualTo _side }
+    };
+    if (_owned isEqualTo []) exitWith { _heldAirfields = []; _heldAirfields };
+    _heldAirfields = _afs select {
+        private _fPos = _x select 1;
+        (_owned findIf {
+            (_fPos distance2D (_x get "pos")) <= ((_x getOrDefault ["radius", 300]) + AIC_AIRFIELD_HOLD_RANGE)
+        }) >= 0
+    };
+    _heldAirfields
+};
 
 // assign airfield and land (VTOLs land on an invisible pad along the runway)
 private _fnc_landPlane = {
@@ -84,9 +109,7 @@ private _fnc_landPlane = {
 };
 
 {
-    private _rec = _y;
-    if !(_rec isEqualType createHashMap) then { continue };
-    if ((_rec getOrDefault ["type", ""]) isNotEqualTo "PLANE") then { continue };
+    private _rec = _x;
     private _grp = _rec getOrDefault ["group", grpNull];
     if (isNull _grp) then { continue };
     private _leader = leader _grp;
@@ -117,9 +140,10 @@ private _fnc_landPlane = {
         private _fieldPos = _rec getOrDefault ["taskPos", []];
         if (!(_fieldPos isEqualType []) || { count _fieldPos < 2 }) then { _fieldPos = getPosATL _plane; };
         // still ours? The nearest held airfield to it is itself while it is
-        private _held = [_cmd, _fieldPos] call AIC_fnc_heldAirfield;
+        private _heldList = call _fnc_ensureHeldAirfields;
+        private _held = [_cmd, _fieldPos, _heldList] call AIC_fnc_heldAirfield;
         if ((_held param [0, -1]) isNotEqualTo _field && { (_rec getOrDefault ["turnaround", -1]) < 0 }) then {
-            private _alt = [_cmd, getPosATL _plane] call AIC_fnc_heldAirfield;
+            private _alt = [_cmd, getPosATL _plane, _heldList] call AIC_fnc_heldAirfield;
             if (_alt isEqualTo []) then {
                 [_rec] call AIC_fnc_deleteHelipads;
                 [_plane, "land", "NONE"] call AIC_fnc_do;
@@ -195,7 +219,7 @@ private _fnc_landPlane = {
     private _needs = !_hasAmmo || { (fuel _plane) < AIC_PLANE_RTB_FUEL } || { (damage _plane) > 0.3 };
     if (!_needs) then { continue };
 
-    private _af = [_cmd, getPosATL _plane] call AIC_fnc_heldAirfield;
+    private _af = [_cmd, getPosATL _plane, call _fnc_ensureHeldAirfields] call AIC_fnc_heldAirfield;
     if (_af isEqualTo []) then { continue };
     _af params ["_id", "_fPos"];
 
@@ -219,6 +243,6 @@ private _fnc_landPlane = {
         _side, groupId _grp, typeOf _plane, _id,
         [["no ammunition", "low fuel"] select _hasAmmo, "damaged"] select ((damage _plane) > 0.3 && { _hasAmmo } && { (fuel _plane) >= AIC_PLANE_RTB_FUEL })
     ]] call AIC_fnc_log;
-} forEach _groupData;
+} forEach _planes;
 
 _changes

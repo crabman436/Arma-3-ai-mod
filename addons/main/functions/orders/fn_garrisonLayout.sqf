@@ -51,6 +51,18 @@ if (!(_r isEqualType 0) || {_r <= 0}) then {_r = 300};
 private _layout = _obj getOrDefault ["layout", createHashMap];
 if (_layout isEqualType createHashMap && {(_layout getOrDefault ["radius", -1]) isEqualTo _r}) exitWith {_layout};
 
+// shared terrain layout cache across commanders (terrain/roads never change)
+if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
+private _layouts = AIC_ns getOrDefault ["garrisonLayouts", createHashMap];
+if !(_layouts isEqualType createHashMap) then { _layouts = createHashMap; };
+if !("garrisonLayouts" in AIC_ns) then { AIC_ns set ["garrisonLayouts", _layouts]; };
+private _layoutKey = format ["%1_%2_%3", round (_c select 0), round (_c select 1), round _r];
+if (_layoutKey in _layouts) exitWith {
+    private _cached = _layouts get _layoutKey;
+    _obj set ["layout", _cached];
+    _cached
+};
+
 // --- the built-up area ---------------------------------------------------------
 // (map objects, nearest first: cheap even over a city)
 private _houses = nearestTerrainObjects [_c, ["HOUSE", "BUILDING", "CHURCH", "CHAPEL", "HOSPITAL", "FUELSTATION"], _r, true, true];
@@ -114,6 +126,7 @@ _layout = createHashMapFromArray [
     ["approaches", _approaches],
     ["outposts", _outposts]
 ];
+_layouts set [_layoutKey, _layout];
 _obj set ["layout", _layout];
 
 ["garrison: layout of '%1': %2 houses, built up to %3 m of %4, %5 approaches, %6 outposts%7", [

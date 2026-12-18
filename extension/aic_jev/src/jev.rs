@@ -127,7 +127,7 @@ fn probabilities_of(value: Option<&Value>) -> Vec<(String, f64)> {
     let Some(object) = value.and_then(Value::as_object) else {
         return Vec::new();
     };
-    let mut pairs: Vec<(String, f64)> = object
+    let mut keyed: Vec<(bool, Option<i64>, &str, f64)> = object
         .iter()
         .map(|(key, probability)| {
             let clamped = probability
@@ -135,18 +135,15 @@ fn probabilities_of(value: Option<&Value>) -> Vec<(String, f64)> {
                 .filter(|number| number.is_finite())
                 .unwrap_or(0.0)
                 .clamp(0.0, 1.0);
-            (key.clone(), clamped)
+            let num_rank = key.parse::<f64>().ok().map(|number| (number * 1000.0) as i64);
+            (num_rank.is_none(), num_rank, key.as_str(), clamped)
         })
         .collect();
-    pairs.sort_by_key(|(key, _)| key_order(key));
-    pairs
-}
-
-fn key_order(key: &str) -> (bool, Option<i64>, String) {
-    match key.parse::<f64>() {
-        Ok(number) => (false, Some((number * 1000.0) as i64), key.to_string()),
-        Err(_) => (true, None, key.to_string()),
-    }
+    keyed.sort_unstable_by(|a, b| (a.0, a.1, a.2).cmp(&(b.0, b.1, b.2)));
+    keyed
+        .into_iter()
+        .map(|(_, _, key, clamped)| (key.to_string(), clamped))
+        .collect()
 }
 
 /// Used by tests and the integration test to build a minimal request.

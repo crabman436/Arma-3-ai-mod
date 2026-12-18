@@ -221,46 +221,49 @@ if (_useMorale) then {
                     alive _x && {isNull (driver _x)} && {((leader _grp) distance2D _x) < 300}
                     && {canMove _x} && {(fuel _x) >= 0.01}
                 };
-                // track unassigned foot units locally: on an HC AIC_fnc_do
-                // assigns asynchronously, so assignedVehicle stays objNull this tick
-                private _pool = _alive select {isNull objectParent _x && {isNull (assignedVehicle _x)}};
-                {
-                    if (_pool isEqualTo []) then {break};
-                    private _veh = _x;
-                    if (isNull (assignedDriver _veh)) then {
-                        private _assigned = [];
-                        private _drv = _pool deleteAt 0;
-                        [_drv, "assignAsDriver", _veh] call AIC_fnc_do;
-                        _assigned pushBack _drv;
-                        if (_pool isNotEqualTo []) then {
-                            private _armed = ([_veh] call AIC_fnc_vehicleArmament) > 0;
-                            if (_armed && {isNull (assignedGunner _veh)} && {(_veh emptyPositions "gunner") > 0}) then {
-                                private _gnr = _pool deleteAt 0;
-                                [_gnr, "assignAsGunner", _veh] call AIC_fnc_do;
-                                _assigned pushBack _gnr;
-                            } else {
-                                if ((_veh emptyPositions "cargo") > 0) then {
-                                    private _crg = _pool deleteAt 0;
-                                    [_crg, "assignAsCargo", _veh] call AIC_fnc_do;
-                                    _assigned pushBack _crg;
+                if (_driven isNotEqualTo []) then {
+                    // track unassigned foot units locally: on an HC AIC_fnc_do
+                    // assigns asynchronously, so assignedVehicle stays objNull this tick
+                    private _pool = _alive select {isNull objectParent _x && {isNull (assignedVehicle _x)}};
+                    {
+                        if (_pool isEqualTo []) then {break};
+                        private _veh = _x;
+                        if (isNull (assignedDriver _veh)) then {
+                            private _assigned = [];
+                            private _drv = _pool deleteAt 0;
+                            [_drv, "assignAsDriver", _veh] call AIC_fnc_do;
+                            _assigned pushBack _drv;
+                            if (_pool isNotEqualTo []) then {
+                                private _armed = ([_veh] call AIC_fnc_vehicleArmament) > 0;
+                                if (_armed && {isNull (assignedGunner _veh)} && {(_veh emptyPositions "gunner") > 0}) then {
+                                    private _gnr = _pool deleteAt 0;
+                                    [_gnr, "assignAsGunner", _veh] call AIC_fnc_do;
+                                    _assigned pushBack _gnr;
+                                } else {
+                                    if ((_veh emptyPositions "cargo") > 0) then {
+                                        private _crg = _pool deleteAt 0;
+                                        [_crg, "assignAsCargo", _veh] call AIC_fnc_do;
+                                        _assigned pushBack _crg;
+                                    };
                                 };
                             };
+                            // and in they get once it is calm (an armed vehicle's crew
+                            // too: assigned alone they would stand beside it)
+                            if (_calmShort) then {
+                                [_assigned, "orderGetIn", true] call AIC_fnc_do;
+                            };
                         };
-                        // and in they get once it is calm (an armed vehicle's crew
-                        // too: assigned alone they would stand beside it)
-                        if (_calmShort) then {
-                            [_assigned, "orderGetIn", true] call AIC_fnc_do;
-                        };
-                    };
-                } forEach _driven;
+                    } forEach _driven;
+                };
             };
             if (_driven isNotEqualTo []) then {_record set ["ownVehicles", _driven]};
-            private _riders = {
-                private _veh = objectParent _x;
-                if (isNull _veh) then {!((assignedVehicle _x) in _driven)} else {!(_veh in _driven) || {(_veh getCargoIndex _x) >= 0}}
-            } count _alive;
             private _transportOnly = _driven isNotEqualTo []
-                && {_riders <= AIC_TRANSPORT_MAX_RIDERS}
+                && {
+                    ({
+                        private _veh = objectParent _x;
+                        if (isNull _veh) then {!((assignedVehicle _x) in _driven)} else {!(_veh in _driven) || {(_veh getCargoIndex _x) >= 0}}
+                    } count _alive) <= AIC_TRANSPORT_MAX_RIDERS
+                }
                 && {(_driven findIf {([_x] call AIC_fnc_vehicleArmament) > 0}) < 0};
             _record set ["transportOnly", _transportOnly];
             // anti-air crews protect what they stand next to: never sent to fight on the ground

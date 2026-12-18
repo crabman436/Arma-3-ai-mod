@@ -56,17 +56,24 @@ private _fnc_live = {
     && {alive (leader _group)}
 };
 
+private _vehicles = [];
+{
+    private _v = objectParent _x;
+    if (alive _x && {!isNull _v} && {alive _v} && {(_v getCargoIndex _x) < 0} && {!(_v in _vehicles)} && {(_v getVariable ["AIC_vehPost", []]) isNotEqualTo []}) then {
+        _vehicles pushBack _v;
+    };
+} forEach (units _group);
+
 while {call _fnc_live} do {
     private _leaderVeh = objectParent (leader _group);
-    // vehicles that died or lost their crew drop out of the bookkeeping
+    // vehicles that died or lost their post drop out of the bookkeeping
+    _vehicles = _vehicles select {alive _x && {(_x getVariable ["AIC_vehPost", []]) isNotEqualTo []}};
     _stopping = _stopping select {alive _x};
     _slowed = _slowed select {alive _x};
     private _open = 0;
     {
-        private _v = objectParent _x;
-        if (isNull _v || {!alive _v} || {_v isEqualTo _leaderVeh} || {(_v getCargoIndex _x) >= 0}) then {continue};
-        private _post = _v getVariable ["AIC_vehPost", []];
-        if (_post isEqualTo []) then {continue};
+        private _v = _x;
+        if (_v isEqualTo _leaderVeh) then {continue};
         if (_v getVariable ["AIC_vehPosted", false]) then {
             // halted: the engine goes off once it stands (while no threat is known)
             if (_v in _stopping && {(speed _v) < 1}) then {
@@ -76,7 +83,7 @@ while {call _fnc_live} do {
             continue;
         };
         _open = _open + 1;
-        _post params ["_p", "_dir"];
+        (_v getVariable "AIC_vehPost") params ["_p", "_dir"];
         private _d = _v distance2D _p;
         if (_d < AIC_VEHPOST_HOLD) then {
             // (the order may have changed since the top of this tick)
@@ -94,7 +101,7 @@ while {call _fnc_live} do {
                 [_v, "limitSpeed", AIC_VEHPOST_SLOW_KMH] call AIC_fnc_do;
             };
         };
-    } forEach (units _group);
+    } forEach _vehicles;
     // the leader took over a held vehicle (his own was lost): let its driver drive
     if (!isNull _leaderVeh && {_leaderVeh getVariable ["AIC_vehHeld", false]}) then {
         [_leaderVeh, _group] call AIC_fnc_releaseVehicle;

@@ -49,13 +49,19 @@ private _byGroup = createHashMap;
     if (!isNull _g) then { _byGroup set [hashValue _g, [_rows, _near]]; };
 } forEach _report;
 
-private _intel = AIC_ns getOrDefault ["hcIntel", createHashMap];
+private _intel = AIC_ns get "hcIntel";
+if (isNil "_intel" || { !(typeName _intel isEqualTo "HASHMAP") }) then {
+    _intel = createHashMap;
+    AIC_ns set ["hcIntel", _intel];
+};
 if !(_from in _intel) then {
     ["hcReport: first report of headless client %1 (%2 groups, %3 units, %4 fps)", [_from, _groups, _units, round _fps]] call AIC_fnc_log;
 };
 _intel set [_from, [time, _byGroup]];
-AIC_ns set ["hcIntel", _intel];
 AIC_ns deleteAt "hcKnownCache";
-private _stats = AIC_ns getOrDefault ["hcStats", createHashMap];
+private _stats = AIC_ns get "hcStats";
+if (isNil "_stats" || { !(typeName _stats isEqualTo "HASHMAP") }) then {
+    _stats = createHashMap;
+    AIC_ns set ["hcStats", _stats];
+};
 _stats set [_from, [time, _fps, _groups, _units]];
-AIC_ns set ["hcStats", _stats];

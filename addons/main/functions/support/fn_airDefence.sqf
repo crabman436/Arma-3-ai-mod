@@ -34,9 +34,14 @@ if (_filter) then {
 };
 
 private _level = 0;
+private _seenVehs = [];
 {
     private _veh = objectParent _x;
-    if (!isNull _veh && { [_veh] call AIC_fnc_isAntiAir }) exitWith { _level = 2; };
+    if (!isNull _veh && { !(_veh in _seenVehs) }) then {
+        _seenVehs pushBack _veh;
+        if ([_veh] call AIC_fnc_isAntiAir) then { _level = 2; };
+    };
+    if (_level >= 2) exitWith {};
 
     if (_filter && { !(_x in _known) }) then { continue };
     private _launcher = secondaryWeapon _x;

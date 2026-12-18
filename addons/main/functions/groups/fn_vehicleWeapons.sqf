@@ -17,6 +17,7 @@
  *   0: OBJECT - vehicle
  *   1: BOOL   - (optional) only turrets manned by an alive unit, default false
  *   2: BOOL   - (optional) return [turretPath, [weapons]] pairs instead of flat array, default false
+ *   3: BOOL   - (optional) internal no-copy flag when _withPaths is true, default false
  *
  * Returns:
  *   ARRAY - weapon class names (may contain duplicates; [] = unarmed), or
@@ -31,14 +32,18 @@
 params [
     ["_veh", objNull, [objNull]],
     ["_mannedOnly", false, [false]],
-    ["_withPaths", false, [false]]
+    ["_withPaths", false, [false]],
+    ["_noCopy", false, [false]]
 ];
 
 if (isNull _veh) exitWith { [] };
 
 if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
-private _pathCache = AIC_ns getOrDefault ["turretPathsClasses", createHashMap];
-AIC_ns set ["turretPathsClasses", _pathCache];
+private _pathCache = AIC_ns get "turretPathsClasses";
+if (isNil "_pathCache") then {
+    _pathCache = createHashMap;
+    AIC_ns set ["turretPathsClasses", _pathCache];
+};
 private _class = typeOf _veh;
 if !(_class in _pathCache) then {
     _pathCache set [_class, [[-1]] + (allTurrets [_veh, false])];
@@ -53,8 +58,11 @@ if (
     || { count _vCache < 4 }
     || { (_vCache select 0) isNotEqualTo _sig }
 ) then {
-    private _realCache = AIC_ns getOrDefault ["realWeaponClasses", createHashMap];
-    AIC_ns set ["realWeaponClasses", _realCache];
+    private _realCache = AIC_ns get "realWeaponClasses";
+    if (isNil "_realCache") then {
+        _realCache = createHashMap;
+        AIC_ns set ["realWeaponClasses", _realCache];
+    };
     private _ignored = ["horn", "smoke", "flare", "searchlight", "laserdesignator", "fakeweapon", "fake_weapon"];
     private _turrets = [];
     {
@@ -71,8 +79,11 @@ if (
     _vCache = [_sig, _turrets, -1, -1];
     _veh setVariable ["AIC_weaponCache", _vCache];
 
-    private _tClassCache = AIC_ns getOrDefault ["turretWeaponsClasses", createHashMap];
-    AIC_ns set ["turretWeaponsClasses", _tClassCache];
+    private _tClassCache = AIC_ns get "turretWeaponsClasses";
+    if (isNil "_tClassCache") then {
+        _tClassCache = createHashMap;
+        AIC_ns set ["turretWeaponsClasses", _tClassCache];
+    };
     if !(_class in _tClassCache) then {
         _tClassCache set [_class, +_turrets];
     };
@@ -87,7 +98,7 @@ if (_mannedOnly) then {
     };
 };
 
-if (_withPaths) exitWith { +_turrets };
+if (_withPaths) exitWith { if (_noCopy) then { _turrets } else { +_turrets } };
 
 private _weapons = [];
 { _weapons append (_x select 1); } forEach _turrets;

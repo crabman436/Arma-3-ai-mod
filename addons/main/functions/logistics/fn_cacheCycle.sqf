@@ -56,6 +56,7 @@ if (_dist <= 0) exitWith {
             if (([_cmd, _x get "group"] call AIC_fnc_uncacheGroup) > 0) then { _back = _back + 1; };
         };
     } forEach _records;
+    _cmd set ["cachedRecs", []];
     _cmd set ["cacheStats", [0, 0]];
     [0, _back]
 };
@@ -73,7 +74,9 @@ private _fnc_add = {
     if (_c isEqualTo []) then { _cells set [_k, _c]; };
     _c pushBack _p;
 };
-{ [getPosATL _x] call _fnc_add; } forEach ((allPlayers - entities "HeadlessClient_F") select { alive _x });
+if (allPlayers isNotEqualTo []) then {
+    { [getPosATL _x] call _fnc_add; } forEach ((allPlayers - entities "HeadlessClient_F") select { alive _x });
+};
 {
     if (alive _x && { !captive _x } && {
         private _s = side group _x;
@@ -101,6 +104,7 @@ private _fnc_near = {
 private _cached = 0;
 private _back = 0;
 private _men = 0;
+private _cachedRecs = [];
 {
     private _rec = _x;
     private _grp = _rec get "group";
@@ -124,6 +128,7 @@ private _men = 0;
         } else {
             _cached = _cached + 1;
             _men = _men + count _cache;
+            _cachedRecs pushBack _rec;
         };
         continue;
     };
@@ -161,8 +166,10 @@ private _men = 0;
         _rec set ["cacheWanted", false];
         _cached = _cached + 1;
         _men = _men + _n;
+        _cachedRecs pushBack _rec;
     };
 } forEach _records;
+_cmd set ["cachedRecs", _cachedRecs];
 _cmd set ["cacheStats", [_cached, _men]];
 
 // between the cycles: players and hostile aircraft move fast
@@ -171,24 +178,47 @@ if (_cached > 0 && { scriptDone (_cmd getOrDefault ["cacheWatch", scriptNull]) }
         params ["_cmd"];
         while { (_cmd getOrDefault ["enabled", false]) isEqualTo true } do {
             sleep AIC_CACHE_WATCH;
+            private _cachedRecs = _cmd getOrDefault ["cachedRecs", []];
+            if (_cachedRecs isEqualTo []) exitWith {};
             private _dist = ([_cmd, "cacheDistance"] call AIC_fnc_getSetting) * AIC_CACHE_BACK;
+            if (_dist <= 0) exitWith {};
             private _side = _cmd getOrDefault ["side", sideUnknown];
-            private _movers = ((allPlayers - entities "HeadlessClient_F") select { alive _x })
-                + (vehicles select { _x isKindOf "Air" && { alive _x } && {
-                    private _s = side group (effectiveCommander _x);
-                    _s isNotEqualTo _side && { (_side getFriend _s) < AIC_HOSTILE_FRIEND }
-                } });
-            private _left = 0;
+            private _players = if (allPlayers isEqualTo []) then { [] } else { (allPlayers - entities "HeadlessClient_F") select { alive _x } };
+            private _still = [];
             {
                 if ((_x getOrDefault ["cache", []]) isNotEqualTo []) then {
                     private _grp = _x getOrDefault ["group", grpNull];
                     private _l = leader _grp;
-                    if (!isNull _l && { (_movers findIf { (_x distance2D _l) < _dist }) > -1 }) then {
+                    if (!isNull _l && { _players isNotEqualTo [] } && { (_players findIf { (_x distance2D _l) < _dist }) > -1 }) then {
                         [_cmd, _grp] call AIC_fnc_uncacheGroup;
-                    } else { _left = _left + 1; };
+                    } else {
+                        _still pushBack _x;
+                    };
                 };
-            } forEach (values (_cmd getOrDefault ["groupData", createHashMap]));
-            if (_left == 0) exitWith {};
+            } forEach _cachedRecs;
+            if (_still isEqualTo []) exitWith { _cmd set ["cachedRecs", []]; };
+            private _air = (entities [["Air"], [], false, false]) select {
+                alive _x && {
+                    private _s = side group (effectiveCommander _x);
+                    _s isNotEqualTo _side && { (_side getFriend _s) < AIC_HOSTILE_FRIEND }
+                }
+            };
+            private _left = [];
+            if (_air isNotEqualTo []) then {
+                {
+                    private _grp = _x getOrDefault ["group", grpNull];
+                    private _l = leader _grp;
+                    if (!isNull _l && { (_air findIf { (_x distance2D _l) < _dist }) > -1 }) then {
+                        [_cmd, _grp] call AIC_fnc_uncacheGroup;
+                    } else {
+                        _left pushBack _x;
+                    };
+                } forEach _still;
+            } else {
+                _left = _still;
+            };
+            _cmd set ["cachedRecs", _left];
+            if (_left isEqualTo []) exitWith {};
         };
     }];
 };

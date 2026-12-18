@@ -10,6 +10,7 @@
     Parameters:
         0: HASHMAP - commander
         1: ARRAY   - position to measure from
+        2: ARRAY   - (optional) precomputed held airfields list from AIC_fnc_airfields
 
     Returns:
         ARRAY - [id, [x, y, 0]] of the airfield, [] if the side holds none
@@ -22,29 +23,48 @@
 
 params [
     ["_cmd", createHashMap, [createHashMap]],
-    ["_pos", [], [[]]]
+    ["_pos", [], [[]]],
+    ["_heldAirfields", -1, [0, []]]
 ];
 
 if (count _cmd == 0 || { count _pos < 2 }) exitWith { [] };
-private _side = _cmd getOrDefault ["side", sideUnknown];
-private _owned = (_cmd getOrDefault ["objectives", []]) select {
-    _x isEqualType createHashMap
-    && { count (_x getOrDefault ["pos", []]) >= 2 }
-    && { (_x getOrDefault ["owner", sideUnknown]) isEqualTo _side }
-};
-if (_owned isEqualTo []) exitWith { [] };
 
 private _best = [];
 private _bestDist = 1e9;
-{
-    _x params ["", "_fPos"];
-    private _held = (_owned findIf {
-        (_fPos distance2D (_x get "pos")) <= ((_x getOrDefault ["radius", 300]) + AIC_AIRFIELD_HOLD_RANGE)
-    }) >= 0;
-    if (_held && { (_fPos distance2D _pos) < _bestDist }) then {
-        _bestDist = _fPos distance2D _pos;
-        _best = _x;
-    };
-} forEach (call AIC_fnc_airfields);
 
-_best
+if (_heldAirfields isEqualType []) then {
+    {
+        private _d = (_x select 1) distance2D _pos;
+        if (_d < _bestDist) then {
+            _bestDist = _d;
+            _best = _x;
+        };
+    } forEach _heldAirfields;
+    _best
+} else {
+    private _airfields = call AIC_fnc_airfields;
+    if (_airfields isEqualTo []) exitWith { [] };
+
+    private _side = _cmd getOrDefault ["side", sideUnknown];
+    private _owned = (_cmd getOrDefault ["objectives", []]) select {
+        _x isEqualType createHashMap
+        && { count (_x getOrDefault ["pos", []]) >= 2 }
+        && { (_x getOrDefault ["owner", sideUnknown]) isEqualTo _side }
+    };
+    if (_owned isEqualTo []) exitWith { [] };
+
+    {
+        _x params ["", "_fPos"];
+        private _d = _fPos distance2D _pos;
+        if (_d < _bestDist && {
+            (_owned findIf {
+                (_fPos distance2D (_x get "pos")) <= ((_x getOrDefault ["radius", 300]) + AIC_AIRFIELD_HOLD_RANGE)
+            }) >= 0
+        }) then {
+            _bestDist = _d;
+            _best = _x;
+        };
+    } forEach _airfields;
+
+    _best
+};

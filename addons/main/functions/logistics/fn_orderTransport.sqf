@@ -589,7 +589,10 @@ AIC_ns set ["rideCounter", _rideId];
 _tRec set ["rideId", _rideId];
 // a helicopter's landing (fast, under fire) or rope insertion is flown by
 // its own watcher, twice a second
-if (_isHeli) then { [_cmd, _cRec, _tRec, _veh, _rideId] call AIC_fnc_heliInsert; };
+if (_isHeli) then {
+    _cmd deleteAt "heliPickupCache";
+    [_cmd, _cRec, _tRec, _veh, _rideId] call AIC_fnc_heliInsert;
+};
 
 ["%1: %2 (%3) picks up group %4 (%5 units) at %6, drop %7 (%8 m from target, %11), then %9 obj '%10'", [
     _side, groupId _tGroup, typeOf _veh, groupId _cGroup, _cargoCount,

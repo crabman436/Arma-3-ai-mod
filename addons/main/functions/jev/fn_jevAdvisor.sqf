@@ -177,61 +177,67 @@ if ((time - (_cmd getOrDefault ["lastAdviceAsked", -1e6])) < ((_interval - 1.5) 
 private _state = [_cmd] call AIC_fnc_jevState;
 if (!(_state isEqualType createHashMap) || { count _state == 0 }) exitWith { _isNew };
 
-private _fnc_noul = {
-    params ["_question", "_yes", "_no"];
-    createHashMapFromArray [
-        ["type", "noul"],
-        ["instructions", _question],
-        ["criteria", createHashMapFromArray [["true", _yes], ["false", _no]]]
-    ]
+private _tpl = _jev getOrDefault ["advisorQuestions", createHashMap];
+if !(_tpl isEqualType createHashMap && { count _tpl > 0 }) then {
+    private _fnc_noul = {
+        params ["_question", "_yes", "_no"];
+        createHashMapFromArray [
+            ["type", "noul"],
+            ["instructions", _question],
+            ["criteria", createHashMapFromArray [["true", _yes], ["false", _no]]]
+        ]
+    };
+
+    _tpl = createHashMapFromArray [
+        ["posture", createHashMapFromArray [
+            ["type", "choice"],
+            ["instructions", "Which posture should the commander adopt now?"],
+            ["criteria", createHashMapFromArray [
+                ["offensive", "Press attacks, accept risk: we clearly outmatch the enemy, the picture is fresh and the reserve can cover a setback"],
+                ["balanced", "Hold what we have and attack where favourable: the odds are even or only locally in our favour"],
+                ["defensive", "Consolidate, dig in, counter-attack only weak enemy groups near our positions: we are outmatched, bleeding or blind"]
+            ]]
+        ]],
+        ["attack_now", [
+            "Given the odds, intel freshness, daylight and reserves, should the planned main attack be launched or continued now rather than waiting?",
+            "Attack now: the attackers outweigh the defenders, the picture is fresh enough and waiting would only let the enemy reinforce",
+            "Wait: the force is still gathering, too weak, too blind or too battered to go in now"
+        ] call _fnc_noul],
+        ["break_off", [
+            "Is the current attack failing badly enough (losses, stalled stage, enemy reinforcement) that a competent commander would call it off and regroup?",
+            "Call it off: heavy losses for no gain, a stage stalled far past its time, or the defenders have grown beyond what the attackers can handle",
+            "Keep going: losses are bearable and the assault still has the strength, or a fresh wave, to carry the objective"
+        ] call _fnc_noul],
+        ["commit_reserve", [
+            "Should the current assault commit its reserve now: the RESERVE groups held back at its assembly area (state 'assault': 'roles', 'reserve' held or committed), sent in behind the assault groups?",
+            "Commit it: the assault is in the fight, its assault groups are worn down or the objective is within reach, and holding the reserve back would waste the moment",
+            "Keep it back: the assault is not in the fight yet, it is going well without it, it has no reserve held, or it may be needed to cover a setback"
+        ] call _fnc_noul],
+        ["risk", createHashMapFromArray [
+            ["type", "score"],
+            ["instructions", "How risky is the current plan for this force?"],
+            ["criteria", [
+                "Safe: overwhelming odds, fresh intel, reserve intact",
+                "Acceptable: favourable odds with a known margin",
+                "Risky: thin margin, stale picture or little reserve",
+                "Reckless: an outmatched, blind or exhausted force sent in anyway"
+            ]]
+        ]],
+        ["prep_fires", [
+            "Should artillery prepare the main objective before the assault goes in?",
+            "Prepare it: known defenders sit on the objective, the assault is still forming up and no own troops are inside",
+            "No preparation: nothing worth shelling is known there, no assault is forming, or our troops are already on the objective"
+        ] call _fnc_noul],
+        ["intel_stale", [
+            "Is the picture of the enemy too stale or thin to commit forces on? Weigh the reconnaissance too: scouts out or ordered (state 'scouts') and, per objective, the seconds since its last recon ('recon', 9999 never) and whether a scout is on the way ('scout').",
+            "Too stale or thin: contacts are old, few or none and the objectives have not been scouted lately, so the enemy's real strength and positions are guesswork",
+            "Good enough: recent and several contacts, or a recent recon of the objectives in question, give a usable picture of the enemy (scouts already out will refresh it)"
+        ] call _fnc_noul]
+    ];
+    _jev set ["advisorQuestions", _tpl];
 };
 
-private _questions = createHashMapFromArray [
-    ["posture", createHashMapFromArray [
-        ["type", "choice"],
-        ["instructions", "Which posture should the commander adopt now?"],
-        ["criteria", createHashMapFromArray [
-            ["offensive", "Press attacks, accept risk: we clearly outmatch the enemy, the picture is fresh and the reserve can cover a setback"],
-            ["balanced", "Hold what we have and attack where favourable: the odds are even or only locally in our favour"],
-            ["defensive", "Consolidate, dig in, counter-attack only weak enemy groups near our positions: we are outmatched, bleeding or blind"]
-        ]]
-    ]],
-    ["attack_now", [
-        "Given the odds, intel freshness, daylight and reserves, should the planned main attack be launched or continued now rather than waiting?",
-        "Attack now: the attackers outweigh the defenders, the picture is fresh enough and waiting would only let the enemy reinforce",
-        "Wait: the force is still gathering, too weak, too blind or too battered to go in now"
-    ] call _fnc_noul],
-    ["break_off", [
-        "Is the current attack failing badly enough (losses, stalled stage, enemy reinforcement) that a competent commander would call it off and regroup?",
-        "Call it off: heavy losses for no gain, a stage stalled far past its time, or the defenders have grown beyond what the attackers can handle",
-        "Keep going: losses are bearable and the assault still has the strength, or a fresh wave, to carry the objective"
-    ] call _fnc_noul],
-    ["commit_reserve", [
-        "Should the current assault commit its reserve now: the RESERVE groups held back at its assembly area (state 'assault': 'roles', 'reserve' held or committed), sent in behind the assault groups?",
-        "Commit it: the assault is in the fight, its assault groups are worn down or the objective is within reach, and holding the reserve back would waste the moment",
-        "Keep it back: the assault is not in the fight yet, it is going well without it, it has no reserve held, or it may be needed to cover a setback"
-    ] call _fnc_noul],
-    ["risk", createHashMapFromArray [
-        ["type", "score"],
-        ["instructions", "How risky is the current plan for this force?"],
-        ["criteria", [
-            "Safe: overwhelming odds, fresh intel, reserve intact",
-            "Acceptable: favourable odds with a known margin",
-            "Risky: thin margin, stale picture or little reserve",
-            "Reckless: an outmatched, blind or exhausted force sent in anyway"
-        ]]
-    ]],
-    ["prep_fires", [
-        "Should artillery prepare the main objective before the assault goes in?",
-        "Prepare it: known defenders sit on the objective, the assault is still forming up and no own troops are inside",
-        "No preparation: nothing worth shelling is known there, no assault is forming, or our troops are already on the objective"
-    ] call _fnc_noul],
-    ["intel_stale", [
-        "Is the picture of the enemy too stale or thin to commit forces on? Weigh the reconnaissance too: scouts out or ordered (state 'scouts') and, per objective, the seconds since its last recon ('recon', 9999 never) and whether a scout is on the way ('scout').",
-        "Too stale or thin: contacts are old, few or none and the objectives have not been scouted lately, so the enemy's real strength and positions are guesswork",
-        "Good enough: recent and several contacts, or a recent recon of the objectives in question, give a usable picture of the enemy (scouts already out will refresh it)"
-    ] call _fnc_noul]
-];
+private _questions = +_tpl;
 
 // a deliberate night hold without a loss is no failing attack: do not ask
 // whether to call it off (assaultCycle aborts on break_off only)

@@ -116,10 +116,10 @@ private _fnc_attachVehicle = {
         params ["_veh", "_source", "", "_instigator"];
         private _grp = group (effectiveCommander _veh);
         if (isNull _grp) exitWith {};
+        if (!dynamicSimulationEnabled _grp && { (time - (_grp getVariable ["AIC_hitAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
         private _src = [_instigator, _source] select (isNull _instigator);
         private _shooter = if (isNull _src || { _src isKindOf "CAManBase" }) then { _src } else { effectiveCommander _src };
         if (isNull _shooter || { (side _grp getFriend side group _shooter) >= AIC_HOSTILE_FRIEND }) exitWith {};
-        if (!dynamicSimulationEnabled _grp && { (time - (_grp getVariable ["AIC_hitAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
         [_grp, true] call AIC_fnc_groupEngaged;
     }];
     _veh addMPEventHandler ["MPKilled", {
@@ -152,22 +152,26 @@ private _fnc_attachUnit = {
         params ["_unit", "_source", "", "_instigator"];
         private _grp = group _unit;
         if (isNull _grp) exitWith {};
+        if (!dynamicSimulationEnabled _grp && { (time - (_grp getVariable ["AIC_hitAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
         private _src = [_instigator, _source] select (isNull _instigator);
         private _shooter = if (isNull _src || { _src isKindOf "CAManBase" }) then { _src } else { effectiveCommander _src };
         if (isNull _shooter || { (side _grp getFriend side group _shooter) >= AIC_HOSTILE_FRIEND }) exitWith {};
-        if (!dynamicSimulationEnabled _grp && { (time - (_grp getVariable ["AIC_hitAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
         [_grp, true] call AIC_fnc_groupEngaged;
     }];
     _unit addEventHandler ["FiredNear", {
         params ["_unit", "_firer"];
         private _grp = group _unit;
-        if (isNull _grp || { isNull _firer }) exitWith {};
+        if (isNull _grp || { isNull _firer } || { (group _firer) isEqualTo _grp }) exitWith {};
         if (!dynamicSimulationEnabled _grp && { (time - (_grp getVariable ["AIC_hitAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
+        private _fHash = hashValue _firer;
+        if (_fHash isEqualTo (_grp getVariable ["AIC_lastFriendlyFirer", ""]) && { (time - (_grp getVariable ["AIC_firedAt", -1e6])) < 1 }) exitWith {};
         // vehicle weapons report the vehicle as firer (its group is grpNull):
         // judge hostility by whoever commands it
         private _shooter = if (_firer isKindOf "CAManBase") then { _firer } else { effectiveCommander _firer };
-        if (isNull _shooter) exitWith {};
-        if (((side _grp) getFriend (side group _shooter)) >= AIC_HOSTILE_FRIEND) exitWith {};
+        if (isNull _shooter || { ((side _grp) getFriend (side group _shooter)) >= AIC_HOSTILE_FRIEND }) exitWith {
+            _grp setVariable ["AIC_lastFriendlyFirer", _fHash];
+            _grp setVariable ["AIC_firedAt", time];
+        };
         [_grp, true] call AIC_fnc_groupEngaged;
     }];
 };

@@ -40,10 +40,8 @@ private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 if !(_groupData isEqualType createHashMap) exitWith {0};
 private _side = _cmd getOrDefault ["side", sideUnknown];
 
-private _fnc_size = {
-    params ["_r"];
-    {alive _x} count (units (_r get "group"))
-};
+private _sizes = createHashMap;
+private _freeMap = createHashMap;
 
 // free to merge: infantry on foot, awake, under command, not fighting
 // groups with a place in an assault (support by fire, assault, reserve):
@@ -58,29 +56,35 @@ private _assaultGroups = createHashMap;
 private _fnc_free = {
     params ["_r"];
     private _grp = _r get "group";
+    private _gKey = hashValue _grp;
+    if (_gKey in _freeMap) exitWith { _freeMap get _gKey };
     private _engaged = _r getOrDefault ["lastEngaged", -1e6];
     private _recover = _r getOrDefault ["recover", createHashMap];
     private _brokenUntil = _r getOrDefault ["brokenUntil", -1];
     // (a group emptied by a merge, perhaps still listing its men while the
     // join travels to a headless client)
-    !((_r getOrDefault ["merged", false]) isEqualTo true)
-    && {!((_r getOrDefault ["staged", false]) isEqualTo true)}
-    && {!((hashValue _grp) in _assaultGroups)}
-    && {(_r getOrDefault ["type", ""]) isEqualTo "INF"}
-    && {!((_r getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED", "RETREAT", "RTB", "SUPPLY", "SUPPORT"])}
-    && {!(_recover isEqualType createHashMap && {count _recover > 0})}
-    && {!(_brokenUntil isEqualType 0 && {_brokenUntil > time})}
-    && {!(_grp getVariable ["AIC_exclude", false])}
-    && {!(_grp getVariable ["AIC_noSplit", false])}
-    && {!dynamicSimulationEnabled _grp}
-    && {!(_engaged isEqualType 0) || {(time - _engaged) > 60}}
-    && {((units _grp) findIf {isPlayer _x || {alive _x && {!isNull objectParent _x}}}) < 0}
+    private _res = !((_r getOrDefault ["merged", false]) isEqualTo true)
+        && {!((_r getOrDefault ["staged", false]) isEqualTo true)}
+        && {!(_gKey in _assaultGroups)}
+        && {(_r getOrDefault ["type", ""]) isEqualTo "INF"}
+        && {!((_r getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED", "RETREAT", "RTB", "SUPPLY", "SUPPORT"])}
+        && {!(_recover isEqualType createHashMap && {count _recover > 0})}
+        && {!(_brokenUntil isEqualType 0 && {_brokenUntil > time})}
+        && {!(_grp getVariable ["AIC_exclude", false])}
+        && {!(_grp getVariable ["AIC_noSplit", false])}
+        && {!dynamicSimulationEnabled _grp}
+        && {!(_engaged isEqualType 0) || {(time - _engaged) > 60}}
+        && {((units _grp) findIf {isPlayer _x || {alive _x && {!isNull objectParent _x}}}) < 0};
+    _freeMap set [_gKey, _res];
+    _res
 };
 
 private _fnc_merge = {
     params ["_from", "_to"];
     private _fromGrp = _from get "group";
     private _toGrp = _to get "group";
+    _freeMap deleteAt (hashValue _fromGrp);
+    _freeMap deleteAt (hashValue _toGrp);
     private _units = (units _fromGrp) select {alive _x};
     // the emptied group is no loss (AIC_fnc_groupEvent "Empty")
     _from set ["merged", true];
@@ -116,17 +120,24 @@ private _fnc_merge = {
     };
 };
 
-private _records = (values _groupData) select {
-    _x isEqualType createHashMap
-    && {(_x getOrDefault ["group", grpNull]) isEqualType grpNull}
-    && {!isNull (_x getOrDefault ["group", grpNull])}
-    && {([_x] call _fnc_size) > 0}
-};
+private _records = [];
+{
+    if (_x isEqualType createHashMap) then {
+        private _g = _x getOrDefault ["group", grpNull];
+        if (_g isEqualType grpNull && {!isNull _g}) then {
+            private _sz = {alive _x} count (units _g);
+            if (_sz > 0) then {
+                _sizes set [hashValue _g, _sz];
+                _records pushBack _x;
+            };
+        };
+    };
+} forEach (values _groupData);
 
 private _merges = 0;
 // groups touched by an async joinSilent this cycle (teams or remnants) must not
 // be merged again in remnants while HC unit counts are stale
-private _used = [];
+private _used = createHashMap;
 
 // ------------------------------------------------------------ teams
 private _teams = createHashMap;
@@ -154,7 +165,11 @@ private _teams = createHashMap;
 
     // the biggest team takes the others in
     private _lead = _list select 0;
-    {if (([_x] call _fnc_size) > ([_lead] call _fnc_size)) then {_lead = _x}} forEach _list;
+    private _leadSize = _sizes get (hashValue (_lead get "group"));
+    {
+        private _sz = _sizes get (hashValue (_x get "group"));
+        if (_sz > _leadSize) then { _lead = _x; _leadSize = _sz; };
+    } forEach _list;
 
     // a pincer keeps its arms until the place is taken: teams attacking an
     // objective that is not ours yet are not folded back into one body
@@ -167,23 +182,29 @@ private _teams = createHashMap;
     };
 
     private _leadGrp = _lead get "group";
+    private _leadKey = hashValue _leadGrp;
     private _joined = 0;
     if ([_lead] call _fnc_free) then {
+        private _leadTask = _lead getOrDefault ["task", ""];
+        private _leadObj = _lead getOrDefault ["objective", ""];
+        private _leadPos = getPosATL (leader _leadGrp);
+        private _leadOwner = groupOwner _leadGrp;
         {
             private _rec = _x;
+            private _rGrp = _rec get "group";
             if (
-                (_rec get "group") isNotEqualTo _leadGrp
+                _rGrp isNotEqualTo _leadGrp
                 && {(time - (_rec getOrDefault ["teamTime", time])) > AIC_TEAM_MIN_APART}
                 && {[_rec] call _fnc_free}
-                && {(_rec getOrDefault ["task", ""]) isEqualTo (_lead getOrDefault ["task", ""])}
-                && {(_rec getOrDefault ["objective", ""]) isEqualTo (_lead getOrDefault ["objective", ""])}
-                && {((leader (_rec get "group")) distance2D (leader _leadGrp)) < AIC_TEAM_MERGE_RADIUS}
+                && {(_rec getOrDefault ["task", ""]) isEqualTo _leadTask}
+                && {(_rec getOrDefault ["objective", ""]) isEqualTo _leadObj}
+                && {((leader _rGrp) distance2D _leadPos) < AIC_TEAM_MERGE_RADIUS}
                 // both on the same machine (server or one headless client)
-                && {(groupOwner (_rec get "group")) isEqualTo (groupOwner _leadGrp)}
+                && {(groupOwner _rGrp) isEqualTo _leadOwner}
             ) then {
                 [_rec, _lead] call _fnc_merge;
-                _used pushBackUnique (_rec get "group");
-                _used pushBackUnique _leadGrp;
+                _used set [hashValue _rGrp, true];
+                _used set [_leadKey, true];
                 _joined = _joined + 1;
             };
         } forEach _list;
@@ -200,52 +221,69 @@ private _teams = createHashMap;
 } forEach _teams;
 
 // ------------------------------------------------------------ remnants
+// precompute free eligibility, size, task/objective, leader pos, and owner once
+private _remnantPool = [];
 {
-    private _rec = _x;
-    private _grp = _rec get "group";
-    private _size = [_rec] call _fnc_size;
+    private _grp = _x get "group";
+    private _key = hashValue _grp;
+    if (!(_key in _used) && { [_x] call _fnc_free }) then {
+        private _sz = _sizes get _key;
+        if (_sz < AIC_SQUAD_MAX_SIZE) then {
+            _remnantPool pushBack [
+                _x,
+                _grp,
+                _key,
+                _sz,
+                _x getOrDefault ["task", "IDLE"],
+                _x getOrDefault ["objective", ""],
+                getPosATL (leader _grp),
+                groupOwner _grp
+            ];
+        };
+    };
+} forEach _records;
+
+{
+    _x params ["_rec", "_grp", "_key", "_size", "_rTask", "_rObj", "_rPos", "_rOwner"];
     if (
         _size > AIC_REMNANT_SIZE
         || {(_rec getOrDefault ["initialSize", 0]) < 4}
         || {(_rec getOrDefault ["teamId", 0]) > 0}
-        || {_grp in _used}
-        || {!([_rec] call _fnc_free)}
+        || {_key in _used}
     ) then {continue};
 
-    private _rTask = _rec getOrDefault ["task", "IDLE"];
-    private _rObj = _rec getOrDefault ["objective", ""];
     private _best = createHashMap;
+    private _bestKey = "";
     private _bestDist = AIC_REMNANT_JOIN_RADIUS;
     {
-        private _other = _x;
-        private _oGrp = _other get "group";
-        private _oTask = _other getOrDefault ["task", "IDLE"];
-        private _oObj = _other getOrDefault ["objective", ""];
-        private _compat = (_rTask isEqualTo _oTask && {_rObj isEqualTo _oObj})
-            || {_rTask isEqualTo "IDLE" && {_oTask in ["DEFEND", "PATROL"]} && {_rObj in ["", _oObj]}};
-        private _d = (leader _oGrp) distance2D (leader _grp);
+        _x params ["_other", "_oGrp", "_oKey", "_oSize", "_oTask", "_oObj", "_oPos", "_oOwner"];
         if (
             _oGrp isNotEqualTo _grp
-            && {_compat}
-            && {_d < _bestDist}
-            && {!(_oGrp in _used)}
-            && {(([_other] call _fnc_size) + _size) <= AIC_SQUAD_MAX_SIZE}
-            && {[_other] call _fnc_free}
-            && {(groupOwner _oGrp) isEqualTo (groupOwner _grp)}
+            && {!(_oKey in _used)}
+            && {(_oSize + _size) <= AIC_SQUAD_MAX_SIZE}
+            && {_oOwner isEqualTo _rOwner}
+            && {
+                (_rTask isEqualTo _oTask && {_rObj isEqualTo _oObj})
+                || {_rTask isEqualTo "IDLE" && {_oTask in ["DEFEND", "PATROL"]} && {_rObj in ["", _oObj]}}
+            }
         ) then {
-            _bestDist = _d;
-            _best = _other;
+            private _d = _oPos distance2D _rPos;
+            if (_d < _bestDist) then {
+                _bestDist = _d;
+                _best = _other;
+                _bestKey = _oKey;
+            };
         };
-    } forEach _records;
+    } forEach _remnantPool;
     if (count _best == 0) then {continue};
 
     private _toGrp = _best get "group";
     _rec set ["initialSize", _size];
     [_rec, _best] call _fnc_merge;
-    _used pushBack _grp;
-    _used pushBack _toGrp;
+    _used set [_key, true];
+    _used set [_bestKey, true];
     _merges = _merges + 1;
     ["%1: remnant of group %2 (%3 units) joins group %4", [_side, groupId _grp, _size, groupId _toGrp]] call AIC_fnc_log;
-} forEach _records;
+} forEach _remnantPool;
 
 _merges

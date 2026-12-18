@@ -19,6 +19,8 @@ pub const MAX_RETRY_AFTER: Duration = Duration::from_secs(10);
 pub const RETRY_COUNT: usize = 1;
 /// Error bodies are cut to this many characters in the callback message.
 pub const MAX_ERROR_DETAIL_CHARS: usize = 300;
+/// Largest HTTP response body accepted from the API (512 KiB vs ureq's 10 MiB default).
+pub const MAX_RESPONSE_BYTES: u64 = 512 * 1024;
 
 const HTTP_TOO_MANY_REQUESTS: u16 = 429;
 const HTTP_FIRST_SERVER_ERROR: u16 = 500;
@@ -76,7 +78,12 @@ pub fn post_once(url: &str, api_key: &str, body: &str) -> Result<String, Request
     } else {
         None
     };
-    let text = match response.body_mut().read_to_string() {
+    let text = match response
+        .body_mut()
+        .with_config()
+        .limit(MAX_RESPONSE_BYTES)
+        .read_to_string()
+    {
         Ok(text) => text,
         Err(error) => {
             return Err(RequestFailure {

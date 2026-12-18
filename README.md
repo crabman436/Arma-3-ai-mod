@@ -167,10 +167,13 @@ Further keys are per-class and runtime caches that functions fill lazily
 (`"vehicleTypeClasses"`, `"turretPathsClasses"`, `"realWeaponClasses"`,
 `"turretWeaponsClasses"`, `"weaponArmamentClasses"`, `"armamentClasses"`,
 `"weaponAntiAirClasses"`, `"antiAirClasses"`, `"supplyRolesClasses"`,
-`"aaLauncherClasses"`, `"mgClasses"`, `"airfields"` / `"airfieldsRead"`,
-`"runways"`, `"staticClasses"`, `"cmds"`, `"hcIntel"`, `"hcStats"`,
-`"hcRejected"`, `"hcOwnersCache"`, `"hcKnownCache"`, `"rideCounter"`,
-`"ropeOriginCache"`, `"profile"`); `CONTRACT.md` lists their owners.
+`"aaLauncherClasses"`, `"mgClasses"`, `"classifyTypeWeights"`,
+`"groupPowerWeights"`, `"artilleryMagScores"`, `"compatMagsClasses"`,
+`"turretDefMagsClasses"`, `"garrisonLayouts"`, `"patrolCover"`, `"airfields"` /
+`"airfieldsRead"`, `"runways"`, `"staticClasses"`, `"cmds"`, `"hcIntel"`,
+`"hcStats"`, `"hcRejected"`, `"hcOwnersCache"`, `"hcKnownCache"`,
+`"rideCounter"`, `"ropeOriginCache"`, `"profile"`, plus `"advisorQuestions"`
+inside `"jev"`); `CONTRACT.md` lists their owners.
 
 Read it with the accessor functions (`AIC_fnc_getCommander`, ...) or with
 `AIC_ns getOrDefault [key, default]`. Type `AIC_ns` in the debug console to
@@ -1503,6 +1506,6 @@ it a SAD waypoint followed by a LOITER waypoint near HQ.
 Reports go out through `AIC_fnc_sideMessage`, which sends
 `[[side, "HQ"], text] remoteExec ["sideChat", side]`, so
 only players on that side see them. Debug markers are created on the server with
-`createMarker`, reused in place across cycles (`aic_dbg_<side>_<n>` with local
-setters and one final global setter), and excess markers are deleted when the
-count shrinks.
+`createMarker` under stable keys (`aic_dbg_<side>_<key>`), diffed against
+cached state so local setters and the final global `setMarkerColor` commit run
+only when new or changed, and stale markers are deleted when no longer drawn.
