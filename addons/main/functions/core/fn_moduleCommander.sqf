@@ -28,6 +28,8 @@
         Called by the module framework.
 */
 
+#include "\z\aic\addons\main\script_component.hpp"
+
 params [["_logic", objNull, [objNull]], ["_units", [], [[]]], ["_activated", true, [true]]];
 
 if (!isServer) exitWith { true };
@@ -90,24 +92,58 @@ private _objModules = (synchronizedObjects _logic) select { typeOf _x == "AIC_Mo
 private _cmd = [_side, _settings] call AIC_fnc_createCommander;
 if (count _cmd == 0) exitWith { true };
 
-// collectObjectives already reads AIC_ns "objectiveModules"; addObjective dedupes by id,
-// this guarantees synced objectives even if the commander already existed.
+// collectObjectives already reads AIC_ns "objectiveModules" (including HQ
+// consolidation for IsBase modules and "logic" references); this guarantees
+// synced objectives even if the commander already existed.
+private _defRadius = [_cmd, "objectiveRadius"] call AIC_fnc_getSetting;
+if (_defRadius <= 0) then { _defRadius = [createHashMap, "objectiveRadius"] call AIC_fnc_getSetting; };
+private _existingHq = [_cmd, AIC_BASE_ID] call AIC_fnc_getObjective;
+private _hqPos = if (count _existingHq > 0) then {
+    _existingHq getOrDefault ["pos", []]
+} else {
+    _cmd getOrDefault ["hq", []]
+};
+private _hasHq = _hqPos isEqualType [] && { count _hqPos >= 2 } && { (_hqPos select 0) isEqualType 0 } && { (_hqPos select 1) isEqualType 0 };
 {
-    private _garrison = ([_x, "Garrison", 0] call AIC_fnc_moduleAttr) max 0;
-    private _isBase = [_x, "IsBase", false] call AIC_fnc_moduleAttr;
-    private _rec = [
-        _cmd,
-        getPosATL _x,
-        [_x, "Name", "Objective"] call AIC_fnc_moduleAttr,
-        [_x, "Radius", [_cmd, "objectiveRadius"] call AIC_fnc_getSetting] call AIC_fnc_moduleAttr,
-        [_x, "Priority", 2] call AIC_fnc_moduleAttr,
-        "MODULE",
-        _isBase,
-        _garrison
-    ] call AIC_fnc_addObjective;
-    if (count _rec > 0) then {
-        if (_garrison > 0) then { _rec set ["garrison", _garrison]; };
-        if (_isBase) then { _rec set ["isBase", true]; };
+    private _mod = _x;
+    private _objectives = _cmd getOrDefault ["objectives", []];
+    if ((_objectives findIf { (_x getOrDefault ["logic", objNull]) isEqualTo _mod }) >= 0) then { continue };
+    private _name = [_mod, "Name", "Objective"] call AIC_fnc_moduleAttr;
+    private _radius = ([_mod, "Radius", _defRadius] call AIC_fnc_moduleAttr) max 0;
+    private _priority = [_mod, "Priority", 2] call AIC_fnc_moduleAttr;
+    private _garrison = ([_mod, "Garrison", 0] call AIC_fnc_moduleAttr) max 0;
+    private _isBase = [_mod, "IsBase", false] call AIC_fnc_moduleAttr;
+    private _modPos = getPosATL _mod;
+    private _effRadius = if (_radius <= 0) then { _defRadius } else { _radius };
+    if (
+        _isBase
+        && { _hasHq }
+        && { (_modPos distance2D _hqPos) <= ((_effRadius max (_defRadius min 300)) max 1) }
+    ) then {
+        private _hqObj = [_cmd, _hqPos, "HQ", _radius, _priority, "BASE", true, _garrison] call AIC_fnc_addObjective;
+        if (count _hqObj > 0) then {
+            if (count _existingHq == 0) then {
+                _hqObj set ["owner", _side];
+                _existingHq = _hqObj;
+            };
+            if (_name isNotEqualTo "") then { _hqObj set ["name", _name]; };
+        };
+    } else {
+        private _rec = [
+            _cmd,
+            _modPos,
+            _name,
+            _radius,
+            _priority,
+            "MODULE",
+            _isBase,
+            _garrison
+        ] call AIC_fnc_addObjective;
+        if (count _rec > 0) then {
+            if (_garrison > 0) then { _rec set ["garrison", _garrison]; };
+            if (_isBase) then { _rec set ["isBase", true]; };
+            _rec set ["logic", _mod];
+        };
     };
 } forEach _objModules;
 

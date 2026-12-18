@@ -128,7 +128,9 @@ private _atSpot = [];
                 // gun was destroyed or taken by someone else: release him to settle on foot
                 if ((_gun getVariable ["AIC_gunner", objNull]) isEqualTo _x) then {_gun setVariable ["AIC_gunner", nil]};
                 _x setVariable ["AIC_gunnerOf", nil];
-                _x setVariable ["AIC_garrisonStance", "MIDDLE"];
+                if ((_x getVariable ["AIC_buildingPos", []]) isEqualTo [] && {(_x getVariable ["AIC_garrisonStance", ""]) isEqualTo ""}) then {
+                    _x setVariable ["AIC_garrisonStance", "MIDDLE"];
+                };
                 [_x, "unassignVehicle"] call AIC_fnc_do;
                 [[_x], "orderGetIn", false] call AIC_fnc_do;
             };

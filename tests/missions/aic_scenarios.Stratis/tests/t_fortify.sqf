@@ -92,11 +92,11 @@ if (_sp isNotEqualTo []) then {
 
 // the next owner reuses what stands: no second set of props
 private _propsBefore = count ((allMissionObjects "All") select { (_x getVariable ["AIC_fortSide", sideUnknown]) isNotEqualTo sideUnknown && { !(_x isKindOf "StaticWeapon") } });
+private _eg = [east, (_base get "pos") getPos [20, 180], 4] call AIC_T_squad;
 private _ce = [east, [["fortifyObjectives", true]]] call AIC_T_cmd;
 private _eBase = [_ce, _base get "pos", "Airbase", _base get "radius", 1, "BASE", true, 0] call AIC_fnc_addObjective;
 _eBase set ["owner", east];
 _eBase set ["fortHeldSince", time - 1000];
-private _eg = [east, (_base get "pos") getPos [40, 180], 4] call AIC_T_squad;
 [_ce] call AIC_fnc_registerGroups;
 for "_i" from 1 to 30 do {
     _ce set ["fortifyTime", -1e6];

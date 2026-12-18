@@ -102,7 +102,8 @@ pub fn parse_retry_after(header_value: Option<&str>) -> Option<Duration> {
     if !seconds.is_finite() || seconds < 0.0 {
         return None;
     }
-    Some(Duration::from_secs_f64(seconds).min(MAX_RETRY_AFTER))
+    let capped = seconds.min(MAX_RETRY_AFTER.as_secs_f64());
+    Some(Duration::from_secs_f64(capped))
 }
 
 /// 429 and every 5xx are worth one more try; 4xx are not.
@@ -166,6 +167,24 @@ mod tests {
         assert_eq!(parse_retry_after(Some("0")), Some(Duration::ZERO));
         assert_eq!(parse_retry_after(Some("120")), Some(MAX_RETRY_AFTER));
         assert_eq!(parse_retry_after(Some("-1")), None);
+        assert_eq!(parse_retry_after(Some("NaN")), None);
+        assert_eq!(parse_retry_after(Some("Wed, 21 Oct 2015 07:28:00 GMT")), None);
+    }
+
+    #[test]
+    fn parse_retry_after_clamps_and_rejects_invalid() {
+        assert_eq!(parse_retry_after(None), None);
+        assert_eq!(parse_retry_after(Some(" 3 ")), Some(Duration::from_secs(3)));
+        assert_eq!(
+            parse_retry_after(Some("1.5")),
+            Some(Duration::from_secs_f64(1.5))
+        );
+        assert_eq!(parse_retry_after(Some("0")), Some(Duration::ZERO));
+        assert_eq!(parse_retry_after(Some("999")), Some(MAX_RETRY_AFTER));
+        assert_eq!(parse_retry_after(Some("1e30")), Some(MAX_RETRY_AFTER));
+        assert_eq!(parse_retry_after(Some("1e300")), Some(MAX_RETRY_AFTER));
+        assert_eq!(parse_retry_after(Some("-1")), None);
+        assert_eq!(parse_retry_after(Some("inf")), None);
         assert_eq!(parse_retry_after(Some("NaN")), None);
         assert_eq!(parse_retry_after(Some("Wed, 21 Oct 2015 07:28:00 GMT")), None);
     }

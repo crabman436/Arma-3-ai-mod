@@ -24,7 +24,7 @@
 
 params [["_group", grpNull, [grpNull]]];
 
-if (isNull _group) exitWith {-1};
+if (!isServer || {isNull _group}) exitWith {-1};
 
 // A new order: the record's garrison state no longer belongs to it
 private _token = (_group getVariable ["AIC_orderToken", 0]) + 1;
@@ -75,7 +75,7 @@ private _posted = [];
     private _remount = false;
     if (!isNull _dm) then {
         _x setVariable ["AIC_dismounted", nil];
-        if (alive _x && {alive _dm} && {isNull objectParent _x}) then {
+        if (alive _x && {alive _dm} && {canMove _dm} && {(fuel _dm) >= 0.02} && {isNull objectParent _x}) then {
             [_x, "assignAsCargo", _dm] call AIC_fnc_do;
             [[_x], "orderGetIn", true] call AIC_fnc_do;
             _remount = true;

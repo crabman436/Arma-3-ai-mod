@@ -105,12 +105,7 @@ private _fnc_landPlane = {
             [_grp] call AIC_fnc_clearWaypoints;
             [_grp, "setBehaviour", "AWARE"] call AIC_fnc_do;
             [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
-            _rec set ["airfield", -1];
-            _rec set ["turnaround", -1];
-            _rec set ["task", "IDLE"];
-            _rec set ["taskPos", []];
-            _rec set ["taskTime", time];
-            _rec set ["objective", ""];
+            [_rec] call AIC_fnc_setIdle;
             _changes = _changes + 1;
             ["%1: %2 (%3) released from airfield %4 turnaround (useAir disabled)", [_side, groupId _grp, typeOf _plane, _field]] call AIC_fnc_log;
         };
@@ -128,13 +123,10 @@ private _fnc_landPlane = {
             if (_alt isEqualTo []) then {
                 [_rec] call AIC_fnc_deleteHelipads;
                 [_plane, "land", "NONE"] call AIC_fnc_do;
-                _rec set ["airfield", -1];
-                _rec set ["task", "IDLE"];
-                _rec set ["taskPos", []];
-                _rec set ["taskTime", time];
                 [_grp] call AIC_fnc_clearWaypoints;
                 [_grp, "setBehaviour", "AWARE"] call AIC_fnc_do;
                 [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
+                [_rec] call AIC_fnc_setIdle;
                 ["%1: %2 (%3) airfield %4 is lost and none is held, carries on as it is", [_side, groupId _grp, typeOf _plane, _field]] call AIC_fnc_log;
             } else {
                 _alt params ["_altId", "_altPos"];
@@ -165,12 +157,7 @@ private _fnc_landPlane = {
             [_rec] call AIC_fnc_deleteHelipads;
             [_grp, "setBehaviour", "AWARE"] call AIC_fnc_do;
             [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
-            _rec set ["airfield", -1];
-            _rec set ["turnaround", -1];
-            _rec set ["task", "IDLE"];
-            _rec set ["taskPos", []];
-            _rec set ["taskTime", time];
-            _rec set ["objective", ""];
+            [_rec] call AIC_fnc_setIdle;
             _changes = _changes + 1;
             ["%1: %2 (%3) rearmed, refuelled and repaired at airfield %4", [_side, groupId _grp, typeOf _plane, _field]] call AIC_fnc_log;
         } else {
@@ -180,10 +167,7 @@ private _fnc_landPlane = {
                 [_plane, "land", "NONE"] call AIC_fnc_do;
                 [_grp, "setBehaviour", "AWARE"] call AIC_fnc_do;
                 [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
-                _rec set ["airfield", -1];
-                _rec set ["task", "IDLE"];
-                _rec set ["taskPos", []];
-                _rec set ["taskTime", time];
+                [_rec] call AIC_fnc_setIdle;
                 _rec set ["rearmGaveUp", time];
                 ["%1: %2 (%3) never made it down at airfield %4, carries on as it is", [_side, groupId _grp, typeOf _plane, _field]] call AIC_fnc_log;
             };
@@ -207,7 +191,8 @@ private _fnc_landPlane = {
     // (no ammunition counts only for a plane with weapons: an unarmed
     // transport has none to run out of, it is never sent back for it)
     private _armed = ([_plane] call AIC_fnc_vehicleArmament) > 0;
-    private _needs = (_armed && { !someAmmo _plane }) || { (fuel _plane) < AIC_PLANE_RTB_FUEL } || { (damage _plane) > 0.3 };
+    private _hasAmmo = !_armed || { [_plane] call AIC_fnc_hasCombatAmmo };
+    private _needs = !_hasAmmo || { (fuel _plane) < AIC_PLANE_RTB_FUEL } || { (damage _plane) > 0.3 };
     if (!_needs) then { continue };
 
     private _af = [_cmd, getPosATL _plane] call AIC_fnc_heldAirfield;
@@ -232,7 +217,7 @@ private _fnc_landPlane = {
 
     ["%1: %2 (%3) goes to airfield %4 to rearm (%5)", [
         _side, groupId _grp, typeOf _plane, _id,
-        [["no ammunition", "low fuel"] select (!_armed || { someAmmo _plane }), "damaged"] select ((damage _plane) > 0.3 && { !_armed || { someAmmo _plane } } && { (fuel _plane) >= AIC_PLANE_RTB_FUEL })
+        [["no ammunition", "low fuel"] select _hasAmmo, "damaged"] select ((damage _plane) > 0.3 && { _hasAmmo } && { (fuel _plane) >= AIC_PLANE_RTB_FUEL })
     ]] call AIC_fnc_log;
 } forEach _groupData;
 

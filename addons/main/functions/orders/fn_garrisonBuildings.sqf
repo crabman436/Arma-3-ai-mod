@@ -93,6 +93,17 @@ if (alive _leader && {isNull objectParent _leader} && {!isPlayer _leader}) then 
 if (_free isEqualTo []) exitWith {0};
 private _total = count _free;
 
+// release any ex-gunner whose static weapon is gone
+{
+    private _gun = _x getVariable ["AIC_gunnerOf", objNull];
+    if (!isNull _gun && {!alive _gun}) then {
+        if ((_gun getVariable ["AIC_gunner", objNull]) isEqualTo _x) then {_gun setVariable ["AIC_gunner", nil]};
+        _x setVariable ["AIC_gunnerOf", nil];
+        [_x, "unassignVehicle"] call AIC_fnc_do;
+        [[_x], "orderGetIn", false] call AIC_fnc_do;
+    };
+} forEach _free;
+
 // a change of the watch (dusk): only the extra sentries the night asks for
 // are posted, taken from the men on the perimeter first (they are outside
 // anyway), then from the buildings; the sentries and gunners already posted
@@ -105,10 +116,7 @@ if (_sentriesOnly) then {
     _posted = {alive _x && {_x getVariable ["AIC_sentry", false]}} count (units _group);
     _free = _free select {
         !(_x getVariable ["AIC_sentry", false])
-        && {
-            private _gun = _x getVariable ["AIC_gunnerOf", objNull];
-            isNull _gun || {!alive _gun}
-        }
+        && {isNull (_x getVariable ["AIC_gunnerOf", objNull])}
     };
     _free = (_free select {(_x getVariable ["AIC_garrisonStance", ""]) isNotEqualTo "UP"}) + (_free select {(_x getVariable ["AIC_garrisonStance", ""]) isEqualTo "UP"});
 };

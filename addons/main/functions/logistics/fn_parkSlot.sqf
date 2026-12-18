@@ -129,7 +129,7 @@ private _own = -1;
 private _index = if (_own >= 0) then {_own} else {_free};
 if (_index < 0) exitWith {
     // no place here: a pad of another base must not be landed on
-    if (_isHeli) then {_rec set ["parkPad", objNull]};
+    if (_isHeli && { count _rec > 0 }) then { _rec set ["parkPad", objNull]; };
     []
 };
 

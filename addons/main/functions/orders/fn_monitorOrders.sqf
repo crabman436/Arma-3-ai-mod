@@ -158,24 +158,6 @@ private _goHome = [];
 private _fallBack = [];
 private _qrfHome = [];
 
-private _fnc_setIdle = {
-    params ["_rec"];
-    [_rec getOrDefault ["group", grpNull], false] call AIC_fnc_setMarch;
-    _rec set ["task", "IDLE"];
-    _rec set ["taskPos", []];
-    _rec set ["taskTime", time];
-    _rec set ["objective", ""];
-    _rec set ["staged", false];
-    _rec set ["stagePos", []];
-    _rec set ["overwatch", false];
-    _rec set ["assaultRole", ""];
-    _rec set ["garrisonToken", -1];
-    _rec set ["garrisonDone", false];
-    _rec set ["defendPost", []];
-    _rec set ["defendPostR", 0];
-    _rec set ["vehPosts", false];
-};
-
 {
     private _rec = _y;
     if !(_rec isEqualType createHashMap) then { continue };
@@ -303,13 +285,21 @@ private _fnc_setIdle = {
             };
             if (!_atDefPost && {_type in ["MOTOR", "MECH", "ARMOR"]} && {(_rec getOrDefault ["vehPosts", false]) isEqualTo true}) then {
                 private _lv = objectParent _leader;
+                private _vp = [];
+                private _posted = false;
                 if (!isNull _lv) then {
                     private _rawVp = _lv getVariable ["AIC_vehPost", []];
-                    private _vp = if (_rawVp isEqualType [] && {count _rawVp >= 1}) then {_rawVp select 0} else {[]};
-                    if ((_lv getVariable ["AIC_vehPosted", false]) isEqualTo true
-                        || {_vp isEqualType [] && {count _vp >= 2} && {(_leaderPos distance2D _vp) < AIC_MARCH_END}}) then {
-                        _atDefPost = true;
+                    if (_rawVp isEqualType [] && {count _rawVp >= 1}) then { _vp = _rawVp select 0; };
+                    _posted = (_lv getVariable ["AIC_vehPosted", false]) isEqualTo true;
+                };
+                if !(_vp isEqualType [] && {count _vp >= 2}) then {
+                    private _post0 = _group getVariable ["AIC_vehPost0", []];
+                    if (_post0 isEqualType [] && {count _post0 >= 2} && {(_post0 select 1) isEqualTo (_group getVariable ["AIC_orderToken", 0])}) then {
+                        _vp = _post0 select 0;
                     };
+                };
+                if (_posted || {_vp isEqualType [] && {count _vp >= 2} && {(_leaderPos distance2D _vp) < AIC_MARCH_END}}) then {
+                    _atDefPost = true;
                 };
             };
         };
@@ -410,7 +400,7 @@ private _fnc_setIdle = {
         [_group] call AIC_fnc_clearWaypoints;
         [_group, "setBehaviour", "AWARE"] call AIC_fnc_do;
         [_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;
-        [_rec] call _fnc_setIdle;
+        [_rec] call AIC_fnc_setIdle;
         _changes = _changes + 1;
         if (_outcome == "engaged") then {
             private _enemy = [_leader, _leader] call AIC_fnc_nearestEnemy;
@@ -554,7 +544,7 @@ private _fnc_setIdle = {
             _rec set ["rallyObj", ""];
             _rec set ["rallyHq", false];
         };
-        [_rec] call _fnc_setIdle;
+        [_rec] call AIC_fnc_setIdle;
         _changes = _changes + 1;
         // a place just taken: the attackers hold it first (consolidation),
         // out of the planner's pool for AIC_CONSOLIDATE s (AIC_fnc_availableGroups)
@@ -653,11 +643,25 @@ private _fnc_setIdle = {
             // (a city's belt lies far from the centre, the group is not stuck there)
             private _vehPosted = _type in ["MOTOR", "MECH", "ARMOR"] && {(_rec getOrDefault ["vehPosts", false]) isEqualTo true};
             private _lv = objectParent _leader;
-            private _vp = if (_vehPosted && {!isNull _lv}) then {(_lv getVariable ["AIC_vehPost", [[]]]) select 0} else {[]};
+            private _vp = [];
+            private _lvPosted = false;
+            if (_vehPosted) then {
+                if (!isNull _lv) then {
+                    private _rawVp = _lv getVariable ["AIC_vehPost", []];
+                    if (_rawVp isEqualType [] && {count _rawVp >= 1}) then { _vp = _rawVp select 0; };
+                    _lvPosted = (_lv getVariable ["AIC_vehPosted", false]) isEqualTo true;
+                };
+                if !(_vp isEqualType [] && {count _vp >= 2}) then {
+                    private _post0 = _group getVariable ["AIC_vehPost0", []];
+                    if (_post0 isEqualType [] && {count _post0 >= 2} && {(_post0 select 1) isEqualTo (_group getVariable ["AIC_orderToken", 0])}) then {
+                        _vp = _post0 select 0;
+                    };
+                };
+            };
             switch (true) do {
-                case (_vp isNotEqualTo []): {
+                case (_vp isEqualType [] && {count _vp >= 2}): {
                     // its vehicle holds its post (settled, or still rolling up to it)
-                    (_lv getVariable ["AIC_vehPosted", false]) isEqualTo false && {(_leaderPos distance2D _vp) > 100}
+                    !_lvPosted && {!((_rec getOrDefault ["garrisonDone", false]) isEqualTo true)} && {(_leaderPos distance2D _vp) > 100}
                 };
                 case (_type == "INF" && {(_rec getOrDefault ["garrisonToken", -1]) isNotEqualTo (_group getVariable ["AIC_orderToken", 0])}): {
                     private _to = [_taskPos, _defPost] select (_defPost isNotEqualTo []);
@@ -769,6 +773,17 @@ private _fnc_setIdle = {
     } forEach _vehicles;
     if (_dismounted isEqualTo []) then { continue };
     _rec set ["ownVehicles", (_rec getOrDefault ["ownVehicles", []]) - _dismounted];
+    {
+        private _abVeh = _x;
+        if ((_abVeh getVariable ["AIC_vehPost", []]) isNotEqualTo [] || {_abVeh getVariable ["AIC_vehHeld", false]} || {_abVeh getVariable ["AIC_vehSlow", false]}) then {
+            [_abVeh, _group, true] call AIC_fnc_releaseVehicle;
+        };
+    } forEach _dismounted;
+    {
+        if ((_x getVariable ["AIC_dismounted", objNull]) in _dismounted) then {
+            _x setVariable ["AIC_dismounted", nil];
+        };
+    } forEach (units _group);
     private _leaderOut = _leaderIn && {((objectParent (leader _group)) in _dismounted) || {isNull objectParent (leader _group)}};
     ["%1: group %2 abandons %3 immobilised vehicle(s) on %4%5", [
         _side, groupId _group, count _dismounted, _rec getOrDefault ["task", ""],
@@ -776,7 +791,7 @@ private _fnc_setIdle = {
     ]] call AIC_fnc_log;
     if (_leaderOut) then {
         [_group] call AIC_fnc_clearWaypoints;
-        [_rec] call _fnc_setIdle;
+        [_rec] call AIC_fnc_setIdle;
     } else {
         if (!_leaderIn) then {
             [_cmd, _group, _rec getOrDefault ["task", "IDLE"], +(_rec getOrDefault ["taskPos", []]), _rec getOrDefault ["objective", ""], true] call AIC_fnc_issueOrder;
@@ -798,7 +813,7 @@ private _fnc_setIdle = {
     [_group] call AIC_fnc_clearWaypoints;
     [_group, "setBehaviour", "AWARE"] call AIC_fnc_do;
     [_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;
-    [_rec] call _fnc_setIdle;
+    [_rec] call AIC_fnc_setIdle;
     _rec set ["lastPos", getPosATL (leader _group)];
     _rec set ["lastMoveTime", time];
     _rec set ["stuckCount", 0];

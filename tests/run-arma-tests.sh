@@ -130,7 +130,7 @@ CFG
     START=$(date +%s)
     while :; do
         R="$(rpt || true)"
-        if [ -n "$R" ] && grep -q "AIC_TEST|DONE" "$R"; then break; fi
+        if [ -n "$R" ] && grep -aq "AIC_TEST|DONE" "$R"; then break; fi
         if ! kill -0 "$PID" 2>/dev/null; then echo "server exited early" >&2; break; fi
         if [ $(( $(date +%s) - START )) -gt "$TIMEOUT" ]; then echo "timed out" >&2; break; fi
         sleep 5
@@ -155,20 +155,30 @@ CFG
     fi
     echo "== script errors"
     RPTS=("$R")
-    for i in $(seq 1 "$HC"); do
-        H="$(ls -t "$PROFILE-hc$i"/*.rpt 2>/dev/null | head -1 || true)"
-        if [ -n "$H" ]; then cp "$H" "$STAGE/last-$MISSION-hc$i.rpt"; RPTS+=("$H"); else echo "headless client $i wrote no RPT"; fi
-    done
+    if [ "$HC" -gt 0 ]; then
+        for i in $(seq 1 "$HC"); do
+            H="$(ls -t "$PROFILE-hc$i"/*.rpt 2>/dev/null | head -1 || true)"
+            if [ -n "$H" ]; then
+                cp "$H" "$STAGE/last-$MISSION-hc$i.rpt"
+                RPTS+=("$H")
+            else
+                echo "headless client $i wrote no RPT" >&2
+                if [ "$STATUS" -eq 0 ]; then STATUS=1; fi
+            fi
+        done
+    fi
     ERR=$(for F in "${RPTS[@]}"; do grep -a -n -A6 "Error in expression\|Error position\|Error Undefined\|Error Generic\|Error Type\|Error Missing\|Error Zero divisor\|Error Invalid number\|Error Foreign\|Warning Message:\|Preprocessor failed" "$F" | sed "s|^|$(basename "$F"): |" || true; done)
-    if [ -n "$ERR" ]; then printf '%s\n' "$ERR" | head -120 || true; STATUS=1; else echo "none"; fi
+    if [ -n "$ERR" ]; then printf '%s\n' "$ERR" | head -120 || true; if [ "$STATUS" -eq 0 ]; then STATUS=1; fi; else echo "none"; fi
     FAILS=$(grep -ac "AIC_TEST|.*|FAIL|" "$R" || true)
     DONE=$(grep -ac "AIC_TEST|DONE" "$R" || true)
     RUNS=$(grep -ac "AIC_TEST|RUN|" "$R" || true)
     TOTAL_RUNS=$((TOTAL_RUNS + RUNS))
-    if [ "$DONE" -lt 1 ] || [ "$FAILS" -gt 0 ]; then STATUS=1; fi
+    if [ "$DONE" -lt 1 ] || [ "$FAILS" -gt 0 ]; then
+        if [ "$STATUS" -eq 0 ]; then STATUS=1; fi
+    fi
 done
 if [ -n "${ONLY:-}" ] && [ "$TOTAL_RUNS" -lt 1 ]; then
     echo "ONLY=${ONLY} matched 0 tests across missions ($MISSIONS)" >&2
-    STATUS=1
+    if [ "$STATUS" -eq 0 ]; then STATUS=1; fi
 fi
 exit $STATUS

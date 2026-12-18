@@ -35,6 +35,7 @@ private _servedTakeoff = [_c] call AIC_fnc_supplyCycle;
 // 3) grounded eligible helicopter receives service
 _heli setPosATL _hPos;
 _heli setVelocity [0, 0, 0];
+sleep 0.5;
 _tRec set ["task", "IDLE"];
 _tRec set ["taskPos", []];
 _tRec set ["supplyTarget", objNull];

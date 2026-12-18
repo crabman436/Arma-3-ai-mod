@@ -269,41 +269,49 @@ _cmd set ["fortifyCount", _count]; // (standing objects, for the debug log / mis
                     && { (crew _v) isEqualTo [] || { (side (group (effectiveCommander _v))) isEqualTo _side } }) then {
                     if ("FUEL" in _has && { (fuel _v) < 1 }) then { [_v, "setFuel", (((fuel _v) + 0.25) min 1)] call AIC_fnc_do; };
                     if ("REPAIR" in _has && { (damage _v) > 0 }) then { _v setDamage (((damage _v) - 0.25) max 0); };
-                    if ("AMMO" in _has && { ([_v, false] call AIC_fnc_vehicleWeapons) isNotEqualTo [] }) then {
-                        private _vCfg = configOf _v;
-                        private _magCfg = configFile >> "CfgMagazines";
-                        private _armedTurrets = (AIC_ns getOrDefault ["turretWeaponsClasses", createHashMap]) getOrDefault [typeOf _v, []];
-                        private _armedPaths = _armedTurrets apply { _x select 0 };
-                        private _mags = (magazinesAllTurrets _v) select {
-                            private _m = toLowerANSI (_x select 0);
-                            (_x select 1) in _armedPaths && { (["smoke", "flare", "chaff", "laserbatteries"] findIf { (_m find _x) >= 0 }) < 0 }
+                    if ("AMMO" in _has) then {
+                        private _armedTurrets = [_v, false, true] call AIC_fnc_vehicleWeapons;
+                        if (_armedTurrets isNotEqualTo []) then {
+                            private _vCfg = configOf _v;
+                            private _magCfg = configFile >> "CfgMagazines";
+                            private _armedPaths = _armedTurrets apply { _x select 0 };
+                            private _mags = (magazinesAllTurrets _v) select {
+                                private _p = _x select 1;
+                                if (_p isEqualTo []) then { _p = [-1]; };
+                                private _m = toLowerANSI (_x select 0);
+                                _p in _armedPaths && { (["smoke", "flare", "chaff", "laserbatteries"] findIf { (_m find _x) >= 0 }) < 0 }
+                            };
+                            private _needAmmo = !([_v] call AIC_fnc_hasCombatAmmo) || { _mags isEqualTo [] } || {
+                                (_mags findIf {
+                                    private _cap = getNumber (_magCfg >> (_x select 0) >> "count");
+                                    _cap > 0 && { (_x select 2) < _cap }
+                                }) >= 0
+                            } || {
+                                (_armedTurrets findIf {
+                                    private _path = _x select 0;
+                                    private _tCfg = if (_path isEqualTo [-1]) then { _vCfg } else {
+                                        private _c = _vCfg;
+                                        {
+                                            private _sub = ("true" configClasses (_c >> "Turrets")) param [_x, configNull];
+                                            if (isNull _sub) exitWith { _c = configNull; };
+                                            _c = _sub;
+                                        } forEach _path;
+                                        _c
+                                    };
+                                    private _defMags = (getArray (_tCfg >> "magazines")) select {
+                                        private _m = toLowerANSI _x;
+                                        (["smoke", "flare", "chaff", "laserbatteries"] findIf { (_m find _x) >= 0 }) < 0
+                                    };
+                                    private _tm = _mags select {
+                                        private _p = _x select 1;
+                                        if (_p isEqualTo []) then { _p = [-1]; };
+                                        _p isEqualTo _path
+                                    };
+                                    _defMags isNotEqualTo [] && { _tm isEqualTo [] || { (count _tm) < (count _defMags) } }
+                                }) >= 0
+                            };
+                            if (_needAmmo) then { [_v, "setVehicleAmmo", 1] call AIC_fnc_do; };
                         };
-                        private _needAmmo = !someAmmo _v || { _mags isEqualTo [] } || {
-                            (_mags findIf {
-                                private _cap = getNumber (_magCfg >> (_x select 0) >> "count");
-                                _cap > 0 && { (_x select 2) < _cap }
-                            }) >= 0
-                        } || {
-                            (_armedTurrets findIf {
-                                private _path = _x select 0;
-                                private _tCfg = if (_path isEqualTo [-1]) then { _vCfg } else {
-                                    private _c = _vCfg;
-                                    {
-                                        private _sub = ("true" configClasses (_c >> "Turrets")) param [_x, configNull];
-                                        if (isNull _sub) exitWith { _c = configNull; };
-                                        _c = _sub;
-                                    } forEach _path;
-                                    _c
-                                };
-                                private _defMags = (getArray (_tCfg >> "magazines")) select {
-                                    private _m = toLowerANSI _x;
-                                    (["smoke", "flare", "chaff", "laserbatteries"] findIf { (_m find _x) >= 0 }) < 0
-                                };
-                                private _tm = _mags select { (_x select 1) isEqualTo _path };
-                                _defMags isNotEqualTo [] && { _tm isEqualTo [] || { (count _tm) < (count _defMags) } }
-                            }) >= 0
-                        };
-                        if (_needAmmo) then { [_v, "setVehicleAmmo", 1] call AIC_fnc_do; };
                     };
                 };
             } forEach (_sp nearEntities [["LandVehicle", "Air"], AIC_FORT_SERVICE_RADIUS]);
