@@ -107,13 +107,27 @@ private _hasHq = _hqPos isEqualType [] && { count _hqPos >= 2 } && { (_hqPos sel
 {
     private _mod = _x;
     private _objectives = _cmd getOrDefault ["objectives", []];
-    if ((_objectives findIf {
+    private _foundIdx = _objectives findIf {
         if !(_x isEqualType createHashMap) then { false } else {
             private _l = _x getOrDefault ["logic", objNull];
             private _ls = _x getOrDefault ["logics", []];
             (_l isEqualType objNull && { _l isEqualTo _mod }) || { _ls isEqualType [] && { _mod in _ls } }
         }
-    }) >= 0) then { continue };
+    };
+    if (_foundIdx >= 0) then {
+        private _foundObj = _objectives select _foundIdx;
+        private _rawLogics = _foundObj getOrDefault ["logics", []];
+        private _rawIsArr = _rawLogics isEqualType [];
+        private _logics = if (_rawIsArr) then { _rawLogics select { _x isEqualType objNull && { !isNull _x } } } else { [] };
+        if (!_rawIsArr || { count _logics < count _rawLogics }) then {
+            private _foundLogic = _foundObj getOrDefault ["logic", objNull];
+            if (_logics isEqualTo [] && { _foundLogic isEqualType objNull } && { _foundLogic isEqualTo _mod }) then {
+                _logics = [_mod];
+            };
+            _foundObj set ["logics", _logics];
+        };
+        continue;
+    };
     private _name = [_mod, "Name", "Objective"] call AIC_fnc_moduleAttr;
     private _radius = ([_mod, "Radius", _defRadius] call AIC_fnc_moduleAttr) max 0;
     private _priority = [_mod, "Priority", 2] call AIC_fnc_moduleAttr;

@@ -66,6 +66,7 @@ class CfgFunctions
             class allocateForces {};
             class assaultFor {};
             class assaultCycle {};
+            class checkAttackFeasibility {};
         };
 
         class orders
@@ -123,6 +124,8 @@ class CfgFunctions
             class rearmCycle {};
             class artilleryMagScore {};
             class timeToNight {};
+            class artyGuns {};
+            class landAtAirfield {};
         };
 
         class logistics

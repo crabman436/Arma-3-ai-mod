@@ -205,7 +205,19 @@ Missions slow down as garbage builds up, so:
 - No one-liners that trade readability for nothing.
 - No `0 = ` prefixes; they haven't been needed since Arma 3 v2.04.
 
-## 10. Before you commit
+## 10. Engine & AI Gotchas (BI Wiki)
+
+Verified Arma 3 engine behaviors that affect AI Commander code:
+
+- **`enableDynamicSimulation` (2.20):** calling `_vehicle enableDynamicSimulation true` on a vehicle that **already has a crew** does not enable dynamic simulation for the vehicle itself; enable it on the empty vehicle before placing crew. Calling `_group enableDynamicSimulation true` freezes the crew group.
+- **`ammoOnPylon` & `turretLocal`:** Arma 3 has **no** `getAmmoOnPylon` command; use `_veh ammoOnPylon (_i + 1)` (1-based index or pylon name; returns `Number` or `false` on failure, and skip empty `""` slots). `setVehicleAmmo` and `setVehicleAmmoDef` refill **only local turrets** (`turretLocal`), so split driver/gunner locality leaves remote turrets unrearmed unless routed to the turret owner.
+- **`landAt` (2.18 vs 2.20):** keep `"Land_HelipadEmpty_F"` for 2.18+ compatibility. The Syntax 4 getter (`landAt _veh`), `PositionWorld`, `waitTime`, and `putOnSurface` require 2.20+ (and VTOL `waitTime` is unsupported even on 2.20).
+- **`findEmptyPosition` & `isFlatEmpty`:** keep `findEmptyPosition` radii `<= 50 m` (larger searches can stall the game; use `isFlatEmpty` for wider searches, or `findEmptyPositionReady` to preload). Because `isFlatEmpty` tests object bounding spheres (powerline towers/wires falsely reject open ground), try `findEmptyPosition` first and pass `[-1, -1, maxGrad, gradRad, 0, false, objNull]` (`mode` must stay `-1`) for a gradient-only land check. `isFlatEmpty` takes `PositionAGL` input and returns `PositionASL`, so test `isNotEqualTo []` rather than overwriting an AGL position.
+- **`targetKnowledge` `ignoreTarget` (2.18+):** `targetKnowledge` returns an 8th element (`index 7`, `BOOL`) indicating `ignoreTarget`. Use `_tk param [7, false, [false]]` defensively (note `nearTargets` already excludes ignored targets).
+- **`doSuppressiveFire`:** fires a random burst count that cannot be cancelled mid-burst (so aborting fire near advancing friendlies incurs an engine delay). Passing an array of same-group units runs in one command, and passing `PositionASL` avoids `getPosWorld` mismatch on non-target objects.
+- **`setGroupOwner`:** rapid back-to-back transfers can strip AI loadouts and dismount leaders of stationary vehicles, and locality-local commands (`forceSpeed`, `disableAI`, `limitSpeed`) do not survive transfer. Space/throttle transfers and clear order/path state (`setMarch`, `garrisonPath`) before transferring.
+
+## 11. Before you commit
 
 - [ ] The game runs with `-showScriptErrors` and no errors appear; the RPT is clean.
 - [ ] Every new function has a file **and** a `CfgFunctions` entry.

@@ -409,6 +409,7 @@ mod tests {
             "{\"a\":1}{\"b\":2}",
             "{\"a\":\"unterminated}",
             "{\"a\":\"\\uD800\"}",
+            "{\"a\":\"\\uDC00\"}",
         ] {
             let (output, code) = extension.call(
                 "ask",

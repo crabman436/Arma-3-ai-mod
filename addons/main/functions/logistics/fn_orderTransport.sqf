@@ -230,13 +230,17 @@ private _fnc_lzPos = {
     if (_p isEqualTo []) then { _q = 1; _p = [_r, 12, 0.25] call _fnc_try; };
     if (_p isEqualTo []) then { _q = 2; _p = [_r * 2.5, 15, 0.2] call _fnc_try; };
     if (_p isEqualTo []) then {
-        private _e = _c findEmptyPosition [0, _r, typeOf _veh];
+        // BI Wiki warns findEmptyPosition maxDistance > 50 m can stall the game
+        private _e = _c findEmptyPosition [0, _r min 50, typeOf _veh];
         _q = 3;
         _p = if (_e isEqualType [] && { count _e >= 2 }) then { [_e select 0, _e select 1, 0] } else { _q = 4; _c };
     };
     // flat enough to set down on (a helicopter lands beside its pad, and a
     // slope under the skids damages it): the spot itself, else the nearest
-    // flat point on a ring of 40 then 80 m around it, else the spot as found
+    // flat point on a ring of 40 then 80 m around it, else (if _p itself is
+    // wet or too steep) a gradient-only isFlatEmpty pass paired with a short
+    // findEmptyPosition so powerline bounding spheres do not reject clear
+    // ground (isFlatEmpty returns ASL, so only test isNotEqualTo [])
     if (_p isNotEqualTo [] && { (_p isFlatEmpty [10, -1, 0.3, 10, 0, false]) isEqualTo [] }) then {
         private _flat = [];
         {
@@ -248,6 +252,26 @@ private _fnc_lzPos = {
             } forEach [0, 45, 90, 135, 180, 225, 270, 315];
             if (_flat isNotEqualTo []) exitWith {};
         } forEach [40, 80];
+        if (_flat isEqualTo [] && { surfaceIsWater _p || { (_p isFlatEmpty [-1, -1, 0.3, 10, 0, false, objNull]) isEqualTo [] } }) then {
+            {
+                private _d = _x;
+                {
+                    private _f = _p getPos [_d, _x];
+                    _f = [_f select 0, _f select 1, 0];
+                    if (!surfaceIsWater _f && { (_f isFlatEmpty [-1, -1, 0.3, 10, 0, false, objNull]) isNotEqualTo [] }) then {
+                        private _e = _f findEmptyPosition [0, 10, typeOf _veh];
+                        if (_e isEqualType [] && { count _e >= 2 }) then {
+                            private _cand = [_e select 0, _e select 1, 0];
+                            if (!surfaceIsWater _cand && { (_cand isFlatEmpty [-1, -1, 0.3, 10, 0, false, objNull]) isNotEqualTo [] }) then {
+                                _flat = _cand;
+                            };
+                        };
+                    };
+                    if (_flat isNotEqualTo []) exitWith {};
+                } forEach [0, 45, 90, 135, 180, 225, 270, 315];
+                if (_flat isNotEqualTo []) exitWith {};
+            } forEach [40, 80];
+        };
         if (_flat isNotEqualTo []) then { _p = _flat; };
     };
     [_p, _q]

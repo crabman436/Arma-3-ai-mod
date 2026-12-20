@@ -2,6 +2,22 @@
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "F09";
+
+// AIC_fnc_isCombatMag direct checks (run even if the CAS plane class is absent)
+[_id, !([""] call AIC_fnc_isCombatMag)
+    && { !(["SmokeShell"] call AIC_fnc_isCombatMag) }
+    && { !(["CMFlare_Chaff_Magazine"] call AIC_fnc_isCombatMag) },
+    "isCombatMag rejects empty, SmokeShell, and CMFlare_Chaff_Magazine"] call AIC_T_check;
+private _combatMagCandidates = ["30Rnd_65x39_caseless_mag", "30Rnd_556x45_Stanag", "HandGrenade"];
+private _liveMagIdx = _combatMagCandidates findIf { isClass (configFile >> "CfgMagazines" >> _x) };
+if (_liveMagIdx >= 0) then {
+    private _liveMag = _combatMagCandidates select _liveMagIdx;
+    [_id, [_liveMag] call AIC_fnc_isCombatMag,
+        format ["isCombatMag accepts vanilla combat magazine '%1'", _liveMag]] call AIC_T_check;
+} else {
+    [_id, "no vanilla combat magazine candidate found in CfgMagazines"] call AIC_T_skip;
+};
+
 private _cls = ["B_Plane_CAS_01_dynamicLoadout_F", "B_Plane_CAS_01_F"] select !(isClass (configFile >> "CfgVehicles" >> "B_Plane_CAS_01_dynamicLoadout_F"));
 if !(isClass (configFile >> "CfgVehicles" >> _cls)) exitWith { [_id, format ["no %1 class", _cls]] call AIC_T_skip; };
 

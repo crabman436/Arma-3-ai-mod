@@ -517,15 +517,19 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
             private _h = [_veh] call AIC_fnc_ropeHeights;
             private _ok = _h select { (_x select 3) && { (_x select 1) >= AIC_ROPE_MIN } && { (_x select 1) <= AIC_ROPE_MAX } };
             if (_ok isNotEqualTo []) then {
-                _roping = true;
-                _ropeRec = _cRec;
-                ["%1: %2 hovers %3 m up, group %4 fast-ropes down", [_side, groupId _tGroup, round ((_ok select 0) select 1), groupId _cGroup]] call AIC_fnc_log;
                 private _toRope = _units select { (objectParent _x) isEqualTo _veh };
                 { _toRope pushBackUnique _x; } forEach _stragglers;
-                private _ropeScript = [_toRope, _veh, _ropeRec, _useAce] call AIC_fnc_fastRope;
-                if (!isNull _ropeScript && { (_tRec getOrDefault ["rideId", -2]) isEqualTo _rideId }) then {
-                    _tRec set ["ropeBusy", true];
-                    _tRec set ["ropeTime", time];
+                private _ropeScript = [_toRope, _veh, _cRec, _useAce] call AIC_fnc_fastRope;
+                if (!isNull _ropeScript) then {
+                    _roping = true;
+                    _ropeRec = _cRec;
+                    ["%1: %2 hovers %3 m up, group %4 fast-ropes down", [_side, groupId _tGroup, round ((_ok select 0) select 1), groupId _cGroup]] call AIC_fnc_log;
+                    if ((_tRec getOrDefault ["rideId", -2]) isEqualTo _rideId) then {
+                        _tRec set ["ropeBusy", true];
+                        _tRec set ["ropeTime", time];
+                    };
+                } else {
+                    _roping = false;
                 };
                 continue;
             };

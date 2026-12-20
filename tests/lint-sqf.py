@@ -16,11 +16,13 @@ Checks:
  11. Every string-literal target in `remoteExec` / `remoteExecCall` in `addons/` exists in `CfgRemoteExec`, and no `CfgRemoteExec` entry is unused.
  12. Every `#include` in `addons/main/functions/**/*.sqf` uses `\\z\\aic\\addons\\main\\`.
  13. `AIC_fnc_do` `"batch"` literal op arrays contain valid non-`"batch"` commands with arguments for binary ops.
- 14. `CfgVehicles.hpp` (`AIC_ModuleCommander`) attributes match `fn_moduleCommander.sqf` 1:1 with matching defaults vs `fn_defaultSettings.sqf`.
+ 14. `CfgVehicles.hpp` (`AIC_ModuleCommander`, `AIC_ModuleObjective`) attributes match `fn_moduleCommander.sqf` / `fn_moduleObjective.sqf` 1:1 with matching defaults (and vs `fn_defaultSettings.sqf` for commander settings).
  15. `script_component.hpp` hygiene (no duplicate/unused `AIC_*` macros, no `#define AIC_*` outside it).
  16. `AIC_ns` literal keys are documented in `CONTRACT.md`, and versions match across `.hemtt/project.toml`, `fn_preInit.sqf`, and `extension/aic_jev/Cargo.toml`.
  17. `jev/` clock hygiene (no bare `time` mixed with `diag_tickTime`-stamped keys).
  18. `bash -n tests/run-arma-tests.sh` syntax check.
+ 19. No nonexistent `getAmmoOnPylon` command typo in SQF code (use `ammoOnPylon`).
+ 20. Flag literal `findEmptyPosition` radii > 50 m (error in `addons/`, warning in `tests/`).
 """
 
 from __future__ import annotations
@@ -855,15 +857,17 @@ def _normalize_literal(raw: str) -> tuple[str, object] | None:
         return ("str", s)
 
 
-def check_module_attributes(repo: pathlib.Path, default_settings: dict[str, str]) -> list[str]:
-    errors: list[str] = []
-    veh_path = repo / "addons" / "main" / "CfgVehicles.hpp"
-    mod_path = repo / "addons" / "main" / "functions" / "core" / "fn_moduleCommander.sqf"
-    veh_text = veh_path.read_text(encoding="utf-8", errors="replace")
-    veh_co, veh_nc, lex_errs = lex_sqf(veh_text, str(veh_path.relative_to(repo)))
-    errors.extend(lex_errs)
+def _normalize_cfg_default(raw: str) -> tuple[str, object] | None:
+    s = raw.strip()
+    if len(s) >= 2 and s[0] == '"' and s[-1] == '"':
+        s = s[1:-1].replace('""', '"')
+    return _normalize_literal(s)
 
-    # Parse class AIC_ModuleCommander -> class Attributes -> child classes
+
+def _parse_module_cfg_attrs(
+    veh_co: str, veh_nc: str, module_class: str
+) -> tuple[dict[str, str], list[str]]:
+    errors: list[str] = []
     cfg_attrs: dict[str, str] = {}
     class_stack: list[str | None] = []
     pending_class: str | None = None
@@ -874,7 +878,7 @@ def check_module_attributes(repo: pathlib.Path, default_settings: dict[str, str]
             if (
                 len(class_stack) == 3
                 and class_stack[0] == "CfgVehicles"
-                and class_stack[1] == "AIC_ModuleCommander"
+                and class_stack[1] == module_class
                 and class_stack[2] == "Attributes"
                 and pending_class is not None
                 and pending_class != "ModuleDescription"
@@ -900,16 +904,14 @@ def check_module_attributes(repo: pathlib.Path, default_settings: dict[str, str]
         if dm:
             cfg_attrs[attr_name] = dm.group(1).strip()
         else:
-            errors.append(f"CfgVehicles.hpp: AIC_ModuleCommander attribute `{attr_name}` missing defaultValue")
+            errors.append(f"CfgVehicles.hpp: {module_class} attribute `{attr_name}` missing defaultValue")
 
     if not cfg_attrs:
-        errors.append("CfgVehicles.hpp: failed to parse any AIC_ModuleCommander attributes")
-        return errors
+        errors.append(f"CfgVehicles.hpp: failed to parse any {module_class} attributes")
+    return cfg_attrs, errors
 
-    mod_text = mod_path.read_text(encoding="utf-8", errors="replace")
-    mod_co, mod_nc, mod_lex_errs = lex_sqf(mod_text, str(mod_path.relative_to(repo)))
-    errors.extend(mod_lex_errs)
 
+def _parse_module_sqf_attrs(mod_co: str, mod_nc: str) -> dict[str, str]:
     mod_attrs: dict[str, str] = {}
     for m in re.finditer(r"\]\s*call\s+AIC_fnc_moduleAttr\b", mod_co):
         open_idx = find_matching_open(mod_co, m.start(), "[", "]")
@@ -920,58 +922,107 @@ def check_module_attributes(repo: pathlib.Path, default_settings: dict[str, str]
             attr_name = parse_sqf_string_literal(elems[1])
             if attr_name is not None:
                 mod_attrs[attr_name] = elems[2].strip()
+    return mod_attrs
 
-    for missing in sorted(set(cfg_attrs) - set(mod_attrs)):
-        errors.append(f"CfgVehicles.hpp: AIC_ModuleCommander attribute `{missing}` is not read by fn_moduleCommander.sqf")
-    for extra in sorted(set(mod_attrs) - set(cfg_attrs)):
-        errors.append(f"fn_moduleCommander.sqf: reads attribute `{extra}` missing from CfgVehicles.hpp AIC_ModuleCommander")
 
-    # Default parity: CfgVehicles.hpp vs fn_moduleCommander.sqf fallback vs fn_defaultSettings.sqf
-    sm = re.search(r"\bprivate\s+_settings\s*=\s*createHashMapFromArray\s*\[", mod_co)
-    if sm:
-        close_idx = find_matching_close(mod_co, sm.end() - 1, "[", "]")
-        if close_idx is not None:
-            for item in split_top_level_sqf(mod_nc[sm.end() : close_idx], ","):
-                inner = item.strip()
-                if not (inner.startswith("[") and inner.endswith("]")):
-                    continue
-                pair = split_top_level_sqf(inner[1:-1], ",")
-                if len(pair) < 2:
-                    continue
-                setting_key = parse_sqf_string_literal(pair[0])
-                if setting_key is None:
-                    continue
-                am = re.search(r"\]\s*call\s+AIC_fnc_moduleAttr\b", pair[1])
-                if not am:
-                    continue
-                a_open = find_matching_open(pair[1], am.start(), "[", "]")
-                if a_open is None:
-                    continue
-                ae = split_top_level_sqf(pair[1][a_open + 1 : am.start()], ",")
-                if len(ae) < 3:
-                    continue
-                attr_name = parse_sqf_string_literal(ae[1])
-                if attr_name is None or attr_name not in cfg_attrs:
-                    continue
-                cfg_norm = _normalize_literal(cfg_attrs[attr_name])
-                mod_norm = _normalize_literal(ae[2])
-                if cfg_norm != mod_norm:
-                    errors.append(
-                        f"fn_moduleCommander.sqf: default for `{attr_name}` ({ae[2].strip()}) "
-                        f"does not match CfgVehicles.hpp ({cfg_attrs[attr_name]})"
-                    )
-                if setting_key not in default_settings:
-                    errors.append(
-                        f"fn_moduleCommander.sqf: setting `{setting_key}` (attr `{attr_name}`) missing from fn_defaultSettings.sqf"
-                    )
-                else:
-                    def_norm = _normalize_literal(default_settings[setting_key])
-                    if cfg_norm != def_norm:
+def check_module_attributes(repo: pathlib.Path, default_settings: dict[str, str]) -> list[str]:
+    errors: list[str] = []
+    veh_path = repo / "addons" / "main" / "CfgVehicles.hpp"
+    mod_path = repo / "addons" / "main" / "functions" / "core" / "fn_moduleCommander.sqf"
+    obj_path = repo / "addons" / "main" / "functions" / "core" / "fn_moduleObjective.sqf"
+    veh_text = veh_path.read_text(encoding="utf-8", errors="replace")
+    veh_co, veh_nc, lex_errs = lex_sqf(veh_text, str(veh_path.relative_to(repo)))
+    errors.extend(lex_errs)
+
+    cfg_attrs, cfg_errs = _parse_module_cfg_attrs(veh_co, veh_nc, "AIC_ModuleCommander")
+    errors.extend(cfg_errs)
+    if cfg_attrs:
+        mod_text = mod_path.read_text(encoding="utf-8", errors="replace")
+        mod_co, mod_nc, mod_lex_errs = lex_sqf(mod_text, str(mod_path.relative_to(repo)))
+        errors.extend(mod_lex_errs)
+
+        mod_attrs = _parse_module_sqf_attrs(mod_co, mod_nc)
+        for missing in sorted(set(cfg_attrs) - set(mod_attrs)):
+            errors.append(
+                f"CfgVehicles.hpp: AIC_ModuleCommander attribute `{missing}` is not read by fn_moduleCommander.sqf"
+            )
+        for extra in sorted(set(mod_attrs) - set(cfg_attrs)):
+            errors.append(
+                f"fn_moduleCommander.sqf: reads attribute `{extra}` missing from CfgVehicles.hpp AIC_ModuleCommander"
+            )
+
+        # Default parity: CfgVehicles.hpp vs fn_moduleCommander.sqf fallback vs fn_defaultSettings.sqf
+        sm = re.search(r"\bprivate\s+_settings\s*=\s*createHashMapFromArray\s*\[", mod_co)
+        if sm:
+            close_idx = find_matching_close(mod_co, sm.end() - 1, "[", "]")
+            if close_idx is not None:
+                for item in split_top_level_sqf(mod_nc[sm.end() : close_idx], ","):
+                    inner = item.strip()
+                    if not (inner.startswith("[") and inner.endswith("]")):
+                        continue
+                    pair = split_top_level_sqf(inner[1:-1], ",")
+                    if len(pair) < 2:
+                        continue
+                    setting_key = parse_sqf_string_literal(pair[0])
+                    if setting_key is None:
+                        continue
+                    am = re.search(r"\]\s*call\s+AIC_fnc_moduleAttr\b", pair[1])
+                    if not am:
+                        continue
+                    a_open = find_matching_open(pair[1], am.start(), "[", "]")
+                    if a_open is None:
+                        continue
+                    ae = split_top_level_sqf(pair[1][a_open + 1 : am.start()], ",")
+                    if len(ae) < 3:
+                        continue
+                    attr_name = parse_sqf_string_literal(ae[1])
+                    if attr_name is None or attr_name not in cfg_attrs:
+                        continue
+                    cfg_norm = _normalize_cfg_default(cfg_attrs[attr_name])
+                    mod_norm = _normalize_literal(ae[2])
+                    if cfg_norm != mod_norm:
                         errors.append(
-                            f"CfgVehicles.hpp: default for `{attr_name}` ({cfg_attrs[attr_name]}) "
-                            f"does not match fn_defaultSettings.sqf `{setting_key}` ({default_settings[setting_key]})"
+                            f"fn_moduleCommander.sqf: default for `{attr_name}` ({ae[2].strip()}) "
+                            f"does not match CfgVehicles.hpp ({cfg_attrs[attr_name]})"
                         )
+                    if setting_key not in default_settings:
+                        errors.append(
+                            f"fn_moduleCommander.sqf: setting `{setting_key}` (attr `{attr_name}`) missing from fn_defaultSettings.sqf"
+                        )
+                    else:
+                        def_norm = _normalize_literal(default_settings[setting_key])
+                        if cfg_norm != def_norm:
+                            errors.append(
+                                f"CfgVehicles.hpp: default for `{attr_name}` ({cfg_attrs[attr_name]}) "
+                                f"does not match fn_defaultSettings.sqf `{setting_key}` ({default_settings[setting_key]})"
+                            )
+
+    obj_cfg_attrs, obj_cfg_errs = _parse_module_cfg_attrs(veh_co, veh_nc, "AIC_ModuleObjective")
+    errors.extend(obj_cfg_errs)
+    if obj_cfg_attrs:
+        obj_text = obj_path.read_text(encoding="utf-8", errors="replace")
+        obj_co, obj_nc, obj_lex_errs = lex_sqf(obj_text, str(obj_path.relative_to(repo)))
+        errors.extend(obj_lex_errs)
+
+        obj_mod_attrs = _parse_module_sqf_attrs(obj_co, obj_nc)
+        for missing in sorted(set(obj_cfg_attrs) - set(obj_mod_attrs)):
+            errors.append(
+                f"CfgVehicles.hpp: AIC_ModuleObjective attribute `{missing}` is not read by fn_moduleObjective.sqf"
+            )
+        for extra in sorted(set(obj_mod_attrs) - set(obj_cfg_attrs)):
+            errors.append(
+                f"fn_moduleObjective.sqf: reads attribute `{extra}` missing from CfgVehicles.hpp AIC_ModuleObjective"
+            )
+        for attr_name in sorted(set(obj_cfg_attrs) & set(obj_mod_attrs)):
+            cfg_norm = _normalize_cfg_default(obj_cfg_attrs[attr_name])
+            mod_norm = _normalize_literal(obj_mod_attrs[attr_name])
+            if cfg_norm != mod_norm:
+                errors.append(
+                    f"fn_moduleObjective.sqf: default for `{attr_name}` ({obj_mod_attrs[attr_name]}) "
+                    f"does not match CfgVehicles.hpp ({obj_cfg_attrs[attr_name]})"
+                )
     return errors
+
 
 
 def check_script_component_hygiene(repo: pathlib.Path) -> list[str]:
@@ -1109,7 +1160,10 @@ def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
     bare_time_re = re.compile(r"(?<![A-Za-z0-9_])time(?![A-Za-z0-9_])")
     diag_tick_re = re.compile(r"\bdiag_tickTime\b")
     assign_re = re.compile(r"^\s*(private\s+)?(_[A-Za-z0-9_]+)\s*=(?!=)\s*(.*)$", re.DOTALL)
-    cmp_bool_re = re.compile(r"(?:==|!=|<=|>=|<|>|&&|\|\||\bisEqualTo\b|\bisNotEqualTo\b)")
+    cmp_bool_re = re.compile(r"(?:==|!=|<=|>=|<|>|&&|\|\||\bisEqualTo\b|\bisNotEqualTo\b|\bisEqualType\b)")
+    arith_term_re = re.compile(
+        r"^[+-]?(?:[0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?|[A-Za-z_][A-Za-z0-9_]*)$", re.IGNORECASE
+    )
     ident_re = re.compile(r"(?<![A-Za-z0-9_])(_[A-Za-z0-9_]+)(?![A-Za-z0-9_])")
 
     def _has_tick_key(s_nc: str) -> str | None:
@@ -1120,33 +1174,79 @@ def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
             return '"time" (pending)'
         return None
 
-    def _unwrap_parens(s: str) -> str:
-        s = s.strip()
-        while s.startswith("(") and s.endswith(")"):
+    def _unwrap_paren_span(s: str, start: int, end: int) -> tuple[int, int]:
+        while start < end and s[start].isspace():
+            start += 1
+        while end > start and s[end - 1].isspace():
+            end -= 1
+        while end - start >= 2 and s[start] == "(" and s[end - 1] == ")":
             depth = 0
             wraps = True
-            for idx, ch in enumerate(s):
+            for idx in range(start, end):
+                ch = s[idx]
                 if ch == "(":
                     depth += 1
                 elif ch == ")":
                     depth -= 1
-                    if depth == 0 and idx < len(s) - 1:
+                    if depth == 0 and idx < end - 1:
                         wraps = False
                         break
             if wraps and depth == 0:
-                s = s[1:-1].strip()
+                start += 1
+                end -= 1
+                while start < end and s[start].isspace():
+                    start += 1
+                while end > start and s[end - 1].isspace():
+                    end -= 1
             else:
                 break
-        return s
+        return start, end
+
+    def _split_top_level_add_sub_spans(s: str, start: int, end: int) -> list[tuple[int, int]] | None:
+        spans: list[tuple[int, int]] = []
+        depth = 0
+        seg_start = start
+        for idx in range(start, end):
+            ch = s[idx]
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                depth -= 1
+                if depth < 0:
+                    return None
+            elif depth == 0 and ch in "+-":
+                prev = s[start:idx].rstrip()
+                if not prev:
+                    continue
+                if re.search(r"(?<![A-Za-z0-9_])(?:\d+(?:\.\d*)?|\.\d+)e$", prev, re.IGNORECASE):
+                    continue
+                if prev[-1] in "+-*/%":
+                    continue
+                spans.append((seg_start, idx))
+                seg_start = idx + 1
+        if depth != 0:
+            return None
+        spans.append((seg_start, end))
+        return spans
 
     time_vars: set[str] = set()
     tick_vars: set[str] = set()
-    # Stack of per-block dicts mapping shadowed var -> (was_in_time, was_in_tick)
-    scope_shadows: list[dict[str, tuple[bool, bool]]] = [{}]
+    # Stack of (private_shadows, conditionally_cleared_bits) per `{ ... }` block
+    scope_frames: list[tuple[dict[str, tuple[bool, bool]], dict[str, tuple[bool, bool]]]] = [({}, {})]
 
     def _set_var_state(var_low: str, is_private: bool, is_time: bool, is_tick: bool) -> None:
-        if is_private and var_low not in scope_shadows[-1]:
-            scope_shadows[-1][var_low] = (var_low in time_vars, var_low in tick_vars)
+        shadowed, cond_cleared = scope_frames[-1]
+        was_time = var_low in time_vars
+        was_tick = var_low in tick_vars
+        if is_private:
+            if var_low not in shadowed:
+                shadowed[var_low] = (was_time, was_tick)
+        elif len(scope_frames) > 1 and var_low not in shadowed:
+            cleared_t = was_time and not is_time
+            cleared_k = was_tick and not is_tick
+            if cleared_t or cleared_k:
+                prev_t, prev_k = cond_cleared.get(var_low, (False, False))
+                cond_cleared[var_low] = (prev_t or cleared_t, prev_k or cleared_k)
         if is_time:
             time_vars.add(var_low)
         else:
@@ -1185,6 +1285,8 @@ def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
                     if im.group(1).lower() in tick_vars:
                         if am and im.start() == am.start(2):
                             continue
+                        if im.start() == src_match.start():
+                            continue
                         bad_tick_var = im.group(1)
                         break
             if bad_key or bad_tick_var:
@@ -1200,24 +1302,60 @@ def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
         if am is not None:
             is_priv = bool(am.group(1))
             var_low = am.group(2).lower()
-            rhs_co = _unwrap_parens(am.group(3))
-            am_nc = assign_re.match(stmt_nc)
-            rhs_nc = _unwrap_parens(am_nc.group(3)) if am_nc else ""
+            rhs_s, rhs_e = _unwrap_paren_span(stmt_co, am.start(3), am.end(3))
+            rhs_co = stmt_co[rhs_s:rhs_e]
+            rhs_nc = stmt_nc[rhs_s:rhs_e]
 
-            rhs_is_time = bool(bare_time_re.fullmatch(rhs_co)) or (rhs_co.lower() in time_vars)
+            rhs_is_time = False
             rhs_is_tick = False
-            if not rhs_is_time and not cmp_bool_re.search(rhs_co):
-                if diag_tick_re.fullmatch(rhs_co) or rhs_co.lower() in tick_vars:
-                    rhs_is_tick = True
-                elif _has_tick_key(rhs_nc) and re.search(r"\b(?:get|getOrDefault)\b", rhs_co):
-                    rhs_is_tick = True
+            if not cmp_bool_re.search(rhs_co):
+                spans = _split_top_level_add_sub_spans(stmt_co, rhs_s, rhs_e)
+                if spans and len(spans) == 1:
+                    if bare_time_re.fullmatch(rhs_co) or rhs_co.lower() in time_vars:
+                        rhs_is_time = True
+                    elif diag_tick_re.fullmatch(rhs_co) or rhs_co.lower() in tick_vars:
+                        rhs_is_tick = True
+                    elif _has_tick_key(rhs_nc) and re.search(r"\b(?:get|getOrDefault)\b", rhs_co):
+                        rhs_is_tick = True
+                elif spans and len(spans) > 1:
+                    time_hits = 0
+                    tick_hits = 0
+                    all_simple = True
+                    for ts, te in spans:
+                        us, ue = _unwrap_paren_span(stmt_co, ts, te)
+                        t_co = stmt_co[us:ue]
+                        t_nc = stmt_nc[us:ue]
+                        if not t_co:
+                            all_simple = False
+                            break
+                        if bare_time_re.fullmatch(t_co) or t_co.lower() in time_vars:
+                            time_hits += 1
+                        elif (
+                            diag_tick_re.fullmatch(t_co)
+                            or t_co.lower() in tick_vars
+                            or (_has_tick_key(t_nc) and re.search(r"\b(?:get|getOrDefault)\b", t_co))
+                        ):
+                            tick_hits += 1
+                        elif not arith_term_re.fullmatch(t_co):
+                            all_simple = False
+                            break
+                    if all_simple:
+                        if time_hits == 1 and tick_hits == 0:
+                            rhs_is_time = True
+                        elif tick_hits == 1 and time_hits == 0:
+                            rhs_is_tick = True
             _set_var_state(var_low, is_priv, rhs_is_time, rhs_is_tick)
 
         if ch == "{":
-            scope_shadows.append({})
-        elif ch == "}" and len(scope_shadows) > 1:
-            shadows = scope_shadows.pop()
-            for var_low, (was_time, was_tick) in shadows.items():
+            scope_frames.append(({}, {}))
+        elif ch == "}" and len(scope_frames) > 1:
+            shadowed, cond_cleared = scope_frames.pop()
+            for var_low, (rest_t, rest_k) in cond_cleared.items():
+                if rest_t:
+                    time_vars.add(var_low)
+                if rest_k:
+                    tick_vars.add(var_low)
+            for var_low, (was_time, was_tick) in shadowed.items():
                 if was_time:
                     time_vars.add(var_low)
                 else:
@@ -1266,8 +1404,9 @@ def check_sqf_files(
     registered_fns: set[str],
     settings_keys: set[str],
     remote_exec_targets: set[str],
-) -> list[str]:
+) -> tuple[list[str], list[str]]:
     errors: list[str] = []
+    warnings: list[str] = []
     fn_root = repo / "addons" / "main" / "functions"
     jev_root = fn_root / "jev"
     addons_root = repo / "addons"
@@ -1420,6 +1559,30 @@ def check_sqf_files(
         if path.is_relative_to(jev_root) or path.name == "t_jev.sqf":
             errors.extend(check_jev_clock_hygiene(rel, code_only, nc))
 
+        # 12) Nonexistent getAmmoOnPylon typo (Arma 3 command is ammoOnPylon; comments and string literals excluded)
+        for m in re.finditer(r"\bgetAmmoOnPylon\b", code_only, re.IGNORECASE):
+            ln = code_only.count("\n", 0, m.start()) + 1
+            errors.append(f"{rel}:{ln}: nonexistent command `getAmmoOnPylon` (use `ammoOnPylon`)")
+
+        # 13) Literal findEmptyPosition maxDistance > 50 m (BI Wiki stall warning)
+        for m in re.finditer(r"\bfindEmptyPosition\s*\[", code_only, re.IGNORECASE):
+            close_idx = find_matching_close(code_only, m.end() - 1, "[", "]")
+            if close_idx is None:
+                continue
+            elems = split_top_level_sqf(code_only[m.end() : close_idx], ",")
+            if len(elems) < 2:
+                continue
+            max_dist_expr = _unwrap_outer_parens(elems[1])
+            if re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?", max_dist_expr):
+                max_dist = float(max_dist_expr)
+                if max_dist > 50.0:
+                    ln = code_only.count("\n", 0, m.start()) + 1
+                    msg = f"{rel}:{ln}: `findEmptyPosition` literal radius {max_dist_expr} m > 50 m (BI Wiki stall risk; prefer `isFlatEmpty`)"
+                    if path.is_relative_to(addons_root):
+                        errors.append(msg)
+                    else:
+                        warnings.append(msg)
+
     for unused in sorted(remote_exec_targets - used_remote_exec_targets):
         errors.append(f"addons/main/config.cpp: CfgRemoteExec entry `{unused}` is never called in addons/")
 
@@ -1434,7 +1597,7 @@ def check_sqf_files(
             _, _, lex_errs = lex_sqf(path.read_text(encoding="utf-8", errors="replace"), rel)
             errors.extend(lex_errs)
 
-    return errors
+    return errors, warnings
 
 
 def check_mission_wiring(repo: pathlib.Path) -> list[str]:
@@ -1479,14 +1642,20 @@ def main() -> int:
     remote_exec_targets, re_errs = parse_cfg_remote_exec(REPO)
     errors.extend(re_errs)
 
-    errors.extend(
-        check_sqf_files(REPO, cmd_table, unary_cmds, registered_fns, settings_keys, remote_exec_targets)
+    sqf_errs, warnings = check_sqf_files(
+        REPO, cmd_table, unary_cmds, registered_fns, settings_keys, remote_exec_targets
     )
+    errors.extend(sqf_errs)
     errors.extend(check_module_attributes(REPO, default_settings))
     errors.extend(check_script_component_hygiene(REPO))
     errors.extend(check_aic_ns_and_versions(REPO))
     errors.extend(check_mission_wiring(REPO))
     errors.extend(check_bash_syntax(REPO))
+
+    if warnings:
+        print(f"WARN: {len(warnings)} advisory warning(s):", file=sys.stderr)
+        for warn in warnings:
+            print(f"  {warn}", file=sys.stderr)
 
     sqf_count = len(list((REPO / "addons").rglob("*.sqf")) + list((REPO / "tests").rglob("*.sqf")))
     if errors:

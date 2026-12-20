@@ -12,11 +12,11 @@
               pickup helipad is deleted, a helicopter's landing order is
               cancelled and the transport is pushed on to its TR UNLOAD
               waypoint (in case the LOAD / GETIN synchronisation hangs).
-            - Helicopter hovering within 300 m of the pickup point for
+            - Helicopter hovering within 300 m of the PZ (pickup zone) for
               more than 45 s -> land "GET IN" (repeated every 60 s). Still
-              airborne after 165 s -> the pickup LZ is moved once to a
-              flatter spot up to 400 m away (helipad and LOAD waypoint
-              follow; record "pickupLzMoved").
+              airborne after 165 s -> moved once to an alternate PZ on flatter
+              ground up to 400 m away (helipad and LOAD waypoint follow; record
+              "pickupLzMoved").
             - Every 60 s a status line is logged (phase, vehicle distance to
               the cargo and to the pickup / drop, landed / airborne or speed,
               waypoint index, units aboard), and the driver / pilot is made
@@ -55,20 +55,20 @@
               near) -> cargo ordered out (unassignVehicle, doGetOut,
               leaveVehicle). Helicopter still airborne 20 s after arriving
               -> land "GET OUT" (repeated every 45 s). Still airborne
-              120 s after arriving -> the drop LZ is moved once to a
-              flatter spot up to 400 m away (helipad and TR UNLOAD
-              waypoint follow; record "dropLzMoved", tries
-              "dropLzMovedTries"; likewise "pickupLzMovedTries" and
-              "hotLzMovedTries", tracked across promoted riders via transport
-              "lzMoveState"). Still hovering after AIC_HELI_UNLOAD_MAX s at
-              least AIC_PARA_MIN_HEIGHT * 0.5 m up -> troops jump by
-              parachute (AIC_fnc_paradrop; sets "paraStarted"/"paraTime").
-              A low, slow hover counts as landed (AIC_fnc_isLanded).
+              120 s after arriving -> moved once to an alternate LZ on flatter
+              ground up to 400 m away (helipad and TR UNLOAD waypoint follow;
+              record "dropLzMoved", tries "dropLzMovedTries"; likewise
+              "pickupLzMovedTries" and "hotLzMovedTries", tracked across
+              promoted riders via transport "lzMoveState"). Still hovering
+              after AIC_HELI_UNLOAD_MAX s at least AIC_PARA_MIN_HEIGHT * 0.5 m
+              up -> troops jump by parachute (AIC_fnc_paradrop; sets
+              "paraStarted"/"paraTime"). A low, slow hover counts as landed
+              (AIC_fnc_isLanded).
             - Helicopter more than 600 m out with a threat within
               AIC_HOT_LZ_RADIUS of the drop (AIC_ROPE_SAFE_RADIUS of a rope
-              point) -> the LZ is moved once to AIC_LZ_OFFSET_HELI short of
-              the threat (record "hotLzMoved"); a rope insertion becomes a
-              fast landing there (TR UNLOAD again).
+              point) -> hot LZ: moved once to a cold alternate LZ
+              AIC_LZ_OFFSET_HELI short of the threat (record "hotLzMoved"); a
+              rope insertion becomes a fast landing there (TR UNLOAD again).
             - Transport waypoints finished and the vehicle stopped on the
               ground anywhere -> cargo ordered out.
             - No cargo unit in a vehicle any more -> the "final" order is
@@ -121,9 +121,9 @@
         the side no longer holds is not gone back to; then the commander
         "hq", which follows the bases) with task "RTB" via
         AIC_fnc_issueOrder (force); a transport plane is sent to land at
-        the nearest airfield the side holds (assignToAirport; a VTOL
-        (config "VTOL") lands vertically on an invisible pad where it took
-        off, record "pickupLz", any other plane landAt the airport; task
+        the nearest airfield the side holds (AIC_fnc_landAtAirfield:
+        assignToAirport; a VTOL lands vertically on an invisible pad along
+        the runway, record "pickupLz", any other plane landAt the airport; task
         "RTB", record "airfield", so AIC_fnc_rearmCycle turns it around and
         sets it IDLE). Armed vehicles that carried a squad to
         an ATTACK / REINFORCE take that same order instead and stay with it.
@@ -293,35 +293,17 @@ private _fnc_relocateLz = {
     true
 };
 
-// a transport plane goes home to land: a VTOL straight down on an invisible
-// pad where it took off ("pickupPos", landAt a helipad), any other plane on
-// the airfield's runway (landAt the airport); returns the airfield [id, pos]
+// a transport plane goes home to land at the nearest held airfield (via
+// AIC_fnc_landAtAirfield: VTOL on an invisible pad along the runway saved in
+// "pickupLz", any other plane on the runway); returns the airfield [id, pos]
 private _fnc_planeHome = {
     params ["_veh", "_tRec"];
     private _af = [_cmd, getPosATL _veh] call AIC_fnc_heldAirfield;
     if (_af isEqualTo []) exitWith { [] };
-    _af params ["_fId", "_fPos"];
+    _af params ["_fId"];
     // the run's jump height would keep it up
     [_veh, "flyInHeight", 100] call AIC_fnc_do;
-    if (local _veh) then { _veh assignToAirport _fId; };
-    private _home = _tRec getOrDefault ["pickupPos", []];
-    if ((getNumber (configOf _veh >> "VTOL")) > 0 && { [_home] call _fnc_validPos } && { (_home distance2D _fPos) < AIC_AIRFIELD_TURNAROUND_RANGE }) then {
-        private _old = _tRec getOrDefault ["pickupLz", objNull];
-        if (_old isEqualType objNull && { !isNull _old }) then { deleteVehicle _old; };
-        private _pad = createVehicle ["Land_HelipadEmpty_F", [_home select 0, _home select 1, 0], [], 0, "CAN_COLLIDE"];
-        _tRec set ["pickupLz", _pad];
-        if (local _veh) then {
-            if !(_veh landAt [_pad, "LAND"]) then { _veh landAt _fId; };
-        } else {
-            [_veh, "landAt", [_pad, "LAND", _fId]] call AIC_fnc_do;
-        };
-    } else {
-        if (local _veh) then {
-            _veh landAt _fId;
-        } else {
-            [_veh, "landAt", _fId] call AIC_fnc_do;
-        };
-    };
+    [_veh, _fId, _tRec, "LAND"] call AIC_fnc_landAtAirfield;
     _af
 };
 
@@ -721,7 +703,9 @@ private _fnc_boardFallback = {
             // the first squad aboard waits for riders not aboard yet, AIC_RIDE_JOIN_WAIT s at most
             private _waitRiders = false;
             if (!_isRider && { _aboard == count _units }) then {
-                private _riders = (_tRec getOrDefault ["riders", []]) select {
+                private _curRiders = _tRec getOrDefault ["riders", []];
+                if !(_curRiders isEqualType []) then { _curRiders = []; };
+                private _riders = _curRiders select {
                     _x isEqualType grpNull && { !isNull _x } && {
                         private _rr = _groupData getOrDefault [hashValue _x, createHashMap];
                         private _rv = _veh;
@@ -741,8 +725,10 @@ private _fnc_boardFallback = {
                             private _rv = _veh;
                             ((units _x) findIf { alive _x && { (objectParent _x) isEqualTo _rv } }) < 0
                         };
-                        _tRec set ["riders", (_tRec getOrDefault ["riders", []]) - _dropRiders];
-                        _veh setVariable ["AIC_loadCargo", (_veh getVariable ["AIC_loadCargo", []]) - _riders, true];
+                        _tRec set ["riders", _curRiders - _dropRiders];
+                        private _loadCargo = _veh getVariable ["AIC_loadCargo", []];
+                        if !(_loadCargo isEqualType []) then { _loadCargo = []; };
+                        _veh setVariable ["AIC_loadCargo", _loadCargo - _riders, true];
                         ["%1: %2 leaves without %3 rider squad(s) still boarding", [_side, groupId _tGroup, count _riders]] call AIC_fnc_log;
                     };
                 };
@@ -866,23 +852,23 @@ private _fnc_boardFallback = {
                 ]] call AIC_fnc_log;
             };
 
-            // helicopter hovering over the pickup -> make it land
+            // helicopter hovering over the PZ -> make it land
             if (_isHeli && { !([_veh] call AIC_fnc_isLanded) } && { (_vPos distance2D _pickupPos) < 300 || { _near } }) then {
                 if ((_rec getOrDefault ["hoverTime", -1]) < 0) then { _rec set ["hoverTime", time]; };
                 if ((time - (_rec get "hoverTime")) > 45 && { (time - (_rec getOrDefault ["landOrderTime", -1e6])) > 60 }) then {
                     if ([_veh, _tRec getOrDefault ["pickupLz", objNull], "GET IN"] call _fnc_landAt) then {
                         _rec set ["landOrderTime", time];
-                        ["%1: %2 ordered to land for pickup of group %3", [_side, groupId _tGroup, groupId _grp]] call AIC_fnc_log;
+                        ["%1: %2 ordered to land at PZ for group %3", [_side, groupId _tGroup, groupId _grp]] call AIC_fnc_log;
                     } else {
-                        // held for another helicopter on the LZ: not the LZ's fault
+                        // held for another helicopter on the LZ: not the PZ's fault
                         _rec set ["hoverTime", time];
                     };
                 };
-                // still airborne long after the landing order: the LZ is unusable, move it
+                // still airborne long after the landing order: the PZ is unusable, move to an alternate PZ
                 if ((time - (_rec get "hoverTime")) > 165 && { [_rec, _tRec, _tGroup, _veh, "pickup"] call _fnc_relocateLz }) then {
                     _rec set ["hoverTime", time];
                     _rec set ["landOrderTime", -1e6];
-                    ["%1: %2 cannot land at the pickup for group %3, LZ moved to %4", [
+                    ["%1: %2 cannot land at PZ for group %3, alternate PZ moved to %4", [
                         _side, groupId _tGroup, groupId _grp, (_rec get "pickupPos") apply { round _x }
                     ]] call AIC_fnc_log;
                 };
@@ -1078,8 +1064,8 @@ private _fnc_boardFallback = {
     private _stopped = (speed _veh) < 3;
     private _wpsDone = (currentWaypoint _tGroup) >= (count waypoints _tGroup);
 
-    // the LZ turned hot while the helicopter is on its way: land short of it
-    // (a rope point: no roping near the enemy, a fast landing instead)
+    // hot LZ while the helicopter is on its way: divert to a cold alternate LZ
+    // short of the threat (a rope point: no roping near the enemy, fast landing instead)
     private _isRope = (_rec getOrDefault ["insert", "LAND"]) isEqualTo "ROPE";
     if (_isHeli && { _dDrop > 600 } && { !(_rec getOrDefault ["hotLzMoved", false]) }) then {
         private _hot = [_cmd, _dropPos, [AIC_HOT_LZ_RADIUS, AIC_ROPE_SAFE_RADIUS] select _isRope] call AIC_fnc_nearestThreat;
@@ -1089,7 +1075,7 @@ private _fnc_boardFallback = {
                 private _iU = _tRec getOrDefault ["wpUnload", -1];
                 private _wpOk = _iU isEqualType 0 && { _iU >= 0 } && { _iU < count (waypoints _tGroup) };
                 if ([_rec, _tRec, _tGroup, _veh, "drop", _c, "hotLzMoved"] call _fnc_relocateLz) then {
-                    // ground to land on short of the threat: a fast landing there
+                    // cold ground short of the threat: a fast landing at the alternate LZ
                     _rec set ["insert", "HOT"];
                     _isRope = false;
                     [_veh, "flyInHeight", [100, false]] call AIC_fnc_do;
@@ -1097,7 +1083,7 @@ private _fnc_boardFallback = {
                         [_tGroup, _iU] setWaypointType "TR UNLOAD";
                         [_tGroup, _iU] setWaypointCompletionRadius 30;
                     };
-                    ["%1: rope spot of group %2 turned hot, %3 lands fast at %4 instead", [
+                    ["%1: rope spot of group %2 is a hot LZ, %3 lands fast at alternate LZ %4", [
                         _side, groupId _grp, groupId _tGroup, (_rec get "dropPos") apply { round _x }
                     ]] call AIC_fnc_log;
                 } else {
@@ -1116,17 +1102,22 @@ private _fnc_boardFallback = {
                     if (_rp isNotEqualTo [] && { (_busyR findIf { (_x distance2D _rp) < AIC_LZ_SEPARATION }) < 0 }
                         && { ([_cmd, _rp, AIC_ROPE_SAFE_RADIUS] call AIC_fnc_nearestThreat) isEqualTo [] }) then {
                         _rec set ["hotLzMoved", true];
+                        private _rid = _tRec getOrDefault ["rideId", -1];
+                        private _ms = _tRec getOrDefault ["lzMoveState", [-2, []]];
+                        private _mf = if (_ms isEqualType [] && { count _ms >= 2 } && { (_ms select 0) isEqualTo _rid }) then { +(_ms select 1) } else { [] };
+                        _mf pushBackUnique "hotLzMoved";
+                        _tRec set ["lzMoveState", [_rid, _mf]];
                         _rec set ["dropPos", +_rp];
                         _tRec set ["dropPos", +_rp];
                         _tRec set ["taskPos", +_rp];
                         if (_wpOk) then { [_tGroup, _iU] setWaypointPosition [_rp, 0]; };
-                        ["%1: rope spot of group %2 turned hot, %3 ropes in at %4 instead", [
+                        ["%1: rope spot of group %2 is a hot LZ, %3 ropes in at alternate LZ %4", [
                             _side, groupId _grp, groupId _tGroup, _rp apply { round _x }
                         ]] call AIC_fnc_log;
                     };
                 };
             } else { if ([_rec, _tRec, _tGroup, _veh, "drop", _c, "hotLzMoved"] call _fnc_relocateLz) then {
-                ["%1: LZ of group %2 turned hot, %3 lands at %4 instead", [
+                ["%1: LZ of group %2 is a hot LZ, %3 lands at alternate LZ %4", [
                     _side, groupId _grp, groupId _tGroup, (_rec get "dropPos") apply { round _x }
                 ]] call AIC_fnc_log;
             }; };
@@ -1171,11 +1162,11 @@ private _fnc_boardFallback = {
                     _rec set ["nearDropTime", time];
                     ["%1: %2 cannot land at the LZ, group %3 jumps", [_side, groupId _tGroup, groupId _grp]] call AIC_fnc_log;
                 };
-                // still airborne long after the landing order: the LZ is unusable, move it
+                // still airborne long after the landing order: the LZ is unusable, move to an alternate LZ
                 if (_nearAge > 120 && { [_rec, _tRec, _tGroup, _veh, "drop"] call _fnc_relocateLz }) then {
                     _rec set ["nearDropTime", -1];
                     _rec set ["landOrderTime", -1e6];
-                    ["%1: %2 cannot land at the LZ for group %3, LZ moved to %4", [
+                    ["%1: %2 cannot land at the LZ for group %3, alternate LZ moved to %4", [
                         _side, groupId _tGroup, groupId _grp, (_rec get "dropPos") apply { round _x }
                     ]] call AIC_fnc_log;
                 };
@@ -1432,7 +1423,6 @@ private _fnc_objPos = {
         [_rec] call AIC_fnc_setIdle;
     } else {
         _rec set ["transport", grpNull];
-        _rec set ["cargoOutTime", -1];
     };
     _changes = _changes + 1;
 

@@ -16,7 +16,8 @@
             "cacheSeen").
         A candidate on a headless client is first taken back to the server
         (setGroupOwner 2, record "cacheWanted": AIC_fnc_hcBalance leaves it
-        alone), caching runs there.
+        alone; march/held pathfinding released and capped at AIC_HC_MOVES per
+        cycle), caching runs there.
 
         Bring back (AIC_fnc_uncacheGroup) a cached group as soon as a player,
         a hostile unit or a known enemy is within AIC_CACHE_BACK x
@@ -111,6 +112,7 @@ private _fnc_near = {
 private _cached = 0;
 private _back = 0;
 private _men = 0;
+private _pulls = 0;
 {
     private _rec = _x;
     private _grp = _rec get "group";
@@ -160,10 +162,16 @@ private _men = 0;
         _rec set ["cacheWanted", false];
         continue;
     };
-    // on a headless client: home to the server first (hcBalance leaves it)
+    // on a headless client: home to the server first (hcBalance leaves it);
+    // release march/path holds and cap pull-backs at AIC_HC_MOVES per cycle
+    // to avoid rapid setGroupOwner bursts (BI Wiki loadout-loss caveat)
     if (!local _grp) then {
         _rec set ["cacheWanted", true];
-        _grp setGroupOwner 2;
+        if (_pulls < AIC_HC_MOVES) then {
+            if (_grp getVariable ["AIC_marching", false]) then { [_grp, false] call AIC_fnc_setMarch; };
+            [_grp, true] call AIC_fnc_garrisonPath;
+            if (_grp setGroupOwner 2) then { _pulls = _pulls + 1; };
+        };
         continue;
     };
     if !("cacheSeen" in _rec) then { _rec set ["cacheSeen", time]; continue };

@@ -67,13 +67,19 @@ while { true } do {
             _rows = (_byDist select [0, AIC_HC_ROWS]) apply { _rows select (_x select 1) };
         };
         private _hcNow = time;
-        _rows = _rows apply {
+        private _outRows = [];
+        {
             private _tObj = _x select 4;
             private _tk = _ldr targetKnowledge _tObj;
-            private _seen = if (count _tk >= 3 && { (_tk select 2) isEqualType 0 }) then { _tk select 2 } else { -1 };
+            // [knownByGroup, knownByUnit, lastSeen, lastThreat, side, errorMargin, position, ignoreTarget (2.18+)]
+            // Defensive against stale/mid-frame transitions where ignoreTarget is set after nearTargets.
+            private _tkIsArr = _tk isEqualType [];
+            if (_tkIsArr && { count _tk > 7 } && { (_tk param [7, false, [false]]) isEqualTo true }) then { continue };
+            private _seen = if (_tkIsArr && { count _tk >= 3 } && { (_tk select 2) isEqualType 0 }) then { _tk select 2 } else { -1 };
             private _age = if (_seen > 0) then { (_hcNow - _seen) max 0 } else { -1 };
-            [_x select 0, "", _x select 2, 0, _tObj, _x select 5, _age]
-        };
+            _outRows pushBack [_x select 0, "", _x select 2, 0, _tObj, _x select 5, _age];
+        } forEach _rows;
+        _rows = _outRows;
         _report pushBack [_g, _rows, _ldr findNearestEnemy _ldr];
     } forEach _mine;
     if (_round <= 3) then {

@@ -98,6 +98,9 @@ private _new = [];
     [_team, "joinSilent", _grp] call AIC_fnc_do;
     private _grpAlive = {alive _x} count (units _grp);
     if (_grpAlive == 0) then {
+        // Leave remote-pending groups alive for async joinSilent, and do not
+        // register them while empty: AIC_fnc_registerGroups drops zero-unit
+        // records on the next sweep and AIC_fnc_newGroupRecord expects live units.
         if (_allLocal) then { deleteGroup _grp; };
         continue;
     };

@@ -7,9 +7,12 @@
  *   repeat it, so this watcher re-issues the jobs in the group variable
  *   "AIC_suppress" = [[[unit, positionASL], ...], untilTime] every
  *   AIC_SUPPRESS_PERIOD s (through AIC_fnc_do: the units may run on a
- *   headless client). It ends when the time is up, the variable is cleared
- *   (a new order, AIC_fnc_clearWaypoints), or the group is gone; on its way
- *   out it clears the variable and the flag.
+ *   headless client). Note: doSuppressiveFire triggers a random-length
+ *   burst that the engine cannot cancel mid-burst, so aborting fire near
+ *   advancing friendlies stops re-issues and vehicle shots rather than
+ *   cutting off an in-progress burst. It ends when the time is up, the
+ *   variable is cleared (a new order, AIC_fnc_clearWaypoints), or the
+ *   group is gone; on its way out it clears the variable and the flag.
  *
  *   Vehicles (measured on the dedicated server): a vehicle given
  *   doSuppressiveFire has its gunner on "Suppress" at once but fires
@@ -23,13 +26,14 @@
  *   AIC_SUPPRESS_VEH_SHOTS rounds of the current weapon. Nothing is fired
  *   with the barrel off the point or the weapon empty.
  *
- *   Safety (matching AIC_fnc_suppressFor): holds fire when terrain blocks
- *   the shot, when a friendly man, land vehicle, or low-flying aircraft
- *   (< 35 m AGL, or ASL over water; own side or an allied one, players
- *   included) is within AIC_SUPPRESS_SAFE m of the target, or when one
- *   stands within AIC_SUPPRESS_LINE m of the line of fire (for foot
- *   shooters, friendlies of its own group within 30 m of the shooter do
- *   not count).
+ *   Safety (matching AIC_fnc_suppressFor, except the target-radius check
+ *   here also excludes the shooter and, for vehicles, its own crew): holds
+ *   fire when terrain blocks the shot, when a friendly man, land vehicle,
+ *   or low-flying aircraft (< 35 m AGL, or ASL over water; own side or an
+ *   allied one, players included) is within AIC_SUPPRESS_SAFE m of the
+ *   target, or when one stands within AIC_SUPPRESS_LINE m of the line of
+ *   fire (for foot shooters, friendlies of its own group within 30 m of
+ *   the shooter do not count).
  *
  * Parameters:
  *   0: GROUP - the group on overwatch
@@ -355,7 +359,7 @@ while {_running} do {
             private _g = gunner _v;
             private _wpn = _st get "wpn";
             private _shotsLeft = _st get "shotsLeft";
-            if (_shotsLeft <= 0 || {isNull _g} || {!alive _g} || {(_v ammo _wpn) <= 0} || {!([_v, _p, call _fnc_getFriendlyData] call _fnc_fireSafe)}) then {
+            if (_shotsLeft <= 0 || {isNull _g} || {!alive _g} || {isPlayer _g} || {(_v ammo _wpn) <= 0} || {!([_v, _p, call _fnc_getFriendlyData] call _fnc_fireSafe)}) then {
                 _st set ["phase", "IDLE"];
             } else {
                 [_g, "forceWeaponFire", [_st get "muzzle", _st get "mode"]] call AIC_fnc_do;

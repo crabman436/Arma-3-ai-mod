@@ -120,15 +120,16 @@ if (_type == "NAVAL") exitWith {
 
 // --- Ground vehicles in the motor pool --------------------------------------
 if (_type in ["MOTOR", "MECH", "ARMOR"] && {count _park >= 2}) exitWith {
+    private _parkPos = [_park select 0, _park select 1, 0];
     _group setVariable ["AIC_holdDir", -1];
-    private _wpM = _group addWaypoint [_park, 0];
+    private _wpM = _group addWaypoint [_parkPos, 0];
     _wpM setWaypointType "MOVE";
     _wpM setWaypointBehaviour "SAFE";
     _wpM setWaypointCombatMode "YELLOW";
     _wpM setWaypointSpeed "LIMITED";
     _wpM setWaypointFormation "COLUMN";
     _wpM setWaypointCompletionRadius 12;
-    private _wpH = _group addWaypoint [_park, 0];
+    private _wpH = _group addWaypoint [_parkPos, 0];
     _wpH setWaypointType "HOLD";
     _wpH setWaypointBehaviour "SAFE";
     _wpH setWaypointCombatMode "YELLOW";

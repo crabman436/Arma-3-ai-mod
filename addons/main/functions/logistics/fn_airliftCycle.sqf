@@ -10,8 +10,8 @@
             foot). Nobody aboard by then: the lift is called off.
           - FLY: CARELESS / BLUE at AIC_AIRLIFT_HEIGHT to the destination
             airfield; once in the air it is told to land there
-            (assignToAirport + landAt; a VTOL on an invisible pad at the
-            airfield, "pad"). The destination lost on the way: the nearest
+            (AIC_fnc_landAtAirfield: assignToAirport + landAt; a VTOL on an
+            invisible pad at the airfield, "pad" / plane record "pickupLz"). The destination lost on the way: the nearest
             airfield the side holds to the squads' destination instead,
             else the squads jump over their destination (AIC_fnc_paradrop,
             phase JUMP). Down within AIC_AIRFIELD_TURNAROUND_RANGE of the
@@ -77,16 +77,17 @@ private _fnc_freePlane = {
     private _pad = _lift getOrDefault ["pad", objNull];
     // (still to land on it: the record keeps it, AIC_fnc_rearmCycle's
     // turnaround deletes it; else it goes now)
-    if (!isNull _pad) then {
-        if (_keepPad && { _field isNotEqualTo [] } && { count _r > 0 }) then {
+    if (_keepPad && { _field isNotEqualTo [] } && { count _r > 0 }) then {
+        if (_pad isEqualType objNull && { !isNull _pad }) then {
             private _oldPad = _r getOrDefault ["pickupLz", objNull];
             if (_oldPad isEqualType objNull && { !isNull _oldPad } && { _oldPad isNotEqualTo _pad }) then { deleteVehicle _oldPad; };
             _r set ["pickupLz", _pad];
-        } else {
-            deleteVehicle _pad;
         };
-        _lift set ["pad", objNull];
+    } else {
+        if (_pad isEqualType objNull && { !isNull _pad }) then { deleteVehicle _pad; };
+        if (count _r > 0) then { [_r] call AIC_fnc_deleteHelipads; };
     };
+    _lift set ["pad", objNull];
     if (count _r == 0) exitWith {};
     _r deleteAt "airlift";
     _r set ["transport", grpNull];
@@ -108,49 +109,14 @@ private _fnc_freePlane = {
 private _fnc_land = {
     params ["_lift", "_field"];
     private _veh = _lift get "veh";
-    _field params ["_fId", "_fPos"];
+    private _r = (_lift get "plane") call _fnc_rec;
+    _field params ["_fId"];
     [_veh, "flyInHeight", 100] call AIC_fnc_do;
-    if (local _veh) then { _veh assignToAirport _fId; };
-    if ((getNumber (configOf _veh >> "VTOL")) > 0) then {
-        private _old = _lift getOrDefault ["pad", objNull];
-        if (!isNull _old) then { deleteVehicle _old; };
-        // straight down on the runway: flat, long and clear of trees and
-        // hangars (a VTOL is some 30 m across). Along the strip from its
-        // touchdown point (config ilsPosition / ilsDirection), either way,
-        // where the ground is flat and nothing stands within 25 m
-        private _cfg = configFile >> "CfgWorlds" >> worldName;
-        if (_fId > 0) then { _cfg = (_cfg >> "SecondaryAirports") select (_fId - 1); };
-        private _ils = getArray (_cfg >> "ilsPosition");
-        private _dir = getArray (_cfg >> "ilsDirection");
-        private _spot = [];
-        if (count _ils >= 2 && { count _dir >= 3 }) then {
-            private _a = [_ils select 0, _ils select 1, 0];
-            private _v = vectorNormalized [_dir select 0, _dir select 2, 0];
-            {
-                private _d = _x;
-                {
-                    private _p = _a vectorAdd (_v vectorMultiply (_d * _x));
-                    if (!surfaceIsWater _p && { (_p isFlatEmpty [25, -1, 0.15, 20, 0, false, objNull]) isNotEqualTo [] }) exitWith { _spot = _p; };
-                } forEach [-1, 1];
-                if (_spot isNotEqualTo []) exitWith {};
-            } forEach [250, 400, 150, 500, 100];
-        };
-        if (_spot isEqualTo []) then { _spot = [_fPos, 0, 300, 40, 0, 0.15, 0, [], [_fPos, _fPos]] call BIS_fnc_findSafePos; };
-        private _pad = createVehicle ["Land_HelipadEmpty_F", [_spot select 0, _spot select 1, 0], [], 0, "CAN_COLLIDE"];
-        _lift set ["pad", _pad];
-        if (local _veh) then {
-            if !(_veh landAt [_pad, "LAND"]) then { _veh landAt _fId; };
-        } else {
-            [_veh, "landAt", [_pad, "LAND", _fId]] call AIC_fnc_do;
-        };
-    } else {
-        if (local _veh) then {
-            _veh landAt _fId;
-        } else {
-            [_veh, "landAt", _fId] call AIC_fnc_do;
-        };
+    private _ok = [_veh, _fId, _r, "LAND"] call AIC_fnc_landAtAirfield;
+    if (count _r > 0) then {
+        _lift set ["pad", _r getOrDefault ["pickupLz", objNull]];
     };
-    _lift set ["landOrdered", true];
+    _lift set ["landOrdered", _ok];
 };
 // the jump is watched twice a second: a plane crosses the drop zone between
 // two commander cycles
@@ -307,6 +273,11 @@ private _fnc_watchJump = {
                 private _dest = (((_pass param [0, grpNull]) call _fnc_rec) getOrDefault ["final", createHashMap]) getOrDefault ["pos", _to select 1];
                 private _alt = [_cmd, _dest] call AIC_fnc_heldAirfield;
                 if (_alt isNotEqualTo [] && { ((_alt select 1) distance2D _dest) <= AIC_AIRLIFT_DEST * 2 }) then {
+                    private _oldPad = _lift getOrDefault ["pad", objNull];
+                    if (_oldPad isEqualType objNull && { !isNull _oldPad }) then { deleteVehicle _oldPad; };
+                    _lift set ["pad", objNull];
+                    private _pRec = _pGrp call _fnc_rec;
+                    if (count _pRec > 0) then { [_pRec] call AIC_fnc_deleteHelipads; };
                     _lift set ["to", _alt];
                     _lift set ["landOrdered", false];
                     [_veh, "land", "NONE"] call AIC_fnc_do;
@@ -321,7 +292,10 @@ private _fnc_watchJump = {
                     // (cancel any landing order and climb to jump height on the way)
                     [_veh, "land", "NONE"] call AIC_fnc_do;
                     private _oldPad = _lift getOrDefault ["pad", objNull];
-                    if (!isNull _oldPad) then { deleteVehicle _oldPad; _lift set ["pad", objNull]; };
+                    if (_oldPad isEqualType objNull && { !isNull _oldPad }) then { deleteVehicle _oldPad; };
+                    _lift set ["pad", objNull];
+                    private _pRec = _pGrp call _fnc_rec;
+                    if (count _pRec > 0) then { [_pRec] call AIC_fnc_deleteHelipads; };
                     _lift set ["landOrdered", false];
                     [_pGrp] call AIC_fnc_clearWaypoints;
                     [_veh, "flyInHeight", AIC_PARA_MIN_HEIGHT + 100] call AIC_fnc_do;
@@ -360,7 +334,10 @@ private _fnc_watchJump = {
                     private _dest = (((_pass param [0, grpNull]) call _fnc_rec) getOrDefault ["final", createHashMap]) getOrDefault ["pos", _to select 1];
                     [_veh, "land", "NONE"] call AIC_fnc_do;
                     private _oldPad = _lift getOrDefault ["pad", objNull];
-                    if (!isNull _oldPad) then { deleteVehicle _oldPad; _lift set ["pad", objNull]; };
+                    if (_oldPad isEqualType objNull && { !isNull _oldPad }) then { deleteVehicle _oldPad; };
+                    _lift set ["pad", objNull];
+                    private _pRec = _pGrp call _fnc_rec;
+                    if (count _pRec > 0) then { [_pRec] call AIC_fnc_deleteHelipads; };
                     _lift set ["landOrdered", false];
                     [_pGrp] call AIC_fnc_clearWaypoints;
                     [_veh, "flyInHeight", AIC_PARA_MIN_HEIGHT + 100] call AIC_fnc_do;

@@ -32,8 +32,8 @@
             assault called off (commander "adviceAbort" [time, id], once
             per abort) and the reserve committed ("advice" "commit", once
             per stretch of commits) ("hold", "holdTime", "abort", "commit")
-          - an assault going in (state GO): "Assault on X - going in now",
-            once per assault ("goes": assault key -> objective id);
+          - an assault going in (state GO): "Assault on X - crossing the line
+            of departure", once per assault ("goes": assault key -> objective id);
           - an assault's reserve committed (realism F, assault
             "reserveCommitted" set by AIC_fnc_assaultCycle): "Reserve
             committed on X" (+ " on the staff's advice" when assault
@@ -44,19 +44,21 @@
             when such an assault line is in the same report
           - an assault that failed or lost heart (objective "failedUntil"
             changed, "failReason" "failed" / "shaken", AIC_fnc_assaultCycle):
-            "Assault on X failed - the troops regroup" / "Assault on X
-            called off - the attackers are shaken" ("fails": id ->
-            failedUntil; the advised abort is the "abort" item)
+            "Assault on X stalled - pulling back to rally and reorganize" /
+            "Assault on X called off - the attackers are shaken" ("fails":
+            id -> failedUntil; the advised abort is the "abort" item:
+            "Assault on X aborted - staff assesses untenable, disengaging")
           - a staged assault waiting for the night (assault "nightHold"):
-            "Waiting for darkness at X" ("nightHolds": assault key -> id)
+            "Holding in assembly area at X for night attack" ("nightHolds":
+            assault key -> id)
           - a finished recon (objective "reconTime" changed; "reconContacts"
             from AIC_fnc_monitorOrders, -1 when the scout was lost,
-            AIC_fnc_allocateForces): "Recon of X: N contacts" / "no
-            contacts" / "the scouts were lost" ("recons": id -> reconTime)
+            AIC_fnc_allocateForces): "Recon of X: N contacts" / "no hostile
+            contact" / "scouts lost (no comms)" ("recons": id -> reconTime)
           - groups that broke (record "brokenUntil" later than now, not
             broken in the baseline, AIC_fnc_updateGroups), by type: "An
-            infantry group broke and fell back" ("groupState" is
-            hashValue -> [task, home, broken])
+            infantry element broke contact and fell back to rally"
+            ("groupState" is hashValue -> [task, home, broken])
           - delayed attack orders that went out: AIC_fnc_drainOrders notes
             the objective in the commander key "ordersOut" (HashMap id ->
             time) when a queued ATTACK is issued ("Attack on X: orders
@@ -67,8 +69,8 @@
         most AIC_REPORT_PENDING_MAX, oldest first) and go first in the next
         messages ("(N more to follow)"). While throttled the old baseline is
         kept, so pending changes are reported on the next allowed call.
-        The OFFENSIVE posture line reads "we take the initiative, garrisons
-        hold". The first
+        The OFFENSIVE posture line reads "we seize the initiative and
+        maintain momentum, garrisons hold". The first
         call only stores the baseline and announces the commander.
 
         Does nothing if setting "reportToPlayers" is false. If no player is
@@ -359,13 +361,14 @@ private _parts = [];
 private _lastStance = _last getOrDefault ["stance", _stance];
 if (_stance != _lastStance) then {
     _parts pushBack (switch (_stance) do {
-        case "OFFENSIVE": { "Posture OFFENSIVE - we take the initiative, garrisons hold" };
+        case "OFFENSIVE": { "Posture OFFENSIVE - we seize the initiative and maintain momentum, garrisons hold" };
         case "DEFENSIVE": { "Posture DEFENSIVE - hold and defend our positions" };
         default { "Posture BALANCED - attack where we are strong, hold elsewhere" };
     });
 };
 
 private _lastOwners = _last getOrDefault ["owners", createHashMap];
+if !(_lastOwners isEqualType createHashMap) then { _lastOwners = createHashMap; };
 {
     private _id = _x getOrDefault ["id", ""];
     if !(_id in _lastOwners) then { continue };   // new objective, no news
@@ -394,6 +397,7 @@ private _lastOwners = _last getOrDefault ["owners", createHashMap];
 } forEach _objectives;
 
 private _lastThreatPos = _last getOrDefault ["threatPositions", []];
+if !(_lastThreatPos isEqualType []) then { _lastThreatPos = []; };
 {
     private _pos = _x get "pos";
     if (_lastThreatPos findIf { _x isEqualType [] && { count _x >= 2 } && { (_x distance2D _pos) < 600 } } >= 0) then { continue };
@@ -401,7 +405,7 @@ private _lastThreatPos = _last getOrDefault ["threatPositions", []];
     if !(_tCount isEqualType 0) then { _tCount = 0; };
     private _tPower = _x getOrDefault ["power", 0];
     if !(_tPower isEqualType 0) then { _tPower = 0; };
-    _parts pushBack format ["Enemy force (%1 contact(s), strength %2) at grid %3",
+    _parts pushBack format ["TIC / enemy force (%1 element(s), est. strength %2) at grid %3",
         _tCount, round _tPower, mapGridPosition _pos];
 } forEach _majorThreats;
 
@@ -479,7 +483,7 @@ private _breaks = createHashMap;  // group type  -> count
 private _typeNames = createHashMapFromArray [["INF", "infantry"], ["MOTOR", "motorised"], ["MECH", "mechanised"], ["ARMOR", "armoured"]];
 {
     private _what = _typeNames getOrDefault [_x, "mixed"];
-    _parts pushBack ([format ["%1 %2 group broke and fell back", ["A", "An"] select ((_what select [0, 1]) in ["a", "e", "i", "o", "u"]), _what], format ["%1 %2 groups broke and fell back", _y, _what]] select (_y > 1));
+    _parts pushBack ([format ["%1 %2 element broke contact and fell back to rally", ["A", "An"] select ((_what select [0, 1]) in ["a", "e", "i", "o", "u"]), _what], format ["%1 %2 elements broke contact and fell back to rally", _y, _what]] select (_y > 1));
 } forEach _breaks;
 
 // advice that changed a decision, each announced once
@@ -489,13 +493,13 @@ if (_hold != "" && {
 }) then { _parts pushBack _hold; };
 if (_abort != "" && { _abort != (_last getOrDefault ["abort", ""]) }) then {
     private _abortId = _abortRec select 1;
-    _parts pushBack format ["Assault on %1 called off - the staff judges it failing", _objNames getOrDefault [_abortId, _abortId]];
+    _parts pushBack format ["Assault on %1 aborted - staff assesses untenable, disengaging", _objNames getOrDefault [_abortId, _abortId]];
 };
 // assaults going in, each announced once
 private _lastGoes = _last getOrDefault ["goes", createHashMap];
 if !(_lastGoes isEqualType createHashMap) then { _lastGoes = createHashMap; };
 {
-    if !(_x in _lastGoes) then { _parts pushBack format ["Assault on %1 - going in now", _objNames getOrDefault [_y, _y]]; };
+    if !(_x in _lastGoes) then { _parts pushBack format ["Assault on %1 - crossing the line of departure", _objNames getOrDefault [_y, _y]]; };
 } forEach _goes;
 // assault reserves committed, each announced once (on the staff's advice:
 // assault "reserveAdvice", AIC_fnc_assaultCycle)
@@ -522,7 +526,7 @@ if !(_lastFails isEqualType createHashMap) then { _lastFails = createHashMap; };
     private _why = ([_cmd, _x] call AIC_fnc_getObjective) getOrDefault ["failReason", ""];
     private _name = _objNames getOrDefault [_x, _x];
     switch (_why) do {
-        case "failed": { _parts pushBack format ["Assault on %1 failed - the troops regroup", _name]; };
+        case "failed": { _parts pushBack format ["Assault on %1 stalled - pulling back to rally and reorganize", _name]; };
         case "shaken": { _parts pushBack format ["Assault on %1 called off - the attackers are shaken", _name]; };
         default {};
     };
@@ -532,10 +536,10 @@ if !(_lastFails isEqualType createHashMap) then { _lastFails = createHashMap; };
 private _lastNight = _last getOrDefault ["nightHolds", createHashMap];
 if !(_lastNight isEqualType createHashMap) then { _lastNight = createHashMap; };
 {
-    if !(_x in _lastNight) then { _parts pushBack format ["Waiting for darkness at %1", _objNames getOrDefault [_y, _y]]; };
+    if !(_x in _lastNight) then { _parts pushBack format ["Holding in assembly area at %1 for night attack", _objNames getOrDefault [_y, _y]]; };
 } forEach _nightHolds;
 
-// recon results (objective "reconContacts": -1 = the scouts were lost)
+// recon results (objective "reconContacts": -1 = scouts lost (no comms))
 private _lastRecons = _last getOrDefault ["recons", createHashMap];
 if !(_lastRecons isEqualType createHashMap) then { _lastRecons = createHashMap; };
 {
@@ -544,8 +548,8 @@ if !(_lastRecons isEqualType createHashMap) then { _lastRecons = createHashMap; 
     if !(_n isEqualType 0) then { _n = 0; };
     private _name = _objNames getOrDefault [_x, _x];
     _parts pushBack (switch (true) do {
-        case (_n < 0): { format ["Recon of %1: the scouts were lost", _name] };
-        case (_n == 0): { format ["Recon of %1: no contacts", _name] };
+        case (_n < 0): { format ["Recon of %1: scouts lost (no comms)", _name] };
+        case (_n == 0): { format ["Recon of %1: no hostile contact", _name] };
         default { format ["Recon of %1: %2 contact%3", _name, _n, ["", "s"] select (_n > 1)] };
     });
 } forEach _recons;

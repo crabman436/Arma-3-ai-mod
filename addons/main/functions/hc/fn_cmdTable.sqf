@@ -31,7 +31,9 @@
 */
 
 createHashMapFromArray [
-    // group behaviour
+    // group behaviour (setBehaviour sets units only; setBehaviourStrong also sets the
+    // group entity; Arma 3 2.04+ setCombatBehaviour sets group-level behaviour without
+    // resetting individual subordinate units)
     ["setBehaviour", { (_this select 0) setBehaviour (_this select 1) }],
     ["setBehaviourStrong", { (_this select 0) setBehaviourStrong (_this select 1) }],
     ["setCombatMode", { (_this select 0) setCombatMode (_this select 1) }],
@@ -46,6 +48,7 @@ createHashMapFromArray [
     ["doFollow", { (_this select 0) doFollow (_this select 1) }],
     ["doWatch", { (_this select 0) doWatch (_this select 1) }],
     ["doTarget", { (_this select 0) doTarget (_this select 1) }],
+    // fires a random burst count that cannot be cancelled mid-burst
     ["doSuppressiveFire", { (_this select 0) doSuppressiveFire (_this select 1) }],
     ["forceWeaponFire", { (_this select 0) forceWeaponFire (_this select 1) }],
     ["selectWeaponTurret", { (_this select 0) selectWeaponTurret (_this select 1) }],

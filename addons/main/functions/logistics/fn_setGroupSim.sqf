@@ -82,6 +82,10 @@ if (_airborne) exitWith { false };
 if (count _record > 0) then { _record set ["parked", true]; };
 if (_isParked) exitWith { false };
 
+// Arma 3 2.20 caveat (BI Wiki): calling enableDynamicSimulation true on an
+// already-crewed vehicle does not enable dynamic simulation for the vehicle
+// itself (only calling it before crewing works); this call freezes the crew
+// group as intended.
 _group enableDynamicSimulation true;
 ["%1: parked group %2", [_cmd getOrDefault ["side", side _group], groupId _group]] call AIC_fnc_log;
 

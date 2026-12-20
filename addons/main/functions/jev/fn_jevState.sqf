@@ -54,6 +54,18 @@
           "prev_advice": what the general did with the last advice
             (commander key "adviceLast", written by AIC_fnc_jevAdvisor)
           "assault_id": the id of the assault described (for the advisor)
+          "baseline_stance": unadjusted scripted posture from own/enemy
+            ratio and aggression (AIC_fnc_determineStance thresholds, without
+            Jev pull or hysteresis)
+          "arty_ready": bool, true when "useArtillery" is on and an active
+            ARTY group has a non-busy gun with HE ammo
+          "cas_ready": bool, true when "useAir" is on and an active non-RTB
+            PLANE (or gunship HELI when "useTransport" keeps light helis)
+            has fuel >= 25%, can move, is not rearming, and has combat ammo
+          "opp_trend": "growing" / "shrinking" / "steady" / "unknown",
+            comparing current known enemy power against the prior snapshot
+            stored under "lastEnemyPow_<side>" in AIC_ns "jev" (wall-clock
+            diag_tickTime timestamp, >= 10% or 2 power threshold)
 
     Parameters:
         0: HASHMAP - commander
@@ -113,6 +125,14 @@ private _recCache = []; // [leaderPos, power, task, targetObj]
 private _byType = createHashMap;   // type -> [count, strength sum, power]
 private _transit = 0;
 private _useMorale = ([_cmd, "useMorale"] call AIC_fnc_getSetting) isEqualTo true;
+private _useArty = ([_cmd, "useArtillery"] call AIC_fnc_getSetting) isEqualTo true;
+private _useAir = ([_cmd, "useAir"] call AIC_fnc_getSetting) isEqualTo true;
+private _keepTransports = ([_cmd, "useTransport"] call AIC_fnc_getSetting) isEqualTo true;
+private _hasArtyGunsFn = !isNil "AIC_fnc_artyGuns";
+private _hasCombatAmmoFn = !isNil "AIC_fnc_hasCombatAmmo";
+private _hasVehArmFn = !isNil "AIC_fnc_vehicleArmament";
+private _artyReady = false;
+private _casReady = false;
 private _qrfN = 0;
 private _qrfOut = 0;
 private _scoutsOut = 0;
@@ -149,6 +169,25 @@ private _shakyN = 0;
     private _ldr = leader _g;
     private _leaderPos = if (isNull _ldr) then { [] } else { getPosATL _ldr };
     _recCache pushBack [_leaderPos, _power, _task, _targetObj];
+    if (!_artyReady && { _useArty } && { _hasArtyGunsFn } && { _type isEqualTo "ARTY" } && { !(_task in ["RETREAT", "TRANSPORT", "TRANSPORTED", "RTB"]) }) then {
+        if (([_g, true, "HE"] call AIC_fnc_artyGuns) isNotEqualTo []) then { _artyReady = true; };
+    };
+    if (!_casReady && { _useAir } && { _hasCombatAmmoFn } && { _type in ["PLANE", "HELI"] } && { !(_task in ["RETREAT", "TRANSPORT", "TRANSPORTED", "RTB"]) }) then {
+        private _airfield = _y getOrDefault ["airfield", -1];
+        if (!(_airfield isEqualType 0) || { _airfield < 0 }) then {
+            private _veh = if (isNull _ldr) then { objNull } else { objectParent _ldr };
+            if (
+                !isNull _veh
+                && { alive _veh }
+                && { canMove _veh }
+                && { fuel _veh >= 0.25 }
+                && { _type isEqualTo "PLANE" || { !_keepTransports } || { _hasVehArmFn && { ([_veh] call AIC_fnc_vehicleArmament) >= 2 } } }
+                && { [_veh] call AIC_fnc_hasCombatAmmo }
+            ) then {
+                _casReady = true;
+            };
+        };
+    };
     // morale of the groups that can break (AIC_fnc_updateGroups)
     if (_useMorale && { _type in ["INF", "MOTOR", "MECH", "ARMOR"] } && { !((_y getOrDefault ["transportOnly", false]) isEqualTo true) }) then {
         private _m = [_y getOrDefault ["morale", 1], 1] call _fnc_num;
@@ -181,7 +220,7 @@ private _log = _cmd getOrDefault ["lossLog", []];
 if !(_log isEqualType []) then { _log = []; };
 // the whole log (up to AIC_LOSS_LOG_MAX) for an assault's losses since it was planned
 private _logAll = _log;
-private _firstFresh = _log findIf { _x isEqualType [] && { count _x >= 2 } && { (_now - (_x select 0)) <= AIC_LOSS_WINDOW } };
+private _firstFresh = _log findIf { _x isEqualType [] && { count _x >= 2 } && { (_x select 0) isEqualType 0 } && { (_now - (_x select 0)) <= AIC_LOSS_WINDOW } };
 _log = if (_firstFresh < 0) then { [] } else { _log select [_firstFresh] };
 private _lost = createHashMapFromArray [["u", 0], ["v", 0], ["g", 0]];
 {
@@ -311,7 +350,12 @@ private _bestKey = -1;
         ((_x getOrDefault ["task", ""]) isEqualTo "ATTACK" && { (_x getOrDefault ["objective", ""]) isEqualTo _id })
         || {
             (_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"
-            && { ((_x getOrDefault ["final", createHashMap]) getOrDefault ["objective", ""]) isEqualTo _id }
+            && {
+                private _final = _x getOrDefault ["final", createHashMap];
+                _final isEqualType createHashMap
+                && { (_final getOrDefault ["task", ""]) isEqualTo "ATTACK" }
+                && { (_final getOrDefault ["objective", ""]) isEqualTo _id }
+            }
         }
     };
     private _power = 0;
@@ -334,7 +378,7 @@ private _bestKey = -1;
     private _lostU = 0;
     private _lostG = 0;
     {
-        if (_x isEqualType [] && { count _x >= 3 } && { (_x select 0) >= _since }) then {
+        if (_x isEqualType [] && { count _x >= 3 } && { (_x select 0) isEqualType 0 } && { (_x select 0) >= _since }) then {
             private _own = ((_x select 2) in _hvs) || { count _x >= 4 && { (_x select 3) isEqualTo _id } };
             if (!_own) then { continue };
             if ((_x select 1) isEqualTo "U") then { _lostU = _lostU + 1; };
@@ -410,37 +454,84 @@ if (_garrisons isEqualType createHashMap && { count _garrisons > 0 }) then {
 private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select { _x isEqualType createHashMap };
 private _newestC = -1e6;
 private _oldestC = 1e9;
+private _hasSeen = false;
 {
     private _seen = [_x getOrDefault ["lastSeen", -1e6], -1e6] call _fnc_num;
-    _newestC = _newestC max _seen;
-    _oldestC = _oldestC min _seen;
+    if (_seen >= -1e5) then {
+        _hasSeen = true;
+        _newestC = _newestC max _seen;
+        _oldestC = _oldestC min _seen;
+    };
 } forEach _contacts;
 private _intel = createHashMapFromArray [
     ["contacts", count _contacts],
-    ["newest", [round (_now - _newestC), 9999] select (_contacts isEqualTo [])],
-    ["oldest", [round (_now - _oldestC), 9999] select (_contacts isEqualTo [])],
+    ["newest", [round (_now - _newestC), 9999] select (!_hasSeen)],
+    ["oldest", [round (_now - _oldestC), 9999] select (!_hasSeen)],
     ["types", [_contacts] call _fnc_types]
 ];
 
 // ------------------------------------------------------------------ the picture
 private _ownPower = [_cmd getOrDefault ["ownPower", 0], 0] call _fnc_num;
 private _enemyPower = [_cmd getOrDefault ["enemyPower", 0], 0] call _fnc_num;
+private _rawAggr = [_cmd, "aggression"] call AIC_fnc_getSetting;
+private _aggr = (([_rawAggr, 0.5] call _fnc_num) max 0) min 1;
+private _ratio = _ownPower / (_enemyPower max 1);
+// pure scripted stance thresholds (fn_determineStance, without Jev pull or hysteresis)
+private _baseVal = _ratio * (0.5 + _aggr);
+private _baselineStance = switch (true) do {
+    case (_ownPower <= 0): { "DEFENSIVE" };
+    case (_baseVal > 1.5): { "OFFENSIVE" };
+    case (_baseVal < 0.8): { "DEFENSIVE" };
+    default { "BALANCED" };
+};
+private _oppTrend = "unknown";
+if (!isNil "AIC_ns") then {
+    private _jevNs = AIC_ns getOrDefault ["jev", 0];
+    if (_jevNs isEqualType createHashMap) then {
+        private _trendKey = format ["lastEnemyPow_%1", _side];
+        private _tickNow = diag_tickTime;
+        private _prevSnap = _jevNs getOrDefault [_trendKey, []];
+        if (
+            _prevSnap isEqualType []
+            && { count _prevSnap >= 2 }
+            && { (_prevSnap select 0) isEqualType 0 }
+            && { (_prevSnap select 1) isEqualType 0 }
+            && { _tickNow >= (_prevSnap select 1) }
+        ) then {
+            private _prevPow = _prevSnap select 0;
+            private _delta = _enemyPower - _prevPow;
+            private _thresh = (_prevPow * 0.1) max 2;
+            _oppTrend = switch (true) do {
+                case (_delta >= _thresh): { "growing" };
+                case (_delta <= -_thresh): { "shrinking" };
+                default { "steady" };
+            };
+        };
+        _jevNs set [_trendKey, [_enemyPower, _tickNow]];
+    };
+};
 private _light = sunOrMoon;
 private _prev = _cmd getOrDefault ["adviceLast", createHashMap];
 if !(_prev isEqualType createHashMap) then { _prev = createHashMap; };
 // "HH:MM", zero-padded
-private _hours = floor daytime;
-private _minutes = floor ((daytime - _hours) * 60) min 59;
+private _dt = daytime;
+private _dtFloor = floor _dt;
+private _hours = _dtFloor mod 24;
+private _minutes = ((floor ((_dt - _dtFloor) * 60)) max 0) min 59;
 private _clock = format ["%1%2:%3%4", ["", "0"] select (_hours < 10), _hours, ["", "0"] select (_minutes < 10), _minutes];
 
 createHashMapFromArray [
     ["side", str _side],
     ["t", round (_now / 60)],
     ["stance", _cmd getOrDefault ["stance", "BALANCED"]],
-    ["aggr", [[_cmd, "aggression"] call AIC_fnc_getSetting] call _fnc_r1],
+    ["baseline_stance", _baselineStance],
+    ["aggr", [_rawAggr] call _fnc_r1],
     ["own", round _ownPower],
     ["enemy", round _enemyPower],
-    ["ratio", [_ownPower / (_enemyPower max 1)] call _fnc_r1],
+    ["ratio", [_ratio] call _fnc_r1],
+    ["opp_trend", _oppTrend],
+    ["arty_ready", _artyReady],
+    ["cas_ready", _casReady],
     ["grp", _grp],
     ["grp_fmt", "[groups, avg strength %, power]"],
     ["lost10m", _lost],

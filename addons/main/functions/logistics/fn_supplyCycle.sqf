@@ -113,6 +113,23 @@ private _fnc_needs = {
         private _vType = typeOf _v;
         private _vCfg = configOf _v;
         private _magCfg = configFile >> "CfgMagazines";
+        // exclude default pylon attachments from config turret defaults so a
+        // stripped pylon never keeps requesting ammo that rearmVehicle won't respawn
+        private _pylonsCfg = _vCfg >> "Components" >> "TransportPylonsComponent" >> "Pylons";
+        private _defPylonByTurret = createHashMap;
+        if (isClass _pylonsCfg) then {
+            {
+                private _tPath = getArray (_x >> "turret");
+                if (_tPath isEqualTo []) then { _tPath = [-1]; };
+                private _att = getText (_x >> "attachment");
+                if (_att isNotEqualTo "") then {
+                    private _attK = toLowerANSI _att;
+                    private _dmMap = _defPylonByTurret getOrDefault [_tPath, createHashMap];
+                    _dmMap set [_attK, (_dmMap getOrDefault [_attK, 0]) + 1];
+                    _defPylonByTurret set [_tPath, _dmMap];
+                };
+            } forEach (configProperties [_pylonsCfg, "isClass _x"]);
+        };
         private _sum = 0;
         private _weights = 0;
         private _empty = false;
@@ -124,6 +141,20 @@ private _fnc_needs = {
                 _p isEqualTo _path
             };
             private _defMags = [_vType, _vCfg, _path, _weps] call _fnc_liveDefMags;
+            private _defPylons = _defPylonByTurret getOrDefault [_path, createHashMap];
+            if (count _defPylons > 0) then {
+                private _rem = +_defPylons;
+                _defMags = _defMags select {
+                    private _mk = toLowerANSI _x;
+                    private _dp = _rem getOrDefault [_mk, 0];
+                    if (_dp > 0) then {
+                        _rem set [_mk, _dp - 1];
+                        false
+                    } else {
+                        true
+                    }
+                };
+            };
             if (_tm isEqualTo [] && {_defMags isNotEqualTo []}) then {
                 _empty = true;
             } else {

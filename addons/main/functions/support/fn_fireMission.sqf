@@ -6,7 +6,8 @@
         For every artillery-capable vehicle of the group (artilleryScanner == 1,
         alive, crewed gunner; up to _maxGuns free guns when > 0) a magazine of
         the mission's kind is chosen from getArtilleryAmmo (AIC_fnc_artilleryMagScore:
-        "HE" the default, "SMOKE" a smoke screen, "ILLUM" illumination) and the
+        "HE" the default [FFE / immediate suppression], "SMOKE" an obscuration
+        screen, "ILLUM" coordinated illumination [COORD ILLUM]) and the
         vehicle fires with doArtilleryFire if the target is inRangeOfArtillery
         for that magazine. The group is woken
         first (AIC_fnc_setGroupSim false), since a parked group would not
@@ -72,6 +73,8 @@ _rounds = ((round _rounds) max 1) min 12;
 // the crews of vehicles within the radius (aircraft above 50 m are ignored)
 private _dangerBlocked = false;
 if (!_skipDangerClose) then {
+    // Game-scale HE danger-close radius is 150 m (ATP 3-09.30 doctrine is 600 m
+    // for mortars/cannon artillery, which would starve fires in Arma town fights).
     private _dangerRadius = switch (_kind) do { case "SMOKE": { AIC_SMOKE_DANGER }; case "ILLUM": { 0 }; default { 150 }; };
     if (_dangerRadius > 0) then {
         private _fnc_friendly = {
@@ -96,8 +99,8 @@ if (!_skipDangerClose) then {
         if (_friendlyIdx >= 0) then {
             // (debug only: the refusal repeats every cycle while the friendlies stay)
             if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
-                ["fireMission (%1): danger close - friendly %2 within %3 m of %4, mission refused", [
-                    _side, _near select _friendlyIdx, _dangerRadius, mapGridPosition _target
+                ["fireMission (%1): DANGER CLOSE - friendly %2 within %3 m of %4, %5 mission refused", [
+                    _side, _near select _friendlyIdx, _dangerRadius, mapGridPosition _target, _kind
                 ]] call AIC_fnc_log;
             };
             _dangerBlocked = true;
@@ -107,22 +110,8 @@ if (!_skipDangerClose) then {
 if (_dangerBlocked) exitWith { false };
 
 // ---------------------------------------------------------------- guns
-private _guns = [];
-{
-    private _veh = objectParent _x;
-    if (!isNull _veh
-        && { alive _veh }
-        && { !(_veh in _guns) }
-        && { getNumber (configOf _veh >> "artilleryScanner") == 1 }
-        && { alive gunner _veh }
-        && { canFire _veh }
-        // a gun still on an earlier mission (measured: a second doArtilleryFire
-        // replaces the first, only the last order fires)
-        && { (_veh getVariable ["AIC_gunBusy", -1]) < time }
-    ) then {
-        _guns pushBack _veh;
-    };
-} forEach (units _group);
+// (skipBusy=true: a second doArtilleryFire replaces the first)
+private _guns = ([_group, true] call AIC_fnc_artyGuns) apply { _x select 0 };
 
 if (_guns isEqualTo []) exitWith {
     if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
@@ -187,8 +176,13 @@ if (count _record > 0) then {
     _record set ["lastMoveTime", time];
 };
 
-["fireMission (%1): %2 gun(s) of %3 firing %4 x %5 (%8) at %6, ETA %7 s", [
-    _side, _fired, groupId _group, _rounds, _usedMag, mapGridPosition _target, round _eta, _kind
+private _missionLabel = switch (_kind) do {
+    case "SMOKE": { "OBSCURATION / SMOKE" };
+    case "ILLUM": { "COORD ILLUM" };
+    default { "FFE / IMMEDIATE SUPPRESSION" };
+};
+["fireMission (%1): %2 gun(s) of %3 firing %4 (%5) - %6 x %7 at %8, ETA %9 s", [
+    _side, _fired, groupId _group, _missionLabel, _kind, _rounds, _usedMag, mapGridPosition _target, round _eta
 ]] call AIC_fnc_log;
 
 // ---------------------------------------------------------------- report

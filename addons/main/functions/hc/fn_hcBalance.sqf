@@ -98,6 +98,9 @@ if (!isNil "_stats" && { typeName _stats isEqualTo "HASHMAP" }) then {
 
 private _moved = 0;
 {
+    // BI Wiki setGroupOwner caveats: rapid back-to-back transfers can strip AI
+    // loadouts and dismount leaders of stationary vehicles; AIC_HC_MOVES bounds
+    // handovers per call while setMarch/garrisonPath clear local state first.
     if (_moved >= AIC_HC_MOVES) then { break };
     private _grp = _x;
     private _to = -1;

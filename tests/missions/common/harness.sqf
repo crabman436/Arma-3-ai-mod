@@ -49,13 +49,14 @@ AIC_T_cmd = {
 };
 
 AIC_T_deepCopy = {
-    params ["_val"];
+    params ["_val", ["_depth", 0]];
     if (isNil "_val") exitWith { nil };
+    if (_depth > 16) exitWith { _val };
     if (_val isEqualType createHashMap) exitWith {
         private _copy = createHashMap;
         {
             if (!isNil "_y") then {
-                _copy set [_x, [_y] call AIC_T_deepCopy];
+                _copy set [_x, [_y, _depth + 1] call AIC_T_deepCopy];
             };
         } forEach _val;
         _copy
@@ -65,7 +66,7 @@ AIC_T_deepCopy = {
         _out resize (count _val);
         {
             if (!isNil "_x") then {
-                _out set [_forEachIndex, [_x] call AIC_T_deepCopy];
+                _out set [_forEachIndex, [_x, _depth + 1] call AIC_T_deepCopy];
             };
         } forEach _val;
         _out
@@ -92,10 +93,10 @@ AIC_T_cleanup = {
         AIC_ns set ["profile", false];
         if (!isNil "AIC_T_savedNs") then {
             AIC_T_savedNs params ["_hasAF", "_savedAF", "_hasAFR", "_savedAFR", "_hasJev", "_savedJev", "_hasMods", "_savedMods"];
-            if (_hasAF) then { AIC_ns set ["airfields", [_savedAF] call AIC_T_deepCopy]; } else { AIC_ns deleteAt "airfields"; };
-            if (_hasAFR) then { AIC_ns set ["airfieldsRead", [_savedAFR] call AIC_T_deepCopy]; } else { AIC_ns deleteAt "airfieldsRead"; };
-            if (_hasJev) then { AIC_ns set ["jev", [_savedJev] call AIC_T_deepCopy]; } else { AIC_ns deleteAt "jev"; };
-            if (_hasMods) then { AIC_ns set ["objectiveModules", [_savedMods] call AIC_T_deepCopy]; } else { AIC_ns deleteAt "objectiveModules"; };
+            if (_hasAF) then { AIC_ns set ["airfields", _savedAF]; } else { AIC_ns deleteAt "airfields"; };
+            if (_hasAFR) then { AIC_ns set ["airfieldsRead", _savedAFR]; } else { AIC_ns deleteAt "airfieldsRead"; };
+            if (_hasJev) then { AIC_ns set ["jev", _savedJev]; } else { AIC_ns deleteAt "jev"; };
+            if (_hasMods) then { AIC_ns set ["objectiveModules", _savedMods]; } else { AIC_ns deleteAt "objectiveModules"; };
             AIC_T_savedNs = nil;
         };
     };
@@ -151,6 +152,7 @@ AIC_T_run = { params ["_tests"]; [_tests] spawn {
                 "objectiveModules" in AIC_ns, [AIC_ns getOrDefault ["objectiveModules", []]] call AIC_T_deepCopy
             ];
         } else {
+            // If AIC_ns did not exist before the test, leave it as initialized by the test's preInit.
             AIC_T_savedNs = nil;
         };
         private _h = [] spawn (compile preprocessFileLineNumbers _file);

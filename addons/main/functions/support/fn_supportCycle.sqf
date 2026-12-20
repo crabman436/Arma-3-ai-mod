@@ -6,7 +6,10 @@
 
         Artillery (if "useArtillery" and "artyCooldown" elapsed since
         "lastArtyTime"): walks the threat clusters strongest first (only
-        clusters with power >= 2 and a contact seen within the last 120 s),
+        clusters with power >= 2, a contact seen within the last 120 s, and
+        at least one non-air [or grounded aircraft] contact with position
+        error "err" <= 500 m; defensive illumination also skips air-only
+        clusters),
         finds an ARTY group with a gun that has the cluster centre
         inRangeOfArtillery (non-smoke/illum magazine) and calls
         AIC_fnc_fireMission. If that mission is refused (e.g. danger close)
@@ -171,6 +174,33 @@ private _fnc_freshness = {
     _now - _newest
 };
 
+// true when a cluster has a fresh (<= 120 s) ground (or grounded aircraft)
+// contact, or no contact list (synthetic prep target / minimal test record);
+// when _maxErr >= 0, that same contact must also have "err" (default 0) <= _maxErr
+private _fnc_hasGroundTarget = {
+    params ["_cluster", ["_maxErr", -1, [0]]];
+    private _contacts = (_cluster getOrDefault ["contacts", []]) select { _x isEqualType createHashMap };
+    if (_contacts isEqualTo []) exitWith { true };
+    (_contacts findIf {
+        private _isAir = (_x getOrDefault ["type", ""]) in ["HELI", "PLANE"];
+        private _groundedAir = false;
+        if (_isAir) then {
+            private _known = _x getOrDefault ["known", []];
+            if (_known isEqualType []) then {
+                _groundedAir = (_known findIf { alive _x && { _x isKindOf "Air" } && { isTouchingGround _x } }) >= 0;
+            };
+        };
+        private _seen = _x getOrDefault ["lastSeen", -1e6];
+        private _fresh = _seen isEqualType 0 && { (_now - _seen) <= 120 };
+        private _errOk = true;
+        if (_maxErr >= 0) then {
+            private _err = _x getOrDefault ["err", 0];
+            _errOk = _err isEqualType 0 && { _err <= _maxErr };
+        };
+        (!_isAir || { _groundedAir }) && { _fresh } && { _errOk }
+    }) >= 0
+};
+
 private _fnc_groupsOfType = {
     params ["_types"];
     _groups select {
@@ -199,10 +229,11 @@ private _fnc_prepFirst = {
 // the staff's prep_fires puts its objective first for the guns only
 private _artyPrep = if (count _prepPos >= 2) then { [_prepPos, _now] } else { _prep };
 
-// ======================================================================= SMOKE, HE AND ILLUMINATION
-// Smoke and illumination are laid by whatever battery has the rounds and the
-// range; the guns' turn at the enemy ("lastArtyTime" / artyCooldown) is not
-// used up by them. HE runs before illumination so a single battery lighting
+// ======================================================================= OBSCURATION (SMOKE), FFE (HE) AND COORD ILLUM
+// OBSCURATION (smoke) and COORD ILLUM (illumination) are laid by whatever
+// battery has the rounds and the range; the guns' turn at the enemy
+// ("lastArtyTime" / artyCooldown) is not used up by them. FFE / IMMEDIATE
+// SUPPRESSION (HE) runs before COORD ILLUM so a single battery lighting
 // a night assault does not lock itself out of HE on the same cycle; smoke
 // stays ahead of HE to screen active assaults.
 //  - smoke: AIC_fnc_assaultCycle asks for a screen on the near edge of the
@@ -235,30 +266,21 @@ if (_useArty) then {
         private _hasCapable = false;
         {
             private _grp = _x;
-            private _checked = [];
-            private _grpDist = 1e9;
-            {
-                private _veh = objectParent _x;
-                if (
-                    !isNull _veh
-                    && { alive _veh }
-                    && { !(_veh in _checked) }
-                    && { getNumber (configOf _veh >> "artilleryScanner") == 1 }
-                    && { alive gunner _veh }
-                    && { canFire _veh }
-                ) then {
-                    _checked pushBack _veh;
-                    if (((getArtilleryAmmo [_veh]) findIf { ([_x, _kind] call AIC_fnc_artilleryMagScore) >= 0 && { _target inRangeOfArtillery [[_veh], _x] } }) >= 0) then {
-                        _hasCapable = true;
-                        if ((_veh getVariable ["AIC_gunBusy", -1]) < time) then {
-                            _grpDist = _grpDist min (_veh distance2D _target);
-                        };
+            private _guns = [_grp, false, _kind, _target] call AIC_fnc_artyGuns;
+            if (_guns isNotEqualTo []) then {
+                _hasCapable = true;
+                private _grpDist = 1e9;
+                {
+                    private _veh = _x select 0;
+                    private _busyUntil = _veh getVariable ["AIC_gunBusy", -1];
+                    if (!(_busyUntil isEqualType 0) || { _busyUntil < time }) then {
+                        _grpDist = _grpDist min (_veh distance2D _target);
                     };
+                } forEach _guns;
+                if (_grpDist < _bestDist) then {
+                    _bestDist = _grpDist;
+                    _found = _grp;
                 };
-            } forEach (units _grp);
-            if (_grpDist < _bestDist) then {
-                _bestDist = _grpDist;
-                _found = _grp;
             };
         } forEach _artyGroups;
         [_found, _hasCapable]
@@ -307,7 +329,7 @@ if (_useArty) then {
                 if (_left isEqualTo [] || { !_anyBattery }) then {
                     // laid in full, or nobody has smoke with the range: spent
                     if (_laid > 0) then { _served = true; };
-                    ["supportCycle (%1): smoke screen for the assault on '%2': %3 point(s) laid, %4 to go%5", [
+                    ["supportCycle (%1): OBSCURATION smoke screen for assault on '%2': %3 point(s) laid, %4 to go%5", [
                         _sideS, _req param [2, ""], _laid, count _left, ["", " (no battery with smoke in range)"] select (!_anyBattery)
                     ]] call AIC_fnc_log;
                 } else {
@@ -315,7 +337,7 @@ if (_useArty) then {
                     if (_laid > 0) then {
                         _req set [3, true];
                         _served = true;
-                        ["supportCycle (%1): smoke screen for the assault on '%2': %3 point(s) laid, %4 to go", [
+                        ["supportCycle (%1): OBSCURATION smoke screen for assault on '%2': %3 point(s) laid, %4 to go", [
                             _sideS, _req param [2, ""], _laid, count _left
                         ]] call AIC_fnc_log;
                     };
@@ -334,7 +356,9 @@ if (_useArty) then {
         // only clusters worth a mission (strong enough, seen recently); checked
         // before any gun's magazines are scanned
         private _artyTargets = [_threats select {
-            (_x getOrDefault ["power", 0]) >= 2 && { ([_x] call _fnc_freshness) <= 120 }
+            (_x getOrDefault ["power", 0]) >= 2
+            && { ([_x] call _fnc_freshness) <= 120 }
+            && { [_x, 500] call _fnc_hasGroundTarget }
         }, _artyPrep] call _fnc_prepFirst;
         // preparatory fire (an assault's "prepTarget", or the staff's advice)
         // with no fresh cluster on the objective: the objective itself, a few
@@ -351,22 +375,8 @@ if (_useArty) then {
             private _batteries = [];
             {
                 private _grp = _x;
-                private _guns = [];
-                {
-                    private _veh = objectParent _x;
-                    if (!isNull _veh
-                        && { alive _veh }
-                        && { !(_veh in (_guns apply { _x select 0 })) }
-                        && { (_veh getVariable ["AIC_gunBusy", -1]) < time }
-                        && { getNumber (configOf _veh >> "artilleryScanner") == 1 }
-                        && { alive gunner _veh }
-                        && { canFire _veh }
-                    ) then {
-                        // the same magazine rule AIC_fnc_fireMission fires with
-                        private _mags = (getArtilleryAmmo [_veh]) select { ([_x] call AIC_fnc_artilleryMagScore) >= 0 };
-                        if (_mags isNotEqualTo []) then { _guns pushBack [_veh, _mags]; };
-                    };
-                } forEach (units _grp);
+                // the same magazine rule AIC_fnc_fireMission fires with
+                private _guns = [_grp, true, "HE"] call AIC_fnc_artyGuns;
                 if (_guns isNotEqualTo []) then { _batteries pushBack [_grp, _guns]; };
             } forEach _artyGroups;
             if (_batteries isNotEqualTo []) then {
@@ -412,7 +422,7 @@ if (_useArty) then {
                                 if (_friendlyIdx >= 0) then {
                                     _dangerBlocked = true;
                                     if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
-                                        ["supportCycle (%1): danger close - friendly %2 within %3 m of %4, mission refused", [
+                                        ["supportCycle (%1): DANGER CLOSE - friendly %2 within %3 m of %4, FFE mission refused", [
                                             _sideS, _near select _friendlyIdx, 150, mapGridPosition _target
                                         ]] call AIC_fnc_log;
                                     };
@@ -434,27 +444,10 @@ if (_useArty) then {
     // --- illumination (1 gun per flare, after HE)
     private _hasIllumBattery = false;
     if (_useIllum && { ([] call AIC_fnc_timeToNight) == 0 }) then {
-        private _seenGuns = [];
         {
-            {
-                private _veh = objectParent _x;
-                if (
-                    !isNull _veh
-                    && { alive _veh }
-                    && { !(_veh in _seenGuns) }
-                    && { (_veh getVariable ["AIC_gunBusy", -1]) < time }
-                    && { getNumber (configOf _veh >> "artilleryScanner") == 1 }
-                    && { alive gunner _veh }
-                    && { canFire _veh }
-                ) then {
-                    _seenGuns pushBack _veh;
-                    if (((getArtilleryAmmo [_veh]) findIf { ([_x, "ILLUM"] call AIC_fnc_artilleryMagScore) >= 0 }) >= 0) then {
-                        _hasIllumBattery = true;
-                    };
-                };
-                if (_hasIllumBattery) exitWith {};
-            } forEach (units _x);
-            if (_hasIllumBattery) exitWith {};
+            if (([_x, true, "ILLUM"] call AIC_fnc_artyGuns) isNotEqualTo []) exitWith {
+                _hasIllumBattery = true;
+            };
         } forEach _artyGroups;
     };
     if (_hasIllumBattery) then {
@@ -512,7 +505,11 @@ if (_useArty) then {
                 if ((_now - (_o getOrDefault ["illumTime", -1e6])) < AIC_ILLUM_INTERVAL) then { continue };
                 private _r = _o getOrDefault ["radius", 150];
                 if !(_r isEqualType 0) then { _r = 150; };
-                private _near = _threats findIf { ((_x get "pos") distance2D _oPos) < (_r + AIC_OBJ_THREAT_RANGE) && { ([_x] call _fnc_freshness) <= 120 } };
+                private _near = _threats findIf {
+                    ((_x get "pos") distance2D _oPos) < (_r + AIC_OBJ_THREAT_RANGE)
+                    && { ([_x] call _fnc_freshness) <= 120 }
+                    && { [_x] call _fnc_hasGroundTarget }
+                };
                 if (_near < 0) then { continue };
                 private _oId = _o getOrDefault ["id", ""];
                 private _def = _groups select {

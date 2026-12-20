@@ -108,3 +108,30 @@ private _relSum = 0;
 [_id, _bigAtk == 0, format ["F04: infeasible big attack not launched from shared surplus (%1 groups)", _bigAtk]] call AIC_T_check;
 [_id, _smallAtk == 1, format ["F04: feasible smaller attack still gets the 1 surplus squad (%1 groups)", _smallAtk]] call AIC_T_check;
 [_id, _relSum <= 8, format ["F04: total released garrison power %1 stays within surplus 8", _relSum]] call AIC_T_check;
+
+// Direct pure checks on AIC_fnc_checkAttackFeasibility (shared surplus + no mutation)
+private _fRelMap = createHashMapFromArray [["prev", 2]];
+private _fGarrisons = createHashMapFromArray [
+    ["home_1", createHashMapFromArray [["surplus", 6], ["released", _fRelMap]]]
+];
+private _fRelPow = createHashMap;
+private _fCands = [
+    createHashMapFromArray [["power", 5], ["rawPower", 5], ["type", "INF"], ["hv", "cand_a"], ["home", "home_1"], ["garrisoned", true], ["qrfBase", ""], ["outpost", []]],
+    createHashMapFromArray [["power", 5], ["rawPower", 5], ["type", "INF"], ["hv", "cand_b"], ["home", "home_1"], ["garrisoned", true], ["qrfBase", ""], ["outpost", []]]
+];
+private _fTgt10 = createHashMapFromArray [["task", "ATTACK"], ["urban", false], ["required", 10], ["requiredBase", 6], ["committed", 0], ["id", "tgt_1"], ["kind", "OBJ"]];
+private _fTgt5 = createHashMapFromArray [["task", "ATTACK"], ["urban", false], ["required", 5], ["requiredBase", 5], ["committed", 0], ["id", "tgt_1"], ["kind", "OBJ"]];
+
+private _fOk10 = [_fTgt10, _fCands, false, _fGarrisons, _fRelPow, true, ""] call AIC_fnc_checkAttackFeasibility;
+private _fOk5 = [_fTgt5, _fCands, false, _fGarrisons, _fRelPow, true, ""] call AIC_fnc_checkAttackFeasibility;
+private _fOkHold = [_fTgt10, _fCands, true, _fGarrisons, _fRelPow, true, ""] call AIC_fnc_checkAttackFeasibility;
+_fRelPow set ["home_1", 2];
+private _fOk5AfterRel = [_fTgt5, _fCands, false, _fGarrisons, _fRelPow, true, ""] call AIC_fnc_checkAttackFeasibility;
+
+[_id, !_fOk10 && { _fOk5 } && { _fOkHold } && { !_fOk5AfterRel },
+    format ["F04 checkAttackFeasibility: shared surplus not double-counted (req10=%1 req5=%2 hold=%3 afterRel2=%4)", _fOk10, _fOk5, _fOkHold, _fOk5AfterRel]] call AIC_T_check;
+[_id, (keys _fRelMap) isEqualTo ["prev"]
+    && { (_fRelMap getOrDefault ["prev", -1]) == 2 }
+    && { ((_fGarrisons get "home_1") getOrDefault ["surplus", -1]) == 6 }
+    && { (_fRelPow getOrDefault ["home_1", -1]) == 2 },
+    "F04 checkAttackFeasibility: does not mutate garrisons[released], surplus, or releasedPower"] call AIC_T_check;

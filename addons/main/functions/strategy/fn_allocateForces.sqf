@@ -40,7 +40,8 @@
  *        - OFFENSIVE/BALANCED: enemy-held / contested / unowned objectives
  *          -> ATTACK targets, ordered by "score"; an own base ("BASE"
  *          source, "BASE_HQ" included) taken by the enemy also in DEFENSIVE
- *        - DEFENSIVE: no other objective attacks; only weak threat clusters
+ *        - DEFENSIVE: no other objective attacks; only weak fresh ground
+ *          threat clusters (not air-only, err <= 500 m, age <= AIC_EST_FRESH)
  *          close to HQ/own objectives are counter-attacked (ATTACK,
  *          objective "").
  *      Local threat of an objective: the threat clusters within its radius
@@ -314,7 +315,7 @@ if (_manageGarrisons) then {
                 _tp
             ]
         } else {
-            [str _x]
+            [str _x, "", "", -1, "", -1, "", "", "", []]
         }
     };
     _gSigGroups sort true;
@@ -1187,6 +1188,26 @@ if (_stance == "DEFENSIVE") then {
         private _cpow = _cl getOrDefault ["power", 0];
         if (!(_cpow isEqualType 0) || {_cpow <= 0}) then {continue};
         if (_cpow > 0.35 * _ownPower) then {continue};
+        // never send ground squads to counter-attack an air-only flyover or a
+        // stale/low-confidence rumor (missing optional fields stay eligible)
+        private _contacts = (_cl getOrDefault ["contacts", []]) select {_x isEqualType createHashMap};
+        if (_contacts isNotEqualTo [] && {
+            (_contacts findIf {
+                private _isAir = (_x getOrDefault ["type", ""]) in ["HELI", "PLANE"];
+                private _groundedAir = false;
+                if (_isAir) then {
+                    private _known = _x getOrDefault ["known", []];
+                    if (_known isEqualType []) then {
+                        _groundedAir = (_known findIf {alive _x && {_x isKindOf "Air"} && {isTouchingGround _x}}) >= 0;
+                    };
+                };
+                private _seen = _x getOrDefault ["lastSeen", _now];
+                private _fresh = _seen isEqualType 0 && {(_now - _seen) <= AIC_EST_FRESH};
+                private _err = _x getOrDefault ["err", 0];
+                private _accurate = _err isEqualType 0 && {_err <= 500};
+                (!_isAir || {_groundedAir}) && {_fresh} && {_accurate}
+            }) < 0
+        }) then {continue};
 
         private _near = (_cpos distance2D _hq) < AIC_THREAT_RADIUS
             || {(_ownObjs findIf {((_x get "pos") distance2D _cpos) < ((_x getOrDefault ["radius", 300]) + 1000)}) >= 0};
@@ -1530,43 +1551,10 @@ private _fnc_release = {
     // feasibility (skipped when already >= required, live assault, or HQ/reserve DEFEND)
     private _feasible = true;
     if (_needFeasible) then {
-        // estimate with one shared surplus budget per garrison: groups of one
-        // home compete for its surplus, and only as many as it can spare count
-        // (AIC_fnc_canLeaveGarrison applies the same rule at commit time)
-        // (most effective first, so a home's budget goes to what helps most)
-        private _availEff = 0;
-        private _budget = createHashMap; // home id -> surplus still to spare
-        // ([eff, index]: sort compares later elements on ties, never a HashMap)
-        private _byEff = [];
-        {_byEff pushBack [(_x get "power") * ([_x get "type", _task, _target get "urban"] call _fnc_suit), _forEachIndex]} forEach _cands;
-        _byEff sort false;
-        {
-            _x params ["_eff", "_ci"];
-            private _info = _cands select _ci;
-            private _home = [_info, _target] call _fnc_surplusHome;
-            if (_home == "") then {
-                _availEff = _availEff + _eff;
-            } else {
-                if !(_home in _budget) then {_budget set [_home, [_home] call _fnc_homeSpare]};
-                private _left = _budget get _home;
-                if (_left >= (_info get "rawPower")) then {
-                    _budget set [_home, _left - (_info get "rawPower")];
-                    _availEff = _availEff + _eff;
-                };
-            };
-        } forEach _byEff;
-
-        if (_task == "ATTACK") then {
-            if (_holding) then {
-                // hysteresis for groups already attacking (without the
-                // stall boost, which only asks for more new force)
-                _feasible = (_committed + _availEff) >= ((_target getOrDefault ["requiredBase", _required]) * 0.75);
-            } else {
-                _feasible = (_committed + _availEff) >= _required;
-            };
-        } else {
-            _feasible = (_committed + _availEff) >= (_required * 0.6);
-        };
+        _feasible = [
+            _target, _cands, _holding, _garrisons, _releasedPower,
+            _manageGarrisons, _hqObjId, _fnc_suit
+        ] call AIC_fnc_checkAttackFeasibility;
     };
 
     if (!_feasible) then {

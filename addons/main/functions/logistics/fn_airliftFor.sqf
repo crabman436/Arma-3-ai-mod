@@ -82,10 +82,12 @@ private _fnc_idlePlanes = {
     {
         private _r = _y;
         if !(_r isEqualType createHashMap) then { continue };
+        private _af = _r getOrDefault ["airfield", -1];
         if ((_r getOrDefault ["type", ""]) isEqualTo "PLANE"
             && { (_r getOrDefault ["task", ""]) isEqualTo "IDLE" }
             && { !((_r getOrDefault ["antiAir", false]) isEqualTo true) }
-            && { (_r getOrDefault ["airfield", -1]) < 0 }) then {
+            && { _af isEqualType 0 }
+            && { _af < 0 }) then {
             _res pushBack _r;
         };
     } forEach _gd;
@@ -162,8 +164,8 @@ if (count _lift == 0) then {
     } forEach _idlePlanes;
     if (_best isEqualTo []) exitWith {};
     _best params ["_pGrp", "_veh", "_seats", "_pRec"];
-    // (a sequence, not the second: two squads planned in one cycle for the
-    // same pair of airfields must not share an id)
+    // (a chalk sequence number, not the second: two chalks planned in one
+    // cycle for the same pair of airfields must not share an id)
     private _seq = (_cmd getOrDefault ["airliftSeq", 0]) + 1;
     _cmd set ["airliftSeq", _seq];
     private _id = format ["%1>%2#%3", _a select 0, _b select 0, _seq];

@@ -2,7 +2,7 @@
  * Name: AIC_fnc_isAntiAir
  * Description:
  *   Tells whether a ground vehicle is an anti-air vehicle: it has real
- *   weapons or pylon ordnance, and its editor subcategory is an anti-air
+ *   weapons or combat pylon ordnance, and its editor subcategory is an anti-air
  *   one (modded vehicles usually follow the vanilla "EdSubcat_AAs" name),
  *   or one of its weapons / pylons fires ammunition made only for air
  *   targets (airLock >= 2). Cached per vehicle loadout in "AIC_weaponCache"
@@ -30,7 +30,7 @@ if (_vCache isEqualType [] && { count _vCache >= 4 } && { (_vCache select 3) >= 
     (_vCache select 3) == 1
 };
 
-private _pylonMags = (getPylonMagazines _veh) select { _x isNotEqualTo "" };
+private _pylonMags = (getPylonMagazines _veh) select { _x isNotEqualTo "" && { [_x] call AIC_fnc_isCombatMag } };
 private _result = false;
 if (_turrets isNotEqualTo [] || { _pylonMags isNotEqualTo [] }) then {
     _result = ((toLowerANSI getText (configOf _veh >> "editorSubcategory")) find "_aa") >= 0;

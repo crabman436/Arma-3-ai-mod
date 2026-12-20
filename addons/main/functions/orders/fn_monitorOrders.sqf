@@ -425,6 +425,10 @@ private _qrfHome = [];
             };
             if ((_objRec getOrDefault ["reconGroup", ""]) isEqualTo (hashValue _group)) then {_objRec set ["reconGroup", ""]};
         };
+        private _airfield = _rec getOrDefault ["airfield", -1];
+        if (_airfield isEqualType 0 && { _airfield >= 0 }) then {
+            [_rec] call AIC_fnc_deleteHelipads;
+        };
         [_rec, true] call AIC_fnc_setIdle;
         [_group, "setBehaviour", "AWARE"] call AIC_fnc_do;
         [_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;

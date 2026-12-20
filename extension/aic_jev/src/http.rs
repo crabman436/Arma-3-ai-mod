@@ -10,12 +10,16 @@ use ureq::Agent;
 use crate::jev::API_URL;
 
 /// Whole-request timeout (connect + send + receive).
+/// We use `timeout_global` alone rather than `timeout_resolve`, which spawns
+/// a helper thread on most platforms in `ureq`.
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// Pause before the single retry.
 pub const RETRY_DELAY: Duration = Duration::from_secs(1);
 /// Maximum pause honoured from a `Retry-After` header on HTTP 429.
 pub const MAX_RETRY_AFTER: Duration = Duration::from_secs(10);
 /// How many times a failed request is retried.
+/// Worst-case worker block time is `REQUEST_TIMEOUT (10s) + MAX_RETRY_AFTER (10s)
+/// + REQUEST_TIMEOUT (10s) = 30s` with `MAX_CONCURRENT_WORKERS = 16` (`lib.rs`).
 pub const RETRY_COUNT: usize = 1;
 /// Error bodies are cut to this many characters in the callback message.
 pub const MAX_ERROR_DETAIL_CHARS: usize = 300;
@@ -163,7 +167,9 @@ fn is_retryable_read_error(status: u16, error: &ureq::Error) -> bool {
         }
 }
 
-/// Parses a numeric `Retry-After` header in seconds, capped at `MAX_RETRY_AFTER`.
+/// Parses a numeric RFC 9110 §10.2.3 `Retry-After` `delay-seconds` value,
+/// capped at `MAX_RETRY_AFTER`. `HTTP-date` values are intentionally not parsed
+/// and return `None` (falling back to `RETRY_DELAY`).
 pub fn parse_retry_after(header_value: Option<&str>) -> Option<Duration> {
     let seconds: f64 = header_value?.trim().parse().ok()?;
     if !seconds.is_finite() || seconds < 0.0 {
@@ -201,6 +207,18 @@ fn truncate_chars(text: &str, max_chars: usize) -> String {
     truncated
 }
 
+/// Shared HTTPS agent.
+///
+/// Verified against `ureq 3.5.1` (`Config::default()` in `config.rs`):
+/// - `max_idle_age` defaults to 15 s while `jevInterval` defaults to `0`,
+///   falling back to `loopInterval` (30 s), so keep-alive connections usually
+///   expire between cycles and each ask performs a fresh TCP+TLS handshake
+///   (fine at low QPS).
+/// - `Agent::config_builder()` inherits `proxy: Proxy::try_from_env()`, reading
+///   exact uppercase or lowercase `ALL_PROXY`/`all_proxy`,
+///   `HTTPS_PROXY`/`https_proxy`, `HTTP_PROXY`/`http_proxy`, and
+///   `NO_PROXY`/`no_proxy` (not mixed case); the Windows registry
+///   `win-system-proxy` feature is not enabled in `Cargo.toml`.
 fn agent() -> &'static Agent {
     static AGENT: OnceLock<Agent> = OnceLock::new();
     AGENT.get_or_init(|| {

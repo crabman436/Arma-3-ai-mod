@@ -33,3 +33,32 @@ private _ok = [_rec, true] call AIC_fnc_setIdle;
     && { (_rec getOrDefault ["rallyHq", true]) isEqualTo false }
     && { (_rec getOrDefault ["reconArrive", 0]) == -1 },
     format ["setIdle clears rallyObj '%1', rallyHq %2, reconArrive %3", _rec getOrDefault ["rallyObj", "?"], _rec getOrDefault ["rallyHq", "?"], _rec getOrDefault ["reconArrive", "?"]]] call AIC_T_check;
+
+// AIC_fnc_clearRideFields resets pairing fields, keeps "final" as a HashMap, and deletes fast-rope / ride keys
+private _rideRec = createHashMapFromArray [
+    ["transport", _g],
+    ["transportVeh", objNull],
+    ["final", createHashMapFromArray [["task", "ATTACK"]]],
+    ["transportPhase", "BOARDING"],
+    ["riders", [_g]],
+    ["ropeTime", time],
+    ["ropeLeft", [_g]],
+    ["ropeAce", true],
+    ["rideId", 42]
+];
+private _cleared = [_rideRec] call AIC_fnc_clearRideFields;
+private _emptyCleared = [createHashMap] call AIC_fnc_clearRideFields;
+[_id, _cleared
+    && { !_emptyCleared }
+    && { isNull (_rideRec getOrDefault ["transport", grpNull]) }
+    && { isNull (_rideRec getOrDefault ["transportVeh", objNull]) }
+    && { "final" in _rideRec }
+    && { (_rideRec get "final") isEqualType createHashMap }
+    && { count (_rideRec get "final") == 0 }
+    && { (_rideRec getOrDefault ["transportPhase", "x"]) isEqualTo "" }
+    && { (_rideRec getOrDefault ["riders", [1]]) isEqualTo [] }
+    && { !("ropeTime" in _rideRec) }
+    && { !("ropeLeft" in _rideRec) }
+    && { !("ropeAce" in _rideRec) }
+    && { !("rideId" in _rideRec) },
+    "clearRideFields resets pairing fields, keeps final as empty HASHMAP, and deletes ropeTime/ropeLeft/ropeAce/rideId"] call AIC_T_check;

@@ -173,13 +173,23 @@ if (_observers isNotEqualTo []) then {
             if (isNull _eg) then { continue };
             private _key = hashValue _eg;
             if !(_err isEqualType 0) then { _err = 1e6; };
-            // [knownByGroup, knownByUnit, lastSeen, lastThreat, side, errorMargin, position]
-            private _seenAt = if (_local) then {
+            // [knownByGroup, knownByUnit, lastSeen, lastThreat, side, errorMargin, position, ignoreTarget (2.18+)]
+            // Defensive against stale/mid-frame transitions where ignoreTarget is set after nearTargets.
+            private _ignored = false;
+            private _seenAt = -1;
+            if (_local) then {
                 private _tk = _ownLeader targetKnowledge _obj;
-                if (count _tk >= 3 && { (_tk select 2) isEqualType 0 }) then { _tk select 2 } else { -1 }
+                if (_tk isEqualType []) then {
+                    if (count _tk > 7 && { (_tk param [7, false, [false]]) isEqualTo true }) then {
+                        _ignored = true;
+                    } else {
+                        if (count _tk >= 3 && { (_tk select 2) isEqualType 0 }) then { _seenAt = _tk select 2; };
+                    };
+                };
             } else {
-                if (_rSeen isEqualType 0) then { _rSeen } else { -1 }
+                if (_rSeen isEqualType 0) then { _seenAt = _rSeen; };
             };
+            if (_ignored) then { continue };
             // a scout confirms only what it saw itself on this job, lately
             // (not knowledge its group had before it set out)
             if (_isRecon && { _seenAt > _reconStart } && { (_now - _seenAt) <= AIC_EST_FRESH }) then {

@@ -157,22 +157,17 @@ private _records = (values _groupData) select {
 // artillery of our own that can prepare an objective (alive gunner, canFire, HE ammo)
 private _artyGuns = [];
 if (_useArtillery) then {
+    private _seenVehs = [];
     {
         if ((_x getOrDefault ["type", ""]) isEqualTo "ARTY"
-            && {!((_x getOrDefault ["task", "IDLE"]) in ["RETREAT", "TRANSPORT", "TRANSPORTED", "RTB"])}) then {
+            && { !((_x getOrDefault ["task", "IDLE"]) in ["RETREAT", "TRANSPORT", "TRANSPORTED", "RTB"]) }) then {
             {
-                private _veh = objectParent _x;
-                if (!isNull _veh
-                    && {alive _veh}
-                    && {(_artyGuns findIf {(_x select 0) isEqualTo _veh}) < 0}
-                    && {getNumber (configOf _veh >> "artilleryScanner") == 1}
-                    && {alive gunner _veh}
-                    && {canFire _veh}
-                ) then {
-                    private _mags = (getArtilleryAmmo [_veh]) select {([_x, "HE"] call AIC_fnc_artilleryMagScore) >= 0};
-                    if (_mags isNotEqualTo []) then {_artyGuns pushBack [_veh, _mags]};
+                private _veh = _x select 0;
+                if !(_veh in _seenVehs) then {
+                    _seenVehs pushBack _veh;
+                    _artyGuns pushBack _x;
                 };
-            } forEach (units (_x get "group"));
+            } forEach ([_x get "group", false, "HE"] call AIC_fnc_artyGuns);
         };
     } forEach _records;
 };
