@@ -23,7 +23,7 @@
             ("Moving 2 groups from Base to X to reinforce the garrison");
             groups that also left by transport are only reported once.
             ("groupState": hashValue group -> [task, home, broken]; groups not in
-            the previous baseline are never announced)
+            the previous baseline are only announced when task is "TRANSPORTED")
           - Jev advice that changed a decision (AIC_fnc_jevAdvisor hooks):
             an attack held back ("advice" "hold_target" / "hold_reason":
             "Attack on X postponed - intel too old"; the last hold text and
@@ -96,7 +96,7 @@ if !(([_cmd, "reportToPlayers"] call AIC_fnc_getSetting) isEqualTo true) exitWit
 };
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
-if ((allPlayers findIf { alive _x && { (side group _x) isEqualTo _side } && { !(_x isKindOf "HeadlessClient_F") } }) < 0) exitWith {
+if ((allPlayers findIf { (side group _x) isEqualTo _side && { !(_x isKindOf "HeadlessClient_F") } }) < 0) exitWith {
     private _now = time;
     private _stance = _cmd getOrDefault ["stance", "BALANCED"];
     private _objectives = (_cmd getOrDefault ["objectives", []]) select { _x isEqualType createHashMap };
@@ -342,13 +342,15 @@ private _fnc_storeBaseline = {
 
 // --- first call: baseline + greeting
 if (count _last == 0) exitWith {
+    private _sent = [_side, format ["AI commander has taken command: %1 groups under orders, %2 objectives, posture %3.",
+        count (_cmd getOrDefault ["groups", []]), count _objectives, _stance]] call AIC_fnc_sideMessage;
+    if (!_sent) exitWith { false };
     _last = createHashMap;
     [_last] call _fnc_storeBaseline;
     _last set ["time", _now];
     _cmd set ["lastReport", _last];
     _cmd set ["ordersOut", createHashMap];
-    [_side, format ["AI commander has taken command: %1 groups under orders, %2 objectives, posture %3.",
-        count (_cmd getOrDefault ["groups", []]), count _objectives, _stance]] call AIC_fnc_sideMessage
+    true
 };
 
 // --- diff

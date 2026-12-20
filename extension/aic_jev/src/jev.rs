@@ -23,7 +23,11 @@ pub fn complete_body(body: &str, model: &str) -> Result<String, String> {
     let object = parsed
         .as_object_mut()
         .ok_or_else(|| "body must be a JSON object".to_string())?;
-    let has_model = object.get("model").is_some_and(|value| !value.is_null());
+    let has_model = object.get("model").is_some_and(|value| match value {
+        Value::Null => false,
+        Value::String(text) => !text.trim().is_empty(),
+        _ => true,
+    });
     if has_model || model.trim().is_empty() {
         return Ok(body.to_string());
     }
@@ -58,7 +62,8 @@ pub fn payload_from_response(body: &str) -> Result<String, String> {
 }
 
 /// One `[qid, type, value, confidence, probsArray]` entry, or `None` when a
-/// `"noul"` answer has a missing, `null`, or non-numeric probability.
+/// `"noul"` probability, `"choice"` string, or `"score"` number is missing,
+/// wrong-typed, or non-finite.
 fn answer_entry(qid: &str, answer: &Value) -> Option<String> {
     let kind = answer.get("type").and_then(Value::as_str).unwrap_or("");
     let (value, confidence, probabilities) = match kind {
@@ -77,16 +82,25 @@ fn answer_entry(qid: &str, answer: &Value) -> Option<String> {
                 ],
             )
         }
-        "choice" => (
-            escape_string(answer.get("choice").and_then(Value::as_str).unwrap_or("")),
-            number_or_zero(answer.get("confidence")).clamp(0.0, 1.0),
-            probabilities_of(answer.get("probabilities")),
-        ),
-        "score" => (
-            format_number(number_or_zero(answer.get("score"))),
-            number_or_zero(answer.get("confidence")).clamp(0.0, 1.0),
-            probabilities_of(answer.get("probabilities")),
-        ),
+        "choice" => {
+            let choice = answer.get("choice").and_then(Value::as_str)?;
+            (
+                escape_string(choice),
+                number_or_zero(answer.get("confidence")).clamp(0.0, 1.0),
+                probabilities_of(answer.get("probabilities")),
+            )
+        }
+        "score" => {
+            let score = answer
+                .get("score")
+                .and_then(Value::as_f64)
+                .filter(|number| number.is_finite())?;
+            (
+                format_number(score),
+                number_or_zero(answer.get("confidence")).clamp(0.0, 1.0),
+                probabilities_of(answer.get("probabilities")),
+            )
+        }
         _ => (escape_string(""), 0.0, Vec::new()),
     };
     let probabilities_array = format_array(
@@ -121,13 +135,13 @@ fn number_or_zero(value: Option<&Value>) -> f64 {
         .unwrap_or(0.0)
 }
 
-/// Flattens a `{key: p}` object into ordered pairs. Numeric keys (score
-/// levels) are ordered numerically, other keys alphabetically.
+/// Flattens a `{key: p}` object into ordered pairs. Finite numeric keys (score
+/// levels) are ordered numerically ascending, other keys alphabetically.
 fn probabilities_of(value: Option<&Value>) -> Vec<(String, f64)> {
     let Some(object) = value.and_then(Value::as_object) else {
         return Vec::new();
     };
-    let mut keyed: Vec<(bool, Option<i64>, &str, f64)> = object
+    let mut keyed: Vec<(Option<f64>, &str, f64)> = object
         .iter()
         .map(|(key, probability)| {
             let clamped = probability
@@ -135,14 +149,19 @@ fn probabilities_of(value: Option<&Value>) -> Vec<(String, f64)> {
                 .filter(|number| number.is_finite())
                 .unwrap_or(0.0)
                 .clamp(0.0, 1.0);
-            let num_rank = key.parse::<f64>().ok().map(|number| (number * 1000.0) as i64);
-            (num_rank.is_none(), num_rank, key.as_str(), clamped)
+            let num_rank = key.parse::<f64>().ok().filter(|number| number.is_finite());
+            (num_rank, key.as_str(), clamped)
         })
         .collect();
-    keyed.sort_unstable_by(|a, b| (a.0, a.1, a.2).cmp(&(b.0, b.1, b.2)));
+    keyed.sort_unstable_by(|a, b| match (a.0, b.0) {
+        (Some(x), Some(y)) => x.total_cmp(&y).then_with(|| a.1.cmp(b.1)),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => a.1.cmp(b.1),
+    });
     keyed
         .into_iter()
-        .map(|(_, _, key, clamped)| (key.to_string(), clamped))
+        .map(|(_, key, clamped)| (key.to_string(), clamped))
         .collect()
 }
 
@@ -323,5 +342,60 @@ mod tests {
         assert!(!data.contains('\0'));
         assert!(std::ffi::CString::new(data.clone()).is_ok());
         assert_eq!(data, "[\"tg\",true,[[\"q1\",\"choice\",\"ab\",0.5,[[\"ab\",0.5]]]]]");
+    }
+
+    #[test]
+    fn complete_body_treats_empty_and_whitespace_model_as_absent() {
+        for body in [
+            r#"{"model":"","state":"x","questions":{}}"#,
+            r#"{"model":"   ","state":"x","questions":{}}"#,
+            r#"{"model":null,"state":"x","questions":{}}"#,
+        ] {
+            let completed = complete_body(body, "jev-latest").unwrap();
+            let parsed: Value = serde_json::from_str(&completed).unwrap();
+            assert_eq!(parsed["model"], "jev-latest", "failed for {body}");
+        }
+    }
+
+    #[test]
+    fn missing_or_invalid_choice_and_score_are_skipped() {
+        let body = r#"{"answers":{
+            "c_missing":{"type":"choice","confidence":0.9},
+            "c_null":{"type":"choice","choice":null,"confidence":0.9},
+            "c_num":{"type":"choice","choice":1,"confidence":0.9},
+            "s_missing":{"type":"score","confidence":0.9},
+            "s_null":{"type":"score","score":null,"confidence":0.9},
+            "s_str":{"type":"score","score":"2","confidence":0.9},
+            "c_ok":{"type":"choice","choice":"go","confidence":0.5,"probabilities":{}},
+            "s_zero":{"type":"score","score":0,"confidence":0.5,"probabilities":{}}
+        }}"#;
+        assert_eq!(
+            payload_from_response(body).unwrap(),
+            concat!(
+                "[",
+                "[\"c_ok\",\"choice\",\"go\",0.5,[]],",
+                "[\"s_zero\",\"score\",0,0.5,[]]",
+                "]"
+            )
+        );
+    }
+
+    #[test]
+    fn probabilities_of_sorts_finite_numeric_keys_without_saturation_or_quantization() {
+        let pairs = probabilities_of(Some(&serde_json::json!({
+            "inf": 0.1,
+            "NaN": 0.2,
+            "-inf": 0.3,
+            "alpha": 0.4,
+            "1e20": 0.5,
+            "0.0002": 0.6,
+            "0.0001": 0.7,
+            "0": 0.8
+        })));
+        let keys: Vec<&str> = pairs.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(
+            keys,
+            vec!["0", "0.0001", "0.0002", "1e20", "-inf", "NaN", "alpha", "inf"]
+        );
     }
 }

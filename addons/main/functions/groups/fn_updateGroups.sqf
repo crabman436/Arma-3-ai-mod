@@ -216,9 +216,13 @@ if (_useMorale) then {
             // it drove last are still its trucks while they stand close by
             // and can still drive (a crew that abandoned an immobilised
             // vehicle, AIC_fnc_monitorOrders, is not put back into it)
+            private _ordered = [];
             if (_driven isEqualTo []) then {
                 _driven = (_record getOrDefault ["ownVehicles", []]) select {
-                    alive _x && {isNull (driver _x)} && {((leader _grp) distance2D _x) < 300}
+                    private _ad = assignedDriver _x;
+                    alive _x && {isNull (driver _x)}
+                    && {isNull _ad || {!alive _ad} || {(group _ad) isEqualTo _grp}}
+                    && {((leader _grp) distance2D _x) < 300}
                     && {canMove _x} && {(fuel _x) >= 0.01}
                 };
                 if (_driven isNotEqualTo []) then {
@@ -253,6 +257,7 @@ if (_useMorale) then {
                             // too: assigned alone they would stand beside it)
                             if (_calmShort) then {
                                 [_assigned, "orderGetIn", true] call AIC_fnc_do;
+                                _ordered append _assigned;
                             };
                         };
                     } forEach _driven;
@@ -273,7 +278,7 @@ if (_useMorale) then {
 
             // a transport crew on foot climbs back in once things are calm
             if (_transportOnly && {_calmShort}) then {
-                private _foot = _alive select {isNull objectParent _x && {(assignedVehicle _x) in _driven}};
+                private _foot = _alive select {isNull objectParent _x && {(assignedVehicle _x) in _driven} && {!(_x in _ordered)}};
                 if (_foot isNotEqualTo []) then {[_foot, "orderGetIn", true] call AIC_fnc_do};
             };
 

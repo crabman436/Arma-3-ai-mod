@@ -13,9 +13,14 @@ Checks:
   8. Every `tests/missions/*/initServer.sqf` (comments stripped) matches `tests/t_*.sqf` 1:1.
   9. Every `AIC_fnc_<name>` referenced in `addons/` and `tests/` exists in `CfgFunctions.hpp`.
  10. Every string-literal setting key passed to `AIC_fnc_getSetting` exists in `fn_defaultSettings.sqf`.
- 11. Every string-literal target in `remoteExec` / `remoteExecCall` in `addons/` exists in `CfgRemoteExec`.
+ 11. Every string-literal target in `remoteExec` / `remoteExecCall` in `addons/` exists in `CfgRemoteExec`, and no `CfgRemoteExec` entry is unused.
  12. Every `#include` in `addons/main/functions/**/*.sqf` uses `\\z\\aic\\addons\\main\\`.
- 13. `bash -n tests/run-arma-tests.sh` syntax check.
+ 13. `AIC_fnc_do` `"batch"` literal op arrays contain valid non-`"batch"` commands with arguments for binary ops.
+ 14. `CfgVehicles.hpp` (`AIC_ModuleCommander`) attributes match `fn_moduleCommander.sqf` 1:1 with matching defaults vs `fn_defaultSettings.sqf`.
+ 15. `script_component.hpp` hygiene (no duplicate/unused `AIC_*` macros, no `#define AIC_*` outside it).
+ 16. `AIC_ns` literal keys are documented in `CONTRACT.md`, and versions match across `.hemtt/project.toml`, `fn_preInit.sqf`, and `extension/aic_jev/Cargo.toml`.
+ 17. `jev/` clock hygiene (no bare `time` mixed with `diag_tickTime`-stamped keys).
+ 18. `bash -n tests/run-arma-tests.sh` syntax check.
 """
 
 from __future__ import annotations
@@ -271,6 +276,67 @@ def find_matching_open(code_only: str, close_pos: int, open_ch: str = "[", close
     return None
 
 
+def parse_leading_sqf_string(s: str) -> str | None:
+    """Parse a single SQF string literal starting at index 0, stopping at its closing quote."""
+    if not s or s[0] not in ('"', "'"):
+        return None
+    quote = s[0]
+    i = 1
+    n = len(s)
+    chars: list[str] = []
+    while i < n:
+        c = s[i]
+        if c == quote:
+            if i + 1 < n and s[i + 1] == quote:
+                chars.append(quote)
+                i += 2
+                continue
+            return "".join(chars)
+        chars.append(c)
+        i += 1
+    return None
+
+
+def _pair_closes_at_end(text: str) -> bool:
+    depth = 0
+    str_quote: str | None = None
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if str_quote is not None:
+            if ch == str_quote:
+                if i + 1 < len(text) and text[i + 1] == str_quote:
+                    i += 2
+                    continue
+                str_quote = None
+        elif ch in ('"', "'"):
+            str_quote = ch
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+            if depth == 0:
+                return i == len(text) - 1
+        i += 1
+    return False
+
+
+def _find_enclosing_open_bracket(code_only: str, pos: int) -> int | None:
+    """Scan backwards from pos to find the nearest unmatched '['."""
+    depth = 0
+    i = pos - 1
+    while i >= 0:
+        ch = code_only[i]
+        if ch in ")]}":
+            depth += 1
+        elif ch in "([{":
+            if depth == 0:
+                return i if ch == "[" else None
+            depth -= 1
+        i -= 1
+    return None
+
+
 def check_cfg_functions(repo: pathlib.Path) -> tuple[list[str], set[str]]:
     errors: list[str] = []
     cfg_path = repo / "addons" / "main" / "CfgFunctions.hpp"
@@ -422,12 +488,14 @@ def extract_declared_locals(code_only: str, no_comments: str) -> set[str]:
 def find_unprivated_locals(code_only: str, no_comments: str) -> dict[str, int]:
     """Scope-aware check for assignments `_var = ...` without an enclosing declaration.
 
-    Tracks `{ ... }` lexical blocks, treats `spawn { ... }` as an isolated scope,
-    scopes `for "_i" ... do { ... }` loop variables to the loop body, and requires
-    declarations to precede assignments in the active block chain.
+    Tracks `{ ... }` lexical blocks, treats `spawn { ... }` and event handler
+    callbacks (`addEventHandler` / `addMissionEventHandler` / `addMPEventHandler`)
+    as isolated scopes, scopes `for "_i" ... do { ... }` loop variables to the
+    loop body, and requires declarations to precede assignments in the active
+    block chain.
     """
     n = len(code_only)
-    # [start, end, parent_idx, is_spawn]
+    # [start, end, parent_idx, is_isolated]
     blocks: list[list[int | bool]] = [[0, n, -1, False]]
     stack = [0]
     brace_to_block: dict[int, int] = {}
@@ -435,9 +503,16 @@ def find_unprivated_locals(code_only: str, no_comments: str) -> dict[str, int]:
     for i, ch in enumerate(code_only):
         if ch == "{":
             before = code_only[:i].rstrip()
-            is_spawn = bool(re.search(r"\bspawn$", before))
+            is_isolated = bool(re.search(r"\bspawn$", before))
+            if not is_isolated and before.endswith(","):
+                ob = _find_enclosing_open_bracket(code_only, i)
+                if ob is not None and re.search(
+                    r"\b(?:addEventHandler|addMissionEventHandler|addMPEventHandler)$",
+                    code_only[:ob].rstrip(),
+                ):
+                    is_isolated = True
             idx = len(blocks)
-            blocks.append([i, n, stack[-1], is_spawn])
+            blocks.append([i, n, stack[-1], is_isolated])
             brace_to_block[i] = idx
             stack.append(idx)
         elif ch == "}":
@@ -668,29 +743,6 @@ def extract_do_commands(expr: str) -> list[str]:
     if lit is not None:
         return [lit]
 
-    def _pair_closes_at_end(text: str) -> bool:
-        depth = 0
-        str_quote: str | None = None
-        i = 0
-        while i < len(text):
-            ch = text[i]
-            if str_quote is not None:
-                if ch == str_quote:
-                    if i + 1 < len(text) and text[i + 1] == str_quote:
-                        i += 2
-                        continue
-                    str_quote = None
-            elif ch in ('"', "'"):
-                str_quote = ch
-            elif ch in "([{":
-                depth += 1
-            elif ch in ")]}":
-                depth -= 1
-                if depth == 0:
-                    return i == len(text) - 1
-            i += 1
-        return False
-
     # Code block { ... }: inspect any `exitWith <rhs>` and the final non-empty statement
     if s.startswith("{") and s.endswith("}") and _pair_closes_at_end(s):
         stmts = [p for p in split_top_level_sqf(s[1:-1], ";") if p]
@@ -745,21 +797,32 @@ def extract_do_commands(expr: str) -> list[str]:
     return []
 
 
-def parse_cmd_table(repo: pathlib.Path) -> tuple[set[str], list[str]]:
+def parse_cmd_table(repo: pathlib.Path) -> tuple[set[str], set[str], list[str]]:
     path = repo / "addons" / "main" / "functions" / "hc" / "fn_cmdTable.sqf"
     text = path.read_text(encoding="utf-8", errors="replace")
-    _, nc, errs = lex_sqf(text, str(path.relative_to(repo)))
+    co, nc, errs = lex_sqf(text, str(path.relative_to(repo)))
     cmds = {m.group(2) for m in re.finditer(r'\[\s*(["\'])([^"\']+)\1\s*,\s*\{', nc)}
     if not cmds:
         errs.append("fn_cmdTable.sqf: failed to parse any commands")
-    return cmds, errs
+    unary_cmds: set[str] = set()
+    um = re.search(r"\bprivate\s+_unaryCmds\s*=\s*\[", co)
+    if um:
+        close_idx = find_matching_close(co, um.end() - 1, "[", "]")
+        if close_idx is not None:
+            for item in split_top_level_sqf(nc[um.end() : close_idx], ","):
+                val = parse_sqf_string_literal(item)
+                if val is not None:
+                    unary_cmds.add(val)
+    if not unary_cmds:
+        errs.append("fn_cmdTable.sqf: failed to parse _unaryCmds")
+    return cmds, unary_cmds, errs
 
 
-def parse_default_settings(repo: pathlib.Path) -> tuple[set[str], list[str]]:
+def parse_default_settings(repo: pathlib.Path) -> tuple[dict[str, str], list[str]]:
     path = repo / "addons" / "main" / "functions" / "core" / "fn_defaultSettings.sqf"
     text = path.read_text(encoding="utf-8", errors="replace")
     co, nc, errs = lex_sqf(text, str(path.relative_to(repo)))
-    keys: set[str] = set()
+    settings: dict[str, str] = {}
     m = re.search(r"\bcreateHashMapFromArray\s*\[", co)
     if m:
         close_idx = find_matching_close(co, m.end() - 1, "[", "]")
@@ -768,13 +831,404 @@ def parse_default_settings(repo: pathlib.Path) -> tuple[set[str], list[str]]:
                 inner = item.strip()
                 if inner.startswith("[") and inner.endswith("]"):
                     pair = split_top_level_sqf(inner[1:-1], ",")
-                    if pair:
+                    if len(pair) >= 2:
                         k = parse_sqf_string_literal(pair[0])
                         if k is not None:
-                            keys.add(k)
-    if not keys:
+                            settings[k] = pair[1].strip()
+    if not settings:
         errs.append("fn_defaultSettings.sqf: failed to parse any default setting keys")
-    return keys, errs
+    return settings, errs
+
+
+def _normalize_literal(raw: str) -> tuple[str, object] | None:
+    s = raw.strip()
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in ('"', "'"):
+        s = s[1:-1].strip()
+    low = s.lower()
+    if low == "true":
+        return ("bool", True)
+    if low == "false":
+        return ("bool", False)
+    try:
+        return ("num", float(s))
+    except ValueError:
+        return ("str", s)
+
+
+def check_module_attributes(repo: pathlib.Path, default_settings: dict[str, str]) -> list[str]:
+    errors: list[str] = []
+    veh_path = repo / "addons" / "main" / "CfgVehicles.hpp"
+    mod_path = repo / "addons" / "main" / "functions" / "core" / "fn_moduleCommander.sqf"
+    veh_text = veh_path.read_text(encoding="utf-8", errors="replace")
+    veh_co, veh_nc, lex_errs = lex_sqf(veh_text, str(veh_path.relative_to(repo)))
+    errors.extend(lex_errs)
+
+    # Parse class AIC_ModuleCommander -> class Attributes -> child classes
+    cfg_attrs: dict[str, str] = {}
+    class_stack: list[str | None] = []
+    pending_class: str | None = None
+    attr_block_start: dict[str, int] = {}
+    for tok in re.finditer(r"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\b|[;{}]", veh_nc):
+        s = tok.group(0)
+        if s == "{":
+            if (
+                len(class_stack) == 3
+                and class_stack[0] == "CfgVehicles"
+                and class_stack[1] == "AIC_ModuleCommander"
+                and class_stack[2] == "Attributes"
+                and pending_class is not None
+                and pending_class != "ModuleDescription"
+            ):
+                attr_block_start[pending_class] = tok.start()
+            class_stack.append(pending_class)
+            pending_class = None
+        elif s == ";":
+            pending_class = None
+        elif s == "}":
+            if class_stack:
+                class_stack.pop()
+            pending_class = None
+        else:
+            pending_class = tok.group(1)
+
+    for attr_name, start_brace in attr_block_start.items():
+        end_brace = find_matching_close(veh_co, start_brace, "{", "}")
+        if end_brace is None:
+            continue
+        body = veh_nc[start_brace + 1 : end_brace]
+        dm = re.search(r"\bdefaultValue\s*=\s*([^;]+);", body)
+        if dm:
+            cfg_attrs[attr_name] = dm.group(1).strip()
+        else:
+            errors.append(f"CfgVehicles.hpp: AIC_ModuleCommander attribute `{attr_name}` missing defaultValue")
+
+    if not cfg_attrs:
+        errors.append("CfgVehicles.hpp: failed to parse any AIC_ModuleCommander attributes")
+        return errors
+
+    mod_text = mod_path.read_text(encoding="utf-8", errors="replace")
+    mod_co, mod_nc, mod_lex_errs = lex_sqf(mod_text, str(mod_path.relative_to(repo)))
+    errors.extend(mod_lex_errs)
+
+    mod_attrs: dict[str, str] = {}
+    for m in re.finditer(r"\]\s*call\s+AIC_fnc_moduleAttr\b", mod_co):
+        open_idx = find_matching_open(mod_co, m.start(), "[", "]")
+        if open_idx is None:
+            continue
+        elems = split_top_level_sqf(mod_nc[open_idx + 1 : m.start()], ",")
+        if len(elems) >= 3 and elems[0].strip() == "_logic":
+            attr_name = parse_sqf_string_literal(elems[1])
+            if attr_name is not None:
+                mod_attrs[attr_name] = elems[2].strip()
+
+    for missing in sorted(set(cfg_attrs) - set(mod_attrs)):
+        errors.append(f"CfgVehicles.hpp: AIC_ModuleCommander attribute `{missing}` is not read by fn_moduleCommander.sqf")
+    for extra in sorted(set(mod_attrs) - set(cfg_attrs)):
+        errors.append(f"fn_moduleCommander.sqf: reads attribute `{extra}` missing from CfgVehicles.hpp AIC_ModuleCommander")
+
+    # Default parity: CfgVehicles.hpp vs fn_moduleCommander.sqf fallback vs fn_defaultSettings.sqf
+    sm = re.search(r"\bprivate\s+_settings\s*=\s*createHashMapFromArray\s*\[", mod_co)
+    if sm:
+        close_idx = find_matching_close(mod_co, sm.end() - 1, "[", "]")
+        if close_idx is not None:
+            for item in split_top_level_sqf(mod_nc[sm.end() : close_idx], ","):
+                inner = item.strip()
+                if not (inner.startswith("[") and inner.endswith("]")):
+                    continue
+                pair = split_top_level_sqf(inner[1:-1], ",")
+                if len(pair) < 2:
+                    continue
+                setting_key = parse_sqf_string_literal(pair[0])
+                if setting_key is None:
+                    continue
+                am = re.search(r"\]\s*call\s+AIC_fnc_moduleAttr\b", pair[1])
+                if not am:
+                    continue
+                a_open = find_matching_open(pair[1], am.start(), "[", "]")
+                if a_open is None:
+                    continue
+                ae = split_top_level_sqf(pair[1][a_open + 1 : am.start()], ",")
+                if len(ae) < 3:
+                    continue
+                attr_name = parse_sqf_string_literal(ae[1])
+                if attr_name is None or attr_name not in cfg_attrs:
+                    continue
+                cfg_norm = _normalize_literal(cfg_attrs[attr_name])
+                mod_norm = _normalize_literal(ae[2])
+                if cfg_norm != mod_norm:
+                    errors.append(
+                        f"fn_moduleCommander.sqf: default for `{attr_name}` ({ae[2].strip()}) "
+                        f"does not match CfgVehicles.hpp ({cfg_attrs[attr_name]})"
+                    )
+                if setting_key not in default_settings:
+                    errors.append(
+                        f"fn_moduleCommander.sqf: setting `{setting_key}` (attr `{attr_name}`) missing from fn_defaultSettings.sqf"
+                    )
+                else:
+                    def_norm = _normalize_literal(default_settings[setting_key])
+                    if cfg_norm != def_norm:
+                        errors.append(
+                            f"CfgVehicles.hpp: default for `{attr_name}` ({cfg_attrs[attr_name]}) "
+                            f"does not match fn_defaultSettings.sqf `{setting_key}` ({default_settings[setting_key]})"
+                        )
+    return errors
+
+
+def check_script_component_hygiene(repo: pathlib.Path) -> list[str]:
+    errors: list[str] = []
+    sc_path = repo / "addons" / "main" / "script_component.hpp"
+    sc_text = sc_path.read_text(encoding="utf-8", errors="replace")
+    _, sc_nc, sc_errs = lex_sqf(sc_text, str(sc_path.relative_to(repo)))
+    errors.extend(sc_errs)
+
+    defined: dict[str, int] = {}
+    for m in re.finditer(r"^[ \t]*#define[ \t]+(AIC_[A-Za-z0-9_]+)\b", sc_nc, re.MULTILINE):
+        name = m.group(1)
+        ln = sc_nc.count("\n", 0, m.start()) + 1
+        if name in defined:
+            errors.append(
+                f"addons/main/script_component.hpp:{ln}: duplicate #define `{name}` (first at line {defined[name]})"
+            )
+        else:
+            defined[name] = ln
+
+    used: set[str] = set()
+    scan_files = sorted(
+        p
+        for root in (repo / "addons", repo / "tests")
+        for p in root.rglob("*")
+        if p.is_file() and p.suffix.lower() in (".sqf", ".hpp", ".cpp") and p.resolve() != sc_path.resolve()
+    )
+    for path in scan_files:
+        rel = path.relative_to(repo).as_posix()
+        text = path.read_text(encoding="utf-8", errors="replace")
+        co, nc, _ = lex_sqf(text, rel)
+        for m in re.finditer(r"^[ \t]*#define[ \t]+(AIC_[A-Za-z0-9_]+)\b", nc, re.MULTILINE):
+            ln = nc.count("\n", 0, m.start()) + 1
+            errors.append(f"{rel}:{ln}: #define `{m.group(1)}` must live in addons/main/script_component.hpp")
+        for m in re.finditer(r"\b(AIC_[A-Za-z0-9_]+)\b", co):
+            used.add(m.group(1))
+        for m in re.finditer(r"^[ \t]*#(?:if|ifdef|ifndef|elif)\b(.*)$", nc, re.MULTILINE):
+            for um in re.finditer(r"\b(AIC_[A-Za-z0-9_]+)\b", m.group(1)):
+                used.add(um.group(1))
+
+    for name, ln in sorted(defined.items(), key=lambda kv: kv[1]):
+        if name not in used:
+            errors.append(f"addons/main/script_component.hpp:{ln}: unused macro `{name}`")
+    return errors
+
+
+def check_aic_ns_and_versions(repo: pathlib.Path) -> list[str]:
+    errors: list[str] = []
+    contract_path = repo / "CONTRACT.md"
+    if not contract_path.exists():
+        errors.append("CONTRACT.md: missing")
+    else:
+        ctext = contract_path.read_text(encoding="utf-8", errors="replace")
+        start = ctext.find("Keys of `AIC_ns`:")
+        end = ctext.find("## Shared constants", start if start >= 0 else 0)
+        if start < 0 or end < 0:
+            errors.append("CONTRACT.md: could not locate `Keys of AIC_ns:` table section")
+        else:
+            ns_section = ctext[start:end]
+            doc_keys: set[str] = set()
+            for line in ns_section.splitlines():
+                stripped = line.strip()
+                if stripped.startswith("|"):
+                    cells = stripped.split("|")
+                    if len(cells) >= 3:
+                        first_col = cells[1].strip()
+                        if first_col in ("Key", "") or set(first_col) <= {"-", ":", " "}:
+                            continue
+                        doc_keys.update(re.findall(r'`"([A-Za-z_][A-Za-z0-9_]*)"`', first_col))
+            used_keys: dict[str, str] = {}
+            for root in (repo / "addons", repo / "tests"):
+                for path in sorted(root.rglob("*.sqf")):
+                    rel = path.relative_to(repo).as_posix()
+                    _, nc, _ = lex_sqf(path.read_text(encoding="utf-8", errors="replace"), rel)
+                    for m in re.finditer(
+                        r'\bAIC_ns\s+(?:get|getOrDefault|set|deleteAt)\s*\[\s*(["\'])([^"\']+)\1', nc
+                    ):
+                        used_keys.setdefault(m.group(2), f"{rel}:{nc.count(chr(10), 0, m.start()) + 1}")
+                    for m in re.finditer(r'\bAIC_ns\s+(?:get|deleteAt)\s+(["\'])([^"\']+)\1', nc):
+                        used_keys.setdefault(m.group(2), f"{rel}:{nc.count(chr(10), 0, m.start()) + 1}")
+                    for m in re.finditer(r'(["\'])([^"\']+)\1\s+in\s+AIC_ns\b', nc):
+                        used_keys.setdefault(m.group(2), f"{rel}:{nc.count(chr(10), 0, m.start()) + 1}")
+            for key, where in sorted(used_keys.items()):
+                if key not in doc_keys:
+                    errors.append(f"{where}: AIC_ns key `{key}` is not documented in CONTRACT.md `Keys of AIC_ns:` table")
+
+    # Version parity across .hemtt/project.toml, fn_preInit.sqf, and extension/aic_jev/Cargo.toml
+    versions: dict[str, str] = {}
+    proj_path = repo / ".hemtt" / "project.toml"
+    if proj_path.exists():
+        pt = proj_path.read_text(encoding="utf-8", errors="replace")
+        vm = re.search(r"\[version\](.*?)(?:\n\[|\Z)", pt, re.DOTALL)
+        if vm:
+            blk = vm.group(1)
+            maj = re.search(r"(?m)^\s*major\s*=\s*(\d+)\s*$", blk)
+            mnr = re.search(r"(?m)^\s*minor\s*=\s*(\d+)\s*$", blk)
+            pat = re.search(r"(?m)^\s*patch\s*=\s*(\d+)\s*$", blk)
+            if maj and mnr and pat:
+                versions[".hemtt/project.toml"] = f"{maj.group(1)}.{mnr.group(1)}.{pat.group(1)}"
+    if ".hemtt/project.toml" not in versions:
+        errors.append(".hemtt/project.toml: failed to parse [version] major.minor.patch")
+
+    preinit_path = repo / "addons" / "main" / "functions" / "core" / "fn_preInit.sqf"
+    if preinit_path.exists():
+        pit = preinit_path.read_text(encoding="utf-8", errors="replace")
+        pm = re.search(r'AIC_ns\s+set\s+\[\s*"version"\s*,\s*"([^"]+)"\s*\]', pit)
+        if pm:
+            versions["addons/main/functions/core/fn_preInit.sqf"] = pm.group(1)
+    if "addons/main/functions/core/fn_preInit.sqf" not in versions:
+        errors.append("addons/main/functions/core/fn_preInit.sqf: failed to parse AIC_ns version")
+
+    cargo_path = repo / "extension" / "aic_jev" / "Cargo.toml"
+    if cargo_path.exists():
+        ct = cargo_path.read_text(encoding="utf-8", errors="replace")
+        cm = re.search(r"\[package\](.*?)(?:\n\[|\Z)", ct, re.DOTALL)
+        if cm:
+            vm = re.search(r'(?m)^\s*version\s*=\s*"([^"]+)"\s*$', cm.group(1))
+            if vm:
+                versions["extension/aic_jev/Cargo.toml"] = vm.group(1)
+    if "extension/aic_jev/Cargo.toml" not in versions:
+        errors.append("extension/aic_jev/Cargo.toml: failed to parse [package] version")
+
+    if len(set(versions.values())) > 1:
+        summary = ", ".join(f"{k}={v}" for k, v in sorted(versions.items()))
+        errors.append(f"Version mismatch across project files: {summary}")
+    return errors
+
+
+def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
+    """Forbid bare `time` (direct or via local var) combined with diag_tickTime-stamped keys in jev/ files."""
+    errors: list[str] = []
+    tick_keys_re = re.compile(r'["\'](?:probeTime|failLogTime|_time|askTimes|lastAdviceAsked)["\']')
+    pending_time_re = re.compile(r'["\']time["\']')
+    pending_ctx_re = re.compile(r"\b(?:_pending|pending|_req)\b")
+    bare_time_re = re.compile(r"(?<![A-Za-z0-9_])time(?![A-Za-z0-9_])")
+    diag_tick_re = re.compile(r"\bdiag_tickTime\b")
+    assign_re = re.compile(r"^\s*(private\s+)?(_[A-Za-z0-9_]+)\s*=(?!=)\s*(.*)$", re.DOTALL)
+    cmp_bool_re = re.compile(r"(?:==|!=|<=|>=|<|>|&&|\|\||\bisEqualTo\b|\bisNotEqualTo\b)")
+    ident_re = re.compile(r"(?<![A-Za-z0-9_])(_[A-Za-z0-9_]+)(?![A-Za-z0-9_])")
+
+    def _has_tick_key(s_nc: str) -> str | None:
+        m = tick_keys_re.search(s_nc)
+        if m:
+            return m.group(0)
+        if pending_time_re.search(s_nc) and pending_ctx_re.search(s_nc):
+            return '"time" (pending)'
+        return None
+
+    def _unwrap_parens(s: str) -> str:
+        s = s.strip()
+        while s.startswith("(") and s.endswith(")"):
+            depth = 0
+            wraps = True
+            for idx, ch in enumerate(s):
+                if ch == "(":
+                    depth += 1
+                elif ch == ")":
+                    depth -= 1
+                    if depth == 0 and idx < len(s) - 1:
+                        wraps = False
+                        break
+            if wraps and depth == 0:
+                s = s[1:-1].strip()
+            else:
+                break
+        return s
+
+    time_vars: set[str] = set()
+    tick_vars: set[str] = set()
+    # Stack of per-block dicts mapping shadowed var -> (was_in_time, was_in_tick)
+    scope_shadows: list[dict[str, tuple[bool, bool]]] = [{}]
+
+    def _set_var_state(var_low: str, is_private: bool, is_time: bool, is_tick: bool) -> None:
+        if is_private and var_low not in scope_shadows[-1]:
+            scope_shadows[-1][var_low] = (var_low in time_vars, var_low in tick_vars)
+        if is_time:
+            time_vars.add(var_low)
+        else:
+            time_vars.discard(var_low)
+        if is_tick:
+            tick_vars.add(var_low)
+        else:
+            tick_vars.discard(var_low)
+
+    # Check per statement separated by top-level ';', '{', '}'
+    stmt_start = 0
+    for i, ch in enumerate(code_only):
+        if ch not in (";", "{", "}") and i != len(code_only) - 1:
+            continue
+        end = i + 1 if i == len(code_only) - 1 and ch not in (";", "{", "}") else i
+        stmt_co = code_only[stmt_start:end]
+        stmt_nc = nc[stmt_start:end]
+        am = assign_re.match(stmt_co)
+
+        time_match = bare_time_re.search(stmt_co)
+        tainted_time_match = None
+        if not time_match and time_vars:
+            for im in ident_re.finditer(stmt_co):
+                if im.group(1).lower() in time_vars:
+                    if am and im.start() == am.start(2):
+                        continue
+                    tainted_time_match = im
+                    break
+
+        src_match = time_match or tainted_time_match
+        if src_match is not None:
+            bad_key = _has_tick_key(stmt_nc)
+            bad_tick_var = None
+            if not bad_key and tick_vars:
+                for im in ident_re.finditer(stmt_co):
+                    if im.group(1).lower() in tick_vars:
+                        if am and im.start() == am.start(2):
+                            continue
+                        bad_tick_var = im.group(1)
+                        break
+            if bad_key or bad_tick_var:
+                ln = code_only.count("\n", 0, stmt_start + src_match.start()) + 1
+                what = "bare `time`" if time_match else f"`time`-derived `{src_match.group(1)}`"
+                target = (
+                    f"diag_tickTime-stamped key {bad_key}"
+                    if bad_key
+                    else f"diag_tickTime-derived `{bad_tick_var}`"
+                )
+                errors.append(f"{rel}:{ln}: {what} used with {target} (use `diag_tickTime`)")
+
+        if am is not None:
+            is_priv = bool(am.group(1))
+            var_low = am.group(2).lower()
+            rhs_co = _unwrap_parens(am.group(3))
+            am_nc = assign_re.match(stmt_nc)
+            rhs_nc = _unwrap_parens(am_nc.group(3)) if am_nc else ""
+
+            rhs_is_time = bool(bare_time_re.fullmatch(rhs_co)) or (rhs_co.lower() in time_vars)
+            rhs_is_tick = False
+            if not rhs_is_time and not cmp_bool_re.search(rhs_co):
+                if diag_tick_re.fullmatch(rhs_co) or rhs_co.lower() in tick_vars:
+                    rhs_is_tick = True
+                elif _has_tick_key(rhs_nc) and re.search(r"\b(?:get|getOrDefault)\b", rhs_co):
+                    rhs_is_tick = True
+            _set_var_state(var_low, is_priv, rhs_is_time, rhs_is_tick)
+
+        if ch == "{":
+            scope_shadows.append({})
+        elif ch == "}" and len(scope_shadows) > 1:
+            shadows = scope_shadows.pop()
+            for var_low, (was_time, was_tick) in shadows.items():
+                if was_time:
+                    time_vars.add(var_low)
+                else:
+                    time_vars.discard(var_low)
+                if was_tick:
+                    tick_vars.add(var_low)
+                else:
+                    tick_vars.discard(var_low)
+
+        stmt_start = i + 1
+    return errors
 
 
 def parse_cfg_remote_exec(repo: pathlib.Path) -> tuple[set[str], list[str]]:
@@ -808,14 +1262,17 @@ def parse_cfg_remote_exec(repo: pathlib.Path) -> tuple[set[str], list[str]]:
 def check_sqf_files(
     repo: pathlib.Path,
     cmd_table: set[str],
+    unary_cmds: set[str],
     registered_fns: set[str],
     settings_keys: set[str],
     remote_exec_targets: set[str],
 ) -> list[str]:
     errors: list[str] = []
     fn_root = repo / "addons" / "main" / "functions"
+    jev_root = fn_root / "jev"
     addons_root = repo / "addons"
     cmd_table_rel = "addons/main/functions/hc/fn_cmdTable.sqf"
+    used_remote_exec_targets: set[str] = set()
 
     sqf_files = sorted(list((repo / "addons").rglob("*.sqf")) + list((repo / "tests").rglob("*.sqf")))
     for path in sqf_files:
@@ -860,7 +1317,7 @@ def check_sqf_files(
                     if kw.lower() not in hdr.lower():
                         errors.append(f"{rel}:1: function header missing `{kw}` section")
 
-        # 6) AIC_fnc_do commands vs cmdTable
+        # 6) AIC_fnc_do commands and literal "batch" op arrays vs cmdTable
         for m in re.finditer(r"\]\s*call\s+AIC_fnc_do\b", code_only):
             end = m.start()
             open_idx = find_matching_open(code_only, end, "[", "]")
@@ -875,6 +1332,25 @@ def check_sqf_files(
             for cmd in extract_do_commands(arg1):
                 if cmd not in cmd_table:
                     errors.append(f"{rel}:{ln}: AIC_fnc_do command `{cmd}` is not in fn_cmdTable.sqf")
+            if parse_sqf_string_literal(arg1) == "batch" and len(elems) >= 3:
+                ops_expr = _unwrap_outer_parens(elems[2])
+                if ops_expr.startswith("[") and ops_expr.endswith("]") and _pair_closes_at_end(ops_expr):
+                    for op in split_top_level_sqf(ops_expr[1:-1], ","):
+                        op_s = _unwrap_outer_parens(op)
+                        if not (op_s.startswith("[") and op_s.endswith("]") and _pair_closes_at_end(op_s)):
+                            continue
+                        parts = split_top_level_sqf(op_s[1:-1], ",")
+                        if not parts:
+                            continue
+                        bcmd = parse_sqf_string_literal(parts[0])
+                        if bcmd is None:
+                            continue
+                        if bcmd == "batch":
+                            errors.append(f"{rel}:{ln}: nested `batch` command inside AIC_fnc_do batch ops")
+                        elif bcmd not in cmd_table:
+                            errors.append(f"{rel}:{ln}: AIC_fnc_do batch command `{bcmd}` is not in fn_cmdTable.sqf")
+                        elif len(parts) < 2 and bcmd not in unary_cmds:
+                            errors.append(f"{rel}:{ln}: AIC_fnc_do batch binary command `{bcmd}` is missing its argument")
 
         # 7) Every AIC_fnc_<name> identifier referenced exists in CfgFunctions.hpp
         for m in re.finditer(r"\bAIC_fnc_([A-Za-z0-9_]+)\b", code_only):
@@ -914,18 +1390,22 @@ def check_sqf_files(
                 if not elems:
                     continue
                 target = parse_sqf_string_literal(elems[0])
-                if target is not None and target not in remote_exec_targets:
-                    ln = nc.count("\n", 0, m.start()) + 1
-                    errors.append(
-                        f"{rel}:{ln}: remoteExec target `{target}` is not whitelisted in CfgRemoteExec (addons/main/config.cpp)"
-                    )
+                if target is not None:
+                    used_remote_exec_targets.add(target)
+                    if target not in remote_exec_targets:
+                        ln = nc.count("\n", 0, m.start()) + 1
+                        errors.append(
+                            f"{rel}:{ln}: remoteExec target `{target}` is not whitelisted in CfgRemoteExec (addons/main/config.cpp)"
+                        )
             for m in re.finditer(r"\b(?:remoteExec|remoteExecCall)\s+([\"'])", code_only):
-                target = parse_sqf_string_literal(nc[m.start(1) :].split(";", 1)[0].split("}", 1)[0])
-                if target is not None and target not in remote_exec_targets:
-                    ln = nc.count("\n", 0, m.start()) + 1
-                    errors.append(
-                        f"{rel}:{ln}: remoteExec target `{target}` is not whitelisted in CfgRemoteExec (addons/main/config.cpp)"
-                    )
+                target = parse_leading_sqf_string(nc[m.start(1) :])
+                if target is not None:
+                    used_remote_exec_targets.add(target)
+                    if target not in remote_exec_targets:
+                        ln = nc.count("\n", 0, m.start()) + 1
+                        errors.append(
+                            f"{rel}:{ln}: remoteExec target `{target}` is not whitelisted in CfgRemoteExec (addons/main/config.cpp)"
+                        )
 
         # 10) Every #include in addons/main/functions/**/*.sqf uses \z\aic\addons\main\
         if path.is_relative_to(fn_root):
@@ -935,6 +1415,13 @@ def check_sqf_files(
                     errors.append(
                         f"{rel}:{ln}: #include must use PBO prefix `\\z\\aic\\addons\\main\\` (got `{m.group(0).strip()}`)"
                     )
+
+        # 11) jev/ clock hygiene (and t_jev.sqf)
+        if path.is_relative_to(jev_root) or path.name == "t_jev.sqf":
+            errors.extend(check_jev_clock_hygiene(rel, code_only, nc))
+
+    for unused in sorted(remote_exec_targets - used_remote_exec_targets):
+        errors.append(f"addons/main/config.cpp: CfgRemoteExec entry `{unused}` is never called in addons/")
 
     # Config / header delimiter checks
     extra_files = [
@@ -982,16 +1469,22 @@ def check_bash_syntax(repo: pathlib.Path) -> list[str]:
 
 def main() -> int:
     errors: list[str] = []
-    cmd_table, ct_errs = parse_cmd_table(REPO)
+    cmd_table, unary_cmds, ct_errs = parse_cmd_table(REPO)
     errors.extend(ct_errs)
     cfg_errs, registered_fns = check_cfg_functions(REPO)
     errors.extend(cfg_errs)
-    settings_keys, set_errs = parse_default_settings(REPO)
+    default_settings, set_errs = parse_default_settings(REPO)
+    settings_keys = set(default_settings)
     errors.extend(set_errs)
     remote_exec_targets, re_errs = parse_cfg_remote_exec(REPO)
     errors.extend(re_errs)
 
-    errors.extend(check_sqf_files(REPO, cmd_table, registered_fns, settings_keys, remote_exec_targets))
+    errors.extend(
+        check_sqf_files(REPO, cmd_table, unary_cmds, registered_fns, settings_keys, remote_exec_targets)
+    )
+    errors.extend(check_module_attributes(REPO, default_settings))
+    errors.extend(check_script_component_hygiene(REPO))
+    errors.extend(check_aic_ns_and_versions(REPO))
     errors.extend(check_mission_wiring(REPO))
     errors.extend(check_bash_syntax(REPO))
 
@@ -1004,8 +1497,9 @@ def main() -> int:
 
     print(
         f"OK: {sqf_count} SQF files, CfgFunctions 1:1 ({len(registered_fns)} functions), "
-        f"{len(cmd_table)} cmdTable commands, {len(settings_keys)} settings, "
-        f"{len(remote_exec_targets)} CfgRemoteExec entries, mission wiring, and bash -n passed."
+        f"{len(cmd_table)} cmdTable commands ({len(unary_cmds)} unary), {len(settings_keys)} settings, "
+        f"{len(remote_exec_targets)} CfgRemoteExec entries, module/macro/CONTRACT/version/clock checks, "
+        f"mission wiring, and bash -n passed."
     )
     return 0
 

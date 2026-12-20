@@ -22,10 +22,13 @@
             riding already, and nobody is a player.
         The nearest such ride is taken. The rider's record becomes a cargo
         record like the first squad's (task "TRANSPORTED", "transport",
-        "transportVeh", "final", "pickupPos", "dropPos", "transportPhase"
-        PICKUP, "insert" of the ride, "rider" true; no helipads of its own,
-        those are the ride's), it gets a GETIN waypoint attached to the
-        helicopter, and the transport record's "riders" lists its group.
+        "transportVeh", "final", "pickupPos", "dropPos", "wpGetIn",
+        "transportPhase" PICKUP, "insert" of the ride, "pickupHot",
+        "paradrop" false, "paraStarted" false, "rider" true,
+        "getInFallback" false, "nearPickupTime", "nearDropTime", "hoverTime",
+        and per-ride resets; no helipads of its own, those are the ride's),
+        it gets a GETIN waypoint attached to the helicopter, and the
+        transport record's "riders" lists its group.
         AIC_fnc_transportCycle holds the ride until the riders are aboard
         (AIC_RIDE_JOIN_WAIT s after the first squad is), drops them with the
         first squad and sends the helicopter home once every squad is out;
@@ -139,9 +142,11 @@ _best params ["_tGroup", "_tRec", "_cargo", "_cRec", "_veh", "_pickup"];
 [_group, "setBehaviour", "AWARE"] call AIC_fnc_do;
 [_group, "setSpeedMode", "FULL"] call AIC_fnc_do;
 [_units, "allowGetIn", true] call AIC_fnc_do;
-_group addVehicle _veh;
+[_group, "addVehicle", _veh] call AIC_fnc_do;
 // the helicopter's LOAD waits for this squad too (public: the condition runs where it is local)
-_veh setVariable ["AIC_loadCargo", (_veh getVariable ["AIC_loadCargo", [_cargo]]) + [_group], true];
+private _loadCargo = +(_veh getVariable ["AIC_loadCargo", [_cargo]]);
+_loadCargo pushBackUnique _group;
+_veh setVariable ["AIC_loadCargo", _loadCargo, true];
 private _wpGetIn = _group addWaypoint [_pickup, 0];
 _wpGetIn setWaypointType "GETIN";
 _wpGetIn setWaypointBehaviour "AWARE";
@@ -174,11 +179,32 @@ _rec set ["rideLimit", _cRec getOrDefault ["rideLimit", AIC_RIDE_TIMEOUT]];
 _rec set ["insert", _cRec getOrDefault ["insert", "LAND"]];
 _rec set ["pickupHot", _cRec getOrDefault ["pickupHot", false]];
 _rec set ["paradrop", false];
+_rec set ["paraStarted", false];
+_rec set ["paraTime", -1];
 _rec set ["rider", true];
 _rec set ["getInFallback", false];
+_rec set ["getInFallbackTime", -1];
 _rec set ["nearPickupTime", -1];
 _rec set ["nearDropTime", -1];
 _rec set ["hoverTime", -1];
+_rec set ["landOrderTime", -1];
+_rec set ["approachTime", -1];
+_rec set ["pickupLzMoved", false];
+_rec set ["dropLzMoved", false];
+_rec set ["hotLzMoved", false];
+_rec set ["pickupLzMovedTries", 0];
+_rec set ["dropLzMovedTries", 0];
+_rec set ["hotLzMovedTries", 0];
+_rec set ["allAboardTime", -1];
+_rec set ["kickCount", 0];
+_rec set ["kickTime", -1e6];
+_rec set ["statusTime", -1e6];
+_rec set ["ropeBusy", false];
+_rec set ["ropeDone", false];
+_rec set ["ropeFailed", false];
+_rec set ["ropeTime", -1];
+_rec set ["ropeLeft", []];
+_rec set ["ropeAce", false];
 _rec set ["lastPos", _lPos];
 _rec set ["lastMoveTime", time];
 _rec set ["garrisonToken", -1];

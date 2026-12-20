@@ -78,23 +78,6 @@ if (
     } forEach _paths;
     _vCache = [_sig, _turrets, -1, -1];
     _veh setVariable ["AIC_weaponCache", _vCache];
-
-    private _tClassCache = AIC_ns get "turretWeaponsClasses";
-    if (isNil "_tClassCache") then {
-        _tClassCache = createHashMap;
-        AIC_ns set ["turretWeaponsClasses", _tClassCache];
-    };
-    if !(_class in _tClassCache) then {
-        private _pylonCfg = configOf _veh >> "Components" >> "TransportPylonsComponent" >> "Pylons";
-        private _cfgPylons = if (isClass _pylonCfg) then {
-            (configProperties [_pylonCfg, "isClass _x", true]) apply { toLowerANSI getText (_x >> "attachment") }
-        } else {
-            []
-        };
-        if (((_sig select 1) apply { toLowerANSI _x }) isEqualTo _cfgPylons) then {
-            _tClassCache set [_class, +_turrets];
-        };
-    };
 };
 
 private _turrets = _vCache select 1;
@@ -106,7 +89,13 @@ if (_mannedOnly) then {
     };
 };
 
-if (_withPaths) exitWith { if (_noCopy) then { _turrets } else { +_turrets } };
+if (_withPaths) exitWith {
+    if (_noCopy) then {
+        _turrets
+    } else {
+        _turrets apply { [+(_x select 0), +(_x select 1)] }
+    }
+};
 
 private _weapons = [];
 { _weapons append (_x select 1); } forEach _turrets;

@@ -58,7 +58,11 @@ params [["_cmd", createHashMap, [createHashMap]]];
 if (!isServer) exitWith { false };
 if (count _cmd == 0) exitWith { false };
 
-private _fnc_clear = { _cmd set ["advice", createHashMap]; false };
+private _fnc_clear = {
+    _cmd set ["advice", createHashMap];
+    _cmd deleteAt "adviceTime";
+    false
+};
 
 if !(([_cmd, "jevEnabled"] call AIC_fnc_getSetting) isEqualTo true) exitWith { call _fnc_clear };
 // a build without the jev category still runs the scripted general
@@ -151,6 +155,8 @@ if (count _answers > 0) then {
     if !(_assault isEqualType "") then { _assault = ""; };
     _advice set ["_assault", _assault];
     _cmd set ["adviceTime", _answerTime];
+} else {
+    _cmd deleteAt "adviceTime";
 };
 _cmd set ["advice", _advice];
 
@@ -172,7 +178,7 @@ if (_debug && { _isNew }) then {
 };
 
 // ------------------------------------------------------------------ ask the next batch
-if ((time - (_cmd getOrDefault ["lastAdviceAsked", -1e6])) < ((_interval - 1.5) max 1)) exitWith { _isNew };
+if ((diag_tickTime - (_cmd getOrDefault ["lastAdviceAsked", -1e6])) < ((_interval - 1.5) max 1)) exitWith { _isNew };
 
 private _state = [_cmd] call AIC_fnc_jevState;
 if (!(_state isEqualType createHashMap) || { count _state == 0 }) exitWith { _isNew };
@@ -269,7 +275,7 @@ if (count _cands >= 2) then {
 };
 
 _cmd set ["adviceAssault", _state getOrDefault ["assault_id", ""]];
-_cmd set ["lastAdviceAsked", time];
+_cmd set ["lastAdviceAsked", diag_tickTime];
 private _id = [_tag, _state, _questions, [_cmd, "jevModel"] call AIC_fnc_getSetting] call AIC_fnc_jevAsk;
 if (_id < 0 && { _debug }) then {
     ["%1 Jev advice: batch not sent (see the Jev log lines)", [_side]] call AIC_fnc_log;

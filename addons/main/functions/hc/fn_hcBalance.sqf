@@ -11,7 +11,7 @@
         A group moves when it is local to the server, of type INF, MOTOR,
         MECH or ARMOR, not "transportOnly", has no ride arranged (record
         "transport" null), its task is none of TRANSPORT, TRANSPORTED,
-        SUPPORT, SUPPLY, RTB, and it has no "AIC_noHC" group variable. Air,
+        SUPPORT, SUPPLY, RTB, RECON, and it has no "AIC_noHC" group variable. Air,
         artillery, statics, boats and the logistics roles stay on the server
         (few groups, long scripted sequences). It goes to the headless client
         with the fewest units (all sides counted), at most AIC_HC_MOVES groups
@@ -52,7 +52,7 @@ private _candidates = (_cmd getOrDefault ["groups", []]) select {
     && { (_rec getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH", "ARMOR"] }
     && { !((_rec getOrDefault ["transportOnly", false]) isEqualTo true) }
     && { isNull (_rec getOrDefault ["transport", grpNull]) }
-    && { !((_rec getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED", "SUPPORT", "SUPPLY", "RTB"]) }
+    && { !((_rec getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED", "SUPPORT", "SUPPLY", "RTB", "RECON"]) }
     // cached, or called home to be cached (AIC_fnc_cacheCycle)
     && { (_rec getOrDefault ["cache", []]) isEqualTo [] && { !((_rec getOrDefault ["cacheWanted", false]) isEqualTo true) } }
     && { ((units _x) findIf { isPlayer _x }) < 0 }
@@ -107,6 +107,10 @@ private _moved = 0;
     // record key the server knows it by (its events may arrive after the
     // engine deleted an emptied group)
     _grp setVariable ["AIC_hc", [hashValue _grp, side _grp], true];
+    // end any march before changing owner so AIC_marchAutoCombat is restored
+    // on the server instead of orphaned locally; cannot run after setGroupOwner
+    // once ownership moves (if handover fails, a later order re-enables march)
+    [_grp, false] call AIC_fnc_setMarch;
     // disabled AI features may not survive the change of owner: held
     // garrison men walk again, AIC_fnc_monitorGarrison holds them anew there
     [_grp, true] call AIC_fnc_garrisonPath;

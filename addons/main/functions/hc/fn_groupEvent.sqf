@@ -30,7 +30,8 @@
             iterating "groupData").
           - "VehicleAdded" [group, vehicle]: attaches the vehicle handlers
             on the server (AIC_fnc_attachGroupEHs with the vehicle).
-        Logs are replaced by new arrays, never changed in place.
+        "lossLog" and "groups" are replaced by new arrays, never changed in
+        place; "deadQueue" is append-only (drained by AIC_fnc_cleanupCycle).
 
     Parameters:
         0: STRING - event kind
@@ -53,7 +54,14 @@ if !([isRemoteExecuted, remoteExecutedOwner] call AIC_fnc_fromHC) exitWith {};
 // gone (deleted by the engine) before its "Empty" arrives here
 _args params [["_group", grpNull, [grpNull]], "_arg", ["_key", "", [""]], ["_side", sideUnknown, [sideUnknown]]];
 if (isNull _group && { _key isEqualTo "" }) exitWith {};
-if (!isNull _group) then { _key = hashValue _group; _side = side _group; };
+private _validSides = [west, east, independent, civilian];
+if (!isNull _group) then {
+    private _grpSide = side _group;
+    if (_key isEqualTo "" || { !(_side in _validSides) } || { _grpSide in _validSides }) then {
+        _key = hashValue _group;
+        _side = _grpSide;
+    };
+};
 
 if (_kind isEqualTo "engaged") exitWith {
     if (!isNull _group) then { [_group, [false, _arg] select (!isNil "_arg" && { _arg isEqualTo true })] call AIC_fnc_groupEngaged; };

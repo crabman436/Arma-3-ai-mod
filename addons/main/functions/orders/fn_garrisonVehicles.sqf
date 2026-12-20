@@ -58,7 +58,7 @@ if (isNull _leader || {!alive _leader}) exitWith {[]};
 private _vehicles = [];
 private _fnc_noPlayer = {params ["_v"]; ((crew _v) findIf {isPlayer _x}) < 0};
 private _lv = objectParent _leader;
-if (!isNull _lv && {alive _lv} && {canMove _lv} && {[_lv] call _fnc_noPlayer}) then {_vehicles pushBack _lv};
+if (!isNull _lv && {alive _lv} && {canMove _lv} && {(_lv getCargoIndex _leader) < 0} && {[_lv] call _fnc_noPlayer}) then {_vehicles pushBack _lv};
 {
     private _v = objectParent _x;
     if (alive _x && {!isNull _v} && {alive _v} && {canMove _v} && {(_v getCargoIndex _x) < 0} && {!(_v in _vehicles)} && {[_v] call _fnc_noPlayer}) then {
@@ -109,9 +109,16 @@ private _slots = []; // [slot id, position, facing]
 private _need = count _vehicles;
 // 1. approaches, the threatened (or arrival) side first
 private _appr = _layout getOrDefault ["approaches", []];
+private _layoutR = _layout getOrDefault ["radius", -1];
 private _vergeCache = _obj getOrDefault ["vergeSpots", createHashMap];
-if !(_vergeCache isEqualType createHashMap) then {_vergeCache = createHashMap};
-if !("vergeSpots" in _obj) then {_obj set ["vergeSpots", _vergeCache]};
+if (
+    !(_vergeCache isEqualType createHashMap)
+    || { !((_obj getOrDefault ["vergeSpotsRadius", -1]) isEqualTo _layoutR) }
+) then {
+    _vergeCache = createHashMap;
+};
+_obj set ["vergeSpots", _vergeCache];
+_obj set ["vergeSpotsRadius", _layoutR];
 // (sorted as [bearing diff, index]: never an array of mixed types as a sort key)
 private _order = [];
 {_order pushBack [[_x select 0, _facing] call _fnc_angDiff, _forEachIndex]} forEach _appr;

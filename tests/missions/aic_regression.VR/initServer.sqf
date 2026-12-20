@@ -24,5 +24,6 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_lz.sqf",
     "tests\t_support.sqf",
     "tests\t_i05_loadout.sqf",
+    "tests\t_setidle.sqf",
     "tests\t_soak.sqf"
 ]] call AIC_T_run;

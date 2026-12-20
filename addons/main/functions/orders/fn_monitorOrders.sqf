@@ -425,11 +425,9 @@ private _qrfHome = [];
             };
             if ((_objRec getOrDefault ["reconGroup", ""]) isEqualTo (hashValue _group)) then {_objRec set ["reconGroup", ""]};
         };
-        _rec set ["reconArrive", -1];
-        [_group] call AIC_fnc_clearWaypoints;
+        [_rec, true] call AIC_fnc_setIdle;
         [_group, "setBehaviour", "AWARE"] call AIC_fnc_do;
         [_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;
-        [_rec] call AIC_fnc_setIdle;
         _changes = _changes + 1;
         if (_outcome == "engaged") then {
             private _enemy = [_leader, _leader] call AIC_fnc_nearestEnemy;
@@ -579,10 +577,10 @@ private _qrfHome = [];
                 };
             };
         };
-        // the rally point only means something while retreating (AIC_fnc_rallyPoint)
-        if (_task == "RETREAT") then {
-            _rec set ["rallyObj", ""];
-            _rec set ["rallyHq", false];
+        // a dead/immobile VTOL finishing RTB owns a "pickupLz" pad; setIdle clears "airfield"
+        private _airfield = _rec getOrDefault ["airfield", -1];
+        if (_airfield isEqualType 0 && { _airfield >= 0 }) then {
+            [_rec] call AIC_fnc_deleteHelipads;
         };
         [_rec] call AIC_fnc_setIdle;
         _changes = _changes + 1;
@@ -830,8 +828,7 @@ private _qrfHome = [];
         if (_leaderOut) then {", released"} else {", goes on without them"}
     ]] call AIC_fnc_log;
     if (_leaderOut) then {
-        [_group] call AIC_fnc_clearWaypoints;
-        [_rec] call AIC_fnc_setIdle;
+        [_rec, true] call AIC_fnc_setIdle;
     } else {
         if (!_leaderIn) then {
             [_cmd, _group, _rec getOrDefault ["task", "IDLE"], +(_rec getOrDefault ["taskPos", []]), _rec getOrDefault ["objective", ""], true] call AIC_fnc_issueOrder;
@@ -850,10 +847,9 @@ private _qrfHome = [];
     ["%1: group %2 cannot carry out %3 (not moved after %4 re-issues), released", [
         _side, groupId _group, _rec getOrDefault ["task", ""], _rec getOrDefault ["stuckCount", 0]
     ]] call AIC_fnc_log;
-    [_group] call AIC_fnc_clearWaypoints;
+    [_rec, true] call AIC_fnc_setIdle;
     [_group, "setBehaviour", "AWARE"] call AIC_fnc_do;
     [_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;
-    [_rec] call AIC_fnc_setIdle;
     _rec set ["lastPos", getPosATL (leader _group)];
     _rec set ["lastMoveTime", time];
     _rec set ["stuckCount", 0];

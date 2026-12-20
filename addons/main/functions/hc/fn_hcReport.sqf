@@ -6,7 +6,8 @@
         clients only). Stores the client's report in AIC_ns:
           - "hcIntel": owner id -> [time, HashMap group hash -> [rows,
             nearest enemy]] (replaced as a whole each round, so groups that
-            left the client drop out). Read by AIC_fnc_hcKnown for
+            left the client drop out; sighting ages are converted to server
+            time on receipt, preserving -1). Read by AIC_fnc_hcKnown for
             AIC_fnc_gatherIntel and AIC_fnc_nearestEnemy; older than
             AIC_HC_STALE s counts as nothing.
           - "hcStats": owner id -> [time, fps, groups, units].
@@ -43,10 +44,24 @@ if (!([_re, _reOwner] call AIC_fnc_fromHC) || { !(_from in ([] call AIC_fnc_hcOw
     };
 };
 
+private _now = time;
 private _byGroup = createHashMap;
 {
     _x params [["_g", grpNull, [grpNull]], ["_rows", [], [[]]], ["_near", objNull, [objNull]]];
-    if (!isNull _g) then { _byGroup set [hashValue _g, [_rows, _near]]; };
+    if (!isNull _g) then {
+        private _conv = _rows apply {
+            if (_x isEqualType [] && { count _x >= 7 }) then {
+                private _age = _x select 6;
+                private _seenAt = if (_age isEqualType 0 && { _age >= 0 }) then { (_now - _age) max 0 } else { -1 };
+                private _row = +_x;
+                _row set [6, _seenAt];
+                _row
+            } else {
+                _x
+            }
+        };
+        _byGroup set [hashValue _g, [_conv, _near]];
+    };
 } forEach _report;
 
 private _intel = AIC_ns get "hcIntel";
@@ -57,7 +72,7 @@ if (isNil "_intel" || { !(typeName _intel isEqualTo "HASHMAP") }) then {
 if !(_from in _intel) then {
     ["hcReport: first report of headless client %1 (%2 groups, %3 units, %4 fps)", [_from, _groups, _units, round _fps]] call AIC_fnc_log;
 };
-_intel set [_from, [time, _byGroup]];
+_intel set [_from, [_now, _byGroup]];
 AIC_ns deleteAt "hcKnownCache";
 private _stats = AIC_ns get "hcStats";
 if (isNil "_stats" || { !(typeName _stats isEqualTo "HASHMAP") }) then {

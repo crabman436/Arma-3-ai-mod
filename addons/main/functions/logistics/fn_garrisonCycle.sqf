@@ -51,12 +51,13 @@
              is its job, AIC_fnc_allocateForces / AIC_fnc_monitorOrders);
              otherwise, or when it is a second QRF of the same base, the
              role is cleared. A held base (objective "isBase", owned) without
-             a QRF gets one: its strongest MOTOR / MECH group (power) with
-             home there, at the base, task IDLE / DEFEND / PATROL, strength
-             >= 0.7, not transport-only, not anti-air and, with "useMorale",
-             morale >= AIC_MORALE_SHAKY and not broken. A QRF is never a
-             transfer donor (3.) and never patrols (4.). With "useQRF" off
-             every role is cleared.
+             a QRF gets one (provided the base has at least
+             "qrfMinVehicleGroups" qualifying MOTOR / MECH groups there): its
+             strongest MOTOR / MECH group (power) with home there, at the base,
+             task IDLE / DEFEND / PATROL, strength >= 0.7, not transport-only,
+             not anti-air and, with "useMorale", morale >= AIC_MORALE_SHAKY and
+             not broken. A QRF is never a transfer donor (3.) and never patrols
+             (4.). With "useQRF" off every role is cleared.
           3. Transfers. Objectives whose deficit (desired - present -
              incoming) is more than 2 power for AIC_DEFICIT_CYCLES cycles in
              a row (objective key "deficitCycles", so a threat cluster that
@@ -161,7 +162,7 @@ private _objById = createHashMap;
 // owned objectives and bases a group may call home ("BASE_HQ" only while held)
 private _homes = _objectives select { (_x getOrDefault ["owner", sideUnknown]) isEqualTo _side };
 if (_homes isEqualTo []) exitWith {
-    if (!_homesOnly) then { [_cmd] call AIC_fnc_garrisonStatus; _cmd set ["garrisonsTime", time]; };
+    if (!_homesOnly) then { [_cmd] call AIC_fnc_garrisonStatus; _cmd set ["garrisonsTime", time]; _cmd deleteAt "garrisonsSig"; };
     0
 };
 private _homeIds = _homes apply { _x get "id" };
@@ -284,7 +285,7 @@ private _entries = [];
 } forEach _groupData;
 
 if (_entries isEqualTo []) exitWith {
-    if (!_homesOnly) then { [_cmd] call AIC_fnc_garrisonStatus; _cmd set ["garrisonsTime", time]; };
+    if (!_homesOnly) then { [_cmd] call AIC_fnc_garrisonStatus; _cmd set ["garrisonsTime", time]; _cmd deleteAt "garrisonsSig"; };
     0
 };
 
@@ -411,6 +412,7 @@ _cmd set ["homesAssigned", true];
 if (_homesOnly) exitWith { 0 };
 private _status = [_cmd] call AIC_fnc_garrisonStatus;
 _cmd set ["garrisonsTime", time];
+_cmd deleteAt "garrisonsSig";
 
 // ------------------------------------------------------------ 2a. quick-reaction forces
 private _baseIds = (_homes select { (_x getOrDefault ["isBase", false]) isEqualTo true }) apply { _x get "id" };
@@ -517,7 +519,7 @@ if (_useQRF) then {
 };
 
 // a QRF named just now is no guard any more: surpluses as they are now
-if (_qrfNew > 0) then { _status = [_cmd] call AIC_fnc_garrisonStatus; _cmd set ["garrisonsTime", time]; };
+if (_qrfNew > 0) then { _status = [_cmd] call AIC_fnc_garrisonStatus; _cmd set ["garrisonsTime", time]; _cmd deleteAt "garrisonsSig"; };
 
 // ------------------------------------------------------------ 3. transfers
 private _moves = 0;

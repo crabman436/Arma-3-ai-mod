@@ -11,14 +11,21 @@ on:
       - ".github/workflows/build-extension.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: build-extension-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
-  CRATE_DIR: extension/aic_jev
 
 jobs:
   windows:
     name: Windows (aic_jev_x64.dll)
     runs-on: windows-latest
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: extension/aic_jev
@@ -27,13 +34,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
+          components: clippy
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: extension/aic_jev
+      - name: Clippy
+        run: cargo clippy --locked --all-targets --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test
-        run: cargo test --release --target x86_64-pc-windows-msvc
+        run: cargo test --locked --release --target x86_64-pc-windows-msvc
       - name: Build
-        run: cargo build --release --target x86_64-pc-windows-msvc
+        run: cargo build --locked --release --target x86_64-pc-windows-msvc
       - name: Collect
         shell: bash
         run: |
@@ -49,6 +59,7 @@ jobs:
   linux:
     name: Linux (aic_jev_x64.so)
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     # built inside Ubuntu 20.04 so the .so links against glibc 2.31 and loads
     # on older dedicated servers (Ubuntu 20.04, Debian 11); a build on
     # ubuntu-latest would need glibc >= 2.34
@@ -67,19 +78,42 @@ jobs:
       - name: Install Rust
         working-directory: /
         run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --target x86_64-unknown-linux-gnu
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --target x86_64-unknown-linux-gnu -c clippy
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: extension/aic_jev
+      - name: Clippy
+        run: cargo clippy --locked --all-targets --target x86_64-unknown-linux-gnu -- -D warnings
       - name: Test
-        run: cargo test --release --target x86_64-unknown-linux-gnu
+        run: cargo test --locked --release --target x86_64-unknown-linux-gnu
       - name: Build
-        run: cargo build --release --target x86_64-unknown-linux-gnu
+        run: cargo build --locked --release --target x86_64-unknown-linux-gnu
       - name: Check glibc requirement
         run: |
-          objdump -T target/x86_64-unknown-linux-gnu/release/libaic_jev.so | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1
+          set -euo pipefail
+          SO="target/x86_64-unknown-linux-gnu/release/libaic_jev.so"
+          DYNSYMS="$(objdump -T "$SO")"
+          GLIBC_RC=0
+          GLIBC_VERS="$(printf '%s\n' "$DYNSYMS" | grep -o 'GLIBC_[0-9.]*')" || GLIBC_RC=$?
+          if [ "$GLIBC_RC" -gt 1 ]; then
+            echo "ERROR: grep failed with exit code $GLIBC_RC" >&2
+            exit "$GLIBC_RC"
+          fi
+          MAX_GLIBC=""
+          if [ -n "$GLIBC_VERS" ]; then
+            MAX_GLIBC="$(printf '%s\n' "$GLIBC_VERS" | sort -uV | tail -n 1)"
+          fi
+          echo "Max glibc symbol version: ${MAX_GLIBC:-none}"
+          if [ -n "$MAX_GLIBC" ]; then
+            VER="${MAX_GLIBC#GLIBC_}"
+            HIGHEST="$(printf '%s\n%s\n' "2.31" "$VER" | sort -V | tail -n 1)"
+            if [ "$HIGHEST" != "2.31" ]; then
+              echo "ERROR: $MAX_GLIBC exceeds maximum allowed GLIBC_2.31" >&2
+              exit 1
+            fi
+          fi
       - name: Collect
         run: |
           mkdir -p out

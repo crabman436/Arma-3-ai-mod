@@ -43,6 +43,7 @@ class CfgFunctions
             class vehicleArmament {};
             class isAntiAir {};
             class hasCombatAmmo {};
+            class isCombatMag {};
         };
 
         class intel
@@ -105,6 +106,7 @@ class CfgFunctions
             class drainOrders {};
             class queuedGroups {};
             class setIdle {};
+            class clearRideFields {};
         };
 
         class support
@@ -145,6 +147,7 @@ class CfgFunctions
             class nearestBase {};
             class supplyRoles {};
             class supplyCycle {};
+            class rearmVehicle {};
             class splitForRide {};
             class paradrop {};
             class fortifyCycle {};

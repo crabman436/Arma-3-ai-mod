@@ -21,9 +21,7 @@
  *   within AIC_SUPPLY_DANGER_RADIUS are left until the area is clear.
  *   Within AIC_SUPPLY_REACH of a vehicle, after AIC_SUPPLY_WORK_TIME seconds,
  *   the truck does all it can: setDamage 0, setFuel 1, and ammo refill
- *   (restoring missing live-compatible default magazines via setVehicleAmmoDef 1
- *   on stock non-pylon loadouts or addMagazineTurret + setVehicleAmmo 1
- *   otherwise), each using a quarter of that cargo, and the crew is told to
+ *   (AIC_fnc_rearmVehicle), each using a quarter of that cargo, and the crew is told to
  *   get back in.
  *   A job ends when it is done, or the target is gone, in danger, or not
  *   reached in AIC_SUPPLY_TIMEOUT seconds. If far from its nearest base
@@ -97,89 +95,6 @@ private _fnc_liveDefMags = {
         { _liveCompat set [toLowerANSI _x, true]; } forEach (_compatCache get _x);
     } forEach _weps;
     (_defMagsCache get _defKey) select { (toLowerANSI _x) in _liveCompat }
-};
-private _fnc_missingMags = {
-    params ["_defMags", "_tm"];
-    private _curCounts = createHashMap;
-    {
-        private _mk = toLowerANSI (_x select 0);
-        _curCounts set [_mk, (_curCounts getOrDefault [_mk, 0]) + 1];
-    } forEach _tm;
-    private _missing = [];
-    {
-        private _mk = toLowerANSI _x;
-        private _c = _curCounts getOrDefault [_mk, 0];
-        if (_c > 0) then {
-            _curCounts set [_mk, _c - 1];
-        } else {
-            _missing pushBack _x;
-        };
-    } forEach _defMags;
-    _missing
-};
-private _fnc_isStockWeapons = {
-    params ["_v", "_vCfg"];
-    if ((getPylonMagazines _v) isNotEqualTo []) exitWith { false };
-    private _realCache = AIC_ns getOrDefault ["realWeaponClasses", createHashMap];
-    AIC_ns set ["realWeaponClasses", _realCache];
-    private _ignored = ["horn", "smoke", "flare", "searchlight", "laserdesignator", "fakeweapon", "fake_weapon"];
-    private _fnc_realWep = {
-        params ["_wep"];
-        if !(_wep in _realCache) then {
-            private _wl = toLowerANSI _wep;
-            _realCache set [_wep, (_ignored findIf { (_wl find _x) >= 0 }) < 0];
-        };
-        _realCache get _wep
-    };
-    private _pathCache = AIC_ns getOrDefault ["turretPathsClasses", createHashMap];
-    private _paths = _pathCache getOrDefault [typeOf _v, [[-1]] + (allTurrets [_v, false])];
-    (_paths findIf {
-        private _path = _x;
-        private _defWeps = ((getArray (([_vCfg, _path] call _fnc_turretCfg) >> "weapons")) select { [_x] call _fnc_realWep }) apply { toLowerANSI _x };
-        private _liveWeps = ((_v weaponsTurret _path) select { [_x] call _fnc_realWep }) apply { toLowerANSI _x };
-        _defWeps sort true;
-        _liveWeps sort true;
-        _defWeps isNotEqualTo _liveWeps
-    }) < 0
-};
-private _fnc_rearmVehicle = {
-    params ["_v"];
-    private _armedTurrets = [_v, false, true] call AIC_fnc_vehicleWeapons;
-    if (_armedTurrets isEqualTo []) exitWith {};
-    private _vType = typeOf _v;
-    private _vCfg = configOf _v;
-    private _armedPaths = _armedTurrets apply { _x select 0 };
-    private _mags = (magazinesAllTurrets _v) select {
-        private _p = _x select 1;
-        if (_p isEqualTo []) then { _p = [-1]; };
-        _p in _armedPaths && { [_x select 0] call _fnc_realMag }
-    };
-    private _missingAll = [];
-    {
-        _x params ["_path", "_weps"];
-        private _defMags = [_vType, _vCfg, _path, _weps] call _fnc_liveDefMags;
-        if (_defMags isEqualTo []) then { continue };
-        private _tm = _mags select {
-            private _p = _x select 1;
-            if (_p isEqualTo []) then { _p = [-1]; };
-            _p isEqualTo _path
-        };
-        private _miss = [_defMags, _tm] call _fnc_missingMags;
-        if (_miss isNotEqualTo []) then {
-            _missingAll pushBack [_path, _miss];
-        };
-    } forEach _armedTurrets;
-    if (_missingAll isNotEqualTo [] && { [_v, _vCfg] call _fnc_isStockWeapons }) then {
-        [_v, "setVehicleAmmoDef", 1] call AIC_fnc_do;
-    } else {
-        {
-            _x params ["_path", "_miss"];
-            {
-                [_v, "addMagazineTurret", [_x, _path]] call AIC_fnc_do;
-            } forEach _miss;
-        } forEach _missingAll;
-        [_v, "setVehicleAmmo", 1] call AIC_fnc_do;
-    };
 };
 private _fnc_needs = {
     params ["_v"];
@@ -350,7 +265,7 @@ private _taken = [];
         [_truck, "setFuelCargo", ((getFuelCargo _truck) - 0.25) max 0] call AIC_fnc_do;
     };
     if ("ammo" in _todo) then {
-        [_target] call _fnc_rearmVehicle;
+        [_target] call AIC_fnc_rearmVehicle;
         [_truck, "setAmmoCargo", ((getAmmoCargo _truck) - 0.25) max 0] call AIC_fnc_do;
     };
     // a crew that bailed out climbs back in

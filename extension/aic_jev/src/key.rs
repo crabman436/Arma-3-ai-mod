@@ -2,6 +2,7 @@
 //! environment variable, then the `aic_jev.key` file in the working directory.
 //! The key is never logged or echoed back to Arma.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
@@ -13,9 +14,19 @@ pub const KEY_FILE_NAME: &str = "aic_jev.key";
 /// Maximum age of a cached key-file entry before re-reading, so same-tick
 /// same-length in-place replacements do not stay stale indefinitely.
 pub const KEY_CACHE_TTL: Duration = Duration::from_secs(2);
+/// Largest key file read on the game thread (4 KiB).
+pub const MAX_KEY_FILE_BYTES: u64 = 4096;
 
 /// The key set at runtime through `setKey`. Overrides the environment and the file.
 static RUNTIME_KEY: Mutex<Option<String>> = Mutex::new(None);
+
+#[cfg(test)]
+pub(crate) fn test_key_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    LOCK.get_or_init(|| Mutex::new(()))
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 #[derive(Clone)]
 struct CachedFileKey {
@@ -32,7 +43,7 @@ fn file_key_cache() -> &'static Mutex<Option<CachedFileKey>> {
     FILE_KEY_CACHE.get_or_init(|| Mutex::new(None))
 }
 
-/// Stores (or, for an empty value, clears) the runtime key.
+/// Stores (or, for an empty/invalid value, clears) the runtime key.
 pub fn set_runtime_key(key: &str) {
     let mut slot = RUNTIME_KEY.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     *slot = non_empty(key);
@@ -46,7 +57,7 @@ pub fn resolve_key() -> Option<String> {
     choose_key(&[&runtime, &environment, &file])
 }
 
-/// Returns the first source that yields a non-blank key. Sources are only
+/// Returns the first source that yields a non-blank valid key. Sources are only
 /// consulted until one succeeds, so the file is not read when `setKey` was used.
 pub fn choose_key(sources: &[&dyn Fn() -> Option<String>]) -> Option<String> {
     sources
@@ -62,11 +73,16 @@ pub fn read_key_file(path: &Path) -> Option<String> {
 }
 
 fn read_key_file_with_cache(cache: &mut Option<CachedFileKey>, path: &Path, ttl: Duration) -> Option<String> {
-    let Ok(meta) = std::fs::metadata(path) else {
-        if cache.as_ref().is_some_and(|entry| entry.path == path) {
-            *cache = None;
+    let meta = match std::fs::metadata(path) {
+        Ok(meta) => meta,
+        Err(err) => {
+            if err.kind() == std::io::ErrorKind::NotFound
+                && cache.as_ref().is_some_and(|entry| entry.path == path)
+            {
+                *cache = None;
+            }
+            return None;
         }
-        return None;
     };
     let modified = meta.modified().ok();
     let len = meta.len();
@@ -80,7 +96,32 @@ fn read_key_file_with_cache(cache: &mut Option<CachedFileKey>, path: &Path, ttl:
     {
         return entry.key.clone();
     }
-    let key = std::fs::read_to_string(path).ok().and_then(|contents| non_empty(&contents));
+    let key = if len > MAX_KEY_FILE_BYTES || !meta.is_file() {
+        None
+    } else {
+        let mut file = match std::fs::File::open(path) {
+            Ok(file) => file,
+            Err(err) => {
+                if err.kind() == std::io::ErrorKind::NotFound
+                    && cache.as_ref().is_some_and(|entry| entry.path == path)
+                {
+                    *cache = None;
+                }
+                return None;
+            }
+        };
+        let mut buf = Vec::with_capacity((len as usize).min(MAX_KEY_FILE_BYTES as usize + 1));
+        match file.by_ref().take(MAX_KEY_FILE_BYTES + 1).read_to_end(&mut buf) {
+            Ok(_) if (buf.len() as u64) <= MAX_KEY_FILE_BYTES => {
+                std::str::from_utf8(&buf).ok().and_then(non_empty)
+            }
+            Ok(_) => None,
+            Err(_) => {
+                // Transient I/O error: do not poison the cache for KEY_CACHE_TTL.
+                return None;
+            }
+        }
+    };
     if let Some(mtime) = modified {
         *cache = Some(CachedFileKey {
             path: path.to_path_buf(),
@@ -94,14 +135,46 @@ fn read_key_file_with_cache(cache: &mut Option<CachedFileKey>, path: &Path, ttl:
 }
 
 fn non_empty(candidate: &str) -> Option<String> {
-    let trimmed = candidate.trim();
-    if trimmed.is_empty() { None } else { Some(trimmed.to_string()) }
+    let stripped = candidate.trim();
+    let stripped = stripped.strip_prefix('\u{FEFF}').unwrap_or(stripped).trim();
+    if stripped.is_empty() || !stripped.bytes().all(|b| (0x21..=0x7e).contains(&b)) {
+        None
+    } else {
+        Some(stripped.to_string())
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::cell::Cell;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(label: &str) -> Self {
+            static SEQ: AtomicUsize = AtomicUsize::new(0);
+            let n = SEQ.fetch_add(1, Ordering::Relaxed);
+            let path = std::env::temp_dir().join(format!(
+                "aic_jev_key_{label}_{}_{n}",
+                std::process::id()
+            ));
+            let _ = std::fs::remove_dir_all(&path);
+            std::fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
 
     #[test]
     fn choose_key_prefers_runtime_then_env_then_file() {
@@ -134,6 +207,7 @@ mod tests {
 
     #[test]
     fn runtime_key_can_be_set_and_cleared() {
+        let _lock = test_key_lock();
         set_runtime_key("  abc123  ");
         let stored = RUNTIME_KEY.lock().unwrap().clone();
         assert_eq!(stored, Some("abc123".to_string()));
@@ -142,23 +216,55 @@ mod tests {
     }
 
     #[test]
+    fn non_empty_strips_bom_and_rejects_unsafe_characters() {
+        assert_eq!(non_empty("\u{FEFF}sk-test-123\r\n"), Some("sk-test-123".to_string()));
+        assert_eq!(non_empty("  \u{FEFF}  sk-test-456  "), Some("sk-test-456".to_string()));
+        assert_eq!(non_empty("\u{FEFF}   \n"), None);
+        assert_eq!(non_empty("sk-line1\nsk-line2"), None);
+        assert_eq!(non_empty("sk-line1\rsk-line2"), None);
+        assert_eq!(non_empty("sk-with space"), None);
+        assert_eq!(non_empty("sk-with\tcontrol"), None);
+        assert_eq!(non_empty("sk-with\0nul"), None);
+        assert_eq!(non_empty("sk-nön-ascii"), None);
+        assert_eq!(non_empty("sk-del\x7f"), None);
+    }
+
+    #[test]
     fn read_key_file_trims_and_ignores_missing() {
-        let dir = std::env::temp_dir().join(format!("aic_jev_key_test_{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join(KEY_FILE_NAME);
+        let dir = TempDir::new("trim");
+        let path = dir.path().join(KEY_FILE_NAME);
         std::fs::write(&path, "  secret-from-file \r\n").unwrap();
         assert_eq!(read_key_file(&path), Some("secret-from-file".to_string()));
+        std::fs::write(&path, "\u{FEFF}bom-secret\n").unwrap();
+        assert_eq!(read_key_file(&path), Some("bom-secret".to_string()));
         std::fs::write(&path, "\n").unwrap();
         assert_eq!(read_key_file(&path), None);
-        std::fs::remove_dir_all(&dir).unwrap();
+        std::fs::remove_file(&path).unwrap();
         assert_eq!(read_key_file(&path), None);
     }
 
     #[test]
+    fn read_key_file_rejects_oversized_and_multiline_files() {
+        let dir = TempDir::new("limits");
+        let path = dir.path().join(KEY_FILE_NAME);
+        let mut cache = None;
+        let big = "a".repeat((MAX_KEY_FILE_BYTES as usize) + 1);
+        std::fs::write(&path, big).unwrap();
+        assert_eq!(read_key_file_with_cache(&mut cache, &path, KEY_CACHE_TTL), None);
+        std::fs::write(&path, "key-line-1\nkey-line-2\n").unwrap();
+        assert_eq!(read_key_file_with_cache(&mut cache, &path, KEY_CACHE_TTL), None);
+        // Replacing an oversized/invalid file with a valid key refreshes immediately via metadata change.
+        std::fs::write(&path, "valid-key-789").unwrap();
+        assert_eq!(
+            read_key_file_with_cache(&mut cache, &path, KEY_CACHE_TTL),
+            Some("valid-key-789".to_string())
+        );
+    }
+
+    #[test]
     fn read_key_file_caches_repeat_reads_and_refreshes_on_change() {
-        let dir = std::env::temp_dir().join(format!("aic_jev_key_cache_test_{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join(KEY_FILE_NAME);
+        let dir = TempDir::new("cache");
+        let path = dir.path().join(KEY_FILE_NAME);
         std::fs::write(&path, "first-key").unwrap();
         assert_eq!(read_key_file(&path), Some("first-key".to_string()));
         assert_eq!(read_key_file(&path), Some("first-key".to_string()));
@@ -166,14 +272,12 @@ mod tests {
         assert_eq!(read_key_file(&path), Some("second-longer-key".to_string()));
         std::fs::remove_file(&path).unwrap();
         assert_eq!(read_key_file(&path), None);
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
     fn read_key_file_refreshes_after_ttl_expiry() {
-        let dir = std::env::temp_dir().join(format!("aic_jev_key_ttl_test_{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join(KEY_FILE_NAME);
+        let dir = TempDir::new("ttl");
+        let path = dir.path().join(KEY_FILE_NAME);
         let ttl = Duration::from_millis(20);
         let mut cache = None;
         std::fs::write(&path, "same-len-1").unwrap();
@@ -190,6 +294,5 @@ mod tests {
         assert_eq!(read_key_file_with_cache(&mut cache, &path, ttl), Some("same-len-1".to_string()));
         std::thread::sleep(ttl + Duration::from_millis(10));
         assert_eq!(read_key_file_with_cache(&mut cache, &path, ttl), Some("same-len-2".to_string()));
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

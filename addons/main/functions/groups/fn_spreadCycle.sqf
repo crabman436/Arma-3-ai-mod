@@ -111,6 +111,7 @@ private _seen = createHashMap;
     _crowd = _order apply { _crowd select (_x select 1) };
     _pos = _crowd select 0 select 2;
     private _start = random 360;
+    private _groupMoved = 0;
     {
         _x params ["_rec", "_member"];
         _seen set [hashValue _member, true];
@@ -120,13 +121,16 @@ private _seen = createHashMap;
                 [(leader _member), "doMove", [_p select 0, _p select 1, 0]] call AIC_fnc_do;
                 _rec set ["lastSpread", time];
                 _moved = _moved + 1;
+                _groupMoved = _groupMoved + 1;
             };
         };
     } forEach _crowd;
 
-    ["%1: %2 infantry groups bunched up at %3, spreading out", [
-        _cmd getOrDefault ["side", sideUnknown], _count, _pos apply {round _x}
-    ]] call AIC_fnc_log;
+    if (_groupMoved > 0) then {
+        ["%1: %2 infantry groups bunched up at %3, spreading out", [
+            _cmd getOrDefault ["side", sideUnknown], _count, _pos apply {round _x}
+        ]] call AIC_fnc_log;
+    };
 } forEach _list;
 
 _moved

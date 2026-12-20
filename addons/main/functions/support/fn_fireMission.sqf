@@ -4,11 +4,11 @@
     Description:
         Orders an artillery group to fire on a position (server only).
         For every artillery-capable vehicle of the group (artilleryScanner == 1,
-        alive, crewed gunner) a magazine of the mission's kind is chosen
-        from getArtilleryAmmo (AIC_fnc_artilleryMagScore: "HE" the default,
-        "SMOKE" a smoke screen, "ILLUM" illumination) and the vehicle fires
-        with doArtilleryFire if the target is inRangeOfArtillery for that
-        magazine. The group is woken
+        alive, crewed gunner; up to _maxGuns free guns when > 0) a magazine of
+        the mission's kind is chosen from getArtilleryAmmo (AIC_fnc_artilleryMagScore:
+        "HE" the default, "SMOKE" a smoke screen, "ILLUM" illumination) and the
+        vehicle fires with doArtilleryFire if the target is inRangeOfArtillery
+        for that magazine. The group is woken
         first (AIC_fnc_setGroupSim false), since a parked group would not
         fire.
 
@@ -37,6 +37,7 @@
         3: NUMBER  - (optional) rounds per gun, default 3 (clamped 1..12)
         4: STRING  - (optional) kind: "HE" (default), "SMOKE", "ILLUM"
         5: BOOL    - (optional) skip danger-close check (caller checked), default false
+        6: NUMBER  - (optional) max guns to fire, default 0 (all free guns)
 
     Returns:
         BOOL - true if at least one gun fired
@@ -53,7 +54,8 @@ params [
     ["_pos", [], [[]]],
     ["_rounds", 3, [0]],
     ["_kind", "HE", [""]],
-    ["_skipDangerClose", false, [false]]
+    ["_skipDangerClose", false, [false]],
+    ["_maxGuns", 0, [0]]
 ];
 _kind = toUpperANSI _kind;
 if !(_kind in ["HE", "SMOKE", "ILLUM"]) then { _kind = "HE"; };
@@ -162,6 +164,7 @@ private _usedMag = "";
     // busy until the last round is away: turret slew / flight window plus a few seconds a round
     private _busyPad = if (_vehEta isEqualType 0 && { _vehEta > 0 }) then { (_vehEta min 45) max 15 } else { 30 };
     _veh setVariable ["AIC_gunBusy", time + _busyPad + 4 * _rounds];
+    if (_maxGuns > 0 && { _fired >= _maxGuns }) exitWith {};
 } forEach _guns;
 
 if (_fired == 0) exitWith {

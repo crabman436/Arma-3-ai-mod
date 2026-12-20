@@ -8,10 +8,10 @@
         array in "markers") and diffed against "markerState"
         (markerName -> [_pos2d, _shape, _type, _color, _text, _size, _dir,
         _brush, _alpha]):
-          - HQ ("hq"): flag icon "HQ (<stance>)"
+          - HQ ("hq"): flag icon "HQ <side> (<stance>)"
           - objectives ("obj_<id>", "objArea_<id>"): area ellipse (border)
             in the owner's colour plus an icon with "<name> [score]"; bases
-            get a "BASE" prefix and a dashed border. Objectives in the
+            get a "BASE" prefix and a cross-hatched area ("Cross" brush). Objectives in the
             commander's "garrisons" (AIC_fnc_garrisonStatus) add "G
             <present>/<desired>" (plus " (+<incoming>)" when > 0), with a
             "!" and a red text colour when the garrison has a net deficit
@@ -19,8 +19,9 @@
           - threat clusters ("thr_<i>", "thrArea_<i>"): red ellipse (size
             from contact spread) plus an icon "THREAT <power> (<count>)"
           - own groups ("grp_<hash>", "line_<hash>"): NATO icon in the
-            side's colour with "<task>" text and a thin line (rectangle)
-            from leader to the task position (RECON in purple). The text
+            side's colour with "<groupId> <task> <strength>%" text and a thin
+            line (rectangle) from leader to the task position (RECON in
+            purple/ColorCIV, RTB in ColorBrown, SUPPLY in ColorGUER). The text
             adds the group's role: "QRF" (record "role"), "SBF" / "RES"
             (assault role, record "assaultRole"; ASSAULT is not marked),
             and its morale while below 100 % ("M<percent>", record
@@ -224,6 +225,7 @@ if !(_garrisons isEqualType createHashMap) then { _garrisons = createHashMap; };
 
 // ---------------------------------------------------------------- own groups
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
+if !(_groupData isEqualType createHashMap) then { _groupData = createHashMap; };
 private _airlifts = _cmd getOrDefault ["airlifts", createHashMap];
 if !(_airlifts isEqualType createHashMap) then { _airlifts = createHashMap; };
 private _taskColors = createHashMapFromArray [
@@ -249,7 +251,8 @@ private _typeIcons = createHashMapFromArray [
     private _task = _rec getOrDefault ["task", "IDLE"];
     private _strength = _rec getOrDefault ["strength", 1];
     if !(_strength isEqualType 0) then { _strength = 1; };
-    private _cached = (_rec getOrDefault ["cache", []]) isNotEqualTo [];
+    private _cache = _rec getOrDefault ["cache", []];
+    private _cached = _cache isEqualType [] && { _cache isNotEqualTo [] };
     private _parked = _cached || { (_rec getOrDefault ["parked", false]) isEqualTo true } || { dynamicSimulationEnabled _grp };
     private _stateTag = if (_cached) then { " C" } else { ["", " Z"] select _parked };
     private _taskPos = _rec getOrDefault ["taskPos", []];

@@ -23,6 +23,14 @@
  *   AIC_SUPPRESS_VEH_SHOTS rounds of the current weapon. Nothing is fired
  *   with the barrel off the point or the weapon empty.
  *
+ *   Safety (matching AIC_fnc_suppressFor): holds fire when terrain blocks
+ *   the shot, when a friendly man, land vehicle, or low-flying aircraft
+ *   (< 35 m AGL, or ASL over water; own side or an allied one, players
+ *   included) is within AIC_SUPPRESS_SAFE m of the target, or when one
+ *   stands within AIC_SUPPRESS_LINE m of the line of fire (for foot
+ *   shooters, friendlies of its own group within 30 m of the shooter do
+ *   not count).
+ *
  * Parameters:
  *   0: GROUP - the group on overwatch
  *
@@ -59,11 +67,13 @@ private _fnc_fireSafe = {
     private _len2 = _vx * _vx + _vy * _vy;
     private _safe2 = AIC_SUPPRESS_SAFE * AIC_SUPPRESS_SAFE;
     private _line2 = AIC_SUPPRESS_LINE * AIC_SUPPRESS_LINE;
-    private _vCrew = crew _v;
+    private _isMan = _v isKindOf "CAManBase";
+    private _shooterGrp = if (_isMan) then { group _v } else { grpNull };
+    private _vCrew = if (_isMan) then { [] } else { crew _v };
     (_friendlyData findIf {
         _x params ["_fp", "_fo"];
         _fo isNotEqualTo _v
-        && {!(_fo in _vCrew)}
+        && { _isMan || { !(_fo in _vCrew) } }
         && {
             private _fx = _fp select 0;
             private _fy = _fp select 1;
@@ -73,7 +83,8 @@ private _fnc_fireSafe = {
             || {
                 private _wx = _fx - _sx;
                 private _wy = _fy - _sy;
-                (_wx * _wx + _wy * _wy) >= 900 && {_len2 >= 1} && {
+                (!_isMan || { !(_fo isKindOf "CAManBase") } || { !((group _fo) isEqualTo _shooterGrp) } || { (_wx * _wx + _wy * _wy) >= 900 })
+                && { _len2 >= 1 } && {
                     private _k = ((_wx * _vx + _wy * _vy) / _len2) max 0 min 1;
                     private _cx = (_sx + _k * _vx) - _fx;
                     private _cy = (_sy + _k * _vy) - _fy;
@@ -178,12 +189,17 @@ while {_running} do {
                 if (_x isKindOf "CAManBase") then {
                     [side group _x] call _fnc_friendlySide
                 } else {
-                    ((crew _x) findIf {alive _x && {[side group _x] call _fnc_friendlySide}}) >= 0
+                    private _isLow = true;
+                    if (_x isKindOf "Air") then {
+                        private _p = getPosASL _x;
+                        _isLow = if (surfaceIsWater _p) then { (_p select 2) < 35 } else { ((getPosATL _x) select 2) < 35 };
+                    };
+                    _isLow && { ((crew _x) findIf { alive _x && { [side group _x] call _fnc_friendlySide } }) >= 0 }
                 }
             }) then {
                 _friendlyData pushBack [getPosATL _x, _x];
             };
-        } forEach (_scanCenter nearEntities [["CAManBase", "LandVehicle"], _scanR]);
+        } forEach (_scanCenter nearEntities [["CAManBase", "LandVehicle", "Air"], _scanR]);
         _friendlyData
     };
 

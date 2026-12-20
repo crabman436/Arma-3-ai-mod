@@ -165,8 +165,7 @@ All mod-wide state lives in one global HashMap, `AIC_ns`, created by
 
 Further keys are per-class and runtime caches that functions fill lazily
 (`"vehicleTypeClasses"`, `"turretPathsClasses"`, `"realWeaponClasses"`,
-`"turretWeaponsClasses"`, `"weaponArmamentClasses"`, `"armamentClasses"`,
-`"weaponAntiAirClasses"`, `"antiAirClasses"`, `"supplyRolesClasses"`,
+`"weaponArmamentClasses"`, `"weaponAntiAirClasses"`, `"supplyRolesClasses"`,
 `"aaLauncherClasses"`, `"mgClasses"`, `"classifyTypeWeights"`,
 `"groupPowerWeights"`, `"artilleryMagScores"`, `"compatMagsClasses"`,
 `"turretDefMagsClasses"`, `"garrisonLayouts"`, `"patrolCover"`, `"airfields"` /
@@ -1303,7 +1302,7 @@ private _state = createHashMapFromArray [["road", "narrow valley road, forest bo
 private _id = ["myTag", _state, _q] call AIC_fnc_jevAsk;   // request id, or -1 if Jev is unavailable
 
 // later (next frame or later):
-private _a = ["myTag"] call AIC_fnc_jevAnswers;             // {} until answered (or older than 120 s)
+private _a = ["myTag"] call AIC_fnc_jevAnswers;             // empty HashMap (createHashMap) until answered (or older than 120 s)
 if (count _a > 0) then {
     private _p = (_a get "ambush") get "value";              // probability 0..1
     diag_log format ["ambush site: %1 (confidence %2)", _p, (_a get "ambush") get "confidence"];
@@ -1315,7 +1314,7 @@ array of strings or a HashMap as the state and a HashMap of question id →
 question in the API shape (`noul`, `choice` with `criteria` key → description,
 `score` with `criteria` as a list of levels). `AIC_fnc_jevAnswers [tag,
 maxAge(optional, 120)]` returns a HashMap question id → `{"type", "value",
-"confidence", "probs"}` plus `"_time"` and `"_latency"`, or an empty HashMap.
+"confidence", "probs"}` plus `"_time"`, `"_latency"`, and `"_assault"`, or an empty HashMap.
 A commander's current advice is in its HashMap under `"advice"`.
 
 ### Cost and privacy

@@ -8,10 +8,12 @@
 
         Vehicle: the transport group's vehicle remembered by
         AIC_fnc_findTransport (group variable "AIC_transportVehicle") if it
-        is still usable, otherwise the group vehicle (driven by a group
-        member, alive, canMove) with the most free passenger seats
-        (empty cargo + empty FFV seats from one fullCrew enumeration - the
-        group's own members on foot). It must seat every alive cargo unit.
+        is still usable (alive, canMove, fuel >= AIC_RIDE_MIN_FUEL for all
+        types here, not locked, group driver), otherwise the group vehicle
+        (driven by a group member, alive, canMove) with the most free
+        passenger seats (empty cargo + empty FFV seats from one fullCrew
+        enumeration - the group's own members on foot). It must seat every
+        alive cargo unit.
 
         Pickup:
           - if the transport group's leader is not inside the vehicle, the
@@ -78,18 +80,24 @@
 
         Records:
           transport: task "TRANSPORT", taskPos = drop point, objective "",
-                     "transport" = cargo group, "lz", "pickupLz", "rideId",
-                     "transportVeh", "pickupPos", "dropPos", "wpLoad",
-                     "wpUnload" (waypoint indices), "cargoOutTime" -1.
+                     "transport" = cargo group, "riders", "final", "lz",
+                     "pickupLz", "rideId", "transportVeh", "pickupPos",
+                     "dropPos", "wpLoad", "wpUnload" (waypoint indices),
+                     "cargoOutTime" -1, "paradrop", "paraLanding", "dzRunIn".
           cargo:     task "TRANSPORTED", taskPos = finalPos, objective =
                      objectiveId, "transport" = transport group, "final" =
                      {"task","pos","objective"}, "transportVeh", "pickupPos",
                      "dropPos", "wpGetIn", "transportPhase" "PICKUP",
-                     "insert" (LAND / HOT / ROPE), "pickupHot", "ropeBusy",
-                     "ropeDone", "ropeFailed" (false),
-                     "phaseTime", "rideLimit" (s), "getInFallback" false,
-                     "getInFallbackTime", "nearPickupTime", "nearDropTime", "hoverTime",
-                     "landOrderTime", "approachTime".
+                     "paradrop", "paraStarted", "paraTime", "insert"
+                     (LAND / HOT / ROPE), "pickupHot", "rider", "ropeBusy",
+                     "ropeDone", "ropeFailed", "ropeTime", "ropeLeft",
+                     "ropeAce", "phaseTime", "rideLimit" (s), "getInFallback"
+                     false, "getInFallbackTime", "nearPickupTime",
+                     "nearDropTime", "hoverTime", "landOrderTime",
+                     "approachTime", "pickupLzMoved", "dropLzMoved",
+                     "hotLzMoved", "pickupLzMovedTries", "dropLzMovedTries",
+                     "hotLzMovedTries", "allAboardTime", "kickCount",
+                     "kickTime", "statusTime".
           both:      taskTime, lastPos, lastMoveTime.
 
     Parameters:
@@ -393,7 +401,7 @@ if (_isPlane) then {
     if (_insert isEqualTo "LAND" && { _insertWanted isEqualTo "" } && { ([_cmd, "heliHotLanding"] call AIC_fnc_getSetting) isEqualTo true }
         && { ([_cmd, _dropPos, AIC_HOT_INSERT_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo []
             || { _finalTask isEqualTo "ATTACK" }
-            || { (time - (_cRec getOrDefault ["lastEngaged", -1e6])) < 60 } }) then {
+            || { (time - (_cRec getOrDefault ["lastHit", -1e6])) < 60 } }) then {
         _insert = "HOT";
     };
     if (_insert isEqualTo "ROPE") then {
@@ -492,7 +500,7 @@ if (!_isPlane) then {
 [_cGroup, "setSpeedMode", "FULL"] call AIC_fnc_do;
 [(units _cGroup), "allowGetIn", true] call AIC_fnc_do;
 // TR UNLOAD only unloads groups the vehicle was added to (a squad placed aboard)
-_cGroup addVehicle _veh;
+[_cGroup, "addVehicle", _veh] call AIC_fnc_do;
 
 private _wpGetIn = _cGroup addWaypoint [_pickupPos, 0];
 _wpGetIn setWaypointType "GETIN";
@@ -529,6 +537,7 @@ _tRec set ["wpLoad", _wpLoad select 1];
 _tRec set ["wpUnload", _wpUnload select 1];
 _tRec set ["cargoOutTime", -1];
 _tRec set ["paradrop", _isPlane];
+_tRec set ["paraLanding", false];
 _tRec set ["dzRunIn", +_runIn];
 _tRec set ["lastPos", getPosATL _tLeader];
 _tRec set ["lastMoveTime", time];
@@ -553,6 +562,7 @@ _cRec set ["wpGetIn", _wpGetIn select 1];
 _cRec set ["transportPhase", "PICKUP"];
 _cRec set ["paradrop", _isPlane];
 _cRec set ["paraStarted", false];
+_cRec set ["paraTime", -1];
 _cRec set ["phaseTime", time];
 _cRec set ["rideLimit", _rideLimit];
 _cRec set ["getInFallback", false];
@@ -568,18 +578,23 @@ _cRec set ["hotLzMoved", false];
 // (per ride: a rider of an earlier ride is none now, the take-off kicks and
 // the LZ moves start afresh)
 _cRec set ["rider", false];
+_cRec set ["allAboardTime", -1];
 _cRec set ["kickCount", 0];
 _cRec set ["kickTime", -1e6];
+_cRec set ["statusTime", -1e6];
 _cRec set ["pickupLzMovedTries", 0];
 _cRec set ["dropLzMovedTries", 0];
 _cRec set ["hotLzMovedTries", 0];
 _cRec set ["insert", _insert];
 _cRec set ["pickupHot", _isHeli && { ([_cmd, "heliHotLanding"] call AIC_fnc_getSetting) isEqualTo true }
     && { ([_cmd, _pickupPos, AIC_HOT_INSERT_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo []
-        || { (time - (_cRec getOrDefault ["lastEngaged", -1e6])) < 60 } }];
+        || { (time - (_cRec getOrDefault ["lastHit", -1e6])) < 60 } }];
 _cRec set ["ropeBusy", false];
 _cRec set ["ropeDone", false];
 _cRec set ["ropeFailed", false];
+_cRec set ["ropeTime", -1];
+_cRec set ["ropeLeft", []];
+_cRec set ["ropeAce", false];
 _cRec set ["lastPos", _cPos];
 _cRec set ["lastMoveTime", time];
 

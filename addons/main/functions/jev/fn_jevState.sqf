@@ -19,7 +19,7 @@
           "objs": the 8 best-scored objectives: {"id", "name", "own"
             (us / enemy / friend / none), "pri", "km", "brg" (from HQ),
             "score", "ours" (own power inside), "coming" (own power ordered
-            there), "enemy" (threat power within radius + 700 m), "base",
+            there), "enemy" (threat power within radius + AIC_OBJ_THREAT_RANGE m), "base",
             "recon" (s since its last recon ended, objective "reconTime";
             9999 never), "scout" (a scout is on the job or ordered there,
             objective "reconGroup")}
@@ -268,7 +268,7 @@ private _objs = [];
         ["score", round (_x select 0)],
         ["ours", round _inside],
         ["coming", round _coming],
-        ["enemy", [_pos, _radius + 700] call _fnc_threatAt],
+        ["enemy", [_pos, _radius + AIC_OBJ_THREAT_RANGE] call _fnc_threatAt],
         ["base", (_obj getOrDefault ["isBase", false]) isEqualTo true],
         ["recon", [round (_now - _reconTime), 9999] select (_reconTime < -1e5)],
         ["scout", _scout]
@@ -375,7 +375,7 @@ private _bestKey = -1;
         ["age", round (_now - _since)],
         ["in_stage", round (_now - _stageSince)],
         ["attackers", round _power],
-        ["defenders", [_pos, _radius + 700] call _fnc_threatAt],
+        ["defenders", [_pos, _radius + AIC_OBJ_THREAT_RANGE] call _fnc_threatAt],
         ["lost", createHashMapFromArray [["u", _lostU], ["g", _lostG]]],
         ["riding", _riding],
         ["night_hold", _nightHold],
@@ -462,7 +462,7 @@ createHashMapFromArray [
     ["transit", _transit],
     ["clock", _clock],
     ["light", round (_light * 100)],
-    ["night", _light < 0.5],
+    ["night", _light < AIC_NIGHT_SUN],
     ["fog", round (fog * 100)],
     ["rain", round (rain * 100)],
     ["intel", _intel],

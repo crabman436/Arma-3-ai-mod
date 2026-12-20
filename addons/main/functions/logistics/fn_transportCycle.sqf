@@ -45,10 +45,11 @@
           RIDE - cargo aboard.
             - A helicopter's fast landing (cargo record "insert" HOT) and its
               rope insertion (ROPE) are flown by AIC_fnc_heliInsert, twice a
-              second; the checks below stay as its fallback, except that a
-              ROPE ride near its rope point is left to the watcher (back to
-              LAND after AIC_ROPE_TIMEOUT + 60 s, should the watcher be gone)
-              and nothing is final while men are on the ropes ("ropeBusy").
+              second (ten times a second while guiding ROPE); the checks below
+              stay as its fallback, except that a ROPE ride near its rope
+              point is left to the watcher (back to LAND after
+              AIC_ROPE_TIMEOUT + 60 s, should the watcher be gone) and nothing
+              is final while men are on the ropes ("ropeBusy").
             - Vehicle near the drop point (250 m helicopter, 200 m ground):
               helicopter on the ground or ground vehicle stopped (> 10 s
               near) -> cargo ordered out (unassignVehicle, doGetOut,
@@ -56,8 +57,13 @@
               -> land "GET OUT" (repeated every 45 s). Still airborne
               120 s after arriving -> the drop LZ is moved once to a
               flatter spot up to 400 m away (helipad and TR UNLOAD
-              waypoint follow; record "dropLzMoved"). A low, slow hover
-              counts as landed (AIC_fnc_isLanded).
+              waypoint follow; record "dropLzMoved", tries
+              "dropLzMovedTries"; likewise "pickupLzMovedTries" and
+              "hotLzMovedTries", tracked across promoted riders via transport
+              "lzMoveState"). Still hovering after AIC_HELI_UNLOAD_MAX s at
+              least AIC_PARA_MIN_HEIGHT * 0.5 m up -> troops jump by
+              parachute (AIC_fnc_paradrop; sets "paraStarted"/"paraTime").
+              A low, slow hover counts as landed (AIC_fnc_isLanded).
             - Helicopter more than 600 m out with a threat within
               AIC_HOT_LZ_RADIUS of the drop (AIC_ROPE_SAFE_RADIUS of a rope
               point) -> the LZ is moved once to AIC_LZ_OFFSET_HELI short of
@@ -75,6 +81,10 @@
             - Vehicle has not moved 20 m for 180 s away from the drop, or
               the ride is older than record "rideLimit" (>= 900 s) ->
               aborted.
+            - Transport keys "rideId", "riders" (and cargo "rider"),
+              "paraLanding" (plane waiting to land before ejecting low
+              passengers); cargo keys "allAboardTime", "kickCount",
+              "kickTime", "statusTime".
           Paradrop (transport plane, record "paradrop"): PICKUP as above
             without landing or LOAD waypoint (the plane stands at its
             airfield); once everybody is aboard the plane gets its flight:
@@ -121,7 +131,9 @@
         (or the order fails) it is set "IDLE" instead, so the garrison
         system can take the crew over. Cargo units still sitting inside are
         ordered out first; after 60 s they are moved out (moveOut), unless
-        the vehicle is a helicopter in the air: that one lands first.
+        the vehicle is a helicopter in the air: that one lands first (or
+        paradrops them after AIC_HELI_UNLOAD_MAX s if high enough, or
+        moveOut after 2 * AIC_HELI_UNLOAD_MAX s if below 4 m).
 
     Parameters:
         0: HASHMAP - commander
@@ -291,18 +303,36 @@ private _fnc_planeHome = {
     _af params ["_fId", "_fPos"];
     // the run's jump height would keep it up
     [_veh, "flyInHeight", 100] call AIC_fnc_do;
-    _veh assignToAirport _fId;
+    if (local _veh) then { _veh assignToAirport _fId; };
     private _home = _tRec getOrDefault ["pickupPos", []];
     if ((getNumber (configOf _veh >> "VTOL")) > 0 && { [_home] call _fnc_validPos } && { (_home distance2D _fPos) < AIC_AIRFIELD_TURNAROUND_RANGE }) then {
         private _old = _tRec getOrDefault ["pickupLz", objNull];
         if (_old isEqualType objNull && { !isNull _old }) then { deleteVehicle _old; };
         private _pad = createVehicle ["Land_HelipadEmpty_F", [_home select 0, _home select 1, 0], [], 0, "CAN_COLLIDE"];
         _tRec set ["pickupLz", _pad];
-        if !(_veh landAt [_pad, "LAND"]) then { _veh landAt _fId; };
+        if (local _veh) then {
+            if !(_veh landAt [_pad, "LAND"]) then { _veh landAt _fId; };
+        } else {
+            [_veh, "landAt", [_pad, "LAND", _fId]] call AIC_fnc_do;
+        };
     } else {
-        _veh landAt _fId;
+        if (local _veh) then {
+            _veh landAt _fId;
+        } else {
+            [_veh, "landAt", _fId] call AIC_fnc_do;
+        };
     };
     _af
+};
+
+// remove a group from a transport vehicle's AIC_loadCargo gate if present
+private _fnc_pruneLoadCargo = {
+    params ["_v", "_g"];
+    if (!(_v isEqualType objNull) || { isNull _v } || { !(_g isEqualType grpNull) } || { isNull _g }) exitWith {};
+    private _lc = _v getVariable ["AIC_loadCargo", []];
+    if (_lc isEqualType [] && { _g in _lc }) then {
+        _v setVariable ["AIC_loadCargo", _lc - [_g], true];
+    };
 };
 
 // out of the vehicle: from a plane in the air that is a parachute jump
@@ -358,8 +388,16 @@ private _fnc_landAt = {
         };
         false
     };
-    if (!(_pad isEqualType objNull) || { isNull _pad } || { !(_veh landAt [_pad, _mode]) }) then {
+    if (!(_pad isEqualType objNull) || { isNull _pad }) then {
         [_veh, "land", _mode] call AIC_fnc_do;
+    } else {
+        if (local _veh) then {
+            if !(_veh landAt [_pad, _mode]) then {
+                [_veh, "land", _mode] call AIC_fnc_do;
+            };
+        } else {
+            [_veh, "landAt", [_pad, _mode]] call AIC_fnc_do;
+        };
     };
     true
 };
@@ -377,6 +415,10 @@ private _fnc_promoteRider = {
         && { (_cr getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" }
         && { (_cr getOrDefault ["transport", grpNull]) isEqualTo _tg };
     if (_cActive) exitWith {};
+    private _tVeh = _tr getOrDefault ["transportVeh", objNull];
+    if (_cg isEqualType grpNull && { !isNull _cg }) then {
+        [_tVeh, _cg] call _fnc_pruneLoadCargo;
+    };
     private _riders = (_tr getOrDefault ["riders", []]) select { _x isEqualType grpNull && { !isNull _x } };
     private _pick = grpNull;
     private _pickRec = createHashMap;
@@ -445,7 +487,9 @@ private _fnc_boardFallback = {
         private _taken = if (_isFFV isEqualTo true) then { (_takenTurrets findIf { _x isEqualTo _path }) >= 0 } else { _cIdx in _takenCargo };
         if (isNull _unit && { !_taken }) then {
             if (_isFFV isEqualTo true) then {
-                _ffv pushBack _path;
+                if (_path isEqualTo [] || { !(_veh lockedTurret _path) }) then {
+                    _ffv pushBack _path;
+                };
             } else {
                 if (_role == "cargo" && { _cIdx >= 0 } && { !(_veh lockedCargo _cIdx) }) then {
                     _cargoIdx pushBack _cIdx;
@@ -668,6 +712,7 @@ private _fnc_boardFallback = {
                     _curRiders pushBackUnique _grp;
                     _tRec set ["riders", _curRiders];
                 };
+                [_veh, _grp] call _fnc_pruneLoadCargo;
                 _finals pushBack [_grp, _rec, format ["missed its ride (%1 of %2 aboard)", _aboard, count _units], true];
             };
             // a rider already all aboard waits for the first squad rather than
@@ -741,9 +786,15 @@ private _fnc_boardFallback = {
                     if (_wpFirst isNotEqualTo []) then { [_tGroup, "setCurrentWaypoint", _wpFirst] call AIC_fnc_do; };
                     // the jump is watched twice a second: a plane crosses the
                     // drop zone between two commander cycles
-                    [_rec, _veh, _dropPos, _grp, _side, groupId _tGroup] spawn {
-                        params ["_rec", "_veh", "_dz", "_grp", "_side", "_tName"];
+                    private _rideId = _tRec getOrDefault ["rideId", -1];
+                    [_rec, _tRec, _rideId, _veh, _dropPos, _grp, _side, groupId _tGroup] spawn {
+                        params ["_rec", "_tRec", "_rideId", "_veh", "_dz", "_grp", "_side", "_tName"];
                         private _t0 = time;
+                        private _fnc_sameRide = {
+                            (_tRec getOrDefault ["rideId", -1]) isEqualTo _rideId
+                            && { (_rec getOrDefault ["transportVeh", objNull]) isEqualTo _veh }
+                            && { (_rec getOrDefault ["transportPhase", ""]) isEqualTo "RIDE" }
+                        };
                         private _fnc_in = {
                             private _alt = if (surfaceIsWater (getPosASL _veh)) then { (getPosASL _veh) select 2 } else { (getPosATL _veh) select 2 };
                             ((getPosATL _veh) distance2D _dz) < AIC_PARA_DROP_RANGE && { _alt >= AIC_PARA_MIN_HEIGHT }
@@ -753,11 +804,13 @@ private _fnc_boardFallback = {
                             !alive _veh
                             || { (_rec getOrDefault ["paraStarted", false]) isEqualTo true }
                             || { (_rec getOrDefault ["task", ""]) isNotEqualTo "TRANSPORTED" }
+                            || { !(call _fnc_sameRide) }
                             || { (time - _t0) > 1800 }
                             || _fnc_in
                         };
                         if (alive _veh && { !((_rec getOrDefault ["paraStarted", false]) isEqualTo true) }
-                            && { (_rec getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" } && _fnc_in) then {
+                            && { (_rec getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" }
+                            && { call _fnc_sameRide } && _fnc_in) then {
                             [(units _grp) select { (objectParent _x) isEqualTo _veh }, _veh] call AIC_fnc_paradrop;
                             _rec set ["paraStarted", true];
                             _rec set ["paraTime", time];
@@ -780,6 +833,7 @@ private _fnc_boardFallback = {
 
             if (_orderAge > _PICKUP_TIMEOUT) exitWith {
                 [_grp, _veh] call _fnc_getOut;
+                [_veh, _grp] call _fnc_pruneLoadCargo;
                 _finals pushBack [_grp, _rec, "pickup timed out", true];
             };
 
@@ -793,12 +847,14 @@ private _fnc_boardFallback = {
             private _nearPickupTime = _rec getOrDefault ["nearPickupTime", -1];
 
             // under fire with the ride still far off: fight instead of waiting
-            private _engaged = _rec getOrDefault ["lastEngaged", -1e6];
-            if (!_near && { _aboard == 0 } && { _engaged isEqualType 0 } && { (time - _engaged) < 30 }) exitWith {
+            private _hit = _rec getOrDefault ["lastHit", -1e6];
+            if (!_near && { _aboard == 0 } && { _hit isEqualType 0 } && { (time - _hit) < 30 }) exitWith {
+                [_veh, _grp] call _fnc_pruneLoadCargo;
                 _finals pushBack [_grp, _rec, "pickup called off, under fire", true];
             };
             // stuck on the way: no point in waiting for the timeout
             if (!_isHeli && { !_isPlane } && { !_near } && { (_vPos distance2D _pickupPos) > 100 } && { _tStill > AIC_STUCK_TIMEOUT } && { (speed _veh) < 3 }) exitWith {
+                [_veh, _grp] call _fnc_pruneLoadCargo;
                 _finals pushBack [_grp, _rec, "pickup called off, vehicle stuck", true];
             };
             // a transport never leaves without its troops
@@ -879,6 +935,7 @@ private _fnc_boardFallback = {
                             if (!isNull _sGrp) then { deleteGroup _sGrp; };
                             // no group can be made (group limit / empty): no split, the ride is called off
                             [_grp, _veh] call _fnc_getOut;
+                            [_veh, _grp] call _fnc_pruneLoadCargo;
                             _finals pushBack [_grp, _rec, "stragglers could not be split off", true];
                         };
                         { _sGrp setVariable [_x, _grp getVariable [_x, false]]; } forEach ["AIC_noDynSim", "AIC_keep"];
@@ -906,6 +963,7 @@ private _fnc_boardFallback = {
                         ]] call AIC_fnc_log;
                     } else {
                         [_grp, _veh] call _fnc_getOut;
+                        [_veh, _grp] call _fnc_pruneLoadCargo;
                         _finals pushBack [_grp, _rec, format ["only %1/%2 boarded", _aboard, count _units], true];
                     };
                 };
@@ -918,8 +976,12 @@ private _fnc_boardFallback = {
 
     // ================================================== RIDE
     // men on their way down the ropes are in no vehicle, but not down yet
-    if ((_rec getOrDefault ["ropeBusy", false]) isEqualTo true
-        && { (time - (_rec getOrDefault ["ropeTime", time])) < (2 * AIC_ROPE_RUN_MAX + 30) }) then { continue };
+    // (also check _tRec so a promoted rider waits if the primary died mid-rope)
+    private _cRopeBusy = (_rec getOrDefault ["ropeBusy", false]) isEqualTo true
+        && { (time - (_rec getOrDefault ["ropeTime", time])) < (2 * AIC_ROPE_RUN_MAX + 30) };
+    private _tRopeBusy = (_tRec getOrDefault ["ropeBusy", false]) isEqualTo true
+        && { (time - (_tRec getOrDefault ["ropeTime", time])) < (2 * AIC_ROPE_RUN_MAX + 30) };
+    if (_cRopeBusy || { _tRopeBusy }) then { continue };
     if (_inAnyVeh == 0) then {
         private _atDrop = (_lpos distance2D _dropPos) < 500 || { (_lpos distance2D _finalPos) < 500 };
         // a team waits for the rest of its squad; releasing "transport" sends the vehicle home
@@ -1104,6 +1166,8 @@ private _fnc_boardFallback = {
                 private _vAlt = if (surfaceIsWater (getPosASL _veh)) then { (getPosASL _veh) select 2 } else { _vPos select 2 };
                 if (_nearAge > AIC_HELI_UNLOAD_MAX && { _vAlt >= AIC_PARA_MIN_HEIGHT * 0.5 }) then {
                     [(units _grp) select { alive _x && { (objectParent _x) isEqualTo _veh } }, _veh] call AIC_fnc_paradrop;
+                    _rec set ["paraStarted", true];
+                    _rec set ["paraTime", time];
                     _rec set ["nearDropTime", time];
                     ["%1: %2 cannot land at the LZ, group %3 jumps", [_side, groupId _tGroup, groupId _grp]] call AIC_fnc_log;
                 };
@@ -1156,6 +1220,12 @@ private _fnc_boardFallback = {
     private _fObj = _final getOrDefault ["objective", _rec getOrDefault ["objective", ""]];
     if !(_fObj isEqualType "") then { _fObj = ""; };
     private _tGroup = _rec getOrDefault ["transport", grpNull];
+    private _fVeh = _rec getOrDefault ["transportVeh", objNull];
+    if (!(_fVeh isEqualType objNull) || { isNull _fVeh }) then {
+        private _ftRec = if (_tGroup isEqualType grpNull && { !isNull _tGroup }) then { _groupData getOrDefault [hashValue _tGroup, createHashMap] } else { createHashMap };
+        _fVeh = _ftRec getOrDefault ["transportVeh", objNull];
+    };
+    [_fVeh, _grp] call _fnc_pruneLoadCargo;
 
     // helipads: the transport cleans its own up when it heads home; if it is
     // gone (or the ride was aborted) remove them here as well
@@ -1276,6 +1346,9 @@ private _fnc_objPos = {
         };
     };
     _rec set ["riders", []];
+    if (!isNull _veh && { (_veh getVariable ["AIC_loadCargo", []]) isNotEqualTo [] }) then {
+        _veh setVariable ["AIC_loadCargo", nil, true];
+    };
 
     // a transport plane lands at the nearest airfield the side holds;
     // AIC_fnc_rearmCycle turns it around there and sets it IDLE
@@ -1355,9 +1428,12 @@ private _fnc_objPos = {
         };
         [_cmd, _grp, "RTB", +_homePos, "", true] call AIC_fnc_issueOrder
     };
-    if (!_ok) then { [_rec] call AIC_fnc_setIdle; };
-    _rec set ["transport", grpNull];
-    _rec set ["cargoOutTime", -1];
+    if (!_ok) then {
+        [_rec] call AIC_fnc_setIdle;
+    } else {
+        _rec set ["transport", grpNull];
+        _rec set ["cargoOutTime", -1];
+    };
     _changes = _changes + 1;
 
     ["%1: transport %2 done (cargo %3), %4 %5", [

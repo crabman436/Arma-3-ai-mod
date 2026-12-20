@@ -23,8 +23,8 @@ params [["_veh", objNull, [objNull]]];
 if (isNull _veh) exitWith { false };
 if !(_veh isKindOf "Air") exitWith { (abs (speed _veh)) < 3 };
 
-// height above surface: ASL over water (getPosATL measures to seabed), ATL on land
+// height above surface: water hover never counts as landed unless touching a deck/pier
 if (isTouchingGround _veh) exitWith { true };
 private _p = getPosASL _veh;
-private _h = if (surfaceIsWater _p) then { _p select 2 } else { (getPosATL _veh) select 2 };
-_h < 3.5 && { (abs (speed _veh)) < 15 }
+if (surfaceIsWater _p) exitWith { false };
+((getPosATL _veh) select 2) < 3.5 && { (abs (speed _veh)) < 15 }

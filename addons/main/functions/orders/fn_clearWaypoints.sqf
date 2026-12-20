@@ -3,11 +3,14 @@
  * Description:
  *   Removes every waypoint of a group, increments the group variable
  *   "AIC_orderToken" (which invalidates the garrison state of the group
- *   record, see AIC_fnc_monitorGarrison), clears the units' garrison state
- *   ("AIC_garrisonPos", "AIC_buildingPos", "AIC_garrisonStance"), gets
- *   garrison gunners off their static weapons ("AIC_gunnerOf") and makes all
- *   units rejoin formation (doFollow), undoing doStop / doMove / doWatch
- *   from garrisons.
+ *   record, see AIC_fnc_monitorGarrison), clears the group's order/watcher
+ *   variables ("AIC_airLoiterWp", "AIC_suppress", "AIC_vehWatch"), clears
+ *   the units' garrison and vehicle-post state ("AIC_garrisonPos",
+ *   "AIC_buildingPos", "AIC_garrisonStance", "AIC_garrisonRetry",
+ *   "AIC_garrisonSpot", "AIC_sentry", "AIC_dismounted", "AIC_driveOff"),
+ *   releases posted vehicles (AIC_fnc_releaseVehicle), gets garrison gunners
+ *   off their static weapons ("AIC_gunnerOf") and makes all units rejoin
+ *   formation (doFollow), undoing doStop / doMove / doWatch from garrisons.
  *   With no waypoints left the group holds where it is. Order functions
  *   add their own waypoints afterwards and select the first one they
  *   created via setCurrentWaypoint (waypoint 0 may survive deletion).

@@ -103,7 +103,7 @@ while {call _fnc_live} do {
         private _d = _v distance2D _p;
         if (_d < AIC_VEHPOST_HOLD) then {
             // (the order may have changed since the top of this tick)
-            if !(call _fnc_live) exitWith {};
+            if !(call _fnc_live) then { break };
             [_v, _group] call AIC_fnc_holdVehicle;
             _slowed deleteAt (_slowed find _v);
             [_v, "doWatch", if (_hasThreat) then {_threatPos} else {_p getPos [300, _dir]}] call AIC_fnc_do;
@@ -118,6 +118,7 @@ while {call _fnc_live} do {
             };
         };
     } forEach _vehicles;
+    if !(call _fnc_live) exitWith {};
     // the leader took over a held vehicle (his own was lost): let its driver drive
     if (!isNull _leaderVeh) then {
         private _sIdx = _stopping find _leaderVeh;

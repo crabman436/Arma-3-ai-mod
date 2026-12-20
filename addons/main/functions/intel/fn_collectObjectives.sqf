@@ -103,16 +103,18 @@ if (_objectiveModules isEqualType []) then {
                 };
                 private _oldRad = _hqObj getOrDefault ["radius", 0];
                 if (_effRadius > _oldRad) then { _hqObj set ["radius", _effRadius]; };
-                private _logics = _hqObj getOrDefault ["logics", []];
-                if !(_logics isEqualType []) then { _logics = []; };
-                _logics = _logics select { _x isEqualType objNull && { !isNull _x } };
+                private _rawLogics = _hqObj getOrDefault ["logics", []];
+                private _rawIsArr = _rawLogics isEqualType [];
+                private _logics = if (_rawIsArr) then { _rawLogics select { _x isEqualType objNull && { !isNull _x } } } else { [] };
+                private _changed = !_rawIsArr || { count _logics < count _rawLogics };
                 if !(_logic in _logics) then {
                     if (_name isNotEqualTo "" && { !(_logic getVariable ["AIC_autoName", false]) }) then {
                         _hqObj set ["name", _name];
                     };
                     _logics pushBack _logic;
-                    _hqObj set ["logics", _logics];
+                    _changed = true;
                 };
+                if (_changed) then { _hqObj set ["logics", _logics]; };
             };
         } else {
             private _rec = [_cmd, _modPos, _name, _radius, _priority, "MODULE", _isBase, _garrison] call AIC_fnc_addObjective;
@@ -172,6 +174,7 @@ private _fnc_markerRadius = {
 // too, a marker that merged into an existing objective asks no new collection,
 // and one moved or recreated elsewhere is collected again
 private _collected = _cmd getOrDefault ["collectedMarkers", createHashMap];
+if !(_collected isEqualType createHashMap) then { _collected = createHashMap; };
 _cmd set ["collectedMarkers", _collected];
 
 // ---------------------------------------------------------------- 2. markers

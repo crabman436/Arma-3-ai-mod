@@ -28,7 +28,7 @@
 
 params [["_cmd", createHashMap, [createHashMap]], ["_group", grpNull, [grpNull]]];
 
-if (!isServer || { isNull _group }) exitWith { 0 };
+if (!isServer || { isNull _group } || { !local _group }) exitWith { 0 };
 
 private _made = 0;
 isNil {

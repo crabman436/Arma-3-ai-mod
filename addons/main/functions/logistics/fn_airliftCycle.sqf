@@ -24,9 +24,10 @@
           - JUMP: once every jumper is out and down, the squads get their
             orders; the plane lands at the nearest held airfield.
         A plane lost or unable to move on the ground calls the lift off: the
-        squads aboard get out and every squad is IDLE again (the planner
-        orders it anew). A squad whose record no longer belongs to the lift
-        (another order came) leaves it. Server only.
+        squads aboard get out and every squad is released with its final
+        order re-issued via AIC_fnc_issueOrder (or IDLE if none). A squad
+        whose record no longer belongs to the lift (another order came)
+        leaves it. Server only.
 
     Parameters:
         0: HASHMAP - commander
@@ -77,7 +78,13 @@ private _fnc_freePlane = {
     // (still to land on it: the record keeps it, AIC_fnc_rearmCycle's
     // turnaround deletes it; else it goes now)
     if (!isNull _pad) then {
-        if (_keepPad && { _field isNotEqualTo [] } && { count _r > 0 }) then { _r set ["pickupLz", _pad]; } else { deleteVehicle _pad; };
+        if (_keepPad && { _field isNotEqualTo [] } && { count _r > 0 }) then {
+            private _oldPad = _r getOrDefault ["pickupLz", objNull];
+            if (_oldPad isEqualType objNull && { !isNull _oldPad } && { _oldPad isNotEqualTo _pad }) then { deleteVehicle _oldPad; };
+            _r set ["pickupLz", _pad];
+        } else {
+            deleteVehicle _pad;
+        };
         _lift set ["pad", objNull];
     };
     if (count _r == 0) exitWith {};
@@ -103,7 +110,7 @@ private _fnc_land = {
     private _veh = _lift get "veh";
     _field params ["_fId", "_fPos"];
     [_veh, "flyInHeight", 100] call AIC_fnc_do;
-    _veh assignToAirport _fId;
+    if (local _veh) then { _veh assignToAirport _fId; };
     if ((getNumber (configOf _veh >> "VTOL")) > 0) then {
         private _old = _lift getOrDefault ["pad", objNull];
         if (!isNull _old) then { deleteVehicle _old; };
@@ -131,9 +138,17 @@ private _fnc_land = {
         if (_spot isEqualTo []) then { _spot = [_fPos, 0, 300, 40, 0, 0.15, 0, [], [_fPos, _fPos]] call BIS_fnc_findSafePos; };
         private _pad = createVehicle ["Land_HelipadEmpty_F", [_spot select 0, _spot select 1, 0], [], 0, "CAN_COLLIDE"];
         _lift set ["pad", _pad];
-        if !(_veh landAt [_pad, "LAND"]) then { _veh landAt _fId; };
+        if (local _veh) then {
+            if !(_veh landAt [_pad, "LAND"]) then { _veh landAt _fId; };
+        } else {
+            [_veh, "landAt", [_pad, "LAND", _fId]] call AIC_fnc_do;
+        };
     } else {
-        _veh landAt _fId;
+        if (local _veh) then {
+            _veh landAt _fId;
+        } else {
+            [_veh, "landAt", _fId] call AIC_fnc_do;
+        };
     };
     _lift set ["landOrdered", true];
 };
@@ -364,11 +379,17 @@ private _fnc_watchJump = {
         case "UNLOAD": {
             private _inside = 0;
             { _inside = _inside + count ([_x, _veh] call _fnc_inside); } forEach _pass;
-            if (_inside > 0 && { (time - (_lift get "phaseTime")) > AIC_AIRLIFT_UNLOAD_WAIT }) then {
+            private _unloadAge = time - (_lift get "phaseTime");
+            if (_inside > 0 && { _unloadAge > AIC_AIRLIFT_UNLOAD_WAIT }) then {
                 { { [_x, "moveOut"] call AIC_fnc_do; } forEach ([_x, _veh] call _fnc_inside); } forEach _pass;
                 _inside = 0;
+                { _inside = _inside + count ([_x, _veh] call _fnc_inside); } forEach _pass;
             };
-            if (_inside == 0) then {
+            private _unloadStuck = _inside > 0 && { _unloadAge > (AIC_AIRLIFT_UNLOAD_WAIT * 2) };
+            if (_inside == 0 || { _unloadStuck }) then {
+                if (_unloadStuck) then {
+                    ["airlift %1 (%2): UNLOAD timed out with %3 men still reported aboard, releasing", [_id, _side, _inside]] call AIC_fnc_log;
+                };
                 { [_x, _veh, true] call _fnc_release; } forEach _pass;
                 [_lift, _lift get "to"] call _fnc_freePlane;
                 _lifts deleteAt _id;

@@ -157,7 +157,7 @@ _pending set [_id, createHashMapFromArray [
 
 // --- send: the extension answers "queued" at once and posts in the background;
 // the array form returns [result, extension return code, engine error code]
-private _result = AIC_JEV_EXT callExtension ["ask", [str _id, _model, _json]];
+private _result = AIC_JEV_EXT callExtension ["ask", [_id toFixed 0, _model, _json]];
 private _text = "";
 private _retCode = -1;
 private _errCode = -1;

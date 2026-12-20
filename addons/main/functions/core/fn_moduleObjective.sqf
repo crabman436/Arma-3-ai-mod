@@ -86,13 +86,16 @@ private _pos = getPosATL _logic;
                 if (count _existingHq == 0) then { _hqObj set ["owner", _cmd getOrDefault ["side", sideUnknown]]; };
                 private _oldRad = _hqObj getOrDefault ["radius", 0];
                 if (_effRadius > _oldRad) then { _hqObj set ["radius", _effRadius]; };
-                private _logics = _hqObj getOrDefault ["logics", []];
-                if !(_logics isEqualType []) then { _logics = []; };
+                private _rawLogics = _hqObj getOrDefault ["logics", []];
+                private _rawIsArr = _rawLogics isEqualType [];
+                private _logics = if (_rawIsArr) then { _rawLogics select { _x isEqualType objNull && { !isNull _x } } } else { [] };
+                private _changed = !_rawIsArr || { count _logics < count _rawLogics };
                 if !(_logic in _logics) then {
                     if (_name isNotEqualTo "" && { !_autoName }) then { _hqObj set ["name", _name]; };
                     _logics pushBack _logic;
-                    _hqObj set ["logics", _logics];
+                    _changed = true;
                 };
+                if (_changed) then { _hqObj set ["logics", _logics]; };
             };
         } else {
             private _rec = [_cmd, _pos, _name, _radius, _priority, "MODULE", _isBase, _garrison] call AIC_fnc_addObjective;
@@ -102,7 +105,8 @@ private _pos = getPosATL _logic;
             if (count _rec > 0) then {
                 if (_garrison > 0) then { _rec set ["garrison", _garrison]; };
                 if (_isBase) then { _rec set ["isBase", true]; };
-                if (isNull (_rec getOrDefault ["logic", objNull])) then { _rec set ["logic", _logic]; };
+                private _existingLogic = _rec getOrDefault ["logic", objNull];
+                if (!(_existingLogic isEqualType objNull) || { isNull _existingLogic }) then { _rec set ["logic", _logic]; };
                 private _logics = _rec getOrDefault ["logics", []];
                 if !(_logics isEqualType []) then { _logics = []; };
                 _logics pushBackUnique _logic;

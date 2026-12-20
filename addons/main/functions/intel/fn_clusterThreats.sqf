@@ -7,8 +7,8 @@
         same cluster (greedy, strongest contacts seed first, cluster centres
         are power-weighted and clusters whose centres come within 500 m of
         each other are merged afterwards).
-        Writes "threats" - an array of threat cluster records
-        [pos, power, count, contacts] sorted by power, strongest first.
+        Writes "threats" - an array of threat cluster HashMaps with keys
+        "pos", "power", "count", "contacts", sorted by power, strongest first.
 
     Parameters:
         0: HASHMAP - commander
@@ -28,7 +28,10 @@ if (count _cmd == 0) exitWith { [] };
 private _clusterRange = 500;
 
 private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select {
-    _x isEqualType createHashMap && { count (_x getOrDefault ["pos", []]) >= 2 }
+    if !(_x isEqualType createHashMap) then { false } else {
+        private _p = _x getOrDefault ["pos", []];
+        _p isEqualType [] && { count _p >= 2 }
+    }
 };
 
 if (_contacts isEqualTo []) exitWith {

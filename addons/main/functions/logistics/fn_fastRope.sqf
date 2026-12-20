@@ -20,8 +20,9 @@
         again), is held at the rope (attachTo, lowered every 0.1 s, rope
         pose) and set on his feet at the bottom. Damage stays on: a man shot
         on the rope falls. The helicopter destroyed: everybody on a rope falls.
-        The ropes go once the last man is down. Nobody waits longer than
-        AIC_ROPE_RUN_MAX s.
+        The ropes go once the last man is down, and each unique group from
+        the list with no alive units left in the helicopter gets leaveVehicle
+        (via AIC_fnc_do). Nobody waits longer than AIC_ROPE_RUN_MAX s.
 
         Record keys (the cargo record, if given): "ropeBusy" true while it
         runs (AIC_fnc_transportCycle waits for it), "ropeTime" start,
@@ -69,7 +70,11 @@ _rec set ["ropeAce", false];
         [[_u], "allowGetIn", false] call AIC_fnc_do;
         [[_u], "orderGetIn", false] call AIC_fnc_do;
     };
-    private _grp = group (_units select 0);
+    private _groups = [];
+    {
+        private _g = group _x;
+        if (!isNull _g) then { _groups pushBackUnique _g; };
+    } forEach _units;
     // [model point, height, surface z, open ground] (asked before anybody is on a rope)
     private _heights = [_veh] call AIC_fnc_ropeHeights;
 
@@ -288,7 +293,12 @@ _rec set ["ropeAce", false];
     // the squad no longer bound to the helicopter (not before: unassigned
     // men still in the cabin would try to get out on their own)
     private _still = _units select { alive _x && { (objectParent _x) isEqualTo _veh } };
-    if (!isNull _grp && { _still isEqualTo [] }) then { [_grp, "leaveVehicle", _veh] call AIC_fnc_do; };
+    {
+        private _g = _x;
+        if (!isNull _g && { ((units _g) findIf { alive _x && { (objectParent _x) isEqualTo _veh } }) < 0 }) then {
+            [_g, "leaveVehicle", _veh] call AIC_fnc_do;
+        };
+    } forEach _groups;
     _rec set ["ropeLeft", _still];
     _rec set ["ropeBusy", false];
     _rec set ["ropeDone", true];

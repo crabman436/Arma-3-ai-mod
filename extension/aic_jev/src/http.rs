@@ -36,10 +36,24 @@ pub struct RequestFailure {
 /// Posts `body` to the API with `api_key`, retrying once on transient failures.
 /// Returns the response body on HTTP 2xx, otherwise the error message for the callback.
 pub fn post_with_retry(api_key: &str, body: &str) -> Result<String, String> {
+    post_with_retry_url(API_URL, api_key, body)
+}
+
+/// Posts `body` to `url` with `api_key`, retrying once on transient failures.
+pub fn post_with_retry_url(url: &str, api_key: &str, body: &str) -> Result<String, String> {
+    post_with_retry_with_agent(agent(), url, api_key, body)
+}
+
+fn post_with_retry_with_agent(
+    agent: &Agent,
+    url: &str,
+    api_key: &str,
+    body: &str,
+) -> Result<String, String> {
     let mut attempts_left = RETRY_COUNT + 1;
     loop {
         attempts_left -= 1;
-        match post_once(API_URL, api_key, body) {
+        match post_once_with_agent(agent, url, api_key, body) {
             Ok(response) => return Ok(response),
             Err(failure) if failure.retryable && attempts_left > 0 => {
                 std::thread::sleep(failure.retry_after.unwrap_or(RETRY_DELAY));
@@ -51,7 +65,16 @@ pub fn post_with_retry(api_key: &str, body: &str) -> Result<String, String> {
 
 /// A single POST. The key only ever goes into the Authorization header.
 pub fn post_once(url: &str, api_key: &str, body: &str) -> Result<String, RequestFailure> {
-    let response = agent()
+    post_once_with_agent(agent(), url, api_key, body)
+}
+
+fn post_once_with_agent(
+    agent: &Agent,
+    url: &str,
+    api_key: &str,
+    body: &str,
+) -> Result<String, RequestFailure> {
+    let response = agent
         .post(url)
         .header("Authorization", &format!("Bearer {api_key}"))
         .header("Content-Type", "application/json")
@@ -62,7 +85,7 @@ pub fn post_once(url: &str, api_key: &str, body: &str) -> Result<String, Request
         Err(error) => {
             return Err(RequestFailure {
                 message: format!("transport: {error}"),
-                retryable: true,
+                retryable: is_retryable_send_error(&error),
                 retry_after: None,
             });
         }
@@ -103,13 +126,41 @@ pub fn post_once(url: &str, api_key: &str, body: &str) -> Result<String, Request
     })
 }
 
-/// Oversized response bodies are never retried; other body read failures
-/// (e.g. truncated or non-UTF-8 bodies) follow the HTTP status class.
+/// Invalid requests/headers and policy rejections (e.g. non-HTTPS) never retry.
+fn is_retryable_send_error(error: &ureq::Error) -> bool {
+    !matches!(
+        error,
+        ureq::Error::Http(_)
+            | ureq::Error::BadUri(_)
+            | ureq::Error::RequireHttpsOnly(_)
+            | ureq::Error::InvalidProxyUrl
+    )
+}
+
+/// Oversized response bodies are never retried. For 2xx responses, only
+/// transient transport I/O errors or timeouts retry; invalid data (e.g. bad
+/// UTF-8) does not. Other errors follow the HTTP status class.
 fn is_retryable_read_error(status: u16, error: &ureq::Error) -> bool {
     if matches!(error, ureq::Error::BodyExceedsLimit(_)) {
         return false;
     }
-    is_transient_status(status)
+    if is_transient_status(status) {
+        return true;
+    }
+    (200..=299).contains(&status)
+        && match error {
+            ureq::Error::Timeout(_) => true,
+            ureq::Error::Io(io_err) => matches!(
+                io_err.kind(),
+                std::io::ErrorKind::UnexpectedEof
+                    | std::io::ErrorKind::ConnectionReset
+                    | std::io::ErrorKind::ConnectionAborted
+                    | std::io::ErrorKind::TimedOut
+                    | std::io::ErrorKind::BrokenPipe
+                    | std::io::ErrorKind::Interrupted
+            ),
+            _ => false,
+        }
 }
 
 /// Parses a numeric `Retry-After` header in seconds, capped at `MAX_RETRY_AFTER`.
@@ -156,6 +207,8 @@ fn agent() -> &'static Agent {
         let config = Agent::config_builder()
             .timeout_global(Some(REQUEST_TIMEOUT))
             .http_status_as_error(false)
+            .https_only(true)
+            .max_redirects(0)
             .user_agent(concat!("aic_jev/", env!("CARGO_PKG_VERSION")))
             .build();
         Agent::new_with_config(config)
@@ -165,6 +218,78 @@ fn agent() -> &'static Agent {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Instant;
+
+    fn test_http_agent() -> Agent {
+        let config = Agent::config_builder()
+            .timeout_global(Some(Duration::from_secs(5)))
+            .http_status_as_error(false)
+            .https_only(false)
+            .max_redirects(0)
+            .user_agent("aic_jev/test")
+            .build();
+        Agent::new_with_config(config)
+    }
+
+    fn read_http_request(stream: &mut std::net::TcpStream) {
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+        let mut buf = [0u8; 4096];
+        let mut total = Vec::new();
+        while let Ok(n) = stream.read(&mut buf) {
+            if n == 0 {
+                break;
+            }
+            total.extend_from_slice(&buf[..n]);
+            if let Some(pos) = total.windows(4).position(|w| w == b"\r\n\r\n") {
+                let header_end = pos + 4;
+                let headers = String::from_utf8_lossy(&total[..header_end]).to_ascii_lowercase();
+                let content_len = headers
+                    .lines()
+                    .find_map(|line| line.strip_prefix("content-length:"))
+                    .and_then(|v| v.trim().parse::<usize>().ok())
+                    .unwrap_or(0);
+                if total.len() >= header_end + content_len {
+                    break;
+                }
+            }
+        }
+    }
+
+    fn spawn_mock_server(
+        responses: Vec<Vec<u8>>,
+    ) -> (String, Arc<AtomicUsize>, std::thread::JoinHandle<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+        let addr = listener.local_addr().expect("local addr");
+        let count = Arc::new(AtomicUsize::new(0));
+        let count_thread = Arc::clone(&count);
+        let handle = std::thread::spawn(move || {
+            for response in responses {
+                let (mut stream, _) = match listener.accept() {
+                    Ok(conn) => conn,
+                    Err(_) => break,
+                };
+                read_http_request(&mut stream);
+                count_thread.fetch_add(1, Ordering::SeqCst);
+                let _ = stream.write_all(&response);
+                let _ = stream.flush();
+            }
+        });
+        (format!("http://{addr}/v1/systemone"), count, handle)
+    }
+
+    fn http_response(status: &str, headers: &[(&str, &str)], body: &[u8]) -> Vec<u8> {
+        let mut out = format!("HTTP/1.1 {status}\r\nConnection: close\r\n").into_bytes();
+        for (name, value) in headers {
+            out.extend_from_slice(format!("{name}: {value}\r\n").as_bytes());
+        }
+        out.extend_from_slice(format!("Content-Length: {}\r\n\r\n", body.len()).as_bytes());
+        out.extend_from_slice(body);
+        out
+    }
 
     #[test]
     fn transient_statuses() {
@@ -194,6 +319,116 @@ mod tests {
         assert!(is_retryable_read_error(429, &invalid_utf8));
         assert!(is_retryable_read_error(500, &invalid_utf8));
         assert!(is_retryable_read_error(503, &invalid_utf8));
+
+        for kind in [
+            std::io::ErrorKind::UnexpectedEof,
+            std::io::ErrorKind::ConnectionReset,
+            std::io::ErrorKind::ConnectionAborted,
+            std::io::ErrorKind::TimedOut,
+            std::io::ErrorKind::BrokenPipe,
+            std::io::ErrorKind::Interrupted,
+        ] {
+            let err = ureq::Error::Io(std::io::Error::new(kind, "transient drop"));
+            assert!(is_retryable_read_error(200, &err), "200 should retry on {kind:?}");
+            assert!(!is_retryable_read_error(401, &err), "401 must not retry on {kind:?}");
+        }
+    }
+
+    #[test]
+    fn production_agent_refuses_plaintext_http() {
+        let (url, count, _handle) =
+            spawn_mock_server(vec![http_response("200 OK", &[], br#"{"answers":{}}"#)]);
+        let err = post_with_retry_url(&url, "test-key", "{}").unwrap_err();
+        assert!(err.starts_with("transport:"), "unexpected error: {err}");
+        assert!(
+            err.to_ascii_lowercase().contains("https"),
+            "expected https-only rejection, got: {err}"
+        );
+        assert_eq!(count.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn mock_http_200_ok() {
+        let (url, count, handle) =
+            spawn_mock_server(vec![http_response("200 OK", &[], br#"{"answers":{}}"#)]);
+        let body = post_with_retry_with_agent(&test_http_agent(), &url, "test-key", "{}").unwrap();
+        handle.join().unwrap();
+        assert_eq!(body, r#"{"answers":{}}"#);
+        assert_eq!(count.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn mock_http_200_oversized_body_does_not_retry() {
+        let big = vec![b'a'; (MAX_RESPONSE_BYTES as usize) + 1024];
+        let (url, count, handle) = spawn_mock_server(vec![http_response("200 OK", &[], &big)]);
+        let err = post_with_retry_with_agent(&test_http_agent(), &url, "test-key", "{}").unwrap_err();
+        handle.join().unwrap();
+        assert!(err.starts_with("HTTP 200: unreadable body:"), "unexpected: {err}");
+        assert_eq!(count.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn mock_http_429_retries_once_with_retry_after() {
+        let (url, count, handle) = spawn_mock_server(vec![
+            http_response(
+                "429 Too Many Requests",
+                &[("Retry-After", "0")],
+                br#"{"detail":"slow down"}"#,
+            ),
+            http_response("200 OK", &[], br#"{"answers":{}}"#),
+        ]);
+        let start = Instant::now();
+        let body = post_with_retry_with_agent(&test_http_agent(), &url, "test-key", "{}").unwrap();
+        let elapsed = start.elapsed();
+        handle.join().unwrap();
+        assert_eq!(body, r#"{"answers":{}}"#);
+        assert_eq!(count.load(Ordering::SeqCst), 2);
+        // 900 ms leaves headroom for slow CI runners while still catching the 1 s default delay
+        assert!(
+            elapsed < Duration::from_millis(900),
+            "expected Retry-After: 0 to bypass 1 s default delay, took {elapsed:?}"
+        );
+    }
+
+    #[test]
+    fn mock_http_503_retries_once() {
+        let (url, count, handle) = spawn_mock_server(vec![
+            http_response("503 Service Unavailable", &[], br#"{"detail":"down"}"#),
+            http_response("200 OK", &[], br#"{"answers":{}}"#),
+        ]);
+        let body = post_with_retry_with_agent(&test_http_agent(), &url, "test-key", "{}").unwrap();
+        handle.join().unwrap();
+        assert_eq!(body, r#"{"answers":{}}"#);
+        assert_eq!(count.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn mock_http_401_does_not_retry() {
+        let (url, count, handle) = spawn_mock_server(vec![http_response(
+            "401 Unauthorized",
+            &[],
+            br#"{"detail":"bad key"}"#,
+        )]);
+        let err = post_with_retry_with_agent(&test_http_agent(), &url, "bad-key", "{}").unwrap_err();
+        handle.join().unwrap();
+        assert_eq!(err, "HTTP 401: bad key");
+        assert_eq!(count.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn mock_http_302_redirect_is_refused_without_retry() {
+        let (target_url, target_count, _target_handle) =
+            spawn_mock_server(vec![http_response("200 OK", &[], br#"{"answers":{}}"#)]);
+        let (url, count, handle) = spawn_mock_server(vec![http_response(
+            "302 Found",
+            &[("Location", &target_url)],
+            b"redirecting",
+        )]);
+        let err = post_with_retry_with_agent(&test_http_agent(), &url, "test-key", "{}").unwrap_err();
+        handle.join().unwrap();
+        assert_eq!(err, "HTTP 302: redirecting");
+        assert_eq!(count.load(Ordering::SeqCst), 1);
+        assert_eq!(target_count.load(Ordering::SeqCst), 0);
     }
 
     #[test]

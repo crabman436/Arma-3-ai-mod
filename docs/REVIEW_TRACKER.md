@@ -467,12 +467,12 @@ Support runs before rearming. A plane at its loiter waypoint is available for an
 | Type | IMPROVEMENT |
 | Status | IN_REVIEW |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-12-18 |
+| Last updated | 2026-12-19 |
 | Confidence | Static lint & Cargo checks passed; HEMTT & Arma runtime pending |
 | Owner / claim token | Antigravity / `swarm/improve-and-fix-bugs` (claim released on hand-off) |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `swarm/improve-and-fix-bugs` (base `a272a55`) |
+| Last assessed code | `swarm/improve-and-fix-bugs` (base `39eab64`) |
 | Work branch / PR | `swarm/improve-and-fix-bugs` |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
@@ -483,7 +483,7 @@ Support runs before rearming. A plane at its loiter waypoint is available for an
 - [ ] Implementation or resolution landed and is linked.
 - [ ] Acceptance checks passed and verification evidence is linked.
 
-This branch has a HEMTT project (`project.toml:1-29`), `tests/run-arma-tests.sh`, and five test missions. On `swarm/improve-and-fix-bugs`, added `tests/lint-sqf.py`, `.github/workflows/sqf-and-hemtt.yml`, 7 new VR regression tests (`t_f03_f04_surplus`, `t_f05_direct_go`, `t_f06_hq_capture`, `t_f09_cas_rearm`, `t_f12_supply_abort`, `t_jev`, `t_i05_loadout`), and fixes to `t_support`, `t_fortify`, `t_paradrop`, `harness.sqf`, and `run-arma-tests.sh`.
+This branch has a HEMTT project (`project.toml:1-29`), `tests/run-arma-tests.sh`, and five test missions. On `swarm/improve-and-fix-bugs`, added `tests/lint-sqf.py`, `.github/workflows/sqf-and-hemtt.yml`, 8 new VR regression tests (`t_f03_f04_surplus`, `t_f05_direct_go`, `t_f06_hq_capture`, `t_f09_cas_rearm`, `t_f12_supply_abort`, `t_jev`, `t_i05_loadout`, `t_setidle`), and fixes to `t_support`, `t_fortify`, `t_paradrop`, `t_assault`, `t_posts`, `t_city`, `t_heli_twice`, `harness.sqf`, and `run-arma-tests.sh`.
 
 **Acceptance checks for closure:**
 
@@ -498,6 +498,7 @@ This branch has a HEMTT project (`project.toml:1-29`), `tests/run-arma-tests.sh`
 | 2026-12-17 | Antigravity | OPEN → IN_REVIEW | Added `tests/lint-sqf.py`, `.github/workflows/sqf-and-hemtt.yml`, 6 VR regression tests, and `run-arma-tests.sh`/`harness.sqf` fixes on `swarm/improve-and-fix-bugs`. `python3 tests/lint-sqf.py` and `bash -n` pass; `hemtt` and `arma3server` unavailable in Linux VM. |
 | 2026-12-17 | Antigravity | IN_REVIEW (update) | Expanded `tests/lint-sqf.py` (BOL `#`, `'...'` strings, block/`spawn`/`for` scoping, dynamic `AIC_fnc_do` branch checks, comment-stripped mission wiring, and `AIC_fnc_*`/`getSetting`/`CfgRemoteExec`/`#include` checks across 191 SQF files), hardened `tests/run-arma-tests.sh` (`grep -aq`, missing HC RPT `STATUS=1`, `STATUS=2` preservation), fixed `t_f06_hq_capture.sqf`, `t_jev.sqf`, `t_fortify.sqf`, `t_f09_cas_rearm.sqf`, and `t_f12_supply_abort.sqf`, and added `t_i05_loadout.sqf` on `swarm/improve-and-fix-bugs`. |
 | 2026-12-18 | Antigravity | IN_REVIEW (update) | Added `pull_request:` trigger to `.github/workflows/build-extension.yml`, pinned `arma-actions/hemtt` to `a0570ddd80d2b7be9c0f052494c0f700b42668dd # v1` in `.github/workflows/sqf-and-hemtt.yml`, added `_pair_closes_at_end` brace-depth validation in `tests/lint-sqf.py`, guarded self-kills in `t_support.sqf`, saved/restored `lastError`/`failLogTime` in `t_jev.sqf`, and protected `_eg` in `t_fortify.sqf` on `swarm/improve-and-fix-bugs` (unmerged; `hemtt`/`arma3server` unavailable). |
+| 2026-12-19 | Antigravity | IN_REVIEW (update) | 5-agent continuous improvement Rounds 1–5 checkpoint on `swarm/improve-and-fix-bugs` (base `39eab64`, unpushed local commit): added `tests/missions/aic_regression.VR/tests/t_setidle.sqf` (wired in `initServer.sqf`), `AIC_T_deepCopy` in `harness.sqf` for snapshot isolation, clean `INT`/`TERM` exit traps (`130`/`143`) and `$HPIDS` pruning in `run-arma-tests.sh`, stricter `CONTRACT.md` `AIC_ns` table parsing and multi-statement `check_jev_clock_hygiene` in `tests/lint-sqf.py`, `objdump` error handling + `GLIBC <= 2.31` gate in `build-extension.yml`, `--locked` / `clippy` in workflows, and `extension/aic_jev` hardening/tests (47 unit tests + clippy `-D warnings`). `lint-sqf.py` (195 SQF, 152 functions, 67 `cmdTable` commands) and `bash -n` pass; `hemtt`/`arma3server` unavailable. |
 
 <a id="i02"></a>
 
@@ -508,13 +509,13 @@ This branch has a HEMTT project (`project.toml:1-29`), `tests/run-arma-tests.sh`
 | Type | IMPROVEMENT |
 | Status | OPEN |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-12-18 |
-| Confidence | Partial helper added on `swarm/improve-and-fix-bugs`; full extraction not started |
+| Last updated | 2026-12-19 |
+| Confidence | Partial helpers added on `swarm/improve-and-fix-bugs`; full extraction not started |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `swarm/improve-and-fix-bugs` (base `a272a55`) |
-| Work branch / PR | `swarm/improve-and-fix-bugs` (partial: `AIC_fnc_setIdle`) |
+| Last assessed code | `swarm/improve-and-fix-bugs` (base `39eab64`) |
+| Work branch / PR | `swarm/improve-and-fix-bugs` (partial: `AIC_fnc_setIdle`, `AIC_fnc_isCombatMag`, `AIC_fnc_rearmVehicle`, `AIC_fnc_clearRideFields`) |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
 | Verified on / by | — / — |
@@ -538,6 +539,7 @@ Task bookkeeping is repeated across orders, transport, supply, support, and rear
 | 2026-11-03 | Codex | Created → OPEN | Imported as a proposed improvement. Baseline `01e0eed`; [historical review](reviews/2026-11-03-initial-review.md). |
 | 2026-12-17 | Antigravity | OPEN (partial progress) | Added `AIC_fnc_setIdle` (`addons/main/functions/orders/fn_setIdle.sqf`, registered in `CfgFunctions.hpp`) on `swarm/improve-and-fix-bugs` to centralize IDLE resets across `fn_monitorOrders.sqf`, `fn_rearmCycle.sqf`, `fn_supplyCycle.sqf`, `fn_transportCycle.sqf`, and `fn_airliftCycle.sqf`. Larger state-machine extractions (`allocateForces`, `transportCycle` phase handlers) remain OPEN. |
 | 2026-12-18 | Antigravity | OPEN (partial progress) | Extended `AIC_fnc_setIdle` (`fn_setIdle.sqf`) on `swarm/improve-and-fix-bugs` to also clear `"rallyObj"`, `"rallyHq"`, and `"reconArrive"`. Full state-machine extraction remains OPEN. |
+| 2026-12-19 | Antigravity | OPEN (partial progress) | 5-agent continuous improvement Rounds 1–5 checkpoint on `swarm/improve-and-fix-bugs` (base `39eab64`, unpushed local commit): extracted 3 shared helpers registered in `CfgFunctions.hpp` (152 total functions) — `AIC_fnc_isCombatMag` (`groups/fn_isCombatMag.sqf`), `AIC_fnc_rearmVehicle` (`logistics/fn_rearmVehicle.sqf`, used by `supplyCycle`, `fortifyCycle`, `rearmCycle`), and `AIC_fnc_clearRideFields` (`orders/fn_clearRideFields.sqf`, 42 deleted + 5 reset keys, used by `setIdle`, `issueOrder`); routed `issueOrder` `IDLE` through `setIdle`. Larger `allocateForces`/`transportCycle` extractions remain OPEN. |
 
 <a id="i03"></a>
 
@@ -548,12 +550,12 @@ Task bookkeeping is repeated across orders, transport, supply, support, and rear
 | Type | IMPROVEMENT |
 | Status | IN_REVIEW |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-12-18 |
+| Last updated | 2026-12-19 |
 | Confidence | Source-verified on `swarm/improve-and-fix-bugs` |
 | Owner / claim token | Antigravity / `swarm/improve-and-fix-bugs` (claim released on hand-off) |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `swarm/improve-and-fix-bugs` (base `a272a55`) |
+| Last assessed code | `swarm/improve-and-fix-bugs` (base `39eab64`) |
 | Work branch / PR | `swarm/improve-and-fix-bugs` |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
@@ -579,6 +581,7 @@ The planner header describes a 1.5× attack ratio, smaller force floors, and poo
 | 2026-12-17 | Antigravity | OPEN → IN_REVIEW | Updated headers in `fn_allocateForces.sqf`, `fn_assaultCycle.sqf`, `fn_orderPatrol.sqf`, `fn_orderReinforce.sqf`, `fn_monitorGarrison.sqf`, `fn_commanderCycle.sqf`, `fn_moduleCommander.sqf`, `fn_jevAdvisor.sqf`, `fn_jevAnswers.sqf` and synced `CONTRACT.md` + `README.md` on `swarm/improve-and-fix-bugs`. |
 | 2026-12-17 | Antigravity | IN_REVIEW (update) | Additional documentation sync on `swarm/improve-and-fix-bugs`: documented `I05` (`AIC_ns` keys, `"AIC_weaponCache"`, `_withPaths`), `AIC_fnc_hasCombatAmmo`, `AIC_fnc_setIdle`, Jev `error:busy` / `Retry-After` cap / `diag_tickTime` `"adviceTime"`, and resolved remaining `CONTRACT.md` / `README.md` / `extension/aic_jev/README.md` drifts (`updateObjectives`/`requestReplan`, `garrisonPath`, `vehiclePostWatch`, test runner defaults, `AIC_ASSAULT_WAIT` under fire, and commander cycle steps). |
 | 2026-12-18 | Antigravity | IN_REVIEW (update) | Synced `CONTRACT.md` with 10-agent review fixes and doc drifts (`AIC_fnc_cmdTable` 66 commands + guards, `hcKnownCache`, `AIC_noDynSim`, `cachedRecs` HashMap, per-objective `vergeSpots`, `MODULE` `"logics"` + `BASE_HQ` `AIC_autoName`/radius expansion, legacy write-only weapon caches, contact `"err"`, `AIC_gunBusy` 15..45 s clamp, `timeToNight == 0`, Jev `diag_tickTime`/`+_tpl`/`_assault`/`ask` error handling, `supplyCycle` refill & immediate `RTB`, `setIdle` extra fields); unchecked closure boxes while `I03` remains `IN_REVIEW` (unmerged). |
+| 2026-12-19 | Antigravity | IN_REVIEW (update) | 5-agent continuous improvement Rounds 1–5 checkpoint on `swarm/improve-and-fix-bugs` (base `39eab64`, unpushed local commit): synced `CONTRACT.md` and `README.md` (removed dead `turretWeaponsClasses`/`armamentClasses`/`antiAirClasses` keys; documented 152 functions incl. `isCombatMag`/`rearmVehicle`/`clearRideFields`, 67 `cmdTable` commands incl. `addVehicle` and `landAt` fallback, `garrisonsSig`, 47 ride keys, `vergeSpotsRadius`, `AIC_garrisonSpot`/`Retry`/`sentry`, `AIC_NEAR_HQ_HELI`/`PLANE` + `jevState` macros, `fireMission` `_maxGuns`, HC sighting age, `groupEvent` side guard, `hcBalance` `RECON`/`setMarch`, `issueOrder`/`setIdle`/`monitorOrders` pad cleanup, `report`/`updateDebugMarkers`, `jev*` `diag_tickTime`/`toFixed 0`/exact int validation, `suppressFor`/`suppressWatch` low-flying `Air` `< 35 m`, and `README.md` `createHashMap`/`"_assault"`). Remains `IN_REVIEW` (unmerged). |
 
 <a id="i04"></a>
 
@@ -589,12 +592,12 @@ The planner header describes a 1.5× attack ratio, smaller force floors, and poo
 | Type | IMPROVEMENT |
 | Status | FIXED |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-12-18 |
+| Last updated | 2026-12-19 |
 | Confidence | Measured on a dedicated server (Altis stress mission); marker reuse unmeasured in engine |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `swarm/improve-and-fix-bugs` (base `a272a55`) |
+| Last assessed code | `swarm/improve-and-fix-bugs` (base `39eab64`) |
 | Work branch / PR | `claude/scale-review` (PR #9) + `swarm/improve-and-fix-bugs` (marker reuse & bottleneck pass) |
 | Fixed on / by | 2026-11-05 / Claude (Opus 5.5) |
 | Fix commit / PR | [`fe1a638`](https://github.com/crabman436/Arma-3-ai-mod/commit/fe1a638) / PR #9 |
@@ -622,6 +625,7 @@ Every commander rebuilds hostile positions from all units and checks them agains
 | 2026-12-17 | Antigravity | FIXED (note) | Clarified scope: baseline `I04` fixes landed via PR #9 (`fe1a638`), while the additional in-place marker reuse in `fn_updateDebugMarkers.sqf` on `swarm/improve-and-fix-bugs` remains unmerged (`IN_REVIEW` pending PR merge). |
 | 2026-12-17 | Antigravity | FIXED (note) | Second optimization pass landed on unmerged `swarm/improve-and-fix-bugs` (batch `"batch"` RPCs in `cmdTable`, EH/intel/strategy/support/logistics/orders/Jev/stable key-based diffed debug-marker bottlenecks; static lint, Cargo test, and clippy pass; `hemtt` and `arma3server` runtime verification pending). |
 | 2026-12-18 | Antigravity | FIXED (note) | 10-agent code review bug/safety/contract fixes landed across core/hc/groups/intel/strategy/support/logistics/orders/jev/ui/tests/extension on unmerged `swarm/improve-and-fix-bugs` (`base a272a55`; baseline `I04` remains `FIXED` via PR #9 `fe1a638`; new branch changes remain pre-merge pending PR and Arma 3 runtime verification). |
+| 2026-12-19 | Antigravity | FIXED (note) | 5-agent continuous improvement Rounds 1–5 checkpoint on `swarm/improve-and-fix-bugs` (base `39eab64`, unpushed local commit): hardened `garrisonsSig` cache reuse/invalidation (`allocateForces`, `garrisonCycle`, `updateObjectives`), `vergeSpotsRadius` invalidation (`garrisonVehicles`), `updateDebugMarkers` type guards/header alignment, and `updateObjectives` dead-marker pruning. Baseline `I04` remains `FIXED` via PR #9 (`fe1a638`); branch edits remain unmerged pending PR and Arma 3 runtime verification. |
 
 <a id="i05"></a>
 
@@ -632,12 +636,12 @@ Every commander rebuilds hostile positions from all units and checks them agains
 | Type | IMPROVEMENT |
 | Status | IN_REVIEW |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-12-18 |
+| Last updated | 2026-12-19 |
 | Confidence | Source-verified on `swarm/improve-and-fix-bugs`; Arma runtime pending |
 | Owner / claim token | Antigravity / `swarm/improve-and-fix-bugs` (claim released on hand-off) |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `swarm/improve-and-fix-bugs` (base `a272a55`) |
+| Last assessed code | `swarm/improve-and-fix-bugs` (base `39eab64`) |
 | Work branch / PR | `swarm/improve-and-fix-bugs` |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
@@ -662,6 +666,7 @@ Weapon lists come from the first vehicle instance but are cached only by class; 
 | 2026-11-03 | Codex | Created → OPEN | Imported as a proposed improvement. Baseline `01e0eed`; [historical review](reviews/2026-11-03-initial-review.md). |
 | 2026-12-17 | Antigravity | OPEN → IN_REVIEW | Implemented per-vehicle loadout cache `"AIC_weaponCache"` (live `[weaponsTurret, getPylonMagazines]` signature) + invariant `AIC_ns` caches (`"turretPathsClasses"`, `"realWeaponClasses"`, `"weaponArmamentClasses"`, `"weaponAntiAirClasses"`) across `fn_vehicleWeapons.sqf` (added `_withPaths`), `fn_vehicleArmament.sqf`, `fn_isAntiAir.sqf`, `fn_supplyCycle.sqf`, and `fn_fortifyCycle.sqf`; added `tests/missions/aic_regression.VR/tests/t_i05_loadout.sqf` and synced `CONTRACT.md` / `README.md` on `swarm/improve-and-fix-bugs`. `tests/lint-sqf.py` passes; Arma 3 runtime pending. |
 | 2026-12-18 | Antigravity | IN_REVIEW (update) | Filtered `_defMags` to live-`_weps`-compatible real magazines via `compatMagsClasses` in `fn_supplyCycle.sqf` and `fn_fortifyCycle.sqf`, added pylon ordnance detection + `[]` turret-path fallback in `fn_hasCombatAmmo.sqf`, added `magazineWell` / `muzzles` / `"grenade launcher"` (excl. smoke) checks in `fn_vehicleArmament.sqf`, and guarded write-only class caches (`turretWeaponsClasses`, `armamentClasses`, `antiAirClasses`) against custom-pylon poisoning on `swarm/improve-and-fix-bugs` (unmerged; Arma 3 runtime pending). |
+| 2026-12-19 | Antigravity | IN_REVIEW (update) | 5-agent continuous improvement Rounds 1–5 checkpoint on `swarm/improve-and-fix-bugs` (base `39eab64`, unpushed local commit): removed dead write-only `turretWeaponsClasses`, `armamentClasses`, and `antiAirClasses` caches from `fn_vehicleWeapons.sqf`, `fn_vehicleArmament.sqf`, `fn_isAntiAir.sqf`, `CONTRACT.md`, and `README.md`; changed `fn_vehicleWeapons.sqf` to deep-copy `[+turretPath, +weapons]` when `!_noCopy`; unified `AIC_fnc_rearmVehicle` with `TransportPylonsComponent` slot subtraction and live-pylon guard across `supplyCycle`, `fortifyCycle`, and `rearmCycle`. Remains `IN_REVIEW` (unmerged; Arma 3 runtime pending). |
 
 <a id="r01"></a>
 
@@ -672,13 +677,13 @@ Weapon lists come from the first vehicle instance but are cached only by class; 
 | Type | INVESTIGATION |
 | Status | NEEDS_REPRO |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-12-18 |
+| Last updated | 2026-12-19 |
 | Confidence | Source-verified fix on `swarm/improve-and-fix-bugs`; Arma runtime pending |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `swarm/improve-and-fix-bugs` (base `a272a55`) |
-| Work branch / PR | `swarm/improve-and-fix-bugs` (`AIC_fnc_hasCombatAmmo` & `t_f09_cas_rearm.sqf`) |
+| Last assessed code | `swarm/improve-and-fix-bugs` (base `39eab64`) |
+| Work branch / PR | `swarm/improve-and-fix-bugs` (`AIC_fnc_hasCombatAmmo`, `AIC_fnc_isCombatMag`, `AIC_fnc_rearmVehicle`, `t_f09_cas_rearm.sqf`) |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
 | Verified on / by | — / — |
@@ -703,6 +708,7 @@ CAS eligibility and plane rearming use `someAmmo` after separately checking for 
 | 2026-12-17 | Antigravity | NEEDS_REPRO (note) | Revalidated at `b4c6bc6`: `fn_supplyCycle.sqf` filters `magazinesAllTurrets` minus `smoke`/`flare`/`chaff`/`laserbatteries` (`swarm/improve-and-fix-bugs` also handles disappeared empty mags on shared turrets and round-capacity share against `CfgMagazines`); `fn_supportCycle.sqf` and `fn_rearmCycle.sqf` still use `someAmmo`. Runtime countermeasure check in Arma 3 remains pending. |
 | 2026-12-17 | Antigravity | NEEDS_REPRO (update) | Added `AIC_fnc_hasCombatAmmo` (`addons/main/functions/groups/fn_hasCombatAmmo.sqf`, registered in `CfgFunctions.hpp`) and updated `fn_supportCycle.sqf` and `fn_rearmCycle.sqf` on `swarm/improve-and-fix-bugs` so planes with only countermeasures left yield to rearming instead of CAS; extended `tests/missions/aic_regression.VR/tests/t_f09_cas_rearm.sqf` with an R01 countermeasure-only plane check. Pending Arma 3 runtime execution before reclassification/closure. |
 | 2026-12-18 | Antigravity | NEEDS_REPRO (update) | Updated `fn_hasCombatAmmo.sqf` to count non-countermeasure pylon ordnance and handle `[]` turret paths, and updated `fn_supplyCycle.sqf` / `fn_fortifyCycle.sqf` ammo refills to use `setVehicleAmmoDef 1` (missing mags on stock non-pylon loadouts) or `addMagazineTurret` + `setVehicleAmmo 1` (custom/pylon loadouts, registered in `fn_cmdTable.sqf`) on `swarm/improve-and-fix-bugs` (unmerged; Arma 3 runtime pending). |
+| 2026-12-19 | Antigravity | NEEDS_REPRO (update) | 5-agent continuous improvement Rounds 1–5 checkpoint on `swarm/improve-and-fix-bugs` (base `39eab64`, unpushed local commit): added `AIC_fnc_isCombatMag` (countermeasure exclusion + `CfgAmmo` `hit`/`indirectHit`/`submunitionAmmo` depth-2 cycle-safe check) used by `AIC_fnc_hasCombatAmmo`, `AIC_fnc_rearmCycle` (combat pylons), and `t_f09_cas_rearm.sqf`, and unified `AIC_fnc_rearmVehicle` (`TransportPylonsComponent` slot subtraction, never calling `addMagazineTurret` on live pylons) across `supplyCycle`, `fortifyCycle`, and `rearmCycle`. Remains `NEEDS_REPRO` pending Arma 3 runtime execution. |
 
 <a id="r02"></a>
 

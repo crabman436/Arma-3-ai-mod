@@ -33,8 +33,9 @@
                   "airlift" = lift id.
         Commander key "airlifts": lift id -> HashMap {"id", "plane",
         "veh", "from" [id, pos], "to" [id, pos], "phase" ("LOAD", "FLY",
-        "UNLOAD", "JUMP"), "created", "phaseTime", "seats", "booked",
-        "passengers" (groups), "pad", "landOrdered"}.
+        "UNLOAD", "JUMP"), "created", "phaseTime", "flyStart", "seats",
+        "booked", "passengers" (groups), "exiting" (groups), "pad",
+        "landOrdered", "jumpWatch", "jumpPos", "jumped"}.
 
     Parameters:
         0: HASHMAP - commander
@@ -97,11 +98,13 @@ if (!_hasLoadLift && { _idlePlanes isEqualTo [] }) exitWith {
 };
 
 private _rec = _gd getOrDefault [hashValue _group, createHashMap];
-if (count _rec == 0) exitWith { false };
+if (count _rec == 0 || { (_rec getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED"] }) exitWith { false };
 private _men = (units _group) select { alive _x };
 if (_men isEqualTo [] || { (_men findIf { isPlayer _x }) >= 0 }) exitWith { false };
 
-private _from = getPosATL (leader _group);
+private _leader = leader _group;
+if (isNull _leader || { !alive _leader }) then { _leader = _men select 0; };
+private _from = getPosATL _leader;
 private _trip = _from distance2D _pos;
 if (_trip < AIC_AIRLIFT_MIN_TRIP) exitWith { false };
 // water on the straight line: an island hop
@@ -196,12 +199,12 @@ _rec set ["final", createHashMapFromArray [["task", _task], ["pos", +_pos], ["ob
 _rec set ["transport", _lift get "plane"];
 _rec set ["transportVeh", _veh];
 _rec set ["airlift", _lift get "id"];
-_rec set ["lastPos", getPosATL (leader _group)];
+_rec set ["lastPos", _from];
 _rec set ["lastMoveTime", time];
 { [_x, "assignAsCargo", _veh] call AIC_fnc_do; } forEach _men;
 [_men, "allowGetIn", true] call AIC_fnc_do;
 [_men, "orderGetIn", true] call AIC_fnc_do;
-(_lift get "passengers") pushBack _group;
+(_lift get "passengers") pushBackUnique _group;
 _lift set ["booked", (_lift get "booked") + _n];
 ["airlift: %1 group %2 (%3 men) boards %4 at airfield %5 for '%6' (%7 of %8 seats taken)", [
     _cmd getOrDefault ["side", sideUnknown], groupId _group, _n, typeOf _veh, (_lift get "from") select 0, _objective,

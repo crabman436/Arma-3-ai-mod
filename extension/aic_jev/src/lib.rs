@@ -369,6 +369,7 @@ mod tests {
 
     #[test]
     fn status_reports_ok_or_nokey() {
+        let _lock = key::test_key_lock();
         let extension = init().testing();
         let (output, code) = extension.call("status", Some(vec![]));
         assert_eq!(code, 0);
@@ -377,6 +378,7 @@ mod tests {
 
     #[test]
     fn set_key_acknowledges() {
+        let _lock = key::test_key_lock();
         let extension = init().testing();
         let (output, code) = extension.call("setKey", Some(vec![quoted("")]));
         assert_eq!(code, 0);

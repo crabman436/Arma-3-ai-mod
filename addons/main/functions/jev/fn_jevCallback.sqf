@@ -80,8 +80,19 @@ if (!(_parsed isEqualType []) || { count _parsed < 3 }) exitWith {
 };
 _parsed params [["_rawId", "", ["", 0]], ["_ok", false, [false]], "_payload"];
 // lazy: parseNumber only takes a string, and the array form would evaluate
-// it for a numeric id too (a public-API caller may hand one back unquoted)
-private _id = if (_rawId isEqualType "") then { parseNumber _rawId } else { _rawId };
+// it for a numeric id too (a public-API caller may hand one back unquoted).
+// Match exact positive integers so trailing garbage like "1abc" cannot collide.
+private _id = -1;
+if (_rawId isEqualType "") then {
+    private _n = parseNumber _rawId;
+    if (_n > 0 && { finite _n } && { (_n toFixed 0) isEqualTo _rawId }) then {
+        _id = _n;
+    };
+} else {
+    if (_rawId > 0 && { finite _rawId } && { _rawId == floor _rawId }) then {
+        _id = _rawId;
+    };
+};
 
 // --- the request this answers (dropped by jevAsk when it took too long)
 private _pending = _jev getOrDefault ["pending", createHashMap];
@@ -129,6 +140,7 @@ private _answers = createHashMap;
 
 if (count _answers == 0) exitWith {
     ["answer without usable answers"] call _fnc_failed;
+    _jev set ["lastError", [_now, _id, _tag, "answer without usable answers"]];
     ["Jev: request %1 (%2) answered without usable answers", [_id, _tag]] call _logFailure;
     false
 };

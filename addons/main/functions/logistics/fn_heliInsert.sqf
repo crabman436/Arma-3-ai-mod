@@ -104,6 +104,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
     private _probeDrop = [];
     private _nearSince = -1;    // ROPE: first time within 300 m
     private _roping = false;    // ROPE: the men are on their way down
+    private _ropeRec = createHashMap; // ROPE: record passed to AIC_fnc_fastRope
     private _egress = -1;       // when it left
     private _nextThreat = 0;
     private _boarded = false;
@@ -143,7 +144,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
     };
     private _fnc_underFire = {
         params ["_rec"];
-        private _e = _rec getOrDefault ["lastEngaged", -1e6];
+        private _e = _rec getOrDefault ["lastHit", -1e6];
         _e isEqualType 0 && { (time - _e) < 30 }
     };
     // low and AWARE for a hot approach (the waypoint's own behaviour too: it
@@ -210,7 +211,15 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
         };
         // a forced height would hold it up: let go for the landing
         if (_forced) then { [_veh, "flyInHeight", [AIC_HOT_LOW_HEIGHT, false]] call AIC_fnc_do; _forced = false; };
-        if (!(_pad isEqualType objNull) || { isNull _pad } || { !(_veh landAt [_pad, _mode]) }) then { [_veh, "land", _mode] call AIC_fnc_do; };
+        if (!(_pad isEqualType objNull) || { isNull _pad }) then {
+            [_veh, "land", _mode] call AIC_fnc_do;
+        } else {
+            if (local _veh) then {
+                if !(_veh landAt [_pad, _mode]) then { [_veh, "land", _mode] call AIC_fnc_do; };
+            } else {
+                [_veh, "landAt", [_pad, _mode]] call AIC_fnc_do;
+            };
+        };
         _landTime = time;
         _cRec set ["landOrderTime", time];
         true
@@ -370,14 +379,20 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
 
         // ------------------------------------------------ drop
         // men on the ropes: out of the cabin but not down yet, it holds on (over the spot)
-        if (_roping && { !((_cRec getOrDefault ["ropeDone", false]) isEqualTo true) }) then {
+        if (_roping && { !((_ropeRec getOrDefault ["ropeDone", false]) isEqualTo true) }) then {
             // (should the rope script be gone, not for ever: as if it were done)
-            if ((time - (_cRec getOrDefault ["ropeTime", time])) > (2 * AIC_ROPE_RUN_MAX + 30)) then {
-                _cRec set ["ropeBusy", false];
-                _cRec set ["ropeDone", true];
+            if ((time - (_ropeRec getOrDefault ["ropeTime", time])) > (2 * AIC_ROPE_RUN_MAX + 30)) then {
+                _ropeRec set ["ropeBusy", false];
+                _ropeRec set ["ropeDone", true];
+                if ((_tRec getOrDefault ["rideId", -2]) isEqualTo _rideId) then {
+                    _tRec set ["ropeBusy", false];
+                };
             };
             if (_guide) then { [["dropPos", getPosATL _veh] call _fnc_pos] call _fnc_steer; };
             continue;
+        };
+        if (_roping && { (_ropeRec getOrDefault ["ropeDone", false]) isEqualTo true } && { (_tRec getOrDefault ["rideId", -2]) isEqualTo _rideId } && { (_tRec getOrDefault ["ropeBusy", false]) isEqualTo true }) then {
+            _tRec set ["ropeBusy", false];
         };
         // the last man out (down the ropes or off the skids, including any aborted rider stragglers)
         if (_aboard == 0 && { _stragglers isEqualTo [] }) exitWith {
@@ -442,7 +457,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
             if (_roping) then {
                 // down the ropes: the egress comes with the last man out (above);
                 // men the ropes could not take: the normal landing for them
-                if ((_cRec getOrDefault ["ropeDone", false]) isEqualTo true && { _aboard > 0 || { _stragglers isNotEqualTo [] } }) then {
+                if ((_ropeRec getOrDefault ["ropeDone", false]) isEqualTo true && { _aboard > 0 || { _stragglers isNotEqualTo [] } }) then {
                     _roping = false;
                     ["no open ground under the ropes"] call _fnc_ropeOff;
                 };
@@ -503,10 +518,15 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
             private _ok = _h select { (_x select 3) && { (_x select 1) >= AIC_ROPE_MIN } && { (_x select 1) <= AIC_ROPE_MAX } };
             if (_ok isNotEqualTo []) then {
                 _roping = true;
+                _ropeRec = _cRec;
                 ["%1: %2 hovers %3 m up, group %4 fast-ropes down", [_side, groupId _tGroup, round ((_ok select 0) select 1), groupId _cGroup]] call AIC_fnc_log;
                 private _toRope = _units select { (objectParent _x) isEqualTo _veh };
                 { _toRope pushBackUnique _x; } forEach _stragglers;
-                [_toRope, _veh, _cRec, _useAce] call AIC_fnc_fastRope;
+                private _ropeScript = [_toRope, _veh, _ropeRec, _useAce] call AIC_fnc_fastRope;
+                if (!isNull _ropeScript && { (_tRec getOrDefault ["rideId", -2]) isEqualTo _rideId }) then {
+                    _tRec set ["ropeBusy", true];
+                    _tRec set ["ropeTime", time];
+                };
                 continue;
             };
             // over a roof or water: another point near by (spread across ticks)
@@ -545,11 +565,14 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
     // put back what was changed on the helicopter (a ride still on, should
     // the watcher end early, flies on CARELESS as it began; RTB sets its own)
     call _fnc_release;
-    if (alive _veh) then {
+    if (_roping && { (_tRec getOrDefault ["rideId", -2]) isEqualTo _rideId }) then {
+        _tRec set ["ropeBusy", false];
+    };
+    if (alive _veh && { (_tRec getOrDefault ["rideId", -2]) isEqualTo _rideId }) then {
         if (_forced || { _height }) then { [_veh, "flyInHeight", [100, false]] call AIC_fnc_do; };
         if (_aware && { !isNull _tGroup }) then {
             [_tGroup, false] call AIC_fnc_setMarch;
-            if ((_tRec getOrDefault ["task", ""]) isEqualTo "TRANSPORT" && { (_tRec getOrDefault ["rideId", -2]) isEqualTo _rideId }) then {
+            if ((_tRec getOrDefault ["task", ""]) isEqualTo "TRANSPORT") then {
                 [_tGroup, "setBehaviour", "CARELESS"] call AIC_fnc_do;
             };
         };

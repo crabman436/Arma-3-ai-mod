@@ -6,8 +6,7 @@
  *   one (modded vehicles usually follow the vanilla "EdSubcat_AAs" name),
  *   or one of its weapons / pylons fires ammunition made only for air
  *   targets (airLock >= 2). Cached per vehicle loadout in "AIC_weaponCache"
- *   (and per weapon class in AIC_ns "weaponAntiAirClasses", plus class
- *   default in "antiAirClasses").
+ *   (and per weapon class in AIC_ns "weaponAntiAirClasses").
  *
  * Parameters:
  *   0: OBJECT - vehicle
@@ -92,23 +91,6 @@ if (_turrets isNotEqualTo [] || { _pylonMags isNotEqualTo [] }) then {
 
 if (_vCache isEqualType [] && { count _vCache >= 4 }) then {
     _vCache set [3, [0, 1] select _result];
-};
-private _classCache = AIC_ns get "antiAirClasses";
-if (isNil "_classCache") then {
-    _classCache = createHashMap;
-    AIC_ns set ["antiAirClasses", _classCache];
-};
-private _class = typeOf _veh;
-if !(_class in _classCache) then {
-    private _pylonCfg = configOf _veh >> "Components" >> "TransportPylonsComponent" >> "Pylons";
-    private _cfgPylons = if (isClass _pylonCfg) then {
-        (configProperties [_pylonCfg, "isClass _x", true]) apply { toLowerANSI getText (_x >> "attachment") }
-    } else {
-        []
-    };
-    if (((getPylonMagazines _veh) apply { toLowerANSI _x }) isEqualTo _cfgPylons) then {
-        _classCache set [_class, _result];
-    };
 };
 
 _result

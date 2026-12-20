@@ -13,8 +13,11 @@ private _savedNext = _jev getOrDefault ["nextId", 1];
 private _savedPending = +(_jev getOrDefault ["pending", createHashMap]);
 private _savedAnswered = +(_jev getOrDefault ["answered", createHashMap]);
 private _savedStats = +(_jev getOrDefault ["stats", createHashMap]);
+private _hasAskTimes = "askTimes" in _jev;
+private _savedAskTimes = +(_jev getOrDefault ["askTimes", []]);
 private _hasLastError = "lastError" in _jev;
-private _savedLastError = _jev getOrDefault ["lastError", []];
+private _rawLastError = _jev getOrDefault ["lastError", []];
+private _savedLastError = if (_rawLastError isEqualType [] || { _rawLastError isEqualType createHashMap }) then { +_rawLastError } else { _rawLastError };
 private _hasFailLogTime = "failLogTime" in _jev;
 private _savedFailLogTime = _jev getOrDefault ["failLogTime", -1e6];
 
@@ -30,25 +33,54 @@ private _arr = [[1, "two", nil, west, [3]]] call AIC_fnc_jevToJSON;
 private _jObj = [createHashMapFromArray [["k", 42], [2, true]]] call AIC_fnc_jevToJSON;
 [_id, (_jObj find """k"":42") >= 0 && { (_jObj find """2"":true") >= 0 }, format ["jevToJSON: HashMap (%1)", _jObj]] call AIC_T_check;
 
+// ---------------------------------------------------------------- jevAsk guards (offline)
+private _dummyQ = createHashMapFromArray [["q", createHashMapFromArray [["type", "noul"], ["instructions", "ok?"]]]];
+_jev set ["available", false];
+_jev set ["probeTime", diag_tickTime];
+_jev set ["stats", createHashMapFromArray [["asked", 0], ["answered", 0], ["failed", 0], ["failStreak", 0], ["tokens", 0]]];
+private _askEmptyTag = ["", "s", _dummyQ] call AIC_fnc_jevAsk;
+private _askEmptyQ = ["test_jev_tag", "s", createHashMap] call AIC_fnc_jevAsk;
+private _askUnavail = ["test_jev_tag", "s", _dummyQ] call AIC_fnc_jevAsk;
+[_id, _askEmptyTag == -1 && { _askEmptyQ == -1 } && { _askUnavail == -1 },
+    format ["jevAsk returns -1 for empty tag (%1), empty questions (%2) and unavailable (%3)", _askEmptyTag, _askEmptyQ, _askUnavail]] call AIC_T_check;
+
+// rate guard + pending timeout cleanup without calling callExtension
+_jev set ["available", true];
+_jev set ["probeTime", diag_tickTime];
+private _pending = _jev get "pending";
+private _stats = _jev get "stats";
+_pending set [9003, createHashMapFromArray [
+    ["tag", "stale_tag"],
+    ["time", diag_tickTime - AIC_JEV_PENDING_TIMEOUT - 5],
+    ["assault", ""]
+]];
+private _maxPer = ([createHashMap, "jevMaxPerMinute"] call AIC_fnc_getSetting) max 1;
+private _fullAskTimes = [];
+for "_k" from 1 to _maxPer do { _fullAskTimes pushBack diag_tickTime; };
+_jev set ["askTimes", _fullAskTimes];
+private _askRate = ["test_jev_tag", "s", _dummyQ] call AIC_fnc_jevAsk;
+[_id, _askRate == -1 && { !(9003 in _pending) } && { (_stats getOrDefault ["failed", 0]) == 1 },
+    format ["jevAsk drops timed-out pending and enforces rate guard (ret %1, failed %2)", _askRate, _stats getOrDefault ["failed", 0]]] call AIC_T_check;
+
 // ---------------------------------------------------------------- jevCallback & jevAnswers
 _jev set ["available", true];
 _jev set ["probeTime", diag_tickTime];
+_jev set ["askTimes", []];
 _jev set ["stats", createHashMapFromArray [["asked", 0], ["answered", 0], ["failed", 0], ["failStreak", 0], ["tokens", 0]]];
+_stats = _jev get "stats";
 
 private _ignored = ["other_ext", "answer", "[]"] call AIC_fnc_jevCallback;
 private _malformed = ["aic_jev", "answer", "not_an_array"] call AIC_fnc_jevCallback;
-private _stats = _jev get "stats";
 [_id, !_ignored && { !_malformed } && { (_stats getOrDefault ["failed", 0]) == 1 } && { (_stats getOrDefault ["failStreak", 0]) == 1 },
     "jevCallback ignores foreign extensions and counts malformed payloads"] call AIC_T_check;
 
-private _pending = _jev get "pending";
+// match fn_jevAsk contract: numeric key in pending, {"tag","time","assault"}, string id in callback
 _pending set [9001, createHashMapFromArray [
     ["tag", "test_jev_tag"],
     ["time", diag_tickTime - 1.5],
-    ["assault", "OBJ_1"],
-    ["state", createHashMapFromArray [["assault_id", "OBJ_1"]]]
+    ["assault", "OBJ_1"]
 ]];
-private _cbOk = ["aic_jev", "answer", str [9001, true, [
+private _cbOk = ["aic_jev", "answer", str ["9001", true, [
     ["posture", "choice", "defensive", 0.85, [["offensive", 0.05], ["balanced", 0.1], ["defensive", 0.85]]],
     ["attack_now", "noul", 0.2, 0.6, [["true", 0.2], ["false", 0.8]]],
     ["risk", "score", 2.8, 0.1, []]
@@ -62,8 +94,8 @@ private _ansExpired = ["test_jev_tag", -1] call AIC_fnc_jevAnswers;
 
 // failure streak trips availability
 _stats set ["failStreak", AIC_JEV_FAIL_STREAK - 1];
-_pending set [9002, createHashMapFromArray [["tag", "test_jev_tag"], ["time", diag_tickTime]]];
-private _cbFail = ["aic_jev", "answer", str [9002, false, "HTTP 503"]] call AIC_fnc_jevCallback;
+_pending set [9002, createHashMapFromArray [["tag", "test_jev_tag"], ["time", diag_tickTime], ["assault", ""]]];
+private _cbFail = ["aic_jev", "answer", str ["9002", false, "HTTP 503"]] call AIC_fnc_jevCallback;
 [_id, !_cbFail && { !(_jev getOrDefault ["available", true]) } && { (_jev getOrDefault ["lastError", []]) param [3, ""] isEqualTo "HTTP 503" },
     "jevCallback marks Jev unavailable after AIC_JEV_FAIL_STREAK failures"] call AIC_T_check;
 
@@ -102,7 +134,7 @@ private _state = [_c] call AIC_fnc_jevState;
 // feed advisor_WEST answers directly without hitting extension
 _jev set ["available", true];
 _jev set ["probeTime", diag_tickTime];
-_c set ["lastAdviceAsked", time];
+_c set ["lastAdviceAsked", diag_tickTime];
 (_jev get "answered") set ["advisor_WEST", +_ans];
 (_jev get "answered" get "advisor_WEST") set ["_time", diag_tickTime];
 
@@ -147,5 +179,6 @@ _jev set ["nextId", _savedNext];
 _jev set ["pending", _savedPending];
 _jev set ["answered", _savedAnswered];
 _jev set ["stats", _savedStats];
+if (_hasAskTimes) then { _jev set ["askTimes", _savedAskTimes]; } else { _jev deleteAt "askTimes"; };
 if (_hasLastError) then { _jev set ["lastError", _savedLastError]; } else { _jev deleteAt "lastError"; };
 if (_hasFailLogTime) then { _jev set ["failLogTime", _savedFailLogTime]; } else { _jev deleteAt "failLogTime"; };

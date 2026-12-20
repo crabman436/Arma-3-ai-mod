@@ -10,7 +10,7 @@
     Parameters:
         0: HASHMAP - commander
         1: ARRAY   - position to measure from
-        2: ARRAY   - (optional) precomputed held airfields list from AIC_fnc_airfields
+        2: ARRAY   - (optional) precomputed already-filtered held airfields list (each [id, pos], not raw AIC_fnc_airfields output)
 
     Returns:
         ARRAY - [id, [x, y, 0]] of the airfield, [] if the side holds none

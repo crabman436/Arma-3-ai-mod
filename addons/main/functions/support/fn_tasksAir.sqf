@@ -9,9 +9,10 @@
           1. raises the crew's skill to setting "casSkill" where it is lower
              (once per unit, unit variable "AIC_skilled"; -1 leaves it),
           2. clears the group's waypoints (AIC_fnc_clearWaypoints),
-          3. reveals the commander's known enemies within 400 m of the
-             target to the air group with full knowledge, and has the crew
-             target the most valuable of them (doTarget),
+          3. reveals each nearby contact's "known" objects (within 400 m
+             of the target, AIC_fnc_gatherIntel) to the air group with full
+             knowledge, and has the crew target a known vehicle (else man)
+             from the highest-"power" such contact (doTarget),
           4. an attack run: a MOVE to the initial point AIC_CAS_IP_PLANE /
              AIC_CAS_IP_HELI short of the target on the side the aircraft
              comes from, via a detour around known hostile spots on the way

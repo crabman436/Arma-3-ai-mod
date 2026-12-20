@@ -23,7 +23,7 @@
  *   "prepTime"), and the GO waits until AIC_PREP_FIRE_DELAY s after that
  *   fire (called then if it was not yet, or is older than
  *   AIC_PREP_FIRE_TIME + AIC_PREP_FIRE_DELAY), unless a group is under
- *   fire, the staff says attack_now, or AIC_ASSAULT_MAX_TOTAL +
+ *   fire, the staff says attack_now (with a group in place), or AIC_ASSAULT_MAX_TOTAL +
  *   AIC_NIGHT_WAIT_MAX s have elapsed. While the stage waits, assault
  *   "stagingReason" says why ("night", "prep fire", "riding",
  *   "approaching", "forming"; "" once it goes) for AIC_fnc_jevState.
@@ -60,7 +60,10 @@
  *   AIC_MORALE_SHAKY, the assault is called off as failed the same way, in
  *   either state.
  *   An assault ends when the objective is taken or has no members left;
- *   its "attackBoost" is then cleared.
+ *   its "attackBoost" is then cleared. If it ended because all members
+ *   dropped out while the objective is still not ours, "failedUntil" is set
+ *   AIC_ASSAULT_FAIL_COOLDOWN / 3 s ahead (when later than the current
+ *   value) and "failReason" is deleted.
  *   Night (setting "nightAssaults"): a staging assault on a built-up
  *   objective ("urban") holds at the assembly area while night
  *   (AIC_fnc_timeToNight) is less than AIC_NIGHT_WAIT_MAX s away, then goes
@@ -216,6 +219,7 @@ private _fnc_role = {
 // machine guns carried by the group's men (classes cached in AIC_ns "mgClasses")
 private _fnc_mgCount = {
     params ["_grp"];
+    if (isNil "AIC_ns") then {call AIC_fnc_preInit};
     private _cache = AIC_ns getOrDefault ["mgClasses", createHashMap];
     AIC_ns set ["mgClasses", _cache];
     private _n = 0;
@@ -617,13 +621,16 @@ private _started = 0;
         private _progressing = _pending isNotEqualTo [];
         {
             private _p = _x getOrDefault ["power", 0];
+            if !(_p isEqualType 0) then {_p = 0};
             _power = _power + _p;
             private _stagePos = _x getOrDefault ["stagePos", []];
             private _lpos = getPosATL (leader (_x get "group"));
             // waiting at the assembly area, or already inside the objective
             if (
-                ((_x getOrDefault ["staged", false]) isEqualTo true && {count _stagePos >= 2} && {(_lpos distance2D _stagePos) < 120})
-                || {(_x getOrDefault ["task", ""]) isEqualTo "ATTACK" && {(_lpos distance2D (_assault get "pos")) < _objRadius}}
+                (_x getOrDefault ["task", ""]) isEqualTo "ATTACK" && {
+                    ((_x getOrDefault ["staged", false]) isEqualTo true && {_stagePos isEqualType []} && {count _stagePos >= 2} && {(_lpos distance2D _stagePos) < 120})
+                    || {(_lpos distance2D (_assault get "pos")) < _objRadius}
+                }
             ) then {
                 _ready = _ready + _p;
                 // under fire (record "lastHit": Hit / FiredNear / UnitKilled),

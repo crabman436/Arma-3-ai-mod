@@ -11,11 +11,11 @@
             local (the server's nearTargets / targetKnowledge /
             findNearestEnemy return nothing useful for a remote unit): per
             group the hostile rows of "leader nearTargets AIC_INTEL_RANGE"
-            in nearTargets form plus the last-seen time, [perceived pos,
-            "", perceived side, 0, object, position error, lastSeen] (at
-            most AIC_HC_ROWS, nearest first), and the leader's
-            findNearestEnemy (parked groups with dynamicSimulationEnabled
-            are blind and skip the sensor sweep);
+            in nearTargets form plus the sighting age (seconds since last
+            seen, -1 if never), [perceived pos, "", perceived side, 0,
+            object, position error, age] (at most AIC_HC_ROWS, nearest first),
+            and the leader's findNearestEnemy (parked groups with
+            dynamicSimulationEnabled are blind and skip the sensor sweep);
           - reports its own FPS and how many groups / units it runs.
         One remoteExecCall to AIC_fnc_hcReport per round, with its own
         clientOwner (the server sees 0 as the sender of a headless client).
@@ -66,11 +66,13 @@ while { true } do {
             _byDist sort true;
             _rows = (_byDist select [0, AIC_HC_ROWS]) apply { _rows select (_x select 1) };
         };
+        private _hcNow = time;
         _rows = _rows apply {
             private _tObj = _x select 4;
             private _tk = _ldr targetKnowledge _tObj;
             private _seen = if (count _tk >= 3 && { (_tk select 2) isEqualType 0 }) then { _tk select 2 } else { -1 };
-            [_x select 0, "", _x select 2, 0, _tObj, _x select 5, _seen]
+            private _age = if (_seen > 0) then { (_hcNow - _seen) max 0 } else { -1 };
+            [_x select 0, "", _x select 2, 0, _tObj, _x select 5, _age]
         };
         _report pushBack [_g, _rows, _ldr findNearestEnemy _ldr];
     } forEach _mine;

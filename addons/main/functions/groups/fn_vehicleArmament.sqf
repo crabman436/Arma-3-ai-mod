@@ -4,8 +4,7 @@
  *   How heavily a vehicle is armed, from its real weapons
  *   (AIC_fnc_vehicleWeapons: horns, smoke, flares, ... ignored) and dynamic
  *   pylons, cached per vehicle loadout in "AIC_weaponCache" (and per weapon
- *   class in AIC_ns "weaponArmamentClasses", plus class default in
- *   "armamentClasses"):
+ *   class in AIC_ns "weaponArmamentClasses"):
  *     0 - unarmed (truck, car, transport helicopter without guns)
  *     1 - machine guns only (door gunners, a roof MG)
  *     2 - a cannon, grenade launcher (GMG), rockets or missiles, or any tracked vehicle
@@ -102,23 +101,6 @@ if (_level < 2) then {
 
 if (_vCache isEqualType [] && { count _vCache >= 4 }) then {
     _vCache set [2, _level];
-};
-private _classCache = AIC_ns get "armamentClasses";
-if (isNil "_classCache") then {
-    _classCache = createHashMap;
-    AIC_ns set ["armamentClasses", _classCache];
-};
-private _class = typeOf _veh;
-if !(_class in _classCache) then {
-    private _pylonCfg = configOf _veh >> "Components" >> "TransportPylonsComponent" >> "Pylons";
-    private _cfgPylons = if (isClass _pylonCfg) then {
-        (configProperties [_pylonCfg, "isClass _x", true]) apply { toLowerANSI getText (_x >> "attachment") }
-    } else {
-        []
-    };
-    if ((_rawPylons apply { toLowerANSI _x }) isEqualTo _cfgPylons) then {
-        _classCache set [_class, _level];
-    };
 };
 
 _level

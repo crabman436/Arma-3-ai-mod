@@ -5,7 +5,7 @@
         Refreshes the "owner" of each of the commander's objectives.
         For every objective the alive units inside its radius are counted per
         side (nearEntities: infantry on foot plus the alive crew of land
-        vehicles, ships and landed aircraft; captives ignored; side = side of
+        vehicles and ships (aircraft excluded); captives ignored; side = side of
         the unit's group; civilians only count if a civilian commander
         exists). Ownership:
           - one side has more than twice the units of all other sides
@@ -76,17 +76,17 @@ private _checkBases = _cmdSide in [west, east, independent, civilian];
 // again. Cheap prefix tests first: almost every marker (player
 // drawings, ...) is rejected before the lookup
 private _collected = _cmd getOrDefault ["collectedMarkers", createHashMap];
-if !(_collected isEqualType createHashMap) then { _collected = createHashMap; };
+if !(_collected isEqualType createHashMap) then {
+    _collected = createHashMap;
+    _cmd set ["collectedMarkers", _collected];
+};
 private _newMarker = false;
 private _deadMarkers = [];
 {
-    if (!(_y isEqualType []) || { count _y < 2 }) exitWith {
-        _newMarker = true;
-    };
     if ((markerShape _x) isEqualTo "") then {
         _deadMarkers pushBack _x;
     } else {
-        if (((getMarkerPos _x) distance2D _y) > 1) exitWith {
+        if (!(_y isEqualType []) || { count _y < 2 } || { ((getMarkerPos _x) distance2D _y) > 1 }) then {
             _newMarker = true;
         };
     };
@@ -163,6 +163,7 @@ private _kept = [];
 if (count _kept < count _objectives) then {
     _objectives = _kept;
     _cmd set ["objectives", _objectives];
+    _cmd set ["garrisonsTime", -1e6];
     private _index = _cmd getOrDefault ["objectiveIndex", createHashMap];
     if (_index isEqualType createHashMap) then {
         { _index deleteAt _x; } forEach _removedIds;
@@ -305,6 +306,7 @@ private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select {
         if (_owner isNotEqualTo _prevOwner) then {
             _obj set ["prevOwner", _prevOwner];
             _obj set ["owner", _owner];
+            _cmd set ["garrisonsTime", -1e6];
             if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
                 ["updateObjectives: %1 '%2' owner %3 -> %4 (%5)", [
                     _cmdSide, _obj getOrDefault ["name", ""], _prevOwner, _owner, _counts toArray false

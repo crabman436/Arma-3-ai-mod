@@ -85,7 +85,8 @@ private _registered = [];
     private _record = _groupData getOrDefault [_key, createHashMap];
     if (_record isEqualType createHashMap && {(_record getOrDefault ["removed", false]) isEqualTo true}) then {continue};
 
-    if (count _record == 0 || {!((_record getOrDefault ["group", grpNull]) isEqualTo _grp)}) then {
+    private _isNew = count _record == 0 || {!((_record getOrDefault ["group", grpNull]) isEqualTo _grp)};
+    if (_isNew) then {
         _record = [_grp] call AIC_fnc_newGroupRecord;
         // re-check after potential scheduled suspension inside newGroupRecord
         private _cur = _groupData getOrDefault [_key, createHashMap];
@@ -101,8 +102,9 @@ private _registered = [];
     };
 
     // engine event handlers (EnemyDetected / UnitKilled / Empty / Hit /
-    // FiredNear ...), once per group
-    if !(_grp getVariable ["AIC_ehAttached", false]) then {
+    // FiredNear ...); re-enter for newly registered groups so objects gained
+    // while uncommanded get per-object handlers despite stale AIC_ehAttached
+    if (_isNew || {!(_grp getVariable ["AIC_ehAttached", false])}) then {
         [_commander, _grp] call AIC_fnc_attachGroupEHs;
     };
     // re-check after potential scheduled suspension inside attachGroupEHs

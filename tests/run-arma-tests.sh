@@ -68,6 +68,26 @@ W() { cygpath -w "$1"; }
 
 STATUS=0
 TOTAL_RUNS=0
+PID=""
+HPIDS=""
+cleanup_procs() {
+    for P in $HPIDS $PID; do
+        [ -z "$P" ] && continue
+        WPID="$(cat "/proc/$P/winpid" 2>/dev/null || true)"
+        if [ -n "$WPID" ]; then taskkill //F //PID "$WPID" >/dev/null 2>&1 || true; fi
+        kill "$P" 2>/dev/null || true
+    done
+    HPIDS=""
+    PID=""
+}
+trap cleanup_procs EXIT
+trap 'cleanup_procs; exit 130' INT
+trap 'cleanup_procs; exit 143' TERM
+# escape ONLY for inclusion in an SQF double-quoted string literal
+ONLY_SQF="${ONLY:-}"
+ONLY_SQF="${ONLY_SQF//\"/\"\"}"
+ONLY_SQF="${ONLY_SQF//$'\r'/}"
+ONLY_SQF="${ONLY_SQF//$'\n'/}"
 for MISSION in $MISSIONS; do
     echo
     echo "######## $MISSION"
@@ -77,7 +97,7 @@ for MISSION in $MISSIONS; do
     cp -r "$REPO/tests/missions/$MISSION" "$ARMA/MPMissions/"
     cp "$REPO/tests/missions/common/"*.sqf "$ARMA/MPMissions/$MISSION/"
     # soak length and (stress mission) groups per side for this run
-    printf '\nAIC_T_SOAK = %s;\nAIC_T_GROUPS = %s;\nAIC_T_HC = %s;\nAIC_T_ONLY = "%s";\n' "$SOAK" "${GROUPS_PER_SIDE:-80}" "$HC" "${ONLY:-}" > "$ARMA/MPMissions/$MISSION/init.sqf"
+    printf '\nAIC_T_SOAK = %s;\nAIC_T_GROUPS = %s;\nAIC_T_HC = %s;\nAIC_T_ONLY = "%s";\n' "$SOAK" "${GROUPS_PER_SIDE:-80}" "$HC" "$ONLY_SQF" > "$ARMA/MPMissions/$MISSION/init.sqf"
     cat > "$STAGE/server-$MISSION.cfg" <<CFG
 hostname = "aic-tests";
 password = "aic-local-only";
@@ -104,8 +124,17 @@ CFG
             # one at a time, each until it is in the mission (its loop logs
             # "hcLoop:"): a client that connects while another still loads
             # the map gives up; such a client gets one more try
+            HSTATE=""
             for TRY in 1 2; do
-                rm -f "$PROFILE-hc$i"/*.rpt
+                if [ "$TRY" -gt 1 ]; then
+                    shopt -s nullglob
+                    for PREV_RPT in "$PROFILE-hc$i"/*.rpt; do
+                        mv "$PREV_RPT" "${PREV_RPT}.try$((TRY - 1))"
+                    done
+                    shopt -u nullglob
+                else
+                    rm -f "$PROFILE-hc$i"/*.rpt "$PROFILE-hc$i"/*.rpt.try*
+                fi
                 "$ARMA/arma3server_x64.exe" -client -connect=127.0.0.1 -port=2402 -password=aic-local-only "-name=hc$i" \
                     "-profiles=$(W "$PROFILE-hc$i")" "-mod=$(W "$STAGE/@aic_test")$MODLIST" >/dev/null 2>&1 &
                 HP=$!
@@ -122,7 +151,17 @@ CFG
                 if [ "$HSTATE" = in ]; then break; fi
                 WP="$(cat "/proc/$HP/winpid" 2>/dev/null || true)"
                 if [ -n "$WP" ]; then taskkill //F //PID "$WP" >/dev/null 2>&1 || true; fi
+                kill "$HP" 2>/dev/null || true
+                _NEW_HPIDS=""
+                for _P in $HPIDS; do
+                    if [ "$_P" != "$HP" ]; then _NEW_HPIDS="${_NEW_HPIDS:+$_NEW_HPIDS }$_P"; fi
+                done
+                HPIDS="$_NEW_HPIDS"
             done
+            if [ "$HSTATE" != in ]; then
+                echo "headless client $i failed to join mission (state: ${HSTATE:-timed out})" >&2
+                if [ "$STATUS" -eq 0 ]; then STATUS=1; fi
+            fi
         done
     fi
 
@@ -137,11 +176,7 @@ CFG
     done
     sleep 2
     # only the server this run started
-    for P in $HPIDS $PID; do
-        WPID="$(cat "/proc/$P/winpid" 2>/dev/null || true)"
-        if [ -n "$WPID" ]; then taskkill //F //PID "$WPID" >/dev/null 2>&1 || true; fi
-        kill "$P" 2>/dev/null || true
-    done
+    cleanup_procs
     sleep 3
 
     R="$(rpt || true)"
@@ -167,7 +202,7 @@ CFG
             fi
         done
     fi
-    ERR=$(for F in "${RPTS[@]}"; do grep -a -n -A6 "Error in expression\|Error position\|Error Undefined\|Error Generic\|Error Type\|Error Missing\|Error Zero divisor\|Error Invalid number\|Error Foreign\|Warning Message:\|Preprocessor failed" "$F" | sed "s|^|$(basename "$F"): |" || true; done)
+    ERR=$(for F in "${RPTS[@]}"; do grep -a -n -A6 "Error in expression\|Error position\|Error Undefined\|Error Generic\|Error Type\|Error Missing\|Error Zero divisor\|Error Invalid number\|Error Foreign\|Error Local variable\|Error Reserved variable\|Error Bad vehicle type\|Error Not enough elements\|Warning Message:\|Preprocessor failed" "$F" | sed "s|^|$(basename "$F"): |" || true; done)
     if [ -n "$ERR" ]; then printf '%s\n' "$ERR" | head -120 || true; if [ "$STATUS" -eq 0 ]; then STATUS=1; fi; else echo "none"; fi
     FAILS=$(grep -ac "AIC_TEST|.*|FAIL|" "$R" || true)
     DONE=$(grep -ac "AIC_TEST|DONE" "$R" || true)

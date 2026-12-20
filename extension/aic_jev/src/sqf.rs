@@ -113,8 +113,10 @@ impl FromArma for RequestId {
         }
         trimmed
             .parse::<f64>()
+            .ok()
+            .filter(|value| value.is_finite())
             .map(RequestId::Number)
-            .map_err(|_| FromArmaError::InvalidPrimitive("id must be a string or a number".to_string()))
+            .ok_or_else(|| FromArmaError::InvalidPrimitive("id must be a string or a number".to_string()))
     }
 }
 
@@ -186,6 +188,12 @@ mod tests {
             RequestId::Text("a \"quoted\" id".to_string())
         );
         assert!(RequestId::from_arma("not a number".to_string()).is_err());
+        for bad in ["NaN", "nan", "inf", "-inf", "infinity", "1e400"] {
+            assert!(
+                RequestId::from_arma(bad.to_string()).is_err(),
+                "expected non-finite id {bad} to fail"
+            );
+        }
     }
 
     #[test]

@@ -170,6 +170,7 @@ private _fnc_claim = {
     [_unit, "doMove", _bp] call AIC_fnc_do;
     _unit setVariable ["AIC_garrisonPos", _bp];
     _unit setVariable ["AIC_buildingPos", _bp];
+    _unit setVariable ["AIC_garrisonSpot", nil];
     _unit setVariable ["AIC_garrisonStance", _stance];
     // claims of units that left or died are pruned only when claiming a slot
     private _claims = (_b getVariable ["AIC_claims", []]) select {
@@ -291,6 +292,7 @@ if (_wanted > 0) then {
             };
             // a man leaving a building for the post gives his place there up
             _unit setVariable ["AIC_buildingPos", nil];
+            _unit setVariable ["AIC_garrisonSpot", nil];
             [_unit, "doMove", _p] call AIC_fnc_do;
             _unit setVariable ["AIC_garrisonPos", _p];
             _unit setVariable ["AIC_garrisonStance", "MIDDLE"];
@@ -398,6 +400,7 @@ if (_ring > 0) then {
         _p = [_p select 0, _p select 1, 0];
         [_x, "doMove", _p] call AIC_fnc_do;
         _x setVariable ["AIC_garrisonPos", _p];
+        _x setVariable ["AIC_garrisonSpot", nil];
         _x setVariable ["AIC_garrisonStance", "MIDDLE"];
     } forEach _free;
 };

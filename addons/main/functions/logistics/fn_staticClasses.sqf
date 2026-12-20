@@ -51,7 +51,7 @@ if (_key in _cache) exitWith { _cache get _key };
 
 private _roles = createHashMapFromArray [["HMG", []], ["GMG", []], ["AT", []], ["AA", []]];
 if (_faction isNotEqualTo "") then {
-    private _cfgs = format ["getNumber (_x >> 'scope') == 2 && { getText (_x >> 'faction') == '%1' } && { (configName _x) isKindOf 'StaticWeapon' }", _faction]
+    private _cfgs = "getNumber (_x >> 'scope') == 2 && { getText (_x >> 'faction') == _faction } && { (configName _x) isKindOf 'StaticWeapon' }"
         configClasses (configFile >> "CfgVehicles");
     {
         private _cls = configName _x;

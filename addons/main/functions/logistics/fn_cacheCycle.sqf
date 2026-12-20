@@ -25,7 +25,8 @@
         "cacheWatch", every AIC_CACHE_WATCH s) checks players and hostile
         aircraft, which cover a cycle's distance in seconds.
 
-        Commander key "cacheStats" = [groups cached, men stored]. Server only.
+        Commander keys "cachedRecs" (HashMap of cached group records) and
+        "cacheStats" = [groups cached, men stored]. Server only.
 
     Parameters:
         0: HASHMAP - commander

@@ -247,9 +247,26 @@ if (_observers isNotEqualTo []) then {
 };
 
 // ------------------------------------------------------------ reconnaissance confirms the estimate
+// merge confirmed enemy group keys per objective so two scouts confirming the
+// same objective in one cycle combine without double-counting or overwriting
+private _confirmed = createHashMap;
 {
     _y params ["_obj", "_keys"];
     if (count _keys == 0) then { continue };
+    private _oId = _obj getOrDefault ["id", ""];
+    if (!(_oId isEqualType "") || { _oId isEqualTo "" }) then { continue };
+    private _entry = _confirmed get _oId;
+    if (isNil "_entry") then {
+        private _merged = createHashMap;
+        _merged merge [_keys, true];
+        _confirmed set [_oId, [_obj, _merged]];
+    } else {
+        (_entry select 1) merge [_keys, true];
+    };
+} forEach _reconJobs;
+
+{
+    _y params ["_obj", "_keys"];
     private _oPos = _obj getOrDefault ["pos", []];
     if (!(_oPos isEqualType []) || { count _oPos < 2 }) then { continue };
     private _oRadius = _obj getOrDefault ["radius", 300];
@@ -277,7 +294,7 @@ if (_observers isNotEqualTo []) then {
             ["gatherIntel: %1 recon reports %2 enemy groups (power %3) at '%4'", [_side, _n, _sum, _obj getOrDefault ["id", ""]]] call AIC_fnc_log;
         };
     };
-} forEach _reconJobs;
+} forEach _confirmed;
 
 // ------------------------------------------------------------ keep recent, not re-detected contacts
 {

@@ -3,25 +3,37 @@
 
     Description:
         Sends planes home to rearm and turns them around (server only,
-        setting "useAir"). For every PLANE group:
+        setting "useAir"; turning it off live releases planes currently RTB
+        to an airfield). For every PLANE group:
           - free (task IDLE, or SUPPORT with the strike done) and in need:
-            no ammunition left, fuel below AIC_PLANE_RTB_FUEL or damage above
-            0.3. With an airfield the commander holds (AIC_fnc_heldAirfield)
-            the plane is assigned to it (assignToAirport) and told to land
-            there (landAt). Task "RTB", taskPos the airfield, record
-            "airfield" its id, "turnaround" -1. Without one the plane stays
-            up as it is.
-          - on the way (record "airfield" set): every cycle the airfield is
-            checked to be still held (AIC_fnc_heldAirfield); a plane whose
-            airfield was lost is diverted to the nearest one still held, or,
-            with none, the trip is called off. Once it sits still on the
-            ground within AIC_AIRFIELD_TURNAROUND_RANGE of the airfield
-            (record "taskPos") the turnaround starts (a plane down anywhere
-            else is not serviced); AIC_TURNAROUND_TIME seconds later
-            it is rearmed, refuelled and repaired, "airfield" is cleared and
-            the task becomes IDLE, so AIC_fnc_supportCycle can send it up
-            again. Not down after AIC_REARM_TIMEOUT seconds -> given up,
-            the plane goes on as it is.
+            no combat ammunition left (checked only for planes with
+            AIC_fnc_vehicleArmament > 0 or a combat pylon),
+            fuel below AIC_PLANE_RTB_FUEL, or damage above 0.3, and not
+            waiting on a rearmGaveUp retry cooldown (AIC_REARM_RETRY). With
+            an airfield the commander holds (AIC_fnc_heldAirfield) the plane
+            is assigned to it (assignToAirport when local) and told to land
+            there (landAt; VTOLs spawn an invisible pad "pickupLz" along the
+            runway and call landAt [_pad, "LAND"] when local or
+            AIC_fnc_do "landAt" with [_pad, "LAND", _fId] when remote, falling
+            back to the airport id). Task "RTB", taskPos the airfield, record
+            "airfield" its id, "turnaround" -1. Without one the plane stays up
+            as it is.
+          - on the way or down (record "airfield" set): if the group, leader
+            or plane is gone, or the task left "RTB", "pickupLz" (unless task
+            is "TRANSPORT" or "TRANSPORTED"), "airfield" and "turnaround" are
+            cleaned up. Otherwise every cycle (including
+            during turnaround) the airfield is checked to be still held
+            (AIC_fnc_heldAirfield); a plane whose airfield was lost is
+            diverted to the nearest one still held (turnaround reset to -1),
+            or, with none, the trip is called off. Once it sits still on the
+            ground (abs speed < 2) within AIC_AIRFIELD_TURNAROUND_RANGE of
+            the airfield (record "taskPos") the turnaround starts (a plane
+            down anywhere else is not serviced); AIC_TURNAROUND_TIME seconds
+            later it is rearmed (AIC_fnc_rearmVehicle), refuelled and repaired,
+            "pickupLz"/"airfield" are cleared and the task becomes IDLE, so
+            AIC_fnc_supportCycle can send it up again. Not down after
+            AIC_REARM_TIMEOUT seconds -> given up ("rearmGaveUp" set to now,
+            retried after AIC_REARM_RETRY s), the plane goes on as it is.
         Helicopters land in their parks and are served by the supply trucks
         (AIC_fnc_supplyCycle), not here.
 
@@ -48,6 +60,8 @@ private _planes = (values _groupData) select {
     _x isEqualType createHashMap && { (_x getOrDefault ["type", ""]) isEqualTo "PLANE" }
 };
 if (_planes isEqualTo []) exitWith { 0 };
+
+if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
 
 private _useAir = ([_cmd, "useAir"] call AIC_fnc_getSetting) isEqualTo true;
 private _side = _cmd getOrDefault ["side", sideUnknown];
@@ -77,7 +91,7 @@ private _fnc_ensureHeldAirfields = {
 private _fnc_landPlane = {
     params ["_plane", "_rec", "_fId", "_fPos"];
     [_rec] call AIC_fnc_deleteHelipads;
-    _plane assignToAirport _fId;
+    if (local _plane) then { _plane assignToAirport _fId; };
     if ((getNumber (configOf _plane >> "VTOL")) > 0) then {
         private _cfg = configFile >> "CfgWorlds" >> worldName;
         private _sec = _cfg >> "SecondaryAirports";
@@ -106,24 +120,43 @@ private _fnc_landPlane = {
         if (local _plane) then {
             if !(_plane landAt [_pad, "LAND"]) then { _plane landAt _fId; };
         } else {
-            [_plane, "landAt", [_pad, "LAND"]] call AIC_fnc_do;
+            [_plane, "landAt", [_pad, "LAND", _fId]] call AIC_fnc_do;
         };
     } else {
         [_plane, "landAt", _fId] call AIC_fnc_do;
     };
 };
 
+private _fnc_clearTurnaround = {
+    params ["_rec"];
+    if !((_rec getOrDefault ["task", "IDLE"]) in ["TRANSPORT", "TRANSPORTED"]) then {
+        [_rec] call AIC_fnc_deleteHelipads;
+    };
+    _rec set ["airfield", -1];
+    _rec set ["turnaround", -1];
+};
+
 {
     private _rec = _x;
-    private _grp = _rec getOrDefault ["group", grpNull];
-    if (isNull _grp) then { continue };
-    private _leader = leader _grp;
-    if (isNull _leader || { !alive _leader }) then { continue };
-    private _plane = objectParent _leader;
-    if (isNull _plane || { !(_plane isKindOf "Plane") } || { !alive _plane }) then { continue };
-
     private _field = _rec getOrDefault ["airfield", -1];
     private _task = _rec getOrDefault ["task", "IDLE"];
+    private _grp = _rec getOrDefault ["group", grpNull];
+    if (isNull _grp) then {
+        if (_field >= 0) then { [_rec] call _fnc_clearTurnaround; };
+        continue;
+    };
+    private _leader = leader _grp;
+    private _plane = if (!isNull _leader && { alive _leader }) then { objectParent _leader } else { objNull };
+    if (isNull _plane || { !(_plane isKindOf "Plane") } || { !alive _plane }) then {
+        if (_field >= 0) then { [_rec] call _fnc_clearTurnaround; };
+        continue;
+    };
+
+    // task left RTB externally: drop stale turnaround state without clobbering the new task
+    if (_field >= 0 && { _task isNotEqualTo "RTB" }) then {
+        [_rec] call _fnc_clearTurnaround;
+        _field = -1;
+    };
 
     // useAir turned off live: release any plane currently RTB to an airfield
     if (!_useAir) then {
@@ -147,7 +180,7 @@ private _fnc_landPlane = {
         // still ours? The nearest held airfield to it is itself while it is
         private _heldList = call _fnc_ensureHeldAirfields;
         private _held = [_cmd, _fieldPos, _heldList] call AIC_fnc_heldAirfield;
-        if ((_held param [0, -1]) isNotEqualTo _field && { (_rec getOrDefault ["turnaround", -1]) < 0 }) then {
+        if ((_held param [0, -1]) isNotEqualTo _field) then {
             private _alt = [_cmd, getPosATL _plane, _heldList] call AIC_fnc_heldAirfield;
             if (_alt isEqualTo []) then {
                 [_rec] call AIC_fnc_deleteHelipads;
@@ -161,6 +194,7 @@ private _fnc_landPlane = {
                 _alt params ["_altId", "_altPos"];
                 [_plane, _rec, _altId, _altPos] call _fnc_landPlane;
                 _rec set ["airfield", _altId];
+                _rec set ["turnaround", -1];
                 _rec set ["taskPos", +_altPos];
                 _rec set ["taskTime", time];
                 ["%1: %2 (%3) airfield %4 is lost, diverts to airfield %5", [_side, groupId _grp, typeOf _plane, _field, _altId]] call AIC_fnc_log;
@@ -178,7 +212,7 @@ private _fnc_landPlane = {
                 continue;
             };
             if ((time - _since) < AIC_TURNAROUND_TIME) then { continue };
-            [_plane, "setVehicleAmmo", 1] call AIC_fnc_do;
+            [_plane] call AIC_fnc_rearmVehicle;
             [_plane, "setFuel", 1] call AIC_fnc_do;
             _plane setDamage 0;
             // back to the combat posture the landing took away; a VTOL's
@@ -221,8 +255,13 @@ private _fnc_landPlane = {
     // a plane that gave up on a landing tries again later, not every cycle
     if ((time - (_rec getOrDefault ["rearmGaveUp", -1e6])) < AIC_REARM_RETRY) then { continue };
     // (no ammunition counts only for a plane with weapons: an unarmed
-    // transport has none to run out of, it is never sent back for it)
-    private _armed = ([_plane] call AIC_fnc_vehicleArmament) > 0;
+    // transport has none to run out of, it is never sent back for it;
+    // combat pylons count even without a turret weapon)
+    private _armed = ([_plane] call AIC_fnc_vehicleArmament) > 0 || {
+        (getPylonMagazines _plane) findIf {
+            _x isNotEqualTo "" && { [_x] call AIC_fnc_isCombatMag }
+        } >= 0
+    };
     private _hasAmmo = !_armed || { [_plane] call AIC_fnc_hasCombatAmmo };
     private _needs = !_hasAmmo || { (fuel _plane) < AIC_PLANE_RTB_FUEL } || { (damage _plane) > 0.3 };
     if (!_needs) then { continue };

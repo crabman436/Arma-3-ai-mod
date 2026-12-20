@@ -29,8 +29,13 @@
                   system keeps it at the base (its home).
         A group given another order meanwhile (task ATTACK / REINFORCE /
         RECON / SUPPORT / PATROL, or a DEFEND of another place) is left to
-        it: the recovery is dropped. So is a dead group's. While a record
-        holds "recover", AIC_fnc_garrisonCycle sends the group nowhere and
+        it: the recovery is dropped. So is a dead group's. If the base or
+        rally place falls or disappears, the group is redirected to another
+        held base (if any). Men that could not be replaced upon arrival are
+        retried via record keys "refillDue" ([base id, since]) and
+        "refillTry" every AIC_RECOVER_RETRY s for up to an hour while the
+        group stays at the base. While a record holds "recover",
+        AIC_fnc_garrisonCycle sends the group nowhere and
         AIC_fnc_availableGroups leaves it out of the plans.
 
     Parameters:
@@ -70,16 +75,16 @@ private _fnc_giveUp = {
 // the setting off: whoever was being recovered is let go
 if (!_on) exitWith {
     {
-        if (_y isEqualType createHashMap && { count (_y getOrDefault ["recover", createHashMap]) > 0 }) then {
-            private _g = _y getOrDefault ["group", grpNull];
-            if (!isNull _g) then { [_g, _y, "recovery is off"] call _fnc_giveUp; } else { _y deleteAt "recover"; };
+        if (_x isEqualType createHashMap && { count (_x getOrDefault ["recover", createHashMap]) > 0 }) then {
+            private _g = _x getOrDefault ["group", grpNull];
+            if (!isNull _g) then { [_g, _x, "recovery is off"] call _fnc_giveUp; } else { _x deleteAt "recover"; };
         };
-    } forEach _groupData;
+    } forEach (values _groupData);
     0
 };
 
 {
-    private _rec = _y;
+    private _rec = _x;
     if !(_rec isEqualType createHashMap) then { continue };
     private _rc = _rec getOrDefault ["recover", createHashMap];
     if (!(_rc isEqualType createHashMap) || { count _rc == 0 }) then { continue };
@@ -264,7 +269,7 @@ if (!_on) exitWith {
         };
         default { _rec deleteAt "recover" };
     };
-} forEach _groupData;
+} forEach (values _groupData);
 
 // replacements still due (record "refillDue" = [base id, since]): tried again
 // every AIC_RECOVER_RETRY s while the group is at that base, for an hour at most

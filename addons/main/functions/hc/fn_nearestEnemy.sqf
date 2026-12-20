@@ -37,7 +37,8 @@ private _bestD = if (_eValid) then { _e distance2D _from } else { 1e9 };
 {
     private _o = _x select 4;
     if (!isNull _o && { alive _o } && { !captive _o }) then {
-        private _d = _o distance2D _from;
+        private _p = _x select 0;
+        private _d = if (_p isEqualType [] && { count _p >= 2 }) then { _p distance2D _from } else { _o distance2D _from };
         if (_d < _bestD) then { _bestD = _d; _best = _o; };
     };
 } forEach (_entry select 0);

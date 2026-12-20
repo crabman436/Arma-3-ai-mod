@@ -10,6 +10,7 @@ on:
       - "mod.cpp"
       - "README.md"
       - "CONTRACT.md"
+      - "extension/aic_jev/Cargo.toml"
   pull_request:
     paths:
       - "addons/**"
@@ -19,12 +20,21 @@ on:
       - "mod.cpp"
       - "README.md"
       - "CONTRACT.md"
+      - "extension/aic_jev/Cargo.toml"
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sqf-and-hemtt-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   lint:
     name: SQF lint & runner syntax
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,12 +42,11 @@ jobs:
           python-version: "3.12"
       - name: Run SQF linter
         run: python3 tests/lint-sqf.py
-      - name: Check runner shell syntax
-        run: bash -n tests/run-arma-tests.sh
 
   hemtt:
     name: HEMTT check & build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: arma-actions/hemtt@a0570ddd80d2b7be9c0f052494c0f700b42668dd # v1

@@ -86,6 +86,7 @@ private _fnc_merge = {
     _freeMap deleteAt (hashValue _fromGrp);
     _freeMap deleteAt (hashValue _toGrp);
     private _units = (units _fromGrp) select {alive _x};
+    if (_units isEqualTo []) exitWith {false};
     // the emptied group is no loss (AIC_fnc_groupEvent "Empty")
     _from set ["merged", true];
     [_fromGrp] call AIC_fnc_clearWaypoints;
@@ -97,7 +98,7 @@ private _fnc_merge = {
     [_units, "doFollow", (leader _toGrp)] call AIC_fnc_do;
     // the newcomers take the state of the group they join: snapshot and disable
     // AUTOCOMBAT on their owning machine without toggling existing _toGrp units
-    if (_marching && { _units isNotEqualTo [] }) then {
+    if (_marching) then {
         [_units, "batch", [["marchAutoCombat", true]]] call AIC_fnc_do;
     };
     _to set ["initialSize", (_to getOrDefault ["initialSize", 1]) + (_from getOrDefault ["initialSize", count _units])];
@@ -106,6 +107,7 @@ private _fnc_merge = {
     if (!_deferDefend && { (_to getOrDefault ["task", ""]) isEqualTo "DEFEND" }) then {
         [_cmd, _toGrp, "DEFEND", _to getOrDefault ["taskPos", []], _to getOrDefault ["objective", ""], true] call AIC_fnc_issueOrder;
     };
+    true
 };
 
 private _records = [];
@@ -190,10 +192,11 @@ private _teams = createHashMap;
                 // both on the same machine (server or one headless client)
                 && {(groupOwner _rGrp) isEqualTo _leadOwner}
             ) then {
-                [_rec, _lead, true] call _fnc_merge;
-                _used set [hashValue _rGrp, true];
-                _used set [_leadKey, true];
-                _joined = _joined + 1;
+                if ([_rec, _lead, true] call _fnc_merge) then {
+                    _used set [hashValue _rGrp, true];
+                    _used set [_leadKey, true];
+                    _joined = _joined + 1;
+                };
             };
         } forEach _list;
     };
@@ -270,12 +273,16 @@ private _remnantPool = [];
     if (count _best == 0) then {continue};
 
     private _toGrp = _best get "group";
+    private _prevInit = _rec getOrDefault ["initialSize", _size];
     _rec set ["initialSize", _size];
-    [_rec, _best] call _fnc_merge;
-    _used set [_key, true];
-    _used set [_bestKey, true];
-    _merges = _merges + 1;
-    ["%1: remnant of group %2 (%3 units) joins group %4", [_side, groupId _grp, _size, groupId _toGrp]] call AIC_fnc_log;
+    if ([_rec, _best] call _fnc_merge) then {
+        _used set [_key, true];
+        _used set [_bestKey, true];
+        _merges = _merges + 1;
+        ["%1: remnant of group %2 (%3 units) joins group %4", [_side, groupId _grp, _size, groupId _toGrp]] call AIC_fnc_log;
+    } else {
+        _rec set ["initialSize", _prevInit];
+    };
 } forEach _remnantPool;
 
 _merges

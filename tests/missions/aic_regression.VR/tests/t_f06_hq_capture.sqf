@@ -75,5 +75,35 @@ sleep 0.5;
     && { count ([_c] call AIC_fnc_garrisonStatus) == 0 },
     "no owned base: nearestBase/heldAirfield/garrisonStatus return safe empty fallbacks"] call AIC_T_check;
 
+// unnamed IsBase module consolidation preserves BASE_HQ name (AIC_autoName) and expands radius
+[west] call AIC_fnc_removeCommander;
+private _prevMods = +(AIC_ns getOrDefault ["objectiveModules", []]);
+private _c2 = [west] call AIC_T_cmd;
+private _hq2 = [_c2, "BASE_HQ"] call AIC_fnc_getObjective;
+private _grpLogic = createGroup [sideLogic, true];
+private _mod = _grpLogic createUnit ["Logic", _hqPos, [], 0, "NONE"];
+_mod setVariable ["Name", ""];
+_mod setVariable ["Radius", 450];
+_mod setVariable ["Priority", 1];
+_mod setVariable ["Garrison", 0];
+_mod setVariable ["IsBase", true];
+[_mod, [], true] call AIC_fnc_moduleObjective;
+[_id, (_mod getVariable ["AIC_autoName", false]) isEqualTo true
+    && { (_hq2 getOrDefault ["name", ""]) isEqualTo "Main HQ" }
+    && { (_hq2 getOrDefault ["radius", 0]) == 450 },
+    format ["moduleObjective: unnamed IsBase keeps BASE_HQ name '%1' and expands radius to %2", _hq2 getOrDefault ["name", ""], _hq2 getOrDefault ["radius", 0]]] call AIC_T_check;
+
+[west] call AIC_fnc_removeCommander;
+private _c3 = [west] call AIC_T_cmd;
+private _hq3 = [_c3, "BASE_HQ"] call AIC_fnc_getObjective;
+private _autoModName = _mod getVariable ["Name", ""];
+[_id, (_hq3 getOrDefault ["name", ""]) isEqualTo "HQ"
+    && { (_hq3 getOrDefault ["name", ""]) isNotEqualTo _autoModName }
+    && { (_hq3 getOrDefault ["radius", 0]) == 450 },
+    format ["collectObjectives: unnamed IsBase keeps BASE_HQ name '%1' (not '%2') and expands radius to %3", _hq3 getOrDefault ["name", ""], _autoModName, _hq3 getOrDefault ["radius", 0]]] call AIC_T_check;
+
+deleteVehicle _mod;
+deleteGroup _grpLogic;
+AIC_ns set ["objectiveModules", _prevMods];
 AIC_ns set ["airfields", _prevAF];
 AIC_ns set ["airfieldsRead", _prevAFR];

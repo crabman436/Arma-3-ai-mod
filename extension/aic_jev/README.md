@@ -100,7 +100,10 @@ server needs the extension; clients never call it.
 
 Ready-made binaries live in `dist/` and are also produced by the
 `build-extension` GitHub Actions workflow (artifacts `aic_jev-windows` and
-`aic_jev-linux`).
+`aic_jev-linux`). Note that the committed `dist/aic_jev_x64.dll` and
+`dist/aic_jev_x64.so` binaries are stale (last built at commit `caf761d`,
+before later `src/` fixes); rebuild them via `.github/workflows/build-extension.yml`
+or locally before shipping.
 
 glibc: the committed `dist/aic_jev_x64.so` was built on a newer distribution
 and needs glibc >= 2.34 (Ubuntu 22.04, Debian 12 or later). The `aic_jev-linux`
