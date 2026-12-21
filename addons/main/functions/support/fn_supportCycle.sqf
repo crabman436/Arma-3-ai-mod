@@ -414,7 +414,7 @@ if (_useArty) then {
                         private _blk = (_pWind nearEntities [["CAManBase", "LandVehicle", "Ship", "Air"], AIC_SMOKE_DANGER]) findIf {
                             if (_x isKindOf "CAManBase") then { [_x] call _fnc_smokeFriendly } else { ((crew _x) findIf { [_x] call _fnc_smokeFriendly }) >= 0 }
                         };
-                        if (_blk < 0) then { _p = _pWind; };
+                        if (!surfaceIsWater _pWind && { _blk < 0 }) then { _p = _pWind; };
                     };
                     (["SMOKE", _p] call _fnc_battery) params ["_grp", "_capable"];
                     if (_capable) then { _anyBattery = true; };

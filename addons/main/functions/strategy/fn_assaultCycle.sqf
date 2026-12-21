@@ -273,21 +273,24 @@ private _fnc_assignRoles = {
             _roles set [_hv, ["SBF", "ASSAULT"] select (_hv in _inside)];
         };
     } forEach _list;
-    // the machine-gun team: one outside the objective first, then most
-    // machine guns, then the smallest team (only with three or more
-    // infantry groups: of two, one on overwatch would leave one squad to
-    // take the place by itself)
+    // the machine-gun team: one outside the objective, most machine guns,
+    // then the smallest team (only with three or more infantry groups: of two,
+    // one on overwatch would leave one squad to take the place by itself)
     private _rest = +_inf;
     if (count _inf >= 3) then {
         private _rank = [];
         {
             private _i = _forEachIndex;
             private _g = _x get "group";
-            _rank pushBack [parseNumber ((hashValue _g) in _inside), -([_g] call _fnc_mgCount), {alive _x} count (units _g), _i];
+            if !((hashValue _g) in _inside) then {
+                _rank pushBack [-([_g] call _fnc_mgCount), {alive _x} count (units _g), _i];
+            };
         } forEach _inf;
-        _rank sort true;
-        private _sbf = _rest deleteAt ((_rank select 0) select 3);
-        _roles set [hashValue (_sbf get "group"), "SBF"];
+        if (_rank isNotEqualTo []) then {
+            _rank sort true;
+            private _sbf = _rest deleteAt ((_rank select 0) select 2);
+            _roles set [hashValue (_sbf get "group"), "SBF"];
+        };
     };
     // the groups already inside, then the strongest groups at the assembly
     // area lead the assault
@@ -531,7 +534,7 @@ private _started = 0;
         _shaken = (_sum / (count _goingIn)) < AIC_MORALE_SHAKY;
     };
     private _reserveCommittedNow = false;
-    if (_shaken && { (_assault get "state") isEqualTo "GO" } && { (_assault getOrDefault ["reserveCommitted", -1]) < 0 } && { [_assault, _attacking] call _fnc_reserveWaits }) then {
+    if (!_failed && { _shaken } && { (_assault get "state") isEqualTo "GO" } && { (_assault getOrDefault ["reserveCommitted", -1]) < 0 } && { [_assault, _attacking] call _fnc_reserveWaits }) then {
         private _resGroups = _attacking select { ([_rolesNow, _x] call _fnc_role) isEqualTo "RESERVE" };
         if (_resGroups isNotEqualTo []) then {
             private _rSum = 0;
@@ -582,26 +585,29 @@ private _started = 0;
         } forEach _attacking;
         {
             ([_x] call _fnc_regroupDest) params ["_dPos", "_dId"];
-            private _airborneRide = false;
-            if ("airlift" in _x) then {
+            private _airborneRide = (_x getOrDefault ["paraStarted", false]) isEqualTo true
+                || { (_x getOrDefault ["aborting", false]) isEqualTo true };
+            if (!_airborneRide && { "airlift" in _x }) then {
                 private _lift = (_cmd getOrDefault ["airlifts", createHashMap]) getOrDefault [_x get "airlift", createHashMap];
                 _airborneRide = _lift isEqualType createHashMap && {(_lift getOrDefault ["phase", "LOAD"]) isNotEqualTo "LOAD"};
-            } else {
-                if ((_x getOrDefault ["transportPhase", ""]) isEqualTo "RIDE") then {
-                    private _tVeh = _x getOrDefault ["transportVeh", objNull];
-                    if (!(_tVeh isEqualType objNull) || {isNull _tVeh}) then {
-                        private _tGrp = _x getOrDefault ["transport", grpNull];
-                        if (_tGrp isEqualType grpNull && {!isNull _tGrp}) then {
-                            private _tRec = _groupData getOrDefault [hashValue _tGrp, createHashMap];
-                            _tVeh = _tRec getOrDefault ["transportVeh", objNull];
-                        };
+            };
+            if (!_airborneRide) then {
+                private _tVeh = _x getOrDefault ["transportVeh", objNull];
+                if (!(_tVeh isEqualType objNull) || {isNull _tVeh}) then {
+                    private _tGrp = _x getOrDefault ["transport", grpNull];
+                    if (_tGrp isEqualType grpNull && {!isNull _tGrp}) then {
+                        private _tRec = _groupData getOrDefault [hashValue _tGrp, createHashMap];
+                        _tVeh = _tRec getOrDefault ["transportVeh", objNull];
                     };
-                    _airborneRide = _tVeh isEqualType objNull && {!isNull _tVeh} && {alive _tVeh}
-                        && {_tVeh isKindOf "Air"} && {!([_tVeh] call AIC_fnc_isLanded)};
+                };
+                if (_tVeh isEqualType objNull && {!isNull _tVeh} && {alive _tVeh}
+                    && {_tVeh isKindOf "Air"} && {!([_tVeh] call AIC_fnc_isLanded)}) then {
+                    _airborneRide = (_x getOrDefault ["transportPhase", ""]) isEqualTo "RIDE"
+                        || { ((units (_x get "group")) findIf { alive _x && { (objectParent _x) isEqualTo _tVeh } }) >= 0 };
                 };
             };
             if (_airborneRide) then {
-                // already aloft on an airlift or air transport: let airliftCycle/transportCycle put them down, then DEFEND home
+                // already aloft on an airlift or air transport (or under chute / aborting airborne): let airliftCycle/transportCycle put them down, then DEFEND home
                 _x set ["taskPos", +_dPos];
                 _x set ["objective", _dId];
                 private _final = _x getOrDefault ["final", createHashMap];
@@ -707,7 +713,13 @@ private _started = 0;
         private _artyReady = _artyGuns isNotEqualTo [] && {
             (_artyGuns findIf {
                 private _veh = _x select 0;
-                ((_x select 1) findIf {_objPos2D inRangeOfArtillery [[_veh], _x]}) >= 0
+                ((_x select 1) findIf {
+                    _objPos2D inRangeOfArtillery [[_veh], _x]
+                    && {
+                        private _eta = _veh getArtilleryETA [_objPos2D, _x];
+                        _eta isEqualType 0 && { _eta >= 0 }
+                    }
+                }) >= 0
             }) >= 0
         };
         private _prepTime = _assault getOrDefault ["prepTime", -1];

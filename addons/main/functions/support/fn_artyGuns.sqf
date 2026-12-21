@@ -59,7 +59,13 @@ private _seen = [];
         _mags = _mags select { ([_x, _kind] call AIC_fnc_artilleryMagScore) >= 0 };
     };
     if (_filterRange && { _mags isNotEqualTo [] }) then {
-        _mags = _mags select { _target inRangeOfArtillery [[_veh], _x] };
+        _mags = _mags select {
+            _target inRangeOfArtillery [[_veh], _x]
+            && {
+                private _eta = _veh getArtilleryETA [_target, _x];
+                _eta isEqualType 0 && { _eta >= 0 }
+            }
+        };
     };
     if (_mags isNotEqualTo []) then {
         _guns pushBack [_veh, _mags];

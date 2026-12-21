@@ -33,10 +33,14 @@ if !(_enemyPower isEqualType 0) then { _enemyPower = 0; };
 private _side = _cmd getOrDefault ["side", sideUnknown];
 
 private _perPriority = ([_cmd, "garrisonPerPriority"] call AIC_fnc_getSetting) max 0;
+private _aggrRaw = [_cmd, "aggression"] call AIC_fnc_getSetting;
+if !(_aggrRaw isEqualType 0) then { _aggrRaw = 0.5; };
+private _aggr = (_aggrRaw max 0) min 1;
 private _now = time;
 private _objEst = 0;
 private _priorAdd = 0;
 private _hasHostileObj = false;
+private _hasUnobservedHostile = false;
 {
     if (_x isEqualType createHashMap) then {
         private _owner = _x getOrDefault ["owner", sideUnknown];
@@ -48,6 +52,7 @@ private _hasHostileObj = false;
             && { (_x getOrDefault ["prevOwner", sideUnknown]) isEqualTo _side };
         if (_isHostile || { _contestedOwn }) then {
             _hasHostileObj = true;
+            if (_contestedOwn) then { _hasUnobservedHostile = true; };
             private _est = _x getOrDefault ["estPower", 0];
             if !(_est isEqualType 0 && { _est > 0 }) then { _est = 0; };
             if (_est > 0) then { _objEst = _objEst + _est; };
@@ -61,6 +66,7 @@ private _hasHostileObj = false;
                 private _reconAt = _x getOrDefault ["reconTime", -1e6];
                 if (_reconAt isEqualType 0 && { _reconContacts >= 0 }) then { _seenAt = _seenAt max _reconAt; };
                 if ((_now - _seenAt) > AIC_EST_HALF_LIFE) then {
+                    _hasUnobservedHostile = true;
                     private _prior = _priority * _perPriority * AIC_EST_PRIOR_SHARE;
                     if (_prior > _est) then { _priorAdd = _priorAdd + (_prior - _est); };
                 };
@@ -70,15 +76,17 @@ private _hasHostileObj = false;
 } forEach (_cmd getOrDefault ["objectives", []]);
 
 if (_priorAdd > 0) then {
-    private _priorCap = ((_ownPower * 0.85) - _objEst) max 0;
+    private _maxPriorShare = ((0.5 + _aggr) / 0.95) min 0.85;
+    private _priorCap = ((_ownPower * _maxPriorShare) - _objEst) max 0;
     _objEst = _objEst + (_priorAdd min _priorCap);
 };
 
 private _estEnemy = _enemyPower max _objEst;
 private _ratio = 1;
 if (_estEnemy <= 0) then {
-    if (_hasHostileObj) then {
-        _estEnemy = (_ownPower * 0.75) max 1;
+    if (_hasUnobservedHostile) then {
+        private _fallbackShare = ((0.5 + _aggr) / 0.95) min 0.75;
+        _estEnemy = (_ownPower * _fallbackShare) max 1;
         _ratio = _ownPower / _estEnemy;
     } else {
         _ratio = (_ownPower / 1) min 3;

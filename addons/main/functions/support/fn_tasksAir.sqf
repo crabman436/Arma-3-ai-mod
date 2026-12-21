@@ -133,8 +133,11 @@ private _revealRange = [400, 800] select (_mode isEqualTo "CAP");
         _aaContacts pushBack [_cPos, _aa];
     };
     if ((_cPos distance2D _target) < _revealRange) then {
+        private _maxAge = [120, 45] select (_mode isEqualTo "CAP");
+        if !(_seen isEqualType 0 && { (_now - _seen) <= _maxAge }) then { continue };
         private _airContact = (_x getOrDefault ["airborne", false]) isEqualTo true;
         if (_mode isEqualTo "CAP" && { !_airContact }) then { continue };
+        if (_mode isEqualTo "CAS" && { _airContact }) then { continue };
         private _known = (_x getOrDefault ["known", []]) select { alive _x };
         { [_group, "reveal", [_x, 4]] call AIC_fnc_do; } forEach _known;
         // a known vehicle first, else a known man

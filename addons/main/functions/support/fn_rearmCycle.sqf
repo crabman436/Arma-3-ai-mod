@@ -129,9 +129,18 @@ private _fnc_releasePlane = {
         if (_hasField) then { [_rec] call _fnc_clearTurnaround; };
         continue;
     };
-    private _leader = leader _grp;
+    private _leader = [_grp] call AIC_fnc_groupLeader;
     private _plane = if (!isNull _leader && { alive _leader }) then { objectParent _leader } else { objNull };
     if (isNull _plane || { !(_plane isKindOf "Plane") } || { !alive _plane } || { !alive (driver _plane) }) then {
+        _plane = objNull;
+        {
+            private _pv = objectParent _x;
+            if (alive _x && { !isNull _pv } && { _pv isKindOf "Plane" } && { alive _pv } && { alive (driver _pv) }) exitWith {
+                _plane = _pv;
+            };
+        } forEach (units _grp);
+    };
+    if (isNull _plane) then {
         if (_hasField) then { [_rec] call _fnc_clearTurnaround; };
         continue;
     };
@@ -271,7 +280,7 @@ private _fnc_releasePlane = {
     _rec set ["objective", ""];
     _rec set ["airfield", _id];
     _rec set ["turnaround", [-1, time] select _alreadyDown];
-    _rec set ["lastPos", getPosATL _leader];
+    _rec set ["lastPos", if (!isNull _leader && { alive _leader }) then { getPosATL _leader } else { getPosATL _plane }];
     _rec set ["lastMoveTime", time];
     _changes = _changes + 1;
 

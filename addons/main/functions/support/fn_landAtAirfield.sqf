@@ -52,12 +52,8 @@ if ((getNumber (configOf _veh >> "vtol")) > 0 && { count _rec > 0 }) then {
     private _cfg = configFile >> "CfgWorlds" >> worldName;
     if (_fId > 0) then {
         private _sec = _cfg >> "SecondaryAirports";
-        if (isClass _sec && { (_fId - 1) < count _sec }) then {
-            private _sub = _sec select (_fId - 1);
-            _cfg = if (isClass _sub) then { _sub } else { configNull };
-        } else {
-            _cfg = configNull;
-        };
+        private _subs = if (isClass _sec) then { "true" configClasses _sec } else { [] };
+        _cfg = _subs param [_fId - 1, configNull];
     };
 
     private _spot = [];
