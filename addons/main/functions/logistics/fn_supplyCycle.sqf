@@ -10,9 +10,12 @@
  *   smoke, flare and chaff magazines left out) count, per turret the share
  *   of magazines still holding rounds, the first armed turret (the main
  *   gun) weighted twice; ammo is needed when an armed turret has nothing
- *   left or the weighted share is below AIC_SUPPLY_AMMO_LOW. Ground vehicles and landed helicopters
- *   count, static weapons and player vehicles do not. Crews that bailed out
- *   of an immobile vehicle still count through their assigned vehicle.
+ *   left or the weighted share is below AIC_SUPPLY_AMMO_LOW, or when mounted
+ *   combat pylon magazines (getPylonMagazines filtered by AIC_fnc_isCombatMag,
+ *   checked with 1-based ammoOnPylon) are empty or below AIC_SUPPLY_AMMO_LOW.
+ *   Ground vehicles and landed helicopters count, static weapons and player
+ *   vehicles do not. Crews that bailed out of an immobile vehicle still count
+ *   through their assigned vehicle.
  *   A truck is free with task IDLE or DEFEND, crewed by a transport-only
  *   group, able to move, with fuel, and not at a threatened home. Each cycle up to
  *   AIC_SUPPLY_JOBS_PER_CYCLE free trucks go to the nearest vehicle they can
@@ -103,6 +106,7 @@ private _fnc_needs = {
     if ((fuel _v) < 0.25) then {_needs pushBack "fuel";};
     // live per-vehicle turrets with real weapons (I05: reflects loadout/pylon changes)
     private _armedTurrets = [_v, false, true] call AIC_fnc_vehicleWeapons;
+    private _magCfg = configFile >> "CfgMagazines";
     if (_armedTurrets isNotEqualTo []) then {
         private _armedPaths = _armedTurrets apply {_x select 0};
         private _mags = (magazinesAllTurrets _v) select {
@@ -112,7 +116,6 @@ private _fnc_needs = {
         };
         private _vType = typeOf _v;
         private _vCfg = configOf _v;
-        private _magCfg = configFile >> "CfgMagazines";
         // exclude default pylon attachments from config turret defaults so a
         // stripped pylon never keeps requesting ammo that rearmVehicle won't respawn
         private _pylonsCfg = _vCfg >> "Components" >> "TransportPylonsComponent" >> "Pylons";
@@ -192,6 +195,25 @@ private _fnc_needs = {
             if (_empty) exitWith {};
         } forEach _armedTurrets;
         if (_empty || {_weights > 0 && {(_sum / _weights) < AIC_SUPPLY_AMMO_LOW}}) then {_needs pushBack "ammo";};
+    };
+    if !("ammo" in _needs) then {
+        private _rawPylons = getPylonMagazines _v;
+        if (_rawPylons isNotEqualTo []) then {
+            private _pRounds = 0;
+            private _pCapSum = 0;
+            {
+                if (_x isNotEqualTo "" && { [_x] call AIC_fnc_isCombatMag }) then {
+                    private _cur = _v ammoOnPylon (_forEachIndex + 1);
+                    if (_cur isEqualType 0 && { _cur >= 0 }) then {
+                        _pRounds = _pRounds + _cur;
+                        _pCapSum = _pCapSum + ((getNumber (_magCfg >> _x >> "count")) max 1);
+                    };
+                };
+            } forEach _rawPylons;
+            if (_pCapSum > 0 && { _pRounds <= 0 || { (_pRounds / _pCapSum) < AIC_SUPPLY_AMMO_LOW } }) then {
+                _needs pushBack "ammo";
+            };
+        };
     };
     _needs
 };

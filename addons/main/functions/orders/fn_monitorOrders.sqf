@@ -336,7 +336,7 @@ private _qrfHome = [];
     };
 
     private _wps = waypoints _group;
-    private _wpDone = (count _wps == 0) || {(currentWaypoint _group) >= count _wps};
+    private _wpDone = (_wps isEqualTo []) || {(currentWaypoint _group) >= count _wps};
     private _age = time - _taskTime;
 
     // arrival radius from the objective (if any)

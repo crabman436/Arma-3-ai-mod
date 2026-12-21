@@ -84,7 +84,7 @@ private _sbf = _attacking select {
         && {
             // on its spot: at the HOLD waypoint (the last one), not still on the way
             private _wps = waypoints _g;
-            _wps isEqualTo [] || {((leader _g) distance2D (waypointPosition (_wps select ((count _wps) - 1)))) < 60}
+            _wps isEqualTo [] || {((leader _g) distance2D (waypointPosition (_wps select -1))) < 60}
         }
     }
 };

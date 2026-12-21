@@ -415,3 +415,30 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
 - **Status transitions:** None promoted to `FIXED`/`VERIFIED` (local unpushed commit only). `I01`, `I03`, `I05` remain `IN_REVIEW`; `I02` remains `OPEN` (6 helpers extracted across the two 2026-12-19 checkpoints after `AIC_fnc_setIdle`); `I04` baseline remains `FIXED` (PR #9 `fe1a638`); `R01` remains `NEEDS_REPRO`.
 - **Concrete next step:** Push `swarm/improve-and-fix-bugs` when authorized, open a PR to `claude/arma3-ai-coordination-qilgd4`, confirm CI (`sqf-and-hemtt.yml`, `build-extension.yml`), and run `./tests/run-arma-tests.sh` on an Arma 3 host (plus `t_f03_f04_surplus`, `t_f09_cas_rearm`, `t_jev`, `t_setidle`, `HC=1`, and `aic_stress.Altis`) before promoting records with RPT evidence. Remaining `I02` work covers larger `allocateForces`/`transportCycle` phase-handler extractions.
 
+### 2026-12-20 — Antigravity / PR #17 review, CI fix & merge (swarm/improve-and-fix-bugs)
+
+- **Authorized scope:** Fix bugs across PR #17, resolve the Linux CI failure, clean targeted HEMTT warnings/hints, sync `CONTRACT.md`/`docs/REVIEW_TRACKER.md`/`docs/MODEL_HANDOFF.md`, verify locally and on GitHub Actions, review/comment on PR #17, and merge PR #17 into `claude/arma3-ai-coordination-qilgd4`.
+- **Start branch/commit:** `swarm/improve-and-fix-bugs` @ `d9135b1` (PR #17 head; base `claude/arma3-ai-coordination-qilgd4` @ `aae9b50`).
+- **IDs touched and status transitions:** `I01`, `I03`, `I05` remain `IN_REVIEW` (unmerged until PR #17 merges); `I02` remains `OPEN`; `I04` baseline remains `FIXED` (PR #9 `fe1a638`); `R01` remains `NEEDS_REPRO`; `I06` promoted `IN_REVIEW` → `FIXED` (implementation already landed on `claude/arma3-ai-coordination-qilgd4` via merged PR #15 `ac620b6`, 2026-12-17; acceptance remains unchecked pending Arma 3 runtime). All claims released (`—`).
+- **Changes applied on `swarm/improve-and-fix-bugs`:**
+  - **Linux CI fix:** `.github/workflows/build-extension.yml` — added `shell: bash` under `jobs.linux.defaults.run` so `set -euo pipefail` in `Check glibc requirement` runs under `bash` rather than `sh`/`dash` inside `ubuntu:20.04`.
+  - **SQF bug fixes:**
+    - `addons/main/functions/support/fn_supportCycle.sqf` & `addons/main/functions/strategy/fn_allocateForces.sqf`: guarded `_rawContacts isEqualType []` and `_x isEqualType objNull` inside `_known findIf`.
+    - `addons/main/functions/logistics/fn_supplyCycle.sqf`: hoisted `_magCfg`, added combat-pylon ammo check in `_fnc_needs` (`getPylonMagazines` filtered by `AIC_fnc_isCombatMag`, 1-based `ammoOnPylon` guarded with `_cur isEqualType 0 && { _cur >= 0 }`), and updated header.
+    - `addons/main/functions/jev/fn_jevState.sqf`: aligned `cas_ready` with `fn_supportCycle.sqf` (`AIC_fnc_flyingWeather` for plane/heli, strength `> retreatThreshold`, `_veh isKindOf "Plane"` guard) and updated header.
+  - **Targeted HEMTT warning/hint cleanup (0 changes to `L-S05`/`L-S19`):**
+    - `L-C14`: removed unused `Default`, `CheckboxNumber`, `Units`, and `AnyBrain` forward declarations in `addons/main/CfgVehicles.hpp`.
+    - `L-S07`: replaced `[0, 1]`/`[1, 0] select` with `parseNumber` in `fn_allocateForces.sqf` (L311, L1039, L1042; unflagged L1041 left untouched), `fn_assaultCycle.sqf` (L286), `fn_ropeOrigins.sqf` (L98), and `fn_drainOrders.sqf` (L134, predicate inverted to `isNotEqualTo "INF"`).
+    - `L-S04`: fixed `daytime` → `dayTime` in `fn_jevState.sqf` and `fn_timeToNight.sqf`.
+    - `L-S25`: replaced `count > 0` / `count == 0` with `isNotEqualTo []` / `isEqualTo []` in `fn_createCommander.sqf` and `fn_monitorOrders.sqf`.
+    - `L-S27`: replaced `select (count _x - 1)` with `select -1` in `fn_orderRecon.sqf` and `fn_suppressFor.sqf`.
+  - **Docs synced:** `CONTRACT.md` (`AIC_fnc_supplyCycle`, `AIC_fnc_jevState`), `docs/REVIEW_TRACKER.md` (`I01`, `I03`, `I05`, `I06`, `R01`), and `docs/MODEL_HANDOFF.md`.
+- **Tests run locally (Linux VM, Ubuntu 24.04):**
+  - `ruby -ryaml -e 'YAML.load_file(".github/workflows/build-extension.yml"); puts "YAML OK"'` → `YAML OK` (exit 0)
+  - `PYTHONDONTWRITEBYTECODE=1 python3 tests/lint-sqf.py` → exit 0 (`OK: 198 SQF files, CfgFunctions 1:1 (155 functions), 67 cmdTable commands (6 unary), 71 settings, 6 CfgRemoteExec entries, module/macro/CONTRACT/version/clock checks, mission wiring, and bash -n passed.`; 7 advisory `tests/missions/` `findEmptyPosition` warnings)
+  - `bash -n tests/run-arma-tests.sh` → exit 0
+  - `cargo test --locked --manifest-path extension/aic_jev/Cargo.toml` → exit 0 (`47 passed; 0 failed; 0 ignored`; `tests/live_api.rs`: `1 ignored`)
+  - `cargo clippy --locked --manifest-path extension/aic_jev/Cargo.toml --all-targets -- -D warnings` → exit 0
+- **Untouched artifacts & unavailable tools:** `extension/aic_jev/dist/` untouched. `hemtt` locally (runs in GitHub Actions), `arma3server` / `arma3server_x64.exe`, and `shellcheck` are unavailable in this Linux VM; `tests/live_api.rs` (`#[ignore]`) requires `TYPESAFE_API_KEY` + network.
+- **Concrete next step:** Commit and push to `origin swarm/improve-and-fix-bugs`, verify all 4 GitHub Actions jobs (`SQF lint & runner syntax`, `HEMTT check & build`, `Windows (aic_jev_x64.dll)`, `Linux (aic_jev_x64.so)`) pass including `GLIBC <= 2.31` and 0 targeted HEMTT diagnostics, post review comment on PR #17, and merge PR #17 via `gh pr merge 17 --merge`. Live Arma 3 dedicated-server mission runs remain pending afterward.
+

@@ -179,7 +179,8 @@ private _fnc_freshness = {
 // when _maxErr >= 0, that same contact must also have "err" (default 0) <= _maxErr
 private _fnc_hasGroundTarget = {
     params ["_cluster", ["_maxErr", -1, [0]]];
-    private _contacts = (_cluster getOrDefault ["contacts", []]) select { _x isEqualType createHashMap };
+    private _rawContacts = _cluster getOrDefault ["contacts", []];
+    private _contacts = if (_rawContacts isEqualType []) then { _rawContacts select { _x isEqualType createHashMap } } else { [] };
     if (_contacts isEqualTo []) exitWith { true };
     (_contacts findIf {
         private _isAir = (_x getOrDefault ["type", ""]) in ["HELI", "PLANE"];
@@ -187,7 +188,7 @@ private _fnc_hasGroundTarget = {
         if (_isAir) then {
             private _known = _x getOrDefault ["known", []];
             if (_known isEqualType []) then {
-                _groundedAir = (_known findIf { alive _x && { _x isKindOf "Air" } && { isTouchingGround _x } }) >= 0;
+                _groundedAir = (_known findIf { _x isEqualType objNull && { alive _x } && { _x isKindOf "Air" } && { isTouchingGround _x } }) >= 0;
             };
         };
         private _seen = _x getOrDefault ["lastSeen", -1e6];

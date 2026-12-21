@@ -283,7 +283,7 @@ private _fnc_assignRoles = {
         {
             private _i = _forEachIndex;
             private _g = _x get "group";
-            _rank pushBack [[0, 1] select ((hashValue _g) in _inside), -([_g] call _fnc_mgCount), {alive _x} count (units _g), _i];
+            _rank pushBack [parseNumber ((hashValue _g) in _inside), -([_g] call _fnc_mgCount), {alive _x} count (units _g), _i];
         } forEach _inf;
         _rank sort true;
         private _sbf = _rest deleteAt ((_rank select 0) select 3);

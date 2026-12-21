@@ -308,7 +308,7 @@ if (_manageGarrisons) then {
                 str _gTask,
                 _pw,
                 str (_r getOrDefault ["objective", ""]),
-                [0, 1] select ((_r getOrDefault ["transportOnly", false]) isEqualTo true),
+                parseNumber ((_r getOrDefault ["transportOnly", false]) isEqualTo true),
                 str (_r getOrDefault ["role", ""]),
                 _fTask,
                 _fObj,
@@ -1036,10 +1036,10 @@ private _fnc_reconScout = {
                 private _isRemote = !local _sGrp || { (_sGrp getVariable ["AIC_hc", []]) isNotEqualTo [] };
                 _order pushBack [
                     // close scouts first: a far one on foot takes too long
-                    ([0, 1] select (_d > AIC_RECON_SCOUT_RANGE)),
+                    (parseNumber (_d > AIC_RECON_SCOUT_RANGE)),
                     // prefer server-local scouts so gatherIntel keeps recon-objective priority
                     ([0, 1] select _isRemote),
-                    ([0, 1] select (_type == "INF")),
+                    (parseNumber (_type == "INF")),
                     _info get "rawPower",
                     _d,
                     _forEachIndex
@@ -1190,7 +1190,8 @@ if (_stance == "DEFENSIVE") then {
         if (_cpow > 0.35 * _ownPower) then {continue};
         // never send ground squads to counter-attack an air-only flyover or a
         // stale/low-confidence rumor (missing optional fields stay eligible)
-        private _contacts = (_cl getOrDefault ["contacts", []]) select {_x isEqualType createHashMap};
+        private _rawContacts = _cl getOrDefault ["contacts", []];
+        private _contacts = if (_rawContacts isEqualType []) then {_rawContacts select {_x isEqualType createHashMap}} else {[]};
         if (_contacts isNotEqualTo [] && {
             (_contacts findIf {
                 private _isAir = (_x getOrDefault ["type", ""]) in ["HELI", "PLANE"];
@@ -1198,7 +1199,7 @@ if (_stance == "DEFENSIVE") then {
                 if (_isAir) then {
                     private _known = _x getOrDefault ["known", []];
                     if (_known isEqualType []) then {
-                        _groundedAir = (_known findIf {alive _x && {_x isKindOf "Air"} && {isTouchingGround _x}}) >= 0;
+                        _groundedAir = (_known findIf {_x isEqualType objNull && {alive _x} && {_x isKindOf "Air"} && {isTouchingGround _x}}) >= 0;
                     };
                 };
                 private _seen = _x getOrDefault ["lastSeen", _now];

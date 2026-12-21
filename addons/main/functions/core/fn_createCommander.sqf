@@ -148,7 +148,7 @@ _commanders set [_side, _cmd];
 // --- HQ: average leader position of commanded groups (refined below)
 private _groups = (_cmd getOrDefault ["groups", []]) select { !isNull _x && { !isNull leader _x } };
 private _hq = [];
-if (count _groups > 0) then {
+if (_groups isNotEqualTo []) then {
     private _sum = [0, 0, 0];
     { _sum = _sum vectorAdd (getPosATL leader _x); } forEach _groups;
     _hq = _sum vectorMultiply (1 / count _groups);

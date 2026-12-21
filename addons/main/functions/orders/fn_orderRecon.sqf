@@ -165,7 +165,7 @@ if ((_lPos distance2D _target) > _clear) then {
 private _wps = _detour apply {[_x, "MOVE", "AWARE", "NORMAL", 60] call _fnc_wp};
 
 // the last stretch is crept up on, the way there is not
-private _from = if (_detour isEqualTo []) then {_lPos} else {_detour select (count _detour - 1)};
+private _from = if (_detour isEqualTo []) then {_lPos} else {_detour select -1};
 if ((_from distance2D _spot) > 800) then {
     private _short = _spot getPos [400, _spot getDir _from];
     if (!surfaceIsWater _short) then {

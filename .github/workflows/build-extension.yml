@@ -68,6 +68,7 @@ jobs:
       DEBIAN_FRONTEND: noninteractive
     defaults:
       run:
+        shell: bash
         working-directory: extension/aic_jev
     steps:
       - name: Install build tools

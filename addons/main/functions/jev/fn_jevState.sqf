@@ -59,9 +59,12 @@
             Jev pull or hysteresis)
           "arty_ready": bool, true when "useArtillery" is on and an active
             ARTY group has a non-busy gun with HE ammo
-          "cas_ready": bool, true when "useAir" is on and an active non-RTB
-            PLANE (or gunship HELI when "useTransport" keeps light helis)
-            has fuel >= 25%, can move, is not rearming, and has combat ammo
+          "cas_ready": bool, true when "useAir" is on, flying weather allows
+            fixed-wing (and helicopter when checking a heli via
+            AIC_fnc_flyingWeather), and an active non-RTB PLANE (or gunship
+            HELI when "useTransport" keeps light helis) has strength >
+            "retreatThreshold", fuel >= 25%, can move, is not rearming, and
+            has combat ammo
           "opp_trend": "growing" / "shrinking" / "steady" / "unknown",
             comparing current known enemy power against the prior snapshot
             stored under "lastEnemyPow_<side>" in AIC_ns "jev" (wall-clock
@@ -127,6 +130,9 @@ private _transit = 0;
 private _useMorale = ([_cmd, "useMorale"] call AIC_fnc_getSetting) isEqualTo true;
 private _useArty = ([_cmd, "useArtillery"] call AIC_fnc_getSetting) isEqualTo true;
 private _useAir = ([_cmd, "useAir"] call AIC_fnc_getSetting) isEqualTo true;
+private _flyWeather = !_useAir || { isNil "AIC_fnc_flyingWeather" } || { [false] call AIC_fnc_flyingWeather };
+private _heliWeather = _flyWeather && { isNil "AIC_fnc_flyingWeather" || { [true] call AIC_fnc_flyingWeather } };
+private _retreatThreshold = [_cmd, "retreatThreshold"] call AIC_fnc_getSetting;
 private _keepTransports = ([_cmd, "useTransport"] call AIC_fnc_getSetting) isEqualTo true;
 private _hasArtyGunsFn = !isNil "AIC_fnc_artyGuns";
 private _hasCombatAmmoFn = !isNil "AIC_fnc_hasCombatAmmo";
@@ -172,16 +178,17 @@ private _shakyN = 0;
     if (!_artyReady && { _useArty } && { _hasArtyGunsFn } && { _type isEqualTo "ARTY" } && { !(_task in ["RETREAT", "TRANSPORT", "TRANSPORTED", "RTB"]) }) then {
         if (([_g, true, "HE"] call AIC_fnc_artyGuns) isNotEqualTo []) then { _artyReady = true; };
     };
-    if (!_casReady && { _useAir } && { _hasCombatAmmoFn } && { _type in ["PLANE", "HELI"] } && { !(_task in ["RETREAT", "TRANSPORT", "TRANSPORTED", "RTB"]) }) then {
+    if (!_casReady && { _useAir } && { _flyWeather } && { _hasCombatAmmoFn } && { _type in ["PLANE", "HELI"] } && { !(_task in ["RETREAT", "TRANSPORT", "TRANSPORTED", "RTB"]) }) then {
         private _airfield = _y getOrDefault ["airfield", -1];
-        if (!(_airfield isEqualType 0) || { _airfield < 0 }) then {
+        if ((!(_airfield isEqualType 0) || { _airfield < 0 }) && { ([_y getOrDefault ["strength", 1], 1] call _fnc_num) > _retreatThreshold }) then {
             private _veh = if (isNull _ldr) then { objNull } else { objectParent _ldr };
             if (
                 !isNull _veh
                 && { alive _veh }
                 && { canMove _veh }
                 && { fuel _veh >= 0.25 }
-                && { _type isEqualTo "PLANE" || { !_keepTransports } || { _hasVehArmFn && { ([_veh] call AIC_fnc_vehicleArmament) >= 2 } } }
+                && { _veh isKindOf "Plane" || { _heliWeather && { _veh isKindOf "Helicopter" } } }
+                && { _veh isKindOf "Plane" || { !_keepTransports } || { _hasVehArmFn && { ([_veh] call AIC_fnc_vehicleArmament) >= 2 } } }
                 && { [_veh] call AIC_fnc_hasCombatAmmo }
             ) then {
                 _casReady = true;
@@ -514,7 +521,7 @@ private _light = sunOrMoon;
 private _prev = _cmd getOrDefault ["adviceLast", createHashMap];
 if !(_prev isEqualType createHashMap) then { _prev = createHashMap; };
 // "HH:MM", zero-padded
-private _dt = daytime;
+private _dt = dayTime;
 private _dtFloor = floor _dt;
 private _hours = _dtFloor mod 24;
 private _minutes = ((floor ((_dt - _dtFloor) * 60)) max 0) min 59;
