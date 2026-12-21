@@ -2,7 +2,7 @@
  * Name: AIC_fnc_determineStance
  * Description:
  *   Decides the commander's overall posture from the balance of power.
- *     ratio = ownPower / max(1, enemyPower)
+ *     ratio = ownPower / max(1, effEnemy)   (AIC_fnc_effectiveEnemyPower)
  *     value = ratio * (0.5 + aggression)
  *     value > 1.5 -> "OFFENSIVE", value < 0.8 -> "DEFENSIVE", else "BALANCED".
  *   A small hysteresis (0.1) is applied when leaving the current stance so
@@ -30,8 +30,6 @@ if (count _cmd == 0) exitWith {"BALANCED"};
 
 private _ownPower = _cmd getOrDefault ["ownPower", 0];
 if !(_ownPower isEqualType 0) then {_ownPower = 0};
-private _enemyPower = _cmd getOrDefault ["enemyPower", 0];
-if !(_enemyPower isEqualType 0) then {_enemyPower = 0};
 
 private _aggression = [_cmd, "aggression"] call AIC_fnc_getSetting;
 _aggression = (_aggression max 0) min 1;

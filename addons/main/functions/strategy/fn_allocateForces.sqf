@@ -259,7 +259,7 @@ _threats = _threats select {
     && {(_x getOrDefault ["pos", []]) isEqualType []}
     && {count (_x getOrDefault ["pos", []]) >= 2}
 };
-private _threatSig = _threats apply {[+(_x get "pos"), _x getOrDefault ["power", 0]]};
+private _threatSig = _threats apply {[+(_x get "pos"), _x getOrDefault ["power", 0], _x getOrDefault ["armorPower", 0]]};
 
 private _retreatThreshold = [_cmd, "retreatThreshold"] call AIC_fnc_getSetting;
 private _reserveRatio = (([_cmd, "reserveRatio"] call AIC_fnc_getSetting) max 0) min 1;
@@ -824,7 +824,7 @@ private _hasReconPool = false;
         ["antiArmor", _antiArmor],
         ["home", _home],
         ["garrisoned", _garrisoned],
-        ["pos", getPosATL (leader _grp)],
+        ["pos", getPosATL ([_grp] call AIC_fnc_groupLeader)],
         ["task", _task],
         ["objective", _recObj],
         ["taskPos", _taskPos],
@@ -989,7 +989,7 @@ private _fnc_reconScout = {
                     // close scouts first: a far one on foot takes too long
                     (parseNumber (_d > AIC_RECON_SCOUT_RANGE)),
                     // prefer server-local scouts so gatherIntel keeps recon-objective priority
-                    ([0, 1] select _isRemote),
+                    (parseNumber _isRemote),
                     (parseNumber (_type == "INF")),
                     _info get "rawPower",
                     _d,

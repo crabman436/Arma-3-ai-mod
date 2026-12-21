@@ -15,7 +15,7 @@ use crate::jev::API_URL;
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// Pause before the single retry.
 pub const RETRY_DELAY: Duration = Duration::from_secs(1);
-/// Maximum pause honoured from a `Retry-After` header on HTTP 429.
+/// Maximum pause honoured from a `Retry-After` header on HTTP 429 or 503.
 pub const MAX_RETRY_AFTER: Duration = Duration::from_secs(10);
 /// How many times a failed request is retried.
 /// Worst-case worker block time is `REQUEST_TIMEOUT (10s) + MAX_RETRY_AFTER (10s)
@@ -28,6 +28,7 @@ pub const MAX_RESPONSE_BYTES: u64 = 512 * 1024;
 
 const HTTP_TOO_MANY_REQUESTS: u16 = 429;
 const HTTP_FIRST_SERVER_ERROR: u16 = 500;
+const HTTP_SERVICE_UNAVAILABLE: u16 = 503;
 
 /// Why a request failed, and whether trying again might help.
 #[derive(Debug)]
@@ -95,7 +96,7 @@ fn post_once_with_agent(
         }
     };
     let status = response.status().as_u16();
-    let retry_after = if status == HTTP_TOO_MANY_REQUESTS {
+    let retry_after = if status == HTTP_TOO_MANY_REQUESTS || status == HTTP_SERVICE_UNAVAILABLE {
         parse_retry_after(
             response
                 .headers()
@@ -476,5 +477,85 @@ mod tests {
         let detail = error_detail(&long);
         assert_eq!(detail.chars().count(), MAX_ERROR_DETAIL_CHARS + 3);
         assert!(detail.ends_with("..."));
+    }
+
+    #[test]
+    fn mock_http_503_honors_retry_after() {
+        let (url, count, handle) = spawn_mock_server(vec![
+            http_response(
+                "503 Service Unavailable",
+                &[("Retry-After", "0")],
+                br#"{"detail":"restarting"}"#,
+            ),
+            http_response("200 OK", &[], br#"{"answers":{}}"#),
+        ]);
+        let start = Instant::now();
+        let body = post_with_retry_with_agent(&test_http_agent(), &url, "test-key", "{}").unwrap();
+        let elapsed = start.elapsed();
+        handle.join().unwrap();
+        assert_eq!(body, r#"{"answers":{}}"#);
+        assert_eq!(count.load(Ordering::SeqCst), 2);
+        assert!(
+            elapsed < Duration::from_millis(900),
+            "expected Retry-After: 0 on 503 to bypass 1 s default delay, took {elapsed:?}"
+        );
+    }
+
+    #[test]
+    fn mock_http_200_mid_body_eof_retries() {
+        let truncated = b"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 100\r\n\r\n{\"ans".to_vec();
+        let (url, count, handle) = spawn_mock_server(vec![
+            truncated,
+            http_response("200 OK", &[], br#"{"answers":{}}"#),
+        ]);
+        let body = post_with_retry_with_agent(&test_http_agent(), &url, "test-key", "{}").unwrap();
+        handle.join().unwrap();
+        assert_eq!(body, r#"{"answers":{}}"#);
+        assert_eq!(count.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn mock_http_401_unreadable_body_does_not_retry() {
+        let truncated_401 = b"HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 50\r\n\r\n{\"de".to_vec();
+        let (url, count, handle) = spawn_mock_server(vec![truncated_401]);
+        let err = post_with_retry_with_agent(&test_http_agent(), &url, "bad-key", "{}").unwrap_err();
+        handle.join().unwrap();
+        assert!(err.starts_with("HTTP 401: unreadable body:"), "unexpected: {err}");
+        assert_eq!(count.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn mock_http_sends_authorization_header_and_redacts_key_in_errors() {
+        let secret = "super-secret-api-key-xyz";
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+        let addr = listener.local_addr().expect("local addr");
+        let handle = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept");
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+            let mut buf = [0u8; 4096];
+            let n = stream.read(&mut buf).expect("read request");
+            let req = String::from_utf8_lossy(&buf[..n]).to_string();
+            let resp = http_response(
+                "401 Unauthorized",
+                &[],
+                br#"{"detail":"invalid credentials"}"#,
+            );
+            let _ = stream.write_all(&resp);
+            let _ = stream.flush();
+            req
+        });
+        let url = format!("http://{addr}/v1/systemone");
+        let err = post_with_retry_with_agent(&test_http_agent(), &url, secret, "{}").unwrap_err();
+        let req = handle.join().unwrap();
+        assert!(
+            req.lines()
+                .any(|line| line.eq_ignore_ascii_case(&format!("Authorization: Bearer {secret}"))),
+            "missing Bearer Authorization header in request:\n{req}"
+        );
+        assert!(
+            !err.contains(secret),
+            "API key must not appear in error message: {err}"
+        );
+        assert_eq!(err, "HTTP 401: invalid credentials");
     }
 }

@@ -456,4 +456,87 @@ mod tests {
         drop(g3);
         assert_eq!(counter.load(Ordering::Acquire), 0);
     }
+
+    #[test]
+    fn json_validator_depth_surrogate_and_number_boundaries() {
+        let exact_depth = format!(
+            "{}1{}",
+            "{\"a\":".repeat(MAX_JSON_DEPTH),
+            "}".repeat(MAX_JSON_DEPTH)
+        );
+        assert!(is_valid_json_object(&exact_depth));
+        let over_depth = format!(
+            "{}1{}",
+            "{\"a\":".repeat(MAX_JSON_DEPTH + 1),
+            "}".repeat(MAX_JSON_DEPTH + 1)
+        );
+        assert!(!is_valid_json_object(&over_depth));
+
+        for valid in [
+            "{\"s\":\"\\uD83D\\uDE00\"}",
+            "{\"n\":0,\"neg\":-0,\"frac\":0.25,\"exp\":1e-0,\"exp2\":2E+10}",
+            "{\"esc\":\"\\\"\\\\\\/\\b\\f\\n\\r\\t\"}",
+        ] {
+            assert!(is_valid_json_object(valid), "expected valid JSON: {valid}");
+        }
+        for invalid in [
+            "{\"s\":\"\\uD800x\"}",
+            "{\"s\":\"\\uD800\\u0041\"}",
+            "{\"s\":\"\\uDC00\\uD800\"}",
+            "{\"s\":\"line\nbreak\"}",
+            "{\"s\":\"tab\there\"}",
+            "{\"n\":-}",
+            "{\"n\":1.}",
+            "{\"n\":1e}",
+            "{\"n\":1e+}",
+            "{\"n\":+1}",
+        ] {
+            assert!(!is_valid_json_object(invalid), "expected invalid JSON: {invalid}");
+        }
+    }
+
+    struct RuntimeKeyReset;
+    impl Drop for RuntimeKeyReset {
+        fn drop(&mut self) {
+            key::set_runtime_key("");
+        }
+    }
+
+    #[test]
+    fn ask_returns_nokey_when_no_key_configured() {
+        let _lock = key::test_key_lock();
+        let _reset = RuntimeKeyReset;
+        key::set_runtime_key("");
+        if key::resolve_key().is_some() {
+            return;
+        }
+        let extension = init().testing();
+        let (output, code) = extension.call(
+            "ask",
+            Some(vec![quoted("1"), quoted("jev-latest"), quoted("{}")]),
+        );
+        assert_eq!(code, 0);
+        assert_eq!(output, ERROR_NO_KEY);
+    }
+
+    #[test]
+    fn ask_returns_busy_when_worker_slots_exhausted() {
+        let _lock = key::test_key_lock();
+        let _reset = RuntimeKeyReset;
+        key::set_runtime_key("test-busy-key");
+        let mut guards = Vec::with_capacity(MAX_CONCURRENT_WORKERS);
+        for _ in 0..MAX_CONCURRENT_WORKERS {
+            let guard = acquire_worker_slot(&ACTIVE_WORKERS, MAX_CONCURRENT_WORKERS)
+                .expect("acquire worker slot");
+            guards.push(guard);
+        }
+        let extension = init().testing();
+        let (output, code) = extension.call(
+            "ask",
+            Some(vec![quoted("1"), quoted("jev-latest"), quoted("{}")]),
+        );
+        assert_eq!(code, 0);
+        assert_eq!(output, ERROR_BUSY);
+        drop(guards);
+    }
 }

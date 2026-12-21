@@ -28,6 +28,12 @@
  *   objective's "estPower" (AIC_fnc_updateObjectives).
  *   Jev advice (commander "advice" "main_effort", AIC_fnc_jevAdvisor): the
  *   objective the staff officer names scores x(1 + jevWeight x confidence).
+ *   Tactical urgency: threatened own objectives gain +6 on >= 2 nearby
+ *   threat clusters and +4 when isolated > 2.5 km; hostile objectives
+ *   within 2 km of HQ/own bases gain up to +12 corridor urgency; recently
+ *   lost own objectives (<= 300 s) gain a decaying +8 counter-attack
+ *   bonus; hostile/unknown objectives within 2 km of >= 2 own objectives
+ *   gain +4 salient convergence.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -90,15 +96,23 @@ if (_mainRec isEqualType createHashMap && {count _mainRec > 0}) then {
     _mainBonus = 1 + _weight * ((_conf max 0) min 1);
 };
 
-private _threatSig = _threats apply { [+(_x get "pos"), _x getOrDefault ["power", 0]] };
+private _now = time;
+private _threatSig = _threats apply { [+(_x get "pos"), _x getOrDefault ["power", 0], _x getOrDefault ["armorPower", 0]] };
 private _threatCache = createHashMap;
-private _ownPositions = [];
+private _ownObjPositions = [];
+private _ownBasePositions = [_hq];
 {
     if (_x isEqualType createHashMap && { (_x getOrDefault ["owner", sideUnknown]) isEqualTo _side }) then {
         private _op = _x getOrDefault ["pos", []];
-        if (_op isEqualType [] && { count _op >= 2 }) then { _ownPositions pushBack _op; };
+        if (_op isEqualType [] && { count _op >= 2 }) then {
+            _ownObjPositions pushBack _op;
+            if ((_x getOrDefault ["isBase", false]) isEqualTo true) then {
+                _ownBasePositions pushBack _op;
+            };
+        };
     };
 } forEach _objectives;
+private _ownPositions = +_ownObjPositions;
 _ownPositions pushBack _hq;
 
 {
@@ -115,18 +129,23 @@ _ownPositions pushBack _hq;
 
             // threat near the objective
             private _threatPower = 0;
+            private _armorPower = 0;
+            private _nearClusters = 0;
             if (_threats isNotEqualTo []) then {
                 private _range = _radius + AIC_OBJ_THREAT_RANGE;
                 {
                     if (((_x get "pos") distance2D _pos) <= _range) then {
                         private _p = _x getOrDefault ["power", 0];
                         if (_p isEqualType 0) then {_threatPower = _threatPower + _p};
+                        private _ap = _x getOrDefault ["armorPower", 0];
+                        if (_ap isEqualType 0) then {_armorPower = _armorPower + _ap};
+                        _nearClusters = _nearClusters + 1;
                     };
                 } forEach _threats;
             };
             private _oid = _obj getOrDefault ["id", ""];
             if (_oid isEqualType "" && {_oid isNotEqualTo ""}) then {
-                _threatCache set [_oid, [[_pos select 0, _pos select 1], _radius, _threatPower]];
+                _threatCache set [_oid, [[_pos select 0, _pos select 1], _radius, _threatPower, _armorPower]];
             };
             private _isOwn = _owner isEqualTo _side;
             private _isUnknown = _owner isEqualTo sideUnknown;
@@ -154,19 +173,44 @@ _ownPositions pushBack _hq;
             private _score = switch (true) do {
                 case (_isOwn || _contestedOwn): {
                     if (_threatPower > 0) then {
+                        private _tac = 0;
+                        // multi-axis threat / encirclement urgency
+                        if (_nearClusters >= 2) then { _tac = _tac + 6; };
+                        // isolated forward stronghold urgency
+                        private _nearestFriend = 1e12;
+                        {
+                            private _fd = _pos distance2D _x;
+                            if (_fd > 1 && { _fd < _nearestFriend }) then { _nearestFriend = _fd; };
+                        } forEach _ownPositions;
+                        if (_nearestFriend < 1e11 && { _nearestFriend > 2500 }) then { _tac = _tac + 4; };
                         _base * 0.8 + 10 + ((_rel * 20) min 20) - _distPenalty * 0.5
                             + ([0, 15] select ((_obj getOrDefault ["isBase", false]) isEqualTo true))
+                            + _tac
                     } else {
                         _base * 0.2 - _distPenalty * 0.5
                     };
                 };
                 case (_isHostile): {
+                    private _corridor = 0;
+                    private _baseDist = 1e12;
+                    { _baseDist = _baseDist min (_pos distance2D _x); } forEach _ownBasePositions;
+                    if (_baseDist < 2000) then { _corridor = (1 - (_baseDist / 2000)) * 12; };
+                    private _counterWin = 0;
+                    if ((_obj getOrDefault ["prevOwner", sideUnknown]) isEqualTo _side) then {
+                        private _lostAt = _obj getOrDefault ["ownerTime", -1e6];
+                        if (_lostAt isEqualType 0 && { (_now - _lostAt) >= 0 } && { (_now - _lostAt) <= 300 }) then {
+                            _counterWin = 8 * (1 - ((_now - _lostAt) / 300));
+                        };
+                    };
+                    private _salient = if (({ (_pos distance2D _x) <= 2000 } count _ownObjPositions) >= 2) then { 4 } else { 0 };
                     _base + 8 - _distPenalty - (((_rel * 25) min 30) * (1.2 - _aggression))
                     // an own base the enemy took is retaken first
                     + ([0, AIC_LOST_BASE_BONUS] select ((_obj getOrDefault ["source", ""]) isEqualTo "BASE"))
+                    + _corridor + _counterWin + _salient
                 };
                 case (_isUnknown): {
-                    _base + 5 - _distPenalty - (((_rel * 25) min 30) * (1.2 - _aggression))
+                    private _salient = if (({ (_pos distance2D _x) <= 2000 } count _ownObjPositions) >= 2) then { 4 } else { 0 };
+                    _base + 5 - _distPenalty - (((_rel * 25) min 30) * (1.2 - _aggression)) + _salient
                 };
                 default {
                     // held by a friendly third side
@@ -184,6 +228,6 @@ _ownPositions pushBack _hq;
     };
 } forEach _objectives;
 
-_cmd set ["objThreats", [time, _threatSig, _threatCache]];
+_cmd set ["objThreats", [_now, _threatSig, _threatCache]];
 
 _objectives

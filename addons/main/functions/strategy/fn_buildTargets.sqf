@@ -130,17 +130,14 @@ if (_hqThreat > 0 && { _hqOwned }) then {
     private _cachedT = _otMap getOrDefault [_id, []];
     private _threat = 0;
     private _armor = 0;
-    if (_threats isNotEqualTo []) then {
-        ([_opos, _tRange] call _fnc_threatAndArmorAt) params ["_tSum", "_aSum"];
-        _armor = _aSum;
-        _threat = if (count _cachedT == 3 && { (_cachedT select 0) isEqualTo [_opos select 0, _opos select 1] } && { (_cachedT select 1) == _radius }) then {
-            _cachedT select 2
-        } else {
-            _tSum
-        };
+    if (count _cachedT >= 4 && { (_cachedT select 0) isEqualTo [_opos select 0, _opos select 1] } && { (_cachedT select 1) == _radius }) then {
+        _threat = _cachedT select 2;
+        _armor = _cachedT select 3;
     } else {
-        if (count _cachedT == 3 && { (_cachedT select 0) isEqualTo [_opos select 0, _opos select 1] } && { (_cachedT select 1) == _radius }) then {
-            _threat = _cachedT select 2;
+        if (_threats isNotEqualTo []) then {
+            ([_opos, _tRange] call _fnc_threatAndArmorAt) params ["_tSum", "_aSum"];
+            _threat = _tSum;
+            _armor = _aSum;
         };
     };
     _threatAtObj set [_id, _threat];
@@ -215,16 +212,19 @@ if (_stance == "DEFENSIVE") then {
     {
         private _cl = _x;
         private _cpos = _cl get "pos";
+        if (surfaceIsWater _cpos) then { continue };
         private _cpow = _cl getOrDefault ["power", 0];
         if (!(_cpow isEqualType 0) || { _cpow <= 0 }) then { continue };
         if (_cpow > 0.35 * _ownPower) then { continue };
-        // never send ground squads to counter-attack an air-only flyover or a
-        // stale/low-confidence rumor (missing optional fields stay eligible)
+        // never send ground squads to counter-attack an air-only flyover, a
+        // naval contact, or a stale/low-confidence rumor (missing optional fields stay eligible)
         private _rawContacts = _cl getOrDefault ["contacts", []];
         private _contacts = if (_rawContacts isEqualType []) then { _rawContacts select { _x isEqualType createHashMap } } else { [] };
         if (_contacts isNotEqualTo [] && {
             (_contacts findIf {
-                private _isAir = (_x getOrDefault ["type", ""]) in ["HELI", "PLANE"];
+                private _cType = _x getOrDefault ["type", ""];
+                private _isAir = _cType in ["HELI", "PLANE"];
+                private _isNaval = _cType isEqualTo "NAVAL";
                 private _groundedAir = false;
                 if (_isAir) then {
                     private _known = _x getOrDefault ["known", []];
@@ -236,7 +236,7 @@ if (_stance == "DEFENSIVE") then {
                 private _fresh = _seen isEqualType 0 && { (_now - _seen) <= AIC_EST_FRESH };
                 private _err = _x getOrDefault ["err", 0];
                 private _accurate = _err isEqualType 0 && { _err <= 500 };
-                (!_isAir || { _groundedAir }) && { _fresh } && { _accurate }
+                !_isNaval && { !_isAir || { _groundedAir } } && { _fresh } && { _accurate }
             }) < 0
         }) then { continue };
 

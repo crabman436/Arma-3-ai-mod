@@ -65,10 +65,14 @@ pub fn payload_from_response(body: &str) -> Result<String, String> {
 /// `"noul"` probability, `"choice"` string, or `"score"` number is missing,
 /// wrong-typed, or non-finite.
 fn answer_entry(qid: &str, answer: &Value) -> Option<String> {
-    let kind = answer.get("type").and_then(Value::as_str).unwrap_or("");
+    let object = answer.as_object()?;
+    let kind = object
+        .get("type")
+        .and_then(Value::as_str)
+        .filter(|text| !text.is_empty())?;
     let (value, confidence, probabilities) = match kind {
         "noul" => {
-            let raw = answer
+            let raw = object
                 .get("noul")
                 .and_then(Value::as_f64)
                 .filter(|probability| probability.is_finite())?;
@@ -83,22 +87,22 @@ fn answer_entry(qid: &str, answer: &Value) -> Option<String> {
             )
         }
         "choice" => {
-            let choice = answer.get("choice").and_then(Value::as_str)?;
+            let choice = object.get("choice").and_then(Value::as_str)?;
             (
                 escape_string(choice),
-                number_or_zero(answer.get("confidence")).clamp(0.0, 1.0),
-                probabilities_of(answer.get("probabilities")),
+                number_or_zero(object.get("confidence")).clamp(0.0, 1.0),
+                probabilities_of(object.get("probabilities")),
             )
         }
         "score" => {
-            let score = answer
+            let score = object
                 .get("score")
                 .and_then(Value::as_f64)
-                .filter(|number| number.is_finite())?;
+                .filter(|number| number.is_finite() && number.abs() <= f32::MAX as f64)?;
             (
                 format_number(score),
-                number_or_zero(answer.get("confidence")).clamp(0.0, 1.0),
-                probabilities_of(answer.get("probabilities")),
+                number_or_zero(object.get("confidence")).clamp(0.0, 1.0),
+                probabilities_of(object.get("probabilities")),
             )
         }
         _ => (escape_string(""), 0.0, Vec::new()),
@@ -396,6 +400,35 @@ mod tests {
         assert_eq!(
             keys,
             vec!["0", "0.0001", "0.0002", "1e20", "-inf", "NaN", "alpha", "inf"]
+        );
+    }
+
+    #[test]
+    fn non_object_or_typeless_answers_are_dropped() {
+        let body = r#"{"answers":{
+            "is_null": null,
+            "is_num": 42,
+            "is_arr": [1, 2],
+            "no_type": {"noul": 0.9},
+            "empty_type": {"type": "", "noul": 0.9},
+            "future": {"type": "future", "x": 1}
+        }}"#;
+        assert_eq!(
+            payload_from_response(body).unwrap(),
+            "[[\"future\",\"future\",\"\",0,[]]]"
+        );
+    }
+
+    #[test]
+    fn score_exceeding_f32_max_is_dropped() {
+        let body = r#"{"answers":{
+            "huge": {"type": "score", "score": 1e308, "confidence": 0.8},
+            "neg_huge": {"type": "score", "score": -1e308, "confidence": 0.8},
+            "ok": {"type": "score", "score": 2.5, "confidence": 0.7}
+        }}"#;
+        assert_eq!(
+            payload_from_response(body).unwrap(),
+            "[[\"ok\",\"score\",2.5,0.7,[]]]"
         );
     }
 }

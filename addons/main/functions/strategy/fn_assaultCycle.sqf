@@ -264,7 +264,7 @@ private _fnc_assignRoles = {
     // groups already inside the objective: never sent back out as reserve,
     // and no reason to commit the reserve (assault "insideAtGo")
     private _pos = _assault get "pos";
-    private _inside = (_list select {((leader (_x get "group")) distance2D _pos) < _radius}) apply {hashValue (_x get "group")};
+    private _inside = (_list select { private _gl = [_x get "group"] call AIC_fnc_groupLeader; !isNull _gl && { (_gl distance2D _pos) < _radius } }) apply {hashValue (_x get "group")};
     _assault set ["insideAtGo", _inside];
     private _roles = createHashMap;
     {
@@ -294,7 +294,8 @@ private _fnc_assignRoles = {
     private _order = [];
     private _nInside = 0;
     {
-        private _lpos = getPosATL (leader (_x get "group"));
+        private _gl = [_x get "group"] call AIC_fnc_groupLeader;
+        private _lpos = if (isNull _gl) then { _pos } else { getPosATL _gl };
         private _sp = _x getOrDefault ["stagePos", []];
         private _inPlace = (_x getOrDefault ["staged", false]) isEqualTo true && {count _sp >= 2} && {(_lpos distance2D _sp) < 120};
         private _in = (hashValue (_x get "group")) in _inside;
@@ -398,7 +399,8 @@ private _fnc_regroupDest = {
     };
     if (count _dest == 0) then {
         private _grp = _rec getOrDefault ["group", grpNull];
-        private _from = if (isNull _grp) then {_cmd getOrDefault ["hq", [0, 0, 0]]} else {getPosATL (leader _grp)};
+        private _gLdr = if (isNull _grp) then { objNull } else { [_grp] call AIC_fnc_groupLeader };
+        private _from = if (isNull _gLdr) then {_cmd getOrDefault ["hq", [0, 0, 0]]} else {getPosATL _gLdr};
         _dest = [_cmd, [_cmd, _from] call AIC_fnc_nearestBase] call AIC_fnc_getObjective;
     };
     if (count _dest == 0) exitWith {[_cmd getOrDefault ["hq", [0, 0, 0]], ""]};
@@ -642,10 +644,11 @@ private _started = 0;
             _power = _power + _p;
             if (_mIsInf) then { _infTotal = _infTotal + _p; };
             private _stagePos = _x getOrDefault ["stagePos", []];
-            private _lpos = getPosATL (leader (_x get "group"));
+            private _gl = [_x get "group"] call AIC_fnc_groupLeader;
+            private _lpos = if (isNull _gl) then { [1e9, 1e9, 0] } else { getPosATL _gl };
             // waiting at the assembly area, or already inside the objective
             if (
-                (_x getOrDefault ["task", ""]) isEqualTo "ATTACK" && {
+                !isNull _gl && { (_x getOrDefault ["task", ""]) isEqualTo "ATTACK" } && {
                     ((_x getOrDefault ["staged", false]) isEqualTo true && {_stagePos isEqualType []} && {count _stagePos >= 2} && {(_lpos distance2D _stagePos) < 120})
                     || {(_lpos distance2D (_assault get "pos")) < _objRadius}
                 }
@@ -819,7 +822,7 @@ private _started = 0;
         // the clocks start with the first group going in near the objective
         if (_contact < 0 && {(_attacking findIf {
             !(([_roles, _x] call _fnc_role) in ["SBF", "RESERVE"])
-            && {((leader (_x get "group")) distance2D (_assault get "pos")) < (_objRadius + AIC_ASSAULT_CONTACT)}
+            && { private _gl = [_x get "group"] call AIC_fnc_groupLeader; !isNull _gl && { (_gl distance2D (_assault get "pos")) < (_objRadius + AIC_ASSAULT_CONTACT) } }
         }) >= 0}) then {
             _assault set ["contactTime", time];
             _goAge = 0;
@@ -840,7 +843,7 @@ private _started = 0;
             private _atEdge = (_attacking findIf {
                 !(([_roles, _x] call _fnc_role) in ["SBF", "RESERVE"])
                 && {!((hashValue (_x get "group")) in _insideAtGo)}
-                && {((leader (_x get "group")) distance2D (_assault get "pos")) < _objRadius}
+                && { private _gl = [_x get "group"] call AIC_fnc_groupLeader; !isNull _gl && { (_gl distance2D (_assault get "pos")) < _objRadius } }
             }) >= 0;
             private _byAdvice = _commitAdvice && {_adviceAssault isEqualTo "" || {_adviceAssault isEqualTo _id}};
             private _why = switch (true) do {

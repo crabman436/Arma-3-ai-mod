@@ -29,6 +29,8 @@ private _enemyPower = _cmd getOrDefault ["enemyPower", 0];
 if !(_enemyPower isEqualType 0) then { _enemyPower = 0; };
 private _side = _cmd getOrDefault ["side", sideUnknown];
 
+private _perPriority = ([_cmd, "garrisonPerPriority"] call AIC_fnc_getSetting) max 0;
+private _now = time;
 private _objEst = 0;
 private _hasHostileObj = false;
 {
@@ -43,7 +45,21 @@ private _hasHostileObj = false;
         if (_isHostile || { _contestedOwn }) then {
             _hasHostileObj = true;
             private _est = _x getOrDefault ["estPower", 0];
-            if (_est isEqualType 0 && { _est > 0 }) then { _objEst = _objEst + _est; };
+            if !(_est isEqualType 0 && { _est > 0 }) then { _est = 0; };
+            if (_isHostile) then {
+                private _priority = _x getOrDefault ["priority", 1];
+                if !(_priority isEqualType 0) then { _priority = 1; };
+                private _seenAt = _x getOrDefault ["ownerTime", -1e6];
+                if !(_seenAt isEqualType 0) then { _seenAt = -1e6; };
+                private _reconContacts = _x getOrDefault ["reconContacts", 0];
+                if !(_reconContacts isEqualType 0) then { _reconContacts = 0; };
+                private _reconAt = _x getOrDefault ["reconTime", -1e6];
+                if (_reconAt isEqualType 0 && { _reconContacts >= 0 }) then { _seenAt = _seenAt max _reconAt; };
+                if ((_now - _seenAt) > AIC_EST_HALF_LIFE) then {
+                    _est = _est max (_priority * _perPriority * AIC_EST_PRIOR_SHARE);
+                };
+            };
+            if (_est > 0) then { _objEst = _objEst + _est; };
         };
     };
 } forEach (_cmd getOrDefault ["objectives", []]);
