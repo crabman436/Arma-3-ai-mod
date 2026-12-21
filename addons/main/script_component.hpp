@@ -691,6 +691,11 @@
 #define AIC_SUPPRESS_FRESH 90
 #define AIC_SUPPRESS_SAFE 60
 #define AIC_SUPPRESS_LINE 25
+// a friendly within AIC_SUPPRESS_NEAR m of the shooter masks its fire only
+// when he is in front of it and within AIC_SUPPRESS_NEAR_LINE m of the line:
+// the vehicle alongside and the dismounts behind do not
+#define AIC_SUPPRESS_NEAR 30
+#define AIC_SUPPRESS_NEAR_LINE 6
 #define AIC_SUPPRESS_OPENING 90
 #define AIC_SUPPRESS_PERIOD 8
 #define AIC_SUPPRESS_HOLD 75

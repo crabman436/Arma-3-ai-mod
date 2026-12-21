@@ -71,6 +71,8 @@ private _fnc_fireSafe = {
     private _len2 = _vx * _vx + _vy * _vy;
     private _safe2 = AIC_SUPPRESS_SAFE * AIC_SUPPRESS_SAFE;
     private _line2 = AIC_SUPPRESS_LINE * AIC_SUPPRESS_LINE;
+    private _near2 = AIC_SUPPRESS_NEAR * AIC_SUPPRESS_NEAR;
+    private _nearLine2 = AIC_SUPPRESS_NEAR_LINE * AIC_SUPPRESS_NEAR_LINE;
     private _isMan = _v isKindOf "CAManBase";
     private _shooterGrp = if (_isMan) then { group _v } else { grpNull };
     private _vCrew = if (_isMan) then { [] } else { crew _v };
@@ -87,12 +89,16 @@ private _fnc_fireSafe = {
             || {
                 private _wx = _fx - _sx;
                 private _wy = _fy - _sy;
-                (!_isMan || { !(_fo isKindOf "CAManBase") } || { !((group _fo) isEqualTo _shooterGrp) } || { (_wx * _wx + _wy * _wy) >= 900 })
+                private _isNear = (_wx * _wx + _wy * _wy) < _near2;
+                private _dot = _wx * _vx + _wy * _vy;
+                // close to the shooter: only somebody in front of it counts
+                // (the same rule as AIC_fnc_suppressFor)
+                (!_isNear || { _dot > 0 && { !_isMan || { !(_fo isKindOf "CAManBase") } || { !((group _fo) isEqualTo _shooterGrp) } } })
                 && { _len2 >= 1 } && {
-                    private _k = ((_wx * _vx + _wy * _vy) / _len2) max 0 min 1;
+                    private _k = (_dot / _len2) max 0 min 1;
                     private _cx = (_sx + _k * _vx) - _fx;
                     private _cy = (_sy + _k * _vy) - _fy;
-                    (_cx * _cx + _cy * _cy) < _line2
+                    (_cx * _cx + _cy * _cy) < ([_line2, _nearLine2] select _isNear)
                 }
             }
         }
