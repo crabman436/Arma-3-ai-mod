@@ -149,6 +149,15 @@ if (_kind isEqualTo "Empty") exitWith {
         if !(_group getVariable ["AIC_marching", false]) then { _group setVariable ["AIC_marching", true]; };
         [_group, false] call AIC_fnc_setMarch;
     };
+    if (!isNull _group) then {
+        {
+            if (_x isEqualType objNull && { !isNull _x } && { alive _x }) then {
+                [_x, _group, true] call AIC_fnc_releaseVehicle;
+            };
+        } forEach (_group getVariable ["AIC_postedVehicles", []]);
+        _group setVariable ["AIC_postedVehicles", nil];
+        _group setVariable ["AIC_vehWatch", nil];
+    };
     if (isNull _group || { _group getVariable ["AIC_keep", false] }) exitWith {};
     if !(["manageCleanup"] call _fnc_flag) exitWith {};
     [_group] call AIC_fnc_deleteGroup;

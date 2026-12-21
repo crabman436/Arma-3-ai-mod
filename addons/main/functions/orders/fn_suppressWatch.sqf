@@ -136,6 +136,16 @@ private _fnc_clearWatched = {
     _st set ["watched", []];
 };
 
+// weapon ammo check supporting dual-muzzle autocannons (e.g. 30mm/40mm CTWS)
+private _fnc_hasAmmo = {
+    params ["_v", "_turret", "_wpn"];
+    if (_wpn isEqualTo "") exitWith { false };
+    if ((_v ammo _wpn) > 0) exitWith { true };
+    private _ws = weaponState [_v, _turret];
+    _ws isEqualType [] && { count _ws >= 5 } && { (_ws select 0) isEqualTo _wpn } && { (_ws select 4) > 0 }
+};
+
+private _orderToken = if (!isNull _group) then { _group getVariable ["AIC_orderToken", 0] } else { -1 };
 private _running = true;
 private _nextInfFire = 0;
 private _vehStates = createHashMap;
@@ -159,7 +169,9 @@ while {_running} do {
         };
     };
     if (!_running) exitWith {
-        { [_y] call _fnc_clearWatched; } forEach _vehStates;
+        if (isNull _group || { (_group getVariable ["AIC_orderToken", 0]) isEqualTo _orderToken }) then {
+            { [_y] call _fnc_clearWatched; } forEach _vehStates;
+        };
     };
 
     private _entries = _job select 0;
@@ -317,7 +329,7 @@ while {_running} do {
                                 _st set ["nextStep", _now + 0.5];
                             } else {
                                 _ws params ["_wpn", "_muzzle", "_mode"];
-                                if (_wpn isNotEqualTo "" && {_muzzle isNotEqualTo ""} && {_mode isNotEqualTo ""} && {(_v ammo _wpn) > 0} && {[_wpn] call _fnc_isSuppressSafeWep}) then {
+                                if (_wpn isNotEqualTo "" && {_muzzle isNotEqualTo ""} && {_mode isNotEqualTo ""} && {[_v, _turret, _wpn] call _fnc_hasAmmo} && {[_wpn] call _fnc_isSuppressSafeWep}) then {
                                     [[_g, _v], "doWatch", ASLToAGL _p] call AIC_fnc_do;
                                     _st set ["watched", [_g, _v]];
                                     _st set ["wpn", _wpn];
@@ -340,7 +352,7 @@ while {_running} do {
             private _ws = weaponState [_v, _st get "turret"];
             if (!isNull _g && {alive _g} && {!isPlayer _g} && {_ws isEqualType []} && {count _ws >= 3}) then {
                 _ws params ["_wpn", "_muzzle", "_mode"];
-                if (_wpn isNotEqualTo "" && {_muzzle isNotEqualTo ""} && {_mode isNotEqualTo ""} && {(_v ammo _wpn) > 0} && {[_wpn] call _fnc_isSuppressSafeWep}) then {
+                if (_wpn isNotEqualTo "" && {_muzzle isNotEqualTo ""} && {_mode isNotEqualTo ""} && {[_v, _st get "turret", _wpn] call _fnc_hasAmmo} && {[_wpn] call _fnc_isSuppressSafeWep}) then {
                     [[_g, _v], "doWatch", ASLToAGL _p] call AIC_fnc_do;
                     _st set ["watched", [_g, _v]];
                     _st set ["wpn", _wpn];
@@ -361,7 +373,7 @@ while {_running} do {
         if (_phase isEqualTo "AIM_WAIT" && {_now >= (_st get "nextStep")}) then {
             private _g = gunner _v;
             private _wpn = _st get "wpn";
-            if (isNull _g || {!alive _g} || {isPlayer _g} || {(_v ammo _wpn) <= 0}) then {
+            if (isNull _g || {!alive _g} || {isPlayer _g} || {!([_v, _st get "turret", _wpn] call _fnc_hasAmmo)}) then {
                 _st set ["phase", "IDLE"];
             } else {
                 private _dir = _v weaponDirection _wpn;
@@ -399,7 +411,7 @@ while {_running} do {
             private _g = gunner _v;
             private _wpn = _st get "wpn";
             private _shotsLeft = _st get "shotsLeft";
-            if (_shotsLeft <= 0 || {isNull _g} || {!alive _g} || {isPlayer _g} || {(_v ammo _wpn) <= 0} || {!([_v, _p, call _fnc_getFriendlyData] call _fnc_fireSafe)}) then {
+            if (_shotsLeft <= 0 || {isNull _g} || {!alive _g} || {isPlayer _g} || {!([_v, _st get "turret", _wpn] call _fnc_hasAmmo)} || {!([_v, _p, call _fnc_getFriendlyData] call _fnc_fireSafe)}) then {
                 _st set ["phase", "IDLE"];
             } else {
                 [_g, "forceWeaponFire", [_st get "muzzle", _st get "mode"]] call AIC_fnc_do;

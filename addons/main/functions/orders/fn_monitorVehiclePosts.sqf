@@ -149,6 +149,13 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
             _group setVariable ["AIC_vehWatch", true];
             [_group, _token, _threatPos, _watchId] spawn AIC_fnc_vehiclePostWatch;
         };
+        private _reHold = _vehicles select {
+            _x isNotEqualTo _leaderVeh && {!(_x getVariable ["AIC_vehHeld", false])}
+            && {(_x distance2D ((_x getVariable "AIC_vehPost") select 0)) <= (3 * AIC_VEHPOST_HOLD)}
+        };
+        {
+            [_x, _group, _threatPos, !_hasThreat] call AIC_fnc_holdVehicle;
+        } forEach _reHold;
     };
     // the leader took over a held vehicle (his own was lost): its driver drives again
     if (!isNull _leaderVeh && {_leaderVeh getVariable ["AIC_vehHeld", false]}) then {
@@ -158,7 +165,7 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
     if (_infPlaced && {_holdPath} && {_calm}) then {
         private _backFoot = (units _group) select {
             alive _x && {isNull objectParent _x} && {!(_x getVariable ["AIC_pathOff", false])}
-            && {private _s = _x getVariable ["AIC_garrisonSpot", []]; _s isNotEqualTo [] && {((getPosATL _x) distance _s) < 3}}
+            && {private _s = _x getVariable ["AIC_garrisonSpot", []]; _s isNotEqualTo [] && {((ASLToAGL getPosASL _x) distance _s) < 3}}
         };
         if (_backFoot isNotEqualTo []) then {[_group, false, _backFoot] call AIC_fnc_garrisonPath};
     };

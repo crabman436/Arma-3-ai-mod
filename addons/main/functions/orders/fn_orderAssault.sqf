@@ -166,7 +166,12 @@ if ((_role isEqualTo "SBF" || {_role isEqualTo "" && {!_isInf} && {_assault get 
     // is masked by the infantry the moment it steps off; from the flank it
     // fires past them onto the near edge and into the place
     private _sbfBearing = _dir + ([-1, 1, 1, -1] select (((_lane + 1) max 0) min 3)) * (AIC_ASSAULT_SBF_OFFSET + ([0, 0, 25, 25] select (((_lane + 1) max 0) min 3)));
-    private _sbfFallback = [_stage, _target getPos [_radius + AIC_ASSAULT_OVERWATCH, _assault get "dir"]] select (_stage isEqualTo []);
+    private _sbfFallback = if (_stage isEqualTo []) then {
+        private _fb = _target getPos [_radius + AIC_ASSAULT_OVERWATCH, _assault get "dir"];
+        if (surfaceIsWater _fb) then { _target } else { [_fb select 0, _fb select 1, 0] }
+    } else {
+        _stage
+    };
     // never into the town: a wet overwatch spot falls back to the assembly area
     private _p = [_target getPos [_radius + AIC_ASSAULT_OVERWATCH, _sbfBearing], _sbfFallback] call _fnc_dry;
     // high ground near it that can actually see the town (terrain line of sight,

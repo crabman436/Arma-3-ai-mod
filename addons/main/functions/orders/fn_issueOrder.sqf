@@ -283,6 +283,7 @@ if (_task isEqualTo "") exitWith {false};
 [_cmd, _group, false] call AIC_fnc_setGroupSim;
 
 // --- A forced order ends a transport pairing ----------------------------------
+private _clearedRide = false;
 if (_curTask isEqualTo "TRANSPORTED") then {
     private _veh = _record getOrDefault ["transportVeh", objNull];
     // (a flying helicopter lands first unless still carrying another main cargo group)
@@ -302,6 +303,7 @@ if (_curTask isEqualTo "TRANSPORT") then {
 if (_curTask in ["TRANSPORTED", "TRANSPORT"]) then {
     // off an airlift too (AIC_fnc_airliftCycle drops it from the lift) and drop stale ride state
     [_record] call AIC_fnc_clearRideFields;
+    _clearedRide = true;
 };
 
 // --- Already inside the objective ------------------------------------------------
@@ -663,7 +665,12 @@ if (!_ok && {!(_type in ["STATIC", "ARTY"])} && {_task isNotEqualTo "IDLE"}) exi
     _record set ["overwatch", _prevOverwatch];
     _record set ["overwatchPos", _prevOverwatchPos];
     _record set ["assaultRole", _prevAssaultRole];
-    ["issueOrder: %1 order failed for group %2 (%3), record unchanged", [_task, groupId _group, _type]] call AIC_fnc_log;
+    if (_clearedRide) then {
+        [_record, true] call AIC_fnc_setIdle;
+        ["issueOrder: %1 order failed for group %2 (%3), ride cleared, set IDLE", [_task, groupId _group, _type]] call AIC_fnc_log;
+    } else {
+        ["issueOrder: %1 order failed for group %2 (%3), record unchanged", [_task, groupId _group, _type]] call AIC_fnc_log;
+    };
     false
 };
 
@@ -697,6 +704,20 @@ if (_task isEqualTo "IDLE") then {
     };
     [_record, true] call AIC_fnc_setIdle;
 } else {
+    if (_curTask isEqualTo "RTB") then {
+        private _airfield = _record getOrDefault ["airfield", -1];
+        if (_airfield isEqualType 0 && { _airfield >= 0 }) then {
+            [_record] call AIC_fnc_deleteHelipads;
+            _record set ["airfield", -1];
+            _record set ["turnaround", -1];
+        };
+    };
+    if (_task isNotEqualTo "DEFEND") then {
+        _record set ["vehPosts", false];
+    };
+    if (_task isNotEqualTo _curTask || { _objective isNotEqualTo _curObj }) then {
+        _record set ["stuckCount", 0];
+    };
     _record set ["task", _task];
     _record set ["taskPos", _pos];
     _record set ["taskTime", time];

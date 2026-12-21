@@ -176,7 +176,10 @@ private _firstFinalWp = [];
 if (_carries) then {
     {
         private _rv = objectParent _x;
-        if (alive _x && {!isNull _rv} && {(_rv getCargoIndex _x) >= 0} && {!isPlayer _x}) then {
+        if (isNull _rv && {((assignedVehicleRole _x) param [0, ""]) == "cargo"}) then {
+            _rv = assignedVehicle _x;
+        };
+        if (alive _x && {!isNull _rv} && {alive _rv} && {!(_rv isKindOf "StaticWeapon")} && {!isPlayer _x} && {_rv in _vehicles || {(_rv getCargoIndex _x) >= 0}}) then {
             _x setVariable ["AIC_dismounted", _rv];
         };
     } forEach (units _group);

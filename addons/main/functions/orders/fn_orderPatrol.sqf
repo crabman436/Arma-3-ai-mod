@@ -158,9 +158,12 @@ if (_points isEqualTo []) exitWith {
     private _wp = _group addWaypoint [_holdPos, 0];
     _wp setWaypointType "MOVE";
     _wp setWaypointBehaviour "AWARE";
+    _wp setWaypointCombatMode "YELLOW";
+    _wp setWaypointSpeed "NORMAL";
     _wp setWaypointCompletionRadius 30;
     private _wpH = _group addWaypoint [_holdPos, 0];
     _wpH setWaypointType "HOLD";
+    _wpH setWaypointCombatMode "YELLOW";
     [_group, "setCurrentWaypoint", _wp] call AIC_fnc_do;
     true
 };

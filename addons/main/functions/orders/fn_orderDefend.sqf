@@ -169,6 +169,7 @@ if (_type in ["MOTOR", "MECH", "ARMOR"] && {_vehPosts isNotEqualTo []}) exitWith
     _group setVariable ["AIC_vehPostsDeployed", _nearObj];
     private _leaderVeh = objectParent _leader;
     private _watchCount = 0;
+    private _postedVehs = [];
     {
         _x params ["_veh", "_p", "_d"];
         if (!isNull _veh && {alive _veh}) then {
@@ -176,6 +177,7 @@ if (_type in ["MOTOR", "MECH", "ARMOR"] && {_vehPosts isNotEqualTo []}) exitWith
             _veh setVariable ["AIC_vehPosted", false];
             _veh setVariable ["AIC_vehHeld", nil];
             _veh setVariable ["AIC_vehSlow", nil];
+            _postedVehs pushBackUnique _veh;
             if (_nearObj && {_veh isNotEqualTo _leaderVeh}) then {
                 [(crew _veh) select {alive _x && {(group _x) isEqualTo _group} && {!isPlayer _x}}, "doStop"] call AIC_fnc_do;
                 [_veh, "doMove", [_p select 0, _p select 1, 0]] call AIC_fnc_do;
@@ -183,6 +185,7 @@ if (_type in ["MOTOR", "MECH", "ARMOR"] && {_vehPosts isNotEqualTo []}) exitWith
             };
         };
     } forEach _vehPosts;
+    _group setVariable ["AIC_postedVehicles", _postedVehs];
     // a move ends as a drive-through back into the formation: the watcher
     // halts each non-leader vehicle on its post the second it gets there
     if (_watchCount > 0) then {

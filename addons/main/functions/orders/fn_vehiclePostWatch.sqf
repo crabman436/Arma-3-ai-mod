@@ -135,15 +135,15 @@ while {call _fnc_live} do {
     sleep 1;
 };
 
-// a vehicle still on its way keeps no speed limit from here (only for this order token)
-if (!isNull _group && {(_group getVariable ["AIC_orderToken", 0]) isEqualTo _token}) then {
+// a vehicle still on its way keeps no speed limit from here (only for this order token or when the group died)
+if (isNull _group || {(_group getVariable ["AIC_orderToken", 0]) isEqualTo _token}) then {
     {
-        if (alive _x && {_x getVariable ["AIC_vehSlow", false]}) then {
+        if (alive _x && {_x getVariable ["AIC_vehSlow", false]} && {!isNull _group || {!(_x getVariable ["AIC_vehHeld", false])}}) then {
             _x setVariable ["AIC_vehSlow", nil];
             [_x, "limitSpeed", (2 * getNumber (configOf _x >> "maxSpeed")) max 200] call AIC_fnc_do;
         };
     } forEach _slowed;
-    if ((_group getVariable ["AIC_vehWatchId", 0]) isEqualTo _watchId) then {
+    if (!isNull _group && {(_group getVariable ["AIC_vehWatchId", 0]) isEqualTo _watchId}) then {
         _group setVariable ["AIC_vehWatch", nil];
     };
 };
