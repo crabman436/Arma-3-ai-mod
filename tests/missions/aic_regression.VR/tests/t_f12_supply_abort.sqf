@@ -27,6 +27,9 @@ private _tRec = (_c get "groupData") get (hashValue _tg);
 
 // 2) helicopter takes off vertically (horizontal distance < AIC_SUPPLY_REACH)
 _heli setPosATL (_hPos vectorAdd [0, 0, 20]);
+// (isTouchingGround follows a frame later)
+private _tUp = time;
+waitUntil { sleep 0.05; !isTouchingGround _heli || { time - _tUp > 2 } };
 _tRec set ["supplyArrive", time - AIC_SUPPLY_WORK_TIME - 5];
 private _servedTakeoff = [_c] call AIC_fnc_supplyCycle;
 [_id, _servedTakeoff == 0 && { (_tRec getOrDefault ["task", ""]) isNotEqualTo "SUPPLY" } && { (damage _heli) > 0.4 },
@@ -36,6 +39,7 @@ private _servedTakeoff = [_c] call AIC_fnc_supplyCycle;
 _heli setPosATL _hPos;
 _heli setVelocity [0, 0, 0];
 sleep 0.5;
+_heli setDamage 0.5;
 _tRec set ["task", "IDLE"];
 _tRec set ["taskPos", []];
 _tRec set ["supplyTarget", objNull];

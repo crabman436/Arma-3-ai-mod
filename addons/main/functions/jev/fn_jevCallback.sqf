@@ -72,7 +72,8 @@ private _fnc_failed = {
 
 // --- parse: anything but [id, bool, payload] is malformed
 private _parsed = [];
-if (_data isNotEqualTo "") then { _parsed = parseSimpleArray _data; };
+// (parseSimpleArray raises a script error on text that is no array)
+if ((_data select [0, 1]) isEqualTo "[" && { (_data select [(count _data) - 1, 1]) isEqualTo "]" }) then { _parsed = parseSimpleArray _data; };
 if (!(_parsed isEqualType []) || { count _parsed < 3 }) exitWith {
     ["malformed callback data"] call _fnc_failed;
     ["Jev: malformed callback data (%1 chars)", [count _data]] call _logFailure;

@@ -202,7 +202,9 @@ CFG
             fi
         done
     fi
-    ERR=$(for F in "${RPTS[@]}"; do grep -a -n -A6 "Error in expression\|Error position\|Error Undefined\|Error Generic\|Error Type\|Error Missing\|Error Zero divisor\|Error Invalid number\|Error Foreign\|Error Local variable\|Error Reserved variable\|Error Bad vehicle type\|Error Not enough elements\|Warning Message:\|Preprocessor failed" "$F" | sed "s|^|$(basename "$F"): |" || true; done)
+    # (the engine writes the "downloadable content that has been deleted" line at
+    # every dedicated-server start, with or without the mod: not an error of ours)
+    ERR=$(for F in "${RPTS[@]}"; do sed "/Warning Message: You cannot play\/edit this mission; it is dependent on downloadable content that has been deleted/s/.*//" "$F" | grep -a -n -A6 "Error in expression\|Error position\|Error Undefined\|Error Generic\|Error Type\|Error Missing\|Error Zero divisor\|Error Invalid number\|Error Foreign\|Error Local variable\|Error Reserved variable\|Error Bad vehicle type\|Error Not enough elements\|Warning Message:\|Preprocessor failed" | sed "s|^|$(basename "$F"): |" || true; done)
     if [ -n "$ERR" ]; then printf '%s\n' "$ERR" | head -120 || true; if [ "$STATUS" -eq 0 ]; then STATUS=1; fi; else echo "none"; fi
     FAILS=$(grep -ac "AIC_TEST|.*|FAIL|" "$R" || true)
     DONE=$(grep -ac "AIC_TEST|DONE" "$R" || true)
