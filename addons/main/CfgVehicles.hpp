@@ -10,6 +10,7 @@ class CfgVehicles
             class Checkbox;
             class ModuleDescription;
         };
+        class ModuleDescription;
     };
 
     // ------------------------------------------------------------------
