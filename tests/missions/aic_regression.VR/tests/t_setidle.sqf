@@ -10,6 +10,7 @@ private _rec = createHashMapFromArray [
     ["staged", true],
     ["stagePos", [300, 300, 0]],
     ["overwatch", true],
+    ["overwatchPos", [200, 200, 0]],
     ["assaultRole", "SBF"],
     ["garrisonToken", 7],
     ["garrisonDone", true],
@@ -23,16 +24,25 @@ private _rec = createHashMapFromArray [
     ["turnaround", time],
     ["rallyObj", "BASE_HQ"],
     ["rallyHq", true],
-    ["reconArrive", time]
+    ["reconArrive", time],
+    ["reconStart", time],
+    ["reconLimit", 900],
+    ["reconPos", [400, 400, 0]],
+    ["reconFirstSeen", time]
 ];
 
 private _ok = [_rec, true] call AIC_fnc_setIdle;
 [_id, _ok
     && { (_rec getOrDefault ["task", ""]) isEqualTo "IDLE" }
+    && { (_rec getOrDefault ["overwatchPos", [1]]) isEqualTo [] }
     && { (_rec getOrDefault ["rallyObj", "x"]) isEqualTo "" }
     && { (_rec getOrDefault ["rallyHq", true]) isEqualTo false }
-    && { (_rec getOrDefault ["reconArrive", 0]) == -1 },
-    format ["setIdle clears rallyObj '%1', rallyHq %2, reconArrive %3", _rec getOrDefault ["rallyObj", "?"], _rec getOrDefault ["rallyHq", "?"], _rec getOrDefault ["reconArrive", "?"]]] call AIC_T_check;
+    && { (_rec getOrDefault ["reconArrive", 0]) == -1 }
+    && { (_rec getOrDefault ["reconStart", 0]) == -1 }
+    && { (_rec getOrDefault ["reconLimit", 0]) == -1 }
+    && { (_rec getOrDefault ["reconPos", [1]]) isEqualTo [] }
+    && { !("reconFirstSeen" in _rec) },
+    format ["setIdle clears overwatchPos, rallyObj '%1', rallyHq %2, recon fields", _rec getOrDefault ["rallyObj", "?"], _rec getOrDefault ["rallyHq", "?"]]] call AIC_T_check;
 
 // AIC_fnc_clearRideFields resets pairing fields, keeps "final" as a HashMap, and deletes fast-rope / ride keys
 private _rideRec = createHashMapFromArray [
@@ -44,7 +54,9 @@ private _rideRec = createHashMapFromArray [
     ["ropeTime", time],
     ["ropeLeft", [_g]],
     ["ropeAce", true],
-    ["rideId", 42]
+    ["rideId", 42],
+    ["aborting", true],
+    ["abortTime", time]
 ];
 private _cleared = [_rideRec] call AIC_fnc_clearRideFields;
 private _emptyCleared = [createHashMap] call AIC_fnc_clearRideFields;
@@ -60,5 +72,7 @@ private _emptyCleared = [createHashMap] call AIC_fnc_clearRideFields;
     && { !("ropeTime" in _rideRec) }
     && { !("ropeLeft" in _rideRec) }
     && { !("ropeAce" in _rideRec) }
-    && { !("rideId" in _rideRec) },
-    "clearRideFields resets pairing fields, keeps final as empty HASHMAP, and deletes ropeTime/ropeLeft/ropeAce/rideId"] call AIC_T_check;
+    && { !("rideId" in _rideRec) }
+    && { !("aborting" in _rideRec) }
+    && { !("abortTime" in _rideRec) },
+    "clearRideFields resets pairing fields, keeps final as empty HASHMAP, and deletes rope/ride/abort keys"] call AIC_T_check;

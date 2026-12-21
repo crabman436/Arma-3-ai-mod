@@ -17,6 +17,15 @@ if (_liveMagIdx >= 0) then {
 } else {
     [_id, "no vanilla combat magazine candidate found in CfgMagazines"] call AIC_T_skip;
 };
+private _aaMagCandidates = ["PylonMissile_1Rnd_Missile_AA_04_F", "2Rnd_Missile_AA_04_F", "4Rnd_AAA_missiles"];
+private _aaMagIdx = _aaMagCandidates findIf { isClass (configFile >> "CfgMagazines" >> _x) };
+if (_aaMagIdx >= 0) then {
+    private _aaMag = _aaMagCandidates select _aaMagIdx;
+    [_id, ([_aaMag] call AIC_fnc_isCombatMag) && { !([_aaMag, true] call AIC_fnc_isCombatMag) },
+        format ["isCombatMag rejects AA magazine '%1' when groundOnly=true", _aaMag]] call AIC_T_check;
+} else {
+    [_id, "no vanilla AA missile magazine candidate found in CfgMagazines"] call AIC_T_skip;
+};
 
 private _cls = ["B_Plane_CAS_01_dynamicLoadout_F", "B_Plane_CAS_01_F"] select !(isClass (configFile >> "CfgVehicles" >> "B_Plane_CAS_01_dynamicLoadout_F"));
 if !(isClass (configFile >> "CfgVehicles" >> _cls)) exitWith { [_id, format ["no %1 class", _cls]] call AIC_T_skip; };
@@ -110,7 +119,7 @@ private _origPylons = +(getPylonMagazines _plane);
     };
 } forEach (getPylonMagazines _plane);
 
-[_id, (someAmmo _plane) && { !([_plane] call AIC_fnc_hasCombatAmmo) },
+[_id, (someAmmo _plane) && { !([_plane] call AIC_fnc_hasCombatAmmo) } && { !([_plane, true] call AIC_fnc_hasCombatAmmo) },
     format ["R01: plane with only countermeasures has someAmmo=%1, hasCombatAmmo=%2", someAmmo _plane, [_plane] call AIC_fnc_hasCombatAmmo]] call AIC_T_check;
 
 private _sup4 = [_c] call AIC_fnc_supportCycle;

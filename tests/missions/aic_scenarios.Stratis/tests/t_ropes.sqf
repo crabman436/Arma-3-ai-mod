@@ -62,9 +62,10 @@ private _clear = _rp isNotEqualTo [] && {
     private _g = AGLToASL _rp;
     (lineIntersectsSurfaces [_g vectorAdd [0, 0, 40], _g vectorAdd [0, 0, 0.6], objNull, objNull, true, 1, "GEOM", "FIRE"]) isEqualTo []
 };
+private _rpDist = if (_rp isEqualTo []) then { -1 } else { round (_rp distance2D _town) };
+private _rpHouses = if (_rp isEqualTo []) then { 0 } else { count (nearestObjects [_rp, ["House"], 30]) };
 [_id, _clear && { (_rp distance2D _town) <= 150 } && { !surfaceIsWater _rp },
-    format ["Agia Marina: a rope spot %1 m from the centre with a clear drop (%2 ms, %3 buildings within 30 m)", round (_rp distance2D _town), _ms,
-        count (nearestObjects [_rp, ["House"], 30])]] call AIC_T_check;
+    format ["Agia Marina: a rope spot %1 m from the centre with a clear drop (%2 ms, %3 buildings within 30 m)", _rpDist, _ms, _rpHouses]] call AIC_T_check;
 // open ground: the spot itself
 private _field = [];
 {

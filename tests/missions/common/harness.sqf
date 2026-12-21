@@ -25,7 +25,8 @@ AIC_T_at = { params ["_dx", "_dy"]; AIC_T_ctr vectorAdd [_dx, _dy, 0] };
 
 AIC_T_squad = {
     params ["_side", "_pos", "_n"];
-    private _cls = ["B_Soldier_F", "O_Soldier_F", "I_soldier_F"] select ([west, east, independent] find _side);
+    private _sIdx = [west, east, independent, civilian] find _side;
+    private _cls = if (_sIdx >= 0) then { ["B_Soldier_F", "O_Soldier_F", "I_soldier_F", "C_man_1"] select _sIdx } else { "B_Soldier_F" };
     private _g = createGroup [_side, true];
     for "_i" from 1 to _n do { _g createUnit [_cls, _pos, [], 5, "FORM"]; };
     _g
@@ -77,17 +78,26 @@ AIC_T_deepCopy = {
 AIC_T_cleanup = {
     { [_x] call AIC_fnc_removeCommander; } forEach [west, east, independent];
     {
-        { if (!isNull objectParent _x) then { deleteVehicle objectParent _x }; deleteVehicle _x; } forEach units _x;
-        if (!isNil "AIC_fnc_deleteGroup") then {
-            [_x] call AIC_fnc_deleteGroup;
-        } else {
-            if (local _x) then { deleteGroup _x; } else { _x remoteExecCall ["deleteGroup", groupOwner _x]; };
+        {
+            if (!isPlayer _x && { !(_x isKindOf "HeadlessClient_F") }) then {
+                if (!isNull objectParent _x) then { deleteVehicle objectParent _x; };
+                deleteVehicle _x;
+            };
+        } forEach units _x;
+        if ((units _x) isEqualTo []) then {
+            if (!isNil "AIC_fnc_deleteGroup") then {
+                [_x] call AIC_fnc_deleteGroup;
+            } else {
+                if (local _x) then { deleteGroup _x; } else { _x remoteExecCall ["deleteGroup", groupOwner _x]; };
+            };
         };
-    } forEach (allGroups select { side _x != civilian });
+    } forEach (allGroups select { side _x in [west, east, independent] });
     { deleteVehicle _x; } forEach (vehicles select { !(_x isKindOf "Logic") });
     { if ((toLowerANSI _x) find "aic_" == 0) then { deleteMarker _x; }; } forEach allMapMarkers;
     // what AIC_fnc_fortifyCycle built
     { deleteVehicle _x; } forEach ((allMissionObjects "All") select { (_x getVariable ["AIC_fortSide", sideUnknown]) isNotEqualTo sideUnknown });
+    { deleteVehicle _x; } forEach (allDead select { !isPlayer _x && { !(_x isKindOf "HeadlessClient_F") } && { !(_x isKindOf "Logic") } });
+    { deleteVehicle _x; } forEach (allMissionObjects "Land_HelipadEmpty_F");
     if (!isNil "AIC_ns" && { AIC_ns isEqualType createHashMap }) then {
         AIC_ns set ["debug", false];
         AIC_ns set ["profile", false];

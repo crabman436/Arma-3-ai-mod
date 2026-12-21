@@ -26,8 +26,11 @@ if (_tgt isEqualTo []) exitWith { [_id, "no land near the far airfield"] call AI
 private _m = createMarker ["aic_base_west", _apos];
 _m setMarkerShape "ELLIPSE";
 _m setMarkerSize [300, 300];
-private _ppos = _apos findEmptyPosition [40, 500, _cls];
-if (_ppos isEqualTo []) then { _ppos = _apos; };
+private _ppos = _apos findEmptyPosition [20, 50, _cls];
+if (_ppos isEqualTo []) then {
+    private _fb = [_apos, 40, 500, 18, 0, 0.2, 0, [], [_apos, _apos]] call BIS_fnc_findSafePos;
+    _ppos = if (count _fb >= 2) then { [_fb select 0, _fb select 1, 0] } else { _apos };
+};
 private _plane = createVehicle [_cls, _ppos, [], 0, "NONE"];
 private _pg = createVehicleCrew _plane;
 private _squads = [];

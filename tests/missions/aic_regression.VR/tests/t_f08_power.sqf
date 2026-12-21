@@ -1,4 +1,6 @@
 // F08: contact type / power from the known objects only
+#include "\z\aic\addons\main\script_component.hpp"
+
 private _id = "F08";
 private _g = [east, [-300, 0] call AIC_T_at, 8] call AIC_T_squad;
 sleep 0.5;
@@ -24,3 +26,32 @@ private _pVeh = [_ag, [_apc]] call AIC_fnc_groupPower;
 [_id, _inCargo == 4, format ["setup: %1 passengers in cargo", _inCargo]] call AIC_T_check;
 [_id, (_pAll - _pVeh) > 3.5 && { (_pAll - _pVeh) < 4.5 }, format ["APC seen, passengers unseen: all %1, known %2", _pAll, _pVeh]] call AIC_T_check;
 [_id, ([_ag, [_apc]] call AIC_fnc_classifyGroup) == ([_ag] call AIC_fnc_classifyGroup), format ["known APC keeps the type %1", [_ag] call AIC_fnc_classifyGroup]] call AIC_T_check;
+
+// Wave 8: effectiveEnemyPower unobserved-garrison prior when ownerTime is stale
+private _mockObj = createHashMapFromArray [
+    ["owner", east], ["priority", 2], ["estPower", 2],
+    ["ownerTime", time], ["reconTime", -1e6], ["reconContacts", 0]
+];
+private _mockCmd = createHashMapFromArray [
+    ["side", west], ["ownPower", 16], ["enemyPower", 0],
+    ["settings", createHashMapFromArray [["garrisonPerPriority", 8]]],
+    ["objectives", [_mockObj]]
+];
+private _effFresh = ([_mockCmd] call AIC_fnc_effectiveEnemyPower) select 0;
+_mockObj set ["ownerTime", time - AIC_EST_HALF_LIFE - 60];
+private _effStale = ([_mockCmd] call AIC_fnc_effectiveEnemyPower) select 0;
+private _wantPrior = 2 * 8 * AIC_EST_PRIOR_SHARE;
+[_id, _effFresh == 2 && { _effStale == _wantPrior },
+    format ["effectiveEnemyPower prior: fresh %1 (want 2), stale %2 (want %3)", _effFresh, _effStale, _wantPrior]] call AIC_T_check;
+
+// attachGroupEHs guard & return-value checks
+private _ehNull = [createHashMap, grpNull] call AIC_fnc_attachGroupEHs;
+private _exG = [west, [-280, 0] call AIC_T_at, 2] call AIC_T_squad;
+_exG setVariable ["AIC_exclude", true];
+private _ehExcl = [createHashMap, _exG] call AIC_fnc_attachGroupEHs;
+private _ehCmd = [west] call AIC_T_cmd;
+private _ehG = [west, [-260, 0] call AIC_T_at, 2] call AIC_T_squad;
+private _ehFirst = [_ehCmd, _ehG] call AIC_fnc_attachGroupEHs;
+private _ehSecond = [_ehCmd, _ehG] call AIC_fnc_attachGroupEHs;
+[_id, !_ehNull && { !_ehExcl } && { _ehFirst } && { !_ehSecond },
+    format ["attachGroupEHs returns false for null/excluded/re-entry and true on first attach (%1, %2, %3, %4)", _ehNull, _ehExcl, _ehFirst, _ehSecond]] call AIC_T_check;

@@ -4,16 +4,16 @@
 Checks:
   1. Balanced brackets (), [], {} and quotes "" / '' (SQF escaping) across all
      SQF files and addon config/header files.
-  2. addons/main/CfgFunctions.hpp matches addons/main/functions/**/fn_*.sqf 1:1.
+  2. addons/main/CfgFunctions.hpp matches addons/main/functions/**/fn_*.sqf 1:1 (no cross-category duplicates; category `file` path matches folder).
   3. No `_this select` outside addons/main/functions/hc/fn_cmdTable.sqf.
   4. No unprivated local variable assignments (scope-aware `_var = ...` check).
   5. No `execVM` or `0 = ` prefixes.
   6. Standard function header comment on every addons/main/functions/**/fn_*.sqf.
-  7. Every static/branch command passed to `AIC_fnc_do` exists in `fn_cmdTable.sqf`.
+  7. Every static/branch command passed to `AIC_fnc_do` exists in `fn_cmdTable.sqf` (and direct binary commands supply arg 3).
   8. Every `tests/missions/*/initServer.sqf` (comments stripped) matches `tests/t_*.sqf` 1:1.
   9. Every `AIC_fnc_<name>` referenced in `addons/` and `tests/` exists in `CfgFunctions.hpp`.
  10. Every string-literal setting key passed to `AIC_fnc_getSetting` exists in `fn_defaultSettings.sqf`.
- 11. Every string-literal target in `remoteExec` / `remoteExecCall` in `addons/` exists in `CfgRemoteExec`, and no `CfgRemoteExec` entry is unused.
+ 11. Every string-literal target in `remoteExec` / `remoteExecCall` in `addons/` exists in `CfgRemoteExec` (Functions vs Commands separated), and no `CfgRemoteExec` entry is unused.
  12. Every `#include` in `addons/main/functions/**/*.sqf` uses `\\z\\aic\\addons\\main\\`.
  13. `AIC_fnc_do` `"batch"` literal op arrays contain valid non-`"batch"` commands with arguments for binary ops.
  14. `CfgVehicles.hpp` (`AIC_ModuleCommander`, `AIC_ModuleObjective`) attributes match `fn_moduleCommander.sqf` / `fn_moduleObjective.sqf` 1:1 with matching defaults (and vs `fn_defaultSettings.sqf` for commander settings).
@@ -23,6 +23,11 @@ Checks:
  18. `bash -n tests/run-arma-tests.sh` syntax check.
  19. No nonexistent `getAmmoOnPylon` command typo in SQF code (use `ammoOnPylon`).
  20. Flag literal `findEmptyPosition` radii > 50 m (error in `addons/`, warning in `tests/`).
+ 21. No `_forEachIndex` used outside any `forEach` block (e.g. inside `apply` / `select` / `findIf` / `count`).
+ 22. No terminal `exitWith` inside a `then` / `else` block.
+ 23. No direct write/grow mutation of a detached default container from `getOrDefault [k, [] | createHashMap]`.
+ 24. HEMTT `L-S04` (`dayTime` casing) and `L-S07` (prefer `parseNumber` over `[0, 1] select` / `[1, 0] select`).
+ 25. No 2-element `[pos, radius]` blacklist literal in `BIS_fnc_findSafePos`.
 """
 
 from __future__ import annotations
@@ -352,28 +357,59 @@ def check_cfg_functions(repo: pathlib.Path) -> tuple[list[str], set[str]]:
     # depth 2: <category>
     # depth 3: <function>
     registered: dict[str, set[str]] = {}
+    fn_owner: dict[str, str] = {}
     depth = 0
     cur_cat: str | None = None
+    cat_open_pos: dict[str, int] = {}
+    pending_cat: str | None = None
     tokens = re.finditer(r"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\b|[{}]", nc)
     for tok in tokens:
         s = tok.group(0)
         if s == "{":
+            if depth == 2 and pending_cat is not None:
+                cat_open_pos[pending_cat] = tok.start()
+                pending_cat = None
             depth += 1
         elif s == "}":
             depth -= 1
             if depth <= 2:
                 cur_cat = None
+                pending_cat = None
         else:
             name = tok.group(1)
             if depth == 2:
                 cur_cat = name
+                pending_cat = name
                 if cur_cat in registered:
                     errors.append(f"CfgFunctions.hpp: duplicate category '{cur_cat}'")
                 registered.setdefault(cur_cat, set())
             elif depth == 3 and cur_cat is not None:
                 if name in registered[cur_cat]:
                     errors.append(f"CfgFunctions.hpp: duplicate function '{cur_cat}/{name}'")
+                elif name in fn_owner:
+                    errors.append(
+                        f"CfgFunctions.hpp: cross-category duplicate function '{name}' "
+                        f"in '{fn_owner[name]}' and '{cur_cat}'"
+                    )
+                else:
+                    fn_owner[name] = cur_cat
                 registered[cur_cat].add(name)
+
+    for cat, open_pos in sorted(cat_open_pos.items()):
+        close_pos = find_matching_close(nc, open_pos, "{", "}")
+        if close_pos is None:
+            continue
+        body = nc[open_pos + 1 : close_pos]
+        fm = re.search(r'\bfile\s*=\s*"([^"]+)"\s*;', body)
+        expected = f"\\z\\aic\\addons\\main\\functions\\{cat}"
+        if not fm:
+            errors.append(f"CfgFunctions.hpp: category '{cat}' missing `file` path")
+        else:
+            norm = fm.group(1).replace("/", "\\").rstrip("\\")
+            if norm != expected:
+                errors.append(
+                    f"CfgFunctions.hpp: category '{cat}' file path `{fm.group(1)}` does not match `{expected}`"
+                )
 
     fn_root = repo / "addons" / "main" / "functions"
     disk: dict[str, set[str]] = {}
@@ -1373,15 +1409,18 @@ def parse_cfg_remote_exec(repo: pathlib.Path) -> tuple[set[str], list[str]]:
     path = repo / "addons" / "main" / "config.cpp"
     text = path.read_text(encoding="utf-8", errors="replace")
     _, nc, errs = lex_sqf(text, str(path.relative_to(repo)))
-    targets: set[str] = set()
+    re_funcs: set[str] = set()
+    re_cmds: set[str] = set()
     class_stack: list[str | None] = []
     pending_class: str | None = None
     for tok in re.finditer(r"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\b|[;{}]", nc):
         s = tok.group(0)
         if s == "{":
-            if len(class_stack) == 2 and class_stack[0] == "CfgRemoteExec" and class_stack[1] in ("Functions", "Commands"):
-                if pending_class is not None:
-                    targets.add(pending_class)
+            if len(class_stack) == 2 and class_stack[0] == "CfgRemoteExec" and pending_class is not None:
+                if class_stack[1] == "Functions":
+                    re_funcs.add(pending_class)
+                elif class_stack[1] == "Commands":
+                    re_cmds.add(pending_class)
             class_stack.append(pending_class)
             pending_class = None
         elif s == ";":
@@ -1392,9 +1431,31 @@ def parse_cfg_remote_exec(repo: pathlib.Path) -> tuple[set[str], list[str]]:
             pending_class = None
         else:
             pending_class = tok.group(1)
+    for dup in sorted(re_funcs & re_cmds):
+        errs.append(f"addons/main/config.cpp: CfgRemoteExec entry `{dup}` appears in both Functions and Commands")
+    for fn in sorted(re_funcs):
+        if "_fnc_" not in fn.lower():
+            errs.append(f"addons/main/config.cpp: CfgRemoteExec >> Functions entry `{fn}` does not look like a function (`_fnc_`)")
+    for cmd in sorted(re_cmds):
+        if "_fnc_" in cmd.lower():
+            errs.append(f"addons/main/config.cpp: CfgRemoteExec >> Commands entry `{cmd}` looks like a function (`_fnc_`)")
+    targets = re_funcs | re_cmds
     if not targets:
         errs.append("addons/main/config.cpp: failed to parse any CfgRemoteExec entries")
     return targets, errs
+
+
+def _collect_brace_spans(code_only: str) -> list[tuple[int, int]]:
+    """Return all matched (open_idx, close_idx) brace spans in code_only."""
+    stack: list[int] = []
+    spans: list[tuple[int, int]] = []
+    for i, ch in enumerate(code_only):
+        if ch == "{":
+            stack.append(i)
+        elif ch == "}":
+            if stack:
+                spans.append((stack.pop(), i))
+    return spans
 
 
 def check_sqf_files(
@@ -1471,6 +1532,8 @@ def check_sqf_files(
             for cmd in extract_do_commands(arg1):
                 if cmd not in cmd_table:
                     errors.append(f"{rel}:{ln}: AIC_fnc_do command `{cmd}` is not in fn_cmdTable.sqf")
+                elif len(elems) == 2 and cmd not in unary_cmds:
+                    errors.append(f"{rel}:{ln}: AIC_fnc_do binary command `{cmd}` is missing its argument")
             if parse_sqf_string_literal(arg1) == "batch" and len(elems) >= 3:
                 ops_expr = _unwrap_outer_parens(elems[2])
                 if ops_expr.startswith("[") and ops_expr.endswith("]") and _pair_closes_at_end(ops_expr):
@@ -1583,6 +1646,110 @@ def check_sqf_files(
                     else:
                         warnings.append(msg)
 
+        brace_spans = _collect_brace_spans(code_only)
+
+        # 21) _forEachIndex used outside any forEach block
+        for m in re.finditer(r"\b_forEachIndex\b", code_only, re.IGNORECASE):
+            pos = m.start()
+            ln = code_only.count("\n", 0, pos) + 1
+            enc = [(s, e) for (s, e) in brace_spans if s < pos < e]
+            enc.sort(key=lambda sp: sp[1] - sp[0])
+            ok = False
+            for s, e in enc:
+                after = code_only[e + 1 :].lstrip()
+                before = code_only[:s].rstrip()
+                if re.match(r"^forEach\b", after, re.IGNORECASE):
+                    ok = True
+                    break
+                bm = re.search(r"\b(apply|select|findIf|count)$", before, re.IGNORECASE)
+                if bm:
+                    errors.append(
+                        f"{rel}:{ln}: `_forEachIndex` used inside `{bm.group(1)}` block (only defined in `forEach`)"
+                    )
+                    ok = True
+                    break
+                is_eh = False
+                if before.endswith(","):
+                    ob = _find_enclosing_open_bracket(code_only, s)
+                    if ob is not None and re.search(
+                        r"\b(?:addEventHandler|addMissionEventHandler|addMPEventHandler)$",
+                        code_only[:ob].rstrip(),
+                    ):
+                        is_eh = True
+                if before.endswith("=") or re.search(r"\bspawn$", before, re.IGNORECASE) or is_eh:
+                    break
+            if not ok:
+                errors.append(f"{rel}:{ln}: `_forEachIndex` used outside any `forEach` block")
+
+        # 22) Terminal exitWith inside a then/else block
+        for m in re.finditer(r"\bexitWith\s*\{", code_only, re.IGNORECASE):
+            ew_close = find_matching_close(code_only, m.end() - 1, "{", "}")
+            if ew_close is None:
+                continue
+            pos = m.start()
+            enc = [(s, e) for (s, e) in brace_spans if s < pos < e]
+            if not enc:
+                continue
+            s0, e0 = min(enc, key=lambda sp: sp[1] - sp[0])
+            if re.search(r"\b(?:then|else)$", code_only[:s0].rstrip(), re.IGNORECASE):
+                if code_only[ew_close + 1 : e0].strip() in ("", ";"):
+                    ln = code_only.count("\n", 0, pos) + 1
+                    errors.append(
+                        f"{rel}:{ln}: terminal `exitWith` inside `then`/`else` block does not exit outer scope (use `then` or restructure)"
+                    )
+
+        # 23) Direct write/grow mutation of a detached default container from getOrDefault
+        for m in re.finditer(r"\bgetOrDefault\s*\[", code_only):
+            cl = find_matching_close(code_only, m.end() - 1, "[", "]")
+            if cl is None:
+                continue
+            elems = split_top_level_sqf(code_only[m.end() : cl], ",")
+            if len(elems) < 2:
+                continue
+            if _unwrap_outer_parens(elems[1]) not in ("[]", "createHashMap"):
+                continue
+            after = code_only[cl + 1 : cl + 48].lstrip()
+            if after.startswith(")"):
+                after = after[1:].lstrip()
+            if re.match(r"\b(?:set|pushBack|pushBackUnique|append|resize)\b", after, re.IGNORECASE):
+                ln = code_only.count("\n", 0, m.start()) + 1
+                errors.append(
+                    f"{rel}:{ln}: mutating detached default container from `getOrDefault` without writeback"
+                )
+
+        # 24) HEMTT L-S04 (dayTime casing) and L-S07 (prefer parseNumber)
+        for m in re.finditer(r"\bdaytime\b", code_only, re.IGNORECASE):
+            if m.group(0) != "dayTime":
+                ln = code_only.count("\n", 0, m.start()) + 1
+                errors.append(f"{rel}:{ln}: non-canonical casing `{m.group(0)}` (use `dayTime`, HEMTT L-S04)")
+        for m in re.finditer(r"\[\s*(?:0\s*,\s*1|1\s*,\s*0)\s*\]\s*select\b", code_only, re.IGNORECASE):
+            ln = code_only.count("\n", 0, m.start()) + 1
+            errors.append(f"{rel}:{ln}: prefer `parseNumber` over `{m.group(0)}` (HEMTT L-S07)")
+
+        # 25) BIS_fnc_findSafePos 2-element [pos, radius] blacklist literal
+        for m in re.finditer(r"\]\s*call\s+BIS_fnc_findSafePos\b", code_only, re.IGNORECASE):
+            open_idx = find_matching_open(code_only, m.start(), "[", "]")
+            if open_idx is None:
+                continue
+            elems = split_top_level_sqf(nc[open_idx + 1 : m.start()], ",")
+            if len(elems) < 8:
+                continue
+            bl = _unwrap_outer_parens(elems[7])
+            if bl.startswith("[") and bl.endswith("]") and _pair_closes_at_end(bl):
+                for entry in split_top_level_sqf(bl[1:-1], ","):
+                    es = _unwrap_outer_parens(entry)
+                    if es.startswith("[") and es.endswith("]") and _pair_closes_at_end(es):
+                        parts = split_top_level_sqf(es[1:-1], ",")
+                        if len(parts) == 2 and re.fullmatch(
+                            r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?",
+                            _unwrap_outer_parens(parts[1]),
+                        ):
+                            ln = nc.count("\n", 0, m.start()) + 1
+                            errors.append(
+                                f"{rel}:{ln}: BIS_fnc_findSafePos blacklist entry uses 2-element [pos, radius] form "
+                                "(use 5-element inArea array [pos, a, b, angle, isRect] or [topLeft, bottomRight])"
+                            )
+
     for unused in sorted(remote_exec_targets - used_remote_exec_targets):
         errors.append(f"addons/main/config.cpp: CfgRemoteExec entry `{unused}` is never called in addons/")
 
@@ -1667,7 +1834,7 @@ def main() -> int:
     print(
         f"OK: {sqf_count} SQF files, CfgFunctions 1:1 ({len(registered_fns)} functions), "
         f"{len(cmd_table)} cmdTable commands ({len(unary_cmds)} unary), {len(settings_keys)} settings, "
-        f"{len(remote_exec_targets)} CfgRemoteExec entries, module/macro/CONTRACT/version/clock checks, "
+        f"{len(remote_exec_targets)} CfgRemoteExec entries, module/macro/CONTRACT/version/clock/scope/style/blacklist checks, "
         f"mission wiring, and bash -n passed."
     )
     return 0

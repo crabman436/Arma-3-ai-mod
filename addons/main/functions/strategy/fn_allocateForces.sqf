@@ -1508,7 +1508,7 @@ private _ownIds = _ownObjectives apply {_x get "id"};
         if (_ci >= 0) exitWith {
             [_grp, "PATROL", (_ownObjectives select _ci) get "pos", _cur] call _fnc_assign;
         };
-        if (_cur == "" && {_ownObjectives isEqualTo []}) exitWith {
+        if (_cur == "" && {_ownObjectives isEqualTo []}) then {
             [_grp, "PATROL", _hq, ""] call _fnc_assign;
         };
     };

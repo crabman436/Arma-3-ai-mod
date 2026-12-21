@@ -15,8 +15,11 @@ if (_towns isEqualTo []) exitWith { [_id, "no Agia Marina on this map"] call AIC
 private _town = locationPosition (_towns select 0);
 _town = [_town select 0, _town select 1, 0];
 
-private _hpos = _af findEmptyPosition [30, 400, _cls];
-if (_hpos isEqualTo []) then { _hpos = _af; };
+private _hpos = _af findEmptyPosition [20, 50, _cls];
+if (_hpos isEqualTo []) then {
+    private _fb = [_af, 30, 400, 14, 0, 0.2, 0, [], [_af, _af]] call BIS_fnc_findSafePos;
+    _hpos = if (count _fb >= 2) then { [_fb select 0, _fb select 1, 0] } else { _af };
+};
 private _heli = createVehicle [_cls, _hpos, [], 0, "NONE"];
 private _hg = createVehicleCrew _heli;
 _heli allowDamage false;
