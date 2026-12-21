@@ -16,7 +16,9 @@
         (few groups, long scripted sequences). It goes to the headless client
         with the fewest units (all sides counted), at most AIC_HC_MOVES groups
         per call. Groups of a headless client that disconnects return to the
-        server on their own (engine) and are handed out again here.
+        server on their own (engine) and are handed out again here. A group
+        handed over on the march (AIC_fnc_setMarch) is taken off it for the
+        change of owner and put back on it by the next call.
 
         Setting "useHeadlessClients" (default true) turns it on. Called by
         AIC_fnc_commanderCycle right after AIC_fnc_registerGroups. Server only.
@@ -36,6 +38,13 @@
 params [["_cmd", createHashMap, [createHashMap]]];
 
 if (!isServer || { count _cmd == 0 }) exitWith { 0 };
+// groups handed over on the march last time: back on it, now that the new
+// owner has them (before the exits below: the client may be gone again)
+{
+    if (!isNull _x && { (_x getVariable ["AIC_marchResume", false]) isEqualTo true }) then {
+        [_x, true] call AIC_fnc_setMarch;
+    };
+} forEach (_cmd getOrDefault ["groups", []]);
 if !(([_cmd, "useHeadlessClients"] call AIC_fnc_getSetting) isEqualTo true) exitWith { 0 };
 private _hcs = [] call AIC_fnc_hcOwners;
 if (_hcs isEqualTo []) exitWith { 0 };
@@ -112,7 +121,10 @@ private _moved = 0;
     _grp setVariable ["AIC_hc", [hashValue _grp, side _grp], true];
     // end any march before changing owner so AIC_marchAutoCombat is restored
     // on the server instead of orphaned locally; cannot run after setGroupOwner
-    // once ownership moves (if handover fails, a later order re-enables march)
+    // once ownership moves. The order stays the same, so nothing else would
+    // put the group back on the march: the next call here does
+    // ("AIC_marchResume"), or at once if the handover fails
+    private _wasMarching = (_grp getVariable ["AIC_marching", false]) isEqualTo true;
     [_grp, false] call AIC_fnc_setMarch;
     // disabled AI features may not survive the change of owner: held
     // garrison men walk again, AIC_fnc_monitorGarrison holds them anew there
@@ -124,8 +136,10 @@ private _moved = 0;
     if (_grp setGroupOwner _to) then {
         _load set [_to, _min + ({ alive _x } count units _grp)];
         _moved = _moved + 1;
+        if (_wasMarching) then { _grp setVariable ["AIC_marchResume", true]; };
     } else {
         _grp setVariable ["AIC_hc", nil, true];
+        if (_wasMarching) then { [_grp, true] call AIC_fnc_setMarch; };
     };
 } forEach _candidates;
 
