@@ -42,6 +42,8 @@ if (_hcs isEqualTo []) exitWith { 0 };
 
 private _gd = _cmd get "groupData";
 if (isNil "_gd" || { !(typeName _gd isEqualTo "HASHMAP") }) exitWith { 0 };
+private _queued = [_cmd] call AIC_fnc_queuedGroups;
+if !(_queued isEqualType createHashMap) then { _queued = createHashMap; };
 private _candidates = (_cmd getOrDefault ["groups", []]) select {
     private _rec = _gd get (hashValue _x);
     local _x
@@ -76,6 +78,10 @@ private _candidates = (_cmd getOrDefault ["groups", []]) select {
     }
     && { isNull (_rec getOrDefault ["transport", grpNull]) }
     && { !((_rec getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED", "SUPPORT", "SUPPLY", "RTB", "RECON"]) }
+    && {
+        private _qe = _queued getOrDefault [hashValue _x, []];
+        !(_qe isEqualType [] && { count _qe >= 3 } && { (_qe select 2) in ["TRANSPORT", "TRANSPORTED", "SUPPORT", "SUPPLY", "RTB", "RECON"] })
+    }
     && { private _eng = _rec getOrDefault ["lastEngaged", -1e6]; !(_eng isEqualType 0) || { (time - _eng) >= 30 } }
     // cached, or called home to be cached (AIC_fnc_cacheCycle)
     && { (_rec getOrDefault ["cache", []]) isEqualTo [] && { !((_rec getOrDefault ["cacheWanted", false]) isEqualTo true) } }

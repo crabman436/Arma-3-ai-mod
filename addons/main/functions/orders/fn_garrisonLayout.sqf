@@ -78,7 +78,8 @@ private _large = _builtR > AIC_POST_LARGE;
 private _fnc_angDiff = {params ["_a", "_b"]; abs (((_a - _b + 540) % 360) - 180)};
 
 // --- the approaches: roads coming in across the ring ------------------------------
-private _cands = [];
+private _candKeys = [];
+private _candData = [];
 {
     private _d = _x distance2D _c;
     if (_d < (_ringR * 0.7) || {_d > (_ringR + 100)}) then {continue};
@@ -93,17 +94,18 @@ private _cands = [];
     private _off = [_dir, _b] call _fnc_angDiff;
     if (_off > 50 && {_off < 130}) then {continue};
     if (_off >= 130) then {_dir = _dir + 180};
-    _cands pushBack [abs (_d - (_ringR + 20)), _b, _rp, _dir % 360, _w max 4];
+    private _idx = _candData pushBack [_b, _rp, _dir % 360, _w max 4];
+    _candKeys pushBack [abs (_d - (_ringR + 20)), _b, _idx];
 } forEach (_c nearRoads (_ringR + 100));
-_cands sort true;
+_candKeys sort true;
 private _approaches = [];
 {
-    _x params ["", "_b", "_rp", "_dir", "_w"];
+    (_candData select (_x select 2)) params ["_b", "_rp", "_dir", "_w"];
     if ((count _approaches) >= AIC_APPROACH_MAX) exitWith {};
     if ((_approaches findIf {([_x select 0, _b] call _fnc_angDiff) < AIC_APPROACH_GAP}) >= 0) then {continue};
     if ([_rp] call AIC_fnc_onRunway) then {continue};
     _approaches pushBack [_b, _rp, _dir, _w];
-} forEach _cands;
+} forEach _candKeys;
 
 // --- outposts: open high ground on the ring where no road comes in ------------------
 private _outposts = [];

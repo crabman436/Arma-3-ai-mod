@@ -89,7 +89,7 @@ if (_on) exitWith {
     (count _held) + _releasedVehs
 };
 
-private _leader = leader _group;
+private _leader = [_group, false] call AIC_fnc_groupLeader;
 private _hold = _units select {
     alive _x && { _x isNotEqualTo _leader } && { isNull objectParent _x } && { !isPlayer _x }
     && { !(_x getVariable ["AIC_pathOff", false]) }

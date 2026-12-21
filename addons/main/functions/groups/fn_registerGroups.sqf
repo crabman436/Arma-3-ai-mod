@@ -171,10 +171,14 @@ private _staleKeys = (keys _groupData) select {!(_x in _newData)};
         if (!isNil {_oldGrp getVariable "AIC_hc"}) then {
             _oldGrp setVariable ["AIC_hc", nil, true];
         };
+        _oldGrp setVariable ["AIC_suppress", nil];
         // a released group must never stay frozen by AIC (setGroupSim
         // respects "AIC_noDynSim" itself)
         if ((_oldRec isEqualType createHashMap && {(_oldRec getOrDefault ["parked", false]) isEqualTo true}) || {dynamicSimulationEnabled _oldGrp}) then {
             [_commander, _oldGrp, false] call AIC_fnc_setGroupSim;
+        };
+        if (_oldRec isEqualType createHashMap && { (_oldRec getOrDefault ["cache", []]) isNotEqualTo [] }) then {
+            [_commander, _oldGrp] call AIC_fnc_uncacheGroup;
         };
         // a released group gets its automatic combat and free driving back
         // (no-op unless it marches; sent to its owner through AIC_fnc_do)

@@ -189,8 +189,8 @@ if (!isNull _object) exitWith {
     private _gd = _cmd getOrDefault ["groupData", createHashMap];
     private _rec = if (_gd isEqualType createHashMap) then { _gd getOrDefault [hashValue _group, createHashMap] } else { createHashMap };
     if (!(_rec isEqualType createHashMap) || { count _rec == 0 } || { (_rec getOrDefault ["removed", false]) isEqualTo true }) exitWith { false };
+    if (_object isKindOf "CAManBase" && { isPlayer _object }) exitWith { false };
     if (_object isKindOf "CAManBase") then {
-        if (isPlayer _object) exitWith { false };
         [_object] call _fnc_attachUnit;
     } else {
         [_object, _side] call _fnc_attachVehicle;

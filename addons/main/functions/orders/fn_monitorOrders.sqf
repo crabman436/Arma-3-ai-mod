@@ -814,9 +814,11 @@ private _consolidate = [];
 } forEach _attackSplits;
 
 {
+    private _goLdr = [_x, false] call AIC_fnc_groupLeader;
+    if (isNull _goLdr) then { continue };
     private _rec = _groupData getOrDefault [hashValue _x, createHashMap];
     _rec set ["landTries", (_rec getOrDefault ["landTries", 0]) + 1];
-    private _base = [_cmd, getPosATL (leader _x)] call AIC_fnc_nearestBase;
+    private _base = [_cmd, getPosATL _goLdr] call AIC_fnc_nearestBase;
     private _slot = [_cmd, _x, [_cmd, _base] call AIC_fnc_getObjective, true] call AIC_fnc_parkSlot;
     [_cmd, _x, "RTB", _slot, "", true] call AIC_fnc_issueOrder;
     _changes = _changes + 1;
@@ -876,7 +878,8 @@ private _consolidate = [];
             _x setVariable ["AIC_dismounted", nil];
         };
     } forEach (units _group);
-    private _leaderOut = _leaderIn && {((objectParent (leader _group)) in _dismounted) || {isNull objectParent (leader _group)}};
+    private _abLdr = [_group, false] call AIC_fnc_groupLeader;
+    private _leaderOut = _leaderIn && { isNull _abLdr || { (objectParent _abLdr) in _dismounted } || { isNull objectParent _abLdr } };
     ["%1: group %2 abandons %3 immobilised vehicle(s) on %4%5", [
         _side, groupId _group, count _dismounted, _rec getOrDefault ["task", ""],
         if (_leaderOut) then {", released"} else {", goes on without them"}
@@ -888,7 +891,7 @@ private _consolidate = [];
             [_cmd, _group, _rec getOrDefault ["task", "IDLE"], +(_rec getOrDefault ["taskPos", []]), _rec getOrDefault ["objective", ""], true] call AIC_fnc_issueOrder;
         };
     };
-    _rec set ["lastPos", getPosATL (leader _group)];
+    if (!isNull _abLdr) then { _rec set ["lastPos", getPosATL _abLdr]; };
     _rec set ["lastMoveTime", time];
     _rec set ["stuckCount", 0];
     _changes = _changes + 1;
@@ -904,7 +907,8 @@ private _consolidate = [];
     [_rec, true] call AIC_fnc_setIdle;
     [_group, "setBehaviourStrong", "AWARE"] call AIC_fnc_do;
     [_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;
-    _rec set ["lastPos", getPosATL (leader _group)];
+    private _guLdr = [_group, false] call AIC_fnc_groupLeader;
+    if (!isNull _guLdr) then { _rec set ["lastPos", getPosATL _guLdr]; };
     _rec set ["lastMoveTime", time];
     _rec set ["stuckCount", 0];
     _changes = _changes + 1;
@@ -920,7 +924,8 @@ private _consolidate = [];
             round (time - (_rec getOrDefault ["lastMoveTime", time]))
         ]] call AIC_fnc_log;
         [_cmd, _group, _task, _taskPos, _objId, true] call AIC_fnc_issueOrder;
-        _rec set ["lastPos", getPosATL (leader _group)];
+        private _reLdr = [_group, false] call AIC_fnc_groupLeader;
+        if (!isNull _reLdr) then { _rec set ["lastPos", getPosATL _reLdr]; };
         _rec set ["lastMoveTime", time];
         if (_stuck) then {
             _rec set ["stuckCount", (_rec getOrDefault ["stuckCount", 0]) + 1];

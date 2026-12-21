@@ -91,15 +91,17 @@ if (
 // --- ask for an early commander cycle, so the general reacts in seconds
 // rather than at the end of "loopInterval"
 // (the pending test first: during a fight a request is usually pending)
-if (!((_cmd getOrDefault ["replanRequested", false]) isEqualTo true)
+private _reqPending = (_cmd getOrDefault ["replanRequested", false]) isEqualTo true;
+private _urgPending = _reqPending && { (_cmd getOrDefault ["replanUrgent", false]) isEqualTo true };
+if (!_urgPending
     && { ([_cmd, "replanOnContact"] call AIC_fnc_getSetting) isEqualTo true }) then {
 
     private _reason = "";
     private _urgent = false;
-    if ((time - _prevEngaged) >= AIC_REPLAN_FRESH_CONTACT) then {
+    if (!_reqPending && { (time - _prevEngaged) >= AIC_REPLAN_FRESH_CONTACT }) then {
         _reason = "contact";
     } else {
-        if (_hit && { (time - _prevHit) >= AIC_REPLAN_FRESH_CONTACT }) then {
+        if (!_reqPending && { _hit } && { (time - _prevHit) >= AIC_REPLAN_FRESH_CONTACT }) then {
             _reason = "under fire";
         } else {
             private _type = _rec getOrDefault ["type", "INF"];

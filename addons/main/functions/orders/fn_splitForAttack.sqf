@@ -94,7 +94,6 @@ private _bestScore = -1e9;
 } forEach [60, -60];
 if (_via isEqualTo []) exitWith {false};
 
-private _wasMarching = _group getVariable ["AIC_marching", false];
 private _new = [_cmd, _group, 2] call AIC_fnc_splitGroup;
 if (_new isEqualTo []) exitWith {false};
 
@@ -104,14 +103,6 @@ if (_new isEqualTo []) exitWith {false};
 private _team = _new select 0;
 _team setVariable ["AIC_attackVia", _via];
 [_cmd, _team, "ATTACK", _target, _objective] call AIC_fnc_issueOrder;
-// AIC_marching wasn't set on the new team, so setMarch(false) inside issueOrder
-// exits early without re-enabling AUTOCOMBAT on its units
-if (_wasMarching && {!(_team getVariable ["AIC_marching", false])}) then {
-    private _teamUnits = (units _team) select {alive _x && {!isPlayer _x}};
-    if (_teamUnits isNotEqualTo []) then {
-        [_teamUnits, "batch", [["marchAutoCombat", false]]] call AIC_fnc_do;
-    };
-};
 
 ["%1: squad %2 splits for the attack, team %3 flanks via %4", [
     _cmd getOrDefault ["side", sideUnknown], groupId _group, groupId _team, _via apply {round _x}

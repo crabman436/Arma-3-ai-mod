@@ -339,14 +339,13 @@ if (_free isNotEqualTo [] && {_buildings isNotEqualTo []}) then {
         private _idx = _x select 1;
         private _b = _buildings select _idx;
         private _bps = [_b] call _fnc_freePositions;
-        if (_bps isNotEqualTo []) then {
-            private _top = 0;
-            {_top = _top max (_x select 2)} forEach _bps;
-            _freeOf set [_idx, _bps];
-            _order pushBack [(_b distance2D _anchor) - AIC_BUILDING_HEIGHT_W * _top - 1.5 * ((count _bps) min 8), _idx];
-            _collectedPos = _collectedPos + (count _bps);
-            if ((count _order) >= _minBuildings && {_collectedPos >= _minPositions}) exitWith {};
-        };
+        if (_bps isEqualTo []) then { continue };
+        private _top = 0;
+        {_top = _top max (_x select 2)} forEach _bps;
+        _freeOf set [_idx, _bps];
+        _order pushBack [(_b distance2D _anchor) - AIC_BUILDING_HEIGHT_W * _top - 1.5 * ((count _bps) min 8), _idx];
+        _collectedPos = _collectedPos + (count _bps);
+        if ((count _order) >= _minBuildings && {_collectedPos >= _minPositions}) exitWith {};
     } forEach _proxy;
     _order sort true;
 

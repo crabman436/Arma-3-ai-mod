@@ -55,39 +55,50 @@ private _isLocal = local _group;
 private _reported = if (_isLocal) then {[]} else {(([] call AIC_fnc_hcKnown) getOrDefault [hashValue _group, [[]]]) select 0};
 if (!_isLocal && {_reported isEqualTo []} && {(_sentries findIf {local _x}) < 0}) exitWith {false};
 
-private _spotted = objNull;
-private _where = [];
+private _foundKeys = [];
+private _foundData = [];
+private _seenTargets = [];
 {
     private _sentry = _x;
     private _localSentry = local _sentry;
     {
-        _x params ["_tPos", "", "_tSide", "", "_target"];
+        _x params ["_tPos", "", "_tSide", "", "_target", ["_err", 0]];
         if (
             _tSide != _side
             && {_tSide in [west, east, independent, civilian]}
             && {(_side getFriend _tSide) < AIC_HOSTILE_FRIEND}
-            && {!isNull _target && {alive _target}}
+            && {!isNull _target && {alive _target} && {!captive _target}}
+            && {!(_target isKindOf "Air" && { ((getPosATL _target) select 2) > 150 })}
+            && {!(_err isEqualType 0) || { _err <= 150 }}
             && {_localSentry || {(_tPos distance2D _sentry) <= AIC_SENTRY_RANGE}}
-        ) exitWith {
-            _spotted = _target;
-            _where = [_tPos select 0, _tPos select 1, 0];
+            && {!(_target in _seenTargets)}
+        ) then {
+            _seenTargets pushBack _target;
+            private _d = _sentry distance2D _tPos;
+            private _score = _d - ([0, 60] select (_target isKindOf "LandVehicle"));
+            private _idx = _foundData pushBack [_target, [_tPos select 0, _tPos select 1, 0]];
+            _foundKeys pushBack [_score, _idx];
         };
     } forEach (if (_localSentry) then {_sentry nearTargets AIC_SENTRY_RANGE} else {_reported});
-    if (!isNull _spotted) exitWith {};
 } forEach _sentries;
-if (isNull _spotted) exitWith {false};
+if (_foundKeys isEqualTo []) exitWith {false};
+
+_foundKeys sort true;
+(_foundData select ((_foundKeys select 0) select 1)) params ["_spotted", "_where"];
+private _revealTargets = (_foundKeys select [0, 3]) apply { (_foundData select (_x select 1)) select 0 };
 
 _obj set ["alarmTime", time];
 _obj set ["alarmPos", _where];
-// the general hears of it now, not at the end of his cycle
-if (([_cmd, "replanOnContact"] call AIC_fnc_getSetting) isEqualTo true) then {
-    [_cmd, format ["alarm at %1", _id]] call AIC_fnc_requestReplan;
-};
-
-// only groups at the place (DEFEND / PATROL / IDLE nearby) wake and learn of it
 private _objPos = _obj getOrDefault ["pos", []];
 private _objR = _obj getOrDefault ["radius", 300];
 if (!(_objR isEqualType 0) || {_objR <= 0}) then {_objR = 300};
+// the general hears of it now, not at the end of his cycle (urgent if close to perimeter)
+if (([_cmd, "replanOnContact"] call AIC_fnc_getSetting) isEqualTo true) then {
+    private _urgentAlarm = count _objPos >= 2 && { (_where distance2D _objPos) <= (_objR + 150) };
+    [_cmd, format ["alarm at %1", _id], _urgentAlarm] call AIC_fnc_requestReplan;
+};
+
+// only groups at the place (DEFEND / PATROL / IDLE nearby) wake and learn of it
 private _nearR = (_objR * 1.5) max (_objR + 300);
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 private _told = 0;
@@ -99,10 +110,18 @@ private _told = 0;
         && {(_r getOrDefault ["task", ""]) in ["DEFEND", "PATROL", "IDLE"]}
     ) then {
         private _g = _r getOrDefault ["group", grpNull];
-        private _ldr = leader _g;
-        if (!isNull _g && {!isNull _ldr} && {alive _ldr} && {count _objPos < 2 || {(_ldr distance2D _objPos) <= _nearR}}) then {
+        private _ldr = [_g, false] call AIC_fnc_groupLeader;
+        if (!isNull _g && {!isNull _ldr} && {count _objPos < 2 || {(_ldr distance2D _objPos) <= _nearR}}) then {
             [_cmd, _g, false] call AIC_fnc_setGroupSim;
-            [_g, "reveal", [_spotted, 2.5]] call AIC_fnc_do;
+            { [_g, "reveal", [_x, 2.5]] call AIC_fnc_do; } forEach _revealTargets;
+            private _watchMen = (units _g) select {
+                alive _x && { isNull objectParent _x } && { !isPlayer _x }
+                && { !(_x getVariable ["AIC_sentry", false]) }
+                && { (behaviour _x) isNotEqualTo "COMBAT" }
+            };
+            if (_watchMen isNotEqualTo []) then {
+                [_watchMen, "doWatch", _where] call AIC_fnc_do;
+            };
             _told = _told + 1;
         };
     };

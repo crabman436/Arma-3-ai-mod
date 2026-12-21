@@ -407,6 +407,7 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
     };
 };
 if (_task isEqualTo "TRANSPORTED") exitWith {
+    [_group, false] call AIC_fnc_setMarch;
     _record set ["staged", false];
     _record set ["overwatch", false];
     _record set ["overwatchPos", []];

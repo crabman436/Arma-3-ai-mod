@@ -46,7 +46,7 @@ if (_groups isEqualTo [] || {!(_groupData isEqualType createHashMap)}) exitWith 
 
 private _threshold = [_commander, "retreatThreshold"] call AIC_fnc_getSetting;
 
-private _excludedTasks = ["RETREAT", "TRANSPORT", "TRANSPORTED", "RTB", "RECON"];
+private _excludedTasks = ["RETREAT", "TRANSPORT", "TRANSPORTED", "RTB", "RECON", "SUPPORT", "SUPPLY"];
 private _useMorale = ([_commander, "useMorale"] call AIC_fnc_getSetting) isEqualTo true;
 // a base's quick-reaction force is kept for the base (AIC_fnc_garrisonCycle)
 private _skipQRF = !_includeQRF
