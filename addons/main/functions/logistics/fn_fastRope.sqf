@@ -100,12 +100,17 @@ _rec set ["ropeAce", false];
         _rec set ["ropeAce", true];
         ["fastRope: %1 deploys %2 men by ACE3 fast rope", [typeOf _veh, count _units]] call AIC_fnc_log;
         private _t0 = time;
+        private _aceTimedOut = false;
         // done: nobody of them aboard in a cargo seat, nobody on a rope
         waitUntil {
             sleep 1;
+            _aceTimedOut = (time - _t0) > AIC_ROPE_RUN_MAX;
             !alive _veh
-            || { (time - _t0) > AIC_ROPE_RUN_MAX }
-            || { (time - _t0) > 6 && { (_units findIf { alive _x && { (!isNull attachedTo _x) || { (objectParent _x) isEqualTo _veh && { ((assignedVehicleRole _x) param [0, ""]) == "cargo" } } } }) < 0 } }
+            || { _aceTimedOut }
+            || { (time - _t0) > 6 && { (_units findIf { alive _x && { (!isNull attachedTo _x) || { (objectParent _x) isEqualTo _veh && { (_veh getCargoIndex _x) >= 0 } } } }) < 0 } }
+        };
+        if (_aceTimedOut && { alive _veh } && { !isNil "ace_fastroping_fnc_cutRopes" }) then {
+            [_veh] call ace_fastroping_fnc_cutRopes;
         };
         // anybody still hanging (timed out) is let go
         { if (!isNull attachedTo _x) then { detach _x; }; } forEach _units;
@@ -261,8 +266,24 @@ _rec set ["ropeAce", false];
                     _x set [4, _k];
                     continue;
                 };
-                private _gz = getTerrainHeightASL _a;
-                private _feet = (_top - AIC_ROPE_SPEED * (time - _s)) max _gz;
+                private _gz = (getTerrainHeightASL _a) max 0;
+                private _estFeet = _top - AIC_ROPE_SPEED * (time - _s);
+                if ((_estFeet - _gz) < 6) then {
+                    private _surf = lineIntersectsSurfaces [
+                        [_a select 0, _a select 1, (_estFeet max _gz) + 2],
+                        [_a select 0, _a select 1, _gz],
+                        _u, _veh, true, 4, "GEOM", "FIRE"
+                    ];
+                    private _si = _surf findIf {
+                        private _o2 = _x select 2;
+                        private _o3 = _x select 3;
+                        !(_o2 isKindOf "CAManBase") && { !(_o3 isKindOf "CAManBase") }
+                    };
+                    if (_si >= 0) then {
+                        _gz = _gz max (((_surf select _si) select 0) select 2);
+                    };
+                };
+                private _feet = _estFeet max _gz;
                 if (_feet <= _gz + 0.05) then {
                     detach _u;
                     _u setPosASL [_a select 0, _a select 1, _gz];

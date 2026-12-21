@@ -144,6 +144,7 @@ _best params ["_tGroup", "_tRec", "_cargo", "_cRec", "_veh", "_pickup"];
 // --- aboard the ride ----------------------------------------------------------------
 [_cmd, _group, false] call AIC_fnc_setGroupSim;
 [_group] call AIC_fnc_clearWaypoints;
+[_group, false] call AIC_fnc_setMarch;
 [_group, "setBehaviour", "AWARE"] call AIC_fnc_do;
 [_group, "setSpeedMode", "FULL"] call AIC_fnc_do;
 [_units, "allowGetIn", true] call AIC_fnc_do;

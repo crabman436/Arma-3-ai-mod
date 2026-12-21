@@ -196,7 +196,8 @@ _cmd set ["collectedMarkers", _collected];
 // ---------------------------------------------------------------- 2b. base markers (own side only)
 private _basePrefix = AIC_MARKER_BASE_PREFIX + toLowerANSI str _side; // west / east / guer / civ
 if (_side in [west, east, independent, civilian]) then {
-    private _hqMarkers = [];
+    private _hqEntries = [];
+    private _hqKeys = [];
     private _otherBaseMarkers = [];
     {
         private _marker = _x;
@@ -212,7 +213,8 @@ if (_side in [west, east, independent, civilian]) then {
             _collected set [_marker, _mPos];
             private _entry = [_mPos, _name, _radius, _priority];
             if (_hasHq && { (_mPos distance2D _hqPos) <= (_radius max 1) }) then {
-                _hqMarkers pushBack [_mPos distance2D _hqPos, -_radius, _entry];
+                _hqKeys pushBack [_mPos distance2D _hqPos, -_radius, count _hqEntries];
+                _hqEntries pushBack _entry;
             } else {
                 _otherBaseMarkers pushBack _entry;
             };
@@ -221,8 +223,8 @@ if (_side in [west, east, independent, civilian]) then {
 
     // process the HQ-covering base marker first (nearest to HQ, largest radius
     // on tie) so a smaller adjacent base marker never blocks BASE_HQ
-    _hqMarkers sort true;
-    private _orderedBaseMarkers = (_hqMarkers apply { _x select 2 }) + _otherBaseMarkers;
+    _hqKeys sort true;
+    private _orderedBaseMarkers = (_hqKeys apply { _hqEntries select (_x select 2) }) + _otherBaseMarkers;
     {
         _x params ["_mPos", "_name", "_radius", "_priority"];
         // one base per place: two base records at one spot would each

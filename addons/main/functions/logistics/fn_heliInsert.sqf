@@ -319,10 +319,9 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
                 _cRec = _pr;
             } else {
                 {
-                    if (_x isEqualType grpNull && { !isNull _x }) then {
-                        private _rr = _groupData getOrDefault [hashValue _x, createHashMap];
-                        if ([_x, _rr] call _fnc_isRiding) exitWith { _cGroup = _x; _cRec = _rr; };
-                    };
+                    if !(_x isEqualType grpNull && { !isNull _x }) then { continue };
+                    private _rr = _groupData getOrDefault [hashValue _x, createHashMap];
+                    if ([_x, _rr] call _fnc_isRiding) exitWith { _cGroup = _x; _cRec = _rr; };
                 } forEach (_tRec getOrDefault ["riders", []]);
             };
         };
@@ -548,8 +547,8 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
             call _fnc_release;
             _hold = -1;
             _tries = _tries + 1;
-            if (_h isEqualTo []) exitWith { ["no rope points on this helicopter"] call _fnc_ropeOff; };
-            if (_tries > 3) exitWith { ["no rope point near by"] call _fnc_ropeOff; };
+            if (_h isEqualTo []) then { ["no rope points on this helicopter"] call _fnc_ropeOff; continue; };
+            if (_tries > 3) then { ["no rope point near by"] call _fnc_ropeOff; continue; };
             // ropePoint checks ring 0 first and may return _vPos itself (same
             // clear centre while a side door hangs over a roof); probe _vPos
             // first, then cycle the 15..80 m offset rings across subsequent ticks

@@ -32,26 +32,37 @@
 
 params [["_cmd", createHashMap, [createHashMap]], ["_group", grpNull, [grpNull]]];
 
-if (!isServer || { isNull _group } || { !local _group }) exitWith { 0 };
-private _rec = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _group, createHashMap];
-if (count _rec == 0 || { (_rec getOrDefault ["cache", []]) isNotEqualTo [] }) exitWith { 0 };
+if (!isServer || { isNull _group }) exitWith { 0 };
 
-private _leader = leader _group;
-private _men = (units _group) select { alive _x && { _x isNotEqualTo _leader } };
-if (!alive _leader || { _men isEqualTo [] } || { ((units _group) findIf { isPlayer _x || { !isNull objectParent _x } }) >= 0 }) exitWith { 0 };
-
-private _vars = ["AIC_garrisonSpot", "AIC_garrisonStance", "AIC_sentry", "AIC_buildingPos"];
-private _cache = _men apply {
-    private _u = _x;
-    [typeOf _u, getUnitLoadout _u, getPosASL _u, getDir _u, damage _u, skill _u, rank _u, unitPos _u,
-        _vars apply { [_x, _u getVariable _x] } select { !isNil { _x select 1 } }]
-};
-// all in one frame: no cycle sees half a group
+// all checks, snapshot, deletion and record updates in one frame: no
+// scheduled yield can delete a freshly woken/fighting squad or leave the
+// leader invincible
+private _stored = 0;
 isNil {
+    if (isNull _group || { !local _group } || { !dynamicSimulationEnabled _group }) exitWith {};
+    private _rec = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _group, createHashMap];
+    if (count _rec == 0 || { (_rec getOrDefault ["cache", []]) isNotEqualTo [] }) exitWith {};
+    private _engaged = _rec getOrDefault ["lastEngaged", -1e6];
+    if (_engaged isEqualType 0 && { (time - _engaged) <= AIC_CACHE_CALM }) exitWith {};
+
+    private _leader = leader _group;
+    private _allUnits = units _group;
+    private _men = _allUnits select { alive _x && { _x isNotEqualTo _leader } };
+    if (!alive _leader || { _men isEqualTo [] } || { (_allUnits findIf { isPlayer _x || { !isNull objectParent _x } }) >= 0 }) exitWith {};
+
+    private _vars = ["AIC_garrisonSpot", "AIC_garrisonStance", "AIC_sentry", "AIC_buildingPos"];
+    private _cache = _men apply {
+        private _u = _x;
+        [typeOf _u, getUnitLoadout _u, getPosASL _u, getDir _u, damage _u, skill _u, rank _u, unitPos _u,
+            _vars apply { [_x, _u getVariable _x] } select { !isNil { _x select 1 } }]
+    };
     { deleteVehicle _x; } forEach _men;
     _leader allowDamage false;
     _rec set ["cache", _cache];
     _rec set ["cacheTime", time];
+    _stored = count _cache;
 };
-["cache: %1 stored %2 men of group %3", [_cmd getOrDefault ["side", sideUnknown], count _cache, groupId _group]] call AIC_fnc_log;
-count _cache
+if (_stored > 0) then {
+    ["cache: %1 stored %2 men of group %3", [_cmd getOrDefault ["side", sideUnknown], _stored, groupId _group]] call AIC_fnc_log;
+};
+_stored

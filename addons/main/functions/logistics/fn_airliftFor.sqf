@@ -104,7 +104,7 @@ if (count _rec == 0 || { (_rec getOrDefault ["task", ""]) in ["TRANSPORT", "TRAN
 private _men = (units _group) select { alive _x };
 if (_men isEqualTo [] || { (_men findIf { isPlayer _x }) >= 0 }) exitWith { false };
 
-private _leader = leader _group;
+private _leader = [_group] call AIC_fnc_groupLeader;
 if (isNull _leader || { !alive _leader }) then { _leader = _men select 0; };
 private _from = getPosATL _leader;
 private _trip = _from distance2D _pos;
@@ -125,6 +125,26 @@ if (_b isEqualTo [] || { (_b select 0) isEqualTo (_a select 0) }) exitWith { fal
 private _bDist = (_b select 1) distance2D _pos;
 if (_bDist > AIC_AIRLIFT_DEST || { _bDist > _trip * 0.5 }) exitWith { false };
 
+// veto departure or destination airfields under immediate ground threat or fresh heavy AA
+private _aPos = _a select 1;
+private _bPos = _b select 1;
+if (
+    ([_cmd, _aPos, AIC_PICKUP_DANGER_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo []
+    || { ([_cmd, _bPos, AIC_PICKUP_DANGER_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo [] }
+) exitWith { false };
+private _aaDanger = ((_cmd getOrDefault ["threats", []]) + (_cmd getOrDefault ["knownEnemies", []])) findIf {
+    if !(_x isEqualType createHashMap) then { false } else {
+        private _aa = _x getOrDefault ["aaLevel", 0];
+        private _stamp = _x getOrDefault ["lastSeen", _x getOrDefault ["newestSeen", -1e6]];
+        private _ap = _x getOrDefault ["pos", []];
+        _aa isEqualType 0 && { _aa >= 2 }
+            && { _stamp isEqualType 0 } && { (time - _stamp) <= 120 }
+            && { _ap isEqualType [] } && { count _ap >= 2 }
+            && { (_ap distance2D _aPos) <= 1500 || { (_ap distance2D _bPos) <= 1500 } }
+    }
+};
+if (_aaDanger >= 0) exitWith { false };
+
 _cmd set ["airlifts", _lifts];
 private _n = count _men;
 
@@ -137,7 +157,9 @@ private _lift = createHashMap;
         && { ((_y get "to") select 0) isEqualTo (_b select 0) }
         && { (time - (_y get "created")) <= AIC_AIRLIFT_JOIN }
         && { ((_y get "seats") - (_y get "booked")) >= _n }
-        && { alive _lv } && { canMove _lv } && { alive (driver _lv) } && { (locked _lv) != 2 }) exitWith { _lift = _y; };
+        && { alive _lv } && { canMove _lv } && { (damage _lv) <= 0.3 }
+        && { (_lv distance2D _from) <= AIC_AIRLIFT_WALK }
+        && { alive (driver _lv) } && { (locked _lv) != 2 }) exitWith { _lift = _y; };
 } forEach _lifts;
 
 if (count _lift == 0) then {
@@ -149,11 +171,11 @@ if (count _lift == 0) then {
         private _r = _x;
         private _g = _r getOrDefault ["group", grpNull];
         if (isNull _g) then { continue };
-        private _v = objectParent (leader _g);
-        if (isNull _v || { !(_v isKindOf "Plane") } || { !alive _v } || { !canMove _v } || { (fuel _v) < 0.4 } || { (locked _v) == 2 }) then { continue };
+        private _v = objectParent ([_g] call AIC_fnc_groupLeader);
+        if (isNull _v || { !(_v isKindOf "Plane") } || { !alive _v } || { !canMove _v } || { (damage _v) > 0.3 } || { (fuel _v) < 0.4 } || { (locked _v) == 2 }) then { continue };
         private _drv = driver _v;
         if (isNull _drv || { !alive _drv } || { (group _drv) isNotEqualTo _g }) then { continue };
-        if (!isTouchingGround _v || { (abs (speed _v)) > 2 } || { (_v distance2D (_a select 1)) > AIC_AIRFIELD_TURNAROUND_RANGE }) then { continue };
+        if (!isTouchingGround _v || { (abs (speed _v)) > 2 } || { (_v distance2D (_a select 1)) > AIC_AIRFIELD_TURNAROUND_RANGE } || { (_v distance2D _from) > AIC_AIRLIFT_WALK }) then { continue };
         if (((crew _v) findIf { isPlayer _x }) >= 0) then { continue };
         private _seats = {
             _x params ["_u", "_role", "_cIdx", "", ["_isFFV", false]];
@@ -193,6 +215,7 @@ if (count _lift == 0) exitWith { false };
 private _veh = _lift get "veh";
 [_cmd, _group, false] call AIC_fnc_setGroupSim;
 [_group] call AIC_fnc_clearWaypoints;
+[_group, false] call AIC_fnc_setMarch;
 _rec set ["task", "TRANSPORTED"];
 _rec set ["taskPos", +_pos];
 _rec set ["taskTime", time];

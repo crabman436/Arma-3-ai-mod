@@ -30,8 +30,9 @@
         The group record gets task "SUPPORT"; the index of the loiter
         waypoint is stored on the group as "AIC_airLoiterWp" so the support
         cycle knows when the aircraft is back and available again.
-        Sets "lastAirTime" on the commander and reports to players.
-        Cooldowns and target choice are the caller's (AIC_fnc_supportCycle).
+        Sets "lastAirTime" ("lastCapTime" for "CAP") on the commander and
+        reports to players. Cooldowns and target choice are the caller's
+        (AIC_fnc_supportCycle).
 
     Parameters:
         0: HASHMAP - commander
@@ -65,7 +66,7 @@ if (_mode isNotEqualTo "CAP") then { _mode = "CAS"; };
 
 private _side = _cmd getOrDefault ["side", side _group];
 private _target = [_pos select 0, _pos select 1, 0];
-private _leader = leader _group;
+private _leader = [_group] call AIC_fnc_groupLeader;
 private _veh = vehicle _leader;
 private _isPlane = _veh isKindOf "Plane";
 private _now = time;
@@ -263,7 +264,7 @@ _wpLoiter setWaypointCompletionRadius 100;
 _group setVariable ["AIC_airLoiterWp", _wpLoiter select 1];
 
 // ---------------------------------------------------------------- bookkeeping
-_cmd set ["lastAirTime", time];
+_cmd set [["lastAirTime", "lastCapTime"] select (_mode isEqualTo "CAP"), time];
 
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 private _record = _groupData getOrDefault [hashValue _group, createHashMap];

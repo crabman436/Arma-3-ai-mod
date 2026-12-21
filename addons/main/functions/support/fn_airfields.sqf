@@ -29,13 +29,12 @@ if (count _main >= 2 && { (_main select 0) != 0 || { (_main select 1) != 0 } }) 
 };
 private _secondary = _world >> "SecondaryAirports";
 if (isClass _secondary) then {
-    for "_i" from 0 to ((count _secondary) - 1) do {
-        private _cfg = _secondary select _i;
-        if (isClass _cfg) then {
-            private _p = getArray (_cfg >> "ilsPosition");
-            if (count _p >= 2 && { (_p select 0) != 0 || { (_p select 1) != 0 } }) then { _fields pushBack [_i + 1, [_p select 0, _p select 1, 0]]; };
+    {
+        private _p = getArray (_x >> "ilsPosition");
+        if (count _p >= 2 && { (_p select 0) != 0 || { (_p select 1) != 0 } }) then {
+            _fields pushBack [_forEachIndex + 1, [_p select 0, _p select 1, 0]];
         };
-    };
+    } forEach ("true" configClasses _secondary);
 };
 
 AIC_ns set ["airfields", _fields];

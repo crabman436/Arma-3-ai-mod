@@ -131,6 +131,7 @@ private _cmd = createHashMapFromArray [
     ["lastPlanTime", -1e6],
     ["lastArtyTime", -1e6],
     ["lastAirTime", -1e6],
+    ["lastCapTime", -1e6],
     ["markers", []],
     ["garrisons", createHashMap],
     ["deadQueue", []],

@@ -297,7 +297,7 @@ if (_isHeli) then {
         if (!(_r isEqualType createHashMap) || { (_r getOrDefault ["group", grpNull]) isEqualTo _tGroup }) then { continue };
         if ((_r getOrDefault ["type", ""]) isNotEqualTo "HELI") then { continue };
         // one standing on the ground anywhere (parked, landed) takes its spot
-        private _rv = objectParent (leader (_r getOrDefault ["group", grpNull]));
+        private _rv = objectParent ([_r getOrDefault ["group", grpNull]] call AIC_fnc_groupLeader);
         if (!isNull _rv && { alive _rv } && { [_rv] call AIC_fnc_isLanded }) then { _busyLz pushBack (getPosATL _rv); };
         if ((_r getOrDefault ["task", ""]) isNotEqualTo "TRANSPORT") then { continue };
         private _d = _r getOrDefault ["dropPos", []];
@@ -327,13 +327,14 @@ private _fnc_apart = {
             if (_rq isNotEqualTo [] && { !surfaceIsWater _rq } && { (_busyLz findIf { (_x distance2D _rq) < AIC_LZ_SEPARATION }) < 0 }
                 && { _near isEqualTo [] || { (_rq distance2D _near) <= _maxFrom } }
                 && { _keepFrom isEqualTo [] || { (_rq distance2D _keepFrom) >= _dKeep } }
-                && { ([_cmd, _rq, AIC_ROPE_SAFE_RADIUS] call AIC_fnc_nearestThreat) isEqualTo [] }) exitWith { _found = _rq; };
+                && { ([_cmd, _rq, AIC_ROPE_SAFE_RADIUS] call AIC_fnc_nearestThreat) isEqualTo [] }) then { _found = _rq; };
         } else {
             if (!surfaceIsWater _q && { (_busyLz findIf { (_x distance2D _q) < AIC_LZ_SEPARATION }) < 0 }
                 && { _near isEqualTo [] || { (_q distance2D _near) <= _maxFrom } }
                 && { _keepFrom isEqualTo [] || { (_q distance2D _keepFrom) >= _dKeep } }
-                && { (_q isFlatEmpty [12, -1, 0.3, 12, 0, false]) isNotEqualTo [] }) exitWith { _found = _q; };
+                && { (_q isFlatEmpty [12, -1, 0.3, 12, 0, false]) isNotEqualTo [] }) then { _found = _q; };
         };
+        if (_found isNotEqualTo []) exitWith {};
     } forEach [0, 90, 180, 270, 45, 135, 225, 315];
     if (_found isEqualTo []) then { _found = _p; };
     _found
@@ -531,6 +532,7 @@ _dropPos = [_dropPos select 0, _dropPos select 1, 0];
 [_cmd, _cGroup, false] call AIC_fnc_setGroupSim;
 [_tGroup] call AIC_fnc_clearWaypoints;
 [_cGroup] call AIC_fnc_clearWaypoints;
+[_cGroup, false] call AIC_fnc_setMarch;
 
 private _tBeh = if (_isHeli || _isPlane) then { "CARELESS" } else { "AWARE" };
 [_tGroup, "setBehaviour", _tBeh] call AIC_fnc_do;
@@ -615,7 +617,8 @@ if (!_isPlane) then {
 [_cGroup, "setCurrentWaypoint", _wpGetIn] call AIC_fnc_do;
 
 // ---------------------------------------------------------------- records
-private _tLeader = leader _tGroup;
+private _tLeader = [_tGroup] call AIC_fnc_groupLeader;
+if (isNull _tLeader) then { _tLeader = _drv; };
 private _rideLength = _pickupPos distance2D _dropPos;
 private _rideLimit = AIC_RIDE_TIMEOUT max (round (2 * _rideLength / (if (_isHeli || _isPlane) then { 35 } else { 8 }) + 240));
 
