@@ -138,6 +138,9 @@ if (_kind isEqualTo "Empty") exitWith {
         if ((_rec getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED"]) then {
             ["%1: group %2 wiped out during a ride (%3)", [_side, [groupId _group, _key] select (isNull _group), _rec get "task"]] call AIC_fnc_log;
         };
+        if (["replanOnContact"] call _fnc_flag) then {
+            [_cmd, format ["group %1 wiped out", [groupId _group, _key] select (isNull _group)], true] call AIC_fnc_requestReplan;
+        };
     };
     _rec set ["removed", true];
     // a new array, never an in-place delete: a suspended commander cycle may be iterating the old one

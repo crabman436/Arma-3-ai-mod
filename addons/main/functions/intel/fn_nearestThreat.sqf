@@ -53,29 +53,13 @@ private _tFirst = [_threats, 0] call _fnc_copyPos;
 private _tLast = [_threats, _tCount - 1] call _fnc_copyPos;
 private _kFirst = [_known, 0] call _fnc_copyPos;
 private _kLast = [_known, _kCount - 1] call _fnc_copyPos;
-private _sig = [];
-{
-    {
-        if (_x isEqualType createHashMap) then {
-            private _p = _x getOrDefault ["pos", []];
-            private _pw = _x getOrDefault ["power", 0];
-            if !(_pw isEqualType 0) then { _pw = 0; };
-            if (_p isEqualType [] && { count _p >= 2 } && { (_p select 0) isEqualType 0 } && { (_p select 1) isEqualType 0 }) then {
-                _sig pushBack [_p select 0, _p select 1, _pw];
-            } else {
-                _sig pushBack ["", _pw];
-            };
-        } else {
-            _sig pushBack [];
-        };
-    } forEach _x;
-} forEach [_threats, _known];
-private _stamp = [_tCount, _kCount, _tFirst, _kFirst, _tLast, _kLast, _sig];
+private _rev = _cmd getOrDefault ["threatRev", 0];
+private _stamp = [_rev, _tCount, _kCount, _tFirst, _kFirst, _tLast, _kLast];
 
 private _grid = _cmd getOrDefault ["threatGrid", createHashMap];
 if (
     !(_grid isEqualType createHashMap)
-    || { (_cmd getOrDefault ["threatGridTime", -1]) isNotEqualTo time }
+    || { (_cmd getOrDefault ["threatGridTime", -1]) isEqualTo -1 }
     || { (_cmd getOrDefault ["threatGridStamp", []]) isNotEqualTo _stamp }
 ) then {
     _grid = createHashMap;

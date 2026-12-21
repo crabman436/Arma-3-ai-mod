@@ -134,6 +134,9 @@ private _fnc_attachVehicle = {
         private _log = (_cmd getOrDefault ["lossLog", []]) + [[time, "V", "", ""]];
         if (count _log > AIC_LOSS_LOG_MAX) then { _log = _log select [count _log - AIC_LOSS_LOG_MAX]; };
         _cmd set ["lossLog", _log];
+        if (([_cmd, "replanOnContact"] call AIC_fnc_getSetting) isEqualTo true) then {
+            [_cmd, format ["vehicle lost (%1)", typeOf _veh], true] call AIC_fnc_requestReplan;
+        };
         if !(([_cmd, "manageCleanup"] call AIC_fnc_getSetting) isEqualTo true) exitWith {};
         private _queue = _cmd getOrDefault ["deadQueue", []];
         _queue pushBack _veh;

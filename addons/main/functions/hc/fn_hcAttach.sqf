@@ -48,7 +48,7 @@ private _fnc_unit = {
     _u addEventHandler ["Hit", {
         params ["_u", "_source", "", "_instigator"];
         private _g = group _u;
-        if (isNull _g) exitWith {};
+        if (isNull _g || { !local _g }) exitWith {};
         private _hc = _g getVariable ["AIC_hc", []];
         if (_hc isEqualTo []) exitWith {};
         if ((time - (_g getVariable ["AIC_hcHitAt", -1e6])) < AIC_EH_THROTTLE) exitWith {};
@@ -61,7 +61,7 @@ private _fnc_unit = {
     _u addEventHandler ["FiredNear", {
         params ["_u", "_firer"];
         private _g = group _u;
-        if (isNull _g || { isNull _firer }) exitWith {};
+        if (isNull _g || { !local _g } || { isNull _firer }) exitWith {};
         private _hc = _g getVariable ["AIC_hc", []];
         if (_hc isEqualTo []) exitWith {};
         if ((time - (_g getVariable ["AIC_hcHitAt", -1e6])) < AIC_EH_THROTTLE) exitWith {};
@@ -94,9 +94,15 @@ private _fnc_veh = {
 
 if (!isNull _unit) exitWith { if (_unit isKindOf "CAManBase") then { [_unit] call _fnc_unit; } else { [_unit] call _fnc_veh; }; };
 
+// always ensure every current unit/vehicle has local handlers (uncached / new
+// units or vehicles joined off-HC still need them even when group AIC_hcEH is true)
+{
+    [_x] call _fnc_unit;
+    [objectParent _x] call _fnc_veh;
+    [assignedVehicle _x] call _fnc_veh;
+} forEach (units _group);
 if (_group getVariable ["AIC_hcEH", false]) exitWith {};
 _group setVariable ["AIC_hcEH", true];
-{ [_x] call _fnc_unit; [objectParent _x] call _fnc_veh; } forEach (units _group);
 
 _group addEventHandler ["EnemyDetected", {
     params ["_g"];

@@ -66,6 +66,8 @@ if (!(_rec isEqualType createHashMap) || { count _rec == 0 }) exitWith { false }
 // read before the stamp below: tells a fresh contact from an ongoing fight
 private _prevEngaged = _rec getOrDefault ["lastEngaged", -1e6];
 if !(_prevEngaged isEqualType 0) then { _prevEngaged = -1e6; };
+private _prevHit = _rec getOrDefault ["lastHit", -1e6];
+if !(_prevHit isEqualType 0) then { _prevHit = -1e6; };
 
 _rec set ["lastEngaged", time];
 _group setVariable ["AIC_engagedAt", time];
@@ -93,26 +95,32 @@ if (!((_cmd getOrDefault ["replanRequested", false]) isEqualTo true)
     && { ([_cmd, "replanOnContact"] call AIC_fnc_getSetting) isEqualTo true }) then {
 
     private _reason = "";
+    private _urgent = false;
     if ((time - _prevEngaged) >= AIC_REPLAN_FRESH_CONTACT) then {
         _reason = "contact";
     } else {
-        private _type = _rec getOrDefault ["type", "INF"];
-        private _task = _rec getOrDefault ["task", "IDLE"];
-        if (!(_type in ["STATIC", "ARTY", "NAVAL"])
-            && { !(_task in ["RETREAT", "SUPPORT", "TRANSPORT", "TRANSPORTED", "RTB"]) }) then {
-            private _threshold = [_cmd, "retreatThreshold"] call AIC_fnc_getSetting;
-            private _known = _rec getOrDefault ["strength", 1];
-            if !(_known isEqualType 0) then { _known = 1; };
-            private _initial = (_rec getOrDefault ["initialSize", 1]) max 1;
-            private _now = ({ alive _x } count (units _group)) / _initial;
-            if (_known > _threshold && { _now <= _threshold }) then {
-                _reason = "losses";
+        if (_hit && { (time - _prevHit) >= AIC_REPLAN_FRESH_CONTACT }) then {
+            _reason = "under fire";
+        } else {
+            private _type = _rec getOrDefault ["type", "INF"];
+            private _task = _rec getOrDefault ["task", "IDLE"];
+            if (!(_type in ["STATIC", "ARTY", "NAVAL"])
+                && { !(_task in ["RETREAT", "SUPPORT", "TRANSPORT", "TRANSPORTED", "RTB"]) }) then {
+                private _threshold = [_cmd, "retreatThreshold"] call AIC_fnc_getSetting;
+                private _known = _rec getOrDefault ["strength", 1];
+                if !(_known isEqualType 0) then { _known = 1; };
+                private _initial = (_rec getOrDefault ["initialSize", 1]) max 1;
+                private _now = ({ alive _x } count (units _group)) / _initial;
+                if (_known > _threshold && { _now <= _threshold }) then {
+                    _reason = "losses";
+                    _urgent = true;
+                };
             };
         };
     };
 
     if (_reason != "") then {
-        [_cmd, format ["%1 of %2", _reason, groupId _group]] call AIC_fnc_requestReplan;
+        [_cmd, format ["%1 of %2", _reason, groupId _group], _urgent] call AIC_fnc_requestReplan;
     };
 };
 

@@ -94,6 +94,31 @@ private _fnc_clearTurnaround = {
     _rec set ["turnaround", -1];
 };
 
+private _fnc_releasePlane = {
+    params ["_grp", "_rec", "_plane"];
+    [_rec] call AIC_fnc_deleteHelipads;
+    [_plane, "land", "NONE"] call AIC_fnc_do;
+    [_plane, "engineOn", true] call AIC_fnc_do;
+    [_grp] call AIC_fnc_clearWaypoints;
+    if (!isTouchingGround _plane) then {
+        private _hq = _cmd getOrDefault ["hq", []];
+        if !(_hq isEqualType [] && { count _hq >= 2 }) then { _hq = getPosATL _plane; };
+        private _wp = _grp addWaypoint [[_hq select 0, _hq select 1, 0], 0];
+        _wp setWaypointType "LOITER";
+        _wp setWaypointLoiterType "CIRCLE_L";
+        _wp setWaypointLoiterRadius 1200;
+        _wp setWaypointBehaviour "AWARE";
+        _wp setWaypointCombatMode "YELLOW";
+        _wp setWaypointSpeed "NORMAL";
+        _wp setWaypointCompletionRadius 100;
+        [_grp, "setCurrentWaypoint", _wp] call AIC_fnc_do;
+        _grp setVariable ["AIC_airLoiterWp", _wp select 1];
+    };
+    [_grp, "setBehaviour", "AWARE"] call AIC_fnc_do;
+    [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
+    [_rec] call AIC_fnc_setIdle;
+};
+
 {
     private _rec = _x;
     private _field = _rec getOrDefault ["airfield", -1];
@@ -106,7 +131,7 @@ private _fnc_clearTurnaround = {
     };
     private _leader = leader _grp;
     private _plane = if (!isNull _leader && { alive _leader }) then { objectParent _leader } else { objNull };
-    if (isNull _plane || { !(_plane isKindOf "Plane") } || { !alive _plane }) then {
+    if (isNull _plane || { !(_plane isKindOf "Plane") } || { !alive _plane } || { !alive (driver _plane) }) then {
         if (_hasField) then { [_rec] call _fnc_clearTurnaround; };
         continue;
     };
@@ -121,12 +146,7 @@ private _fnc_clearTurnaround = {
     // useAir turned off live: release any plane currently RTB to an airfield
     if (!_useAir) then {
         if (_hasField) then {
-            [_rec] call AIC_fnc_deleteHelipads;
-            [_plane, "land", "NONE"] call AIC_fnc_do;
-            [_grp] call AIC_fnc_clearWaypoints;
-            [_grp, "setBehaviour", "AWARE"] call AIC_fnc_do;
-            [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
-            [_rec] call AIC_fnc_setIdle;
+            [_grp, _rec, _plane] call _fnc_releasePlane;
             _changes = _changes + 1;
             ["%1: %2 (%3) released from airfield %4 turnaround (useAir disabled)", [_side, groupId _grp, typeOf _plane, _field]] call AIC_fnc_log;
         };
@@ -142,17 +162,14 @@ private _fnc_clearTurnaround = {
         private _held = [_cmd, _fieldPos, _heldList] call AIC_fnc_heldAirfield;
         if ((_held param [0, -1]) isNotEqualTo _field) then {
             private _alt = [_cmd, getPosATL _plane, _heldList] call AIC_fnc_heldAirfield;
-            if (_alt isEqualTo []) then {
-                [_rec] call AIC_fnc_deleteHelipads;
-                [_plane, "land", "NONE"] call AIC_fnc_do;
-                [_grp] call AIC_fnc_clearWaypoints;
-                [_grp, "setBehaviour", "AWARE"] call AIC_fnc_do;
-                [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
-                [_rec] call AIC_fnc_setIdle;
-                ["%1: %2 (%3) airfield %4 is lost and none is held, carries on as it is", [_side, groupId _grp, typeOf _plane, _field]] call AIC_fnc_log;
+            if (_alt isEqualTo [] || { !canMove _plane }) then {
+                [_grp, _rec, _plane] call _fnc_releasePlane;
+                ["%1: %2 (%3) airfield %4 is lost and cannot divert, carries on as it is", [_side, groupId _grp, typeOf _plane, _field]] call AIC_fnc_log;
             } else {
                 _alt params ["_altId", "_altPos"];
                 [_rec] call AIC_fnc_deleteHelipads;
+                [_plane, "land", "NONE"] call AIC_fnc_do;
+                [_plane, "engineOn", true] call AIC_fnc_do;
                 [_plane, _altId, _rec, "LAND"] call AIC_fnc_landAtAirfield;
                 _rec set ["airfield", _altId];
                 _rec set ["turnaround", -1];
@@ -188,12 +205,7 @@ private _fnc_clearTurnaround = {
         } else {
             _rec set ["turnaround", -1];
             if ((time - (_rec getOrDefault ["taskTime", time])) > AIC_REARM_TIMEOUT) then {
-                [_rec] call AIC_fnc_deleteHelipads;
-                [_plane, "land", "NONE"] call AIC_fnc_do;
-                [_grp] call AIC_fnc_clearWaypoints;
-                [_grp, "setBehaviour", "AWARE"] call AIC_fnc_do;
-                [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
-                [_rec] call AIC_fnc_setIdle;
+                [_grp, _rec, _plane] call _fnc_releasePlane;
                 _rec set ["rearmGaveUp", time];
                 _changes = _changes + 1;
                 ["%1: %2 (%3) never made it down at airfield %4, carries on as it is", [_side, groupId _grp, typeOf _plane, _field]] call AIC_fnc_log;
@@ -217,13 +229,22 @@ private _fnc_clearTurnaround = {
     if ((time - (_rec getOrDefault ["rearmGaveUp", -1e6])) < AIC_REARM_RETRY) then { continue };
     // (no ammunition counts only for a plane with weapons: an unarmed
     // transport has none to run out of, it is never sent back for it;
-    // combat pylons count even without a turret weapon)
-    private _armed = ([_plane] call AIC_fnc_vehicleArmament) > 0 || {
-        (getPylonMagazines _plane) findIf {
-            _x isNotEqualTo "" && { [_x] call AIC_fnc_isCombatMag }
-        } >= 0
+    // ground-capable aircraft rearm when out of ground ordnance even if
+    // air-to-air missiles remain, while pure AA fighters check any combat ammo)
+    private _pylons = getPylonMagazines _plane;
+    private _hasGroundWep = (_pylons findIf { _x isNotEqualTo "" && { [_x, true] call AIC_fnc_isCombatMag } }) >= 0;
+    if (!_hasGroundWep) then {
+        _hasGroundWep = (([_plane] call AIC_fnc_vehicleWeapons) findIf {
+            private _w = _x;
+            ((getArray (configFile >> "CfgWeapons" >> _w >> "magazines")) findIf { [_x, true] call AIC_fnc_isCombatMag }) >= 0
+        }) >= 0;
     };
-    private _hasAmmo = !_armed || { [_plane] call AIC_fnc_hasCombatAmmo };
+    private _armed = ([_plane] call AIC_fnc_vehicleArmament) > 0 || {
+        (_pylons findIf {
+            _x isNotEqualTo "" && { [_x] call AIC_fnc_isCombatMag }
+        }) >= 0
+    };
+    private _hasAmmo = !_armed || { [_plane, _hasGroundWep] call AIC_fnc_hasCombatAmmo };
     private _needs = !_hasAmmo || { (fuel _plane) < AIC_PLANE_RTB_FUEL } || { (damage _plane) > 0.3 };
     if (!_needs) then { continue };
 
@@ -231,19 +252,25 @@ private _fnc_clearTurnaround = {
     if (_af isEqualTo []) then { continue };
     _af params ["_id", "_fPos"];
 
+    private _alreadyDown = isTouchingGround _plane && { (abs (speed _plane)) < 2 }
+        && { (_plane distance2D _fPos) < AIC_AIRFIELD_TURNAROUND_RANGE };
+    if (!_alreadyDown && { !canMove _plane }) then { continue };
+
     [_cmd, _grp, false] call AIC_fnc_setGroupSim;
     [_grp] call AIC_fnc_clearWaypoints;
     [_grp, "setBehaviour", "CARELESS"] call AIC_fnc_do;
     [_grp, "setCombatMode", "GREEN"] call AIC_fnc_do;
     [_rec] call AIC_fnc_deleteHelipads;
-    [_plane, _id, _rec, "LAND"] call AIC_fnc_landAtAirfield;
+    if (!_alreadyDown) then {
+        [_plane, _id, _rec, "LAND"] call AIC_fnc_landAtAirfield;
+    };
 
     _rec set ["task", "RTB"];
     _rec set ["taskPos", +_fPos];
     _rec set ["taskTime", time];
     _rec set ["objective", ""];
     _rec set ["airfield", _id];
-    _rec set ["turnaround", -1];
+    _rec set ["turnaround", [-1, time] select _alreadyDown];
     _rec set ["lastPos", getPosATL _leader];
     _rec set ["lastMoveTime", time];
     _changes = _changes + 1;

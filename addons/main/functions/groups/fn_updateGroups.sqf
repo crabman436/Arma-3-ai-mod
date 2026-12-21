@@ -103,7 +103,11 @@ private _useMorale = ([_commander, "useMorale"] call AIC_fnc_getSetting) isEqual
 private _reorgBar = [_retreatThreshold, _retreatThreshold max AIC_MORALE_SHAKY] select _useMorale;
 private _recentLosses = createHashMap;   // hashValue group -> men killed within AIC_LOSS_WINDOW
 private _ownZones = [];                  // [pos, radius] of the objectives the side holds
+private _friendlyGrid = createHashMap;   // [gx, gy] (400 m) -> [[grpKey, power], ...]
 private _breaks = [];                    // [group, record] that broke this cycle
+if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
+private _atCache = AIC_ns getOrDefault ["atLauncherClasses", createHashMap];
+AIC_ns set ["atLauncherClasses", _atCache];
 // allowFleeing only when the value changes or a new order came in (the
 // record keeps [value, taskTime]; AIC_fnc_orderRetreat resets it to 0)
 private _fnc_setFleeing = {
@@ -128,6 +132,27 @@ if (_useMorale) then {
             if (_p isEqualType [] && {count _p >= 2} && {_r isEqualType 0}) then {_ownZones pushBack [_p, _r]};
         };
     } forEach (_commander getOrDefault ["objectives", []]);
+    {
+        if (!isNull _x && { alive leader _x }) then {
+            private _fk = hashValue _x;
+            private _fr = _groupData getOrDefault [_fk, createHashMap];
+            if (
+                _fr isEqualType createHashMap
+                && { (_fr getOrDefault ["type", "INF"]) in ["INF", "MOTOR", "MECH", "ARMOR"] }
+                && { !((_fr getOrDefault ["transportOnly", false]) isEqualTo true) }
+            ) then {
+                private _fp = getPosATL (leader _x);
+                if (_fp isEqualType [] && { count _fp >= 2 }) then {
+                    private _fCellKey = [floor ((_fp select 0) / 400), floor ((_fp select 1) / 400)];
+                    private _fCell = _friendlyGrid getOrDefault [_fCellKey, []];
+                    if (_fCell isEqualTo []) then { _friendlyGrid set [_fCellKey, _fCell]; };
+                    private _fpw = _fr getOrDefault ["power", 0];
+                    if !(_fpw isEqualType 0) then { _fpw = 0; };
+                    _fCell pushBack [_fk, _fpw];
+                };
+            };
+        };
+    } forEach _groups;
 };
 
 {
@@ -188,6 +213,7 @@ if (_useMorale) then {
             private _driven = [];
             private _woundSum = 0;
             private _skillSum = 0;
+            private _atCount = 0;
             {
                 private _veh = objectParent _x;
                 _woundSum = _woundSum + (damage _x);
@@ -201,6 +227,33 @@ if (_useMorale) then {
                         _driven pushBackUnique _veh;
                     };
                 } else {
+                    private _sec = secondaryWeapon _x;
+                    if (_sec isNotEqualTo "") then {
+                        private _validMags = _atCache get _sec;
+                        if (isNil "_validMags") then {
+                            _validMags = [];
+                            {
+                                private _mag = _x;
+                                private _ml = toLowerANSI _mag;
+                                if ((_ml find "smoke") < 0 && { (_ml find "flare") < 0 }) then {
+                                    private _ammo = getText (configFile >> "CfgMagazines" >> _mag >> "ammo");
+                                    if (_ammo isNotEqualTo "") then {
+                                        private _aCfg = configFile >> "CfgAmmo" >> _ammo;
+                                        if ((getNumber (_aCfg >> "airLock")) < 2 && { (getNumber (_aCfg >> "hit")) >= 150 }) then {
+                                            _validMags pushBackUnique _ml;
+                                        };
+                                    };
+                                };
+                            } forEach (compatibleMagazines _sec);
+                            _atCache set [_sec, _validMags];
+                        };
+                        if (_validMags isNotEqualTo []) then {
+                            private _heldLow = ((magazines _x) + (secondaryWeaponMagazine _x)) apply { toLowerANSI _x };
+                            if ((_heldLow findIf { _x in _validMags }) >= 0) then {
+                                _atCount = _atCount + 1;
+                            };
+                        };
+                    };
                     private _av = assignedVehicle _x;
                     if (!isNull _av && {alive _av} && {!(_av isKindOf "StaticWeapon")}
                         && {(group (driver _av)) isEqualTo _grp || {(group (assignedDriver _av)) isEqualTo _grp}}) then {
@@ -275,11 +328,40 @@ if (_useMorale) then {
             _record set ["transportOnly", _transportOnly];
             // anti-air crews protect what they stand next to: never sent to fight on the ground
             _record set ["antiAir", _crewed isNotEqualTo [] && {(_crewed findIf {!([_x] call AIC_fnc_isAntiAir)}) < 0}];
+            {
+                if (alive _x && { canFire _x } && { !([_x] call AIC_fnc_isAntiAir) } && { [_x, true] call AIC_fnc_hasCombatAmmo }) then {
+                    private _vType = [_x] call AIC_fnc_vehicleType;
+                    if (_vType isEqualTo "ARMOR") then {
+                        _atCount = _atCount + 2;
+                    } else {
+                        if (_vType isEqualTo "MECH" || { ([_x] call AIC_fnc_vehicleArmament) >= 2 }) then {
+                            _atCount = _atCount + 1;
+                        };
+                    };
+                };
+            } forEach _crewed;
+            _record set ["antiArmor", _atCount];
 
-            // a transport crew on foot climbs back in once things are calm
-            if (_transportOnly && {_calmShort}) then {
-                private _foot = _alive select {isNull objectParent _x && {(assignedVehicle _x) in _driven} && {!(_x in _ordered)}};
-                if (_foot isNotEqualTo []) then {[_foot, "orderGetIn", true] call AIC_fnc_do};
+            // a crew on foot climbs back into its vehicles once things are calm
+            if (_driven isNotEqualTo [] && {_calmShort}) then {
+                private _lPosNow = getPosATL (leader _grp);
+                private _foot = _alive select {
+                    private _av = assignedVehicle _x;
+                    isNull objectParent _x
+                    && {!(_x in _ordered)}
+                    && {_av in _driven}
+                    && {!isNull _av}
+                    && {alive _av}
+                    && {canMove _av}
+                    && {(fuel _av) >= 0.01}
+                    && {(locked _av) != 2}
+                    && {(_lPosNow distance2D _av) < 300}
+                    && {isNull (_x getVariable ["AIC_dismounted", objNull])}
+                    && {isNull (_x getVariable ["AIC_gunnerOf", objNull])}
+                };
+                if (_foot isNotEqualTo []) then {
+                    [_foot, "batch", [["allowGetIn", true], ["orderGetIn", true]]] call AIC_fnc_do;
+                };
             };
 
             private _vehHealth = 1;
@@ -336,6 +418,9 @@ if (_useMorale) then {
                     _record set ["leaderLost", false];
                     _leaderLost = false;
                 };
+                private _prevTime = _record getOrDefault ["moraleTime", time - 30];
+                if !(_prevTime isEqualType 0) then { _prevTime = time - 30; };
+                private _dt = ((time - _prevTime) max 0) min 120;
                 private _skill = _skillSum / (count _alive);
                 // the initial size may have been reset by a reorganisation: use what it is now
                 private _lossTenths = floor (10 * (_recentLosses getOrDefault [_key, 0]) / ((_record getOrDefault ["initialSize", _initial]) max 1));
@@ -343,18 +428,42 @@ if (_useMorale) then {
                 // UnitKilled) weighs on a group even without a man lost
                 private _hitAt = _record getOrDefault ["lastHit", -1e6];
                 private _pinned = _hitAt isEqualType 0 && {(time - _hitAt) < 30};
-                private _target = _strength - ([0, 0.15] select _leaderLost) - 0.1 * _lossTenths + 0.1 * _skill - ([0, 0.1] select _pinned);
+                private _lPos = getPosATL _leader;
+                private _cohesion = 0;
+                private _nearbyPower = 0;
+                private _nearbyGroups = 0;
+                private _cx = floor ((_lPos select 0) / 400);
+                private _cy = floor ((_lPos select 1) / 400);
+                for "_dx" from -1 to 1 do {
+                    for "_dy" from -1 to 1 do {
+                        {
+                            if ((_x select 0) isNotEqualTo _key) then {
+                                _nearbyGroups = _nearbyGroups + 1;
+                                _nearbyPower = _nearbyPower + (_x select 1);
+                            };
+                        } forEach (_friendlyGrid getOrDefault [[_cx + _dx, _cy + _dy], []]);
+                    };
+                };
+                if (_nearbyPower >= 4) then {
+                    _cohesion = 0.06;
+                } else {
+                    if (_pinned && { _nearbyGroups == 0 }) then { _cohesion = -0.06; };
+                };
+                private _consUntil = _record getOrDefault ["consolidateUntil", -1];
+                private _consBonus = [0, 0.06] select (_consUntil isEqualType 0 && { _consUntil > time });
+                private _target = _strength - ([0, 0.15] select _leaderLost) - 0.1 * _lossTenths + 0.1 * _skill - ([0, 0.1] select _pinned) + _cohesion + _consBonus;
                 _target = (_target max 0) min 1;
 
                 private _prev = _record getOrDefault ["morale", 1];
                 if !(_prev isEqualType 0) then {_prev = 1};
-                private _calm = !(_engaged isEqualType 0) || {(time - _engaged) > 120};
-                private _lPos = getPosATL _leader;
+                private _calmFire = !(_hitAt isEqualType 0) || {(time - _hitAt) > 120};
+                private _calmSight = !(_engaged isEqualType 0) || {(time - _engaged) > 120};
                 // bad news hits at once, confidence comes back slowly (fastest at rest in a held place)
                 private _morale = if (_target <= _prev) then {_target} else {
-                    if (_calm) then {
+                    if (_calmFire) then {
                         private _inOwn = (_ownZones findIf {(_lPos distance2D (_x select 0)) < (_x select 1)}) >= 0;
-                        (_prev + ([0.02, 0.05] select _inOwn)) min _target
+                        private _rate = ([0.02, 0.05] select _inOwn) * ([0.5, 1] select _calmSight) * (_dt / 30);
+                        (_prev + _rate) min _target
                     } else {_prev}
                 };
 
@@ -400,14 +509,30 @@ if (_useMorale) then {
 } forEach _groups;
 
 // --- broken groups fall back to their rally point (after the loop: issueOrder
-// may wake groups and change records); with "recoverBroken" to a rally spot
-// about a kilometre away, from where AIC_fnc_recoverCycle takes them home
+// may wake groups and change records); with "recoverBroken" infantry falls back
+// to a rally spot about a kilometre away, from where AIC_fnc_recoverCycle takes it home
 private _recover = ([_commander, "recoverBroken"] call AIC_fnc_getSetting) isEqualTo true;
+private _defSmokeOn = (([_commander, "useSmoke"] call AIC_fnc_getSetting) isEqualTo true)
+    && { ([_commander, "useArtillery"] call AIC_fnc_getSetting) isEqualTo true };
 {
     _x params ["_grp", "_record"];
     if (isNull _grp || {({alive _x} count (units _grp)) == 0}) then {continue};
-    private _threat = [_commander, getPosATL (leader _grp), AIC_THREAT_RADIUS] call AIC_fnc_nearestThreat;
-    if (_recover) then {
+    private _lPos = getPosATL (leader _grp);
+    private _threat = [_commander, _lPos, AIC_THREAT_RADIUS] call AIC_fnc_nearestThreat;
+    private _gType = _record getOrDefault ["type", "INF"];
+    if (_defSmokeOn && { _gType isEqualTo "INF" } && { _threat isNotEqualTo [] }) then {
+        private _dThr = _lPos distance2D _threat;
+        if (_dThr >= 110) then {
+            private _sId = format ["_defSmoke_%1", hashValue _grp];
+            private _sReqs = _commander getOrDefault ["smokeRequests", []];
+            if !(_sReqs isEqualType []) then { _sReqs = []; _commander set ["smokeRequests", _sReqs]; };
+            if ((_sReqs findIf { _x isEqualType [] && { count _x >= 3 } && { (_x select 2) isEqualTo _sId } }) < 0) then {
+                private _sp = _lPos getPos [90 min (_dThr * 0.6), _lPos getDir _threat];
+                _sReqs pushBack [[[_sp select 0, _sp select 1, 0]], time, _sId];
+            };
+        };
+    };
+    if (_recover && { _gType isEqualTo "INF" }) then {
         private _rs = [_commander, _grp, _threat] call AIC_fnc_rallySpot;
         if (_rs isEqualTo []) then {continue};
         _rs params ["_spot", "_base", "_place"];

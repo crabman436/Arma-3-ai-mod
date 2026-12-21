@@ -117,9 +117,16 @@ private _registered = [];
     ) then {continue};
 
     // a headless client's group (also one put there by the mission): its
-    // client forwards events and reports intel for it (AIC_fnc_hcLoop)
-    if (!local _grp && {(_grp getVariable ["AIC_hc", []]) isNotEqualTo [_key, side _grp]}) then {
-        _grp setVariable ["AIC_hc", [_key, side _grp], true];
+    // client forwards events and reports intel for it (AIC_fnc_hcLoop);
+    // clear stale AIC_hc when ownership returns to the server
+    if (!local _grp) then {
+        if ((_grp getVariable ["AIC_hc", []]) isNotEqualTo [_key, side _grp]) then {
+            _grp setVariable ["AIC_hc", [_key, side _grp], true];
+        };
+    } else {
+        if (!isNil { _grp getVariable "AIC_hc" }) then {
+            _grp setVariable ["AIC_hc", nil, true];
+        };
     };
 
     _newData set [_key, _record];

@@ -170,7 +170,10 @@ private _pulls = 0;
         if (_pulls < AIC_HC_MOVES) then {
             if (_grp getVariable ["AIC_marching", false]) then { [_grp, false] call AIC_fnc_setMarch; };
             [_grp, true] call AIC_fnc_garrisonPath;
-            if (_grp setGroupOwner 2) then { _pulls = _pulls + 1; };
+            if (_grp setGroupOwner 2) then {
+                _grp setVariable ["AIC_hc", nil, true];
+                _pulls = _pulls + 1;
+            };
         };
         continue;
     };

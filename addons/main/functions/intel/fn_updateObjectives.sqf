@@ -213,10 +213,28 @@ private _uGrid = createHashMap;
 
 // what the commander can see: its leaders, and the contacts they reported
 // lately (only fresh ones count for an estimate: filtered once, not per objective)
-private _observers = ((_cmd getOrDefault ["groups", []]) select { !isNull _x && { alive leader _x } }) apply { getPosATL leader _x };
+private _observers = ((_cmd getOrDefault ["groups", []]) select {
+    !isNull _x && {
+        private _l = leader _x;
+        alive _l && {
+            private _v = objectParent _l;
+            isNull _v || { !(_v isKindOf "Air") } || { isTouchingGround _v }
+        }
+    }
+}) apply { getPosATL leader _x };
 private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select {
     _x isEqualType createHashMap && { count (_x getOrDefault ["pos", []]) >= 2 }
     && { (_now - (_x getOrDefault ["lastSeen", -1e6])) <= AIC_EST_FRESH }
+    && {
+        !((_x getOrDefault ["airborne", false]) isEqualTo true)
+        && {
+            !((_x getOrDefault ["type", ""]) in ["HELI", "PLANE"])
+            || {
+                private _ck = _x getOrDefault ["known", []];
+                _ck isEqualType [] && { (_ck findIf { _x isEqualType objNull && { alive _x } && { _x isKindOf "Air" } && { isTouchingGround _x } }) >= 0 }
+            }
+        }
+    }
 };
 
 {

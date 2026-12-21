@@ -3,9 +3,9 @@
 
     Description:
         One full think step of a commander, in contract order:
-        register groups, hand ground groups to headless clients
-        (AIC_fnc_hcBalance), update groups, drain due orders
-        (AIC_fnc_drainOrders), gather intel, cluster threats, update
+        register groups, update groups, drain due orders
+        (AIC_fnc_drainOrders), hand ground groups to headless clients
+        (AIC_fnc_hcBalance), gather intel, cluster threats, update
         objectives, Jev advice (AIC_fnc_jevAdvisor), determine stance, score
         objectives, garrison homes (AIC_fnc_garrisonCycle homes only),
         allocate forces and queue the plan's orders (AIC_fnc_queueOrder:
@@ -57,13 +57,14 @@ if (_prof) then {
 
 // 1-2. own forces
 [_cmd] call AIC_fnc_registerGroups; if (_prof) then { ["registerGroups"] call _fnc_prof; };
-// 1a. ground groups to connected headless clients (their AI runs there)
-[_cmd] call AIC_fnc_hcBalance; if (_prof) then { ["hcBalance"] call _fnc_prof; };
 [_cmd] call AIC_fnc_updateGroups; if (_prof) then { ["updateGroups"] call _fnc_prof; };
 
 // 2a. orders of earlier plans that fell due during the sleep (after the
 // group refresh: dead and broken groups are dropped from the queue)
 [_cmd] call AIC_fnc_drainOrders; if (_prof) then { ["drainOrders"] call _fnc_prof; };
+// 2b. ground groups to connected headless clients (after updateGroups &
+// drainOrders so transportOnly and newly drained RECON groups stay server-local)
+[_cmd] call AIC_fnc_hcBalance; if (_prof) then { ["hcBalance"] call _fnc_prof; };
 
 // 3-5. picture of the battlefield
 [_cmd] call AIC_fnc_gatherIntel; if (_prof) then { ["gatherIntel"] call _fnc_prof; };

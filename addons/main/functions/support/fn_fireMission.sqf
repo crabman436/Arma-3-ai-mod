@@ -79,9 +79,9 @@ if (!_skipDangerClose) then {
     if (_dangerRadius > 0) then {
         private _fnc_friendly = {
             params ["_unit"];
+            private _uSide = side group _unit;
             alive _unit
-            && { (_side getFriend (side group _unit)) >= AIC_HOSTILE_FRIEND }
-            && { (side group _unit) != civilian || { _side == civilian } }
+            && { _uSide isEqualTo _side || { _uSide in [west, east, independent] && { (_side getFriend _uSide) >= AIC_HOSTILE_FRIEND } } }
         };
         private _near = _target nearEntities [["CAManBase", "LandVehicle", "Ship", "Air"], _dangerRadius];
         private _friendlyIdx = _near findIf {

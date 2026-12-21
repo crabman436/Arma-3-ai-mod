@@ -142,6 +142,36 @@ if (_type in ["MOTOR", "MECH", "ARMOR"]) then {
     } forEach _vehicles;
     {
         private _veh = _x;
+        private _gunnerSlot = if (isNull (gunner _veh) && { isNull (assignedGunner _veh) || { !alive (assignedGunner _veh) } } && { (_veh emptyPositions "gunner") > 0 }) then {
+            assignedVehicleRole (gunner _veh)
+        } else { [] };
+        private _claimedPaths = [];
+        {
+            if ((assignedVehicle _x) isEqualTo _veh) then {
+                private _vr = assignedVehicleRole _x;
+                if (count _vr >= 2 && { (_vr select 1) isEqualType [] }) then {
+                    _claimedPaths pushBackUnique (_vr select 1);
+                };
+            };
+        } forEach _alive;
+        private _hasGunnerQueued = (_seats findIf { (_x select 0) isEqualTo "assignAsGunner" && { (_x select 1) isEqualTo _veh } }) >= 0;
+        {
+            _x params ["_u", "_role", "", "_turretPath", ["_isPersonTurret", false]];
+            if (
+                _role in ["commander", "turret"]
+                && { !_isPersonTurret }
+                && { isNull _u }
+                && { _turretPath isEqualType [] }
+                && { !(_turretPath in _claimedPaths) }
+                && { !_hasGunnerQueued || { _role isEqualTo "commander" } || { _turretPath isNotEqualTo [0] } }
+                && { _gunnerSlot isEqualTo [] || { (_gunnerSlot param [1, []]) isNotEqualTo _turretPath } }
+            ) then {
+                _seats pushBack ["assignAsTurret", [_veh, _turretPath]];
+            };
+        } forEach (fullCrew [_veh, "", true]);
+    } forEach _vehicles;
+    {
+        private _veh = _x;
         private _takenCargo = {
             isNull objectParent _x
             && { (assignedVehicle _x) isEqualTo _veh }
