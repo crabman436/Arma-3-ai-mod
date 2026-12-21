@@ -528,6 +528,7 @@ private _started = 0;
         } forEach _goingIn;
         _shaken = (_sum / (count _goingIn)) < AIC_MORALE_SHAKY;
     };
+    private _reserveCommittedNow = false;
     if (_shaken && { (_assault get "state") isEqualTo "GO" } && { (_assault getOrDefault ["reserveCommitted", -1]) < 0 } && { [_assault, _attacking] call _fnc_reserveWaits }) then {
         private _resGroups = _attacking select { ([_rolesNow, _x] call _fnc_role) isEqualTo "RESERVE" };
         if (_resGroups isNotEqualTo []) then {
@@ -539,6 +540,7 @@ private _started = 0;
             } forEach _resGroups;
             if ((_rSum / (count _resGroups)) >= AIC_MORALE_SHAKY) then {
                 [_assault, _attacking, "assault elements shaken"] call _fnc_commitReserve;
+                _reserveCommittedNow = true;
                 _rolesNow = _assault getOrDefault ["roles", createHashMap];
                 if !(_rolesNow isEqualType createHashMap) then { _rolesNow = createHashMap; };
                 _shaken = false;
@@ -825,8 +827,7 @@ private _started = 0;
         // support by fire that fires: the groups on overwatch suppress the
         // defenders while the infantry goes in (AIC_fnc_suppressFor)
         [_cmd, _assault, _attacking, _obj] call AIC_fnc_suppressFor;
-        // commit the reserve first; vehicles on overwatch wait until a later cycle
-        private _reserveCommittedNow = false;
+        // reserve may already have been committed above; vehicles on overwatch wait until a later cycle
         // the reserve goes in: the assault at the objective's edge (exploit),
         // the assault bleeding, on the staff's advice, or no capture after a
         // long while

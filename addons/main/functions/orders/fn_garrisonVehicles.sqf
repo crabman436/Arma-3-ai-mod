@@ -145,10 +145,11 @@ _order sort true;
                 if ([_q] call _fnc_spotOk) then {
                     if (_fallbackVerge isEqualTo []) then {_fallbackVerge = _q};
                     private _lookOut = _q getPos [150, _dir];
-                    if (!terrainIntersectASL [(AGLToASL _q) vectorAdd [0, 0, 2], (AGLToASL [_lookOut select 0, _lookOut select 1, 0]) vectorAdd [0, 0, 2]]) exitWith {
+                    if (!terrainIntersectASL [(AGLToASL _q) vectorAdd [0, 0, 2], (AGLToASL [_lookOut select 0, _lookOut select 1, 0]) vectorAdd [0, 0, 2]]) then {
                         _p = _q;
                     };
                 };
+                if (_p isNotEqualTo []) exitWith {};
             } forEach [90, -90];
             if (_p isNotEqualTo []) exitWith {};
         } forEach [4, 7, 10, 14];

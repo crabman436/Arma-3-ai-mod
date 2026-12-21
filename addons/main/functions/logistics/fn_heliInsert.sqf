@@ -119,6 +119,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
         && { (_r getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" }
         && { (_r getOrDefault ["transport", grpNull]) isEqualTo _tGroup }
         && { !((_r getOrDefault ["transportPhase", ""]) in ["RALLY", ""]) }
+        && { !((_r getOrDefault ["aborting", false]) isEqualTo true) }
     };
     private _fnc_valid = {
         (_cmd getOrDefault ["enabled", false]) isEqualTo true

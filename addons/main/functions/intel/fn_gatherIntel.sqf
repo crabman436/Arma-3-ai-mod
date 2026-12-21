@@ -346,8 +346,9 @@ private _confirmed = createHashMap;
         {
             private _sRec = _groupData getOrDefault [_x, createHashMap];
             if (_sRec isEqualType createHashMap && { count _sRec > 0 }) then {
+                private _rs = _sRec getOrDefault ["reconStart", -1];
                 private _fs = _sRec getOrDefault ["reconFirstSeen", -1];
-                if (!(_fs isEqualType 0) || { _fs < 0 }) then {
+                if (!(_fs isEqualType 0) || { _fs < 0 } || { _rs isEqualType 0 && { _fs < _rs } }) then {
                     _sRec set ["reconFirstSeen", _now];
                 } else {
                     if ((_now - _fs) >= 30) then { _readyConfirm = true; };

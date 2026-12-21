@@ -166,7 +166,7 @@ if (_fresh) then {
         {
             if (_x isEqualType createHashMap) then {
                 private _aa = _x getOrDefault ["aaLevel", 0];
-                private _stamp = _x getOrDefault ["lastSeen", _x getOrDefault ["time", time]];
+                private _stamp = _x getOrDefault ["lastSeen", _x getOrDefault ["newestSeen", -1e6]];
                 private _p = _x getOrDefault ["pos", []];
                 if (_aa isEqualType 0 && { _aa >= 1 } && { _stamp isEqualType 0 } && { (time - _stamp) <= 120 } && { _p isEqualType [] } && { count _p >= 2 }) then {
                     private _dDest = _p distance2D _dest;

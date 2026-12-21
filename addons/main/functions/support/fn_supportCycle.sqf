@@ -126,6 +126,25 @@ if ((([_cmd, "jevWeight"] call AIC_fnc_getSetting) max 0) > 0 && { count _advice
         };
     };
 };
+private _hasAirTarget = ((_cmd getOrDefault ["knownEnemies", []]) findIf {
+    _x isEqualType createHashMap
+        && { (_x getOrDefault ["airborne", false]) isEqualTo true }
+        && { (_x getOrDefault ["lastSeen", -1e6]) isEqualType 0 }
+        && { (_now - (_x getOrDefault ["lastSeen", -1e6])) <= 45 }
+}) >= 0;
+if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
+private _aaMagCache = AIC_ns getOrDefault ["aaMagClasses", createHashMap];
+AIC_ns set ["aaMagClasses", _aaMagCache];
+private _fnc_isAaMag = {
+    params ["_mag"];
+    if (_mag isEqualTo "") exitWith { false };
+    private _hit = _aaMagCache get _mag;
+    if (!isNil "_hit") exitWith { _hit };
+    private _ammo = getText (configFile >> "CfgMagazines" >> _mag >> "ammo");
+    private _ok = _ammo isNotEqualTo "" && { (getNumber (configFile >> "CfgAmmo" >> _ammo >> "airLock")) >= 2 };
+    _aaMagCache set [_mag, _ok];
+    _ok
+};
 // weather closing in or heli due for maintenance: recall airborne sorties
 private _flyWeather = [false] call AIC_fnc_flyingWeather;
 private _heliWeather = [true] call AIC_fnc_flyingWeather;
@@ -147,8 +166,23 @@ private _sideTop = _cmd getOrDefault ["side", sideUnknown];
         private _loiterIdx = _grp getVariable ["AIC_airLoiterWp", -1];
         private _cur = currentWaypoint _grp;
         private _atLoiter = (_loiterIdx >= 0 && { _cur >= _loiterIdx }) || { _cur >= count waypoints _grp };
+        private _heliNeedAmmo = false;
+        if (_atLoiter) then {
+            private _hHasAny = [_veh] call AIC_fnc_hasCombatAmmo;
+            private _hHasGround = [_veh, true] call AIC_fnc_hasCombatAmmo;
+            private _hHasAa = ((magazinesAllTurrets _veh) findIf { (_x select 2) > 0 && { [_x select 0] call _fnc_isAaMag } }) >= 0;
+            private _hPylons = getPylonMagazines _veh;
+            private _hHasGroundWep = (_hPylons findIf { _x isNotEqualTo "" && { [_x, true] call AIC_fnc_isCombatMag } }) >= 0;
+            if (!_hHasGroundWep) then {
+                _hHasGroundWep = (([_veh] call AIC_fnc_vehicleWeapons) findIf {
+                    ((compatibleMagazines _x) findIf { [_x, true] call AIC_fnc_isCombatMag }) >= 0
+                }) >= 0;
+            };
+            _heliNeedAmmo = (!_hHasAny)
+                || { _hHasGroundWep && { !_hHasGround } && { !_hHasAa || { !_hasAirTarget } } };
+        };
         _heliMaint = (fuel _veh) < 0.25
-            || { _atLoiter && { !([_veh, true] call AIC_fnc_hasCombatAmmo) || { (damage _veh) > 0.3 } } };
+            || { _atLoiter && { _heliNeedAmmo || { (damage _veh) > 0.3 } } };
     };
     if (!_badWeather && { !_heliMaint }) then { continue };
     private _rtbPos = [];
@@ -202,12 +236,6 @@ if (_smokeReqs isNotEqualTo []) then {
         _cmd set ["smokeRequests", _smokeReqs];
     };
 };
-private _hasAirTarget = ((_cmd getOrDefault ["knownEnemies", []]) findIf {
-    _x isEqualType createHashMap
-        && { (_x getOrDefault ["airborne", false]) isEqualTo true }
-        && { (_x getOrDefault ["lastSeen", -1e6]) isEqualType 0 }
-        && { (_now - (_x getOrDefault ["lastSeen", -1e6])) <= 45 }
-}) >= 0;
 private _prep = _cmd getOrDefault ["prepTarget", []];
 private _hasPrepTarget = _prep isEqualType [] && { count _prep >= 2 }
     && { (_prep select 0) isEqualType [] } && { count (_prep select 0) >= 2 }
@@ -440,12 +468,13 @@ if (_useArty) then {
         };
         // rank ARTY and AA (when useAir is on) ahead of ordinary troop clusters
         if (count _artyTargets > 1) then {
-            private _heKeys = _artyTargets apply {
+            private _heKeys = [];
+            {
                 private _prio = (_x getOrDefault ["power", 0])
                     + ([0, 25] select ((_x getOrDefault ["hasArty", false]) isEqualTo true))
                     + ([0, 18] select ((_x getOrDefault ["aaLevel", 0]) >= 2 && { _useAirHe }));
-                [_prio, _forEachIndex]
-            };
+                _heKeys pushBack [_prio, _forEachIndex];
+            } forEach _artyTargets;
             _heKeys sort false;
             _artyTargets = _heKeys apply { _artyTargets select (_x select 1) };
         };
@@ -544,7 +573,7 @@ if (_useArty) then {
                                 };
                             } forEach (_x select 1);
                         } forEach _guns;
-                        if (_bestEta < 1e9) then { _ranked pushBack [_bestEta, _grp]; };
+                        if (_bestEta < 1e9) then { _ranked pushBack [_bestEta, _forEachIndex]; };
                     } forEach _batteries;
 
                     if (_ranked isNotEqualTo []) then {
@@ -570,7 +599,7 @@ if (_useArty) then {
                             };
                         } else {
                             {
-                                if ([_cmd, _x select 1, _target, _rounds, "HE", true] call AIC_fnc_fireMission) exitWith {
+                                if ([_cmd, (_batteries select (_x select 1)) select 0, _target, _rounds, "HE", true] call AIC_fnc_fireMission) exitWith {
                                     _artyFired = true;
                                 };
                             } forEach _ranked;
@@ -748,20 +777,6 @@ if (_useAir && {_flyWeather}) then {
         _heldAirfields
     };
 
-    if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
-    private _aaMagCache = AIC_ns getOrDefault ["aaMagClasses", createHashMap];
-    AIC_ns set ["aaMagClasses", _aaMagCache];
-    private _fnc_isAaMag = {
-        params ["_mag"];
-        if (_mag isEqualTo "") exitWith { false };
-        private _hit = _aaMagCache get _mag;
-        if (!isNil "_hit") exitWith { _hit };
-        private _ammo = getText (configFile >> "CfgMagazines" >> _mag >> "ammo");
-        private _ok = _ammo isNotEqualTo "" && { (getNumber (configFile >> "CfgAmmo" >> _ammo >> "airLock")) >= 2 };
-        _aaMagCache set [_mag, _ok];
-        _ok
-    };
-
     private _aaZones = [];
     private _airEnemyContacts = [];
     {
@@ -834,7 +849,7 @@ if (_useAir && {_flyWeather}) then {
         if (!_hasGroundWep && { _isPlane }) then {
             _hasGroundWep = (([_veh] call AIC_fnc_vehicleWeapons) findIf {
                 private _w = _x;
-                ((getArray (configFile >> "CfgWeapons" >> _w >> "magazines")) findIf { [_x, true] call AIC_fnc_isCombatMag }) >= 0
+                ((compatibleMagazines _w) findIf { [_x, true] call AIC_fnc_isCombatMag }) >= 0
             }) >= 0;
         };
         private _planeNeedsRearm = _isPlane
@@ -964,10 +979,20 @@ if (_useAir && {_flyWeather}) then {
             {
                 private _tPos = _x get "pos";
                 if (_busyTargets findIf { (_x distance2D _tPos) < 800 } >= 0) then { continue };
+                private _heliAaVeto = (_aaZones findIf {
+                    _x params ["_ap", "_lvl"];
+                    (_tPos distance2D _ap) < ([1100, 2200] select (_lvl >= 2))
+                }) >= 0;
+                private _planeAaVeto = (_aaZones findIf {
+                    _x params ["_ap", "_lvl"];
+                    _lvl >= 2 && { (_tPos distance2D _ap) < 1400 }
+                }) >= 0;
                 {
-                    _x params ["", "_veh", "", "_isPlane", "_onSortie"];
+                    _x params ["", "_veh", "_maxRange", "_isPlane", "_onSortie"];
+                    if (!_isPlane && { _heliAaVeto }) then { continue };
+                    if (_isPlane && { _planeAaVeto }) then { continue };
                     private _d = _veh distance2D _tPos;
-                    if (_d <= 12000) then {
+                    if (_d <= _maxRange) then {
                         private _key = (_d * ([1.4, 1] select _isPlane)) * ([1, 0.7] select _onSortie);
                         if (_key < _bestCapKey) then {
                             _bestCapKey = _key;

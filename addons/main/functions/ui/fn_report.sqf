@@ -115,12 +115,21 @@ if ((allPlayers findIf { (side group _x) isEqualTo _side && { !(_x isKindOf "Hea
         private _tp = _x getOrDefault ["power", 0];
         _tp isEqualType 0 && { _tp >= _majorThreshold }
     };
+    private _last = _cmd getOrDefault ["lastReport", createHashMap];
+    if !(_last isEqualType createHashMap) then { _last = createHashMap; };
+    private _lastWasOurs = _last getOrDefault ["wasOurs", createHashMap];
+    if !(_lastWasOurs isEqualType createHashMap) then { _lastWasOurs = createHashMap; };
     private _owners = createHashMap;
+    private _wasOurs = createHashMap;
     private _fails = createHashMap;
     private _recons = createHashMap;
     {
         private _id = _x getOrDefault ["id", ""];
-        _owners set [_id, _x getOrDefault ["owner", sideUnknown]];
+        private _cur = _x getOrDefault ["owner", sideUnknown];
+        _owners set [_id, _cur];
+        if (_cur isEqualTo _side || { _cur isEqualTo sideUnknown && { _id in _lastWasOurs } }) then {
+            _wasOurs set [_id, true];
+        };
         private _f = _x getOrDefault ["failedUntil", -1];
         if (_f isEqualType 0 && { _f > _now }) then { _fails set [_id, _f]; };
         private _r = _x getOrDefault ["reconTime", -1];
@@ -167,10 +176,9 @@ if ((allPlayers findIf { (side group _x) isEqualTo _side && { !(_x isKindOf "Hea
         if ((_y getOrDefault ["nightHold", false]) isEqualTo true) then { _nightHolds set [_k, _x]; };
     } forEach _assaults;
 
-    private _last = _cmd getOrDefault ["lastReport", createHashMap];
-    if !(_last isEqualType createHashMap) then { _last = createHashMap; };
     _last set ["stance", _stance];
     _last set ["owners", _owners];
+    _last set ["wasOurs", _wasOurs];
     _last set ["threatPositions", _majorThreats apply { +(_x get "pos") }];
     _last set ["groupState", _groupState];
     if (_hold != "") then {

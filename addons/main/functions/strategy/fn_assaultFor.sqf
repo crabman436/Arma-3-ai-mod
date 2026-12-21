@@ -66,13 +66,14 @@ params [
     ["_objective", "", [""]]
 ];
 
-if (!isServer || { isNull _group } || { isNull leader _group } || { _objective isEqualTo "" } || { count _target < 2 }) exitWith { createHashMap };
+private _leader = [_group] call AIC_fnc_groupLeader;
+if (!isServer || { isNull _group } || { isNull _leader } || { _objective isEqualTo "" } || { count _target < 2 }) exitWith { createHashMap };
 if !(([_cmd, "stagedAssaults"] call AIC_fnc_getSetting) isEqualTo true) exitWith {createHashMap};
 
 private _obj = [_cmd, _objective] call AIC_fnc_getObjective;
 private _radius = _obj getOrDefault ["radius", 300];
 private _pos = [_target select 0, _target select 1, 0];
-private _dist = (leader _group) distance2D _pos;
+private _dist = _leader distance2D _pos;
 // already in there: nothing to stage for
 if (_dist < _radius) exitWith {createHashMap};
 
@@ -98,7 +99,6 @@ if !(_urban isEqualType true) then {
 // best concealed, threat-clear assembly area across bearings (400 m clearance, 300 m fallback)
 private _stage = [];
 private _hq = _cmd getOrDefault ["hq", []];
-private _leader = [_group] call AIC_fnc_groupLeader;
 private _dir = if (_dist > (_stageDist + 200) || { !(_hq isEqualType []) } || { count _hq < 2 }) then {
     _pos getDir _leader
 } else {

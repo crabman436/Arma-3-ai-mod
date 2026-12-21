@@ -100,6 +100,7 @@ if (!(_group getVariable ["AIC_vehPostsDeployed", true])) exitWith {
         false
     };
     _group setVariable ["AIC_vehPostsDeployed", true];
+    [_group, false] call AIC_fnc_setMarch;
     _rec set ["garrisonTime", time];
     private _watchCount = 0;
     {

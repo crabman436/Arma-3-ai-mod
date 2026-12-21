@@ -49,7 +49,7 @@ private _spots = [];
         private _p = _x getOrDefault ["pos", []];
         if (_p isEqualType [] && { count _p >= 2 }) then {
             private _aa = _x getOrDefault ["aaLevel", 0];
-            private _stamp = _x getOrDefault ["lastSeen", _x getOrDefault ["time", time]];
+            private _stamp = _x getOrDefault ["lastSeen", _x getOrDefault ["newestSeen", -1e6]];
             private _freshAA = _stamp isEqualType 0 && { (time - _stamp) <= 180 };
             private _r = AIC_AIR_AVOID_RADIUS;
             if (_freshAA && { _aa isEqualType 0 }) then {
@@ -110,21 +110,23 @@ private _straightMargin = 1e9;
 
 {
     _x params ["_p", "_r"];
-    if ((_p distance2D _from) <= AIC_AIR_AVOID_RADIUS || { (_p distance2D _to) <= AIC_AIR_AVOID_RADIUS }) then { continue };
-    _checkSpots pushBack _x;
+    private _dEnd = (_p distance2D _from) min (_p distance2D _to);
+    if (_dEnd <= AIC_AIR_AVOID_RADIUS) then { continue };
+    private _effR = _r min _dEnd;
+    _checkSpots pushBack [_p, _effR];
     private _dx = (_p select 0) - (_from select 0);
     private _dy = (_p select 1) - (_from select 1);
     private _along = _dx * _ax + _dy * _ay;
     // > 0 is RIGHT (_dir + 90), < 0 is LEFT (_dir - 90)
     private _signedAcross = _dx * _ay - _dy * _ax;
-    private _pen = _r - (abs _signedAcross);
-    _straightMargin = _straightMargin min (([_p, _from, _to] call _fnc_segDist) - _r);
+    private _pen = _effR - (abs _signedAcross);
+    _straightMargin = _straightMargin min (([_p, _from, _to] call _fnc_segDist) - _effR);
     if (
-        (abs _signedAcross) < _r
+        (abs _signedAcross) < _effR
         && { _along > AIC_AIR_AVOID_RADIUS }
         && { _along < (_length - AIC_AIR_AVOID_RADIUS) }
     ) then {
-        _intruders pushBack _x;
+        _intruders pushBack [_p, _effR];
         _minAlong = _minAlong min _along;
         _maxAlong = _maxAlong max _along;
         _maxR = _maxR max _r;

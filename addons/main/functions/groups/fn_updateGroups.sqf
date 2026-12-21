@@ -232,15 +232,34 @@ if (_useMorale) then {
                         private _validMags = _atCache get _sec;
                         if (isNil "_validMags") then {
                             _validMags = [];
+                            private _ammoRoot = configFile >> "CfgAmmo";
                             {
                                 private _mag = _x;
                                 private _ml = toLowerANSI _mag;
                                 if ((_ml find "smoke") < 0 && { (_ml find "flare") < 0 }) then {
                                     private _ammo = getText (configFile >> "CfgMagazines" >> _mag >> "ammo");
                                     if (_ammo isNotEqualTo "") then {
-                                        private _aCfg = configFile >> "CfgAmmo" >> _ammo;
-                                        if ((getNumber (_aCfg >> "airLock")) < 2 && { (getNumber (_aCfg >> "hit")) >= 150 }) then {
-                                            _validMags pushBackUnique _ml;
+                                        private _aCfg = _ammoRoot >> _ammo;
+                                        if (isClass _aCfg && { (getNumber (_aCfg >> "airLock")) < 2 }) then {
+                                            private _maxHit = getNumber (_aCfg >> "hit");
+                                            private _sub = _aCfg >> "submunitionAmmo";
+                                            if (isText _sub) then {
+                                                private _s = getText _sub;
+                                                if (_s isNotEqualTo "" && { isClass (_ammoRoot >> _s) }) then {
+                                                    _maxHit = _maxHit max (getNumber (_ammoRoot >> _s >> "hit"));
+                                                };
+                                            } else {
+                                                if (isArray _sub) then {
+                                                    {
+                                                        if (_x isEqualType "" && { _x isNotEqualTo "" } && { isClass (_ammoRoot >> _x) }) then {
+                                                            _maxHit = _maxHit max (getNumber (_ammoRoot >> _x >> "hit"));
+                                                        };
+                                                    } forEach (getArray _sub);
+                                                };
+                                            };
+                                            if (_maxHit >= 150) then {
+                                                _validMags pushBackUnique _ml;
+                                            };
                                         };
                                     };
                                 };
@@ -525,10 +544,11 @@ private _defSmokeOn = (([_commander, "useSmoke"] call AIC_fnc_getSetting) isEqua
         if (_dThr >= 110) then {
             private _sId = format ["_defSmoke_%1", hashValue _grp];
             private _sReqs = _commander getOrDefault ["smokeRequests", []];
-            if !(_sReqs isEqualType []) then { _sReqs = []; _commander set ["smokeRequests", _sReqs]; };
+            if !(_sReqs isEqualType []) then { _sReqs = []; };
             if ((_sReqs findIf { _x isEqualType [] && { count _x >= 3 } && { (_x select 2) isEqualTo _sId } }) < 0) then {
                 private _sp = _lPos getPos [90 min (_dThr * 0.6), _lPos getDir _threat];
                 _sReqs pushBack [[[_sp select 0, _sp select 1, 0]], time, _sId];
+                _commander set ["smokeRequests", _sReqs];
             };
         };
     };

@@ -626,12 +626,19 @@ private _fnc_taskFits = {
 private _fnc_onTargetQ = {
     params ["_info", "_target"];
     private _qTask = _info get "qTask";
+    private _tId = _target get "id";
+    private _qObj = _info get "qObj";
     _qTask != "" && {[_qTask, _target get "task"] call _fnc_taskFits} && {
-        if ((_target get "id") != "") then {
-            (_info get "qObj") == (_target get "id")
-        } else {
-            (_info get "qObj") == "" && {count (_info get "qPos") >= 2}
+        if (_tId != "" && {(_target getOrDefault ["kind", ""]) == "HQ"} && {_qObj == ""}) then {
+            count (_info get "qPos") >= 2
             && {((_info get "qPos") distance2D (_target get "pos")) < AIC_REISSUE_TOL_MOVING}
+        } else {
+            if (_tId != "") then {
+                _qObj == _tId
+            } else {
+                _qObj == "" && {count (_info get "qPos") >= 2}
+                && {((_info get "qPos") distance2D (_target get "pos")) < AIC_REISSUE_TOL_MOVING}
+            }
         }
     }
 };
@@ -1050,7 +1057,7 @@ private _fnc_reconScout = {
 // 4. Reserve location (HQ or most threatened own objective)
 // ---------------------------------------------------------------------------
 private _reservePos = _hq;
-private _reserveId = "";
+private _reserveId = if (_hqOwned) then {_hqObjId} else {""};
 private _reserveRadius = 200;
 private _reserveThreat = if (_hqOwned) then {_hqThreat} else {-1};
 if (!_manageGarrisons) then {
@@ -1079,7 +1086,7 @@ if (_reserveThreat < 0) then {_reserveThreat = 0};
 // same shape as the planner targets (_fnc_newTarget), so every helper can read it
 private _reserveTarget = createHashMapFromArray [
     ["id", _reserveId], ["name", "reserve"], ["pos", _reservePos], ["task", "DEFEND"], ["urban", false],
-    ["radius", _reserveRadius], ["kind", ["OBJ", "HQ"] select (_reserveId == "")],
+    ["radius", _reserveRadius], ["kind", ["OBJ", "HQ"] select (_reserveId == "" || {_reserveId == _hqObjId})],
     ["members", []], ["committed", 0], ["threat", _reserveThreat]
 ];
 

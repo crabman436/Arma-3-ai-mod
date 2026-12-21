@@ -60,6 +60,7 @@ _rec set ["reconArrive", -1];
 _rec deleteAt "reconStart";
 _rec deleteAt "reconLimit";
 _rec deleteAt "reconPos";
+_rec deleteAt "reconFirstSeen";
 [_rec] call AIC_fnc_clearRideFields;
 
 true

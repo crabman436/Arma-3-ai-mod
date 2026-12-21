@@ -55,12 +55,11 @@ if (_type in ["STATIC", "ARTY"]) exitWith {
     false
 };
 
-[_group] call AIC_fnc_clearWaypoints;
-
 if (_type == "NAVAL" && {!surfaceIsWater _target}) exitWith {
     // Boats engage from the closest water we can find towards the target
     private _water = [_target, _leader, 1000] call AIC_fnc_waterPos;
     if (_water isEqualTo []) exitWith {false};
+    [_group] call AIC_fnc_clearWaypoints;
     [_group, "allowFleeing", 0] call AIC_fnc_do;
     private _wp = _group addWaypoint [_water, 0];
     _wp setWaypointType "SAD";
@@ -72,6 +71,7 @@ if (_type == "NAVAL" && {!surfaceIsWater _target}) exitWith {
     true
 };
 
+[_group] call AIC_fnc_clearWaypoints;
 private _approachDist = switch (_type) do {
     case "INF":   {250};
     case "MOTOR": {450};

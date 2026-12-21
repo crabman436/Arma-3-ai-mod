@@ -251,10 +251,10 @@ private _fnc_finish = {
     _rec set ["supplyTarget", objNull];
     private _truck = [_grp] call _fnc_truck;
     // multi-stop servicing: stay IDLE to chain straight to another safe needy vehicle within 600 m
+    private _chain = false;
     if (_allowChain && { !isNull _truck }) then {
         private _remStock = [_truck] call _fnc_stock;
         if (_remStock isNotEqualTo []) then {
-            private _chain = false;
             {
                 {
                     private _cv = objectParent _x;
@@ -274,16 +274,15 @@ private _fnc_finish = {
                         if (
                             (_cNeeds findIf { _x in _remStock }) >= 0
                             && { ([_cmd, getPosATL _cv, AIC_SUPPLY_DANGER_RADIUS] call AIC_fnc_nearestThreat) isEqualTo [] }
-                        ) exitWith { _chain = true; };
+                        ) then { _chain = true; };
                     };
+                    if (_chain) exitWith {};
                 } forEach (units (_x get "group"));
                 if (_chain) exitWith {};
             } forEach _records;
-            if (_chain) exitWith {
-                [_rec, true] call AIC_fnc_setIdle;
-            };
         };
     };
+    if (_chain) exitWith { [_rec, true] call AIC_fnc_setIdle; };
     private _baseId = if (!isNull _truck) then {[_cmd, getPosATL _truck] call AIC_fnc_nearestBase} else {""};
     private _baseObj = if (_baseId isNotEqualTo "") then {[_cmd, _baseId] call AIC_fnc_getObjective} else {createHashMap};
     private _basePos = _baseObj getOrDefault ["pos", []];

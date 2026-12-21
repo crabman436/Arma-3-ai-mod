@@ -512,12 +512,12 @@ This branch has a HEMTT project (`project.toml:1-29`), `tests/run-arma-tests.sh`
 | Type | IMPROVEMENT |
 | Status | IN_REVIEW |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-12-21 |
+| Last updated | 2026-12-20 |
 | Confidence | Source-verified; static lint/Cargo checks pass on `goal/bugfixes-and-ai-improvements`; Arma runtime pending |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `goal/bugfixes-and-ai-improvements` (Wave 4, base `497c193`) |
+| Last assessed code | `goal/bugfixes-and-ai-improvements` (Wave 5 audit fixes, base `497c193`) |
 | Work branch / PR | `goal/bugfixes-and-ai-improvements` (unmerged; extracted `AIC_fnc_allocateRetreats`, `AIC_fnc_buildTargets`, `AIC_fnc_transportRelocateLz`, `AIC_fnc_transportReturn`, `AIC_fnc_garrisonQrf`, `AIC_fnc_garrisonStandTo`, plus `AIC_fnc_groupLeader` & `AIC_fnc_effectiveEnemyPower`) |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
@@ -544,7 +544,8 @@ Task bookkeeping is repeated across orders, transport, supply, support, and rear
 | 2026-12-18 | Antigravity | OPEN (partial progress) | Extended `AIC_fnc_setIdle` (`fn_setIdle.sqf`) on `swarm/improve-and-fix-bugs` to also clear `"rallyObj"`, `"rallyHq"`, and `"reconArrive"`. Full state-machine extraction remains OPEN. |
 | 2026-12-19 | Antigravity | OPEN (partial progress) | 5-agent continuous improvement Rounds 1–5 checkpoint on `swarm/improve-and-fix-bugs` (base `39eab64`, unpushed local commit): extracted 3 shared helpers registered in `CfgFunctions.hpp` (152 total functions) — `AIC_fnc_isCombatMag` (`groups/fn_isCombatMag.sqf`), `AIC_fnc_rearmVehicle` (`logistics/fn_rearmVehicle.sqf`, used by `supplyCycle`, `fortifyCycle`, `rearmCycle`), and `AIC_fnc_clearRideFields` (`orders/fn_clearRideFields.sqf`, 42 deleted + 5 reset keys, used by `setIdle`, `issueOrder`); routed `issueOrder` `IDLE` through `setIdle`. Larger `allocateForces`/`transportCycle` extractions remain OPEN. |
 | 2026-12-19 | Antigravity | OPEN (partial progress) | 5-agent 2-pass + online research swarm on `swarm/improve-and-fix-bugs` (`04c019a..HEAD`, unpushed local commit): extracted 3 additional shared helpers registered in `CfgFunctions.hpp` (6 extracted across both checkpoints after `AIC_fnc_setIdle`, 155 total functions) — `AIC_fnc_artyGuns` (`support/fn_artyGuns.sqf`, used by `fireMission`, `supportCycle`, `assaultCycle`, `jevState`), `AIC_fnc_landAtAirfield` (`support/fn_landAtAirfield.sqf`, used by `rearmCycle`, `transportCycle`, `airliftCycle`), and `AIC_fnc_checkAttackFeasibility` (`strategy/fn_checkAttackFeasibility.sqf`, pure F04 shared-surplus check used by `allocateForces` and tested directly in `t_f03_f04_surplus.sqf`). Remaining `allocateForces`/`transportCycle` phase-handler extractions keep `I02` `OPEN`. |
-| 2026-12-21 | Antigravity | OPEN → IN_REVIEW | Wave 3 (`66046d0`) & Wave 4 (unmerged on `goal/bugfixes-and-ai-improvements`, base `497c193`) extracted 6 state-machine helpers + 2 shared helpers registered in `CfgFunctions.hpp` (163 total functions): `AIC_fnc_allocateRetreats`, `AIC_fnc_buildTargets`, `AIC_fnc_transportRelocateLz`, `AIC_fnc_transportReturn`, `AIC_fnc_garrisonQrf`, `AIC_fnc_garrisonStandTo`, plus `AIC_fnc_groupLeader` and `AIC_fnc_effectiveEnemyPower`; extended `AIC_fnc_clearRideFields` (`"aborting"`, `"abortTime"`). Remains `IN_REVIEW` pending merge and Arma runtime verification. |
+| 2026-12-20 | Antigravity | OPEN → IN_REVIEW | Wave 3 (`66046d0`) & Wave 4 (`da0efdc`, unmerged on `goal/bugfixes-and-ai-improvements`, base `497c193`) extracted 6 state-machine helpers + 2 shared helpers registered in `CfgFunctions.hpp` (163 total functions): `AIC_fnc_allocateRetreats`, `AIC_fnc_buildTargets`, `AIC_fnc_transportRelocateLz`, `AIC_fnc_transportReturn`, `AIC_fnc_garrisonQrf`, `AIC_fnc_garrisonStandTo`, plus `AIC_fnc_groupLeader` and `AIC_fnc_effectiveEnemyPower`; extended `AIC_fnc_clearRideFields` (`"aborting"`, `"abortTime"`). Remains `IN_REVIEW` pending merge and Arma runtime verification. |
+| 2026-12-20 | Antigravity | IN_REVIEW (Wave 5 audit fixes) | Independent 4-auditor read-only review across `497c193..da0efdc` identified 28 confirmed bugs and doc mismatches (incl. `fn_supportCycle` `apply`/`_forEachIndex` & ETA sort tie crashes, `fn_updateGroups` unpersisted `"smokeRequests"` & AT `submunitionAmmo`, `fn_landAtAirfield` 2-elem blacklist, `fn_supplyCycle`/`fn_transportCycle`/`fn_garrisonVehicles` nested `exitWith`, `fn_transportCycle`/`fn_heliInsert` `aborting` ownership gating, `fn_flightPath` endpoint AA overlap & `"newestSeen"` key, `fn_garrisonStandTo` `defendSector` shift, `fn_orderPatrol`/`fn_orderAttack`/`fn_issueOrder`, `fn_assaultCycle`, `fn_allocateForces`, `fn_report`, `fn_jevState`, `fn_tasksAir`, and `CONTRACT.md` sync). All fixed locally on `goal/bugfixes-and-ai-improvements`; remains `IN_REVIEW` pending merge and Arma runtime verification. |
 
 <a id="i03"></a>
 
@@ -560,7 +561,7 @@ Task bookkeeping is repeated across orders, transport, supply, support, and rear
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `goal/bugfixes-and-ai-improvements` (Wave 4, base `497c193`) |
+| Last assessed code | `goal/bugfixes-and-ai-improvements` (Wave 5 audit fixes, base `497c193`) |
 | Work branch / PR | `swarm/improve-and-fix-bugs` / [PR #17](https://github.com/crabman436/Arma-3-ai-mod/pull/17) (Wave 1–4 doc sync on unmerged `goal/bugfixes-and-ai-improvements`) |
 | Fixed on / by | 2026-12-20 / Antigravity |
 | Fix commit / PR | [`497c193`](https://github.com/crabman436/Arma-3-ai-mod/commit/497c193bebae366045009535d094662c42e78dd5) / [PR #17](https://github.com/crabman436/Arma-3-ai-mod/pull/17) |

@@ -141,11 +141,15 @@ private _threatByHome = createHashMap;
                             }
                         }) >= 0;
                         if (!_covered) then {
+                            private _oldSec = _defSec;
                             _rec set ["standToTime", time];
+                            _rec set ["defendSector", _threatDir];
                             if ([_cmd, _grp, "DEFEND", _homePos, _home, true] call AIC_fnc_issueOrder) then {
                                 _rec set ["standTo", true];
                                 _rec set ["standToFrom", "DEFEND"];
                                 _standTo = _standTo + 1;
+                            } else {
+                                _rec set ["defendSector", _oldSec];
                             };
                         };
                     };
@@ -193,7 +197,11 @@ private _threatByHome = createHashMap;
                             [_cmd, _grp, "PATROL", _homePos, _home] call AIC_fnc_issueOrder;
                         };
                     } else {
-                        [_cmd, _grp, "DEFEND", _homePos, _home, true] call AIC_fnc_issueOrder;
+                        private _oldSec = _rec getOrDefault ["defendSector", -1];
+                        if (_type isEqualTo "INF") then { _rec set ["defendSector", -1]; };
+                        if !([_cmd, _grp, "DEFEND", _homePos, _home, true] call AIC_fnc_issueOrder) then {
+                            if (_type isEqualTo "INF") then { _rec set ["defendSector", _oldSec]; };
+                        };
                     };
                 };
                 _rec deleteAt "standToFrom";

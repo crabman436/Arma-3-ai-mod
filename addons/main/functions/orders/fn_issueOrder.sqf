@@ -419,6 +419,10 @@ if (_task isEqualTo "TRANSPORTED") exitWith {
 };
 
 // --- Dispatch ----------------------------------------------------------------
+private _prevStaged = _record getOrDefault ["staged", false];
+private _prevOverwatch = _record getOrDefault ["overwatch", false];
+private _prevOverwatchPos = _record getOrDefault ["overwatchPos", []];
+private _prevAssaultRole = _record getOrDefault ["assaultRole", ""];
 _record set ["staged", false];
 _record set ["overwatch", false];
 _record set ["overwatchPos", []];
@@ -639,17 +643,13 @@ private _ok = switch (_task) do {
         };
     };
     case "RECON": {
+        private _reconOk = [_group, _pos, _radius, _type, _record] call AIC_fnc_orderRecon;
         // a new job (not the same one re-issued) starts the timeout clock
         // (and its time limit: the way there plus the watch, AIC_fnc_monitorOrders)
-        if (_curTask isNotEqualTo "RECON" || {_curObj isNotEqualTo _objective}) then {
+        if (_reconOk && { _curTask isNotEqualTo "RECON" || { _curObj isNotEqualTo _objective } }) then {
             _record set ["reconStart", time];
             _record set ["reconLimit", AIC_RECON_TIMEOUT + AIC_RECON_TIME_PER_M * ((getPosATL _leader) distance2D _pos)];
-            _record set ["reconPos", []];
-        };
-        private _reconOk = [_group, _pos, _radius, _type, _record] call AIC_fnc_orderRecon;
-        if (!_reconOk) then {
-            _record set ["reconPos", []];
-            _record set ["reconArrive", -1];
+            _record deleteAt "reconFirstSeen";
         };
         _reconOk
     };
@@ -658,6 +658,10 @@ private _ok = switch (_task) do {
 };
 if (isNil "_ok") then { _ok = false; };
 if (!_ok && {!(_type in ["STATIC", "ARTY"])} && {_task isNotEqualTo "IDLE"}) exitWith {
+    _record set ["staged", _prevStaged];
+    _record set ["overwatch", _prevOverwatch];
+    _record set ["overwatchPos", _prevOverwatchPos];
+    _record set ["assaultRole", _prevAssaultRole];
     ["issueOrder: %1 order failed for group %2 (%3), record unchanged", [_task, groupId _group, _type]] call AIC_fnc_log;
     false
 };

@@ -88,10 +88,10 @@ if ((getNumber (configOf _veh >> "vtol")) > 0 && { count _rec > 0 }) then {
             if (_spot isEqualTo []) then {
                 private _blacklist = [];
                 {
-                    if (_x isNotEqualTo _oldPad) then { _blacklist pushBack [getPosATL _x, 45]; };
+                    if (_x isNotEqualTo _oldPad) then { _blacklist pushBack [getPosATL _x, 45, 45, 0, false]; };
                 } forEach (_fPos nearObjects ["Land_HelipadEmpty_F", 350]);
                 {
-                    if (_x isNotEqualTo _veh && { alive _x }) then { _blacklist pushBack [getPosATL _x, 45]; };
+                    if (_x isNotEqualTo _veh && { alive _x }) then { _blacklist pushBack [getPosATL _x, 45, 45, 0, false]; };
                 } forEach (_fPos nearEntities ["Air", 350]);
                 _spot = [_fPos, 0, 300, 40, 0, 0.15, 0, _blacklist, [_fPos, _fPos]] call BIS_fnc_findSafePos;
             };

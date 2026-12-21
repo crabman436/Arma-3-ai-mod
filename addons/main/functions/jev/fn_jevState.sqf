@@ -64,7 +64,7 @@
             AIC_fnc_flyingWeather), and an active non-RTB PLANE (or gunship
             HELI when "useTransport" keeps light helis) has strength >
             "retreatThreshold", fuel >= 25%, can move, is not rearming, and
-            has combat ammo
+            has ground-capable combat ammo
           "opp_trend": "growing" / "shrinking" / "steady" / "unknown",
             comparing current known enemy power against the prior snapshot
             stored under "lastEnemyPow_<side>" in AIC_ns "jev" (wall-clock
@@ -189,7 +189,7 @@ private _shakyN = 0;
                 && { fuel _veh >= 0.25 }
                 && { _veh isKindOf "Plane" || { _heliWeather && { _veh isKindOf "Helicopter" } } }
                 && { _veh isKindOf "Plane" || { !_keepTransports } || { _hasVehArmFn && { ([_veh] call AIC_fnc_vehicleArmament) >= 2 } } }
-                && { [_veh] call AIC_fnc_hasCombatAmmo }
+                && { [_veh, true] call AIC_fnc_hasCombatAmmo }
             ) then {
                 _casReady = true;
             };

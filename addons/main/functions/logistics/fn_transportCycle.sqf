@@ -202,21 +202,27 @@ private _fnc_pruneLoadCargo = {
 // (too low: they stay aboard until it is down); else the normal dismount.
 // Returns "JUMPED", "AIRBORNE", or "GROUND".
 private _fnc_getOut = {
-    params ["_grp", "_veh"];
+    params ["_grp", "_veh", ["_land", true]];
     private _aliveUnits = (units _grp) select { alive _x };
     if (!isNull _veh && { _veh isKindOf "Plane" } && { !isTouchingGround _veh }) exitWith {
         private _alt = if (surfaceIsWater (getPosASL _veh)) then { (getPosASL _veh) select 2 } else { (getPosATL _veh) select 2 };
+        private _jumped = false;
         // (a plane shot down still falling: they jump while there is half the height for it)
         if (_alt >= ([AIC_PARA_MIN_HEIGHT, AIC_PARA_MIN_HEIGHT * 0.5] select !alive _veh)) then {
             private _h = [_aliveUnits select { (objectParent _x) isEqualTo _veh }, _veh] call AIC_fnc_paradrop;
-            if (!isNull _h) exitWith { "JUMPED" };
+            _jumped = !isNull _h;
         };
+        if (_jumped) exitWith { "JUMPED" };
         if ((_aliveUnits findIf { (objectParent _x) isEqualTo _veh }) >= 0) exitWith { "AIRBORNE" };
         "GROUND"
     };
     private _isAirVeh = !isNull _veh && { _veh isKindOf "Air" };
-    private _stillAir = _isAirVeh && { alive _veh } && { !([_veh] call AIC_fnc_isLanded) };
-    [_grp, _veh, true, true] call AIC_fnc_dismountCarrier;
+    private _stillAir = _isAirVeh && { !([_veh] call AIC_fnc_isLanded) };
+    private _vAlt = if (!_stillAir) then { 0 } else {
+        if (surfaceIsWater (getPosASL _veh)) then { (getPosASL _veh) select 2 } else { (getPosATL _veh) select 2 }
+    };
+    private _didOut = [_grp, _veh, _land, true] call AIC_fnc_dismountCarrier;
+    if (_stillAir && { _didOut } && { _vAlt > 5 }) exitWith { "JUMPED" };
     if (_stillAir && { (_aliveUnits findIf { (objectParent _x) isEqualTo _veh }) >= 0 }) exitWith { "AIRBORNE" };
     "GROUND"
 };
@@ -225,8 +231,26 @@ private _fnc_getOut = {
 // still riding an airborne aircraft with a live pilot
 private _fnc_abortRide = {
     params ["_grp", "_rec", "_veh", "_reason", ["_prune", false], ["_outMode", ""]];
+    private _tGrpA = _rec getOrDefault ["transport", grpNull];
+    if !(_tGrpA isEqualType grpNull) then { _tGrpA = grpNull; };
+    private _tRecA = if (isNull _tGrpA) then { createHashMap } else { _groupData getOrDefault [hashValue _tGrpA, createHashMap] };
+    private _ownTransA = !isNull _tGrpA
+        && { (_tRecA getOrDefault ["task", ""]) isEqualTo "TRANSPORT" }
+        && { (_tRecA getOrDefault ["transport", grpNull]) isEqualTo _grp || { _grp in (_tRecA getOrDefault ["riders", []]) } };
+    private _otherRidingA = _ownTransA && {
+        ((_tRecA getOrDefault ["riders", []]) findIf {
+            _x isEqualType grpNull && { _x isNotEqualTo _grp } && { !isNull _x } && {
+                private _rr = _groupData getOrDefault [hashValue _x, createHashMap];
+                (_rr getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"
+                    && { (_rr getOrDefault ["transport", grpNull]) isEqualTo _tGrpA }
+                    && { !((_rr getOrDefault ["transportPhase", ""]) in ["RALLY", ""]) }
+                    && { !((_rr getOrDefault ["aborting", false]) isEqualTo true) }
+            }
+        }) >= 0
+    };
+    private _canDirectTransA = _ownTransA && { (_tRecA getOrDefault ["transport", grpNull]) isEqualTo _grp } && { !_otherRidingA };
     if (_prune) then { [_veh, _grp] call _fnc_pruneLoadCargo; };
-    if (_outMode isEqualTo "") then { _outMode = [_grp, _veh] call _fnc_getOut; };
+    if (_outMode isEqualTo "") then { _outMode = [_grp, _veh, _canDirectTransA] call _fnc_getOut; };
     if (_outMode isEqualTo "JUMPED") exitWith {
         _rec set ["paraStarted", true];
         _rec set ["paraTime", time];
@@ -238,17 +262,27 @@ private _fnc_abortRide = {
         };
         private _drvOk = !isNull _veh && { alive _veh } && { canMove _veh } && { alive (driver _veh) };
         if (!_drvOk) then {
+            private _jumped = false;
             private _inVeh = if (isNull _veh) then { [] } else { (units _grp) select { alive _x && { (objectParent _x) isEqualTo _veh } } };
             if (!isNull _veh && { alive _veh } && { _vAlt >= AIC_PARA_MIN_HEIGHT * 0.5 } && { _inVeh isNotEqualTo [] }) then {
                 private _h = [_inVeh, _veh] call AIC_fnc_paradrop;
-                if (!isNull _h) exitWith {
+                if (!isNull _h) then {
+                    _jumped = true;
                     _rec set ["paraStarted", true];
                     _rec set ["paraTime", time];
                     _rec set ["rideAbortTime", time];
                 };
             };
-            _finals pushBack [_grp, _rec, _reason, true];
+            if (!_jumped) then {
+                _finals pushBack [_grp, _rec, _reason, true];
+            };
         } else {
+            if (_canDirectTransA) then {
+                [_tGrpA] call AIC_fnc_clearWaypoints;
+                if (!isNull _veh && { _veh isKindOf "Air" }) then {
+                    [_veh, "flyInHeight", [100, false]] call AIC_fnc_do;
+                };
+            };
             _rec set ["aborting", true];
             _rec set ["abortTime", time];
             _rec set ["rideAbortTime", time];
@@ -511,6 +545,21 @@ private _fnc_boardFallback = {
             _finals pushBack [_grp, _rec, "aborted ride dismounted", true];
             continue;
         };
+        private _ownTrans = !isNull _tGroup
+            && { (_tRec getOrDefault ["task", ""]) isEqualTo "TRANSPORT" }
+            && { (_tRec getOrDefault ["transport", grpNull]) isEqualTo _grp || { _grp in (_tRec getOrDefault ["riders", []]) } };
+        private _otherRiding = _ownTrans && {
+            ((_tRec getOrDefault ["riders", []]) findIf {
+                _x isEqualType grpNull && { _x isNotEqualTo _grp } && { !isNull _x } && {
+                    private _rr = _groupData getOrDefault [hashValue _x, createHashMap];
+                    (_rr getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"
+                        && { (_rr getOrDefault ["transport", grpNull]) isEqualTo _tGroup }
+                        && { !((_rr getOrDefault ["transportPhase", ""]) in ["RALLY", ""]) }
+                        && { !((_rr getOrDefault ["aborting", false]) isEqualTo true) }
+                }
+            }) >= 0
+        };
+        private _canDirectTrans = _ownTrans && { (_tRec getOrDefault ["transport", grpNull]) isEqualTo _grp } && { !_otherRiding };
         private _abortAge = time - (_rec getOrDefault ["abortTime", time]);
         private _vAlt = if (isNull _veh) then { 0 } else {
             if (surfaceIsWater (getPosASL _veh)) then { (getPosASL _veh) select 2 } else { (getPosATL _veh) select 2 }
@@ -544,7 +593,9 @@ private _fnc_boardFallback = {
                     continue;
                 };
             } else {
-                [_veh, "flyInHeight", AIC_PARA_HEIGHT] call AIC_fnc_do;
+                if (_canDirectTrans) then {
+                    [_veh, "flyInHeight", AIC_PARA_HEIGHT] call AIC_fnc_do;
+                };
             };
             if (_abortAge > (AIC_HELI_UNLOAD_MAX * 2)) then {
                 _rec deleteAt "aborting";
@@ -554,7 +605,7 @@ private _fnc_boardFallback = {
             continue;
         };
         if (_veh isKindOf "Air" && { !([_veh] call AIC_fnc_isLanded) }) then {
-            [_grp, _veh, true, true] call AIC_fnc_dismountCarrier;
+            [_grp, _veh, _canDirectTrans, true] call AIC_fnc_dismountCarrier;
             if (_abortAge > AIC_HELI_UNLOAD_MAX && { _vAlt >= AIC_PARA_MIN_HEIGHT * 0.5 }) then {
                 private _h = [_units select { (objectParent _x) isEqualTo _veh }, _veh] call AIC_fnc_paradrop;
                 if (!isNull _h) then {
@@ -573,7 +624,7 @@ private _fnc_boardFallback = {
             continue;
         };
         // landed or on ground: dismount, force-eject after 60 s
-        [_grp, _veh, true, true] call AIC_fnc_dismountCarrier;
+        [_grp, _veh, _canDirectTrans, true] call AIC_fnc_dismountCarrier;
         if (_abortAge > 60) then {
             { if ((objectParent _x) isEqualTo _veh) then { [_x, "moveOut"] call AIC_fnc_do; }; } forEach _units;
             _rec deleteAt "aborting";

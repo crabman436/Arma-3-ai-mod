@@ -236,7 +236,7 @@ private _fnc_releasePlane = {
     if (!_hasGroundWep) then {
         _hasGroundWep = (([_plane] call AIC_fnc_vehicleWeapons) findIf {
             private _w = _x;
-            ((getArray (configFile >> "CfgWeapons" >> _w >> "magazines")) findIf { [_x, true] call AIC_fnc_isCombatMag }) >= 0
+            ((compatibleMagazines _w) findIf { [_x, true] call AIC_fnc_isCombatMag }) >= 0
         }) >= 0;
     };
     private _armed = ([_plane] call AIC_fnc_vehicleArmament) > 0 || {

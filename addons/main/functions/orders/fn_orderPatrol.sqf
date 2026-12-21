@@ -55,9 +55,8 @@ if (_type in ["STATIC", "ARTY"]) exitWith {
     false
 };
 
-[_group] call AIC_fnc_clearWaypoints;
-
 if (_type == "PLANE") exitWith {
+    [_group] call AIC_fnc_clearWaypoints;
     private _wp = _group addWaypoint [_center, 0];
     _wp setWaypointType "LOITER";
     _wp setWaypointLoiterType "CIRCLE_L";
@@ -155,6 +154,7 @@ if (_points isEqualTo []) exitWith {
         if (_water isNotEqualTo []) then { _holdPos = _water; };
     };
     if (_isNaval && {!surfaceIsWater _holdPos}) exitWith { false };
+    [_group] call AIC_fnc_clearWaypoints;
     private _wp = _group addWaypoint [_holdPos, 0];
     _wp setWaypointType "MOVE";
     _wp setWaypointBehaviour "AWARE";
@@ -162,9 +162,10 @@ if (_points isEqualTo []) exitWith {
     private _wpH = _group addWaypoint [_holdPos, 0];
     _wpH setWaypointType "HOLD";
     [_group, "setCurrentWaypoint", _wp] call AIC_fnc_do;
-    false
+    true
 };
 
+[_group] call AIC_fnc_clearWaypoints;
 private _first = [];
 {
     private _wp = _group addWaypoint [_x, 0];

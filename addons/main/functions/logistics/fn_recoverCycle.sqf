@@ -270,13 +270,15 @@ if (!_on) exitWith {
                     _changes = _changes + 1;
                     continue;
                 };
-                // do not abort an airborne/active TRANSPORTED RIDE mid-flight when the base falls;
+                // do not abort an airborne/active TRANSPORTED ride mid-flight when the base falls;
                 // redirect final/home so the squad marches to the new base after landing
-                if (_baseChanged && { _phase isEqualTo "RIDE" } && { _task isEqualTo "TRANSPORTED" }) then {
-                    _rec set ["home", _baseId];
-                    _rec set ["final", createHashMapFromArray [["task", "DEFEND"], ["pos", +_basePos], ["objective", _baseId]]];
-                    _rec set ["taskPos", +_basePos];
-                    _rec set ["objective", _baseId];
+                if (_task isEqualTo "TRANSPORTED") then {
+                    if (_baseChanged) then {
+                        _rec set ["home", _baseId];
+                        _rec set ["final", createHashMapFromArray [["task", "DEFEND"], ["pos", +_basePos], ["objective", _baseId]]];
+                        _rec set ["taskPos", +_basePos];
+                        _rec set ["objective", _baseId];
+                    };
                     continue;
                 };
                 private _walkAgain = _baseChanged

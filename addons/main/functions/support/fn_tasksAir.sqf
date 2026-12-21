@@ -193,7 +193,7 @@ private _runIn = _target getDir _vPos;
 private _first = [];
 if (_mode isEqualTo "CAP") then {
     if ((_vPos distance2D _target) > 1000) then {
-        private _via = [_cmd, [_vPos select 0, _vPos select 1, 0], _target] call AIC_fnc_flightPath;
+        private _via = [_cmd, [_vPos select 0, _vPos select 1, 0], _target, _isPlane] call AIC_fnc_flightPath;
         if (_via isNotEqualTo []) then {
             _first = [_via, "MOVE", "AWARE", "YELLOW", "FULL", 350] call _fnc_wp;
         };
@@ -219,7 +219,7 @@ if (_mode isEqualTo "CAP") then {
     private _ip = _target getPos [_ipDist, _runIn];
     _ip = [_ip select 0, _ip select 1, 0];
     if ((_vPos distance2D _ip) > 500) then {
-        private _via = [_cmd, [_vPos select 0, _vPos select 1, 0], _ip] call AIC_fnc_flightPath;
+        private _via = [_cmd, [_vPos select 0, _vPos select 1, 0], _ip, _isPlane] call AIC_fnc_flightPath;
         if (_via isNotEqualTo []) then {
             _first = [_via, "MOVE", "AWARE", "YELLOW", "FULL", 300] call _fnc_wp;
         };
@@ -244,7 +244,7 @@ if (_mode isEqualTo "CAP") then {
     _egress = [_egress select 0, _egress select 1, 0];
     [_egress, "MOVE", "AWARE", "YELLOW", "FULL", 300] call _fnc_wp;
 
-    private _retVia = [_cmd, _egress, _loiterPos] call AIC_fnc_flightPath;
+    private _retVia = [_cmd, _egress, _loiterPos, _isPlane] call AIC_fnc_flightPath;
     if (_retVia isNotEqualTo []) then {
         [_retVia, "MOVE", "AWARE", "YELLOW", "NORMAL", 300] call _fnc_wp;
     };
