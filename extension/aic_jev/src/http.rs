@@ -254,7 +254,7 @@ mod tests {
         Agent::new_with_config(config)
     }
 
-    fn read_http_request(stream: &mut std::net::TcpStream) {
+    fn read_http_request(stream: &mut std::net::TcpStream) -> String {
         let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
         let mut buf = [0u8; 4096];
         let mut total = Vec::new();
@@ -276,6 +276,7 @@ mod tests {
                 }
             }
         }
+        String::from_utf8_lossy(&total).to_string()
     }
 
     fn spawn_mock_server(
@@ -291,7 +292,7 @@ mod tests {
                     Ok(conn) => conn,
                     Err(_) => break,
                 };
-                read_http_request(&mut stream);
+                let _ = read_http_request(&mut stream);
                 count_thread.fetch_add(1, Ordering::SeqCst);
                 let _ = stream.write_all(&response);
                 let _ = stream.flush();
@@ -531,10 +532,7 @@ mod tests {
         let addr = listener.local_addr().expect("local addr");
         let handle = std::thread::spawn(move || {
             let (mut stream, _) = listener.accept().expect("accept");
-            let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
-            let mut buf = [0u8; 4096];
-            let n = stream.read(&mut buf).expect("read request");
-            let req = String::from_utf8_lossy(&buf[..n]).to_string();
+            let req = read_http_request(&mut stream);
             let resp = http_response(
                 "401 Unauthorized",
                 &[],

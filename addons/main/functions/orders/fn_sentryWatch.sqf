@@ -68,7 +68,10 @@ private _seenTargets = [];
             && {_tSide in [west, east, independent, civilian]}
             && {(_side getFriend _tSide) < AIC_HOSTILE_FRIEND}
             && {!isNull _target && {alive _target} && {!captive _target}}
-            && {!(_target isKindOf "Air" && { ((getPosATL _target) select 2) > 150 })}
+            && {!(_target isKindOf "Air" && {
+                private _tAsl = getPosASL _target;
+                (if (surfaceIsWater _tAsl) then { _tAsl select 2 } else { (getPosATL _target) select 2 }) > 150
+            })}
             && {!(_err isEqualType 0) || { _err <= 150 }}
             && {_localSentry || {(_tPos distance2D _sentry) <= AIC_SENTRY_RANGE}}
             && {!(_target in _seenTargets)}

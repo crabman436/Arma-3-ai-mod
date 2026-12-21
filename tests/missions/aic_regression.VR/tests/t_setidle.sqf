@@ -38,9 +38,9 @@ private _ok = [_rec, true] call AIC_fnc_setIdle;
     && { (_rec getOrDefault ["rallyObj", "x"]) isEqualTo "" }
     && { (_rec getOrDefault ["rallyHq", true]) isEqualTo false }
     && { (_rec getOrDefault ["reconArrive", 0]) == -1 }
-    && { (_rec getOrDefault ["reconStart", 0]) == -1 }
-    && { (_rec getOrDefault ["reconLimit", 0]) == -1 }
-    && { (_rec getOrDefault ["reconPos", [1]]) isEqualTo [] }
+    && { !("reconStart" in _rec) }
+    && { !("reconLimit" in _rec) }
+    && { !("reconPos" in _rec) }
     && { !("reconFirstSeen" in _rec) },
     format ["setIdle clears overwatchPos, rallyObj '%1', rallyHq %2, recon fields", _rec getOrDefault ["rallyObj", "?"], _rec getOrDefault ["rallyHq", "?"]]] call AIC_T_check;
 

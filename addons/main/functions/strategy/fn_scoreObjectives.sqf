@@ -196,11 +196,9 @@ _ownPositions pushBack _hq;
                     { _baseDist = _baseDist min (_pos distance2D _x); } forEach _ownBasePositions;
                     if (_baseDist < 2000) then { _corridor = (1 - (_baseDist / 2000)) * 12; };
                     private _counterWin = 0;
-                    if ((_obj getOrDefault ["prevOwner", sideUnknown]) isEqualTo _side) then {
-                        private _lostAt = _obj getOrDefault ["ownerTime", -1e6];
-                        if (_lostAt isEqualType 0 && { (_now - _lostAt) >= 0 } && { (_now - _lostAt) <= 300 }) then {
-                            _counterWin = 8 * (1 - ((_now - _lostAt) / 300));
-                        };
+                    private _lostAt = _obj getOrDefault ["lostTime", -1e6];
+                    if (_lostAt isEqualType 0 && { (_now - _lostAt) >= 0 } && { (_now - _lostAt) <= 300 }) then {
+                        _counterWin = 8 * (1 - ((_now - _lostAt) / 300));
                     };
                     private _salient = if (({ (_pos distance2D _x) <= 2000 } count _ownObjPositions) >= 2) then { 4 } else { 0 };
                     _base + 8 - _distPenalty - (((_rel * 25) min 30) * (1.2 - _aggression))

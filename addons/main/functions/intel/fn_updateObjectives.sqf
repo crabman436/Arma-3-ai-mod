@@ -342,8 +342,19 @@ private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select {
         if !("prevOwner" in _obj) then { _obj set ["prevOwner", sideUnknown]; };
 
         if (_owner isNotEqualTo _prevOwner) then {
+            private _prevPrev = _obj getOrDefault ["prevOwner", sideUnknown];
             _obj set ["prevOwner", _prevOwner];
             _obj set ["owner", _owner];
+            if (_owner isEqualTo _cmdSide) then {
+                _obj deleteAt "lostTime";
+            } else {
+                if (
+                    (_prevOwner isEqualTo _cmdSide && { _owner isNotEqualTo sideUnknown })
+                    || { _prevOwner isEqualTo sideUnknown && { _prevPrev isEqualTo _cmdSide } }
+                ) then {
+                    _obj set ["lostTime", _now];
+                };
+            };
             _cmd set ["garrisonsTime", -1e6];
             if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
                 ["updateObjectives: %1 '%2' owner %3 -> %4 (%5)", [

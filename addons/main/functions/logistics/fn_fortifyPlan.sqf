@@ -252,7 +252,7 @@ if (_nRoad > 0) then {
                 };
             } forEach [90, -90, 120, -120];
         };
-    } forEach _rCands;
+    } forEach _rKeys;
 };
 
 // ---------------------------------------------------------------- open ground inside

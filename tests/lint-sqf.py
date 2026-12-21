@@ -348,7 +348,7 @@ def check_cfg_functions(repo: pathlib.Path) -> tuple[list[str], set[str]]:
     errors: list[str] = []
     cfg_path = repo / "addons" / "main" / "CfgFunctions.hpp"
     text = cfg_path.read_text(encoding="utf-8", errors="replace")
-    _, nc, lex_errs = lex_sqf(text, str(cfg_path.relative_to(repo)))
+    co, nc, lex_errs = lex_sqf(text, str(cfg_path.relative_to(repo)))
     errors.extend(lex_errs)
 
     # Parse class hierarchy by brace depth:
@@ -357,12 +357,13 @@ def check_cfg_functions(repo: pathlib.Path) -> tuple[list[str], set[str]]:
     # depth 2: <category>
     # depth 3: <function>
     registered: dict[str, set[str]] = {}
-    fn_owner: dict[str, str] = {}
+    registered_low: dict[str, dict[str, str]] = {}
+    fn_owner: dict[str, tuple[str, str]] = {}
     depth = 0
     cur_cat: str | None = None
     cat_open_pos: dict[str, int] = {}
     pending_cat: str | None = None
-    tokens = re.finditer(r"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\b|[{}]", nc)
+    tokens = re.finditer(r"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\b|[;{}]", co)
     for tok in tokens:
         s = tok.group(0)
         if s == "{":
@@ -370,6 +371,8 @@ def check_cfg_functions(repo: pathlib.Path) -> tuple[list[str], set[str]]:
                 cat_open_pos[pending_cat] = tok.start()
                 pending_cat = None
             depth += 1
+        elif s == ";":
+            pending_cat = None
         elif s == "}":
             depth -= 1
             if depth <= 2:
@@ -383,23 +386,41 @@ def check_cfg_functions(repo: pathlib.Path) -> tuple[list[str], set[str]]:
                 if cur_cat in registered:
                     errors.append(f"CfgFunctions.hpp: duplicate category '{cur_cat}'")
                 registered.setdefault(cur_cat, set())
+                registered_low.setdefault(cur_cat, {})
             elif depth == 3 and cur_cat is not None:
-                if name in registered[cur_cat]:
-                    errors.append(f"CfgFunctions.hpp: duplicate function '{cur_cat}/{name}'")
-                elif name in fn_owner:
+                low = name.lower()
+                if low in registered_low[cur_cat]:
+                    errors.append(
+                        f"CfgFunctions.hpp: duplicate function '{cur_cat}/{name}' "
+                        f"(conflicts with '{registered_low[cur_cat][low]}')"
+                    )
+                elif low in fn_owner:
+                    prev_cat, prev_name = fn_owner[low]
                     errors.append(
                         f"CfgFunctions.hpp: cross-category duplicate function '{name}' "
-                        f"in '{fn_owner[name]}' and '{cur_cat}'"
+                        f"in '{cur_cat}' (conflicts with '{prev_cat}/{prev_name}')"
                     )
                 else:
-                    fn_owner[name] = cur_cat
+                    fn_owner[low] = (cur_cat, name)
+                registered_low[cur_cat][low] = name
                 registered[cur_cat].add(name)
 
     for cat, open_pos in sorted(cat_open_pos.items()):
-        close_pos = find_matching_close(nc, open_pos, "{", "}")
+        close_pos = find_matching_close(co, open_pos, "{", "}")
         if close_pos is None:
             continue
-        body = nc[open_pos + 1 : close_pos]
+        # Strip nested { ... } sub-blocks (function classes) so only category-level `file = ...;` matches
+        top_chars: list[str] = []
+        bd = 0
+        for idx in range(open_pos + 1, close_pos):
+            c_ch = co[idx]
+            if c_ch == "{":
+                bd += 1
+            elif c_ch == "}":
+                bd -= 1
+            elif bd == 0:
+                top_chars.append(nc[idx])
+        body = "".join(top_chars)
         fm = re.search(r'\bfile\s*=\s*"([^"]+)"\s*;', body)
         expected = f"\\z\\aic\\addons\\main\\functions\\{cat}"
         if not fm:
@@ -1408,19 +1429,32 @@ def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
 def parse_cfg_remote_exec(repo: pathlib.Path) -> tuple[set[str], list[str]]:
     path = repo / "addons" / "main" / "config.cpp"
     text = path.read_text(encoding="utf-8", errors="replace")
-    _, nc, errs = lex_sqf(text, str(path.relative_to(repo)))
-    re_funcs: set[str] = set()
-    re_cmds: set[str] = set()
+    co, _, errs = lex_sqf(text, str(path.relative_to(repo)))
+    re_funcs_low: dict[str, str] = {}
+    re_cmds_low: dict[str, str] = {}
     class_stack: list[str | None] = []
     pending_class: str | None = None
-    for tok in re.finditer(r"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\b|[;{}]", nc):
+    for tok in re.finditer(r"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\b|[;{}]", co):
         s = tok.group(0)
         if s == "{":
             if len(class_stack) == 2 and class_stack[0] == "CfgRemoteExec" and pending_class is not None:
+                low = pending_class.lower()
                 if class_stack[1] == "Functions":
-                    re_funcs.add(pending_class)
+                    if low in re_funcs_low:
+                        errs.append(
+                            f"addons/main/config.cpp: duplicate CfgRemoteExec >> Functions entry "
+                            f"`{pending_class}` (conflicts with `{re_funcs_low[low]}`)"
+                        )
+                    else:
+                        re_funcs_low[low] = pending_class
                 elif class_stack[1] == "Commands":
-                    re_cmds.add(pending_class)
+                    if low in re_cmds_low:
+                        errs.append(
+                            f"addons/main/config.cpp: duplicate CfgRemoteExec >> Commands entry "
+                            f"`{pending_class}` (conflicts with `{re_cmds_low[low]}`)"
+                        )
+                    else:
+                        re_cmds_low[low] = pending_class
             class_stack.append(pending_class)
             pending_class = None
         elif s == ";":
@@ -1431,15 +1465,18 @@ def parse_cfg_remote_exec(repo: pathlib.Path) -> tuple[set[str], list[str]]:
             pending_class = None
         else:
             pending_class = tok.group(1)
-    for dup in sorted(re_funcs & re_cmds):
-        errs.append(f"addons/main/config.cpp: CfgRemoteExec entry `{dup}` appears in both Functions and Commands")
-    for fn in sorted(re_funcs):
+    for dup_low in sorted(set(re_funcs_low) & set(re_cmds_low)):
+        errs.append(
+            f"addons/main/config.cpp: CfgRemoteExec entry `{re_funcs_low[dup_low]}` / `{re_cmds_low[dup_low]}` "
+            "appears in both Functions and Commands"
+        )
+    for fn in sorted(re_funcs_low.values()):
         if "_fnc_" not in fn.lower():
             errs.append(f"addons/main/config.cpp: CfgRemoteExec >> Functions entry `{fn}` does not look like a function (`_fnc_`)")
-    for cmd in sorted(re_cmds):
+    for cmd in sorted(re_cmds_low.values()):
         if "_fnc_" in cmd.lower():
             errs.append(f"addons/main/config.cpp: CfgRemoteExec >> Commands entry `{cmd}` looks like a function (`_fnc_`)")
-    targets = re_funcs | re_cmds
+    targets = set(re_funcs_low.values()) | set(re_cmds_low.values())
     if not targets:
         errs.append("addons/main/config.cpp: failed to parse any CfgRemoteExec entries")
     return targets, errs
@@ -1658,10 +1695,16 @@ def check_sqf_files(
             for s, e in enc:
                 after = code_only[e + 1 :].lstrip()
                 before = code_only[:s].rstrip()
-                if re.match(r"^forEach\b", after, re.IGNORECASE):
+                if re.match(r"^(?:forEach|forEachReversed)\b", after, re.IGNORECASE):
                     ok = True
                     break
-                bm = re.search(r"\b(apply|select|findIf|count)$", before, re.IGNORECASE)
+                if re.match(r"^count\b", after, re.IGNORECASE):
+                    errors.append(
+                        f"{rel}:{ln}: `_forEachIndex` used inside `count` block (only defined in `forEach`)"
+                    )
+                    ok = True
+                    break
+                bm = re.search(r"\b(apply|select|findIf)$", before, re.IGNORECASE)
                 if bm:
                     errors.append(
                         f"{rel}:{ln}: `_forEachIndex` used inside `{bm.group(1)}` block (only defined in `forEach`)"
@@ -1674,6 +1717,7 @@ def check_sqf_files(
                     if ob is not None and re.search(
                         r"\b(?:addEventHandler|addMissionEventHandler|addMPEventHandler)$",
                         code_only[:ob].rstrip(),
+                        re.IGNORECASE,
                     ):
                         is_eh = True
                 if before.endswith("=") or re.search(r"\bspawn$", before, re.IGNORECASE) or is_eh:
@@ -1699,19 +1743,19 @@ def check_sqf_files(
                     )
 
         # 23) Direct write/grow mutation of a detached default container from getOrDefault
-        for m in re.finditer(r"\bgetOrDefault\s*\[", code_only):
+        for m in re.finditer(r"\bgetOrDefault\s*\[", code_only, re.IGNORECASE):
             cl = find_matching_close(code_only, m.end() - 1, "[", "]")
             if cl is None:
                 continue
             elems = split_top_level_sqf(code_only[m.end() : cl], ",")
             if len(elems) < 2:
                 continue
-            if _unwrap_outer_parens(elems[1]) not in ("[]", "createHashMap"):
+            if re.sub(r"\s+", "", _unwrap_outer_parens(elems[1])).lower() not in ("[]", "createhashmap"):
                 continue
-            after = code_only[cl + 1 : cl + 48].lstrip()
-            if after.startswith(")"):
-                after = after[1:].lstrip()
-            if re.match(r"\b(?:set|pushBack|pushBackUnique|append|resize)\b", after, re.IGNORECASE):
+            j = cl + 1
+            while j < len(code_only) and (code_only[j].isspace() or code_only[j] == ")"):
+                j += 1
+            if re.match(r"\b(?:set|pushBack|pushBackUnique|append|resize|merge|insert)\b", code_only[j:], re.IGNORECASE):
                 ln = code_only.count("\n", 0, m.start()) + 1
                 errors.append(
                     f"{rel}:{ln}: mutating detached default container from `getOrDefault` without writeback"

@@ -492,3 +492,39 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
 - **Untouched artifacts & unavailable tools:** `extension/aic_jev/dist/` untouched. `hemtt`, `arma3server` / `arma3server_x64.exe`, and `shellcheck` are unavailable in this Linux VM; `tests/live_api.rs` (`#[ignore]`) requires `TYPESAFE_API_KEY` + network.
 - **Concrete next step:** Commit Wave 9 locally on `goal/bugfixes-and-ai-improvements` (do not push), then run Wave 10 independent parallel read-only audit across `eac0c54..HEAD` and final verification.
 
+### 2026-12-20 — Antigravity / Wave 10 Independent Audit Fixes & Final Verification (goal/bugfixes-and-ai-improvements)
+
+- **Authorized scope:** Wave 10 independent 3-auditor read-only review across `eac0c54..a58d859` (Waves 6–9), applying all confirmed fixes, syncing docs, running final 4-check local verification, and committing locally (**unpushed**).
+- **Start branch/commit → resulting branch/commit:** `goal/bugfixes-and-ai-improvements` @ `a58d859` (Wave 9; preceded by `9e382f6` Wave 6, `fd66e82` Wave 7, `092ef17` Wave 8, `eac0c54` Wave 5, `da0efdc` Wave 4, `66046d0` Wave 3, `6210ba8` Waves 1–2 on top of merged PR #17 `497c193`) → local unpushed Wave 10 commit.
+- **IDs touched and status transitions:** `I01`, `I03` remain `FIXED` (PR #17 `497c193`); `I02` remains `IN_REVIEW` (unmerged on `goal/bugfixes-and-ai-improvements`). All claims released (`—`).
+- **17 confirmed findings fixed across Waves 6–9:**
+  - **Waves 6–7 SQF (Auditor A, 5 findings):**
+    1. `fn_fortifyPlan.sqf:255` (`HIGH`): undefined `_rCands` → `_rKeys` in roadblock loop.
+    2. `fn_rallyPoint.sqf:155-161` (`HIGH`): moved `_hq` corridor check lazily inside `_hqBehind` behind `_hqValid`.
+    3. `fn_fastRope.sqf:271-285` (`MED`): replaced `(_estFeet - _gz) < 6` gate with continuous sliding vertical raycast (`_estFeet < _top - 0.5`) to detect roofs/bridges/decks `>= 8 m`.
+    4. `fn_supportCycle.sqf:457-492,604-608` (`MED`): added contact-level `_fnc_hasFreshArty` (`type == "ARTY"`, `!airborne`, 2D `pos`, age `<= 60 s`, `err <= 500`) and restricted `_cbOnly` aim contact selection to fresh `ARTY` contacts.
+    5. `fn_sentryWatch.sqf:71` (`LOW`): switched `Air` altitude check to `getPosASL` over water.
+  - **Wave 8 SQF & Rust (Auditor B, 4 findings):**
+    6. `fn_effectiveEnemyPower.sqf` (`HIGH`): separated confirmed `_objEst` from speculative prior delta `_priorAdd` and capped speculative priors at `0.85 * ownPower` (preventing `DEFENSIVE` no-recon deadlock across multiple stale hostile objectives).
+    7. `fn_updateObjectives.sqf` & `fn_scoreObjectives.sqf` (`MED`): added dedicated `"lostTime"` timestamp on loss (preserved across contested transitions, deleted on recapture) and switched `_counterWin` to read `"lostTime"`.
+    8. `fn_jevCallback.sqf:181-189` (`LOW`): moved `stats.answered` increment and `stats.failStreak = 0` inside the stored `_asked >= _prevAsked` branch.
+    9. `extension/aic_jev/src/http.rs` (`LOW`): returned `String` from `read_http_request` and reused it in `mock_http_sends_authorization_header_and_redacts_key_in_errors` to avoid TCP framing flakes.
+  - **Wave 9 linter, harness, tests & docs (Auditor C, 8 findings):**
+    10. `t_setidle.sqf` (`HIGH`): replaced `-1`/`[]` checks for deleted keys with `!("reconStart" in _rec)`, `!("reconLimit" in _rec)`, and `!("reconPos" in _rec)`.
+    11. `tests/lint-sqf.py` Check 21 (`MED`): accepted `forEachReversed`, moved `count` to `after` block check, added `re.IGNORECASE` on `add*EventHandler`.
+    12. `tests/lint-sqf.py` `check_cfg_functions` & `parse_cfg_remote_exec` (`MED`): tokenized `co` instead of `nc`, cleared `pending_cat` on `;`, enforced case-insensitive duplicate/overlap detection, and stripped nested `{ ... }` sub-blocks before validating category `file = "..."`.
+    13. `CONTRACT.md:207` (`MED`): corrected `"objThreats"` 4-tuple to `[pos2D, radius, threatPower, armorPower]`.
+    14. `CONTRACT.md:832-839` (`MED`): synced all 7 `AIC_fnc_jevAdvisor` prompts verbatim with `fn_jevAdvisor.sqf:227-268` (removed fabricated `'enemy_est'` from `intel_stale`).
+    15. `tests/lint-sqf.py` Check 23 (`LOW`): added `re.IGNORECASE`, whitespace-normalized default arg, unbounded whitespace/`)` scan, and `merge`/`insert`.
+    16. `harness.sqf:94` (`LOW`): expanded `AIC_T_cleanup` `allGroups` filter to `[west, east, independent, civilian, sideEnemy]` (still excluding `sideLogic`).
+    17. `t_f08_power.sqf` (`LOW`) + `t_jev.sqf`: added 4-objective prior-cap assertion, moved `_ehCmd` creation before `_exG` so `AIC_exclude` is tested non-vacuously, and asserted `!_cbStale` with `stats.answered == 1` in `t_jev.sqf`.
+- **Tests actually run, environment, exact results (Linux VM, Ubuntu 24.04):**
+  - `PYTHONDONTWRITEBYTECODE=1 python3 tests/lint-sqf.py` → exit 0, **0 errors, 0 warnings**: `OK: 206 SQF files, CfgFunctions 1:1 (163 functions), 67 cmdTable commands (6 unary), 71 settings, 6 CfgRemoteExec entries, module/macro/CONTRACT/version/clock/scope/style/blacklist checks, mission wiring, and bash -n passed.`
+  - `bash -n tests/run-arma-tests.sh` → exit 0 (`bash -n OK`).
+  - `cargo test --locked --manifest-path extension/aic_jev/Cargo.toml` → exit 0: `test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.02s` (`tests/live_api.rs`: `0 passed; 0 failed; 1 ignored`, needs `TYPESAFE_API_KEY` and network access; doc-tests: `0 passed; 0 failed; 0 ignored`).
+  - `cargo clippy --locked --manifest-path extension/aic_jev/Cargo.toml --all-targets -- -D warnings` → exit 0 (`Finished dev profile [unoptimized + debuginfo] target(s) in 0.45s`).
+  - `git diff 497c193..HEAD -- extension/aic_jev/dist/` → `0` bytes (`dist_unstaged=0`; untouched).
+- **Untouched artifacts & unavailable tools:** `extension/aic_jev/dist/` untouched. `hemtt`, `arma3server` / `arma3server_x64.exe`, and `shellcheck` are unavailable in this Linux VM; `tests/live_api.rs` (`#[ignore]`) requires `TYPESAFE_API_KEY` + network.
+- **Concrete next step:** Branch `goal/bugfixes-and-ai-improvements` is clean and ready locally (unpushed). Push and open a PR when authorized, run GitHub Actions (`sqf-and-hemtt.yml`, `build-extension.yml`), and execute `./tests/run-arma-tests.sh` on an Arma 3 host (`aic_regression.VR`, `aic_scenarios.Stratis`, `aic_city.Altis`, `aic_airlift.Tanoa`, `aic_stress.Altis`, `HC=1`, and `MODS="@CBA_A3;@ace"`).
+
+

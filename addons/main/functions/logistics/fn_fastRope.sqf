@@ -268,19 +268,23 @@ _rec set ["ropeAce", false];
                 };
                 private _gz = (getTerrainHeightASL _a) max 0;
                 private _estFeet = _top - AIC_ROPE_SPEED * (time - _s);
-                if ((_estFeet - _gz) < 6) then {
-                    private _surf = lineIntersectsSurfaces [
-                        [_a select 0, _a select 1, (_estFeet max _gz) + 2],
-                        [_a select 0, _a select 1, _gz],
-                        _u, _veh, true, 4, "GEOM", "FIRE"
-                    ];
-                    private _si = _surf findIf {
-                        private _o2 = _x select 2;
-                        private _o3 = _x select 3;
-                        !(_o2 isKindOf "CAManBase") && { !(_o3 isKindOf "CAManBase") }
-                    };
-                    if (_si >= 0) then {
-                        _gz = _gz max (((_surf select _si) select 0) select 2);
+                if (_estFeet < (_top - 0.5)) then {
+                    private _rayTop = ((_estFeet max _gz) + 2) min (_top - 0.3);
+                    private _rayBot = (_estFeet - 1.5) max _gz;
+                    if (_rayTop > _rayBot) then {
+                        private _surf = lineIntersectsSurfaces [
+                            [_a select 0, _a select 1, _rayTop],
+                            [_a select 0, _a select 1, _rayBot],
+                            _u, _veh, true, 4, "GEOM", "FIRE"
+                        ];
+                        private _si = _surf findIf {
+                            private _o2 = _x select 2;
+                            private _o3 = _x select 3;
+                            !(_o2 isKindOf "CAManBase") && { !(_o3 isKindOf "CAManBase") }
+                        };
+                        if (_si >= 0) then {
+                            _gz = _gz max (((_surf select _si) select 0) select 2);
+                        };
                     };
                 };
                 private _feet = _estFeet max _gz;

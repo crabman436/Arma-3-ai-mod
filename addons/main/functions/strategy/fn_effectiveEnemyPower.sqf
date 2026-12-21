@@ -5,7 +5,10 @@
         Computes effective enemy power and own/enemy power ratio for stance and
         Jev state evaluation, preventing fog-of-war blowup (ownPower / 1) when
         no live enemy contacts are currently spotted while hostile objectives
-        remain. Shared by AIC_fnc_determineStance and AIC_fnc_jevState.
+        remain. Speculative unobserved-garrison priors are capped so total
+        estimated objective power does not exceed 0.85 * ownPower from priors
+        alone (preventing DEFENSIVE no-recon deadlock). Shared by
+        AIC_fnc_determineStance and AIC_fnc_jevState.
 
     Parameters:
         0: HASHMAP - commander
@@ -32,6 +35,7 @@ private _side = _cmd getOrDefault ["side", sideUnknown];
 private _perPriority = ([_cmd, "garrisonPerPriority"] call AIC_fnc_getSetting) max 0;
 private _now = time;
 private _objEst = 0;
+private _priorAdd = 0;
 private _hasHostileObj = false;
 {
     if (_x isEqualType createHashMap) then {
@@ -46,6 +50,7 @@ private _hasHostileObj = false;
             _hasHostileObj = true;
             private _est = _x getOrDefault ["estPower", 0];
             if !(_est isEqualType 0 && { _est > 0 }) then { _est = 0; };
+            if (_est > 0) then { _objEst = _objEst + _est; };
             if (_isHostile) then {
                 private _priority = _x getOrDefault ["priority", 1];
                 if !(_priority isEqualType 0) then { _priority = 1; };
@@ -56,13 +61,18 @@ private _hasHostileObj = false;
                 private _reconAt = _x getOrDefault ["reconTime", -1e6];
                 if (_reconAt isEqualType 0 && { _reconContacts >= 0 }) then { _seenAt = _seenAt max _reconAt; };
                 if ((_now - _seenAt) > AIC_EST_HALF_LIFE) then {
-                    _est = _est max (_priority * _perPriority * AIC_EST_PRIOR_SHARE);
+                    private _prior = _priority * _perPriority * AIC_EST_PRIOR_SHARE;
+                    if (_prior > _est) then { _priorAdd = _priorAdd + (_prior - _est); };
                 };
             };
-            if (_est > 0) then { _objEst = _objEst + _est; };
         };
     };
 } forEach (_cmd getOrDefault ["objectives", []]);
+
+if (_priorAdd > 0) then {
+    private _priorCap = ((_ownPower * 0.85) - _objEst) max 0;
+    _objEst = _objEst + (_priorAdd min _priorCap);
+};
 
 private _estEnemy = _enemyPower max _objEst;
 private _ratio = 1;

@@ -44,12 +44,28 @@ private _wantPrior = 2 * 8 * AIC_EST_PRIOR_SHARE;
 [_id, _effFresh == 2 && { _effStale == _wantPrior },
     format ["effectiveEnemyPower prior: fresh %1 (want 2), stale %2 (want %3)", _effFresh, _effStale, _wantPrior]] call AIC_T_check;
 
+private _staleObjs = [];
+for "_oi" from 1 to 4 do {
+    _staleObjs pushBack (createHashMapFromArray [
+        ["owner", east], ["priority", 2], ["estPower", 0],
+        ["ownerTime", time - AIC_EST_HALF_LIFE - 60], ["reconTime", -1e6], ["reconContacts", 0]
+    ]);
+};
+private _mockCmd4 = createHashMapFromArray [
+    ["side", west], ["ownPower", 16], ["enemyPower", 0],
+    ["settings", createHashMapFromArray [["garrisonPerPriority", 8]]],
+    ["objectives", _staleObjs]
+];
+private _eff4 = [_mockCmd4] call AIC_fnc_effectiveEnemyPower;
+[_id, (_eff4 select 0) <= (16 * 0.85 + 0.01) && { (_eff4 select 1) >= 1.0 },
+    format ["effectiveEnemyPower caps speculative priors across 4 stale objectives (est %1, ratio %2)", _eff4 select 0, _eff4 select 1]] call AIC_T_check;
+
 // attachGroupEHs guard & return-value checks
 private _ehNull = [createHashMap, grpNull] call AIC_fnc_attachGroupEHs;
+private _ehCmd = [west] call AIC_T_cmd;
 private _exG = [west, [-280, 0] call AIC_T_at, 2] call AIC_T_squad;
 _exG setVariable ["AIC_exclude", true];
-private _ehExcl = [createHashMap, _exG] call AIC_fnc_attachGroupEHs;
-private _ehCmd = [west] call AIC_T_cmd;
+private _ehExcl = [_ehCmd, _exG] call AIC_fnc_attachGroupEHs;
 private _ehG = [west, [-260, 0] call AIC_T_at, 2] call AIC_T_squad;
 private _ehFirst = [_ehCmd, _ehG] call AIC_fnc_attachGroupEHs;
 private _ehSecond = [_ehCmd, _ehG] call AIC_fnc_attachGroupEHs;

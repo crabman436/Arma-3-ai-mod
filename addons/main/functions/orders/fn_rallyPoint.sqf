@@ -153,10 +153,12 @@ if (_behindKeys isNotEqualTo []) then {
     _pick = _entries select ((_behindKeys select 0) select 1);
 } else {
     // nothing behind: a valid HQ not towards the threat (and clear corridor if alternatives exist)
-    private _hqCorridorClear = ({ (_x distance2D _gPos) > 300 && { ([_x, _gPos, _hq] call _fnc_segDist) < 400 } } count _threatCentres) == 0;
     private _hqBehind = _hqValid && {
         (_threatDir < 0 || {(abs (((_gPos getDir _hq) - _threatDir + 540) % 360 - 180)) >= AIC_RALLY_THREAT_CONE})
-        && { _frontKeys isEqualTo [] || { _hqCorridorClear } }
+        && {
+            _frontKeys isEqualTo []
+            || { ({ (_x distance2D _gPos) > 300 && { ([_x, _gPos, _hq] call _fnc_segDist) < 400 } } count _threatCentres) == 0 }
+        }
     };
     if (!_hqBehind && {_frontKeys isNotEqualTo []}) then {
         _frontKeys sort true;

@@ -455,10 +455,24 @@ if (_useArty) then {
     };
 
     // --- HE artillery (before illumination so lighting doesn't preempt HE)
+    private _fnc_hasFreshArty = {
+        params ["_cluster"];
+        private _contacts = _cluster getOrDefault ["contacts", []];
+        if !(_contacts isEqualType []) exitWith { false };
+        (_contacts findIf {
+            if !(_x isEqualType createHashMap) exitWith { false };
+            private _xp = _x getOrDefault ["pos", []];
+            private _seen = _x getOrDefault ["lastSeen", -1e6];
+            private _err = _x getOrDefault ["err", 0];
+            (_x getOrDefault ["type", ""]) isEqualTo "ARTY"
+                && { !((_x getOrDefault ["airborne", false]) isEqualTo true) }
+                && { _xp isEqualType [] && { count _xp >= 2 } }
+                && { _seen isEqualType 0 && { (_now - _seen) <= 60 } }
+                && { _err isEqualType 0 && { _err <= 500 } }
+        }) >= 0
+    };
     private _hasFreshEnemyArty = (_threats findIf {
-        (_x getOrDefault ["hasArty", false]) isEqualTo true
-            && { ([_x] call _fnc_freshness) <= 60 }
-            && { [_x, 500] call _fnc_hasGroundTarget }
+        (_x getOrDefault ["hasArty", false]) isEqualTo true && { [_x] call _fnc_hasFreshArty }
     }) >= 0;
     private _effArtyCd = if (_hasFreshEnemyArty) then {
         ((_artyCooldown * 0.5) max 45) min _artyCooldown
@@ -483,7 +497,7 @@ if (_useArty) then {
             private _isArty = (_x getOrDefault ["hasArty", false]) isEqualTo true;
             private _hasPriority = _isArty || { (_x getOrDefault ["aaLevel", 0]) >= 2 };
             private _hasContacts = (_x getOrDefault ["contacts", []]) isNotEqualTo [];
-            (!_cbOnly || { _isArty })
+            (!_cbOnly || { _isArty && { [_x] call _fnc_hasFreshArty } })
                 && { _pow >= 2 }
                 && { ([_x] call _fnc_freshness) <= ([120, 60] select _cbOnly) }
                 && { [_x, 500] call _fnc_hasGroundTarget }
@@ -590,7 +604,8 @@ if (_useArty) then {
                         if (_xp isEqualType [] && { count _xp >= 2 }
                             && { !((_x getOrDefault ["airborne", false]) isEqualTo true) }
                             && { _seen isEqualType 0 } && { (_now - _seen) <= 120 }
-                            && { _err isEqualType 0 } && { _err <= 500 }) then {
+                            && { _err isEqualType 0 } && { _err <= 500 }
+                            && { !_cbOnly || { (_x getOrDefault ["type", ""]) isEqualTo "ARTY" && { (_now - _seen) <= 60 } } }) then {
                             _spread = _spread max (_xp distance2D _cPos);
                             private _cp = _x getOrDefault ["power", 0];
                             if !(_cp isEqualType 0) then { _cp = 0; };

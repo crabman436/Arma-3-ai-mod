@@ -105,11 +105,11 @@ _pending set [9004, createHashMapFromArray [
     ["time", diag_tickTime - 10],
     ["assault", "OBJ_OLD"]
 ]];
-["aic_jev", "answer", str ["9004", true, [
+private _cbStale = ["aic_jev", "answer", str ["9004", true, [
     ["posture", "choice", "offensive", 0.9, [["offensive", 0.9], ["defensive", 0.1]]]
 ]]] call AIC_fnc_jevCallback;
 private _ansAfterStale = ["test_jev_tag", 60] call AIC_fnc_jevAnswers;
-[_id, !(9004 in _pending) && { ((_ansAfterStale get "posture") get "value") isEqualTo "defensive" } && { (_ansAfterStale getOrDefault ["_assault", ""]) isEqualTo "OBJ_1" },
+[_id, !_cbStale && { !(9004 in _pending) } && { (_stats getOrDefault ["answered", -1]) == 1 } && { ((_ansAfterStale get "posture") get "value") isEqualTo "defensive" } && { (_ansAfterStale getOrDefault ["_assault", ""]) isEqualTo "OBJ_1" },
     "jevCallback ignores stale out-of-order response with older _asked timestamp"] call AIC_T_check;
 
 // failure streak trips availability

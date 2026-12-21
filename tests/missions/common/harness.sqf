@@ -91,7 +91,7 @@ AIC_T_cleanup = {
                 if (local _x) then { deleteGroup _x; } else { _x remoteExecCall ["deleteGroup", groupOwner _x]; };
             };
         };
-    } forEach (allGroups select { side _x in [west, east, independent] });
+    } forEach (allGroups select { side _x in [west, east, independent, civilian, sideEnemy] });
     { deleteVehicle _x; } forEach (vehicles select { !(_x isKindOf "Logic") });
     { if ((toLowerANSI _x) find "aic_" == 0) then { deleteMarker _x; }; } forEach allMapMarkers;
     // what AIC_fnc_fortifyCycle built

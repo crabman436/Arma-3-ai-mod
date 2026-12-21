@@ -181,9 +181,9 @@ private _prevAsked = if (_prevAns isEqualType createHashMap) then { _prevAns get
 private _stored = false;
 if (!(_prevAsked isEqualType 0) || { _asked >= _prevAsked }) then {
     _answered set [_tag, _answers];
+    _stats set ["answered", (_stats getOrDefault ["answered", 0]) + 1];
+    _stats set ["failStreak", 0];
     _stored = true;
 };
-_stats set ["answered", (_stats getOrDefault ["answered", 0]) + 1];
-_stats set ["failStreak", 0];
 
 _stored
