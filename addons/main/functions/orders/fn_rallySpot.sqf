@@ -37,8 +37,8 @@ params [
 ];
 
 if (count _cmd == 0 || {isNull _group}) exitWith {[]};
-private _leader = leader _group;
-if (isNull _leader || {!alive _leader}) exitWith {[]};
+private _leader = [_group] call AIC_fnc_groupLeader;
+if (isNull _leader) exitWith {[]};
 private _lPos = getPosATL _leader;
 _lPos = [_lPos select 0, _lPos select 1, 0];
 private _rec = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _group, createHashMap];

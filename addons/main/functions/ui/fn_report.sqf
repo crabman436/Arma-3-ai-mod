@@ -317,10 +317,23 @@ private _nightHolds = createHashMap;
     };
 } forEach _assaults;
 
+// objectives we hold or that remain contested after being held by us
+private _lastWasOurs = _last getOrDefault ["wasOurs", createHashMap];
+if !(_lastWasOurs isEqualType createHashMap) then { _lastWasOurs = createHashMap; };
+private _wasOurs = createHashMap;
+{
+    private _id = _x getOrDefault ["id", ""];
+    private _cur = _x getOrDefault ["owner", sideUnknown];
+    if (_cur isEqualTo _side || { _cur isEqualTo sideUnknown && { _id in _lastWasOurs } }) then {
+        _wasOurs set [_id, true];
+    };
+} forEach _objectives;
+
 private _fnc_storeBaseline = {
     params ["_target"];
     _target set ["stance", _stance];
     _target set ["owners", _owners];
+    _target set ["wasOurs", _wasOurs];
     _target set ["threatPositions", _majorThreats apply { +(_x get "pos") }];
     _target set ["groupState", _groupState];
     // the last hold text is kept while no hold is advised, and "holdTime" is
@@ -385,13 +398,14 @@ if !(_lastOwners isEqualType createHashMap) then { _lastOwners = createHashMap; 
     if (_cur isEqualTo _side) then {
         _parts pushBack format ["%1 (%2) captured", _name, _grid];
     } else {
-        if (_prev isEqualTo _side) then {
+        if (_prev isEqualTo _side || { _prev isEqualTo sideUnknown && { _id in _lastWasOurs } && { _cur isNotEqualTo sideUnknown } }) then {
             private _status = call {
                 if (_cur isEqualTo sideUnknown) exitWith { "contested" };
                 if (_cur in [west, east, independent, civilian] && { (_side getFriend _cur) >= AIC_HOSTILE_FRIEND }) exitWith { "taken over by allies" };
                 "lost to the enemy"
             };
             _parts pushBack format ["%1 (%2) %3", _name, _grid, _status];
+            if (_cur isNotEqualTo sideUnknown) then { _wasOurs deleteAt _id; };
         };
     };
 } forEach _objectives;

@@ -44,6 +44,7 @@ class CfgFunctions
             class isAntiAir {};
             class hasCombatAmmo {};
             class isCombatMag {};
+            class groupLeader {};
         };
 
         class intel
@@ -67,6 +68,9 @@ class CfgFunctions
             class assaultFor {};
             class assaultCycle {};
             class checkAttackFeasibility {};
+            class effectiveEnemyPower {};
+            class allocateRetreats {};
+            class buildTargets {};
         };
 
         class orders

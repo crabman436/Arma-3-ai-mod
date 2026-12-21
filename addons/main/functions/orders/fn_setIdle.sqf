@@ -42,6 +42,7 @@ _rec set ["stuckCount", 0];
 _rec set ["staged", false];
 _rec set ["stagePos", []];
 _rec set ["overwatch", false];
+_rec set ["overwatchPos", []];
 _rec set ["assaultRole", ""];
 _rec set ["garrisonToken", -1];
 _rec set ["garrisonDone", false];

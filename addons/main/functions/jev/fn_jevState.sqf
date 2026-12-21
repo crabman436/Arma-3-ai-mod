@@ -304,17 +304,22 @@ private _objs = [];
             };
         };
     } forEach _recCache;
+    private _ownText = [_obj getOrDefault ["owner", sideUnknown]] call _fnc_ownerText;
+    private _enemyAtObj = [_pos, _radius + AIC_OBJ_THREAT_RANGE] call _fnc_threatAt;
+    if (_ownText isNotEqualTo "us") then {
+        _enemyAtObj = round (_enemyAtObj max ([_obj getOrDefault ["estPower", 0], 0] call _fnc_num));
+    };
     _objs pushBack createHashMapFromArray [
         ["id", _id],
         ["name", _obj getOrDefault ["name", _id]],
-        ["own", [_obj getOrDefault ["owner", sideUnknown]] call _fnc_ownerText],
+        ["own", _ownText],
         ["pri", [_obj getOrDefault ["priority", 1], 1] call _fnc_num],
         ["km", [_pos] call _fnc_km],
         ["brg", [_pos] call _fnc_brg],
         ["score", round (_x select 0)],
         ["ours", round _inside],
         ["coming", round _coming],
-        ["enemy", [_pos, _radius + AIC_OBJ_THREAT_RANGE] call _fnc_threatAt],
+        ["enemy", _enemyAtObj],
         ["base", (_obj getOrDefault ["isBase", false]) isEqualTo true],
         ["recon", [round (_now - _reconTime), 9999] select (_reconTime < -1e5)],
         ["scout", _scout]
@@ -426,7 +431,7 @@ private _bestKey = -1;
         ["age", round (_now - _since)],
         ["in_stage", round (_now - _stageSince)],
         ["attackers", round _power],
-        ["defenders", [_pos, _radius + AIC_OBJ_THREAT_RANGE] call _fnc_threatAt],
+        ["defenders", round (([_pos, _radius + AIC_OBJ_THREAT_RANGE] call _fnc_threatAt) max ([_obj getOrDefault ["estPower", 0], 0] call _fnc_num))],
         ["lost", createHashMapFromArray [["u", _lostU], ["g", _lostG]]],
         ["riding", _riding],
         ["night_hold", _nightHold],
@@ -482,7 +487,7 @@ private _ownPower = [_cmd getOrDefault ["ownPower", 0], 0] call _fnc_num;
 private _enemyPower = [_cmd getOrDefault ["enemyPower", 0], 0] call _fnc_num;
 private _rawAggr = [_cmd, "aggression"] call AIC_fnc_getSetting;
 private _aggr = (([_rawAggr, 0.5] call _fnc_num) max 0) min 1;
-private _ratio = _ownPower / (_enemyPower max 1);
+([_cmd] call AIC_fnc_effectiveEnemyPower) params ["", "_ratio"];
 // pure scripted stance thresholds (fn_determineStance, without Jev pull or hysteresis)
 private _baseVal = _ratio * (0.5 + _aggr);
 private _baselineStance = switch (true) do {

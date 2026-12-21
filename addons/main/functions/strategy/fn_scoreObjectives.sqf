@@ -92,6 +92,14 @@ if (_mainRec isEqualType createHashMap && {count _mainRec > 0}) then {
 
 private _threatSig = _threats apply { [+(_x get "pos"), _x getOrDefault ["power", 0]] };
 private _threatCache = createHashMap;
+private _ownPositions = [];
+{
+    if (_x isEqualType createHashMap && { (_x getOrDefault ["owner", sideUnknown]) isEqualTo _side }) then {
+        private _op = _x getOrDefault ["pos", []];
+        if (_op isEqualType [] && { count _op >= 2 }) then { _ownPositions pushBack _op; };
+    };
+} forEach _objectives;
+_ownPositions pushBack _hq;
 
 {
     private _obj = _x;
@@ -134,12 +142,20 @@ private _threatCache = createHashMap;
             private _rel = _threatPower / _ownPower;
 
             private _base = _priority * 10;
-            private _distPenalty = ((((_pos distance2D _hq) / 1000) * 2) min 15) * _distScale;
+            private _refDist = if (_isOwn || { _contestedOwn }) then {
+                _pos distance2D _hq
+            } else {
+                private _minD = 1e12;
+                { _minD = _minD min (_pos distance2D _x); } forEach _ownPositions;
+                _minD
+            };
+            private _distPenalty = (((_refDist / 1000) * 2) min 15) * _distScale;
 
             private _score = switch (true) do {
                 case (_isOwn || _contestedOwn): {
                     if (_threatPower > 0) then {
                         _base * 0.8 + 10 + ((_rel * 20) min 20) - _distPenalty * 0.5
+                            + ([0, 15] select ((_obj getOrDefault ["isBase", false]) isEqualTo true))
                     } else {
                         _base * 0.2 - _distPenalty * 0.5
                     };

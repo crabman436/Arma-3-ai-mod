@@ -363,10 +363,15 @@ if (_free isNotEqualTo [] && {_buildings isNotEqualTo []}) then {
             private _bps = _freeOf getOrDefault [_idx, []];
             if (_bps isEqualTo []) then {continue};
 
-            // high up first; 10 m closer to the threat is worth one metre of height
+            // high up first; 10 m closer to the threat is worth one metre of height;
+            // prefer positions with an unobstructed 12 m outward firing lane
             private _rank = [];
             {
-                _rank pushBack [(if (_hasThreat) then {(_x distance2D _threatPos) / 10} else {0}) - (_x select 2) + random 1, _forEachIndex];
+                private _pAsl = (AGLToASL _x) vectorAdd [0, 0, 1.5];
+                private _faceDir = if (_hasThreat) then {_x getDir _threatPos} else {_facing};
+                private _outAsl = _pAsl vectorAdd [12 * (sin _faceDir), 12 * (cos _faceDir), 0];
+                private _clearBonus = if (!lineIntersects [_pAsl, _outAsl, _b, objNull]) then {-4} else {0};
+                _rank pushBack [(if (_hasThreat) then {(_x distance2D _threatPos) / 10} else {0}) - (_x select 2) + _clearBonus + random 1, _forEachIndex];
             } forEach _bps;
             _rank sort true;
             // a big building takes more men: one more per 4 positions over 4

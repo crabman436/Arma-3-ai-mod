@@ -118,7 +118,8 @@ params [
 
 if (!isServer) exitWith {false};
 if (count _cmd == 0 || {isNull _group} || {_task isEqualTo ""}) exitWith {false};
-if (({alive _x} count units _group) == 0) exitWith {false};
+private _leader = [_group, true] call AIC_fnc_groupLeader;
+if (isNull _leader) exitWith {false};
 
 _task = toUpperANSI _task;
 if !(_task in ["IDLE", "ATTACK", "DEFEND", "PATROL", "RETREAT", "REINFORCE", "SUPPORT", "RTB", "TRANSPORT", "TRANSPORTED", "RECON"]) exitWith {
@@ -194,7 +195,7 @@ if !([_pos] call _fnc_validPos) then {
         case ([_objPos] call _fnc_validPos): {_objPos};
         case ([_homePos] call _fnc_validPos): {_homePos};
         case (_task in ["RETREAT", "DEFEND", "RTB"] && {[_hq] call _fnc_validPos}): {_hq};
-        default {getPosATL (leader _group)};
+        default {getPosATL _leader};
     };
 };
 _pos = [_pos select 0, _pos select 1, 0];
@@ -209,8 +210,8 @@ private _fnc_rideDest = {
     private _gType = _gRec getOrDefault ["type", ""];
     if !(_gType isEqualType "") then {_gType = ""};
     if (_gType != "INF") exitWith {_dest};
-    private _gLeader = leader _g;
-    if (isNull _gLeader || {!alive _gLeader}) exitWith {_dest};
+    private _gLeader = [_g, false] call AIC_fnc_groupLeader;
+    if (isNull _gLeader) exitWith {_dest};
     private _gObj = if (_o isNotEqualTo "") then {[_cmd, _o] call AIC_fnc_getObjective} else {createHashMap};
     private _inside = count _gObj > 0 && {((getPosATL _gLeader) distance2D _p) < _r};
     if (_inside) exitWith {_dest};
@@ -307,7 +308,7 @@ if (_curTask in ["TRANSPORTED", "TRANSPORT"]) then {
 // (a garrison whose town became contested, attackers inside a town that
 // flipped back): no assembly area, the group fights where it is
 private _inside = _task == "ATTACK" && {count _objRec > 0}
-    && {((getPosATL (leader _group)) distance2D _pos) < _radius};
+    && {((getPosATL _leader) distance2D _pos) < _radius};
 
 // --- Where a ride ends ---------------------------------------------------------
 // an assault's troops are carried to its assembly area, not to the objective
@@ -333,7 +334,7 @@ if (_curTask isNotEqualTo "TRANSPORTED") then {
         private _cGrp = if (isNull _drv) then { grpNull } else { group _drv };
         private _cRec = if (isNull _cGrp) then { createHashMap } else { _groupData getOrDefault [hashValue _cGrp, createHashMap] };
         if (!(_cGrp isEqualTo _group) && { count _cRec > 0 } && { alive _drv }) then {
-            private _far = ((getPosATL (leader _group)) distance2D _pos) > ([_cmd, "transportMinDistance"] call AIC_fnc_getSetting);
+            private _far = ((getPosATL _leader) distance2D _pos) > ([_cmd, "transportMinDistance"] call AIC_fnc_getSetting);
             private _useMorale = ([_cmd, "useMorale"] call AIC_fnc_getSetting) isEqualTo true;
             private _cBroken = _cRec getOrDefault ["brokenUntil", -1];
             private _cHome = _cRec getOrDefault ["home", ""];
@@ -356,7 +357,7 @@ if (_curTask isNotEqualTo "TRANSPORTED") then {
                 && { _cTransportOnly || { (((_garrisons getOrDefault [_cHome, createHashMap]) getOrDefault ["threat", 0]) max 0) <= 0 } }
                 && { !(_cEngaged isEqualType 0) || { (time - _cEngaged) >= 60 } }
                 && { !(_gEngaged isEqualType 0) || { (time - _gEngaged) >= 60 } }
-                && { ([_cmd, getPosATL (leader _group), AIC_PICKUP_DANGER_RADIUS] call AIC_fnc_nearestThreat) isEqualTo [] }
+                && { ([_cmd, getPosATL _leader, AIC_PICKUP_DANGER_RADIUS] call AIC_fnc_nearestThreat) isEqualTo [] }
                 && { !_isHeli || { (([_cmd, "useAir"] call AIC_fnc_getSetting) isEqualTo true) && { [true] call AIC_fnc_flyingWeather } } }
                 && { alive _carrier && { canMove _carrier } && { (locked _carrier) != 2 } }
                 && { (fuel _carrier) >= ([AIC_RIDE_MIN_FUEL, AIC_RIDE_MIN_FUEL_AIR] select (_carrier isKindOf "Air")) }
@@ -387,9 +388,9 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
     // nobody calls a vehicle into a firefight
     private _engaged = _record getOrDefault ["lastEngaged", -1e6];
     if (_alive isNotEqualTo [] && {(_mounted * 2) <= count _alive}
-        && {((getPosATL (leader _group)) distance2D _pos) > _minDist}
+        && {((getPosATL _leader) distance2D _pos) > _minDist}
         && {!(_engaged isEqualType 0) || {(time - _engaged) > 60}}
-        && {([_cmd, getPosATL (leader _group), AIC_PICKUP_DANGER_RADIUS] call AIC_fnc_nearestThreat) isEqualTo []}) then {
+        && {([_cmd, getPosATL _leader, AIC_PICKUP_DANGER_RADIUS] call AIC_fnc_nearestThreat) isEqualTo []}) then {
         // far, or over the water, between two held airfields: by plane (AIC_fnc_airliftFor)
         if ([_cmd, _group, _task, _pos, _objective] call AIC_fnc_airliftFor) exitWith { _task = "TRANSPORTED"; };
         // a helicopter ride another squad is just boarding near by, going the same way (AIC_fnc_joinRide)
@@ -408,6 +409,7 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
 if (_task isEqualTo "TRANSPORTED") exitWith {
     _record set ["staged", false];
     _record set ["overwatch", false];
+    _record set ["overwatchPos", []];
     _record set ["assaultRole", ""];
     ["%1: group %2 rides with %3 to %4 obj '%5'", [
         _cmd getOrDefault ["side", sideUnknown], groupId _group,
@@ -419,10 +421,11 @@ if (_task isEqualTo "TRANSPORTED") exitWith {
 // --- Dispatch ----------------------------------------------------------------
 _record set ["staged", false];
 _record set ["overwatch", false];
+_record set ["overwatchPos", []];
 _record set ["assaultRole", ""];
 // a new order ends any landing (only AIC_fnc_transportCycle lands at an LZ)
 if (_type == "HELI") then {
-    private _air = objectParent (leader _group);
+    private _air = objectParent _leader;
     if (!isNull _air && {_air isKindOf "Air"}) then {
         [_air, "land", "NONE"] call AIC_fnc_do;
         // landed with the engine off after an RTB: the AI pilot does not start
@@ -577,7 +580,39 @@ private _ok = switch (_task) do {
         private _handed = _group getVariable ["AIC_retreatFrom", []];
         private _from = [];
         if !(_handed isEqualType [] && {count _handed == 2} && {(_handed select 1) isEqualType 0} && {(time - (_handed select 1)) < 5}) then {
-            _from = [_cmd, getPosATL (leader _group), AIC_THREAT_RADIUS] call AIC_fnc_nearestThreat;
+            private _lPos = getPosATL _leader;
+            private _threats = _cmd getOrDefault ["threats", []];
+            if (_threats isEqualType []) then {
+                private _wx = 0;
+                private _wy = 0;
+                private _wSum = 0;
+                {
+                    if (_x isEqualType createHashMap) then {
+                        private _tp = _x getOrDefault ["pos", []];
+                        private _pw = _x getOrDefault ["power", 0];
+                        if (_tp isEqualType [] && {count _tp >= 2} && {_pw isEqualType 0} && {_pw > 0}) then {
+                            private _d = _lPos distance2D _tp;
+                            if (_d <= AIC_THREAT_RADIUS) then {
+                                private _w = _pw / ((_d max 100) * (_d max 100));
+                                _wx = _wx + ((_lPos select 0) - (_tp select 0)) * _w;
+                                _wy = _wy + ((_lPos select 1) - (_tp select 1)) * _w;
+                                _wSum = _wSum + _w;
+                            };
+                        };
+                    };
+                } forEach _threats;
+                if (_wSum > 0) then {
+                    private _vx = _wx / _wSum;
+                    private _vy = _wy / _wSum;
+                    private _vLen = sqrt (_vx * _vx + _vy * _vy);
+                    if (_vLen > 1) then {
+                        _from = [(_lPos select 0) - (_vx / _vLen) * 500, (_lPos select 1) - (_vy / _vLen) * 500, 0];
+                    };
+                };
+            };
+            if (_from isEqualTo []) then {
+                _from = [_cmd, _lPos, AIC_THREAT_RADIUS] call AIC_fnc_nearestThreat;
+            };
         };
         [_group, _pos, _type, _from] call AIC_fnc_orderRetreat
     };
@@ -587,7 +622,7 @@ private _ok = switch (_task) do {
         if (_type in ["HELI", "PLANE"]) then {
             private _r = [_group, _pos, 200, _type] call AIC_fnc_orderAttack;
             if (_r) then {
-                private _home = if ([_hq] call _fnc_validPos) then {[_hq select 0, _hq select 1, 0]} else {getPosATL (leader _group)};
+                private _home = if ([_hq] call _fnc_validPos) then {[_hq select 0, _hq select 1, 0]} else {getPosATL _leader};
                 private _wpL = _group addWaypoint [_home, 0];
                 _wpL setWaypointType "LOITER";
                 _wpL setWaypointLoiterType "CIRCLE_L";
@@ -608,7 +643,7 @@ private _ok = switch (_task) do {
         // (and its time limit: the way there plus the watch, AIC_fnc_monitorOrders)
         if (_curTask isNotEqualTo "RECON" || {_curObj isNotEqualTo _objective}) then {
             _record set ["reconStart", time];
-            _record set ["reconLimit", AIC_RECON_TIMEOUT + AIC_RECON_TIME_PER_M * ((getPosATL (leader _group)) distance2D _pos)];
+            _record set ["reconLimit", AIC_RECON_TIMEOUT + AIC_RECON_TIME_PER_M * ((getPosATL _leader) distance2D _pos)];
             _record set ["reconPos", []];
         };
         private _reconOk = [_group, _pos, _radius, _type, _record] call AIC_fnc_orderRecon;
@@ -622,12 +657,28 @@ private _ok = switch (_task) do {
     default {false};
 };
 if (isNil "_ok") then { _ok = false; };
+if (!_ok && {!(_type in ["STATIC", "ARTY"])} && {_task isNotEqualTo "IDLE"}) exitWith {
+    ["issueOrder: %1 order failed for group %2 (%3), record unchanged", [_task, groupId _group, _type]] call AIC_fnc_log;
+    false
+};
 
 // a long move is a march: no automatic combat mode (the crawl), vehicles on
 // roads in column. AIC_fnc_monitorOrders ends it near the target or on contact
 if (_type in ["INF", "MOTOR", "MECH", "ARMOR"] && {_task isNotEqualTo "IDLE"}) then {
+    private _marchDest = switch (true) do {
+        case (_task == "ATTACK" && {(_record getOrDefault ["staged", false]) isEqualTo true} && {(_record getOrDefault ["stagePos", []]) isEqualType []} && {count (_record getOrDefault ["stagePos", []]) >= 2}): {
+            _record get "stagePos"
+        };
+        case (_task == "ATTACK" && {(_record getOrDefault ["overwatch", false]) isEqualTo true} && {(_record getOrDefault ["overwatchPos", []]) isEqualType []} && {count (_record getOrDefault ["overwatchPos", []]) >= 2}): {
+            _record get "overwatchPos"
+        };
+        case (_task == "DEFEND" && {(_record getOrDefault ["defendPost", []]) isEqualType []} && {count (_record getOrDefault ["defendPost", []]) >= 2}): {
+            _record get "defendPost"
+        };
+        default { _pos };
+    };
     private _march = _ok && {_task in ["ATTACK", "REINFORCE", "DEFEND", "RETREAT", "RTB"]}
-        && {((getPosATL (leader _group)) distance2D _pos) > AIC_MARCH_RANGE};
+        && {((getPosATL _leader) distance2D _marchDest) > AIC_MARCH_RANGE};
     [_group, _march] call AIC_fnc_setMarch;
 };
 
@@ -649,7 +700,7 @@ if (_task isEqualTo "IDLE") then {
     _record set ["garrisonToken", -1];
     _record set ["garrisonDone", false];
 };
-_record set ["lastPos", getPosATL (leader _group)];
+_record set ["lastPos", getPosATL _leader];
 _record set ["lastMoveTime", time];
 
 if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {

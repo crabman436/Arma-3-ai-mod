@@ -40,9 +40,10 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_group", grpNull, [grpNull]], ["_token", 0, [0]], ["_threatPos", [], [[]]]];
+params [["_group", grpNull, [grpNull]], ["_token", 0, [0]], ["_threatPos", [], [[]]], ["_watchId", -1, [0]]];
 
 if (!isServer || {isNull _group}) exitWith {};
+if (_watchId < 0) then {_watchId = _group getVariable ["AIC_vehWatchId", 0]};
 private _hasThreat = count _threatPos >= 2;
 private _t0 = time;
 private _stopping = []; // vehicles halted, waiting to stand still for the engine
@@ -51,9 +52,10 @@ private _slowed = []; // vehicles slowed on the approach, not held yet
 private _fnc_live = {
     !isNull _group
     && {(_group getVariable ["AIC_orderToken", 0]) isEqualTo _token}
+    && {(_group getVariable ["AIC_vehWatchId", 0]) isEqualTo _watchId}
     && {_group getVariable ["AIC_vehWatch", false]}
     && {(time - _t0) < AIC_VEHPOST_TIMEOUT}
-    && {alive (leader _group)}
+    && {!isNull ([_group, false] call AIC_fnc_groupLeader)}
 };
 
 private _vehicles = [];
@@ -65,7 +67,9 @@ private _vehicles = [];
 } forEach (units _group);
 
 while {call _fnc_live} do {
-    private _leaderVeh = objectParent (leader _group);
+    private _ldr = [_group, false] call AIC_fnc_groupLeader;
+    if (isNull _ldr) exitWith {};
+    private _leaderVeh = objectParent _ldr;
     // vehicles that died, lost their post, or lost their crew from this group drop out
     _vehicles = _vehicles select {
         private _vCheck = _x;
@@ -92,7 +96,7 @@ while {call _fnc_live} do {
         };
         if (_v getVariable ["AIC_vehPosted", false]) then {
             // halted: the engine goes off once it stands (while no threat is known)
-            if (_v in _stopping && {(speed _v) < 1}) then {
+            if (_v in _stopping && {(abs (speed _v)) < 1}) then {
                 if (!_hasThreat) then {[_v, "engineOn", false] call AIC_fnc_do};
                 _stopping deleteAt (_stopping find _v);
             };
@@ -139,4 +143,7 @@ if (!isNull _group && {(_group getVariable ["AIC_orderToken", 0]) isEqualTo _tok
             [_x, "limitSpeed", (2 * getNumber (configOf _x >> "maxSpeed")) max 200] call AIC_fnc_do;
         };
     } forEach _slowed;
+    if ((_group getVariable ["AIC_vehWatchId", 0]) isEqualTo _watchId) then {
+        _group setVariable ["AIC_vehWatch", nil];
+    };
 };

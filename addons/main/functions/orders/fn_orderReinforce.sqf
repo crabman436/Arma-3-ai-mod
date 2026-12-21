@@ -28,8 +28,8 @@ params [
 ];
 
 if (isNull _group || {count _pos < 2}) exitWith {false};
-private _leader = leader _group;
-if (isNull _leader || {!alive _leader}) exitWith {false};
+private _leader = [_group] call AIC_fnc_groupLeader;
+if (isNull _leader) exitWith {false};
 
 if (_type isEqualTo "") then { _type = [_group] call AIC_fnc_classifyGroup; };
 private _target = [_pos select 0, _pos select 1, 0];

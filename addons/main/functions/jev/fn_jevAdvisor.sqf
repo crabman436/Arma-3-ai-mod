@@ -118,14 +118,24 @@ if (count _old > 0) then {
             && { (_x getOrDefault ["objective", ""]) isEqualTo _mainEffort }
         }) >= 0
     };
+    private _oldTime = _old getOrDefault ["_time", -1];
+    private _prevLast = _cmd getOrDefault ["adviceLast", createHashMap];
+    private _sameBatch = _prevLast isEqualType createHashMap && { (_prevLast getOrDefault ["_time", -2]) isEqualTo _oldTime };
+    private _heldVal = _old getOrDefault ["hold_reason", ""];
+    if (_sameBatch && { _heldVal isEqualTo "" }) then { _heldVal = _prevLast getOrDefault ["held", ""]; };
+    private _commitVal = ((_old getOrDefault ["commit", false]) isEqualTo true)
+        || { _sameBatch && { (_prevLast getOrDefault ["reserve_committed", false]) isEqualTo true } };
+    private _abortVal = _old getOrDefault ["abort", ""];
+    if (_sameBatch && { _abortVal isEqualTo "" }) then { _abortVal = _prevLast getOrDefault ["aborted", ""]; };
     _cmd set ["adviceLast", createHashMapFromArray [
+        ["_time", _oldTime],
         ["posture", [_old, "posture", ""] call _fnc_value],
         ["stance", _cmd getOrDefault ["stance", "BALANCED"]],
         ["main_effort", _mainEffort],
         ["main_effort_attacked", _attacked],
-        ["held", _old getOrDefault ["hold_reason", ""]],
-        ["reserve_committed", (_old getOrDefault ["commit", false]) isEqualTo true],
-        ["aborted", _old getOrDefault ["abort", ""]]
+        ["held", _heldVal],
+        ["reserve_committed", _commitVal],
+        ["aborted", _abortVal]
     ]];
 };
 
@@ -148,6 +158,11 @@ if (count _answers > 0) then {
     } forEach _answers;
     private _answerTime = _answers getOrDefault ["_time", diag_tickTime];
     _isNew = _answerTime isNotEqualTo (_old getOrDefault ["_time", -1]);
+    if (!_isNew) then {
+        {
+            if (_x in _old) then { _advice set [_x, _old get _x]; };
+        } forEach ["hold_reason", "hold_target", "commit", "abort"];
+    };
     _advice set ["_time", _answerTime];
     // the assault id travels with the request (jevCallback), so an answer
     // consumed a cycle late still names the assault it was about
@@ -245,14 +260,29 @@ if !(_tpl isEqualType createHashMap && { count _tpl > 0 }) then {
 
 private _questions = +_tpl;
 
-// a deliberate night hold without a loss is no failing attack: do not ask
-// whether to call it off (assaultCycle aborts on break_off only)
+// prune questions that cannot apply to the current tactical state
 private _assaultState = _state getOrDefault ["assault", "none"];
-if (_assaultState isEqualType createHashMap && { (_assaultState getOrDefault ["night_hold", false]) isEqualTo true }) then {
-    private _lost = _assaultState getOrDefault ["lost", createHashMap];
-    if !(_lost isEqualType createHashMap) then { _lost = createHashMap; };
-    if (((_lost getOrDefault ["u", 0]) + (_lost getOrDefault ["g", 0])) == 0) then {
-        _questions deleteAt "break_off";
+if (_assaultState isEqualTo "none") then {
+    _questions deleteAt "break_off";
+    _questions deleteAt "commit_reserve";
+    _questions deleteAt "prep_fires";
+} else {
+    if (_assaultState isEqualType createHashMap) then {
+        if ((_assaultState getOrDefault ["reserve", "none"]) isNotEqualTo "held") then {
+            _questions deleteAt "commit_reserve";
+        };
+        if ((_assaultState getOrDefault ["state", ""]) isNotEqualTo "STAGE" || { !((_state getOrDefault ["arty_ready", false]) isEqualTo true) }) then {
+            _questions deleteAt "prep_fires";
+        };
+        // a deliberate night hold without a loss is no failing attack: do not ask
+        // whether to call it off (assaultCycle aborts on break_off only)
+        if ((_assaultState getOrDefault ["night_hold", false]) isEqualTo true) then {
+            private _lost = _assaultState getOrDefault ["lost", createHashMap];
+            if !(_lost isEqualType createHashMap) then { _lost = createHashMap; };
+            if (((_lost getOrDefault ["u", 0]) + (_lost getOrDefault ["g", 0])) == 0) then {
+                _questions deleteAt "break_off";
+            };
+        };
     };
 };
 

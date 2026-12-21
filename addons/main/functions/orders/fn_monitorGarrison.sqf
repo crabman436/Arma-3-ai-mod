@@ -65,8 +65,8 @@ params [
 ];
 
 if (isNull _group || {count _rec == 0} || {count _center < 2}) exitWith {false};
-private _leader = leader _group;
-if (isNull _leader || {!alive _leader}) exitWith {false};
+private _leader = [_group, false] call AIC_fnc_groupLeader;
+if (isNull _leader) exitWith {false};
 
 private _token = _group getVariable ["AIC_orderToken", 0];
 private _valid = (_rec getOrDefault ["garrisonToken", -1]) isEqualTo _token;
@@ -141,7 +141,7 @@ private _watchOut = [];
             private _there = ((getPosATL _x) distance _bp) < 3;
             // unitReady knows only local units: one on a headless client is
             // "ready" once it stands still (wait past RPC arrival at t=0)
-            private _ready = if (local _x) then {unitReady _x} else {_age > 5 && {(speed _x) < 0.5}};
+            private _ready = if (local _x) then {unitReady _x} else {_age > 5 && {(abs (speed _x)) < 0.5}};
             if (_ready && {!_there} && {!_timedOut} && {!(_x getVariable ["AIC_garrisonRetry", false])}) then {
                 // the move ended short of the spot (a door the engine gave up
                 // on, a blocked path): once more before it settles for the open

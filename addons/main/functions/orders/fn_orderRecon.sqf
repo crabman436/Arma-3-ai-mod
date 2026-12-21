@@ -47,8 +47,8 @@ params [
 ];
 
 if (isNull _group || {count _pos < 2}) exitWith {false};
-private _leader = leader _group;
-if (isNull _leader || {!alive _leader}) exitWith {false};
+private _leader = [_group, false] call AIC_fnc_groupLeader;
+if (isNull _leader) exitWith {false};
 if (_type isEqualTo "") then {_type = [_group] call AIC_fnc_classifyGroup};
 if (_type in ["STATIC", "ARTY", "NAVAL"]) exitWith {false};
 
@@ -92,12 +92,12 @@ if (_spot isEqualTo []) then {
     private _c = _target getPos [_dMid, _dir];
     _spot = [_c select 0, _c select 1, 0];
     // all water around (a coast): watch from where the group stands
-    if (surfaceIsWater _spot) then {_spot = getPosATL (leader _group)};
+    if (surfaceIsWater _spot) then {_spot = getPosATL _leader};
 };
 
 [_group] call AIC_fnc_clearWaypoints;
 [_group, "allowFleeing", 0] call AIC_fnc_do;
-[_group, "setBehaviour", "AWARE"] call AIC_fnc_do;
+[_group, "setBehaviourStrong", "AWARE"] call AIC_fnc_do;
 [_group, "setCombatMode", "GREEN"] call AIC_fnc_do;
 [_group, "setSpeedMode", "NORMAL"] call AIC_fnc_do;
 
@@ -172,10 +172,27 @@ if ((_from distance2D _spot) > 800) then {
         _wps pushBack ([[_short select 0, _short select 1, 0], "MOVE", "AWARE", "NORMAL", 60] call _fnc_wp);
     };
 };
-private _wpAt = [_spot, "MOVE", "STEALTH", "LIMITED", 30] call _fnc_wp;
-if (_carries) then {[_spot, "UNLOAD", "STEALTH", "LIMITED", 30] call _fnc_wp};
+private _firstFinalWp = [];
+if (_carries) then {
+    {
+        private _rv = objectParent _x;
+        if (alive _x && {!isNull _rv} && {(_rv getCargoIndex _x) >= 0} && {!isPlayer _x}) then {
+            _x setVariable ["AIC_dismounted", _rv];
+        };
+    } forEach (units _group);
+    private _rawHide = _spot getPos [150, _target getDir _spot];
+    private _hideSpot = [_rawHide, 80, "2*trees + forest - 2*houses - 10*sea", 5, [], _target] call AIC_fnc_bestPlace;
+    if (_hideSpot isEqualTo []) then {
+        _hideSpot = if (!surfaceIsWater _rawHide) then {[_rawHide select 0, _rawHide select 1, 0]} else {_spot};
+    };
+    _firstFinalWp = [_hideSpot, "MOVE", "STEALTH", "LIMITED", 30] call _fnc_wp;
+    [_hideSpot, "UNLOAD", "STEALTH", "LIMITED", 30] call _fnc_wp;
+    [_spot, "MOVE", "STEALTH", "LIMITED", 30] call _fnc_wp;
+} else {
+    _firstFinalWp = [_spot, "MOVE", "STEALTH", "LIMITED", 30] call _fnc_wp;
+};
 [_spot, "HOLD", "STEALTH", "LIMITED", 30] call _fnc_wp;
-[_group, "setCurrentWaypoint", ([_wpAt, _wps select 0] select (_wps isNotEqualTo []))] call AIC_fnc_do;
+[_group, "setCurrentWaypoint", ([_firstFinalWp, _wps select 0] select (_wps isNotEqualTo []))] call AIC_fnc_do;
 
 if (count _record > 0) then {
     _record set ["reconPos", _spot];

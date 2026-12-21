@@ -39,7 +39,7 @@ _aggression = (_aggression max 0) min 1;
 private _previous = _cmd getOrDefault ["stance", "BALANCED"];
 if !(_previous isEqualType "") then {_previous = "BALANCED"};
 
-private _ratio = _ownPower / (_enemyPower max 1);
+([_cmd] call AIC_fnc_effectiveEnemyPower) params ["_effEnemy", "_ratio"];
 private _value = _ratio * (0.5 + _aggression);
 
 // Jev advice (AIC_fnc_jevAdvisor): the staff officer's posture shifts the
@@ -78,7 +78,7 @@ if (_ownPower <= 0) then {
 if (_stance != _previous) then {
     ["%1 commander stance %2 -> %3 (own %4 / enemy %5, value %6)",
         [_cmd getOrDefault ["side", sideUnknown], _previous, _stance,
-         round _ownPower, round _enemyPower, (round (_value * 100)) / 100]] call AIC_fnc_log;
+         round _ownPower, round _effEnemy, (round (_value * 100)) / 100]] call AIC_fnc_log;
 };
 
 _cmd set ["stance", _stance];

@@ -1,0 +1,65 @@
+/*
+    Function: AIC_fnc_effectiveEnemyPower
+
+    Description:
+        Computes effective enemy power and own/enemy power ratio for stance and
+        Jev state evaluation, preventing fog-of-war blowup (ownPower / 1) when
+        no live enemy contacts are currently spotted while hostile objectives
+        remain. Shared by AIC_fnc_determineStance and AIC_fnc_jevState.
+
+    Parameters:
+        0: HASHMAP - commander
+
+    Returns:
+        ARRAY - [estEnemy (NUMBER), ratio (NUMBER), hasHostileObj (BOOL)]
+
+    Example:
+        ([_cmd] call AIC_fnc_effectiveEnemyPower) params ["_effEnemy", "_ratio"];
+*/
+
+#include "\z\aic\addons\main\script_component.hpp"
+
+params [["_cmd", createHashMap, [createHashMap]]];
+
+if (count _cmd == 0) exitWith { [0, 1, false] };
+
+private _ownPower = _cmd getOrDefault ["ownPower", 0];
+if !(_ownPower isEqualType 0) then { _ownPower = 0; };
+private _enemyPower = _cmd getOrDefault ["enemyPower", 0];
+if !(_enemyPower isEqualType 0) then { _enemyPower = 0; };
+private _side = _cmd getOrDefault ["side", sideUnknown];
+
+private _objEst = 0;
+private _hasHostileObj = false;
+{
+    if (_x isEqualType createHashMap) then {
+        private _owner = _x getOrDefault ["owner", sideUnknown];
+        if !(_owner isEqualType sideUnknown) then { _owner = sideUnknown; };
+        private _isHostile = _owner isNotEqualTo _side
+            && { _owner isNotEqualTo sideUnknown }
+            && { (_side getFriend _owner) < AIC_HOSTILE_FRIEND };
+        private _contestedOwn = _owner isEqualTo sideUnknown
+            && { (_x getOrDefault ["prevOwner", sideUnknown]) isEqualTo _side };
+        if (_isHostile || { _contestedOwn }) then {
+            _hasHostileObj = true;
+            private _est = _x getOrDefault ["estPower", 0];
+            if (_est isEqualType 0 && { _est > 0 }) then { _objEst = _objEst + _est; };
+        };
+    };
+} forEach (_cmd getOrDefault ["objectives", []]);
+
+private _estEnemy = _enemyPower max _objEst;
+private _ratio = 1;
+if (_estEnemy <= 0) then {
+    if (_hasHostileObj) then {
+        _estEnemy = (_ownPower * 0.75) max 1;
+        _ratio = _ownPower / _estEnemy;
+    } else {
+        _ratio = (_ownPower / 1) min 3;
+        _estEnemy = 0;
+    };
+} else {
+    _ratio = _ownPower / (_estEnemy max 1);
+};
+
+[_estEnemy, _ratio, _hasHostileObj]

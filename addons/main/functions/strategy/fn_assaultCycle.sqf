@@ -519,16 +519,33 @@ private _started = 0;
     private _rolesNow = _assault getOrDefault ["roles", createHashMap];
     if !(_rolesNow isEqualType createHashMap) then {_rolesNow = createHashMap};
     private _goingIn = _attacking select {!((_rolesNow getOrDefault [hashValue (_x getOrDefault ["group", grpNull]), ""]) in ["RESERVE", "SBF"])};
-    if (_useMorale && {_goingIn isNotEqualTo []}) then {
+    if (_useMorale && { _goingIn isNotEqualTo [] }) then {
         private _sum = 0;
         {
             private _m = _x getOrDefault ["morale", 1];
-            if !(_m isEqualType 0) then {_m = 1};
+            if !(_m isEqualType 0) then { _m = 1; };
             _sum = _sum + _m;
         } forEach _goingIn;
         _shaken = (_sum / (count _goingIn)) < AIC_MORALE_SHAKY;
     };
-    if (_shaken) then {_failed = true};
+    if (_shaken && { (_assault get "state") isEqualTo "GO" } && { (_assault getOrDefault ["reserveCommitted", -1]) < 0 } && { [_assault, _attacking] call _fnc_reserveWaits }) then {
+        private _resGroups = _attacking select { ([_rolesNow, _x] call _fnc_role) isEqualTo "RESERVE" };
+        if (_resGroups isNotEqualTo []) then {
+            private _rSum = 0;
+            {
+                private _rm = _x getOrDefault ["morale", 1];
+                if !(_rm isEqualType 0) then { _rm = 1; };
+                _rSum = _rSum + _rm;
+            } forEach _resGroups;
+            if ((_rSum / (count _resGroups)) >= AIC_MORALE_SHAKY) then {
+                [_assault, _attacking, "assault elements shaken"] call _fnc_commitReserve;
+                _rolesNow = _assault getOrDefault ["roles", createHashMap];
+                if !(_rolesNow isEqualType createHashMap) then { _rolesNow = createHashMap; };
+                _shaken = false;
+            };
+        };
+    };
+    if (_shaken) then { _failed = true; };
 
     // the staff calls the assault off (or it failed): everybody regroups at
     // home, the way a released attack ends (AIC_fnc_allocateForces
@@ -610,6 +627,8 @@ private _started = 0;
     if ((_assault get "state") isEqualTo "STAGE") then {
         private _power = 0;
         private _ready = 0;
+        private _infTotal = 0;
+        private _infReady = 0;
         private _underFire = false;
         // a group still on its way that is getting somewhere (moved within
         // AIC_STUCK_TIMEOUT s); orders still queued are on their way too
@@ -617,7 +636,9 @@ private _started = 0;
         {
             private _p = _x getOrDefault ["power", 0];
             if !(_p isEqualType 0) then {_p = 0};
+            private _mIsInf = (_x getOrDefault ["type", ""]) isEqualTo "INF";
             _power = _power + _p;
+            if (_mIsInf) then { _infTotal = _infTotal + _p; };
             private _stagePos = _x getOrDefault ["stagePos", []];
             private _lpos = getPosATL (leader (_x get "group"));
             // waiting at the assembly area, or already inside the objective
@@ -628,6 +649,7 @@ private _started = 0;
                 }
             ) then {
                 _ready = _ready + _p;
+                if (_mIsInf) then { _infReady = _infReady + _p; };
                 // under fire (record "lastHit": Hit / FiredNear / UnitKilled),
                 // not merely in sight of the defenders
                 private _hit = _x getOrDefault ["lastHit", -1e6];
@@ -640,8 +662,13 @@ private _started = 0;
         // groups whose order is still on its way are part of the force too
         {
             private _p = _x getOrDefault ["power", 0];
-            if (_p isEqualType 0) then {_power = _power + _p};
+            if (_p isEqualType 0) then {
+                _power = _power + _p;
+                if ((_x getOrDefault ["type", ""]) isEqualTo "INF") then { _infTotal = _infTotal + _p; };
+            };
         } forEach _pending;
+        private _infOk = !_hasInf || { _infTotal <= 0 }
+            || { _infReady >= ([0.01, 0.5 * _infTotal] select ((_assault getOrDefault ["urban", false]) isEqualTo true)) };
 
         if (_ready > 0 && {(_assault get "firstArrive") < 0}) then {_assault set ["firstArrive", time]};
         private _first = _assault get "firstArrive";
@@ -692,7 +719,7 @@ private _started = 0;
             ["%1: preparatory fire on '%2' before the assault", [_side, _id]] call AIC_fnc_log;
         };
         if (_artyReady && {!_prepFresh} && {!_nightWait} && {!_underFire}
-            && {_ready > 0} && {_ready >= (AIC_PREP_FIRE_READY * _power)}) then {call _fnc_prepFire};
+            && {_ready > 0} && {_infOk} && {_ready >= (AIC_PREP_FIRE_READY * _power)}) then {call _fnc_prepFire};
 
         // the clocks run from the first arrival, not from the planning: a
         // long ride does not make the assault go with nobody in place; and
@@ -719,7 +746,7 @@ private _started = 0;
         private _goNow = !_nightWait && {
             _goFire
             || {_maxStageOver}
-            || {_ready > 0 && {_ready >= (AIC_ASSAULT_READY * _power)}}
+            || {_ready > 0 && {_infOk} && {_ready >= (AIC_ASSAULT_READY * _power)}}
             || {_first >= 0 && {(time - _first) > AIC_ASSAULT_WAIT} && {_riding isEqualTo []} && {_pending isEqualTo []}}
             || {_first >= 0 && {(time - _first) > AIC_ASSAULT_MAX_WAIT}}
             || {_totalFrom >= 0 && {(time - _totalFrom) > AIC_ASSAULT_MAX_TOTAL}}
