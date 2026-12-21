@@ -98,25 +98,26 @@ if (!_urgPending
 
     private _reason = "";
     private _urgent = false;
-    if (!_reqPending && { (time - _prevEngaged) >= AIC_REPLAN_FRESH_CONTACT }) then {
-        _reason = "contact";
-    } else {
-        if (!_reqPending && { _hit } && { (time - _prevHit) >= AIC_REPLAN_FRESH_CONTACT }) then {
-            _reason = "under fire";
+    private _type = _rec getOrDefault ["type", "INF"];
+    private _task = _rec getOrDefault ["task", "IDLE"];
+    if (!(_type in ["STATIC", "ARTY", "NAVAL"])
+        && { !(_task in ["RETREAT", "SUPPORT", "TRANSPORT", "TRANSPORTED", "RTB"]) }) then {
+        private _threshold = [_cmd, "retreatThreshold"] call AIC_fnc_getSetting;
+        private _known = _rec getOrDefault ["strength", 1];
+        if !(_known isEqualType 0) then { _known = 1; };
+        private _initial = (_rec getOrDefault ["initialSize", 1]) max 1;
+        private _now = ({ alive _x } count (units _group)) / _initial;
+        if (_known > _threshold && { _now <= _threshold }) then {
+            _reason = "losses";
+            _urgent = true;
+        };
+    };
+    if (_reason isEqualTo "" && { !_reqPending }) then {
+        if ((time - _prevEngaged) >= AIC_REPLAN_FRESH_CONTACT) then {
+            _reason = "contact";
         } else {
-            private _type = _rec getOrDefault ["type", "INF"];
-            private _task = _rec getOrDefault ["task", "IDLE"];
-            if (!(_type in ["STATIC", "ARTY", "NAVAL"])
-                && { !(_task in ["RETREAT", "SUPPORT", "TRANSPORT", "TRANSPORTED", "RTB"]) }) then {
-                private _threshold = [_cmd, "retreatThreshold"] call AIC_fnc_getSetting;
-                private _known = _rec getOrDefault ["strength", 1];
-                if !(_known isEqualType 0) then { _known = 1; };
-                private _initial = (_rec getOrDefault ["initialSize", 1]) max 1;
-                private _now = ({ alive _x } count (units _group)) / _initial;
-                if (_known > _threshold && { _now <= _threshold }) then {
-                    _reason = "losses";
-                    _urgent = true;
-                };
+            if (_hit && { (time - _prevHit) >= AIC_REPLAN_FRESH_CONTACT }) then {
+                _reason = "under fire";
             };
         };
     };

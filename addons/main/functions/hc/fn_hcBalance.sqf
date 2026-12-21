@@ -68,9 +68,22 @@ private _candidates = (_cmd getOrDefault ["groups", []]) select {
                 };
             } forEach _aliveU;
             if (_drvVehs isEqualTo []) then { true } else {
+                private _realCrewMap = createHashMap;
+                {
+                    private _rc = [];
+                    {
+                        _x params ["_cu", "_role", "", "", ["_isFFV", false]];
+                        if (!isNull _cu && { _role != "cargo" } && { !_isFFV }) then { _rc pushBack _cu; };
+                    } forEach (fullCrew [_x, "", false]);
+                    _realCrewMap set [hashValue _x, _rc];
+                } forEach _drvVehs;
                 private _riders = {
                     private _v = objectParent _x;
-                    if (isNull _v) then { !((assignedVehicle _x) in _drvVehs) } else { !(_v in _drvVehs) || { (_v getCargoIndex _x) >= 0 } }
+                    if (isNull _v) then {
+                        !((assignedVehicle _x) in _drvVehs)
+                    } else {
+                        !(_v in _drvVehs) || { !(_x in (_realCrewMap getOrDefault [hashValue _v, []])) }
+                    }
                 } count _aliveU;
                 !(_riders <= AIC_TRANSPORT_MAX_RIDERS && { (_drvVehs findIf { ([_x] call AIC_fnc_vehicleArmament) > 0 }) < 0 })
             }

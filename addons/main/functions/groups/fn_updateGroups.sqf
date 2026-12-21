@@ -117,6 +117,22 @@ private _fnc_setFleeing = {
     [_grp, "allowFleeing", _value] call AIC_fnc_do;
     _record set ["fleeing", _stamp];
 };
+private _vehRealCrew = createHashMap;
+private _fnc_isRealCrew = {
+    params ["_u", "_v"];
+    if (isNull _v) exitWith { false };
+    private _vk = hashValue _v;
+    private _crew = _vehRealCrew get _vk;
+    if (isNil "_crew") then {
+        _crew = [];
+        {
+            _x params ["_cu", "_role", "", "", ["_isFFV", false]];
+            if (!isNull _cu && { _role != "cargo" } && { !_isFFV }) then { _crew pushBack _cu; };
+        } forEach (fullCrew [_v, "", false]);
+        _vehRealCrew set [_vk, _crew];
+    };
+    _u in _crew
+};
 if (_useMorale) then {
     {
         if (_x isEqualType [] && {count _x >= 3} && {(_x select 1) isEqualTo "U"} && {(time - (_x select 0)) < AIC_LOSS_WINDOW}) then {
@@ -133,7 +149,8 @@ if (_useMorale) then {
         };
     } forEach (_commander getOrDefault ["objectives", []]);
     {
-        if (!isNull _x && { alive leader _x }) then {
+        private _fl = if (!isNull _x) then { [_x, false] call AIC_fnc_groupLeader } else { objNull };
+        if (!isNull _fl && { alive _fl }) then {
             private _fk = hashValue _x;
             private _fr = _groupData getOrDefault [_fk, createHashMap];
             if (
@@ -141,7 +158,7 @@ if (_useMorale) then {
                 && { (_fr getOrDefault ["type", "INF"]) in ["INF", "MOTOR", "MECH", "ARMOR"] }
                 && { !((_fr getOrDefault ["transportOnly", false]) isEqualTo true) }
             ) then {
-                private _fp = getPosATL (leader _x);
+                private _fp = getPosATL _fl;
                 if (_fp isEqualType [] && { count _fp >= 2 }) then {
                     private _fCellKey = [floor ((_fp select 0) / 400), floor ((_fp select 1) / 400)];
                     private _fCell = _friendlyGrid getOrDefault [_fCellKey, []];
@@ -219,7 +236,7 @@ if (_useMorale) then {
                 _woundSum = _woundSum + (damage _x);
                 if (_useMorale) then {_skillSum = _skillSum + (skill _x)};
                 if (!isNull _veh) then {
-                    if ((_veh getCargoIndex _x) < 0 && {(_x getVariable ["AIC_gunnerOf", objNull]) isNotEqualTo _veh}) then {
+                    if ([_x, _veh] call _fnc_isRealCrew && {(_x getVariable ["AIC_gunnerOf", objNull]) isNotEqualTo _veh}) then {
                         _crewed pushBackUnique _veh;
                     };
                     if (alive _veh && {!(_veh isKindOf "StaticWeapon")}
@@ -288,14 +305,15 @@ if (_useMorale) then {
             // it drove last are still its trucks while they stand close by
             // and can still drive (a crew that abandoned an immobilised
             // vehicle, AIC_fnc_monitorOrders, is not put back into it)
+            private _grpLdr = [_grp, false] call AIC_fnc_groupLeader;
             private _ordered = [];
             if (_driven isEqualTo []) then {
                 _driven = (_record getOrDefault ["ownVehicles", []]) select {
                     private _ad = assignedDriver _x;
                     alive _x && {isNull (driver _x)}
                     && {isNull _ad || {!alive _ad} || {(group _ad) isEqualTo _grp}}
-                    && {((leader _grp) distance2D _x) < 300}
-                    && {canMove _x} && {(fuel _x) >= 0.01}
+                    && {!isNull _grpLdr && {(_grpLdr distance2D _x) < 300}}
+                    && {canMove _x} && {(fuel _x) >= 0.01} && {(locked _x) != 2}
                 };
                 if (_driven isNotEqualTo []) then {
                     // track unassigned foot units locally: on an HC AIC_fnc_do
@@ -328,7 +346,14 @@ if (_useMorale) then {
                             // and in they get once it is calm (an armed vehicle's crew
                             // too: assigned alone they would stand beside it)
                             if (_calmShort) then {
-                                [_assigned, "orderGetIn", true] call AIC_fnc_do;
+                                {
+                                    _x setVariable ["AIC_dismounted", nil];
+                                    if (_x getVariable ["AIC_pathOff", false]) then {
+                                        _x setVariable ["AIC_pathOff", nil];
+                                        [_x, "enableAI", "PATH"] call AIC_fnc_do;
+                                    };
+                                } forEach _assigned;
+                                [_assigned, "batch", [["allowGetIn", true], ["orderGetIn", true]]] call AIC_fnc_do;
                                 _ordered append _assigned;
                             };
                         };
@@ -340,7 +365,7 @@ if (_useMorale) then {
                 && {
                     ({
                         private _veh = objectParent _x;
-                        if (isNull _veh) then {!((assignedVehicle _x) in _driven)} else {!(_veh in _driven) || {(_veh getCargoIndex _x) >= 0}}
+                        if (isNull _veh) then {!((assignedVehicle _x) in _driven)} else {!(_veh in _driven) || {!([_x, _veh] call _fnc_isRealCrew)}}
                     } count _alive) <= AIC_TRANSPORT_MAX_RIDERS
                 }
                 && {(_driven findIf {([_x] call AIC_fnc_vehicleArmament) > 0}) < 0};
@@ -362,8 +387,8 @@ if (_useMorale) then {
             _record set ["antiArmor", _atCount];
 
             // a crew on foot climbs back into its vehicles once things are calm
-            if (_driven isNotEqualTo [] && {_calmShort}) then {
-                private _lPosNow = getPosATL (leader _grp);
+            if (_driven isNotEqualTo [] && {_calmShort} && {!isNull _grpLdr} && {alive _grpLdr}) then {
+                private _lPosNow = getPosATL _grpLdr;
                 private _foot = _alive select {
                     private _av = assignedVehicle _x;
                     isNull objectParent _x
@@ -416,7 +441,7 @@ if (_useMorale) then {
                     (_useMorale || {(_base getOrDefault ["isBase", false]) isEqualTo true})
                     && {(_base getOrDefault ["owner", sideUnknown]) isEqualTo (_commander getOrDefault ["side", sideUnknown])}
                     && {count _bPos >= 2}
-                    && {((leader _grp) distance2D _bPos) <= (((_base getOrDefault ["radius", 300]) max 100) * 1.5)}
+                    && {!isNull _grpLdr && {(_grpLdr distance2D _bPos) <= (((_base getOrDefault ["radius", 300]) max 100) * 1.5)}}
                 ) then {
                     _record set ["initialSize", count _alive];
                     _record set ["reorgTime", time];
@@ -429,9 +454,9 @@ if (_useMorale) then {
             _record set ["strength", _strength];
 
             // --- Morale ---
-            if (_useMorale) then {
-                private _leader = leader _grp;
-                if (alive _leader) then {_record set ["leaderUnit", _leader]};
+            if (_useMorale && {!isNull _grpLdr} && {alive _grpLdr}) then {
+                private _leader = _grpLdr;
+                _record set ["leaderUnit", _leader];
                 private _leaderLost = (_record getOrDefault ["leaderLost", false]) isEqualTo true;
                 if (_leaderLost && {(time - (_record getOrDefault ["leaderLostTime", -1e6])) > AIC_MORALE_LEADER_RECOVER}) then {
                     _record set ["leaderLost", false];
@@ -536,7 +561,9 @@ private _defSmokeOn = (([_commander, "useSmoke"] call AIC_fnc_getSetting) isEqua
 {
     _x params ["_grp", "_record"];
     if (isNull _grp || {({alive _x} count (units _grp)) == 0}) then {continue};
-    private _lPos = getPosATL (leader _grp);
+    private _brLdr = [_grp, false] call AIC_fnc_groupLeader;
+    if (isNull _brLdr || {!alive _brLdr}) then {continue};
+    private _lPos = getPosATL _brLdr;
     private _threat = [_commander, _lPos, AIC_THREAT_RADIUS] call AIC_fnc_nearestThreat;
     private _gType = _record getOrDefault ["type", "INF"];
     if (_defSmokeOn && { _gType isEqualTo "INF" } && { _threat isNotEqualTo [] }) then {
@@ -568,7 +595,7 @@ private _defSmokeOn = (([_commander, "useSmoke"] call AIC_fnc_getSetting) isEqua
                 _commander getOrDefault ["side", sideUnknown], groupId _grp,
                 (round ((_record getOrDefault ["morale", 0]) * 100)) / 100,
                 [mapGridPosition _spot, format ["'%1'", _place]] select (_place isNotEqualTo ""),
-                round (_spot distance2D (leader _grp)),
+                round (_spot distance2D _brLdr),
                 ["", format [", home '%1'", _base]] select (_base isNotEqualTo "")
             ]] call AIC_fnc_log;
         };

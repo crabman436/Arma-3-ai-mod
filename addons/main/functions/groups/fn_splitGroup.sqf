@@ -105,7 +105,7 @@ private _new = [];
         if (_allLocal) then { deleteGroup _grp; };
         continue;
     };
-    {_grp setVariable [_x, _group getVariable [_x, false]]} forEach ["AIC_noDynSim", "AIC_keep", "AIC_noHC"];
+    {_grp setVariable [_x, _group getVariable [_x, false]]} forEach ["AIC_noDynSim", "AIC_noCache", "AIC_keep", "AIC_noHC"];
 
     if (_teamId < 0) then {
         _teamId = (_cmd getOrDefault ["teamCounter", 0]) + 1;

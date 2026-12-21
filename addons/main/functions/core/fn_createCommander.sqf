@@ -162,7 +162,7 @@ if (_groups isNotEqualTo []) then {
         case independent: { "respawn_guerrila" };
         default { "respawn_civilian" };
     };
-    if (markerType _marker != "") then {
+    if (markerShape _marker != "") then {
         _hq = getMarkerPos _marker;
         _hq set [2, 0];
     } else {

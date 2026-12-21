@@ -126,6 +126,8 @@ private _registered = [];
     } else {
         if (!isNil { _grp getVariable "AIC_hc" }) then {
             _grp setVariable ["AIC_hc", nil, true];
+            // Re-run idempotent per-object EH attach so units/vehicles joined on HC gain server EHs
+            [_commander, _grp] call AIC_fnc_attachGroupEHs;
         };
     };
 
