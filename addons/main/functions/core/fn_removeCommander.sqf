@@ -40,6 +40,8 @@ _cmd set ["loopHandle", scriptNull];
 // delete debug markers
 { deleteMarker _x; } forEach (_cmd getOrDefault ["markers", []]);
 _cmd set ["markers", []];
+_cmd deleteAt "markerMap";
+_cmd deleteAt "markerState";
 
 // wake every commanded group: parked groups must not stay frozen without a general.
 // Groups flagged "AIC_noDynSim" were never touched by AIC and keep the mission maker's setting.

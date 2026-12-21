@@ -2,6 +2,22 @@
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "F09";
+
+// AIC_fnc_isCombatMag direct checks (run even if the CAS plane class is absent)
+[_id, !([""] call AIC_fnc_isCombatMag)
+    && { !(["SmokeShell"] call AIC_fnc_isCombatMag) }
+    && { !(["CMFlare_Chaff_Magazine"] call AIC_fnc_isCombatMag) },
+    "isCombatMag rejects empty, SmokeShell, and CMFlare_Chaff_Magazine"] call AIC_T_check;
+private _combatMagCandidates = ["30Rnd_65x39_caseless_mag", "30Rnd_556x45_Stanag", "HandGrenade"];
+private _liveMagIdx = _combatMagCandidates findIf { isClass (configFile >> "CfgMagazines" >> _x) };
+if (_liveMagIdx >= 0) then {
+    private _liveMag = _combatMagCandidates select _liveMagIdx;
+    [_id, [_liveMag] call AIC_fnc_isCombatMag,
+        format ["isCombatMag accepts vanilla combat magazine '%1'", _liveMag]] call AIC_T_check;
+} else {
+    [_id, "no vanilla combat magazine candidate found in CfgMagazines"] call AIC_T_skip;
+};
+
 private _cls = ["B_Plane_CAS_01_dynamicLoadout_F", "B_Plane_CAS_01_F"] select !(isClass (configFile >> "CfgVehicles" >> "B_Plane_CAS_01_dynamicLoadout_F"));
 if !(isClass (configFile >> "CfgVehicles" >> _cls)) exitWith { [_id, format ["no %1 class", _cls]] call AIC_T_skip; };
 
@@ -79,6 +95,7 @@ _rec set ["taskPos", []];
 _pg setVariable ["AIC_airLoiterWp", -1];
 _plane setFuel 1;
 _plane setDamage 0;
+private _origPylons = +(getPylonMagazines _plane);
 {
     _x params ["_mag", "_path"];
     private _low = toLowerANSI _mag;
@@ -103,6 +120,28 @@ private _sup4 = [_c] call AIC_fnc_supportCycle;
 private _rearm3 = [_c] call AIC_fnc_rearmCycle;
 [_id, _rearm3 == 1 && { (_rec getOrDefault ["task", ""]) isEqualTo "RTB" } && { (_rec getOrDefault ["airfield", -1]) == 0 },
     format ["R01: rearmCycle sends countermeasures-only plane RTB to airfield 0 (changes %1, task %2, airfield %3)", _rearm3, _rec getOrDefault ["task", ""], _rec getOrDefault ["airfield", -1]]] call AIC_T_check;
+
+// positive pylon-ordnance check: live combat pylon with no armed turret weapons left
+private _pylonIdx = _origPylons findIf { [_x] call AIC_fnc_isCombatMag };
+if (_pylonIdx >= 0) then {
+    private _pylonMag = _origPylons select _pylonIdx;
+    _plane setPylonLoadOut [_pylonIdx + 1, _pylonMag, true];
+    _plane setAmmoOnPylon [_pylonIdx + 1, 1];
+    {
+        _x params ["_path", "_weps"];
+        { _plane removeWeaponTurret [_x, _path]; } forEach _weps;
+    } forEach ([_plane, false, true] call AIC_fnc_vehicleWeapons);
+    private _leftTurrets = [_plane, false, true] call AIC_fnc_vehicleWeapons;
+    private _livePylon = (magazinesAllTurrets _plane) select { (toLowerANSI (_x select 0)) isEqualTo (toLowerANSI _pylonMag) && { (_x select 2) > 0 } };
+    if (_leftTurrets isEqualTo [] && { _livePylon isNotEqualTo [] }) then {
+        [_id, [_plane] call AIC_fnc_hasCombatAmmo,
+            format ["hasCombatAmmo accepts live pylon '%1' with empty armedTurrets (mags %2)", _pylonMag, _livePylon]] call AIC_T_check;
+    } else {
+        [_id, format ["engine did not leave live pylon '%1' with empty armedTurrets (turrets %2, live %3)", _pylonMag, _leftTurrets, _livePylon]] call AIC_T_skip;
+    };
+} else {
+    [_id, format ["%1 has no combat pylon magazines to test", _cls]] call AIC_T_skip;
+};
 
 AIC_ns set ["airfields", _prevAF];
 AIC_ns set ["airfieldsRead", _prevAFR];

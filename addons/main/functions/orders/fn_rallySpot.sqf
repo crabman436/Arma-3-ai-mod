@@ -64,7 +64,7 @@ if (_from isEqualTo []) then {
     {
         private _o = _x getOrDefault ["owner", sideUnknown];
         private _p = _x getOrDefault ["pos", []];
-        if (_o isNotEqualTo _side && {_o isNotEqualTo sideUnknown} && {_p isEqualType []} && {count _p >= 2} && {(_p distance2D _lPos) < _best}) then {
+        if (_o in [west, east, independent] && {(_side getFriend _o) < AIC_HOSTILE_FRIEND} && {_p isEqualType []} && {count _p >= 2} && {(_p distance2D _lPos) < _best}) then {
             _best = _p distance2D _lPos; _from = _p;
         };
     } forEach ((_cmd getOrDefault ["objectives", []]) select {_x isEqualType createHashMap});

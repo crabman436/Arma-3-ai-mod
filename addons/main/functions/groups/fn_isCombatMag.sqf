@@ -1,0 +1,71 @@
+/*
+ * Name: AIC_fnc_isCombatMag
+ * Description:
+ *   Checks whether a magazine class holds lethal combat ammunition. Returns
+ *   false for empty names or magazines whose lowercase class name contains
+ *   smoke, flare, chaff, or laserbatteries. Otherwise resolves
+ *   CfgMagazines >> _mag >> "ammo" and checks CfgAmmo for hit > 0 or
+ *   indirectHit > 0, following submunitionAmmo (string or array of strings,
+ *   skipping empty/non-string entries) up to depth 2.
+ *
+ * Parameters:
+ *   0: STRING - magazine class name
+ *
+ * Returns:
+ *   BOOL - true if the magazine resolves to lethal combat ammo
+ *
+ * Example:
+ *   if ([_mag] call AIC_fnc_isCombatMag) then { ... };
+ */
+
+params [["_mag", "", [""]]];
+
+if (_mag isEqualTo "") exitWith { false };
+private _cmWords = ["smoke", "flare", "chaff", "laserbatteries"];
+private _mLow = toLowerANSI _mag;
+if ((_cmWords findIf { (_mLow find _x) >= 0 }) >= 0) exitWith { false };
+
+private _ammo = getText (configFile >> "CfgMagazines" >> _mag >> "ammo");
+if (_ammo isEqualTo "") exitWith { false };
+
+private _ammoRoot = configFile >> "CfgAmmo";
+private _visited = createHashMap;
+private _frontier = [_ammo];
+private _lethal = false;
+
+for "_depth" from 0 to 2 do {
+    if (_frontier isEqualTo []) then { break; };
+    private _next = [];
+    {
+        private _key = toLowerANSI _x;
+        if !(_key in _visited) then {
+            _visited set [_key, true];
+            private _aCfg = _ammoRoot >> _x;
+            if (isClass _aCfg) then {
+                if ((getNumber (_aCfg >> "hit")) > 0 || { (getNumber (_aCfg >> "indirectHit")) > 0 }) then {
+                    _lethal = true;
+                    break;
+                };
+                if (_depth < 2) then {
+                    private _sub = _aCfg >> "submunitionAmmo";
+                    if (isText _sub) then {
+                        private _s = getText _sub;
+                        if (_s isNotEqualTo "") then { _next pushBack _s; };
+                    } else {
+                        if (isArray _sub) then {
+                            {
+                                if (_x isEqualType "" && { _x isNotEqualTo "" }) then {
+                                    _next pushBack _x;
+                                };
+                            } forEach (getArray _sub);
+                        };
+                    };
+                };
+            };
+        };
+    } forEach _frontier;
+    if (_lethal) then { break; };
+    _frontier = _next;
+};
+
+_lethal

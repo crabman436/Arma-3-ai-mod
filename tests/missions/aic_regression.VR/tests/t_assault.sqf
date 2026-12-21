@@ -31,7 +31,7 @@ if (count _a == 0) exitWith {};
 // it goes in
 waitUntil { sleep 5; ((call _fnc_assault) getOrDefault ["state", ""]) isEqualTo "GO" || { (_obj getOrDefault ["owner", sideUnknown]) isEqualTo west } || { time - _t0 > 900 } };
 _a = call _fnc_assault;
-[_id, (_a getOrDefault ["state", ""]) isEqualTo "GO", format ["assault goes in after %1 s", round (time - _t0)]] call AIC_T_check;
+[_id, ((_a getOrDefault ["state", ""]) isEqualTo "GO") || { (_obj getOrDefault ["owner", sideUnknown]) isEqualTo west }, format ["assault goes in after %1 s (state %2, owner %3)", round (time - _t0), _a getOrDefault ["state", "-"], _obj getOrDefault ["owner", sideUnknown]]] call AIC_T_check;
 // (a throttled report keeps its old picture and tells it later)
 private _t1 = time;
 private _fnc_told = { _oid in (values ((_c getOrDefault ["lastReport", createHashMap]) getOrDefault ["goes", createHashMap])) };

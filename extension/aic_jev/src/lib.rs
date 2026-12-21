@@ -94,16 +94,241 @@ fn set_key(api_key: String) -> &'static str {
     "ok"
 }
 
-/// Validates the request, then posts it from a worker thread so the game
-/// thread never waits on the network. The answer arrives via the callback.
+/// Maximum JSON nesting depth accepted on the main thread (matches `serde_json` default).
+const MAX_JSON_DEPTH: usize = 128;
+
+/// Zero-allocation strict RFC 8259 JSON object validator so malformed JSON like
+/// `"{bad}"` fails synchronously with `error:badjson` without building a DOM on
+/// the game thread.
+fn is_valid_json_object(input: &str) -> bool {
+    let mut validator = JsonValidator {
+        bytes: input.as_bytes(),
+        pos: 0,
+    };
+    validator.skip_ws();
+    if !validator.parse_object(0) {
+        return false;
+    }
+    validator.skip_ws();
+    validator.pos == validator.bytes.len()
+}
+
+struct JsonValidator<'a> {
+    bytes: &'a [u8],
+    pos: usize,
+}
+
+impl JsonValidator<'_> {
+    fn skip_ws(&mut self) {
+        while matches!(
+            self.bytes.get(self.pos),
+            Some(b' ' | b'\t' | b'\n' | b'\r')
+        ) {
+            self.pos += 1;
+        }
+    }
+
+    fn parse_value(&mut self, depth: usize) -> bool {
+        match self.bytes.get(self.pos) {
+            Some(b'{') => self.parse_object(depth),
+            Some(b'[') => self.parse_array(depth),
+            Some(b'"') => self.parse_string(),
+            Some(b't') => self.consume_literal(b"true"),
+            Some(b'f') => self.consume_literal(b"false"),
+            Some(b'n') => self.consume_literal(b"null"),
+            Some(b'-' | b'0'..=b'9') => self.parse_number(),
+            _ => false,
+        }
+    }
+
+    fn parse_object(&mut self, depth: usize) -> bool {
+        if depth >= MAX_JSON_DEPTH || self.bytes.get(self.pos) != Some(&b'{') {
+            return false;
+        }
+        self.pos += 1;
+        self.skip_ws();
+        if self.bytes.get(self.pos) == Some(&b'}') {
+            self.pos += 1;
+            return true;
+        }
+        loop {
+            if !self.parse_string() {
+                return false;
+            }
+            self.skip_ws();
+            if self.bytes.get(self.pos) != Some(&b':') {
+                return false;
+            }
+            self.pos += 1;
+            self.skip_ws();
+            if !self.parse_value(depth + 1) {
+                return false;
+            }
+            self.skip_ws();
+            match self.bytes.get(self.pos) {
+                Some(&b',') => {
+                    self.pos += 1;
+                    self.skip_ws();
+                }
+                Some(&b'}') => {
+                    self.pos += 1;
+                    return true;
+                }
+                _ => return false,
+            }
+        }
+    }
+
+    fn parse_array(&mut self, depth: usize) -> bool {
+        if depth >= MAX_JSON_DEPTH || self.bytes.get(self.pos) != Some(&b'[') {
+            return false;
+        }
+        self.pos += 1;
+        self.skip_ws();
+        if self.bytes.get(self.pos) == Some(&b']') {
+            self.pos += 1;
+            return true;
+        }
+        loop {
+            if !self.parse_value(depth + 1) {
+                return false;
+            }
+            self.skip_ws();
+            match self.bytes.get(self.pos) {
+                Some(&b',') => {
+                    self.pos += 1;
+                    self.skip_ws();
+                }
+                Some(&b']') => {
+                    self.pos += 1;
+                    return true;
+                }
+                _ => return false,
+            }
+        }
+    }
+
+    fn parse_string(&mut self) -> bool {
+        if self.bytes.get(self.pos) != Some(&b'"') {
+            return false;
+        }
+        self.pos += 1;
+        while let Some(&b) = self.bytes.get(self.pos) {
+            match b {
+                b'"' => {
+                    self.pos += 1;
+                    return true;
+                }
+                0x00..=0x1F => return false,
+                b'\\' => {
+                    self.pos += 1;
+                    match self.bytes.get(self.pos) {
+                        Some(b'"' | b'\\' | b'/' | b'b' | b'f' | b'n' | b'r' | b't') => {
+                            self.pos += 1;
+                        }
+                        Some(b'u') => {
+                            self.pos += 1;
+                            let Some(code) = self.parse_hex4() else {
+                                return false;
+                            };
+                            if (0xD800..=0xDBFF).contains(&code) {
+                                if self.bytes.get(self.pos..self.pos + 2) != Some(b"\\u") {
+                                    return false;
+                                }
+                                self.pos += 2;
+                                let Some(low) = self.parse_hex4() else {
+                                    return false;
+                                };
+                                if !(0xDC00..=0xDFFF).contains(&low) {
+                                    return false;
+                                }
+                            } else if (0xDC00..=0xDFFF).contains(&code) {
+                                return false;
+                            }
+                        }
+                        _ => return false,
+                    }
+                }
+                _ => self.pos += 1,
+            }
+        }
+        false
+    }
+
+    fn parse_hex4(&mut self) -> Option<u16> {
+        let slice = self.bytes.get(self.pos..self.pos + 4)?;
+        let mut value = 0u16;
+        for &b in slice {
+            let digit = match b {
+                b'0'..=b'9' => u16::from(b - b'0'),
+                b'a'..=b'f' => u16::from(b - b'a' + 10),
+                b'A'..=b'F' => u16::from(b - b'A' + 10),
+                _ => return None,
+            };
+            value = (value << 4) | digit;
+        }
+        self.pos += 4;
+        Some(value)
+    }
+
+    fn consume_literal(&mut self, expected: &[u8]) -> bool {
+        if self.bytes.get(self.pos..self.pos + expected.len()) == Some(expected) {
+            self.pos += expected.len();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn parse_number(&mut self) -> bool {
+        if self.bytes.get(self.pos) == Some(&b'-') {
+            self.pos += 1;
+        }
+        match self.bytes.get(self.pos) {
+            Some(&b'0') => self.pos += 1,
+            Some(b'1'..=b'9') => {
+                self.pos += 1;
+                while matches!(self.bytes.get(self.pos), Some(b'0'..=b'9')) {
+                    self.pos += 1;
+                }
+            }
+            _ => return false,
+        }
+        if self.bytes.get(self.pos) == Some(&b'.') {
+            self.pos += 1;
+            if !matches!(self.bytes.get(self.pos), Some(b'0'..=b'9')) {
+                return false;
+            }
+            while matches!(self.bytes.get(self.pos), Some(b'0'..=b'9')) {
+                self.pos += 1;
+            }
+        }
+        if matches!(self.bytes.get(self.pos), Some(b'e' | b'E')) {
+            self.pos += 1;
+            if matches!(self.bytes.get(self.pos), Some(b'+' | b'-')) {
+                self.pos += 1;
+            }
+            if !matches!(self.bytes.get(self.pos), Some(b'0'..=b'9')) {
+                return false;
+            }
+            while matches!(self.bytes.get(self.pos), Some(b'0'..=b'9')) {
+                self.pos += 1;
+            }
+        }
+        true
+    }
+}
+
+/// Validates strict JSON object syntax without DOM allocation, then completes
+/// the JSON body and posts it from a worker thread so the game thread never
+/// blocks on JSON DOM parsing or the network. The answer arrives via the callback.
 fn ask(context: Context, id: RequestId, model: String, body: String) -> String {
     if body.len() > MAX_BODY_BYTES {
         return ERROR_TOO_LARGE.to_string();
     }
-    let request_body = match jev::complete_body(&body, &model) {
-        Ok(request_body) => request_body,
-        Err(_) => return ERROR_BAD_JSON.to_string(),
-    };
+    if !is_valid_json_object(&body) {
+        return ERROR_BAD_JSON.to_string();
+    }
     let Some(api_key) = key::resolve_key() else {
         return ERROR_NO_KEY.to_string();
     };
@@ -114,7 +339,8 @@ fn ask(context: Context, id: RequestId, model: String, body: String) -> String {
         .name("aic_jev-ask".to_string())
         .spawn(move || {
             let _guard = guard;
-            let outcome = http::post_with_retry(&api_key, &request_body);
+            let outcome = jev::complete_body(&body, &model)
+                .and_then(|request_body| http::post_with_retry(&api_key, &request_body));
             let data = jev::callback_data(&id, outcome);
             // The only way this fails is the extension being unloaded; nothing to report to.
             let _ = context.callback_data(CALLBACK_NAME, CALLBACK_FUNCTION, data);
@@ -143,6 +369,7 @@ mod tests {
 
     #[test]
     fn status_reports_ok_or_nokey() {
+        let _lock = key::test_key_lock();
         let extension = init().testing();
         let (output, code) = extension.call("status", Some(vec![]));
         assert_eq!(code, 0);
@@ -151,6 +378,7 @@ mod tests {
 
     #[test]
     fn set_key_acknowledges() {
+        let _lock = key::test_key_lock();
         let extension = init().testing();
         let (output, code) = extension.call("setKey", Some(vec![quoted("")]));
         assert_eq!(code, 0);
@@ -172,11 +400,38 @@ mod tests {
     #[test]
     fn ask_rejects_bodies_that_are_not_json_objects() {
         let extension = init().testing();
-        let (output, _) = extension.call(
-            "ask",
-            Some(vec![quoted("tag"), quoted("jev-latest"), quoted("[1,2,3]")]),
+        for invalid in [
+            "[1,2,3]",
+            "   ",
+            "{bad}",
+            "{\"a\":1,}",
+            "{\"a\":01}",
+            "{\"a\":1}{\"b\":2}",
+            "{\"a\":\"unterminated}",
+            "{\"a\":\"\\uD800\"}",
+            "{\"a\":\"\\uDC00\"}",
+        ] {
+            let (output, code) = extension.call(
+                "ask",
+                Some(vec![quoted("tag"), quoted("jev-latest"), quoted(invalid)]),
+            );
+            assert_eq!(code, 0, "unexpected code for {invalid}");
+            assert_eq!(output, ERROR_BAD_JSON, "expected badjson for {invalid}");
+        }
+    }
+
+    #[test]
+    fn validator_accepts_valid_json_objects_and_rejects_depth_overflow() {
+        assert!(is_valid_json_object("{}"));
+        assert!(is_valid_json_object(
+            "{\"state\":{\"n\":-1.5e+2,\"ok\":true,\"items\":[null,\"\\u0041\",\"\\uD83D\\uDE00\"]},\"questions\":{}}"
+        ));
+        let too_deep = format!(
+            "{}1{}",
+            "{\"a\":".repeat(MAX_JSON_DEPTH + 1),
+            "}".repeat(MAX_JSON_DEPTH + 1)
         );
-        assert_eq!(output, ERROR_BAD_JSON);
+        assert!(!is_valid_json_object(&too_deep));
     }
 
     #[test]

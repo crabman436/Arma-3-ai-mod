@@ -5,9 +5,11 @@
         Picks a vehicle group of the commander that can carry an infantry
         group to a destination (server only).
         Candidates are own groups (records in "groupData") of type MOTOR,
-        MECH or HELI where:
+        MECH, HELI or PLANE where:
           - the task is IDLE, DEFEND or PATROL, and it is not a base's
             quick-reaction force (record "role" "QRF");
+          - it is not anti-air (record "antiAir"), not excluded
+            ("AIC_exclude"), and contains no players;
           - with setting "useMorale", the crew is not broken (record
             "brokenUntil" in the future), transport-only crews included;
           - not engaged in the last 60 s, and for anything but a transport-only
@@ -20,8 +22,9 @@
             is reserved by AIC_fnc_orderTransport once the ride is really set
             up (AIC_fnc_canLeaveGarrison);
           - the group crews a vehicle (driver / pilot is an alive member of
-            the group) that is alive, canMove, has AIC_RIDE_MIN_FUEL and is
-            not locked;
+            the group) that is alive, canMove, not a Ship, not locked, has no
+            player aboard, and has fuel >= AIC_RIDE_MIN_FUEL (ground) or
+            AIC_RIDE_MIN_FUEL_AIR (aircraft; >= 0.5 for planes);
           - that vehicle has enough free seats for every alive cargo unit:
             empty cargo seats plus empty FFV (person turret) seats, counted
             once each from a single fullCrew enumeration, minus
@@ -39,22 +42,24 @@
             "paradropDistance", the plane standing on the ground at an
             airfield the side holds (AIC_fnc_heldAirfield, within
             AIC_AIRFIELD_TURNAROUND_RANGE), not on its way to or in a
-            turnaround (record "airfield"), and within AIC_PARA_PICKUP_RANGE
-            of the cargo leader (the squad walks to it); ground vehicles only if
-            they are not farther from the cargo than the cargo's own trip
-            (otherwise walking is faster);
+            turnaround (record "airfield"), fuel >= 0.5, and within
+            AIC_PARA_PICKUP_RANGE of the cargo leader (the squad walks to it);
+            ground vehicles only if they are not farther from the cargo than
+            the cargo's own trip (2 * trip for transport-only crews, otherwise
+            walking is faster);
           - the group has no order waiting in the commander's "orderQueue"
             (AIC_fnc_queuedGroups): a group the planner already took for a
             job is nobody's taxi.
-        Preference: helicopters first if the trip is longer than
-        "heliTransportDistance" (and "useAir" and flying weather), otherwise the closest ground
-        vehicle. Within a class the cost is distance * (1 + 0.6 * armament),
-        armament 0 = unarmed, 1 = machine guns, 2 = cannons / rockets /
-        missiles or any tracked vehicle, so trucks and light cars are taken
-        before IFVs and tanks (weapons as in AIC_fnc_vehicleWeapons).
-        Groups at home in a base are preferred: other homes add 25 % to
-        the cost. Within a group the leader's vehicle is taken first, then
-        the one with most seats.
+        Preference: aircraft (HELI or PLANE) in tier 0 if the trip is longer
+        than "heliTransportDistance" (and "useAir" and flying weather),
+        otherwise ground vehicles in tier 0. Within a tier the cost is
+        distance * (1 + 0.6 * armament), armament 0 = unarmed, 1 = machine
+        guns, 2 = cannons / rockets / missiles or any tracked vehicle (planes
+        add +1 to armament so a nearby helicopter goes first), so trucks and
+        light cars are taken before IFVs and tanks (weapons as in
+        AIC_fnc_vehicleWeapons). Groups at home in a base are preferred: other
+        homes add 25 % to the cost. Within a group the leader's vehicle is
+        taken first, then the one with most seats.
 
         The pool. One order asks several times: AIC_fnc_issueOrder once for
         the whole group, AIC_fnc_splitForRide once per team of every split it
@@ -299,8 +304,8 @@ private _byGroup = createHashMap;
     private _rec = _groupData getOrDefault [hashValue _grp, createHashMap];
     if (count _rec == 0 || { !((_rec getOrDefault ["task", "IDLE"]) in ["IDLE", "DEFEND", "PATROL"]) }) then { continue };
     if (!alive _veh || { !canMove _veh }) then { continue };
-    // a broken crew stays where it rallied, transport-only crews too (the gate
-    // of AIC_fnc_canLeaveGarrison, whose answer AIC_fnc_orderTransport does not check)
+    // a broken crew stays where it rallied, transport-only crews too
+    // (AIC_fnc_orderTransport enforces AIC_fnc_canLeaveGarrison only for non-transportOnly crews)
     private _brokenUntil = _rec getOrDefault ["brokenUntil", -1];
     if (_useMorale && { _brokenUntil isEqualType 0 } && { _brokenUntil > time }) then { continue };
     if (!_transportOnly && { !([_grp, _rec] call _fnc_mayLeave) }) then { continue };

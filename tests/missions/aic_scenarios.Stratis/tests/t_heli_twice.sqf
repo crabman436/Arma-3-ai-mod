@@ -75,7 +75,7 @@ private _fnc_ride = {
 [_id, _b1 >= 0 && { _u1 >= 0 } && { _o1 >= 0 }, format ["first ride: boarded %1 s, off the ground %2 s, set down %3 s", round _b1, round _u1, round _o1]] call AIC_T_check;
 // (it is free before it has set down: give it a minute and a half to land)
 private _tL = time;
-waitUntil { sleep 3; [_c] call AIC_fnc_monitorOrders; ([_heli] call AIC_fnc_isLanded) || { time - _tL > 60 } };
+waitUntil { sleep 3; [_c] call AIC_fnc_monitorOrders; ([_heli] call AIC_fnc_isLanded) || { time - _tL > 90 } };
 [_id, _h1 >= 0 && { (_heli distance2D _af) < 600 } && { [_heli] call AIC_fnc_isLanded }, format ["the helicopter is home, landed and free (%1 s, %2 m from the base, task %3, engine %4)", round _h1, round (_heli distance2D _af), _tRec getOrDefault ["task", ""], isEngineOn _heli]] call AIC_T_check;
 if (_h1 < 0) exitWith {};
 // a moment on the ground, as in a real mission (the next cycle comes 30 s later)

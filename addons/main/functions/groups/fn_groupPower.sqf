@@ -43,20 +43,12 @@ params [["_group", grpNull, [grpNull]], ["_known", [], [[]]]];
 if (isNull _group) exitWith {0};
 
 private _filter = _known isNotEqualTo [];
-private _units = (units _group) select {alive _x};
-if (_filter) then {
-    _units = _units select {_x in _known || {!isNull objectParent _x && {(objectParent _x) in _known}}};
+private _units = if (_filter) then {
+    (units _group) select { alive _x && { _x in _known || { !isNull objectParent _x && { (objectParent _x) in _known } } } }
+} else {
+    (units _group) select { alive _x }
 };
 if (_units isEqualTo []) exitWith {0};
-
-private _armedValue = createHashMapFromArray [
-    ["MOTOR", 3], ["MECH", 6], ["ARMOR", 10], ["HELI", 10],
-    ["PLANE", 12], ["ARTY", 4], ["STATIC", 2], ["NAVAL", 4]
-];
-private _unarmedValue = createHashMapFromArray [
-    ["MOTOR", 1], ["MECH", 3], ["ARMOR", 3], ["HELI", 2],
-    ["PLANE", 2], ["ARTY", 1], ["STATIC", 0.5], ["NAVAL", 1]
-];
 
 private _power = 0;
 private _vehicles = [];
@@ -70,6 +62,24 @@ private _vehicles = [];
         _vehicles pushBackUnique _veh;
     };
 } forEach _units;
+
+if (_vehicles isEqualTo []) exitWith {_power max 0};
+
+if (isNil "AIC_ns") then {call AIC_fnc_preInit};
+private _powerWeights = AIC_ns get "groupPowerWeights";
+if (isNil "_powerWeights") then {
+    private _armed = createHashMapFromArray [
+        ["MOTOR", 3], ["MECH", 6], ["ARMOR", 10], ["HELI", 10],
+        ["PLANE", 12], ["ARTY", 4], ["STATIC", 2], ["NAVAL", 4]
+    ];
+    private _unarmed = createHashMapFromArray [
+        ["MOTOR", 1], ["MECH", 3], ["ARMOR", 3], ["HELI", 2],
+        ["PLANE", 2], ["ARTY", 1], ["STATIC", 0.5], ["NAVAL", 1]
+    ];
+    _powerWeights = [_armed, _unarmed];
+    AIC_ns set ["groupPowerWeights", _powerWeights];
+};
+_powerWeights params ["_armedValue", "_unarmedValue"];
 
 {
     private _veh = _x;

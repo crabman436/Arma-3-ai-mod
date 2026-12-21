@@ -25,17 +25,15 @@
 params [["_cmd", createHashMap, [createHashMap]], ["_key", "", [""]]];
 
 if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
-private _defaults = AIC_ns getOrDefault ["defaultSettings", createHashMap];
-if (!(_defaults isEqualType createHashMap) || { count _defaults == 0 }) then {
+private _defaults = AIC_ns get "defaultSettings";
+if (isNil "_defaults" || { !(typeName _defaults isEqualTo "HASHMAP") } || { count _defaults == 0 }) then {
     _defaults = [] call AIC_fnc_defaultSettings;
     AIC_ns set ["defaultSettings", _defaults];
 };
 
-private _settings = _cmd getOrDefault ["settings", createHashMap];
-if !(_settings isEqualType createHashMap) then { _settings = createHashMap; };
-
 private _default = _defaults get _key;
-if !(_key in _settings) exitWith { _default };
+private _settings = _cmd get "settings";
+if (isNil "_settings" || { !(typeName _settings isEqualTo "HASHMAP") } || { !(_key in _settings) }) exitWith { _default };
 
 private _value = _settings get _key;
 if (isNil "_default") exitWith { _value };

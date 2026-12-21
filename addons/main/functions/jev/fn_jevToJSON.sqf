@@ -77,8 +77,8 @@ switch (true) do {
         if (_abs == 0) exitWith { "0" };
         // integers: toFixed never switches to exponent notation, str does past ~1e6
         if (_value == floor _value && { _abs < 1e15 }) exitWith { _value toFixed 0 };
-        // str uses %g-style output: exponent below 1e-4 and at or above 1e6
-        // (999999.5 already rounds to "1e+06"), so write those fixed instead
+        // str uses %g-style output: exponent below 1e-4 and at or above 1e5
+        // (e.g. rounded values like 999999.5 turn into "1e+06"), so write fixed from 1e5 upwards
         if (_abs < 0.0001 || { _abs >= 1e5 }) exitWith {
             private _fixed = _value toFixed 8;
             _fixed = _fixed regexReplace ["0+$", ""];
@@ -109,8 +109,17 @@ switch (true) do {
         private _pairs = [];
         {
             private _key = [str _x, _x] select (_x isEqualType "");
+            private _quotedKey = if (
+                (_key find """" < 0)
+                && { (_key find "\" < 0) }
+                && { ((toArray _key) findIf { _x < 32 }) < 0 }
+            ) then {
+                """" + _key + """"
+            } else {
+                [_key] call AIC_fnc_jevToJSON
+            };
             private _item = if (isNil "_y") then { "null" } else { [_y, _nextDepth] call AIC_fnc_jevToJSON };
-            _pairs pushBack (([_key] call AIC_fnc_jevToJSON) + ":" + _item);
+            _pairs pushBack (_quotedKey + ":" + _item);
         } forEach _value;
         "{" + (_pairs joinString ",") + "}"
     };

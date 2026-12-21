@@ -38,8 +38,6 @@ params [
 ];
 
 if (!isServer || {isNull _group} || {count _rec == 0}) exitWith {false};
-private _sentries = (units _group) select {alive _x && {_x getVariable ["AIC_sentry", false]}};
-if (_sentries isEqualTo []) exitWith {false};
 
 private _id = _rec getOrDefault ["objective", ""];
 if (!(_id isEqualType "") || {_id isEqualTo ""}) then {_id = _rec getOrDefault ["home", ""]};
@@ -47,26 +45,34 @@ private _obj = [_cmd, _id] call AIC_fnc_getObjective;
 if (count _obj == 0) exitWith {false};
 if ((time - (_obj getOrDefault ["alarmTime", -1e6])) < AIC_ALARM_REPEAT) exitWith {false};
 
+private _sentries = (units _group) select {alive _x && {_x getVariable ["AIC_sentry", false]}};
+if (_sentries isEqualTo []) exitWith {false};
+
 private _side = _cmd getOrDefault ["side", sideUnknown];
+private _isLocal = local _group;
 // a group on a headless client: its leader's reported targets near each
 // sentry stand in for the sentry's own (AI knowledge exists only there)
-private _reported = if (local _group) then {[]} else {(([] call AIC_fnc_hcKnown) getOrDefault [hashValue _group, [[]]]) select 0};
+private _reported = if (_isLocal) then {[]} else {(([] call AIC_fnc_hcKnown) getOrDefault [hashValue _group, [[]]]) select 0};
+if (!_isLocal && {_reported isEqualTo []} && {(_sentries findIf {local _x}) < 0}) exitWith {false};
+
 private _spotted = objNull;
 private _where = [];
 {
     private _sentry = _x;
+    private _localSentry = local _sentry;
     {
         _x params ["_tPos", "", "_tSide", "", "_target"];
         if (
-            !isNull _target && {alive _target}
+            _tSide != _side
             && {_tSide in [west, east, independent, civilian]}
-            && {_tSide != _side}
             && {(_side getFriend _tSide) < AIC_HOSTILE_FRIEND}
+            && {!isNull _target && {alive _target}}
+            && {_localSentry || {(_tPos distance2D _sentry) <= AIC_SENTRY_RANGE}}
         ) exitWith {
             _spotted = _target;
             _where = [_tPos select 0, _tPos select 1, 0];
         };
-    } forEach (if (local _sentry) then {_sentry nearTargets AIC_SENTRY_RANGE} else {_reported select {((_x select 0) distance2D _sentry) <= AIC_SENTRY_RANGE}});
+    } forEach (if (_localSentry) then {_sentry nearTargets AIC_SENTRY_RANGE} else {_reported});
     if (!isNull _spotted) exitWith {};
 } forEach _sentries;
 if (isNull _spotted) exitWith {false};

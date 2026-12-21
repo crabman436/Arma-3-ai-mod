@@ -8,10 +8,12 @@
 
         Vehicle: the transport group's vehicle remembered by
         AIC_fnc_findTransport (group variable "AIC_transportVehicle") if it
-        is still usable, otherwise the group vehicle (driven by a group
-        member, alive, canMove) with the most free passenger seats
-        (empty cargo + empty FFV seats from one fullCrew enumeration - the
-        group's own members on foot). It must seat every alive cargo unit.
+        is still usable (alive, canMove, fuel >= AIC_RIDE_MIN_FUEL for all
+        types here, not locked, group driver), otherwise the group vehicle
+        (driven by a group member, alive, canMove) with the most free
+        passenger seats (empty cargo + empty FFV seats from one fullCrew
+        enumeration - the group's own members on foot). It must seat every
+        alive cargo unit.
 
         Pickup:
           - if the transport group's leader is not inside the vehicle, the
@@ -78,18 +80,24 @@
 
         Records:
           transport: task "TRANSPORT", taskPos = drop point, objective "",
-                     "transport" = cargo group, "lz", "pickupLz", "rideId",
-                     "transportVeh", "pickupPos", "dropPos", "wpLoad",
-                     "wpUnload" (waypoint indices), "cargoOutTime" -1.
+                     "transport" = cargo group, "riders", "final", "lz",
+                     "pickupLz", "rideId", "transportVeh", "pickupPos",
+                     "dropPos", "wpLoad", "wpUnload" (waypoint indices),
+                     "cargoOutTime" -1, "paradrop", "paraLanding", "dzRunIn".
           cargo:     task "TRANSPORTED", taskPos = finalPos, objective =
                      objectiveId, "transport" = transport group, "final" =
                      {"task","pos","objective"}, "transportVeh", "pickupPos",
                      "dropPos", "wpGetIn", "transportPhase" "PICKUP",
-                     "insert" (LAND / HOT / ROPE), "pickupHot", "ropeBusy",
-                     "ropeDone", "ropeFailed" (false),
-                     "phaseTime", "rideLimit" (s), "getInFallback" false,
-                     "getInFallbackTime", "nearPickupTime", "nearDropTime", "hoverTime",
-                     "landOrderTime", "approachTime".
+                     "paradrop", "paraStarted", "paraTime", "insert"
+                     (LAND / HOT / ROPE), "pickupHot", "rider", "ropeBusy",
+                     "ropeDone", "ropeFailed", "ropeTime", "ropeLeft",
+                     "ropeAce", "phaseTime", "rideLimit" (s), "getInFallback"
+                     false, "getInFallbackTime", "nearPickupTime",
+                     "nearDropTime", "hoverTime", "landOrderTime",
+                     "approachTime", "pickupLzMoved", "dropLzMoved",
+                     "hotLzMoved", "pickupLzMovedTries", "dropLzMovedTries",
+                     "hotLzMovedTries", "allAboardTime", "kickCount",
+                     "kickTime", "statusTime".
           both:      taskTime, lastPos, lastMoveTime.
 
     Parameters:
@@ -222,13 +230,17 @@ private _fnc_lzPos = {
     if (_p isEqualTo []) then { _q = 1; _p = [_r, 12, 0.25] call _fnc_try; };
     if (_p isEqualTo []) then { _q = 2; _p = [_r * 2.5, 15, 0.2] call _fnc_try; };
     if (_p isEqualTo []) then {
-        private _e = _c findEmptyPosition [0, _r, typeOf _veh];
+        // BI Wiki warns findEmptyPosition maxDistance > 50 m can stall the game
+        private _e = _c findEmptyPosition [0, _r min 50, typeOf _veh];
         _q = 3;
         _p = if (_e isEqualType [] && { count _e >= 2 }) then { [_e select 0, _e select 1, 0] } else { _q = 4; _c };
     };
     // flat enough to set down on (a helicopter lands beside its pad, and a
     // slope under the skids damages it): the spot itself, else the nearest
-    // flat point on a ring of 40 then 80 m around it, else the spot as found
+    // flat point on a ring of 40 then 80 m around it, else (if _p itself is
+    // wet or too steep) a gradient-only isFlatEmpty pass paired with a short
+    // findEmptyPosition so powerline bounding spheres do not reject clear
+    // ground (isFlatEmpty returns ASL, so only test isNotEqualTo [])
     if (_p isNotEqualTo [] && { (_p isFlatEmpty [10, -1, 0.3, 10, 0, false]) isEqualTo [] }) then {
         private _flat = [];
         {
@@ -240,6 +252,26 @@ private _fnc_lzPos = {
             } forEach [0, 45, 90, 135, 180, 225, 270, 315];
             if (_flat isNotEqualTo []) exitWith {};
         } forEach [40, 80];
+        if (_flat isEqualTo [] && { surfaceIsWater _p || { (_p isFlatEmpty [-1, -1, 0.3, 10, 0, false, objNull]) isEqualTo [] } }) then {
+            {
+                private _d = _x;
+                {
+                    private _f = _p getPos [_d, _x];
+                    _f = [_f select 0, _f select 1, 0];
+                    if (!surfaceIsWater _f && { (_f isFlatEmpty [-1, -1, 0.3, 10, 0, false, objNull]) isNotEqualTo [] }) then {
+                        private _e = _f findEmptyPosition [0, 10, typeOf _veh];
+                        if (_e isEqualType [] && { count _e >= 2 }) then {
+                            private _cand = [_e select 0, _e select 1, 0];
+                            if (!surfaceIsWater _cand && { (_cand isFlatEmpty [-1, -1, 0.3, 10, 0, false, objNull]) isNotEqualTo [] }) then {
+                                _flat = _cand;
+                            };
+                        };
+                    };
+                    if (_flat isNotEqualTo []) exitWith {};
+                } forEach [0, 45, 90, 135, 180, 225, 270, 315];
+                if (_flat isNotEqualTo []) exitWith {};
+            } forEach [40, 80];
+        };
         if (_flat isNotEqualTo []) then { _p = _flat; };
     };
     [_p, _q]
@@ -393,7 +425,7 @@ if (_isPlane) then {
     if (_insert isEqualTo "LAND" && { _insertWanted isEqualTo "" } && { ([_cmd, "heliHotLanding"] call AIC_fnc_getSetting) isEqualTo true }
         && { ([_cmd, _dropPos, AIC_HOT_INSERT_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo []
             || { _finalTask isEqualTo "ATTACK" }
-            || { (time - (_cRec getOrDefault ["lastEngaged", -1e6])) < 60 } }) then {
+            || { (time - (_cRec getOrDefault ["lastHit", -1e6])) < 60 } }) then {
         _insert = "HOT";
     };
     if (_insert isEqualTo "ROPE") then {
@@ -492,7 +524,7 @@ if (!_isPlane) then {
 [_cGroup, "setSpeedMode", "FULL"] call AIC_fnc_do;
 [(units _cGroup), "allowGetIn", true] call AIC_fnc_do;
 // TR UNLOAD only unloads groups the vehicle was added to (a squad placed aboard)
-_cGroup addVehicle _veh;
+[_cGroup, "addVehicle", _veh] call AIC_fnc_do;
 
 private _wpGetIn = _cGroup addWaypoint [_pickupPos, 0];
 _wpGetIn setWaypointType "GETIN";
@@ -529,6 +561,7 @@ _tRec set ["wpLoad", _wpLoad select 1];
 _tRec set ["wpUnload", _wpUnload select 1];
 _tRec set ["cargoOutTime", -1];
 _tRec set ["paradrop", _isPlane];
+_tRec set ["paraLanding", false];
 _tRec set ["dzRunIn", +_runIn];
 _tRec set ["lastPos", getPosATL _tLeader];
 _tRec set ["lastMoveTime", time];
@@ -553,6 +586,7 @@ _cRec set ["wpGetIn", _wpGetIn select 1];
 _cRec set ["transportPhase", "PICKUP"];
 _cRec set ["paradrop", _isPlane];
 _cRec set ["paraStarted", false];
+_cRec set ["paraTime", -1];
 _cRec set ["phaseTime", time];
 _cRec set ["rideLimit", _rideLimit];
 _cRec set ["getInFallback", false];
@@ -568,18 +602,23 @@ _cRec set ["hotLzMoved", false];
 // (per ride: a rider of an earlier ride is none now, the take-off kicks and
 // the LZ moves start afresh)
 _cRec set ["rider", false];
+_cRec set ["allAboardTime", -1];
 _cRec set ["kickCount", 0];
 _cRec set ["kickTime", -1e6];
+_cRec set ["statusTime", -1e6];
 _cRec set ["pickupLzMovedTries", 0];
 _cRec set ["dropLzMovedTries", 0];
 _cRec set ["hotLzMovedTries", 0];
 _cRec set ["insert", _insert];
 _cRec set ["pickupHot", _isHeli && { ([_cmd, "heliHotLanding"] call AIC_fnc_getSetting) isEqualTo true }
     && { ([_cmd, _pickupPos, AIC_HOT_INSERT_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo []
-        || { (time - (_cRec getOrDefault ["lastEngaged", -1e6])) < 60 } }];
+        || { (time - (_cRec getOrDefault ["lastHit", -1e6])) < 60 } }];
 _cRec set ["ropeBusy", false];
 _cRec set ["ropeDone", false];
 _cRec set ["ropeFailed", false];
+_cRec set ["ropeTime", -1];
+_cRec set ["ropeLeft", []];
+_cRec set ["ropeAce", false];
 _cRec set ["lastPos", _cPos];
 _cRec set ["lastMoveTime", time];
 
@@ -589,7 +628,10 @@ AIC_ns set ["rideCounter", _rideId];
 _tRec set ["rideId", _rideId];
 // a helicopter's landing (fast, under fire) or rope insertion is flown by
 // its own watcher, twice a second
-if (_isHeli) then { [_cmd, _cRec, _tRec, _veh, _rideId] call AIC_fnc_heliInsert; };
+if (_isHeli) then {
+    _cmd deleteAt "heliPickupCache";
+    [_cmd, _cRec, _tRec, _veh, _rideId] call AIC_fnc_heliInsert;
+};
 
 ["%1: %2 (%3) picks up group %4 (%5 units) at %6, drop %7 (%8 m from target, %11), then %9 obj '%10'", [
     _side, groupId _tGroup, typeOf _veh, groupId _cGroup, _cargoCount,

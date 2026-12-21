@@ -64,6 +64,7 @@ params [
 
 if (!isServer) exitWith {false};
 if (count _cmd == 0 || {isNull _group} || {_task isEqualTo ""}) exitWith {false};
+if (({alive _x} count (units _group)) == 0) exitWith {false};
 
 _task = toUpperANSI _task;
 if !(_task in ["IDLE", "ATTACK", "DEFEND", "PATROL", "RETREAT", "REINFORCE", "SUPPORT", "RTB", "TRANSPORT", "TRANSPORTED", "RECON"]) exitWith {
@@ -169,7 +170,10 @@ if (_base <= 0) exitWith {call _fnc_issueNow};
 
 private _km = 0;
 if (_task isNotEqualTo "SUPPORT" && {!_qrf} && {[_hq] call _fnc_validPos}) then {
-    _km = ((getPosATL (leader _group)) distance2D _hq) / 1000;
+    private _ldr = leader _group;
+    if (!isNull _ldr && {alive _ldr}) then {
+        _km = ((getPosATL _ldr) distance2D _hq) / 1000;
+    };
 };
 private _delay = _mult * (_base + AIC_DELAY_PER_KM * _km);
 if (_delay <= 0) exitWith {call _fnc_issueNow};

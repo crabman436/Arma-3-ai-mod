@@ -26,34 +26,49 @@ params [["_mag", "", [""]], ["_kind", "HE", [""]]];
 
 if (_mag isEqualTo "") exitWith { -1 };
 
+if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
+private _cache = AIC_ns get "artilleryMagScores";
+if (isNil "_cache") then {
+    _cache = createHashMap;
+    AIC_ns set ["artilleryMagScores", _cache];
+};
+
+_kind = toUpperANSI _kind;
+if !(_kind in ["SMOKE", "ILLUM"]) then { _kind = "HE"; };
+private _key = [_kind, _mag];
+private _cached = _cache get _key;
+if (!isNil "_cached") exitWith { _cached };
+
 private _lower = toLowerANSI _mag;
 private _tokens = _lower splitString "_";
-_kind = toUpperANSI _kind;
-if (_kind isEqualTo "SMOKE") exitWith {
-    if ((_lower find "smoke") >= 0 && { (["mine", "guided", "laser"] findIf { (_lower find _x) >= 0 }) < 0 }) then {
-        [1, 2] select ((_lower find "white") >= 0)
-    } else {
-        -1
-    }
-};
-if (_kind isEqualTo "ILLUM") exitWith {
-    if (((_lower find "flare") >= 0 || { (_lower find "illum") >= 0 }) && { (["mine", "guided", "laser"] findIf { (_lower find _x) >= 0 }) < 0 }) then {
-        [2, 1] select ("ir" in _tokens || { "cir" in _tokens } || { (_lower find "flareir") >= 0 })
-    } else {
-        -1
-    }
-};
-private _excluded = ["smoke", "flare", "illum", "mine", "laser", "guided", "_lg", "atmine", "apers", "demining"]
-    findIf { (_lower find _x) >= 0 } >= 0;
-if (_excluded || { "lg" in _tokens }) exitWith { -1 };
+private _score = -1;
+switch (_kind) do {
+    case "SMOKE": {
+        if ((_lower find "smoke") >= 0 && { (["mine", "guided", "laser"] findIf { (_lower find _x) >= 0 }) < 0 }) then {
+            _score = [1, 2] select ((_lower find "white") >= 0);
+        };
+    };
+    case "ILLUM": {
+        if (((_lower find "flare") >= 0 || { (_lower find "illum") >= 0 }) && { (["mine", "guided", "laser"] findIf { (_lower find _x) >= 0 }) < 0 }) then {
+            _score = [2, 1] select ("ir" in _tokens || { "cir" in _tokens } || { (_lower find "flareir") >= 0 });
+        };
+    };
+    default {
+        private _excluded = ["smoke", "flare", "illum", "mine", "laser", "guided", "_lg", "atmine", "apers", "demining"]
+            findIf { (_lower find _x) >= 0 } >= 0;
+        if (!_excluded && { !("lg" in _tokens) }) then {
+            _score = 1;
+            if ("he" in _tokens || { (_lower find "_he") >= 0 } || { (_lower find "he_") >= 0 }) then { _score = _score + 100; };
+            if ("shells" in _tokens || { "rockets" in _tokens }) then { _score = _score + 50; };
+            if ((_lower find "cluster") >= 0) then { _score = _score + 10; };
 
-private _score = 1;
-if ("he" in _tokens || { (_lower find "_he") >= 0 } || { (_lower find "he_") >= 0 }) then { _score = _score + 100; };
-if ("shells" in _tokens || { "rockets" in _tokens }) then { _score = _score + 50; };
-if ((_lower find "cluster") >= 0) then { _score = _score + 10; };
-
-private _ammo = getText (configFile >> "CfgMagazines" >> _mag >> "ammo");
-if (_ammo != "") then {
-    _score = _score + ((getNumber (configFile >> "CfgAmmo" >> _ammo >> "indirectHit")) min 200) / 10;
+            private _ammo = getText (configFile >> "CfgMagazines" >> _mag >> "ammo");
+            if (_ammo != "") then {
+                _score = _score + ((getNumber (configFile >> "CfgAmmo" >> _ammo >> "indirectHit")) min 200) / 10;
+            };
+        };
+    };
 };
+
+_cache set [_key, _score];
 _score

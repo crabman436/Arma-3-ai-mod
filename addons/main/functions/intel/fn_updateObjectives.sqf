@@ -5,7 +5,7 @@
         Refreshes the "owner" of each of the commander's objectives.
         For every objective the alive units inside its radius are counted per
         side (nearEntities: infantry on foot plus the alive crew of land
-        vehicles, ships and landed aircraft; captives ignored; side = side of
+        vehicles and ships (aircraft excluded); captives ignored; side = side of
         the unit's group; civilians only count if a civilian commander
         exists). Ownership:
           - one side has more than twice the units of all other sides
@@ -76,43 +76,94 @@ private _checkBases = _cmdSide in [west, east, independent, civilian];
 // again. Cheap prefix tests first: almost every marker (player
 // drawings, ...) is rejected before the lookup
 private _collected = _cmd getOrDefault ["collectedMarkers", createHashMap];
-if !(_collected isEqualType createHashMap) then { _collected = createHashMap; };
-private _newMarker = allMapMarkers findIf {
-    private _lower = toLowerANSI _x;
-    (
-        (_lower find AIC_MARKER_OBJ_PREFIX) == 0
-        || { _checkBases && { (_lower find _basePrefix) == 0 } }
-    ) && {
-        private _was = _collected getOrDefault [_x, []];
-        !(_was isEqualType []) || { count _was < 2 } || { ((getMarkerPos _x) distance2D _was) > 1 }
-    }
+if !(_collected isEqualType createHashMap) then {
+    _collected = createHashMap;
+    _cmd set ["collectedMarkers", _collected];
+};
+private _newMarker = false;
+private _deadMarkers = [];
+{
+    if ((markerShape _x) isEqualTo "") then {
+        _deadMarkers pushBack _x;
+    } else {
+        if (!(_y isEqualType []) || { count _y < 2 } || { ((getMarkerPos _x) distance2D _y) > 1 }) then {
+            _newMarker = true;
+        };
+    };
+} forEach _collected;
+if (_deadMarkers isNotEqualTo []) then {
+    { _collected deleteAt _x; } forEach _deadMarkers;
+};
+if (!_newMarker) then {
+    private _allMarkers = allMapMarkers;
+    if (_allMarkers isNotEqualTo (_cmd getOrDefault ["lastMarkers", []])) then {
+        _newMarker = (_allMarkers findIf {
+            private _lower = toLowerANSI _x;
+            (
+                (_lower find AIC_MARKER_OBJ_PREFIX) == 0
+                || { _checkBases && { (_lower find _basePrefix) == 0 } }
+            ) && {
+                private _was = _collected getOrDefault [_x, []];
+                !(_was isEqualType []) || { count _was < 2 } || { ((getMarkerPos _x) distance2D _was) > 1 }
+            }
+        }) > -1;
+        _cmd set ["lastMarkers", _allMarkers];
+    };
 };
 private _hqMissing = count ([_cmd, AIC_BASE_ID] call AIC_fnc_getObjective) == 0;
-if (_newMarker > -1 || _hqMissing) then {
+if (_newMarker || _hqMissing) then {
     [_cmd] call AIC_fnc_collectObjectives;
     _objectives = _cmd getOrDefault ["objectives", []];
 };
 
-// prune MODULE objectives whose Eden logic was deleted (scripted MODULE records have no "logic" key)
+// prune MODULE objectives whose Eden logic(s) were deleted (scripted MODULE records have neither "logics" nor "logic")
 private _removedIds = [];
 private _kept = [];
 {
-    if (
-        _x isEqualType createHashMap
-        && { (_x getOrDefault ["source", ""]) isEqualTo "MODULE" }
-        && { "logic" in _x }
-        && { (_x getOrDefault ["logic", objNull]) isEqualType objNull }
-        && { isNull (_x get "logic") }
-    ) then {
+    private _drop = false;
+    if (_x isEqualType createHashMap && { (_x getOrDefault ["source", ""]) isEqualTo "MODULE" }) then {
+        private _hasLogics = "logics" in _x;
+        private _hasLogic = "logic" in _x;
+        if (_hasLogics || _hasLogic) then {
+            private _rawVal = if (_hasLogics) then { _x getOrDefault ["logics", []] } else { [] };
+            private _rawIsArr = _rawVal isEqualType [];
+            private _rawLogics = if (_rawIsArr) then { _rawVal } else { [] };
+            private _liveLogics = [];
+            {
+                if (_x isEqualType objNull && { !isNull _x }) then {
+                    _liveLogics pushBackUnique _x;
+                };
+            } forEach _rawLogics;
+            private _single = _x getOrDefault ["logic", objNull];
+            private _singleIsObj = _single isEqualType objNull;
+            if (_singleIsObj && { !isNull _single }) then {
+                _liveLogics pushBackUnique _single;
+            };
+            if (_liveLogics isEqualTo []) then {
+                if ((_hasLogics && { _rawIsArr }) || { _hasLogic && { _singleIsObj } }) then {
+                    _drop = true;
+                };
+            } else {
+                if (_hasLogics && { _liveLogics isNotEqualTo _rawLogics }) then {
+                    _x set ["logics", _liveLogics];
+                };
+                if (!_singleIsObj || { isNull _single }) then {
+                    _x set ["logic", _liveLogics select 0];
+                };
+            };
+        };
+    };
+    if (_drop) then {
         private _rid = _x getOrDefault ["id", ""];
         if (_rid isEqualType "" && { _rid isNotEqualTo "" }) then { _removedIds pushBack _rid; };
     } else {
         _kept pushBack _x;
     };
 } forEach _objectives;
-if (_removedIds isNotEqualTo []) then {
+if (count _kept < count _objectives) then {
     _objectives = _kept;
     _cmd set ["objectives", _objectives];
+    _cmd set ["garrisonsTime", -1e6];
     private _index = _cmd getOrDefault ["objectiveIndex", createHashMap];
     if (_index isEqualType createHashMap) then {
         { _index deleteAt _x; } forEach _removedIds;
@@ -133,8 +184,32 @@ if (count ([civilian] call AIC_fnc_getCommander) > 0) then {
     _countSides pushBack civilian;
 };
 
-private _entityTypes = ["CAManBase", "LandVehicle", "Ship"];
 private _now = time;
+
+// bucket alive non-captive units of counted sides into 500 m cells once
+// (equivalent to nearEntities [["CAManBase", "LandVehicle", "Ship"], _radius]:
+// infantry on foot and alive crew of living non-Air vehicles)
+private _cellSize = 500;
+private _uGrid = createHashMap;
+{
+    if (alive _x && { !captive _x }) then {
+        private _s = side group _x;
+        if (_s in _countSides) then {
+            private _veh = objectParent _x;
+            private _uPos = if (isNull _veh) then {
+                getPosATL _x
+            } else {
+                if (alive _veh && { !(_veh isKindOf "Air") } && { isNull (isVehicleCargo _veh) }) then { getPosATL _veh } else { [] }
+            };
+            if (_uPos isNotEqualTo []) then {
+                private _k = [floor ((_uPos select 0) / _cellSize), floor ((_uPos select 1) / _cellSize)];
+                private _cell = _uGrid getOrDefault [_k, []];
+                if (_cell isEqualTo []) then { _uGrid set [_k, _cell]; };
+                _cell pushBack [[_uPos select 0, _uPos select 1, 0], _s];
+            };
+        };
+    };
+} forEach allUnits;
 
 // what the commander can see: its leaders, and the contacts they reported
 // lately (only fresh ones count for an estimate: filtered once, not per objective)
@@ -150,26 +225,23 @@ private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select {
     if (_pos isEqualType [] && { count _pos >= 2 }) then {
         private _radius = (_obj getOrDefault ["radius", 300]) max 10;
         private _counts = createHashMap; // side -> unit count
+        private _px = _pos select 0;
+        private _py = _pos select 1;
+        private _minX = floor ((_px - _radius) / _cellSize);
+        private _maxX = floor ((_px + _radius) / _cellSize);
+        private _minY = floor ((_py - _radius) / _cellSize);
+        private _maxY = floor ((_py + _radius) / _cellSize);
 
-        {
-            private _ent = _x;
-            if (_ent isKindOf "CAManBase") then {
-                if (alive _ent && { !captive _ent }) then {
-                    private _s = side group _ent;
-                    if (_s in _countSides) then { _counts set [_s, (_counts getOrDefault [_s, 0]) + 1]; };
-                };
-            } else {
-                // aircraft never hold ground, landed or not
-                if (alive _ent && { !(_ent isKindOf "Air") }) then {
-                    {
-                        if (alive _x && { !captive _x }) then {
-                            private _s = side group _x;
-                            if (_s in _countSides) then { _counts set [_s, (_counts getOrDefault [_s, 0]) + 1]; };
-                        };
-                    } forEach (crew _ent);
-                };
+        for "_gx" from _minX to _maxX do {
+            for "_gy" from _minY to _maxY do {
+                {
+                    if (((_x select 0) distance2D _pos) <= _radius) then {
+                        private _s = _x select 1;
+                        _counts set [_s, (_counts getOrDefault [_s, 0]) + 1];
+                    };
+                } forEach (_uGrid getOrDefault [[_gx, _gy], []]);
             };
-        } forEach ([_pos select 0, _pos select 1, 0] nearEntities [_entityTypes, _radius]);
+        };
 
         private _total = 0;
         private _topSide = sideUnknown;
@@ -210,11 +282,20 @@ private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select {
 
         // no omniscience: a change is only seen with own eyes on the place,
         // or when it concerns the own side (we hold it, or we held it)
-        private _eyesOn = (_observers findIf { (_x distance2D _pos) <= _radius }) >= 0;
+        private _obsRange = _radius + AIC_OBSERVE_RANGE;
+        private _eyesOn = false;
+        private _nearObs = false;
+        {
+            private _d = _x distance2D _pos;
+            if (_d <= _obsRange) then {
+                _nearObs = true;
+                if (_d <= _radius) exitWith { _eyesOn = true; };
+            };
+        } forEach _observers;
         private _observed = _eyesOn
+            || { _nearObs }
             || { _owner isEqualTo _cmdSide }
-            || { _prevOwner isEqualTo _cmdSide }
-            || { (_observers findIf { (_x distance2D _pos) <= (_radius + AIC_OBSERVE_RANGE) }) >= 0 };
+            || { _prevOwner isEqualTo _cmdSide };
         if (_observed) then {
             _obj set ["ownerTime", _now];
         } else {
@@ -225,6 +306,7 @@ private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select {
         if (_owner isNotEqualTo _prevOwner) then {
             _obj set ["prevOwner", _prevOwner];
             _obj set ["owner", _owner];
+            _cmd set ["garrisonsTime", -1e6];
             if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
                 ["updateObjectives: %1 '%2' owner %3 -> %4 (%5)", [
                     _cmdSide, _obj getOrDefault ["name", ""], _prevOwner, _owner, _counts toArray false

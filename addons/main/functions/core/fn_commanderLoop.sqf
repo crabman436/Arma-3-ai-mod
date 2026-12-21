@@ -62,18 +62,20 @@ while { (_cmd getOrDefault ["enabled", false]) isEqualTo true } do {
     };
 
     private _interval = ([_cmd, "loopInterval"] call AIC_fnc_getSetting) max 5;
+    private _minReplan = ([_cmd, "replanMinInterval"] call AIC_fnc_getSetting) max 5;
     // the schedule is game time: subtract the cycle's game-time length (wall
     // time is only for the log; it differs under setTimeMultiplier)
     // (at least 5 s between cycles, also after one that ran over the interval)
     private _nextCycle = _cycleEnd + ((_interval - (_cycleEnd - _startTime)) max 5);
+    private _replanAt = _cycleEnd + _minReplan;
 
     waitUntil {
         sleep AIC_REPLAN_POLL;
-        !(_cmd getOrDefault ["enabled", false])
+        !((_cmd getOrDefault ["enabled", false]) isEqualTo true)
         || { time >= _nextCycle }
         || {
             (_cmd getOrDefault ["replanRequested", false]) isEqualTo true
-            && { time >= _cycleEnd + (([_cmd, "replanMinInterval"] call AIC_fnc_getSetting) max 5) }
+            && { time >= _replanAt }
         }
     };
 

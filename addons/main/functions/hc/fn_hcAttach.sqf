@@ -16,7 +16,7 @@
           - unit "Hit" and hostile "FiredNear", and "Hit" of the vehicles
             the group uses (added when the vehicle is) -> "engaged" under fire.
         "engaged" is throttled to once per AIC_EH_THROTTLE s per group and
-        kind while the group is awake (parked groups report at once).
+        kind (preventing repeated RPC spam while a parked group wakes).
         Every event carries [group, argument, record key, side] (group
         variable "AIC_hc"): an emptied group may be deleted by the engine
         before the message arrives. Guarded by local (not public) variables
@@ -49,22 +49,26 @@ private _fnc_unit = {
         params ["_u", "_source", "", "_instigator"];
         private _g = group _u;
         if (isNull _g) exitWith {};
+        private _hc = _g getVariable ["AIC_hc", []];
+        if (_hc isEqualTo []) exitWith {};
+        if ((time - (_g getVariable ["AIC_hcHitAt", -1e6])) < AIC_EH_THROTTLE) exitWith {};
         private _src = [_instigator, _source] select (isNull _instigator);
         private _shooter = if (isNull _src || { _src isKindOf "CAManBase" }) then { _src } else { effectiveCommander _src };
         if (isNull _shooter || { (side _g getFriend side group _shooter) >= AIC_HOSTILE_FRIEND }) exitWith {};
-        if (!dynamicSimulationEnabled _g && { (time - (_g getVariable ["AIC_hcHitAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
         _g setVariable ["AIC_hcHitAt", time];
-        ["engaged", [_g, true] + (_g getVariable ["AIC_hc", []])] remoteExecCall ["AIC_fnc_groupEvent", 2];
+        ["engaged", [_g, true] + _hc] remoteExecCall ["AIC_fnc_groupEvent", 2];
     }];
     _u addEventHandler ["FiredNear", {
         params ["_u", "_firer"];
         private _g = group _u;
         if (isNull _g || { isNull _firer }) exitWith {};
-        if (!dynamicSimulationEnabled _g && { (time - (_g getVariable ["AIC_hcHitAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
+        private _hc = _g getVariable ["AIC_hc", []];
+        if (_hc isEqualTo []) exitWith {};
+        if ((time - (_g getVariable ["AIC_hcHitAt", -1e6])) < AIC_EH_THROTTLE) exitWith {};
         private _shooter = if (_firer isKindOf "CAManBase") then { _firer } else { effectiveCommander _firer };
         if (isNull _shooter || { ((side _g) getFriend (side group _shooter)) >= AIC_HOSTILE_FRIEND }) exitWith {};
         _g setVariable ["AIC_hcHitAt", time];
-        ["engaged", [_g, true] + (_g getVariable ["AIC_hc", []])] remoteExecCall ["AIC_fnc_groupEvent", 2];
+        ["engaged", [_g, true] + _hc] remoteExecCall ["AIC_fnc_groupEvent", 2];
     }];
 };
 
@@ -77,12 +81,14 @@ private _fnc_veh = {
         params ["_v", "_source", "", "_instigator"];
         private _g = group (effectiveCommander _v);
         if (isNull _g || { !local _g }) exitWith {};
+        private _hc = _g getVariable ["AIC_hc", []];
+        if (_hc isEqualTo []) exitWith {};
+        if ((time - (_g getVariable ["AIC_hcHitAt", -1e6])) < AIC_EH_THROTTLE) exitWith {};
         private _src = [_instigator, _source] select (isNull _instigator);
         private _shooter = if (isNull _src || { _src isKindOf "CAManBase" }) then { _src } else { effectiveCommander _src };
         if (isNull _shooter || { (side _g getFriend side group _shooter) >= AIC_HOSTILE_FRIEND }) exitWith {};
-        if (!dynamicSimulationEnabled _g && { (time - (_g getVariable ["AIC_hcHitAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
         _g setVariable ["AIC_hcHitAt", time];
-        ["engaged", [_g, true] + (_g getVariable ["AIC_hc", []])] remoteExecCall ["AIC_fnc_groupEvent", 2];
+        ["engaged", [_g, true] + _hc] remoteExecCall ["AIC_fnc_groupEvent", 2];
     }];
 };
 
@@ -94,22 +100,30 @@ _group setVariable ["AIC_hcEH", true];
 
 _group addEventHandler ["EnemyDetected", {
     params ["_g"];
-    if (!dynamicSimulationEnabled _g && { (time - (_g getVariable ["AIC_hcSeenAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
+    private _hc = _g getVariable ["AIC_hc", []];
+    if (_hc isEqualTo []) exitWith {};
+    if ((time - (_g getVariable ["AIC_hcSeenAt", -1e6])) < AIC_EH_THROTTLE) exitWith {};
     _g setVariable ["AIC_hcSeenAt", time];
-    ["engaged", [_g, false] + (_g getVariable ["AIC_hc", []])] remoteExecCall ["AIC_fnc_groupEvent", 2];
+    ["engaged", [_g, false] + _hc] remoteExecCall ["AIC_fnc_groupEvent", 2];
 }];
 _group addEventHandler ["UnitKilled", {
     params ["_g", "_u"];
-    ["UnitKilled", [_g, _u] + (_g getVariable ["AIC_hc", []])] remoteExecCall ["AIC_fnc_groupEvent", 2];
+    private _hc = _g getVariable ["AIC_hc", []];
+    if (_hc isEqualTo []) exitWith {};
+    ["UnitKilled", [_g, _u] + _hc] remoteExecCall ["AIC_fnc_groupEvent", 2];
 }];
 _group addEventHandler ["Empty", {
     params ["_g"];
-    ["Empty", [_g, objNull] + (_g getVariable ["AIC_hc", []])] remoteExecCall ["AIC_fnc_groupEvent", 2];
+    private _hc = _g getVariable ["AIC_hc", []];
+    if (_hc isEqualTo []) exitWith {};
+    ["Empty", [_g, objNull] + _hc] remoteExecCall ["AIC_fnc_groupEvent", 2];
 }];
 _group addEventHandler ["VehicleAdded", {
     params ["_g", "_veh"];
+    private _hc = _g getVariable ["AIC_hc", []];
+    if (_hc isEqualTo []) exitWith {};
     [_g, _veh] call AIC_fnc_hcAttach;
-    ["VehicleAdded", [_g, _veh] + (_g getVariable ["AIC_hc", []])] remoteExecCall ["AIC_fnc_groupEvent", 2];
+    ["VehicleAdded", [_g, _veh] + _hc] remoteExecCall ["AIC_fnc_groupEvent", 2];
 }];
 _group addEventHandler ["UnitJoined", {
     params ["_g", "_u"];

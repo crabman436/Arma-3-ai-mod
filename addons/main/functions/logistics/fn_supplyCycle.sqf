@@ -10,9 +10,12 @@
  *   smoke, flare and chaff magazines left out) count, per turret the share
  *   of magazines still holding rounds, the first armed turret (the main
  *   gun) weighted twice; ammo is needed when an armed turret has nothing
- *   left or the weighted share is below AIC_SUPPLY_AMMO_LOW. Ground vehicles and landed helicopters
- *   count, static weapons and player vehicles do not. Crews that bailed out
- *   of an immobile vehicle still count through their assigned vehicle.
+ *   left or the weighted share is below AIC_SUPPLY_AMMO_LOW, or when mounted
+ *   combat pylon magazines (getPylonMagazines filtered by AIC_fnc_isCombatMag,
+ *   checked with 1-based ammoOnPylon) are empty or below AIC_SUPPLY_AMMO_LOW.
+ *   Ground vehicles and landed helicopters count, static weapons and player
+ *   vehicles do not. Crews that bailed out of an immobile vehicle still count
+ *   through their assigned vehicle.
  *   A truck is free with task IDLE or DEFEND, crewed by a transport-only
  *   group, able to move, with fuel, and not at a threatened home. Each cycle up to
  *   AIC_SUPPLY_JOBS_PER_CYCLE free trucks go to the nearest vehicle they can
@@ -20,12 +23,13 @@
  *   "supplyWp", "supplyArrive". Vehicles with an enemy known
  *   within AIC_SUPPLY_DANGER_RADIUS are left until the area is clear.
  *   Within AIC_SUPPLY_REACH of a vehicle, after AIC_SUPPLY_WORK_TIME seconds,
- *   the truck does all it can: setDamage 0, setFuel 1, setVehicleAmmo 1, each
- *   using a quarter of that cargo, and the crew is told to get back in.
+ *   the truck does all it can: setDamage 0, setFuel 1, and ammo refill
+ *   (AIC_fnc_rearmVehicle), each using a quarter of that cargo, and the crew is told to
+ *   get back in.
  *   A job ends when it is done, or the target is gone, in danger, or not
- *   reached in AIC_SUPPLY_TIMEOUT seconds. The truck then goes IDLE and the
- *   garrison system sends it back to its base. Trucks at their base are
- *   filled up again.
+ *   reached in AIC_SUPPLY_TIMEOUT seconds. If far from its nearest base
+ *   (> 1.5 x base radius), the truck is immediately issued RTB; otherwise it
+ *   goes IDLE. Trucks at their base are filled up again.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -44,6 +48,12 @@ params [["_cmd", createHashMap, [createHashMap]]];
 if (!isServer) exitWith {0};
 if (count _cmd == 0) exitWith {0};
 if !(([_cmd, "useSupplyTrucks"] call AIC_fnc_getSetting) isEqualTo true) exitWith {0};
+
+if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
+private _compatCache = AIC_ns getOrDefault ["compatMagsClasses", createHashMap];
+AIC_ns set ["compatMagsClasses", _compatCache];
+private _defMagsCache = AIC_ns getOrDefault ["turretDefMagsClasses", createHashMap];
+AIC_ns set ["turretDefMagsClasses", _defMagsCache];
 
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 if !(_groupData isEqualType createHashMap) exitWith {0};
@@ -73,23 +83,56 @@ private _fnc_realMag = {
     private _m = toLowerANSI _mag;
     (["smoke", "flare", "chaff", "laserbatteries"] findIf {(_m find _x) >= 0}) < 0
 };
+private _fnc_liveDefMags = {
+    params ["_vType", "_vCfg", "_path", "_weps"];
+    private _defKey = [_vType, _path];
+    if !(_defKey in _defMagsCache) then {
+        private _dm = (getArray (([_vCfg, _path] call _fnc_turretCfg) >> "magazines")) select {[_x] call _fnc_realMag};
+        _defMagsCache set [_defKey, _dm];
+    };
+    private _liveCompat = createHashMap;
+    {
+        if !(_x in _compatCache) then {
+            _compatCache set [_x, compatibleMagazines _x];
+        };
+        { _liveCompat set [toLowerANSI _x, true]; } forEach (_compatCache get _x);
+    } forEach _weps;
+    (_defMagsCache get _defKey) select { (toLowerANSI _x) in _liveCompat }
+};
 private _fnc_needs = {
     params ["_v"];
     private _needs = [];
-    if ((damage _v) > 0.3 || {!canMove _v}) then {_needs pushBack "repair"};
-    if ((fuel _v) < 0.25) then {_needs pushBack "fuel"};
+    if ((damage _v) > 0.3 || {!canMove _v}) then {_needs pushBack "repair";};
+    if ((fuel _v) < 0.25) then {_needs pushBack "fuel";};
     // live per-vehicle turrets with real weapons (I05: reflects loadout/pylon changes)
     private _armedTurrets = [_v, false, true] call AIC_fnc_vehicleWeapons;
+    private _magCfg = configFile >> "CfgMagazines";
     if (_armedTurrets isNotEqualTo []) then {
         private _armedPaths = _armedTurrets apply {_x select 0};
         private _mags = (magazinesAllTurrets _v) select {
             private _p = _x select 1;
-            if (_p isEqualTo []) then {_p = [-1]};
+            if (_p isEqualTo []) then {_p = [-1];};
             _p in _armedPaths && {[_x select 0] call _fnc_realMag}
         };
-        if (_mags isEqualTo []) exitWith {_needs pushBack "ammo"};
+        private _vType = typeOf _v;
         private _vCfg = configOf _v;
-        private _magCfg = configFile >> "CfgMagazines";
+        // exclude default pylon attachments from config turret defaults so a
+        // stripped pylon never keeps requesting ammo that rearmVehicle won't respawn
+        private _pylonsCfg = _vCfg >> "Components" >> "TransportPylonsComponent" >> "Pylons";
+        private _defPylonByTurret = createHashMap;
+        if (isClass _pylonsCfg) then {
+            {
+                private _tPath = getArray (_x >> "turret");
+                if (_tPath isEqualTo []) then { _tPath = [-1]; };
+                private _att = getText (_x >> "attachment");
+                if (_att isNotEqualTo "") then {
+                    private _attK = toLowerANSI _att;
+                    private _dmMap = _defPylonByTurret getOrDefault [_tPath, createHashMap];
+                    _dmMap set [_attK, (_dmMap getOrDefault [_attK, 0]) + 1];
+                    _defPylonByTurret set [_tPath, _dmMap];
+                };
+            } forEach (configProperties [_pylonsCfg, "isClass _x"]);
+        };
         private _sum = 0;
         private _weights = 0;
         private _empty = false;
@@ -97,19 +140,36 @@ private _fnc_needs = {
             _x params ["_path", "_weps"];
             private _tm = _mags select {
                 private _p = _x select 1;
-                if (_p isEqualTo []) then {_p = [-1]};
+                if (_p isEqualTo []) then {_p = [-1];};
                 _p isEqualTo _path
             };
-            private _defMags = (getArray (([_vCfg, _path] call _fnc_turretCfg) >> "magazines")) select {[_x] call _fnc_realMag};
+            private _defMags = [_vType, _vCfg, _path, _weps] call _fnc_liveDefMags;
+            private _defPylons = _defPylonByTurret getOrDefault [_path, createHashMap];
+            if (count _defPylons > 0) then {
+                private _rem = +_defPylons;
+                _defMags = _defMags select {
+                    private _mk = toLowerANSI _x;
+                    private _dp = _rem getOrDefault [_mk, 0];
+                    if (_dp > 0) then {
+                        _rem set [_mk, _dp - 1];
+                        false
+                    } else {
+                        true
+                    }
+                };
+            };
             if (_tm isEqualTo [] && {_defMags isNotEqualTo []}) then {
                 _empty = true;
             } else {
                 // a weapon on a shared turret whose mags all disappeared when emptied
                 if (_defMags isNotEqualTo [] && {
                     (_weps findIf {
-                        private _compat = compatibleMagazines _x;
-                        (_defMags findIf {_x in _compat}) >= 0
-                        && {(_tm findIf {(_x select 2) > 0 && {(_x select 0) in _compat}}) < 0}
+                        if !(_x in _compatCache) then {
+                            _compatCache set [_x, compatibleMagazines _x];
+                        };
+                        private _compatLower = (_compatCache get _x) apply { toLowerANSI _x };
+                        (_defMags findIf { (toLowerANSI _x) in _compatLower }) >= 0
+                        && { (_tm findIf { (_x select 2) > 0 && { (toLowerANSI (_x select 0)) in _compatLower } }) < 0 }
                     }) >= 0
                 }) then {
                     _empty = true;
@@ -125,7 +185,7 @@ private _fnc_needs = {
                 private _cap = _defCap max _curCap;
                 if (_cap > 0) then {
                     private _share = (_rounds / _cap) min 1;
-                    if (_share <= 0) then {_empty = true};
+                    if (_share <= 0) then {_empty = true;};
                     // the first armed turret is the main gun
                     private _w = [1, 2] select (_forEachIndex == 0);
                     _sum = _sum + _share * _w;
@@ -134,7 +194,26 @@ private _fnc_needs = {
             };
             if (_empty) exitWith {};
         } forEach _armedTurrets;
-        if (_empty || {_weights > 0 && {(_sum / _weights) < AIC_SUPPLY_AMMO_LOW}}) then {_needs pushBack "ammo"};
+        if (_empty || {_weights > 0 && {(_sum / _weights) < AIC_SUPPLY_AMMO_LOW}}) then {_needs pushBack "ammo";};
+    };
+    if !("ammo" in _needs) then {
+        private _rawPylons = getPylonMagazines _v;
+        if (_rawPylons isNotEqualTo []) then {
+            private _pRounds = 0;
+            private _pCapSum = 0;
+            {
+                if (_x isNotEqualTo "" && { [_x] call AIC_fnc_isCombatMag }) then {
+                    private _cur = _v ammoOnPylon (_forEachIndex + 1);
+                    if (_cur isEqualType 0 && { _cur >= 0 }) then {
+                        _pRounds = _pRounds + _cur;
+                        _pCapSum = _pCapSum + ((getNumber (_magCfg >> _x >> "count")) max 1);
+                    };
+                };
+            } forEach _rawPylons;
+            if (_pCapSum > 0 && { _pRounds <= 0 || { (_pRounds / _pCapSum) < AIC_SUPPLY_AMMO_LOW } }) then {
+                _needs pushBack "ammo";
+            };
+        };
     };
     _needs
 };
@@ -239,7 +318,7 @@ private _taken = [];
         [_truck, "setFuelCargo", ((getFuelCargo _truck) - 0.25) max 0] call AIC_fnc_do;
     };
     if ("ammo" in _todo) then {
-        [_target, "setVehicleAmmo", 1] call AIC_fnc_do;
+        [_target] call AIC_fnc_rearmVehicle;
         [_truck, "setAmmoCargo", ((getAmmoCargo _truck) - 0.25) max 0] call AIC_fnc_do;
     };
     // a crew that bailed out climbs back in
@@ -255,11 +334,20 @@ private _taken = [];
 
 // ------------------------------------------------------------ vehicles in need
 // (only looked for when a truck is free)
-private _freeTrucks = _records select {
-    (_x getOrDefault ["transportOnly", false]) isEqualTo true
-    && {(_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND"]}
-    && {([[_x get "group"] call _fnc_truck] call AIC_fnc_supplyRoles) isNotEqualTo []}
-};
+private _freeTrucks = [];
+private _truckVehs = [];
+{
+    if (
+        (_x getOrDefault ["transportOnly", false]) isEqualTo true
+        && {(_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND"]}
+    ) then {
+        private _tv = [_x get "group"] call _fnc_truck;
+        if (!isNull _tv && {([_tv] call AIC_fnc_supplyRoles) isNotEqualTo []}) then {
+            _freeTrucks pushBack _x;
+            _truckVehs pushBack _tv;
+        };
+    };
+} forEach _records;
 
 private _needy = [];
 if (_freeTrucks isNotEqualTo []) then {
@@ -267,17 +355,19 @@ if (_freeTrucks isNotEqualTo []) then {
     {
         {
             private _v = objectParent _x;
-            if (isNull _v) then {_v = assignedVehicle _x};
+            if (isNull _v) then {_v = assignedVehicle _x;};
             if (!isNull _v && {!(_v in _seen)}) then {
                 _seen pushBack _v;
                 if (
                     alive _v
+                    && {!(_v in _taken)}
                     && {!(_v isKindOf "StaticWeapon")}
                     && {_v isKindOf "LandVehicle" || {_v isKindOf "Helicopter" && {isTouchingGround _v}}}
                     && {!isPlayer (effectiveCommander _v)}
+                    && {(_truckVehs findIf {_v isNotEqualTo _x && {(_x distance2D _v) < AIC_SUPPLY_RADIUS}}) >= 0}
                 ) then {
                     private _needs = [_v] call _fnc_needs;
-                    if (_needs isNotEqualTo []) then {_needy pushBack [_v, _needs]};
+                    if (_needs isNotEqualTo []) then {_needy pushBack [_v, _needs];};
                 };
             };
         } forEach (units (_x get "group"));

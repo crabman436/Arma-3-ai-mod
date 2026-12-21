@@ -292,17 +292,15 @@ if (_curTask isEqualTo "TRANSPORTED") then {
             && {(_tRec getOrDefault ["transport", grpNull]) isNotEqualTo _group};
         [_group, _veh, !_busyOther, true] call AIC_fnc_dismountCarrier;
     };
-    _record set ["transport", grpNull];
-    _record set ["final", createHashMap];
-    _record set ["transportPhase", ""];
-    // off an airlift too (AIC_fnc_airliftCycle drops it from the lift)
-    _record deleteAt "airlift";
 };
 if (_curTask isEqualTo "TRANSPORT") then {
     [_record] call AIC_fnc_deleteHelipads;
     private _veh = _record getOrDefault ["transportVeh", objNull];
     if (_veh isEqualType objNull && {!isNull _veh} && {alive _veh} && {_veh isKindOf "Air"}) then { [_veh, "land", "NONE"] call AIC_fnc_do; };
-    _record set ["transport", grpNull];
+};
+if (_curTask in ["TRANSPORTED", "TRANSPORT"]) then {
+    // off an airlift too (AIC_fnc_airliftCycle drops it from the lift) and drop stale ride state
+    [_record] call AIC_fnc_clearRideFields;
 };
 
 // --- Already inside the objective ------------------------------------------------
@@ -408,6 +406,9 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
     };
 };
 if (_task isEqualTo "TRANSPORTED") exitWith {
+    _record set ["staged", false];
+    _record set ["overwatch", false];
+    _record set ["assaultRole", ""];
     ["%1: group %2 rides with %3 to %4 obj '%5'", [
         _cmd getOrDefault ["side", sideUnknown], groupId _group,
         groupId (_record getOrDefault ["transport", grpNull]), _pos apply {round _x}, _objective
@@ -608,20 +609,23 @@ private _ok = switch (_task) do {
         if (_curTask isNotEqualTo "RECON" || {_curObj isNotEqualTo _objective}) then {
             _record set ["reconStart", time];
             _record set ["reconLimit", AIC_RECON_TIMEOUT + AIC_RECON_TIME_PER_M * ((getPosATL (leader _group)) distance2D _pos)];
+            _record set ["reconPos", []];
         };
-        [_group, _pos, _radius, _type, _record] call AIC_fnc_orderRecon
+        private _reconOk = [_group, _pos, _radius, _type, _record] call AIC_fnc_orderRecon;
+        if (!_reconOk) then {
+            _record set ["reconPos", []];
+            _record set ["reconArrive", -1];
+        };
+        _reconOk
     };
-    case "IDLE": {
-        [_group] call AIC_fnc_clearWaypoints;
-        true
-    };
+    case "IDLE": { true };
     default {false};
 };
 if (isNil "_ok") then { _ok = false; };
 
 // a long move is a march: no automatic combat mode (the crawl), vehicles on
 // roads in column. AIC_fnc_monitorOrders ends it near the target or on contact
-if (_type in ["INF", "MOTOR", "MECH", "ARMOR"]) then {
+if (_type in ["INF", "MOTOR", "MECH", "ARMOR"] && {_task isNotEqualTo "IDLE"}) then {
     private _march = _ok && {_task in ["ATTACK", "REINFORCE", "DEFEND", "RETREAT", "RTB"]}
         && {((getPosATL (leader _group)) distance2D _pos) > AIC_MARCH_RANGE};
     [_group, _march] call AIC_fnc_setMarch;
@@ -629,15 +633,24 @@ if (_type in ["INF", "MOTOR", "MECH", "ARMOR"]) then {
 
 // Static/arty groups return false from movement orders but still hold the
 // task (they fight in place), so the record is updated regardless.
-_record set ["task", _task];
-_record set ["taskPos", if (_task == "IDLE") then {[]} else {_pos}];
-_record set ["taskTime", time];
-_record set ["objective", if (_task == "IDLE") then {""} else {_objective}];
+if (_task isEqualTo "IDLE") then {
+    // a VTOL aborting a rearm RTB owns a "pickupLz" pad; setIdle clears "airfield"
+    private _airfield = _record getOrDefault ["airfield", -1];
+    if (_airfield isEqualType 0 && { _airfield >= 0 }) then {
+        [_record] call AIC_fnc_deleteHelipads;
+    };
+    [_record, true] call AIC_fnc_setIdle;
+} else {
+    _record set ["task", _task];
+    _record set ["taskPos", _pos];
+    _record set ["taskTime", time];
+    _record set ["objective", _objective];
+    // a new order starts building occupation over (AIC_fnc_monitorGarrison)
+    _record set ["garrisonToken", -1];
+    _record set ["garrisonDone", false];
+};
 _record set ["lastPos", getPosATL (leader _group)];
 _record set ["lastMoveTime", time];
-// a new order starts building occupation over (AIC_fnc_monitorGarrison)
-_record set ["garrisonToken", -1];
-_record set ["garrisonDone", false];
 
 if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
     ["%1: group %2 (%3) -> %4 %5 obj '%6'%7", [

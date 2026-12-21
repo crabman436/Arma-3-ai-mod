@@ -9,9 +9,10 @@
           1. raises the crew's skill to setting "casSkill" where it is lower
              (once per unit, unit variable "AIC_skilled"; -1 leaves it),
           2. clears the group's waypoints (AIC_fnc_clearWaypoints),
-          3. reveals the commander's known enemies within 400 m of the
-             target to the air group with full knowledge, and has the crew
-             target the most valuable of them (doTarget),
+          3. reveals each nearby contact's "known" objects (within 400 m
+             of the target, AIC_fnc_gatherIntel) to the air group with full
+             knowledge, and has the crew target a known vehicle (else man)
+             from the highest-"power" such contact (doTarget),
           4. an attack run: a MOVE to the initial point AIC_CAS_IP_PLANE /
              AIC_CAS_IP_HELI short of the target on the side the aircraft
              comes from, via a detour around known hostile spots on the way
@@ -81,18 +82,20 @@ if (_skill isEqualType 0 && { _skill >= 0 }) then {
 
 private _vehList = [];
 {
-    private _v = objectParent _x;
-    if (!isNull _v && { alive _v } && { _v isKindOf "Air" }) then {
-        _vehList pushBackUnique _v;
+    if (alive _x) then {
+        private _v = objectParent _x;
+        if (!isNull _v && { alive _v } && { _v isKindOf "Air" }) then {
+            _vehList pushBackUnique _v;
+        };
     };
 } forEach (units _group);
-if (_vehList isEqualTo [] && { !isNull _veh } && { alive _veh }) then { _vehList pushBack _veh; };
+if (_vehList isEqualTo [] && { !isNull _veh } && { alive _veh } && { _veh isKindOf "Air" }) then { _vehList pushBack _veh; };
 
-// a helicopter back from a job still has its order to land: drop it, or the
-// pilot lands at the target instead of attacking it; landed with the engine
-// off: the crew does not start it for the sortie by itself
+// a helicopter or VTOL back from a job still has its order to land: drop it,
+// or the pilot lands at the target instead of attacking it; landed with the
+// engine off: the crew does not start it for the sortie by itself
 {
-    if (_x isKindOf "Helicopter") then { [_x, "land", "NONE"] call AIC_fnc_do; };
+    if ((_x isKindOf "Helicopter") || { getNumber (configOf _x >> "VTOL") > 0 }) then { [_x, "land", "NONE"] call AIC_fnc_do; };
     if (!isEngineOn _x) then { [_x, "engineOn", true] call AIC_fnc_do; };
 } forEach _vehList;
 

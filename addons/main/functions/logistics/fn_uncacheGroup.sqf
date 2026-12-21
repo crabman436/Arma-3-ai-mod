@@ -28,7 +28,7 @@
 
 params [["_cmd", createHashMap, [createHashMap]], ["_group", grpNull, [grpNull]]];
 
-if (!isServer || { isNull _group }) exitWith { 0 };
+if (!isServer || { isNull _group } || { !local _group }) exitWith { 0 };
 
 private _made = 0;
 isNil {
@@ -37,6 +37,10 @@ isNil {
     if (_cache isNotEqualTo []) then {
         _rec set ["cache", []];
         _rec set ["cacheTime", -1];
+        private _cachedRecs = _cmd getOrDefault ["cachedRecs", []];
+        if (_cachedRecs isEqualType createHashMap) then {
+            _cachedRecs deleteAt (hashValue _group);
+        };
         private _leader = leader _group;
         if (!isNull _leader) then { _leader allowDamage true; };
         {

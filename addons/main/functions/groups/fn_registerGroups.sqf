@@ -85,7 +85,8 @@ private _registered = [];
     private _record = _groupData getOrDefault [_key, createHashMap];
     if (_record isEqualType createHashMap && {(_record getOrDefault ["removed", false]) isEqualTo true}) then {continue};
 
-    if (count _record == 0 || {!((_record getOrDefault ["group", grpNull]) isEqualTo _grp)}) then {
+    private _isNew = count _record == 0 || {!((_record getOrDefault ["group", grpNull]) isEqualTo _grp)};
+    if (_isNew) then {
         _record = [_grp] call AIC_fnc_newGroupRecord;
         // re-check after potential scheduled suspension inside newGroupRecord
         private _cur = _groupData getOrDefault [_key, createHashMap];
@@ -101,8 +102,9 @@ private _registered = [];
     };
 
     // engine event handlers (EnemyDetected / UnitKilled / Empty / Hit /
-    // FiredNear ...), once per group
-    if !(_grp getVariable ["AIC_ehAttached", false]) then {
+    // FiredNear ...); re-enter for newly registered groups so objects gained
+    // while uncommanded get per-object handlers despite stale AIC_ehAttached
+    if (_isNew || {!(_grp getVariable ["AIC_ehAttached", false])}) then {
         [_commander, _grp] call AIC_fnc_attachGroupEHs;
     };
     // re-check after potential scheduled suspension inside attachGroupEHs
@@ -116,7 +118,7 @@ private _registered = [];
 
     // a headless client's group (also one put there by the mission): its
     // client forwards events and reports intel for it (AIC_fnc_hcLoop)
-    if (!local _grp && {(_grp getVariable ["AIC_hc", []]) isEqualTo []}) then {
+    if (!local _grp && {(_grp getVariable ["AIC_hc", []]) isNotEqualTo [_key, side _grp]}) then {
         _grp setVariable ["AIC_hc", [_key, side _grp], true];
     };
 
@@ -137,7 +139,9 @@ private _staleKeys = (keys _groupData) select {!(_x in _newData)};
     if (_oldRec isEqualType createHashMap) then {
         // invisible helipads of a transport ride or VTOL RTB landing: delete
         // unless this is a TRANSPORTED rider whose transport is still active
-        // (never delete pads shared with an active TRANSPORT or riders)
+        // (pads live on the transport record; a dropped TRANSPORT deletes them
+        // immediately so they are never leaked, and transportCycle aborts any
+        // remaining TRANSPORTED riders)
         private _oldTask = _oldRec getOrDefault ["task", ""];
         if (_oldTask isEqualTo "TRANSPORTED") then {
             private _tGrp = _oldRec getOrDefault ["transport", grpNull];

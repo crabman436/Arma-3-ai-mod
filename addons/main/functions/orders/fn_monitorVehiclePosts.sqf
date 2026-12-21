@@ -120,7 +120,7 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
         private _old = _rec getOrDefault ["garrisonWatchDir", -1];
         if (_old < 0 || {(abs ((_dir - _old + 540) % 360 - 180)) > 45}) then {
             _rec set ["garrisonWatchDir", _dir];
-            {[_x, "doWatch", _threatPos] call AIC_fnc_do} forEach _vehicles;
+            if (_vehicles isNotEqualTo []) then {[_vehicles, "doWatch", _threatPos] call AIC_fnc_do};
         };
     };
     true
@@ -144,7 +144,8 @@ private _moving = 0;
         // more, out of the formation (doStop) so the leader's hold does not pull it back
         _v setVariable ["AIC_vehPostRetry", true];
         if (_v isNotEqualTo _leaderVeh) then {
-            [(crew _v) select {alive _x && {(group _x) isEqualTo _group} && {!isPlayer _x}}, "doStop"] call AIC_fnc_do;
+            private _crewStop = (crew _v) select {alive _x && {(group _x) isEqualTo _group} && {!isPlayer _x}};
+            if (_crewStop isNotEqualTo []) then {[_crewStop, "doStop"] call AIC_fnc_do};
         };
         [_v, "doMove", _p] call AIC_fnc_do;
         _moving = _moving + 1;
@@ -199,9 +200,8 @@ if !("vehDismountTime" in _rec) then {
         };
     } forEach (units _group);
     if (_out isNotEqualTo []) then {
-        {[_x, "unassignVehicle"] call AIC_fnc_do} forEach _out;
-        [_out, "orderGetIn", false] call AIC_fnc_do;
-        {[_x, "doGetOut"] call AIC_fnc_do} forEach _out;
+        [_out, "batch", [["unassignVehicle"], ["orderGetIn", false]]] call AIC_fnc_do;
+        [_out, "doGetOut"] call AIC_fnc_do;
         ["garrison: group %1 dismounts %2 men at its post", [groupId _group, count _out]] call AIC_fnc_log;
     };
     _rec set ["vehDismountTime", time];
@@ -217,7 +217,7 @@ private _stillIn = (units _group) select {
 };
 if (_stillIn isNotEqualTo []) then {
     if (_sinceOut < AIC_VEHPOST_OUT_MAX) exitWith {
-        {[_x, "doGetOut"] call AIC_fnc_do} forEach _stillIn;
+        [_stillIn, "doGetOut"] call AIC_fnc_do;
     };
     {_x setVariable ["AIC_dismounted", nil]} forEach _stillIn;
 };

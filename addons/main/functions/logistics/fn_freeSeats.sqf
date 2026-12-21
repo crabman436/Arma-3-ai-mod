@@ -37,7 +37,7 @@ if (isNull _veh) exitWith { 0 };
 private _free = {
     _x params ["_unit", "_role", "_cargoIdx", "_path", ["_isFFV", false]];
     (isNull _unit || { alive _unit && { !isNull _cargo } && { (group _unit) isEqualTo _cargo } })
-    && { (_role == "cargo" && { _cargoIdx < 0 || { !(_veh lockedCargo _cargoIdx) } }) || { _isFFV isEqualTo true } }
+    && { (_role == "cargo" && { _cargoIdx < 0 || { !(_veh lockedCargo _cargoIdx) } }) || { _isFFV isEqualTo true && { _path isEqualTo [] || { !(_veh lockedTurret _path) } } } }
 } count (fullCrew [_veh, "", true]);
 
 // own members on foot that will climb back into this vehicle

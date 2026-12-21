@@ -36,7 +36,8 @@
 
 params [["_t", objNull, [objNull, grpNull, []]], ["_cmd", "", [""]], ["_a", 0], ["_hop", 0, [0]]];
 
-private _code = (AIC_ns getOrDefault ["cmds", createHashMap]) getOrDefault [_cmd, {}];
+private _cmds = if (isNil "AIC_ns") then { nil } else { AIC_ns get "cmds" };
+private _code = if (isNil "_cmds" || { !(typeName _cmds isEqualTo "HASHMAP") }) then { {} } else { _cmds getOrDefault [_cmd, {}] };
 if (_code isEqualTo {}) exitWith {
     ["AIC_fnc_do: '%1' is not in AIC_fnc_cmdTable", [_cmd]] call AIC_fnc_log;
 };
@@ -49,9 +50,16 @@ if (_t isEqualType []) exitWith {
     if (count _local == count _valid || { !isServer } || { _hop >= AIC_HC_HOPS }) exitWith {};
     private _by = createHashMap;
     {
-        if (!isNull _x && { !(local _x) }) then {
+        if !(local _x) then {
             private _o = owner _x;
-            if (_o > 0) then { _by set [_o, (_by getOrDefault [_o, []]) + [_x]]; };
+            if (_o > 0) then {
+                private _bucket = _by get _o;
+                if (isNil "_bucket") then {
+                    _by set [_o, [_x]];
+                } else {
+                    _bucket pushBack _x;
+                };
+            };
         };
     } forEach _valid;
     { [_y, _cmd, _a, _hop + 1] remoteExecCall ["AIC_fnc_execCmd", _x]; } forEach _by;

@@ -67,8 +67,8 @@ original evidence; current status lives in the tracker.
   objectives captured or lost, new major enemy forces, fire missions and CAS,
   delayed attack orders going out, reserves committed, failed or called-off
   assaults, waits for darkness, recon results and groups that broke ("An
-  infantry group broke and fell back"). An OFFENSIVE posture is announced as
-  "we take the initiative, garrisons hold". Only players on the commander's
+  infantry element broke contact and fell back to rally"). An OFFENSIVE posture is announced as
+  "we seize the initiative and maintain momentum, garrisons hold". Only players on the commander's
   side receive them, at most one situation report per 20 s, three items per
   message; the rest follow in the next ones ("(N more to follow)").
 - **Debug map**: optional markers show HQ, objectives (coloured by owner, with
@@ -165,12 +165,14 @@ All mod-wide state lives in one global HashMap, `AIC_ns`, created by
 
 Further keys are per-class and runtime caches that functions fill lazily
 (`"vehicleTypeClasses"`, `"turretPathsClasses"`, `"realWeaponClasses"`,
-`"turretWeaponsClasses"`, `"weaponArmamentClasses"`, `"armamentClasses"`,
-`"weaponAntiAirClasses"`, `"antiAirClasses"`, `"supplyRolesClasses"`,
-`"aaLauncherClasses"`, `"mgClasses"`, `"airfields"` / `"airfieldsRead"`,
-`"runways"`, `"staticClasses"`, `"cmds"`, `"hcIntel"`, `"hcStats"`,
-`"hcRejected"`, `"hcOwnersCache"`, `"hcKnownCache"`, `"rideCounter"`,
-`"ropeOriginCache"`, `"profile"`); `CONTRACT.md` lists their owners.
+`"weaponArmamentClasses"`, `"weaponAntiAirClasses"`, `"supplyRolesClasses"`,
+`"aaLauncherClasses"`, `"mgClasses"`, `"classifyTypeWeights"`,
+`"groupPowerWeights"`, `"artilleryMagScores"`, `"compatMagsClasses"`,
+`"turretDefMagsClasses"`, `"garrisonLayouts"`, `"patrolCover"`, `"airfields"` /
+`"airfieldsRead"`, `"runways"`, `"staticClasses"`, `"cmds"`, `"hcIntel"`,
+`"hcStats"`, `"hcRejected"`, `"hcOwnersCache"`, `"hcKnownCache"`,
+`"rideCounter"`, `"ropeOriginCache"`, `"profile"`, plus `"advisorQuestions"`
+inside `"jev"`); `CONTRACT.md` lists their owners.
 
 Read it with the accessor functions (`AIC_fnc_getCommander`, ...) or with
 `AIC_ns getOrDefault [key, default]`. Type `AIC_ns` in the debug console to
@@ -461,7 +463,7 @@ from the moment it was planned. The clocks of a running assault (reserve, escala
 when its first assault group comes within 300 m of the objective's edge, at
 the latest 15 minutes after it went in. A failed or called-off assault cancels
 the attack orders still waiting for that objective, and HQ says so ("Assault
-on X failed - the troops regroup", "... called off - the attackers are
+on X stalled - pulling back to rally and reorganize", "... called off - the attackers are
 shaken"); the place is then left alone for a while.
 
 Infantry then comes in at a walk, in line, on a broad front: each squad clears
@@ -1011,7 +1013,7 @@ the woods that can see the place, creeps the last stretch in stealth, unloads
 its infantry and watches with weapons tight. The job ends after 4 minutes on
 the spot, or as soon as it reports enemies it has seen there itself (the
 estimate of the defenders is updated); HQ reports "Recon of X: N contacts",
-"no contacts" or "the scouts were lost". A scout that has not reached its spot
+"no hostile contact" or "scouts lost (no comms)". A scout that has not reached its spot
 within 15 minutes plus about 1.2 s per metre of the way gives up without a
 report, and another may be sent; after two such failures the place counts as
 looked at for 7.5 minutes after each one, so the attack goes ahead unscouted
@@ -1020,8 +1022,8 @@ tried again at most once in that time. Scouts within 2 km are preferred, and a
 scout whose way would pass close by the place makes a detour around it; a
 scout that is shot at (not merely one that spots the enemy) falls back to its
 rally point - the contact is the report. A scout that is shot at or loses men ends its job with a report the next
-cycle, and one wiped out on the job counts as a look at the place ("the
-scouts were lost"), so no second scout walks into the same fire at once. A recon is sent even to a place the general cannot attack yet, or
+cycle, and one wiped out on the job counts as a look at the place ("scouts lost
+(no comms)"), so no second scout walks into the same fire at once. A recon is sent even to a place the general cannot attack yet, or
 while the staff holds new attacks: scouting is how a wrong guess about its
 defenders is corrected. The attack is planned on
 the next cycle after that. At most two new scouts go out per cycle; with no
@@ -1181,7 +1183,8 @@ general simply plays as before.
 ### What the general asks
 
 The situation summary (`AIC_fnc_jevState`, about 1.5k tokens) holds: side,
-stance and aggression; own and known enemy power and their ratio; groups by
+stance, scripted baseline stance and aggression; own and known enemy power,
+their ratio and enemy trend; artillery and CAS readiness; groups by
 type with average strength; losses in the last 10 minutes (units, vehicles,
 groups); the eight best-scored objectives (owner, priority, distance and
 bearing from HQ, our power inside and on the way, enemy power nearby); the
@@ -1206,7 +1209,7 @@ The questions, with the rubric each answer is judged by:
 | `commit_reserve` | yes/no | Should the current assault commit its reserve now (the reserve groups held back at its assembly area)? |
 | `main_effort` | choice | Which objective should be the main effort? (over the five best-scored objectives; only asked with at least two candidates) |
 | `risk` | score 0..3 | How risky is the current plan for this force? (Safe, Acceptable, Risky, Reckless) |
-| `prep_fires` | yes/no | Should artillery prepare the main objective before the assault goes in? |
+| `prep_fires` | yes/no | Should artillery deliver HE preparatory fires on the main objective before the assault steps off? (checks `arty_ready`) |
 | `intel_stale` | yes/no | Is the picture of the enemy too stale or thin to commit forces on? (weighing the scouts already out and how recently each objective was scouted) |
 
 ### How the answers change its behaviour
@@ -1242,8 +1245,8 @@ fully) and only answers with confidence of at least `jevMinConfidence` count
   when no fresh contact is known there), with the usual cooldown and
   danger-close checks.
 - **Reports**: when advice changes a decision the HQ message says so:
-  "Attack on Agia Marina postponed - intel too old", "Assault on X called off
-  - the staff judges it failing", "Reserve committed on X on the staff's
+  "Attack on Agia Marina postponed - intel too old", "Assault on X aborted -
+  staff assesses untenable, disengaging", "Reserve committed on X on the staff's
   advice".
 
 ### Installing the extension and the key
@@ -1300,7 +1303,7 @@ private _state = createHashMapFromArray [["road", "narrow valley road, forest bo
 private _id = ["myTag", _state, _q] call AIC_fnc_jevAsk;   // request id, or -1 if Jev is unavailable
 
 // later (next frame or later):
-private _a = ["myTag"] call AIC_fnc_jevAnswers;             // {} until answered (or older than 120 s)
+private _a = ["myTag"] call AIC_fnc_jevAnswers;             // empty HashMap (createHashMap) until answered (or older than 120 s)
 if (count _a > 0) then {
     private _p = (_a get "ambush") get "value";              // probability 0..1
     diag_log format ["ambush site: %1 (confidence %2)", _p, (_a get "ambush") get "confidence"];
@@ -1312,7 +1315,7 @@ array of strings or a HashMap as the state and a HashMap of question id →
 question in the API shape (`noul`, `choice` with `criteria` key → description,
 `score` with `criteria` as a list of levels). `AIC_fnc_jevAnswers [tag,
 maxAge(optional, 120)]` returns a HashMap question id → `{"type", "value",
-"confidence", "probs"}` plus `"_time"` and `"_latency"`, or an empty HashMap.
+"confidence", "probs"}` plus `"_time"`, `"_latency"`, and `"_assault"`, or an empty HashMap.
 A commander's current advice is in its HashMap under `"advice"`.
 
 ### Cost and privacy
@@ -1503,6 +1506,6 @@ it a SAD waypoint followed by a LOITER waypoint near HQ.
 Reports go out through `AIC_fnc_sideMessage`, which sends
 `[[side, "HQ"], text] remoteExec ["sideChat", side]`, so
 only players on that side see them. Debug markers are created on the server with
-`createMarker`, reused in place across cycles (`aic_dbg_<side>_<n>` with local
-setters and one final global setter), and excess markers are deleted when the
-count shrinks.
+`createMarker` under stable keys (`aic_dbg_<side>_<key>`), diffed against
+cached state so local setters and the final global `setMarkerColor` commit run
+only when new or changed, and stale markers are deleted when no longer drawn.

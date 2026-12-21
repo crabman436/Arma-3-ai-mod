@@ -49,7 +49,7 @@ switch (true) do {
     case (_default isEqualType true): {
         if (_value isEqualType true) exitWith { _value };
         if (_value isEqualType 0) exitWith { _value > 0 };
-        if (_value isEqualType "") exitWith { (toLowerANSI _value) in ["true", "1"] };
+        if (_value isEqualType "") exitWith { (toLowerANSI (trim _value)) in ["true", "1"] };
         _default
     };
     case (_default isEqualType ""): {

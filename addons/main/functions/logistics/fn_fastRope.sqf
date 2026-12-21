@@ -17,11 +17,12 @@
         the ground straight below no more than AIC_ROPE_MAX m down, no roof, no
         water). The men go down them in turn, AIC_ROPE_GAP s apart on one
         rope, at AIC_ROPE_SPEED m/s: each leaves the helicopter (no get-in
-        again), is held at the rope (attachTo, lowered every 0.05 s, rope
+        again), is held at the rope (attachTo, lowered every 0.1 s, rope
         pose) and set on his feet at the bottom. Damage stays on: a man shot
         on the rope falls. The helicopter destroyed: everybody on a rope falls.
-        The ropes go once the last man is down. Nobody waits longer than
-        AIC_ROPE_RUN_MAX s.
+        The ropes go once the last man is down, and each unique group from
+        the list with no alive units left in the helicopter gets leaveVehicle
+        (via AIC_fnc_do). Nobody waits longer than AIC_ROPE_RUN_MAX s.
 
         Record keys (the cargo record, if given): "ropeBusy" true while it
         runs (AIC_fnc_transportCycle waits for it), "ropeTime" start,
@@ -69,7 +70,11 @@ _rec set ["ropeAce", false];
         [[_u], "allowGetIn", false] call AIC_fnc_do;
         [[_u], "orderGetIn", false] call AIC_fnc_do;
     };
-    private _grp = group (_units select 0);
+    private _groups = [];
+    {
+        private _g = group _x;
+        if (!isNull _g) then { _groups pushBackUnique _g; };
+    } forEach _units;
     // [model point, height, surface z, open ground] (asked before anybody is on a rope)
     private _heights = [_veh] call AIC_fnc_ropeHeights;
 
@@ -125,52 +130,115 @@ _rec set ["ropeAce", false];
             if (isClass (configFile >> "CfgMovesMaleSdr" >> "States" >> _x)) exitWith { _anim = _x; };
         } forEach ["ACE_FastRoping", "LadderRifleStatic", "LadderCivilStatic"];
 
+        private _animRecip = createHashMap;
+        private _fnc_anim = {
+            params ["_u", "_move"];
+            if (_anim isEqualTo "") exitWith {};
+            private _key = hashValue _u;
+            if (_move isNotEqualTo "") then {
+                private _near = allPlayers select { (_x distance2D _veh) < 500 };
+                private _ownerId = if (!local _u) then { owner _u } else { 0 };
+                if (_near isNotEqualTo [] || { _ownerId > 0 }) then {
+                    _animRecip set [_key, [_near, _ownerId]];
+                    if (_near isNotEqualTo []) then { [_u, _move] remoteExec ["switchMove", _near]; };
+                    if (_ownerId > 0 && { (_near findIf { (owner _x) isEqualTo _ownerId }) < 0 }) then {
+                        [_u, _move] remoteExec ["switchMove", _ownerId];
+                    };
+                };
+            } else {
+                private _saved = _animRecip get _key;
+                _animRecip deleteAt _key;
+                if (!isNil "_saved") then {
+                    _saved params ["_near", "_ownerId"];
+                    private _aliveNear = _near select { !isNull _x };
+                    if (_aliveNear isNotEqualTo []) then { [_u, ""] remoteExec ["switchMove", _aliveNear]; };
+                    if (_ownerId > 0 && { (_aliveNear findIf { (owner _x) isEqualTo _ownerId }) < 0 }) then {
+                        [_u, ""] remoteExec ["switchMove", _ownerId];
+                    };
+                };
+            };
+        };
+
         private _ropes = _use apply { ropeCreate [_veh, _x select 0, (((_x select 1) + 1) min AIC_ROPE_MAX) max 2] };
         sleep 1.5;
         // men round the ropes in turn
         private _queues = _use apply { [] };
         { (_queues select (_forEachIndex mod (count _use))) pushBack _x; } forEach _left;
         private _next = _use apply { time };
+        // per-rope remote moveOut wait state: [] or [unit, deadline]
+        private _pendingExit = _use apply { [] };
         // [unit, rope index, start time (-1: not measured yet), feet z at start,
         //  attach point to feet, attached at]
         private _active = [];
+        private _fnc_attach = {
+            params ["_u", "_i"];
+            _u setVariable ["AIC_ropeTry", nil];
+            private _o = (_use select _i) select 0;
+            _u attachTo [_veh, _o vectorAdd [0, 0, -0.9]];
+            [_u, _anim] call _fnc_anim;
+            _active pushBack [_u, _i, -1, 0, 0, time];
+            _next set [_i, time + AIC_ROPE_GAP];
+        };
+        private _fnc_retry = {
+            params ["_u", "_i", "_q"];
+            private _n = (_u getVariable ["AIC_ropeTry", 0]) + 1;
+            if (_n < 10) then {
+                _u setVariable ["AIC_ropeTry", _n];
+                _q pushBack _u;
+                _next set [_i, time + 0.3];
+            } else {
+                _u setVariable ["AIC_ropeTry", nil];
+            };
+        };
         private _t0 = time;
         waitUntil {
-            sleep 0.05;
+            sleep 0.1;
             // the helicopter gone: everybody on a rope falls
             if (!alive _veh) exitWith {
                 {
                     private _u = _x select 0;
                     detach _u;
-                    if (_anim isNotEqualTo "" && { alive _u }) then { [_u, ""] remoteExec ["switchMove", 0]; };
+                    if (alive _u) then { [_u, ""] call _fnc_anim; };
                 } forEach _active;
                 _active = [];
                 true
             };
-            // a new man on each free rope
+            // a new man on each free rope (non-blocking moveOut wait for remote units)
             {
                 private _i = _forEachIndex;
                 private _q = _x;
-                if (_q isEqualTo [] || { time < (_next select _i) }) then { continue };
+                private _pend = _pendingExit select _i;
+                if (_pend isNotEqualTo []) then {
+                    _pend params ["_pu", "_deadline"];
+                    if (!alive _pu) then {
+                        _pendingExit set [_i, []];
+                    } else {
+                        if (isNull objectParent _pu) then {
+                            _pendingExit set [_i, []];
+                            [_pu, _i] call _fnc_attach;
+                        } else {
+                            if (time > _deadline) then {
+                                _pendingExit set [_i, []];
+                                [_pu, _i, _q] call _fnc_retry;
+                            };
+                        };
+                    };
+                };
+                if ((_pendingExit select _i) isNotEqualTo [] || { _q isEqualTo [] } || { time < (_next select _i) }) then { continue };
                 private _u = _q deleteAt 0;
                 if (!alive _u || { (objectParent _u) isNotEqualTo _veh }) then { continue };
                 [_u] call _fnc_leave;
                 [_u, "moveOut"] call AIC_fnc_do;
-                // (a man on a headless client gets out a moment later)
-                if (!local _u) then { private _w = time + 1.5; waitUntil { sleep 0.05; isNull objectParent _u || { time > _w } }; };
-                // still aboard: his turn again in a moment (a few tries)
-                if (!isNull objectParent _u) then {
-                    private _n = (_u getVariable ["AIC_ropeTry", 0]) + 1;
-                    _u setVariable ["AIC_ropeTry", _n];
-                    if (_n < 10) then { _q pushBack _u; _next set [_i, time + 0.3]; };
-                    continue
+                if (local _u) then {
+                    if (!isNull objectParent _u) then {
+                        [_u, _i, _q] call _fnc_retry;
+                    } else {
+                        [_u, _i] call _fnc_attach;
+                    };
+                } else {
+                    // (a man on a headless client gets out a moment later; poll next ticks)
+                    _pendingExit set [_i, [_u, time + 1.5]];
                 };
-                _u setVariable ["AIC_ropeTry", nil];
-                private _o = (_use select _i) select 0;
-                _u attachTo [_veh, _o vectorAdd [0, 0, -0.9]];
-                if (_anim isNotEqualTo "") then { [_u, _anim] remoteExec ["switchMove", 0]; };
-                _active pushBack [_u, _i, -1, 0, 0, time];
-                _next set [_i, time + AIC_ROPE_GAP];
             } forEach _queues;
 
             // everybody on a rope a little lower; at the bottom on his feet
@@ -178,6 +246,7 @@ _rec set ["ropeAce", false];
                 _x params ["_u", "_i", "_s", "_top", "_k", "_at"];
                 if (!alive _u) then {
                     detach _u;
+                    _animRecip deleteAt (hashValue _u);
                     _active set [_forEachIndex, []];
                     continue;
                 };
@@ -198,7 +267,7 @@ _rec set ["ropeAce", false];
                     detach _u;
                     _u setPosASL [_a select 0, _a select 1, _gz];
                     [_u, "setVelocity", [0, 0, 0]] call AIC_fnc_do;
-                    if (_anim isNotEqualTo "") then { [_u, ""] remoteExec ["switchMove", 0]; };
+                    [_u, ""] call _fnc_anim;
                     _active set [_forEachIndex, []];
                 } else {
                     // (the helicopter hovers level: down in model space is down)
@@ -207,14 +276,14 @@ _rec set ["ropeAce", false];
             } forEach _active;
             _active = _active select { _x isNotEqualTo [] };
 
-            ((_queues findIf { _x isNotEqualTo [] }) < 0 && { _active isEqualTo [] })
+            ((_queues findIf { _x isNotEqualTo [] }) < 0 && { (_pendingExit findIf { _x isNotEqualTo [] }) < 0 } && { _active isEqualTo [] })
             || { (time - _t0) > AIC_ROPE_RUN_MAX }
         };
         // (timed out: anybody still on a rope is let go)
         {
             private _u = _x select 0;
             detach _u;
-            if (_anim isNotEqualTo "" && { alive _u }) then { [_u, ""] remoteExec ["switchMove", 0]; };
+            if (alive _u) then { [_u, ""] call _fnc_anim; };
         } forEach _active;
         sleep 1.5;
         { if (!isNull _x) then { ropeDestroy _x; }; } forEach _ropes;
@@ -224,7 +293,12 @@ _rec set ["ropeAce", false];
     // the squad no longer bound to the helicopter (not before: unassigned
     // men still in the cabin would try to get out on their own)
     private _still = _units select { alive _x && { (objectParent _x) isEqualTo _veh } };
-    if (!isNull _grp && { _still isEqualTo [] }) then { [_grp, "leaveVehicle", _veh] call AIC_fnc_do; };
+    {
+        private _g = _x;
+        if (!isNull _g && { ((units _g) findIf { alive _x && { (objectParent _x) isEqualTo _veh } }) < 0 }) then {
+            [_g, "leaveVehicle", _veh] call AIC_fnc_do;
+        };
+    } forEach _groups;
     _rec set ["ropeLeft", _still];
     _rec set ["ropeBusy", false];
     _rec set ["ropeDone", true];

@@ -45,22 +45,23 @@ private _rings = [0, 15, 30, 45, 60, 80, 100, 125, 150, 180] select { _x <= _rad
         private _p = _pos getPos [_r, _i * 360 / _steps];
         _p = [_p select 0, _p select 1, 0];
         if (surfaceIsWater _p) then { continue };
+        // fairly level ground to stand on (cheap check before raycasts)
+        if ((surfaceNormal _p) select 2 < 0.9) then { continue };
         // the drop itself (and a man's width around it)
         if !([_p, AIC_ROPE_MAX] call _fnc_clear) then { continue };
         if !([_p getPos [1.5, 0], AIC_ROPE_MAX] call _fnc_clear) then { continue };
         if !([_p getPos [1.5, 180], AIC_ROPE_MAX] call _fnc_clear) then { continue };
         // where the rotor turns: nothing higher than AIC_ROPE_CLEAR
+        // (cardinal angles first so common hits exit before diagonal rays)
         private _rotorOk = true;
-        for "_a" from 0 to 315 step 45 do {
-            if !([_p getPos [AIC_ROPE_ROTOR, _a], AIC_ROPE_MAX + 20] call {
-                params ["_q", "_h"];
-                private _g = AGLToASL [_q select 0, _q select 1, 0];
-                (lineIntersectsSurfaces [_g vectorAdd [0, 0, _h], _g vectorAdd [0, 0, AIC_ROPE_CLEAR], objNull, objNull, true, 1, "GEOM", "FIRE"]) isEqualTo []
-            }) exitWith { _rotorOk = false; };
-        };
+        {
+            private _q = _p getPos [AIC_ROPE_ROTOR, _x];
+            private _g = AGLToASL [_q select 0, _q select 1, 0];
+            if ((lineIntersectsSurfaces [_g vectorAdd [0, 0, AIC_ROPE_MAX + 20], _g vectorAdd [0, 0, AIC_ROPE_CLEAR], objNull, objNull, true, 1, "GEOM", "FIRE"]) isNotEqualTo []) exitWith {
+                _rotorOk = false;
+            };
+        } forEach [0, 90, 180, 270, 45, 135, 225, 315];
         if (!_rotorOk) then { continue };
-        // fairly level ground to stand on
-        if ((surfaceNormal _p) select 2 < 0.9) then { continue };
         _found = _p;
     };
     if (_found isNotEqualTo []) exitWith {};

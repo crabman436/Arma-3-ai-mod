@@ -39,7 +39,7 @@ if (!isNil "BIS_fnc_sunriseSunsetTime") then {
 // night now (sunOrMoon above), so no night is coming soon
 if (_sunrise < 0 || {_sunset < 0} || {_sunset <= _sunrise}) exitWith {1e6};
 
-private _now = daytime;
+private _now = dayTime;
 if (_now < _sunrise || {_now >= _sunset}) exitWith {0};
 
 ((_sunset - _now) * 3600) / (timeMultiplier max 0.1)

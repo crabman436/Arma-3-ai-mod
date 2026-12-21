@@ -91,8 +91,6 @@ if (!(_type in ["NAVAL", "HELI", "PLANE"]) && {surfaceIsWater _dest}) then {
 
 [_group] call AIC_fnc_clearWaypoints;
 
-[_group, "setBehaviour", "CARELESS"] call AIC_fnc_do;
-[_group, "setCombatMode", "GREEN"] call AIC_fnc_do;
 [_group, "setSpeedMode", "FULL"] call AIC_fnc_do;
 
 // --- threat-avoiding first leg: straight away from the threat, then to the rally point
@@ -114,6 +112,10 @@ if (count _fromPos >= 2 && {_type in ["INF", "MOTOR", "MECH", "ARMOR"]}) then {
         _first setWaypointFormation (if (_isGroundVeh) then {"COLUMN"} else {"FILE"});
         _first setWaypointCompletionRadius (if (_type == "INF") then {30} else {60});
     };
+};
+if (_first isEqualTo []) then {
+    [_group, "setBehaviour", "CARELESS"] call AIC_fnc_do;
+    [_group, "setCombatMode", "GREEN"] call AIC_fnc_do;
 };
 
 private _wp = _group addWaypoint [_dest, 0];

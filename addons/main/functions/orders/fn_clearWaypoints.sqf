@@ -3,11 +3,14 @@
  * Description:
  *   Removes every waypoint of a group, increments the group variable
  *   "AIC_orderToken" (which invalidates the garrison state of the group
- *   record, see AIC_fnc_monitorGarrison), clears the units' garrison state
- *   ("AIC_garrisonPos", "AIC_buildingPos", "AIC_garrisonStance"), gets
- *   garrison gunners off their static weapons ("AIC_gunnerOf") and makes all
- *   units rejoin formation (doFollow), undoing doStop / doMove / doWatch
- *   from garrisons.
+ *   record, see AIC_fnc_monitorGarrison), clears the group's order/watcher
+ *   variables ("AIC_airLoiterWp", "AIC_suppress", "AIC_vehWatch"), clears
+ *   the units' garrison and vehicle-post state ("AIC_garrisonPos",
+ *   "AIC_buildingPos", "AIC_garrisonStance", "AIC_garrisonRetry",
+ *   "AIC_garrisonSpot", "AIC_sentry", "AIC_dismounted", "AIC_driveOff"),
+ *   releases posted vehicles (AIC_fnc_releaseVehicle), gets garrison gunners
+ *   off their static weapons ("AIC_gunnerOf") and makes all units rejoin
+ *   formation (doFollow), undoing doStop / doMove / doWatch from garrisons.
  *   With no waypoints left the group holds where it is. Order functions
  *   add their own waypoints afterwards and select the first one they
  *   created via setCurrentWaypoint (waypoint 0 may survive deletion).
@@ -44,15 +47,21 @@ for "_i" from ((count waypoints _group) - 1) to 0 step -1 do {
 [_group, true] call AIC_fnc_garrisonPath;
 private _leader = leader _group;
 private _hasLeader = !isNull _leader && {alive _leader};
+private _units = units _group;
 // the vehicles with posts (AIC_fnc_garrisonVehicles): the crewed ones and
 // the dismounted men's, noted before the men's variables are cleared
 private _posted = [];
+private _unassignGunners = [];
+private _getOutGunners = [];
+private _remountByVeh = createHashMap;
+private _followResetUnits = [];
+private _resetOnlyUnits = [];
 {
     private _v = objectParent _x;
-    if (isNull _v) then {_v = _x getVariable ["AIC_dismounted", objNull]};
-    if (!isNull _v && {(_v getVariable ["AIC_vehPost", []]) isNotEqualTo []}) then {_posted pushBackUnique _v};
-} forEach (units _group);
-{
+    private _dm = _x getVariable ["AIC_dismounted", objNull];
+    private _pv = if (isNull _v) then {_dm} else {_v};
+    if (!isNull _pv && {(_pv getVariable ["AIC_vehPost", []]) isNotEqualTo []}) then {_posted pushBackUnique _pv};
+
     _x setVariable ["AIC_garrisonPos", nil];
     _x setVariable ["AIC_buildingPos", nil];
     _x setVariable ["AIC_garrisonStance", nil];
@@ -64,38 +73,65 @@ private _posted = [];
         _x setVariable ["AIC_gunnerOf", nil];
         _gun setVariable ["AIC_gunner", nil];
         if (alive _x) then {
-            [_x, "unassignVehicle"] call AIC_fnc_do;
-            [[_x], "orderGetIn", false] call AIC_fnc_do;
-            if ((objectParent _x) isEqualTo _gun) then {[_x, "doGetOut"] call AIC_fnc_do};
+            _unassignGunners pushBack _x;
+            if ((objectParent _x) isEqualTo _gun) then {_getOutGunners pushBack _x};
         };
     };
     // a man let out at a vehicle post (AIC_fnc_monitorVehiclePosts) gets
     // back in (and no doFollow on top, which could override the get-in)
-    private _dm = _x getVariable ["AIC_dismounted", objNull];
     private _remount = false;
     if (!isNull _dm) then {
         _x setVariable ["AIC_dismounted", nil];
         if (alive _x && {alive _dm} && {canMove _dm} && {(fuel _dm) >= 0.02} && {isNull objectParent _x}) then {
-            [_x, "assignAsCargo", _dm] call AIC_fnc_do;
-            [[_x], "orderGetIn", true] call AIC_fnc_do;
+            private _vKey = hashValue _dm;
+            private _entry = _remountByVeh get _vKey;
+            if (isNil "_entry") then {
+                _remountByVeh set [_vKey, [_dm, [_x]]];
+            } else {
+                (_entry select 1) pushBack _x;
+            };
             _remount = true;
         };
     };
     if (alive _x) then {
-        if (!_remount && {_hasLeader}) then {[_x, "doFollow", _leader] call AIC_fnc_do};
-        [_x, "doWatch", objNull] call AIC_fnc_do;
-        [_x, "setUnitPos", "AUTO"] call AIC_fnc_do;
+        if (!_remount && {_hasLeader}) then {
+            _followResetUnits pushBack _x;
+        } else {
+            _resetOnlyUnits pushBack _x;
+        };
     };
-} forEach (units _group);
+} forEach _units;
+
+if (_unassignGunners isNotEqualTo []) then {
+    [_unassignGunners, "batch", [["unassignVehicle"], ["orderGetIn", false]]] call AIC_fnc_do;
+};
+if (_getOutGunners isNotEqualTo []) then {
+    [_getOutGunners, "doGetOut"] call AIC_fnc_do;
+};
+{
+    _y params ["_dmVeh", "_rUnits"];
+    [_rUnits, "batch", [["assignAsCargo", _dmVeh], ["orderGetIn", true]]] call AIC_fnc_do;
+} forEach _remountByVeh;
+if (_followResetUnits isNotEqualTo []) then {
+    [_followResetUnits, "batch", [["doFollow", _leader], ["doWatch", objNull], ["setUnitPos", "AUTO"]]] call AIC_fnc_do;
+};
+if (_resetOnlyUnits isNotEqualTo []) then {
+    [_resetOnlyUnits, "batch", [["doWatch", objNull], ["setUnitPos", "AUTO"]]] call AIC_fnc_do;
+};
+
 // the vehicles' posts are over with the order, their watcher with them
 _group setVariable ["AIC_vehWatch", nil];
 { [_x, _group, true] call AIC_fnc_releaseVehicle; } forEach _posted;
 // a driver held on a post whose vehicle is gone drives again all the same
+private _driveOff = [];
 {
     if (_x getVariable ["AIC_driveOff", false]) then {
         _x setVariable ["AIC_driveOff", nil];
-        [_x, "enableAI", "MOVE"] call AIC_fnc_do;
+        _driveOff pushBack _x;
     };
-} forEach (units _group);
+} forEach _units;
+if (_driveOff isNotEqualTo []) then {
+    [_driveOff, "batch", [["enableAI", "MOVE"]]] call AIC_fnc_do;
+};
 
 _token

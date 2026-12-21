@@ -158,7 +158,13 @@ private _objById = createHashMap; // id -> objective record (only the garrisoned
             if !(_radius isEqualType 0) then { _radius = 300; };
             // a patrol counts where it patrols, not where it is on its round
             private _taskPos = _rec getOrDefault ["taskPos", []];
-            private _where = if (_task isEqualTo "PATROL" && { _taskPos isEqualType [] } && { count _taskPos >= 2 }) then {
+            private _where = if (
+                _task isEqualTo "PATROL"
+                && { _taskPos isEqualType [] }
+                && { count _taskPos >= 2 }
+                && { (_taskPos select 0) isEqualType 0 }
+                && { (_taskPos select 1) isEqualType 0 }
+            ) then {
                 _taskPos
             } else {
                 private _ldr = leader _grp;

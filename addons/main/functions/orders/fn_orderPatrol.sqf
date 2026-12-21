@@ -94,13 +94,42 @@ private _points = [];
 private _wanted = 5 + floor random 2;
 private _start = _center getDir _leader;
 private _turn = selectRandom [1, -1];
+private _coverCache = createHashMap;
+if (_type == "INF") then {
+    if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
+    private _rawCache = AIC_ns get "patrolCover";
+    if (isNil "_rawCache" || { !(_rawCache isEqualType createHashMap) }) then {
+        _coverCache = createHashMap;
+        AIC_ns set ["patrolCover", _coverCache];
+    } else {
+        _coverCache = _rawCache;
+    };
+};
 for "_i" from 0 to (_wanted - 1) do {
     private _p = _center getPos [_radius * (0.85 + random 0.3), _start + _turn * _i * 360 / _wanted];
     _p = [_p select 0, _p select 1, 0];
     if (_isGroundVeh) then { _p = [_p, 150] call AIC_fnc_roadPos; };
     if (_type == "INF") then {
-        private _cover = [_p, 60, "forest + trees + 0.5*houses - meadow - 10*sea", 0] call AIC_fnc_bestPlace;
-        if (_cover isNotEqualTo [] && {!surfaceIsWater _cover}) then { _p = _cover; };
+        private _cKey = format ["%1_%2", floor ((_p select 0) / 100), floor ((_p select 1) / 100)];
+        if (_cKey in _coverCache) then {
+            private _cover = _coverCache get _cKey;
+            if (_cover isNotEqualTo [] && {(_cover distance2D _p) <= 80} && {!surfaceIsWater _cover}) then { _p = +_cover; };
+        } else {
+            if ((_i mod 2) == 0) then {
+                private _cover = [_p, 60, "forest + trees + 0.5*houses - meadow - 10*sea", 0] call AIC_fnc_bestPlace;
+                if (_cover isNotEqualTo [] && {!surfaceIsWater _cover}) then {
+                    _coverCache set [_cKey, _cover];
+                    _p = _cover;
+                };
+            } else {
+                private _near = nearestTerrainObjects [_p, ["TREE", "SMALL TREE", "HOUSE", "BUILDING"], 50, true, true];
+                if (_near isNotEqualTo []) then {
+                    private _op = getPosATL (_near select 0);
+                    private _q = _op getPos [3, _op getDir _center];
+                    if (!surfaceIsWater _q) then { _p = [_q select 0, _q select 1, 0]; };
+                };
+            };
+        };
     };
     private _wet = surfaceIsWater _p;
     private _ok = switch (true) do {

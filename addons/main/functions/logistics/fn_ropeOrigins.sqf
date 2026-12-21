@@ -95,7 +95,7 @@ private _blocked = [];
     private _p = +_x;
     private _out = [1, -1] select ((_p select 0) < 0);
     // (a point on the centre line, a ramp, moves back instead)
-    private _axis = [0, 1] select (abs (_p select 0) < 0.3);
+    private _axis = parseNumber (abs (_p select 0) < 0.3);
     for "_i" from 0 to 6 do {
         private _q = +_p;
         if (_axis == 0) then { _q set [0, (_p select 0) + _out * 0.25 * _i]; } else { _q set [1, (_p select 1) - 0.25 * _i]; };

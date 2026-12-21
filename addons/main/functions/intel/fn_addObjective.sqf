@@ -86,7 +86,10 @@ private _index = _cmd getOrDefault ["objectiveIndex", createHashMap];
 if (!(_index isEqualType createHashMap) || { (count _index) != (count _objectives) }) then {
     _index = createHashMap;
     {
-        if (_x isEqualType createHashMap) then { _index set [_x getOrDefault ["id", ""], _x]; };
+        if (_x isEqualType createHashMap) then {
+            private _oid = _x getOrDefault ["id", ""];
+            if (_oid isEqualType "" && { _oid isNotEqualTo "" }) then { _index set [_oid, _x]; };
+        };
     } forEach _objectives;
 };
 _cmd set ["objectiveIndex", _index];

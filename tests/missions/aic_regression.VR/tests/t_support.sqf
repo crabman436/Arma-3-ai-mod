@@ -36,7 +36,7 @@ for "_i" from 0 to 1 do { _atk pushBack ([west, ([0, -1400] call AIC_T_at) vecto
             params ["_unit", "_killer", "_instigator"];
             private _src = [_instigator, _killer] select (isNull _instigator);
             private _shooter = if (isNull _src || { _src isKindOf "CAManBase" }) then { _src } else { effectiveCommander _src };
-            if (!isNull _shooter) then {
+            if (!isNull _shooter && { !(_shooter isEqualTo _unit) }) then {
                 _unit setVariable ["AIC_T_killer", _shooter];
             };
         }];
@@ -84,7 +84,7 @@ waitUntil {
     if (!_suppressSeen && { (_apcG getVariable ["AIC_suppress", []]) isNotEqualTo [] }) then { _suppressSeen = true; };
     private _smoked = (_c getOrDefault ["lastSmokeTime", -1]) >= _tGo - 5;
     private _lit = !_night || { (_c getOrDefault ["lastIllumTime", -1]) >= _tGo - 5 };
-    (_smoked && { _lit } && { _suppressSeen } && { AIC_T_sbfShots > _shotsBefore }) || { time - _tGo > 180 } || { (_obj getOrDefault ["owner", sideUnknown]) isEqualTo west }
+    (_smoked && { _lit } && { _suppressSeen } && { (AIC_T_sbfShots - _shotsBefore) >= 10 }) || { time - _tGo > 180 } || { (_obj getOrDefault ["owner", sideUnknown]) isEqualTo west }
 };
 private _smokeAt = _c getOrDefault ["lastSmokeTime", -1];
 [_id, _smokeAsked || { _smokeAt >= _tGo - 5 }, format ["the assault asks for a smoke screen (asked %1, laid at +%2 s)", _smokeAsked, round (_smokeAt - _tGo)]] call AIC_T_check;

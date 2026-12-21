@@ -108,36 +108,88 @@ if (_observers isNotEqualTo []) then {
         private _isRecon = _ownKey in _reconJobs;
         private _reconKeys = 0;
         private _reconStart = -1;
+        private _reconObjPos = [];
+        private _reconObjRange = 0;
         if (_isRecon) then {
             private _job = _reconJobs get _ownKey;
+            private _reconObj = _job select 0;
             _reconKeys = _job select 1;
             _reconStart = _job select 2;
+            private _rPos = _reconObj getOrDefault ["pos", []];
+            if (_rPos isEqualType [] && { count _rPos >= 2 } && { (_rPos select 0) isEqualType 0 } && { (_rPos select 1) isEqualType 0 }) then {
+                _reconObjPos = _rPos;
+                private _rRad = _reconObj getOrDefault ["radius", 300];
+                if !(_rRad isEqualType 0) then { _rRad = 300; };
+                _reconObjRange = _rRad + AIC_RECON_CONFIRM_RANGE;
+            };
         };
         private _local = local _ownLeader;
         // remote rows carry the last-seen time as a 7th element
         private _rows = if (_local) then { _ownLeader nearTargets AIC_INTEL_RANGE } else {
             (_hcKnown getOrDefault [_ownKey, [[]]]) select 0
         };
+        // drop null/dead/non-hostile targets and cap before calling targetKnowledge
+        _rows = _rows select {
+            private _rObj = _x select 4;
+            private _rSide = _x select 2;
+            !isNull _rObj
+            && { alive _rObj }
+            && { _rSide in [west, east, independent, civilian] }
+            && { _rSide != _side }
+            && { (_side getFriend _rSide) < AIC_HOSTILE_FRIEND }
+        };
+        if (_local && { count _rows > AIC_HC_ROWS }) then {
+            if (_isRecon && { _reconObjPos isNotEqualTo [] }) then {
+                // keep targets near the scout's objective ahead of closer distractors
+                private _objIdx = [];
+                private _otherIdx = [];
+                {
+                    private _tPos = _x select 0;
+                    private _entry = [_tPos distance2D _ownLeader, _forEachIndex];
+                    if ((_tPos distance2D _reconObjPos) <= _reconObjRange) then {
+                        _objIdx pushBack _entry;
+                    } else {
+                        _otherIdx pushBack _entry;
+                    };
+                } forEach _rows;
+                _objIdx sort true;
+                private _keep = _objIdx select [0, AIC_HC_ROWS];
+                private _rem = AIC_HC_ROWS - count _keep;
+                if (_rem > 0 && { _otherIdx isNotEqualTo [] }) then {
+                    _otherIdx sort true;
+                    _keep append (_otherIdx select [0, _rem]);
+                };
+                _rows = _keep apply { _rows select (_x select 1) };
+            } else {
+                private _byDist = [];
+                { _byDist pushBack [(_x select 0) distance2D _ownLeader, _forEachIndex]; } forEach _rows;
+                _byDist sort true;
+                _rows = (_byDist select [0, AIC_HC_ROWS]) apply { _rows select (_x select 1) };
+            };
+        };
         {
-            _x params ["_tPos", "", "_tSide", "", "_obj", "_err", ["_rSeen", -1]];
-            // side only comes with enough knowledge: that is the detection threshold
-            if (
-                isNull _obj
-                || { !(_tSide in [west, east, independent, civilian]) }
-                || { _tSide == _side }
-                || { (_side getFriend _tSide) >= AIC_HOSTILE_FRIEND }
-            ) then { continue };
+            _x params ["_tPos", "", "", "", "_obj", "_err", ["_rSeen", -1]];
             private _eg = if (_obj isKindOf "CAManBase") then { group _obj } else { group (effectiveCommander _obj) };
             if (isNull _eg) then { continue };
             private _key = hashValue _eg;
             if !(_err isEqualType 0) then { _err = 1e6; };
-            // [knownByGroup, knownByUnit, lastSeen, lastThreat, side, errorMargin, position]
-            private _seenAt = if (_local) then {
+            // [knownByGroup, knownByUnit, lastSeen, lastThreat, side, errorMargin, position, ignoreTarget (2.18+)]
+            // Defensive against stale/mid-frame transitions where ignoreTarget is set after nearTargets.
+            private _ignored = false;
+            private _seenAt = -1;
+            if (_local) then {
                 private _tk = _ownLeader targetKnowledge _obj;
-                if (count _tk >= 3 && { (_tk select 2) isEqualType 0 }) then { _tk select 2 } else { -1 }
+                if (_tk isEqualType []) then {
+                    if (count _tk > 7 && { (_tk param [7, false, [false]]) isEqualTo true }) then {
+                        _ignored = true;
+                    } else {
+                        if (count _tk >= 3 && { (_tk select 2) isEqualType 0 }) then { _seenAt = _tk select 2; };
+                    };
+                };
             } else {
-                if (_rSeen isEqualType 0) then { _rSeen } else { -1 }
+                if (_rSeen isEqualType 0) then { _seenAt = _rSeen; };
             };
+            if (_ignored) then { continue };
             // a scout confirms only what it saw itself on this job, lately
             // (not knowledge its group had before it set out)
             if (_isRecon && { _seenAt > _reconStart } && { (_now - _seenAt) <= AIC_EST_FRESH }) then {
@@ -205,9 +257,26 @@ if (_observers isNotEqualTo []) then {
 };
 
 // ------------------------------------------------------------ reconnaissance confirms the estimate
+// merge confirmed enemy group keys per objective so two scouts confirming the
+// same objective in one cycle combine without double-counting or overwriting
+private _confirmed = createHashMap;
 {
     _y params ["_obj", "_keys"];
     if (count _keys == 0) then { continue };
+    private _oId = _obj getOrDefault ["id", ""];
+    if (!(_oId isEqualType "") || { _oId isEqualTo "" }) then { continue };
+    private _entry = _confirmed get _oId;
+    if (isNil "_entry") then {
+        private _merged = createHashMap;
+        _merged merge [_keys, true];
+        _confirmed set [_oId, [_obj, _merged]];
+    } else {
+        (_entry select 1) merge [_keys, true];
+    };
+} forEach _reconJobs;
+
+{
+    _y params ["_obj", "_keys"];
     private _oPos = _obj getOrDefault ["pos", []];
     if (!(_oPos isEqualType []) || { count _oPos < 2 }) then { continue };
     private _oRadius = _obj getOrDefault ["radius", 300];
@@ -235,7 +304,7 @@ if (_observers isNotEqualTo []) then {
             ["gatherIntel: %1 recon reports %2 enemy groups (power %3) at '%4'", [_side, _n, _sum, _obj getOrDefault ["id", ""]]] call AIC_fnc_log;
         };
     };
-} forEach _reconJobs;
+} forEach _confirmed;
 
 // ------------------------------------------------------------ keep recent, not re-detected contacts
 {
@@ -258,6 +327,7 @@ private _enemyPower = 0;
 
 _cmd set ["knownEnemies", _contacts];
 _cmd set ["enemyPower", _enemyPower];
+_cmd set ["threatGridTime", -1];
 
 if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
     ["gatherIntel: %1 knows %2 enemy groups (power %3, %4 fresh)", [_side, count _contacts, _enemyPower, count _seen]] call AIC_fnc_log;

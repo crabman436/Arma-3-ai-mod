@@ -131,7 +131,7 @@ private _due = [];   // [infantry 0 / other 1, dueTime, index into _queue]
     if (_task isEqualTo "") then {continue};
 
     if (_dueTime <= time) then {
-        _due pushBack [[1, 0] select ((_rec getOrDefault ["type", ""]) isEqualTo "INF"), _dueTime, _forEachIndex];
+        _due pushBack [parseNumber ((_rec getOrDefault ["type", ""]) isNotEqualTo "INF"), _dueTime, _forEachIndex];
     } else {
         _keep pushBack _x;
     };

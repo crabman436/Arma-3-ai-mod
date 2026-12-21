@@ -2,12 +2,11 @@
  * Name: AIC_fnc_isAntiAir
  * Description:
  *   Tells whether a ground vehicle is an anti-air vehicle: it has real
- *   weapons or pylon ordnance, and its editor subcategory is an anti-air
+ *   weapons or combat pylon ordnance, and its editor subcategory is an anti-air
  *   one (modded vehicles usually follow the vanilla "EdSubcat_AAs" name),
  *   or one of its weapons / pylons fires ammunition made only for air
  *   targets (airLock >= 2). Cached per vehicle loadout in "AIC_weaponCache"
- *   (and per weapon class in AIC_ns "weaponAntiAirClasses", plus class
- *   default in "antiAirClasses").
+ *   (and per weapon class in AIC_ns "weaponAntiAirClasses").
  *
  * Parameters:
  *   0: OBJECT - vehicle
@@ -25,13 +24,13 @@ params [["_veh", objNull, [objNull]]];
 
 if (isNull _veh || { !(_veh isKindOf "LandVehicle") }) exitWith { false };
 
-private _turrets = [_veh, false, true] call AIC_fnc_vehicleWeapons;
+private _turrets = [_veh, false, true, true] call AIC_fnc_vehicleWeapons;
 private _vCache = _veh getVariable ["AIC_weaponCache", []];
 if (_vCache isEqualType [] && { count _vCache >= 4 } && { (_vCache select 3) >= 0 }) exitWith {
     (_vCache select 3) == 1
 };
 
-private _pylonMags = (getPylonMagazines _veh) select { _x isNotEqualTo "" };
+private _pylonMags = (getPylonMagazines _veh) select { _x isNotEqualTo "" && { [_x] call AIC_fnc_isCombatMag } };
 private _result = false;
 if (_turrets isNotEqualTo [] || { _pylonMags isNotEqualTo [] }) then {
     _result = ((toLowerANSI getText (configOf _veh >> "editorSubcategory")) find "_aa") >= 0;
@@ -59,8 +58,11 @@ if (_turrets isNotEqualTo [] || { _pylonMags isNotEqualTo [] }) then {
             _found
         };
 
-        private _wCache = AIC_ns getOrDefault ["weaponAntiAirClasses", createHashMap];
-        AIC_ns set ["weaponAntiAirClasses", _wCache];
+        private _wCache = AIC_ns get "weaponAntiAirClasses";
+        if (isNil "_wCache") then {
+            _wCache = createHashMap;
+            AIC_ns set ["weaponAntiAirClasses", _wCache];
+        };
         {
             {
                 private _wep = _x;
@@ -89,12 +91,6 @@ if (_turrets isNotEqualTo [] || { _pylonMags isNotEqualTo [] }) then {
 
 if (_vCache isEqualType [] && { count _vCache >= 4 }) then {
     _vCache set [3, [0, 1] select _result];
-};
-private _classCache = AIC_ns getOrDefault ["antiAirClasses", createHashMap];
-AIC_ns set ["antiAirClasses", _classCache];
-private _class = typeOf _veh;
-if !(_class in _classCache) then {
-    _classCache set [_class, _result];
 };
 
 _result

@@ -85,8 +85,13 @@ if (_queue isNotEqualTo [] && { _maxPerCycle > 0 }) then {
         };
         if (_deleted >= _maxPerCycle) exitWith {};
 
-        // kill order: everything after the first fresh entry is fresh too
-        private _killedAt = _obj getVariable ["AIC_killedAt", time];
+        // kill order: everything after the first fresh entry is fresh too;
+        // an unstamped external entry is stamped now and skipped so it cannot stall the queue
+        private _killedAt = _obj getVariable "AIC_killedAt";
+        if (isNil "_killedAt" || { !(_killedAt isEqualType 0) }) then {
+            _obj setVariable ["AIC_killedAt", time];
+            continue;
+        };
         if ((time - _killedAt) < _delay) exitWith {};
 
         if ((_players findIf { (_x distance _obj) < _playerDist }) > -1) then { continue };

@@ -36,8 +36,8 @@ class CfgRemoteExec
     };
     class Commands
     {
-        class switchMove { allowedTargets = 0; };
-        class deleteGroup { allowedTargets = 0; };
-        class sideChat { allowedTargets = 0; };
+        class switchMove { allowedTargets = 0; jip = 0; };
+        class deleteGroup { allowedTargets = 0; jip = 0; };
+        class sideChat { allowedTargets = 0; jip = 0; };
     };
 };

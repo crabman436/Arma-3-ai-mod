@@ -148,7 +148,7 @@ _commanders set [_side, _cmd];
 // --- HQ: average leader position of commanded groups (refined below)
 private _groups = (_cmd getOrDefault ["groups", []]) select { !isNull _x && { !isNull leader _x } };
 private _hq = [];
-if (count _groups > 0) then {
+if (_groups isNotEqualTo []) then {
     private _sum = [0, 0, 0];
     { _sum = _sum vectorAdd (getPosATL leader _x); } forEach _groups;
     _hq = _sum vectorMultiply (1 / count _groups);
@@ -224,6 +224,10 @@ if (([_cmd, "manageDynSim"] call AIC_fnc_getSetting) isEqualTo true) then {
     };
     ["createCommander: dynamic simulation managed for %1 (group distance %2)", [_side, dynamicSimulationDistance "Group"]] call AIC_fnc_log;
 };
+// Note (Arma 3 2.20+): mission makers using Headless Clients may optionally set
+// setMissionOptions (AIThinkOnlyLocal: true) to save client CPU on remote AI
+// targeting. AIC does not force it globally because knowsAbout/targets stop
+// working for remote AI on clients.
 
 // --- Jev decision model: probe the extension once (idempotent); the advisor
 // falls back to the scripted heuristics while it is unavailable

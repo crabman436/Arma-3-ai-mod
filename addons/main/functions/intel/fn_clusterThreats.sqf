@@ -7,8 +7,8 @@
         same cluster (greedy, strongest contacts seed first, cluster centres
         are power-weighted and clusters whose centres come within 500 m of
         each other are merged afterwards).
-        Writes "threats" - an array of threat cluster records
-        [pos, power, count, contacts] sorted by power, strongest first.
+        Writes "threats" - an array of threat cluster HashMaps with keys
+        "pos", "power", "count", "contacts", sorted by power, strongest first.
 
     Parameters:
         0: HASHMAP - commander
@@ -28,11 +28,15 @@ if (count _cmd == 0) exitWith { [] };
 private _clusterRange = 500;
 
 private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select {
-    _x isEqualType createHashMap && { count (_x getOrDefault ["pos", []]) >= 2 }
+    if !(_x isEqualType createHashMap) then { false } else {
+        private _p = _x getOrDefault ["pos", []];
+        _p isEqualType [] && { count _p >= 2 }
+    }
 };
 
 if (_contacts isEqualTo []) exitWith {
     _cmd set ["threats", []];
+    _cmd set ["threatGridTime", -1];
     []
 };
 
@@ -79,16 +83,17 @@ private _clusters = [];
 } forEach _order;
 
 // merge clusters whose centres drifted within range of each other
-private _merged = true;
-while { _merged } do {
-    _merged = false;
-    private _n = count _clusters;
-    for "_i" from 0 to (_n - 2) do {
-        if (_merged) exitWith {};
-        for "_j" from (_i + 1) to (_n - 1) do {
-            private _a = _clusters select _i;
-            private _b = _clusters select _j;
-            if (((_a select 0) distance2D (_b select 0)) <= _clusterRange) exitWith {
+if (count _clusters > 1) then {
+    private _i = 0;
+    while { _i < (count _clusters) && { count _clusters > 1 } } do {
+        private _a = _clusters select _i;
+        private _aPos = _a select 0;
+        private _mergedAny = false;
+        private _n = count _clusters;
+        private _j = 0;
+        while { _j < _n } do {
+            if (_j != _i && { (_aPos distance2D ((_clusters select _j) select 0)) <= _clusterRange }) exitWith {
+                private _b = _clusters select _j;
                 private _list = _a select 1;
                 _list append (_b select 1);
                 private _wVec = (_a select 2) vectorAdd (_b select 2);
@@ -100,9 +105,12 @@ while { _merged } do {
                 private _c = if (_wSum > 0) then { _wVec vectorMultiply (1 / _wSum) } else { _pVec vectorMultiply (1 / (count _list)) };
                 _a set [0, [_c select 0, _c select 1, 0]];
                 _clusters deleteAt _j;
-                _merged = true;
+                if (_j < _i) then { _i = _i - 1; };
+                _mergedAny = true;
             };
+            _j = _j + 1;
         };
+        if (!_mergedAny) then { _i = _i + 1; };
     };
 };
 
@@ -111,7 +119,11 @@ private _threats = [];
 {
     _x params ["_centre", "_list"];
     private _power = 0;
-    { _power = _power + (_x getOrDefault ["power", 0]); } forEach _list;
+    {
+        private _p = _x getOrDefault ["power", 0];
+        if !(_p isEqualType 0) then { _p = 0; };
+        _power = _power + _p;
+    } forEach _list;
     _threats pushBack createHashMapFromArray [
         ["pos", _centre],
         ["power", _power],
@@ -127,5 +139,6 @@ _sortKeys sort false;
 _threats = _sortKeys apply { _threats select (_x select 1) };
 
 _cmd set ["threats", _threats];
+_cmd set ["threatGridTime", -1];
 
 _threats

@@ -78,7 +78,13 @@ if (dynamicSimulationEnabled _group || { (_rec getOrDefault ["parked", false]) i
     [_cmd, _group, false] call AIC_fnc_setGroupSim;
 };
 // a garrison that holds its spots may need to move now (AIC_fnc_garrisonPath)
-[_group, true] call AIC_fnc_garrisonPath;
+if (
+    _group getVariable ["AIC_pathHeld", false]
+    || { _group getVariable ["AIC_vehWatch", false] }
+    || { (_rec getOrDefault ["vehPosts", false]) isEqualTo true }
+) then {
+    [_group, true] call AIC_fnc_garrisonPath;
+};
 
 // --- ask for an early commander cycle, so the general reacts in seconds
 // rather than at the end of "loopInterval"

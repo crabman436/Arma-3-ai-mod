@@ -23,7 +23,7 @@
             ("Moving 2 groups from Base to X to reinforce the garrison");
             groups that also left by transport are only reported once.
             ("groupState": hashValue group -> [task, home, broken]; groups not in
-            the previous baseline are never announced)
+            the previous baseline are only announced when task is "TRANSPORTED")
           - Jev advice that changed a decision (AIC_fnc_jevAdvisor hooks):
             an attack held back ("advice" "hold_target" / "hold_reason":
             "Attack on X postponed - intel too old"; the last hold text and
@@ -32,8 +32,8 @@
             assault called off (commander "adviceAbort" [time, id], once
             per abort) and the reserve committed ("advice" "commit", once
             per stretch of commits) ("hold", "holdTime", "abort", "commit")
-          - an assault going in (state GO): "Assault on X - going in now",
-            once per assault ("goes": assault key -> objective id);
+          - an assault going in (state GO): "Assault on X - crossing the line
+            of departure", once per assault ("goes": assault key -> objective id);
           - an assault's reserve committed (realism F, assault
             "reserveCommitted" set by AIC_fnc_assaultCycle): "Reserve
             committed on X" (+ " on the staff's advice" when assault
@@ -44,19 +44,21 @@
             when such an assault line is in the same report
           - an assault that failed or lost heart (objective "failedUntil"
             changed, "failReason" "failed" / "shaken", AIC_fnc_assaultCycle):
-            "Assault on X failed - the troops regroup" / "Assault on X
-            called off - the attackers are shaken" ("fails": id ->
-            failedUntil; the advised abort is the "abort" item)
+            "Assault on X stalled - pulling back to rally and reorganize" /
+            "Assault on X called off - the attackers are shaken" ("fails":
+            id -> failedUntil; the advised abort is the "abort" item:
+            "Assault on X aborted - staff assesses untenable, disengaging")
           - a staged assault waiting for the night (assault "nightHold"):
-            "Waiting for darkness at X" ("nightHolds": assault key -> id)
+            "Holding in assembly area at X for night attack" ("nightHolds":
+            assault key -> id)
           - a finished recon (objective "reconTime" changed; "reconContacts"
             from AIC_fnc_monitorOrders, -1 when the scout was lost,
-            AIC_fnc_allocateForces): "Recon of X: N contacts" / "no
-            contacts" / "the scouts were lost" ("recons": id -> reconTime)
+            AIC_fnc_allocateForces): "Recon of X: N contacts" / "no hostile
+            contact" / "scouts lost (no comms)" ("recons": id -> reconTime)
           - groups that broke (record "brokenUntil" later than now, not
             broken in the baseline, AIC_fnc_updateGroups), by type: "An
-            infantry group broke and fell back" ("groupState" is
-            hashValue -> [task, home, broken])
+            infantry element broke contact and fell back to rally"
+            ("groupState" is hashValue -> [task, home, broken])
           - delayed attack orders that went out: AIC_fnc_drainOrders notes
             the objective in the commander key "ordersOut" (HashMap id ->
             time) when a queued ATTACK is issued ("Attack on X: orders
@@ -67,8 +69,8 @@
         most AIC_REPORT_PENDING_MAX, oldest first) and go first in the next
         messages ("(N more to follow)"). While throttled the old baseline is
         kept, so pending changes are reported on the next allowed call.
-        The OFFENSIVE posture line reads "we take the initiative, garrisons
-        hold". The first
+        The OFFENSIVE posture line reads "we seize the initiative and
+        maintain momentum, garrisons hold". The first
         call only stores the baseline and announces the commander.
 
         Does nothing if setting "reportToPlayers" is false. If no player is
@@ -96,6 +98,100 @@ if !(([_cmd, "reportToPlayers"] call AIC_fnc_getSetting) isEqualTo true) exitWit
 };
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
+if ((allPlayers findIf { (side group _x) isEqualTo _side && { !(_x isKindOf "HeadlessClient_F") } }) < 0) exitWith {
+    private _now = time;
+    private _stance = _cmd getOrDefault ["stance", "BALANCED"];
+    private _objectives = (_cmd getOrDefault ["objectives", []]) select { _x isEqualType createHashMap };
+    private _threats = (_cmd getOrDefault ["threats", []]) select {
+        _x isEqualType createHashMap && {
+            private _p = _x getOrDefault ["pos", []];
+            _p isEqualType [] && { count _p >= 2 } && { (_p select 0) isEqualType 0 } && { (_p select 1) isEqualType 0 }
+        }
+    };
+    private _ownPower = _cmd getOrDefault ["ownPower", 0];
+    if !(_ownPower isEqualType 0) then { _ownPower = 0; };
+    private _majorThreshold = 8 max (0.25 * _ownPower);
+    private _majorThreats = _threats select {
+        private _tp = _x getOrDefault ["power", 0];
+        _tp isEqualType 0 && { _tp >= _majorThreshold }
+    };
+    private _owners = createHashMap;
+    private _fails = createHashMap;
+    private _recons = createHashMap;
+    {
+        private _id = _x getOrDefault ["id", ""];
+        _owners set [_id, _x getOrDefault ["owner", sideUnknown]];
+        private _f = _x getOrDefault ["failedUntil", -1];
+        if (_f isEqualType 0 && { _f > _now }) then { _fails set [_id, _f]; };
+        private _r = _x getOrDefault ["reconTime", -1];
+        if (_r isEqualType 0 && { _r >= 0 }) then { _recons set [_id, _r]; };
+    } forEach _objectives;
+    private _groupData = _cmd getOrDefault ["groupData", createHashMap];
+    if !(_groupData isEqualType createHashMap) then { _groupData = createHashMap; };
+    private _groupState = createHashMap;
+    {
+        if (_y isEqualType createHashMap) then {
+            private _task = _y getOrDefault ["task", "IDLE"];
+            private _home = _y getOrDefault ["home", ""];
+            if !(_task isEqualType "") then { _task = "IDLE"; };
+            if !(_home isEqualType "") then { _home = ""; };
+            private _until = _y getOrDefault ["brokenUntil", -1];
+            _groupState set [_x, [_task, _home, _until isEqualType 0 && { _until > _now }]];
+        };
+    } forEach _groupData;
+    private _advice = _cmd getOrDefault ["advice", createHashMap];
+    if !(_advice isEqualType createHashMap) then { _advice = createHashMap; };
+    private _hold = "";
+    private _holdTarget = _advice getOrDefault ["hold_target", ""];
+    private _holdReason = _advice getOrDefault ["hold_reason", ""];
+    if (_holdTarget isEqualType "" && { _holdReason isEqualType "" } && { _holdTarget != "" } && { _holdReason != "" }) then {
+        _hold = "Attack on " + _holdTarget + " postponed - " + _holdReason;
+    };
+    private _abort = "";
+    private _abortRec = _cmd getOrDefault ["adviceAbort", []];
+    if (_abortRec isEqualType [] && { count _abortRec >= 2 } && { (_abortRec select 0) isEqualType 0 } && { (_abortRec select 1) isEqualType "" }) then {
+        _abort = str (_abortRec select 0) + "|" + (_abortRec select 1);
+    };
+    private _commit = (_advice getOrDefault ["commit", false]) isEqualTo true;
+    private _reserves = createHashMap;
+    private _goes = createHashMap;
+    private _nightHolds = createHashMap;
+    private _assaults = _cmd getOrDefault ["assaults", createHashMap];
+    if !(_assaults isEqualType createHashMap) then { _assaults = createHashMap; };
+    {
+        if !(_y isEqualType createHashMap) then { continue };
+        private _k = _y getOrDefault ["key", _x];
+        private _t = _y getOrDefault ["reserveCommitted", -1];
+        if (_t isEqualType 0 && { _t >= 0 }) then { _reserves set [_k, _x]; };
+        if ((_y getOrDefault ["state", ""]) isEqualTo "GO") then { _goes set [_k, _x]; };
+        if ((_y getOrDefault ["nightHold", false]) isEqualTo true) then { _nightHolds set [_k, _x]; };
+    } forEach _assaults;
+
+    private _last = _cmd getOrDefault ["lastReport", createHashMap];
+    if !(_last isEqualType createHashMap) then { _last = createHashMap; };
+    _last set ["stance", _stance];
+    _last set ["owners", _owners];
+    _last set ["threatPositions", _majorThreats apply { +(_x get "pos") }];
+    _last set ["groupState", _groupState];
+    if (_hold != "") then {
+        _last set ["hold", _hold];
+        _last set ["holdTime", _now];
+    };
+    _last set ["abort", _abort];
+    _last set ["commit", _commit];
+    _last set ["reserves", _reserves];
+    _last set ["goes", _goes];
+    _last set ["fails", _fails];
+    _last set ["recons", _recons];
+    _last set ["nightHolds", _nightHolds];
+    _last deleteAt "pendingHold";
+    _last deleteAt "pendingCommit";
+    _last deleteAt "pendingReserves";
+    _last deleteAt "pending";
+    _cmd set ["lastReport", _last];
+    _cmd set ["ordersOut", createHashMap];
+    false
+};
 private _now = time;
 private _throttle = AIC_REPORT_THROTTLE;
 
@@ -248,13 +344,15 @@ private _fnc_storeBaseline = {
 
 // --- first call: baseline + greeting
 if (count _last == 0) exitWith {
+    private _sent = [_side, format ["AI commander has taken command: %1 groups under orders, %2 objectives, posture %3.",
+        count (_cmd getOrDefault ["groups", []]), count _objectives, _stance]] call AIC_fnc_sideMessage;
+    if (!_sent) exitWith { false };
     _last = createHashMap;
     [_last] call _fnc_storeBaseline;
     _last set ["time", _now];
     _cmd set ["lastReport", _last];
     _cmd set ["ordersOut", createHashMap];
-    [_side, format ["AI commander has taken command: %1 groups under orders, %2 objectives, posture %3.",
-        count (_cmd getOrDefault ["groups", []]), count _objectives, _stance]] call AIC_fnc_sideMessage
+    true
 };
 
 // --- diff
@@ -263,13 +361,14 @@ private _parts = [];
 private _lastStance = _last getOrDefault ["stance", _stance];
 if (_stance != _lastStance) then {
     _parts pushBack (switch (_stance) do {
-        case "OFFENSIVE": { "Posture OFFENSIVE - we take the initiative, garrisons hold" };
+        case "OFFENSIVE": { "Posture OFFENSIVE - we seize the initiative and maintain momentum, garrisons hold" };
         case "DEFENSIVE": { "Posture DEFENSIVE - hold and defend our positions" };
         default { "Posture BALANCED - attack where we are strong, hold elsewhere" };
     });
 };
 
 private _lastOwners = _last getOrDefault ["owners", createHashMap];
+if !(_lastOwners isEqualType createHashMap) then { _lastOwners = createHashMap; };
 {
     private _id = _x getOrDefault ["id", ""];
     if !(_id in _lastOwners) then { continue };   // new objective, no news
@@ -298,6 +397,7 @@ private _lastOwners = _last getOrDefault ["owners", createHashMap];
 } forEach _objectives;
 
 private _lastThreatPos = _last getOrDefault ["threatPositions", []];
+if !(_lastThreatPos isEqualType []) then { _lastThreatPos = []; };
 {
     private _pos = _x get "pos";
     if (_lastThreatPos findIf { _x isEqualType [] && { count _x >= 2 } && { (_x distance2D _pos) < 600 } } >= 0) then { continue };
@@ -305,7 +405,7 @@ private _lastThreatPos = _last getOrDefault ["threatPositions", []];
     if !(_tCount isEqualType 0) then { _tCount = 0; };
     private _tPower = _x getOrDefault ["power", 0];
     if !(_tPower isEqualType 0) then { _tPower = 0; };
-    _parts pushBack format ["Enemy force (%1 contact(s), strength %2) at grid %3",
+    _parts pushBack format ["TIC / enemy force (%1 element(s), est. strength %2) at grid %3",
         _tCount, round _tPower, mapGridPosition _pos];
 } forEach _majorThreats;
 
@@ -383,7 +483,7 @@ private _breaks = createHashMap;  // group type  -> count
 private _typeNames = createHashMapFromArray [["INF", "infantry"], ["MOTOR", "motorised"], ["MECH", "mechanised"], ["ARMOR", "armoured"]];
 {
     private _what = _typeNames getOrDefault [_x, "mixed"];
-    _parts pushBack ([format ["%1 %2 group broke and fell back", ["A", "An"] select ((_what select [0, 1]) in ["a", "e", "i", "o", "u"]), _what], format ["%1 %2 groups broke and fell back", _y, _what]] select (_y > 1));
+    _parts pushBack ([format ["%1 %2 element broke contact and fell back to rally", ["A", "An"] select ((_what select [0, 1]) in ["a", "e", "i", "o", "u"]), _what], format ["%1 %2 elements broke contact and fell back to rally", _y, _what]] select (_y > 1));
 } forEach _breaks;
 
 // advice that changed a decision, each announced once
@@ -393,13 +493,13 @@ if (_hold != "" && {
 }) then { _parts pushBack _hold; };
 if (_abort != "" && { _abort != (_last getOrDefault ["abort", ""]) }) then {
     private _abortId = _abortRec select 1;
-    _parts pushBack format ["Assault on %1 called off - the staff judges it failing", _objNames getOrDefault [_abortId, _abortId]];
+    _parts pushBack format ["Assault on %1 aborted - staff assesses untenable, disengaging", _objNames getOrDefault [_abortId, _abortId]];
 };
 // assaults going in, each announced once
 private _lastGoes = _last getOrDefault ["goes", createHashMap];
 if !(_lastGoes isEqualType createHashMap) then { _lastGoes = createHashMap; };
 {
-    if !(_x in _lastGoes) then { _parts pushBack format ["Assault on %1 - going in now", _objNames getOrDefault [_y, _y]]; };
+    if !(_x in _lastGoes) then { _parts pushBack format ["Assault on %1 - crossing the line of departure", _objNames getOrDefault [_y, _y]]; };
 } forEach _goes;
 // assault reserves committed, each announced once (on the staff's advice:
 // assault "reserveAdvice", AIC_fnc_assaultCycle)
@@ -426,7 +526,7 @@ if !(_lastFails isEqualType createHashMap) then { _lastFails = createHashMap; };
     private _why = ([_cmd, _x] call AIC_fnc_getObjective) getOrDefault ["failReason", ""];
     private _name = _objNames getOrDefault [_x, _x];
     switch (_why) do {
-        case "failed": { _parts pushBack format ["Assault on %1 failed - the troops regroup", _name]; };
+        case "failed": { _parts pushBack format ["Assault on %1 stalled - pulling back to rally and reorganize", _name]; };
         case "shaken": { _parts pushBack format ["Assault on %1 called off - the attackers are shaken", _name]; };
         default {};
     };
@@ -436,10 +536,10 @@ if !(_lastFails isEqualType createHashMap) then { _lastFails = createHashMap; };
 private _lastNight = _last getOrDefault ["nightHolds", createHashMap];
 if !(_lastNight isEqualType createHashMap) then { _lastNight = createHashMap; };
 {
-    if !(_x in _lastNight) then { _parts pushBack format ["Waiting for darkness at %1", _objNames getOrDefault [_y, _y]]; };
+    if !(_x in _lastNight) then { _parts pushBack format ["Holding in assembly area at %1 for night attack", _objNames getOrDefault [_y, _y]]; };
 } forEach _nightHolds;
 
-// recon results (objective "reconContacts": -1 = the scouts were lost)
+// recon results (objective "reconContacts": -1 = scouts lost (no comms))
 private _lastRecons = _last getOrDefault ["recons", createHashMap];
 if !(_lastRecons isEqualType createHashMap) then { _lastRecons = createHashMap; };
 {
@@ -448,8 +548,8 @@ if !(_lastRecons isEqualType createHashMap) then { _lastRecons = createHashMap; 
     if !(_n isEqualType 0) then { _n = 0; };
     private _name = _objNames getOrDefault [_x, _x];
     _parts pushBack (switch (true) do {
-        case (_n < 0): { format ["Recon of %1: the scouts were lost", _name] };
-        case (_n == 0): { format ["Recon of %1: no contacts", _name] };
+        case (_n < 0): { format ["Recon of %1: scouts lost (no comms)", _name] };
+        case (_n == 0): { format ["Recon of %1: no hostile contact", _name] };
         default { format ["Recon of %1: %2 contact%3", _name, _n, ["", "s"] select (_n > 1)] };
     });
 } forEach _recons;
@@ -497,9 +597,9 @@ private _text = (_all select [0, AIC_REPORT_PARTS]) joinString ". ";
 if (_rest isNotEqualTo []) then { _text = _text + format [". (%1 more to follow)", count _rest]; };
 
 private _sent = [_side, _text + "."] call AIC_fnc_sideMessage;
+if (!_sent) exitWith { false };
 [_last] call _fnc_storeBaseline;
 _cmd set ["ordersOut", createHashMap];
-if (!_sent) exitWith { false };
 
 _last set ["time", _now];
 _last set ["pending", _rest];

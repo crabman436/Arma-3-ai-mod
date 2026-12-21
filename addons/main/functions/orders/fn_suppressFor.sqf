@@ -18,11 +18,12 @@
  *       only: the edge of the objective facing the assault (the buildings
  *       there if any), so the overwatch opens up as the infantry steps off
  *       and does not sit silent while the town is quiet.
- *   Safety: a target with a friendly man or vehicle (own side or an allied
- *   one, players included) within AIC_SUPPRESS_SAFE m is dropped; a
+ *   Safety: a target with a friendly man, land vehicle, or low-flying
+ *   aircraft (< 35 m AGL, or ASL over water; own side or an allied one,
+ *   players included) within AIC_SUPPRESS_SAFE m is dropped; a
  *   shooter does not fire on a target when a friendly stands within
- *   AIC_SUPPRESS_LINE m of the line between them (friendlies within 30 m of
- *   the shooter, its own group, do not count).
+ *   AIC_SUPPRESS_LINE m of the line between them (for foot shooters,
+ *   friendlies of its own group within 30 m of the shooter do not count).
  *   Shooters: every armed vehicle of the group itself (AIC_fnc_vehicleWeapons;
  *   measured: the order given to a vehicle's gunner fires nothing, given to
  *   the vehicle it fires), and on foot every man of the group (an infantry
@@ -83,7 +84,7 @@ private _sbf = _attacking select {
         && {
             // on its spot: at the HOLD waypoint (the last one), not still on the way
             private _wps = waypoints _g;
-            _wps isEqualTo [] || {((leader _g) distance2D (waypointPosition (_wps select ((count _wps) - 1)))) < 60}
+            _wps isEqualTo [] || {((leader _g) distance2D (waypointPosition (_wps select -1))) < 60}
         }
     }
 };
@@ -94,13 +95,32 @@ private _fnc_friendlySide = {
     params ["_s"];
     (_side getFriend _s) >= AIC_HOSTILE_FRIEND && {_s != civilian || {_side == civilian}}
 };
-private _friendlies = (_tPos nearEntities [["CAManBase", "LandVehicle"], _radius + 450]) select {
+private _scanR = _radius + 450;
+{
+    private _g = _x get "group";
+    {
+        if (alive _x) then {
+            _scanR = _scanR max ((_x distance2D _tPos) + AIC_SUPPRESS_SAFE);
+        };
+    } forEach (units _g);
+} forEach _sbf;
+private _friendlies = (_tPos nearEntities [["CAManBase", "LandVehicle", "Air"], _scanR]) select {
     alive _x && {
-        if (_x isKindOf "CAManBase") then {[side group _x] call _fnc_friendlySide}
-        else {((crew _x) findIf {alive _x && {[side group _x] call _fnc_friendlySide}}) >= 0}
+        if (_x isKindOf "CAManBase") then {
+            [side group _x] call _fnc_friendlySide
+        } else {
+            private _isLow = true;
+            if (_x isKindOf "Air") then {
+                private _p = getPosASL _x;
+                _isLow = if (surfaceIsWater _p) then { (_p select 2) < 35 } else { ((getPosATL _x) select 2) < 35 };
+            };
+            _isLow && { ((crew _x) findIf { alive _x && { [side group _x] call _fnc_friendlySide } }) >= 0 }
+        }
     }
 };
-private _friendlyPos = _friendlies apply {getPosATL _x};
+private _friendlyData = _friendlies apply {
+    [getPosATL _x, _x, if (_x isKindOf "CAManBase") then { group _x } else { grpNull }]
+};
 
 // --- targets: fresh contacts inside the place ------------------------------------
 private _targets = [];
@@ -148,7 +168,7 @@ if (_targets isEqualTo []) exitWith {
 // no fire where our own men are
 _targets = _targets select {
     private _t = ASLToAGL _x;
-    (_friendlyPos findIf {(_x distance2D _t) < AIC_SUPPRESS_SAFE}) < 0
+    (_friendlyData findIf { ((_x select 0) distance2D _t) < AIC_SUPPRESS_SAFE }) < 0
 };
 if (_targets isEqualTo []) exitWith {
     { (_x get "group") setVariable ["AIC_suppress", nil]; } forEach _sbf;
@@ -156,18 +176,52 @@ if (_targets isEqualTo []) exitWith {
 };
 
 // a friendly on the line of fire (2D distance from the segment shooter -> target)
+private _targetsAGL = _targets apply {ASLToAGL _x};
+private _tMinX = 1e9;
+private _tMaxX = -1e9;
+private _tMinY = 1e9;
+private _tMaxY = -1e9;
+{
+    _tMinX = _tMinX min (_x select 0);
+    _tMaxX = _tMaxX max (_x select 0);
+    _tMinY = _tMinY min (_x select 1);
+    _tMaxY = _tMaxY max (_x select 1);
+} forEach _targetsAGL;
+
+private _line2 = AIC_SUPPRESS_LINE * AIC_SUPPRESS_LINE;
 private _fnc_lineClear = {
-    params ["_s", "_t"];
-    private _v = [(_t select 0) - (_s select 0), (_t select 1) - (_s select 1)];
-    private _len2 = (_v select 0) ^ 2 + (_v select 1) ^ 2;
+    params ["_sObj", "_s", "_t", "_cands", "_shooterGrp"];
+    private _sx = _s select 0;
+    private _sy = _s select 1;
+    private _tx = _t select 0;
+    private _ty = _t select 1;
+    private _vx = _tx - _sx;
+    private _vy = _ty - _sy;
+    private _len2 = _vx * _vx + _vy * _vy;
     if (_len2 < 1) exitWith {true};
-    (_friendlyPos findIf {
-        private _f = _x;
-        if ((_f distance2D _s) < 30) then {false} else {
-            private _w = [(_f select 0) - (_s select 0), (_f select 1) - (_s select 1)];
-            private _k = ((((_w select 0) * (_v select 0)) + ((_w select 1) * (_v select 1))) / _len2) max 0 min 1;
-            private _c = [(_s select 0) + (_k * (_v select 0)), (_s select 1) + (_k * (_v select 1))];
-            (_c distance2D [_f select 0, _f select 1]) < AIC_SUPPRESS_LINE
+    private _isMan = _sObj isKindOf "CAManBase";
+    private _vCrew = if (_isMan) then { [] } else { crew _sObj };
+    private _minX = (_sx min _tx) - AIC_SUPPRESS_LINE;
+    private _maxX = (_sx max _tx) + AIC_SUPPRESS_LINE;
+    private _minY = (_sy min _ty) - AIC_SUPPRESS_LINE;
+    private _maxY = (_sy max _ty) + AIC_SUPPRESS_LINE;
+    (_cands findIf {
+        _x params ["_fp", "_fo", "_fGrp"];
+        _fo isNotEqualTo _sObj
+        && { _isMan || { !(_fo in _vCrew) } }
+        && {
+            private _fx = _fp select 0;
+            private _fy = _fp select 1;
+            _fx >= _minX && { _fx <= _maxX } && { _fy >= _minY } && { _fy <= _maxY } && {
+                private _wx = _fx - _sx;
+                private _wy = _fy - _sy;
+                (!_isMan || { !(_fGrp isEqualTo _shooterGrp) } || { (_wx * _wx + _wy * _wy) >= 900 }) && {
+                    private _k = ((_wx * _vx + _wy * _vy) / _len2) max 0 min 1;
+                    private _cx = (_sx + _k * _vx) - _fx;
+                    private _cy = (_sy + _k * _vy) - _fy;
+                    (_cx * _cx + _cy * _cy) < _line2
+                }
+            }
         }
     }) < 0
 };
@@ -195,16 +249,44 @@ private _given = 0;
         continue;
     };
 
+    // filter friendlies to the shooter-group -> targets corridor AABB once per group
+    private _gMinX = _tMinX;
+    private _gMaxX = _tMaxX;
+    private _gMinY = _tMinY;
+    private _gMaxY = _tMaxY;
+    private _shooterPos = [];
+    {
+        private _sp = getPosATL _x;
+        _shooterPos pushBack _sp;
+        _gMinX = _gMinX min (_sp select 0);
+        _gMaxX = _gMaxX max (_sp select 0);
+        _gMinY = _gMinY min (_sp select 1);
+        _gMaxY = _gMaxY max (_sp select 1);
+    } forEach _shooters;
+    _gMinX = _gMinX - AIC_SUPPRESS_LINE;
+    _gMaxX = _gMaxX + AIC_SUPPRESS_LINE;
+    _gMinY = _gMinY - AIC_SUPPRESS_LINE;
+    _gMaxY = _gMaxY + AIC_SUPPRESS_LINE;
+    private _grpFriendlies = _friendlyData select {
+        private _fp = _x select 0;
+        private _fx = _fp select 0;
+        private _fy = _fp select 1;
+        _fx >= _gMinX && { _fx <= _gMaxX } && { _fy >= _gMinY } && { _fy <= _gMaxY }
+    };
+
     private _jobs = [];
     private _i = 0;
+    private _nTgt = count _targets;
     {
         private _u = _x;
-        private _sPos = getPosATL _u;
+        private _sPos = _shooterPos select _forEachIndex;
         // the next target this shooter may fire on, round robin
         private _picked = [];
-        for "_k" from 0 to ((count _targets) - 1) do {
-            private _t = _targets select ((_i + _k) mod (count _targets));
-            if ([_sPos, ASLToAGL _t] call _fnc_lineClear) exitWith {_picked = _t};
+        for "_k" from 0 to (_nTgt - 1) do {
+            private _tIdx = (_i + _k) mod _nTgt;
+            if ([_u, _sPos, _targetsAGL select _tIdx, _grpFriendlies, _g] call _fnc_lineClear) exitWith {
+                _picked = _targets select _tIdx;
+            };
         };
         _i = _i + 1;
         if (_picked isNotEqualTo []) then {_jobs pushBack [_u, _picked]};

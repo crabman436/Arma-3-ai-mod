@@ -2,10 +2,12 @@
     Function: AIC_fnc_setIdle
 
     Description:
-        Resets a group record back to task "IDLE" and clears all transient
-        task, assault, garrison, supply, and airfield turnaround fields
-        (server only). Takes the group off the march (AIC_fnc_setMarch) and
-        optionally clears its waypoints (AIC_fnc_clearWaypoints).
+        Resets a group record back to task "IDLE" and clears transient task,
+        assault, garrison, supply, airfield turnaround, rally, recon, and
+        transport/airlift fields (AIC_fnc_clearRideFields, server only). Takes
+        the group off the march (AIC_fnc_setMarch) and optionally clears its waypoints
+        (AIC_fnc_clearWaypoints). Callers own helipad cleanup
+        (AIC_fnc_deleteHelipads) before calling this function.
 
     Parameters:
         0: HASHMAP - group record
@@ -51,5 +53,12 @@ _rec set ["supplyWp", -1];
 _rec set ["supplyArrive", -1];
 _rec set ["airfield", -1];
 _rec set ["turnaround", -1];
+_rec set ["rallyObj", ""];
+_rec set ["rallyHq", false];
+_rec set ["reconArrive", -1];
+_rec deleteAt "reconStart";
+_rec deleteAt "reconLimit";
+_rec deleteAt "reconPos";
+[_rec] call AIC_fnc_clearRideFields;
 
 true

@@ -82,15 +82,10 @@ _team setVariable ["AIC_attackVia", _via];
 // AIC_marching wasn't set on the new team, so setMarch(false) inside issueOrder
 // exits early without re-enabling AUTOCOMBAT on its units
 if (_wasMarching && {!(_team getVariable ["AIC_marching", false])}) then {
-    {
-        if (alive _x && {!isPlayer _x}) then {
-            private _prevAuto = _x getVariable "AIC_marchAutoCombat";
-            _x setVariable ["AIC_marchAutoCombat", nil];
-            if (isNil "_prevAuto" || {_prevAuto isEqualTo true}) then {
-                [_x, "enableAI", "AUTOCOMBAT"] call AIC_fnc_do;
-            };
-        };
-    } forEach (units _team);
+    private _teamUnits = (units _team) select {alive _x && {!isPlayer _x}};
+    if (_teamUnits isNotEqualTo []) then {
+        [_teamUnits, "batch", [["marchAutoCombat", false]]] call AIC_fnc_do;
+    };
 };
 
 ["%1: squad %2 splits for the attack, team %3 flanks via %4", [

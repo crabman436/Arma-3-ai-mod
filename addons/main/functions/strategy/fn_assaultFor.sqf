@@ -66,7 +66,7 @@ params [
     ["_objective", "", [""]]
 ];
 
-if (!isServer || {_objective isEqualTo ""} || {count _target < 2}) exitWith {createHashMap};
+if (!isServer || { isNull _group } || { isNull leader _group } || { _objective isEqualTo "" } || { count _target < 2 }) exitWith { createHashMap };
 if !(([_cmd, "stagedAssaults"] call AIC_fnc_getSetting) isEqualTo true) exitWith {createHashMap};
 
 private _obj = [_cmd, _objective] call AIC_fnc_getObjective;

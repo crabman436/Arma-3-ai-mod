@@ -69,14 +69,34 @@ private _list = [];
 
 if (count _list < AIC_CROWD_GROUPS) exitWith {0};
 
+private _cellSize = AIC_CROWD_RADIUS;
+private _grid = createHashMap;
+{
+    private _p = _x select 2;
+    private _k = [floor ((_p select 0) / _cellSize), floor ((_p select 1) / _cellSize)];
+    private _cell = _grid getOrDefault [_k, []];
+    if (_cell isEqualTo []) then { _grid set [_k, _cell]; };
+    _cell pushBack _x;
+} forEach _list;
+
 private _moved = 0;
-private _seen = [];
+private _seen = createHashMap;
 {
     _x params ["", "_grp", "_pos"];
-    if (_grp in _seen) then {continue};
+    private _gKey = hashValue _grp;
+    if (_gKey in _seen) then {continue};
 
-    private _crowd = _list select {
-        !((_x select 1) in _seen) && {((_x select 2) distance2D _pos) < AIC_CROWD_RADIUS}
+    private _cx = floor ((_pos select 0) / _cellSize);
+    private _cy = floor ((_pos select 1) / _cellSize);
+    private _crowd = [];
+    for "_i" from -1 to 1 do {
+        for "_j" from -1 to 1 do {
+            {
+                if (!((hashValue (_x select 1)) in _seen) && { ((_x select 2) distance2D _pos) < _cellSize }) then {
+                    _crowd pushBack _x;
+                };
+            } forEach (_grid getOrDefault [[_cx + _i, _cy + _j], []]);
+        };
     };
     if (count _crowd < AIC_CROWD_GROUPS) then {continue};
 
@@ -91,22 +111,26 @@ private _seen = [];
     _crowd = _order apply { _crowd select (_x select 1) };
     _pos = _crowd select 0 select 2;
     private _start = random 360;
+    private _groupMoved = 0;
     {
         _x params ["_rec", "_member"];
-        _seen pushBack _member;
+        _seen set [hashValue _member, true];
         if (_forEachIndex > 0 && {(time - (_rec getOrDefault ["lastSpread", -1e6])) > AIC_CROWD_COOLDOWN}) then {
             private _p = _pos getPos [AIC_CROWD_SPREAD, _start + _forEachIndex * 360 / (_count - 1)];
             if (!surfaceIsWater _p) then {
                 [(leader _member), "doMove", [_p select 0, _p select 1, 0]] call AIC_fnc_do;
                 _rec set ["lastSpread", time];
                 _moved = _moved + 1;
+                _groupMoved = _groupMoved + 1;
             };
         };
     } forEach _crowd;
 
-    ["%1: %2 infantry groups bunched up at %3, spreading out", [
-        _cmd getOrDefault ["side", sideUnknown], _count, _pos apply {round _x}
-    ]] call AIC_fnc_log;
+    if (_groupMoved > 0) then {
+        ["%1: %2 infantry groups bunched up at %3, spreading out", [
+            _cmd getOrDefault ["side", sideUnknown], _count, _pos apply {round _x}
+        ]] call AIC_fnc_log;
+    };
 } forEach _list;
 
 _moved

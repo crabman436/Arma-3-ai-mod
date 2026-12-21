@@ -2,8 +2,9 @@
     Function: AIC_fnc_attachGroupEHs
 
     Description:
-        Adds AIC's engine event handlers to a commanded group, once
-        (guarded by the group variable "AIC_ehAttached"). Called by
+        Adds AIC's engine event handlers to a commanded group (group
+        handlers once, guarded by "AIC_ehAttached"; re-entry still runs
+        idempotent per-object unit/vehicle handlers). Called by
         AIC_fnc_registerGroups for every group it takes under command.
         Event handlers only run when the event happens, so they replace
         polling in the 30 s commander cycle for everything that is a
@@ -116,10 +117,10 @@ private _fnc_attachVehicle = {
         params ["_veh", "_source", "", "_instigator"];
         private _grp = group (effectiveCommander _veh);
         if (isNull _grp) exitWith {};
+        if (!dynamicSimulationEnabled _grp && { (time - (_grp getVariable ["AIC_hitAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
         private _src = [_instigator, _source] select (isNull _instigator);
         private _shooter = if (isNull _src || { _src isKindOf "CAManBase" }) then { _src } else { effectiveCommander _src };
         if (isNull _shooter || { (side _grp getFriend side group _shooter) >= AIC_HOSTILE_FRIEND }) exitWith {};
-        if (!dynamicSimulationEnabled _grp && { (time - (_grp getVariable ["AIC_hitAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
         [_grp, true] call AIC_fnc_groupEngaged;
     }];
     _veh addMPEventHandler ["MPKilled", {
@@ -152,22 +153,29 @@ private _fnc_attachUnit = {
         params ["_unit", "_source", "", "_instigator"];
         private _grp = group _unit;
         if (isNull _grp) exitWith {};
+        if (!dynamicSimulationEnabled _grp && { (time - (_grp getVariable ["AIC_hitAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
         private _src = [_instigator, _source] select (isNull _instigator);
         private _shooter = if (isNull _src || { _src isKindOf "CAManBase" }) then { _src } else { effectiveCommander _src };
         if (isNull _shooter || { (side _grp getFriend side group _shooter) >= AIC_HOSTILE_FRIEND }) exitWith {};
-        if (!dynamicSimulationEnabled _grp && { (time - (_grp getVariable ["AIC_hitAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
         [_grp, true] call AIC_fnc_groupEngaged;
     }];
     _unit addEventHandler ["FiredNear", {
         params ["_unit", "_firer"];
         private _grp = group _unit;
-        if (isNull _grp || { isNull _firer }) exitWith {};
+        if (isNull _grp || { isNull _firer } || { (group _firer) isEqualTo _grp }) exitWith {};
         if (!dynamicSimulationEnabled _grp && { (time - (_grp getVariable ["AIC_hitAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
         // vehicle weapons report the vehicle as firer (its group is grpNull):
-        // judge hostility by whoever commands it
+        // judge hostility by whoever commands it; skip caching empty vehicles
+        // and include shooter side so a side flip within 1 s cannot mask fire
         private _shooter = if (_firer isKindOf "CAManBase") then { _firer } else { effectiveCommander _firer };
         if (isNull _shooter) exitWith {};
-        if (((side _grp) getFriend (side group _shooter)) >= AIC_HOSTILE_FRIEND) exitWith {};
+        private _fHash = hashValue _firer;
+        private _fSide = side group _shooter;
+        if ([_fHash, _fSide] isEqualTo (_grp getVariable ["AIC_lastFriendlyFirer", []]) && { (time - (_grp getVariable ["AIC_firedAt", -1e6])) < 1 }) exitWith {};
+        if (((side _grp) getFriend _fSide) >= AIC_HOSTILE_FRIEND) exitWith {
+            _grp setVariable ["AIC_lastFriendlyFirer", [_fHash, _fSide]];
+            _grp setVariable ["AIC_firedAt", time];
+        };
         [_grp, true] call AIC_fnc_groupEngaged;
     }];
 };
@@ -187,24 +195,31 @@ if (!isNull _object) exitWith {
     true
 };
 
-// --- whole group, once
-if (_group getVariable ["AIC_ehAttached", false]) exitWith { false };
-_group setVariable ["AIC_ehAttached", true];
+// --- whole group: unit/vehicle handlers are idempotent per object, so re-entry
+// attaches objects gained while uncommanded without duplicating group EHs
+private _groupDone = _group getVariable ["AIC_ehAttached", false];
 
 // the leader at registration, for the morale "leaderLost" test of the UnitKilled handler
 private _gd = _cmd getOrDefault ["groupData", createHashMap];
 if (_gd isEqualType createHashMap) then {
     private _rec = _gd getOrDefault [hashValue _group, createHashMap];
-    if (_rec isEqualType createHashMap && {count _rec > 0}) then { _rec set ["leaderUnit", leader _group]; };
+    if (_rec isEqualType createHashMap && {count _rec > 0}) then {
+        if (!_groupDone || { isNull (_rec getOrDefault ["leaderUnit", objNull]) }) then {
+            _rec set ["leaderUnit", leader _group];
+        };
+    };
 };
 
-{ [_x] call _fnc_attachUnit; } forEach (units _group);
 {
+    if (!isPlayer _x) then { [_x] call _fnc_attachUnit; };
     private _veh = objectParent _x;
     if (!isNull _veh) then { [_veh, _side] call _fnc_attachVehicle; };
     private _assigned = assignedVehicle _x;
     if (!isNull _assigned) then { [_assigned, _side] call _fnc_attachVehicle; };
 } forEach (units _group);
+
+if (_groupDone) exitWith { false };
+_group setVariable ["AIC_ehAttached", true];
 
 // ------------------------------------------------------------------ group
 // (the reactions themselves are AIC_fnc_groupEvent, shared with the

@@ -54,6 +54,13 @@ if ((_alive findIf {isPlayer _x || {!isNull objectParent _x}}) >= 0) exitWith {[
 private _side = _cmd getOrDefault ["side", sideUnknown];
 if ((count (groups _side)) + _teams - 1 > AIC_MAX_SIDE_GROUPS) exitWith {[]};
 
+private _newGroups = [];
+for "_t" from 1 to (_teams - 1) do {
+    private _grp = createGroup [_side, true];
+    if (!isNull _grp) then { _newGroups pushBack [_t, _grp]; };
+};
+if (_newGroups isEqualTo []) exitWith {[]};
+
 // releases building positions, static guns and doStop before anybody leaves
 [_cmd, _group, false] call AIC_fnc_setGroupSim;
 [_group] call AIC_fnc_clearWaypoints;
@@ -64,9 +71,7 @@ private _buckets = [];
 for "_t" from 1 to _teams do {_buckets pushBack []};
 {(_buckets select (_forEachIndex % _teams)) pushBack _x} forEach _dealt;
 
-private _teamId = (_cmd getOrDefault ["teamCounter", 0]) + 1;
-_cmd set ["teamCounter", _teamId];
-
+private _teamId = -1;
 private _oldInitial = (_rec getOrDefault ["initialSize", _total]) max _total;
 private _oldPower = _rec getOrDefault ["power", 0];
 private _oldStrength = _rec getOrDefault ["strength", 1];
@@ -82,25 +87,45 @@ private _fnc_stamp = {
 };
 
 private _new = [];
-for "_t" from 1 to (_teams - 1) do {
-    private _team = _buckets select _t;
-    private _grp = createGroup [_side, true];
-    if (isNull _grp) then {continue};
+{
+    _x params ["_t", "_grp"];
+    private _team = (_buckets select _t) select {alive _x};
+    if (_team isEqualTo []) then {
+        deleteGroup _grp;
+        continue;
+    };
+    private _allLocal = (_team findIf { !local _x }) < 0;
     [_team, "joinSilent", _grp] call AIC_fnc_do;
-    {_grp setVariable [_x, _group getVariable [_x, false]]} forEach ["AIC_noDynSim", "AIC_keep"];
+    private _grpAlive = {alive _x} count (units _grp);
+    if (_grpAlive == 0) then {
+        // Leave remote-pending groups alive for async joinSilent, and do not
+        // register them while empty: AIC_fnc_registerGroups drops zero-unit
+        // records on the next sweep and AIC_fnc_newGroupRecord expects live units.
+        if (_allLocal) then { deleteGroup _grp; };
+        continue;
+    };
+    {_grp setVariable [_x, _group getVariable [_x, false]]} forEach ["AIC_noDynSim", "AIC_keep", "AIC_noHC"];
 
+    if (_teamId < 0) then {
+        _teamId = (_cmd getOrDefault ["teamCounter", 0]) + 1;
+        _cmd set ["teamCounter", _teamId];
+    };
     private _r = [_grp] call AIC_fnc_newGroupRecord;
     _r set ["home", _rec getOrDefault ["home", ""]];
     _r set ["rideAbortTime", _rec getOrDefault ["rideAbortTime", -1e6]];
     {
         if (_x in _rec) then { _r set [_x, _rec get _x]; };
     } forEach ["morale", "leaderLost", "leaderLostTime", "brokenUntil"];
-    [_r, count _team] call _fnc_stamp;
+    private _bPos = _rec getOrDefault ["brokenPos", []];
+    if (_bPos isEqualType [] && { _bPos isNotEqualTo [] }) then {
+        _r set ["brokenPos", +_bPos];
+    };
+    [_r, _grpAlive] call _fnc_stamp;
     _groupData set [hashValue _grp, _r];
     [_cmd, _grp] call AIC_fnc_attachGroupEHs;
     _cmd set ["groups", (_cmd getOrDefault ["groups", []]) + [_grp]];
     _new pushBack _grp;
-};
+} forEach _newGroups;
 
 if (_new isEqualTo []) exitWith {[]};
 [_rec, {alive _x} count (units _group)] call _fnc_stamp;
