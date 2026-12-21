@@ -25,7 +25,10 @@ class CfgFactionClasses
 #include "CfgVehicles.hpp"
 
 // remote calls between the server and headless clients (each function also
-// checks who sent it); a mission in whitelist mode must allow them too
+// checks who sent it); a mission in whitelist mode must allow them too.
+// No class Commands: AIC sends switchMove, deleteGroup and sideChat from the
+// server only, which these rules do not restrict; an entry here would only
+// let any client send them to everybody (tests/lint-sqf.py checks this)
 class CfgRemoteExec
 {
     class Functions
@@ -33,11 +36,5 @@ class CfgRemoteExec
         class AIC_fnc_execCmd { allowedTargets = 0; };
         class AIC_fnc_groupEvent { allowedTargets = 2; };
         class AIC_fnc_hcReport { allowedTargets = 2; };
-    };
-    class Commands
-    {
-        class switchMove { allowedTargets = 0; jip = 0; };
-        class deleteGroup { allowedTargets = 0; jip = 0; };
-        class sideChat { allowedTargets = 0; jip = 0; };
     };
 };
