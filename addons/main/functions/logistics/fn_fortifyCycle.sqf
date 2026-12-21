@@ -103,12 +103,15 @@ private _fnc_man = {
         if (isNull _grp || { (_gRec getOrDefault ["task", ""]) isNotEqualTo "DEFEND" } || { (_gRec getOrDefault ["type", ""]) isNotEqualTo "INF" }) then { continue };
         private _tp = _gRec getOrDefault ["taskPos", []];
         if (!([_tp] call _fnc_valid) || { (_tp distance2D _c) > _reach }) then { continue };
+        private _gLdr = [_grp] call AIC_fnc_groupLeader;
+        if (isNull _gLdr || { (_gLdr distance2D _c) > (_reach * 1.5) }) then { continue };
         private _all = (units _grp) select { alive _x };
         // (a gunner whose gun is gone is a rifleman again)
         private _guns = { alive (_x getVariable ["AIC_gunnerOf", objNull]) } count _all;
         if (_guns >= floor ((count _all) / 2)) then { continue };
         private _free = _all select {
-            isNull objectParent _x && { !isPlayer _x } && { _x isNotEqualTo leader _grp }
+            isNull objectParent _x && { !isPlayer _x } && { _x isNotEqualTo _gLdr }
+            && { (_x distance2D _static) <= _reach }
             && { !(_x getVariable ["AIC_sentry", false]) } && { !alive (_x getVariable ["AIC_gunnerOf", objNull]) }
         };
         if (_free isEqualTo []) then { continue };

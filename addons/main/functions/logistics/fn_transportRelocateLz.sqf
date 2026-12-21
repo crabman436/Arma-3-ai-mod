@@ -76,6 +76,9 @@ private _fnc_clearBusy = {
 
 // hot-LZ fallback for a rope insertion: find a clear safe rope spot near _center
 if (_leg isEqualTo "hotRope") exitWith {
+    private _rid = _tRec getOrDefault ["rideId", -1];
+    private _ms = _tRec getOrDefault ["lzMoveState", [-2, []]];
+    if (_ms isEqualType [] && { count _ms >= 2 } && { (_ms select 0) isEqualTo _rid } && { "hotLzMoved" in (_ms select 1) }) exitWith { false };
     if !([_center] call _fnc_validPos) exitWith { false };
     private _c = [_center select 0, _center select 1, 0];
     private _rp = [_c, 150] call AIC_fnc_ropePoint;
@@ -91,8 +94,6 @@ if (_leg isEqualTo "hotRope") exitWith {
     if (_rp isEqualTo [] || { !([_rp] call _fnc_clearBusy) }
         || { ([_cmd, _rp, AIC_ROPE_SAFE_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo [] }) exitWith { false };
     _rec set ["hotLzMoved", true];
-    private _rid = _tRec getOrDefault ["rideId", -1];
-    private _ms = _tRec getOrDefault ["lzMoveState", [-2, []]];
     private _mf = if (_ms isEqualType [] && { count _ms >= 2 } && { (_ms select 0) isEqualTo _rid }) then { +(_ms select 1) } else { [] };
     _mf pushBackUnique "hotLzMoved";
     _tRec set ["lzMoveState", [_rid, _mf]];
@@ -109,6 +110,9 @@ if (_leg isEqualTo "hotRope") exitWith {
 private _isPickup = _leg isEqualTo "pickup";
 if (_flag isEqualTo "") then { _flag = ["dropLzMoved", "pickupLzMoved"] select _isPickup; };
 if (_rec getOrDefault [_flag, false]) exitWith { false };
+private _ridPre = _tRec getOrDefault ["rideId", -1];
+private _msPre = _tRec getOrDefault ["lzMoveState", [-2, []]];
+if (_msPre isEqualType [] && { count _msPre >= 2 } && { (_msPre select 0) isEqualTo _ridPre } && { _flag in (_msPre select 1) }) exitWith { false };
 // (a search that finds nothing does not use the move up; three tries)
 private _tries = (_rec getOrDefault [_flag + "Tries", 0]) + 1;
 _rec set [_flag + "Tries", _tries];

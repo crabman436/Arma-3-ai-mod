@@ -208,15 +208,19 @@ if (!_on) exitWith {
         case "WAIT": {
             if ((time - (_rc getOrDefault ["time", time])) < AIC_RECOVER_WAIT || { !_calm }) then { continue };
             if (!_hasBase) then { [_grp, _rec, "no base to go home to, left to the garrison system"] call _fnc_giveUp; _changes = _changes + 1; continue };
+            private _useTransport = ([_cmd, "useTransport"] call AIC_fnc_getSetting) isEqualTo true;
             private _minRide = ([_cmd, "transportMinDistance"] call AIC_fnc_getSetting) min 800;
-            if ((_leader distance2D _basePos) <= _minRide) then {
+            if (!_useTransport || { (_leader distance2D _basePos) <= _minRide }) then {
                 _rec set ["home", _baseId];
                 _rec set ["homeTime", time];
                 [_cmd, _grp, "DEFEND", _basePos, _baseId, true] call AIC_fnc_issueOrder;
                 _rc set ["phase", "WALK"];
                 _rc set ["time", time];
                 _changes = _changes + 1;
-                ["recover: %1 group %2 is %3 m from '%4', marches directly", [_side, groupId _grp, round (_leader distance2D _basePos), _baseId]] call AIC_fnc_log;
+                ["recover: %1 group %2 is %3 m from '%4', marches directly%5", [
+                    _side, groupId _grp, round (_leader distance2D _basePos), _baseId,
+                    [" (transport disabled)", ""] select _useTransport
+                ]] call AIC_fnc_log;
                 continue;
             };
             if ((time - (_rc getOrDefault ["tryTime", -1e6])) < AIC_RECOVER_RETRY) then { continue };

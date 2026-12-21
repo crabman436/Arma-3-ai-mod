@@ -215,6 +215,8 @@ if (count _lift == 0) exitWith { false };
 private _veh = _lift get "veh";
 [_cmd, _group, false] call AIC_fnc_setGroupSim;
 [_group] call AIC_fnc_clearWaypoints;
+[_group, "setBehaviour", "AWARE"] call AIC_fnc_do;
+[_group, "setSpeedMode", "FULL"] call AIC_fnc_do;
 [_group, false] call AIC_fnc_setMarch;
 _rec set ["task", "TRANSPORTED"];
 _rec set ["taskPos", +_pos];

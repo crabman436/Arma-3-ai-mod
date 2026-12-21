@@ -196,11 +196,11 @@ private _pulls = 0;
         _rec set ["cacheWanted", false];
         continue;
     };
+    _rec set ["cacheWanted", true];
     // on a headless client: home to the server first (hcBalance leaves it);
     // release march/path holds and cap pull-backs at AIC_HC_MOVES per cycle
     // to avoid rapid setGroupOwner bursts (BI Wiki loadout-loss caveat)
     if (!local _grp) then {
-        _rec set ["cacheWanted", true];
         if (_pulls < AIC_HC_MOVES) then {
             if (_grp getVariable ["AIC_marching", false]) then { [_grp, false] call AIC_fnc_setMarch; };
             [_grp, true] call AIC_fnc_garrisonPath;

@@ -223,14 +223,33 @@ private _fnc_needs = {
     _needs
 };
 
-// what a truck has left of each thing it carries
+// what a truck has left of each thing it carries (cached per cycle so async HC AIC_fnc_do writes stay coherent)
+private _cargoOverride = createHashMap;
+private _fnc_getCargo = {
+    params ["_truck", "_idx"];
+    private _cv = _cargoOverride get (hashValue _truck);
+    if (isNil "_cv") then {
+        _cv = [getRepairCargo _truck, getFuelCargo _truck, getAmmoCargo _truck];
+        _cargoOverride set [hashValue _truck, _cv];
+    };
+    _cv select _idx
+};
+private _fnc_setCargoLocal = {
+    params ["_truck", "_idx", "_val"];
+    private _cv = _cargoOverride get (hashValue _truck);
+    if (isNil "_cv") then {
+        _cv = [getRepairCargo _truck, getFuelCargo _truck, getAmmoCargo _truck];
+    };
+    _cv set [_idx, _val];
+    _cargoOverride set [hashValue _truck, _cv];
+};
 private _fnc_stock = {
     params ["_truck"];
     ([_truck] call AIC_fnc_supplyRoles) select {
         switch (_x) do {
-            case "repair": {(getRepairCargo _truck) > 0};
-            case "fuel": {(getFuelCargo _truck) > 0};
-            default {(getAmmoCargo _truck) > 0};
+            case "repair": {([_truck, 0] call _fnc_getCargo) > 0};
+            case "fuel": {([_truck, 1] call _fnc_getCargo) > 0};
+            default {([_truck, 2] call _fnc_getCargo) > 0};
         }
     }
 };
@@ -301,6 +320,12 @@ private _fnc_finish = {
 private _served = 0;
 private _taken = [];
 {
+    if ((_x getOrDefault ["task", ""]) isEqualTo "SUPPLY") then {
+        private _st = _x getOrDefault ["supplyTarget", objNull];
+        if (_st isEqualType objNull && { !isNull _st } && { alive _st }) then { _taken pushBackUnique _st; };
+    };
+} forEach _records;
+{
     private _rec = _x;
     if ((_rec getOrDefault ["task", ""]) isNotEqualTo "SUPPLY") then {continue};
     private _grp = _rec get "group";
@@ -323,10 +348,14 @@ private _taken = [];
     };
     if (_reason isNotEqualTo "") then {
         ["%1: supply truck %2 stops: %3", [_side, groupId _grp, _reason]] call AIC_fnc_log;
+        if (!isNull _target) then {
+            private _ti = _taken find _target;
+            if (_ti >= 0) then { _taken deleteAt _ti; };
+        };
         [_rec] call _fnc_finish;
         continue;
     };
-    _taken pushBack _target;
+    _taken pushBackUnique _target;
 
     if ((_truck distance2D _target) > AIC_SUPPLY_REACH) then {
         _rec set ["supplyArrive", -1];
@@ -351,15 +380,21 @@ private _taken = [];
 
     if ("repair" in _todo) then {
         _target setDamage 0;
-        [_truck, "setRepairCargo", ((getRepairCargo _truck) - 0.25) max 0] call AIC_fnc_do;
+        private _nv = (([_truck, 0] call _fnc_getCargo) - 0.25) max 0;
+        [_truck, 0, _nv] call _fnc_setCargoLocal;
+        [_truck, "setRepairCargo", _nv] call AIC_fnc_do;
     };
     if ("fuel" in _todo) then {
         [_target, "setFuel", 1] call AIC_fnc_do;
-        [_truck, "setFuelCargo", ((getFuelCargo _truck) - 0.25) max 0] call AIC_fnc_do;
+        private _nv = (([_truck, 1] call _fnc_getCargo) - 0.25) max 0;
+        [_truck, 1, _nv] call _fnc_setCargoLocal;
+        [_truck, "setFuelCargo", _nv] call AIC_fnc_do;
     };
     if ("ammo" in _todo) then {
         [_target] call AIC_fnc_rearmVehicle;
-        [_truck, "setAmmoCargo", ((getAmmoCargo _truck) - 0.25) max 0] call AIC_fnc_do;
+        private _nv = (([_truck, 2] call _fnc_getCargo) - 0.25) max 0;
+        [_truck, 2, _nv] call _fnc_setCargoLocal;
+        [_truck, "setAmmoCargo", _nv] call AIC_fnc_do;
     };
     // a crew that bailed out climbs back in
     {
@@ -438,9 +473,9 @@ private _safe = createHashMap;
         && {(_truck distance2D _refillPos) < (_refillR * 1.5)}) then {
         {
             switch (_x) do {
-                case "repair": {[_truck, "setRepairCargo", 1] call AIC_fnc_do};
-                case "fuel": {[_truck, "setFuelCargo", 1] call AIC_fnc_do};
-                default {[_truck, "setAmmoCargo", 1] call AIC_fnc_do};
+                case "repair": { [_truck, 0, 1] call _fnc_setCargoLocal; [_truck, "setRepairCargo", 1] call AIC_fnc_do };
+                case "fuel": { [_truck, 1, 1] call _fnc_setCargoLocal; [_truck, "setFuelCargo", 1] call AIC_fnc_do };
+                default { [_truck, 2, 1] call _fnc_setCargoLocal; [_truck, "setAmmoCargo", 1] call AIC_fnc_do };
             };
         } forEach ([_truck] call AIC_fnc_supplyRoles);
     };

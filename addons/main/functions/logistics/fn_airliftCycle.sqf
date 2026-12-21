@@ -359,12 +359,31 @@ private _fnc_watchJump = {
             };
             // down and standing at the airfield
             if ((_lift get "landOrdered") && { isTouchingGround _veh } && { (abs (speed _veh)) < 2 } && { (_veh distance2D (_to select 1)) < AIC_AIRFIELD_TURNAROUND_RANGE }) then {
+                _lift deleteAt "groundStallTime";
                 _lift set ["phase", "UNLOAD"];
                 _lift set ["phaseTime", time];
                 { { [_x, "unassignVehicle"] call AIC_fnc_do; [_x, "doGetOut"] call AIC_fnc_do; } forEach ([_x, _veh] call _fnc_inside); [(units _x) select { alive _x }, "orderGetIn", false] call AIC_fnc_do; } forEach _pass;
                 _changes = _changes + 1;
                 ["airlift %1 (%2): landed at airfield %3, unloading", [_id, _side, _to select 0]] call AIC_fnc_log;
             } else {
+                // stalled stationary on the ground (failed takeoff or landed short outside destination range)
+                if (isTouchingGround _veh && { (abs (speed _veh)) < 3 }) then {
+                    private _gst = _lift getOrDefault ["groundStallTime", -1];
+                    if (_gst < 0) then {
+                        _lift set ["groundStallTime", time];
+                    } else {
+                        if ((time - _gst) > (AIC_AIRLIFT_LOAD_MAX min 240)) then {
+                            { [_x, _veh, true, true] call _fnc_release; } forEach _pass;
+                            [_lift] call _fnc_freePlane;
+                            _lifts deleteAt _id;
+                            _changes = _changes + 1;
+                            ["airlift %1 (%2): %3 stalled on the ground for %4 s, lift aborted", [_id, _side, typeOf _veh, round (time - _gst)]] call AIC_fnc_log;
+                        };
+                    };
+                } else {
+                    _lift deleteAt "groundStallTime";
+                };
+                if !(_id in _lifts) exitWith {};
                 // a landing the pilot did not make: told again
                 if ((_lift get "landOrdered") && { (time - (_lift get "phaseTime")) > AIC_AIRLIFT_FLY_MAX }) then {
                     [_lift, _to] call _fnc_land;

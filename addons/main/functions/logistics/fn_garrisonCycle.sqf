@@ -330,6 +330,7 @@ private _sentHome = 0;
             // groups that can walk (static weapons / artillery stay put)
             && { (_rec getOrDefault ["type", ""]) in _donorTypes }
             && { _home in _homeIds }
+            && { !((hashValue _grp) in _queued) }
             && { !([_grp, _objById get _home] call _fnc_atObjective) }
         ) then {
             if ([_cmd, _grp, "DEFEND", (_objById get _home) get "pos", _home] call AIC_fnc_issueOrder) then {
@@ -355,7 +356,7 @@ _cmd set ["garrisonsTime", time];
 _cmd deleteAt "garrisonsSig";
 
 // ------------------------------------------------------------ 2a. quick-reaction forces
-private _qrfChanged = [_cmd, _entries, _homes, _objById, _side, _useQRF, _useMorale, _settleTasks] call AIC_fnc_garrisonQrf;
+private _qrfChanged = [_cmd, _entries, _homes, _objById, _side, _useQRF, _useMorale, _settleTasks, _queued] call AIC_fnc_garrisonQrf;
 // a QRF assigned or cleared changes guard surpluses: refresh status
 if (_qrfChanged > 0) then { _status = [_cmd] call AIC_fnc_garrisonStatus; _cmd set ["garrisonsTime", time]; _cmd deleteAt "garrisonsSig"; };
 
@@ -544,6 +545,7 @@ private _mix = createHashMap;
         && { (_rec getOrDefault ["type", ""]) in _donorTypes }
         && { count (_rec getOrDefault ["recover", createHashMap]) == 0 }
         && { _home in _homeIds }
+        && { !((hashValue _grp) in _queued) }
         && { [_grp, _objById get _home] call _fnc_atObjective }
     ) then {
         private _homeObj = _objById get _home;

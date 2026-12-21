@@ -17,13 +17,14 @@
         5: BOOL    - setting "useQRF"
         6: BOOL    - setting "useMorale"
         7: ARRAY   - settled tasks (["IDLE", "DEFEND", "PATROL"])
+        8: HASHMAP - (optional) queued group hashes from AIC_fnc_queuedGroups
 
     Returns:
         NUMBER - count of QRF roles assigned plus cleared (so callers refresh
                  garrisonStatus whenever QRF accounting changes)
 
     Example:
-        private _qrfChanged = [_cmd, _entries, _homes, _objById, _side, _useQRF, _useMorale, _settleTasks] call AIC_fnc_garrisonQrf;
+        private _qrfChanged = [_cmd, _entries, _homes, _objById, _side, _useQRF, _useMorale, _settleTasks, _queued] call AIC_fnc_garrisonQrf;
 */
 
 #include "\z\aic\addons\main\script_component.hpp"
@@ -36,7 +37,8 @@ params [
     ["_side", sideUnknown, [sideUnknown]],
     ["_useQRF", false, [false]],
     ["_useMorale", false, [false]],
-    ["_settleTasks", ["IDLE", "DEFEND", "PATROL"], [[]]]
+    ["_settleTasks", ["IDLE", "DEFEND", "PATROL"], [[]]],
+    ["_queued", createHashMap, [createHashMap]]
 ];
 
 if (!isServer || { count _cmd == 0 } || { _entries isEqualTo [] }) exitWith { 0 };
@@ -91,7 +93,7 @@ private _bestVehByBase = createHashMap;
         || { [_grp, _objById get _home] call _fnc_atObjective };
     if (!_atBase) then { continue };
     _vehCounts set [_home, (_vehCounts getOrDefault [_home, 0]) + 1];
-    if (_useQRF && { _role isNotEqualTo "QRF" } && { _task in _settleTasks }) then {
+    if (_useQRF && { _role isNotEqualTo "QRF" } && { _task in _settleTasks } && { !((hashValue _grp) in _queued) }) then {
         private _power = _rec getOrDefault ["power", 0];
         if !(_power isEqualType 0) then { _power = 0; };
         private _curBest = _bestVehByBase getOrDefault [_home, [-1, []]];

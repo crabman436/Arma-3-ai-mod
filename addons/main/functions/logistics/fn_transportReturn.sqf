@@ -152,27 +152,51 @@ private _fnc_planeHome = {
 
     // a transport plane lands at the nearest airfield the side holds;
     // AIC_fnc_rearmCycle turns it around there and sets it IDLE
-    if (!isNull _veh && { alive _veh } && { _veh isKindOf "Plane" }) then {
-        [_grp] call AIC_fnc_clearWaypoints;
-        [_grp, "setBehaviour", "CARELESS"] call AIC_fnc_do;
-        [_grp, "setCombatMode", "BLUE"] call AIC_fnc_do;
-        private _af = [_veh, _rec] call _fnc_planeHome;
+    if (!isNull _veh && { alive _veh } && { canMove _veh } && { _veh isKindOf "Plane" }) then {
+        private _afList = [_cmd, getPosATL _veh] call AIC_fnc_heldAirfield;
         // no held airfield: (leaves this block only) the plane goes home the
         // way every other transport does, below
-        if (_af isEqualTo []) exitWith {};
-        _af params ["_fId", "_fPos"];
+        if (_afList isEqualTo []) exitWith {};
+        _afList params ["_fId", "_fPos"];
+        private _alreadyDown = isTouchingGround _veh && { (abs (speed _veh)) < 2 }
+            && { (_veh distance2D _fPos) < AIC_AIRFIELD_TURNAROUND_RANGE };
+        if (_alreadyDown && { (fuel _veh) >= AIC_PLANE_RTB_FUEL } && { (damage _veh) <= 0.3 }) exitWith {
+            [_rec] call AIC_fnc_clearRideFields;
+            [_rec] call AIC_fnc_deleteHelipads;
+            [_grp] call AIC_fnc_clearWaypoints;
+            [_grp, "setBehaviour", "AWARE"] call AIC_fnc_do;
+            [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
+            [_rec, true] call AIC_fnc_setIdle;
+            _changes = _changes + 1;
+            ["%1: transport plane %2 done (cargo %3), already parked at airfield %4", [
+                _side, groupId _grp, if (isNull _cargo) then { "-" } else { groupId _cargo }, _fId
+            ]] call AIC_fnc_log;
+        };
+        [_rec] call AIC_fnc_clearRideFields;
+        [_rec] call AIC_fnc_deleteHelipads;
+        [_grp] call AIC_fnc_clearWaypoints;
+        if (!_alreadyDown) then {
+            [_grp, "setBehaviour", "CARELESS"] call AIC_fnc_do;
+            [_grp, "setCombatMode", "BLUE"] call AIC_fnc_do;
+            [_veh, "flyInHeight", 100] call AIC_fnc_do;
+            [_veh, _fId, _rec, "LAND"] call AIC_fnc_landAtAirfield;
+        };
         _rec set ["task", "RTB"];
         _rec set ["taskPos", +_fPos];
         _rec set ["taskTime", time];
         _rec set ["objective", ""];
         _rec set ["airfield", _fId];
-        _rec set ["turnaround", -1];
+        _rec set ["turnaround", [-1, time] select _alreadyDown];
         _rec set ["transport", grpNull];
         _rec set ["cargoOutTime", -1];
         _rec set ["paraLanding", false];
+        private _pLdr = [_grp] call AIC_fnc_groupLeader;
+        _rec set ["lastPos", if (!isNull _pLdr && { alive _pLdr }) then { getPosATL _pLdr } else { getPosATL _veh }];
+        _rec set ["lastMoveTime", time];
         _changes = _changes + 1;
-        ["%1: transport plane %2 done (cargo %3), lands at airfield %4", [
-            _side, groupId _grp, if (isNull _cargo) then { "-" } else { groupId _cargo }, _fId
+        ["%1: transport plane %2 done (cargo %3), %4 airfield %5", [
+            _side, groupId _grp, if (isNull _cargo) then { "-" } else { groupId _cargo },
+            ["lands at", "turns around at"] select _alreadyDown, _fId
         ]] call AIC_fnc_log;
     };
     if ((_rec getOrDefault ["task", ""]) isNotEqualTo "TRANSPORT") then { continue };

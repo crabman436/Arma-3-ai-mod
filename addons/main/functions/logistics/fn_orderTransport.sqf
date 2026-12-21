@@ -639,6 +639,8 @@ _tRec set ["wpUnload", _wpUnload select 1];
 _tRec set ["cargoOutTime", -1];
 _tRec set ["paradrop", _isPlane];
 _tRec set ["paraLanding", false];
+_tRec deleteAt "ropeBusy";
+_tRec deleteAt "ropeTime";
 _tRec set ["dzRunIn", +_runIn];
 _tRec set ["lastPos", getPosATL _tLeader];
 _tRec set ["lastMoveTime", time];
@@ -676,6 +678,8 @@ _cRec set ["approachTime", -1];
 _cRec set ["pickupLzMoved", false];
 _cRec set ["dropLzMoved", false];
 _cRec set ["hotLzMoved", false];
+_cRec deleteAt "aborting";
+_cRec deleteAt "abortTime";
 // (per ride: a rider of an earlier ride is none now, the take-off kicks and
 // the LZ moves start afresh)
 _cRec set ["rider", false];

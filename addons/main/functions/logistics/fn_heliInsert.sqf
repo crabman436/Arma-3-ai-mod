@@ -247,6 +247,8 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
         // landing order at this spot first)
         _cRec set ["nearDropTime", time - 125];
         _cRec set ["landOrderTime", time];
+        _landTime = time;
+        _low = false;
         [_veh, "flyInHeight", [100, false]] call AIC_fnc_do;
         _forced = false;
         ["TR UNLOAD", []] call _fnc_unloadWp;
@@ -373,6 +375,32 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
             _low = false;
             _landTime = -1e6;
             _landHoldUntil = -1e6;
+            if ((_cRec getOrDefault ["transportPhase", ""]) isEqualTo "PICKUP") then {
+                _cRec set ["transportPhase", "RIDE"];
+                _cRec set ["phaseTime", time];
+                _cRec set ["nearDropTime", -1];
+                _cRec set ["landOrderTime", -1];
+            };
+            {
+                if (_x isEqualType grpNull && { !isNull _x }) then {
+                    private _rr = _groupData getOrDefault [hashValue _x, createHashMap];
+                    private _ru = (units _x) select { alive _x };
+                    if (_ru isNotEqualTo []
+                        && { (_rr getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" }
+                        && { (_rr getOrDefault ["transport", grpNull]) isEqualTo _tGroup }
+                        && { (_rr getOrDefault ["transportPhase", ""]) isEqualTo "PICKUP" }
+                        && { (_ru findIf { (objectParent _x) isNotEqualTo _veh }) < 0 }) then {
+                        _rr set ["transportPhase", "RIDE"];
+                        _rr set ["phaseTime", time];
+                        _rr set ["nearDropTime", -1];
+                        _rr set ["landOrderTime", -1];
+                    };
+                };
+            } forEach (_tRec getOrDefault ["riders", []]);
+            private _oldPz = _tRec getOrDefault ["pickupLz", objNull];
+            if (_oldPz isEqualType objNull && { !isNull _oldPz }) then { deleteVehicle _oldPz; };
+            _tRec set ["pickupLz", objNull];
+            _veh setVariable ["AIC_loadCargo", nil, true];
             if (_mode isNotEqualTo "HOT") then { call _fnc_calm; };
             continue;
         };
@@ -429,7 +457,8 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
         private _d = _vPos distance2D _drop;
 
         // a normal landing turns hot: contact near the LZ, fire on the way
-        if (_mode isEqualTo "LAND" && { _hotOn } && { time >= _nextThreat } && { !([_veh] call AIC_fnc_isLanded) }) then {
+        if (_mode isEqualTo "LAND" && { _hotOn } && { time >= _nextThreat } && { !([_veh] call AIC_fnc_isLanded) }
+            && { !((_cRec getOrDefault ["ropeFailed", false]) isEqualTo true && { isNull (_tRec getOrDefault ["lz", objNull]) }) }) then {
             _nextThreat = time + 5;
             if ([_drop, AIC_HOT_INSERT_RADIUS] call _fnc_threatNear || { [_tRec] call _fnc_underFire }) then {
                 _mode = "HOT";

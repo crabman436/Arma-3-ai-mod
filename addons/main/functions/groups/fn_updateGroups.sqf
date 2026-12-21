@@ -343,16 +343,16 @@ if (_useMorale) then {
                                     };
                                 };
                             };
+                            {
+                                _x setVariable ["AIC_dismounted", nil];
+                                if (_x getVariable ["AIC_pathOff", false]) then {
+                                    _x setVariable ["AIC_pathOff", nil];
+                                    [_x, "enableAI", "PATH"] call AIC_fnc_do;
+                                };
+                            } forEach _assigned;
                             // and in they get once it is calm (an armed vehicle's crew
                             // too: assigned alone they would stand beside it)
                             if (_calmShort) then {
-                                {
-                                    _x setVariable ["AIC_dismounted", nil];
-                                    if (_x getVariable ["AIC_pathOff", false]) then {
-                                        _x setVariable ["AIC_pathOff", nil];
-                                        [_x, "enableAI", "PATH"] call AIC_fnc_do;
-                                    };
-                                } forEach _assigned;
                                 [_assigned, "batch", [["allowGetIn", true], ["orderGetIn", true]]] call AIC_fnc_do;
                                 _ordered append _assigned;
                             };
