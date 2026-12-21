@@ -467,12 +467,12 @@ Support runs before rearming. A plane at its loiter waypoint is available for an
 | Type | IMPROVEMENT |
 | Status | FIXED |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-12-20 |
+| Last updated | 2026-12-21 |
 | Confidence | CI (SQF lint, HEMTT check & build, Windows/Linux extension incl. GLIBC <= 2.31) passed on PR #17; Arma runtime pending |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `goal/bugfixes-and-ai-improvements` (Wave 10, base `497c193`) |
+| Last assessed code | `goal/bugfixes-and-ai-improvements` (Wave 15, base `497c193`) |
 | Work branch / PR | `swarm/improve-and-fix-bugs` / [PR #17](https://github.com/crabman436/Arma-3-ai-mod/pull/17) (follow-up `t_stress.sqf`, linter checks 21–25, harness, and mission test fixes on unmerged `goal/bugfixes-and-ai-improvements`) |
 | Fixed on / by | 2026-12-20 / Antigravity |
 | Fix commit / PR | [`497c193`](https://github.com/crabman436/Arma-3-ai-mod/commit/497c193bebae366045009535d094662c42e78dd5) / [PR #17](https://github.com/crabman436/Arma-3-ai-mod/pull/17) |
@@ -504,6 +504,7 @@ This branch has a HEMTT project (`project.toml:1-29`), `tests/run-arma-tests.sh`
 | 2026-12-20 | Antigravity | IN_REVIEW → FIXED | PR #17 merged into `claude/arma3-ai-coordination-qilgd4` at `497c193` (restored `class ModuleDescription;` for HEMTT `L-C04` in `2602b6b`, `shell: bash` Linux CI fix in `e2470eb`). Follow-up Wave 4 `t_stress.sqf` fix (`O_MRAP_02_hmg_F` for east) sits on unmerged `goal/bugfixes-and-ai-improvements`. Arma runtime acceptance remains unchecked. |
 | 2026-12-20 | Antigravity | FIXED (note) | Deep Pass 2 Wave 9 on unmerged `goal/bugfixes-and-ai-improvements` (base `497c193`): strengthened `tests/lint-sqf.py` (cross-category `CfgFunctions` dupes/file paths, direct binary `AIC_fnc_do` arg check, `CfgRemoteExec` Functions/Commands separation, and checks 21–25 for `_forEachIndex`, terminal nested `exitWith`, detached `getOrDefault` mutation, `L-S04`/`L-S07`, and 2-element `BIS_fnc_findSafePos` blacklists); hardened `harness.sqf` (`AIC_T_squad` bounds, `AIC_T_cleanup` `west`/`east`/`independent` + non-player/non-HC guard + `allDead`/`Land_HelipadEmpty_F` cleanup); eliminated all 7 `findEmptyPosition > 50 m` warnings in `tests/missions/`; guarded `_rp`/`_dz` in `t_ropes.sqf`/`t_para_flow.sqf`; fixed `t_jev.sqf` float32 literal + expanded `t_jev`, `t_setidle`, `t_f09_cas_rearm`, `t_replan`, `t_f03_f04_surplus`, and `t_f08_power`. Baseline `I01` remains `FIXED` (PR #17 `497c193`); Arma runtime remains pending. |
 | 2026-12-20 | Antigravity | FIXED (note) | Wave 10 audit fixes on unmerged `goal/bugfixes-and-ai-improvements` (`a58d859..HEAD`): fixed `t_setidle.sqf` deleted-key absence assertions, `t_jev.sqf` stale callback return/stats check, `t_f08_power.sqf` 4-objective prior cap & live-commander `AIC_exclude` check, `harness.sqf` `civilian`/`sideEnemy` cleanup, `extension/aic_jev/src/http.rs` `read_http_request` TCP framing helper, and `tests/lint-sqf.py` (`co` tokenization + case-insensitive dupes + top-level category `file` strip in `check_cfg_functions`/`parse_cfg_remote_exec`, Check 21 `forEachReversed`/`count`/`re.IGNORECASE`, Check 23 casing/spacing/paren/comment/`merge`/`insert`). Baseline `I01` remains `FIXED` (PR #17 `497c193`); Arma runtime remains pending. |
+| 2026-12-21 | Antigravity | FIXED (note) | Wave 15 fixes from 54-bug audit on unmerged `goal/bugfixes-and-ai-improvements` (`cb3fe33..HEAD`): fixed `harness.sqf` (`ExtensionCallback` EH removal + deep-copied `jev` restore + `AIC_T_savedNs = nil` after cleanup), `t_airfield.sqf` pairwise index guard, `t_f08_power.sqf` (confirmed-empty hostile obj + `aggression = 0` prior-cap assertions), `run-arma-tests.sh` (`tasklist //FI` grep without `pipefail` SIGPIPE, `mv ... || true`, `wait "$HP"` + `sleep 1`), and `tests/lint-sqf.py` (`_parse_module_cfg_attrs` `veh_co`/`body_co` tokenization, `check_jev_clock_hygiene` `_asked`/`adviceTime`/`lastEnemyPow` + scoped `pending_vars` + `_x` predicate tainting, Check 23 3-arg `insertDefault = true` & matching-paren unwrap). Baseline `I01` remains `FIXED` (PR #17 `497c193`); Arma runtime remains pending. |
 
 <a id="i02"></a>
 
@@ -514,12 +515,12 @@ This branch has a HEMTT project (`project.toml:1-29`), `tests/run-arma-tests.sh`
 | Type | IMPROVEMENT |
 | Status | IN_REVIEW |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-12-20 |
+| Last updated | 2026-12-21 |
 | Confidence | Source-verified; static lint/Cargo checks pass on `goal/bugfixes-and-ai-improvements`; Arma runtime pending |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `goal/bugfixes-and-ai-improvements` (Wave 10, base `497c193`) |
+| Last assessed code | `goal/bugfixes-and-ai-improvements` (Wave 15, base `497c193`) |
 | Work branch / PR | `goal/bugfixes-and-ai-improvements` (unmerged; extracted `AIC_fnc_allocateRetreats`, `AIC_fnc_buildTargets`, `AIC_fnc_transportRelocateLz`, `AIC_fnc_transportReturn`, `AIC_fnc_garrisonQrf`, `AIC_fnc_garrisonStandTo`, plus `AIC_fnc_groupLeader` & `AIC_fnc_effectiveEnemyPower`) |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
@@ -550,6 +551,7 @@ Task bookkeeping is repeated across orders, transport, supply, support, and rear
 | 2026-12-20 | Antigravity | IN_REVIEW (Wave 5 audit fixes) | Independent 4-auditor read-only review across `497c193..da0efdc` identified 28 confirmed bugs and doc mismatches (incl. `fn_supportCycle` `apply`/`_forEachIndex` & ETA sort tie crashes, `fn_updateGroups` unpersisted `"smokeRequests"` & AT `submunitionAmmo`, `fn_landAtAirfield` 2-elem blacklist, `fn_supplyCycle`/`fn_transportCycle`/`fn_garrisonVehicles` nested `exitWith`, `fn_transportCycle`/`fn_heliInsert` `aborting` ownership gating, `fn_flightPath` endpoint AA overlap & `"newestSeen"` key, `fn_garrisonStandTo` `defendSector` shift, `fn_orderPatrol`/`fn_orderAttack`/`fn_issueOrder`, `fn_assaultCycle`, `fn_allocateForces`, `fn_report`, `fn_jevState`, `fn_tasksAir`, and `CONTRACT.md` sync). All fixed locally on `goal/bugfixes-and-ai-improvements`; remains `IN_REVIEW` pending merge and Arma runtime verification. |
 | 2026-12-20 | Antigravity | IN_REVIEW (Waves 6–9) | Deep Pass 2 on unmerged `goal/bugfixes-and-ai-improvements`: Wave 6 (`9e382f6`, 22 files: Core/HC/Groups/Orders fixes + tactical AI upgrades), Wave 7 (`fd66e82`, 23 files: Logistics/Fast-Rope/Cache/DynSim/Support/Intel fixes, sheaf fire, counter-battery, urgent CAP scramble `"lastCapTime"`), Wave 8 (`092ef17`, 16 files: Jev atomic `isNil`/`_asked` guard, Rust `aic_jev` validation + `Retry-After` on 503 + 10 new tests, Strategy 4-tuple `objThreats`/density sort/prior, `updateDebugMarkers` quantized diff & AA/AT/ARTY/STG tags), and Wave 9 (`fn_allocateForces.sqf` terminal nested `exitWith` cleanup, linter/harness/tests/docs). Remains `IN_REVIEW` pending merge and Arma runtime verification. |
 | 2026-12-20 | Antigravity | IN_REVIEW (Wave 10 audit fixes) | Independent 3-auditor read-only review across `eac0c54..a58d859` surfaced 17 confirmed findings, all fixed locally: `fn_fortifyPlan` (`_rKeys`), `fn_rallyPoint` (lazy `_hqValid` corridor check), `fn_fastRope` (continuous sliding surface raycast), `fn_supportCycle` (contact-level `_fnc_hasFreshArty` & `_cbOnly` ARTY aim), `fn_sentryWatch` (water ASL altitude), `fn_effectiveEnemyPower` (`0.85 * ownPower` speculative-prior cap), `fn_updateObjectives`/`fn_scoreObjectives` (dedicated `"lostTime"`), `fn_jevCallback` (`stats.answered`/`failStreak` gated on stored), `http.rs` (`read_http_request`), plus linter/test/doc fixes. Remains `IN_REVIEW` pending merge and Arma runtime verification. |
+| 2026-12-21 | Antigravity | IN_REVIEW (Waves 11–14 bug fixes) | 5-way parallel read-only audit at `cb3fe33` found 54 verified bugs; Waves 11–14 (`145122b`, `f5bf72a`, `a82b4e3`, `37f03b0`) fixed all 49 mod SQF bugs across Core/HC/Groups (`fullCrew` FFV filter, `cmdTable` `join` batch, HC return EH re-attach, urgent `losses`, `AIC_noCache`, `markerShape`), Strategy/Support (`effectiveEnemyPower` `_hasUnobservedHostile` + aggression-bounded prior cap, `assaultCycle`, `SecondaryAirports`, `artyGuns` ETA, `tasksAir`, smoke water guard), Orders/Garrison/Combat (`monitorOrders`, `AIC_postedVehicles` tracking/cleanup, `monitorVehiclePosts`, `monitorGarrison`, `issueOrder`, `orderRecon`, dual-muzzle `suppressWatch`, `orderAssault`, `orderPatrol`), and Logistics/Transport/Cache/Supply/Fortify (`heliInsert`, `transportCycle`, `transportRelocateLz`, `airliftCycle` ground stall, `garrisonQrf` `_queued` param, `cacheCycle`, `transportReturn`, `recoverCycle`, `fortifyCycle`, `airliftFor`, `orderTransport`, `supplyCycle`, `deleteGroup`). Remains `IN_REVIEW` pending merge and Arma runtime verification. |
 
 <a id="i03"></a>
 
@@ -560,12 +562,12 @@ Task bookkeeping is repeated across orders, transport, supply, support, and rear
 | Type | IMPROVEMENT |
 | Status | FIXED |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-12-20 |
+| Last updated | 2026-12-21 |
 | Confidence | Source-verified; PR #17 merged at `497c193` |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `goal/bugfixes-and-ai-improvements` (Wave 10, base `497c193`) |
+| Last assessed code | `goal/bugfixes-and-ai-improvements` (Wave 15, base `497c193`) |
 | Work branch / PR | `swarm/improve-and-fix-bugs` / [PR #17](https://github.com/crabman436/Arma-3-ai-mod/pull/17) (Wave 1–10 doc sync on unmerged `goal/bugfixes-and-ai-improvements`) |
 | Fixed on / by | 2026-12-20 / Antigravity |
 | Fix commit / PR | [`497c193`](https://github.com/crabman436/Arma-3-ai-mod/commit/497c193bebae366045009535d094662c42e78dd5) / [PR #17](https://github.com/crabman436/Arma-3-ai-mod/pull/17) |
@@ -597,6 +599,7 @@ The planner header describes a 1.5× attack ratio, smaller force floors, and poo
 | 2026-12-20 | Antigravity | IN_REVIEW → FIXED | PR #17 merged into `claude/arma3-ai-coordination-qilgd4` at `497c193`. Wave 1–4 header/CONTRACT updates added on unmerged `goal/bugfixes-and-ai-improvements` (Wave 5 audit pending). |
 | 2026-12-20 | Antigravity | FIXED (note) | Deep Pass 2 Wave 9 on unmerged `goal/bugfixes-and-ai-improvements`: synced `CONTRACT.md` (`"hcRejected"`, `"lastCapTime"`, `"lastEnemyPow"`, 4-tuple `"objThreats"`, `aic_jev` `Retry-After` on 503 & strict validation, `jevAsk`/`jevCallback`/`jevState`/`jevAdvisor`, `fireMission` 8th `_sheaf` param, and Waves 6–9 summary) and `docs/MODEL_HANDOFF.md` (`9e382f6`, `fd66e82`, `092ef17`, Wave 9). Baseline `I03` remains `FIXED` (PR #17 `497c193`); Wave 10 final audit pending. |
 | 2026-12-20 | Antigravity | FIXED (note) | Wave 10 audit fixes on unmerged `goal/bugfixes-and-ai-improvements`: fixed `CONTRACT.md` `"objThreats"` 4-tuple (`[pos2D, radius, threatPower, armorPower]`), documented `"lostTime"`, synced all `AIC_fnc_jevAdvisor` prompts verbatim with `fn_jevAdvisor.sqf:227-268`, updated `fn_effectiveEnemyPower.sqf` header, and appended Wave 10 summary to `CONTRACT.md` & `docs/MODEL_HANDOFF.md`. Baseline `I03` remains `FIXED` (PR #17 `497c193`). |
+| 2026-12-21 | Antigravity | FIXED (note) | Wave 15 doc sync on unmerged `goal/bugfixes-and-ai-improvements`: appended `# Waves 11–15: 54-Bug Audit Fixes (2026-12-21)` to `CONTRACT.md` (covering `AIC_fnc_garrisonQrf` optional 9th `_queued` param, `AIC_fnc_effectiveEnemyPower` `_hasUnobservedHostile` + aggression-bounded prior cap, `AIC_postedVehicles`, `cmdTable` `join` batch, `artyGuns` ETA, `fullCrew` FFV handling, transport/airlift/supply/orders/monitor fixes, `harness.sqf`, `run-arma-tests.sh`, and `tests/lint-sqf.py`) and appended the Waves 11–15 checkpoint to `docs/MODEL_HANDOFF.md`. Baseline `I03` remains `FIXED` (PR #17 `497c193`). |
 
 <a id="i04"></a>
 

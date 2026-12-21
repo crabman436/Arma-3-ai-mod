@@ -60,6 +60,28 @@ private _eff4 = [_mockCmd4] call AIC_fnc_effectiveEnemyPower;
 [_id, (_eff4 select 0) <= (16 * 0.85 + 0.01) && { (_eff4 select 1) >= 1.0 },
     format ["effectiveEnemyPower caps speculative priors across 4 stale objectives (est %1, ratio %2)", _eff4 select 0, _eff4 select 1]] call AIC_T_check;
 
+private _emptyObj = createHashMapFromArray [
+    ["owner", east], ["priority", 2], ["estPower", 0],
+    ["ownerTime", time], ["reconTime", -1e6], ["reconContacts", 0]
+];
+private _mockCmdEmpty = createHashMapFromArray [
+    ["side", west], ["ownPower", 16], ["enemyPower", 0],
+    ["settings", createHashMapFromArray [["garrisonPerPriority", 8]]],
+    ["objectives", [_emptyObj]]
+];
+private _effEmpty = [_mockCmdEmpty] call AIC_fnc_effectiveEnemyPower;
+[_id, (_effEmpty select 0) == 0 && { (_effEmpty select 2) isEqualTo true },
+    format ["effectiveEnemyPower confirmed-empty hostile obj has est 0 and hasHostileObj true (%1)", _effEmpty]] call AIC_T_check;
+
+private _mockCmdLowAggr = createHashMapFromArray [
+    ["side", west], ["ownPower", 16], ["enemyPower", 0],
+    ["settings", createHashMapFromArray [["garrisonPerPriority", 8], ["aggression", 0]]],
+    ["objectives", _staleObjs]
+];
+private _effLow = [_mockCmdLowAggr] call AIC_fnc_effectiveEnemyPower;
+[_id, ((_effLow select 1) * 0.5) >= 0.9,
+    format ["effectiveEnemyPower aggression=0 prior cap avoids DEFENSIVE deadlock (est %1, ratio %2)", _effLow select 0, _effLow select 1]] call AIC_T_check;
+
 // attachGroupEHs guard & return-value checks
 private _ehNull = [createHashMap, grpNull] call AIC_fnc_attachGroupEHs;
 private _ehCmd = [west] call AIC_T_cmd;

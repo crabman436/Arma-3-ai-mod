@@ -929,7 +929,7 @@ def _parse_module_cfg_attrs(
     class_stack: list[str | None] = []
     pending_class: str | None = None
     attr_block_start: dict[str, int] = {}
-    for tok in re.finditer(r"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\b|[;{}]", veh_nc):
+    for tok in re.finditer(r"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\b|[;{}]", veh_co):
         s = tok.group(0)
         if s == "{":
             if (
@@ -956,10 +956,11 @@ def _parse_module_cfg_attrs(
         end_brace = find_matching_close(veh_co, start_brace, "{", "}")
         if end_brace is None:
             continue
-        body = veh_nc[start_brace + 1 : end_brace]
-        dm = re.search(r"\bdefaultValue\s*=\s*([^;]+);", body)
+        body_co = veh_co[start_brace + 1 : end_brace]
+        dm = re.search(r"\bdefaultValue\s*=\s*([^;]+);", body_co)
         if dm:
-            cfg_attrs[attr_name] = dm.group(1).strip()
+            raw_val = veh_nc[start_brace + 1 + dm.start(1) : start_brace + 1 + dm.end(1)]
+            cfg_attrs[attr_name] = raw_val.strip()
         else:
             errors.append(f"CfgVehicles.hpp: {module_class} attribute `{attr_name}` missing defaultValue")
 
@@ -1211,7 +1212,9 @@ def check_aic_ns_and_versions(repo: pathlib.Path) -> list[str]:
 def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
     """Forbid bare `time` (direct or via local var) combined with diag_tickTime-stamped keys in jev/ files."""
     errors: list[str] = []
-    tick_keys_re = re.compile(r'["\'](?:probeTime|failLogTime|_time|askTimes|lastAdviceAsked)["\']')
+    tick_keys_re = re.compile(
+        r'["\'](?:probeTime|failLogTime|_time|_asked|adviceTime|lastEnemyPow|askTimes|lastAdviceAsked)["\']'
+    )
     pending_time_re = re.compile(r'["\']time["\']')
     pending_ctx_re = re.compile(r"\b(?:_pending|pending|_req)\b")
     bare_time_re = re.compile(r"(?<![A-Za-z0-9_])time(?![A-Za-z0-9_])")
@@ -1222,13 +1225,17 @@ def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
         r"^[+-]?(?:[0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?|[A-Za-z_][A-Za-z0-9_]*)$", re.IGNORECASE
     )
     ident_re = re.compile(r"(?<![A-Za-z0-9_])(_[A-Za-z0-9_]+)(?![A-Za-z0-9_])")
+    pending_vars: set[str] = set()
 
     def _has_tick_key(s_nc: str) -> str | None:
         m = tick_keys_re.search(s_nc)
         if m:
             return m.group(0)
-        if pending_time_re.search(s_nc) and pending_ctx_re.search(s_nc):
-            return '"time" (pending)'
+        if pending_time_re.search(s_nc):
+            if pending_ctx_re.search(s_nc):
+                return '"time" (pending)'
+            if pending_vars and any(im.group(1).lower() in pending_vars for im in ident_re.finditer(s_nc)):
+                return '"time" (pending)'
         return None
 
     def _unwrap_paren_span(s: str, start: int, end: int) -> tuple[int, int]:
@@ -1288,22 +1295,40 @@ def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
 
     time_vars: set[str] = set()
     tick_vars: set[str] = set()
-    # Stack of (private_shadows, conditionally_cleared_bits) per `{ ... }` block
-    scope_frames: list[tuple[dict[str, tuple[bool, bool]], dict[str, tuple[bool, bool]]]] = [({}, {})]
+    tick_array_pred_re = re.compile(
+        r"(?<![A-Za-z0-9_])(_[A-Za-z0-9_]+)\s+(?:select|findIf|count|apply)\s*$", re.IGNORECASE
+    )
+    # Stack of (private_shadows, conditionally_cleared_bits, pending_shadows, pending_cond_cleared) per `{ ... }` block
+    scope_frames: list[
+        tuple[
+            dict[str, tuple[bool, bool]],
+            dict[str, tuple[bool, bool]],
+            dict[str, bool],
+            set[str],
+        ]
+    ] = [({}, {}, {}, set())]
 
-    def _set_var_state(var_low: str, is_private: bool, is_time: bool, is_tick: bool) -> None:
-        shadowed, cond_cleared = scope_frames[-1]
+    def _set_var_state(
+        var_low: str, is_private: bool, is_time: bool, is_tick: bool, is_pending: bool = False
+    ) -> None:
+        shadowed, cond_cleared, p_shadowed, p_cond_cleared = scope_frames[-1]
         was_time = var_low in time_vars
         was_tick = var_low in tick_vars
+        was_pend = var_low in pending_vars
         if is_private:
             if var_low not in shadowed:
                 shadowed[var_low] = (was_time, was_tick)
-        elif len(scope_frames) > 1 and var_low not in shadowed:
-            cleared_t = was_time and not is_time
-            cleared_k = was_tick and not is_tick
-            if cleared_t or cleared_k:
-                prev_t, prev_k = cond_cleared.get(var_low, (False, False))
-                cond_cleared[var_low] = (prev_t or cleared_t, prev_k or cleared_k)
+            if var_low not in p_shadowed:
+                p_shadowed[var_low] = was_pend
+        elif len(scope_frames) > 1:
+            if var_low not in shadowed:
+                cleared_t = was_time and not is_time
+                cleared_k = was_tick and not is_tick
+                if cleared_t or cleared_k:
+                    prev_t, prev_k = cond_cleared.get(var_low, (False, False))
+                    cond_cleared[var_low] = (prev_t or cleared_t, prev_k or cleared_k)
+            if var_low not in p_shadowed and was_pend and not is_pending:
+                p_cond_cleared.add(var_low)
         if is_time:
             time_vars.add(var_low)
         else:
@@ -1312,6 +1337,10 @@ def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
             tick_vars.add(var_low)
         else:
             tick_vars.discard(var_low)
+        if is_pending:
+            pending_vars.add(var_low)
+        else:
+            pending_vars.discard(var_low)
 
     # Check per statement separated by top-level ';', '{', '}'
     stmt_start = 0
@@ -1363,6 +1392,9 @@ def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
             rhs_co = stmt_co[rhs_s:rhs_e]
             rhs_nc = stmt_nc[rhs_s:rhs_e]
 
+            rhs_is_pending = bool(
+                re.search(r"\b(?:_pending|pending)\s+(?:get|getOrDefault)\b", rhs_co, re.IGNORECASE)
+            )
             rhs_is_time = False
             rhs_is_tick = False
             if not cmp_bool_re.search(rhs_co):
@@ -1401,12 +1433,15 @@ def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
                             rhs_is_time = True
                         elif tick_hits == 1 and time_hits == 0:
                             rhs_is_tick = True
-            _set_var_state(var_low, is_priv, rhs_is_time, rhs_is_tick)
+            _set_var_state(var_low, is_priv, rhs_is_time, rhs_is_tick, rhs_is_pending)
 
         if ch == "{":
-            scope_frames.append(({}, {}))
+            scope_frames.append(({}, {}, {}, set()))
+            pm = tick_array_pred_re.search(stmt_co)
+            if pm and pm.group(1).lower() in tick_vars:
+                _set_var_state("_x", True, False, True, False)
         elif ch == "}" and len(scope_frames) > 1:
-            shadowed, cond_cleared = scope_frames.pop()
+            shadowed, cond_cleared, p_shadowed, p_cond_cleared = scope_frames.pop()
             for var_low, (rest_t, rest_k) in cond_cleared.items():
                 if rest_t:
                     time_vars.add(var_low)
@@ -1421,6 +1456,13 @@ def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
                     tick_vars.add(var_low)
                 else:
                     tick_vars.discard(var_low)
+            for var_low in p_cond_cleared:
+                pending_vars.add(var_low)
+            for var_low, was_pend in p_shadowed.items():
+                if was_pend:
+                    pending_vars.add(var_low)
+                else:
+                    pending_vars.discard(var_low)
 
         stmt_start = i + 1
     return errors
@@ -1750,10 +1792,50 @@ def check_sqf_files(
             elems = split_top_level_sqf(code_only[m.end() : cl], ",")
             if len(elems) < 2:
                 continue
+            if len(elems) >= 3 and _unwrap_outer_parens(elems[2]).strip().lower() == "true":
+                continue
             if re.sub(r"\s+", "", _unwrap_outer_parens(elems[1])).lower() not in ("[]", "createhashmap"):
                 continue
+            # Locate start of the receiver expression immediately preceding getOrDefault
+            k = m.start() - 1
+            while k >= 0 and code_only[k].isspace():
+                k -= 1
+            recv_start = m.start()
+            if k >= 0 and code_only[k] in ")]":
+                close_ch = code_only[k]
+                open_ch = "(" if close_ch == ")" else "["
+                depth = 0
+                for idx in range(k, -1, -1):
+                    if code_only[idx] == close_ch:
+                        depth += 1
+                    elif code_only[idx] == open_ch:
+                        depth -= 1
+                        if depth == 0:
+                            recv_start = idx
+                            break
+            else:
+                while k >= 0 and (code_only[k].isalnum() or code_only[k] == "_"):
+                    k -= 1
+                recv_start = k + 1
             j = cl + 1
-            while j < len(code_only) and (code_only[j].isspace() or code_only[j] == ")"):
+            while j < len(code_only):
+                while j < len(code_only) and code_only[j].isspace():
+                    j += 1
+                if j >= len(code_only) or code_only[j] != ")":
+                    break
+                depth = 0
+                open_p = None
+                for idx in range(j, -1, -1):
+                    if code_only[idx] == ")":
+                        depth += 1
+                    elif code_only[idx] == "(":
+                        depth -= 1
+                        if depth == 0:
+                            open_p = idx
+                            break
+                if open_p is None or open_p >= recv_start or code_only[open_p + 1 : recv_start].strip() != "":
+                    break
+                recv_start = open_p
                 j += 1
             if re.match(r"\b(?:set|pushBack|pushBackUnique|append|resize|merge|insert)\b", code_only[j:], re.IGNORECASE):
                 ln = code_only.count("\n", 0, m.start()) + 1

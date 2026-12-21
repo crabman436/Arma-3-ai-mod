@@ -1323,5 +1323,51 @@ A place whose built-up area is wider than `AIC_POST_LARGE` (200 m) is held in po
 - **Wave 8 SQF & Rust fixes:** capped speculative unobserved-garrison priors in `fn_effectiveEnemyPower.sqf` at `0.85 * ownPower` (preventing `DEFENSIVE` no-recon deadlocks across multiple stale hostile objectives); tracked dedicated `"lostTime"` in `fn_updateObjectives.sqf` (across contested transitions) and read it in `fn_scoreObjectives.sqf` `_counterWin`; gated `stats.answered` and `stats.failStreak = 0` inside the stored `_asked >= _prevAsked` branch in `fn_jevCallback.sqf`; reused `read_http_request` in `extension/aic_jev/src/http.rs` auth header test to eliminate TCP framing flakes.
 - **Wave 9 linter, harness, test & doc fixes:** fixed deleted-key absence checks in `t_setidle.sqf`; asserted `_cbStale == false` and unchanged `stats.answered` in `t_jev.sqf`; added 4-objective prior-cap assertion and live-commander `AIC_exclude` check in `t_f08_power.sqf`; expanded `harness.sqf` cleanup to include `civilian` and `sideEnemy` (still skipping `sideLogic`); hardened `tests/lint-sqf.py` (`code_only` tokenization, `;` reset, case-insensitive duplicates, top-level category `file` strip in `check_cfg_functions`/`parse_cfg_remote_exec`, Check 21 `forEachReversed`/`count`/`re.IGNORECASE`, Check 23 casing/spacing/paren/comment/`merge`/`insert`); fixed `CONTRACT.md` `"objThreats"` 4-tuple (`[pos2D, radius, threatPower, armorPower]`), documented `"lostTime"`, and synced all 7 `AIC_fnc_jevAdvisor` prompts verbatim with `fn_jevAdvisor.sqf:227-268`.
 
+# Waves 11–15: 54-Bug Audit Fixes (2026-12-21)
 
-
+- **Wave 11 (`145122b`, Core / HC / Groups; 8 bugs):**
+  - `AIC_fnc_updateGroups` & `AIC_fnc_hcBalance`: use `fullCrew [_veh, "", false]` real-crew filtering so FFV person-turret passengers (`getCargoIndex == -1`) are excluded from `_crewed` and `transportOnly` checks; bail-out recovery skips hard-locked vehicles (`locked != 2`), clears `AIC_dismounted`/`AIC_pathOff`, and batches `[["allowGetIn", true], ["orderGetIn", true]]`; uses `AIC_fnc_groupLeader` (including `_breaks` null/alive guard).
+  - `AIC_fnc_cmdTable`: normalizes single-object targets and guards `grpNull` in `"joinSilent"` and `"join"`, and includes `"join"` in `batch`'s `_arrCmds`.
+  - `AIC_fnc_registerGroups`: re-attaches group EHs via idempotent `AIC_fnc_attachGroupEHs` when clearing stale `"AIC_hc"` on returned HC groups.
+  - `AIC_fnc_groupEngaged`: evaluates urgent `"losses"` check before non-urgent `"contact"`/`"under fire"` checks.
+  - `AIC_fnc_splitGroup` & `AIC_fnc_splitPassengers`: propagate `"AIC_noCache"` to split groups.
+  - `AIC_fnc_createCommander`: checks `markerShape` (not `markerType`) for area respawn markers.
+- **Wave 12 (`f5bf72a`, Strategy / Support; 9 bugs):**
+  - `AIC_fnc_effectiveEnemyPower`: tracks `_hasUnobservedHostile` separately from `_hasHostileObj` (freshly observed empty hostile objectives return `[0, ratio, true]`), and caps speculative prior share at `((0.5 + _aggr) / 0.95) min 0.85` (zero-enemy fallback at `((0.5 + _aggr) / 0.95) min 0.75`).
+  - `AIC_fnc_assaultCycle`: restricts infantry `SBF` role selection to outside/non-inside squads, guards shaken-reserve commitment on `!_failed`, expands `_airborneRide` (`paraStarted`, `aborting`, airlift `phase != "LOAD"`, unlanded alive `Air` with `RIDE` or alive units aboard), and checks `getArtilleryETA >= 0` in `_artyReady`.
+  - `AIC_fnc_landAtAirfield`: enumerates `SecondaryAirports` with `"true" configClasses _sec` and `param [_fId - 1, configNull]` (`ilsDirection` unchanged).
+  - `AIC_fnc_rearmCycle`: uses `AIC_fnc_groupLeader` with alive crewed `"Plane"` fallback and guards `"lastPos"`.
+  - `AIC_fnc_artyGuns`: requires `getArtilleryETA >= 0` alongside `inRangeOfArtillery`.
+  - `AIC_fnc_tasksAir`: enforces freshness (`120 s` CAS / `45 s` CAP) and skips airborne contacts in `"CAS"` mode.
+  - `AIC_fnc_supportCycle`: guards wind-shifted smoke aimpoint with `!surfaceIsWater _pWind`.
+- **Wave 13 (`a82b4e3`, Orders / Garrison / Combat; 15 bugs):**
+  - `AIC_fnc_monitorOrders`: guards immobile-RTB shortcut with `airfield < 0 || !alive _lv`; uses last waypoint position (or `0` when no waypoints on `DEFEND`/`RETREAT`) for `NAVAL` `_dist`; clears stale QRF role when `_base` owner `!= _side`; skips stuck increment on patrol `HOLD` within `100 m`; passes `_base` on idle heli RTB; resets `AWARE`/`YELLOW`/`NORMAL` on `_abandon` and `NORMAL` on `_giveUp`.
+  - `AIC_postedVehicles` (group variable across `fn_orderDefend`, `fn_clearWaypoints`, `fn_garrisonPath`, `fn_vehiclePostWatch`, `fn_groupEvent`): tracks posted vehicles for cleanup (including `assignedVehicle` and `"Empty"` handling), guards `AIC_gunner` release by `_owner isEqualTo _x`, and lifts `AIC_vehSlow` on `isNull _group` when not `AIC_vehHeld`.
+  - `AIC_fnc_monitorVehiclePosts`: re-holds calm unheld non-leader posted vehicles within `3 * AIC_VEHPOST_HOLD` and uses `ASLToAGL getPosASL` distance checks.
+  - `AIC_fnc_monitorGarrison`: releases/settles timed-out unseated static gunners and uses `ASLToAGL getPosASL` distance checks.
+  - `AIC_fnc_issueOrder`: sets `IDLE` on failed forced ride override (`_clearedRide`), clears `airfield`/`turnaround`/helipads when leaving `RTB`, clears `vehPosts` when `_task != "DEFEND"`, and resets `stuckCount` when task/objective changes.
+  - `AIC_fnc_orderRecon`: falls back to `assignedVehicle` for temporarily foot cargo when stamping `AIC_dismounted`.
+  - `AIC_fnc_suppressWatch`: uses dual-muzzle-safe `_fnc_hasAmmo` (`weaponState` index 4) across all 4 branches and guards `_fnc_clearWatched` exit with `_orderToken`.
+  - `AIC_fnc_orderAssault`: guards `_sbfFallback` against water when `_stage isEqualTo []`.
+  - `AIC_fnc_orderPatrol`: sets `YELLOW`/`NORMAL` on fallback `MOVE`/`HOLD`.
+- **Wave 14 (`37f03b0`, Logistics / Transport / Cache / Supply / Fortify; 15 bugs + Wave 11 follow-up):**
+  - `AIC_fnc_updateGroups`: clears `AIC_dismounted`/`AIC_pathOff` on assigned recovery crew unconditionally before `if (_calmShort)`.
+  - `AIC_fnc_heliInsert`: transitions `_cRec` and all-aboard active riders from `"PICKUP"` to `"RIDE"`, deletes `pickupLz`, and clears `AIC_loadCargo` when `_boarded` flips true; resets `_landTime = time; _low = false;` in `_fnc_ropeOff` and blocks `LAND -> HOT` promotion while `ropeFailed && isNull lz`.
+  - `AIC_fnc_transportCycle`: transitions all-aboard active riders to `"RIDE"` with primary; fixes `_fnc_boardFallback` for 1-element `["cargo"]` roles (dedup `_walking`, count `_walkingCargo`, slice `_cargoIdx`); adds `!_isRider` guards on `PICKUP` hover/relocate/stall `doMove`; paradrops active riders in hover fallback and puts `transportRelocateLz` in `else`.
+  - `AIC_fnc_transportRelocateLz`: checks `_tRec["lzMoveState"]` before relocating in both `"hotRope"` and normal paths.
+  - `AIC_fnc_airliftCycle`: tracks `"groundStallTime"` in `FLY` and aborts ground-stalled lifts after `(AIC_AIRLIFT_LOAD_MAX min 240)` s.
+  - `AIC_fnc_garrisonCycle` & `AIC_fnc_garrisonQrf`: adds optional 9th `_queued` parameter to `AIC_fnc_garrisonQrf` and excludes queued groups across Step 1, Step 4, and QRF selection.
+  - `AIC_fnc_cacheCycle`: sets `"cacheWanted" = true` before `if (!local _grp)`.
+  - `AIC_fnc_transportReturn`: checks `canMove _veh` and queries `AIC_fnc_heldAirfield` directly (no premature `landAtAirfield`); parks already-down healthy planes straight to `IDLE`, starts `turnaround = time` on already-down needy planes, and runs `clearRideFields` + `deleteHelipads` + `landAtAirfield` + `lastPos`/`lastMoveTime` on airborne planes.
+  - `AIC_fnc_recoverCycle`: honors `"useTransport"` setting (uses `WALK` when false).
+  - `AIC_fnc_fortifyCycle`: requires `AIC_fnc_groupLeader` within `1.5 * _reach` of `_c` and free unit within `_reach` of `_static`.
+  - `AIC_fnc_airliftFor`: sets `AWARE` and `FULL`.
+  - `AIC_fnc_orderTransport`: deletes `"ropeBusy"`/`"ropeTime"` on `_tRec` and `"aborting"`/`"abortTime"` on `_cRec`.
+  - `AIC_fnc_supplyCycle`: uses `_cargoOverride` (`_fnc_getCargo`/`_fnc_setCargoLocal`) for async HC cargo writes, pre-populates `_taken` before the active-job loop, and retains just-serviced vehicles in `_taken` for the rest of the cycle (removing only on abort).
+  - `AIC_fnc_deleteGroup`: uses top-level `if (local _group) exitWith { deleteGroup _group; true };` and `if (_owner <= 0) exitWith { false };` before `remoteExecCall`.
+- **Wave 15 (Linter, Harness, Tests & Runner; 5 bugs):**
+  - `tests/missions/common/harness.sqf`: removes newly added `"ExtensionCallback"` EH before restoring saved `jev`, deep-copies restored entries, and clears `AIC_T_savedNs = nil` in `AIC_T_run` after `call AIC_T_cleanup`.
+  - `tests/missions/aic_city.Altis/tests/t_airfield.sqf`: index-based pairwise post comparison (`_forEachIndex != _i`).
+  - `tests/missions/aic_regression.VR/tests/t_f08_power.sqf`: adds confirmed-empty hostile objective assertion and `aggression = 0` 4-stale-objective prior-cap assertion.
+  - `tests/run-arma-tests.sh`: avoids `pipefail` SIGPIPE via `grep -i "arma3server_x64.exe" >/dev/null` on `tasklist //FI`, adds `mv ... || true`, and `wait "$HP" 2>/dev/null || true; sleep 1`.
+  - `tests/lint-sqf.py`: `_parse_module_cfg_attrs` tokenizes `veh_co` and searches `defaultValue` `;` in `body_co` before slicing `veh_nc`; `check_jev_clock_hygiene` adds `_asked|adviceTime|lastEnemyPow`, scoped `pending_vars`, and `_x` tick tainting in `{ ... }` blocks after `<tick_var> (select|findIf|count|apply)`; Check 23 skips 3-arg `insertDefault = true` and only unwraps closing `)` matching an opening `(` around the receiver expression.

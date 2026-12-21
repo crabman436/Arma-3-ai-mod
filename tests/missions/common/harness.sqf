@@ -103,11 +103,15 @@ AIC_T_cleanup = {
         AIC_ns set ["profile", false];
         if (!isNil "AIC_T_savedNs") then {
             AIC_T_savedNs params ["_hasAF", "_savedAF", "_hasAFR", "_savedAFR", "_hasJev", "_savedJev", "_hasMods", "_savedMods"];
-            if (_hasAF) then { AIC_ns set ["airfields", _savedAF]; } else { AIC_ns deleteAt "airfields"; };
-            if (_hasAFR) then { AIC_ns set ["airfieldsRead", _savedAFR]; } else { AIC_ns deleteAt "airfieldsRead"; };
-            if (_hasJev) then { AIC_ns set ["jev", _savedJev]; } else { AIC_ns deleteAt "jev"; };
-            if (_hasMods) then { AIC_ns set ["objectiveModules", _savedMods]; } else { AIC_ns deleteAt "objectiveModules"; };
-            AIC_T_savedNs = nil;
+            private _curEh = (AIC_ns getOrDefault ["jev", createHashMap]) getOrDefault ["ehId", -1];
+            private _savedEh = if (_hasJev && { _savedJev isEqualType createHashMap }) then { _savedJev getOrDefault ["ehId", -1] } else { -1 };
+            if (_curEh isEqualType 0 && { _curEh >= 0 } && { _curEh isNotEqualTo _savedEh }) then {
+                removeMissionEventHandler ["ExtensionCallback", _curEh];
+            };
+            if (_hasAF) then { AIC_ns set ["airfields", [_savedAF] call AIC_T_deepCopy]; } else { AIC_ns deleteAt "airfields"; };
+            if (_hasAFR) then { AIC_ns set ["airfieldsRead", [_savedAFR] call AIC_T_deepCopy]; } else { AIC_ns deleteAt "airfieldsRead"; };
+            if (_hasJev) then { AIC_ns set ["jev", [_savedJev] call AIC_T_deepCopy]; } else { AIC_ns deleteAt "jev"; };
+            if (_hasMods) then { AIC_ns set ["objectiveModules", [_savedMods] call AIC_T_deepCopy]; } else { AIC_ns deleteAt "objectiveModules"; };
         };
     };
     AIC_T_sbfShots = nil;
@@ -175,6 +179,7 @@ AIC_T_run = { params ["_tests"]; [_tests] spawn {
             [_file, false, format ["timed out after %1 s", _limit]] call AIC_T_check;
         };
         call AIC_T_cleanup;
+        AIC_T_savedNs = nil;
     } forEach _tests;
     diag_log text format ["AIC_TEST|SUMMARY|%1|%2", AIC_T_pass, AIC_T_fail];
     diag_log text "AIC_TEST|DONE";
