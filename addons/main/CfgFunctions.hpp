@@ -147,6 +147,8 @@ class CfgFunctions
             class dynSimCycle {};
             class garrisonStatus {};
             class canLeaveGarrison {};
+            class garrisonQrf {};
+            class garrisonStandTo {};
             class garrisonCycle {};
             class recoverCycle {};
             class dismountCarrier {};
@@ -166,6 +168,8 @@ class CfgFunctions
             class findTransport {};
             class orderTransport {};
             class joinRide {};
+            class transportRelocateLz {};
+            class transportReturn {};
             class transportCycle {};
             class airliftFor {};
             class airliftCycle {};

@@ -98,9 +98,10 @@ private _fnc_man = {
     private _c = _obj get "pos";
     private _reach = (((_obj getOrDefault ["radius", 250]) min 200) max 30) + 50;
     {
-        private _grp = _x getOrDefault ["group", grpNull];
-        if (isNull _grp || { (_x getOrDefault ["task", ""]) isNotEqualTo "DEFEND" } || { (_x getOrDefault ["type", ""]) isNotEqualTo "INF" }) then { continue };
-        private _tp = _x getOrDefault ["taskPos", []];
+        private _gRec = _x;
+        private _grp = _gRec getOrDefault ["group", grpNull];
+        if (isNull _grp || { (_gRec getOrDefault ["task", ""]) isNotEqualTo "DEFEND" } || { (_gRec getOrDefault ["type", ""]) isNotEqualTo "INF" }) then { continue };
+        private _tp = _gRec getOrDefault ["taskPos", []];
         if (!([_tp] call _fnc_valid) || { (_tp distance2D _c) > _reach }) then { continue };
         private _all = (units _grp) select { alive _x };
         // (a gunner whose gun is gone is a rifleman again)
@@ -118,14 +119,19 @@ private _fnc_man = {
         _byDist sort true;
         private _u = _free select ((_byDist select 0) select 1);
         _u setVariable ["AIC_gunnerOf", _static];
-        _u setVariable ["AIC_garrisonPos", getPosATL _static];
         _u setVariable ["AIC_buildingPos", nil];
         _u setVariable ["AIC_garrisonSpot", nil];
         _static setVariable ["AIC_gunner", _u];
         if (dynamicSimulationEnabled _grp) then {
-            // parked, nobody near: straight onto the gun
+            // parked, nobody near: assign and seat directly so he stays on wake
+            _u setVariable ["AIC_garrisonPos", nil];
+            [_u, "assignAsGunner", _static] call AIC_fnc_do;
+            [[_u], "allowGetIn", true] call AIC_fnc_do;
             [_u, "moveInGunner", _static] call AIC_fnc_do;
         } else {
+            _u setVariable ["AIC_garrisonPos", getPosATL _static];
+            _gRec set ["garrisonDone", false];
+            _gRec set ["garrisonTime", time];
             [_grp, true] call AIC_fnc_garrisonPath;
             [_u, "assignAsGunner", _static] call AIC_fnc_do;
             [[_u], "allowGetIn", true] call AIC_fnc_do;

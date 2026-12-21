@@ -29,10 +29,13 @@
                   system keeps it at the base (its home).
         A group given another order meanwhile (task ATTACK / REINFORCE /
         RECON / SUPPORT / PATROL, or a DEFEND of another place) is left to
-        it: the recovery is dropped. So is a dead group's. If the base or
-        rally place falls or disappears, the group is redirected to another
-        held base (if any). Men that could not be replaced upon arrival are
-        retried via record keys "refillDue" ([base id, since]) and
+        it: the recovery is dropped. So is a dead group's. If the base or rally
+        place falls or disappears, the group is redirected to another held base
+        (if any); during an airborne TRANSPORTED RIDE its final/home fields are
+        updated without aborting the flight mid-air. In WAIT, groups already
+        within min(transportMinDistance, 800 m) of the base skip transport
+        lookup and march directly (WALK). Men that could not be replaced upon
+        arrival are retried via record keys "refillDue" ([base id, since]) and
         "refillTry" every AIC_RECOVER_RETRY s for up to an hour while the
         group stays at the base. While a record holds "recover",
         AIC_fnc_garrisonCycle sends the group nowhere and
@@ -91,7 +94,7 @@ if (!_on) exitWith {
     private _grp = _rec getOrDefault ["group", grpNull];
     private _alive = if (isNull _grp) then { [] } else { (units _grp) select { alive _x } };
     if (isNull _grp || { _alive isEqualTo [] }) then { _rec deleteAt "recover"; continue };
-    private _leader = leader _grp;
+    private _leader = [_grp] call AIC_fnc_groupLeader;
     if (isNull _leader || { !alive _leader }) then { _leader = _alive select 0; };
     private _task = _rec getOrDefault ["task", "IDLE"];
     private _phase = _rc getOrDefault ["phase", ""];
@@ -205,6 +208,17 @@ if (!_on) exitWith {
         case "WAIT": {
             if ((time - (_rc getOrDefault ["time", time])) < AIC_RECOVER_WAIT || { !_calm }) then { continue };
             if (!_hasBase) then { [_grp, _rec, "no base to go home to, left to the garrison system"] call _fnc_giveUp; _changes = _changes + 1; continue };
+            private _minRide = ([_cmd, "transportMinDistance"] call AIC_fnc_getSetting) min 800;
+            if ((_leader distance2D _basePos) <= _minRide) then {
+                _rec set ["home", _baseId];
+                _rec set ["homeTime", time];
+                [_cmd, _grp, "DEFEND", _basePos, _baseId, true] call AIC_fnc_issueOrder;
+                _rc set ["phase", "WALK"];
+                _rc set ["time", time];
+                _changes = _changes + 1;
+                ["recover: %1 group %2 is %3 m from '%4', marches directly", [_side, groupId _grp, round (_leader distance2D _basePos), _baseId]] call AIC_fnc_log;
+                continue;
+            };
             if ((time - (_rc getOrDefault ["tryTime", -1e6])) < AIC_RECOVER_RETRY) then { continue };
             _rc set ["tryTime", time];
             private _tGrp = [_cmd, _grp, _basePos] call AIC_fnc_findTransport;
@@ -256,6 +270,15 @@ if (!_on) exitWith {
                     _changes = _changes + 1;
                     continue;
                 };
+                // do not abort an airborne/active TRANSPORTED RIDE mid-flight when the base falls;
+                // redirect final/home so the squad marches to the new base after landing
+                if (_baseChanged && { _phase isEqualTo "RIDE" } && { _task isEqualTo "TRANSPORTED" }) then {
+                    _rec set ["home", _baseId];
+                    _rec set ["final", createHashMapFromArray [["task", "DEFEND"], ["pos", +_basePos], ["objective", _baseId]]];
+                    _rec set ["taskPos", +_basePos];
+                    _rec set ["objective", _baseId];
+                    continue;
+                };
                 private _walkAgain = _baseChanged
                     || { _task isEqualTo "IDLE" }
                     || { _phase isEqualTo "RIDE" && { _task isNotEqualTo "TRANSPORTED" } && { _since > 60 } };
@@ -289,7 +312,7 @@ if (!_on) exitWith {
     private _bPos = _b getOrDefault ["pos", []];
     private _r = _b getOrDefault ["radius", 300];
     if !(_r isEqualType 0) then { _r = 300 };
-    private _ldr = leader _grp;
+    private _ldr = [_grp] call AIC_fnc_groupLeader;
     if (isNull _ldr || { !alive _ldr }) then { _ldr = _alive select 0; };
     if (count _b == 0 || { (_b getOrDefault ["owner", sideUnknown]) isNotEqualTo _side } || { !(_bPos isEqualType []) } || { count _bPos < 2 } || { ((getPosATL _ldr) distance2D _bPos) > (_r * 1.5) }) then { _rec deleteAt "refillDue"; continue };
     private _added = [_cmd, _grp, _due select 0] call AIC_fnc_refillGroup;

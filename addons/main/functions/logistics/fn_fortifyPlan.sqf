@@ -126,7 +126,7 @@ if (_threatPos isEqualTo []) then {
     {
         private _o = _x getOrDefault ["owner", sideUnknown];
         private _p = _x getOrDefault ["pos", []];
-        if (_o isNotEqualTo _side && { _o isNotEqualTo sideUnknown } && { _p isEqualType [] } && { count _p >= 2 } && { (_p distance2D _c) < _best }) then {
+        if (_o isNotEqualTo _side && { _o isNotEqualTo sideUnknown } && { (_side getFriend _o) < AIC_HOSTILE_FRIEND } && { _p isEqualType [] } && { count _p >= 2 } && { (_p distance2D _c) < _best }) then {
             _best = _p distance2D _c; _threatPos = _p;
         };
     } forEach ((_cmd getOrDefault ["objectives", []]) select { _x isEqualType createHashMap });
@@ -215,7 +215,7 @@ if (_nRoad > 0) then {
         private _off = [_d, _b] call _fnc_angDiff;
         if (_off > 50 && { _off < 130 }) then { continue };
         if (_off >= 130) then { _d = _d + 180; };
-        _rCands pushBack [abs ((_rp distance2D _c) - (_ring + 30)), _b, _rp, _d, _w max 4];
+        _rCands pushBack [(abs ((_rp distance2D _c) - (_ring + 30))) - 60 * cos ([_b, _threatDir] call _fnc_angDiff), _b, _rp, _d, _w max 4];
     } forEach _roads;
     _rCands sort true;
     private _blocks = [];

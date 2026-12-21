@@ -405,15 +405,24 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
                         private _xr = _groupData getOrDefault [hashValue _x, createHashMap];
                         private _fin = (_xr getOrDefault ["final", createHashMap]) getOrDefault ["pos", []];
                         if (_fin isEqualType [] && { count _fin >= 2 }) then {
-                            private _l = leader _x;
+                            private _l = [_x] call AIC_fnc_groupLeader;
                             if (!isNull _l && { alive _l }) then {
                                 [_l, "doMove", (getPosATL _l) getPos [40, (getPosATL _l) getDir _fin]] call AIC_fnc_do;
                             };
                         };
                     } forEach _activeGroups;
                 };
-                // 60 s more without the switch to COMBAT (no evading on the way out)
-                waitUntil { sleep 2; !alive _veh || { (_cmd getOrDefault ["enabled", false]) isNotEqualTo true } || { (time - _egress) > 60 } || { (_tRec getOrDefault ["rideId", -2]) isNotEqualTo _rideId } };
+                // 60 s more without the switch to COMBAT (no evading on the way out);
+                // RTB clears "rideId", so keep holding while task is TRANSPORT or RTB
+                waitUntil {
+                    sleep 2;
+                    private _cid = _tRec getOrDefault ["rideId", -2];
+                    !alive _veh
+                    || { (_cmd getOrDefault ["enabled", false]) isNotEqualTo true }
+                    || { (time - _egress) > 60 }
+                    || { _cid >= 0 && { _cid isNotEqualTo _rideId } }
+                    || { !((_tRec getOrDefault ["task", ""]) in ["TRANSPORT", "RTB"]) }
+                };
             };
         };
         private _drop = ["dropPos", _vPos] call _fnc_pos;
@@ -503,7 +512,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
             };
             // the last stretch: the pilot holds, the watcher steers
             if (!_guide) then {
-                if (_d < AIC_ROPE_GUIDE_RANGE && { (speed _veh) < 60 }) then {
+                if (_d < AIC_ROPE_GUIDE_RANGE && { (abs (speed _veh)) < 60 }) then {
                     _guide = true;
                     _holder = driver _veh;
                     [_holder, "disableAI", "MOVE"] call AIC_fnc_do;
@@ -567,16 +576,24 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
     };
 
     // put back what was changed on the helicopter (a ride still on, should
-    // the watcher end early, flies on CARELESS as it began; RTB sets its own)
+    // the watcher end early, flies on CARELESS as it began; RTB sets its own).
+    // RTB/IDLE clears "rideId", so restore flyInHeight/setMarch when cleared too
+    // without clobbering a newer ride whose rideId is >= 0 and different.
     call _fnc_release;
-    if (_roping && { (_tRec getOrDefault ["rideId", -2]) isEqualTo _rideId }) then {
+    private _curRideId = _tRec getOrDefault ["rideId", -2];
+    private _sameRide = _curRideId isEqualTo _rideId;
+    private _sameOrCleared = _sameRide || { _curRideId < 0 };
+    if (_roping && { _sameRide }) then {
         _tRec set ["ropeBusy", false];
     };
-    if (alive _veh && { (_tRec getOrDefault ["rideId", -2]) isEqualTo _rideId }) then {
-        if (_forced || { _height }) then { [_veh, "flyInHeight", [100, false]] call AIC_fnc_do; };
+    if (alive _veh && { _sameOrCleared }) then {
+        private _tTask = _tRec getOrDefault ["task", ""];
+        if (_forced || { _height }) then {
+            [_veh, "flyInHeight", [if (_tTask isEqualTo "SUPPORT") then { 60 } else { 100 }, false]] call AIC_fnc_do;
+        };
         if (_aware && { !isNull _tGroup }) then {
             [_tGroup, false] call AIC_fnc_setMarch;
-            if ((_tRec getOrDefault ["task", ""]) isEqualTo "TRANSPORT") then {
+            if (_tTask isEqualTo "TRANSPORT") then {
                 [_tGroup, "setBehaviour", "CARELESS"] call AIC_fnc_do;
             };
         };

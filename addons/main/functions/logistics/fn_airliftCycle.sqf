@@ -55,7 +55,7 @@ private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };
 private _fnc_inside = { params ["_g", "_veh"]; (units _g) select { alive _x && { (objectParent _x) isEqualTo _veh } } };
 // a squad off the lift: out of the plane if it stands, and IDLE or on with its order
 private _fnc_release = {
-    params ["_g", "_veh", "_withOrder"];
+    params ["_g", "_veh", "_withOrder", ["_aborted", false]];
     private _r = _g call _fnc_rec;
     if (count _r == 0) exitWith {};
     { [_x, "unassignVehicle"] call AIC_fnc_do; } forEach (units _g);
@@ -65,8 +65,11 @@ private _fnc_release = {
     _r deleteAt "airlift";
     _r set ["transport", grpNull];
     [_r] call AIC_fnc_setIdle;
+    if (_aborted) then { _r set ["rideAbortTime", time]; };
     if (_withOrder && { _final isEqualType createHashMap } && { (_final getOrDefault ["task", ""]) isNotEqualTo "" }) then {
-        [_cmd, _g, _final get "task", _final getOrDefault ["pos", getPosATL (leader _g)], _final getOrDefault ["objective", ""], true] call AIC_fnc_issueOrder;
+        private _gLdr = [_g] call AIC_fnc_groupLeader;
+        private _fbPos = if (!isNull _gLdr) then { getPosATL _gLdr } else { [0, 0, 0] };
+        [_cmd, _g, _final get "task", _final getOrDefault ["pos", _fbPos], _final getOrDefault ["objective", ""], true] call AIC_fnc_issueOrder;
     };
 };
 // the plane off the lift: RTB at an airfield (turnaround there), or IDLE
@@ -91,9 +94,9 @@ private _fnc_freePlane = {
     if (count _r == 0) exitWith {};
     _r deleteAt "airlift";
     _r set ["transport", grpNull];
-    [_g, "setBehaviour", "AWARE"] call AIC_fnc_do;
-    [_g, "setCombatMode", "YELLOW"] call AIC_fnc_do;
     if (_field isNotEqualTo []) then {
+        [_g, "setBehaviour", "CARELESS"] call AIC_fnc_do;
+        [_g, "setCombatMode", "BLUE"] call AIC_fnc_do;
         _r set ["task", "RTB"];
         _r set ["taskPos", +(_field select 1)];
         _r set ["airfield", _field select 0];
@@ -101,6 +104,8 @@ private _fnc_freePlane = {
         _r set ["objective", ""];
         _r set ["taskTime", time];
     } else {
+        [_g, "setBehaviour", "AWARE"] call AIC_fnc_do;
+        [_g, "setCombatMode", "YELLOW"] call AIC_fnc_do;
         [_r] call AIC_fnc_setIdle;
         _cmd deleteAt "airliftReadyCache";
     };
@@ -188,16 +193,32 @@ private _fnc_watchJump = {
 
     // ---------------------------------------------------- lost the plane
     // (dead pilot, or it cannot move: on the ground they get out, in the air
-    // they bail out by parachute when it is high enough, and go on with
-    // their orders from where they come down)
+    // they bail out by parachute and hand off to transportCycle's paraStarted
+    // tracker so ground orders wait until touchdown)
     if (!_pilotOk || { !canMove _veh }) then {
         private _alt = if (surfaceIsWater (getPosASL _veh)) then { (getPosASL _veh) select 2 } else { (getPosATL _veh) select 2 };
-        if (alive _veh && { !isTouchingGround _veh } && { _alt >= AIC_PARA_MIN_HEIGHT * 0.5 }) then {
+        private _airBail = alive _veh && { !isTouchingGround _veh } && { _alt >= AIC_PARA_MIN_HEIGHT * 0.5 };
+        if (_airBail) then {
             private _all = [];
             { _all append ([_x, _veh] call _fnc_inside); } forEach _pass;
             if (_all isNotEqualTo []) then { [_all, _veh] call AIC_fnc_paradrop; };
+            {
+                private _inG = [_x, _veh] call _fnc_inside;
+                if (_inG isNotEqualTo []) then {
+                    private _r = _x call _fnc_rec;
+                    _r deleteAt "airlift";
+                    _r set ["transport", grpNull];
+                    _r set ["transportVeh", _veh];
+                    _r set ["paraStarted", true];
+                    _r set ["paraTime", time];
+                    _r set ["rideAbortTime", time];
+                } else {
+                    [_x, _veh, true, true] call _fnc_release;
+                };
+            } forEach _pass;
+        } else {
+            { [_x, _veh, true, true] call _fnc_release; } forEach _pass;
         };
-        { [_x, _veh, true] call _fnc_release; } forEach _pass;
         if (!isNull _pGrp) then { [_lift] call _fnc_freePlane; };
         _lifts deleteAt _id;
         _changes = _changes + 1;
@@ -223,12 +244,13 @@ private _fnc_watchJump = {
                 _lifts deleteAt _id;
                 _changes = _changes + 1;
             };
-            private _go = _exiting isEqualTo [] && { _pass isNotEqualTo [] } && { (count _aboard) == (count _pass) } && { _age > AIC_AIRLIFT_JOIN };
+            private _full = ((_lift getOrDefault ["seats", 0]) - _booked) < AIC_TEAM_MIN_SIZE;
+            private _go = _exiting isEqualTo [] && { _pass isNotEqualTo [] } && { (count _aboard) == (count _pass) } && { _age > AIC_AIRLIFT_JOIN || { _full } };
             if (!_go && { _age > AIC_AIRLIFT_LOAD_MAX }) then {
                 // late squads go their way on foot (track any still inside until they exit)
                 {
                     if (([_x, _veh] call _fnc_inside) isNotEqualTo []) then { _exiting pushBackUnique _x; };
-                    [_x, _veh, true] call _fnc_release;
+                    [_x, _veh, true, true] call _fnc_release;
                 } forEach (_pass - _aboard);
                 _lift set ["exiting", _exiting];
                 _pass = _aboard;
@@ -249,10 +271,18 @@ private _fnc_watchJump = {
                 [_pGrp, "setSpeedMode", "FULL"] call AIC_fnc_do;
                 [_veh, "flyInHeight", AIC_AIRLIFT_HEIGHT] call AIC_fnc_do;
                 private _to = (_lift get "to") select 1;
+                private _via = [_cmd, getPosATL _veh, _to, true] call AIC_fnc_flightPath;
+                private _wpFirst = [];
+                if (_via isNotEqualTo []) then {
+                    _wpFirst = _pGrp addWaypoint [_via, 0];
+                    _wpFirst setWaypointType "MOVE";
+                    _wpFirst setWaypointCompletionRadius 300;
+                };
                 private _wp = _pGrp addWaypoint [_to, 0];
                 _wp setWaypointType "MOVE";
                 _wp setWaypointCompletionRadius 300;
-                [_pGrp, "setCurrentWaypoint", _wp] call AIC_fnc_do;
+                if (_wpFirst isEqualTo []) then { _wpFirst = _wp; };
+                [_pGrp, "setCurrentWaypoint", _wpFirst] call AIC_fnc_do;
                 _lift set ["phase", "FLY"];
                 _lift set ["phaseTime", time];
                 _lift set ["flyStart", time];
@@ -282,10 +312,19 @@ private _fnc_watchJump = {
                     _lift set ["landOrdered", false];
                     [_veh, "land", "NONE"] call AIC_fnc_do;
                     [_pGrp] call AIC_fnc_clearWaypoints;
-                    private _wp = _pGrp addWaypoint [_alt select 1, 0];
+                    private _altPos = _alt select 1;
+                    private _via = [_cmd, getPosATL _veh, _altPos, true] call AIC_fnc_flightPath;
+                    private _wpFirst = [];
+                    if (_via isNotEqualTo []) then {
+                        _wpFirst = _pGrp addWaypoint [_via, 0];
+                        _wpFirst setWaypointType "MOVE";
+                        _wpFirst setWaypointCompletionRadius 300;
+                    };
+                    private _wp = _pGrp addWaypoint [_altPos, 0];
                     _wp setWaypointType "MOVE";
                     _wp setWaypointCompletionRadius 300;
-                    [_pGrp, "setCurrentWaypoint", _wp] call AIC_fnc_do;
+                    if (_wpFirst isEqualTo []) then { _wpFirst = _wp; };
+                    [_pGrp, "setCurrentWaypoint", _wpFirst] call AIC_fnc_do;
                     ["airlift %1 (%2): airfield %3 is lost, diverts to airfield %4", [_id, _side, _to select 0, _alt select 0]] call AIC_fnc_log;
                 } else {
                     // never down at a lost airfield: over the destination they jump
@@ -313,7 +352,9 @@ private _fnc_watchJump = {
             };
             if ((_lift get "phase") isNotEqualTo "FLY") exitWith {};
             _to = _lift get "to";
-            if (!(_lift get "landOrdered") && { !isTouchingGround _veh } && { ((getPosATL _veh) select 2) > 40 }) then {
+            private _readyLand = (_veh distance2D (_to select 1)) < 3500
+                || { (currentWaypoint _pGrp) >= ((count waypoints _pGrp) - 1) };
+            if (!(_lift get "landOrdered") && { _readyLand } && { !isTouchingGround _veh } && { ((getPosATL _veh) select 2) > 40 }) then {
                 [_lift, _to] call _fnc_land;
             };
             // down and standing at the airfield
@@ -409,6 +450,7 @@ private _fnc_watchJump = {
                 if (call _down || { (time - (_lift get "phaseTime")) > (AIC_PARA_TIMEOUT + 30) }) then {
                     { [_x, objNull, true] call _fnc_release; } forEach _pass;
                     private _home = [_cmd, getPosATL _veh] call AIC_fnc_heldAirfield;
+                    [_pGrp] call AIC_fnc_clearWaypoints;
                     if (_home isNotEqualTo []) then { [_lift, _home] call _fnc_land; };
                     [_lift, _home, _home isNotEqualTo []] call _fnc_freePlane;
                     _lifts deleteAt _id;

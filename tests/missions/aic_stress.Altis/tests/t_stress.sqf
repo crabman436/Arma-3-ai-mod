@@ -35,7 +35,7 @@ private _t0 = diag_tickTime;
         private _c = if (_i % 5 == 0) then { _front getPos [[700, 700] select (_side == east), [270, 90] select (_side == east)] } else { _pos };
         private _at = [_c, 1500] call _fnc_land;
         switch (true) do {
-            case (_i % 10 == 1): { [_p + "_MRAP_01_hmg_F", _at] call AIC_T_veh; };
+            case (_i % 10 == 1): { [[_p + "_MRAP_01_hmg_F", "O_MRAP_02_hmg_F"] select (_side == east), _at] call AIC_T_veh; };
             case (_i % 10 == 2 && { _side == west }): { ["B_MRAP_01_gmg_F", _at] call AIC_T_veh; };
             case (_i % 10 == 2): { ["O_MRAP_02_gmg_F", _at] call AIC_T_veh; };
             case (_i % 20 == 3): { [[_p + "_Truck_01_transport_F", "O_Truck_02_transport_F"] select (_side == east), _at] call AIC_T_veh; };
