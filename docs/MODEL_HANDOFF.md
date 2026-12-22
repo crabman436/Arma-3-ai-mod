@@ -551,3 +551,28 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
 - **Zero-bug areas confirmed in the 5-way review:** `AIC_fnc_jevCallback`, `AIC_fnc_jevState`, `extension/aic_jev/`, `addons/main/functions/ui/`, `addons/main/functions/intel/`, configs, and `.github/workflows/`.
 - **Untouched artifacts & unavailable tools:** `extension/aic_jev/dist/` untouched. `hemtt`, `arma3server` / `arma3server_x64.exe`, and `shellcheck` are unavailable in this Linux VM; `tests/live_api.rs` (`#[ignore]`) requires `TYPESAFE_API_KEY` + network.
 - **Concrete next step:** Branch `goal/bugfixes-and-ai-improvements` contains Waves 1–15 locally (unpushed). Push and open a PR when authorized, run GitHub Actions (`sqf-and-hemtt.yml`, `build-extension.yml`), and execute `./tests/run-arma-tests.sh` on an Arma 3 host.
+
+### 2026-12-21 — Claude (Opus 5.6), first in-game runs since PR #14, review of PRs #15–#18
+
+- **Authorized scope:** code review, fixes and PRs; the owner then handed over the project, including merge decisions.
+- **Start → result:** `497c193` → [`dfe86d9`](https://github.com/crabman436/Arma-3-ai-mod/commit/dfe86d9) on `claude/arma3-ai-coordination-qilgd4`.
+- **Work completed:**
+  - Reviewed PRs #15–#17: F14–F18 found and fixed ([PR #19](https://github.com/crabman436/Arma-3-ai-mod/pull/19)–[PR #22](https://github.com/crabman436/Arma-3-ai-mod/pull/22)). [PR #23](https://github.com/crabman436/Arma-3-ai-mod/pull/23) repairs regression tests that had never run in Arma.
+  - Reviewed PR #18: 14 defects by review and one in-game (fast rope), all fixed in [PR #24](https://github.com/crabman436/Arma-3-ai-mod/pull/24), which contains all of PR #18. Its table lists each one.
+- **Tests run** (local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods):
+  - PRs #19–#23 combined (tree of `6d49167`): 344 pass, 0 fail, no script errors.
+  - PR #24: 443 pass, 3 fail at `5a1d069`. The 3 failures were test setups, fixed in `d3576ee` and passed 12 runs of 12. The full suite was not repeated after that; `addons/` did not change.
+  - Load test, 80 groups a side for 600 s, one run of each version side by side: FPS 29 with both; planning cycle 2382 / 2232 ms (west / east) against 2071 / 1901 ms before PR #24.
+  - Linter, `hemtt check`, `hemtt build`: pass. Rust tests: pass in CI (no `cargo` on this PC).
+- **Status transitions:** F14, F15, F16, F18 created → VERIFIED; F17 created → FIXED; I01 FIXED → VERIFIED; I02 IN_REVIEW → FIXED. F01–F13, I03–I07 and R01–R02 were not reassessed, though most of F02–F13 have tests in the suite that passed.
+- **Not tested / open:**
+  - Human players, other mods (ACE, CBA), more than one headless client.
+  - F17: `switchMove` and `sideChat` in whitelist mode, and the exploit itself.
+  - `extension/aic_jev/dist/` is still the build of `caf761d`; PR #18's Rust changes are not in it. The old binaries work with the new scripts.
+- **Lessons for tests:**
+  - A test commander must stay `"enabled"`: the helicopter and airlift watchers end when it is not. `AIC_T_cmd` stops only its planning loop.
+  - `isTouchingGround` follows a teleport a frame later, and a deleted object is still listed until the next frame.
+  - `lineIntersectsSurfaces` hits rope segments.
+  - `exitWith` in a `then {}` block leaves only that block.
+- **Claims:** none held.
+- **Concrete next step:** review the IN_REVIEW status of F01–F13 against the passing tests, then rebuild the `dist/` binaries.
