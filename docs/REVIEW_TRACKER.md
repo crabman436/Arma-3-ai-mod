@@ -1453,7 +1453,7 @@ A `B_Plane_CAS_01_dynamicLoadout_F` that knew an `O_APC_Wheeled_02_rcws_v2_F` fl
 - [ ] Implementation or resolution landed and is linked.
 - [ ] Acceptance checks passed and verification evidence is linked.
 
-In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the helicopter was destroyed within 15 s of its landing order, with all 16 men. Eleven other flights to drops within 60 m of it landed there; one gave the spot up (F20). In one more flight a squad member was lost before take-off (15 of 16 aboard). The flights with a landing log (height, speed, slope, objects near) did not crash.
+In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the helicopter was destroyed within 15 s of its landing order, with all 16 men. Ten other flights to drops within 60 m of it landed there; two gave the spot up: one landed at the alternate LZ, the other is F20. In one more flight a squad member was lost before take-off (15 of 16 aboard). The flights with a landing log (height, speed, slope, objects near) did not crash.
 
 **Acceptance checks for closure:**
 
