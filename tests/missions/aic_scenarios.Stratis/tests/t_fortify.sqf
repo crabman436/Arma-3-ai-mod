@@ -110,4 +110,7 @@ private _propsAfter = count (_all select { !(_x isKindOf "StaticWeapon") });
 private _stacked = _all select { private _o = _x; (_all findIf { _x isNotEqualTo _o && { typeOf _x == typeOf _o } && { (_x distance _o) < 1 } }) >= 0 };
 [_id, _stacked isEqualTo [], format ["new owner stacks nothing on what stands (props %1 -> %2, stacked %3)", _propsBefore, _propsAfter, count _stacked]] call AIC_T_check;
 private _eGuns = (_all select { _x isKindOf "StaticWeapon" && { (_x getVariable ["AIC_fortSide", sideUnknown]) isEqualTo west } && { (crew _x) isEqualTo [] } && { (_x distance2D (_base get "pos")) < 250 } });
-[_id, _eGuns isEqualTo [], format ["no empty west guns left in the base after the east plan (%1 left)", count _eGuns]] call AIC_T_check;
+// (only a gun on a spot of the new owner's plan is replaced, within 3 m: the east faces its own threat, so its spots may differ)
+private _eSpots = (((_eBase getOrDefault ["fort", createHashMap]) getOrDefault ["items", []]) select { (_x select 0) == "STATIC" }) apply { _x select 2 };
+private _onSpot = _eGuns select { private _o = _x; (_eSpots findIf { (_o distance2D _x) < 3 }) >= 0 };
+[_id, _eSpots isNotEqualTo [] && { _onSpot isEqualTo [] }, format ["no empty west gun left on a spot of the east plan (%1 on its %2 spots, %3 elsewhere in the base)", count _onSpot, count _eSpots, (count _eGuns) - (count _onSpot)]] call AIC_T_check;
