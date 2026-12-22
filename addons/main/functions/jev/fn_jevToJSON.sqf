@@ -26,7 +26,7 @@
         [[1, "two", nil, [3, -4.25]]] call AIC_fnc_jevToJSON    -> [1,"two",null,[3,-4.25]]
         ["say ""hi"" \ bye"] call AIC_fnc_jevToJSON             -> "say \"hi\" \\ bye"
         [1e-05] call AIC_fnc_jevToJSON                          -> 0.00001
-        [123456789] call AIC_fnc_jevToJSON                      -> 123456789
+        [12345678] call AIC_fnc_jevToJSON                       -> 12345678   (exact up to 2^24 = 16777216: SQF numbers are 32-bit floats)
         [1 / 3] call AIC_fnc_jevToJSON                          -> 0.333333
         [west] call AIC_fnc_jevToJSON                           -> null
 */
