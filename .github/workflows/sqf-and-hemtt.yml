@@ -50,6 +50,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: arma-actions/hemtt@a0570ddd80d2b7be9c0f052494c0f700b42668dd # v1
+        # (without a token the release lookup shares the runner's rate limit and fails at times)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - name: HEMTT check
         run: hemtt check
       - name: HEMTT build
