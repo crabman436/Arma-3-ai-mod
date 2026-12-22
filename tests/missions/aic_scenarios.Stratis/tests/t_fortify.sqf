@@ -104,6 +104,8 @@ for "_i" from 1 to 30 do {
     [_ce] call AIC_fnc_fortifyCycle;
     if ((_eBase getOrDefault ["fort", createHashMap]) getOrDefault ["done", false]) exitWith {};
 };
+// a gun deleted in this frame is still listed until the next one
+sleep 1;
 private _all = (allMissionObjects "All") select { (_x getVariable ["AIC_fortSide", sideUnknown]) isNotEqualTo sideUnknown };
 private _propsAfter = count (_all select { !(_x isKindOf "StaticWeapon") });
 // the new owner may face its own threat (new nests), but never stacks a second object on one that stands
