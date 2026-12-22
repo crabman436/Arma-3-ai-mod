@@ -39,6 +39,9 @@ params [
 ];
 
 if (!isServer || {isNull _group}) exitWith {false};
+// a march AIC_fnc_hcBalance means to take up again: any later word on the
+// group's march (a new order, idle, contact) settles it instead
+_group setVariable ["AIC_marchResume", nil];
 if ((_group getVariable ["AIC_marching", false]) isEqualTo _on) exitWith {_on};
 _group setVariable ["AIC_marching", _on];
 
