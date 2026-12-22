@@ -2,12 +2,14 @@
 call compile preprocessFileLineNumbers "harness.sqf";
 [[
     "tests\t_f08_power.sqf",
+    "tests\t_f01_danger_close.sqf",
     "tests\t_f07_antiair.sqf",
     "tests\t_f02_park.sqf",
     "tests\t_f03_f04_surplus.sqf",
     "tests\t_f05_direct_go.sqf",
     "tests\t_f06_hq_capture.sqf",
     "tests\t_f09_cas_rearm.sqf",
+    "tests\t_f19_air_reveal.sqf",
     "tests\t_f10_march.sqf",
     "tests\t_f11_split.sqf",
     "tests\t_f12_supply_abort.sqf",
@@ -18,6 +20,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_replan.sqf",
     "tests\t_hc.sqf",
     "tests\t_hc_march.sqf",
+    "tests\t_player.sqf",
     "tests\t_path.sqf",
     "tests\t_cache.sqf",
     "tests\t_assault.sqf",

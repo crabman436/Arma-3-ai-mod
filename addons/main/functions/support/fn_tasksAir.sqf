@@ -12,7 +12,9 @@
           3. reveals each nearby contact's "known" objects (within 400 m
              of the target, AIC_fnc_gatherIntel) to the air group with full
              knowledge, and has the crew target a known vehicle (else man)
-             from the highest-"power" such contact (doTarget),
+             from the highest-"power" such contact (doTarget). What the
+             engine forgets again because it is beyond the view distance is
+             shown to the crew on the way in (AIC_fnc_airReveal),
           4. an attack run (mode "CAS", default):
              - planes fly at 450 m, sample 3 IP bearings (direct, +-40 deg)
                away from known AA contacts, run in from AIC_CAS_IP_PLANE,
@@ -206,6 +208,7 @@ _loiterPos set [2, 0];
 private _vPos = getPosATL _veh;
 private _runIn = _target getDir _vPos;
 private _first = [];
+private _attackWp = -1;
 if (_mode isEqualTo "CAP") then {
     if ((_vPos distance2D _target) > 1000) then {
         private _via = [_cmd, [_vPos select 0, _vPos select 1, 0], _target, _isPlane] call AIC_fnc_flightPath;
@@ -215,6 +218,7 @@ if (_mode isEqualTo "CAP") then {
     };
     private _wpCap = [_target, "SAD", "COMBAT", "RED", "FULL", 800] call _fnc_wp;
     if (_first isEqualTo []) then { _first = _wpCap; };
+    _attackWp = _wpCap select 1;
 } else {
     private _ipDist = [AIC_CAS_IP_HELI, AIC_CAS_IP_PLANE] select _isPlane;
     // pick the safest IP / battle-position bearing across direct and +-40 deg
@@ -245,10 +249,12 @@ if (_mode isEqualTo "CAP") then {
     if (_isPlane) then {
         private _wpStrike = [_target, "SAD", "COMBAT", "RED", "FULL", 600] call _fnc_wp;
         if (_first isEqualTo []) then { _first = _wpStrike; };
+        _attackWp = _wpStrike select 1;
     } else {
         // gunships fight from the standoff battle position instead of overflying
         private _wpBp = [_ip, "SAD", "COMBAT", "RED", "FULL", 350] call _fnc_wp;
         if (_first isEqualTo []) then { _first = _wpBp; };
+        _attackWp = _wpBp select 1;
     };
 
     // flank break toward the safer side, then detour back to loiter
@@ -292,6 +298,7 @@ if (count _record > 0) then {
     // otherwise monitorOrders sees a stale lastMoveTime and re-issues
     _record set ["lastPos", getPosATL _leader];
     _record set ["lastMoveTime", time];
+    [_cmd, _group, _target, _mode, _attackWp] call AIC_fnc_airReveal;
 };
 
 ["tasksAir (%1): %2 (%3) tasked with %7 at %4, run-in from %5 degrees%6", [
