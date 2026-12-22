@@ -19,6 +19,9 @@
  *   when the group drives its own vehicles (the infantry it carries
  *   dismounts, the vehicles stay), then HOLD in STEALTH. Combat mode GREEN
  *   throughout: the group defends itself but does not open fire.
+ *   The passengers, not the crew, get the unit variable "AIC_dismounted" =
+ *   their vehicle: AIC_fnc_clearWaypoints puts them back in as cargo on the
+ *   next order (a driver who bailed out keeps his driver's seat).
  *   Writes the record keys "reconPos" (the overwatch point) and
  *   "reconArrive" (-1: not there yet; AIC_fnc_monitorOrders sets the time).
  *
@@ -174,12 +177,18 @@ if ((_from distance2D _spot) > 800) then {
 };
 private _firstFinalWp = [];
 if (_carries) then {
+    // passengers on firing-from-vehicle seats sit in a turret, not in cargo
+    private _ffv = [];
+    {
+        { if (_x param [4, false]) then {_ffv pushBack (_x select 0)} } forEach (fullCrew [_x, "turret", false]);
+    } forEach _vehicles;
     {
         private _rv = objectParent _x;
         if (isNull _rv && {((assignedVehicleRole _x) param [0, ""]) == "cargo"}) then {
             _rv = assignedVehicle _x;
         };
-        if (alive _x && {!isNull _rv} && {alive _rv} && {!(_rv isKindOf "StaticWeapon")} && {!isPlayer _x} && {_rv in _vehicles || {(_rv getCargoIndex _x) >= 0}}) then {
+        if (alive _x && {!isNull _rv} && {alive _rv} && {!(_rv isKindOf "StaticWeapon")} && {!isPlayer _x}
+            && {if (isNull objectParent _x) then {_rv in _vehicles} else {(_rv getCargoIndex _x) >= 0 || {_x in _ffv}}}) then {
             _x setVariable ["AIC_dismounted", _rv];
         };
     } forEach (units _group);

@@ -16,6 +16,12 @@
         the next cluster / group is tried; one battery fires per cycle. Rounds per gun scale with cluster
         power (2..6).
 
+        Smoke ("smokeRequests"): one request served per cycle, the assaults'
+        screens before those of broken squads ("_defSmoke_" ids,
+        AIC_fnc_updateGroups). Each kind has its own AIC_SMOKE_COOLDOWN
+        ("lastSmokeTime" / "lastDefSmokeTime"), so a broken squad's screen
+        never holds an assault's back.
+
         Air (if "useAir"; a new sortie waits for "airCooldown" since
         "lastAirTime", an aircraft already up on a sortie with ammunition
         left goes straight on; no strike with own troops within
@@ -67,8 +73,10 @@
         getArtilleryETA (capped 250 m), and wide clusters (> 30 m spread)
         fire with battery sheaf dispersion. Fresh airborne contacts let
         idle AA-armed aircraft scramble for CAP-only on a 30 s "lastCapTime"
-        floor, bypassing ground "airCooldown". Cooldown and danger close
-        apply as always.
+        floor, bypassing ground "airCooldown"; one sortie per airborne
+        contact: those within 800 m of an unfinished intercept's target
+        (record "capGroup", where it is seen now) or target spot are left
+        to it. Cooldown and danger close apply as always.
 
     Parameters:
         0: HASHMAP - commander
@@ -225,6 +233,11 @@ if !(_assaultsAll isEqualType createHashMap) then { _assaultsAll = createHashMap
 private _anyGo = ((values _assaultsAll) findIf { _x isEqualType createHashMap && { (_x getOrDefault ["state", ""]) isEqualTo "GO" } }) >= 0;
 private _smokeReqs = _cmd getOrDefault ["smokeRequests", []];
 if !(_smokeReqs isEqualType []) then { _smokeReqs = []; };
+// a screen for a broken squad (AIC_fnc_updateGroups), not for an assault
+private _fnc_isDefSmoke = {
+    params ["_sId"];
+    _sId isEqualType "" && { (_sId select [0, 10]) isEqualTo "_defSmoke_" }
+};
 if (_smokeReqs isNotEqualTo []) then {
     private _origSmokeCount = count _smokeReqs;
     _smokeReqs = _smokeReqs select {
@@ -233,7 +246,7 @@ if (_smokeReqs isNotEqualTo []) then {
         } else {
             private _sId = _x select 2;
             private _age = _now - (_x select 1);
-            if (_sId isEqualType "" && { (_sId select [0, 10]) isEqualTo "_defSmoke_" }) then {
+            if ([_sId] call _fnc_isDefSmoke) then {
                 _age <= 60
             } else {
                 private _aRec = _assaultsAll getOrDefault [_sId, createHashMap];
@@ -328,7 +341,9 @@ private _artyPrep = if (count _prepPos >= 2) then { [_prepPos, _now] } else { _p
 // stays ahead of HE to screen active assaults.
 //  - smoke: AIC_fnc_assaultCycle asks for a screen on the near edge of the
 //    objective as an assault goes in ("smokeRequests" = [[points], time,
-//    id]); the first ready (not danger-close-blocked) request is served,
+//    id]), AIC_fnc_updateGroups for one in front of a squad that broke (id
+//    "_defSmoke_..."); the first ready (not danger-close-blocked) request is
+//    served, the assaults' before the others and each kind on its own cooldown,
 //    AIC_SMOKE_ROUNDS from 1 gun per point, one screen per AIC_SMOKE_COOLDOWN
 //    s; if matching batteries in range exist but are currently busy the
 //    request waits up to AIC_SMOKE_REQUEST_MAX s. Requests older than
@@ -389,7 +404,10 @@ if (_useArty) then {
             && { _uSide isEqualTo _sideS || { _uSide in [west, east, independent] && { (_sideS getFriend _uSide) >= AIC_HOSTILE_FRIEND } } }
         };
         if (_smokeReqs isNotEqualTo []) then {
+            _smokeReqs = (_smokeReqs select { !([_x select 2] call _fnc_isDefSmoke) })
+                + (_smokeReqs select { [_x select 2] call _fnc_isDefSmoke });
             private _cooldownOk = (_now - (_cmd getOrDefault ["lastSmokeTime", -1e6])) >= AIC_SMOKE_COOLDOWN;
+            private _defCooldownOk = (_now - (_cmd getOrDefault ["lastDefSmokeTime", -1e6])) >= AIC_SMOKE_COOLDOWN;
             private _wOff = [-(wind select 0) * 12, -(wind select 1) * 12, 0];
             private _wLen = vectorMagnitude _wOff;
             if (_wLen > 60) then { _wOff = _wOff vectorMultiply (60 / _wLen); };
@@ -398,7 +416,9 @@ if (_useArty) then {
             {
                 private _req = _x;
                 private _started = (_req param [3, false]) isEqualTo true;
-                if (_served || { !_started && { !_cooldownOk } }) then {
+                private _isDef = [_req select 2] call _fnc_isDefSmoke;
+                private _lastSmoke = _cmd getOrDefault ["lastSmokeTime", -1e6];
+                if (_served || { !_started && { !([_cooldownOk, _defCooldownOk] select _isDef) } }) then {
                     _newReqs pushBack _req;
                     continue;
                 };
@@ -422,6 +442,11 @@ if (_useArty) then {
                         _anyFreeCapable = true;
                         if ([_cmd, _grp, _p, AIC_SMOKE_ROUNDS, "SMOKE", false, 1] call AIC_fnc_fireMission) then {
                             _laid = _laid + 1;
+                            // fireMission stamped the assaults' cooldown
+                            if (_isDef) then {
+                                _cmd set ["lastSmokeTime", _lastSmoke];
+                                _cmd set ["lastDefSmokeTime", time];
+                            };
                         } else {
                             _left pushBack _x;
                         };
@@ -446,7 +471,9 @@ if (_useArty) then {
                     };
                     _newReqs pushBack _req;
                     // unstarted request waiting on busy guns keeps cooldown priority
-                    if (!_started && { !_anyFreeCapable }) then { _cooldownOk = false; };
+                    if (!_started && { !_anyFreeCapable }) then {
+                        if (_isDef) then { _defCooldownOk = false; } else { _cooldownOk = false; };
+                    };
                 };
             } forEach _smokeReqs;
             _smokeReqs = _newReqs;
@@ -901,6 +928,7 @@ if (_useAir && {_flyWeather}) then {
 
     private _available = [];   // [group, vehicle, maxRange, isPlane, onSortie, hasGroundAmmo, hasAaAmmo]
     private _busyTargets = []; // positions currently being struck
+    private _busyAir = [];     // where the targets of unfinished intercepts are seen now
     {
         private _grp = _x;
         private _rec = _groupData getOrDefault [hashValue _grp, createHashMap];
@@ -922,6 +950,12 @@ if (_useAir && {_flyWeather}) then {
 
         if (!_free) then {
             if (_task == "SUPPORT" && { _taskPos isEqualType [] } && { count _taskPos >= 2 }) then { _busyTargets pushBack _taskPos; };
+            // an aircraft has long left the spot its interceptor was sent to
+            private _capGroup = _rec getOrDefault ["capGroup", grpNull];
+            if (_task == "SUPPORT" && { !isNull _capGroup }) then {
+                private _capIdx = _airEnemyContacts findIf { (_x getOrDefault ["group", grpNull]) isEqualTo _capGroup };
+                if (_capIdx >= 0) then { _busyAir pushBack ((_airEnemyContacts select _capIdx) get "pos"); };
+            };
             continue;
         };
         private _onSortie = _task == "SUPPORT";
@@ -1085,7 +1119,7 @@ if (_useAir && {_flyWeather}) then {
             private _bestCapKey = 1e9;
             {
                 private _tPos = _x get "pos";
-                if (_busyTargets findIf { (_x distance2D _tPos) < 800 } >= 0) then { continue };
+                if ((_busyTargets + _busyAir) findIf { (_x distance2D _tPos) < 800 } >= 0) then { continue };
                 private _heliAaVeto = (_aaZones findIf {
                     _x params ["_ap", "_lvl"];
                     (_tPos distance2D _ap) < ([1100, 2200] select (_lvl >= 2))

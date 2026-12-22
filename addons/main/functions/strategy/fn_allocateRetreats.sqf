@@ -6,7 +6,11 @@
         already-retreating groups to DEFEND a quiet rally objective / owned HQ
         or RETREAT to their rally point (aircraft to HQ / owned bases).
         Uses AIC_fnc_groupLeader so dead-leader promotion lag does not skip
-        retreating squads, and refuses to DEFEND an enemy-held HQ.
+        retreating squads, and refuses to DEFEND an enemy-held HQ. With the
+        HQ lost and no other rally point, a group already at the HQ is not
+        sent on a RETREAT to where it stands: ground groups DEFEND their own
+        position (objective "", kept from cycle to cycle), aircraft are only
+        marked handled.
         Mutates _plan and _handled in place.
 
     Parameters:
@@ -178,7 +182,23 @@ private _fnc_assign = {
                 // them (sticky while retreating), aircraft to the HQ
                 private _dest = if (_isAir) then { _hq } else { [_cmd, _grp] call AIC_fnc_rallyPoint };
                 if (isNil "_dest" || { !(_dest isEqualType []) } || { count _dest < 2 }) then { _dest = _hq; };
-                [_grp, "RETREAT", _dest, ""] call _fnc_assign;
+                // the HQ is lost and nothing else is held: a group already
+                // there would finish that RETREAT at once, go IDLE and get it
+                // again every cycle. It holds where it is instead; the place
+                // it was given stays (vehicles hold up to ~150 m from it)
+                private _holding = !_isAir && { _task == "DEFEND" }
+                    && { (_rec getOrDefault ["objective", ""]) isEqualTo "" }
+                    && { _recPos isEqualType [] } && { count _recPos >= 2 }
+                    && { (_recPos distance2D _hq) < _homeR };
+                if (!_hqOwned && { (_dest distance2D _hq) < 1 } && { _holding || { (_lpos distance2D _hq) < _homeR } }) then {
+                    if (_isAir) then {
+                        _handled set [_hv, true];
+                    } else {
+                        [_grp, "DEFEND", [_lpos, _recPos] select _holding, ""] call _fnc_assign;
+                    };
+                } else {
+                    [_grp, "RETREAT", _dest, ""] call _fnc_assign;
+                };
             };
         };
     };

@@ -10,11 +10,21 @@
  *   AIC_RALLY_THREAT_CONE degrees of the bearing to the threat are only
  *   used when nothing else exists. Never the objective the group is
  *   retreating from: the one its leader stands in and the one its current
- *   task is about (record "objective"). Falls back to the commander "hq".
+ *   task is about (record "objective"). A place whose way there passes a
+ *   threat cluster counts as 2000 m farther per cluster.
+ *   With no place behind, the commander "hq" comes before any place in
+ *   front while the place there is the side's own (BASE_HQ, or the base or
+ *   objective "hq" moved to while BASE_HQ is lost, AIC_fnc_updateObjectives)
+ *   and it is not towards the threat, or the group stands in it - also when
+ *   it is threatened or the group's current objective: a broken group is
+ *   not sent through the enemy instead. A place in front replaces such an
+ *   HQ only when an enemy is on the way to the HQ and none on the way to
+ *   that place. Falls back to the "hq".
  *   Sticky: a group already on RETREAT keeps the rally objective it was
  *   given (record "rallyObj") while that place is still a valid rally
  *   point, and keeps the hq when the hq was its rally point (record
- *   "rallyHq" true), so planners asking every cycle never flip the order
+ *   "rallyHq" true) while the hq is the side's own and no enemy is on the
+ *   way to it, so planners asking every cycle never flip the order
  *   between two places (AIC_fnc_issueOrder skips the identical order).
  *   Side effect: writes the record's "rallyObj" (objective id, "" = hq) and
  *   "rallyHq" (true when the hq was picked). Both only mean something while
@@ -77,6 +87,18 @@ private _fnc_segDist = {
     _p distance2D [(_a select 0) + _t * _vx, (_a select 1) + _t * _vy, 0]
 };
 
+// is an enemy on the way to a place: within 400 m of the line to it and not
+// behind the group (the threat it falls back from included, at any distance)
+private _enemies = if (count _threatPos >= 2) then {_threatCentres + [_threatPos]} else {_threatCentres};
+private _fnc_blocked = {
+    params ["_p"];
+    private _dir = _gPos getDir _p;
+    (_enemies findIf {
+        ([_x, _gPos, _p] call _fnc_segDist) < 400
+        && {(abs (((_gPos getDir _x) - _dir + 540) % 360 - 180)) < 90}
+    }) >= 0
+};
+
 // a held, uncontested place
 private _fnc_valid = {
     params ["_obj"];
@@ -88,25 +110,32 @@ private _fnc_valid = {
     && {(_threatCentres findIf {(_x distance2D _p) < (_r + AIC_OBJ_THREAT_RANGE)}) < 0}
 };
 
-// --- the places it is retreating from and HQ validity -------------------------
+// --- the places it is retreating from, and the HQ --------------------------------
 private _fromIds = [];
 private _curObj = _rec getOrDefault ["objective", ""];
 if (_curObj isEqualType "" && {_curObj isNotEqualTo ""}) then {_fromIds pushBack _curObj};
 
-private _hqObj = [_cmd, AIC_BASE_ID] call AIC_fnc_getObjective;
+// the place at the "hq": not always BASE_HQ, the "hq" moves when that is lost
+private _hqObj = createHashMap;
+if (_hq isNotEqualTo []) then {
+    private _objs = _cmd getOrDefault ["objectives", []];
+    private _i = _objs findIf {
+        _x isEqualType createHashMap && {
+            private _p = _x getOrDefault ["pos", []];
+            _p isEqualType [] && {count _p >= 2} && {(_p distance2D _hq) < 2}
+        }
+    };
+    if (_i >= 0) then {_hqObj = _objs select _i};
+};
 private _hqRad = if (count _hqObj > 0) then {
     private _hr = _hqObj getOrDefault ["radius", 300];
     if (_hr isEqualType 0 && { _hr > 0 }) then { _hr } else { 300 }
 } else { 300 };
-private _hqOwnerOk = (count _hqObj == 0) || { (_hqObj getOrDefault ["owner", sideUnknown]) isEqualTo _side };
-private _hqSafe = _hq isNotEqualTo []
-    && { _hqOwnerOk }
-    && { (_threatCentres findIf { (_x distance2D _hq) < (_hqRad + AIC_OBJ_THREAT_RANGE) }) < 0 };
-private _hqValid = _hqSafe && { !(AIC_BASE_ID in _fromIds) } && { (_gPos distance2D _hq) >= _hqRad };
+private _hqOurs = _hq isNotEqualTo [] && { count _hqObj == 0 || { (_hqObj getOrDefault ["owner", sideUnknown]) isEqualTo _side } };
 
 // --- sticky while retreating -------------------------------------------------
 private _retreating = (_rec getOrDefault ["task", ""]) isEqualTo "RETREAT";
-if (_retreating && {(_rec getOrDefault ["rallyHq", false]) isEqualTo true} && {_hqSafe && { !(AIC_BASE_ID in _fromIds) }}) exitWith {_hq};
+if (_retreating && {(_rec getOrDefault ["rallyHq", false]) isEqualTo true} && {_hqOurs} && {!([_hq] call _fnc_blocked)}) exitWith {_hq};
 private _keep = _rec getOrDefault ["rallyObj", ""];
 if !(_keep isEqualType "") then {_keep = ""};
 if (_retreating && {_keep isNotEqualTo ""}) then {
@@ -152,17 +181,22 @@ if (_behindKeys isNotEqualTo []) then {
     _behindKeys sort true;
     _pick = _entries select ((_behindKeys select 0) select 1);
 } else {
-    // nothing behind: a valid HQ not towards the threat (and clear corridor if alternatives exist)
-    private _hqBehind = _hqValid && {
-        (_threatDir < 0 || {(abs (((_gPos getDir _hq) - _threatDir + 540) % 360 - 180)) >= AIC_RALLY_THREAT_CONE})
-        && {
-            _frontKeys isEqualTo []
-            || { ({ (_x distance2D _gPos) > 300 && { ([_x, _gPos, _hq] call _fnc_segDist) < 400 } } count _threatCentres) == 0 }
-        }
+    // nothing behind: our HQ if it is not towards the threat (standing in it,
+    // the bearing to its centre means nothing), else the best place in front
+    private _hqBehind = _hqOurs && {
+        _threatDir < 0
+        || {(_gPos distance2D _hq) < _hqRad}
+        || {(abs (((_gPos getDir _hq) - _threatDir + 540) % 360 - 180)) >= AIC_RALLY_THREAT_CONE}
     };
-    if (!_hqBehind && {_frontKeys isNotEqualTo []}) then {
-        _frontKeys sort true;
-        _pick = _entries select ((_frontKeys select 0) select 1);
+    _frontKeys sort true;
+    private _at = if (!_hqBehind) then {0} else {
+        // only a clear way in front beats a blocked way back
+        if ([_hq] call _fnc_blocked) then {
+            _frontKeys findIf {!([(_entries select (_x select 1)) select 1] call _fnc_blocked)}
+        } else {-1}
+    };
+    if (_at >= 0 && {_at < count _frontKeys}) then {
+        _pick = _entries select ((_frontKeys select _at) select 1);
     };
 };
 

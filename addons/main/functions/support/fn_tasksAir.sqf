@@ -23,13 +23,17 @@
                engage from standoff SAD, break laterally 100 deg toward
                the safer flank, and return to loiter via AIC_fnc_flightPath,
            or an air intercept (mode "CAP"): matches target altitude
-           (150..800 m), reveals nearby airborne contacts, intercepts with
-           SAD, and returns to high loiter,
+           (150..800 m, planes 300..800 m: the height also holds for the way
+           back and the loiter), reveals nearby airborne contacts, intercepts
+           with SAD, and returns to high loiter,
         5. LOITER waypoint near the commander's HQ (AWARE / YELLOW) to
            return to and hold after the sortie.
         The group record gets task "SUPPORT"; the index of the loiter
         waypoint is stored on the group as "AIC_airLoiterWp" so the support
-        cycle knows when the aircraft is back and available again.
+        cycle knows when the aircraft is back and available again. Record
+        "capGroup" is the enemy group a "CAP" sortie is after (the airborne
+        contact nearest the target position; grpNull for "CAS"), so the
+        support cycle still knows it once it has flown on.
         Sets "lastAirTime" ("lastCapTime" for "CAP") on the commander and
         reports to players. Cooldowns and target choice are the caller's
         (AIC_fnc_supportCycle).
@@ -124,6 +128,8 @@ private _preyPower = -1;
 private _aaContacts = [];
 private _capAlt = [200, 400] select _isPlane;
 private _revealRange = [400, 800] select (_mode isEqualTo "CAP");
+private _capGroup = grpNull;
+private _capGroupDist = 1e9;
 {
     private _cPos = _x getOrDefault ["pos", []];
     if !(_cPos isEqualType [] && { count _cPos >= 2 }) then { continue };
@@ -138,6 +144,10 @@ private _revealRange = [400, 800] select (_mode isEqualTo "CAP");
         private _airContact = (_x getOrDefault ["airborne", false]) isEqualTo true;
         if (_mode isEqualTo "CAP" && { !_airContact }) then { continue };
         if (_mode isEqualTo "CAS" && { _airContact }) then { continue };
+        if (_mode isEqualTo "CAP" && { (_cPos distance2D _target) < _capGroupDist }) then {
+            _capGroupDist = _cPos distance2D _target;
+            _capGroup = _x getOrDefault ["group", grpNull];
+        };
         private _known = (_x getOrDefault ["known", []]) select { alive _x };
         { [_group, "reveal", [_x, 4]] call AIC_fnc_do; } forEach _known;
         // a known vehicle first, else a known man
@@ -149,7 +159,8 @@ private _revealRange = [400, 800] select (_mode isEqualTo "CAP");
             if (_mode isEqualTo "CAP" && { _pick isKindOf "Air" }) then {
                 private _pAsl = getPosASL _pick;
                 private _h = if (surfaceIsWater _pAsl) then { _pAsl select 2 } else { (getPosATL _pick) select 2 };
-                _capAlt = ((round _h) max 150) min 800;
+                // (nothing raises a plane again before its next sortie)
+                _capAlt = ((round _h) max ([150, 300] select _isPlane)) min 800;
             };
         };
     };
@@ -276,6 +287,7 @@ if (count _record > 0) then {
     _record set ["taskPos", _target];
     _record set ["taskTime", time];
     _record set ["objective", ""];
+    _record set ["capGroup", _capGroup];
     // keep orders' stuck-detection keys in sync with every task change,
     // otherwise monitorOrders sees a stale lastMoveTime and re-issues
     _record set ["lastPos", getPosATL _leader];

@@ -21,8 +21,8 @@
             its leader: "dynSimWakeRange" plus the distance an enemy moving
             at AIC_WAKE_SPEED covers in one "loopInterval", so a fast column
             cannot reach a frozen garrison between two checks (airborne
-            hostiles use a separate (2.5 x "dynSimWakeRange") max 3000 m
-            grid). Parked groups are blind, so this is how they notice an
+            hostiles use a separate grid of (2.5 x "dynSimWakeRange") max
+            3000 m, never less than the wake radius). Parked groups are blind, so this is how they notice an
             enemy coming. The hostile positions are collected once per cycle
             (alive, not captive units of hostile sides, vehicle crews
             included) into grids of wake-radius cells, so each group only
@@ -156,7 +156,8 @@ private _hostileAir = [];
     };
 } forEach allUnits;
 private _cells = [_hostile, _wakeRange] call _fnc_grid;
-private _airWakeRange = (_range * 2.5) max 3000;
+// (never below the ground radius, which grows with "loopInterval")
+private _airWakeRange = ((_range * 2.5) max 3000) max _wakeRange;
 private _airCells = [_hostileAir, _airWakeRange] call _fnc_grid;
 // the known enemy positions as well, in cells one _range wide
 private _enemyCells = [_enemyPositions, _range] call _fnc_grid;

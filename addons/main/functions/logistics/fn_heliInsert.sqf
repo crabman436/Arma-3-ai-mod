@@ -41,8 +41,13 @@
                  LAND and the normal landing takes over (TR UNLOAD again).
         Pickup ("pickupHot", or a threat near the pickup / the squad under
         fire): the same low AWARE approach, and the landing order comes from
-        AIC_HOT_LAND_DIST m out instead of after 45 s of hovering; with
-        everybody aboard it lifts off at once (the LOAD waypoint).
+        AIC_HOT_LAND_DIST m out instead of after 45 s of hovering.
+        Everybody aboard (every pickup, hot or not): the squads go from
+        PICKUP to RIDE and the helicopter leaves at once, usually before
+        AIC_fnc_transportCycle sees it: landing order cancelled, engine on,
+        on to the waypoint after the LOAD, and its "lastPos" /
+        "lastMoveTime" start afresh (the time on the pad does not count as
+        stuck).
 
         Egress (HOT and ROPE): waypoints cleared, a MOVE AIC_EGRESS_DIST m
         away from the nearest known threat (else back the way it came); the
@@ -376,6 +381,17 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
             _landTime = -1e6;
             _landHoldUntil = -1e6;
             if ((_cRec getOrDefault ["transportPhase", ""]) isEqualTo "PICKUP") then {
+                // the departure step of AIC_fnc_transportCycle, which finds the
+                // ride in RIDE already and skips it (the clock before the phase:
+                // a cycle in between must not take the wait on the pad for stuck)
+                _tRec set ["lastPos", _vPos];
+                _tRec set ["lastMoveTime", time];
+                [_veh, "land", "NONE"] call AIC_fnc_do;
+                if (!isEngineOn _veh) then { [_veh, "engineOn", true] call AIC_fnc_do; };
+                private _iNext = (_tRec getOrDefault ["wpLoad", -2]) + 1;
+                if (_iNext > 0 && { _iNext < count (waypoints _tGroup) } && { (currentWaypoint _tGroup) < _iNext }) then {
+                    [_tGroup, "setCurrentWaypoint", [_tGroup, _iNext]] call AIC_fnc_do;
+                };
                 _cRec set ["transportPhase", "RIDE"];
                 _cRec set ["phaseTime", time];
                 _cRec set ["nearDropTime", -1];

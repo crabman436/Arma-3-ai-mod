@@ -10,9 +10,10 @@
           - its transport is a helicopter or MOTOR/MECH on a plain ride (task
             TRANSPORT, no paradrop or airlift, not a supply truck or player-
             crewed vehicle), its first squad (the transport record's
-            "transport") still boarding (phase PICKUP), the transport not yet
-            past its LOAD waypoint, and the ride no fast rope (riders are not
-            roped down);
+            "transport") still boarding (phase PICKUP) and not giving the
+            ride up in the air ("aborting": its waypoints may be gone), the
+            transport not yet past its LOAD waypoint, and the ride no fast
+            rope (riders are not roped down);
           - the squad's leader is within AIC_RIDE_JOIN_RANGE of the pickup
             point and its own destination within AIC_RIDE_JOIN_DEST (capped at
             600 m for ground transports) of the ride's final position (it
@@ -90,6 +91,7 @@ private _pickups = [];
         (_cRec getOrDefault ["task", ""]) isNotEqualTo "TRANSPORTED"
         || { (_cRec getOrDefault ["transportPhase", ""]) isNotEqualTo "PICKUP" }
         || { (_cRec getOrDefault ["insert", "LAND"]) isEqualTo "ROPE" }
+        || { (_cRec getOrDefault ["aborting", false]) isEqualTo true }
     ) then { continue };
     // the transport has not left the pickup yet
     private _iLoad = _tRec getOrDefault ["wpLoad", -1];

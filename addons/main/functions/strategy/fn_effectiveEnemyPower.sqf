@@ -5,7 +5,11 @@
         Computes effective enemy power and own/enemy power ratio for stance and
         Jev state evaluation, preventing fog-of-war blowup (ownPower / 1) when
         no live enemy contacts are currently spotted while hostile objectives
-        remain. Speculative unobserved-garrison priors are capped so total
+        remain. The objectives' estimates ("estPower", AIC_fnc_updateObjectives)
+        count every contact within the radius + AIC_OBJ_THREAT_RANGE, so one
+        enemy group can be in several of them: of objectives whose ranges
+        overlap only the largest estimate is added (a lower bound, never a
+        double count). Speculative unobserved-garrison priors are capped so total
         estimated objective power does not exceed 0.85 * ownPower from priors
         alone (preventing DEFENSIVE no-recon deadlock). Shared by
         AIC_fnc_determineStance and AIC_fnc_jevState.
@@ -38,6 +42,8 @@ if !(_aggrRaw isEqualType 0) then { _aggrRaw = 0.5; };
 private _aggr = (_aggrRaw max 0) min 1;
 private _now = time;
 private _objEst = 0;
+private _estimates = []; // [estPower, -index in _estPlaces]
+private _estPlaces = []; // [pos ([] unknown), estimate range]
 private _priorAdd = 0;
 private _hasHostileObj = false;
 private _hasUnobservedHostile = false;
@@ -55,7 +61,14 @@ private _hasUnobservedHostile = false;
             if (_contestedOwn) then { _hasUnobservedHostile = true; };
             private _est = _x getOrDefault ["estPower", 0];
             if !(_est isEqualType 0 && { _est > 0 }) then { _est = 0; };
-            if (_est > 0) then { _objEst = _objEst + _est; };
+            if (_est > 0) then {
+                private _pos = _x getOrDefault ["pos", []];
+                if (!(_pos isEqualType []) || { count _pos < 2 }) then { _pos = []; };
+                private _radius = _x getOrDefault ["radius", 300];
+                if !(_radius isEqualType 0) then { _radius = 300; };
+                _estimates pushBack [_est, -(count _estPlaces)];
+                _estPlaces pushBack [_pos, (_radius max 10) + AIC_OBJ_THREAT_RANGE];
+            };
             if (_isHostile) then {
                 private _priority = _x getOrDefault ["priority", 1];
                 if !(_priority isEqualType 0) then { _priority = 1; };
@@ -74,6 +87,21 @@ private _hasUnobservedHostile = false;
         };
     };
 } forEach (_cmd getOrDefault ["objectives", []]);
+
+// the same contacts may stand behind the estimates of neighbouring objectives
+// (and a group that moved on behind an old one): largest first, an estimate
+// only adds up when its range is clear of all those already counted
+_estimates sort false;
+private _counted = [];
+{
+    _x params ["_est", "_idx"];
+    private _place = _estPlaces select -_idx;
+    _place params ["_pos", "_range"];
+    if (_pos isEqualTo [] || { (_counted findIf { ((_x select 0) distance2D _pos) <= ((_x select 1) + _range) }) < 0 }) then {
+        _objEst = _objEst + _est;
+        if (_pos isNotEqualTo []) then { _counted pushBack _place; };
+    };
+} forEach _estimates;
 
 if (_priorAdd > 0) then {
     private _maxPriorShare = ((0.5 + _aggr) / 0.95) min 0.85;

@@ -275,12 +275,15 @@ _rec set ["ropeAce", false];
                         private _surf = lineIntersectsSurfaces [
                             [_a select 0, _a select 1, _rayTop],
                             [_a select 0, _a select 1, _rayBot],
-                            _u, _veh, true, 4, "GEOM", "FIRE"
+                            _u, _veh, true, 16, "GEOM", "FIRE"
                         ];
+                        // (the ray runs down the rope he hangs on: its segments are hit
+                        // every half metre and are no ground)
                         private _si = _surf findIf {
                             private _o2 = _x select 2;
                             private _o3 = _x select 3;
-                            !(_o2 isKindOf "CAManBase") && { !(_o3 isKindOf "CAManBase") }
+                            !(_o2 isKindOf "RopeSegment")
+                            && { !(_o2 isKindOf "CAManBase") } && { !(_o3 isKindOf "CAManBase") }
                         };
                         if (_si >= 0) then {
                             _gz = _gz max (((_surf select _si) select 0) select 2);

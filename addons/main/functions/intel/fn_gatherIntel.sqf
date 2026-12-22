@@ -23,6 +23,11 @@
             AIC_fnc_classifyGroup / AIC_fnc_groupPower, counting only the
             members and vehicles some observer knows: record "known", the
             objects seen; unseen members of the group are not exposed);
+          - velocity ("vel", smoothed, 2D) = the movement of ONE object, the
+            one that gave the last cycle's position ("posObj", seen at
+            "posSeen"), between two accurate sightings 5..90 s apart; zero
+            when it was not seen again: two members of a squad standing
+            still apart from each other are no movement;
           - previous contacts not detected this cycle are kept with their old
             (stale) data while lastSeen is within 300 s and the enemy group
             still has alive units; otherwise they are forgotten.
@@ -100,7 +105,9 @@ if (_groupData isEqualType createHashMap) then {
 // one target query per observer leader: every target it knows about with the
 // perceived position, perceived side and position error, in one engine call
 if (_observers isNotEqualTo []) then {
-    private _best = createHashMap; // hashValue enemy group -> [minErr, bestPos, group, maxSeen]
+    // hashValue enemy group -> [minErr, bestPos, group, maxSeen, object at bestPos, when it was seen,
+    //     last cycle's "posObj", its sighting now [err, pos, seen] or []]
+    private _best = createHashMap;
     private _observed = createHashMap; // hashValue enemy group -> objects of it some observer knows
     {
         _x params ["_ownGroup", "_ownLeader"];
@@ -200,21 +207,28 @@ if (_observers isNotEqualTo []) then {
             _observed set [_key, _objs];
             private _cur = _best getOrDefault [_key, []];
             if (_cur isEqualTo []) then {
-                _best set [_key, [_err, [_tPos select 0, _tPos select 1, 0], _eg, _seenAt]];
+                private _prevObj = (_previous getOrDefault [_key, createHashMap]) getOrDefault ["posObj", objNull];
+                _cur = [_err, [_tPos select 0, _tPos select 1, 0], _eg, _seenAt, _obj, _seenAt, _prevObj, []];
+                _best set [_key, _cur];
             } else {
                 if (_err < (_cur select 0)) then {
                     _cur set [0, _err];
                     _cur set [1, [_tPos select 0, _tPos select 1, 0]];
+                    _cur set [4, _obj];
+                    _cur set [5, _seenAt];
                 };
                 if (_seenAt > (_cur select 3)) then {
                     _cur set [3, _seenAt];
                 };
             };
+            if (_obj isEqualTo (_cur select 6) && { _err < ((_cur select 7) param [0, 1e9]) }) then {
+                _cur set [7, [_err, [_tPos select 0, _tPos select 1, 0], _seenAt]];
+            };
         } forEach _rows;
     } forEach _observers;
 
     {
-        _y params ["_err", "_bestPos", "_eg", "_lastSeen"];
+        _y params ["_err", "_bestPos", "_eg", "_lastSeen", "_posObj", "_posSeen", "", "_again"];
         // a misread side is no contact
         private _eSide = side _eg;
         if (!(_eSide in [west, east, independent, civilian]) || { _eSide == _side } || { (_side getFriend _eSide) >= AIC_HOSTILE_FRIEND }) then { continue };
@@ -224,6 +238,7 @@ if (_observers isNotEqualTo []) then {
         if ((_bestPos select 0) == 0 && { (_bestPos select 1) == 0 }) then {
             private _ePos = getPosATL (_alive select 0);
             _bestPos = [_ePos select 0, _ePos select 1, 0];
+            _posObj = objNull;
         };
 
         private _known = (_observed getOrDefault [_x, []]) select { alive _x };
@@ -233,7 +248,7 @@ if (_observers isNotEqualTo []) then {
         private _prevPos = _rec getOrDefault ["pos", []];
         private _prevErr = _rec getOrDefault ["err", 1e6];
         if !(_prevErr isEqualType 0) then { _prevErr = 1e6; };
-        private _rawSeen = _lastSeen;
+        private _prevPosSeen = _rec getOrDefault ["posSeen", -1];
         if (_lastSeen <= 0) then {
             // reported-only targets with no direct sighting keep their real
             // timestamp if known, otherwise fall back to now
@@ -244,6 +259,8 @@ if (_observers isNotEqualTo []) then {
         _rec set ["group", _eg];
         _rec set ["pos", _bestPos];
         _rec set ["err", _err];
+        _rec set ["posObj", _posObj];
+        _rec set ["posSeen", _posSeen];
         _rec set ["known", _known];
         // at least one man: a contact is never nothing (also when the members
         // seen are dead and the rest was never seen: [] would mean "all")
@@ -263,16 +280,19 @@ if (_observers isNotEqualTo []) then {
             };
             _rec set ["airborne", _isAirborne];
         };
-        // smoothed 2D velocity when two accurate sightings are 5..90 s apart
+        // smoothed 2D velocity when two accurate sightings of the same object
+        // (not of two members of the group) are 5..90 s apart
         private _vel = [0, 0, 0];
-        private _dt = if (_rawSeen > 0 && { _prevSeen > 0 }) then { _rawSeen - _prevSeen } else { -1 };
+        _again params [["_againErr", 1e6], ["_againPos", [0, 0, 0]], ["_againSeen", -1]];
+        private _dt = if (_againSeen > 0 && { _prevPosSeen > 0 }) then { _againSeen - _prevPosSeen } else { -1 };
         if (
             _dt >= 5 && { _dt <= 90 }
-            && { _err < 100 } && { _prevErr < 100 }
+            && { _againErr < 100 } && { _prevErr < 100 }
+            && { (_againPos select 0) != 0 || { (_againPos select 1) != 0 } }
             && { _prevPos isEqualType [] } && { count _prevPos >= 2 }
             && { (_prevPos select 0) isEqualType 0 } && { (_prevPos select 1) isEqualType 0 }
         ) then {
-            private _inst = [((_bestPos select 0) - (_prevPos select 0)) / _dt, ((_bestPos select 1) - (_prevPos select 1)) / _dt, 0];
+            private _inst = [((_againPos select 0) - (_prevPos select 0)) / _dt, ((_againPos select 1) - (_prevPos select 1)) / _dt, 0];
             if ((vectorMagnitude _inst) <= 350) then {
                 private _oldVel = _rec getOrDefault ["vel", []];
                 _vel = if (_oldVel isEqualType [] && { count _oldVel >= 2 } && { (_oldVel select 0) isEqualType 0 } && { (_oldVel select 1) isEqualType 0 } && { (vectorMagnitude _oldVel) > 0 }) then {

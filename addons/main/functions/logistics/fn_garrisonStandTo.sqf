@@ -8,7 +8,9 @@
         threatened bearing, and awake calm INF DEFEND groups whose assigned
         sector faces away (> 110 deg off) shift to cover an unguarded threatened
         sector (rate-limited by "standToTime" > 180 s). When calm again,
-        stood-to groups resume their prior task. At night, settled awake INF
+        stood-to groups resume their prior task ("standToFrom": the one they
+        had when they first stood to; a patrol moved to another side during
+        the alert still goes back on patrol). At night, settled awake INF
         garrisons post extra sentries.
 
     Parameters:
@@ -146,7 +148,8 @@ private _threatByHome = createHashMap;
                             _rec set ["defendSector", _threatDir];
                             if ([_cmd, _grp, "DEFEND", _homePos, _home, true] call AIC_fnc_issueOrder) then {
                                 _rec set ["standTo", true];
-                                _rec set ["standToFrom", "DEFEND"];
+                                // (a patrol called in earlier in this alert stays one)
+                                if (!_stood) then { _rec set ["standToFrom", "DEFEND"]; };
                                 _standTo = _standTo + 1;
                             } else {
                                 _rec set ["defendSector", _oldSec];
@@ -181,7 +184,7 @@ private _threatByHome = createHashMap;
             _rec set ["standToTime", time];
             if ([_cmd, _grp, "DEFEND", _homePos, _home, true] call AIC_fnc_issueOrder) then {
                 _rec set ["standTo", true];
-                _rec set ["standToFrom", "DEFEND"];
+                if (!_stood) then { _rec set ["standToFrom", "DEFEND"]; };
                 _standTo = _standTo + 1;
             };
         };

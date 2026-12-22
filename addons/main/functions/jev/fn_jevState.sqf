@@ -66,7 +66,9 @@
             "retreatThreshold", fuel >= 25%, can move, is not rearming, and
             has ground-capable combat ammo
           "opp_trend": "growing" / "shrinking" / "steady" / "unknown",
-            comparing current effective enemy power against the prior snapshot
+            comparing current known enemy power ("enemy", not "enemy_est":
+            its garrison priors scale with own power, so own losses would
+            read as a shrinking enemy) against the prior snapshot
             stored under "lastEnemyPow" on the commander (diag_tickTime,
             <= 300 s staleness bound, >= 5 s write throttle, >= 10% or 2 power)
           "enemy_est": effective enemy power (AIC_fnc_effectiveEnemyPower)
@@ -574,7 +576,7 @@ if (
     private _snapAge = _tickNow - (_prevSnap select 1);
     if (_snapAge >= 0 && { _snapAge <= 300 }) then {
         private _prevPow = _prevSnap select 0;
-        private _delta = _effEnemy - _prevPow;
+        private _delta = _enemyPower - _prevPow;
         private _thresh = (_prevPow * 0.1) max 2;
         _oppTrend = switch (true) do {
             case (_delta >= _thresh): { "growing" };
@@ -585,7 +587,7 @@ if (
     if (_snapAge >= 0 && { _snapAge < 5 }) then { _writeSnap = false; };
 };
 if (_writeSnap) then {
-    _cmd set ["lastEnemyPow", [_effEnemy, _tickNow]];
+    _cmd set ["lastEnemyPow", [_enemyPower, _tickNow]];
 };
 private _light = sunOrMoon;
 private _prev = _cmd getOrDefault ["adviceLast", createHashMap];

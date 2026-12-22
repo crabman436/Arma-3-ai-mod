@@ -11,7 +11,8 @@
             - All alive cargo units inside the vehicle -> phase "RIDE": the
               pickup helipad is deleted, a helicopter's landing order is
               cancelled and the transport is pushed on to its TR UNLOAD
-              waypoint (in case the LOAD / GETIN synchronisation hangs).
+              waypoint (in case the LOAD / GETIN synchronisation hangs). On
+              a helicopter ride AIC_fnc_heliInsert usually does this first.
             - Helicopter hovering within 300 m of the PZ (pickup zone) for
               more than 45 s -> land "GET IN" (repeated every 60 s). Still
               airborne after 165 s -> moved once to an alternate PZ on flatter
@@ -110,7 +111,9 @@
           Abort = cargo dismounts (doGetOut / leaveVehicle; a flying
           helicopter with a live pilot lands first, land "GET OUT", and the
           record waits under "aborting" / "abortTime" until landed, jumped,
-          or timed out instead of issuing premature ground orders mid-air),
+          or timed out instead of issuing premature ground orders mid-air;
+          a rider squad still riding takes the ride over as its first squad,
+          the aborting one goes to "riders" and gets out where it lands),
           the cargo record gets "rideAbortTime" = time (AIC_fnc_issueOrder
           starts no new ride for it for 600 s) and the "final" order is issued
           on foot with force. Ground riders exit when abs (speed _veh) < 8.
@@ -356,7 +359,9 @@ private _fnc_promoteRider = {
         && { ({ alive _x } count (units _cg)) > 0 }
         && { (_cr getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" }
         && { (_cr getOrDefault ["transport", grpNull]) isEqualTo _tg };
-    if (_cActive) exitWith {};
+    // (one giving up in the air may not order the landing while others ride)
+    private _cAborting = _cActive && { (_cr getOrDefault ["aborting", false]) isEqualTo true };
+    if (_cActive && { !_cAborting }) exitWith {};
     private _tVeh = _tr getOrDefault ["transportVeh", objNull];
     if (_cg isEqualType grpNull && { !isNull _cg }) then {
         [_tVeh, _cg] call _fnc_pruneLoadCargo;
@@ -364,20 +369,27 @@ private _fnc_promoteRider = {
     private _riders = (_tr getOrDefault ["riders", []]) select { _x isEqualType grpNull && { !isNull _x } };
     private _pick = grpNull;
     private _pickRec = createHashMap;
+    // a squad still riding first; one that is aborting too only when there is
+    // no first squad left (somebody has to order the landing)
     {
         private _rr = _groupData getOrDefault [hashValue _x, createHashMap];
         if (
             ({ alive _x } count (units _x)) > 0
             && { (_rr getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" }
             && { (_rr getOrDefault ["transport", grpNull]) isEqualTo _tg }
-        ) exitWith {
-            _pick = _x;
-            _pickRec = _rr;
+        ) then {
+            private _rAborting = (_rr getOrDefault ["aborting", false]) isEqualTo true;
+            if (!_rAborting || { isNull _pick && { !_cAborting } }) then {
+                _pick = _x;
+                _pickRec = _rr;
+            };
+            if (!_rAborting) then { break };
         };
     } forEach _riders;
     if (!isNull _pick) then {
         _tr set ["transport", _pick];
-        _tr set ["riders", _riders - [_pick]];
+        // (the aborting squad stays on the ride: it is put out where it lands)
+        _tr set ["riders", (_riders - [_pick]) + ([[], [_cg]] select _cAborting)];
         _pickRec set ["rider", false];
         private _tp = _tr getOrDefault ["pickupPos", []];
         if ([_tp] call _fnc_validPos) then { _pickRec set ["pickupPos", +_tp]; };
