@@ -1377,8 +1377,12 @@ from the RPT:
   `R01`, `t_f10_march`, `t_f11_split`, `t_f12_supply_abort`, `t_f13_markers`),
   Jev client/advisor (`t_jev`), `t_paradrop`, `t_replan`, `t_hc`, `t_path`,
   `t_cache`, `t_assault`, `t_posts`, `t_recover`, `t_lz`, `t_support`,
-  `t_i05_loadout` (per-vehicle loadout/AA cache invalidation and refresh), and
-  a two-commander `t_soak` for `SOAK` seconds.
+  `t_i05_loadout` (per-vehicle loadout/AA cache invalidation and refresh),
+  `t_setidle`, `t_fires` (one battery per HE mission, vehicles' covering fire),
+  `t_hc_march` (march resumed after a handover), `t_enemy_power`,
+  `t_air_requests` (one fighter per aircraft), `t_ride_phase`,
+  `t_recover_base` (a base that falls with squads on their way to it),
+  `t_rally_intel`, and a two-commander `t_soak` for `SOAK` seconds.
 - `tests/missions/aic_scenarios.Stratis`: airfield/village fortifications
   (`t_fortify`), full paradrop sortie (`t_para_flow`), helicopter rides and
   refuelling (`t_heli_ride`, `t_heli_twice`, `t_heli_riders`), and helicopter
