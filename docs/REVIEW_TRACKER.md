@@ -10,6 +10,8 @@ Each record's metadata below is authoritative for its current status and owner. 
 
 **2026-11-05 update:** [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) (`claude/conform-branches`) merges the PR #4/#6 line into the default branch and moves all thirteen bug records F01–F13 to IN_REVIEW; regression harness `tests/run-arma-tests.sh`. See each record's history.
 
+**2026-12-21 update:** First in-game runs since PR #14. Added F14–F18, found reviewing PRs #15–#17 and fixed in [PR #19](https://github.com/crabman436/Arma-3-ai-mod/pull/19)–[PR #22](https://github.com/crabman436/Arma-3-ai-mod/pull/22); [PR #23](https://github.com/crabman436/Arma-3-ai-mod/pull/23) repairs the regression tests. [PR #24](https://github.com/crabman436/Arma-3-ai-mod/pull/24) lands PR #18 (Waves 1–15) with 15 defects fixed. See the 2026-12-21 Claude note in [MODEL_HANDOFF.md](MODEL_HANDOFF.md).
+
 ## Index
 
 | ID | Type | Priority | Finding |
@@ -36,6 +38,11 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F13](#f13) | BUG | P2 | Late markers inside an existing objective radius are silently missed |
 | [I06](#i06) | IMPROVEMENT | P3 | Restore pre-existing mission AI and vehicle settings after a march |
 | [I07](#i07) | IMPROVEMENT | P3 | Consolidate reserve accounting for a base marker co-located with implicit HQ |
+| [F14](#f14) | BUG | P2 | Every artillery battery in range fires the same HE mission |
+| [F15](#f15) | BUG | P2 | Vehicles on overwatch are kept from firing by friendlies beside or behind them |
+| [F16](#f16) | BUG | P2 | A marching group handed to a headless client does not resume the march |
+| [F17](#f17) | BUG | P2 | Whitelisted remote commands let any client broadcast switchMove, deleteGroup and sideChat |
+| [F18](#f18) | BUG | P2 | Crowded air bases get no anti-air guns or service point |
 
 ## Status and completion rules
 
@@ -465,30 +472,30 @@ Support runs before rearming. A plane at its loiter waypoint is available for an
 | Field | Value |
 |---|---|
 | Type | IMPROVEMENT |
-| Status | FIXED |
+| Status | VERIFIED |
 | Found on / reported by | 2026-11-03 / Codex |
 | Last updated | 2026-12-21 |
-| Confidence | CI (SQF lint, HEMTT check & build, Windows/Linux extension incl. GLIBC <= 2.31) passed on PR #17; Arma runtime pending |
+| Confidence | CI (SQF lint, HEMTT check & build, Windows/Linux extension) and the in-game suite pass |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `goal/bugfixes-and-ai-improvements` (Wave 15, base `497c193`) |
-| Work branch / PR | `swarm/improve-and-fix-bugs` / [PR #17](https://github.com/crabman436/Arma-3-ai-mod/pull/17) (follow-up `t_stress.sqf`, linter checks 21–25, harness, and mission test fixes on unmerged `goal/bugfixes-and-ai-improvements`) |
+| Last assessed code | [`dfe86d9`](https://github.com/crabman436/Arma-3-ai-mod/commit/dfe86d9) |
+| Work branch / PR | `swarm/improve-and-fix-bugs` / [PR #17](https://github.com/crabman436/Arma-3-ai-mod/pull/17); `claude/regression-test-fixes` / [PR #23](https://github.com/crabman436/Arma-3-ai-mod/pull/23); `claude/pr18-integration` / [PR #24](https://github.com/crabman436/Arma-3-ai-mod/pull/24) |
 | Fixed on / by | 2026-12-20 / Antigravity |
 | Fix commit / PR | [`497c193`](https://github.com/crabman436/Arma-3-ai-mod/commit/497c193bebae366045009535d094662c42e78dd5) / [PR #17](https://github.com/crabman436/Arma-3-ai-mod/pull/17) |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Verified on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | `5a1d069` + `d3576ee` (same `addons/` as [`dfe86d9`](https://github.com/crabman436/Arma-3-ai-mod/commit/dfe86d9)) / local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, one headless client for the `t_hc` tests, no other mods / full suite 443 pass, 3 fail, all 3 from test setups; both tests then passed 12 runs of 12 (408 checks). Numbers in [PR #24](https://github.com/crabman436/Arma-3-ai-mod/pull/24) |
 | Related records | F01–F13, R01–R02 |
 
 - [x] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 This branch has a HEMTT project (`project.toml:1-29`), `tests/run-arma-tests.sh`, and five test missions. On `swarm/improve-and-fix-bugs`, added `tests/lint-sqf.py`, `.github/workflows/sqf-and-hemtt.yml`, 8 new VR regression tests (`t_f03_f04_surplus`, `t_f05_direct_go`, `t_f06_hq_capture`, `t_f09_cas_rearm`, `t_f12_supply_abort`, `t_jev`, `t_i05_loadout`, `t_setidle`), and fixes to `t_support`, `t_fortify`, `t_paradrop`, `t_assault`, `t_posts`, `t_city`, `t_heli_twice`, `harness.sqf`, and `run-arma-tests.sh`.
 
 **Acceptance checks for closure:**
 
 - [x] A pinned automated HEMTT build/lint workflow runs against the intended branch.
-- [ ] Acceptance mission instructions, engine requirements, and actual run results are recorded.
+- [x] Acceptance mission instructions, engine requirements, and actual run results are recorded.
 
 **Activity and decision history** — append entries; retain discovery and earlier fix attempts.
 
@@ -505,6 +512,7 @@ This branch has a HEMTT project (`project.toml:1-29`), `tests/run-arma-tests.sh`
 | 2026-12-20 | Antigravity | FIXED (note) | Deep Pass 2 Wave 9 on unmerged `goal/bugfixes-and-ai-improvements` (base `497c193`): strengthened `tests/lint-sqf.py` (cross-category `CfgFunctions` dupes/file paths, direct binary `AIC_fnc_do` arg check, `CfgRemoteExec` Functions/Commands separation, and checks 21–25 for `_forEachIndex`, terminal nested `exitWith`, detached `getOrDefault` mutation, `L-S04`/`L-S07`, and 2-element `BIS_fnc_findSafePos` blacklists); hardened `harness.sqf` (`AIC_T_squad` bounds, `AIC_T_cleanup` `west`/`east`/`independent` + non-player/non-HC guard + `allDead`/`Land_HelipadEmpty_F` cleanup); eliminated all 7 `findEmptyPosition > 50 m` warnings in `tests/missions/`; guarded `_rp`/`_dz` in `t_ropes.sqf`/`t_para_flow.sqf`; fixed `t_jev.sqf` float32 literal + expanded `t_jev`, `t_setidle`, `t_f09_cas_rearm`, `t_replan`, `t_f03_f04_surplus`, and `t_f08_power`. Baseline `I01` remains `FIXED` (PR #17 `497c193`); Arma runtime remains pending. |
 | 2026-12-20 | Antigravity | FIXED (note) | Wave 10 audit fixes on unmerged `goal/bugfixes-and-ai-improvements` (`a58d859..HEAD`): fixed `t_setidle.sqf` deleted-key absence assertions, `t_jev.sqf` stale callback return/stats check, `t_f08_power.sqf` 4-objective prior cap & live-commander `AIC_exclude` check, `harness.sqf` `civilian`/`sideEnemy` cleanup, `extension/aic_jev/src/http.rs` `read_http_request` TCP framing helper, and `tests/lint-sqf.py` (`co` tokenization + case-insensitive dupes + top-level category `file` strip in `check_cfg_functions`/`parse_cfg_remote_exec`, Check 21 `forEachReversed`/`count`/`re.IGNORECASE`, Check 23 casing/spacing/paren/comment/`merge`/`insert`). Baseline `I01` remains `FIXED` (PR #17 `497c193`); Arma runtime remains pending. |
 | 2026-12-21 | Antigravity | FIXED (note) | Wave 15 fixes from 54-bug audit on unmerged `goal/bugfixes-and-ai-improvements` (`cb3fe33..HEAD`): fixed `harness.sqf` (`ExtensionCallback` EH removal + deep-copied `jev` restore + `AIC_T_savedNs = nil` after cleanup), `t_airfield.sqf` pairwise index guard, `t_f08_power.sqf` (confirmed-empty hostile obj + `aggression = 0` prior-cap assertions), `run-arma-tests.sh` (`tasklist //FI` grep without `pipefail` SIGPIPE, `mv ... || true`, `wait "$HP"` + `sleep 1`), and `tests/lint-sqf.py` (`_parse_module_cfg_attrs` `veh_co`/`body_co` tokenization, `check_jev_clock_hygiene` `_asked`/`adviceTime`/`lastEnemyPow` + scoped `pending_vars` + `_x` predicate tainting, Check 23 3-arg `insertDefault = true` & matching-paren unwrap). Baseline `I01` remains `FIXED` (PR #17 `497c193`); Arma runtime remains pending. |
+| 2026-12-21 | Claude (Opus 5.6) | FIXED → VERIFIED | First run of the tests added in PRs #15–#17. At `497c193`: VR 180 pass, 14 fail; Stratis timed out with 3 failures; city 36 pass, 1 fail; airlift 8 pass. The 14 VR failures were test mistakes, fixed in [PR #23](https://github.com/crabman436/Arma-3-ai-mod/pull/23) (`6d49167`: 344 pass, 0 fail). [PR #24](https://github.com/crabman436/Arma-3-ai-mod/pull/24): five more tests, reliable setups for `t_recover` and `t_recover_base`, runner limit 5400 s. |
 
 <a id="i02"></a>
 
@@ -513,22 +521,22 @@ This branch has a HEMTT project (`project.toml:1-29`), `tests/run-arma-tests.sh`
 | Field | Value |
 |---|---|
 | Type | IMPROVEMENT |
-| Status | IN_REVIEW |
+| Status | FIXED |
 | Found on / reported by | 2026-11-03 / Codex |
 | Last updated | 2026-12-21 |
-| Confidence | Source-verified; static lint/Cargo checks pass on `goal/bugfixes-and-ai-improvements`; Arma runtime pending |
+| Confidence | Extractions landed and exercised in-game; the transition rules are not documented as a whole |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `goal/bugfixes-and-ai-improvements` (Wave 15, base `497c193`) |
-| Work branch / PR | `goal/bugfixes-and-ai-improvements` (unmerged; extracted `AIC_fnc_allocateRetreats`, `AIC_fnc_buildTargets`, `AIC_fnc_transportRelocateLz`, `AIC_fnc_transportReturn`, `AIC_fnc_garrisonQrf`, `AIC_fnc_garrisonStandTo`, plus `AIC_fnc_groupLeader` & `AIC_fnc_effectiveEnemyPower`) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
+| Last assessed code | [`dfe86d9`](https://github.com/crabman436/Arma-3-ai-mod/commit/dfe86d9) |
+| Work branch / PR | `goal/bugfixes-and-ai-improvements` / [PR #18](https://github.com/crabman436/Arma-3-ai-mod/pull/18), landed through `claude/pr18-integration` / [PR #24](https://github.com/crabman436/Arma-3-ai-mod/pull/24) |
+| Fixed on / by | 2026-12-21 / Antigravity (extraction), Claude (Opus 5.6) (repairs) |
+| Fix commit / PR | [`dfe86d9`](https://github.com/crabman436/Arma-3-ai-mod/commit/dfe86d9) / [PR #24](https://github.com/crabman436/Arma-3-ai-mod/pull/24) |
 | Verified on / by | — / — |
 | Verified commit / environment / evidence | — / — / — |
 | Related records | F03–F05, F09 |
 
-- [ ] Implementation or resolution landed and is linked.
+- [x] Implementation or resolution landed and is linked.
 - [ ] Acceptance checks passed and verification evidence is linked.
 
 Task bookkeeping is repeated across orders, transport, supply, support, and rearming. Shared transition helpers could consistently reset timing, pairing, movement, garrison, and aircraft state. Extract feasibility/reservation logic and transport phase handlers into independently exercisable functions. The planner is 851 lines and the transport cycle is 725. Examples: [fn_issueOrder.sqf:446–454](https://github.com/crabman436/Arma-3-ai-mod/blob/01e0eeda58fbc5e109cd4d31025ac5013d8b14bb/addons/main/functions/orders/fn_issueOrder.sqf#L446-L454) and [fn_transportCycle.sqf:568–604](https://github.com/crabman436/Arma-3-ai-mod/blob/01e0eeda58fbc5e109cd4d31025ac5013d8b14bb/addons/main/functions/logistics/fn_transportCycle.sqf#L568-L604).
@@ -552,6 +560,7 @@ Task bookkeeping is repeated across orders, transport, supply, support, and rear
 | 2026-12-20 | Antigravity | IN_REVIEW (Waves 6–9) | Deep Pass 2 on unmerged `goal/bugfixes-and-ai-improvements`: Wave 6 (`9e382f6`, 22 files: Core/HC/Groups/Orders fixes + tactical AI upgrades), Wave 7 (`fd66e82`, 23 files: Logistics/Fast-Rope/Cache/DynSim/Support/Intel fixes, sheaf fire, counter-battery, urgent CAP scramble `"lastCapTime"`), Wave 8 (`092ef17`, 16 files: Jev atomic `isNil`/`_asked` guard, Rust `aic_jev` validation + `Retry-After` on 503 + 10 new tests, Strategy 4-tuple `objThreats`/density sort/prior, `updateDebugMarkers` quantized diff & AA/AT/ARTY/STG tags), and Wave 9 (`fn_allocateForces.sqf` terminal nested `exitWith` cleanup, linter/harness/tests/docs). Remains `IN_REVIEW` pending merge and Arma runtime verification. |
 | 2026-12-20 | Antigravity | IN_REVIEW (Wave 10 audit fixes) | Independent 3-auditor read-only review across `eac0c54..a58d859` surfaced 17 confirmed findings, all fixed locally: `fn_fortifyPlan` (`_rKeys`), `fn_rallyPoint` (lazy `_hqValid` corridor check), `fn_fastRope` (continuous sliding surface raycast), `fn_supportCycle` (contact-level `_fnc_hasFreshArty` & `_cbOnly` ARTY aim), `fn_sentryWatch` (water ASL altitude), `fn_effectiveEnemyPower` (`0.85 * ownPower` speculative-prior cap), `fn_updateObjectives`/`fn_scoreObjectives` (dedicated `"lostTime"`), `fn_jevCallback` (`stats.answered`/`failStreak` gated on stored), `http.rs` (`read_http_request`), plus linter/test/doc fixes. Remains `IN_REVIEW` pending merge and Arma runtime verification. |
 | 2026-12-21 | Antigravity | IN_REVIEW (Waves 11–14 bug fixes) | 5-way parallel read-only audit at `cb3fe33` found 54 verified bugs; Waves 11–14 (`145122b`, `f5bf72a`, `a82b4e3`, `37f03b0`) fixed all 49 mod SQF bugs across Core/HC/Groups (`fullCrew` FFV filter, `cmdTable` `join` batch, HC return EH re-attach, urgent `losses`, `AIC_noCache`, `markerShape`), Strategy/Support (`effectiveEnemyPower` `_hasUnobservedHostile` + aggression-bounded prior cap, `assaultCycle`, `SecondaryAirports`, `artyGuns` ETA, `tasksAir`, smoke water guard), Orders/Garrison/Combat (`monitorOrders`, `AIC_postedVehicles` tracking/cleanup, `monitorVehiclePosts`, `monitorGarrison`, `issueOrder`, `orderRecon`, dual-muzzle `suppressWatch`, `orderAssault`, `orderPatrol`), and Logistics/Transport/Cache/Supply/Fortify (`heliInsert`, `transportCycle`, `transportRelocateLz`, `airliftCycle` ground stall, `garrisonQrf` `_queued` param, `cacheCycle`, `transportReturn`, `recoverCycle`, `fortifyCycle`, `airliftFor`, `orderTransport`, `supplyCycle`, `deleteGroup`). Remains `IN_REVIEW` pending merge and Arma runtime verification. |
+| 2026-12-21 | Claude (Opus 5.6) | IN_REVIEW → FIXED | Landed at `dfe86d9` through [PR #24](https://github.com/crabman436/Arma-3-ai-mod/pull/24). In-game, PR #18 as submitted failed 43 of 89 new checks and killed every man on a fast rope; repaired: none failed. Not VERIFIED: the acceptance check on documented task-transition invariants was not assessed. |
 
 <a id="i03"></a>
 
@@ -1055,6 +1064,227 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 | 2026-12-17 | Antigravity | OPEN → FIXED | Revalidated at `b4c6bc6`: co-located `aic_base_<side>` already folded into `BASE_HQ` by `c0b18d9` (PR #7). Residuals fixed on `swarm/improve-and-fix-bugs` (`fn_collectObjectives.sqf` consolidates HQ-located `IsBase` modules and orders HQ-covering base markers first). |
 | 2026-12-17 | Antigravity | FIXED (note) | Clarified scope: baseline `I07` marker-HQ consolidation landed via PR #7 (`c0b18d9`), while the additional `IsBase` module consolidation and marker-ordering polish (`fn_collectObjectives.sqf`, `fn_moduleCommander.sqf`, `fn_moduleObjective.sqf`) on `swarm/improve-and-fix-bugs` remains unmerged (`IN_REVIEW` pending PR merge). |
 
+<a id="f14"></a>
+
+### F14 · P2 · Every artillery battery in range fires the same HE mission
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | VERIFIED |
+| Found on / reported by | 2026-12-21 / Claude (Opus 5.6) |
+| Last updated | 2026-12-21 |
+| Confidence | Reproduced and fixed in-game |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`6d49167`](https://github.com/crabman436/Arma-3-ai-mod/commit/6d49167) |
+| Work branch / PR | `claude/fire-support-fixes` / [PR #19](https://github.com/crabman436/Arma-3-ai-mod/pull/19) |
+| Fixed on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Fix commit / PR | [`0d690d1`](https://github.com/crabman436/Arma-3-ai-mod/commit/0d690d1) / [PR #19](https://github.com/crabman436/Arma-3-ai-mod/pull/19) |
+| Verified on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | [`6d49167`](https://github.com/crabman436/Arma-3-ai-mod/commit/6d49167) / local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods / `t_fires` 6 pass, 0 fail; the full suite on the same tree: 344 pass, 0 fail |
+| Related records | F15 |
+
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** An HE mission should be fired by one battery. After a successful `AIC_fnc_fireMission` the loop went on, so every battery in range fired at the same target and spent its ammunition.
+
+**Evidence:** [fn_supportCycle.sqf:432–433](https://github.com/crabman436/Arma-3-ai-mod/blob/497c193bebae366045009535d094662c42e78dd5/addons/main/functions/support/fn_supportCycle.sqf#L432-L433): the `exitWith` sits in a `then {}` block and leaves only that block.
+
+**Reproduction:** Executed: `ONLY=t_fires MISSIONS=aic_regression.VR tests/run-arma-tests.sh`. At `497c193` 3 of 3 batteries fired.
+
+**Change made:** `break` out of the battery loop after the mission is accepted or refused as danger close.
+
+**Acceptance checks for closure:**
+
+- [x] One battery fires per HE mission (`t_fires`).
+- [x] The other artillery and support checks still pass.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-21 | Claude (Opus 5.6) | Created → FIXED → VERIFIED | Found reviewing PRs #15–#17; [PR #19](https://github.com/crabman436/Arma-3-ai-mod/pull/19) merged at `0d690d1`. `t_fires`: 3 pass, 3 fail at `497c193`; 6 pass on the fix. |
+
+<a id="f15"></a>
+
+### F15 · P2 · Vehicles on overwatch are kept from firing by friendlies beside or behind them
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | VERIFIED |
+| Found on / reported by | 2026-12-21 / Claude (Opus 5.6) |
+| Last updated | 2026-12-21 |
+| Confidence | Reproduced and fixed in-game |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`6d49167`](https://github.com/crabman436/Arma-3-ai-mod/commit/6d49167) |
+| Work branch / PR | `claude/fire-support-fixes` / [PR #19](https://github.com/crabman436/Arma-3-ai-mod/pull/19) |
+| Fixed on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Fix commit / PR | [`0d690d1`](https://github.com/crabman436/Arma-3-ai-mod/commit/0d690d1) / [PR #19](https://github.com/crabman436/Arma-3-ai-mod/pull/19) |
+| Verified on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | [`6d49167`](https://github.com/crabman436/Arma-3-ai-mod/commit/6d49167) / local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods / `t_fires` 6 pass, 0 fail; the full suite on the same tree: 344 pass, 0 fail |
+| Related records | F05, F14 |
+
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** The line-of-fire check counted every friendly within `AIC_SUPPRESS_LINE` m of the line, also those next to and behind the shooter. APCs parked side by side, or with dismounts behind them, never gave covering fire.
+
+**Evidence:** [fn_suppressFor.sqf:178–191](https://github.com/crabman436/Arma-3-ai-mod/blob/497c193bebae366045009535d094662c42e78dd5/addons/main/functions/orders/fn_suppressFor.sqf#L178-L191) and [fn_suppressWatch.sqf:61–77](https://github.com/crabman436/Arma-3-ai-mod/blob/497c193bebae366045009535d094662c42e78dd5/addons/main/functions/orders/fn_suppressWatch.sqf#L61-L77).
+
+**Reproduction:** Executed with `t_fires`: at `497c193` the APC fired 0 rounds in 61 s; with the fix 7 rounds in 9 s.
+
+**Change made:** Within `AIC_SUPPRESS_NEAR` (30 m) of the shooter a friendly blocks only when in front of it and within `AIC_SUPPRESS_NEAR_LINE` (6 m) of the line. Beyond that the 25 m rule is unchanged.
+
+**Acceptance checks for closure:**
+
+- [x] A vehicle with friendlies beside and behind it gives covering fire (`t_fires`).
+- [x] A friendly on the line of fire still blocks it (`t_fires`).
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-21 | Claude (Opus 5.6) | Created → FIXED → VERIFIED | [PR #19](https://github.com/crabman436/Arma-3-ai-mod/pull/19) merged at `0d690d1`. Not tested with real players near the line of fire. |
+
+<a id="f16"></a>
+
+### F16 · P2 · A marching group handed to a headless client does not resume the march
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | VERIFIED |
+| Found on / reported by | 2026-12-21 / Claude (Opus 5.6) |
+| Last updated | 2026-12-21 |
+| Confidence | Reproduced and fixed in-game with one headless client |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`6d49167`](https://github.com/crabman436/Arma-3-ai-mod/commit/6d49167) |
+| Work branch / PR | `claude/hc-march-handover` / [PR #20](https://github.com/crabman436/Arma-3-ai-mod/pull/20) |
+| Fixed on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Fix commit / PR | [`9e0a0e5`](https://github.com/crabman436/Arma-3-ai-mod/commit/9e0a0e5) / [PR #20](https://github.com/crabman436/Arma-3-ai-mod/pull/20) |
+| Verified on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | [`6d49167`](https://github.com/crabman436/Arma-3-ai-mod/commit/6d49167) / local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods / `t_hc` + `t_hc_march` with `HC=1`: 15 pass, 0 fail; the full suite on the same tree: 344 pass, 0 fail |
+| Related records | F10, I06 |
+
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** `AIC_fnc_hcBalance` ends a march before the change of owner and nothing started it again: automatic combat came back on and the group slowed to combat movement on contact.
+
+**Evidence:** [fn_hcBalance.sqf:113–116](https://github.com/crabman436/Arma-3-ai-mod/blob/497c193bebae366045009535d094662c42e78dd5/addons/main/functions/hc/fn_hcBalance.sqf#L113-L116).
+
+**Reproduction:** Executed: `ONLY=t_hc HC=1 MISSIONS=aic_regression.VR tests/run-arma-tests.sh`. `t_hc_march` at `497c193`: 4 pass, 2 fail.
+
+**Change made:** Flag `AIC_marchResume`: the next `hcBalance` call puts the group back on the march; a failed handover resumes it at once.
+
+**Acceptance checks for closure:**
+
+- [x] A group handed over on the march is back on it at the next call (`t_hc_march`).
+- [x] A newer order that ended the march is respected.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-21 | Claude (Opus 5.6) | Created → FIXED → VERIFIED | [PR #20](https://github.com/crabman436/Arma-3-ai-mod/pull/20) merged at `9e0a0e5`. Not tested with more than one headless client. |
+
+<a id="f17"></a>
+
+### F17 · P2 · Whitelisted remote commands let any client broadcast switchMove, deleteGroup and sideChat
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | FIXED |
+| Found on / reported by | 2026-12-21 / Claude (Opus 5.6) |
+| Last updated | 2026-12-21 |
+| Confidence | Source-verified; the server side tested in-game, the exploit itself not tried |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`6d49167`](https://github.com/crabman436/Arma-3-ai-mod/commit/6d49167) |
+| Work branch / PR | `claude/remote-exec-commands` / [PR #21](https://github.com/crabman436/Arma-3-ai-mod/pull/21) |
+| Fixed on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Fix commit / PR | [`9af5fbe`](https://github.com/crabman436/Arma-3-ai-mod/commit/9af5fbe) / [PR #21](https://github.com/crabman436/Arma-3-ai-mod/pull/21) |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | — |
+
+- [x] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** On servers with `CfgRemoteExec` in whitelist mode, any client could send these commands to everyone, for example fake HQ messages. The mod sends them from the server only, which `CfgRemoteExec` does not restrict.
+
+**Evidence:** [config.cpp:37–42](https://github.com/crabman436/Arma-3-ai-mod/blob/497c193bebae366045009535d094662c42e78dd5/addons/main/config.cpp#L37-L42): `allowedTargets = 0` for all three.
+
+**Reproduction:** Source trace. Executed in whitelist mode with one headless client: 4 pass, the server's `deleteGroup` still works there.
+
+**Change made:** The `Commands` entries are gone and `tests/lint-sqf.py` rejects new ones.
+
+**Acceptance checks for closure:**
+
+- [x] The server's `deleteGroup` still reaches a headless client in whitelist mode.
+- [ ] `switchMove` and `sideChat` sent by the server still reach clients in whitelist mode.
+- [ ] A client can no longer broadcast the three commands.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-21 | Claude (Opus 5.6) | Created → FIXED | [PR #21](https://github.com/crabman436/Arma-3-ai-mod/pull/21) merged at `9af5fbe`. The two open checks need a real client. |
+
+<a id="f18"></a>
+
+### F18 · P2 · Crowded air bases get no anti-air guns or service point
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | VERIFIED |
+| Found on / reported by | 2026-12-21 / Claude (Opus 5.6) |
+| Last updated | 2026-12-21 |
+| Confidence | Reproduced and fixed in-game |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`6d49167`](https://github.com/crabman436/Arma-3-ai-mod/commit/6d49167) |
+| Work branch / PR | `claude/fortify-search-fix` / [PR #22](https://github.com/crabman436/Arma-3-ai-mod/pull/22) |
+| Fixed on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Fix commit / PR | [`0e63445`](https://github.com/crabman436/Arma-3-ai-mod/commit/0e63445) / [PR #22](https://github.com/crabman436/Arma-3-ai-mod/pull/22) |
+| Verified on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | [`6d49167`](https://github.com/crabman436/Arma-3-ai-mod/commit/6d49167) / local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods / `t_fortify` 16 pass, 0 fail, four runs of four; the full suite on the same tree: 344 pass, 0 fail |
+| Related records | F07 |
+
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** The search for open ground in `AIC_fnc_fortifyPlan` was cut from 120 spots per clearance to 36 + 4, and the perimeter from five distances to three. On the Stratis air base the plan had 2 guns, no AA and no service point.
+
+**Evidence:** [fn_fortifyPlan.sqf:259–278](https://github.com/crabman436/Arma-3-ai-mod/blob/497c193bebae366045009535d094662c42e78dd5/addons/main/functions/logistics/fn_fortifyPlan.sqf#L259-L278) and [fn_fortifyPlan.sqf:169](https://github.com/crabman436/Arma-3-ai-mod/blob/497c193bebae366045009535d094662c42e78dd5/addons/main/functions/logistics/fn_fortifyPlan.sqf#L169).
+
+**Reproduction:** Executed: `ONLY=t_fortify MISSIONS=aic_scenarios.Stratis tests/run-arma-tests.sh`. `b4c6bc6` plans 6 guns, `497c193` 2, the fix 6.
+
+**Change made:** The full search is back; the faster obstacle lookup stays.
+
+**Acceptance checks for closure:**
+
+- [x] The Stratis air base gets AA guns and a service point (`t_fortify`).
+- [x] The city and airfield garrison checks still pass.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-21 | Claude (Opus 5.6) | Created → FIXED → VERIFIED | [PR #22](https://github.com/crabman436/Arma-3-ai-mod/pull/22) merged at `0e63445`. The time the longer search takes was not measured. |
+
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F14, I08, or R03 after the second review), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F19, I08, or R03 as of 2026-12-21), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
