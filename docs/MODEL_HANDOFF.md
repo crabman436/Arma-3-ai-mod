@@ -576,3 +576,29 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
   - `exitWith` in a `then {}` block leaves only that block.
 - **Claims:** none held.
 - **Concrete next step:** review the IN_REVIEW status of F01–F13 against the passing tests, then rebuild the `dist/` binaries.
+
+### 2026-12-21 — Claude (Opus 5.6), Jev binaries, F01–F13 verified, F19
+
+- **Authorized scope:** the owner asked for the extension rebuild and the review of F01–F13.
+- **Start → result:** `3921f8f` → [`8f5dbc9`](https://github.com/crabman436/Arma-3-ai-mod/commit/8f5dbc9) on `claude/arma3-ai-coordination-qilgd4`.
+- **Work completed:**
+  - [PR #26](https://github.com/crabman436/Arma-3-ai-mod/pull/26): `extension/aic_jev/dist/` holds the artifacts of run 50951450002, built from `dfe86d9`. New test `t_jev_ext`.
+  - [PR #27](https://github.com/crabman436/Arma-3-ai-mod/pull/27): tests for the open acceptance checks of F01–F13; F19 found and fixed (`AIC_fnc_airReveal`); the HEMTT action in CI gets a token, its check had failed at random.
+- **Tests run** (local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods):
+  - Full suite, all four maps, at [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5): full suite on the same tree: 510 pass, 1 fail (`t_city`).
+  - The F01–F13 tests on a build with the 13 old bugs put back: each of them fails.
+  - Strikes from 4 km, before and after F19: see the record.
+  - Linter, `hemtt build`: pass.
+  - The failure: two city garrison posts 43 m apart, more than 50 m wanted; that check passed in 3 of 3 repeats. In them another check of `t_city` failed once (highest man 5.1 m up, more than 6 m wanted). Both depend on random placement.
+  - `t_heli_riders`, 13 complete flights on both builds: one helicopter lost (R04), one stuck (F20), one man lost.
+- **Status transitions:** F01–F13 IN_REVIEW → VERIFIED; F19 created → VERIFIED; F20 created → OPEN; R03, R04 created → NEEDS_REPRO.
+- **Not tested / open:**
+  - A real request to the Jev API; the Linux extension inside Arma.
+  - Human players (the headless client played one), other mods, more than one headless client.
+  - The `CAP` part of `airReveal`.
+- **Lessons for tests:**
+  - A headless client can play a soldier: give it the group (`setGroupOwner`), then `[_unit] remoteExec ["selectPlayer", _owner]`. The server then sees `isPlayer`. Until it is given back it is no headless client. See `t_player`.
+  - `AIC_T_veh` puts planes on the ground. Use `createVehicle [..., "FLY"]` for one that has to fight.
+  - The engine forgets revealed targets beyond `viewDistance`.
+- **Claims:** none held.
+- **Concrete next step:** F20, then R03 and R04, then the open checks of F17 with the player method of `t_player`.

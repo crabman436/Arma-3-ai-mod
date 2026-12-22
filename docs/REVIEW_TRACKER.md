@@ -12,6 +12,8 @@ Each record's metadata below is authoritative for its current status and owner. 
 
 **2026-12-21 update:** First in-game runs since PR #14. Added F14–F18, found reviewing PRs #15–#17 and fixed in [PR #19](https://github.com/crabman436/Arma-3-ai-mod/pull/19)–[PR #22](https://github.com/crabman436/Arma-3-ai-mod/pull/22); [PR #23](https://github.com/crabman436/Arma-3-ai-mod/pull/23) repairs the regression tests. [PR #24](https://github.com/crabman436/Arma-3-ai-mod/pull/24) lands PR #18 (Waves 1–15) with 15 defects fixed. See the 2026-12-21 Claude note in [MODEL_HANDOFF.md](MODEL_HANDOFF.md).
 
+**2026-12-21, second update:** F01–F13 → VERIFIED after in-game tests of every acceptance check. Added F19 (fixed in [PR #27](https://github.com/crabman436/Arma-3-ai-mod/pull/27)), F20 (open), R03 and R04. [PR #26](https://github.com/crabman436/Arma-3-ai-mod/pull/26) brings the Jev binaries in `dist/` up to date.
+
 ## Index
 
 | ID | Type | Priority | Finding |
@@ -43,6 +45,10 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F16](#f16) | BUG | P2 | A marching group handed to a headless client does not resume the march |
 | [F17](#f17) | BUG | P2 | Whitelisted remote commands let any client broadcast switchMove, deleteGroup and sideChat |
 | [F18](#f18) | BUG | P2 | Crowded air bases get no anti-air guns or service point |
+| [F19](#f19) | BUG | P1 | Aircraft sent from beyond the view distance never attack infantry |
+| [R03](#r03) | INVESTIGATION | UNTRIAGED | Planes do not fire at an APC |
+| [F20](#f20) | BUG | P2 | A helicopter that cannot land at its alternate LZ hangs there for good |
+| [R04](#r04) | INVESTIGATION | UNTRIAGED | Transport helicopter lost while landing with two squads |
 
 ## Status and completion rules
 
@@ -63,23 +69,23 @@ Each record's metadata below is authoritative for its current status and owner. 
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-11-05 |
-| Confidence | Source-supported; gameplay reproduction pending |
-| Owner / claim token | Claude (Opus 5.5) / `claude/conform-branches` (claim released on hand-off to review) |
+| Last updated | 2026-12-21 |
+| Confidence | Fix confirmed in-game |
+| Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`46b04d8`](https://github.com/crabman436/Arma-3-ai-mod/commit/46b04d84420984649fa903539271f5aa0434c39f) |
+| Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
 | Work branch / PR | `claude/conform-branches` / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) — fixed on the PR #4 line at [`34f48fd`](https://github.com/crabman436/Arma-3-ai-mod/commit/34f48fd) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-11-05 / Claude (Opus 5.5) |
+| Fix commit / PR | [`34f48fd`](https://github.com/crabman436/Arma-3-ai-mod/commit/34f48fd) / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) |
+| Verified on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) / local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods / `t_f01_danger_close`; `t_player` with `HC=1`; full suite on the same tree: 510 pass, 1 fail (`t_city`) |
 | Related records | F08, F09 |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Primary source:** [fn_supportCycle.sqf:223–229](https://github.com/crabman436/Arma-3-ai-mod/blob/01e0eeda58fbc5e109cd4d31025ac5013d8b14bb/addons/main/functions/support/fn_supportCycle.sqf#L223-L229).
 
@@ -91,8 +97,8 @@ The exclusion list contains only leaders of this commander's registered groups. 
 
 **Acceptance checks for closure:**
 
-- [ ] A friendly player, allied unit, or dispersed squad member near the strike blocks CAS.
-- [ ] An otherwise valid clear target still receives CAS; altitude and side-relation rules are recorded.
+- [x] A friendly player, allied unit, or dispersed squad member near the strike blocks CAS.
+- [x] An otherwise valid clear target still receives CAS; altitude and side-relation rules are recorded.
 
 **Activity and decision history** — append entries; retain discovery and earlier fix attempts.
 
@@ -100,6 +106,7 @@ The exclusion list contains only leaders of this commander's registered groups. 
 |---|---|---|---|
 | 2026-11-03 | Codex | Created → OPEN | Imported from the source review; no implementation or engine run. Baseline `01e0eed`; [historical review](reviews/2026-11-03-initial-review.md). |
 | 2026-11-05 | Claude (Opus 5.5) | → IN_REVIEW | Revalidated: already fixed on the PR #4 line at `34f48fd` (danger close scans every alive unit and vehicle crew of own and allied sides, fn_supportCycle.sqf). Reaches the target branch with this PR. No Arma scenario run. |
+| 2026-12-21 | Claude (Opus 5.6) | IN_REVIEW → FIXED → VERIFIED | On the target branch since [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) merged (2026-11-05). New tests. A dispersed squad member, a group not under command, an allied man, a vehicle crew, a helicopter 25 m up and a player each hold CAS back 120 m from the target; with them gone the same strike is flown. Rules: living units and vehicle crews of the own and allied sides within 200 m plus the target's spread count; empty vehicles, hostile sides and aircraft above 50 m do not. On a build with the old bug put back the test fails. [PR #27](https://github.com/crabman436/Arma-3-ai-mod/pull/27). |
 
 <a id="f02"></a>
 
@@ -108,23 +115,23 @@ The exclusion list contains only leaders of this commander's registered groups. 
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-11-05 |
-| Confidence | Source-supported; gameplay reproduction pending |
-| Owner / claim token | Claude (Opus 5.5) / `claude/conform-branches` (claim released on hand-off to review) |
+| Last updated | 2026-12-21 |
+| Confidence | Fix confirmed in-game |
+| Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`46b04d8`](https://github.com/crabman436/Arma-3-ai-mod/commit/46b04d84420984649fa903539271f5aa0434c39f) |
+| Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
 | Work branch / PR | `claude/conform-branches` / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) — fix [`9540f93`](https://github.com/crabman436/Arma-3-ai-mod/commit/9540f93c9ace7babee10effbb09a1d25dd727de3) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-11-05 / Claude (Opus 5.5) |
+| Fix commit / PR | [`9540f93`](https://github.com/crabman436/Arma-3-ai-mod/commit/9540f93) / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) |
+| Verified on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) / local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods / `t_f02_park`; full suite on the same tree: 510 pass, 1 fail (`t_city`) |
 | Related records | F06 |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Primary source:** [fn_parkSlot.sqf:89–105](https://github.com/crabman436/Arma-3-ai-mod/blob/01e0eeda58fbc5e109cd4d31025ac5013d8b14bb/addons/main/functions/logistics/fn_parkSlot.sqf#L89-L105).
 
@@ -136,8 +143,8 @@ A claim is reusable when its holder's record `home` differs from the base ID. He
 
 **Acceptance checks for closure:**
 
-- [ ] Different returning helicopters receive different occupied/reserved pads.
-- [ ] Claims survive sorties and release correctly after death, removal, or reassignment.
+- [x] Different returning helicopters receive different occupied/reserved pads.
+- [x] Claims survive sorties and release correctly after death, removal, or reassignment.
 
 **Activity and decision history** — append entries; retain discovery and earlier fix attempts.
 
@@ -147,6 +154,7 @@ A claim is reusable when its holder's record `home` differs from the base ID. He
 
 | 2026-11-04 | Codex / luna_group_lifecycle | OPEN → IN_PROGRESS | User authorized implementation; [plan](plans/2026-11-04-ai-reliability.md). Revalidate against PR #4 head 73f2339; target default after dependency PR #4. |
 | 2026-11-05 | Claude (Opus 5.5) | → IN_REVIEW | Taken over from Luna package B on the owner's instruction (no implementation had been pushed). parkSlot stores `"parkBase"`; it holds the place only for a group without a home (follow-up `a399943`). Arma 3 2.22.154089 dedicated server, VR, `tests/run-arma-tests.sh`: the record's checks pass; the same checks fail on `34f48fd`. |
+| 2026-12-21 | Claude (Opus 5.6) | IN_REVIEW → FIXED → VERIFIED | On the target branch since [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) merged (2026-11-05). Added: a claim lasts while the helicopter is away; the pad of a dead crew or a removed group goes to the next. On a build with the old bug put back the test fails. [PR #27](https://github.com/crabman436/Arma-3-ai-mod/pull/27). |
 
 <a id="f03"></a>
 
@@ -155,23 +163,23 @@ A claim is reusable when its holder's record `home` differs from the base ID. He
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-11-05 |
-| Confidence | Source-supported; gameplay reproduction pending |
-| Owner / claim token | Claude (Opus 5.5) / `claude/conform-branches` (claim released on hand-off to review) |
+| Last updated | 2026-12-21 |
+| Confidence | Fix confirmed in-game |
+| Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`46b04d8`](https://github.com/crabman436/Arma-3-ai-mod/commit/46b04d84420984649fa903539271f5aa0434c39f) |
+| Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
 | Work branch / PR | `claude/conform-branches` / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) — fix [`77f05bb`](https://github.com/crabman436/Arma-3-ai-mod/commit/77f05bbe7721c8f344eb0504809c9b2facc7a8e4) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-11-05 / Claude (Opus 5.5) |
+| Fix commit / PR | [`77f05bb`](https://github.com/crabman436/Arma-3-ai-mod/commit/77f05bb) / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) |
+| Verified on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) / local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods / `t_f03_f04_surplus`; full suite on the same tree: 510 pass, 1 fail (`t_city`) |
 | Related records | F04 |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Primary source:** [fn_findTransport.sqf:186–199](https://github.com/crabman436/Arma-3-ai-mod/blob/01e0eeda58fbc5e109cd4d31025ac5013d8b14bb/addons/main/functions/logistics/fn_findTransport.sqf#L186-L199).
 
@@ -183,8 +191,8 @@ The selector calls `canLeaveGarrison` but discards its Boolean result and return
 
 **Acceptance checks for closure:**
 
-- [ ] Successive ride requests never release more combat power than the home can spare.
-- [ ] A failed reservation causes rejection/reselection, including split-for-ride scenarios.
+- [x] Successive ride requests never release more combat power than the home can spare.
+- [x] A failed reservation causes rejection/reselection, including split-for-ride scenarios.
 
 **Activity and decision history** — append entries; retain discovery and earlier fix attempts.
 
@@ -192,6 +200,7 @@ The selector calls `canLeaveGarrison` but discards its Boolean result and return
 |---|---|---|---|
 | 2026-11-03 | Codex | Created → OPEN | Imported from the source review; no implementation or engine run. Baseline `01e0eed`; [historical review](reviews/2026-11-03-initial-review.md). |
 | 2026-11-05 | Claude (Opus 5.5) | → IN_REVIEW | Revalidated at `34f48fd`: the selector already uses the shared budget; residual: the broken-crew gate of canLeaveGarrison was missing, now applied to every candidate incl. transport-only (`a399943`). No dedicated Arma scenario yet (soak ran without script errors). |
+| 2026-12-21 | Claude (Opus 5.6) | IN_REVIEW → FIXED → VERIFIED | On the target branch since [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) merged (2026-11-05). Added: a ride by the second vehicle is refused and moves nobody; a squad is split for two rides only if the surplus covers both; without surplus a truck is picked instead. On a build with the old bug put back the test fails. [PR #27](https://github.com/crabman436/Arma-3-ai-mod/pull/27). |
 
 <a id="f04"></a>
 
@@ -200,23 +209,23 @@ The selector calls `canLeaveGarrison` but discards its Boolean result and return
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-11-05 |
-| Confidence | Source-supported; gameplay reproduction pending |
-| Owner / claim token | Claude (Opus 5.5) / `claude/conform-branches` (claim released on hand-off to review) |
+| Last updated | 2026-12-21 |
+| Confidence | Fix confirmed in-game |
+| Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`46b04d8`](https://github.com/crabman436/Arma-3-ai-mod/commit/46b04d84420984649fa903539271f5aa0434c39f) |
+| Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
 | Work branch / PR | `claude/conform-branches` / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) — fix [`05ca169`](https://github.com/crabman436/Arma-3-ai-mod/commit/05ca16905339f28cfaae2f034c702c53017d5bd5) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-11-05 / Claude (Opus 5.5) |
+| Fix commit / PR | [`05ca169`](https://github.com/crabman436/Arma-3-ai-mod/commit/05ca169) / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) |
+| Verified on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) / local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods / `t_f03_f04_surplus`; full suite on the same tree: 510 pass, 1 fail (`t_city`) |
 | Related records | F03 |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Primary source:** [fn_allocateForces.sqf:651–674](https://github.com/crabman436/Arma-3-ai-mod/blob/01e0eeda58fbc5e109cd4d31025ac5013d8b14bb/addons/main/functions/strategy/fn_allocateForces.sqf#L651-L674).
 
@@ -228,8 +237,8 @@ Feasibility sums all individually eligible groups, including groups competing fo
 
 **Acceptance checks for closure:**
 
-- [ ] Feasibility accounts for multiple groups sharing one home's limited surplus.
-- [ ] An inadequately staffed new attack is not emitted; reservations are restored and repeated cycles do not thrash.
+- [x] Feasibility accounts for multiple groups sharing one home's limited surplus.
+- [x] An inadequately staffed new attack is not emitted; reservations are restored and repeated cycles do not thrash.
 
 **Activity and decision history** — append entries; retain discovery and earlier fix attempts.
 
@@ -237,6 +246,7 @@ Feasibility sums all individually eligible groups, including groups competing fo
 |---|---|---|---|
 | 2026-11-03 | Codex | Created → OPEN | Imported from the source review; no implementation or engine run. Baseline `01e0eed`; [historical review](reviews/2026-11-03-initial-review.md). |
 | 2026-11-05 | Claude (Opus 5.5) | → IN_REVIEW | Shared per-home surplus budget in the feasibility estimate (most effective first, `a399943`); a NEW attack the fill cannot staff is rolled back with its garrison reservations. No dedicated Arma scenario yet (soak ran without script errors). |
+| 2026-12-21 | Claude (Opus 5.6) | IN_REVIEW → FIXED → VERIFIED | On the target branch since [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) merged (2026-11-05). Added: three more planning cycles plan the same attacks and never release more than the surplus. On a build with the old bug put back the test fails. [PR #27](https://github.com/crabman436/Arma-3-ai-mod/pull/27). |
 
 <a id="f05"></a>
 
@@ -245,23 +255,23 @@ Feasibility sums all individually eligible groups, including groups competing fo
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-11-05 |
-| Confidence | Source-supported; gameplay reproduction pending |
-| Owner / claim token | Claude (Opus 5.5) / `claude/conform-branches` (claim released on hand-off to review) |
+| Last updated | 2026-12-21 |
+| Confidence | Fix confirmed in-game |
+| Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`46b04d8`](https://github.com/crabman436/Arma-3-ai-mod/commit/46b04d84420984649fa903539271f5aa0434c39f) |
+| Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
 | Work branch / PR | `claude/conform-branches` / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) — fixed on the PR #4 line at [`34f48fd`](https://github.com/crabman436/Arma-3-ai-mod/commit/34f48fd) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-11-05 / Claude (Opus 5.5) |
+| Fix commit / PR | [`34f48fd`](https://github.com/crabman436/Arma-3-ai-mod/commit/34f48fd) / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) |
+| Verified on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) / local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods / `t_f05_direct_go`; full suite on the same tree: 510 pass, 1 fail (`t_city`) |
 | Related records | — |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Primary source:** [fn_assaultFor.sqf:93–105](https://github.com/crabman436/Arma-3-ai-mod/blob/01e0eeda58fbc5e109cd4d31025ac5013d8b14bb/addons/main/functions/strategy/fn_assaultFor.sqf#L93-L105).
 
@@ -273,8 +283,8 @@ When no assembly area is found, the assault starts in GO without `goTime`. Only 
 
 **Acceptance checks for closure:**
 
-- [ ] An assault created directly in GO has a stable start timestamp and increasing elapsed age.
-- [ ] Its timed overwatch push works while infantry remain alive and the objective stays uncaptured.
+- [x] An assault created directly in GO has a stable start timestamp and increasing elapsed age.
+- [x] Its timed overwatch push works while infantry remain alive and the objective stays uncaptured.
 
 **Activity and decision history** — append entries; retain discovery and earlier fix attempts.
 
@@ -282,6 +292,7 @@ When no assembly area is found, the assault starts in GO without `goTime`. Only 
 |---|---|---|---|
 | 2026-11-03 | Codex | Created → OPEN | Imported from the source review; no implementation or engine run. Baseline `01e0eed`; [historical review](reviews/2026-11-03-initial-review.md). |
 | 2026-11-05 | Claude (Opus 5.5) | → IN_REVIEW | Revalidated: already fixed on the PR #4 line at `34f48fd` (direct-GO assaults set goTime at creation, fn_assaultFor.sqf). Reaches the target branch with this PR. No Arma scenario run. |
+| 2026-12-21 | Claude (Opus 5.6) | IN_REVIEW → FIXED → VERIFIED | On the target branch since [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) merged (2026-11-05). No change to the test. On a build with the old bug put back the test fails. [PR #27](https://github.com/crabman436/Arma-3-ai-mod/pull/27). |
 
 <a id="f06"></a>
 
@@ -290,23 +301,23 @@ When no assembly area is found, the assault starts in GO without `goTime`. Only 
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-11-05 |
-| Confidence | Source-supported; gameplay reproduction pending |
-| Owner / claim token | Claude (Opus 5.5) / `claude/conform-branches` (claim released on hand-off to review) |
+| Last updated | 2026-12-21 |
+| Confidence | Fix confirmed in-game |
+| Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`46b04d8`](https://github.com/crabman436/Arma-3-ai-mod/commit/46b04d84420984649fa903539271f5aa0434c39f) |
+| Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
 | Work branch / PR | `claude/conform-branches` / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) — fixed on the PR #4 line at [`34f48fd`](https://github.com/crabman436/Arma-3-ai-mod/commit/34f48fd) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-11-05 / Claude (Opus 5.5) |
+| Fix commit / PR | [`34f48fd`](https://github.com/crabman436/Arma-3-ai-mod/commit/34f48fd) / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) |
+| Verified on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) / local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods / `t_f06_hq_capture`; full suite on the same tree: 510 pass, 1 fail (`t_city`) |
 | Related records | F02, F09 |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Primary source:** [fn_nearestBase.sqf:33–38](https://github.com/crabman436/Arma-3-ai-mod/blob/01e0eeda58fbc5e109cd4d31025ac5013d8b14bb/addons/main/functions/logistics/fn_nearestBase.sqf#L33-L38).
 
@@ -318,8 +329,8 @@ The ownership logic allows an enemy to capture HQ: [fn_updateObjectives.sqf:127�
 
 **Acceptance checks for closure:**
 
-- [ ] Captured HQ is excluded from friendly return, garrison, and held-airfield decisions.
-- [ ] An owned alternative is selected; absence of an owned base has an explicit safe fallback.
+- [x] Captured HQ is excluded from friendly return, garrison, and held-airfield decisions.
+- [x] An owned alternative is selected; absence of an owned base has an explicit safe fallback.
 
 **Activity and decision history** — append entries; retain discovery and earlier fix attempts.
 
@@ -327,6 +338,7 @@ The ownership logic allows an enemy to capture HQ: [fn_updateObjectives.sqf:127�
 |---|---|---|---|
 | 2026-11-03 | Codex | Created → OPEN | Imported from the source review; no implementation or engine run. Baseline `01e0eed`; [historical review](reviews/2026-11-03-initial-review.md). |
 | 2026-11-05 | Claude (Opus 5.5) | → IN_REVIEW | Revalidated: already fixed on the PR #4 line at `34f48fd` (bases, garrisons and held airfields require ownership; HQ moves to an owned base). Reaches the target branch with this PR. No Arma scenario run. |
+| 2026-12-21 | Claude (Opus 5.6) | IN_REVIEW → FIXED → VERIFIED | On the target branch since [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) merged (2026-11-05). No change to the test. On a build with the old bug put back the test fails. [PR #27](https://github.com/crabman436/Arma-3-ai-mod/pull/27). |
 
 <a id="f07"></a>
 
@@ -335,23 +347,23 @@ The ownership logic allows an enemy to capture HQ: [fn_updateObjectives.sqf:127�
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-11-05 |
-| Confidence | Source-supported; gameplay reproduction pending |
-| Owner / claim token | Claude (Opus 5.5) / `claude/conform-branches` (claim released on hand-off to review) |
+| Last updated | 2026-12-21 |
+| Confidence | Fix confirmed in-game |
+| Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`46b04d8`](https://github.com/crabman436/Arma-3-ai-mod/commit/46b04d84420984649fa903539271f5aa0434c39f) |
+| Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
 | Work branch / PR | `claude/conform-branches` / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) — fix [`05ca169`](https://github.com/crabman436/Arma-3-ai-mod/commit/05ca16905339f28cfaae2f034c702c53017d5bd5) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-11-05 / Claude (Opus 5.5) |
+| Fix commit / PR | [`05ca169`](https://github.com/crabman436/Arma-3-ai-mod/commit/05ca169) / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) |
+| Verified on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) / local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods / `t_f07_antiair`; full suite on the same tree: 510 pass, 1 fail (`t_city`) |
 | Related records | F03, F04 |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Primary source:** [fn_updateGroups.sqf:137–138](https://github.com/crabman436/Arma-3-ai-mod/blob/01e0eeda58fbc5e109cd4d31025ac5013d8b14bb/addons/main/functions/groups/fn_updateGroups.sqf#L137-L138).
 
@@ -363,8 +375,8 @@ The `antiAir` flag becomes true whenever all vehicles crewed by a group are AA v
 
 **Acceptance checks for closure:**
 
-- [ ] An infantry squad with a temporary static AA gunner remains eligible for valid reassignment.
-- [ ] Dedicated AA crews retain their protection from ground maneuver tasking.
+- [x] An infantry squad with a temporary static AA gunner remains eligible for valid reassignment.
+- [x] Dedicated AA crews retain their protection from ground maneuver tasking.
 
 **Activity and decision history** — append entries; retain discovery and earlier fix attempts.
 
@@ -372,6 +384,7 @@ The `antiAir` flag becomes true whenever all vehicles crewed by a group are AA v
 |---|---|---|---|
 | 2026-11-03 | Codex | Created → OPEN | Imported from the source review; no implementation or engine run. Baseline `01e0eed`; [historical review](reviews/2026-11-03-initial-review.md). |
 | 2026-11-05 | Claude (Opus 5.5) | → IN_REVIEW | antiAir and vehicle health ignore the gun a garrison gunner was posted on (`a399943`, `28b756a`). Arma 3 2.22.154089 dedicated server, VR, `tests/run-arma-tests.sh`: the record's checks pass; the same checks fail on `34f48fd`. |
+| 2026-12-21 | Claude (Opus 5.6) | IN_REVIEW → FIXED → VERIFIED | On the target branch since [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) merged (2026-11-05). Added: the squad is in `AIC_fnc_availableGroups`, the Tigris crew is not. On a build with the old bug put back the test fails. [PR #27](https://github.com/crabman436/Arma-3-ai-mod/pull/27). |
 
 <a id="f08"></a>
 
@@ -380,23 +393,23 @@ The `antiAir` flag becomes true whenever all vehicles crewed by a group are AA v
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-11-05 |
-| Confidence | Source-supported; gameplay reproduction pending |
-| Owner / claim token | Claude (Opus 5.5) / `claude/conform-branches` (claim released on hand-off to review) |
+| Last updated | 2026-12-21 |
+| Confidence | Fix confirmed in-game |
+| Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`46b04d8`](https://github.com/crabman436/Arma-3-ai-mod/commit/46b04d84420984649fa903539271f5aa0434c39f) |
+| Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
 | Work branch / PR | `claude/conform-branches` / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) — fix [`77f05bb`](https://github.com/crabman436/Arma-3-ai-mod/commit/77f05bbe7721c8f344eb0504809c9b2facc7a8e4) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-11-05 / Claude (Opus 5.5) |
+| Fix commit / PR | [`77f05bb`](https://github.com/crabman436/Arma-3-ai-mod/commit/77f05bb) / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) |
+| Verified on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) / local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods / `t_f08_power`; full suite on the same tree: 510 pass, 1 fail (`t_city`) |
 | Related records | F01, R02 |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Primary source:** [fn_tasksAir.sqf:94–111](https://github.com/crabman436/Arma-3-ai-mod/blob/01e0eeda58fbc5e109cd4d31025ac5013d8b14bb/addons/main/functions/support/fn_tasksAir.sqf#L94-L111).
 
@@ -408,8 +421,8 @@ Intel uses the real enemy group behind a detected entity, then classifies and ev
 
 **Acceptance checks for closure:**
 
-- [ ] Only observed enemy entities influence known composition, position, and equipment estimates.
-- [ ] CAS dispatch does not reveal unseen group members; observation expiry and reacquisition work.
+- [x] Only observed enemy entities influence known composition, position, and equipment estimates.
+- [x] CAS dispatch does not reveal unseen group members; observation expiry and reacquisition work.
 
 **Activity and decision history** — append entries; retain discovery and earlier fix attempts.
 
@@ -417,6 +430,7 @@ Intel uses the real enemy group behind a detected entity, then classifies and ev
 |---|---|---|---|
 | 2026-11-03 | Codex | Created → OPEN | Imported from the source review; no implementation or engine run. Baseline `01e0eed`; [historical review](reviews/2026-11-03-initial-review.md). |
 | 2026-11-05 | Claude (Opus 5.5) | → IN_REVIEW | Contacts carry `"known"` (observed objects); classifyGroup / groupPower take an optional known-objects list (objNull-safe, `28b756a`); tasksAir hands CAS only those. Arma 3 2.22.154089 dedicated server, VR, `tests/run-arma-tests.sh`: the record's checks pass; the same checks fail on `34f48fd`. |
+| 2026-12-21 | Claude (Opus 5.6) | IN_REVIEW → FIXED → VERIFIED | On the target branch since [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) merged (2026-11-05). Added with real sightings: one man seen gives a contact of one man; the CAS crew is shown him and nobody else; dropped after 5 minutes; found again. Led to F19. On a build with the old bug put back the test fails. [PR #27](https://github.com/crabman436/Arma-3-ai-mod/pull/27). |
 
 <a id="f09"></a>
 
@@ -425,23 +439,23 @@ Intel uses the real enemy group behind a detected entity, then classifies and ev
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-11-03 / Codex |
-| Last updated | 2026-11-05 |
-| Confidence | Source-supported; gameplay reproduction pending |
-| Owner / claim token | Claude (Opus 5.5) / `claude/conform-branches` (claim released on hand-off to review) |
+| Last updated | 2026-12-21 |
+| Confidence | Fix confirmed in-game |
+| Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`46b04d8`](https://github.com/crabman436/Arma-3-ai-mod/commit/46b04d84420984649fa903539271f5aa0434c39f) |
+| Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
 | Work branch / PR | `claude/conform-branches` / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) — fix [`9540f93`](https://github.com/crabman436/Arma-3-ai-mod/commit/9540f93c9ace7babee10effbb09a1d25dd727de3) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-11-05 / Claude (Opus 5.5) |
+| Fix commit / PR | [`9540f93`](https://github.com/crabman436/Arma-3-ai-mod/commit/9540f93) / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) |
+| Verified on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) / local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods / `t_f09_cas_rearm`; full suite on the same tree: 510 pass, 1 fail (`t_city`) |
 | Related records | F01, F06, R01 |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Primary source:** [fn_commanderCycle.sqf:95–98](https://github.com/crabman436/Arma-3-ai-mod/blob/01e0eeda58fbc5e109cd4d31025ac5013d8b14bb/addons/main/functions/core/fn_commanderCycle.sqf#L95-L98).
 
@@ -453,8 +467,8 @@ Support runs before rearming. A plane at its loiter waypoint is available for an
 
 **Acceptance checks for closure:**
 
-- [ ] An eligible plane needing maintenance is reserved before another CAS assignment.
-- [ ] A serviced plane becomes available again; fuel thresholds and ongoing-sortie handling are consistent.
+- [x] An eligible plane needing maintenance is reserved before another CAS assignment.
+- [x] A serviced plane becomes available again; fuel thresholds and ongoing-sortie handling are consistent.
 
 **Activity and decision history** — append entries; retain discovery and earlier fix attempts.
 
@@ -464,6 +478,7 @@ Support runs before rearming. A plane at its loiter waypoint is available for an
 
 | 2026-11-04 | Codex / luna_air_supply | OPEN → IN_PROGRESS | User authorized implementation; [plan](plans/2026-11-04-ai-reliability.md). Revalidate against PR #4 head 73f2339; target default after dependency PR #4. |
 | 2026-11-05 | Claude (Opus 5.5) | → IN_REVIEW | Taken over from Luna package A on the owner's instruction. A plane done with its sortie and due for turnaround is left to rearmCycle while a held airfield can take it (gate aligned with rearmCycle in `28b756a`). No dedicated Arma scenario yet (soak ran without script errors). |
+| 2026-12-21 | Claude (Opus 5.6) | IN_REVIEW → FIXED → VERIFIED | On the target branch since [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) merged (2026-11-05). Added: a sortie under way is not called off, after it the plane goes to the airfield; damage counts as low fuel does. On a build with the old bug put back the test fails. [PR #27](https://github.com/crabman436/Arma-3-ai-mod/pull/27). |
 
 <a id="i01"></a>
 
@@ -791,23 +806,23 @@ Intel substitutes current time for a nonpositive last-seen timestamp. Fire-suppo
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-11-03 / Codex (second review) |
-| Last updated | 2026-11-05 |
-| Confidence | Source-supported; gameplay reproduction pending |
-| Owner / claim token | Claude (Opus 5.5) / `claude/conform-branches` (claim released on hand-off to review) |
+| Last updated | 2026-12-21 |
+| Confidence | Fix confirmed in-game |
+| Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`46b04d8`](https://github.com/crabman436/Arma-3-ai-mod/commit/46b04d84420984649fa903539271f5aa0434c39f) |
+| Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
 | Work branch / PR | `claude/conform-branches` / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) — fix [`9540f93`](https://github.com/crabman436/Arma-3-ai-mod/commit/9540f93c9ace7babee10effbb09a1d25dd727de3) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-11-05 / Claude (Opus 5.5) |
+| Fix commit / PR | [`9540f93`](https://github.com/crabman436/Arma-3-ai-mod/commit/9540f93) / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) |
+| Verified on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) / local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods / `t_f10_march`; `t_player` and `t_hc_march` with `HC=1`; full suite on the same tree: 510 pass, 1 fail (`t_city`) |
 | Related records | I02, I06 |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Evidence:** [fn_registerGroups.sqf:100–126](https://github.com/crabman436/Arma-3-ai-mod/blob/564dd8ce56e7ca1840fde15871d0ccb9cc415985/addons/main/functions/groups/fn_registerGroups.sqf#L100-L126); [fn_setMarch.sqf:35–57](https://github.com/crabman436/Arma-3-ai-mod/blob/564dd8ce56e7ca1840fde15871d0ccb9cc415985/addons/main/functions/orders/fn_setMarch.sqf#L35-L57); [fn_removeCommander.sqf:66–69](https://github.com/crabman436/Arma-3-ai-mod/blob/564dd8ce56e7ca1840fde15871d0ccb9cc415985/addons/main/functions/core/fn_removeCommander.sqf#L66-L69).
 
@@ -819,8 +834,8 @@ The registration sweep releases groups when a player joins, AIC_exclude is set, 
 
 **Acceptance checks for closure:**
 
-- [ ] Exclusion and player-join release end march state and restore eligible AI/vehicle settings.
-- [ ] A locality-transfer case restores state on the owner without ordering excluded groups afterward.
+- [x] Exclusion and player-join release end march state and restore eligible AI/vehicle settings.
+- [x] A locality-transfer case restores state on the owner without ordering excluded groups afterward.
 
 **Activity and decision history** — append entries.
 
@@ -830,6 +845,7 @@ The registration sweep releases groups when a player joins, AIC_exclude is set, 
 
 | 2026-11-04 | Codex / luna_group_lifecycle | OPEN → IN_PROGRESS | User authorized implementation; [plan](plans/2026-11-04-ai-reliability.md). Revalidate against PR #4 head 73f2339; target default after dependency PR #4. |
 | 2026-11-05 | Claude (Opus 5.5) | → IN_REVIEW | Taken over from Luna package B. registerGroups takes a released group off the march; setMarch off also resets a vehicle whose driver died (`a399943`). Arma 3 2.22.154089 dedicated server, VR, `tests/run-arma-tests.sh`: the record's checks pass; the same checks fail on `34f48fd`. |
+| 2026-12-21 | Claude (Opus 5.6) | IN_REVIEW → FIXED → VERIFIED | On the target branch since [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) merged (2026-11-05). Added: a player joins; a group released on a headless client gets automatic combat back there and no more orders; the car is off the road rule. Not tested with more than one headless client. On a build with the old bug put back the test fails. [PR #27](https://github.com/crabman436/Arma-3-ai-mod/pull/27). |
 
 <a id="f11"></a>
 
@@ -838,23 +854,23 @@ The registration sweep releases groups when a player joins, AIC_exclude is set, 
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-11-03 / Codex (second review) |
-| Last updated | 2026-11-05 |
-| Confidence | Source-supported; gameplay reproduction pending |
-| Owner / claim token | Claude (Opus 5.5) / `claude/conform-branches` (claim released on hand-off to review) |
+| Last updated | 2026-12-21 |
+| Confidence | Fix confirmed in-game |
+| Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`46b04d8`](https://github.com/crabman436/Arma-3-ai-mod/commit/46b04d84420984649fa903539271f5aa0434c39f) |
+| Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
 | Work branch / PR | `claude/conform-branches` / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) — fix [`9540f93`](https://github.com/crabman436/Arma-3-ai-mod/commit/9540f93c9ace7babee10effbb09a1d25dd727de3) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-11-05 / Claude (Opus 5.5) |
+| Fix commit / PR | [`9540f93`](https://github.com/crabman436/Arma-3-ai-mod/commit/9540f93) / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) |
+| Verified on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) / local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods / `t_f11_split`; `t_player` with `HC=1`; full suite on the same tree: 510 pass, 1 fail (`t_city`) |
 | Related records | I02 |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Evidence:** [fn_splitPassengers.sqf:87–97](https://github.com/crabman436/Arma-3-ai-mod/blob/564dd8ce56e7ca1840fde15871d0ccb9cc415985/addons/main/functions/groups/fn_splitPassengers.sqf#L87-L97); [fn_splitPassengers.sqf:121–134](https://github.com/crabman436/Arma-3-ai-mod/blob/564dd8ce56e7ca1840fde15871d0ccb9cc415985/addons/main/functions/groups/fn_splitPassengers.sqf#L121-L134); [fn_splitGroup.sqf:84–94](https://github.com/crabman436/Arma-3-ai-mod/blob/564dd8ce56e7ca1840fde15871d0ccb9cc415985/addons/main/functions/groups/fn_splitGroup.sqf#L84-L94).
 
@@ -866,8 +882,8 @@ Both createGroup paths in splitPassengers move units into fresh groups without c
 
 **Acceptance checks for closure:**
 
-- [ ] Passenger and single-vehicle child groups retain AIC_noDynSim and AIC_keep when set on their parent.
-- [ ] Unflagged groups retain normal default behavior; player/exclusion/no-split guards still hold.
+- [x] Passenger and single-vehicle child groups retain AIC_noDynSim and AIC_keep when set on their parent.
+- [x] Unflagged groups retain normal default behavior; player/exclusion/no-split guards still hold.
 
 **Activity and decision history** — append entries.
 
@@ -877,6 +893,7 @@ Both createGroup paths in splitPassengers move units into fresh groups without c
 
 | 2026-11-04 | Codex / luna_group_lifecycle | OPEN → IN_PROGRESS | User authorized implementation; [plan](plans/2026-11-04-ai-reliability.md). Revalidate against PR #4 head 73f2339; target default after dependency PR #4. |
 | 2026-11-05 | Claude (Opus 5.5) | → IN_REVIEW | Taken over from Luna package B. Both splitPassengers paths copy AIC_noDynSim / AIC_keep. Arma 3 2.22.154089 dedicated server, VR, `tests/run-arma-tests.sh`: the record's checks pass; the same checks fail on `34f48fd`. |
+| 2026-12-21 | Claude (Opus 5.6) | IN_REVIEW → FIXED → VERIFIED | On the target branch since [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) merged (2026-11-05). Added: groups without the flags, with `AIC_noSplit`, with `AIC_exclude`, and with a player. On a build with the old bug put back the test fails. [PR #27](https://github.com/crabman436/Arma-3-ai-mod/pull/27). |
 
 <a id="f12"></a>
 
@@ -885,23 +902,23 @@ Both createGroup paths in splitPassengers move units into fresh groups without c
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-11-03 / Codex (second review) |
-| Last updated | 2026-11-05 |
-| Confidence | Source-supported; gameplay reproduction pending |
-| Owner / claim token | Claude (Opus 5.5) / `claude/conform-branches` (claim released on hand-off to review) |
+| Last updated | 2026-12-21 |
+| Confidence | Fix confirmed in-game |
+| Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`46b04d8`](https://github.com/crabman436/Arma-3-ai-mod/commit/46b04d84420984649fa903539271f5aa0434c39f) |
+| Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
 | Work branch / PR | `claude/conform-branches` / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) — fix [`9540f93`](https://github.com/crabman436/Arma-3-ai-mod/commit/9540f93c9ace7babee10effbb09a1d25dd727de3) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-11-05 / Claude (Opus 5.5) |
+| Fix commit / PR | [`9540f93`](https://github.com/crabman436/Arma-3-ai-mod/commit/9540f93) / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) |
+| Verified on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) / local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods / `t_f12_supply_abort`; `t_player` with `HC=1`; full suite on the same tree: 510 pass, 1 fail (`t_city`) |
 | Related records | R01 |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Evidence:** [fn_supplyCycle.sqf:103–158](https://github.com/crabman436/Arma-3-ai-mod/blob/564dd8ce56e7ca1840fde15871d0ccb9cc415985/addons/main/functions/logistics/fn_supplyCycle.sqf#L103-L158); [fn_supplyCycle.sqf:187–195](https://github.com/crabman436/Arma-3-ai-mod/blob/564dd8ce56e7ca1840fde15871d0ccb9cc415985/addons/main/functions/logistics/fn_supplyCycle.sqf#L187-L195).
 
@@ -913,8 +930,8 @@ The new-target filter requires a helicopter to touch the ground and rejects a pl
 
 **Acceptance checks for closure:**
 
-- [ ] Takeoff or excessive vertical separation prevents service and resets/cancels the work timer.
-- [ ] Player takeover is handled consistently with the initial eligibility policy; grounded eligible targets still receive service.
+- [x] Takeoff or excessive vertical separation prevents service and resets/cancels the work timer.
+- [x] Player takeover is handled consistently with the initial eligibility policy; grounded eligible targets still receive service.
 
 **Activity and decision history** — append entries.
 
@@ -924,6 +941,7 @@ The new-target filter requires a helicopter to touch the ground and rejects a pl
 
 | 2026-11-04 | Codex / luna_air_supply | OPEN → IN_PROGRESS | User authorized implementation; [plan](plans/2026-11-04-ai-reliability.md). Revalidate against PR #4 head 73f2339; target default after dependency PR #4. |
 | 2026-11-05 | Claude (Opus 5.5) | → IN_REVIEW | Taken over from Luna package A. Running supply jobs stop when a player commands the vehicle or a helicopter is not landed (AIC_fnc_isLanded, `a399943`). No dedicated Arma scenario yet (soak ran without script errors). |
+| 2026-12-21 | Claude (Opus 5.6) | IN_REVIEW → FIXED → VERIFIED | On the target branch since [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) merged (2026-11-05). Added: a player takes the landed helicopter: the job ends without service and none is started. Vertical separation is judged by `AIC_fnc_isLanded`. On a build with the old bug put back the test fails. [PR #27](https://github.com/crabman436/Arma-3-ai-mod/pull/27). |
 
 <a id="f13"></a>
 
@@ -932,23 +950,23 @@ The new-target filter requires a helicopter to touch the ground and rejects a pl
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-11-03 / Codex (second review) |
-| Last updated | 2026-11-05 |
-| Confidence | Source-supported; gameplay reproduction pending |
-| Owner / claim token | Claude (Opus 5.5) / `claude/conform-branches` (claim released on hand-off to review) |
+| Last updated | 2026-12-21 |
+| Confidence | Fix confirmed in-game |
+| Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`46b04d8`](https://github.com/crabman436/Arma-3-ai-mod/commit/46b04d84420984649fa903539271f5aa0434c39f) |
+| Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
 | Work branch / PR | `claude/conform-branches` / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) — fix [`9540f93`](https://github.com/crabman436/Arma-3-ai-mod/commit/9540f93c9ace7babee10effbb09a1d25dd727de3) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-11-05 / Claude (Opus 5.5) |
+| Fix commit / PR | [`9540f93`](https://github.com/crabman436/Arma-3-ai-mod/commit/9540f93) / [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) |
+| Verified on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) / local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods / `t_f13_markers`; full suite on the same tree: 510 pass, 1 fail (`t_city`) |
 | Related records | I07 |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Evidence:** [fn_updateObjectives.sqf:48–72](https://github.com/crabman436/Arma-3-ai-mod/blob/564dd8ce56e7ca1840fde15871d0ccb9cc415985/addons/main/functions/intel/fn_updateObjectives.sqf#L48-L72); [fn_collectObjectives.sqf:105–117](https://github.com/crabman436/Arma-3-ai-mod/blob/564dd8ce56e7ca1840fde15871d0ccb9cc415985/addons/main/functions/intel/fn_collectObjectives.sqf#L105-L117); [fn_addObjective.sqf:105–138](https://github.com/crabman436/Arma-3-ai-mod/blob/564dd8ce56e7ca1840fde15871d0ccb9cc415985/addons/main/functions/intel/fn_addObjective.sqf#L105-L138).
 
@@ -960,8 +978,8 @@ Late-marker detection tests whether any existing objective of the same source co
 
 **Acceptance checks for closure:**
 
-- [ ] Distinct same-source markers created within an existing radius are collected once with their own IDs.
-- [ ] Repeated updates do not create duplicates; startup and late-created versions produce equivalent objective records.
+- [x] Distinct same-source markers created within an existing radius are collected once with their own IDs.
+- [x] Repeated updates do not create duplicates; startup and late-created versions produce equivalent objective records.
 
 **Activity and decision history** — append entries.
 
@@ -971,6 +989,7 @@ Late-marker detection tests whether any existing objective of the same source co
 
 | 2026-11-04 | Codex / luna_objectives | OPEN → IN_PROGRESS | User authorized implementation; [plan](plans/2026-11-04-ai-reliability.md). Revalidate against PR #4 head 73f2339; target default after dependency PR #4. |
 | 2026-11-05 | Claude (Opus 5.5) | → IN_REVIEW | Taken over from Luna package C. Late markers are detected by name and position (`"collectedMarkers"`, recorded where markers are collected, `28b756a`). Arma 3 2.22.154089 dedicated server, VR, `tests/run-arma-tests.sh`: the record's checks pass; the same checks fail on `34f48fd`. |
+| 2026-12-21 | Claude (Opus 5.6) | IN_REVIEW → FIXED → VERIFIED | On the target branch since [PR #7](https://github.com/crabman436/Arma-3-ai-mod/pull/7) merged (2026-11-05). Added: late and startup collection give the same records. On a build with the old bug put back the test fails. [PR #27](https://github.com/crabman436/Arma-3-ai-mod/pull/27). |
 
 <a id="i06"></a>
 
@@ -1285,6 +1304,168 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 |---|---|---|---|
 | 2026-12-21 | Claude (Opus 5.6) | Created → FIXED → VERIFIED | [PR #22](https://github.com/crabman436/Arma-3-ai-mod/pull/22) merged at `0e63445`. The time the longer search takes was not measured. |
 
+<a id="f19"></a>
+
+### F19 · P1 · Aircraft sent from beyond the view distance never attack infantry
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | VERIFIED |
+| Found on / reported by | 2026-12-21 / Claude (Opus 5.6) |
+| Last updated | 2026-12-21 |
+| Confidence | Reproduced and fixed in-game |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
+| Work branch / PR | `claude/f-record-tests` / [PR #27](https://github.com/crabman436/Arma-3-ai-mod/pull/27) |
+| Fixed on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Fix commit / PR | [`ed4ba18`](https://github.com/crabman436/Arma-3-ai-mod/commit/ed4ba18) / [PR #27](https://github.com/crabman436/Arma-3-ai-mod/pull/27) |
+| Verified on / by | 2026-12-21 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) / local Windows 11 PC, Arma 3 dedicated server, `-showScriptErrors`, no other mods / `t_f19_air_reveal`; full suite on the same tree: 510 pass, 1 fail (`t_city`) |
+| Related records | F08, R03 |
+
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** `AIC_fnc_tasksAir` revealed the target to the crew once, with the order. Arma drops a revealed target at once when it is further off than `viewDistance` (1600 m on a dedicated server that sets nothing else). The crew arrived without knowing its target. Helicopters mostly find a vehicle by themselves; infantry was not attacked.
+
+**Evidence:** [fn_tasksAir.sqf:124–172](https://github.com/crabman436/Arma-3-ai-mod/blob/e428130/addons/main/functions/support/fn_tasksAir.sqf#L124-L172). Measured with `viewDistance` 1000, 1600 and 5000: known up to that range, forgotten beyond it, by planes and by infantry.
+
+**Reproduction:** Executed: strikes from 4 km on a squad of 6, crews in the air from the start. Before: 0 of 12 aircraft fired. After: 5 of 5 helicopters and 3 of 5 planes. `t_f19_air_reveal` fails without the fix.
+
+**Change made:** `AIC_fnc_airReveal`: during the attack the crew is shown the target again once it is within the view distance. Only what somebody saw and only fresh sightings, as with the order; it ends 120 s (`CAP` 45 s) after the first time.
+
+**Acceptance checks for closure:**
+
+- [x] A crew sent from beyond the view distance knows its target when it is near; members nobody saw stay unknown (`t_f19_air_reveal`).
+- [x] Old sightings, and any after the sortie, are not shown.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-21 | Claude (Opus 5.6) | Created → FIXED → VERIFIED | Found writing the F08 test. [PR #27](https://github.com/crabman436/Arma-3-ai-mod/pull/27) merged at [`8f5dbc9`](https://github.com/crabman436/Arma-3-ai-mod/commit/8f5dbc9). The `CAP` part has no test of its own. |
+
+<a id="r03"></a>
+
+### R03 · UNTRIAGED · Planes do not fire at an APC
+
+| Field | Value |
+|---|---|
+| Type | INVESTIGATION |
+| Status | NEEDS_REPRO |
+| Found on / reported by | 2026-12-21 / Claude (Opus 5.6) |
+| Last updated | 2026-12-21 |
+| Confidence | Seen in-game; cause unknown |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
+| Work branch / PR | — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F19 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+A `B_Plane_CAS_01_dynamicLoadout_F` that knew an `O_APC_Wheeled_02_rcws_v2_F` flew over it for 150 s and did not fire: with the mod's attack run (engine off and on), and with plain `SAD` and `DESTROY` waypoints without the mod's orders. So the attack run is probably not the cause. Not tried: other planes, other vehicles, other maps, laser marking, `fireAtTarget`.
+
+**Acceptance checks for closure:**
+
+- [ ] It is known which planes attack which vehicles, and under what conditions.
+- [ ] CAS against vehicles goes to aircraft that attack them, or the planes are made to.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-21 | Claude (Opus 5.6) | Created → NEEDS_REPRO | Seen while measuring F19. |
+
+<a id="f20"></a>
+
+### F20 · P2 · A helicopter that cannot land at its alternate LZ hangs there for good
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | OPEN |
+| Found on / reported by | 2026-12-21 / Claude (Opus 5.6) |
+| Last updated | 2026-12-21 |
+| Confidence | Seen in-game once; cause read in the source |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
+| Work branch / PR | — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | R04 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** `AIC_fnc_transportCycle` moves an LZ the helicopter cannot land at once only. If it cannot land at the alternate LZ either, the landing order is repeated every 45 s without end. The squads stay aboard and the helicopter is lost to the commander.
+
+**Evidence:** [fn_transportCycle.sqf:1240–1255](https://github.com/crabman436/Arma-3-ai-mod/blob/8f5dbc9/addons/main/functions/logistics/fn_transportCycle.sqf#L1240-L1255). One of 13 complete flights of `t_heli_riders` (Stratis, `B_Heli_Transport_03_F`, 16 aboard): first LZ given up, alternate LZ [3297,7123]; then 7 m up, 61 m from the drop, for 7 minutes until the test ended.
+
+**Suggested change:** Try further LZs, each with ground checked for objects, and at last bring the squads home.
+
+**Acceptance checks for closure:**
+
+- [ ] A helicopter that cannot land at two LZs in a row gets a third one or goes home with its squads.
+- [ ] Rides that land normally are unchanged.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-21 | Claude (Opus 5.6) | Created → OPEN | Seen repeating `t_heli_riders`. Not caused by PR #26 or PR #27: it was on a build without the changes to `addons/` of PR #27. |
+
+<a id="r04"></a>
+
+### R04 · UNTRIAGED · Transport helicopter lost while landing with two squads
+
+| Field | Value |
+|---|---|
+| Type | INVESTIGATION |
+| Status | NEEDS_REPRO |
+| Found on / reported by | 2026-12-21 / Claude (Opus 5.6) |
+| Last updated | 2026-12-21 |
+| Confidence | Seen in-game once; cause unknown |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
+| Work branch / PR | — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F20 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the helicopter was destroyed within 15 s of its landing order, with all 16 men. Eleven other flights to drops within 60 m of it landed there; one gave the spot up (F20). In one more flight a squad member was lost before take-off (15 of 16 aboard). The flights with a landing log (height, speed, slope, objects near) did not crash.
+
+**Acceptance checks for closure:**
+
+- [ ] The cause of the loss is known from a landing log.
+- [ ] A distinct confirmed bug has its own record.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-21 | Claude (Opus 5.6) | Created → NEEDS_REPRO | Seen repeating `t_heli_riders`. |
+
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F19, I08, or R03 as of 2026-12-21), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F21, I08, or R05 as of 2026-12-21), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
