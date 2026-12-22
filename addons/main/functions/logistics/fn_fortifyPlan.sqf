@@ -166,7 +166,7 @@ for "_b" from 0 to 345 step 15 do {
             private _score = (getTerrainHeightASL _p) - _hC + 40 * cos ([_b, _threatDir] call _fnc_angDiff);
             _cands pushBack [_score, _b, _p];
         };
-    } forEach [0, -10, 10];
+    } forEach [0, -10, 10, -20, 20];
 };
 _cands sort false;
 private _chosen = [];
@@ -256,26 +256,23 @@ private _fnc_inside = {
     params ["_rad", ["_clear", 6]];
     private _p = [_c, _rad, "meadow - 3*houses - 2*forest - trees - 10*sea", 12] call AIC_fnc_bestPlace;
     if (_p isNotEqualTo [] && { [_p, _clear] call _fnc_spot }) exitWith { _p };
-    // the engine's choice was blocked (an apron, a cluttered base): capped
-    // fallback tries around the centre (36 probes across three rings), then
-    // with less room around the spot
+    // the engine's choice was blocked (an apron, a cluttered base): fixed
+    // tries around the centre, then with less room around the spot. The full
+    // search is needed: on the Stratis air base a shorter one (12 bearings,
+    // three rings) finds no room for the AA guns or the service point
     private _found = [];
-    for "_b" from 0 to 330 step 30 do {
-        {
-            private _q = _c getPos [_x, _b];
-            _q = [_q select 0, _q select 1, 0];
-            if ([_q, _clear] call _fnc_spot) exitWith { _found = _q; };
-        } forEach [_rad * 0.35, _rad * 0.55, _rad * 0.8];
-        if (_found isNotEqualTo []) exitWith {};
-    };
-    if (_found isEqualTo []) then {
-        private _cl = (_clear * 0.6) max 3;
-        for "_b" from 0 to 270 step 90 do {
-            private _q = _c getPos [_rad * 0.35, _b];
-            _q = [_q select 0, _q select 1, 0];
-            if ([_q, _cl] call _fnc_spot) exitWith { _found = _q; };
+    {
+        private _cl = _x;
+        for "_b" from 0 to 345 step 15 do {
+            {
+                private _q = _c getPos [_x, _b];
+                _q = [_q select 0, _q select 1, 0];
+                if ([_q, _cl] call _fnc_spot) exitWith { _found = _q; };
+            } forEach [_rad * 0.5, _rad * 0.8, _rad * 0.3, _rad, _rad * 0.15];
+            if (_found isNotEqualTo []) exitWith {};
         };
-    };
+        if (_found isNotEqualTo []) exitWith {};
+    } forEach [_clear, (_clear * 0.6) max 3];
     _found
 };
 
