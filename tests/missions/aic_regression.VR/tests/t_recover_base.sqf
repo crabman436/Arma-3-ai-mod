@@ -141,6 +141,14 @@ private _ok3 = [_c, _hg, _sAir, _aPos, "DEFEND", _aPos, _aId, "LAND"] call AIC_f
 private _tAir = _hg call _fnc_rec;
 { _x set ["dropPos", +_aPos]; } forEach [_rAir, _tAir];
 [_hg, _tAir getOrDefault ["wpUnload", 0]] setWaypointPosition [_aPos, 0];
+// (the leader of a squad that already sits in the truck may step out at the
+// order to board it: he is put back)
+private _tSeat = time;
+waitUntil {
+    { if (isNull objectParent _x) then { _x moveInCargo _truck2; }; } forEach (units _sRide);
+    sleep 0.5;
+    ({ (objectParent _x) isEqualTo _truck2 } count (units _sRide)) == 4 || { time - _tSeat > 10 }
+};
 // everybody aboard: the truck's and the helicopter's squad are on the way
 [_c] call AIC_fnc_transportCycle;
 {

@@ -28,7 +28,8 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 ARMA="${ARMA:-/d/SteamLibrary/steamapps/common/Arma 3}"
 SOAK="${SOAK:-240}"
-TIMEOUT="${TIMEOUT:-2400}"
+# per mission; a run ends as soon as its tests are done (all of Stratis: over 40 min)
+TIMEOUT="${TIMEOUT:-5400}"
 MISSIONS="${MISSIONS:-aic_regression.VR aic_scenarios.Stratis aic_city.Altis aic_airlift.Tanoa}"
 HC="${HC:-0}"
 STAGE="$REPO/.hemttout/arma-test"
