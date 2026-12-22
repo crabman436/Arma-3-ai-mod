@@ -109,6 +109,34 @@ private _sup3 = [_c] call AIC_fnc_supportCycle;
 [_id, (_sup3 select 1) && { (_rec getOrDefault ["task", ""]) isEqualTo "SUPPORT" },
     format ["serviced plane is tasked for CAS again (task %1)", _rec getOrDefault ["task", ""]]] call AIC_T_check;
 
+// a sortie under way is flown to its end, also by a plane that needs the
+// workshop by now; after its run it goes there, not to the next target
+_plane setFuel 0.28;
+_pg setCurrentWaypoint [_pg, 0];
+private _rearmMid = [_c] call AIC_fnc_rearmCycle;
+[_id, _rearmMid == 0 && { (_rec getOrDefault ["task", ""]) isEqualTo "SUPPORT" }, format ["low on fuel in its attack run: not called off (task %1)", _rec getOrDefault ["task", ""]]] call AIC_T_check;
+_pg setCurrentWaypoint [_pg, _pg getVariable ["AIC_airLoiterWp", 0]];
+private _supEnd = [_c] call AIC_fnc_supportCycle;
+[_id, !(_supEnd select 1), "after the run it is not sent on to the next target"] call AIC_T_check;
+private _rearmEnd = [_c] call AIC_fnc_rearmCycle;
+[_id, _rearmEnd == 1 && { (_rec getOrDefault ["task", ""]) isEqualTo "RTB" }, format ["but to the airfield (task %1)", _rec getOrDefault ["task", ""]]] call AIC_T_check;
+// damage counts as fuel does
+[_pg] call AIC_fnc_clearWaypoints;
+_pg setVariable ["AIC_airLoiterWp", -1];
+_rec set ["task", "IDLE"];
+_rec set ["airfield", -1];
+_plane setFuel 1;
+_plane allowDamage true;
+_plane setDamage 0.4;
+_plane allowDamage false;
+[_c] call AIC_fnc_updateGroups;
+private _supDmg = [_c] call AIC_fnc_supportCycle;
+private _dmgWas = damage _plane;
+private _rearmDmg = [_c] call AIC_fnc_rearmCycle;
+[_id, _dmgWas > 0.3 && { !(_supDmg select 1) } && { _rearmDmg == 1 } && { (_rec getOrDefault ["task", ""]) isEqualTo "RTB" },
+    format ["damaged (%1) with full tanks: kept from CAS and sent to the airfield (task %2)", _dmgWas toFixed 2, _rec getOrDefault ["task", ""]]] call AIC_T_check;
+_rec set ["airfield", -1];
+
 // R01: plane with full fuel, 0 damage, and only countermeasures left (no combat ammo)
 [_pg] call AIC_fnc_clearWaypoints;
 _rec set ["task", "IDLE"];

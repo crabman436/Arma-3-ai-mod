@@ -18,3 +18,6 @@ _vg setVariable ["AIC_exclude", true];
 [_id, !(_g getVariable ["AIC_marching", false]), "released squad no longer marching"] call AIC_T_check;
 [_id, ({ !(_x checkAIFeature "AUTOCOMBAT") } count units _g) == 0, "released squad has AUTOCOMBAT back"] call AIC_T_check;
 [_id, !(_vg getVariable ["AIC_marching", false]) && { (leader _vg) checkAIFeature "AUTOCOMBAT" }, "released vehicle crew off the march"] call AIC_T_check;
+
+private _car = _vc select 0;
+[_id, !(_car getVariable ["AIC_marchRoad", false]) && { (_vg getVariable ["AIC_marchVehicles", []]) isEqualTo [] }, "its car is no longer held to the road"] call AIC_T_check;

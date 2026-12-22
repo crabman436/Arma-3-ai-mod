@@ -122,6 +122,7 @@ class CfgFunctions
             class flyingWeather {};
             class fireMission {};
             class tasksAir {};
+            class airReveal {};
             class airDefence {};
             class airfields {};
             class heldAirfield {};

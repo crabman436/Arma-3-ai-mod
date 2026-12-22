@@ -36,3 +36,24 @@ waitUntil { sleep 0.5; !isNil "AIC_T_hcAuto" || { time - _t > 20 } };
 private _auto = if (isNil "AIC_T_hcAuto") then { [] } else { AIC_T_hcAuto };
 [_id, _auto isNotEqualTo [] && { (_auto findIf { _x isNotEqualTo [true, false] }) < 0 }, format ["automatic combat mode is off on the client ([local, AUTOCOMBAT]: %1)", _auto]] call AIC_T_check;
 AIC_T_hcAuto = nil;
+
+// F10: released there (AIC_exclude), its men get automatic combat back from
+// their owner, and no order follows
+_g setVariable ["AIC_exclude", true];
+private _wps = count waypoints _g;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_monitorOrders;
+[_c] call AIC_fnc_hcBalance;
+sleep 2;
+[[_g], {
+    params ["_grp"];
+    AIC_T_hcAuto = (units _grp) apply { [local _x, _x checkAIFeature "AUTOCOMBAT"] };
+    publicVariableServer "AIC_T_hcAuto";
+}] remoteExec ["call", groupOwner _g];
+_t = time;
+waitUntil { sleep 0.5; !isNil "AIC_T_hcAuto" || { time - _t > 20 } };
+_auto = if (isNil "AIC_T_hcAuto") then { [] } else { AIC_T_hcAuto };
+[_id, !((hashValue _g) in (_c get "groupData")) && { !(_g getVariable ["AIC_marching", false]) } && { _auto isNotEqualTo [] } && { (_auto findIf { _x isNotEqualTo [true, true] }) < 0 },
+    format ["F10: released on the client it is off the march there ([local, AUTOCOMBAT]: %1)", _auto]] call AIC_T_check;
+[_id, count waypoints _g <= _wps, "F10: and gets no more orders"] call AIC_T_check;
+AIC_T_hcAuto = nil;

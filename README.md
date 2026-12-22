@@ -1372,14 +1372,16 @@ for each mission in `MISSIONS` (default: `aic_regression.VR`,
 from the RPT:
 
 - `tests/missions/aic_regression.VR`: function and regression checks covering
-  F02–F13 (`t_f02_park`, `t_f03_f04_surplus`, `t_f05_direct_go`,
+  F01–F13 (`t_f01_danger_close`, `t_f02_park`, `t_f03_f04_surplus`, `t_f05_direct_go`,
   `t_f06_hq_capture`, `t_f07_antiair`, `t_f08_power`, `t_f09_cas_rearm` incl.
-  `R01`, `t_f10_march`, `t_f11_split`, `t_f12_supply_abort`, `t_f13_markers`),
+  `R01`, `t_f10_march`, `t_f11_split`, `t_f12_supply_abort`, `t_f13_markers`)
+  and F19 (`t_f19_air_reveal`),
   Jev client/advisor (`t_jev`), the Jev extension itself (`t_jev_ext`), `t_paradrop`, `t_replan`, `t_hc`, `t_path`,
   `t_cache`, `t_assault`, `t_posts`, `t_recover`, `t_lz`, `t_support`,
   `t_i05_loadout` (per-vehicle loadout/AA cache invalidation and refresh),
   `t_setidle`, `t_fires` (one battery per HE mission, vehicles' covering fire),
-  `t_hc_march` (march resumed after a handover), `t_enemy_power`,
+  `t_hc_march` (march resumed after a handover), `t_player` (the headless
+  client plays a soldier: F01, F10, F11 and F12 with a real player; both need `HC=1`), `t_enemy_power`,
   `t_air_requests` (one fighter per aircraft), `t_ride_phase`,
   `t_recover_base` (a base that falls with squads on their way to it),
   `t_rally_intel`, and a two-commander `t_soak` for `SOAK` seconds.
@@ -1505,7 +1507,9 @@ rounds), refuses the mission if any friendly unit is within 150 m, and calls
 `doArtilleryFire`. For air, the commander picks the nearest armed HELI or PLANE
 group that is idle, or is back on its loiter waypoint, has combat ammunition and
 enough fuel. `tasksAir` reveals the known enemies at the target to it and gives
-it a SAD waypoint followed by a LOITER waypoint near HQ.
+it a SAD waypoint followed by a LOITER waypoint near HQ. Arma forgets revealed
+targets beyond the view distance, so `airReveal` shows them to the crew again
+on the way in.
 
 Reports go out through `AIC_fnc_sideMessage`, which sends
 `[[side, "HQ"], text] remoteExec ["sideChat", side]`, so

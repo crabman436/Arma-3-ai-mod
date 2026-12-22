@@ -52,6 +52,54 @@ private _tg2 = [_c, _c2, _tgtPos] call AIC_fnc_findTransport;
 private _other = [_v1, _v2] select (_tg1 isEqualTo _v1);
 [_id, !([_c, _other] call AIC_fnc_canLeaveGarrison), "F03: second vehicle cannot bypass shared garrison reservation"] call AIC_T_check;
 
+// an order for it all the same is refused and changes nothing
+private _oRec = _gd get (hashValue _other);
+private _c2Rec = _gd get (hashValue _c2);
+private _ord2 = [_c, _other, _c2, _tgtPos, "ATTACK", _tgtPos, _tgtObj get "id"] call AIC_fnc_orderTransport;
+[_id, !_ord2 && { (_oRec get "task") == "DEFEND" } && { (_c2Rec getOrDefault ["task", ""]) != "TRANSPORTED" },
+    format ["F03: a ride by the second vehicle is refused, nobody is moved (%1, %2)", _oRec get "task", _c2Rec getOrDefault ["task", ""]]] call AIC_T_check;
+// a squad is not split into teams for two APCs when the surplus covers one
+// ride (with a surplus for both it is)
+private _apcs = [[-60, 40, 0], [-60, 60, 0]] apply { (["B_APC_Wheeled_01_cannon_F", _homePos vectorAdd _x] call AIC_T_veh) select 1 };
+sleep 0.5;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+private _pa = (_gd get (hashValue (_apcs select 0))) get "power";
+{ (_gd get (hashValue _x)) set ["task", "SUPPORT"]; } forEach [_v1, _v2];
+{ (_gd get (hashValue _x)) set ["home", _hid]; } forEach _apcs;
+private _fnc_split = {
+    params ["_surplusPow"];
+    { (_gd get (hashValue _x)) set ["task", "DEFEND"]; } forEach _apcs;
+    private _e = (_c get "garrisons") get _hid;
+    _e set ["released", createHashMap];
+    _e set ["surplus", _surplusPow];
+    _c deleteAt "transportPool";
+    private _big = [west, _homePos vectorAdd [0, 90, 0], 6] call AIC_T_squad;
+    sleep 0.5;
+    [_c] call AIC_fnc_registerGroups;
+    private _did = [_c, _big, _tgtPos, "ATTACK", _tgtObj get "id"] call AIC_fnc_splitForRide;
+    private _sum = 0;
+    { _sum = _sum + _y; } forEach (_e get "released");
+    // (the new team has its ride by now, the squad itself looks for one next: AIC_fnc_issueOrder)
+    [_did, _sum, [_c, _big, _tgtPos] call AIC_fnc_findTransport]
+};
+([_pa * 1.5] call _fnc_split) params ["_didOne", "_sumOne"];
+[_id, !_didOne && { _sumOne == 0 }, format ["F03: surplus for one ride: the squad is not split for two (%1, released %2)", _didOne, _sumOne]] call AIC_T_check;
+([_pa * 2] call _fnc_split) params ["_didTwo", "_sumTwo", "_rideTwo"];
+[_id, _didTwo && { abs (_sumTwo - _pa) < 0.01 } && { _rideTwo in _apcs },
+    format ["F03: surplus for two rides: it is split, one APC takes the new team (released %1 of %2), the other is left for the squad (%3)", _sumTwo, 2 * _pa, groupId _rideTwo]] call AIC_T_check;
+// reselection: with the armed cars out of question a truck is found
+{ (_gd get (hashValue _x)) set ["task", "DEFEND"]; } forEach ([_v1, _v2] + _apcs);
+((_c get "garrisons") get _hid) set ["released", createHashMap];
+((_c get "garrisons") get _hid) set ["surplus", 0];
+_c deleteAt "transportPool";
+private _truck = (["B_Truck_01_transport_F", _homePos vectorAdd [60, 60, 0]] call AIC_T_veh) select 1;
+sleep 0.5;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+private _tg3 = [_c, _c2, _tgtPos] call AIC_fnc_findTransport;
+[_id, _tg3 isEqualTo _truck, format ["F03: with no surplus the unarmed truck is picked instead (%1)", groupId _tg3]] call AIC_T_check;
+
 // ---------------------------------------------------------------- F04: attack feasibility on shared surplus
 call AIC_T_cleanup;
 
@@ -108,6 +156,23 @@ private _relSum = 0;
 [_id, _bigAtk == 0, format ["F04: infeasible big attack not launched from shared surplus (%1 groups)", _bigAtk]] call AIC_T_check;
 [_id, _smallAtk == 1, format ["F04: feasible smaller attack still gets the 1 surplus squad (%1 groups)", _smallAtk]] call AIC_T_check;
 [_id, _relSum <= 8, format ["F04: total released garrison power %1 stays within surplus 8", _relSum]] call AIC_T_check;
+
+// the next cycles decide the same: no attack that comes and goes, no
+// reservation left over
+private _fnc_attacks = { params ["_p"]; private _a = (_p select { (_x get "task") == "ATTACK" }) apply { _x get "objective" }; _a sort true; _a };
+private _firstAtk = [_plan] call _fnc_attacks;
+private _same = 0;
+private _maxRel = 0;
+for "_k" from 1 to 3 do {
+    [_c2w] call AIC_fnc_garrisonStatus;
+    [_c2w] call AIC_fnc_scoreObjectives;
+    private _again = [_c2w] call AIC_fnc_allocateForces;
+    if (([_again] call _fnc_attacks) isEqualTo _firstAtk) then { _same = _same + 1; };
+    private _s = 0;
+    { _s = _s + _y; } forEach (((_c2w get "garrisons") get _hId2) getOrDefault ["released", createHashMap]);
+    _maxRel = _maxRel max _s;
+};
+[_id, _same == 3 && { _maxRel <= 8 }, format ["F04: three more cycles plan the same attacks (%1 of 3), released at most %2 of 8", _same, _maxRel]] call AIC_T_check;
 
 // Direct pure checks on AIC_fnc_checkAttackFeasibility (shared surplus + no mutation)
 private _fRelMap = createHashMapFromArray [["prev", 2]];
