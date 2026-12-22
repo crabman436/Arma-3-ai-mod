@@ -22,8 +22,11 @@
  *   aircraft (< 35 m AGL, or ASL over water; own side or an allied one,
  *   players included) within AIC_SUPPRESS_SAFE m is dropped; a
  *   shooter does not fire on a target when a friendly stands within
- *   AIC_SUPPRESS_LINE m of the line between them (for foot shooters,
- *   friendlies of its own group within 30 m of the shooter do not count).
+ *   AIC_SUPPRESS_LINE m of the line between them. A friendly within
+ *   AIC_SUPPRESS_NEAR m of the shooter counts only in front of it and within
+ *   AIC_SUPPRESS_NEAR_LINE m of the line, so vehicles side by side and
+ *   dismounts behind their vehicle do not silence each other (for foot
+ *   shooters, friendlies of its own group that close do not count at all).
  *   Shooters: every armed vehicle of the group itself (AIC_fnc_vehicleWeapons;
  *   measured: the order given to a vehicle's gunner fires nothing, given to
  *   the vehicle it fires), and on foot every man of the group (an infantry
@@ -189,6 +192,8 @@ private _tMaxY = -1e9;
 } forEach _targetsAGL;
 
 private _line2 = AIC_SUPPRESS_LINE * AIC_SUPPRESS_LINE;
+private _near2 = AIC_SUPPRESS_NEAR * AIC_SUPPRESS_NEAR;
+private _nearLine2 = AIC_SUPPRESS_NEAR_LINE * AIC_SUPPRESS_NEAR_LINE;
 private _fnc_lineClear = {
     params ["_sObj", "_s", "_t", "_cands", "_shooterGrp"];
     private _sx = _s select 0;
@@ -215,11 +220,14 @@ private _fnc_lineClear = {
             _fx >= _minX && { _fx <= _maxX } && { _fy >= _minY } && { _fy <= _maxY } && {
                 private _wx = _fx - _sx;
                 private _wy = _fy - _sy;
-                (!_isMan || { !(_fGrp isEqualTo _shooterGrp) } || { (_wx * _wx + _wy * _wy) >= 900 }) && {
-                    private _k = ((_wx * _vx + _wy * _vy) / _len2) max 0 min 1;
+                private _isNear = (_wx * _wx + _wy * _wy) < _near2;
+                private _dot = _wx * _vx + _wy * _vy;
+                // close to the shooter: only somebody in front of it counts
+                (!_isNear || { _dot > 0 && { !_isMan || { !(_fGrp isEqualTo _shooterGrp) } } }) && {
+                    private _k = (_dot / _len2) max 0 min 1;
                     private _cx = (_sx + _k * _vx) - _fx;
                     private _cy = (_sy + _k * _vy) - _fy;
-                    (_cx * _cx + _cy * _cy) < _line2
+                    (_cx * _cx + _cy * _cy) < ([_line2, _nearLine2] select _isNear)
                 }
             }
         }

@@ -13,7 +13,7 @@
         finds an ARTY group with a gun that has the cluster centre
         inRangeOfArtillery (non-smoke/illum magazine) and calls
         AIC_fnc_fireMission. If that mission is refused (e.g. danger close)
-        the next cluster / group is tried. Rounds per gun scale with cluster
+        the next cluster / group is tried; one battery fires per cycle. Rounds per gun scale with cluster
         power (2..6).
 
         Air (if "useAir"; a new sortie waits for "airCooldown" since
@@ -429,9 +429,12 @@ if (_useArty) then {
                                     };
                                 };
                             };
-                            if (_dangerBlocked) exitWith {};
-                            if ([_cmd, _grp, _target, _rounds, "HE", true] call AIC_fnc_fireMission) exitWith {
+                            // (break, not exitWith: that would leave only this
+                            // then-block and let every other battery fire as well)
+                            if (_dangerBlocked) then { break };
+                            if ([_cmd, _grp, _target, _rounds, "HE", true] call AIC_fnc_fireMission) then {
                                 _artyFired = true;
+                                break;
                             };
                         };
                     } forEach _batteries;
