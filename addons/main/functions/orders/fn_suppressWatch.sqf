@@ -54,7 +54,7 @@ if (!isServer || {isNull _group}) exitWith {};
 private _side = side _group;
 private _fnc_friendlySide = {
     params ["_s"];
-    (_side getFriend _s) >= AIC_HOSTILE_FRIEND && {_s != civilian || {_side == civilian}}
+    (_side getFriend _s) >= AIC_HOSTILE_FRIEND && {_s != sideLogic} && {_s != civilian || {_side == civilian}}
 };
 
 private _fnc_fireSafe = {
@@ -116,6 +116,42 @@ private _fnc_mgOf = {
     _mg
 };
 
+// reject guided missiles / launchers before forceWeaponFire
+private _fnc_isSuppressSafeWep = {
+    params ["_w"];
+    if (_w isEqualTo "") exitWith {false};
+    private _wl = toLowerANSI _w;
+    if ((["missile", "launcher", "atgm", "sam"] findIf { (_wl find _x) >= 0 }) >= 0) exitWith {false};
+    private _cfg = configFile >> "CfgWeapons" >> _w;
+    if (getNumber (_cfg >> "airLock") >= 2 || {getNumber (_cfg >> "missileLockCone") > 0}) exitWith {false};
+    private _mags = getArray (_cfg >> "magazines");
+    if (_mags isEqualTo []) exitWith {true};
+    (_mags findIf {
+        private _ammo = getText (configFile >> "CfgMagazines" >> _x >> "ammo");
+        _ammo isNotEqualTo "" && { (toLowerANSI (getText (configFile >> "CfgAmmo" >> _ammo >> "simulation"))) isEqualTo "shotmissile" }
+    }) < 0
+};
+
+private _fnc_clearWatched = {
+    params ["_st"];
+    private _watched = _st getOrDefault ["watched", []];
+    private _alive = _watched select { _x isEqualType objNull && {!isNull _x} && {alive _x} && {!isPlayer _x} };
+    if (_alive isNotEqualTo []) then {
+        [_alive, "doWatch", objNull] call AIC_fnc_do;
+    };
+    _st set ["watched", []];
+};
+
+// weapon ammo check supporting dual-muzzle autocannons (e.g. 30mm/40mm CTWS)
+private _fnc_hasAmmo = {
+    params ["_v", "_turret", "_wpn"];
+    if (_wpn isEqualTo "") exitWith { false };
+    if ((_v ammo _wpn) > 0) exitWith { true };
+    private _ws = weaponState [_v, _turret];
+    _ws isEqualType [] && { count _ws >= 5 } && { (_ws select 0) isEqualTo _wpn } && { (_ws select 4) > 0 }
+};
+
+private _orderToken = if (!isNull _group) then { _group getVariable ["AIC_orderToken", 0] } else { -1 };
 private _running = true;
 private _nextInfFire = 0;
 private _vehStates = createHashMap;
@@ -138,7 +174,11 @@ while {_running} do {
             _running = false;
         };
     };
-    if (!_running) exitWith {};
+    if (!_running) exitWith {
+        if (isNull _group || { (_group getVariable ["AIC_orderToken", 0]) isEqualTo _orderToken }) then {
+            { [_y] call _fnc_clearWatched; } forEach _vehStates;
+        };
+    };
 
     private _entries = _job select 0;
     private _now = time;
@@ -168,6 +208,7 @@ while {_running} do {
     // prune stale state for vehicles that left the job list
     {
         if !(_x in _activeVehKeys) then {
+            [_vehStates get _x] call _fnc_clearWatched;
             _vehStates deleteAt _x;
         };
     } forEach (keys _vehStates);
@@ -257,12 +298,14 @@ while {_running} do {
                 ["wpn", ""],
                 ["muzzle", ""],
                 ["mode", ""],
-                ["shotsLeft", 0]
+                ["shotsLeft", 0],
+                ["watched", []]
             ];
             _vehStates set [_vKey, _st];
         } else {
             private _oldTarget = _st getOrDefault ["target", []];
             if (count _oldTarget < 3 || {(_oldTarget distance _p) > 5}) then {
+                [_st] call _fnc_clearWatched;
                 _st set ["target", +_p];
                 _st set ["phase", "IDLE"];
                 _st set ["nextBurst", 0];
@@ -279,9 +322,8 @@ while {_running} do {
                 [_v, "doSuppressiveFire", _p] call AIC_fnc_do;
                 private _g = gunner _v;
                 if (!isNull _g && {alive _g} && {!isPlayer _g}) then {
-                    private _role = assignedVehicleRole _g;
-                    if (_role isEqualType [] && {count _role >= 2} && {(_role select 1) isEqualType []}) then {
-                        private _turret = _role select 1;
+                    private _turret = _v unitTurret _g;
+                    if (_turret isEqualType [] && {_turret isNotEqualTo []}) then {
                         private _mg = [_v, _turret] call _fnc_mgOf;
                         private _ws = weaponState [_v, _turret];
                         if (_ws isEqualType [] && {count _ws >= 3}) then {
@@ -293,8 +335,9 @@ while {_running} do {
                                 _st set ["nextStep", _now + 0.5];
                             } else {
                                 _ws params ["_wpn", "_muzzle", "_mode"];
-                                if (_wpn isNotEqualTo "" && {_muzzle isNotEqualTo ""} && {_mode isNotEqualTo ""} && {(_v ammo _wpn) > 0}) then {
+                                if (_wpn isNotEqualTo "" && {_muzzle isNotEqualTo ""} && {_mode isNotEqualTo ""} && {[_v, _turret, _wpn] call _fnc_hasAmmo} && {[_wpn] call _fnc_isSuppressSafeWep}) then {
                                     [[_g, _v], "doWatch", ASLToAGL _p] call AIC_fnc_do;
+                                    _st set ["watched", [_g, _v]];
                                     _st set ["wpn", _wpn];
                                     _st set ["muzzle", _muzzle];
                                     _st set ["mode", _mode];
@@ -315,8 +358,9 @@ while {_running} do {
             private _ws = weaponState [_v, _st get "turret"];
             if (!isNull _g && {alive _g} && {!isPlayer _g} && {_ws isEqualType []} && {count _ws >= 3}) then {
                 _ws params ["_wpn", "_muzzle", "_mode"];
-                if (_wpn isNotEqualTo "" && {_muzzle isNotEqualTo ""} && {_mode isNotEqualTo ""} && {(_v ammo _wpn) > 0}) then {
+                if (_wpn isNotEqualTo "" && {_muzzle isNotEqualTo ""} && {_mode isNotEqualTo ""} && {[_v, _st get "turret", _wpn] call _fnc_hasAmmo} && {[_wpn] call _fnc_isSuppressSafeWep}) then {
                     [[_g, _v], "doWatch", ASLToAGL _p] call AIC_fnc_do;
+                    _st set ["watched", [_g, _v]];
                     _st set ["wpn", _wpn];
                     _st set ["muzzle", _muzzle];
                     _st set ["mode", _mode];
@@ -335,12 +379,20 @@ while {_running} do {
         if (_phase isEqualTo "AIM_WAIT" && {_now >= (_st get "nextStep")}) then {
             private _g = gunner _v;
             private _wpn = _st get "wpn";
-            if (isNull _g || {!alive _g} || {isPlayer _g} || {(_v ammo _wpn) <= 0}) then {
+            if (isNull _g || {!alive _g} || {isPlayer _g} || {!([_v, _st get "turret", _wpn] call _fnc_hasAmmo)}) then {
                 _st set ["phase", "IDLE"];
             } else {
                 private _dir = _v weaponDirection _wpn;
                 private _want = vectorNormalized (_p vectorDiff (getPosASL _v));
-                private _onTarget = (acos (((_dir vectorCos _want) max -1) min 1)) < AIC_SUPPRESS_AIM;
+                private _wl = toLowerANSI _wpn;
+                private _isGl = (_wl find "gmg") >= 0 || {(_wl find "gl") >= 0} || {(_wl find "mortar") >= 0};
+                private _onTarget = if (_isGl) then {
+                    private _d2 = vectorNormalized [_dir select 0, _dir select 1, 0];
+                    private _w2 = vectorNormalized [_want select 0, _want select 1, 0];
+                    (acos (((_d2 vectorCos _w2) max -1) min 1)) < AIC_SUPPRESS_AIM
+                } else {
+                    (acos (((_dir vectorCos _want) max -1) min 1)) < AIC_SUPPRESS_AIM
+                };
                 if (_onTarget) then {
                     if ([_v, _p, call _fnc_getFriendlyData] call _fnc_fireSafe) then {
                         private _shots = [AIC_SUPPRESS_VEH_SHOTS, AIC_SUPPRESS_VEH_SHOTS_MG] select (_wpn isEqualTo (_st get "mg"));
@@ -365,7 +417,7 @@ while {_running} do {
             private _g = gunner _v;
             private _wpn = _st get "wpn";
             private _shotsLeft = _st get "shotsLeft";
-            if (_shotsLeft <= 0 || {isNull _g} || {!alive _g} || {isPlayer _g} || {(_v ammo _wpn) <= 0} || {!([_v, _p, call _fnc_getFriendlyData] call _fnc_fireSafe)}) then {
+            if (_shotsLeft <= 0 || {isNull _g} || {!alive _g} || {isPlayer _g} || {!([_v, _st get "turret", _wpn] call _fnc_hasAmmo)} || {!([_v, _p, call _fnc_getFriendlyData] call _fnc_fireSafe)}) then {
                 _st set ["phase", "IDLE"];
             } else {
                 [_g, "forceWeaponFire", [_st get "muzzle", _st get "mode"]] call AIC_fnc_do;

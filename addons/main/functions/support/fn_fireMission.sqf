@@ -39,6 +39,7 @@
         4: STRING  - (optional) kind: "HE" (default), "SMOKE", "ILLUM"
         5: BOOL    - (optional) skip danger-close check (caller checked), default false
         6: NUMBER  - (optional) max guns to fire, default 0 (all free guns)
+        7: NUMBER  - (optional) battery sheaf radius in m (0..60), default 0
 
     Returns:
         BOOL - true if at least one gun fired
@@ -56,10 +57,12 @@ params [
     ["_rounds", 3, [0]],
     ["_kind", "HE", [""]],
     ["_skipDangerClose", false, [false]],
-    ["_maxGuns", 0, [0]]
+    ["_maxGuns", 0, [0]],
+    ["_sheaf", 0, [0]]
 ];
 _kind = toUpperANSI _kind;
 if !(_kind in ["HE", "SMOKE", "ILLUM"]) then { _kind = "HE"; };
+_sheaf = (_sheaf max 0) min 60;
 
 if (!isServer) exitWith { false };
 if (count _cmd == 0 || { isNull _group } || { count _pos < 2 }) exitWith { false };
@@ -71,43 +74,42 @@ _rounds = ((round _rounds) max 1) min 12;
 // ---------------------------------------------------------------- danger close
 // the engine's spatial query instead of a scan of allUnits: men on foot and
 // the crews of vehicles within the radius (aircraft above 50 m are ignored)
-private _dangerBlocked = false;
-if (!_skipDangerClose) then {
-    // Game-scale HE danger-close radius is 150 m (ATP 3-09.30 doctrine is 600 m
-    // for mortars/cannon artillery, which would starve fires in Arma town fights).
-    private _dangerRadius = switch (_kind) do { case "SMOKE": { AIC_SMOKE_DANGER }; case "ILLUM": { 0 }; default { 150 }; };
-    if (_dangerRadius > 0) then {
-        private _fnc_friendly = {
-            params ["_unit"];
-            alive _unit
-            && { (_side getFriend (side group _unit)) >= AIC_HOSTILE_FRIEND }
-            && { (side group _unit) != civilian || { _side == civilian } }
-        };
-        private _near = _target nearEntities [["CAManBase", "LandVehicle", "Ship", "Air"], _dangerRadius];
-        private _friendlyIdx = _near findIf {
-            if (_x isKindOf "CAManBase") then {
-                [_x] call _fnc_friendly
-            } else {
-                !(_x isKindOf "Air" && {
-                    private _p = getPosASL _x;
-                    private _h = if (surfaceIsWater _p) then { _p select 2 } else { (getPosATL _x) select 2 };
-                    _h > 50
-                })
-                && { ((crew _x) findIf { [_x] call _fnc_friendly }) >= 0 }
-            }
-        };
-        if (_friendlyIdx >= 0) then {
-            // (debug only: the refusal repeats every cycle while the friendlies stay)
-            if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
-                ["fireMission (%1): DANGER CLOSE - friendly %2 within %3 m of %4, %5 mission refused", [
-                    _side, _near select _friendlyIdx, _dangerRadius, mapGridPosition _target, _kind
-                ]] call AIC_fnc_log;
-            };
-            _dangerBlocked = true;
-        };
-    };
+// Game-scale HE danger-close radius is 150 m (ATP 3-09.30 doctrine is 600 m
+// for mortars/cannon artillery, which would starve fires in Arma town fights).
+private _dangerRadius = switch (_kind) do { case "SMOKE": { AIC_SMOKE_DANGER }; case "ILLUM": { 0 }; default { 150 }; };
+private _fnc_friendly = {
+    params ["_unit"];
+    private _uSide = side group _unit;
+    alive _unit
+    && { _uSide isEqualTo _side || { _uSide in [west, east, independent] && { (_side getFriend _uSide) >= AIC_HOSTILE_FRIEND } } }
 };
-if (_dangerBlocked) exitWith { false };
+private _fnc_isDangerClose = {
+    params ["_pt", ["_log", false]];
+    if (_dangerRadius <= 0) exitWith { false };
+    private _near = _pt nearEntities [["CAManBase", "LandVehicle", "Ship", "Air"], _dangerRadius];
+    private _friendlyIdx = _near findIf {
+        if (_x isKindOf "CAManBase") then {
+            [_x] call _fnc_friendly
+        } else {
+            !(_x isKindOf "Air" && {
+                private _p = getPosASL _x;
+                private _h = if (surfaceIsWater _p) then { _p select 2 } else { (getPosATL _x) select 2 };
+                _h > 50
+            })
+            && { ((crew _x) findIf { [_x] call _fnc_friendly }) >= 0 }
+        }
+    };
+    if (_friendlyIdx >= 0) exitWith {
+        if (_log && { !isNil "AIC_ns" } && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
+            ["fireMission (%1): DANGER CLOSE - friendly %2 within %3 m of %4, %5 mission refused", [
+                _side, _near select _friendlyIdx, _dangerRadius, mapGridPosition _pt, _kind
+            ]] call AIC_fnc_log;
+        };
+        true
+    };
+    false
+};
+if (!_skipDangerClose && { [_target, true] call _fnc_isDangerClose }) exitWith { false };
 
 // ---------------------------------------------------------------- guns
 // (skipBusy=true: a second doArtilleryFire replaces the first)
@@ -132,26 +134,49 @@ private _usedMag = "";
     if (_mags isEqualTo []) then { continue };
 
     // best scoring magazine (AIC_fnc_artilleryMagScore: HE first, never
-    // smoke / illumination / mines / guided) that can reach the target
+    // smoke / illumination / mines / guided) that can reach the target with a valid ETA
     private _scored = (_mags apply { [[_x, _kind] call AIC_fnc_artilleryMagScore, _x] }) select { (_x select 0) >= 0 };
     if (_scored isEqualTo []) then { continue };
     _scored sort false;
 
-    private _chosen = "";
-    {
-        private _mag = _x select 1;
-        if (_target inRangeOfArtillery [[_veh], _mag]) exitWith { _chosen = _mag; };
-    } forEach _scored;
+    private _fnc_pickMag = {
+        params ["_pt"];
+        private _res = ["", -1];
+        {
+            private _mag = _x select 1;
+            if !(_pt inRangeOfArtillery [[_veh], _mag]) then { continue };
+            private _e = _veh getArtilleryETA [_pt, _mag];
+            if (_e isEqualType 0 && { _e >= 0 }) exitWith { _res = [_mag, _e]; };
+        } forEach _scored;
+        _res
+    };
+
+    private _aim = _target;
+    private _pick = ["", -1];
+    if (_sheaf > 0 && { _fired > 0 }) then {
+        private _candPos = _target getPos [_sheaf, (_fired * 137.5) % 360];
+        _candPos = [_candPos select 0, _candPos select 1, 0];
+        if (!surfaceIsWater _candPos && { !([_candPos, false] call _fnc_isDangerClose) }) then {
+            private _cPick = [_candPos] call _fnc_pickMag;
+            if ((_cPick select 0) isNotEqualTo "") then {
+                _aim = _candPos;
+                _pick = _cPick;
+            };
+        };
+    };
+    if ((_pick select 0) isEqualTo "") then {
+        _pick = [_target] call _fnc_pickMag;
+    };
+    _pick params ["_chosen", "_vehEta"];
     if (_chosen isEqualTo "") then { continue };
 
-    [_veh, "doArtilleryFire", [_target, _chosen, _rounds]] call AIC_fnc_do;
+    [_veh, "doArtilleryFire", [_aim, _chosen, _rounds]] call AIC_fnc_do;
     _fired = _fired + 1;
     _usedMag = _chosen;
 
-    private _vehEta = _veh getArtilleryETA [_target, _chosen];
-    if (_vehEta isEqualType 0 && { _vehEta > 0 }) then { _eta = _eta max _vehEta; };
+    if (_vehEta > 0) then { _eta = _eta max _vehEta; };
     // busy until the last round is away: turret slew / flight window plus a few seconds a round
-    private _busyPad = if (_vehEta isEqualType 0 && { _vehEta > 0 }) then { (_vehEta min 45) max 15 } else { 30 };
+    private _busyPad = if (_vehEta > 0) then { (_vehEta min 45) max 15 } else { 30 };
     _veh setVariable ["AIC_gunBusy", time + _busyPad + 4 * _rounds];
     if (_maxGuns > 0 && { _fired >= _maxGuns }) exitWith {};
 } forEach _guns;
@@ -172,7 +197,8 @@ if (count _record > 0) then {
     _record set ["taskTime", time];
     _record set ["objective", ""];
     // keep orders' stuck-detection keys in sync with every task change
-    _record set ["lastPos", getPosATL (leader _group)];
+    private _gLdr = [_group] call AIC_fnc_groupLeader;
+    if (!isNull _gLdr) then { _record set ["lastPos", getPosATL _gLdr]; };
     _record set ["lastMoveTime", time];
 };
 

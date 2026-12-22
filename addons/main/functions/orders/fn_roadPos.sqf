@@ -29,11 +29,21 @@ private _roads = _p nearRoads _radius;
 if (_roads isEqualTo []) exitWith {_p};
 
 private _best = objNull;
-private _bestD = 1e10;
+private _bestScore = 1e10;
+private _fallback = objNull;
+private _fallbackD = 1e10;
 {
     private _d = _x distance2D _p;
-    if (_d < _bestD) then { _bestD = _d; _best = _x; };
+    if (_d < _fallbackD) then { _fallbackD = _d; _fallback = _x; };
+    private _info = getRoadInfo _x;
+    private _isPed = _info param [2, false];
+    if (!_isPed) then {
+        private _w = _info param [1, 0];
+        private _score = _d - ([0, 15] select (_w >= 5));
+        if (_score < _bestScore) then { _bestScore = _score; _best = _x; };
+    };
 } forEach _roads;
+if (isNull _best) then { _best = _fallback; };
 
 private _rp = getPosATL _best;
 [_rp select 0, _rp select 1, 0]

@@ -11,9 +11,11 @@
         [qid, type, value, confidence, probsArray] entries that are stored
         in AIC_ns "jev" "answered" under the tag as a HashMap
             qid -> {"type", "value", "confidence", "probs" (HashMap key -> p)}
-        plus "_time" (diag_tickTime of the answer), "_latency" (s since asked) and
-        "_assault" (the "assault" of the pending record, or "assault_id" of
-        "state" when that is a HashMap, else "").
+        plus "_time" (diag_tickTime of the answer), "_asked" (diag_tickTime when
+        the request was sent, preventing stale out-of-order overwrites),
+        "_latency" (s since asked) and "_assault" (the "assault" of the
+        pending record, or "assault_id" of "state" when that is a HashMap,
+        else "").
         A new HashMap replaces the previous answers of the tag, so a reader
         holding the old one is never changed under its feet. On failure
         payload is the error message; it is kept in "lastError"
@@ -46,7 +48,11 @@ if (isNil "AIC_ns") exitWith { false };
 private _jev = AIC_ns getOrDefault ["jev", createHashMap];
 if (!(_jev isEqualType createHashMap) || { count _jev == 0 }) exitWith { false };
 
-private _stats = _jev getOrDefault ["stats", createHashMap];
+private _stats = _jev get "stats";
+if (isNil "_stats" || { !(_stats isEqualType createHashMap) }) then {
+    _stats = createHashMap;
+    _jev set ["stats", _stats];
+};
 private _logFailure = {
     params ["_msg", "_args"];
     private _now = diag_tickTime;
@@ -96,7 +102,11 @@ if (_rawId isEqualType "") then {
 };
 
 // --- the request this answers (dropped by jevAsk when it took too long)
-private _pending = _jev getOrDefault ["pending", createHashMap];
+private _pending = _jev get "pending";
+if (isNil "_pending" || { !(_pending isEqualType createHashMap) }) exitWith {
+    ["Jev: answer for unknown request %1 ignored", [_rawId]] call _logFailure;
+    false
+};
 private _req = _pending get _id;
 if (isNil "_req") exitWith {
     ["Jev: answer for unknown request %1 ignored", [_rawId]] call _logFailure;
@@ -147,6 +157,7 @@ if (count _answers == 0) exitWith {
 };
 
 _answers set ["_time", _now];
+_answers set ["_asked", _asked];
 _answers set ["_latency", (_now - _asked) max 0];
 // the assault the questions were about travels with the request (jevAsk keeps
 // "assault" in the pending record), so a late answer names the right assault
@@ -160,8 +171,20 @@ if (_assault isEqualTo "") then {
     };
 };
 _answers set ["_assault", _assault];
-(_jev getOrDefault ["answered", createHashMap]) set [_tag, _answers];
-_stats set ["answered", (_stats getOrDefault ["answered", 0]) + 1];
-_stats set ["failStreak", 0];
 
-true
+private _answered = _jev get "answered";
+if (isNil "_answered" || { !(_answered isEqualType createHashMap) }) then {
+    _answered = createHashMap;
+    _jev set ["answered", _answered];
+};
+private _prevAns = _answered getOrDefault [_tag, createHashMap];
+private _prevAsked = if (_prevAns isEqualType createHashMap) then { _prevAns getOrDefault ["_asked", -1e6] } else { -1e6 };
+private _stored = false;
+if (!(_prevAsked isEqualType 0) || { _asked >= _prevAsked }) then {
+    _answered set [_tag, _answers];
+    _stats set ["answered", (_stats getOrDefault ["answered", 0]) + 1];
+    _stats set ["failStreak", 0];
+    _stored = true;
+};
+
+_stored

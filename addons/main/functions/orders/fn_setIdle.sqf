@@ -42,6 +42,7 @@ _rec set ["stuckCount", 0];
 _rec set ["staged", false];
 _rec set ["stagePos", []];
 _rec set ["overwatch", false];
+_rec set ["overwatchPos", []];
 _rec set ["assaultRole", ""];
 _rec set ["garrisonToken", -1];
 _rec set ["garrisonDone", false];
@@ -59,6 +60,7 @@ _rec set ["reconArrive", -1];
 _rec deleteAt "reconStart";
 _rec deleteAt "reconLimit";
 _rec deleteAt "reconPos";
+_rec deleteAt "reconFirstSeen";
 [_rec] call AIC_fnc_clearRideFields;
 
 true

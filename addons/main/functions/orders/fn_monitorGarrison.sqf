@@ -65,8 +65,8 @@ params [
 ];
 
 if (isNull _group || {count _rec == 0} || {count _center < 2}) exitWith {false};
-private _leader = leader _group;
-if (isNull _leader || {!alive _leader}) exitWith {false};
+private _leader = [_group, false] call AIC_fnc_groupLeader;
+if (isNull _leader) exitWith {false};
 
 private _token = _group getVariable ["AIC_orderToken", 0];
 private _valid = (_rec getOrDefault ["garrisonToken", -1]) isEqualTo _token;
@@ -77,7 +77,7 @@ if (_valid && {(_rec getOrDefault ["garrisonDone", false]) isEqualTo true}) exit
     if (_holdPath && {(time - (_rec getOrDefault ["lastEngaged", -1e6])) > AIC_PATH_CALM}) then {
         private _back = (units _group) select {
             alive _x && {!(_x getVariable ["AIC_pathOff", false])}
-            && {private _s = _x getVariable ["AIC_garrisonSpot", []]; _s isNotEqualTo [] && {((getPosATL _x) distance _s) < 3}}
+            && {private _s = _x getVariable ["AIC_garrisonSpot", []]; _s isNotEqualTo [] && {((ASLToAGL getPosASL _x) distance _s) < 3}}
         };
         if (_back isNotEqualTo []) then {[_group, false, _back] call AIC_fnc_garrisonPath};
     };
@@ -125,12 +125,12 @@ private _watchOut = [];
     private _bp = _x getVariable ["AIC_garrisonPos", []];
     if (_bp isNotEqualTo []) then {
         private _gun = _x getVariable ["AIC_gunnerOf", objNull];
-        if (!isNull _gun && {alive _gun} && {(gunner _gun) in [objNull, _x]}) then {
-            // gunner: done once seated; a slow one keeps walking to his gun
-            if (_timedOut || {!isNull objectParent _x}) then {_x setVariable ["AIC_garrisonPos", nil]};
+        if (!isNull _gun && {alive _gun} && {(gunner _gun) in [objNull, _x]} && {!_timedOut || {!isNull objectParent _x}}) then {
+            // gunner: done once seated; a slow one keeps walking to his gun until timeout
+            if (!isNull objectParent _x) then {_x setVariable ["AIC_garrisonPos", nil]};
         } else {
             if (!isNull _gun) then {
-                // gun was destroyed or taken by someone else: release him to settle on foot
+                // gun was destroyed, taken by someone else, or unreachable before timeout: release him to settle on foot
                 if ((_gun getVariable ["AIC_gunner", objNull]) isEqualTo _x) then {_gun setVariable ["AIC_gunner", nil]};
                 _x setVariable ["AIC_gunnerOf", nil];
                 if ((_x getVariable ["AIC_buildingPos", []]) isEqualTo [] && {(_x getVariable ["AIC_garrisonStance", ""]) isEqualTo ""}) then {
@@ -138,10 +138,10 @@ private _watchOut = [];
                 };
                 _unassign pushBack _x;
             };
-            private _there = ((getPosATL _x) distance _bp) < 3;
+            private _there = ((ASLToAGL getPosASL _x) distance _bp) < 3;
             // unitReady knows only local units: one on a headless client is
             // "ready" once it stands still (wait past RPC arrival at t=0)
-            private _ready = if (local _x) then {unitReady _x} else {_age > 5 && {(speed _x) < 0.5}};
+            private _ready = if (local _x) then {unitReady _x} else {_age > 5 && {(abs (speed _x)) < 0.5}};
             if (_ready && {!_there} && {!_timedOut} && {!(_x getVariable ["AIC_garrisonRetry", false])}) then {
                 // the move ended short of the spot (a door the engine gave up
                 // on, a blocked path): once more before it settles for the open

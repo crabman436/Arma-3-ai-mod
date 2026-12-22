@@ -86,10 +86,12 @@ if (_queue isNotEqualTo [] && { _maxPerCycle > 0 }) then {
         if (_deleted >= _maxPerCycle) exitWith {};
 
         // kill order: everything after the first fresh entry is fresh too;
-        // an unstamped external entry is stamped now and skipped so it cannot stall the queue
+        // an unstamped external entry is stamped now and moved to the tail so it cannot stall older entries
         private _killedAt = _obj getVariable "AIC_killedAt";
         if (isNil "_killedAt" || { !(_killedAt isEqualType 0) }) then {
             _obj setVariable ["AIC_killedAt", time];
+            _queue pushBack _obj;
+            _remove pushBack _i;
             continue;
         };
         if ((time - _killedAt) < _delay) exitWith {};

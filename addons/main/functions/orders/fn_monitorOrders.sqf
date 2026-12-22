@@ -180,14 +180,15 @@ private _attackSplits = [];
 private _goHome = [];
 private _fallBack = [];
 private _qrfHome = [];
+private _consolidate = [];
 
 {
     private _rec = _y;
     if !(_rec isEqualType createHashMap) then { continue };
     private _group = _rec getOrDefault ["group", grpNull];
     if (isNull _group) then { continue };
-    private _leader = leader _group;
-    if (isNull _leader || {!alive _leader}) then { continue };
+    private _leader = [_group, false] call AIC_fnc_groupLeader;
+    if (isNull _leader) then { continue };
 
     private _task = _rec getOrDefault ["task", "IDLE"];
     private _type = _rec getOrDefault ["type", "INF"];
@@ -215,10 +216,15 @@ private _qrfHome = [];
     if (_useQRF && {(_rec getOrDefault ["role", ""]) isEqualTo "QRF"} && {_task in ["REINFORCE", "DEFEND"]}
         && {_taskPos isEqualType []} && {count _taskPos >= 2}) then {
         private _base = [_cmd, _rec getOrDefault ["qrfBase", ""]] call AIC_fnc_getObjective;
-        private _bPos = _base getOrDefault ["pos", []];
-        private _bRadius = _base getOrDefault ["radius", 300];
-        if !(_bRadius isEqualType 0) then { _bRadius = 300; };
-        if (count _bPos >= 2 && {(_taskPos distance2D _bPos) > (_bRadius * 1.5)}) then {
+        if ((_base getOrDefault ["owner", sideUnknown]) isNotEqualTo _side) then {
+            _rec deleteAt "role";
+            _rec deleteAt "qrfBase";
+            _rec deleteAt "qrfThreatTime";
+        } else {
+            private _bPos = _base getOrDefault ["pos", []];
+            private _bRadius = _base getOrDefault ["radius", 300];
+            if !(_bRadius isEqualType 0) then { _bRadius = 300; };
+            if (count _bPos >= 2 && {(_taskPos distance2D _bPos) > (_bRadius * 1.5)}) then {
             _qrfOut = true;
             private _jobObj = [_cmd, _rec getOrDefault ["objective", ""]] call AIC_fnc_getObjective;
             private _jobR = _jobObj getOrDefault ["radius", 150];
@@ -241,6 +247,7 @@ private _qrfHome = [];
                     _qrfHome pushBack [_group, _base];
                     continue;
                 };
+            };
             };
         };
     };
@@ -289,13 +296,28 @@ private _qrfHome = [];
     };
 
     private _dist = _leaderPos distance2D _taskPos;
+    if (_type == "NAVAL") then {
+        private _navWps = waypoints _group;
+        if (_navWps isNotEqualTo []) then {
+            private _lastWpPos = waypointPosition (_navWps select -1);
+            if (_lastWpPos isEqualType [] && { count _lastWpPos >= 2 } && { (_lastWpPos select 0) != 0 || { (_lastWpPos select 1) != 0 } }) then {
+                _dist = _leaderPos distance2D _lastWpPos;
+            };
+        } else {
+            if (_task in ["DEFEND", "RETREAT"]) then { _dist = 0; };
+        };
+    };
 
-    // a march ends short of the target, at the assembly area, at a defend post, or on contact
+    // a march ends short of the target, at the assembly area, at overwatch, at a defend post, or on contact
     if (_group getVariable ["AIC_marching", false]) then {
         private _engaged = _rec getOrDefault ["lastEngaged", -1e6];
         private _atStage = (_rec getOrDefault ["staged", false]) isEqualTo true
             && {count (_rec getOrDefault ["stagePos", []]) >= 2}
             && {(_leaderPos distance2D (_rec get "stagePos")) < 150};
+        private _atOverwatch = (_rec getOrDefault ["overwatch", false]) isEqualTo true
+            && {(_rec getOrDefault ["overwatchPos", []]) isEqualType []}
+            && {count (_rec getOrDefault ["overwatchPos", []]) >= 2}
+            && {(_leaderPos distance2D (_rec get "overwatchPos")) < 150};
         private _atDefPost = false;
         if (_task == "DEFEND") then {
             private _dp = _rec getOrDefault ["defendPost", []];
@@ -327,7 +349,7 @@ private _qrfHome = [];
             };
         };
         if (
-            _dist < AIC_MARCH_END || {_atStage} || {_atDefPost}
+            _dist < AIC_MARCH_END || {_atStage} || {_atOverwatch} || {_atDefPost}
             || {_engaged isEqualType 0 && {(time - _engaged) < 30}}
             || {([_leaderPos, 500] call _fnc_nearestThreat) isNotEqualTo []}
         ) then {
@@ -381,10 +403,36 @@ private _qrfHome = [];
             default {""};
         };
         if (_outcome isEqualTo "") then {
-            // held up on the way there: the same job again
+            // held up on the way there: check immobile vehicles and stuckCount limit
             if (_arrive < 0 && {(time - _lastMoveTime) >= AIC_STUCK_TIMEOUT}) then {
-                private _veh = objectParent _leader;
-                if (isNull _veh || {canMove _veh}) then {_reissue pushBack [_group, _task, +_taskPos, _objId, _rec, true]};
+                private _immobile = [];
+                {
+                    private _v = objectParent _x;
+                    if (!isNull _v && {!(_v isKindOf "StaticWeapon")} && {!canMove _v || {(fuel _v) < 0.01}}) then {
+                        _immobile pushBackUnique _v;
+                    };
+                } forEach ((units _group) select {alive _x});
+                if (_immobile isNotEqualTo [] && {_type != "NAVAL"}) then {
+                    private _leaderIn = (objectParent _leader) in _immobile;
+                    _abandon pushBack [_group, _rec, _immobile, _leaderIn];
+                    if (_leaderIn && {count _objRec > 0} && {(_objRec getOrDefault ["reconGroup", ""]) isEqualTo (hashValue _group)}) then {
+                        _objRec set ["reconGroup", ""];
+                    };
+                } else {
+                    if ((_rec getOrDefault ["stuckCount", 0]) >= AIC_STUCK_REISSUES) then {
+                        if (count _objRec > 0) then {
+                            private _fails = _objRec getOrDefault ["reconFails", 0];
+                            if !(_fails isEqualType 0) then {_fails = 0};
+                            _fails = _fails + 1;
+                            _objRec set ["reconFails", _fails];
+                            if (_fails >= AIC_RECON_MAX_FAILS) then {_objRec set ["reconFailTime", time]};
+                            if ((_objRec getOrDefault ["reconGroup", ""]) isEqualTo (hashValue _group)) then {_objRec set ["reconGroup", ""]};
+                        };
+                        _giveUp pushBack [_group, _rec];
+                    } else {
+                        _reissue pushBack [_group, _task, +_taskPos, _objId, _rec, true];
+                    };
+                };
             };
             continue;
         };
@@ -430,7 +478,7 @@ private _qrfHome = [];
             [_rec] call AIC_fnc_deleteHelipads;
         };
         [_rec, true] call AIC_fnc_setIdle;
-        [_group, "setBehaviour", "AWARE"] call AIC_fnc_do;
+        [_group, "setBehaviourStrong", "AWARE"] call AIC_fnc_do;
         [_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;
         _changes = _changes + 1;
         if (_outcome == "engaged") then {
@@ -480,7 +528,11 @@ private _qrfHome = [];
     if (_task == "DEFEND" && {_type in ["MOTOR", "MECH", "ARMOR"]} && {(_rec getOrDefault ["vehPosts", false]) isEqualTo true}) then {
         private _threatPos = [_taskPos] call _fnc_nearestThreat;
         if (_threatPos isEqualTo []) then {_threatPos = [_objId] call _fnc_alarmPos};
-        [_cmd, _group, _rec, _threatPos, _defSector, _holdPath] call AIC_fnc_monitorVehiclePosts;
+        private _vInPlace = [_cmd, _group, _rec, _threatPos, _defSector, _holdPath] call AIC_fnc_monitorVehiclePosts;
+        if (_vInPlace && {(_rec getOrDefault ["vehInfPlaced", false]) isEqualTo true} && {[_cmd, _group, _rec] call AIC_fnc_sentryWatch}) then {
+            private _alarmId = if (_objId isNotEqualTo "") then {_objId} else {_rec getOrDefault ["home", ""]};
+            if (_alarmId isEqualType "" && {_alarmId isNotEqualTo ""}) then {_alarmMemo deleteAt _alarmId};
+        };
     };
 
     // --- completion -----------------------------------------------------------
@@ -509,7 +561,7 @@ private _qrfHome = [];
             private _lv = objectParent _leader;
             // a transport whose vehicle is wrecked/immobile never gets home:
             // end RTB so the garrison system can take the crew over
-            if (_task == "RTB" && {!isNull _lv} && {!alive _lv || {!canMove _lv}}) then { true } else {
+            if (_task == "RTB" && {!isNull _lv} && {!alive _lv || {!canMove _lv}} && {(_rec getOrDefault ["airfield", -1]) < 0 || {!alive _lv}}) then { true } else {
                 switch (_type) do {
                     // planes end the retreat in a 1200 m LOITER and never stop;
                     // one landing at an airfield to rearm is AIC_fnc_rearmCycle's
@@ -519,7 +571,7 @@ private _qrfHome = [];
                     // on the nearest helipad 300 m away
                     case "HELI": { _dist < ([300, 120] select (_task == "RTB")) && {_age > 30} };
                     // vehicles are road-snapped up to 150 m from HQ (+60 m wp radius)
-                    default { _dist < 220 && {_wpDone || {(speed vehicle _leader) < 1}} && {_age > 10} };
+                    default { _dist < 220 && {_wpDone || {(abs (speed vehicle _leader)) < 1}} && {_age > 10} };
                 };
             };
         };
@@ -547,7 +599,7 @@ private _qrfHome = [];
     };
     if (_done) then {
         if (_task in ["RETREAT", "RTB"]) then {
-            [_group, "setBehaviour", "AWARE"] call AIC_fnc_do;
+            [_group, "setBehaviourStrong", "AWARE"] call AIC_fnc_do;
             [_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;
             // home at a base the side holds: its vehicle is refuelled there
             // (the depot), so a transport fleet does not run dry over a mission
@@ -592,7 +644,7 @@ private _qrfHome = [];
         // out of the planner's pool for AIC_CONSOLIDATE s (AIC_fnc_availableGroups)
         if (_task == "ATTACK" && {count _objRec > 0} && {(_objRec getOrDefault ["owner", sideUnknown]) isEqualTo _side}) then {
             _rec set ["consolidateUntil", time + AIC_CONSOLIDATE];
-            [_cmd, _group, "DEFEND", _objRec getOrDefault ["pos", _taskPos], _objId, true] call AIC_fnc_issueOrder;
+            _consolidate pushBack [_group, _objRec getOrDefault ["pos", _taskPos], _objId];
         };
         if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
             ["%1: group %2 finished %3", [_cmd getOrDefault ["side", sideUnknown], groupId _group, _task]] call AIC_fnc_log;
@@ -621,10 +673,13 @@ private _qrfHome = [];
 
     // --- stuck detection --------------------------------------------------------
     if (_type in ["STATIC", "ARTY", "PLANE"]) then { continue };
-    // waiting in an assembly area (once there) or on overwatch is the order,
-    // not being stuck; a group still on its way to the assembly area is checked
+    // waiting in an assembly area or on overwatch (once there) is the order,
+    // not being stuck; a group still on its way is checked
     if (_task == "ATTACK" && {
-        (_rec getOrDefault ["overwatch", false]) isEqualTo true
+        ((_rec getOrDefault ["overwatch", false]) isEqualTo true && {
+            private _owp = _rec getOrDefault ["overwatchPos", []];
+            !(_owp isEqualType []) || {count _owp < 2} || {(_leaderPos distance2D _owp) < 150}
+        })
         || {(_rec getOrDefault ["staged", false]) isEqualTo true
             && {count (_rec getOrDefault ["stagePos", []]) >= 2}
             && {(_leaderPos distance2D (_rec get "stagePos")) < 150}}
@@ -658,7 +713,7 @@ private _qrfHome = [];
         && {(time - (_rec getOrDefault ["calmTime", -1e6])) > AIC_CALM_REPEAT}
         && {(call _fnc_enemyDist) >= 700}) then {
         _rec set ["calmTime", time];
-        [_group, "setBehaviour", _wpBeh] call AIC_fnc_do;
+        [_group, "setBehaviourStrong", _wpBeh] call AIC_fnc_do;
         private _spd = waypointSpeed [_group, currentWaypoint _group];
         if (_spd in ["LIMITED", "NORMAL", "FULL"]) then { [_group, "setSpeedMode", _spd] call AIC_fnc_do; };
         _calmed = _calmed + 1;
@@ -666,10 +721,15 @@ private _qrfHome = [];
 
     if (time - _lastMoveTime < AIC_STUCK_TIMEOUT) then { continue };
 
-    // a group marching to its assembly area is measured against that, not the town
-    if (_task == "ATTACK" && {(_rec getOrDefault ["staged", false]) isEqualTo true}
-        && {count (_rec getOrDefault ["stagePos", []]) >= 2}) then {
-        _dist = _leaderPos distance2D (_rec get "stagePos");
+    // a group marching to its assembly area or overwatch spot is measured against that, not the town
+    if (_task == "ATTACK") then {
+        if ((_rec getOrDefault ["staged", false]) isEqualTo true && {count (_rec getOrDefault ["stagePos", []]) >= 2}) then {
+            _dist = _leaderPos distance2D (_rec get "stagePos");
+        } else {
+            if ((_rec getOrDefault ["overwatch", false]) isEqualTo true && {(_rec getOrDefault ["overwatchPos", []]) isEqualType []} && {count (_rec getOrDefault ["overwatchPos", []]) >= 2}) then {
+                _dist = _leaderPos distance2D (_rec get "overwatchPos");
+            };
+        };
     };
     // DEFEND: AIC_fnc_orderDefend holds vehicle groups up to ~260 m from the
     // centre (100 m offset + 120 m road snap + 40 m completion radius), so a
@@ -679,7 +739,15 @@ private _qrfHome = [];
     // within 0.4 radius) is stuck when it halted 50 m or more outside that:
     // it holds nothing there
     private _far = switch (_task) do {
-        case "PATROL": { true };
+        case "PATROL": {
+            private _cw = currentWaypoint _group;
+            private _wpsP = waypoints _group;
+            if (_cw < count _wpsP && { (waypointType [_group, _cw]) isEqualTo "HOLD" }) then {
+                (_leaderPos distance2D (waypointPosition [_group, _cw])) > 100
+            } else {
+                true
+            }
+        };
         case "DEFEND": {
             // a group with a post of its own is measured against the post
             // (a city's belt lies far from the centre, the group is not stuck there)
@@ -757,6 +825,13 @@ private _qrfHome = [];
 } forEach _groupData;
 
 {
+    _x params ["_group", "_cPos", "_cObjId"];
+    if (!isNull _group) then {
+        [_cmd, _group, "DEFEND", _cPos, _cObjId, true] call AIC_fnc_issueOrder;
+    };
+} forEach _consolidate;
+
+{
     _x params ["_group", "_rec", "_taskPos", "_objId"];
     if ([_cmd, _group, _rec, _taskPos, _objId] call AIC_fnc_splitForAttack) then {
         _changes = _changes + 1;
@@ -764,11 +839,13 @@ private _qrfHome = [];
 } forEach _attackSplits;
 
 {
+    private _goLdr = [_x, false] call AIC_fnc_groupLeader;
+    if (isNull _goLdr) then { continue };
     private _rec = _groupData getOrDefault [hashValue _x, createHashMap];
     _rec set ["landTries", (_rec getOrDefault ["landTries", 0]) + 1];
-    private _base = [_cmd, getPosATL (leader _x)] call AIC_fnc_nearestBase;
+    private _base = [_cmd, getPosATL _goLdr] call AIC_fnc_nearestBase;
     private _slot = [_cmd, _x, [_cmd, _base] call AIC_fnc_getObjective, true] call AIC_fnc_parkSlot;
-    [_cmd, _x, "RTB", _slot, "", true] call AIC_fnc_issueOrder;
+    [_cmd, _x, "RTB", _slot, _base, true] call AIC_fnc_issueOrder;
     _changes = _changes + 1;
 } forEach _goHome;
 
@@ -826,19 +903,23 @@ private _qrfHome = [];
             _x setVariable ["AIC_dismounted", nil];
         };
     } forEach (units _group);
-    private _leaderOut = _leaderIn && {((objectParent (leader _group)) in _dismounted) || {isNull objectParent (leader _group)}};
+    private _abLdr = [_group, false] call AIC_fnc_groupLeader;
+    private _leaderOut = _leaderIn && { isNull _abLdr || { (objectParent _abLdr) in _dismounted } || { isNull objectParent _abLdr } };
     ["%1: group %2 abandons %3 immobilised vehicle(s) on %4%5", [
         _side, groupId _group, count _dismounted, _rec getOrDefault ["task", ""],
         if (_leaderOut) then {", released"} else {", goes on without them"}
     ]] call AIC_fnc_log;
     if (_leaderOut) then {
         [_rec, true] call AIC_fnc_setIdle;
+        [_group, "setBehaviourStrong", "AWARE"] call AIC_fnc_do;
+        [_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;
+        [_group, "setSpeedMode", "NORMAL"] call AIC_fnc_do;
     } else {
         if (!_leaderIn) then {
             [_cmd, _group, _rec getOrDefault ["task", "IDLE"], +(_rec getOrDefault ["taskPos", []]), _rec getOrDefault ["objective", ""], true] call AIC_fnc_issueOrder;
         };
     };
-    _rec set ["lastPos", getPosATL (leader _group)];
+    if (!isNull _abLdr) then { _rec set ["lastPos", getPosATL _abLdr]; };
     _rec set ["lastMoveTime", time];
     _rec set ["stuckCount", 0];
     _changes = _changes + 1;
@@ -852,9 +933,11 @@ private _qrfHome = [];
         _side, groupId _group, _rec getOrDefault ["task", ""], _rec getOrDefault ["stuckCount", 0]
     ]] call AIC_fnc_log;
     [_rec, true] call AIC_fnc_setIdle;
-    [_group, "setBehaviour", "AWARE"] call AIC_fnc_do;
+    [_group, "setBehaviourStrong", "AWARE"] call AIC_fnc_do;
     [_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;
-    _rec set ["lastPos", getPosATL (leader _group)];
+    [_group, "setSpeedMode", "NORMAL"] call AIC_fnc_do;
+    private _guLdr = [_group, false] call AIC_fnc_groupLeader;
+    if (!isNull _guLdr) then { _rec set ["lastPos", getPosATL _guLdr]; };
     _rec set ["lastMoveTime", time];
     _rec set ["stuckCount", 0];
     _changes = _changes + 1;
@@ -870,7 +953,8 @@ private _qrfHome = [];
             round (time - (_rec getOrDefault ["lastMoveTime", time]))
         ]] call AIC_fnc_log;
         [_cmd, _group, _task, _taskPos, _objId, true] call AIC_fnc_issueOrder;
-        _rec set ["lastPos", getPosATL (leader _group)];
+        private _reLdr = [_group, false] call AIC_fnc_groupLeader;
+        if (!isNull _reLdr) then { _rec set ["lastPos", getPosATL _reLdr]; };
         _rec set ["lastMoveTime", time];
         if (_stuck) then {
             _rec set ["stuckCount", (_rec getOrDefault ["stuckCount", 0]) + 1];

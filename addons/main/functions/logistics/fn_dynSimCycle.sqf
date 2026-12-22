@@ -8,7 +8,9 @@
 
         A group is WOKEN if any of these holds:
           - its task is ATTACK, REINFORCE, RETREAT, SUPPORT, RECON, TRANSPORT,
-            TRANSPORTED, RTB or SUPPLY;
+            TRANSPORTED, RTB or SUPPLY, or it is marked "antiAir";
+          - its objective has an active "alertTime" (< AIC_STANDTO_HOLD) or
+            "alarmTime" (< AIC_ALARM_TIME);
           - a known enemy contact or threat cluster is within
             "dynSimWakeRange" of its leader;
           - the group was engaged in the last 120 s (record key
@@ -18,12 +20,13 @@
           - (parked groups) a hostile unit is within the wake radius of
             its leader: "dynSimWakeRange" plus the distance an enemy moving
             at AIC_WAKE_SPEED covers in one "loopInterval", so a fast column
-            cannot reach a frozen garrison between two checks. Parked groups
-            are blind, so this is how they notice an enemy coming. The
-            hostile positions are collected once per cycle (alive, not
-            captive units of hostile sides, vehicle crews included) into a
-            grid of wake-radius cells, so each group only tests the 3 x 3
-            cells around it;
+            cannot reach a frozen garrison between two checks (airborne
+            hostiles use a separate grid of (2.5 x "dynSimWakeRange") max
+            3000 m, never less than the wake radius). Parked groups are blind, so this is how they notice an
+            enemy coming. The hostile positions are collected once per cycle
+            (alive, not captive units of hostile sides, vehicle crews
+            included) into grids of wake-radius cells, so each group only
+            tests the 3 x 3 cells around it;
           - it is the picket of its objective: of the PATROL groups of an
             objective one (an awake one if there is) is never parked, so
             every patrolled place keeps eyes open.
@@ -136,6 +139,7 @@ private _fnc_gridNear = {
     _found
 };
 private _hostile = [];
+private _hostileAir = [];
 {
     if (alive _x && { !captive _x } && {
         private _eSide = side group _x;
@@ -143,12 +147,38 @@ private _hostile = [];
         && { _eSide isNotEqualTo _side }
         && { (_side getFriend _eSide) < AIC_HOSTILE_FRIEND }
     }) then {
-        _hostile pushBack getPosATL _x;
+        private _eVeh = objectParent _x;
+        if (!isNull _eVeh && { _eVeh isKindOf "Air" } && { !isTouchingGround _eVeh }) then {
+            _hostileAir pushBack getPosATL _eVeh;
+        } else {
+            _hostile pushBack getPosATL _x;
+        };
     };
 } forEach allUnits;
 private _cells = [_hostile, _wakeRange] call _fnc_grid;
+// (never below the ground radius, which grows with "loopInterval")
+private _airWakeRange = ((_range * 2.5) max 3000) max _wakeRange;
+private _airCells = [_hostileAir, _airWakeRange] call _fnc_grid;
 // the known enemy positions as well, in cells one _range wide
 private _enemyCells = [_enemyPositions, _range] call _fnc_grid;
+
+// objectives currently stood to or under alarm keep their defenders awake
+private _alertObjs = createHashMap;
+{
+    if (_x isEqualType createHashMap) then {
+        private _oid = _x getOrDefault ["id", ""];
+        if (_oid isEqualType "" && { _oid isNotEqualTo "" }) then {
+            private _alertAt = _x getOrDefault ["alertTime", -1e6];
+            private _alarmAt = _x getOrDefault ["alarmTime", -1e6];
+            if (
+                (_alertAt isEqualType 0 && { (time - _alertAt) < AIC_STANDTO_HOLD })
+                || { _alarmAt isEqualType 0 && { (time - _alarmAt) < AIC_ALARM_TIME } }
+            ) then {
+                _alertObjs set [_oid, true];
+            };
+        };
+    };
+} forEach (_cmd getOrDefault ["objectives", []]);
 
 // --- one picket per patrolled objective stays awake (an awake patrol first)
 private _pickets = createHashMap; // objective id -> [hashValue group, awake]
@@ -182,7 +212,7 @@ private _woken = 0;
     private _alive = (units _grp) select { alive _x };
     if (_alive isEqualTo []) then { continue };
 
-    private _leader = leader _grp;
+    private _leader = [_grp] call AIC_fnc_groupLeader;
     if (isNull _leader || { !alive _leader }) then { _leader = _alive select 0; };
     private _lpos = getPosATL _leader;
 
@@ -191,9 +221,20 @@ private _woken = 0;
 
     private _task = _rec getOrDefault ["task", "IDLE"];
     if !(_task isEqualType "") then { _task = "IDLE"; };
+    private _objId = _rec getOrDefault ["objective", ""];
 
     // ---------------------------------------------------------- wake conditions
     private _wake = _task in _wakeTasks;
+
+    // already-parked anti-air units must wake to scan for incoming aircraft
+    if (!_wake) then {
+        _wake = (_rec getOrDefault ["antiAir", false]) isEqualTo true;
+    };
+
+    // alerted or alarmed objectives keep their assigned defenders awake
+    if (!_wake && { _objId isEqualType "" } && { _objId isNotEqualTo "" }) then {
+        _wake = _objId in _alertObjs;
+    };
 
     if (!_wake) then {
         _wake = [_enemyCells, _range, _lpos] call _fnc_gridNear;
@@ -207,18 +248,19 @@ private _woken = 0;
         _wake = _engaged isEqualType 0 && { (time - _engaged) < 120 };
     };
 
-    // parked groups can't see: hostile units close to the leader
+    // parked groups can't see: hostile units (and wider airborne hostiles) close to the leader
     if (!_wake && { _isParked }) then {
-        _wake = [_cells, _wakeRange, _lpos] call _fnc_gridNear;
+        _wake = ([_cells, _wakeRange, _lpos] call _fnc_gridNear)
+            || { [_airCells, _airWakeRange, _lpos] call _fnc_gridNear };
     };
 
     // the picket of a patrolled objective keeps its eyes open
     if (!_wake && { _task isEqualTo "PATROL" }) then {
-        _wake = ((_pickets getOrDefault [_rec getOrDefault ["objective", ""], [""]]) select 0) isEqualTo (hashValue _grp);
+        _wake = ((_pickets getOrDefault [_objId, [""]]) select 0) isEqualTo (hashValue _grp);
     };
 
     if (_wake) then {
-        if (_isParked && { [_cmd, _grp, false] call AIC_fnc_setGroupSim }) then { _woken = _woken + 1; };
+        if ((_isParked || { (_rec getOrDefault ["cache", []]) isNotEqualTo [] }) && { [_cmd, _grp, false] call AIC_fnc_setGroupSim }) then { _woken = _woken + 1; };
         continue;
     };
 
@@ -240,7 +282,6 @@ private _woken = 0;
 
     // "at the task": within 1.5 x the objective radius (min 100 m) of taskPos
     private _nearR = 100;
-    private _objId = _rec getOrDefault ["objective", ""];
     if (_objId isEqualType "" && { _objId isNotEqualTo "" }) then {
         private _objRec = [_cmd, _objId] call AIC_fnc_getObjective;
         if (count _objRec > 0) then {
@@ -273,8 +314,25 @@ private _woken = 0;
     };
 
     // never park next to an enemy (it would be woken again next cycle and
-    // flip between frozen and awake while the enemy closes in)
-    if (_settled && { !([_cells, _wakeRange, _lpos] call _fnc_gridNear) } && { [_cmd, _grp, true] call AIC_fnc_setGroupSim }) then { _parked = _parked + 1; };
+    // flip between frozen and awake while the enemy closes in); re-verify
+    // task/engagement/behaviour atomically so a scheduled yield cannot freeze
+    // a newly engaged group
+    if (_settled
+        && { !([_cells, _wakeRange, _lpos] call _fnc_gridNear) }
+        && { !([_airCells, _airWakeRange, _lpos] call _fnc_gridNear) }) then {
+        isNil {
+            private _curTask = _rec getOrDefault ["task", "IDLE"];
+            private _curEng = _rec getOrDefault ["lastEngaged", -1e6];
+            private _curL = [_grp] call AIC_fnc_groupLeader;
+            if (
+                _curTask isEqualType "" && { _curTask in _parkTasks }
+                && { !(_curEng isEqualType 0) || { (time - _curEng) >= 120 } }
+                && { !((_rec getOrDefault ["antiAir", false]) isEqualTo true) }
+                && { isNull _curL || { (behaviour _curL) isNotEqualTo "COMBAT" } }
+                && { [_cmd, _grp, true] call AIC_fnc_setGroupSim }
+            ) then { _parked = _parked + 1; };
+        };
+    };
 } forEach _records;
 
 if ((_parked + _woken) > 0 && { !isNil "AIC_ns" } && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {

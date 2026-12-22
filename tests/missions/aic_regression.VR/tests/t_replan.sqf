@@ -27,6 +27,15 @@ waitUntil { sleep 0.1; !((_c getOrDefault ["replanRequested", false]) isEqualTo 
 _dt = time - _t0;
 [_id, _dt > 6 && { _dt < 13 }, format ["second early cycle waits for replanMinInterval: %1 s", _dt toFixed 1]] call AIC_T_check;
 
+// urgent replan runs at the 5 s floor instead of waiting for replanMinInterval (10 s)
+sleep 1;
+[_c, "urgent test", true] call AIC_fnc_requestReplan;
+private _urgentFlag = (_c getOrDefault ["replanUrgent", false]) isEqualTo true;
+_t0 = time;
+waitUntil { sleep 0.1; !((_c getOrDefault ["replanRequested", false]) isEqualTo true) || { time - _t0 > 20 } };
+_dt = time - _t0;
+[_id, _urgentFlag && { _dt > 2.5 } && { _dt < 8.5 }, format ["urgent early cycle uses 5 s floor: %1 s (flag %2)", _dt toFixed 1, _urgentFlag]] call AIC_T_check;
+
 // a fresh contact asks for a cycle
 sleep 1;
 (_c get "groupData" get hashValue _g) set ["lastEngaged", -1e6];

@@ -264,7 +264,7 @@ private _fnc_assignRoles = {
     // groups already inside the objective: never sent back out as reserve,
     // and no reason to commit the reserve (assault "insideAtGo")
     private _pos = _assault get "pos";
-    private _inside = (_list select {((leader (_x get "group")) distance2D _pos) < _radius}) apply {hashValue (_x get "group")};
+    private _inside = (_list select { private _gl = [_x get "group"] call AIC_fnc_groupLeader; !isNull _gl && { (_gl distance2D _pos) < _radius } }) apply {hashValue (_x get "group")};
     _assault set ["insideAtGo", _inside];
     private _roles = createHashMap;
     {
@@ -273,28 +273,32 @@ private _fnc_assignRoles = {
             _roles set [_hv, ["SBF", "ASSAULT"] select (_hv in _inside)];
         };
     } forEach _list;
-    // the machine-gun team: one outside the objective first, then most
-    // machine guns, then the smallest team (only with three or more
-    // infantry groups: of two, one on overwatch would leave one squad to
-    // take the place by itself)
+    // the machine-gun team: one outside the objective, most machine guns,
+    // then the smallest team (only with three or more infantry groups: of two,
+    // one on overwatch would leave one squad to take the place by itself)
     private _rest = +_inf;
     if (count _inf >= 3) then {
         private _rank = [];
         {
             private _i = _forEachIndex;
             private _g = _x get "group";
-            _rank pushBack [parseNumber ((hashValue _g) in _inside), -([_g] call _fnc_mgCount), {alive _x} count (units _g), _i];
+            if !((hashValue _g) in _inside) then {
+                _rank pushBack [-([_g] call _fnc_mgCount), {alive _x} count (units _g), _i];
+            };
         } forEach _inf;
-        _rank sort true;
-        private _sbf = _rest deleteAt ((_rank select 0) select 3);
-        _roles set [hashValue (_sbf get "group"), "SBF"];
+        if (_rank isNotEqualTo []) then {
+            _rank sort true;
+            private _sbf = _rest deleteAt ((_rank select 0) select 2);
+            _roles set [hashValue (_sbf get "group"), "SBF"];
+        };
     };
     // the groups already inside, then the strongest groups at the assembly
     // area lead the assault
     private _order = [];
     private _nInside = 0;
     {
-        private _lpos = getPosATL (leader (_x get "group"));
+        private _gl = [_x get "group"] call AIC_fnc_groupLeader;
+        private _lpos = if (isNull _gl) then { _pos } else { getPosATL _gl };
         private _sp = _x getOrDefault ["stagePos", []];
         private _inPlace = (_x getOrDefault ["staged", false]) isEqualTo true && {count _sp >= 2} && {(_lpos distance2D _sp) < 120};
         private _in = (hashValue (_x get "group")) in _inside;
@@ -398,7 +402,8 @@ private _fnc_regroupDest = {
     };
     if (count _dest == 0) then {
         private _grp = _rec getOrDefault ["group", grpNull];
-        private _from = if (isNull _grp) then {_cmd getOrDefault ["hq", [0, 0, 0]]} else {getPosATL (leader _grp)};
+        private _gLdr = if (isNull _grp) then { objNull } else { [_grp] call AIC_fnc_groupLeader };
+        private _from = if (isNull _gLdr) then {_cmd getOrDefault ["hq", [0, 0, 0]]} else {getPosATL _gLdr};
         _dest = [_cmd, [_cmd, _from] call AIC_fnc_nearestBase] call AIC_fnc_getObjective;
     };
     if (count _dest == 0) exitWith {[_cmd getOrDefault ["hq", [0, 0, 0]], ""]};
@@ -519,16 +524,35 @@ private _started = 0;
     private _rolesNow = _assault getOrDefault ["roles", createHashMap];
     if !(_rolesNow isEqualType createHashMap) then {_rolesNow = createHashMap};
     private _goingIn = _attacking select {!((_rolesNow getOrDefault [hashValue (_x getOrDefault ["group", grpNull]), ""]) in ["RESERVE", "SBF"])};
-    if (_useMorale && {_goingIn isNotEqualTo []}) then {
+    if (_useMorale && { _goingIn isNotEqualTo [] }) then {
         private _sum = 0;
         {
             private _m = _x getOrDefault ["morale", 1];
-            if !(_m isEqualType 0) then {_m = 1};
+            if !(_m isEqualType 0) then { _m = 1; };
             _sum = _sum + _m;
         } forEach _goingIn;
         _shaken = (_sum / (count _goingIn)) < AIC_MORALE_SHAKY;
     };
-    if (_shaken) then {_failed = true};
+    private _reserveCommittedNow = false;
+    if (!_failed && { _shaken } && { (_assault get "state") isEqualTo "GO" } && { (_assault getOrDefault ["reserveCommitted", -1]) < 0 } && { [_assault, _attacking] call _fnc_reserveWaits }) then {
+        private _resGroups = _attacking select { ([_rolesNow, _x] call _fnc_role) isEqualTo "RESERVE" };
+        if (_resGroups isNotEqualTo []) then {
+            private _rSum = 0;
+            {
+                private _rm = _x getOrDefault ["morale", 1];
+                if !(_rm isEqualType 0) then { _rm = 1; };
+                _rSum = _rSum + _rm;
+            } forEach _resGroups;
+            if ((_rSum / (count _resGroups)) >= AIC_MORALE_SHAKY) then {
+                [_assault, _attacking, "assault elements shaken"] call _fnc_commitReserve;
+                _reserveCommittedNow = true;
+                _rolesNow = _assault getOrDefault ["roles", createHashMap];
+                if !(_rolesNow isEqualType createHashMap) then { _rolesNow = createHashMap; };
+                _shaken = false;
+            };
+        };
+    };
+    if (_shaken) then { _failed = true; };
 
     // the staff calls the assault off (or it failed): everybody regroups at
     // home, the way a released attack ends (AIC_fnc_allocateForces
@@ -561,26 +585,29 @@ private _started = 0;
         } forEach _attacking;
         {
             ([_x] call _fnc_regroupDest) params ["_dPos", "_dId"];
-            private _airborneRide = false;
-            if ("airlift" in _x) then {
+            private _airborneRide = (_x getOrDefault ["paraStarted", false]) isEqualTo true
+                || { (_x getOrDefault ["aborting", false]) isEqualTo true };
+            if (!_airborneRide && { "airlift" in _x }) then {
                 private _lift = (_cmd getOrDefault ["airlifts", createHashMap]) getOrDefault [_x get "airlift", createHashMap];
                 _airborneRide = _lift isEqualType createHashMap && {(_lift getOrDefault ["phase", "LOAD"]) isNotEqualTo "LOAD"};
-            } else {
-                if ((_x getOrDefault ["transportPhase", ""]) isEqualTo "RIDE") then {
-                    private _tVeh = _x getOrDefault ["transportVeh", objNull];
-                    if (!(_tVeh isEqualType objNull) || {isNull _tVeh}) then {
-                        private _tGrp = _x getOrDefault ["transport", grpNull];
-                        if (_tGrp isEqualType grpNull && {!isNull _tGrp}) then {
-                            private _tRec = _groupData getOrDefault [hashValue _tGrp, createHashMap];
-                            _tVeh = _tRec getOrDefault ["transportVeh", objNull];
-                        };
+            };
+            if (!_airborneRide) then {
+                private _tVeh = _x getOrDefault ["transportVeh", objNull];
+                if (!(_tVeh isEqualType objNull) || {isNull _tVeh}) then {
+                    private _tGrp = _x getOrDefault ["transport", grpNull];
+                    if (_tGrp isEqualType grpNull && {!isNull _tGrp}) then {
+                        private _tRec = _groupData getOrDefault [hashValue _tGrp, createHashMap];
+                        _tVeh = _tRec getOrDefault ["transportVeh", objNull];
                     };
-                    _airborneRide = _tVeh isEqualType objNull && {!isNull _tVeh} && {alive _tVeh}
-                        && {_tVeh isKindOf "Air"} && {!([_tVeh] call AIC_fnc_isLanded)};
+                };
+                if (_tVeh isEqualType objNull && {!isNull _tVeh} && {alive _tVeh}
+                    && {_tVeh isKindOf "Air"} && {!([_tVeh] call AIC_fnc_isLanded)}) then {
+                    _airborneRide = (_x getOrDefault ["transportPhase", ""]) isEqualTo "RIDE"
+                        || { ((units (_x get "group")) findIf { alive _x && { (objectParent _x) isEqualTo _tVeh } }) >= 0 };
                 };
             };
             if (_airborneRide) then {
-                // already aloft on an airlift or air transport: let airliftCycle/transportCycle put them down, then DEFEND home
+                // already aloft on an airlift or air transport (or under chute / aborting airborne): let airliftCycle/transportCycle put them down, then DEFEND home
                 _x set ["taskPos", +_dPos];
                 _x set ["objective", _dId];
                 private _final = _x getOrDefault ["final", createHashMap];
@@ -610,6 +637,8 @@ private _started = 0;
     if ((_assault get "state") isEqualTo "STAGE") then {
         private _power = 0;
         private _ready = 0;
+        private _infTotal = 0;
+        private _infReady = 0;
         private _underFire = false;
         // a group still on its way that is getting somewhere (moved within
         // AIC_STUCK_TIMEOUT s); orders still queued are on their way too
@@ -617,17 +646,21 @@ private _started = 0;
         {
             private _p = _x getOrDefault ["power", 0];
             if !(_p isEqualType 0) then {_p = 0};
+            private _mIsInf = (_x getOrDefault ["type", ""]) isEqualTo "INF";
             _power = _power + _p;
+            if (_mIsInf) then { _infTotal = _infTotal + _p; };
             private _stagePos = _x getOrDefault ["stagePos", []];
-            private _lpos = getPosATL (leader (_x get "group"));
+            private _gl = [_x get "group"] call AIC_fnc_groupLeader;
+            private _lpos = if (isNull _gl) then { [1e9, 1e9, 0] } else { getPosATL _gl };
             // waiting at the assembly area, or already inside the objective
             if (
-                (_x getOrDefault ["task", ""]) isEqualTo "ATTACK" && {
+                !isNull _gl && { (_x getOrDefault ["task", ""]) isEqualTo "ATTACK" } && {
                     ((_x getOrDefault ["staged", false]) isEqualTo true && {_stagePos isEqualType []} && {count _stagePos >= 2} && {(_lpos distance2D _stagePos) < 120})
                     || {(_lpos distance2D (_assault get "pos")) < _objRadius}
                 }
             ) then {
                 _ready = _ready + _p;
+                if (_mIsInf) then { _infReady = _infReady + _p; };
                 // under fire (record "lastHit": Hit / FiredNear / UnitKilled),
                 // not merely in sight of the defenders
                 private _hit = _x getOrDefault ["lastHit", -1e6];
@@ -640,8 +673,13 @@ private _started = 0;
         // groups whose order is still on its way are part of the force too
         {
             private _p = _x getOrDefault ["power", 0];
-            if (_p isEqualType 0) then {_power = _power + _p};
+            if (_p isEqualType 0) then {
+                _power = _power + _p;
+                if ((_x getOrDefault ["type", ""]) isEqualTo "INF") then { _infTotal = _infTotal + _p; };
+            };
         } forEach _pending;
+        private _infOk = !_hasInf || { _infTotal <= 0 }
+            || { _infReady >= ([0.01, 0.5 * _infTotal] select ((_assault getOrDefault ["urban", false]) isEqualTo true)) };
 
         if (_ready > 0 && {(_assault get "firstArrive") < 0}) then {_assault set ["firstArrive", time]};
         private _first = _assault get "firstArrive";
@@ -675,7 +713,13 @@ private _started = 0;
         private _artyReady = _artyGuns isNotEqualTo [] && {
             (_artyGuns findIf {
                 private _veh = _x select 0;
-                ((_x select 1) findIf {_objPos2D inRangeOfArtillery [[_veh], _x]}) >= 0
+                ((_x select 1) findIf {
+                    _objPos2D inRangeOfArtillery [[_veh], _x]
+                    && {
+                        private _eta = _veh getArtilleryETA [_objPos2D, _x];
+                        _eta isEqualType 0 && { _eta >= 0 }
+                    }
+                }) >= 0
             }) >= 0
         };
         private _prepTime = _assault getOrDefault ["prepTime", -1];
@@ -692,7 +736,7 @@ private _started = 0;
             ["%1: preparatory fire on '%2' before the assault", [_side, _id]] call AIC_fnc_log;
         };
         if (_artyReady && {!_prepFresh} && {!_nightWait} && {!_underFire}
-            && {_ready > 0} && {_ready >= (AIC_PREP_FIRE_READY * _power)}) then {call _fnc_prepFire};
+            && {_ready > 0} && {_infOk} && {_ready >= (AIC_PREP_FIRE_READY * _power)}) then {call _fnc_prepFire};
 
         // the clocks run from the first arrival, not from the planning: a
         // long ride does not make the assault go with nobody in place; and
@@ -719,7 +763,7 @@ private _started = 0;
         private _goNow = !_nightWait && {
             _goFire
             || {_maxStageOver}
-            || {_ready > 0 && {_ready >= (AIC_ASSAULT_READY * _power)}}
+            || {_ready > 0 && {_infOk} && {_ready >= (AIC_ASSAULT_READY * _power)}}
             || {_first >= 0 && {(time - _first) > AIC_ASSAULT_WAIT} && {_riding isEqualTo []} && {_pending isEqualTo []}}
             || {_first >= 0 && {(time - _first) > AIC_ASSAULT_MAX_WAIT}}
             || {_totalFrom >= 0 && {(time - _totalFrom) > AIC_ASSAULT_MAX_TOTAL}}
@@ -790,7 +834,7 @@ private _started = 0;
         // the clocks start with the first group going in near the objective
         if (_contact < 0 && {(_attacking findIf {
             !(([_roles, _x] call _fnc_role) in ["SBF", "RESERVE"])
-            && {((leader (_x get "group")) distance2D (_assault get "pos")) < (_objRadius + AIC_ASSAULT_CONTACT)}
+            && { private _gl = [_x get "group"] call AIC_fnc_groupLeader; !isNull _gl && { (_gl distance2D (_assault get "pos")) < (_objRadius + AIC_ASSAULT_CONTACT) } }
         }) >= 0}) then {
             _assault set ["contactTime", time];
             _goAge = 0;
@@ -798,8 +842,7 @@ private _started = 0;
         // support by fire that fires: the groups on overwatch suppress the
         // defenders while the infantry goes in (AIC_fnc_suppressFor)
         [_cmd, _assault, _attacking, _obj] call AIC_fnc_suppressFor;
-        // commit the reserve first; vehicles on overwatch wait until a later cycle
-        private _reserveCommittedNow = false;
+        // reserve may already have been committed above; vehicles on overwatch wait until a later cycle
         // the reserve goes in: the assault at the objective's edge (exploit),
         // the assault bleeding, on the staff's advice, or no capture after a
         // long while
@@ -812,7 +855,7 @@ private _started = 0;
             private _atEdge = (_attacking findIf {
                 !(([_roles, _x] call _fnc_role) in ["SBF", "RESERVE"])
                 && {!((hashValue (_x get "group")) in _insideAtGo)}
-                && {((leader (_x get "group")) distance2D (_assault get "pos")) < _objRadius}
+                && { private _gl = [_x get "group"] call AIC_fnc_groupLeader; !isNull _gl && { (_gl distance2D (_assault get "pos")) < _objRadius } }
             }) >= 0;
             private _byAdvice = _commitAdvice && {_adviceAssault isEqualTo "" || {_adviceAssault isEqualTo _id}};
             private _why = switch (true) do {

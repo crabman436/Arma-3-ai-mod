@@ -31,6 +31,7 @@ params [["_veh", objNull, [objNull]]];
 
 if (isNull _veh || { !(_veh isKindOf "Helicopter") }) exitWith { [] };
 private _cls = typeOf _veh;
+if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
 private _cache = AIC_ns getOrDefault ["ropeOriginCache", createHashMap];
 if (_cls in _cache) exitWith { +(_cache get _cls) };
 
@@ -100,7 +101,8 @@ private _blocked = [];
         private _q = +_p;
         if (_axis == 0) then { _q set [0, (_p select 0) + _out * 0.25 * _i]; } else { _q set [1, (_p select 1) - 0.25 * _i]; };
         private _w = _veh modelToWorldWorld _q;
-        private _hits = lineIntersectsSurfaces [_w, _w vectorAdd [0, 0, -12], objNull, objNull, true, -1, "GEOM", "NONE"];
+        private _wDown = _veh modelToWorldWorld (_q vectorAdd [0, 0, -12]);
+        private _hits = lineIntersectsSurfaces [_w, _wDown, objNull, objNull, true, -1, "GEOM", "NONE"];
         if ((_hits findIf { (_x select 2) isEqualTo _veh || { (_x select 3) isEqualTo _veh } }) < 0) exitWith {
             _ok pushBack _q;
         };

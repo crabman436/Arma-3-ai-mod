@@ -22,8 +22,11 @@ private _tgt = [];
 } forEach [4000, 3500, 3000];
 if (_tgt isEqualTo []) exitWith { [_id, "no land target 3-4 km from the airfield"] call AIC_T_skip; };
 
-private _ppos = _af findEmptyPosition [40, 400, _cls];
-if (_ppos isEqualTo []) then { _ppos = _af; };
+private _ppos = _af findEmptyPosition [20, 50, _cls];
+if (_ppos isEqualTo []) then {
+    private _fb = [_af, 40, 400, 18, 0, 0.2, 0, [], [_af, _af]] call BIS_fnc_findSafePos;
+    _ppos = if (count _fb >= 2) then { [_fb select 0, _fb select 1, 0] } else { _af };
+};
 private _plane = createVehicle [_cls, _ppos, [], 0, "NONE"];
 private _pg = createVehicleCrew _plane;
 private _sq = [west, _ppos getPos [150, 90], 8] call AIC_T_squad;
@@ -44,7 +47,8 @@ private _cRec = _gd get hashValue _sq;
 private _tRec = _gd get hashValue _pg;
 [_id, _ok && { (_cRec getOrDefault ["paradrop", false]) isEqualTo true }, "orderTransport sets up a paradrop"] call AIC_T_check;
 private _dz = _cRec getOrDefault ["dropPos", []];
-[_id, !surfaceIsWater _dz && { (_dz distance2D _tgt) < 900 }, format ["drop zone on land, %1 m from the target", round (_dz distance2D _tgt)]] call AIC_T_check;
+private _dzOk = _dz isNotEqualTo [] && { !surfaceIsWater _dz } && { (_dz distance2D _tgt) < 900 };
+[_id, _dzOk, format ["drop zone on land, %1 m from the target", if (_dz isEqualTo []) then { -1 } else { round (_dz distance2D _tgt) }]] call AIC_T_check;
 
 private _t0 = time;
 private _stage = "board";
@@ -74,7 +78,7 @@ waitUntil {
 [_id, _tJump >= 0, format ["stick jumped over the drop zone (%1 s, plane %2 m up)", round _tJump, round ((getPosATL _plane) select 2)]] call AIC_T_check;
 private _alive = (units _sq) select { alive _x };
 [_id, _tDown >= 0 && { (count _alive) == 8 }, format ["all down and alive (%1/8, %2 s), order %3", count _alive, round _tDown, _cRec getOrDefault ["task", ""]]] call AIC_T_check;
-private _ld = if (_alive isEqualTo []) then { 1e6 } else { (leader _sq) distance2D _dz };
+private _ld = if (_alive isEqualTo [] || { _dz isEqualTo [] }) then { 1e6 } else { (leader _sq) distance2D _dz };
 [_id, _ld < 700, format ["landed %1 m from the drop zone", round _ld]] call AIC_T_check;
 [_id, _tLand >= 0, format ["plane landed back at the airfield (%1 s)", round _tLand]] call AIC_T_check;
 [_id, (_tRec getOrDefault ["task", ""]) == "IDLE" && { (_tRec getOrDefault ["airfield", -1]) < 0 }, format ["plane turned around and IDLE (task %1)", _tRec getOrDefault ["task", ""]]] call AIC_T_check;

@@ -64,11 +64,19 @@
             AIC_fnc_flyingWeather), and an active non-RTB PLANE (or gunship
             HELI when "useTransport" keeps light helis) has strength >
             "retreatThreshold", fuel >= 25%, can move, is not rearming, and
-            has combat ammo
+            has ground-capable combat ammo
           "opp_trend": "growing" / "shrinking" / "steady" / "unknown",
-            comparing current known enemy power against the prior snapshot
-            stored under "lastEnemyPow_<side>" in AIC_ns "jev" (wall-clock
-            diag_tickTime timestamp, >= 10% or 2 power threshold)
+            comparing current known enemy power ("enemy", not "enemy_est":
+            its garrison priors scale with own power, so own losses would
+            read as a shrinking enemy) against the prior snapshot
+            stored under "lastEnemyPow" on the commander (diag_tickTime,
+            <= 300 s staleness bound, >= 5 s write throttle, >= 10% or 2 power)
+          "enemy_est": effective enemy power (AIC_fnc_effectiveEnemyPower)
+          "cap_ready": bool, true when "useAir" is on, flying weather allows,
+            and an active non-RTB/non-rearming aircraft holds airLock >= 2 AA ammo
+          "at": summed "antiArmor" across active ground groups
+          "threats_ca": {"aa1", "aa2", "arm", "arty", "air"} fresh contact counts
+          (plus per-obj "urban", per-threat "aa"/"arm", and assault "urban"/"aa")
 
     Parameters:
         0: HASHMAP - commander
@@ -137,8 +145,23 @@ private _keepTransports = ([_cmd, "useTransport"] call AIC_fnc_getSetting) isEqu
 private _hasArtyGunsFn = !isNil "AIC_fnc_artyGuns";
 private _hasCombatAmmoFn = !isNil "AIC_fnc_hasCombatAmmo";
 private _hasVehArmFn = !isNil "AIC_fnc_vehicleArmament";
+if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
+private _aaMagCache = AIC_ns getOrDefault ["aaMagClasses", createHashMap];
+AIC_ns set ["aaMagClasses", _aaMagCache];
+private _fnc_isAaMag = {
+    params ["_mag"];
+    if (_mag isEqualTo "") exitWith { false };
+    private _hit = _aaMagCache get _mag;
+    if (!isNil "_hit") exitWith { _hit };
+    private _ammo = getText (configFile >> "CfgMagazines" >> _mag >> "ammo");
+    private _ok = _ammo isNotEqualTo "" && { (getNumber (configFile >> "CfgAmmo" >> _ammo >> "airLock")) >= 2 };
+    _aaMagCache set [_mag, _ok];
+    _ok
+};
 private _artyReady = false;
 private _casReady = false;
+private _capReady = false;
+private _atTotal = 0;
 private _qrfN = 0;
 private _qrfOut = 0;
 private _scoutsOut = 0;
@@ -159,6 +182,9 @@ private _shakyN = 0;
     _entry set [1, (_entry select 1) + ([_y getOrDefault ["strength", 1], 1] call _fnc_num)];
     _entry set [2, (_entry select 2) + _power];
     _byType set [_type, _entry];
+    if (_type in ["INF", "MOTOR", "MECH", "ARMOR", "STATIC"]) then {
+        _atTotal = _atTotal + (([_y getOrDefault ["antiArmor", 0], 0] call _fnc_num) max 0);
+    };
     private _task = _y getOrDefault ["task", ""];
     if (_task isEqualTo "TRANSPORTED") then { _transit = _transit + 1; };
     if (_task isEqualTo "RECON") then { _scoutsOut = _scoutsOut + 1; };
@@ -172,13 +198,13 @@ private _shakyN = 0;
     } else {
         _y getOrDefault ["objective", ""]
     };
-    private _ldr = leader _g;
+    private _ldr = [_g] call AIC_fnc_groupLeader;
     private _leaderPos = if (isNull _ldr) then { [] } else { getPosATL _ldr };
     _recCache pushBack [_leaderPos, _power, _task, _targetObj];
     if (!_artyReady && { _useArty } && { _hasArtyGunsFn } && { _type isEqualTo "ARTY" } && { !(_task in ["RETREAT", "TRANSPORT", "TRANSPORTED", "RTB"]) }) then {
         if (([_g, true, "HE"] call AIC_fnc_artyGuns) isNotEqualTo []) then { _artyReady = true; };
     };
-    if (!_casReady && { _useAir } && { _flyWeather } && { _hasCombatAmmoFn } && { _type in ["PLANE", "HELI"] } && { !(_task in ["RETREAT", "TRANSPORT", "TRANSPORTED", "RTB"]) }) then {
+    if ((!_casReady || { !_capReady }) && { _useAir } && { _flyWeather } && { _type in ["PLANE", "HELI"] } && { !(_task in ["RETREAT", "TRANSPORT", "TRANSPORTED", "RTB"]) }) then {
         private _airfield = _y getOrDefault ["airfield", -1];
         if ((!(_airfield isEqualType 0) || { _airfield < 0 }) && { ([_y getOrDefault ["strength", 1], 1] call _fnc_num) > _retreatThreshold }) then {
             private _veh = if (isNull _ldr) then { objNull } else { objectParent _ldr };
@@ -188,10 +214,15 @@ private _shakyN = 0;
                 && { canMove _veh }
                 && { fuel _veh >= 0.25 }
                 && { _veh isKindOf "Plane" || { _heliWeather && { _veh isKindOf "Helicopter" } } }
-                && { _veh isKindOf "Plane" || { !_keepTransports } || { _hasVehArmFn && { ([_veh] call AIC_fnc_vehicleArmament) >= 2 } } }
-                && { [_veh] call AIC_fnc_hasCombatAmmo }
             ) then {
-                _casReady = true;
+                if (!_casReady && { _hasCombatAmmoFn }
+                    && { _veh isKindOf "Plane" || { !_keepTransports } || { _hasVehArmFn && { ([_veh] call AIC_fnc_vehicleArmament) >= 2 } } }
+                    && { [_veh, true] call AIC_fnc_hasCombatAmmo }) then {
+                    _casReady = true;
+                };
+                if (!_capReady && { ((magazinesAllTurrets _veh) findIf { (_x select 2) > 0 && { [_x select 0] call _fnc_isAaMag } }) >= 0 }) then {
+                    _capReady = true;
+                };
             };
         };
     };
@@ -276,7 +307,7 @@ private _sortable = [];
     private _isHq = (_x getOrDefault ["id", ""]) isEqualTo AIC_BASE_ID;
     private _isBase = (_x getOrDefault ["isBase", false]) isEqualTo true;
     private _pri = [_x getOrDefault ["priority", 1], 1] call _fnc_num;
-    private _baseRank = [0, 1] select _isBase;
+    private _baseRank = parseNumber _isBase;
     if (_isHq) then { _baseRank = 2; };
     _sortable pushBack [_score, _baseRank, _pri, -_forEachIndex, _forEachIndex];
 } forEach _objectives;
@@ -304,18 +335,24 @@ private _objs = [];
             };
         };
     } forEach _recCache;
+    private _ownText = [_obj getOrDefault ["owner", sideUnknown]] call _fnc_ownerText;
+    private _enemyAtObj = [_pos, _radius + AIC_OBJ_THREAT_RANGE] call _fnc_threatAt;
+    if (_ownText isNotEqualTo "us") then {
+        _enemyAtObj = round (_enemyAtObj max ([_obj getOrDefault ["estPower", 0], 0] call _fnc_num));
+    };
     _objs pushBack createHashMapFromArray [
         ["id", _id],
         ["name", _obj getOrDefault ["name", _id]],
-        ["own", [_obj getOrDefault ["owner", sideUnknown]] call _fnc_ownerText],
+        ["own", _ownText],
         ["pri", [_obj getOrDefault ["priority", 1], 1] call _fnc_num],
         ["km", [_pos] call _fnc_km],
         ["brg", [_pos] call _fnc_brg],
         ["score", round (_x select 0)],
         ["ours", round _inside],
         ["coming", round _coming],
-        ["enemy", [_pos, _radius + AIC_OBJ_THREAT_RANGE] call _fnc_threatAt],
+        ["enemy", _enemyAtObj],
         ["base", (_obj getOrDefault ["isBase", false]) isEqualTo true],
+        ["urban", (_obj getOrDefault ["urban", false]) isEqualTo true],
         ["recon", [round (_now - _reconTime), 9999] select (_reconTime < -1e5)],
         ["scout", _scout]
     ];
@@ -336,6 +373,8 @@ private _threatList = [];
         ["pow", round ([_x getOrDefault ["power", 0], 0] call _fnc_num)],
         ["n", [_x getOrDefault ["count", 0], 0] call _fnc_num],
         ["types", [_x getOrDefault ["contacts", []]] call _fnc_types],
+        ["aa", [_x getOrDefault ["aaLevel", 0], 0] call _fnc_num],
+        ["arm", round ([_x getOrDefault ["armorPower", 0], 0] call _fnc_num)],
         ["km_hq", [_cPos] call _fnc_km],
         ["near", _nearId],
         ["km_near", [[_nearDist / 1000, 99] select (_nearId == "")] call _fnc_r1],
@@ -420,19 +459,29 @@ private _bestKey = -1;
         case ((_roleCount get "reserve") > 0): { "held" };
         default { "none" };
     };
+    private _aUrban = (_assault getOrDefault ["urban", false]) isEqualTo true
+        || { (_obj getOrDefault ["urban", false]) isEqualTo true };
+    private _aAa = 0;
+    {
+        if (((_x get "pos") distance2D _pos) <= (_radius + AIC_OBJ_THREAT_RANGE)) then {
+            _aAa = _aAa max ([_x getOrDefault ["aaLevel", 0], 0] call _fnc_num);
+        };
+    } forEach _threats;
     _assaultOut = createHashMapFromArray [
         ["obj", _id],
         ["state", _state],
         ["age", round (_now - _since)],
         ["in_stage", round (_now - _stageSince)],
         ["attackers", round _power],
-        ["defenders", [_pos, _radius + AIC_OBJ_THREAT_RANGE] call _fnc_threatAt],
+        ["defenders", round (([_pos, _radius + AIC_OBJ_THREAT_RANGE] call _fnc_threatAt) max ([_obj getOrDefault ["estPower", 0], 0] call _fnc_num))],
         ["lost", createHashMapFromArray [["u", _lostU], ["g", _lostG]]],
         ["riding", _riding],
         ["night_hold", _nightHold],
         ["staging_reason", _reason],
         ["roles", _roleCount],
-        ["reserve", _reserveState]
+        ["reserve", _reserveState],
+        ["urban", _aUrban],
+        ["aa", _aAa]
     ];
 } forEach _assaults;
 
@@ -457,18 +506,34 @@ if (_garrisons isEqualType createHashMap && { count _garrisons > 0 }) then {
     } forEach _recCache;
 };
 
-// ------------------------------------------------------------------ intel age
+// ------------------------------------------------------------------ intel age & combined-arms threat counts
 private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select { _x isEqualType createHashMap };
 private _newestC = -1e6;
 private _oldestC = 1e9;
 private _hasSeen = false;
+private _caAa1 = 0;
+private _caAa2 = 0;
+private _caArm = 0;
+private _caArty = 0;
+private _caAir = 0;
 {
     private _seen = [_x getOrDefault ["lastSeen", -1e6], -1e6] call _fnc_num;
+    private _age = _now - _seen;
     if (_seen >= -1e5) then {
         _hasSeen = true;
         _newestC = _newestC max _seen;
         _oldestC = _oldestC min _seen;
     };
+    private _aa = [_x getOrDefault ["aaLevel", 0], 0] call _fnc_num;
+    if (_age <= 120 && { _aa >= 2 }) then {
+        _caAa2 = _caAa2 + 1;
+    } else {
+        if (_age <= 120 && { _aa == 1 }) then { _caAa1 = _caAa1 + 1; };
+    };
+    private _cType = _x getOrDefault ["type", ""];
+    if (_cType in ["ARMOR", "MECH"]) then { _caArm = _caArm + 1; };
+    if (_cType isEqualTo "ARTY") then { _caArty = _caArty + 1; };
+    if ((_x getOrDefault ["airborne", false]) isEqualTo true && { _age <= 45 }) then { _caAir = _caAir + 1; };
 } forEach _contacts;
 private _intel = createHashMapFromArray [
     ["contacts", count _contacts],
@@ -476,13 +541,20 @@ private _intel = createHashMapFromArray [
     ["oldest", [round (_now - _oldestC), 9999] select (!_hasSeen)],
     ["types", [_contacts] call _fnc_types]
 ];
+private _threatsCa = createHashMapFromArray [
+    ["aa1", _caAa1],
+    ["aa2", _caAa2],
+    ["arm", _caArm],
+    ["arty", _caArty],
+    ["air", _caAir]
+];
 
 // ------------------------------------------------------------------ the picture
 private _ownPower = [_cmd getOrDefault ["ownPower", 0], 0] call _fnc_num;
 private _enemyPower = [_cmd getOrDefault ["enemyPower", 0], 0] call _fnc_num;
 private _rawAggr = [_cmd, "aggression"] call AIC_fnc_getSetting;
 private _aggr = (([_rawAggr, 0.5] call _fnc_num) max 0) min 1;
-private _ratio = _ownPower / (_enemyPower max 1);
+([_cmd] call AIC_fnc_effectiveEnemyPower) params ["_effEnemy", "_ratio"];
 // pure scripted stance thresholds (fn_determineStance, without Jev pull or hysteresis)
 private _baseVal = _ratio * (0.5 + _aggr);
 private _baselineStance = switch (true) do {
@@ -492,30 +564,30 @@ private _baselineStance = switch (true) do {
     default { "BALANCED" };
 };
 private _oppTrend = "unknown";
-if (!isNil "AIC_ns") then {
-    private _jevNs = AIC_ns getOrDefault ["jev", 0];
-    if (_jevNs isEqualType createHashMap) then {
-        private _trendKey = format ["lastEnemyPow_%1", _side];
-        private _tickNow = diag_tickTime;
-        private _prevSnap = _jevNs getOrDefault [_trendKey, []];
-        if (
-            _prevSnap isEqualType []
-            && { count _prevSnap >= 2 }
-            && { (_prevSnap select 0) isEqualType 0 }
-            && { (_prevSnap select 1) isEqualType 0 }
-            && { _tickNow >= (_prevSnap select 1) }
-        ) then {
-            private _prevPow = _prevSnap select 0;
-            private _delta = _enemyPower - _prevPow;
-            private _thresh = (_prevPow * 0.1) max 2;
-            _oppTrend = switch (true) do {
-                case (_delta >= _thresh): { "growing" };
-                case (_delta <= -_thresh): { "shrinking" };
-                default { "steady" };
-            };
+private _tickNow = diag_tickTime;
+private _prevSnap = _cmd getOrDefault ["lastEnemyPow", []];
+private _writeSnap = true;
+if (
+    _prevSnap isEqualType []
+    && { count _prevSnap >= 2 }
+    && { (_prevSnap select 0) isEqualType 0 }
+    && { (_prevSnap select 1) isEqualType 0 }
+) then {
+    private _snapAge = _tickNow - (_prevSnap select 1);
+    if (_snapAge >= 0 && { _snapAge <= 300 }) then {
+        private _prevPow = _prevSnap select 0;
+        private _delta = _enemyPower - _prevPow;
+        private _thresh = (_prevPow * 0.1) max 2;
+        _oppTrend = switch (true) do {
+            case (_delta >= _thresh): { "growing" };
+            case (_delta <= -_thresh): { "shrinking" };
+            default { "steady" };
         };
-        _jevNs set [_trendKey, [_enemyPower, _tickNow]];
     };
+    if (_snapAge >= 0 && { _snapAge < 5 }) then { _writeSnap = false; };
+};
+if (_writeSnap) then {
+    _cmd set ["lastEnemyPow", [_enemyPower, _tickNow]];
 };
 private _light = sunOrMoon;
 private _prev = _cmd getOrDefault ["adviceLast", createHashMap];
@@ -532,13 +604,17 @@ createHashMapFromArray [
     ["t", round (_now / 60)],
     ["stance", _cmd getOrDefault ["stance", "BALANCED"]],
     ["baseline_stance", _baselineStance],
-    ["aggr", [_rawAggr] call _fnc_r1],
+    ["aggr", [_aggr] call _fnc_r1],
     ["own", round _ownPower],
     ["enemy", round _enemyPower],
+    ["enemy_est", round _effEnemy],
     ["ratio", [_ratio] call _fnc_r1],
     ["opp_trend", _oppTrend],
     ["arty_ready", _artyReady],
     ["cas_ready", _casReady],
+    ["cap_ready", _capReady],
+    ["at", round _atTotal],
+    ["threats_ca", _threatsCa],
     ["grp", _grp],
     ["grp_fmt", "[groups, avg strength %, power]"],
     ["lost10m", _lost],

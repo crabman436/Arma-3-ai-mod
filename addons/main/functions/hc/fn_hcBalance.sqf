@@ -51,6 +51,8 @@ if (_hcs isEqualTo []) exitWith { 0 };
 
 private _gd = _cmd get "groupData";
 if (isNil "_gd" || { !(typeName _gd isEqualTo "HASHMAP") }) exitWith { 0 };
+private _queued = [_cmd] call AIC_fnc_queuedGroups;
+if !(_queued isEqualType createHashMap) then { _queued = createHashMap; };
 private _candidates = (_cmd getOrDefault ["groups", []]) select {
     private _rec = _gd get (hashValue _x);
     local _x
@@ -60,8 +62,49 @@ private _candidates = (_cmd getOrDefault ["groups", []]) select {
     && { !(_x getVariable ["AIC_noHC", false]) }
     && { (_rec getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH", "ARMOR"] }
     && { !((_rec getOrDefault ["transportOnly", false]) isEqualTo true) }
+    && {
+        // fallback when called standalone before updateGroups has populated ownVehicles
+        if ("ownVehicles" in _rec) then { true } else {
+            private _g = _x;
+            private _aliveU = (units _g) select { alive _x };
+            private _drvVehs = [];
+            {
+                private _v = objectParent _x;
+                if (isNull _v) then { _v = assignedVehicle _x; };
+                if (!isNull _v && { alive _v } && { !(_v isKindOf "StaticWeapon") }
+                    && { (group (driver _v)) isEqualTo _g || { (group (assignedDriver _v)) isEqualTo _g } }) then {
+                    _drvVehs pushBackUnique _v;
+                };
+            } forEach _aliveU;
+            if (_drvVehs isEqualTo []) then { true } else {
+                private _realCrewMap = createHashMap;
+                {
+                    private _rc = [];
+                    {
+                        _x params ["_cu", "_role", "", "", ["_isFFV", false]];
+                        if (!isNull _cu && { _role != "cargo" } && { !_isFFV }) then { _rc pushBack _cu; };
+                    } forEach (fullCrew [_x, "", false]);
+                    _realCrewMap set [hashValue _x, _rc];
+                } forEach _drvVehs;
+                private _riders = {
+                    private _v = objectParent _x;
+                    if (isNull _v) then {
+                        !((assignedVehicle _x) in _drvVehs)
+                    } else {
+                        !(_v in _drvVehs) || { !(_x in (_realCrewMap getOrDefault [hashValue _v, []])) }
+                    }
+                } count _aliveU;
+                !(_riders <= AIC_TRANSPORT_MAX_RIDERS && { (_drvVehs findIf { ([_x] call AIC_fnc_vehicleArmament) > 0 }) < 0 })
+            }
+        }
+    }
     && { isNull (_rec getOrDefault ["transport", grpNull]) }
     && { !((_rec getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED", "SUPPORT", "SUPPLY", "RTB", "RECON"]) }
+    && {
+        private _qe = _queued getOrDefault [hashValue _x, []];
+        !(_qe isEqualType [] && { count _qe >= 3 } && { (_qe select 2) in ["TRANSPORT", "TRANSPORTED", "SUPPORT", "SUPPLY", "RTB", "RECON"] })
+    }
+    && { private _eng = _rec getOrDefault ["lastEngaged", -1e6]; !(_eng isEqualType 0) || { (time - _eng) >= 30 } }
     // cached, or called home to be cached (AIC_fnc_cacheCycle)
     && { (_rec getOrDefault ["cache", []]) isEqualTo [] && { !((_rec getOrDefault ["cacheWanted", false]) isEqualTo true) } }
     && { ((units _x) findIf { isPlayer _x }) < 0 }
@@ -70,7 +113,9 @@ if (_candidates isEqualTo []) exitWith { 0 };
 
 // units each headless client runs now (all commanders' groupData + hcStats)
 private _load = createHashMap;
-{ _load set [_x, 0]; } forEach _hcs;
+private _hcFps = createHashMap;
+private _teamOwner = createHashMap;
+{ _load set [_x, 0]; _hcFps set [_x, 50]; } forEach _hcs;
 private _allCmds = if (isNil "AIC_ns") then { createHashMap } else { AIC_ns getOrDefault ["commanders", createHashMap] };
 if !(typeName _allCmds isEqualTo "HASHMAP") then { _allCmds = createHashMap; };
 private _cmdSide = _cmd getOrDefault ["side", sideUnknown];
@@ -81,6 +126,7 @@ private _cmdList = [_cmd];
     };
 } forEach _allCmds;
 {
+    private _isOwnCmd = _x isEqualTo _cmd;
     private _cgd = _x get "groupData";
     if (!isNil "_cgd" && { typeName _cgd isEqualTo "HASHMAP" }) then {
         {
@@ -89,7 +135,15 @@ private _cmdList = [_cmd];
                 private _g = _rec getOrDefault ["group", grpNull];
                 if (!isNull _g && { !(local _g) }) then {
                     private _o = groupOwner _g;
-                    if (_o in _load) then { _load set [_o, (_load get _o) + ({ alive _x } count units _g)]; };
+                    if (_o in _load) then {
+                        _load set [_o, (_load get _o) + ({ alive _x } count units _g)];
+                        if (_isOwnCmd) then {
+                            private _tid = _rec getOrDefault ["teamId", -1];
+                            if (_tid isEqualType 0 && { _tid > 0 } && { !(_tid in _teamOwner) }) then {
+                                _teamOwner set [_tid, _o];
+                            };
+                        };
+                    };
                 };
             };
         } forEach _cgd;
@@ -101,9 +155,16 @@ if (!isNil "_stats" && { typeName _stats isEqualTo "HASHMAP" }) then {
         private _st = _stats get _x;
         if (!isNil "_st" && { _st isEqualType [] } && { count _st >= 4 } && { (time - (_st select 0)) <= AIC_HC_STALE }) then {
             _load set [_x, (_load get _x) max (_st select 3)];
+            private _fps = _st select 1;
+            if (_fps isEqualType 0 && { _fps > 0 }) then { _hcFps set [_x, _fps]; };
         };
     } forEach _hcs;
 };
+// weight effective load by reported HC FPS (steer new groups away from overloaded HCs)
+{
+    private _fps = ((_hcFps getOrDefault [_x, 50]) max 10) min 50;
+    _load set [_x, (_load get _x) * (50 / _fps)];
+} forEach _hcs;
 
 private _moved = 0;
 {
@@ -112,9 +173,20 @@ private _moved = 0;
     // handovers per call while setMarch/garrisonPath clear local state first.
     if (_moved >= AIC_HC_MOVES) then { break };
     private _grp = _x;
+    private _rec = _gd get (hashValue _grp);
     private _to = -1;
     private _min = 1e9;
-    { if (_y < _min) then { _min = _y; _to = _x; }; } forEach _load;
+    private _tid = _rec getOrDefault ["teamId", -1];
+    if (_tid isEqualType 0 && { _tid > 0 } && { _tid in _teamOwner }) then {
+        private _sibOwner = _teamOwner get _tid;
+        if (_sibOwner in _hcs && { (_hcFps getOrDefault [_sibOwner, 50]) >= 15 }) then {
+            _to = _sibOwner;
+            _min = _load get _to;
+        };
+    };
+    if (_to < 0) then {
+        { if (_y < _min) then { _min = _y; _to = _x; }; } forEach _load;
+    };
     // marks the group as commanded for the headless client's loop, with the
     // record key the server knows it by (its events may arrive after the
     // engine deleted an emptied group)
@@ -134,7 +206,11 @@ private _moved = 0;
         _grp setVariable ["AIC_noDynSim", true, true];
     };
     if (_grp setGroupOwner _to) then {
-        _load set [_to, _min + ({ alive _x } count units _grp)];
+        private _toFps = ((_hcFps getOrDefault [_to, 50]) max 10) min 50;
+        _load set [_to, _min + ({ alive _x } count units _grp) * (50 / _toFps)];
+        if (_tid isEqualType 0 && { _tid > 0 } && { !(_tid in _teamOwner) }) then {
+            _teamOwner set [_tid, _to];
+        };
         _moved = _moved + 1;
         if (_wasMarching) then { _grp setVariable ["AIC_marchResume", true]; };
     } else {

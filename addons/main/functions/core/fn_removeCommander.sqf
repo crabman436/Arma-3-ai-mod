@@ -37,6 +37,12 @@ if (!isNil "_handle" && { _handle isEqualType scriptNull } && { !isNull _handle 
 };
 _cmd set ["loopHandle", scriptNull];
 
+private _cw = _cmd getOrDefault ["cacheWatch", scriptNull];
+if (!isNil "_cw" && { _cw isEqualType scriptNull } && { !isNull _cw } && { !scriptDone _cw }) then {
+    terminate _cw;
+};
+_cmd set ["cacheWatch", scriptNull];
+
 // delete debug markers
 { deleteMarker _x; } forEach (_cmd getOrDefault ["markers", []]);
 _cmd set ["markers", []];
@@ -86,6 +92,7 @@ _cmd set ["airlifts", createHashMap];
         if (!isNil { _x getVariable "AIC_hc" }) then {
             _x setVariable ["AIC_hc", nil, true];
         };
+        _x setVariable ["AIC_suppress", nil];
         [_x, false] call AIC_fnc_setMarch;
         // cached men come back (AIC_fnc_uncacheGroup)
         [_cmd, _x] call AIC_fnc_uncacheGroup;
@@ -106,6 +113,7 @@ private _woken = 0;
 private _released = count (_cmd getOrDefault ["groups", []]);
 _cmd set ["groups", []];
 _cmd set ["groupData", createHashMap];
+_cmd set ["cachedRecs", createHashMap];
 _cmd set ["plan", []];
 
 _commanders deleteAt _side;

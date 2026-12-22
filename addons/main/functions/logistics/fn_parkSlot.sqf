@@ -49,6 +49,11 @@ private _key = ["parkSlots", "heliSlots"] select _isHeli;
 if !(_key in _obj) then {
     private _c = _obj get "pos";
     _c = [_c select 0, _c select 1, 0];
+    private _otherKey = ["heliSlots", "parkSlots"] select _isHeli;
+    private _otherSlots = _obj getOrDefault [_otherKey, []];
+    if !(_otherSlots isEqualType []) then { _otherSlots = []; };
+    private _minCentreGap = [55, 65] select _isHeli;
+    private _minSlotGap = [20, 30] select _isHeli;
     // ground: side by side 7 m apart, rows 13 m apart (room to drive out);
     // helicopters: 40 m all round
     private _size = [13, 40] select _isHeli;
@@ -61,14 +66,28 @@ if !(_key in _obj) then {
     if (_centre isEqualTo []) then {
         _centre = [_c, 30, _reach, 20, 0, 0.15, 0, [], [_c, _c]] call BIS_fnc_findSafePos;
     };
+    if (_otherSlots isNotEqualTo [] && { (_otherSlots findIf { (_x distance2D _centre) < _minCentreGap }) >= 0 }) then {
+        private _baseDir = _c getDir _centre;
+        private _shiftDist = (_reach * 0.65) max 65;
+        {
+            private _cand = _c getPos [_shiftDist, _x];
+            _cand = [_cand select 0, _cand select 1, 0];
+            if (!surfaceIsWater _cand && { !([_cand] call AIC_fnc_onRunway) }
+                && { (_otherSlots findIf { (_x distance2D _cand) < _minCentreGap }) < 0 }
+                && { (_cand isFlatEmpty [15, -1, 0.25, 15, 0, false]) isNotEqualTo [] }) exitWith {
+                _centre = _cand;
+            };
+        } forEach [_baseDir + 180, _baseDir + 90, _baseDir - 90, _baseDir + 135, _baseDir - 135, _baseDir + 45, _baseDir - 45];
+    };
     private _dir = _c getDir _centre;
     private _slots = [];
     for "_r" from 0 to (_rows - 1) do {
         for "_col" from 0 to (_cols - 1) do {
             private _p = (_centre getPos [(_r - (_rows - 1) / 2) * _size, _dir]) getPos [(_col - (_cols - 1) / 2) * _gap, _dir + 90];
             _p = [_p select 0, _p select 1, 0];
-            // dry, flat and empty, off the roads and the runways
+            // dry, flat and empty, off the roads and the runways, clear of the opposite park
             if (!surfaceIsWater _p && {!isOnRoad _p} && {!([_p] call AIC_fnc_onRunway)}
+                && {(_otherSlots findIf { (_x distance2D _p) < _minSlotGap }) < 0}
                 && {(_p isFlatEmpty [_gap * 0.4, -1, 0.3, _gap * 0.4, 0, false]) isNotEqualTo []}) then {
                 _slots pushBack _p;
                 if (_isHeli) then {
@@ -104,6 +123,7 @@ private _claimKey = _key + "Claims";
 private _claims = _obj getOrDefault [_claimKey, createHashMap];
 _obj set [_claimKey, _claims];
 private _id = _obj getOrDefault ["id", ""];
+private _clearRadius = [5, 14] select _isHeli;
 
 private _free = -1;
 private _own = -1;
@@ -111,18 +131,19 @@ private _own = -1;
     private _holder = _claims getOrDefault [_forEachIndex, grpNull];
     if (_holder isEqualTo _group) exitWith {_own = _forEachIndex};
     if (_free < 0) then {
-        if (
-            if (isNull _holder || {({alive _x} count (units _holder)) == 0}) then {
-                // a dead crew's vehicle or wreck still standing in it keeps the place taken
-                (nearestObjects [_slots select _forEachIndex, ["LandVehicle", "Air"], 5]) isEqualTo []
-            } else {
-                // the holder still parks here: its home, or for a group without a
-                // home (helicopters) the base it was given this place at
-                private _hRec = _groupData getOrDefault [hashValue _holder, createHashMap];
-                private _hHome = _hRec getOrDefault ["home", ""];
-                _hHome isNotEqualTo _id && {_hHome isNotEqualTo "" || {(_hRec getOrDefault ["parkBase", ""]) isNotEqualTo _id}}
-            }
-        ) then {_free = _forEachIndex};
+        private _canReclaim = if (isNull _holder || {({alive _x} count (units _holder)) == 0}) then {
+            true
+        } else {
+            // the holder still parks here: its home, or for a group without a
+            // home (helicopters) the base it was given this place at
+            private _hRec = _groupData getOrDefault [hashValue _holder, createHashMap];
+            private _hHome = _hRec getOrDefault ["home", ""];
+            _hHome isNotEqualTo _id && {_hHome isNotEqualTo "" || {(_hRec getOrDefault ["parkBase", ""]) isNotEqualTo _id}}
+        };
+        // a vehicle, helicopter or wreck still standing on the slot keeps it taken
+        if (_canReclaim && {(nearestObjects [_slots select _forEachIndex, ["LandVehicle", "Air"], _clearRadius]) isEqualTo []}) then {
+            _free = _forEachIndex;
+        };
     };
 } forEach _slots;
 

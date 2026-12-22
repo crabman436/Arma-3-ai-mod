@@ -111,7 +111,7 @@ private _fnc_attackOff = {
 };
 
 private _keep = [];
-private _due = [];   // [infantry 0 / other 1, dueTime, index into _queue]
+private _due = [];   // [infantry 0 / other 1, def/retreat 0 / other 1, dueTime, index into _queue]
 {
     _x params [["_dueTime", 0, [0]], ["_group", grpNull, [grpNull]], ["_task", "", [""]], ["_qPos", [], [[]]], ["_qObj", "", [""]], "", ["_stamp", -1, [0]]];
     if (isNull _group || {({alive _x} count (units _group)) == 0}) then {continue};
@@ -122,7 +122,7 @@ private _due = [];   // [infantry 0 / other 1, dueTime, index into _queue]
 
     private _curTask = _rec getOrDefault ["task", "IDLE"];
     private _taskTime = _rec getOrDefault ["taskTime", -1];
-    if ((_taskTime isNotEqualTo _stamp) && {_curTask in ["RETREAT", "RTB", "TRANSPORT", "TRANSPORTED", "RECON", "ATTACK"]}) then {continue};
+    if ((_taskTime isNotEqualTo _stamp) && {_curTask in ["RETREAT", "RTB", "TRANSPORT", "TRANSPORTED", "RECON", "ATTACK", "SUPPORT", "SUPPLY"]}) then {continue};
 
     if (_useMorale && {_task in ["ATTACK", "RECON", "REINFORCE", "SUPPORT", "PATROL"]}) then {
         private _until = _rec getOrDefault ["brokenUntil", -1];
@@ -131,7 +131,7 @@ private _due = [];   // [infantry 0 / other 1, dueTime, index into _queue]
     if (_task isEqualTo "") then {continue};
 
     if (_dueTime <= time) then {
-        _due pushBack [parseNumber ((_rec getOrDefault ["type", ""]) isNotEqualTo "INF"), _dueTime, _forEachIndex];
+        _due pushBack [parseNumber ((_rec getOrDefault ["type", ""]) isNotEqualTo "INF"), parseNumber !(_task in ["RETREAT", "RTB", "DEFEND", "REINFORCE"]), _dueTime, _forEachIndex];
     } else {
         _keep pushBack _x;
     };
@@ -147,7 +147,7 @@ private _issued = 0;
 private _out = _cmd getOrDefault ["ordersOut", createHashMap];
 if !(_out isEqualType createHashMap) then {_out = createHashMap};
 {
-    (_queue select (_x select 2)) params ["", "_group", "_task", "_pos", "_objective", "_force"];
+    (_queue select (_x select 3)) params ["", "_group", "_task", "_pos", "_objective", "_force"];
     if ([_cmd, _group, _task, _pos, _objective, _force] call AIC_fnc_issueOrder) then {
         _issued = _issued + 1;
         if (_task isEqualTo "ATTACK" && {_objective isNotEqualTo ""}) then {_out set [_objective, time]};

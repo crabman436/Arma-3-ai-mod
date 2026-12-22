@@ -202,4 +202,12 @@ mod tests {
         assert_eq!(RequestId::Number(1_000_000.0).to_sqf(), "1000000");
         assert_eq!(RequestId::Text("a \"b\"".to_string()).to_sqf(), "\"a \"\"b\"\"\"");
     }
+
+    #[test]
+    fn request_id_and_format_number_edge_cases() {
+        assert!(RequestId::from_arma("\"".to_string()).is_err());
+        assert_eq!(RequestId::Number(-0.0).to_sqf(), "0");
+        assert_eq!(format_number(-1e-7), "0");
+        assert_eq!(format_number(-0.0000004), "0");
+    }
 }

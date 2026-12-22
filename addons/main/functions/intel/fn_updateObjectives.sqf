@@ -156,6 +156,13 @@ private _kept = [];
     if (_drop) then {
         private _rid = _x getOrDefault ["id", ""];
         if (_rid isEqualType "" && { _rid isNotEqualTo "" }) then { _removedIds pushBack _rid; };
+        private _pads = _x getOrDefault ["heliPads", []];
+        if (_pads isEqualType []) then {
+            {
+                if (_x isEqualType objNull && { !isNull _x }) then { deleteVehicle _x; };
+            } forEach _pads;
+        };
+        _x set ["heliPads", []];
     } else {
         _kept pushBack _x;
     };
@@ -167,6 +174,17 @@ if (count _kept < count _objectives) then {
     private _index = _cmd getOrDefault ["objectiveIndex", createHashMap];
     if (_index isEqualType createHashMap) then {
         { _index deleteAt _x; } forEach _removedIds;
+    };
+    if (_removedIds isNotEqualTo []) then {
+        private _gd = _cmd getOrDefault ["groupData", createHashMap];
+        if (_gd isEqualType createHashMap) then {
+            {
+                if (_y isEqualType createHashMap && { (_y getOrDefault ["parkBase", ""]) in _removedIds }) then {
+                    _y set ["parkBase", ""];
+                    _y set ["parkPad", objNull];
+                };
+            } forEach _gd;
+        };
     };
     if (!isNil "AIC_ns") then {
         private _mods = AIC_ns getOrDefault ["objectiveModules", []];
@@ -213,10 +231,31 @@ private _uGrid = createHashMap;
 
 // what the commander can see: its leaders, and the contacts they reported
 // lately (only fresh ones count for an estimate: filtered once, not per objective)
-private _observers = ((_cmd getOrDefault ["groups", []]) select { !isNull _x && { alive leader _x } }) apply { getPosATL leader _x };
+private _observers = [];
+{
+    if (!isNull _x) then {
+        private _l = [_x] call AIC_fnc_groupLeader;
+        if (!isNull _l && { alive _l }) then {
+            private _v = objectParent _l;
+            if (isNull _v || { !(_v isKindOf "Air") } || { isTouchingGround _v }) then {
+                _observers pushBack (getPosATL _l);
+            };
+        };
+    };
+} forEach (_cmd getOrDefault ["groups", []]);
 private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select {
     _x isEqualType createHashMap && { count (_x getOrDefault ["pos", []]) >= 2 }
     && { (_now - (_x getOrDefault ["lastSeen", -1e6])) <= AIC_EST_FRESH }
+    && {
+        !((_x getOrDefault ["airborne", false]) isEqualTo true)
+        && {
+            !((_x getOrDefault ["type", ""]) in ["HELI", "PLANE"])
+            || {
+                private _ck = _x getOrDefault ["known", []];
+                _ck isEqualType [] && { (_ck findIf { _x isEqualType objNull && { alive _x } && { _x isKindOf "Air" } && { isTouchingGround _x } }) >= 0 }
+            }
+        }
+    }
 };
 
 {
@@ -287,10 +326,9 @@ private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select {
         private _nearObs = false;
         {
             private _d = _x distance2D _pos;
-            if (_d <= _obsRange) then {
-                _nearObs = true;
-                if (_d <= _radius) exitWith { _eyesOn = true; };
-            };
+            if (_d > _obsRange) then { continue };
+            _nearObs = true;
+            if (_d <= _radius) exitWith { _eyesOn = true; };
         } forEach _observers;
         private _observed = _eyesOn
             || { _nearObs }
@@ -304,8 +342,19 @@ private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select {
         if !("prevOwner" in _obj) then { _obj set ["prevOwner", sideUnknown]; };
 
         if (_owner isNotEqualTo _prevOwner) then {
+            private _prevPrev = _obj getOrDefault ["prevOwner", sideUnknown];
             _obj set ["prevOwner", _prevOwner];
             _obj set ["owner", _owner];
+            if (_owner isEqualTo _cmdSide) then {
+                _obj deleteAt "lostTime";
+            } else {
+                if (
+                    (_prevOwner isEqualTo _cmdSide && { _owner isNotEqualTo sideUnknown })
+                    || { _prevOwner isEqualTo sideUnknown && { _prevPrev isEqualTo _cmdSide } }
+                ) then {
+                    _obj set ["lostTime", _now];
+                };
+            };
             _cmd set ["garrisonsTime", -1e6];
             if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
                 ["updateObjectives: %1 '%2' owner %3 -> %4 (%5)", [

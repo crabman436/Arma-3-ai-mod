@@ -5,7 +5,8 @@
         Scores an artillery magazine for a fire mission of a kind: "HE"
         (default) HE-like magazines first, never smoke / illumination /
         flares / mines / laser-guided or guided rounds (score -1); "SMOKE"
-        only smoke rounds; "ILLUM" only illumination rounds (flares). The
+        only smoke rounds; "ILLUM" only visible illumination rounds (flares;
+        IR flares score -1). The
         one magazine rule shared by
         AIC_fnc_supportCycle (which batteries can fire at all) and
         AIC_fnc_fireMission (which magazine to fire), so a battery picked by
@@ -49,8 +50,10 @@ switch (_kind) do {
         };
     };
     case "ILLUM": {
-        if (((_lower find "flare") >= 0 || { (_lower find "illum") >= 0 }) && { (["mine", "guided", "laser"] findIf { (_lower find _x) >= 0 }) < 0 }) then {
-            _score = [2, 1] select ("ir" in _tokens || { "cir" in _tokens } || { (_lower find "flareir") >= 0 });
+        if (((_lower find "flare") >= 0 || { (_lower find "illum") >= 0 })
+            && { (["mine", "guided", "laser"] findIf { (_lower find _x) >= 0 }) < 0 }
+            && { !("ir" in _tokens || { "cir" in _tokens } || { (_lower find "flareir") >= 0 }) }) then {
+            _score = 2;
         };
     };
     default {

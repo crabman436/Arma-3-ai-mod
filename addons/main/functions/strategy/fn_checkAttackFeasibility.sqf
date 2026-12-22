@@ -85,22 +85,26 @@ private _fnc_homeSpare = {
 };
 
 // estimate with one shared surplus budget per garrison: groups of one home
-// compete for its surplus, most effective first (zero mutation to inputs)
+// compete for its surplus, highest efficiency density (eff / raw) first (zero mutation to inputs)
 private _availEff = 0;
 private _budget = createHashMap;
-// ([eff, index]: sort compares later elements on ties, never a HashMap)
+// ([density, eff, index]: sort compares later elements on ties, never a HashMap)
 private _byEff = [];
 {
     private _pw = _x getOrDefault ["power", 0];
     if !(_pw isEqualType 0) then { _pw = 0; };
+    private _raw = _x getOrDefault ["rawPower", _pw];
+    if !(_raw isEqualType 0) then { _raw = _pw; };
     private _suit = [_x getOrDefault ["type", "INF"], _task, _urban] call _fnc_suit;
     if (isNil "_suit" || { !(_suit isEqualType 0) }) then { _suit = 1; };
-    _byEff pushBack [_pw * _suit, _forEachIndex];
+    private _eff = _pw * _suit;
+    private _density = if (_raw > 0) then { _eff / _raw } else { 1e9 };
+    _byEff pushBack [_density, _eff, _forEachIndex];
 } forEach _cands;
 _byEff sort false;
 
 {
-    _x params ["_eff", "_ci"];
+    _x params ["", "_eff", "_ci"];
     private _info = _cands select _ci;
     private _home = [_info] call _fnc_surplusHome;
     if (_home == "") then {

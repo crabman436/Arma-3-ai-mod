@@ -64,8 +64,8 @@ private _entry = _garrisons getOrDefault [_home, createHashMap];
 // home no longer owned (or removed) -> free to go
 if (count _entry == 0) exitWith { true };
 
-private _released = _entry getOrDefault ["released", createHashMap];
-if !(_released isEqualType createHashMap) then {
+private _released = _entry get "released";
+if (isNil "_released" || { !(_released isEqualType createHashMap) }) then {
     _released = createHashMap;
     _entry set ["released", _released];
 };

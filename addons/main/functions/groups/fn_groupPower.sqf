@@ -19,7 +19,9 @@
  *   "Armed" means the vehicle has a real weapon (horns, smoke launchers,
  *   flares, searchlights, designators and fake weapons ignored - see
  *   AIC_fnc_vehicleWeapons) on a turret that is occupied by an
- *   alive unit and the vehicle can still fire. Vehicle value is scaled by
+ *   alive unit and the vehicle can still fire (for own groups only — no
+ *   known-objects filter — the vehicle must also hold combat ammunition via
+ *   AIC_fnc_hasCombatAmmo). Vehicle value is scaled by
  *   (1 - damage); immobilised mobile vehicles are scaled by 0.6.
  *
  *   With a list of known objects (an enemy contact, AIC_fnc_gatherIntel)
@@ -110,7 +112,7 @@ _powerWeights params ["_armedValue", "_unarmedValue"];
         // Weapons on turrets that are actually manned (driver = [-1])
         private _armed = ([_veh, true] call AIC_fnc_vehicleWeapons) isNotEqualTo [];
 
-        if (_armed && {!canFire _veh}) then {_armed = false};
+        if (_armed && { !canFire _veh || { !_filter && { !([_veh] call AIC_fnc_hasCombatAmmo) } } }) then {_armed = false};
 
         private _value = if (_armed) then {
             _armedValue getOrDefault [_vType, 1]

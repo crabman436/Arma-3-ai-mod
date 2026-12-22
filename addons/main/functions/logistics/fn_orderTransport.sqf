@@ -41,9 +41,12 @@
             place the side holds that the squad is to DEFEND / REINFORCE (no
             contact near it). A detour (AIC_fnc_flightPath) is flown between
             pickup and LZ when something known to be hostile lies on the way.
-            Flat spot via AIC_fnc_bestPlace / BIS_fnc_findSafePos (fallback
-            findEmptyPosition), invisible helipad created there and stored in
-            the transport record "lz".
+            Flat spot via AIC_fnc_bestPlace (preferring dead ground when
+            threatened) / BIS_fnc_findSafePos (fallback findEmptyPosition),
+            invisible helipad created there and stored in the transport record
+            "lz". A threatened search that lands too close to dest retries
+            farther back before falling back with quality 4 so fast-rope stays
+            eligible. Invalidates "heliPickupCache" for all non-plane rides.
             How the squad comes down (cargo record "insert", flown by
             AIC_fnc_heliInsert, started here for every helicopter ride):
             ROPE (setting "useFastRope") when there is no good LZ near where
@@ -213,7 +216,7 @@ if ((leader _tGroup) isNotEqualTo _drv && { !((objectParent (leader _tGroup)) is
 // terrain scoring, 1 a flat spot within _r, 2 one farther out, 3 only an
 // empty spot, 4 nothing (the centre)
 private _fnc_lzPos = {
-    params ["_c", "_r"];
+    params ["_c", "_r", ["_hideFrom", []]];
     _c = [_c select 0, _c select 1, 0];
     private _fnc_try = {
         params ["_rad", "_objDist", "_grad"];
@@ -224,9 +227,15 @@ private _fnc_lzPos = {
         if (surfaceIsWater _p || { (_p distance2D _c) < 1 } || { (_p distance2D _c) > (_rad + 50) }) exitWith { [] };
         _p
     };
-    // open ground by the engine's own terrain scoring first, flat enough to land on
+    // open ground by the engine's own terrain scoring first (defilade when threatened)
     private _q = 0;
-    private _p = [_c, _r, "meadow - forest - 2*trees - 3*houses - 10*sea - hills", 12] call AIC_fnc_bestPlace;
+    private _p = [];
+    if (_hideFrom isNotEqualTo []) then {
+        _p = [_c, _r, "meadow - forest - 2*trees - 3*houses - 10*sea - hills", 12, [], _hideFrom] call AIC_fnc_bestPlace;
+    };
+    if (_p isEqualTo []) then {
+        _p = [_c, _r, "meadow - forest - 2*trees - 3*houses - 10*sea - hills", 12] call AIC_fnc_bestPlace;
+    };
     if (_p isEqualTo []) then { _q = 1; _p = [_r, 12, 0.25] call _fnc_try; };
     if (_p isEqualTo []) then { _q = 2; _p = [_r * 2.5, 15, 0.2] call _fnc_try; };
     if (_p isEqualTo []) then {
@@ -288,7 +297,7 @@ if (_isHeli) then {
         if (!(_r isEqualType createHashMap) || { (_r getOrDefault ["group", grpNull]) isEqualTo _tGroup }) then { continue };
         if ((_r getOrDefault ["type", ""]) isNotEqualTo "HELI") then { continue };
         // one standing on the ground anywhere (parked, landed) takes its spot
-        private _rv = objectParent (leader (_r getOrDefault ["group", grpNull]));
+        private _rv = objectParent ([_r getOrDefault ["group", grpNull]] call AIC_fnc_groupLeader);
         if (!isNull _rv && { alive _rv } && { [_rv] call AIC_fnc_isLanded }) then { _busyLz pushBack (getPosATL _rv); };
         if ((_r getOrDefault ["task", ""]) isNotEqualTo "TRANSPORT") then { continue };
         private _d = _r getOrDefault ["dropPos", []];
@@ -318,13 +327,14 @@ private _fnc_apart = {
             if (_rq isNotEqualTo [] && { !surfaceIsWater _rq } && { (_busyLz findIf { (_x distance2D _rq) < AIC_LZ_SEPARATION }) < 0 }
                 && { _near isEqualTo [] || { (_rq distance2D _near) <= _maxFrom } }
                 && { _keepFrom isEqualTo [] || { (_rq distance2D _keepFrom) >= _dKeep } }
-                && { ([_cmd, _rq, AIC_ROPE_SAFE_RADIUS] call AIC_fnc_nearestThreat) isEqualTo [] }) exitWith { _found = _rq; };
+                && { ([_cmd, _rq, AIC_ROPE_SAFE_RADIUS] call AIC_fnc_nearestThreat) isEqualTo [] }) then { _found = _rq; };
         } else {
             if (!surfaceIsWater _q && { (_busyLz findIf { (_x distance2D _q) < AIC_LZ_SEPARATION }) < 0 }
                 && { _near isEqualTo [] || { (_q distance2D _near) <= _maxFrom } }
                 && { _keepFrom isEqualTo [] || { (_q distance2D _keepFrom) >= _dKeep } }
-                && { (_q isFlatEmpty [12, -1, 0.3, 12, 0, false]) isNotEqualTo [] }) exitWith { _found = _q; };
+                && { (_q isFlatEmpty [12, -1, 0.3, 12, 0, false]) isNotEqualTo [] }) then { _found = _q; };
         };
+        if (_found isNotEqualTo []) exitWith {};
     } forEach [0, 90, 180, 270, 45, 135, 225, 315];
     if (_found isEqualTo []) then { _found = _p; };
     _found
@@ -335,7 +345,7 @@ private _fnc_apart = {
 [_cRec] call AIC_fnc_deleteHelipads;
 
 // ---------------------------------------------------------------- pickup point
-private _cLeader = leader _cGroup;
+private _cLeader = [_cGroup] call AIC_fnc_groupLeader;
 if (isNull _cLeader || { !alive _cLeader }) then { _cLeader = _cargoUnits select 0; };
 private _cPos = getPosATL _cLeader;
 _cPos = [_cPos select 0, _cPos select 1, 0];
@@ -387,11 +397,41 @@ private _runIn = [];
 if (_isPlane) then {
     // open ground short of the target, never on water
     private _off = [AIC_PARA_DZ_OFFSET_SAFE, AIC_PARA_DZ_OFFSET] select _threatened;
-    private _center = _dest getPos [_off min (_trip * 0.5), _dirBack];
+    private _baseDist = _off min (_trip * 0.5);
+    private _center = _dest getPos [_baseDist, _dirBack];
     _center = [_center select 0, _center select 1, 0];
+    private _minOff = _off * 0.5;
+    private _maxOff = if (_off <= 600) then { 850 } else { 1e9 };
+    private _fnc_dzOk = {
+        params ["_q"];
+        _q isNotEqualTo [] && { !surfaceIsWater _q }
+        && { private _dd = _q distance2D _dest; _dd >= _minOff && { _dd < _maxOff } }
+    };
     // open ground near that point, never closer to the target than half the stand-off
     private _p = [_center, (_off * 0.6) max 100, "meadow - 2*forest - 2*trees - 3*houses - 10*sea", 30] call AIC_fnc_bestPlace;
-    _dropPos = [_p, _center] select (_p isEqualTo [] || { surfaceIsWater _p } || { (_p distance2D _dest) < (_off * 0.5) });
+    if !([_p] call _fnc_dzOk) then {
+        _p = [_center, (_off * 0.75) max 150, "meadow - forest - 2*houses - 10*sea", 15] call AIC_fnc_bestPlace;
+    };
+    if !([_p] call _fnc_dzOk) then {
+        _p = [];
+        // ring search: prefer flat dry land first, then any dry land
+        {
+            private _needFlat = _x;
+            {
+                private _d = _baseDist * _x;
+                {
+                    private _cand = _dest getPos [_d, _dirBack + _x];
+                    _cand = [_cand select 0, _cand select 1, 0];
+                    if ([_cand] call _fnc_dzOk && { !_needFlat || { (_cand isFlatEmpty [10, -1, 0.35, 10, 0, false]) isNotEqualTo [] } }) exitWith {
+                        _p = _cand;
+                    };
+                } forEach [0, 30, -30, 60, -60, 90, -90];
+                if (_p isNotEqualTo []) exitWith {};
+            } forEach [1.0, 1.35, 0.7];
+            if (_p isNotEqualTo []) exitWith {};
+        } forEach [true, false];
+    };
+    _dropPos = [_p, _center] select (_p isEqualTo []);
     if (surfaceIsWater _dropPos) then { _dropPos = +_dest; };
     _runIn = _dropPos getPos [AIC_PARA_RUN_IN min (_trip * 0.5), _dropPos getDir _pickupPos];
     _runIn = [_runIn select 0, _runIn select 1, 0];
@@ -401,10 +441,45 @@ if (_isPlane) then {
     } else {
         +_dest
     };
-    ([_center, 150] call _fnc_lzPos) params ["_p", "_q"];
+    if (_threatened) then {
+        private _aaSpots = [];
+        {
+            if (_x isEqualType createHashMap) then {
+                private _aa = _x getOrDefault ["aaLevel", 0];
+                private _stamp = _x getOrDefault ["lastSeen", _x getOrDefault ["newestSeen", -1e6]];
+                private _ap = _x getOrDefault ["pos", []];
+                if (_aa isEqualType 0 && { _aa >= 1 } && { _stamp isEqualType 0 } && { (time - _stamp) <= 120 } && { _ap isEqualType [] } && { count _ap >= 2 }) then {
+                    _aaSpots pushBack _ap;
+                };
+            };
+        } forEach ((_cmd getOrDefault ["threats", []]) + (_cmd getOrDefault ["knownEnemies", []]));
+        if (_aaSpots isNotEqualTo [] && { (_aaSpots findIf { (_x distance2D _center) <= 1100 }) >= 0 }) then {
+            private _backDist = (AIC_LZ_OFFSET_HELI * 1.6) min (_trip * 0.7);
+            {
+                private _cand = _dest getPos [_backDist, _dirBack + _x];
+                _cand = [_cand select 0, _cand select 1, 0];
+                if (!surfaceIsWater _cand && { (_aaSpots findIf { (_x distance2D _cand) <= 1100 }) < 0 }) exitWith {
+                    _center = _cand;
+                };
+            } forEach [0, 45, -45];
+        };
+    };
+    private _hide = if (_threatened) then { _dest } else { [] };
+    ([_center, 150, _hide] call _fnc_lzPos) params ["_p", "_q"];
     _dropPos = _p;
-    // the wide fallback search may come back close to the target: keep the stand-off
-    if (_threatened && { (_dropPos distance2D _dest) < (AIC_LZ_OFFSET_HELI * 0.6) }) then { _dropPos = [_center select 0, _center select 1, 0]; };
+    // the wide fallback search may come back close to the target: retry farther back
+    // before falling back to _center with quality 4 (preserving fast-rope eligibility)
+    if (_threatened && { (_dropPos distance2D _dest) < (AIC_LZ_OFFSET_HELI * 0.6) }) then {
+        private _farC = _dest getPos [(AIC_LZ_OFFSET_HELI * 1.25) min (_trip * 0.6), _dirBack];
+        ([_farC, 150, _hide] call _fnc_lzPos) params ["_bp", "_bq"];
+        if (!surfaceIsWater _bp && { (_bp distance2D _dest) >= (AIC_LZ_OFFSET_HELI * 0.6) }) then {
+            _dropPos = _bp;
+            _q = _bq;
+        } else {
+            _dropPos = [_center select 0, _center select 1, 0];
+            _q = 4;
+        };
+    };
     // no landing spot near where the squad should be (a town, forest): down
     // the ropes there, at a spot with a clear drop and no threat near it
     private _poor = _q >= 2 || { (_dropPos distance2D _center) > AIC_ROPE_LZ_FAR };
@@ -457,6 +532,7 @@ _dropPos = [_dropPos select 0, _dropPos select 1, 0];
 [_cmd, _cGroup, false] call AIC_fnc_setGroupSim;
 [_tGroup] call AIC_fnc_clearWaypoints;
 [_cGroup] call AIC_fnc_clearWaypoints;
+[_cGroup, false] call AIC_fnc_setMarch;
 
 private _tBeh = if (_isHeli || _isPlane) then { "CARELESS" } else { "AWARE" };
 [_tGroup, "setBehaviour", _tBeh] call AIC_fnc_do;
@@ -500,7 +576,7 @@ if (!_isPlane) then {
 
     // around what is known to be hostile on the way
     if (_isHeli) then {
-        private _via = [_cmd, _pickupPos, _dropPos] call AIC_fnc_flightPath;
+        private _via = [_cmd, _pickupPos, _dropPos, _isPlane] call AIC_fnc_flightPath;
         if (_via isNotEqualTo []) then {
             private _wpVia = _tGroup addWaypoint [_via, 0];
             _wpVia setWaypointType "MOVE";
@@ -541,7 +617,8 @@ if (!_isPlane) then {
 [_cGroup, "setCurrentWaypoint", _wpGetIn] call AIC_fnc_do;
 
 // ---------------------------------------------------------------- records
-private _tLeader = leader _tGroup;
+private _tLeader = [_tGroup] call AIC_fnc_groupLeader;
+if (isNull _tLeader) then { _tLeader = _drv; };
 private _rideLength = _pickupPos distance2D _dropPos;
 private _rideLimit = AIC_RIDE_TIMEOUT max (round (2 * _rideLength / (if (_isHeli || _isPlane) then { 35 } else { 8 }) + 240));
 
@@ -562,6 +639,8 @@ _tRec set ["wpUnload", _wpUnload select 1];
 _tRec set ["cargoOutTime", -1];
 _tRec set ["paradrop", _isPlane];
 _tRec set ["paraLanding", false];
+_tRec deleteAt "ropeBusy";
+_tRec deleteAt "ropeTime";
 _tRec set ["dzRunIn", +_runIn];
 _tRec set ["lastPos", getPosATL _tLeader];
 _tRec set ["lastMoveTime", time];
@@ -599,6 +678,8 @@ _cRec set ["approachTime", -1];
 _cRec set ["pickupLzMoved", false];
 _cRec set ["dropLzMoved", false];
 _cRec set ["hotLzMoved", false];
+_cRec deleteAt "aborting";
+_cRec deleteAt "abortTime";
 // (per ride: a rider of an earlier ride is none now, the take-off kicks and
 // the LZ moves start afresh)
 _cRec set ["rider", false];
@@ -626,10 +707,13 @@ _cRec set ["lastMoveTime", time];
 private _rideId = (AIC_ns getOrDefault ["rideCounter", 0]) + 1;
 AIC_ns set ["rideCounter", _rideId];
 _tRec set ["rideId", _rideId];
+// invalidate joinRide's per-frame pickup cache for all non-plane rides;
 // a helicopter's landing (fast, under fire) or rope insertion is flown by
 // its own watcher, twice a second
-if (_isHeli) then {
+if (!_isPlane) then {
     _cmd deleteAt "heliPickupCache";
+};
+if (_isHeli) then {
     [_cmd, _cRec, _tRec, _veh, _rideId] call AIC_fnc_heliInsert;
 };
 

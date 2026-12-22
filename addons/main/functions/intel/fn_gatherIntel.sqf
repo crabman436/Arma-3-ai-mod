@@ -23,6 +23,11 @@
             AIC_fnc_classifyGroup / AIC_fnc_groupPower, counting only the
             members and vehicles some observer knows: record "known", the
             objects seen; unseen members of the group are not exposed);
+          - velocity ("vel", smoothed, 2D) = the movement of ONE object, the
+            one that gave the last cycle's position ("posObj", seen at
+            "posSeen"), between two accurate sightings 5..90 s apart; zero
+            when it was not seen again: two members of a squad standing
+            still apart from each other are no movement;
           - previous contacts not detected this cycle are kept with their old
             (stale) data while lastSeen is within 300 s and the enemy group
             still has alive units; otherwise they are forgotten.
@@ -100,7 +105,9 @@ if (_groupData isEqualType createHashMap) then {
 // one target query per observer leader: every target it knows about with the
 // perceived position, perceived side and position error, in one engine call
 if (_observers isNotEqualTo []) then {
-    private _best = createHashMap; // hashValue enemy group -> [minErr, bestPos, group, maxSeen]
+    // hashValue enemy group -> [minErr, bestPos, group, maxSeen, object at bestPos, when it was seen,
+    //     last cycle's "posObj", its sighting now [err, pos, seen] or []]
+    private _best = createHashMap;
     private _observed = createHashMap; // hashValue enemy group -> objects of it some observer knows
     {
         _x params ["_ownGroup", "_ownLeader"];
@@ -200,21 +207,28 @@ if (_observers isNotEqualTo []) then {
             _observed set [_key, _objs];
             private _cur = _best getOrDefault [_key, []];
             if (_cur isEqualTo []) then {
-                _best set [_key, [_err, [_tPos select 0, _tPos select 1, 0], _eg, _seenAt]];
+                private _prevObj = (_previous getOrDefault [_key, createHashMap]) getOrDefault ["posObj", objNull];
+                _cur = [_err, [_tPos select 0, _tPos select 1, 0], _eg, _seenAt, _obj, _seenAt, _prevObj, []];
+                _best set [_key, _cur];
             } else {
                 if (_err < (_cur select 0)) then {
                     _cur set [0, _err];
                     _cur set [1, [_tPos select 0, _tPos select 1, 0]];
+                    _cur set [4, _obj];
+                    _cur set [5, _seenAt];
                 };
                 if (_seenAt > (_cur select 3)) then {
                     _cur set [3, _seenAt];
                 };
             };
+            if (_obj isEqualTo (_cur select 6) && { _err < ((_cur select 7) param [0, 1e9]) }) then {
+                _cur set [7, [_err, [_tPos select 0, _tPos select 1, 0], _seenAt]];
+            };
         } forEach _rows;
     } forEach _observers;
 
     {
-        _y params ["_err", "_bestPos", "_eg", "_lastSeen"];
+        _y params ["_err", "_bestPos", "_eg", "_lastSeen", "_posObj", "_posSeen", "", "_again"];
         // a misread side is no contact
         private _eSide = side _eg;
         if (!(_eSide in [west, east, independent, civilian]) || { _eSide == _side } || { (_side getFriend _eSide) >= AIC_HOSTILE_FRIEND }) then { continue };
@@ -224,12 +238,17 @@ if (_observers isNotEqualTo []) then {
         if ((_bestPos select 0) == 0 && { (_bestPos select 1) == 0 }) then {
             private _ePos = getPosATL (_alive select 0);
             _bestPos = [_ePos select 0, _ePos select 1, 0];
+            _posObj = objNull;
         };
 
         private _known = (_observed getOrDefault [_x, []]) select { alive _x };
         private _rec = _previous getOrDefault [_x, createHashMap];
         private _prevSeen = _rec getOrDefault ["lastSeen", -1];
         if !(_prevSeen isEqualType 0) then { _prevSeen = -1; };
+        private _prevPos = _rec getOrDefault ["pos", []];
+        private _prevErr = _rec getOrDefault ["err", 1e6];
+        if !(_prevErr isEqualType 0) then { _prevErr = 1e6; };
+        private _prevPosSeen = _rec getOrDefault ["posSeen", -1];
         if (_lastSeen <= 0) then {
             // reported-only targets with no direct sighting keep their real
             // timestamp if known, otherwise fall back to now
@@ -240,16 +259,50 @@ if (_observers isNotEqualTo []) then {
         _rec set ["group", _eg];
         _rec set ["pos", _bestPos];
         _rec set ["err", _err];
+        _rec set ["posObj", _posObj];
+        _rec set ["posSeen", _posSeen];
         _rec set ["known", _known];
         // at least one man: a contact is never nothing (also when the members
         // seen are dead and the rest was never seen: [] would mean "all")
+        private _cType = "INF";
         if (_known isEqualTo []) then {
             _rec set ["type", "INF"];
             _rec set ["power", 1];
+            _rec set ["aaLevel", 0];
+            _rec set ["airborne", false];
         } else {
-            _rec set ["type", [_eg, _known] call AIC_fnc_classifyGroup];
+            _cType = [_eg, _known] call AIC_fnc_classifyGroup;
+            _rec set ["type", _cType];
             _rec set ["power", ([_eg, _known] call AIC_fnc_groupPower) max 1];
+            _rec set ["aaLevel", [_eg, _known] call AIC_fnc_airDefence];
+            private _isAirborne = _cType in ["HELI", "PLANE"] && {
+                (_known findIf { _x isEqualType objNull && { alive _x } && { _x isKindOf "Air" } && { isTouchingGround _x } }) < 0
+            };
+            _rec set ["airborne", _isAirborne];
         };
+        // smoothed 2D velocity when two accurate sightings of the same object
+        // (not of two members of the group) are 5..90 s apart
+        private _vel = [0, 0, 0];
+        _again params [["_againErr", 1e6], ["_againPos", [0, 0, 0]], ["_againSeen", -1]];
+        private _dt = if (_againSeen > 0 && { _prevPosSeen > 0 }) then { _againSeen - _prevPosSeen } else { -1 };
+        if (
+            _dt >= 5 && { _dt <= 90 }
+            && { _againErr < 100 } && { _prevErr < 100 }
+            && { (_againPos select 0) != 0 || { (_againPos select 1) != 0 } }
+            && { _prevPos isEqualType [] } && { count _prevPos >= 2 }
+            && { (_prevPos select 0) isEqualType 0 } && { (_prevPos select 1) isEqualType 0 }
+        ) then {
+            private _inst = [((_againPos select 0) - (_prevPos select 0)) / _dt, ((_againPos select 1) - (_prevPos select 1)) / _dt, 0];
+            if ((vectorMagnitude _inst) <= 350) then {
+                private _oldVel = _rec getOrDefault ["vel", []];
+                _vel = if (_oldVel isEqualType [] && { count _oldVel >= 2 } && { (_oldVel select 0) isEqualType 0 } && { (_oldVel select 1) isEqualType 0 } && { (vectorMagnitude _oldVel) > 0 }) then {
+                    [(_oldVel select 0) * 0.4 + (_inst select 0) * 0.6, (_oldVel select 1) * 0.4 + (_inst select 1) * 0.6, 0]
+                } else {
+                    _inst
+                };
+            };
+        };
+        _rec set ["vel", _vel];
         _rec set ["lastSeen", _lastSeen];
         _contacts pushBack _rec;
         _seen set [_x, true];
@@ -258,25 +311,33 @@ if (_observers isNotEqualTo []) then {
 
 // ------------------------------------------------------------ reconnaissance confirms the estimate
 // merge confirmed enemy group keys per objective so two scouts confirming the
-// same objective in one cycle combine without double-counting or overwriting
+// same objective in one cycle combine without double-counting or overwriting;
+// track whether any reporting scout arrived or waited AIC_RECON_OBSERVE_WAIT s
 private _confirmed = createHashMap;
 {
     _y params ["_obj", "_keys"];
     if (count _keys == 0) then { continue };
     private _oId = _obj getOrDefault ["id", ""];
     if (!(_oId isEqualType "") || { _oId isEqualTo "" }) then { continue };
+    private _sRec = _groupData getOrDefault [_x, createHashMap];
+    private _arrived = _sRec isEqualType createHashMap && {
+        private _ra = _sRec getOrDefault ["reconArrive", -1];
+        _ra isEqualType 0 && { _ra >= 0 }
+    };
     private _entry = _confirmed get _oId;
     if (isNil "_entry") then {
         private _merged = createHashMap;
         _merged merge [_keys, true];
-        _confirmed set [_oId, [_obj, _merged]];
+        _confirmed set [_oId, [_obj, _merged, [_x], _arrived]];
     } else {
         (_entry select 1) merge [_keys, true];
+        (_entry select 2) pushBack _x;
+        if (_arrived) then { _entry set [3, true]; };
     };
 } forEach _reconJobs;
 
 {
-    _y params ["_obj", "_keys"];
+    _y params ["_obj", "_keys", "_scoutKeys", "_anyArrived"];
     private _oPos = _obj getOrDefault ["pos", []];
     if (!(_oPos isEqualType []) || { count _oPos < 2 }) then { continue };
     private _oRadius = _obj getOrDefault ["radius", 300];
@@ -286,6 +347,7 @@ private _confirmed = createHashMap;
     {
         if (
             (hashValue (_x getOrDefault ["group", grpNull])) in _keys
+            && { !((_x getOrDefault ["airborne", false]) isEqualTo true) }
             && { ((_x get "pos") distance2D _oPos) <= (_oRadius + AIC_RECON_CONFIRM_RANGE) }
         ) then {
             private _p = _x getOrDefault ["power", 0];
@@ -298,10 +360,27 @@ private _confirmed = createHashMap;
         if !(_est isEqualType 0) then { _est = 0; };
         _obj set ["estPower", _est max _sum];
         _obj set ["estTime", _now];
-        _obj set ["reconSeen", _now];
-        _obj set ["reconContacts", _n];
+        // report immediately on first ground sighting for estPower, but finish
+        // the recon job only once at OP, multiple/strong contacts seen, or 30 s elapsed
+        private _readyConfirm = _anyArrived || { _n >= 2 } || { _sum >= 4 };
+        {
+            private _sRec = _groupData getOrDefault [_x, createHashMap];
+            if (_sRec isEqualType createHashMap && { count _sRec > 0 }) then {
+                private _rs = _sRec getOrDefault ["reconStart", -1];
+                private _fs = _sRec getOrDefault ["reconFirstSeen", -1];
+                if (!(_fs isEqualType 0) || { _fs < 0 } || { _rs isEqualType 0 && { _fs < _rs } }) then {
+                    _sRec set ["reconFirstSeen", _now];
+                } else {
+                    if ((_now - _fs) >= 30) then { _readyConfirm = true; };
+                };
+            };
+        } forEach _scoutKeys;
+        if (_readyConfirm) then {
+            _obj set ["reconSeen", _now];
+            _obj set ["reconContacts", _n];
+        };
         if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
-            ["gatherIntel: %1 recon reports %2 enemy groups (power %3) at '%4'", [_side, _n, _sum, _obj getOrDefault ["id", ""]]] call AIC_fnc_log;
+            ["gatherIntel: %1 recon reports %2 enemy groups (power %3) at '%4'%5", [_side, _n, _sum, _obj getOrDefault ["id", ""], [" (observing)", ""] select _readyConfirm]] call AIC_fnc_log;
         };
     };
 } forEach _confirmed;
@@ -311,10 +390,11 @@ private _confirmed = createHashMap;
     private _rec = _y;
     if !(_x in _seen) then {
         private _g = _rec getOrDefault ["group", grpNull];
+        private _maxAge = [_forgetAfter, 45] select ((_rec getOrDefault ["airborne", false]) isEqualTo true);
         if (
             !isNull _g
             && { ((units _g) findIf { alive _x }) > -1 }
-            && { (_now - (_rec getOrDefault ["lastSeen", -1e6])) <= _forgetAfter }
+            && { (_now - (_rec getOrDefault ["lastSeen", -1e6])) <= _maxAge }
         ) then {
             _contacts pushBack _rec;
         };
@@ -328,6 +408,7 @@ private _enemyPower = 0;
 _cmd set ["knownEnemies", _contacts];
 _cmd set ["enemyPower", _enemyPower];
 _cmd set ["threatGridTime", -1];
+_cmd set ["threatRev", (_cmd getOrDefault ["threatRev", 0]) + 1];
 
 if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
     ["gatherIntel: %1 knows %2 enemy groups (power %3, %4 fresh)", [_side, count _contacts, _enemyPower, count _seen]] call AIC_fnc_log;

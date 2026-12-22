@@ -41,8 +41,13 @@
                  LAND and the normal landing takes over (TR UNLOAD again).
         Pickup ("pickupHot", or a threat near the pickup / the squad under
         fire): the same low AWARE approach, and the landing order comes from
-        AIC_HOT_LAND_DIST m out instead of after 45 s of hovering; with
-        everybody aboard it lifts off at once (the LOAD waypoint).
+        AIC_HOT_LAND_DIST m out instead of after 45 s of hovering.
+        Everybody aboard (every pickup, hot or not): the squads go from
+        PICKUP to RIDE and the helicopter leaves at once, usually before
+        AIC_fnc_transportCycle sees it: landing order cancelled, engine on,
+        on to the waypoint after the LOAD, and its "lastPos" /
+        "lastMoveTime" start afresh (the time on the pad does not count as
+        stuck).
 
         Egress (HOT and ROPE): waypoints cleared, a MOVE AIC_EGRESS_DIST m
         away from the nearest known threat (else back the way it came); the
@@ -119,6 +124,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
         && { (_r getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" }
         && { (_r getOrDefault ["transport", grpNull]) isEqualTo _tGroup }
         && { !((_r getOrDefault ["transportPhase", ""]) in ["RALLY", ""]) }
+        && { !((_r getOrDefault ["aborting", false]) isEqualTo true) }
     };
     private _fnc_valid = {
         (_cmd getOrDefault ["enabled", false]) isEqualTo true
@@ -246,6 +252,8 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
         // landing order at this spot first)
         _cRec set ["nearDropTime", time - 125];
         _cRec set ["landOrderTime", time];
+        _landTime = time;
+        _low = false;
         [_veh, "flyInHeight", [100, false]] call AIC_fnc_do;
         _forced = false;
         ["TR UNLOAD", []] call _fnc_unloadWp;
@@ -318,10 +326,9 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
                 _cRec = _pr;
             } else {
                 {
-                    if (_x isEqualType grpNull && { !isNull _x }) then {
-                        private _rr = _groupData getOrDefault [hashValue _x, createHashMap];
-                        if ([_x, _rr] call _fnc_isRiding) exitWith { _cGroup = _x; _cRec = _rr; };
-                    };
+                    if !(_x isEqualType grpNull && { !isNull _x }) then { continue };
+                    private _rr = _groupData getOrDefault [hashValue _x, createHashMap];
+                    if ([_x, _rr] call _fnc_isRiding) exitWith { _cGroup = _x; _cRec = _rr; };
                 } forEach (_tRec getOrDefault ["riders", []]);
             };
         };
@@ -373,6 +380,43 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
             _low = false;
             _landTime = -1e6;
             _landHoldUntil = -1e6;
+            if ((_cRec getOrDefault ["transportPhase", ""]) isEqualTo "PICKUP") then {
+                // the departure step of AIC_fnc_transportCycle, which finds the
+                // ride in RIDE already and skips it (the clock before the phase:
+                // a cycle in between must not take the wait on the pad for stuck)
+                _tRec set ["lastPos", _vPos];
+                _tRec set ["lastMoveTime", time];
+                [_veh, "land", "NONE"] call AIC_fnc_do;
+                if (!isEngineOn _veh) then { [_veh, "engineOn", true] call AIC_fnc_do; };
+                private _iNext = (_tRec getOrDefault ["wpLoad", -2]) + 1;
+                if (_iNext > 0 && { _iNext < count (waypoints _tGroup) } && { (currentWaypoint _tGroup) < _iNext }) then {
+                    [_tGroup, "setCurrentWaypoint", [_tGroup, _iNext]] call AIC_fnc_do;
+                };
+                _cRec set ["transportPhase", "RIDE"];
+                _cRec set ["phaseTime", time];
+                _cRec set ["nearDropTime", -1];
+                _cRec set ["landOrderTime", -1];
+            };
+            {
+                if (_x isEqualType grpNull && { !isNull _x }) then {
+                    private _rr = _groupData getOrDefault [hashValue _x, createHashMap];
+                    private _ru = (units _x) select { alive _x };
+                    if (_ru isNotEqualTo []
+                        && { (_rr getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" }
+                        && { (_rr getOrDefault ["transport", grpNull]) isEqualTo _tGroup }
+                        && { (_rr getOrDefault ["transportPhase", ""]) isEqualTo "PICKUP" }
+                        && { (_ru findIf { (objectParent _x) isNotEqualTo _veh }) < 0 }) then {
+                        _rr set ["transportPhase", "RIDE"];
+                        _rr set ["phaseTime", time];
+                        _rr set ["nearDropTime", -1];
+                        _rr set ["landOrderTime", -1];
+                    };
+                };
+            } forEach (_tRec getOrDefault ["riders", []]);
+            private _oldPz = _tRec getOrDefault ["pickupLz", objNull];
+            if (_oldPz isEqualType objNull && { !isNull _oldPz }) then { deleteVehicle _oldPz; };
+            _tRec set ["pickupLz", objNull];
+            _veh setVariable ["AIC_loadCargo", nil, true];
             if (_mode isNotEqualTo "HOT") then { call _fnc_calm; };
             continue;
         };
@@ -405,22 +449,32 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
                         private _xr = _groupData getOrDefault [hashValue _x, createHashMap];
                         private _fin = (_xr getOrDefault ["final", createHashMap]) getOrDefault ["pos", []];
                         if (_fin isEqualType [] && { count _fin >= 2 }) then {
-                            private _l = leader _x;
+                            private _l = [_x] call AIC_fnc_groupLeader;
                             if (!isNull _l && { alive _l }) then {
                                 [_l, "doMove", (getPosATL _l) getPos [40, (getPosATL _l) getDir _fin]] call AIC_fnc_do;
                             };
                         };
                     } forEach _activeGroups;
                 };
-                // 60 s more without the switch to COMBAT (no evading on the way out)
-                waitUntil { sleep 2; !alive _veh || { (_cmd getOrDefault ["enabled", false]) isNotEqualTo true } || { (time - _egress) > 60 } || { (_tRec getOrDefault ["rideId", -2]) isNotEqualTo _rideId } };
+                // 60 s more without the switch to COMBAT (no evading on the way out);
+                // RTB clears "rideId", so keep holding while task is TRANSPORT or RTB
+                waitUntil {
+                    sleep 2;
+                    private _cid = _tRec getOrDefault ["rideId", -2];
+                    !alive _veh
+                    || { (_cmd getOrDefault ["enabled", false]) isNotEqualTo true }
+                    || { (time - _egress) > 60 }
+                    || { _cid >= 0 && { _cid isNotEqualTo _rideId } }
+                    || { !((_tRec getOrDefault ["task", ""]) in ["TRANSPORT", "RTB"]) }
+                };
             };
         };
         private _drop = ["dropPos", _vPos] call _fnc_pos;
         private _d = _vPos distance2D _drop;
 
         // a normal landing turns hot: contact near the LZ, fire on the way
-        if (_mode isEqualTo "LAND" && { _hotOn } && { time >= _nextThreat } && { !([_veh] call AIC_fnc_isLanded) }) then {
+        if (_mode isEqualTo "LAND" && { _hotOn } && { time >= _nextThreat } && { !([_veh] call AIC_fnc_isLanded) }
+            && { !((_cRec getOrDefault ["ropeFailed", false]) isEqualTo true && { isNull (_tRec getOrDefault ["lz", objNull]) }) }) then {
             _nextThreat = time + 5;
             if ([_drop, AIC_HOT_INSERT_RADIUS] call _fnc_threatNear || { [_tRec] call _fnc_underFire }) then {
                 _mode = "HOT";
@@ -503,7 +557,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
             };
             // the last stretch: the pilot holds, the watcher steers
             if (!_guide) then {
-                if (_d < AIC_ROPE_GUIDE_RANGE && { (speed _veh) < 60 }) then {
+                if (_d < AIC_ROPE_GUIDE_RANGE && { (abs (speed _veh)) < 60 }) then {
                     _guide = true;
                     _holder = driver _veh;
                     [_holder, "disableAI", "MOVE"] call AIC_fnc_do;
@@ -538,8 +592,8 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
             call _fnc_release;
             _hold = -1;
             _tries = _tries + 1;
-            if (_h isEqualTo []) exitWith { ["no rope points on this helicopter"] call _fnc_ropeOff; };
-            if (_tries > 3) exitWith { ["no rope point near by"] call _fnc_ropeOff; };
+            if (_h isEqualTo []) then { ["no rope points on this helicopter"] call _fnc_ropeOff; continue; };
+            if (_tries > 3) then { ["no rope point near by"] call _fnc_ropeOff; continue; };
             // ropePoint checks ring 0 first and may return _vPos itself (same
             // clear centre while a side door hangs over a roof); probe _vPos
             // first, then cycle the 15..80 m offset rings across subsequent ticks
@@ -567,16 +621,24 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
     };
 
     // put back what was changed on the helicopter (a ride still on, should
-    // the watcher end early, flies on CARELESS as it began; RTB sets its own)
+    // the watcher end early, flies on CARELESS as it began; RTB sets its own).
+    // RTB/IDLE clears "rideId", so restore flyInHeight/setMarch when cleared too
+    // without clobbering a newer ride whose rideId is >= 0 and different.
     call _fnc_release;
-    if (_roping && { (_tRec getOrDefault ["rideId", -2]) isEqualTo _rideId }) then {
+    private _curRideId = _tRec getOrDefault ["rideId", -2];
+    private _sameRide = _curRideId isEqualTo _rideId;
+    private _sameOrCleared = _sameRide || { _curRideId < 0 };
+    if (_roping && { _sameRide }) then {
         _tRec set ["ropeBusy", false];
     };
-    if (alive _veh && { (_tRec getOrDefault ["rideId", -2]) isEqualTo _rideId }) then {
-        if (_forced || { _height }) then { [_veh, "flyInHeight", [100, false]] call AIC_fnc_do; };
+    if (alive _veh && { _sameOrCleared }) then {
+        private _tTask = _tRec getOrDefault ["task", ""];
+        if (_forced || { _height }) then {
+            [_veh, "flyInHeight", [if (_tTask isEqualTo "SUPPORT") then { 60 } else { 100 }, false]] call AIC_fnc_do;
+        };
         if (_aware && { !isNull _tGroup }) then {
             [_tGroup, false] call AIC_fnc_setMarch;
-            if ((_tRec getOrDefault ["task", ""]) isEqualTo "TRANSPORT") then {
+            if (_tTask isEqualTo "TRANSPORT") then {
                 [_tGroup, "setBehaviour", "CARELESS"] call AIC_fnc_do;
             };
         };

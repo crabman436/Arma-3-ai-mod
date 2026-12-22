@@ -16,28 +16,34 @@
             <present>/<desired>" (plus " (+<incoming>)" when > 0), with a
             "!" and a red text colour when the garrison has a net deficit
             (present + incoming < desired).
-          - threat clusters ("thr_<i>", "thrArea_<i>"): red ellipse (size
-            from contact spread) plus an icon "THREAT <power> (<count>)"
+          - threat clusters ("thr_<i>", "thrArea_<i>", "thrAA_<i>"): red
+            ellipse (size from contact spread) plus an icon "THREAT <power>
+            (<count>)" with AA1/AA2, ARM:<n>, and ARTY tags; clusters with
+            aaLevel >= 1 also draw an AA border ellipse (1100 m / 2200 m).
           - own groups ("grp_<hash>", "line_<hash>"): NATO icon in the
             side's colour with "<groupId> <task> <strength>%" text and a thin
             line (rectangle) from leader to the task position (RECON in
             purple/ColorCIV, RTB in ColorBrown, SUPPLY in ColorGUER). The text
             adds the group's role: "QRF" (record "role"), "SBF" / "RES"
             (assault role, record "assaultRole"; ASSAULT is not marked),
-            and its morale while below 100 % ("M<percent>", record
-            "morale") or "BROKEN" (record "brokenUntil" still running).
-            Cached groups (record "cache" non-empty) get a " C" suffix,
-            other parked groups (dynamic simulation on: record "parked" or
-            dynamicSimulationEnabled) get a " Z" suffix, both at alpha 0.4.
+            plus "STG" (staged ATTACK), "OVR" (overwatch), "ABRT" (aborting),
+            "AT:<n>" (antiArmor >= 2), and its morale while below 100 %
+            ("M<percent>", record "morale") or "BROKEN" (record "brokenUntil"
+            still running). Cached groups (record "cache" non-empty) get a
+            " C" suffix, other parked groups (dynamic simulation on: record
+            "parked" or dynamicSimulationEnabled) get a " Z" suffix, both at
+            alpha 0.4.
           - transports ("drop_<hash>", "dropNext_<hash>"): a TRANSPORTED
             group draws a thick khaki line from its leader to the drop
-            point (the transport's "lz" helipad, else its "dropPos" for
-            paradrops/ground, else its TR UNLOAD waypoint, else its airlift
-            destination/jump point, else own taskPos) and a thin line from
-            the drop point to the final order's position. A TRANSPORT
-            group's text names the group(s) it carries (including airlift
-            passengers).
-        Markers are created with createMarker (global) on the server; only
+            point (the transport's "lz" helipad, else transport/own "dropPos"
+            for paradrops/ground/riders, else its TR UNLOAD waypoint, else
+            its airlift destination/jump point, else own taskPos) and a thin
+            line from the drop point to the final order's position. A
+            TRANSPORT group's text names the group(s) it carries (primary
+            plus "riders", or airlift passengers).
+        Positions/directions are quantized to 1 m / 1 deg and sizes to 0.1 m
+        for diff stability. Markers are created with createMarker (global)
+        on the server; only
         properties that changed (or on newly created markers) are updated
         with *Local setters, and the final global setMarkerColor broadcasts
         the marker state only when new or changed. Stale markers not drawn
@@ -92,7 +98,9 @@ private _fnc_marker = {
     params ["_key", "_pos", "_shape", ["_type", "mil_dot"], ["_color", "ColorBlack"], ["_text", ""], ["_size", [1, 1]], ["_dir", 0], ["_brush", "Solid"], ["_alpha", 1]];
     if !(_pos isEqualType [] && { count _pos >= 2 } && { (_pos select 0) isEqualType 0 } && { (_pos select 1) isEqualType 0 }) exitWith { "" };
 
-    private _pos2d = [_pos select 0, _pos select 1];
+    private _pos2d = [round (_pos select 0), round (_pos select 1)];
+    _dir = round _dir;
+    _size = [(round ((_size select 0) * 10)) / 10, (round ((_size select 1) * 10)) / 10];
     private _name = _markerMap getOrDefault [_key, _prefix + _key];
     private _m = _name;
     private _isNew = markerShape _m isEqualTo "";
@@ -106,6 +114,14 @@ private _fnc_marker = {
                     _existing pushBack _m;
                     _existingSet set [_m, true];
                 };
+            };
+        };
+    } else {
+        if (_m isNotEqualTo "") then {
+            _markerMap set [_key, _m];
+            if !(_m in _existingSet) then {
+                _existing pushBack _m;
+                _existingSet set [_m, true];
             };
         };
     };
@@ -216,11 +232,25 @@ if !(_garrisons isEqualType createHashMap) then { _garrisons = createHashMap; };
     if !(_tPower isEqualType 0) then { _tPower = 0; };
     private _tCount = _x getOrDefault ["count", 0];
     if !(_tCount isEqualType 0) then { _tCount = 0; };
+    private _aaLvl = _x getOrDefault ["aaLevel", 0];
+    if !(_aaLvl isEqualType 0) then { _aaLvl = 0; };
+    private _armPow = _x getOrDefault ["armorPower", 0];
+    if !(_armPow isEqualType 0) then { _armPow = 0; };
+    private _hasArty = (_x getOrDefault ["hasArty", false]) isEqualTo true;
+    private _tTags = "";
+    if (_aaLvl >= 2) then { _tTags = _tTags + " AA2"; } else { if (_aaLvl >= 1) then { _tTags = _tTags + " AA1"; }; };
+    if (_armPow > 0) then { _tTags = _tTags + format [" ARM:%1", round _armPow]; };
+    if (_hasArty) then { _tTags = _tTags + " ARTY"; };
 
     private _thrKey = str _forEachIndex;
     ["thrArea_" + _thrKey, _pos, "ELLIPSE", "", "ColorRed", "", [_spread, _spread], 0, "DiagGrid", 0.6] call _fnc_marker;
+    if (_aaLvl >= 1) then {
+        private _aaRad = [1100, 2200] select (_aaLvl >= 2);
+        private _aaCol = ["ColorOrange", "ColorRed"] select (_aaLvl >= 2);
+        ["thrAA_" + _thrKey, _pos, "ELLIPSE", "", _aaCol, "", [_aaRad, _aaRad], 0, "Border", 0.35] call _fnc_marker;
+    };
     ["thr_" + _thrKey, _pos, "ICON", "mil_warning", "ColorRed",
-        format ["THREAT %1 (%2)", round _tPower, _tCount], [0.8, 0.8]] call _fnc_marker;
+        format ["THREAT %1 (%2)%3", round _tPower, _tCount, _tTags], [0.8, 0.8]] call _fnc_marker;
 } forEach (_cmd getOrDefault ["threats", []]);
 
 // ---------------------------------------------------------------- own groups
@@ -241,12 +271,14 @@ private _typeIcons = createHashMapFromArray [
 
 {
     private _grp = _x;
-    if (isNull _grp || { isNull leader _grp } || { !alive leader _grp }) then { continue };
+    if (isNull _grp) then { continue };
+    private _ldr = [_grp] call AIC_fnc_groupLeader;
+    if (isNull _ldr || { !alive _ldr }) then { continue };
     private _hash = hashValue _grp;
     private _rec = _groupData getOrDefault [_hash, createHashMap];
     if (count _rec == 0) then { continue };
 
-    private _leaderPos = getPosATL leader _grp;
+    private _leaderPos = getPosATL _ldr;
     private _type = _rec getOrDefault ["type", "INF"];
     private _task = _rec getOrDefault ["task", "IDLE"];
     private _strength = _rec getOrDefault ["strength", 1];
@@ -261,8 +293,16 @@ private _typeIcons = createHashMapFromArray [
     private _transport = _rec getOrDefault ["transport", grpNull];
     if !(_transport isEqualType grpNull) then { _transport = grpNull; };
     if (_task == "TRANSPORT") then {
-        if (!isNull _transport) then {
-            _extra = format [" (%1)", groupId _transport];
+        private _carried = [];
+        if (!isNull _transport) then { _carried pushBackUnique _transport; };
+        private _riders = _rec getOrDefault ["riders", []];
+        if (_riders isEqualType []) then {
+            {
+                if (_x isEqualType grpNull && { !isNull _x }) then { _carried pushBackUnique _x; };
+            } forEach _riders;
+        };
+        if (_carried isNotEqualTo []) then {
+            _extra = format [" (%1)", (_carried apply { groupId _x }) joinString ", "];
         } else {
             private _liftId = _rec getOrDefault ["airlift", ""];
             if (_liftId isEqualType "" && { _liftId isNotEqualTo "" }) then {
@@ -289,6 +329,11 @@ private _typeIcons = createHashMapFromArray [
         case ((_rec getOrDefault ["assaultRole", ""]) isEqualTo "RESERVE"): { " RES" };
         default { "" };
     };
+    if (_task == "ATTACK" && { (_rec getOrDefault ["staged", false]) isEqualTo true }) then { _role = _role + " STG"; };
+    if ((_rec getOrDefault ["overwatch", false]) isEqualTo true) then { _role = _role + " OVR"; };
+    if ((_rec getOrDefault ["aborting", false]) isEqualTo true) then { _role = _role + " ABRT"; };
+    private _atVal = _rec getOrDefault ["antiArmor", 0];
+    if (_atVal isEqualType 0 && { _atVal >= 2 }) then { _role = _role + format [" AT:%1", round _atVal]; };
     private _brokenUntil = _rec getOrDefault ["brokenUntil", -1];
     private _morale = _rec getOrDefault ["morale", 1];
     if !(_morale isEqualType 0) then { _morale = 1; };
@@ -303,13 +348,17 @@ private _typeIcons = createHashMapFromArray [
         [0.7, 0.7], 0, "Solid", [1, 0.4] select _parked] call _fnc_marker;
 
     if (_task == "TRANSPORTED") then {
-        // drop point: LZ helipad of the transport, else own/transport dropPos (paradrop/ground),
+        // drop point: LZ helipad of the transport, else transport/own dropPos (paradrop/ground/riders),
         // else TR UNLOAD waypoint, else airlift destination/jump point, else transport taskPos, else own taskPos
         private _drop = [];
         private _tRec = if (!isNull _transport) then { _groupData getOrDefault [hashValue _transport, createHashMap] } else { createHashMap };
         if (_tRec isEqualType createHashMap && { count _tRec > 0 }) then {
             private _lz = _tRec getOrDefault ["lz", objNull];
             if (_lz isEqualType objNull && { !isNull _lz }) then { _drop = getPosATL _lz; };
+            if (_drop isEqualTo []) then {
+                private _tdp = _tRec getOrDefault ["dropPos", []];
+                if (_tdp isEqualType [] && { count _tdp >= 2 }) then { _drop = _tdp; };
+            };
         };
         if (_drop isEqualTo []) then {
             private _dp = _rec getOrDefault ["dropPos", []];

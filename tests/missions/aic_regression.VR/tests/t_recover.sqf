@@ -30,6 +30,9 @@ private _rec = _gd get hashValue _g;
 _c set ["threats", [createHashMapFromArray [["pos", _threat], ["power", 16], ["count", 12], ["contacts", []]]]];
 { if (_forEachIndex > 2) then { _x setDamage 1; }; } forEach (units _g);
 sleep 2;
+// (the three left are moved about by the test below: now and then the engine
+// kills a man put down like that, and the base would replace one more)
+{ _x allowDamage false; } forEach ((units _g) select { alive _x });
 // (the Killed handlers log the losses; made sure of here, as the commander's "lossLog")
 _c set ["lossLog", ((units _g) select { !alive _x }) apply { [time, "U", hashValue _g, ""] }];
 [_c] call AIC_fnc_updateGroups;

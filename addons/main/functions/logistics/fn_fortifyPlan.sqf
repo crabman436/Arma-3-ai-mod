@@ -126,7 +126,7 @@ if (_threatPos isEqualTo []) then {
     {
         private _o = _x getOrDefault ["owner", sideUnknown];
         private _p = _x getOrDefault ["pos", []];
-        if (_o isNotEqualTo _side && { _o isNotEqualTo sideUnknown } && { _p isEqualType [] } && { count _p >= 2 } && { (_p distance2D _c) < _best }) then {
+        if (_o isNotEqualTo _side && { _o isNotEqualTo sideUnknown } && { (_side getFriend _o) < AIC_HOSTILE_FRIEND } && { _p isEqualType [] } && { count _p >= 2 } && { (_p distance2D _c) < _best }) then {
             _best = _p distance2D _c; _threatPos = _p;
         };
     } forEach ((_cmd getOrDefault ["objectives", []]) select { _x isEqualType createHashMap });
@@ -157,6 +157,7 @@ private _fnc_gun = { params ["_role"]; private _l = _statics getOrDefault [_role
 
 // ---------------------------------------------------------------- perimeter spots
 private _cands = [];
+private _candPos = [];
 private _hC = getTerrainHeightASL _c;
 for "_b" from 0 to 345 step 15 do {
     {
@@ -164,15 +165,16 @@ for "_b" from 0 to 345 step 15 do {
         _p = [_p select 0, _p select 1, 0];
         if ([_p] call _fnc_spot) exitWith {
             private _score = (getTerrainHeightASL _p) - _hC + 40 * cos ([_b, _threatDir] call _fnc_angDiff);
-            _cands pushBack [_score, _b, _p];
+            _cands pushBack [_score, _b, count _candPos];
+            _candPos pushBack _p;
         };
     } forEach [0, -10, 10, -20, 20];
 };
 _cands sort false;
 private _chosen = [];
 {
-    _x params ["", "_b", "_p"];
-    if ((_chosen findIf { ([_x select 0, _b] call _fnc_angDiff) < 45 }) < 0) then { _chosen pushBack [_b, _p]; };
+    _x params ["", "_b", "_idx"];
+    if ((_chosen findIf { ([_x select 0, _b] call _fnc_angDiff) < 45 }) < 0) then { _chosen pushBack [_b, _candPos select _idx]; };
     if ((count _chosen) >= (_nNest + _nAT + _nTower)) exitWith {};
 } forEach _cands;
 
@@ -202,7 +204,8 @@ if (_nRoad > 0) then {
         private _d = _x distance2D _c;
         _d >= (_ring * 0.8) && { _d <= (_ring + 150) }
     };
-    private _rCands = [];
+    private _rKeys = [];
+    private _rData = [];
     {
         private _info = getRoadInfo _x;
         _info params ["_type", "_w", "_ped", "", "", "", "_beg", "_end", ["_bridge", false]];
@@ -215,12 +218,13 @@ if (_nRoad > 0) then {
         private _off = [_d, _b] call _fnc_angDiff;
         if (_off > 50 && { _off < 130 }) then { continue };
         if (_off >= 130) then { _d = _d + 180; };
-        _rCands pushBack [abs ((_rp distance2D _c) - (_ring + 30)), _b, _rp, _d, _w max 4];
+        _rKeys pushBack [(abs ((_rp distance2D _c) - (_ring + 30))) - 60 * cos ([_b, _threatDir] call _fnc_angDiff), _b, count _rData];
+        _rData pushBack [_b, _rp, _d, _w max 4];
     } forEach _roads;
-    _rCands sort true;
+    _rKeys sort true;
     private _blocks = [];
     {
-        _x params ["", "_b", "_rp", "_d", "_w"];
+        (_rData select (_x select 2)) params ["_b", "_rp", "_d", "_w"];
         if ((count _blocks) >= _nRoad) exitWith {};
         if ((_blocks findIf { ([_x, _b] call _fnc_angDiff) < 50 }) >= 0) then { continue };
         if ([_rp] call _fnc_onRunway) then { continue };
@@ -248,7 +252,7 @@ if (_nRoad > 0) then {
                 };
             } forEach [90, -90, 120, -120];
         };
-    } forEach _rCands;
+    } forEach _rKeys;
 };
 
 // ---------------------------------------------------------------- open ground inside

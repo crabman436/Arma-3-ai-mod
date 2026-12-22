@@ -29,10 +29,17 @@
                   system keeps it at the base (its home).
         A group given another order meanwhile (task ATTACK / REINFORCE /
         RECON / SUPPORT / PATROL, or a DEFEND of another place) is left to
-        it: the recovery is dropped. So is a dead group's. If the base or
-        rally place falls or disappears, the group is redirected to another
-        held base (if any). Men that could not be replaced upon arrival are
-        retried via record keys "refillDue" ([base id, since]) and
+        it: the recovery is dropped. So is a dead group's. If the base or rally
+        place falls or disappears, the group is redirected to another held base
+        (if any): on the ground (marching, waiting for its ride, or aboard a
+        ground vehicle or a landed helicopter) it is ordered there at once,
+        which ends the ride; in the air only the ride's final order / home
+        change, and a helicopter due to land at the fallen base, still more
+        than 600 m out, is diverted to an LZ AIC_LZ_OFFSET_HELI short of it
+        (AIC_fnc_transportRelocateLz). In WAIT, groups already
+        within min(transportMinDistance, 800 m) of the base skip transport
+        lookup and march directly (WALK). Men that could not be replaced upon
+        arrival are retried via record keys "refillDue" ([base id, since]) and
         "refillTry" every AIC_RECOVER_RETRY s for up to an hour while the
         group stays at the base. While a record holds "recover",
         AIC_fnc_garrisonCycle sends the group nowhere and
@@ -72,6 +79,44 @@ private _fnc_giveUp = {
     ["recover: %1 group %2: %3 (phase %4)", [_side, groupId _grp, _why, _rc getOrDefault ["phase", ""]]] call AIC_fnc_log;
 };
 
+// men who cannot get out here: in a flying aircraft, on its ropes or under a parachute
+private _fnc_inAir = {
+    params ["_rec", "_units"];
+    (_rec getOrDefault ["paraStarted", false]) isEqualTo true
+    || { (_rec getOrDefault ["ropeBusy", false]) isEqualTo true }
+    || { (_units findIf {
+        private _v = objectParent _x;
+        !isNull _v && { _v isKindOf "Air" } && { !([_v] call AIC_fnc_isLanded) }
+    }) >= 0 }
+};
+
+// a helicopter on its way to land at the base that fell: that base is a hot
+// LZ now, known contacts or not, so it sets down short of it (a rope
+// insertion is left to the hot LZ check of AIC_fnc_transportCycle)
+private _fnc_divertLz = {
+    params ["_grp", "_rec", "_lostPos"];
+    private _tGrp = _rec getOrDefault ["transport", grpNull];
+    private _veh = _rec getOrDefault ["transportVeh", objNull];
+    private _drop = _rec getOrDefault ["dropPos", []];
+    if (isNull _tGrp || { !(_veh isKindOf "Helicopter") } || { count _drop < 2 } || { count _lostPos < 2 }) exitWith {};
+    private _tRec = _groupData getOrDefault [hashValue _tGrp, createHashMap];
+    if (
+        (_tRec getOrDefault ["transport", grpNull]) isNotEqualTo _grp
+        || { (_rec getOrDefault ["transportPhase", ""]) isNotEqualTo "RIDE" }
+        || { (_rec getOrDefault ["insert", "LAND"]) isEqualTo "ROPE" }
+        || { (_rec getOrDefault ["paraStarted", false]) isEqualTo true }
+        || { (_rec getOrDefault ["aborting", false]) isEqualTo true }
+        || { (_drop distance2D _lostPos) >= AIC_LZ_OFFSET_HELI }
+        || { (_veh distance2D _drop) <= 600 }
+    ) exitWith {};
+    private _rides = (values _groupData) select { _x isEqualType createHashMap && { (_x getOrDefault ["task", ""]) isEqualTo "TRANSPORT" } };
+    private _helis = (_rides apply { _x getOrDefault ["transportVeh", objNull] }) select { _x isKindOf "Helicopter" };
+    private _short = _lostPos getPos [AIC_LZ_OFFSET_HELI, _lostPos getDir _veh];
+    if ([_cmd, _rec, _tRec, _tGrp, _veh, "drop", _helis, _rides, _groupData, _short, "hotLzMoved"] call AIC_fnc_transportRelocateLz) then {
+        ["recover: the base %1 group %2 is flown to fell, %3 lands short of it at %4", [_side, groupId _grp, groupId _tGrp, (_rec get "dropPos") apply { round _x }]] call AIC_fnc_log;
+    };
+};
+
 // the setting off: whoever was being recovered is let go
 if (!_on) exitWith {
     {
@@ -91,7 +136,7 @@ if (!_on) exitWith {
     private _grp = _rec getOrDefault ["group", grpNull];
     private _alive = if (isNull _grp) then { [] } else { (units _grp) select { alive _x } };
     if (isNull _grp || { _alive isEqualTo [] }) then { _rec deleteAt "recover"; continue };
-    private _leader = leader _grp;
+    private _leader = [_grp] call AIC_fnc_groupLeader;
     if (isNull _leader || { !alive _leader }) then { _leader = _alive select 0; };
     private _task = _rec getOrDefault ["task", "IDLE"];
     private _phase = _rc getOrDefault ["phase", ""];
@@ -205,6 +250,21 @@ if (!_on) exitWith {
         case "WAIT": {
             if ((time - (_rc getOrDefault ["time", time])) < AIC_RECOVER_WAIT || { !_calm }) then { continue };
             if (!_hasBase) then { [_grp, _rec, "no base to go home to, left to the garrison system"] call _fnc_giveUp; _changes = _changes + 1; continue };
+            private _useTransport = ([_cmd, "useTransport"] call AIC_fnc_getSetting) isEqualTo true;
+            private _minRide = ([_cmd, "transportMinDistance"] call AIC_fnc_getSetting) min 800;
+            if (!_useTransport || { (_leader distance2D _basePos) <= _minRide }) then {
+                _rec set ["home", _baseId];
+                _rec set ["homeTime", time];
+                [_cmd, _grp, "DEFEND", _basePos, _baseId, true] call AIC_fnc_issueOrder;
+                _rc set ["phase", "WALK"];
+                _rc set ["time", time];
+                _changes = _changes + 1;
+                ["recover: %1 group %2 is %3 m from '%4', marches directly%5", [
+                    _side, groupId _grp, round (_leader distance2D _basePos), _baseId,
+                    [" (transport disabled)", ""] select _useTransport
+                ]] call AIC_fnc_log;
+                continue;
+            };
             if ((time - (_rc getOrDefault ["tryTime", -1e6])) < AIC_RECOVER_RETRY) then { continue };
             _rc set ["tryTime", time];
             private _tGrp = [_cmd, _grp, _basePos] call AIC_fnc_findTransport;
@@ -256,10 +316,24 @@ if (!_on) exitWith {
                     _changes = _changes + 1;
                     continue;
                 };
+                // do not abort a ride mid-flight when the base falls: redirect final/home so the
+                // squad marches to the new base after landing. Any other ride would still go to
+                // the lost base (it is steered by "dropPos", not by "final"): it ends below
+                if (_task isEqualTo "TRANSPORTED" && { [_rec, _alive] call _fnc_inAir }) then {
+                    if (_baseChanged) then {
+                        _rec set ["home", _baseId];
+                        _rec set ["final", createHashMapFromArray [["task", "DEFEND"], ["pos", +_basePos], ["objective", _baseId]]];
+                        _rec set ["taskPos", +_basePos];
+                        _rec set ["objective", _baseId];
+                        [_grp, _rec, ([_cmd, _oldBase] call AIC_fnc_getObjective) getOrDefault ["pos", []]] call _fnc_divertLz;
+                    };
+                    continue;
+                };
                 private _walkAgain = _baseChanged
                     || { _task isEqualTo "IDLE" }
                     || { _phase isEqualTo "RIDE" && { _task isNotEqualTo "TRANSPORTED" } && { _since > 60 } };
-                if (_walkAgain && { (time - (_rc getOrDefault ["tryTime", -1e6])) > 60 }) then {
+                // (a changed base at once: the change is seen in this one cycle only)
+                if (_walkAgain && { _baseChanged || { (time - (_rc getOrDefault ["tryTime", -1e6])) > 60 } }) then {
                     _rc set ["tryTime", time];
                     _rec set ["home", _baseId];
                     [_cmd, _grp, "DEFEND", _basePos, _baseId, true] call AIC_fnc_issueOrder;
@@ -289,7 +363,7 @@ if (!_on) exitWith {
     private _bPos = _b getOrDefault ["pos", []];
     private _r = _b getOrDefault ["radius", 300];
     if !(_r isEqualType 0) then { _r = 300 };
-    private _ldr = leader _grp;
+    private _ldr = [_grp] call AIC_fnc_groupLeader;
     if (isNull _ldr || { !alive _ldr }) then { _ldr = _alive select 0; };
     if (count _b == 0 || { (_b getOrDefault ["owner", sideUnknown]) isNotEqualTo _side } || { !(_bPos isEqualType []) } || { count _bPos < 2 } || { ((getPosATL _ldr) distance2D _bPos) > (_r * 1.5) }) then { _rec deleteAt "refillDue"; continue };
     private _added = [_cmd, _grp, _due select 0] call AIC_fnc_refillGroup;

@@ -4,12 +4,12 @@
 Checks:
   1. Balanced brackets (), [], {} and quotes "" / '' (SQF escaping) across all
      SQF files and addon config/header files.
-  2. addons/main/CfgFunctions.hpp matches addons/main/functions/**/fn_*.sqf 1:1.
+  2. addons/main/CfgFunctions.hpp matches addons/main/functions/**/fn_*.sqf 1:1 (no cross-category duplicates; category `file` path matches folder).
   3. No `_this select` outside addons/main/functions/hc/fn_cmdTable.sqf.
   4. No unprivated local variable assignments (scope-aware `_var = ...` check).
   5. No `execVM` or `0 = ` prefixes.
   6. Standard function header comment on every addons/main/functions/**/fn_*.sqf.
-  7. Every static/branch command passed to `AIC_fnc_do` exists in `fn_cmdTable.sqf`.
+  7. Every static/branch command passed to `AIC_fnc_do` exists in `fn_cmdTable.sqf` (and direct binary commands supply arg 3).
   8. Every `tests/missions/*/initServer.sqf` (comments stripped) matches `tests/t_*.sqf` 1:1.
   9. Every `AIC_fnc_<name>` referenced in `addons/` and `tests/` exists in `CfgFunctions.hpp`.
  10. Every string-literal setting key passed to `AIC_fnc_getSetting` exists in `fn_defaultSettings.sqf`.
@@ -23,6 +23,11 @@ Checks:
  18. `bash -n tests/run-arma-tests.sh` syntax check.
  19. No nonexistent `getAmmoOnPylon` command typo in SQF code (use `ammoOnPylon`).
  20. Flag literal `findEmptyPosition` radii > 50 m (error in `addons/`, warning in `tests/`).
+ 21. No `_forEachIndex` used outside any `forEach` block (e.g. inside `apply` / `select` / `findIf` / `count`).
+ 22. No terminal `exitWith` inside a `then` / `else` block.
+ 23. No direct write/grow mutation of a detached default container from `getOrDefault [k, [] | createHashMap]`.
+ 24. HEMTT `L-S04` (`dayTime` casing) and `L-S07` (prefer `parseNumber` over `[0, 1] select` / `[1, 0] select`).
+ 25. No 2-element `[pos, radius]` blacklist literal in `BIS_fnc_findSafePos`.
 """
 
 from __future__ import annotations
@@ -343,7 +348,7 @@ def check_cfg_functions(repo: pathlib.Path) -> tuple[list[str], set[str]]:
     errors: list[str] = []
     cfg_path = repo / "addons" / "main" / "CfgFunctions.hpp"
     text = cfg_path.read_text(encoding="utf-8", errors="replace")
-    _, nc, lex_errs = lex_sqf(text, str(cfg_path.relative_to(repo)))
+    co, nc, lex_errs = lex_sqf(text, str(cfg_path.relative_to(repo)))
     errors.extend(lex_errs)
 
     # Parse class hierarchy by brace depth:
@@ -352,28 +357,80 @@ def check_cfg_functions(repo: pathlib.Path) -> tuple[list[str], set[str]]:
     # depth 2: <category>
     # depth 3: <function>
     registered: dict[str, set[str]] = {}
+    registered_low: dict[str, dict[str, str]] = {}
+    fn_owner: dict[str, tuple[str, str]] = {}
     depth = 0
     cur_cat: str | None = None
-    tokens = re.finditer(r"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\b|[{}]", nc)
+    cat_open_pos: dict[str, int] = {}
+    pending_cat: str | None = None
+    tokens = re.finditer(r"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\b|[;{}]", co)
     for tok in tokens:
         s = tok.group(0)
         if s == "{":
+            if depth == 2 and pending_cat is not None:
+                cat_open_pos[pending_cat] = tok.start()
+                pending_cat = None
             depth += 1
+        elif s == ";":
+            pending_cat = None
         elif s == "}":
             depth -= 1
             if depth <= 2:
                 cur_cat = None
+                pending_cat = None
         else:
             name = tok.group(1)
             if depth == 2:
                 cur_cat = name
+                pending_cat = name
                 if cur_cat in registered:
                     errors.append(f"CfgFunctions.hpp: duplicate category '{cur_cat}'")
                 registered.setdefault(cur_cat, set())
+                registered_low.setdefault(cur_cat, {})
             elif depth == 3 and cur_cat is not None:
-                if name in registered[cur_cat]:
-                    errors.append(f"CfgFunctions.hpp: duplicate function '{cur_cat}/{name}'")
+                low = name.lower()
+                if low in registered_low[cur_cat]:
+                    errors.append(
+                        f"CfgFunctions.hpp: duplicate function '{cur_cat}/{name}' "
+                        f"(conflicts with '{registered_low[cur_cat][low]}')"
+                    )
+                elif low in fn_owner:
+                    prev_cat, prev_name = fn_owner[low]
+                    errors.append(
+                        f"CfgFunctions.hpp: cross-category duplicate function '{name}' "
+                        f"in '{cur_cat}' (conflicts with '{prev_cat}/{prev_name}')"
+                    )
+                else:
+                    fn_owner[low] = (cur_cat, name)
+                registered_low[cur_cat][low] = name
                 registered[cur_cat].add(name)
+
+    for cat, open_pos in sorted(cat_open_pos.items()):
+        close_pos = find_matching_close(co, open_pos, "{", "}")
+        if close_pos is None:
+            continue
+        # Strip nested { ... } sub-blocks (function classes) so only category-level `file = ...;` matches
+        top_chars: list[str] = []
+        bd = 0
+        for idx in range(open_pos + 1, close_pos):
+            c_ch = co[idx]
+            if c_ch == "{":
+                bd += 1
+            elif c_ch == "}":
+                bd -= 1
+            elif bd == 0:
+                top_chars.append(nc[idx])
+        body = "".join(top_chars)
+        fm = re.search(r'\bfile\s*=\s*"([^"]+)"\s*;', body)
+        expected = f"\\z\\aic\\addons\\main\\functions\\{cat}"
+        if not fm:
+            errors.append(f"CfgFunctions.hpp: category '{cat}' missing `file` path")
+        else:
+            norm = fm.group(1).replace("/", "\\").rstrip("\\")
+            if norm != expected:
+                errors.append(
+                    f"CfgFunctions.hpp: category '{cat}' file path `{fm.group(1)}` does not match `{expected}`"
+                )
 
     fn_root = repo / "addons" / "main" / "functions"
     disk: dict[str, set[str]] = {}
@@ -872,7 +929,7 @@ def _parse_module_cfg_attrs(
     class_stack: list[str | None] = []
     pending_class: str | None = None
     attr_block_start: dict[str, int] = {}
-    for tok in re.finditer(r"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\b|[;{}]", veh_nc):
+    for tok in re.finditer(r"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\b|[;{}]", veh_co):
         s = tok.group(0)
         if s == "{":
             if (
@@ -899,10 +956,11 @@ def _parse_module_cfg_attrs(
         end_brace = find_matching_close(veh_co, start_brace, "{", "}")
         if end_brace is None:
             continue
-        body = veh_nc[start_brace + 1 : end_brace]
-        dm = re.search(r"\bdefaultValue\s*=\s*([^;]+);", body)
+        body_co = veh_co[start_brace + 1 : end_brace]
+        dm = re.search(r"\bdefaultValue\s*=\s*([^;]+);", body_co)
         if dm:
-            cfg_attrs[attr_name] = dm.group(1).strip()
+            raw_val = veh_nc[start_brace + 1 + dm.start(1) : start_brace + 1 + dm.end(1)]
+            cfg_attrs[attr_name] = raw_val.strip()
         else:
             errors.append(f"CfgVehicles.hpp: {module_class} attribute `{attr_name}` missing defaultValue")
 
@@ -1154,7 +1212,9 @@ def check_aic_ns_and_versions(repo: pathlib.Path) -> list[str]:
 def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
     """Forbid bare `time` (direct or via local var) combined with diag_tickTime-stamped keys in jev/ files."""
     errors: list[str] = []
-    tick_keys_re = re.compile(r'["\'](?:probeTime|failLogTime|_time|askTimes|lastAdviceAsked)["\']')
+    tick_keys_re = re.compile(
+        r'["\'](?:probeTime|failLogTime|_time|_asked|adviceTime|lastEnemyPow|askTimes|lastAdviceAsked)["\']'
+    )
     pending_time_re = re.compile(r'["\']time["\']')
     pending_ctx_re = re.compile(r"\b(?:_pending|pending|_req)\b")
     bare_time_re = re.compile(r"(?<![A-Za-z0-9_])time(?![A-Za-z0-9_])")
@@ -1165,13 +1225,17 @@ def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
         r"^[+-]?(?:[0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?|[A-Za-z_][A-Za-z0-9_]*)$", re.IGNORECASE
     )
     ident_re = re.compile(r"(?<![A-Za-z0-9_])(_[A-Za-z0-9_]+)(?![A-Za-z0-9_])")
+    pending_vars: set[str] = set()
 
     def _has_tick_key(s_nc: str) -> str | None:
         m = tick_keys_re.search(s_nc)
         if m:
             return m.group(0)
-        if pending_time_re.search(s_nc) and pending_ctx_re.search(s_nc):
-            return '"time" (pending)'
+        if pending_time_re.search(s_nc):
+            if pending_ctx_re.search(s_nc):
+                return '"time" (pending)'
+            if pending_vars and any(im.group(1).lower() in pending_vars for im in ident_re.finditer(s_nc)):
+                return '"time" (pending)'
         return None
 
     def _unwrap_paren_span(s: str, start: int, end: int) -> tuple[int, int]:
@@ -1231,22 +1295,40 @@ def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
 
     time_vars: set[str] = set()
     tick_vars: set[str] = set()
-    # Stack of (private_shadows, conditionally_cleared_bits) per `{ ... }` block
-    scope_frames: list[tuple[dict[str, tuple[bool, bool]], dict[str, tuple[bool, bool]]]] = [({}, {})]
+    tick_array_pred_re = re.compile(
+        r"(?<![A-Za-z0-9_])(_[A-Za-z0-9_]+)\s+(?:select|findIf|count|apply)\s*$", re.IGNORECASE
+    )
+    # Stack of (private_shadows, conditionally_cleared_bits, pending_shadows, pending_cond_cleared) per `{ ... }` block
+    scope_frames: list[
+        tuple[
+            dict[str, tuple[bool, bool]],
+            dict[str, tuple[bool, bool]],
+            dict[str, bool],
+            set[str],
+        ]
+    ] = [({}, {}, {}, set())]
 
-    def _set_var_state(var_low: str, is_private: bool, is_time: bool, is_tick: bool) -> None:
-        shadowed, cond_cleared = scope_frames[-1]
+    def _set_var_state(
+        var_low: str, is_private: bool, is_time: bool, is_tick: bool, is_pending: bool = False
+    ) -> None:
+        shadowed, cond_cleared, p_shadowed, p_cond_cleared = scope_frames[-1]
         was_time = var_low in time_vars
         was_tick = var_low in tick_vars
+        was_pend = var_low in pending_vars
         if is_private:
             if var_low not in shadowed:
                 shadowed[var_low] = (was_time, was_tick)
-        elif len(scope_frames) > 1 and var_low not in shadowed:
-            cleared_t = was_time and not is_time
-            cleared_k = was_tick and not is_tick
-            if cleared_t or cleared_k:
-                prev_t, prev_k = cond_cleared.get(var_low, (False, False))
-                cond_cleared[var_low] = (prev_t or cleared_t, prev_k or cleared_k)
+            if var_low not in p_shadowed:
+                p_shadowed[var_low] = was_pend
+        elif len(scope_frames) > 1:
+            if var_low not in shadowed:
+                cleared_t = was_time and not is_time
+                cleared_k = was_tick and not is_tick
+                if cleared_t or cleared_k:
+                    prev_t, prev_k = cond_cleared.get(var_low, (False, False))
+                    cond_cleared[var_low] = (prev_t or cleared_t, prev_k or cleared_k)
+            if var_low not in p_shadowed and was_pend and not is_pending:
+                p_cond_cleared.add(var_low)
         if is_time:
             time_vars.add(var_low)
         else:
@@ -1255,6 +1337,10 @@ def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
             tick_vars.add(var_low)
         else:
             tick_vars.discard(var_low)
+        if is_pending:
+            pending_vars.add(var_low)
+        else:
+            pending_vars.discard(var_low)
 
     # Check per statement separated by top-level ';', '{', '}'
     stmt_start = 0
@@ -1306,6 +1392,9 @@ def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
             rhs_co = stmt_co[rhs_s:rhs_e]
             rhs_nc = stmt_nc[rhs_s:rhs_e]
 
+            rhs_is_pending = bool(
+                re.search(r"\b(?:_pending|pending)\s+(?:get|getOrDefault)\b", rhs_co, re.IGNORECASE)
+            )
             rhs_is_time = False
             rhs_is_tick = False
             if not cmp_bool_re.search(rhs_co):
@@ -1344,12 +1433,15 @@ def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
                             rhs_is_time = True
                         elif tick_hits == 1 and time_hits == 0:
                             rhs_is_tick = True
-            _set_var_state(var_low, is_priv, rhs_is_time, rhs_is_tick)
+            _set_var_state(var_low, is_priv, rhs_is_time, rhs_is_tick, rhs_is_pending)
 
         if ch == "{":
-            scope_frames.append(({}, {}))
+            scope_frames.append(({}, {}, {}, set()))
+            pm = tick_array_pred_re.search(stmt_co)
+            if pm and pm.group(1).lower() in tick_vars:
+                _set_var_state("_x", True, False, True, False)
         elif ch == "}" and len(scope_frames) > 1:
-            shadowed, cond_cleared = scope_frames.pop()
+            shadowed, cond_cleared, p_shadowed, p_cond_cleared = scope_frames.pop()
             for var_low, (rest_t, rest_k) in cond_cleared.items():
                 if rest_t:
                     time_vars.add(var_low)
@@ -1364,6 +1456,13 @@ def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
                     tick_vars.add(var_low)
                 else:
                     tick_vars.discard(var_low)
+            for var_low in p_cond_cleared:
+                pending_vars.add(var_low)
+            for var_low, was_pend in p_shadowed.items():
+                if was_pend:
+                    pending_vars.add(var_low)
+                else:
+                    pending_vars.discard(var_low)
 
         stmt_start = i + 1
     return errors
@@ -1372,21 +1471,27 @@ def check_jev_clock_hygiene(rel: str, code_only: str, nc: str) -> list[str]:
 def parse_cfg_remote_exec(repo: pathlib.Path) -> tuple[set[str], list[str]]:
     path = repo / "addons" / "main" / "config.cpp"
     text = path.read_text(encoding="utf-8", errors="replace")
-    _, nc, errs = lex_sqf(text, str(path.relative_to(repo)))
-    targets: set[str] = set()
+    co, _, errs = lex_sqf(text, str(path.relative_to(repo)))
+    re_funcs_low: dict[str, str] = {}
     class_stack: list[str | None] = []
     pending_class: str | None = None
-    for tok in re.finditer(r"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\b|[;{}]", nc):
+    for tok in re.finditer(r"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\b|[;{}]", co):
         s = tok.group(0)
         if s == "{":
-            if len(class_stack) == 2 and class_stack[0] == "CfgRemoteExec" and class_stack[1] in ("Functions", "Commands"):
-                if pending_class is not None:
-                    if class_stack[1] == "Commands":
+            if len(class_stack) == 2 and class_stack[0] == "CfgRemoteExec" and pending_class is not None:
+                low = pending_class.lower()
+                if class_stack[1] == "Functions":
+                    if low in re_funcs_low:
                         errs.append(
-                            f"addons/main/config.cpp: CfgRemoteExec >> Commands opens `{pending_class}` to every client (AIC sends commands from the server only; no entry needed)"
+                            f"addons/main/config.cpp: duplicate CfgRemoteExec >> Functions entry "
+                            f"`{pending_class}` (conflicts with `{re_funcs_low[low]}`)"
                         )
                     else:
-                        targets.add(pending_class)
+                        re_funcs_low[low] = pending_class
+                elif class_stack[1] == "Commands":
+                    errs.append(
+                        f"addons/main/config.cpp: CfgRemoteExec >> Commands opens `{pending_class}` to every client (AIC sends commands from the server only; no entry needed)"
+                    )
             class_stack.append(pending_class)
             pending_class = None
         elif s == ";":
@@ -1397,9 +1502,26 @@ def parse_cfg_remote_exec(repo: pathlib.Path) -> tuple[set[str], list[str]]:
             pending_class = None
         else:
             pending_class = tok.group(1)
+    for fn in sorted(re_funcs_low.values()):
+        if "_fnc_" not in fn.lower():
+            errs.append(f"addons/main/config.cpp: CfgRemoteExec >> Functions entry `{fn}` does not look like a function (`_fnc_`)")
+    targets = set(re_funcs_low.values())
     if not targets:
         errs.append("addons/main/config.cpp: failed to parse any CfgRemoteExec entries")
     return targets, errs
+
+
+def _collect_brace_spans(code_only: str) -> list[tuple[int, int]]:
+    """Return all matched (open_idx, close_idx) brace spans in code_only."""
+    stack: list[int] = []
+    spans: list[tuple[int, int]] = []
+    for i, ch in enumerate(code_only):
+        if ch == "{":
+            stack.append(i)
+        elif ch == "}":
+            if stack:
+                spans.append((stack.pop(), i))
+    return spans
 
 
 def check_sqf_files(
@@ -1476,6 +1598,8 @@ def check_sqf_files(
             for cmd in extract_do_commands(arg1):
                 if cmd not in cmd_table:
                     errors.append(f"{rel}:{ln}: AIC_fnc_do command `{cmd}` is not in fn_cmdTable.sqf")
+                elif len(elems) == 2 and cmd not in unary_cmds:
+                    errors.append(f"{rel}:{ln}: AIC_fnc_do binary command `{cmd}` is missing its argument")
             if parse_sqf_string_literal(arg1) == "batch" and len(elems) >= 3:
                 ops_expr = _unwrap_outer_parens(elems[2])
                 if ops_expr.startswith("[") and ops_expr.endswith("]") and _pair_closes_at_end(ops_expr):
@@ -1588,6 +1712,157 @@ def check_sqf_files(
                     else:
                         warnings.append(msg)
 
+        brace_spans = _collect_brace_spans(code_only)
+
+        # 21) _forEachIndex used outside any forEach block
+        for m in re.finditer(r"\b_forEachIndex\b", code_only, re.IGNORECASE):
+            pos = m.start()
+            ln = code_only.count("\n", 0, pos) + 1
+            enc = [(s, e) for (s, e) in brace_spans if s < pos < e]
+            enc.sort(key=lambda sp: sp[1] - sp[0])
+            ok = False
+            for s, e in enc:
+                after = code_only[e + 1 :].lstrip()
+                before = code_only[:s].rstrip()
+                if re.match(r"^(?:forEach|forEachReversed)\b", after, re.IGNORECASE):
+                    ok = True
+                    break
+                if re.match(r"^count\b", after, re.IGNORECASE):
+                    errors.append(
+                        f"{rel}:{ln}: `_forEachIndex` used inside `count` block (only defined in `forEach`)"
+                    )
+                    ok = True
+                    break
+                bm = re.search(r"\b(apply|select|findIf)$", before, re.IGNORECASE)
+                if bm:
+                    errors.append(
+                        f"{rel}:{ln}: `_forEachIndex` used inside `{bm.group(1)}` block (only defined in `forEach`)"
+                    )
+                    ok = True
+                    break
+                is_eh = False
+                if before.endswith(","):
+                    ob = _find_enclosing_open_bracket(code_only, s)
+                    if ob is not None and re.search(
+                        r"\b(?:addEventHandler|addMissionEventHandler|addMPEventHandler)$",
+                        code_only[:ob].rstrip(),
+                        re.IGNORECASE,
+                    ):
+                        is_eh = True
+                if before.endswith("=") or re.search(r"\bspawn$", before, re.IGNORECASE) or is_eh:
+                    break
+            if not ok:
+                errors.append(f"{rel}:{ln}: `_forEachIndex` used outside any `forEach` block")
+
+        # 22) Terminal exitWith inside a then/else block
+        for m in re.finditer(r"\bexitWith\s*\{", code_only, re.IGNORECASE):
+            ew_close = find_matching_close(code_only, m.end() - 1, "{", "}")
+            if ew_close is None:
+                continue
+            pos = m.start()
+            enc = [(s, e) for (s, e) in brace_spans if s < pos < e]
+            if not enc:
+                continue
+            s0, e0 = min(enc, key=lambda sp: sp[1] - sp[0])
+            if re.search(r"\b(?:then|else)$", code_only[:s0].rstrip(), re.IGNORECASE):
+                if code_only[ew_close + 1 : e0].strip() in ("", ";"):
+                    ln = code_only.count("\n", 0, pos) + 1
+                    errors.append(
+                        f"{rel}:{ln}: terminal `exitWith` inside `then`/`else` block does not exit outer scope (use `then` or restructure)"
+                    )
+
+        # 23) Direct write/grow mutation of a detached default container from getOrDefault
+        for m in re.finditer(r"\bgetOrDefault\s*\[", code_only, re.IGNORECASE):
+            cl = find_matching_close(code_only, m.end() - 1, "[", "]")
+            if cl is None:
+                continue
+            elems = split_top_level_sqf(code_only[m.end() : cl], ",")
+            if len(elems) < 2:
+                continue
+            if len(elems) >= 3 and _unwrap_outer_parens(elems[2]).strip().lower() == "true":
+                continue
+            if re.sub(r"\s+", "", _unwrap_outer_parens(elems[1])).lower() not in ("[]", "createhashmap"):
+                continue
+            # Locate start of the receiver expression immediately preceding getOrDefault
+            k = m.start() - 1
+            while k >= 0 and code_only[k].isspace():
+                k -= 1
+            recv_start = m.start()
+            if k >= 0 and code_only[k] in ")]":
+                close_ch = code_only[k]
+                open_ch = "(" if close_ch == ")" else "["
+                depth = 0
+                for idx in range(k, -1, -1):
+                    if code_only[idx] == close_ch:
+                        depth += 1
+                    elif code_only[idx] == open_ch:
+                        depth -= 1
+                        if depth == 0:
+                            recv_start = idx
+                            break
+            else:
+                while k >= 0 and (code_only[k].isalnum() or code_only[k] == "_"):
+                    k -= 1
+                recv_start = k + 1
+            j = cl + 1
+            while j < len(code_only):
+                while j < len(code_only) and code_only[j].isspace():
+                    j += 1
+                if j >= len(code_only) or code_only[j] != ")":
+                    break
+                depth = 0
+                open_p = None
+                for idx in range(j, -1, -1):
+                    if code_only[idx] == ")":
+                        depth += 1
+                    elif code_only[idx] == "(":
+                        depth -= 1
+                        if depth == 0:
+                            open_p = idx
+                            break
+                if open_p is None or open_p >= recv_start or code_only[open_p + 1 : recv_start].strip() != "":
+                    break
+                recv_start = open_p
+                j += 1
+            if re.match(r"\b(?:set|pushBack|pushBackUnique|append|resize|merge|insert)\b", code_only[j:], re.IGNORECASE):
+                ln = code_only.count("\n", 0, m.start()) + 1
+                errors.append(
+                    f"{rel}:{ln}: mutating detached default container from `getOrDefault` without writeback"
+                )
+
+        # 24) HEMTT L-S04 (dayTime casing) and L-S07 (prefer parseNumber)
+        for m in re.finditer(r"\bdaytime\b", code_only, re.IGNORECASE):
+            if m.group(0) != "dayTime":
+                ln = code_only.count("\n", 0, m.start()) + 1
+                errors.append(f"{rel}:{ln}: non-canonical casing `{m.group(0)}` (use `dayTime`, HEMTT L-S04)")
+        for m in re.finditer(r"\[\s*(?:0\s*,\s*1|1\s*,\s*0)\s*\]\s*select\b", code_only, re.IGNORECASE):
+            ln = code_only.count("\n", 0, m.start()) + 1
+            errors.append(f"{rel}:{ln}: prefer `parseNumber` over `{m.group(0)}` (HEMTT L-S07)")
+
+        # 25) BIS_fnc_findSafePos 2-element [pos, radius] blacklist literal
+        for m in re.finditer(r"\]\s*call\s+BIS_fnc_findSafePos\b", code_only, re.IGNORECASE):
+            open_idx = find_matching_open(code_only, m.start(), "[", "]")
+            if open_idx is None:
+                continue
+            elems = split_top_level_sqf(nc[open_idx + 1 : m.start()], ",")
+            if len(elems) < 8:
+                continue
+            bl = _unwrap_outer_parens(elems[7])
+            if bl.startswith("[") and bl.endswith("]") and _pair_closes_at_end(bl):
+                for entry in split_top_level_sqf(bl[1:-1], ","):
+                    es = _unwrap_outer_parens(entry)
+                    if es.startswith("[") and es.endswith("]") and _pair_closes_at_end(es):
+                        parts = split_top_level_sqf(es[1:-1], ",")
+                        if len(parts) == 2 and re.fullmatch(
+                            r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?",
+                            _unwrap_outer_parens(parts[1]),
+                        ):
+                            ln = nc.count("\n", 0, m.start()) + 1
+                            errors.append(
+                                f"{rel}:{ln}: BIS_fnc_findSafePos blacklist entry uses 2-element [pos, radius] form "
+                                "(use 5-element inArea array [pos, a, b, angle, isRect] or [topLeft, bottomRight])"
+                            )
+
     for unused in sorted(remote_exec_targets - used_remote_exec_targets):
         errors.append(f"addons/main/config.cpp: CfgRemoteExec entry `{unused}` is never called in addons/")
 
@@ -1672,7 +1947,7 @@ def main() -> int:
     print(
         f"OK: {sqf_count} SQF files, CfgFunctions 1:1 ({len(registered_fns)} functions), "
         f"{len(cmd_table)} cmdTable commands ({len(unary_cmds)} unary), {len(settings_keys)} settings, "
-        f"{len(remote_exec_targets)} CfgRemoteExec entries, module/macro/CONTRACT/version/clock checks, "
+        f"{len(remote_exec_targets)} CfgRemoteExec entries, module/macro/CONTRACT/version/clock/scope/style/blacklist checks, "
         f"mission wiring, and bash -n passed."
     )
     return 0

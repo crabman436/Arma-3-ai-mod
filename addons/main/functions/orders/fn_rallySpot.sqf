@@ -37,8 +37,8 @@ params [
 ];
 
 if (count _cmd == 0 || {isNull _group}) exitWith {[]};
-private _leader = leader _group;
-if (isNull _leader || {!alive _leader}) exitWith {[]};
+private _leader = [_group] call AIC_fnc_groupLeader;
+if (isNull _leader) exitWith {[]};
 private _lPos = getPosATL _leader;
 _lPos = [_lPos select 0, _lPos select 1, 0];
 private _rec = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _group, createHashMap];
@@ -82,8 +82,11 @@ private _spot = [];
     _ideal = [_ideal select 0, _ideal select 1, 0];
     private _p = [_ideal, 300, "forest + 2*trees + hills - 3*houses - 10*sea"] call AIC_fnc_bestPlace;
     if (_p isEqualTo [] && {!surfaceIsWater _ideal}) then {_p = _ideal};
-    if (_p isNotEqualTo [] && {([_cmd, _p, AIC_RALLY_SPOT_CLEAR] call AIC_fnc_nearestThreat) isEqualTo []}) exitWith {_spot = _p};
-} forEach [0, 45, -45];
+    private _mid = [((_lPos select 0) + (_p param [0, 0])) * 0.5, ((_lPos select 1) + (_p param [1, 0])) * 0.5, 0];
+    if (_p isNotEqualTo []
+        && {([_cmd, _p, AIC_RALLY_SPOT_CLEAR] call AIC_fnc_nearestThreat) isEqualTo []}
+        && {([_cmd, _mid, 400] call AIC_fnc_nearestThreat) isEqualTo []}) exitWith {_spot = _p};
+} forEach [0, 45, -45, 90, -90];
 if (_spot isEqualTo []) then {
     // nothing clear: the ideal point, or the nearest dry point short of it
     {

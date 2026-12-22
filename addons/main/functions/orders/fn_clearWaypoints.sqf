@@ -45,12 +45,17 @@ for "_i" from ((count waypoints _group) - 1) to 0 step -1 do {
 // Bring garrisoned / stopped units back into formation, with their
 // pathfinding (AIC_fnc_garrisonPath)
 [_group, true] call AIC_fnc_garrisonPath;
-private _leader = leader _group;
-private _hasLeader = !isNull _leader && {alive _leader};
+private _leader = [_group] call AIC_fnc_groupLeader;
+private _hasLeader = !isNull _leader;
 private _units = units _group;
 // the vehicles with posts (AIC_fnc_garrisonVehicles): the crewed ones and
 // the dismounted men's, noted before the men's variables are cleared
 private _posted = [];
+{
+    if (_x isEqualType objNull && { !isNull _x } && { (_x getVariable ["AIC_vehPost", []]) isNotEqualTo [] }) then {
+        _posted pushBackUnique _x;
+    };
+} forEach (_group getVariable ["AIC_postedVehicles", []]);
 private _unassignGunners = [];
 private _getOutGunners = [];
 private _remountByVeh = createHashMap;
@@ -58,9 +63,15 @@ private _followResetUnits = [];
 private _resetOnlyUnits = [];
 {
     private _v = objectParent _x;
+    private _av = assignedVehicle _x;
     private _dm = _x getVariable ["AIC_dismounted", objNull];
-    private _pv = if (isNull _v) then {_dm} else {_v};
+    private _pv = switch (true) do {
+        case (!isNull _v): { _v };
+        case (!isNull _av): { _av };
+        default { _dm };
+    };
     if (!isNull _pv && {(_pv getVariable ["AIC_vehPost", []]) isNotEqualTo []}) then {_posted pushBackUnique _pv};
+    if (!isNull _dm && {(_dm getVariable ["AIC_vehPost", []]) isNotEqualTo []}) then {_posted pushBackUnique _dm};
 
     _x setVariable ["AIC_garrisonPos", nil];
     _x setVariable ["AIC_buildingPos", nil];
@@ -71,7 +82,9 @@ private _resetOnlyUnits = [];
     private _gun = _x getVariable ["AIC_gunnerOf", objNull];
     if (!isNull _gun) then {
         _x setVariable ["AIC_gunnerOf", nil];
-        _gun setVariable ["AIC_gunner", nil];
+        if ((_gun getVariable ["AIC_gunner", objNull]) isEqualTo _x) then {
+            _gun setVariable ["AIC_gunner", nil];
+        };
         if (alive _x) then {
             _unassignGunners pushBack _x;
             if ((objectParent _x) isEqualTo _gun) then {_getOutGunners pushBack _x};
@@ -110,7 +123,7 @@ if (_getOutGunners isNotEqualTo []) then {
 };
 {
     _y params ["_dmVeh", "_rUnits"];
-    [_rUnits, "batch", [["assignAsCargo", _dmVeh], ["orderGetIn", true]]] call AIC_fnc_do;
+    [_rUnits, "batch", [["assignAsCargo", _dmVeh], ["allowGetIn", true], ["orderGetIn", true]]] call AIC_fnc_do;
 } forEach _remountByVeh;
 if (_followResetUnits isNotEqualTo []) then {
     [_followResetUnits, "batch", [["doFollow", _leader], ["doWatch", objNull], ["setUnitPos", "AUTO"]]] call AIC_fnc_do;
@@ -121,6 +134,7 @@ if (_resetOnlyUnits isNotEqualTo []) then {
 
 // the vehicles' posts are over with the order, their watcher with them
 _group setVariable ["AIC_vehWatch", nil];
+_group setVariable ["AIC_postedVehicles", nil];
 { [_x, _group, true] call AIC_fnc_releaseVehicle; } forEach _posted;
 // a driver held on a post whose vehicle is gone drives again all the same
 private _driveOff = [];

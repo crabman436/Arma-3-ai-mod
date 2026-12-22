@@ -66,13 +66,14 @@ params [
     ["_objective", "", [""]]
 ];
 
-if (!isServer || { isNull _group } || { isNull leader _group } || { _objective isEqualTo "" } || { count _target < 2 }) exitWith { createHashMap };
+private _leader = [_group] call AIC_fnc_groupLeader;
+if (!isServer || { isNull _group } || { isNull _leader } || { _objective isEqualTo "" } || { count _target < 2 }) exitWith { createHashMap };
 if !(([_cmd, "stagedAssaults"] call AIC_fnc_getSetting) isEqualTo true) exitWith {createHashMap};
 
 private _obj = [_cmd, _objective] call AIC_fnc_getObjective;
 private _radius = _obj getOrDefault ["radius", 300];
 private _pos = [_target select 0, _target select 1, 0];
-private _dist = (leader _group) distance2D _pos;
+private _dist = _leader distance2D _pos;
 // already in there: nothing to stage for
 if (_dist < _radius) exitWith {createHashMap};
 
@@ -95,30 +96,56 @@ if !(_urban isEqualType true) then {
     if (count _obj > 0) then {_obj set ["urban", _urban]};
 };
 
-// an assembly area in the dry and away from known enemies, on the side the
-// first group comes from, or the HQ's side if that group is already close
+// best concealed, threat-clear assembly area across bearings (400 m clearance, 300 m fallback)
 private _stage = [];
 private _hq = _cmd getOrDefault ["hq", []];
 private _dir = if (_dist > (_stageDist + 200) || { !(_hq isEqualType []) } || { count _hq < 2 }) then {
-    _pos getDir (leader _group)
+    _pos getDir _leader
 } else {
     _pos getDir _hq
 };
+private _posEye = (AGLToASL _pos) vectorAdd [0, 0, 2];
+private _expr = "forest + trees + 0.5*hills - 2*houses - 10*sea";
 {
-        private _p = _pos getPos [_stageDist, _dir + _x];
-        if (!surfaceIsWater _p && {([_cmd, _p, 300] call AIC_fnc_nearestThreat) isEqualTo []}) exitWith {
-            _stage = [_p select 0, _p select 1, 0];
-            _dir = _dir + _x;
+    private _clearR = _x;
+    private _bestScore = -1e9;
+    {
+        private _ang = _x;
+        private _p = _pos getPos [_stageDist, _dir + _ang];
+        if (surfaceIsWater _p) then { continue };
+        _p = [_p select 0, _p select 1, 0];
+        private _hadCover = false;
+        private _cand = [_p, 200, _expr, 0, [], _pos] call AIC_fnc_bestPlace;
+        if (_cand isNotEqualTo []) then {
+            _hadCover = true;
+        } else {
+            _cand = [_p, 200, _expr] call AIC_fnc_bestPlace;
+            if (_cand isNotEqualTo []) then {
+                _hadCover = true;
+            } else {
+                _cand = _p;
+            };
         };
-} forEach [0, 45, -45, 90, -90];
-// then the best cover near that spot: woods and folds in the ground, not houses
-if (_stage isNotEqualTo []) then {
-    private _better = [_stage, 200, "forest + trees + 0.5*hills - 2*houses - 10*sea"] call AIC_fnc_bestPlace;
-    if (_better isNotEqualTo [] && {([_cmd, _better, 300] call AIC_fnc_nearestThreat) isEqualTo []}) then {
-        _stage = _better;
+        if (([_cmd, _cand, _clearR] call AIC_fnc_nearestThreat) isNotEqualTo []) then {
+            if (([_cmd, _p, _clearR] call AIC_fnc_nearestThreat) isNotEqualTo []) then { continue };
+            _cand = _p;
+            _hadCover = false;
+        };
+        private _deadGround = terrainIntersectASL [(AGLToASL _cand) vectorAdd [0, 0, 2], _posEye];
+        private _wideClear = ([_cmd, _cand, 900] call AIC_fnc_nearestThreat) isEqualTo [];
+        private _score = -(abs _ang) * 0.5
+            + ([0, 40] select _wideClear)
+            + ([0, 30] select _deadGround)
+            + ([0, 20] select _hadCover);
+        if (_score > _bestScore) then {
+            _bestScore = _score;
+            _stage = _cand;
+        };
+    } forEach [0, 45, -45, 90, -90];
+    if (_stage isNotEqualTo []) exitWith {
         _dir = _pos getDir _stage;
     };
-};
+} forEach [400, 300];
 
 private _assault = createHashMapFromArray [
     ["id", _objective],

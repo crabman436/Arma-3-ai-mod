@@ -2,20 +2,23 @@
     Function: AIC_fnc_joinRide
 
     Description:
-        Puts an infantry squad on a helicopter ride another squad has just
-        been given, as a rider, so a big helicopter leaves full instead of
-        with one squad and half its seats empty (server; setting
-        "useTransport"). Called by AIC_fnc_issueOrder before it looks for a
-        vehicle of its own. A ride can be joined while:
-          - its transport is a helicopter on a plain ride (task TRANSPORT,
-            no paradrop or airlift), its first squad (the transport record's
-            "transport") still boarding (phase PICKUP), the helicopter not
-            yet past its LOAD waypoint, and the ride no fast rope (riders
-            are not roped down);
+        Puts an infantry squad on a helicopter or ground transport (MOTOR /
+        MECH) ride another squad has just been given, as a rider, so a big
+        vehicle leaves full instead of with one squad and half its seats
+        empty (server; setting "useTransport"). Called by AIC_fnc_issueOrder
+        before it looks for a vehicle of its own. A ride can be joined while:
+          - its transport is a helicopter or MOTOR/MECH on a plain ride (task
+            TRANSPORT, no paradrop or airlift, not a supply truck or player-
+            crewed vehicle), its first squad (the transport record's
+            "transport") still boarding (phase PICKUP) and not giving the
+            ride up in the air ("aborting": its waypoints may be gone), the
+            transport not yet past its LOAD waypoint, and the ride no fast
+            rope (riders are not roped down);
           - the squad's leader is within AIC_RIDE_JOIN_RANGE of the pickup
-            point and its own destination within AIC_RIDE_JOIN_DEST of the
-            ride's final position (it walks from the shared LZ);
-          - the helicopter has seats for every alive man of the squad over
+            point and its own destination within AIC_RIDE_JOIN_DEST (capped at
+            600 m for ground transports) of the ride's final position (it
+            walks from the shared LZ / drop);
+          - the vehicle has seats for every alive man of the squad over
             and above what the squads already on the ride still need
             (AIC_fnc_freeSeats less their men not yet aboard);
           - the squad is on foot (at most half of it mounted), has nobody
@@ -27,11 +30,11 @@
         "paradrop" false, "paraStarted" false, "rider" true,
         "getInFallback" false, "nearPickupTime", "nearDropTime", "hoverTime",
         and per-ride resets; no helipads of its own, those are the ride's),
-        it gets a GETIN waypoint attached to the helicopter, and the
+        it gets a GETIN waypoint attached to the vehicle, and the
         transport record's "riders" lists its group.
         AIC_fnc_transportCycle holds the ride until the riders are aboard
         (AIC_RIDE_JOIN_WAIT s after the first squad is), drops them with the
-        first squad and sends the helicopter home once every squad is out;
+        first squad and sends the vehicle home once every squad is out;
         AIC_fnc_heliInsert puts them out with the first squad on a fast
         landing. A rider that does not make it aboard in time is left where
         it stands with its own order on foot.
@@ -73,12 +76,14 @@ private _pickups = [];
 {
     private _tRec = _y;
     if !(_tRec isEqualType createHashMap) then { continue };
-    if ((_tRec getOrDefault ["task", ""]) isNotEqualTo "TRANSPORT" || { (_tRec getOrDefault ["type", ""]) isNotEqualTo "HELI" }) then { continue };
+    private _tType = _tRec getOrDefault ["type", ""];
+    if ((_tRec getOrDefault ["task", ""]) isNotEqualTo "TRANSPORT" || { !(_tType in ["HELI", "MOTOR", "MECH"]) }) then { continue };
     if ((_tRec getOrDefault ["paradrop", false]) isEqualTo true || { "airlift" in _tRec }) then { continue };
     if ((_tRec getOrDefault ["role", ""]) isEqualTo "QRF") then { continue };
     private _tGroup = _tRec getOrDefault ["group", grpNull];
     private _veh = _tRec getOrDefault ["transportVeh", objNull];
     if (!(_tGroup isEqualType grpNull) || { isNull _tGroup } || { !(_veh isEqualType objNull) } || { isNull _veh } || { !alive _veh } || { !canMove _veh }) then { continue };
+    if (([_veh] call AIC_fnc_supplyRoles) isNotEqualTo [] || { ((crew _veh) findIf { isPlayer _x }) >= 0 }) then { continue };
     private _cargo = _tRec getOrDefault ["transport", grpNull];
     if (!(_cargo isEqualType grpNull) || { isNull _cargo }) then { continue };
     private _cRec = _groupData getOrDefault [hashValue _cargo, createHashMap];
@@ -86,15 +91,16 @@ private _pickups = [];
         (_cRec getOrDefault ["task", ""]) isNotEqualTo "TRANSPORTED"
         || { (_cRec getOrDefault ["transportPhase", ""]) isNotEqualTo "PICKUP" }
         || { (_cRec getOrDefault ["insert", "LAND"]) isEqualTo "ROPE" }
+        || { (_cRec getOrDefault ["aborting", false]) isEqualTo true }
     ) then { continue };
-    // the helicopter has not left the pickup yet
+    // the transport has not left the pickup yet
     private _iLoad = _tRec getOrDefault ["wpLoad", -1];
     if (_iLoad isEqualType 0 && { _iLoad >= 0 } && { (currentWaypoint _tGroup) > _iLoad }) then { continue };
     private _pickup = _tRec getOrDefault ["pickupPos", []];
     private _final = _cRec getOrDefault ["final", createHashMap];
     private _fPos = if (_final isEqualType createHashMap) then { _final getOrDefault ["pos", []] } else { [] };
     if (!(_pickup isEqualType []) || { count _pickup < 2 } || { !(_fPos isEqualType []) } || { count _fPos < 2 }) then { continue };
-    _pickups pushBack [_tGroup, _tRec, _cargo, _cRec, _veh, _pickup, _fPos];
+    _pickups pushBack [_tGroup, _tRec, _cargo, _cRec, _veh, _pickup, _fPos, _tType];
 } forEach _groupData;
 if (_pickups isEqualTo []) exitWith {
     _cmd set ["heliPickupCache", [diag_frameNo, false]];
@@ -104,7 +110,7 @@ if (_pickups isEqualTo []) exitWith {
 private _units = (units _group) select { alive _x };
 if (_units isEqualTo [] || { (_units findIf { isPlayer _x }) >= 0 }) exitWith { false };
 if ((({ !isNull objectParent _x } count _units) * 2) > count _units) exitWith { false };
-private _leader = leader _group;
+private _leader = [_group] call AIC_fnc_groupLeader;
 if (isNull _leader || { !alive _leader }) exitWith { false };
 private _lPos = getPosATL _leader;
 _pos = [_pos select 0, _pos select 1, 0];
@@ -117,10 +123,11 @@ private _side = _cmd getOrDefault ["side", sideUnknown];
 private _best = [];
 private _bestD = 1e9;
 {
-    _x params ["_tGroup", "_tRec", "_cargo", "_cRec", "_veh", "_pickup", "_fPos"];
+    _x params ["_tGroup", "_tRec", "_cargo", "_cRec", "_veh", "_pickup", "_fPos", "_tType"];
     if (_cargo isEqualTo _group) then { continue };
     private _dPick = _lPos distance2D _pickup;
-    if (_dPick > AIC_RIDE_JOIN_RANGE || { (_pos distance2D _fPos) > AIC_RIDE_JOIN_DEST }) then { continue };
+    private _maxDest = if (_tType isEqualTo "HELI") then { AIC_RIDE_JOIN_DEST } else { AIC_RIDE_JOIN_DEST min 600 };
+    if (_dPick > AIC_RIDE_JOIN_RANGE || { (_pos distance2D _fPos) > _maxDest }) then { continue };
     // seats: what is free now, less what the squads already on the ride still need
     private _free = [_veh, _tGroup, _group] call AIC_fnc_freeSeats;
     private _riders = _tRec getOrDefault ["riders", []];
@@ -139,6 +146,7 @@ _best params ["_tGroup", "_tRec", "_cargo", "_cRec", "_veh", "_pickup"];
 // --- aboard the ride ----------------------------------------------------------------
 [_cmd, _group, false] call AIC_fnc_setGroupSim;
 [_group] call AIC_fnc_clearWaypoints;
+[_group, false] call AIC_fnc_setMarch;
 [_group, "setBehaviour", "AWARE"] call AIC_fnc_do;
 [_group, "setSpeedMode", "FULL"] call AIC_fnc_do;
 [_units, "allowGetIn", true] call AIC_fnc_do;

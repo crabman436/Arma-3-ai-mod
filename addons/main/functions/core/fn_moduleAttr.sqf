@@ -43,7 +43,7 @@ switch (true) do {
             if (_s regexMatch "^[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?$") exitWith { parseNumber _s };
             _default
         };
-        if (_value isEqualType true) exitWith { [0, 1] select _value };
+        if (_value isEqualType true) exitWith { parseNumber _value };
         _default
     };
     case (_default isEqualType true): {

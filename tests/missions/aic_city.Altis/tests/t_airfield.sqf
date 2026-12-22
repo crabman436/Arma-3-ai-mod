@@ -34,7 +34,7 @@ private _recs = (_squads + _vGroups) apply { _gd get hashValue _x };
 
 private _posts = _squads apply { (_gd get hashValue _x) getOrDefault ["defendPost", []] };
 private _minD = 1e6;
-{ private _p = _x; { if (_x isNotEqualTo _p) then { _minD = _minD min (_p distance2D _x) }; } forEach _posts; } forEach _posts;
+{ private _i = _forEachIndex; private _p = _x; { if (_forEachIndex != _i) then { _minD = _minD min (_p distance2D _x) }; } forEach _posts; } forEach _posts;
 [_id, (_posts findIf { count _x < 2 }) < 0 && { _minD > 60 }, format ["three posts apart (nearest %1 m; %2 m from the centre)", round _minD, _posts apply { round (_x distance2D _af) }]] call AIC_T_check;
 private _vPosts = _cars apply { _x getVariable ["AIC_vehPost", [[0, 0, 0], 0]] };
 private _vApart = ((_vPosts select 0) select 0) distance2D ((_vPosts select 1) select 0);

@@ -35,12 +35,16 @@
             and is no repair, fuel or ammo truck (AIC_fnc_supplyRoles);
           - HELI only if setting "useAir" is true and the weather lets
             helicopters fly (AIC_fnc_flyingWeather: fog, rain, wind; the
-            same rule that grounds CAS);
+            same rule that grounds CAS), and no fresh (<= 120 s) heavy AA
+            threat (aaLevel >= 2) lies within 2200 m of pickup or destination;
+            fresh MANPADS (aaLevel 1) within 1100 m demotes helicopters to
+            tier 1 with a 2.5x distance cost penalty.
           - PLANE (a transport plane or VTOL with cargo seats: the squad
             jumps by parachute, AIC_fnc_paradrop) only with settings
             "useParadrop" and "useAir", flying weather, a trip longer than
-            "paradropDistance", the plane standing on the ground at an
-            airfield the side holds (AIC_fnc_heldAirfield, within
+            "paradropDistance", no fresh (<= 120 s) heavy AA (aaLevel >= 2)
+            within 1400 m of the destination, the plane standing on the ground
+            at an airfield the side holds (AIC_fnc_heldAirfield, within
             AIC_AIRFIELD_TURNAROUND_RANGE), not on its way to or in a
             turnaround (record "airfield"), fuel >= 0.5, and within
             AIC_PARA_PICKUP_RANGE of the cargo leader (the squad walks to it);
@@ -155,6 +159,27 @@ if (_fresh) then {
     // transport planes drop the squad by parachute on long trips
     private _usePara = _useAir && { _heliWeather } && { ([_cmd, "useParadrop"] call AIC_fnc_getSetting) isEqualTo true }
         && { _trip > ([_cmd, "paradropDistance"] call AIC_fnc_getSetting) };
+    private _heliBlocked = false;
+    private _heliAaWarn = false;
+    private _planeBlocked = false;
+    if (_useAir && { _heliWeather }) then {
+        {
+            if (_x isEqualType createHashMap) then {
+                private _aa = _x getOrDefault ["aaLevel", 0];
+                private _stamp = _x getOrDefault ["lastSeen", _x getOrDefault ["newestSeen", -1e6]];
+                private _p = _x getOrDefault ["pos", []];
+                if (_aa isEqualType 0 && { _aa >= 1 } && { _stamp isEqualType 0 } && { (time - _stamp) <= 120 } && { _p isEqualType [] } && { count _p >= 2 }) then {
+                    private _dDest = _p distance2D _dest;
+                    private _dCargo = _p distance2D _cargoPos;
+                    if (_aa >= 2) then {
+                        if (_dDest <= 2200 || { _dCargo <= 2200 }) then { _heliBlocked = true; };
+                        if (_dDest <= 1400) then { _planeBlocked = true; };
+                    };
+                    if (_dDest <= 1100 || { _dCargo <= 1100 }) then { _heliAaWarn = true; };
+                };
+            };
+        } forEach ((_cmd getOrDefault ["threats", []]) + (_cmd getOrDefault ["knownEnemies", []]));
+    };
     _queued = [_cmd] call AIC_fnc_queuedGroups;
     if !(_queued isEqualType createHashMap) then { _queued = createHashMap; };
 
@@ -166,8 +191,8 @@ if (_fresh) then {
 
         private _type = _rec getOrDefault ["type", ""];
         if !(_type in ["MOTOR", "MECH", "HELI", "PLANE"]) then { continue };
-        if (_type == "HELI" && { !_useAir || { !_heliWeather } }) then { continue };
-        if (_type == "PLANE" && { !_usePara || { (_rec getOrDefault ["airfield", -1]) >= 0 } }) then { continue };
+        if (_type == "HELI" && { !_useAir || { !_heliWeather } || { _heliBlocked } }) then { continue };
+        if (_type == "PLANE" && { !_usePara || { _planeBlocked } || { (_rec getOrDefault ["airfield", -1]) >= 0 } }) then { continue };
         if ((hashValue _grp) in _queued) then { continue };
         if !((_rec getOrDefault ["task", "IDLE"]) in ["IDLE", "DEFEND", "PATROL"]) then { continue };
         if (_grp getVariable ["AIC_exclude", false]) then { continue };
@@ -201,7 +226,7 @@ if (_fresh) then {
         } forEach _units;
         // the air gates apply to every vehicle, also a helicopter of a group
         // the trucks around it make MOTOR
-        if (!_useAir || { !_heliWeather }) then { _vehicles = _vehicles select { !(_x isKindOf "Helicopter") }; };
+        if (!_useAir || { !_heliWeather } || { _heliBlocked }) then { _vehicles = _vehicles select { !(_x isKindOf "Helicopter") }; };
         if (_vehicles isEqualTo []) then { continue };
 
         // prefer base vehicles over the ones of a town garrison
@@ -217,6 +242,7 @@ if (_fresh) then {
             private _isPlane = _veh isKindOf "Plane";
             if (_isPlane && {
                 !_usePara
+                || { _planeBlocked }
                 || { !isTouchingGround _veh } || { (abs (speed _veh)) > 2 }
                 || { ((getPosATL _veh) distance2D _cargoPos) > AIC_PARA_PICKUP_RANGE }
                 || { (fuel _veh) < 0.5 }
@@ -240,8 +266,13 @@ if (_fresh) then {
             private _arm = [_veh] call AIC_fnc_vehicleArmament;
             // (a plane is a long-trip ride like a helicopter; a helicopter close by still goes first)
             private _tier = if ((_isHeli || _isPlane) isEqualTo _preferHeli) then { 0 } else { 1 };
+            private _aaPenalty = 1;
+            if (_isHeli && { _heliAaWarn }) then {
+                _tier = 1;
+                _aaPenalty = 2.5;
+            };
             if (_isPlane) then { _arm = _arm + 1; };
-            private _key = _tier * 1e7 + _d * (1 + 0.6 * _arm) * ([1.25, 1] select _atBase);
+            private _key = _tier * 1e7 + _d * _aaPenalty * (1 + 0.6 * _arm) * ([1.25, 1] select _atBase);
             _entries pushBack [_key, _grp, _veh, [_veh, _grp, _cargo] call AIC_fnc_freeSeats, _veh isEqualTo _leaderVeh, _transportOnly];
         } forEach _vehicles;
     } forEach _groupData;

@@ -47,10 +47,13 @@ private _rings = [0, 15, 30, 45, 60, 80, 100, 125, 150, 180] select { _x <= _rad
         if (surfaceIsWater _p) then { continue };
         // fairly level ground to stand on (cheap check before raycasts)
         if ((surfaceNormal _p) select 2 < 0.9) then { continue };
-        // the drop itself (and a man's width around it)
+        // the drop itself (and a man's width around it on all four sides)
         if !([_p, AIC_ROPE_MAX] call _fnc_clear) then { continue };
-        if !([_p getPos [1.5, 0], AIC_ROPE_MAX] call _fnc_clear) then { continue };
-        if !([_p getPos [1.5, 180], AIC_ROPE_MAX] call _fnc_clear) then { continue };
+        private _colOk = true;
+        {
+            if !([_p getPos [1.8, _x], AIC_ROPE_MAX] call _fnc_clear) exitWith { _colOk = false; };
+        } forEach [0, 90, 180, 270];
+        if (!_colOk) then { continue };
         // where the rotor turns: nothing higher than AIC_ROPE_CLEAR
         // (cardinal angles first so common hits exit before diagonal rays)
         private _rotorOk = true;
