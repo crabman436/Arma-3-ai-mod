@@ -20,10 +20,13 @@ AIC_ns set ["airfields", [[0, _hqPos], [1, _altPos]]];
 AIC_ns set ["airfieldsRead", true];
 
 private _wHq = [west, _hqPos, 4] call AIC_T_squad;
-private _wAlt = [west, _altPos, 4] call AIC_T_squad;
 sleep 0.5;
 
+// (the HQ is the base marker nearest to the groups' average position: with a
+// squad at each base that is a tie, so the second squad comes afterwards)
 private _c = [west] call AIC_T_cmd;
+private _wAlt = [west, _altPos, 4] call AIC_T_squad;
+sleep 0.5;
 [_c] call AIC_fnc_registerGroups;
 [_c] call AIC_fnc_updateObjectives;
 

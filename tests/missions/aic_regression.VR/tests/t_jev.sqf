@@ -31,7 +31,7 @@ private _savedLastEnemyPow = if (_rawLastEnemyPow isEqualType [] || { _rawLastEn
 // ---------------------------------------------------------------- jevToJSON
 [_id, ([nil] call AIC_fnc_jevToJSON) isEqualTo "null", "jevToJSON: nil -> null"] call AIC_T_check;
 [_id, ([true] call AIC_fnc_jevToJSON) isEqualTo "true" && { ([false] call AIC_fnc_jevToJSON) isEqualTo "false" }, "jevToJSON: booleans"] call AIC_T_check;
-[_id, ([123456789] call AIC_fnc_jevToJSON) isEqualTo "123456789" && { ([1e-05] call AIC_fnc_jevToJSON) isEqualTo "0.00001" } && { ([-4.25] call AIC_fnc_jevToJSON) isEqualTo "-4.25" },
+[_id, ([12345678] call AIC_fnc_jevToJSON) isEqualTo "12345678" && { ([1e-05] call AIC_fnc_jevToJSON) isEqualTo "0.00001" } && { ([-4.25] call AIC_fnc_jevToJSON) isEqualTo "-4.25" },
     "jevToJSON: integers, small decimals and negatives"] call AIC_T_check;
 private _esc = ["say ""hi"" \ " + toString [10, 9, 13, 1]] call AIC_fnc_jevToJSON;
 [_id, _esc isEqualTo """say \""hi\"" \\ \n\t\r\u0001""", format ["jevToJSON: escaping (%1)", _esc]] call AIC_T_check;

@@ -44,7 +44,10 @@ AIC_T_cmd = {
     params ["_side", ["_extra", []]];
     private _s = createHashMapFromArray ([["autoObjectives", false], ["loopInterval", 600]] + _extra);
     private _c = [_side, _s] call AIC_fnc_createCommander;
-    _c set ["enabled", false];
+    // no planning loop of its own (each test calls the cycles it checks), but
+    // still "enabled": the ride and airlift watchers end with a commander that is not
+    private _h = _c getOrDefault ["loopHandle", scriptNull];
+    if (!scriptDone _h) then { terminate _h; };
     _c
 };
 

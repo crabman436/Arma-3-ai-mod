@@ -74,16 +74,28 @@ private _sup2 = [_c] call AIC_fnc_supportCycle;
 // turnaround completes -> plane becomes IDLE and is available for CAS again
 [_plane, "land", "NONE"] call AIC_fnc_do;
 [_plane, "engineOn", false] call AIC_fnc_do;
+// (put down out of the air with its gear up: it would blow up on the spot)
+_plane allowDamage false;
 _plane setPosATL _afPos;
 _plane setVelocity [0, 0, 0];
-sleep 0.5;
-[_plane, "engineOn", false] call AIC_fnc_do;
+private _tDown = time;
+waitUntil {
+    sleep 0.1;
+    [_plane, "engineOn", false] call AIC_fnc_do;
+    _plane setVelocity [0, 0, 0];
+    (isTouchingGround _plane && { (abs (speed _plane)) < 2 }) || { time - _tDown > 10 }
+};
+[_id, alive _plane && { isTouchingGround _plane }, format ["setup: the plane is down in one piece (alive %1, touching %2, speed %3)", alive _plane, isTouchingGround _plane, round (speed _plane)]] call AIC_T_check;
+// (a negative "turnaround" means none under way: not before the mission is that old)
+waitUntil { sleep 0.5; time > AIC_TURNAROUND_TIME + 6 };
 _plane setVelocity [0, 0, 0];
 _rec set ["turnaround", time - AIC_TURNAROUND_TIME - 5];
 private _rearm2 = [_c] call AIC_fnc_rearmCycle;
 [_id, _rearm2 == 1 && { (fuel _plane) > 0.95 } && { (_rec getOrDefault ["task", ""]) isEqualTo "IDLE" } && { (_rec getOrDefault ["airfield", -1]) < 0 },
     format ["serviced plane turns around to IDLE with full fuel (%1)", (fuel _plane) toFixed 2]] call AIC_T_check;
 
+// (the wait above made the sighting stale: seen again now)
+((((_c get "threats") select 0) get "contacts") select 0) set ["lastSeen", time];
 private _sup3 = [_c] call AIC_fnc_supportCycle;
 [_id, (_sup3 select 1) && { (_rec getOrDefault ["task", ""]) isEqualTo "SUPPORT" },
     format ["serviced plane is tasked for CAS again (task %1)", _rec getOrDefault ["task", ""]]] call AIC_T_check;
