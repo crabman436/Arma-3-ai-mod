@@ -135,3 +135,17 @@ private _fOk5AfterRel = [_fTgt5, _fCands, false, _fGarrisons, _fRelPow, true, ""
     && { ((_fGarrisons get "home_1") getOrDefault ["surplus", -1]) == 6 }
     && { (_fRelPow getOrDefault ["home_1", -1]) == 2 },
     "F04 checkAttackFeasibility: does not mutate garrisons[released], surplus, or releasedPower"] call AIC_T_check;
+
+// Wave 8 density sorting (eff / raw) packs higher-efficiency INF over lower-density ARMOR
+private _dGarrisons = createHashMapFromArray [
+    ["home_1", createHashMapFromArray [["surplus", 10], ["released", createHashMap]]]
+];
+private _dCands = [
+    createHashMapFromArray [["power", 10], ["rawPower", 10], ["type", "ARMOR"], ["hv", "arm_1"], ["home", "home_1"], ["garrisoned", true], ["qrfBase", ""], ["outpost", []]],
+    createHashMapFromArray [["power", 5], ["rawPower", 5], ["type", "INF"], ["hv", "inf_1"], ["home", "home_1"], ["garrisoned", true], ["qrfBase", ""], ["outpost", []]],
+    createHashMapFromArray [["power", 5], ["rawPower", 5], ["type", "INF"], ["hv", "inf_2"], ["home", "home_1"], ["garrisoned", true], ["qrfBase", ""], ["outpost", []]]
+];
+private _dTgt = createHashMapFromArray [["task", "ATTACK"], ["urban", true], ["required", 12], ["requiredBase", 12], ["committed", 0], ["id", "tgt_d"], ["kind", "OBJ"]];
+private _dSuit = { params ["_type"]; if (_type == "INF") then { 1.3 } else { 0.8 } };
+private _dOk = [_dTgt, _dCands, false, _dGarrisons, createHashMap, true, "", _dSuit] call AIC_fnc_checkAttackFeasibility;
+[_id, _dOk, format ["F04 checkAttackFeasibility: sorts by eff/raw density (INF 13.0 >= 12 beats ARMOR 8.0: %1)", _dOk]] call AIC_T_check;

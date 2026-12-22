@@ -80,7 +80,7 @@ private _fnc_free = {
 };
 
 private _fnc_merge = {
-    params ["_from", "_to", ["_deferDefend", false, [false]]];
+    params ["_from", "_to", ["_deferDefend", false, [false]], ["_isRemnant", false, [false]]];
     private _fromGrp = _from get "group";
     private _toGrp = _to get "group";
     _freeMap deleteAt (hashValue _fromGrp);
@@ -95,13 +95,22 @@ private _fnc_merge = {
         [_fromGrp, false] call AIC_fnc_setMarch;
     };
     [_units, "joinSilent", _toGrp] call AIC_fnc_do;
-    [_units, "doFollow", (leader _toGrp)] call AIC_fnc_do;
+    private _toLdr = [_toGrp, false] call AIC_fnc_groupLeader;
+    if (!isNull _toLdr) then {
+        [_units, "doFollow", _toLdr] call AIC_fnc_do;
+    };
     // the newcomers take the state of the group they join: snapshot and disable
     // AUTOCOMBAT on their owning machine without toggling existing _toGrp units
     if (_marching) then {
         [_units, "batch", [["marchAutoCombat", true]]] call AIC_fnc_do;
     };
-    _to set ["initialSize", (_to getOrDefault ["initialSize", 1]) + (_from getOrDefault ["initialSize", count _units])];
+    private _toInit = _to getOrDefault ["initialSize", 1];
+    if (_isRemnant) then {
+        private _toNow = (_sizes getOrDefault [hashValue _toGrp, { alive _x } count (units _toGrp)]) + (count _units);
+        _to set ["initialSize", _toInit max _toNow];
+    } else {
+        _to set ["initialSize", _toInit + (_from getOrDefault ["initialSize", count _units])];
+    };
     _from set ["teamId", 0];
     // positions again, so the newcomers get one as well (team merges defer this once per squad)
     if (!_deferDefend && { (_to getOrDefault ["task", ""]) isEqualTo "DEFEND" }) then {
@@ -174,21 +183,24 @@ private _teams = createHashMap;
     private _leadGrp = _lead get "group";
     private _leadKey = hashValue _leadGrp;
     private _joined = 0;
-    if ([_lead] call _fnc_free) then {
+    private _leadLdr = [_leadGrp, false] call AIC_fnc_groupLeader;
+    if ([_lead] call _fnc_free && { !isNull _leadLdr }) then {
         private _leadTask = _lead getOrDefault ["task", ""];
         private _leadObj = _lead getOrDefault ["objective", ""];
-        private _leadPos = getPosATL (leader _leadGrp);
+        private _leadPos = getPosATL _leadLdr;
         private _leadOwner = groupOwner _leadGrp;
         {
             private _rec = _x;
             private _rGrp = _rec get "group";
+            private _rLdr = if (_rGrp isNotEqualTo _leadGrp) then { [_rGrp, false] call AIC_fnc_groupLeader } else { objNull };
             if (
                 _rGrp isNotEqualTo _leadGrp
+                && {!isNull _rLdr}
                 && {(time - (_rec getOrDefault ["teamTime", time])) > AIC_TEAM_MIN_APART}
                 && {[_rec] call _fnc_free}
                 && {(_rec getOrDefault ["task", ""]) isEqualTo _leadTask}
                 && {(_rec getOrDefault ["objective", ""]) isEqualTo _leadObj}
-                && {((leader _rGrp) distance2D _leadPos) < AIC_TEAM_MERGE_RADIUS}
+                && {(_rLdr distance2D _leadPos) < AIC_TEAM_MERGE_RADIUS}
                 // both on the same machine (server or one headless client)
                 && {(groupOwner _rGrp) isEqualTo _leadOwner}
             ) then {
@@ -223,7 +235,8 @@ private _remnantPool = [];
     private _key = hashValue _grp;
     if (!(_key in _used) && { [_x] call _fnc_free }) then {
         private _sz = _sizes get _key;
-        if (_sz < AIC_SQUAD_MAX_SIZE) then {
+        private _gLdr = [_grp, false] call AIC_fnc_groupLeader;
+        if (_sz < AIC_SQUAD_MAX_SIZE && { !isNull _gLdr }) then {
             _remnantPool pushBack [
                 _x,
                 _grp,
@@ -231,7 +244,7 @@ private _remnantPool = [];
                 _sz,
                 _x getOrDefault ["task", "IDLE"],
                 _x getOrDefault ["objective", ""],
-                getPosATL (leader _grp),
+                getPosATL _gLdr,
                 groupOwner _grp
             ];
         };
@@ -249,22 +262,30 @@ private _remnantPool = [];
 
     private _best = createHashMap;
     private _bestKey = "";
-    private _bestDist = AIC_REMNANT_JOIN_RADIUS;
+    private _bestScore = 1e9;
     {
         _x params ["_other", "_oGrp", "_oKey", "_oSize", "_oTask", "_oObj", "_oPos", "_oOwner"];
+        private _d = _oPos distance2D _rPos;
         if (
             _oGrp isNotEqualTo _grp
             && {!(_oKey in _used)}
             && {(_oSize + _size) <= AIC_SQUAD_MAX_SIZE}
             && {_oOwner isEqualTo _rOwner}
+            && {_d < AIC_REMNANT_JOIN_RADIUS}
             && {
                 (_rTask isEqualTo _oTask && {_rObj isEqualTo _oObj})
-                || {_rTask isEqualTo "IDLE" && {_oTask in ["DEFEND", "PATROL"]} && {_rObj in ["", _oObj]}}
+                || {_rObj isNotEqualTo "" && {_rObj isEqualTo _oObj} && {_rTask in ["DEFEND", "PATROL"]} && {_oTask in ["DEFEND", "PATROL"]}}
+                || {_rTask isEqualTo "IDLE" && {_oTask in ["DEFEND", "PATROL", "REINFORCE"]} && {_rObj in ["", _oObj]}}
             }
         ) then {
-            private _d = _oPos distance2D _rPos;
-            if (_d < _bestDist) then {
-                _bestDist = _d;
+            private _oInit = (_other getOrDefault ["initialSize", _oSize]) max 1;
+            private _isDepleted = _oSize < _oInit;
+            private _isDef = _oTask isEqualTo "DEFEND";
+            private _oMorale = _other getOrDefault ["morale", 1];
+            private _isShaky = _oMorale isEqualType 0 && { _oMorale < AIC_MORALE_SHAKY };
+            private _score = _d - ([0, 60] select _isDepleted) - ([0, 40] select _isDef) + ([0, 80] select _isShaky);
+            if (_score < _bestScore) then {
+                _bestScore = _score;
                 _best = _other;
                 _bestKey = _oKey;
             };
@@ -273,15 +294,11 @@ private _remnantPool = [];
     if (count _best == 0) then {continue};
 
     private _toGrp = _best get "group";
-    private _prevInit = _rec getOrDefault ["initialSize", _size];
-    _rec set ["initialSize", _size];
-    if ([_rec, _best] call _fnc_merge) then {
+    if ([_rec, _best, false, true] call _fnc_merge) then {
         _used set [_key, true];
         _used set [_bestKey, true];
         _merges = _merges + 1;
         ["%1: remnant of group %2 (%3 units) joins group %4", [_side, groupId _grp, _size, groupId _toGrp]] call AIC_fnc_log;
-    } else {
-        _rec set ["initialSize", _prevInit];
     };
 } forEach _remnantPool;
 

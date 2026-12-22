@@ -111,21 +111,43 @@ if (count _old > 0) then {
     private _mainEffort = [_old, "main_effort", ""] call _fnc_value;
     private _plan = _cmd getOrDefault ["plan", []];
     if !(_plan isEqualType []) then { _plan = []; };
+    private _meOwn = false;
+    if (_mainEffort != "") then {
+        private _meObj = [_cmd, _mainEffort] call AIC_fnc_getObjective;
+        if (count _meObj > 0) then {
+            private _meOwner = _meObj getOrDefault ["owner", sideUnknown];
+            _meOwn = (_meOwner isEqualTo _side)
+                || { _meOwner isEqualTo sideUnknown && { (_meObj getOrDefault ["prevOwner", sideUnknown]) isEqualTo _side } };
+        };
+    };
     private _attacked = _mainEffort != "" && {
         (_plan findIf {
             _x isEqualType createHashMap
-            && { (_x getOrDefault ["task", ""]) isEqualTo "ATTACK" }
             && { (_x getOrDefault ["objective", ""]) isEqualTo _mainEffort }
+            && {
+                private _t = _x getOrDefault ["task", ""];
+                if (_meOwn) then { _t in ["DEFEND", "REINFORCE", "ATTACK"] } else { _t isEqualTo "ATTACK" }
+            }
         }) >= 0
     };
+    private _oldTime = _old getOrDefault ["_time", -1];
+    private _prevLast = _cmd getOrDefault ["adviceLast", createHashMap];
+    private _sameBatch = _prevLast isEqualType createHashMap && { (_prevLast getOrDefault ["_time", -2]) isEqualTo _oldTime };
+    private _heldVal = _old getOrDefault ["hold_reason", ""];
+    if (_sameBatch && { _heldVal isEqualTo "" }) then { _heldVal = _prevLast getOrDefault ["held", ""]; };
+    private _commitVal = ((_old getOrDefault ["commit", false]) isEqualTo true)
+        || { _sameBatch && { (_prevLast getOrDefault ["reserve_committed", false]) isEqualTo true } };
+    private _abortVal = _old getOrDefault ["abort", ""];
+    if (_sameBatch && { _abortVal isEqualTo "" }) then { _abortVal = _prevLast getOrDefault ["aborted", ""]; };
     _cmd set ["adviceLast", createHashMapFromArray [
+        ["_time", _oldTime],
         ["posture", [_old, "posture", ""] call _fnc_value],
         ["stance", _cmd getOrDefault ["stance", "BALANCED"]],
         ["main_effort", _mainEffort],
         ["main_effort_attacked", _attacked],
-        ["held", _old getOrDefault ["hold_reason", ""]],
-        ["reserve_committed", (_old getOrDefault ["commit", false]) isEqualTo true],
-        ["aborted", _old getOrDefault ["abort", ""]]
+        ["held", _heldVal],
+        ["reserve_committed", _commitVal],
+        ["aborted", _abortVal]
     ]];
 };
 
@@ -148,6 +170,11 @@ if (count _answers > 0) then {
     } forEach _answers;
     private _answerTime = _answers getOrDefault ["_time", diag_tickTime];
     _isNew = _answerTime isNotEqualTo (_old getOrDefault ["_time", -1]);
+    if (!_isNew) then {
+        {
+            if (_x in _old) then { _advice set [_x, _old get _x]; };
+        } forEach ["hold_reason", "hold_target", "commit", "abort"];
+    };
     _advice set ["_time", _answerTime];
     // the assault id travels with the request (jevCallback), so an answer
     // consumed a cycle late still names the assault it was about
@@ -197,41 +224,41 @@ if !(_tpl isEqualType createHashMap && { count _tpl > 0 }) then {
     _tpl = createHashMapFromArray [
         ["posture", createHashMapFromArray [
             ["type", "choice"],
-            ["instructions", "Which posture should the commander adopt now? Weigh scripted baseline ('baseline_stance') and enemy trend ('opp_trend')."],
+            ["instructions", "Which posture should the commander adopt now? Weigh 'baseline_stance', 'enemy_est', 'threats_ca', 'at', 'cas_ready', 'cap_ready', and 'opp_trend'."],
             ["criteria", createHashMapFromArray [
-                ["offensive", "Seize initiative, press attacks, accept risk: clear superiority, fresh picture, intact reserve"],
-                ["balanced", "Economy of force: hold key terrain, attack locally where odds favour us"],
-                ["defensive", "Consolidate & reorganize, dig in, counter-attack only weak probes: outmatched, bleeding, or blind"]
+                ["offensive", "Seize initiative, press attacks, accept risk: clear superiority over 'enemy_est', fresh picture, intact reserve, combined-arms match ('at' vs 'threats_ca.arm', 'cas_ready'/'cap_ready' vs AA/air)"],
+                ["balanced", "Economy of force: hold key terrain, attack locally where odds and combined arms favour us"],
+                ["defensive", "Consolidate & reorganize, dig in, counter-attack only weak probes: outmatched vs 'enemy_est', bleeding, blind, or uncountered 'threats_ca' armor/air"]
             ]]
         ]],
         ["attack_now", [
-            "Given odds, intel freshness, daylight, reserves, and 'opp_trend', should the planned main attack step off or continue now?",
-            "Attack now: attackers outweigh defenders, picture is fresh, delaying lets enemy reinforce",
-            "Wait: force still gathering, too weak, blind, or battered to seize the objective now"
+            "Given odds vs 'enemy_est', 'threats_ca', 'at', 'cas_ready', 'cap_ready', assault 'urban'/'aa', intel freshness, daylight, reserves, and 'opp_trend', should the planned main attack step off or continue now?",
+            "Attack now: attackers outweigh defenders, AT/air cover matches 'threats_ca', picture is fresh, delaying lets enemy reinforce",
+            "Wait: force still gathering, too weak vs 'enemy_est'/'urban', lacking AT or AA-safe air support, blind, or battered"
         ] call _fnc_noul],
         ["break_off", [
-            "Has the current attack reached its culminating point (losses, stalled stage, enemy reinforcement) so a competent commander should disengage and regroup?",
+            "Has the current attack reached its culminating point (losses, stalled stage, enemy reinforcement, heavy 'urban'/'aa' resistance) so a competent commander should disengage and regroup?",
             "Call it off: unsustainable attrition for no gain, stalled past staging time, or defenders outgrow attackers",
             "Keep going: losses bearable and assault retains combat power or a fresh wave to carry the objective"
         ] call _fnc_noul],
         ["commit_reserve", [
-            "Should the current assault commit its own RESERVE groups held at the assembly area (state 'assault': 'roles', 'reserve') behind the assault force now?",
+            "Should the current assault commit its own RESERVE groups held at the assembly area (state 'assault': 'roles', 'reserve', 'urban', 'aa') behind the assault force now?",
             "Commit it: assault is in contact, assault elements worn down or objective within reach, delaying wastes the moment",
             "Keep it back: assault not yet in contact, succeeding without it, no reserve held, or needed for consolidation/setback"
         ] call _fnc_noul],
         ["risk", createHashMapFromArray [
             ["type", "score"],
-            ["instructions", "How risky is the current plan for this force?"],
+            ["instructions", "How risky is the current plan given 'enemy_est', 'threats_ca', 'at', 'cas_ready', 'cap_ready', and assault 'urban'/'aa'?"],
             ["criteria", [
-                "Safe: overwhelming odds, fresh intel, reserve intact",
-                "Acceptable: favourable odds with known margin",
-                "Risky: thin margin, stale picture, growing enemy trend, or small reserve",
-                "Reckless: outmatched, blind, or exhausted force committed past culminating point"
+                "Safe: overwhelming odds, fresh intel, reserve intact, threats countered",
+                "Acceptable: favourable odds with known margin and adequate AT/support",
+                "Risky: thin margin, stale picture, growing 'opp_trend', uncountered armor/AA/air in 'threats_ca', or small reserve",
+                "Reckless: outmatched vs 'enemy_est', blind, or exhausted force committed past culminating point"
             ]]
         ]],
         ["prep_fires", [
-            "Should artillery deliver HE preparatory fires on the main objective before the assault steps off? Check 'arty_ready' first.",
-            "Fire prep: 'arty_ready' is true, known defenders occupy the objective, assault is staging, and danger-close clear (no own troops inside)",
+            "Should artillery deliver HE preparatory fires on the main objective before the assault steps off? Check 'arty_ready' and assault 'urban'/'aa' first.",
+            "Fire prep: 'arty_ready' is true, known defenders or 'urban'/'aa' strongpoints occupy the objective, assault is staging, and danger-close clear (no own troops inside)",
             "No prep fires: 'arty_ready' is false, no worthwhile targets known, no assault staging, or danger-close not clear"
         ] call _fnc_noul],
         ["intel_stale", [
@@ -245,27 +272,69 @@ if !(_tpl isEqualType createHashMap && { count _tpl > 0 }) then {
 
 private _questions = +_tpl;
 
-// a deliberate night hold without a loss is no failing attack: do not ask
-// whether to call it off (assaultCycle aborts on break_off only)
+// prune questions that cannot apply to the current tactical state
 private _assaultState = _state getOrDefault ["assault", "none"];
-if (_assaultState isEqualType createHashMap && { (_assaultState getOrDefault ["night_hold", false]) isEqualTo true }) then {
-    private _lost = _assaultState getOrDefault ["lost", createHashMap];
-    if !(_lost isEqualType createHashMap) then { _lost = createHashMap; };
-    if (((_lost getOrDefault ["u", 0]) + (_lost getOrDefault ["g", 0])) == 0) then {
-        _questions deleteAt "break_off";
+if (_assaultState isEqualTo "none") then {
+    _questions deleteAt "break_off";
+    _questions deleteAt "commit_reserve";
+    _questions deleteAt "prep_fires";
+} else {
+    if (_assaultState isEqualType createHashMap) then {
+        if ((_assaultState getOrDefault ["reserve", "none"]) isNotEqualTo "held") then {
+            _questions deleteAt "commit_reserve";
+        };
+        private _prepOk = (_assaultState getOrDefault ["state", ""]) isEqualTo "STAGE"
+            && { (_state getOrDefault ["arty_ready", false]) isEqualTo true };
+        if (_prepOk && { !isNil "AIC_fnc_artyGuns" }) then {
+            private _aId = _assaultState getOrDefault ["obj", ""];
+            private _aObj = if (_aId isEqualType "" && { _aId isNotEqualTo "" }) then { [_cmd, _aId] call AIC_fnc_getObjective } else { createHashMap };
+            private _aPos = _aObj getOrDefault ["pos", []];
+            if (_aPos isEqualType [] && { count _aPos >= 2 }) then {
+                private _gd = _cmd getOrDefault ["groupData", createHashMap];
+                _prepOk = ((_cmd getOrDefault ["groups", []]) findIf {
+                    private _gRec = if (_gd isEqualType createHashMap) then { _gd getOrDefault [hashValue _x, createHashMap] } else { createHashMap };
+                    !isNull _x
+                        && { (_gRec getOrDefault ["type", ""]) isEqualTo "ARTY" }
+                        && { !((_gRec getOrDefault ["task", "IDLE"]) in ["RETREAT", "TRANSPORT", "TRANSPORTED", "RTB"]) }
+                        && { ([_x, true, "HE", _aPos] call AIC_fnc_artyGuns) isNotEqualTo [] }
+                }) >= 0;
+            };
+        };
+        if (!_prepOk) then {
+            _questions deleteAt "prep_fires";
+        };
+        // a deliberate night hold without a loss is no failing attack: do not ask
+        // whether to call it off (assaultCycle aborts on break_off only)
+        if ((_assaultState getOrDefault ["night_hold", false]) isEqualTo true) then {
+            private _lost = _assaultState getOrDefault ["lost", createHashMap];
+            if !(_lost isEqualType createHashMap) then { _lost = createHashMap; };
+            if (((_lost getOrDefault ["u", 0]) + (_lost getOrDefault ["g", 0])) == 0) then {
+                _questions deleteAt "break_off";
+            };
+        };
     };
 };
 
-// the main effort is chosen among the best-scored objectives, by id
-private _cands = (_state getOrDefault ["objs", []]) select { _x isEqualType createHashMap && { (_x getOrDefault ["id", ""]) != "" } };
+// the main effort is chosen among actionable best-scored objectives, by id
+private _cands = (_state getOrDefault ["objs", []]) select {
+    _x isEqualType createHashMap
+        && { (_x getOrDefault ["id", ""]) != "" }
+        && {
+            private _own = _x getOrDefault ["own", "none"];
+            _own in ["enemy", "none"] || { _own isEqualTo "us" && { (_x getOrDefault ["enemy", 0]) > 0 } }
+        }
+};
 _cands = _cands select [0, 5];
 if (count _cands >= 2) then {
     private _criteria = createHashMap;
     {
-        _criteria set [_x get "id", format ["%1: held by %2, priority %3, %4 km from HQ bearing %5, enemy power %6 nearby, our power %7 there and %8 on the way",
+        private _uTxt = ["", ", urban"] select ((_x getOrDefault ["urban", false]) isEqualTo true);
+        private _rAge = _x getOrDefault ["recon", 9999];
+        private _rTxt = if (_rAge >= 9999) then { "never" } else { format ["%1s", _rAge] };
+        _criteria set [_x get "id", format ["%1: held by %2, priority %3%9, recon %10, %4 km from HQ bearing %5, enemy power %6 nearby, our power %7 there and %8 on the way",
             _x getOrDefault ["name", _x get "id"], _x getOrDefault ["own", "none"], _x getOrDefault ["pri", 1],
             _x getOrDefault ["km", 0], _x getOrDefault ["brg", 0], _x getOrDefault ["enemy", 0],
-            _x getOrDefault ["ours", 0], _x getOrDefault ["coming", 0]]];
+            _x getOrDefault ["ours", 0], _x getOrDefault ["coming", 0], _uTxt, _rTxt]];
     } forEach _cands;
     _questions set ["main_effort", createHashMapFromArray [
         ["type", "choice"],

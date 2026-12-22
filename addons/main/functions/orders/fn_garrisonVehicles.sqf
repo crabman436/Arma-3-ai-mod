@@ -50,8 +50,8 @@ params [
 if (!isServer || {isNull _group} || {count _obj == 0}) exitWith {[]};
 private _layout = [_obj] call AIC_fnc_garrisonLayout;
 if (count _layout == 0) exitWith {[]};
-private _leader = leader _group;
-if (isNull _leader || {!alive _leader}) exitWith {[]};
+private _leader = [_group, false] call AIC_fnc_groupLeader;
+if (isNull _leader) exitWith {[]};
 
 // the vehicles the group crews, the leader's first (none with a player aboard:
 // nobody halts or stops the engine of a player's vehicle)
@@ -133,17 +133,27 @@ _order sort true;
     private _p = _vergeCache getOrDefault [_idx, []];
     if (_p isEqualTo []) then {
         // beside the road, 20 m inside the ring: the nearest spot with room on
-        // either side, from the verge outwards (a town's streets have little)
+        // either side, from the verge outwards (a town's streets have little);
+        // prefer a spot with terrain LOS 150 m out along the approach
         private _inner = _rp getPos [20, _dir + 180];
+        private _fallbackVerge = [];
         {
             private _off = _x;
             {
                 private _q = _inner getPos [(_w / 2) + _off, _dir + _x];
                 _q = [_q select 0, _q select 1, 0];
-                if ([_q] call _fnc_spotOk) exitWith {_p = _q};
+                if ([_q] call _fnc_spotOk) then {
+                    if (_fallbackVerge isEqualTo []) then {_fallbackVerge = _q};
+                    private _lookOut = _q getPos [150, _dir];
+                    if (!terrainIntersectASL [(AGLToASL _q) vectorAdd [0, 0, 2], (AGLToASL [_lookOut select 0, _lookOut select 1, 0]) vectorAdd [0, 0, 2]]) then {
+                        _p = _q;
+                    };
+                };
+                if (_p isNotEqualTo []) exitWith {};
             } forEach [90, -90];
             if (_p isNotEqualTo []) exitWith {};
         } forEach [4, 7, 10, 14];
+        if (_p isEqualTo []) then {_p = _fallbackVerge};
         if (_p isEqualTo []) then {_p = [_inner select 0, _inner select 1, 0]};
         _vergeCache set [_idx, _p];
     };

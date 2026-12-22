@@ -142,6 +142,30 @@ if (_type in ["MOTOR", "MECH", "ARMOR"]) then {
     } forEach _vehicles;
     {
         private _veh = _x;
+        private _claimedPaths = [];
+        {
+            if ((assignedVehicle _x) isEqualTo _veh) then {
+                private _vr = assignedVehicleRole _x;
+                if (count _vr >= 2 && { (_vr select 1) isEqualType [] }) then {
+                    _claimedPaths pushBackUnique (_vr select 1);
+                };
+            };
+        } forEach _alive;
+        {
+            _x params ["_u", "_role", "", "_turretPath", ["_isPersonTurret", false]];
+            if (
+                _role in ["commander", "turret"]
+                && { !_isPersonTurret }
+                && { isNull _u }
+                && { _turretPath isEqualType [] }
+                && { !(_turretPath in _claimedPaths) }
+            ) then {
+                _seats pushBack ["assignAsTurret", [_veh, _turretPath]];
+            };
+        } forEach (fullCrew [_veh, "", true]);
+    } forEach _vehicles;
+    {
+        private _veh = _x;
         private _takenCargo = {
             isNull objectParent _x
             && { (assignedVehicle _x) isEqualTo _veh }

@@ -56,8 +56,8 @@ params [
 ];
 
 if (isNull _group || {count _rec == 0}) exitWith {false};
-private _leader = leader _group;
-if (isNull _leader || {!alive _leader}) exitWith {false};
+private _leader = [_group, false] call AIC_fnc_groupLeader;
+if (isNull _leader) exitWith {false};
 private _hasThreat = count _threatPos >= 2;
 
 private _token = _group getVariable ["AIC_orderToken", 0];
@@ -86,11 +86,48 @@ private _vehicles = [];
     };
 } forEach (units _group);
 
+// --- wait for arrival near objective before scattering vehicles to posts ---
+if (!(_group getVariable ["AIC_vehPostsDeployed", true])) exitWith {
+    private _objId = _rec getOrDefault ["objective", ""];
+    private _objRec = if (_objId isEqualType "" && {_objId isNotEqualTo ""}) then {[_cmd, _objId] call AIC_fnc_getObjective} else {createHashMap};
+    private _objPos = _objRec getOrDefault ["pos", _rec getOrDefault ["taskPos", []]];
+    private _objR = _objRec getOrDefault ["radius", 150];
+    if (!(_objR isEqualType 0) || {_objR <= 0}) then {_objR = 150};
+    private _arrived = (_objPos isEqualType [] && {count _objPos >= 2} && {(_leader distance2D _objPos) <= (_objR + 400)})
+        || {(_vehicles findIf {(_x distance2D ((_x getVariable "AIC_vehPost") select 0)) <= 450}) >= 0};
+    if (!_arrived) exitWith {
+        _rec set ["garrisonTime", time];
+        false
+    };
+    _group setVariable ["AIC_vehPostsDeployed", true];
+    [_group, false] call AIC_fnc_setMarch;
+    _rec set ["garrisonTime", time];
+    private _watchCount = 0;
+    {
+        private _v = _x;
+        if (!(_v getVariable ["AIC_vehPosted", false]) && {_v isNotEqualTo _leaderVeh}) then {
+            private _p = (_v getVariable "AIC_vehPost") select 0;
+            private _crewStop = (crew _v) select {alive _x && {(group _x) isEqualTo _group} && {!isPlayer _x}};
+            if (_crewStop isNotEqualTo []) then {[_crewStop, "doStop"] call AIC_fnc_do};
+            [_v, "doMove", _p] call AIC_fnc_do;
+            _watchCount = _watchCount + 1;
+        };
+    } forEach _vehicles;
+    if (_watchCount > 0) then {
+        private _watchId = (_group getVariable ["AIC_vehWatchId", 0]) + 1;
+        _group setVariable ["AIC_vehWatchId", _watchId];
+        _group setVariable ["AIC_vehWatch", true];
+        [_group, _token, _threatPos, _watchId] spawn AIC_fnc_vehiclePostWatch;
+    };
+    false
+};
+
 // --- done: follow the threat round --------------------------------------------------------
 if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
+    private _calm = (time - (_rec getOrDefault ["lastEngaged", -1e6])) > AIC_PATH_CALM;
     // a vehicle let go (an engagement, a handover) that drifted off its post
     // is sent back once the group is calm, the watcher with it
-    if ((time - (_rec getOrDefault ["lastEngaged", -1e6])) > AIC_PATH_CALM) then {
+    if (_calm) then {
         private _back = _vehicles select {
             _x isNotEqualTo _leaderVeh && {!(_x getVariable ["AIC_vehHeld", false])}
             && {(_x distance2D ((_x getVariable "AIC_vehPost") select 0)) > (3 * AIC_VEHPOST_HOLD)}
@@ -107,13 +144,30 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
             _rec set ["garrisonDone", false];
             _rec set ["garrisonTime", time];
             _rec set ["garrisonWatchDir", -1];
+            private _watchId = (_group getVariable ["AIC_vehWatchId", 0]) + 1;
+            _group setVariable ["AIC_vehWatchId", _watchId];
             _group setVariable ["AIC_vehWatch", true];
-            [_group, _token, _threatPos] spawn AIC_fnc_vehiclePostWatch;
+            [_group, _token, _threatPos, _watchId] spawn AIC_fnc_vehiclePostWatch;
         };
+        private _reHold = _vehicles select {
+            _x isNotEqualTo _leaderVeh && {!(_x getVariable ["AIC_vehHeld", false])}
+            && {(_x distance2D ((_x getVariable "AIC_vehPost") select 0)) <= (3 * AIC_VEHPOST_HOLD)}
+        };
+        {
+            [_x, _group, _threatPos, !_hasThreat] call AIC_fnc_holdVehicle;
+        } forEach _reHold;
     };
     // the leader took over a held vehicle (his own was lost): its driver drives again
     if (!isNull _leaderVeh && {_leaderVeh getVariable ["AIC_vehHeld", false]}) then {
         [_leaderVeh, _group] call AIC_fnc_releaseVehicle;
+    };
+    private _infPlaced = (_rec getOrDefault ["vehInfPlaced", false]) isEqualTo true;
+    if (_infPlaced && {_holdPath} && {_calm}) then {
+        private _backFoot = (units _group) select {
+            alive _x && {isNull objectParent _x} && {!(_x getVariable ["AIC_pathOff", false])}
+            && {private _s = _x getVariable ["AIC_garrisonSpot", []]; _s isNotEqualTo [] && {((ASLToAGL getPosASL _x) distance _s) < 3}}
+        };
+        if (_backFoot isNotEqualTo []) then {[_group, false, _backFoot] call AIC_fnc_garrisonPath};
     };
     if (_hasThreat) then {
         private _dir = (getPosATL _leader) getDir _threatPos;
@@ -121,6 +175,10 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
         if (_old < 0 || {(abs ((_dir - _old + 540) % 360 - 180)) > 45}) then {
             _rec set ["garrisonWatchDir", _dir];
             if (_vehicles isNotEqualTo []) then {[_vehicles, "doWatch", _threatPos] call AIC_fnc_do};
+            if (_infPlaced) then {
+                private _watchFoot = (units _group) select {alive _x && {isNull objectParent _x} && {!(_x getVariable ["AIC_sentry", false])}};
+                if (_watchFoot isNotEqualTo []) then {[_watchFoot, "doWatch", _threatPos] call AIC_fnc_do};
+            };
         };
     };
     true
@@ -133,7 +191,7 @@ private _moving = 0;
     if (_v getVariable ["AIC_vehPosted", false]) then {continue};
     (_v getVariable "AIC_vehPost") params ["_p", "_dir"];
     private _d = _v distance2D _p;
-    private _spd = speed _v;
+    private _spd = abs (speed _v);
     // at its post: on the spot and slowing down (a car driving through at
     // speed is not there yet), or halted within 3 x the post radius of it
     private _there = (_d < AIC_VEHPOST_NEAR && {_spd < 8}) || {_d < (3 * AIC_VEHPOST_NEAR) && {_spd < 0.5}};
@@ -151,7 +209,7 @@ private _moving = 0;
         _moving = _moving + 1;
         continue;
     };
-    if (_there || {_stopped && {_retried} && {_age > 90}} || {_age > AIC_VEHPOST_TIMEOUT}) then {
+    if (_there || {_stopped && {_retried} && {_age > 90}} || {_age > AIC_VEHPOST_TIMEOUT && {_d < 300 || {_spd < 2} || {_age > (AIC_VEHPOST_TIMEOUT * 2)}}}) then {
         // the leader's vehicle holds by its waypoint; the others' crews are
         // stopped (doStop takes men) and the driver's movement switched off,
         // so the vehicle neither circles round the spot its move ended at
@@ -176,8 +234,10 @@ if (_moving > 0) exitWith {
         && {!(_group getVariable ["AIC_vehWatch", false])}
         && {(_vehicles findIf {_x isNotEqualTo _leaderVeh && {!(_x getVariable ["AIC_vehPosted", false])}}) >= 0}
     ) then {
+        private _watchId = (_group getVariable ["AIC_vehWatchId", 0]) + 1;
+        _group setVariable ["AIC_vehWatchId", _watchId];
         _group setVariable ["AIC_vehWatch", true];
-        [_group, _token, _threatPos] spawn AIC_fnc_vehiclePostWatch;
+        [_group, _token, _threatPos, _watchId] spawn AIC_fnc_vehiclePostWatch;
     };
     false
 };

@@ -52,15 +52,13 @@ if ((getNumber (configOf _veh >> "vtol")) > 0 && { count _rec > 0 }) then {
     private _cfg = configFile >> "CfgWorlds" >> worldName;
     if (_fId > 0) then {
         private _sec = _cfg >> "SecondaryAirports";
-        if (isClass _sec && { (_fId - 1) < count _sec }) then {
-            private _sub = _sec select (_fId - 1);
-            _cfg = if (isClass _sub) then { _sub } else { configNull };
-        } else {
-            _cfg = configNull;
-        };
+        private _subs = if (isClass _sec) then { "true" configClasses _sec } else { [] };
+        _cfg = _subs param [_fId - 1, configNull];
     };
 
     private _spot = [];
+    private _oldPad = _rec getOrDefault ["pickupLz", objNull];
+    if !(_oldPad isEqualType objNull) then { _oldPad = objNull; };
     if (!isNull _cfg) then {
         private _ils = getArray (_cfg >> "ilsPosition");
         private _dir = getArray (_cfg >> "ilsDirection");
@@ -73,25 +71,35 @@ if ((getNumber (configOf _veh >> "vtol")) > 0 && { count _rec > 0 }) then {
                         private _d = _x;
                         {
                             private _p = _fPos vectorAdd (_v vectorMultiply (_d * _x));
-                            if (!surfaceIsWater _p && { (_p isFlatEmpty [25, -1, 0.15, 20, 0, false, objNull]) isNotEqualTo [] }) exitWith { _spot = _p; };
+                            private _clear = !surfaceIsWater _p
+                                && { (_p isFlatEmpty [25, -1, 0.15, 20, 0, false, objNull]) isNotEqualTo [] }
+                                && { ((_p nearObjects ["Land_HelipadEmpty_F", 45]) findIf { _x isNotEqualTo _oldPad }) < 0 }
+                                && { ((_p nearEntities ["Air", 45]) findIf { _x isNotEqualTo _veh && { alive _x } }) < 0 };
+                            if (_clear) exitWith { _spot = _p; };
                         } forEach [-1, 1];
                         if (_spot isNotEqualTo []) exitWith {};
                     } forEach [250, 400, 150, 500, 100];
                 };
             };
             if (_spot isEqualTo []) then {
-                _spot = [_fPos, 0, 300, 40, 0, 0.15, 0, [], [_fPos, _fPos]] call BIS_fnc_findSafePos;
+                private _blacklist = [];
+                {
+                    if (_x isNotEqualTo _oldPad) then { _blacklist pushBack [getPosATL _x, 45, 45, 0, false]; };
+                } forEach (_fPos nearObjects ["Land_HelipadEmpty_F", 350]);
+                {
+                    if (_x isNotEqualTo _veh && { alive _x }) then { _blacklist pushBack [getPosATL _x, 45, 45, 0, false]; };
+                } forEach (_fPos nearEntities ["Air", 350]);
+                _spot = [_fPos, 0, 300, 40, 0, 0.15, 0, _blacklist, [_fPos, _fPos]] call BIS_fnc_findSafePos;
             };
         };
     };
 
     if (_spot isNotEqualTo []) then {
-        private _oldPad = _rec getOrDefault ["pickupLz", objNull];
         private _pad = objNull;
-        if (_oldPad isEqualType objNull && { !isNull _oldPad } && { (_oldPad distance2D _spot) <= 30 }) then {
+        if (!isNull _oldPad && { (_oldPad distance2D _spot) <= 30 }) then {
             _pad = _oldPad;
         } else {
-            if (_oldPad isEqualType objNull && { !isNull _oldPad } && { _oldPad isNotEqualTo (_rec getOrDefault ["lz", objNull]) }) then { deleteVehicle _oldPad; };
+            if (!isNull _oldPad && { _oldPad isNotEqualTo (_rec getOrDefault ["lz", objNull]) }) then { deleteVehicle _oldPad; };
             _pad = createVehicle ["Land_HelipadEmpty_F", [_spot select 0, _spot select 1, 0], [], 0, "CAN_COLLIDE"];
             _rec set ["pickupLz", _pad];
         };

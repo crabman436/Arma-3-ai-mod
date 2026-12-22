@@ -20,10 +20,11 @@ params [["_group", grpNull, [grpNull]]];
 
 if (!isServer || { isNull _group }) exitWith { false };
 
-if (local _group) then {
+if (local _group) exitWith {
     deleteGroup _group;
-} else {
-    _group remoteExecCall ["deleteGroup", groupOwner _group];
+    true
 };
-
+private _owner = groupOwner _group;
+if (_owner <= 0) exitWith { false };
+_group remoteExecCall ["deleteGroup", _owner];
 true

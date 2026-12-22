@@ -23,8 +23,11 @@ private _tgt = [];
 } forEach [3800, 3500, 4300];
 if (_tgt isEqualTo []) exitWith { [_id, "no land target 3.5-4.3 km from the airfield"] call AIC_T_skip; };
 
-private _hpos = _af findEmptyPosition [30, 400, _cls];
-if (_hpos isEqualTo []) then { _hpos = _af; };
+private _hpos = _af findEmptyPosition [20, 50, _cls];
+if (_hpos isEqualTo []) then {
+    private _fb = [_af, 30, 400, 14, 0, 0.2, 0, [], [_af, _af]] call BIS_fnc_findSafePos;
+    _hpos = if (count _fb >= 2) then { [_fb select 0, _fb select 1, 0] } else { _af };
+};
 private _heli = createVehicle [_cls, _hpos, [], 0, "NONE"];
 private _hg = createVehicleCrew _heli;
 _heli allowDamage false;

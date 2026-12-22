@@ -13,31 +13,39 @@
              of the target, AIC_fnc_gatherIntel) to the air group with full
              knowledge, and has the crew target a known vehicle (else man)
              from the highest-"power" such contact (doTarget),
-          4. an attack run: a MOVE to the initial point AIC_CAS_IP_PLANE /
-             AIC_CAS_IP_HELI short of the target on the side the aircraft
-             comes from, via a detour around known hostile spots on the way
-             (AIC_fnc_flightPath), then SAD over the target (COMBAT / RED /
-             FULL), then an egress MOVE the same distance beyond it, so the
-             aircraft comes in straight and leaves the target's guns behind,
-          5. LOITER waypoint near the commander's HQ (AWARE / YELLOW) to
-             return to and hold after the strike.
-        Planes fly at 300 m, helicopters at 60 m.
+          4. an attack run (mode "CAS", default):
+             - planes fly at 450 m, sample 3 IP bearings (direct, +-40 deg)
+               away from known AA contacts, run in from AIC_CAS_IP_PLANE,
+               SAD over the target, break 105 deg toward the safer flank,
+               and route back to loiter via AIC_fnc_flightPath,
+             - helicopters fly at 60 m to a standoff battle position
+               AIC_CAS_IP_HELI short of the target (also AA-avoiding across 3 bearings),
+               engage from standoff SAD, break laterally 100 deg toward
+               the safer flank, and return to loiter via AIC_fnc_flightPath,
+           or an air intercept (mode "CAP"): matches target altitude
+           (150..800 m), reveals nearby airborne contacts, intercepts with
+           SAD, and returns to high loiter,
+        5. LOITER waypoint near the commander's HQ (AWARE / YELLOW) to
+           return to and hold after the sortie.
         The group record gets task "SUPPORT"; the index of the loiter
         waypoint is stored on the group as "AIC_airLoiterWp" so the support
         cycle knows when the aircraft is back and available again.
-        Sets "lastAirTime" on the commander and reports to players.
-        Cooldowns and target choice are the caller's (AIC_fnc_supportCycle).
+        Sets "lastAirTime" ("lastCapTime" for "CAP") on the commander and
+        reports to players. Cooldowns and target choice are the caller's
+        (AIC_fnc_supportCycle).
 
     Parameters:
         0: HASHMAP - commander
         1: GROUP   - air group (type HELI or PLANE)
         2: ARRAY   - target position
+        3: STRING  - (optional) sortie mode: "CAS" (default) or "CAP"
 
     Returns:
         BOOL - true if the group was tasked
 
     Example:
         [_cmd, _heliGroup, _threatPos] call AIC_fnc_tasksAir;
+        [_cmd, _planeGroup, _airPos, "CAP"] call AIC_fnc_tasksAir;
 */
 
 #include "\z\aic\addons\main\script_component.hpp"
@@ -45,18 +53,23 @@
 params [
     ["_cmd", createHashMap, [createHashMap]],
     ["_group", grpNull, [grpNull]],
-    ["_pos", [], [[]]]
+    ["_pos", [], [[]]],
+    ["_mode", "CAS", [""]]
 ];
 
 if (!isServer) exitWith { false };
 if (count _cmd == 0 || { isNull _group } || { count _pos < 2 }) exitWith { false };
 if (({ alive _x } count units _group) == 0) exitWith { false };
 
+_mode = toUpperANSI _mode;
+if (_mode isNotEqualTo "CAP") then { _mode = "CAS"; };
+
 private _side = _cmd getOrDefault ["side", side _group];
 private _target = [_pos select 0, _pos select 1, 0];
-private _leader = leader _group;
+private _leader = [_group] call AIC_fnc_groupLeader;
 private _veh = vehicle _leader;
 private _isPlane = _veh isKindOf "Plane";
+private _now = time;
 
 private _hq = _cmd getOrDefault ["hq", []];
 if !(_hq isEqualType [] && { count _hq >= 2 }) then { _hq = getPosATL _leader; };
@@ -108,9 +121,23 @@ if (_vehList isEqualTo [] && { !isNull _veh } && { alive _veh } && { _veh isKind
 // point it at the most valuable of them
 private _prey = objNull;
 private _preyPower = -1;
+private _aaContacts = [];
+private _capAlt = [200, 400] select _isPlane;
+private _revealRange = [400, 800] select (_mode isEqualTo "CAP");
 {
     private _cPos = _x getOrDefault ["pos", []];
-    if (_cPos isEqualType [] && { count _cPos >= 2 } && { (_cPos distance2D _target) < 400 }) then {
+    if !(_cPos isEqualType [] && { count _cPos >= 2 }) then { continue };
+    private _seen = _x getOrDefault ["lastSeen", -1e6];
+    private _aa = _x getOrDefault ["aaLevel", 0];
+    if (_seen isEqualType 0 && { (_now - _seen) <= 120 } && { _aa isEqualType 0 } && { _aa >= 1 }) then {
+        _aaContacts pushBack [_cPos, _aa];
+    };
+    if ((_cPos distance2D _target) < _revealRange) then {
+        private _maxAge = [120, 45] select (_mode isEqualTo "CAP");
+        if !(_seen isEqualType 0 && { (_now - _seen) <= _maxAge }) then { continue };
+        private _airContact = (_x getOrDefault ["airborne", false]) isEqualTo true;
+        if (_mode isEqualTo "CAP" && { !_airContact }) then { continue };
+        if (_mode isEqualTo "CAS" && { _airContact }) then { continue };
         private _known = (_x getOrDefault ["known", []]) select { alive _x };
         { [_group, "reveal", [_x, 4]] call AIC_fnc_do; } forEach _known;
         // a known vehicle first, else a known man
@@ -119,6 +146,11 @@ private _preyPower = -1;
         if (!isNull _pick && { _power isEqualType 0 } && { _power > _preyPower }) then {
             _preyPower = _power;
             _prey = _pick;
+            if (_mode isEqualTo "CAP" && { _pick isKindOf "Air" }) then {
+                private _pAsl = getPosASL _pick;
+                private _h = if (surfaceIsWater _pAsl) then { _pAsl select 2 } else { (getPosATL _pick) select 2 };
+                _capAlt = ((round _h) max 150) min 800;
+            };
         };
     };
 } forEach (_cmd getOrDefault ["knownEnemies", []]);
@@ -128,7 +160,7 @@ if (alive _prey) then {
     } forEach _vehList;
 };
 
-private _flyHeight = [60, 300] select _isPlane;
+private _flyHeight = if (_mode isEqualTo "CAP") then { _capAlt } else { [60, 450] select _isPlane };
 { [_x, "flyInHeight", _flyHeight] call AIC_fnc_do; } forEach _vehList;
 
 private _fnc_wp = {
@@ -142,35 +174,85 @@ private _fnc_wp = {
     _wp
 };
 
-// the attack run: initial point on the side the aircraft comes from, around
-// what is known to be hostile on the way there
-private _vPos = getPosATL _veh;
-private _runIn = _target getDir _vPos;
-private _ipDist = [AIC_CAS_IP_HELI, AIC_CAS_IP_PLANE] select _isPlane;
-private _ip = _target getPos [_ipDist, _runIn];
-_ip = [_ip select 0, _ip select 1, 0];
-private _first = [];
-if ((_vPos distance2D _ip) > 500) then {
-    private _via = [_cmd, [_vPos select 0, _vPos select 1, 0], _ip] call AIC_fnc_flightPath;
-    if (_via isNotEqualTo []) then {
-        _first = [_via, "MOVE", "AWARE", "YELLOW", "FULL", 300] call _fnc_wp;
-    };
-    private _wpIp = [_ip, "MOVE", "AWARE", "RED", "FULL", 250] call _fnc_wp;
-    if (_first isEqualTo []) then { _first = _wpIp; };
+// danger score along a candidate point / midpoint from known AA sites
+private _fnc_aaScore = {
+    params ["_p"];
+    private _s = 0;
+    {
+        _x params ["_ap", "_lvl"];
+        private _rad = [1100, 2200] select (_lvl >= 2);
+        if ((_p distance2D _ap) < _rad) then { _s = _s + _lvl; };
+    } forEach _aaContacts;
+    _s
 };
-
-private _wpStrike = [_target, "SAD", "COMBAT", "RED", "FULL", [250, 600] select _isPlane] call _fnc_wp;
-if (_first isEqualTo []) then { _first = _wpStrike; };
-
-// straight through and out, then back to the loiter
-private _egress = _target getPos [_ipDist, _runIn + 180];
-[[_egress select 0, _egress select 1, 0], "MOVE", "AWARE", "YELLOW", "FULL", 300] call _fnc_wp;
 
 // loiter point offset from HQ toward the target so aircraft stay useful
 private _loiterRadius = [500, 1200] select _isPlane;
 private _dirToTarget = _hq getDir _target;
 private _loiterPos = _hq getPos [(_loiterRadius * 0.5) min ((_hq distance2D _target) * 0.3), _dirToTarget];
 _loiterPos set [2, 0];
+
+private _vPos = getPosATL _veh;
+private _runIn = _target getDir _vPos;
+private _first = [];
+if (_mode isEqualTo "CAP") then {
+    if ((_vPos distance2D _target) > 1000) then {
+        private _via = [_cmd, [_vPos select 0, _vPos select 1, 0], _target, _isPlane] call AIC_fnc_flightPath;
+        if (_via isNotEqualTo []) then {
+            _first = [_via, "MOVE", "AWARE", "YELLOW", "FULL", 350] call _fnc_wp;
+        };
+    };
+    private _wpCap = [_target, "SAD", "COMBAT", "RED", "FULL", 800] call _fnc_wp;
+    if (_first isEqualTo []) then { _first = _wpCap; };
+} else {
+    private _ipDist = [AIC_CAS_IP_HELI, AIC_CAS_IP_PLANE] select _isPlane;
+    // pick the safest IP / battle-position bearing across direct and +-40 deg
+    private _bestRunIn = _runIn;
+    private _bestScore = 1e9;
+    {
+        private _b = _runIn + _x;
+        private _cand = _target getPos [_ipDist, _b];
+        private _mid = _target getPos [_ipDist * 0.5, _b];
+        private _sc = ([_cand] call _fnc_aaScore) + ([_mid] call _fnc_aaScore);
+        if (_sc < _bestScore) then {
+            _bestScore = _sc;
+            _bestRunIn = _b;
+        };
+    } forEach [0, 40, -40];
+    _runIn = _bestRunIn;
+    private _ip = _target getPos [_ipDist, _runIn];
+    _ip = [_ip select 0, _ip select 1, 0];
+    if ((_vPos distance2D _ip) > 500) then {
+        private _via = [_cmd, [_vPos select 0, _vPos select 1, 0], _ip, _isPlane] call AIC_fnc_flightPath;
+        if (_via isNotEqualTo []) then {
+            _first = [_via, "MOVE", "AWARE", "YELLOW", "FULL", 300] call _fnc_wp;
+        };
+        private _wpIp = [_ip, "MOVE", "AWARE", "RED", "FULL", 250] call _fnc_wp;
+        if (_first isEqualTo []) then { _first = _wpIp; };
+    };
+
+    if (_isPlane) then {
+        private _wpStrike = [_target, "SAD", "COMBAT", "RED", "FULL", 600] call _fnc_wp;
+        if (_first isEqualTo []) then { _first = _wpStrike; };
+    } else {
+        // gunships fight from the standoff battle position instead of overflying
+        private _wpBp = [_ip, "SAD", "COMBAT", "RED", "FULL", 350] call _fnc_wp;
+        if (_first isEqualTo []) then { _first = _wpBp; };
+    };
+
+    // flank break toward the safer side, then detour back to loiter
+    private _breakAngle = [100, 105] select _isPlane;
+    private _egressL = _target getPos [_ipDist, _runIn - _breakAngle];
+    private _egressR = _target getPos [_ipDist, _runIn + _breakAngle];
+    private _egress = if (([_egressL] call _fnc_aaScore) <= ([_egressR] call _fnc_aaScore)) then { _egressL } else { _egressR };
+    _egress = [_egress select 0, _egress select 1, 0];
+    [_egress, "MOVE", "AWARE", "YELLOW", "FULL", 300] call _fnc_wp;
+
+    private _retVia = [_cmd, _egress, _loiterPos, _isPlane] call AIC_fnc_flightPath;
+    if (_retVia isNotEqualTo []) then {
+        [_retVia, "MOVE", "AWARE", "YELLOW", "NORMAL", 300] call _fnc_wp;
+    };
+};
 
 private _wpLoiter = _group addWaypoint [_loiterPos, 0];
 _wpLoiter setWaypointType "LOITER";
@@ -185,7 +267,7 @@ _wpLoiter setWaypointCompletionRadius 100;
 _group setVariable ["AIC_airLoiterWp", _wpLoiter select 1];
 
 // ---------------------------------------------------------------- bookkeeping
-_cmd set ["lastAirTime", time];
+_cmd set [["lastAirTime", "lastCapTime"] select (_mode isEqualTo "CAP"), time];
 
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 private _record = _groupData getOrDefault [hashValue _group, createHashMap];
@@ -200,15 +282,17 @@ if (count _record > 0) then {
     _record set ["lastMoveTime", time];
 };
 
-["tasksAir (%1): %2 (%3) tasked with CAS at %4, run-in from %5 degrees%6", [
+["tasksAir (%1): %2 (%3) tasked with %7 at %4, run-in from %5 degrees%6", [
     _side, groupId _group, typeOf _veh, mapGridPosition _target, round _runIn,
-    if (isNull _prey) then { "" } else { format [", target %1", typeOf _prey] }
+    if (isNull _prey) then { "" } else { format [", target %1", typeOf _prey] },
+    _mode
 ]] call AIC_fnc_log;
 
 if (([_cmd, "reportToPlayers"] call AIC_fnc_getSetting) isEqualTo true) then {
     private _name = getText (configOf _veh >> "displayName");
     if (_name isEqualTo "") then { _name = "Air support"; };
-    [_side, format ["%1 (%2) inbound for close air support on grid %3.", groupId _group, _name, mapGridPosition _target]] call AIC_fnc_sideMessage;
+    private _mission = ["close air support", "air intercept"] select (_mode isEqualTo "CAP");
+    [_side, format ["%1 (%2) inbound for %3 on grid %4.", groupId _group, _name, _mission, mapGridPosition _target]] call AIC_fnc_sideMessage;
 };
 
 true

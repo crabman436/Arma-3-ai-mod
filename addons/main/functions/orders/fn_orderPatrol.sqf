@@ -41,8 +41,8 @@ params [
 ];
 
 if (isNull _group || {count _pos < 2}) exitWith {false};
-private _leader = leader _group;
-if (isNull _leader || {!alive _leader}) exitWith {false};
+private _leader = [_group] call AIC_fnc_groupLeader;
+if (isNull _leader) exitWith {false};
 
 if (_type isEqualTo "") then { _type = [_group] call AIC_fnc_classifyGroup; };
 _radius = _radius max 50;
@@ -55,9 +55,8 @@ if (_type in ["STATIC", "ARTY"]) exitWith {
     false
 };
 
-[_group] call AIC_fnc_clearWaypoints;
-
 if (_type == "PLANE") exitWith {
+    [_group] call AIC_fnc_clearWaypoints;
     private _wp = _group addWaypoint [_center, 0];
     _wp setWaypointType "LOITER";
     _wp setWaypointLoiterType "CIRCLE_L";
@@ -155,16 +154,21 @@ if (_points isEqualTo []) exitWith {
         if (_water isNotEqualTo []) then { _holdPos = _water; };
     };
     if (_isNaval && {!surfaceIsWater _holdPos}) exitWith { false };
+    [_group] call AIC_fnc_clearWaypoints;
     private _wp = _group addWaypoint [_holdPos, 0];
     _wp setWaypointType "MOVE";
     _wp setWaypointBehaviour "AWARE";
+    _wp setWaypointCombatMode "YELLOW";
+    _wp setWaypointSpeed "NORMAL";
     _wp setWaypointCompletionRadius 30;
     private _wpH = _group addWaypoint [_holdPos, 0];
     _wpH setWaypointType "HOLD";
+    _wpH setWaypointCombatMode "YELLOW";
     [_group, "setCurrentWaypoint", _wp] call AIC_fnc_do;
-    false
+    true
 };
 
+[_group] call AIC_fnc_clearWaypoints;
 private _first = [];
 {
     private _wp = _group addWaypoint [_x, 0];

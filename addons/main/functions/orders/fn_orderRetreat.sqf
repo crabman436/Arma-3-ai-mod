@@ -56,8 +56,8 @@ if (count _fromPos < 2 && {_handed isEqualType []} && {count _handed == 2}) then
 };
 
 if (count _pos < 2) exitWith {false};
-private _leader = leader _group;
-if (isNull _leader || {!alive _leader}) exitWith {false};
+private _leader = [_group] call AIC_fnc_groupLeader;
+if (isNull _leader) exitWith {false};
 
 if (_type isEqualTo "") then { _type = [_group] call AIC_fnc_classifyGroup; };
 private _dest = [_pos select 0, _pos select 1, 0];
@@ -104,7 +104,7 @@ if (count _fromPos >= 2 && {_type in ["INF", "MOTOR", "MECH", "ARMOR"]}) then {
         _first setWaypointType "MOVE";
         // the leg out of contact is a fighting withdrawal: fire at will
         // without leaving the formation, then careless and quiet beyond it
-        [_group, "setBehaviour", "AWARE"] call AIC_fnc_do;
+        [_group, "setBehaviourStrong", "AWARE"] call AIC_fnc_do;
         [_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;
         _first setWaypointBehaviour "AWARE";
         _first setWaypointCombatMode "YELLOW";
@@ -114,7 +114,7 @@ if (count _fromPos >= 2 && {_type in ["INF", "MOTOR", "MECH", "ARMOR"]}) then {
     };
 };
 if (_first isEqualTo []) then {
-    [_group, "setBehaviour", "CARELESS"] call AIC_fnc_do;
+    [_group, "setBehaviourStrong", "CARELESS"] call AIC_fnc_do;
     [_group, "setCombatMode", "GREEN"] call AIC_fnc_do;
 };
 
@@ -127,7 +127,7 @@ _wp setWaypointFormation (if (_isGroundVeh) then {"COLUMN"} else {"FILE"});
 _wp setWaypointCompletionRadius (if (_type == "INF") then {30} else {60});
 _wp setWaypointStatements [
     "true",
-    "if (local this) then { (group this) setBehaviour 'AWARE'; (group this) setCombatMode 'YELLOW'; (group this) setSpeedMode 'NORMAL'; };"
+    "if (local this) then { (group this) setBehaviourStrong 'AWARE'; (group this) setCombatMode 'YELLOW'; (group this) setSpeedMode 'NORMAL'; };"
 ];
 
 if (_type != "PLANE") then {

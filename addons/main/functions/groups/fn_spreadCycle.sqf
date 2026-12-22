@@ -48,16 +48,16 @@ private _list = [];
     if ((_rec getOrDefault ["overwatch", false]) isEqualTo true) then {continue};
     private _recover = _rec getOrDefault ["recover", createHashMap];
     if (_recover isEqualType createHashMap && {count _recover > 0}) then {continue};
+    private _leader = [_grp, false] call AIC_fnc_groupLeader;
+    if (isNull _leader || {!isNull objectParent _leader}) then {continue};
     // a group fighting its way in stays on its lane
     if (_task isEqualTo "ATTACK" && {count (_rec getOrDefault ["taskPos", []]) >= 2}
-        && {((leader _grp) distance2D (_rec get "taskPos")) < AIC_CROWD_ATTACK_KEEP}) then {continue};
+        && {(_leader distance2D (_rec get "taskPos")) < AIC_CROWD_ATTACK_KEEP}) then {continue};
     // waiting in an assembly area (a group still marching there may be spread)
     if ((_rec getOrDefault ["staged", false]) isEqualTo true
         && {count (_rec getOrDefault ["stagePos", []]) >= 2}
-        && {((leader _grp) distance2D (_rec get "stagePos")) < 150}) then {continue};
+        && {(_leader distance2D (_rec get "stagePos")) < 150}) then {continue};
     if (dynamicSimulationEnabled _grp) then {continue};
-    private _leader = leader _grp;
-    if (!alive _leader || {!isNull objectParent _leader}) then {continue};
     if (((units _grp) findIf {isPlayer _x}) >= 0) then {continue};
     private _engaged = _rec getOrDefault ["lastEngaged", -1e6];
     if (_engaged isEqualType 0 && {(time - _engaged) < 60}) then {continue};
@@ -110,15 +110,33 @@ private _seen = createHashMap;
     _order sort true;
     _crowd = _order apply { _crowd select (_x select 1) };
     _pos = _crowd select 0 select 2;
-    private _start = random 360;
+    private _threat = [_cmd, _pos, AIC_THREAT_RADIUS] call AIC_fnc_nearestThreat;
+    private _hasThreat = _threat isNotEqualTo [];
+    private _threatDir = if (_hasThreat) then { _pos getDir _threat } else { 0 };
+    private _start = if (_hasThreat) then { _threatDir + 75 } else { random 360 };
+    private _arc = 210;
     private _groupMoved = 0;
     {
         _x params ["_rec", "_member"];
         _seen set [hashValue _member, true];
         if (_forEachIndex > 0 && {(time - (_rec getOrDefault ["lastSpread", -1e6])) > AIC_CROWD_COOLDOWN}) then {
-            private _p = _pos getPos [AIC_CROWD_SPREAD, _start + _forEachIndex * 360 / (_count - 1)];
-            if (!surfaceIsWater _p) then {
-                [(leader _member), "doMove", [_p select 0, _p select 1, 0]] call AIC_fnc_do;
+            private _mLdr = [_member, false] call AIC_fnc_groupLeader;
+            if (isNull _mLdr) then { continue };
+            private _dir = if (_hasThreat) then {
+                if (_count == 2) then { _threatDir + 180 } else { _start + ((_forEachIndex - 1) * _arc / ((_count - 2) max 1)) }
+            } else {
+                _start + _forEachIndex * 360 / (_count - 1)
+            };
+            private _p = [];
+            {
+                _x params ["_dist", "_off"];
+                private _cand = _pos getPos [_dist, _dir + _off];
+                if (!surfaceIsWater _cand) exitWith { _p = _cand; };
+            } forEach [[AIC_CROWD_SPREAD, 0], [AIC_CROWD_SPREAD, 30], [AIC_CROWD_SPREAD, -30], [AIC_CROWD_SPREAD * 0.65, 0]];
+            if (_p isNotEqualTo []) then {
+                private _cov = [_p, 50, "forest + 2*trees + hills + 0.5*houses - 10*sea"] call AIC_fnc_bestPlace;
+                if (_cov isNotEqualTo [] && { !surfaceIsWater _cov }) then { _p = _cov; };
+                [_mLdr, "doMove", [_p select 0, _p select 1, 0]] call AIC_fnc_do;
                 _rec set ["lastSpread", time];
                 _moved = _moved + 1;
                 _groupMoved = _groupMoved + 1;

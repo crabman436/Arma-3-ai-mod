@@ -138,6 +138,9 @@ if (_kind isEqualTo "Empty") exitWith {
         if ((_rec getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED"]) then {
             ["%1: group %2 wiped out during a ride (%3)", [_side, [groupId _group, _key] select (isNull _group), _rec get "task"]] call AIC_fnc_log;
         };
+        if (["replanOnContact"] call _fnc_flag) then {
+            [_cmd, format ["group %1 wiped out", [groupId _group, _key] select (isNull _group)], true] call AIC_fnc_requestReplan;
+        };
     };
     _rec set ["removed", true];
     // a new array, never an in-place delete: a suspended commander cycle may be iterating the old one
@@ -145,6 +148,15 @@ if (_kind isEqualTo "Empty") exitWith {
     if (!isNull _group && { (_group getVariable ["AIC_marching", false]) || { (_group getVariable ["AIC_marchVehicles", []]) isNotEqualTo [] } }) then {
         if !(_group getVariable ["AIC_marching", false]) then { _group setVariable ["AIC_marching", true]; };
         [_group, false] call AIC_fnc_setMarch;
+    };
+    if (!isNull _group) then {
+        {
+            if (_x isEqualType objNull && { !isNull _x } && { alive _x }) then {
+                [_x, _group, true] call AIC_fnc_releaseVehicle;
+            };
+        } forEach (_group getVariable ["AIC_postedVehicles", []]);
+        _group setVariable ["AIC_postedVehicles", nil];
+        _group setVariable ["AIC_vehWatch", nil];
     };
     if (isNull _group || { _group getVariable ["AIC_keep", false] }) exitWith {};
     if !(["manageCleanup"] call _fnc_flag) exitWith {};

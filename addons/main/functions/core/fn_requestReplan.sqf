@@ -19,6 +19,7 @@
     Parameters:
         0: HASHMAP - commander
         1: STRING  - (optional) reason, shown in the debug log
+        2: BOOL    - (optional) urgent shock (wakes at 5 s floor), default false
 
     Returns:
         BOOL - true if a request is now pending
@@ -29,12 +30,14 @@
 
 params [
     ["_cmd", createHashMap, [createHashMap]],
-    ["_reason", "", [""]]
+    ["_reason", "", [""]],
+    ["_urgent", false, [false]]
 ];
 
 if (!isServer) exitWith { false };
 if !((_cmd getOrDefault ["enabled", false]) isEqualTo true) exitWith { false };
 
+if (_urgent) then { _cmd set ["replanUrgent", true]; };
 if ((_cmd getOrDefault ["replanRequested", false]) isEqualTo true) exitWith { true };
 
 _cmd set ["replanRequested", true];

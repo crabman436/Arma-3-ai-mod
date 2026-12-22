@@ -214,9 +214,9 @@
 #define AIC_SUPPLY_DANGER_RADIUS 400
 
 // ---------------------------------------------------------------- close air support
-// initial point of an attack run short of the target (m), per aircraft type
+// initial point / standoff battle position short of the target (m), per aircraft type
 #define AIC_CAS_IP_PLANE 2500
-#define AIC_CAS_IP_HELI 1200
+#define AIC_CAS_IP_HELI 850
 // no strike with own troops this close to the target (m)
 #define AIC_CAS_DANGER_CLOSE 200
 // planes: an airfield counts as held within an owned objective's radius plus

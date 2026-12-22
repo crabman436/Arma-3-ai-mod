@@ -6,19 +6,23 @@
  *   smoke, flare, chaff, or laserbatteries. Otherwise resolves
  *   CfgMagazines >> _mag >> "ammo" and checks CfgAmmo for hit > 0 or
  *   indirectHit > 0, following submunitionAmmo (string or array of strings,
- *   skipping empty/non-string entries) up to depth 2.
+ *   skipping empty/non-string entries) up to depth 2. With optional
+ *   _groundOnly true, ammo classes with airLock >= 2 (air-to-air-only
+ *   missiles) are skipped.
  *
  * Parameters:
  *   0: STRING - magazine class name
+ *   1: BOOL   - (optional) exclude air-to-air-only ordnance (airLock >= 2), default false
  *
  * Returns:
  *   BOOL - true if the magazine resolves to lethal combat ammo
  *
  * Example:
  *   if ([_mag] call AIC_fnc_isCombatMag) then { ... };
+ *   if ([_mag, true] call AIC_fnc_isCombatMag) then { ... };
  */
 
-params [["_mag", "", [""]]];
+params [["_mag", "", [""]], ["_groundOnly", false, [false]]];
 
 if (_mag isEqualTo "") exitWith { false };
 private _cmWords = ["smoke", "flare", "chaff", "laserbatteries"];
@@ -42,6 +46,7 @@ for "_depth" from 0 to 2 do {
             _visited set [_key, true];
             private _aCfg = _ammoRoot >> _x;
             if (isClass _aCfg) then {
+                if (_groundOnly && { (getNumber (_aCfg >> "airLock")) >= 2 }) then { continue };
                 if ((getNumber (_aCfg >> "hit")) > 0 || { (getNumber (_aCfg >> "indirectHit")) > 0 }) then {
                     _lethal = true;
                     break;

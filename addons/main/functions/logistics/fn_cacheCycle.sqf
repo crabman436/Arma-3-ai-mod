@@ -57,15 +57,30 @@ if (isNil "_cachedRecs" || { !(_cachedRecs isEqualType createHashMap) }) then {
 // caching off: bring every cached group back and release HC holds
 if (_dist <= 0) exitWith {
     private _back = 0;
+    private _left = 0;
+    private _leftMen = 0;
     {
         _x deleteAt "cacheSeen";
         _x set ["cacheWanted", false];
-        if ((_x getOrDefault ["cache", []]) isNotEqualTo []) then {
-            if (([_cmd, _x get "group"] call AIC_fnc_uncacheGroup) > 0) then { _back = _back + 1; };
+        private _c = _x getOrDefault ["cache", []];
+        if (_c isNotEqualTo []) then {
+            private _g = _x get "group";
+            if (!local _g) then { _g setGroupOwner 2; };
+            if (([_cmd, _g] call AIC_fnc_uncacheGroup) > 0) then { _back = _back + 1; };
+            private _rem = _x getOrDefault ["cache", []];
+            if (_rem isNotEqualTo []) then {
+                _left = _left + 1;
+                _leftMen = _leftMen + count _rem;
+            };
         };
     } forEach _records;
-    { _cachedRecs deleteAt _x; } forEach (keys _cachedRecs);
-    _cmd set ["cacheStats", [0, 0]];
+    {
+        private _rec = _cachedRecs getOrDefault [_x, createHashMap];
+        if (!(_x in _gd) || { isNull (_rec getOrDefault ["group", grpNull]) } || { (_rec getOrDefault ["cache", []]) isEqualTo [] }) then {
+            _cachedRecs deleteAt _x;
+        };
+    } forEach (keys _cachedRecs);
+    _cmd set ["cacheStats", [_left, _leftMen]];
     [0, _back]
 };
 
@@ -122,10 +137,21 @@ private _pulls = 0;
     if (!alive _leader) then {
         _rec deleteAt "cacheSeen";
         _rec set ["cacheWanted", false];
-        if ((_rec getOrDefault ["cache", []]) isNotEqualTo []) then {
+        private _deadCache = _rec getOrDefault ["cache", []];
+        if (_deadCache isNotEqualTo []) then {
+            if (!local _grp) then { _grp setGroupOwner 2; };
             if (([_cmd, _grp] call AIC_fnc_uncacheGroup) > 0) then { _back = _back + 1; };
+            private _rem = _rec getOrDefault ["cache", []];
+            if (_rem isNotEqualTo []) then {
+                _cached = _cached + 1;
+                _men = _men + count _rem;
+                _cachedRecs set [_key, _rec];
+            } else {
+                _cachedRecs deleteAt _key;
+            };
+        } else {
+            _cachedRecs deleteAt _key;
         };
-        _cachedRecs deleteAt _key;
         continue
     };
     private _lpos = getPosATL _leader;
@@ -134,8 +160,16 @@ private _pulls = 0;
     private _cache = _rec getOrDefault ["cache", []];
     if (_cache isNotEqualTo []) then {
         if ([_lpos, _backDist] call _fnc_near) then {
+            if (!local _grp) then { _grp setGroupOwner 2; };
             if (([_cmd, _grp] call AIC_fnc_uncacheGroup) > 0) then { _back = _back + 1; };
-            _cachedRecs deleteAt _key;
+            private _rem = _rec getOrDefault ["cache", []];
+            if (_rem isNotEqualTo []) then {
+                _cached = _cached + 1;
+                _men = _men + count _rem;
+                _cachedRecs set [_key, _rec];
+            } else {
+                _cachedRecs deleteAt _key;
+            };
         } else {
             _cached = _cached + 1;
             _men = _men + count _cache;
@@ -162,15 +196,18 @@ private _pulls = 0;
         _rec set ["cacheWanted", false];
         continue;
     };
+    _rec set ["cacheWanted", true];
     // on a headless client: home to the server first (hcBalance leaves it);
     // release march/path holds and cap pull-backs at AIC_HC_MOVES per cycle
     // to avoid rapid setGroupOwner bursts (BI Wiki loadout-loss caveat)
     if (!local _grp) then {
-        _rec set ["cacheWanted", true];
         if (_pulls < AIC_HC_MOVES) then {
             if (_grp getVariable ["AIC_marching", false]) then { [_grp, false] call AIC_fnc_setMarch; };
             [_grp, true] call AIC_fnc_garrisonPath;
-            if (_grp setGroupOwner 2) then { _pulls = _pulls + 1; };
+            if (_grp setGroupOwner 2) then {
+                _grp setVariable ["AIC_hc", nil, true];
+                _pulls = _pulls + 1;
+            };
         };
         continue;
     };
@@ -216,8 +253,11 @@ if (_cached > 0 && { scriptDone (_cmd getOrDefault ["cacheWatch", scriptNull]) }
                     private _grp = _rec getOrDefault ["group", grpNull];
                     private _l = leader _grp;
                     if (!isNull _l && { _players isNotEqualTo [] } && { (_players findIf { (_x distance2D _l) < _dist }) > -1 }) then {
+                        if (!local _grp) then { _grp setGroupOwner 2; };
                         [_cmd, _grp] call AIC_fnc_uncacheGroup;
-                        _cachedRecs deleteAt _k;
+                        if ((_rec getOrDefault ["cache", []]) isEqualTo []) then {
+                            _cachedRecs deleteAt _k;
+                        };
                     } else {
                         _stillKeys pushBack _k;
                     };
@@ -238,8 +278,11 @@ if (_cached > 0 && { scriptDone (_cmd getOrDefault ["cacheWatch", scriptNull]) }
                             private _grp = _rec getOrDefault ["group", grpNull];
                             private _l = leader _grp;
                             if (!isNull _l && { (_air findIf { (_x distance2D _l) < _dist }) > -1 }) then {
+                                if (!local _grp) then { _grp setGroupOwner 2; };
                                 [_cmd, _grp] call AIC_fnc_uncacheGroup;
-                                _cachedRecs deleteAt _k;
+                                if ((_rec getOrDefault ["cache", []]) isEqualTo []) then {
+                                    _cachedRecs deleteAt _k;
+                                };
                             };
                         };
                     } forEach _stillKeys;

@@ -65,9 +65,7 @@ if (_airports isEqualTo -1) then {
     [_world] call _fnc_airport;
     private _sec = _world >> "SecondaryAirports";
     if (isClass _sec) then {
-        for "_i" from 0 to ((count _sec) - 1) do {
-            if (isClass (_sec select _i)) then { [_sec select _i] call _fnc_airport; };
-        };
+        { [_x] call _fnc_airport; } forEach ("true" configClasses _sec);
     };
     AIC_ns set ["runways", _airports];
 };

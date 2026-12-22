@@ -1,0 +1,268 @@
+/*
+    Function: AIC_fnc_buildTargets
+
+    Description:
+        Builds and scores planner target HashMaps for AIC_fnc_allocateForces
+        (I02): HQ defence (only while owned/contested, preventing duplicate
+        "" + "BASE_HQ" targets when manageGarrisons is false), objective
+        DEFEND/ATTACK targets with armorThreat aggregation and urban 1.25x
+        defender multiplier, and DEFENSIVE counter-attack cluster targets.
+
+    Parameters:
+        0: HASHMAP - commander
+        1: ARRAY   - validated objective HashMaps
+        2: ARRAY   - validated threat cluster HashMaps
+        3: ARRAY   - threat signature array matching objThreats
+        4: HASHMAP - live assaults map (objective id -> assault record)
+        5: ARRAY   - HQ position [x, y, z]
+        6: STRING  - HQ objective id (or "")
+        7: BOOL    - true if the commander's side owns/contests the HQ
+        8: STRING  - stance ("OFFENSIVE", "BALANCED", "DEFENSIVE")
+        9: NUMBER  - ownPower (min 1)
+       10: NUMBER  - garrisonPerPriority setting
+
+    Returns:
+        ARRAY - [targets (ARRAY), hqThreat (NUMBER), threatAtObj (HASHMAP)]
+
+    Example:
+        ([_cmd, _objectives, _threats, _threatSig, _liveAssaults, _hq, _hqObjId, _hqOwned, _stance, _ownPower, _perPriority] call AIC_fnc_buildTargets) params ["_targets", "_hqThreat", "_threatAtObj"];
+*/
+
+#include "\z\aic\addons\main\script_component.hpp"
+
+params [
+    ["_cmd", createHashMap, [createHashMap]],
+    ["_objectives", [], [[]]],
+    ["_threats", [], [[]]],
+    ["_threatSig", [], [[]]],
+    ["_liveAssaults", createHashMap, [createHashMap]],
+    ["_hq", [0, 0, 0], [[]]],
+    ["_hqObjId", "", [""]],
+    ["_hqOwned", true, [true]],
+    ["_stance", "BALANCED", [""]],
+    ["_ownPower", 1, [0]],
+    ["_perPriority", 8, [0]]
+];
+
+if (count _cmd == 0) exitWith { [[], 0, createHashMap] };
+
+private _side = _cmd getOrDefault ["side", sideUnknown];
+private _now = time;
+
+private _fnc_threatAndArmorAt = {
+    params ["_p", "_r"];
+    private _sum = 0;
+    private _armor = 0;
+    {
+        if (((_x get "pos") distance2D _p) <= _r) then {
+            private _pw = _x getOrDefault ["power", 0];
+            if (_pw isEqualType 0) then { _sum = _sum + _pw; };
+            private _ap = _x getOrDefault ["armorPower", 0];
+            if (_ap isEqualType 0) then { _armor = _armor + _ap; };
+        };
+    } forEach _threats;
+    [_sum, _armor]
+};
+
+private _fnc_isUrban = {
+    params ["_p", "_r"];
+    private _searchR = ((_r min 300) max 50);
+    count (nearestTerrainObjects [_p, ["HOUSE", "BUILDING", "CHURCH", "CHAPEL"], _searchR, false, true]) >= 12
+};
+
+private _fnc_newTarget = {
+    params ["_id", "_name", "_tpos", "_radius", "_task", "_required", "_score", "_kind", "_threat", "_urban", ["_armorThreat", 0, [0]]];
+    createHashMapFromArray [
+        ["id", _id], ["name", _name], ["pos", +_tpos], ["radius", _radius],
+        ["task", _task], ["required", _required], ["committed", 0],
+        ["score", _score], ["kind", _kind], ["threat", _threat],
+        ["urban", _urban], ["armorThreat", _armorThreat], ["antiArmor", 0],
+        ["members", []]
+    ]
+};
+
+// reuse per-objective threat sums from AIC_fnc_scoreObjectives when fresh and matching
+private _otMap = createHashMap;
+private _ot = _cmd getOrDefault ["objThreats", []];
+if (_ot isEqualType [] && { count _ot == 3 } && { (_ot select 0) isEqualType 0 }
+    && { (_now - (_ot select 0)) >= 0 } && { (_now - (_ot select 0)) <= 2 }
+    && { (_ot select 2) isEqualType createHashMap } && { (_ot select 1) isEqualTo _threatSig }) then {
+    _otMap = _ot select 2;
+};
+private _threatAtObj = createHashMap;
+private _targets = [];
+
+// HQ under threat (only while owned/contested so we never emit DEFEND on an enemy-held sole BASE_HQ)
+([_hq, 1000] call _fnc_threatAndArmorAt) params ["_hqThreat", "_hqArmor"];
+if (_hqThreat > 0 && { _hqOwned }) then {
+    _targets pushBack ([
+        _hqObjId, "HQ", _hq, 200, "DEFEND", (_hqThreat * 1.2) max 3,
+        1000 + _hqThreat, "HQ", _hqThreat, false, _hqArmor
+    ] call _fnc_newTarget);
+};
+
+// objectives
+{
+    private _obj = _x;
+    private _id = _obj getOrDefault ["id", ""];
+    if (!(_id isEqualType "") || { _id == "" }) then { continue };
+    private _opos = _obj get "pos";
+    private _radius = _obj getOrDefault ["radius", 300];
+    if (!(_radius isEqualType 0) || { _radius <= 0 }) then { _radius = 300; };
+    // avoid duplicate HQ DEFEND targets (whether manageGarrisons is true or false)
+    if (_hqThreat > 0 && { _hqOwned } && {
+        _id == _hqObjId
+        || { _id == AIC_BASE_ID && { (_opos distance2D _hq) <= (_radius max 50) } }
+    }) then { continue };
+
+    private _priority = _obj getOrDefault ["priority", 1];
+    if !(_priority isEqualType 0) then { _priority = 1; };
+    private _score = _obj getOrDefault ["score", 0];
+    if !(_score isEqualType 0) then { _score = 0; };
+    private _owner = _obj getOrDefault ["owner", sideUnknown];
+    if !(_owner isEqualType sideUnknown) then { _owner = sideUnknown; };
+    private _name = _obj getOrDefault ["name", _id];
+    private _prevOwner = _obj getOrDefault ["prevOwner", sideUnknown];
+    // a town of ours under attack (updateObjectives: contested now, ours before)
+    private _contestedOwn = _owner isEqualTo sideUnknown && { _prevOwner isEqualTo _side };
+
+    private _tRange = _radius + AIC_OBJ_THREAT_RANGE;
+    private _cachedT = _otMap getOrDefault [_id, []];
+    private _threat = 0;
+    private _armor = 0;
+    if (count _cachedT >= 4 && { (_cachedT select 0) isEqualTo [_opos select 0, _opos select 1] } && { (_cachedT select 1) == _radius }) then {
+        _threat = _cachedT select 2;
+        _armor = _cachedT select 3;
+    } else {
+        if (_threats isNotEqualTo []) then {
+            ([_opos, _tRange] call _fnc_threatAndArmorAt) params ["_tSum", "_aSum"];
+            _threat = _tSum;
+            _armor = _aSum;
+        };
+    };
+    _threatAtObj set [_id, _threat];
+    // the slowly decaying enemy estimate: contacts that expired are not forgotten
+    private _est = _obj getOrDefault ["estPower", 0];
+    if !(_est isEqualType 0) then { _est = 0; };
+
+    if (_owner isEqualTo _side || { _contestedOwn }) then {
+        // contested: defended in every stance, whatever the clusters say
+        if (_threat > 0 || { _contestedOwn }) then {
+            private _known = if (_contestedOwn) then { _threat max _est } else { _threat };
+            _targets pushBack ([
+                _id, _name, _opos, _radius, "DEFEND", (_known * 1.2) max 3,
+                _score, "OBJ", _known, false, _armor
+            ] call _fnc_newTarget);
+        };
+    } else {
+        private _isUnknown = _owner isEqualTo sideUnknown;
+        private _isHostile = !_isUnknown && { (_side getFriend _owner) < AIC_HOSTILE_FRIEND };
+        // an own base the enemy took (BASE_HQ, own base markers) is retaken in every stance
+        private _lostBase = _isHostile && { (_obj getOrDefault ["source", ""]) isEqualTo "BASE" };
+        // objectives held by a friendly third side are left alone; an assault
+        // under way is ended by AIC_fnc_assaultCycle, not by a stance change
+        if ((_isUnknown || { _isHostile }) && { _stance != "DEFENSIVE" || { _lostBase } || { _id in _liveAssaults } }) then {
+            private _floor = AIC_ATTACK_MIN_FORCE + (if (_isHostile) then { 2 * (_priority min 3) } else { 0 });
+            private _known = _threat max _est;
+            // nobody has looked at an enemy-held place for a while (an own
+            // leader close by, "ownerTime", or a recon, "reconTime"):
+            // assume a garrison. After a look the estimate stands alone, so
+            // a recon that saw nothing lowers what the attack is sized for
+            // (a lost scout with "reconContacts" -1 does not drop the floor)
+            private _seenAt = _obj getOrDefault ["ownerTime", -1e6];
+            if !(_seenAt isEqualType 0) then { _seenAt = -1e6; };
+            private _reconContacts = _obj getOrDefault ["reconContacts", 0];
+            if !(_reconContacts isEqualType 0) then { _reconContacts = 0; };
+            private _reconAt = _obj getOrDefault ["reconTime", -1e6];
+            if (_reconAt isEqualType 0 && { _reconContacts >= 0 }) then { _seenAt = _seenAt max _reconAt; };
+            if (_isHostile && { (_now - _seenAt) > AIC_EST_HALF_LIFE }) then {
+                _known = _known max (_priority * _perPriority * AIC_EST_PRIOR_SHARE);
+            };
+            // a stalled assault asks for more (AIC_fnc_assaultCycle)
+            private _boost = _obj getOrDefault ["attackBoost", 1];
+            if !(_boost isEqualType 0) then { _boost = 1; };
+            // terrain never changes: the urban test is cached on the objective
+            private _urban = _obj getOrDefault ["urban", -1];
+            if !(_urban isEqualType true) then {
+                _urban = [_opos, _radius] call _fnc_isUrban;
+                _obj set ["urban", _urban];
+            };
+            // defenders in built-up terrain hold an advantage: scale known threat, not the empty floor
+            private _effKnown = _known * ([1, 1.25] select _urban);
+            private _reqBase = (_effKnown * AIC_ATTACK_RATIO) max _floor;
+            private _t = [
+                _id, _name, _opos, _radius, "ATTACK", _reqBase * (_boost max 1),
+                _score, "OBJ", _known, _urban, _armor
+            ] call _fnc_newTarget;
+            // the boost asks for more new force; whether an attack under way
+            // can go on is judged without it
+            _t set ["requiredBase", _reqBase];
+            // a failed assault leaves the objective alone for a while
+            private _failedUntil = _obj getOrDefault ["failedUntil", -1];
+            if !(_failedUntil isEqualType 0) then { _failedUntil = -1; };
+            _t set ["cooldown", _now < _failedUntil];
+            _targets pushBack _t;
+        };
+    };
+} forEach _objectives;
+
+// DEFENSIVE: counter-attack weak clusters close to what we hold
+if (_stance == "DEFENSIVE") then {
+    private _ownObjs = _objectives select { (_x getOrDefault ["owner", sideUnknown]) isEqualTo _side };
+    {
+        private _cl = _x;
+        private _cpos = _cl get "pos";
+        if (surfaceIsWater _cpos) then { continue };
+        private _cpow = _cl getOrDefault ["power", 0];
+        if (!(_cpow isEqualType 0) || { _cpow <= 0 }) then { continue };
+        if (_cpow > 0.35 * _ownPower) then { continue };
+        // never send ground squads to counter-attack an air-only flyover, a
+        // naval contact, or a stale/low-confidence rumor (missing optional fields stay eligible)
+        private _rawContacts = _cl getOrDefault ["contacts", []];
+        private _contacts = if (_rawContacts isEqualType []) then { _rawContacts select { _x isEqualType createHashMap } } else { [] };
+        if (_contacts isNotEqualTo [] && {
+            (_contacts findIf {
+                private _cType = _x getOrDefault ["type", ""];
+                private _isAir = _cType in ["HELI", "PLANE"];
+                private _isNaval = _cType isEqualTo "NAVAL";
+                private _groundedAir = false;
+                if (_isAir) then {
+                    private _known = _x getOrDefault ["known", []];
+                    if (_known isEqualType []) then {
+                        _groundedAir = (_known findIf { _x isEqualType objNull && { alive _x } && { _x isKindOf "Air" } && { isTouchingGround _x } }) >= 0;
+                    };
+                };
+                private _seen = _x getOrDefault ["lastSeen", _now];
+                private _fresh = _seen isEqualType 0 && { (_now - _seen) <= AIC_EST_FRESH };
+                private _err = _x getOrDefault ["err", 0];
+                private _accurate = _err isEqualType 0 && { _err <= 500 };
+                !_isNaval && { !_isAir || { _groundedAir } } && { _fresh } && { _accurate }
+            }) < 0
+        }) then { continue };
+
+        private _near = (_hqOwned && { (_cpos distance2D _hq) < AIC_THREAT_RADIUS })
+            || { (_ownObjs findIf { ((_x get "pos") distance2D _cpos) < ((_x getOrDefault ["radius", 300]) + 1000) }) >= 0 };
+        if (!_near) then { continue };
+
+        // already covered by a DEFEND target right there
+        private _covered = (_targets findIf {
+            (_x get "task") == "DEFEND" && { ((_x get "pos") distance2D _cpos) < ((_x get "radius") + 300) }
+        }) >= 0;
+        if (_covered) then { continue };
+
+        private _cArmor = _cl getOrDefault ["armorPower", 0];
+        if !(_cArmor isEqualType 0) then { _cArmor = 0; };
+        _targets pushBack ([
+            "", "counter-attack", _cpos, 250, "ATTACK", (_cpow * 1.5) max 3,
+            20 + _cpow, "CLUSTER", _cpow, false, _cArmor
+        ] call _fnc_newTarget);
+    } forEach _threats;
+};
+
+// order targets by score, highest first
+private _sortable = [];
+{ _sortable pushBack [_x get "score", _forEachIndex]; } forEach _targets;
+_sortable sort false;
+_targets = _sortable apply { _targets select (_x select 1) };
+
+[_targets, _hqThreat, _threatAtObj]

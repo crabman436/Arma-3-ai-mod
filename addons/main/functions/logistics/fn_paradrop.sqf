@@ -16,7 +16,9 @@
         aboard or dead are skipped. Damage is off for the first 3 s of a
         jump (no collision with the aircraft). Empty parachutes are deleted
         once their man is down (AIC_PARA_CLEANUP s after landing, or after
-        AIC_PARA_TIMEOUT s whatever happens).
+        AIC_PARA_TIMEOUT s whatever happens). Duplicate calls within 60 s skip
+        units already marked with unit variable "AIC_paraBusy" (cleared on
+        skip or landing cleanup).
         Runs in its own scheduled script: returns at once.
 
     Parameters:
@@ -35,8 +37,13 @@
 params [["_units", [], [[]]], ["_veh", objNull, [objNull]]];
 
 if (!isServer || { isNull _veh }) exitWith { scriptNull };
-_units = _units select { alive _x && { (objectParent _x) isEqualTo _veh } };
+_units = _units select {
+    alive _x
+    && { (objectParent _x) isEqualTo _veh }
+    && { (_x getVariable ["AIC_paraBusy", -1e6]) < (time - 60) }
+};
 if (_units isEqualTo []) exitWith { scriptNull };
+{ _x setVariable ["AIC_paraBusy", time]; } forEach _units;
 
 [_units, _veh] spawn {
     params ["_units", "_veh"];
@@ -54,7 +61,10 @@ if (_units isEqualTo []) exitWith { scriptNull };
     };
     {
         private _u = _x;
-        if (!alive _u || { (objectParent _u) isNotEqualTo _veh }) then { continue };
+        if (!alive _u || { (objectParent _u) isNotEqualTo _veh }) then {
+            if (!isNull _u) then { _u setVariable ["AIC_paraBusy", nil]; };
+            continue;
+        };
 
         // leaves the aircraft for good (no automatic get-in again)
         [_u, "unassignVehicle"] call AIC_fnc_do;
@@ -149,6 +159,7 @@ if (_units isEqualTo []) exitWith { scriptNull };
                         };
                     };
                 };
+                if (!isNull _u) then { _u setVariable ["AIC_paraBusy", nil]; };
                 _x set [5, true];
             };
         } forEach _jumped;

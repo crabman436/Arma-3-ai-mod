@@ -66,6 +66,9 @@ if (_on) exitWith {
         // also release any held/slowed vehicle whose driver died or was never aboard
         private _vehs = [];
         {
+            if (_x isEqualType objNull && { !isNull _x }) then { _vehs pushBackUnique _x; };
+        } forEach (_group getVariable ["AIC_postedVehicles", []]);
+        {
             private _ov = objectParent _x;
             if (!isNull _ov) then { _vehs pushBackUnique _ov; };
             private _av = assignedVehicle _x;
@@ -89,7 +92,7 @@ if (_on) exitWith {
     (count _held) + _releasedVehs
 };
 
-private _leader = leader _group;
+private _leader = [_group, false] call AIC_fnc_groupLeader;
 private _hold = _units select {
     alive _x && { _x isNotEqualTo _leader } && { isNull objectParent _x } && { !isPlayer _x }
     && { !(_x getVariable ["AIC_pathOff", false]) }

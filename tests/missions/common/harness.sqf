@@ -25,7 +25,8 @@ AIC_T_at = { params ["_dx", "_dy"]; AIC_T_ctr vectorAdd [_dx, _dy, 0] };
 
 AIC_T_squad = {
     params ["_side", "_pos", "_n"];
-    private _cls = ["B_Soldier_F", "O_Soldier_F", "I_soldier_F"] select ([west, east, independent] find _side);
+    private _sIdx = [west, east, independent, civilian] find _side;
+    private _cls = if (_sIdx >= 0) then { ["B_Soldier_F", "O_Soldier_F", "I_soldier_F", "C_man_1"] select _sIdx } else { "B_Soldier_F" };
     private _g = createGroup [_side, true];
     for "_i" from 1 to _n do { _g createUnit [_cls, _pos, [], 5, "FORM"]; };
     _g
@@ -80,27 +81,40 @@ AIC_T_deepCopy = {
 AIC_T_cleanup = {
     { [_x] call AIC_fnc_removeCommander; } forEach [west, east, independent];
     {
-        { if (!isNull objectParent _x) then { deleteVehicle objectParent _x }; deleteVehicle _x; } forEach units _x;
-        if (!isNil "AIC_fnc_deleteGroup") then {
-            [_x] call AIC_fnc_deleteGroup;
-        } else {
-            if (local _x) then { deleteGroup _x; } else { _x remoteExecCall ["deleteGroup", groupOwner _x]; };
+        {
+            if (!isPlayer _x && { !(_x isKindOf "HeadlessClient_F") }) then {
+                if (!isNull objectParent _x) then { deleteVehicle objectParent _x; };
+                deleteVehicle _x;
+            };
+        } forEach units _x;
+        if ((units _x) isEqualTo []) then {
+            if (!isNil "AIC_fnc_deleteGroup") then {
+                [_x] call AIC_fnc_deleteGroup;
+            } else {
+                if (local _x) then { deleteGroup _x; } else { _x remoteExecCall ["deleteGroup", groupOwner _x]; };
+            };
         };
-    } forEach (allGroups select { side _x != civilian });
+    } forEach (allGroups select { side _x in [west, east, independent, civilian, sideEnemy] });
     { deleteVehicle _x; } forEach (vehicles select { !(_x isKindOf "Logic") });
     { if ((toLowerANSI _x) find "aic_" == 0) then { deleteMarker _x; }; } forEach allMapMarkers;
     // what AIC_fnc_fortifyCycle built
     { deleteVehicle _x; } forEach ((allMissionObjects "All") select { (_x getVariable ["AIC_fortSide", sideUnknown]) isNotEqualTo sideUnknown });
+    { deleteVehicle _x; } forEach (allDead select { !isPlayer _x && { !(_x isKindOf "HeadlessClient_F") } && { !(_x isKindOf "Logic") } });
+    { deleteVehicle _x; } forEach (allMissionObjects "Land_HelipadEmpty_F");
     if (!isNil "AIC_ns" && { AIC_ns isEqualType createHashMap }) then {
         AIC_ns set ["debug", false];
         AIC_ns set ["profile", false];
         if (!isNil "AIC_T_savedNs") then {
             AIC_T_savedNs params ["_hasAF", "_savedAF", "_hasAFR", "_savedAFR", "_hasJev", "_savedJev", "_hasMods", "_savedMods"];
-            if (_hasAF) then { AIC_ns set ["airfields", _savedAF]; } else { AIC_ns deleteAt "airfields"; };
-            if (_hasAFR) then { AIC_ns set ["airfieldsRead", _savedAFR]; } else { AIC_ns deleteAt "airfieldsRead"; };
-            if (_hasJev) then { AIC_ns set ["jev", _savedJev]; } else { AIC_ns deleteAt "jev"; };
-            if (_hasMods) then { AIC_ns set ["objectiveModules", _savedMods]; } else { AIC_ns deleteAt "objectiveModules"; };
-            AIC_T_savedNs = nil;
+            private _curEh = (AIC_ns getOrDefault ["jev", createHashMap]) getOrDefault ["ehId", -1];
+            private _savedEh = if (_hasJev && { _savedJev isEqualType createHashMap }) then { _savedJev getOrDefault ["ehId", -1] } else { -1 };
+            if (_curEh isEqualType 0 && { _curEh >= 0 } && { _curEh isNotEqualTo _savedEh }) then {
+                removeMissionEventHandler ["ExtensionCallback", _curEh];
+            };
+            if (_hasAF) then { AIC_ns set ["airfields", [_savedAF] call AIC_T_deepCopy]; } else { AIC_ns deleteAt "airfields"; };
+            if (_hasAFR) then { AIC_ns set ["airfieldsRead", [_savedAFR] call AIC_T_deepCopy]; } else { AIC_ns deleteAt "airfieldsRead"; };
+            if (_hasJev) then { AIC_ns set ["jev", [_savedJev] call AIC_T_deepCopy]; } else { AIC_ns deleteAt "jev"; };
+            if (_hasMods) then { AIC_ns set ["objectiveModules", [_savedMods] call AIC_T_deepCopy]; } else { AIC_ns deleteAt "objectiveModules"; };
         };
     };
     AIC_T_sbfShots = nil;
@@ -168,6 +182,7 @@ AIC_T_run = { params ["_tests"]; [_tests] spawn {
             [_file, false, format ["timed out after %1 s", _limit]] call AIC_T_check;
         };
         call AIC_T_cleanup;
+        AIC_T_savedNs = nil;
     } forEach _tests;
     diag_log text format ["AIC_TEST|SUMMARY|%1|%2", AIC_T_pass, AIC_T_fail];
     diag_log text "AIC_TEST|DONE";

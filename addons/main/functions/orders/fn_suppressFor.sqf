@@ -96,7 +96,7 @@ if (_sbf isEqualTo []) exitWith {0};
 // --- friendlies near the objective: the assault, players, allies -------------
 private _fnc_friendlySide = {
     params ["_s"];
-    (_side getFriend _s) >= AIC_HOSTILE_FRIEND && {_s != civilian || {_side == civilian}}
+    (_side getFriend _s) >= AIC_HOSTILE_FRIEND && {_s != sideLogic} && {_s != civilian || {_side == civilian}}
 };
 private _scanR = _radius + 450;
 {
@@ -125,16 +125,34 @@ private _friendlyData = _friendlies apply {
     [getPosATL _x, _x, if (_x isKindOf "CAManBase") then { group _x } else { grpNull }]
 };
 
-// --- targets: fresh contacts inside the place ------------------------------------
+// --- targets: fresh contacts inside the place (priority sorted) ------------------
 private _targets = [];
 private _contacts = _cmd getOrDefault ["knownEnemies", []];
 if !(_contacts isEqualType []) then {_contacts = []};
+private _eligible = [];
+private _prioOrder = [];
 {
     if !(_x isEqualType createHashMap) then {continue};
     if ((time - (_x getOrDefault ["lastSeen", -1e6])) > AIC_SUPPRESS_FRESH) then {continue};
     private _cPos = _x getOrDefault ["pos", []];
     if (!(_cPos isEqualType []) || {count _cPos < 2}) then {continue};
     if ((_cPos distance2D _tPos) > (_radius + 50)) then {continue};
+    private _cType = _x getOrDefault ["type", ""];
+    if !(_cType isEqualType "") then {_cType = ""};
+    private _cPow = _x getOrDefault ["power", 0];
+    if !(_cPow isEqualType 0) then {_cPow = 0};
+    private _prio = _cPow + (switch (_cType) do {
+        case "STATIC": {100};
+        case "ARMOR";
+        case "MECH": {50};
+        default {0};
+    });
+    _prioOrder pushBack [_prio, count _eligible];
+    _eligible pushBack [_x, _cPos];
+} forEach _contacts;
+_prioOrder sort false;
+{
+    (_eligible select (_x select 1)) params ["_c", "_cPos"];
     _targets pushBack (AGLToASL [_cPos select 0, _cPos select 1, 1.2]);
     private _n = 0;
     {
@@ -145,8 +163,8 @@ if !(_contacts isEqualType []) then {_contacts = []};
             _targets pushBack ((getPosASL _o) vectorAdd [0, 0, 0.8]);
             _n = _n + 1;
         };
-    } forEach (_x getOrDefault ["known", []]);
-} forEach _contacts;
+    } forEach (_c getOrDefault ["known", []]);
+} forEach _prioOrder;
 
 // --- nothing seen yet: the near edge of the place as the assault steps off --------
 private _goTime = _assault getOrDefault ["goTime", _assault getOrDefault ["time", time]];
@@ -168,10 +186,28 @@ if (_targets isEqualTo []) exitWith {
     0
 };
 
-// no fire where our own men are
+// no fire where our own men are; lift-and-shift to far edge if all masked
+private _hadTargets = true;
 _targets = _targets select {
     private _t = ASLToAGL _x;
     (_friendlyData findIf { ((_x select 0) distance2D _t) < AIC_SUPPRESS_SAFE }) < 0
+};
+if (_targets isEqualTo [] && {_hadTargets}) then {
+    private _dir = _assault getOrDefault ["dir", 0];
+    if !(_dir isEqualType 0) then {_dir = 0};
+    private _farTargets = [];
+    {
+        private _far = _tPos getPos [_radius * 0.65, _dir + 180 + _x];
+        if (surfaceIsWater _far) then {continue};
+        private _houses = nearestObjects [_far, ["House", "Building"], 60];
+        private _p = if (_houses isEqualTo []) then {[_far select 0, _far select 1, 1.2]}
+            else {private _h = getPosATL (_houses select 0); [_h select 0, _h select 1, 1.5]};
+        _farTargets pushBack (AGLToASL _p);
+    } forEach [0, -25, 25];
+    _targets = _farTargets select {
+        private _t = ASLToAGL _x;
+        (_friendlyData findIf { ((_x select 0) distance2D _t) < AIC_SUPPRESS_SAFE }) < 0
+    };
 };
 if (_targets isEqualTo []) exitWith {
     { (_x get "group") setVariable ["AIC_suppress", nil]; } forEach _sbf;

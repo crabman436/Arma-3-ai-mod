@@ -132,12 +132,12 @@ private _fnc_resolvePos = {
     if ([_raw] call _fnc_validPos) exitWith {[_raw select 0, _raw select 1, 0]};
     private _objPos = if (_objId isNotEqualTo "") then {([_cmd, _objId] call AIC_fnc_getObjective) getOrDefault ["pos", []]} else {[]};
     private _homePos = if (_t == "RTB" && {_homeId isNotEqualTo ""}) then {([_cmd, _homeId] call AIC_fnc_getObjective) getOrDefault ["pos", []]} else {[]};
-    private _ldr = leader _group;
+    private _ldr = [_group, false] call AIC_fnc_groupLeader;
     private _p = switch (true) do {
         case ([_objPos] call _fnc_validPos): {_objPos};
         case ([_homePos] call _fnc_validPos): {_homePos};
         case (_t in ["RETREAT", "DEFEND", "RTB"] && {[_hq] call _fnc_validPos}): {_hq};
-        case (!isNull _ldr && {alive _ldr}): {getPosATL _ldr};
+        case (!isNull _ldr): {getPosATL _ldr};
         default {[]};
     };
     if ([_p] call _fnc_validPos) then {[_p select 0, _p select 1, 0]} else {[]}
@@ -157,21 +157,42 @@ private _hasIt = _curTask isEqualTo _task && {
 if (_hasIt) exitWith {call _fnc_issueNow};
 
 // --- delay
-// a quick-reaction force on standby is called by radio, like fire support
+// a quick-reaction force or emergency defense of a threatened/contested own objective is called by radio
 private _qrf = _task isEqualTo "REINFORCE" && {(_rec getOrDefault ["role", ""]) isEqualTo "QRF"};
+private _urgentDef = false;
+if (!_qrf && { _task in ["DEFEND", "REINFORCE"] } && { _objective isNotEqualTo "" }) then {
+    private _oRec = [_cmd, _objective] call AIC_fnc_getObjective;
+    if (count _oRec > 0) then {
+        private _side = _cmd getOrDefault ["side", sideUnknown];
+        private _oOwner = _oRec getOrDefault ["owner", sideUnknown];
+        private _oContested = _oOwner isEqualTo sideUnknown && { (_oRec getOrDefault ["prevOwner", sideUnknown]) isEqualTo _side };
+        if (_oContested) then {
+            _urgentDef = true;
+        } else {
+            if (_oOwner isEqualTo _side) then {
+                private _oPos = _oRec getOrDefault ["pos", []];
+                private _oR = _oRec getOrDefault ["radius", 300];
+                if (!(_oR isEqualType 0) || { _oR <= 0 }) then { _oR = 300; };
+                _urgentDef = (([_cmd, _objective] call AIC_fnc_alarmPos) isNotEqualTo [])
+                    || { [_oPos] call _fnc_validPos && { ([_cmd, _oPos, _oR + AIC_OBJ_THREAT_RANGE] call AIC_fnc_nearestThreat) isNotEqualTo [] } };
+            };
+        };
+    };
+};
+private _radioPrio = _qrf || { _urgentDef };
 private _base = switch (true) do {
     case (_task in ["IDLE", "RETREAT", "RTB"]): {0};
     case (_task in ["DEFEND", "PATROL"] && {_home isNotEqualTo ""} && {_objective isEqualTo _home}): {0};
     case (_task in ["ATTACK", "RECON"]): {AIC_DELAY_ATTACK};
-    case (_task isEqualTo "SUPPORT" || {_qrf}): {AIC_DELAY_SUPPORT};
+    case (_task isEqualTo "SUPPORT" || {_radioPrio}): {AIC_DELAY_SUPPORT};
     default {AIC_DELAY_MOVE};
 };
 if (_base <= 0) exitWith {call _fnc_issueNow};
 
 private _km = 0;
-if (_task isNotEqualTo "SUPPORT" && {!_qrf} && {[_hq] call _fnc_validPos}) then {
-    private _ldr = leader _group;
-    if (!isNull _ldr && {alive _ldr}) then {
+if (_task isNotEqualTo "SUPPORT" && {!_radioPrio} && {[_hq] call _fnc_validPos}) then {
+    private _ldr = [_group, false] call AIC_fnc_groupLeader;
+    if (!isNull _ldr) then {
         _km = ((getPosATL _ldr) distance2D _hq) / 1000;
     };
 };

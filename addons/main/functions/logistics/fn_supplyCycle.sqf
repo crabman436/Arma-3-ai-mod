@@ -27,9 +27,14 @@
  *   (AIC_fnc_rearmVehicle), each using a quarter of that cargo, and the crew is told to
  *   get back in.
  *   A job ends when it is done, or the target is gone, in danger, or not
- *   reached in AIC_SUPPLY_TIMEOUT seconds. If far from its nearest base
- *   (> 1.5 x base radius), the truck is immediately issued RTB; otherwise it
- *   goes IDLE. Trucks at their base are filled up again.
+ *   reached in AIC_SUPPLY_TIMEOUT seconds. After a completed service, if the
+ *   truck still has stock and another safe needy vehicle is within 600 m, it
+ *   stays IDLE to chain directly to it this cycle. Otherwise, if far from its
+ *   nearest base (> 1.5 x base radius), the truck is immediately issued RTB;
+ *   else it goes IDLE. Trucks near any held friendly base (nearestBase) are
+ *   filled up again. Target selection ranks needy vehicles by urgency
+ *   (immobile/low fuel, combat vehicle type, empty combat ammo) weighted
+ *   against distance.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -218,14 +223,33 @@ private _fnc_needs = {
     _needs
 };
 
-// what a truck has left of each thing it carries
+// what a truck has left of each thing it carries (cached per cycle so async HC AIC_fnc_do writes stay coherent)
+private _cargoOverride = createHashMap;
+private _fnc_getCargo = {
+    params ["_truck", "_idx"];
+    private _cv = _cargoOverride get (hashValue _truck);
+    if (isNil "_cv") then {
+        _cv = [getRepairCargo _truck, getFuelCargo _truck, getAmmoCargo _truck];
+        _cargoOverride set [hashValue _truck, _cv];
+    };
+    _cv select _idx
+};
+private _fnc_setCargoLocal = {
+    params ["_truck", "_idx", "_val"];
+    private _cv = _cargoOverride get (hashValue _truck);
+    if (isNil "_cv") then {
+        _cv = [getRepairCargo _truck, getFuelCargo _truck, getAmmoCargo _truck];
+    };
+    _cv set [_idx, _val];
+    _cargoOverride set [hashValue _truck, _cv];
+};
 private _fnc_stock = {
     params ["_truck"];
     ([_truck] call AIC_fnc_supplyRoles) select {
         switch (_x) do {
-            case "repair": {(getRepairCargo _truck) > 0};
-            case "fuel": {(getFuelCargo _truck) > 0};
-            default {(getAmmoCargo _truck) > 0};
+            case "repair": {([_truck, 0] call _fnc_getCargo) > 0};
+            case "fuel": {([_truck, 1] call _fnc_getCargo) > 0};
+            default {([_truck, 2] call _fnc_getCargo) > 0};
         }
     }
 };
@@ -233,16 +257,51 @@ private _fnc_stock = {
 // the truck's own vehicle, if its group drives it
 private _fnc_truck = {
     params ["_grp"];
-    private _v = objectParent (leader _grp);
+    private _ldr = [_grp] call AIC_fnc_groupLeader;
+    private _v = if (!isNull _ldr) then { objectParent _ldr } else { objNull };
     if (isNull _v || {!alive _v} || {!canMove _v} || {(fuel _v) < 0.02} || {!alive (driver _v)} || {(group (driver _v)) isNotEqualTo _grp}) exitWith {objNull};
     _v
 };
 
 private _fnc_finish = {
-    params ["_rec"];
+    params ["_rec", ["_allowChain", false]];
     private _grp = _rec get "group";
+    private _prevTarget = _rec getOrDefault ["supplyTarget", objNull];
     _rec set ["supplyTarget", objNull];
     private _truck = [_grp] call _fnc_truck;
+    // multi-stop servicing: stay IDLE to chain straight to another safe needy vehicle within 600 m
+    private _chain = false;
+    if (_allowChain && { !isNull _truck }) then {
+        private _remStock = [_truck] call _fnc_stock;
+        if (_remStock isNotEqualTo []) then {
+            {
+                {
+                    private _cv = objectParent _x;
+                    if (isNull _cv) then { _cv = assignedVehicle _x; };
+                    if (
+                        !isNull _cv
+                        && { _cv isNotEqualTo _truck }
+                        && { _cv isNotEqualTo _prevTarget }
+                        && { alive _cv }
+                        && { !(_cv in _taken) }
+                        && { !(_cv isKindOf "StaticWeapon") }
+                        && { _cv isKindOf "LandVehicle" || { _cv isKindOf "Helicopter" && { isTouchingGround _cv } } }
+                        && { !isPlayer (effectiveCommander _cv) }
+                        && { (_truck distance2D _cv) <= 600 }
+                    ) then {
+                        private _cNeeds = [_cv] call _fnc_needs;
+                        if (
+                            (_cNeeds findIf { _x in _remStock }) >= 0
+                            && { ([_cmd, getPosATL _cv, AIC_SUPPLY_DANGER_RADIUS] call AIC_fnc_nearestThreat) isEqualTo [] }
+                        ) then { _chain = true; };
+                    };
+                    if (_chain) exitWith {};
+                } forEach (units (_x get "group"));
+                if (_chain) exitWith {};
+            } forEach _records;
+        };
+    };
+    if (_chain) exitWith { [_rec, true] call AIC_fnc_setIdle; };
     private _baseId = if (!isNull _truck) then {[_cmd, getPosATL _truck] call AIC_fnc_nearestBase} else {""};
     private _baseObj = if (_baseId isNotEqualTo "") then {[_cmd, _baseId] call AIC_fnc_getObjective} else {createHashMap};
     private _basePos = _baseObj getOrDefault ["pos", []];
@@ -260,6 +319,12 @@ private _fnc_finish = {
 // ------------------------------------------------------------ running jobs
 private _served = 0;
 private _taken = [];
+{
+    if ((_x getOrDefault ["task", ""]) isEqualTo "SUPPLY") then {
+        private _st = _x getOrDefault ["supplyTarget", objNull];
+        if (_st isEqualType objNull && { !isNull _st } && { alive _st }) then { _taken pushBackUnique _st; };
+    };
+} forEach _records;
 {
     private _rec = _x;
     if ((_rec getOrDefault ["task", ""]) isNotEqualTo "SUPPLY") then {continue};
@@ -283,10 +348,14 @@ private _taken = [];
     };
     if (_reason isNotEqualTo "") then {
         ["%1: supply truck %2 stops: %3", [_side, groupId _grp, _reason]] call AIC_fnc_log;
+        if (!isNull _target) then {
+            private _ti = _taken find _target;
+            if (_ti >= 0) then { _taken deleteAt _ti; };
+        };
         [_rec] call _fnc_finish;
         continue;
     };
-    _taken pushBack _target;
+    _taken pushBackUnique _target;
 
     if ((_truck distance2D _target) > AIC_SUPPLY_REACH) then {
         _rec set ["supplyArrive", -1];
@@ -311,15 +380,21 @@ private _taken = [];
 
     if ("repair" in _todo) then {
         _target setDamage 0;
-        [_truck, "setRepairCargo", ((getRepairCargo _truck) - 0.25) max 0] call AIC_fnc_do;
+        private _nv = (([_truck, 0] call _fnc_getCargo) - 0.25) max 0;
+        [_truck, 0, _nv] call _fnc_setCargoLocal;
+        [_truck, "setRepairCargo", _nv] call AIC_fnc_do;
     };
     if ("fuel" in _todo) then {
         [_target, "setFuel", 1] call AIC_fnc_do;
-        [_truck, "setFuelCargo", ((getFuelCargo _truck) - 0.25) max 0] call AIC_fnc_do;
+        private _nv = (([_truck, 1] call _fnc_getCargo) - 0.25) max 0;
+        [_truck, 1, _nv] call _fnc_setCargoLocal;
+        [_truck, "setFuelCargo", _nv] call AIC_fnc_do;
     };
     if ("ammo" in _todo) then {
         [_target] call AIC_fnc_rearmVehicle;
-        [_truck, "setAmmoCargo", ((getAmmoCargo _truck) - 0.25) max 0] call AIC_fnc_do;
+        private _nv = (([_truck, 2] call _fnc_getCargo) - 0.25) max 0;
+        [_truck, 2, _nv] call _fnc_setCargoLocal;
+        [_truck, "setAmmoCargo", _nv] call AIC_fnc_do;
     };
     // a crew that bailed out climbs back in
     {
@@ -329,7 +404,7 @@ private _taken = [];
 
     _served = _served + 1;
     ["%1: supply truck %2 (%3) serviced %4: %5", [_side, groupId _grp, typeOf _truck, typeOf _target, _todo]] call AIC_fnc_log;
-    [_rec] call _fnc_finish;
+    [_rec, true] call _fnc_finish;
 } forEach _records;
 
 // ------------------------------------------------------------ vehicles in need
@@ -384,21 +459,23 @@ private _safe = createHashMap;
     private _truck = [_grp] call _fnc_truck;
     if (isNull _truck) then {continue};
 
-    // filled up again at base
+    // filled up again at the nearest held friendly base (falling back to home)
     private _home = _rec getOrDefault ["home", ""];
-    private _homeObj = [_cmd, _home] call AIC_fnc_getObjective;
-    private _homePos = _homeObj getOrDefault ["pos", []];
-    private _homeR = _homeObj getOrDefault ["radius", 300];
-    if !(_homeR isEqualType 0) then {_homeR = 300};
-    if ((_homeObj getOrDefault ["isBase", false]) isEqualTo true
-        && {(_homeObj getOrDefault ["owner", sideUnknown]) isEqualTo _side}
-        && {count _homePos >= 2}
-        && {(_truck distance2D _homePos) < (_homeR * 1.5)}) then {
+    private _refillId = [_cmd, getPosATL _truck] call AIC_fnc_nearestBase;
+    if (_refillId isEqualTo "") then { _refillId = _home; };
+    private _refillObj = [_cmd, _refillId] call AIC_fnc_getObjective;
+    private _refillPos = _refillObj getOrDefault ["pos", []];
+    private _refillR = _refillObj getOrDefault ["radius", 300];
+    if !(_refillR isEqualType 0) then {_refillR = 300};
+    if ((_refillObj getOrDefault ["isBase", false]) isEqualTo true
+        && {(_refillObj getOrDefault ["owner", sideUnknown]) isEqualTo _side}
+        && {count _refillPos >= 2}
+        && {(_truck distance2D _refillPos) < (_refillR * 1.5)}) then {
         {
             switch (_x) do {
-                case "repair": {[_truck, "setRepairCargo", 1] call AIC_fnc_do};
-                case "fuel": {[_truck, "setFuelCargo", 1] call AIC_fnc_do};
-                default {[_truck, "setAmmoCargo", 1] call AIC_fnc_do};
+                case "repair": { [_truck, 0, 1] call _fnc_setCargoLocal; [_truck, "setRepairCargo", 1] call AIC_fnc_do };
+                case "fuel": { [_truck, 1, 1] call _fnc_setCargoLocal; [_truck, "setFuelCargo", 1] call AIC_fnc_do };
+                default { [_truck, 2, 1] call _fnc_setCargoLocal; [_truck, "setAmmoCargo", 1] call AIC_fnc_do };
             };
         } forEach ([_truck] call AIC_fnc_supplyRoles);
     };
@@ -409,11 +486,12 @@ private _safe = createHashMap;
 
     private _best = objNull;
     private _bestDist = AIC_SUPPLY_RADIUS;
+    private _bestScore = 1e12;
     {
         _x params ["_v", "_needs"];
         private _d = _truck distance2D _v;
         if (
-            _d < _bestDist
+            _d < AIC_SUPPLY_RADIUS
             && {_v isNotEqualTo _truck}
             && {!(_v in _taken)}
             && {(_needs findIf {_x in _stock}) >= 0}
@@ -424,8 +502,16 @@ private _safe = createHashMap;
                 _safe get _k
             }
         ) then {
-            _bestDist = _d;
-            _best = _v;
+            private _urg = 1;
+            if (!canMove _v || { fuel _v < 0.1 }) then { _urg = _urg * 0.55; };
+            if (([_v] call AIC_fnc_vehicleType) in ["ARMOR", "MECH", "HELI", "ARTY"]) then { _urg = _urg * 0.75; };
+            if ("ammo" in _needs && { !([_v] call AIC_fnc_hasCombatAmmo) }) then { _urg = _urg * 0.65; };
+            private _score = _d * _urg;
+            if (_score < _bestScore) then {
+                _bestScore = _score;
+                _bestDist = _d;
+                _best = _v;
+            };
         };
     } forEach _needy;
     if (isNull _best) then {continue};

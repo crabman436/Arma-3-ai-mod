@@ -50,6 +50,7 @@ while { (_cmd getOrDefault ["enabled", false]) isEqualTo true } do {
     // enemy while this cycle runs asks for the next one
     _cmd set ["replanRequested", false];
     _cmd set ["replanReason", ""];
+    _cmd set ["replanUrgent", false];
 
     [_cmd] call AIC_fnc_commanderCycle;
     _cycle = _cycle + 1;
@@ -68,6 +69,7 @@ while { (_cmd getOrDefault ["enabled", false]) isEqualTo true } do {
     // (at least 5 s between cycles, also after one that ran over the interval)
     private _nextCycle = _cycleEnd + ((_interval - (_cycleEnd - _startTime)) max 5);
     private _replanAt = _cycleEnd + _minReplan;
+    private _urgentAt = _cycleEnd + 5;
 
     waitUntil {
         sleep AIC_REPLAN_POLL;
@@ -75,7 +77,7 @@ while { (_cmd getOrDefault ["enabled", false]) isEqualTo true } do {
         || { time >= _nextCycle }
         || {
             (_cmd getOrDefault ["replanRequested", false]) isEqualTo true
-            && { time >= _replanAt }
+            && { time >= _replanAt || { (_cmd getOrDefault ["replanUrgent", false]) isEqualTo true && { time >= _urgentAt } } }
         }
     };
 

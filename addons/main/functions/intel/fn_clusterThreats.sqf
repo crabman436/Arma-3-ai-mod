@@ -119,14 +119,47 @@ private _threats = [];
 {
     _x params ["_centre", "_list"];
     private _power = 0;
+    private _groundPower = 0;
+    private _armorPower = 0;
+    private _aaLevel = 0;
+    private _hasArty = false;
+    private _velSum = [0, 0, 0];
+    private _velWeight = 0;
+    private _newestSeen = -1e6;
+    private _minErr = 1e6;
     {
         private _p = _x getOrDefault ["power", 0];
         if !(_p isEqualType 0) then { _p = 0; };
         _power = _power + _p;
+        private _cType = _x getOrDefault ["type", ""];
+        private _airborne = (_x getOrDefault ["airborne", false]) isEqualTo true;
+        if (!_airborne) then { _groundPower = _groundPower + _p; };
+        if (_cType isEqualTo "ARMOR") then { _armorPower = _armorPower + _p; };
+        if (_cType isEqualTo "MECH") then { _armorPower = _armorPower + _p * 0.5; };
+        if (_cType isEqualTo "ARTY") then { _hasArty = true; };
+        private _aa = _x getOrDefault ["aaLevel", 0];
+        if (_aa isEqualType 0) then { _aaLevel = _aaLevel max _aa; };
+        private _cv = _x getOrDefault ["vel", []];
+        if (_cv isEqualType [] && { count _cv >= 2 } && { (_cv select 0) isEqualType 0 } && { (_cv select 1) isEqualType 0 } && { _p > 0 }) then {
+            _velSum = _velSum vectorAdd [(_cv select 0) * _p, (_cv select 1) * _p, 0];
+            _velWeight = _velWeight + _p;
+        };
+        private _ls = _x getOrDefault ["lastSeen", -1e6];
+        if (_ls isEqualType 0) then { _newestSeen = _newestSeen max _ls; };
+        private _er = _x getOrDefault ["err", 1e6];
+        if (_er isEqualType 0) then { _minErr = _minErr min _er; };
     } forEach _list;
+    private _vel = if (_velWeight > 0) then { _velSum vectorMultiply (1 / _velWeight) } else { [0, 0, 0] };
     _threats pushBack createHashMapFromArray [
         ["pos", _centre],
         ["power", _power],
+        ["groundPower", _groundPower],
+        ["armorPower", _armorPower],
+        ["aaLevel", _aaLevel],
+        ["hasArty", _hasArty],
+        ["vel", _vel],
+        ["newestSeen", _newestSeen],
+        ["minErr", _minErr],
         ["count", count _list],
         ["contacts", _list]
     ];
@@ -140,5 +173,6 @@ _threats = _sortKeys apply { _threats select (_x select 1) };
 
 _cmd set ["threats", _threats];
 _cmd set ["threatGridTime", -1];
+_cmd set ["threatRev", (_cmd getOrDefault ["threatRev", 0]) + 1];
 
 _threats

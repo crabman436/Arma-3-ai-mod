@@ -133,14 +133,13 @@ private _hasPartial = (_allMags findIf {
 }) >= 0;
 if (!_hasPartial && { _rawPylons isNotEqualTo [] }) then {
     {
-        if (_x isNotEqualTo "") then {
-            private _cap = getNumber (_magCfg >> _x >> "count");
-            // ammoOnPylon uses 1-based slot indices and returns Number or false
-            // on failure/empty slot (BI Wiki); skip "" and guard isEqualType 0
-            private _cur = _veh ammoOnPylon (_forEachIndex + 1);
-            if (_cap > 0 && { _cur isEqualType 0 } && { _cur >= 0 } && { _cur < _cap }) exitWith {
-                _hasPartial = true;
-            };
+        if (_x isEqualTo "") then { continue };
+        private _cap = getNumber (_magCfg >> _x >> "count");
+        // ammoOnPylon uses 1-based slot indices and returns Number or false
+        // on failure/empty slot (BI Wiki); skip "" and guard isEqualType 0
+        private _cur = _veh ammoOnPylon (_forEachIndex + 1);
+        if (_cap > 0 && { _cur isEqualType 0 } && { _cur >= 0 } && { _cur < _cap }) exitWith {
+            _hasPartial = true;
         };
     } forEach _rawPylons;
 };

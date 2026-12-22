@@ -117,9 +117,18 @@ private _registered = [];
     ) then {continue};
 
     // a headless client's group (also one put there by the mission): its
-    // client forwards events and reports intel for it (AIC_fnc_hcLoop)
-    if (!local _grp && {(_grp getVariable ["AIC_hc", []]) isNotEqualTo [_key, side _grp]}) then {
-        _grp setVariable ["AIC_hc", [_key, side _grp], true];
+    // client forwards events and reports intel for it (AIC_fnc_hcLoop);
+    // clear stale AIC_hc when ownership returns to the server
+    if (!local _grp) then {
+        if ((_grp getVariable ["AIC_hc", []]) isNotEqualTo [_key, side _grp]) then {
+            _grp setVariable ["AIC_hc", [_key, side _grp], true];
+        };
+    } else {
+        if (!isNil { _grp getVariable "AIC_hc" }) then {
+            _grp setVariable ["AIC_hc", nil, true];
+            // Re-run idempotent per-object EH attach so units/vehicles joined on HC gain server EHs
+            [_commander, _grp] call AIC_fnc_attachGroupEHs;
+        };
     };
 
     _newData set [_key, _record];
@@ -164,10 +173,14 @@ private _staleKeys = (keys _groupData) select {!(_x in _newData)};
         if (!isNil {_oldGrp getVariable "AIC_hc"}) then {
             _oldGrp setVariable ["AIC_hc", nil, true];
         };
+        _oldGrp setVariable ["AIC_suppress", nil];
         // a released group must never stay frozen by AIC (setGroupSim
         // respects "AIC_noDynSim" itself)
         if ((_oldRec isEqualType createHashMap && {(_oldRec getOrDefault ["parked", false]) isEqualTo true}) || {dynamicSimulationEnabled _oldGrp}) then {
             [_commander, _oldGrp, false] call AIC_fnc_setGroupSim;
+        };
+        if (_oldRec isEqualType createHashMap && { (_oldRec getOrDefault ["cache", []]) isNotEqualTo [] }) then {
+            [_commander, _oldGrp] call AIC_fnc_uncacheGroup;
         };
         // a released group gets its automatic combat and free driving back
         // (no-op unless it marches; sent to its owner through AIC_fnc_do)

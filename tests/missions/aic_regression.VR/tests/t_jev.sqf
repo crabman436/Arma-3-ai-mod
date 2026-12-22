@@ -99,6 +99,19 @@ private _ansExpired = ["test_jev_tag", -1] call AIC_fnc_jevAnswers;
 [_id, count _ans > 0 && { ((_ans get "posture") get "value") isEqualTo "defensive" } && { (_ans getOrDefault ["_assault", ""]) isEqualTo "OBJ_1" } && { count _ansExpired == 0 },
     "jevAnswers returns fresh tag answers with assault_id and hides expired answers"] call AIC_T_check;
 
+// out-of-order stale response must not overwrite newer _asked answers
+_pending set [9004, createHashMapFromArray [
+    ["tag", "test_jev_tag"],
+    ["time", diag_tickTime - 10],
+    ["assault", "OBJ_OLD"]
+]];
+private _cbStale = ["aic_jev", "answer", str ["9004", true, [
+    ["posture", "choice", "offensive", 0.9, [["offensive", 0.9], ["defensive", 0.1]]]
+]]] call AIC_fnc_jevCallback;
+private _ansAfterStale = ["test_jev_tag", 60] call AIC_fnc_jevAnswers;
+[_id, !_cbStale && { !(9004 in _pending) } && { (_stats getOrDefault ["answered", -1]) == 1 } && { ((_ansAfterStale get "posture") get "value") isEqualTo "defensive" } && { (_ansAfterStale getOrDefault ["_assault", ""]) isEqualTo "OBJ_1" },
+    "jevCallback ignores stale out-of-order response with older _asked timestamp"] call AIC_T_check;
+
 // failure streak trips availability
 _stats set ["failStreak", AIC_JEV_FAIL_STREAK - 1];
 _pending set [9002, createHashMapFromArray [["tag", "test_jev_tag"], ["time", diag_tickTime], ["assault", ""]]];
@@ -135,8 +148,16 @@ _c set ["enemyPower", 16];
 [_c] call AIC_fnc_scoreObjectives;
 
 private _state = [_c] call AIC_fnc_jevState;
-[_id, (_state getOrDefault ["side", ""]) isEqualTo "WEST" && { count (_state getOrDefault ["objs", []]) >= 1 } && { "grp" in _state } && { "intel" in _state },
-    "jevState builds compact commander snapshot"] call AIC_T_check;
+[_id, (_state getOrDefault ["side", ""]) isEqualTo "WEST"
+    && { count (_state getOrDefault ["objs", []]) >= 1 }
+    && { "grp" in _state }
+    && { "intel" in _state }
+    && { "enemy_est" in _state }
+    && { "cap_ready" in _state }
+    && { "at" in _state }
+    && { "threats_ca" in _state }
+    && { "lastEnemyPow" in _c },
+    "jevState builds compact commander snapshot with Wave 8 tactical keys"] call AIC_T_check;
 
 // feed advisor_WEST answers directly without hitting extension
 _jev set ["available", true];

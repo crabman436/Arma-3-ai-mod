@@ -133,13 +133,20 @@ private _objById = createHashMap; // id -> objective record (only the garrisoned
 } forEach _objectives;
 
 // ------------------------------------------------------------ present / incoming
+private _queued = [_cmd] call AIC_fnc_queuedGroups;
 {
     private _rec = _y;
     if (_rec isEqualType createHashMap) then {
         private _grp = _rec getOrDefault ["group", grpNull];
         private _home = _rec getOrDefault ["home", ""];
+        private _qe = _queued getOrDefault [_x, []];
+        private _qTask = if (_qe isEqualType [] && { count _qe >= 5 }) then { _qe param [2, ""] } else { "" };
+        private _qObj = if (_qe isEqualType [] && { count _qe >= 5 }) then { _qe param [4, ""] } else { "" };
+        private _leavingHome = _qTask in ["ATTACK", "RECON"]
+            || { _qTask in ["REINFORCE", "DEFEND"] && { _qObj isNotEqualTo _home } };
         if (
-            !isNull _grp
+            !_leavingHome
+            && { !isNull _grp }
             && { _home isEqualType "" }
             && { _home in _status }
             && { ({ alive _x } count (units _grp)) > 0 }
@@ -209,6 +216,7 @@ private _objById = createHashMap; // id -> objective record (only the garrisoned
 // that keep the groups' homes: count them as incoming there, so the garrison
 // system does not send donors to the same threat on top. Only "incoming"
 // changes: present / surplus (and canLeaveGarrison) are unaffected.
+private _countedReinf = createHashMap;
 {
     private _rec = _y;
     if (_rec isEqualType createHashMap) then {
@@ -230,9 +238,24 @@ private _objById = createHashMap; // id -> objective record (only the garrisoned
             private _entry = _status get _objId;
             private _power = _rec getOrDefault ["power", 0];
             if (_power isEqualType 0) then { _entry set ["incoming", (_entry get "incoming") + _power]; };
+            _countedReinf set [_x, true];
         };
     };
 } forEach _groupData;
+{
+    if (!(_x in _countedReinf) && { _y isEqualType [] } && { count _y >= 5 } && { (_y param [2, ""]) isEqualTo "REINFORCE" }) then {
+        private _qObj = _y param [4, ""];
+        private _rec = _groupData getOrDefault [_x, createHashMap];
+        if (_qObj isEqualType "" && { _qObj in _status } && { _rec isEqualType createHashMap } && { _qObj isNotEqualTo (_rec getOrDefault ["home", ""]) }) then {
+            private _grp = _rec getOrDefault ["group", grpNull];
+            if (_grp isEqualType grpNull && { !isNull _grp } && { ({ alive _x } count (units _grp)) > 0 }) then {
+                private _entry = _status get _qObj;
+                private _power = _rec getOrDefault ["power", 0];
+                if (_power isEqualType 0) then { _entry set ["incoming", (_entry get "incoming") + _power]; };
+            };
+        };
+    };
+} forEach _queued;
 
 // ------------------------------------------------------------ surplus
 {

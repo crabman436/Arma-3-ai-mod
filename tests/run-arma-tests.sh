@@ -43,7 +43,7 @@ for M in "${_MODS[@]}"; do
 done
 
 [ -x "$ARMA/arma3server_x64.exe" ] || { echo "no arma3server_x64.exe in $ARMA" >&2; exit 2; }
-if tasklist 2>/dev/null | grep -qi "arma3server_x64.exe"; then
+if tasklist //FI "IMAGENAME eq arma3server_x64.exe" 2>/dev/null | grep -i "arma3server_x64.exe" >/dev/null; then
     echo "an Arma 3 dedicated server is already running; stop it first" >&2; exit 2
 fi
 
@@ -129,7 +129,7 @@ CFG
                 if [ "$TRY" -gt 1 ]; then
                     shopt -s nullglob
                     for PREV_RPT in "$PROFILE-hc$i"/*.rpt; do
-                        mv "$PREV_RPT" "${PREV_RPT}.try$((TRY - 1))"
+                        mv "$PREV_RPT" "${PREV_RPT}.try$((TRY - 1))" || true
                     done
                     shopt -u nullglob
                 else
@@ -152,6 +152,8 @@ CFG
                 WP="$(cat "/proc/$HP/winpid" 2>/dev/null || true)"
                 if [ -n "$WP" ]; then taskkill //F //PID "$WP" >/dev/null 2>&1 || true; fi
                 kill "$HP" 2>/dev/null || true
+                wait "$HP" 2>/dev/null || true
+                sleep 1
                 _NEW_HPIDS=""
                 for _P in $HPIDS; do
                     if [ "$_P" != "$HP" ]; then _NEW_HPIDS="${_NEW_HPIDS:+$_NEW_HPIDS }$_P"; fi

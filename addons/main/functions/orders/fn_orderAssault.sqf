@@ -61,8 +61,8 @@ params [
 ];
 
 if (isNull _group || {count _pos < 2} || {count _assault == 0}) exitWith {false};
-private _leader = leader _group;
-if (isNull _leader || {!alive _leader}) exitWith {false};
+private _leader = [_group, false] call AIC_fnc_groupLeader;
+if (isNull _leader) exitWith {false};
 
 private _target = [_pos select 0, _pos select 1, 0];
 // its part in a phased assault (AIC_fnc_assaultCycle), "" = none
@@ -93,7 +93,7 @@ if (_stage isNotEqualTo [] && {surfaceIsWater (_target getPos [_stageDist, _dir]
 
 [_group] call AIC_fnc_clearWaypoints;
 [_group, "allowFleeing", 0] call AIC_fnc_do;
-[_group, "setBehaviour", "AWARE"] call AIC_fnc_do;
+[_group, "setBehaviourStrong", "AWARE"] call AIC_fnc_do;
 [_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;
 [_group, "setSpeedMode", "NORMAL"] call AIC_fnc_do;
 
@@ -166,7 +166,12 @@ if ((_role isEqualTo "SBF" || {_role isEqualTo "" && {!_isInf} && {_assault get 
     // is masked by the infantry the moment it steps off; from the flank it
     // fires past them onto the near edge and into the place
     private _sbfBearing = _dir + ([-1, 1, 1, -1] select (((_lane + 1) max 0) min 3)) * (AIC_ASSAULT_SBF_OFFSET + ([0, 0, 25, 25] select (((_lane + 1) max 0) min 3)));
-    private _sbfFallback = [_stage, _target getPos [_radius + AIC_ASSAULT_OVERWATCH, _assault get "dir"]] select (_stage isEqualTo []);
+    private _sbfFallback = if (_stage isEqualTo []) then {
+        private _fb = _target getPos [_radius + AIC_ASSAULT_OVERWATCH, _assault get "dir"];
+        if (surfaceIsWater _fb) then { _target } else { [_fb select 0, _fb select 1, 0] }
+    } else {
+        _stage
+    };
     // never into the town: a wet overwatch spot falls back to the assembly area
     private _p = [_target getPos [_radius + AIC_ASSAULT_OVERWATCH, _sbfBearing], _sbfFallback] call _fnc_dry;
     // high ground near it that can actually see the town (terrain line of sight,
@@ -177,19 +182,36 @@ if ((_role isEqualTo "SBF" || {_role isEqualTo "" && {!_isInf} && {_assault get 
     [_p, "HOLD", "AWARE", "LIMITED", "WEDGE", 40] call _fnc_wp;
     [_group, "setCurrentWaypoint", _wp] call AIC_fnc_do;
     _record set ["overwatch", true];
+    _record set ["overwatchPos", _p];
     true
 };
 
 // --- in at a walk, on a broad front --------------------------------------------
-private _start = if (count _via >= 2) then {[_via] call _fnc_dry} else {[_radius + 150 + (([50, 0] select _isInf)), 20] call _lanePos};
+private _start = if (count _via >= 2) then {
+    [_via] call _fnc_dry
+} else {
+    private _rawStart = [_radius + 150 + ([50, 0] select _isInf), 20] call _lanePos;
+    if (_isInf && {(_record getOrDefault ["assaultAxis", 0]) > 0}) then {
+        private _lod = [_rawStart, 120, "forest + trees + hills - 2*houses - 10*sea", 0, [], _target] call AIC_fnc_bestPlace;
+        if (_lod isEqualTo []) then {
+            _lod = [_rawStart, 120, "forest + trees + hills - 2*houses - 10*sea"] call AIC_fnc_bestPlace;
+        };
+        if (_lod isNotEqualTo []) then {_lod} else {_rawStart}
+    } else {
+        _rawStart
+    }
+};
 private _first = [];
 if (count _via >= 2 || {(_leader distance2D _target) > (_radius + 200)}) then {
     _first = [_start, "MOVE", "AWARE", "NORMAL", "WEDGE", ([40, 25] select _isInf)] call _fnc_wp;
 };
 // clear the near half of the place on its lane, then sweep through to the
 // centre: a group is done once it stands in the middle, not at the edge
-private _wpS = [[_radius * 0.45, 40] call _lanePos, "SAD", "COMBAT", "LIMITED", ["WEDGE", "LINE"] select _isInf, (_radius * 0.2) max 30] call _fnc_wp;
-[[_radius * 0.1, 40] call _lanePos, "SAD", "COMBAT", "LIMITED", ["WEDGE", "LINE"] select _isInf, (_radius * 0.15) max 25] call _fnc_wp;
+// (soft-skinned MOTOR groups hold outside built-up cores to avoid ambush)
+private _nearFrac = if (_type == "MOTOR" && {_assault getOrDefault ["urban", false]}) then {0.65} else {0.45};
+private _deepFrac = if (_type == "MOTOR" && {_assault getOrDefault ["urban", false]}) then {0.55} else {0.1};
+private _wpS = [[_radius * _nearFrac, 40] call _lanePos, "SAD", "COMBAT", "LIMITED", ["WEDGE", "LINE"] select _isInf, (_radius * 0.2) max 30] call _fnc_wp;
+[[_radius * _deepFrac, 40] call _lanePos, "SAD", "COMBAT", "LIMITED", ["WEDGE", "LINE"] select _isInf, (_radius * 0.15) max 25] call _fnc_wp;
 [_group, "setCurrentWaypoint", ([_first, _wpS] select (_first isEqualTo []))] call AIC_fnc_do;
 
 true

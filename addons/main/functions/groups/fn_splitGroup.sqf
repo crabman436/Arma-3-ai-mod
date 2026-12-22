@@ -64,6 +64,7 @@ if (_newGroups isEqualTo []) exitWith {[]};
 // releases building positions, static guns and doStop before anybody leaves
 [_cmd, _group, false] call AIC_fnc_setGroupSim;
 [_group] call AIC_fnc_clearWaypoints;
+[_group, false] call AIC_fnc_setMarch;
 
 // deal the units out, the leader first so he stays with the original group
 private _dealt = (_alive select {_x isEqualTo _leader}) + (_alive - [_leader]);
@@ -104,7 +105,7 @@ private _new = [];
         if (_allLocal) then { deleteGroup _grp; };
         continue;
     };
-    {_grp setVariable [_x, _group getVariable [_x, false]]} forEach ["AIC_noDynSim", "AIC_keep", "AIC_noHC"];
+    {_grp setVariable [_x, _group getVariable [_x, false]]} forEach ["AIC_noDynSim", "AIC_noCache", "AIC_keep", "AIC_noHC"];
 
     if (_teamId < 0) then {
         _teamId = (_cmd getOrDefault ["teamCounter", 0]) + 1;
