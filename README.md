@@ -1375,7 +1375,7 @@ from the RPT:
   F02–F13 (`t_f02_park`, `t_f03_f04_surplus`, `t_f05_direct_go`,
   `t_f06_hq_capture`, `t_f07_antiair`, `t_f08_power`, `t_f09_cas_rearm` incl.
   `R01`, `t_f10_march`, `t_f11_split`, `t_f12_supply_abort`, `t_f13_markers`),
-  Jev client/advisor (`t_jev`), `t_paradrop`, `t_replan`, `t_hc`, `t_path`,
+  Jev client/advisor (`t_jev`), the Jev extension itself (`t_jev_ext`), `t_paradrop`, `t_replan`, `t_hc`, `t_path`,
   `t_cache`, `t_assault`, `t_posts`, `t_recover`, `t_lz`, `t_support`,
   `t_i05_loadout` (per-vehicle loadout/AA cache invalidation and refresh),
   `t_setidle`, `t_fires` (one battery per HE mission, vehicles' covering fire),
