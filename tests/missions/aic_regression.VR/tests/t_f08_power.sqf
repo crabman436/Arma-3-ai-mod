@@ -82,6 +82,58 @@ private _effLow = [_mockCmdLowAggr] call AIC_fnc_effectiveEnemyPower;
 [_id, ((_effLow select 1) * 0.5) >= 0.9,
     format ["effectiveEnemyPower aggression=0 prior cap avoids DEFENSIVE deadlock (est %1, ratio %2)", _effLow select 0, _effLow select 1]] call AIC_T_check;
 
+// what one man sees, end to end: gatherIntel and the CAS crew know him only
+// (the rest of his group, its leader and its APC are 2.5 km away)
+private _wc = [west, [["useAir", true], ["jevEnabled", false]]] call AIC_T_cmd;
+private _spot = [2000, 0] call AIC_T_at;
+private _obs = [west, _spot, 2] call AIC_T_squad;
+(["O_APC_Wheeled_02_rcws_v2_F", _spot getPos [2500, 0]] call AIC_T_veh) params ["_hApc", "_hg"];
+private _hid = [];
+for "_i" from 1 to 3 do { _hid pushBack (_hg createUnit ["O_Soldier_AA_F", _spot getPos [2500, 5 * _i], [], 0, "NONE"]); };
+_hid = (crew _hApc) + _hid;
+private _seenMan = _hg createUnit ["O_Soldier_F", _spot getPos [150, 90], [], 0, "NONE"];
+// (a revealed target further off than the view distance is forgotten by the
+// engine at once: the plane is close enough)
+(["B_Plane_CAS_01_dynamicLoadout_F", _spot getPos [(viewDistance * 0.4) min 1000, 180]] call AIC_T_veh) params ["_casPlane", "_pg"];
+{ _x setCombatMode "BLUE"; { _x disableAI "MOVE"; _x allowDamage false; } forEach units _x; } forEach [_obs, _hg];
+sleep 1;
+[_wc] call AIC_fnc_registerGroups;
+private _fnc_contact = {
+    [_wc] call AIC_fnc_gatherIntel;
+    private _l = (_wc get "knownEnemies") select { (_x getOrDefault ["group", grpNull]) isEqualTo _hg };
+    _l param [0, createHashMap]
+};
+(leader _obs) reveal [_seenMan, 4];
+sleep 1;
+private _ct = call _fnc_contact;
+private _full = [_hg] call AIC_fnc_groupPower;
+[_id, (_ct getOrDefault ["known", []]) isEqualTo [_seenMan] && { (_ct getOrDefault ["type", ""]) == "INF" } && { (_ct getOrDefault ["power", 99]) < 2 } && { (_ct getOrDefault ["aaLevel", 9]) == 0 },
+    format ["one man seen: known %1, type %2, power %3 (the group has %4), AA level %5", _ct getOrDefault ["known", []], _ct getOrDefault ["type", ""], _ct getOrDefault ["power", -1], _full, _ct getOrDefault ["aaLevel", -1]]] call AIC_T_check;
+[_id, ((_ct getOrDefault ["pos", [0, 0, 0]]) distance2D _seenMan) < 60, format ["the contact is where he is (%1 m off)", round ((_ct getOrDefault ["pos", [0, 0, 0]]) distance2D _seenMan)]] call AIC_T_check;
+private _sent = [_wc, _pg, _ct getOrDefault ["pos", _spot], "CAS"] call AIC_fnc_tasksAir;
+sleep 0.5;
+private _kSeen = _pg knowsAbout _seenMan;
+private _kHid = selectMax ((_hid + [_hApc]) apply { _pg knowsAbout _x });
+[_id, _sent && { _kSeen > 1 } && { _kHid < 0.1 }, format ["the CAS crew is shown him (%1) and nobody else of his group (%2)", _kSeen, _kHid]] call AIC_T_check;
+// forgotten: the observers and the plane are gone and the sighting is old
+{ _obs forgetTarget _x; } forEach ([_seenMan, _hApc] + _hid);
+{ deleteVehicle _x; } forEach ((units _obs) + (units _pg) + [_casPlane]);
+sleep 0.5;
+_ct set ["lastSeen", time - 290];
+private _kept = count (call _fnc_contact) > 0;
+_ct set ["lastSeen", time - 310];
+private _gone = count (call _fnc_contact) == 0;
+[_id, _kept && { _gone }, format ["a sighting nobody renews is kept for 5 minutes, then dropped (kept %1, dropped %2)", _kept, _gone]] call AIC_T_check;
+// seen again by others
+private _obs2 = [west, _spot, 2] call AIC_T_squad;
+_obs2 setCombatMode "BLUE";
+sleep 0.5;
+[_wc] call AIC_fnc_registerGroups;
+(leader _obs2) reveal [_seenMan, 4];
+sleep 1;
+private _ct2 = call _fnc_contact;
+[_id, (_ct2 getOrDefault ["known", []]) isEqualTo [_seenMan] && { (time - (_ct2 getOrDefault ["lastSeen", -1e6])) < 30 }, format ["seen again he is a contact again, alone (%1)", _ct2 getOrDefault ["known", []]]] call AIC_T_check;
+
 // attachGroupEHs guard & return-value checks
 private _ehNull = [createHashMap, grpNull] call AIC_fnc_attachGroupEHs;
 private _ehCmd = [west] call AIC_T_cmd;

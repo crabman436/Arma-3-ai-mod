@@ -19,3 +19,7 @@ private _aaRec = _gd getOrDefault [hashValue (_aa select 1), createHashMap];
 [_id, !((_rec getOrDefault ["antiAir", true]) isEqualTo true), "infantry squad with a garrison AA gunner: antiAir false"] call AIC_T_check;
 [_id, (_rec getOrDefault ["strength", 0]) > 0.9, format ["the gun does not lower the squad's strength: %1", _rec getOrDefault ["strength", 0]]] call AIC_T_check;
 [_id, (_aaRec getOrDefault ["antiAir", false]) isEqualTo true, "dedicated Tigris crew: antiAir true"] call AIC_T_check;
+
+private _avail = [_c] call AIC_fnc_availableGroups;
+[_id, _g in _avail, "the squad can be given other work by the planner"] call AIC_T_check;
+[_id, !((_aa select 1) in _avail), "the Tigris crew cannot"] call AIC_T_check;

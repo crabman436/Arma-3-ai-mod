@@ -31,3 +31,25 @@ private _new = allGroups - _before;
     [_id, (_x getVariable ["AIC_noDynSim", false]) && { _x getVariable ["AIC_keep", false] },
         format ["new group %1 (%2 men) inherits AIC_noDynSim and AIC_keep", groupId _x, count units _x]] call AIC_T_check;
 } forEach _new;
+
+// without the flags the new groups have none; groups that opted out of
+// splitting or of command stay whole
+private _fnc_loaded = {
+    params ["_x0"];
+    (["O_Truck_02_transport_F", [_x0, -600] call AIC_T_at] call AIC_T_veh) params ["_v", "_lg"];
+    for "_i" from 1 to 4 do { (_lg createUnit ["O_Soldier_F", getPosATL _v, [], 5, "NONE"]) moveInCargo _v; };
+    _lg
+};
+private _plain = [600] call _fnc_loaded;
+private _noSplit = [700] call _fnc_loaded;
+private _excl = [800] call _fnc_loaded;
+_noSplit setVariable ["AIC_noSplit", true];
+_excl setVariable ["AIC_exclude", true];
+sleep 1;
+private _sizes = [_noSplit, _excl] apply { count units _x };
+_before = allGroups;
+[_c, [_plain, _noSplit, _excl]] call AIC_fnc_splitPassengers;
+_new = allGroups - _before;
+[_id, count _new == 1 && { !((_new select 0) getVariable ["AIC_noDynSim", false]) } && { !((_new select 0) getVariable ["AIC_keep", false]) },
+    format ["a group without the flags is split into one without them (%1 new)", count _new]] call AIC_T_check;
+[_id, ([_noSplit, _excl] apply { count units _x }) isEqualTo _sizes, "groups with AIC_noSplit or AIC_exclude stay whole"] call AIC_T_check;

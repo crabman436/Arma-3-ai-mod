@@ -27,6 +27,24 @@ private _sB = [_c, _hB, _base, true] call AIC_fnc_parkSlot;
 [_c, _hA, _base2, true] call AIC_fnc_parkSlot;
 [_id, ([_c, _hC, _base, true] call AIC_fnc_parkSlot) isEqualTo _sA, "a pad freed by parking at another base is reused"] call AIC_T_check;
 
+// a claim lasts through a sortie and ends with the crew: killed, or gone
+private _sC = [_c, _hC, _base, true] call AIC_fnc_parkSlot;
+private _fnc_away = { params ["_g", "_x0"]; private _v = vehicle leader _g; _v allowDamage false; _v setPosATL ([_x0, 5000] call AIC_T_at); };
+[_hC, -1000] call _fnc_away;
+[_hB, -1200] call _fnc_away;
+private _hD = ["O_Heli_Light_02_unarmed_F", [1400, 1400] call AIC_T_at] call _fnc_group;
+private _sD = [_c, _hD, _base, true] call AIC_fnc_parkSlot;
+[_id, _sD isNotEqualTo [] && { !(_sD in [_sB, _sC]) }, format ["the pads of two helicopters that are away stay theirs (%1, %2; the third gets %3)", _sB, _sC, _sD]] call AIC_T_check;
+[_id, ([_c, _hC, _base, true] call AIC_fnc_parkSlot) isEqualTo _sC, "back from its sortie it has the same pad"] call AIC_T_check;
+{ _x setDamage 1; } forEach units _hC;
+private _hE = ["O_Heli_Light_02_unarmed_F", [1500, 1400] call AIC_T_at] call _fnc_group;
+[_id, ([_c, _hE, _base, true] call AIC_fnc_parkSlot) isEqualTo _sC, "the pad of a dead crew is given to the next"] call AIC_T_check;
+{ deleteVehicle _x; } forEach units _hB;
+deleteGroup _hB;
+sleep 0.5;
+private _hF = ["O_Heli_Light_02_unarmed_F", [1600, 1400] call AIC_T_at] call _fnc_group;
+[_id, ([_c, _hF, _base, true] call AIC_fnc_parkSlot) isEqualTo _sB, "and so is the pad of a removed group"] call AIC_T_check;
+
 // ground: home keeps the place, moving home frees it at once
 private _gG = ["O_MRAP_02_F", [1100, 1600] call AIC_T_at] call _fnc_group;
 private _gH = ["O_MRAP_02_F", [1200, 1600] call AIC_T_at] call _fnc_group;
