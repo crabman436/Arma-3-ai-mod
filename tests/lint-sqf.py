@@ -13,7 +13,7 @@ Checks:
   8. Every `tests/missions/*/initServer.sqf` (comments stripped) matches `tests/t_*.sqf` 1:1.
   9. Every `AIC_fnc_<name>` referenced in `addons/` and `tests/` exists in `CfgFunctions.hpp`.
  10. Every string-literal setting key passed to `AIC_fnc_getSetting` exists in `fn_defaultSettings.sqf`.
- 11. Every string-literal target in `remoteExec` / `remoteExecCall` in `addons/` exists in `CfgRemoteExec`, and no `CfgRemoteExec` entry is unused.
+ 11. Every string-literal function target in `remoteExec` / `remoteExecCall` in `addons/` exists in `CfgRemoteExec >> Functions`, no entry is unused, and `CfgRemoteExec >> Commands` stays empty (AIC sends commands from the server only, which `CfgRemoteExec` does not restrict; an entry would only open them to clients).
  12. Every `#include` in `addons/main/functions/**/*.sqf` uses `\\z\\aic\\addons\\main\\`.
  13. `AIC_fnc_do` `"batch"` literal op arrays contain valid non-`"batch"` commands with arguments for binary ops.
  14. `CfgVehicles.hpp` (`AIC_ModuleCommander`, `AIC_ModuleObjective`) attributes match `fn_moduleCommander.sqf` / `fn_moduleObjective.sqf` 1:1 with matching defaults (and vs `fn_defaultSettings.sqf` for commander settings).
@@ -1381,7 +1381,12 @@ def parse_cfg_remote_exec(repo: pathlib.Path) -> tuple[set[str], list[str]]:
         if s == "{":
             if len(class_stack) == 2 and class_stack[0] == "CfgRemoteExec" and class_stack[1] in ("Functions", "Commands"):
                 if pending_class is not None:
-                    targets.add(pending_class)
+                    if class_stack[1] == "Commands":
+                        errs.append(
+                            f"addons/main/config.cpp: CfgRemoteExec >> Commands opens `{pending_class}` to every client (AIC sends commands from the server only; no entry needed)"
+                        )
+                    else:
+                        targets.add(pending_class)
             class_stack.append(pending_class)
             pending_class = None
         elif s == ";":
@@ -1518,7 +1523,7 @@ def check_sqf_files(
                 ln = nc.count("\n", 0, m.start()) + 1
                 errors.append(f"{rel}:{ln}: unknown setting key `{key}` in AIC_fnc_getSetting (not in fn_defaultSettings.sqf)")
 
-        # 9) Every string-literal command/function in remoteExec/remoteExecCall in addons/ exists in CfgRemoteExec
+        # 9) Every string-literal function in remoteExec/remoteExecCall in addons/ exists in CfgRemoteExec (commands: server only, no entry)
         if path.is_relative_to(addons_root):
             for m in re.finditer(r"\b(?:remoteExec|remoteExecCall)\s*\[", code_only):
                 close_idx = find_matching_close(code_only, m.end() - 1, "[", "]")
@@ -1531,7 +1536,7 @@ def check_sqf_files(
                 target = parse_sqf_string_literal(elems[0])
                 if target is not None:
                     used_remote_exec_targets.add(target)
-                    if target not in remote_exec_targets:
+                    if "_fnc_" in target and target not in remote_exec_targets:
                         ln = nc.count("\n", 0, m.start()) + 1
                         errors.append(
                             f"{rel}:{ln}: remoteExec target `{target}` is not whitelisted in CfgRemoteExec (addons/main/config.cpp)"
@@ -1540,7 +1545,7 @@ def check_sqf_files(
                 target = parse_leading_sqf_string(nc[m.start(1) :])
                 if target is not None:
                     used_remote_exec_targets.add(target)
-                    if target not in remote_exec_targets:
+                    if "_fnc_" in target and target not in remote_exec_targets:
                         ln = nc.count("\n", 0, m.start()) + 1
                         errors.append(
                             f"{rel}:{ln}: remoteExec target `{target}` is not whitelisted in CfgRemoteExec (addons/main/config.cpp)"
