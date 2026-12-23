@@ -2007,10 +2007,9 @@ STAYS_ASKED = {
     "takeNextBlock": "only squads with a block of a town, one told to stay has none",
     "splitForRide": "a group that has got its order, on the way to its ride",
     "assaultCycle": "the squads of an attack, one told to stay is in none",
-    "helpCycle": "the squads on their way to help, one told to stay is not",
     "updateGroups": "a group that breaks falls back, AIC_fnc_holdPost brings it back",
     "recoverCycle": "a group that broke is taken home, AIC_fnc_holdPost brings it back",
-    # (these three come with the third landing)
+    # (these three come with the third landing: NOT_YET)
     "backToFight": "a group that broke is fit again, AIC_fnc_holdPost brings it back",
     "meetCycle": CARRIES_ON,
     "meetDrive": CARRIES_ON,
@@ -2024,10 +2023,14 @@ PICKS_SOMEBODY = {
 }
 # functions for which being told to stay means something else than "not for another job"
 READS_HOLD = {"mayTake", "holdPost", "garrisonCycle", "allocateForces", "briefHolders", "inHouses", "surrenderCycle"}
+# names above whose file is on another branch still; empty this when it is there
+NOT_YET = {"backToFight", "meetCycle", "meetDrive"}
 PICKS_GROUPS = re.compile(r'"groupData"|"groups"|\bAIC_fnc_availableGroups\b')
 GIVES_ORDERS = re.compile(r'\bAIC_fnc_(?:issueOrder|queueOrder|orderTransport|errandStart|splitGroup)\b|"(?:joinSilent|doMove)"')
 
 
+# (one question anywhere in the file is enough: a function that picks in two places, like AIC_fnc_resupplyCycle,
+# AIC_fnc_supplyCycle, AIC_fnc_towCycle or AIC_fnc_garrisonStandTo, passes when one of them does not ask)
 def check_stays(rel: str, nc: str) -> list[str]:
     name = re.search(r"functions/\w+/fn_(\w+)\.sqf$", rel)
     if name is None:
@@ -2048,6 +2051,31 @@ def check_stays(rel: str, nc: str) -> list[str]:
     if function in STAYS_ASKED and not needs:
         return [f"{rel}: stands in STAYS_ASKED (tests/lint-sqf.py) and need not any more"]
     return []
+
+
+def check_stays_lists(repo: pathlib.Path) -> list[str]:
+    here = "tests/lint-sqf.py"
+    files = {path.stem[3:] for path in repo.glob("addons/main/functions/*/fn_*.sqf")}
+    names = set(STAYS_ASKED) | PICKS_SOMEBODY | READS_HOLD
+    errors = [f"{here}: check 44 names {name}, no such function" for name in sorted(names - files - NOT_YET)]
+    errors += [f"{here}: {name} is there now, take it out of NOT_YET" for name in sorted(NOT_YET & files)]
+    # does the check still see what it is there for? [function, code, what it says]
+    go = "[_cmd, _x, _task] call AIC_fnc_issueOrder"
+    groups = '_cmd get "groupData"'
+    for function, code, says in (
+        ("someCycle", f"{groups}; {go}", "gives orders to groups it picks"),
+        ("someCycle", f"{groups}; if ([_x] call AIC_fnc_mayTake) then {{{go}}}", ""),
+        ("someCycle", go, ""),
+        ("someCycle", '_x getVariable ["AIC_hold", false]', "instead of reading"),
+        ("holdPost", '_x getVariable ["AIC_hold", false]', ""),
+        ("errandTruck", groups, "picks somebody"),
+        ("drainOrders", f"{groups}; {go}", ""),
+        ("drainOrders", groups, "need not any more"),
+    ):
+        found = check_stays(f"addons/main/functions/any/fn_{function}.sqf", code)
+        if len(found) != (says != "") or not all(says in line for line in found):
+            errors.append(f"{here}: check 44 on `{code}` in {function}: {found}, expected '{says}'")
+    return errors
 
 
 def check_player_distance(rel: str, nc: str) -> list[str]:
@@ -2132,6 +2160,7 @@ def main() -> int:
     errors.extend(check_mission_wiring(REPO))
     errors.extend(check_markdown_links(REPO))
     errors.extend(check_tests_in_readme(REPO))
+    errors.extend(check_stays_lists(REPO))
     bash_errs, bash_warns = check_bash_syntax(REPO)
     errors.extend(bash_errs)
     warnings.extend(bash_warns)
