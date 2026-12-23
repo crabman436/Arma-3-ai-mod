@@ -160,6 +160,8 @@ _infPlan append _otherPlan;
 [_cmd] call AIC_fnc_garrisonCycle; if (_prof) then { ["garrisonCycle"] call _fnc_prof; };
 // where it is quiet, half of the garrison is off duty
 [_cmd] call AIC_fnc_garrisonLife; if (_prof) then { ["garrisonLife"] call _fnc_prof; };
+// crews of parked vehicles rest beside them
+[_cmd] call AIC_fnc_baseLife; if (_prof) then { ["baseLife"] call _fnc_prof; };
 [_cmd] call AIC_fnc_transportCycle; if (_prof) then { ["transportCycle"] call _fnc_prof; };
 // a place just taken: searched, faced the right way, worn-out squads relieved
 [_cmd] call AIC_fnc_secureCycle; if (_prof) then { ["secureCycle"] call _fnc_prof; };

@@ -90,7 +90,7 @@ private _fnc_wants = {
 // a vehicle that drives to a supply point itself (AIC_fnc_resupplyCycle)
 private _fnc_comes = {
     params ["_v", "_needs"];
-    _pointsOn && {_v isKindOf "LandVehicle"} && {canMove _v} && {(fuel _v) >= 0.04} && {alive (driver _v)}
+    _pointsOn && {_v isKindOf "LandVehicle"} && {canMove _v} && {(fuel _v) >= 0.04} && {alive ([_v] call AIC_fnc_driverOf)}
     && {(_points findIf {((_x select 0) distance2D _v) < AIC_RESUPPLY_RADIUS && {((_x select 1) arrayIntersect _needs) isNotEqualTo []}}) >= 0}
 };
 private _fnc_serviceable = {
@@ -145,8 +145,10 @@ private _fnc_stock = {
 private _fnc_truck = {
     params ["_grp"];
     private _ldr = [_grp] call AIC_fnc_groupLeader;
-    private _v = if (!isNull _ldr) then { objectParent _ldr } else { objNull };
-    if (isNull _v || {!alive _v} || {!canMove _v} || {(fuel _v) < 0.02} || {!alive (driver _v)} || {(group (driver _v)) isNotEqualTo _grp}) exitWith {objNull};
+    // (also while he works on a vehicle beside it: AIC_fnc_repairStart)
+    private _v = [_ldr] call AIC_fnc_vehicleOf;
+    private _drv = [_v] call AIC_fnc_driverOf;
+    if (isNull _v || {!alive _v} || {!canMove _v} || {(fuel _v) < 0.02} || {!alive _drv} || {(group _drv) isNotEqualTo _grp}) exitWith {objNull};
     _v
 };
 
@@ -312,9 +314,10 @@ private _taken = [];
     private _arrive = _rec getOrDefault ["supplyArrive", -1];
     if (_arrive < 0) then {
         _rec set ["supplyArrive", time];
+        _rec set ["supplyWork", [_cmd, _target, _todo, _truck] call AIC_fnc_repairStart];
         continue;
     };
-    if ((time - _arrive) < AIC_SUPPLY_WORK_TIME) then {continue};
+    if ((time - _arrive) < (_rec getOrDefault ["supplyWork", AIC_SUPPLY_WORK_TIME])) then {continue};
 
     [_truck, _target, _todo] call _fnc_serve;
     // a crew that bailed out climbs back in
@@ -442,7 +445,8 @@ private _safe = createHashMap;
 
     [_cmd, _grp, false] call AIC_fnc_setGroupSim;
     [_grp] call AIC_fnc_clearWaypoints;
-    if ((leader _grp) isNotEqualTo (driver _truck)) then {[_grp, "selectLeader", (driver _truck)] call AIC_fnc_do};
+    private _drv = [_truck] call AIC_fnc_driverOf;
+    if ((leader _grp) isNotEqualTo _drv) then {[_grp, "selectLeader", _drv] call AIC_fnc_do};
     [_grp, "setBehaviour", "AWARE"] call AIC_fnc_do;
     [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
     [_grp, "setSpeedMode", "FULL"] call AIC_fnc_do;

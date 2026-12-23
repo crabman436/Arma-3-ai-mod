@@ -33,7 +33,7 @@ if (!isServer || {isNull _group} || {isNull _truck}) exitWith {};
 
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 private _rec = _groupData getOrDefault [hashValue _group, createHashMap];
-private _truckG = group (driver _truck);
+private _truckG = group ([_truck] call AIC_fnc_driverOf);
 private _truckRec = _groupData getOrDefault [hashValue _truckG, createHashMap];
 private _token = _group getVariable ["AIC_orderToken", 0];
 private _start = time;
@@ -61,7 +61,7 @@ private _fnc_on = {
 };
 
 while {call _fnc_on} do {
-    private _under = alive _truck && {!isNull _truckG} && {alive (driver _truck)} && {
+    private _under = alive _truck && {!isNull _truckG} && {alive ([_truck] call AIC_fnc_driverOf)} && {
         count (_truckRec getOrDefault ["errand", createHashMap]) > 0 || {(_truckRec getOrDefault ["task", ""]) isEqualTo "RTB"}
     };
     // (somebody seen far away is no ambush)

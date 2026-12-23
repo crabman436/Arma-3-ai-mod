@@ -30,7 +30,7 @@ params [["_cmd", createHashMap, [createHashMap]], ["_rec", createHashMap, [creat
 
 private _errand = _rec getOrDefault ["errand", createHashMap];
 private _l = [_rec getOrDefault ["group", grpNull], false] call AIC_fnc_groupLeader;
-private _truck = if (isNull _l) then {objNull} else {objectParent _l};
+private _truck = [_l] call AIC_fnc_vehicleOf;
 if (count _errand == 0 || {isNull _truck} || {!alive _truck}) exitWith {["LOST", "destroyed"]};
 if (!canMove _truck) exitWith {["LOST", "broken down"]};
 if ((_rec getOrDefault ["task", ""]) isNotEqualTo "SUPPLY") exitWith {["LOST", "another order"]};

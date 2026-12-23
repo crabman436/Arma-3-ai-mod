@@ -303,6 +303,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `scoutDrones` | true | A man who carries a small drone in his backpack (a UAV operator with a Darter) sends it up before the main attack to look at the place, and in front of a place of yours that expects an attack. It comes back after ten minutes, or when his squad boards or falls back. Soldiers may shoot it down. Two at a time for each side; a side whose men carry none sends none |
 | `garrisonLife` | true | Where it is quiet, half of each garrison squad is off duty: men sit together beside their building, a pair walks the streets, then they change over. At an alarm everybody runs to his post |
 | `garrisonLifeRange` | 1500 | Only for places with a player within this many metres, 0 for all places |
+| `baseLife` | true | Where it is quiet, the crews of parked armed vehicles sit beside them while the gunner keeps watch, and man them at an alarm or an order. Repairs are done by men kneeling beside the vehicle and take longer the worse the damage is. Only with a player within `garrisonLifeRange` |
 | `secureCaptured` | true | After a capture two squads search the buildings, those where the enemy was seen first. The defence faces the way he went, and worn-out squads are relieved by a fresh one from a base and go back for new men |
 | `convoyEscorts` | true | An armed vehicle of the main base drives ahead of a supply convoy. In an ambush it stays and fights while the truck turns round. For the next 45 minutes convoys take another road past that place, or go there only with an escort when there is none |
 | `useMorale` | true | Groups have morale: losses and a fallen leader shake them, shaky groups get no new attacks, broken groups fall back to a rally point (see "Morale, rally points and reaction times") |
@@ -577,6 +578,18 @@ their posts. The men sit together beside their building, away from the road (at
 night they stay where they are), and one pair in each place walks the streets.
 At an alarm everybody runs back to his post. This happens only where a player is
 within `garrisonLifeRange` (1500 m).
+
+**A base that lives** (`baseLife`). In the same quiet hours the crews of vehicles in
+their parking places get out and sit down beside them for ten minutes. The gunner
+stays in his seat and keeps watch, so an unarmed truck stays manned. At an alarm
+or with a new order they run back in and the vehicle waits for them; whoever is not
+aboard after about 20 s is put into his seat, and where no player can see it they are
+aboard at once. A crew at rest can still be asked for a ride or as an escort. When
+a repair truck and a damaged vehicle are together, the truck's crew and the vehicle's own
+kneel beside it and work: 20 s for a scratch, two minutes for a wreck that
+just about holds together. Without a player within `garrisonLifeRange` crews
+stay aboard and a repair takes 20 s, as before. (Damaged aircraft that fly home and
+vehicles towed to the workshop are repaired without men beside them.)
 
 **Lookouts** (`lookouts`). A place within 5 km of the enemy (a place he holds, or a
 sighting in the last ten minutes), with nobody known close by and at least two
@@ -2115,6 +2128,7 @@ from the RPT:
   a place just taken (`t_secure`),
   a supply convoy with an escort (`t_escort`),
   life in a quiet garrison (`t_life`),
+  crews beside their parked vehicles and men at a repair (`t_base_life`),
   lookouts (`t_lookout`),
   vehicles after an enemy who leaves (`t_pursuit`),
   blackout and hand flares at night (`t_dark`),
@@ -2227,7 +2241,7 @@ are spread over many frames. Each cycle runs these steps in order:
 | 7c | Town defence | `townDefence` | Squads in a town fall back block by block and counter-attack lost blocks (if `defenceInDepth`) |
 | 7d | Help | `helpCycle` | Groups on their way to a place that has fallen or will not hold gather and go in together (if `helpTogether`) |
 | 8 | Plan + orders | `garrisonCycle` (homes only), `allocateForces`, `queueOrder`, `drainOrders` | Assigns homes first, plans assignments (ATTACK, DEFEND, PATROL, RETREAT, RECON, ...), queues delayed orders (`orderDelay`, infantry first), and issues due orders through `issueOrder` |
-| 9 | Garrisons & logistics | `garrisonCycle`, `garrisonLife`, `transportCycle`, `secureCycle`, `recoverCycle`, `airliftCycle`, `towCycle`, `resupplyCycle`, `woundedCycle`, `surrenderCycle`, `squadAmmoCycle`, `convoyCycle`, `supplyCycle`, `fortifyCycle`, `ambushCycle`, `mineCycle`, `lookoutCycle`, `feintCycle` | Garrison refills and stand-to; men off duty where it is quiet; vehicle/helicopter transport rides; places just taken searched and worn-out squads relieved; broken-group rally/recovery/refills; inter-airfield plane airlifts; disabled vehicles towed home; vehicles that run low sent to a supply point; the wounded treated and fetched, prisoners taken, squads filled up with ammunition; convoys between bases (if `limitedSupplies`); repair/fuel/ammo supply trucks; objective fortifications/service points; ambush teams, mines laid and cleared, lookouts and feints |
+| 9 | Garrisons & logistics | `garrisonCycle`, `garrisonLife`, `baseLife`, `transportCycle`, `secureCycle`, `recoverCycle`, `airliftCycle`, `towCycle`, `resupplyCycle`, `woundedCycle`, `surrenderCycle`, `squadAmmoCycle`, `convoyCycle`, `supplyCycle`, `fortifyCycle`, `ambushCycle`, `mineCycle`, `lookoutCycle`, `feintCycle` | Garrison refills and stand-to; men off duty where it is quiet, crews beside their parked vehicles; vehicle/helicopter transport rides; places just taken searched and worn-out squads relieved; broken-group rally/recovery/refills; inter-airfield plane airlifts; disabled vehicles towed home; vehicles that run low sent to a supply point; the wounded treated and fetched, prisoners taken, squads filled up with ammunition; convoys between bases (if `limitedSupplies`); repair/fuel/ammo supply trucks; objective fortifications/service points; ambush teams, mines laid and cleared, lookouts and feints |
 | 9a | Short ways | `tradeBlocks` | Squads just sent into a large town trade their blocks when that saves way (if `tradeBlocks`) |
 | 10 | Follow-up | `freeVehicles`, `monitorOrders` (`setIdle`), `assaultCycle` | Stuck vehicles freed, finished tasks reset to IDLE (`AIC_fnc_setIdle`), stuck groups re-issued, garrisons placed, and staged assaults started/escalated/called off |
 | 10a | Squads | `teamCycle`, `spreadCycle` | Teams of one squad and remnants merge again, bunched-up infantry spreads out (if `dynamicSquads` / `spreadGroups`) |

@@ -48,9 +48,11 @@ params [["_cmd", createHashMap, [createHashMap]], ["_group", grpNull, [grpNull]]
 if (!isServer || {count _cmd == 0} || {isNull _group} || {count _goal < 2}) exitWith {false};
 if !(([_cmd, "safeRoads"] call AIC_fnc_getSetting) isEqualTo true) exitWith {false};
 private _rec = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _group, createHashMap];
-private _veh = objectParent (leader _group);
+// (a crew that still has to run back to its vehicle counts as aboard: AIC_fnc_crewBack)
+private _veh = [leader _group] call AIC_fnc_vehicleOf;
+private _driver = [_veh] call AIC_fnc_driverOf;
 if (count _rec == 0 || {isNull _veh} || {!(_veh isKindOf "LandVehicle")} || {_veh isKindOf "StaticWeapon"} || {!canMove _veh}
-    || {(group (driver _veh)) isNotEqualTo _group} || {isPlayer (driver _veh)}) exitWith {false};
+    || {(group _driver) isNotEqualTo _group} || {isPlayer _driver}) exitWith {false};
 if (count _from < 2) then {_from = getPosATL _veh};
 // (another goal now: what was asked about the old one is void, and so is the way
 // round to it; a ride still at the pickup has that point ahead of it)
@@ -74,7 +76,7 @@ private _script = {
         params ["_d"];
         private _g = _d get "group";
         private _veh = _d get "veh";
-        if (isNull _g || {!alive _veh} || {!canMove _veh} || {(group (driver _veh)) isNotEqualTo _g}) exitWith {false};
+        if (isNull _g || {!alive _veh} || {!canMove _veh} || {(group ([_veh] call AIC_fnc_driverOf)) isNotEqualTo _g}) exitWith {false};
         private _rec = _d get "rec";
         private _key = _d get "key";
         private _token = _g getVariable ["AIC_orderToken", 0];

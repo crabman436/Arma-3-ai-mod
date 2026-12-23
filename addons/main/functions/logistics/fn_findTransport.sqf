@@ -229,7 +229,7 @@ if (_fresh) then {
         {
             private _veh = objectParent _x;
             if (!isNull _veh) then {
-                private _drv = driver _veh;
+                private _drv = [_veh] call AIC_fnc_driverOf;
                 if (!isNull _drv && { alive _drv } && { (group _drv) isEqualTo _grp }) then {
                     _vehicles pushBackUnique _veh;
                 };
@@ -242,7 +242,7 @@ if (_fresh) then {
 
         // prefer base vehicles over the ones of a town garrison
         private _atBase = (_homeObj getOrDefault ["isBase", false]) isEqualTo true;
-        private _leaderVeh = vehicle (leader _grp);
+        private _leaderVeh = [leader _grp] call AIC_fnc_vehicleOf;
         {
             private _veh = _x;
             // (an aircraft needs fuel for the trip and back: AIC_RIDE_MIN_FUEL_AIR)

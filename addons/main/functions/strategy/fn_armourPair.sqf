@@ -39,8 +39,8 @@ private _fnc_one = {
     params ["_g"];
     private _vehs = [];
     {
-        private _v = objectParent _x;
-        if (alive _x && {!isNull _v} && {_v isKindOf "LandVehicle"} && {(driver _v) isEqualTo _x} && {canMove _v}) then {_vehs pushBackUnique _v};
+        private _v = [_x] call AIC_fnc_vehicleOf;
+        if (alive _x && {!isNull _v} && {_v isKindOf "LandVehicle"} && {([_v] call AIC_fnc_driverOf) isEqualTo _x} && {canMove _v}) then {_vehs pushBackUnique _v};
     } forEach (units _g);
     count _vehs == 1
 };

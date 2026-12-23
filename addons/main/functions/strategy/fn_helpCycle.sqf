@@ -149,7 +149,7 @@ private _fnc_arrival = {
     private _drop = _rec getOrDefault ["dropPos", []];
     if ((_rec getOrDefault ["task", ""]) isNotEqualTo "TRANSPORTED" || {isNull _veh} || {count _drop < 2}) exitWith {
         private _d = _leader distance2D _pos;
-        if (isNull objectParent _leader) then {_d / AIC_HELP_WALK} else {1.3 * _d / AIC_HELP_DRIVE}
+        if (isNull ([_leader] call AIC_fnc_vehicleOf)) then {_d / AIC_HELP_WALK} else {1.3 * _d / AIC_HELP_DRIVE}
     };
     private _air = _veh isKindOf "Air";
     private _perM = [1.3 / AIC_HELP_DRIVE, 1 / AIC_AIR_SPEED] select _air;

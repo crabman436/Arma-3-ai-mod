@@ -143,8 +143,8 @@ private _sent = 0;
             || {((units _g) findIf {isPlayer _x}) >= 0}) then {continue};
         private _d = _l distance2D _at;
         if (_kind in ["MOTOR", "MECH", "ARMOR"]) then {
-            private _v = vehicle _l;
-            if (_on || {_v isEqualTo _l} || {!canMove _v} || {(fuel _v) < 0.2} || {([_v, true] call AIC_fnc_vehicleWeapons) isEqualTo []}
+            private _v = [_l] call AIC_fnc_vehicleOf;
+            if (_on || {isNull _v} || {!canMove _v} || {(fuel _v) < 0.2} || {([_v, true] call AIC_fnc_vehicleWeapons) isEqualTo []}
                 // (a machine gun on a car does nothing to a carrier)
                 || {_type in ["MECH", "ARMOR"] && {(_rec getOrDefault ["antiArmor", 0]) < 1}}) then {continue};
             _cars pushBack [_d - ([0, AIC_HUNT_FIRST] select ((_rec getOrDefault ["role", ""]) isEqualTo "QRF")), _forEachIndex, _g, _power];

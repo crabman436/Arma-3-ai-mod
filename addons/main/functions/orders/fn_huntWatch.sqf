@@ -194,7 +194,7 @@ while {_why isEqualTo "" && {(_hunters findIf {_x call _fnc_on}) >= 0} && {(_cmd
     };
 
     // --- from two sides -------------------------------------------------------------------
-    private _foot = _on select {isNull objectParent leader _x};
+    private _foot = _on select {isNull ([leader _x] call AIC_fnc_vehicleOf)};
     private _from = if (_foot isEqualTo []) then {-1} else {_at getDir leader (_foot select 0)};
     {
         private _g = _x;
@@ -204,8 +204,10 @@ while {_why isEqualTo "" && {(_hunters findIf {_x call _fnc_on}) >= 0} && {(_cmd
                 private _r = _g call _fnc_rec;
                 private _l = [_g, false] call AIC_fnc_groupLeader;
                 if (isNull _l) exitWith {};
-                private _v = vehicle _l;
-                private _walks = _v isEqualTo _l;
+                // (a crew on its way back to its vehicle does not walk)
+                private _v = [_l] call AIC_fnc_vehicleOf;
+                private _walks = isNull _v;
+                if (_walks) then {_v = _l};
                 private _d = _v distance2D _at;
                 if ((_r getOrDefault ["strength", 1]) < AIC_HUNT_WORN || {!_walks && {!canMove _v}} || {_walks && {(_r getOrDefault ["type", ""]) isNotEqualTo "INF"}}) exitWith {
                     _lost = true;

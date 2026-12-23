@@ -29,7 +29,7 @@ params [["_cmd", createHashMap, [createHashMap]], ["_rec", createHashMap, [creat
 if (!isServer || {!(([_cmd, "convoyEscorts"] call AIC_fnc_getSetting) isEqualTo true)}) exitWith {grpNull};
 private _basePos = _base getOrDefault ["pos", []];
 private _leader = [_rec getOrDefault ["group", grpNull], false] call AIC_fnc_groupLeader;
-private _truck = if (isNull _leader) then {objNull} else {objectParent _leader};
+private _truck = [_leader] call AIC_fnc_vehicleOf;
 if (isNull _truck || {count _basePos < 2}) exitWith {grpNull};
 if (([_cmd, _basePos] call AIC_fnc_nearestThreat) isNotEqualTo []) exitWith {grpNull};
 
@@ -50,7 +50,7 @@ private _order = [];
     {private _v = objectParent _x; if (!isNull _v) then {_vehs pushBackUnique _v}} forEach ((units _g) select {alive _x});
     if (count _vehs != 1) then {continue};
     private _v = _vehs select 0;
-    if (!(_v isKindOf "Car") || {!canMove _v} || {(fuel _v) < 0.3} || {!alive (driver _v)} || {(group (driver _v)) isNotEqualTo _g}
+    if (!(_v isKindOf "Car") || {!canMove _v} || {(fuel _v) < 0.3} || {(group ([_v] call AIC_fnc_driverOf)) isNotEqualTo _g}
         || {([_v, true] call AIC_fnc_vehicleWeapons) isEqualTo []}) then {continue};
     _order pushBack [parseNumber ((_x get "type") isNotEqualTo "MOTOR"), _v distance2D _truck, _forEachIndex, _g, _v];
 } forEach (values (_cmd getOrDefault ["groupData", createHashMap]));
