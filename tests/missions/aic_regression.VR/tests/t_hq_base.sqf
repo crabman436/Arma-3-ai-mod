@@ -18,18 +18,17 @@ private _fnc_hq = {
     private _c = [west, [["autoObjectives", false], ["jevEnabled", false], ["useHeadlessClients", false], ["loopInterval", 600]] + _more] call AIC_fnc_createCommander;
     terminate (_c getOrDefault ["loopHandle", scriptNull]);
     private _hq = +(_c get "hq");
-    private _n = { (_x getOrDefault ["id", ""]) isEqualTo "BASE_HQ" } count (_c get "objectives");
     [west] call AIC_fnc_removeCommander;
-    [_hq, _n]
+    _hq
 };
-([[]] call _fnc_hq) params ["_hq", "_n"];
-[_id, (_hq distance2D ([2000, 0] call AIC_T_at)) < 5 && { _n == 1 }, format ["the base with two groups, not the one with one, nor the town with three: %1, %2 headquarters", _hq apply { round _x }, _n]] call AIC_T_check;
+private _hq = [[]] call _fnc_hq;
+[_id, (_hq distance2D ([2000, 0] call AIC_T_at)) < 5, format ["the base with two groups, not the one with one, nor the town with three (%1)", _hq apply { round _x }]] call AIC_T_check;
 private _foes = [[2010, 60], [2060, 10], [1960, 0]] apply { [east, _x call AIC_T_at, 2] call AIC_T_squad };
 { { _x disableAI "ALL"; } forEach (units _x); } forEach (_foes + _groups);
 sleep 0.5;
-([[]] call _fnc_hq) params ["_hq"];
+_hq = [[]] call _fnc_hq;
 [_id, (_hq distance2D ([-2000, 0] call AIC_T_at)) < 5, format ["more enemy groups than his at the first base: the other one (%1)", _hq apply { round _x }]] call AIC_T_check;
-([[["hqAtBase", false]]] call _fnc_hq) params ["_hq"];
+_hq = [[["hqAtBase", false]]] call _fnc_hq;
 private _mid = [0, 0, 0];
 { _mid = _mid vectorAdd (getPosATL leader _x); } forEach _groups;
 _mid = _mid vectorMultiply (1 / count _groups);

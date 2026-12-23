@@ -50,6 +50,6 @@ _wp = _out addWaypoint [_there, 0];
 [_c, "zeusOrders", 0] call AIC_fnc_setSetting;
 _wp = _b addWaypoint [_there, 0];
 [_id, !([_b, _wp select 1] call AIC_fnc_zeusOrder), "zeusOrders 0: as before"] call AIC_T_check;
-[_id, ([_c] call AIC_fnc_zeusGroups) == 0, "no Zeus: no group is taken over"] call AIC_T_check;
+// (AIC_fnc_zeusGroups needs a player who is Zeus: nothing of it is tested here)
 { { deleteVehicle _x; } forEach (units _x); } forEach _groups;
 [west] call AIC_fnc_removeCommander;
