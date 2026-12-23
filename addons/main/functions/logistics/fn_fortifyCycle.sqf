@@ -55,7 +55,8 @@
         (fuel, ammunition, repair item). At a base it comes out of the store
         (AIC_fnc_baseStock, setting "limitedSupplies"): a quarter of a filling
         for a whole tank, a whole repair or a rearmed vehicle, as in
-        AIC_fnc_resupplyCycle; what the store does not have is not given.
+        AIC_fnc_resupplyCycle; what the store does not have is not given, and
+        nobody is sent to the point for it (key "serviceHas").
         Ammunition from a store only for a vehicle that is short of it
         (AIC_fnc_vehicleNeeds with top up: less than nine tenths left, or less
         than AIC_SUPPLY_AMMO_LOW within AIC_TOPUP_PAUSE s of the last time), so
@@ -350,10 +351,10 @@ if (_start) exitWith { _made };
                 if (_item isNotEqualTo []) then { _has set [_item select 4, true]; };
             };
         } forEach ((_fort getOrDefault ["objects", []]) select { !isNull _x && { (_x distance2D _sp) < 20 } });
-        // (AIC_fnc_supplyPoints sends vehicles that need something here)
-        _fort set ["serviceHas", keys _has];
+        private _store = (_obj getOrDefault ["isBase", false]) isEqualTo true && { ([_cmd, "limitedSupplies"] call AIC_fnc_getSetting) isEqualTo true };
+        // (AIC_fnc_supplyPoints sends vehicles that need something here: not for what the store has run out of)
+        _fort set ["serviceHas", (keys _has) select { !_store || { ([_cmd, _obj, toLowerANSI _x, 0] call AIC_fnc_baseStock) >= 0.25 } }];
         if (count _has > 0) then {
-            private _store = (_obj getOrDefault ["isBase", false]) isEqualTo true && { ([_cmd, "limitedSupplies"] call AIC_fnc_getSetting) isEqualTo true };
             // true when it can be given: a base has it in store (a place without a store always has it)
             private _fnc_give = {
                 params ["_what", "_share"];
