@@ -1373,10 +1373,12 @@ degrees (`gunshipsKeepAway`): it looks for the side away from the enemy's other 
 and from vehicles and static weapons seen lately, flies round those places on the
 way there and back, turns away outwards, and does not come twice running from
 the same side. While an assault goes in, aircraft strike for it first
-(`gunshipsWithAssault`): there a helicopter picks the strongest enemy that stands clear of
-your own men and breaks off when they come within 120 m of him meanwhile, and from the preparatory fire until 3 minutes after the start
-helicopters do not fly off to another place, unless one of your own is under
-attack. The crew is told everything the general knows about
+(`gunshipsWithAssault`): there a helicopter picks the strongest enemy with none of
+your own men within 200 m. If they come nearer meanwhile, it leaves alone every enemy
+with one of them within 120 m, and breaks off when no other is left. From the preparatory
+fire until 3 minutes after the start helicopters do not fly off to another place, unless
+one of your own is under attack. If you want none of this, switch the setting off: then
+they keep away from every group of enemies with your own men near it. The crew is told everything the general knows about
 the target and pointed at the most valuable vehicle there. An aircraft already
 up with ammunition left goes straight on to the next target instead of waiting
 for the cooldown. Crews on CAS are raised to the `casSkill` setting.
