@@ -1601,7 +1601,8 @@ the side's own that stands empty at a base goes to pilots who have lost theirs. 
 fetched later. Without a tower that can do it, a repair truck comes to the
 vehicle instead. Burnt-out wrecks and vehicles that were empty from the start
 are left alone, so are vehicles with a player in them and one a player drove last,
-as long as it can move and that player lives. At most three tows run at
+as long as it can move and that player lives. One that had to be fetched goes to a
+crew that needs one once it is repaired. At most three tows run at
 once.
 
 ### Transport crews
