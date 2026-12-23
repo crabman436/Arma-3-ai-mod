@@ -380,6 +380,23 @@ AIC_T_deepCopy = {
     _val
 };
 
+// what a test may change and the next one takes for granted: who is whose enemy, and the time of day
+// (called once before the first test, then after every one)
+AIC_T_world = {
+    private _sides = [west, east, independent, civilian];
+    if (isNil "AIC_T_worldWas") exitWith {
+        AIC_T_worldWas = [date, _sides apply { private _a = _x; _sides apply { _a getFriend _x } }];
+    };
+    AIC_T_worldWas params ["_date", "_friends"];
+    {
+        private _a = _x;
+        private _row = _friends select _forEachIndex;
+        { if (_a isNotEqualTo _x && { (_a getFriend _x) != (_row select _forEachIndex) }) then { _a setFriend [_x, _row select _forEachIndex] } } forEach _sides;
+    } forEach _sides;
+    // (also in a long run, in which it gets dark: a quarter of an hour does not matter)
+    if ((date select [0, 3]) isNotEqualTo (_date select [0, 3]) || { abs (dayTime - ((_date select 3) + (_date select 4) / 60)) > 0.25 }) then { setDate _date };
+};
+
 AIC_T_cleanup = {
     { [_x] call AIC_fnc_removeCommander; } forEach [west, east, independent];
     {
@@ -403,9 +420,15 @@ AIC_T_cleanup = {
     { deleteVehicle _x; } forEach ((allMissionObjects "All") select { (_x getVariable ["AIC_fortSide", sideUnknown]) isNotEqualTo sideUnknown });
     { deleteVehicle _x; } forEach (allDead select { !isPlayer _x && { !(_x isKindOf "HeadlessClient_F") } && { !(_x isKindOf "Logic") } });
     { deleteVehicle _x; } forEach (allMissionObjects "Land_HelipadEmpty_F");
+    // mines, what the dead dropped (a squad short of ammunition takes it), rounds still in the air
+    { deleteVehicle _x; } forEach allMines;
+    { deleteVehicle _x; } forEach ((allMissionObjects "WeaponHolder") + (entities "WeaponHolderSimulated"));
+    if (worldSize < 10000) then { { deleteVehicle _x; } forEach (AIC_T_ctr nearObjects ["ShellBase", worldSize]); };
     if (!isNil "AIC_ns" && { AIC_ns isEqualType createHashMap }) then {
         AIC_ns set ["debug", false];
         AIC_ns set ["profile", false];
+        // (worked out with what the last test had standing there)
+        { AIC_ns deleteAt _x } forEach ["parkPlaces", "garrisonLayouts"];
         if (!isNil "AIC_T_savedNs") then {
             AIC_T_savedNs params ["_hasAF", "_savedAF", "_hasAFR", "_savedAFR", "_hasJev", "_savedJev", "_hasMods", "_savedMods"];
             private _curEh = (AIC_ns getOrDefault ["jev", createHashMap]) getOrDefault ["ehId", -1];
@@ -425,6 +448,7 @@ AIC_T_cleanup = {
         setDate AIC_T_savedDate;
         AIC_T_savedDate = nil;
     };
+    call AIC_T_world;
     sleep 1;
 };
 
@@ -461,6 +485,7 @@ AIC_T_run = { params ["_tests"]; [_tests] spawn {
             diag_log text format ["AIC_TEST|ONLY|SKIP|AIC_T_ONLY='%1' matched 0 test files in %2", _only, worldName];
         };
     };
+    call AIC_T_world;
     {
         private _file = _x;
         diag_log text format ["AIC_TEST|RUN|%1", _file];
