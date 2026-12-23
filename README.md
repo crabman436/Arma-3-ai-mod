@@ -1317,9 +1317,10 @@ How a transport helicopter puts its squad down depends on where it is going:
   closer), and round the other places the enemy holds. No helicopter comes for
   a squad with a known enemy within 700 m, or in a place of ours with the enemy
   within 700 m of its edge; a truck may still come, or the squad walks. A
-  helicopter that has not left its pad 90 s after its order is started again,
-  and after another 90 s the ride is called off if the squad is still far from
-  it.
+  helicopter that has not left its pad 90 s after its order gets the order once
+  more (whether that gets one off the ground that is really stuck has not been
+  seen yet), and after another 90 s the ride is called off if the squad is
+  still far from it.
 - **Fast rope** (`useFastRope`), when there is no open, flat ground to land on
   near where the squad should be (a town, a forest, a held town to reinforce)
   and no known threat within 350 m of the spot. The helicopter flies to a spot
