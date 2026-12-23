@@ -262,7 +262,7 @@ private _taskColors = createHashMapFromArray [
     ["ATTACK", "ColorRed"], ["DEFEND", "ColorBlue"], ["PATROL", "ColorGreen"],
     ["RETREAT", "ColorOrange"], ["REINFORCE", "ColorYellow"], ["SUPPORT", "ColorPink"],
     ["IDLE", "ColorGrey"], ["TRANSPORT", "ColorWhite"], ["TRANSPORTED", "ColorKhaki"],
-    ["RTB", "ColorBrown"], ["SUPPLY", "ColorGUER"], ["RESUPPLY", "ColorGUER"], ["TOW", "ColorGUER"], ["RECON", "ColorCIV"]
+    ["RTB", "ColorBrown"], ["SUPPLY", "ColorGUER"], ["RESUPPLY", "ColorGUER"], ["TOW", "ColorGUER"], ["RECON", "ColorCIV"], ["AMBUSH", "ColorCIV"]
 ];
 private _typeIcons = createHashMapFromArray [
     ["INF", "inf"], ["MOTOR", "motor_inf"], ["MECH", "mech_inf"], ["ARMOR", "armor"],
