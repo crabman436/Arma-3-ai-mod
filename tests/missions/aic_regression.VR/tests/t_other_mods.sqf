@@ -187,5 +187,5 @@ _changed = [];
     private _before = (["horn", "smoke", "flare", "searchlight", "laserdesignator", "fakeweapon", "fake_weapon"] findIf { _x in _gun }) < 0;
     if (([_gun] call AIC_fnc_isRealWeapon) isNotEqualTo _before) then { _changed pushBack _gun; };
 } forEach (keys _guns);
-// (the probes of the demining drones are no guns)
-[_id, count _guns >= 50 && { (_changed findIf { !("prob" in _x) }) < 0 }, format ["of %1 weapons on %2 vehicles these are no guns any more: %3", count _guns, count _own, _changed]] call AIC_T_check;
+// (the probes of the demining drones are no guns, nor is the master arm switch CUP hangs on its helicopters)
+[_id, count _guns >= 50 && { (_changed findIf { !("prob" in _x) && { !("mastersafe" in _x) } }) < 0 }, format ["of %1 weapons on %2 vehicles these are no guns any more: %3", count _guns, count _own, _changed]] call AIC_T_check;
