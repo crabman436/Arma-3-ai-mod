@@ -48,6 +48,10 @@ _excl setVariable ["AIC_exclude", true];
 sleep 1;
 private _sizes = [_noSplit, _excl] apply { count units _x };
 _before = allGroups;
+(_c get "settings") set ["splitPassengers", false];
+private _off = [_c, [_plain, _noSplit, _excl]] call AIC_fnc_splitPassengers;
+(_c get "settings") set ["splitPassengers", true];
+[_id, _off isEqualTo [] && { (allGroups - _before) isEqualTo [] }, "with the setting off nobody is split"] call AIC_T_check;
 [_c, [_plain, _noSplit, _excl]] call AIC_fnc_splitPassengers;
 _new = allGroups - _before;
 [_id, count _new == 1 && { !((_new select 0) getVariable ["AIC_noDynSim", false]) } && { !((_new select 0) getVariable ["AIC_keep", false]) },

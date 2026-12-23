@@ -130,6 +130,15 @@ for "_i" from 1 to 4 do { _pilots createUnit ["B_Soldier_F", getPosATL leader _p
 [_c] call AIC_fnc_updateGroups;
 [_id, !(_pilots call _fnc_lost), format ["with four more men they are a squad (%1 men)", count units _pilots]] call AIC_T_check;
 
+// --- setting "crewsGoHome" off: a driver without his truck is treated like everybody else
+private _on = (_crews select 1) call _fnc_lost;
+(_c get "settings") set ["crewsGoHome", false];
+[_c] call AIC_fnc_updateGroups;
+private _off = (_crews select 1) call _fnc_lost;
+(_c get "settings") set ["crewsGoHome", true];
+[_c] call AIC_fnc_updateGroups;
+[_id, _on && { !_off } && { (_crews select 1) call _fnc_lost }, format ["the setting switches it off and on (%1, off %2)", _on, _off]] call AIC_T_check;
+
 // --- a new vehicle: a crew again
 private _truck2 = createVehicle ["B_Truck_01_transport_F", _basePos getPos [60, 90], [], 0, "NONE"];
 private _driver = leader (_crews select 2);
