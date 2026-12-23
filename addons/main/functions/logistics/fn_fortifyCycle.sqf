@@ -8,9 +8,12 @@
         Fortifying. An objective is worked on while the side holds it
         (record "owner"; "fortHeldSince" = when it was taken, kept here) for
         at least AIC_FORT_HOLD s, no known enemy contact or threat cluster is
-        within its radius + AIC_FORT_SAFE m (setting "takeOver": none seen in
-        the last AIC_FORT_FRESH s; a contact is remembered for five minutes), and a group of the side with
-        living men is inside its radius (somebody to do the work). Bases and
+        within its radius + AIC_FORT_SAFE m, and a group of the side with
+        living men is inside its radius (somebody to do the work). With setting
+        "takeOver" an enemy counts only within the radius + AIC_FORT_NEAR m and if
+        he was seen in the last AIC_FORT_FRESH s (a contact is remembered for
+        five minutes), and nothing is built while a squad there is in a fight
+        (AIC_FORT_CALM s). Bases and
         airfields go first, then by priority. Its plan (AIC_fnc_fortifyPlan,
         record "fort": "side", "kind", "items", "next", "objects", "service",
         "done", "netPending") is
@@ -90,7 +93,9 @@ private _count = 0;
 { _count = _count + ({ alive _x } count ((_x getOrDefault ["fort", createHashMap]) getOrDefault ["objects", []])); } forEach ((_cmd getOrDefault ["objectives", []]) select { _x isEqualType createHashMap });
 private _dangers = ((_cmd getOrDefault ["knownEnemies", []]) + (_cmd getOrDefault ["threats", []]))
     select { _x isEqualType createHashMap && { (_x getOrDefault ["pos", []]) isEqualType [] } && { count (_x get "pos") >= 2 } };
-if (([_cmd, "takeOver"] call AIC_fnc_getSetting) isEqualTo true) then {
+private _take = ([_cmd, "takeOver"] call AIC_fnc_getSetting) isEqualTo true;
+private _safe = [AIC_FORT_SAFE, AIC_FORT_NEAR] select _take;
+if (_take) then {
     // (a cluster of contacts carries "newestSeen"; without either it counts)
     _dangers = _dangers select { (time - (_x getOrDefault ["lastSeen", _x getOrDefault ["newestSeen", time]])) <= AIC_FORT_FRESH };
 };
@@ -159,7 +164,14 @@ private _cands = _objectives select {
         || { ((_o get "fort") getOrDefault ["side", sideUnknown]) isNotEqualTo _side }
         // the camo net that waited for the park, now that there is one
         || { ((_o get "fort") getOrDefault ["netPending", false]) && { (_o getOrDefault ["parkSlots", []]) isNotEqualTo [] } } }
-    && { (_dangers findIf { ((_x get "pos") distance2D _c) < (_r + AIC_FORT_SAFE) }) < 0 }
+    && { (_dangers findIf { ((_x get "pos") distance2D _c) < (_r + _safe) }) < 0 }
+    // (under fire nobody builds)
+    && { !_take || { (_records findIf {
+            (time - (_x getOrDefault ["lastEngaged", -1e6])) < AIC_FORT_CALM && {
+                private _g = _x getOrDefault ["group", grpNull];
+                !isNull _g && { ((leader _g) distance2D _c) < _r }
+            }
+        }) < 0 } }
     && { (_records findIf {
             private _g = _x getOrDefault ["group", grpNull];
             !isNull _g && { alive leader _g } && { ((leader _g) distance2D _c) < _r }

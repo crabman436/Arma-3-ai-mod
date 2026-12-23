@@ -1625,8 +1625,11 @@
 #define AIC_FORT_HOLD 120
 // no known enemy within the place's radius plus this (m)
 #define AIC_FORT_SAFE 600
-// (setting "takeOver": only one seen in the last s)
+// (setting "takeOver": only one within the radius plus NEAR m, seen in the last FRESH s; and no squad
+// there in a fight in the last CALM s)
+#define AIC_FORT_NEAR 300
 #define AIC_FORT_FRESH 120
+#define AIC_FORT_CALM 60
 // objects made per pass, all places together
 #define AIC_FORT_PER_CYCLE 6
 // nothing is put down with a vehicle driving within PASS m; after TRIES passes in which something

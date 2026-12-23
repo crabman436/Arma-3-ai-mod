@@ -29,6 +29,14 @@ _foe setCaptive true;
 { _foe disableAI _x } forEach ["TARGET", "AUTOTARGET", "MOVE"];
 _foe moveInGunner _his;
 private _g = [west, _pos getPos [12, 270], 8] call AIC_T_squad;
+// the gunner of the first gun lives: he has given himself up and stands beside it
+private _pg = [east, _pos getPos [30, 45], 1] call AIC_T_squad;
+private _gaveUp = leader _pg;
+_gaveUp allowDamage false;
+_gaveUp setCaptive true;
+{ _gaveUp disableAI _x } forEach ["TARGET", "AUTOTARGET", "MOVE"];
+_gaveUp setVariable ["AIC_gunnerOf", _one];
+_one setVariable ["AIC_gunner", _gaveUp];
 sleep 2;
 [_c] call AIC_fnc_registerGroups;
 [_c] call AIC_fnc_updateGroups;
@@ -67,21 +75,25 @@ _s = [120] call _fnc_wait;
 [_id, (gunner _his) isEqualTo _foe && { (_his getVariable ["AIC_fortSide", west]) isEqualTo east } && { (call _fnc_sent) == 2 }, format ["nobody goes to the gun in which he still sits (%1 men at guns)", call _fnc_sent]] call AIC_T_check;
 
 // --- digging in ---------------------------------------------------------------------------------------------
-// an enemy 400 m away, seen so many s ago -> objects made
+// (the town is 100 m in radius) an enemy so far away, seen so many s ago -> objects made
 private _fnc_dig = {
-    params ["_on", "_ago"];
+    params ["_on", "_ago", ["_m", 300], ["_fight", 1e6]];
+    _rec set ["lastEngaged", time - _fight];
     _set set ["takeOver", _on];
-    private _p = _pos getPos [400, 90];
+    private _p = _pos getPos [_m, 90];
     private _seen = createHashMapFromArray [["pos", _p], ["seenPos", _p], ["known", []], ["type", "INF"], ["power", 4], ["count", 4], ["side", east], ["lastSeen", time - _ago], ["airborne", false], ["group", grpNull]];
     _c set ["knownEnemies", [_seen]];
     _c set ["threats", [createHashMapFromArray [["pos", _p], ["power", 4], ["newestSeen", time - _ago], ["count", 1], ["contacts", [_seen]]]]];
     _c set ["fortifyTime", -1e6];
     [_c] call AIC_fnc_fortifyCycle
 };
-private _made = [[false, 180], [true, 60], [true, 180]] apply { _x call _fnc_dig };
+private _made = [[false, 180], [true, 60], [true, 180, 300, 20], [true, 180]] apply { _x call _fnc_dig };
 [_id, (_made select 0) == 0, format ["off: an enemy seen 3 minutes ago keeps it from digging in (%1 objects)", _made select 0]] call AIC_T_check;
 [_id, (_made select 1) == 0, format ["on: so does one seen a minute ago (%1 objects)", _made select 1]] call AIC_T_check;
-[_id, (_made select 2) > 0, format ["on: one seen 3 minutes ago does not (%1 objects)", _made select 2]] call AIC_T_check;
+[_id, (_made select 2) == 0, format ["on: so does a fight 20 s ago (%1 objects)", _made select 2]] call AIC_T_check;
+[_id, (_made select 3) > 0, format ["on: one seen 3 minutes ago does not (%1 objects)", _made select 3]] call AIC_T_check;
+private _far = [true, 10, 600] call _fnc_dig;
+[_id, _far > 0, format ["on: nor does one seen just now 600 m away (%1 objects)", _far]] call AIC_T_check;
 // (the whole plan: the guns it has taken over are not cleared away)
 for "_i" from 1 to 20 do {
     if ((_obj getOrDefault ["fort", createHashMap]) getOrDefault ["done", false]) exitWith {};
@@ -92,4 +104,5 @@ sleep 1;
 
 { deleteVehicle _x } forEach ((_obj getOrDefault ["fort", createHashMap]) getOrDefault ["objects", []]);
 deleteVehicle _foe;
+deleteVehicle _gaveUp;
 { deleteVehicle _x } forEach _guns;

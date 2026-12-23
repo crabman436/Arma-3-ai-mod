@@ -45,7 +45,9 @@ private _sent = 0;
         || {_owner isNotEqualTo _side && {_owner isNotEqualTo sideUnknown || {(_obj getOrDefault ["prevOwner", sideUnknown]) isNotEqualTo _side}}}) then {continue};
     private _guns = (_pos nearEntities [["StaticWeapon"], (((_obj getOrDefault ["radius", 250]) min 200) max 30) + 50]) select {
         private _man = _x getVariable ["AIC_gunner", objNull];
-        private _empty = alive _x && {!alive gunner _x} && {!alive _man || {(_man getVariable ["AIC_gunnerOf", objNull]) isNotEqualTo _x}};
+        private _empty = alive _x && {!alive gunner _x} && {!alive _man || {(_man getVariable ["AIC_gunnerOf", objNull]) isNotEqualTo _x}
+            // (his gunner lives, but has given up or lies wounded somewhere)
+            || {_take && {_owner isEqualTo _side} && {(side group _man) isNotEqualTo _side}}};
         private _since = _x getVariable ["AIC_emptyAt", -1];
         if (alive gunner _x) then {_x setVariable ["AIC_gunTries", nil]};
         (_x getVariable ["AIC_gunTries", [0, -1e6]]) params ["_tries", "_tried"];
@@ -53,7 +55,7 @@ private _sent = 0;
         _empty && {_since >= 0} && {(time - _since) >= ([AIC_GUN_WAIT, AIC_GUN_QUIET] select _quiet)}
             && {!_quiet || {_tries < AIC_GUN_TRIES} || {(time - _tried) >= AIC_GUN_REST}}
             && {(locked _x) != 2}
-            && {if ((_x getVariable ["AIC_fortSide", _side]) isEqualTo _side) then {!_quiet || _keep} else {_take && {_owner isEqualTo _side}}}
+            && {if ((_x getVariable ["AIC_fortSide", _side]) isEqualTo _side) then {!_quiet || _keep || {_take && {_x getVariable ["AIC_takenOver", false]}}} else {_take && {_owner isEqualTo _side}}}
             && {getNumber (configOf _x >> "artilleryScanner") != 1}
             && {((magazinesAllTurrets _x) findIf {(_x select 2) > 0}) >= 0}
     };
@@ -73,7 +75,10 @@ private _sent = 0;
         private _man = [_cmd, _obj, _gun, false, [AIC_GUN_NEAR, 1e6] select _quiet, _quiet] call AIC_fnc_manGun;
         if (isNull _man) then {continue};
         if (_quiet) then {_gun setVariable ["AIC_gunTries", [((_gun getVariable ["AIC_gunTries", [0]]) select 0) + 1, time]]};
-        if ((_gun getVariable ["AIC_fortSide", _side]) isNotEqualTo _side) then {_gun setVariable ["AIC_fortSide", _side, true]};
+        if ((_gun getVariable ["AIC_fortSide", _side]) isNotEqualTo _side) then {
+            _gun setVariable ["AIC_fortSide", _side, true];
+            _gun setVariable ["AIC_takenOver", true];
+        };
         _n = _n + 1;
         ["%1: a man of %2 takes over the empty %3 at '%4'", [_side, groupId group _man, typeOf _gun, _obj getOrDefault ["name", ""]]] call AIC_fnc_log;
     } forEach _order;

@@ -10,6 +10,8 @@
  *   AIC_fnc_garrisonBuildings does it ("AIC_gunnerOf", "AIC_gunner",
  *   "AIC_garrisonPos") and AIC_fnc_monitorGarrison watches him walk there. A man of a
  *   parked squad (nobody near) is put into the seat.
+ *   While an enemy is known near the place (setting "takeOver") a man at a post that faces
+ *   him stays at it, unless the gun faces him too.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -57,6 +59,14 @@ private _order = [];
 _order sort true;
 
 private _man = objNull;
+// (the side of the place he is on, -1: nobody is known within AIC_THREAT_RADIUS m)
+private _foe = -1;
+if (([_cmd, "takeOver"] call AIC_fnc_getSetting) isEqualTo true) then {
+    private _from = [_cmd, _c] call AIC_fnc_nearestThreat;
+    if (_from isNotEqualTo [] && {(_from distance2D _c) < AIC_THREAT_RADIUS}) then {_foe = _c getDir _from};
+};
+private _fnc_faces = {_foe >= 0 && {(abs ((((_c getDir _this) - _foe + 540) % 360) - 180)) <= 60}};
+if (_static call _fnc_faces) then {_foe = -1};
 private _byRole = ([_cmd, "rolePosts"] call AIC_fnc_getSetting) isEqualTo true;
 {
     private _rec = _records select (_x select 2);
@@ -76,6 +86,7 @@ private _byRole = ([_cmd, "rolePosts"] call AIC_fnc_getSetting) isEqualTo true;
         && {(_x distance2D _static) <= _far} && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x}
         && {!(_x getVariable ["AIC_sentry", false])} && {!alive (_x getVariable ["AIC_gunnerOf", objNull])}
         && {!_quiet || {isNil {_x getVariable "AIC_lifePost"} && {!(_x getVariable ["AIC_helping", false])}}}
+        && {(_x getVariable ["AIC_garrisonSpot", []]) isEqualTo [] || {!(_x call _fnc_faces)}}
     };
     if (_free isEqualTo []) then {continue};
     // the nearest man, a rifleman before one with a launcher, a machine gun or
