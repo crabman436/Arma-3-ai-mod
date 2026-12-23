@@ -111,7 +111,8 @@ private _c = [west, createHashMapFromArray [["autoObjectives", false], ["jevEnab
 private _t0 = time;
 private _obj = [_c, _pos, _town, 200, 3, "LOCATION"] call AIC_fnc_addObjective;
 private _nObj = [_c, _nPos, _near, 200, 2, "LOCATION"] call AIC_fnc_addObjective;
-private _lObj = [_c, _lPos, _later, 200, 1, "LOCATION"] call AIC_fnc_addObjective;
+// (more important than the village: that is dug in by then too, and the six objects a time go to one place first)
+private _lObj = [_c, _lPos, _later, 200, 3, "LOCATION"] call AIC_fnc_addObjective;
 private _theirs = [_c, _from, "Their place", 300, 3, "LOCATION"] call AIC_fnc_addObjective;
 _theirs set ["owner", east];
 private _base = ((_c get "objectives") select { (_x getOrDefault ["isBase", false]) && { ((_x get "pos") distance2D _af) < 100 } }) param [0, createHashMap];
