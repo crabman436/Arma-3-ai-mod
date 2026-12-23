@@ -126,6 +126,7 @@ class CfgFunctions
             class effectiveEnemyPower {};
             class allocateRetreats {};
             class buildTargets {};
+            class walkInLost {};
         };
 
         class orders

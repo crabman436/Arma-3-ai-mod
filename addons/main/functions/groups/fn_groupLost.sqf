@@ -44,5 +44,6 @@ private _line = format ["%1: group %2 has nobody left: %3%4, %5at %6", _side, if
     if (isNull _veh) then {""} else {format ["%1 %2, ", typeOf _veh, ["destroyed", "still there"] select (alive _veh)]},
     _pos apply {round _x}];
 _rec set ["lost", _line];
+[[_side] call AIC_fnc_getCommander, _rec, _group] call AIC_fnc_walkInLost;
 [_line] call AIC_fnc_log;
 _line

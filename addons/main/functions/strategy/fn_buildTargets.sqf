@@ -219,6 +219,7 @@ if (_hqThreat > 0 && { _hqOwned }) then {
 
     if (_owner isEqualTo _side || { _contestedOwn }) then {
         _obj deleteAt "thoughtEmpty";
+        _obj deleteAt "walkInLost";
         // contested: defended in every stance, whatever the clusters say
         // (not a place just given up, AIC_fnc_frontPostures)
         if ((_threat > 0 || { _contestedOwn }) && { (_obj getOrDefault ["givenUntil", -1]) <= _now }) then {
@@ -270,6 +271,12 @@ if (_hqThreat > 0 && { _hqOwned }) then {
             private _metAt = _obj getOrDefault ["walkInContact", -1e6];
             if (_careful && { _isHostile } && { (_now - _metAt) < AIC_EST_HALF_LIFE } && { _reconContacts < 0 || { _reconAt < _metAt } }) then {
                 _known = _known max AIC_WALKIN_GARRISON max (_priority * _perPriority * AIC_EST_PRIOR_SHARE);
+            };
+            // the squad that was to walk in broke or died on its way there
+            // (AIC_fnc_walkInLost): the next one does not follow it alone
+            private _goneAt = _obj getOrDefault ["walkInLost", -1e6];
+            if (_careful && { _isUnknown } && { (_now - _goneAt) < AIC_EST_HALF_LIFE } && { _reconContacts != 0 || { _reconAt < _goneAt } }) then {
+                _known = _known max AIC_WALKIN_GARRISON;
             };
             // the same for a place whose garrison has just been beaten: whoever did
             // that is still there, however few of them are seen

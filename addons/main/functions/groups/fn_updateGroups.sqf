@@ -662,6 +662,7 @@ private _defSmokeOn = (([_commander, "useSmoke"] call AIC_fnc_getSetting) isEqua
     private _brLdr = [_grp, false] call AIC_fnc_groupLeader;
     if (isNull _brLdr || {!alive _brLdr}) then {continue};
     private _lPos = getPosATL _brLdr;
+    [_commander, _record, _grp] call AIC_fnc_walkInLost;
     // in the houses of its own place: only when the way out is free
     private _held = "holdOut" in _record;
     if ([_commander, _grp, _record] call AIC_fnc_holdOut) then {continue};

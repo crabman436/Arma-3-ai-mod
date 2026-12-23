@@ -425,6 +425,9 @@
 // least this much power (a squad and a half) for AIC_EST_HALF_LIFE s, however
 // little of the enemy has been seen
 #define AIC_WALKIN_GARRISON 12
+// squads within one square of this many m share the answer whether a way on foot
+// leads round the enemy to such a place (AIC_fnc_allocateForces)
+#define AIC_WALKIN_CELL 250
 // m from the edge of a place where a ride for a walk-in ends: out of reach of
 // most rifles, and within AIC_OBSERVE_RANGE, so the squad sees who holds it
 #define AIC_UNSEEN_STANDOFF 450

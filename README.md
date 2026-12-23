@@ -550,7 +550,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `layMines` | true | An engineer (or explosives specialist) in a garrison that sends out an ambush mines the road with four anti-tank mines (needs `ambushes`). Vehicles of your side are let through |
 | `useRecon` | true | Before attacking an important objective with stale intel, send a small group to watch it first |
 | `marchWhileScouting` | true | The force sets out for a place far away while the scout still looks at it, and waits for his report at its assembly area (needs `useRecon` and `stagedAssaults`). Off: it stays at home until he has reported |
-| `carefulWalkIns` | true | A squad sent to walk into a place thought empty gets off its ride 450 m short of it and stops when somebody holds it. The attack on it is then planned against a garrison (see "Attacks"); while the main attack is somewhere else the squad comes back. Off: the ride goes on to the place, and the attack is sized for the few men seen there |
+| `carefulWalkIns` | true | A squad sent to walk into a place thought empty gets off its ride 450 m short of it and stops when somebody holds it. The attack on it is then planned against a garrison (see "Attacks"); while the main attack is somewhere else the squad comes back. No squad goes on foot to an empty place behind places the enemy is known to hold when there is no way round them, and none follows alone where the last one broke or died on the way, until a scout has looked or 15 minutes have passed (no scout is sent for that to a place with priority below 2, so a small village can stay empty that long). Off: the ride goes on to the place, and the attack is sized for the few men seen there |
 | `waitForRest` | true | Needs `stagedAssaults`. An assault waits at its assembly area also for squads on foot and vehicles on the road that will be there within five minutes, and goes in with half of what the planner asked for at least (see "Assaults"). Off: it waits only for squads that ride |
 | `attackStrengthCheck` | true | Needs `stagedAssaults`. An assault leaves its assembly area only with enough for what is known of the enemy by then. It waits for more, and turns round when none comes (see "Assaults"). Off: it goes in with whoever is there |
 | `walkFirst` | true | A squad that gets a lorry from more than 300 m away sets off on foot at once and is picked up on the march, and nobody stands waiting until a lorry is free (see "Phased assaults, reserves and quick-reaction forces") |
@@ -2698,7 +2698,8 @@ from the RPT:
   `t_fall_back` (squads beaten in the same fight fall back together),
   `t_teams_home` (men sent out from their squad who have had enough go back to it),
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
-  (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), an assault
+  (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), an empty
+  place behind places the enemy holds (`t_walkin_way`), an assault
   that waits for those who are nearly there (`t_wait_rest`), whose groups set out so
   that all arrive together (`t_arrive_together`), the truck that comes after a squad
   on the march (`t_meet_truck`),

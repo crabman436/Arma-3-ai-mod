@@ -77,7 +77,8 @@
  *      most AIC_ATTACKS_MAX. At OFFENSIVE a new attack is also launched
  *      below its required power, down to even strength at aggression 1
  *      (target "requiredMin").
- *      Walk-ins (target "walkIn"): a place nobody holds and nobody was seen
+ *      Walk-ins (target "walkIn"; no squad on foot goes to one that lies behind
+ *      places the enemy holds, AIC_fnc_footWay): a place nobody holds and nobody was seen
  *      at (of AIC_RECON_MIN_PRIORITY or more: looked at lately) gets one
  *      squad (AIC_WALKIN_FORCE), without recon, assembly area or attack
  *      slot, one per AIC_WALKIN_PER attack force at once.
@@ -767,9 +768,51 @@ private _fnc_homeSpare = {
     _surplus - (_releasedPower getOrDefault [_home, 0])
 };
 
+// a squad alone does not go to a place thought empty when places the enemy holds
+// lie in front of it and no way leads round them (setting "carefulWalkIns"). One
+// already on its way there comes back when that turns out (below: "dropped by the
+// planner"). Squads that stand together share the answer. With setting "walkRound"
+// off they walk straight on, so a way round is none.
+// Asked anew from where a squad is on its way the answer may be none, at home there
+// is one again: it would go to and fro without end. So one that is walking round
+// these very places (AIC_fnc_walkRound) keeps its way, and where one found none on
+// its way nobody is sent round for AIC_EST_HALF_LIFE s, unless other places are held
+// by then (objective "walkShut" = [time, places]). One with nothing in its way may go
+private _careful = ([_cmd, "carefulWalkIns"] call AIC_fnc_getSetting) isEqualTo true;
+private _walkRound = ([_cmd, "walkRound"] call AIC_fnc_getSetting) isEqualTo true;
+private _footWays = createHashMap;
+private _heldPlaces = []; // [AIC_fnc_enemyPlaces, their positions], asked for when the first walk-in needs it
+private _fnc_walkShut = {
+    params ["_info", "_target"];
+    if (!_careful || {!(_target getOrDefault ["walkIn", false])} || {(_info get "type") != "INF"}) exitWith {false};
+    if (_heldPlaces isEqualTo []) then {
+        private _places = [_cmd, AIC_FOOT_OFF] call AIC_fnc_enemyPlaces;
+        _heldPlaces append [_places, _places apply {_x select 0}];
+    };
+    private _held = _heldPlaces select 1;
+    private _onWay = (_info get "task") == "ATTACK" && {[_info, _target] call _fnc_onTarget};
+    ((_groupData getOrDefault [_info get "hv", createHashMap]) getOrDefault ["walkRound", []]) params [["_token", -1], "", ["_point", []], "", ["_past", []]];
+    if (_onWay && {_walkRound} && {_point isNotEqualTo []} && {_past isEqualTo _held}
+        && {_token isEqualTo ((_info get "group") getVariable ["AIC_orderToken", 0])}) exitWith {false};
+    private _obj = [_cmd, _target get "id"] call AIC_fnc_getObjective;
+    (_obj getOrDefault ["walkShut", []]) params [["_shutAt", -1e6], ["_shutBy", []]];
+    private _triedNow = !_onWay && {(_now - _shutAt) < AIC_EST_HALF_LIFE} && {_shutBy isEqualTo _held};
+    private _from = _info get "pos";
+    private _at = [_target get "id", round ((_from select 0) / AIC_WALKIN_CELL), round ((_from select 1) / AIC_WALKIN_CELL)];
+    private _way = _footWays getOrDefault [_at, ""];
+    if (_way isEqualTo "") then {
+        _way = ([_cmd, _from, _target get "pos", _target get "id", _heldPlaces] call AIC_fnc_footWay) select 0;
+        _footWays set [_at, _way];
+    };
+    private _shut = _way isEqualTo "NONE" || {_way isEqualTo "ROUND" && {!_walkRound || _triedNow}};
+    if (_shut && {_onWay} && {count _obj > 0}) then {_obj set ["walkShut", [_now, _held]]};
+    _shut
+};
+
 // side-effect free estimate of AIC_fnc_canLeaveGarrison (feasibility / candidate lists)
 private _fnc_mayLeave = {
     params ["_info", "_target"];
+    if ([_info, _target] call _fnc_walkShut) exitWith {false};
     // (every road there leads past the enemy, AIC_fnc_safeRoads)
     if ((_target get "task") == "ATTACK" && {(_target get "id") in (_info get "shut")}) exitWith {false};
     if (_info get "opReserve") exitWith {[_info, _target] call _fnc_opReserveOk};
@@ -1381,6 +1424,8 @@ if (_formReserve) then {
     };
     if (_ti < 0) then {continue};
     private _target = _targets select _ti;
+    // nobody goes on alone to a place thought empty when the way there has closed since
+    if ([_info, _target] call _fnc_walkShut) then {continue};
 
     private _eff = (_info get "power") * ([_info get "type", _target get "task", _target get "urban"] call _fnc_suit);
     _target set ["committed", (_target get "committed") + _eff];
