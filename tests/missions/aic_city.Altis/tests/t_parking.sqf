@@ -37,6 +37,11 @@ private _vehs = [];
 } forEach _cls;
 sleep 3;
 [_c] call AIC_fnc_registerGroups;
+// (with "spreadParking" off no place is given out; the orders below ask with it on)
+(_c get "settings") set ["spreadParking", false];
+private _none = [_c, _groups select 0, _base] call AIC_fnc_parkVehicles;
+[_id, _none isEqualTo [], format ["with ""spreadParking"" off a vehicle gets no parking place (%1)", _none]] call AIC_T_check;
+(_c get "settings") set ["spreadParking", true];
 { (_gd get hashValue _x) set ["home", _baseId]; [_c, _x, "DEFEND", _af, _baseId, true] call AIC_fnc_issueOrder; } forEach _groups;
 private _spots = _vehs apply { (_x getVariable ["AIC_vehPost", [[]]]) select 0 };
 [_id, ({ (_x param [0, []]) isNotEqualTo [] } count _spots) == count _vehs && { ({ ((_gd get hashValue _x) getOrDefault ["inPark", false]) } count _groups) == count _groups }, format ["%1 of %2 vehicles have a parking place", { (_x param [0, []]) isNotEqualTo [] } count _spots, count _vehs]] call AIC_T_check;

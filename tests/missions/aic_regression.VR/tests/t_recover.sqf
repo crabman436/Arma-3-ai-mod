@@ -92,5 +92,25 @@ sleep 1;
 [_c] call AIC_fnc_registerGroups;
 { if (_forEachIndex > 1) then { _x setDamage 1; }; } forEach (units _g2);
 sleep 2;
+// (with "replaceLosses" off nobody comes, budget or not)
+(_c get "settings") set ["replaceLosses", false];
+private _nOff = [_c, _g2, _base get "id"] call AIC_fnc_refillGroup;
+[_id, _nOff == 0 && { ({ alive _x } count (units _g2)) == 2 }, format ["with ""replaceLosses"" off no man is replaced (%1 made, %2 alive)", _nOff, { alive _x } count (units _g2)]] call AIC_T_check;
+(_c get "settings") set ["replaceLosses", true];
 private _n2 = [_c, _g2, _base get "id"] call AIC_fnc_refillGroup;
 [_id, _n2 == 1 && { ({ alive _x } count (units _g2)) == 3 }, format ["the budget of 6 an hour leaves %1 man for the next squad (%2 alive)", _n2, { alive _x } count (units _g2)]] call AIC_T_check;
+
+// --- with "recoverBroken" off the same break only sends the squad back
+(_c get "settings") set ["recoverBroken", false];
+private _g3 = [west, _front, 8] call AIC_T_squad;
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+private _rec3 = _gd get hashValue _g3;
+_c set ["threats", [createHashMapFromArray [["pos", _threat], ["power", 16], ["count", 12], ["contacts", []]]]];
+{ if (_forEachIndex > 2) then { _x setDamage 1; }; } forEach (units _g3);
+sleep 2;
+_c set ["lossLog", ((units _g3) select { !alive _x }) apply { [time, "U", hashValue _g3, ""] }];
+[_c] call AIC_fnc_updateGroups;
+[_id, (_rec3 getOrDefault ["task", ""]) == "RETREAT" && { !("recover" in _rec3) },
+    format ["with ""recoverBroken"" off it falls back without a recovery (task %1, morale %2)", _rec3 getOrDefault ["task", ""], (_rec3 getOrDefault ["morale", -1]) toFixed 2]] call AIC_T_check;
