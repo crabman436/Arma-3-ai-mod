@@ -179,6 +179,8 @@ private _staleKeys = (keys _groupData) select {!(_x in _newData)};
         } else {
             [_oldRec] call AIC_fnc_deleteHelipads;
         };
+        // a script of its own that leads it (an ambush, armour behind a squad) ends
+        [_oldRec, _oldGrp] call AIC_fnc_letGo;
     };
     if (!isNull _oldGrp) then {
         // stop headless client polling for released groups

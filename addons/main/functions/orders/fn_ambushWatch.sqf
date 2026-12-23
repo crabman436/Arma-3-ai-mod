@@ -47,10 +47,16 @@ private _there = call _fnc_ours && {time <= _limit};
 // ---------------------------------------------------------------- in place
 private _fire = false;
 private _start = count (call _fnc_alive);
+// (asked and done in one piece: an order may have come just now)
+if (_there) then {
+    isNil {
+        _there = call _fnc_ours;
+        if (_there) then {[_group] call AIC_fnc_clearWaypoints};
+    };
+};
 if (_there) then {
     _entry set ["state", "WAIT"];
     _entry set ["since", time];
-    [_group] call AIC_fnc_clearWaypoints;
     [_group, "setBehaviourStrong", "STEALTH"] call AIC_fnc_do;
     [_group, "setCombatMode", "GREEN"] call AIC_fnc_do;
     private _men = call _fnc_alive;
@@ -73,6 +79,7 @@ if (_there) then {
     private _end = time + AIC_AMBUSH_TIME;
     while {call _fnc_ours && {!_fire} && {time < _end}} do {
         sleep 2;
+        if !(call _fnc_ours) exitWith {};
         _men = call _fnc_alive;
         if (_men isEqualTo []) exitWith {};
         // down once they are at their places
@@ -86,7 +93,7 @@ if (_there) then {
         } forEach _men;
         private _leader = [_group] call AIC_fnc_groupLeader;
         if (isNull _leader) exitWith {};
-        private _shot = (time - (_rec getOrDefault ["lastEngaged", -1e6])) < 6;
+        private _shot = (time - (_rec getOrDefault ["lastHit", -1e6])) < 6; // (a sighting is no shot)
         // (what a group on a headless client knows is not known here: what is on the road is seen)
         private _known = {params ["_e"]; !local _leader || {(_leader knowsAbout _e) > 0.4}};
         private _enemies = ((_road nearEntities [["CAManBase", "LandVehicle"], AIC_AMBUSH_ZONE]) + (_leader nearEntities [["CAManBase", "LandVehicle"], 40])) select {
@@ -136,6 +143,9 @@ if ((_ambushes getOrDefault [_objId, createHashMap]) isEqualTo _entry) then {_am
 {_x setVariable ["AIC_ambushPos", nil]} forEach (units _group);
 private _obj = [_cmd, _objId] call AIC_fnc_getObjective;
 if (count _obj > 0) then {_obj set ["ambushAt", time]};
-if !(call _fnc_ours) exitWith {};
-[_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;
-[_cmd, _group, "DEFEND", _obj getOrDefault ["pos", _spot], _objId, true] call AIC_fnc_issueOrder;
+isNil {
+    if (call _fnc_ours) then {
+        [_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;
+        [_cmd, _group, "DEFEND", _obj getOrDefault ["pos", _spot], _objId, true] call AIC_fnc_issueOrder;
+    };
+};

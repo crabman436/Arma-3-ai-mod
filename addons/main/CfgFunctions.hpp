@@ -131,6 +131,7 @@ class CfgFunctions
             class raiseAlarm {};
             class lookoutWatch {};
             class pursueWatch {};
+            class letGo {};
             class alarmPos {};
             class orderAssault {};
             class bestPlace {};
