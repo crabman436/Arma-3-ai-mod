@@ -1025,8 +1025,19 @@ private _fnc_boardFallback = {
                         // squad's order instead of idling home-less
                         private _sRec = [_sGrp] call AIC_fnc_newGroupRecord;
                         _sRec set ["home", _rec getOrDefault ["home", ""]];
-                        _sRec set ["teamId", _rec getOrDefault ["teamId", 0]];
-                        _sRec set ["teamTime", time];
+                        // two teams of one squad, each with its share of the full size (as in
+                        // AIC_fnc_splitGroup): those left behind are not dead
+                        private _team = _rec getOrDefault ["teamId", 0];
+                        if (_team <= 0) then {
+                            _team = (_cmd getOrDefault ["teamCounter", 0]) + 1;
+                            _cmd set ["teamCounter", _team];
+                        };
+                        { _x set ["teamId", _team]; _x set ["teamTime", time]; } forEach [_rec, _sRec];
+                        private _nLeft = count _left;
+                        private _all = _aboard + _nLeft;
+                        private _full = (_rec getOrDefault ["initialSize", _all]) max _all;
+                        _sRec set ["initialSize", (round (_full * _nLeft / _all)) max _nLeft];
+                        _rec set ["initialSize", (round (_full * _aboard / _all)) max _aboard];
                         _sRec set ["rideAbortTime", time];
                         _groupData set [hashValue _sGrp, _sRec];
                         [_cmd, _sGrp] call AIC_fnc_attachGroupEHs;
@@ -1259,6 +1270,10 @@ private _fnc_boardFallback = {
                         // no LZ here works and it is too low to jump: home with
                         // everybody aboard, for the next plan
                         if (_nearAge > AIC_LZ_HOME && { _vAlt < AIC_PARA_MIN_HEIGHT * 0.5 }) then {
+                            // (home once: if that does not work either, the ride is given up, which has an end)
+                            if ((_rec getOrDefault ["homeTried", false]) isEqualTo true) exitWith {
+                                [_grp, _rec, _veh, "can land nowhere, not at home either", false] call _fnc_abortRide;
+                            };
                             private _home = _tRec getOrDefault ["pickupPos", []];
                             if (!([_home] call _fnc_validPos) || { ([_cmd, _home, AIC_HOT_LZ_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo [] }) then { _home = _vPos; };
                             private _baseId = [_cmd, _home] call AIC_fnc_nearestBase;
@@ -1273,6 +1288,7 @@ private _fnc_boardFallback = {
                                 {
                                     _x set ["final", createHashMapFromArray [["task", "DEFEND"], ["pos", +_basePos], ["objective", _baseId]]];
                                     _x set ["phaseTime", time];
+                                    _x set ["homeTried", true];
                                     _x set ["rideAbortTime", time];
                                     _x set ["nearDropTime", -1];
                                     _x set ["landOrderTime", -1e6];

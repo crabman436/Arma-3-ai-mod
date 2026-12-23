@@ -188,6 +188,8 @@ private _pulls = 0;
         && { !(_grp getVariable ["AIC_noCache", false]) && { !(_grp getVariable ["AIC_noDynSim", false]) } }
         && { _task isEqualTo "IDLE" || { _task isEqualTo "DEFEND" && { (_rec getOrDefault ["garrisonDone", false]) isEqualTo true } } }
         && { (time - (_rec getOrDefault ["lastEngaged", -1e6])) > AIC_CACHE_CALM }
+        // (its ride home is chosen for the men who are there: AIC_fnc_recoverCycle)
+        && { count (_rec getOrDefault ["recover", createHashMap]) == 0 }
         && { (_alive findIf { isPlayer _x || { !isNull objectParent _x } }) < 0 }
         && { !([_lpos, _dist] call _fnc_near) };
     if (!_ok) then {

@@ -150,7 +150,9 @@ if !(_out isEqualType createHashMap) then {_out = createHashMap};
     (_queue select (_x select 3)) params ["", "_group", "_task", "_pos", "_objective", "_force"];
     if ([_cmd, _group, _task, _pos, _objective, _force] call AIC_fnc_issueOrder) then {
         _issued = _issued + 1;
-        if (_task isEqualTo "ATTACK" && {_objective isNotEqualTo ""}) then {_out set [_objective, time]};
+        // (a squad that waits for a ride has its order back in the queue: AIC_fnc_waitForRide)
+        if (_task isEqualTo "ATTACK" && {_objective isNotEqualTo ""}
+            && {!("rideWait" in (_groupData getOrDefault [hashValue _group, createHashMap]))}) then {_out set [_objective, time]};
     };
 } forEach _due;
 if (count _out > 0) then {_cmd set ["ordersOut", _out]};
