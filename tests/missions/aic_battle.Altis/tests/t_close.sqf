@@ -154,5 +154,7 @@ private _sum = 0;
     [format ["cycle_ms_%1", _x get "side"], round _total] call _fnc_result;
     [_id, (_x getOrDefault ["enabled", false]) && { !scriptDone (_x getOrDefault ["loopHandle", scriptNull]) }, format ["%1 commander still running", _x get "side"]] call AIC_T_check;
 } forEach _cmds;
+// (what the running loop measures is mostly waiting: the cost of every step, in one frame)
+[_id, _cmds] call AIC_T_cycleCost;
 AIC_ns set ["profile", false];
 [_id, _firstTaken >= 0, format ["the attackers take a place (the first after %1 s)", round _firstTaken]] call AIC_T_check;
