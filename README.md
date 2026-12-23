@@ -2730,6 +2730,7 @@ from the RPT:
   client plays a soldier: F01, F10, F11 and F12 with a real player; all three need `HC=1`), `t_enemy_power`,
   `t_air_requests` (one fighter per aircraft, gunships before ground targets), `t_ride_phase`, `t_broken_ride`,
   `t_recover_base` (a base that falls with squads on their way to it),
+  `t_flee_on` (a broken squad that ran its own way goes on to its rally spot),
   `t_crew_lost` (pilots and drivers without their vehicle go home instead of attacking on foot),
   `t_crew_vehicle` (they man an empty vehicle at the base before a squad gives men for it),
   `t_crew_shot` (a vehicle that waited for its driver drives again when he went down on the way),

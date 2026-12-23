@@ -77,7 +77,9 @@
  *                    resets it to 0): 0.6 while broken on the first leg
  *                    of its retreat (task RETREAT, within
  *                    AIC_RETREAT_FIRST_LEG of "brokenPos"), so it runs
- *                    but still reaches its rally point; 0.3 while broken
+ *                    but still reaches its rally point (once past the
+ *                    leg's length its next waypoint is made current, else
+ *                    it would walk back to the leg's end); 0.3 while broken
  *                    after that or below AIC_MORALE_SHAKY; else 0. A group
  *                    breaks only when its morale crosses the line (it must
  *                    recover above AIC_MORALE_BREAK before it can break
@@ -642,6 +644,13 @@ if (_useMorale) then {
                         0
                     };
                     [_grp, _record, _flee] call _fnc_setFleeing;
+                    // who flees runs his own way and then turns back to his waypoint: farther off than the first
+                    // leg is long he goes on to the rally point from where he is, not back to the end of that leg
+                    (_grp getVariable ["AIC_retreatLeg", []]) params [["_leg", -1], ["_legFrom", _lPos]];
+                    if (_broken && {_taskNow isEqualTo "RETREAT"} && {(currentWaypoint _grp) == _leg}
+                        && {(_lPos distance2D _legFrom) > AIC_RETREAT_FIRST_LEG}) then {
+                        [_grp, "setCurrentWaypoint", [_grp, _leg + 1]] call AIC_fnc_do;
+                    };
                 };
                 _record set ["morale", _morale];
                 _record set ["moraleTime", time];
