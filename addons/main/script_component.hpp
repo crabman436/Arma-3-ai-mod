@@ -611,6 +611,9 @@
 #define AIC_CAS_VIEW_KEEP 15
 // no strike with own troops this close to the target (m)
 #define AIC_CAS_DANGER_CLOSE 200
+// an armed enemy aircraft this close (m) to our troops, a base or our own aircraft is
+// intercepted before any ground target is struck (AIC_fnc_supportCycle)
+#define AIC_CAP_FIRST_RANGE 3000
 // planes: an airfield counts as held within an owned objective's radius plus
 // this (m); a free plane below this fuel goes to rearm; seconds on the ground
 // for a turnaround; seconds before a plane that never lands is given up on

@@ -69,6 +69,24 @@ private _aa2After = [_aa2] call AIC_fnc_isAntiAir;
 [_id, _aa1After && { !_aa2After },
     format ["isAntiAir differs per instance when turret weapons stripped (aa1=%1, aa2=%2)", _aa1After, _aa2After]] call AIC_T_check;
 
+// an APC whose launcher could take anti-air missiles but carries anti-tank ones is no
+// anti-air vehicle (the Gorgon, the Kamysh); one that lost its missiles stays one
+private _launchers = [["I_APC_Wheeled_03_cannon_F", false], ["O_APC_Tracked_02_cannon_F", false], ["B_static_AT_F", false],
+    ["B_static_AA_F", true], ["B_APC_Tracked_01_AA_F", true], ["I_LT_01_AA_F", true]];
+{
+    _x params ["_cls", "_want"];
+    if !(isClass (configFile >> "CfgVehicles" >> _cls)) then { continue };
+    private _v = createVehicle [_cls, [-440 - 20 * _forEachIndex, 60] call AIC_T_at, [], 0, "NONE"];
+    private _is = [_v] call AIC_fnc_isAntiAir;
+    [_id, _is isEqualTo _want, format ["%1 is %2an anti-air vehicle (%3)", _cls, ["not ", ""] select _want, _is]] call AIC_T_check;
+    if (_want) then {
+        _v setVehicleAmmo 0;
+        _v setVariable ["AIC_weaponCache", nil];
+        [_id, [_v] call AIC_fnc_isAntiAir, format ["%1 shot empty still is one", _cls]] call AIC_T_check;
+    };
+    deleteVehicle _v;
+} forEach _launchers;
+
 {
     _x params ["_veh", "_grp"];
     { deleteVehicle _x; } forEach (crew _veh);

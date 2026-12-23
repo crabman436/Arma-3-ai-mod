@@ -1,6 +1,7 @@
 // requests for air and smoke that compete (AIC_fnc_supportCycle / tasksAir):
 // one enemy aircraft on the move is intercepted by one jet, not by a further
-// one every cycle; a jet sent at a low target is not left at 150 m; the smoke
+// one every cycle; the only jet goes for a gunship near our own before it bombs;
+// a jet sent at a low target is not left at 150 m; the smoke
 // for a broken squad neither goes before an assault's screen nor uses up its
 // cooldown. The jets stand on the ground and the helicopters hang in the air
 // without simulation, so nothing depends on how they fly.
@@ -111,6 +112,50 @@ _sent = [[_low, _high]] call _fnc_cycle;
 [_id, _cas && { count _sent == 1 } && { (((_sent param [0, grpNull]) call _taskPos) distance2D _next) < 1 },
     format ["a target whose jet was sent elsewhere gets another (%1)", count _sent]] call AIC_T_check;
 
+// ---------------------------------------------------------------- one jet, a squad and a helicopter
+// a gunship near our own goes before a squad on the ground, any other aircraft after it
+private _single = _sent param [0, grpNull];
+private _sRec = _gd getOrDefault [hashValue _single, createHashMap];
+private _squad = [east, [1500, 3500] call AIC_T_at, 6] call AIC_T_squad;
+(["O_Heli_Attack_02_dynamicLoadout_F", [3500, 3900] call AIC_T_at] call AIC_T_veh) params ["_gunship", "_gunshipG"];
+_gunship allowDamage false;
+_gunship enableSimulationGlobal false;
+private _air = createHashMapFromArray [
+    ["group", _gunshipG], ["pos", getPosATL _gunship], ["err", 5], ["known", [_gunship]], ["type", "HELI"],
+    ["power", 12], ["aaLevel", 0], ["airborne", true], ["lastSeen", time]
+];
+private _foot = createHashMapFromArray [
+    ["group", _squad], ["pos", getPosATL leader _squad], ["err", 5], ["known", units _squad], ["type", "INF"],
+    ["power", 6], ["airborne", false], ["lastSeen", time]
+];
+// the jet idle, both targets just seen, every cooldown over; returns what it is sent at
+private _fnc_sentAt = {
+    params ["_contact", "_heli", "_at"];
+    _heli setPosATL [_at select 0, _at select 1, 300];
+    _contact set ["pos", [_at select 0, _at select 1, 0]];
+    { _x set ["lastSeen", time]; } forEach [_contact, _foot];
+    { _sRec set _x; } forEach [["task", "IDLE"], ["taskPos", []], ["capGroup", grpNull]];
+    _c set ["knownEnemies", [_contact, _foot]];
+    _c set ["threats", [createHashMapFromArray [["pos", _foot get "pos"], ["power", 6], ["units", 6], ["time", time], ["contacts", [_foot]]]]];
+    { _c set [_x, time - 1000]; } forEach ["lastAirTime", "lastCapTime"];
+    [_c] call AIC_fnc_supportCycle;
+    private _to = _sRec getOrDefault ["taskPos", []];
+    if (_to isEqualTo []) exitWith { "nothing" };
+    if ((_to distance2D (_contact get "pos")) < 50) exitWith { "helicopter" };
+    ["?", "squad"] select ((_to distance2D (_foot get "pos")) < 100)
+};
+(_c get "settings") set ["useArtillery", false]; // (the mortar is needed for the smoke)
+private _nearOwn = (getPosATL _mortar) getPos [2000, 0];
+private _got = [_air, _gunship, _nearOwn] call _fnc_sentAt;
+[_id, _got isEqualTo "helicopter", format ["the only free jet goes for a gunship 2 km from our mortar, not for a squad (%1)", _got]] call AIC_T_check;
+_got = [_low, _helis select 0, _nearOwn] call _fnc_sentAt;
+[_id, _got isEqualTo "squad", format ["for the squad while the helicopter there is unarmed (%1)", _got]] call AIC_T_check;
+_got = [_air, _gunship, [3500, 3900] call AIC_T_at] call _fnc_sentAt;
+[_id, _got isEqualTo "squad", format ["and while the gunship is 5 km from everything of ours (%1)", _got]] call AIC_T_check;
+_c set ["threats", []];
+(_c get "settings") set ["useArtillery", true];
+{ deleteVehicle _x; } forEach units _squad;
+
 _cmds set ["flyInHeight", _flyOrig];
 AIC_T_airHeights = nil;
 _c set ["knownEnemies", []];
@@ -141,7 +186,7 @@ private _fnc_fired = {
 };
 
 // asked for in the same cycle, the broken squad's first (as updateGroups runs first)
-private _got = [[call _fnc_defReq, call _fnc_assReq]] call _fnc_fired;
+_got = [[call _fnc_defReq, call _fnc_assReq]] call _fnc_fired;
 [_id, _got isEqualTo "assault", format ["asked in one cycle, the assault's screen is laid first (%1)", _got]] call AIC_T_check;
 _got = [_c getOrDefault ["smokeRequests", []]] call _fnc_fired;
 [_id, _got isEqualTo "squad", format ["the broken squad's in the next, on its own cooldown (%1)", _got]] call AIC_T_check;
