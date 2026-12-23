@@ -2664,6 +2664,7 @@ from the RPT:
   `t_recover_base` (a base that falls with squads on their way to it),
   `t_crew_lost` (pilots and drivers without their vehicle go home instead of attacking on foot),
   `t_crew_vehicle` (they man an empty vehicle at the base before a squad gives men for it),
+  `t_crew_shot` (a vehicle that waited for its driver drives again when he went down on the way),
   `t_held_driver` (the driver of a parked vehicle can walk when he has got out, and gets in again),
   `t_fall_back` (squads beaten in the same fight fall back together),
   `t_back_in_fight` (squads that are fit again, or whose town has fallen, do not go home),
