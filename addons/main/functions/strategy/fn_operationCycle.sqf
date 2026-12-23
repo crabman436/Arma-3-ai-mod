@@ -45,6 +45,9 @@
  *   again. As long as somebody is in the place that has no upper limit, else
  *   the one above. There is no next aim while a lost base (source "BASE") can
  *   be attacked: its counter-attack comes first and needs the men.
+ *   Each group of the reserve is told which attack it is kept for (record
+ *   "readyFor" = [objective id, time it was told]): the order for that one is
+ *   only a signal then, AIC_fnc_queueOrder counts its delay from that time.
  *   When the place is taken the next operation starts at once with
  *     "gather"    - time it was planned: nobody sets out before enough for the
  *                   place are free, AIC_NEXT_GATHER s at most
@@ -106,7 +109,7 @@ private _fnc_end = {
     _cmd set ["operationPause", time + _pause];
     if (!_keepReserve) then {
         {
-            if (_y isEqualType createHashMap) then {_y deleteAt "opReserve"};
+            if (_y isEqualType createHashMap) then {_y deleteAt "opReserve"; _y deleteAt "readyFor"};
         } forEach _groupData;
     };
     _op = createHashMap;
@@ -556,6 +559,22 @@ if (_nextMain isNotEqualTo "" && {count _op == 0}) then {
         if (_y isEqualType createHashMap) then {_y deleteAt "opReserve"};
     } forEach _groupData;
 };
+
+// the reserve knows which attack it is kept for, or was sent into just now, and
+// makes ready for it. (Not the one that has to stay and fight where it waits)
+private _aim = "";
+if (_press && {count _op > 0}) then {
+    _aim = _op get "reserveTo";
+    if (_aim isEqualTo "") then {_aim = _op getOrDefault ["next", ""]};
+};
+{
+    if !(_y isEqualType createHashMap) then {continue};
+    if (_aim isEqualTo "" || {!((_y getOrDefault ["opReserve", false]) isEqualTo true)}) then {
+        _y deleteAt "readyFor";
+    } else {
+        if (((_y getOrDefault ["readyFor", []]) param [0, ""]) isNotEqualTo _aim) then {_y set ["readyFor", [_aim, time]]};
+    };
+} forEach _groupData;
 
 // the planner staffs by score: the main attack first, then the supports
 if (count _op > 0) then {

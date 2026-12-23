@@ -1738,7 +1738,11 @@ off (a staff hold works through the plan: a held attack is not planned, a
 place scouted lately still is). Garrison routine (defend, patrol) does
 not cancel a waiting order, and a group with an order waiting is not used as
 a garrison transfer or a ride. A quick-reaction force is called like a
-support job: 20 s, whatever the distance. Players hear "Attack
+support job: 20 s, whatever the distance. The reserve that was told which town
+is next makes ready while it waits (`keepPressure`): its order takes only what is
+left of the time, counted from when it was told, and after a minute and a half it
+leaves on the word. Sent anywhere else it needs the whole time, like everybody
+who hears of an attack only now. Players hear "Attack
 on X: orders issued" when a delayed attack goes out. `orderDelay` scales all
 of it; 0 gives every order at once, as before.
 
