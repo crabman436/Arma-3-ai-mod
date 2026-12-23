@@ -35,7 +35,10 @@ private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };
 { (_x call _fnc_rec) set ["home", _objId]; [_c, _x, "DEFEND", _pos, _objId, true] call AIC_fnc_issueOrder } forEach _squads;
 // one man of each squad mans a gun (noted as AIC_fnc_garrisonBuildings does it)
 private _guns = _squads apply {
-    private _gun = createVehicle ["B_HMG_01_high_F", (getPosATL leader _x) getPos [15, 90], [], 0, "NONE"];
+    // (on a clear spot, not in a house: a squad that has just lost a man sends nobody out)
+    private _gunAt = (getPosATL leader _x) findEmptyPosition [8, 80, "B_HMG_01_high_F"];
+    if (_gunAt isEqualTo []) then { _gunAt = (getPosATL leader _x) getPos [15, 90]; };
+    private _gun = createVehicle ["B_HMG_01_high_F", _gunAt, [], 0, "NONE"];
     private _man = (units _x) select 1;
     _man moveInGunner _gun;
     _man setVariable ["AIC_gunnerOf", _gun];
@@ -46,6 +49,7 @@ sleep 1;
 private _fnc_manned = {
     { _x params ["_gun", "_man", "_squad", "_token"]; (gunner _gun) isEqualTo _man && { (group _man) isEqualTo _squad } && { (_squad getVariable ["AIC_orderToken", 0]) == _token } } count _guns
 };
+[_id, (_guns findIf { !alive (_x select 1) || { (gunner (_x select 0)) isNotEqualTo (_x select 1) } }) < 0 && { (_squads apply { { alive _x } count units _x }) isEqualTo [10, 9, 8] }, format ["setup: a man at each gun, nobody hurt (alive %1, squads %2)", _guns apply { alive (_x select 1) }, _squads apply { { alive _x } count units _x }]] call AIC_T_check;
 
 // --- the way in -------------------------------------------------------------------------------------
 private _way = [_pos, 200, _from] call AIC_fnc_wayIn;
