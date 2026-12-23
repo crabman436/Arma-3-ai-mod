@@ -11,16 +11,21 @@
  *   Stuck: an AI driver who is under way (a planned move of more than
  *   AIC_JAM_FAR m, free to move) and has not got
  *   AIC_JAM_MOVE m further for AIC_JAM_TIME s (some rock to and fro in
- *   front of it). Not: in combat, engaged in
- *   the last minute, with a player aboard, towed or towing, or waiting
- *   behind another vehicle that is under way (a column, a crossing).
+ *   front of it). A truck on a supply job whose driver has given up its way
+ *   short of the place counts too. Not: in combat, engaged in
+ *   the last minute, with a player aboard, towed or towing, settled near its
+ *   post (AIC_fnc_monitorVehiclePosts left it where it stopped), or waiting
+ *   behind another vehicle that is under way (a column, a crossing): one
+ *   that moves, or has not stood still for longer than AIC_JAM_WAIT s (two
+ *   that meet nose to nose would wait for each other for good).
  *   What is done, one step per cycle:
  *     1.-2. it backs off a few metres (not with something behind it) and
  *           its driver plans the way again,
  *     3.-5. with no player within AIC_JAM_PLAYER m it is set on clear, level
  *           ground near by on the side it wants to go, farther each time (up
- *           to AIC_JAM_SHIFT m),
- *     6.    after that on the nearest road within AIC_JAM_ROAD m.
+ *           to AIC_JAM_SHIFT m); on the road where there is none (a town),
+ *     6.    after that on the nearest road within AIC_JAM_ROAD m, farther
+ *           along each time.
  *           With players near by it backs off again instead.
  *   Vehicles a headless client runs are judged by their waypoint, as their
  *   driver's plan is not known here.
@@ -49,12 +54,19 @@ private _side = _cmd getOrDefault ["side", sideUnknown];
 
 // where the driver is heading ([] = nowhere)
 private _fnc_aim = {
-    params ["_v", "_grp"];
+    params ["_v", "_grp", "_rec"];
     private _d = driver _v;
     if (local _d) exitWith {
         if ((stopped _d) || {!(_d checkAIFeature "MOVE")} || {!(_d checkAIFeature "PATH")}) exitWith {[]};
         (expectedDestination _d) params ["_p", "_mode"];
-        if (_mode in ["DoNotPlan", "DoNotPlanFormation"]) exitWith {[]};
+        if (_mode in ["DoNotPlan", "DoNotPlanFormation"]) exitWith {
+            // (no plan at all: only a truck on a supply job still has to go somewhere)
+            private _to = _rec getOrDefault ["taskPos", []];
+            private _near = (_rec getOrDefault ["errand", createHashMap]) getOrDefault ["radius", AIC_SUPPLY_REACH];
+            if ((_rec getOrDefault ["task", ""]) isEqualTo "SUPPLY" && {count _to >= 2} && {(_to distance2D _v) > _near + AIC_JAM_FAR}) then {
+                [_to select 0, _to select 1, 0]
+            } else {[]}
+        };
         [_p select 0, _p select 1, 0]
     };
     private _i = currentWaypoint _grp;
@@ -80,7 +92,8 @@ private _seen = [];
         if (!alive _x || {isPlayer _x} || {!(_v isKindOf "LandVehicle")}) then {continue};
         private _aim = if (_busy || {!canMove _v} || {(fuel _v) <= 0} || {!simulationEnabled _v}
             || {!isNull (attachedTo _v)} || {!isNull (ropeAttachedTo _v)} || {(ropeAttachedObjects _v) isNotEqualTo []}
-            || {((crew _v) findIf {isPlayer _x}) >= 0}) then {[]} else {[_v, _grp] call _fnc_aim};
+            || {((crew _v) findIf {isPlayer _x}) >= 0}
+            || {(_v getVariable ["AIC_vehPosted", false]) && {(_v distance2D ((_v getVariable ["AIC_vehPost", [_v]]) select 0)) < AIC_JAM_POSTED}}) then {[]} else {[_v, _grp, _rec] call _fnc_aim};
         if (_aim isEqualTo [] || {(_aim distance2D _v) < AIC_JAM_FAR}) then {
             _v setVariable ["AIC_jam", nil];
             continue;
@@ -99,7 +112,10 @@ private _seen = [];
         private _dir = getDir _v;
         private _len = ((boundingBoxReal _v) select 1 select 1) max 3;
         private _others = ((_v getPos [_len + 5, _dir]) nearEntities [["LandVehicle"], 7]) - [_v];
-        if ((_others findIf {alive (driver _x) && {isEngineOn _x} && {count (_x getVariable ["AIC_jam", []]) == 0 || {((_x getVariable "AIC_jam") select 2) == 0}}}) >= 0) then {continue};
+        if ((_others findIf {
+            private _j = _x getVariable ["AIC_jam", []];
+            alive (driver _x) && {isEngineOn _x} && {(abs (speed _x)) > 3 || {_j isNotEqualTo [] && {(_j select 2) == 0} && {(time - (_j select 1)) < AIC_JAM_WAIT}}}
+        }) >= 0) then {continue};
 
         private _done = "";
         private _players = (allPlayers findIf {(_x distance2D _v) < AIC_JAM_PLAYER}) >= 0;
@@ -109,14 +125,17 @@ private _seen = [];
             private _size = ((boundingBoxReal _v) select 2) * 0.4 max 4;
             private _spot = [];
             private _road = objNull;
-            if (_step >= 5) then {
+            private _fnc_road = {
+                // (the same piece of road again leads into the same dead end)
                 private _best = AIC_JAM_ROAD;
+                private _least = 10 + 15 * ((_step - 5) max 0);
                 {
                     private _d = _x distance2D _v;
-                    if (_d < _best && {_d > 10} && {((getPosATL _x) nearEntities [["LandVehicle", "Man"], 10]) isEqualTo []}) then {_best = _d; _road = _x};
+                    if (_d < _best && {_d > _least} && {((getPosATL _x) nearEntities [["LandVehicle", "Man"], 10]) isEqualTo []}) then {_best = _d; _road = _x};
                 } forEach (_v nearRoads AIC_JAM_ROAD);
                 if (!isNull _road) then {_spot = getPosATL _road; _spot set [2, 0]};
             };
+            if (_step >= 5) then {call _fnc_road};
             if (_spot isEqualTo []) then {{
                 private _r = _x;
                 {
@@ -129,6 +148,7 @@ private _seen = [];
                 } forEach [0, 30, -30, 60, -60, 90, -90, 135, -135, 180];
                 if (_spot isNotEqualTo []) exitWith {};
             } forEach ([12, 18, AIC_JAM_SHIFT] select [((_step - 2) min 2), 3])};
+            if (_spot isEqualTo [] && {_step < 5}) then {call _fnc_road};
             if (_spot isEqualTo []) exitWith {};
             _v setVehiclePosition [_spot, [], 0, "NONE"];
             [_v, "setVelocity", [0, 0, 0]] call AIC_fnc_do;
