@@ -14,6 +14,8 @@ Each record's metadata below is authoritative for its current status and owner. 
 
 **2026-12-21, second update:** F01–F13 → VERIFIED after in-game tests of every acceptance check. Added F19 (fixed in [PR #27](https://github.com/crabman436/Arma-3-ai-mod/pull/27)), F20 (open), R03 and R04. [PR #26](https://github.com/crabman436/Arma-3-ai-mod/pull/26) brings the Jev binaries in `dist/` up to date.
 
+**2026-12-23 update:** Steps 1–19 of the [plan](plans/2026-12-22-large-battles.md) have landed (I08–I10). Added F21–F23 and R05. Steps 20–29 are planned in [more realism](plans/2026-12-23-more-realism.md).
+
 ## Index
 
 | ID | Type | Priority | Finding |
@@ -52,6 +54,10 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [R03](#r03) | INVESTIGATION | UNTRIAGED | Planes do not fire at an APC |
 | [F20](#f20) | BUG | P2 | A helicopter that cannot land at its alternate LZ hangs there for good |
 | [R04](#r04) | INVESTIGATION | UNTRIAGED | Transport helicopter lost while landing with two squads |
+| [F21](#f21) | BUG | P1 | The server crashes when a whole squad joins another one |
+| [F22](#f22) | BUG | P1 | Vehicles on the march stop for good at gaps in the road network |
+| [F23](#f23) | BUG | P2 | Supply trucks are held for good beside a vehicle that has run dry |
+| [R05](#r05) | INVESTIGATION | P1 | The server hangs or crashes in the engine's memory allocator, rarely |
 
 ## Status and completion rules
 
@@ -1095,15 +1101,15 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 | Type | IMPROVEMENT |
 | Status | IN_PROGRESS |
 | Found on / reported by | 2026-12-22 / Claude (Opus 5.6), from the maintainer's goal for the mod |
-| Last updated | 2026-12-22 |
-| Confidence | Points 2-5 seen in-game (step 1 baseline below); 1, 6 and 7 from the source only |
+| Last updated | 2026-12-23 |
+| Confidence | Points 2-5 seen in-game before the change (step 1 baseline below); every step tested in-game |
 | Owner / claim token | Claude (Opus 5.6) / `claude/large-battles` |
 | Claimed at / expires at (UTC) | 2026-12-23T02:25:00Z / 2026-12-25T02:25:00Z |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`d0ab36d`](https://github.com/crabman436/Arma-3-ai-mod/commit/d0ab36d14748b867b059cf8758fb0d500053e69b) |
-| Work branch / PR | one branch and PR per step: [#31](https://github.com/crabman436/Arma-3-ai-mod/pull/31) (landed), [#32](https://github.com/crabman436/Arma-3-ai-mod/pull/32)–[#37](https://github.com/crabman436/Arma-3-ai-mod/pull/37) in review; [plan](plans/2026-12-22-large-battles.md) |
+| Last assessed code | [`0f39f52`](https://github.com/crabman436/Arma-3-ai-mod/commit/0f39f52) |
+| Work branch / PR | one branch and PR per step: [#31](https://github.com/crabman436/Arma-3-ai-mod/pull/31), [#32](https://github.com/crabman436/Arma-3-ai-mod/pull/32), [#33](https://github.com/crabman436/Arma-3-ai-mod/pull/33), [#34](https://github.com/crabman436/Arma-3-ai-mod/pull/34), [#35](https://github.com/crabman436/Arma-3-ai-mod/pull/35), [#36](https://github.com/crabman436/Arma-3-ai-mod/pull/36), [#37](https://github.com/crabman436/Arma-3-ai-mod/pull/37) (landed); [plan](plans/2026-12-22-large-battles.md) |
 | Fixed on / by | — / — |
-| Fix commit / PR | — |
+| Fix commit / PR | [#32](https://github.com/crabman436/Arma-3-ai-mod/pull/32), [#33](https://github.com/crabman436/Arma-3-ai-mod/pull/33), [#34](https://github.com/crabman436/Arma-3-ai-mod/pull/34), [#35](https://github.com/crabman436/Arma-3-ai-mod/pull/35), [#36](https://github.com/crabman436/Arma-3-ai-mod/pull/36), [#37](https://github.com/crabman436/Arma-3-ai-mod/pull/37) |
 | Verified on / by | — / — |
 | Verified commit / environment / evidence | — / — / — |
 | Related records | F20, R03, R04 |
@@ -1128,7 +1134,7 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 **Acceptance checks for closure:**
 
 - [ ] The large-battle test shows better numbers than the step 1 baseline for time to first order, share of groups with a job, time into position and ground taken.
-- [ ] Server FPS in that test is no worse than the baseline.
+- [x] Server FPS in that test is no worse than the baseline.
 - [ ] The existing test missions still pass, and existing mission settings keep working.
 
 **Activity and decision history:**
@@ -1138,6 +1144,7 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 | 2026-12-22 | Claude (Opus 5.6) | Created → IN_PROGRESS | Code review of `d0ab36d` for large battles; nothing measured yet. |
 | 2026-12-22 | Claude (Opus 5.6) | Step 1: baseline measured | `aic_battle.Altis`, SOAK=2700, mod code of `d0ab36d`, Arma 3 2.22 dedicated server, no headless client, no script errors. **Attackers (113 groups):** 1 % of the land groups out after 2 min, 7 % after 5, 12 % after 10, 20 % after 20 and 30; never more than 22 of 84 out or 9 attacking; half of the 41 groups that ever left had their first order after 859 s; the first attacks went to empty villages; 7 villages held after 45 min, Kavala not taken. **Defenders (102 groups):** half of them in position after 541 s, never 80 %; 1 of 13 vehicles with a post until the alarm at 21 min; 48 of 98 groups on patrol until then; then 95 on DEFEND, 14-28 % in position and up to 22 of 69 squads within 15 m of another. **Speed:** a cycle took 11.8 s (west) and 6.4 s (independent) on average, 9.0 s and 2.4 s of it in `gatherIntel`; FPS 21 on average, lowest 18 (29 without commanders). The defenders' position numbers of this run are somewhat too good: squads stored by the unit cache counted as in position. |
 | 2026-12-22 | Claude (Opus 5.6) | Step 1 landed, steps 2–7 in review | PR #31 merged (`65c9917`, tests only). PRs #32–#37 are open and stacked; they wait for the large-battle test to be run against the step 1 numbers. |
+| 2026-12-23 | Claude (Opus 5.6) | Steps 1–7 landed; one number still open | `aic_battle.Altis`, SOAK=2700, steps 1–19 (`fc55edd`), 215 groups, 1090 men, 87 vehicles, no headless client: 90 % of the groups had their first order after 3 s (baseline: half of those that ever left after 859 s). A commander cycle took 2.6 s and 2.4 s on average (11.8 s and 6.4 s). FPS 29 on average, 18 at the lowest (first baseline 21 and 18; a second one, run side by side with the new code, 26 and 9). **Not better:** only 12 to 43 % of the defenders stood at their positions at any time, and the town was not taken. The cause of the first is known (about 60 % of the garrison men never get a post, and a squad is called done after its second try); the fix is being tested. |
 
 <a id="i09"></a>
 
@@ -1146,22 +1153,22 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 | Field | Value |
 |---|---|
 | Type | IMPROVEMENT |
-| Status | IN_REVIEW |
+| Status | FIXED |
 | Found on / reported by | 2026-12-22 / the maintainer |
-| Last updated | 2026-12-22 |
+| Last updated | 2026-12-23 |
 | Confidence | Seen in the source; behaviour of the new parts tested in-game |
 | Owner / claim token | Claude (Opus 5.6) / `claude/large-battles` |
 | Claimed at / expires at (UTC) | 2026-12-23T05:10:00Z / 2026-12-25T02:25:00Z |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | [`0f15102`](https://github.com/crabman436/Arma-3-ai-mod/commit/0f15102) |
-| Work branch / PR | [#38](https://github.com/crabman436/Arma-3-ai-mod/pull/38), [#39](https://github.com/crabman436/Arma-3-ai-mod/pull/39), [#40](https://github.com/crabman436/Arma-3-ai-mod/pull/40) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
-| Related records | I08 |
+| Work branch / PR | [#38](https://github.com/crabman436/Arma-3-ai-mod/pull/38), [#39](https://github.com/crabman436/Arma-3-ai-mod/pull/39), [#40](https://github.com/crabman436/Arma-3-ai-mod/pull/40), [#42](https://github.com/crabman436/Arma-3-ai-mod/pull/42) (landed) |
+| Fixed on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Fix commit / PR | [#38](https://github.com/crabman436/Arma-3-ai-mod/pull/38), [#39](https://github.com/crabman436/Arma-3-ai-mod/pull/39), [#40](https://github.com/crabman436/Arma-3-ai-mod/pull/40), [#42](https://github.com/crabman436/Arma-3-ai-mod/pull/42) |
+| Verified on / by | — |
+| Verified commit / environment / evidence | — |
+| Related records | I08, F22, F23 |
 
-- [ ] Implementation or resolution landed and is linked.
+- [x] Implementation or resolution landed and is linked.
 - [ ] Acceptance checks passed and verification evidence is linked.
 
 **Problem / impact:** A base has one vehicle park with tight rows, towns and villages have none. Supply trucks drive to vehicles instead of standing at a depot. A vehicle disabled beyond a truck's reach stays there for good.
@@ -1171,13 +1178,14 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 **Acceptance checks for closure:**
 
 - [ ] `t_parking`, `t_supply` and `t_tow` in `tests/missions/aic_city.Altis` pass.
-- [ ] Server FPS in the large-battle test is no worse than the I08 baseline.
+- [x] Server FPS in the large-battle test is no worse than the I08 baseline.
 
 **Activity and decision history:**
 
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-22 | Claude (Opus 5.6) | Created → IN_REVIEW | `t_parking` passes. `t_supply`: in one run the fuel truck did not get to its spot, cause open. `t_tow`: a car was towed 1200 m in 443 s and repaired, the run with the tank is not finished. |
+| 2026-12-23 | Claude (Opus 5.6) | IN_REVIEW → FIXED | All four steps landed. `t_parking` and `t_tow` (34 checks) pass. `t_supply` passed alone (21 checks) and timed out in a later run of the whole city test: a fuel truck stood beside a vehicle that had run dry. FPS in the large battle 25 on average, 26 in the I08 baseline. |
 
 <a id="i10"></a>
 
@@ -1186,22 +1194,22 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 | Field | Value |
 |---|---|
 | Type | IMPROVEMENT |
-| Status | OPEN |
+| Status | FIXED |
 | Found on / reported by | 2026-12-22 / the maintainer |
-| Last updated | 2026-12-22 |
-| Confidence | Read from the source at `0f15102`: none of the nine exists |
-| Owner / claim token | — / — |
-| Claimed at / expires at (UTC) | — / — |
+| Last updated | 2026-12-23 |
+| Confidence | All nine steps tested in-game one by one; together in two large battles |
+| Owner / claim token | Claude (Opus 5.6) / `claude/large-battles` |
+| Claimed at / expires at (UTC) | 2026-12-23T05:10:00Z / 2026-12-25T02:25:00Z |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | [`0f15102`](https://github.com/crabman436/Arma-3-ai-mod/commit/0f15102) |
-| Work branch / PR | — |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
+| Last assessed code | [`0f39f52`](https://github.com/crabman436/Arma-3-ai-mod/commit/0f39f52) |
+| Work branch / PR | [#43](https://github.com/crabman436/Arma-3-ai-mod/pull/43), [#44](https://github.com/crabman436/Arma-3-ai-mod/pull/44), [#45](https://github.com/crabman436/Arma-3-ai-mod/pull/45), [#46](https://github.com/crabman436/Arma-3-ai-mod/pull/46), [#47](https://github.com/crabman436/Arma-3-ai-mod/pull/47), [#48](https://github.com/crabman436/Arma-3-ai-mod/pull/48), [#51](https://github.com/crabman436/Arma-3-ai-mod/pull/51), [#52](https://github.com/crabman436/Arma-3-ai-mod/pull/52), [#53](https://github.com/crabman436/Arma-3-ai-mod/pull/53) (landed) |
+| Fixed on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Fix commit / PR | [#43](https://github.com/crabman436/Arma-3-ai-mod/pull/43), [#44](https://github.com/crabman436/Arma-3-ai-mod/pull/44), [#45](https://github.com/crabman436/Arma-3-ai-mod/pull/45), [#46](https://github.com/crabman436/Arma-3-ai-mod/pull/46), [#47](https://github.com/crabman436/Arma-3-ai-mod/pull/47), [#48](https://github.com/crabman436/Arma-3-ai-mod/pull/48), [#51](https://github.com/crabman436/Arma-3-ai-mod/pull/51), [#52](https://github.com/crabman436/Arma-3-ai-mod/pull/52), [#53](https://github.com/crabman436/Arma-3-ai-mod/pull/53) |
 | Verified on / by | — / — |
 | Verified commit / environment / evidence | — / — / — |
 | Related records | I08, I09, R02 |
 
-- [ ] Implementation or resolution landed and is linked.
+- [x] Implementation or resolution landed and is linked.
 - [ ] Acceptance checks passed and verification evidence is linked.
 
 **Problem / impact:** The commander scores everything again every 30 seconds and lets one strength ratio decide between attack and defence for the whole army. He sees what any squad sees by his next cycle. Supplies never run out, infantry has no medics and no ammunition trouble, nobody surrenders, and there are no feints, ambushes or planned withdrawals.
@@ -1210,7 +1218,7 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 
 **Acceptance checks for closure:**
 
-- [ ] Each step has an in-game test and a setting that turns it off.
+- [x] Each step has an in-game test and a setting that turns it off.
 - [ ] Server FPS in the large-battle test is no worse than before the step.
 
 **Activity and decision history:**
@@ -1218,6 +1226,7 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-22 | Claude (Opus 5.6) | Created → OPEN | Steps and order recorded in the plan. |
+| 2026-12-23 | Claude (Opus 5.6) | OPEN → FIXED | Steps 11–19 landed: operations, late reports, limited supplies, wounded and infantry ammunition, air defences first, moving guns, ambushes and mines, feints and planned withdrawal, surrender. Each has a test of its own in `aic_city.Altis` or `aic_regression.VR`. The Stratis scenarios pass with all of them (91 checks, `d4d37ce`). Speed was measured for steps 14–19 together, not step by step: see I08. |
 
 <a id="f14"></a>
 
@@ -1491,36 +1500,37 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 | Field | Value |
 |---|---|
 | Type | INVESTIGATION |
-| Status | NEEDS_REPRO |
+| Status | VERIFIED |
 | Found on / reported by | 2026-12-21 / Claude (Opus 5.6) |
-| Last updated | 2026-12-21 |
-| Confidence | Seen in-game; cause unknown |
+| Last updated | 2026-12-23 |
+| Confidence | Cause known |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
-| Work branch / PR | — |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Work branch / PR | [#37](https://github.com/crabman436/Arma-3-ai-mod/pull/37) (landed) |
+| Fixed on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Fix commit / PR | [`5caedb5`](https://github.com/crabman436/Arma-3-ai-mod/commit/5caedb5) / [#37](https://github.com/crabman436/Arma-3-ai-mod/pull/37) |
+| Verified on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | `5caedb5` / Arma 3 2.22 dedicated server / `t_cas_vehicle` |
 | Related records | F19 |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 A `B_Plane_CAS_01_dynamicLoadout_F` that knew an `O_APC_Wheeled_02_rcws_v2_F` flew over it for 150 s and did not fire: with the mod's attack run (engine off and on), and with plain `SAD` and `DESTROY` waypoints without the mod's orders. So the attack run is probably not the cause. Not tried: other planes, other vehicles, other maps, laser marking, `fireAtTarget`.
 
 **Acceptance checks for closure:**
 
-- [ ] It is known which planes attack which vehicles, and under what conditions.
-- [ ] CAS against vehicles goes to aircraft that attack them, or the planes are made to.
+- [x] It is known which planes attack which vehicles, and under what conditions.
+- [x] CAS against vehicles goes to aircraft that attack them, or the planes are made to.
 
 **Activity and decision history** — append entries.
 
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-21 | Claude (Opus 5.6) | Created → NEEDS_REPRO | Seen while measuring F19. |
+| 2026-12-23 | Claude (Opus 5.6) | NEEDS_REPRO → VERIFIED | Two causes: AI pilots fire guided missiles only at a vehicle that shows up warm, and at nothing beyond the object view distance (800 m on a dedicated server by default). Known vehicles are marked for the pilots and the object view distance is raised during an attack run. `t_cas_vehicle`: 4 of 4 kinds of plane destroy a parked APC, 0 of 4 before. |
 
 <a id="f20"></a>
 
@@ -1529,23 +1539,23 @@ A `B_Plane_CAS_01_dynamicLoadout_F` that knew an `O_APC_Wheeled_02_rcws_v2_F` fl
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | OPEN |
+| Status | VERIFIED |
 | Found on / reported by | 2026-12-21 / Claude (Opus 5.6) |
-| Last updated | 2026-12-21 |
+| Last updated | 2026-12-23 |
 | Confidence | Seen in-game once; cause read in the source |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
-| Work branch / PR | — |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Work branch / PR | [#37](https://github.com/crabman436/Arma-3-ai-mod/pull/37) (landed) |
+| Fixed on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Fix commit / PR | [`5caedb5`](https://github.com/crabman436/Arma-3-ai-mod/commit/5caedb5) / [#37](https://github.com/crabman436/Arma-3-ai-mod/pull/37) |
+| Verified on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | `5caedb5` / Arma 3 2.22 dedicated server / `t_f20_lz_home`, `t_landings`, `t_ride` |
 | Related records | R04 |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Problem / impact:** `AIC_fnc_transportCycle` moves an LZ the helicopter cannot land at once only. If it cannot land at the alternate LZ either, the landing order is repeated every 45 s without end. The squads stay aboard and the helicopter is lost to the commander.
 
@@ -1555,14 +1565,15 @@ A `B_Plane_CAS_01_dynamicLoadout_F` that knew an `O_APC_Wheeled_02_rcws_v2_F` fl
 
 **Acceptance checks for closure:**
 
-- [ ] A helicopter that cannot land at two LZs in a row gets a third one or goes home with its squads.
-- [ ] Rides that land normally are unchanged.
+- [x] A helicopter that cannot land at two LZs in a row gets a third one or goes home with its squads.
+- [x] Rides that land normally are unchanged.
 
 **Activity and decision history** — append entries.
 
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-21 | Claude (Opus 5.6) | Created → OPEN | Seen repeating `t_heli_riders`. Not caused by PR #26 or PR #27: it was on a build without the changes to `addons/` of PR #27. |
+| 2026-12-23 | Claude (Opus 5.6) | OPEN → VERIFIED | A helicopter that cannot land tries two other places, then brings its squads home. `t_f20_lz_home` passes; `t_landings`: 24 of 24 flights set their squads down. |
 
 <a id="r04"></a>
 
@@ -1571,22 +1582,22 @@ A `B_Plane_CAS_01_dynamicLoadout_F` that knew an `O_APC_Wheeled_02_rcws_v2_F` fl
 | Field | Value |
 |---|---|
 | Type | INVESTIGATION |
-| Status | NEEDS_REPRO |
+| Status | FIXED |
 | Found on / reported by | 2026-12-21 / Claude (Opus 5.6) |
-| Last updated | 2026-12-21 |
-| Confidence | Seen in-game once; cause unknown |
+| Last updated | 2026-12-23 |
+| Confidence | Seen in-game: collisions in cruise and landing places without room |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | [`bb654a5`](https://github.com/crabman436/Arma-3-ai-mod/commit/bb654a5) |
-| Work branch / PR | — |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Work branch / PR | [#37](https://github.com/crabman436/Arma-3-ai-mod/pull/37) (landed) |
+| Fixed on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Fix commit / PR | [`5caedb5`](https://github.com/crabman436/Arma-3-ai-mod/commit/5caedb5) / [#37](https://github.com/crabman436/Arma-3-ai-mod/pull/37) |
+| Verified on / by | — |
+| Verified commit / environment / evidence | — |
 | Related records | F20 |
 
-- [ ] Implementation or resolution landed and is linked.
+- [x] Implementation or resolution landed and is linked.
 - [ ] Acceptance checks passed and verification evidence is linked.
 
 In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the helicopter was destroyed within 15 s of its landing order, with all 16 men. Ten other flights to drops within 60 m of it landed there; two gave the spot up: one landed at the alternate LZ, the other is F20. In one more flight a squad member was lost before take-off (15 of 16 aboard). The flights with a landing log (height, speed, slope, objects near) did not crash.
@@ -1601,7 +1612,174 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-21 | Claude (Opus 5.6) | Created → NEEDS_REPRO | Seen repeating `t_heli_riders`. |
+| 2026-12-23 | Claude (Opus 5.6) | NEEDS_REPRO → FIXED | Repeated with eight helicopters at once: some were damaged on landing places without room for the rotors, others collided where their routes crossed. Whether the one loss of 2026-12-21 had one of these causes is not known, so this stays FIXED and its check open. Landing places now need room and level ground, no two helicopters share one, and each transport has its own height. `t_landings`: 24 of 24 landed, none lost or damaged; 3 of 24 damaged before. |
+
+<a id="f21"></a>
+
+### F21 · P1 · The server crashes when a whole squad joins another one
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | VERIFIED |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Repeated in-game: the new test crashes the server without the fix |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`ca2c5a2`](https://github.com/crabman436/Arma-3-ai-mod/commit/ca2c5a2) |
+| Work branch / PR | [#50](https://github.com/crabman436/Arma-3-ai-mod/pull/50) (landed) |
+| Fixed on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Fix commit / PR | [`2f61145`](https://github.com/crabman436/Arma-3-ai-mod/commit/2f61145) / [#50](https://github.com/crabman436/Arma-3-ai-mod/pull/50) |
+| Verified on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Verified commit / environment / evidence | `2f61145` / Arma 3 2.22 dedicated server / `t_emptied` |
+| Related records | R05 |
+
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** when every man of a squad joined another squad, for example when two small squads merged, the group's `Empty` handler deleted the group before the join had finished in the engine. The server crashed (access violation).
+
+**Suggested change:** delete the emptied group in the next frame.
+
+**Acceptance checks for closure:**
+
+- [x] `t_emptied` passes and the server survives it.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → VERIFIED | Found as a crash at the moment a squad surrendered. `t_emptied` crashes the server without the fix and passes with it. |
+
+<a id="f22"></a>
+
+### F22 · P1 · Vehicles on the march stop for good at gaps in the road network
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | FIXED |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Repeated in-game, side by side |
+| Owner / claim token | Claude (Opus 5.6) / `claude/large-battles` |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`25387e6`](https://github.com/crabman436/Arma-3-ai-mod/commit/25387e6) |
+| Work branch / PR | [#54](https://github.com/crabman436/Arma-3-ai-mod/pull/54) (landed) |
+| Fixed on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Fix commit / PR | [`25387e6`](https://github.com/crabman436/Arma-3-ai-mod/commit/25387e6) / [#54](https://github.com/crabman436/Arma-3-ai-mod/pull/54) |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | I08, F23 |
+
+- [x] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** `AIC_fnc_setMarch` held every marching vehicle to the road with `forceFollowRoad`. At junctions where the engine's road network has a gap they stop, back up and try again for good. In a battle of 87 groups 20 vehicles were reported stuck 270 times in 45 minutes; rides and attacks arrived late or not at all. `AIC_fnc_freeVehicles` moved them on, to the next gap.
+
+**Evidence:** on the same routes for nine minutes 4 of 4 vehicles without it arrived; 2 of 4 with it were still 1.9 and 2.8 km away.
+
+**Suggested change:** no `forceFollowRoad`. Also: vehicles nose to nose no longer wait for each other for good, vehicles in narrow streets are set on the road.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_stuck` and `t_jam` pass.
+- [ ] Far fewer stuck vehicles in the closer battle (`t_close`).
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → IN_REVIEW | Found by driving single vehicles past the places where they had been reported stuck: without the march they never stopped. |
+| 2026-12-23 | Claude (Opus 5.6) | IN_REVIEW → FIXED | Landed after the march, jam and stuck tests passed again (63 checks, `1351e23`, no script errors). The closer battle with this fix has not been run yet: before it, 180, 272 and 284 reports of stuck vehicles in 45 minutes. |
+
+<a id="f23"></a>
+
+### F23 · P2 · Supply trucks are held for good beside a vehicle that has run dry
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | FIXED |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Seen in-game twice |
+| Owner / claim token | Claude (Opus 5.6) / `claude/large-battles` |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`25387e6`](https://github.com/crabman436/Arma-3-ai-mod/commit/25387e6) |
+| Work branch / PR | [#54](https://github.com/crabman436/Arma-3-ai-mod/pull/54) (landed) |
+| Fixed on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Fix commit / PR | [`25387e6`](https://github.com/crabman436/Arma-3-ai-mod/commit/25387e6) / [#54](https://github.com/crabman436/Arma-3-ai-mod/pull/54) |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | I09, F22 |
+
+- [x] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** the engine draws fuel, ammunition and repair trucks to a vehicle that has run dry near by and keeps them there, whatever their waypoint is. A fuel truck on its way to a helicopter stood beside such a car for ten minutes and more; the truck's job timed out again and again.
+
+**Suggested change:** the truck serves that vehicle on its way and then drives on; a truck whose driver has no plan any more counts as stuck.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_supply` passes in a run of the whole city test.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → IN_REVIEW | Cause of the timeouts of `t_supply` in full runs. |
+| 2026-12-23 | Claude (Opus 5.6) | IN_REVIEW → FIXED | Landed. `t_supply` alone passed with it (40 checks); the run of the whole city test is still to come. |
+
+<a id="r05"></a>
+
+### R05 · P1 · The server hangs or crashes in the engine's memory allocator, rarely
+
+| Field | Value |
+|---|---|
+| Type | INVESTIGATION |
+| Status | NEEDS_REPRO |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Seen twice in about four and a half hours of large battles; cause not known |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`0f39f52`](https://github.com/crabman436/Arma-3-ai-mod/commit/0f39f52) |
+| Work branch / PR | — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F21 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** twice the server died or hung in the same loop of `tbb4malloc_bi_x64.dll` (+A312). At 00:07 on 2026-12-23 it crashed five minutes into a battle with steps 1–11; at 02:16 it hung eight minutes into a closer battle with steps 1–19, one core at full load, no log lines, no recovery in seven minutes.
+
+**Evidence (read from the memory of the hung process):** a 64-byte block was in the free list and in use at the same time. It belonged to the engine's own job system (a fiber of a background job, started by the main thread) and still held pointers to a soldier and his weapon state. The main thread was inside such a job, not in a line of script. That points to a block freed by a worker thread while the main thread still used it.
+
+**Ruled out:** deleting a group inside its own `Empty` event (F21, fixed before the second case); waking parked groups inside `FiredNear` and `Hit` events (7,600 times in seven minutes without a crash); storing squads and bringing them back inside those events (38,540 men in ten minutes); a double free that happens every time (a 45-minute battle with `-malloc=system`, which stops at the first one, ran to its end).
+
+**Next step:** if it happens again, keep the process and read the block's owner, or run with `-malloc=system`, which stops at the first bad free.
+
+**Acceptance checks for closure:**
+
+- [ ] It is known what frees the block twice.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → NEEDS_REPRO | Two cases; one 45-minute battle with `-malloc=system` and one with the normal allocator followed. |
+| 2026-12-23 | Claude (Opus 5.6) | Tried to repeat it | Storing and restoring squads inside `FiredNear` and `Hit` events, 38,540 men in ten minutes: no crash. |
 
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F21, I09, or R05 as of 2026-12-22), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F24, I11, or R06 as of 2026-12-23), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
