@@ -17,8 +17,8 @@
  *                all their men and is not too far from them ("transportSearchRadius")
  *
  * Returns:
- *   ARRAY - [m, s until it is there: AIC_RIDES_PER_KM, and AIC_RIDES_BOARD unless
- *   it is aboard], [0, 0] for nobody
+ *   ARRAY - [m, s until it is there by vehicle (AIC_fnc_travelTime; it still has to
+ *   get in unless it is aboard)], [0, 0] for nobody
  *
  * Example:
  *   ([_cmd, _group, _objective] call AIC_fnc_longerWay) params ["_far", "_takes"];
@@ -38,7 +38,7 @@ private _radius = [_cmd, "transportSearchRadius"] call AIC_fnc_getSetting;
     private _l = [_g, false] call AIC_fnc_groupLeader;
     if (isNull _l || {_g isEqualTo _group}) then {continue};
     private _way = 0;
-    private _board = AIC_RIDES_BOARD;
+    private _fetch = 0;
     (_y getOrDefault ["rideWait", []]) params ["", ["_asked", -1e6], ["_m", 0], ["_to", ""], ["_later", false]];
     if ((time - _asked) < (3 * AIC_WAVE_RETRY + 30)) then {
         if (!_later && {_objective in ["", _to]}) then {_way = _m};
@@ -47,11 +47,11 @@ private _radius = [_cmd, "transportSearchRadius"] call AIC_fnc_getSetting;
         if (_objective isNotEqualTo "" && {(_y getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"} && {(_final getOrDefault ["objective", ""]) isEqualTo _objective}) then {
             private _goal = _final getOrDefault ["pos", []];
             if (count _goal >= 2) then {_way = _l distance2D _goal};
-            if (!isNull objectParent _l) then {_board = 0};
+            if (!isNull objectParent _l) then {_fetch = -1};
         };
     };
     if (_way <= _far || {!isNull _veh && {({alive _x} count (units _g)) > _seats || {(_l distance2D _veh) > _radius}}}) then {continue};
     _far = _way;
-    _takes = _board + AIC_RIDES_PER_KM * _way / 1000;
+    _takes = [_way, "DRIVE", _fetch] call AIC_fnc_travelTime;
 } forEach (_cmd getOrDefault ["groupData", createHashMap]);
 [_far, _takes]

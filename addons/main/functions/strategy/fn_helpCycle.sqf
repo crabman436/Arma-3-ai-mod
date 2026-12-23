@@ -147,28 +147,6 @@ private _fnc_powerOf = {
     _sum
 };
 
-// s until it can be there
-private _fnc_arrival = {
-    params ["_rec", "_pos"];
-    private _leader = [_rec get "group"] call AIC_fnc_groupLeader;
-    private _veh = _rec getOrDefault ["transportVeh", objNull];
-    private _drop = _rec getOrDefault ["dropPos", []];
-    if ((_rec getOrDefault ["task", ""]) isNotEqualTo "TRANSPORTED" || {isNull _veh} || {count _drop < 2}) exitWith {
-        private _d = _leader distance2D _pos;
-        if (isNull ([_leader] call AIC_fnc_vehicleOf)) then {_d / AIC_HELP_WALK} else {1.3 * _d / AIC_HELP_DRIVE}
-    };
-    private _air = _veh isKindOf "Air";
-    private _perM = [1.3 / AIC_HELP_DRIVE, 1 / AIC_AIR_SPEED] select _air;
-    private _from = getPosATL _veh;
-    private _s = [0, AIC_AIR_LAND] select _air;
-    if ((_rec getOrDefault ["transportPhase", ""]) isEqualTo "PICKUP") then {
-        private _at = _rec getOrDefault ["pickupPos", _from];
-        _s = _s + (_from distance2D _at) * _perM + AIC_HELP_BOARD;
-        _from = _at;
-    };
-    _s + (_from distance2D _drop) * _perM + (_drop distance2D _pos) / AIC_HELP_WALK
-};
-
 private _changed = 0;
 // --- the ride goes on to another place, with another order at its end ---------------
 private _rides = [];
@@ -368,7 +346,7 @@ private _fnc_gather = {
         // (whoever is nearer than the assembly area goes in)
         private _late = (_help select {
             _x params ["_d", "_rec"];
-            _d > _radius * 0.5 + AIC_ASSAULT_STAGE && {!([_rec] call _fnc_kept)} && {([_rec, _pos] call _fnc_arrival) > _left}
+            _d > _radius * 0.5 + AIC_ASSAULT_STAGE && {!([_rec] call _fnc_kept)} && {([_rec, _pos] call AIC_fnc_arrivalTime) > _left}
                 && {!([_rec, _id] call _fnc_shutOut)}
         }) apply {_x select 1};
         // enough for an assault, with the men in there and those who go in now?

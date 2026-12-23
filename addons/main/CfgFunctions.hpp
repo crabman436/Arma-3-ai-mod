@@ -207,6 +207,8 @@ class CfgFunctions
             class queueOrder {};
             class drainOrders {};
             class queuedGroups {};
+            class orderAgain {};
+            class setOutLater {};
             class setIdle {};
             class clearRideFields {};
         };
@@ -327,6 +329,8 @@ class CfgFunctions
             class freeSeats {};
             class findTransport {};
             class waitForRide {};
+            class travelTime {};
+            class arrivalTime {};
             class longerWay {};
             class ridesWanted {};
             class spareTruck {};

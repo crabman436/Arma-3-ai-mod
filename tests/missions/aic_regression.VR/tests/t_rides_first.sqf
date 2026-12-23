@@ -13,7 +13,7 @@ _obj set ["owner", east];
 private _oid = _obj get "id";
 (["B_Truck_01_transport_F", _base] call AIC_T_veh) params ["_truck", "_tg"];
 private _far = [west, _base getPos [60, 90], 6] call AIC_T_squad;
-private _near = [west, _town getPos [1300, 180], 6] call AIC_T_squad;
+private _near = [west, _town getPos [1400, 180], 6] call AIC_T_squad;
 private _third = [west, _base getPos [90, 90], 6] call AIC_T_squad;
 sleep 1;
 [_c] call AIC_fnc_registerGroups;

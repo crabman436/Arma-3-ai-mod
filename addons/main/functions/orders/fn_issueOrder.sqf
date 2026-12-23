@@ -92,6 +92,9 @@
  *     - An unforced ATTACK of an INF group that found no ride can wait for a
  *       vehicle that is out (AIC_fnc_waitForRide): the order is queued again,
  *       the group keeps its current task and the function returns true.
+ *     - An unforced ATTACK of a group on foot or with its own vehicle that
+ *       would be there long before the others waits the same way
+ *       (AIC_fnc_setOutLater, setting "arriveTogether").
  *     - With nothing to wait for either a tank with seats takes it (setting
  *       "armourPairs"; otherwise tanks are among the first choices).
  *     - A squad that got off in front of an enemy place (AIC_fnc_safeRoads,
@@ -312,6 +315,10 @@ if (!_force && {_curTask == _task}) then {
     if (_same) then { _task = "" };
 };
 if (_task isEqualTo "") exitWith {false};
+
+// --- Too early: it would stand at the assembly area alone -----------------------
+// (it stays at its post, parked if it is, and the order is queued again)
+if (_task == "ATTACK" && {!_force} && {[_cmd, _group, _pos, _objective] call AIC_fnc_setOutLater}) exitWith {true};
 
 // --- Wake the group (parked by dynamic simulation) ----------------------------
 // (one that waits for a ride is asked again every AIC_WAVE_RETRY s: it stays

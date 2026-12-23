@@ -160,6 +160,10 @@ createHashMapFromArray [
     // minutes, and goes with half of what the planner asked for at least (AIC_fnc_assaultCycle);
     // off: only rides are waited for
     ["waitForRest", true],
+    // those who would be at the assembly area long before the others set out later, own vehicles
+    // above all, and vehicles wait there out of sight of the place (AIC_fnc_setOutLater);
+    // off until it has been compared in whole battles
+    ["arriveTogether", false],
     // the attacks of an operation start together, and squads that come by helicopter land
     // when their assault starts (AIC_fnc_hHour, AIC_fnc_airHold)
     ["hHour", true],

@@ -655,14 +655,15 @@ private _fnc_eta = {
     if ((time - _t1) >= AIC_ASSAULT_COMING_SAMPLE) then {_t0 = _t1; _d0 = _d1; _t1 = time; _d1 = _d};
     _rec set ["stageWay", [_key, _t0, _d0, _t1, _d1]];
     private _age = time - _t0;
-    private _speed = if (_age < AIC_ASSAULT_COMING_SAMPLE) then {
-        [AIC_ASSAULT_COMING_DRIVE, AIC_ASSAULT_COMING_FOOT] select ((_rec getOrDefault ["type", ""]) isEqualTo "INF" && {isNull objectParent ([_rec get "group"] call AIC_fnc_groupLeader)})
-    } else {
-        private _since = time - _t1;
-        ((_d0 - _d) / _age) max ([0, (_d1 - _d) / (_since max 1)] select (_since >= (AIC_ASSAULT_COMING_SAMPLE / 3)))
+    private _rest = (_d - 100) max 0;
+    if (_age < AIC_ASSAULT_COMING_SAMPLE) exitWith {
+        private _walks = (_rec getOrDefault ["type", ""]) isEqualTo "INF" && {isNull objectParent ([_rec get "group"] call AIC_fnc_groupLeader)};
+        [_rest, ["DRIVE", "FOOT"] select _walks] call AIC_fnc_travelTime
     };
+    private _since = time - _t1;
+    private _speed = ((_d0 - _d) / _age) max ([0, (_d1 - _d) / (_since max 1)] select (_since >= (AIC_ASSAULT_COMING_SAMPLE / 3)));
     if (_speed < 0.3) exitWith {1e6};
-    ((_d - 100) max 0) / _speed
+    _rest / _speed
 };
 
 private _started = 0;

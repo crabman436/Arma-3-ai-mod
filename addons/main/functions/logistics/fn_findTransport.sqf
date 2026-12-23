@@ -56,7 +56,8 @@
             walking is faster);
           - the group has no order waiting in the commander's "orderQueue"
             (AIC_fnc_queuedGroups): a group the planner already took for a
-            job is nobody's taxi.
+            job is nobody's taxi (but one that waits until it is time to attack the
+            same place takes them along: AIC_fnc_setOutLater).
         Preference: aircraft (HELI or PLANE) in tier 0 if the trip is longer
         than "heliTransportDistance" (and "useAir" and flying weather),
         otherwise ground vehicles in tier 0. Within a tier the cost is
@@ -173,7 +174,7 @@ private _entries = [];
 if (_fresh) then {
     _entries = _pool get "entries";
     // a group queued for another job since the pool was built is no taxi either
-    _queued = [_cmd] call AIC_fnc_queuedGroups;
+    _queued = [_cmd, _dest] call AIC_fnc_queuedGroups;
     if !(_queued isEqualType createHashMap) then { _queued = createHashMap; };
 } else {
     private _useAir = ([_cmd, "useAir"] call AIC_fnc_getSetting) isEqualTo true;
@@ -204,7 +205,7 @@ if (_fresh) then {
         // (no helicopter comes down in the enemy's sight)
         if (!_heliBlocked) then { _heliBlocked = !([_cmd, _cargoPos] call AIC_fnc_airPickup); };
     };
-    _queued = [_cmd] call AIC_fnc_queuedGroups;
+    _queued = [_cmd, _dest] call AIC_fnc_queuedGroups;
     if !(_queued isEqualType createHashMap) then { _queued = createHashMap; };
 
     {

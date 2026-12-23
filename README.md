@@ -551,6 +551,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `carefulWalkIns` | true | A squad sent to walk into a place thought empty gets off its ride 450 m short of it and stops when somebody holds it. The attack on it is then planned against a garrison (see "Attacks"); while the main attack is somewhere else the squad comes back. Off: the ride goes on to the place, and the attack is sized for the few men seen there |
 | `waitForRest` | true | Needs `stagedAssaults`. An assault waits at its assembly area also for squads on foot and vehicles on the road that will be there within five minutes, and goes in with half of what the planner asked for at least (see "Assaults"). Off: it waits only for squads that ride |
 | `attackStrengthCheck` | true | Needs `stagedAssaults`. An assault leaves its assembly area only with enough for what is known of the enemy by then. It waits for more, and turns round when none comes (see "Assaults"). Off: it goes in with whoever is there |
+| `arriveTogether` | false | Needs `stagedAssaults`. Groups that would be at the assembly area long before the others, vehicles above all, set out later, and vehicles wait there out of sight of the place (see "Assaults"). Off until it has been compared in whole battles |
 | `hHour` | true | The attacks of an operation start together, the supporting ones shortly before the main one, and squads that come by helicopter land when their assault starts (see "Attacks that start together"). Off: each assault starts when its own force is there |
 | `helpTogether` | true | Squads sent to help a place that falls before they are there gather outside with the others and retake it together, or turn round when they are too few (see "Bases and garrisons"; needs `stagedAssaults`). Off: a squad that rides there gets off at the lost place by itself |
 | `knowEnemyBases` | true | The commander knows where the enemy's main base is when the mission marks it on the map (`aic_base_<side>`), not who is in it. Lookouts, ambushes and guns face it from the start and vehicles keep clear of it (see "Bases and garrisons"). Off: he learns where the enemy is only from sightings and objectives |
@@ -1068,6 +1069,19 @@ minutes, counting those on their way, it turns round ("Assault on X put off - it
 is held too strongly for now"). A big force does not wait for its last lorry:
 with a quarter more in place than a full attack needs it goes in three minutes
 after its first group got there, and the others follow.
+
+**Arriving together** (`arriveTogether`, off for now). Cars and tanks need a third of
+the time a squad needs on foot. Sent off at the same moment they stand at the assembly
+area alone: in one of our test battles they were there 14 minutes before the attack began, and
+four of six crews were dead by then. With this setting on the general reckons for each
+group how long it needs (3 m/s on foot; by vehicle about 130 s per km as the crow flies,
+and a minute to get in) and when enough of them can be there for the attack to begin. Who would be
+early stays at his post, defends it if he has to, and sets out later, with a minute
+in hand. He goes at once when the attack begins without him or those who are
+there are shot at. Unless his own place is attacked meanwhile, nobody waits longer than 15 minutes, or more than five minutes beyond the time
+reckoned first, so one squad that does not get on does not hold up the rest. A squad that finds
+a ride goes at once, because its lorry has others to fetch. And vehicles wait up to
+300 m further back at the assembly area, where a rise hides them from the place.
 
 #### Attacks that start together
 
@@ -2660,7 +2674,8 @@ from the RPT:
   `t_teams_home` (men sent out from their squad who have had enough go back to it),
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
   (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), an assault
-  that waits for those who are nearly there (`t_wait_rest`),
+  that waits for those who are nearly there (`t_wait_rest`), whose groups set out so
+  that all arrive together (`t_arrive_together`),
   from one town to the next (`t_next_attack`, `t_next_ready`) with whole squads
   (`t_whole_squads`), the towns in front before those
   behind them (`t_front_towns`), what

@@ -667,7 +667,8 @@ if (_keepPosts) then {
 };
 
 // ------------------------------------------------------------ 5 & 6. stand-to & night sentries
-[_cmd, _entries, _status, _objById, _queued, _side, _donorTypes, _useMorale] call AIC_fnc_garrisonStandTo;
+// (one that waits to set out to an attack is still here and stands to with the others: AIC_fnc_setOutLater)
+[_cmd, _entries, _status, _objById, [_cmd, true] call AIC_fnc_queuedGroups, _side, _donorTypes, _useMorale] call AIC_fnc_garrisonStandTo;
 
 if (_moves > 0 || { _sentHome > 0 }) then {
     ["garrisonCycle: %1 ordered %2 garrison transfers, %3 groups sent home", [_side, _moves, _sentHome]] call AIC_fnc_log;

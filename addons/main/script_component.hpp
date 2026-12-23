@@ -455,14 +455,12 @@
 #define AIC_ASSAULT_MAX_WAIT 480
 // a member on foot or driving to the assembly area is waited for when it will be
 // there within COMING s (setting "waitForRest"), by how much nearer it has come in
-// the last one to two SAMPLEs (s); before that it is taken to walk at FOOT or drive
-// at DRIVE m/s. With less than FEW of the force in place: when it can be there
+// the last one to two SAMPLEs (s); before that AIC_fnc_travelTime says how long it
+// takes. With less than FEW of the force in place: when it can be there
 // before the longest wait is over. A squad whose lorry is still coming, or left
 // less than COMING s ago, is waited for anyway
 #define AIC_ASSAULT_COMING 300
 #define AIC_ASSAULT_COMING_SAMPLE 60
-#define AIC_ASSAULT_COMING_FOOT 1.5
-#define AIC_ASSAULT_COMING_DRIVE 8
 #define AIC_ASSAULT_FEW 0.34
 // strong enough to go in: this share of the strength the commander wants
 // against what is known there by now (objective "attackNeed") is in place; shot
@@ -692,15 +690,27 @@
 // long (s) per operation at most (AIC_fnc_spareTruck) but for a wounded man with
 // less than DYING s left; one with LONGER times the way of another squad rides
 // before it, and that one sets out later, LATER s at most, so that both are there at
-// about the same time: a ride is reckoned with BOARD s and PER_KM s per km, the walk
-// with WALK s per km
+// about the same time (AIC_fnc_travelTime)
 #define AIC_RIDES_HOLD 600
 #define AIC_RIDES_DYING 600
 #define AIC_RIDES_LONGER 2
 #define AIC_RIDES_LATER 240
-#define AIC_RIDES_BOARD 150
-#define AIC_RIDES_PER_KM 80
-#define AIC_RIDES_WALK 250
+// all who attack a place arrive together (setting "arriveTogether",
+// AIC_fnc_setOutLater): a group that would be there early sets out so that it
+// has SPARE s in hand, SLIP s after the time reckoned first and MAX s after it was
+// asked at the latest. Vehicles wait up to BACK m behind their place at the
+// assembly area where the ground hides them from the place they attack
+#define AIC_TOGETHER_SPARE 60
+#define AIC_TOGETHER_SLIP 300
+#define AIC_TOGETHER_MAX 900
+#define AIC_TOGETHER_BACK 300
+// how long it takes to get somewhere (AIC_fnc_travelTime), counted in a test battle
+// of 45 minutes: m/s on foot as the crow flies, m/s on the road and how many times
+// longer than the straight line that is, s for a squad to get aboard
+#define AIC_TRAVEL_WALK 3
+#define AIC_TRAVEL_DRIVE 10
+#define AIC_TRAVEL_ROAD 1.3
+#define AIC_TRAVEL_BOARD 60
 // trucks think ahead (AIC_fnc_ridesAhead): m a squad must have left to be picked up on the march or to
 // get a truck beforehand; a truck this near (m) to a squad is there for it already; one from
 // farther than FAR m, or with fewer SEATS, is not sent; it stops within REACH m and waits WAIT s
@@ -1531,14 +1541,11 @@
 // help comes together (setting "helpTogether", AIC_fnc_helpCycle): share of what an
 // assault on the fallen place needs that the help must have to retake it, s
 // over which the number of men in a place fought over is compared, s before a
-// trend counts; m/s on foot and on the road, s to get on; m from its drop a
+// trend counts; m from its drop a
 // vehicle is setting down already
 #define AIC_HELP_LEAST 0.5
 #define AIC_HELP_TREND 180
 #define AIC_HELP_LOOK 45
-#define AIC_HELP_WALK 3
-#define AIC_HELP_DRIVE 10
-#define AIC_HELP_BOARD 60
 #define AIC_HELP_LATE 150
 // the fire plan (setting "firePlan", AIC_fnc_supportCycle): high-explosive
 // rounds a side fires in half an "artyCooldown" (120 s: a minute) at most, all batteries together; power from
