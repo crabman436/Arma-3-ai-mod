@@ -42,6 +42,21 @@ private _fnc_cycle = {
 };
 private _fnc_full = { params ["_v"]; ([_v, false] call AIC_fnc_vehicleNeeds) isEqualTo [] && { fuel _v > 0.8 } && { damage _v < 0.05 } };
 
+// --- a spot that a truck could not get to is not given out again ------------------------
+private _bad = _places findIf { (_x select 4) isEqualTo "SUPPLY" && { (_x select 2) isEqualTo "fuel" } };
+_base set ["parkBad", [_bad]];
+(["B_Truck_01_fuel_F"] call _fnc_veh) params ["_bv", "_bg"];
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+(_bg call _fnc_rec) set ["home", _baseId];
+[_c, _bg, "DEFEND", _af, _baseId, true] call AIC_fnc_issueOrder;
+private _post = (_bv getVariable ["AIC_vehPost", [[]]]) select 0;
+[_id, count _post >= 2 && { (_post distance2D ((_places select _bad) select 0)) > 5 }, format ["a fuel truck that cannot get to the fuel spot is parked elsewhere (%1 m from it)", if (count _post < 2) then { "-" } else { round (_post distance2D ((_places select _bad) select 0)) }]] call AIC_T_check;
+{ deleteVehicle _x } forEach ((units _bg) + [_bv]);
+_base deleteAt "parkBad";
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+
 // --- the trucks ----------------------------------------------------------------------
 private _trucks = ["B_Truck_01_ammo_F", "B_Truck_01_fuel_F", "B_Truck_01_Repair_F"] apply { [_x] call _fnc_veh };
 sleep 2;

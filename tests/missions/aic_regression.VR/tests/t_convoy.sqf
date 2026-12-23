@@ -95,6 +95,82 @@ sleep 0.5;
 private _made = [_c, _squad, _fid] call AIC_fnc_refillGroup;
 [_id, _made == 3 && { ([_front, "men"] call _fnc_has) < 1 }, format ["six men missing, three in store: %1 join", _made]] call AIC_T_check;
 
+// --- a truck with enemies near it is not sent -------------------------------------------------------------
+private _fnc_truck = {
+    // a new truck at the main base (the others are lost or on their way home)
+    private _vg = ["B_Truck_01_transport_F", _hqPos vectorAdd [30, 60, 0]] call AIC_T_veh;
+    sleep 1;
+    [_c] call AIC_fnc_registerGroups;
+    [_c] call AIC_fnc_updateGroups;
+    _vg
+};
+private _fnc_errand = { (_this call _fnc_rec) getOrDefault ["errand", createHashMap] };
+(call _fnc_truck) params ["_t3", "_g3"];
+[createHashMapFromArray [["group", grpNull], ["pos", _t3 getPos [300, 0]], ["power", 4], ["lastSeen", time], ["type", "INF"], ["err", 0]]] call _fnc_enemy;
+private _near = [_c, _hqPos, 1500] call AIC_fnc_errandTruck;
+[] call _fnc_enemy;
+private _clear = [_c, _hqPos, 1500] call AIC_fnc_errandTruck;
+[_id, _near isEqualTo [] && { (_clear param [1, objNull]) isEqualTo _t3 }, format ["enemies 300 m from the truck: %1 truck(s) to send, without them %2", count _near min 1, count _clear min 1]] call AIC_T_check;
+
+// --- a truck that is lost with its crew --------------------------------------------------------------------
+(_front get "stock") set ["fuel", 0];
+_c deleteAt "convoyLost";
+[_c] call AIC_fnc_convoyCycle;
+private _sent = count (_g3 call _fnc_errand) > 0;
+_t3 setDamage 1;
+{ _x setDamage 1 } forEach (units _g3);
+sleep 2;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+(_front get "stock") set ["fuel", 10];
+[_c] call AIC_fnc_convoyCycle;
+[_id, _sent && { count (_g3 call _fnc_rec) == 0 } && { ((_c getOrDefault ["convoyLost", []]) param [1, ""]) == _fid }, format ["a truck destroyed with its crew: the convoy is reported lost (%1)", _c getOrDefault ["convoyLost", []]]] call AIC_T_check;
+
+// --- a truck that somebody else commands now is not lost ---------------------------------------------------------
+(call _fnc_truck) params ["_t6", "_g6"];
+(_front get "stock") set ["fuel", 0];
+[_c] call AIC_fnc_convoyCycle;
+_sent = count (_g6 call _fnc_errand) > 0;
+_c deleteAt "convoyLost";
+_g6 setVariable ["AIC_exclude", true, true];
+[_c] call AIC_fnc_registerGroups;
+(_front get "stock") set ["fuel", 10];
+[_c] call AIC_fnc_convoyCycle;
+[_id, _sent && { count (_g6 call _fnc_rec) == 0 } && { !("convoyLost" in _c) }, format ["a truck taken out of command on its way is not reported as destroyed (%1)", _c getOrDefault ["convoyLost", []]]] call AIC_T_check;
+{ deleteVehicle _x } forEach ((units _g6) + [_t6]);
+
+// --- the main base falls while a convoy is under way ---------------------------------------------------------
+(call _fnc_truck) params ["_t4", "_g4"];
+(_front get "stock") set ["fuel", 0];
+[_c] call AIC_fnc_convoyCycle;
+_sent = count (_g4 call _fnc_errand) > 0;
+_hq set ["owner", east];
+_t4 setVehiclePosition [(_front get "pos") getPos [60, 90], [], 0, "NONE"];
+if (_sent) then { (_g4 call _fnc_errand) set ["at", time - 2 * AIC_CONVOY_UNLOAD] };
+[_c] call AIC_fnc_convoyCycle;
+private _goes = (_g4 call _fnc_rec) getOrDefault ["taskPos", []];
+[_id, _sent && { count (_g4 call _fnc_errand) == 0 } && { !(((_g4 call _fnc_rec) get "task") == "RTB" && { (_goes distance2D _hqPos) < 300 }) }, format ["the base it came from is lost: the truck does not drive back there (%1)", (_g4 call _fnc_rec) getOrDefault ["task", "-"]]] call AIC_T_check;
+
+// --- and then every base ----------------------------------------------------------------------------------------
+_hq set ["owner", west];
+_c set ["mainBase", AIC_BASE_ID];
+(call _fnc_truck) params ["_t5", "_g5"];
+(_front get "stock") set ["fuel", 0];
+[_c] call AIC_fnc_convoyCycle;
+_sent = count (_g5 call _fnc_errand) > 0;
+{ _x set ["owner", east] } forEach [_hq, _front];
+[_c] call AIC_fnc_convoyCycle;
+[_id, _sent && { count (_g5 call _fnc_errand) == 0 } && { ((_g5 call _fnc_rec) getOrDefault ["task", ""]) != "SUPPLY" }, format ["no base left: the convoy does not drive on (%1)", (_g5 call _fnc_rec) getOrDefault ["task", "-"]]] call AIC_T_check;
+{ _x set ["owner", west] } forEach [_hq, _front];
+
+// --- away for supplies: still on its way back to its town ----------------------------------------------------------
+private _sr = _squad call _fnc_rec;
+[_c] call AIC_fnc_updateGroups;
+_sr set ["home", _fid];
+private _in = ["RTB", "RESUPPLY", "TOW"] apply { _sr set ["task", _x]; (([_c] call AIC_fnc_garrisonStatus) getOrDefault [_fid, createHashMap]) getOrDefault ["incoming", 0] };
+_sr set ["task", "IDLE"];
+[_id, (_in select 0) > 0 && { (_in select 1) == (_in select 0) } && { (_in select 2) == (_in select 0) }, format ["a garrison group away for supplies or towed counts as coming, like one that returns (%1)", _in]] call AIC_T_check;
+
 // --- off ---------------------------------------------------------------------------------------------------
 (_c get "settings") set ["limitedSupplies", false];
 [_id, ([_c, _front, "fuel", 1] call AIC_fnc_baseStock) == 1 && { ([_c] call AIC_fnc_convoyCycle) == 0 }, "setting off: everything there, no convoys"] call AIC_T_check;
