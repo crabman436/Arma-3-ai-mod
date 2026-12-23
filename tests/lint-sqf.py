@@ -31,7 +31,7 @@ Checks:
  26. Markdown files: the target of every relative link and `#anchor` exists, and every `see "Section"` names a heading of the same file.
  27. The numbered entries under `Parameters:` in a function header are as many as the elements of the function's `params` (headers that describe the parameters in words are skipped).
  28. Code that copies group flags (`AIC_noDynSim`, `AIC_noCache`, `AIC_keep`, `AIC_noHC`) to a group made from another one copies all of them.
- 29. Every `tests/missions/*/tests/t_*.sqf` is named in the README (warning).
+ 29. Every `tests/missions/*/tests/t_*.sqf` is named in the README.
 """
 
 from __future__ import annotations
@@ -2049,7 +2049,7 @@ def main() -> int:
     errors.extend(check_aic_ns_and_versions(REPO))
     errors.extend(check_mission_wiring(REPO))
     errors.extend(check_markdown_links(REPO))
-    warnings.extend(check_tests_in_readme(REPO))
+    errors.extend(check_tests_in_readme(REPO))
     bash_errs, bash_warns = check_bash_syntax(REPO)
     errors.extend(bash_errs)
     warnings.extend(bash_warns)
