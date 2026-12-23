@@ -9,7 +9,9 @@ private _c = [west, [
     ["useAir", true], ["useArtillery", false], ["airCooldown", 0], ["useTransport", false], ["jevEnabled", false], ["useMorale", false]
 ]] call AIC_T_cmd;
 private _set = _c get "settings";
-(["B_Heli_Attack_01_dynamicLoadout_F", [0, 0] call AIC_T_at] call AIC_T_veh) params ["_heli", "_hg"];
+// (in the air from the start: with its engine off it would fall down like a stone in the last part, from 100 m)
+private _heli = createVehicle ["B_Heli_Attack_01_dynamicLoadout_F", [0, 0] call AIC_T_at, [], 0, "FLY"];
+private _hg = createVehicleCrew _heli;
 _heli allowDamage false;
 { _x allowDamage false } forEach (crew _heli);
 private _squad = [west, _town getPos [120, 180], 4] call AIC_T_squad;
@@ -130,6 +132,8 @@ _sent = [_sent] call _fnc_sent;
 private _sad = ((waypoints _hg) findIf { (waypointType _x) isEqualTo "SAD" });
 sleep 5;
 private _before = currentWaypoint _hg;
+[_id, _sent isNotEqualTo [] && { _sad >= 0 } && { _before <= _sad } && { !isTouchingGround _heli } && { !isNull objectParent (leader _hg) },
+    format ["setup: sent, in the air (%1 m up) and still on its way, waypoint %2, its attack is %3", round ((getPosATL _heli) select 2), _before, _sad]] call AIC_T_check;
 { _x setPosATL (_far getPos [60, 180 + 10 * _forEachIndex]) } forEach units _squad;
 private _t = time;
 waitUntil { sleep 0.5; currentWaypoint _hg > _sad || { time - _t > 12 } };
