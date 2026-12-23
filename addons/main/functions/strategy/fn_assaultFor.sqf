@@ -9,6 +9,10 @@
  *                     assault on the same objective are not reused
  *     "stage"       - assembly area short of the objective, [] if there is none
  *     "dir"         - bearing from the objective to the assembly area
+ *     "axes"        - the three approaches, degrees off "dir": 0, one to each
+ *                     side (70, or 50, 110, 35 when that ends in the water, in
+ *                     front of another place the enemy holds, or round on the
+ *                     far side of the objective; 0 when all do)
  *     "state"       - "STAGE" (groups gather) or "GO" (the assault is on)
  *     "time"        - time it was created
  *     "firstArrive" - time the first group reached the assembly area, or -1
@@ -112,6 +116,7 @@ private _dir = if (_dist > (_stageDist + 200) || { !(_hq isEqualType []) } || { 
 } else {
     _pos getDir _hq
 };
+private _home = _dir;
 private _posEye = (AGLToASL _pos) vectorAdd [0, 0, 2];
 private _expr = "forest + trees + 0.5*hills - 2*houses - 10*sea";
 private _places = [_cmd, AIC_PLACE_KEEP_OFF, _objective] call AIC_fnc_enemyPlaces;
@@ -162,12 +167,41 @@ private _places = [_cmd, AIC_PLACE_KEEP_OFF, _objective] call AIC_fnc_enemyPlace
     };
 } forEach [400, 300];
 
+// the approaches to both sides: no nearer to another place he holds than the
+// assembly area itself, and not round behind the objective
+private _axes = [0, 70, -70];
+if (_stage isNotEqualTo []) then {
+    private _fnc_deep = {
+        params ["_p"];
+        private _in = 0;
+        {
+            _x params ["_at", "_r"];
+            _in = _in max (_r - (_p distance2D _at));
+        } forEach _places;
+        _in
+    };
+    private _far = _pos distance2D _stage;
+    private _deep = [_stage] call _fnc_deep;
+    _axes = [[0], [70, 50, 110, 35], [-70, -50, -110, -35]] apply {
+        private _try = _x;
+        private _i = _try findIf {
+            private _p = _pos getPos [_far, _dir + _x];
+            _x == 0 || {
+                !surfaceIsWater _p && {([_p] call _fnc_deep) <= _deep}
+                && {(abs (((_dir + _x - _home + 540) % 360) - 180)) <= AIC_ASSAULT_SIDE_MAX}
+            }
+        };
+        if (_i < 0) then {0} else {_try select _i}
+    };
+};
+
 private _assault = createHashMapFromArray [
     ["id", _objective],
     ["key", format ["%1@%2", _objective, round time]],
     ["pos", _pos],
     ["stage", _stage],
     ["dir", _dir],
+    ["axes", _axes],
     ["state", ["GO", "STAGE"] select (_stage isNotEqualTo [])],
     ["time", time],
     ["firstArrive", -1],

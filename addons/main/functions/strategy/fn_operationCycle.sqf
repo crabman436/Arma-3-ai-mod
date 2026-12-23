@@ -20,6 +20,15 @@
  *   nobody holds are still walked into, a lost base is still retaken), and
  *   the main attack is staffed first (its "score" is raised above the other
  *   attacks', the supports follow).
+ *   Which place comes first: the one with the best score; an attack already
+ *   under way before that. With setting "frontTownsFirst" a place that lies
+ *   behind another one the enemy holds, seen from the nearest place of ours
+ *   (AIC_OP_BEHIND), comes after all others: every road to it leads past
+ *   that one. It can be a supporting attack, but that does not become the
+ *   main one before those in front. Not once the attack on it has met the
+ *   enemy, and a lost base is never put off. And an attack on a place whose
+ *   holder nobody knows (a squad that was to walk in, say) is under way only
+ *   once it has gone in.
  *   Reserve: goes in where it goes well (a group inside the place or a block
  *   cleared, with few losses in that attack), else to the main attack
  *   AIC_OP_RESERVE_WAIT s after its first contact; not once losses near the
@@ -39,7 +48,9 @@
  *     "gather"    - time it was planned: nobody sets out before enough for the
  *                   place are free, AIC_NEXT_GATHER s at most
  *     "left"      - time the force set out, "wave" - the last ones to follow it
- *   and the reserve goes along ("reserveAlong").
+ *   and the reserve goes along ("reserveAlong"), unless the enemy is attacking
+ *   the place it waits at: then it stays there and fights, and goes later like
+ *   any reserve.
  *   The operation ends when
  *     "taken"   - the main objective is ours,
  *     "losses"  - the share of its men lost passes AIC_OP_LOSS_LOW (aggression
@@ -175,6 +186,36 @@ private _fnc_reserveCount = {
     {_x isEqualType createHashMap && {(_x getOrDefault ["opReserve", false]) isEqualTo true}} count (values _groupData)
 };
 
+// setting "frontTownsFirst": this place lies behind another one the enemy holds,
+// seen from the nearest place of ours (the one given counts as ours: it falls
+// next), and nobody of ours is fighting for it yet
+private _frontFirst = ([_cmd, "frontTownsFirst"] call AIC_fnc_getSetting) isEqualTo true;
+private _fnc_putOff = {
+    params ["_obj", ["_falls", ""]];
+    if (!_frontFirst || {(_obj getOrDefault ["source", ""]) isEqualTo "BASE"}) exitWith {false};
+    if (((_assaults getOrDefault [_obj get "id", createHashMap]) getOrDefault ["contactTime", -1]) >= 0) exitWith {false};
+    private _to = _obj get "pos";
+    private _from = [];
+    private _held = [];
+    {
+        if ((_x get "id") isEqualTo _falls || {(_x getOrDefault ["owner", sideUnknown]) isEqualTo _side}) then {
+            if (_from isEqualTo [] || {((_x get "pos") distance2D _to) < (_from distance2D _to)}) then {_from = _x get "pos"};
+        } else {
+            if ((_x get "id") isNotEqualTo (_obj get "id") && {(_x getOrDefault ["owner", sideUnknown]) isNotEqualTo sideUnknown} && {[_x] call _fnc_open}) then {_held pushBack (_x get "pos")};
+        };
+    } forEach _objectives;
+    if (_from isEqualTo []) exitWith {false};
+    private _length = (_from distance2D _to) max 1;
+    private _dx = ((_to select 0) - (_from select 0)) / _length;
+    private _dy = ((_to select 1) - (_from select 1)) / _length;
+    (_held findIf {
+        private _ax = (_x select 0) - (_from select 0);
+        private _ay = (_x select 1) - (_from select 1);
+        private _along = _ax * _dx + _ay * _dy;
+        _along > 0 && {_along < _length} && {abs (_ax * _dy - _ay * _dx) < AIC_OP_BEHIND}
+    }) >= 0
+};
+
 // the places an operation can go for, best first: [under assault 1/0, score,
 // objective], without the one given
 private _fnc_aims = {
@@ -201,15 +242,22 @@ private _fnc_aims = {
     // an assault already under way is part of it, the best one its main attack.
     // (Not the retaking of a village just lost, assault "help", AIC_fnc_helpCycle:
     // that is chosen only if it would be without it)
+    private _fnc_rank = {
+        params ["_obj", "_underWay"];
+        if (!_frontFirst) exitWith {parseNumber _underWay};
+        if ([_obj, _without] call _fnc_putOff) exitWith {0};
+        if (_underWay && {((_assaults get (_obj get "id")) getOrDefault ["state", ""]) isEqualTo "GO"}) exitWith {3};
+        [1, 2] select (_underWay && {(_obj getOrDefault ["owner", sideUnknown]) isNotEqualTo sideUnknown})
+    };
     private _order = [];
     {
         private _underWay = (_x get "id") in _assaults && {
             !(((_assaults get (_x get "id")) getOrDefault ["help", false]) isEqualTo true) || {(_x getOrDefault ["source", ""]) isEqualTo "BASE"}
         };
-        _order pushBack [parseNumber _underWay, _x getOrDefault ["score", 0], _forEachIndex];
+        _order pushBack [[_x, _underWay] call _fnc_rank, _x getOrDefault ["score", 0], _forEachIndex, parseNumber _underWay];
     } forEach _open;
     _order sort false;
-    _order apply {[_x select 0, _x select 1, _open select (_x select 2)]}
+    _order apply {[_x select 3, _x select 1, _open select (_x select 2)]}
 };
 
 // another objective of the operation is the main attack now: what was planned
@@ -235,6 +283,7 @@ private _fnc_waitAt = {
 };
 
 private _nextMain = ""; // the last operation reached its aim, this one was next
+private _stays = ""; // its reserve waits at a place that is being fought over
 
 // ---------------------------------------------------------------------------
 // the running operation
@@ -291,7 +340,7 @@ if (count _op > 0) then {
             if (_fresh) then {
                 {
                     ([_x] call _fnc_state) params ["_p", "_l"];
-                    if (_x in _assaults && {!([_x] call _fnc_ours)} && {!([_byId get _x] call _fnc_cooling)}
+                    if (_x in _assaults && {!([_x] call _fnc_ours)} && {!([_byId get _x] call _fnc_cooling)} && {!([_byId get _x] call _fnc_putOff)}
                         && {_l < (_lossLimit * 0.6)} && {_p > _nextP}) then {_next = _x; _nextP = _p};
                 } forEach _supports;
             };
@@ -299,16 +348,21 @@ if (count _op > 0) then {
                 // the aim that was chosen while it was being cleared: at once
                 private _ready = _op getOrDefault ["next", ""];
                 private _obj = _byId getOrDefault [_ready, createHashMap];
-                if (_fresh && {count _obj > 0} && {[_obj] call _fnc_open} && {!([_obj] call _fnc_cooling)} && {!([_main] call _fnc_baseLost)}) then {_nextMain = _ready};
+                if (_fresh && {count _obj > 0} && {[_obj] call _fnc_open} && {!([_obj] call _fnc_cooling)} && {!([_main] call _fnc_baseLost)}) then {
+                    _nextMain = _ready;
+                    if ((call _fnc_reserveCount) > 0 && {[_op get "place"] call _fnc_fought}) then {_stays = _op get "place"};
+                };
                 ["taken", [[AIC_OP_PAUSE_WON, AIC_OP_PAUSE_PRESS] select _fresh, 0] select (_nextMain isNotEqualTo ""), _nextMain isNotEqualTo ""] call _fnc_end;
                 true
             };
             ["%1: operation %2: '%3' is taken, '%4' becomes the main attack", [_side, _n, _main, _next]] call AIC_fnc_log;
             // (the reserve that was kept for the next aim goes along)
-            private _along = (_op getOrDefault ["next", ""]) isNotEqualTo "" && {(call _fnc_reserveCount) > 0};
+            // (not out of a place the enemy attacks. Without anybody there a new one waits elsewhere)
+            private _defends = (call _fnc_reserveCount) > 0 && {[_op get "place"] call _fnc_fought};
+            private _along = !_defends && {(_op getOrDefault ["next", ""]) isNotEqualTo ""} && {(call _fnc_reserveCount) > 0};
             _op set ["supports", _supports];
             [_next] call _fnc_shift;
-            _op set ["place", [(_byId get _next) get "pos"] call _fnc_waitAt];
+            if (!_defends) then {_op set ["place", [(_byId get _next) get "pos"] call _fnc_waitAt]};
             _op set ["reserveTo", ["", _next] select _along];
             _op set ["reserveWhy", ["", "it was kept ready for this"] select _along];
             if (_along) then {_op set ["reserveAlong", true]};
@@ -359,6 +413,7 @@ if (count _op > 0) then {
             // (one of the supporting attacks under way: that is the main attack then)
             private _on = _supports select {(_men getOrDefault [_x, []]) isNotEqualTo [] && {!([_x] call _fnc_ours)}};
             if (_on isEqualTo []) exitWith {["stalled", 0] call _fnc_end; true};
+            _on = (_on select {!([_byId get _x] call _fnc_putOff)}) + (_on select {[_byId get _x] call _fnc_putOff});
             ["%1: operation %2: nobody can be spared for '%3', '%4' becomes the main attack", [_side, _n, _main, _on select 0]] call AIC_fnc_log;
             _op set ["supports", _supports];
             [_on select 0] call _fnc_shift;
@@ -397,9 +452,10 @@ if (count _op > 0) then {
             _op deleteAt "next";
         };
         ([_main] call _fnc_state) params ["_p", "_l", "_in"];
-        // (a supporting attack under way becomes the main one: that is the next aim)
+        // (a supporting attack under way becomes the main one: that is the next aim.
+        // Not one behind another place he holds)
         if (_next isEqualTo "" && {!_baseLost} && {_in} && {_l < (_lossLimit * 0.6)}
-            && {((_op get "supports") findIf {_x in _assaults && {!([_x] call _fnc_ours)}}) < 0}) then {
+            && {((_op get "supports") findIf {_x in _assaults && {_x in _byId} && {!([_x] call _fnc_ours)} && {!([_byId get _x, _main] call _fnc_putOff)}}) < 0}) then {
             private _aims = [_main] call _fnc_aims;
             if (_aims isEqualTo []) exitWith {};
             _next = ((_aims select 0) select 2) get "id";
@@ -462,7 +518,7 @@ if (count _op == 0 && {_stance != "DEFENSIVE"} && {time >= (_cmd getOrDefault ["
         if ((_o get "id") isNotEqualTo (_mainObj get "id") && {_underWay > 0 || {((_o get "pos") distance2D _mainPos) < AIC_OP_SUPPORT_RANGE}}) then {_supports pushBack (_o get "id")};
     } forEach _aims;
     if (count _supports > AIC_ATTACKS_MAX) then {_supports resize AIC_ATTACKS_MAX};
-    private _place = [_mainPos] call _fnc_waitAt;
+    private _place = [[_mainPos] call _fnc_waitAt, _stays] select (_stays isNotEqualTo "");
     private _n = (_cmd getOrDefault ["operationCount", 0]) + 1;
     _cmd set ["operationCount", _n];
     _op = createHashMapFromArray [
@@ -474,7 +530,7 @@ if (count _op == 0 && {_stance != "DEFENSIVE"} && {time >= (_cmd getOrDefault ["
     if (_nextMain isNotEqualTo "") then {
         _op set ["gather", time];
         private _k = call _fnc_reserveCount;
-        if (_k > 0) then {
+        if (_k > 0 && {_stays isEqualTo ""}) then {
             // (it waits where it is until it sets out)
             _op set ["reserveAlong", true];
             _op set ["reserveTo", _nextMain];

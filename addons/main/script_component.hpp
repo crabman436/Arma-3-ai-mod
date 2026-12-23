@@ -302,6 +302,9 @@
 // main one, the share of the attack force held back as reserve and when it
 // goes in at the latest (s after contact)
 #define AIC_OP_SUPPORT_RANGE 5000
+// a place is behind another one the enemy holds when that lies within this (m) of
+// the straight line to it (setting "frontTownsFirst")
+#define AIC_OP_BEHIND 600
 // (a supporting attack gets this times what it needs, the main one the rest)
 #define AIC_OP_SUPPORT_MASS 1.3
 #define AIC_OP_RESERVE_SHARE 0.2
@@ -378,6 +381,9 @@
 // one opens (up to three: straight in and 70 degrees to either side)
 #define AIC_ASSAULT_FRONT 140
 #define AIC_ASSAULT_AXIS_LANES 3
+// no approach further round the objective than this (degrees), seen from where the
+// attackers come from
+#define AIC_ASSAULT_SIDE_MAX 120
 // the assault starts with this share of its power in place, this many s after
 // the first group arrived, or after the maximum wait in any case
 #define AIC_ASSAULT_READY 0.7

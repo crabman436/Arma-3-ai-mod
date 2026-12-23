@@ -132,6 +132,8 @@ createHashMapFromArray [
     // worn ones rest in the place they took (AIC_fnc_operationCycle,
     // AIC_fnc_monitorOrders); off: the whole army stops for AIC_OP_PAUSE_WON s
     ["keepPressure", true],
+    // the towns in front are attacked before those behind them (AIC_fnc_operationCycle)
+    ["frontTownsFirst", true],
     // a feint at another place while the main attack forms up (AIC_fnc_feintCycle)
     ["feints", true],
     // an army on the defensive gives up an outlying place in time, before a much
