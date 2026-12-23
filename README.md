@@ -13,6 +13,33 @@ side to let two AI generals fight each other.
 - Runs on the server only, so it works in singleplayer, hosted and dedicated MP.
 - Function tag `AIC`, PBO prefix `z\aic\addons\main`.
 
+## Installing
+
+The source code of this repository (the green **Code** button) is not a mod
+Arma can load. Get the built mod folder `@aic` in one of two ways:
+
+- **Download the latest build** (needs a GitHub account): open the
+  [successful builds of the default branch](https://github.com/crabman436/Arma-3-ai-mod/actions/workflows/sqf-and-hemtt.yml?query=branch%3Aclaude%2Farma3-ai-coordination-qilgd4+is%3Asuccess),
+  pick the newest one, download `aic-hemtt-build` at the bottom of its page and
+  unpack it into a new folder named `@aic`. This build is not signed.
+- **Build it yourself**: see "Building the PBO". The zip made by `hemtt release`
+  has the folder `@aic` in it, signed and with its key.
+
+`@aic` then holds `mod.cpp` and `addons/aic_main.pbo`. Put it into the Arma 3
+folder, next to `arma3_x64.exe`, and load it:
+
+- **Singleplayer or hosting from the game**: add the folder as a local mod in the
+  Arma 3 launcher and tick it, or start the game with `-mod=@aic`.
+- **Dedicated server**: start the server with `-mod=@aic`. Players need the mod
+  too if the mission has the Eden modules in it; if the commander is started from
+  script, only the server needs it. A server that checks signatures
+  (`verifySignatures`) needs the signed build and its key from `@aic/keys` in the
+  server's `keys` folder.
+
+Then place an AI Commander module in the editor, as the section "Using it in
+Eden (modules)" describes. The RPT log shows lines that begin with `[AIC]` once
+a commander runs.
+
 ## Project coordination and review findings
 
 The [live review tracker](docs/REVIEW_TRACKER.md) records dated bugs, improvement
@@ -170,16 +197,9 @@ All mod-wide state lives in one global HashMap, `AIC_ns`, created by
 | `"defaultSettings"` | HashMap | the default settings, read only by `AIC_fnc_getSetting` |
 | `"jev"` | HashMap | the Jev client state (extension availability, pending requests) |
 
-Further keys are per-class and runtime caches that functions fill lazily
-(`"vehicleTypeClasses"`, `"turretPathsClasses"`, `"realWeaponClasses"`,
-`"weaponArmamentClasses"`, `"weaponAntiAirClasses"`, `"supplyRolesClasses"`,
-`"aaLauncherClasses"`, `"mgClasses"`, `"classifyTypeWeights"`,
-`"groupPowerWeights"`, `"artilleryMagScores"`, `"compatMagsClasses"`,
-`"turretDefMagsClasses"`, `"garrisonLayouts"`, `"patrolCover"`, `"airfields"` /
-`"airfieldsRead"`, `"runways"`, `"staticClasses"`, `"cmds"`, `"hcIntel"`,
-`"hcStats"`, `"hcRejected"`, `"hcOwnersCache"`, `"hcKnownCache"`,
-`"rideCounter"`, `"ropeOriginCache"`, `"profile"`, plus `"advisorQuestions"`
-inside `"jev"`); `CONTRACT.md` lists their owners.
+Further keys are the command table, headless client data, the `"profile"` switch
+and caches that functions fill when they need them; `CONTRACT.md` lists every
+key and the function that owns it.
 
 Read it with the accessor functions (`AIC_fnc_getCommander`, ...) or with
 `AIC_ns getOrDefault [key, default]`. Type `AIC_ns` in the debug console to
@@ -230,6 +250,12 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `useMorale` | true | Groups have morale: losses and a fallen leader shake them, shaky groups get no new attacks, broken groups fall back to a rally point (see "Morale, rally points and reaction times") |
 | `orderDelay` | 1.0 | Multiplier on the time planned orders take to reach the groups; 0 = at once (the old behaviour) |
 | `lateReports` | true | What a squad sees reaches the commander 15 to 75 seconds later, with a rough position and strength; a squad that is wiped out first has told nobody, and old reports fade (off: he knows at once and exactly) |
+| `airDefenceFirst` | true | The commander remembers known anti-air weapons. One that keeps his aircraft away, or stands near his next target, is shelled first (or attacked on the ground); helicopters and planes go in when it is destroyed or held down |
+| `gunsMove` | true | Guns that fire are located within a minute and shelled by the enemy's guns, so batteries change position after every fire mission: vehicles drive on, mortar crews carry their mortar |
+| `ambushes` | true | A place near the enemy (a place he holds, or where he was seen in the last ten minutes) with three or more squads sends half a squad out to lie in wait at the road the enemy would come by |
+| `feints` | true | While the main attack of an operation is on its way, one or two squads that can be spared show themselves at another enemy place, fire at it and do not go in, so the enemy's reserve goes the wrong way |
+| `plannedWithdrawal` | true | An army on the defensive leaves an outlying place in time, before a much stronger enemy is there. The strongest squad covers the others and follows (never from a base; needs `frontPostures`) |
+| `layMines` | true | An engineer (or explosives specialist) in that garrison mines the road with four anti-tank mines. Vehicles of your side are let through |
 | `useRecon` | true | Before attacking an important objective with stale intel, send a small group to watch it first |
 | `nightAssaults` | true | Staged assaults on towns wait for the night when it is less than 30 minutes away |
 | `useQRF` | true | Each held base keeps its best motorised / mechanised group ready as a quick-reaction force for attacks within 5 km (needs `manageGarrisons`; see "Phased assaults, reserves and quick-reaction forces") |
@@ -237,6 +263,9 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `recoverBroken` | true | A broken group falls back to a rally spot about a kilometre from the threat, gathers for two minutes, and is picked up and taken home to the nearest base (see "Morale, rally points and reaction times") |
 | `replaceLosses` | true | A group back at a base after a recovery gets its dead replaced by new men of its original classes |
 | `replaceLossesPerHour` | 24 | Most men a base replaces in an hour |
+| `surrender` | true | A broken squad that is surrounded by a much stronger enemy and out of ammunition gives up. The prisoners are driven to one of the enemy's bases, or freed when their own side gets to them |
+| `woundedCare` | true | Many hits that would kill a man leave him badly wounded instead. A medic gets him on his feet; without one he is bandaged, carried to the road and fetched by a truck. Off when ACE medical is loaded |
+| `squadAmmo` | true | Squads run low on ammunition: they fill up at a base or supply point, or a truck brings it. Without any they are not sent to attack |
 | `suppressiveFire` | true | The groups on overwatch fire on the defenders while an assault goes in, instead of waiting for a target to show (see "Fire support with the assault") |
 | `useSmoke` | true | The guns lay a smoke screen on the near edge of the objective as an assault goes in (needs `useArtillery` and a battery with smoke rounds) |
 | `useIllumination` | true | At night the guns fire illumination for infantry without night vision: over the objective of an assault going in, and over the enemy at a place of ours under attack (needs `useArtillery` and flare rounds) |
@@ -457,8 +486,8 @@ in four goes on patrol.
 When a threat cluster comes within 800 m of a garrisoned objective's edge, the
 garrison **stands to**. Its patrols come in and take positions facing the
 threat, no new patrols start, and armed vehicles on the wrong side of the town
-move across. Once the threat has gone and the group has not been engaged for
-two minutes, the patrols go back out.
+move across. Once the threat has been gone for five minutes and the group has not
+been engaged for two, the patrols go back out.
 
 The attack planner follows the same rules. A group settled in a garrison is
 only sent to attack or reinforce if its home can spare it. Groups that have no
@@ -699,10 +728,11 @@ CAS picks its targets like a pilot would: planes go for armour, gunships for
 infantry and light vehicles, and nothing flies into a cluster with an anti-air
 vehicle in it. Helicopters also stay away from clusters where a shoulder-fired
 launcher was seen. No strike goes in with your own troops within 200 m of the
-target. The aircraft flies an attack run: an initial point 2.5 km (planes) or
-1.2 km (helicopters) short of the target on the side it comes from, around
-known enemies on the way, straight through the target and out the far side,
-then back to its loiter. The crew is told everything the general knows about
+target. A plane flies an attack run from 2.5 km out through the target. A
+helicopter does not fly over it but fights from a position 850 m short of it.
+Both come in straight from where they are, or up to 40 degrees to one side if
+there is less anti-air that way, go around known enemies, break off to the safer
+flank and return to their loiter. The crew is told everything the general knows about
 the target and pointed at the most valuable vehicle there. An aircraft already
 up with ammunition left goes straight on to the next target instead of waiting
 for the cooldown. Crews on CAS are raised to the `casSkill` setting.
@@ -872,11 +902,11 @@ standing outside would otherwise walk to the pickup while the helicopter
 stays put). The vehicle then carries them to a drop point. Every minute each
 ride writes a status line to the RPT (distance to the troops, landed or
 airborne, units aboard), so a ride that does not progress can be read off
-the log. Trucks and APCs stop 200 to 400 m
-short of the destination. Helicopters land at an LZ 300 to 600 m short of it,
+the log. Trucks and APCs stop about 250 m short of the destination, 400 m with
+enemies near it. Helicopters land at an LZ 300 to 600 m short of it,
 or right at the objective if no enemy is near it. A helicopter that cannot
-land at its pickup or drop LZ (a town, a cluttered base) gets the LZ moved
-once to a flatter spot up to 400 m away. After the drop the
+land at its LZ (a town, a cluttered base) gets the LZ moved to a flatter spot up
+to 400 m away, once at the pickup and up to twice at the drop. After the drop the
 infantry carry out their real order, and the vehicle returns home (task `RTB`)
 and is parked there again (a vehicle that can no longer move is released as
 IDLE instead). If the vehicle is destroyed or the ride takes more than 15
@@ -1387,9 +1417,9 @@ Arma cannot do HTTP from SQF, so a tiny native extension (`extension/aic_jev`,
 Rust) posts the request on a background thread and hands the answer back
 through the engine's `ExtensionCallback` event.
 
-1. Build it with `cargo build --release` in `extension/aic_jev` (or take the
-   binaries from the `build-extension` workflow): `aic_jev_x64.dll` for Windows
-   and `aic_jev_x64.so` for a Linux server.
+1. Take the ready-made binary from `extension/aic_jev/dist`: `aic_jev_x64.dll`
+   for Windows, `aic_jev_x64.so` for a Linux server. (To build it yourself, see
+   `extension/aic_jev/README.md`.)
 2. Put the binary in the mod folder root, next to `mod.cpp` (`@aic/`).
 3. Give the server a TypeSafe API key, one of:
    - the environment variable `TYPESAFE_API_KEY`,
@@ -1401,6 +1431,16 @@ through the engine's `ExtensionCallback` event.
    or key is missing (the general then runs without advice).
 
 Only the server needs the extension; clients need nothing.
+
+**BattlEye.** On a PC where Arma runs with BattlEye, extensions that BattlEye has
+not whitelisted are blocked
+([callExtension](https://community.bistudio.com/wiki/callExtension) in the
+Bohemia wiki, [SITREP #00109](https://dev.arma3.com/post/sitrep-00109)). We know
+of no such approval for `aic_jev` and have not tried it in the game with BattlEye
+on, so expect it to be blocked when you play alone or host from the game that
+way. A blocked extension should do no harm: the RPT says `Jev unavailable:
+extension not loaded` and the general runs without advice. On a dedicated Windows
+server that did not have BattlEye turned off, the extension loads.
 
 ### Settings
 
@@ -1485,8 +1525,9 @@ mod.cpp
    - `hemtt build`: development build into `.hemttout/build`.
    - `hemtt release`: binarised, signed build and a zip in `releases/`.
    - `hemtt launch`: build and start Arma 3 with the mod loaded.
-3. The finished mod folder `@aic` (from `.hemttout/release`) contains
-   `addons/aic_main.pbo`, the key, and `mod.cpp`.
+3. The finished mod folder `@aic` is inside `releases/aic-<version>.zip`:
+   `addons/aic_main.pbo` with its signature, the key in `keys`, and `mod.cpp`.
+   (`.hemttout/release` holds the same files without the folder `@aic`.)
 
 ### Regression tests and static checks
 
@@ -1495,7 +1536,9 @@ Static checks (`python3 tests/lint-sqf.py`, also run in CI via
 1:1 `CfgFunctions.hpp` registration, `private` scoping, headers, `AIC_fnc_do`
 command whitelist entries, `AIC_fnc_*` references, `AIC_fnc_getSetting` keys,
 `CfgRemoteExec` targets, `#include` prefixes, mission `initServer.sqf` wiring,
-and `bash -n tests/run-arma-tests.sh`.
+and `bash -n tests/run-arma-tests.sh`. `hemtt check` parses the mod, and
+`python3 tests/check-missions.py` lets HEMTT parse the scripts, `mission.sqm` and
+`description.ext` of the test missions as well.
 
 `tests/run-arma-tests.sh` (Git Bash on Windows) runs `hemtt check` and
 `hemtt build`, starts a local dedicated server (`arma3server_x64.exe -autoInit`)
@@ -1516,13 +1559,21 @@ from the RPT:
   client plays a soldier: F01, F10, F11 and F12 with a real player; both need `HC=1`), `t_enemy_power`,
   `t_air_requests` (one fighter per aircraft), `t_ride_phase`,
   `t_recover_base` (a base that falls with squads on their way to it),
-  `t_rally_intel`, and a two-commander `t_soak` for `SOAK` seconds.
+  `t_rally_intel`, the opening (`t_opening`), a large army (`t_army`), operations
+  (`t_operation`), the postures of the front (`t_postures`), late reports
+  (`t_reports`), attack waves (`t_waves`), supply convoys (`t_convoy`), planes
+  against a parked vehicle (`t_cas_vehicle`), a helicopter that cannot land
+  (`t_f20_lz_home`), a squad joined into another (`t_emptied`), and a
+  two-commander `t_soak` for `SOAK` seconds.
 - `tests/missions/aic_scenarios.Stratis`: airfield/village fortifications
   (`t_fortify`), full paradrop sortie (`t_para_flow`), helicopter rides and
-  refuelling (`t_heli_ride`, `t_heli_twice`, `t_heli_riders`), and helicopter
-  insertions (`t_ropes`, `t_fastrope`, `t_hot_lz`), driven with 20 s cycles.
+  refuelling (`t_heli_ride`, `t_heli_twice`, `t_heli_riders`), eight landings at
+  once (`t_landings`), and helicopter insertions (`t_ropes`, `t_fastrope`,
+  `t_hot_lz`), driven with 20 s cycles.
 - `tests/missions/aic_city.Altis`: large-town and airfield layered garrisons
-  (`t_city`, `t_airfield`).
+  (`t_city`, `t_airfield`, `t_blocks`), a town attacked and defended block by
+  block (`t_sweep`, `t_defence`), and vehicles at a base: parking (`t_parking`),
+  supply points (`t_supply`), towing (`t_tow`) and getting unstuck (`t_stuck`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
   Tanoa's main airport to the farthest airfield, delivered with their orders,
   and the plane turned around (`t_airlift`).
@@ -1536,7 +1587,9 @@ from the RPT:
   the next: how soon every group has an order, how many groups are out and
   attacking, how many defenders stand in their positions, squads standing on
   top of each other, ground taken, men left, FPS and the length of a cycle.
-  `SOAK=900` shows the start, `SOAK=2700` the whole battle.
+  `SOAK=900` shows the start, `SOAK=2700` the whole battle. Its second test,
+  `t_close`, is a smaller battle (46 against 41 groups, four places 2 to 4 km
+  from the airfield) in which everything the commander can do comes into play.
 
 `HC=N` also starts N headless clients on the same PC (every mission has three
 slots), and `ONLY=<text>` runs only the test files whose name contains it. The
@@ -1548,7 +1601,8 @@ run on the headless clients and their FPS.
 ARMA="/d/SteamLibrary/steamapps/common/Arma 3" SOAK=240 tests/run-arma-tests.sh
 MISSIONS=aic_scenarios.Stratis tests/run-arma-tests.sh
 MISSIONS=aic_stress.Altis SOAK=600 GROUPS_PER_SIDE=80 tests/run-arma-tests.sh
-MISSIONS=aic_battle.Altis SOAK=2700 tests/run-arma-tests.sh
+MISSIONS=aic_battle.Altis SOAK=2700 ONLY=t_battle tests/run-arma-tests.sh
+MISSIONS=aic_battle.Altis SOAK=2700 ONLY=t_close tests/run-arma-tests.sh
 HC=2 MISSIONS=aic_stress.Altis tests/run-arma-tests.sh
 ```
 
@@ -1599,19 +1653,21 @@ are spread over many frames. Each cycle runs these steps in order:
 | # | Step | Function(s) | Result |
 |---|---|---|---|
 | 1 | Register | `registerGroups` | Picks up new AI groups and drops dead or excluded ones |
-| 1a | Headless offload | `hcBalance` | Moves eligible ground groups to the headless client with fewest units (if `useHeadlessClients`) |
 | 2 | Assess own forces | `updateGroups` (`classifyGroup`, `groupPower`) | Strength, morale and power per group, plus `ownPower` |
 | 2a | Due orders | `drainOrders` | Issues previously queued orders whose delay expired during the sleep |
+| 2b | Headless offload | `hcBalance` | Moves eligible ground groups to the headless client with fewest units (if `useHeadlessClients`) |
 | 3 | Gather intel | `gatherIntel` | Enemy contacts from what friendly leaders (and HC reports) know, plus `enemyPower` |
 | 4 | Cluster | `clusterThreats` | Threat clusters within 500 m, sorted by power |
 | 5 | Objectives | `updateObjectives` | Owner of each objective from units in its radius |
 | 6 | Advice | `jevAdvisor` (`jevState`, `jevAsk`, `jevAnswers`) | Last cycle's Jev answers become `advice` and the next batch of questions goes out (if `jevEnabled` and the extension is available), so the stance, the scores and the plan all act on the same batch |
 | 6a | Stance | `determineStance` | Power ratio × aggression (plus Jev `posture` bias) gives OFFENSIVE, BALANCED or DEFENSIVE |
 | 7 | Score | `scoreObjectives` | Priority, enemy ownership, distance and local threat |
-| 7a | Operation | `operationCycle` | One main attack, supporting attacks near it and a reserve that goes where it goes well; ends when the aim is taken, the main attack fails or losses pass 30 to 50 % (by aggression) |
+| 7a | Front | `frontPostures` | Each objective gets its own posture: attack on local strength, hold, or give up a place that cannot be held (if `frontPostures`) |
+| 7b | Operation | `operationCycle` | One main attack, supporting attacks near it and a reserve that goes where it goes well; ends when the aim is taken, the main attack fails or losses pass 30 to 50 % (by aggression) |
+| 7c | Town defence | `townDefence` | Squads in a town fall back block by block and counter-attack lost blocks (if `defenceInDepth`) |
 | 8 | Plan + orders | `garrisonCycle` (homes only), `allocateForces`, `queueOrder`, `drainOrders` | Assigns homes first, plans assignments (ATTACK, DEFEND, PATROL, RETREAT, RECON, ...), queues delayed orders (`orderDelay`, infantry first), and issues due orders through `issueOrder` |
-| 9 | Garrisons & logistics | `garrisonCycle`, `transportCycle`, `recoverCycle`, `airliftCycle`, `supplyCycle`, `fortifyCycle` | Garrison refills and stand-to; vehicle/helicopter transport rides; broken-group rally/recovery/refills; inter-airfield plane airlifts; repair/fuel/ammo supply trucks; and objective fortifications/service points |
-| 10 | Follow-up | `monitorOrders` (`setIdle`), `assaultCycle` | Finished tasks reset to IDLE (`AIC_fnc_setIdle`), stuck groups re-issued, garrisons placed, and staged assaults started/escalated/called off |
+| 9 | Garrisons & logistics | `garrisonCycle`, `transportCycle`, `recoverCycle`, `airliftCycle`, `towCycle`, `resupplyCycle`, `convoyCycle`, `supplyCycle`, `fortifyCycle` | Garrison refills and stand-to; vehicle/helicopter transport rides; broken-group rally/recovery/refills; inter-airfield plane airlifts; disabled vehicles towed home; vehicles that run low sent to a supply point; convoys between bases (if `limitedSupplies`); repair/fuel/ammo supply trucks; and objective fortifications/service points |
+| 10 | Follow-up | `freeVehicles`, `monitorOrders` (`setIdle`), `assaultCycle` | Stuck vehicles freed, finished tasks reset to IDLE (`AIC_fnc_setIdle`), stuck groups re-issued, garrisons placed, and staged assaults started/escalated/called off |
 | 10a | Squads | `teamCycle`, `spreadCycle` | Teams of one squad and remnants merge again, bunched-up infantry spreads out (if `dynamicSquads` / `spreadGroups`) |
 | 10b | Cleanup | `cleanupCycle` | Old bodies and wrecks of the side, queued by the Killed handlers, are deleted (if `manageCleanup`) |
 | 11 | Parking | `dynSimCycle` (`setGroupSim`) | Settled groups are parked with dynamic simulation, and needed or threatened ones are woken (if `manageDynSim`) |
@@ -1625,6 +1681,7 @@ Subsystems are split by folder, and each one owns the commander keys listed in
 
 - **core**: lifecycle, settings, the loop and the Eden module glue.
 - **groups**: registration, classification and power.
+- **hc**: headless clients, and the commands that run where a group is local.
 - **intel**: contacts, threats and objectives.
 - **strategy**: stance, scoring and allocation.
 - **orders**: waypoint construction and monitoring.

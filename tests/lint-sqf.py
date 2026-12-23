@@ -17,7 +17,7 @@ Checks:
  12. Every `#include` in `addons/main/functions/**/*.sqf` uses `\\z\\aic\\addons\\main\\`.
  13. `AIC_fnc_do` `"batch"` literal op arrays contain valid non-`"batch"` commands with arguments for binary ops.
  14. `CfgVehicles.hpp` (`AIC_ModuleCommander`, `AIC_ModuleObjective`) attributes match `fn_moduleCommander.sqf` / `fn_moduleObjective.sqf` 1:1 with matching defaults (and vs `fn_defaultSettings.sqf` for commander settings).
- 15. `script_component.hpp` hygiene (no duplicate/unused `AIC_*` macros, no `#define AIC_*` outside it).
+ 15. `script_component.hpp` hygiene (no duplicate/unused `AIC_*` macros, no `#define AIC_*` outside it, no macro used in a file that does not include it, no undefined `AIC_*` constant).
  16. `AIC_ns` literal keys are documented in `CONTRACT.md`, and versions match across `.hemtt/project.toml`, `fn_preInit.sqf`, and `extension/aic_jev/Cargo.toml`.
  17. `jev/` clock hygiene (no bare `time` mixed with `diag_tickTime`-stamped keys).
  18. `bash -n tests/run-arma-tests.sh` syntax check.
@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 
@@ -1115,8 +1116,16 @@ def check_script_component_hygiene(repo: pathlib.Path) -> list[str]:
         for m in re.finditer(r"^[ \t]*#define[ \t]+(AIC_[A-Za-z0-9_]+)\b", nc, re.MULTILINE):
             ln = nc.count("\n", 0, m.start()) + 1
             errors.append(f"{rel}:{ln}: #define `{m.group(1)}` must live in addons/main/script_component.hpp")
+        includes_sc = re.search(r'^[ \t]*#include[ \t]+"[^"]*script_component\.hpp"', nc, re.MULTILINE)
         for m in re.finditer(r"\b(AIC_[A-Za-z0-9_]+)\b", co):
             used.add(m.group(1))
+            if path.suffix.lower() == ".sqf" and m.group(1) in defined and not includes_sc:
+                ln = co.count("\n", 0, m.start()) + 1
+                errors.append(f"{rel}:{ln}: macro `{m.group(1)}` used without #include of script_component.hpp")
+            # a constant nobody defines is an undefined variable in the game
+            if rel.startswith("addons/") and path.suffix.lower() == ".sqf" and re.fullmatch(r"AIC_[A-Z0-9_]+", m.group(1)) and m.group(1) not in defined:
+                ln = co.count("\n", 0, m.start()) + 1
+                errors.append(f"{rel}:{ln}: constant `{m.group(1)}` is not defined in script_component.hpp")
         for m in re.finditer(r"^[ \t]*#(?:if|ifdef|ifndef|elif)\b(.*)$", nc, re.MULTILINE):
             for um in re.finditer(r"\b(AIC_[A-Za-z0-9_]+)\b", m.group(1)):
                 used.add(um.group(1))
@@ -1901,13 +1910,34 @@ def check_mission_wiring(repo: pathlib.Path) -> list[str]:
     return errors
 
 
-def check_bash_syntax(repo: pathlib.Path) -> list[str]:
+def find_bash() -> str | None:
+    """Path of a bash that reads the runner, or None.
+
+    On Windows that is Git's own: outside Git Bash it is not on the PATH, and
+    a bash.exe found there instead starts WSL, which does not know C:\\ paths.
+    """
+    if sys.platform != "win32":
+        return shutil.which("bash")
+    git = shutil.which("git")
+    for folder in pathlib.Path(git).resolve().parents if git else ():
+        for rel in ("bin/bash.exe", "usr/bin/bash.exe"):
+            if (folder / rel).is_file():
+                return str(folder / rel)
+    return None
+
+
+def check_bash_syntax(repo: pathlib.Path) -> tuple[list[str], list[str]]:
+    """Returns (errors, warnings)."""
     runner = repo / "tests" / "run-arma-tests.sh"
-    res = subprocess.run(["bash", "-n", str(runner)], capture_output=True, text=True)
+    bash = find_bash()
+    if bash is None:
+        msg = "tests/run-arma-tests.sh: not checked, no bash found"
+        return ([], [msg]) if sys.platform == "win32" else ([msg], [])
+    res = subprocess.run([bash, "-n", str(runner)], capture_output=True, text=True)
     if res.returncode != 0:
         msg = (res.stderr or res.stdout).strip()
-        return [f"tests/run-arma-tests.sh: bash -n failed: {msg}"]
-    return []
+        return [f"tests/run-arma-tests.sh: bash -n failed: {msg}"], []
+    return [], []
 
 
 def main() -> int:
@@ -1930,7 +1960,9 @@ def main() -> int:
     errors.extend(check_script_component_hygiene(REPO))
     errors.extend(check_aic_ns_and_versions(REPO))
     errors.extend(check_mission_wiring(REPO))
-    errors.extend(check_bash_syntax(REPO))
+    bash_errs, bash_warns = check_bash_syntax(REPO)
+    errors.extend(bash_errs)
+    warnings.extend(bash_warns)
 
     if warnings:
         print(f"WARN: {len(warnings)} advisory warning(s):", file=sys.stderr)
@@ -1948,7 +1980,7 @@ def main() -> int:
         f"OK: {sqf_count} SQF files, CfgFunctions 1:1 ({len(registered_fns)} functions), "
         f"{len(cmd_table)} cmdTable commands ({len(unary_cmds)} unary), {len(settings_keys)} settings, "
         f"{len(remote_exec_targets)} CfgRemoteExec entries, module/macro/CONTRACT/version/clock/scope/style/blacklist checks, "
-        f"mission wiring, and bash -n passed."
+        f"mission wiring{'' if bash_warns else ', and bash -n'} passed."
     )
     return 0
 
