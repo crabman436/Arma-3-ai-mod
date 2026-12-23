@@ -15,6 +15,10 @@
  *       nearer than AIC_TUBE_NEAR m to it, nor the one he last fired from.
  *   AIC_fnc_launcherWatch does the rest until the rocket is out. After a shot
  *   the next cycle finds him another place: he does not fire twice from one.
+ *   Who finds no such place does not look again for AIC_TUBE_TIME s, unless
+ *   the vehicle moves; at most about AIC_TUBE_LINES lines are asked for in
+ *   one cycle, the next one goes on with the squad after that (commander key
+ *   "tubeTurn").
  *   One man of a squad at a time (unit variable "AIC_tankPost", the vehicle);
  *   never the leader, a sentry, a gunner or a man busy with a wounded one,
  *   and nobody with an enemy known within AIC_POST_RUN_NEAR m of him.
@@ -49,7 +53,7 @@ private _targets = [];
     // (the man seen best may walk beside his squad's vehicle)
     {
         private _v = vehicle _x;
-        if (!alive _v || {!(_v isKindOf "LandVehicle")} || {_v isKindOf "StaticWeapon"} || {(_v distance2D _at) > 100 && {_v isNotEqualTo _first}}
+        if (!alive _v || {!(_v isKindOf "LandVehicle")} || {_v isKindOf "StaticWeapon"} || {((crew _v) findIf {alive _x}) < 0} || {(_v distance2D _at) > 100 && {_v isNotEqualTo _first}}
             || {(_targets findIf {(_x select 0) isEqualTo _v}) >= 0} || {([_v] call AIC_fnc_vehicleArmament) == 0}) then {continue};
         private _p = if (_v isEqualTo _first) then {_at} else {getPosATL _v};
         _targets pushBack [_v, [_p select 0, _p select 1, 0]];
@@ -62,8 +66,15 @@ private _fnc_line = {
     params ["_eye", "_v", "_at", "_man"];
     (lineIntersectsSurfaces [_eye, (AGLToASL _at) vectorAdd [0, 0, 1.5], _man, _v, true, 1, "VIEW", "FIRE"]) isEqualTo []
 };
+// (a tank behind houses and ten squads round it: so many lines a cycle, the next cycle goes on with the squad that is next)
+private _lines = AIC_TUBE_LINES;
+private _records = values (_cmd getOrDefault ["groupData", createHashMap]);
+private _turn = _cmd getOrDefault ["tubeTurn", 0];
+if (_turn >= count _records) then {_turn = 0};
+_records = (_records select [_turn, count _records]) + (_records select [0, _turn]);
 private _sent = 0;
 {
+    if (_lines <= 0) exitWith {_turn = (_turn + _forEachIndex) mod (count _records)};
     private _rec = _x;
     private _g = if (_rec isEqualType createHashMap) then {_rec getOrDefault ["group", grpNull]} else {grpNull};
     if (isNull _g || {!local _g} || {(_rec getOrDefault ["type", ""]) isNotEqualTo "INF"} || {(_rec getOrDefault ["task", ""]) isNotEqualTo "DEFEND"}
@@ -98,8 +109,12 @@ private _sent = 0;
         if (_forEachIndex >= 3) exitWith {};
         private _man = _tubes select _m;
         (_targets select _i) params ["_v", "_at"];
+        // (looked lately, and it still stands there: nothing new to find)
+        (_man getVariable ["AIC_tubeNone", [-1e6, _at]]) params ["_when", "_where"];
+        if ((_now - _when) < AIC_TUBE_TIME && {(_where distance2D _at) < 25}) then {continue};
         private _last = _man getVariable ["AIC_tubeSpot", [0, 0, 0]];
         private _go = [];
+        _lines = _lines - 1;
         if ((_man distance _last) > 4 && {_d > AIC_TUBE_NEAR} && {[eyePos _man, _v, _at, _man] call _fnc_line}) then {
             _go = [objNull, []];
         } else {
@@ -117,10 +132,15 @@ private _sent = 0;
             _order sort true;
             {
                 (_spots select (_x select 1)) params ["", "_b", "_p"];
+                _lines = _lines - 1;
                 if ([(AGLToASL _p) vectorAdd [0, 0, AIC_VIEW_EYE], _v, _at, _man] call _fnc_line) exitWith {_go = [_b, _p]};
             } forEach (_order select [0, AIC_TUBE_TRY]);
         };
-        if (_go isEqualTo []) then {continue};
+        if (_go isEqualTo []) then {
+            // (by the time he looks again the place he fired from will do once more)
+            {_man setVariable _x} forEach [["AIC_tubeNone", [_now, _at]], ["AIC_tubeSpot", nil]];
+            continue;
+        };
         _go params ["_b", "_p"];
         _man setVariable ["AIC_tankPost", _v];
         if (_p isNotEqualTo []) then {
@@ -141,5 +161,6 @@ private _sent = 0;
         ]] call AIC_fnc_log;
         break;
     } forEach _pairs;
-} forEach (values (_cmd getOrDefault ["groupData", createHashMap]));
+} forEach _records;
+_cmd set ["tubeTurn", _turn];
 _sent
