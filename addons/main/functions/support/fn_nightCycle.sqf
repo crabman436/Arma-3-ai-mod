@@ -63,8 +63,9 @@ private _sent = 0;
             private _v = objectParent _x;
             if (isNull _v || {!(_v isKindOf "LandVehicle")} || {_v isKindOf "StaticWeapon"} || {_v in _done} || {(driver _v) isNotEqualTo _x} || {isPlayer _x}) then {continue};
             _done pushBack _v;
+            // (one engine command each: hundreds of known men for every vehicle)
             if (!_blackout || {
-                (_known findIf {(_x distance2D _v) < AIC_BLACKOUT_ENEMY}) < 0 && {(_theirs findIf {(_x distance2D _v) < AIC_BLACKOUT_PLACE}) < 0}
+                (_known inAreaArray [_v, AIC_BLACKOUT_ENEMY, AIC_BLACKOUT_ENEMY]) isEqualTo [] && {(_theirs inAreaArray [_v, AIC_BLACKOUT_PLACE, AIC_BLACKOUT_PLACE]) isEqualTo []}
             }) then {continue};
             // (told again when he drives another vehicle or has changed machines)
             private _entry = [_x, _v, owner _x];

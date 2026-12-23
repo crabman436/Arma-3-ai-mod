@@ -92,6 +92,14 @@ private _fnc_man = {
     };
     _fit param [(_fit findIf {_x call _fnc_trained}) max 0, objNull]
 };
+// the squads that may go at all, asked once for all the places
+private _squads = (values (_cmd getOrDefault ["groupData", createHashMap])) select {
+    _x isEqualType createHashMap && {(_x getOrDefault ["type", ""]) isEqualTo "INF"} && {(_x getOrDefault ["task", ""]) in ["DEFEND", "PATROL", "IDLE"]}
+    && {(_x getOrDefault ["outpost", []]) isEqualTo []} && {(_x getOrDefault ["teamId", 0]) <= 0}
+    && {!(_x getOrDefault ["opReserve", false])} && {count (_x getOrDefault ["recover", createHashMap]) == 0}
+    && {(_x getOrDefault ["role", ""]) isNotEqualTo "QRF"} && {(_x getOrDefault ["brokenUntil", -1]) <= _now} && {(_now - (_x getOrDefault ["lastEngaged", -1e6])) >= 90}
+    && {private _g = _x getOrDefault ["group", grpNull]; !isNull _g && {!(_g getVariable ["AIC_hold", false])} && {!(_g getVariable ["AIC_exclude", false])}}
+};
 // (a place nobody can get to does not keep the others waiting)
 private _spot = createHashMap;
 private _pos = [];
@@ -101,12 +109,7 @@ private _who = [];
     _pos = _spot get "pos";
     private _best = AIC_CLEAR_RANGE;
     {
-        if (!(_x isEqualType createHashMap) || {(_x getOrDefault ["type", ""]) isNotEqualTo "INF"} || {!((_x getOrDefault ["task", ""]) in ["DEFEND", "PATROL", "IDLE"])}
-            || {(_x getOrDefault ["outpost", []]) isNotEqualTo []} || {(_x getOrDefault ["teamId", 0]) > 0}
-            || {_x getOrDefault ["opReserve", false]} || {count (_x getOrDefault ["recover", createHashMap]) > 0}
-            || {(_x getOrDefault ["role", ""]) isEqualTo "QRF"} || {(_x getOrDefault ["brokenUntil", -1]) > _now} || {(_now - (_x getOrDefault ["lastEngaged", -1e6])) < 90}) then {continue};
-        private _g = _x getOrDefault ["group", grpNull];
-        if (isNull _g || {_g getVariable ["AIC_hold", false]} || {_g getVariable ["AIC_exclude", false]}) then {continue};
+        private _g = _x get "group";
         private _d = (leader _g) distance2D _pos;
         if (_d > _best) then {continue};
         private _men = (units _g) select {alive _x};
@@ -123,7 +126,7 @@ private _who = [];
             _best = _d;
             _who = [_x, _whole];
         };
-    } forEach (values (_cmd getOrDefault ["groupData", createHashMap]));
+    } forEach _squads;
     if (_who isNotEqualTo []) exitWith {};
 } forEach _open;
 if (_who isEqualTo []) exitWith {count _spots};

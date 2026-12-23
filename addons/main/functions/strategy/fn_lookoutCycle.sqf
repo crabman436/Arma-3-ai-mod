@@ -7,9 +7,10 @@
  *   AIC_LOOKOUT_MEN men to high ground AIC_LOOKOUT_OUT m outside of it on
  *   that side, from where they see the approach (AIC_fnc_lookoutWatch). They
  *   come from the biggest squad at home there; two squads or more have to
- *   be there. The places nearest to the enemy come first, one team a cycle,
- *   AIC_LOOKOUT_MAX in all; a place rests AIC_LOOKOUT_AGAIN s after its
- *   last one. Commander key "lookouts": objective id -> group.
+ *   be there. The places nearest to the enemy come first, one team a cycle
+ *   (or one search for ground that finds none), AIC_LOOKOUT_MAX in all; a
+ *   place rests AIC_LOOKOUT_AGAIN s after its last one. Commander key
+ *   "lookouts": objective id -> group.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -44,20 +45,6 @@ private _enemy = (_objectives select {
 } forEach (_cmd getOrDefault ["knownEnemies", []]);
 if (_enemy isEqualTo []) exitWith {count _out};
 
-private _order = [];
-{
-    private _id = _x getOrDefault ["id", ""];
-    private _pos = _x getOrDefault ["pos", []];
-    if ((_x getOrDefault ["owner", sideUnknown]) isNotEqualTo _side || {_id in _out} || {count _pos < 2}
-        || {(_now - (_x getOrDefault ["lookoutAt", -1e6])) < AIC_LOOKOUT_AGAIN} || {(_x getOrDefault ["givenUntil", -1]) > _now}) then {continue};
-    private _near = 1e9;
-    private _from = [];
-    {private _d = _x distance2D _pos; if (_d < _near) then {_near = _d; _from = _x}} forEach _enemy;
-    if (_near < AIC_LOOKOUT_RANGE) then {_order pushBack [_near, _forEachIndex, _from]};
-} forEach _objectives;
-if (_order isEqualTo []) exitWith {count _out};
-_order sort true;
-
 // the squads at home at each place
 private _home = createHashMap;
 {
@@ -67,14 +54,26 @@ private _home = createHashMap;
     if (_id isNotEqualTo "") then {(_home getOrDefault [_id, [], true]) pushBack _x};
 } forEach (values (_cmd getOrDefault ["groupData", createHashMap]));
 
+private _order = [];
+{
+    private _id = _x getOrDefault ["id", ""];
+    private _pos = _x getOrDefault ["pos", []];
+    if ((_x getOrDefault ["owner", sideUnknown]) isNotEqualTo _side || {_id in _out} || {count _pos < 2} || {count (_home getOrDefault [_id, []]) < 2}
+        || {(_now - (_x getOrDefault ["lookoutAt", -1e6])) < AIC_LOOKOUT_AGAIN} || {(_x getOrDefault ["givenUntil", -1]) > _now}) then {continue};
+    private _far = _enemy apply {_x distance2D _pos};
+    private _near = selectMin _far;
+    if (_near < AIC_LOOKOUT_RANGE) then {_order pushBack [_near, _forEachIndex, _enemy select (_far find _near)]};
+} forEach _objectives;
+if (_order isEqualTo []) exitWith {count _out};
+_order sort true;
+
 {
     _x params ["", "_i", "_from"];
     private _obj = _objectives select _i;
     private _id = _obj get "id";
     private _pos = _obj get "pos";
     private _radius = _obj getOrDefault ["radius", 300];
-    private _squads = _home getOrDefault [_id, []];
-    if (count _squads < 2 || {([_cmd, _pos, _radius + AIC_LOOKOUT_OUT] call AIC_fnc_nearestThreat) isNotEqualTo []}) then {continue};
+    if (([_cmd, _pos, _radius + AIC_LOOKOUT_OUT] call AIC_fnc_nearestThreat) isNotEqualTo []) then {continue};
 
     // the biggest squad that can spare them
     private _best = createHashMap;
@@ -89,7 +88,7 @@ private _home = createHashMap;
             || {((units _g) findIf {isPlayer _x || {!isNull objectParent _x}}) >= 0}) then {continue};
         private _n = [_x] call AIC_fnc_squadSize;
         if (_n >= _bestN) then {_bestN = _n; _best = _x};
-    } forEach _squads;
+    } forEach (_home get _id);
     if (count _best == 0) then {continue};
     // (a squad on a headless client cannot be split there: next cycle)
     if !([_best, 300] call AIC_fnc_callHome) then {continue};
@@ -121,7 +120,8 @@ private _home = createHashMap;
             if (_score > _top) then {_top = _score; _spot = _p};
         } forEach [2, 0];
     } forEach [0, 30, -30, 55, -55];
-    if (_spot isEqualTo []) then {_obj set ["lookoutAt", _now]; continue};
+    // (10 searches of the terrain: the next place in the next cycle)
+    if (_spot isEqualTo []) then {_obj set ["lookoutAt", _now]; break};
 
     // not the ones the squad needs most: medic, engineer, launchers
     private _squad = _best get "group";
