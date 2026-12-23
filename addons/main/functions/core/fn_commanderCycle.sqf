@@ -190,7 +190,10 @@ _infPlan append _otherPlan;
 [_cmd] call AIC_fnc_convoyCycle; if (_prof) then { ["convoyCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_supplyCycle; if (_prof) then { ["supplyCycle"] call _fnc_prof; };
 // (what the side holds when its commander starts is ready at once)
-if ((_cmd getOrDefault ["opening", false]) isEqualTo true) then { [_cmd] call AIC_fnc_readyStart; };
+if ((_cmd getOrDefault ["opening", false]) isEqualTo true) then {
+    [_cmd] call AIC_fnc_readyStart;
+    _cmd deleteAt "unitPicture"; // (it moves squads: look afresh)
+};
 [_cmd] call AIC_fnc_fortifyCycle; if (_prof) then { ["fortifyCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_ambushCycle; if (_prof) then { ["ambushCycle"] call _fnc_prof; };
 // enemy mines on our roads: vehicles stop short, engineers clear them
