@@ -32,6 +32,18 @@ AIC_T_squad = {
     _g
 };
 
+// a squad as the game has it, for the battles (AIC_T_squad's men have rifles only, so nobody in
+// them can do anything about a vehicle): leaders, machine gunner, marksman, light AT, ammo bearer,
+// medic; from 9 men on a heavy AT man too
+AIC_T_realSquad = {
+    params ["_side", "_pos", "_n"];
+    private _pre = ["B", "O", "I"] select (([west, east, independent] find _side) max 0);
+    private _g = createGroup [_side, true];
+    private _kinds = ["Soldier_SL", "Soldier", "Soldier_LAT", "medic", "Soldier_AR", "Soldier_TL", "Soldier_A", "soldier_M", "Soldier_AT", "Soldier_GL"];
+    for "_i" from 0 to (_n - 1) do { _g createUnit [format ["%1_%2_F", _pre, _kinds select (_i % count _kinds)], _pos, [], 5, "FORM"]; };
+    _g
+};
+
 AIC_T_veh = {
     params ["_cls", "_pos"];
     private _v = createVehicle [_cls, _pos, [], 0, "NONE"];

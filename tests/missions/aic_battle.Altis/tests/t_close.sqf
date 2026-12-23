@@ -47,9 +47,9 @@ private _fnc_army = {
             if (_what isEqualType "") then {
                 [_what, _at] call AIC_T_veh;
             } else {
-                private _g = [_side, _at, _what] call AIC_T_squad;
-                // (one in three squads has a man who can lay and clear mines, each has a medic)
-                { _x setUnitTrait ["engineer", _forEachIndex == 3 && { _k % 3 == 0 }]; _x setUnitTrait ["medic", _forEachIndex == 2] } forEach units _g;
+                private _g = [_side, _at, _what] call AIC_T_realSquad;
+                // (one in three squads has a man who can lay and clear mines)
+                { _x setUnitTrait ["engineer", _forEachIndex == 1 && { _k % 3 == 0 }] } forEach units _g;
             };
         };
     } forEach _mix;
