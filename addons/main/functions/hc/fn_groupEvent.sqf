@@ -14,6 +14,8 @@
           - "engaged" [group, underFire]: AIC_fnc_groupEngaged (stamp
             "lastEngaged", with underFire also "lastHit"; wakes a parked
             group).
+          - "passed" [group]: hostile bullets pass close by: stamps the
+            record's "lastPassed", nothing else.
           - "UnitKilled" [group, unit]: stamps the unit's "AIC_killedAt";
             for a group with a record: appends [time, "U", group hash,
             objective attacked] to "lossLog", queues the body in "deadQueue"
@@ -83,6 +85,8 @@ private _gd = _cmd get "groupData";
 if (isNil "_gd" || { !(typeName _gd isEqualTo "HASHMAP") }) exitWith _fnc_noCare;
 private _rec = _gd get _key;
 if (isNil "_rec" || { !(typeName _rec isEqualTo "HASHMAP") } || { count _rec == 0 }) exitWith _fnc_noCare;
+
+if (_kind isEqualTo "passed") exitWith { _rec set ["lastPassed", time]; };
 
 if (_kind isEqualTo "VehicleAdded") exitWith {
     if (!isNull _group && { !isNil "_arg" } && { _arg isEqualType objNull }) then { [_cmd, _group, _arg] call AIC_fnc_attachGroupEHs; };

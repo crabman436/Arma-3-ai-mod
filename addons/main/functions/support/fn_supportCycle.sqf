@@ -1024,7 +1024,9 @@ if (_useArty) then {
                 private _rec = _groupData getOrDefault [hashValue _g, createHashMap];
                 if !((_rec getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH", "STATIC"]) then { continue };
                 private _hitAt = _rec getOrDefault ["lastHit", -1e6];
-                if !(_hitAt isEqualType 0 && { (_now - _hitAt) < 30 }) then { continue };
+                if !(_hitAt isEqualType 0) then { _hitAt = -1e6; };
+                // (also when it is only shot at, from far away)
+                if ((_now - (_hitAt max (_rec getOrDefault ["lastPassed", -1e6]))) >= 30) then { continue };
                 if ((_now - (_rec getOrDefault ["illumTime", -1e6])) < AIC_ILLUM_INTERVAL) then { continue };
                 if !([[_g]] call _fnc_needsLight) then { continue };
                 private _gLdr = [_g] call AIC_fnc_groupLeader;

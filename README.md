@@ -1192,6 +1192,10 @@ event happens. Each commanded group gets them once
   record is stamped (`lastEngaged`) so it stays awake for 120 s. With
   `replanOnContact` on, a fresh contact also asks for an early cycle (see
   below);
+- unit `Suppressed` (a hostile bullet passes within some 6 m, from any
+  distance): a scout shot at from far away falls back, and a squad shot at in
+  the dark gets a flare. It counts as no hit (`lastPassed`): a stray bullet
+  calls off no pickup and starts no assault;
 - group `UnitKilled` and vehicle `MPKilled`: the kill time is stored on the
   body or wreck (`AIC_killedAt`) and it is queued for cleanup (bodies only
   while their group is still commanded, so AI of a group that left command
@@ -1972,7 +1976,8 @@ from the RPT:
   `t_f06_hq_capture`, `t_f07_antiair`, `t_f08_power`, `t_f09_cas_rearm` incl.
   `R01`, `t_f10_march`, `t_f11_split`, `t_f12_supply_abort`, `t_f13_markers`)
   and F19 (`t_f19_air_reveal`),
-  Jev client/advisor (`t_jev`), the Jev extension itself (`t_jev_ext`), `t_paradrop`, `t_replan`, `t_hc`, `t_path`,
+  Jev client/advisor (`t_jev`), the Jev extension itself (`t_jev_ext`), `t_paradrop`, `t_replan`,
+  `t_under_fire` (bullets that pass close by are noticed, and are no hit), `t_hc`, `t_path`,
   `t_cache`, `t_assault`, tanks in twos (`t_armour_pairs`), `t_posts`, `t_recover`, `t_lz`, `t_support`,
   `t_i05_loadout` (per-vehicle loadout/AA cache invalidation and refresh, no anti-air vehicle without anti-air missiles),
   `t_setidle`, `t_fires` (one battery per HE mission, vehicles' covering fire),

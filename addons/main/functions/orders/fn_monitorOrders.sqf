@@ -46,7 +46,8 @@
  *                          "reconGroup" cleared; the group goes back to
  *                          AWARE / YELLOW. A group under fire since the job
  *                          began (record "lastHit": Hit / FiredNear /
- *                          UnitKilled, not a mere sighting) ends the job the
+ *                          UnitKilled, or "lastPassed": bullets pass close
+ *                          by; not a mere sighting) ends the job the
  *                          same way (the contact is the intel) and falls
  *                          back to its rally point (AIC_fnc_rallyPoint,
  *                          forced RETREAT, away from the nearest enemy).
@@ -394,10 +395,11 @@ private _consolidate = [];
             [_group, _side, _taskPos, (time - (_arrive max (_rec getOrDefault ["reconLook", -1]))) max 4] call AIC_fnc_scanGround;
             _rec set ["reconLook", time];
         };
-        // under fire (Hit / FiredNear / UnitKilled, record "lastHit"), not
+        // under fire (Hit / FiredNear / UnitKilled, record "lastHit"; bullets close by from any distance, "lastPassed"), not
         // merely in sight of the enemy: seeing it is the scout's job
         private _hit = _rec getOrDefault ["lastHit", -1e6];
         if !(_hit isEqualType 0) then {_hit = -1e6};
+        _hit = _hit max (_rec getOrDefault ["lastPassed", -1e6]);
         private _seen = _objRec getOrDefault ["reconSeen", -1e6];
         if !(_seen isEqualType 0) then {_seen = -1e6};
         // the way there may take long on foot: the limit grows with it
