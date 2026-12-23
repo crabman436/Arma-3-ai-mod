@@ -135,7 +135,7 @@
  *      not hold (target "helpNeed") gets all that retaking it takes if it
  *      can be spared. A place in alarm gets what the enemy seen there will be
  *      with all his men (target "alarmNeed", AIC_fnc_buildTargets) if 0.6 of it
- *      can be had, else the usual help.
+ *      can be had, its own garrison counted, else the usual help.
  *      7b. Garrisons on, OFFENSIVE: the rest of the attack force joins the
  *      staffed attacks, AIC_MASS_PER_CYCLE new groups a cycle
  *      (AIC_MASS_OPENING in the opening plan): up to

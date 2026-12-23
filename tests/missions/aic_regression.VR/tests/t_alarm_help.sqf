@@ -2,7 +2,8 @@
 // village, one man of each has been seen. With the alarm the village asks for help, and the planner sends what four
 // squads take, though its garrison would be enough for the four men. Not without an alarm, not for one squad, not
 // for an enemy who is at home there, not with the setting off. Two trucks count as two squads until somebody gets
-// off. While the village asks, a base with only one armed car makes it the quick-reaction force, and it goes.
+// off. The help goes on after the alarm while the enemy is still seen there. In a place just taken the last ones inside
+// it are no attack. While the village asks, a base with only one armed car makes it the quick-reaction force, and it goes.
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "ALHELP";
@@ -46,12 +47,11 @@ private _fnc_give = {
 [_army, _base] call _fnc_give;
 [[_inside], _village] call _fnc_give;
 
-// what the general knows: [[group, type, power]], and whether the village is in alarm
+// what the general knows: [[group, type, power, position]], and whether the village is in alarm
 private _fnc_know = {
     params ["_list", ["_alarm", true]];
     _c set ["knownEnemies", _list apply {
-        _x params ["_g", "_type", "_pw"];
-        private _p = getPosATL leader _g;
+        _x params ["_g", "_type", "_pw", ["_p", getPosATL leader (_x select 0)]];
         createHashMapFromArray [["group", _g], ["side", east], ["type", _type], ["power", _pw], ["powerSeen", _pw], ["pos", [_p select 0, _p select 1, 0]], ["err", 5], ["vel", [0, 0, 0]],
             ["lastSeen", time], ["known", [leader _g]], ["gunCars", 0], ["airborne", false]]
     }];
@@ -92,6 +92,31 @@ _set set ["earlyAlarm", false];
 _p = call _fnc_plan;
 [_id, _p isEqualTo [], format ["with the setting off nobody goes before they are nearer (%1)", count _p]] call AIC_T_check;
 _set set ["earlyAlarm", true];
+
+// --- the alarm is over, they are still there ----------------------------------------------------------------------
+[_one] call _fnc_know;
+{ _village set _x } forEach [["alarmTime", time - 310], ["helpAsked", time - 20]];
+_p = call _fnc_plan;
+[_id, count _p >= 2 && { (time - (_village get "helpAsked")) < 5 }, format ["the alarm was 310 s ago, they are still seen: help still goes (%1 squads)", count _p]] call AIC_T_check;
+[_one] call _fnc_know;
+{ _x set ["lastSeen", time - 310] } forEach (_c get "knownEnemies");
+{ _village set _x } forEach [["alarmTime", time - 310], ["helpAsked", time - 20]];
+_p = call _fnc_plan;
+[_id, _p isEqualTo [] && { (time - (_village get "helpAsked")) > 15 }, format ["nobody has seen them for 310 s: no more help (%1)", count _p]] call AIC_T_check;
+
+// --- a place just taken -------------------------------------------------------------------------------------------
+private _last = _enemies apply { [_x, "INF", 1, _vPos getPos [100, 90 * (_enemies find _x)]] };
+_village set ["takenTime", time];
+[_last] call _fnc_know;
+_p = call _fnc_plan;
+[_id, !("helpAsked" in _village), format ["taken a moment ago, the last enemies are still inside: it asks for no help (%1 set out)", count _p]] call AIC_T_check;
+[_one] call _fnc_know;
+_p = call _fnc_plan;
+[_id, count _p >= 2 && { "helpAsked" in _village }, format ["four squads gather outside of it to take it back: it does (%1 squads)", count _p]] call AIC_T_check;
+_village deleteAt "takenTime";
+[_last] call _fnc_know;
+_p = call _fnc_plan;
+[_id, count _p >= 2 && { "helpAsked" in _village }, format ["the same men inside a place that was ours all the time: it does (%1 squads)", count _p]] call AIC_T_check;
 
 // --- trucks ---------------------------------------------------------------------------------------------------
 [(_enemies select [0, 3]) apply { [_x, "MOTOR", 1] }] call _fnc_know;

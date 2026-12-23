@@ -816,8 +816,9 @@ Help sets out with the alarm, too, not when the first houses are lost. Of a squa
 away a man or two are seen, so the general takes every squad seen there for a whole one, and a
 truck nobody has got off yet for a squad that is still aboard. If that is more than the
 garrison can meet, the place asks for help, and he sends what is missing from the places
-near by that can spare it. For a single squad nobody comes, nor for enemies who stand in
-a place of their own.
+near by that can spare it, for as long as those squads are still seen there. For a single
+squad nobody comes, nor for enemies who stand in a place of their own, nor for the last ones
+inside a town that has just been taken.
 
 When a threat cluster comes within 800 m of a garrisoned objective's edge, the
 garrison **stands to**. Its patrols come in and take positions facing the

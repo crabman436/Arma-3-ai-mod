@@ -15,7 +15,9 @@
         have been seen counts as a squad, a truck more than there are squads as
         one that is still aboard. Is that more than its garrison has, the place
         asks for help (objective "helpAsked": when; target "alarmNeed": how much;
-        AIC_fnc_allocateForces, AIC_fnc_garrisonQrf).
+        AIC_fnc_allocateForces, AIC_fnc_garrisonQrf). It goes on asking after the
+        alarm (AIC_ALARM_TIME) as long as they are still seen there. In a place
+        taken less than AIC_SECURE_TIME ago those inside it do not count.
 
     Parameters:
         0: HASHMAP - commander
@@ -68,10 +70,11 @@ private _early = ([_cmd, "earlyAlarm"] call AIC_fnc_getSetting) isEqualTo true;
 
 // an alarm at a place of ours: [power of the enemies seen near it or near where the alarm
 // says they are, the same with every squad taken for a whole one, contacts]. Who stands in a
-// place of his own is at home there (as in AIC_fnc_watchReport)
+// place of his own is at home there (as in AIC_fnc_watchReport), and the last ones inside a
+// place that we have just taken are no attack on it
 private _theirs = if (_early) then { [_cmd, 50] call AIC_fnc_enemyPlaces } else { [] };
 private _fnc_alarmed = {
-    params ["_p", "_r", "_at"];
+    params ["_p", "_r", "_at", "_inner"];
     private _seen = 0;
     private _likely = 0;
     private _n = 0;
@@ -80,7 +83,7 @@ private _fnc_alarmed = {
         if (!(_x isEqualType createHashMap) || {(_x getOrDefault ["airborne", false]) isEqualTo true} || {(_x getOrDefault ["type", ""]) in ["HELI", "PLANE", "NAVAL"]}
             || {(_now - (_x getOrDefault ["lastSeen", -1e6])) > AIC_ALARM_TIME}) then {continue};
         private _ep = _x getOrDefault ["pos", []];
-        if (count _ep < 2 || {(_ep distance2D _p) > _r && {(_ep distance2D _at) > AIC_ALARM_NEAR}}
+        if (count _ep < 2 || {(_ep distance2D _p) < _inner} || {(_ep distance2D _p) > _r && {(_ep distance2D _at) > AIC_ALARM_NEAR}}
             || {(_theirs findIf {(_ep distance2D (_x select 0)) < (_x select 1)}) >= 0}) then {continue};
         private _pw = _x getOrDefault ["power", 0];
         _seen = _seen + _pw;
@@ -191,8 +194,11 @@ if (_hqThreat > 0 && { _hqOwned }) then {
     private _alarmNeed = 0;
     if (_early && { _owner isEqualTo _side }) then {
         private _at = [_cmd, _id] call AIC_fnc_alarmPos;
-        if (_at isEqualTo []) exitWith {};
-        ([_opos, _tRange, _at] call _fnc_alarmed) params ["_seen", "_likely", "_n"];
+        // (he still gathers there: squads that were reported are not reported again for AIC_WATCH_SAME s)
+        if (_at isEqualTo [] && { (_now - (_obj getOrDefault ["helpAsked", -1e6])) < AIC_ALARM_TIME }) then { _at = _obj getOrDefault ["alarmPos", []]; };
+        if (count _at < 2) exitWith {};
+        private _inner = [0, _radius] select ((_now - (_obj getOrDefault ["takenTime", -1e6])) < AIC_SECURE_TIME);
+        ([_opos, _tRange, _at, _inner] call _fnc_alarmed) params ["_seen", "_likely", "_n"];
         _threat = _threat max _seen;
         // (garrisons off: whoever is there counts as "committed" in the plan)
         private _there = ((_cmd getOrDefault ["garrisons", createHashMap]) getOrDefault [_id, createHashMap]) getOrDefault ["present", 0];
