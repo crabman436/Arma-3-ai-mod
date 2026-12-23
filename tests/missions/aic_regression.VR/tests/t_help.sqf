@@ -165,6 +165,17 @@ _job = (_t3 select 1) call _fnc_job;
 _back = [_c, _job select 1] call AIC_fnc_getObjective;
 [_id, _n == 1 && { (_job select 0) isEqualTo "DEFEND" } && { (_back getOrDefault ["owner", east]) isEqualTo west }, format ["its own place fell: it rides to one we hold (%1)", _job]] call AIC_T_check;
 _c set ["operation", createHashMap];
+// a squad told to stay (AIC_hold) is not sent to retake it, though it would be enough
+_sr set ["opReserve", false];
+_sr set ["final", createHashMapFromArray [["task", "DEFEND"], ["pos", +(_strong get "pos")], ["objective", _strong get "id"]]];
+(_t3 select 1) setVariable ["AIC_hold", true];
+_n = [_c] call AIC_fnc_helpCycle;
+_job = (_t3 select 1) call _fnc_job;
+_back = [_c, _job select 1] call AIC_fnc_getObjective;
+[_id, _n == 1 && { (_job select 0) isEqualTo "DEFEND" } && { (_back getOrDefault ["owner", east]) isEqualTo west } && { !((_strong get "id") in (_c getOrDefault ["assaults", createHashMap])) },
+    format ["told to stay, it rides to a place we hold as well (%1)", _job]] call AIC_T_check;
+(_t3 select 1) setVariable ["AIC_hold", nil];
+_sr set ["opReserve", true];
 
 // --- fought over ------------------------------------------------------------------------------------------
 { _x setPosATL (([300, -2800] call AIC_T_at) vectorAdd [random 10, random 10, 0]) } forEach units _far;
@@ -180,6 +191,11 @@ _fought set ["owner", sideUnknown];
 _fought set ["holders", [[time - 100, 4]]];
 _n = [_c] call AIC_fnc_helpCycle;
 [_id, _n == 0 && { (_far call _fnc_job) isEqualTo ["REINFORCE", _fid] }, format ["a place that holds gets its help at once (%1)", _far call _fnc_job]] call AIC_T_check;
+_far setVariable ["AIC_hold", true];
+_fought set ["holders", [[time - 100, 12]]];
+_n = [_c] call AIC_fnc_helpCycle;
+[_id, _n == 0 && { (_far call _fnc_job) isEqualTo ["REINFORCE", _fid] }, format ["a squad told to stay gathers for no attack (%1)", _far call _fnc_job]] call AIC_T_check;
+_far setVariable ["AIC_hold", nil];
 _fought set ["holders", [[time - 100, 12]]];
 _n = [_c] call AIC_fnc_helpCycle;
 private _free = [_c] call AIC_fnc_availableGroups;
