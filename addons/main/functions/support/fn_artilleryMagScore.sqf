@@ -61,9 +61,21 @@ switch (_kind) do {
     default {
         private _excluded = ["smoke", "flare", "illum", "mine", "laser", "guided", "_lg", "atmine", "apers", "demining"]
             findIf { (_lower find _x) >= 0 } >= 0;
+        // how far it kills, also by what it lets go in the air (two steps down, as in AIC_fnc_magKind)
+        private _fnc_reach = {
+            params ["_ammo", "_step"];
+            private _cfg = configFile >> "CfgAmmo" >> _ammo;
+            private _far = getNumber (_cfg >> "indirectHitRange");
+            if (_step < 2) then {
+                private _sub = _cfg >> "submunitionAmmo";
+                private _next = if (isText _sub) then { [getText _sub] } else { getArray _sub };
+                { if (_x isEqualType "" && { _x isNotEqualTo "" }) then { _far = _far max ([_x, _step + 1] call _fnc_reach); }; } forEach _next;
+            };
+            _far
+        };
         private _ammoCfg = configFile >> "CfgAmmo" >> getText (configFile >> "CfgMagazines" >> _mag >> "ammo");
         if (!_excluded && { !("lg" in _tokens) } && { _does isEqualTo "LETHAL" }
-            && { getNumber (_ammoCfg >> "indirectHitRange") < 200 }) then {
+            && { ([configName _ammoCfg, 0] call _fnc_reach) < 200 }) then {
             _score = 1;
             if ("he" in _tokens || { (_lower find "_he") >= 0 } || { (_lower find "he_") >= 0 }) then { _score = _score + 100; };
             if ("shells" in _tokens || { "rockets" in _tokens }) then { _score = _score + 50; };
