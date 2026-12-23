@@ -122,7 +122,7 @@ private _ai = (units _sq) - [_new];
 private _in = (hashValue _sq) in _gd;
 (_c get "settings") set ["excludePlayerGroups", true];
 [_c] call AIC_fnc_registerGroups;
-[_id, _in && { !((hashValue _sq) in _gd) }, format ["""excludePlayerGroups"" off: it is commanded, on again: released (%1)", _in]] call AIC_T_check;
+[_id, _in && { !((hashValue _sq) in _gd) }, format ["""excludePlayerGroups"" off: it is commanded, on again: released (%1, a player leads it %2)", _in, isPlayer (leader _sq)]] call AIC_T_check;
 
 // ---------------------------------------------------------------- F11: a truck crew and its passengers with him among them
 private _was = count units _sq;
