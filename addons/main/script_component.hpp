@@ -306,6 +306,21 @@
 #define AIC_FOLLOW_MEN 3
 #define AIC_ARMOUR_CLEAR 180
 #define AIC_ARMOUR_WAIT 900
+// pursuit (AIC_fnc_pursuitCycle, AIC_fnc_pursueWatch): in the WINDOW s after a capture GROUPS vehicle
+// groups at most, NEAR m around the place, each of STRENGTH or more and ODDS times as strong
+// together as the enemy seen leaving in the last FRESH s (infantry counts as LEAST at least), not nearer than KEEP m to a place of his;
+// DIST m from the place at most, TIME s, a new target every PERIOD s
+#define AIC_PURSUE_WINDOW 240
+#define AIC_PURSUE_GROUPS 3
+#define AIC_PURSUE_NEAR 700
+#define AIC_PURSUE_STRENGTH 0.6
+#define AIC_PURSUE_ODDS 1.3
+#define AIC_PURSUE_LEAST 4
+#define AIC_PURSUE_FRESH 90
+#define AIC_PURSUE_KEEP 600
+#define AIC_PURSUE_DIST 1500
+#define AIC_PURSUE_TIME 420
+#define AIC_PURSUE_PERIOD 8
 // lookouts (AIC_fnc_lookoutCycle, AIC_fnc_lookoutWatch): MEN men on high ground OUT m outside a
 // place with the enemy within RANGE m, MAX teams, relieved after TIME s, the next AGAIN s later;
 // they watch SEES m and go home when one is CLOSE m near

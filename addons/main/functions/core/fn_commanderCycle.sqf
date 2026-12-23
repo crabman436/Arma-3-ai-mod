@@ -97,6 +97,8 @@ if (_prof) then {
 
 // one operation at a time: main attack, supporting attacks, reserve
 [_cmd] call AIC_fnc_operationCycle; if (_prof) then { ["operationCycle"] call _fnc_prof; };
+// a place just taken: vehicles go after the enemy who leaves it (before the planner uses them)
+[_cmd] call AIC_fnc_pursuitCycle; if (_prof) then { ["pursuitCycle"] call _fnc_prof; };
 
 // the fight for a town, block by block: before the planner, which leaves its counter-attacks alone
 [_cmd] call AIC_fnc_townDefence; if (_prof) then { ["townDefence"] call _fnc_prof; };

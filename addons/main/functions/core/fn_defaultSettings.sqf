@@ -74,6 +74,8 @@ createHashMapFromArray [
     // a place just taken is searched, its defence faces the way the enemy went and
     // worn-out squads are relieved by fresh ones (AIC_fnc_secureCycle)
     ["secureCaptured", true],
+    // vehicles go after an enemy who leaves a place just taken, for a while (AIC_fnc_pursuitCycle)
+    ["pursuit", true],
     // where it is quiet, half of a garrison squad is off duty and a pair walks the
     // streets, for places with a player within this many metres (0: all) (AIC_fnc_garrisonLife)
     ["garrisonLife", true],

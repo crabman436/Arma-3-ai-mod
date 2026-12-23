@@ -74,6 +74,8 @@ class CfgFunctions
             file = "\z\aic\addons\main\functions\strategy";
             class determineStance {};
             class operationCycle {};
+            class pursuitCycle {};
+            class fleeingEnemies {};
             class ambushCycle {};
             class lookoutCycle {};
             class feintCycle {};
@@ -128,6 +130,7 @@ class CfgFunctions
             class sentryWatch {};
             class raiseAlarm {};
             class lookoutWatch {};
+            class pursueWatch {};
             class alarmPos {};
             class orderAssault {};
             class bestPlace {};
