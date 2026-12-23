@@ -86,7 +86,8 @@ _c set ["assaults", createHashMap];
 
 // a town held in strength: at aggression 1 even strength is enough, at 0.5 it is not
 { private _r = _gd get hashValue _x; _r set ["task", "DEFEND"]; _r set ["objective", _base get "id"]; _r set ["taskPos", _basePos]; _r set ["taskTime", time - 1000]; } forEach _squads;
-private _est = _all * 0.7;
+// (a third of the army and the three squads for the empty places are not there)
+private _est = _all * 0.5;
 _plan = ["OFFENSIVE", _est] call _fnc_plan;
 private _n1 = { (_x get "task") == "ATTACK" && { (_x get "objective") == _tid } } count _plan;
 (_c get "settings") set ["aggression", 0.5];
