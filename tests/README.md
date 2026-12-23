@@ -79,7 +79,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_regression.VR
 
-129 tests, 251 min.
+130 tests, 254 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -164,7 +164,7 @@ change needs: `python tests/choose-tests.py`.
 | t_hc_march | 0.1 | F16 (runner HC=N): a group handed to a headless client in the middle of a long move is back on the march there; a new order in between is respected |
 | t_hc_fire | ? | steadyMarch with a squad on a headless client (runner HC=1): the client's event handlers are the only ones that hear the shots, its squad the only one that knows the enemy 1. fire from 350 m: the squad marches on 2. a shot ... |
 | t_hc_steps | 7.9 | steps 11 to 27 with a headless client (runner HC=1): 0 |
-| t_hc_third | ? | squads that change to a headless client while something else happens to them (runner HC=1): the halves of a squad are put together before or after it, never in between; the way round a held place is found when the squad is there; a squad with a truck behind it stays, and one on the client gets into its truck whole |
+| t_hc_third | ? | squads that change to a headless client while something else happens to them (runner HC=1): 1. a squad with a truck behind it (setting "walkFirst") and a car whose way round the enemy is still looked for stay on the server ... |
 | t_player | 0.0 | real players (runner HC=N): the headless client takes over a soldier (selectPlayer), the server then sees a player in him |
 | t_path | 0.6 | garrison pathfinding (AIC_fnc_garrisonPath): men at their spot hold it without pathfinding, the leader keeps his; an engagement gives it back to all of them, calm holds them again, a real enemy in sight gives it back through ... |
 | t_cache | 0.1 | unit caching (AIC_fnc_cacheCycle / cacheGroup / uncacheGroup): a parked squad far from everybody is stored (the leader stays, damage off), keeps its power, comes back whole where it stood when an enemy comes near, and an ... |
