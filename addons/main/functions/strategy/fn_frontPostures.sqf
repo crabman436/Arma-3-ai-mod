@@ -279,7 +279,9 @@ private _pulled = 0;
         private _fights = ((_rec getOrDefault ["townJob", []]) param [1, ""]) isEqualTo _id;
         private _there = _fights || {(_rec getOrDefault ["home", ""]) isEqualTo _id} || {_on isEqualTo _id};
         if (!_there || {!_fights && {!(_task in ["DEFEND", "PATROL", "IDLE", "REINFORCE"])}} || {(_rec getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"}
-            || {_g getVariable ["AIC_hold", false]}) then {continue};
+            || {_g getVariable ["AIC_hold", false]}
+            // (one that holds out in the houses of a town goes when its way out is free)
+            || {"holdOut" in _rec && {(([_obj] call AIC_fnc_garrisonLayout) getOrDefault ["blocks", []]) isNotEqualTo []}}) then {continue};
         _rec deleteAt "townJob";
         if (_g isEqualTo _guard) then {
             // stays where it stands, nobody gives it another job

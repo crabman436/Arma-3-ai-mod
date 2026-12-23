@@ -15,8 +15,8 @@
  *     2. Fall back. A squad that was hit in the last minute and faces
  *        AIC_FALLBACK_RATIO times the strength of the defenders around it
  *        (or is down to AIC_FALLBACK_STRENGTH and still outmatched) gives
- *        its block up and takes one behind it: away from the enemy, not
- *        farther out, free of enemies. One man covers it with smoke. The
+ *        its block up and takes one behind it (AIC_fnc_takeNextBlock): away
+ *        from the enemy, not farther out, free of enemies. One man covers it with smoke. The
  *        core of the place (0.3 x the built-up radius) is held. A block
  *        nobody else holds is lost (commander key "lostBlocks": block ->
  *        [time, post, objective]): AIC_fnc_garrisonBlock hands it to
@@ -185,46 +185,18 @@ private _reached = createHashMap;
     {
         _x params ["_g", "_rec", "_lp", "", "_type"];
         if (_type isNotEqualTo "INF" || {(_now - (_rec getOrDefault ["lastHit", -1e6])) > 60}
-            || {(_now - (_rec getOrDefault ["fallbackTime", -1e6])) < AIC_FALLBACK_PAUSE}) then {continue};
+            || {(_now - (_rec getOrDefault ["fallbackTime", -1e6])) < AIC_FALLBACK_PAUSE}
+            // (one that broke decides for itself: AIC_fnc_holdOut)
+            || {"holdOut" in _rec}) then {continue};
         private _bid = _rec getOrDefault ["defendBlock", ""];
         private _i = _blocks findIf {(_x select 0) isEqualTo _bid};
         if (_i < 0) then {continue};
-        (_blocks select _i) params ["", "_post", "_dist"];
-        if (_dist < 0.3 * _builtR) then {continue};
+        if (((_blocks select _i) select 2) < 0.3 * _builtR) then {continue};
         private _e = [_lp, 200] call _fnc_enemyAt;
         private _o = ([_lp, 130] call _fnc_ownAt) max 0.1;
         if !(_e >= AIC_FALLBACK_RATIO * _o || {_e > _o && {(_rec getOrDefault ["strength", 1]) <= AIC_FALLBACK_STRENGTH}}) then {continue};
-        // the enemy nearest to it: the new block lies behind it
-        private _near = [];
-        private _nearD = 1e9;
-        {private _d = (_x select 0) distance2D _lp; if (_d < _nearD) then {_nearD = _d; _near = _x select 0}} forEach _enemies;
-        private _to = "";
-        private _toDir = 0;
-        private _bestCost = 1e9;
-        {
-            _x params ["_b", "_p", "_d", "_dir"];
-            private _way = _lp distance2D _p;
-            if (_b isEqualTo _bid || {_b in _lost} || {_way > AIC_FALLBACK_MAX} || {_d > _dist + 30}
-                || {(_near distance2D _p) < _nearD + 60} || {([_p, 120] call _fnc_enemyAt) > 0}) then {continue};
-            private _cost = _way + 150 * count (_claims getOrDefault [_b, []]);
-            if (_cost < _bestCost) then {_bestCost = _cost; _to = _b; _toDir = _dir};
-        } forEach _blocks;
+        private _to = [_cmd, _g, _rec, _obj, _enemies] call AIC_fnc_takeNextBlock;
         if (_to isEqualTo "") then {continue};
-        private _others = {
-            private _r = _x select 1;
-            (_x select 0) isNotEqualTo _g && {(_r getOrDefault ["defendBlock", ""]) isEqualTo _bid} && {((_x select 2) distance2D _post) < 130}
-        } count _all;
-        if (_others == 0) then {_lost set [_bid, [_now, _post, _objId]]};
-        _rec set ["fallbackTime", _now];
-        // the man nearest to the enemy covers it with smoke
-        private _men = ((units _g) select {alive _x && {!isPlayer _x} && {isNull objectParent _x} && {"SmokeShell" in (magazines _x)}}) apply {[_x distance2D _near, _x]};
-        if (_men isNotEqualTo []) then {
-            private _d = selectMin (_men apply {_x select 0});
-            private _u = (_men select (_men findIf {(_x select 0) == _d})) select 1;
-            [_u, "forceWeaponFire", ["SmokeShellMuzzle", "SmokeShellMuzzle"]] call AIC_fnc_do;
-        };
-        [_g, _rec, _objId, _to] call _fnc_defend;
-        [_g, "setBehaviourStrong", "AWARE"] call AIC_fnc_do;
         _orders = _orders + 1;
         ["%1: group %2 (%3 pct) falls back from block %4 of '%5' to %6, %7 against %8", [
             _side, groupId _g, round (100 * (_rec getOrDefault ["strength", 1])), _bid, _objId, _to, _o toFixed 1, _e toFixed 1

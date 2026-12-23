@@ -95,7 +95,9 @@ private _result = [];
                 // nor is one that has hardly a round left (AIC_fnc_squadAmmoCycle)
                 || {(_record getOrDefault ["ammo", 1]) < AIC_AMMO_OUT}
                 // nor help that gathers outside a place that is fought over (AIC_fnc_helpCycle)
-                || {(_record getOrDefault ["helpFor", ""]) isNotEqualTo ""};
+                || {(_record getOrDefault ["helpFor", ""]) isNotEqualTo ""}
+                // nor one that holds out in its houses (AIC_fnc_holdOut)
+                || {"holdOut" in _record};
             // just took a place (or is taking it this very cycle): it holds it first.
             // One still far out by then need not walk in before it gets another job
             private _consolidating = (_record getOrDefault ["consolidateUntil", -1]) > time

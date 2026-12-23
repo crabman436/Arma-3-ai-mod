@@ -57,7 +57,9 @@
             contact" / "scouts lost or driven off" ("recons": id -> reconTime)
           - groups that broke (record "brokenUntil" later than now, not
             broken in the baseline, AIC_fnc_updateGroups), by type: "An
-            infantry element broke contact and fell back to rally"
+            infantry element broke contact and fell back to rally", or, for
+            one that stays in its houses (AIC_fnc_holdOut), "A squad holds
+            out in the houses of X"
             ("groupState" is hashValue -> [task, home, broken])
           - delayed attack orders that went out: AIC_fnc_drainOrders notes
             the objective in the commander key "ordersOut" (HashMap id ->
@@ -465,6 +467,7 @@ if !(_lastGroupState isEqualType createHashMap) then { _lastGroupState = createH
 private _rides = createHashMap;   // "dest|mode" -> [dest, mode, count]
 private _moves = createHashMap;   // "from|to"   -> [from, to, count]
 private _breaks = createHashMap;  // group type  -> count
+private _holds = createHashMap;   // objective id -> squads that hold out in its houses
 {
     private _hv = _x;
     _y params ["_task", "_home", "_broken"];
@@ -475,8 +478,13 @@ private _breaks = createHashMap;  // group type  -> count
 
     // a group that broke (realism B, AIC_fnc_updateGroups "brokenUntil")
     if (_knownGroup && { _broken } && { !(_prevBroken isEqualTo true) }) then {
-        private _gType = _rec getOrDefault ["type", ""];
-        _breaks set [_gType, (_breaks getOrDefault [_gType, 0]) + 1];
+        if ("holdOut" in _rec) then {
+            private _where = _rec getOrDefault ["objective", ""];
+            _holds set [_where, (_holds getOrDefault [_where, 0]) + 1];
+        } else {
+            private _gType = _rec getOrDefault ["type", ""];
+            _breaks set [_gType, (_breaks getOrDefault [_gType, 0]) + 1];
+        };
     };
 
     if (_task == "TRANSPORTED" && { _prevTask != "TRANSPORTED" }) then {
@@ -535,6 +543,10 @@ private _typeNames = createHashMapFromArray [["INF", "infantry"], ["MOTOR", "mot
     private _what = _typeNames getOrDefault [_x, "mixed"];
     _parts pushBack ([format ["%1 %2 element broke contact and fell back to rally", ["A", "An"] select ((_what select [0, 1]) in ["a", "e", "i", "o", "u"]), _what], format ["%1 %2 elements broke contact and fell back to rally", _y, _what]] select (_y > 1));
 } forEach _breaks;
+{
+    private _place = _objNames getOrDefault [_x, _x];
+    _parts pushBack ([format ["A squad holds out in the houses of %1", _place], format ["%1 squads hold out in the houses of %2", _y, _place]] select (_y > 1));
+} forEach _holds;
 
 // advice that changed a decision, each announced once
 if (_hold != "" && {

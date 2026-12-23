@@ -113,6 +113,25 @@
 #define AIC_FALLBACK_STRENGTH 0.5
 #define AIC_FALLBACK_PAUSE 120
 #define AIC_FALLBACK_MAX 400
+// men in the houses of their own place (AIC_fnc_inHouses, AIC_fnc_holdOut): share of
+// the squad that is at its posts, m from the post, s it still counts on the way
+// from one block to the next; what it adds to the morale (losses count half there)
+#define AIC_HOLDOUT_POSTS 0.5
+#define AIC_HOLDOUT_AT_POST 5
+#define AIC_HOLDOUT_MOVE 120
+#define AIC_HOLDOUT_MORALE 0.1
+// a squad that broke there stays while an enemy is within RANGE m; it leaves with no
+// enemy within CLEAR m of it, WAY m of its way out and no aircraft within AIR m
+// (half of these in the dark, aircraft do not count then); in a lost place it ends
+// after QUIET s without a shot. s it counts as broken after each look
+#define AIC_HOLDOUT_RANGE 500
+#define AIC_HOLDOUT_CLEAR 200
+#define AIC_HOLDOUT_WAY 300
+#define AIC_HOLDOUT_AIR 2500
+#ifndef AIC_HOLDOUT_QUIET
+#define AIC_HOLDOUT_QUIET 600
+#endif
+#define AIC_HOLDOUT_BROKEN 90
 // a lost block is attacked DELAY s later with ODDS times the strength of the
 // enemies in it, by at most MAX groups, for at most TIME s; nobody else is
 // sent to hold it for LOST_TIME s
