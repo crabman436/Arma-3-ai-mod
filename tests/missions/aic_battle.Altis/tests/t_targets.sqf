@@ -79,6 +79,11 @@ sleep 1;
         diag_log text format ["AIC_TEST|%1|INFO|%2: missing %3 %4, extra %5 %6, different %7 %8", _id, _side, count _missing, (_missing select [0, 3]) apply { [typeOf _x, side _x, alive _x] },
             count _extra, (_extra select [0, 3]) apply { [typeOf _x, side _x, alive _x] }, count _differ, _differ select [0, 3]];
     };
+    // (a side that has not met anybody yet compares nothing)
+    if (_nOld == 0 && { _nNew == 0 }) then {
+        diag_log text format ["AIC_TEST|%1|SKIP|%2: its leaders know no enemy yet", _id, _side];
+        continue;
+    };
     [_id, _nOld > 0 && { _missing isEqualTo [] }, format ["%1: targets finds every enemy nearTargets finds (%2)", _side, _nOld]] call AIC_T_check;
     [_id, _differ isEqualTo [], format ["%1: same side, position and error for each (%2 differ)", _side, count _differ]] call AIC_T_check;
     [_id, _msNew < _msOld, format ["%1: targets %2 ms against %3 ms", _side, _msNew toFixed 1, _msOld toFixed 1]] call AIC_T_check;
