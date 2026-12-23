@@ -26,8 +26,12 @@
             or, with none, the trip is called off. Once it sits still on the
             ground (abs speed < 2) within AIC_AIRFIELD_TURNAROUND_RANGE of
             the airfield (record "taskPos") the turnaround starts (a plane
-            down anywhere else is not serviced); AIC_TURNAROUND_TIME seconds
-            later it is rearmed (AIC_fnc_rearmVehicle), refuelled and repaired,
+            down anywhere else is not serviced). While a supply truck can come
+            (AIC_fnc_supplyTruckNear) it waits for the trucks
+            (AIC_fnc_supplyCycle), up to AIC_TURNAROUND_TRUCK seconds, and is
+            ready as soon as it needs nothing more; without one it is rearmed
+            (AIC_fnc_rearmVehicle), refuelled and repaired after
+            AIC_TURNAROUND_TIME seconds. Then
             "pickupLz"/"airfield" are cleared and the task becomes IDLE, so
             AIC_fnc_supportCycle can send it up again. Not down after
             AIC_REARM_TIMEOUT seconds -> given up ("rearmGaveUp" set to now,
@@ -198,10 +202,11 @@ private _fnc_releasePlane = {
                 ["%1: %2 (%3) is down at airfield %4, turnaround under way", [_side, groupId _grp, typeOf _plane, _field]] call AIC_fnc_log;
                 continue;
             };
-            if ((time - _since) < AIC_TURNAROUND_TIME) then { continue };
-            [_plane] call AIC_fnc_rearmVehicle;
-            [_plane, "setFuel", 1] call AIC_fnc_do;
-            _plane setDamage 0;
+            private _left = [_plane, true] call AIC_fnc_vehicleNeeds;
+            private _byTruck = [_cmd, getPosATL _plane, _left] call AIC_fnc_supplyTruckNear;
+            if (_byTruck && { (time - _since) < AIC_TURNAROUND_TRUCK }) then { continue };
+            if (_left isNotEqualTo [] && { (time - _since) < AIC_TURNAROUND_TIME }) then { continue };
+            [_plane, _left] call AIC_fnc_serviceVehicle;
             // back to the combat posture the landing took away; a VTOL's
             // landing pad (transport record "pickupLz") is not needed now
             [_rec] call AIC_fnc_deleteHelipads;
@@ -210,7 +215,9 @@ private _fnc_releasePlane = {
             [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
             [_rec] call AIC_fnc_setIdle;
             _changes = _changes + 1;
-            ["%1: %2 (%3) rearmed, refuelled and repaired at airfield %4", [_side, groupId _grp, typeOf _plane, _field]] call AIC_fnc_log;
+            ["%1: %2 (%3) rearmed, refuelled and repaired at airfield %4 after %5 s%6", [
+                _side, groupId _grp, typeOf _plane, _field, round (time - _since), ["", " by the trucks"] select (_left isEqualTo [])
+            ]] call AIC_fnc_log;
         } else {
             _rec set ["turnaround", -1];
             if ((time - (_rec getOrDefault ["taskTime", time])) > AIC_REARM_TIMEOUT) then {

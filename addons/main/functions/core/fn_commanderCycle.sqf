@@ -12,6 +12,7 @@
         they reach the groups after "orderDelay", drained right after via
         AIC_fnc_drainOrders), garrison distribution, transports, broken-group
         recovery (AIC_fnc_recoverCycle), airlifts (AIC_fnc_airliftCycle),
+        vehicles driving to supply points (AIC_fnc_resupplyCycle),
         supply trucks, fortifications (AIC_fnc_fortifyCycle), monitor
         orders, assaults, squad merges, garbage cleanup, dynamic simulation
         (park / wake), unit caching, support, plane rearming
@@ -133,6 +134,7 @@ _infPlan append _otherPlan;
 [_cmd] call AIC_fnc_transportCycle; if (_prof) then { ["transportCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_recoverCycle; if (_prof) then { ["recoverCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_airliftCycle; if (_prof) then { ["airliftCycle"] call _fnc_prof; };
+[_cmd] call AIC_fnc_resupplyCycle; if (_prof) then { ["resupplyCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_supplyCycle; if (_prof) then { ["supplyCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_fortifyCycle; if (_prof) then { ["fortifyCycle"] call _fnc_prof; };
 

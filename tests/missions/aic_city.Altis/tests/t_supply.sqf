@@ -1,0 +1,120 @@
+// supply points (AIC_fnc_supplyPoints, AIC_fnc_resupplyCycle, AIC_fnc_supplyCycle) at the
+// main air base: the trucks go to spots of their own, vehicles that run low drive to
+// them and back, aircraft and a vehicle without fuel get the trucks sent
+#include "\z\aic\addons\main\script_component.hpp"
+private _id = "SUPPLY";
+private _c = [west, []] call AIC_T_cmd;
+private _gd = _c get "groupData";
+private _af = +(((call AIC_fnc_airfields) select 0) select 1);
+_af = [_af select 0, _af select 1, 0];
+private _base = [_c, _af, "Air base", 500, 5, "BASE", true, 0] call AIC_fnc_addObjective;
+_base set ["owner", west];
+private _baseId = _base get "id";
+private _places = [_base] call AIC_fnc_parkPlaces;
+private _spots = _places select { (_x select 4) isEqualTo "SUPPLY" };
+private _roles = _spots apply { _x select 2 };
+[_id, count _spots == 3 && { count (_roles arrayIntersect ["ammo", "fuel", "repair"]) == 3 }, format ["the base has spots for %1", _roles]] call AIC_T_check;
+if (count _spots < 3) exitWith {};
+private _ammo = (_spots select (_roles find "ammo")) select 0;
+private _gap = selectMin (((_places select { (_x select 2) isNotEqualTo "ammo" }) apply { (_x select 0) distance2D _ammo }));
+[_id, _gap >= 60, format ["nothing is parked nearer to the ammunition than %1 m", round _gap]] call AIC_T_check;
+[_id, (_spots findIf { private _d = (_x select 0) distance2D (_x select 5); _d < 5 || { _d > 40 } }) < 0, format ["the stops are %1 m from the trucks", _spots apply { round ((_x select 0) distance2D (_x select 5)) }]] call AIC_T_check;
+
+private _start = (selectBestPlaces [_af, 450, "meadow - houses - 10*sea", 40, 14]) apply { _x select 0 };
+private _n = 0;
+private _fnc_veh = {
+    params ["_cls"];
+    private _p = (_start select (_n % count _start)) findEmptyPosition [0, 45, _cls];
+    if (_p isEqualTo []) then { _p = (_start select 0) getPos [20 * _n, 40 * _n] };
+    _n = _n + 1;
+    ([_cls, _p] call AIC_T_veh) params ["_v", "_g"];
+    _v setVehiclePosition [_p, [], 0, "NONE"];
+    [_v, _g]
+};
+private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };
+private _fnc_cycle = {
+    [_c] call AIC_fnc_updateGroups;
+    [_c] call AIC_fnc_resupplyCycle;
+    [_c] call AIC_fnc_supplyCycle;
+    [_c] call AIC_fnc_monitorOrders;
+};
+private _fnc_full = { params ["_v"]; ([_v, false] call AIC_fnc_vehicleNeeds) isEqualTo [] && { fuel _v > 0.8 } && { damage _v < 0.05 } };
+
+// --- the trucks ----------------------------------------------------------------------
+private _trucks = ["B_Truck_01_ammo_F", "B_Truck_01_fuel_F", "B_Truck_01_Repair_F"] apply { [_x] call _fnc_veh };
+sleep 2;
+[_c] call AIC_fnc_registerGroups;
+{ ((_x select 1) call _fnc_rec) set ["home", _baseId]; } forEach _trucks;
+private _t = time;
+private _fnc_there = { { private _v = _x select 0; alive _v && { (speed _v) < 1 } && { (_spots findIf { ((_x select 0) distance2D _v) < 20 }) >= 0 } } count _trucks };
+waitUntil { sleep 5; call _fnc_cycle; (call _fnc_there) == 3 || { time - _t > 400 } };
+[_id, (call _fnc_there) == 3, format ["%1 of 3 trucks stand at their spots after %2 s", call _fnc_there, round (time - _t)]] call AIC_T_check;
+private _points = [_c] call AIC_fnc_supplyPoints;
+private _have = [];
+{ { _have pushBackUnique _x } forEach (_x select 1) } forEach _points;
+[_id, count (_have arrayIntersect ["ammo", "fuel", "repair"]) == 3, format ["%1 supply points with %2", count _points, _have]] call AIC_T_check;
+
+// --- vehicles that run low come to them --------------------------------------------------
+private _low = ["B_MRAP_01_hmg_F", "B_APC_Wheeled_01_cannon_F"] apply { [_x] call _fnc_veh };
+sleep 2;
+[_c] call AIC_fnc_registerGroups;
+{
+    _x params ["_v", "_g"];
+    (_g call _fnc_rec) set ["home", _baseId];
+    [_c, _g, "DEFEND", _af, _baseId, true] call AIC_fnc_issueOrder;
+    _v setFuel 0.15;
+    _v setVehicleAmmo 0.1;
+} forEach _low;
+(_low select 0) select 0 setDamage 0.35;
+sleep 1;
+call _fnc_cycle;
+[_id, ({ (((_x select 1) call _fnc_rec) getOrDefault ["task", ""]) isEqualTo "RESUPPLY" } count _low) == 2, format ["both are sent to a supply point (%1)", _low apply { ((_x select 1) call _fnc_rec) getOrDefault ["task", ""] }]] call AIC_T_check;
+_t = time;
+private _left = 0;
+waitUntil {
+    sleep 5;
+    call _fnc_cycle;
+    _left = _left max (3 - (call _fnc_there));
+    ({ [_x select 0] call _fnc_full && { (((_x select 1) call _fnc_rec) getOrDefault ["task", ""]) isEqualTo "DEFEND" } } count _low) == 2 || { time - _t > 700 }
+};
+{
+    _x params ["_v", "_g"];
+    [_id, [_v] call _fnc_full, format ["%1 is full after %2 s (fuel %3, damage %4, still needs %5)", typeOf _v, round (time - _t), (fuel _v) toFixed 2, (damage _v) toFixed 2, [_v] call AIC_fnc_vehicleNeeds]] call AIC_T_check;
+    private _r = _g call _fnc_rec;
+    [_id, (_r getOrDefault ["task", ""]) isEqualTo "DEFEND" && { (_r getOrDefault ["objective", ""]) isEqualTo _baseId }, format ["and back on its order (%1 '%2')", _r getOrDefault ["task", ""], _r getOrDefault ["objective", ""]]] call AIC_T_check;
+} forEach _low;
+[_id, _left == 0, format ["the trucks stayed at their spots (%1 left at most)", _left]] call AIC_T_check;
+
+// --- a vehicle without fuel, a helicopter and a plane get the trucks sent --------------------
+private _heli = ["B_Heli_Attack_01_dynamicLoadout_F"] call _fnc_veh;
+private _plane = ["B_Plane_CAS_01_dynamicLoadout_F"] call _fnc_veh;
+private _dry = ["B_MRAP_01_F"] call _fnc_veh;
+{ (_x select 0) engineOn false; { _x disableAI "MOVE" } forEach (crew (_x select 0)); } forEach [_heli, _plane];
+sleep 3;
+[_c] call AIC_fnc_registerGroups;
+{ ((_x select 1) call _fnc_rec) set ["home", _baseId]; } forEach [_heli, _plane, _dry];
+{ (_x select 0) setFuel 0.3; (_x select 0) setVehicleAmmo 0.1; (_x select 0) setDamage 0.2; } forEach [_heli, _plane];
+(_dry select 0) setFuel 0;
+_t = time;
+private _atOnce = 0;
+private _doneAt = createHashMap;
+waitUntil {
+    sleep 5;
+    call _fnc_cycle;
+    _atOnce = _atOnce max ({ (((_x select 1) call _fnc_rec) getOrDefault ["supplyTarget", objNull]) isEqualTo (_heli select 0) } count _trucks);
+    { if (!(_forEachIndex in _doneAt) && { [_x select 0] call _fnc_full }) then { _doneAt set [_forEachIndex, round (time - _t)] } } forEach [_heli, _plane, _dry];
+    count _doneAt == 3 || { time - _t > 900 }
+};
+{
+    private _v = _x select 0;
+    [_id, _forEachIndex in _doneAt, format ["%1: full after %2 s (fuel %3, damage %4, still needs %5)", typeOf _v, _doneAt getOrDefault [_forEachIndex, "-"], (fuel _v) toFixed 2, (damage _v) toFixed 2, [_v] call AIC_fnc_vehicleNeeds]] call AIC_T_check;
+} forEach [_heli, _plane, _dry];
+[_id, _atOnce >= 2, format ["%1 trucks at the helicopter's service at once", _atOnce]] call AIC_T_check;
+[_id, ([_heli, _plane] findIf { !alive (_x select 0) || { damage (_x select 0) > 0.05 } }) < 0, "no truck ran into an aircraft"] call AIC_T_check;
+_t = time;
+waitUntil { sleep 5; call _fnc_cycle; (call _fnc_there) == 3 || { time - _t > 600 } };
+[_id, (call _fnc_there) == 3, format ["%1 of 3 trucks are back at their spots after %2 s", call _fnc_there, round (time - _t)]] call AIC_T_check;
+
+// --- off -------------------------------------------------------------------------------------
+(_c get "settings") set ["supplyPoints", false];
+[_id, ([_c] call AIC_fnc_supplyPoints) isEqualTo [], "setting off: no supply points"] call AIC_T_check;

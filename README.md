@@ -718,7 +718,8 @@ A plane that is out of ammunition, below 30 % fuel or damaged lands at an
 **airfield the general holds**: any of the map's airfields within 500 m of an
 owned objective or base. It is assigned to that airfield, lands, spends two
 minutes on the ground being rearmed, refuelled and repaired, and is then
-available again. Without a held airfield it stays up as it is. Helicopters use
+available again. When supply trucks can come (see "Supply trucks"), they do it
+instead: the plane is ready as soon as they are done. Without a held airfield it stays up as it is. Helicopters use
 their parks and the ammo trucks instead.
 
 ### Paradrops
@@ -810,12 +811,28 @@ at night they keep closer, stop longer and move in file.
 
 ### Supply trucks
 
-With `useSupplyTrucks` on, the general sends repair, fuel and ammo trucks to
-vehicles that need them: damage above 30 % or unable to move, fuel below 25 %,
-or most magazines empty. Trucks use their cargo, a quarter per job, and fill up
-again at their base. They stay away from vehicles with enemies known within
-400 m, go back to base when done, and never carry troops. A crew that bailed
-out of a repaired vehicle gets back in.
+A vehicle needs supply when it has more than 30 % damage or can't move, less
+than 25 % fuel, or most magazines empty. How it gets it depends on what it is:
+
+- **Ground vehicles drive to a supply point** (`supplyPoints`). At a base each
+  supply truck has a spot of its own: ammunition far out and away from
+  everything parked, fuel (at a fuel station of the map if the base has one) and
+  repairs nearer in. Vehicles that hold, patrol or wait, and have had no contact
+  for two minutes, drive there from up to 4 km, take turns, get everything the
+  truck has, go on to the next truck if they still need something, and return to
+  the order they had. Only one group at a time leaves a town or village for
+  this, and no point with enemies known within 400 m is used. Service points
+  (see above) and the map's fuel stations in places the side holds count too.
+- **The trucks come to aircraft on the ground**, to vehicles that can't move or
+  have no fuel, and to vehicles with no supply point in reach. Several trucks
+  come to an aircraft at once when they carry different things. They stop
+  beside it, and go back to their spots when done.
+
+Trucks use their cargo, a quarter per vehicle they drive to, and fill up again
+at their base. They stay away from vehicles with enemies known within 400 m and
+never carry troops. A crew that bailed out of a repaired vehicle gets back in.
+With `supplyPoints` off the trucks drive to every vehicle; with
+`useSupplyTrucks` off they go nowhere.
 
 ### Transport crews
 
@@ -878,6 +895,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `spreadParking` | true | Parked vehicles are spread over the place on small sites (by buildings, along streets, in short rows) instead of standing in one motor pool |
 | `spreadGroups` | true | Infantry groups that bunch up are spread out |
 | `useSupplyTrucks` | true | Repair, fuel and ammo trucks are sent to vehicles that need them |
+| `supplyPoints` | true | Supply trucks have fixed spots at their base; ground vehicles that run low drive to them, and to fuel stations and service points, instead of waiting for a truck |
 | `useTransport` | true | Infantry ordered far away get a vehicle ride |
 | `splitPassengers` | true | Passengers placed in the same group as a helicopter or truck crew get a squad of their own (group variable `AIC_noSplit` opts a group out) |
 | `transportMinDistance` | 1200 | Infantry orders farther than this (m) look for a transport |

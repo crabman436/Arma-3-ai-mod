@@ -162,6 +162,11 @@ class CfgFunctions
             class parkSlot {};
             class parkPlaces {};
             class parkVehicles {};
+            class vehicleNeeds {};
+            class serviceVehicle {};
+            class supplyPoints {};
+            class supplyTruckNear {};
+            class resupplyCycle {};
             class nearestBase {};
             class supplyRoles {};
             class supplyCycle {};

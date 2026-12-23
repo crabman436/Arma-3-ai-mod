@@ -604,7 +604,9 @@ private _consolidate = [];
             // home at a base the side holds: its vehicle is refuelled there
             // (the depot), so a transport fleet does not run dry over a mission
             private _hv = objectParent _leader;
-            if (_task == "RTB" && {!isNull _hv} && {alive _hv} && {!(_hv isKindOf "Plane")} && {(fuel _hv) < 1}) then {
+            // (a helicopter waits for the fuel truck, if there is one: AIC_fnc_supplyCycle)
+            if (_task == "RTB" && {!isNull _hv} && {alive _hv} && {!(_hv isKindOf "Plane")} && {(fuel _hv) < 1}
+                && {!(_hv isKindOf "Air" && {[_cmd, getPosATL _hv, ["fuel"]] call AIC_fnc_supplyTruckNear})}) then {
                 private _bId = [_cmd, getPosATL _leader] call AIC_fnc_nearestBase;
                 private _bObj = [_cmd, _bId] call AIC_fnc_getObjective;
                 if (count _bObj > 0 && {(_hv distance2D (_bObj getOrDefault ["pos", [0, 0, 0]])) < ((_bObj getOrDefault ["radius", 300]) * 1.5)}) then {

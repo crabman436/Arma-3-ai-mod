@@ -309,7 +309,17 @@
 #define AIC_SUPPLY_WORK_TIME 20
 #define AIC_SUPPLY_RADIUS 3000
 #define AIC_SUPPLY_TIMEOUT 600
-#define AIC_SUPPLY_JOBS_PER_CYCLE 2
+#define AIC_SUPPLY_JOBS_PER_CYCLE 4
+// vehicles that drive to a supply point (AIC_fnc_resupplyCycle): points within
+// RADIUS m, served within REACH m of the stop, QUEUE groups per point, a group
+// asks again after PAUSE s; a vehicle is not topped up again for TOPUP_PAUSE s
+#define AIC_RESUPPLY_RADIUS 4000
+#define AIC_RESUPPLY_REACH 45
+#define AIC_RESUPPLY_TIMEOUT 900
+#define AIC_RESUPPLY_QUEUE 2
+#define AIC_RESUPPLY_PER_CYCLE 3
+#define AIC_RESUPPLY_PAUSE 300
+#define AIC_TOPUP_PAUSE 900
 #define AIC_SUPPLY_DANGER_RADIUS 400
 
 // ---------------------------------------------------------------- close air support
@@ -328,6 +338,7 @@
 #define AIC_AIRFIELD_HOLD_RANGE 500
 #define AIC_PLANE_RTB_FUEL 0.3
 #define AIC_TURNAROUND_TIME 120
+#define AIC_TURNAROUND_TRUCK 600
 #define AIC_REARM_TIMEOUT 900
 
 // ---------------------------------------------------------------- transport
