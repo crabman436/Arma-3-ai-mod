@@ -13,7 +13,9 @@
         Thresholds match AIC_fnc_allocateForces:
           - ATTACK (not holding): committed + availEff >= requiredMin
             ("required" when the target has none)
-          - ATTACK (holding):     committed + availEff >= requiredBase * 0.75
+          - ATTACK (holding):     committed + availEff >= requiredBase * 0.75,
+            or requiredMin when that is less (an attack started at even
+            strength is not called off for having no more than that)
           - DEFEND / REINFORCE:   committed + availEff >= required * 0.6
 
     Parameters:
@@ -128,7 +130,9 @@ if (_task == "ATTACK") then {
         // which only asks for more new force)
         private _reqBase = _target getOrDefault ["requiredBase", _required];
         if !(_reqBase isEqualType 0) then { _reqBase = _required; };
-        (_committed + _availEff) >= (_reqBase * 0.75)
+        private _reqMin = _target getOrDefault ["requiredMin", _required];
+        if !(_reqMin isEqualType 0) then { _reqMin = _required; };
+        (_committed + _availEff) >= ((_reqBase * 0.75) min _reqMin)
     } else {
         private _reqMin = _target getOrDefault ["requiredMin", _required];
         if !(_reqMin isEqualType 0) then { _reqMin = _required; };

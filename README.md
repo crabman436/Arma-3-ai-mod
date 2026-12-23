@@ -462,8 +462,8 @@ Groups you placed more than 1000 m from any base or held town keep that post
 until an attack needs them; mark them with `AIC_hold` (see "Using it in Eden") to
 keep them there. An attack
 that is already being fought keeps its place in the plan and goes on while
-three quarters of what it needs can still be reached, however long it has
-lasted. When an assault starts, the artillery and aircraft take the defenders
+three quarters of what it needs can still be reached (or what an aggressive
+general would start it with, if that is less), however long it has lasted. When an assault starts, the artillery and aircraft take the defenders
 of that objective first for two minutes. If the infantry sweeps the place
 without taking it, the vehicles on overwatch go in after five minutes.
 
