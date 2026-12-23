@@ -68,6 +68,7 @@ private _most = 0;
 if (count _best == 0) exitWith { false };
 
 private _to = _best get "group";
+private _name = groupId _group; // (gone once its men have joined)
 // (parked or stored: awake, with all their men)
 { [_cmd, _x, false] call AIC_fnc_setGroupSim } forEach [_group, _to];
 private _men = (units _group) select { alive _x };
@@ -94,6 +95,6 @@ _best set ["morale", (_best getOrDefault ["morale", 1]) min (_rec getOrDefault [
 // positions again, so that the newcomers get one as well
 [_cmd, _to, "DEFEND", _spot, _best getOrDefault ["objective", ""], true] call AIC_fnc_issueOrder;
 ["recover: %1 what is left of %2 (%3 men) joins %4 (%5 men) at %6", [
-    _cmd getOrDefault ["side", sideUnknown], groupId _group, count _men, groupId _to, _most, mapGridPosition _spot
+    _cmd getOrDefault ["side", sideUnknown], _name, count _men, groupId _to, _most, mapGridPosition _spot
 ]] call AIC_fnc_log;
 true

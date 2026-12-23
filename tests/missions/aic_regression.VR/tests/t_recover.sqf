@@ -94,3 +94,16 @@ sleep 1;
 sleep 2;
 private _n2 = [_c, _g2, _base get "id"] call AIC_fnc_refillGroup;
 [_id, _n2 == 1 && { ({ alive _x } count (units _g2)) == 3 }, format ["the budget of 6 an hour leaves %1 man for the next squad (%2 alive)", _n2, { alive _x } count (units _g2)]] call AIC_T_check;
+
+// --- nobody joins: the reason is said once for each base, not every time it is asked
+private _fnc_why = { +((_c getOrDefault ["refillWhy", createHashMap]) getOrDefault [_base get "id", []]) };
+private _before = call _fnc_why;
+private _n3 = 0;
+for "_i" from 1 to 2 do { _n3 = _n3 + ([_c, _g2, _base get "id"] call AIC_fnc_refillGroup); };
+private _spent = call _fnc_why;
+_c set ["threats", [createHashMapFromArray [["pos", _basePos getPos [1200, 90]], ["power", 16], ["count", 12], ["contacts", []]]]];
+_n3 = _n3 + ([_c, _g2, _base get "id"] call AIC_fnc_refillGroup);
+private _near = call _fnc_why;
+_c set ["threats", []];
+[_id, _n3 == 0 && { _before isEqualTo [] } && { count _spent == 1 } && { count _near == 2 } && { "1500" in (_near select 1) },
+    format ["no men, and the reasons are noted once each (%1 joined; before %2, budget spent %3, enemy 1200 m off %4)", _n3, _before, _spent, _near]] call AIC_T_check;

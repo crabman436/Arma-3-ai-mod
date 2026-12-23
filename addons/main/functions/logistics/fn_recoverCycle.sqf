@@ -359,7 +359,9 @@ if (!_on) exitWith {
                 // spent) is tried again while the group stays at the base
                 _rec set ["refillDue", [_baseId, time]];
                 _changes = _changes + 1;
-                ["recover: %1 group %2 is home at '%3', %4 men replaced", [_side, groupId _grp, _baseId, _n]] call AIC_fnc_log;
+                ["recover: %1 group %2 is home at '%3', %4 men replaced (%5 of %6)", [
+                    _side, groupId _grp, _baseId, _n, [_rec] call AIC_fnc_squadSize, _rec getOrDefault ["initialSize", 0]
+                ]] call AIC_fnc_log;
             } else {
                 // a ride that ended short of home (aborted), a march given up
                 // (stuck -> IDLE) or a base that fell on the way: walk (again)

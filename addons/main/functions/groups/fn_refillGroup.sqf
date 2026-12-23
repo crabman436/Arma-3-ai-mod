@@ -13,7 +13,9 @@
  *   known contact is within AIC_THREAT_RADIUS of it. A stored squad
  *   (AIC_fnc_cacheGroup) is brought back for it. Nothing for a group
  *   with a player, one riding, or one that is not infantry / motorised /
- *   mechanised / armoured.
+ *   mechanised / armoured. Why nobody joins is logged once for each base and
+ *   reason, and again after men have joined there (commander key "refillWhy":
+ *   base id -> reasons said). Not for a group that has all its men.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -36,22 +38,47 @@ params [
 ];
 
 if (!isServer || { count _cmd == 0 } || { isNull _group } || { _baseId isEqualTo "" }) exitWith { 0 };
-if !(([_cmd, "replaceLosses"] call AIC_fnc_getSetting) isEqualTo true) exitWith { 0 };
+
+// nobody joins: say why, once for each base and reason
+private _fnc_none = {
+    params ["_why", ["_more", "", [""]]];
+    // (a group that has all its men asks for nobody)
+    private _r = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _group, createHashMap];
+    if (([_r] call AIC_fnc_squadSize) >= round (_r getOrDefault ["initialSize", 0])) exitWith { 0 };
+    private _said = (_cmd getOrDefault ["refillWhy", createHashMap, true]) getOrDefault [_baseId, [], true];
+    if ((_said pushBackUnique _why) >= 0) then {
+        ["refill: %1 base '%2' gives group %3 no men: %4%5", [_cmd getOrDefault ["side", sideUnknown], _baseId, groupId _group, _why, _more]] call AIC_fnc_log;
+    };
+    0
+};
+
+if !(([_cmd, "replaceLosses"] call AIC_fnc_getSetting) isEqualTo true) exitWith { ["replaceLosses is off"] call _fnc_none };
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _base = [_cmd, _baseId] call AIC_fnc_getObjective;
 private _basePos = _base getOrDefault ["pos", []];
-if (count _base == 0 || { (_base getOrDefault ["owner", sideUnknown]) isNotEqualTo _side } || { !(_basePos isEqualType []) } || { count _basePos < 2 }) exitWith { 0 };
-if (([_cmd, _basePos, AIC_THREAT_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo []) exitWith { 0 };
+if (count _base == 0 || { (_base getOrDefault ["owner", sideUnknown]) isNotEqualTo _side } || { !(_basePos isEqualType []) } || { count _basePos < 2 }) exitWith { ["it is not ours"] call _fnc_none };
+private _threat = [_cmd, _basePos, AIC_THREAT_RADIUS] call AIC_fnc_nearestThreat;
+if (_threat isNotEqualTo []) exitWith {
+    // (in steps of 500 m: the log shows whether AIC_THREAT_RADIUS is wider than it need be)
+    private _dist = _threat distance2D _basePos;
+    [
+        format ["an enemy is known within %1 m of it", 500 * ((ceil (_dist / 500)) max 1)],
+        format [" (%1 m, at %2; nobody joins within %3 m of one)", round _dist, mapGridPosition _threat, AIC_THREAT_RADIUS]
+    ] call _fnc_none
+};
 
 private _rec = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _group, createHashMap];
 if (count _rec == 0) exitWith { 0 };
 // (no new men for a crew that has no vehicle: AIC_fnc_updateGroups)
-if ("crewLost" in _rec) exitWith { 0 };
-if (!((_rec getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH", "ARMOR"]) || { (_rec getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED"] }) exitWith { 0 };
+if ("crewLost" in _rec) exitWith { ["a crew without its vehicle"] call _fnc_none };
+if (!((_rec getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH", "ARMOR"]) || { (_rec getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED"] }) exitWith {
+    [format ["not for a %1 group with task %2", _rec getOrDefault ["type", ""], _rec getOrDefault ["task", ""]]] call _fnc_none
+};
 private _alive = (units _group) select { alive _x };
-if (_alive isEqualTo [] || { (_alive findIf { isPlayer _x }) >= 0 }) exitWith { 0 };
+if (_alive isEqualTo []) exitWith { 0 };
+if ((_alive findIf { isPlayer _x }) >= 0) exitWith { ["a player is in the group"] call _fnc_none };
 private _leader = leader _group;
-if (isNull _leader || { !alive _leader } || { !isNull objectParent _leader && { !([objectParent _leader] call AIC_fnc_isLanded) } }) exitWith { 0 };
+if (isNull _leader || { !alive _leader } || { !isNull objectParent _leader && { !([objectParent _leader] call AIC_fnc_isLanded) } }) exitWith { ["its leader is dead or in the air"] call _fnc_none };
 
 private _initial = _rec getOrDefault ["initialSize", count _alive];
 if !(_initial isEqualType 0) then { _initial = count _alive };
@@ -65,17 +92,11 @@ if !(_refills isEqualType createHashMap) then { _refills = createHashMap };
 _cmd set ["refills", _refills];
 private _log = (_refills getOrDefault [_baseId, []]) select { (time - _x) < 3600 };
 private _budget = (_perHour - (count _log)) max 0;
-if (_budget <= 0) exitWith {
-    ["refill: base '%1' has no replacements left this hour for group %2", [_baseId, groupId _group]] call AIC_fnc_log;
-    0
-};
+if (_budget <= 0) exitWith { ["no replacements left this hour", format [" (%1 have joined)", count _log]] call _fnc_none };
 private _n = _missing min _budget;
 // and the men it has in store (AIC_fnc_baseStock)
 _n = _n min (floor ([_cmd, _base, "men", 0] call AIC_fnc_baseStock));
-if (_n <= 0) exitWith {
-    ["refill: base '%1' has no men in store for group %2", [_baseId, groupId _group]] call AIC_fnc_log;
-    0
-};
+if (_n <= 0) exitWith { ["no men in store"] call _fnc_none };
 // (a stored squad, AIC_fnc_cacheGroup: its men come back now that somebody joins them)
 if ((_rec getOrDefault ["cache", []]) isNotEqualTo []) then {
     [_cmd, _group] call AIC_fnc_uncacheGroup;
@@ -231,6 +252,7 @@ if (_toBoard isNotEqualTo []) then {
 _refills set [_baseId, _log];
 if (_made > 0) then {
     [_cmd, _base, "men", _made] call AIC_fnc_baseStock;
+    (_cmd getOrDefault ["refillWhy", createHashMap]) deleteAt _baseId;
     ["refill: %1 men join group %2 at '%3' (%4 of %5 this hour)", [_made, groupId _group, _baseId, count _log, _perHour]] call AIC_fnc_log;
 };
 _made
