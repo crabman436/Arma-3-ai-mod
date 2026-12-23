@@ -730,6 +730,8 @@ _cRec set ["lastMoveTime", time];
 private _rideId = (AIC_ns getOrDefault ["rideCounter", 0]) + 1;
 AIC_ns set ["rideCounter", _rideId];
 _tRec set ["rideId", _rideId];
+// (each transport helicopter at a height of its own: their ways cross)
+if (_isHeli) then { [_veh, "flyInHeight", [[_veh, _groupData] call AIC_fnc_flightLevel, false]] call AIC_fnc_do; };
 // invalidate joinRide's per-frame pickup cache for all non-plane rides;
 // a helicopter's landing (fast, under fire) or rope insertion is flown by
 // its own watcher, twice a second

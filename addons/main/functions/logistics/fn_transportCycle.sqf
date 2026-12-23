@@ -287,7 +287,7 @@ private _fnc_abortRide = {
             if (_canDirectTransA) then {
                 [_tGrpA] call AIC_fnc_clearWaypoints;
                 if (!isNull _veh && { _veh isKindOf "Air" }) then {
-                    [_veh, "flyInHeight", [100, false]] call AIC_fnc_do;
+                    [_veh, "flyInHeight", [[_veh] call AIC_fnc_flightLevel, false]] call AIC_fnc_do;
                 };
             };
             _rec set ["aborting", true];
@@ -1171,7 +1171,7 @@ private _fnc_boardFallback = {
                     // cold ground short of the threat: a fast landing at the alternate LZ
                     _rec set ["insert", "HOT"];
                     _isRope = false;
-                    [_veh, "flyInHeight", [100, false]] call AIC_fnc_do;
+                    [_veh, "flyInHeight", [[_veh] call AIC_fnc_flightLevel, false]] call AIC_fnc_do;
                     if (_wpOk) then {
                         [_tGroup, _iU] setWaypointType "TR UNLOAD";
                         [_tGroup, _iU] setWaypointCompletionRadius 30;
@@ -1205,7 +1205,7 @@ private _fnc_boardFallback = {
                 _rec set ["nearDropTime", -1];
                 private _iU = _tRec getOrDefault ["wpUnload", -1];
                 if (_iU isEqualType 0 && { _iU >= 0 } && { _iU < count (waypoints _tGroup) }) then { [_tGroup, _iU] setWaypointType "TR UNLOAD"; };
-                [_veh, "flyInHeight", [100, false]] call AIC_fnc_do;
+                [_veh, "flyInHeight", [[_veh] call AIC_fnc_flightLevel, false]] call AIC_fnc_do;
                 ["%1: rope insertion of group %2 by %3 never started, it lands instead", [_side, groupId _grp, groupId _tGroup]] call AIC_fnc_log;
             };
             continue;

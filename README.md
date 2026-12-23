@@ -317,10 +317,11 @@ helicopter waits up to two minutes for its riders once the first squad is
 aboard, sets everybody down at the same LZ, and goes home once the last
 squad is out. Fast-rope rides take no riders.
 
-Two helicopters never land on the same spot: a ride's pickup and drop LZs
-keep 80 m from the LZs of the other rides under way, and a helicopter whose
-LZ another transport helicopter is just landing on or sitting on holds its
-landing until that one has gone.
+Transport helicopters under way at the same time fly at heights 25 m apart, as
+AI pilots do not avoid each other. Two helicopters never land on the same spot:
+a ride's pickup and drop LZs keep 80 m from the LZs of the other rides under
+way, and a helicopter whose LZ another transport helicopter is just landing on
+or sitting on holds its landing until that one has gone.
 
 ### Bases and garrisons
 
