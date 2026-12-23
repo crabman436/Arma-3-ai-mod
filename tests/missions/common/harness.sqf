@@ -44,6 +44,76 @@ AIC_T_realSquad = {
     _g
 };
 
+// puts a group on foot down round a place, [group, place, m between the men (4)], and sees to it that
+// they stay there: a man on his way somewhere now and then stands at his old place again a moment
+// after setPosATL. Takes a second; returns how many had to be put there twice
+AIC_T_put = {
+    params ["_g", "_at", ["_gap", 4]];
+    private _men = (units _g) select { alive _x && { isNull objectParent _x } };
+    private _spots = _men apply {
+        private _i = _men find _x;
+        private _p = if (_i == 0) then { _at } else { _at getPos [_gap * ceil (_i / 6), 60 * _i] };
+        private _free = _p findEmptyPosition [0, 25, typeOf _x];
+        if (_free isEqualTo []) then { _free = _p };
+        [_free select 0, _free select 1, 0]
+    };
+    { _x setPosATL (_spots select _forEachIndex) } forEach _men;
+    private _again = 0;
+    for "_try" from 1 to 4 do {
+        sleep 0.25;
+        { if ((_x distance2D (_spots select _forEachIndex)) > 15) then { _again = _again + 1; _x setPosATL (_spots select _forEachIndex) } } forEach _men;
+    };
+    _again
+};
+
+// spares a test the long march: [group, where it goes, m, m, s] waits until the group has gone 40 m by itself (at
+// most the seconds of the last one), then puts it down so many m short of the place, on the line it
+// comes by. Returns whether it had set out by itself: check that
+AIC_T_shortcut = {
+    params ["_g", "_to", ["_left", 150], ["_go", 40], ["_most", 90]];
+    private _from = getPosATL leader _g;
+    private _t = time;
+    waitUntil { sleep 1; isNull _g || { ((leader _g) distance2D _from) >= _go } || { time - _t > _most } };
+    private _went = !isNull _g && { ((leader _g) distance2D _from) >= _go };
+    if (!isNull _g && { ((leader _g) distance2D _to) > _left + 30 }) then { [_g, _to getPos [_left, _to getDir (leader _g)]] call AIC_T_put };
+    _went
+};
+
+// a function of the mod with one of its waits shortened, for a wait that cannot be put into the past
+// (a time before the mission start means "not yet" there): [path in the PBO, text, new text], both
+// texts as they are with the constants filled in. {} if the text is not there exactly once: then
+// the test has to wait as long as the mod does
+AIC_T_quickFnc = {
+    params ["_path", "_was", "_new"];
+    private _src = preprocessFileLineNumbers _path;
+    private _i = _src find _was;
+    if (_i < 0 || { ((_src select [_i + 1]) find _was) >= 0 }) exitWith { {} };
+    compile ((_src select [0, _i]) + _new + (_src select [_i + count _was]))
+};
+
+// m by road for a vehicle ("car", "tank") from each place to one: [places, to, kind], 1e9 for no way.
+// Takes a few seconds
+AIC_T_roadWay = {
+    params ["_froms", "_to", ["_kind", "wheeled_APC"]];
+    private _out = _froms apply { [1e9] };
+    {
+        private _a = calculatePath [_kind, "safe", _x, _to];
+        if (isNull _a) then { continue };
+        _a setVariable ["AIC_T_way", _out select _forEachIndex];
+        _a addEventHandler ["PathCalculated", {
+            params ["_agent", "_path"];
+            private _r = _agent getVariable ["AIC_T_way", [0]];
+            if (count _path < 4) exitWith {};
+            private _len = 0;
+            for "_i" from 1 to (count _path) - 1 do { _len = _len + ((_path select _i) distance2D (_path select (_i - 1))) };
+            _r set [0, _len];
+        }];
+    } forEach _froms;
+    private _t = time;
+    waitUntil { sleep 0.5; (_out findIf { (_x select 0) >= 1e9 }) < 0 || { time - _t > 15 } };
+    _out apply { _x select 0 }
+};
+
 AIC_T_veh = {
     params ["_cls", "_pos"];
     private _v = createVehicle [_cls, _pos, [], 0, "NONE"];
