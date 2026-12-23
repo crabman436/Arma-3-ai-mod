@@ -154,6 +154,7 @@ class CfgFunctions
             class setMarch {};
             class splitForAttack {};
             class townDefence {};
+            class tradeBlocks {};
             class orderRecon {};
             class rallyPoint {};
             class queueOrder {};

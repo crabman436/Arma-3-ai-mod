@@ -176,6 +176,9 @@ _infPlan append _otherPlan;
 [_cmd] call AIC_fnc_droneCycle; if (_prof) then { ["droneCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_feintCycle; if (_prof) then { ["feintCycle"] call _fnc_prof; };
 
+// squads sent into a town in this cycle: who is nearer to whose block?
+[_cmd] call AIC_fnc_tradeBlocks; if (_prof) then { ["tradeBlocks"] call _fnc_prof; };
+
 // 10. follow up on running orders
 [_cmd] call AIC_fnc_freeVehicles; if (_prof) then { ["freeVehicles"] call _fnc_prof; };
 [_cmd] call AIC_fnc_monitorOrders; if (_prof) then { ["monitorOrders"] call _fnc_prof; };
