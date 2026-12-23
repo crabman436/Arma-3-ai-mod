@@ -33,7 +33,8 @@
  *                 supporting attack goes well; one that does becomes the main
  *                 attack instead,
  *     "stalled" - nobody set out for the main attack in AIC_OP_STALE s,
- *                 not counting the time a scout is on his way there (too
+ *                 not counting the time a scout is on his way there or an
+ *                 order to attack it is still on its way to a group (too
  *                 strong for us, say): that objective is passed over for
  *                 twice as long, and a supporting attack under way becomes
  *                 the main one instead, if there is one,
@@ -240,7 +241,8 @@ if (count _op > 0) then {
         };
         // (the planner waits for the scout it sent there: that is no delay of ours)
         if (((values _groupData) findIf {_x isEqualType createHashMap && {(_x getOrDefault ["task", ""]) isEqualTo "RECON"} && {(_x getOrDefault ["objective", ""]) isEqualTo _main}
-            && {!isNull (_x getOrDefault ["group", grpNull])}}) >= 0) then {_op set ["waitFrom", time]};
+            && {!isNull (_x getOrDefault ["group", grpNull])}}) >= 0
+            || {((values ([_cmd] call AIC_fnc_queuedGroups)) findIf {(_x select 4) isEqualTo _main && {(_x select 2) in ["ATTACK", "RECON"]}}) >= 0}) then {_op set ["waitFrom", time]};
         // (or all who did are dead and no staged assault, which would fail, tells us so)
         private _sentThere = _men getOrDefault [_main, []];
         if ((_sentThere isEqualTo [] || {!(_main in _assaults) && {(_sentThere findIf {alive _x}) < 0}}) && {(time - ((_op get "start") max (_op getOrDefault ["waitFrom", -1e9]))) > AIC_OP_STALE}) exitWith {
