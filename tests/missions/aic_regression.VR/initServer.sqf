@@ -92,6 +92,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_feint_stays.sqf",
     "tests\t_surrender.sqf",
     "tests\t_prisoners_left.sqf",
+    "tests\t_tied.sqf",
     "tests\t_hc.sqf",
     "tests\t_hc_march.sqf",
     "tests\t_hc_fire.sqf",

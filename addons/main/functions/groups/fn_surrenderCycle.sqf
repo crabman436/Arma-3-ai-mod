@@ -25,6 +25,9 @@
  *              After AIC_PRISONER_WAIT s without a truck they are led away
  *              on foot: taken off the map when no player is near.
  *     ABOARD - in the truck; at a base they are gone for good.
+ *   A prisoner whom a player has tied up with ACE's cable ties (ACE's unit
+ *   variable "ace_captives_isHandcuffed") is that player's: no truck takes
+ *   him, nobody leads him away and his own side does not free him.
  *   Commander keys "surrendered" (own men who gave up) and
  *   "prisonersTaken" are counted for AIC_fnc_report.
  *
@@ -51,8 +54,9 @@ private _records = (values (_cmd getOrDefault ["groupData", createHashMap])) sel
 // ---------------------------------------------------------------------------
 // the prisoners
 // ---------------------------------------------------------------------------
-private _list = (_cmd getOrDefault ["prisoners", []]) select {((units (_x get "group")) findIf {alive _x}) >= 0};
-private _fnc_men = {(units (_this get "group")) select {alive _x}};
+private _fnc_tied = {_this getVariable ["ace_captives_isHandcuffed", false]};
+private _fnc_men = {(units (_this get "group")) select {alive _x && {!(_x call _fnc_tied)}}};
+private _list = (_cmd getOrDefault ["prisoners", []]) select {(_x call _fnc_men) isNotEqualTo []};
 private _fetching = [];
 {
     private _errand = _x getOrDefault ["errand", createHashMap];
@@ -73,6 +77,7 @@ private _fetching = [];
         private _p = _x;
         if ((_p get "state") isNotEqualTo "WAIT" || {((_p get "pos") distance2D _truck) > AIC_EVAC_REACH}) then {continue};
         private _men = _p call _fnc_men;
+        if (_men isEqualTo []) then {continue};
         // (all of them or none: they are one group)
         if (count _men > _room - _taken) then {_p set ["seats", count _men]; continue};
         {
@@ -97,6 +102,7 @@ private _waiting = [];
 {
     private _p = _x;
     private _men = _p call _fnc_men;
+    if (_men isEqualTo []) then {continue};
     private _first = _men select 0;
     private _captor = _p get "captor";
     private _atBase = _captor isEqualTo _side && {(_bases findIf {((_x get "pos") distance2D _first) < ((_x getOrDefault ["radius", 300]) max 150)}) >= 0};
@@ -155,8 +161,8 @@ private _waiting = [];
         private _g = _p get "group";
         {
             if (!isNull objectParent _x) then {(objectParent _x) deleteVehicleCrew _x} else {deleteVehicle _x};
-        } forEach (units _g);
-        [_g] call AIC_fnc_deleteGroup;
+        } forEach ((units _g) select {!(_x call _fnc_tied)});
+        [_g] call AIC_fnc_deleteGroup; // (only once it is empty)
     };
 } forEach _list;
 
@@ -173,7 +179,7 @@ private _waiting = [];
     break;
 } forEach _waiting;
 // (the other side's commander adds to the list while this runs: only what is finished is taken out, at once)
-isNil {_cmd set ["prisoners", (_cmd getOrDefault ["prisoners", []]) select {!((_x get "state") in ["GONE", "FREE"]) && {((units (_x get "group")) findIf {alive _x}) >= 0}}]; true};
+isNil {_cmd set ["prisoners", (_cmd getOrDefault ["prisoners", []]) select {!((_x get "state") in ["GONE", "FREE"]) && {(_x call _fnc_men) isNotEqualTo []}}]; true};
 if (!_on) exitWith {0};
 
 // ---------------------------------------------------------------------------
