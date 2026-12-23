@@ -373,7 +373,10 @@ if (_useArty) then {
         {
             private _grp = _x;
             // (changing position, AIC_fnc_moveGuns: it is only busy)
-            if (_grp getVariable ["AIC_gunsMoving", false]) then { _hasCapable = true; };
+            if (_grp getVariable ["AIC_gunsMoving", false]) then {
+                _hasCapable = true;
+                if (_kind isNotEqualTo "SMOKE") then { continue };
+            };
             private _guns = [_grp, false, _kind, _target] call AIC_fnc_artyGuns;
             if (_guns isNotEqualTo []) then {
                 _hasCapable = true;
@@ -617,23 +620,45 @@ if (_useArty) then {
                     };
                     false
                 };
-                // our own men on their way there: where they are when the rounds land
+                // our own men on their way there: where they are while the rounds land
                 private _closing = [];
                 {
                     private _l = [_x] call AIC_fnc_groupLeader;
                     if (!isNull _l && { !((vehicle _l) isKindOf "Air") }) then {
                         private _v = velocity (vehicle _l);
-                        if ((vectorMagnitude _v) > 1) then { _closing pushBack [getPosATL _l, _v]; };
+                        _v set [2, 0];
+                        private _speed = vectorMagnitude _v;
+                        if (_speed > 1) then {
+                            // who drives to an assembly area or a drop-off point stops there
+                            private _r = _groupData getOrDefault [hashValue _x, createHashMap];
+                            private _stop = switch (true) do {
+                                case ((_r getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED"]): { _r getOrDefault ["dropPos", []] };
+                                case ((_r getOrDefault ["staged", false]) isEqualTo true): { _r getOrDefault ["stagePos", []] };
+                                default { [] };
+                            };
+                            private _most = if (_stop isEqualType [] && { count _stop >= 2 }) then { (_l distance2D _stop) / _speed } else { 1e6 };
+                            _closing pushBack [getPosATL _l, _v, _most];
+                        };
                     };
                 } forEach _groups;
                 private _fnc_closingIn = {
                     params ["_pt", "_eta"];
                     (_closing findIf {
-                        _x params ["_at", "_v"];
+                        _x params ["_at", "_v", "_most"];
                         (_at distance2D _pt) < 1000
-                        && { ([_eta, _eta + 25] findIf { ((_at vectorAdd (_v vectorMultiply _x)) distance2D _pt) < 200 }) >= 0 }
+                        && {
+                            // the nearest he comes to it between the first and the last round
+                            private _way = _pt vectorDiff _at;
+                            _way set [2, 0];
+                            private _when = (_way vectorDotProduct _v) / (_v vectorDotProduct _v);
+                            _when = ((_when max _eta) min (_eta + 25)) min _most;
+                            ((_at vectorAdd (_v vectorMultiply _when)) distance2D _pt) < 200
+                        }
                     }) >= 0
                 };
+                // the fire before an assault waits for own men to be clear of it:
+                // the guns keep their turn for it (AIC_PREP_FIRE_TIME s)
+                private _prepHeld = false;
 
                 {
                     private _cluster = _x;
@@ -672,6 +697,7 @@ if (_useArty) then {
                     private _target = [_bestAimPos select 0, _bestAimPos select 1, 0];
                     // (the fire before an assault is worth more than a chance target)
                     private _isPrepShot = _artyPrepOk && { (_cPos distance2D _artyPrepPos) < 600 };
+                    if (_prepHeld && { !_isPrepShot }) then { continue };
                     private _rounds = ((2 + floor (_power / 4)) min 6) max ([2, AIC_PREP_FIRE_ROUNDS] select _isPrepShot);
                     private _sheaf = if (_spread > 30) then { ((_spread * 0.45) min 60) max 20 } else { 0 };
 
@@ -753,7 +779,10 @@ if (_useArty) then {
                                 };
                                 if (_staticBlocked) then { continue };
                             };
-                            if ([_fireTarget, _rawEta max 10] call _fnc_closingIn) then { continue };
+                            if ([_fireTarget, _rawEta max 10] call _fnc_closingIn) then {
+                                if (_isPrepShot) then { _prepHeld = true; };
+                                continue
+                            };
                             if ([_cmd, _battGrp, _fireTarget, _rounds, "HE", true, 0, _sheaf] call AIC_fnc_fireMission) exitWith {
                                 _artyFired = true;
                                 // (AIC_fnc_assaultCycle waits until it has landed)
@@ -1015,7 +1044,11 @@ if (_useAir && {_flyWeather}) then {
         private _planeNeedsRearm = _isPlane
             && { _rearmRetryReady }
             && { (!_hasAnyAmmo) || { _hasGroundWep && { !_hasGroundAmmo } } || { (fuel _veh) < AIC_PLANE_RTB_FUEL } || { (damage _veh) > 0.3 } }
-            && { ([_cmd, getPosATL _veh, [_cmd, call _fnc_ensureHeldAirfields, fuel _veh] call AIC_fnc_quietAirfields] call AIC_fnc_heldAirfield) isNotEqualTo [] };
+            && {
+                private _fields = call _fnc_ensureHeldAirfields;
+                if (!isTouchingGround _veh) then { _fields = [_cmd, _fields, fuel _veh] call AIC_fnc_quietAirfields; };
+                ([_cmd, getPosATL _veh, _fields] call AIC_fnc_heldAirfield) isNotEqualTo []
+            };
         if (_planeNeedsRearm && { !_hasAaAmmo || { _airEnemyContacts isEqualTo [] } || { (fuel _veh) < AIC_PLANE_RTB_FUEL } || { (damage _veh) > 0.3 } }) then { continue };
 
         if (!_hasAnyAmmo) then { continue };

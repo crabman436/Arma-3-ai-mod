@@ -61,22 +61,30 @@ _e set ["gunReports", [[_at, time - AIC_GUN_REPORT_MAX - 1]]];
 _e set ["lastAnswer", -1e6];
 [_id, !([_e] call AIC_fnc_counterBattery) && { (_e get "gunReports") isEqualTo [] }, "an old report is worth nothing"] call AIC_T_check;
 
-// --- another mission while it waits for the rest of a smoke screen ------------------------------
+// --- what it takes while it waits for the rest of a smoke screen --------------------------------
 private _t1 = time;
 waitUntil { sleep 1; time - _t1 > 240 || { !(_mortarG getVariable ["AIC_gunsMoving", false]) } };
+private _there = [300, 1000] call AIC_T_at;
 _mortar setVariable ["AIC_gunBusy", -1];
-_c set ["smokeRequests", [[[[300, 1000] call AIC_T_at], time, "", true]]];
-private _smoke = [_c, _mortarG, [300, 1000] call AIC_T_at, 1, "SMOKE"] call AIC_fnc_fireMission;
-_t1 = time;
-waitUntil { sleep 1; time - _t1 > 90 || { (_mortar getVariable ["AIC_gunBusy", -1]) < time } };
-private _waits = !isObjectHidden _mortar && { _mortarG getVariable ["AIC_gunsMoving", false] };
+_c set ["smokeRequests", [[[_there], time, "_defSmoke_test", true]]];
 _rounds = [_mortar] call AIC_fnc_gunRounds;
-private _he = [_c, _mortarG, [300, 1000] call AIC_T_at, 6] call AIC_fnc_fireMission;
+private _first = [_c, _mortarG, _there, 1] call AIC_fnc_fireMission;
+_t1 = time;
+waitUntil { sleep 1; time - _t1 > 60 || { ([_mortar] call AIC_fnc_gunRounds) < _rounds } };
+sleep 4;
+_mortar setVariable ["AIC_gunBusy", -1];
+private _waits = !isObjectHidden _mortar && { _mortarG getVariable ["AIC_gunsMoving", false] };
+private _he = ([_mortarG, true, "HE"] call AIC_fnc_artyGuns) isEqualTo [] && { !([_c, _mortarG, _there, 6] call AIC_fnc_fireMission) };
+[_id, _first && _waits && _he, format ["about to move, it waits for the rest of a smoke screen and takes no other mission (%1)", [_first, _waits, _he]]] call AIC_T_check;
+_rounds = [_mortar] call AIC_fnc_gunRounds;
+private _smoke = [_c, _mortarG, _there, AIC_SMOKE_ROUNDS, "SMOKE"] call AIC_fnc_fireMission;
+// (as AIC_fnc_supportCycle does for a squad that broke: laid in full, the assaults' cooldown as it was)
 _c set ["smokeRequests", []];
+_c set ["lastSmokeTime", -1e6];
 _t1 = time;
 waitUntil { sleep 0.5; time - _t1 > 150 || { isObjectHidden _mortar } || { !(_mortarG getVariable ["AIC_gunsMoving", false]) } };
-[_id, _smoke && _waits && _he && { _rounds - ([_mortar] call AIC_fnc_gunRounds) == 6 },
-    format ["a mission it gets meanwhile is fired to the end before it moves (%1 of 6 rounds, taken down after %2 s, setup %3)", _rounds - ([_mortar] call AIC_fnc_gunRounds), round (time - _t1), [_smoke, _waits, _he]]] call AIC_T_check;
+private _n = _rounds - ([_mortar] call AIC_fnc_gunRounds);
+[_id, _smoke && { _n == AIC_SMOKE_ROUNDS } && { isObjectHidden _mortar }, format ["it lays the screen to the end and goes then (%1 of %2 rounds, taken down after %3 s)", _n, AIC_SMOKE_ROUNDS, round (time - _t1)]] call AIC_T_check;
 
 // --- off -------------------------------------------------------------------------------------
 _t0 = time;

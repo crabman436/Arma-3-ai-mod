@@ -241,6 +241,10 @@
 // dropped when nobody set out for that long; pause after a success, a failure
 #define AIC_OP_STALE 450
 #define AIC_OP_PAUSE_WON 300
+// the same with "keepPressure", unless the operation has cost this share of
+// what it may cost: two cycles, so the garrisons settle in the place first
+#define AIC_OP_PAUSE_PRESS 60
+#define AIC_OP_PRESS_LOSS 0.75
 #define AIC_OP_PAUSE_LOST 900
 // feints (AIC_fnc_feintCycle): m between the place and the main attack, groups,
 // m from the edge of the place, m on foot / on wheels they may have to go, s for
@@ -255,11 +259,20 @@
 #define AIC_FEINT_TIME 420
 #define AIC_FEINT_LOSSES 0.25
 #define AIC_MASS_PER_CYCLE 12
+// the same in the opening plan: everybody knows his task when the battle starts
+#define AIC_MASS_OPENING 48
 // places nobody holds are walked into by one squad: power sent, and walks at
 // once (one, plus one per this much attack force, at most the maximum)
 #define AIC_WALKIN_FORCE 4
 #define AIC_WALKIN_PER 60
 #define AIC_WALKINS_MAX 8
+// a place thought empty that is held after all: the attack on it is sized for at
+// least this much power (a squad and a half) for AIC_EST_HALF_LIFE s, however
+// little of the enemy has been seen
+#define AIC_WALKIN_GARRISON 12
+// m from the edge of a place where a ride for a walk-in ends: out of reach of
+// most rifles, and within AIC_OBSERVE_RANGE, so the squad sees who holds it
+#define AIC_UNSEEN_STANDOFF 450
 // an attack brings this many times the known threat, and at least a squad's
 // worth of power (plus 2 per priority point on a hostile objective)
 #define AIC_ATTACK_RATIO 2
@@ -282,6 +295,27 @@
 #define AIC_ASSAULT_READY 0.7
 #define AIC_ASSAULT_WAIT 180
 #define AIC_ASSAULT_MAX_WAIT 480
+// strong enough to go in: this share of the strength the commander wants
+// against what is known there by now (objective "attackNeed") is in place; shot
+// at in the assembly area this share, if the rest is on its way. Too weak for
+// WEAK_WAIT s with everybody counted who is on his way: called off
+#define AIC_ASSAULT_ENOUGH 0.85
+#define AIC_ASSAULT_LEAST 0.5
+#define AIC_ASSAULT_WEAK_WAIT 600
+// so much more than the planner asks for against what is known there (objective
+// "attackFull") in place, AIC_ASSAULT_WAIT s after the first arrival: the
+// assault goes in, whoever is still on the road follows
+#define AIC_ASSAULT_SURE 1.25
+// on the way while the scouts still look (setting "marchWhileScouting"): from
+// this many m on (nearer than that the scout is not slower than the march);
+// the assault waits for the scout until this many s after its first group is
+// in place (longer than AIC_RECON_DWELL)
+#define AIC_MARCH_EARLY_MIN 1500
+#define AIC_ASSAULT_SCOUT_WAIT 300
+// an enemy this near (m) to an assembly area nobody has reached yet: another
+// one is chosen, this many times at most
+#define AIC_STAGE_CLEAR 300
+#define AIC_STAGE_MOVES 2
 // m outside a built-up objective that vehicles watch over it from
 #define AIC_ASSAULT_OVERWATCH 250
 // a town is taken block by block (AIC_fnc_sweepBlocks): a group within NEAR m
@@ -710,6 +744,9 @@
 #define AIC_GUN_WALK 120
 #define AIC_GUN_AREA 300
 #define AIC_GUN_STAY 75
+// s the battery that fired before an assault stays after its last round has
+// landed, for the smoke when the assault goes in
+#define AIC_GUN_SMOKE_WAIT 40
 #define AIC_GUN_SILENT 12
 #define AIC_GUN_LOCATE 60
 #define AIC_GUN_LOCATE_OFF 50
@@ -1058,6 +1095,10 @@
 // s the attackers of a place just taken hold it (DEFEND) before the planner
 // may send them on (AIC_fnc_monitorOrders, AIC_fnc_availableGroups)
 #define AIC_CONSOLIDATE 180
+// the same for those who are worn (setting "keepPressure": strength or morale
+// below WORN_AT); fresh troops go on meanwhile
+#define AIC_CONSOLIDATE_WORN 420
+#define AIC_CONSOLIDATE_WORN_AT 0.75
 // least men of one side on a place for it to change hands (2:1 as well)
 #define AIC_CAPTURE_MIN 3
 

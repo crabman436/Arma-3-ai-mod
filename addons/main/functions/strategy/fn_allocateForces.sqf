@@ -127,7 +127,8 @@
  *      "operation", none while it pauses ("operationPause"); walk-ins and a
  *      lost base are exempt.
  *      7b. Garrisons on, OFFENSIVE: the rest of the attack force joins the
- *      staffed attacks, AIC_MASS_PER_CYCLE new groups a cycle: up to
+ *      staffed attacks, AIC_MASS_PER_CYCLE new groups a cycle
+ *      (AIC_MASS_OPENING in the opening plan): up to
  *      AIC_ATTACK_MASS times the required power each, the main effort (the
  *      attack that requires the most) without limit. Garrisons still keep
  *      their desired power (AIC_fnc_canLeaveGarrison). With an operation the
@@ -302,6 +303,9 @@ private _logisticsTasks = ["TRANSPORT", "TRANSPORTED", "RTB", "RESUPPLY", "TOW",
 
 private _perPriority = ([_cmd, "garrisonPerPriority"] call AIC_fnc_getSetting) max 0;
 private _useRecon = ([_cmd, "useRecon"] call AIC_fnc_getSetting) isEqualTo true;
+// the attackers set out while the scout looks (they wait for him short of the place)
+private _marchEarly = _useRecon && {([_cmd, "marchWhileScouting"] call AIC_fnc_getSetting) isEqualTo true}
+    && {([_cmd, "stagedAssaults"] call AIC_fnc_getSetting) isEqualTo true};
 private _useMorale = ([_cmd, "useMorale"] call AIC_fnc_getSetting) isEqualTo true;
 // quick-reaction forces exist only with the garrison system (AIC_fnc_garrisonCycle)
 private _useQRF = _manageGarrisons && {([_cmd, "useQRF"] call AIC_fnc_getSetting) isEqualTo true};
@@ -961,6 +965,32 @@ private _fnc_reconScout = {
     _scout
 };
 
+// sends one: "sent", "wait" (one is on his way, or as many as allowed are out),
+// "" (nobody to send)
+private _fnc_sendScout = {
+    params ["_target"];
+    private _sid = _target get "id";
+    if (_sid in _reconBusy) exitWith {"wait"};
+    if (_reconNew >= AIC_RECON_MAX_JOBS) exitWith {"wait"};
+    if (!_hasReconPool) exitWith {""};
+    private _scout = [_target] call _fnc_reconScout;
+    if (_scout isEqualType objNull) exitWith {""};
+    [_scout get "group", "RECON", _target get "pos", _sid] call _fnc_assign;
+    ([_cmd, _sid] call AIC_fnc_getObjective) set ["reconGroup", _scout get "hv"];
+    _reconBusy set [_sid, true];
+    _reconNew = _reconNew + 1;
+    "sent"
+};
+
+// a long way for most of those who are free: they set out at once
+private _fnc_marchNow = {
+    params ["_target"];
+    if (!_marchEarly) exitWith {false};
+    private _free = call _fnc_remaining;
+    private _tPos = _target get "pos";
+    (2 * ({((_x get "pos") distance2D _tPos) > AIC_MARCH_EARLY_MIN} count _free)) > (count _free)
+};
+
 // ---------------------------------------------------------------------------
 // 3. Build targets (extracted to AIC_fnc_buildTargets)
 // ---------------------------------------------------------------------------
@@ -1268,21 +1298,11 @@ private _fnc_release = {
         // has looked at lately waits for a scout (none to spare: it goes
         // ahead). Before the Jev hold and the feasibility test: scouting is
         // how the staff gets fresh intel and learns that a feared garrison
-        // is smaller than assumed
+        // is smaller than assumed. A long way off the force marches meanwhile
+        // and waits for the report at its assembly area (AIC_fnc_assaultCycle)
         if (_isObjAttack && {!_queuedOn} && {!_walkIn} && {[_target] call _fnc_needsRecon}) then {
-            private _reconStep = call {
-                if (_tid in _reconBusy) exitWith {"wait"};
-                if (_reconNew >= AIC_RECON_MAX_JOBS) exitWith {"wait"};
-                if (!_hasReconPool) exitWith {""};
-                private _scout = [_target] call _fnc_reconScout;
-                if (_scout isEqualType objNull) exitWith {""};
-                [_scout get "group", "RECON", _target get "pos", _tid] call _fnc_assign;
-                ([_cmd, _tid] call AIC_fnc_getObjective) set ["reconGroup", _scout get "hv"];
-                _reconBusy set [_tid, true];
-                _reconNew = _reconNew + 1;
-                "sent"
-            };
-            if (_reconStep != "") then {
+            private _reconStep = [_target] call _fnc_sendScout;
+            if (_reconStep != "" && {!([_target] call _fnc_marchNow)}) then {
                 if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
                     ["%1 plan: attack on %2 waits for a recon (%3)", [_side, _target get "name", _reconStep]] call AIC_fnc_log;
                 };
@@ -1301,6 +1321,13 @@ private _fnc_release = {
             [_target, true] call _fnc_release;
             continue;
         };
+    };
+    // already marching, and nobody is out there looking (all scouts were
+    // busy, or he did not get there): another one, as long as nobody goes in
+    if (_marchEarly && {_isObjAttack} && {_holding} && {!_walkIn}
+        && {((_liveAssaults getOrDefault [_tid, createHashMap]) getOrDefault ["state", "STAGE"]) isEqualTo "STAGE"}
+        && {!(_tid in _reconBusy)} && {[_target] call _fnc_needsRecon}) then {
+        [_target] call _fnc_sendScout;
     };
 
     private _cands = (call _fnc_remaining) select {[_x, _target] call _fnc_mayLeave};
@@ -1462,6 +1489,8 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
     private _holdBack = if (_mi >= 0 && {_opTo == ""} && {count _opPlace > 0}) then {_attackForce * AIC_OP_RESERVE_SHARE} else {0};
     _force = _force - _holdBack;
     private _mainId = _main get "id";
+    // (the opening plan at once, if there is an operation: a reserve is kept then)
+    private _perCycle = [AIC_MASS_PER_CYCLE, AIC_MASS_OPENING] select ((_cmd getOrDefault ["opening", false]) isEqualTo true && {_mi >= 0 || {!_useOps}});
     private _new = 0;
     // the others first (their share is small), the main effort takes the rest
     {
@@ -1477,7 +1506,7 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
             private _info = _cands select (_x select 2);
             private _res = _info get "opReserve";
             // (the reserve comes after those already on it: go on until it had its turn)
-            if (!_res && {_stance != "OFFENSIVE" || {_out >= _force} || {_new >= AIC_MASS_PER_CYCLE} || {(_target get "committed") >= _limit}}) then {continue};
+            if (!_res && {_stance != "OFFENSIVE" || {_out >= _force} || {_new >= _perCycle} || {(_target get "committed") >= _limit}}) then {continue};
             private _raw = _info get "rawPower";
             // (only what still fits in the attack force; the reserve was kept out of it)
             if (!_res && {(_out + _raw) > (_force * 1.05)}) then {continue};
@@ -1518,7 +1547,7 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
         _order sort true;
         private _picked = 0;
         {
-            if (_held >= _holdBack || {_picked >= AIC_MASS_PER_CYCLE}) exitWith {};
+            if (_held >= _holdBack || {_picked >= _perCycle}) exitWith {};
             private _info = _rest select (_x select 1);
             private _raw = _info get "rawPower";
             if ((_held + _raw) > (_holdBack * 1.25)) then {continue};

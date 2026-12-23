@@ -123,6 +123,21 @@ private _fnc_land = {
     };
     _lift set ["landOrdered", _ok];
 };
+// where they jump who cannot be landed: squads on their way to an attack not
+// over the enemy's heads but at the assembly area, or short of the place on the
+// plane's side. [passengers, position when they have none, the plane]
+private _fnc_jumpAt = {
+    params ["_pass", "_else", "_veh"];
+    private _final = ((_pass param [0, grpNull]) call _fnc_rec) getOrDefault ["final", createHashMap];
+    private _at = _final getOrDefault ["pos", _else];
+    if ((_final getOrDefault ["task", ""]) isNotEqualTo "ATTACK") exitWith { _at };
+    private _oid = _final getOrDefault ["objective", ""];
+    private _stage = ((_cmd getOrDefault ["assaults", createHashMap]) getOrDefault [_oid, createHashMap]) getOrDefault ["stage", []];
+    if (_stage isEqualType [] && { count _stage >= 2 }) exitWith { [_stage select 0, _stage select 1, 0] };
+    private _short = _at getPos [(([_cmd, _oid] call AIC_fnc_getObjective) getOrDefault ["radius", 300]) + AIC_UNSEEN_STANDOFF, _at getDir _veh];
+    _short set [2, 0];
+    [_short, _at] select (surfaceIsWater _short)
+};
 // the jump is watched twice a second: a plane crosses the drop zone between
 // two commander cycles
 private _fnc_watchJump = {
@@ -338,6 +353,7 @@ private _fnc_watchJump = {
                     _lift set ["landOrdered", false];
                     [_pGrp] call AIC_fnc_clearWaypoints;
                     [_veh, "flyInHeight", AIC_PARA_MIN_HEIGHT + 100] call AIC_fnc_do;
+                    _dest = [_pass, _to select 1, _veh] call _fnc_jumpAt;
                     private _wp = _pGrp addWaypoint [_dest, 0];
                     _wp setWaypointType "MOVE";
                     _wp setWaypointCompletionRadius 300;
@@ -391,7 +407,7 @@ private _fnc_watchJump = {
                 };
                 // still in the air long after: the squads jump over their destination
                 if (!isTouchingGround _veh && { (time - (_lift getOrDefault ["flyStart", time])) > 3 * AIC_AIRLIFT_FLY_MAX }) then {
-                    private _dest = (((_pass param [0, grpNull]) call _fnc_rec) getOrDefault ["final", createHashMap]) getOrDefault ["pos", _to select 1];
+                    private _dest = [_pass, _to select 1, _veh] call _fnc_jumpAt;
                     [_veh, "land", "NONE"] call AIC_fnc_do;
                     private _oldPad = _lift getOrDefault ["pad", objNull];
                     if (_oldPad isEqualType objNull && { !isNull _oldPad }) then { deleteVehicle _oldPad; };

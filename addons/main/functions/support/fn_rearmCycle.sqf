@@ -43,7 +43,8 @@
             otherwise, and wrecks the plane as soon as it leaves the taxiways.
             Not a plane with waypoints of its own, or with a player aboard.
         The airfield is one without a known enemy near it, unless the plane
-        is all but out of fuel (AIC_fnc_quietAirfields). Helicopters land in
+        is all but out of fuel (AIC_fnc_quietAirfields) or on the ground
+        already: it is served where it stands. Helicopters land in
         their parks and are served by the supply trucks (AIC_fnc_supplyCycle),
         or without a truck by AIC_fnc_heliService, called here first.
 
@@ -293,7 +294,9 @@ private _fnc_releasePlane = {
     private _needs = !_hasAmmo || { (fuel _plane) < AIC_PLANE_RTB_FUEL } || { (damage _plane) > 0.3 };
     if (!_needs) then { continue };
 
-    private _af = [_cmd, getPosATL _plane, [_cmd, call _fnc_ensureHeldAirfields, fuel _plane] call AIC_fnc_quietAirfields] call AIC_fnc_heldAirfield;
+    private _fields = call _fnc_ensureHeldAirfields;
+    if (!isTouchingGround _plane) then { _fields = [_cmd, _fields, fuel _plane] call AIC_fnc_quietAirfields; };
+    private _af = [_cmd, getPosATL _plane, _fields] call AIC_fnc_heldAirfield;
     if (_af isEqualTo []) then { continue };
     _af params ["_id", "_fPos"];
 

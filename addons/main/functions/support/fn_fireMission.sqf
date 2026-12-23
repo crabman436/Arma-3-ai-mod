@@ -116,11 +116,11 @@ if (!_skipDangerClose && { [_target, true] call _fnc_isDangerClose }) exitWith {
 
 // ---------------------------------------------------------------- guns
 // (skipBusy=true: a second doArtilleryFire replaces the first)
-private _guns = ([_group, true] call AIC_fnc_artyGuns) apply { _x select 0 };
+private _guns = ([_group, true, _kind] call AIC_fnc_artyGuns) apply { _x select 0 };
 
 if (_guns isEqualTo []) exitWith {
     if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
-        ["fireMission (%1): group %2 has no usable artillery (none, or every gun still firing)", [_side, groupId _group]] call AIC_fnc_log;
+        ["fireMission (%1): group %2 has no usable artillery (none, no %3 ammo, every gun still firing or about to move)", [_side, groupId _group, _kind]] call AIC_fnc_log;
     };
     false
 };

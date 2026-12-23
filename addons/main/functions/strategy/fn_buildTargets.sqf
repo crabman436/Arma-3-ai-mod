@@ -52,7 +52,11 @@ if (count _cmd == 0) exitWith { [[], 0, createHashMap] };
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _now = time;
 private _minRatio = linearConversion [0.5, 1, [_cmd, "aggression"] call AIC_fnc_getSetting, AIC_ATTACK_RATIO, 1, true];
+// (what an assault under way needs before it goes in, whatever the stance is
+// by then; never more than AIC_fnc_checkAttackFeasibility lets it go on with)
+private _goRatio = _minRatio min (AIC_ATTACK_RATIO * 0.75 / AIC_ASSAULT_ENOUGH);
 if (_stance != "OFFENSIVE") then { _minRatio = AIC_ATTACK_RATIO; };
+private _careful = ([_cmd, "carefulWalkIns"] call AIC_fnc_getSetting) isEqualTo true;
 
 private _fnc_threatAndArmorAt = {
     params ["_p", "_r"];
@@ -151,6 +155,7 @@ if (_hqThreat > 0 && { _hqOwned }) then {
     if !(_est isEqualType 0) then { _est = 0; };
 
     if (_owner isEqualTo _side || { _contestedOwn }) then {
+        _obj deleteAt "thoughtEmpty";
         // contested: defended in every stance, whatever the clusters say
         // (not a place just given up, AIC_fnc_frontPostures)
         if ((_threat > 0 || { _contestedOwn }) && { (_obj getOrDefault ["givenUntil", -1]) <= _now }) then {
@@ -188,6 +193,18 @@ if (_hqThreat > 0 && { _hqOwned }) then {
             if (_isHostile && { (_now - _seenAt) > AIC_EST_HALF_LIFE }) then {
                 _known = _known max (_priority * _perPriority * AIC_EST_PRIOR_SHARE);
             };
+            // it was thought empty, a squad was to walk in, and an enemy holds
+            // it: the two or three men seen so far are not all. Until a scout
+            // has had a look a garrison is assumed (setting "carefulWalkIns")
+            if (_careful && { _isHostile } && { (_obj getOrDefault ["thoughtEmpty", false]) isEqualTo true }) then {
+                _obj deleteAt "thoughtEmpty";
+                _obj set ["walkInContact", _now];
+                ["%1: '%2' was thought empty and is held, no squad walks in there", [_side, _id]] call AIC_fnc_log;
+            };
+            private _metAt = _obj getOrDefault ["walkInContact", -1e6];
+            if (_careful && { _isHostile } && { (_now - _metAt) < AIC_EST_HALF_LIFE } && { _reconContacts < 0 || { _reconAt < _metAt } }) then {
+                _known = _known max AIC_WALKIN_GARRISON max (_priority * _perPriority * AIC_EST_PRIOR_SHARE);
+            };
             // a stalled assault asks for more (AIC_fnc_assaultCycle)
             private _boost = _obj getOrDefault ["attackBoost", 1];
             if !(_boost isEqualType 0) then { _boost = 1; };
@@ -205,10 +222,16 @@ if (_hqThreat > 0 && { _hqOwned }) then {
                 _priority < AIC_RECON_MIN_PRIORITY || { _reconContacts == 0 && { (_now - _seenAt) <= AIC_RECON_MAX_AGE } }
             };
             _obj set ["walkIn", _walkIn];
-            if (_walkIn) then { _floor = AIC_WALKIN_FORCE; };
+            if (_walkIn) then { _floor = AIC_WALKIN_FORCE; _obj set ["thoughtEmpty", true]; };
             // defenders in built-up terrain hold an advantage: scale known threat, not the empty floor
             private _effKnown = _known * ([1, 1.25] select _urban);
             private _reqBase = (_effKnown * AIC_ATTACK_RATIO) max _floor;
+            // what an assault needs before it goes in (AIC_fnc_assaultCycle):
+            // 0 while no enemy is known there
+            _obj set ["attackNeed", _effKnown * _goRatio];
+            // what is enough whoever is still on the road: the full attack on
+            // the garrison to be expected there, however little a scout has seen
+            _obj set ["attackFull", ((_known max (_priority * _perPriority * AIC_EST_PRIOR_SHARE)) * ([1, 1.25] select _urban) * AIC_ATTACK_RATIO) max _fullFloor];
             private _t = [
                 _id, _name, _opos, _radius, "ATTACK", _reqBase * (_boost max 1),
                 _score, "OBJ", _known, _urban, _armor

@@ -237,6 +237,15 @@ private _fnc_rideDest = {
     if (_inside) exitWith {_dest};
     private _a = [_cmd, _g, _p, _o] call AIC_fnc_assaultFor;
     private _stage = _a getOrDefault ["stage", []];
+    // a place thought empty (no assembly area): the ride ends short of it, where
+    // the squad sees who holds it before he can reach it
+    if (count _a == 0 && {(_gObj getOrDefault ["walkIn", false]) isEqualTo true} && {([_cmd, "carefulWalkIns"] call AIC_fnc_getSetting) isEqualTo true}) then {
+        private _off = (_r + AIC_UNSEEN_STANDOFF) min ((_gLeader distance2D _p) * 0.75);
+        {
+            private _q = _p getPos [_off, (_p getDir _gLeader) + _x];
+            if (!surfaceIsWater _q) exitWith {_stage = [_q select 0, _q select 1, 0]};
+        } forEach [0, 45, -45, 90, -90];
+    };
     // an assault already going in: to its line of departure, on its side,
     // not back out to the assembly area
     if ((_a getOrDefault ["state", ""]) isEqualTo "GO") then {
@@ -488,6 +497,8 @@ private _ok = switch (_task) do {
                 || {_type in ["MECH", "ARMOR"] && {((_run getOrDefault ["roles", createHashMap]) getOrDefault [_key, ""]) in ["SUPPORT", "SBF"]}}
             }) then {_run} else {createHashMap}
         };
+        // sent to walk in (AIC_fnc_monitorOrders stops it if the place is held after all)
+        _record set ["walkIn", count _assault == 0 && {(_objRec getOrDefault ["walkIn", false]) isEqualTo true}];
         if (count _assault == 0) then {
             [_group, _pos, _radius, _type, _via] call AIC_fnc_orderAttack
         } else {

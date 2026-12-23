@@ -28,6 +28,12 @@ private _free = { _mortar setVariable ["AIC_gunBusy", -1]; _mortarG setVariable 
     [_id, _ok && { !(_mortarG getVariable ["AIC_gunsMoving", false]) } && { (_e getOrDefault ["gunReports", []]) isEqualTo [] }, format ["%1: it fires and stays where it is", _x]] call AIC_T_check;
     call _free;
 } forEach ["ILLUM", "SMOKE"];
+private _eRec = (_e get "groupData") getOrDefault [hashValue _theirsG, createHashMap];
+_eRec set ["type", "INF"];
+private _alone = [_c, _mortarG, _to, 1, "HE"] call AIC_fnc_fireMission;
+[_id, _alone && { !(_mortarG getVariable ["AIC_gunsMoving", false]) } && { (_e getOrDefault ["gunReports", []]) isEqualTo [] }, "HE, but the enemy has no guns: it stays too"] call AIC_T_check;
+_eRec set ["type", "ARTY"];
+call _free;
 
 // ---------------------------------------------------------------- the answer to enemy guns
 private _reports = { [[(getPosATL _theirs) vectorAdd [20, 0, 0], time - AIC_GUN_LOCATE - 1]] };
@@ -36,6 +42,9 @@ _c set ["prepTarget", [_to, time]];
 _c set ["gunReports", call _reports];
 [_id, !([_c] call AIC_fnc_counterBattery), "no duel with their guns while an assault waits for its preparatory fire"] call AIC_T_check;
 _c deleteAt "prepTarget";
+_c set ["smokeRequests", [[[+_to], time, "T"]]];
+[_id, !([_c] call AIC_fnc_counterBattery), "nor while one waits for its smoke"] call AIC_T_check;
+_c set ["smokeRequests", []];
 private _shot = [_c] call AIC_fnc_counterBattery;
 [_id, _shot && { (_c get "lastArtyTime") == -500 }, format ["the answer does not use up the guns' turn (%1, last fire %2)", _shot, _c get "lastArtyTime"]] call AIC_T_check;
 _c set ["gunReports", call _reports];
@@ -103,6 +112,41 @@ private _n = _rounds - ([_mortar] call AIC_fnc_gunRounds);
 [_id, _n == AIC_PREP_FIRE_ROUNDS && { count _prep == 3 } && { ((_prep select 0) distance2D _objPos) < 1 }, format ["%1 rounds before an assault, on the ground after %2 s", _n, if (count _prep == 3) then { round (_prep select 2) } else { "?" }]] call AIC_T_check;
 _c deleteAt "prepTarget";
 
+// a lorry on the road to it: if it drives on, no shells, and nothing else is shelled in their place
+// (the guns keep their turn); if its drop-off point is short of the place, they fire
+(["B_Truck_01_transport_F", _objPos getPos [600, 180]] call AIC_T_veh) params ["_truck", "_truckG"];
+_truck setDir 0;
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+private _tRec = _gd getOrDefault [hashValue _truckG, createHashMap];
+_foe set ["type", "INF"];
+private _fnc_prep = {
+    params ["_task", "_drop"];
+    { _tRec set _x } forEach [["task", _task], ["dropPos", _drop]];
+    _foe set ["lastSeen", time];
+    _c set ["knownEnemies", [_foe]];
+    [_c] call AIC_fnc_clusterThreats;
+    _c set ["prepTarget", [+_objPos, time]];
+    _c deleteAt "prepFired";
+    _c set ["lastArtyTime", -1e6];
+    call _free;
+    _mRec set ["taskPos", []];
+    isNil {
+        _truck setVelocity [0, 15, 0];
+        [_c] call AIC_fnc_supportCycle;
+    };
+    [count (_c getOrDefault ["prepFired", []]) == 3, (_mRec getOrDefault ["taskPos", []]) isNotEqualTo []]
+};
+private _on = ["RTB", []] call _fnc_prep;
+[_id, _on isEqualTo [false, false], format ["a lorry of ours drives into the place: the fire before the assault waits, no other target instead (%1)", _on]] call AIC_T_check;
+_on = ["TRANSPORT", _objPos getPos [300, 180]] call _fnc_prep;
+[_id, _on isEqualTo [true, true], format ["its squad gets off 300 m short of it: they fire (%1)", _on]] call AIC_T_check;
+_c deleteAt "prepTarget";
+_c set ["knownEnemies", []];
+deleteVehicleCrew _truck;
+deleteVehicle _truck;
+
 // ---------------------------------------------------------------- smoke for two assaults at once
 private _p1 = [-1400, 700] call AIC_T_at;
 private _p2 = [900, 700] call AIC_T_at;
@@ -126,6 +170,19 @@ _c set ["lastSmokeTime", -1e6];
 _aim = [[[[+_p1], time - AIC_SMOKE_LATE - 5, "T"]]] call _fnc_smoke;
 [_id, _aim isEqualTo [] && { (_c getOrDefault ["smokeRequests", []]) isEqualTo [] }, "a screen that comes too late is not laid"] call AIC_T_check;
 _c set ["assaults", createHashMap];
+
+// ---------------------------------------------------------------- the guns stay for the smoke
+call _free;
+sleep 25;
+_c set ["assaults", createHashMapFromArray [["T", createHashMapFromArray [["id", "T"], ["pos", +_objPos], ["state", "STAGE"], ["roles", createHashMap]]]]];
+_c set ["prepFired", [+_objPos, time, 8]];
+_t = time;
+[_c, _mortarG, [_mortar], 0] spawn AIC_fnc_moveGuns;
+sleep 10;
+private _stay = !isNull (gunner _mortar);
+_c set ["assaults", createHashMap];
+waitUntil { sleep 1; isNull (gunner _mortar) || { time - _t > 60 } };
+[_id, _stay && { isNull (gunner _mortar) }, format ["the battery stays until the assault it fired for has gone in, then it moves (%1, %2 s)", _stay, round (time - _t)]] call AIC_T_check;
 
 // ---------------------------------------------------------------- a damaged gunship
 _mRec set ["type", "INF"];
@@ -153,8 +210,67 @@ _heli setPosATL ([1500, -1500] call AIC_T_at);
 sleep 1;
 _hRec set ["serviceSince", time - 1000];
 [_id, ([_c] call AIC_fnc_heliService) == 0 && { damage _heli > 0.3 }, "but only at a base"] call AIC_T_check;
+_base set ["radius", 60];
+_heli setPosATL (_basePos vectorAdd [130, 0, 0]);
+sleep 1;
+_hRec set ["serviceSince", time - 1000];
+[_id, ([_c] call AIC_fnc_heliService) == 1 && { damage _heli < 0.01 }, "also on a pad beside a small base"] call AIC_T_check;
+_base set ["radius", 200];
 
 // ---------------------------------------------------------------- airfields
 private _fields = [[0, +_to], [1, [-3000, -3000] call AIC_T_at]];
 [_id, ([_c, _fields] call AIC_fnc_quietAirfields) isEqualTo [_fields select 1], "no landing at an airfield with the enemy beside it"] call AIC_T_check;
 [_id, ([_c, [_fields select 0]] call AIC_fnc_quietAirfields) isEqualTo [] && { count ([_c, [_fields select 0], 0.05] call AIC_fnc_quietAirfields) == 1 }, "unless the tanks are empty"] call AIC_T_check;
+
+// (two airfields we hold, and a jet that has to be seen to)
+private _afs = +(AIC_ns getOrDefault ["airfields", []]);
+private _afRead = AIC_ns getOrDefault ["airfieldsRead", false];
+private _a = [-2500, -2500] call AIC_T_at;
+private _b = [2500, -2500] call AIC_T_at;
+AIC_ns set ["airfields", [[0, _a], [1, _b]]];
+AIC_ns set ["airfieldsRead", true];
+{ ([_c, _x, format ["Field%1", _forEachIndex], 300, 1, "MARKER"] call AIC_fnc_addObjective) set ["owner", west] } forEach [_a, _b];
+private _near = _a getPos [500, 0];
+private _fnc_enemies = {
+    _c set ["knownEnemies", _this apply { createHashMapFromArray [["pos", _x], ["lastSeen", time], ["type", "ARMOR"], ["power", 12], ["err", 10], ["group", grpNull], ["vel", [0, 0, 0]]] }];
+    _c set ["threatGridTime", -1];
+    [_c] call AIC_fnc_clusterThreats;
+};
+(["B_Plane_CAS_01_dynamicLoadout_F", _a] call AIC_T_veh) params ["_jet", "_jetG"];
+{ _x disableAI "MOVE" } forEach crew _jet;
+sleep 2;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+private _jRec = _gd getOrDefault [hashValue _jetG, createHashMap];
+_jet setDamage 0.4;
+[_near] call _fnc_enemies;
+_c set ["lastAirTime", -1e6];
+[_c] call AIC_fnc_supportCycle;
+private _task = _jRec getOrDefault ["task", ""];
+[_c] call AIC_fnc_rearmCycle;
+[_id, isTouchingGround _jet && { _task isNotEqualTo "SUPPORT" } && { (_jRec getOrDefault ["airfield", -1]) == 0 } && { (_jRec getOrDefault ["turnaround", -1]) >= 0 },
+    format ["a damaged jet on the ground is not sent up because the enemy is near (%1), it is repaired where it stands (airfield %2)", _task, _jRec getOrDefault ["airfield", -1]]] call AIC_T_check;
+{ deleteVehicle _x } forEach ((crew _jet) + [_jet]);
+
+private _plane = createVehicle ["B_Plane_CAS_01_dynamicLoadout_F", _a vectorAdd [800, 0, 400], [], 0, "FLY"];
+_plane setPosATL (_a vectorAdd [800, 0, 400]);
+_plane setVelocityModelSpace [0, 120, 0];
+private _planeG = createVehicleCrew _plane;
+sleep 0.5;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+private _pRec = _gd getOrDefault [hashValue _planeG, createHashMap];
+private _fnc_field = {
+    params ["_at", "_fuel"];
+    _plane setFuel _fuel;
+    _at call _fnc_enemies;
+    { _pRec deleteAt _x } forEach ["airfield", "turnaround", "rearmGaveUp"];
+    _pRec set ["task", "IDLE"];
+    [_c] call AIC_fnc_rearmCycle;
+    _pRec getOrDefault ["airfield", -1]
+};
+private _picks = [[[], 0.25] call _fnc_field, [[_near], 0.25] call _fnc_field, [[_near, _b getPos [500, 0]], 0.25] call _fnc_field, [[_near, _b getPos [500, 0]], 0.08] call _fnc_field];
+[_id, _picks isEqualTo [0, 1, -1, 0], format ["a jet in the air: the nearest airfield, with enemies there the other one, none while they are at both, the nearest when it is nearly empty (%1)", _picks]] call AIC_T_check;
+{ deleteVehicle _x } forEach ((crew _plane) + [_plane]);
+AIC_ns set ["airfields", _afs];
+AIC_ns set ["airfieldsRead", _afRead];
