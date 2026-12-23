@@ -46,10 +46,16 @@ private _support = _assaults getOrDefault [_sid, createHashMap];
     format ["setup: two assaults gather, a squad goes to the main one by helicopter (%1, %2, %3)", _fr get "task", _main getOrDefault ["state", "-"], _support getOrDefault ["state", "-"]]] call AIC_T_check;
 if ((_fr get "task") isNotEqualTo "TRANSPORTED") exitWith {};
 
+// (a leader set down past the waypoint halfway is back at it a moment later, 860 m from where he was put:
+// the last one has to be his current one)
 private _fnc_there = {
     params ["_g"];
     private _sp = (_gd get hashValue _g) getOrDefault ["stagePos", []];
     if (count _sp >= 2) then { { _x setPosATL (_sp vectorAdd [random 8, random 8, 0]) } forEach units _g; };
+    _g setCurrentWaypoint [_g, (count waypoints _g) - 1];
+};
+private _fnc_off = { // m from the leaders to their assembly areas
+    _ground apply { round ((leader _x) distance2D ((_gd get hashValue _x) getOrDefault ["stagePos", [0, 0, 0]])) }
 };
 private _t0 = time;
 private _next = 0;
@@ -78,6 +84,9 @@ waitUntil { call _fnc_step; _up = _up max ((getPosATL _heli) select 2); time - _
 // the main force is there: everybody gets his time
 { [_x] call _fnc_there } forEach _ground;
 private _t2 = time;
+sleep 1;
+private _put = call _fnc_off;
+[_id, selectMax _put < 50, format ["setup: the main force is at its assembly area (%1 m from it)", _put]] call AIC_T_check;
 private _down = -1;
 private _flew = -1;
 waitUntil {
@@ -86,6 +95,8 @@ waitUntil {
     if (_down < 0 && { _flew >= 0 } && { (call _fnc_aboard) == 0 }) then { _down = time };
     time - _t2 > 260 || { (_main get "state") isEqualTo "GO" && { _down >= 0 } }
 };
+diag_log text format ["AIC_TEST|%1|INFO|after %2 s: main attack %3 ('%4', leaders %5 m from the assembly area), supporting one %6 ('%7')", _id, round (time - _t2),
+    _main get "state", _main getOrDefault ["stagingReason", ""], call _fnc_off, _support get "state", _support getOrDefault ["stagingReason", ""]];
 private _goMain = _main getOrDefault ["goTime", -1];
 private _goSide = _support getOrDefault ["goTime", -1];
 [_id, _goMain >= 0 && { _goSide >= 0 } && { _goSide < _goMain } && { (_goMain - _goSide) <= 90 },
