@@ -1102,6 +1102,27 @@
 #ifndef AIC_PREP_FIRE_READY
 #define AIC_PREP_FIRE_READY 0.5
 #endif
+// the fire plan (setting "firePlan", AIC_fnc_supportCycle): high-explosive
+// rounds a side fires in half an "artyCooldown" (120 s: a minute) at most, all batteries together; power from
+// which a target fired at within "artyCooldown" is worth another battery, m
+// two targets are the same; m batteries spread over a place where nobody is seen
+#define AIC_FIRE_ROUNDS_MIN 40
+#define AIC_FIRE_MASS 10
+#define AIC_FIRE_SAME 150
+#define AIC_FIRE_SPREAD 80
+// (AIC_fnc_firePlan) defensive fire: rounds a gun, s an alarm counts, s until
+// the same place gets it again, m outside a place without a road the planned
+// target lies, m from a report within which a known enemy is the one reported,
+// power it counts for when targets are ranked; lifted fire: rounds a gun, s of
+// GO within which it is fired
+#define AIC_DEF_FIRE_ROUNDS 3
+#define AIC_DEF_FIRE_FRESH 90
+#define AIC_DEF_FIRE_AGAIN 180
+#define AIC_DEF_FIRE_OUT 300
+#define AIC_DEF_FIRE_NEAR 400
+#define AIC_DEF_FIRE_PRIO 12
+#define AIC_LIFT_ROUNDS 3
+#define AIC_LIFT_TIME 300
 // s per m of the way to the objective added to AIC_RECON_TIMEOUT for a
 // recon that has not reached its point (issueOrder, record "reconLimit")
 #ifndef AIC_RECON_TIME_PER_M

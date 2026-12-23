@@ -40,6 +40,10 @@ createHashMapFromArray [
     ["debugMarkers", false],
     ["reportToPlayers", true],
     ["artyCooldown", 120],
+    // every battery has its own turn, all of them fire before an assault and lift
+    // their fire when it goes in, and the ways into our places are planned targets
+    // (AIC_fnc_supportCycle, AIC_fnc_firePlan)
+    ["firePlan", true],
     ["airCooldown", 180],
     ["casSkill", 0.8],
 

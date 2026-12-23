@@ -85,7 +85,9 @@ original evidence; current status lives in the tracker.
   threat in range. The commander checks `inRangeOfArtillery` and refuses any
   mission with friendly units within 150 m (danger close), or where his own men
   on the move will be when the shells land. Missions are
-  subject to a cooldown.
+  subject to a cooldown. All batteries in range fire before an assault, lift
+  their fire when it goes in, and have planned targets on the ways into your
+  places (`firePlan`, see "The fire plan").
 - **Close air support**: armed helicopters and planes search and destroy at
   threat clusters, then return to loiter near HQ. Air tasking also has a
   cooldown.
@@ -284,7 +286,8 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `useHeadlessClients` | true | Hand ground groups to connected headless clients, so their AI runs on other CPU cores (see "Headless clients") |
 | `debugMarkers` | false | Draw the commander's view on the map, for all players of all sides |
 | `reportToPlayers` | true | Send HQ side-chat reports to players on the side |
-| `artyCooldown` | 120 | Seconds between fire missions (an answer to the enemy's guns does not count) |
+| `artyCooldown` | 120 | Seconds between fire missions, of each battery (with `firePlan` off: of the side; an answer to the enemy's guns does not count) |
+| `firePlan` | true | Every battery has its own turn, all of them fire before an assault, the fire lifts when it goes in, and the ways into your places are planned targets (see "The fire plan"). Off: one battery fires per `artyCooldown` |
 | `airCooldown` | 180 | Seconds between new CAS sorties (an aircraft already up goes straight on) |
 | `casSkill` | 0.8 | Air crews on CAS are raised to this skill where lower (-1 leaves them) |
 | `tanksWithInfantry` | true | In towns half of the tanks and APCs go in close behind a squad, the others fire from outside. Armour without infantry stays outside until more infantry comes or the place seems empty (off: vehicles go in by themselves) |
@@ -1552,6 +1555,26 @@ assault first. Troops with night vision get no light (it would help the
 enemy as much). Illumination is never refused as danger close; smoke is
 refused within 60 m of a friendly, HE within 150 m as before.
 
+#### The fire plan
+
+With `firePlan` (and `useArtillery`) the guns work together:
+
+- every battery waits `artyCooldown` for its own next mission, not for those of
+  the others. Two of them fire at the same enemy only when he is strong;
+- before an assault all batteries in range fire on the place, shared out over
+  the enemies known there. One whose turn comes while the force still waits
+  joins in;
+- when the assault goes in the fire lifts: no more shells on the place, and a
+  battery fires on the road behind it, where help would come from. An assault
+  that stalls calls the guns back for two minutes;
+- each of your places has a planned target on the ways in. When a sentry
+  raises the alarm, or enemies come near who are not yet located well, one
+  battery fires three rounds a gun there, once in three minutes. Enemies who
+  are seen well near a place of yours come before other targets;
+- a side fires 40 rounds of high explosive a minute at most. With many guns
+  each fires fewer. This goes with `artyCooldown`: with 240 instead of 120 it is
+  40 rounds in two minutes, with 0 there is no limit.
+
 #### Reacting between cycles
 
 The event handlers above only flip flags; reinforcing, retreating and
@@ -1909,7 +1932,8 @@ from the RPT:
   keep each other waiting (`t_jam`),
   squads that trade blocks of a town to save way (`t_trade`),
   groups that leave command (`t_letgo`),
-  what guns and aircraft spend their time on (`t_firesupport`),
+  what guns and aircraft spend their time on (`t_firesupport`), all batteries
+  before an assault and in front of a held place (`t_fire_plan`),
   garrisons, the wounded, prisoners and towing with squads on a headless client
   (`t_hc_steps`, needs `HC=1`),
   the command post (`t_command_post`),

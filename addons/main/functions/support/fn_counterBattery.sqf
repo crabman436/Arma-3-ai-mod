@@ -53,8 +53,11 @@ private _answered = false;
     _x params ["_pos", "_since"];
     if ((_now - _since) < AIC_GUN_LOCATE) then {continue};
     {
+        private _rec = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _x, createHashMap];
+        private _lastHE = _rec getOrDefault ["lastHE", -1e6];
         if (([_x, true, "HE", _pos] call AIC_fnc_artyGuns) isNotEqualTo [] && {[_cmd, _x, _pos, AIC_GUN_ANSWER_ROUNDS, "HE", false, 0, AIC_GUN_LOCATE_OFF] call AIC_fnc_fireMission}) exitWith {
             _answered = true;
+            _rec set ["lastHE", _lastHE];
         };
     } forEach _batteries;
     if (_answered) exitWith {

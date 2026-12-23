@@ -30,8 +30,11 @@
         AIC_fnc_moveGuns, AIC_fnc_counterBattery), "lastArtyTime" is set on the commander ("lastSmokeTime"
         / "lastIllumTime" for the other kinds: smoke and light do not use up
         the guns' turn at the enemy), the artillery
-        group's record gets task "SUPPORT" and players of the side get a
-        short report (if "reportToPlayers"). Cooldowns are checked by the
+        group's record gets task "SUPPORT" (after HE also "lastHE", its own
+        turn with "firePlan") and players of the side get a
+        short report (if "reportToPlayers"). HE missions of the last ten
+        minutes are kept in the commander's "heLog" [[time, target, rounds of
+        all guns], ...]. Cooldowns are checked by the
         caller (AIC_fnc_supportCycle), not here, so scripted missions work.
 
     Parameters:
@@ -197,9 +200,16 @@ if (_fired == 0) exitWith {
 // ---------------------------------------------------------------- bookkeeping
 _cmd set [switch (_kind) do { case "SMOKE": { "lastSmokeTime" }; case "ILLUM": { "lastIllumTime" }; default { "lastArtyTime" }; }, time];
 
+if (_kind isEqualTo "HE") then {
+    private _log = (_cmd getOrDefault ["heLog", []]) select {(time - (_x select 0)) < 600};
+    _log pushBack [time, _target, _fired * _rounds];
+    _cmd set ["heLog", _log];
+};
+
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 private _record = _groupData getOrDefault [hashValue _group, createHashMap];
 if (count _record > 0) then {
+    if (_kind isEqualTo "HE") then { _record set ["lastHE", time]; };
     _record set ["task", "SUPPORT"];
     _record set ["taskPos", _target];
     _record set ["taskTime", time];
