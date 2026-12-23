@@ -353,9 +353,9 @@ Known limits:
   feints draw the enemy's reserve away has not been shown yet.
 - The alarm still comes mostly from the sentries, up to 700 m away. Teams in
   ambush and patrols report an enemy who gathers farther out. The men at their
-  posts in houses search with field glasses too, but in the test battles they
-  found hardly anybody that way: in 43 minutes of the last one they raised one
-  alarm. The cause is not known yet.
+  posts in houses do not search with field glasses by default (`postsLookFar` is
+  off): with many garrisons it cost the server too much time, and in 43 minutes
+  of the last test battle they raised one alarm that way.
 - Lookouts are off by default (`lookouts`). In the test the team goes out and
   lies down in the right place, but it did not notice a squad walking towards
   it, even at 180 m.
@@ -547,7 +547,8 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `pursuit` | true | When a place is taken and the enemy is seen leaving it, up to three groups of armed vehicles, if together they are strong enough, go after him, 1.5 km and seven minutes at most |
 | `huntIntruders` | true | A weak enemy inside a place of ours that has raised its alarm, an armed car for example, is hunted: an armed vehicle and a team with launchers go after him from two sides while the others stay at their posts (off: everybody stays at his post) |
 | `clearMines` | true | Enemy mines on a road or in a place of yours, once they are seen or a vehicle has run onto one: vehicles stop short of them (five minutes at most) and a squad's engineer clears them. Mines that a side knows of when its commander starts are left alone |
-| `earlyAlarm` | true | Whoever watches reports an enemy force that comes towards a place or gathers near it: teams in ambush, patrols and the men at their posts too, not only sentries and lookouts, and help sets out with the alarm (see "Bases and garrisons"). Off: only these two raise the alarm, and help is sent for the enemies seen within 700 m of the place |
+| `earlyAlarm` | true | Whoever watches reports an enemy force that comes towards a place or gathers near it: teams in ambush and patrols too (with `postsLookFar` the men at their posts as well), not only sentries and lookouts, and help sets out with the alarm (see "Bases and garrisons"). Off: only these two raise the alarm, and help is sent for the enemies seen within 700 m of the place |
+| `postsLookFar` | false | Off for now (see the known limits under "What is new"). With `earlyAlarm`: the men at their posts in houses search the ground with field glasses too, up to 1300 m, every 40 s |
 | `lookouts` | false | Off for now (see the known limits under "What is new"). Three men of a garrison near the enemy lie outside the place where they see most of the ground on his side, raise the alarm when he comes and run home when he gets close |
 | `scoutDrones` | true | A man who carries a small drone in his backpack (a UAV operator with a Darter) sends it up before the main attack to look at the place, and in front of a place of yours that expects an attack. It comes back after ten minutes, or when his squad boards or falls back. Soldiers may shoot it down. Two at a time for each side; a side whose men carry none sends none |
 | `garrisonLife` | true | Where it is quiet, half of each garrison squad is off duty: men sit together beside their building, a pair walks the streets, then they change over. At an alarm everybody runs to his post |
@@ -903,8 +904,8 @@ objective.
 **Who raises the alarm** (`earlyAlarm`). An attack begins a kilometre away, where the
 enemy gets off his trucks and gathers. Teams in ambush and patrols look out for that
 as well: every 40 s, with field glasses as far as 1300 m where nothing is in the way.
-The men at their posts in houses do the same, but so far they hardly find anybody that
-way (see the known limits under "What is new"). An enemy vehicle, or four men together, that comes towards the place
+The men at their posts in houses do the same only with `postsLookFar`, which is off for
+now (see the known limits under "What is new"). An enemy vehicle, or four men together, that comes towards the place
 or stops within 1000 m of its edge raises the alarm of that place, without a shot.
 One or two scouts do not, nor does an enemy who stands in a place of his own. The
 general gets this report at once. The alarm goes to this place only, at most every four minutes,

@@ -305,6 +305,9 @@ createHashMapFromArray [
     // or gathers near the place, and help is asked for with the alarm (AIC_fnc_watchReport, AIC_fnc_buildTargets);
     // off: only sentries and lookouts raise the alarm, and help is sent for what is seen within 700 m of the place
     ["earlyAlarm", true],
+    // with "earlyAlarm": the men at their posts, too, search the ground with field glasses, up to 1300 m, every 40 s;
+    // off for now: with many garrisons it costs the server time, and they hardly found anybody that way
+    ["postsLookFar", false],
     // a man with a small drone in his backpack sends it up: over the place of the main attack before
     // the assault, and in front of a place that expects an attack (AIC_fnc_droneCycle)
     ["scoutDrones", true],
