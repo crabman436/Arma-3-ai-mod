@@ -79,6 +79,7 @@ class CfgFunctions
             class getObjective {};
             class nearestThreat {};
             class enemyPlaces {};
+            class enemyBases {};
             class updateObjectives {};
         };
 

@@ -505,6 +505,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `attackStrengthCheck` | true | Needs `stagedAssaults`. An assault leaves its assembly area only with enough for what is known of the enemy by then. It waits for more, and turns round when none comes (see "Assaults"). Off: it goes in with whoever is there |
 | `hHour` | true | The attacks of an operation start together, the supporting ones shortly before the main one, and squads that come by helicopter land when their assault starts (see "Attacks that start together"). Off: each assault starts when its own force is there |
 | `helpTogether` | true | Squads sent to help a place that falls before they are there gather outside with the others and retake it together, or turn round when they are too few (see "Bases and garrisons"; needs `stagedAssaults`). Off: a squad that rides there gets off at the lost place by itself |
+| `knowEnemyBases` | true | The commander knows where the enemy's main base is when the mission marks it on the map (`aic_base_<side>`), not who is in it. Lookouts, ambushes and guns face it from the start and vehicles keep clear of it (see "Bases and garrisons"). Off: he learns where the enemy is only from sightings and objectives |
 | `frontTownsFirst` | true | A town that lies behind another one the enemy holds does not become the main attack before that one, also when it scores better or a squad is on its way there already. It can be a supporting attack at the same time |
 | `keepPressure` | true | The next attack is prepared while the first town is being cleared and leaves as one force when it falls. After a success without heavy losses it follows after a minute at most, and worn squads rest longer in the place they took (see "Attacks"). Off: the reserve goes in as soon as an attack goes well, and the whole army pauses for five minutes after it |
 | `nightAssaults` | true | Staged assaults on towns wait for the night when it is less than 30 minutes away and at least half of the attackers have night vision |
@@ -789,6 +790,16 @@ that crouches or lies still. When the enemy comes towards the place they raise i
 alarm, well before the sentries see him. They run home when they are shot at or he
 is within 170 m, else they come back after 40 minutes. At most five teams are out
 at once, and a place sends the next one ten minutes later.
+
+**The enemy's main base** (`knowEnemyBases`). A staff knows from the map where the
+enemy has his main base, though not who is there. So lookouts, ambushes and guns
+face it from the first minute instead of waiting until somebody has been seen, a
+town near it digs in on that side, and nobody drives past it, lands beside it or
+gathers in front of it when there is another way. Only a base with a base marker of
+the mission counts (`aic_base_<side>`), and only the main one, the HQ of the other
+commander. An HQ the commander chose himself from where his groups stand stays
+unknown. No attack is planned because of it: for that the place has to be an
+objective.
 
 When a threat cluster comes within 800 m of a garrisoned objective's edge, the
 garrison **stands to**. Its patrols come in and take positions facing the
@@ -2357,6 +2368,7 @@ from the RPT:
   life in a quiet garrison (`t_life`),
   crews beside their parked vehicles and men at a repair (`t_base_life`),
   lookouts (`t_lookout`),
+  the enemy's main base known from the map (`t_enemy_base`),
   vehicles after an enemy who leaves (`t_pursuit`),
   blackout and hand flares at night (`t_dark`),
   enemy mines on a road (`t_clear`),

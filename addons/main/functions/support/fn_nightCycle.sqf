@@ -41,7 +41,7 @@ private _useFlares = _night && {([_cmd, "handFlares"] call AIC_fnc_getSetting) i
 private _known = ((_cmd getOrDefault ["knownEnemies", []]) select {
     _x isEqualType createHashMap && {count (_x getOrDefault ["pos", []]) >= 2} && {(_now - (_x getOrDefault ["lastSeen", -1e6])) < AIC_EST_FRESH}
 }) apply {_x get "pos"};
-private _theirs = ((_cmd getOrDefault ["objectives", []]) select {
+private _theirs = (((_cmd getOrDefault ["objectives", []]) + ([_cmd] call AIC_fnc_enemyBases)) select {
     private _o = _x getOrDefault ["owner", sideUnknown];
     _o in [west, east, independent] && {_o isNotEqualTo _side} && {(_side getFriend _o) < AIC_HOSTILE_FRIEND}
 }) apply {_x get "pos"};

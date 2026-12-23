@@ -372,7 +372,7 @@ private _hostileObjPos = [];
     if (_o in [west, east, independent, civilian] && { _o isNotEqualTo _side } && { (_side getFriend _o) < AIC_HOSTILE_FRIEND }) then {
         _hostileObjPos pushBack (_x get "pos");
     };
-} forEach _objectives;
+} forEach (_objectives + ([_cmd] call AIC_fnc_enemyBases));
 private _threats = (_cmd getOrDefault ["threats", []]) select {
     _x isEqualType createHashMap && { (_x getOrDefault ["pos", []]) isEqualType [] } && { count (_x get "pos") >= 2 }
 };

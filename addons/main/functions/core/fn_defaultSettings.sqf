@@ -124,6 +124,9 @@ createHashMapFromArray [
     // help that would be too late for a place, or finds it lost, gathers outside and goes in
     // together; off: every group goes on by itself (AIC_fnc_helpCycle)
     ["helpTogether", true],
+    // the enemy's main base is known from the map, not who is in it: lookouts, ambushes and guns look that
+    // way from the start, and nobody drives past it (AIC_fnc_enemyBases)
+    ["knowEnemyBases", true],
     // the force marches to its assembly area while the scout looks at the place,
     // and does not go in before he has reported (AIC_fnc_allocateForces,
     // AIC_fnc_assaultCycle); off: it stays at home until he is there

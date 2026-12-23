@@ -64,7 +64,7 @@ private _aaAt = _spots apply { _x select 0 };
             && { _p isEqualType [] && { count _p >= 2 } }
         ) then { _spots pushBack [_p, AIC_AIR_AVOID_RADIUS]; };
     };
-} forEach (_cmd getOrDefault ["objectives", []]);
+} forEach ((_cmd getOrDefault ["objectives", []]) + ([_cmd] call AIC_fnc_enemyBases));
 if (_spots isEqualTo []) exitWith { [] };
 
 // exact 2D point-to-segment distance from _p to segment _a -> _b
