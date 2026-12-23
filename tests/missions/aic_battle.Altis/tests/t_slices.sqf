@@ -77,7 +77,7 @@ private _fnc_run = {
         { deleteVehicle _x } forEach units _g;
         { deleteVehicle _x } forEach (_vehs arrayIntersect _vehs);
         deleteGroup _g;
-    } forEach _groups;
+    } forEach (_groups + ((groups west) - _groups)); // (also the two men of the command post's staff, a group of their own by now)
     // (the next run finds the places as this one did)
     { deleteVehicle _x } forEach allMines;
     { deleteVehicle _x } forEach ((allMissionObjects "All") select { (_x getVariable ["AIC_fortSide", sideUnknown]) isNotEqualTo sideUnknown });
