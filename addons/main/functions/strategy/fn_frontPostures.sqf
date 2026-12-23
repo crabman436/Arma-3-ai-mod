@@ -146,6 +146,10 @@ private _own = [];
 // the places we hold
 // ---------------------------------------------------------------------------
 private _planned = ([_cmd, "plannedWithdrawal"] call AIC_fnc_getSetting) isEqualTo true && {(_cmd getOrDefault ["stance", ""]) isEqualTo "DEFENSIVE"};
+private _theirs = _objectives select {
+    private _o = _x getOrDefault ["owner", sideUnknown];
+    _o in [west, east, independent] && {_o isNotEqualTo _side} && {(_side getFriend _o) < AIC_HOSTILE_FRIEND}
+};
 private _hopeless = [];
 private _pressed = createHashMap; // id -> enemies there
 {
@@ -165,7 +169,14 @@ private _pressed = createHashMap; // id -> enemies there
         _obj deleteAt "giveSince";
         if ((_obj getOrDefault ["givenUntil", -1]) > _now) then {_obj set ["posture", "GIVE"]; continue};
         // not there yet, but coming, and far too strong
-        private _coming = if (_planned && {!(_obj getOrDefault ["isBase", false])}) then {[_pos, AIC_FRONT_COMING] call _fnc_enemyAt} else {0};
+        // (not those in a place their own side holds: a garrison stays where it is)
+        private _coming = 0;
+        if (_planned && {!(_obj getOrDefault ["isBase", false])}) then {
+            {
+                _x params ["_ep", "_epw"];
+                if ((_ep distance2D _pos) < AIC_FRONT_COMING && {(_theirs findIf {((_x get "pos") distance2D _ep) < (_x getOrDefault ["radius", 300])}) < 0}) then {_coming = _coming + _epw};
+            } forEach _enemies;
+        };
         private _def = 0;
         if (_coming > 0) then {
             {
