@@ -29,7 +29,10 @@ if (!isServer || { count _cmd == 0 }) exitWith { [] };
 private _told = AIC_ns getOrDefault ["playerMaps", createHashMap, true];
 private _list = _made;
 if (_made isEqualTo []) then {
-    _list = (allPlayers select { !(_x isKindOf "HeadlessClient_F") }) apply { [owner _x, side group _x] };
+    // (a dead man has no group, and he looks at the map to choose where he comes back: the side he had)
+    _list = (allPlayers select { !(_x isKindOf "HeadlessClient_F") }) apply {
+        [owner _x, if (alive _x) then { side group _x } else { (_told getOrDefault [owner _x, [sideUnknown]]) select 0 }]
+    };
     { _told deleteAt _x; } forEach ((keys _told) - (_list apply { _x select 0 }));
 };
 if (_list isEqualTo []) exitWith { [] };
