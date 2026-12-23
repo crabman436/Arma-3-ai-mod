@@ -346,6 +346,7 @@ when, repeated only after `AIC_REPORT_HOLD_REPEAT` s, and `"reserves"`),
 | `"reportToPlayers"` | true | side-chat reports to players on the side |
 | `"artyCooldown"` | 120 | seconds between fire missions of a battery (`"firePlan"` off: of the side) |
 | `"firePlan"` | true | a turn per battery, all batteries before an assault, no fire on the place once it goes in, planned targets in front of our places (`AIC_fnc_supportCycle`, `AIC_fnc_firePlan`) |
+| `"gunsLeaveAtOnce"` | true | needs `"gunsMove"`: a battery that has fired before an assault changes position at once, without waiting for the assault's smoke (`AIC_fnc_moveGuns`, `AIC_fnc_supportCycle`) |
 | `"airCooldown"` | 180 | seconds between CAS taskings |
 | `"casSkill"` | 0.8 | air crews on CAS are raised to this skill where lower; -1 leaves them |
 
