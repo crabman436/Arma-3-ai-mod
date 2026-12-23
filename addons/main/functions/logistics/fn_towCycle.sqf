@@ -15,11 +15,14 @@
  *        "AIC_towCrew" and "AIC_exclude" until the vehicle is repaired):
  *          GO     the tower drives to the vehicle; there within AIC_TOW_NEAR.
  *          HITCH  bailed-out crew climbs back in, after AIC_TOW_HITCH_TIME s
- *                 the vehicle is put behind the tower on two ropes
- *                 (ropeCreate, setTowParent). With a player near that waits
- *                 up to 3 minutes.
+ *                 the tower faces home and the vehicle is put behind it on
+ *                 two ropes (ropeCreate, setTowParent), its weight on them at
+ *                 most AIC_TOW_LOAD x the tower's (setMass; its own again
+ *                 off the ropes, vehicle variable "AIC_towMass"). With a
+ *                 player near that waits up to 3 minutes.
  *          HOME   to a free parking place at the base, slowly. A rope that
- *                 broke or a tower that hangs is hitched again, 4 times.
+ *                 broke, a tower that hangs or one that has got 250 m
+ *                 further away is hitched again, 4 times.
  *        Contact at the tower or the vehicle lets the vehicle go where it is.
  *     2. The workshop (commander key "workshop"): a vehicle that is home, or
  *        was disabled at a base where no repair truck can come, is repaired,
@@ -64,7 +67,11 @@ private _fnc_player = {
 };
 private _fnc_unhitch = {
     params ["_tower", "_v"];
-    if (!isNull _v) then {_v setTowParent objNull};
+    if (!isNull _v) then {
+        _v setTowParent objNull;
+        private _mass = _v getVariable ["AIC_towMass", 0];
+        if (_mass > 0) then {_v setMass _mass; _v setVariable ["AIC_towMass", nil]};
+    };
     if (!isNull _tower) then {{ropeDestroy _x} forEach (ropes _tower)};
 };
 // the crew of a towed vehicle is under command again
@@ -117,13 +124,41 @@ private _fnc_drive = {
 };
 // the ends of the ropes: [rear of the tower, front of the vehicle, heights]
 private _fnc_hitch = {
-    params ["_tower", "_v"];
+    params ["_tower", "_v", "_dest"];
     (boundingBoxReal [_tower, "Geometry"]) params ["_tLo"];
     (boundingBoxReal [_v, "Geometry"]) params ["", "_vHi"];
     private _rear = _tLo select 1;
     private _front = _vHi select 1;
+    private _tp = getPosATL _tower;
     private _dir = getDir _tower;
-    private _p = (getPosATL _tower) getPos [(-_rear) + 5 + _front, _dir + 180];
+    // it cannot turn round with a heavy vehicle on the ropes: facing home first,
+    // along the road if there is one, with free ground before and behind it
+    if (!([_tp, AIC_FORT_PLAYER_NEAR] call _fnc_player)) then {
+        private _home = _tower getDir _dest;
+        private _dirs = [0, 25, -25, 50, -50, 75, -75] apply {_home + _x};
+        private _road = (_tower nearRoads 15) param [0, objNull];
+        if (!isNull _road) then {
+            (getRoadInfo _road) params ["", "", "", "", "", "", "_from", "_to"];
+            private _rd = _from getDir _to;
+            if ((abs ((_rd - _home + 540) % 360 - 180)) > 90) then {_rd = _rd + 180};
+            _dirs insert [0, [_rd]];
+        };
+        private _i = _dirs findIf {
+            private _d = _x;
+            ([(-_rear) + 5 + _front, -9] findIf {
+                private _q = _tp getPos [_x, _d + 180];
+                (nearestTerrainObjects [_q, ["TREE", "SMALL TREE", "BUILDING", "HOUSE", "WALL", "FENCE", "ROCK", "ROCKS", "POWER LINES"], 5, false]) isNotEqualTo []
+                || {((_q nearEntities [["LandVehicle", "Air"], 5]) - [_tower, _v]) isNotEqualTo []}
+            }) < 0
+        };
+        if (_i >= 0) then {
+            _dir = _dirs select _i;
+            _tower setDir _dir;
+            _tower setPosATL [_tp select 0, _tp select 1, 0.2];
+            _tower setVectorUp (surfaceNormal _tp);
+        };
+    };
+    private _p = _tp getPos [(-_rear) + 5 + _front, _dir + 180];
     _tower setVelocity [0, 0, 0];
     _v setDir _dir;
     _v setPosATL [_p select 0, _p select 1, 0.2];
@@ -136,6 +171,11 @@ private _fnc_hitch = {
         ]
     };
     _v setTowParent _tower;
+    // (a tower steers only with a load well below its own weight)
+    if ((getMass _v) > AIC_TOW_LOAD * (getMass _tower)) then {
+        _v setVariable ["AIC_towMass", getMass _v];
+        _v setMass (AIC_TOW_LOAD * (getMass _tower));
+    };
     ({!isNull _x} count _ropes) > 0 && {(getTowParent _v) isEqualTo _tower}
 };
 private _fnc_men = {
@@ -168,6 +208,8 @@ private _owned = createHashMap; // vehicles with a living crewman, wherever he i
 private _towers = _records select {"tow" in _x};
 if (!_on) exitWith {
     {[_x, "vehicle recovery is off"] call _fnc_end} forEach _towers;
+    {[_x get "veh", _x getOrDefault ["men", []]] call _fnc_freeCrew} forEach (_cmd getOrDefault ["workshop", []]);
+    _cmd set ["workshop", []];
     0
 };
 
@@ -239,10 +281,11 @@ private _fnc_toWorkshop = {
             {_x disableAI "PATH"} forEach (_in select {local _x});
             _v allowCrewInImmobile true;
             if (dynamicSimulationEnabled _v) then {_v enableDynamicSimulation false};
-            if !([_tower, _v] call _fnc_hitch) exitWith {[_rec, "the ropes do not hold"] call _fnc_end};
+            if !([_tower, _v, _job get "dest"] call _fnc_hitch) exitWith {[_rec, "the ropes do not hold"] call _fnc_end};
             _job set ["phase", "HOME"];
             _job set ["since", _now];
             _job deleteAt "look";
+            _job set ["least", _tower distance2D (_job get "dest")];
             [_g, _job get "dest", AIC_TOW_SPEED, 15] call _fnc_drive;
             ["%1: %2 (%3) tows %4 to '%5', %6 m", [
                 _side, groupId _g, typeOf _tower, typeOf _v, _base getOrDefault ["name", ""], round (_tower distance2D (_job get "dest"))
@@ -270,7 +313,11 @@ private _fnc_toWorkshop = {
                 [_rec, "done", true] call _fnc_end;
             };
             private _off = (_tower distance _v) > 30 || {(getTowParent _v) isNotEqualTo _tower} || {({!isNull _x} count (ropes _tower)) == 0};
-            if (!_off && {!(call _fnc_stuck)}) exitWith {};
+            // (the way round by the road may lead away from the base for a bit)
+            private _far = _tower distance2D _dest;
+            _job set ["least", (_job getOrDefault ["least", _far]) min _far];
+            private _astray = _far > (_job get "least") + 250;
+            if (!_off && {!_astray} && {!(call _fnc_stuck)}) exitWith {};
             _job set ["tries", (_job get "tries") + 1];
             if ((_job get "tries") > 4) exitWith {[_rec, "it does not get on"] call _fnc_end};
             [_tower, _v] call _fnc_unhitch;
@@ -279,9 +326,9 @@ private _fnc_toWorkshop = {
                 _job set ["phase", "GO"];
                 [_g, _v getPos [8, random 360], 1000, 10] call _fnc_drive;
             } else {
-                // a few metres on by itself, then the ropes again
+                // a few metres on by itself, facing home, then the ropes again
                 _job set ["phase", "HITCH"];
-                _job set ["since", _now - AIC_TOW_HITCH_TIME + 5];
+                _job set ["since", _now - AIC_TOW_HITCH_TIME + 15];
                 [_g, _tower getPos [25, _tower getDir _dest], 1000, 5] call _fnc_drive;
             };
         };

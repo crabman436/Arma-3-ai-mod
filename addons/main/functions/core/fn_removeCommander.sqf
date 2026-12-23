@@ -49,6 +49,12 @@ _cmd set ["markers", []];
 _cmd deleteAt "markerMap";
 _cmd deleteAt "markerState";
 
+// vehicles under tow are let go, their crews with them
+if ("motorPool" in _cmd) then {
+    (_cmd getOrDefault ["settings", createHashMap, true]) set ["vehicleRecovery", false];
+    [_cmd] call AIC_fnc_towCycle;
+};
+
 // wake every commanded group: parked groups must not stay frozen without a general.
 // Groups flagged "AIC_noDynSim" were never touched by AIC and keep the mission maker's setting.
 private _records = (values (_cmd getOrDefault ["groupData", createHashMap])) select { _x isEqualType createHashMap };
