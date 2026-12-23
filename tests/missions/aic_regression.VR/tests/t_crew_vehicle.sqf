@@ -123,6 +123,27 @@ private _men = (_waits call _fnc_job) getOrDefault ["men", []];
 [_id, _men isNotEqualTo [] && { (_men findIf { _x in units _lateG }) < 0 } && { _more call _fnc_men == 12 - count _men },
     format ["but not for ever: a squad gives %1 men, %2 stay", count _men, _more call _fnc_men]] call AIC_T_check;
 
+// --- a player got out of it ------------------------------------------------------------------------------------
+// (the server of this test has no player: a man outside the general's command stands for one)
+private _own = [west, [40, 120] call _fnc_at, 1] call AIC_T_squad;
+_own setVariable ["AIC_exclude", true];
+sleep 0.5;
+[_c] call AIC_fnc_registerGroups;
+private _his = [_kinds select 0, [160, 60] call _fnc_at] call _fnc_empty;
+_his setVariable ["AIC_playerUsed", leader _own];
+[_c] call AIC_fnc_towCycle;
+private _kept = count (_his call _fnc_job) == 0;
+_his setHitPointDamage ["hitLTrack", 1];
+_his setHitPointDamage ["hitRTrack", 1];
+sleep 1;
+[_c] call AIC_fnc_towCycle;
+[_id, _kept && { !canMove _his } && { count (_his call _fnc_job) > 0 }, format ["a tank a player drove last is left where it stands (%1) unless it cannot move (%2)", _kept, count (_his call _fnc_job) > 0]] call AIC_T_check;
+private _his2 = [_kinds select 0, [160, 90] call _fnc_at] call _fnc_empty;
+_his2 setVariable ["AIC_playerUsed", leader _more];
+sleep 1;
+[_c] call AIC_fnc_towCycle;
+[_id, count (_his2 call _fnc_job) > 0, "and is taken as before when that player has left and his man is under command"] call AIC_T_check;
+
 // --- nobody waits -----------------------------------------------------------------------------------------------
 { deleteVehicle _x } forEach units _lateG;
 private _heli = [_kinds select 1, [160, 20] call _fnc_at] call _fnc_empty;
