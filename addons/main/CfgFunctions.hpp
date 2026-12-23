@@ -164,6 +164,7 @@ class CfgFunctions
             class crewWatch {};
             class sentryWatch {};
             class raiseAlarm {};
+            class watchReport {};
             class lookoutWatch {};
             class droneWatch {};
             class droneEnd {};

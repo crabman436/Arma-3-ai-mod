@@ -229,6 +229,10 @@ createHashMapFromArray [
     ["ambushes", true],
     // a few men on high ground outside a place near the enemy raise the alarm early (AIC_fnc_lookoutCycle)
     ["lookouts", true],
+    // teams in ambush, patrols and the men at their posts report an enemy force too, lookouts also one that unloads
+    // or gathers near the place, and help is asked for with the alarm (AIC_fnc_watchReport, AIC_fnc_buildTargets);
+    // off: only sentries and lookouts raise the alarm, and help is sent for what is seen within 700 m of the place
+    ["earlyAlarm", true],
     // a man with a small drone in his backpack sends it up: over the place of the main attack before
     // the assault, and in front of a place that expects an attack (AIC_fnc_droneCycle)
     ["scoutDrones", true],

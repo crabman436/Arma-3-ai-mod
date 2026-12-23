@@ -482,6 +482,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `pursuit` | true | When a place is taken and the enemy is seen leaving it, up to three groups of armed vehicles, if together they are strong enough, go after him, 1.5 km and seven minutes at most |
 | `huntIntruders` | true | A weak enemy inside a place of ours that has raised its alarm, an armed car for example, is hunted: an armed vehicle and a team with launchers go after him from two sides while the others stay at their posts (off: everybody stays at his post) |
 | `clearMines` | true | Enemy mines on a road or in a place of yours, once they are seen or a vehicle has run onto one: vehicles stop short of them (five minutes at most) and a squad's engineer clears them. Mines that a side knows of when its commander starts are left alone |
+| `earlyAlarm` | true | Whoever watches reports an enemy force that comes towards a place or gathers near it: teams in ambush, patrols and the men at their posts too, not only sentries and lookouts (see "Bases and garrisons"). Off: only these two raise the alarm |
 | `lookouts` | true | Three men of a garrison near the enemy lie outside the place where they see most of the ground on his side, raise the alarm when he comes and run home when he gets close |
 | `scoutDrones` | true | A man who carries a small drone in his backpack (a UAV operator with a Darter) sends it up before the main attack to look at the place, and in front of a place of yours that expects an attack. It comes back after ten minutes, or when his squad boards or falls back. Soldiers may shoot it down. Two at a time for each side; a side whose men carry none sends none |
 | `garrisonLife` | true | Where it is quiet, half of each garrison squad is off duty: men sit together beside their building, a pair walks the streets, then they change over. At an alarm everybody runs to his post |
@@ -800,6 +801,15 @@ the mission counts (`aic_base_<side>`), and only the main one, the HQ of the oth
 commander. An HQ the commander chose himself from where his groups stand stays
 unknown. No attack is planned because of it: for that the place has to be an
 objective.
+
+**Who raises the alarm** (`earlyAlarm`). An attack begins a kilometre away, where the
+enemy gets off his trucks and gathers. A team in ambush, the patrols and the men at
+their posts look out for that as well: every 40 s, with field glasses as far as 1300 m
+where nothing is in the way. An enemy vehicle, or four men together, that comes towards the place
+or stops within 1000 m of its edge raises the alarm of that place, without a shot.
+One or two scouts do not, nor does an enemy who stands in a place of his own. The
+general gets this report at once. The alarm goes to this place only, at most every four minutes,
+and for the same squad again after a quarter of an hour, or when it has come 300 m nearer.
 
 When a threat cluster comes within 800 m of a garrisoned objective's edge, the
 garrison **stands to**. Its patrols come in and take positions facing the
@@ -2345,6 +2355,7 @@ from the RPT:
   two attacks and a helicopter that arrive together (`t_h_hour`),
   help on its way to a place that falls (`t_help`),
   an armed car in a base (`t_hunt`),
+  an alarm that comes before the attack (`t_early_alarm`),
   garrisons, the wounded, prisoners and towing with squads on a headless client
   (`t_hc_steps`, needs `HC=1`),
   the command post (`t_command_post`),
