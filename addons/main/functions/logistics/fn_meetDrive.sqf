@@ -3,7 +3,9 @@
  * Description:
  *   Drives a truck to where it meets a squad on the march (server; errand "MEET"): the
  *   place on its way where the squad will be when the truck gets there
- *   (AIC_fnc_meetPlace), on a road near by. With enemies known near that place: where the squad is now.
+ *   (AIC_fnc_meetPlace), on a road near by. A squad that goes round a place the enemy holds
+ *   (AIC_fnc_walkRound) is met on its way to the point beside it. With enemies known near the place where
+ *   they would meet, or in or beside a place the enemy holds (AIC_ROAD_OFF m): where the squad is now.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -34,9 +36,14 @@ if (_stop) then {
     private _enemy = [_cmd, getPosATL _v, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat;
     _p = if (_enemy isEqualTo []) then {_v getPos [40, getDir _v]} else {[_v getPos [AIC_CONVOY_DANGER, _enemy getDir _v], AIC_MEET_REACH * 2] call AIC_fnc_roadPos};
 } else {
+    // (it goes round a place he holds: the straight line to its target would lead the truck into that)
+    private _group = _squads select 0;
+    private _via = (((_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _group, createHashMap]) getOrDefault ["walkRound", []]) param [2, []];
+    private _round = _via isNotEqualTo [] && {((waypointPosition [_group, currentWaypoint _group]) distance2D _via) < 5};
     // (not in front of the assembly area: with less than that to go nobody is picked up)
-    _p = [_v, _leader, _to, [_cmd, "transportMinDistance"] call AIC_fnc_getSetting] call AIC_fnc_meetPlace;
-    if (surfaceIsWater _p || {([_cmd, _p, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []}) then {_p = _at};
+    _p = if (_round) then {[_v, _leader, _via] call AIC_fnc_meetPlace} else {[_v, _leader, _to, [_cmd, "transportMinDistance"] call AIC_fnc_getSetting] call AIC_fnc_meetPlace};
+    if (surfaceIsWater _p || {([_cmd, _p, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []}
+        || {(([_cmd, AIC_ROAD_OFF] call AIC_fnc_enemyPlaces) findIf {(_p distance2D (_x select 0)) < (_x select 1)}) >= 0}) then {_p = _at};
     _p = [_p, AIC_MEET_REACH * 2] call AIC_fnc_roadPos;
 };
 private _more = [["squads", _squads], ["to", +_to], ["steered", time], ["lastD", _v distance2D _leader], ["began", (_tRec getOrDefault ["errand", createHashMap]) getOrDefault ["began", time]]];

@@ -1,7 +1,7 @@
 // a truck drives after a squad on the march (setting "walkFirst", AIC_fnc_sendAfter, AIC_fnc_meetCycle), the rules without the
 // driving (that is t_walk_first): no truck comes when they would meet just before the end of the way; when another squad
 // takes the truck the first one rides along; each squad halts for its own truck, also beside another squad with one; when
-// the truck is lost another one may come
+// the truck is lost another one may come; it is not sent into a place the enemy holds on the straight line
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "MEETTRUCK";
 private _c = [west, [["walkFirst", true], ["arriveTogether", false], ["useParadrop", false], ["useAirlift", false], ["useAir", false], ["useHeadlessClients", false], ["transportMinDistance", 1200],
@@ -37,6 +37,24 @@ _task = [_far] call _fnc_order;
 private _at = ((_t1 call _fnc_rec) getOrDefault ["errand", createHashMap]) getOrDefault ["pos", _aim];
 [_id, _task isEqualTo "ATTACK" && { "rideMeet" in (_far call _fnc_rec) } && { (_t1 call _fnc_kind) isEqualTo "MEET" } && { (_at distance2D _aim) > 1100 } && { (_at distance2D leader _far) > 1000 },
     format ["4000 m to go: the squad walks, the truck drives to a place %1 m in front of it, %2 m from the target", round (_at distance2D leader _far), round (_at distance2D _aim)]] call AIC_T_check;
+
+// --- where they would meet the enemy holds a place: not there, and with a point beside it the way to that counts
+private _tRec = _t1 call _fnc_rec;
+private _farTo = _far call _fnc_to;
+private _fnc_drive = { [_c, _tRec, [_far], _farTo] call AIC_fnc_meetDrive; (_tRec getOrDefault ["errand", createHashMap]) getOrDefault ["pos", _aim] };
+private _mid = [_c, [_at select 0, _at select 1, 0], "MeetMid", 150, 1, "MARKER"] call AIC_fnc_addObjective;
+_mid set ["owner", east];
+private _now = call _fnc_drive;
+[_id, (_now distance2D _at) > 450 && { (_now distance2D leader _far) < 350 }, format ["the enemy holds a place there: the truck drives to where the squad is (%1 m from the place, %2 m from the squad)", round (_now distance2D _at), round (_now distance2D leader _far)]] call AIC_T_check;
+private _wp = _far addWaypoint [(getPosATL leader _far) getPos [900, 60], 0, currentWaypoint _far];
+_far setCurrentWaypoint _wp;
+private _via = waypointPosition _wp;
+(_far call _fnc_rec) set ["walkRound", [_far getVariable ["AIC_orderToken", 0], [], _via, [], []]];
+_now = call _fnc_drive;
+[_id, (_now distance2D _via) < 350, format ["the squad goes round it: they meet on its way to the point beside it (%1 m from that)", round (_now distance2D _via)]] call AIC_T_check;
+(_far call _fnc_rec) deleteAt "walkRound";
+deleteWaypoint _wp;
+_mid set ["owner", sideUnknown];
 
 // --- it comes past another squad, which gets in: the first one gets in too
 _v1 setPosATL ([240, -600] call AIC_T_at);
