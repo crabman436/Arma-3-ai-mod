@@ -33,8 +33,8 @@ if (_gives) then {
     _u setVariable ["AIC_loadout", nil, true];
     {_u enableAI _x} forEach ["TARGET", "AUTOTARGET", "FSM", "MOVE", "RADIOPROTOCOL"];
     _u setUnitPos "AUTO";
-    // (the engine knows no way from the raised hands to a rifle in them)
-    _u switchMove "AmovPercMstpSlowWrflDnon";
-    _u playMoveNow "AmovPercMstpSlowWrflDnon";
+    // (the engine knows no way from the raised hands to a rifle in them; put
+    // into the pose with the rifle lowered most of them never walk again)
+    _u switchMove "";
     _u setCaptive false;
 };
