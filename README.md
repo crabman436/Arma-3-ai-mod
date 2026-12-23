@@ -2461,10 +2461,10 @@ supply spot stand up to five stacks: ammunition, fuel, spare parts. All five
 mean a full store, and one goes for every fifth that has been used up. When a
 convoy has unloaded they grow again. A stack that is blown up, or carried more
 than 10 m away, takes its share of the store with it, the last one all that is
-left. One that a truck has only pushed stays where it is and counts. The store stays where it is
-when a base changes hands: whoever takes the base has what is in it, provided the
-place is a base for that side too. Only the replacements are each side's own. If
-nothing is left, the next convoy goes there first. Stacks stand behind the parked
+left. One that a truck has only pushed still counts, and is put back in its
+place later. The store stays where it is when a base changes hands: whoever takes
+the base has what is in it, provided the place is a base for that side too. Only
+the replacements are each side's own. If nothing is left, the next convoy goes there first. Stacks stand behind the parked
 supply truck, never on a road, in front of a vehicle or in its way, and they come
 and go only where no player can see it (after five minutes it is enough that
 nobody is within 40 m). There is nothing to take out of them by hand.
