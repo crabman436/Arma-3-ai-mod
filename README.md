@@ -1250,7 +1250,8 @@ minutes for the others, unless it comes under fire, and the vehicle leaves
 straight away. Squads of eight or more also split into two fireteams about
 600 m from an attack target, when they are not in a fight and are clearly
 stronger than what is known there: one team goes straight in, the other swings
-around a flank. Teams merge again when they meet, and a group shot down to two
+around a flank. Teams merge again when they meet, in a town just
+taken as soon as they are out of the fight (`wholeSquads`), and a group shot down to two
 men joins a nearby group with room. Set `AIC_noSplit` on a group, as above, to
 keep it out of all this.
 
@@ -1629,6 +1630,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `keepPosts` | true | A place that sends squads away sends those without posts first and those who man its static weapons last. When only patrols are left, one comes in and takes over the posts. After an alarm patrols go out again only while at least as many squads hold the place. A squad that turned round for an attack keeps its new posts afterwards when half of its men are at them. An empty static weapon gets a man when it is quiet too, after about half a minute; one that two men could not reach is left alone for ten minutes. Off: distance and kind of squad decide who goes, and the posts of those who left stay empty |
 | `takeOver` | true | In a place just taken the garrison mans the static weapons the enemy left behind, and digs in as soon as nobody there is in a fight and no enemy has been seen within about 300 m of it for two minutes. Off: his guns stand empty until they are cleared away, and digging in waits until the last enemy seen near the place is forgotten, five minutes |
 | `dynamicSquads` | true | Squads split into teams to fit vehicles and to flank attacks, then merge again (off: squads stay whole) |
+| `wholeSquads` | true | The teams of a squad that was split for an attack are one squad again soon after the town has fallen, once they are out of the fight. Full squads go to the next attack before squads of five men or fewer, and a team does not go without the other one if that is near and free. Off: teams count as whole squads and find together some minutes later |
 | `stagedAssaults` | true | Ground attacks on objectives gather in an assembly area first and come in on a broad front (off: each group attacks as it arrives; `suppressiveFire`, `nightAssaults`, `attackStrengthCheck`, `hHour` and `marchWhileScouting` then do nothing) |
 | `ridesForAttack` | true | While an attack needs the trucks (ten minutes per operation at most) none goes for wounded who can wait, or tows; the squad with the longest way rides first; an empty truck on its way home takes the next squad; free trucks drive to the squads that attack next and pick up those on the march; help for a place of its own under attack comes before all of that; in calm times one truck (two of four or more) stands near the front |
 | `transportWaves` | true | A squad with more than 3 km to its attack waits for a vehicle to come back when that is faster than walking |
@@ -2659,7 +2661,8 @@ from the RPT:
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
   (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), an assault
   that waits for those who are nearly there (`t_wait_rest`),
-  from one town to the next (`t_next_attack`, `t_next_ready`), the towns in front before those
+  from one town to the next (`t_next_attack`, `t_next_ready`) with whole squads
+  (`t_whole_squads`), the towns in front before those
   behind them (`t_front_towns`), what
   follows an attack (`t_after_attack`), the plan a battle starts with
   (`t_first_plan`), feints (`t_feint`), the postures of the front
