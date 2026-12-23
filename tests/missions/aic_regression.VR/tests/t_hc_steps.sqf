@@ -1,9 +1,11 @@
 // steps 11 to 27 with a headless client (runner HC=1):
 // 0. INFO only: which AI settings outlive a change of owner, in both directions
-// 1. a garrison stays at its posts when it is handed over, also soon after a fight
+// 1. a garrison stays at its posts when it is handed over, also soon after a fight, and is held there
 // 2. groups that come back from a client (setGroupOwner 2 stands in for one that drops out):
-//    what the server has noted as switched off is switched off
-// 3. a man goes down on the client, is treated, fights on with his squad, and can go down again
+//    what the server has noted as switched off is switched off. Before that: an order given and a car
+//    held while the group is on its way to the client
+// 3. a man goes down on the client, can be put into a truck from the server, is treated, fights on
+//    with his squad, and can go down again
 // 4. a squad on the client gives up: one group of prisoners that stays where it is
 // 5. the recovery vehicle still tows
 #include "\z\aic\addons\main\script_component.hpp"
@@ -62,11 +64,15 @@ private _fnc_remove = {
 };
 
 // --- 0. what outlives a change of owner (nothing is checked, the lines answer the open question) ----
-private _g0 = [west, [2500, 2500] call AIC_T_at, 7] call AIC_T_squad;
-(["B_MRAP_01_hmg_F", [2560, 2500] call AIC_T_at] call AIC_T_veh) params ["_car0", "_carG0"];
-{ _x setVariable ["AIC_exclude", true]; } forEach [_g0, _carG0];
+// (a squad of its own for each direction: on the way back the server must not have set the same before)
+private _trips = [[2, _hc, 0, 0], [_hc, 2, 180, 300]] apply {
+    _x params ["_from", "_to", "_dir", "_dx"];
+    private _g = [west, [2500 + _dx, 2500] call AIC_T_at, 7] call AIC_T_squad;
+    (["B_MRAP_01_hmg_F", [2560 + _dx, 2500] call AIC_T_at] call AIC_T_veh) params ["_v", "_vg"];
+    { _x setVariable ["AIC_exclude", true]; } forEach [_g, _vg];
+    [_from, _to, _dir, _g, _v, _vg]
+};
 sleep 2;
-private _men0 = units _g0;
 private _fnc_set = {
     params ["_men", "_car"];
     (_men select 1) disableAI "PATH";
@@ -91,7 +97,13 @@ private _fnc_get = {
     ]
 };
 {
-    _x params ["_from", "_to", "_dir"];
+    _x params ["_from", "_to", "_dir", "_g0", "_car0", "_carG0"];
+    private _men0 = units _g0;
+    if (_from != 2) then {
+        { _x setGroupOwner _from; } forEach [_g0, _carG0];
+        [[_g0, _carG0], false] call _fnc_on;
+        sleep 3;
+    };
     [[_men0, _car0], _fnc_set, _from] call _fnc_ask;
     sleep 2;
     private _was = [[_men0], _fnc_get, _from] call _fnc_ask;
@@ -110,8 +122,8 @@ private _fnc_get = {
         "owner %1 -> %2 (arrived %3): before %4; after %5; metres gone in 40 s: leader %6, PATH off %7, MOVE off %8, doStop %9, car with forceSpeed 0 %10",
         _from, _to, _there, _was, _is, _went select 0, _went select 1, _went select 2, _went select 6, _went select 7
     ] call _fnc_info;
-} forEach [[2, _hc, 0], [_hc, 2, 180]];
-(_men0 + units _carG0) call _fnc_remove;
+    (_men0 + units _carG0) call _fnc_remove;
+} forEach _trips;
 
 // --- 1. the garrison and its hand-over -----------------------------------------------------------------
 private _fnc_garrison = {
@@ -145,6 +157,24 @@ private _fnc_posts = {
 private _pA = _gA call _fnc_posts;
 private _pB = _gB call _fnc_posts;
 private _fnc_off = { _this apply { _x params ["_m", "_p"]; round ((ASLToAGL getPosASL _m) distance _p) } };
+// INFO: where everybody is and why, for whoever has to find out what went wrong
+private _fnc_trace = {
+    params ["_when"];
+    {
+        _x params ["_g", "_r", "_posts", "_name"];
+        private _l = leader _g;
+        [
+            "%1 %2: local %3, done %4, leader %5 m from the middle at waypoint %6 (%7), men [m off, sent, retried, km/h, noted as held]: %8",
+            _when, _name, local _g, _r getOrDefault ["garrisonDone", false], round (_l distance2D (_r get "taskPos")),
+            currentWaypoint _g, waypointType [_g, currentWaypoint _g],
+            _posts apply {
+                _x params ["_m", "_p"];
+                [round ((ASLToAGL getPosASL _m) distance _p), (_m getVariable ["AIC_garrisonPos", []]) isNotEqualTo [],
+                    _m getVariable ["AIC_garrisonRetry", false], round speed _m, _m getVariable ["AIC_pathOff", false]]
+            }
+        ] call _fnc_info;
+    } forEach [[_gA, _rA, _pA, "calm"], [_gB, _rB, _pB, "fight"]];
+};
 private _ready = count _pA >= 3 && { count _pB >= 3 };
 [_id, _ready, format ["setup: two garrisons at their posts (%1 and %2 men, after %3 s)", count _pA, count _pB, round (time - _t)]] call AIC_T_check;
 if (_ready) then {
@@ -154,11 +184,13 @@ if (_ready) then {
     call _fnc_short;
     sleep 2; // (in the cycle some seconds lie between the two)
     [_c] call AIC_fnc_monitorOrders;
+    ["1. in the cycle of the hand-over"] call _fnc_trace;
     private _there = [[_gA, _gB], false] call _fnc_on;
     [_id, _there, "setup: both are on the client"] call AIC_T_check;
     for "_i" from 1 to 9 do {
         sleep 10;
         _rA set ["lastEngaged", time - 1000];
+        [format ["1. after %1 s", 10 * _i]] call _fnc_trace;
         call _fnc_short;
         [_c] call AIC_fnc_monitorOrders;
     };
@@ -168,42 +200,60 @@ if (_ready) then {
         [_id, (_off findIf { _x > 4 }) < 0, format ["1. handed over %1: its men are at their posts 90 s later (metres off: %2)", _what, _off]] call AIC_T_check;
         private _marked = _g call _fnc_heldMen;
         private _real = [[_marked], { params ["_m"]; _m apply { [local _x, _x checkAIFeature "PATH", unitPos _x] } }, groupOwner _g] call _fnc_ask;
-        [_id, count _real == count _marked && { (_real findIf { (_x select 1) isEqualTo true }) < 0 },
-            format ["1. and those noted as held are held there ([local, PATH, stance] of %1 men: %2)", count _marked, _real]] call AIC_T_check;
+        [_id, count _marked == count _posts && { count _real == count _marked } && { (_real findIf { (_x select 1) isEqualTo true }) < 0 },
+            format ["1. and all %1 are held there again ([local, PATH, stance] of the %2 noted as held: %3)", count _posts, count _marked, _real]] call AIC_T_check;
     } forEach [[_gA, _pA, "while calm"], [_gB, _pB, "a minute after a fight"]];
 };
 
 // --- 2. back from the client ------------------------------------------------------------------------------
 private _gM = [west, [1500, -2500] call AIC_T_at, 6] call AIC_T_squad;
+private _gN = [west, [1800, -2500] call AIC_T_at, 6] call AIC_T_squad;
 (["B_MRAP_01_hmg_F", [600, -600] call AIC_T_at] call AIC_T_veh) params ["_car", "_gH"];
 sleep 1;
 [_c] call AIC_fnc_registerGroups;
 [_c, _gM, "REINFORCE", [1500, 2500] call AIC_T_at, ""] call AIC_fnc_issueOrder;
 call _fnc_short;
-private _all = [_gA, _gB, _gM, _gH];
+// on their way there (they still count as the server's): what is ordered now is lost with the change of owner
+private _onWay = local _gN && { local _gH };
+[_c, _gN, "REINFORCE", [1800, 2500] call AIC_T_at, ""] call AIC_fnc_issueOrder;
+[_car, _gH] call AIC_fnc_holdVehicle;
+private _early = _car getVariable ["AIC_vehHeld", false];
+private _all = [_gA, _gB, _gM, _gH, _gN];
 private _there = [_all, false] call _fnc_on;
 call _fnc_short; // (back on the march)
 [_car, _gH] call AIC_fnc_holdVehicle;
 sleep 5;
 [_id, _there && { _gM getVariable ["AIC_marching", false] } && { _car getVariable ["AIC_vehHeld", false] }, "setup: two garrisons, a squad on the march and a held car are on the client"] call AIC_T_check;
+private _march = [_gM, _gN] apply { [[units _x], { params ["_m"]; _m apply { [local _x, _x checkAIFeature "AUTOCOMBAT"] } }, groupOwner _x] call _fnc_ask };
+[_id, (_march findIf { _x isEqualTo [] || { (_x findIf { _x isNotEqualTo [true, false] }) >= 0 } }) < 0,
+    format ["2. on the march on the client, the one handed over marching and the one ordered on its way there (%1): [local, AUTOCOMBAT] %2", _onWay, _march]] call AIC_T_check;
+[_id, !_early || { !_onWay }, format ["2. a car on its way to the client (%1) is not noted as held (%2)", _onWay, _early]] call AIC_T_check;
 if (_there) then {
+    ["2. on the client"] call _fnc_trace;
     (_c get "settings") set ["useHeadlessClients", false]; // (as with no client left)
     { _x setGroupOwner 2; } forEach _all;
     private _home = [_all, true] call _fnc_on;
     [_id, _home, "setup: they are back on the server"] call AIC_T_check;
     for "_i" from 1 to 5 do {
         { _x set ["lastEngaged", time - 1000]; } forEach [_rA, _rB];
+        [format ["2. back, round %1", _i]] call _fnc_trace;
         call _fnc_short;
         [_c] call AIC_fnc_monitorOrders;
         sleep 10;
     };
+    ["2. at the end"] call _fnc_trace;
     private _held = (_gA call _fnc_heldMen) + (_gB call _fnc_heldMen);
-    [_id, (_held findIf { _x checkAIFeature "PATH" }) < 0, format ["2. %1 garrison men are noted as held, of these %2 are", count _held, { !(_x checkAIFeature "PATH") } count _held]] call AIC_T_check;
+    [_id, count _held == count (_pA + _pB) && { (_held findIf { _x checkAIFeature "PATH" }) < 0 },
+        format ["2. %1 of %2 garrison men are noted as held, of these %3 are", count _held, count (_pA + _pB), { !(_x checkAIFeature "PATH") } count _held]] call AIC_T_check;
     private _off = (_pA + _pB) call _fnc_off;
     [_id, (_off findIf { _x > 4 }) < 0, format ["2. the garrisons are at their posts (metres off: %1)", _off]] call AIC_T_check;
-    private _auto = (units _gM) select { alive _x && { _x checkAIFeature "AUTOCOMBAT" } };
-    [_id, !(_gM getVariable ["AIC_marching", false]) || { _auto isEqualTo [] },
-        format ["2. on the march (%1): automatic combat mode is off (on for %2 of %3 men)", _gM getVariable ["AIC_marching", false], count _auto, count units _gM]] call AIC_T_check;
+    {
+        private _auto = (units _x) select { alive _x && { _x checkAIFeature "AUTOCOMBAT" } };
+        [_id, !(_x getVariable ["AIC_marching", false]) || { _auto isEqualTo [] },
+            format ["2. on the march (%1): automatic combat mode is off (on for %2 of %3 men)", _x getVariable ["AIC_marching", false], count _auto, count units _x]] call AIC_T_check;
+        [_x, false] call AIC_fnc_setMarch;
+        [_id, ((units _x) findIf { alive _x && { !(_x checkAIFeature "AUTOCOMBAT") } }) < 0, "2. and on again after the march"] call AIC_T_check;
+    } forEach [_gM, _gN];
     private _d = driver _car;
     private _p = getPosATL _car;
     private _heldCar = _car getVariable ["AIC_vehHeld", false];
@@ -215,7 +265,7 @@ if (_there) then {
         format ["2. the car noted as held (%1, driver %2) stands: driver's MOVE on %3, %4 m gone when told to drive", _heldCar, _driveOff, _moveOn, round (_car distance2D _p)]] call AIC_T_check;
     (_c get "settings") set ["useHeadlessClients", true];
 };
-((units _gA) + (units _gB) + (units _gM) + (units _gH)) call _fnc_remove;
+((units _gA) + (units _gB) + (units _gM) + (units _gN) + (units _gH)) call _fnc_remove;
 
 // --- 3. wounded on the client --------------------------------------------------------------------------------
 private _w = [west, [900, 0] call AIC_T_at, 6] call AIC_T_squad;
@@ -244,7 +294,21 @@ if (_there) then {
     private _cas = _c getOrDefault ["casualties", grpNull];
     [_id, alive _u && { (group _u) isEqualTo _cas } && { lifeState _u == "INCAPACITATED" } && { captive _u },
         format ["3. hit on the client (%1) he is down and among the wounded (%2, captive %3, his group is that of the wounded %4)", _r, lifeState _u, captive _u, (group _u) isEqualTo _cas]] call AIC_T_check;
-    [_id, local _u, format ["3. and the server has him: it lifts him into trucks with moveInCargo (owner %1, group owner %2)", owner _u, groupOwner (group _u)]] call AIC_T_check;
+    // (he stays the client's: joining the wounded takes their group there. AIC_fnc_woundedCycle reaches him all the same)
+    private _truck = createVehicle ["B_Truck_01_covered_F", (getPosATL _u) getPos [12, 90], [], 0, "NONE"];
+    sleep 1;
+    [_u, "moveInCargo", _truck] call AIC_fnc_do;
+    private _t = time;
+    waitUntil { sleep 0.5; (objectParent _u) isEqualTo _truck || { time - _t > 15 } };
+    private _in = (objectParent _u) isEqualTo _truck;
+    sleep 2;
+    [_u, "moveOut"] call AIC_fnc_do;
+    _t = time;
+    waitUntil { sleep 0.5; isNull objectParent _u || { time - _t > 15 } };
+    sleep 2;
+    [_id, _in && { isNull objectParent _u } && { alive _u } && { lifeState _u == "INCAPACITATED" } && { captive _u },
+        format ["3. the server puts him into a truck and out again (owner %1, group owner %2): in %3, out %4, then %5, captive %6", owner _u, groupOwner (group _u), _in, isNull objectParent _u, lifeState _u, captive _u]] call AIC_T_check;
+    deleteVehicle _truck;
     private _list = _c getOrDefault ["wounded", []];
     private _i = _list findIf { (_x get "unit") isEqualTo _u };
     [_id, _i >= 0 && { [_c, _list select (_i max 0), 0.2] call AIC_fnc_manUp }, "3. setup: he is treated and sent back to his squad"] call AIC_T_check;
