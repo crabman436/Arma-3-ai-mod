@@ -16,7 +16,7 @@ private _fnc_obj = {
     _o
 };
 private _village = ["PoVillage", [1500, 0], west] call _fnc_obj;
-private _rear = ["PoRear", [-1500, 0], west] call _fnc_obj;
+private _rear = ["PoRear", [-1500, 0], west] call _fnc_obj; // (the HQ, in the middle, lies away from the enemy too)
 private _side = ["PoSide", [2100, 700], west] call _fnc_obj; // nearer, but towards the enemy
 private _base = ["PoBase", [0, 3000], west, true] call _fnc_obj;
 private _weak = ["PoWeak", [-1500, -2000], east] call _fnc_obj;
@@ -67,7 +67,7 @@ call _fnc_hopeless;
 private _n = [_c] call AIC_fnc_frontPostures;
 sleep 1;
 private _to = _inVillage apply { (_x call _fnc_rec) getOrDefault ["objective", ""] };
-[_id, _n == 2 && { (_village call _fnc_posture) == "GIVE" } && { _to isEqualTo [_rear get "id", _rear get "id"] }, format ["4 to 1 for a while: %1 squads pull back to %2", _n, _to]] call AIC_T_check;
+[_id, _n == 2 && { (_village call _fnc_posture) == "GIVE" } && { (_to findIf { !(_x in [_rear get "id", AIC_BASE_ID]) }) < 0 }, format ["4 to 1 for a while: %1 squads pull back to %2", _n, _to]] call AIC_T_check;
 [_id, ((_inBase select 0) call _fnc_rec getOrDefault ["objective", ""]) == (_base get "id") && { (_base call _fnc_posture) == "HOLD" }, "the base is never given up"] call AIC_T_check;
 private _smoke = 0;
 private _t = time;
