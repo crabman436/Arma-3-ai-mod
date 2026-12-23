@@ -151,6 +151,11 @@ _c set ["stance", "DEFENSIVE"];
 _plan = [_c] call AIC_fnc_allocateForces;
 private _att = _plan select { (_x get "task") == "ATTACK" };
 [_id, count _att > 0 && { (_att findIf { (_x get "objective") != (_weak get "id") }) < 0 }, format ["%1 squads attack it although the army defends", count _att]] call AIC_T_check;
+// (he leaves it: that is over, and an army that defends takes no empty places)
+_weak set ["owner", sideUnknown];
+[_c] call AIC_fnc_frontPostures;
+[_id, (_weak call _fnc_posture) == "", format ["nobody holds it any more: '%1'", _weak call _fnc_posture]] call AIC_T_check;
+_weak set ["owner", east];
 
 // --- off --------------------------------------------------------------------------------------
 (_c get "settings") set ["frontPostures", false];
