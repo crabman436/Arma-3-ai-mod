@@ -77,10 +77,14 @@ if (_near isNotEqualTo []) then {
 } else { [_id, "no threat could be set up"] call AIC_T_skip; };
 _c set ["threats", []];
 // nor while an assault of ours goes in close by
-private _fight = [_c, _af getPos [200, 110], "Fight", 100, 1, "MARKER"] call AIC_fnc_addObjective;
+// (midway between the two: from the airfield's edge the car, which stands on the nearest road, was too
+// far off for the rule, and only the tank was left where it is)
+private _between = ((getPosATL _car) vectorAdd (getPosATL _tank)) vectorMultiply 0.5;
+_between = [_between select 0, _between select 1, 0];
+private _fight = [_c, _between, "Fight", 100, 1, "MARKER"] call AIC_fnc_addObjective;
 _c set ["assaults", createHashMapFromArray [[_fight get "id", createHashMapFromArray [["state", "GO"]]]]];
 [_c] call AIC_fnc_towCycle;
-[_id, (_towers findIf { "tow" in ((_x select 1) call _fnc_rec) }) < 0, "nor while an assault goes in close by"] call AIC_T_check;
+[_id, (_towers findIf { "tow" in ((_x select 1) call _fnc_rec) }) < 0, format ["nor while an assault goes in close by (%1 m from them, the rule says %2 m)", [_car, _tank] apply { round (_x distance2D _between) }, AIC_TOW_FIGHT]] call AIC_T_check;
 _c set ["assaults", createHashMap];
 
 call _fnc_cycle;
