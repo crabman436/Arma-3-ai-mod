@@ -602,3 +602,17 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
   - The engine forgets revealed targets beyond `viewDistance`.
 - **Claims:** none held.
 - **Concrete next step:** F20, then R03 and R04, then the open checks of F17 with the player method of `t_player`.
+
+### 2026-12-22 — Claude (Opus 5.6), agent instruction audit
+
+- **Authorized scope:** the owner asked for an audit of the agent instructions, then for the proposed edits.
+- **Start → result:** `b61fec9` → branch `claude/prompt-audit-fixes`.
+- **Work completed:** instruction text only, no mod code.
+  - `AGENTS.md` and the `code-swarm` description: a swarm is for batches that split into independent tasks on separate files.
+  - `code-swarm`: the lead is no longer named after one model. The rule is that no worker or reviewer runs on the lead's own model.
+  - `code-swarm` templates: the example guard is named by what it is. The old line range pointed at header comments.
+- **Tests run:** none; no code changed. The named guard exists in `fn_orderDefend.sqf`.
+- **Status transitions:** none.
+- **Not changed / open:** the `code-swarm` evals still ask for F03–F05 and I03, which are already done. They need open items before the next run.
+- **Claims:** none held.
+- **Concrete next step:** unchanged: F20, then R03 and R04, then the open checks of F17.
