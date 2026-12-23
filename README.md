@@ -1423,6 +1423,16 @@ through the engine's `ExtensionCallback` event.
 
 Only the server needs the extension; clients need nothing.
 
+**BattlEye.** On a PC where Arma runs with BattlEye, extensions that BattlEye has
+not whitelisted are blocked
+([callExtension](https://community.bistudio.com/wiki/callExtension) in the
+Bohemia wiki, [SITREP #00109](https://dev.arma3.com/post/sitrep-00109)). We have
+not asked for `aic_jev` to be whitelisted and have not tried it in the game with
+BattlEye on, so expect it to be blocked when you play alone or host from the game
+that way. A blocked extension should do no harm: the RPT says `Jev unavailable:
+extension not loaded` and the general runs without advice. On a dedicated Windows
+server that did not have BattlEye turned off, the extension loads.
+
 ### Settings
 
 | Key | Default | Meaning |
