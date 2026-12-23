@@ -1130,7 +1130,7 @@ the woods that can see the place, creeps the last stretch in stealth, unloads
 its infantry and watches with weapons tight. The job ends after 4 minutes on
 the spot, or as soon as it reports enemies it has seen there itself (the
 estimate of the defenders is updated); HQ reports "Recon of X: N contacts",
-"no hostile contact" or "scouts lost (no comms)". A scout that has not reached its spot
+"no hostile contact" or "scouts lost or driven off". A scout that has not reached its spot
 within 15 minutes plus about 1.2 s per metre of the way gives up without a
 report, and another may be sent; after two such failures the place counts as
 looked at for 7.5 minutes after each one, so the attack goes ahead unscouted
@@ -1139,8 +1139,8 @@ tried again at most once in that time. Scouts within 2 km are preferred, and a
 scout whose way would pass close by the place makes a detour around it; a
 scout that is shot at (not merely one that spots the enemy) falls back to its
 rally point - the contact is the report. A scout that is shot at or loses men ends its job with a report the next
-cycle, and one wiped out on the job counts as a look at the place ("scouts lost
-(no comms)"), so no second scout walks into the same fire at once. A recon is sent even to a place the general cannot attack yet, or
+cycle, and one wiped out on the job, or driven off before his report is in, counts
+as a look at the place ("scouts lost or driven off"), so no second scout walks into the same fire at once. A recon is sent even to a place the general cannot attack yet, or
 while the staff holds new attacks: scouting is how a wrong guess about its
 defenders is corrected. The attack is planned on
 the next cycle after that. At most two new scouts go out per cycle; with no

@@ -54,7 +54,7 @@
           - a finished recon (objective "reconTime" changed; "reconContacts"
             from AIC_fnc_monitorOrders, -1 when the scout was lost,
             AIC_fnc_allocateForces): "Recon of X: N contacts" / "no hostile
-            contact" / "scouts lost (no comms)" ("recons": id -> reconTime)
+            contact" / "scouts lost or driven off" ("recons": id -> reconTime)
           - groups that broke (record "brokenUntil" later than now, not
             broken in the baseline, AIC_fnc_updateGroups), by type: "An
             infantry element broke contact and fell back to rally"
@@ -611,7 +611,7 @@ if !(_lastNight isEqualType createHashMap) then { _lastNight = createHashMap; };
     if !(_x in _lastNight) then { _parts pushBack format ["Holding in assembly area at %1 for night attack", _objNames getOrDefault [_y, _y]]; };
 } forEach _nightHolds;
 
-// recon results (objective "reconContacts": -1 = scouts lost (no comms))
+// recon results (objective "reconContacts": -1 = scouts lost, or driven off before their report)
 private _lastRecons = _last getOrDefault ["recons", createHashMap];
 if !(_lastRecons isEqualType createHashMap) then { _lastRecons = createHashMap; };
 {
@@ -620,7 +620,7 @@ if !(_lastRecons isEqualType createHashMap) then { _lastRecons = createHashMap; 
     if !(_n isEqualType 0) then { _n = 0; };
     private _name = _objNames getOrDefault [_x, _x];
     _parts pushBack (switch (true) do {
-        case (_n < 0): { format ["Recon of %1: scouts lost (no comms)", _name] };
+        case (_n < 0): { format ["Recon of %1: scouts lost or driven off", _name] };
         case (_n == 0): { format ["Recon of %1: no hostile contact", _name] };
         default { format ["Recon of %1: %2 contact%3", _name, _n, ["", "s"] select (_n > 1)] };
     });
