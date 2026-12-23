@@ -22,6 +22,14 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  dist:
+    name: dist/ belongs to the sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 extension/aic_jev/check_dist.py
+
   windows:
     name: Windows (aic_jev_x64.dll)
     runs-on: windows-latest
