@@ -45,7 +45,8 @@
         the pickup / the squad under fire): the same low AWARE approach, and
         the landing order comes from AIC_HOT_LAND_DIST m out.
         Everybody aboard (every pickup, hot or not): the squads go from
-        PICKUP to RIDE and the helicopter leaves at once, usually before
+        PICKUP to RIDE and the helicopter leaves at once (an air assault at
+        its hour: AIC_fnc_airHold), usually before
         AIC_fnc_transportCycle sees it: landing order cancelled, engine on,
         on to the waypoint after the LOAD, and its "lastPos" /
         "lastMoveTime" start afresh (the time on the pad does not count as
@@ -383,7 +384,14 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
                 };
                 continue;
             };
-            // everybody aboard: the drop leg begins
+            // everybody aboard: an air assault waits for its hour, on the ground
+            if ([_cmd, _tRec, _veh] call AIC_fnc_airHold) then {
+                if (time >= _landHoldUntil && { (time - _landTime) > 30 } && { !([_veh] call AIC_fnc_isLanded) }) then {
+                    [_tRec getOrDefault ["pickupLz", objNull], "GET IN"] call _fnc_landOn;
+                };
+                continue;
+            };
+            // the drop leg begins
             _boarded = true;
             [_groupData, _tRec, _veh] call AIC_fnc_rideGetIn;
             _low = false;

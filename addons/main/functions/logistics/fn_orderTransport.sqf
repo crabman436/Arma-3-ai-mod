@@ -588,7 +588,11 @@ if (!_isPlane) then {
     // condition runs where the transport group is local)
     // (an array: the riders AIC_fnc_joinRide adds must be aboard too)
     _veh setVariable ["AIC_loadCargo", [_cGroup], true];
-    _wpLoad setWaypointStatements ["private _v = vehicle this; ((_v getVariable ['AIC_loadCargo', []]) findIf {!isNull _x && {((units _x) findIf {alive _x && {(vehicle _x) != _v}}) >= 0}}) < 0", ""];
+    // (an air assault waits aboard for its hour: AIC_fnc_airHold)
+    private _hold = _isHeli && { _finalTask isEqualTo "ATTACK" } && { ([_cmd, "hHour"] call AIC_fnc_getSetting) isEqualTo true }
+        && { (((_cmd getOrDefault ["assaults", createHashMap]) getOrDefault [_objective, createHashMap]) getOrDefault ["state", ""]) isEqualTo "STAGE" };
+    _veh setVariable ["AIC_airHold", _hold, true];
+    _wpLoad setWaypointStatements ["private _v = vehicle this; !(_v getVariable ['AIC_airHold', false]) && {((_v getVariable ['AIC_loadCargo', []]) findIf {!isNull _x && {((units _x) findIf {alive _x && {(vehicle _x) != _v}}) >= 0}}) < 0}", ""];
 
     // around what is known to be hostile on the way
     if (_isHeli) then {
@@ -661,6 +665,7 @@ _tRec set ["paradrop", _isPlane];
 _tRec set ["paraLanding", false];
 _tRec deleteAt "ropeBusy";
 _tRec deleteAt "ropeTime";
+{ _tRec deleteAt _x; } forEach ["airSince", "airFlight", "airGone", "airCheck"];
 _tRec set ["dzRunIn", +_runIn];
 _tRec set ["lastPos", getPosATL _tLeader];
 _tRec set ["lastMoveTime", time];
@@ -699,6 +704,7 @@ _cRec set ["approachTime", -1];
 _cRec set ["pickupLzMoved", false];
 _cRec set ["dropLzMoved", false];
 _cRec set ["hotLzMoved", false];
+_cRec deleteAt "airAssault";
 _cRec deleteAt "aborting";
 _cRec deleteAt "abortTime";
 // (per ride: a rider of an earlier ride is none now, the take-off kicks and

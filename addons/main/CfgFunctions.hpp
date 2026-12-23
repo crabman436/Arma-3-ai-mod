@@ -95,6 +95,7 @@ class CfgFunctions
             class sweepBlocks {};
             class closeSupport {};
             class assaultCycle {};
+            class hHour {};
             class checkAttackFeasibility {};
             class effectiveEnemyPower {};
             class allocateRetreats {};
@@ -262,6 +263,7 @@ class CfgFunctions
             class waitForRide {};
             class orderTransport {};
             class joinRide {};
+            class airHold {};
             class rideGetIn {};
             class transportRelocateLz {};
             class clearLz {};
