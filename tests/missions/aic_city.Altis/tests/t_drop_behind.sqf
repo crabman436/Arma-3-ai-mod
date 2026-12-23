@@ -2,8 +2,9 @@
 // "dropBehind", AIC_fnc_dropBehind). Athira falls while its help is on the way: one truck comes from the far
 // side, along the edge of the town, the other one straight; first with the setting off, then with it on.
 // The same for a ride that is ordered for the attack (AIC_fnc_orderTransport). The assembly area is not moved
-// nearer to the place to get into cover (AIC_fnc_assaultFor). What happens when there is only sea behind it,
-// another place the enemy holds, or an enemy
+// nearer to the place to get into cover (AIC_fnc_assaultFor). One truck drives all the way. What happens when
+// there is only sea behind it, another place the enemy holds, or an enemy (a steep slope is left out by the
+// code, AIC_fnc_bestPlace with a flat size, but not tested here)
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "DROPBEHIND";
 private _place = [14039, 18730, 0];
@@ -80,6 +81,20 @@ private _ok = [_c, _g3, _sq3, _stage, "ATTACK", _place, _oid] call AIC_fnc_order
 private _p3 = (_g3 call _fnc_rec) getOrDefault ["dropPos", [0, 0, 0]];
 [_id, _ok && { (_p3 distance2D _place) > (_stage distance2D _place) } && { (_p3 distance2D _stage) < AIC_DROP_OFFSET_GROUND_THREAT + 125 },
     format ["a new ride from the far side stops behind it too: %1 m from the middle, %2 m from the assembly area", _p3 call _fnc_dist, round (_p3 distance2D _stage)]] call AIC_T_check;
+// (it really drives there, not only on the map: the engine finding a way and the truck arriving are two things)
+private _t0 = time;
+private _next = 0;
+private _from3 = getPosATL _v3;
+private _out3 = { !alive _x || { isNull objectParent _x } };
+waitUntil {
+    sleep 1;
+    if (time >= _next) then { _next = time + 10; { [_c] call _x } forEach [AIC_fnc_updateGroups, AIC_fnc_transportCycle] };
+    ({ call _out3 } count units _sq3) == count units _sq3 || { time - _t0 > 420 }
+};
+private _down = getPosATL leader _sq3;
+private _off3 = isNull objectParent leader _sq3;
+[_id, _off3 && { (_down distance2D _p3) < 150 } && { (_down distance2D _place) > (_stage distance2D _place) },
+    format ["it arrives: the squad is out %1 s later (%2), %3 m from the drop, %4 m from the middle; the truck has come %5 m", round (time - _t0), _off3, round (_down distance2D _p3), _down call _fnc_dist, round (_v3 distance2D _from3)]] call AIC_T_check;
 
 // --- the assembly area from all sides ----------------------------------------------------------------------
 private _fnc_round = {
