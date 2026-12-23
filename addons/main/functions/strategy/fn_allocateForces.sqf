@@ -744,7 +744,7 @@ private _fnc_tooWeak = {
     private _lost = _obj getOrDefault ["lostTime", -1e6];
     if ((_now - _lost) > AIC_LOST_LATELY || {(_obj getOrDefault ["weakSaid", -1]) isEqualTo _lost}) exitWith {};
     _obj set ["weakSaid", _lost];
-    ["%1 plan: no counter-attack on '%2' yet, too weak: %3 of %4 power free, %5 of the enemy known there, lost %6 s ago", [
+    ["%1 plan: no counter-attack on '%2' yet, too weak: %3 of %4 power free, %5 of the enemy thought to be there, lost %6 s ago", [
         _side, _target get "id", round _free, round (_target get "required"), round (_target getOrDefault ["threat", 0]), round (_now - _lost)
     ]] call AIC_fnc_log;
 };
@@ -993,12 +993,17 @@ private _fnc_needsRecon = {
     if (count _obj == 0) exitWith {false};
     private _priority = _obj getOrDefault ["priority", 1];
     if !(_priority isEqualType 0) then {_priority = 1};
-    if (_priority < AIC_RECON_MIN_PRIORITY && {_holdReason != _intelHoldText}) exitWith {false};
+    // (a place lost lately, setting "carefulCounters": whatever its priority, and what the men
+    // who were driven out saw is no report; until then AIC_fnc_lostTo says who holds it)
+    private _lostAt = _obj getOrDefault ["lostTime", -1e6];
+    private _justLost = (_now - _lostAt) < AIC_LOST_TO_TIME && {(_obj getOrDefault ["reconTime", -1e6]) < _lostAt}
+        && {([_cmd, "carefulCounters"] call AIC_fnc_getSetting) isEqualTo true};
+    if (_priority < AIC_RECON_MIN_PRIORITY && {!_justLost} && {_holdReason != _intelHoldText}) exitWith {false};
     // no scout got there AIC_RECON_MAX_FAILS times (AIC_fnc_monitorOrders):
     // not scouted again for AIC_RECON_MAX_AGE / 2 s after the last timeout
     private _failAt = _obj getOrDefault ["reconFailTime", -1e6];
     if (_failAt isEqualType 0 && {(_now - _failAt) <= (AIC_RECON_MAX_AGE / 2)}) exitWith {false};
-    (_now - ([_obj] call _fnc_lookedAt)) > AIC_RECON_MAX_AGE
+    _justLost || {(_now - ([_obj] call _fnc_lookedAt)) > AIC_RECON_MAX_AGE}
 };
 
 // the scout: the cheapest group that may go (within AIC_RECON_SCOUT_RANGE,

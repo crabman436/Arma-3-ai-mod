@@ -14,7 +14,7 @@
  *       attack on it has just failed or it was given up on purpose
  *       ("givenUntil"), those who ride are taken to the nearest place we hold;
  *       the others are the planner's. (Until a scout has looked, more is
- *       assumed there than the few enemies seen: AIC_WALKIN_GARRISON.)
+ *       assumed there than the few enemies seen: AIC_fnc_lostTo.)
  *     - It is being fought over (no owner, ours before) and its men will not
  *       last until the group is there: that group does not go in by itself, it
  *       gathers at the assembly area and goes in with the others, if all of
@@ -124,9 +124,7 @@ private _seen = (_cmd getOrDefault ["objThreats", []]) param [2, createHashMap];
 private _fnc_need = {
     params ["_obj"];
     private _known = (_obj getOrDefault ["estPower", 0]) max ((_seen getOrDefault [_obj get "id", []]) param [2, 0]);
-    private _lostAt = _obj getOrDefault ["lostTime", -1e6];
-    if ((_obj getOrDefault ["owner", _side]) isNotEqualTo sideUnknown && {(time - _lostAt) < AIC_EST_HALF_LIFE}
-        && {(_obj getOrDefault ["reconContacts", 0]) < 0 || {(_obj getOrDefault ["reconTime", -1e6]) < _lostAt}}) then {_known = _known max AIC_WALKIN_GARRISON};
+    if ((_obj getOrDefault ["owner", _side]) isNotEqualTo sideUnknown) then {_known = _known max ([_cmd, _obj] call AIC_fnc_lostTo)};
     _known * ([1, 1.25] select ((_obj getOrDefault ["urban", false]) isEqualTo true)) * _goRatio
 };
 // (a squad counts for more in a town, a vehicle for less: AIC_fnc_assaultCycle)

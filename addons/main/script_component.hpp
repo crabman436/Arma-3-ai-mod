@@ -1254,6 +1254,8 @@
 #define AIC_SECOND_LINE_RANGE 5000
 #define AIC_SECOND_LINE_SEEN 0.5
 #define AIC_GUARD_REST 900
+// s after a loss for which the place is thought to be held by whoever took it (AIC_fnc_lostTo)
+#define AIC_LOST_TO_TIME 2700
 // below this share of loaded magazines on a real weapon's turret a vehicle
 // asks for the ammo truck (supplyCycle)
 #define AIC_SUPPLY_AMMO_LOW 0.4

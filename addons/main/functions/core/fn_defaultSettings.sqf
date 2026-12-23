@@ -148,6 +148,10 @@ createHashMapFromArray [
     // as the lost garrison had (AIC_fnc_garrisonStatus, AIC_fnc_garrisonCycle); off: each place asks
     // for itself, for the enemies seen near it
     ["secondLine", true],
+    // a place that was lost is thought to be held by at least what its garrison had, until a scout
+    // has looked at it, and one is sent before the counter-attack (AIC_fnc_lostTo,
+    // AIC_fnc_allocateForces); off: the counter-attack is sized for the few enemies seen there
+    ["carefulCounters", true],
     // the force marches to its assembly area while the scout looks at the place,
     // and does not go in before he has reported (AIC_fnc_allocateForces,
     // AIC_fnc_assaultCycle); off: it stays at home until he is there

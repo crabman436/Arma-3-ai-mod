@@ -112,6 +112,7 @@ class CfgFunctions
             class assaultCycle {};
             class hHour {};
             class helpCycle {};
+            class lostTo {};
             class checkAttackFeasibility {};
             class effectiveEnemyPower {};
             class allocateRetreats {};

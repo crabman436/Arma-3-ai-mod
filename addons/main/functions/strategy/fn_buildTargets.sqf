@@ -271,12 +271,9 @@ if (_hqThreat > 0 && { _hqOwned }) then {
             if (_careful && { _isHostile } && { (_now - _metAt) < AIC_EST_HALF_LIFE } && { _reconContacts < 0 || { _reconAt < _metAt } }) then {
                 _known = _known max AIC_WALKIN_GARRISON max (_priority * _perPriority * AIC_EST_PRIOR_SHARE);
             };
-            // the same for a place that has just beaten its garrison: no single
-            // squad goes there (setting "helpTogether", AIC_fnc_helpCycle)
-            private _lostAt = _obj getOrDefault ["lostTime", -1e6];
-            if (_together && { _isHostile } && { (_now - _lostAt) < AIC_EST_HALF_LIFE } && { _reconContacts < 0 || { _reconAt < _lostAt } }) then {
-                _known = _known max AIC_WALKIN_GARRISON;
-            };
+            // the same for a place whose garrison has just been beaten: whoever did
+            // that is still there, however few of them are seen
+            if (_isHostile) then { _known = _known max ([_cmd, _obj] call AIC_fnc_lostTo); };
             // a stalled assault asks for more (AIC_fnc_assaultCycle)
             private _boost = _obj getOrDefault ["attackBoost", 1];
             if !(_boost isEqualType 0) then { _boost = 1; };

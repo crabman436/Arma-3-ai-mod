@@ -516,6 +516,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `helpTogether` | true | Squads sent to help a place that falls before they are there gather outside with the others and retake it together, or turn round when they are too few (see "Bases and garrisons"; needs `stagedAssaults`). Off: a squad that rides there gets off at the lost place by itself |
 | `knowEnemyBases` | true | The commander knows where the enemy's main base is when the mission marks it on the map (`aic_base_<side>`), not who is in it. Lookouts, ambushes and guns face it from the start and vehicles keep clear of it (see "Bases and garrisons"). Off: he learns where the enemy is only from sightings and objectives |
 | `secondLine` | true | When a place is lost the next one on the enemy's way gets squads from the bases and the rear at once, as many as the lost garrison had, for 20 minutes (see "Bases and garrisons"). Off: each place asks for itself, for the enemies seen near it |
+| `carefulCounters` | true | A place you have just lost is thought to be held by at least as many as its garrison had, less with time, until a scout has looked at it. A scout goes there before the counter-attack, also to a village (see "Bases and garrisons"). Off: the counter-attack is sized for the few enemies seen there |
 | `frontTownsFirst` | true | A town that lies behind another one the enemy holds does not become the main attack before that one, also when it scores better or a squad is on its way there already. It can be a supporting attack at the same time |
 | `keepPressure` | true | The next attack is prepared while the first town is being cleared and leaves as one force when it falls. After a success without heavy losses it follows after a minute at most, and worn squads rest longer in the place they took (see "Attacks"). Off: the reserve goes in as soon as an attack goes well, and the whole army pauses for five minutes after it |
 | `nightAssaults` | true | Staged assaults on towns wait for the night when it is less than 30 minutes away and at least half of the attackers have night vision |
@@ -876,6 +877,12 @@ stays there. Those who are there already
 hold it instead of leaving for a counter-attack. A counter-attack that is under way goes on. When there
 is none because the general is too weak, the RPT says so once. If the next place is a base,
 nobody is sent: it has its guard and its squads.
+
+**The counter-attack** is measured by who beat the garrison (`carefulCounters`). The men who were driven out
+see little of the enemy, so the general assumes that the lost place is held by at least as many as its
+garrison had, half of that after 15 minutes and nobody after 45: the enemy's main force moves on. First he
+sends a scout, whatever the size of the place. With the scout's report the attack is sized for what is really
+there. If no scout can go or none comes back, he attacks only with enough for the garrison he assumes.
 
 Help **comes together** (`helpTogether`). When the place falls before its help is
 there, nobody goes on to it squad by squad: with half of what an attack on it needs
@@ -2498,6 +2505,7 @@ from the RPT:
   two attacks and a helicopter that arrive together (`t_h_hour`),
   help on its way to a place that falls (`t_help`),
   squads from the rear for the next place after a loss (`t_second_line`),
+  the scout before a counter-attack (`t_careful_counter`),
   an armed car in a base (`t_hunt`),
   an alarm that comes before the attack (`t_early_alarm`) and the help that
   sets out with it (`t_alarm_help`),
