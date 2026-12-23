@@ -55,7 +55,8 @@ _c deleteAt "gunReports";
 // (the guns stay from here on, the gunship too until it is its turn)
 { (_x get "settings") set ["gunsMove", false]; } forEach [_c, _e];
 _set2 set ["useAir", false];
-waitUntil { sleep 1; ([_mortar] call AIC_fnc_gunRounds) >= 0 && { !(_mortarG getVariable ["AIC_gunsMoving", false]) } };
+private _free0 = time;
+waitUntil { sleep 1; (([_mortar] call AIC_fnc_gunRounds) >= 0 && { !(_mortarG getVariable ["AIC_gunsMoving", false]) }) || { time - _free0 > 300 } };
 sleep 25;
 
 // ---------------------------------------------------------------- our own men on their way there
@@ -201,7 +202,7 @@ _a set ["goTime", _asked];
 _c set ["smokeRequests", [[[+_p1], _asked, "T"]]];
 waitUntil {
     [_c] call AIC_fnc_supportCycle;
-    if ((_mRec getOrDefault ["taskPos", []]) isEqualTo [] && { (_c getOrDefault ["smokeRequests", []]) isNotEqualTo [] }) then { sleep 30; false } else { true }
+    if ((_mRec getOrDefault ["taskPos", []]) isEqualTo [] && { (_c getOrDefault ["smokeRequests", []]) isNotEqualTo [] }) then { sleep 30; time - _asked > 600 } else { true }
 };
 _aim = _mRec getOrDefault ["taskPos", []];
 [_id, _aim isNotEqualTo [] && { (_aim distance2D _p1) < 100 }, format ["the only battery lays it from its new position, %1 s after it was asked for (%2)", round (time - _asked), _aim]] call AIC_T_check;

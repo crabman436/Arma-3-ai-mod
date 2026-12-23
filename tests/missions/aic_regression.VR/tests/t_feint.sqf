@@ -138,8 +138,6 @@ _left pushBack ([west, [1700, -1410] call AIC_T_at, 8] call AIC_T_squad);
     private _r = _x call _fnc_rec;
     { _r set _x } forEach [["task", "DEFEND"], ["objective", _village get "id"], ["taskPos", _village get "pos"], ["home", _village get "id"], ["taskTime", time - 1000], ["opReserve", true]];
 } forEach _left;
-_c deleteAt "garrisonsTime";
-_c deleteAt "garrisonsSig";
 [_c] call AIC_fnc_garrisonStatus;
 [4, units _attack] call _fnc_op;
 (_c get "operation") set ["supports", [_other get "id"]];

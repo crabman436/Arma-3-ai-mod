@@ -57,7 +57,7 @@ _c set ["knownEnemies", []];
 
 // an ambush ahead of them
 private _spot = _armed getPos [220, getDir _armed];
-private _foe = [east, [_spot, 100, "2*hills + trees - houses", [5, 0], _spot] call AIC_fnc_bestPlace, 4] call AIC_T_squad;
+private _foe = [east, [_spot, 100, "2*hills + trees - houses", 0, _spot] call AIC_fnc_bestPlace, 4] call AIC_T_squad;
 { _x setSkill 0.2; } forEach (units _foe);
 _foe reveal [_armed, 4];
 _foe setCombatMode "RED";
