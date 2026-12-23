@@ -27,7 +27,8 @@
  *     ABOARD - in the truck; at a base they are gone for good.
  *   A prisoner whom a player has tied up with ACE's cable ties (ACE's unit
  *   variable "ace_captives_isHandcuffed") is that player's: no truck takes
- *   him, nobody leads him away and his own side does not free him.
+ *   him, nobody leads him away and his own side does not free him. Once the
+ *   ties are off he is an ordinary prisoner again.
  *   Commander keys "surrendered" (own men who gave up) and
  *   "prisonersTaken" are counted for AIC_fnc_report.
  *
@@ -56,7 +57,8 @@ private _records = (values (_cmd getOrDefault ["groupData", createHashMap])) sel
 // ---------------------------------------------------------------------------
 private _fnc_tied = {_this getVariable ["ace_captives_isHandcuffed", false]};
 private _fnc_men = {(units (_this get "group")) select {alive _x && {!(_x call _fnc_tied)}}};
-private _list = (_cmd getOrDefault ["prisoners", []]) select {(_x call _fnc_men) isNotEqualTo []};
+private _fnc_left = {((units (_this get "group")) findIf {alive _x}) >= 0}; // (tied ones too: they may be cut loose again)
+private _list = (_cmd getOrDefault ["prisoners", []]) select {_x call _fnc_left};
 private _fetching = [];
 {
     private _errand = _x getOrDefault ["errand", createHashMap];
@@ -164,6 +166,10 @@ private _waiting = [];
         } forEach ((units _g) select {!(_x call _fnc_tied)});
         [_g] call AIC_fnc_deleteGroup; // (only once it is empty)
     };
+    // those who are tied stay behind, and on the list
+    if ((_p get "state") in ["GONE", "FREE"] && {((units (_p get "group")) findIf {alive _x && {_x call _fnc_tied}}) >= 0}) then {
+        _p set ["state", "WAIT"]; _p set ["since", _now];
+    };
 } forEach _list;
 
 // one more truck
@@ -179,7 +185,7 @@ private _waiting = [];
     break;
 } forEach _waiting;
 // (the other side's commander adds to the list while this runs: only what is finished is taken out, at once)
-isNil {_cmd set ["prisoners", (_cmd getOrDefault ["prisoners", []]) select {!((_x get "state") in ["GONE", "FREE"]) && {(_x call _fnc_men) isNotEqualTo []}}]; true};
+isNil {_cmd set ["prisoners", (_cmd getOrDefault ["prisoners", []]) select {!((_x get "state") in ["GONE", "FREE"]) && {_x call _fnc_left}}]; true};
 if (!_on) exitWith {0};
 
 // ---------------------------------------------------------------------------
