@@ -77,6 +77,8 @@ private _waiting = 0;
         continue;
     };
     if !((_y getOrDefault ["task", ""]) in ["TRANSPORT", "RTB"] && {_type in ["MOTOR", "MECH"] || {_type isEqualTo "HELI" && {_useAir}}}) then {continue};
+    // (AIC_fnc_findTransport leaves out one that failed on its last ride)
+    if ((time - (_y getOrDefault ["rideFailTime", -1e6])) < AIC_RIDE_ABORT_COOLDOWN) then {continue};
     // (an armed carrier on a ride stays with the squad it carries: AIC_fnc_transportReturn)
     if ((_y get "task") isEqualTo "TRANSPORT" && {_type in ["MOTOR", "MECH"]} && {!((_y getOrDefault ["transportOnly", false]) isEqualTo true)}) then {continue};
     private _v = _y getOrDefault ["transportVeh", objNull];
