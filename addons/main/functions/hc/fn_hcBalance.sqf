@@ -18,7 +18,8 @@
         per call. Groups of a headless client that disconnects return to the
         server on their own (engine) and are handed out again here. A group
         handed over on the march (AIC_fnc_setMarch) is taken off it for the
-        change of owner and put back on it by the next call.
+        change of owner and put back on it when the client has it, as a
+        garrison is settled at its posts again (AIC_fnc_hcSettle).
 
         Setting "useHeadlessClients" (default true) turns it on. Called by
         AIC_fnc_commanderCycle right after AIC_fnc_registerGroups. Server only.
@@ -38,17 +39,12 @@
 params [["_cmd", createHashMap, [createHashMap]]];
 
 if (!isServer || { count _cmd == 0 }) exitWith { 0 };
-// groups handed over on the march last time: back on it, now that the new
-// owner has them (before the exits below: the client may be gone again)
+// groups handed over last time that are not settled there yet: back on the
+// march, back at their posts (before the exits below: the client may be gone
+// again; not one still on its way, after a cycle asked for early)
 {
-    if (!isNull _x && { (_x getVariable ["AIC_marchResume", false]) isEqualTo true }) then {
-        [_x, true] call AIC_fnc_setMarch;
-    };
-    // and a garrison back at its posts (what held it there may be lost with the old owner)
-    if (!isNull _x && { _x getVariable ["AIC_resettle", false] }) then {
-        _x setVariable ["AIC_resettle", nil];
-        [_cmd, _x] call AIC_fnc_resettle;
-    };
+    if (!isNull _x && { _x getVariable ["AIC_resettle", false] }
+        && { !local _x || { scriptDone (_x getVariable ["AIC_hcSettle", scriptNull]) } }) then { [_cmd, _x] call AIC_fnc_hcSettle; };
 } forEach (_cmd getOrDefault ["groups", []]);
 if !(([_cmd, "useHeadlessClients"] call AIC_fnc_getSetting) isEqualTo true) exitWith { 0 };
 // the opening plan: nearly every group gets an order in this very frame, and
@@ -69,6 +65,8 @@ private _candidates = (_cmd getOrDefault ["groups", []]) select {
     && { typeName _rec isEqualTo "HASHMAP" }
     && { count _rec > 0 }
     && { !(_x getVariable ["AIC_noHC", false]) }
+    // (on its way to one already)
+    && { !(_x getVariable ["AIC_resettle", false]) }
     && { (_rec getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH", "ARMOR"] }
     && { !((_rec getOrDefault ["transportOnly", false]) isEqualTo true) }
     // a recovery or supply vehicle: AIC_fnc_towCycle works on the server only
@@ -213,7 +211,7 @@ private _moved = 0;
     // end any march before changing owner so AIC_marchAutoCombat is restored
     // on the server instead of orphaned locally; cannot run after setGroupOwner
     // once ownership moves. The order stays the same, so nothing else would
-    // put the group back on the march: the next call here does
+    // put the group back on the march: AIC_fnc_hcSettle does
     // ("AIC_marchResume"), or at once if the handover fails
     private _wasMarching = (_grp getVariable ["AIC_marching", false]) isEqualTo true;
     [_grp, false] call AIC_fnc_setMarch;
@@ -232,7 +230,9 @@ private _moved = 0;
         };
         _moved = _moved + 1;
         if (_wasMarching) then { _grp setVariable ["AIC_marchResume", true]; };
+        // what is given again on the client, as soon as it has the group
         _grp setVariable ["AIC_resettle", true];
+        _grp setVariable ["AIC_hcSettle", [_cmd, _grp, _to] spawn AIC_fnc_hcSettle];
     } else {
         _grp setVariable ["AIC_hc", nil, true];
         if (_wasMarching) then { [_grp, true] call AIC_fnc_setMarch; };
