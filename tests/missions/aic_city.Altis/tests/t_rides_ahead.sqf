@@ -3,7 +3,8 @@
 // foot is picked up on the road when that is faster than walking, one that is almost there is not
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "RIDESAHEAD";
-private _c = [west, [["ridesForAttack", true], ["useParadrop", false], ["useAirlift", false], ["useAir", false], ["useHeadlessClients", false], ["manageDynSim", false],
+// (the squad halts as soon as the truck is ordered; with setting "walkFirst" only when it is near: t_walk_first)
+private _c = [west, [["walkFirst", false], ["ridesForAttack", true], ["useParadrop", false], ["useAirlift", false], ["useAir", false], ["useHeadlessClients", false], ["manageDynSim", false],
     ["cacheDistance", 0], ["transportMinDistance", 800], ["fortifyObjectives", false]]] call AIC_T_cmd;
 private _gd = _c get "groupData";
 private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };

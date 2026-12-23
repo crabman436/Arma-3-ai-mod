@@ -88,7 +88,8 @@ private _hr = _help call _fnc_rec;
 ([_c] call AIC_fnc_helpWanted) params ["_left"];
 _c deleteAt "transportPool";
 [_c] call AIC_fnc_ridesAhead;
-private _rides = { ((_x call _fnc_rec) get "task") isEqualTo "TRANSPORTED" } count [_attack, _late];
+// (at once, or it drives after the squad: setting "walkFirst")
+private _rides = { ((_x call _fnc_rec) get "task") isEqualTo "TRANSPORTED" || { "rideMeet" in (_x call _fnc_rec) } } count [_attack, _late];
 [_id, _left isEqualTo [] && { ((_close call _fnc_rec) get "task") isEqualTo "REINFORCE" } && { _rides == 1 }, format ["only the squad near the place is left (%1): the other truck picks up one that attacks (%2)", _left, _rides]] call AIC_T_check;
 
 // --- a place just taken -------------------------------------------------------------------------------

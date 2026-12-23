@@ -64,6 +64,11 @@ if (_longFirst && {!(([_cmd, "arriveTogether"] call AIC_fnc_getSetting) isEqualT
     _later = _far >= AIC_RIDES_LONGER * _way && {_takes > ([_way, "FOOT"] call AIC_fnc_travelTime)};
 };
 if (_way < AIC_WAVE_DISTANCE && {!_later}) exitWith {false};
+// (setting "walkFirst": it marches, and AIC_fnc_ridesAhead sends the first vehicle that is free after it)
+if (!_later && {([_cmd, "walkFirst"] call AIC_fnc_getSetting) isEqualTo true}) exitWith {
+    ["%1: group %2 sets off on foot to '%3' (%4 m), no vehicle free", [_cmd getOrDefault ["side", sideUnknown], groupId _group, _objective, round _way]] call AIC_fnc_log;
+    false
+};
 
 private _fnc_waiting = {
     params ["_r"];

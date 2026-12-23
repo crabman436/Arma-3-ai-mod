@@ -160,6 +160,9 @@ createHashMapFromArray [
     // minutes, and goes with half of what the planner asked for at least (AIC_fnc_assaultCycle);
     // off: only rides are waited for
     ["waitForRest", true],
+    // a squad that gets a truck sets off at once on foot and is picked up on the march, instead of
+    // standing until the truck is there or one is free (AIC_fnc_sendAfter)
+    ["walkFirst", true],
     // those who would be at the assembly area long before the others set out later, own vehicles
     // above all, and vehicles wait there out of sight of the place (AIC_fnc_setOutLater);
     // off until it has been compared in whole battles

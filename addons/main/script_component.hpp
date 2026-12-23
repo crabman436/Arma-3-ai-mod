@@ -704,6 +704,18 @@
 #define AIC_TOGETHER_SLIP 300
 #define AIC_TOGETHER_MAX 900
 #define AIC_TOGETHER_BACK 300
+// a squad sets off on foot and the truck comes after it (setting "walkFirst",
+// AIC_fnc_sendAfter, AIC_fnc_meetCycle): the squad halts when the truck is HALT m away; the
+// truck is where they meet within REACH m, is sent on after STEER s at the earliest when it
+// is OFF m wrong, stops for enemies when the squad is within NEAR m, HOLD s at most;
+// two squads SHARE m apart may share one
+#define AIC_MEET_HALT 300
+#define AIC_MEET_REACH 150
+#define AIC_MEET_STEER 45
+#define AIC_MEET_OFF 400
+#define AIC_MEET_NEAR 1000
+#define AIC_MEET_HOLD 180
+#define AIC_MEET_SHARE 200
 // how long it takes to get somewhere (AIC_fnc_travelTime), counted in a test battle
 // of 45 minutes: m/s on foot as the crow flies, m/s on the road and how many times
 // longer than the straight line that is, s for a squad to get aboard

@@ -1,0 +1,129 @@
+/*
+ * Name: AIC_fnc_meetCycle
+ * Description:
+ *   Trucks that drive after squads on the march (server; errand "MEET",
+ *   AIC_fnc_sendAfter; every commander cycle, first step of AIC_fnc_ridesAhead):
+ *     - within AIC_MEET_HALT m of the squad: the squad halts and the ride is ordered
+ *       (AIC_fnc_issueOrder, AIC_fnc_orderTransport); the other squads it was sent after
+ *       join it (AIC_fnc_joinRide) or go on on foot;
+ *     - there, and the squad does not come nearer, or the squad goes another way than
+ *       thought (AIC_MEET_OFF m): it drives on (AIC_fnc_meetDrive);
+ *     - enemies known near the squad or the truck, or the squad was in a fight in the
+ *       last minute: the truck stops, the squad does not wait for it. After
+ *       AIC_MEET_HOLD s it drives home, and the squad is not picked up for
+ *       AIC_RIDE_ABORT_COOLDOWN s;
+ *     - it drives home as well when the squad has another order or is nearly there
+ *       (sooner on foot than with the truck), and when it does not get to it.
+ *
+ * Parameters:
+ *   0: HASHMAP - commander
+ *
+ * Returns:
+ *   Nothing
+ *
+ * Example:
+ *   [_cmd] call AIC_fnc_meetCycle;
+ */
+
+#include "\z\aic\addons\main\script_component.hpp"
+
+params [["_cmd", createHashMap, [createHashMap]]];
+
+private _side = _cmd getOrDefault ["side", sideUnknown];
+private _groupData = _cmd getOrDefault ["groupData", createHashMap];
+private _min = [_cmd, "transportMinDistance"] call AIC_fnc_getSetting;
+private _fnc_rec = {_groupData getOrDefault [hashValue _this, createHashMap]};
+private _trucks = (values _groupData) select {_x isEqualType createHashMap && {((_x getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""]) isEqualTo "MEET"}};
+{
+    private _tRec = _x;
+    private _errand = _tRec get "errand";
+    private _tGroup = _tRec get "group";
+    private _v = [[_tGroup, false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
+    // the squads that still march to that place, with more than a short way to go
+    private _squads = [];
+    {
+        private _r = _x call _fnc_rec;
+        private _l = [_x, false] call AIC_fnc_groupLeader;
+        private _m = _r getOrDefault ["rideMeet", []];
+        if (_m isEqualTo [] || {(_m select 0) isNotEqualTo _tGroup}) then {continue};
+        _m params ["", "", "_task", "_pos", "_objective"];
+        private _marches = !isNull _l && {isNull objectParent _l} && {(_r getOrDefault ["task", ""]) isEqualTo _task} && {(_r getOrDefault ["objective", ""]) isEqualTo _objective}
+            && {_objective isNotEqualTo "" || {((_r getOrDefault ["taskPos", _pos]) distance2D _pos) < AIC_ROAD_SAME}};
+        if (_marches && {(_l distance2D _pos) > _min} && {isNull _v || {[_v, _l, _l distance2D _pos] call AIC_fnc_rideFaster}}) then {_squads pushBack _x; continue};
+        _r deleteAt "rideMeet";
+        // (nearly there: no other one is sent after it either)
+        if (_marches) then {_r set ["aheadTried", time]};
+    } forEach (_errand getOrDefault ["squads", []]);
+    ([_cmd, _tRec] call AIC_fnc_errandState) params ["_state", "_detail"];
+    // (it is no use any more: later = true, nobody tries for the squads again for a while)
+    private _fnc_end = {
+        params ["_why", ["_later", false]];
+        {
+            private _r = _x call _fnc_rec;
+            _r deleteAt "rideMeet";
+            if (_later) then {_r set ["aheadTried", time]};
+        } forEach _squads;
+        ["%1: %2 does not pick up squads on the march any more: %3", [_side, groupId _tGroup, _why]] call AIC_fnc_log;
+        if (_state isEqualTo "LOST") then {
+            _tRec deleteAt "errand";
+            if ((_tRec getOrDefault ["task", ""]) isEqualTo "SUPPLY") then {[_tRec, true] call AIC_fnc_setIdle};
+        } else {
+            [_cmd, _tRec, _tRec getOrDefault ["frontHome", ""]] call AIC_fnc_errandEnd;
+        };
+    };
+    if (_state isEqualTo "LOST") then {[_detail] call _fnc_end; continue};
+    if (_squads isEqualTo []) then {["they are nearly there or have another order"] call _fnc_end; continue};
+    if ((time - (_errand getOrDefault ["began", time])) > AIC_CONVOY_TIMEOUT) then {["it does not get to them", true] call _fnc_end; continue};
+    // the nearest one first
+    private _near = _squads apply {[_v distance2D (leader _x), _squads find _x]};
+    _near sort true;
+    (_near select 0) params ["_d", "_n"];
+    private _group = _squads select _n;
+    _squads deleteAt _n;
+    _squads = [_group] + _squads;
+    _errand set ["squads", _squads];
+    private _rec = _group call _fnc_rec;
+    (_rec get "rideMeet") params ["", "_since", "_task", "_pos", "_objective"];
+
+    private _danger = _state isEqualTo "BACK" || {([_cmd, getPosATL _v, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []} || {_d < AIC_MEET_NEAR && {
+        (time - (_rec getOrDefault ["lastEngaged", -1e6])) < 60 || {([_cmd, getPosATL (leader _group), AIC_PICKUP_DANGER_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo []}
+    }};
+    if (_danger) then {
+        private _held = _errand getOrDefault ["holdSince", -1];
+        if (_held < 0) then {
+            [_cmd, _tRec, _squads, _pos, true] call AIC_fnc_meetDrive;
+            (_tRec get "errand") set ["holdSince", time];
+            ["%1: %2 stops %3 m from group %4, enemies are near; the squad marches on", [_side, groupId _tGroup, round _d, groupId _group]] call AIC_fnc_log;
+        } else {
+            if ((time - _held) > AIC_MEET_HOLD) then {["enemies near", true] call _fnc_end};
+        };
+        continue;
+    };
+
+    if (_d <= AIC_MEET_HALT) then {
+        ["%1: group %2 halts for its vehicle after %3 s on the march, it is %4 m away", [_side, groupId _group, round (time - _since), round _d]] call AIC_fnc_log;
+        {
+            private _r = _x call _fnc_rec;
+            private _m = _r get "rideMeet";
+            _r deleteAt "rideMeet";
+            // (the others join its ride when they are near enough, else they do not stop)
+            if (_forEachIndex == 0 || {((leader _x) distance2D (leader _group)) < AIC_RIDE_JOIN_RANGE && {(_rec getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"}}) then {
+                [_cmd, _x, _m select 2, +(_m select 3), _m select 4, true] call AIC_fnc_issueOrder;
+                if ((_r getOrDefault ["task", ""]) isNotEqualTo "TRANSPORTED") then {_r set ["aheadTried", time]};
+            };
+        } forEach _squads;
+        if ((_rec getOrDefault ["task", ""]) isNotEqualTo "TRANSPORTED" && {((_tRec getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""]) isEqualTo "MEET"}) then {["the ride could not be ordered"] call _fnc_end};
+        continue;
+    };
+
+    // (the squad comes to it: it waits)
+    private _was = _errand getOrDefault ["lastD", 1e9];
+    _errand set ["lastD", _d];
+    private _new = "holdSince" in _errand || {_state isEqualTo "THERE" && {_d > _was - 10}};
+    if (!_new && {_state isEqualTo "GO"} && {(time - (_errand getOrDefault ["steered", 0])) > AIC_MEET_STEER}) then {
+        // m the squad is off the line from the place where they meet to its target
+        private _at = _errand get "pos";
+        _new = ((leader _group) distance2D _pos) < (_at distance2D _pos) - AIC_MEET_OFF || {_d < (_v distance2D _at) - AIC_MEET_OFF};
+    };
+    if (_new) then {[_cmd, _tRec, _squads, _pos] call AIC_fnc_meetDrive};
+} forEach _trucks;

@@ -67,7 +67,7 @@ private _squads = [];
     private _left = _l distance2D _pos;
     if (_left <= _min) then {continue};
     // (nobody calls a vehicle into a fight; a ride that failed or was refused is not tried again at once)
-    if ((time - (_y getOrDefault ["lastEngaged", -1e6])) < 60 || {"roadWalk" in _y}
+    if ((time - (_y getOrDefault ["lastEngaged", -1e6])) < 60 || {"roadWalk" in _y} || {"rideMeet" in _y}
         || {(time - ((_y getOrDefault ["rideAbortTime", -1e6]) max (_y getOrDefault ["aheadTried", -1e6]))) < AIC_RIDE_ABORT_COOLDOWN}) then {continue};
     private _id = _y getOrDefault ["objective", ""];
     if !(_id in _attacked) then {_attacked set [_id, [_cmd, _id] call AIC_fnc_placeAttacked]};

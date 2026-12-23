@@ -36,7 +36,7 @@ if (_help && {(time - ((_cmd getOrDefault ["helpRides", [time, time]]) select 0)
 // one at a time
 ((values (_cmd getOrDefault ["groupData", createHashMap])) findIf {
     _x isEqualType createHashMap && {(_x getOrDefault ["transportOnly", false]) isEqualTo true} && {(_x getOrDefault ["task", ""]) in ["SUPPLY", "TOW"]}
-        && {((_x getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""]) isNotEqualTo "AHEAD"} && {
+        && {!(((_x getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""]) in ["AHEAD", "MEET"])} && {
         private _truck = [[_x getOrDefault ["group", grpNull], false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
         !isNull _truck && {([_truck] call AIC_fnc_supplyRoles) isEqualTo []}
     }

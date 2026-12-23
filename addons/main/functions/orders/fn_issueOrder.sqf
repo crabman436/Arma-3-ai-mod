@@ -89,7 +89,10 @@
  *       "airliftDistance" or over water between two held airfields puts the
  *       squad on a transport plane (AIC_fnc_airliftFor), several squads per
  *       plane.
- *     - An unforced ATTACK of an INF group that found no ride can wait for a
+ *     - With setting "walkFirst" the squad does not wait for a truck that is not
+ *       beside it: it sets off on foot and the truck drives after it
+ *       (AIC_fnc_sendAfter, AIC_fnc_meetCycle).
+ *     - Without that setting an unforced ATTACK of an INF group that found no ride can wait for a
  *       vehicle that is out (AIC_fnc_waitForRide): the order is queued again,
  *       the group keeps its current task and the function returns true.
  *     - An unforced ATTACK of a group on foot or with its own vehicle that
@@ -443,6 +446,7 @@ if (_curTask isNotEqualTo "TRANSPORTED") then {
 // (no new ride within 600 s of an aborted one: "rideAbortTime" is set by
 // AIC_fnc_transportCycle, so a failing vehicle cannot cause abort/re-ride loops)
 private _noRide = false; // it looked for one and there is none
+private _after = false; // it walks, and a truck drives after it if that is faster (AIC_fnc_sendAfter)
 if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask isNotEqualTo "TRANSPORTED"} && {!_walks}
     && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}
     && {([_cmd, "useTransport"] call AIC_fnc_getSetting) isEqualTo true}) then {
@@ -467,7 +471,10 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
         private _helps = _first && {_task in ["REINFORCE", "DEFEND"]} && {[_cmd, _objective] call AIC_fnc_placeAttacked};
         private _others = _first && {!_force} && {!_helps};
         private _fnc_ride = {
-            private _g = [_cmd, _group, _pos] call AIC_fnc_findTransport;
+            // (one that drives after it already, or after a squad beside it)
+            private _g = [_cmd, _group, _pos, _objective] call AIC_fnc_meetTruck;
+            if (!isNull _g) exitWith {_g};
+            _g = [_cmd, _group, _pos] call AIC_fnc_findTransport;
             if (isNull _g || {!_others && {!_helps}}) exitWith {_g};
             private _v = _g getVariable ["AIC_transportVehicle", objNull];
             private _left = _leader distance2D _pos;
@@ -486,6 +493,8 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
             _tGrp = call _fnc_ride;
         };
         if (!isNil "_tGrp" && {_tGrp isEqualType grpNull} && {!isNull _tGrp}) then {
+            _after = [_cmd, _tGrp, _group, _task, _pos, _objective] call AIC_fnc_sendAfter;
+            if (_after) exitWith {};
             private _r = [_cmd, _tGrp, _group, _rideDest, _task, _pos, _objective] call AIC_fnc_orderTransport;
             if (!isNil "_r" && {_r isEqualTo true}) then { _task = "TRANSPORTED"; };
         } else {
@@ -495,9 +504,12 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
 };
 // every vehicle is out: wait for one to come back when that is faster than
 // walking (its order is queued again)
-if (_task == "ATTACK" && {_type == "INF"} && {!_force} && {!_walks} && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}
+if (_task == "ATTACK" && {_type == "INF"} && {!_force} && {!_walks} && {!_after} && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}
     && {[_cmd, _group, _pos, _objective] call AIC_fnc_waitForRide}) exitWith {true};
 _record deleteAt "rideWait";
+// (a truck that drives after it for another order turns back: AIC_fnc_meetCycle)
+private _meet = _record getOrDefault ["rideMeet", []];
+if (_meet isNotEqualTo [] && {_task isNotEqualTo (_meet select 2) || {_objective isNotEqualTo (_meet select 4)} || {((_meet select 3) distance2D _pos) > AIC_ROAD_SAME}}) then {_record deleteAt "rideMeet"};
 // nothing else can come: a tank with room for them
 if (_noRide && {([_cmd, "armourPairs"] call AIC_fnc_getSetting) isEqualTo true}) then {
     private _tGrp = [_cmd, _group, _pos, -1, [], true] call AIC_fnc_findTransport;

@@ -4,7 +4,8 @@
 // ten minutes per operation at most (AIC_fnc_spareTruck)
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "RIDESFIRST";
-private _c = [west, [["ridesForAttack", true], ["useParadrop", false], ["useAirlift", false], ["useAir", false], ["useHeadlessClients", false], ["transportMinDistance", 800]]] call AIC_T_cmd;
+// (with setting "walkFirst" nobody waits for a truck: t_walk_first)
+private _c = [west, [["walkFirst", false], ["ridesForAttack", true], ["useParadrop", false], ["useAirlift", false], ["useAir", false], ["useHeadlessClients", false], ["transportMinDistance", 800]]] call AIC_T_cmd;
 private _gd = _c get "groupData";
 private _base = [0, -800] call AIC_T_at;
 private _town = [0, 2600] call AIC_T_at;
