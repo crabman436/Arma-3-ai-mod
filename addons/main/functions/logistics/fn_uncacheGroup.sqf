@@ -4,8 +4,9 @@
     Description:
         Brings back the men AIC_fnc_cacheGroup stored: each one is created in
         his group where he stood, with his class, loadout, direction, damage,
-        skill, rank, stance and garrison variables, and gets AIC's unit
-        event handlers. A garrison man stays at his spot (doStop). The
+        skill, rank, stance, traits and garrison variables, and gets AIC's unit
+        event handlers. A garrison man stays at his spot (doStop) and has his
+        place in the building again (AIC_fnc_claimPos). The
         leader's damage is on again; the record's "cache" is cleared. The
         group keeps its parked state (the engine freezes the new men too)
         until something wakes it. Called by AIC_fnc_setGroupSim before any
@@ -44,7 +45,7 @@ isNil {
         private _leader = leader _group;
         if (!isNull _leader) then { _leader allowDamage true; };
         {
-            _x params ["_class", "_loadout", "_posASL", "_dir", "_damage", "_skill", "_rank", "_unitPos", "_vars"];
+            _x params ["_class", "_loadout", "_posASL", "_dir", "_damage", "_skill", "_rank", "_unitPos", "_vars", "_traits"];
             private _u = _group createUnit [_class, ASLToAGL _posASL, [], 0, "CAN_COLLIDE"];
             if (isNull _u) then { continue };
             _u setPosASL _posASL;
@@ -55,11 +56,16 @@ isNil {
             _u setRank _rank;
             _u setUnitPos _unitPos;
             { _u setVariable [_x select 0, _x select 1]; } forEach _vars;
+            { _u setUnitTrait [_x, _x in _traits]; } forEach AIC_TRAITS;
+            private _building = _u getVariable ["AIC_building", objNull];
+            private _bp = _u getVariable ["AIC_buildingPos", []];
+            if (!isNull _building && { _bp isNotEqualTo [] }) then { [_building, _u, _bp] call AIC_fnc_claimPos; };
             // a garrison man stays at his spot instead of running into formation
             if ((_u getVariable ["AIC_garrisonSpot", []]) isNotEqualTo []) then { doStop _u; };
             [_cmd, _group, _u] call AIC_fnc_attachGroupEHs;
             _made = _made + 1;
         } forEach _cache;
+        if (!isNull _leader) then { _leader setVariable ["AIC_storedPos", nil]; };
     };
 };
 if (_made > 0) then {

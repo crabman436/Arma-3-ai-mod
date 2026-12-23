@@ -228,7 +228,7 @@ if (!_on) exitWith {
                         if (_task isEqualTo "RETREAT") then {
                             [_cmd, _grp, "DEFEND", _spot, _placeId, true] call AIC_fnc_issueOrder;
                         };
-                        if (({ alive _x } count (units _grp)) < (_rec getOrDefault ["initialSize", 1])) then {
+                        if (([_rec] call AIC_fnc_squadSize) < (_rec getOrDefault ["initialSize", 1])) then {
                             _rec set ["refillDue", [_placeId, time]];
                         };
                         _rec deleteAt "recover";
@@ -361,7 +361,8 @@ if (!_on) exitWith {
     if ((time - (_rec getOrDefault ["refillTry", -1e6])) < AIC_RECOVER_RETRY) then { continue };
     _rec set ["refillTry", time];
     private _initial = _rec getOrDefault ["initialSize", 0];
-    if (!(_initial isEqualType 0) || { (count _alive) >= _initial }) then { _rec deleteAt "refillDue"; continue };
+    private _men = [_rec] call AIC_fnc_squadSize;
+    if (!(_initial isEqualType 0) || { _men >= _initial }) then { _rec deleteAt "refillDue"; continue };
     private _b = [_cmd, _due select 0] call AIC_fnc_getObjective;
     private _bPos = _b getOrDefault ["pos", []];
     private _r = _b getOrDefault ["radius", 300];
@@ -374,7 +375,7 @@ if (!_on) exitWith {
         [_cmd, _grp, false] call AIC_fnc_setGroupSim;
         _rec set ["garrisonDone", false];
         _rec set ["garrisonToken", -1];
-        if (((count _alive) + _added) >= _initial) then { _rec deleteAt "refillDue"; };
+        if ((_men + _added) >= _initial) then { _rec deleteAt "refillDue"; };
     };
 } forEach _groupData;
 

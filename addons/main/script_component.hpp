@@ -1150,6 +1150,8 @@
 #define AIC_CACHE_CALM 300
 #define AIC_CACHE_BACK 0.75
 #define AIC_CACHE_WATCH 5
+// what a stored man can do: kept with him (AIC_fnc_cacheGroup)
+#define AIC_TRAITS ["medic", "engineer", "explosiveSpecialist", "UAVHacker"]
 
 // ---------------------------------------------------------------- garrison pathfinding
 // s a garrison must be calm (no "lastEngaged") before its men at their spots

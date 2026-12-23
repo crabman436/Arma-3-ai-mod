@@ -54,6 +54,7 @@ class CfgFunctions
             class hasCombatAmmo {};
             class isCombatMag {};
             class groupLeader {};
+            class squadSize {};
         };
 
         class intel
@@ -114,6 +115,7 @@ class CfgFunctions
             class waterPos {};
             class garrisonBlock {};
             class garrisonBuildings {};
+            class claimPos {};
             class garrisonPath {};
             class resettle {};
             class monitorGarrison {};

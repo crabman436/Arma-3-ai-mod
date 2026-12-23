@@ -10,7 +10,8 @@
  *   the men it has in store (AIC_fnc_baseStock, "men") and
  *   "replaceLossesPerHour" men an hour (commander key "refills": base id
  *   -> times), only while the side holds it and no threat cluster or
- *   known contact is within AIC_THREAT_RADIUS of it. Nothing for a group
+ *   known contact is within AIC_THREAT_RADIUS of it. A stored squad
+ *   (AIC_fnc_cacheGroup) is brought back for it. Nothing for a group
  *   with a player, one riding, or one that is not infantry / motorised /
  *   mechanised / armoured.
  *
@@ -45,9 +46,6 @@ if (([_cmd, _basePos, AIC_THREAT_RADIUS] call AIC_fnc_nearestThreat) isNotEqualT
 private _rec = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _group, createHashMap];
 if (count _rec == 0) exitWith { 0 };
 if (!((_rec getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH", "ARMOR"]) || { (_rec getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED"] }) exitWith { 0 };
-// a cached group has only its leader in the world (record "cache"): its men
-// come back with AIC_fnc_uncacheGroup, the refill waits for that ("refillDue")
-if ((_rec getOrDefault ["cache", []]) isNotEqualTo []) exitWith { 0 };
 private _alive = (units _group) select { alive _x };
 if (_alive isEqualTo [] || { (_alive findIf { isPlayer _x }) >= 0 }) exitWith { 0 };
 private _leader = leader _group;
@@ -55,7 +53,7 @@ if (isNull _leader || { !alive _leader } || { !isNull objectParent _leader && { 
 
 private _initial = _rec getOrDefault ["initialSize", count _alive];
 if !(_initial isEqualType 0) then { _initial = count _alive };
-private _missing = (round _initial) - (count _alive);
+private _missing = (round _initial) - ([_rec] call AIC_fnc_squadSize);
 if (_missing <= 0) exitWith { 0 };
 
 // the base's budget: men in the last hour
@@ -75,6 +73,11 @@ _n = _n min (floor ([_cmd, _base, "men", 0] call AIC_fnc_baseStock));
 if (_n <= 0) exitWith {
     ["refill: base '%1' has no men in store for group %2", [_baseId, groupId _group]] call AIC_fnc_log;
     0
+};
+// (a stored squad, AIC_fnc_cacheGroup: its men come back now that somebody joins them)
+if ((_rec getOrDefault ["cache", []]) isNotEqualTo []) then {
+    [_cmd, _group] call AIC_fnc_uncacheGroup;
+    _alive = (units _group) select { alive _x };
 };
 
 // the classes: the roster the group was registered with, else the leader's

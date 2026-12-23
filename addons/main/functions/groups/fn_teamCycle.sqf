@@ -5,18 +5,23 @@
  *   Teams of one squad (same "teamId", AIC_fnc_splitGroup) merge into the
  *   biggest of them once nobody is on a ride or in a fight (60 s without
  *   contact), they have the same task and objective, their leaders are
- *   within AIC_TEAM_MERGE_RADIUS, and they have been apart for at least
+ *   within AIC_TEAM_MERGE_RADIUS (men who were sent out, as lookouts or to an
+ *   ambush, or left behind by a ride, record "rejoin": anywhere in the same
+ *   place), and they have been apart for at least
  *   AIC_TEAM_MIN_APART seconds, so a flank can develop. Teams that never meet
  *   stop being teams AIC_TEAM_LIFETIME seconds after their last ride, and go
- *   on as ordinary groups. A group on DEFEND that takes anybody in takes its
- *   positions again, so everybody gets a place.
+ *   on as ordinary groups (with "rejoin" not before they have arrived). Teams
+ *   that are parked or stored (AIC_fnc_cacheGroup) are woken for it. A group
+ *   on DEFEND that takes anybody in takes its positions again, so everybody
+ *   gets a place.
  *   Remnants: an infantry group shot down to AIC_REMNANT_SIZE men or fewer
  *   (from at least 4, so sniper and AT pairs are left alone) joins the
  *   nearest infantry group with room (AIC_SQUAD_MAX_SIZE) within
  *   AIC_REMNANT_JOIN_RADIUS.
- *   Groups flagged "AIC_exclude" / "AIC_noSplit", parked groups and groups
- *   with anybody in a vehicle never take part. A group left empty is deleted
- *   by its "Empty" handler.
+ *   Groups flagged "AIC_exclude" / "AIC_noSplit" and groups with anybody in a
+ *   vehicle never take part (a team may have men at static weapons), nor do
+ *   parked groups with a remnant. A group left empty is deleted by its "Empty"
+ *   handler.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -43,7 +48,7 @@ private _side = _cmd getOrDefault ["side", sideUnknown];
 private _sizes = createHashMap;
 private _freeMap = createHashMap;
 
-// free to merge: infantry on foot, awake, under command, not fighting
+// free to merge: infantry on foot (or at a static weapon), under command, not fighting
 // groups with a place in an assault (support by fire, assault, reserve):
 // their lanes lie closer than the merge radius, they stay apart
 private _assaultGroups = createHashMap;
@@ -72,9 +77,8 @@ private _fnc_free = {
         && {!(_brokenUntil isEqualType 0 && {_brokenUntil > time})}
         && {!(_grp getVariable ["AIC_exclude", false])}
         && {!(_grp getVariable ["AIC_noSplit", false])}
-        && {!dynamicSimulationEnabled _grp}
         && {!(_engaged isEqualType 0) || {(time - _engaged) > 60}}
-        && {((units _grp) findIf {isPlayer _x || {alive _x && {!isNull objectParent _x}}}) < 0};
+        && {((units _grp) findIf {isPlayer _x || {alive _x && {!isNull objectParent _x} && {!((objectParent _x) isKindOf "StaticWeapon")}}}) < 0};
     _freeMap set [_gKey, _res];
     _res
 };
@@ -112,6 +116,7 @@ private _fnc_merge = {
         _to set ["initialSize", _toInit + (_from getOrDefault ["initialSize", count _units])];
     };
     _from set ["teamId", 0];
+    _from deleteAt "rejoin";
     // positions again, so the newcomers get one as well (team merges defer this once per squad)
     if (!_deferDefend && { (_to getOrDefault ["task", ""]) isEqualTo "DEFEND" }) then {
         [_cmd, _toGrp, "DEFEND", _to getOrDefault ["taskPos", []], _to getOrDefault ["objective", ""], true] call AIC_fnc_issueOrder;
@@ -124,7 +129,7 @@ private _records = [];
     if (_x isEqualType createHashMap) then {
         private _g = _x getOrDefault ["group", grpNull];
         if (_g isEqualType grpNull && {!isNull _g}) then {
-            private _sz = {alive _x} count (units _g);
+            private _sz = [_x] call AIC_fnc_squadSize;
             if (_sz > 0) then {
                 _sizes set [hashValue _g, _sz];
                 _records pushBack _x;
@@ -154,12 +159,17 @@ private _teams = createHashMap;
     // the last team standing is an ordinary group again
     if (count _list < 2) then {
         (_list select 0) set ["teamId", 0];
+        (_list select 0) deleteAt "rejoin";
         continue;
     };
     // the clock starts when the last ride has ended
     // (or before the men sent out are back: lookouts, an ambush, mines being cleared)
-    if ((_list findIf {(_x getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED", "LOOKOUT", "STAFF", "AMBUSH", "CLEAR"]}) >= 0) then {
-        {_x set ["teamTime", time]} forEach _list;
+    private _away = (_list findIf {(_x getOrDefault ["task", ""]) in ["LOOKOUT", "STAFF", "AMBUSH", "CLEAR"]}) >= 0;
+    if (_away || {(_list findIf {(_x getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED"]}) >= 0}) then {
+        {
+            _x set ["teamTime", time];
+            if (_away) then {_x set ["rejoin", true]};
+        } forEach _list;
         continue;
     };
 
@@ -182,6 +192,8 @@ private _teams = createHashMap;
     };
 
     private _leadGrp = _lead get "group";
+    // (sent out, or left behind by a ride)
+    private _rejoin = (_list findIf {_x getOrDefault ["rejoin", false]}) >= 0;
     private _leadKey = hashValue _leadGrp;
     private _joined = 0;
     private _leadLdr = [_leadGrp, false] call AIC_fnc_groupLeader;
@@ -190,6 +202,11 @@ private _teams = createHashMap;
         private _leadObj = _lead getOrDefault ["objective", ""];
         private _leadPos = getPosATL _leadLdr;
         private _leadOwner = groupOwner _leadGrp;
+        // these go back to their squad wherever it stands in the place
+        private _reach = AIC_TEAM_MERGE_RADIUS;
+        if (_rejoin && {_leadObj isNotEqualTo ""}) then {
+            _reach = _reach max (2 * (([_cmd, _leadObj] call AIC_fnc_getObjective) getOrDefault ["radius", 0]));
+        };
         {
             private _rec = _x;
             private _rGrp = _rec get "group";
@@ -201,10 +218,15 @@ private _teams = createHashMap;
                 && {[_rec] call _fnc_free}
                 && {(_rec getOrDefault ["task", ""]) isEqualTo _leadTask}
                 && {(_rec getOrDefault ["objective", ""]) isEqualTo _leadObj}
-                && {(_rLdr distance2D _leadPos) < AIC_TEAM_MERGE_RADIUS}
-                // both on the same machine (server or one headless client)
-                && {(groupOwner _rGrp) isEqualTo _leadOwner}
+                && {(_rLdr distance2D _leadPos) < _reach}
             ) then {
+                // both on the same machine (server or one headless client); a stored squad
+                // stays on the server, so its men are called there (AIC_fnc_callHome)
+                if ((groupOwner _rGrp) isNotEqualTo _leadOwner) exitWith {
+                    if ((_lead getOrDefault ["cache", []]) isNotEqualTo []) then {[_rec, 120] call AIC_fnc_callHome};
+                };
+                // (parked or stored, AIC_fnc_cacheGroup: awake, with all their men)
+                {[_cmd, _x, false] call AIC_fnc_setGroupSim} forEach [_leadGrp, _rGrp];
                 if ([_rec, _lead, true] call _fnc_merge) then {
                     _used set [hashValue _rGrp, true];
                     _used set [_leadKey, true];
@@ -220,11 +242,19 @@ private _teams = createHashMap;
         };
         _merges = _merges + _joined;
         ["%1: squad %2 is back together (%3 teams joined)", [_side, groupId _leadGrp, _joined]] call AIC_fnc_log;
-        if (({(_x getOrDefault ["teamId", 0]) > 0} count _list) < 2) then {_lead set ["teamId", 0]};
+        if (({(_x getOrDefault ["teamId", 0]) > 0} count _list) < 2) then {
+            _lead set ["teamId", 0];
+            _lead deleteAt "rejoin";
+        };
     };
 
-    if ((time - (_lead getOrDefault ["teamTime", time])) > AIC_TEAM_LIFETIME) then {
-        {_x set ["teamId", 0]} forEach _list;
+    // (whoever is still walking home to his squad is waited for)
+    if ((time - (_lead getOrDefault ["teamTime", time])) > AIC_TEAM_LIFETIME
+        && {!_rejoin || {(_list findIf {(_x get "group") getVariable ["AIC_marching", false]}) < 0}}) then {
+        {
+            _x set ["teamId", 0];
+            _x deleteAt "rejoin";
+        } forEach _list;
     };
 } forEach _teams;
 
@@ -234,7 +264,7 @@ private _remnantPool = [];
 {
     private _grp = _x get "group";
     private _key = hashValue _grp;
-    if (!(_key in _used) && { [_x] call _fnc_free }) then {
+    if (!(_key in _used) && { !dynamicSimulationEnabled _grp } && { ((units _grp) findIf { alive _x && { !isNull objectParent _x } }) < 0 } && { [_x] call _fnc_free }) then {
         private _sz = _sizes get _key;
         private _gLdr = [_grp, false] call AIC_fnc_groupLeader;
         if (_sz < AIC_SQUAD_MAX_SIZE && { !isNull _gLdr }) then {
