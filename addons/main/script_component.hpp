@@ -630,6 +630,19 @@
 #define AIC_WAVE_WAIT_PER_KM 100
 #define AIC_WAVE_RETRY 20
 #define AIC_WAVE_STAGE_WAIT 1200
+// the trucks are for the attack (setting "ridesForAttack"): no errands for this
+// long (s) per operation at most (AIC_fnc_spareTruck) but for a wounded man with
+// less than DYING s left; one with LONGER times the way of another squad rides
+// before it, and that one sets out later, LATER s at most, so that both are there at
+// about the same time: a ride is reckoned with BOARD s and PER_KM s per km, the walk
+// with WALK s per km
+#define AIC_RIDES_HOLD 600
+#define AIC_RIDES_DYING 600
+#define AIC_RIDES_LONGER 2
+#define AIC_RIDES_LATER 240
+#define AIC_RIDES_BOARD 150
+#define AIC_RIDES_PER_KM 80
+#define AIC_RIDES_WALK 250
 
 // ---------------------------------------------------------------- crowds
 // this many infantry groups with their leaders this close (m) are a crowd:

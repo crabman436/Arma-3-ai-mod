@@ -76,12 +76,9 @@ private _on = ([_cmd, "recoverBroken"] call AIC_fnc_getSetting) isEqualTo true;
 private _together = ([_cmd, "fallBackTogether"] call AIC_fnc_getSetting) isEqualTo true;
 // the vehicles are for the attack first: squads wait for one (AIC_fnc_waitForRide),
 // or the next attack is about to leave (AIC_fnc_operationCycle)
-private _op = _cmd getOrDefault ["operation", createHashMap];
-private _attackFirst = ([_cmd, "keepPressure"] call AIC_fnc_getSetting) isEqualTo true && {
-    "gather" in _op || { (time - (_op getOrDefault ["left", -1e6])) < AIC_NEXT_RIDES }
-    || { ((values _groupData) findIf { _x isEqualType createHashMap
-        && { (time - ((_x getOrDefault ["rideWait", []]) param [1, -1e6])) < (3 * AIC_WAVE_RETRY + 30) } }) >= 0 }
-};
+// (asked every cycle: AIC_fnc_spareTruck counts from the first time)
+private _attackFirst = [_cmd] call AIC_fnc_ridesWanted;
+_attackFirst = _attackFirst && { ([_cmd, "keepPressure"] call AIC_fnc_getSetting) isEqualTo true };
 
 // a recovery given up: the group is left to the garrison system (IDLE where
 // it stands, so garrisonCycle homes it; a DEFEND of a held place or the base stays)
