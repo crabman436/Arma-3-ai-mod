@@ -98,7 +98,8 @@ _wrong = [];
 _asked = 0;
 {
     private _gun = getText (_x >> "pylonWeapon");
-    if (_gun isEqualTo "" || { !([configName _x] call AIC_fnc_isCombatMag) }) then { continue };
+    // (a fuel tank or a launcher for show has a dummy for a weapon)
+    if (_gun isEqualTo "" || { "dummy" in (toLowerANSI _gun) } || { !([configName _x] call AIC_fnc_isCombatMag) }) then { continue };
     _asked = _asked + 1;
     if !([_gun] call AIC_fnc_isRealWeapon) then { _wrong pushBackUnique _gun; };
 } forEach ("true" configClasses (configFile >> "CfgMagazines"));
@@ -120,7 +121,7 @@ private _fnc_arms = {
         if (_gun isNotEqualTo "") then { _found pushBackUnique _gun; };
     } forEach ("true" configClasses (_x >> "Components" >> "TransportPylonsComponent" >> "Pylons"));
     // (by name something to shoot with: neither flares, lights, switches nor jammers)
-    private _names = _found select { private _w = toLowerANSI _x; (["horn", "smoke", "flare", "cmlauncher", "light", "laser", "fake", "mastersafe", "dummy", "alq", "fcs", "duke"] findIf { _x in _w }) < 0 };
+    private _names = _found select { private _w = toLowerANSI _x; (["horn", "smoke", "flare", "cmlauncher", "cmdispenser", "light", "laser", "fake", "mastersafe", "dummy", "alq", "aaq", "lwircm", "fcs", "duke"] findIf { _x in _w }) < 0 };
     if (_names isEqualTo []) then { continue };
     _asked = _asked + 1;
     if ((_found findIf { [_x] call AIC_fnc_isRealWeapon }) < 0) then { _wrong pushBack [configName _x, _names]; };
