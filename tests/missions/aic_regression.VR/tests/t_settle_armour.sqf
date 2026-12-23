@@ -1,5 +1,5 @@
 // a town just taken keeps armour of its own (setting "settleArmour"): of three IFVs and a tank in it two IFVs stay with
-// the garrison, the others are free for the next attack. One that is lost is replaced by another one that is there. They
+// the garrison, the others are free for the next attack. One that is lost is replaced by another one there that can fight. They
 // stay for 15 minutes, longer while the enemy is near; the only one a side has does not stay
 #include "\z\aic\addons\main\script_component.hpp"
 
@@ -81,14 +81,19 @@ private _go = (_plan select { (_x get "task") isEqualTo "ATTACK" }) apply { _x g
 [_id, (_go arrayIntersect _others) isNotEqualTo [] && { (_plan findIf { (_x get "group") in _stay }) < 0 },
     format ["the next attack takes %1 of the others, these have no other order", count (_go arrayIntersect _others)]] call AIC_T_check;
 
-// --- one is lost ------------------------------------------------------------------------------------------------
+// --- one is lost, and the third IFV has nothing left to shoot with ------------------------------------------------------------------------------------------------
 private _lost = _stay select 0;
+private _empty = (_others - [_tank select 1]) select 0;
+private _emptyV = objectParent leader _empty;
+_emptyV setVehicleAmmo 0;
 { if ((_x select 1) isEqualTo _lost) then { (_x select 0) setDamage 1; deleteVehicle (_x select 0) } } forEach _ifvs;
 { deleteVehicle _x } forEach units _lost;
 sleep 1;
 call _fnc_cycle;
 private _after = call _fnc_stay;
-[_id, count _after == 2 && { (_stay select 1) in _after } && { !((_tank select 1) in _after) }, format ["one is lost: the third IFV takes its place (%1 stay)", count _after]] call AIC_T_check;
+[_id, count _after == 2 && { (_stay select 1) in _after } && { (_tank select 1) in _after } && { !(_empty in _after) },
+    format ["one is lost: the tank takes its place (%1 stay), not the IFV without ammunition", count _after]] call AIC_T_check;
+_emptyV setVehicleAmmo 1;
 
 // --- how long -----------------------------------------------------------------------------------------------------
 private _fnc_enemy = { // that much of the enemy is seen 500 m out
