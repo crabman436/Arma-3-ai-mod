@@ -6,12 +6,14 @@
  *   right, on the left (6 m outside the wing tip or the rotor, level with the
  *   middle) and behind the tail. The truck gets the nearer side, another truck
  *   for the same aircraft the other one. A place is out where another vehicle
- *   or aircraft stands, or a wall; one on the runway comes last. All of them in
- *   use: it waits AIC_APRON_WAIT m away (0). All of them blocked and no
- *   other truck there: the nearer side after all (3).
+ *   or aircraft stands, or a wall; one on a runway or taxiway comes last. All of
+ *   them in use: it waits AIC_APRON_WAIT m away, not ahead of the nose (0). All of
+ *   them blocked and no other truck there: the nearer side after all (3).
+ *   An aircraft with very long wings (more than 18 m each) is served from
+ *   behind only: beside it a truck would be out of reach or under the wing.
  *   The truck comes along the aircraft, from the front or from behind,
  *   and drives on the same way afterwards. To the far side it goes round the
- *   tail, never past the nose.
+ *   tail, or crosses at least 25 m ahead of the nose when it comes from there.
  *
  * Parameters:
  *   0: OBJECT - truck
@@ -39,17 +41,24 @@ private _fnc_at = {
     params ["_x", "_y"];
     [(_c select 0) + _x * cos _d + _y * sin _d, (_c select 1) - _x * sin _d + _y * cos _d, 0]
 };
+// (AIC_fnc_onRunway: lines along the middle of runways and taxiways; an aircraft often stands on one)
+private _fnc_rolls = {
+    params ["_p"];
+    [_p, AIC_APRON_RUNWAY] call AIC_fnc_onRunway
+};
 // half the width and half the length; a rotor counts whole (the blades may stand at an angle)
 private _fnc_half = {
     params ["_v"];
-    private _turns = _v isKindOf "Helicopter";
+    private _turns = _v isKindOf "Helicopter" || {getNumber (configOf _v >> "vtol") > 0};
     (if (_turns) then {boundingBoxReal _v} else {boundingBoxReal [_v, "Geometry"]}) params ["_lo", "_hi"];
     private _hx = (abs (_lo select 0)) max (_hi select 0);
     [if (_turns) then {1.1 * _hx + 0.5} else {_hx}, (abs (_lo select 1)) max (_hi select 1)]
 };
 ([_air] call _fnc_half) params ["_hx", "_hy"];
-_hx = _hx min 14;
-_hy = _hy min 18;
+private _wide = _hx > 18;
+// (so that the truck reaches it: AIC_SUPPLY_REACH)
+_hx = _hx min 18;
+_hy = _hy min 17;
 private _off = _hx + 6;
 private _back = _hy + 7;
 
@@ -87,12 +96,13 @@ private _fnc_open = {
 (_air worldToModel (getPosATL _truck)) params ["_tx", "_ty"];
 private _near = [-1, 1] select (_tx >= 0);
 private _places = [[_near, [_near * _off, 0] call _fnc_at, _d], [-_near, [-_near * _off, 0] call _fnc_at, _d], [2, [0, -_back] call _fnc_at, _d + 90]];
+if (_wide) then {_places = [_places select 2]};
 private _good = _places select {
     _x params ["_n", "_p", "_dir"];
     !(_n in _used) && {[_p] call _fnc_free} && {[_p, _dir] call _fnc_clear} && {[_p] call _fnc_open}
 };
 if (3 in _used) then {_good = []};
-private _pick = _good findIf {!([_x select 1] call AIC_fnc_onRunway)};
+private _pick = _good findIf {!([_x select 1] call _fnc_rolls)};
 private _place = switch (true) do {
     case (_pick >= 0): {_good select _pick};
     case (_good isNotEqualTo []): {_good select 0};
@@ -108,9 +118,10 @@ if (_side == 0) exitWith {
     {
         private _p = _c getPos [AIC_APRON_WAIT, _dir + _x];
         _p set [2, 0];
-        if ([_p] call _fnc_free && {!([_p] call AIC_fnc_onRunway)}) exitWith {_wait = _p};
-    } forEach [0, 20, -20, 40, -40, 60, -60];
-    if (_wait isEqualTo []) then {_wait = _c getPos [AIC_APRON_WAIT, _dir]; _wait set [2, 0]};
+        (_air worldToModel _p) params ["_wx", "_wy"];
+        if (!(_wy > 0 && {abs _wx < 25}) && {[_p] call _fnc_free} && {!([_p] call _fnc_rolls)}) exitWith {_wait = _p};
+    } forEach [0, 20, -20, 40, -40, 60, -60, 90, -90];
+    if (_wait isEqualTo []) then {_wait = [_near * AIC_APRON_WAIT, 0] call _fnc_at};
     [0, _wait, [], []]
 };
 
@@ -118,22 +129,34 @@ private _stop = _place select 1;
 private _s = [_side, _near] select (_side == 3);
 private _way = [];
 private _exit = [];
-if (_side == 2) then {
+// (where it drives on to must be free too, and no runway: else back the way it came, else nowhere)
+private _fnc_exit = {_this findIf {[_x] call _fnc_free && {!([_x] call _fnc_rolls)}}};
+private _exits = [];
+// (past the wing on the truck's side)
+private _past = [_near * (_off + 8), 0] call _fnc_at;
+if (_side == 2 || {_wide}) then {
     // across behind the tail
     if (abs _tx > 18 || {_ty > -_hy}) then {_way pushBack ([_near * AIC_APRON_LANE, -_back] call _fnc_at)};
-    if (_ty > 0 && {abs _tx < _off + 6}) then {_way insert [0, [[_near * (_off + 8), 0] call _fnc_at]]};
-    _exit = [-_near * AIC_APRON_LANE, -_back - 6] call _fnc_at;
+    if (_ty > 0 && {abs _tx < _off + 6}) then {_way insert [0, [_past]]};
+    _exits = [[-_near * AIC_APRON_LANE, -_back - 6] call _fnc_at, [_near * AIC_APRON_LANE, -_back - 6] call _fnc_at];
 } else {
     private _from = [-1, 1] select (_ty >= 0);
     if (_s != _near) then {
-        // round the tail
-        _from = -1;
-        if (_ty > -_hy) then {_way pushBack ([_near * (_off + 8), 0] call _fnc_at)};
-        _way pushBack ([0, -_hy - 22] call _fnc_at);
+        // m ahead of its middle where the straight way from the front would cross
+        private _cross = AIC_APRON_LANE + (_ty - AIC_APRON_LANE) * _off / (_off + abs _tx);
+        if (_ty > AIC_APRON_LANE && {_cross >= _hy + 25 || {!([_past] call _fnc_free)}}) then {
+            if (_cross < _hy + 25) then {_way pushBack ([0, _hy + 30] call _fnc_at)};
+        } else {
+            // round the tail
+            _from = -1;
+            if (_ty > -_hy) then {_way pushBack _past};
+            _way pushBack ([0, -_hy - 22] call _fnc_at);
+        };
     };
     if ((_truck distance2D _stop) > 20) then {_way pushBack ([_s * _off, _from * AIC_APRON_LANE] call _fnc_at)};
-    _exit = [_s * (_off + 12), -_from * AIC_APRON_LANE] call _fnc_at;
+    _exits = [[_s * (_off + 12), -_from * AIC_APRON_LANE] call _fnc_at, [_s * (_off + 12), _from * AIC_APRON_LANE] call _fnc_at];
 };
 _way = _way select {[_x] call _fnc_free};
-if (_side == 3 || {!([_exit] call _fnc_free)}) then {_exit = []};
+private _i = _exits call _fnc_exit;
+if (_side != 3 && {_i >= 0}) then {_exit = _exits select _i};
 [_side, _stop, _way, _exit]

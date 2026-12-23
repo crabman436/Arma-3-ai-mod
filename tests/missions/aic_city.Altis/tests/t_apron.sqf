@@ -59,6 +59,19 @@ private _fnc_places = { ([[], [1], [-1], [1, -1], [1, -1, 2]] apply { [_truck, _
 private _with = call _fnc_places;
 [_id, (_with apply { _x select 0 }) isEqualTo [-1, -1, 2, 2, 0], format ["the other plane stands on the right: the left side, the tail when that is taken, then he waits (%1)", _with apply { _x select 0 }]] call AIC_T_check;
 [_id, (round ((_with select 4 select 1) distance2D _air)) == AIC_APRON_WAIT, format ["he waits %1 m away", round ((_with select 4 select 1) distance2D _air)]] call AIC_T_check;
+// (trucks that come from ahead of it: neither waiting nor on the way out in front of the nose)
+private _back = getPosATL _truck;
+_truck setPosATL (_at getPos [200, _dir + 5]);
+sleep 0.5;
+private _ahead = [_truck, _air, [1, -1, 2]] call AIC_fnc_apronStop;
+(_air worldToModel (_ahead select 1)) params ["_wx", "_wy"];
+[_id, (_ahead select 0) == 0 && { !(_wy > 0 && { abs _wx < 25 }) }, format ["a truck that comes from ahead does not wait in front of the nose (%1 m to the side, %2 m ahead)", round _wx, round _wy]] call AIC_T_check;
+private _over = [_truck, _air, []] call AIC_fnc_apronStop;
+private _points = (_over select 2) apply { (_air worldToModel _x) apply { round _x } };
+[_id, (_over select 0) == -1 && { count _points == 1 } && { (_points select 0 select 1) > 20 }, format ["with the other plane on his side he comes from ahead on the left (place %1, over %2)", _over select 0, _points]] call AIC_T_check;
+_truck setPosATL _back;
+_truck setVelocity [0, 0, 0];
+sleep 1;
 private _away = getPosATL (_other select 0);
 (_other select 0) setPosATL (_at getPos [300, _dir + 90]);
 sleep 0.5;
@@ -175,6 +188,32 @@ _air setVehicleAmmo 0.1;
 [[_air, _other select 0], 240] call _fnc_watch;
 ["a plane with another one beside it", [-1, 2]] call _fnc_judge;
 [_id, alive _air && { alive (_other select 0) } && { damage _air < 0.05 } && { damage (_other select 0) < 0.05 } && { (_air distance2D _at) < 5 }, "nobody ran into a plane"] call AIC_T_check;
+
+// --- the plane rolls while a truck is on its way ---------------------------------------------------------------------
+private _fuel = _trucks select 1;
+[((_fuel select 1) call _fnc_rec), true] call AIC_fnc_setIdle;
+(((_trucks select 0) select 1) call _fnc_rec) set ["task", "HOLD"];
+(_fuel select 0) setVehiclePosition [_spots select 1, [], 0, "NONE"];
+_air setFuel 0.3;
+sleep 1;
+[_c] call AIC_fnc_updateGroups;
+[_c] call AIC_fnc_supplyCycle;
+private _sent = (((_fuel select 1) call _fnc_rec) getOrDefault ["supplyTarget", objNull]) isEqualTo _air;
+private _t0 = time;
+private _rolled = 0;
+while { time - _t0 < 1.5 } do {
+    _air setVelocityModelSpace [0, 3, 0];
+    _rolled = abs speed _air;
+    sleep 0.02;
+};
+_air setVelocityModelSpace [0, 3, 0];
+[_c] call AIC_fnc_supplyCycle;
+private _after = ((_fuel select 1) call _fnc_rec) getOrDefault ["task", "-"];
+_air setVelocity [0, 0, 0];
+[_id, _sent && { _rolled > 5 } && { _after isNotEqualTo "SUPPLY" }, format ["a plane that rolls (%1 km/h) is not followed: the truck was sent (%2) and is free again (%3)", round _rolled, _sent, _after]] call AIC_T_check;
+_air setVehiclePosition [_at, [], 0, "NONE"];
+_air setDir _dir;
+sleep 2;
 
 // --- a new order 40 m before it ------------------------------------------------------------------------------
 { deleteVehicleCrew _x; deleteVehicle _x } forEach [_other select 0];

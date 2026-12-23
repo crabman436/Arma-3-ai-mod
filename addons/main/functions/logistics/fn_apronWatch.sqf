@@ -73,7 +73,8 @@ private _fnc_driven = {
 private _ended = -1;
 private _drivesOn = false;
 while {alive _truck && {(_truck getVariable ["AIC_apronId", 0]) == _id}} do {
-    private _on = !isNull _air && {(_rec getOrDefault ["task", ""]) isEqualTo "SUPPLY"} && {(_rec getOrDefault ["supplyTarget", objNull]) isEqualTo _air};
+    // (the time: a job nobody looks after any more, its commander is gone)
+    private _on = !isNull _air && {(time - (_rec getOrDefault ["taskTime", time])) < AIC_SUPPLY_TIMEOUT + 60} && {(_rec getOrDefault ["task", ""]) isEqualTo "SUPPLY"} && {(_rec getOrDefault ["supplyTarget", objNull]) isEqualTo _air};
     if (!_on && {_ended < 0}) then {_ended = time};
     private _toAir = (if (isNull _air) then {1e6} else {_truck distance2D _air}) min (if (isNull _was) then {1e6} else {_truck distance2D _was});
     if (!_on && {_toAir > AIC_APRON_OUT || {(time - _ended) > AIC_APRON_END}}) exitWith {};
@@ -93,7 +94,7 @@ while {alive _truck && {(_truck getVariable ["AIC_apronId", 0]) == _id}} do {
             [_grp] call AIC_fnc_crewBack;
             private _wp = _grp addWaypoint [_exit, 0];
             _wp setWaypointType "MOVE";
-            _wp setWaypointCompletionRadius 8;
+            _wp setWaypointCompletionRadius 5;
             [_grp, "setCurrentWaypoint", _wp] call AIC_fnc_do;
         };
     };

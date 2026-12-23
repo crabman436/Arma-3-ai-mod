@@ -323,6 +323,8 @@ private _taken = [];
         // helicopter left the ground (AIC_fnc_isLanded: a low hover counts)
         case (isPlayer (effectiveCommander _target)): {"a player commands the vehicle"};
         case (_target isKindOf "Air" && {!([_target] call AIC_fnc_isLanded)}): {"the helicopter took off"};
+        // (no truck runs after a plane that taxis; once it stands it is served again)
+        case (_careful && {_target isKindOf "Plane"} && {(abs (speed _target)) > 5}): {"the plane rolls"};
         case (([_cmd, getPosATL _target, AIC_SUPPLY_DANGER_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo []): {"enemies near the vehicle"};
         default {""};
     };
