@@ -52,7 +52,8 @@ private _fnc_whole = {
 waitUntil { sleep 1; time > 210 };
 
 private _a = createHashMap;
-// each group: [type, power, m from its place, m/s it comes nearer, [phase of its ride, s in it]];
+// each group: [type, power, m from its place, m/s it comes nearer, [phase of its ride, s in it]
+// or ["MEET", crew of the lorry that drives after it, m between the two]];
 // 0 m: it is in place. Those left over are not part of it
 private _fnc_case = {
     params ["_list", ["_since", AIC_ASSAULT_WAIT + 20], ["_late", -1]]; // (m/s in the last 30 s, if that was another speed)
@@ -60,7 +61,7 @@ private _fnc_case = {
     _town deleteAt "failedUntil";
     {
         private _r = _x;
-        { _r deleteAt _x } forEach ["stageWay", "final", "airAssault", "transportPhase", "phaseTime"];
+        { _r deleteAt _x } forEach ["stageWay", "final", "airAssault", "transportPhase", "phaseTime", "rideMeet"];
         { _r set _x } forEach [["task", "DEFEND"], ["objective", _base get "id"], ["taskPos", _base get "pos"], ["staged", false], ["lastHit", -1e6]];
     } forEach _recs;
     {
@@ -79,6 +80,12 @@ private _fnc_case = {
         private _p = _at getPos [_m, _tPos getDir (_base get "pos")];
         [_forEachIndex, _p] call _fnc_put;
         if (_m > 0) then { _r set ["stageWay", [_a get "key", time - 90, _m + ([_speed * 90, _late * 30] select (_late >= 0)), time - 30, _m + ([_speed, _late] select (_late >= 0)) * 30]] };
+        if ((_ride param [0, ""]) isEqualTo "MEET") then {
+            _ride params ["", "_by", "_apart"];
+            (vehicle leader _by) setPosATL (_p getPos [_apart, 90]);
+            _r set ["rideMeet", [_by, time, "ATTACK", +_tPos, _tid]];
+            _ride = [];
+        };
         if (_ride isNotEqualTo []) then {
             { _r set _x } forEach [["task", "TRANSPORTED"], ["transportPhase", _ride select 0], ["phaseTime", time - (_ride select 1)], ["final", createHashMapFromArray [["task", "ATTACK"], ["pos", +_tPos], ["objective", _tid]]]];
         };
@@ -140,6 +147,22 @@ private _old = [["RIDE", AIC_ASSAULT_COMING + 60] call _fnc_rider] call _fnc_cas
 // (it stood until half a minute ago)
 _now = [[["INF", 8, 0, 0], ["INF", 8, 0, 0], ["MOTOR", 8, 1500, 0]], AIC_ASSAULT_WAIT + 20, 10] call _fnc_case;
 [_id, _now isEqualTo "STAGE", format ["a car that stood and set out half a minute ago counts as coming (%1)", call _fnc_why]] call AIC_T_check;
+
+// --- a lorry drives after them while they march (setting "walkFirst", AIC_fnc_sendAfter) -------------------
+// (three squads 3.5 km out, 1000 s left to wait: about 1130 s on foot, 650 s with a lorry 1 km from them,
+// 1100 s with one 4.5 km from them)
+(["B_Truck_01_transport_F", [-2500, 600] call AIC_T_at] call AIC_T_veh) params ["", "_crew"];
+private _fnc_march = {
+    params [["_apart", -1]];
+    private _list = [["MECH", 7, 0, 0], ["MOTOR", 3, 0, 0]];
+    for "_i" from 1 to 3 do { _list pushBack (["INF", 8, 3500, 3] + ([[["MEET", _crew, _apart]], []] select (_apart < 0))) };
+    _list
+};
+private _foot = [[] call _fnc_march] call _fnc_case;
+_now = [[1000] call _fnc_march] call _fnc_case;
+private _why2 = call _fnc_why;
+private _farOff = [[4500] call _fnc_march] call _fnc_case;
+[_id, _foot isEqualTo "GO" && { _now isEqualTo "STAGE" } && { _farOff isEqualTo "GO" }, format ["10 of 34 there, three squads on the march: without a lorry nobody waits for them (%1), with one that brings them in time they are waited for (%2), with one that comes too late not (%3)", _foot, _why2, _farOff]] call AIC_T_check;
 
 // --- half of what was asked for ----------------------------------------------------------------------------
 _town set ["attackNeed", 0];
