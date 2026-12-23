@@ -1201,6 +1201,16 @@ A place whose built-up area is wider than `AIC_POST_LARGE` (200 m) is held in po
 - Setting `"garrisonVehiclePosts"` (default true). Constants `AIC_GARRISON_PER_BUILDING_MAX` 4, `AIC_BUILDING_HEIGHT_W` 6, `AIC_LAYOUT_MIN_HOUSES` 6, `AIC_POST_LARGE` 200, `AIC_POST_BELT` 0.55, `AIC_POST_CORE` 0.12, `AIC_POST_LOCAL_MIN` 80, `AIC_POST_LOCAL_MAX` 150, `AIC_CORE_EVERY` 4, `AIC_APPROACH_GAP` 40, `AIC_APPROACH_MAX` 8, `AIC_VEHPOST_NEAR` 15, `AIC_VEHPOST_TIMEOUT` 240, `AIC_VEHPOST_INF_RADIUS` 70, `AIC_VEHPOST_OUT_MAX` 60, `AIC_VEHPOST_SLOW` 120, `AIC_VEHPOST_SLOW_KMH` 20, `AIC_VEHPOST_HOLD` 20.
 - Tests: `aic_regression.VR` `t_posts`; new mission `aic_city.Altis` (`t_city`: Kavala with six squads, two car pairs and a mechanised squad; `t_airfield`: the main airport).
 
+# Town blocks 2026-12-22 (as built, I08 step 4)
+
+- `AIC_fnc_garrisonLayout`: new keys `"town"` (bool: at least `AIC_TOWN_DENSITY` 500 houses per square km of built-up area) and `"blocks"` (`[]` with fewer than `AIC_BLOCKS_MIN` 4): `[id "<x>_<y>", post [x, y, 0], distance, bearing, street spot [position, bearing] or []]` in fill order, the cells of one map-wide staggered grid of `AIC_BLOCK_SIZE` 130 m with two or more houses.
+- `AIC_fnc_garrisonBlock` (orders, new) — `[commander, group, objective, threatPos(optional)] call` → `[post, radius, bearing]`, `[]` without blocks. Of the blocks with the fewest squads of the side the nearest of the next 3 in fill order; with a threat of the next 8, 3 m per degree away from it; with a record `"defendSector"` set to another side by `AIC_fnc_garrisonStandTo` the best block there. Kept while the group defends the same objective. Commander key `"blockClaims"` (HashMap block id → groups), record key `"defendBlock"` (block id); also writes `"defendSector"`, `"defendSectorObj"`, `"defendBand"`.
+- `AIC_fnc_issueOrder` DEFEND, infantry: the block first; without blocks sector, band and post as before. Fighting vehicles of a base in a `"town"` get vehicle posts instead of a motor-pool place.
+- `AIC_fnc_garrisonVehicles`: slot kind `"S<block id>"` (street) after approaches and outposts, 40 m or more from every other post of the commander's objectives within 2 km.
+- `AIC_fnc_monitorGarrison`: a squad on foot, not engaged for 30 s, gets its positions from `AIC_GARRISON_EARLY` 350 m away; record key `"garrisonWalk"` (s, 90 + distance + radius) replaces the fixed 120 s. `AIC_fnc_orderDefend`: infantry moves at FULL speed.
+- `AIC_fnc_garrisonCycle` step 4: PATROL only while defenders > 3 x patrols in a home of 8 or more groups.
+- Test: `aic_city.Altis` `t_blocks`.
+
 # Recovery of broken groups 2026-11-07 (as built)
 
 - Settings `"recoverBroken"` (true), `"replaceLosses"` (true), `"replaceLossesPerHour"` (24). Constants `AIC_RALLY_SPOT_DIST` 1000, `AIC_RALLY_SPOT_NEAR` 1500, `AIC_RALLY_SPOT_CLEAR` 600, `AIC_RECOVER_ARRIVE` 150, `AIC_RECOVER_WAIT` 120, `AIC_RECOVER_RETRY` 120, `AIC_RECOVER_TIMEOUT` 1800.

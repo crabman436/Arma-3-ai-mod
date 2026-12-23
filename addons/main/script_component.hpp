@@ -76,6 +76,21 @@
 // m: the ground one infantry post covers (0.3 x built-up radius within these)
 #define AIC_POST_LOCAL_MIN 80
 #define AIC_POST_LOCAL_MAX 150
+// m: a large place is divided into blocks this wide, each with squads and
+// street posts of its own (garrisonLayout "blocks", garrisonBlock); fewer
+// blocks with houses than AIC_BLOCKS_MIN: held in belt and core instead
+#define AIC_BLOCK_SIZE 130
+#define AIC_BLOCKS_MIN 4
+// houses per square km of built-up area that make a place a town: vehicles of
+// a base in a town stand in its streets, not in a motor pool
+#define AIC_TOWN_DENSITY 500
+// m: a squad this close to its post goes straight to its positions
+// (monitorGarrison)
+#define AIC_GARRISON_EARLY 350
+// a man on his way to his position who has not moved for STILL s, from
+// STUCK_AFTER s after the squad was sent on, is stuck (AIC_fnc_monitorGarrison)
+#define AIC_GARRISON_STILL 30
+#define AIC_GARRISON_STUCK_AFTER 90
 // every n-th infantry group of a large place holds the core (issueOrder)
 #define AIC_CORE_EVERY 4
 // approaches of a place: degrees between two, and how many at most

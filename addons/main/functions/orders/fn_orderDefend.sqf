@@ -243,13 +243,14 @@ private _wpM = _group addWaypoint [_spot, 0];
 _wpM setWaypointType "MOVE";
 _wpM setWaypointBehaviour "AWARE";
 _wpM setWaypointCombatMode "YELLOW";
-_wpM setWaypointSpeed "NORMAL";
+_wpM setWaypointSpeed "FULL"; // at the double: a post is worth something once manned
 _wpM setWaypointFormation "WEDGE";
 _wpM setWaypointCompletionRadius 25;
 private _wpH = _group addWaypoint [_spot, 0];
 _wpH setWaypointType "HOLD";
 _wpH setWaypointBehaviour "AWARE";
 _wpH setWaypointCombatMode "YELLOW";
+_wpH setWaypointSpeed "NORMAL";
 _wpH setWaypointCompletionRadius 25;
 [_group, "setCurrentWaypoint", _wpM] call AIC_fnc_do;
 

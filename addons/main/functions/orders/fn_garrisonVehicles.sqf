@@ -13,7 +13,10 @@
  *        first, else those on the side the group arrives from.
  *     2. Outposts. Open high ground on the ring where no road comes in,
  *        facing outwards.
- *     3. The core. A road spot near the centre, facing the threat (or the
+ *     3. Streets. In a large town the side of a street in each block
+ *        (layout "blocks"), looking out along it, 40 m or more from any
+ *        other post.
+ *     4. The core. A road spot near the centre, facing the threat (or the
  *        first approach), the vehicles 15 m apart: whatever is left.
  *   A post is claimed in the objective key "vehPosts" (slot id ->
  *   [vehicle, group]); a claim lapses when the vehicle is gone, when its
@@ -174,11 +177,47 @@ if ((count _slots) < _need) then {
     } forEach _order;
 };
 
+// 3. the streets of the blocks (a town's garrison has more vehicles than roads
+// lead in), the threatened side and near ones first, not next to another post
+if ((count _slots) < _need) then {
+    private _blocks = _layout getOrDefault ["blocks", []];
+    private _taken = _slots apply {_x select 1};
+    // (the posts of other places too: the HQ in a town shares its streets)
+    {
+        private _otherClaims = _x getOrDefault ["vehPosts", createHashMap];
+        {
+            private _v = _y param [0, objNull, [objNull]];
+            if (!alive _v) then {continue};
+            private _at = (_v getVariable ["AIC_vehPost", []]) param [0, []];
+            _taken pushBack (if (_at isEqualTo []) then {getPosATL _v} else {_at});
+        } forEach _otherClaims;
+    } forEach ((_cmd getOrDefault ["objectives", []]) select {_x isEqualType createHashMap && {((_x getOrDefault ["pos", [0, 0, 0]]) distance2D _c) < 2000}});
+    _order = [];
+    {
+        _x params ["", "_p", "", "_dir", "_street"];
+        if (_street isEqualTo []) then {continue};
+        private _cost = (_leader distance2D _p) / 20 + (if (_hasThreat) then {([_dir, _facing] call _fnc_angDiff) / 5} else {0});
+        _order pushBack [_cost, _forEachIndex];
+    } forEach _blocks;
+    _order sort true;
+    {
+        if ((count _slots) >= _need) exitWith {};
+        (_blocks select (_x select 1)) params ["_bid", "", "", "", "_street"];
+        private _slotId = format ["S%1", _bid];
+        if (_slotId in _claims) then {continue};
+        private _at = _street select 0;
+        if ((_taken findIf {(_x distance2D _at) < 40}) >= 0) then {continue};
+        _taken pushBack _at;
+        _slots pushBack [_slotId, _at, _street select 1, "STREET"];
+    } forEach _order;
+};
+
 // --- hand them out -----------------------------------------------------------------------
 private _posts = [];
 private _core = 0;
 private _atAppr = 0;
 private _atOut = 0;
+private _atStreet = 0;
 {
     private _v = _x;
     private _post = [];
@@ -186,9 +225,13 @@ private _atOut = 0;
         private _s = _slots deleteAt 0;
         _claims set [_s select 0, [_v, _group]];
         _post = [_v, _s select 1, _s select 2];
-        if ((_s select 3) isEqualTo "APPROACH") then {_atAppr = _atAppr + 1} else {_atOut = _atOut + 1};
+        switch (_s select 3) do {
+            case "APPROACH": {_atAppr = _atAppr + 1};
+            case "STREET": {_atStreet = _atStreet + 1};
+            default {_atOut = _atOut + 1};
+        };
     } else {
-        // 3. the core: a road spot near the centre, the vehicles apart
+        // 4. the core: a road spot near the centre, the vehicles apart
         private _coreDir = if (_appr isEqualTo []) then {_facing} else {(_appr select 0) select 0};
         private _p = [_c getPos [(_ringR * 0.25) min 60, _facing + 180 + 37 * _core], 80] call AIC_fnc_roadPos;
         _p = _p getPos [15 * _core, _facing + 90];
@@ -199,9 +242,9 @@ private _atOut = 0;
     _posts pushBack _post;
 } forEach _vehicles;
 
-["garrison: group %1 posts %2 vehicle%3 at '%4': %5 at the approaches, %6 on outposts, %7 in the core%8", [
+["garrison: group %1 posts %2 vehicle%3 at '%4': %5 at the approaches, %6 on outposts, %9 in the streets, %7 in the core%8", [
     groupId _group, count _posts, ["", "s"] select (count _posts > 1), _obj getOrDefault ["name", _id],
-    _atAppr, _atOut, _core, ["", " (facing the threat)"] select _hasThreat
+    _atAppr, _atOut, _core, ["", " (facing the threat)"] select _hasThreat, _atStreet
 ]] call AIC_fnc_log;
 
 _posts

@@ -2,5 +2,6 @@
 call compile preprocessFileLineNumbers "harness.sqf";
 [[
     "tests\t_city.sqf",
+    "tests\t_blocks.sqf",
     "tests\t_airfield.sqf"
 ]] call AIC_T_run;

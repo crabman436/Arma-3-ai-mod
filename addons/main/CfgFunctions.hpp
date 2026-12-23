@@ -87,6 +87,7 @@ class CfgFunctions
             class monitorOrders {};
             class roadPos {};
             class waterPos {};
+            class garrisonBlock {};
             class garrisonBuildings {};
             class garrisonPath {};
             class monitorGarrison {};
