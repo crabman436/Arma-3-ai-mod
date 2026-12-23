@@ -229,9 +229,10 @@
  *       - a group left at the post the mission maker placed it on (record
  *         "outpost", AIC_fnc_garrisonCycle) is taken for attacks on
  *         objectives, and for DEFEND / REINFORCE targets within
- *         AIC_THREAT_RADIUS of that post;
+ *         AIC_THREAT_RADIUS of that post (neither with "AIC_hold");
  *       - a group with variable "AIC_hold" true joins no attack or recon
- *         and is not moved to another garrison.
+ *         and is not moved to another garrison. With garrisons off it
+ *         defends where it stands and gets no other job.
  *
  *   Jev advice (commander "advice", AIC_fnc_jevAdvisor; "jevWeight" 0 = off):
  *   - commit_reserve p > 0.5: when reserveRatio > 0 it is multiplied by
@@ -636,10 +637,11 @@ private _fnc_isHome = {
 };
 
 // a group on the post it was placed on defends only close by; it joins an
-// attack on an objective like any other, unless it was told to hold
+// attack on an objective like any other. Told to hold it does neither
 private _fnc_outpostOk = {
     params ["_info", "_target"];
-    if ((_target get "task") == "ATTACK") exitWith {(_target get "kind") == "OBJ" && {!(_info get "hold")}};
+    if (_info get "hold") exitWith {false};
+    if ((_target get "task") == "ATTACK") exitWith {(_target get "kind") == "OBJ"};
     ((_info get "outpost") distance2D (_target get "pos")) < AIC_THREAT_RADIUS
 };
 
@@ -892,6 +894,13 @@ private _hasReconPool = false;
         ["qObj", _qObj],
         ["qPos", _qPos]
     ];
+    // told to hold, and no garrison system that keeps it there: it defends where
+    // it stands, no reserve, patrol or reinforcement
+    if (!_manageGarrisons && {_info get "hold"}) then {
+        private _keeps = _task isEqualTo "DEFEND" && {_recObj isEqualTo ""} && {count _taskPos >= 2};
+        [_grp, "DEFEND", [_info get "pos", _taskPos] select _keeps, ""] call _fnc_assign;
+        continue;
+    };
     _pool pushBack _info;
     private _bucket = _poolByObj get _recObj;
     if (isNil "_bucket") then {
