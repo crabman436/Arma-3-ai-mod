@@ -59,10 +59,10 @@ waitUntil {
     sleep 5;
     [_c] call AIC_fnc_updateGroups;
     _helped = _helped + ([_c] call AIC_fnc_freeVehicles);
-    { if ((_x select 0) distance2D _to < 150) then { _arrived pushBackUnique _forEachIndex } } forEach _trucks;
+    { if ((_x select 0) distance2D (((_x select 0) getVariable ["AIC_vehPost", [_to]]) select 0) < 30) then { _arrived pushBackUnique _forEachIndex } } forEach _trucks;
     if (time - _t > 30 * _said) then {
         _said = _said + 1;
-        diag_log text format ["AIC_TEST|%1|TRACE|t%2 %3", _id, round (time - _t), _trucks apply { format ["%1 km/h, %2 m from start, %3 m to go, wp %4, steps %5, dmg %6", round speed (_x select 0), round ((_x select 0) distance2D (_x select 2)), round ((_x select 0) distance2D _to), currentWaypoint (_x select 1), ((_x select 0) getVariable ["AIC_jam", [0, 0, 0]]) select 2, (damage (_x select 0)) toFixed 2] }];
+        diag_log text format ["AIC_TEST|%1|TRACE|t%2 %3", _id, round (time - _t), _trucks apply { format ["%1 km/h, %2 m from start, %3 m to go, wp %4, steps %5, dmg %6", round speed (_x select 0), round ((_x select 0) distance2D (_x select 2)), round ((_x select 0) distance2D (((_x select 0) getVariable ["AIC_vehPost", [_to]]) select 0)), currentWaypoint (_x select 1), ((_x select 0) getVariable ["AIC_jam", [0, 0, 0]]) select 2, (damage (_x select 0)) toFixed 2] }];
     };
     count _arrived == count _trucks || { time - _t > 400 }
 };
