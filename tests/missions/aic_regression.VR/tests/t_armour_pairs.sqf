@@ -79,6 +79,12 @@ private _groups = _tanks apply { _x select 1 };
 private _apart = { params ["_key"]; private _at = _groups apply { (_x call _fnc_rec) getOrDefault [_key, []] }; if ((_at findIf { count _x < 2 }) >= 0) then { 1e4 } else { (_at select 0) distance2D (_at select 1) } };
 private _d = ["stagePos"] call _apart;
 [_id, _d > 20 && { _d < 150 }, format ["their places at the assembly area are %1 m apart", round _d]] call AIC_T_check;
+// (the attack goes in from there: 500 m apart, as they were placed, they do not wait for each other)
+{
+    private _at = ((_x select 1) call _fnc_rec) getOrDefault ["stagePos", []];
+    if (count _at >= 2) then { (_x select 0) setPosATL [_at select 0, _at select 1, 0.2]; (_x select 0) setDir (_at getDir _t2); };
+} forEach _tanks;
+sleep 2;
 _a = (_c getOrDefault ["assaults", createHashMap]) getOrDefault [_o2 get "id", createHashMap];
 _a set ["state", "GO"];
 _a set ["goTime", time];
@@ -117,8 +123,16 @@ private _there = { (_groups findIf { ((leader _x) distance2D ((_x call _fnc_rec)
 [_id, call _there, format ["both are on overwatch after %1 s", _took]] call AIC_T_check;
 [_id, (_one select 0) > 5 && { (_one select 1) > 5 } && { _both <= 0.2 * (_both + (_one select 0) + (_one select 1)) }, format ["near the place one moves at a time (alone %1 looks, both %2)", _one, _both]] call AIC_T_check;
 [_id, _gap < 150, format ["never more than %1 m apart", _gap]] call AIC_T_check;
-sleep 8;
-[_id, ([_v1, _v2] findIf { _x getVariable ["AIC_followHeld", false] }) < 0 && { (_groups findIf { _x getVariable ["AIC_followWatch", false] }) < 0 }, "then nobody holds them any more"] call AIC_T_check;
+// (it ends for a tank within 45 m of its place: AIC_fnc_followWatch looks every AIC_FOLLOW_PERIOD s, and is
+// gone one look later)
+private _fnc_off = { (_groups apply { (leader _x) distance2D ((_x call _fnc_rec) getOrDefault ["overwatchPos", [0, 0]]) }) apply { round _x } };
+private _t = time;
+waitUntil { sleep 1; selectMax (call _fnc_off) < 45 || { time - _t > 20 } };
+_took = round (time - _t);
+sleep (2 * AIC_FOLLOW_PERIOD + 2);
+private _held = [_v1, _v2] apply { _x getVariable ["AIC_followHeld", false] };
+private _watched = _groups apply { _x getVariable ["AIC_followWatch", false] };
+[_id, !(true in _held) && { !(true in _watched) }, format ["then nobody holds them any more (held %1, watched %2, %3 m from their places, there after %4 s more)", _held, _watched, call _fnc_off, _took]] call AIC_T_check;
 
 // ---------------------------------------------------------------- in turns behind a squad
 { (_a get "roles") set [hashValue _x, "SUPPORT"]; [_c, _x, "ATTACK", _t2, _o2 get "id", true] call AIC_fnc_issueOrder; } forEach _groups;
@@ -150,7 +164,7 @@ if !(_g1 getVariable ["AIC_followWatch", false]) then {
     [_g1] spawn AIC_fnc_followWatch;
 };
 private _from = getPosATL _v1;
-private _t = time;
+_t = time;
 waitUntil { sleep 1; (_v1 distance2D _from) > 15 || { time - _t > 75 } };
 [_id, (_v1 distance2D _from) > 15, format ["one whose partner goes with somebody else does not wait for him for good (%1 m after %2 s)", round (_v1 distance2D _from), round (time - _t)]] call AIC_T_check;
 
