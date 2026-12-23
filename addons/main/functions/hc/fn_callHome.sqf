@@ -24,6 +24,8 @@ params [["_rec", createHashMap, [createHashMap]], ["_seconds", 180, [0]]];
 private _group = _rec getOrDefault ["group", grpNull];
 if (!isServer || {isNull _group}) exitWith {false};
 _rec set ["serverUntil", time + _seconds];
+// (on its way to a client just now, AIC_fnc_hcSettle: it counts as local until it is there)
+if (_group getVariable ["AIC_resettle", false]) exitWith {false};
 if (local _group) exitWith {true};
 // (as before a hand-over; AIC_fnc_registerGroups puts the rest right once it is here)
 [_group, false] call AIC_fnc_setMarch;
