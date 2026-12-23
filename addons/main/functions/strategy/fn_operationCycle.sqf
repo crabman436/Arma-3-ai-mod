@@ -48,6 +48,8 @@
  *   Each group of the reserve is told which attack it is kept for (record
  *   "readyFor" = [objective id, time it was told]): the order for that one is
  *   only a signal then, AIC_fnc_queueOrder counts its delay from that time.
+ *   Those who hold the place just taken are told of the operation as well
+ *   (AIC_fnc_briefHolders, setting "briefWhileHolding").
  *   When the place is taken the next operation starts at once with
  *     "gather"    - time it was planned: nobody sets out before enough for the
  *                   place are free, AIC_NEXT_GATHER s at most
@@ -593,6 +595,8 @@ if (_press && {count _op > 0}) then {
         if (((_y getOrDefault ["readyFor", []]) param [0, ""]) isNotEqualTo _aim) then {_y set ["readyFor", [_aim, time]]};
     };
 } forEach _groupData;
+// (and those who hold the place they have just taken of what comes next)
+[_cmd] call AIC_fnc_briefHolders;
 
 // the planner staffs by score: the main attack first, then the supports
 if (count _op > 0) then {

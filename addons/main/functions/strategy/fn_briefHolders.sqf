@@ -1,0 +1,157 @@
+/*
+ * Name: AIC_fnc_briefHolders
+ * Description:
+ *   Those who have just taken a place hold it for AIC_CONSOLIDATE s. With
+ *   setting "briefWhileHolding" they hear in that time what comes next, so
+ *   that they set out when it is over and not only then begin to wait for
+ *   their order. Last step of AIC_fnc_operationCycle. For each place of ours
+ *   taken less than AIC_CONSOLIDATE_WORN s ago, among the ground squads that
+ *   hold it or are on their way in:
+ *   1. The garrison is chosen, as many as the place wants (AIC_fnc_garrisonStatus,
+ *      "desired"): those told to hold ("AIC_hold"), then those already in the
+ *      place, the worn ones first, infantry before vehicles, the nearest
+ *      first. They hear nothing. One of them that is still walking in gets the
+ *      record key "stays" (objective id): AIC_fnc_availableGroups gives it to
+ *      nobody before it is there.
+ *   2. The others are told of the operation: record "briefed" = [number of the
+ *      operation, time, objective id of the place]. AIC_fnc_queueOrder counts
+ *      the delay of an attack of that operation from then on.
+ *   While the enemy attacks the place nobody is told, what was told before does
+ *   not count, and they hold on, AIC_BRIEF_ON s at a time, until
+ *   AIC_CONSOLIDATE_WORN s after the capture at most. He does when there was an
+ *   alarm less than AIC_BRIEF_CALM s ago, when he is stronger than the garrison
+ *   ("posture" "HOLD") or when AIC_BRIEF_ENEMY power of his is known within
+ *   AIC_OBJ_THREAT_RANGE m of its edge (without those in a place he holds).
+ *   The reserve is not among them: it has its own word ("readyFor").
+ *
+ * Parameters:
+ *   0: HASHMAP - commander
+ *
+ * Returns:
+ *   NUMBER - squads told in this call
+ *
+ * Example:
+ *   [_cmd] call AIC_fnc_briefHolders;
+ */
+
+#include "\z\aic\addons\main\script_component.hpp"
+
+params [["_cmd", createHashMap, [createHashMap]]];
+
+if (!isServer || {count _cmd == 0}) exitWith {0};
+
+private _side = _cmd getOrDefault ["side", sideUnknown];
+private _now = time;
+private _on = ([_cmd, "briefWhileHolding"] call AIC_fnc_getSetting) isEqualTo true;
+private _op = _cmd getOrDefault ["operation", createHashMap];
+private _n = if (_on && {count _op > 0}) then {_op get "n"} else {-1};
+
+private _places = createHashMap; // objective id -> [objective, squads]
+private _ours = createHashMap;
+{
+    if !(_x isEqualType createHashMap && {(_x getOrDefault ["owner", sideUnknown]) isEqualTo _side} && {count (_x getOrDefault ["pos", []]) >= 2}) then {continue};
+    _ours set [_x getOrDefault ["id", ""], true];
+    if (_on && {(_now - (_x getOrDefault ["takenTime", -1e6])) < AIC_CONSOLIDATE_WORN} && {(_x getOrDefault ["givenUntil", -1]) <= _now}) then {
+        _places set [_x getOrDefault ["id", ""], [_x, []]];
+    };
+} forEach (_cmd getOrDefault ["objectives", []]);
+
+{
+    private _rec = _y;
+    if !(_rec isEqualType createHashMap) then {continue};
+    _rec deleteAt "stays";
+    // (another operation by now, or the place is lost)
+    private _briefed = _rec getOrDefault ["briefed", []];
+    if (_briefed isNotEqualTo [] && {(_briefed select 0) isNotEqualTo _n || {!((_briefed select 2) in _ours)}}) then {_rec deleteAt "briefed"};
+    if (count _places == 0) then {continue};
+    private _task = _rec getOrDefault ["task", ""];
+    private _walks = _task isEqualTo "ATTACK";
+    if (!_walks && {!(_task in ["DEFEND", "PATROL", "IDLE", "SEARCH", "PURSUE"])}) then {continue};
+    private _id = _rec getOrDefault ["objective", ""];
+    if (!_walks && {!(_id in _places)}) then {_id = _rec getOrDefault ["home", ""]};
+    if !(_id in _places) then {continue};
+    if ((_rec getOrDefault ["type", ""]) in ["HELI", "PLANE", "NAVAL", "STATIC", "ARTY"]
+        || {(_rec getOrDefault ["transportOnly", false]) isEqualTo true} || {(_rec getOrDefault ["antiAir", false]) isEqualTo true}
+        || {(_rec getOrDefault ["opReserve", false]) isEqualTo true} || {(_rec getOrDefault ["role", ""]) isEqualTo "QRF"}
+        || {count (_rec getOrDefault ["recover", createHashMap]) > 0}) then {continue};
+    private _group = _rec getOrDefault ["group", grpNull];
+    private _man = ((units _group) select {alive _x}) param [0, objNull];
+    if (isNull _man) then {continue};
+    (_places get _id) params ["_obj", "_squads"];
+    private _worn = ((_rec getOrDefault ["strength", 1]) min (_rec getOrDefault ["morale", 1])) < AIC_CONSOLIDATE_WORN_AT;
+    _squads pushBack [
+        [parseNumber _walks, -1] select ((_group getVariable ["AIC_hold", false]) isEqualTo true),
+        parseNumber !_worn, parseNumber ((_rec getOrDefault ["type", ""]) isNotEqualTo "INF"),
+        _man distance2D (_obj get "pos"), _x
+    ];
+} forEach (_cmd getOrDefault ["groupData", createHashMap]);
+if (count _places == 0) exitWith {0};
+
+private _groupData = _cmd get "groupData";
+private _garrisons = _cmd getOrDefault ["garrisons", createHashMap];
+private _manage = ([_cmd, "manageGarrisons"] call AIC_fnc_getSetting) isEqualTo true;
+private _his = [_cmd, 0] call AIC_fnc_enemyPlaces;
+private _told = 0;
+{
+    private _id = _x;
+    _y params ["_obj", "_squads"];
+    if (_squads isEqualTo []) then {continue};
+    private _pos = _obj get "pos";
+    private _since = _obj get "takenTime";
+    private _alarm = _obj getOrDefault ["alarmTime", -1e6];
+    private _near = (_obj getOrDefault ["radius", 300]) + AIC_OBJ_THREAT_RANGE;
+    private _attacked = (_alarm > _since && {(_now - _alarm) < AIC_BRIEF_CALM}) || {(_obj getOrDefault ["posture", ""]) isEqualTo "HOLD"} || {
+        private _power = 0;
+        {
+            private _at = _x getOrDefault ["pos", []];
+            if (count _at < 2 || {(_at distance2D _pos) > _near} || {(_his findIf {(_at distance2D (_x select 0)) < (_x select 1)}) >= 0}) then {continue};
+            _power = _power + (_x getOrDefault ["power", 0]);
+        } forEach (_cmd getOrDefault ["threats", []]);
+        _power >= AIC_BRIEF_ENEMY
+    };
+    if (_attacked) then {
+        private _until = (_now + AIC_BRIEF_ON) min (_since + AIC_CONSOLIDATE_WORN);
+        {
+            private _rec = _groupData get (_x select 4);
+            _rec deleteAt "briefed";
+            if ((_rec get "task") isEqualTo "ATTACK") then {_rec set ["stays", _id]} else {
+                private _holds = _rec getOrDefault ["consolidateUntil", -1];
+                if (_holds > _now) then {_rec set ["consolidateUntil", _holds max _until]};
+            };
+        } forEach _squads;
+        if !(_obj getOrDefault ["briefWaits", false]) then {
+            _obj set ["briefWaits", true];
+            ["%1: '%2' is attacked, the %3 squads that took it stay and hear of no other task", [_side, _id, count _squads]] call AIC_fnc_log;
+        };
+        continue;
+    };
+    _obj set ["briefWaits", false];
+    // (what it wants is known from the cycle after the capture on)
+    private _entry = _garrisons getOrDefault [_id, createHashMap];
+    if (_manage && {count _entry == 0}) then {continue};
+    private _wants = _entry getOrDefault ["desired", 0];
+    private _new = 0;
+    private _stay = 0;
+    _squads sort true;
+    {
+        private _rec = _groupData get (_x select 4);
+        private _walks = (_rec get "task") isEqualTo "ATTACK";
+        if (_wants > 0 || {(_x select 0) < 0}) then {
+            _wants = _wants - (_rec getOrDefault ["power", 0]);
+            _stay = _stay + 1;
+            _rec deleteAt "briefed";
+            if (_walks) then {_rec set ["stays", _id]};
+            continue;
+        };
+        private _holds = if (_walks) then {(_now - _since) < AIC_CONSOLIDATE} else {(_rec getOrDefault ["consolidateUntil", -1]) > _now};
+        if (_n < 0 || {!_holds} || {"briefed" in _rec}) then {continue};
+        _rec set ["briefed", [_n, _now, _id]];
+        _new = _new + 1;
+    } forEach _squads;
+    if (_new > 0) then {
+        _told = _told + _new;
+        ["%1: %2 squads that hold '%3' or walk in hear of operation %4 now, %5 stay as its garrison", [_side, _new, _id, _n, _stay]] call AIC_fnc_log;
+    };
+} forEach _places;
+
+_told

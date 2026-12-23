@@ -529,6 +529,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `carefulCounters` | true | A place you have just lost is thought to be held by at least as many as its garrison had, less with time, until a scout has looked at it. A scout goes there before the counter-attack, also to a village (see "Bases and garrisons"). Off: the counter-attack is sized for the few enemies seen there |
 | `frontTownsFirst` | true | A town that lies behind another one the enemy holds does not become the main attack before that one, also when it scores better or a squad is on its way there already. It can be a supporting attack at the same time |
 | `keepPressure` | true | The next attack is prepared while the first town is being cleared and leaves as one force when it falls. After a success without heavy losses it follows after a minute at most, and worn squads rest longer in the place they took (see "Attacks"). Off: the reserve goes in as soon as an attack goes well, and the whole army pauses for five minutes after it |
+| `briefWhileHolding` | true | The squads that hold a town they have just taken hear in those 3 minutes what comes next, and set out when they are over. Its garrison is chosen first and stays; nobody is told while the enemy attacks the town. Off: the delay of their order (`orderDelay`) begins only when the 3 minutes are over |
 | `nightAssaults` | true | Staged assaults on towns wait for the night when it is less than 30 minutes away and at least half of the attackers have night vision |
 | `blackout` | true | At night vehicles near the enemy drive without lights |
 | `handFlares` | true | At night a squad in a fight that is mostly without night vision sends up flares over the enemy, six for a night |
@@ -1072,7 +1073,12 @@ built-up place is taken by infantry: the planner picks infantry first, and
 vehicles stop about 250 m outside to give fire support. They are sent in once the
 infantry has swept the place, or after a long fight. On open ground
 vehicles go in at a walk too. The squads that take a place hold it for 3
-minutes (worn ones for 7, `keepPressure`) before the planner may send them on;
+minutes (worn ones for 7, `keepPressure`) before the planner may send them on.
+Meanwhile the general picks those who stay as the garrison, as many as the town
+wants, and tells the others of the next operation (`briefWhileHolding`), so that
+they set out when the time is over. While the enemy attacks the town, or an
+alarm there is less than 2 minutes old, nobody is told of anything else and all
+of them hold on, up to 7 minutes after they took it;
 the reserve of an assault that had
 no assembly area waits outside the place, beyond the fire-support line.
 
@@ -1858,7 +1864,9 @@ a garrison transfer or a ride. A quick-reaction force is called like a
 support job: 20 s, whatever the distance. The reserve that was told which town
 is next makes ready while it waits (`keepPressure`): its order takes only what is
 left of the time, counted from when it was told, and after a minute and a half it
-leaves on the word. Sent anywhere else it needs the whole time, like everybody
+leaves on the word. So do the squads that were told of the next operation while
+they held the town they had taken (`briefWhileHolding`). Sent anywhere else they
+need the whole time, like everybody
 who hears of an attack only now. Players hear "Attack
 on X: orders issued" when a delayed attack goes out. `orderDelay` scales all
 of it; 0 gives every order at once, as before.

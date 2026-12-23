@@ -99,12 +99,13 @@ private _result = [];
                 // nor one that holds out in its houses (AIC_fnc_holdOut)
                 || {"holdOut" in _record};
             // just took a place (or is taking it this very cycle): it holds it first.
-            // One still far out by then need not walk in before it gets another job
+            // One still far out by then need not walk in before it gets another job,
+            // unless it is to be the garrison ("stays", AIC_fnc_briefHolders)
             private _consolidating = (_record getOrDefault ["consolidateUntil", -1]) > time
                 || {_task isEqualTo "ATTACK" && {
                     private _obj = [_commander, _record getOrDefault ["objective", ""]] call AIC_fnc_getObjective;
                     (_obj getOrDefault ["owner", sideUnknown]) isEqualTo (_commander getOrDefault ["side", sideUnknown])
-                        && {(time - (_obj getOrDefault ["takenTime", -1e6])) < AIC_CONSOLIDATE}
+                        && {(time - (_obj getOrDefault ["takenTime", -1e6])) < ([AIC_CONSOLIDATE, AIC_CONSOLIDATE_WORN] select ("stays" in _record))}
                 }};
             if (_typeOk && {!_qrf} && {!_recovering} && {!_consolidating} && {!_transportOnly} && {!_antiAir} && {!_broken} && {!(_task in _excludedTasks)} && {_strength > _threshold}) then {
                 _result pushBack [_record getOrDefault ["power", 0], _forEachIndex];

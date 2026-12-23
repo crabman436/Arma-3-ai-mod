@@ -24,6 +24,9 @@
  *   made ready since: the delay of its ATTACK order on that objective counts
  *   from that time. When it has passed the order is due now (it still goes
  *   through the queue, which AIC_fnc_commanderCycle drains right after).
+ *   The same for a squad that was told of the operation while it held the
+ *   last place (record "briefed" = [number of the operation, time, place],
+ *   AIC_fnc_briefHolders): every attack of that operation counts from then.
  *   An order with no delay (also every order with "orderDelay" 0, the old
  *   behaviour) and an order the group already has (same task and
  *   objective, or same task and position within the AIC_fnc_issueOrder
@@ -208,10 +211,16 @@ if (_task isNotEqualTo "SUPPORT" && {!_radioPrio} && {[_hq] call _fnc_validPos})
 // (without a command post, AIC_fnc_commandPost, everything takes longer)
 private _delay = _mult * (_base + AIC_DELAY_PER_KM * _km) * ([1, AIC_POST_SLOW_ORDERS] select ((_cmd getOrDefault ["postDown", false]) isEqualTo true));
 if (_delay <= 0) exitWith {call _fnc_issueNow};
-// an attack it was kept ready for: the rest of the time that began when it was told
-private _ready = _rec getOrDefault ["readyFor", []];
-if (_task isEqualTo "ATTACK" && {_objective isNotEqualTo ""} && {count _ready >= 2} && {(_ready select 0) isEqualTo _objective}) then {
-    _delay = (_delay - ((time - (_ready select 1)) max 0)) max 0;
+// an attack it has known of: the rest of the time that began when it was told
+if (_task isEqualTo "ATTACK" && {_objective isNotEqualTo ""}) then {
+    private _known = time;
+    private _ready = _rec getOrDefault ["readyFor", []];
+    if (count _ready >= 2 && {(_ready select 0) isEqualTo _objective}) then {_known = _known min (_ready select 1)};
+    private _briefed = _rec getOrDefault ["briefed", []];
+    private _op = _cmd getOrDefault ["operation", createHashMap];
+    if (count _briefed >= 2 && {(_op getOrDefault ["n", -1]) isEqualTo (_briefed select 0)}
+        && {_objective isEqualTo (_op getOrDefault ["main", ""]) || {_objective in (_op getOrDefault ["supports", []])}}) then {_known = _known min (_briefed select 1)};
+    _delay = (_delay - (time - _known)) max 0;
 };
 
 // --- the same order already on its way keeps its due time

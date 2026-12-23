@@ -121,6 +121,7 @@ User-tunable values are settings, not constants.
 | `AIC_OP_PAUSE_PRESS`, `AIC_OP_PRESS_LOSS` | 60, 0.75 | operationCycle, `"keepPressure"`: pause after a success instead of `AIC_OP_PAUSE_WON` while the losses are below this share of the limit |
 | `AIC_NEXT_HOLD`, `AIC_NEXT_SHARE`, `AIC_NEXT_GATHER`, `AIC_NEXT_WAVE`, `AIC_NEXT_RIDES` | 240, 0.4, 240, 0.25, 300 | operationCycle, allocateForces, recoverCycle, `"keepPressure"`: s without headway in the main attack until the reserve kept for the next aim goes in after all; largest share of the attack force kept for it; s the next attack waits at most to set out as one force; share of that force the next wave has to bring (or that many s after the last one); s after it has left in which remnants get no vehicle |
 | `AIC_CONSOLIDATE_WORN`, `AIC_CONSOLIDATE_WORN_AT` | 420, 0.75 | monitorOrders, `"keepPressure"`: hold on a place just taken for attackers with strength or morale below that |
+| `AIC_BRIEF_CALM`, `AIC_BRIEF_ENEMY`, `AIC_BRIEF_ON` | 120, 4, 60 | briefHolders, `"briefWhileHolding"`: s after an alarm in the place just taken in which it counts as attacked; known enemy power near it from which it does; s its holders hold on for each cycle meanwhile |
 | `AIC_WALKIN_GARRISON`, `AIC_UNSEEN_STANDOFF` | 12, 450 | `"carefulWalkIns"`: power assumed in a place thought empty that is held; m from its edge where a ride for a walk-in ends |
 | `AIC_ASSAULT_ENOUGH`, `AIC_ASSAULT_LEAST`, `AIC_ASSAULT_WEAK_WAIT` | 0.85, 0.5, 600 | assaultCycle, `"attackStrengthCheck"`: share of objective `"attackNeed"` in place before GO, the same under fire, s too weak before it is called off |
 | `AIC_HHOUR_WAIT`, `AIC_HHOUR_WAIT_MAIN`, `AIC_HHOUR_SUPPORT`, `AIC_HHOUR_FRESH`, `AIC_HHOUR_DISMOUNT` | 480, 240, 45, 75, 120 | hHour: s a ready attack waits for the main attack / for supporting ones; s the supporting attacks start before the main one; s (or 2.5 x `"loopInterval"`) after which an attack no longer counts as ready; s a column still counts after it should have been there (`"columnsDue"`) |
@@ -762,6 +763,7 @@ is parked again.
 | `"carefulCounters"` | true | a place lost lately is thought to be held by what its garrison had until a scout has reported from there, and a scout is sent before the counter-attack (`AIC_fnc_lostTo`, `AIC_fnc_allocateForces`) |
 | `"frontTownsFirst"` | true | an operation goes for the places in front before those behind another place the enemy holds, and an attack on a place whose holder is not known counts as under way only once it has gone in (`AIC_fnc_operationCycle`) |
 | `"keepPressure"` | true | the next aim is chosen and the reserve kept for it while the main attack goes well; after a success the next attack follows as one force with fresh troops, the worn ones rest |
+| `"briefWhileHolding"` | true | those who hold the place just taken, except its garrison, are told of the next operation meanwhile (`AIC_fnc_briefHolders`) |
 | `"stagedAssaults"` | true | ground attacks on objectives gather in an assembly area first and come in on a broad front |
 | `"spreadGroups"` | true | infantry groups that bunch up are spread out |
 | `"useTransport"` | true | infantry going far get a vehicle ride |
@@ -1295,6 +1297,7 @@ Builds on the belief-state intel already in place (objective `estPower`/`estTime
   - DEFEND/REINFORCE elsewhere: `AIC_DELAY_MOVE` (30 s) + 10 s per km from the HQ
   - ATTACK / RECON: `AIC_DELAY_ATTACK` (90 s) + 10 s per km; SUPPORT: 20 s
   - ATTACK on the objective in the group's record `"readyFor"` (the reserve, told by `operationCycle` what it is kept for): the same, counted from the time in that record, at least now
+  - ATTACK on the main or a supporting objective of the operation in the group's record `"briefed"` (told by `briefHolders` while it held the last place): the same, counted from the time in that record; the earlier one if it has both
   - The group's current task continues until the order is due.
 - `AIC_fnc_drainOrders` — `[cmd] call`, from `commanderCycle` right after the plan is issued (and also at the start of the cycle), and from `commanderLoop` between cycles as soon as an order is due: issues every due order through `issueOrder`.
 - `commanderCycle`: the plan loop calls `queueOrder` instead of `issueOrder`; everything else (garrison, transport, assault) still calls `issueOrder` directly (those are reactions, not new plans).
@@ -1459,6 +1462,7 @@ The commander stays on the server; ground groups run on headless clients.
 - `AIC_fnc_issueOrder`: an infantry ride to an ATTACK whose assault is in GO ends at R + 300 m on the assault's axis (line of departure), not at the assembly area.
 - `AIC_fnc_teamCycle`: groups with a role in an assault, or staged, are not merged.
 - `AIC_fnc_monitorOrders` / `AIC_fnc_availableGroups`: the attackers of a place just taken who are within `AIC_CONSOLIDATE_RANGE` (1000 m) of it (with `"keepPressure"` off: all of them; the others get DEFEND on the place held that is nearest to them, without the record key) get DEFEND on it and record `"consolidateUntil"` = the capture (`"takenTime"`; now, if it was not taken from anybody) + `AIC_CONSOLIDATE` (180 s; worn ones `AIC_CONSOLIDATE_WORN`); groups with it, or on ATTACK of an objective their side took less than `AIC_CONSOLIDATE` s ago, are not in the planner's pool.
+- Setting `"briefWhileHolding"` (true, needs `"operations"`). `AIC_fnc_briefHolders` (strategy) — `[commander] call` → squads told; last step of `operationCycle`. For places taken less than `AIC_CONSOLIDATE_WORN` s ago: the garrison is chosen up to `"desired"` (`garrisonStatus`), its members still on their way in get record `"stays"` (objective id; `availableGroups` leaves them out until `AIC_CONSOLIDATE_WORN` s after the capture), the others record `"briefed"` `[operation "n", time, objective id]`. While the place is attacked (alarm since the capture and less than `AIC_BRIEF_CALM` s old, posture `"HOLD"`, or threat clusters of `AIC_BRIEF_ENEMY` power within `AIC_OBJ_THREAT_RANGE` of its edge, not those in a place an enemy holds): no `"briefed"`, `"stays"` for all on their way in, `"consolidateUntil"` of those who hold it moves on (at most `AIC_CONSOLIDATE_WORN` s after the capture); objective key `"briefWaits"`.
 
 # Transport review 2026-11-05 (as built)
 
