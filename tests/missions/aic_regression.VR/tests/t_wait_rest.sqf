@@ -124,3 +124,83 @@ private _near = [["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 350, 1.5]];
 _now = [_near] call _fnc_case;
 _old = [_near, AIC_ASSAULT_MAX_WAIT + 5] call _fnc_case;
 [_id, _now isEqualTo "STAGE" && { _old isEqualTo "GO" }, format ["the third squad is three minutes away: waited for (%1), but not longer than %2 s after the first arrival (%3)", _now, AIC_ASSAULT_MAX_WAIT, _old]] call AIC_T_check;
+
+// --- the attacks of an operation start together, also when one of them waits for its rest (AIC_fnc_hHour) ----
+private _side = [_c, [1500, 2500] call AIC_T_at, "WrSide", 200, 1, "MARKER"] call AIC_fnc_addObjective;
+{ _side set _x } forEach [["owner", east], ["urban", false], ["attackNeed", 5], ["attackAsk", 14], ["attackFull", 40]];
+private _sid = _side get "id";
+_c set ["operation", createHashMapFromArray [["n", 1], ["main", _tid], ["supports", [_sid]], ["place", ""], ["start", time], ["men", createHashMap], ["lossShare", 0], ["reserveTo", ""], ["reserveWhy", ""]]];
+private _main = createHashMap;
+private _support = createHashMap;
+// four squads for the main attack, two or four for the other one: m from their places, s since the first is there
+private _fnc_two = {
+    params ["_forMain", "_forSide", ["_since", AIC_ASSAULT_WAIT + 20]];
+    private _all = (_forMain apply { [_town, _x] }) + (_forSide apply { [_side, _x] });
+    _c set ["assaults", createHashMap];
+    {
+        private _r = _x;
+        { _r deleteAt _x } forEach ["stageWay", "final", "airAssault", "transportPhase", "phaseTime"];
+        { _r set _x } forEach [["task", "DEFEND"], ["objective", _base get "id"], ["taskPos", _base get "pos"], ["staged", false], ["lastHit", -1e6]];
+    } forEach _recs;
+    { _x deleteAt "failedUntil" } forEach [_town, _side];
+    {
+        _x params ["_obj"];
+        private _r = _recs select _forEachIndex;
+        { _r set _x } forEach [["type", "INF"], ["power", 8]];
+        [_c, _groups select _forEachIndex, "ATTACK", _obj get "pos", _obj get "id", true] call AIC_fnc_issueOrder;
+    } forEach _all;
+    private _assaults = _c get "assaults";
+    _main = _assaults getOrDefault [_tid, createHashMap];
+    _support = _assaults getOrDefault [_sid, createHashMap];
+    {
+        _x params ["_obj", "_m"];
+        [_forEachIndex, _obj, _m] call _fnc_at;
+    } forEach _all;
+    { _x set ["firstArrive", time - _since] } forEach [_main, _support];
+    [_c] call AIC_fnc_assaultCycle;
+};
+private _fnc_at = {
+    params ["_i", "_obj", "_m"];
+    private _r = _recs select _i;
+    private _as = [_main, _support] select (_obj isEqualTo _side);
+    private _at = _r getOrDefault ["stagePos", []];
+    if (count _at < 2) then { _at = _as getOrDefault ["stage", _obj get "pos"] };
+    private _p = _at getPos [_m, (_obj get "pos") getDir (_base get "pos")];
+    { _x setPosATL [(_p select 0) + random 4, (_p select 1) + random 4, 0] } forEach units (_groups select _i);
+    if (_m > 0) then { _r set ["stageWay", [_as get "key", time - 90, _m + 135, time - 30, _m + 45]] } else { _r deleteAt "stageWay" };
+};
+// (as if it could have gone in that many s ago)
+private _fnc_again = {
+    params ["_as", "_ago"];
+    _as set ["hReady", time - _ago];
+    [_c] call AIC_fnc_assaultCycle;
+};
+private _fnc_both = { format ["main %1 '%2', the other one %3 '%4'", _main getOrDefault ["state", "-"], _main getOrDefault ["stagingReason", ""], _support getOrDefault ["state", "-"], _support getOrDefault ["stagingReason", ""]] };
+private _fnc_stay = { (_main getOrDefault ["state", "-"]) isEqualTo "STAGE" && { (_support getOrDefault ["state", "-"]) isEqualTo "STAGE" } };
+
+[[0, 1000, 1000, 1000], [0, 0]] call _fnc_two;
+[_support, AIC_HHOUR_WAIT + 20] call _fnc_again;
+[_id, call _fnc_stay && { (_support getOrDefault ["stagingReason", ""]) isEqualTo "h-hour" } && { "restUntil" in _main },
+    format ["the main attack waits for three of its four squads: the supporting one, ready for %1 s, does not go in alone (%2)", AIC_HHOUR_WAIT + 20, call _fnc_both]] call AIC_T_check;
+{ [_x, _town, 0] call _fnc_at } forEach [1, 2, 3];
+[_c] call AIC_fnc_assaultCycle;
+private _gap = (_main getOrDefault ["hHour", -1e6]) - (_support getOrDefault ["hHour", 1e6]);
+[_id, round _gap == AIC_HHOUR_SUPPORT, format ["they are there: both get their hour, the supporting one %1 s before the main one (%2)", round _gap, call _fnc_both]] call AIC_T_check;
+
+[[0, 0, 0, 0], [0, 1000, 1000, 1000]] call _fnc_two;
+[_main, AIC_HHOUR_WAIT_MAIN + 60] call _fnc_again;
+_now = call _fnc_stay;
+_why = call _fnc_both;
+[_main, AIC_HHOUR_WAIT + 1] call _fnc_again;
+[_id, _now && { (_main getOrDefault ["state", "-"]) isEqualTo "GO" }, format ["the main attack is ready and the supporting one waits for its rest: %1 s later it still waits (%2), after %3 s it goes (%4)", AIC_HHOUR_WAIT_MAIN + 60, _why, AIC_HHOUR_WAIT + 1, call _fnc_both]] call AIC_T_check;
+
+// (on foot the supporting one waits no longer than that: it would come long after the main one)
+[[0, 1000, 1000, 1000], [0, 1000, 1000, 1000], AIC_ASSAULT_MAX_WAIT + 5] call _fnc_two;
+[_id, call _fnc_stay && { "restUntil" in _main } && { !("restUntil" in _support) } && { (_support getOrDefault ["stagingReason", ""]) isEqualTo "h-hour" },
+    format ["a quarter of each is there for %1 s: the main attack goes on waiting for its squads on foot, the supporting one only for the main attack (%2)", AIC_ASSAULT_MAX_WAIT + 5, call _fnc_both]] call AIC_T_check;
+
+_set set ["waitForRest", false];
+[[0, 1000, 1000, 1000], [0, 0], AIC_ASSAULT_WAIT - 60] call _fnc_two;
+[_support, AIC_HHOUR_WAIT + 20] call _fnc_again;
+[_id, (_main getOrDefault ["state", "-"]) isEqualTo "STAGE" && { (_support getOrDefault ["state", "-"]) isEqualTo "GO" }, format ["setting off: after %1 s it goes in alone (%2)", AIC_HHOUR_WAIT + 20, call _fnc_both]] call AIC_T_check;
+_set set ["waitForRest", true];

@@ -975,7 +975,11 @@ after its first group got there, and the others follow.
 With `hHour` on, the assaults of one operation (`operations`) have a common hour.
 The first force that could go in waits for the others: for the main attack eight
 minutes, for a supporting attack that has somebody at its assembly area four
-minutes. Then all who are ready get their time: the supporting attacks go in 45
+minutes. If the main attack waits for squads that are nearly there (`waitForRest`,
+see above), the others wait as long as it does, 20 minutes after its first group
+got there at the most; for a supporting attack that does so, eight minutes. A
+supporting attack waits eight minutes for its own squads on foot, and longer
+only for those who ride. Then all who are ready get their time: the supporting attacks go in 45
 seconds before the main one, and the guns fire just before (the main attack
 comes first, a supporting one gets half of the batteries). A force that is shot
 at in its assembly area goes in as before, and the others with it. Whoever is not

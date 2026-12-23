@@ -13,7 +13,8 @@
  *   for AIC_ASSAULT_COMING s only if it will be there before that, too),
  *   AIC_ASSAULT_MAX_WAIT seconds after the first group got there even with
  *   rides under way (AIC_WAVE_STAGE_WAIT with less than half in place and more
- *   to come), AIC_ASSAULT_MAX_TOTAL seconds after the assault was
+ *   to come, a supporting attack of the operation only if they ride; while it
+ *   waits like that assault "restUntil" says until when at the latest), AIC_ASSAULT_MAX_TOTAL seconds after the assault was
  *   planned in any case (after the first arrival instead while a member is
  *   still getting closer: moved within AIC_STUCK_TIMEOUT s, or its order
  *   still queued; but never later than AIC_ASSAULT_MAX_TOTAL +
@@ -1020,14 +1021,21 @@ private _started = 0;
         // before the wait is over is not waited for any more either
         private _onRoad = _riding isNotEqualTo [] || {_pending isNotEqualTo []};
         private _coming = _onRoad;
+        // the longest wait: longer with less than half in place. (A supporting attack
+        // waits that long for rides only: it would come long after the main one)
+        private _few = _ready < (0.5 * _power);
+        private _long = _few && {_coming};
         if (_waitRest && {_first >= 0}) then {
-            private _left = _first + ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select (_ready < (0.5 * _power))) - time;
-            private _within = [AIC_ASSAULT_COMING min _left, _left] select (_ready < (AIC_ASSAULT_FEW * _power));
+            private _besides = _id in (_opIds - [_opMain]);
+            private _left = _first + ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select _few) - time;
+            private _leftFoot = _first + ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select (_few && {!_besides})) - time;
+            private _within = [AIC_ASSAULT_COMING min _leftFoot, _leftFoot] select (_ready < (AIC_ASSAULT_FEW * _power));
             private _late = _ways select {
                 _x params ["_eta", "_rides", "_sure"];
                 _sure || {_eta <= ([_within, _left] select _rides)}
             };
             _coming = _pending isNotEqualTo [] || {_late isNotEqualTo []};
+            _long = _few && {_coming} && {!_besides || {_pending isNotEqualTo []} || {(_late findIf {_x select 1}) >= 0}};
             if (_coming && {!_onRoad} && {(time - _first) > AIC_ASSAULT_WAIT} && {!("restSince" in _assault)}) then {
                 _assault set ["restSince", time];
                 ["%1: assault on '%2' waits for %3 groups on foot or driving, the first there in %4 s: %5 of %6 power in place", [
@@ -1035,6 +1043,10 @@ private _started = 0;
                 ]] call AIC_fnc_log;
             };
         };
+        // (until then it may wait for its rest: the others of the operation wait with it, AIC_fnc_hHour)
+        if (_waitRest && {_coming} && {_first >= 0}) then {
+            _assault set ["restUntil", _first + ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select _long)];
+        } else {_assault deleteAt "restUntil"};
         private _goNow = !_nightWait && {!_scoutOut} && {
             _goFire
             || {_enough}
@@ -1042,7 +1054,7 @@ private _started = 0;
             || {_ready > 0 && {_infOk} && {_ready >= (AIC_ASSAULT_READY * _power)}}
             || {_first >= 0 && {(time - _first) > AIC_ASSAULT_WAIT} && {!_coming}}
             // (not with less than half the force while the next wave is on its way)
-            || {_first >= 0 && {(time - _first) > ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select (_ready < (0.5 * _power) && {_coming}))}}
+            || {_first >= 0 && {(time - _first) > ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select _long)}}
             || {_totalFrom >= 0 && {(time - _totalFrom) > AIC_ASSAULT_MAX_TOTAL}}
             || {_early}
         };
