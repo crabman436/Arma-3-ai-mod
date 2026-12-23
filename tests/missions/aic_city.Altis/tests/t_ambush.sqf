@@ -87,8 +87,9 @@ _mines = (_field get "mines") apply { _x select 1 };
 
 (["O_Truck_03_transport_F", { params ["_v", "_g"]; !canMove _v || { (_entry get "state") == "FIRE" && { ({ alive _x } count units _g) == 0 } } }] call _fnc_drive) params ["_enemy", "_enemyG", "_min2", "_s2"];
 sleep 8;
-[_id, !canMove _enemy || { ({ alive _x } count units _enemyG) == 0 }, format ["the enemy's truck does not get through (moves %1, %2 men left, %3 s, mines left %4, ambush %5)",
-    canMove _enemy, { alive _x } count units _enemyG, _s2, count (_field get "mines"), _entry get "state"]] call AIC_T_check;
+private _past = (_road distance2D _pos) - (_enemy distance2D _pos); // (how far beyond the ambush it got)
+[_id, (_entry get "state") == "FIRE" && { !canMove _enemy || { ({ alive _x } count units _enemyG) == 0 } || { !alive (driver _enemy) && { _past < 100 } } }, format ["the enemy's truck does not get through (%6 m past the ambush, moves %1, %2 men left, %3 s, mines left %4, ambush %5)",
+    canMove _enemy, { alive _x } count units _enemyG, _s2, count (_field get "mines"), _entry get "state", round _past]] call AIC_T_check;
 
 // --- home -----------------------------------------------------------------------------------------------
 _t0 = time;
