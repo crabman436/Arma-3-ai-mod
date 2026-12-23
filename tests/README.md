@@ -78,7 +78,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_regression.VR
 
-128 tests, 248 min.
+129 tests, 251 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -151,6 +151,7 @@ change needs: `python tests/choose-tests.py`.
 | t_keep_guns | ? | the guns of a place under attack stay manned (setting "keepGunsManned", AIC_fnc_manGuns / AIC_fnc_manGun): two squads hold a town with two machine guns, the first one mans both |
 | t_keep_posts | ? | a place that gives squads away keeps its posts (setting "keepPosts"): a village in alarm asks for help, six squads stand in the base, the three with posts nearer to the village than the three patrols |
 | t_take_over | ? | a town just taken (setting "takeOver"): the garrison mans the two machine guns the enemy left behind, not the one in which an enemy still sits, and digs in once nobody has seen an enemy near it for two minutes |
+| t_settle_in | ? | a town just taken (setting "settleIn"): its garrison is named at once, three whole squads of the eight in it, the worn one first |
 | t_postures | 0.1 | the postures of the front (AIC_fnc_frontPostures): a village that cannot be held is given up under smoke, a base never is, a pressed garrison holds, a weak enemy place is attacked although the army defends |
 | t_contested | 0.0 | a town of ours that is being fought over (contested: no owner, so no entry in the garrisons) keeps its garrison and its vehicles: another place that is short of men gets them from a quiet one |
 | t_command_post | 1.1 | the headquarters as a place (setting "commandPost", AIC_fnc_commandPost): it stands from the start with two men of the garrison, without it orders and reports are slow, and a new one is set up after a while, elsewhere when ... |
