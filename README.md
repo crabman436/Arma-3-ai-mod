@@ -1148,7 +1148,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `dynamicSquads` | true | Squads split into teams to fit vehicles and to flank attacks, then merge again (off: squads stay whole) |
 | `stagedAssaults` | true | Ground attacks on objectives gather in an assembly area first and come in on a broad front (off: each group attacks as it arrives; `suppressiveFire` and `nightAssaults` then do nothing) |
 | `transportWaves` | true | A squad with more than 3 km to its attack waits for a vehicle to come back when that is faster than walking |
-| `orderOfMarch` | true | The squads of an attack get on at one loading place and its vehicles go there in a column, armour first, with fixed distances; empty trucks drive home together (off: each vehicle sets out by itself as soon as it is loaded) |
+| `orderOfMarch` | false | Off for now (see "Phased assaults"). The squads of an attack get on at one loading place and its vehicles go there in a column, armour first, with fixed distances; empty trucks drive home together (off: each vehicle sets out by itself as soon as it is loaded) |
 | `frontPostures` | true | Each part of the front decides for itself: attack where it is strong although the army as a whole defends, hold where the enemy is stronger, pull back from a place that cannot be held (never from a base) |
 | `operations` | true | The commander fights one operation at a time: a main attack, supporting attacks near it and a reserve, called off when losses get too high (off: the best targets are picked afresh every cycle) |
 | `blockAssaults` | true | Assaults take a large town block by block instead of sweeping it from the edge to the middle (see "Phased assaults, reserves and quick-reaction forces") |
@@ -1548,17 +1548,21 @@ all others set off on foot at once. With less than half its force at the
 assembly area and more on the way, the assault waits up to 20 minutes for the
 next wave instead of 8. Squads that arrive after it has begun follow it in.
 
-An attack **sets out in a column** (`orderOfMarch`). The squads that ride walk to
-one loading place, spots beside a road at the edge of their base that faces the
-target (a squad with more than 350 m to walk, or at a place without room for it,
-is picked up where it is). The vehicles that go to the same attack wait for each
-other, two minutes at most once the first squad is aboard; what is not ready by
-then follows with the next column. Once the attack has its hour nobody waits any
-more: what still loads then follows by itself. Up to eight vehicles make a column: tanks in
-front, then other armoured vehicles, trucks last, about 60 m apart at 50 km/h.
-The first slows down when the others fall behind, and a vehicle that is stuck does
-not hold up the rest. Under fire the column breaks up and everybody drives on. The
-empty trucks go back together for the next lift.
+An attack can **set out in a column** (`orderOfMarch`, off by default for now:
+in a test battle a column of six came apart because its vehicles had been loaded
+up to 750 m from each other, and the armour arrived after the trucks. Without it
+each vehicle sets out by itself as soon as it is loaded). With it on, the squads
+that ride walk to one loading place, spots beside a road at the edge of their
+base that faces the target (a squad with more than 350 m to walk, or at a place
+without room for it, is picked up where it is). The vehicles that go to the same
+attack wait for each other, two minutes at most once the first squad is aboard;
+what is not ready by then follows with the next column. Once the attack has its
+hour nobody waits any more: what still loads then follows by itself. Up to eight
+vehicles make a column: tanks in front, then other armoured vehicles, trucks
+last, about 60 m apart at 50 km/h. The first slows down when the others fall
+behind, and a vehicle that is stuck does not hold up the rest. Under fire the
+column breaks up and everybody drives on. The empty trucks go back together for
+the next lift.
 
 **Quick-reaction forces** (`useQRF`, with `manageGarrisons`). Every base the
 general holds with at least two (`qrfMinVehicleGroups`) motorised or mechanised
