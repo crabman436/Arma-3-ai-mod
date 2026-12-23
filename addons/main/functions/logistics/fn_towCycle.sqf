@@ -100,7 +100,12 @@ private _fnc_freeCrew = {
 private _fnc_letGo = {
     params ["_job", ["_home", false]];
     private _v = _job get "veh";
-    [_job get "tower", _v] call _fnc_unhitch;
+    private _tower = _job getOrDefault ["tower", objNull];
+    [_tower, _v] call _fnc_unhitch;
+    // (the limit of the way home stays on the vehicle, whatever its order is now and whoever drives it
+    // next. Another script that slows it has sent its own since, and marked it)
+    if (alive _tower && {(["AIC_marchSpeed", "AIC_vehSlow"] findIf {_tower getVariable [_x, false]}) < 0}
+        && {(["AIC_columnSpeed", "AIC_followSpeed"] findIf {!isNil {_tower getVariable _x}}) < 0}) then {[_tower, "limitSpeed", 1000] call AIC_fnc_do};
     if (!isNull _v) then {_v setVariable ["AIC_towBy", nil]};
     _tows deleteAt (_job get "key");
     private _men = _job get "men";
@@ -122,7 +127,6 @@ private _fnc_end = {
     ["%1: %2 stops towing: %3", [_side, groupId _g, _why]] call AIC_fnc_log;
     if ((_rec getOrDefault ["task", ""]) isEqualTo "TOW") then {
         private _tower = objectParent ([_g, false] call AIC_fnc_groupLeader);
-        if (!isNull _tower) then {[_tower, "limitSpeed", 1000] call AIC_fnc_do};
         private _base = [_cmd, _job get "base"] call AIC_fnc_getObjective;
         private _bp = _base getOrDefault ["pos", []];
         if (!isNull _tower && {count _bp >= 2} && {(_base getOrDefault ["owner", sideUnknown]) isEqualTo _side} && {(_tower distance2D _bp) > 1.5 * (_base getOrDefault ["radius", 300])}

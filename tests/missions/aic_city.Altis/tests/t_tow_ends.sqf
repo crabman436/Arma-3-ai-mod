@@ -1,5 +1,6 @@
 // a tow that ends early (AIC_fnc_towCycle): the crew is under command again, whether it sat
-// in the vehicle or stood beside it, also when the tower's crew is dead; no tow starts with
+// in the vehicle or stood beside it, also when the tower's crew is dead; the tower is as fast as
+// before after another order and with a new crew; no tow starts with
 // enemies near the tower; a crew on a headless client is fetched and stays (runner HC=1)
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "TOWENDS";
@@ -64,22 +65,73 @@ sleep 1;
 call _fnc_cycle;
 [_id, !("tow" in (_towerG call _fnc_rec)) && { ({ alive _x } count (units _carG)) > 0 } && { (_carG call _fnc_task) != "TOW" }, format ["the car is destroyed: its crew is under command again (%1)", _carG call _fnc_task]] call AIC_T_check;
 
-// --- the tower's crew is shot with a car on the ropes --------------------------------------------
+// --- another order for the tower with a car on the ropes -------------------------------------------
 { deleteVehicle _x } forEach (units _carG);
+// how fast the tower drives on the runway, told by nobody to go slowly but the tow (km/h)
+private _ils = getArray (configFile >> "CfgWorlds" >> worldName >> "ilsDirection");
+private _runway = ([0, 180] apply {
+    private _d = ((_ils select 0) atan2 (_ils select 2)) + _x;
+    [{ (nearestTerrainObjects [_af getPos [_x, _d], [], 15, false, true]) isNotEqualTo [] } count [50, 150, 250, 350, 450, 550, 650], _d]
+});
+_runway sort true;
+_runway = (_runway select 0) select 1;
+private _fnc_pace = {
+    private _g = group (driver _tower);
+    [_g] call AIC_fnc_clearWaypoints;
+    [_g, "setBehaviourStrong", "CARELESS"] call AIC_fnc_do;
+    [_g, "setSpeedMode", "FULL"] call AIC_fnc_do;
+    _tower setDir _runway;
+    _tower setVehiclePosition [_af getPos [40, _runway], [], 0, "NONE"];
+    _tower setDir _runway;
+    sleep 2;
+    private _wp = _g addWaypoint [_af getPos [700, _runway], 0];
+    _wp setWaypointType "MOVE";
+    _g setCurrentWaypoint _wp;
+    private _best = 0;
+    private _t = time;
+    waitUntil { sleep 0.5; _best = _best max (speed _tower); time - _t > 45 || { (_tower distance2D (_af getPos [700, _runway])) < 60 } };
+    round _best
+};
+private _fnc_hitched = {
+    params ["_v"];
+    (_towerG call _fnc_rec) deleteAt "towFailed";
+    [_c, _towerG, "DEFEND", _af, _base get "id", true] call AIC_fnc_issueOrder;
+    _tower setVehiclePosition [(getPosATL _v) getPos [15, 0], [], 0, "NONE"];
+    sleep 1;
+    call _fnc_cycle;
+    private _job = (_towerG call _fnc_rec) getOrDefault ["tow", createHashMap];
+    if (count _job > 0) then { _job set ["phase", "HITCH"]; _job set ["since", time - 300]; call _fnc_cycle; };
+    (getTowParent _v) isEqualTo _tower
+};
 ([20] call _fnc_car) params ["_car2", "_carG2"];
+private _on = [_car2] call _fnc_hitched;
+// (measured without the car, which would hold it back too)
+_car2 setTowParent objNull;
+{ ropeDestroy _x } forEach (ropes _tower);
+private _slow = call _fnc_pace;
+[_id, _on && { _slow > 10 } && { _slow < 35 }, format ["setup: on the way home the tower drives slowly (%1 km/h at most, %2 is its limit)", _slow, AIC_TOW_SPEED]] call AIC_T_check;
 [_c, _towerG, "DEFEND", _af, _base get "id", true] call AIC_fnc_issueOrder;
-_tower setVehiclePosition [(getPosATL _car2) getPos [15, 0], [], 0, "NONE"];
-sleep 1;
+private _task = _towerG call _fnc_task;
+// (it would go for the same car again at once, with a limit of its own)
+(_towerG call _fnc_rec) set ["towFailed", [_car2, time]];
 call _fnc_cycle;
-private _job = (_towerG call _fnc_rec) getOrDefault ["tow", createHashMap];
-if (count _job > 0) then { _job set ["phase", "HITCH"]; _job set ["since", time - 300]; call _fnc_cycle; };
-[_id, (getTowParent _car2) isEqualTo _tower && { (_carG2 call _fnc_task) == "TOW" }, format ["setup: the car is on the ropes, its crew waits (%1)", _carG2 call _fnc_task]] call AIC_T_check;
+[_id, _task != "TOW" && { (_carG2 call _fnc_task) != "TOW" }, format ["another order ends the tow (the tower %1, the car's crew %2)", _task, _carG2 call _fnc_task]] call AIC_T_check;
+private _fast = call _fnc_pace;
+[_id, _fast > _slow + 15, format ["after that the tower is as fast as before the tow (%1 km/h, %2 with the limit)", _fast, _slow]] call AIC_T_check;
+
+// --- the tower's crew is shot with a car on the ropes --------------------------------------------
+_on = [_car2] call _fnc_hitched;
+[_id, _on && { (_carG2 call _fnc_task) == "TOW" }, format ["setup: the car is on the ropes, its crew waits (%1)", _carG2 call _fnc_task]] call AIC_T_check;
 { _tower deleteVehicleCrew _x } forEach (crew _tower);
 sleep 2;
 call _fnc_cycle;
 private _men = (units _carG2) select { alive _x };
 [_id, _men isNotEqualTo [] && { (_carG2 call _fnc_task) != "TOW" } && { (_men findIf { !(_x checkAIFeature "PATH") }) < 0 }, format ["the tower's crew is dead: the car's crew is under command again (%1) and can move", _carG2 call _fnc_task]] call AIC_T_check;
 [_id, isNull (getTowParent _car2) && { (ropes _tower) isEqualTo [] } && { isNull (_car2 getVariable ["AIC_towBy", grpNull]) }, "and the car is off the ropes"] call AIC_T_check;
+
+createVehicleCrew _tower;
+_fast = call _fnc_pace;
+[_id, _fast > _slow + 15, format ["with a new crew the tower is as fast as before the tow (%1 km/h)", _fast]] call AIC_T_check;
 
 // --- a crew on a headless client -------------------------------------------------------------------
 if ((missionNamespace getVariable ["AIC_T_HC", 0]) < 1) exitWith { [_id, "no headless client in this run (HC=0)"] call AIC_T_skip; };
