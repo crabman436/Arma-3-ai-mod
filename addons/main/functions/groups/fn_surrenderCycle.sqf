@@ -78,6 +78,7 @@ private _fetching = [];
             [_x, "moveInCargo", _truck] call AIC_fnc_do;
         } forEach _men;
         _p set ["state", "ABOARD"];
+        _p set ["since", _now];
         // (men in the back get out once they see somebody they take for an enemy, armed or not)
         _p set ["truck", _truck];
         _taken = _taken + count _men;
@@ -111,6 +112,14 @@ private _waiting = [];
         if (_atBase && {(abs (speed objectParent _first)) < 3}) then {
             call _fnc_truck;
             _p set ["state", "GONE"];
+        } else {
+            // nobody brings it home any more: they wait beside it for the next one
+            private _t = objectParent _first;
+            if ([_t, _p get "since"] call AIC_fnc_truckGivenUp) then {
+                call _fnc_truck;
+                {[_x, "moveOut", 0] call AIC_fnc_do; _x disableAI "MOVE"} forEach _men;
+                _p set ["state", "WAIT"]; _p set ["since", _now]; _p set ["pos", getPosATL _t];
+            };
         };
     } else {
         // their own people are there
@@ -119,7 +128,10 @@ private _waiting = [];
         private _friend = _near findIf {(side group _x) isEqualTo _theirs};
         if (_friend >= 0 && {(_near findIf {(side group _x) isEqualTo _captor}) < 0}) exitWith {
             private _to = group (_near select _friend);
-            {[_x, "surrender", false] call AIC_fnc_do} forEach _men;
+            {
+                _x setVariable ["AIC_prisoner", nil];
+                [_x, "surrender", false] call AIC_fnc_do;
+            } forEach _men;
             [_men, "joinSilent", _to] call AIC_fnc_do;
             [_men, "doFollow", leader _to] call AIC_fnc_do;
             _p set ["state", "FREE"];
@@ -152,7 +164,8 @@ _list = _list select {!((_x get "state") in ["GONE", "FREE"])};
     };
     break;
 } forEach _waiting;
-_cmd set ["prisoners", _list];
+// (the other side's commander adds to the list while this runs: only what is finished is taken out, at once)
+isNil {_cmd set ["prisoners", (_cmd getOrDefault ["prisoners", []]) select {!((_x get "state") in ["GONE", "FREE"]) && {((units (_x get "group")) findIf {alive _x}) >= 0}}]; true};
 if (!_on) exitWith {0};
 
 // ---------------------------------------------------------------------------
@@ -225,6 +238,7 @@ private _gave = 0;
             [_x, "surrender", true] call AIC_fnc_do;
         } forEach _men;
         [_g] call AIC_fnc_clearWaypoints;
+        [_g, false] call AIC_fnc_setMarch; // (their automatic combat mode back, before they leave it)
         private _log = (_cmd getOrDefault ["lossLog", []]) + (_men apply {[_now, "U", hashValue _g, ["", _rec getOrDefault ["objective", ""]] select (_task isEqualTo "ATTACK")]});
         if (count _log > AIC_LOSS_LOG_MAX) then {_log = _log select [count _log - AIC_LOSS_LOG_MAX]};
         _cmd set ["lossLog", _log];
@@ -232,9 +246,10 @@ private _gave = 0;
         _cmd set ["surrendered", (_cmd getOrDefault ["surrendered", 0]) + count _men];
         private _holder = [_captor] call AIC_fnc_getCommander;
         if (count _holder == 0) then {_holder = _cmd};
-        _holder set ["prisoners", (_holder getOrDefault ["prisoners", []]) + [createHashMapFromArray [
+        private _prisoners = createHashMapFromArray [
             ["group", _pow], ["side", _side], ["captor", _captor], ["pos", _pos], ["since", _now], ["state", "WAIT"]
-        ]]];
+        ];
+        isNil {_holder set ["prisoners", (_holder getOrDefault ["prisoners", []]) + [_prisoners]]; true};
         _gave = _gave + 1;
         ["%1: %2 surrenders to %3 at %4: %5 men left, no ammunition, enemies all round", [_side, _name, _captor, mapGridPosition _pos, count _men]] call AIC_fnc_log;
     };

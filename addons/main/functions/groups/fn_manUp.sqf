@@ -47,8 +47,11 @@ _u setUnconscious false;
 // (without this an AI man stays in the pose of an unconscious one)
 _u playMoveNow "UnconsciousOutProne";
 _u setCaptive false;
-_u setVariable ["AIC_down", nil];
-_u setVariable ["AIC_fate", nil];
+// (also where a headless client runs him: AIC_fnc_manHit asks there)
+_u setVariable ["AIC_down", nil, true];
+_u setVariable ["AIC_fate", nil, true];
+// he went down on the march: automatic combat mode as his squad has it now
+[_u, "marchAutoCombat", _group getVariable ["AIC_marching", false]] call AIC_fnc_do;
 [_u] joinSilent _group;
 _u doFollow (leader _group);
 _entry set ["state", "UP"];
