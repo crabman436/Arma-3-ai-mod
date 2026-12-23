@@ -116,6 +116,10 @@ def main() -> int:
             faults.append(f"not found: the fault in {name}\n    expected: {expected}")
     if code == 0:
         faults.append("the linter returned 0")
+    touched = {HOST} | {name for name, *_ in EDITS}
+    others = [text for text in output.splitlines() if re.match(r"\s*[\w./-]+\.(?:sqf|hpp|cpp):\d+:", text) and not text.strip().startswith(tuple(touched))]
+    if faults and others:
+        faults.append("the linter also says this about files that are as they are in the repository (python tests/lint-sqf.py):\n    " + "\n    ".join(others[:5]))
     if faults:
         print(f"FAIL: {len(faults)} of {len(BAD) + len(GOOD) + len(EDITS)} cases")
         print("\n".join(faults))
