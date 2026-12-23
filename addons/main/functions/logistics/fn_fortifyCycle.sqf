@@ -17,7 +17,14 @@
         all, so a place is dug in over a few minutes, until
         "fortifyMaxObjects" of the objects it built still stand (destroyed
         ones free the budget) or the place has its share (objective key
-        "fortShare", AIC_fnc_fortShares). Nothing is put where somebody stands
+        "fortShare", AIC_fnc_fortShares).
+        A place whose share was 0 at the start is dug in when it comes to
+        matter: an enemy holds a place within AIC_FRONT_RANGE m of it and has
+        none of ours nearer, or a group is ordered to defend it and nobody was
+        AIC_FORT_HOLD s after the start (objective key "fortManned"). One such
+        place at a time ("fortLate"), those at the front first, with what a
+        place of its kind gets (AIC_READY_PIECES) or what is left.
+        Nothing is put where somebody stands
         or a vehicle drives past, nor on a parking place given to a vehicle:
         that item goes to the end of the plan, and after AIC_FORT_TRIES cycles
         with nothing else left to do it is dropped. A place the side loses has its plan dropped;
@@ -106,15 +113,29 @@ private _fnc_free = {
 private _fnc_valid = { params ["_p"]; _p isEqualType [] && { count _p >= 2 } };
 
 // ---------------------------------------------------------------- held since
+// got nothing at the start (AIC_fnc_fortShares)
+private _fnc_none = { ((_this getOrDefault ["fortShare", [0, 1]]) select 1) <= 0 };
+// somebody is to defend it, or on his way there to do so
+private _fnc_manned = {
+    private _id = _this getOrDefault ["id", ""];
+    (_records findIf {
+        private _job = if ((_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED") then { _x getOrDefault ["final", createHashMap] } else { _x };
+        (_job getOrDefault ["objective", ""]) isEqualTo _id && { (_job getOrDefault ["task", ""]) in ["DEFEND", "REINFORCE"] }
+    }) >= 0
+};
 {
     if ((_x getOrDefault ["owner", sideUnknown]) isEqualTo _side) then {
         if !("fortHeldSince" in _x) then { _x set ["fortHeldSince", time]; };
+        // (the first orders are out by then)
+        if (_x call _fnc_none && { !("fortManned" in _x) } && { (time - (_x get "fortHeldSince")) >= AIC_FORT_HOLD }) then { _x set ["fortManned", _x call _fnc_manned]; };
     } else {
         _x deleteAt "fortHeldSince";
         // lost: planned afresh (and what stands reused) once it is ours again
         _x deleteAt "fort";
         // (what it was given at the start is gone with it)
         _x deleteAt "fortShare";
+        _x deleteAt "fortLate";
+        _x deleteAt "fortManned";
         _x deleteAt "readyUntil";
     };
 } forEach _objectives;
@@ -127,7 +148,7 @@ private _cands = _objectives select {
     if !(_r isEqualType 0) then { _r = 250; };
     (_o getOrDefault ["owner", sideUnknown]) isEqualTo _side
     && { [_c] call _fnc_valid }
-    && { ((_o getOrDefault ["fortShare", [0, 1]]) select 1) > 0 }
+    && { !_start || { !(_o call _fnc_none) } }
     && { if (_start) then { (_o getOrDefault ["readyUntil", -1]) > time } else { (time - (_o getOrDefault ["fortHeldSince", time])) >= AIC_FORT_HOLD } }
     && { !((_o getOrDefault ["fort", createHashMap]) getOrDefault ["done", false])
         || { ((_o get "fort") getOrDefault ["side", sideUnknown]) isNotEqualTo _side }
@@ -139,14 +160,53 @@ private _cands = _objectives select {
             !isNull _g && { alive leader _g } && { ((leader _g) distance2D _c) < _r }
         }) >= 0 }
 };
-// (at the start by their share's rank; later bases and airfields first, then priority; sorted as [key, index]: never a HashMap as a sort key)
 private _fields = call AIC_fnc_airfields;
+private _fnc_major = {
+    params ["_o"];
+    (_o getOrDefault ["isBase", false]) isEqualTo true
+        || { (_fields findIf { ((_x select 1) distance2D (_o get "pos")) < ((_o getOrDefault ["radius", 250]) + 600) }) >= 0 }
+};
+// those that got nothing at the start (AIC_fnc_fortShares): one of them at a time, once it matters
+private _late = _cands select { !_start && { "fortLate" in _x || { _x call _fnc_none } } };
+if (_late isNotEqualTo []) then {
+    private _i = _late findIf { "fortLate" in _x };
+    private _one = if (_i < 0) then { createHashMap } else { _late select _i };
+    // (in whole nests, a gun and its three walls)
+    private _left = 4 * floor ((_max - _count) / 4);
+    if (_i < 0 && { _left > 0 }) then {
+        private _ours = _objectives select { (_x getOrDefault ["owner", sideUnknown]) isEqualTo _side && { [_x getOrDefault ["pos", []]] call _fnc_valid } };
+        // the places of ours he would come to first
+        private _front = [];
+        {
+            private _p = _x select 0;
+            private _far = selectMin (_ours apply { (_x get "pos") distance2D _p });
+            if (_far < AIC_FRONT_RANGE) then { _front pushBack (_ours findIf { ((_x get "pos") distance2D _p) <= _far }); };
+        } forEach ([_cmd, 0] call AIC_fnc_enemyPlaces);
+        _front = _front apply { (_ours select _x) getOrDefault ["id", ""] };
+        private _best = -1;
+        {
+            private _isFront = (_x getOrDefault ["id", ""]) in _front;
+            // (a garrison from the start is no sign that anything has changed)
+            if (!_isFront && { _x getOrDefault ["fortManned", true] || { !(_x call _fnc_manned) } }) then { continue };
+            private _worth = ([0, 100] select _isFront) + ([0, 10] select ([_x] call _fnc_major)) + (_x getOrDefault ["priority", 1]);
+            if (_worth > _best) then { _best = _worth; _one = _x; };
+        } forEach _late;
+        if (count _one > 0) then {
+            private _part = _left min (AIC_READY_PIECES select (parseNumber !([_one] call _fnc_major)));
+            _one set ["fortShare", [(_one get "fortShare") select 0, _part]];
+            _one set ["fortLate", true];
+            ["%1: '%2' got nothing at the start and is dug in now (%3 objects at most)", [_side, _one getOrDefault ["name", ""], _part]] call AIC_fnc_log;
+        };
+    };
+    private _oneId = _one getOrDefault ["id", ""];
+    _cands = _cands select {
+        !("fortLate" in _x || { _x call _fnc_none }) || { count _one > 0 && { (_x getOrDefault ["id", ""]) isEqualTo _oneId } }
+    };
+};
+// (at the start by their share's rank; later bases and airfields first, then priority; sorted as [key, index]: never a HashMap as a sort key)
 private _order = [];
 {
-    private _o = _x;
-    private _major = (_o getOrDefault ["isBase", false]) isEqualTo true
-        || { (_fields findIf { ((_x select 1) distance2D (_o get "pos")) < ((_o getOrDefault ["radius", 250]) + 600) }) >= 0 };
-    _order pushBack [if (_start) then { -((_o getOrDefault ["fortShare", [0, 0]]) select 0) } else { ([0, 10] select _major) + (_o getOrDefault ["priority", 1]) }, _forEachIndex];
+    _order pushBack [if (_start) then { -((_x getOrDefault ["fortShare", [0, 0]]) select 0) } else { ([0, 10] select ([_x] call _fnc_major)) + (_x getOrDefault ["priority", 1]) }, _forEachIndex];
 } forEach _cands;
 _order sort false;
 
