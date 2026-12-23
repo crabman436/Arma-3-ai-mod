@@ -402,7 +402,8 @@ checkpoint, a tower), use this instead. It defends there and joins no attack:
 (group this) setVariable ["AIC_hold", true, true];
 ```
 
-Its men take a static weapon of the place only when it stands within 40 m of them.
+When it takes up its positions its men also man the static weapons on its ground. Later a
+man of it is sent to an empty one only when he is within 40 m of it.
 
 Groups led by a player are never commanded. With `excludePlayerGroups`
 (default true), groups that contain any player are left alone too. A squad whose

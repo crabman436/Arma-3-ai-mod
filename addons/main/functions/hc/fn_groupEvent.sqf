@@ -139,11 +139,13 @@ if (_kind in ["UnitKilled", "UnitDown"]) exitWith {
     };
     ["U"] call _fnc_logLoss;
     private _gun = _unit getVariable ["AIC_gunnerOf", objNull];
+    // (one the mission maker put into the seat)
+    if (isNull _gun && { (objectParent _unit) isKindOf "StaticWeapon" }) then { _gun = objectParent _unit; };
     if (alive _gun) then {
         if ((_unit distance2D _gun) < AIC_GUN_AT) then {
             if (_shooter isEqualTo _unit) then { _shooter = objNull; };
             private _inMan = _shooter isKindOf "CAManBase";
-            private _entry = [time, _side, [objNull, _shooter] select _inMan, [_shooter, objectParent _shooter] select _inMan, false];
+            private _entry = [time, _side, [objNull, _shooter] select _inMan, [_shooter, objectParent _shooter] select _inMan, false, if (isNull _shooter) then { 0 } else { _shooter distance2D _gun }];
             _gun setVariable ["AIC_gunLosses", (_gun getVariable ["AIC_gunLosses", []]) + [_entry]];
             if ([_cmd, _gun] call AIC_fnc_deadlyGun) then {
                 ["%1: two men hit at the %2 at %3, nobody is sent to it for now", [_side, typeOf _gun, mapGridPosition _gun]] call AIC_fnc_log;

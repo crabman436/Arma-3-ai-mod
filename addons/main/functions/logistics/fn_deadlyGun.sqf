@@ -4,14 +4,15 @@
  *   Is a static weapon too dangerous to send the next man to (setting
  *   "gunLossPause")? After two men of a side hit at it within AIC_GUN_LOSS_TIME s
  *   nobody goes there for "gunLossPause" s. AIC_fnc_groupEvent notes them on
- *   the gun ("AIC_gunLosses": [time, side, shooter, his vehicle, known to us]), so the
- *   gun counts and not the squad they came from.
+ *   the gun ("AIC_gunLosses": [time, side, shooter, his vehicle, known to us, m he shot
+ *   from]), so the gun counts and not the squad they came from. Each side has its own.
  *   A loss does not count any more once the one who shot is out: a man dead, badly
  *   wounded or a prisoner, a vehicle destroyed or without a crew, if the
  *   commander had a contact with him in it ("knownEnemies"); or he was seen since
- *   more than AIC_GUN_GONE m away. All are forgotten when the attack is over:
- *   nobody hit at the gun for AIC_BRIEF_CALM s, no enemy seen within
- *   AIC_GUN_GONE m of it and no squad near it under fire in that time.
+ *   more than AIC_GUN_GONE m away, and AIC_GUN_MOVED m farther than he shot from.
+ *   All are forgotten when the attack is over: nobody hit at the gun for
+ *   AIC_BRIEF_CALM s, no enemy seen within that distance of it and no squad near
+ *   it under fire in that time.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -36,17 +37,20 @@ private _side = _cmd getOrDefault ["side", sideUnknown];
 private _now = time;
 private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select {_x isEqualType createHashMap && {count (_x getOrDefault ["pos", []]) >= 2}};
 
-// (whoever took the place starts anew)
+// (whoever took the place starts anew; two places can share a gun, so the other side's stay on it)
+_losses = _losses select {(_now - (_x select 0)) < (AIC_GUN_LOSS_TIME + _pause)};
+private _others = _losses select {(_x select 1) isNotEqualTo _side};
 _losses = _losses select {
-    _x params ["_at", "_of", "_man", "_veh", "_known"];
-    private _keep = _of isEqualTo _side && {(_now - _at) < (AIC_GUN_LOSS_TIME + _pause)};
+    _x params ["_at", "_of", "_man", "_veh", "_known", ["_from", 0]];
+    private _keep = _of isEqualTo _side;
     if (_keep) then {
         private _far = false;
+        private _gone = AIC_GUN_GONE max (_from + AIC_GUN_MOVED);
         {
             private _them = _x getOrDefault ["known", []];
             if ((!isNull _man && {_man in _them}) || {!isNull _veh && {_veh in _them}}) exitWith {
                 _known = true;
-                _far = (_x getOrDefault ["lastSeen", -1e6]) > _at && {((_x get "pos") distance2D _gun) > AIC_GUN_GONE};
+                _far = (_x getOrDefault ["lastSeen", -1e6]) > _at && {((_x get "pos") distance2D _gun) > _gone};
             };
         } forEach _contacts;
         _x set [4, _known];
@@ -61,14 +65,16 @@ _losses = _losses select {
     _keep
 };
 
+private _range = AIC_GUN_GONE;
+{_range = _range max ((_x param [5, 0]) + AIC_GUN_MOVED)} forEach _losses;
 if (_losses isNotEqualTo [] && {(_now - ((_losses select -1) select 0)) > AIC_BRIEF_CALM}
-    && {(_contacts findIf {(_now - (_x getOrDefault ["lastSeen", -1e6])) < AIC_BRIEF_CALM && {((_x get "pos") distance2D _gun) < AIC_GUN_GONE}}) < 0}
+    && {(_contacts findIf {(_now - (_x getOrDefault ["lastSeen", -1e6])) < AIC_BRIEF_CALM && {((_x get "pos") distance2D _gun) < _range}}) < 0}
     && {((values (_cmd getOrDefault ["groupData", createHashMap])) findIf {
         _x isEqualType createHashMap && {(_now - (_x getOrDefault ["lastHit", -1e6])) < AIC_BRIEF_CALM}
             && {((leader (_x getOrDefault ["group", grpNull])) distance2D _gun) < AIC_GUN_FIGHT}
     }) < 0}) then {_losses = []};
 
-_gun setVariable ["AIC_gunLosses", _losses];
+_gun setVariable ["AIC_gunLosses", _others + _losses];
 
 private _deadly = false;
 for "_i" from 1 to (count _losses - 1) do {

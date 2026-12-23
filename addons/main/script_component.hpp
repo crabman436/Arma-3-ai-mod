@@ -1357,10 +1357,12 @@
 #define AIC_GUN_TRIES 2
 #define AIC_GUN_REST 600
 // (setting "gunLossPause", AIC_fnc_deadlyGun: two men hit within LOSS_TIME s, not farther than AT m from the
-// gun; whoever shot them is gone when he is seen GONE m from it; a squad within FIGHT m under fire: not over)
+// gun; whoever shot them is gone when he is seen GONE m from it and MOVED m farther than he shot from; a squad
+// within FIGHT m under fire: not over)
 #define AIC_GUN_LOSS_TIME 300
 #define AIC_GUN_AT 25
 #define AIC_GUN_GONE 1000
+#define AIC_GUN_MOVED 250
 #define AIC_GUN_FIGHT 250
 // (a squad with "AIC_hold" gives only a man who is so near to the gun)
 #define AIC_GUN_POST 40

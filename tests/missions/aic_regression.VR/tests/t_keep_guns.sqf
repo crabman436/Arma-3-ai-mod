@@ -127,14 +127,14 @@ _obj set ["alertTime", time];
 _s = [130] call _fnc_wait;
 [_id, _s >= 0, format ["and the next one is there after %1 s", _s]] call AIC_T_check;
 
-// --- when a gun is left alone, case by case: losses [s ago, side, who shot, known], contacts, last hit of the squad s ago ----
+// --- when a gun is left alone, case by case: losses [s ago, side, who shot, known, m he shot from (0)], contacts, last hit of the squad s ago ----
 private _foe2 = leader ([east, _pos getPos [400, 180], 1] call AIC_T_squad);
 _foe2 hideObjectGlobal true;
 private _here = _pos getPos [400, 180];
 {
     _x params ["_what", "_wanted", "_list", "_seen", "_hit", ["_pause", 300]];
     _set set ["gunLossPause", _pause];
-    _gun setVariable ["AIC_gunLosses", _list apply { [time - (_x select 0), _x select 1, _x select 2, objNull, _x select 3] }];
+    _gun setVariable ["AIC_gunLosses", _list apply { [time - (_x select 0), _x select 1, _x select 2, objNull, _x select 3, _x param [4, 0]] }];
     _c set ["knownEnemies", if (_seen isEqualTo []) then { [] } else { [_foe2, _seen] call _fnc_contact }];
     { _y set ["lastHit", time - _hit] } forEach _gd;
     private _is = call _fnc_shot;
@@ -149,14 +149,32 @@ private _here = _pos getPos [400, 180];
     ["the one who shot lives", true, [[60, west, _foe2, true], [5, west, _foe2, true]], _here, 5],
     ["he is dead, but nobody ever saw him", true, [[60, west, _foe, false], [5, west, _foe, false]], [], 5],
     ["he was seen since, 1200 m away", false, [[60, west, _foe2, true], [5, west, _foe2, true]], _pos getPos [1200, 180], 5],
+    ["he shot from 1200 m and is still seen there", true, [[60, west, _foe2, true, 1200], [5, west, _foe2, true, 1200]], _pos getPos [1200, 180], 5],
+    ["he shot from 1200 m and is seen at 1600 m", false, [[60, west, _foe2, true, 1200], [5, west, _foe2, true, 1200]], _pos getPos [1600, 180], 5],
+    ["he shot from 1200 m two minutes ago and is still seen there", true, [[200, west, _foe2, true, 1200], [150, west, _foe2, true, 1200]], _pos getPos [1200, 180], 150],
     ["nobody seen or hit for two minutes: the attack is over", false, [[200, west, objNull, false], [150, west, objNull, false]], [], 150],
     ["an enemy still seen", true, [[200, west, objNull, false], [150, west, objNull, false]], _here, 150],
     ["the squad still under fire", true, [[200, west, objNull, false], [150, west, objNull, false]], [], 5]
 ];
+_gun setVariable ["AIC_gunLosses", [[time - 60, east, objNull, objNull, false, 0], [time - 5, east, objNull, objNull, false, 0]]];
+call _fnc_shot;
+[_id, count (_gun getVariable ["AIC_gunLosses", []]) == 2, "the enemy's losses stay on the gun when we ask"] call AIC_T_check;
 _set set ["gunLossPause", 300];
 _c set ["knownEnemies", []];
 { _x setVariable ["AIC_gunLosses", nil] } forEach _guns;
 { deleteVehicle _x } forEach [_foe, _foe2];
+
+// --- a man the mission maker put into a gun --------------------------------------------------------------------
+private _own = createVehicle ["B_HMG_01_high_F", _pos getPos [60, 0], [], 0, "CAN_COLLIDE"];
+private _alone = [west, _pos getPos [62, 0], 1] call AIC_T_squad;
+(leader _alone) moveInGunner _own;
+[_c] call AIC_fnc_registerGroups;
+sleep 1;
+(leader _alone) setDamage 1;
+sleep 1;
+[_id, count (_own getVariable ["AIC_gunLosses", []]) == 1, "a gunner nobody sent there counts too"] call AIC_T_check;
+{ _own deleteVehicleCrew _x } forEach crew _own;
+deleteVehicle _own;
 
 // --- a gunner goes down on his way ---------------------------------------------------------------------------
 _obj set ["alertTime", time];
