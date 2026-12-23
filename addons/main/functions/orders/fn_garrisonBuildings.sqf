@@ -392,7 +392,7 @@ if (_free isNotEqualTo [] && {_buildings isNotEqualTo []}) then {
                     if (_free isEqualTo [] || {_left isEqualTo []}) exitWith {};
                     ([_b, _left, _facing, _threatPos, _dirs] call AIC_fnc_bestPost) params ["_pos", "_dir"];
                     if (_dir < 0 && {_pass < 2}) exitWith {};
-                    [[[_forInside, _forFront] select (_i == 1)] call _fnc_next, _b, _pos, "UP", _dir] call _fnc_claim;
+                    [[[_forInside, _forFront] select (_i == 1 && {_dir >= 0})] call _fnc_next, _b, _pos, "UP", _dir] call _fnc_claim;
                     _left deleteAt (_left find _pos);
                     if (_dir >= 0) then {_dirs pushBack _dir};
                     _inside = _inside + 1;
