@@ -971,7 +971,8 @@ these, and half of the assumed garrison still counts. If no scout can go or none
 with enough for the garrison he assumes. When he has too little for that, he goes for another place meanwhile,
 if there is one, and comes back to this one after 15 minutes. A lost base stays his first aim, and it is not kept
 waiting: when one of his men has seen the enemy inside it within the last five minutes no scout is needed, and
-otherwise he waits four minutes for one at most.
+otherwise he waits four minutes for one at most. If he has too little for the garrison he assumes there, a scout
+looks at the base meanwhile.
 
 Help **comes together** (`helpTogether`). When the place falls before its help is
 there, nobody goes on to it squad by squad: with half of what an attack on it needs

@@ -77,6 +77,11 @@ private _seenBase = [[60, 50, false], [AIC_LOST_BASE_SEEN + 60, 50, false], [60,
 (_seenBase select 0) params ["_goes", "_scouts"];
 [_id, _goes >= 2 && { _scouts == 0 }, format ["a base, an enemy seen in it a minute ago: the attack is made without a scout (%1)", _seenBase select 0]] call AIC_T_check;
 [_id, (_seenBase select [1, 3]) isEqualTo [[0, 1], [0, 1], [0, 1]], format ["seen longer ago, 600 m from it, or only a helicopter: a scout goes first (%1)", _seenBase select [1, 3]]] call AIC_T_check;
+call _fnc_again;
+_town set ["guardMost", 30];
+[60, 50, false] call _fnc_sighting;
+private _weakBase = call _fnc_plan;
+[_id, _weakBase isEqualTo [0, 1], format ["an enemy seen in it, but too few for the 29 thought to be there: a scout looks all the same (%1)", _weakBase]] call AIC_T_check;
 _c set ["knownEnemies", []];
 call _fnc_again;
 private _wait1 = call _fnc_plan;
