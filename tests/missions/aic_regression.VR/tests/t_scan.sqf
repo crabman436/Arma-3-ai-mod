@@ -41,13 +41,16 @@ _car allowDamage false;
 { _x disableAI "ALL"; _x allowDamage false; } forEach units _crew;
 sleep 1;
 private _hits = 0;
+private _men = 0;
 isNil {
     for "_i" from 1 to 200 do {
         { _w forgetTarget _x; } forEach (units _crew + [_car]);
-        if (_car in ([_w, west, _north, 4] call AIC_fnc_scanGround)) then { _hits = _hits + 1; };
+        private _new = [_w, west, _north, 4] call AIC_fnc_scanGround;
+        if (_car in _new) then { _hits = _hits + 1; };
+        _men = _men + ({ _x in _new } count units _crew);
     };
 };
-[_id, _hits > 0, format ["a car 700 m away is made out in %1 of 200 looks", _hits]] call AIC_T_check;
+[_id, _hits > 0 && { _men == 0 }, format ["a car 700 m away is made out in %1 of 200 looks, and not the men in it one by one (%2)", _hits, _men]] call AIC_T_check;
 private _fnc_cost = {
     private _to = _this;
     private _t = diag_tickTime;
