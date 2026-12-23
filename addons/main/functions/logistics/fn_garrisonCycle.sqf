@@ -411,6 +411,8 @@ if (_maxMoves > 0 && { _deficits isNotEqualTo [] }) then {
         && { !((_rec getOrDefault ["antiAir", false]) isEqualTo true) }
         // a base's quick-reaction force stays where it is
         && { !([_rec] call _fnc_isQrf) }
+        // so does the reserve of an operation
+        && { !((_rec getOrDefault ["opReserve", false]) isEqualTo true) }
         // the planner has already taken it (its order still in the queue)
         && { !((hashValue _grp) in _queued) }
         && { (_rec getOrDefault ["task", "IDLE"]) in _settleTasks }

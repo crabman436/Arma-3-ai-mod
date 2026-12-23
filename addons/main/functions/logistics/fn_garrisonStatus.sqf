@@ -160,6 +160,8 @@ private _queued = [_cmd] call AIC_fnc_queuedGroups;
                 || { (_rec getOrDefault ["transportOnly", false]) isEqualTo true }
                 // the QRF is an extra on top of its base's guard, home or out
                 || { _useQRF && { (_rec getOrDefault ["role", ""]) isEqualTo "QRF" } }
+                // so is the reserve of an operation (AIC_fnc_operationCycle)
+                || { (_rec getOrDefault ["opReserve", false]) isEqualTo true }
             ) then { _power = 0; };
             private _radius = _obj getOrDefault ["radius", 300];
             if !(_radius isEqualType 0) then { _radius = 300; };

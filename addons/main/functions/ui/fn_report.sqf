@@ -550,6 +550,7 @@ if !(_lastFails isEqualType createHashMap) then { _lastFails = createHashMap; };
     switch (_why) do {
         case "failed": { _parts pushBack format ["Assault on %1 stalled - pulling back to rally and reorganize", _name]; };
         case "shaken": { _parts pushBack format ["Assault on %1 called off - the attackers are shaken", _name]; };
+        case "losses": { _parts pushBack format ["Assault on %1 called off - losses are too high", _name]; };
         default {};
     };
 } forEach _fails;

@@ -100,6 +100,9 @@ User-tunable values are settings, not constants.
 | `AIC_ATTACKS_OFFENSIVE`, `AIC_ATTACKS_BALANCED`, `AIC_ATTACK_RATIO`, `AIC_ATTACK_MIN_FORCE` | 3, 2, 2, 8 | allocateForces: attacks at once, attack sizing |
 | `AIC_KEEP_SHARE_LOW`, `AIC_KEEP_SHARE_HIGH` | 0.67, 0.33 | allocateForces: share of the manoeuvre power kept back at aggression 0 and 1; the rest is the attack force |
 | `AIC_ATTACK_FORCE_PER`, `AIC_ATTACKS_MAX` | 100, 6 | allocateForces: one attack at once per this much attack force, at most this many |
+| `AIC_OP_SUPPORT_RANGE`, `AIC_OP_RESERVE_SHARE`, `AIC_OP_RESERVE_WAIT` | 5000, 0.2, 900 | operationCycle, allocateForces: supporting attacks within this of the main one; share of the attack force held back; longest wait of the reserve after contact |
+| `AIC_OP_LOSS_LOW`, `AIC_OP_LOSS_HIGH`, `AIC_OP_LOSS_MEN` | 0.3, 0.5, 24 | operationCycle: share of its men lost at which an operation is called off, at aggression 0 and 1, once this many were sent |
+| `AIC_OP_STALE`, `AIC_OP_PAUSE_WON`, `AIC_OP_PAUSE_LOST` | 900, 300, 900 | operationCycle: dropped when nobody set out for that long; pause after a success, after a failure |
 | `AIC_ATTACK_MASS`, `AIC_MASS_PER_CYCLE` | 2, 12 | allocateForces: the rest of the attack force joins the attacks: limit (x required power) for all but the main effort, new groups per cycle |
 | `AIC_WALKIN_FORCE`, `AIC_WALKIN_PER`, `AIC_WALKINS_MAX` | 4, 60, 8 | buildTargets, allocateForces: power for a place nobody holds; one such walk plus one per this much attack force at once, at most this many |
 | `AIC_ASSAULT_PUSH`, `AIC_PREP_FIRE_TIME` | 300, 120 | assaultCycle: overwatch push, preparatory fire (`supportCycle`, commander key `"prepTarget"`) |
@@ -552,6 +555,7 @@ is parked again.
 | `"useVehicleParks"` | true | vehicles that are not on guard are parked |
 | `"freeStuckVehicles"` | true | stuck vehicles back off or are set on clear ground near by (`AIC_fnc_freeVehicles`) |
 | `"spreadParking"` | true | on small sites spread over the place (`AIC_fnc_parkVehicles`); false: one laid-out motor pool per base (`AIC_fnc_parkSlot`) |
+| `"operations"` | true | one operation at a time: main attack, supporting attacks near it, a reserve (`AIC_fnc_operationCycle`) |
 | `"stagedAssaults"` | true | ground attacks on objectives gather in an assembly area first and come in on a broad front |
 | `"spreadGroups"` | true | infantry groups that bunch up are spread out |
 | `"useTransport"` | true | infantry going far get a vehicle ride |
@@ -1246,6 +1250,7 @@ A place whose built-up area is wider than `AIC_POST_LARGE` (200 m) is held in po
 
 # Town assaults 2026-12-22 (as built, I08 step 6)
 
+- Setting `"operations"` (default true). `AIC_fnc_operationCycle` (strategy) — `[commander] call` → the operation. Runs after `scoreObjectives`, before `allocateForces`. Commander keys: `"operation"` (HashMap, empty = none: `"n"`, `"main"`, `"supports"`, `"place"`, `"start"`, `"men"` objective id → men sent, `"lossShare"`, `"reserveTo"`, `"reserveWhy"`), `"operationCount"`, `"operationPause"` (no new attack until then), `"operationEnd"` `[time, main, reason]` (`"taken"`, `"losses"`, `"failed"`, `"stalled"`, `"defence"`, `"gone"`, `"switched off"`). Objective key `"opSkipUntil"`; group record key `"opReserve"` (held back: not counted in a garrison, never moved to another, no other attack); assault key `"callOff"` (`assaultCycle` ends it, `"failReason"` `"losses"`); unit variable `"AIC_operation"`. With an operation or a pause `allocateForces` launches new attacks only on its objectives (walk-ins and lost bases exempt).
 - Setting `"blockAssaults"` (default true). `AIC_fnc_assaultFor`: assault keys `"blocks"` (layout `"blocks"` of the objective, `[]` without or with the setting off), `"cleared"` (block ids).
 - `AIC_fnc_assaultBlock` (strategy, new) — `[assault, group, record] call` → post `[x, y, 0]` or `[]`. The nearest block not cleared, `AIC_SWEEP_SHARE` 120 m per other group on it (assault `"blockGroups"`: block id → groups). Record keys `"assaultBlock"` (id, `""` none), `"assaultBlockTime"` (dropped).
 - `AIC_fnc_sweepBlocks` (strategy, new) — `[commander, assault, attacking records] call` → groups sent on. Called by `assaultCycle` in GO. Cleared: the leader within `AIC_SWEEP_NEAR` 60 m of the post for `AIC_SWEEP_TIME` 30 s and no contact seen in the last `AIC_SWEEP_FRESH` 60 s within `AIC_SWEEP_CLEAR` 80 m; opened again by a contact within 0.4 x `AIC_BLOCK_SIZE`. The next order goes through `issueOrder` (forced ATTACK on the objective).
