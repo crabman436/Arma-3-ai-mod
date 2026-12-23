@@ -69,7 +69,9 @@
             road-snapped.
           - All: on the side they come from, or up to 90 degrees round when
             that is within AIC_PLACE_KEEP_OFF m of another place the enemy
-            holds (AIC_fnc_enemyPlaces).
+            holds (AIC_fnc_enemyPlaces). A ground vehicle also drives round
+            these, or stops before them (AIC_fnc_safeRoads: "dropPos",
+            "wpUnload" and "rideLimit" change then).
           - Transport plane (paradrop): no landing. The drop zone (record
             "dropPos") is open ground AIC_PARA_DZ_OFFSET m short of destPos
             when threatened (as above), else AIC_PARA_DZ_OFFSET_SAFE m;
@@ -791,6 +793,8 @@ if (!_isHeli && { !_isPlane }) then {
 
 // (it leaves with the others of the attack)
 if (_finalTask isEqualTo "ATTACK" && { _objective isNotEqualTo "" }) then { [_cmd, _tGroup, _dropPos, _objective] call AIC_fnc_joinColumn; };
+// (round the places the enemy holds)
+if (!_isHeli && { !_isPlane }) then { [_cmd, _tGroup, _dropPos, _pickupPos, "wpUnload"] call AIC_fnc_safeRoads; };
 
 ["%1: %2 (%3) picks up group %4 (%5 units) at %6, drop %7 (%8 m from target, %11), then %9 obj '%10'; it was %12", [
     _side, groupId _tGroup, typeOf _veh, groupId _cGroup, _cargoCount,

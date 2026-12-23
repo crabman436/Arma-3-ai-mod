@@ -40,6 +40,7 @@ private _start = time;
 private _fight = -1;
 private _aheadAt = time;
 private _to = [];
+private _via = [];
 private _fnc_limit = {
     params ["_v", "_kmh"];
     if ((_v getVariable ["AIC_escortSpeed", -1]) isNotEqualTo _kmh) then {
@@ -95,14 +96,18 @@ while {call _fnc_on} do {
         if (!_under || {!canMove _veh}) exitWith {_to = []};
         private _goal = _truckRec getOrDefault ["taskPos", []];
         if (count _goal < 2) exitWith {};
-        if (_to isEqualTo [] || {(_to distance2D _goal) > 50} || {(currentWaypoint _group) >= count (waypoints _group) && {(_veh distance2D _goal) > 120}}) then {
+        // (the way round that it takes, AIC_fnc_safeRoads)
+        private _round = _truckRec getOrDefault ["roadVia", []];
+        _round = [[], _round param [1, []]] select ((_round param [0, -1]) isEqualTo (_truckG getVariable ["AIC_orderToken", 0]));
+        if (_to isEqualTo [] || {_round isNotEqualTo _via} || {(_to distance2D _goal) > 50} || {(currentWaypoint _group) >= count (waypoints _group) && {(_veh distance2D _goal) > 120}}) then {
             _to = [_goal select 0, _goal select 1, 0];
             for "_i" from ((count waypoints _group) - 1) to 0 step -1 do {deleteWaypoint [_group, _i]};
             {
                 private _wp = _group addWaypoint [_x, 0];
                 _wp setWaypointType "MOVE";
                 _wp setWaypointCompletionRadius 30;
-            } forEach (((_truckRec getOrDefault ["errand", createHashMap]) getOrDefault ["via", []]) + [_to]);
+            } forEach (_round + [_to]);
+            _via = _round;
             [_group, "setCurrentWaypoint", [_group, 0]] call AIC_fnc_do;
             _rec set ["taskPos", _to];
         };

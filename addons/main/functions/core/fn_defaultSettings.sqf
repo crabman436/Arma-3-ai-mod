@@ -135,6 +135,8 @@ createHashMapFromArray [
     // AIC_fnc_joinColumn, AIC_fnc_columnWatch). Off for now: in a battle a column came apart
     // whose vehicles started far from each other, and its armour arrived last
     ["orderOfMarch", false],
+    // vehicles drive round the places the enemy holds, or squads get off before them (AIC_fnc_safeRoads)
+    ["safeRoads", true],
     ["useVehicleParks", true],
     ["spreadParking", true],
     // vehicles stuck on small things back off or are set beside them (AIC_fnc_freeVehicles)

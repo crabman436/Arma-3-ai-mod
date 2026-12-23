@@ -248,6 +248,8 @@ class CfgFunctions
             class escortWatch {};
             class dangerSpot {};
             class safeRoute {};
+            class roadDangers {};
+            class safeRoads {};
             class squadAmmo {};
             class squadAmmoCycle {};
             class errandTruck {};

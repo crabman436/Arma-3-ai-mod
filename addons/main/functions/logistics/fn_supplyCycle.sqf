@@ -467,6 +467,7 @@ private _safe = createHashMap;
     _rec set ["supplyTarget", _best];
     _rec set ["supplyWp", _wp select 1];
     _rec set ["supplyArrive", -1];
+    [_cmd, _grp, _p, [], "supplyWp"] call AIC_fnc_safeRoads;
     _taken pushBackUnique _best;
     private _b = _bringing getOrDefault [hashValue _best, [], true];
     {_b pushBackUnique _x} forEach _stock;
