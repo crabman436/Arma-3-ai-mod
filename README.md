@@ -486,6 +486,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `garrisonHoldPath` | true | Garrison men who reached their spot hold it without pathfinding until the group is engaged or ordered (see "Garrison pathfinding") |
 | `garrisonVehiclePosts` | true | Every vehicle of a garrison stands at a post of its own at the approaches of the place, mechanised squads dismount beside their APC (see "Bases and garrisons"); off: a vehicle group holds one road spot on the threatened side |
 | `vehiclePostsFixed` | true | Needs `garrisonVehiclePosts`. Those vehicles take their posts once and stay: each has one other post, and goes there only when the threat has stayed on another side of the place for a minute and a half; in a large place three in four cars hold posts instead of patrolling. Off: all of them get new posts whenever the nearest threat is on another side |
+| `holdHouses` | true | A squad in the houses of its own place stands more losses than one in the open. When it breaks it takes the next block of the town, or stays in its houses until the way out is free (see "Morale, rally points and reaction times"); off: it runs like every other |
 | `defenceInDepth` | true | Squads in a large town fall back block by block under heavy pressure and the reserve can counter-attack lost blocks (see "Bases and garrisons"); off: a squad holds its block until its strength is down to `retreatThreshold` |
 | `runToPosts` | true | Men on their way to their positions run there also in a fight, unless an enemy is within 60 m; off: they go from cover to cover, which takes twice as long |
 | `steadyMarch` | true | Squads on a long way keep marching when they are only seen or shot at from far away, and march on after a fight; off: any contact ends the march for good |
@@ -1732,6 +1733,23 @@ returns to attack duty. Only infantry and ground vehicle groups that can
 break have their fleeing set; aircraft, guns and transport crews keep the
 mission maker's setting.
 
+**In the houses** (`holdHouses`). A squad that has at least half of its men at
+their posts in the houses, or on the guns, of a place its side holds stands
+more: losses count half, being shot at does not count, and it gets 0.1 for the
+walls. So a squad of eight gives in at about five dead, one in the open at
+three. It does not run over the fields then. It takes the next block of the
+town when there is one behind it, or stays at its posts, and nobody gives it
+another job. It leaves for its rally spot only when nobody shoots at it, no
+enemy is known within 200 m of it or within 300 m of its way, and no enemy
+aircraft is about; in the dark half these distances do and aircraft do not
+count. When nobody attacks any more it is an ordinary squad of the garrison
+again. After its town has fallen the last men stay as well; once ten minutes
+have passed without a shot they slip away in the dark, or give up by day
+(`surrender`). A few men left in one house do not stop a town from changing
+hands. A small place without blocks has no next block: its garrison leaves
+together, and in time, when the place cannot be held (`frontPostures`,
+`plannedWithdrawal`). A squad led by a player is left alone.
+
 **Recovery** (`recoverBroken`). A broken group does not just run. It falls
 back to a **rally spot**: the nearest held place behind it if one is within
 1.5 km, else a spot of its own about a kilometre from the threat, in cover
@@ -2495,7 +2513,8 @@ from the RPT:
 - `tests/missions/aic_city.Altis`: large-town and airfield layered garrisons
   (`t_city`, `t_airfield`, `t_blocks`), their vehicles staying in their posts
   (`t_vehicle_posts`), a town attacked and defended block by
-  block (`t_sweep`, `t_defence`), ambushes and mines (`t_ambush`),
+  block (`t_sweep`, `t_defence`), squads that hold out in their houses
+  (`t_hold_houses`), ambushes and mines (`t_ambush`),
   places that are ready when the battle begins (`t_ready`),
   tanks behind a squad (`t_tanks`),
   squads that walk steadily into an empty town, fight when somebody is there and go on afterwards (`t_pace`),

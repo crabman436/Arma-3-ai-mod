@@ -483,9 +483,10 @@ if (count _opPlace > 0 && {(_opPlace getOrDefault ["owner", sideUnknown]) isNotE
 
 private _plan = [];
 private _handled = createHashMap; // hashValue group -> true
-// counter-attacks inside a town belong to AIC_fnc_townDefence
+// counter-attacks inside a town belong to AIC_fnc_townDefence, squads that hold
+// out in their houses to AIC_fnc_holdOut
 {
-    if (_y isEqualType createHashMap && {(_y getOrDefault ["townJob", []]) isNotEqualTo []}) then {_handled set [_x, true]};
+    if (_y isEqualType createHashMap && {(_y getOrDefault ["townJob", []]) isNotEqualTo [] || {"holdOut" in _y}}) then {_handled set [_x, true]};
 } forEach (_cmd getOrDefault ["groupData", createHashMap]);
 
 // ---------------------------------------------------------------------------

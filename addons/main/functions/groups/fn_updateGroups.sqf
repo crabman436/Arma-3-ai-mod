@@ -59,7 +59,9 @@
  *                    A ground group (INF / MOTOR / MECH / ARMOR, not a
  *                    transport-only crew, not riding or going home as a
  *                    transport) whose morale falls below AIC_MORALE_BREAK
- *                    is broken: "brokenUntil" = time +
+ *                    is broken (one in the houses of its own place stands
+ *                    more and may stay there: AIC_fnc_inHouses,
+ *                    AIC_fnc_holdOut): "brokenUntil" = time +
  *                    AIC_MORALE_BROKEN_TIME and, after the loop, a forced
  *                    RETREAT to AIC_fnc_rallyPoint (away from the nearest
  *                    threat, handed to AIC_fnc_orderRetreat through the
@@ -559,7 +561,10 @@ if (_useMorale) then {
                 };
                 private _consUntil = _record getOrDefault ["consolidateUntil", -1];
                 private _consBonus = [0, 0.06] select (_consUntil isEqualType 0 && { _consUntil > time });
-                private _target = _strength - ([0, 0.15] select _leaderLost) - 0.1 * _lossTenths + 0.1 * _skill - ([0, 0.1] select _pinned) + _cohesion + _consBonus;
+                // men in the houses of their own place stand more (AIC_fnc_inHouses)
+                private _housed = "holdOut" in _record || {(_pinned || {_lossTenths > 0}) && {[_commander, _grp, _record] call AIC_fnc_inHouses}};
+                private _target = _strength - ([0, 0.15] select _leaderLost) - ([0.1, 0.05] select _housed) * _lossTenths + 0.1 * _skill
+                    - ([0, 0.1] select (_pinned && {!_housed})) + _cohesion + _consBonus + ([0, AIC_HOLDOUT_MORALE] select _housed);
                 _target = (_target max 0) min 1;
 
                 private _prev = _record getOrDefault ["morale", 1];
@@ -614,6 +619,8 @@ if (_useMorale) then {
                         _breaks pushBack [_grp, _record];
                     };
                 };
+                // one that holds out in its houses is asked again (after the loop)
+                if ("holdOut" in _record && {!_justBroke}) then {_breaks pushBack [_grp, _record]};
                 // a just-broken group gets its 0.6 with the retreat order (after the loop)
                 if (_canBreak && {!_justBroke}) then {
                     private _brokenPos = _record getOrDefault ["brokenPos", []];
@@ -622,6 +629,7 @@ if (_useMorale) then {
                         && {_brokenPos isEqualType []} && {count _brokenPos >= 2}
                         && {(_lPos distance2D _brokenPos) < AIC_RETREAT_FIRST_LEG};
                     private _flee = call {
+                        if (_housed) exitWith {0};
                         if (_firstLeg) exitWith {0.6};
                         if (_broken || {_morale < AIC_MORALE_SHAKY}) exitWith {0.3};
                         0
@@ -647,6 +655,13 @@ private _defSmokeOn = (([_commander, "useSmoke"] call AIC_fnc_getSetting) isEqua
     private _brLdr = [_grp, false] call AIC_fnc_groupLeader;
     if (isNull _brLdr || {!alive _brLdr}) then {continue};
     private _lPos = getPosATL _brLdr;
+    // in the houses of its own place: only when the way out is free
+    private _held = "holdOut" in _record;
+    if ([_commander, _grp, _record] call AIC_fnc_holdOut) then {continue};
+    if (_held) then {
+        _record set ["brokenUntil", time + AIC_MORALE_BROKEN_TIME];
+        _record set ["brokenPos", _lPos];
+    };
     private _threat = [_commander, _lPos, AIC_THREAT_RADIUS] call AIC_fnc_nearestThreat;
     private _gType = _record getOrDefault ["type", "INF"];
     if (_defSmokeOn && { _gType isEqualTo "INF" } && { _threat isNotEqualTo [] }) then {
