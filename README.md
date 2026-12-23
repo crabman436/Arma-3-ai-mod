@@ -2663,7 +2663,8 @@ from the RPT:
   `t_other_mods` (guns, shells and vehicles told apart by their config; also those of RHS and CUP if they are loaded),
   `t_setidle`, `t_fires` (one battery per HE mission, vehicles' covering fire),
   `t_hc_march` (march resumed after a handover), `t_hc_fire` (fire at a
-  marching squad on a client), `t_player` (the headless
+  marching squad on a client), `t_hc_two` (`HC=2`: two clients, one of them
+  drops out), `t_player` (the headless
   client plays a soldier: F01, F10, F11 and F12 with a real player; all three need `HC=1`), `t_enemy_power`,
   `t_air_requests` (one fighter per aircraft, gunships before ground targets), `t_ride_phase`, `t_broken_ride`,
   `t_recover_base` (a base that falls with squads on their way to it),

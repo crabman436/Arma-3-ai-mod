@@ -105,6 +105,7 @@ for MISSION in $MISSIONS; do
     cat > "$STAGE/server-$MISSION.cfg" <<CFG
 hostname = "aic-tests";
 password = "aic-local-only";
+serverCommandPassword = "aic-local-only";
 maxPlayers = 4;
 persistent = 1;
 autoSelectMission = true;
