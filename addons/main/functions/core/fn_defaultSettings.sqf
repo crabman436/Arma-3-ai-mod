@@ -92,6 +92,9 @@ createHashMapFromArray [
     ["secureCaptured", true],
     // vehicles go after an enemy who leaves a place just taken, for a while (AIC_fnc_pursuitCycle)
     ["pursuit", true],
+    // a weak enemy inside a place of ours that has raised its alarm: an armed vehicle and a team with
+    // launchers go after him from two sides, the others stay at their posts (AIC_fnc_huntCycle)
+    ["huntIntruders", true],
     // enemy mines on our roads: vehicles stop short of them, engineers clear them (AIC_fnc_mineCycle)
     ["clearMines", true],
     // where it is quiet, half of a garrison squad is off duty and a pair walks the
@@ -225,6 +228,8 @@ createHashMapFromArray [
     // a base keeps a quick-reaction force only while this many motorised /
     // mechanised groups are at home there: a lone APC joins the attacks instead
     ["qrfMinVehicleGroups", 2],
+    // and it keeps the job for this long (s) once it has it, also when some of them leave (0 = not)
+    ["qrfKeepTime", 600],
     // a broken group gathers a kilometre off, is picked up and taken home
     // (AIC_fnc_recoverCycle), and its dead are replaced at the base
     // (AIC_fnc_refillGroup): at most this many men per base an hour

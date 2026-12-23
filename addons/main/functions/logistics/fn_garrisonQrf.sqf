@@ -6,7 +6,10 @@
         extraction of step 2a from AIC_fnc_garrisonCycle). Keeps existing QRF
         roles while valid, clears invalid ones (or all when "useQRF" is off),
         and assigns each held base with at least "qrfMinVehicleGroups" fit
-        MOTOR / MECH groups its strongest ready vehicle group.
+        MOTOR / MECH groups its strongest ready vehicle group (record
+        "qrfSince": since when). For "qrfKeepTime" s it keeps the role also
+        when fewer of them are left there. A hunt at its own base
+        (AIC_fnc_huntCycle, record "hunt") is part of its job.
 
     Parameters:
         0: HASHMAP - commander
@@ -68,6 +71,12 @@ private _fnc_atObjective = {
 // motorised / mechanised groups of its own there (a lone APC is not held
 // back from the attacks for it)
 private _qrfMin = round (([_cmd, "qrfMinVehicleGroups"] call AIC_fnc_getSetting) max 1);
+private _qrfKeep = ([_cmd, "qrfKeepTime"] call AIC_fnc_getSetting) max 0;
+// (after an intruder at its own base: still at home)
+private _fnc_hunts = {
+    params ["_rec", "_base"];
+    _base isNotEqualTo "" && { (_rec getOrDefault ["task", ""]) isEqualTo "PURSUE" } && { (_rec getOrDefault ["hunt", ""]) isEqualTo _base }
+};
 private _qrfEntries = [];
 private _vehCounts = createHashMap;
 private _bestVehByBase = createHashMap;
@@ -79,7 +88,7 @@ private _bestVehByBase = createHashMap;
     if !(_home in _baseSet) then { continue };
     if !((_rec getOrDefault ["type", ""]) in ["MOTOR", "MECH"]) then { continue };
     private _task = _rec getOrDefault ["task", "IDLE"];
-    if !(_task in ["IDLE", "DEFEND", "PATROL", "REINFORCE"]) then { continue };
+    if (!(_task in ["IDLE", "DEFEND", "PATROL", "REINFORCE"]) && { !([_rec, _home] call _fnc_hunts) }) then { continue };
     if ((_rec getOrDefault ["transportOnly", false]) isEqualTo true) then { continue };
     if ((_rec getOrDefault ["antiAir", false]) isEqualTo true) then { continue };
     private _strength = _rec getOrDefault ["strength", 1];
@@ -122,10 +131,10 @@ private _bestVehByBase = createHashMap;
         case ((_rec getOrDefault ["antiAir", false]) isEqualTo true): { "it is anti-air" };
         case (_strength < 0.7): { "its strength is too low" };
         case (_useMorale && { _morale < AIC_MORALE_SHAKY }): { "its morale is shaken" };
-        case ((_vehCounts getOrDefault [_base, 0]) < _qrfMin): { format ["the base has fewer than %1 vehicle groups, it fights with the rest", _qrfMin] };
+        case ((_vehCounts getOrDefault [_base, 0]) < _qrfMin && { (time - (_rec getOrDefault ["qrfSince", -1e6])) >= _qrfKeep }): { format ["the base has fewer than %1 vehicle groups, it fights with the rest", _qrfMin] };
         case ((_rec getOrDefault ["home", ""]) isNotEqualTo _base): { "it has a new home" };
         case ([_rec] call _fnc_broken): { "it is broken" };
-        case (!(_task in ["IDLE", "DEFEND", "PATROL", "REINFORCE"])): { format ["it is on %1", _task] };
+        case (!(_task in ["IDLE", "DEFEND", "PATROL", "REINFORCE"]) && { !([_rec, _base] call _fnc_hunts) }): { format ["it is on %1", _task] };
         default { "" };
     };
     if (_why isEqualTo "") then {
@@ -133,6 +142,7 @@ private _bestVehByBase = createHashMap;
     } else {
         _rec deleteAt "role";
         _rec deleteAt "qrfBase";
+        _rec deleteAt "qrfSince";
         _rec deleteAt "qrfThreatTime";
         _qrfCleared = _qrfCleared + 1;
         ["garrisonCycle: %1 group %2 is no longer the QRF of '%3', %4", [_side, groupId _grp, _base, _why]] call AIC_fnc_log;
@@ -151,6 +161,7 @@ if (_useQRF) then {
             _best params ["_grp", "_rec"];
             _rec set ["role", "QRF"];
             _rec set ["qrfBase", _baseId];
+            _rec set ["qrfSince", time];
             _qrfHeld set [_baseId, true];
             _qrfNew = _qrfNew + 1;
             ["garrisonCycle: %1 group %2 (%3, power %4) is the QRF of '%5'", [

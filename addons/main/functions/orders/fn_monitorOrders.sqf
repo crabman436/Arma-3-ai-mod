@@ -219,6 +219,7 @@ private _consolidate = [];
         if ((_base getOrDefault ["owner", sideUnknown]) isNotEqualTo _side) then {
             _rec deleteAt "role";
             _rec deleteAt "qrfBase";
+            _rec deleteAt "qrfSince";
             _rec deleteAt "qrfThreatTime";
         } else {
             private _bPos = _base getOrDefault ["pos", []];
