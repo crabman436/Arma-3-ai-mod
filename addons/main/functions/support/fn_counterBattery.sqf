@@ -6,7 +6,8 @@
  *   (AIC_fnc_fireMission, commander key "gunReports"): after AIC_GUN_LOCATE s
  *   he knows its position to AIC_GUN_LOCATE_OFF m, and a battery of his that
  *   reaches it answers, one mission per cycle and AIC_GUN_ANSWER s. A report
- *   older than AIC_GUN_REPORT_MAX s is dropped: they are long gone.
+ *   older than AIC_GUN_REPORT_MAX s is dropped: they are long gone. He does
+ *   not answer while an assault waits for its preparatory fire or its smoke.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -33,9 +34,10 @@ private _now = time;
 _reports = _reports select {(_now - (_x select 1)) <= AIC_GUN_REPORT_MAX};
 _cmd set ["gunReports", _reports];
 if ((_now - (_cmd getOrDefault ["lastAnswer", -1e6])) < AIC_GUN_ANSWER) exitWith {false};
-// (the fire before an assault comes first)
+// (the fire before an assault and its smoke come first)
 private _prep = _cmd getOrDefault ["prepTarget", []];
 if (count _prep >= 2 && {(_now - (_prep select 1)) <= AIC_PREP_FIRE_TIME}) exitWith {false};
+if ((_cmd getOrDefault ["smokeRequests", []]) isNotEqualTo []) exitWith {false};
 private _lastArty = _cmd getOrDefault ["lastArtyTime", -1e6];
 
 private _batteries = [];

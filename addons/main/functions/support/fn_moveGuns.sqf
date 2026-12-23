@@ -4,8 +4,10 @@
  *   A battery changes position after a fire mission (setting "gunsMove"),
  *   before the enemy's guns answer. Started by AIC_fnc_fireMission, waits
  *   until the last round is away, and for the rest of a smoke screen that has
- *   been begun ("smokeRequests"), AIC_GUN_STAY s at most, and then for a
- *   mission it got in the meantime. Vehicles drive AIC_GUN_DRIVE m to another
+ *   been begun ("smokeRequests"), AIC_GUN_STAY s at most; after the fire
+ *   before an assault ("prepFired") for the assault's smoke, until
+ *   AIC_GUN_SMOKE_WAIT s after the last round has landed. It takes no other
+ *   mission than smoke then (AIC_fnc_artyGuns). Vehicles drive AIC_GUN_DRIVE m to another
  *   flat spot; a mortar or gun on the ground is taken down, carried
  *   AIC_GUN_WALK m by its crew (hidden meanwhile, the gunner has a pack on
  *   his back) and set up again with the ammunition it had. The new spot is
@@ -34,6 +36,8 @@ params [["_cmd", createHashMap, [createHashMap]], ["_group", grpNull, [grpNull]]
 if (!isServer || {isNull _group} || {_guns isEqualTo []} || {_group getVariable ["AIC_gunsMoving", false]}) exitWith {};
 _group setVariable ["AIC_gunsMoving", true];
 
+private _begun = time;
+private _missions = (units _group) apply {private _v = objectParent _x; [_v, if (isNull _v) then {0} else {_v getVariable ["AIC_gunMission", 0]}]};
 // the last round of every gun (or as long as the slowest would need)
 private _until = time + 20 + 12 * _rounds;
 private _start = _guns apply {[_x, [_x] call AIC_fnc_gunRounds]};
@@ -42,14 +46,32 @@ waitUntil {
     time > _until || {(_start findIf {_x params ["_g", "_n"]; alive _g && {(_n - ([_g] call AIC_fnc_gunRounds)) < _rounds}}) < 0}
 };
 sleep 1;
+// the fire before an assault: the assault goes in when it has landed, and wants
+// its smoke then, not when the guns stand again
+private _prep = _cmd getOrDefault ["prepFired", []];
+if (count _prep >= 3 && {(abs (_begun - (_prep select 1))) < 5} && {([_cmd, "useSmoke"] call AIC_fnc_getSetting) isEqualTo true}) then {
+    _prep params ["_prepAt", "_shot", "_lands"];
+    private _fnc_smokeDue = {
+        private _a = ((values (_cmd getOrDefault ["assaults", createHashMap])) select {((_x getOrDefault ["pos", [0, 0, 0]]) distance2D _prepAt) < 50}) param [0, createHashMap];
+        // (just gone in: it asks for the smoke in a moment)
+        (_a getOrDefault ["state", ""]) isEqualTo "STAGE" || {(time - (_a getOrDefault ["goTime", -1e6])) < 10} || {
+            ((_cmd getOrDefault ["smokeRequests", []]) findIf {(_x param [2, ""]) isEqualTo (_a getOrDefault ["id", "-"]) && {!((_x param [3, false]) isEqualTo true)}}) >= 0
+        }
+    };
+    waitUntil {sleep 1; time > (_shot + _lands + AIC_GUN_SMOKE_WAIT) || {!(call _fnc_smokeDue)}};
+    waitUntil {sleep 1; time > (_cmd getOrDefault ["lastSmokeTime", -1]) + 20};
+};
 // half a smoke screen hides nobody: the battery lays the rest of it first
 private _fnc_screen = {((_cmd getOrDefault ["smokeRequests", []]) findIf {_x isEqualType [] && {(_x param [3, false]) isEqualTo true}}) >= 0};
 if (call _fnc_screen) then {
     private _stay = time + AIC_GUN_STAY;
     waitUntil {sleep 2; time > _stay || {!(call _fnc_screen)}};
     waitUntil {sleep 1; time > (_cmd getOrDefault ["lastSmokeTime", -1]) + 20};
-    // a mission it got meanwhile is fired to the end
-    waitUntil {sleep 1; ((units _group) findIf {!isNull objectParent _x && {((objectParent _x) getVariable ["AIC_gunBusy", -1]) >= time}}) < 0};
+};
+// whatever smoke it was given in the meantime is laid to the end
+waitUntil {
+    sleep 1;
+    (_missions findIf {_x params ["_g", "_nr"]; alive _g && {(_g getVariable ["AIC_gunMission", 0]) != _nr} && {(_g getVariable ["AIC_gunBusy", -1]) >= time}}) < 0
 };
 if (isNull _group) exitWith {};
 

@@ -8,7 +8,9 @@
         "AIC_gunBusy" timestamp has passed. When _kind or _targetPos is
         supplied, getArtilleryAmmo is filtered by AIC_fnc_artilleryMagScore
         (score >= 0) and/or inRangeOfArtillery at _targetPos, and vehicles
-        with no matching magazines are excluded.
+        with no matching magazines are excluded. A battery about to change
+        position ("AIC_gunsMoving", AIC_fnc_moveGuns) counts as busy, except
+        for smoke: it lays the rest of a screen before it goes.
 
     Parameters:
         0: GROUP  - artillery group
@@ -32,6 +34,7 @@ params [
 
 if (!isServer) exitWith { [] };
 if (isNull _group) exitWith { [] };
+if (_skipBusy && { _kind isNotEqualTo "SMOKE" } && { _group getVariable ["AIC_gunsMoving", false] }) exitWith { [] };
 
 private _filterKind = _kind isNotEqualTo "";
 private _filterRange = count _targetPos >= 2 && { (_targetPos select 0) isEqualType 0 } && { (_targetPos select 1) isEqualType 0 };

@@ -85,6 +85,22 @@ createHashMapFromArray [
     // one operation at a time with a main attack, supporting attacks and a
     // reserve (AIC_fnc_operationCycle), instead of the best targets every cycle
     ["operations", true],
+    // a squad that walks into a place thought empty gets off short of it, and
+    // stops there if it is held after all; the attack on it is then sized for a
+    // garrison (AIC_fnc_buildTargets, objective "walkInContact")
+    ["carefulWalkIns", true],
+    // an assault leaves its assembly area only with enough for what is known of
+    // the enemy by then; else it waits for more, and turns round when none comes
+    // (AIC_fnc_assaultCycle); off: it goes in with whoever is there
+    ["attackStrengthCheck", true],
+    // the force marches to its assembly area while the scout looks at the place,
+    // and does not go in before he has reported (AIC_fnc_allocateForces,
+    // AIC_fnc_assaultCycle); off: it stays at home until he is there
+    ["marchWhileScouting", true],
+    // after a success the next attack follows at once with fresh troops, the
+    // worn ones rest in the place they took (AIC_fnc_operationCycle,
+    // AIC_fnc_monitorOrders); off: the whole army stops for AIC_OP_PAUSE_WON s
+    ["keepPressure", true],
     // a feint at another place while the main attack forms up (AIC_fnc_feintCycle)
     ["feints", true],
     // an army on the defensive gives up an outlying place in time, before a much

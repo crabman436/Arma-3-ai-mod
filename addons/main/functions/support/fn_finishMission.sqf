@@ -37,6 +37,8 @@ private _last = time;
 private _tries = 0;
 while {_rest > 0 && {alive _gun} && {alive gunner _gun} && {(_gun getVariable ["AIC_gunMission", 0]) == _nr}} do {
     sleep 2;
+    // (another mission since then: that one must not be overwritten)
+    if (!alive _gun || {(_gun getVariable ["AIC_gunMission", 0]) != _nr}) exitWith {};
     private _now = [_gun] call AIC_fnc_gunRounds;
     if (_now < _left) then {
         _rest = _rest - (_left - _now);

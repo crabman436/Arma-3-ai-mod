@@ -658,13 +658,28 @@ private _consolidate = [];
         // a place just taken: the attackers hold it first (consolidation),
         // out of the planner's pool for AIC_CONSOLIDATE s (AIC_fnc_availableGroups)
         if (_task == "ATTACK" && {count _objRec > 0} && {(_objRec getOrDefault ["owner", sideUnknown]) isEqualTo _side}) then {
-            _rec set ["consolidateUntil", time + AIC_CONSOLIDATE];
+            // (the worn ones longer, fresh troops go on: setting "keepPressure")
+            private _worn = (_rec getOrDefault ["strength", 1]) < AIC_CONSOLIDATE_WORN_AT || {(_rec getOrDefault ["morale", 1]) < AIC_CONSOLIDATE_WORN_AT};
+            _rec set ["consolidateUntil", time + ([AIC_CONSOLIDATE, AIC_CONSOLIDATE_WORN] select (_worn && {([_cmd, "keepPressure"] call AIC_fnc_getSetting) isEqualTo true}))];
             _consolidate pushBack [_group, _objRec getOrDefault ["pos", _taskPos], _objId];
         };
         if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
             ["%1: group %2 finished %3", [_cmd getOrDefault ["side", sideUnknown], groupId _group, _task]] call AIC_fnc_log;
         };
         continue;
+    };
+
+    // --- on its way into a place that was thought empty and is held (objective
+    // "walkInContact", AIC_fnc_buildTargets): the order again, with force. The
+    // attack has an assembly area now, the squad stops there and waits for the
+    // others. Inside already: it fights where it is
+    if (_task == "ATTACK" && {(_rec getOrDefault ["walkIn", false]) isEqualTo true}
+        && {(_objRec getOrDefault ["walkInContact", -1e6]) >= _taskTime}) then {
+        _rec set ["walkIn", false];
+        if (_dist > _radius) then {
+            _reissue pushBack [_group, _task, +_taskPos, _objId, _rec, false, "held after all"];
+            continue;
+        };
     };
 
     // --- a big squad nearing its target splits into fireteams (after this
@@ -963,11 +978,11 @@ private _consolidate = [];
 
 // Re-issue outside the iteration (issueOrder may touch groupData)
 {
-    _x params ["_group", "_task", "_taskPos", "_objId", "_rec", ["_stuck", true]];
+    _x params ["_group", "_task", "_taskPos", "_objId", "_rec", ["_stuck", true], ["_why", "re-sweep"]];
     if (!isNull _group) then {
         ["%1: group %2 re-issuing %3 (%4, last move %5 s ago)", [
             _cmd getOrDefault ["side", sideUnknown], groupId _group, _task,
-            if (_stuck) then {"stuck"} else {"re-sweep"},
+            if (_stuck) then {"stuck"} else {_why},
             round (time - (_rec getOrDefault ["lastMoveTime", time]))
         ]] call AIC_fnc_log;
         [_cmd, _group, _task, _taskPos, _objId, true] call AIC_fnc_issueOrder;

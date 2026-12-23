@@ -39,8 +39,9 @@
  *                 the main one instead, if there is one,
  *     "defence" - the stance is DEFENSIVE and nothing is being assaulted.
  *   Then the army draws breath (commander "operationPause", no new attack
- *   until then: AIC_OP_PAUSE_WON s after a success, AIC_OP_PAUSE_LOST s after
- *   a failure, none after "stalled") and the reserve is an ordinary force
+ *   until then: AIC_OP_PAUSE_WON s after a success, or AIC_OP_PAUSE_PRESS s
+ *   with setting "keepPressure" and few losses, AIC_OP_PAUSE_LOST s after a
+ *   failure, none after "stalled" and "strong") and the reserve is an ordinary force
  *   again (record "opReserve"). "operationEnd" keeps [time, main, reason].
  *
  * Parameters:
@@ -91,6 +92,7 @@ private _assaults = _cmd getOrDefault ["assaults", createHashMap];
 private _stance = _cmd getOrDefault ["stance", "BALANCED"];
 private _aggression = (([_cmd, "aggression"] call AIC_fnc_getSetting) max 0) min 1;
 private _lossLimit = linearConversion [0, 1, _aggression, AIC_OP_LOSS_LOW, AIC_OP_LOSS_HIGH, true];
+private _press = ([_cmd, "keepPressure"] call AIC_fnc_getSetting) isEqualTo true;
 
 private _fnc_ours = {
     params ["_id"];
@@ -188,7 +190,28 @@ if (count _op > 0) then {
 
     private _done = call {
         if !(_main in _byId) exitWith {["gone", 0] call _fnc_end; true};
-        if ([_main] call _fnc_ours) exitWith {["taken", AIC_OP_PAUSE_WON] call _fnc_end; true};
+        if ([_main] call _fnc_ours) exitWith {
+            private _fresh = _press && {_lossShare < (_lossLimit * AIC_OP_PRESS_LOSS)};
+            // a supporting attack still under way is the main attack now: the
+            // whole force and a new reserve go there, nobody waits
+            private _next = "";
+            private _nextP = -1;
+            if (_fresh) then {
+                {
+                    ([_x] call _fnc_state) params ["_p", "_l"];
+                    if (_x in _assaults && {!([_x] call _fnc_ours)} && {!([_byId get _x] call _fnc_cooling)}
+                        && {_l < (_lossLimit * 0.6)} && {_p > _nextP}) then {_next = _x; _nextP = _p};
+                } forEach _supports;
+            };
+            if (_next isEqualTo "") exitWith {["taken", [AIC_OP_PAUSE_WON, AIC_OP_PAUSE_PRESS] select _fresh] call _fnc_end; true};
+            ["%1: operation %2: '%3' is taken, '%4' becomes the main attack", [_side, _n, _main, _next]] call AIC_fnc_log;
+            _op set ["main", _next];
+            _op set ["supports", _supports - [_next]];
+            _op set ["place", [(_byId get _next) get "pos"] call _fnc_waitAt];
+            _op set ["reserveTo", ""];
+            _op set ["reserveWhy", ""];
+            false
+        };
         if (_lossShare > _lossLimit) exitWith {
             {(_assaults get _x) set ["callOff", true]} forEach _live;
             ["%1: operation %2 has lost %3 of %4 men, it is called off", [_side, _n, _dead, _sent]] call AIC_fnc_log;
@@ -204,7 +227,12 @@ if (count _op > 0) then {
                 ([_x] call _fnc_state) params ["_p", "_l", "_in"];
                 if (_in && {!([_x] call _fnc_ours)} && {_l < (_lossLimit * 0.6)} && {_p > _bestP}) then {_best = _x; _bestP = _p};
             } forEach _supports;
-            if (_best isEqualTo "") exitWith {["failed", AIC_OP_PAUSE_LOST] call _fnc_end; true};
+            if (_best isEqualTo "") exitWith {
+                // (turned round before it began: nobody is beaten, the next aim at once)
+                private _strong = ((_byId get _main) getOrDefault ["failReason", ""]) isEqualTo "strong";
+                [["failed", "strong"] select _strong, [AIC_OP_PAUSE_LOST, 0] select _strong] call _fnc_end;
+                true
+            };
             ["%1: operation %2: the main attack on '%3' failed, '%4' becomes the main attack", [_side, _n, _main, _best]] call AIC_fnc_log;
             _op set ["main", _best];
             _op set ["supports", _supports - [_best]];
@@ -261,11 +289,23 @@ if (count _op > 0) then {
 // a new one
 // ---------------------------------------------------------------------------
 if (count _op == 0 && {_stance != "DEFENSIVE"} && {time >= (_cmd getOrDefault ["operationPause", -1])}) then {
+    // a place for one squad to walk into (AIC_fnc_buildTargets). In the first
+    // cycle the planner has not judged yet: nobody holds it, nobody was seen
+    // there and it is not important
+    private _seenThere = (_cmd getOrDefault ["objThreats", []]) param [2, createHashMap];
+    private _fnc_walkIn = {
+        params ["_obj"];
+        if ("walkIn" in _obj) exitWith {(_obj get "walkIn") isEqualTo true};
+        (_obj getOrDefault ["owner", sideUnknown]) isEqualTo sideUnknown
+            && {(_obj getOrDefault ["priority", 1]) < AIC_RECON_MIN_PRIORITY}
+            && {(_obj getOrDefault ["estPower", 0]) <= 0}
+            && {((_seenThere getOrDefault [_obj get "id", []]) param [2, 0]) <= 0}
+    };
     private _open = _objectives select {
         [_x] call _fnc_open && {!([_x] call _fnc_cooling)} && {(_x getOrDefault ["opSkipUntil", -1]) < time}
         && {(_x getOrDefault ["score", 0]) > 0}
         // (nobody there: a squad walks in, that takes no operation)
-        && {!((_x getOrDefault ["walkIn", false]) isEqualTo true) || {(_x get "id") in _assaults}}
+        && {!([_x] call _fnc_walkIn) || {(_x get "id") in _assaults}}
     };
     if (_open isEqualTo []) exitWith {};
     // an assault already under way is part of it, the best one its main attack

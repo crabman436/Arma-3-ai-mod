@@ -279,7 +279,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `useHeadlessClients` | true | Hand ground groups to connected headless clients, so their AI runs on other CPU cores (see "Headless clients") |
 | `debugMarkers` | false | Draw the commander's view on the map, for all players of all sides |
 | `reportToPlayers` | true | Send HQ side-chat reports to players on the side |
-| `artyCooldown` | 120 | Seconds between fire missions |
+| `artyCooldown` | 120 | Seconds between fire missions (an answer to the enemy's guns does not count) |
 | `airCooldown` | 180 | Seconds between new CAS sorties (an aircraft already up goes straight on) |
 | `casSkill` | 0.8 | Air crews on CAS are raised to this skill where lower (-1 leaves them) |
 | `tanksWithInfantry` | true | In towns half of the tanks and APCs go in close behind a squad, the others fire from outside. Armour without infantry stays outside until more infantry comes or the place seems empty (off: vehicles go in by themselves) |
@@ -294,12 +294,16 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `orderDelay` | 1.0 | Multiplier on the time planned orders take to reach the groups; 0 = at once (the old behaviour) |
 | `lateReports` | true | What a squad sees reaches the commander 15 to 75 seconds later, with a rough position and strength; a squad that is wiped out first has told nobody, and old reports fade (off: he knows at once and exactly) |
 | `airDefenceFirst` | true | The commander remembers known anti-air weapons. One that keeps his aircraft away, or stands near his next target, is shelled first (or attacked on the ground); helicopters and planes go in when it is destroyed or held down (see "Enemy air defences and guns"). Off: aircraft only stay away from anti-air weapons seen in the last few minutes |
-| `gunsMove` | true | Guns that fire are located after a minute and shelled by the enemy's guns, so batteries change position after every fire mission: vehicles drive on, mortar crews carry their mortar (see "Enemy air defences and guns"). Off: this commander's guns stay where they are and do not answer the enemy's |
+| `gunsMove` | true | Guns that fire are located within a minute and shelled by the enemy's guns, so batteries change position after every fire mission with high explosive (not after smoke or flares, and not while no enemy has guns): vehicles drive on, mortar crews carry their mortar (see "Enemy air defences and guns"). A battery answers the enemy's guns only when no assault waits for its fire or its smoke. Off: this commander's guns stay where they are and do not answer the enemy's |
 | `ambushes` | true | A place near the enemy (a place he holds, or where he was seen in the last ten minutes) with three or more squads sends half a squad out to lie in wait at the road the enemy would come by (see "Ambushes, feints and early withdrawals"). Off: nobody goes out, and no mines are laid |
 | `feints` | true | While the main attack of an operation is on its way, one or two squads that can be spared show themselves at another enemy place, fire at it and do not go in, so the enemy's reserve goes the wrong way (needs `operations`) |
 | `plannedWithdrawal` | true | An army on the defensive leaves an outlying place in time, before a much stronger enemy is there. The strongest squad covers the others and follows (never from a base; needs `frontPostures`). Off: a place is given up only when it cannot be held any more |
 | `layMines` | true | An engineer (or explosives specialist) in that garrison mines the road with four anti-tank mines (needs `ambushes`). Vehicles of your side are let through |
 | `useRecon` | true | Before attacking an important objective with stale intel, send a small group to watch it first |
+| `marchWhileScouting` | true | The force sets out for a place far away while the scout still looks at it, and waits for his report at its assembly area (needs `useRecon` and `stagedAssaults`). Off: it stays at home until he has reported |
+| `carefulWalkIns` | true | A squad sent to walk into a place thought empty gets off its ride 450 m short of it and stops when somebody holds it. The attack on it is then planned against a garrison (see "Attacks"). Off: the ride goes on to the place, and the attack is sized for the few men seen there |
+| `attackStrengthCheck` | true | An assault leaves its assembly area only with enough for what is known of the enemy by then. It waits for more, and turns round when none comes (see "Assaults"). Off: it goes in with whoever is there |
+| `keepPressure` | true | After a success without heavy losses the next attack follows after a minute, and worn squads rest longer in the place they took (see "Attacks"). Off: the whole army pauses for five minutes |
 | `nightAssaults` | true | Staged assaults on towns wait for the night when it is less than 30 minutes away and at least half of the attackers have night vision |
 | `blackout` | true | At night vehicles near the enemy drive without lights |
 | `handFlares` | true | At night a squad in a fight that is mostly without night vision sends up flares over the enemy, six for a night |
@@ -578,14 +582,29 @@ He concentrates it: at most three attacks on objectives at once in the
 OFFENSIVE posture, two in BALANCED, or one per 100 power of attack force if that
 is more (six at most). Each is brought up to twice the known threat and at least
 a squad's worth of power, more on high-priority towns. In the OFFENSIVE posture
-the rest of the attack force then joins in, a dozen groups per cycle: the
+the rest of the attack force then joins in, a dozen groups per cycle (up to 48 in
+the plan the battle starts with): the
 largest attack, the main effort, takes the most. With `aggression` above 0.5 he
 also attacks when he cannot bring twice the threat, down to even strength at 1.
 
 A place nobody holds, with no enemy seen there, gets no attack: one squad walks
-in and takes it, several places at a time. Important places (priority 2 or
+in and takes it, several places at a time. Its ride ends 450 m from the edge. If
+somebody holds the place after all, the squad stops, and the attack is planned
+against a squad and a half at least, however few men it has seen
+(`carefulWalkIns`). Important places (priority 2 or
 more) are scouted first. When there is nothing else to attack, the main force goes
 to the best of these places.
+
+When most of the free groups are more than 1.5 km from a place that has to be
+scouted, they march while the scout looks (`marchWhileScouting`). They wait for
+his report at the assembly area, five minutes at most. If the enemy is there
+before them, they assemble somewhere else.
+
+After an operation that reached its aim without heavy losses the next one
+starts after one minute instead of five, and a supporting attack still under
+way becomes the main attack at once (`keepPressure`). Squads worn down below
+75 % in strength or morale rest seven minutes in the place they took, the
+others go on after three.
 
 Groups you placed more than 1000 m from any base or held town keep that post
 until an attack needs them; mark them with `AIC_hold` (see "Using it in Eden") to
@@ -621,13 +640,24 @@ the attack orders still waiting for that objective, and HQ says so ("Assault
 on X stalled - pulling back to rally and reorganize", "... called off - the attackers are
 shaken"); the place is then left alone for a while.
 
+These times are for an assault that is **strong enough** (`attackStrengthCheck`).
+It leaves the assembly area only with 85 % of what the general wants against the
+enemy known there by then. Half of it will do when the rest is on its way and
+the men are shot at or have waited 20 minutes. Until then it waits, and the
+planner sends whoever can be spared. If there are still too few after ten
+minutes, counting those on their way, it turns round ("Assault on X put off - it
+is held too strongly for now"). A big force does not wait for its last lorry:
+with a quarter more in place than a full attack needs it goes in three minutes
+after its first group got there, and the others follow.
+
 Infantry then comes in at a walk, in line, on a broad front: each squad clears
 the near half of the place on its lane, then sweeps through to the centre. A
 built-up place is taken by infantry: the planner picks infantry first, and
 vehicles stop about 250 m outside to give fire support. They are sent in once the
 infantry has swept the place, or after a long fight. On open ground
 vehicles go in at a walk too. The squads that take a place hold it for 3
-minutes before the planner may send them on; the reserve of an assault that had
+minutes (worn ones for 7, `keepPressure`) before the planner may send them on;
+the reserve of an assault that had
 no assembly area waits outside the place, beyond the fire-support line.
 
 In a built-up place **tanks go in with infantry** (`tanksWithInfantry`). With two
@@ -1335,7 +1365,8 @@ cycle, and one wiped out on the job, or driven off before his report is in, coun
 as a look at the place ("scouts lost or driven off"), so no second scout walks into the same fire at once. A recon is sent even to a place the general cannot attack yet, or
 while the staff holds new attacks: scouting is how a wrong guess about its
 defenders is corrected. The attack is planned on
-the next cycle after that. At most two new scouts go out per cycle; with no
+the next cycle after that (with `marchWhileScouting` the force is on its way by
+then, see "Attacks"). At most two new scouts go out per cycle; with no
 group to spare, the attack goes ahead unscouted.
 
 **Night** (`nightAssaults`). An assault on a town that is ready to go while
@@ -1447,10 +1478,10 @@ in (and again when it stalls), the general asks for a smoke screen on the
 near edge of the objective, two points 20 degrees either side of the
 assault's axis at 85 % of the radius, between the defenders and the infantry
 coming in. The first battery with smoke rounds and the range lays two rounds
-a gun on each point, at most one screen every 150 s. Smoke does not use up
-the guns' turn at the enemy (`artyCooldown`); a request nobody can serve
-within three minutes lapses. A squad that breaks with an enemy known within
-1.5 km (but not closer than 110 m) gets a screen between it and him too. HQ
+a gun on each point, at most one screen every 150 s for the same assault.
+Smoke does not use up the guns' turn at the enemy (`artyCooldown`); a screen
+nobody has begun after 75 s comes too late and is dropped. A squad that breaks
+with an enemy known within 1.5 km (but not closer than 110 m) gets a screen between it and him too. HQ
 reports "Smoke screen: ..." to the players.
 
 **Illumination** (`useIllumination`, with `useArtillery`). When it is dark,
@@ -1513,11 +1544,13 @@ This needs aircraft on his side and `useAir`.
 **Guns that move** (`gunsMove`). A minute after a battery has fired high explosive,
 every enemy commander with guns knows its position to about 50 m, and one of his
 batteries in range answers with four rounds a gun: once in five minutes, and not
-while an assault of his waits for its preparatory fire. So a battery changes
+while an assault of his waits for its preparatory fire or its smoke. So a
+battery changes
 position after such a mission, as long as an enemy has guns to answer with (not
 after smoke or flares): vehicles drive about 400 m, crews carry their mortar
 120 m and set it up again. They stay close to their first position, and a battery that has
-begun a smoke screen finishes it first. The setting is per commander: with it
+begun a smoke screen finishes it first; one that fired before an assault stays
+40 seconds longer to lay its smoke. The setting is per commander: with it
 off, his guns neither move nor answer.
 
 ### Ambushes, feints and early withdrawals
@@ -1803,8 +1836,9 @@ from the RPT:
   `t_air_requests` (one fighter per aircraft), `t_ride_phase`, `t_broken_ride`,
   `t_recover_base` (a base that falls with squads on their way to it),
   `t_rally_intel`, the opening (`t_opening`), a large army (`t_army`), operations
-  (`t_operation`, `t_op_reserve`), what follows an attack (`t_after_attack`),
-  feints (`t_feint`), the postures of the front
+  (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), what
+  follows an attack (`t_after_attack`), the plan a battle starts with
+  (`t_first_plan`), feints (`t_feint`), the postures of the front
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
   fought over (`t_contested`), late reports
   (`t_reports`), wounded men (`t_wounded`,

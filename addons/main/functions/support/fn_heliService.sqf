@@ -36,7 +36,8 @@ private _served = 0;
     };
     private _needs = [_v] call AIC_fnc_vehicleNeeds;
     private _base = if (_needs isEqualTo []) then {createHashMap} else {[_cmd, [_cmd, getPosATL _v] call AIC_fnc_nearestBase] call AIC_fnc_getObjective};
-    if (count _base == 0 || {(_v distance2D (_base get "pos")) > 1.5 * (_base getOrDefault ["radius", 300])}) then {
+    // (its park is up to 150 m from the middle of a small base: AIC_fnc_parkSlot)
+    if (count _base == 0 || {(_v distance2D (_base get "pos")) > ((1.5 * (_base getOrDefault ["radius", 300])) max 200)}) then {
         _rec deleteAt "serviceSince";
         continue;
     };
