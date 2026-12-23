@@ -1495,7 +1495,9 @@ Static checks (`python3 tests/lint-sqf.py`, also run in CI via
 1:1 `CfgFunctions.hpp` registration, `private` scoping, headers, `AIC_fnc_do`
 command whitelist entries, `AIC_fnc_*` references, `AIC_fnc_getSetting` keys,
 `CfgRemoteExec` targets, `#include` prefixes, mission `initServer.sqf` wiring,
-and `bash -n tests/run-arma-tests.sh`.
+and `bash -n tests/run-arma-tests.sh`. `hemtt check` parses the mod, and
+`python3 tests/check-missions.py` lets HEMTT parse the scripts, `mission.sqm` and
+`description.ext` of the test missions as well.
 
 `tests/run-arma-tests.sh` (Git Bash on Windows) runs `hemtt check` and
 `hemtt build`, starts a local dedicated server (`arma3server_x64.exe -autoInit`)
