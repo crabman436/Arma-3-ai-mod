@@ -35,6 +35,9 @@ _hmg setVehicleAmmo 0;
 sleep 0.5;
 private _needs = [_noSmoke, _noHe, _fullGun, _hmg] apply { [_x] call AIC_fnc_mortarNeeds };
 [_id, _needs isEqualTo [["ammo"], ["ammo"], [], []], format ["who needs a truck: no smoke, 3 shells of high explosive, full, an empty machine gun: %1", _needs]] call AIC_T_check;
+// (the machine gun has done its part: the engine draws supply trucks to whatever has run dry and keeps them there)
+{ _hmg deleteVehicleCrew _x } forEach crew _hmg;
+deleteVehicle _hmg;
 
 private _truckRes = ["B_Truck_01_ammo_F", [1575, -250] call AIC_T_at] call AIC_T_veh;
 _truckRes params ["_truck", "_tg"];
