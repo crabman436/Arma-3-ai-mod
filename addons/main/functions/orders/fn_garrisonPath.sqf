@@ -83,9 +83,10 @@ if (_on) exitWith {
             };
         } forEach _vehs;
     };
-    if !(_group getVariable ["AIC_pathHeld", false]) exitWith { _releasedVehs };
-    _group setVariable ["AIC_pathHeld", nil];
+    // (by the men, not by the group's mark: one may have joined from another garrison)
     private _held = (units _group) select { _x getVariable ["AIC_pathOff", false] };
+    if (_held isEqualTo [] && { !(_group getVariable ["AIC_pathHeld", false]) }) exitWith { _releasedVehs };
+    _group setVariable ["AIC_pathHeld", nil];
     { _x setVariable ["AIC_pathOff", nil]; } forEach _held;
     // (one by one: enableAI / disableAI take a single unit)
     { [_x, "enableAI", "PATH"] call AIC_fnc_do; } forEach _held;
