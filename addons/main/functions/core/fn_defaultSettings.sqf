@@ -222,6 +222,8 @@ createHashMapFromArray [
     ["splitPassengers", true],
     ["dynamicSquads", true],
     ["useSupplyTrucks", true],
+    // ammunition trucks drive to mortars that run out of high explosive or smoke (AIC_fnc_mortarNeeds)
+    ["supplyMortars", true],
     // bases have a store of fuel, ammunition, spare parts and men; convoys fill it
     // up from the main base (AIC_fnc_baseStock, AIC_fnc_convoyCycle)
     ["limitedSupplies", true],

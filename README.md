@@ -1454,6 +1454,10 @@ than 25 % fuel, or most magazines empty. How it gets it depends on what it is:
   have no fuel, and to vehicles with no supply point in reach. Several trucks
   come to an aircraft at once when they carry different things. They stop
   beside it, and go back to their spots when done.
+- **Ammunition trucks come to mortars** (`supplyMortars`) that are low on high
+  explosive or have no smoke left; one inside a held base gets its shells out of
+  the store there, without a truck. A mortar carries about 32 shells of the one
+  and 8 of the other; without a truck it is silent once they are gone.
 
 Trucks use their cargo, a quarter per vehicle they drive to, and fill up again
 at their base. They stay away from vehicles with enemies known within 400 m and
@@ -1579,6 +1583,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `supplyDepots` | true | Stacks beside the supply spots of a base show how much ammunition, fuel and spare parts it has in store. They can be blown up, and who takes the base gets the rest (needs `limitedSupplies` and the supply spots, so `useVehicleParks` and `spreadParking`). Off: nothing to be seen, and each side has a store of its own at a base, 70 % full when it takes it |
 | `useSupplyTrucks` | true | Repair, fuel and ammo trucks are sent to vehicles that need them (off: they only serve vehicles that come to them, see `supplyPoints`) |
 | `vehicleRecovery` | true | Disabled vehicles are towed to a base once it is safe, repaired there and used again |
+| `supplyMortars` | true | Ammunition trucks drive to manned mortars that are low on high explosive or out of smoke shells; inside a held base they are filled up from its store (off: a mortar only has its first load) |
 | `supplyPoints` | true | Supply trucks have fixed spots at their base; ground vehicles that run low drive to them, and to fuel stations and service points, instead of waiting for a truck (the spots need `useVehicleParks` and `spreadParking`) |
 | `planesWait` | true | A plane on the ground without a job stays parked until it gets one (off: its AI pilot starts up and taxies off by himself, and may wreck it) |
 | `useTransport` | true | Infantry ordered far away get a vehicle ride (off: they walk; no paradrops or airlifts either) |
@@ -2511,7 +2516,7 @@ from the RPT:
 - `tests/missions/aic_regression.VR`: function and regression checks covering
   F01–F13 (`t_f01_danger_close`, `t_f02_park`, `t_f03_f04_surplus`, `t_f05_direct_go`,
   `t_f06_hq_capture`, `t_f07_antiair`, `t_f08_power`, `t_f09_cas_rearm` incl.
-  `R01`, `t_f10_march`, `t_f11_split`, `t_f12_supply_abort`, `t_f13_markers`)
+  `R01`, `t_f10_march`, `t_f11_split`, `t_f12_supply_abort`, `t_f13_markers`), mortars that get new shells (`t_mortar_ammo`)
   and F19 (`t_f19_air_reveal`),
   Jev client/advisor (`t_jev`), the Jev extension itself (`t_jev_ext`), `t_paradrop`, `t_replan`,
   `t_under_fire` (bullets that pass close by are noticed, and are no hit), `t_hc`, `t_path`,

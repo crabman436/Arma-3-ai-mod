@@ -273,6 +273,7 @@ class CfgFunctions
             class parkPlaces {};
             class parkVehicles {};
             class vehicleNeeds {};
+            class mortarNeeds {};
             class serviceVehicle {};
             class supplyPoints {};
             class supplyTruckNear {};

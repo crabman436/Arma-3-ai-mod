@@ -30,6 +30,8 @@
         Smoke, flare, chaff and laserbatteries magazines are excluded from
         missing-magazine restoration (matching AIC_fnc_supplyCycle), while
         existing partial magazines of any kind still trigger setVehicleAmmo 1.
+        A mortar (static weapon of the artillery kind) gets its smoke and
+        flare shells back too: they are what it fires, not its own protection.
 
     Parameters:
         0: OBJECT - vehicle to rearm
@@ -173,6 +175,12 @@ if (_armedTurrets isNotEqualTo [] && { !_hasPylons } && { call _fnc_isStockWeapo
             }
         }) >= 0) exitWith { _hasMissing = true; };
     } forEach _armedTurrets;
+    if (!_hasMissing && { _veh isKindOf "StaticWeapon" } && { getNumber (_vCfg >> "artilleryScanner") == 1 }) then {
+        private _has = _allMags apply { toLowerANSI (_x select 0) };
+        {
+            { if !((toLowerANSI _x) in _has) then { _hasMissing = true } } forEach (getArray (([_vCfg, _x select 0] call _fnc_turretCfg) >> "magazines"));
+        } forEach _armedTurrets;
+    };
     if (_hasMissing) then {
         [_veh, "setVehicleAmmoDef", 1] call AIC_fnc_do;
     } else {
