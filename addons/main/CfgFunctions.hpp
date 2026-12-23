@@ -113,6 +113,7 @@ class CfgFunctions
             class frontPostures {};
             class scoreObjectives {};
             class settleIn {};
+            class settleArmour {};
             class allocateForces {};
             class assaultFor {};
             class assaultBlock {};

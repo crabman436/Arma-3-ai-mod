@@ -84,6 +84,10 @@ createHashMapFromArray [
     // the enemy's guns, all others are free for the next attack from the first minute and take no posts
     // (AIC_fnc_settleIn); off: everybody who took it takes posts there for three minutes, then most leave
     ["settleIn", true],
+    // one IFV or tank of those that took a place stays with its garrison for 15 minutes, two if three or more are
+    // there (AIC_fnc_settleArmour, needs settleIn). Off: in the one long battle looked at two stayed anyway, and it takes
+    // them from the reserve of the next attack
+    ["settleArmour", false],
     // every vehicle of a garrison gets a post of its own at the approaches
     // of the place (AIC_fnc_garrisonVehicles); off: the group holds one
     // road spot on the threatened side
