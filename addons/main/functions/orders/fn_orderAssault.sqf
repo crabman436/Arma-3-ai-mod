@@ -123,6 +123,15 @@ if ((_axes select _axis) == 0) then {
     _shared = count _here > 1;
 };
 if (_stage isNotEqualTo [] && {surfaceIsWater (_target getPos [_stageDist, _dir])}) then {_dir = _assault get "dir"};
+// (no safe road to that side: from the one where it could assemble, AIC_fnc_safeRoads)
+(_record getOrDefault ["roadSide", []]) params [["_sideKey", ""], ["_sideDir", 0]];
+if (_sideKey isEqualTo (_assault get "key")) then {
+    // (they come from there whatever their approach was: as those who share one)
+    _dir = _sideDir;
+    _row = (_record get "assaultRow") * 3 + _axis;
+    _between = _axis / 3;
+    _shared = true;
+};
 
 [_group] call AIC_fnc_clearWaypoints;
 [_group, "allowFleeing", 0] call AIC_fnc_do;

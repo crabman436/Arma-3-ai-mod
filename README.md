@@ -1245,6 +1245,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `transportWaves` | true | A squad with more than 3 km to its attack waits for a vehicle to come back when that is faster than walking |
 | `orderOfMarch` | false | Off for now (see "Phased assaults"). The squads of an attack get on at one loading place and its vehicles go there in a column, armour first, with fixed distances; empty trucks drive home together (off: each vehicle sets out by itself as soon as it is loaded) |
 | `safeRoads` | true | Vehicles with a long way to go drive round the places the enemy holds. If no road leads round them, squads get off before the enemy and walk the rest (off: everybody takes the shortest road) |
+| `shutRoads` | true | Needs `safeRoads`. If every road to an attack leads past another place the enemy holds, tanks, APCs and gun cars do not drive past him: they assemble where the road is still safe, or the commander uses them for something else (off: they drive on) |
 | `frontPostures` | true | Each part of the front decides for itself: attack where it is strong although the army as a whole defends, hold where the enemy is stronger, pull back from a place that cannot be held (never from a base) |
 | `operations` | true | The commander fights one operation at a time: a main attack, supporting attacks near it and a reserve, called off when losses get too high (off: the best targets are picked afresh every cycle) |
 | `blockAssaults` | true | Assaults take a large town block by block instead of sweeping it from the edge to the middle (see "Phased assaults, reserves and quick-reaction forces") |
@@ -1673,8 +1674,14 @@ rides, columns, tanks and cars on their way to an attack or to a place they
 defend, trucks for the wounded and with supplies, and all of them on their way
 home. A column asks once for all its vehicles. If every road leads past the
 enemy, squads get off before him and walk when it is no more than 2 km from
-there (no truck picks them up again to take them past him); everybody else
-drives on.
+there (no truck picks them up again to take them past him). Tanks, APCs and gun
+cars on their way to an attack do not drive past him either (`shutRoads`): a
+launcher hits them from up to 600 m, and in one test battle three of five gun
+cars were lost that way before the first squad had arrived. If the road is safe until close
+to the target, they assemble there, off the road, and go in from that side. If
+not, they are free again at once: the commander sends other troops to that attack
+and may use the vehicles for the place that is in the way. Everybody else drives
+on.
 
 **Quick-reaction forces** (`useQRF`, with `manageGarrisons`). Every base the
 general holds with at least two (`qrfMinVehicleGroups`) motorised or mechanised
@@ -2159,7 +2166,8 @@ from the RPT:
   the ropes in a busy battle (`t_hitch`), getting unstuck (`t_stuck`),
   going in behind the squad they carried (`t_ride_follow`), squads that go on
   from where they are set down (`t_set_down`), an attack that sets out in a
-  column (`t_column`), roads round the enemy (`t_safe_road`) and
+  column (`t_column`), roads round the enemy (`t_safe_road`), attacks with
+  no safe road (`t_shut_road`) and
   vehicles that come to the squads they pick up (`t_pickup`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
   Tanoa's main airport to the farthest airfield, delivered with their orders,

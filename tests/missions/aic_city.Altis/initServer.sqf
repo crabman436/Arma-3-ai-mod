@@ -12,6 +12,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_set_down.sqf",
     "tests\t_column.sqf",
     "tests\t_safe_road.sqf",
+    "tests\t_shut_road.sqf",
     "tests\t_secure.sqf",
     "tests\t_escort.sqf",
     "tests\t_life.sqf",

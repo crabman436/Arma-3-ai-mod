@@ -268,6 +268,7 @@ class CfgFunctions
             class dangerSpot {};
             class safeRoute {};
             class roadDangers {};
+            class roadShut {};
             class safeRoads {};
             class squadAmmo {};
             class squadAmmoCycle {};

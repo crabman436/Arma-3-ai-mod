@@ -22,8 +22,17 @@
  *              place when it has no more than AIC_ROAD_WALK m to go from there
  *              and has come AIC_ROAD_LEAST m, and walks the rest (record
  *              "roadWalk": [where it gets off, position and objective of its
- *              order, time]: AIC_fnc_issueOrder gives it no new ride there);
- *              everybody else drives on
+ *              order, time]: AIC_fnc_issueOrder gives it no new ride there).
+ *              A tank, APC or gun car on its way to an attack (setting
+ *              "shutRoads"; launchers reach 600 m, and alone on that road it is
+ *              lost) assembles where the road is still safe, when that is near
+ *              the target: off the road, hidden from the target if there is such
+ *              a place, each at one of its own (assault "roadSpots"), and goes
+ *              in from that side (record "roadSide": [assault key, direction]).
+ *              Too far away for that, it gives the order back: the commander
+ *              sends something else and has the vehicle for another job, such
+ *              as the place in the way (record "roadShut", AIC_fnc_roadShut).
+ *              Everybody else drives on
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -154,6 +163,82 @@ private _script = {
         true
     };
 
+    // tanks, APCs and gun cars with no road to their attack but past the enemy (setting "shutRoads"):
+    // "NEAR" it assembles where the road is still safe, "FREE" it gives the order back, "" it drives on
+    private _dangers = [];
+    private _fnc_shut = {
+        params ["_d", "_stop", "_m"];
+        private _rec = _d get "rec";
+        private _id = _rec getOrDefault ["objective", ""];
+        private _staged = (_rec getOrDefault ["staged", false]) isEqualTo true;
+        // (no way at all, _m 0: the engine gave no answer. The last stretch round the target is AIC_fnc_orderAssault's)
+        if ((_d get "key") isNotEqualTo "" || {_m <= 0} || {_id isEqualTo ""} || {(_rec getOrDefault ["task", ""]) isNotEqualTo "ATTACK"}
+            || {!((_rec getOrDefault ["type", ""]) in ["MOTOR", "MECH", "ARMOR"])}
+            || {!(([_cmd, "shutRoads"] call AIC_fnc_getSetting) isEqualTo true)}
+            || {!_staged && {((_d get "from") distance2D (_d get "goal")) < AIC_ROAD_WALK}}) exitWith {""};
+        private _g = _d get "group";
+        private _obj = [_cmd, _id] call AIC_fnc_getObjective;
+        private _at = _obj getOrDefault ["pos", _d get "goal"];
+        private _assault = (_cmd getOrDefault ["assaults", createHashMap]) getOrDefault [_id, createHashMap];
+        // (the place at whose edge the safe road ends: only if that is the target itself. Behind
+        // another one the rest of the way would lead past him when they go in)
+        private _edge = [];
+        private _edgeM = 1e9;
+        if (_stop isNotEqualTo []) then {
+            {
+                private _m = (_stop distance2D (_x select 0)) - (_x select 1);
+                if (_m < _edgeM) then {_edgeM = _m; _edge = _x select 0};
+            } forEach _dangers;
+        };
+        private _others = [_cmd, AIC_ROAD_OFF, _id] call AIC_fnc_enemyPlaces;
+        private _dist = 0.5 * (_obj getOrDefault ["radius", 300]) + AIC_ASSAULT_STAGE;
+        if (_staged && {_edge isEqualTo _at} && {count _assault > 0} && {(_stop distance2D _at) < _dist + AIC_ROAD_NEAR}
+            && {(_others findIf {(_stop distance2D (_x select 0)) < (_x select 1) - 50}) < 0}) exitWith {
+            private _spots = _assault getOrDefault ["roadSpots", [], true];
+            private _back = _at getDir _stop;
+            private _n = count _spots;
+            // (as far out as vehicles stand at an assembly area, AIC_fnc_orderAssault: they wait
+            // there for the squads, out of reach of most launchers)
+            private _c = _at getPos [((_stop distance2D _at) + 60) max (_dist + 120), _back];
+            if (surfaceIsWater _c || {(_others findIf {(_c distance2D (_x select 0)) < (_x select 1)}) >= 0}) then {_c = _stop getPos [60, _back]};
+            _c = _c getPos [70 * (ceil (_n / 2)) * ([1, -1] select (_n % 2 == 0)), _back + 90];
+            private _spot = [];
+            {
+                private _p = [_c, 80, "2*forest + trees + hills - 3*houses - 10*sea", 7, [], _x] call AIC_fnc_bestPlace;
+                if (_p isNotEqualTo [] && {(_spots findIf {(_x distance2D _p) < 40}) < 0}) exitWith {_spot = _p};
+            } forEach [_at, []];
+            if (_spot isEqualTo []) then {_spot = _c findEmptyPosition [0, 50, typeOf (_d get "veh")]};
+            if (_spot isEqualTo [] || {surfaceIsWater _spot}) then {_spot = _stop};
+            _spot = [_spot select 0, _spot select 1, 0];
+            _spots pushBack _spot;
+            [_g] call AIC_fnc_clearWaypoints;
+            private _wps = ["MOVE", "HOLD"] apply {
+                private _w = _g addWaypoint [_spot, 0];
+                _w setWaypointType _x;
+                _w setWaypointBehaviour "AWARE";
+                _w setWaypointCombatMode "YELLOW";
+                _w setWaypointSpeed "NORMAL";
+                _w setWaypointFormation "WEDGE";
+                _w setWaypointCompletionRadius 40;
+                _w
+            };
+            [_g, "setCurrentWaypoint", _wps select 0] call AIC_fnc_do;
+            _rec set ["stagePos", +_spot];
+            _rec set ["roadSide", [_assault getOrDefault ["key", ""], _back]];
+            "NEAR"
+        };
+        private _in = (_dangers select {(_x select 0) isNotEqualTo _at}) apply {+(_x select 0)};
+        (_rec getOrDefault ["roadShut", createHashMap, true]) set [_id, [_in, time]];
+        // (an assault nobody is left in for this reason has not failed, AIC_fnc_assaultCycle)
+        if (count _assault > 0) then {_assault set ["roadShut", true]};
+        [_rec, true] call AIC_fnc_setIdle;
+        [_g, "setBehaviourStrong", "AWARE"] call AIC_fnc_do;
+        [_g, "setCombatMode", "YELLOW"] call AIC_fnc_do;
+        [_g, "setSpeedMode", "NORMAL"] call AIC_fnc_do;
+        _rec set ["lastMoveTime", time];
+        "FREE"
+    };
+
     private _with = [];
     // the next question: the drives it is about
     private _fnc_next = {
@@ -163,13 +248,14 @@ private _script = {
         private _first = _asked select 0;
         _with = _asked select {((_x get "from") distance2D (_first get "from")) < AIC_ROAD_SAME && {((_x get "goal") distance2D (_first get "goal")) < AIC_ROAD_SAME}};
     };
-    private _dangers = [];
     private _answer = ["WAIT", [], 0];
     private _fnc_apply = {
         _answer params ["_state", "_points", "_m"];
         private _round = [];
         private _off = [];
         private _on = [];
+        private _near = [];
+        private _free = [];
         {
             private _d = _x;
             _d set ["answered", true];
@@ -190,13 +276,19 @@ private _script = {
                 if ((_dangers findIf {(_p distance2D (_x select 0)) < (_x select 1)}) >= 0) then {[_d get "group", _i] setWaypointPosition [_d get "goal", 0]};
             };
             if (_state isEqualTo "NONE") then {
-                ([_on, _off] select (_points isNotEqualTo [] && {[_d, _points select 0] call _fnc_stop})) pushBack _name;
+                switch ([_d, _points param [0, []], _m] call _fnc_shut) do {
+                    case "NEAR": {_near pushBack _name};
+                    case "FREE": {_free pushBack _name};
+                    default {([_on, _off] select (_points isNotEqualTo [] && {[_d, _points select 0] call _fnc_stop})) pushBack _name};
+                };
             };
         } forEach _with;
         _cmd set ["roadsAsked", (_cmd getOrDefault ["roadsAsked", []]) select {!(_x get "answered")}];
         private _places = ((_cmd getOrDefault ["objectives", []]) select {private _p = _x getOrDefault ["pos", []]; (_dangers findIf {(_x select 0) isEqualTo _p}) >= 0}) apply {_x getOrDefault ["name", _x get "id"]};
         if (_round isNotEqualTo []) then {["%1: %2 round the enemy (%3) by way of %4, %5 m", [_side, _round, _places, mapGridPosition (_points select 0), round _m]] call AIC_fnc_log};
         if (_off isNotEqualTo []) then {["%1: every road leads past the enemy (%2): the squads of %3 get off before it at %4", [_side, _places, _off, mapGridPosition (_points select 0)]] call AIC_fnc_log};
+        if (_near isNotEqualTo []) then {["%1: every road leads past the enemy (%2): %3 assemble where it is still safe, near %4", [_side, _places, _near, mapGridPosition (_points select 0)]] call AIC_fnc_log};
+        if (_free isNotEqualTo []) then {["%1: every road leads past the enemy (%2): %3 cannot join this attack, they are free for something else", [_side, _places, _free]] call AIC_fnc_log};
         if (_on isNotEqualTo []) then {["%1: every road leads past the enemy (%2): %3 on all the same", [_side, _places, _on]] call AIC_fnc_log};
     };
 
