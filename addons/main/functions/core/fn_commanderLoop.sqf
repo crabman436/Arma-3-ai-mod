@@ -100,7 +100,12 @@ private _until = diag_tickTime + AIC_OPENING_GROUND;
 
 private _cycle = 0;
 private _earlyReason = "";
-while { (_cmd getOrDefault ["enabled", false]) isEqualTo true } do {
+// (after a saved game was loaded there may be another one in his place: AIC_fnc_afterLoad)
+private _fnc_replaced = {
+    private _now = ((AIC_ns getOrDefault ["commanders", createHashMap]) getOrDefault [_side, createHashMap]) getOrDefault ["born", -1];
+    _now >= 0 && { _now isNotEqualTo (_cmd getOrDefault ["born", -1]) }
+};
+while { (_cmd getOrDefault ["enabled", false]) isEqualTo true && { !(call _fnc_replaced) } } do {
     if (_cycle > 0) then {
         private _latest = diag_tickTime + AIC_TURN_WAIT;
         waitUntil {

@@ -2694,6 +2694,7 @@ from the RPT:
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
   fought over (`t_contested`), late reports
   (`t_reports`), what a mission maker is told about his mistakes (`t_notes`),
+  squads whose records a loaded game has lost (`t_after_load`),
   wounded men (`t_wounded`, `t_wounded_edges`), helpers from farther away
   (`t_wounded_search`) and their collecting point (`t_wounded_point`),
   ammunition (`t_ammo`, before an attack `t_ammo_attack`), supply trucks with
