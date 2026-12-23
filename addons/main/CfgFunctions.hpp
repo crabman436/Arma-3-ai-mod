@@ -211,6 +211,7 @@ class CfgFunctions
             class fireLifted {};
             class finishMission {};
             class tasksAir {};
+            class gunshipPosition {};
             class airReveal {};
             class airDefence {};
             class airDefences {};

@@ -1272,6 +1272,9 @@ if (_useAir && {_flyWeather}) then {
     if (_dangerous isNotEqualTo []) then { [_dangerous] call _fnc_intercept; };
 
     // ------------------------------------------------------------ ground CAS
+    // (why there was no strike: struck already, out of reach, air defence, own men near)
+    private _no = [0, 0, 0, 0];
+    private _fnc_no = { params ["_why"]; _no set [_why, (_no select _why) + 1] };
     if (!_airTasked) then {{
         private _cluster = _x;
         private _cPos = _cluster get "pos";
@@ -1288,7 +1291,7 @@ if (_useAir && {_flyWeather}) then {
         } forEach _ground;
         // (the crew is shown what is within 400 m of it: AIC_fnc_tasksAir)
         _ground = _ground select { ((_x get "pos") distance2D _cPos) < 400 };
-        if (_busyTargets findIf { (_x distance2D _cPos) < 300 } >= 0) then { continue };
+        if (_busyTargets findIf { (_x distance2D _cPos) < 300 } >= 0) then { [0] call _fnc_no; continue };
 
         // 1. any ground-armed aircraft within reach
         private _inRangeAir = [];
@@ -1301,7 +1304,7 @@ if (_useAir && {_flyWeather}) then {
                 if (_x select 3) then { _hasPlaneInRange = true; };
             };
         } forEach _available;
-        if (_inRangeAir isEqualTo []) then { continue };
+        if (_inRangeAir isEqualTo []) then { [1] call _fnc_no; continue };
 
         // 2. what is down there and in adjacent AA envelopes
         private _contacts = (_cluster getOrDefault ["contacts", []]) select { _x isEqualType createHashMap };
@@ -1324,7 +1327,7 @@ if (_useAir && {_flyWeather}) then {
             _x params ["_ap", "_lvl", "_site"];
             if ((_cPos distance2D _ap) < ([1100, 2200] select (_lvl >= 2))) then { _site set ["wanted", _now]; };
         } forEach _aaZones;
-        if (_adAbort) then { continue };
+        if (_adAbort) then { [2] call _fnc_no; continue };
 
         private _heliAaVeto = _airDefence >= 1 || {
             (_aaZones findIf {
@@ -1352,7 +1355,7 @@ if (_useAir && {_flyWeather}) then {
                 && { ((crew _x) findIf { alive _x && { [side group _x] call _fnc_friendly } }) >= 0 }
             }
         };
-        if (_close >= 0) then { continue };
+        if (_close >= 0) then { [3] call _fnc_no; continue };
 
         private _armourShare = if (_ground isEqualTo []) then { 0 } else { ({ (_x getOrDefault ["type", ""]) in ["ARMOR", "MECH"] } count _ground) / (count _ground) };
 
@@ -1377,7 +1380,14 @@ if (_useAir && {_flyWeather}) then {
             _airTasked = true;
             break;
         };
+        [2] call _fnc_no;
     } forEach _airTargets};
+    if (!_airTasked && { _airTargets isNotEqualTo [] } && { (_available findIf { _x select 5 }) >= 0 } && { (_now - (_cmd getOrDefault ["noStrikeLog", -1e6])) > 60 }) then {
+        _cmd set ["noStrikeLog", _now];
+        ["supportCycle (%1): no air strike on %2 targets with %3 aircraft ready: %4 struck already, %5 out of reach, %6 air defence, %7 own troops near", [
+            _side, count _airTargets, { _x select 5 } count _available, _no select 0, _no select 1, _no select 2, _no select 3
+        ]] call AIC_fnc_log;
+    };
 
     // ------------------------------------------------------------ air intercept (CAP), the rest
     if (!_airTasked && { _airEnemyContacts isNotEqualTo [] }) then { [_airEnemyContacts] call _fnc_intercept; };

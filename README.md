@@ -1290,7 +1290,11 @@ target. A plane flies an attack run from 2.5 km out through the target. A
 helicopter does not fly over it but fights from a position 850 m short of it.
 Both come in straight from where they are, or up to 40 degrees to one side if
 there is less anti-air that way, go around known enemies, break off to the safer
-flank and return to their loiter. The crew is told everything the general knows about
+flank and return to their loiter. A helicopter may take any side
+(`gunshipsKeepAway`): it looks for the one away from the enemy's other places
+and from vehicles and static weapons seen lately, flies round those places on the
+way there and back, turns away outwards, and does not come twice running from
+the same side. The crew is told everything the general knows about
 the target and pointed at the most valuable vehicle there. An aircraft already
 up with ammunition left goes straight on to the next target instead of waiting
 for the cooldown. Crews on CAS are raised to the `casSkill` setting.
@@ -1577,6 +1581,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `splitPassengers` | true | Passengers placed in the same group as a helicopter or truck crew get a squad of their own (group variable `AIC_noSplit` opts a group out) |
 | `transportMinDistance` | 1200 | Infantry orders farther than this (m) look for a transport |
 | `heliTransportDistance` | 3000 | Beyond this distance (m), helicopters are preferred (if `useAir`) |
+| `gunshipsKeepAway` | true | Attack helicopters fight from a side away from the enemy's other places and vehicles, fly round them and turn away outwards (off: straight in, at most 40 degrees to one side, only anti-air counts) |
 | `heliHotLanding` | true | Fast landings near the enemy (see Helicopter insertions) |
 | `safeFlights` | true | Transport helicopters fly round every place the enemy holds, the town they attack too, and do not pick up a squad with the enemy in sight (off: only places well away from the pickup and the landing zone are flown round, and a squad is picked up unless an enemy is known within 400 m) |
 | `useFastRope` | true | Fast-rope squads in where a helicopter cannot land |
@@ -2506,7 +2511,7 @@ from the RPT:
   and F19 (`t_f19_air_reveal`),
   Jev client/advisor (`t_jev`), the Jev extension itself (`t_jev_ext`), `t_paradrop`, `t_replan`,
   `t_under_fire` (bullets that pass close by are noticed, and are no hit), `t_hc`, `t_path`,
-  `t_cache`, `t_assault`, tanks in twos (`t_armour_pairs`), `t_posts`, `t_recover`, `t_lz`, `t_air_ways`, `t_support`,
+  `t_cache`, `t_assault`, tanks in twos (`t_armour_pairs`), `t_posts`, `t_recover`, `t_lz`, `t_air_ways`, where gunships attack from (`t_gunship_ways`), `t_support`,
   `t_i05_loadout` (per-vehicle loadout/AA cache invalidation and refresh, no anti-air vehicle without anti-air missiles),
   `t_setidle`, `t_fires` (one battery per HE mission, vehicles' covering fire),
   `t_hc_march` (march resumed after a handover), `t_hc_fire` (fire at a

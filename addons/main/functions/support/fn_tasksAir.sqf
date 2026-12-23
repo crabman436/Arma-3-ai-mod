@@ -23,7 +23,12 @@
              - helicopters fly at 60 m to a standoff battle position
                AIC_CAS_IP_HELI short of the target (also AA-avoiding across 3 bearings),
                engage from standoff SAD, break laterally 100 deg toward
-               the safer flank, and return to loiter via AIC_fnc_flightPath,
+               the safer flank, and return to loiter via AIC_fnc_flightPath.
+               With setting "gunshipsKeepAway" position and break come from
+               AIC_fnc_gunshipPosition (away from the enemy's other places
+               and vehicles, not twice running from the same side: group
+               variable "AIC_lastRunIn"), and the way there and back leads round the
+               places he holds,
            or an air intercept (mode "CAP"): matches target altitude
            (150..800 m, planes 300..800 m: the height also holds for the way
            back and the loiter), reveals nearby airborne contacts, intercepts
@@ -231,10 +236,20 @@ if (_mode isEqualTo "CAP") then {
         };
     } forEach [0, 40, -40];
     _runIn = _bestRunIn;
+    private _keepAway = !_isPlane && { ([_cmd, "gunshipsKeepAway"] call AIC_fnc_getSetting) isEqualTo true };
+    private _away = [];
+    if (_keepAway) then {
+        (_group getVariable ["AIC_lastRunIn", [[0, 0, 0], -1, -1e6]]) params ["_lastAt", "_lastDir", "_lastTime"];
+        private _last = if ((_lastAt distance2D _target) < 600 && { (_now - _lastTime) < 900 }) then { _lastDir } else { -1 };
+        ([_cmd, _target, _vPos, _last] call AIC_fnc_gunshipPosition) params ["_bearing", "", "_out"];
+        _runIn = _bearing;
+        _away = _out;
+        _group setVariable ["AIC_lastRunIn", [_target, _bearing, _now]];
+    };
     private _ip = _target getPos [_ipDist, _runIn];
     _ip = [_ip select 0, _ip select 1, 0];
     if ((_vPos distance2D _ip) > 500) then {
-        private _via = [_cmd, [_vPos select 0, _vPos select 1, 0], _ip, _isPlane] call AIC_fnc_flightPath;
+        private _via = [_cmd, [_vPos select 0, _vPos select 1, 0], _ip, _isPlane, _keepAway] call AIC_fnc_flightPath;
         if (_via isNotEqualTo []) then {
             _first = [_via, "MOVE", "AWARE", "YELLOW", "FULL", 300] call _fnc_wp;
         };
@@ -258,10 +273,11 @@ if (_mode isEqualTo "CAP") then {
     private _egressL = _target getPos [_ipDist, _runIn - _breakAngle];
     private _egressR = _target getPos [_ipDist, _runIn + _breakAngle];
     private _egress = if (([_egressL] call _fnc_aaScore) <= ([_egressR] call _fnc_aaScore)) then { _egressL } else { _egressR };
+    if (_keepAway) then { _egress = _away; };
     _egress = [_egress select 0, _egress select 1, 0];
     [_egress, "MOVE", "AWARE", "YELLOW", "FULL", 300] call _fnc_wp;
 
-    private _retVia = [_cmd, _egress, _loiterPos, _isPlane] call AIC_fnc_flightPath;
+    private _retVia = [_cmd, _egress, _loiterPos, _isPlane, _keepAway] call AIC_fnc_flightPath;
     if (_retVia isNotEqualTo []) then {
         [_retVia, "MOVE", "AWARE", "YELLOW", "NORMAL", 300] call _fnc_wp;
     };

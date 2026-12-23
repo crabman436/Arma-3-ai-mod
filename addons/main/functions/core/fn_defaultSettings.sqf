@@ -238,6 +238,9 @@ createHashMapFromArray [
     // helicopters fly round every place the enemy holds, the one under attack too, and do not
     // pick up in his sight (AIC_fnc_flightPath, AIC_fnc_airPickup)
     ["safeFlights", true],
+    // attack helicopters fight from a side away from the enemy's other places and vehicles, fly
+    // round them on the way and turn away outwards (AIC_fnc_gunshipPosition)
+    ["gunshipsKeepAway", true],
     ["useFastRope", true],
     ["fastRopeUseAce", true],
     ["useParadrop", true],
