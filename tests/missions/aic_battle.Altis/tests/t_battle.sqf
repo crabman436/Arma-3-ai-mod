@@ -39,6 +39,7 @@ private _fpsBase = [_fps] call _fnc_avg;
 ["fps_without_commanders", round _fpsBase] call _fnc_result;
 
 // --- the commanders, set as in that mission ----------------------------------------
+private _killLog = call AIC_T_killLog;
 AIC_ns set ["profile", true];
 private _tick0 = diag_tickTime;
 private _tStart = time;
@@ -219,6 +220,7 @@ waitUntil {
 };
 
 // --- the numbers -------------------------------------------------------------------
+removeMissionEventHandler ["EntityKilled", _killLog];
 private _fnc_spread = {
     params ["_map", "_total"];
     private _v = values _map;

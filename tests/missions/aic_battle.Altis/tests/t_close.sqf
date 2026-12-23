@@ -77,6 +77,7 @@ diag_log text format ["AIC_TEST|%1|INFO|%2 west groups (%3 men), %4 independent 
 sleep 20;
 
 // --- the commanders --------------------------------------------------------------------------------
+private _killLog = call AIC_T_killLog;
 AIC_ns set ["profile", true];
 private _tStart = time;
 private _cw = [west, createHashMapFromArray [["aggression", 0.8], ["autoObjectives", false], ["jevEnabled", false]]] call AIC_fnc_createCommander;
@@ -126,6 +127,7 @@ waitUntil {
 };
 
 // --- the numbers --------------------------------------------------------------------------------------
+removeMissionEventHandler ["EntityKilled", _killLog];
 ["minutes", round ((time - _tStart) / 60)] call _fnc_result;
 ["first_place_taken_s", round _firstTaken] call _fnc_result;
 ["west_holds", [west] call _fnc_held] call _fnc_result;

@@ -39,6 +39,24 @@ AIC_T_veh = {
     [_v, _g]
 };
 
+// who died where and of what, for the long battles: one line per man and vehicle,
+// AIC_TEST|KILL|<s>|<side>|<class>|<grid>|<vehicle he sat in, or "on foot">|<by whom>|<m>
+// ("by itself": a crash, a fall, a burning vehicle, or a mine without an owner)
+AIC_T_killLog = {
+    addMissionEventHandler ["EntityKilled", {
+        params ["_dead", "_killer", "_by"];
+        private _man = _dead isKindOf "CAManBase";
+        if !(_man || {_dead isKindOf "LandVehicle"} || {_dead isKindOf "Air"}) exitWith {};
+        private _src = if (isNull _by) then {_killer} else {_by};
+        private _self = isNull _src || {(vehicle _src) isEqualTo (vehicle _dead)};
+        diag_log text format ["AIC_TEST|KILL|%1|%2|%3|%4|%5|%6|%7", round (time - (_thisArgs select 0)),
+            if (_man) then {side group _dead} else {_dead getVariable ["AIC_side", sideUnknown]}, typeOf _dead, mapGridPosition _dead,
+            if (!_man) then {format ["%1 alive aboard", {alive _x} count crew _dead]} else {["on foot", typeOf objectParent _dead] select (!isNull objectParent _dead)},
+            if (_self) then {"by itself"} else {format ["%1 %2", side group _src, typeOf vehicle _src]},
+            if (_self) then {0} else {round (_src distance _dead)}];
+    }, [time]];
+};
+
 // a direction with dry land all the way out: [centre, distances, first bearing to try,
 // degrees to both sides that have to be dry too]; -1 if there is none
 AIC_T_dryDir = {
