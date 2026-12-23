@@ -26,6 +26,10 @@
                   after AIC_RECOVER_TIMEOUT s, or as long as the walk takes
                   (AIC_RECOVER_WALK s per m), it walks (DEFEND at the base,
                   AIC_fnc_issueOrder, which may still find it a ride) -> WALK.
+                  Half a squad or less does not ask while attack squads wait
+                  for a vehicle (record "rideWait") or the next attack
+                  gathers or has just left (operation "gather", "left",
+                  AIC_NEXT_RIDES s; setting "keepPressure").
           RIDE / WALK - on the way home. The leader within 1.5 x the
                   base's radius of it and the group no longer riding ->
                   HOME: its losses are replaced (AIC_fnc_refillGroup, setting
@@ -70,6 +74,14 @@ private _side = _cmd getOrDefault ["side", sideUnknown];
 private _changes = 0;
 private _on = ([_cmd, "recoverBroken"] call AIC_fnc_getSetting) isEqualTo true;
 private _together = ([_cmd, "fallBackTogether"] call AIC_fnc_getSetting) isEqualTo true;
+// the vehicles are for the attack first: squads wait for one (AIC_fnc_waitForRide),
+// or the next attack is about to leave (AIC_fnc_operationCycle)
+private _op = _cmd getOrDefault ["operation", createHashMap];
+private _attackFirst = ([_cmd, "keepPressure"] call AIC_fnc_getSetting) isEqualTo true && {
+    "gather" in _op || { (time - (_op getOrDefault ["left", -1e6])) < AIC_NEXT_RIDES }
+    || { ((values _groupData) findIf { _x isEqualType createHashMap
+        && { (time - ((_x getOrDefault ["rideWait", []]) param [1, -1e6])) < (3 * AIC_WAVE_RETRY + 30) } }) >= 0 }
+};
 
 // a recovery given up: the group is left to the garrison system (IDLE where
 // it stands, so garrisonCycle homes it; a DEFEND of a held place or the base stays)
@@ -286,6 +298,7 @@ if (!_on) exitWith {
             // (never longer than the walk home takes; before they walk even a tank will do)
             private _patience = AIC_RECOVER_TIMEOUT min (AIC_RECOVER_WALK * (_leader distance2D _basePos));
             private _late = (time - (_rc getOrDefault ["time", time])) > _patience;
+            if (_attackFirst && { !_late } && { (2 * ([_rec] call AIC_fnc_squadSize)) <= (_rec getOrDefault ["initialSize", 0]) }) then { continue };
             private _tGrp = [_cmd, _grp, _basePos, -1, [], _late] call AIC_fnc_findTransport;
             private _ok = !isNil "_tGrp" && { _tGrp isEqualType grpNull } && { !isNull _tGrp }
                 && { [_cmd, _tGrp, _grp, _basePos, "DEFEND", _basePos, _baseId] call AIC_fnc_orderTransport };

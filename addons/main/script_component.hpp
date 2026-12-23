@@ -309,6 +309,17 @@
 #define AIC_OP_PAUSE_PRESS 60
 #define AIC_OP_PRESS_LOSS 0.75
 #define AIC_OP_PAUSE_LOST 900
+// the next aim, chosen while the main attack goes well ("keepPressure"): s
+// without headway there until the reserve that is kept for it goes in after all,
+// largest share of the attack force that is kept for it, s the next attack waits
+// at most to set out as one force, those who follow come in waves of this share
+// of it (or every GATHER s), s after it has left in which the remnants of worn
+// squads still get no vehicle
+#define AIC_NEXT_HOLD 240
+#define AIC_NEXT_SHARE 0.4
+#define AIC_NEXT_GATHER 240
+#define AIC_NEXT_WAVE 0.25
+#define AIC_NEXT_RIDES 300
 // feints (AIC_fnc_feintCycle): m between the place and the main attack, groups,
 // m from the edge of the place, m on foot / on wheels they may have to go, s for
 // the way, s they show themselves, share of the men lost that ends it, one in

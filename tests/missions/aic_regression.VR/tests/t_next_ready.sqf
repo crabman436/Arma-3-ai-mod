@@ -1,0 +1,173 @@
+// the next attack is ready when the first town falls (setting "keepPressure"): while it goes well
+// there the next aim is known and the reserve is kept for it, unless the attack gets stuck or
+// becomes expensive; after the capture the force sets out together; those who come later come in
+// waves; the vehicles are for the attack, not for what is left of a beaten squad
+#include "\z\aic\addons\main\script_component.hpp"
+
+private _id = "NEXTREADY";
+private _basePos = [-2500, 0] call AIC_T_at;
+private _c = [west, [
+    ["manageGarrisons", true], ["garrisonPerPriority", 4], ["useAir", false], ["useTransport", false], ["useQRF", false], ["useMorale", false],
+    ["useRecon", false], ["jevEnabled", false], ["aggression", 1], ["orderDelay", 0], ["useHeadlessClients", false], ["useArtillery", false],
+    ["blockAssaults", false], ["feints", false]
+]] call AIC_T_cmd;
+private _set = _c get "settings";
+private _fnc_obj = {
+    params ["_name", "_at", "_prio", "_owner"];
+    private _o = [_c, _at call AIC_T_at, _name, 200, _prio, "MARKER"] call AIC_fnc_addObjective;
+    _o set ["owner", _owner];
+    _o
+};
+private _base = ["NrBase", [-2500, 0], 1, west] call _fnc_obj;
+_base set ["isBase", true];
+private _village = ["NrVillage", [800, 0], 1, west] call _fnc_obj;
+private _main = ["NrMain", [1800, 0], 5, east] call _fnc_obj;
+// (more than 5 km from the first town: no supporting attack)
+private _next = ["NrNext", [-2500, 5500], 4, east] call _fnc_obj;
+private _mid = _main get "id";
+private _nid = _next get "id";
+private _squads = [];
+for "_i" from 0 to 23 do { _squads pushBack ([west, _basePos vectorAdd [(_i % 6) * 40 - 100, floor (_i / 6) * 40 - 80, 0], 8] call AIC_T_squad); };
+private _truck = (["B_Truck_01_transport_F", _basePos vectorAdd [0, -200, 0]] call AIC_T_veh) select 1;
+sleep 0.5;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+[_c, true] call AIC_fnc_garrisonCycle;
+private _gd = _c get "groupData";
+private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };
+private _strong = 20; // what is thought to be in the next place
+private _fnc_plan = {
+    { _x set ["ownerTime", time]; _x set ["reconTime", time]; } forEach [_main, _next];
+    _main set ["estPower", 20];
+    _next set ["estPower", _strong];
+    _c set ["stance", "OFFENSIVE"];
+    [_c] call AIC_fnc_scoreObjectives;
+    [_c] call AIC_fnc_operationCycle;
+    private _p = [_c] call AIC_fnc_allocateForces;
+    {
+        private _r = (_x get "group") call _fnc_rec;
+        { _r set [_x select 0, _x select 1] } forEach [["task", _x get "task"], ["objective", _x get "objective"], ["taskPos", _x get "pos"], ["taskTime", time]];
+    } forEach _p;
+    _p
+};
+private _fnc_on = { params ["_oid"]; _squads select { private _r = _x call _fnc_rec; (_r getOrDefault ["task", ""]) == "ATTACK" && { (_r getOrDefault ["objective", ""]) == _oid } } };
+private _fnc_reserve = { _squads select { ((_x call _fnc_rec) getOrDefault ["opReserve", false]) isEqualTo true } };
+private _fnc_op = { _c getOrDefault ["operation", createHashMap] };
+
+// --- it goes well in the first town ----------------------------------------------------------------
+for "_i" from 1 to 6 do { call _fnc_plan; };
+private _attackers = [_mid] call _fnc_on;
+private _first = count (call _fnc_reserve);
+[_id, ((call _fnc_op) getOrDefault ["main", ""]) == _mid && { _attackers isNotEqualTo [] } && { _first > 0 } && { !("next" in (call _fnc_op)) },
+    format ["setup: %1 squads attack the first town, %2 are the reserve", count _attackers, _first]] call AIC_T_check;
+if (_attackers isEqualTo []) exitWith {};
+{ { _x setPosATL ((_main get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _x); } forEach _attackers;
+_c set ["assaults", createHashMap];
+private _a = [_c, _attackers select 0, _main get "pos", _mid] call AIC_fnc_assaultFor;
+{ _a set _x } forEach [["state", "GO"], ["goTime", time], ["contactTime", time]];
+
+_set set ["keepPressure", false];
+[_c] call AIC_fnc_operationCycle;
+[_id, ((call _fnc_op) getOrDefault ["reserveTo", ""]) == _mid && { !("next" in (call _fnc_op)) }, "setting off: the reserve goes in as soon as it goes well"] call AIC_T_check;
+_set set ["keepPressure", true];
+(call _fnc_op) set ["reserveTo", ""];
+
+for "_i" from 1 to 4 do { call _fnc_plan; };
+private _op = call _fnc_op;
+private _res = call _fnc_reserve;
+[_id, (_op getOrDefault ["next", ""]) == _nid && { (_op get "reserveTo") == "" } && { count _res >= _first } && { ([_nid] call _fnc_on) isEqualTo [] },
+    format ["the next aim is known ('%1'), the reserve is kept for it (%2 squads, %3 before), nobody goes there yet", _op getOrDefault ["next", ""], count _res, _first]] call AIC_T_check;
+
+// the first town needs it after all
+private _fnc_sent = {
+    [_c] call AIC_fnc_operationCycle;
+    private _to = (call _fnc_op) get "reserveTo";
+    (call _fnc_op) set ["reserveTo", ""];
+    _to == _mid
+};
+_op set ["headway", [1, time - AIC_NEXT_HOLD - 5]];
+private _stuck = call _fnc_sent;
+_op set ["headway", [1, time]];
+private _calm = call _fnc_sent;
+[_id, _stuck && { !_calm }, format ["it goes in when the attack does not get on (%1), not while it does (%2)", _stuck, !_calm]] call AIC_T_check;
+
+// it has joined: another one forms once that attack gets on, not before
+{ (_x call _fnc_rec) deleteAt "opReserve" } forEach _res;
+_op set ["reserveTo", _mid];
+_op set ["headway", [1, time - AIC_NEXT_HOLD - 5]];
+[_c] call AIC_fnc_operationCycle;
+private _all = (_op get "reserveTo") == _mid;
+_op set ["headway", [1, time]];
+[_c] call AIC_fnc_operationCycle;
+[_id, _all && { (_op get "reserveTo") == "" } && { "reserveSent" in _op }, format ["it has joined the attack: a second one forms when that one gets on again ('%1'), not before (%2)", _op get "reserveTo", _all]] call AIC_T_check;
+_op deleteAt "reserveSent";
+{ (_x call _fnc_rec) set ["opReserve", true] } forEach _res;
+
+// --- the town is taken -------------------------------------------------------------------------------
+_strong = 300;
+_main set ["owner", west];
+_c set ["assaults", createHashMap];
+{ private _r = _x call _fnc_rec; _r set ["task", "DEFEND"]; _r set ["consolidateUntil", time + 1000]; } forEach _attackers;
+call _fnc_plan;
+_op = call _fnc_op;
+[_id, (_op getOrDefault ["main", ""]) == _nid && { (_op get "n") == 2 } && { (_op getOrDefault ["reserveTo", ""]) == _nid }, format ["the next operation starts in the same cycle ('%1', number %2)", _op getOrDefault ["main", ""], _op getOrDefault ["n", 0]]] call AIC_T_check;
+[_id, "gather" in _op && { ([_nid] call _fnc_on) isEqualTo [] } && { count (call _fnc_reserve) == count _res }, format ["too few are free for it: nobody sets out alone (%1)", count ([_nid] call _fnc_on)]] call AIC_T_check;
+_strong = 20;
+call _fnc_plan;
+private _out = [_nid] call _fnc_on;
+[_id, "left" in _op && { !("gather" in _op) } && { (_res findIf { !(_x in _out) }) < 0 } && { (call _fnc_reserve) isEqualTo [] }, format ["enough are free: %1 squads set out in one plan, all %2 of the reserve with them", count _out, count _res]] call AIC_T_check;
+
+// --- who comes later -----------------------------------------------------------------------------------
+// (one squad is free, all the others are out or stay where they are)
+private _late = _squads select (_squads findIf { !(_x in _attackers) });
+private _keep = (_out - [_late]) select [0, 5];
+{
+    private _r = _x call _fnc_rec;
+    if (_x in _keep) then { continue };
+    { _r set [_x select 0, _x select 1] } forEach [["task", "DEFEND"], ["objective", _base get "id"], ["taskPos", _basePos], ["taskTime", time]];
+    if (_x isEqualTo _late) then { _r deleteAt "consolidateUntil"; _r set ["home", ""]; _r set ["objective", ""] } else { _x setVariable ["AIC_hold", true] };
+} forEach _squads;
+_op set ["left", time - 10];
+_op set ["wave", time - 10];
+call _fnc_plan;
+private _waits = !(_late in ([_nid] call _fnc_on));
+_op set ["wave", time - AIC_NEXT_GATHER - 10];
+{ private _r = _late call _fnc_rec; _r set _x } forEach [["task", "DEFEND"], ["objective", ""], ["home", ""], ["taskTime", time]];
+call _fnc_plan;
+private _goes = _late in ([_nid] call _fnc_on);
+[_id, _waits && { _goes } && { count (_keep arrayIntersect ([_nid] call _fnc_on)) == count _keep }, format ["a single squad does not follow at once (%1), with the next wave it does (%2); the %3 on their way go on", _waits, _goes, count _keep]] call AIC_T_check;
+
+// --- one truck -------------------------------------------------------------------------------------------
+_set set ["useTransport", true];
+_set set ["transportMinDistance", 1000];
+{ _x setVariable ["AIC_hold", nil] } forEach _squads;
+private _remnant = _attackers select 0;
+private _full = _late;
+{ deleteVehicle _x } forEach ((units _remnant) select [1]);
+{ _x setPosATL (_basePos vectorAdd [0, 2500, 0]) } forEach (units _remnant);
+{ _x setPosATL (_basePos vectorAdd [60, -160, 0]) } forEach (units _full);
+sleep 1;
+[_c] call AIC_fnc_updateGroups;
+_c set ["orderQueue", []];
+private _rr = _remnant call _fnc_rec;
+private _fr = _full call _fnc_rec;
+{ private _r = _x; { _r set _x } forEach [["task", "DEFEND"], ["objective", ""], ["taskPos", getPosATL leader (_r get "group")], ["taskTime", time - 100], ["lastEngaged", -1e6]] } forEach [_rr, _fr];
+private _fnc_ask = {
+    _rr set ["recover", createHashMapFromArray [["phase", "WAIT"], ["spot", getPosATL leader _remnant], ["base", _base get "id"], ["place", ""], ["time", time - AIC_RECOVER_WAIT - 5], ["tryTime", -1e6]]];
+    [_c] call AIC_fnc_recoverCycle;
+    (_rr getOrDefault ["recover", createHashMap]) getOrDefault ["phase", ""]
+};
+_op set ["left", time];
+private _p1 = call _fnc_ask;
+_op set ["left", time - AIC_NEXT_RIDES - 5];
+_fr set ["rideWait", [time, time]];
+private _p2 = call _fnc_ask;
+_fr deleteAt "rideWait";
+[_id, _p1 == "WAIT" && { _p2 == "WAIT" }, format ["the attack has just left, a squad waits for a ride: the last man of another one gets no truck (%1, %2)", _p1, _p2]] call AIC_T_check;
+[_c, _full, "ATTACK", _next get "pos", _nid, true] call AIC_fnc_issueOrder;
+[_id, (_fr get "task") == "TRANSPORTED", format ["the squad gets it (%1)", _fr get "task"]] call AIC_T_check;
+[_c, _full, "DEFEND", _basePos, _base get "id", true] call AIC_fnc_issueOrder;
+[_c, _truck, "DEFEND", _basePos, _base get "id", true] call AIC_fnc_issueOrder;
+{ private _r = _x call _fnc_rec; _r deleteAt "rideAbortTime"; _r deleteAt "rideFailTime"; } forEach [_full, _truck, _remnant];
+private _p3 = call _fnc_ask;
+[_id, _p3 == "RIDE", format ["nobody else wants it: he is fetched (%1)", _p3]] call AIC_T_check;
