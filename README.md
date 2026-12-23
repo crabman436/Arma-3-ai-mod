@@ -2776,6 +2776,7 @@ from the RPT:
   squads on foot that go round a held place (`t_walk_round`),
   men who run to their positions in a fight (`t_post_run`),
   groups that leave command (`t_letgo`),
+  the engineer of an ambush whose squad gets another order (`t_mines_end`),
   the Eden modules as a mission maker sets them (`t_module`),
   which group is a base's quick-reaction force and how long (`t_qrf`),
   squads in one heap that spread out (`t_spread`),
