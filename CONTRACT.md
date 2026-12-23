@@ -328,7 +328,7 @@ Created by `AIC_fnc_createCommander`. Keys (all strings):
 | `"plan"` | array of assignment records (last plan) | strategy |
 | `"tooWeak"` | `[lacks, name, free, required]` — the place that lacked the least of those not attacked for want of troops in the last plan; missing when there was none | strategy (`AIC_fnc_allocateForces`), read by `AIC_fnc_checkAttack` |
 | `"wish"` | objective id he was asked to attack next; missing when there is none | strategy (`AIC_fnc_attackNext`), read and ended by `AIC_fnc_operationCycle` |
-| `"playerJobs"` | HashMap: hashValue group -> HashMap `"group"`, `"task"`, `"kind"` (`"HELP"`, `"ATTACK"`, `"HOLD"`, `"LOOK"`), `"id"`, `"there"`, `"last"`, `"calm"`, `"to"`, `"phase"`; may be missing | ui (`AIC_fnc_playerJob`, ended by `AIC_fnc_playerJobCycle`) |
+| `"playerJobs"` | HashMap: hashValue group -> HashMap `"group"`, `"task"`, `"kind"` (`"HELP"`, `"ATTACK"`, `"HOLD"`, `"LOOK"`), `"id"`, `"there"`, `"last"`, `"seen"` (when a player was in the squad last), `"calm"`, `"to"`, `"phase"`; may be missing | ui (`AIC_fnc_playerJob`, ended by `AIC_fnc_playerJobCycle`) |
 | `"respawns"` | HashMap: objective id -> `[target, id]` of `BIS_fnc_addRespawnPosition`; may be missing | ui (`AIC_fnc_respawnCycle`) |
 | `"ownPower"` | number — summed power of own groups | groups |
 | `"enemyPower"` | number — summed power of known enemies | intel |

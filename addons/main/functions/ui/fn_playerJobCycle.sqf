@@ -17,7 +17,8 @@
                      (objective "jobLooked"); cancelled when the place is ours
         "HELP" and "HOLD" are cancelled when the commander gives the place up
         ("givenUntil").
-        Cancelled too when no player is left in the squad, when the commander
+        Cancelled too when no player has been in the squad for AIC_JOB_AWAY s
+        (one who is dead comes back), when the commander
         gives it orders himself now, when the setting is off or he goes. Server only, once per commander cycle.
 
     Parameters:
@@ -53,7 +54,8 @@ if (([_cmd, "playerJobs"] call AIC_fnc_getSetting) isNotEqualTo true) then { _en
     private _leader = leader _group;
     private _state = "";
     private _say = "";
-    if (_end || { isNull _leader } || { count _obj == 0 } || { _x in (_cmd getOrDefault ["groupData", createHashMap]) } || { _players isEqualTo [] && { !_always } }) then { _state = "CANCELED"; } else {
+    if (_players isNotEqualTo [] || { _always && { !isNull _leader } }) then { _job set ["seen", time]; };
+    if (_end || { isNull _group } || { count _obj == 0 } || { _x in (_cmd getOrDefault ["groupData", createHashMap]) } || { (time - (_job get "seen")) > AIC_JOB_AWAY }) then { _state = "CANCELED"; } else {
         private _pos = _obj get "pos";
         private _owner = _obj getOrDefault ["owner", sideUnknown];
         private _ours = _owner isEqualTo _side;

@@ -1021,6 +1021,8 @@
 #define AIC_JOB_LOOK_NEAR 800
 #define AIC_JOB_AGAIN 1200
 #define AIC_JOB_ASK 5
+// seconds without a player in the squad after which its job ends (he may be waiting for his respawn)
+#define AIC_JOB_AWAY 120
 // s between two checks of the commander loop while it waits for the next cycle
 #define AIC_REPLAN_POLL 0.5
 // min seconds between two side-chat reports of one commander

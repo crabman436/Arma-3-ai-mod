@@ -60,7 +60,7 @@ private _why = call {
     private _title = format [["Help %1", "Attack %1", "Hold %1", "Look at %1"] select _i, _name];
     [_group, _task, [_what, _title, ""], _to, "ASSIGNED", 1, true, ["defend", "attack", "defend", "scout"] select _i] call BIS_fnc_taskCreate;
     _jobs set [_key, createHashMapFromArray [
-        ["group", _group], ["task", _task], ["kind", _kind], ["id", _obj get "id"], ["there", 0], ["last", time], ["calm", -1],
+        ["group", _group], ["task", _task], ["kind", _kind], ["id", _obj get "id"], ["there", 0], ["last", time], ["seen", time], ["calm", -1],
         ["to", _to], ["phase", if (_kind isEqualTo "ATTACK") then { ([_cmd, _obj get "id"] call AIC_fnc_attackMeet) select 0 } else { "" }]
     ]];
     ["%1: %2 asks what to do: %3 '%4'", [_cmd get "side", groupId _group, _kind, _name]] call AIC_fnc_log;
