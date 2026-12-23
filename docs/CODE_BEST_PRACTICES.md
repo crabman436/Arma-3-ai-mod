@@ -217,6 +217,7 @@ Verified Arma 3 engine behaviors that affect AI Commander code:
 - **`targets` (tested in-game, 2.22):** `_unit targets [false, _range, _sides]` returns the targets `nearTargets` lists for those perceived sides, and the engine does the filtering (`aic_battle.Altis` `t_targets`). `targets [true, ...]` ("enemies only") leaves out targets that were revealed but not seen yet (`targetKnowledge` last seen negative) and, without a sides array, adds targets whose side the unit has not made out yet.
 - **`doSuppressiveFire`:** fires a random burst count that cannot be cancelled mid-burst (so aborting fire near advancing friendlies incurs an engine delay). Passing an array of same-group units runs in one command, and passing `PositionASL` avoids `getPosWorld` mismatch on non-target objects.
 - **`setGroupOwner`:** rapid back-to-back transfers can strip AI loadouts and dismount leaders of stationary vehicles, and locality-local commands (`forceSpeed`, `disableAI`, `limitSpeed`) do not survive transfer. Space/throttle transfers and clear order/path state (`setMarch`, `garrisonPath`) before transferring.
+- **`hashValue` of a group (tested in-game, 2.22):** the engine gives a new group the hash of a deleted one. A map keyed by group hash has to check that the stored group is the one asked for (`AIC_fnc_registerGroups`), or a new group is taken for a known one and never gets orders.
 
 ## 11. Before you commit
 
