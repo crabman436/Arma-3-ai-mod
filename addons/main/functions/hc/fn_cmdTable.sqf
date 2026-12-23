@@ -103,6 +103,7 @@ createHashMapFromArray [
     ["doArtilleryFire", { (_this select 0) doArtilleryFire (_this select 1) }],
     // unit equipment (paradrop backpack restore)
     ["removeBackpack", { removeBackpack (_this select 0); }],
+    ["addPrimaryWeaponItem", { (_this select 0) addPrimaryWeaponItem (_this select 1); }],
     ["addMagazine", { (_this select 0) addMagazine (_this select 1); }],
     ["addBackpack", { (_this select 0) addBackpack (_this select 1); }],
     ["clearAllItemsFromBackpack", { clearAllItemsFromBackpack (_this select 0); }],

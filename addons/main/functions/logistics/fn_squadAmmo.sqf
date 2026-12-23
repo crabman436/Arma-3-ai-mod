@@ -38,8 +38,9 @@ private _full = 0;
         _load = _counts toArray false;
         _u setVariable ["AIC_mags", _load];
     };
+    private _own = [];
     if (_weapon isNotEqualTo "") then {
-        private _own = _fits get _weapon;
+        _own = _fits get _weapon;
         if (isNil "_own") then {
             _own = (compatibleMagazines [_weapon, "this"]) apply {toLowerANSI _x};
             _fits set [_weapon, _own];
@@ -60,11 +61,16 @@ private _full = 0;
     if (_fill) then {
         {
             _x params ["_mag", "_n"];
-            private _missing = _n - ({(_x select 0) isEqualTo _mag} count _held);
+            private _missing = _n - ({(_x select 0) isEqualTo _mag && {(_x select 1) > 0}} count _held);
             for "_i" from 1 to _missing do {
                 if (_u canAdd _mag) then {[_u, "addMagazine", _mag] call AIC_fnc_do};
             };
         } forEach _load;
+        // (an AI man leaves the empty magazine in his rifle until he wants to fire)
+        if (_weapon isNotEqualTo "" && {(_u ammo _weapon) == 0}) then {
+            private _i = _load findIf {(_x select 0) in _own};
+            if (_i >= 0) then {[_u, "addPrimaryWeaponItem", (_load select _i) select 0] call AIC_fnc_do};
+        };
     };
 } forEach (units _group);
 
