@@ -160,10 +160,7 @@ if (_kind isEqualTo "Empty") exitWith {
     // a squad merge empties the group without a loss
     if !((_rec getOrDefault ["merged", false]) isEqualTo true) then {
         ["G"] call _fnc_logLoss;
-        // a ride ending with everybody dead would otherwise leave no trace in the log
-        if ((_rec getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED"]) then {
-            ["%1: group %2 wiped out during a ride (%3)", [_side, [groupId _group, _key] select (isNull _group), _rec get "task"]] call AIC_fnc_log;
-        };
+        [_side, _rec, _group] call AIC_fnc_groupLost;
         if (["replanOnContact"] call _fnc_flag) then {
             [_cmd, format ["group %1 wiped out", [groupId _group, _key] select (isNull _group)], true] call AIC_fnc_requestReplan;
         };

@@ -8,6 +8,8 @@
  *   sentry, AIC_fnc_hcKnown). The first target
  *   a sentry has recognised as a hostile side raises the alarm for the
  *   place the group defends (AIC_fnc_raiseAlarm). One alarm per place per AIC_ALARM_REPEAT seconds.
+ *   A group without a place (gathering or resting in the field) raises it for
+ *   its home only while it stands there.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -32,9 +34,13 @@ params [
 if (!isServer || {isNull _group} || {count _rec == 0}) exitWith {false};
 
 private _id = _rec getOrDefault ["objective", ""];
-if (!(_id isEqualType "") || {_id isEqualTo ""}) then {_id = _rec getOrDefault ["home", ""]};
+private _noPlace = !(_id isEqualType "") || {_id isEqualTo ""};
+if (_noPlace) then {_id = _rec getOrDefault ["home", ""]};
 private _obj = [_cmd, _id] call AIC_fnc_getObjective;
 if (count _obj == 0) exitWith {false};
+// (a broken squad 1.5 km out must not stand its base to: the reach of AIC_fnc_raiseAlarm)
+private _objR = _obj getOrDefault ["radius", 300];
+if (_noPlace && {((leader _group) distance2D (_obj getOrDefault ["pos", [0, 0, 0]])) > ((_objR * 1.5) max (_objR + 300))}) exitWith {false};
 if ((time - (_obj getOrDefault ["alarmTime", -1e6])) < AIC_ALARM_REPEAT) exitWith {false};
 
 private _sentries = (units _group) select {alive _x && {_x getVariable ["AIC_sentry", false]}};

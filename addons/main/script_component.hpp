@@ -212,6 +212,8 @@
 #define AIC_PICKUP_LAND 400
 // a pickup has stalled when the vehicle has not moved for that many s
 #define AIC_PICKUP_STILL 45
+// after a stalled pickup the last quarter of a squad is waited for that many s
+#define AIC_PICKUP_LAST_MEN 60
 // riders (joinRide): a squad joins a helicopter ride still loading within this
 // (m) of it, for a destination within this (m) of the ride's; the ride waits
 // this long (s) for its riders once the first squad is aboard
@@ -710,6 +712,8 @@
 #define AIC_AIR_AVOID_RADIUS 700
 #define AIC_DROP_OFFSET_GROUND 250
 #define AIC_DROP_OFFSET_GROUND_THREAT 400
+// squads are set down and assemble this far (m) from the edge of any other place the enemy holds, if they can
+#define AIC_PLACE_KEEP_OFF 500
 
 // ---------------------------------------------------------------- helicopter insertions
 // fast landing under fire (AIC_fnc_heliInsert): a known threat this close to

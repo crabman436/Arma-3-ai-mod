@@ -32,11 +32,41 @@ AIC_T_squad = {
     _g
 };
 
+// a squad as the game has it, for the battles (AIC_T_squad's men have rifles only, so nobody in
+// them can do anything about a vehicle): leaders, machine gunner, marksman, light AT, ammo bearer,
+// medic; from 9 men on a heavy AT man too
+AIC_T_realSquad = {
+    params ["_side", "_pos", "_n"];
+    private _pre = ["B", "O", "I"] select (([west, east, independent] find _side) max 0);
+    private _g = createGroup [_side, true];
+    private _kinds = ["Soldier_SL", "Soldier", "Soldier_LAT", "medic", "Soldier_AR", "Soldier_TL", "Soldier_A", "soldier_M", "Soldier_AT", "Soldier_GL"];
+    for "_i" from 0 to (_n - 1) do { _g createUnit [format ["%1_%2_F", _pre, _kinds select (_i % count _kinds)], _pos, [], 5, "FORM"]; };
+    _g
+};
+
 AIC_T_veh = {
     params ["_cls", "_pos"];
     private _v = createVehicle [_cls, _pos, [], 0, "NONE"];
     private _g = createVehicleCrew _v;
     [_v, _g]
+};
+
+// who died where and of what, for the long battles: one line per man and vehicle,
+// AIC_TEST|KILL|<s>|<side>|<class>|<grid>|<vehicle he sat in, or "on foot">|<by whom>|<m>
+// ("by itself": a crash, a fall, a burning vehicle, or a mine without an owner)
+AIC_T_killLog = {
+    addMissionEventHandler ["EntityKilled", {
+        params ["_dead", "_killer", "_by"];
+        private _man = _dead isKindOf "CAManBase";
+        if !(_man || {_dead isKindOf "LandVehicle"} || {_dead isKindOf "Air"}) exitWith {};
+        private _src = if (isNull _by) then {_killer} else {_by};
+        private _self = isNull _src || {(vehicle _src) isEqualTo (vehicle _dead)};
+        diag_log text format ["AIC_TEST|KILL|%1|%2|%3|%4|%5|%6|%7", round (time - (_thisArgs select 0)),
+            if (_man) then {side group _dead} else {_dead getVariable ["AIC_side", sideUnknown]}, typeOf _dead, mapGridPosition _dead,
+            if (!_man) then {format ["%1 alive aboard", {alive _x} count crew _dead]} else {["on foot", typeOf objectParent _dead] select (!isNull objectParent _dead)},
+            if (_self) then {"by itself"} else {format ["%1 %2", side group _src, typeOf vehicle _src]},
+            if (_self) then {0} else {round (_src distance _dead)}];
+    }, [time]];
 };
 
 // a direction with dry land all the way out: [centre, distances, first bearing to try,

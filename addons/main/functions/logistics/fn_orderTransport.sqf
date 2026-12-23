@@ -67,6 +67,9 @@
           - Ground vehicle: 200-400 m short (400 m if threatened, else
             250 m, same rule as above; never more than 40 % of the trip),
             road-snapped.
+          - All: on the side they come from, or up to 90 degrees round when
+            that is within AIC_PLACE_KEEP_OFF m of another place the enemy
+            holds (AIC_fnc_enemyPlaces).
           - Transport plane (paradrop): no landing. The drop zone (record
             "dropPos") is open ground AIC_PARA_DZ_OFFSET m short of destPos
             when threatened (as above), else AIC_PARA_DZ_OFFSET_SAFE m;
@@ -424,6 +427,19 @@ private _trip = _pickupPos distance2D _dest;
 // how a helicopter puts the squad down: LAND, HOT (fast, under fire), ROPE
 private _insert = "LAND";
 private _dirBack = _dest getDir _pickupPos;
+// not in front of another place the enemy holds
+private _places = [_cmd, AIC_PLACE_KEEP_OFF, _objective] call AIC_fnc_enemyPlaces;
+if (_places isNotEqualTo []) then {
+    private _off = (call {
+        if (_isPlane) exitWith { [AIC_PARA_DZ_OFFSET_SAFE, AIC_PARA_DZ_OFFSET] select _threatened };
+        if (_isHeli) exitWith { [0, AIC_LZ_OFFSET_HELI] select _threatened };
+        [AIC_DROP_OFFSET_GROUND, AIC_DROP_OFFSET_GROUND_THREAT] select _threatened
+    }) min (_trip * 0.4);
+    {
+        private _p = _dest getPos [_off, _dirBack + _x];
+        if (!surfaceIsWater _p && { (_places findIf { (_p distance2D (_x select 0)) < (_x select 1) }) < 0 }) exitWith { _dirBack = _dirBack + _x; };
+    } forEach [0, 30, -30, 60, -60, 90, -90];
+};
 private _dropPos = +_dest;
 private _lz = objNull;
 private _runIn = [];

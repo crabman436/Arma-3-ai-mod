@@ -49,6 +49,7 @@ class CfgFunctions
             class availableGroups {};
             class attachGroupEHs {};
             class groupEngaged {};
+            class groupLost {};
             class vehicleType {};
             class vehicleWeapons {};
             class vehicleArmament {};
@@ -71,6 +72,7 @@ class CfgFunctions
             class addObjective {};
             class getObjective {};
             class nearestThreat {};
+            class enemyPlaces {};
             class updateObjectives {};
         };
 

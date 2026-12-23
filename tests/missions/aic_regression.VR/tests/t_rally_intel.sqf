@@ -180,3 +180,16 @@ _v = _k getOrDefault ["vel", [0, 0, 0]];
 private _want = -60 / (_dt max 1);
 [_id, abs ((_v select 0) - _want) < (0.35 * abs _want) && { abs (_v select 1) < (0.35 * abs _want) },
     format ["a man who moves gives the contact his velocity (%1 m/s east, about %2 wanted)", (_v select 0) toFixed 1, _want toFixed 1]] call AIC_T_check;
+
+// --- a squad gathering in the field far from its home raises no alarm there (AIC_fnc_sentryWatch)
+private _ok4 = [_b, time] call _fnc_sees;
+_obs setVariable ["AIC_sentry", true];
+private _oRec = createHashMapFromArray [["objective", ""], ["home", "BASE_HQ"]];
+_base set ["alarmTime", -1e6];
+private _far = [_c, group _obs, _oRec] call AIC_fnc_sentryWatch;
+private _quiet = (_base getOrDefault ["alarmTime", -1e6]) < 0;
+private _basePos = _base get "pos";
+_base set ["pos", getPosATL _obs];
+private _here = [_c, group _obs, _oRec] call AIC_fnc_sentryWatch;
+_base set ["pos", _basePos];
+[_id, _ok4 && { !_far } && { _quiet } && { _here }, format ["what a squad sees %1 m from its home is no alarm there, at home it is (%2, %3)", round (_obs distance2D _basePos), _far, _here]] call AIC_T_check;

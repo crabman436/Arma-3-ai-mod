@@ -33,7 +33,9 @@
               orderGetIn true. If the vehicle is farther away, the cargo
               leader and the transport leader are sent towards each other
               (doMove, every 60 s). Not everybody aboard 180 s after the
-              fallback -> with at least half aboard the stragglers become a
+              fallback (AIC_PICKUP_LAST_MEN s when no more than a quarter
+              are missing: a full truck does not stand in the open for one
+              man) -> with at least half aboard the stragglers become a
               new group and the ride goes on, otherwise it is aborted. The
               stragglers' group gets its record at once
               (AIC_fnc_newGroupRecord, event handlers, "groups"), with the
@@ -1019,7 +1021,10 @@ private _fnc_boardFallback = {
                 };
             } else {
                 private _fbAge = time - (_rec getOrDefault ["getInFallbackTime", time]);
-                if (_fbAge > 180) exitWith {
+                if (_fbAge > ([180, AIC_PICKUP_LAST_MEN] select ((_aboard * 4) >= (count _units * 3)))) exitWith {
+                    // (the split below takes men who are local: a squad on a headless client
+                    // comes home first, the ride is not called off for one man)
+                    if (!local _grp && { (_aboard * 2) >= count _units } && { _fbAge < 300 } && { !([_rec, 300] call AIC_fnc_callHome) }) exitWith {};
                     private _left = _units select { objectParent _x isNotEqualTo _veh };
                     if (local _grp && { (_aboard * 2) >= count _units } && { (_left findIf { !local _x }) < 0 }) then {
                         // most are aboard (and stragglers are local so joinSilent

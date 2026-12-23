@@ -1,7 +1,8 @@
 // landing zones of two helicopter rides stay apart (AIC_fnc_orderTransport):
 // two squads 40 m apart ordered to the same town get two helicopters (the
 // second does not fit on the first), and the second ride's pickup and drop
-// LZs lie at least 80 m from the first ride's
+// LZs lie at least 80 m from the first ride's. A squad on its way to one enemy
+// place is not set down, nor assembles, in front of another (AIC_fnc_enemyPlaces)
 private _id = "LZ";
 private _c = [west, [["useParadrop", false], ["useAirlift", false], ["heliTransportDistance", 1000], ["transportMinDistance", 1000]]] call AIC_T_cmd;
 private _gd = _c get "groupData";
@@ -36,3 +37,20 @@ private _d2 = _r2 getOrDefault ["dropPos", [0, 0, 0]];
 [_id, (_p2 distance2D (leader _sq2)) < 300 && { (_d2 distance2D _town) < 900 }, format ["the second ride's LZs are still near its squad (%1 m) and its town (%2 m)", round (_p2 distance2D (leader _sq2)), round (_d2 distance2D _town)]] call AIC_T_check;
 // (nobody flies here: the rides are ended)
 { [_c, _x, "IDLE", [], "", true] call AIC_fnc_issueOrder; } forEach [_sq1, _sq2, _t1, _t2];
+
+// another place he holds lies on the straight way, 700 m short of the target
+private _between = [0, 1700] call AIC_T_at;
+private _other = [_c, _between, "LzBetween", 150, 1, "MARKER"] call AIC_fnc_addObjective;
+{ _x set ["owner", east]; } forEach [_obj, _other];
+private _truck = ["B_Truck_01_transport_F", _base getPos [120, 180]] call AIC_T_veh;
+private _sq3 = [west, _base getPos [160, 180], 6] call AIC_T_squad;
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+private _ok = [_c, _truck select 1, _sq3, _town, "ATTACK", _town, _obj get "id"] call AIC_fnc_orderTransport;
+private _d3 = (_gd get hashValue _sq3) getOrDefault ["dropPos", _between];
+[_id, _ok && { (_d3 distance2D _between) >= 150 + 500 } && { (_d3 distance2D _town) < 500 }, format ["a truck sets its squad down %1 m from the other enemy place (650 or more) and %2 m from its target", round (_d3 distance2D _between), round (_d3 distance2D _town)]] call AIC_T_check;
+[_c, _sq3, "IDLE", [], "", true] call AIC_fnc_issueOrder;
+private _stage = ([_c, _sq3, _town, _obj get "id"] call AIC_fnc_assaultFor) getOrDefault ["stage", []];
+[_id, _stage isNotEqualTo [] && { (_stage distance2D _between) >= 150 + 250 }, format ["the assembly area is %1 m from the other enemy place (400 or more; %2)", if (_stage isEqualTo []) then { "-" } else { round (_stage distance2D _between) }, _stage apply { round _x }]] call AIC_T_check;
+{ [_c, _x, "IDLE", [], "", true] call AIC_fnc_issueOrder; } forEach [_sq3, _truck select 1];

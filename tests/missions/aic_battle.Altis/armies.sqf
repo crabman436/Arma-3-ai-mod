@@ -42,7 +42,7 @@ private _fnc_army = {
                     (units _g) joinSilent _g2;
                 };
             } else {
-                [_side, _at, _what] call AIC_T_squad;
+                [_side, _at, _what] call AIC_T_realSquad;
             };
         };
     } forEach _mix;

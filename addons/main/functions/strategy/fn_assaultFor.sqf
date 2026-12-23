@@ -30,7 +30,8 @@
  *   start) and "stagingReason" (why STAGE still waits).
  *   The assembly area is objective radius / 2 + 600 m out, on the first
  *   group's side (the HQ's side if that group is already close), or up to 90
- *   degrees around if that spot is wet or has an enemy known within 300 m,
+ *   degrees around if that spot is wet, has an enemy known within 300 m or
+ *   lies in front of another place the enemy holds (AIC_fnc_enemyPlaces),
  *   moved to the best cover within 200 m of it (AIC_fnc_bestPlace).
  *   An assault that finds no such spot starts in state "GO" (with "goTime"
  *   set to its creation time). A group whose
@@ -113,6 +114,7 @@ private _dir = if (_dist > (_stageDist + 200) || { !(_hq isEqualType []) } || { 
 };
 private _posEye = (AGLToASL _pos) vectorAdd [0, 0, 2];
 private _expr = "forest + trees + 0.5*hills - 2*houses - 10*sea";
+private _places = [_cmd, AIC_PLACE_KEEP_OFF, _objective] call AIC_fnc_enemyPlaces;
 {
     private _clearR = _x;
     private _bestScore = -1e9;
@@ -144,6 +146,12 @@ private _expr = "forest + trees + 0.5*hills - 2*houses - 10*sea";
             + ([0, 40] select _wideClear)
             + ([0, 30] select _deadGround)
             + ([0, 20] select _hadCover);
+        // (the nearer to another place he holds, the worse: inside it is the last choice)
+        {
+            _x params ["_at", "_r"];
+            private _in = _r - (_cand distance2D _at);
+            if (_in > 0) then { _score = _score - 150 * ((_in / AIC_PLACE_KEEP_OFF) min 1); };
+        } forEach _places;
         if (_score > _bestScore) then {
             _bestScore = _score;
             _stage = _cand;
