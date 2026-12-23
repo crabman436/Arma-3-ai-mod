@@ -28,14 +28,16 @@ original evidence; current status lives in the tracker.
   mechanised, armour, helicopters, planes, artillery, statics, naval) is
   registered and classified automatically. New groups such as reinforcements or
   respawns are picked up each cycle, and dead groups are dropped.
-- **Intel picture**: enemy groups known to any friendly leader
-  (`knowsAbout > 1.5`) become contacts with their perceived position. Contacts
-  are forgotten after 5 minutes and grouped into threat clusters within 500 m.
+- **Intel picture**: enemy groups that the leader of one of its groups has
+  recognised within 1500 m become contacts, at the place he thinks they are.
+  Contacts are forgotten after 5 minutes and grouped into threat clusters within
+  500 m.
 - **Posture**: OFFENSIVE, BALANCED or DEFENSIVE, based on own versus enemy
   combat power and the aggression setting.
 - **Objectives**: from Eden modules, from `aic_obj*` map markers and, if you
-  allow it, from towns, villages and airports near HQ. Ownership is worked out
-  from the units in the area, and each objective is scored every cycle.
+  allow it, from towns, villages and airports near HQ. A side holds a place while
+  it has more than twice as many men there as all others together; taking one
+  needs at least three men. Each objective is scored every cycle.
 - **Force allocation**: attacks are staffed until the attacking force has twice
   the local enemy strength, threatened objectives are defended, and
   damaged groups fall back to the nearest place their side holds behind them
@@ -71,8 +73,8 @@ original evidence; current status lives in the tracker.
   "we seize the initiative and maintain momentum, garrisons hold". Only players on the commander's
   side receive them, at most one situation report per 20 s, three items per
   message; the rest follow in the next ones ("(N more to follow)").
-- **Debug map**: optional markers show HQ, objectives (coloured by owner, with
-  their score), threat clusters, each group's task and a line to its target.
+- **Debug map**: optional markers, seen by every player, show HQ, objectives
+  (coloured by owner, with their score), threat clusters, each group's task and a line to its target.
 
 ## Using it in Eden (modules)
 
@@ -89,10 +91,15 @@ Both modules are under **Systems (F5) > Modules > AI Commander**.
 3. Optionally sync a trigger to the commander module to activate it later.
    Deactivating the trigger removes the commander.
 4. For a two-sided battle, place a second AI Commander module set to the other
-   side.
+   side. A side has one commander: the settings of a second module for the same
+   side are ignored.
+
+The tooltip of each checkbox says what the general does without it.
 
 Map markers whose name starts with `aic_obj` (for example `aic_obj_airfield`)
-also become objectives for every commander.
+also become objectives for every commander. `_p` and a number in the name set the
+priority (`aic_obj_bridge_p3`, otherwise 1.5), and an area marker sets the radius
+(its larger half-size).
 
 To keep a group out of the general's hands, put this in the leader's init:
 
@@ -210,19 +217,19 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `replanMinInterval` | 10 | Least seconds between the end of one cycle and an early cycle (minimum 5) |
 | `aggression` | 0.5 | 0..1, biases the stance toward attacking |
 | `retreatThreshold` | 0.3 | Group strength below which the group falls back to its rally point (the nearest place its side holds behind it, else the HQ) |
-| `reserveRatio` | 0.2 | Share of combat power kept back as a reserve to defend HQ |
-| `useArtillery` | true | Allow artillery fire missions |
-| `useAir` | true | Allow CAS tasking of helicopters and planes |
-| `autoObjectives` | true | Add towns, villages and airports from the map as objectives |
+| `reserveRatio` | 0.2 | Only with `manageGarrisons` off: share of combat power kept back as a reserve to defend HQ (with garrisons on, the garrison of the HQ does this) |
+| `useArtillery` | true | Allow artillery fire missions, smoke and illumination (off: the guns get no fire orders) |
+| `useAir` | true | Use helicopters and planes: CAS, rides, paradrops and airlifts (off: they get none of these jobs) |
+| `autoObjectives` | true | Add towns, villages and airports from the map as objectives (off: only modules, markers and bases count) |
 | `objectiveRadius` | 300 | Default capture radius (m) |
 | `maxAutoObjectives` | 12 | Maximum number of automatic objectives (the ones nearest HQ) |
 | `excludePlayerGroups` | true | Never command groups that contain players |
 | `garrisonHoldPath` | true | Garrison men who reached their spot hold it without pathfinding until the group is engaged or ordered (see "Garrison pathfinding") |
 | `garrisonVehiclePosts` | true | Every vehicle of a garrison stands at a post of its own at the approaches of the place, mechanised squads dismount beside their APC (see "Bases and garrisons"); off: a vehicle group holds one road spot on the threatened side |
 | `defenceInDepth` | true | Squads in a large town fall back block by block under heavy pressure and the reserve counter-attacks lost blocks (see "Bases and garrisons"); off: a squad holds its block until its strength is down to `retreatThreshold` |
-| `cacheDistance` | 2500 | Parked squads this far (m) from every player and enemy are stored as data, their men come back at 0.75 x this distance; 0 = off (see "Unit caching") |
+| `cacheDistance` | 2500 | Needs `manageDynSim`. Parked squads this far (m) from every player and enemy are stored as data, their men come back at 0.75 x this distance; 0 = off (see "Unit caching") |
 | `useHeadlessClients` | true | Hand ground groups to connected headless clients, so their AI runs on other CPU cores (see "Headless clients") |
-| `debugMarkers` | false | Draw the commander's view on the map |
+| `debugMarkers` | false | Draw the commander's view on the map, for all players of all sides |
 | `reportToPlayers` | true | Send HQ side-chat reports to players on the side |
 | `artyCooldown` | 120 | Seconds between fire missions |
 | `airCooldown` | 180 | Seconds between new CAS sorties (an aircraft already up goes straight on) |
@@ -235,13 +242,14 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `useQRF` | true | Each held base keeps its best motorised / mechanised group ready as a quick-reaction force for attacks within 5 km (needs `manageGarrisons`; see "Phased assaults, reserves and quick-reaction forces") |
 | `qrfMinVehicleGroups` | 2 | A base keeps its quick-reaction force only while at least this many motorised / mechanised groups are at home there; a lone APC or armed car joins the attacks instead |
 | `recoverBroken` | true | A broken group falls back to a rally spot about a kilometre from the threat, gathers for two minutes, and is picked up and taken home to the nearest base (see "Morale, rally points and reaction times") |
-| `replaceLosses` | true | A group back at a base after a recovery gets its dead replaced by new men of its original classes |
+| `replaceLosses` | true | A group back at a base after a recovery gets its dead replaced by new men of its original classes, as long as the base has men in store (`limitedSupplies`) |
 | `replaceLossesPerHour` | 24 | Most men a base replaces in an hour |
 | `suppressiveFire` | true | The groups on overwatch fire on the defenders while an assault goes in, instead of waiting for a target to show (see "Fire support with the assault") |
-| `useSmoke` | true | The guns lay a smoke screen on the near edge of the objective as an assault goes in (needs `useArtillery` and a battery with smoke rounds) |
+| `useSmoke` | true | The guns lay a smoke screen on the near edge of the objective as an assault goes in, and in front of a squad that breaks (needs `useArtillery` and a battery with smoke rounds) |
 | `useIllumination` | true | At night the guns fire illumination for infantry without night vision: over the objective of an assault going in, and over the enemy at a place of ours under attack (needs `useArtillery` and flare rounds) |
 
-The Eden module sets Side, Aggression, LoopInterval, ReplanOnContact, UseArtillery, UseAir,
+The Eden module has checkboxes and fields for Side, Aggression, LoopInterval,
+ReplanOnContact, UseArtillery, UseAir,
 AutoObjectives, DebugMarkers, ReportToPlayers, ManageDynSim, ManageGarrisons,
 UseTransport, UseParadrop, UseHeadlessClients, FortifyObjectives, ManageCleanup,
 SplitPassengers, DynamicSquads, StagedAssaults, SpreadGroups, UseVehicleParks,
@@ -280,7 +288,9 @@ Each cycle the general parks a group when all of these hold:
   a second per metre), so nobody freezes in the street,
 - its leader is not in COMBAT, and no enemy is near: no known contact and no
   enemy unit within `dynSimWakeRange` (surrendered or captured units don't
-  count).
+  count),
+- it is not the last patrol of its place that is awake: one always stays awake
+  as the eyes of the garrison.
 
 It wakes a group when:
 
@@ -351,10 +361,11 @@ There are three kinds of bases:
 Each cycle the garrison system:
 
 1. Gives every homeless group the nearest owned objective or base within
-   1000 m as its home, otherwise `BASE_HQ`. This also runs right before the
-   attack planner, so even on the first cycle town garrisons are known and
-   not stripped for attacks. An idle group that is not at its home is sent
-   there.
+   1000 m as its home, otherwise `BASE_HQ`. Only at the start of the mission, a
+   combat group farther away than that keeps the post you placed it at instead
+   (see "Attacks"). This also runs right before the attack planner, so even on
+   the first cycle town garrisons are known and not stripped for attacks. An
+   idle group that is not at its home is sent there.
 2. Looks for owned objectives below their desired power, for example a town
    whose troops were sent to an attack, or one that enemies are approaching.
 3. Picks donor groups to refill them. It takes groups from bases first, then
@@ -383,7 +394,8 @@ from 350 m away every man goes straight to his own position:
   overlap, such as a town and the HQ inside it, share the blocks, so their
   squads do not stack up. A squad takes its positions within 80 m of the middle
   of its block.
-- A **large place with few houses** (an airfield: more than 200 m across) is
+- A **large place with few houses** (an airfield: more than 200 m from its
+  middle to the edge) is
   held in layers. The commander reads the place once: how far out the houses
   stand, which roads come in, where the open ground on the ring is. Each squad
   then gets a **post** of its own on its sector: most squads in the **belt** a
@@ -900,26 +912,26 @@ attack. The rest of the army stays parked and costs nothing.
 | `manageDynSim` | true | Park idle groups with dynamic simulation and wake them when needed |
 | `dynSimWakeRange` | 1000 | A parked group wakes if an enemy is within this many metres of its leader |
 | `dynSimDistance` | 0 | If greater than 0, sets `"Group" setDynamicSimulationDistance` at commander start (the engine default otherwise) |
-| `manageGarrisons` | true | Distribute groups between owned objectives and bases |
+| `manageGarrisons` | true | Distribute groups between owned objectives and bases (off: a reserve defends HQ, see `reserveRatio`, the others attack or patrol) |
 | `garrisonPerPriority` | 8 | Desired garrison power per point of objective priority (a base's guard is twice this) |
 | `garrisonMovesPerCycle` | 2 | Maximum garrison transfers ordered per cycle |
 | `garrisonManStatics` | true | Infantry garrisons man empty static weapons in their area |
-| `dynamicSquads` | true | Squads split into teams to fit vehicles and to flank attacks, then merge again |
-| `stagedAssaults` | true | Ground attacks on objectives gather in an assembly area first and come in on a broad front |
+| `dynamicSquads` | true | Squads split into teams to fit vehicles and to flank attacks, then merge again (off: squads stay whole) |
+| `stagedAssaults` | true | Ground attacks on objectives gather in an assembly area first and come in on a broad front (off: each group attacks as it arrives; `suppressiveFire` and `nightAssaults` then do nothing) |
 | `transportWaves` | true | A squad with more than 3 km to its attack waits for a vehicle to come back when that is faster than walking |
 | `frontPostures` | true | Each part of the front decides for itself: attack where it is strong although the army as a whole defends, hold where the enemy is stronger, pull back from a place that cannot be held (never from a base) |
 | `operations` | true | The commander fights one operation at a time: a main attack, supporting attacks near it and a reserve, called off when losses get too high (off: the best targets are picked afresh every cycle) |
 | `blockAssaults` | true | Assaults take a large town block by block instead of sweeping it from the edge to the middle (see "Phased assaults, reserves and quick-reaction forces") |
-| `useVehicleParks` | true | Vehicles that are not on guard are parked: at bases, and trucks in towns and villages too |
+| `useVehicleParks` | true | Vehicles that are not on guard are parked: at bases, and trucks in towns and villages too (off: armed vehicles at a base stand at its approaches like those of a town) |
 | `freeStuckVehicles` | true | A vehicle stuck on something small (a runway light, a bollard) backs off; if that does not help and no player is within 200 m, it is set on clear ground beside it, at last on the nearest road |
 | `spreadParking` | true | Parked vehicles are spread over the place on small sites (by buildings, along streets, in short rows) instead of standing in one motor pool |
 | `spreadGroups` | true | Infantry groups that bunch up are spread out |
 | `limitedSupplies` | true | Every base has a store of fuel, ammunition, spare parts and replacements. Supplies from outside reach only the main base; trucks take them on to the others, not along a road with enemies near it (off: bases never run out) |
-| `useSupplyTrucks` | true | Repair, fuel and ammo trucks are sent to vehicles that need them |
+| `useSupplyTrucks` | true | Repair, fuel and ammo trucks are sent to vehicles that need them (off: they only serve vehicles that come to them, see `supplyPoints`) |
 | `vehicleRecovery` | true | Disabled vehicles are towed to a base once it is safe, repaired there and used again |
-| `supplyPoints` | true | Supply trucks have fixed spots at their base; ground vehicles that run low drive to them, and to fuel stations and service points, instead of waiting for a truck |
+| `supplyPoints` | true | Supply trucks have fixed spots at their base; ground vehicles that run low drive to them, and to fuel stations and service points, instead of waiting for a truck (the spots need `useVehicleParks` and `spreadParking`) |
 | `planesWait` | true | A plane on the ground without a job stays parked until it gets one (off: its AI pilot starts up and taxies off by himself, and may wreck it) |
-| `useTransport` | true | Infantry ordered far away get a vehicle ride |
+| `useTransport` | true | Infantry ordered far away get a vehicle ride (off: they walk; no paradrops or airlifts either) |
 | `splitPassengers` | true | Passengers placed in the same group as a helicopter or truck crew get a squad of their own (group variable `AIC_noSplit` opts a group out) |
 | `transportMinDistance` | 1200 | Infantry orders farther than this (m) look for a transport |
 | `heliTransportDistance` | 3000 | Beyond this distance (m), helicopters are preferred (if `useAir`) |
@@ -1022,7 +1034,7 @@ an extra Arma process without graphics; groups local to it are simulated
 there, on its own core. With headless clients connected, AIC hands its ground
 groups to them and keeps the planning on the server:
 
-- `AIC_fnc_hcBalance` (each cycle, right after the groups are registered)
+- `AIC_fnc_hcBalance` (each cycle, before the intel is gathered)
   moves INF, MOTOR, MECH and ARMOR groups that are local to the server to the
   headless client running the fewest units, at most 16 groups per side and
   cycle. Air, artillery, statics, boats, transport crews, supply trucks and
@@ -1064,11 +1076,13 @@ everything runs on the server as before.
 
 ### Morale, rally points and reaction times
 
-**Morale** (`useMorale`). Every group has a morale between 0 and 1. It
-follows the group's strength, minus 0.15 for a while after its leader fell
-and 0.1 for every tenth of the group killed in the last 10 minutes, plus a
-little for skilled troops. Bad news hits at once; morale comes back slowly,
-fastest when the group rests in a place its side holds. A **shaky** group
+**Morale** (`useMorale`; without it groups only fall back when they are down to
+`retreatThreshold`). Every group has a morale between 0 and 1. It
+follows the group's strength, minus 0.15 for a while after its leader fell,
+0.1 for every tenth of the group killed in the last 10 minutes and 0.1 while it
+is under fire, plus a little for skilled troops and for friends near by. Bad
+news hits at once; morale comes back slowly, fastest when the group rests in a
+place its side holds. A **shaky** group
 (below 0.6) still defends but is not sent on new attacks or patrols, and
 its men may flee. A **broken** group (below 0.35) runs: it falls back to its
 rally point (really running only on the first 300 m, so it still gets
@@ -1090,7 +1104,8 @@ nearest base, any distance, and the squad rides home to that base; with no
 vehicle free it asks again every two minutes and walks after half an hour.
 Back at the base its dead are **replaced** (`replaceLosses`): new men of the
 classes it was registered with join it, up to its original size, at most
-`replaceLossesPerHour` men per base an hour and never while an enemy is
+`replaceLossesPerHour` men per base an hour, no more than the base has in store
+(`limitedSupplies`) and never while an enemy is
 within 1.5 km of the base. From there the garrison system has it again.
 A group given another job on the way is left to it.
 
@@ -1203,10 +1218,11 @@ assembly area and more on the way, the assault waits up to 20 minutes for the
 next wave instead of 8. Squads that arrive after it has begun follow it in.
 
 **Quick-reaction forces** (`useQRF`, with `manageGarrisons`). Every base the
-general holds keeps its strongest motorised or mechanised group that is at the
-base, at 70 % strength or more and not shaken as its quick-reaction force
-(QRF). The QRF does not patrol, is never moved to another garrison, never
-gives rides and never joins an attack or a recon. It comes on top of the
+general holds with at least two (`qrfMinVehicleGroups`) motorised or mechanised
+groups that are at the base, at 70 % strength or more and not shaken keeps the
+strongest of them as its quick-reaction force (QRF). The QRF does not patrol, is
+never moved to another garrison, never gives rides and never joins an attack or
+a recon. It comes on top of the
 base's guard: the base keeps its full guard whether the QRF is home or out. When a place of ours within
 5 km of its base is threatened, it is the first group sent to reinforce it,
 and it leaves after 20 s instead of the usual order delay. It stays while the
@@ -1246,7 +1262,9 @@ assault's axis at 85 % of the radius, between the defenders and the infantry
 coming in. The first battery with smoke rounds and the range lays two rounds
 a gun on each point, at most one screen every 150 s. Smoke does not use up
 the guns' turn at the enemy (`artyCooldown`); a request nobody can serve
-within three minutes lapses. HQ reports "Smoke screen: ..." to the players.
+within three minutes lapses. A squad that breaks with an enemy known within
+1.5 km (but not closer than 110 m) gets a screen between it and him too. HQ
+reports "Smoke screen: ..." to the players.
 
 **Illumination** (`useIllumination`, with `useArtillery`). When it is dark,
 the guns light a fight for men who cannot see in it: over the objective of
