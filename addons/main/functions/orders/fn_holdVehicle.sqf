@@ -12,7 +12,8 @@
  *   orders still move it) and marked held ("AIC_vehHeld"). The one place a vehicle is held, used by
  *   AIC_fnc_vehiclePostWatch (at the post) and AIC_fnc_monitorVehiclePosts
  *   (a vehicle that stopped short or ran out of time). AIC_fnc_releaseVehicle
- *   undoes it.
+ *   undoes it. Not while the group is on its way to a headless client
+ *   (AIC_fnc_hcSettle): it would be noted as held and drive off there.
  *
  * Parameters:
  *   0: OBJECT - vehicle
@@ -27,7 +28,7 @@
 
 params [["_veh", objNull, [objNull]], ["_group", grpNull, [grpNull]]];
 
-if (isNull _veh || {isNull _group}) exitWith {false};
+if (isNull _veh || {isNull _group} || {_group getVariable ["AIC_resettle", false]}) exitWith {false};
 [(crew _veh) select {alive _x && {(group _x) isEqualTo _group} && {!isPlayer _x}}, "doStop"] call AIC_fnc_do;
 private _drv = driver _veh;
 private _held = !isNull _drv && {alive _drv} && {(group _drv) isEqualTo _group} && {!isPlayer _drv};
