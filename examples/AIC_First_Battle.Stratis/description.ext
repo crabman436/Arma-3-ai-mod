@@ -1,0 +1,19 @@
+// AI Commander: first battle. An example for mission makers: everything that matters is in the
+// editor (two AI Commander modules, one objective module, two markers), nothing is a script.
+onLoadName = "AI Commander: first battle";
+onLoadMission = "Two AI generals fight for Agia Marina";
+
+class Header
+{
+    gameType = "Coop";
+    minPlayers = 1;
+    maxPlayers = 1;
+};
+
+// (multiplayer) nobody stands in for a player who is not there: such a soldier
+// would be one more group for the BLUFOR general
+disabledAI = 1;
+
+// (multiplayer) back at the marker respawn_west after ten seconds
+respawn = "BASE";
+respawnDelay = 10;

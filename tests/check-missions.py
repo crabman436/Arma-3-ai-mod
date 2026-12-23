@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""HEMTT check of the test missions.
+"""HEMTT check of the test missions and the example missions (examples/).
 
 `hemtt check` in the repository reads addons/ only, and tests/lint-sqf.py does
 not parse SQF: a test with a missing semicolon or a broken mission.sqm passes
 both and shows up on the server only. This puts the mod and, as one more addon,
 the missions into .hemttout/test-check and runs `hemtt check` there. HEMTT then
 parses every .sqf, mission.sqm and description.ext of the missions; it names
-them addons/tests/missions/<mission>/... .
+them addons/tests/missions/<mission>/... and addons/tests/examples/<mission>/... .
 
 It also fails on what HEMTT finds about variables (.hemtt/lints.toml) in the
 mod and the missions: read but never set, a wrong type for a command; in the
@@ -92,6 +92,7 @@ def main() -> int:
     shutil.copytree(REPO / "addons", STAGE / "addons")
     tests = STAGE / "addons" / "tests"
     shutil.copytree(REPO / "tests" / "missions", tests / "missions")
+    shutil.copytree(REPO / "examples", tests / "examples")
     (tests / "$PBOPREFIX$").write_text("z\\aic\\addons\\tests\n", encoding="utf-8")
     (tests / "config.cpp").write_text(CONFIG, encoding="utf-8")
 
@@ -101,12 +102,12 @@ def main() -> int:
     output = run.stdout.decode("utf-8", errors="replace")
     if run.returncode != 0:
         print(output)
-        print("test missions: errors, see above")
+        print("test and example missions: errors, see above")
         return run.returncode
     faults = variable_faults(output)
     for fault in faults:
         print(fault)
-    print("test missions: " + (f"{len(faults)} fault(s) with variables, the first: {faults[0]}" if faults else "OK"))
+    print("test and example missions: " + (f"{len(faults)} fault(s) with variables, the first: {faults[0]}" if faults else "OK"))
     return 1 if faults else 0
 
 
