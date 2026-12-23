@@ -35,7 +35,11 @@ private _other = (keys _defaults) select { !(_x in _ok) || { (_ok get _x) isNotE
 AIC_ns set ["notes", []];
 
 // --- a commander takes what is right; a second one for his side
-private _c = [west, [["aggression", 0.9], ["jevEnabled", "no"], ["autoObjectives", false], ["loopInterval", 600]]] call AIC_fnc_createCommander;
+private _wake = dynamicSimulationDistance "Group";
+private _c = [west, [["aggression", 0.9], ["jevEnabled", "no"], ["autoObjectives", false], ["loopInterval", 600], ["dynSimDistance", _wake + 130]]] call AIC_fnc_createCommander;
+private _woken = dynamicSimulationDistance "Group";
+"Group" setDynamicSimulationDistance _wake; // (it counts for the whole mission: as it was for the tests after this one)
+[_id, abs (_woken - _wake - 130) < 1, format ["dynSimDistance: parked groups wake up at %1 m, %2 before", _woken, _wake]] call AIC_T_check;
 terminate (_c getOrDefault ["loopHandle", scriptNull]);
 [_id, ([_c, "aggression"] call AIC_fnc_getSetting) == 0.9 && { ([_c, "jevEnabled"] call AIC_fnc_getSetting) isEqualTo true } && { [["WEST", "jevEnabled"]] call _fnc_told }, "createCommander: 0.9 counts, ""no"" does not"] call AIC_T_check;
 _c set ["testMark", 7];
