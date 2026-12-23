@@ -167,7 +167,12 @@ _c set ["operation", createHashMap];
 
 // --- fought over ------------------------------------------------------------------------------------------
 { _x setPosATL (([300, -2800] call AIC_T_at) vectorAdd [random 10, random 10, 0]) } forEach units _far;
-{ _x setPosATL (([1350, -2800] call AIC_T_at) vectorAdd [random 10, random 10, 0]) } forEach units _near;
+// (the near squad: 300 m short of the edge, or its first men 50 m inside it)
+private _first = 0;
+private _fnc_near = {
+    { _x setPosATL ((([[1350, -2800], [1700, -2800]] select (_forEachIndex < _first)) call AIC_T_at) vectorAdd [random 10, random 10, 0]) } forEach units _near;
+};
+call _fnc_near;
 private _fid = _fought get "id";
 _fought set ["prevOwner", west];
 _fought set ["owner", sideUnknown];
@@ -183,14 +188,16 @@ private _free = [_c] call AIC_fnc_availableGroups;
 private _fnc_again = {
     [_c, _far, "REINFORCE", _fought get "pos", _fid, true] call AIC_fnc_issueOrder;
     _fought set ["holders", [[time - 100, 12]]];
+    call _fnc_near;
     [_c] call AIC_fnc_helpCycle
 };
+private _fnc_where = { (units _near) apply { round (_x distance2D (_fought get "pos")) } };
 { ((_c get "assaults") get _fid) set _x } forEach [["callOff", true], ["callOffWhy", "strong"]];
 [_c] call AIC_fnc_assaultCycle;
 private _off1 = !(_fid in (_c get "assaults")) && { (_far call _fnc_job) isNotEqualTo ["ATTACK", _fid] };
 _n = call _fnc_again;
 [_id, _off1 && { (_fought getOrDefault ["failedUntil", -1]) <= time } && { _n == 1 } && { (_far call _fnc_job) isEqualTo ["ATTACK", _fid] },
-    format ["called off while it is still ours (%1): help may gather again at once (%2)", _off1, _far call _fnc_job]] call AIC_T_check;
+    format ["called off while it is still ours (%1): help may gather again at once (%2, the men of the near squad %3 m from it)", _off1, _far call _fnc_job, call _fnc_where]] call AIC_T_check;
 _fought set ["givenUntil", time + 600];
 [_c] call AIC_fnc_helpCycle;
 private _alone = !("helpFor" in (_far call _fnc_rec));
@@ -199,7 +206,11 @@ _off1 = !(_fid in (_c get "assaults"));
 _n = call _fnc_again;
 [_id, _alone && { _off1 } && { _n == 0 } && { !(_fid in (_c get "assaults")) }, format ["given up on purpose: nobody gathers for it (%1, %2, %3)", _alone, _off1, _n]] call AIC_T_check;
 _fought deleteAt "givenUntil";
-call _fnc_again;
+// (4 men in there, 8 nearly there and 8 who come too late are enough, however many of the 8 are over the edge)
+_first = 1;
+_n = call _fnc_again;
+[_id, _n == 1 && { (_far call _fnc_job) isEqualTo ["ATTACK", _fid] } && { (_near call _fnc_job) isEqualTo ["REINFORCE", _fid] },
+    format ["the first man of the near squad is in there: the others still count, the late squad gathers (%1, the men of the near squad %2 m from it)", _far call _fnc_job, call _fnc_where]] call AIC_T_check;
 _fought set ["owner", west];
 [_c] call AIC_fnc_helpCycle;
 [_c] call AIC_fnc_assaultCycle;

@@ -359,12 +359,16 @@ private _fnc_gather = {
         }) apply {_x select 1};
         // enough for an assault, with the men in there and those who go in now?
         private _need = [_obj] call _fnc_need;
-        private _soon = (_help apply {_x select 1}) select {(units (_x get "group")) findIf {alive _x && {(_x distance2D _pos) < _radius}} < 0};
-        _soon = _soon select {
-            private _grp = _x get "group";
-            (_late findIf {(_x get "group") isEqualTo _grp}) < 0 && {!([_x] call _fnc_kept)}
-        };
-        private _enough = _marked || {_in + ([_obj, _soon + _late] call _fnc_powerOf) >= AIC_ASSAULT_ENOUGH * _need};
+        // (each squad with its men who are still outside: the first one over the edge does not stop the others)
+        private _coming = 0;
+        {
+            private _rec = _x select 1;
+            if ([_rec] call _fnc_kept) then {continue};
+            private _units = (units (_rec get "group")) select {alive _x};
+            private _n = {(_x distance2D _pos) >= _radius} count _units;
+            _coming = _coming + ([_obj, _rec] call _fnc_power) * _n / ((count _units) max 1);
+        } forEach _help;
+        private _enough = _marked || {_in + _coming >= AIC_ASSAULT_ENOUGH * _need};
         if (_late isNotEqualTo [] && {_enough}) then {
             private _stage = [_obj, _late select 0] call _fnc_gather;
             if (_stage isEqualTo []) exitWith {};
@@ -380,7 +384,7 @@ private _fnc_gather = {
         if (_late isNotEqualTo [] && {!_enough} && {!("helpAlone" in _obj)}) then {
             _obj set ["helpAlone", true];
             ["%1: '%2' will not hold until its help is there (%3 men in it, %4 s), and all of it is too weak to retake it (power %5 of %6 needed): nobody waits outside", [
-                _side, _id, _men, round _left, round (_in + ([_obj, _soon + _late] call _fnc_powerOf)), round (AIC_ASSAULT_ENOUGH * _need)
+                _side, _id, _men, round _left, round (_in + _coming), round (AIC_ASSAULT_ENOUGH * _need)
             ]] call AIC_fnc_log;
         };
         private _gathers = _id in (_cmd getOrDefault ["assaults", createHashMap]);
