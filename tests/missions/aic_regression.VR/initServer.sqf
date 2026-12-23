@@ -46,6 +46,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_enemy_power.sqf",
     "tests\t_air_requests.sqf",
     "tests\t_ride_phase.sqf",
+    "tests\t_broken_ride.sqf",
     "tests\t_recover_base.sqf",
     "tests\t_rally_intel.sqf",
     "tests\t_soak.sqf"

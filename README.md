@@ -1538,7 +1538,7 @@ from the RPT:
   `t_setidle`, `t_fires` (one battery per HE mission, vehicles' covering fire),
   `t_hc_march` (march resumed after a handover), `t_player` (the headless
   client plays a soldier: F01, F10, F11 and F12 with a real player; both need `HC=1`), `t_enemy_power`,
-  `t_air_requests` (one fighter per aircraft), `t_ride_phase`,
+  `t_air_requests` (one fighter per aircraft), `t_ride_phase`, `t_broken_ride`,
   `t_recover_base` (a base that falls with squads on their way to it),
   `t_rally_intel`, the opening (`t_opening`), a large army (`t_army`), operations
   (`t_operation`), the postures of the front (`t_postures`), late reports
