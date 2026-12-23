@@ -104,6 +104,29 @@ _asked = 0;
 } forEach ("true" configClasses (configFile >> "CfgMagazines"));
 [_id, _wrong isEqualTo [] && { _asked >= 30 }, format ["the weapons of %1 pylon magazines are guns; wrong: %2", _asked, _wrong]] call AIC_T_check;
 
+// (every aircraft with ammunition for a gun in its turrets or on its pylons has a weapon that counts)
+_wrong = [];
+_asked = 0;
+private _fnc_arms = {
+    params ["_cfg", "_found"];
+    { _found pushBackUnique _x; } forEach (getArray (_cfg >> "weapons"));
+    { [_x, _found] call _fnc_arms; } forEach ("true" configClasses (_cfg >> "Turrets"));
+};
+{
+    private _found = [];
+    [_x, _found] call _fnc_arms;
+    {
+        private _gun = getText (configFile >> "CfgMagazines" >> getText (_x >> "attachment") >> "pylonWeapon");
+        if (_gun isNotEqualTo "") then { _found pushBackUnique _gun; };
+    } forEach ("true" configClasses (_x >> "Components" >> "TransportPylonsComponent" >> "Pylons"));
+    // (by name something to shoot with: neither flares, lights, switches nor jammers)
+    private _names = _found select { private _w = toLowerANSI _x; (["horn", "smoke", "flare", "cmlauncher", "light", "laser", "fake", "mastersafe", "dummy", "alq", "fcs", "duke"] findIf { _x in _w }) < 0 };
+    if (_names isEqualTo []) then { continue };
+    _asked = _asked + 1;
+    if ((_found findIf { [_x] call AIC_fnc_isRealWeapon }) < 0) then { _wrong pushBack [configName _x, _names]; };
+} forEach ("getNumber (_x >> 'scope') == 2 && { (configName _x) isKindOf 'Air' } && { !((configName _x) isKindOf 'ParachuteBase') }" configClasses _cfgV);
+[_id, _wrong isEqualTo [] && { _asked >= 10 }, format ["%1 armed aircraft count as armed; none of their weapons does: %2", _asked, _wrong]] call AIC_T_check;
+
 private _fnc_armament = {
     params ["_class"];
     private _v = createVehicle [_class, [-600, -600 + 40 * _asked] call AIC_T_at, [], 0, "NONE"];
