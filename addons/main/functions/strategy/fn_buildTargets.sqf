@@ -65,7 +65,8 @@ private _minRatio = linearConversion [0.5, 1, [_cmd, "aggression"] call AIC_fnc_
 private _goRatio = _minRatio min (AIC_ATTACK_RATIO * 0.75 / AIC_ASSAULT_ENOUGH);
 if (_stance != "OFFENSIVE") then { _minRatio = AIC_ATTACK_RATIO; };
 private _careful = ([_cmd, "carefulWalkIns"] call AIC_fnc_getSetting) isEqualTo true;
-private _together = ([_cmd, "helpTogether"] call AIC_fnc_getSetting) isEqualTo true;
+// (without "stagedAssaults" nobody gathers: AIC_fnc_helpCycle does nothing then)
+private _together = ([_cmd, "helpTogether"] call AIC_fnc_getSetting) isEqualTo true && { ([_cmd, "stagedAssaults"] call AIC_fnc_getSetting) isEqualTo true };
 private _early = ([_cmd, "earlyAlarm"] call AIC_fnc_getSetting) isEqualTo true;
 
 // an alarm at a place of ours: [power of the enemies seen near it or near where the alarm

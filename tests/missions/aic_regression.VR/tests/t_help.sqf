@@ -351,6 +351,13 @@ _village set ["reconTime", time + 1];
 [_id, !((_a getOrDefault ["callOff", false]) isEqualTo true) && { _need >= AIC_WALKIN_GARRISON } && { (_village get "attackNeed") < _need },
     format ["three wait for what a garrison takes (%1), once a scout has looked for what is there (%2)", _need, _village get "attackNeed"]] call AIC_T_check;
 _village deleteAt "reconTime";
+// (nobody gathers without "stagedAssaults": then the setting changes nothing here either)
+(_c get "settings") set ["stagedAssaults", false];
+[_village] call _fnc_plan;
+private _loose = _village get "attackNeed";
+(_c get "settings") set ["stagedAssaults", true];
+[_village] call _fnc_plan;
+[_id, _loose < AIC_WALKIN_GARRISON && { (_village get "attackNeed") >= AIC_WALKIN_GARRISON }, format ["no garrison is assumed there when assaults do not gather (%1), one is when they do (%2)", _loose, _village get "attackNeed"]] call AIC_T_check;
 
 // beside an operation
 { _aim set _x } forEach [["owner", east], ["prevOwner", west], ["score", 50], ["ownerTime", time]];
