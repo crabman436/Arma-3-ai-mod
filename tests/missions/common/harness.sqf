@@ -169,7 +169,13 @@ AIC_T_killLog = {
         private _self = isNull _src || {(vehicle _src) isEqualTo (vehicle _dead)};
         diag_log text format ["AIC_TEST|KILL|%1|%2|%3|%4|%5|%6|%7", round (time - (_thisArgs select 0)),
             if (_man) then {side group _dead} else {_dead getVariable ["AIC_side", sideUnknown]}, typeOf _dead, mapGridPosition _dead,
-            if (!_man) then {format ["%1 alive aboard", {alive _x} count crew _dead]} else {["on foot", typeOf objectParent _dead] select (!isNull objectParent _dead)},
+            if (!_man) then {format ["%1 alive aboard", {alive _x} count crew _dead]} else {
+                private _in = objectParent _dead;
+                // (crews die in vehicles nobody shot at: how fast was it, was it on its wheels?)
+                if (isNull _in) then {"on foot"} else {
+                    if (_self) then {format ["%1 at %2 km/h, damage %3, up %4", typeOf _in, round speed _in, (damage _in) toFixed 2, ((vectorUp _in) select 2) toFixed 1]} else {typeOf _in}
+                }
+            },
             if (_self) then {"by itself"} else {format ["%1 %2", side group _src, typeOf vehicle _src]},
             if (_self) then {0} else {round (_src distance _dead)}];
     }, [time]];
@@ -284,6 +290,30 @@ AIC_T_cmd = {
     private _h = _c getOrDefault ["loopHandle", scriptNull];
     if (!scriptDone _h) then { terminate _h; };
     _c
+};
+
+// how supply worked for a commander so far (AIC_fnc_needCycle, AIC_fnc_woundedCycle), one text each
+AIC_T_needsText = {
+    params ["_c"];
+    private _over = _c getOrDefault ["needLog", []];
+    private _open = values (_c getOrDefault ["needs", createHashMap]);
+    (["vehicles", "squads"] apply {
+        private _squads = _x isEqualTo "squads";
+        private _mine = _over select { ((_x select 0) isEqualTo "squad") isEqualTo _squads };
+        private _still = _open select { ((_x get "type") isEqualTo "squad") isEqualTo _squads };
+        private _secs = (_mine select { (_x select 5) isEqualTo "served" }) apply { round ((_x select 4) - (_x select 3)) };
+        _secs sort true;
+        format ["%1: %2 were short of something, %3 got it (after %4 s, the middle one), %5 were lost before, %6 still wait (%7)", _x, count _mine + count _still, count _secs,
+            if (_secs isEqualTo []) then { "-" } else { _secs select floor (count _secs / 2) }, { (_x select 5) isEqualTo "lost" } count _mine, count _still,
+            (_still apply { format ["%1 %2 %3 for %4 s", _x get "type", _x get "group", (_x get "what") joinString "+", round (time - (_x get "since"))] }) joinString ", "]
+    }) joinString "; "
+};
+AIC_T_woundedText = {
+    params ["_c"];
+    private _over = _c getOrDefault ["woundedLog", []];
+    private _n = { params ["_end"]; { (_x select 3) isEqualTo _end } count _over };
+    format ["%1 went down: %2 up again, %3 brought to a base, %4 died untreated, %5 died waiting for a truck, %6 were killed, %7 still lie there", count _over + count (_c getOrDefault ["wounded", []]),
+        ["up"] call _n, ["store"] call _n, ["bled"] call _n, ["waited"] call _n, ["killed"] call _n, count (_c getOrDefault ["wounded", []])]
 };
 
 // what the steps of a commander cycle really cost: the middle of _n cycles per commander, each in one frame (the

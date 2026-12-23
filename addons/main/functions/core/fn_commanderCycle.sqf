@@ -220,6 +220,8 @@ if (_opening && { _slice > 0 }) then { call _fnc_garrisons; } else { [_fnc_garri
 [_cmd] call AIC_fnc_supplyCycle; if (_prof) then { ["supplyCycle"] call _fnc_prof; };
 // what the bases have in store, for everybody to see
 [_cmd] call AIC_fnc_depotCycle; if (_prof) then { ["depotCycle"] call _fnc_prof; };
+// who is short of what, for the log
+[_cmd] call AIC_fnc_needCycle; if (_prof) then { ["needCycle"] call _fnc_prof; };
 // (what the side holds when its commander starts is ready at once)
 if ((_cmd getOrDefault ["opening", false]) isEqualTo true) then {
     [_cmd] call AIC_fnc_readyStart;

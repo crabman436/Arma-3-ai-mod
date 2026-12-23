@@ -275,6 +275,7 @@ class CfgFunctions
             class resupplyCycle {};
             class towCycle {};
             class nearestBase {};
+            class needCycle {};
             class supplyRoles {};
             class supplyCycle {};
             class baseStock {};

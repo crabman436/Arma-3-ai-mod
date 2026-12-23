@@ -141,6 +141,8 @@ removeMissionEventHandler ["EntityKilled", _killLog];
 {
     private _c = _x;
     [format ["ammo_left_%1", _c get "side"], [_c] call _fnc_ammo] call _fnc_result;
+    [format ["needs_%1", _c get "side"], [_c] call AIC_T_needsText] call _fnc_result;
+    [format ["wounded_%1", _c get "side"], [_c] call AIC_T_woundedText] call _fnc_result;
     [format ["counts_%1", _c get "side"], (["surrendered", "prisonersTaken"] apply { format ["%1 %2", _x, _c getOrDefault [_x, 0]] })] call _fnc_result;
 } forEach _cmds;
 private _sum = 0;

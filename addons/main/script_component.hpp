@@ -1014,6 +1014,11 @@
 #define AIC_DEPOT_AMMO ["Box_NATO_AmmoVeh_F"]
 #define AIC_DEPOT_FUEL ["FlexibleTank_01_sand_F"]
 #define AIC_DEPOT_REPAIR ["Land_CratesWooden_F"]
+// who is short of what (AIC_fnc_needCycle): s between two looks at the vehicles of a group, entries kept of
+// what is over ("needLog", "woundedLog"), s without a crew until a vehicle counts as lost
+#define AIC_NEED_CHECK 60
+#define AIC_NEED_LOG_MAX 300
+#define AIC_NEED_LEFT 300
 // convoys (AIC_fnc_convoyCycle): sent when a base has less than LOW of something,
 // with LOAD of what it can hold; enemies within DANGER m of the way stop them
 #define AIC_CONVOY_LOW 0.5
