@@ -2,7 +2,8 @@
  * Name: AIC_fnc_longerWay
  * Description:
  *   The other squads that wait for a ride to their attack now
- *   (AIC_fnc_waitForRide, record "rideWait") and, for one objective, also those that
+ *   (AIC_fnc_waitForRide, record "rideWait"), or march because none was free
+ *   (AIC_fnc_lacksRide), and, for one objective, also those that
  *   ride to it already or have a truck driving after them ("rideMeet"): how far has the one with the longest way to go? With it a
  *   squad with a short way sees that a vehicle is for somebody else, and that it
  *   would be there long before the others (setting "ridesForAttack"). A squad
@@ -43,6 +44,7 @@ private _radius = [_cmd, "transportSearchRadius"] call AIC_fnc_getSetting;
     if ((time - _asked) < (3 * AIC_WAVE_RETRY + 30)) then {
         if (!_later && {_objective in ["", _to]}) then {_way = _m};
     } else {
+        if (_objective isEqualTo "") then {_way = [_y] call AIC_fnc_lacksRide};
         // (it marches, and a truck drives after it: AIC_fnc_sendAfter)
         (_y getOrDefault ["rideMeet", []]) params [["_by", grpNull], "", ["_task", ""], ["_aim", []], ["_for", ""]];
         private _truck = [[_by, false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;

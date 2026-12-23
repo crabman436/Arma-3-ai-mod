@@ -333,6 +333,7 @@ class CfgFunctions
             class arrivalTime {};
             class meetTruck {};
             class meetPlace {};
+            class lacksRide {};
             class meetDrive {};
             class meetCycle {};
             class sendAfter {};

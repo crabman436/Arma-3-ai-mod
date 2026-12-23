@@ -10,7 +10,8 @@
  *   1: HASHMAP - group record of the truck
  *   2: ARRAY   - squads it drives after, the first one is met
  *   3: ARRAY   - where they go
- *   4: BOOL    - (optional) stop where it is instead (enemies near), default false
+ *   4: BOOL    - (optional) enemies are near: stop where it is instead, or with one known
+ *                within AIC_CONVOY_DANGER m of it go that far away from him, default false
  *
  * Returns:
  *   BOOL - true when it is on its way
@@ -30,7 +31,8 @@ if (isNull _v || {isNull _leader} || {count _to < 2}) exitWith {false};
 private _at = getPosATL _leader;
 private _p = _at;
 if (_stop) then {
-    _p = _v getPos [40, getDir _v];
+    private _enemy = [_cmd, getPosATL _v, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat;
+    _p = if (_enemy isEqualTo []) then {_v getPos [40, getDir _v]} else {[_v getPos [AIC_CONVOY_DANGER, _enemy getDir _v], AIC_MEET_REACH * 2] call AIC_fnc_roadPos};
 } else {
     // (not in front of the assembly area: with less than that to go nobody is picked up)
     _p = [_v, _leader, _to, [_cmd, "transportMinDistance"] call AIC_fnc_getSetting] call AIC_fnc_meetPlace;

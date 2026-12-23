@@ -9,7 +9,8 @@
  *   that near (AIC_fnc_meetCycle). No truck comes when the squad is there sooner on
  *   foot, or has less than "transportMinDistance" to go when they meet.
  *   Not for aircraft, and not for vehicles of a garrison: those are ordered at once.
- *   Squad record "rideMeet": [crew of the truck, time, task, position, objective id].
+ *   Squad record "rideMeet": [crew of the truck, time, task, position, objective id,
+ *   where it marches to].
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -18,13 +19,15 @@
  *   3: STRING  - its task
  *   4: ARRAY   - its target
  *   5: STRING  - objective id, "" for none
- *   6: BOOL    - (optional) it is on the march already, default false
+ *   6: ARRAY   - (optional) where it marches to (the assembly area of an attack), default
+ *                its target
+ *   7: BOOL    - (optional) it is on the march already, default false
  *
  * Returns:
  *   BOOL - true: the squad walks. False: the ride is to be ordered now
  *
  * Example:
- *   if !([_cmd, _tGrp, _group, _task, _pos, _objective] call AIC_fnc_sendAfter) then { ... };
+ *   if !([_cmd, _tGrp, _group, _task, _pos, _objective, _stage] call AIC_fnc_sendAfter) then { ... };
  */
 
 #include "\z\aic\addons\main\script_component.hpp"
@@ -36,6 +39,7 @@ params [
     ["_task", "", [""]],
     ["_pos", [], [[]]],
     ["_objective", "", [""]],
+    ["_dest", [], [[]]],
     ["_marches", false, [false]]
 ];
 
@@ -52,19 +56,21 @@ private _way = _v distance2D _leader;
 if (_way <= AIC_MEET_HALT) exitWith {false};
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
-private _left = _leader distance2D _pos;
+if (count _dest < 2) then {_dest = _pos};
+private _left = _leader distance2D _dest;
 private _errand = _tRec getOrDefault ["errand", createHashMap];
 private _squads = if ((_errand getOrDefault ["kind", ""]) isEqualTo "MEET") then {_errand getOrDefault ["squads", []]} else {[]};
-private _meet = [_tGroup, time, _task, [_pos select 0, _pos select 1, 0], _objective];
+_dest = [_dest select 0, _dest select 1, 0];
+private _meet = [_tGroup, time, _task, [_pos select 0, _pos select 1, 0], _objective, _dest];
 _tGroup setVariable ["AIC_transportVehicle", nil];
 // (the same order once more: it is on its way)
 if (_group in _squads && {(_rec getOrDefault ["rideMeet", []]) isNotEqualTo []}) exitWith {
-    _rec set ["rideMeet", [_tGroup, (_rec get "rideMeet") select 1, _task, _meet select 3, _objective]];
-    if ((_squads select 0) isEqualTo _group) then {_errand set ["to", _meet select 3]};
+    _rec set ["rideMeet", [_tGroup, (_rec get "rideMeet") select 1, _task, _meet select 3, _objective, _dest]];
+    if ((_squads select 0) isEqualTo _group) then {_errand set ["to", _dest]};
     true
 };
 private _min = [_cmd, "transportMinDistance"] call AIC_fnc_getSetting;
-if (!([_v, _leader, _left] call AIC_fnc_rideFaster) || {_squads isEqualTo [] && {(([_v, _leader, _pos] call AIC_fnc_meetPlace) distance2D _pos) < _min}}) exitWith {
+if (!([_v, _leader, _left] call AIC_fnc_rideFaster) || {_squads isEqualTo [] && {(([_v, _leader, _dest] call AIC_fnc_meetPlace) distance2D _dest) < _min}}) exitWith {
     // (perhaps one that is nearer is free in a while)
     _rec set ["aheadTried", time - AIC_RIDE_ABORT_COOLDOWN + AIC_MEET_HOLD];
     if (!_marches) then {["%1: group %2 sets off on foot to '%3' (%4 m), the vehicle (%5 m away) would come too late", [_side, groupId _group, _objective, round _left, round _way]] call AIC_fnc_log};
@@ -73,7 +79,7 @@ if (!([_v, _leader, _left] call AIC_fnc_rideFaster) || {_squads isEqualTo [] && 
 if (_squads isNotEqualTo []) then {
     _squads pushBackUnique _group;
 } else {
-    if !([_cmd, _tRec, [_group], _pos] call AIC_fnc_meetDrive) then {_meet = []};
+    if !([_cmd, _tRec, [_group], _dest] call AIC_fnc_meetDrive) then {_meet = []};
 };
 if (_meet isEqualTo []) exitWith {_tGroup setVariable ["AIC_transportVehicle", _v]; false};
 _rec set ["rideMeet", _meet];

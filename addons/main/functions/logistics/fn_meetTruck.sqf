@@ -26,6 +26,15 @@ private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 private _leader = [_group, false] call AIC_fnc_groupLeader;
 if (isNull _leader || {count _pos < 2}) exitWith {grpNull};
 private _men = {alive _x} count (units _group);
+// its own first: another one that drives after a squad beside it may be farther away
+private _mine = ((_groupData getOrDefault [hashValue _group, createHashMap]) getOrDefault ["rideMeet", []]) param [0, grpNull];
+private _mRec = _groupData getOrDefault [hashValue _mine, createHashMap];
+private _mErrand = _mRec getOrDefault ["errand", createHashMap];
+private _mVeh = [[_mine, false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
+// (another place than the one it was sent after it for: it still is the nearest that is free)
+if (!isNull _mVeh && {canMove _mVeh} && {(_mRec getOrDefault ["task", ""]) isEqualTo "SUPPLY"} && {(_mErrand getOrDefault ["kind", ""]) isEqualTo "MEET"}
+    && {_group in (_mErrand getOrDefault ["squads", []])}) exitWith {_mine};
+
 private _found = grpNull;
 {
     if !(_y isEqualType createHashMap) then {continue};
@@ -35,8 +44,6 @@ private _found = grpNull;
     private _v = [[_tGroup, false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
     if (isNull _v || {!canMove _v}) then {continue};
     private _squads = (_errand getOrDefault ["squads", []]) select {({alive _x} count (units _x)) > 0};
-    // (another place than the one it was sent after it for: it still is the nearest that is free)
-    if (_group in _squads) exitWith {_found = _tGroup};
     if (_squads isEqualTo [] || {"holdSince" in _errand}) then {continue};
     private _first = _squads select 0;
     ((_groupData getOrDefault [hashValue _first, createHashMap]) getOrDefault ["rideMeet", []]) params ["", "", "", ["_to", []], ["_toObj", ""]];

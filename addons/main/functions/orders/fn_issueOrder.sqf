@@ -493,7 +493,7 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
             _tGrp = call _fnc_ride;
         };
         if (!isNil "_tGrp" && {_tGrp isEqualType grpNull} && {!isNull _tGrp}) then {
-            _after = [_cmd, _tGrp, _group, _task, _pos, _objective] call AIC_fnc_sendAfter;
+            _after = [_cmd, _tGrp, _group, _task, _pos, _objective, _rideDest] call AIC_fnc_sendAfter;
             if (_after) exitWith {};
             private _r = [_cmd, _tGrp, _group, _rideDest, _task, _pos, _objective] call AIC_fnc_orderTransport;
             if (!isNil "_r" && {_r isEqualTo true}) then { _task = "TRANSPORTED"; };
@@ -502,6 +502,7 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
         };
     };
 };
+_record deleteAt "rideLack";
 // every vehicle is out: wait for one to come back when that is faster than
 // walking (its order is queued again)
 if (_task == "ATTACK" && {_type == "INF"} && {!_force} && {!_walks} && {!_after} && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}

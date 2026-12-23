@@ -90,13 +90,14 @@ private _fnc_pickUp = {
     private _g = _rec get "group";
     private _l = [_g, false] call AIC_fnc_groupLeader;
     private _pos = _rec get "taskPos";
+    private _dest = _rec getOrDefault [["taskPos", "stagePos"] select ((_rec getOrDefault ["staged", false]) isEqualTo true), _pos];
     private _by = [_cmd, _g, _pos, _rec getOrDefault ["objective", ""]] call AIC_fnc_meetTruck;
     if (isNull _by) then {_by = [_cmd, _g, _pos, {alive _x} count (units _g)] call AIC_fnc_findTransport};
     if (isNull _by) exitWith {};
     private _v = [[_by, false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
     if !([_v, _l, _left] call AIC_fnc_rideFaster) exitWith {};
     // (it marches on until the truck is near)
-    if ([_cmd, _by, _g, _rec get "task", _pos, _rec getOrDefault ["objective", ""], true] call AIC_fnc_sendAfter) exitWith {if ("rideMeet" in _rec) then {_sent = _sent + 1}};
+    if ([_cmd, _by, _g, _rec get "task", _pos, _rec getOrDefault ["objective", ""], _dest, true] call AIC_fnc_sendAfter) exitWith {if ("rideMeet" in _rec) then {_sent = _sent + 1}};
     private _way = _v distance2D _l;
     // (a ride that is refused is not tried again every cycle: each time the squad gets its order anew)
     _rec set ["aheadTried", time];
