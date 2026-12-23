@@ -904,13 +904,16 @@
 #define AIC_CAS_IP_HELI 850
 // (AIC_fnc_gunshipPosition) m gunships keep from vehicles and static weapons seen in the last so many
 // s; m past the target a pilot comes who does not stop; m he turns away outwards; what the side of
-// the last attack costs (1 = two degrees of a way round); degrees it goes round at most
+// the last attack costs (1 = two degrees of a way round); degrees it goes round at most; m behind
+// the target and m to either side of the line (a fifth of the way more) nobody of ours is to stand
 #define AIC_CAS_KEEP_OFF 900
 #define AIC_CAS_KEEP_AGE 300
 #define AIC_CAS_PAST 600
 #define AIC_CAS_AWAY 900
 #define AIC_CAS_SAME_SIDE 40
 #define AIC_CAS_ROUND 120
+#define AIC_CAS_BEHIND 600
+#define AIC_CAS_BEHIND_WIDE 100
 // (AIC_fnc_assaultsToSupport) s after it went in an assault is supported from the air first; s after
 // that helicopters are kept for it; m beyond the place that belong to it; m round the enemy
 // picked there that the crew is shown; m from those a helicopter's strike is broken off when our own

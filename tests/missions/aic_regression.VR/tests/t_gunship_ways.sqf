@@ -45,6 +45,23 @@ _c set ["knownEnemies", [-90, 90] apply {
 }];
 private _front = ([_c, _target, _from] call AIC_fnc_gunshipPosition) select 0;
 [_id, ([_front, _direct] call _fnc_off) <= 121, format ["two cannon vehicles in front: %1 degrees off the straight way, not behind the enemy", round ([_front, _direct] call _fnc_off)]] call AIC_T_check;
+// own men behind the enemy, just where he would fire then: he takes another side
+private _fnc_men = {(_this apply {[west, _target getPos [_x select 0, _x select 1], 1] call AIC_T_squad})};
+private _men = [[400, _front + 180]] call _fnc_men;
+sleep 0.5;
+_t0 = diag_tickTime;
+private _clear = ([_c, _target, _from] call AIC_fnc_gunshipPosition) select 0;
+_ms = (diag_tickTime - _t0) * 1000;
+[_id, ([_clear, _front] call _fnc_off) >= 25, format ["own men 400 m behind the target in his line of fire: %1 degrees off the straight way instead of %2, his line passes them by %3 degrees, %4 ms", round ([_clear, _direct] call _fnc_off), round ([_front, _direct] call _fnc_off), round ([_clear, _front] call _fnc_off), _ms]] call AIC_T_check;
+{{deleteVehicle _x} forEach units _x} forEach _men;
+// all round the target: he fires where they are farthest off
+private _far = _direct + 180 + 45;
+_men = ([0, 45, 90, 135, 180, 225, 270, 315] apply {[[320, 560] select (_x == 0), _far + _x]}) call _fnc_men;
+sleep 0.5;
+private _least8 = ([_c, _target, _from] call AIC_fnc_gunshipPosition) select 0;
+[_id, ([_least8 + 180, _far] call _fnc_off) < 23, format ["own men on every side, 320 m off, in one direction 560 m: he fires that way (%1 degrees beside them)", round ([_least8 + 180, _far] call _fnc_off)]] call AIC_T_check;
+{{deleteVehicle _x} forEach units _x} forEach _men;
+sleep 0.5;
 {_x set ["owner", east]} forEach _objs;
 _c set ["knownEnemies", []];
 

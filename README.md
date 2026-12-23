@@ -1386,7 +1386,10 @@ flank and return to their loiter. A helicopter may go farther round, up to 120
 degrees (`gunshipsKeepAway`): it looks for the side away from the enemy's other places
 and from vehicles and static weapons seen lately, flies round those places on the
 way there and back, turns away outwards, and does not come twice running from
-the same side. While an assault goes in, aircraft strike for it first
+the same side. It takes no side from which your own men are in the line of fire up
+to 600 m behind the target; if there are some on every side, the one where they are
+farthest off. That is where it is sent; the pilot does not always stay there.
+While an assault goes in, aircraft strike for it first
 (`gunshipsWithAssault`): there a helicopter picks the strongest enemy that stands clear of
 your own men and breaks off when they come within 120 m of him meanwhile, and from the preparatory fire until 3 minutes after the start
 helicopters do not fly off to another place, unless one of your own is under
