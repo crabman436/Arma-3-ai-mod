@@ -103,6 +103,9 @@
  *                 and the strongest first; they go in
  *     "RESERVE" - the rest (only with 4+ infantry groups), held at the
  *                 assembly area
+ *   On a place divided into blocks the groups going in clear it block by
+ *   block (AIC_fnc_sweepBlocks) and the exploit rule for the reserve waits
+ *   for AIC_SWEEP_BLOCKS_IN cleared blocks, so it follows into them.
  *   Groups joining later have no role and attack as before. The power going
  *   in is that of every group on ATTACK that is not SBF or RESERVE (so the
  *   fireteams a squad splits into near the objective, which have no role,
@@ -842,6 +845,8 @@ private _started = 0;
         // support by fire that fires: the groups on overwatch suppress the
         // defenders while the infantry goes in (AIC_fnc_suppressFor)
         [_cmd, _assault, _attacking, _obj] call AIC_fnc_suppressFor;
+        // a large town: block by block
+        [_cmd, _assault, _attacking] call AIC_fnc_sweepBlocks;
         // reserve may already have been committed above; vehicles on overwatch wait until a later cycle
         // the reserve goes in: the assault at the objective's edge (exploit),
         // the assault bleeding, on the staff's advice, or no capture after a
@@ -862,7 +867,10 @@ private _started = 0;
                 case (_goPower > 0 && {_nowPower < (AIC_RESERVE_POWER_FRACTION * _goPower)}): {
                     format ["assault power down to %1 of %2", round _nowPower, round _goPower]
                 };
-                case (_atEdge): {"the assault has reached the objective"};
+                // (block by block: once there is room for it to follow into)
+                case (_atEdge && {(_assault getOrDefault ["blocks", []]) isEqualTo [] || {count (_assault getOrDefault ["cleared", []]) >= AIC_SWEEP_BLOCKS_IN}}): {
+                    "the assault has reached the objective"
+                };
                 case (_byAdvice): {"on the staff's advice"};
                 case (_goAge > AIC_RESERVE_COMMIT_TIME): {format ["no capture after %1 s", round _goAge]};
                 default {""};
@@ -901,7 +909,9 @@ private _started = 0;
             (_x getOrDefault ["type", ""]) isEqualTo "INF"
             && {!(([_roles, _x] call _fnc_role) in ["SBF", "RESERVE"])}
         };
-        private _infDone = _assaultInf isNotEqualTo [] && {
+        // (a sweep by blocks is done with its waypoints on every block)
+        private _infDone = _assaultInf isNotEqualTo []
+            && {count (_assault getOrDefault ["cleared", []]) >= count (_assault getOrDefault ["blocks", []])} && {
             (_assaultInf findIf {
                 (currentWaypoint (_x get "group")) < (count waypoints (_x get "group"))
             }) < 0

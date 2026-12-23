@@ -67,6 +67,8 @@ class CfgFunctions
             class scoreObjectives {};
             class allocateForces {};
             class assaultFor {};
+            class assaultBlock {};
+            class sweepBlocks {};
             class assaultCycle {};
             class checkAttackFeasibility {};
             class effectiveEnemyPower {};

@@ -12,7 +12,9 @@
  *   a waypoint to the side keeps groups from one base off one line.
  *   State "GO":
  *     INF          : to its line of departure, then seek and destroy at a
- *                    walk (speed LIMITED), COMBAT, in line. A flanking team
+ *                    walk (speed LIMITED), COMBAT, in line; in a large town
+ *                    on the nearest block nobody has cleared yet
+ *                    (AIC_fnc_assaultBlock). A flanking team
  *                    uses its flanking point as line of departure.
  *     Vehicles     : built-up objective with infantry in the assault: to an
  *                    overwatch position outside the town, off the assault's
@@ -204,6 +206,14 @@ private _start = if (count _via >= 2) then {
 private _first = [];
 if (count _via >= 2 || {(_leader distance2D _target) > (_radius + 200)}) then {
     _first = [_start, "MOVE", "AWARE", "NORMAL", "WEDGE", ([40, 25] select _isInf)] call _fnc_wp;
+};
+// a large town: the nearest block not cleared yet, then the next one
+// (AIC_fnc_sweepBlocks)
+private _block = if (_isInf) then {[_assault, _group, _record] call AIC_fnc_assaultBlock} else {[]};
+if (_block isNotEqualTo []) exitWith {
+    private _wpB = [_block, "SAD", "COMBAT", "LIMITED", "LINE", 30] call _fnc_wp;
+    [_group, "setCurrentWaypoint", ([_first, _wpB] select (_first isEqualTo []))] call AIC_fnc_do;
+    true
 };
 // clear the near half of the place on its lane, then sweep through to the
 // centre: a group is done once it stands in the middle, not at the edge

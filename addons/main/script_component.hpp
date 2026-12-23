@@ -207,6 +207,16 @@
 #define AIC_ASSAULT_MAX_WAIT 480
 // m outside a built-up objective that vehicles watch over it from
 #define AIC_ASSAULT_OVERWATCH 250
+// a town is taken block by block (AIC_fnc_sweepBlocks): a group within NEAR m
+// of its block's post for TIME s, no enemy seen in the last FRESH s within
+// CLEAR m of it: cleared. Another group on a block counts as SHARE m of way;
+// the reserve follows once BLOCKS_IN blocks are cleared
+#define AIC_SWEEP_NEAR 60
+#define AIC_SWEEP_TIME 30
+#define AIC_SWEEP_FRESH 60
+#define AIC_SWEEP_CLEAR 80
+#define AIC_SWEEP_SHARE 120
+#define AIC_SWEEP_BLOCKS_IN 2
 
 // ---------------------------------------------------------------- crowds
 // this many infantry groups with their leaders this close (m) are a crowd:
