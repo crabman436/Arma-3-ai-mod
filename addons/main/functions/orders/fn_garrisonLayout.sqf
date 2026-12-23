@@ -36,11 +36,9 @@
  *       any n. Empty with fewer than AIC_BLOCKS_MIN such cells.
  *     - "slots": the posts for vehicles (AIC_fnc_garrisonVehicles), each
  *       where the roads reach: [id, position, facing, kind, bearing and
- *       distance from the centre, whether it is on a road, free directions
- *       (AIC_fnc_fieldOfFire), the clearer place near by [position, free
- *       directions] or [] (setting "fieldOfFire")]. The clearer place: beside
- *       the same road up to AIC_FIRE_REACH m along it, outwards too, or on the
- *       same side of the ring; AIC_FIRE_WORTH directions better or more. Only roads that
+ *       distance from the centre, whether it is on a road]; with
+ *       "fieldOfFire" on also its free directions and a clearer place near
+ *       by (AIC_fnc_clearPosts, "cleared": how many have one). Only roads that
  *       lead on count (joined to at least a tenth of the roads in and round
  *       the place). Beside a road means a dry, flat spot off every road with
  *       nothing within 2.5 m and no wall, fence or house between it and the
@@ -178,14 +176,7 @@ for "_b" from 0 to 315 step 45 do {
 };
 
 // --- a spot for a vehicle beside a road -----------------------------------------------
-private _fnc_spotOk = {
-    params ["_p", "_from"];
-    !surfaceIsWater _p && {!isOnRoad _p} && {!([_p] call AIC_fnc_onRunway)}
-    && {(_p isFlatEmpty [3, -1, 0.4, 3, 0, false]) isNotEqualTo []}
-    && {(nearestTerrainObjects [_p, ["BUILDING", "HOUSE", "WALL", "FENCE", "TREE", "ROCK", "ROCKS"], 2.5, false, true]) isEqualTo []}
-    // no wall, fence or house on the way from the road
-    && {((lineIntersectsSurfaces [(AGLToASL _from) vectorAdd [0, 0, 0.6], (AGLToASL _p) vectorAdd [0, 0, 0.6], objNull, objNull, true, 5, "GEOM", "NONE"]) findIf {!isNull (_x select 2)}) < 0}
-};
+// (AIC_fnc_vehicleSpot)
 // the nearest one with room on either side of a point of the road, from the verge
 // outwards; one with 150 m of open ground ahead goes first ([] = none)
 private _fnc_verge = {
@@ -197,7 +188,7 @@ private _fnc_verge = {
         {
             private _q = _from getPos [(_w / 2) + _off, _dir + _x];
             _q = [_q select 0, _q select 1, 0];
-            if !([_q, _from] call _fnc_spotOk) then {continue};
+            if !([_q, _from] call AIC_fnc_vehicleSpot) then {continue};
             if (_spare isEqualTo []) then {_spare = _q};
             private _ahead = _q getPos [150, _dir];
             if (!_look || {!terrainIntersectASL [(AGLToASL _q) vectorAdd [0, 0, 2], (AGLToASL [_ahead select 0, _ahead select 1, 0]) vectorAdd [0, 0, 2]]}) exitWith {_best = _q};
@@ -208,22 +199,8 @@ private _fnc_verge = {
 };
 private _slots = [];
 private _fnc_slot = {
-    params ["_slotId", "_p", "_dir", "_kind", ["_others", []]];
-    private _field = [_p, _dir] call AIC_fnc_fieldOfFire;
-    // the clearest of the other places it could stand at, the nearest of these; not beside another post
-    private _clear = [];
-    private _most = _field + AIC_FIRE_WORTH - 1;
-    private _order = [];
-    {_order pushBack [_x distance2D _p, _forEachIndex]} forEach _others;
-    _order sort true;
-    {
-        if (_most >= AIC_FIRE_LINES) exitWith {};
-        private _q = _others select (_x select 1);
-        if ((_slots findIf {((if ((_x select 8) isEqualTo []) then {_x select 1} else {(_x select 8) select 0}) distance2D _q) < AIC_VEHPOST_APART + 3}) >= 0) then {continue};
-        private _f = [_q, _dir] call AIC_fnc_fieldOfFire;
-        if (_f > _most) then {_most = _f; _clear = [_q, _f]};
-    } forEach _order;
-    _slots pushBack [_slotId, _p, _dir, _kind, _c getDir _p, _c distance2D _p, isOnRoad _p, _field, _clear];
+    params ["_slotId", "_p", "_dir", "_kind"];
+    _slots pushBack [_slotId, _p, _dir, _kind, _c getDir _p, _c distance2D _p, isOnRoad _p];
 };
 {
     _x params ["", "_rp", "_dir", "_w"];
@@ -233,36 +210,11 @@ private _fnc_slot = {
         if (_q isNotEqualTo []) exitWith {_p = _q};
     } forEach [20, 35, 5];
     if (_p isEqualTo []) then {_p = (_rp getPos [20, _dir + 180]) getPos [((_w / 2) - 1.5) max 1, _dir + 90]};
-    // the places with room on both sides of the road, along it as it runs, inwards and outwards
-    private _others = [];
-    private _along = [];
-    {
-        _x params ["", "_from", "_rd", "_rw"];
-        if ((_from distance2D _rp) > AIC_FIRE_REACH || {(_along findIf {(_x distance2D _from) < 12}) >= 0}) then {continue};
-        _along pushBack _from;
-        {
-            private _side = _x;
-            {
-                private _q = _from getPos [(_rw / 2) + _x, _rd + _side];
-                _q = [_q select 0, _q select 1, 0];
-                if ([_q, _from] call _fnc_spotOk) then {_others pushBack _q};
-            } forEach [4, 9, 16, 26];
-        } forEach [90, -90];
-    } forEach _roads;
-    [format ["A%1", _forEachIndex], [_p select 0, _p select 1, 0], _dir, "APPROACH", _others] call _fnc_slot;
+    [format ["A%1", _forEachIndex], [_p select 0, _p select 1, 0], _dir, "APPROACH"] call _fnc_slot;
 } forEach _approaches;
 {
     _x params ["_b", "_q"];
-    private _others = [];
-    {
-        _x params ["_f", "_a"];
-        private _p = _c getPos [_ringR * _f, _b + _a];
-        _p = [_p select 0, _p select 1, 0];
-        if (surfaceIsWater _p || {isOnRoad _p} || {[_p] call AIC_fnc_onRunway} || {(_p isFlatEmpty [4, -1, 0.4, 4, 0, false]) isEqualTo []}) then {continue};
-        if (_large && {_roads isNotEqualTo []} && {(_roads findIf {((_x select 1) distance2D _p) < AIC_VEHPOST_ROAD}) < 0}) then {continue};
-        _others pushBack _p;
-    } forEach [[0.7, 0], [0.7, 15], [0.7, -15], [0.85, 0], [0.85, 10], [0.85, -10], [0.85, 20], [0.85, -20], [1, 0], [1, 10], [1, -10], [1, 20], [1, -20], [1.15, 0], [1.15, 12], [1.15, -12]];
-    [format ["O%1", _forEachIndex], _q, _b, "OUTPOST", _others] call _fnc_slot;
+    [format ["O%1", _forEachIndex], _q, _b, "OUTPOST"] call _fnc_slot;
 } forEach _outposts;
 
 // --- blocks: the cells of a map-wide grid with houses in them -----------------------

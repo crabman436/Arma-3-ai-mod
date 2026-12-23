@@ -39,6 +39,9 @@ private _villages = [];
     private _t = diag_tickTime;
     private _layout = [_obj] call AIC_fnc_garrisonLayout;
     private _ms = 1000 * (diag_tickTime - _t);
+    _t = diag_tickTime;
+    [_layout, _p] call AIC_fnc_clearPosts;
+    private _msClear = 1000 * (diag_tickTime - _t);
     private _posts = (_layout getOrDefault ["slots", []]) select { (_x select 3) in ["APPROACH", "OUTPOST"] };
     private _lines = [];
     private _bad = [];
@@ -61,7 +64,7 @@ private _villages = [];
     } forEach _posts;
     (_all select 0) append _was;
     (_all select 1) append _now;
-    diag_log text format ["AIC_TEST|FIELDS|RESULT|%1: %2 posts outside, free directions of 13: %3 before, %4 now; layout %5 ms; %6", _name, count _posts, ([_was] call _fnc_mean) toFixed 1, ([_now] call _fnc_mean) toFixed 1, round _ms, _lines];
+    diag_log text format ["AIC_TEST|FIELDS|RESULT|%1: %2 posts outside, free directions of 13: %3 before, %4 now; layout %5 ms, clearer places %7 ms; %6", _name, count _posts, ([_was] call _fnc_mean) toFixed 1, ([_now] call _fnc_mean) toFixed 1, round _ms, _lines, round _msClear];
     [_id, _posts isNotEqualTo [] && { _bad isEqualTo [] }, format ["%1: the clearer places are dry, off the road and near the post (not: %2)", _name, _bad]] call AIC_T_check;
     sleep 0.1;
 } forEach _places;
@@ -95,6 +98,10 @@ private _apc = [];
     { _x set ["task", "DEFEND"]; _x set ["objective", _obj get "id"] } forEach _recs;
     [_id, (_groups findIf { !canMove (_x select 0) }) < 0 && { (_recs findIf { !((_x getOrDefault ["type", ""]) in ["MOTOR", "MECH", "ARMOR"]) }) < 0 },
         format ["setup: three vehicles in %1 that can move (%2)", _obj get "name", _recs apply { _x getOrDefault ["type", ""] }]] call AIC_T_check;
+    // (the clearer places are looked for when the setting is on, not before)
+    private _lay = [_obj] call AIC_fnc_garrisonLayout;
+    _lay deleteAt "cleared";
+    private _asked = [];
     {
         private _on = _x;
         _set set ["fieldOfFire", _on];
@@ -102,7 +109,9 @@ private _apc = [];
         {
             { (_got select (parseNumber _on)) pushBack ([_x select 1, _x select 2] call _fnc_free) } forEach ([_c, _x select 1, _obj] call AIC_fnc_garrisonVehicles);
         } forEach _groups;
+        _asked pushBack ("cleared" in _lay);
     } forEach [false, true];
+    [_id, _asked isEqualTo [false, true], format ["%1: clearer places looked for with the setting off, on: %2", _obj get "name", _asked]] call AIC_T_check;
     { _x set ["task", (_were select _forEachIndex) select 0]; _x set ["objective", (_were select _forEachIndex) select 1] } forEach _recs;
     // a threat on the side of an approach where nobody can shoot far: the first one still stands on that side (if there
     // is an outpost there to stand at)
@@ -120,9 +129,7 @@ private _apc = [];
         _obj set ["vehPosts", createHashMap];
         private _dir = _slot select 4;
         private _post = ([_c, (_groups select 0) select 1, _obj, _p getPos [900, _dir]] call AIC_fnc_garrisonVehicles) param [0, [objNull, _p, 0]];
-        // (which side a post is on goes by the post itself, AIC_fnc_garrisonVehicles; its clearer place may lie 15 degrees and more beside it)
-        private _own = _slots select { (_x select 1) isEqualTo (_post select 1) || { (_x select 8) isNotEqualTo [] && { ((_x select 8) select 0) isEqualTo (_post select 1) } } };
-        private _b = if (_own isEqualTo []) then { _p getDir (_post select 1) } else { (_own select 0) select 4 };
+        private _b = _p getDir (_post select 1);
         private _off = abs (((_b - _dir + 540) % 360) - 180);
         [_id, _off <= 80, format ["%1: threat from %2 deg, its approach is shut in: the post is %3 deg off that side", _obj get "name", round _dir, round _off]] call AIC_T_check;
         _slot set [7, _kept select 0];

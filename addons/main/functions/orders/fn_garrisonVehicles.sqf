@@ -149,18 +149,20 @@ private _apart = AIC_VEHPOST_APART min (_ringR * 0.4);
 private _slots = _layout getOrDefault ["slots", []];
 private _kinds = ["APPROACH", "OUTPOST", "STREET", "CORE"];
 private _open = ([_cmd, "fieldOfFire"] call AIC_fnc_getSetting) isEqualTo true;
+if (_open) then {[_layout, _c] call AIC_fnc_clearPosts};
 private _fnc_pick = {
     params ["_v", ["_side", false]];
     private _best = [];
     private _shut = _open && {_hasThreat} && {!_middle} && {(_slots findIf {
         _x params ["", "", "", "_kind", "_b", "", "", ["_field", AIC_FIRE_LINES], ["_clear", []]];
+        if (_clear isNotEqualTo []) then {_b = _c getDir (_clear select 0)};
         _kind isEqualTo "APPROACH" && {(if (_clear isEqualTo []) then {_field} else {_clear select 1}) < AIC_FIRE_MIN}
         && {([_b, _facing] call _fnc_angDiff) <= AIC_VEHPOST_SIDE}
     }) >= 0};
     private _bestCost = 1e9;
     {
         _x params ["_slotId", "_p", "", "_kind", "_b", "_dist", "_onRoad", ["_field", AIC_FIRE_LINES], ["_clear", []]];
-        if (_open && {_clear isNotEqualTo []}) then {_p = _clear select 0; _field = _clear select 1; _onRoad = false};
+        if (_open && {_clear isNotEqualTo []}) then {_p = _clear select 0; _field = _clear select 1; _onRoad = false; _b = _c getDir _p; _dist = _c distance2D _p};
         private _claim = _claims getOrDefault [_slotId, []];
         private _other = _claim isNotEqualTo [] && {!(_claim select 2) || {(_claim select 0) isNotEqualTo _v}};
         if (_other && {_side || {!(_claim select 2)}}) then {continue};
