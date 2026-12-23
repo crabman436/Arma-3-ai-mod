@@ -17,6 +17,8 @@
  *                "repair"), default "" (any truck)
  *   4: NUMBER  - (optional) free seats it must have, default 0
  *   5: BOOL    - (optional) a man dies if it does not go, default false
+ *   6: BOOL    - (optional) not one that is locked: a player has to get in
+ *                or at its load (AIC_fnc_playerTruck), default false
  *
  * Returns:
  *   ARRAY - [group record, truck], or [] when there is none
@@ -27,7 +29,7 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_cmd", createHashMap, [createHashMap]], ["_pos", [], [[]]], ["_dist", 3000, [0]], ["_cargo", "", [""]], ["_seats", 0, [0]], ["_urgent", false, [false]]];
+params [["_cmd", createHashMap, [createHashMap]], ["_pos", [], [[]]], ["_dist", 3000, [0]], ["_cargo", "", [""]], ["_seats", 0, [0]], ["_urgent", false, [false]], ["_open", false, [false]]];
 
 if (!isServer || {count _cmd == 0} || {count _pos < 2}) exitWith {[]};
 
@@ -48,6 +50,7 @@ private _kinds = createHashMap;
     if (!(_ahead || {(_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND"]}) || {(_v distance2D _pos) > _dist}
         || {((crew _v) findIf {isPlayer _x || {(group _x) isNotEqualTo _g}}) >= 0}
         || {_seats > 0 && {(_v emptyPositions "cargo") < _seats}}
+        || {_open && {(locked _v) > 1}}
         || {!_spare && {_roles isEqualTo []}}) then {continue};
     if (_cargo isNotEqualTo "" && {!(_cargo in _roles) || {(([_v] call AIC_fnc_truckCargo) select (["repair", "fuel", "ammo"] find _cargo)) < 0.2}}) then {continue};
     if (([_cmd, getPosATL _v, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []) then {continue};

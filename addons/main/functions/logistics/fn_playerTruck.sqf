@@ -56,7 +56,7 @@ private _why = switch (true) do {
 private _text = "";
 if (_why isEqualTo "") then {
     private _seats = [0, { alive _x } count (units _group)] select _ride;
-    ([_cmd, _here, AIC_EVAC_RANGE, ["ammo", ""] select _ride, _seats] call AIC_fnc_errandTruck) params [["_rec", createHashMap], ["_truck", objNull]];
+    ([_cmd, _here, AIC_EVAC_RANGE, ["ammo", ""] select _ride, _seats, false, true] call AIC_fnc_errandTruck) params [["_rec", createHashMap], ["_truck", objNull]];
     if (isNull _truck) exitWith { _why = ["no truck with ammunition is free", format ["no truck with %1 seats is free", _seats]] select _ride; };
     if !([_cmd, _rec, "PLAYER", _here, AIC_PLAYER_TRUCK_NEAR] call AIC_fnc_errandStart) exitWith { _why = "the truck cannot start"; };
     _group setVariable ["AIC_truck", _truck];

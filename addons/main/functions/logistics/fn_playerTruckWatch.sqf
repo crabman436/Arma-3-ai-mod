@@ -12,7 +12,9 @@
           "RIDE": it waits as long for the leader; once he is aboard it leaves
           with everybody, or without those who are not in after
           AIC_PLAYER_RIDE_LATE s. It stops at the place, or where enemies are
-          known ahead, and drives home when they are out.
+          known ahead, and drives home when they are out, or after
+          AIC_PLAYER_TRUCK_WAIT s with whoever is still in it; they are told
+          20 s before.
         Everything is said in the chat of the squad's players.
 
     Parameters:
@@ -118,6 +120,8 @@ if ([_cmd, _rec, "PLAYER", _to, AIC_PLAYER_TRUCK_NEAR] call AIC_fnc_errandStart)
         if (_why isNotEqualTo "" && { ((call _fnc_state) select 0) isNotEqualTo "LOST" }) then { [_rec get "group"] call AIC_fnc_clearWaypoints; };
         (if (_why isEqualTo "") then { "We are there. Get out." } else { format ["We do not go on: %1. Get out here.", _why] }) call _fnc_tell;
         _until = time + AIC_PLAYER_TRUCK_WAIT;
+        waitUntil { sleep 1; (call _fnc_aboard) isEqualTo [] || { time > _until - 20 } || { !alive _truck } };
+        if (alive _truck && { (call _fnc_aboard) isNotEqualTo [] }) then { "The truck drives home in 20 s. Get out now." call _fnc_tell; };
         waitUntil { sleep 1; (call _fnc_aboard) isEqualTo [] || { time > _until } || { !alive _truck } };
     };
 };

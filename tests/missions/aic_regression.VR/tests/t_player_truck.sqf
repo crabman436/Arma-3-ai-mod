@@ -44,6 +44,10 @@ waitUntil { sleep 2; isNull (_squad getVariable ["AIC_truck", objNull]) || { tim
 sleep 1;
 [_c] call AIC_fnc_registerGroups;
 [_c] call AIC_fnc_updateGroups;
+_bus lock 2;
+_why = [_lead, _to, "RIDE"] call AIC_fnc_playerTruck;
+[_id, "is free" in _why, format ["the only truck is locked: %1", _why]] call AIC_T_check;
+_bus lock 0;
 _why = [_lead, _to, "RIDE"] call AIC_fnc_playerTruck;
 [_id, _why isEqualTo "" && { (_squad getVariable ["AIC_truck", objNull]) isEqualTo _bus }, format ["the truck with seats sets out (%1)", _why]] call AIC_T_check;
 _t = time;
