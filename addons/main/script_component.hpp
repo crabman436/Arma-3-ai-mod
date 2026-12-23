@@ -1125,6 +1125,13 @@
 #define AIC_ROAD_FOOT 1500
 #define AIC_ROAD_NEAR 250
 #define AIC_ROAD_SHUT 900
+// squads on foot round the places the enemy holds (AIC_fnc_footWay): OFF m from the edge of a place;
+// the point beside it is SIDE times that distance from its middle, the first that is clear; the way
+// is LONGER times and MORE m longer than the straight one at most
+#define AIC_FOOT_OFF 300
+#define AIC_FOOT_SIDE [1.15, 1.4, 1.7, 2.1, 2.6]
+#define AIC_FOOT_LONGER 2
+#define AIC_FOOT_MORE 1500
 // the armed vehicle that goes with it (AIC_fnc_escortFor, AIC_fnc_escortWatch): a group of
 // STRENGTH or more; speeds set every PERIOD s, GAP m ahead of the truck at SPEED km/h; in a
 // fight it stays until QUIET s after the last shot, FIGHT s at most

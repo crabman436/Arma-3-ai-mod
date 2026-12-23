@@ -270,6 +270,8 @@ On the road:
 
 - **Roads round the enemy** (`safeRoads`): vehicles drive round places the
   enemy holds. If there is no such road, squads get off before him and walk.
+- **On foot round the enemy** (`walkRound`): squads on a long march keep clear
+  of the places the enemy is known to hold.
 - **No drive past the enemy** (`shutRoads`): if every road to an attack leads
   past another place the enemy holds, tanks, APCs and gun cars do not drive on.
   They gather before it or get another job.
@@ -1652,6 +1654,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `orderOfMarch` | false | Leave it off for now: in five test battles the columns of this version lost 22 of their 42 vehicles on the way to an attack, and those drove on alone. A better version is written, but it has not been tried in the game yet (see "Phased assaults"). When it is on, the squads of an attack get on at one loading place and its vehicles go there in a column, armour first, with fixed distances; empty trucks drive home together (off: each vehicle sets out by itself as soon as it is loaded) |
 | `safeRoads` | true | Vehicles with a long way to go drive round the places the enemy holds. If no road leads round them, squads get off before the enemy and walk the rest (off: everybody takes the shortest road) |
 | `shutRoads` | true | Needs `safeRoads`. If every road to an attack leads past another place the enemy holds, tanks, APCs and gun cars do not drive past him: they assemble where the road is still safe, or the commander uses them for something else (off: they drive on) |
+| `walkRound` | true | Squads on foot on a long march go round the places the enemy is known to hold (off: they walk straight past them) |
 | `frontPostures` | true | Each part of the front decides for itself: attack where it is strong although the army as a whole defends, hold where the enemy is stronger, pull back from a place that cannot be held (never from a base) |
 | `operations` | true | The commander fights one operation at a time: a main attack, supporting attacks near it and a reserve, called off when losses get too high (off: the best targets are picked afresh every cycle; no feints, no attack prepared ahead as `keepPressure` does, and attacks do not wait for each other as with `hHour`) |
 | `blockAssaults` | true | Assaults take a large town block by block instead of sweeping it from the edge to the middle (see "Phased assaults, reserves and quick-reaction forces") |
@@ -2182,6 +2185,15 @@ not, they are free again at once: the commander sends other troops to that attac
 and may use the vehicles for the place that is in the way. Everybody else drives
 on.
 
+**On foot round the enemy** (`walkRound`). A squad on foot on its way to an attack,
+to a place it is to help or hold, or home does not walk past another place the
+enemy is known to hold: it goes round, 300 m from the edge of it, by one point
+beside it. It turns off on the way too, when it becomes known only then that the
+place is held. The way round may be twice as long as the straight one, and 1500 m
+longer at most; if there is none, the squad goes straight on. A town nobody has
+reported as held is not avoided, and neither is the target itself. Feints,
+patrols, scouts, lookouts and ambushes go where they are sent.
+
 **Quick-reaction forces** (`useQRF`, with `manageGarrisons`). Every base the
 general holds with at least two (`qrfMinVehicleGroups`) motorised or mechanised
 groups that are at the base, at 70 % strength or more and not shaken keeps the
@@ -2709,6 +2721,7 @@ from the RPT:
   keep each other waiting (`t_jam`),
   squads that trade blocks of a town to save way (`t_trade`),
   squads that keep marching under fire from far away (`t_steady`),
+  squads on foot that go round a held place (`t_walk_round`),
   men who run to their positions in a fight (`t_post_run`),
   groups that leave command (`t_letgo`),
   the Eden modules as a mission maker sets them (`t_module`),

@@ -147,6 +147,8 @@ private _enemies = _cmd getOrDefault ["knownEnemies", []];
 if !(_enemies isEqualType []) then { _enemies = []; };
 private _defRadius = [_cmd, "objectiveRadius"] call AIC_fnc_getSetting;
 private _useSteady = ([_cmd, "steadyMarch"] call AIC_fnc_getSetting) isEqualTo true;
+// the places the enemy is known to hold, for squads on foot that march past one (AIC_fnc_walkRound)
+private _heldPlaces = if (([_cmd, "walkRound"] call AIC_fnc_getSetting) isEqualTo true) then {[_cmd, AIC_FOOT_OFF] call AIC_fnc_enemyPlaces} else {[]};
 private _useQRF = ([_cmd, "useQRF"] call AIC_fnc_getSetting) isEqualTo true
     && {([_cmd, "manageGarrisons"] call AIC_fnc_getSetting) isEqualTo true};
 private _steady = ([_cmd, "steadyAssaults"] call AIC_fnc_getSetting) isEqualTo true;
@@ -396,6 +398,10 @@ private _consolidate = [];
                     ["%1: group %2 marches on", [_side, groupId _group]] call AIC_fnc_log;
                 };
             };
+        };
+        if (_heldPlaces isNotEqualTo [] && {!_close} && {!_contact} && {_type == "INF"} && {isNull objectParent _leader} && {_task in ["ATTACK", "REINFORCE", "DEFEND", "RTB"]}) then {
+            private _aim = [_cmd, _rec getOrDefault ["objective", ""]] call AIC_fnc_getObjective;
+            [_cmd, _group, _rec, _heldPlaces, _aim getOrDefault ["pos", []]] call AIC_fnc_walkRound;
         };
     };
 

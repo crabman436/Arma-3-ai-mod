@@ -198,6 +198,8 @@ class CfgFunctions
             class bestPlace {};
             class setMarch {};
             class marchContact {};
+            class footWay {};
+            class walkRound {};
             class splitForAttack {};
             class townDefence {};
             class takeNextBlock {};
