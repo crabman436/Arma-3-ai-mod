@@ -652,6 +652,11 @@
 #define AIC_AHEAD_SEATS 4
 #define AIC_AHEAD_REACH 120
 #define AIC_AHEAD_WAIT 300
+// a place of ours is attacked: so many trucks come forward to the squads next to it, no farther than
+// HELP m from it, the same truck again after AGAIN s
+#define AIC_AHEAD_TRUCKS 2
+#define AIC_AHEAD_HELP 5000
+#define AIC_AHEAD_AGAIN 900
 
 // ---------------------------------------------------------------- crowds
 // this many infantry groups with their leaders this close (m) are a crowd:

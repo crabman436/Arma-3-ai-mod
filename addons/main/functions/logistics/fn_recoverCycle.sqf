@@ -79,6 +79,8 @@ private _together = ([_cmd, "fallBackTogether"] call AIC_fnc_getSetting) isEqual
 // (asked every cycle: AIC_fnc_spareTruck counts from the first time)
 private _attackFirst = [_cmd] call AIC_fnc_ridesWanted;
 _attackFirst = _attackFirst && { ([_cmd, "keepPressure"] call AIC_fnc_getSetting) isEqualTo true };
+// and for squads that walk to a place of ours under attack
+_attackFirst = ((([_cmd] call AIC_fnc_helpWanted) select 0) isNotEqualTo []) || { _attackFirst };
 
 // a recovery given up: the group is left to the garrison system (IDLE where
 // it stands, so garrisonCycle homes it; a DEFEND of a held place or the base stays)

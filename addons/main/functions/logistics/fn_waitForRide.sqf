@@ -18,7 +18,7 @@
  *     - it has waited less than AIC_WAVE_WAIT_PER_KM s per km of the way.
  *       (On foot a km takes about 250 s, in a vehicle about 80 s.)
  *   With setting "ridesForAttack" only squads with a longer way are "before"
- *   it. And a squad that has less than half of the way of another one to the
+ *   it, and those that help a place under attack (AIC_fnc_helpWanted). And a squad that has less than half of the way of another one to the
  *   same objective (AIC_RIDES_LONGER) sets out later, not to stand there alone:
  *   as soon as the other one, who rides, will not need longer than it does on
  *   foot, after AIC_RIDES_LATER s at the latest.
@@ -79,7 +79,8 @@ if ((time - _since) > ([AIC_WAVE_WAIT_PER_KM * _way / 1000, AIC_RIDES_LATER] sel
 private _men = {alive _x} count (units _group);
 private _useAir = ([_cmd, "useAir"] call AIC_fnc_getSetting) isEqualTo true && {[true] call AIC_fnc_flyingWeather};
 private _vehicles = 0;
-private _waiting = 0;
+// (squads that help a place under attack get theirs first)
+private _waiting = if (_longFirst) then {count (([_cmd] call AIC_fnc_helpWanted) select 0)} else {0};
 {
     if !(_y isEqualType createHashMap) then {continue};
     private _g = _y getOrDefault ["group", grpNull];

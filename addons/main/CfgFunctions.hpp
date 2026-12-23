@@ -297,6 +297,9 @@ class CfgFunctions
             class ridesWanted {};
             class spareTruck {};
             class ridesAhead {};
+            class placeAttacked {};
+            class helpWanted {};
+            class rideFaster {};
             class loadingPlace {};
             class joinColumn {};
             class columnWatch {};

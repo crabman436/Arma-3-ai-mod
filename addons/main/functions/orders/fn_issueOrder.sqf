@@ -451,14 +451,21 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
         if ([_cmd, _group, _task, _pos, _objective] call AIC_fnc_airliftFor) exitWith { _task = "TRANSPORTED"; };
         // a helicopter ride another squad is just boarding near by, going the same way (AIC_fnc_joinRide)
         if ([_cmd, _group, _task, _pos, _objective] call AIC_fnc_joinRide) exitWith { _task = "TRANSPORTED"; };
-        // (a vehicle that a squad with a much longer way waits for, and could use, is for that squad)
+        // (a vehicle that help for a place under attack could use, or a squad with a much longer way that
+        // waits for one, is for them; and help does not wait for one that comes from too far away)
         private _yields = false;
-        private _longFirst = _task == "ATTACK" && {!_force} && {([_cmd, "ridesForAttack"] call AIC_fnc_getSetting) isEqualTo true};
+        private _first = ([_cmd, "ridesForAttack"] call AIC_fnc_getSetting) isEqualTo true;
+        private _longFirst = _first && {_task == "ATTACK"} && {!_force};
+        private _helps = _first && {_task in ["REINFORCE", "DEFEND"]} && {[_cmd, _objective] call AIC_fnc_placeAttacked};
         private _fnc_ride = {
             private _g = [_cmd, _group, _pos] call AIC_fnc_findTransport;
-            if (!_longFirst || {isNull _g}) exitWith {_g};
+            if (isNull _g || {!_longFirst && {!_helps}}) exitWith {_g};
             private _v = _g getVariable ["AIC_transportVehicle", objNull];
-            if ((([_cmd, _group, "", _v] call AIC_fnc_longerWay) select 0) < AIC_RIDES_LONGER * (_leader distance2D _pos)) exitWith {_g};
+            private _left = _leader distance2D _pos;
+            private _his = if (_helps) then {[_v, _leader, _left] call AIC_fnc_rideFaster} else {
+                (([_cmd, _group, "", _v] call AIC_fnc_longerWay) select 0) < AIC_RIDES_LONGER * _left && {(([_cmd, _v] call AIC_fnc_helpWanted) select 0) isEqualTo []}
+            };
+            if (_his) exitWith {_g};
             _g setVariable ["AIC_transportVehicle", nil];
             _yields = true;
             grpNull

@@ -1,0 +1,86 @@
+// help for a place of ours under attack comes before everything else (AIC_fnc_helpWanted, setting "ridesForAttack"): from
+// the alarm on no truck goes on an errand and one comes forward to the squad next to that place, a squad that goes
+// there on foot is picked up before one that attacks, an attack leaves it the truck, and nobody waits for a
+// truck that takes longer than the way on foot
+#include "\z\aic\addons\main\script_component.hpp"
+private _id = "RIDESHELP";
+private _c = [west, [["ridesForAttack", true], ["useParadrop", false], ["useAirlift", false], ["useAir", false], ["useHeadlessClients", false], ["transportMinDistance", 1200]]] call AIC_T_cmd;
+private _gd = _c get "groupData";
+private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };
+private _base = [0, -800] call AIC_T_at;
+private _placePos = [0, 2600] call AIC_T_at;
+private _nextPos = [0, 900] call AIC_T_at;
+private _enemyPos = [2600, 900] call AIC_T_at;
+private _place = [_c, _placePos, "HelpPlace", 150, 1, "MARKER"] call AIC_fnc_addObjective;
+private _next = [_c, _nextPos, "HelpNext", 150, 1, "MARKER"] call AIC_fnc_addObjective;
+private _enemy = [_c, _enemyPos, "HelpEnemy", 150, 1, "MARKER"] call AIC_fnc_addObjective;
+{ _x set ["owner", west]; } forEach [_place, _next];
+_enemy set ["owner", east];
+private _pid = _place get "id";
+private _eid = _enemy get "id";
+(["B_Truck_01_transport_F", _base] call AIC_T_veh) params ["", "_t1"];
+(["B_Truck_01_transport_F", _base getPos [30, 90]] call AIC_T_veh) params ["", "_t2"];
+private _garrison = [west, _nextPos, 6] call AIC_T_squad;
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+_c deleteAt "plan";
+_c set ["operation", createHashMap];
+{ (_x call _fnc_rec) set ["task", "IDLE"]; } forEach [_t1, _t2];
+(_garrison call _fnc_rec) set ["task", "DEFEND"];
+(_garrison call _fnc_rec) set ["objective", _next get "id"];
+private _fnc_errand = { params [["_urgent", false]]; ([_c, _base, 3000, "", 0, _urgent] call AIC_fnc_errandTruck) isNotEqualTo [] };
+private _fnc_ahead = { [_t1, _t2] select { (((_x call _fnc_rec) getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""]) isEqualTo "AHEAD" } };
+
+// --- the alarm --------------------------------------------------------------------------------------
+[_c] call AIC_fnc_ridesAhead;
+[_id, [] call _fnc_errand && { (call _fnc_ahead) isEqualTo [] }, "all is calm: a truck may go on an errand, none comes forward"] call AIC_T_check;
+_place set ["alarmTime", time];
+_place set ["alarmPos", _placePos getPos [300, 0]];
+[_id, !([] call _fnc_errand) && { [true] call _fnc_errand }, "alarm: no truck for an errand, but for a man who would die"] call AIC_T_check;
+[_c] call AIC_fnc_ridesAhead;
+private _ahead = call _fnc_ahead;
+[_id, count _ahead == 1, format ["%1 truck comes forward to the squad next to it", count _ahead]] call AIC_T_check;
+[_c] call AIC_fnc_ridesAhead;
+[_id, count (call _fnc_ahead) == 1, "not a second one for the same squad"] call AIC_T_check;
+private _keep = +(_c get "helpRides");
+(_c get "helpRides") set [0, time - AIC_RIDES_HOLD - 1];
+[_id, [] call _fnc_errand, "after ten minutes one may go on an errand again"] call AIC_T_check;
+_c set ["helpRides", _keep];
+if (_ahead isEqualTo []) exitWith {};
+private _free = ([_t1, _t2] - _ahead) select 0;
+private _fr = _free call _fnc_rec;
+
+// --- who gets the other truck -------------------------------------------------------------------------
+private _help = [west, _base getPos [60, 180], 6] call AIC_T_squad;
+private _attack = [west, _base getPos [60, 0], 6] call AIC_T_squad;
+private _late = [west, _base getPos [60, 270], 6] call AIC_T_squad;
+private _close = [west, _placePos getPos [1400, 90], 6] call AIC_T_squad;
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+_place set ["alarmTime", time];
+(_c get "settings") set ["useTransport", false];
+[_c, _help, "REINFORCE", _placePos, _pid, true] call AIC_fnc_issueOrder;
+[_c, _attack, "ATTACK", _enemyPos, _eid, true] call AIC_fnc_issueOrder;
+(_c get "settings") set ["useTransport", true];
+([_c] call AIC_fnc_helpWanted) params ["_squads", "_places"];
+[_id, (_squads apply { _x select 1 }) isEqualTo [hashValue _help] && { _places isEqualTo [_pid] }, format ["setup: one squad goes there on foot (%1, %2)", _squads, _places]] call AIC_T_check;
+
+_c deleteAt "transportPool";
+[_c, _late, "ATTACK", _enemyPos, _eid] call AIC_fnc_issueOrder;
+[_id, ((_late call _fnc_rec) get "task") isNotEqualTo "TRANSPORTED" && { (_fr get "task") isEqualTo "IDLE" }, format ["a squad that is to attack leaves it the truck (task %1)", (_late call _fnc_rec) get "task"]] call AIC_T_check;
+_c deleteAt "transportPool";
+[_c, _close, "REINFORCE", _placePos, _pid] call AIC_fnc_issueOrder;
+[_id, ((_close call _fnc_rec) get "task") isEqualTo "REINFORCE", format ["one with %1 m to go does not wait for a truck that is %2 m away (task %3)",
+    round ((leader _close) distance2D _placePos), round ((leader _free) distance2D leader _close), (_close call _fnc_rec) get "task"]] call AIC_T_check;
+_c deleteAt "transportPool";
+[_c] call AIC_fnc_ridesAhead;
+private _hr = _help call _fnc_rec;
+[_id, (_hr get "task") isEqualTo "TRANSPORTED" && { ((_hr getOrDefault ["final", createHashMap]) getOrDefault ["task", ""]) isEqualTo "REINFORCE" } && { ((_attack call _fnc_rec) get "task") isEqualTo "ATTACK" },
+    format ["the help is picked up, the attack walks (tasks %1, %2)", _hr get "task", (_attack call _fnc_rec) get "task"]] call AIC_T_check;
+
+// --- it is over ---------------------------------------------------------------------------------------
+_place set ["alarmTime", -1e6];
+[_c] call AIC_fnc_ridesAhead;
+[_id, (call _fnc_ahead) isEqualTo [], "no alarm any more: the truck that came forward drives home"] call AIC_T_check;
