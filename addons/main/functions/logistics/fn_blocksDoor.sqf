@@ -24,10 +24,14 @@
 params [["_pos", [], [[]]], ["_dir", 0, [0]]];
 
 if (count _pos < 2) exitWith {false};
-(nearestTerrainObjects [_pos, ["HOUSE", "BUILDING", "HOSPITAL", "FUELSTATION", "CHURCH", "CHAPEL"], AIC_PARK_GATE + 25, false, true]) findIf {
+(nearestTerrainObjects [_pos, ["HOUSE", "BUILDING", "HOSPITAL", "FUELSTATION", "CHURCH", "CHAPEL"], 75, false, true]) findIf {
     private _b = _x;
+    // (a terminal or a big hangar reaches far from its middle)
+    (boundingBoxReal [_b, "Geometry"]) params ["_lo", "_hi"];
+    private _half = (((_hi select 0) - (_lo select 0)) max ((_hi select 1) - (_lo select 1))) / 2;
+    private _off = _b distance2D _pos;
     private _doors = [];
-    if ((_b distance2D _pos) < 35) then {
+    if (_off < 1.5 * _half + 10) then {
         for "_i" from 1 to (getNumber (configOf _b >> "numberOfDoors")) do {
             private _at = _b selectionPosition [format ["Door_%1_trigger", _i], "Memory"];
             if (_at isNotEqualTo [0, 0, 0]) then {_doors pushBack (_b modelToWorld _at)};
@@ -49,10 +53,8 @@ if (count _pos < 2) exitWith {false};
     || {
         // a hangar: nothing of it between its middle and the place, so its gate is there
         ((toLowerANSI typeOf _b) find "hangar") >= 0 && {
-            (boundingBoxReal [_b, "Geometry"]) params ["_lo", "_hi"];
             private _c = getPosWorld _b;
-            private _half = (((_hi select 0) - (_lo select 0)) max ((_hi select 1) - (_lo select 1))) / 2;
-            (_c distance2D _pos) < _half + AIC_PARK_GATE && {
+            _off < _half + AIC_PARK_GATE && {
                 ((lineIntersectsSurfaces [
                     [_c select 0, _c select 1, (getTerrainHeightASL _c) + 1.8], [_pos select 0, _pos select 1, (getTerrainHeightASL _pos) + 1.8],
                     objNull, objNull, true, 5, "GEOM", "NONE"
