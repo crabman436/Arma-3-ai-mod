@@ -4,6 +4,12 @@
 // it and all get there. Then a place with the enemy all round it: the squad gets off before him
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "SAFE_ROAD";
+// (the independents are the enemy here: the mission's sides are friends otherwise, and a place of
+// theirs would be no danger to anybody; put back at the end)
+private _friendI = west getFriend independent;
+independent setFriend [west, 0];
+west setFriend [independent, 0];
+private _fnc_friends = { independent setFriend [west, _friendI]; west setFriend [independent, _friendI]; };
 private _hq = [14566, 16654, 0];
 private _c = [west, [["safeRoads", true], ["useAir", false], ["useArtillery", false], ["useAirlift", false], ["dynamicSquads", false], ["cacheDistance", 0], ["manageDynSim", false], ["useRecon", false], ["fortifyObjectives", false], ["useQRF", false]]] call AIC_T_cmd;
 private _gd = _c get "groupData";
@@ -69,7 +75,7 @@ private _t = time;
     _o set ["owner", west];
 } forEach [["Stavros", [12950, 15041, 0]], ["Athira", [14039, 18728, 0]], ["Lakka", [12282, 15732, 0]], ["Anthrakia", [16584, 16104, 0]], ["Telos", [16207, 17296, 0]], ["Neochori", [12502, 14337, 0]]];
 [_id, _target isNotEqualTo [], format ["there is a place with a road round the enemy (after %1 s)", round (time - _t)]] call AIC_T_check;
-if (_target isEqualTo []) exitWith {};
+if (_target isEqualTo []) exitWith { call _fnc_friends; };
 private _place = _mid get "pos";
 private _keep = (_mid get "radius") + AIC_ROAD_OFF;
 private _own = ["RoadTarget", _target, 150, west] call _fnc_place;
@@ -188,3 +194,4 @@ _sRec2 deleteAt "roadWalk";
 [_c, _squad2, "DEFEND", _far, _own2 get "id", true] call AIC_fnc_issueOrder;
 [_id, (_sRec2 getOrDefault ["task", ""]) isEqualTo "TRANSPORTED", format ["(without the note it would ride again: %1)", _sRec2 getOrDefault ["task", ""]]] call AIC_T_check;
 [_id, ({ alive _x } count [_truck, _car, _help, _truck2]) == 4, "all vehicles are whole"] call AIC_T_check;
+call _fnc_friends;
