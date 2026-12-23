@@ -164,6 +164,8 @@ To keep a group out of the general's hands, put this in the leader's init:
 (group this) setVariable ["AIC_exclude", true, true];
 ```
 
+A drone on a player's UAV terminal is left alone without that.
+
 To let the general command a group but keep it where you placed it (a
 checkpoint, a tower), use this instead. It defends there and joins no attack:
 
@@ -288,6 +290,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `pursuit` | true | When a place is taken and the enemy is seen leaving it, up to three armed vehicles that are strong enough go after him, 1.5 km and seven minutes at most |
 | `clearMines` | true | Enemy mines on a road or in a place of yours, once they are seen or a vehicle has run onto one: vehicles stop short of them (five minutes at most) and a squad's engineer clears them. Mines that a side knows of when its commander starts are left alone |
 | `lookouts` | true | Three men of a garrison near the enemy lie outside the place where they see most of the ground on his side, raise the alarm when he comes and run home when he gets close |
+| `scoutDrones` | true | A man who carries a small drone in his backpack (a UAV operator with a Darter) sends it up before the main attack to look at the place, and in front of a place of yours that expects an attack. It comes back after ten minutes, or when his squad boards or falls back. Soldiers may shoot it down. Two at a time for each side; a side whose men carry none sends none |
 | `garrisonLife` | true | Where it is quiet, half of each garrison squad is off duty: men sit together beside their building, a pair walks the streets, then they change over. At an alarm everybody runs to his post |
 | `garrisonLifeRange` | 1500 | Only for places with a player within this many metres, 0 for all places |
 | `secureCaptured` | true | After a capture two squads search the buildings, those where the enemy was seen first. The defence faces the way he went, and worn-out squads are relieved by a fresh one from a base and go back for new men |
@@ -1914,6 +1917,7 @@ from the RPT:
   enemy mines on a road (`t_clear`),
   a town held by stored squads (`t_stored_town`),
   men a ride left behind (`t_stragglers`),
+  scout drones (`t_drone`),
   and vehicles at a base: parking (`t_parking`),
   supply points (`t_supply`), towing (`t_tow`, `t_tow_ends`) and getting unstuck (`t_stuck`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from

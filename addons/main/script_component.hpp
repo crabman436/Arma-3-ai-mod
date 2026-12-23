@@ -398,6 +398,27 @@
 #define AIC_LOOKOUT_TIME 2400
 #define AIC_LOOKOUT_SEES 1300
 #define AIC_LOOKOUT_CLOSE 170
+// scout drones (AIC_fnc_droneCycle, AIC_fnc_droneWatch, AIC_fnc_droneEnd): MAX of a side in the air, sent up at most
+// RANGE m from the place by a man with no enemy known within CLEAR m, his squad not hit for CALM s; for a place
+// of ours enemies seen in the last FRESH s within FRONT m count, it looks AHEAD m outside at most; HEIGHT m up
+// (helicopters fly at 75 to 175 m) in a circle of CIRCLE m; called back after TIME s or with less than FUEL left;
+// it has START s to get off the ground and LAND s to come down; it is put back into its bag by a man within
+// PICK m; the place and the squad rest AGAIN s
+#define AIC_DRONE_MAX 2
+#define AIC_DRONE_RANGE 3000
+#define AIC_DRONE_CLEAR 400
+#define AIC_DRONE_CALM 120
+#define AIC_DRONE_FRESH 240
+#define AIC_DRONE_FRONT 2500
+#define AIC_DRONE_AHEAD 900
+#define AIC_DRONE_HEIGHT 200
+#define AIC_DRONE_CIRCLE 300
+#define AIC_DRONE_TIME 600
+#define AIC_DRONE_FUEL 0.25
+#define AIC_DRONE_START 60
+#define AIC_DRONE_LAND 60
+#define AIC_DRONE_PICK 100
+#define AIC_DRONE_AGAIN 900
 // the command post (AIC_fnc_commandPost): men of its staff, m within which an
 // enemy alone in it takes it, m without a known enemy and s for a new one, s
 // between two tries to find a staff, how much slower orders and reports are

@@ -7,6 +7,8 @@
 
         Algorithm (one engine target query per observer):
           - collect the leaders of all commanded groups once ([group, leader]);
+            a scout drone (AIC_fnc_droneCycle) is one more pair of eyes for the
+            squad of the man who flies it, as long as he is fit;
           - every observer leader lists the hostile targets it knows within
             AIC_INTEL_RANGE (AIC_fnc_hostileTargets: perceived position,
             perceived side, position error, the object, when last seen). A
@@ -108,6 +110,13 @@ private _hcKnown = [] call AIC_fnc_hcKnown;
 private _observers = ((_cmd getOrDefault ["groups", []]) select { !isNull _x && { alive leader _x } }) apply {
     [_x, leader _x]
 };
+{
+    private _man = _y getOrDefault ["man", objNull];
+    private _pilot = driver (_y getOrDefault ["veh", objNull]);
+    if (alive _man && { alive _pilot } && { !captive _man } && { (_man getVariable ["AIC_down", -1]) < 0 }) then {
+        _observers pushBack [group _man, leader (group _pilot)];
+    };
+} forEach (_cmd getOrDefault ["drones", createHashMap]);
 
 // ------------------------------------------------------------ previous contacts by group hash
 private _previous = createHashMap;

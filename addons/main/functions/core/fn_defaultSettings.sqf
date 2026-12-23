@@ -181,6 +181,9 @@ createHashMapFromArray [
     ["ambushes", true],
     // a few men on high ground outside a place near the enemy raise the alarm early (AIC_fnc_lookoutCycle)
     ["lookouts", true],
+    // a man with a small drone in his backpack sends it up: over the place of the main attack before
+    // the assault, and in front of a place that expects an attack (AIC_fnc_droneCycle)
+    ["scoutDrones", true],
     ["layMines", true],
     ["useMorale", true],
     ["orderDelay", 1.0],

@@ -8,7 +8,8 @@
         without a general) and releases its groups (they keep their current
         waypoints and AI behaviour). Transport helipads of the records and
         the motor pools of the bases (AIC_fnc_parkSlot: "heliPads" deleted,
-        "parkSlots" / "heliSlots" and their "...Claims" keys removed) go too.
+        "parkSlots" / "heliSlots" and their "...Claims" keys removed) go too,
+        and so do scout drones in the air (AIC_fnc_droneEnd).
 
     Parameters:
         0: SIDE - side whose commander is removed
@@ -98,6 +99,9 @@ private _toWake = (_cmd getOrDefault ["groups", []]) select { _x isEqualType grp
     if (!isNull (_y select 0)) then { [_y select 0, "enableAI", "LIGHTS"] call AIC_fnc_do; };
 } forEach (_cmd getOrDefault ["darkDrivers", createHashMap]);
 _cmd set ["darkDrivers", createHashMap];
+
+// scout drones in the air: gone, and back on the men who sent them up
+{ [_cmd, _x, "OVER"] call AIC_fnc_droneEnd; } forEach (values (_cmd getOrDefault ["drones", createHashMap]));
 
 // pads of airlifts still under way (AIC_fnc_airliftCycle, lift key "pad")
 {
