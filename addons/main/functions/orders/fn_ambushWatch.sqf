@@ -7,7 +7,8 @@
  *   (AIC_fnc_layMines). They open fire when an enemy they know of is within
  *   AIC_AMBUSH_ZONE m of the point on the road or close to one of them (on
  *   foot AIC_AMBUSH_FOOT m: attackers walk in across the fields), or
- *   when they are shot at. A force AIC_AMBUSH_ODDS times as strong, or
+ *   when they are shot at. Enemies they see farther off they report to the
+ *   place (AIC_fnc_watchReport, setting "earlyAlarm"). A force AIC_AMBUSH_ODDS times as strong, or
  *   armour when nobody has an anti-tank weapon, is let through. After
  *   AIC_AMBUSH_FIGHT s, a third of the men lost, or nobody left to shoot at,
  *   they go home; unused they are relieved after AIC_AMBUSH_TIME s. Any
@@ -35,6 +36,11 @@ private _rec = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [ha
 private _entry = createHashMapFromArray [["group", _group], ["road", _road], ["spot", _spot], ["state", "GO"], ["since", time]];
 (_cmd getOrDefault ["ambushes", createHashMap, true]) set [_objId, _entry];
 private _fnc_alive = {(units _group) select {alive _x}};
+// what they see of the enemy they report to the place, without a shot (setting "earlyAlarm")
+private _place = [_cmd, _objId] call AIC_fnc_getObjective;
+private _reports = ([_cmd, "earlyAlarm"] call AIC_fnc_getSetting) isEqualTo true && {count _place > 0};
+private _out = if (_reports) then {(_place get "pos") getPos [5000, (_place get "pos") getDir _road]} else {[]};
+private _lastLook = time;
 private _fnc_ours = {!isNull _group && {(_rec getOrDefault ["task", ""]) isEqualTo "AMBUSH"} && {(_cmd getOrDefault ["enabled", true]) isEqualTo true}};
 
 // ---------------------------------------------------------------- the way there
@@ -47,6 +53,7 @@ waitUntil {
         _free = true;
         [_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;
     };
+    if (_reports && {call _fnc_ours}) then {[_cmd, _group, _place, _out, 0, "the ambush team %1 (on its way)"] call AIC_fnc_watchReport};
     private _l = [_group] call AIC_fnc_groupLeader;
     !(call _fnc_ours) || {isNull _l} || {time > _limit} || {(_l distance2D _spot) < 20}
 };
@@ -91,6 +98,10 @@ if (_there) then {
         if !(call _fnc_ours) exitWith {};
         _men = call _fnc_alive;
         if (_men isEqualTo []) exitWith {};
+        if (_reports && {(time - _lastLook) >= 4}) then {
+            [_cmd, _group, _place, _out, time - _lastLook, "the ambush team %1"] call AIC_fnc_watchReport;
+            _lastLook = time;
+        };
         // down once they are at their places
         {
             if (_x isEqualTo _engineer && {_x getVariable ["AIC_laying", false]}) then {continue};

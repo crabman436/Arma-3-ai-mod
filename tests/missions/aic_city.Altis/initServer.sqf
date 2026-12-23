@@ -18,6 +18,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_life.sqf",
     "tests\t_base_life.sqf",
     "tests\t_lookout.sqf",
+    "tests\t_enemy_base.sqf",
     "tests\t_pursuit.sqf",
     "tests\t_dark.sqf",
     "tests\t_clear.sqf",

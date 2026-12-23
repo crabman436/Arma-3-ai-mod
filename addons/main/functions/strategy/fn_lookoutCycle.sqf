@@ -2,7 +2,7 @@
  * Name: AIC_fnc_lookoutCycle
  * Description:
  *   Lookouts (setting "lookouts"; once per commander cycle). A place we hold
- *   with an enemy place, or an enemy seen in the last AIC_AMBUSH_SEEN s,
+ *   with an enemy place (his main base too: AIC_fnc_enemyBases), or an enemy seen in the last AIC_AMBUSH_SEEN s,
  *   within AIC_LOOKOUT_RANGE m and nobody known close by sends
  *   AIC_LOOKOUT_MEN men to high ground AIC_LOOKOUT_OUT m outside of it on
  *   that side, from where they see the approach (AIC_fnc_lookoutWatch). They
@@ -38,7 +38,7 @@ if (!(([_cmd, "lookouts"] call AIC_fnc_getSetting) isEqualTo true) || {count _ou
 private _now = time;
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _objectives = (_cmd getOrDefault ["objectives", []]) select {_x isEqualType createHashMap};
-private _enemy = (_objectives select {
+private _enemy = ((_objectives + ([_cmd] call AIC_fnc_enemyBases)) select {
     private _o = _x getOrDefault ["owner", sideUnknown];
     _o in [west, east, independent] && {_o isNotEqualTo _side} && {(_side getFriend _o) < AIC_HOSTILE_FRIEND}
 }) apply {_x get "pos"};

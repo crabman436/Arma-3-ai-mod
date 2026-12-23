@@ -79,6 +79,7 @@ class CfgFunctions
             class getObjective {};
             class nearestThreat {};
             class enemyPlaces {};
+            class enemyBases {};
             class updateObjectives {};
         };
 
@@ -163,6 +164,7 @@ class CfgFunctions
             class crewWatch {};
             class sentryWatch {};
             class raiseAlarm {};
+            class watchReport {};
             class lookoutWatch {};
             class droneWatch {};
             class droneEnd {};
@@ -240,6 +242,8 @@ class CfgFunctions
             class canLeaveGarrison {};
             class garrisonQrf {};
             class garrisonStandTo {};
+            class manGun {};
+            class manGuns {};
             class garrisonCycle {};
             class garrisonLife {};
             class placeCalm {};

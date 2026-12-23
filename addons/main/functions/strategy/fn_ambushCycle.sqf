@@ -41,7 +41,7 @@ if (count _ambushes >= AIC_AMBUSH_MAX) exitWith {count _ambushes};
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _objectives = (_cmd getOrDefault ["objectives", []]) select {_x isEqualType createHashMap};
-private _enemy = _objectives select {
+private _enemy = (_objectives + ([_cmd] call AIC_fnc_enemyBases)) select {
     private _o = _x getOrDefault ["owner", sideUnknown];
     _o in [west, east, independent] && {_o isNotEqualTo _side} && {(_side getFriend _o) < AIC_HOSTILE_FRIEND}
 };

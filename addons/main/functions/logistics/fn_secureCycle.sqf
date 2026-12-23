@@ -81,7 +81,7 @@ private _status = _cmd getOrDefault ["garrisons", createHashMap];
                     _best = _d;
                     _obj set ["enemyWay", +(_x get "pos")];
                 };
-            } forEach _objectives;
+            } forEach (_objectives + ([_cmd] call AIC_fnc_enemyBases));
         };
     };
 

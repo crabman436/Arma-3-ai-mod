@@ -161,7 +161,7 @@ if (_threatPos isEqualTo []) then {
         if (_o isNotEqualTo _side && { _o isNotEqualTo sideUnknown } && { (_side getFriend _o) < AIC_HOSTILE_FRIEND } && { _p isEqualType [] } && { count _p >= 2 } && { (_p distance2D _c) < _best }) then {
             _best = _p distance2D _c; _threatPos = _p;
         };
-    } forEach ((_cmd getOrDefault ["objectives", []]) select { _x isEqualType createHashMap });
+    } forEach (((_cmd getOrDefault ["objectives", []]) select { _x isEqualType createHashMap }) + ([_cmd] call AIC_fnc_enemyBases));
 };
 private _threatDir = if (_threatPos isNotEqualTo []) then { _c getDir _threatPos } else {
     private _hq = _cmd getOrDefault ["hq", []];

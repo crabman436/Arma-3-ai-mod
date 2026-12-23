@@ -70,7 +70,7 @@ private _main = (_cmd getOrDefault ["operation", createHashMap]) getOrDefault ["
 } forEach _objectives;
 
 // enemies on the ground seen lately outside their own places: they are on their way to somewhere
-private _theirs = ((_cmd getOrDefault ["objectives", []]) select {
+private _theirs = (((_cmd getOrDefault ["objectives", []]) + ([_cmd] call AIC_fnc_enemyBases)) select {
     private _o = _x getOrDefault ["owner", sideUnknown];
     _o in [west, east, independent] && {_o isNotEqualTo _side} && {(_side getFriend _o) < AIC_HOSTILE_FRIEND} && {count (_x getOrDefault ["pos", []]) >= 2}
 }) apply {[_x get "pos", (_x getOrDefault ["radius", 300]) + 100]};

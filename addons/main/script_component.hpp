@@ -268,6 +268,12 @@
 #define AIC_SENTRY_RANGE 700
 #define AIC_ALARM_TIME 300
 #define AIC_ALARM_REPEAT 60
+// what an alarm is answered with (AIC_fnc_buildTargets): a squad of which one man has been seen counts as
+// SQUAD power, also one that far (m) from where the alarm says the enemy is, and that many times
+// all of it is wanted at the place
+#define AIC_ALARM_SQUAD 6
+#define AIC_ALARM_NEAR 400
+#define AIC_ALARM_WANT 1.2
 
 // ---------------------------------------------------------------- attacks
 // attacks on objectives at once, by stance (concentration of force)
@@ -513,6 +519,15 @@
 #define AIC_LOOKOUT_TIME 2400
 #define AIC_LOOKOUT_SEES 1300
 #define AIC_LOOKOUT_CLOSE 170
+// whoever watches for a place reports the enemy (AIC_fnc_watchReport): a force that stands within NEAR m of its
+// edge or comes towards it, a vehicle or FORCE men; the next alarm of that place AGAIN s later, the same group again
+// after SAME s or once it is CLOSER m nearer; squads in the place look round every LOOK s
+#define AIC_WATCH_NEAR 1000
+#define AIC_WATCH_FORCE 4
+#define AIC_WATCH_AGAIN 240
+#define AIC_WATCH_SAME 900
+#define AIC_WATCH_CLOSER 300
+#define AIC_WATCH_LOOK 40
 // a look through field glasses (AIC_fnc_scanGround): how far (m) with GLASSES or the sights of a vehicle,
 // with the bare EYES, by night without (DARK) and with night vision (NVG); squads looked at at a time
 #define AIC_SCAN_GLASSES 1300
@@ -1077,6 +1092,11 @@
 // ---------------------------------------------------------------- garrisons / dynamic simulation
 // a garrison stays stood to this long (s) after the last alert (objective key "alertTime")
 #define AIC_STANDTO_HOLD 300
+// guns of a place under attack get a new man (AIC_fnc_manGuns): so many a cycle, empty for WAIT s, he comes
+// from at most NEAR m away
+#define AIC_GUNS_AT_ONCE 2
+#define AIC_GUN_WAIT 20
+#define AIC_GUN_NEAR 100
 // the wake radius covers an enemy moving this fast (m/s) for one loop interval (dynSimCycle)
 #define AIC_WAKE_SPEED 25
 // s one look at all units serves the steps of a cycle (AIC_fnc_unitPicture; an enemy drives on meanwhile)

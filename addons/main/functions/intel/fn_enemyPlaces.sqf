@@ -1,8 +1,8 @@
 /*
  * Name: AIC_fnc_enemyPlaces
  * Description:
- *   The places the commander knows an enemy holds (objective "owner"), as
- *   circles to keep out of. A place he attacks counts too while nobody has
+ *   The places the commander knows an enemy holds (objective "owner", and
+ *   the enemy's main base: AIC_fnc_enemyBases), as circles to keep out of. A place he attacks counts too while nobody has
  *   seen who holds it (owner unknown, an assault on it in "assaults"): the
  *   road to the assembly area on its far side would lead right through it.
  *   Squads are not set down and do not assemble in
@@ -38,5 +38,5 @@ private _out = [];
     };
     if ((_x getOrDefault ["id", ""]) isEqualTo _but || {count _pos < 2}) then {continue};
     _out pushBack [_pos, (_x getOrDefault ["radius", 300]) + _keep];
-} forEach (_cmd getOrDefault ["objectives", []]);
+} forEach ((_cmd getOrDefault ["objectives", []]) + ([_cmd] call AIC_fnc_enemyBases));
 _out

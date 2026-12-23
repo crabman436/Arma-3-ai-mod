@@ -27,7 +27,7 @@
 params [["_cmd", createHashMap, [createHashMap]], ["_held", [], [[]]]];
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
-private _enemy = ((_cmd getOrDefault ["objectives", []]) select {
+private _enemy = (((_cmd getOrDefault ["objectives", []]) + ([_cmd] call AIC_fnc_enemyBases)) select {
     private _o = _x getOrDefault ["owner", sideUnknown];
     _o in [west, east, independent] && {_o isNotEqualTo _side} && {(_side getFriend _o) < AIC_HOSTILE_FRIEND}
 }) apply {_x getOrDefault ["pos", []]};

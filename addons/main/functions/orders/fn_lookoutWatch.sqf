@@ -4,8 +4,8 @@
  *   Lookouts from their way out to their way home (spawned by
  *   AIC_fnc_lookoutCycle, task "LOOKOUT", one script per team). On their
  *   high ground they lie down, hold their fire and watch the side the enemy
- *   would come from through their field glasses (AIC_fnc_scanGround). Enemies on the ground that move towards the place, or
- *   are nearer to it than the lookouts, raise its alarm (AIC_fnc_raiseAlarm)
+ *   would come from through their field glasses. Enemies on the ground that move towards the place,
+ *   are nearer to it than the lookouts, or gather near it, raise its alarm (AIC_fnc_watchReport)
  *   well before the sentries see them. Being shot at, or an enemy within
  *   AIC_LOOKOUT_CLOSE m, sends them home at a run; else they are relieved
  *   after AIC_LOOKOUT_TIME s. Any other order ends it.
@@ -33,7 +33,6 @@ private _side = _cmd getOrDefault ["side", sideUnknown];
 private _rec = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _group, createHashMap];
 private _obj = [_cmd, _id] call AIC_fnc_getObjective;
 private _pos = _obj getOrDefault ["pos", _spot];
-private _radius = _obj getOrDefault ["radius", 300];
 private _reach = _spot distance2D _pos;
 private _fnc_on = {
     !isNull _group && {(_rec getOrDefault ["task", ""]) isEqualTo "LOOKOUT"} && {(_cmd getOrDefault ["enabled", true]) isEqualTo true}
@@ -70,38 +69,11 @@ if (call _fnc_on && {((leader _group) distance2D _spot) < 40}) then {
     };
     if (call _fnc_on) then {[_group, "setBehaviourStrong", "STEALTH"] call AIC_fnc_do};
     private _there = time;
-    private _told = [];
     while {_why isEqualTo "" && {call _fnc_on}} do {
         sleep 4;
-        private _leader = leader _group;
-        // (as in AIC_fnc_sentryWatch: a team on a headless client reports through its leader)
-        private _rows = if (local _group) then {
-            private _list = [];
-            {_list append ([_x, _side, AIC_LOOKOUT_SEES] call AIC_fnc_hostileTargets)} forEach ((units _group) select {alive _x});
-            _list
-        } else {
-            (([] call AIC_fnc_hcKnown) getOrDefault [hashValue _group, [[]]]) select 0
-        };
-        // (not known to the men yet in this moment)
-        _rows = _rows + (([_group, _side, _from, 4] call AIC_fnc_scanGround) apply {[getPosATL _x, "", side group effectiveCommander _x, 0, _x, 0]});
-        private _found = [];
-        private _close = false;
-        {
-            _x params ["_p", "", "_s", "", "_t", ["_err", 0]];
-            if (isNull _t || {!alive _t} || {captive _t} || {_err > 150} || {_t isKindOf "Air"} || {!(_s in [west, east, independent])}) then {continue};
-            if ((_p distance2D _leader) < AIC_LOOKOUT_CLOSE) then {_close = true};
-            if ((_p distance2D _pos) > _radius + AIC_LOOKOUT_SEES + 300) then {continue};
-            // on his way to the place, or already nearer to it than we are
-            private _v = velocity (vehicle _t);
-            private _off = abs ((((_v select 0) atan2 (_v select 1)) - (_p getDir _pos) + 540) % 360 - 180);
-            private _coming = (vectorMagnitude _v) > 1 && {_off < 60};
-            if (_coming || {(_p distance2D _pos) < _reach}) then {_found pushBackUnique [_t, _p]};
-        } forEach _rows;
-        if (_found isNotEqualTo [] && {(time - (_obj getOrDefault ["alarmTime", -1e6])) > AIC_ALARM_REPEAT} && {(_found findIf {!((_x select 0) in _told)}) >= 0}) then {
-            (_found select 0) params ["_t", "_p"];
-            [_cmd, _group, _obj, _p, (_found select [0, 3]) apply {_x select 0}, format ["lookouts of group %1 see %2", groupId _group, typeOf _t]] call AIC_fnc_raiseAlarm;
-            {_told pushBackUnique (_x select 0)} forEach _found;
-        };
+        // on his way to the place, or already nearer to it than we are: the alarm
+        ([_cmd, _group, _obj, _from, 4, "lookouts of group %1", _reach max 1] call AIC_fnc_watchReport) params ["", "_nearest"];
+        private _close = _nearest < AIC_LOOKOUT_CLOSE;
         _why = switch (true) do {
             case ((_rec getOrDefault ["lastHit", -1e6]) > _start): {"shot at"};
             case (_close): {"the enemy is close"};
