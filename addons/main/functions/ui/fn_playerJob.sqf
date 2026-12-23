@@ -8,7 +8,8 @@
         as a task of his squad on the map; AIC_fnc_playerJobCycle sees to it
         from there. Asked again while he has one, he gets another place, and
         the first task is cancelled; if there is no other he keeps it. Nobody
-        has to do it. Called on the server by his machine; only for a unit of
+        has to do it. A squad the commander gives orders to (setting
+        "excludePlayerGroups" off) gets no job. Called on the server by his machine; only for a unit of
         that machine.
         Commander key "playerJobs": hashValue group -> HashMap "group",
         "task", "kind", "id" (objective), "there" (s at the place), "last"
@@ -41,6 +42,7 @@ private _text = "";
 private _why = call {
     if (count _cmd == 0 || { ([_cmd, "playerJobs"] call AIC_fnc_getSetting) isNotEqualTo true }) exitWith { "nobody has a job for you" };
     if ((leader _group) isNotEqualTo _unit) exitWith { "only the leader of a squad can ask" };
+    if (_key in (_cmd getOrDefault ["groupData", createHashMap])) exitWith { "your squad has its orders already" };
     private _job = [_cmd, getPosATL _unit, _had getOrDefault ["id", ""]] call AIC_fnc_findJob;
     if (_job isEqualTo []) exitWith { ["nothing to do near you at the moment, go where you like", "there is no other job, stay with the one you have"] select (count _had > 0) };
     _job params ["_kind", "_obj", "_to", "_what"];

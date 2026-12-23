@@ -18,7 +18,6 @@ private _mine = ["PjMine", [-1500, 0], west] call _fnc_obj;
 private _enemy = ["PjEnemy", [1500, 0], east] call _fnc_obj;
 private _farther = ["PjFarther", [2500, 0], east] call _fnc_obj;
 { _x set ["ownerTime", time]; } forEach [_enemy, _farther]; // (looked at just now)
-private _hq = [_c, AIC_BASE_ID] call AIC_fnc_getObjective;
 _c set ["knownEnemies", []];
 _c set ["threats", []];
 _c set ["garrisons", createHashMap];
@@ -41,6 +40,12 @@ private _t1 = call _fnc_task;
 [_id, ([_lead] call AIC_fnc_playerJob) isNotEqualTo "" && { (call _fnc_task) isEqualTo _t1 }, "asked again, nothing else to do: he keeps it"] call AIC_T_check;
 private _n = call _fnc_go;
 [_id, _n == 1 && { !((_t1 call _fnc_state) in ["SUCCEEDED", "CANCELED", "FAILED"]) }, "far away from it: it goes on"] call AIC_T_check;
+
+private _data = _c getOrDefault ["groupData", createHashMap, true];
+_data set [hashValue _squad, createHashMapFromArray [["group", _squad]]];
+_why = [_lead] call AIC_fnc_playerJob;
+_data deleteAt (hashValue _squad);
+[_id, _why isNotEqualTo "" && { (call _fnc_task) isEqualTo _t1 }, format ["a squad with orders of its own gets no job (%1)", _why]] call AIC_T_check;
 
 // --- hold comes before it, and asking again gives another place
 _c set ["garrisons", createHashMapFromArray [[_mine get "id", createHashMapFromArray [["desired", 10], ["present", 2]]]]];

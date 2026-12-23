@@ -13,8 +13,8 @@
           "HOLD"   - done after AIC_JOB_HOLD s there; failed when it is lost
           "LOOK"   - done after AIC_JOB_LOOK s within AIC_JOB_LOOK_NEAR m;
                      cancelled when the place is ours
-        Cancelled too when no player is left in the squad, when the setting is
-        off or the commander goes. Server only, once per commander cycle.
+        Cancelled too when no player is left in the squad, when the commander
+        gives it orders himself now, when the setting is off or he goes. Server only, once per commander cycle.
 
     Parameters:
         0: HASHMAP - commander
@@ -49,7 +49,7 @@ if (([_cmd, "playerJobs"] call AIC_fnc_getSetting) isNotEqualTo true) then { _en
     private _leader = leader _group;
     private _state = "";
     private _say = "";
-    if (_end || { isNull _leader } || { count _obj == 0 } || { _players isEqualTo [] && { !_always } }) then { _state = "CANCELED"; } else {
+    if (_end || { isNull _leader } || { count _obj == 0 } || { _x in (_cmd getOrDefault ["groupData", createHashMap]) } || { _players isEqualTo [] && { !_always } }) then { _state = "CANCELED"; } else {
         private _pos = _obj get "pos";
         private _owner = _obj getOrDefault ["owner", sideUnknown];
         private _ours = _owner isEqualTo _side;
