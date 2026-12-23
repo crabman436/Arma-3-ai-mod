@@ -88,6 +88,9 @@ class CfgFunctions
         {
             file = "\z\aic\addons\main\functions\intel";
             class gatherIntel {};
+            class playerEyes {};
+            class playerLook {};
+            class playerSeen {};
             class hostileTargets {};
             class scanGround {};
             class unseen {};

@@ -1008,6 +1008,9 @@
 #define AIC_PLAYER_KITS 2
 #define AIC_PLAYER_HEAL 10
 #define AIC_PLAYER_HEAL_NEAR 20
+// what the leader of a player's squad sees (AIC_fnc_playerLook): enemies told at most, s an answer counts
+#define AIC_PLAYER_ROWS 40
+#define AIC_PLAYER_SEEN_OLD 90
 // s between two checks of the commander loop while it waits for the next cycle
 #define AIC_REPLAN_POLL 0.5
 // min seconds between two side-chat reports of one commander

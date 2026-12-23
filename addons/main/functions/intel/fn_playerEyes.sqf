@@ -1,0 +1,45 @@
+/*
+    Function: AIC_fnc_playerEyes
+
+    Description:
+        Squads led by a player are not under command, but what they see counts
+        for the commander of their side (setting "playerSightings"): this
+        gives AIC_fnc_gatherIntel their leaders as further observers. What a
+        man on another machine knows is known only there: his machine is asked
+        for it (AIC_fnc_playerLook) and the answer is used in the next cycle
+        ("playerSeen" in AIC_ns, AIC_fnc_playerSeen), up to AIC_PLAYER_SEEN_OLD
+        s. A group with "AIC_exclude" is left alone here too.
+        Server only, once per commander cycle.
+
+    Parameters:
+        0: HASHMAP - commander
+        1: ARRAY   - (optional, tests) groups instead of those led by players
+
+    Returns:
+        ARRAY - [group, leader] per squad
+
+    Example:
+        _observers append ([_cmd] call AIC_fnc_playerEyes);
+*/
+
+#include "\z\aic\addons\main\script_component.hpp"
+
+params [["_cmd", createHashMap, [createHashMap]], ["_made", [], [[]]]];
+
+if (!isServer || { count _cmd == 0 } || { ([_cmd, "playerSightings"] call AIC_fnc_getSetting) isNotEqualTo true }) exitWith { [] };
+private _side = _cmd getOrDefault ["side", sideUnknown];
+private _groups = if (_made isEqualTo []) then {
+    private _players = (allPlayers select { !(_x isKindOf "HeadlessClient_F") }) select { alive _x && { (leader group _x) isEqualTo _x } };
+    (_players apply { group _x }) select { (side _x) isEqualTo _side && { !(_x getVariable ["AIC_exclude", false]) } }
+} else { _made };
+
+private _seen = AIC_ns getOrDefault ["playerSeen", createHashMap, true];
+{
+    if ((time - ((_seen get _x) select 0)) > AIC_PLAYER_SEEN_OLD) then { _seen deleteAt _x; };
+} forEach (keys _seen);
+
+_groups apply {
+    private _leader = leader _x;
+    if (!local _leader) then { [_x, _side] remoteExecCall ["AIC_fnc_playerLook", owner _leader]; };
+    [_x, _leader]
+}

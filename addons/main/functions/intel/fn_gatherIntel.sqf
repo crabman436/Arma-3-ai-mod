@@ -9,6 +9,9 @@
           - collect the leaders of all commanded groups once ([group, leader]);
             a scout drone (AIC_fnc_droneCycle) is one more pair of eyes for the
             squad of the man who flies it, as long as he is fit;
+          - the leaders of squads led by a player see for the commander too
+            (AIC_fnc_playerEyes, setting "playerSightings"), at once: he says
+            it on the radio;
           - every observer leader lists the hostile targets it knows within
             AIC_INTEL_RANGE (AIC_fnc_hostileTargets: perceived position,
             perceived side, position error, the object, when last seen). A
@@ -62,6 +65,7 @@
 
     Parameters:
         0: HASHMAP - commander
+        1: ARRAY   - (optional, tests) groups that count as led by a player
 
     Returns:
         ARRAY - the "knownEnemies" contact records
@@ -73,7 +77,7 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_cmd", createHashMap, [createHashMap]]];
+params [["_cmd", createHashMap, [createHashMap]], ["_led", [], [[]]]];
 
 if (count _cmd == 0) exitWith { [] };
 
@@ -118,6 +122,8 @@ private _observers = ((_cmd getOrDefault ["groups", []]) select { !isNull _x && 
         _observers pushBack [group _man, leader (group _pilot)];
     };
 } forEach (_cmd getOrDefault ["drones", createHashMap]);
+_observers append ([_cmd, _led] call AIC_fnc_playerEyes);
+private _playerSeen = AIC_ns getOrDefault ["playerSeen", createHashMap];
 
 // ------------------------------------------------------------ previous contacts by group hash
 private _previous = createHashMap;
@@ -180,7 +186,8 @@ if (_observers isNotEqualTo []) then {
             [_ownLeader, _side, AIC_INTEL_RANGE] call AIC_fnc_hostileTargets
         } else {
             // the client's report may be a while old: check it again
-            ((_hcKnown getOrDefault [_ownKey, [[]]]) select 0) select {
+            private _told = if (_ownKey in _playerSeen) then { (_playerSeen get _ownKey) select 1 } else { (_hcKnown getOrDefault [_ownKey, [[]]]) select 0 };
+            _told select {
                 private _rObj = _x select 4;
                 private _rSide = _x select 2;
                 !isNull _rObj
