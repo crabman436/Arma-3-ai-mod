@@ -8,7 +8,9 @@
         and assigns each held base with at least "qrfMinVehicleGroups" fit
         MOTOR / MECH groups its strongest ready vehicle group (record
         "qrfSince": since when). For "qrfKeepTime" s it keeps the role also
-        when fewer of them are left there. A hunt at its own base
+        when fewer of them are left there. While a place within its reach
+        (AIC_QRF_RANGE) asks for help (objective "helpAsked", younger than
+        AIC_ALARM_TIME) one such group is enough. A hunt at its own base
         (AIC_fnc_huntCycle, record "hunt") is part of its job.
 
     Parameters:
@@ -71,6 +73,15 @@ private _fnc_atObjective = {
 // motorised / mechanised groups of its own there (a lone APC is not held
 // back from the attacks for it)
 private _qrfMin = round (([_cmd, "qrfMinVehicleGroups"] call AIC_fnc_getSetting) max 1);
+// (a place near by asks for help, AIC_fnc_buildTargets: then the only one goes too)
+private _asking = _homes select { (time - (_x getOrDefault ["helpAsked", -1e6])) < AIC_ALARM_TIME };
+private _fnc_min = {
+    params ["_base"];
+    if (_asking isEqualTo []) exitWith { _qrfMin };
+    private _p = (_objById getOrDefault [_base, createHashMap]) getOrDefault ["pos", []];
+    if (count _p < 2 || { (_asking findIf { (_x get "id") isNotEqualTo _base && { ((_x get "pos") distance2D _p) <= AIC_QRF_RANGE } }) < 0 }) exitWith { _qrfMin };
+    1
+};
 private _qrfKeep = ([_cmd, "qrfKeepTime"] call AIC_fnc_getSetting) max 0;
 // (after an intruder at its own base: still at home)
 private _fnc_hunts = {
@@ -131,7 +142,7 @@ private _bestVehByBase = createHashMap;
         case ((_rec getOrDefault ["antiAir", false]) isEqualTo true): { "it is anti-air" };
         case (_strength < 0.7): { "its strength is too low" };
         case (_useMorale && { _morale < AIC_MORALE_SHAKY }): { "its morale is shaken" };
-        case ((_vehCounts getOrDefault [_base, 0]) < _qrfMin && { (time - (_rec getOrDefault ["qrfSince", -1e6])) >= _qrfKeep }): { format ["the base has fewer than %1 vehicle groups, it fights with the rest", _qrfMin] };
+        case ((_vehCounts getOrDefault [_base, 0]) < ([_base] call _fnc_min) && { (time - (_rec getOrDefault ["qrfSince", -1e6])) >= _qrfKeep }): { format ["the base has fewer than %1 vehicle groups, it fights with the rest", _qrfMin] };
         case ((_rec getOrDefault ["home", ""]) isNotEqualTo _base): { "it has a new home" };
         case ([_rec] call _fnc_broken): { "it is broken" };
         case (!(_task in ["IDLE", "DEFEND", "PATROL", "REINFORCE"]) && { !([_rec, _base] call _fnc_hunts) }): { format ["it is on %1", _task] };
@@ -154,7 +165,7 @@ if (_useQRF) then {
     {
         private _baseId = _x;
         if (_baseId in _qrfHeld) then { continue };
-        if ((_vehCounts getOrDefault [_baseId, 0]) < _qrfMin) then { continue };
+        if ((_vehCounts getOrDefault [_baseId, 0]) < ([_baseId] call _fnc_min)) then { continue };
         private _bestPair = _bestVehByBase getOrDefault [_baseId, []];
         if (_bestPair isNotEqualTo []) then {
             _bestPair params ["_bestPower", "_best"];

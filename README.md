@@ -482,7 +482,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `pursuit` | true | When a place is taken and the enemy is seen leaving it, up to three groups of armed vehicles, if together they are strong enough, go after him, 1.5 km and seven minutes at most |
 | `huntIntruders` | true | A weak enemy inside a place of ours that has raised its alarm, an armed car for example, is hunted: an armed vehicle and a team with launchers go after him from two sides while the others stay at their posts (off: everybody stays at his post) |
 | `clearMines` | true | Enemy mines on a road or in a place of yours, once they are seen or a vehicle has run onto one: vehicles stop short of them (five minutes at most) and a squad's engineer clears them. Mines that a side knows of when its commander starts are left alone |
-| `earlyAlarm` | true | Whoever watches reports an enemy force that comes towards a place or gathers near it: teams in ambush, patrols and the men at their posts too, not only sentries and lookouts (see "Bases and garrisons"). Off: only these two raise the alarm |
+| `earlyAlarm` | true | Whoever watches reports an enemy force that comes towards a place or gathers near it: teams in ambush, patrols and the men at their posts too, not only sentries and lookouts, and help sets out with the alarm (see "Bases and garrisons"). Off: only these two raise the alarm, and help is sent for the enemies seen within 700 m of the place |
 | `lookouts` | true | Three men of a garrison near the enemy lie outside the place where they see most of the ground on his side, raise the alarm when he comes and run home when he gets close |
 | `scoutDrones` | true | A man who carries a small drone in his backpack (a UAV operator with a Darter) sends it up before the main attack to look at the place, and in front of a place of yours that expects an attack. It comes back after ten minutes, or when his squad boards or falls back. Soldiers may shoot it down. Two at a time for each side; a side whose men carry none sends none |
 | `garrisonLife` | true | Where it is quiet, half of each garrison squad is off duty: men sit together beside their building, a pair walks the streets, then they change over. At an alarm everybody runs to his post |
@@ -811,6 +811,13 @@ or stops within 1000 m of its edge raises the alarm of that place, without a sho
 One or two scouts do not, nor does an enemy who stands in a place of his own. The
 general gets this report at once. The alarm goes to this place only, at most every four minutes,
 and for the same squad again after a quarter of an hour, or when it has come 300 m nearer.
+
+Help sets out with the alarm, too, not when the first houses are lost. Of a squad 900 m
+away a man or two are seen, so the general takes every squad seen there for a whole one, and a
+truck nobody has got off yet for a squad that is still aboard. If that is more than the
+garrison can meet, the place asks for help, and he sends what is missing from the places
+near by that can spare it. For a single squad nobody comes, nor for enemies who stand in
+a place of their own.
 
 When a threat cluster comes within 800 m of a garrisoned objective's edge, the
 garrison **stands to**. Its patrols come in and take positions facing the
@@ -1912,7 +1919,8 @@ was seen (at once if the enemy took it) it drives back to its base and is the
 QRF again. A QRF
 that breaks, retreats or gets a new home loses the role, and the base picks a
 new one. If only the base's other vehicle groups leave, it keeps the job for
-ten minutes (`qrfKeepTime`).
+ten minutes (`qrfKeepTime`). While a place within its reach asks for help with an
+alarm (`earlyAlarm`), a base with only one such group sends that one.
 
 #### Fire support with the assault
 
@@ -2357,7 +2365,8 @@ from the RPT:
   two attacks and a helicopter that arrive together (`t_h_hour`),
   help on its way to a place that falls (`t_help`),
   an armed car in a base (`t_hunt`),
-  an alarm that comes before the attack (`t_early_alarm`),
+  an alarm that comes before the attack (`t_early_alarm`) and the help that
+  sets out with it (`t_alarm_help`),
   guns that stay manned (`t_keep_guns`),
   garrisons, the wounded, prisoners and towing with squads on a headless client
   (`t_hc_steps`, needs `HC=1`),

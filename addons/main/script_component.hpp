@@ -268,6 +268,12 @@
 #define AIC_SENTRY_RANGE 700
 #define AIC_ALARM_TIME 300
 #define AIC_ALARM_REPEAT 60
+// what an alarm is answered with (AIC_fnc_buildTargets): a squad of which one man has been seen counts as
+// SQUAD power, also one that far (m) from where the alarm says the enemy is, and that many times
+// all of it is wanted at the place
+#define AIC_ALARM_SQUAD 6
+#define AIC_ALARM_NEAR 400
+#define AIC_ALARM_WANT 1.2
 
 // ---------------------------------------------------------------- attacks
 // attacks on objectives at once, by stance (concentration of force)
