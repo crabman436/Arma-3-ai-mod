@@ -29,6 +29,8 @@
  *   0: GROUP  - vehicle group
  *   1: NUMBER - the order token the posts belong to
  *   2: ARRAY  - (optional) position of the nearest threat, default [] (none)
+ *   3: NUMBER - (optional) which watch this is: it ends when "AIC_vehWatchId" of
+ *               the group is no longer this number (default: its number now)
  *
  * Returns:
  *   Nothing (spawned)

@@ -16,6 +16,8 @@
 
     Parameters:
         0: ANYTHING - value to encode (may be nil)
+        1: NUMBER - (optional) levels of nesting above it, only for its calls to
+                    itself; deeper than 16 gives null (default: 0)
 
     Returns:
         STRING - JSON text (no whitespace)
