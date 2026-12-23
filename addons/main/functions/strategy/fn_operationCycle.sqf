@@ -114,7 +114,7 @@ private _fnc_open = {
 private _fnc_state = {
     params ["_id"];
     private _men = (_op get "men") getOrDefault [_id, []];
-    private _lost = if (_men isEqualTo []) then {0} else {({!alive _x} count _men) / (count _men)};
+    private _lost = if (_men isEqualTo []) then {0} else {({!alive _x || {_x getVariable ["AIC_prisoner", false]}} count _men) / (count _men)};
     private _obj = _byId getOrDefault [_id, createHashMap];
     if (count _obj == 0) exitWith {[0, _lost, false]};
     if ([_id] call _fnc_ours) exitWith {[1, _lost, true]};
@@ -167,7 +167,7 @@ if (count _op > 0) then {
     private _dead = 0;
     {
         _sent = _sent + count _y;
-        _dead = _dead + ({!alive _x} count _y);
+        _dead = _dead + ({!alive _x || {_x getVariable ["AIC_prisoner", false]}} count _y);
     } forEach _men;
     private _lossShare = if (_sent < AIC_OP_LOSS_MEN) then {0} else {_dead / _sent};
     _op set ["lossShare", _lossShare];

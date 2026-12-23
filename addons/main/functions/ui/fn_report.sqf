@@ -192,6 +192,8 @@ if ((allPlayers findIf { (side group _x) isEqualTo _side && { !(_x isKindOf "Hea
     _last set ["shortOf", +(_cmd getOrDefault ["shortOf", createHashMap])];
     _last set ["convoyLost", +(_cmd getOrDefault ["convoyLost", []])];
     _last set ["broughtBack", _cmd getOrDefault ["broughtBack", 0]];
+    _last set ["surrendered", _cmd getOrDefault ["surrendered", 0]];
+    _last set ["prisonersTaken", _cmd getOrDefault ["prisonersTaken", 0]];
     _last set ["commit", _commit];
     _last set ["reserves", _reserves];
     _last set ["goes", _goes];
@@ -278,6 +280,9 @@ private _shortOf = _cmd getOrDefault ["shortOf", createHashMap];
 private _convoyLost = _cmd getOrDefault ["convoyLost", []];
 // wounded brought back to a base (AIC_fnc_woundedCycle)
 private _broughtBack = _cmd getOrDefault ["broughtBack", 0];
+// own men who gave up, prisoners brought in (AIC_fnc_surrenderCycle)
+private _surrendered = _cmd getOrDefault ["surrendered", 0];
+private _prisonersTaken = _cmd getOrDefault ["prisonersTaken", 0];
 private _commit = (_advice getOrDefault ["commit", false]) isEqualTo true;
 if (!_commit && { count _last > 0 }) then {
     _commit = (_last getOrDefault ["pendingCommit", false]) isEqualTo true;
@@ -372,6 +377,8 @@ private _fnc_storeBaseline = {
     _target set ["shortOf", +_shortOf];
     _target set ["convoyLost", +_convoyLost];
     _target set ["broughtBack", _broughtBack];
+    _target set ["surrendered", _surrendered];
+    _target set ["prisonersTaken", _prisonersTaken];
     _target set ["commit", _commit];
     _target set ["reserves", _reserves];
     _target set ["goes", _goes];
@@ -595,6 +602,14 @@ if (count _convoyLost >= 2 && { _convoyLost isNotEqualTo (_last getOrDefault ["c
 private _backNow = _broughtBack - (_last getOrDefault ["broughtBack", 0]);
 if (_backNow > 0) then {
     _parts pushBack format ["%1 wounded are back at base", _backNow];
+};
+private _gaveNow = _surrendered - (_last getOrDefault ["surrendered", 0]);
+if (_gaveNow > 0) then {
+    _parts pushBack format ["%1 of our men, surrounded and out of ammunition, have surrendered", _gaveNow];
+};
+private _takenNow = _prisonersTaken - (_last getOrDefault ["prisonersTaken", 0]);
+if (_takenNow > 0) then {
+    _parts pushBack format ["%1 prisoners have been brought in", _takenNow];
 };
 
 // assaults that failed or were called off (the advised abort is announced above)
