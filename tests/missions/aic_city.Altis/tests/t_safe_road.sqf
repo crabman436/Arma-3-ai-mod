@@ -74,6 +74,19 @@ private _place = _mid get "pos";
 private _keep = (_mid get "radius") + AIC_ROAD_OFF;
 private _own = ["RoadTarget", _target, 150, west] call _fnc_place;
 
+// --- a place that is attacked counts too while nobody has seen who holds it
+private _fnc_counts = {
+    params ["_owner", "_attacked"];
+    _mid set ["owner", _owner];
+    _c set ["assaults", createHashMapFromArray ([[], [[_mid get "id", createHashMapFromArray [["id", _mid get "id"]]]]] select _attacked)];
+    private _n = { (_x select 0) isEqualTo _place } count ([_c, _start, _target] call AIC_fnc_roadDangers);
+    _mid set ["owner", independent];
+    _c set ["assaults", createHashMap];
+    _n
+};
+private _counts = [[sideUnknown, true], [sideUnknown, false], [west, true], [independent, false]] apply { _x call _fnc_counts };
+[_id, _counts isEqualTo [1, 0, 0, 1], format ["on that road the place counts as a danger when it is attacked and nobody knows its owner, or an enemy holds it (attacked %1, not attacked %2, ours %3, the enemy's %4)", _counts select 0, _counts select 1, _counts select 2, _counts select 3]] call AIC_T_check;
+
 // --- they set out
 private _fnc_on = { params ["_cls", "_m", "_dir"]; [_cls, [_hq getPos [_m, _dir], 150] call AIC_fnc_roadPos] call AIC_T_veh };
 (["B_Truck_01_transport_F", 40, 0] call _fnc_on) params ["_truck", "_tGrp"];
