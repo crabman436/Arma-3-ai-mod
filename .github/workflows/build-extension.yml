@@ -29,6 +29,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: python3 extension/aic_jev/check_dist.py
+      # (the licences of the packages in the binaries: new package or version, new notices)
+      - run: python3 extension/aic_jev/notices.py
 
   windows:
     name: Windows (aic_jev_x64.dll)
@@ -59,11 +61,12 @@ jobs:
         run: |
           mkdir -p out
           cp target/x86_64-pc-windows-msvc/release/aic_jev.dll out/aic_jev_x64.dll
+          cp dist/THIRD_PARTY_NOTICES.txt out/
           ls -l out
       - uses: actions/upload-artifact@v7
         with:
           name: aic_jev-windows
-          path: extension/aic_jev/out/aic_jev_x64.dll
+          path: extension/aic_jev/out/
           if-no-files-found: error
 
   linux:
@@ -129,10 +132,11 @@ jobs:
         run: |
           mkdir -p out
           cp target/x86_64-unknown-linux-gnu/release/libaic_jev.so out/aic_jev_x64.so
+          cp dist/THIRD_PARTY_NOTICES.txt out/
           chmod +x out/aic_jev_x64.so
           ls -l out
       - uses: actions/upload-artifact@v7
         with:
           name: aic_jev-linux
-          path: extension/aic_jev/out/aic_jev_x64.so
+          path: extension/aic_jev/out/
           if-no-files-found: error
