@@ -269,7 +269,7 @@ On the road:
 - **No drive past the enemy** (`shutRoads`): if every road to an attack leads
   past another place the enemy holds, tanks, APCs and gun cars do not drive on.
   They gather before it or get another job.
-- **Escorts** (`convoyEscorts`): an armed vehicle drives ahead of a supply
+- **Escorts** (`convoyEscorts`, off for now, see the known limits below): an armed vehicle drives ahead of a supply
   truck, and convoys keep away from where others were attacked.
 - **Mines** (`clearMines`): vehicles stop short of enemy mines that have been
   seen, and an engineer clears them.
@@ -328,6 +328,9 @@ Known limits:
 - Lookouts are off by default (`lookouts`). In the test the team goes out and
   lies down in the right place, but it did not notice a squad walking towards
   it, even at 180 m.
+- Convoy escorts are off by default (`convoyEscorts`): after an attack on a
+  convoy the next one can take the same road again without an escort, where that
+  road runs far from the straight line between the two bases.
 - Mortars get no new shells: each fires what it has at the start of the
   mission. After that assaults get no fire and no smoke from them.
 - With ACE3 loaded supply trucks have nothing to give. ACE empties them so that
@@ -505,7 +508,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `garrisonLifeRange` | 1500 | `garrisonLife` and `baseLife` are only for places with a player within this many metres (0: for all places) |
 | `baseLife` | false | Off for now, until its last fault is repaired (the commanders of some tanks and APCs stay in their seats). On: where it is quiet, the crews of parked armed vehicles sit beside them while the gunner keeps watch, and man them at an alarm or an order. Repairs are done by men kneeling beside the vehicle and take longer the worse the damage is. Only with a player within `garrisonLifeRange`; for the crews also with `useVehicleParks` and `spreadParking` on |
 | `secureCaptured` | true | After a capture two squads search the buildings, those where the enemy was seen first. The defence faces the way he went, and worn-out squads are relieved by a fresh one from a base and go back for new men |
-| `convoyEscorts` | true | Needs `limitedSupplies`. An armed vehicle of the main base drives ahead of a supply convoy. In an ambush it stays and fights while the truck turns round. For the next 45 minutes convoys take another road past that place, or go there only with an escort when there is none |
+| `convoyEscorts` | false | Off for now (see the known limits under "What is new"). Needs `limitedSupplies`. An armed vehicle of the main base drives ahead of a supply convoy. In an ambush it stays and fights while the truck turns round. For the next 45 minutes convoys take another road past that place, or go there only with an escort when there is none |
 | `useMorale` | true | Groups have morale: losses and a fallen leader shake them, shaky groups get no new attacks, broken groups fall back to a rally point (see "Morale, rally points and reaction times") |
 | `orderDelay` | 1.0 | Multiplier on the time planned orders take to reach the groups; 0 = at once (the old behaviour) |
 | `commandPost` | true | The headquarters is a real place at the general's main base: a tent, a radio mast, a generator and two men. While it is destroyed or taken, orders and reports take at least twice as long (see "The command post"). Off: there is no such place, and nothing to lose |
@@ -1364,7 +1367,7 @@ With `supplyPoints` off the trucks drive to every vehicle; with
 
 **Supply convoys** (`limitedSupplies`). A base that runs short of something gets
 it from the main base, one truck at a time. The truck does not take a road with
-enemies known near it. With `convoyEscorts` convoys are safer:
+enemies known near it. With `convoyEscorts` (off for now, see the known limits under "What is new") convoys are safer:
 
 - An armed vehicle drives about 50 m ahead of the truck: a motorised or
   mechanised group of the main base at 70 % strength or more, not its
