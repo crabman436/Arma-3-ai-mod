@@ -1751,9 +1751,10 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
         } forEach _rest;
         // (all of it counts, also who has something to do in this plan: a few enemies near
         // the place where it waits, say, a ride there, or men stored as data. Else a second one
-        // would form. Not who has gone back for new men)
+        // would form. Not who has gone back for new men, is broken or on the run: nobody can send them)
         {
             if (_y isEqualType createHashMap && {(_y getOrDefault ["opReserve", false]) isEqualTo true} && {count (_y getOrDefault ["recover", createHashMap]) == 0}
+                && {(_y getOrDefault ["brokenUntil", -1]) <= time} && {(_y getOrDefault ["task", ""]) isNotEqualTo "RETREAT"}
                 && {((units (_y getOrDefault ["group", grpNull])) findIf {alive _x}) >= 0 || {(_y getOrDefault ["cache", []]) isNotEqualTo []}}) then {_held = _held + ((_y getOrDefault ["power", 0]) max 0)};
         } forEach _groupData;
         private _order = [];

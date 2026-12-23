@@ -128,11 +128,16 @@ _c set ["threats", [createHashMapFromArray [
 _c set ["threatGridTime", -1];
 _c set ["threatRev", (_c getOrDefault ["threatRev", 0]) + 1];
 private _busy = call _fnc_new;
-{ (_x call _fnc_rec) deleteAt "opReserve" } forEach _reserve;
 _c set ["threats", []];
 _c set ["threatRev", (_c getOrDefault ["threatRev", 0]) + 1];
+{ (_x call _fnc_rec) set ["brokenUntil", time + 600] } forEach _reserve;
+private _shaken = call _fnc_new;
+{ (_x call _fnc_rec) set ["brokenUntil", -1] } forEach _reserve;
+private _back = call _fnc_new;
+{ (_x call _fnc_rec) deleteAt "opReserve" } forEach _reserve;
 private _gone = call _fnc_new;
 [_id, _quiet == 0 && { _busy == 0 } && { _gone > 0 }, format ["the reserve counts its squads also when they have enemies to look after: %1 new ones without, %2 with enemies near its place; %3 once there is no reserve", _quiet, _busy, _gone]] call AIC_T_check;
+[_id, _shaken > 0 && { _back == 0 }, format ["its squads are broken: others take their place (%1), none once they are back (%2)", _shaken, _back]] call AIC_T_check;
 _c set ["assaults", createHashMap];
 
 // --- its place is attacked in the moment the main attack is won: it does not leave either -------
