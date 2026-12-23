@@ -65,8 +65,10 @@ private _base = [_c, getPosATL _fullGun, "MortarBase", 100, 1, "BASE"] call AIC_
 _base set ["owner", west];
 _base set ["isBase", true];
 private _fnc_store = {
-    params ["_has"];
+    params ["_has", ["_busy", -1]];
     [_fullGun, "SMOKE", 0] call _fnc_leave;
+    _fullGun setVariable ["AIC_topUp", nil];
+    _fullGun setVariable ["AIC_gunBusy", _busy];
     [_c, _base, "ammo", 0] call AIC_fnc_baseStock;
     (_base get "stock") set ["ammo", _has];
     sleep 0.5;
@@ -75,5 +77,13 @@ private _fnc_store = {
     [([_fullGun] call _fnc_all) isEqualTo _new, (_base get "stock") get "ammo"]
 };
 private _empty = [0] call _fnc_store;
+private _firing = [2, time + 60] call _fnc_store;
+[_id, _firing isEqualTo [false, 2], format ["one that fires a mission is left alone until it is done %1", _firing]] call AIC_T_check;
 private _some = [2] call _fnc_store;
 [_id, _empty isEqualTo [false, 0] && { (_some select 0) } && { (_some select 1) < 2 }, format ["inside a base [full again, left in store]: empty store %1, store of 2 %2", _empty, _some]] call AIC_T_check;
+// its smoke is gone again at once (a gun whose smoke cannot be brought back): the store is not emptied for it
+[_fullGun, "SMOKE", 0] call _fnc_leave;
+private _left = (_base get "stock") get "ammo";
+sleep 0.5;
+[_c] call AIC_fnc_supplyCycle;
+[_id, ((_base get "stock") get "ammo") isEqualTo _left, format ["and asks for smoke once in %1 s only (store %2, then %3)", AIC_TOPUP_PAUSE, _left, (_base get "stock") get "ammo"]] call AIC_T_check;

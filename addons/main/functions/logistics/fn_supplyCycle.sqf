@@ -97,6 +97,15 @@ private _fnc_comes = {
     _pointsOn && {_v isKindOf "LandVehicle"} && {!(_v isKindOf "StaticWeapon")} && {canMove _v} && {(fuel _v) >= 0.04} && {alive ([_v] call AIC_fnc_driverOf)}
     && {(_points findIf {((_x select 0) distance2D _v) < AIC_RESUPPLY_RADIUS && {((_x select 1) arrayIntersect _needs) isNotEqualTo []}}) >= 0}
 };
+// a mortar that fires a mission or changes its place gets nothing until it is done
+// (AIC_fnc_moveGuns counts its shells to know when it has fired them all)
+private _fnc_gunWorks = {
+    params ["_v"];
+    if !(_v isKindOf "StaticWeapon") exitWith {false};
+    if ((_v getVariable ["AIC_gunBusy", -1]) >= time) exitWith {true};
+    private _g = group (gunner _v);
+    !isNull _g && {_g getVariable ["AIC_gunsMoving", false]}
+};
 private _fnc_serviceable = {
     params ["_v"];
     // (it is towed home: AIC_fnc_towCycle)
@@ -303,7 +312,7 @@ private _taken = [];
         if ((abs (speed _truck)) < 1) then {
             private _near = ((_truck nearEntities [["LandVehicle"], AIC_SUPPLY_REACH]) - [_truck]) select {
                 (side (group (effectiveCommander _x))) isEqualTo _side && {!isPlayer (effectiveCommander _x)} && {[_x] call _fnc_serviceable}
-                    && {(([_x] call _fnc_wants) findIf {_x in _stock}) >= 0}
+                    && {!([_x] call _fnc_gunWorks)} && {(([_x] call _fnc_wants) findIf {_x in _stock}) >= 0}
             };
             _dry = _near param [0, objNull];
         };
@@ -320,6 +329,8 @@ private _taken = [];
         continue;
     };
 
+    // (the truck waits beside it, AIC_SUPPLY_TIMEOUT at most)
+    if ([_target] call _fnc_gunWorks) then {continue};
     private _arrive = _rec getOrDefault ["supplyArrive", -1];
     if (_arrive < 0) then {
         _rec set ["supplyArrive", time];
@@ -352,8 +363,9 @@ if (_mortars) then {
             private _gun = objectParent _x;
             if (isNull _gun || {!(_gun isKindOf "StaticWeapon")} || {_x isNotEqualTo (gunner _gun)} || {isPlayer _x}) then {continue};
             private _i = _bases findIf {((_x get "pos") distance2D _gun) < ((_x getOrDefault ["radius", 300]) max 150)};
-            if (_i < 0 || {([_gun] call AIC_fnc_mortarNeeds) isEqualTo []}) then {continue};
-            if (([_cmd, _bases select _i, "ammo", 0.25] call AIC_fnc_baseStock) < 0.125) then {continue};
+            if (_i < 0 || {[_gun] call _fnc_gunWorks} || {([_gun] call AIC_fnc_mortarNeeds) isEqualTo []}) then {continue};
+            if (([_cmd, _bases select _i, "ammo", 0] call AIC_fnc_baseStock) < 0.125) then {continue};
+            [_cmd, _bases select _i, "ammo", 0.25] call AIC_fnc_baseStock;
             [_gun, ["ammo"]] call AIC_fnc_serviceVehicle;
             _served = _served + 1;
             ["%1: %2 gets new shells from the store of '%3'", [_side, typeOf _gun, (_bases select _i) get "id"]] call AIC_fnc_log;
@@ -460,7 +472,8 @@ private _safe = createHashMap;
             }
         ) then {
             private _urg = 1;
-            if (!canMove _v || { fuel _v < 0.1 }) then { _urg = _urg * 0.55; };
+            // (a mortar never drives: that is no reason to hurry)
+            if (!(_v isKindOf "StaticWeapon") && { !canMove _v || { fuel _v < 0.1 } }) then { _urg = _urg * 0.55; };
             if (([_v] call AIC_fnc_vehicleType) in ["ARMOR", "MECH", "HELI", "ARTY"]) then { _urg = _urg * 0.75; };
             if ("ammo" in _needs && { !([_v] call AIC_fnc_hasCombatAmmo) }) then { _urg = _urg * 0.65; };
             private _score = _d * _urg;
