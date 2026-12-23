@@ -97,6 +97,7 @@ class CfgFunctions
             class garrisonPost {};
             class garrisonVehicles {};
             class monitorVehiclePosts {};
+            class freeVehicles {};
             class vehiclePostWatch {};
             class holdVehicle {};
             class releaseVehicle {};

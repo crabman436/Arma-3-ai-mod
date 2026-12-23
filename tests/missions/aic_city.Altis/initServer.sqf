@@ -6,5 +6,6 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_defence.sqf",
     "tests\t_sweep.sqf",
     "tests\t_airfield.sqf",
+    "tests\t_stuck.sqf",
     "tests\t_parking.sqf"
 ]] call AIC_T_run;
