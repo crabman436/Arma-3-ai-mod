@@ -306,6 +306,17 @@
 #define AIC_FOLLOW_MEN 3
 #define AIC_ARMOUR_CLEAR 180
 #define AIC_ARMOUR_WAIT 900
+// lookouts (AIC_fnc_lookoutCycle, AIC_fnc_lookoutWatch): MEN men on high ground OUT m outside a
+// place with the enemy within RANGE m, MAX teams, relieved after TIME s, the next AGAIN s later;
+// they watch SEES m and go home when one is CLOSE m near
+#define AIC_LOOKOUT_RANGE 5000
+#define AIC_LOOKOUT_MEN 3
+#define AIC_LOOKOUT_OUT 450
+#define AIC_LOOKOUT_MAX 5
+#define AIC_LOOKOUT_AGAIN 600
+#define AIC_LOOKOUT_TIME 2400
+#define AIC_LOOKOUT_SEES 1300
+#define AIC_LOOKOUT_CLOSE 170
 // off duty in a garrison (AIC_fnc_garrisonLife): CALM s without contact or alarm and no enemy
 // known within THREAT m; a shift lasts SHIFT s, the next one PAUSE s after the men are back
 #define AIC_LIFE_CALM 300

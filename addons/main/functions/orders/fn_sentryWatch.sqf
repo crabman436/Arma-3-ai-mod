@@ -7,15 +7,7 @@
  *   headless client its leader's reported targets within that range of the
  *   sentry, AIC_fnc_hcKnown). The first target
  *   a sentry has recognised as a hostile side raises the alarm for the
- *   place the group defends:
- *     - the objective record gets "alarmTime" (time) and "alarmPos" (the
- *       perceived position); AIC_fnc_garrisonCycle stands the garrison to
- *       on it, AIC_fnc_alarmPos gives the defenders a side to face;
- *     - every group of the place (record "home" or "objective" is it) is
- *       woken and told about the target (reveal), so its leader's own intel
- *       picks it up next cycle;
- *     - one log line, "alarm at ...".
- *   One alarm per place per AIC_ALARM_REPEAT seconds.
+ *   place the group defends (AIC_fnc_raiseAlarm). One alarm per place per AIC_ALARM_REPEAT seconds.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -90,48 +82,6 @@ _foundKeys sort true;
 (_foundData select ((_foundKeys select 0) select 1)) params ["_spotted", "_where"];
 private _revealTargets = (_foundKeys select [0, 3]) apply { (_foundData select (_x select 1)) select 0 };
 
-_obj set ["alarmTime", time];
-_obj set ["alarmPos", _where];
-private _objPos = _obj getOrDefault ["pos", []];
-private _objR = _obj getOrDefault ["radius", 300];
-if (!(_objR isEqualType 0) || {_objR <= 0}) then {_objR = 300};
-// the general hears of it now, not at the end of his cycle (urgent if close to perimeter)
-if (([_cmd, "replanOnContact"] call AIC_fnc_getSetting) isEqualTo true) then {
-    private _urgentAlarm = count _objPos >= 2 && { (_where distance2D _objPos) <= (_objR + 150) };
-    [_cmd, format ["alarm at %1", _id], _urgentAlarm] call AIC_fnc_requestReplan;
-};
-
-// only groups at the place (DEFEND / PATROL / IDLE nearby) wake and learn of it
-private _nearR = (_objR * 1.5) max (_objR + 300);
-private _groupData = _cmd getOrDefault ["groupData", createHashMap];
-private _told = 0;
-{
-    private _r = _y;
-    if (
-        _r isEqualType createHashMap
-        && {(_r getOrDefault ["home", ""]) isEqualTo _id || {(_r getOrDefault ["objective", ""]) isEqualTo _id}}
-        && {(_r getOrDefault ["task", ""]) in ["DEFEND", "PATROL", "IDLE"]}
-    ) then {
-        private _g = _r getOrDefault ["group", grpNull];
-        private _ldr = [_g, false] call AIC_fnc_groupLeader;
-        if (!isNull _g && {!isNull _ldr} && {count _objPos < 2 || {(_ldr distance2D _objPos) <= _nearR}}) then {
-            [_cmd, _g, false] call AIC_fnc_setGroupSim;
-            { [_g, "reveal", [_x, 2.5]] call AIC_fnc_do; } forEach _revealTargets;
-            private _watchMen = (units _g) select {
-                alive _x && { isNull objectParent _x } && { !isPlayer _x }
-                && { !(_x getVariable ["AIC_sentry", false]) }
-                && { (behaviour _x) isNotEqualTo "COMBAT" }
-            };
-            if (_watchMen isNotEqualTo []) then {
-                [_watchMen, "doWatch", _where] call AIC_fnc_do;
-            };
-            _told = _told + 1;
-        };
-    };
-} forEach _groupData;
-
-["%1: alarm at '%2': a sentry of group %3 spotted %4 at %5, %6 groups told", [
-    _side, _obj getOrDefault ["name", _id], groupId _group, typeOf _spotted, mapGridPosition _where, _told
-]] call AIC_fnc_log;
+[_cmd, _group, _obj, _where, _revealTargets, format ["a sentry of group %1 spotted %2", groupId _group, typeOf _spotted]] call AIC_fnc_raiseAlarm;
 
 true

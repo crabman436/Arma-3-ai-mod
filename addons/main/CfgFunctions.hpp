@@ -75,6 +75,7 @@ class CfgFunctions
             class determineStance {};
             class operationCycle {};
             class ambushCycle {};
+            class lookoutCycle {};
             class feintCycle {};
             class frontPostures {};
             class scoreObjectives {};
@@ -125,6 +126,8 @@ class CfgFunctions
             class searchHouses {};
             class lifeWatch {};
             class sentryWatch {};
+            class raiseAlarm {};
+            class lookoutWatch {};
             class alarmPos {};
             class orderAssault {};
             class bestPlace {};

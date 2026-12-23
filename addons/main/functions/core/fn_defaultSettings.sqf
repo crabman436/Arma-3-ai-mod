@@ -159,6 +159,8 @@ createHashMapFromArray [
     // a team from a place near the enemy lies in wait at the road he would come
     // by, an engineer among them mines it (AIC_fnc_ambushCycle)
     ["ambushes", true],
+    // a few men on high ground outside a place near the enemy raise the alarm early (AIC_fnc_lookoutCycle)
+    ["lookouts", true],
     ["layMines", true],
     ["useMorale", true],
     ["orderDelay", 1.0],
