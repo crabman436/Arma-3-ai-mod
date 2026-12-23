@@ -127,8 +127,14 @@ _job set ["dest", (getPosATL _tower) getPos [20, 0]];
 call _fnc_cycle;
 [_id, _on && { ((_c getOrDefault ["workshop", []]) findIf { (_x get "veh") isEqualTo _car2 }) >= 0 } && { (_carG2 call _fnc_task) == "TOW" } && { (crew _car2) isNotEqualTo [] },
     format ["setup: the car is in the workshop with its crew aboard (%1, %2 men)", _carG2 call _fnc_task, count (crew _car2)]] call AIC_T_check;
-{ _x allowDamage false; moveOut _x } forEach (crew _car2);
+private _away = _car2 getPos [500, 180];
+private _off = crew _car2;
+{ _x allowDamage false; moveOut _x; unassignVehicle _x; _x setPosATL [_away select 0, _away select 1, 0] } forEach _off;
 sleep 1;
+{ if ((_x get "veh") isEqualTo _car2) then { _x set ["since", time - 7200] } } forEach (_c getOrDefault ["workshop", []]);
+call _fnc_cycle;
+[_id, damage _car2 < 0.1 && { _off isNotEqualTo [] } && { (_off findIf { !isNull objectParent _x || { (_x distance2D _car2) < 400 } }) < 0 },
+    format ["it is repaired, and its crew is not put aboard from %1 m away (damage %2)", _off apply { round (_x distance2D _car2) }, damage _car2]] call AIC_T_check;
 _car2 setDamage 1;
 sleep 1;
 call _fnc_cycle;

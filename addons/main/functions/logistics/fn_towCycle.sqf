@@ -299,7 +299,7 @@ private _towers = _records select {"tow" in _x};
 } forEach (keys _tows);
 if (!_on) exitWith {
     {[_x, "vehicle recovery is off"] call _fnc_end} forEach _towers;
-    {[_x get "veh", _x getOrDefault ["men", []]] call _fnc_freeCrew} forEach (_cmd getOrDefault ["workshop", []]);
+    {[_x get "veh", (_x getOrDefault ["men", []]) + (_x getOrDefault ["kept", []])] call _fnc_freeCrew} forEach (_cmd getOrDefault ["workshop", []]);
     _cmd set ["workshop", []];
     0
 };
@@ -307,9 +307,9 @@ if (!_on) exitWith {
 private _workshop = _cmd getOrDefault ["workshop", []];
 _cmd set ["workshop", _workshop];
 private _fnc_toWorkshop = {
-    params ["_v", "_base", ["_men", []]];
+    params ["_v", "_base", ["_kept", []]];
     if ((_workshop findIf {(_x get "veh") isEqualTo _v}) < 0) then {
-        _workshop pushBack (createHashMapFromArray [["veh", _v], ["base", _base], ["since", _now], ["repaired", false], ["asked", -1e6], ["men", _men]]);
+        _workshop pushBack (createHashMapFromArray [["veh", _v], ["base", _base], ["since", _now], ["repaired", false], ["asked", -1e6], ["kept", _kept]]);
     };
 };
 
@@ -425,8 +425,9 @@ private _fnc_toWorkshop = {
                     _v setVectorUp (surfaceNormal _dest);
                 };
                 ["%1: %2 is back at '%3', towed %4 m in %5 s", [_side, typeOf _v, _base getOrDefault ["name", ""], round (_job get "way"), round (_now - (_job get "start"))]] call AIC_fnc_log;
-                // (its crew waits aboard until it is repaired. By name: should the vehicle or the base be lost
-                // while they are outside, they are under command again all the same)
+                // (its crew waits aboard until it is repaired. By name, "kept": should the vehicle or the base be
+                // lost while they are outside, they are under command again all the same. Not "men", those told
+                // to get in: whoever is far away by then is not put aboard)
                 private _aboard = ((crew _v) select {alive _x}) apply {group _x};
                 [_v, _job get "base", (_job getOrDefault ["men", []]) select {alive _x && {(group _x) in _aboard}}] call _fnc_toWorkshop;
                 {
@@ -550,7 +551,7 @@ private _back = 0;
 for "_i" from (count _workshop) - 1 to 0 step -1 do {
     private _w = _workshop select _i;
     if (_w getOrDefault ["gone", false]) then {
-        [_w get "veh", _w getOrDefault ["men", []]] call _fnc_freeCrew;
+        [_w get "veh", (_w getOrDefault ["men", []]) + (_w getOrDefault ["kept", []])] call _fnc_freeCrew;
         _workshop deleteAt _i;
     };
 };
