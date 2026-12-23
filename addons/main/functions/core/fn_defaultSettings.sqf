@@ -215,6 +215,9 @@ createHashMapFromArray [
     // helicopters land fast under fire and fast-rope squads in where they
     // cannot land (AIC_fnc_heliInsert); ACE3's fast rope when it is loaded
     ["heliHotLanding", true],
+    // helicopters fly round every place the enemy holds, the one under attack too, and do not
+    // pick up in his sight (AIC_fnc_flightPath, AIC_fnc_airPickup)
+    ["safeFlights", true],
     ["useFastRope", true],
     ["fastRopeUseAce", true],
     ["useParadrop", true],

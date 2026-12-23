@@ -309,6 +309,7 @@ class CfgFunctions
             class orderTransport {};
             class joinRide {};
             class airHold {};
+            class airPickup {};
             class rideGetIn {};
             class leaveBehind {};
             class transportRelocateLz {};
