@@ -45,6 +45,8 @@ if (!isServer) exitWith {[]};
 if (count _cmd == 0 || {isNull _group} || {!local _group}) exitWith {[]};
 if !(([_cmd, "dynamicSquads"] call AIC_fnc_getSetting) isEqualTo true) exitWith {[]};
 if (_group getVariable ["AIC_exclude", false] || {_group getVariable ["AIC_noSplit", false]}) exitWith {[]};
+// (on its way to a headless client it still counts as local: half of it would go, half would stay)
+if (_group getVariable ["AIC_resettle", false]) exitWith {[]};
 
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 private _rec = _groupData getOrDefault [hashValue _group, createHashMap];

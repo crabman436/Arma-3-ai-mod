@@ -1,7 +1,8 @@
 // squads that change to a headless client while something else happens to them (runner HC=1):
 // 1. a squad with a truck behind it (setting "walkFirst") and a car whose way round the enemy is still looked for
 //    stay on the server until that is over
-// 2. the two halves of a squad (setting "wholeSquads") are not put together while they change, but when they are there
+// 2. a squad is not cut in halves while it changes, and two halves (setting "wholeSquads") are not put together then,
+//    but when they are there
 // 3. an order right after the hand-over: the way round a held place (setting "walkRound") is asked about when the
 //    squad is there, and the client has the point as its waypoint
 // 4. a squad on the client that marches gets into the truck that came after it, all of them
@@ -58,6 +59,17 @@ deleteVehicle _car;
 private _pos = [-2500, 0] call AIC_T_at;
 private _town = [_pos, "HcTown", 200, west] call _fnc_place;
 private _tid = _town get "id";
+private _eight = [west, _pos getPos [150, 0], 8] call AIC_T_squad;
+call _fnc_know;
+private _cut = [grpNull];
+isNil {
+    _moved = [_c] call AIC_fnc_hcBalance;
+    _cut = [_c, _eight, 2] call AIC_fnc_splitGroup;
+};
+_ok = [[_eight]] call _fnc_there;
+[_id, _moved == 1 && { _cut isEqualTo [] } && { _ok } && { count (units _eight) == 8 } && { ((units _eight) findIf { owner _x != groupOwner _eight }) < 0 },
+    format ["a squad that is handed over is not cut in halves (moved %1, new teams %2, owners %3)", _moved, _cut, (units _eight) apply { owner _x }]] call AIC_T_check;
+[_eight] call _fnc_gone;
 private _a = [west, _pos, 8] call AIC_T_squad;
 call _fnc_know;
 private _b = ([_c, _a, 2, (units _a) select [4, 4], true] call AIC_fnc_splitGroup) param [0, grpNull];
