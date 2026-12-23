@@ -5,7 +5,7 @@
  *   (selectBestPlaces): an expression over forest, trees, meadow, hills,
  *   houses and sea, each 0..1 at the sample point. Samples are spaced about
  *   a twelfth of the radius apart (8 m at least, 40 m at most), so the call
- *   stays cheap. The best dry spot with a positive score wins; with a flat
+ *   stays cheap. The best dry spot on the map with a positive score wins; with a flat
  *   size the spot must also be flat and empty for that size (isFlatEmpty),
  *   so a vehicle or helicopter fits. With a position to look at, the spot
  *   must also have a terrain line of sight to it (eye 2 m above the spot,
@@ -51,12 +51,13 @@ private _precision = ((_radius / 12) max 8) min 40;
 private _eyeTarget = if (count _lookAt >= 2) then {(AGLToASL [_lookAt select 0, _lookAt select 1, 0]) vectorAdd [0, 0, 2]} else {[]};
 private _hideEye = if (count _hideFrom >= 2) then {(AGLToASL [_hideFrom select 0, _hideFrom select 1, 0]) vectorAdd [0, 0, 2]} else {[]};
 
+private _edge = !([_c] call AIC_fnc_offMap); // (round a place that lies outside itself: anywhere)
 private _found = [];
 {
     _x params ["_p", "_score"];
     if (_score <= 0) exitWith {};
     private _q = [_p select 0, _p select 1, 0];
-    if (surfaceIsWater _q) then {continue};
+    if (surfaceIsWater _q || {_edge && {[_q] call AIC_fnc_offMap}}) then {continue};
     if (_keep isNotEqualTo [] && {(_q distance2D (_keep select 0)) < (_keep select 1)}) then {continue};
     if (_flat > 0 && {(_q isFlatEmpty [_flat, -1, 0.35, _flat, 0, false]) isEqualTo []}) then {continue};
     if (_eyeTarget isNotEqualTo [] && {terrainIntersectASL [(AGLToASL _q) vectorAdd [0, 0, 2], _eyeTarget]}) then {continue};

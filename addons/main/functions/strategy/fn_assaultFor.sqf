@@ -125,6 +125,7 @@ private _hq = _cmd getOrDefault ["hq", []];
 private _start = if (_dist > (_stageDist + 200) || { !(_hq isEqualType []) } || { count _hq < 2 }) then {getPosATL _leader} else {_hq};
 private _dir = _pos getDir _start;
 private _home = _dir;
+private _edge = !([_pos] call AIC_fnc_offMap); // nothing outside of the map for a place on it
 private _posEye = (AGLToASL _pos) vectorAdd [0, 0, 2];
 private _expr = "forest + trees + 0.5*hills - 2*houses - 10*sea";
 // (cover that lies nearer to him than the assembly area should be is none; 1 m for rounding)
@@ -171,7 +172,7 @@ private _cut = [];
     {
         private _ang = _x;
         private _p = _pos getPos [_stageDist, _dir + _ang];
-        if (surfaceIsWater _p) then { continue };
+        if (surfaceIsWater _p || { _edge && { [_p] call AIC_fnc_offMap } }) then { continue };
         _p = [_p select 0, _p select 1, 0];
         private _hadCover = false;
         private _cand = [_p, 200, _expr, 0, [], _pos, _keep] call AIC_fnc_bestPlace;
@@ -241,7 +242,7 @@ if (_stage isNotEqualTo []) then {
         private _i = _try findIf {
             private _p = _pos getPos [_far, _dir + _x];
             _x == 0 || {
-                !surfaceIsWater _p && {([_p] call _fnc_deep) <= _deep}
+                !surfaceIsWater _p && {!_edge || {!([_p] call AIC_fnc_offMap)}} && {([_p] call _fnc_deep) <= _deep}
                 && {(abs (((_dir + _x - _home + 540) % 360) - 180)) <= AIC_ASSAULT_SIDE_MAX}
                 && {!_ask || {([[_p select 0, _p select 1, 0]] call _fnc_round) >= 0}}
             }
