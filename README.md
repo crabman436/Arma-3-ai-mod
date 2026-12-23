@@ -1921,7 +1921,8 @@ QRF again. A QRF
 that breaks, retreats or gets a new home loses the role, and the base picks a
 new one. If only the base's other vehicle groups leave, it keeps the job for
 ten minutes (`qrfKeepTime`). While a place within its reach asks for help with an
-alarm (`earlyAlarm`), a base with only one such group sends that one.
+alarm (`earlyAlarm`), a base with only one such group sends that one. A QRF never
+leaves its base when no other squad is there to guard it.
 
 #### Fire support with the assault
 

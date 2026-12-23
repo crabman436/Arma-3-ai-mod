@@ -3,7 +3,8 @@
 // squads take, though its garrison would be enough for the four men. Not without an alarm, not for one squad, not
 // for an enemy who is at home there, not with the setting off. Two trucks count as two squads until somebody gets
 // off. The help goes on after the alarm while the enemy is still seen there. In a place just taken the last ones inside
-// it are no attack. While the village asks, a base with only one armed car makes it the quick-reaction force, and it goes.
+// it are no attack. While the village asks, a base with only one armed car makes it the quick-reaction force, and it goes,
+// but not when nobody else would be left in the base.
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "ALHELP";
@@ -152,3 +153,12 @@ _p = call _fnc_plan;
 { _village deleteAt _x } forEach ["alarmTime", "alarmPos", "helpAsked"];
 (_crew call _fnc_rec) set ["qrfSince", time - 1000];
 [_id, !(call _fnc_qrf), "nobody asks any more: the car is one of the base's again"] call AIC_T_check;
+{ deleteVehicle _x } forEach units (_army select 0);
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+[_two] call _fnc_know;
+call _fnc_plan;
+_then = call _fnc_qrf;
+_p = call _fnc_plan;
+[_id, _then && { "helpAsked" in _village } && { _p isEqualTo [] }, format ["the village asks again, but the car is alone in the base now: it stays (%1)", _p apply { [typeOf vehicle leader (_x select 0), _x select 1] }]] call AIC_T_check;

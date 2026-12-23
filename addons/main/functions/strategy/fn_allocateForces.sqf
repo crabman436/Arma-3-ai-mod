@@ -623,7 +623,8 @@ private _fnc_outpostOk = {
 };
 
 // a quick-reaction force answers DEFEND targets near its base, nothing else
-// (and stays at its own threatened base when it has no other guard)
+// (and stays at its own base when nobody else guards it: no squad, no reserve of an
+// operation, which counts nothing in "present")
 private _fnc_qrfOk = {
     params ["_info", "_target"];
     if ((_target get "task") != "DEFEND") exitWith {false};
@@ -631,9 +632,10 @@ private _fnc_qrfOk = {
     private _base = _info get "qrfBase";
     if ((_target get "id") == _base) exitWith {true};
     private _gEntry = _garrisons getOrDefault [_base, createHashMap];
-    if ((_gEntry getOrDefault ["present", 0]) <= 0
+    if (count _gEntry > 0 && {(_gEntry getOrDefault ["present", 0]) <= 0}
         && {(_gEntry getOrDefault ["threat", 0]) > 0
-            || {(_targets findIf {(_x get "task") == "DEFEND" && {(_x get "id") == _base}}) >= 0}}) exitWith {false};
+            || {(_targets findIf {(_x get "task") == "DEFEND" && {(_x get "id") == _base}}) >= 0}
+            || {((_gEntry getOrDefault ["groups", []]) findIf {((_groupData getOrDefault [hashValue _x, createHashMap]) getOrDefault ["opReserve", false]) isEqualTo true}) < 0}}) exitWith {false};
     true
 };
 
