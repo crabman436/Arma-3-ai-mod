@@ -643,6 +643,15 @@
 #define AIC_RIDES_BOARD 150
 #define AIC_RIDES_PER_KM 80
 #define AIC_RIDES_WALK 250
+// trucks think ahead (AIC_fnc_ridesAhead): m a squad must have left to be picked up on the march or to
+// get a truck beforehand; a truck this near (m) to a squad is there for it already; one from
+// farther than FAR m, or with fewer SEATS, is not sent; it stops within REACH m and waits WAIT s
+#define AIC_AHEAD_LEFT 2000
+#define AIC_AHEAD_NEAR 400
+#define AIC_AHEAD_FAR 6000
+#define AIC_AHEAD_SEATS 4
+#define AIC_AHEAD_REACH 120
+#define AIC_AHEAD_WAIT 300
 
 // ---------------------------------------------------------------- crowds
 // this many infantry groups with their leaders this close (m) are a crowd:

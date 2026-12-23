@@ -9,7 +9,8 @@
           - the task is IDLE, DEFEND or PATROL, and it is not a base's
             quick-reaction force (record "role" "QRF"). With setting
             "ridesForAttack" also a truck on its way home (task RTB,
-            transport-only, on the ground) with nobody but its crew aboard;
+            transport-only, on the ground) with nobody but its crew aboard,
+            and one that waits with the squads (AIC_fnc_ridesAhead);
           - it is not anti-air (record "antiAir"), not excluded
             ("AIC_exclude"), and contains no players;
           - with setting "useMorale", the crew is not broken (record
@@ -141,6 +142,8 @@ private _fnc_free = {
     params ["_r"];
     private _task = _r getOrDefault ["task", "IDLE"];
     _task in ["IDLE", "DEFEND", "PATROL"] || {
+        _task isEqualTo "SUPPLY" && { ((_r getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""]) isEqualTo "AHEAD" }
+    } || {
         _turnRound && { _task isEqualTo "RTB" } && { (_r getOrDefault ["transportOnly", false]) isEqualTo true }
         && { (_r getOrDefault ["type", ""]) in ["MOTOR", "MECH"] } && { !("recover" in _r) } && {
             // (not with wounded or stragglers aboard any of its trucks)

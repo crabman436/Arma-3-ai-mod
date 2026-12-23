@@ -43,7 +43,9 @@ private _kinds = createHashMap;
         || {(fuel _v) < 0.2} || {!alive (driver _v)}) then {continue};
     private _roles = [_v] call AIC_fnc_supplyRoles;
     {_kinds set [_x, (_kinds getOrDefault [_x, 0]) + 1]} forEach _roles;
-    if (!((_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND"]) || {(_v distance2D _pos) > _dist}
+    // (for a man who would die also one that waits with the squads: AIC_fnc_ridesAhead)
+    private _ahead = _urgent && {(_x getOrDefault ["task", ""]) isEqualTo "SUPPLY"} && {((_x getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""]) isEqualTo "AHEAD"};
+    if (!(_ahead || {(_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND"]}) || {(_v distance2D _pos) > _dist}
         || {((crew _v) findIf {isPlayer _x || {(group _x) isNotEqualTo _g}}) >= 0}
         || {_seats > 0 && {(_v emptyPositions "cargo") < _seats}}
         || {!_spare && {_roles isEqualTo []}}) then {continue};

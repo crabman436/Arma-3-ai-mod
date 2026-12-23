@@ -30,7 +30,8 @@ if !([_cmd, true] call AIC_fnc_ridesWanted) exitWith {true};
 if ((time - ((_cmd getOrDefault ["ridesNeed", [0, time, time]]) select 1)) < AIC_RIDES_HOLD) exitWith {false};
 // one at a time
 ((values (_cmd getOrDefault ["groupData", createHashMap])) findIf {
-    _x isEqualType createHashMap && {(_x getOrDefault ["transportOnly", false]) isEqualTo true} && {(_x getOrDefault ["task", ""]) in ["SUPPLY", "TOW"]} && {
+    _x isEqualType createHashMap && {(_x getOrDefault ["transportOnly", false]) isEqualTo true} && {(_x getOrDefault ["task", ""]) in ["SUPPLY", "TOW"]}
+        && {((_x getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""]) isNotEqualTo "AHEAD"} && {
         private _truck = [[_x getOrDefault ["group", grpNull], false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
         !isNull _truck && {([_truck] call AIC_fnc_supplyRoles) isEqualTo []}
     }
