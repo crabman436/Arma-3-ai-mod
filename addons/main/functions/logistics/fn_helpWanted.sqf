@@ -41,7 +41,7 @@ private _attacked = createHashMap;
 private _min = [_cmd, "transportMinDistance"] call AIC_fnc_getSetting;
 private _seats = if (isNull _veh) then {1e9} else {[_veh, group (driver _veh)] call AIC_fnc_freeSeats};
 private _radius = [_cmd, "transportSearchRadius"] call AIC_fnc_getSetting;
-// all vehicles that carry somebody, with their seats, taken or not (looked up for the first squad)
+// all vehicles that carry somebody, with their seats for others, taken or not (looked up for the first squad)
 private _carriers = [];
 private _looked = false;
 private _fnc_carriers = {
@@ -49,9 +49,10 @@ private _fnc_carriers = {
     private _types = ["MOTOR", "MECH"] + (if (([_cmd, "useAir"] call AIC_fnc_getSetting) isEqualTo true) then {["HELI"]} else {[]});
     {
         if (!(_y isEqualType createHashMap) || {!((_y getOrDefault ["type", ""]) in _types)} || {(_y getOrDefault ["role", ""]) isEqualTo "QRF"}) then {continue};
-        private _v = [[_y getOrDefault ["group", grpNull], false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
+        private _own = _y getOrDefault ["group", grpNull];
+        private _v = [[_own, false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
         if (isNull _v || {!alive _v} || {!canMove _v}) then {continue};
-        _carriers pushBack [_v, {(_x select 1) isEqualTo "cargo" || {(_x select 4) isEqualTo true}} count (fullCrew [_v, "", true])];
+        _carriers pushBack [_v, ([_v, _own] call AIC_fnc_freeSeats) + ({alive _x && {(group _x) isNotEqualTo _own}} count (crew _v))];
     } forEach (_cmd getOrDefault ["groupData", createHashMap]);
 };
 private _squads = [];

@@ -99,10 +99,15 @@ private _seen = [[time, 100], [time, 600], [time - AIC_SECURE_TIME - 1, 100]] ap
 [_id, _seen isEqualTo [false, true, true], format ["alarm 100 m from the middle of a place just taken, 600 m from it, 100 m in one held for long: attacked %1", _seen]] call AIC_T_check;
 _place set ["alarmTime", -1e6];
 _place set ["takenTime", time];
-private _fnc_known = { _c set ["knownEnemies", [createHashMapFromArray [["pos", _placePos getPos [_this, 0]], ["lastSeen", time], ["type", "INF"], ["power", 6], ["strength", 6], ["airborne", false], ["group", grpNull]]]]; [_c, _pid] call AIC_fnc_placeAttacked };
-_seen = [100, 600] apply { _x call _fnc_known };
-[_id, _seen isEqualTo [false, true], format ["the same for enemies known there: %1", _seen]] call AIC_T_check;
-_c set ["knownEnemies", []];
+private _fnc_known = {
+    params ["_m", "_air"];
+    _c set ["knownEnemies", [createHashMapFromArray [["pos", _placePos getPos [_m, 0]], ["lastSeen", time], ["type", ["INF", "HELI"] select _air], ["power", 6], ["strength", 6], ["airborne", _air], ["group", grpNull]]]];
+    _c set ["threats", [createHashMapFromArray [["pos", _placePos getPos [_m, 0]], ["power", 6], ["groundPower", [6, 0] select _air], ["lastSeen", time]]]];
+    [_c, _pid] call AIC_fnc_placeAttacked
+};
+_seen = [[100, false], [600, false], [600, true]] apply { _x call _fnc_known };
+[_id, _seen isEqualTo [false, true, false], format ["the same for enemies known there, 100 m and 600 m from the middle, and a helicopter 600 m away: %1", _seen]] call AIC_T_check;
+{ _c set [_x, []] } forEach ["knownEnemies", "threats"];
 _place deleteAt "takenTime";
 
 // --- it is over ---------------------------------------------------------------------------------------

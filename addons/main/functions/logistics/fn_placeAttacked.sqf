@@ -6,7 +6,7 @@
  *   less than AIC_ALARM_TIME s ago (AIC_fnc_raiseAlarm), or enemies are known
  *   within AIC_OBJ_THREAT_RANGE m of its edge. In one taken less than
  *   AIC_SECURE_TIME s ago the last men of the enemy may still sit in the houses: there
- *   only enemies outside its radius count. Not one that is given up on
+ *   only enemies outside its radius count, and no aircraft. Not one that is given up on
  *   purpose (objective "givenUntil"). The same as AIC_fnc_queueOrder takes for
  *   an order by radio.
  *
@@ -46,4 +46,5 @@ if (_inner < 0) exitWith {([_cmd, _pos, _radius + AIC_OBJ_THREAT_RANGE] call AIC
 (((_cmd getOrDefault ["threats", []]) + (_cmd getOrDefault ["knownEnemies", []])) findIf {
     private _p = if (_x isEqualType createHashMap) then {_x getOrDefault ["pos", []]} else {[]};
     count _p >= 2 && {(_p distance2D _pos) > _inner} && {(_p distance2D _pos) < _radius + AIC_OBJ_THREAT_RANGE}
+        && {!((_x getOrDefault ["airborne", false]) isEqualTo true)} && {(_x getOrDefault ["groundPower", 1]) > 0}
 }) >= 0
