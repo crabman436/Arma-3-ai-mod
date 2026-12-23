@@ -55,6 +55,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
       - name: HEMTT check
         run: hemtt check
+      - name: HEMTT check of the test missions
+        run: python3 tests/check-missions.py
       - name: HEMTT build
         run: hemtt build
       - uses: actions/upload-artifact@v4
