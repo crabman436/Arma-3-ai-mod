@@ -1,0 +1,113 @@
+// ambushes and mines (AIC_fnc_ambushCycle, AIC_fnc_ambushWatch, AIC_fnc_layMines, AIC_fnc_mineWatch):
+// three squads hold a village with the enemy 3 km away. Half a squad with the engineer goes out to the
+// road he would come by, lies down beside it and mines it; our own truck gets through, the enemy's does
+// not; then the team goes home
+#include "\z\aic\addons\main\script_component.hpp"
+
+private _id = "AMBUSH";
+private _af = +(((call AIC_fnc_airfields) select 0) select 1);
+private _pos = [];
+private _from = [];
+{
+    private _p = locationPosition _x;
+    _p = [_p select 0, _p select 1, 0];
+    if ((_p distance2D _af) < 1200) then { continue };
+    private _f = _p getPos [3000, _af getDir _p];
+    if (!surfaceIsWater _f && { ([_p, 200, _f] call AIC_fnc_wayIn) isNotEqualTo [] }) exitWith { _pos = _p; _from = _f };
+} forEach (nearestLocations [_af, ["NameVillage", "NameCity"], 6000]);
+if (_pos isEqualTo []) exitWith { [_id, "no village with a road into it near the airfield"] call AIC_T_skip };
+
+private _c = [west, [["ambushes", true], ["layMines", true], ["jevEnabled", false], ["useTransport", false], ["dynamicSquads", true], ["useHeadlessClients", false]]] call AIC_T_cmd;
+private _gd = _c get "groupData";
+private _obj = [_c, _pos, "Village", 200, 3, "LOCATION"] call AIC_fnc_addObjective;
+_obj set ["owner", west];
+private _objId = _obj get "id";
+private _theirs = [_c, _from, "Their place", 300, 3, "LOCATION"] call AIC_fnc_addObjective;
+_theirs set ["owner", east];
+private _squads = [];
+for "_i" from 0 to 2 do { _squads pushBack ([west, _pos getPos [20 + 20 * _i, 120 * _i], [10, 9, 8] select _i] call AIC_T_squad) };
+private _eng = (units (_squads select 0)) select 4;
+{ { _x setUnitTrait ["engineer", _x isEqualTo _eng]; _x setUnitTrait ["explosiveSpecialist", false] } forEach units _x } forEach _squads;
+sleep 2;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };
+{ (_x call _fnc_rec) set ["home", _objId]; [_c, _x, "DEFEND", _pos, _objId, true] call AIC_fnc_issueOrder } forEach _squads;
+
+// --- the way in -------------------------------------------------------------------------------------
+private _way = [_pos, 200, _from] call AIC_fnc_wayIn;
+_way params ["_r", "_d"];
+[_id, isOnRoad _r && { abs (((_pos getDir _r) - (_pos getDir _from) + 540) % 360 - 180) < 80 } && { (_r distance2D _pos) > 400 },
+    format ["a road towards the enemy, %1 m out", round (_r distance2D _pos)]] call AIC_T_check;
+
+// --- a team goes out ----------------------------------------------------------------------------------
+[_c] call AIC_fnc_ambushCycle;
+sleep 1;
+private _entry = (_c getOrDefault ["ambushes", createHashMap]) getOrDefault [_objId, createHashMap];
+private _team = _entry getOrDefault ["group", grpNull];
+[_id, !isNull _team && { count units _team <= 6 } && { _eng in units _team } && { ((_team call _fnc_rec) getOrDefault ["task", ""]) isEqualTo "AMBUSH" },
+    format ["%1 men go, the engineer with them", count units _team]] call AIC_T_check;
+[_id, ({ ((_x call _fnc_rec) getOrDefault ["task", ""]) isEqualTo "DEFEND" } count _squads) == 3, "the rest stays at home"] call AIC_T_check;
+if (isNull _team) exitWith {};
+[_id, !(_team in ([_c] call AIC_fnc_availableGroups)) && { !([_c, _team, "ATTACK", _from, "", false] call AIC_fnc_issueOrder) }, "the planner leaves the team alone"] call AIC_T_check;
+private _road = _entry get "road";
+private _t0 = time;
+waitUntil { sleep 2; (_entry get "state") != "GO" || { time - _t0 > 600 } };
+[_id, (_entry get "state") == "WAIT", format ["in place after %1 s, %2 m from the road", round (time - _t0), round ((leader _team) distance2D _road)]] call AIC_T_check;
+private _fields = [];
+waitUntil { sleep 2; _fields = _c getOrDefault ["minefields", []]; time - _t0 > 900 || { _fields isNotEqualTo [] && { !(_eng getVariable ["AIC_laying", false]) } } };
+private _field = _fields param [0, createHashMap];
+private _mines = (_field getOrDefault ["mines", []]) apply { _x select 1 };
+[_id, count _mines == AIC_MINES && { ({ mineActive _x && { isOnRoad getPosATL _x } } count _mines) >= AIC_MINES - 1 }, format ["%1 mines on the road", count _mines]] call AIC_T_check;
+sleep 45;
+private _prone = { stance _x == "PRONE" } count units _team;
+[_id, _prone >= count units _team - 1 && { combatMode _team == "GREEN" }, format ["%1 of %2 lie down and hold their fire", _prone, count units _team]] call AIC_T_check;
+
+// --- who comes along ----------------------------------------------------------------------------------
+// drives a truck along the road through the field to the village, returns the closest it came
+private _fnc_drive = {
+    params ["_cls", "_done"];
+    private _start = [_road getPos [260, _pos getDir _road], 150] call AIC_fnc_roadPos;
+    ([_cls, _start] call AIC_T_veh) params ["_v", "_g"];
+    _v setDir (_v getDir _road);
+    _g setBehaviour "CARELESS";
+    private _w1 = _g addWaypoint [_road, 0]; _w1 setWaypointCompletionRadius 15;
+    private _w2 = _g addWaypoint [_pos, 0];
+    private _min = 1e9;
+    private _t = time;
+    waitUntil { sleep 0.5; _min = _min min (_v distance2D _road); time - _t > 180 || { [_v, _g, _min] call _done } };
+    [_v, _g, _min, round (time - _t)]
+};
+(["B_Truck_01_transport_F", { params ["_v", "", "_min"]; !alive _v || { _min < 20 && { (_v distance2D _road) > AIC_MINE_OPEN + 40 } } }] call _fnc_drive) params ["_truck", "_truckG", "_min", "_s"];
+sleep 3;
+_mines = (_field get "mines") apply { _x select 1 };
+[_id, canMove _truck && { damage _truck < 0.05 } && { _min < 20 } && { (_truck distance2D _road) > AIC_MINE_OPEN }, format ["our own truck drives through unharmed (%1 m from the middle, %2 s)", round _min, _s]] call AIC_T_check;
+[_id, !(_field get "open") && { ({ mineActive _x } count _mines) == AIC_MINES } && { (_entry get "state") == "WAIT" }, "the mines lie there again behind it, the team did not move"] call AIC_T_check;
+{ deleteVehicleCrew _x; deleteVehicle _x } forEach [_truck];
+
+(["O_Truck_03_transport_F", { params ["_v", "_g"]; !canMove _v || { (_entry get "state") == "FIRE" && { ({ alive _x } count units _g) == 0 } } }] call _fnc_drive) params ["_enemy", "_enemyG", "_min2", "_s2"];
+sleep 8;
+private _past = (_road distance2D _pos) - (_enemy distance2D _pos); // (how far beyond the ambush it got)
+[_id, (_entry get "state") == "FIRE" && { !canMove _enemy || { ({ alive _x } count units _enemyG) == 0 } || { !alive (driver _enemy) && { _past < 100 } } }, format ["the enemy's truck does not get through (%6 m past the ambush, moves %1, %2 men left, %3 s, mines left %4, ambush %5)",
+    canMove _enemy, { alive _x } count units _enemyG, _s2, count (_field get "mines"), _entry get "state", round _past]] call AIC_T_check;
+
+// --- home -----------------------------------------------------------------------------------------------
+_t0 = time;
+waitUntil { sleep 2; time - _t0 > AIC_AMBUSH_FIGHT + 60 || { ((_team call _fnc_rec) getOrDefault ["task", ""]) != "AMBUSH" } };
+[_id, ((_team call _fnc_rec) getOrDefault ["task", ""]) == "DEFEND" && { !(_objId in (_c get "ambushes")) } && { combatMode _team == "YELLOW" }, format ["after the fight the team goes home (%1 s)", round (time - _t0)]] call AIC_T_check;
+[_c] call AIC_fnc_ambushCycle;
+sleep 1;
+[_id, count (_c get "ambushes") == 0, "the place rests before the next one"] call AIC_T_check;
+_c set ["minefields", []];
+{ deleteVehicle _x } forEach allMines;
+
+// --- no enemy place on the list: he goes by where the enemy was seen -------------------------------------
+_theirs set ["owner", sideUnknown];
+_obj deleteAt "ambushAt";
+_c set ["knownEnemies", []];
+[_c] call AIC_fnc_ambushCycle;
+private _none = count (_c get "ambushes");
+_c set ["knownEnemies", [createHashMapFromArray [["pos", _from], ["lastSeen", time - 60], ["type", "MOTOR"], ["strength", 5], ["airborne", false], ["group", grpNull]]]];
+[_c] call AIC_fnc_ambushCycle;
+sleep 1;
+[_id, _none == 0 && { _objId in (_c get "ambushes") }, format ["without a list of enemy places a sighting 3 km away sends a team out (before it %1)", _none]] call AIC_T_check;

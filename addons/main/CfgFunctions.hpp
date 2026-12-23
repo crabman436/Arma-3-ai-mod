@@ -35,6 +35,14 @@ class CfgFunctions
             class spreadCycle {};
             class groupPower {};
             class updateGroups {};
+            class manHit {};
+            class manDown {};
+            class manUp {};
+            class treatMan {};
+            class carryMan {};
+            class woundedCycle {};
+            class manSurrender {};
+            class surrenderCycle {};
             class availableGroups {};
             class attachGroupEHs {};
             class groupEngaged {};
@@ -65,6 +73,8 @@ class CfgFunctions
             file = "\z\aic\addons\main\functions\strategy";
             class determineStance {};
             class operationCycle {};
+            class ambushCycle {};
+            class feintCycle {};
             class frontPostures {};
             class scoreObjectives {};
             class allocateForces {};
@@ -82,6 +92,9 @@ class CfgFunctions
         {
             file = "\z\aic\addons\main\functions\orders";
             class issueOrder {};
+            class wayIn {};
+            class orderAmbush {};
+            class ambushWatch {};
             class clearWaypoints {};
             class orderAttack {};
             class orderDefend {};
@@ -132,6 +145,11 @@ class CfgFunctions
             class tasksAir {};
             class airReveal {};
             class airDefence {};
+            class airDefences {};
+            class airDefenceCycle {};
+            class moveGuns {};
+            class gunRounds {};
+            class counterBattery {};
             class airfields {};
             class heldAirfield {};
             class rearmCycle {};
@@ -145,6 +163,8 @@ class CfgFunctions
         {
             file = "\z\aic\addons\main\functions\logistics";
             class setGroupSim {};
+            class layMines {};
+            class mineWatch {};
             class heliInsert {};
             class fastRope {};
             class ropeOrigins {};
@@ -175,6 +195,8 @@ class CfgFunctions
             class supplyCycle {};
             class baseStock {};
             class convoyCycle {};
+            class squadAmmo {};
+            class squadAmmoCycle {};
             class errandTruck {};
             class errandStart {};
             class errandState {};
