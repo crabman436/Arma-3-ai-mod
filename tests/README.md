@@ -150,6 +150,7 @@ change needs: `python tests/choose-tests.py`.
 | t_recover_base | 0.3 | a base that falls while broken squads are on their way to it (AIC_fnc_recoverCycle): a ride on the ground ends at once and the squad goes to the other base, one in the air is flown on but not into the lost base |
 | t_fall_back | 1.2 | squads that are beaten in the same fight fall back together: two of three squads side by side break |
 | t_rally_intel | 0.3 | where a broken group falls back to (AIC_fnc_rallyPoint / rallySpot): to its own HQ, also when that is threatened or it stands in it, not through the enemy to a held place beyond him; a recon's crew is not marked as passengers ... |
+| t_fort_unseen | ? | a place digs in while a player looks on (AIC_fnc_fortifyCycle): what he could see waits, after five minutes only what is near him does, and nothing is dropped for it |
 | t_soak | 4.1 | soak: two live commanders with bases, objectives and mixed forces fight for AIC_T_SOAK s (default 240); the runner greps the RPT for script errors |
 
 ## aic_scenarios.Stratis
@@ -158,7 +159,6 @@ change needs: `python tests/choose-tests.py`.
 
 | Test | Min | What it is about |
 |---|---|---|
-| t_fort_unseen | ? | a place digs in while a player looks on (AIC_fnc_fortifyCycle): what he could see waits, after five minutes only what is near him does, and nothing is dropped for it |
 | t_fortify | 1.0 | AIC_fnc_fortifyCycle / fortifyPlan: the held airfield base and a town dig in; placement rules, manning, service point, reuse by the next owner |
 | t_para_flow | 7.3 | a whole paradrop ride: findTransport picks the transport plane at the held airfield, the squad walks to it and boards, the plane flies to the drop zone, the stick jumps, the squad lands and takes its order, the plane lands ... |
 | t_heli_ride | 7.5 | a whole helicopter ride: a squad near the airbase ordered to defend a town 4 km away gets the base's transport helicopter (issueOrder -> findTransport -> orderTransport), boards, flies, is set down short of the town, takes ... |

@@ -30,7 +30,8 @@
         with nothing else left to do it is dropped. What a player could see
         appear (AIC_fnc_unseen) waits too, for AIC_FORT_UNSEEN s from the first
         pass at the place (record "fort" key "since"); after that no player
-        may be within AIC_FORT_SIGHT m of it. A place the side loses has its plan dropped;
+        may be within AIC_FORT_SIGHT m of it, however long he stays (and a
+        "fortLate" place keeps its turn meanwhile). A place the side loses has its plan dropped;
         retaken, it is planned again and what still stands is reused. Before an item is made, what stands there is
         reused: a static weapon of any class within 3 m or an object of the
         same class within 1.2 m counts as built. An empty static weapon another side's
@@ -238,7 +239,7 @@ _order sort false;
     private _look = 0; // how far the plan has been looked through this time
     private _fnc_hidden = {
         params ["_p", "_cls"];
-        [[_p], [2, 5] select (_cls isEqualTo AIC_FORT_TOWER)] call AIC_fnc_unseen
+        [[_p], [2, 5] select (_cls isEqualTo AIC_FORT_TOWER), _players] call AIC_fnc_unseen
             || { _long && { (_players findIf { (_x distance2D _p) < AIC_FORT_SIGHT }) < 0 } }
     };
     while { (_fort get "next") < (count _items) && { _made < _step } && { _count < _max } && { count _objects < _share } } do {
@@ -253,7 +254,7 @@ _order sort false;
                 if (_p isEqualTo "PARK") then { _start || { _next < (count _items) - 1 } } else {
                     !([_p, _cls] call _fnc_free) || {
                         private _seen = !([_p, _cls] call _fnc_hidden);
-                        if (_seen && { !_long }) then { _waits = true; };
+                        if (_seen) then { _waits = true; };
                         _seen
                     }
                 }

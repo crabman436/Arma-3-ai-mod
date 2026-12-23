@@ -40,11 +40,12 @@ private _other = count (_alone call _fnc_objects);
 [_id, _n0 == 0 && { !((_seen call _fnc_fort) getOrDefault ["done", true]) }, format ["nothing appears while he looks on (%1 objects of %2 planned)", _n0, count _plan]] call AIC_T_check;
 [_id, (_alone call _fnc_fort) getOrDefault ["done", false] && { _other >= 8 }, format ["the place he cannot see is dug in (%1 objects, he is %2 m from it)", _other, round (_man distance2D (_alone get "pos"))]] call AIC_T_check;
 
+// (he stays: again more passes than AIC_FORT_TRIES, and what is near him is still in the plan)
 (_seen call _fnc_fort) set ["since", time - AIC_FORT_UNSEEN - 1];
-[4] call _fnc_run;
+[AIC_FORT_TRIES + 6] call _fnc_run;
 private _built = _seen call _fnc_objects;
 private _near = { (_x distance2D _man) < AIC_FORT_SIGHT } count _built;
-[_id, count _built >= 4 && { _near == 0 } && { count _built < count _plan }, format ["after a while all but what is near him: %1 of %2 objects, %3 within %4 m of him", count _built, count _plan, _near, AIC_FORT_SIGHT]] call AIC_T_check;
+[_id, count _built >= 4 && { _near == 0 } && { count _built < count _plan } && { count ((_seen call _fnc_fort) get "items") == count _plan }, format ["after a while all but what is near him: %1 of %2 objects, %3 within %4 m of him", count _built, count _plan, _near, AIC_FORT_SIGHT]] call AIC_T_check;
 
 AIC_watchers = nil;
 deleteVehicle _man;
