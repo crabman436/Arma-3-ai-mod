@@ -115,6 +115,9 @@ createHashMapFromArray [
     // the attacks of an operation start together, and squads that come by helicopter land
     // when their assault starts (AIC_fnc_hHour, AIC_fnc_airHold)
     ["hHour", true],
+    // help that would be too late for a place, or finds it lost, gathers outside and goes in
+    // together; off: every group goes on by itself (AIC_fnc_helpCycle)
+    ["helpTogether", true],
     // the force marches to its assembly area while the scout looks at the place,
     // and does not go in before he has reported (AIC_fnc_allocateForces,
     // AIC_fnc_assaultCycle); off: it stays at home until he is there

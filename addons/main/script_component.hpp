@@ -1250,6 +1250,18 @@
 #define AIC_AIR_LAND 45
 #define AIC_AIR_LATE 40
 #define AIC_AIR_STAGE 600
+// help comes together (setting "helpTogether", AIC_fnc_helpCycle): share of what an
+// assault on the fallen place needs that the help must have to retake it, s
+// over which the number of men in a place fought over is compared, s before a
+// trend counts; m/s on foot and on the road, s to get on; m from its drop a
+// vehicle is setting down already
+#define AIC_HELP_LEAST 0.5
+#define AIC_HELP_TREND 180
+#define AIC_HELP_LOOK 45
+#define AIC_HELP_WALK 3
+#define AIC_HELP_DRIVE 10
+#define AIC_HELP_BOARD 60
+#define AIC_HELP_LATE 150
 // the fire plan (setting "firePlan", AIC_fnc_supportCycle): high-explosive
 // rounds a side fires in half an "artyCooldown" (120 s: a minute) at most, all batteries together; power from
 // which a target fired at within "artyCooldown" is worth another battery, m

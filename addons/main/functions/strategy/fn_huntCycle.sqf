@@ -138,7 +138,7 @@ private _sent = 0;
         if (_kind isEqualTo "INF") then {_squads = _squads + 1};
         if ((_rec getOrDefault ["strength", 1]) < AIC_PURSUE_STRENGTH || {(_rec getOrDefault ["brokenUntil", -1]) > _now}
             || {count (_rec getOrDefault ["recover", createHashMap]) > 0} || {(_rec getOrDefault ["townJob", []]) isNotEqualTo []}
-            || {(_rec getOrDefault ["outpost", []]) isNotEqualTo []} || {_rec getOrDefault ["opReserve", false]}
+            || {(_rec getOrDefault ["outpost", []]) isNotEqualTo []} || {_rec getOrDefault ["opReserve", false]} || {(_rec getOrDefault ["helpFor", ""]) isNotEqualTo ""}
             || {_g getVariable ["AIC_hold", false]} || {_g getVariable ["AIC_exclude", false]} || {_g getVariable ["AIC_marching", false]}
             || {((units _g) findIf {isPlayer _x}) >= 0}) then {continue};
         private _d = _l distance2D _at;

@@ -101,6 +101,7 @@ class CfgFunctions
             class armourPair {};
             class assaultCycle {};
             class hHour {};
+            class helpCycle {};
             class checkAttackFeasibility {};
             class effectiveEnemyPower {};
             class allocateRetreats {};

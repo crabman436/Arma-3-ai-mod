@@ -20,6 +20,9 @@
  *       AIC_fnc_garrisonCycle while settings "useQRF" and "manageGarrisons"
  *       are on), unless param 2 is true: AIC_fnc_allocateForces takes the
  *       QRF only for DEFEND targets near its base and filters it itself.
+ *     - no broken group on its way home (record "recover"), none that is out of
+ *       ammunition, no help that gathers outside a place that is fought over
+ *       (record "helpFor", AIC_fnc_helpCycle)
  *   Groups without a record are ignored.
  *
  * Parameters:
@@ -90,7 +93,9 @@ private _result = [];
             // a broken group on its way home (AIC_fnc_recoverCycle) is nobody's
             private _recovering = count (_record getOrDefault ["recover", createHashMap]) > 0
                 // nor is one that has hardly a round left (AIC_fnc_squadAmmoCycle)
-                || {(_record getOrDefault ["ammo", 1]) < AIC_AMMO_OUT};
+                || {(_record getOrDefault ["ammo", 1]) < AIC_AMMO_OUT}
+                // nor help that gathers outside a place that is fought over (AIC_fnc_helpCycle)
+                || {(_record getOrDefault ["helpFor", ""]) isNotEqualTo ""};
             // just took a place (or is taking it this very cycle): it holds it first.
             // One still far out by then need not walk in before it gets another job
             private _consolidating = (_record getOrDefault ["consolidateUntil", -1]) > time

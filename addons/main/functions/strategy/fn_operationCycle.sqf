@@ -198,9 +198,16 @@ private _fnc_aims = {
         // (nobody there: a squad walks in, that takes no operation)
         && {!([_x] call _fnc_walkIn) || {(_x get "id") in _assaults}}
     };
-    // an assault already under way is part of it, the best one its main attack
+    // an assault already under way is part of it, the best one its main attack.
+    // (Not the retaking of a village just lost, assault "help", AIC_fnc_helpCycle:
+    // that is chosen only if it would be without it)
     private _order = [];
-    {_order pushBack [parseNumber ((_x get "id") in _assaults), _x getOrDefault ["score", 0], _forEachIndex]} forEach _open;
+    {
+        private _underWay = (_x get "id") in _assaults && {
+            !(((_assaults get (_x get "id")) getOrDefault ["help", false]) isEqualTo true) || {(_x getOrDefault ["source", ""]) isEqualTo "BASE"}
+        };
+        _order pushBack [parseNumber _underWay, _x getOrDefault ["score", 0], _forEachIndex];
+    } forEach _open;
     _order sort false;
     _order apply {[_x select 0, _x select 1, _open select (_x select 2)]}
 };
