@@ -120,3 +120,8 @@ _plan = ["BALANCED", 60] call _fnc_plan;
 private _helps = (_plan findIf { (_x get "group") isEqualTo _far && { (_x get "task") in ["DEFEND", "REINFORCE"] } && { (_x get "objective") isEqualTo (_hamlet get "id") } }) >= 0;
 [_id, _helps && { (_plan findIf { (_x get "group") isEqualTo _hold }) < 0 }, format ["the enemy is at a village 500 m off: the squad on the other post helps (%1), the one with AIC_hold stays", _helps]] call AIC_T_check;
 _c set ["threats", _threats];
+
+// its home is lost: it does not go and take it back
+{ (_gd get hashValue _hold) set _x } forEach [["home", _tid], ["outpost", []], ["task", "DEFEND"], ["objective", _tid]];
+_plan = ["OFFENSIVE", 60] call _fnc_plan;
+[_id, (_plan findIf { (_x get "group") isEqualTo _hold && { (_x get "task") == "ATTACK" } }) < 0, "its home is lost: the one with AIC_hold does not attack it"] call AIC_T_check;

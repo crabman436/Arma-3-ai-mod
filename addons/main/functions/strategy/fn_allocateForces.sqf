@@ -714,7 +714,7 @@ private _fnc_mayLeave = {
     if ((_target get "task") == "ATTACK" && {(_target get "id") in (_info get "shut")}) exitWith {false};
     if (_info get "opReserve") exitWith {[_info, _target] call _fnc_opReserveOk};
     // (group variable "AIC_hold": nothing but its own garrison)
-    if (_info get "hold") exitWith {[_info, _target] call _fnc_isHome};
+    if (_info get "hold") exitWith {(_target get "task") != "ATTACK" && {[_info, _target] call _fnc_isHome}};
     if ((_info get "qrfBase") != "") exitWith {[_info, _target] call _fnc_qrfOk};
     if ((_info get "outpost") isNotEqualTo []) exitWith {[_info, _target] call _fnc_outpostOk};
     private _home = [_info, _target] call _fnc_surplusHome;
@@ -724,7 +724,7 @@ private _fnc_mayLeave = {
 // commit-time check: asks AIC_fnc_canLeaveGarrison (reserves the surplus)
 private _fnc_takeFromGarrison = {
     params ["_info", "_target"];
-    if (_info get "hold") exitWith {[_info, _target] call _fnc_isHome};
+    if (_info get "hold") exitWith {(_target get "task") != "ATTACK" && {[_info, _target] call _fnc_isHome}};
     if (_info get "opReserve") exitWith {[_info, _target] call _fnc_opReserveOk};
     if ((_info get "qrfBase") != "") exitWith {[_info, _target] call _fnc_qrfOk};
     if ((_info get "outpost") isNotEqualTo []) exitWith {[_info, _target] call _fnc_outpostOk};
