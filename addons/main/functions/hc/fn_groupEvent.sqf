@@ -20,6 +20,10 @@
             (setting "manageCleanup", not players), sets "leaderLost" /
             "leaderLostTime" when the record's "leaderUnit" fell, then
             "engaged" under fire.
+          - "UnitDown" [group, unit]: badly wounded (AIC_fnc_manDown): logged
+            as a loss like "UnitKilled", the man leaves the squad for the
+            commander's group of wounded (key "casualties", not under
+            command) and is listed in "wounded" for AIC_fnc_woundedCycle.
           - "Empty" [group]: for a group with a record: deletes its "lz" /
             "pickupLz" helipads, appends [time, "G", ...] to "lossLog" unless
             the record is "merged" (AIC_fnc_teamCycle emptied it, nobody
@@ -106,12 +110,19 @@ private _fnc_logLoss = {
     _cmd set ["lossLog", _log];
 };
 
-if (_kind isEqualTo "UnitKilled") exitWith {
+if (_kind in ["UnitKilled", "UnitDown"]) exitWith {
     if (isNil "_arg" || { !(_arg isEqualType objNull) } || { isNull _arg }) exitWith {};
     private _unit = _arg;
-    _unit setVariable ["AIC_killedAt", time];
+    private _down = _kind isEqualTo "UnitDown";
+    if (_down) then {
+        _unit setVariable ["AIC_down", time];
+        private _entry = createHashMapFromArray [["unit", _unit], ["group", _group], ["since", time], ["state", "BLEED"]];
+        _cmd set ["wounded", (_cmd getOrDefault ["wounded", []]) + [_entry]];
+    } else {
+        _unit setVariable ["AIC_killedAt", time];
+    };
     ["U"] call _fnc_logLoss;
-    if (!isPlayer _unit && { ["manageCleanup"] call _fnc_flag }) then {
+    if (!_down && { !isPlayer _unit } && { ["manageCleanup"] call _fnc_flag }) then {
         private _queue = _cmd getOrDefault ["deadQueue", []];
         _queue pushBack _unit;
         _cmd set ["deadQueue", _queue];
@@ -127,6 +138,17 @@ if (_kind isEqualTo "UnitKilled") exitWith {
     };
     // (a scout hit on the job: "lastHit" ends it in AIC_fnc_monitorOrders)
     if (!isNull _group) then { [_group, true] call AIC_fnc_groupEngaged; };
+    // last: the squad may be empty after this ("Empty")
+    if (_down) then {
+        private _wounded = _cmd getOrDefault ["casualties", grpNull];
+        if (isNull _wounded) then {
+            _wounded = createGroup [_side, false];
+            _wounded setVariable ["AIC_exclude", true];
+            _wounded setVariable ["AIC_keep", true];
+            _cmd set ["casualties", _wounded];
+        };
+        [[_unit], "joinSilent", _wounded] call AIC_fnc_do;
+    };
 };
 
 if (_kind isEqualTo "Empty") exitWith {

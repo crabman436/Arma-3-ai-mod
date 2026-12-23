@@ -146,6 +146,10 @@ createHashMapFromArray [
     ["recoverBroken", true],
     ["replaceLosses", true],
     ["replaceLossesPerHour", 24],
+    // badly wounded men are treated and brought back (AIC_fnc_woundedCycle), squads
+    // run low on ammunition and are filled up (AIC_fnc_squadAmmoCycle)
+    ["woundedCare", true],
+    ["squadAmmo", true],
     // the groups on overwatch fire on the defenders while the assault goes in
     // (AIC_fnc_suppressFor); the guns lay smoke on the near edge of the
     // objective as it starts and light a night fight for men without night

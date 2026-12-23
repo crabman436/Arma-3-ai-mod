@@ -519,6 +519,31 @@
 #define AIC_CONVOY_DANGER 500
 #define AIC_CONVOY_UNLOAD 45
 #define AIC_CONVOY_TIMEOUT 1500
+// badly wounded men (AIC_fnc_manHit, AIC_fnc_woundedCycle): share of the hits that
+// would kill, damage that always kills, s in which the rest of the burst does
+// nothing, s until they die (untreated; bandaged), m for a helper, s his squad was
+// not hit, m and s they are carried
+#define AIC_WOUND_SHARE 0.6
+#define AIC_WOUND_FATAL 3
+#define AIC_WOUND_GRACE 3
+#define AIC_WOUND_BLEED 600
+#define AIC_WOUND_WAIT 1800
+#define AIC_WOUND_HELP 100
+#define AIC_WOUND_CALM 20
+#define AIC_WOUND_CARRY 60
+#define AIC_WOUND_CARRY_TIME 40
+// trucks for them: m away, m round the truck, s to load
+#define AIC_EVAC_RANGE 5000
+#define AIC_EVAC_REACH 100
+#define AIC_EVAC_LOAD 20
+// ammunition of squads (AIC_fnc_squadAmmoCycle): shares below which one is filled up,
+// gets a truck and counts for less, is sent into no attack; m round a supply point;
+// truck filling a whole squad takes
+#define AIC_AMMO_TOPUP 0.7
+#define AIC_AMMO_LOW 0.4
+#define AIC_AMMO_OUT 0.15
+#define AIC_AMMO_REACH 250
+#define AIC_AMMO_SQUAD 0.25
 // late and rough reports (AIC_fnc_gatherIntel): s until a sighting reaches the
 // commander (at once within HQ m of him), how far off its position is at most,
 // how rough the first estimate of its strength, what an old report still weighs
