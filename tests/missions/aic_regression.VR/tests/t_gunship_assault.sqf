@@ -11,6 +11,7 @@ private _c = [west, [
 private _set = _c get "settings";
 (["B_Heli_Attack_01_dynamicLoadout_F", [0, 0] call AIC_T_at] call AIC_T_veh) params ["_heli", "_hg"];
 _heli allowDamage false;
+{ _x allowDamage false } forEach (crew _heli);
 private _squad = [west, _town getPos [120, 180], 4] call AIC_T_squad;
 { _x disableAI "ALL" } forEach units _squad;
 sleep 1;
@@ -85,6 +86,8 @@ _errs = [5, 140] apply { ([[[[_mid, 3, _x]]]] call _fnc_sent) isNotEqualTo [] };
 // (a gunship low over its target is not one of our men there, for itself)
 private _pad = getPosATL _heli;
 _heli setPosATL (_mid vectorAdd [0, 0, 30]);
+// (nearEntities may know it there from the next frame on only)
+sleep 0.1;
 private _seen = [[west, _mid, 100] call AIC_fnc_nearestOwn, [west, _mid, 100, _hg] call AIC_fnc_nearestOwn];
 _heli setVelocity [0, 0, 0];
 _heli setVectorUp [0, 0, 1];
@@ -116,7 +119,9 @@ _ours set ["prevOwner", sideUnknown];
 private _foes = [east, _far, 3] call AIC_T_squad;
 { _x disableAI "ALL"; _x allowDamage false } forEach units _foes;
 { _x allowDamage false } forEach units _squad;
-_heli setPosATL ((_far getPos [1300, 180]) vectorAdd [0, 0, 100]);
+// (so far out that it is still on its way to its position when they come: the attack cannot end by itself)
+_heli setDir 0;
+_heli setPosATL ((_far getPos [1700, 180]) vectorAdd [0, 0, 100]);
 _heli engineOn true;
 _heli setVelocityModelSpace [0, 30, 0];
 [10] call _fnc_go;
