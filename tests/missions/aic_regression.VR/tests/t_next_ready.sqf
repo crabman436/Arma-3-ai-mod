@@ -238,6 +238,32 @@ private _heard = call _fnc_heard;
 private _stay = _holders - _heard;
 [_id, _wants > 0 && { _heard isNotEqualTo [] } && { (_stay call _fnc_power) >= _wants } && { ((_stay select [1]) call _fnc_power) < _wants } && { (_walkers - _heard) isEqualTo [] },
     format ["%1 squads took the town: %2 stay as its garrison (%3 of %4 power), %5 hear of the next attack, both of those still on their way in too", count _holders, count _stay, _stay call _fnc_power, _wants, count _heard]] call AIC_T_check;
+// one of the two is still outside the town, and those in there are the garrison it wants
+private _passer = _walkers select 0;
+private _pr = _passer call _fnc_rec;
+{ _x setPosATL ((_main get "pos") vectorAdd [random 20, -(_main get "radius") - 100, 0]) } forEach (units _passer);
+private _entry = (_c get "garrisons") get _mid;
+private _fnc_free = { // the two on their way in: free for another job?
+    params [["_want", _wants], ["_fit", 1], ["_on", true]];
+    _entry set ["desired", _want];
+    _pr set ["strength", _fit];
+    _set set ["briefWhileHolding", _on];
+    [_c] call AIC_fnc_briefHolders;
+    private _p = [_c] call AIC_fnc_availableGroups;
+    _walkers apply { _x in _p }
+};
+private _was1 = _pr getOrDefault ["strength", 1];
+private _free5 = [call _fnc_free, [1000] call _fnc_free, [_wants, AIC_CONSOLIDATE_WORN_AT - 0.05] call _fnc_free, [_wants, 1, false] call _fnc_free, call _fnc_free];
+_pr set ["strength", _was1];
+// (the same squads defend it, but from 300 m outside: nobody guards it yet)
+private _fnc_guards = { { { _x setPosATL (_this vectorAdd [random 20, random 20, 0]) } forEach (units _x) } forEach (_holders - _walkers) };
+((_main get "pos") vectorAdd [(_main get "radius") + 300, 0, 0]) call _fnc_guards;
+private _away = call _fnc_free;
+(_main get "pos") call _fnc_guards;
+[_id, _free5 isEqualTo [[true, false], [false, false], [false, false], [false, false], [true, false]] && { _away isEqualTo [false, false] },
+    format ["the town has its garrison: who is still outside is free at once, who is in it is not; nobody when it wants more, when he is worn, with the setting off (%1), or when its garrison is outside too (%2)", _free5, _away]] call AIC_T_check;
+{ _x setPosATL ((_main get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _passer);
+[_c] call AIC_fnc_briefHolders;
 private _fnc_wait = { // s the order for this squad takes, told of the operation that long ago
     params ["_g", "_ago", "_to"];
     ((_g call _fnc_rec) getOrDefault ["briefed", [0, 0]]) set [1, time - _ago];

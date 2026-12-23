@@ -73,6 +73,15 @@ private _far = _squads select 3;
 [_id, _far in ([_c] call AIC_fnc_availableGroups), "a squad still 900 m from it gets another job"] call AIC_T_check;
 _town set ["takenTime", time - 5];
 [_id, !(_far in ([_c] call AIC_fnc_availableGroups)), "not in the first minutes"] call AIC_T_check;
+// (one that need not hold it, AIC_fnc_briefHolders, walks in before its next order is due)
+_town set ["takenTime", time - 30];
+{ _x set ["taskTime", time - 1000] } forEach _recs;
+_fresh set ["passes", _tid];
+[_c] call AIC_fnc_monitorOrders;
+private _pool = [_c] call AIC_fnc_availableGroups;
+[_id, (_fresh get "task") isEqualTo "DEFEND" && { !("consolidateUntil" in _fresh) } && { (_squads select 0) in _pool } && { "consolidateUntil" in _third } && { !((_squads select 2) in _pool) },
+    format ["one that need not hold the town stays free when it walks in (%1), another one holds it (%2)", _fresh get "task", _third get "task"]] call AIC_T_check;
+_fresh deleteAt "passes";
 
 // --- a place beside the operation is held after all ----------------------------------------------
 private _hamlet = ["NaHamlet", [0, -2500], east] call _fnc_obj;
