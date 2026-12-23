@@ -105,7 +105,7 @@ createHashMapFromArray [
     ["rolePosts", true],
     // an anti-tank man of a garrison goes to a window from which he can see the enemy's
     // vehicle, and to another one after his shot (AIC_fnc_launcherPosts)
-    ["launcherPosts", true],
+    ["launcherPosts", false],
     // assaults take a large town block by block (AIC_fnc_sweepBlocks); off:
     // every group sweeps its own lane from the edge to the middle
     ["blockAssaults", true],
