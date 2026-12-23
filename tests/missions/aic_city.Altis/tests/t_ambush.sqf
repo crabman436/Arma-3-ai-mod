@@ -149,20 +149,44 @@ waitUntil { sleep 2; (_entry2 get "state") != "GO" || { time - _t1 > 240 } };
 _t1 = time;
 waitUntil { sleep 2; ((units _team2) findIf { alive _x && { stance _x != "PRONE" } }) < 0 || { time - _t1 > 45 } };
 private _l = leader _team2;
-// (they cross the road 70 m further out, from the side the team looks at)
-private _side = _road2 getDir _watch;
-private _cross = _road2 getPos [70, _pos getDir _road2];
-private _walkers = [east, _cross getPos [120, _side + 180], 4] call AIC_T_squad;
-_walkers setBehaviour "CARELESS";
+// (they cross the road 78 m further out, from the side the team looks at, on a line that passes 70 m from the point
+// on the road and nearer to the team. Careless men took the road instead and came to 20 m from that point: now a
+// waypoint every 30 m, and nothing they see changes their way)
+private _outDir = _pos getDir _road2;
+private _side = _outDir + ([90, -90] select (sin ((_road2 getDir _watch) - _outDir) < 0));
+private _cross = _road2 getPos [78, _outDir];
+private _line = _cross getDir ((_road2 getPos [48, _outDir]) getPos [60, _side]);
+private _walkers = [east, _cross getPos [130, _line + 180], 4] call AIC_T_squad;
+_walkers setBehaviour "AWARE";
 _walkers setCombatMode "BLUE";
+_walkers setSpeedMode "LIMITED";
 _walkers setFormation "COLUMN";
-_walkers setCurrentWaypoint (_walkers addWaypoint [_cross getPos [250, _side], 0]);
+{ _x disableAI "AUTOCOMBAT"; _x disableAI "AUTOTARGET" } forEach units _walkers;
+private _first = [];
+for "_m" from -100 to 200 step 30 do {
+    private _w = _walkers addWaypoint [_cross getPos [abs _m, _line + ([0, 180] select (_m < 0))], 0];
+    _w setWaypointCompletionRadius 5;
+    if (_first isEqualTo []) then { _first = _w };
+};
+_walkers setCurrentWaypoint _first;
 _t1 = time;
 private _near = 1e9;
 private _nearRoad = 1e9;
+private _said = -10;
+private _within = false;
+private _fnc_say = {
+    params ["_what"];
+    private _all = units _walkers select { alive _x };
+    diag_log text format ["AIC_TEST|%1|TRACE|walkers %2, %3 s: %4 to the road point, %5 to the leader, he knows %6 of them (counts above 0.4), waypoint %7, %8 %9 km/h, first man at %10, ambush %11", _id, _what, round (time - _t1),
+        _all apply { round (_x distance2D _road2) }, _all apply { round (_x distance2D _l) }, _all apply { (_l knowsAbout _x) toFixed 1 }, currentWaypoint _walkers, behaviour (leader _walkers), round (speed (leader _walkers)),
+        (getPosATL (leader _walkers)) apply { round _x }, _entry2 get "state"];
+};
 waitUntil {
     sleep 1;
     { _near = _near min (_x distance2D _l); _nearRoad = _nearRoad min (_x distance2D _road2) } forEach (units _walkers select { alive _x });
+    if (!_within && { _near < AIC_AMBUSH_FOOT }) then { _within = true; ["within reach of the ambush for the first time"] call _fnc_say };
+    if (time - _t1 >= _said + 10) then { _said = time - _t1; ["on their way"] call _fnc_say };
     (_entry2 get "state") != "WAIT" || { time - _t1 > 200 }
 };
+["at the end"] call _fnc_say;
 [_id, (_entry2 get "state") == "FIRE" && { _nearRoad > AIC_AMBUSH_ZONE }, format ["men who walk in across the field are fired on too (%1 after %2 s, %3 m from the leader, %4 m from the road point)", _entry2 get "state", round (time - _t1), round _near, round _nearRoad]] call AIC_T_check;
