@@ -39,8 +39,8 @@ if (isNull _veh) exitWith { 0 };
 private _free = {
     _x params ["_unit", "_role", "_cargoIdx", "_path"];
     (isNull _unit || { alive _unit && { !isNull _cargo } && { (group _unit) isEqualTo _cargo } })
-    && { !([_veh, _x] call AIC_fnc_crewSeat) }
-    && { if (_role == "cargo") then { _cargoIdx < 0 || { !(_veh lockedCargo _cargoIdx) } } else { _path isEqualTo [] || { !(_veh lockedTurret _path) } } }
+    // (asked for every seat of every vehicle that could carry a squad: no call for the cargo seats, which are never the crew's)
+    && { if (_role == "cargo") then { _cargoIdx < 0 || { !(_veh lockedCargo _cargoIdx) } } else { !([_veh, _x] call AIC_fnc_crewSeat) && { _path isEqualTo [] || { !(_veh lockedTurret _path) } } } }
 } count (fullCrew [_veh, "", true]);
 
 // own members on foot that will climb back into this vehicle
