@@ -104,7 +104,16 @@ private _onStreet = { private _p = _x select 0; isOnRoad _p && { (_appr findIf {
 // --- the garrison takes its positions (the cycle every 5 s, up to 6 min)
 private _t0 = time;
 private _fnc_allDone = { ((_recs + _vRecs) findIf { !((_x getOrDefault ["garrisonDone", false]) isEqualTo true) }) < 0 };
-waitUntil { sleep 5; [_c] call AIC_fnc_monitorOrders; (call _fnc_allDone) || { time - _t0 > 360 } };
+// (one group or the other never gets there: enough of them, and no new one for a minute, will do)
+private _lastN = 0;
+private _lastAt = time;
+waitUntil {
+    sleep 5;
+    [_c] call AIC_fnc_monitorOrders;
+    private _n = { (_x getOrDefault ["garrisonDone", false]) isEqualTo true } count (_recs + _vRecs);
+    if (_n != _lastN) then { _lastN = _n; _lastAt = time };
+    (call _fnc_allDone) || { _n >= 8 && { time - _lastAt > 60 } } || { time - _t0 > 360 }
+};
 private _doneN = { (_x getOrDefault ["garrisonDone", false]) isEqualTo true } count (_recs + _vRecs);
 [_id, _doneN >= 8, format ["%1/9 groups settled after %2 s", _doneN, round (time - _t0)]] call AIC_T_check;
 
