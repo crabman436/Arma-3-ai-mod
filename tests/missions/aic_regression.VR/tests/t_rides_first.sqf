@@ -23,7 +23,7 @@ private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };
 private _tr = _tg call _fnc_rec;
 private _fnc_due = { { if (count _x >= 5) then { _x set [0, time - 1]; }; } forEach (_c getOrDefault ["orderQueue", []]); _c deleteAt "transportPool"; [_c] call AIC_fnc_drainOrders; };
 private _fnc_queued = { params ["_g"]; ((_c getOrDefault ["orderQueue", []]) findIf { count _x >= 5 && { (_x select 1) isEqualTo _g } && { (_x select 2) isEqualTo "ATTACK" } }) >= 0 };
-[_id, (_tr getOrDefault ["transportOnly", false]) isEqualTo true && { (_far distance2D _town) > AIC_WAVE_DISTANCE || { ((leader _far) distance2D _town) > AIC_WAVE_DISTANCE } },
+[_id, (_tr getOrDefault ["transportOnly", false]) isEqualTo true && { ((leader _far) distance2D _town) > AIC_WAVE_DISTANCE },
     format ["setup: a truck, a squad with %1 m to go and one with %2 m", round ((leader _far) distance2D _town), round ((leader _near) distance2D _town)]] call AIC_T_check;
 
 // --- on its way home -------------------------------------------------------------------------------
