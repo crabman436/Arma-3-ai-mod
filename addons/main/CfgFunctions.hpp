@@ -304,6 +304,8 @@ class CfgFunctions
             class escortWatch {};
             class dangerSpot {};
             class safeRoute {};
+            class enginePath {};
+            class roadLine {};
             class roadDangers {};
             class roadShut {};
             class safeRoads {};

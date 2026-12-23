@@ -38,8 +38,12 @@ private _foe = [east, [700, 200] call AIC_T_at, 4] call AIC_T_squad;
 { _x disableAI "ALL" } forEach (units _foe);
 private _fnc_enemy = { _c set ["knownEnemies", _this]; _c set ["threatGridTime", -1]; _c set ["threatRev", (_c getOrDefault ["threatRev", 0]) + 1]; };
 [createHashMapFromArray [["group", _foe], ["pos", [700, 200] call AIC_T_at], ["power", 4], ["lastSeen", time], ["type", "INF"], ["err", 0]]] call _fnc_enemy;
+// (the engine is asked for the road first, that takes seconds)
+[_c] call AIC_fnc_convoyCycle;
+private _asked = time;
+waitUntil { sleep 1; scriptDone (_c getOrDefault ["lineJob", scriptNull]) || { time - _asked > 60 } };
 _n = [_c] call AIC_fnc_convoyCycle;
-[_id, _n == 0 && { (_c get "shortOf") getOrDefault [_fid, []] isEqualTo ["fuel"] }, format ["enemies by the road: no convoy, and the base is short of %1", (_c get "shortOf") getOrDefault [_fid, []]]] call AIC_T_check;
+[_id, _n == 0 && { _fid in (_c getOrDefault ["roadsCut", createHashMap]) } && { (_c get "shortOf") getOrDefault [_fid, []] isEqualTo ["fuel"] }, format ["enemies by the road: no convoy, and the base is short of %1 (the road was known after %2 s)", (_c get "shortOf") getOrDefault [_fid, []], round (time - _asked)]] call AIC_T_check;
 
 // --- it leaves, arrives and unloads -----------------------------------------------------------
 [] call _fnc_enemy;
