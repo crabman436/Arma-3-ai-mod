@@ -24,6 +24,7 @@ private _rec = (_c get "groupData") getOrDefault [hashValue _pg, createHashMap];
 [_id, (_rec getOrDefault ["type", ""]) == "PLANE" && { (hashValue _far) in (_c get "groupData") }, "setup: the plane and the squad are registered"] call AIC_T_check;
 
 // one support cycle with the plane free and the target fresh: is it sent?
+private _more = [];
 private _fnc_strike = {
     [_pg] call AIC_fnc_clearWaypoints;
     _pg setVariable ["AIC_airLoiterWp", -1];
@@ -36,10 +37,23 @@ private _fnc_strike = {
     ];
     _c set ["knownEnemies", [_contact]];
     _c set ["threats", [createHashMapFromArray [["pos", _tgt], ["power", 4], ["count", 1], ["contacts", [_contact]]]]];
+    if (_more isNotEqualTo []) then {
+        _c set ["knownEnemies", [_contact] + _more];
+        _c set ["threatGridTime", -1];
+        [_c] call AIC_fnc_clusterThreats;
+    };
     private _r = [_c] call AIC_fnc_supportCycle;
     (_r param [1, false]) && { (_rec getOrDefault ["task", ""]) == "SUPPORT" }
 };
 [_id, call _fnc_strike, "a target with no friendly near it gets CAS (the squad is 900 m away)"] call AIC_T_check;
+
+// an aircraft 450 m from the men makes one cluster with them, and they are 340 m from its middle
+_more = [createHashMapFromArray [["pos", _tgt getPos [450, 0]], ["group", grpNull], ["type", "HELI"], ["power", 12], ["airborne", true], ["lastSeen", time]]];
+private _sent = call _fnc_strike;
+private _middle = ((_c get "threats") select 0) get "pos";
+private _aim = _rec getOrDefault ["taskPos", []];
+[_id, _sent && { (_middle distance2D _tgt) > 300 } && { _aim isNotEqualTo [] } && { (_aim distance2D _tgt) < 1 }, format ["CAS goes to the men on the ground (%1 m off), not to the middle of the cluster (%2 m off)", if (_aim isEqualTo []) then { -1 } else { round (_aim distance2D _tgt) }, round (_middle distance2D _tgt)]] call AIC_T_check;
+_more = [];
 
 private _near = _tgt getPos [120, 90];
 private _fnc_case = {

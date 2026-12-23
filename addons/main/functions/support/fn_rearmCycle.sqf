@@ -42,8 +42,10 @@
             next order. An AI pilot starts up and taxies about by himself
             otherwise, and wrecks the plane as soon as it leaves the taxiways.
             Not a plane with waypoints of its own, or with a player aboard.
-        Helicopters land in their parks and are served by the supply trucks
-        (AIC_fnc_supplyCycle), not here.
+        The airfield is one without a known enemy near it, unless the plane
+        is all but out of fuel (AIC_fnc_quietAirfields). Helicopters land in
+        their parks and are served by the supply trucks (AIC_fnc_supplyCycle),
+        or without a truck by AIC_fnc_heliService, called here first.
 
     Parameters:
         0: HASHMAP - commander
@@ -64,6 +66,7 @@ if (count _cmd == 0) exitWith { 0 };
 
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 if (!(_groupData isEqualType createHashMap) || { count _groupData == 0 }) exitWith { 0 };
+if (([_cmd, "useAir"] call AIC_fnc_getSetting) isEqualTo true) then {[_cmd] call AIC_fnc_heliService};
 private _planes = (values _groupData) select {
     _x isEqualType createHashMap && { (_x getOrDefault ["type", ""]) isEqualTo "PLANE" }
 };
@@ -290,7 +293,7 @@ private _fnc_releasePlane = {
     private _needs = !_hasAmmo || { (fuel _plane) < AIC_PLANE_RTB_FUEL } || { (damage _plane) > 0.3 };
     if (!_needs) then { continue };
 
-    private _af = [_cmd, getPosATL _plane, call _fnc_ensureHeldAirfields] call AIC_fnc_heldAirfield;
+    private _af = [_cmd, getPosATL _plane, [_cmd, call _fnc_ensureHeldAirfields, fuel _plane] call AIC_fnc_quietAirfields] call AIC_fnc_heldAirfield;
     if (_af isEqualTo []) then { continue };
     _af params ["_id", "_fPos"];
 

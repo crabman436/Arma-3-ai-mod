@@ -33,6 +33,10 @@ private _now = time;
 _reports = _reports select {(_now - (_x select 1)) <= AIC_GUN_REPORT_MAX};
 _cmd set ["gunReports", _reports];
 if ((_now - (_cmd getOrDefault ["lastAnswer", -1e6])) < AIC_GUN_ANSWER) exitWith {false};
+// (the fire before an assault comes first)
+private _prep = _cmd getOrDefault ["prepTarget", []];
+if (count _prep >= 2 && {(_now - (_prep select 1)) <= AIC_PREP_FIRE_TIME}) exitWith {false};
+private _lastArty = _cmd getOrDefault ["lastArtyTime", -1e6];
 
 private _batteries = [];
 {
@@ -54,6 +58,8 @@ private _answered = false;
     if (_answered) exitWith {
         _reports deleteAt _forEachIndex;
         _cmd set ["lastAnswer", _now];
+        // (it does not use up the guns' turn at the enemy's troops)
+        _cmd set ["lastArtyTime", _lastArty];
         ["%1: counter-battery fire at %2, %3 s after they fired", [_cmd getOrDefault ["side", sideUnknown], mapGridPosition _pos, round (_now - _since)]] call AIC_fnc_log;
     };
 } forEach _reports;

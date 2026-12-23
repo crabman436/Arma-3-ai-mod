@@ -9,7 +9,8 @@
         "HE" the default [FFE / immediate suppression], "SMOKE" an obscuration
         screen, "ILLUM" coordinated illumination [COORD ILLUM]) and the
         vehicle fires with doArtilleryFire if the target is inRangeOfArtillery
-        for that magazine. The group is woken
+        for that magazine (all rounds, also when it has to reload in between:
+        AIC_fnc_finishMission). The group is woken
         first (AIC_fnc_setGroupSim false), since a parked group would not
         fire.
 
@@ -182,6 +183,9 @@ private _usedMag = "";
     // busy until the last round is away: turret slew / flight window plus a few seconds a round
     private _busyPad = if (_vehEta > 0) then { (_vehEta min 45) max 15 } else { 30 };
     _veh setVariable ["AIC_gunBusy", time + _busyPad + 4 * _rounds];
+    // (the engine ends the order with the magazine)
+    _veh setVariable ["AIC_gunMission", (_veh getVariable ["AIC_gunMission", 0]) + 1];
+    [_cmd, _veh, _aim, _chosen, _rounds, _vehEta] spawn AIC_fnc_finishMission;
     if (_maxGuns > 0 && { _fired >= _maxGuns }) exitWith {};
 } forEach _guns;
 
@@ -207,19 +211,22 @@ if (count _record > 0) then {
 };
 
 // guns that fired are located by the enemy's (AIC_fnc_counterBattery), so they
-// go somewhere else (AIC_fnc_moveGuns)
+// go somewhere else (AIC_fnc_moveGuns). Not for a flare or a little smoke, and
+// not when the enemy has no guns
+private _heard = false;
 {
     private _their = _y;
     if (
-        _x in [west, east, independent] && {_x isNotEqualTo _side} && {(_side getFriend _x) < AIC_HOSTILE_FRIEND}
+        _kind isEqualTo "HE" && {_x in [west, east, independent]} && {_x isNotEqualTo _side} && {(_side getFriend _x) < AIC_HOSTILE_FRIEND}
         && {([_their, "gunsMove"] call AIC_fnc_getSetting) isEqualTo true}
         && {((values (_their getOrDefault ["groupData", createHashMap])) findIf {_x isEqualType createHashMap && {(_x getOrDefault ["type", ""]) isEqualTo "ARTY"}}) >= 0}
     ) then {
         private _at = getPosATL (_firing select 0) getPos [random AIC_GUN_LOCATE_OFF, random 360];
         (_their getOrDefault ["gunReports", [], true]) pushBack [[_at select 0, _at select 1, 0], time];
+        _heard = true;
     };
 } forEach (AIC_ns getOrDefault ["commanders", createHashMap]);
-if (([_cmd, "gunsMove"] call AIC_fnc_getSetting) isEqualTo true) then {
+if (_heard && {([_cmd, "gunsMove"] call AIC_fnc_getSetting) isEqualTo true}) then {
     [_cmd, _group, _firing, _rounds] spawn AIC_fnc_moveGuns;
 };
 

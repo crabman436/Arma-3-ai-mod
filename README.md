@@ -83,7 +83,8 @@ original evidence; current status lives in the tracker.
   its last contact is set back to the pace its order asks for.
 - **Fire support**: artillery and mortars fire HE on the strongest fresh
   threat in range. The commander checks `inRangeOfArtillery` and refuses any
-  mission with friendly units within 150 m (danger close). Missions are
+  mission with friendly units within 150 m (danger close), or where his own men
+  on the move will be when the shells land. Missions are
   subject to a cooldown.
 - **Close air support**: armed helicopters and planes search and destroy at
   threat clusters, then return to loiter near HQ. Air tasking also has a
@@ -103,8 +104,8 @@ original evidence; current status lives in the tracker.
 - **Air defences first**: anti-air weapons that keep the aircraft away are
   shelled or attacked before helicopters and planes go in (`airDefenceFirst`,
   see "Enemy air defences and guns").
-- **Guns that move**: guns that fire are located and shelled, so batteries
-  change position after every mission (`gunsMove`).
+- **Guns that move**: guns that shell somebody are located and shelled
+  themselves, so batteries change position afterwards (`gunsMove`).
 - **Ambushes and mines**: garrisons near the enemy send a team out to lie in
   wait at the road, and engineers mine it (`ambushes`, `layMines`, see
   "Ambushes, feints and early withdrawals"). Enemy mines are avoided and cleared
@@ -605,9 +606,10 @@ power has arrived, three minutes after the first group got there, after eight
 minutes in any case, or when a waiting group comes under fire and either at
 least half the force is in place or the fire has lasted three minutes
 (`AIC_ASSAULT_WAIT` = 180 s). When the side has artillery, the guns shell the
-objective once half the force is at the assembly area, and the assault waits 90 s
-for that fire before it goes in (not when it is under fire or the staff says
-attack now). An assault that has waited 30 minutes since it was planned goes
+objective with six rounds each once half the force is at the assembly area, and
+the assault waits until the last of them has landed (90 s if no gun gets to fire,
+150 s at most; not when it is under fire or the staff says attack now).
+An assault that has waited 30 minutes since it was planned goes
 anyway, unless its groups are
 still making their way there (then the 30 minutes count from the first
 arrival); after an hour it goes in any case, with whoever is there. An
@@ -847,11 +849,15 @@ fire from further away.
 
 A plane that is out of ammunition, below 30 % fuel or damaged lands at an
 **airfield the general holds**: any of the map's airfields within 500 m of an
-owned objective or base. It is assigned to that airfield, lands, spends two
-minutes on the ground being rearmed, refuelled and repaired, and is then
-available again. When supply trucks can come (see "Supply trucks"), they do it
+owned objective or base, without a known enemy within 1 km of it (only a plane
+all but out of fuel lands there anyway). It is assigned to that airfield, lands,
+spends two minutes on the ground being rearmed, refuelled and repaired, and is
+then available again. When supply trucks can come (see "Supply trucks"), they do it
 instead: the plane is ready as soon as they are done. Without a held airfield it stays up as it is. Helicopters use
-their parks and the ammo trucks instead.
+their parks and the supply trucks instead. One with more than 30 % damage flies
+no more strikes until it is repaired. When no truck can come to it, a helicopter
+at a base is repaired, refuelled and rearmed there after two minutes, or after
+ten when there was a truck near that did not come.
 
 ### Paradrops
 
@@ -1495,7 +1501,8 @@ vehicle and gun his troops have seen for 15 minutes, and men with shoulder-fired
 launchers for 5. He deals with those that kept one of his aircraft away in the
 last five minutes or stand within 2.5 km of a place he attacks:
 
-- his guns fire on one of them per cycle, vehicles first;
+- his guns fire on one of them per cycle, vehicles first (this does not use up
+  their turn, `artyCooldown`);
 - men with launchers keep their heads down meanwhile, so aircraft may pass for
   two minutes after the last shell; a vehicle has to be destroyed;
 - a vehicle no gun reaches, or that is still there after three fire missions,
@@ -1503,11 +1510,13 @@ last five minutes or stand within 2.5 km of a place he attacks:
 
 This needs aircraft on his side and `useAir`.
 
-**Guns that move** (`gunsMove`). A minute after a battery has fired, every enemy
-commander with guns knows its position to about 50 m, and one of his batteries in
-range answers with four rounds a gun. So batteries change position after each
-fire mission: vehicles drive about 400 m, crews carry their mortar 120 m and set
-it up again. They stay close to their first position, and a battery that has
+**Guns that move** (`gunsMove`). A minute after a battery has fired high explosive,
+every enemy commander with guns knows its position to about 50 m, and one of his
+batteries in range answers with four rounds a gun: once in five minutes, and not
+while an assault of his waits for its preparatory fire. So a battery changes
+position after such a mission, as long as an enemy has guns to answer with (not
+after smoke or flares): vehicles drive about 400 m, crews carry their mortar
+120 m and set it up again. They stay close to their first position, and a battery that has
 begun a smoke screen finishes it first. The setting is per commander: with it
 off, his guns neither move nor answer.
 
@@ -1801,11 +1810,12 @@ from the RPT:
   (`t_reports`), wounded men (`t_wounded`,
   `t_wounded_edges`), ammunition (`t_ammo`), surrender
   (`t_surrender`), air defences (`t_airdefence`), guns that move and answer
-  (`t_guns`), attack waves (`t_waves`), supply convoys (`t_convoy`), planes
+  (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), supply convoys (`t_convoy`), planes
   against a parked vehicle (`t_cas_vehicle`), a helicopter that cannot land
   (`t_f20_lz_home`), a squad joined into another (`t_emptied`), vehicles that
   keep each other waiting (`t_jam`),
   groups that leave command (`t_letgo`),
+  what guns and aircraft spend their time on (`t_firesupport`),
   and a two-commander `t_soak` for `SOAK` seconds.
 - `tests/missions/aic_scenarios.Stratis`: airfield/village fortifications
   (`t_fortify`), full paradrop sortie (`t_para_flow`), helicopter rides and

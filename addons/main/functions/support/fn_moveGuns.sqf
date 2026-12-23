@@ -66,9 +66,10 @@ if (isNull _leader || {_drive isEqualTo [] && {_carry isEqualTo []}}) exitWith {
 private _from = getPosATL _leader;
 _from set [2, 0];
 private _home = _group getVariable ["AIC_gunHome", []];
-if (_home isEqualTo []) then {_home = _from; _group setVariable ["AIC_gunHome", _home]};
 private _onWheels = _drive isNotEqualTo [];
 ([[AIC_GUN_WALK], [AIC_GUN_DRIVE]] select _onWheels) params ["_far"];
+// (taken somewhere else by an order or by hand: that is its place now)
+if (_home isEqualTo [] || {(_from distance2D _home) > 2 * (AIC_GUN_AREA max (_far * 1.5))}) then {_home = _from; _group setVariable ["AIC_gunHome", _home]};
 private _area = AIC_GUN_AREA max (_far * 1.5);
 private _threat = [_cmd, _home, 6000] call AIC_fnc_nearestThreat;
 private _size = [3, 8] select _onWheels;
@@ -151,7 +152,11 @@ if (_onWheels) then {
     };
     _gun enableSimulationGlobal true;
     _gun hideObjectGlobal false;
-    if (_pack isNotEqualTo "" && {backpack _man isEqualTo _pack}) then {removeBackpackGlobal _man};
+    if (_pack isNotEqualTo "" && {backpack _man isEqualTo _pack}) then {
+        removeBackpackGlobal _man;
+        // (not both in one frame)
+        sleep 0.5;
+    };
     if (alive _by) then {
         [_by, "batch", [["assignAsGunner", _gun], ["moveInGunner", _gun]]] call AIC_fnc_do;
     };

@@ -132,7 +132,9 @@ if (([_cmd, "useArtillery"] call AIC_fnc_getSetting) isEqualTo true) then {
         if ((_y getOrDefault ["type", ""]) isEqualTo "ARTY" && {!isNull _g} && {!(_g getVariable ["AIC_exclude", false])}) then {_batteries pushBack _g};
     } forEach _groupData;
 };
-private _fired = false;
+// one mission a minute, and it does not use up the guns' turn at the enemy's troops
+private _lastArty = _cmd getOrDefault ["lastArtyTime", -1e6];
+private _fired = (_now - (_cmd getOrDefault ["lastAirDefenceFire", -1e6])) < 60;
 {
     private _site = _sites get (_x select 3);
     private _pos = _site get "pos";
@@ -162,6 +164,8 @@ private _fired = false;
         private _eta = _gun getArtilleryETA [_pos, _mags select 0];
         if ([_cmd, _x, _pos, _rounds, "HE", false, 0, ((_site get "err") max 15) min 60] call AIC_fnc_fireMission) exitWith {
             _fired = true;
+            _cmd set ["lastAirDefenceFire", _now];
+            _cmd set ["lastArtyTime", _lastArty];
             _site set ["strikes", _strikes + 1];
             _site set ["struck", _now];
             // shells on their heads: they shoot at nothing for a while
