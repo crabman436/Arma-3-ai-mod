@@ -192,6 +192,8 @@
 #define AIC_RECOVER_WAIT 120
 #define AIC_RECOVER_RETRY 120
 #define AIC_RECOVER_TIMEOUT 1800
+// s it waits for a ride per m of the way home, at most (the walk takes about as long)
+#define AIC_RECOVER_WALK 0.6
 #define AIC_SENTRY_RANGE 700
 #define AIC_ALARM_TIME 300
 #define AIC_ALARM_REPEAT 60

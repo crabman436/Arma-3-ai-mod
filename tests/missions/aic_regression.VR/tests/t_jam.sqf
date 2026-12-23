@@ -109,4 +109,27 @@ _v6 setVariable ["AIC_vehPosted", false];
 [_v6, 60] call _fnc_stood;
 _n = [_c] call AIC_fnc_freeVehicles;
 [_id, _n == 1, format ["one on its way there is helped (%1)", _n]] call AIC_T_check;
+{ deleteVehicleCrew _x; deleteVehicle _x } forEach [_v6];
+sleep 1;
+
+// --- arrived at the place it holds, short of the middle of it --------------------------------------------
+([_p, 90] call _fnc_truck) params ["_v7", "_g7"];
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_g7] call AIC_fnc_clearWaypoints;
+{
+    private _wp = _g7 addWaypoint [_p getPos [32, 90], 0];
+    _wp setWaypointType _x;
+    _wp setWaypointCompletionRadius 40;
+} forEach ["MOVE", "HOLD"];
+_g7 setCurrentWaypoint [_g7, 0];
+sleep 5;
+private _seven = 0;
+for "_i" from 1 to 4 do {
+    [_v7, 60] call _fnc_stood;
+    _seven = _seven + ([_c] call AIC_fnc_freeVehicles);
+    sleep 2;
+};
+[_id, _seven == 0, format ["one that holds within the completion radius of its place is left alone (%1 helped, waypoint %2 of %3, %4 m from it, driver %5)", _seven,
+    currentWaypoint _g7, count waypoints _g7, round (_v7 distance2D (_p getPos [32, 90])), (expectedDestination (driver _v7)) select 1]] call AIC_T_check;
 { if (!isNull _x) then { deleteVehicleCrew _x; deleteVehicle _x } } forEach _made;

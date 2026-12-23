@@ -124,3 +124,42 @@ waitUntil { sleep 2; (_march findIf { (_x distance2D [14455, 17800, 0]) > 60 }) 
     { deleteVehicle _x } forEach (crew _m);
     deleteVehicle _m;
 } forEach [[3710, 13236], [3683, 13254], [3666, 13264]];
+
+// at the east end of a highway bridge, where vehicles stood in the big battles: never set on the
+// piece of road under the deck, and what was tried is not forgotten over a contact
+private _onBridge = { ((_this nearRoads 20) findIf { (getRoadInfo _x) select 8 }) >= 0 };
+private _at = [13711, 16114, 0];
+if (_at call { ((_this nearRoads 80) findIf { (getRoadInfo _x) select 8 }) < 0 }) exitWith { [_id, "no bridge there on this map"] call AIC_T_skip; };
+(["B_MRAP_01_hmg_F", _at] call AIC_T_veh) params ["_m", "_g"];
+sleep 2;
+[_c] call AIC_fnc_registerGroups;
+[_g] call AIC_fnc_clearWaypoints;
+private _wp = _g addWaypoint [[13000, 15800, 0], 0];
+_g setCurrentWaypoint _wp;
+private _t0 = time;
+waitUntil {
+    sleep 0.5;
+    time - _t0 > 40 || { !(((expectedDestination (driver _m)) param [1, "DoNotPlan"]) in ["DoNotPlan", "DoNotPlanFormation"]) }
+};
+private _went = [];
+{
+    _m setVehiclePosition [_at, [], 0, "NONE"];
+    _m setVelocity [0, 0, 0];
+    sleep 1;
+    private _now = getPosATL _m;
+    _m setVariable ["AIC_jam", [_now, time - 60, _x, _now]];
+    [_c] call AIC_fnc_freeVehicles;
+    _went pushBack [round (_m distance2D _now), _m call _onBridge];
+} forEach [2, 5, 6, 7];
+[_id, (_went findIf { _x params ["_far", "_under"]; _far < 8 || { _under } }) < 0, format ["beside a bridge it is set on ground or road away from it ([m, at the bridge]: %1)", _went]] call AIC_T_check;
+private _rec = _gd getOrDefault [hashValue _g, createHashMap];
+private _now = getPosATL _m;
+_m setVariable ["AIC_jam", [_now, time - 60, 3, _now]];
+_rec set ["lastEngaged", time];
+[_c] call AIC_fnc_freeVehicles;
+private _kept = (_m getVariable ["AIC_jam", [[], 0, -1, []]]) select 2;
+_m setVehiclePosition [_now getPos [120, 90], [], 0, "NONE"];
+[_c] call AIC_fnc_freeVehicles;
+[_id, _kept == 3 && { isNil { _m getVariable "AIC_jam" } }, format ["a contact does not make it start with the first step again (step %1), another place does", _kept]] call AIC_T_check;
+{ deleteVehicle _x } forEach (crew _m);
+deleteVehicle _m;

@@ -20,7 +20,8 @@
                   (AIC_fnc_findTransport, any distance; AIC_fnc_orderTransport
                   with a DEFEND at the base as the final order) -> RIDE.
                   Without a vehicle it asks again every AIC_RECOVER_RETRY s;
-                  after AIC_RECOVER_TIMEOUT s it walks (DEFEND at the base,
+                  after AIC_RECOVER_TIMEOUT s, or as long as the walk takes
+                  (AIC_RECOVER_WALK s per m), it walks (DEFEND at the base,
                   AIC_fnc_issueOrder, which may still find it a ride) -> WALK.
           RIDE / WALK - on the way home. The leader within 1.5 x the
                   base's radius of it and the group no longer riding ->
@@ -278,14 +279,16 @@ if (!_on) exitWith {
                 _changes = _changes + 1;
                 ["recover: %1 group %2 is picked up by %3 and taken home to '%4'", [_side, groupId _grp, groupId _tGrp, _baseId]] call AIC_fnc_log;
             } else {
-                if ((time - (_rc getOrDefault ["time", time])) > AIC_RECOVER_TIMEOUT) then {
+                // (never longer than the walk home takes)
+                private _patience = AIC_RECOVER_TIMEOUT min (AIC_RECOVER_WALK * (_leader distance2D _basePos));
+                if ((time - (_rc getOrDefault ["time", time])) > _patience) then {
                     _rec set ["home", _baseId];
                     _rec set ["homeTime", time];
                     [_cmd, _grp, "DEFEND", _basePos, _baseId, true] call AIC_fnc_issueOrder;
                     _rc set ["phase", "WALK"];
                     _rc set ["time", time];
                     _changes = _changes + 1;
-                    ["recover: %1 group %2 waited %3 s for a ride, walks home to '%4'", [_side, groupId _grp, AIC_RECOVER_TIMEOUT, _baseId]] call AIC_fnc_log;
+                    ["recover: %1 group %2 waited %3 s for a ride, walks home to '%4'", [_side, groupId _grp, round _patience, _baseId]] call AIC_fnc_log;
                 };
             };
         };
