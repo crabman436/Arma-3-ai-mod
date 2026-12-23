@@ -705,7 +705,7 @@ _tRec set ["paradrop", _isPlane];
 _tRec set ["paraLanding", false];
 _tRec deleteAt "ropeBusy";
 _tRec deleteAt "ropeTime";
-{ _tRec deleteAt _x; } forEach ["airSince", "airFlight", "airGone", "airCheck", "airStart"];
+{ _tRec deleteAt _x; } forEach ["airSince", "airFlight", "airGone", "airCheck", "airStart", "airHour", "airOff"];
 _tRec set ["airVia", _airVia];
 _tRec set ["dzRunIn", +_runIn];
 _tRec set ["lastPos", getPosATL _tLeader];
