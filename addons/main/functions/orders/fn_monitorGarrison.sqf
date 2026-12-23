@@ -27,8 +27,8 @@
  *       second time, or "garrisonWalk" s after "garrisonTime", it is stopped where it
  *       is, crouched ("MIDDLE": nobody stands in the street), watching like
  *       the others. Gunners that have not reached their gun are left alone
- *       until the timeout. When no unit is left to place, "garrisonDone" =
- *       true.
+ *       until the timeout. Whoever falls unconscious on his way keeps his
+ *       post. When no unit is left to place, "garrisonDone" = true.
  *     - done: when the threat moves more than 45 degrees away from the
  *       direction the garrison watches ("garrisonWatchDir"), everybody on
  *       foot turns to it. Once it has been calm for AIC_PATH_CALM s, whoever
@@ -195,6 +195,13 @@ private _watchOut = [];
             // (on his way to the door he passes below his window: not there yet)
             private _off = (ASLToAGL getPosASL _x) distance _bp;
             private _there = _off < 1.2 || {_off < 3 && {_ready || {_timedOut}}};
+            // (out cold short of it: the squad does not wait for him, but the post stays
+            // his. Awake again he is one who has left his spot, above)
+            if (!_there && {_ready || {_timedOut}} && {isNull _gun} && {(lifeState _x) isEqualTo "INCAPACITATED"}) then {
+                private _man = _x;
+                {_man setVariable _x} forEach [["AIC_garrisonPos", nil], ["AIC_garrisonSpot", _bp], ["AIC_garrisonHalt", nil], ["AIC_garrisonRetry", nil], ["AIC_garrisonStill", nil]];
+                continue;
+            };
             // a man caught on something never gets "ready": standing still for
             // AIC_GARRISON_STILL s counts as the end of his move
             if (!_ready && {!_there} && {_age > AIC_GARRISON_STUCK_AFTER}) then {
