@@ -576,8 +576,8 @@ if (_opMain != "") then {
     };
 };
 if (count _gaveUp >= 3 && { _gaveUp isNotEqualTo (_last getOrDefault ["gaveUp", []]) }) then {
-    _gaveUp params ["", "_from", "_to"];
-    _parts pushBack format ["%1 cannot be held - its garrison pulls back to %2", _objNames getOrDefault [_from, _from], _objNames getOrDefault [_to, _to]];
+    _gaveUp params ["", "_from", "_to", ["_inTime", false]];
+    _parts pushBack format [["%1 cannot be held - its garrison pulls back to %2", "We give up %1 in time - its garrison goes back to %2, a rear guard covers it"] select _inTime, _objNames getOrDefault [_from, _from], _objNames getOrDefault [_to, _to]];
 };
 
 // supplies

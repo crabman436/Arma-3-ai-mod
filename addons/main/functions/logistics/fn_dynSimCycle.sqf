@@ -8,7 +8,7 @@
 
         A group is WOKEN if any of these holds:
           - its task is ATTACK, REINFORCE, RETREAT, SUPPORT, RECON, TRANSPORT,
-            TRANSPORTED, RTB, SUPPLY or AMBUSH, or it is marked "antiAir";
+            TRANSPORTED, RTB, SUPPLY, AMBUSH, FEINT or COVER, or it is marked "antiAir";
           - its objective has an active "alertTime" (< AIC_STANDTO_HOLD) or
             "alarmTime" (< AIC_ALARM_TIME);
           - a known enemy contact or threat cluster is within
@@ -89,7 +89,7 @@ private _range = [_cmd, "dynSimWakeRange"] call AIC_fnc_getSetting;
 // non-positive range: use the default (an empty commander reads the defaults)
 if (_range <= 0) then { _range = [createHashMap, "dynSimWakeRange"] call AIC_fnc_getSetting; };
 
-private _wakeTasks = ["ATTACK", "REINFORCE", "RETREAT", "SUPPORT", "RECON", "TRANSPORT", "TRANSPORTED", "RTB", "SUPPLY", "RESUPPLY", "TOW", "AMBUSH"];
+private _wakeTasks = ["ATTACK", "REINFORCE", "RETREAT", "SUPPORT", "RECON", "TRANSPORT", "TRANSPORTED", "RTB", "SUPPLY", "RESUPPLY", "TOW", "AMBUSH", "FEINT", "COVER"];
 private _parkTasks = ["IDLE", "DEFEND", "PATROL"];
 private _defRadius = [_cmd, "objectiveRadius"] call AIC_fnc_getSetting;
 private _GARRISON_WAIT = 1100; // s: an INF DEFEND group whose garrison never finished is parked anyway

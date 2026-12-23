@@ -1,0 +1,224 @@
+/*
+ * Name: AIC_fnc_feintCycle
+ * Description:
+ *   A feint for the operation (setting "feints"): once men are on their way
+ *   to its main attack, one or two groups that can be spared show themselves
+ *   at another enemy place, AIC_FEINT_APART_MIN to AIC_FEINT_APART_MAX m from
+ *   the main attack, so the enemy looks there and sends his reserve the wrong
+ *   way. One per operation. The groups (task "FEINT") drive or walk to
+ *   AIC_FEINT_STANDOFF m from the edge of the place, fire at known enemies
+ *   and at the buildings on that side (AIC_fnc_suppressWatch), the guns may
+ *   lay a little smoke there as before an attack. They do not go in: after
+ *   AIC_FEINT_TIME s, with a quarter of the men lost, or when the operation
+ *   is over, they go home.
+ *   Commander key "feint" (HashMap, empty = none): "n" (operation), "target"
+ *   (objective id), "groups", "men", "state" ("GO", "SHOW"), "since".
+ *
+ * Parameters:
+ *   0: HASHMAP - commander
+ *
+ * Returns:
+ *   HASHMAP - the feint, empty when there is none
+ *
+ * Example:
+ *   [_cmd] call AIC_fnc_feintCycle;
+ */
+
+#include "\z\aic\addons\main\script_component.hpp"
+
+params [["_cmd", createHashMap, [createHashMap]]];
+
+if (!isServer || {count _cmd == 0}) exitWith {createHashMap};
+private _side = _cmd getOrDefault ["side", sideUnknown];
+private _groupData = _cmd getOrDefault ["groupData", createHashMap];
+private _op = _cmd getOrDefault ["operation", createHashMap];
+private _feint = _cmd getOrDefault ["feint", createHashMap];
+private _on = ([_cmd, "feints"] call AIC_fnc_getSetting) isEqualTo true;
+private _now = time;
+private _fnc_rec = {_groupData getOrDefault [hashValue _this, createHashMap]};
+
+// ---------------------------------------------------------------- the one under way
+if (count _feint > 0) exitWith {
+    private _obj = [_cmd, _feint get "target"] call AIC_fnc_getObjective;
+    private _groups = (_feint get "groups") select {!isNull _x && {((_x call _fnc_rec) getOrDefault ["task", ""]) isEqualTo "FEINT"}};
+    private _men = _feint get "men";
+    private _lost = ({!alive _x} count _men) / ((count _men) max 1);
+    private _age = _now - (_feint get "since");
+    private _show = (_feint get "state") isEqualTo "SHOW";
+    private _why = switch (true) do {
+        case (!_on): {"switched off"};
+        case (_groups isEqualTo []): {"nobody left"};
+        case (count _obj == 0 || {(_obj getOrDefault ["owner", sideUnknown]) isEqualTo _side}): {"the place is ours"};
+        case (count _op == 0 || {(_op get "n") != (_feint get "n")}): {"the operation is over"};
+        case (_lost >= AIC_FEINT_LOSSES): {"losses"};
+        case (_show && {_age > AIC_FEINT_TIME}): {"done"};
+        case (!_show && {_age > AIC_FEINT_WALK}): {"they did not get there"};
+        default {""};
+    };
+    if (_why isNotEqualTo "") exitWith {
+        {
+            private _rec = _x call _fnc_rec;
+            private _home = _rec getOrDefault ["home", ""];
+            private _hObj = if (_home isEqualTo "") then {createHashMap} else {[_cmd, _home] call AIC_fnc_getObjective};
+            if (count _hObj > 0 && {(_hObj getOrDefault ["owner", sideUnknown]) isEqualTo _side}) then {
+                [_cmd, _x, "DEFEND", _hObj get "pos", _home, true] call AIC_fnc_issueOrder;
+            } else {
+                [_rec, true] call AIC_fnc_setIdle;
+            };
+        } forEach _groups;
+        ["%1: the feint at '%2' ends: %3", [_side, _feint get "target", _why]] call AIC_fnc_log;
+        _cmd set ["feint", createHashMap];
+        createHashMap
+    };
+    _feint set ["groups", _groups];
+
+    private _pos = _obj get "pos";
+    private _radius = _obj getOrDefault ["radius", 300];
+    private _friends = _groups select {
+        private _l = [_x] call AIC_fnc_groupLeader;
+        !isNull _l && {(_l distance2D ((_x call _fnc_rec) get "taskPos")) < 100 || {(_l distance2D _pos) < _radius + AIC_FEINT_STANDOFF}}
+    };
+    if (_friends isEqualTo []) exitWith {_feint};
+    if (!_show) then {
+        _feint set ["state", "SHOW"];
+        _feint set ["since", _now];
+        ["%1: the feint at '%2' shows itself", [_side, _feint get "target"]] call AIC_fnc_log;
+        // smoke on the edge, as before an attack
+        if (([_cmd, "useArtillery"] call AIC_fnc_getSetting) isEqualTo true && {([_cmd, "useSmoke"] call AIC_fnc_getSetting) isEqualTo true}) then {
+            private _edge = _pos getPos [_radius, _pos getDir ([_friends select 0] call AIC_fnc_groupLeader)];
+            {
+                private _g = _y getOrDefault ["group", grpNull];
+                if ((_y getOrDefault ["type", ""]) isEqualTo "ARTY" && {!isNull _g} && {!(_g getVariable ["AIC_gunsMoving", false])}
+                    && {[_cmd, _g, _edge, AIC_SMOKE_ROUNDS, "SMOKE", false, 1] call AIC_fnc_fireMission}) exitWith {};
+            } forEach _groupData;
+        };
+    };
+    // what they fire at: enemies known there, else the houses on their side
+    private _seen = [];
+    {
+        if ((_now - (_x getOrDefault ["lastSeen", -1e6])) < AIC_SUPPRESS_FRESH && {!(_x getOrDefault ["airborne", false])}
+            && {((_x get "pos") distance2D _pos) < _radius + 200}) then {
+            _seen pushBack (_x get "pos");
+        };
+    } forEach (_cmd getOrDefault ["knownEnemies", []]);
+    {
+        private _g = _x;
+        private _l = [_g] call AIC_fnc_groupLeader;
+        private _edge = _pos getPos [_radius * 0.7, _pos getDir _l];
+        private _points = _seen select [0, 6];
+        if (_points isEqualTo []) then {
+            _points = ((nearestObjects [_edge, ["House"], 120, true]) select [0, 8]) apply {getPosATL _x};
+            if (_points isEqualTo []) then {_points = [_edge, _edge getPos [40, 90], _edge getPos [40, 270]]};
+        };
+        private _shooters = [];
+        {
+            private _v = objectParent _x;
+            if (!alive _x) then {continue};
+            if (isNull _v) then {_shooters pushBack _x} else {
+                if (([_v] call AIC_fnc_vehicleWeapons) isNotEqualTo []) then {_shooters pushBackUnique _v};
+            };
+        } forEach (units _g);
+        private _jobs = [];
+        {
+            private _p = _points select (_forEachIndex % count _points);
+            _jobs pushBack [_x, (AGLToASL [_p select 0, _p select 1, 0]) vectorAdd [0, 0, 1.2]];
+        } forEach _shooters;
+        [_g, "setCombatMode", "RED"] call AIC_fnc_do;
+        _g setVariable ["AIC_suppress", [_jobs, _now + AIC_SUPPRESS_HOLD]];
+        if !(_g getVariable ["AIC_suppressWatch", false]) then {
+            _g setVariable ["AIC_suppressWatch", true];
+            [_g] spawn AIC_fnc_suppressWatch;
+        };
+    } forEach _friends;
+    _feint
+};
+
+// ---------------------------------------------------------------- a new one
+if (!_on || {count _op == 0} || {_op getOrDefault ["feinted", false]}) exitWith {createHashMap};
+private _main = _op get "main";
+if (((_op get "men") getOrDefault [_main, []]) isEqualTo []) exitWith {createHashMap};
+private _mainPos = ([_cmd, _main] call AIC_fnc_getObjective) getOrDefault ["pos", []];
+if (count _mainPos < 2) exitWith {createHashMap};
+private _taken = [_main] + (_op get "supports");
+private _places = (_cmd getOrDefault ["objectives", []]) select {
+    _x isEqualType createHashMap && {
+        private _owner = _x getOrDefault ["owner", sideUnknown];
+        private _p = _x getOrDefault ["pos", []];
+        _owner in [west, east, independent] && {_owner isNotEqualTo _side} && {(_side getFriend _owner) < AIC_HOSTILE_FRIEND}
+            && {count _p >= 2} && {!((_x getOrDefault ["id", ""]) in _taken)}
+            && {(_p distance2D _mainPos) >= AIC_FEINT_APART_MIN} && {(_p distance2D _mainPos) <= AIC_FEINT_APART_MAX}
+    }
+};
+if (_places isEqualTo []) exitWith {createHashMap};
+
+// who can be spared, and where he could be soonest
+private _best = [];
+{
+    private _rec = _y;
+    if (!(_rec isEqualType createHashMap) || {!((_rec getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH"])}
+        || {!((_rec getOrDefault ["task", ""]) in ["DEFEND", "PATROL", "IDLE"])} || {(_rec getOrDefault ["transportOnly", false]) isEqualTo true}
+        || {(_rec getOrDefault ["antiAir", false]) isEqualTo true} || {(_rec getOrDefault ["role", ""]) isEqualTo "QRF"} || {_rec getOrDefault ["opReserve", false]}
+        || {(_rec getOrDefault ["outpost", []]) isNotEqualTo []} || {(_rec getOrDefault ["brokenUntil", -1]) > _now} || {(_rec getOrDefault ["strength", 1]) < 0.7}
+        || {(_rec getOrDefault ["ammo", 1]) < AIC_AMMO_LOW}) then {continue};
+    private _g = _rec getOrDefault ["group", grpNull];
+    if (isNull _g || {_g getVariable ["AIC_hold", false]}) then {continue};
+    private _l = [_g, true] call AIC_fnc_groupLeader;
+    if (isNull _l) then {continue};
+    private _walks = (_rec get "type") isEqualTo "INF";
+    {
+        private _d = (_x get "pos") distance2D _l;
+        if (_d > ([AIC_FEINT_DRIVE, AIC_FEINT_MARCH] select _walks)) then {continue};
+        _best pushBack [_d * ([1, 2.5] select _walks), count _best, _g, _x];
+    } forEach _places;
+} forEach _groupData;
+if (_best isEqualTo []) exitWith {createHashMap};
+_best sort true;
+
+private _target = createHashMap;
+private _groups = [];
+{
+    _x params ["", "", "_g", "_place"];
+    if (count _target > 0 && {_place isNotEqualTo _target}) then {continue};
+    if !([_cmd, _g] call AIC_fnc_canLeaveGarrison) then {continue};
+    _target = _place;
+    _groups pushBack _g;
+    if (count _groups >= AIC_FEINT_GROUPS) exitWith {};
+} forEach _best;
+if (_groups isEqualTo []) exitWith {createHashMap};
+
+private _pos = _target get "pos";
+private _radius = _target getOrDefault ["radius", 300];
+private _men = [];
+{
+    private _g = _x;
+    private _rec = _g call _fnc_rec;
+    [_cmd, _g, false] call AIC_fnc_setGroupSim;
+    private _l = [_g] call AIC_fnc_groupLeader;
+    private _walks = (_rec get "type") isEqualTo "INF";
+    private _dir = (_pos getDir _l) + ([0, 30] select _forEachIndex);
+    private _out = _radius + AIC_FEINT_STANDOFF;
+    private _spot = [_pos getPos [_out, _dir], 120, "2*hills + trees - houses - 10*sea", [5, 0] select _walks, _pos] call AIC_fnc_bestPlace;
+    if (_spot isEqualTo []) then {_spot = _pos getPos [_out, _dir]; _spot set [2, 0]};
+    if (surfaceIsWater _spot) then {_spot = getPosATL _l};
+    [_g] call AIC_fnc_clearWaypoints;
+    [_g, "setBehaviourStrong", "AWARE"] call AIC_fnc_do;
+    [_g, "setCombatMode", "YELLOW"] call AIC_fnc_do;
+    [_g, "setSpeedMode", "FULL"] call AIC_fnc_do;
+    private _wp = _g addWaypoint [_spot, 0];
+    _wp setWaypointType "MOVE";
+    _wp setWaypointCompletionRadius 40;
+    [_g, "setCurrentWaypoint", _wp] call AIC_fnc_do;
+    {_rec set _x} forEach [
+        ["task", "FEINT"], ["taskPos", _spot], ["taskTime", _now], ["objective", _target get "id"],
+        ["lastPos", getPosATL _l], ["lastMoveTime", _now], ["vehPosts", false], ["inPark", false]
+    ];
+    _men append ((units _g) select {alive _x});
+} forEach _groups;
+_op set ["feinted", true];
+_feint = createHashMapFromArray [
+    ["n", _op get "n"], ["target", _target get "id"], ["groups", _groups], ["men", _men], ["state", "GO"], ["since", _now]
+];
+_cmd set ["feint", _feint];
+["%1: operation %2: %3 groups feint at '%4', %5 m from the main attack", [_side, _op get "n", count _groups, _target get "id", round (_pos distance2D _mainPos)]] call AIC_fnc_log;
+
+_feint

@@ -72,6 +72,7 @@ class CfgFunctions
             class determineStance {};
             class operationCycle {};
             class ambushCycle {};
+            class feintCycle {};
             class frontPostures {};
             class scoreObjectives {};
             class allocateForces {};

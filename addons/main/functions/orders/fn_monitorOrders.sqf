@@ -281,8 +281,9 @@ private _consolidate = [];
     };
 
     if (_task == "IDLE" || {!(_taskPos isEqualType [])} || {count _taskPos < 2}) then { continue };
-    // transport rides are followed by AIC_fnc_transportCycle, ambushes by AIC_fnc_ambushWatch
-    if (_task in ["TRANSPORT", "TRANSPORTED", "AMBUSH"]) then { continue };
+    // transport rides are followed by AIC_fnc_transportCycle, ambushes by AIC_fnc_ambushWatch,
+    // feints by AIC_fnc_feintCycle, rear guards by AIC_fnc_frontPostures
+    if (_task in ["TRANSPORT", "TRANSPORTED", "AMBUSH", "FEINT", "COVER"]) then { continue };
 
     // a squad on orders that still sits in another group's vehicle (the
     // vehicle was moving when the order came) keeps trying to get out
