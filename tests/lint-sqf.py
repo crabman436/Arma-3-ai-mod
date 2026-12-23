@@ -28,6 +28,7 @@ Checks:
  23. No direct write/grow mutation of a detached default container from `getOrDefault [k, [] | createHashMap]`.
  24. HEMTT `L-S04` (`dayTime` casing) and `L-S07` (prefer `parseNumber` over `[0, 1] select` / `[1, 0] select`).
  25. No 2-element `[pos, radius]` blacklist literal in `BIS_fnc_findSafePos`.
+ 26. Markdown files: the target of every relative link and `#anchor` exists, and every `see "Section"` names a heading of the same file.
 """
 
 from __future__ import annotations
@@ -1932,6 +1933,48 @@ def check_bash_syntax(repo: pathlib.Path) -> tuple[list[str], list[str]]:
     return [], []
 
 
+def check_markdown_links(repo: pathlib.Path) -> list[str]:
+    errors: list[str] = []
+
+    def without_code(text: str) -> str:
+        # keeps the line numbers
+        blank = lambda m: re.sub(r"[^\n]", " ", m.group(0))
+        return re.sub(r"`[^`\n]*`", blank, re.sub(r"(?ms)^[ \t]*```.*?^[ \t]*```", blank, text))
+
+    def headings(path: pathlib.Path) -> list[str]:
+        text = re.sub(r"(?ms)^[ \t]*```.*?^[ \t]*```", "", path.read_text(encoding="utf-8"))
+        return [h.replace("`", "").strip().lower() for h in re.findall(r"(?m)^#+[ \t]+(.*)$", text)]
+
+    def anchors(path: pathlib.Path) -> set[str]:
+        # as GitHub makes them
+        plain = [re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", h).replace("*", "") for h in headings(path)]
+        own = re.findall(r'<a (?:id|name)="([^"]+)"', path.read_text(encoding="utf-8"))
+        return {re.sub(r"[^\w\- ]", "", h).replace(" ", "-") for h in plain} | set(own)
+
+    files = [*repo.glob("*.md"), *repo.glob("docs/**/*.md"), *repo.glob("extension/*/*.md")]
+    for path in sorted(files):
+        rel = path.relative_to(repo).as_posix()
+        text = without_code(path.read_text(encoding="utf-8"))
+        for m in re.finditer(r"\]\(([^)\s]+)\)", text):
+            target = m.group(1)
+            if re.match(r"[a-z]+:", target):
+                continue
+            ln = text.count("\n", 0, m.start()) + 1
+            file, _, anchor = target.partition("#")
+            dest = path.parent / file if file else path
+            if not dest.exists():
+                errors.append(f"{rel}:{ln}: link to `{target}`, which does not exist")
+            elif anchor and dest.suffix == ".md" and anchor not in anchors(dest):
+                errors.append(f"{rel}:{ln}: link to `{target}`, no such heading there")
+        names = headings(path)
+        for m in re.finditer(r'\b[Ss]ee\s+(?:the\s+section\s+)?"([^"]+)"', text):
+            name = " ".join(m.group(1).split()).lower()
+            if not any(h.startswith(name) for h in names):
+                ln = text.count("\n", 0, m.start()) + 1
+                errors.append(f"{rel}:{ln}: see \"{m.group(1)}\": no such heading in this file")
+    return errors
+
+
 def main() -> int:
     errors: list[str] = []
     cmd_table, unary_cmds, ct_errs = parse_cmd_table(REPO)
@@ -1952,6 +1995,7 @@ def main() -> int:
     errors.extend(check_script_component_hygiene(REPO))
     errors.extend(check_aic_ns_and_versions(REPO))
     errors.extend(check_mission_wiring(REPO))
+    errors.extend(check_markdown_links(REPO))
     bash_errs, bash_warns = check_bash_syntax(REPO)
     errors.extend(bash_errs)
     warnings.extend(bash_warns)
@@ -1971,7 +2015,7 @@ def main() -> int:
     print(
         f"OK: {sqf_count} SQF files, CfgFunctions 1:1 ({len(registered_fns)} functions), "
         f"{len(cmd_table)} cmdTable commands ({len(unary_cmds)} unary), {len(settings_keys)} settings, "
-        f"{len(remote_exec_targets)} CfgRemoteExec entries, module/macro/CONTRACT/version/clock/scope/style/blacklist checks, "
+        f"{len(remote_exec_targets)} CfgRemoteExec entries, module/macro/CONTRACT/version/clock/scope/style/blacklist/link checks, "
         f"mission wiring{'' if bash_warns else ', and bash -n'} passed."
     )
     return 0

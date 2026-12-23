@@ -1479,7 +1479,8 @@ mod.cpp
 ### HEMTT (recommended)
 
 1. Install [HEMTT](https://hemtt.dev) (`winget install hemtt`, or download a
-   release binary).
+   release binary). CI uses a fixed version, set in
+   `.github/workflows/sqf-and-hemtt.yml`.
 2. From the repository root, run:
    - `hemtt check`: lint the config and SQF.
    - `hemtt build`: development build into `.hemttout/build`.
@@ -1495,7 +1496,8 @@ Static checks (`python3 tests/lint-sqf.py`, also run in CI via
 1:1 `CfgFunctions.hpp` registration, `private` scoping, headers, `AIC_fnc_do`
 command whitelist entries, `AIC_fnc_*` references, `AIC_fnc_getSetting` keys,
 `CfgRemoteExec` targets, `#include` prefixes, mission `initServer.sqf` wiring,
-and `bash -n tests/run-arma-tests.sh`. `hemtt check` parses the mod, and
+links and section names in the Markdown files, and
+`bash -n tests/run-arma-tests.sh`. `hemtt check` parses the mod, and
 `python3 tests/check-missions.py` lets HEMTT parse the scripts, `mission.sqm` and
 `description.ext` of the test missions as well.
 
