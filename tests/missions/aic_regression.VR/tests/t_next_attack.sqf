@@ -1,6 +1,6 @@
 // from one town to the next: those who took it hold it from the capture on, not from when the last
 // one walks in; one still far out then gets another job; the next operation is not given up while
-// they hold it
+// they hold it; worn-out squads go back although somebody there sees an enemy far away
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "NEXTATTACK";
@@ -69,3 +69,21 @@ _worn deleteAt "consolidateUntil";
 (_c get "operation") set ["waitFrom", time - AIC_OP_STALE - 5];
 [_c] call AIC_fnc_operationCycle;
 [_id, ((_c getOrDefault ["operationEnd", []]) param [2, ""]) isEqualTo "stalled", format ["nobody holds it any more and nobody sets out: it is given up (%1)", _c getOrDefault ["operationEnd", []]]] call AIC_T_check;
+
+// --- relief ---------------------------------------------------------------------------------------
+_town set ["takenTime", time - AIC_RELIEF_AFTER - 60];
+_worn set ["strength", 0.4];
+private _fnc_relief = {
+    params ["_hit", "_seen", "_enemies"];
+    _worn deleteAt "recover";
+    { _x set ["lastHit", -1e6]; _x set ["lastEngaged", -1e6] } forEach _recs;
+    _third set ["lastHit", _hit];
+    _third set ["lastEngaged", _seen];
+    _c set ["knownEnemies", _enemies apply { createHashMapFromArray [["pos", _x], ["lastSeen", time], ["type", "INF"], ["power", 4], ["group", grpNull]] }];
+    [_c] call AIC_fnc_garrisonStatus;
+    [_c] call AIC_fnc_secureCycle;
+    ((_worn getOrDefault ["recover", createHashMap]) getOrDefault ["base", ""]) isEqualTo (_base get "id")
+};
+[_id, !([time, time, []] call _fnc_relief), "a squad there is under fire: nobody is relieved"] call AIC_T_check;
+[_id, !([-1e6, time, [_pos vectorAdd [100, 0, 0]]] call _fnc_relief), "an enemy is seen in the town: nobody is relieved"] call AIC_T_check;
+[_id, [-1e6, time, [_pos vectorAdd [0, 1000, 0]]] call _fnc_relief, "a squad there sees an enemy 1 km away: the worn-out one goes back for new men"] call AIC_T_check;
