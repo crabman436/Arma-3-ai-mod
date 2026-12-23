@@ -92,6 +92,25 @@ original evidence; current status lives in the tracker.
   runs into the enemy, or is shot down to the point where it should fall back,
   it thinks again within seconds (`replanOnContact`), so reinforcements,
   retreats and fire support don't wait for the next think step.
+- **Wounded men**: many hits that would kill leave a man badly wounded. Medics
+  get him up again, others bandage him and carry him to the road, and a truck
+  takes him to a base (`woundedCare`, see "The wounded, ammunition and
+  prisoners").
+- **Ammunition**: squads run low, fill up at a base or supply point or have a
+  truck sent, and attack only with something left to fire (`squadAmmo`).
+- **Surrender**: a broken squad that is surrounded and has nothing left to fire
+  gives up; its men are driven off as prisoners or freed (`surrender`).
+- **Air defences first**: anti-air weapons that keep the aircraft away are
+  shelled or attacked before helicopters and planes go in (`airDefenceFirst`,
+  see "Enemy air defences and guns").
+- **Guns that move**: guns that fire are located and shelled, so batteries
+  change position after every mission (`gunsMove`).
+- **Ambushes and mines**: garrisons near the enemy send a team out to lie in
+  wait at the road, and engineers mine it (`ambushes`, `layMines`, see
+  "Ambushes, feints and early withdrawals").
+- **Deception**: a feint at another place draws the enemy's reserve away from
+  the main attack (`feints`), and an army on the defensive leaves a place it
+  cannot hold before the enemy is there (`plannedWithdrawal`).
 - **Player reports**: short HQ messages in side chat about posture changes,
   objectives captured or lost, new major enemy forces, fire missions and CAS,
   delayed attack orders going out, reserves committed, failed or called-off
@@ -257,12 +276,12 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `useMorale` | true | Groups have morale: losses and a fallen leader shake them, shaky groups get no new attacks, broken groups fall back to a rally point (see "Morale, rally points and reaction times") |
 | `orderDelay` | 1.0 | Multiplier on the time planned orders take to reach the groups; 0 = at once (the old behaviour) |
 | `lateReports` | true | What a squad sees reaches the commander 15 to 75 seconds later, with a rough position and strength; a squad that is wiped out first has told nobody, and old reports fade (off: he knows at once and exactly) |
-| `airDefenceFirst` | true | The commander remembers known anti-air weapons. One that keeps his aircraft away, or stands near his next target, is shelled first (or attacked on the ground); helicopters and planes go in when it is destroyed or held down |
-| `gunsMove` | true | Guns that fire are located within a minute and shelled by the enemy's guns, so batteries change position after every fire mission: vehicles drive on, mortar crews carry their mortar |
-| `ambushes` | true | A place near the enemy (a place he holds, or where he was seen in the last ten minutes) with three or more squads sends half a squad out to lie in wait at the road the enemy would come by |
-| `feints` | true | While the main attack of an operation is on its way, one or two squads that can be spared show themselves at another enemy place, fire at it and do not go in, so the enemy's reserve goes the wrong way |
-| `plannedWithdrawal` | true | An army on the defensive leaves an outlying place in time, before a much stronger enemy is there. The strongest squad covers the others and follows (never from a base; needs `frontPostures`) |
-| `layMines` | true | An engineer (or explosives specialist) in that garrison mines the road with four anti-tank mines. Vehicles of your side are let through |
+| `airDefenceFirst` | true | The commander remembers known anti-air weapons. One that keeps his aircraft away, or stands near his next target, is shelled first (or attacked on the ground); helicopters and planes go in when it is destroyed or held down (see "Enemy air defences and guns"). Off: aircraft only stay away from anti-air weapons seen in the last few minutes |
+| `gunsMove` | true | Guns that fire are located after a minute and shelled by the enemy's guns, so batteries change position after every fire mission: vehicles drive on, mortar crews carry their mortar (see "Enemy air defences and guns"). Off: this commander's guns stay where they are and do not answer the enemy's |
+| `ambushes` | true | A place near the enemy (a place he holds, or where he was seen in the last ten minutes) with three or more squads sends half a squad out to lie in wait at the road the enemy would come by (see "Ambushes, feints and early withdrawals"). Off: nobody goes out, and no mines are laid |
+| `feints` | true | While the main attack of an operation is on its way, one or two squads that can be spared show themselves at another enemy place, fire at it and do not go in, so the enemy's reserve goes the wrong way (needs `operations`) |
+| `plannedWithdrawal` | true | An army on the defensive leaves an outlying place in time, before a much stronger enemy is there. The strongest squad covers the others and follows (never from a base; needs `frontPostures`). Off: a place is given up only when it cannot be held any more |
+| `layMines` | true | An engineer (or explosives specialist) in that garrison mines the road with four anti-tank mines (needs `ambushes`). Vehicles of your side are let through |
 | `useRecon` | true | Before attacking an important objective with stale intel, send a small group to watch it first |
 | `nightAssaults` | true | Staged assaults on towns wait for the night when it is less than 30 minutes away |
 | `useQRF` | true | Each held base keeps its best motorised / mechanised group ready as a quick-reaction force for attacks within 5 km (needs `manageGarrisons`; see "Phased assaults, reserves and quick-reaction forces") |
@@ -270,9 +289,9 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `recoverBroken` | true | A broken group falls back to a rally spot about a kilometre from the threat, gathers for two minutes, and is picked up and taken home to the nearest base (see "Morale, rally points and reaction times") |
 | `replaceLosses` | true | A group back at a base after a recovery gets its dead replaced by new men of its original classes, as long as the base has men in store (`limitedSupplies`) |
 | `replaceLossesPerHour` | 24 | Most men a base replaces in an hour |
-| `surrender` | true | A broken squad that is surrounded by a much stronger enemy and out of ammunition gives up. The prisoners are driven to one of the enemy's bases, or freed when their own side gets to them |
-| `woundedCare` | true | Many hits that would kill a man leave him badly wounded instead. A medic gets him on his feet; without one he is bandaged, carried to the road and fetched by a truck. Off when ACE medical is loaded |
-| `squadAmmo` | true | Squads run low on ammunition: they fill up at a base or supply point, or a truck brings it. Without any they are not sent to attack |
+| `surrender` | true | A broken squad that is surrounded by a much stronger enemy and out of ammunition gives up. The prisoners are driven to one of the enemy's bases, or freed when their own side gets to them (see "The wounded, ammunition and prisoners"). Off: nobody gives up |
+| `woundedCare` | true | Many hits that would kill a man leave him badly wounded instead. A medic gets him on his feet; without one he is bandaged, carried to the road and fetched by a truck (see "The wounded, ammunition and prisoners"). Off, or with ACE medical loaded: such a hit kills |
+| `squadAmmo` | true | Squads run low on ammunition: they fill up at a base or supply point, or a truck brings it. Without any they are not sent to attack (see "The wounded, ammunition and prisoners"). Off: nobody looks at their ammunition |
 | `suppressiveFire` | true | The groups on overwatch fire on the defenders while an assault goes in, instead of waiting for a target to show (see "Fire support with the assault") |
 | `useSmoke` | true | The guns lay a smoke screen on the near edge of the objective as an assault goes in, and in front of a squad that breaks (needs `useArtillery` and a battery with smoke rounds) |
 | `useIllumination` | true | At night the guns fire illumination for infantry without night vision: over the objective of an assault going in, and over the enemy at a place of ours under attack (needs `useArtillery` and flare rounds) |
@@ -1164,6 +1183,45 @@ support job: 20 s, whatever the distance. Players hear "Attack
 on X: orders issued" when a delayed attack goes out. `orderDelay` scales all
 of it; 0 gives every order at once, as before.
 
+### The wounded, ammunition and prisoners
+
+**Wounded men** (`woundedCare`). Of the hits that would kill a man on foot, six
+in ten leave him badly wounded on the ground instead (a very heavy hit, by
+a shell for example, still kills). Nobody shoots at him there. He has left his squad and counts as a
+loss at once, for its strength and its morale. What happens next depends on
+who is within 100 m, as long as the helper's squad has not been hit for 20
+seconds:
+
+- a **medic** gets him on his feet. He goes back to his squad, or to another
+  one near by;
+- **anybody else** stops the bleeding and carries him to a road close by, or a
+  little away from the enemy, but cannot do more.
+
+Those left lying are fetched by a truck from within 5 km, once no enemy is known
+near them. At a base a man returns to his squad if it is there; otherwise he
+joins the replacements the base has in store (`limitedSupplies`). A wounded man
+nobody gets to dies after 10 minutes, a bandaged one after 30. Players and
+men in vehicles are hit as usual. With ACE medical loaded all this is off.
+
+**Ammunition** (`squadAmmo`). What a man carries when his squad comes under
+command is his full load. After every contact the general looks at what is left:
+
+| Left | What happens |
+|---|---|
+| below 70 % | the squad fills up when it is at a held base (out of its store) or within 250 m of a supply point with ammunition |
+| below 40 % | an ammunition truck from within 5 km is sent to it, one new one per cycle, and the squad counts for less in the plans |
+| below 15 % | the squad is not sent into attacks |
+
+**Prisoners** (`surrender`). A squad on foot gives up when all of this has been
+so for 45 seconds: it is broken or down to 40 % of its men, its rifles are nearly
+empty, the enemies seen within 300 m are three times as strong and stand on all
+sides, and no other squad of its side is that near. The men put their weapons
+down and wait. A truck of the enemy commander fetches them, and at one of his
+bases they are gone for good. Men of their own side who get within 60 m while no
+captor is near free them. Prisoners no truck has come for after 20 minutes are
+taken off the map when no player is near. A squad with a player in it, or with
+`AIC_hold` (see "Using it in Eden"), never surrenders.
+
 ### Reconnaissance, night and weather
 
 **Reconnaissance** (`useRecon`). Before a new attack on an important
@@ -1336,6 +1394,58 @@ whose cycle takes a long time (see the debug log), raise `replanMinInterval`
 or switch `replanOnContact` off. Mission scripts can ask for an early cycle
 themselves with `[_cmd, "reason"] call AIC_fnc_requestReplan`, whatever
 `replanOnContact` says.
+
+### Enemy air defences and guns
+
+**Air defences first** (`airDefenceFirst`). The general remembers every anti-air
+vehicle and gun his troops have seen for 15 minutes, and men with shoulder-fired
+launchers for 5. He deals with those that kept one of his aircraft away in the
+last five minutes or stand within 2.5 km of a place he attacks:
+
+- his guns fire on one of them per cycle, vehicles first;
+- men with launchers keep their heads down meanwhile, so aircraft may pass for
+  two minutes after the last shell; a vehicle has to be destroyed;
+- a vehicle no gun reaches, or that is still there after three fire missions,
+  is attacked by ground forces within 3 km (not in the DEFENSIVE posture).
+
+This needs aircraft on his side and `useAir`.
+
+**Guns that move** (`gunsMove`). A minute after a battery has fired, every enemy
+commander with guns knows its position to about 50 m, and one of his batteries in
+range answers with four rounds a gun. So batteries change position after each
+fire mission: vehicles drive about 400 m, crews carry their mortar 120 m and set
+it up again. They stay close to their first position, and a battery that has
+begun a smoke screen finishes it first. The setting is per commander: with it
+off, his guns neither move nor answer.
+
+### Ambushes, feints and early withdrawals
+
+**Ambushes** (`ambushes`). A held place with the enemy within 6 km (a place of
+his, or a sighting in the last ten minutes), but none known close by, and with
+at least three squads at home sends half of its smallest squad out (all of it
+when it is under eight men). The team hides at the road the enemy would come by,
+300 to 600 m outside, and holds its fire until he is within 60 m of the chosen
+spot. A force three times as strong, or armour the team has nothing against, is
+let through. After a minute and a half of fighting, or with a third
+of its men lost, the team goes home; with no enemy in sight it waits half an hour. At
+most four teams are out at once.
+
+**Mines** (`layMines`). With an engineer or explosives specialist among the men
+there, the road is also mined: four anti-tank mines, once for each place, eight
+fields in all. The mines are taken up while a vehicle of your side or an ally is
+within 100 m.
+
+**Feints** (`feints`, with `operations`). Once men are on their way to the main
+attack of an operation, one or two squads that can be spared show themselves at
+another enemy place, 1.2 to 8 km from it. They stay 200 m from its edge, fire at
+it and do not go in. After seven minutes, or with a quarter of their men lost,
+they go home. One feint per operation.
+
+**Early withdrawals** (`plannedWithdrawal`, with `frontPostures`). In the
+DEFENSIVE posture the general gives up a place that is no base when a much
+stronger enemy is within 2.5 km but not there yet, and there is a place behind
+it to go to. With two or more infantry squads there, the strongest one stays
+three minutes as a rear guard and then follows.
 
 ### Mission-maker tip
 
@@ -1580,8 +1690,11 @@ from the RPT:
   `t_air_requests` (one fighter per aircraft), `t_ride_phase`,
   `t_recover_base` (a base that falls with squads on their way to it),
   `t_rally_intel`, the opening (`t_opening`), a large army (`t_army`), operations
-  (`t_operation`, `t_op_reserve`), the postures of the front (`t_postures`), late reports
-  (`t_reports`), attack waves (`t_waves`), supply convoys (`t_convoy`), planes
+  (`t_operation`, `t_op_reserve`), feints (`t_feint`), the postures of the front
+  (`t_postures`) and early withdrawals (`t_withdrawal`), late reports
+  (`t_reports`), wounded men (`t_wounded`), ammunition (`t_ammo`), surrender
+  (`t_surrender`), air defences (`t_airdefence`), guns that move and answer
+  (`t_guns`), attack waves (`t_waves`), supply convoys (`t_convoy`), planes
   against a parked vehicle (`t_cas_vehicle`), a helicopter that cannot land
   (`t_f20_lz_home`), a squad joined into another (`t_emptied`), vehicles that
   keep each other waiting (`t_jam`), and a
@@ -1593,7 +1706,7 @@ from the RPT:
   `t_hot_lz`), driven with 20 s cycles.
 - `tests/missions/aic_city.Altis`: large-town and airfield layered garrisons
   (`t_city`, `t_airfield`, `t_blocks`), a town attacked and defended block by
-  block (`t_sweep`, `t_defence`), and vehicles at a base: parking (`t_parking`),
+  block (`t_sweep`, `t_defence`), ambushes and mines (`t_ambush`), and vehicles at a base: parking (`t_parking`),
   supply points (`t_supply`), towing (`t_tow`) and getting unstuck (`t_stuck`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
   Tanoa's main airport to the farthest airfield, delivered with their orders,
@@ -1680,6 +1793,7 @@ are spread over many frames. Each cycle runs these steps in order:
 | 2b | Headless offload | `hcBalance` | Moves eligible ground groups to the headless client with fewest units (if `useHeadlessClients`) |
 | 3 | Gather intel | `gatherIntel` | Enemy contacts from what friendly leaders (and HC reports) know, plus `enemyPower` |
 | 4 | Cluster | `clusterThreats` | Threat clusters within 500 m, sorted by power |
+| 4a | Air defences | `airDefenceCycle` | Known anti-air weapons are remembered, and those in the way shelled (if `airDefenceFirst`) |
 | 5 | Objectives | `updateObjectives` | Owner of each objective from units in its radius |
 | 6 | Advice | `jevAdvisor` (`jevState`, `jevAsk`, `jevAnswers`) | Last cycle's Jev answers become `advice` and the next batch of questions goes out (if `jevEnabled` and the extension is available), so the stance, the scores and the plan all act on the same batch |
 | 6a | Stance | `determineStance` | Power ratio × aggression (plus Jev `posture` bias) gives OFFENSIVE, BALANCED or DEFENSIVE |
@@ -1688,13 +1802,13 @@ are spread over many frames. Each cycle runs these steps in order:
 | 7b | Operation | `operationCycle` | One main attack, supporting attacks near it and a reserve that goes where it goes well; ends when the aim is taken, the main attack fails or losses pass 30 to 50 % (by aggression) |
 | 7c | Town defence | `townDefence` | Squads in a town fall back block by block and counter-attack lost blocks (if `defenceInDepth`) |
 | 8 | Plan + orders | `garrisonCycle` (homes only), `allocateForces`, `queueOrder`, `drainOrders` | Assigns homes first, plans assignments (ATTACK, DEFEND, PATROL, RETREAT, RECON, ...), queues delayed orders (`orderDelay`, infantry first), and issues due orders through `issueOrder` |
-| 9 | Garrisons & logistics | `garrisonCycle`, `transportCycle`, `recoverCycle`, `airliftCycle`, `towCycle`, `resupplyCycle`, `convoyCycle`, `supplyCycle`, `fortifyCycle` | Garrison refills and stand-to; vehicle/helicopter transport rides; broken-group rally/recovery/refills; inter-airfield plane airlifts; disabled vehicles towed home; vehicles that run low sent to a supply point; convoys between bases (if `limitedSupplies`); repair/fuel/ammo supply trucks; and objective fortifications/service points |
+| 9 | Garrisons & logistics | `garrisonCycle`, `transportCycle`, `recoverCycle`, `airliftCycle`, `towCycle`, `resupplyCycle`, `woundedCycle`, `surrenderCycle`, `squadAmmoCycle`, `convoyCycle`, `supplyCycle`, `fortifyCycle`, `ambushCycle`, `feintCycle` | Garrison refills and stand-to; vehicle/helicopter transport rides; broken-group rally/recovery/refills; inter-airfield plane airlifts; disabled vehicles towed home; vehicles that run low sent to a supply point; the wounded treated and fetched, prisoners taken, squads filled up with ammunition; convoys between bases (if `limitedSupplies`); repair/fuel/ammo supply trucks; objective fortifications/service points; ambush teams, mines and feints |
 | 10 | Follow-up | `freeVehicles`, `monitorOrders` (`setIdle`), `assaultCycle` | Stuck vehicles freed, finished tasks reset to IDLE (`AIC_fnc_setIdle`), stuck groups re-issued, garrisons placed, and staged assaults started/escalated/called off |
 | 10a | Squads | `teamCycle`, `spreadCycle` | Teams of one squad and remnants merge again, bunched-up infantry spreads out (if `dynamicSquads` / `spreadGroups`) |
 | 10b | Cleanup | `cleanupCycle` | Old bodies and wrecks of the side, queued by the Killed handlers, are deleted (if `manageCleanup`) |
 | 11 | Parking | `dynSimCycle` (`setGroupSim`) | Settled groups are parked with dynamic simulation, and needed or threatened ones are woken (if `manageDynSim`) |
 | 11a | Unit caching | `cacheCycle` (`cacheGroup`, `uncacheGroup`) | Far idle/garrisoned infantry squads are stored as data and restored when players or enemies approach (if `cacheDistance` > 0) |
-| 12 | Support | `supportCycle` (`fireMission`, `tasksAir`, `hasCombatAmmo`) | Smoke screens, night illumination, preparatory fire, HE artillery and CAS from idle armed aircraft with combat ammo |
+| 12 | Support | `counterBattery`, `supportCycle` (`fireMission`, `tasksAir`, `hasCombatAmmo`) | Answers to the enemy's guns (if `gunsMove`), smoke screens, night illumination, preparatory fire, HE artillery and CAS from idle armed aircraft with combat ammo |
 | 12a | Rearm | `rearmCycle` (`heldAirfield`, `hasCombatAmmo`, `setIdle`) | Planes out of combat ammo, low on fuel or damaged land at a held airfield, are restocked and return to IDLE |
 | 13 | Present | `updateDebugMarkers`, `report` | Debug map markers (group labels show the task, strength, role QRF / SBF / RES and morale or BROKEN) and throttled side-chat reports |
 
