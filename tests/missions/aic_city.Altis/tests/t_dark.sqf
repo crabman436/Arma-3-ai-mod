@@ -27,14 +27,15 @@ sleep 15;
 // another man takes the wheel: he drives dark, the first one may use lights again
 private _first = driver _car;
 private _second = _carG createUnit ["B_Soldier_F", getPosATL _car, [], 5, "NONE"];
-moveOut _first;
+// (the car is stopped for it: at 60 km/h he does not seem to survive getting out)
+isNil { _car setVelocity [0, 0, 0]; moveOut _first; };
 sleep 1;
 _second moveInDriver _car;
 sleep 1;
 _known set ["pos", (getPosATL _car) getPos [900, 270]];
 _known set ["lastSeen", time];
 [_c] call AIC_fnc_nightCycle;
-[_id, !(_second checkAIFeature "LIGHTS") && { _first checkAIFeature "LIGHTS" }, "a new driver drives dark, the one before is free again"] call AIC_T_check;
+[_id, !(_second checkAIFeature "LIGHTS") && { _first checkAIFeature "LIGHTS" }, format ["a new driver drives dark, the one before is free again (may use lights: %1, %2; the first is alive: %3)", _second checkAIFeature "LIGHTS", _first checkAIFeature "LIGHTS", alive _first]] call AIC_T_check;
 _c set ["knownEnemies", []];
 [_c] call AIC_fnc_nightCycle;
 _t = time;

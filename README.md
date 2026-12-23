@@ -54,6 +54,7 @@ helicopters, which takes two to three minutes. Important places are scouted firs
 a place nobody holds is entered by one squad. The others gather outside a town and
 go in together. In our test battles (about 45 groups a side, towns 2 km away) the
 first town fell after 14 to 23 minutes. About half of the army stays where it is.
+All these numbers come from our long test battles; small missions are not measured yet.
 
 **When nothing moves**, search the RPT log of the server for `[AIC]`:
 
@@ -170,8 +171,8 @@ game's own AI does, how we measured it, and what this mod does about it.
   wait at the road, and engineers mine it (`ambushes`, `layMines`, see
   "Ambushes, feints and early withdrawals"). Enemy mines are avoided and cleared
   (`clearMines`).
-- **Lookouts**: three men of such a garrison lie outside the place and raise the
-  alarm early (`lookouts`).
+- **Lookouts** (off for now): three men of such a garrison lie outside the place
+  and raise the alarm early (`lookouts`).
 - **Command post**: the headquarters is a tent with a radio mast. While it is
   destroyed or taken, orders and reports are slow (`commandPost`).
 - **Deception**: a feint at another place draws the enemy's reserve away from
@@ -238,16 +239,18 @@ In an attack:
 In a held place:
 
 - **Ready from the start** (`readyFromStart`): what a side holds when its
-  general starts has its sandbags, manned guns, mines and lookouts within two
+  general starts has its sandbags, manned guns and mines within two
   minutes. Nothing appears where a player can see it.
 - **Life in a garrison** (`garrisonLife`): where it is quiet half of a squad is
   off duty, sits by its building or walks the streets, and runs to its posts at
   an alarm.
-- **Life in a base** (`baseLife`): crews sit beside their parked vehicles, and
-  men kneel at a damaged one to repair it. The worse the damage, the longer it
-  takes.
-- **Lookouts** (`lookouts`): three men lie outside a place near the enemy and
-  raise the alarm before he is there.
+- **Life in a base** (`baseLife`, off for now): crews sit beside their parked
+  vehicles, and men kneel at a damaged one to repair it. The worse the damage,
+  the longer it takes. It is finished, but stays off until its last fault is
+  repaired: the commanders of some tanks and APCs do not get out with their crew.
+- **Lookouts** (`lookouts`, off for now): three men lie outside a place near the
+  enemy and raise the alarm before he is there. They stay off until they notice
+  him in time (see the known limits below).
 - **Vehicles stay at their posts** (`vehiclePostsFixed`): cars and APCs of a
   garrison no longer drive about in the town whenever an enemy is seen.
 - **Squads take the nearest block** (`tradeBlocks`): squads sent into a large
@@ -266,7 +269,7 @@ On the road:
 - **No drive past the enemy** (`shutRoads`): if every road to an attack leads
   past another place the enemy holds, tanks, APCs and gun cars do not drive on.
   They gather before it or get another job.
-- **Escorts** (`convoyEscorts`): an armed vehicle drives ahead of a supply
+- **Escorts** (`convoyEscorts`, off for now, see the known limits below): an armed vehicle drives ahead of a supply
   truck, and convoys keep away from where others were attacked.
 - **Mines** (`clearMines`): vehicles stop short of enemy mines that have been
   seen, and an engineer clears them.
@@ -319,6 +322,23 @@ Known limits:
 - The objects a side may build (`fortifyMaxObjects`) are shared out when its
   general starts. If he holds more places than they last for, the last ones get
   none. They stay without, unless they are lost and taken back.
+- Large towns do not yet take back a lost block in practice: in our long test
+  battles no counter-attack inside a town ever came about, because the squads
+  broke before they gave a block up (`defenceInDepth`).
+- Lookouts are off by default (`lookouts`). In the test the team goes out and
+  lies down in the right place, but it did not notice a squad walking towards
+  it, even at 180 m.
+- Convoy escorts are off by default (`convoyEscorts`): after an attack on a
+  convoy the next one can take the same road again without an escort, where that
+  road runs far from the straight line between the two bases.
+- Mortars get no new shells: each fires what it has at the start of the
+  mission. After that assaults get no fire and no smoke from them.
+- With ACE3 loaded supply trucks have nothing to give. ACE empties them so that
+  players supply vehicles its own way, so nothing is refuelled, repaired or
+  rearmed by truck and no squad gets ammunition from one. (Read in the code of
+  ACE, not tried in the game.)
+- While a player is dead and waits for his respawn, his squad counts as one
+  without a player: the general may give it orders.
 
 ## Using it in Eden (modules)
 
@@ -466,7 +486,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `garrisonHoldPath` | true | Garrison men who reached their spot hold it without pathfinding until the group is engaged or ordered (see "Garrison pathfinding") |
 | `garrisonVehiclePosts` | true | Every vehicle of a garrison stands at a post of its own at the approaches of the place, mechanised squads dismount beside their APC (see "Bases and garrisons"); off: a vehicle group holds one road spot on the threatened side |
 | `vehiclePostsFixed` | true | Needs `garrisonVehiclePosts`. Those vehicles take their posts once and stay: each has one other post, and goes there only when the threat has stayed on another side of the place for a minute and a half; in a large place three in four cars hold posts instead of patrolling. Off: all of them get new posts whenever the nearest threat is on another side |
-| `defenceInDepth` | true | Squads in a large town fall back block by block under heavy pressure and the reserve counter-attacks lost blocks (see "Bases and garrisons"); off: a squad holds its block until its strength is down to `retreatThreshold` |
+| `defenceInDepth` | true | Squads in a large town fall back block by block under heavy pressure and the reserve can counter-attack lost blocks (see "Bases and garrisons"); off: a squad holds its block until its strength is down to `retreatThreshold` |
 | `tradeBlocks` | true | Squads sent into a large town trade their blocks before they set out when that saves way (see "Bases and garrisons"); off: first come, first served |
 | `cacheDistance` | 2500 | Needs `manageDynSim`. Parked squads this far (m) from every player and enemy are stored as data, their men come back at 0.75 x this distance; 0 = off (see "Unit caching") |
 | `useHeadlessClients` | true | Hand ground groups to connected headless clients, so their AI runs on other CPU cores (see "Headless clients") |
@@ -482,13 +502,13 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `pursuit` | true | When a place is taken and the enemy is seen leaving it, up to three groups of armed vehicles, if together they are strong enough, go after him, 1.5 km and seven minutes at most |
 | `huntIntruders` | true | A weak enemy inside a place of ours that has raised its alarm, an armed car for example, is hunted: an armed vehicle and a team with launchers go after him from two sides while the others stay at their posts (off: everybody stays at his post) |
 | `clearMines` | true | Enemy mines on a road or in a place of yours, once they are seen or a vehicle has run onto one: vehicles stop short of them (five minutes at most) and a squad's engineer clears them. Mines that a side knows of when its commander starts are left alone |
-| `lookouts` | true | Three men of a garrison near the enemy lie outside the place where they see most of the ground on his side, raise the alarm when he comes and run home when he gets close |
+| `lookouts` | false | Off for now (see the known limits under "What is new"). Three men of a garrison near the enemy lie outside the place where they see most of the ground on his side, raise the alarm when he comes and run home when he gets close |
 | `scoutDrones` | true | A man who carries a small drone in his backpack (a UAV operator with a Darter) sends it up before the main attack to look at the place, and in front of a place of yours that expects an attack. It comes back after ten minutes, or when his squad boards or falls back. Soldiers may shoot it down. Two at a time for each side; a side whose men carry none sends none |
 | `garrisonLife` | true | Where it is quiet, half of each garrison squad is off duty: men sit together beside their building, a pair walks the streets, then they change over. At an alarm everybody runs to his post |
 | `garrisonLifeRange` | 1500 | `garrisonLife` and `baseLife` are only for places with a player within this many metres (0: for all places) |
-| `baseLife` | true | Where it is quiet, the crews of parked armed vehicles sit beside them while the gunner keeps watch, and man them at an alarm or an order. Repairs are done by men kneeling beside the vehicle and take longer the worse the damage is. Only with a player within `garrisonLifeRange`; for the crews also with `useVehicleParks` and `spreadParking` on |
+| `baseLife` | false | Off for now, until its last fault is repaired (the commanders of some tanks and APCs stay in their seats). On: where it is quiet, the crews of parked armed vehicles sit beside them while the gunner keeps watch, and man them at an alarm or an order. Repairs are done by men kneeling beside the vehicle and take longer the worse the damage is. Only with a player within `garrisonLifeRange`; for the crews also with `useVehicleParks` and `spreadParking` on |
 | `secureCaptured` | true | After a capture two squads search the buildings, those where the enemy was seen first. The defence faces the way he went, and worn-out squads are relieved by a fresh one from a base and go back for new men |
-| `convoyEscorts` | true | Needs `limitedSupplies`. An armed vehicle of the main base drives ahead of a supply convoy. In an ambush it stays and fights while the truck turns round. For the next 45 minutes convoys take another road past that place, or go there only with an escort when there is none |
+| `convoyEscorts` | false | Off for now (see the known limits under "What is new"). Needs `limitedSupplies`. An armed vehicle of the main base drives ahead of a supply convoy. In an ambush it stays and fights while the truck turns round. For the next 45 minutes convoys take another road past that place, or go there only with an escort when there is none |
 | `useMorale` | true | Groups have morale: losses and a fallen leader shake them, shaky groups get no new attacks, broken groups fall back to a rally point (see "Morale, rally points and reaction times") |
 | `orderDelay` | 1.0 | Multiplier on the time planned orders take to reach the groups; 0 = at once (the old behaviour) |
 | `commandPost` | true | The headquarters is a real place at the general's main base: a tent, a radio mast, a generator and two men. While it is destroyed or taken, orders and reports take at least twice as long (see "The command post"). Off: there is no such place, and nothing to lose |
@@ -737,7 +757,8 @@ enemies in it, the reserve first: one in four vehicle groups waits near the
 middle for this, and the squads in the core. If they can't, the next line holds.
 When the enemy is gone, a squad takes the block over again. This needs no
 settings in the mission; places without blocks (villages, airfields) are held as
-before.
+before. In our long test battles no lost block has been counter-attacked yet (see
+the known limits in "What is new").
 
 Vehicles that are not on guard are **parked**, engines off, spread over the
 place on small sites read from the map (`spreadParking`): at an air base or
@@ -767,7 +788,7 @@ night they stay where they are), and one pair in each place walks the streets.
 At an alarm everybody runs back to his post. This happens only where a player is
 within `garrisonLifeRange` (1500 m).
 
-**A base that lives** (`baseLife`). In the same quiet hours the crews of vehicles in
+**A base that lives** (`baseLife`, off by default for now). In the same quiet hours the crews of vehicles in
 their parking places get out and sit down beside them for ten minutes. The gunner
 stays in his seat and keeps watch, so an unarmed truck stays manned. At an alarm
 or with a new order they run back in and the vehicle waits for them; whoever is not
@@ -779,7 +800,7 @@ just about holds together. Without a player within `garrisonLifeRange` crews
 stay aboard and a repair takes 20 s, as before. (Damaged aircraft that fly home and
 vehicles towed to the workshop are repaired without men beside them.)
 
-**Lookouts** (`lookouts`). A place within 5 km of the enemy (a place he holds, or a
+**Lookouts** (`lookouts`, off for now, see the known limits under "What is new"). A place within 5 km of the enemy (a place he holds, or a
 sighting in the last ten minutes), with nobody known close by and at least two
 squads at home, sends three men of its biggest squad about 450 m out on his side.
 They lie down where they see most of the ground there, hold their fire and
@@ -1296,7 +1317,7 @@ carries the variable `AIC_fortSide`.
 starts is not dug in slowly: whoever sat there before the first shot had days
 for it. Everything above stands within two minutes, a few objects at a time,
 with the gunners in their guns. The first ambush team of such a place, its mines
-and its lookouts are where they belong instead of walking there. Nothing appears
+and its lookouts (if they are switched on) are where they belong instead of walking there. Nothing appears
 within 50 m of a player or where he could see it. What was in sight all the time
 is built later, like the camo net and the defences of places taken in the
 battle. A place with an enemy within 1 km at that moment gets nothing of this: a
@@ -1346,7 +1367,7 @@ With `supplyPoints` off the trucks drive to every vehicle; with
 
 **Supply convoys** (`limitedSupplies`). A base that runs short of something gets
 it from the main base, one truck at a time. The truck does not take a road with
-enemies known near it. With `convoyEscorts` convoys are safer:
+enemies known near it. With `convoyEscorts` (off for now, see the known limits under "What is new") convoys are safer:
 
 - An armed vehicle drives about 50 m ahead of the truck: a motorised or
   mechanised group of the main base at 70 % strength or more, not its

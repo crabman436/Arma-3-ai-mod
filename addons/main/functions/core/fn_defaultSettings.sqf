@@ -106,7 +106,7 @@ createHashMapFromArray [
     ["garrisonLifeRange", 1500],
     // crews of parked vehicles rest beside them where it is quiet, repairs are done by men who
     // kneel beside the vehicle (AIC_fnc_baseLife, AIC_fnc_repairStart); same distance to a player
-    ["baseLife", true],
+    ["baseLife", false],
     // one operation at a time with a main attack, supporting attacks and a
     // reserve (AIC_fnc_operationCycle), instead of the best targets every cycle
     ["operations", true],
@@ -181,7 +181,7 @@ createHashMapFromArray [
     // up from the main base (AIC_fnc_baseStock, AIC_fnc_convoyCycle)
     ["limitedSupplies", true],
     // an armed vehicle goes with a supply convoy if one can be spared (AIC_fnc_escortFor)
-    ["convoyEscorts", true],
+    ["convoyEscorts", false],
     ["transportMinDistance", 1200],
     ["heliTransportDistance", 3000],
     // helicopters land fast under fire and fast-rope squads in where they
@@ -224,8 +224,9 @@ createHashMapFromArray [
     // a team from a place near the enemy lies in wait at the road he would come
     // by, an engineer among them mines it (AIC_fnc_ambushCycle)
     ["ambushes", true],
-    // a few men on high ground outside a place near the enemy raise the alarm early (AIC_fnc_lookoutCycle)
-    ["lookouts", true],
+    // a few men on high ground outside a place near the enemy raise the alarm early (AIC_fnc_lookoutCycle);
+    // off for now: lying flat they notice a squad that walks towards them too late
+    ["lookouts", false],
     // a man with a small drone in his backpack sends it up: over the place of the main attack before
     // the assault, and in front of a place that expects an attack (AIC_fnc_droneCycle)
     ["scoutDrones", true],

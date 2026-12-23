@@ -23,7 +23,9 @@ private _dir = [_pos, [300, 600, 800, 900, 1000, 1200], 90, 40] call AIC_T_dryDi
 if (_dir < 0) then { _dir = [_pos, [300, 600, 800, 900, 1000, 1200], 90] call AIC_T_dryDir; };
 if (_dir < 0) exitWith { [_id, "sea all round the airport"] call AIC_T_skip; };
 private _there = _pos getPos [900, _dir];
-_there set [2, 0];
+// (in the open: under a roof or trees nobody sees them from the air)
+_at = [_there, 0, 100, 10, 0, 0.3, 0, [], [_there, _there]] call BIS_fnc_findSafePos;
+_there = [_at select 0, _at select 1, 0];
 setDate [2035, 6, 21, 12, 0];
 
 private _c = [west, [["scoutDrones", true], ["manageDynSim", false], ["useTransport", false], ["replanOnContact", false], ["jevEnabled", false], ["useHeadlessClients", false]]] call AIC_T_cmd;
@@ -137,6 +139,8 @@ private _veh2 = _baseId call _fnc_veh;
 private _crew2 = group (driver _veh2);
 _veh2 setDamage 1;
 _took = [{ count (_baseId call _fnc_up) == 0 && { isNull _crew2 } }, 20] call _fnc_until;
+// (AIC_fnc_droneEnd takes it off the list first and clears up after that)
+sleep 1;
 [_id, _took >= 0 && { !isNull _veh2 } && { _veh2 in (_c get "deadQueue") } && { (backpack _man2) isEqualTo "" }, format ["shot down: over after %1 s, its crew and group are gone (%2), the wreck waits for the clean-up (%3), its bag is lost ('%4')", _took, isNull _crew2, _veh2 in (_c get "deadQueue"), backpack _man2]] call AIC_T_check;
 // he gets a new one, but the place rests for a while
 _man2 addBackpack _bag;
@@ -161,6 +165,7 @@ _took = [{ _drone3 getOrDefault ["home", false] }, 12] call _fnc_until;
 
 // --- the first one is home ----------------------------------------------------------------------------------------------------
 _took = [{ count (_targetId call _fnc_up) == 0 }, 180] call _fnc_until;
+sleep 1;
 [_id, _took >= 0 && { isNull _veh } && { isNull _crew } && { (backpack _man) isEqualTo _bag }, format ["the first one is home %1 s after the call: gone %2, its group too %3, in his backpack again '%4'", round (time - _called), isNull _veh, isNull _crew, backpack _man]] call AIC_T_check;
 
 // --- the commander goes -----------------------------------------------------------------------------------------------------------

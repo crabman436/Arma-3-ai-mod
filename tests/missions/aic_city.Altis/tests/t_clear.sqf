@@ -50,13 +50,19 @@ sleep 1;
 [_c] call AIC_fnc_updateGroups;
 [_c, _squad, "DEFEND", _pos, _objId, true] call AIC_fnc_issueOrder;
 // one of them mans a gun (noted as AIC_fnc_garrisonBuildings does it)
-private _gun = createVehicle ["B_HMG_01_high_F", (getPosATL leader _squad) getPos [15, 90], [], 0, "NONE"];
+// (on a clear spot: set down blindly 15 m east of the leader it seems to have killed the man, and a
+// squad that has just lost one sends nobody for 90 s; the setup check below would say so)
+private _gunAt = (getPosATL leader _squad) findEmptyPosition [8, 80, "B_HMG_01_high_F"];
+if (_gunAt isEqualTo []) then { _gunAt = (getPosATL leader _squad) getPos [15, 90]; };
+private _gun = createVehicle ["B_HMG_01_high_F", _gunAt, [], 0, "NONE"];
 private _gunner = (units _squad) select 1;
 _gunner moveInGunner _gun;
 _gunner setVariable ["AIC_gunnerOf", _gun];
 _gun setVariable ["AIC_gunner", _gunner];
 sleep 1;
 private _token = _squad getVariable ["AIC_orderToken", 0];
+private _quiet = time - ((_gd getOrDefault [hashValue _squad, createHashMap]) getOrDefault ["lastEngaged", -1e6]);
+[_id, alive _gunner && { (gunner _gun) isEqualTo _gunner } && { ({ alive _x } count units _squad) == 8 } && { _quiet > 90 }, format ["setup: a man at the gun, nobody hurt (alive %1, %2 of 8 men, under fire %3 s ago)", alive _gunner, { alive _x } count units _squad, round (_quiet min 9999)]] call AIC_T_check;
 
 private _dir = _mid getDir (_way select (_i + 1));
 private _mines = [-6, 0, 6] apply { createMine ["ATMine", _mid getPos [_x, _dir], [], 0] };

@@ -107,7 +107,7 @@ _foe setCombatMode "BLUE";
 sleep 3;
 
 private _c = [west, createHashMapFromArray [["autoObjectives", false], ["jevEnabled", false], ["aggression", 0], ["loopInterval", 30], ["useTransport", false], ["dynamicSquads", true],
-    ["useHeadlessClients", false], ["useRecon", false], ["commandPost", false], ["garrisonMovesPerCycle", 0], ["useQRF", false], ["plannedWithdrawal", false]]] call AIC_fnc_createCommander;
+    ["useHeadlessClients", false], ["useRecon", false], ["lookouts", true], ["commandPost", false], ["garrisonMovesPerCycle", 0], ["useQRF", false], ["plannedWithdrawal", false]]] call AIC_fnc_createCommander;
 private _t0 = time;
 private _obj = [_c, _pos, _town, 200, 3, "LOCATION"] call AIC_fnc_addObjective;
 private _nObj = [_c, _nPos, _near, 200, 2, "LOCATION"] call AIC_fnc_addObjective;

@@ -57,7 +57,13 @@ _c set ["knownEnemies", []];
 
 // an ambush ahead of them
 private _spot = _armed getPos [220, getDir _armed];
-private _foe = [east, [_spot, 100, "2*hills + trees - houses", [5, 0], _spot] call AIC_fnc_bestPlace, 4] call AIC_T_squad;
+private _lair = [_spot, 100, "2*hills + trees - houses", 0, _spot] call AIC_fnc_bestPlace;
+if (_lair isEqualTo []) then { _lair = _spot };
+// (what is looked at is what the commander does with the truck: nobody shoots its driver before it
+// can turn round. The car can be hit as always)
+private _spared = [_truck] + crew _truck;
+{ _x allowDamage false } forEach _spared;
+private _foe = [east, _lair, 4] call AIC_T_squad;
 { _x setSkill 0.2; } forEach (units _foe);
 _foe reveal [_armed, 4];
 _foe setCombatMode "RED";
@@ -67,8 +73,9 @@ private _fightAt = [];
 waitUntil {
     sleep 3;
     call _fnc_cycle;
-    if (_seen && { _fightAt isEqualTo [] }) then { _fightAt = getPosATL _armed };
     if ((_eRec getOrDefault ["lastEngaged", -1e6]) > _t || { (_tRec getOrDefault ["lastEngaged", -1e6]) > _t }) then { _seen = true };
+    // (in the same round: the truck may turn round at once, and the loop ends)
+    if (_seen && { _fightAt isEqualTo [] }) then { _fightAt = getPosATL _armed };
     (_seen && { count (_tRec getOrDefault ["errand", createHashMap]) == 0 }) || { time - _t > 150 }
 };
 [_id, _seen && { alive _truck } && { (_tRec getOrDefault ["task", ""]) isEqualTo "RTB" }, format ["attacked (%1): the truck turns round (%2) after %3 s", _seen, _tRec getOrDefault ["task", ""], round (time - _t)]] call AIC_T_check;
@@ -76,6 +83,7 @@ waitUntil {
 sleep 15;
 [_id, _fightAt isNotEqualTo [] && { (_armed distance2D _fightAt) < 200 }, format ["it stops and fights there (%1 m on)", if (_fightAt isEqualTo []) then { -1 } else { round (_armed distance2D _fightAt) }]] call AIC_T_check;
 { _x setDamage 1; } forEach (units _foe);
+{ _x allowDamage true } forEach _spared;
 _c set ["knownEnemies", []];
 // (nothing is lacking until both are home: no new convoy meanwhile)
 (_front get "stock") set ["ammo", 1e3];
