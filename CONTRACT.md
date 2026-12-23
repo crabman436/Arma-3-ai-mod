@@ -115,7 +115,7 @@ User-tunable values are settings, not constants.
 | `AIC_ATTACK_FORCE_PER`, `AIC_ATTACKS_MAX` | 100, 6 | allocateForces: one attack at once per this much attack force, at most this many |
 | `AIC_FRONT_GIVE_LOW`, `AIC_FRONT_GIVE_HIGH`, `AIC_FRONT_GIVE_TIME`, `AIC_FRONT_GIVEN_TIME` | 3, 5, 90, 900 | frontPostures: a place is given up when the enemies there are this many times as strong as its defenders (aggression 0, 1) for that long; no defenders for it for that long |
 | `AIC_FRONT_COMING`, `AIC_FRONT_COVER` | 2500, 180 | frontPostures, planned withdrawal: enemies within that many m count as coming; s the rear guard stays |
-| `AIC_FRONT_ATTACK`, `AIC_FRONT_RANGE` | 2.5, 3000 | frontPostures: attacked on local strength with this many times what is known there, counted within that distance |
+| `AIC_FRONT_ATTACK`, `AIC_FRONT_RANGE` | 2.5, 3000 | frontPostures: attacked on local strength with this many times what is known there, counted within that distance (anti-air crews do not count) |
 | `AIC_OP_BEHIND` | 600 | operationCycle, `"frontTownsFirst"`: a place is behind another one when that lies within this (m) of the straight line to it from the nearest place of ours |
 | `AIC_OP_SUPPORT_RANGE`, `AIC_OP_SUPPORT_MASS`, `AIC_OP_RESERVE_SHARE`, `AIC_OP_RESERVE_WAIT` | 5000, 1.3, 0.2, 900 | operationCycle, allocateForces: supporting attacks within this of the main one; a supporting attack gets this times what it needs; share of the attack force held back; longest wait of the reserve after contact |
 | `AIC_OP_LOSS_LOW`, `AIC_OP_LOSS_HIGH`, `AIC_OP_LOSS_MEN` | 0.3, 0.5, 24 | operationCycle: share of its men lost at which an operation is called off, at aggression 0 and 1, once this many were sent |
