@@ -1204,13 +1204,15 @@ private _started = 0;
         // the guns get their time first (not under fire, not on the staff's go,
         // and never past the absolute stage ceiling)
         private _prepWait = false;
-        if (_goNow && {_artyReady} && {!_underFire} && {!_early} && {!_maxStageOver}) then {
-            if (!_prepFresh) then {call _fnc_prepFire};
+        (_cmd getOrDefault ["prepFired", [[0, 0, 0], -1e6, 0]]) params ["_firedAt", "_shot", "_lands"];
+        private _fired = _prepTime >= 0 && {_shot >= _prepTime} && {(_firedAt distance2D (_assault get "pos")) < 50};
+        // (shells in the air are waited for whatever has become of the guns: carried away, hit, out of shells)
+        if (_goNow && {_artyReady || _fired} && {!_underFire} && {!_early} && {!_maxStageOver}) then {
+            if (_artyReady && {!_prepFresh}) then {call _fnc_prepFire; _fired = false};
             if (_prepTime >= 0) then {
                 private _until = _prepTime + AIC_PREP_FIRE_DELAY;
                 // (once it has been fired, until it has landed)
-                (_cmd getOrDefault ["prepFired", [[0, 0, 0], -1e6, 0]]) params ["_firedAt", "_shot", "_lands"];
-                if (_shot >= _prepTime && {(_firedAt distance2D (_assault get "pos")) < 50}) then {_until = (_shot + _lands + 5) min (_until + 60)};
+                if (_fired) then {_until = (_shot + _lands + 5) min (_until + 60)};
                 if (time < _until) then {_goNow = false; _prepWait = true};
             };
         };
