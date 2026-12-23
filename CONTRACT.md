@@ -363,7 +363,7 @@ when, repeated only after `AIC_REPORT_HOLD_REPEAT` s, and `"reserves"`),
 | `"runToPosts"` | true | a man on his way to his position runs there also when his squad is in COMBAT (`AIC_fnc_postRun`); off: he goes from cover to cover |
 | `"windowPosts"` | true | men in houses take positions with a view and each watches a side of his own (`AIC_fnc_bestPost`, `AIC_fnc_lookOut`); off: by height, all face the same way |
 | `"rolePosts"` | true | who gets which place in a garrison goes by `AIC_fnc_manRole` (`AIC_fnc_garrisonBuildings`, `AIC_fnc_manGun`); off: in the order of the squad, the nearest man for a gun |
-| `"launcherPosts"` | true | an anti-tank man of a garrison goes to a position with a clear line to an enemy vehicle (`AIC_fnc_launcherPosts`), another one after each shot; off: none is sent |
+| `"launcherPosts"` | false | an anti-tank man of a garrison goes to a position with a clear line to an enemy vehicle (`AIC_fnc_launcherPosts`), another one after each shot; off: none is sent |
 | `"garrisonHoldPath"` | true | garrison men at their spots without pathfinding until engaged or ordered (`AIC_fnc_garrisonPath`) |
 | `"cacheDistance"` | 2500 | m; parked squads this far from every player and enemy are stored as data (`AIC_fnc_cacheCycle`); 0 = off |
 | `"useHeadlessClients"` | true | hand ground groups to connected headless clients (`AIC_fnc_hcBalance`) |

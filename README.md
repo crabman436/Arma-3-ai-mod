@@ -333,6 +333,9 @@ Known limits:
   (`fieldOfFire`). In the test the places it chose saw farther along some lines,
   but not in more directions: of 13 directions across the front 4.9 were free for
   80 m with it and without it.
+- That an anti-tank man of a garrison walks to a window from which he sees a tank
+  (`launcherPosts`) is written, not seen working in the game yet, and off by
+  default. The test found no street that suits it.
 - Lookouts are off by default (`lookouts`). In the test the team goes out and
   lies down in the right place, but it did not notice a squad walking towards
   it, even at 180 m.
@@ -507,7 +510,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `runToPosts` | true | Men on their way to their positions run there also in a fight, unless an enemy is within 60 m; off: they go from cover to cover, which takes twice as long |
 | `windowPosts` | true | Men in houses take positions from which they see out, and each looks out of his own side of the house; off: the highest positions, everybody faces the same way, a wall or not |
 | `rolePosts` | true | In a garrison riflemen man the static weapons, a marksman or a rifleman stands sentry, machine gunners and men with launchers get the places towards the enemy, the medic stays inside; off: everybody as he comes |
-| `launcherPosts` | true | An anti-tank man of a garrison goes to a window from which he sees the enemy's vehicle, fires, and takes another one for the next rocket; off: he fires only at what passes his own window |
+| `launcherPosts` | false | Off for now (see the known limits under "What is new"). An anti-tank man of a garrison goes to a window from which he sees the enemy's vehicle, fires, and takes another one for the next rocket; off: he fires only at what passes his own window |
 | `steadyMarch` | true | Squads on a long way keep marching when they are only seen or shot at from far away, and march on after a fight; off: any contact ends the march for good |
 | `tradeBlocks` | true | Squads sent into a large town trade their blocks before they set out when that saves way (see "Bases and garrisons"); off: first come, first served |
 | `cacheDistance` | 2500 | Needs `manageDynSim`. Parked squads this far (m) from every player and enemy are stored as data, their men come back at 0.75 x this distance; 0 = off (see "Unit caching") |
@@ -737,10 +740,11 @@ from 350 m away every man goes straight to his own position:
   the static weapons, the marksman is a sentry on a roof, the machine gunner and
   the men with launchers get the first place of a house, towards the enemy, and
   a rifleman or the medic the one behind.
-- **A tank on the next street** is on nobody's side of the house. When an armed
+- **A tank on the next street** is on nobody's side of the house. With
+  `launcherPosts` (off for now, see the known limits under "What is new"), when an armed
   vehicle was seen in the last minute within 500 m, one man of a squad with a
   launcher goes to the nearest free window or roof within 60 m that has a clear
-  line to it (`launcherPosts`), or takes aim at once if his own has. After his
+  line to it, or takes aim at once if his own has. After his
   shot, or after 25 s in its view without one, he ducks and looks for another
   place: he does not fire twice from the same one. He does not aim through smoke. Not
   while enemy soldiers are within 60 m of him, and not for squads on a headless
