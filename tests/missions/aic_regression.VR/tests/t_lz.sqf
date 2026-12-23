@@ -65,9 +65,33 @@ private _spots = _nine apply {
 };
 private _near = selectMin (_spots apply { _x distance2D _between });
 private _behind = { (_x select 1) > (_town select 1) + 500 } count _spots;
-private _apart = 1e6;
-{ private _p = _x; private _n = _forEachIndex; { if (_forEachIndex > _n) then { _apart = _apart min (_x distance2D _p) } } forEach _spots } forEach _spots;
+private _fnc_apart = {
+    private _all = _this;
+    private _least = 1e6;
+    { private _p = _x; private _n = _forEachIndex; { if (_forEachIndex > _n) then { _least = _least min (_x distance2D _p) } } forEach _all } forEach _all;
+    _least
+};
+private _apart = _spots call _fnc_apart;
 [_id, _near >= ((_stage distance2D _between) min 650) - 150 && { _behind == 0 } && { _apart >= 60 },
     format ["nine squads gather %1 m or more from the other enemy place, %2 of them behind the town, %3 m or more apart (approaches %4)", round _near, _behind, round _apart, _a getOrDefault ["axes", []]]] call AIC_T_check;
+// when all go in from that one side they do not start from the same three spots, nor do nine cars
+// watch the town from the same ones
+{ _a set _x } forEach [["axes", [0, 0, 0]], ["state", "GO"], ["goTime", time], ["blocks", []], ["urban", false], ["hasInf", true], ["slots", 0]];
+private _fnc_go = {
+    params ["_type"];
+    _nine apply {
+        private _r = createHashMap;
+        [_x, _town, 150, _type, [], _a, _r] call AIC_fnc_orderAssault;
+        if (_type isEqualTo "INF") then {
+            private _w = (waypoints _x) select { (waypointType _x) isEqualTo "MOVE" && { (waypointPosition _x) distance2D _town < 1000 } };
+            if (_w isEqualTo []) then { [] } else { waypointPosition (_w select (count _w - 1)) }
+        } else { _r getOrDefault ["overwatchPos", []] }
+    }
+};
+private _starts = ["INF"] call _fnc_go;
+[_id, !([] in _starts) && { (_starts call _fnc_apart) >= 10 }, format ["from one side: nine squads go in from places %1 m or more apart (%2)", round (_starts call _fnc_apart), _starts apply { _x apply { round _x } }]] call AIC_T_check;
+{ _a set _x } forEach [["urban", true], ["slots", 0]];
+private _watch = ["MOTOR"] call _fnc_go;
+[_id, !([] in _watch) && { (_watch call _fnc_apart) >= 15 }, format ["nine cars watch the town from places %1 m or more apart (%2)", round (_watch call _fnc_apart), _watch apply { _x apply { round _x } }]] call AIC_T_check;
 { { deleteVehicle _x } forEach units _x } forEach _nine;
 { [_c, _x, "IDLE", [], "", true] call AIC_fnc_issueOrder; } forEach [_sq3, _truck select 1];

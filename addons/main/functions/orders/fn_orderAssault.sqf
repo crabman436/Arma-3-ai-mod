@@ -5,8 +5,9 @@
  *   group gets a place of its own, so the assault comes in on a broad front
  *   and not as a crowd on one line: AIC_ASSAULT_AXIS_LANES lanes side by side
  *   on an approach, then a second approach to one side, a third to the other
- *   (assault "axes", 70 degrees off; a side that cannot be used: behind the
- *   others on the first one), then further rows behind (records "assaultLane",
+ *   (assault "axes", 70 degrees off; a side that cannot be used: on the first
+ *   one too, behind the others at the assembly area and between their lanes
+ *   when they go in), then further rows behind (records "assaultLane",
  *   "assaultAxis", "assaultRow").
  *   State "STAGE": move to its place near the assembly area and hold, vehicles
  *   120 m behind the infantry (record "staged", "stagePos"). On a long march
@@ -112,9 +113,14 @@ private _stageDist = if (_stage isEqualTo []) then {0} else {_target distance2D 
 private _axes = _assault getOrDefault ["axes", [0, 70, -70]];
 private _axis = _record get "assaultAxis";
 private _dir = (_assault get "dir") + (_axes select _axis);
+// (those on the same approach: in rows at the assembly area, between the lanes when they go in)
+private _between = 0;
+private _shared = false;
 if ((_axes select _axis) == 0) then {
     private _here = [0, 1, 2] select {(_axes select _x) == 0};
     _row = _row * (count _here) + (_here find _axis);
+    _between = (_here find _axis) / (count _here);
+    _shared = count _here > 1;
 };
 if (_stage isNotEqualTo [] && {surfaceIsWater (_target getPos [_stageDist, _dir])}) then {_dir = _assault get "dir"};
 
@@ -216,7 +222,7 @@ if (_role isEqualTo "SUPPORT") exitWith {
 
 private _lanePos = {
     params ["_dist", "_spread", ["_fallback", _target]];
-    [_target getPos [_dist, _dir + (_lane * _spread)], _fallback] call _fnc_dry
+    [_target getPos [_dist, _dir + ((_lane + _between) * _spread)], _fallback] call _fnc_dry
 };
 
 // --- vehicles watch over a built-up objective from outside --------------------
@@ -226,7 +232,7 @@ if ((_role isEqualTo "SBF" || {_role isEqualTo "" && {!_isInf} && {_assault get 
     // lane): a support-by-fire position on the infantry's own line of advance
     // is masked by the infantry the moment it steps off; from the flank it
     // fires past them onto the near edge and into the place
-    private _sbfBearing = _dir + ([-1, 1, 1, -1] select (((_lane + 1) max 0) min 3)) * (AIC_ASSAULT_SBF_OFFSET + ([0, 0, 25, 25] select (((_lane + 1) max 0) min 3)));
+    private _sbfBearing = _dir + ([-1, 1, 1, -1] select (((_lane + 1) max 0) min 3)) * (AIC_ASSAULT_SBF_OFFSET + _between * 25 + ([0, 0, 25, 25] select (((_lane + 1) max 0) min 3)));
     private _sbfFallback = if (_stage isEqualTo []) then {
         private _fb = _target getPos [_radius + AIC_ASSAULT_OVERWATCH, _assault get "dir"];
         if (surfaceIsWater _fb) then { _target } else { [_fb select 0, _fb select 1, 0] }
@@ -237,7 +243,8 @@ if ((_role isEqualTo "SBF" || {_role isEqualTo "" && {!_isInf} && {_assault get 
     private _p = [_target getPos [_radius + AIC_ASSAULT_OVERWATCH, _sbfBearing], _sbfFallback] call _fnc_dry;
     // high ground near it that can actually see the town (terrain line of sight,
     // 2 m up; vehicles also require flat, clear ground via isFlatEmpty)
-    private _spot = [_p, 150, "hills - forest - trees - houses - 10*sea", [7, 0] select _isInf, _target] call AIC_fnc_bestPlace;
+    // (not so far off that those on the same approach find the same hill)
+    private _spot = [_p, [150, 20] select _shared, "hills - forest - trees - houses - 10*sea", [7, 0] select _isInf, _target] call AIC_fnc_bestPlace;
     if (_spot isNotEqualTo []) then {_p = _spot};
     // in twos: beside the other one, if it has its place outside already
     private _oPlace = _oRec getOrDefault ["overwatchPos", []];
@@ -287,9 +294,10 @@ private _start = if (count _via >= 2) then {
 } else {
     private _rawStart = [_radius + 150 + ([50, 0] select _isInf), 20] call _lanePos;
     if (_isInf && {(_record getOrDefault ["assaultAxis", 0]) > 0}) then {
-        private _lod = [_rawStart, 120, "forest + trees + hills - 2*houses - 10*sea", 0, [], _target] call AIC_fnc_bestPlace;
+        private _around = [120, 15] select _shared;
+        private _lod = [_rawStart, _around, "forest + trees + hills - 2*houses - 10*sea", 0, [], _target] call AIC_fnc_bestPlace;
         if (_lod isEqualTo []) then {
-            _lod = [_rawStart, 120, "forest + trees + hills - 2*houses - 10*sea"] call AIC_fnc_bestPlace;
+            _lod = [_rawStart, _around, "forest + trees + hills - 2*houses - 10*sea"] call AIC_fnc_bestPlace;
         };
         if (_lod isNotEqualTo []) then {_lod} else {_rawStart}
     } else {
