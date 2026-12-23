@@ -117,6 +117,15 @@ private _fnc_canChange = {
         (_x select 3) isNotEqualTo "CORE" && { !((_x select 0) in _claims) } && { (_x select 1) call _fnc_on }
     }) >= 0
 };
+// would as many squads hold the place as patrol round it when one of those who hold it goes out?
+private _fnc_enoughHold = {
+    params ["_at"];
+    private _tasks = (_entries select {
+        private _r = _x select 1;
+        (_r getOrDefault ["type", ""]) isEqualTo "INF" && { (_r getOrDefault ["home", ""]) isEqualTo _at } && { (_r getOrDefault ["objective", ""]) isEqualTo _at }
+    }) apply { (_x select 1) getOrDefault ["task", ""] };
+    (({ _x isEqualTo "DEFEND" } count _tasks) - 1) >= (({ _x isEqualTo "PATROL" } count _tasks) + 1)
+};
 private _movers = createHashMap; // home -> [degrees off the threat, group, record]
 // the side of the place the threat has stayed on (-1: none, or it still moves about)
 private _sides = createHashMap;
@@ -277,13 +286,14 @@ private _fnc_side = {
                 if (_task isEqualTo "DEFEND") then {
                     // patrols back out, vehicles/infantry back to their place; shaken patrols stay on DEFEND
                     if ((_rec getOrDefault ["standToFrom", "PATROL"]) isEqualTo "PATROL") then {
-                        if !([_rec] call _fnc_shaken) then {
+                        // (setting "keepPosts": not when more would patrol than hold the place, those who held it may have left)
+                        if (!([_rec] call _fnc_shaken) && { !_keepPosts || { _type isNotEqualTo "INF" } || { [_home] call _fnc_enoughHold } }) then {
                             [_cmd, _grp, "PATROL", _homePos, _home] call AIC_fnc_issueOrder;
                         };
                     } else {
                         // (vehicles stay in the posts they took, unless they came out of their parking places;
-                        // so does a squad, setting "keepPosts": a new order would empty its posts and guns again)
-                        if ((_type isEqualTo "INF" && { !_keepPosts || { ([_rec] call AIC_fnc_postsHeld) == 0 } }) || { _type isNotEqualTo "INF" && { !_fixed || { (_rec getOrDefault ["standToParked", false]) isEqualTo true } } }) then {
+                        // so does a squad with half of its men at posts, setting "keepPosts": a new order would empty its posts and guns again)
+                        if ((_type isEqualTo "INF" && { !_keepPosts || { ([_rec, true] call AIC_fnc_postsHeld) < 0.5 } }) || { _type isNotEqualTo "INF" && { !_fixed || { (_rec getOrDefault ["standToParked", false]) isEqualTo true } } }) then {
                             private _oldSec = _rec getOrDefault ["defendSector", -1];
                             if (_type isEqualTo "INF") then { _rec set ["defendSector", -1]; };
                             if !([_cmd, _grp, "DEFEND", _homePos, _home, true] call AIC_fnc_issueOrder) then {

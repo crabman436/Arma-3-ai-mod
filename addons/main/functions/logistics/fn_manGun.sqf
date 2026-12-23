@@ -17,8 +17,10 @@
  *   2: OBJECT  - the static weapon
  *   3: BOOL    - (optional) put him into the seat when no player can see it, default false
  *   4: NUMBER  - (optional) how far (m) from the gun he may be, default 1e6 (anywhere in the place)
- *   5: BOOL    - (optional) it is quiet: no stored squad is brought back for it and nobody who is off
- *                duty (AIC_fnc_lifeWatch) is called, default false
+ *   5: BOOL    - (optional) it is quiet: no stored squad is brought back for it, none that is being
+ *                handed to or from a headless client is asked, nobody who is off duty (AIC_fnc_lifeWatch)
+ *                or treats a wounded man is called, and a man of a parked squad is put into the seat only
+ *                when no player sees him or the gun (else the squad wakes and he walks), default false
  *
  * Returns:
  *   OBJECT - the man, objNull = nobody can be spared
@@ -44,7 +46,7 @@ private _order = [];
     private _grp = _x getOrDefault ["group", grpNull];
     if (isNull _grp || {(_x getOrDefault ["task", ""]) isNotEqualTo "DEFEND"} || {(_x getOrDefault ["type", ""]) isNotEqualTo "INF"}
         // (a squad that holds out in its houses does not leave them for a gun)
-        || {"holdOut" in _x} || {_quiet && {(_x getOrDefault ["cache", []]) isNotEqualTo []}}) then {continue};
+        || {"holdOut" in _x} || {_quiet && {(_x getOrDefault ["cache", []]) isNotEqualTo [] || {_grp getVariable ["AIC_resettle", false]}}}) then {continue};
     private _tp = _x getOrDefault ["taskPos", []];
     if (!(_tp isEqualType []) || {count _tp < 2} || {(_tp distance2D _c) > _reach}) then {continue};
     private _leader = [_grp] call AIC_fnc_groupLeader;
@@ -73,7 +75,7 @@ private _byRole = ([_cmd, "rolePosts"] call AIC_fnc_getSetting) isEqualTo true;
         isNull objectParent _x && {!isPlayer _x} && {_x isNotEqualTo _leader}
         && {(_x distance2D _static) <= _far} && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x}
         && {!(_x getVariable ["AIC_sentry", false])} && {!alive (_x getVariable ["AIC_gunnerOf", objNull])}
-        && {!_quiet || {isNil {_x getVariable "AIC_lifePost"}}}
+        && {!_quiet || {isNil {_x getVariable "AIC_lifePost"} && {!(_x getVariable ["AIC_helping", false])}}}
     };
     if (_free isEqualTo []) then {continue};
     // the nearest man, a rifleman before one with a launcher, a machine gun or
@@ -91,7 +93,14 @@ private _byRole = ([_cmd, "rolePosts"] call AIC_fnc_getSetting) isEqualTo true;
     _man setVariable ["AIC_garrisonSpot", nil];
     _static setVariable ["AIC_gunner", _man];
     _static setVariable ["AIC_emptyAt", nil];
-    if (dynamicSimulationEnabled _grp || {_seat && {[[getPosATL _man]] call AIC_fnc_unseen}}) then {
+    // (a parked squad wakes by itself beside a player, the flag stays: where it is quiet he may be there)
+    private _sits = if (_quiet) then {
+        dynamicSimulationEnabled _grp && {[[getPosATL _man, getPosATL _static]] call AIC_fnc_unseen}
+    } else {
+        dynamicSimulationEnabled _grp || {_seat && {[[getPosATL _man]] call AIC_fnc_unseen}}
+    };
+    if (_quiet && {!_sits}) then {[_cmd, _grp, false] call AIC_fnc_setGroupSim};
+    if (_sits) then {
         // parked, nobody near: assign and seat directly so he stays on wake
         _man setVariable ["AIC_garrisonPos", nil];
         [_man, "assignAsGunner", _static] call AIC_fnc_do;

@@ -1285,6 +1285,9 @@
 #define AIC_GUN_NEAR 100
 // (setting "keepPosts": also where it is quiet, one a cycle, empty for QUIET s, by whoever is there)
 #define AIC_GUN_QUIET 30
+// (after so many men who did not get there nobody is sent for REST s: it cannot be reached)
+#define AIC_GUN_TRIES 2
+#define AIC_GUN_REST 600
 // a rifleman mans a gun when he is not this much farther (m) from it than a man with a launcher, a machine
 // gun or the medic's bag (AIC_fnc_manGun, setting "rolePosts")
 #define AIC_GUN_ROLE 40

@@ -9,7 +9,9 @@
  *   of it. Nobody jumps into a seat in which somebody was hit just now: a gun has
  *   to be empty for AIC_GUN_WAIT s first (object variable "AIC_emptyAt").
  *   Where it is quiet (setting "keepPosts"): one gun a cycle, empty for AIC_GUN_QUIET s, by
- *   a man from anywhere in the place. A squad that left took its gunners with it.
+ *   a man from anywhere in the place. A squad that left took its gunners with it. When
+ *   AIC_GUN_TRIES men in a row have not got there it is left alone for AIC_GUN_REST s
+ *   (object variable "AIC_gunTries": [men sent, when]).
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -41,8 +43,12 @@ private _sent = 0;
         private _man = _x getVariable ["AIC_gunner", objNull];
         private _empty = alive _x && {!alive gunner _x} && {!alive _man || {(_man getVariable ["AIC_gunnerOf", objNull]) isNotEqualTo _x}};
         private _since = _x getVariable ["AIC_emptyAt", -1];
+        if (alive gunner _x) then {_x setVariable ["AIC_gunTries", nil]};
+        (_x getVariable ["AIC_gunTries", [0, -1e6]]) params ["_tries", "_tried"];
         if (!_empty) then {if (_since >= 0) then {_x setVariable ["AIC_emptyAt", nil]}} else {if (_since < 0) then {_x setVariable ["AIC_emptyAt", time]}};
-        _empty && {_since >= 0} && {(time - _since) >= ([AIC_GUN_WAIT, AIC_GUN_QUIET] select _quiet)} && {(locked _x) != 2} && {(_x getVariable ["AIC_fortSide", _side]) isEqualTo _side}
+        _empty && {_since >= 0} && {(time - _since) >= ([AIC_GUN_WAIT, AIC_GUN_QUIET] select _quiet)}
+            && {!_quiet || {_tries < AIC_GUN_TRIES} || {(time - _tried) >= AIC_GUN_REST}}
+            && {(locked _x) != 2} && {(_x getVariable ["AIC_fortSide", _side]) isEqualTo _side}
             && {getNumber (configOf _x >> "artilleryScanner") != 1}
             && {((magazinesAllTurrets _x) findIf {(_x select 2) > 0}) >= 0}
     };
@@ -61,6 +67,7 @@ private _sent = 0;
         {if (!alive _x) then {[_x, "moveOut"] call AIC_fnc_do}} forEach crew _gun;
         private _man = [_cmd, _obj, _gun, false, [AIC_GUN_NEAR, 1e6] select _quiet, _quiet] call AIC_fnc_manGun;
         if (isNull _man) then {continue};
+        if (_quiet) then {_gun setVariable ["AIC_gunTries", [((_gun getVariable ["AIC_gunTries", [0]]) select 0) + 1, time]]};
         _n = _n + 1;
         ["%1: a man of %2 takes over the empty %3 at '%4'", [_side, groupId group _man, typeOf _gun, _obj getOrDefault ["name", ""]]] call AIC_fnc_log;
     } forEach _order;

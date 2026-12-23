@@ -1,9 +1,12 @@
 // a place that gives squads away keeps its posts (setting "keepPosts"): a village in alarm asks for help, six squads
 // stand in the base, the three with posts nearer to the village than the three patrols. The patrols go first; with
 // the setting off those with posts go. Of six squads with posts the one at a static weapon stays, though it is the
-// nearest. A place without a garrison gets a patrol, not the squad with posts that is nearer. When only patrols are left in a town one of them comes in and holds it, the
-// other goes on. A squad that turned round for an attack keeps its new posts when it is over; off: it gets a new
-// order. A gun without a man gets one when it is quiet, but not at once and not with the setting off.
+// nearest. A place without a garrison gets a patrol, not the squad with posts that is nearer.
+// After an alarm the patrols do not all go out again when nobody else holds the town. When only patrols are left in
+// a town one of them comes in and holds it, the other goes on. A squad that turned round for an attack keeps its new
+// posts when it is over; off: it gets a new order. A gun without a man gets one when it is quiet, but not at once, not
+// with the setting off and not when two men have just failed to reach it. A man of a parked squad is put into the seat
+// only when nobody looks on.
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "KEEPPOSTS";
@@ -111,6 +114,16 @@ deleteVehicle _gun;
 _c set ["knownEnemies", []];
 [_c] call AIC_fnc_clusterThreats;
 private _fnc_in = { { ((_x call _fnc_rec) getOrDefault ["task", ""]) isEqualTo "DEFEND" } count _walkers };
+// (first: both were called in by an alarm, and those who held the town have left meanwhile)
+_n = [false, true] apply {
+    _set set ["keepPosts", _x];
+    [_walkers, _town, "DEFEND"] call _fnc_give;
+    { private _r = _x call _fnc_rec; _r set ["standTo", true]; _r set ["standToFrom", "PATROL"] } forEach _walkers;
+    [_c] call AIC_fnc_garrisonCycle;
+    call _fnc_in
+};
+[_id, _n isEqualTo [0, 1], format ["the alarm is over and nobody else holds the town: of two patrols called in so many stay (off, on: %1)", _n]] call AIC_T_check;
+[_walkers, _town, "PATROL"] call _fnc_give;
 _set set ["keepPosts", false];
 [_c] call AIC_fnc_garrisonCycle;
 _n = [call _fnc_in];
@@ -163,8 +176,31 @@ _set set ["keepPosts", false];
 private _s = [AIC_GUN_QUIET + 8] call _fnc_manned;
 [_id, _s < 0 && { isNull (_gun getVariable ["AIC_gunner", objNull]) }, "off: no alarm, nobody goes to the empty gun"] call AIC_T_check;
 _set set ["keepPosts", true];
+// (two men did not get there a moment ago)
+{ _gun setVariable _x } forEach [["AIC_gunTries", [AIC_GUN_TRIES, time]], ["AIC_emptyAt", time - 2 * AIC_GUN_QUIET]];
+[_c] call AIC_fnc_manGuns;
+[_id, isNull (_gun getVariable ["AIC_gunner", objNull]), "a gun that two men did not reach is left alone"] call AIC_T_check;
+{ _gun setVariable [_x, nil] } forEach ["AIC_gunTries", "AIC_emptyAt"];
 _s = [120] call _fnc_manned;
 [_id, _s >= AIC_GUN_QUIET && { (group gunner _gun) isEqualTo _squad }, format ["on: a man of the squad that holds the town mans it after %1 s", _s]] call AIC_T_check;
+
+// --- a parked squad: into the seat only when nobody sees it --------------------------------------------------
+private _second = createVehicle ["B_HMG_01_high_F", (_town get "pos") getPos [40, 180], [], 0, "CAN_COLLIDE"];
+_n = [[leader _squad], []] apply {
+    AIC_watchers = _x;
+    _squad enableDynamicSimulation true;
+    private _man = [_c, _town, _second, false, 1e6, true] call AIC_fnc_manGun;
+    sleep 1;
+    private _r = [!isNull _man, (gunner _second) isEqualTo _man, dynamicSimulationEnabled _squad];
+    // (he is a rifleman again)
+    { _man setVariable [_x, nil] } forEach ["AIC_gunnerOf", "AIC_garrisonPos"];
+    _r
+};
+AIC_watchers = nil;
+_squad enableDynamicSimulation false;
+[_id, _n isEqualTo [[true, false, false], [true, true, true]], format ["a man for a gun, he sits in it at once, the squad is still parked: %1 with somebody looking on, %2 without", _n select 0, _n select 1]] call AIC_T_check;
+{ moveOut _x } forEach crew _second;
+deleteVehicle _second;
 
 // (last: this one empties the posts)
 _set set ["keepPosts", false];

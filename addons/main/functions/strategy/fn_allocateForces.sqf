@@ -735,9 +735,11 @@ private _fnc_postsLast = {
         if ((_info get "type") != "INF" || {[_info, _target] call _fnc_onTarget} || {[_info, _target] call _fnc_onTargetQ}) then {continue};
         private _home = [_info, _target] call _fnc_surplusHome;
         if (_home == "") then {continue};
+        // (asked once in a plan)
+        if !("held" in _info) then {_info set ["held", [_groupData getOrDefault [_info get "hv", createHashMap]] call AIC_fnc_postsHeld]};
         private _e = _byHome getOrDefault [[_home, _armor && {(_info get "antiArmor") > 0}], [[], []], true];
         (_e select 0) pushBack _forEachIndex;
-        (_e select 1) pushBack [[_groupData getOrDefault [_info get "hv", createHashMap]] call AIC_fnc_postsHeld, _forEachIndex, _i];
+        (_e select 1) pushBack [_info get "held", _forEachIndex, _i];
     } forEach _order;
     {
         _y params ["_rows", "_squads"];
