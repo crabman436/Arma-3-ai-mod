@@ -389,6 +389,11 @@ private _consolidate = [];
             _arrive = time;
             _rec set ["reconArrive", _arrive];
         };
+        // from there they search the place with their field glasses; AIC_fnc_gatherIntel reports what they find
+        if (_arrive >= 0) then {
+            [_group, _side, _taskPos, (time - (_arrive max (_rec getOrDefault ["reconLook", -1]))) max 4] call AIC_fnc_scanGround;
+            _rec set ["reconLook", time];
+        };
         // under fire (Hit / FiredNear / UnitKilled, record "lastHit"), not
         // merely in sight of the enemy: seeing it is the scout's job
         private _hit = _rec getOrDefault ["lastHit", -1e6];

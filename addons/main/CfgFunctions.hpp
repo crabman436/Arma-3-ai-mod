@@ -63,6 +63,7 @@ class CfgFunctions
             file = "\z\aic\addons\main\functions\intel";
             class gatherIntel {};
             class hostileTargets {};
+            class scanGround {};
             class clusterThreats {};
             class collectObjectives {};
             class addObjective {};
