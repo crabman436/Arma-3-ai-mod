@@ -284,7 +284,7 @@ private _fnc_planeHome = {
         };
         // route returning helicopters around known threats and AA envelopes
         if (!_follow && { (_rec getOrDefault ["type", ""]) isEqualTo "HELI" } && { !isNull _veh } && { alive _veh }) then {
-            private _via = [_cmd, getPosATL _veh, _homePos, false] call AIC_fnc_flightPath;
+            private _via = [_cmd, getPosATL _veh, _homePos, false, ([_cmd, "safeFlights"] call AIC_fnc_getSetting) isEqualTo true] call AIC_fnc_flightPath;
             if (_via isNotEqualTo []) then {
                 [_grp] call AIC_fnc_clearWaypoints;
                 [_grp, "setBehaviourStrong", "CARELESS"] call AIC_fnc_do;

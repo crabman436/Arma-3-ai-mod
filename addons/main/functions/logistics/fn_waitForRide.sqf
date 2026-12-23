@@ -77,7 +77,8 @@ if ((time - _since) > ([AIC_WAVE_WAIT_PER_KM * _way / 1000, AIC_RIDES_LATER] sel
 
 // vehicles that will be free again, and the squads that wait for them already
 private _men = {alive _x} count (units _group);
-private _useAir = ([_cmd, "useAir"] call AIC_fnc_getSetting) isEqualTo true && {[true] call AIC_fnc_flyingWeather};
+private _useAir = ([_cmd, "useAir"] call AIC_fnc_getSetting) isEqualTo true && {[true] call AIC_fnc_flyingWeather}
+    && {[_cmd, getPosATL _leader] call AIC_fnc_airPickup};
 private _vehicles = 0;
 // (squads that help a place under attack get theirs first)
 private _waiting = if (_longFirst) then {count (([_cmd] call AIC_fnc_helpWanted) select 0)} else {0};

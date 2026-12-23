@@ -841,6 +841,18 @@
 #define AIC_HOT_LZ_RADIUS 300
 // transport helicopters keep this far from known hostile spots on the way
 #define AIC_AIR_AVOID_RADIUS 700
+// with "safeFlights" this far from the edge of a place the enemy holds, the one under attack too;
+// places this near the way are looked round as well; a way that is not clear must gain this much
+#define AIC_AIR_PLACE_KEEP 300
+#define AIC_AIR_PLACE_NEAR 2500
+#define AIC_AIR_PLACE_GAIN 100
+// no helicopter to a squad with a known enemy this near (m), nor into a place of ours he stands this near to
+#define AIC_AIR_PICKUP_KEEP 700
+// a helicopter still on its pad after this long (s) is started again; after as long as the second
+// number more the ride is called off if the squad is farther away than the third (m)
+#define AIC_HELI_START 90
+#define AIC_HELI_NO_START 90
+#define AIC_HELI_WALK 400
 #define AIC_DROP_OFFSET_GROUND 250
 #define AIC_DROP_OFFSET_GROUND_THREAT 400
 // squads are set down and assemble this far (m) from the edge of any other place the enemy holds, if they can

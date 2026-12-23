@@ -1203,6 +1203,15 @@ How a transport helicopter puts its squad down depends on where it is going:
   enemy, and the squad goes to COMBAT and clears the LZ. A pickup near the
   enemy, or of a squad under fire, works the same way: in low, it lands at once
   and lifts off the moment everyone is aboard.
+- **The way there and back** (`safeFlights`). The landing zone of an attack is
+  outside the town, often on its far side. The helicopter flies round the town,
+  300 m from its edge or more (less only when the landing zone itself is
+  closer), and round the other places the enemy holds. No helicopter comes for
+  a squad with a known enemy within 700 m, or in a place of ours with the enemy
+  within 700 m of its edge; a truck may still come, or the squad walks. A
+  helicopter that has not left its pad 90 s after its order is started again,
+  and after another 90 s the ride is called off if the squad is still far from
+  it.
 - **Fast rope** (`useFastRope`), when there is no open, flat ground to land on
   near where the squad should be (a town, a forest, a held town to reinforce)
   and no known threat within 350 m of the spot. The helicopter flies to a spot
@@ -1525,6 +1534,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `transportMinDistance` | 1200 | Infantry orders farther than this (m) look for a transport |
 | `heliTransportDistance` | 3000 | Beyond this distance (m), helicopters are preferred (if `useAir`) |
 | `heliHotLanding` | true | Fast landings near the enemy (see Helicopter insertions) |
+| `safeFlights` | true | Transport helicopters fly round every place the enemy holds, the town they attack too, and do not pick up a squad with the enemy in sight (off: only places well away from the pickup and the landing zone are flown round, and a squad is picked up unless an enemy is known within 400 m) |
 | `useFastRope` | true | Fast-rope squads in where a helicopter cannot land |
 | `fastRopeUseAce` | true | ACE3's fast rope when ACE is loaded |
 | `transportSearchRadius` | 4000 | Maximum distance (m) between the infantry and a candidate transport |
@@ -2408,7 +2418,7 @@ from the RPT:
   and F19 (`t_f19_air_reveal`),
   Jev client/advisor (`t_jev`), the Jev extension itself (`t_jev_ext`), `t_paradrop`, `t_replan`,
   `t_under_fire` (bullets that pass close by are noticed, and are no hit), `t_hc`, `t_path`,
-  `t_cache`, `t_assault`, tanks in twos (`t_armour_pairs`), `t_posts`, `t_recover`, `t_lz`, `t_support`,
+  `t_cache`, `t_assault`, tanks in twos (`t_armour_pairs`), `t_posts`, `t_recover`, `t_lz`, `t_air_ways`, `t_support`,
   `t_i05_loadout` (per-vehicle loadout/AA cache invalidation and refresh, no anti-air vehicle without anti-air missiles),
   `t_setidle`, `t_fires` (one battery per HE mission, vehicles' covering fire),
   `t_hc_march` (march resumed after a handover), `t_hc_fire` (fire at a
