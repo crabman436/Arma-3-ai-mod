@@ -49,6 +49,7 @@ class CfgFunctions
             class availableGroups {};
             class attachGroupEHs {};
             class groupEngaged {};
+            class groupLost {};
             class vehicleType {};
             class vehicleWeapons {};
             class vehicleArmament {};
