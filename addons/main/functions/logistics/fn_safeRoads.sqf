@@ -7,7 +7,8 @@
  *   to defend and home (AIC_fnc_issueOrder), trucks on an errand or with
  *   supplies (AIC_fnc_errandStart, AIC_fnc_supplyCycle).
  *   Nothing happens when no such place may lie on the road
- *   (AIC_fnc_roadDangers). Else the drive goes on a list (commander key
+ *   (AIC_fnc_roadDangers); the way round keeps clear of all the others he
+ *   holds as well. Else the drive goes on a list (commander key
  *   "roadsAsked"), and one script per commander ("roadsJob") asks
  *   AIC_fnc_safeRoute about one after the other; vehicles that start and end
  *   within AIC_ROAD_SAME m of each other, a column, share the answer. They set
@@ -165,7 +166,9 @@ private _script = {
 
     // tanks, APCs and gun cars with no road to their attack but past the enemy (setting "shutRoads"):
     // "NEAR" it assembles where the road is still safe, "FREE" it gives the order back, "" it drives on
+    // (_dangers: all places the enemy holds, _inWay: those that may lie on the direct road)
     private _dangers = [];
+    private _inWay = [];
     private _fnc_shut = {
         params ["_d", "_stop", "_m"];
         private _rec = _d get "rec";
@@ -227,7 +230,7 @@ private _script = {
             _rec set ["roadSide", [_assault getOrDefault ["key", ""], _back]];
             "NEAR"
         };
-        private _in = (_dangers select {(_x select 0) isNotEqualTo _at}) apply {+(_x select 0)};
+        private _in = (_inWay select {(_x select 0) isNotEqualTo _at}) apply {+(_x select 0)};
         (_rec getOrDefault ["roadShut", createHashMap, true]) set [_id, [_in, time]];
         // (an assault nobody is left in for this reason has not failed, AIC_fnc_assaultCycle)
         if (count _assault > 0) then {_assault set ["roadShut", true]};
@@ -284,7 +287,7 @@ private _script = {
             };
         } forEach _with;
         _cmd set ["roadsAsked", (_cmd getOrDefault ["roadsAsked", []]) select {!(_x get "answered")}];
-        private _places = ((_cmd getOrDefault ["objectives", []]) select {private _p = _x getOrDefault ["pos", []]; (_dangers findIf {(_x select 0) isEqualTo _p}) >= 0}) apply {_x getOrDefault ["name", _x get "id"]};
+        private _places = ((_cmd getOrDefault ["objectives", []]) select {private _p = _x getOrDefault ["pos", []]; (_inWay findIf {(_x select 0) isEqualTo _p}) >= 0}) apply {_x getOrDefault ["name", _x get "id"]};
         if (_round isNotEqualTo []) then {["%1: %2 round the enemy (%3) by way of %4, %5 m", [_side, _round, _places, mapGridPosition (_points select 0), round _m]] call AIC_fnc_log};
         if (_off isNotEqualTo []) then {["%1: every road leads past the enemy (%2): the squads of %3 get off before it at %4", [_side, _places, _off, mapGridPosition (_points select 0)]] call AIC_fnc_log};
         if (_near isNotEqualTo []) then {["%1: every road leads past the enemy (%2): %3 assemble where it is still safe, near %4", [_side, _places, _near, mapGridPosition (_points select 0)]] call AIC_fnc_log};
@@ -297,8 +300,9 @@ private _script = {
         isNil {call _fnc_next};
         if (_with isEqualTo []) exitWith {};
         private _first = _with select 0;
-        _dangers = [_cmd, _first get "from", _first get "goal"] call AIC_fnc_roadDangers;
-        _answer = [["WAIT", [], 0], ["DIRECT", [], 0]] select (_dangers isEqualTo []);
+        _inWay = [_cmd, _first get "from", _first get "goal"] call AIC_fnc_roadDangers;
+        _dangers = [_cmd, _first get "from", _first get "goal", true] call AIC_fnc_roadDangers;
+        _answer = [["WAIT", [], 0], ["DIRECT", [], 0]] select (_inWay isEqualTo []);
         private _until = time + AIC_ROAD_WAIT;
         while {(_answer select 0) isEqualTo "WAIT" && {time < _until}} do {
             _answer = [_cmd, _first get "from", _first get "goal", _dangers] call AIC_fnc_safeRoute;

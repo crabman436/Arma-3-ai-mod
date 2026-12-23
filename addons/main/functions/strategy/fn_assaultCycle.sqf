@@ -330,23 +330,29 @@ private _fnc_assignRoles = {
         };
     } forEach _list;
     // half of the armour goes in behind the squads (AIC_fnc_closeSupport), the
-    // strongest first; a single vehicle group stays on overwatch
+    // strongest first, of equal ones a pair (a single one if no pair fits);
+    // a single vehicle group stays on overwatch
     if (_withInf && {(_assault getOrDefault ["urban", false]) isEqualTo true}) then {
         private _armour = (_list select {
             (_x getOrDefault ["type", ""]) in ["MECH", "ARMOR"] && {([_roles, _x] call _fnc_role) isEqualTo "SBF"}
-        }) apply {[_x getOrDefault ["power", 0], hashValue (_x get "group")]};
-        _armour sort false;
+        }) apply {[round (_x getOrDefault ["power", 0]), 0, hashValue (_x get "group")]};
         // (a pair is not split up, AIC_fnc_armourPair: the only one goes in together)
         private _twos = [];
         {
             private _two = (_x get "groups") apply {hashValue _x};
-            if (count _two == 2 && {(_two findIf {private _hv = _x; (_armour findIf {(_x select 1) isEqualTo _hv}) < 0}) < 0}) then {_twos pushBack _two};
+            if (count _two == 2 && {(_two findIf {private _hv = _x; (_armour findIf {(_x select 2) isEqualTo _hv}) < 0}) < 0}) then {_twos pushBack _two};
         } forEach (_assault getOrDefault ["armour", []]);
         private _half = floor ((count _armour) / 2);
+        {
+            private _hv = _x select 2;
+            private _paired = (_twos findIf {_hv in _x}) >= 0;
+            _x set [1, parseNumber (_paired isEqualTo (_half >= 2))];
+        } forEach _armour;
+        _armour sort false;
         private _in = 0;
         private _seen = [];
         {
-            private _hv = _x select 1;
+            private _hv = _x select 2;
             if (_hv in _seen) then {continue};
             private _i = _twos findIf {_hv in _x};
             private _unit = if (_i < 0) then {[_hv]} else {_twos select _i};

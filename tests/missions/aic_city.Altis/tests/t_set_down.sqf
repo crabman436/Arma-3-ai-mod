@@ -34,7 +34,11 @@ sleep 2;
 private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };
 {
     _x params ["_v", "_g", "_sq"];
-    private _ok = [_c, _g, _sq, _place, "ATTACK", _place, _objId] call AIC_fnc_orderTransport;
+    // (to the assembly area, as AIC_fnc_issueOrder sends a ride for an attack: set down nearer to the place,
+    // the squad would rightly go out to its assembly area first)
+    private _dest = ([_c, _sq, _place, _objId] call AIC_fnc_assaultFor) getOrDefault ["stage", []];
+    if (_dest isEqualTo []) then { _dest = _place };
+    private _ok = [_c, _g, _sq, _dest, "ATTACK", _place, _objId] call AIC_fnc_orderTransport;
     [_id, _ok, format ["ride %1 (%2) ordered, %3 m to its drop", _forEachIndex + 1, typeOf _v, round (_v distance2D ((_g call _fnc_rec) getOrDefault ["dropPos", _v]))]] call AIC_T_check;
 } forEach _rides;
 

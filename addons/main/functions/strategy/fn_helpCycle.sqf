@@ -28,6 +28,9 @@
  *       As long as the place is fought over the group has the record key
  *       "helpFor" (the place): the planner counts it as help on its way there
  *       and gives it nothing else to do (AIC_fnc_availableGroups).
+ *     - A vehicle group with no road there but past another place the enemy
+ *       holds (AIC_fnc_safeRoads, setting "shutRoads") does not gather in either
+ *       case: it would give that order back. It keeps the one it has.
  *   The assault they gather for has the key "help": it is no attack of the
  *   operation and takes nothing from it (AIC_fnc_allocateForces,
  *   AIC_fnc_operationCycle). When the place falls and all of them are less
@@ -246,6 +249,13 @@ private _fnc_kept = {
     params ["_rec"];
     (_rec getOrDefault ["role", ""]) isEqualTo "QRF" || {(_rec getOrDefault ["opReserve", false]) isEqualTo true}
 };
+// has no road there but past another place the enemy holds: ordered to gather it would
+// give the order back, and get the next one from the planner (AIC_fnc_safeRoads). On a
+// ride (a gun car under a helicopter) that does not matter
+private _fnc_shutOut = {
+    params ["_rec", "_id"];
+    (_rec getOrDefault ["task", ""]) isNotEqualTo "TRANSPORTED" && {_id in ([_cmd, _rec] call AIC_fnc_roadShut)}
+};
 private _fnc_riding = {{(_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"} count _this};
 
 // a place we hold and keep
@@ -356,15 +366,20 @@ private _fnc_gather = {
         private _late = (_help select {
             _x params ["_d", "_rec"];
             _d > _radius * 0.5 + AIC_ASSAULT_STAGE && {!([_rec] call _fnc_kept)} && {([_rec, _pos] call _fnc_arrival) > _left}
+                && {!([_rec, _id] call _fnc_shutOut)}
         }) apply {_x select 1};
         // enough for an assault, with the men in there and those who go in now?
         private _need = [_obj] call _fnc_need;
-        private _soon = (_help apply {_x select 1}) select {(units (_x get "group")) findIf {alive _x && {(_x distance2D _pos) < _radius}} < 0};
-        _soon = _soon select {
-            private _grp = _x get "group";
-            (_late findIf {(_x get "group") isEqualTo _grp}) < 0 && {!([_x] call _fnc_kept)}
-        };
-        private _enough = _marked || {_in + ([_obj, _soon + _late] call _fnc_powerOf) >= AIC_ASSAULT_ENOUGH * _need};
+        // (each squad with its men who are still outside: the first one over the edge does not stop the others)
+        private _coming = 0;
+        {
+            private _rec = _x select 1;
+            if ([_rec] call _fnc_kept) then {continue};
+            private _units = (units (_rec get "group")) select {alive _x};
+            private _n = {(_x distance2D _pos) >= _radius} count _units;
+            _coming = _coming + ([_obj, _rec] call _fnc_power) * _n / ((count _units) max 1);
+        } forEach _help;
+        private _enough = _marked || {_in + _coming >= AIC_ASSAULT_ENOUGH * _need};
         if (_late isNotEqualTo [] && {_enough}) then {
             private _stage = [_obj, _late select 0] call _fnc_gather;
             if (_stage isEqualTo []) exitWith {};
@@ -380,7 +395,7 @@ private _fnc_gather = {
         if (_late isNotEqualTo [] && {!_enough} && {!("helpAlone" in _obj)}) then {
             _obj set ["helpAlone", true];
             ["%1: '%2' will not hold until its help is there (%3 men in it, %4 s), and all of it is too weak to retake it (power %5 of %6 needed): nobody waits outside", [
-                _side, _id, _men, round _left, round (_in + ([_obj, _soon + _late] call _fnc_powerOf)), round (AIC_ASSAULT_ENOUGH * _need)
+                _side, _id, _men, round _left, round (_in + _coming), round (AIC_ASSAULT_ENOUGH * _need)
             ]] call AIC_fnc_log;
         };
         private _gathers = _id in (_cmd getOrDefault ["assaults", createHashMap]);
@@ -402,7 +417,7 @@ private _fnc_gather = {
     if (_owner isEqualTo _side || {_owner isEqualTo sideUnknown} || {(_side getFriend _owner) >= AIC_HOSTILE_FRIEND}) then {continue};
     _help = (_help select {(_x select 0) > _radius}) apply {_x select 1};
     [_help select {[_x] call _fnc_kept}] call _fnc_keptBack;
-    _help = _help select {!([_x] call _fnc_kept)};
+    _help = _help select {!([_x] call _fnc_kept) && {!([_x, _id] call _fnc_shutOut)}};
 
     private _power = [_obj, _help + _gathering] call _fnc_powerOf;
     private _need = [_obj] call _fnc_need;

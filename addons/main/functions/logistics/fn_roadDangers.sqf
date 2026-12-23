@@ -8,11 +8,16 @@
  *   way starts or ends nearer to it than that (the assembly area in front of
  *   a town: not through the town itself). A place the way starts or ends in
  *   is none.
+ *   A road round these places leads farther out (AIC_fnc_safeRoute, up to
+ *   AIC_ROUTE_LONGER times the direct one): whoever asks for one hands over
+ *   all places of the enemy, so that it does not lead through the next one.
  *
  * Parameters:
  *   0: HASHMAP - commander
  *   1: ARRAY   - from
  *   2: ARRAY   - to
+ *   3: BOOL    - (optional) all of them, also those far from the straight
+ *                line, default false
  *
  * Returns:
  *   ARRAY - [position, distance to keep (m)] each
@@ -23,7 +28,7 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_cmd", createHashMap, [createHashMap]], ["_from", [], [[]]], ["_to", [], [[]]]];
+params [["_cmd", createHashMap, [createHashMap]], ["_from", [], [[]]], ["_to", [], [[]]], ["_all", false, [false]]];
 
 if (count _from < 2 || {count _to < 2}) exitWith {[]};
 private _longest = AIC_ROAD_BENT * (_from distance2D _to);
@@ -34,6 +39,6 @@ private _out = [];
     private _b = _pos distance2D _to;
     if ((_a min _b) < _keep - AIC_ROAD_OFF) then {continue};
     _keep = _keep min (0.8 * (_a min _b));
-    if (_a + _b < _longest + 2 * _keep) then {_out pushBack [_pos, _keep]};
+    if (_all || {_a + _b < _longest + 2 * _keep}) then {_out pushBack [_pos, _keep]};
 } forEach ([_cmd, AIC_ROAD_OFF] call AIC_fnc_enemyPlaces);
 _out

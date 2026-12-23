@@ -1,7 +1,8 @@
 // roads round the places the enemy holds (setting "safeRoads", AIC_fnc_safeRoads): a truck with a
 // squad, an armed car and a truck for the wounded go from the airfield to a place 2 to 4 km away. The
 // enemy holds a place in the middle of the shortest road. They share one question, take the road round
-// it and all get there. Then a place with the enemy all round it: the squad gets off before him
+// it and all get there. Then a place with the enemy all round it: the squad gets off before him. Before
+// that: one more enemy place on the way round itself, far from the straight line, and the next way keeps clear of it
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "SAFE_ROAD";
 // (the independents are the enemy here: the mission's sides are friends otherwise, and a place of
@@ -38,7 +39,7 @@ private _fnc_path = {
 };
 private _fnc_ask = {
     params ["_a", "_b"];
-    private _dangers = [_c, _a, _b] call AIC_fnc_roadDangers;
+    private _dangers = [_c, _a, _b, true] call AIC_fnc_roadDangers;
     private _answer = ["WAIT", [], 0];
     private _until = time + 200;
     while { (_answer select 0) isEqualTo "WAIT" && { time < _until } } do {
@@ -92,6 +93,44 @@ private _fnc_counts = {
 };
 private _counts = [[sideUnknown, true], [sideUnknown, false], [west, true], [independent, false]] apply { _x call _fnc_counts };
 [_id, _counts isEqualTo [1, 0, 0, 1], format ["on that road the place counts as a danger when it is attacked and nobody knows its owner, or an enemy holds it (attacked %1, not attacked %2, ours %3, the enemy's %4)", _counts select 0, _counts select 1, _counts select 2, _counts select 3]] call AIC_T_check;
+
+// --- an enemy place on the way round itself: the next answer keeps clear of it, or there is none. (The map of
+// t_shut_road: to the far side of Neochori, with the enemy there and beside it. The way round leads so far out
+// that a place on it is not among those near the straight line: tanks sent round one village drove through the next)
+_mid set ["owner", west];
+private _nPos = [12502, 14337, 0];
+private _nGoal = [_nPos getPos [850, 222], 200] call AIC_fnc_roadPos;
+private _sides = [["DetourTarget", _nPos, 400, independent] call _fnc_place];
+{
+    private _out = _x;
+    { _sides pushBack ([format ["DetourSide%1_%2", _out, _x], _nPos getPos [_out + 200, (_hq getDir _nPos) + _x], 250, independent] call _fnc_place) } forEach [90, -90];
+} forEach (AIC_ROUTE_OUT select [0, 2]); // (the way farthest out is open)
+private _added = [];
+private _beyond = 0;
+private _through = [];
+private _states = [];
+for "_try" from 1 to 6 do {
+    ([_start, _nGoal] call _fnc_ask) params ["_state", "_via", "_long"];
+    _states pushBack [_state, _via apply { mapGridPosition _x }, round _long];
+    if (_state isNotEqualTo "VIA") exitWith {};
+    private _on = [_via select 0, _nGoal] call _fnc_path;
+    private _way = ([_start, _via select 0] call _fnc_path) + _on;
+    {
+        private _p = _x get "pos";
+        private _m = selectMin (_way apply { _x distance2D _p });
+        // (100 + AIC_ROAD_OFF, less near the start and the goal; 50 m for a road that is measured again)
+        if (_m < (400 min (0.8 * ((_p distance2D _start) min (_p distance2D _nGoal)))) - 50) then { _through pushBack [_try, mapGridPosition _p, round _m] };
+    } forEach _added;
+    // the point itself, then the middle of the road behind it
+    private _new = +(if (_try % 2 == 1 || { count _on < 3 }) then { _via select 0 } else { _on select (floor (count _on / 2)) });
+    _new set [2, 0];
+    _added pushBack ([format ["DetourOn%1", _try], _new, 100, independent] call _fnc_place);
+    if (([_c, _start, _nGoal] call AIC_fnc_roadDangers) findIf { (_x select 0) isEqualTo _new } < 0) then { _beyond = _beyond + 1 };
+};
+[_id, _through isEqualTo [] && { (_states select 0 select 0) isEqualTo "VIA" } && { !((_states select -1 select 0) isEqualTo "WAIT") }, format ["an enemy place on the way round: the next way keeps clear of it, or there is none (%1, through one %2)", _states, _through]] call AIC_T_check;
+[_id, _beyond > 0, format ["(%1 of these %2 places are not near the straight line)", _beyond, count _added]] call AIC_T_check;
+{ _x set ["owner", west] } forEach (_sides + _added);
+_mid set ["owner", independent];
 
 // --- they set out
 private _fnc_on = { params ["_cls", "_m", "_dir"]; [_cls, [_hq getPos [_m, _dir], 150] call AIC_fnc_roadPos] call AIC_T_veh };

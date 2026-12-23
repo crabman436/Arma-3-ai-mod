@@ -73,6 +73,8 @@ private _fRec = _flier call _fnc_rec;
         ["final", createHashMapFromArray [["task", "DEFEND"], ["pos", _village get "pos"], ["objective", _village get "id"]]]
     ];
 } forEach [_rRec, _fRec];
+// (whoever is on his way there counts among its defenders: still 4 to 1)
+{ _power = _power + (_x getOrDefault ["power", 0]) } forEach [_rRec, _fRec];
 private _bird = createVehicle ["B_Heli_Transport_01_F", [-600, 900] call AIC_T_at, [], 0, "FLY"];
 private _birdG = createVehicleCrew _bird;
 { _x moveInCargo _bird } forEach units _flier;

@@ -63,7 +63,11 @@ call _fnc_look;
 private _at = (_gd get hashValue _mortarG) getOrDefault ["taskPos", [0, 0, 0]];
 [_id, (_aaSite get "strikes") == 1 && { (_menSite get "strikes") == 0 } && { (_at distance2D _aaPos) < 50 }, format ["the mortar fires on the vehicle first (%1 m off)", round (_at distance2D _aaPos)]] call AIC_T_check;
 [_id, count ([_c] call AIC_fnc_airDefences) == 2, "aircraft still keep away from both"] call AIC_T_check;
+// (one mission a minute on air defences, also when the mortar has done with the first)
 _mortar setVariable ["AIC_gunBusy", -1];
+call _fnc_look;
+[_id, (_aaSite get "strikes") == 1 && { (_menSite get "strikes") == 0 }, format ["no second mission within the minute (%1, %2)", _aaSite get "strikes", _menSite get "strikes"]] call AIC_T_check;
+_c set ["lastAirDefenceFire", time - 60];
 call _fnc_look;
 private _zones = [_c] call AIC_fnc_airDefences;
 [_id, (_menSite get "strikes") == 1 && { count _zones == 1 } && { ((_zones select 0) select 0) distance2D _aaPos < 1 },

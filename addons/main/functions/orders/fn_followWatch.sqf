@@ -98,8 +98,10 @@ private _fnc_step = {
     private _other = if (count _pair == 0) then {grpNull} else {((_pair get "groups") - [_group]) param [0, grpNull]};
     private _otherVeh = if (isNull _other) then {objNull} else {([_other] call _fnc_vehicles) param [0, objNull]};
     // may this one move now? While it asks it has a turn of AIC_PAIR_BOUND m or
-    // AIC_PAIR_TURN s if the other one waits for his; without a wish to move
-    // (false) it gives its turn away
+    // AIC_PAIR_TURN s if the other one waits for his (to a place of its own: of so
+    // many m that it is not the one behind any more, else the way between them would
+    // grow with every turn, and no farther than AIC_PAIR_AHEAD m ahead of the other);
+    // without a wish to move (false) it gives its turn away
     private _fnc_turn = {
         params ["_wants"];
         private _mine = (_pair getOrDefault ["mover", grpNull]) isEqualTo _group;
@@ -120,8 +122,21 @@ private _fnc_step = {
             params ["_to", "_v"];
             {_pair set _x} forEach [["mover", _to], ["since", time], ["from", getPosATL _v], ["waits", grpNull]];
         };
+        // (it goes on as fast as now until the next look)
+        private _fnc_far = {
+            private _look = (abs (speed _lead)) / 3.6 * AIC_FOLLOW_PERIOD;
+            private _far = (_lead distance2D (_pair get "from")) + _look > AIC_PAIR_BOUND;
+            private _his = (_other getVariable ["AIC_follow", []]) param [4, []];
+            if (_place isEqualTo [] || {_his isEqualTo []}) exitWith {_far};
+            // who is ahead: by the way to the middle between their places, not by the way each has to his
+            // own. The two lie side by side as the objective sees them: for vehicles that come from the
+            // side one lies farther along the way, and "level" would be that much ahead
+            private _mid = [((_place select 0) + (_his select 0)) / 2, ((_place select 1) + (_his select 1)) / 2];
+            private _ahead = (_otherVeh distance2D _mid) - (_lead distance2D _mid);
+            (_far && {_ahead >= 0}) || {_ahead + _look > AIC_PAIR_AHEAD}
+        };
         if (_mine && {(_pair getOrDefault ["waits", grpNull]) isEqualTo _other}
-            && {(time - (_pair get "since")) > AIC_PAIR_TURN || {(_lead distance2D (_pair get "from")) > AIC_PAIR_BOUND}}) then {
+            && {(time - (_pair get "since")) > AIC_PAIR_TURN || {call _fnc_far}}) then {
             [_other, _otherVeh] call _fnc_give;
             _mine = false;
         };
