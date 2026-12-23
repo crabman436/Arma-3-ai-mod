@@ -1,5 +1,7 @@
 // two headless clients (runner HC=2): how the squads are shared out, nobody goes to and fro, what a client gets
-// that comes late, and what becomes of squads, orders and posted men when one client drops out (it is really kicked)
+// that comes late, and what becomes of squads, orders and posted men when one client drops out (it is really kicked).
+// (both are connected from the start; that one is late is only what AIC_fnc_hcBalance is told. What a client that
+// really joins late has got of the variables is not shown)
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "HCTWO";
@@ -66,20 +68,27 @@ call _fnc_round;
 [40] call _fnc_settled;
 [_id, ({ groupOwner _x == _b } count _new) == 4, format ["1. new squads go to the second one (%1 of 4)", { groupOwner _x == _b } count _new]] call AIC_T_check;
 
-// --- 2. nobody goes to and fro
-private _where = _all apply { groupOwner _x };
+// --- 2. a squad called home goes out again once, and nobody goes to and fro
+private _home = _march select 0;
+private _where = (_all - [_home]) apply { groupOwner _x };
+[_gd get (hashValue _home), 10] call AIC_fnc_callHome;
+private _t = time;
+waitUntil { sleep 0.25; local _home || { time - _t > 25 } };
+[_id, local _home, "2. a squad is called home"] call AIC_T_check;
 private _again = 0;
-for "_i" from 1 to 6 do { _again = _again + (call _fnc_round); sleep 5; };
-[_id, _again == 0 && { (_all apply { groupOwner _x }) isEqualTo _where }, format ["2. six rounds later everybody is where he was (%1 moved)", _again]] call AIC_T_check;
+for "_i" from 1 to 10 do { _again = _again + (call _fnc_round); sleep 5; };
+[_id, _again == 1 && { !local _home } && { ((_all - [_home]) apply { groupOwner _x }) isEqualTo _where }, format ["2. it goes out again, once, and the others stay where they are (%1 handed over in ten rounds)", _again]] call AIC_T_check;
 
 // --- 3. the first client, with most of the squads, drops out
-private _t = time;
+_t = time;
 waitUntil { sleep 2; [_c] call AIC_fnc_monitorOrders; (_hold findIf { ((_gd get (hashValue _x)) getOrDefault ["garrisonToken", -1]) < 0 }) < 0 || { time - _t > 60 } };
 sleep 20;
-private _posted = (flatten (_hold apply { units _x })) select { (_x getVariable ["AIC_garrisonHalt", []]) isNotEqualTo [] };
+// (one that found no way to his post has it noted too, some way off)
+private _posted = (flatten (_hold apply { units _x })) select { private _h = _x getVariable ["AIC_garrisonHalt", []]; _h isNotEqualTo [] && { _x distance2D _h < 3 } };
 private _spots = _posted apply { _x getVariable "AIC_garrisonHalt" };
 private _orders = _all apply { private _r = _gd get (hashValue _x); [_r get "task", _r get "objective", _x getVariable ["AIC_orderToken", 0]] };
 private _his = _all select { groupOwner _x == _a };
+[_id, count _his >= 10, format ["3. setup: it has %1 squads", count _his]] call AIC_T_check;
 private _hc = (allPlayers select { owner _x == _a }) param [0, objNull];
 private _name = name _hc;
 private _uid = getPlayerUID _hc;
@@ -93,8 +102,11 @@ _t = time;
         if !(_a in ([] call AIC_fnc_hcOwners)) then { _off = time - _t; };
         diag_log text format ["AIC_TEST|%1|INFO|3. #kick %2: %3, gone %4", _id, _x, _said, _off >= 0];
     };
-} forEach [_a, _name, _uid];
-if (_off < 0) exitWith { [_id, "3. the client could not be kicked, what follows is not shown"] call AIC_T_skip; };
+} forEach [_uid, _name];
+if (_off < 0 || { !(_b in ([] call AIC_fnc_hcOwners)) }) exitWith {
+    [_id, format ["3. not the one client kicked and the other still there (clients now %1), what follows is not shown", [] call AIC_fnc_hcOwners]] call AIC_T_skip;
+    AIC_T_HC = count ([] call AIC_fnc_hcOwners);
+};
 private _tGone = time;
 waitUntil { sleep 0.25; (_his findIf { !local _x }) < 0 || { time - _tGone > 60 } };
 [_id, (_his findIf { !local _x }) < 0, format ["3. its %1 squads are on the server %2 s after it left", count _his, round (time - _tGone)]] call AIC_T_check;
@@ -102,7 +114,7 @@ waitUntil { sleep 0.25; (_his findIf { !local _x }) < 0 || { time - _tGone > 60 
 private _moved = 0;
 for "_i" from 1 to 4 do { _moved = _moved + (call _fnc_round); sleep 10; };
 [40] call _fnc_settled;
-[_id, ({ groupOwner _x == _b } count _his) == count _his, format ["3. the other client has them (%1 of %2, %3 handed over)", { groupOwner _x == _b } count _his, count _his, _moved]] call AIC_T_check;
+[_id, _moved == count _his && { ({ groupOwner _x == _b } count _his) == count _his }, format ["3. the other client has them (%1 of %2, %3 handed over)", { groupOwner _x == _b } count _his, count _his, _moved]] call AIC_T_check;
 private _now = _all apply { private _r = _gd getOrDefault [hashValue _x, createHashMap]; [_r getOrDefault ["task", ""], _r getOrDefault ["objective", ""], _x getVariable ["AIC_orderToken", 0]] };
 private _other = 0;
 private _twice = 0;
@@ -113,16 +125,29 @@ private _twice = 0;
 } forEach _now;
 [_id, _other == 0, format ["3. every squad still has its task and place (%1 have not)", _other]] call AIC_T_check;
 diag_log text format ["AIC_TEST|%1|INFO|3. squads whose order was given again meanwhile: %2 of %3", _id, _twice, count _all];
-private _at = _march apply { getPosATL leader _x };
+private _left = _march apply { (leader _x) distance2D _far };
 sleep 25;
 private _stand = 0;
-{ if ((leader _x) distance2D (_at select _forEachIndex) < 15) then { _stand = _stand + 1; }; } forEach _march;
-[_id, _stand == 0, format ["3. the squads on the march go on (%1 of 8 stand still)", _stand]] call AIC_T_check;
-[_id, (_march findIf { !(_x getVariable ["AIC_marching", false]) }) < 0, "3. and are on the march there"] call AIC_T_check;
+{ if ((_left select _forEachIndex) - ((leader _x) distance2D _far) < 15) then { _stand = _stand + 1; }; } forEach _march;
+[_id, _stand == 0, format ["3. the squads on the march go on (%1 of 8 have come no nearer in 25 s)", _stand]] call AIC_T_check;
+// (asked on the client: "AIC_marching" is only what the server has noted)
+AIC_T_hcAuto = nil;
+[[_march], {
+    params ["_gs"];
+    AIC_T_hcAuto = flatten (_gs apply { (units _x) apply { local _x && { !(_x checkAIFeature "AUTOCOMBAT") } } });
+    publicVariableServer "AIC_T_hcAuto";
+}] remoteExec ["call", _b];
+_t = time;
+waitUntil { sleep 0.5; !isNil "AIC_T_hcAuto" || { time - _t > 20 } };
+private _auto = if (isNil "AIC_T_hcAuto") then { [] } else { AIC_T_hcAuto };
+AIC_T_hcAuto = nil;
+[_id, count _auto == 64 && { !(false in _auto) }, format ["3. and are on the march there (%1 of %2 men without automatic combat mode)", { _x } count _auto, count _auto]] call AIC_T_check;
 private _away = 0;
 { if (_x distance2D (_spots select _forEachIndex) > 5) then { _away = _away + 1; }; } forEach _posted;
-if (_posted isEqualTo []) then { [_id, "3. nobody stood at a post before, not shown"] call AIC_T_skip; } else {
+if (count _posted < 12) then { [_id, format ["3. only %1 men stood at a post before, not shown", count _posted]] call AIC_T_skip; } else {
     [_id, _away == 0, format ["3. the men at their posts are still there (%1 of %2 are not)", _away, count _posted]] call AIC_T_check;
 };
 // (does a client that was thrown out come back by itself?)
 diag_log text format ["AIC_TEST|%1|INFO|clients at the end: %2 (first %3, second %4)", _id, [] call AIC_fnc_hcOwners, _a, _b];
+// (the tests after this one wait for as many clients as there are)
+AIC_T_HC = count ([] call AIC_fnc_hcOwners);
