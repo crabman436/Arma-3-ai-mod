@@ -11,6 +11,8 @@
  *     2. A squad below AIC_AMMO_LOW with neither gets an ammunition truck
  *        sent (AIC_fnc_errandStart, kind "AMMO"), one new one per cycle; it
  *        fills up every squad of ours within AIC_AMMO_REACH m.
+ *   A stored squad (AIC_fnc_cacheGroup) keeps what it had left and is brought
+ *   back when it is filled up.
  *   A squad with little left counts for less (record "power",
  *   AIC_fnc_updateGroups), and below AIC_AMMO_OUT it is sent into no attack
  *   (AIC_fnc_availableGroups).
@@ -46,6 +48,7 @@ private _filled = 0;
 private _fnc_fill = {
     params ["_rec", "_from"];
     private _g = _rec get "group";
+    [_cmd, _g] call AIC_fnc_uncacheGroup;
     [_g, true] call AIC_fnc_squadAmmo;
     ["%1: group %2 fills up its ammunition (%3 %4 left) %5", [_side, groupId _g, round (100 * (_rec getOrDefault ["ammo", 1])), "%", _from]] call AIC_fnc_log;
     _rec set ["ammo", 1];
@@ -58,11 +61,10 @@ private _fnc_fill = {
 // ---------------------------------------------------------------------------
 private _low = [];
 {
-    if (!((_x getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH"]) || {(_x getOrDefault ["cache", []]) isNotEqualTo []}
-        || {(_x getOrDefault ["transportOnly", false]) isEqualTo true}) then {continue};
+    if (!((_x getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH"]) || {(_x getOrDefault ["transportOnly", false]) isEqualTo true}) then {continue};
     private _engaged = _x getOrDefault ["lastEngaged", -1e6];
-    // (looked at once to note what the men carry, then only after contacts)
-    if (!("ammoAt" in _x) || {_engaged > (_x get "ammoAt") - 60}) then {
+    // (looked at once to note what the men carry, then only after contacts; not while they are stored)
+    if ((_x getOrDefault ["cache", []]) isEqualTo [] && {!("ammoAt" in _x) || {_engaged > (_x get "ammoAt") - 60}}) then {
         _x set ["ammo", [_x get "group"] call AIC_fnc_squadAmmo];
         _x set ["ammoAt", _now];
     };

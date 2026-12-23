@@ -9,7 +9,8 @@
  *   there is one, vehicles stop short of it (AIC_fnc_mineHold), and the
  *   nearest squad with an engineer sends him with two men to clear it
  *   (task "CLEAR", AIC_fnc_clearMines), unless enemies are near. A small
- *   group, or one on a headless client, goes as a whole. Without an engineer
+ *   group, or one on a headless client, goes as a whole, a stored squad
+ *   (AIC_fnc_cacheGroup) is brought back for it. Without an engineer
  *   in reach any squad does it, which takes AIC_CLEAR_SLOW times as long.
  *   Left alone: mines known when the commander took over (the mission's
  *   own), and those of his own and of friendly sides (AIC_fnc_foreignMines).
@@ -82,6 +83,15 @@ private _open = _spots select {
     isNull (_x get "team") && {(_x get "again") <= _now} && {([_cmd, _x get "pos", AIC_CLEAR_THREAT] call AIC_fnc_nearestThreat) isEqualTo []}
 };
 if (_open isEqualTo []) exitWith {count _spots};
+private _fnc_trained = {_this getUnitTrait "explosiveSpecialist" || {_this getUnitTrait "engineer"}};
+// the man of a group who does it (its leader only when all of it goes)
+private _fnc_man = {
+    params ["_g", "_whole"];
+    private _fit = (units _g) select {
+        alive _x && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x} && {!(_x getVariable ["AIC_helping", false])} && {_whole || {_x isNotEqualTo leader _g}}
+    };
+    _fit param [(_fit findIf {_x call _fnc_trained}) max 0, objNull]
+};
 // (a place nobody can get to does not keep the others waiting)
 private _spot = createHashMap;
 private _pos = [];
@@ -92,7 +102,7 @@ private _who = [];
     private _best = AIC_CLEAR_RANGE;
     {
         if (!(_x isEqualType createHashMap) || {(_x getOrDefault ["type", ""]) isNotEqualTo "INF"} || {!((_x getOrDefault ["task", ""]) in ["DEFEND", "PATROL", "IDLE"])}
-            || {(_x getOrDefault ["outpost", []]) isNotEqualTo []} || {(_x getOrDefault ["teamId", 0]) > 0} || {(_x getOrDefault ["cache", []]) isNotEqualTo []}
+            || {(_x getOrDefault ["outpost", []]) isNotEqualTo []} || {(_x getOrDefault ["teamId", 0]) > 0}
             || {_x getOrDefault ["opReserve", false]} || {count (_x getOrDefault ["recover", createHashMap]) > 0}
             || {(_x getOrDefault ["role", ""]) isEqualTo "QRF"} || {(_x getOrDefault ["brokenUntil", -1]) > _now} || {(_now - (_x getOrDefault ["lastEngaged", -1e6])) < 90}) then {continue};
         private _g = _x getOrDefault ["group", grpNull];
@@ -100,30 +110,33 @@ private _who = [];
         private _d = (leader _g) distance2D _pos;
         if (_d > _best) then {continue};
         private _men = (units _g) select {alive _x};
-        if (count _men < 2 || {(_men findIf {isPlayer _x || {!isNull objectParent _x}}) >= 0}) then {continue};
-        private _fit = _men select {(_x getVariable ["AIC_down", -1]) < 0 && {!captive _x} && {!(_x getVariable ["AIC_helping", false])}};
-        private _whole = _g getVariable ["AIC_noSplit", false] || {count _men < AIC_CLEAR_MEN + AIC_TEAM_MIN_SIZE};
-        if (!_whole) then {_fit = _fit - [leader _g]};
-        if (_fit isEqualTo []) then {continue};
-        private _i = _fit findIf {_x getUnitTrait "explosiveSpecialist" || {_x getUnitTrait "engineer"}};
+        private _n = [_x] call AIC_fnc_squadSize;
+        if (_n < 2 || {(_men findIf {isPlayer _x || {!isNull objectParent _x}}) >= 0}) then {continue};
+        private _whole = _g getVariable ["AIC_noSplit", false] || {_n < AIC_CLEAR_MEN + AIC_TEAM_MIN_SIZE};
+        private _cache = _x getOrDefault ["cache", []];
+        private _man = [_g, _whole] call _fnc_man;
+        if (isNull _man && {_cache isEqualTo []}) then {continue};
         // (a trained man from farther away before any other)
-        if (_i < 0) then {_d = _d + AIC_CLEAR_RANGE / 2};
+        private _trained = !isNull _man && {_man call _fnc_trained} || {(_cache findIf {"engineer" in (_x select 9) || {"explosiveSpecialist" in (_x select 9)}}) >= 0};
+        if (!_trained) then {_d = _d + AIC_CLEAR_RANGE / 2};
         if (_d < _best) then {
             _best = _d;
-            _who = [_x, _fit select (_i max 0), _whole];
+            _who = [_x, _whole];
         };
     } forEach (values (_cmd getOrDefault ["groupData", createHashMap]));
     if (_who isNotEqualTo []) exitWith {};
 } forEach _open;
 if (_who isEqualTo []) exitWith {count _spots};
 
-_who params ["_rec", "_man", "_whole"];
+_who params ["_rec", "_whole"];
 // (a squad on a headless client cannot be split there: next cycle)
 if (!_whole && {!([_rec, 300] call AIC_fnc_callHome)}) exitWith {count _spots};
 private _squad = _rec get "group";
 private _order = [_rec getOrDefault ["task", ""], +(_rec getOrDefault ["taskPos", []]), _rec getOrDefault ["objective", ""]];
 _spot set ["again", _now + AIC_CLEAR_AGAIN];
 [_cmd, _squad, false] call AIC_fnc_setGroupSim;
+private _man = [_squad, _whole] call _fnc_man;
+if (isNull _man) exitWith {count _spots};
 private _g = _squad;
 if (_whole) then {
     [_squad] call AIC_fnc_clearWaypoints;

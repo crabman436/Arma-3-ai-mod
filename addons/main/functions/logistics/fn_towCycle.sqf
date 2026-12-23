@@ -241,6 +241,13 @@ private _owned = createHashMap; // vehicles with a living crewman, wherever he i
             _x setVariable ["AIC_ownVehicle", _v];
         };
     } forEach (units (_x get "group"));
+    // (the men of a stored squad, AIC_fnc_cacheGroup, still have theirs)
+    {
+        {
+            _x params ["_var", "_own"];
+            if (_var isEqualTo "AIC_ownVehicle" && {!isNull _own}) then {_owned set [hashValue _own, true]};
+        } forEach (_x select 8);
+    } forEach (_x getOrDefault ["cache", []]);
 } forEach _records;
 {if (!alive ((_pool get _x) select 0)) then {_pool deleteAt _x}} forEach (keys _pool);
 
@@ -439,15 +446,17 @@ private _back = 0;
             private _g = _x get "group";
             if ((_x getOrDefault ["type", ""]) isNotEqualTo "INF" || {!((_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND", "PATROL"])}) then {continue};
             private _alive = (units _g) select {alive _x && {isNull objectParent _x}};
-            if (count _alive <= _bestN || {(_alive findIf {isPlayer _x}) >= 0}) then {continue};
+            private _n = count _alive + count (_x getOrDefault ["cache", []]);
+            if (_n <= _bestN || {(_alive findIf {isPlayer _x}) >= 0}) then {continue};
             if (((leader _g) distance2D (_base get "pos")) > 1.5 * (_base getOrDefault ["radius", 300]) + 100) then {continue};
-            _bestN = count _alive;
+            _bestN = _n;
             _best = _g;
         } forEach _records;
         _w set ["asked", _now];
         if (isNull _best) then {continue};
         // (a squad on a headless client: next cycle)
         if !([_groupData get (hashValue _best), 180] call AIC_fnc_callHome) then {_w set ["asked", -1e6]; continue};
+        [_cmd, _best] call AIC_fnc_uncacheGroup;
         private _men = ((units _best) select {alive _x && {isNull objectParent _x} && {_x isNotEqualTo (leader _best)}});
         reverse _men;
         _men = _men select [0, count _seats];
@@ -616,7 +625,8 @@ private _free = [];
     _v setVariable ["AIC_towBy", _g];
     if (!isNull _crewG) then {
         [_cmd, _crewG, false] call AIC_fnc_setGroupSim;
-        private _mine = _aboard select {(group _x) isEqualTo _crewG};
+        // (a stored crew, AIC_fnc_cacheGroup, is only back now)
+        private _mine = (units _crewG) select {_x in _aboard || {alive _x && {(_x getVariable ["AIC_ownVehicle", objNull]) isEqualTo _v}}};
         private _cr = _groupData getOrDefault [hashValue _crewG, createHashMap];
         if (({alive _x} count (units _crewG)) > count _mine) then {
             private _ng = createGroup [_side, true];

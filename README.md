@@ -1180,10 +1180,15 @@ keeps its objects. Caching goes further. An infantry squad that is parked,
 idle or garrisoned in place, calm for 5 minutes, and has no player, no
 hostile unit and no known enemy within `cacheDistance` (2500 m) for 2
 minutes, is stored as data: every man but the leader is deleted, with his
-class, loadout, position, direction, damage, skill, rank and stance kept in
-the group record. The leader stays (frozen, damage off), so the group, its
+class, loadout, position, direction, damage, skill, training (medic,
+engineer), rank and stance kept in the group record. The leader stays (frozen,
+damage off), so the group, its
 home and its orders stay valid and the planner keeps counting it at full
-strength.
+strength. Its stored men count as well when it is decided who holds a place, and
+when losses are replaced and ammunition is filled up; nobody else gets their
+rooms. When men of it are needed (for an ambush, as lookouts, to clear mines, for a
+gun or a vehicle without a crew), it is brought back first. A team that was out
+finds its squad again when it has been stored meanwhile.
 
 The men come back where they stood the moment a player, a hostile unit or a
 known enemy is within 0.75 x `cacheDistance`, or anything wakes the group
@@ -1884,6 +1889,7 @@ from the RPT:
   garrisons, the wounded, prisoners and towing with squads on a headless client
   (`t_hc_steps`, needs `HC=1`),
   the command post (`t_command_post`),
+  what a stored squad counts for (`t_stored`),
   and a two-commander `t_soak` for `SOAK` seconds.
 - `tests/missions/aic_scenarios.Stratis`: airfield/village fortifications
   (`t_fortify`), full paradrop sortie (`t_para_flow`), helicopter rides and
@@ -1901,6 +1907,8 @@ from the RPT:
   vehicles after an enemy who leaves (`t_pursuit`),
   blackout and hand flares at night (`t_dark`),
   enemy mines on a road (`t_clear`),
+  a town held by stored squads (`t_stored_town`),
+  men a ride left behind (`t_stragglers`),
   and vehicles at a base: parking (`t_parking`),
   supply points (`t_supply`), towing (`t_tow`, `t_tow_ends`) and getting unstuck (`t_stuck`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from

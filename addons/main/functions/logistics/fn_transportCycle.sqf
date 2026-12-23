@@ -36,8 +36,11 @@
               new group and the ride goes on, otherwise it is aborted. The
               stragglers' group gets its record at once
               (AIC_fnc_newGroupRecord, event handlers, "groups"), with the
-              squad's "home" and "teamId", no ride for AIC_RIDE_ABORT_COOLDOWN
-              s ("rideAbortTime"), and the squad's final order on foot.
+              squad's "home", no ride for AIC_RIDE_ABORT_COOLDOWN
+              s ("rideAbortTime"), and the squad's final order on foot. The
+              two share the squad's "initialSize" and "power" and are teams
+              of one squad ("teamId", "rejoin") until AIC_fnc_teamCycle puts
+              them together again (setting "dynamicSquads").
             - A transport past its LOAD waypoint with troops still outside is
               sent back to it, so it never leaves without them.
             - Cargo under fire with nobody aboard and the vehicle not near, or
@@ -1027,20 +1030,28 @@ private _fnc_boardFallback = {
                         // squad's order instead of idling home-less
                         private _sRec = [_sGrp, _cmd] call AIC_fnc_newGroupRecord;
                         _sRec set ["home", _rec getOrDefault ["home", ""]];
-                        // two teams of one squad, each with its share of the full size (as in
-                        // AIC_fnc_splitGroup): those left behind are not dead
+                        _sRec set ["rideAbortTime", time];
+                        { if (_x in _rec) then { _sRec set [_x, _rec get _x]; }; } forEach ["morale", "leaderLost", "leaderLostTime", "brokenUntil", "brokenPos"];
+                        // two teams of one squad now, each with its share of the numbers
+                        // (as AIC_fnc_splitGroup; AIC_fnc_teamCycle puts them together again):
+                        // those left behind are not dead
+                        private _all = count _units;
+                        private _initial = (_rec getOrDefault ["initialSize", _all]) max _all;
+                        private _power = _rec getOrDefault ["power", 0];
                         private _team = _rec getOrDefault ["teamId", 0];
-                        if (_team <= 0) then {
+                        if (_team < 1 && { ([_cmd, "dynamicSquads"] call AIC_fnc_getSetting) isEqualTo true }) then {
                             _team = (_cmd getOrDefault ["teamCounter", 0]) + 1;
                             _cmd set ["teamCounter", _team];
                         };
-                        { _x set ["teamId", _team]; _x set ["teamTime", time]; } forEach [_rec, _sRec];
-                        private _nLeft = count _left;
-                        private _all = _aboard + _nLeft;
-                        private _full = (_rec getOrDefault ["initialSize", _all]) max _all;
-                        _sRec set ["initialSize", (round (_full * _nLeft / _all)) max _nLeft];
-                        _rec set ["initialSize", (round (_full * _aboard / _all)) max _aboard];
-                        _sRec set ["rideAbortTime", time];
+                        {
+                            _x params ["_r", "_size"];
+                            _r set ["initialSize", (round (_initial * _size / _all)) max _size];
+                            _r set ["power", _power * _size / _all];
+                            _r set ["strength", _rec getOrDefault ["strength", 1]];
+                            _r set ["teamId", _team];
+                            _r set ["teamTime", time];
+                            if (_team > 0) then { _r set ["rejoin", true]; };
+                        } forEach [[_sRec, count _left], [_rec, _all - count _left]];
                         _groupData set [hashValue _sGrp, _sRec];
                         [_cmd, _sGrp] call AIC_fnc_attachGroupEHs;
                         _cmd set ["groups", (_cmd getOrDefault ["groups", []]) + [_sGrp]];

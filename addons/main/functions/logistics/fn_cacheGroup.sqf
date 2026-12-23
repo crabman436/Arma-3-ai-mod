@@ -14,8 +14,13 @@
 
         Record key "cache": one entry per stored man, [class, loadout,
         position ASL, direction, damage, skill, rank, unitPos, [unit
-        variables]] (the garrison variables "AIC_garrisonSpot",
-        "AIC_garrisonStance", "AIC_sentry", "AIC_buildingPos"); "cacheTime".
+        variables], [traits]] (the garrison variables "AIC_garrisonSpot",
+        "AIC_garrisonStance", "AIC_sentry", "AIC_buildingPos",
+        "AIC_building", his magazines "AIC_mags" and his vehicle
+        "AIC_ownVehicle"; the traits he has of AIC_TRAITS); "cacheTime".
+        The leader holds the men's places in the buildings meanwhile
+        (AIC_fnc_claimPos). Whoever counts a squad's men uses
+        AIC_fnc_squadSize.
 
     Parameters:
         0: HASHMAP - commander
@@ -50,12 +55,18 @@ isNil {
     private _men = _allUnits select { alive _x && { _x isNotEqualTo _leader } };
     if (!alive _leader || { _men isEqualTo [] } || { (_allUnits findIf { isPlayer _x || { !isNull objectParent _x } }) >= 0 }) exitWith {};
 
-    private _vars = ["AIC_garrisonSpot", "AIC_garrisonStance", "AIC_sentry", "AIC_buildingPos", "AIC_mags"];
+    private _vars = ["AIC_garrisonSpot", "AIC_garrisonStance", "AIC_sentry", "AIC_buildingPos", "AIC_building", "AIC_mags", "AIC_ownVehicle"];
     private _cache = _men apply {
         private _u = _x;
         [typeOf _u, getUnitLoadout _u, getPosASL _u, getDir _u, damage _u, skill _u, rank _u, unitPos _u,
-            _vars apply { [_x, _u getVariable _x] } select { !isNil { _x select 1 } }]
+            _vars apply { [_x, _u getVariable _x] } select { !isNil { _x select 1 } },
+            AIC_TRAITS select { _u getUnitTrait _x }]
     };
+    private _places = (_men select { (_x getVariable ["AIC_buildingPos", []]) isNotEqualTo [] }) apply {
+        [_x getVariable ["AIC_building", objNull], _leader, _x getVariable "AIC_buildingPos"]
+    };
+    _leader setVariable ["AIC_storedPos", _places apply { _x select 2 }];
+    { if (!isNull (_x select 0)) then { _x call AIC_fnc_claimPos; }; } forEach _places;
     { deleteVehicle _x; } forEach _men;
     _leader allowDamage false;
     _rec set ["cache", _cache];

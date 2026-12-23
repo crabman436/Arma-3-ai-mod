@@ -30,9 +30,10 @@
         Manning. With setting "garrisonManStatics" a new static weapon gets
         a gunner at once from an infantry DEFEND group of the side at that
         objective, the man on foot nearest to it (no leader, sentry or
-        player, at most half the group on guns), in the convention of
-        AIC_fnc_garrisonBuildings ("AIC_gunnerOf", "AIC_gunner",
-        "AIC_garrisonPos"). A parked group (dynamic simulation, nobody near)
+        player, at most half the group on guns; a stored squad,
+        AIC_fnc_cacheGroup, is brought back only when no other has a man),
+        in the convention of AIC_fnc_garrisonBuildings ("AIC_gunnerOf",
+        "AIC_gunner", "AIC_garrisonPos"). A parked group (dynamic simulation, nobody near)
         is seated straight in the gun.
 
         Service points. A vehicle of the side standing (speed < 1) within
@@ -105,6 +106,12 @@ private _fnc_man = {
         if (!([_tp] call _fnc_valid) || { (_tp distance2D _c) > _reach }) then { continue };
         private _gLdr = [_grp] call AIC_fnc_groupLeader;
         if (isNull _gLdr || { (_gLdr distance2D _c) > (_reach * 1.5) }) then { continue };
+        private _cache = _gRec getOrDefault ["cache", []];
+        if (_cache isNotEqualTo []) then {
+            // (somebody near enough who is no sentry)
+            if ((_cache findIf { ((_x select 2) distance2D _static) <= _reach && { !(["AIC_sentry", true] in (_x select 8)) } }) < 0) then { continue };
+            [_cmd, _grp] call AIC_fnc_uncacheGroup;
+        };
         private _all = (units _grp) select { alive _x };
         // (a gunner whose gun is gone is a rifleman again)
         private _guns = { alive (_x getVariable ["AIC_gunnerOf", objNull]) } count _all;
@@ -141,7 +148,7 @@ private _fnc_man = {
             [[_u], "orderGetIn", true] call AIC_fnc_do;
         };
         break;
-    } forEach _records;
+    } forEach ((_records select { (_x getOrDefault ["cache", []]) isEqualTo [] }) + (_records select { (_x getOrDefault ["cache", []]) isNotEqualTo [] }));
 };
 
 // ---------------------------------------------------------------- fortify

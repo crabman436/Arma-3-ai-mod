@@ -85,9 +85,9 @@ private _home = createHashMap;
         if (isNull _l || {(_l distance2D _pos) > _radius + 200} || {_g getVariable ["AIC_hold", false]} || {_g getVariable ["AIC_exclude", false]}
             || {_g getVariable ["AIC_noSplit", false]} || {(_x getOrDefault ["outpost", []]) isNotEqualTo []} || {_x getOrDefault ["opReserve", false]}
             || {(_x getOrDefault ["role", ""]) isEqualTo "QRF"} || {(_x getOrDefault ["brokenUntil", -1]) > _now} || {(_x getOrDefault ["teamId", 0]) > 0}
-            || {count (_x getOrDefault ["recover", createHashMap]) > 0} || {(_x getOrDefault ["cache", []]) isNotEqualTo []}
+            || {count (_x getOrDefault ["recover", createHashMap]) > 0}
             || {((units _g) findIf {isPlayer _x || {!isNull objectParent _x}}) >= 0}) then {continue};
-        private _n = {alive _x} count (units _g);
+        private _n = [_x] call AIC_fnc_squadSize;
         if (_n >= _bestN) then {_bestN = _n; _best = _x};
     } forEach _squads;
     if (count _best == 0) then {continue};

@@ -147,20 +147,9 @@ private _fnc_freePositions = {
     params ["_b"];
     private _key = hashValue _b;
     if (_key in _bpCache) exitWith {+(_bpCache get _key)};
-    private _rawClaims = _b getVariable ["AIC_claims", []];
-    private _bps = if (_rawClaims isEqualTo []) then {
-        (_b buildingPos -1) select {((_x select 0) != 0) || {(_x select 1) != 0}}
-    } else {
-        private _taken = [];
-        {
-            _x params ["_p", "_u"];
-            if (alive _u && {(_u getVariable ["AIC_buildingPos", []]) isEqualTo _p}) then {
-                _taken pushBack _p;
-            };
-        } forEach _rawClaims;
-        (_b buildingPos -1) select {
-            (((_x select 0) != 0) || {(_x select 1) != 0}) && {!(_x in _taken)}
-        }
+    private _taken = ([_b] call AIC_fnc_claimPos) apply {_x select 0};
+    private _bps = (_b buildingPos -1) select {
+        (((_x select 0) != 0) || {(_x select 1) != 0}) && {!(_x in _taken)}
     };
     _bpCache set [_key, _bps];
     +_bps
@@ -170,15 +159,10 @@ private _fnc_claim = {
     [_unit, "doMove", _bp] call AIC_fnc_do;
     _unit setVariable ["AIC_garrisonPos", _bp];
     _unit setVariable ["AIC_buildingPos", _bp];
+    _unit setVariable ["AIC_building", _b];
     _unit setVariable ["AIC_garrisonSpot", nil];
     _unit setVariable ["AIC_garrisonStance", _stance];
-    // claims of units that left or died are pruned only when claiming a slot
-    private _claims = (_b getVariable ["AIC_claims", []]) select {
-        _x params ["_p", "_u"];
-        alive _u && {(_u getVariable ["AIC_buildingPos", []]) isEqualTo _p}
-    };
-    _claims pushBack [_bp, _unit];
-    _b setVariable ["AIC_claims", _claims];
+    [_b, _unit, _bp] call AIC_fnc_claimPos;
     private _key = hashValue _b;
     if (_key in _bpCache) then {
         private _cached = _bpCache get _key;

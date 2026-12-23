@@ -92,6 +92,7 @@ private _fnc_stamp = {
     params ["_r", "_size"];
     _r set ["teamId", _teamId];
     _r set ["teamTime", time];
+    _r deleteAt "rejoin";
     _r set ["lastSplit", time];
     _r set ["initialSize", (round (_oldInitial * _size / _total)) max _size];
     _r set ["power", _oldPower * _size / _total];

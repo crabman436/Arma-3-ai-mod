@@ -4,7 +4,8 @@
     Description:
         Refreshes the "owner" of each of the commander's objectives.
         For every objective the alive units inside its radius are counted per
-        side (nearEntities: infantry on foot plus the alive crew of land
+        side (infantry on foot, with the men of stored squads,
+        AIC_fnc_cacheGroup, where they stood, plus the alive crew of land
         vehicles and ships (aircraft excluded); captives ignored; side = side of
         the unit's group; civilians only count if a civilian commander
         exists). Ownership:
@@ -208,6 +209,10 @@ private _now = time;
 // infantry on foot and alive crew of living non-Air vehicles)
 private _cellSize = 500;
 private _uGrid = createHashMap;
+private _fnc_count = {
+    params ["_p", "_s"];
+    (_uGrid getOrDefault [[floor ((_p select 0) / _cellSize), floor ((_p select 1) / _cellSize)], [], true]) pushBack [[_p select 0, _p select 1, 0], _s];
+};
 {
     if (alive _x && { !captive _x }) then {
         private _s = side group _x;
@@ -218,15 +223,19 @@ private _uGrid = createHashMap;
             } else {
                 if (alive _veh && { !(_veh isKindOf "Air") } && { isNull (isVehicleCargo _veh) }) then { getPosATL _veh } else { [] }
             };
-            if (_uPos isNotEqualTo []) then {
-                private _k = [floor ((_uPos select 0) / _cellSize), floor ((_uPos select 1) / _cellSize)];
-                private _cell = _uGrid getOrDefault [_k, []];
-                if (_cell isEqualTo []) then { _uGrid set [_k, _cell]; };
-                _cell pushBack [[_uPos select 0, _uPos select 1, 0], _s];
-            };
+            if (_uPos isNotEqualTo []) then { [_uPos, _s] call _fnc_count; };
         };
     };
 } forEach allUnits;
+// the men of stored squads, every commander's
+{
+    private _s = _x;
+    if (_s in _countSides) then {
+        {
+            { [_x select 2, _s] call _fnc_count; } forEach (_y getOrDefault ["cache", []]);
+        } forEach (_y getOrDefault ["cachedRecs", createHashMap]);
+    };
+} forEach (AIC_ns getOrDefault ["commanders", createHashMap]);
 
 // what the commander can see: its leaders, and the contacts they reported
 // lately (only fresh ones count for an estimate: filtered once, not per objective)
