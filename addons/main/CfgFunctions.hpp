@@ -263,6 +263,9 @@ class CfgFunctions
             class freeSeats {};
             class findTransport {};
             class waitForRide {};
+            class loadingPlace {};
+            class joinColumn {};
+            class columnWatch {};
             class orderTransport {};
             class joinRide {};
             class airHold {};

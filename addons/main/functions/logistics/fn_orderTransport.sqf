@@ -388,6 +388,13 @@ if (_isPlane) then {
 } else {
     _pickupPos = [_cPos, 80] call AIC_fnc_roadPos;
     if (surfaceIsWater _pickupPos) then { _pickupPos = _cPos; };
+    // an attack that has not begun: at the loading place, with the others
+    private _assault = (_cmd getOrDefault ["assaults", createHashMap]) getOrDefault [_objective, createHashMap];
+    if (_finalTask isEqualTo "ATTACK" && { ([_cmd, "orderOfMarch"] call AIC_fnc_getSetting) isEqualTo true }
+        && { (_assault getOrDefault ["state", ""]) isNotEqualTo "GO" } && { !("hHour" in _assault) }) then {
+        private _spot = [_cmd, _cPos, _dest, _veh] call AIC_fnc_loadingPlace;
+        if (_spot isNotEqualTo []) then { _pickupPos = _spot; };
+    };
 }; };
 
 // ---------------------------------------------------------------- drop point
@@ -765,6 +772,9 @@ if (!_isHeli && { !_isPlane }) then {
         };
     };
 };
+
+// (it leaves with the others of the attack)
+if (_finalTask isEqualTo "ATTACK" && { _objective isNotEqualTo "" }) then { [_cmd, _tGroup, _dropPos, _objective] call AIC_fnc_joinColumn; };
 
 ["%1: %2 (%3) picks up group %4 (%5 units) at %6, drop %7 (%8 m from target, %11), then %9 obj '%10'; it was %12", [
     _side, groupId _tGroup, typeOf _veh, groupId _cGroup, _cargoCount,

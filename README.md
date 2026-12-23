@@ -1148,6 +1148,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `dynamicSquads` | true | Squads split into teams to fit vehicles and to flank attacks, then merge again (off: squads stay whole) |
 | `stagedAssaults` | true | Ground attacks on objectives gather in an assembly area first and come in on a broad front (off: each group attacks as it arrives; `suppressiveFire` and `nightAssaults` then do nothing) |
 | `transportWaves` | true | A squad with more than 3 km to its attack waits for a vehicle to come back when that is faster than walking |
+| `orderOfMarch` | true | The squads of an attack get on at one loading place and its vehicles go there in a column, armour first, with fixed distances; empty trucks drive home together (off: each vehicle sets out by itself as soon as it is loaded) |
 | `frontPostures` | true | Each part of the front decides for itself: attack where it is strong although the army as a whole defends, hold where the enemy is stronger, pull back from a place that cannot be held (never from a base) |
 | `operations` | true | The commander fights one operation at a time: a main attack, supporting attacks near it and a reserve, called off when losses get too high (off: the best targets are picked afresh every cycle) |
 | `blockAssaults` | true | Assaults take a large town block by block instead of sweeping it from the edge to the middle (see "Phased assaults, reserves and quick-reaction forces") |
@@ -1544,6 +1545,18 @@ for one that is out, one squad per vehicle and up to 100 seconds per kilometre;
 all others set off on foot at once. With less than half its force at the
 assembly area and more on the way, the assault waits up to 20 minutes for the
 next wave instead of 8. Squads that arrive after it has begun follow it in.
+
+An attack **sets out in a column** (`orderOfMarch`). The squads that ride walk to
+one loading place, spots beside a road at the edge of their base that faces the
+target (a squad with more than 350 m to walk, or at a place without room for it,
+is picked up where it is). The vehicles that go to the same attack wait for each
+other, two minutes at most once the first squad is aboard; what is not ready by
+then follows with the next column. Once the attack has its hour nobody waits any
+more: what still loads then follows by itself. Up to eight vehicles make a column: tanks in
+front, then other armoured vehicles, trucks last, about 60 m apart at 50 km/h.
+The first slows down when the others fall behind, and a vehicle that is stuck does
+not hold up the rest. Under fire the column breaks up and everybody drives on. The
+empty trucks go back together for the next lift.
 
 **Quick-reaction forces** (`useQRF`, with `manageGarrisons`). Every base the
 general holds with at least two (`qrfMinVehicleGroups`) motorised or mechanised
@@ -1965,8 +1978,7 @@ from the RPT:
   `t_setidle`, `t_fires` (one battery per HE mission, vehicles' covering fire),
   `t_hc_march` (march resumed after a handover), `t_player` (the headless
   client plays a soldier: F01, F10, F11 and F12 with a real player; both need `HC=1`), `t_enemy_power`,
-  `t_air_requests` (one fighter per aircraft), `t_ride_phase`, `t_broken_ride`,
-  `t_air_requests` (one fighter per aircraft, gunships before ground targets), `t_ride_phase`,
+  `t_air_requests` (one fighter per aircraft, gunships before ground targets), `t_ride_phase`, `t_broken_ride`,
   `t_recover_base` (a base that falls with squads on their way to it),
   `t_fall_back` (squads beaten in the same fight fall back together),
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
@@ -1979,7 +1991,8 @@ from the RPT:
   `t_wounded_edges`) and their collecting point (`t_wounded_point`), ammunition (`t_ammo`), surrender
   (`t_surrender`), air defences (`t_airdefence`), guns that move and answer
   (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), supply convoys (`t_convoy`), planes
-  against a parked vehicle (`t_cas_vehicle`), a helicopter that cannot land
+  against a parked vehicle (`t_cas_vehicle`), vehicles that wait for their turn in
+  a column (`t_column_turn`), a helicopter that cannot land
   (`t_f20_lz_home`), a squad joined into another (`t_emptied`), vehicles that
   keep each other waiting (`t_jam`),
   squads that trade blocks of a town to save way (`t_trade`),
@@ -2014,13 +2027,11 @@ from the RPT:
   men a ride left behind (`t_stragglers`),
   scout drones (`t_drone`),
   and vehicles at a base: parking (`t_parking`),
-  supply points (`t_supply`), towing (`t_tow`, `t_tow_ends`) and getting unstuck (`t_stuck`).
-  supply points (`t_supply`), towing (`t_tow`), getting unstuck (`t_stuck`),
-  going in behind the squad they carried (`t_ride_follow`) and
-  supply points (`t_supply`), towing (`t_tow`), taking a vehicle on
+  supply points (`t_supply`), towing (`t_tow`, `t_tow_ends`), taking a vehicle on
   the ropes in a busy battle (`t_hitch`), getting unstuck (`t_stuck`),
   going in behind the squad they carried (`t_ride_follow`), squads that go on
-  from where they are set down (`t_set_down`) and
+  from where they are set down (`t_set_down`), an attack that sets out in a
+  column (`t_column`) and
   vehicles that come to the squads they pick up (`t_pickup`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
   Tanoa's main airport to the farthest airfield, delivered with their orders,

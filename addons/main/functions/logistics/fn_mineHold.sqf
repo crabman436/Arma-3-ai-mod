@@ -28,9 +28,9 @@ params [["_cmd", createHashMap, [createHashMap]]];
 if (!isServer) exitWith {};
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _held = [];
-// (not one that stands for another reason: AIC_fnc_followWatch, AIC_fnc_holdVehicle)
+// (not one that stands for another reason: AIC_fnc_followWatch, AIC_fnc_columnWatch, AIC_fnc_holdVehicle)
 private _fnc_go = {
-    if (alive _this && {!(_this getVariable ["AIC_followHeld", false])} && {!(_this getVariable ["AIC_vehHeld", false])}) then {[_this, "forceSpeed", -1] call AIC_fnc_do};
+    if (alive _this && {!(_this getVariable ["AIC_followHeld", false])} && {!(_this getVariable ["AIC_columnHeld", false])} && {!(_this getVariable ["AIC_vehHeld", false])}) then {[_this, "forceSpeed", -1] call AIC_fnc_do};
 };
 private _fnc_rec = {(_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue (group (driver _this)), createHashMap]};
 

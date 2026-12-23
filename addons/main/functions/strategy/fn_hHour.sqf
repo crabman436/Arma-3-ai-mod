@@ -11,10 +11,17 @@
  *   AIC_HHOUR_WAIT s, for supporting attacks with somebody at their assembly
  *   area AIC_HHOUR_WAIT_MAIN s, both from the time it could have gone in for
  *   the first time (assault "hReady"). So no attack waits for good. Has one
- *   of them gone in already (it came under fire), nobody waits.
+ *   of them gone in already (it came under fire), nobody waits. A supporting
+ *   attack that comes in a column counts as there if the column will be within
+ *   that time (assault "columnsDue", AIC_fnc_columnWatch): all of it arrives at
+ *   once, and nobody before that. The same for AIC_HHOUR_DISMOUNT s after it
+ *   should have got there: its men get out and walk the last bit.
  *   Then all that are ready get their time (assault "hHour"): as soon as the
  *   guns have fired and the helicopters are there (assault "hNeed", s from
- *   now). An hour once given stays. An assault by itself goes at once, or when
+ *   now). An hour once given stays, unless the assault turns out too weak or
+ *   has to wait for the night or a scout: AIC_fnc_assaultCycle takes it back
+ *   then, with the main attack's those of the supporting ones that still
+ *   gather, and all ask again. An assault by itself goes at once, or when
  *   its helicopters are there (AIC_fnc_airHold).
  *   Operation "hHour" keeps the hour of the main attack.
  *
@@ -57,7 +64,10 @@ private _ready = _others select {(_now - (_x getOrDefault ["hSeen", -1e6])) < _f
 private _late = _others select {(_now - (_x getOrDefault ["hSeen", -1e6])) >= _fresh};
 private _waited = _now - (_assault get "hReady");
 private _wait = !_gone && {(_late findIf {
-    if ((_x get "id") isEqualTo _main) then {_waited < AIC_HHOUR_WAIT} else {_waited < AIC_HHOUR_WAIT_MAIN && {(_x getOrDefault ["firstArrive", -1]) >= 0}}
+    if ((_x get "id") isEqualTo _main) then {_waited < AIC_HHOUR_WAIT} else {_waited < AIC_HHOUR_WAIT_MAIN && {
+        (_x getOrDefault ["firstArrive", -1]) >= 0
+        || {((values (_x getOrDefault ["columnsDue", createHashMap])) findIf {_x - _now < AIC_HHOUR_WAIT_MAIN - _waited && {_now - _x < AIC_HHOUR_DISMOUNT}}) >= 0}
+    }}
 }) >= 0};
 if (_wait) exitWith {false};
 
