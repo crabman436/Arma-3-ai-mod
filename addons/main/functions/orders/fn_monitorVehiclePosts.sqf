@@ -162,7 +162,7 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
             && {(_x distance2D ((_x getVariable "AIC_vehPost") select 0)) <= (3 * AIC_VEHPOST_HOLD)}
         };
         {
-            [_x, _group, _threatPos, !_hasThreat] call AIC_fnc_holdVehicle;
+            [_x, _group] call AIC_fnc_holdVehicle;
         } forEach _reHold;
     };
     // the leader took over a held vehicle (his own was lost): its driver drives

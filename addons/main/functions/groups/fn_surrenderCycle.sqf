@@ -117,7 +117,7 @@ private _waiting = [];
             private _t = objectParent _first;
             if ([_t, _p get "since"] call AIC_fnc_truckGivenUp) then {
                 call _fnc_truck;
-                {[_x, "moveOut", 0] call AIC_fnc_do; _x disableAI "MOVE"} forEach _men;
+                {[_x, "moveOut", 0] call AIC_fnc_do; [_x, "disableAI", "MOVE"] call AIC_fnc_do} forEach _men;
                 _p set ["state", "WAIT"]; _p set ["since", _now]; _p set ["pos", getPosATL _t];
             };
         };
