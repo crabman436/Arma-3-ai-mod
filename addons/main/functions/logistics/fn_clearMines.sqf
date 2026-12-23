@@ -55,9 +55,10 @@ waitUntil {
 
 private _cleared = 0;
 if (call _fnc_on && {alive _man} && {(_man distance2D _stand) < 60}) then {
+    // (not one who is on his way to a wounded man: AIC_fnc_treatMan sends him only once)
     {
         [_x, "batch", [["doStop"], ["setUnitPos", "MIDDLE"], ["doWatch", _x getPos [100, (_pos getDir _stand) + 120 * _forEachIndex + 60]]]] call AIC_fnc_do;
-    } forEach ((units _group) - [_man]);
+    } forEach (((units _group) - [_man]) select {!(_x getVariable ["AIC_helping", false])});
     private _skip = [];
     while {call _fnc_on && {alive _man} && {(_man getVariable ["AIC_down", -1]) < 0}} do {
         private _list = _spot get "mines";
