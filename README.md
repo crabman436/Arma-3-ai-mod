@@ -13,6 +13,33 @@ side to let two AI generals fight each other.
 - Runs on the server only, so it works in singleplayer, hosted and dedicated MP.
 - Function tag `AIC`, PBO prefix `z\aic\addons\main`.
 
+## Installing
+
+The source code of this repository (the green **Code** button) is not a mod
+Arma can load. Get the built mod folder `@aic` in one of two ways:
+
+- **Download the latest build** (needs a GitHub account): open the
+  [successful builds of the default branch](https://github.com/crabman436/Arma-3-ai-mod/actions/workflows/sqf-and-hemtt.yml?query=branch%3Aclaude%2Farma3-ai-coordination-qilgd4+is%3Asuccess),
+  pick the newest one, download `aic-hemtt-build` at the bottom of its page and
+  unpack it into a new folder named `@aic`. This build is not signed.
+- **Build it yourself**: see "Building the PBO". The zip made by `hemtt release`
+  has the folder `@aic` in it, signed and with its key.
+
+`@aic` then holds `mod.cpp` and `addons/aic_main.pbo`. Put it into the Arma 3
+folder, next to `arma3_x64.exe`, and load it:
+
+- **Singleplayer or hosting from the game**: add the folder as a local mod in the
+  Arma 3 launcher and tick it, or start the game with `-mod=@aic`.
+- **Dedicated server**: start the server with `-mod=@aic`. Players need the mod
+  too if the mission has the Eden modules in it; if the commander is started from
+  script, only the server needs it. A server that checks signatures
+  (`verifySignatures`) needs the signed build and its key from `@aic/keys` in the
+  server's `keys` folder.
+
+Then place an AI Commander module in the editor, as the section "Using it in
+Eden (modules)" describes. The RPT log shows lines that begin with `[AIC]` once
+a commander runs.
+
 ## Project coordination and review findings
 
 The [live review tracker](docs/REVIEW_TRACKER.md) records dated bugs, improvement
@@ -1387,9 +1414,9 @@ Arma cannot do HTTP from SQF, so a tiny native extension (`extension/aic_jev`,
 Rust) posts the request on a background thread and hands the answer back
 through the engine's `ExtensionCallback` event.
 
-1. Build it with `cargo build --release` in `extension/aic_jev` (or take the
-   binaries from the `build-extension` workflow): `aic_jev_x64.dll` for Windows
-   and `aic_jev_x64.so` for a Linux server.
+1. Take the ready-made binary from `extension/aic_jev/dist`: `aic_jev_x64.dll`
+   for Windows, `aic_jev_x64.so` for a Linux server. (To build it yourself, see
+   `extension/aic_jev/README.md`.)
 2. Put the binary in the mod folder root, next to `mod.cpp` (`@aic/`).
 3. Give the server a TypeSafe API key, one of:
    - the environment variable `TYPESAFE_API_KEY`,
@@ -1485,8 +1512,9 @@ mod.cpp
    - `hemtt build`: development build into `.hemttout/build`.
    - `hemtt release`: binarised, signed build and a zip in `releases/`.
    - `hemtt launch`: build and start Arma 3 with the mod loaded.
-3. The finished mod folder `@aic` (from `.hemttout/release`) contains
-   `addons/aic_main.pbo`, the key, and `mod.cpp`.
+3. The finished mod folder `@aic` is inside `releases/aic-<version>.zip`:
+   `addons/aic_main.pbo` with its signature, the key in `keys`, and `mod.cpp`.
+   (`.hemttout/release` holds the same files without the folder `@aic`.)
 
 ### Regression tests and static checks
 
