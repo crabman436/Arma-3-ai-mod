@@ -279,6 +279,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `garrisonHoldPath` | true | Garrison men who reached their spot hold it without pathfinding until the group is engaged or ordered (see "Garrison pathfinding") |
 | `garrisonVehiclePosts` | true | Every vehicle of a garrison stands at a post of its own at the approaches of the place, mechanised squads dismount beside their APC (see "Bases and garrisons"); off: a vehicle group holds one road spot on the threatened side |
 | `defenceInDepth` | true | Squads in a large town fall back block by block under heavy pressure and the reserve counter-attacks lost blocks (see "Bases and garrisons"); off: a squad holds its block until its strength is down to `retreatThreshold` |
+| `tradeBlocks` | true | Squads sent into a large town trade their blocks before they set out when that saves way (see "Bases and garrisons"); off: first come, first served |
 | `cacheDistance` | 2500 | Needs `manageDynSim`. Parked squads this far (m) from every player and enemy are stored as data, their men come back at 0.75 x this distance; 0 = off (see "Unit caching") |
 | `useHeadlessClients` | true | Hand ground groups to connected headless clients, so their AI runs on other CPU cores (see "Headless clients") |
 | `debugMarkers` | false | Draw the commander's view on the map, for all players of all sides |
@@ -469,8 +470,9 @@ from 350 m away every man goes straight to his own position:
   first on each. The first squads spread evenly over the town, later ones fill
   the gaps, and with a threat known its side fills first. Two objectives that
   overlap, such as a town and the HQ inside it, share the blocks, so their
-  squads do not stack up. A squad takes its positions within 80 m of the middle
-  of its block.
+  squads do not stack up. Before they set out, squads trade blocks when that
+  saves way (`tradeBlocks`), so they do not walk past each other. A squad takes
+  its positions within 80 m of the middle of its block.
 - A **large place with few houses** (an airfield: more than 200 m from its
   middle to the edge) is
   held in layers. The commander reads the place once: how far out the houses
@@ -1895,6 +1897,7 @@ from the RPT:
   against a parked vehicle (`t_cas_vehicle`), a helicopter that cannot land
   (`t_f20_lz_home`), a squad joined into another (`t_emptied`), vehicles that
   keep each other waiting (`t_jam`),
+  squads that trade blocks of a town to save way (`t_trade`),
   groups that leave command (`t_letgo`),
   what guns and aircraft spend their time on (`t_firesupport`),
   garrisons, the wounded, prisoners and towing with squads on a headless client
@@ -2023,6 +2026,7 @@ are spread over many frames. Each cycle runs these steps in order:
 | 7c | Town defence | `townDefence` | Squads in a town fall back block by block and counter-attack lost blocks (if `defenceInDepth`) |
 | 8 | Plan + orders | `garrisonCycle` (homes only), `allocateForces`, `queueOrder`, `drainOrders` | Assigns homes first, plans assignments (ATTACK, DEFEND, PATROL, RETREAT, RECON, ...), queues delayed orders (`orderDelay`, infantry first), and issues due orders through `issueOrder` |
 | 9 | Garrisons & logistics | `garrisonCycle`, `garrisonLife`, `transportCycle`, `secureCycle`, `recoverCycle`, `airliftCycle`, `towCycle`, `resupplyCycle`, `woundedCycle`, `surrenderCycle`, `squadAmmoCycle`, `convoyCycle`, `supplyCycle`, `fortifyCycle`, `ambushCycle`, `mineCycle`, `lookoutCycle`, `feintCycle` | Garrison refills and stand-to; men off duty where it is quiet; vehicle/helicopter transport rides; places just taken searched and worn-out squads relieved; broken-group rally/recovery/refills; inter-airfield plane airlifts; disabled vehicles towed home; vehicles that run low sent to a supply point; the wounded treated and fetched, prisoners taken, squads filled up with ammunition; convoys between bases (if `limitedSupplies`); repair/fuel/ammo supply trucks; objective fortifications/service points; ambush teams, mines laid and cleared, lookouts and feints |
+| 9a | Short ways | `tradeBlocks` | Squads just sent into a large town trade their blocks when that saves way (if `tradeBlocks`) |
 | 10 | Follow-up | `freeVehicles`, `monitorOrders` (`setIdle`), `assaultCycle` | Stuck vehicles freed, finished tasks reset to IDLE (`AIC_fnc_setIdle`), stuck groups re-issued, garrisons placed, and staged assaults started/escalated/called off |
 | 10a | Squads | `teamCycle`, `spreadCycle` | Teams of one squad and remnants merge again, bunched-up infantry spreads out (if `dynamicSquads` / `spreadGroups`) |
 | 10b | Cleanup | `cleanupCycle` | Old bodies and wrecks of the side, queued by the Killed handlers, are deleted (if `manageCleanup`) |

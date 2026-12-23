@@ -111,6 +111,12 @@
 #define AIC_COUNTER_MAX 6
 #define AIC_COUNTER_TIME 420
 #define AIC_BLOCK_LOST_TIME 600
+// squads trade their blocks when their ways together get this much shorter (m),
+// so many times round at most, from this far (m) outside the place
+// (AIC_fnc_tradeBlocks)
+#define AIC_TRADE_GAIN 40
+#define AIC_TRADE_ROUNDS 6
+#define AIC_TRADE_NEAR 400
 // one in so many vehicle groups of a town waits near the middle as the reserve
 #define AIC_RESERVE_EVERY 4
 // houses per square km of built-up area that make a place a town: vehicles of
