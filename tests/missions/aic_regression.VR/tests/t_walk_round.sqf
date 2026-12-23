@@ -66,12 +66,15 @@ private _near = [_on, _s1, _stage, ""] call AIC_fnc_footWay;
 [_id, (_own select 0) isEqualTo "DIRECT" && { (_near select 0) isEqualTo "DIRECT" }, format ["the held place is the target: %1; an assembly area 200 m before it: %2", _own select 0, _near select 0]] call AIC_T_check;
 
 // an order with two legs (assembly area, then on from there): the first is clear, the second leads past a held place;
-// when that place is free again and another one is held, far away, the point goes; the same when no place is held at all
+// when that place is free again and another one is held, far away, the point goes; the same when no place is held at all.
+// With a wall of places in the way it keeps the point it had, and the record says that it was found for the other one
 private _pair = [west, [3000, 0] call AIC_T_at, 2] call AIC_T_squad;
 private _legs = [[3000, 300], [3000, 2000]] apply { _pair addWaypoint [_x call AIC_T_at, 0] };
 private _before = count waypoints _pair;
 private _by = [[[3060, 1200] call AIC_T_at, 500]];
 private _far = [[[3000, -3000] call AIC_T_at, 500]];
+private _shut = [-3, -2, -1, 0, 1, 2, 3] apply { [[3000 + 600 * _x, 1200] call AIC_T_at, 500] };
+private _kept = [];
 private _r2 = createHashMap;
 private _said = [];
 {
@@ -79,10 +82,13 @@ private _said = [];
     if (_leg isNotEqualTo []) then { _pair setCurrentWaypoint _leg };
     sleep 0.5;
     _said pushBack [[_on, _pair, _r2, _list] call AIC_fnc_walkRound, count waypoints _pair - _before];
-} forEach [[_legs select 0, _by], [_legs select 1, _by], [[], _by], [[], _far], [[], _by], [[], []]];
+    if (_list isEqualTo _shut) then { _kept = +(_r2 get "walkRound") };
+} forEach [[_legs select 0, _by], [_legs select 1, _by], [[], _by], [[], _far], [[], _by], [[], _shut], [[], []]];
 sleep 0.5;
 private _off2 = (waypointPosition [_pair, currentWaypoint _pair]) distance2D ([3000, 2000] call AIC_T_at);
-[_id, _said isEqualTo [[false, 0], [true, 1], [false, 1], [true, 0], [true, 1], [true, 0]] && { _off2 < 5 }, format ["two legs: the first is clear, the second goes round, asked once, and the point goes when the place is free: %1; then it is on its way to a point %2 m from the target", _said, round _off2]] call AIC_T_check;
+[_id, _said isEqualTo [[false, 0], [true, 1], [false, 1], [true, 0], [true, 1], [false, 1], [true, 0]] && { _off2 < 5 }, format ["two legs: the first is clear, the second goes round, asked once, and the point goes when the place is free: %1; then it is on its way to a point %2 m from the target", _said, round _off2]] call AIC_T_check;
+[_id, count _kept == 5 && { (_kept select 1) isEqualTo (_shut apply { _x select 0 }) } && { (_kept select 2) isNotEqualTo [] } && { (_kept select 4) isEqualTo (_by apply { _x select 0 }) },
+    format ["no way round seven places: it keeps its point, found for the one before (asked about %1, found for %2)", count (_kept param [1, []]), count (_kept param [4, []])]] call AIC_T_check;
 { deleteVehicle _x } forEach (units _pair);
 deleteGroup _pair;
 
@@ -94,7 +100,7 @@ private _t = diag_tickTime;
 isNil { for "_i" from 1 to 45 do { [_on, _z vectorAdd [40 * _i, 3000, 0], _z vectorAdd [20 * _i, -3000, 0], "", [_twelve]] call AIC_fnc_footWay } };
 private _round = 1000 * (diag_tickTime - _t);
 _t = diag_tickTime;
-isNil { for "_i" from 1 to 45 do { [_on, _z vectorAdd [40 * _i, 5000, 0], _z vectorAdd [3000, 5000, 0], "", [_twelve]] call AIC_fnc_footWay } };
+isNil { for "_i" from 1 to 45 do { [_on, _z vectorAdd [40 * _i, 3000, 0], _z vectorAdd [3000, 3000, 0], "", [_twelve]] call AIC_fnc_footWay } };
 private _clear = 1000 * (diag_tickTime - _t);
 _t = diag_tickTime;
 isNil { for "_i" from 1 to 45 do { [_on, AIC_FOOT_OFF] call AIC_fnc_enemyPlaces } };
