@@ -132,6 +132,12 @@
 // height (m) below which a helicopter on another ride's LZ holds this one's landing
 #define AIC_LZ_SEPARATION 80
 #define AIC_LZ_HOLD_ALT 25
+// a helicopter that cannot land at its drop LZ gets this many others, each at
+// least AIC_LZ_BAD_RADIUS m from the ones before; still in the air AIC_LZ_HOME s
+// after reaching the last one it brings its squads home (AIC_fnc_transportCycle)
+#define AIC_LZ_MOVES 2
+#define AIC_LZ_BAD_RADIUS 60
+#define AIC_LZ_HOME 150
 // m: a pickup LZ kept apart from another ride's stays within this of the squad
 #define AIC_LZ_PICKUP_MAX 300
 // riders (joinRide): a squad joins a helicopter ride still loading within this

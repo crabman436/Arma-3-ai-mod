@@ -570,6 +570,9 @@ DEFEND farther than `transportMinDistance` away gets a ride if one is free:
   fight with it. Unarmed crews go home at once, to be used again.
 - Unarmed or lightly armed vehicles are preferred over IFVs, so fighting
   vehicles stay in the fight; tanks never carry troops.
+- A helicopter that cannot land at its drop tries up to two other places near by,
+  each away from the ones before. If none works it brings its squads home, and
+  the general plans with them again.
 - A helicopter that cannot land at its drop for 5 minutes lets its squad jump
   (high enough); troops in an aircraft nobody flies any more (pilot dead,
   airframe destroyed) bail out by parachute when it is at least 75 m up, and

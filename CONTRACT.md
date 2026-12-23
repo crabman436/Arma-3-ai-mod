@@ -1232,6 +1232,12 @@ A place whose built-up area is wider than `AIC_POST_LARGE` (200 m) is held in po
 - `AIC_fnc_assaultCycle` STAGE: less than half the power in place and members riding or orders queued: `AIC_WAVE_STAGE_WAIT` 1200 s after the first arrival instead of `AIC_ASSAULT_MAX_WAIT`.
 - Tests: `aic_city.Altis` `t_sweep`, `aic_regression.VR` `t_waves`.
 
+# Drop LZ retries 2026-12-22 (as built, F20)
+
+- `AIC_fnc_transportRelocateLz` leg `"drop"` (flag `"dropLzMoved"`): `AIC_LZ_MOVES` 2 moves per ride instead of one, each `AIC_LZ_BAD_RADIUS` 60 m or more from every LZ that did not work; transport key `"badLz"` (`[rideId, positions]`, deleted by `AIC_fnc_clearRideFields`), `"dropLzMovedTries"` starts at 0 again after a move. New leg `"home"`: to the centre given, no move limit, starts `"badLz"` anew. Pickup, hot LZ and rope spot still move once.
+- `AIC_fnc_transportCycle`: `AIC_LZ_HOME` 150 s near the last LZ without a landing, below the jump height: leg `"home"` to the ride's `"pickupPos"` (the nearest base with a threat within `AIC_HOT_LZ_RADIUS` of it); every squad aboard gets `"final"` DEFEND at the nearest base and `"rideAbortTime"`.
+- Test: `aic_regression.VR` `t_f20_lz_home`.
+
 # Recovery of broken groups 2026-11-07 (as built)
 
 - Settings `"recoverBroken"` (true), `"replaceLosses"` (true), `"replaceLossesPerHour"` (24). Constants `AIC_RALLY_SPOT_DIST` 1000, `AIC_RALLY_SPOT_NEAR` 1500, `AIC_RALLY_SPOT_CLEAR` 600, `AIC_RECOVER_ARRIVE` 150, `AIC_RECOVER_WAIT` 120, `AIC_RECOVER_RETRY` 120, `AIC_RECOVER_TIMEOUT` 1800.

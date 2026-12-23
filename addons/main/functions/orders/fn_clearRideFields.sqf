@@ -35,7 +35,7 @@ _rec set ["riders", []];
     "pickupLzMoved", "pickupLzMovedTries", "dropLzMoved", "dropLzMovedTries",
     "hotLzMoved", "hotLzMovedTries", "statusTime", "allAboardTime",
     "paraStarted", "paraTime", "paradrop", "paraLanding", "insert", "pickupHot",
-    "rider", "kickCount", "kickTime", "lzMoveState", "dzRunIn",
+    "rider", "kickCount", "kickTime", "lzMoveState", "badLz", "dzRunIn",
     "ropeBusy", "ropeDone", "ropeFailed", "ropeTime", "ropeLeft", "ropeAce",
     "rideId", "aborting", "abortTime"
 ];

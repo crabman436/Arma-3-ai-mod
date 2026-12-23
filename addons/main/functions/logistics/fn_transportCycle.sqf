@@ -56,8 +56,12 @@
               near) -> cargo ordered out (unassignVehicle, doGetOut,
               leaveVehicle). Helicopter still airborne 20 s after arriving
               -> land "GET OUT" (repeated every 45 s). Still airborne
-              120 s after arriving -> moved once to an alternate LZ on flatter
-              ground up to 400 m away (helipad and TR UNLOAD waypoint follow;
+              120 s after arriving -> moved to an alternate LZ on flatter
+              ground up to 400 m away, AIC_LZ_MOVES times at most (transport
+              "badLz"); AIC_LZ_HOME s at the last one without landing, too low
+              to jump -> home with every squad aboard: to where it took off
+              (the nearest base when an enemy is near there), "final" becomes
+              DEFEND at that base (helipad and TR UNLOAD waypoint follow;
               record "dropLzMoved", tries "dropLzMovedTries"; likewise
               "pickupLzMovedTries" and "hotLzMovedTries", tracked across
               promoted riders via transport "lzMoveState"). Still hovering
@@ -1251,6 +1255,33 @@ private _fnc_boardFallback = {
                         ["%1: %2 cannot land at the LZ for group %3, alternate LZ moved to %4", [
                             _side, groupId _tGroup, groupId _grp, (_rec get "dropPos") apply { round _x }
                         ]] call AIC_fnc_log;
+                    } else {
+                        // no LZ here works and it is too low to jump: home with
+                        // everybody aboard, for the next plan
+                        if (_nearAge > AIC_LZ_HOME && { _vAlt < AIC_PARA_MIN_HEIGHT * 0.5 }) then {
+                            private _home = _tRec getOrDefault ["pickupPos", []];
+                            if (!([_home] call _fnc_validPos) || { ([_cmd, _home, AIC_HOT_LZ_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo [] }) then { _home = _vPos; };
+                            private _baseId = [_cmd, _home] call AIC_fnc_nearestBase;
+                            private _basePos = ([_cmd, _baseId] call AIC_fnc_getObjective) getOrDefault ["pos", _cmd getOrDefault ["hq", _home]];
+                            if (_home isEqualTo _vPos) then { _home = _basePos; };
+                            if ([_cmd, _rec, _tRec, _tGroup, _veh, "home", _heliVehs, _transportRecs, _groupData, _home] call AIC_fnc_transportRelocateLz) then {
+                                private _aboard = [_rec];
+                                {
+                                    private _rr = if (_x isEqualType grpNull && { !isNull _x } && { _x isNotEqualTo _grp }) then { _groupData getOrDefault [hashValue _x, createHashMap] } else { createHashMap };
+                                    if ((_rr getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" && { (_rr getOrDefault ["transport", grpNull]) isEqualTo _tGroup }) then { _aboard pushBack _rr; };
+                                } forEach (_tRec getOrDefault ["riders", []]);
+                                {
+                                    _x set ["final", createHashMapFromArray [["task", "DEFEND"], ["pos", +_basePos], ["objective", _baseId]]];
+                                    _x set ["phaseTime", time];
+                                    _x set ["rideAbortTime", time];
+                                    _x set ["nearDropTime", -1];
+                                    _x set ["landOrderTime", -1e6];
+                                } forEach _aboard;
+                                ["%1: %2 can land at no LZ for group %3, brings %4 squad(s) home to %5", [
+                                    _side, groupId _tGroup, groupId _grp, count _aboard, (_rec get "dropPos") apply { round _x }
+                                ]] call AIC_fnc_log;
+                            };
+                        };
                     };
                 };
             };
