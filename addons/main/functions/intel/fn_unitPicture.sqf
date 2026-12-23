@@ -9,7 +9,7 @@
         it in the commander's "unitPicture" until AIC_fnc_cacheCycle is done.
         In a slow cycle a picture older than AIC_PICTURE_AGE s is taken again
         (a parked squad must not wake late because an enemy drove on in the
-        meantime); outside a cycle every call looks afresh. Living men who are not captive only. The positions are
+        meantime); outside a cycle every call looks afresh. Living men who are neither captive nor unconscious only. The positions are
         shared: read them, do not change them.
 
     Parameters:
@@ -35,7 +35,7 @@ if (!_keep && { _kept isNotEqualTo [] } && { (time - (_kept select 0)) < AIC_PIC
 
 private _picture = createHashMap;
 {
-    if (alive _x && { !captive _x }) then {
+    if (alive _x && { !captive _x } && { (lifeState _x) isNotEqualTo "INCAPACITATED" }) then {
         private _rows = _picture getOrDefault [side group _x, [[], [], []], true];
         private _veh = objectParent _x;
         if (isNull _veh) then {

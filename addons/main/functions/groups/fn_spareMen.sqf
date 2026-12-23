@@ -29,7 +29,7 @@ private _men = (units _group) select {alive _x};
 if ((_men findIf {isPlayer _x || {!isNull objectParent _x && {!((objectParent _x) isKindOf "StaticWeapon")}}}) >= 0) exitWith {[]};
 private _spare = _men select {
     _x isNotEqualTo leader _group && {isNull objectParent _x} && {isNull (_x getVariable ["AIC_gunnerOf", objNull])}
-    && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x} && {!(_x getVariable ["AIC_helping", false])}
+    && {(_x getVariable ["AIC_down", -1]) < 0} && {(lifeState _x) isNotEqualTo "INCAPACITATED"} && {!captive _x} && {!(_x getVariable ["AIC_helping", false])}
 };
 private _posted = _spare select {_x getVariable ["AIC_sentry", false]};
 (_spare - _posted) + ([[], _posted] select _sentries)
