@@ -52,7 +52,20 @@ private _servedLanded = [_c] call AIC_fnc_supplyCycle;
 [_id, _servedLanded == 1 && { (damage _heli) < 0.05 },
     format ["grounded helicopter is serviced (served %1, dmg %2)", _servedLanded, (damage _heli) toFixed 2]] call AIC_T_check;
 
-// 4) player takeover (only testable when a local player exists)
+// 4) the setting is switched off while the truck is on its way
+_heli setDamage 0.5;
+_tRec set ["task", "IDLE"];
+_tRec set ["taskPos", []];
+_tRec set ["supplyTarget", objNull];
+[_c] call AIC_fnc_supplyCycle;
+private _sent = _tRec getOrDefault ["task", ""];
+(_c get "settings") set ["useSupplyTrucks", false];
+[_c] call AIC_fnc_supplyCycle;
+[_id, _sent isEqualTo "SUPPLY" && { (_tRec getOrDefault ["task", ""]) isEqualTo "IDLE" } && { isNull (_tRec getOrDefault ["supplyTarget", objNull]) },
+    format ["useSupplyTrucks switched off: the truck gives up its job (task %1, then %2)", _sent, _tRec getOrDefault ["task", ""]]] call AIC_T_check;
+(_c get "settings") set ["useSupplyTrucks", true];
+
+// 5) player takeover (only testable when a local player exists)
 if (hasInterface && { !isNull player }) then {
     _heli setDamage 0.5;
     _tRec set ["task", "IDLE"];
