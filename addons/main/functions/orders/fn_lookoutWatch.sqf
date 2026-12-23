@@ -4,7 +4,7 @@
  *   Lookouts from their way out to their way home (spawned by
  *   AIC_fnc_lookoutCycle, task "LOOKOUT", one script per team). On their
  *   high ground they lie down, hold their fire and watch the side the enemy
- *   would come from. Enemies on the ground that move towards the place, or
+ *   would come from through their field glasses (AIC_fnc_scanGround). Enemies on the ground that move towards the place, or
  *   are nearer to it than the lookouts, raise its alarm (AIC_fnc_raiseAlarm)
  *   well before the sentries see them. Being shot at, or an enemy within
  *   AIC_LOOKOUT_CLOSE m, sends them home at a run; else they are relieved
@@ -82,6 +82,8 @@ if (call _fnc_on && {((leader _group) distance2D _spot) < 40}) then {
         } else {
             (([] call AIC_fnc_hcKnown) getOrDefault [hashValue _group, [[]]]) select 0
         };
+        // (not known to the men yet in this moment)
+        _rows = _rows + (([_group, _side, _from, 4] call AIC_fnc_scanGround) apply {[getPosATL _x, "", side group effectiveCommander _x, 0, _x, 0]});
         private _found = [];
         private _close = false;
         {

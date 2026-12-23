@@ -559,7 +559,9 @@ within `garrisonLifeRange` (1500 m).
 sighting in the last ten minutes), with nobody known close by and at least two
 squads at home, sends three men of its biggest squad about 450 m out on his side.
 They lie down where they see most of the ground there, hold their fire and
-watch as far as 1300 m. When the enemy comes towards the place they raise its
+watch as far as 1300 m through their field glasses (by night 500 m with night
+vision and 120 m without, less in fog). A squad that walks is made out sooner than one
+that crouches or lies still. When the enemy comes towards the place they raise its
 alarm, well before the sentries see him. They run home when they are shot at or he
 is within 170 m, else they come back after 40 minutes. At most five teams are out
 at once, and a place sends the next one ten minutes later.
@@ -1878,7 +1880,7 @@ from the RPT:
   client plays a soldier: F01, F10, F11 and F12 with a real player; both need `HC=1`), `t_enemy_power`,
   `t_air_requests` (one fighter per aircraft), `t_ride_phase`, `t_broken_ride`,
   `t_recover_base` (a base that falls with squads on their way to it),
-  `t_rally_intel`, the opening (`t_opening`), a large army (`t_army`), operations
+  `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
   (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), what
   follows an attack (`t_after_attack`), the plan a battle starts with
   (`t_first_plan`), feints (`t_feint`), the postures of the front

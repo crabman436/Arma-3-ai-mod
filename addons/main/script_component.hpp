@@ -414,6 +414,13 @@
 #define AIC_LOOKOUT_TIME 2400
 #define AIC_LOOKOUT_SEES 1300
 #define AIC_LOOKOUT_CLOSE 170
+// a look through field glasses (AIC_fnc_scanGround): how far (m) with GLASSES or the sights of a vehicle,
+// with the bare EYES, by night without (DARK) and with night vision (NVG); squads looked at at a time
+#define AIC_SCAN_GLASSES 1300
+#define AIC_SCAN_EYES 600
+#define AIC_SCAN_DARK 120
+#define AIC_SCAN_NVG 500
+#define AIC_SCAN_LOOKS 12
 // scout drones (AIC_fnc_droneCycle, AIC_fnc_droneWatch, AIC_fnc_droneEnd): MAX of a side in the air, sent up at most
 // RANGE m from the place by a man with no enemy known within CLEAR m, his squad not hit for CALM s; for a place
 // of ours enemies seen in the last FRESH s within FRONT m count, it looks AHEAD m outside at most; HEIGHT m up
