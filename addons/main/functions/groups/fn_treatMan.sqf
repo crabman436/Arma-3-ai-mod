@@ -59,7 +59,7 @@ if (call _able && {(_h distance _u) < 3.5}) then {
             if (!_onRoad) then {
                 private _to = if ((_road distance2D _p) > 1) then {_road} else {
                     private _threat = [_cmd, _p, 600] call AIC_fnc_nearestThreat;
-                    if (_threat isEqualTo []) then {[]} else {_p getPos [AIC_WOUND_CARRY * 0.5, (_threat getOrDefault ["pos", _p]) getDir _p]}
+                    if (_threat isEqualTo []) then {[]} else {_p getPos [AIC_WOUND_CARRY * 0.5, _threat getDir _p]}
                 };
                 if (_to isNotEqualTo []) then {[_h, _u, _to] call AIC_fnc_carryMan};
             };
