@@ -564,6 +564,22 @@
 #define AIC_AA_ROUNDS_MEN 4
 #define AIC_AA_QUIET 120
 #define AIC_AA_HUNT 3000
+
+// ---------------------------------------------------------------- moving guns
+// (AIC_fnc_moveGuns) m vehicles drive / a crew carries its mortar to the next
+// position, m from the first one at most, s they stay to finish a smoke
+// screen; (AIC_fnc_counterBattery) s until
+// guns that fired are located, m that position is off at most, s between two
+// answers, rounds a gun, s after which a report is worth nothing
+#define AIC_GUN_DRIVE 400
+#define AIC_GUN_WALK 120
+#define AIC_GUN_AREA 300
+#define AIC_GUN_STAY 75
+#define AIC_GUN_LOCATE 60
+#define AIC_GUN_LOCATE_OFF 50
+#define AIC_GUN_ANSWER 60
+#define AIC_GUN_ANSWER_ROUNDS 4
+#define AIC_GUN_REPORT_MAX 180
 // late and rough reports (AIC_fnc_gatherIntel): s until a sighting reaches the
 // commander (at once within HQ m of him), how far off its position is at most,
 // how rough the first estimate of its strength, what an old report still weighs

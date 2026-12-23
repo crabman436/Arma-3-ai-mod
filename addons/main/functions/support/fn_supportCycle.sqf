@@ -371,6 +371,8 @@ if (_useArty) then {
         private _hasCapable = false;
         {
             private _grp = _x;
+            // (changing position, AIC_fnc_moveGuns: it is only busy)
+            if (_grp getVariable ["AIC_gunsMoving", false]) then { _hasCapable = true; };
             private _guns = [_grp, false, _kind, _target] call AIC_fnc_artyGuns;
             if (_guns isNotEqualTo []) then {
                 _hasCapable = true;

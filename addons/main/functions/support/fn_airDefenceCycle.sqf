@@ -143,7 +143,7 @@ private _fired = false;
     private _reach = [];
     if (_strikes < AIC_AA_STRIKES) then {
         // (all guns, also those still busy: worth waiting for)
-        {if (([_x, false, "HE", _pos] call AIC_fnc_artyGuns) isNotEqualTo []) then {_reach pushBack _x}} forEach _batteries;
+        {if (_x getVariable ["AIC_gunsMoving", false] || {([_x, false, "HE", _pos] call AIC_fnc_artyGuns) isNotEqualTo []}) then {_reach pushBack _x}} forEach _batteries;
     };
     _site set ["hunt", _level >= 2 && {_reach isEqualTo []} && {
         ((values _groupData) findIf {

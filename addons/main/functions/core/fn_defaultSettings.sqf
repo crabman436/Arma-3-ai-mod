@@ -136,6 +136,9 @@ createHashMapFromArray [
     // known anti-air is remembered, and shelled or attacked before aircraft go
     // in where it stands (AIC_fnc_airDefenceCycle)
     ["airDefenceFirst", true],
+    // guns that fired are located and shelled by the enemy's guns, so they
+    // change position after every mission (AIC_fnc_moveGuns, AIC_fnc_counterBattery)
+    ["gunsMove", true],
     ["useMorale", true],
     ["orderDelay", 1.0],
     ["nightAssaults", true],

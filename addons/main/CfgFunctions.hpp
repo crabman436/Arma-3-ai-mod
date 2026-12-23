@@ -140,6 +140,9 @@ class CfgFunctions
             class airDefence {};
             class airDefences {};
             class airDefenceCycle {};
+            class moveGuns {};
+            class gunRounds {};
+            class counterBattery {};
             class airfields {};
             class heldAirfield {};
             class rearmCycle {};
