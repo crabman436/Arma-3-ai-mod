@@ -55,6 +55,6 @@ private _to = waypointPosition [_fled, currentWaypoint _fled];
 private _d = (leader _fled) distance2D _spot;
 private _e = (leader _fled) distance2D _enemy;
 sleep 45;
-[_id, ((leader _fled) distance2D _spot) < _d - 60 && { ((leader _fled) distance2D _enemy) > _e }, format ["45 s later it is %1 m nearer to the spot and %2 m farther from the enemy", round (_d - ((leader _fled) distance2D _spot)), round (((leader _fled) distance2D _enemy) - _e)]] call AIC_T_check;
+[_id, ((leader _fled) distance2D _spot) < _d - 60 && { ((leader _fled) distance2D _enemy) > _e }, format ["45 s later it is %1 m nearer to the spot and %2 m farther from the enemy (%3, %4)", round (_d - ((leader _fled) distance2D _spot)), round (((leader _fled) distance2D _enemy) - _e), behaviour (leader _fled), combatMode _fled]] call AIC_T_check;
 [_c] call AIC_fnc_updateGroups;
 [_id, (_r1 getOrDefault ["task", ""]) == "RETREAT" && { (waypointPosition [_fled, currentWaypoint _fled]) distance2D _spot < 200 }, "and nothing sends it back"] call AIC_T_check;
