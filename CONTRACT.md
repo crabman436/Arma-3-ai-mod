@@ -192,6 +192,7 @@ User-tunable values are settings, not constants.
 | `AIC_STANDTO_HOLD` | 300 | garrisonCycle: an alert holds this long after it was last raised (objective `"alertTime"`) |
 | `AIC_DEFICIT_CYCLES` | 2 | garrisonCycle: cycles a deficit must last before a transfer (objective `"deficitCycles"`) |
 | `AIC_OUTPOST_RANGE` | 150 | garrisonCycle, allocateForces: a group is at its `"outpost"` within this (m) |
+| `AIC_PICTURE_AGE` | 3 | unitPicture: s the look at all units taken by a cycle may be used by its later steps, then they take a new one |
 | `AIC_WAKE_SPEED` | 25 | dynSimCycle: the wake radius is `dynSimWakeRange` + this (m/s) × `loopInterval` |
 | `AIC_REORG_TIME`, `AIC_REORG_CALM` | 600, 300 | updateGroups: a remnant at a base it holds is reorganised after this long, without contact for this long |
 | `AIC_TRANSPORT_MAX_RIDERS` | 3 | updateGroups: extra men aboard a crew of unarmed vehicles that still leave it transport-only |
@@ -465,7 +466,7 @@ Functions added by a later step are described in the section of that step.
   2. `AIC_fnc_updateGroups` (strength/power refresh); 2a. `AIC_fnc_drainOrders` (queued orders that fell due during the sleep); 2b. `AIC_fnc_hcBalance` (ground groups to headless clients, after `updateGroups` & `drainOrders`)
   3. `AIC_fnc_gatherIntel`
   4. `AIC_fnc_clusterThreats`; 4a. `AIC_fnc_airDefenceCycle`
-  5. `AIC_fnc_updateObjectives`; 5a. `AIC_fnc_commandPost`
+  5. `AIC_fnc_unitPicture` (kept until 11a is done), `AIC_fnc_updateObjectives`; 5a. `AIC_fnc_commandPost`
   6. `AIC_fnc_jevAdvisor` (last cycle's answers become `"advice"`, the next batch is asked), then `AIC_fnc_determineStance`
   7. `AIC_fnc_scoreObjectives`; 7a. `AIC_fnc_frontPostures`; 7b. `AIC_fnc_operationCycle`, `AIC_fnc_pursuitCycle`, `AIC_fnc_huntCycle`; 7c. `AIC_fnc_townDefence`
   8. `AIC_fnc_garrisonCycle` with homes only (when `manageGarrisons`: assign homes, recompute `garrisonStatus`, no orders), then `AIC_fnc_allocateForces` → plan; then for each assignment `AIC_fnc_queueOrder` (realism D: the order waits `"orderDelay"` × its delay in `"orderQueue"`; orders that go out at once are passed to `issueOrder` directly), infantry entries first (vehicles are staffed first by the planner, so in plan order an APC would be gone before the squad next to it asks for a ride), then `AIC_fnc_drainOrders` (every due order through `AIC_fnc_issueOrder`)
@@ -722,6 +723,7 @@ New objective sources:
 ## New functions (category `logistics`, folder `functions/logistics`)
 
 - `AIC_fnc_setGroupSim` — `[commander, group, park(bool)] call`. Does nothing if the group variable `"AIC_noDynSim"` is true or `manageDynSim` is false. Otherwise it does `group enableDynamicSimulation park`, sets the record's `"parked"`, and logs. Never parks a group whose vehicle is airborne (`!isTouchingGround` for air) or a player group. Waking must always work, even if `manageDynSim` was turned off later.
+- `AIC_fnc_unitPicture` (intel) — `[commander, keep = false] call` → HashMap side → `[counted, other, flying]` positions of all living men who are not captive: men on foot and crews of vehicles and boats (they count for a place); men in standing aircraft, scout drones and carried vehicles; men in the air. The one walk over `allUnits` for `updateObjectives`, `dynSimCycle` and `cacheCycle`: the cycle takes it with `keep` (commander key `"unitPicture"`, `[time, picture]`, deleted after `cacheCycle`); without a kept one younger than `AIC_PICTURE_AGE` s every call looks afresh. Read only.
 - `AIC_fnc_dynSimCycle` — `[commander] call`. Runs only if `manageDynSim`.
   - **Wake** if any of these holds:
     - the task is ATTACK, REINFORCE, RETREAT, SUPPORT, TRANSPORT, TRANSPORTED or RTB

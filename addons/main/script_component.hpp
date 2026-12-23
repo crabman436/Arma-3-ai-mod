@@ -1061,6 +1061,8 @@
 #define AIC_STANDTO_HOLD 300
 // the wake radius covers an enemy moving this fast (m/s) for one loop interval (dynSimCycle)
 #define AIC_WAKE_SPEED 25
+// s one look at all units serves the steps of a cycle (AIC_fnc_unitPicture; an enemy drives on meanwhile)
+#define AIC_PICTURE_AGE 3
 // a group below "retreatThreshold" that has held a base this long (s) without
 // contact for AIC_REORG_CALM s is reorganised: its initialSize becomes its size (updateGroups)
 #define AIC_REORG_TIME 600

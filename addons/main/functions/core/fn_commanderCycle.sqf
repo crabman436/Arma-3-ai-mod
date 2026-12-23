@@ -82,6 +82,7 @@ if (_prof) then {
 [_cmd] call AIC_fnc_gatherIntel; if (_prof) then { ["gatherIntel"] call _fnc_prof; };
 [_cmd] call AIC_fnc_clusterThreats; if (_prof) then { ["clusterThreats"] call _fnc_prof; };
 [_cmd] call AIC_fnc_airDefenceCycle; if (_prof) then { ["airDefenceCycle"] call _fnc_prof; };
+[_cmd, true] call AIC_fnc_unitPicture; if (_prof) then { ["unitPicture"] call _fnc_prof; };
 [_cmd] call AIC_fnc_updateObjectives; if (_prof) then { ["updateObjectives"] call _fnc_prof; };
 // the headquarters: is it still there?
 [_cmd] call AIC_fnc_commandPost; if (_prof) then { ["commandPost"] call _fnc_prof; };
@@ -205,6 +206,7 @@ if ((_cmd getOrDefault ["opening", false]) isEqualTo true) then { [_cmd] call AI
 [_cmd] call AIC_fnc_dynSimCycle; if (_prof) then { ["dynSimCycle"] call _fnc_prof; };
 // 11a. far from everybody: parked squads stored as data (AIC_fnc_cacheCycle)
 [_cmd] call AIC_fnc_cacheCycle; if (_prof) then { ["cacheCycle"] call _fnc_prof; };
+_cmd deleteAt "unitPicture";
 
 // 12. fire support / CAS
 [_cmd] call AIC_fnc_counterBattery; if (_prof) then { ["counterBattery"] call _fnc_prof; };

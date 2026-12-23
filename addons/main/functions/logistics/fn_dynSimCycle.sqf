@@ -143,22 +143,14 @@ private _fnc_gridNear = {
 private _hostile = [];
 private _hostileAir = [];
 {
-    if (alive _x && { !captive _x } && {
-        private _eSide = side group _x;
-        _eSide in [west, east, independent, civilian]
-        && { _eSide isNotEqualTo _side }
-        && { (_side getFriend _eSide) < AIC_HOSTILE_FRIEND }
-    }) then {
-        private _eVeh = objectParent _x;
+    if (_x in [west, east, independent, civilian] && { _x isNotEqualTo _side } && { (_side getFriend _x) < AIC_HOSTILE_FRIEND }) then {
         // (a scout drone over one place would wake every garrison within 3 km: it counts as if it were on the ground,
         // so that the men below it are awake to be seen and to shoot at it)
-        if (!isNull _eVeh && { _eVeh isKindOf "Air" } && { !isTouchingGround _eVeh } && { !([_eVeh] call AIC_fnc_scoutDrone) }) then {
-            _hostileAir pushBack getPosATL _eVeh;
-        } else {
-            _hostile pushBack getPosATL _x;
-        };
+        _hostile append (_y select 0);
+        _hostile append (_y select 1);
+        _hostileAir append (_y select 2);
     };
-} forEach allUnits;
+} forEach ([_cmd] call AIC_fnc_unitPicture);
 private _cells = [_hostile, _wakeRange] call _fnc_grid;
 // (never below the ground radius, which grows with "loopInterval")
 private _airWakeRange = ((_range * 2.5) max 3000) max _wakeRange;
