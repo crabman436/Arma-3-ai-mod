@@ -351,6 +351,11 @@ Known limits:
 - A feint can come too near: in both battles we compared it lost one car and its
   crew, in one of them because the car drove up to the edge of the town. Whether
   feints draw the enemy's reserve away has not been shown yet.
+- The alarm still comes mostly from the sentries, up to 700 m away. Teams in
+  ambush and patrols report an enemy who gathers farther out. The men at their
+  posts in houses search with field glasses too, but in the test battles they
+  found hardly anybody that way: in 43 minutes of the last one they raised one
+  alarm. The cause is not known yet.
 - Lookouts are off by default (`lookouts`). In the test the team goes out and
   lies down in the right place, but it did not notice a squad walking towards
   it, even at 180 m.
@@ -896,9 +901,10 @@ unknown. No attack is planned because of it: for that the place has to be an
 objective.
 
 **Who raises the alarm** (`earlyAlarm`). An attack begins a kilometre away, where the
-enemy gets off his trucks and gathers. A team in ambush, the patrols and the men at
-their posts look out for that as well: every 40 s, with field glasses as far as 1300 m
-where nothing is in the way. An enemy vehicle, or four men together, that comes towards the place
+enemy gets off his trucks and gathers. Teams in ambush and patrols look out for that
+as well: every 40 s, with field glasses as far as 1300 m where nothing is in the way.
+The men at their posts in houses do the same, but so far they hardly find anybody that
+way (see the known limits under "What is new"). An enemy vehicle, or four men together, that comes towards the place
 or stops within 1000 m of its edge raises the alarm of that place, without a shot.
 One or two scouts do not, nor does an enemy who stands in a place of his own. The
 general gets this report at once. The alarm goes to this place only, at most every four minutes,
