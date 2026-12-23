@@ -668,6 +668,9 @@ Functions added by a later step are described in the section of that step.
   Headings between the fields are classes with `data = "AttributeSystemSubcategory"`.
   Function `AIC_fnc_moduleCommander`,
   `isGlobal = 0`, `isTriggerActivated = 1`.
+- Group attribute `AIC_groupRole` (`Cfg3DEN.hpp`, category "AI Commander" in the attributes of a group; combo:
+  0 under command, 1 holds here = `AIC_hold`, 2 left alone = `AIC_exclude`): its expression sets the group
+  variable, public. 0 sets nothing, so an init line of an old mission still counts.
 - `AIC_ModuleObjective` (display "AI Commander Objective"): attributes `Name`
   (edit), `Radius` (number), `Priority` (number). Function
   `AIC_fnc_moduleObjective`. Position = module position.

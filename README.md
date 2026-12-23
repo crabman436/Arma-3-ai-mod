@@ -2695,7 +2695,7 @@ from the RPT:
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
   fought over (`t_contested`), late reports
   (`t_reports`), what a mission maker is told about his mistakes (`t_notes`),
-  presets and other fields of the module (`t_presets`), wounded men (`t_wounded`, `t_wounded_edges`), helpers from farther away
+  presets and other fields of the module (`t_presets`), the field for groups in the editor (`t_group_role`), wounded men (`t_wounded`, `t_wounded_edges`), helpers from farther away
   (`t_wounded_search`) and their collecting point (`t_wounded_point`),
   ammunition (`t_ammo`, before an attack `t_ammo_attack`), supply trucks with
   ACE3 (`t_truck_cargo`), surrender

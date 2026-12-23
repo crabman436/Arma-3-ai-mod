@@ -23,6 +23,7 @@ class CfgFactionClasses
 
 #include "CfgFunctions.hpp"
 #include "CfgVehicles.hpp"
+#include "Cfg3DEN.hpp"
 
 // remote calls between the server and headless clients (each function also
 // checks who sent it); a mission in whitelist mode must allow them too.
