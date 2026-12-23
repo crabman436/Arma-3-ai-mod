@@ -107,9 +107,10 @@ private _both = [];
     ["Kavala", [3600, 13100, 0], ["NameCityCapital", "NameCity"], 500, 15],
     ["Village", [16584, 16104, 0], ["NameVillage"], 200, 3]
 ];
-// (over when two of three are in at each and no new one for a minute: one now and then does not get there)
+// (over when two of three are in, and at their posts, at each and no new one for a minute: one now and then does not get there)
 private _t1 = time;
 private _fnc_in = { params ["_trucks"]; { ((_gd get hashValue (_x select 1)) getOrDefault ["garrisonDone", false]) isEqualTo true } count _trucks };
+private _fnc_at = { params ["_trucks"]; { private _v = _x select 0; alive _v && { (_v distance2D ((_v getVariable ["AIC_vehPost", [[0, 0, 0]]]) select 0)) < 20 } } count _trucks };
 private _lastN = 0;
 private _lastAt = time;
 private _doneAt = [-1, -1];
@@ -119,13 +120,14 @@ waitUntil {
     private _n = _both apply { [_x select 1] call _fnc_in };
     { if (_x == 3 && { (_doneAt select _forEachIndex) < 0 }) then { _doneAt set [_forEachIndex, time - _t1] } } forEach _n;
     if ((_n select 0) + (_n select 1) != _lastN) then { _lastN = (_n select 0) + (_n select 1); _lastAt = time };
-    selectMin _n == 3 || { selectMin _n >= 2 && { time - _lastAt > 60 } } || { time - _t1 > 330 }
+    private _at = selectMin (_both apply { [_x select 1] call _fnc_at });
+    selectMin _n == 3 || { selectMin _n >= 2 && { _at >= 2 } && { time - _lastAt > 60 } } || { time - _t1 > 330 }
 };
 {
     _x params ["_name", "_trucks"];
     private _after = _doneAt select _forEachIndex;
     if (_after < 0) then { _after = time - _t1 };
-    private _in = { private _v = _x select 0; alive _v && { (_v distance2D ((_v getVariable ["AIC_vehPost", [[0, 0, 0]]]) select 0)) < 20 } } count _trucks;
+    private _in = [_trucks] call _fnc_at;
     [_id, _in >= 2, format ["%1: %2 of 3 vehicles parked after %3 s, the two nearest %4 m apart (%5)", _name, _in, round _after, round ([_trucks apply { getPosATL (_x select 0) }] call _fnc_near), (_trucks apply {
         private _v = _x select 0;
         (_v getVariable ["AIC_vehPost", [[0, 0, 0], 0]]) params ["_at"];
