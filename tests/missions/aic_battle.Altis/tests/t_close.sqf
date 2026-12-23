@@ -94,6 +94,20 @@ private _fnc_held = {
     params ["_s"];
     ((_cw get "objectives") select { (_x getOrDefault ["owner", sideUnknown]) isEqualTo _s }) apply { _x get "name" }
 };
+// what the squads have left to shoot with: [squads, mean, lowest, below the shares for a base and for a truck], in %
+private _fnc_ammo = {
+    params ["_c"];
+    private _left = [];
+    {
+        private _g = _y getOrDefault ["group", grpNull];
+        if ((_y getOrDefault ["type", ""]) isNotEqualTo "INF" || { isNull _g } || { (_y getOrDefault ["cache", []]) isNotEqualTo [] } || { ((units _g) findIf { alive _x }) < 0 }) then { continue };
+        _left pushBack round (100 * ([_g] call AIC_fnc_squadAmmo));
+    } forEach (_c get "groupData");
+    if (_left isEqualTo []) exitWith { "no squads" };
+    private _sum = 0;
+    { _sum = _sum + _x } forEach _left;
+    format ["%1 squads, mean %2, lowest %3, below 70: %4, below 40: %5", count _left, round (_sum / count _left), selectMin _left, { _x < 70 } count _left, { _x < 40 } count _left]
+};
 private _fps = [];
 private _next = 60;
 private _firstTaken = -1;
@@ -105,6 +119,7 @@ waitUntil {
     if (_t >= _next) then {
         diag_log text format ["AIC_TEST|SOAKSTAT|%1 min|west %2 men, guer %3 men, %4 fps, west holds %5|west: %6|guer: %7", round (_next / 60), [west] call _fnc_men, [independent] call _fnc_men, round diag_fps,
             [west] call _fnc_held, [_cw] call _fnc_tasks, [_ci] call _fnc_tasks];
+        if (_next % 300 == 0) then { diag_log text format ["AIC_TEST|SOAKSTAT|%1 min|ammunition left, west: %2|guer: %3", round (_next / 60), [_cw] call _fnc_ammo, [_ci] call _fnc_ammo] };
         _next = _next + 60;
     };
     (time - _tFile) > _dur
@@ -117,6 +132,7 @@ waitUntil {
 { [format ["men_%1", _x], format ["%1 of %2", [_x] call _fnc_men, _start select _forEachIndex]] call _fnc_result } forEach _sides;
 {
     private _c = _x;
+    [format ["ammo_left_%1", _c get "side"], [_c] call _fnc_ammo] call _fnc_result;
     [format ["counts_%1", _c get "side"], (["surrendered", "prisonersTaken"] apply { format ["%1 %2", _x, _c getOrDefault [_x, 0]] })] call _fnc_result;
 } forEach _cmds;
 private _sum = 0;

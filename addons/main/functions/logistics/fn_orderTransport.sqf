@@ -546,6 +546,11 @@ _dropPos = [_dropPos select 0, _dropPos select 1, 0];
 // ---------------------------------------------------------------- orders
 [_cmd, _tGroup, false] call AIC_fnc_setGroupSim;
 [_cmd, _cGroup, false] call AIC_fnc_setGroupSim;
+// (for the log: where the squad was going until now)
+private _cWp = currentWaypoint _cGroup;
+private _was = if (_cWp < count waypoints _cGroup) then {
+    format ["on its way to %1 (%2 %3/%4)", (waypointPosition [_cGroup, _cWp]) apply { round _x }, waypointType [_cGroup, _cWp], _cWp, count waypoints _cGroup]
+} else { "without a waypoint" };
 [_tGroup] call AIC_fnc_clearWaypoints;
 [_cGroup] call AIC_fnc_clearWaypoints;
 [_cGroup, false] call AIC_fnc_setMarch;
@@ -761,11 +766,11 @@ if (!_isHeli && { !_isPlane }) then {
     };
 };
 
-["%1: %2 (%3) picks up group %4 (%5 units) at %6, drop %7 (%8 m from target, %11), then %9 obj '%10'", [
+["%1: %2 (%3) picks up group %4 (%5 units) at %6, drop %7 (%8 m from target, %11), then %9 obj '%10'; it was %12", [
     _side, groupId _tGroup, typeOf _veh, groupId _cGroup, _cargoCount,
     _pickupPos apply { round _x }, _dropPos apply { round _x },
     round (_dropPos distance2D _dest), _finalTask, _objective,
-    if (_isHeli) then { toLowerANSI _insert + ([" landing", ""] select (_insert isEqualTo "ROPE")) } else { "ground" }
+    if (_isHeli) then { toLowerANSI _insert + ([" landing", ""] select (_insert isEqualTo "ROPE")) } else { "ground" }, _was
 ]] call AIC_fnc_log;
 
 true

@@ -20,8 +20,10 @@
  *                 away from the base) and the vehicle is put behind it on
  *                 two ropes (ropeCreate, setTowParent), its weight on them at
  *                 most AIC_TOW_LOAD x the tower's (setMass; its own again
- *                 off the ropes, vehicle variable "AIC_towMass"). With a
- *                 player near that waits up to 3 minutes.
+ *                 off the ropes, vehicle variable "AIC_towMass"). Without
+ *                 room to put the two in line the tower drives on a little
+ *                 and tries again, 4 times. With a player near all that
+ *                 waits up to 3 minutes.
  *          HOME   to a free parking place at the base, slowly. After a rope
  *                 that broke or a tower that hangs it is hitched again, 4
  *                 times.
@@ -32,7 +34,8 @@
  *        gets one from the largest squad at that base that can spare it
  *        (keeping at least AIC_TOW_SQUAD_KEEP men).
  *     3. New tows, at most AIC_TOW_JOBS at once: the vehicle has had no
- *        contact for AIC_TOW_CALM s and no enemies are known near it. A
+ *        contact for AIC_TOW_CALM s, no enemies are known near it, and no
+ *        assault of ours is going in within AIC_TOW_FIGHT m of it. A
  *        vehicle above AIC_TOW_HEAVY kg needs a tower above AIC_TOW_TRACTOR
  *        (tracked recovery vehicle). Recovery vehicles go first, then repair
  *        trucks, then other trucks, fuel and ammunition trucks last.
@@ -160,7 +163,9 @@ private _fnc_route = {
         if (_i >= 0) then {_job set ["route", [_len, _from getDir (_path select _i)]]};
     }];
 };
-// the ends of the ropes: [rear of the tower, front of the vehicle, heights]
+// puts the two in line and ropes them: "" = done, else why not. Call it in one
+// go (isNil): this script is spread over many frames, and between two of them the
+// turned tower stood in the vehicle, which blew up both with their crews
 private _fnc_hitch = {
     params ["_tower", "_v", "_dest", ["_route", []]];
     (boundingBoxReal [_tower, "Geometry"]) params ["_tLo"];
@@ -171,10 +176,13 @@ private _fnc_hitch = {
     private _dir = getDir _tower;
     // turning round with a vehicle on the ropes takes room and time: it faces the
     // way it will take first (`_fnc_route`; the road home may well begin away
-    // from the base), with free ground before and behind it
-    if (!([_tp, AIC_FORT_PLAYER_NEAR] call _fnc_player)) then {
+    // from the base), with free ground before and behind it. Under the eyes of a
+    // player it is not turned
+    private _turn = !([_tp, AIC_FORT_PLAYER_NEAR] call _fnc_player);
+    private _dirs = [_dir];
+    if (_turn) then {
         private _home = _route param [1, _tower getDir _dest];
-        private _dirs = [0, 25, -25, 50, -50, 75, -75] apply {_home + _x};
+        _dirs = [0, 25, -25, 50, -50, 75, -75, 180, 155, 205, 130, 230] apply {_home + _x};
         private _road = (_tower nearRoads 15) param [0, objNull];
         if (!isNull _road) then {
             (getRoadInfo _road) params ["", "", "", "", "", "", "_from", "_to"];
@@ -182,22 +190,46 @@ private _fnc_hitch = {
             if ((abs ((_rd - _home + 540) % 360 - 180)) > 90) then {_rd = _rd + 180};
             _dirs insert [0, [_rd]];
         };
-        private _i = _dirs findIf {
+    };
+    // (also what stands there that is not on the map: a wreck, a wall somebody put up)
+    private _fnc_clear = {
+        (_this apply {(AGLToASL [_x select 0, _x select 1, 0]) vectorAdd [0, 0, 0.9]}) params ["_a", "_b"];
+        ((lineIntersectsSurfaces [_a, _b, _tower, _v, true, 4, "GEOM", "FIRE"]) findIf {
+            private _o = _x select 2;
+            !isNull _o && {!(_o isKindOf "CAManBase")} && {!((attachedTo _o) in [_tower, _v])}
+        }) < 0
+    };
+    private _back = (-_rear) + 5 + _front;
+    private _long = _back + _front + 1.5;
+    private _fnc_side = {
+        params ["_kinds"];
+        _dirs findIf {
             private _d = _x;
-            ([(-_rear) + 5 + _front, -9] findIf {
+            ([_back, -9] findIf {
                 private _q = _tp getPos [_x, _d + 180];
                 (nearestTerrainObjects [_q, ["TREE", "SMALL TREE", "BUILDING", "HOUSE", "WALL", "FENCE", "ROCK", "ROCKS", "POWER LINES"], 5, false]) isNotEqualTo []
-                || {((_q nearEntities [["LandVehicle", "Air"], 5]) - [_tower, _v]) isNotEqualTo []}
+                || {((_q nearEntities [_kinds, 5]) - [_tower, _v]) isNotEqualTo []}
             }) < 0
-        };
-        if (_i >= 0) then {
-            _dir = _dirs select _i;
-            _tower setDir _dir;
-            _tower setPosATL [_tp select 0, _tp select 1, 0.2];
-            _tower setVectorUp (surfaceNormal _tp);
-        };
+            && {
+                private _l = _tp getPos [2, _d + 90];
+                private _r = _tp getPos [2, _d - 90];
+                private _lb = _l getPos [_long, _d + 180];
+                private _rb = _r getPos [_long, _d + 180];
+                ([[_l, _lb], [_r, _rb], [_l, _rb], [_r, _lb], [_lb, _rb]] findIf {!(_x call _fnc_clear)}) < 0
+            }
+        }
     };
-    private _p = _tp getPos [(-_rear) + 5 + _front, _dir + 180];
+    // (rather where nobody stands: the vehicle is put down there)
+    private _i = [["LandVehicle", "Air", "CAManBase"]] call _fnc_side;
+    if (_i < 0) then {_i = [["LandVehicle", "Air"]] call _fnc_side};
+    if (_i < 0) exitWith {"no room"};
+    if (_turn) then {
+        _dir = _dirs select _i;
+        _tower setDir _dir;
+        _tower setPosATL [_tp select 0, _tp select 1, 0.2];
+        _tower setVectorUp (surfaceNormal _tp);
+    };
+    private _p = _tp getPos [_back, _dir + 180];
     _tower setVelocity [0, 0, 0];
     _v setDir _dir;
     _v setPosATL [_p select 0, _p select 1, 0.2];
@@ -215,7 +247,7 @@ private _fnc_hitch = {
         _v setVariable ["AIC_towMass", getMass _v];
         _v setMass (AIC_TOW_LOAD * (getMass _tower));
     };
-    ({!isNull _x} count _ropes) > 0 && {(getTowParent _v) isEqualTo _tower}
+    ["the ropes do not hold", ""] select (({!isNull _x} count _ropes) > 0 && {(getTowParent _v) isEqualTo _tower})
 };
 private _fnc_men = {
     // living men of a vehicle: aboard, or bailed out near by
@@ -354,7 +386,20 @@ private _fnc_toWorkshop = {
             {_x disableAI "PATH"} forEach (_in select {local _x});
             _v allowCrewInImmobile true;
             if (dynamicSimulationEnabled _v) then {_v enableDynamicSimulation false};
-            if !([_tower, _v, _job get "dest", _job getOrDefault ["route", []]] call _fnc_hitch) exitWith {[_rec, "the ropes do not hold"] call _fnc_end};
+            private _wrong = "";
+            isNil {_wrong = [_tower, _v, _job get "dest", _job getOrDefault ["route", []]] call _fnc_hitch};
+            if (_wrong isEqualTo "no room") exitWith {
+                private _tries = (_job get "tries") + 1;
+                _job set ["tries", _tries];
+                if (_tries > 4) exitWith {
+                    _rec set ["towFailed", [_v, _now]];
+                    [_rec, "no room to take it on the ropes"] call _fnc_end;
+                };
+                // round to another side of it, then once more
+                _job set ["since", _now - AIC_TOW_HITCH_TIME + 15];
+                [_g, _v getPos [16, (_v getDir _tower) + 90], 1000, 5] call _fnc_drive;
+            };
+            if (_wrong isNotEqualTo "") exitWith {[_rec, _wrong] call _fnc_end};
             _job set ["phase", "HOME"];
             _job set ["since", _now];
             _job deleteAt "look";
@@ -506,6 +551,14 @@ for "_i" from (count _workshop) - 1 to 0 step -1 do {
 
 // --- 3. new tows ------------------------------------------------------------------------------------
 private _jobs = {"tow" in _x} count _records;
+// (the fight there would send the tower back half way)
+private _fights = [];
+{
+    if ((_y getOrDefault ["state", ""]) isEqualTo "GO") then {
+        private _fp = ([_cmd, _x] call AIC_fnc_getObjective) getOrDefault ["pos", []];
+        if (count _fp >= 2) then {_fights pushBack _fp};
+    };
+} forEach (_cmd getOrDefault ["assaults", createHashMap]);
 private _candidates = [];
 {
     _y params ["_v", "_seen"];
@@ -522,7 +575,7 @@ private _candidates = [];
     private _crewG = if (_in isNotEqualTo []) then {group (_in select 0)} else {if (_out isEqualTo []) then {grpNull} else {group (_out select 0)}};
     private _crewRec = if (isNull _crewG) then {createHashMap} else {_groupData getOrDefault [hashValue _crewG, createHashMap]};
     if ((_now - (_crewRec getOrDefault ["lastEngaged", -1e6])) < AIC_TOW_CALM) then {continue};
-    if (([_cmd, _p, AIC_SUPPLY_DANGER_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo []) then {continue};
+    if (([_cmd, _p, AIC_SUPPLY_DANGER_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo [] || {(_fights findIf {(_x distance2D _p) < AIC_TOW_FIGHT}) >= 0}) then {continue};
     private _baseId = [_cmd, _p] call AIC_fnc_nearestBase;
     if (_baseId isEqualTo "") then {continue};
     private _base = [_cmd, _baseId] call AIC_fnc_getObjective;

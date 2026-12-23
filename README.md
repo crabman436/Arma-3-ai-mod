@@ -1079,7 +1079,8 @@ enemies known near it. With `convoyEscorts` convoys are safer:
 
 With `vehicleRecovery` on, a ground vehicle that can't move any more, or whose
 crew is dead, is brought home once it is safe: no contact for two
-minutes and no enemies known within 400 m. A tower drives out to it, takes it on
+minutes, no enemies known within 400 m and no attack of its side going in
+within 1200 m. A tower drives out to it, takes it on
 two ropes and tows it to a parking place at the nearest base, at walking to
 cycling pace. Recovery vehicles (Bobcat) go first, then repair trucks, then
 empty transport trucks. A truck can tow cars and APCs; a tank needs a tracked
@@ -1711,10 +1712,12 @@ are out at once. Mines the side knew of when its general started, and those of
 its own and of friendly sides, are left alone.
 
 **Feints** (`feints`, with `operations`). Once men are on their way to the main
-attack of an operation, one or two squads that can be spared show themselves at
-another enemy place, 1.2 to 8 km from it. They stay 200 m from its edge, fire at
-it and do not go in. After seven minutes, or with a quarter of their men lost,
-they go home. One feint per operation.
+attack of an operation, one or two squads that can be spared, up to a third of
+the waiting reserve among them, show themselves at another enemy place nobody
+attacks, 1.2 to 8 km from it. They stay 200 m from its edge, fire at it and do
+not go in. After seven minutes, with a quarter of their men lost, or when a real
+attack goes there, they go home. While the main attack is ready and waits for its
+hour (`hHour`) they stay longer. One feint per operation.
 
 **Early withdrawals** (`plannedWithdrawal`, with `frontPostures`). In the
 DEFENSIVE posture the general gives up a place that is no base when a much
@@ -2016,6 +2019,10 @@ from the RPT:
   supply points (`t_supply`), towing (`t_tow`, `t_tow_ends`) and getting unstuck (`t_stuck`).
   supply points (`t_supply`), towing (`t_tow`), getting unstuck (`t_stuck`),
   going in behind the squad they carried (`t_ride_follow`) and
+  supply points (`t_supply`), towing (`t_tow`), taking a vehicle on
+  the ropes in a busy battle (`t_hitch`), getting unstuck (`t_stuck`),
+  going in behind the squad they carried (`t_ride_follow`), squads that go on
+  from where they are set down (`t_set_down`) and
   vehicles that come to the squads they pick up (`t_pickup`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
   Tanoa's main airport to the farthest airfield, delivered with their orders,
