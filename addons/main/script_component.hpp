@@ -1285,8 +1285,6 @@
 #define AIC_GUN_NEAR 100
 // (setting "keepPosts": also where it is quiet, one a cycle, empty for QUIET s, by whoever is there)
 #define AIC_GUN_QUIET 30
-// a man at a static weapon counts as so many men at posts (AIC_fnc_postsHeld)
-#define AIC_POSTS_GUN 3
 // a rifleman mans a gun when he is not this much farther (m) from it than a man with a launcher, a machine
 // gun or the medic's bag (AIC_fnc_manGun, setting "rolePosts")
 #define AIC_GUN_ROLE 40

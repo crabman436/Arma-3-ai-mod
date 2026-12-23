@@ -721,13 +721,13 @@ private _fnc_mayLeave = {
 };
 
 // setting "keepPosts": the squads of one place change places in an order made with _fnc_cost, so that
-// those with the fewest men at posts and guns there go first (AIC_fnc_postsHeld). Which place gives how
+// those without posts go first and those at its static weapons last (AIC_fnc_postsHeld). Which place gives how
 // many squads stays as it is, and so does who is on that target already. Each row of the order ends
 // with the index into _infos; changed in place
 private _fnc_postsLast = {
     params ["_order", "_infos", "_target"];
     if (!_keepPosts) exitWith {};
-    private _byHome = createHashMap; // home, with launchers or without -> [rows of the order, [men at posts, turn, index]]
+    private _byHome = createHashMap; // home, with launchers or without -> [rows of the order, [what they hold, turn, index]]
     private _armor = (_target getOrDefault ["armorThreat", 0]) > 0;
     {
         private _i = _x select (count _x - 1);

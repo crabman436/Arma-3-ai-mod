@@ -483,7 +483,7 @@ if (_maxMoves > 0 && { _deficits isNotEqualTo [] }) then {
                     // (is it behind the front? the towns beside the lost one keep their squads)
                     private _rear = _baseRank == 0 || { count _homeObj == 0 }
                         || { (_lostAt findIf { (_x distance2D (_homeObj get "pos")) <= AIC_SECOND_LINE_RANGE }) < 0 };
-                    // (setting "keepPosts": of the squads of a place the one with the fewest men at posts, then the nearest)
+                    // (setting "keepPosts": of the squads of a place one without posts first, one at a static weapon last, then the nearest)
                     private _held = if (_keepPosts) then { [_rec] call AIC_fnc_postsHeld } else { 0 };
                     _ranked pushBack [_baseRank, -_surplus, _roleRank, 1e5 * _held + ((getPosATL _dLeader) distance2D _targetPos), _forEachIndex, _rear];
                 };
@@ -643,6 +643,7 @@ if (_keepPosts) then {
             || { (_rec getOrDefault ["type", ""]) isNotEqualTo "INF" }
             || { !(_task in ["DEFEND", "PATROL"]) }
             || { (_rec getOrDefault ["objective", ""]) isNotEqualTo _home }
+            || { count (_rec getOrDefault ["recover", createHashMap]) > 0 }
         ) then { continue };
         private _f = _foot getOrDefault [_home, [0, []], true];
         if (_task isEqualTo "DEFEND") then { _f set [0, (_f select 0) + 1]; } else {
