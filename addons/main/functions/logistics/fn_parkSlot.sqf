@@ -6,8 +6,8 @@
  *   motor pool on open flat ground (AIC_fnc_bestPlace): up to 20 places in rows for ground
  *   vehicles ("parkSlots"; 7 m side by side, rows 13 m apart, off roads and
  *   runways (AIC_fnc_onRunway), facing out of the base: "parkDir") and up
- *   to 6 for helicopters ("heliSlots"), each
- *   helicopter place with an invisible helipad so the pilot lands there
+ *   to 6 for helicopters ("heliSlots"; helipads that stand there come
+ *   first), each helicopter place with an invisible helipad so the pilot lands there
  *   (base key "heliPads", deleted by AIC_fnc_removeCommander).
  *   A group keeps its place while its record "home" is this base, also
  *   while it is away on a ride or an attack; a group that moves home gives
@@ -50,7 +50,7 @@ if !(_key in _obj) then {
     private _c = _obj get "pos";
     _c = [_c select 0, _c select 1, 0];
     private _otherKey = ["heliSlots", "parkSlots"] select _isHeli;
-    private _otherSlots = _obj getOrDefault [_otherKey, []];
+    private _otherSlots = +(_obj getOrDefault [_otherKey, []]);
     if !(_otherSlots isEqualType []) then { _otherSlots = []; };
     private _minCentreGap = [55, 65] select _isHeli;
     private _minSlotGap = [20, 30] select _isHeli;
@@ -81,6 +81,23 @@ if !(_key in _obj) then {
     };
     private _dir = _c getDir _centre;
     private _slots = [];
+    if (_isHeli) then {
+        // the base's own helipads first (not the invisible ones of rides), and
+        // clear of the places vehicles were given (AIC_fnc_parkVehicles)
+        {
+            private _p = getPosATL _x;
+            _p = [_p select 0, _p select 1, 0];
+            if ((_slots findIf {(_x distance2D _p) < 25}) < 0 && {count _slots < 8}) then {_slots pushBack _p};
+        } forEach ((nearestObjects [_c, ["HeliH"], (_obj getOrDefault ["radius", 300]) max 150]) select {!(_x isKindOf "Land_HelipadEmpty_F")});
+        private _places = _obj getOrDefault ["parkPlaces", []];
+        {
+            private _at = _places param [_x, []];
+            if (_at isNotEqualTo []) then {_otherSlots pushBackUnique (_at select 0)};
+        } forEach (keys (_obj getOrDefault ["parkClaims", createHashMap]));
+        private _pads = _slots apply {createVehicle ["Land_HelipadEmpty_F", _x, [], 0, "CAN_COLLIDE"]};
+        if (_pads isNotEqualTo []) then {_obj set ["heliPads", _pads]};
+    };
+    private _real = +_slots;
     for "_r" from 0 to (_rows - 1) do {
         for "_col" from 0 to (_cols - 1) do {
             private _p = (_centre getPos [(_r - (_rows - 1) / 2) * _size, _dir]) getPos [(_col - (_cols - 1) / 2) * _gap, _dir + 90];
@@ -88,6 +105,7 @@ if !(_key in _obj) then {
             // dry, flat and empty, off the roads and the runways, clear of the opposite park
             if (!surfaceIsWater _p && {!isOnRoad _p} && {!([_p] call AIC_fnc_onRunway)}
                 && {(_otherSlots findIf { (_x distance2D _p) < _minSlotGap }) < 0}
+                && {(_real findIf { (_x distance2D _p) < 35 }) < 0}
                 && {(_p isFlatEmpty [_gap * 0.4, -1, 0.3, _gap * 0.4, 0, false]) isNotEqualTo []}) then {
                 _slots pushBack _p;
                 if (_isHeli) then {

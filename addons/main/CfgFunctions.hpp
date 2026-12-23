@@ -159,6 +159,8 @@ class CfgFunctions
             class recoverCycle {};
             class dismountCarrier {};
             class parkSlot {};
+            class parkPlaces {};
+            class parkVehicles {};
             class nearestBase {};
             class supplyRoles {};
             class supplyCycle {};

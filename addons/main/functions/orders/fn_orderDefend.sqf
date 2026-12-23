@@ -45,6 +45,9 @@
  *               to its own (AIC_fnc_monitorVehiclePosts settles them);
  *               [] = the group holds one road spot on the threatened side,
  *               default []
+ *  10: BOOL   - (optional) the vehicle posts are parking places
+ *               (AIC_fnc_parkVehicles): the drive there is relaxed and no
+ *               side is held, default false
  *
  * Returns:
  *   BOOL - true if the order was applied
@@ -63,7 +66,8 @@ params [
     ["_park", [], [[]]],
     ["_sector", -1, [0]],
     ["_post", [], [[]]],
-    ["_vehPosts", [], [[]]]
+    ["_vehPosts", [], [[]]],
+    ["_parked", false, [false]]
 ];
 
 if (!isServer || {isNull _group} || {count _pos < 2}) exitWith {false};
@@ -145,18 +149,19 @@ if (_type in ["MOTOR", "MECH", "ARMOR"] && {_vehPosts isNotEqualTo []}) exitWith
     _lp = [_lp select 0, _lp select 1, 0];
     private _token = _group getVariable ["AIC_orderToken", 0];
     _group setVariable ["AIC_vehPost0", [_lp, _token]];
+    private _calm = _parked && {_threatPos isEqualTo []};
     // the side the group holds: its leader's post (AIC_fnc_garrisonCycle turns it round)
-    _group setVariable ["AIC_holdDir", if (count _threatPos >= 2) then {_center getDir _threatPos} else {_center getDir _lp}];
+    _group setVariable ["AIC_holdDir", if (_parked) then {-1} else {if (count _threatPos >= 2) then {_center getDir _threatPos} else {_center getDir _lp}}];
     private _wpM = _group addWaypoint [_lp, 0];
     _wpM setWaypointType "MOVE";
-    _wpM setWaypointBehaviour "AWARE";
+    _wpM setWaypointBehaviour (["AWARE", "SAFE"] select _calm);
     _wpM setWaypointCombatMode "YELLOW";
     _wpM setWaypointSpeed "NORMAL";
     _wpM setWaypointFormation "COLUMN";
     _wpM setWaypointCompletionRadius 15;
     private _wpH = _group addWaypoint [_lp, 0];
     _wpH setWaypointType "HOLD";
-    _wpH setWaypointBehaviour "AWARE";
+    _wpH setWaypointBehaviour (["AWARE", "SAFE"] select _calm);
     _wpH setWaypointCombatMode "YELLOW";
     _wpH setWaypointCompletionRadius 15;
     [_group, "setCurrentWaypoint", _wpM] call AIC_fnc_do;
@@ -176,6 +181,7 @@ if (_type in ["MOTOR", "MECH", "ARMOR"] && {_vehPosts isNotEqualTo []}) exitWith
             _veh setVariable ["AIC_vehPost", [[_p select 0, _p select 1, 0], _d]];
             _veh setVariable ["AIC_vehPosted", false];
             _veh setVariable ["AIC_vehHeld", nil];
+            _veh setVariable ["AIC_parkTidy", nil];
             _veh setVariable ["AIC_vehSlow", nil];
             _postedVehs pushBackUnique _veh;
             if (_nearObj && {_veh isNotEqualTo _leaderVeh}) then {

@@ -433,10 +433,17 @@ When the enemy is gone, a squad takes the block over again. This needs no
 settings in the mission; places without blocks (villages, airfields) are held as
 before.
 
-At a base, vehicles wait in a **motor pool**: rows of parking places on open,
-flat ground, engines off, with a separate helicopter park of invisible helipads.
-In a base inside a town only trucks do; fighting vehicles take posts in the
-streets.
+Vehicles that are not on guard are **parked**, engines off, spread over the
+place on small sites read from the map (`spreadParking`): at an air base or
+another base in short rows of three or four near a building or a road and beside
+the buildings, armour, trucks and light vehicles in rows of their own; in a town
+beside the houses and on the verge of the streets; in a village one or two next
+to a house. Nothing parks on a road or a runway. Groups keep away from each
+other, the vehicles of one group stand together. With `spreadParking` off, a
+base has one motor pool instead: rows of places on open, flat ground.
+Helicopters use the helipads of the base, then invisible ones on open ground.
+In a base inside a town only trucks are parked; fighting vehicles take posts in
+the streets.
 A group keeps its place while it is away on a ride. When enemies come near,
 armed vehicles leave the park for the threatened side, and return afterwards.
 
@@ -866,7 +873,8 @@ attack. The rest of the army stays parked and costs nothing.
 | `stagedAssaults` | true | Ground attacks on objectives gather in an assembly area first and come in on a broad front |
 | `transportWaves` | true | A squad with more than 3 km to its attack waits for a vehicle to come back when that is faster than walking |
 | `blockAssaults` | true | Assaults take a large town block by block instead of sweeping it from the edge to the middle (see "Phased assaults, reserves and quick-reaction forces") |
-| `useVehicleParks` | true | Vehicles wait in a motor pool at bases |
+| `useVehicleParks` | true | Vehicles that are not on guard are parked: at bases, and trucks in towns and villages too |
+| `spreadParking` | true | Parked vehicles are spread over the place on small sites (by buildings, along streets, in short rows) instead of standing in one motor pool |
 | `spreadGroups` | true | Infantry groups that bunch up are spread out |
 | `useSupplyTrucks` | true | Repair, fuel and ammo trucks are sent to vehicles that need them |
 | `useTransport` | true | Infantry ordered far away get a vehicle ride |

@@ -135,6 +135,17 @@
 // m of room a landing spot needs outside the helicopter's own radius: it comes
 // down several metres beside its pad (AIC_fnc_clearLz)
 #define AIC_LZ_CLEARANCE 10
+// parking places (AIC_fnc_parkPlaces): at most MAX per place within REACH m, at
+// most ROWS rows; TRY buildings / street pieces and open ground every GRID m
+// are looked at; a building's place needs a road within ROAD m; sites lie
+// SITE_GAP m or more apart
+#define AIC_PARK_MAX 24
+#define AIC_PARK_REACH 450
+#define AIC_PARK_ROWS 4
+#define AIC_PARK_TRY 90
+#define AIC_PARK_GRID 45
+#define AIC_PARK_ROAD 30
+#define AIC_PARK_SITE_GAP 35
 // a helicopter that cannot land at its drop LZ gets this many others, each at
 // least AIC_LZ_BAD_RADIUS m from the ones before; still in the air AIC_LZ_HOME s
 // after reaching the last one it brings its squads home (AIC_fnc_transportCycle)

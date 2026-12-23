@@ -26,6 +26,9 @@
  *     - done ("garrisonDone") once every vehicle is posted and every man
  *       on foot is placed; a known threat then turns the vehicles to it
  *       when it moves more than 45 degrees ("garrisonWatchDir").
+ *     - a group in its parking places (record "inPark", AIC_fnc_parkVehicles): each vehicle
+ *       that stands within 2 x AIC_VEHPOST_NEAR of its place is put straight
+ *       into it once, while no player is within AIC_FORT_PLAYER_NEAR.
  *   AIC_fnc_dynSimCycle parks such a group only once it is done.
  *
  * Parameters:
@@ -160,6 +163,19 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
     // the leader took over a held vehicle (his own was lost): its driver drives again
     if (!isNull _leaderVeh && {_leaderVeh getVariable ["AIC_vehHeld", false]}) then {
         [_leaderVeh, _group] call AIC_fnc_releaseVehicle;
+    };
+    if (_calm && {(_rec getOrDefault ["inPark", false]) isEqualTo true}) then {
+        {
+            private _v = _x;
+            if (_v getVariable ["AIC_parkTidy", false]) then {continue};
+            (_v getVariable "AIC_vehPost") params ["_p", "_dir"];
+            if ((_v distance2D _p) > (2 * AIC_VEHPOST_NEAR) || {(abs (speed _v)) > 0.5} || {!isTouchingGround _v}) then {continue};
+            if ((allPlayers findIf {(_x distance2D _p) < AIC_FORT_PLAYER_NEAR}) >= 0) then {continue};
+            if (((_p nearEntities [["Man", "LandVehicle", "Air"], 6]) - [_v]) isNotEqualTo []) then {continue};
+            _v setVariable ["AIC_parkTidy", true];
+            [_v, "setDir", _dir] call AIC_fnc_do;
+            [_v, "setPosATL", [_p select 0, _p select 1, 0.1]] call AIC_fnc_do;
+        } forEach _vehicles;
     };
     private _infPlaced = (_rec getOrDefault ["vehInfPlaced", false]) isEqualTo true;
     if (_infPlaced && {_holdPath} && {_calm}) then {
