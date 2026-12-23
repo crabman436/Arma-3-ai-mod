@@ -30,6 +30,24 @@ _town set ["owner", sideUnknown];
 sleep 0.5;
 [_id, (_town get "owner") isEqualTo west && { AIC_T_taken isEqualTo [] }, format ["cleared again: no event (%1)", AIC_T_taken]] call AIC_T_check;
 
+// two commanders and a third side without one, who has sat in a town since the start
+private _d = [independent, [["autoObjectives", false], ["jevEnabled", false], ["useHeadlessClients", false]]] call AIC_T_cmd;
+private _pos2 = [-1500, 0] call AIC_T_at;
+private _towns = [_c, _d] apply { [_x, _pos2, "MeOther", 200, 1, "MODULE"] call AIC_fnc_addObjective };
+private _foes = [east, _pos2, 8] call AIC_T_squad;
+private _eyes = [[west, _pos2 getPos [230, 0], 1] call AIC_T_squad, [independent, _pos2 getPos [230, 180], 1] call AIC_T_squad];
+sleep 0.5;
+{ [_x] call AIC_fnc_registerGroups; [_x] call AIC_fnc_updateObjectives; } forEach [_c, _d];
+sleep 0.5;
+[_id, (_towns findIf { (_x get "owner") isNotEqualTo east }) < 0 && { AIC_T_taken isEqualTo [] }, format ["both only learn who has it: no event (%1, %2)", _towns apply { _x get "owner" }, AIC_T_taken]] call AIC_T_check;
+{ _x set ["owner", west]; } forEach _towns;
+((_towns select 0) get "holder") set [1, west];
+{ [_x] call AIC_fnc_updateObjectives; } forEach [_c, _d];
+sleep 0.5;
+[_id, count AIC_T_taken == 1 && { ((AIC_T_taken select 0) select [0, 3]) isEqualTo ["MeOther", east, west] }, format ["it falls to the side without a commander: one event from two who see it (%1)", AIC_T_taken]] call AIC_T_check;
+{ deleteVehicle _x; } forEach ((units _foes) + (units (_eyes select 0)) + (units (_eyes select 1)));
+[independent] call AIC_fnc_removeCommander;
+
 [missionNamespace, "AIC_placeTaken", _eh] call BIS_fnc_removeScriptedEventHandler;
 AIC_T_taken = nil;
 AIC_ns set ["notes", _keptNotes];
