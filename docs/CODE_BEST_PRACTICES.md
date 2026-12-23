@@ -231,6 +231,7 @@ Verified Arma 3 engine behaviors that affect AI Commander code:
 - **Unconscious AI men (tested in-game, 2.22):** nobody shoots at a man with `setUnconscious true` and `setCaptive true`. After `setUnconscious false` an AI man on a dedicated server stays in the lying pose; `playMoveNow "UnconsciousOutProne"` gets him up, it takes 8 to 12 s until he moves normally. Damage of 0.9 set in the same frame as `setUnconscious` leaves him in a standing pose: keep it at 0.8 or less.
 - **Carrying and dragging (tested in-game, 2.22):** AI men can do both with the wounded man attached. Dragging (`AcinPknlMwlkSrasWrflDb`) makes about 1 m/s, carrying (`switchMove "AcinPercMstpSrasWrflDnon"`, then `playMoveNow "AcinPercMrunSrasWrflDf"` again and again) 2.7 m/s, with `MOVE`, `TARGET`, `AUTOTARGET`, `FSM` and `ANIM` disabled and `setDir` for the direction (`AIC_fnc_carryMan`).
 - **`moveOut` (tested in-game, 2.22):** out of a moving truck it kills the man. Wait until the truck stands.
+- **`deleteGroup` in a group's `Empty` handler (tested in-game, 2.22):** when the group was emptied by `join` / `joinSilent`, this crashes the game (access violation), because the handler runs in the middle of that command. Delete it in the next frame: `_group spawn { deleteGroup _this }`. Men who die or are deleted do no harm.
 - **Empty rifles (tested in-game, 2.22):** an AI man without a target does not reload an empty magazine, also when he gets new ones. `addPrimaryWeaponItem` puts one in.
 
 ## 11. Before you commit

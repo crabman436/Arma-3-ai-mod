@@ -24,8 +24,8 @@
             "pickupLz" helipads, appends [time, "G", ...] to "lossLog" unless
             the record is "merged" (AIC_fnc_teamCycle emptied it, nobody
             died), marks the record "removed", takes the group out of
-            "groups" (a new array) and deletes it (AIC_fnc_deleteGroup) if
-            "manageCleanup" and no "AIC_keep". The record itself is dropped
+            "groups" (a new array) and deletes it (AIC_fnc_deleteGroup, in
+            the next frame) if "manageCleanup" and no "AIC_keep". The record itself is dropped
             by the next AIC_fnc_registerGroups (the scheduled cycle may be
             iterating "groupData").
           - "VehicleAdded" [group, vehicle]: attaches the vehicle handlers
@@ -160,5 +160,7 @@ if (_kind isEqualTo "Empty") exitWith {
     };
     if (isNull _group || { _group getVariable ["AIC_keep", false] }) exitWith {};
     if !(["manageCleanup"] call _fnc_flag) exitWith {};
-    [_group] call AIC_fnc_deleteGroup;
+    // not in here: men who join another group empty this one, and deleting it
+    // before that command is done crashes the game
+    [_group] spawn AIC_fnc_deleteGroup;
 };
