@@ -82,28 +82,31 @@ if (_why isNotEqualTo "") exitWith {
 };
 
 // the ride is at its pickup again, everybody aboard
-private _squads = [];
-{
-    if (_x isEqualType grpNull && {!isNull _x}) then {
-        private _r = _groupData getOrDefault [hashValue _x, createHashMap];
-        if ((_r getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" && {(_r getOrDefault ["transport", grpNull]) isEqualTo _tGroup}
-            && {(_r getOrDefault ["transportPhase", ""]) isEqualTo "RIDE"}) then {
-            _squads pushBackUnique _x;
-            _r set ["transportPhase", "PICKUP"];
-            _r set ["phaseTime", time];
-            _r set ["taskTime", time];
-            _r set ["nearDropTime", -1];
-            _r set ["landOrderTime", -1];
+// (in one piece: AIC_fnc_transportCycle, which runs beside this, must not see it half done)
+isNil {
+    private _squads = [];
+    {
+        if (_x isEqualType grpNull && {!isNull _x}) then {
+            private _r = _groupData getOrDefault [hashValue _x, createHashMap];
+            if ((_r getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" && {(_r getOrDefault ["transport", grpNull]) isEqualTo _tGroup}
+                && {(_r getOrDefault ["transportPhase", ""]) isEqualTo "RIDE"}) then {
+                _squads pushBackUnique _x;
+                _r set ["transportPhase", "PICKUP"];
+                _r set ["phaseTime", time];
+                _r set ["taskTime", time];
+                _r set ["nearDropTime", -1];
+                _r set ["landOrderTime", -1];
+            };
         };
-    };
-} forEach ([_cargo] + (_tRec getOrDefault ["riders", []]));
-_tRec deleteAt "airGone";
-_tRec set ["airSince", time];
-private _pad = _tRec getOrDefault ["pickupLz", objNull];
-if (isNull _pad) then {_tRec set ["pickupLz", createVehicle ["Land_HelipadEmpty_F", _pickup, [], 0, "CAN_COLLIDE"]]};
-_veh setVariable ["AIC_loadCargo", _squads, true];
-_veh setVariable ["AIC_airHold", true, true];
-[_veh, "land", "NONE"] call AIC_fnc_do;
-[_tGroup, "setCurrentWaypoint", [_tGroup, _iLoad]] call AIC_fnc_do;
+    } forEach ([_cargo] + (_tRec getOrDefault ["riders", []]));
+    _tRec deleteAt "airGone";
+    _tRec set ["airSince", time];
+    private _pad = _tRec getOrDefault ["pickupLz", objNull];
+    if (isNull _pad) then {_tRec set ["pickupLz", createVehicle ["Land_HelipadEmpty_F", _pickup, [], 0, "CAN_COLLIDE"]]};
+    _veh setVariable ["AIC_loadCargo", _squads, true];
+    _veh setVariable ["AIC_airHold", true, true];
+    [_veh, "land", "NONE"] call AIC_fnc_do;
+    [_tGroup, "setCurrentWaypoint", [_tGroup, _iLoad]] call AIC_fnc_do;
+};
 ["turns round and waits at its pickup"] call _fnc_say;
 true

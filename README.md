@@ -1126,7 +1126,8 @@ near, when other squads need them to come back for them, or for more than 20
 minutes. If the hour is taken back while they are on the way (the assault has become
 too weak, night falls), they turn round with everybody aboard and wait at the pickup
 for the next one. Only a helicopter within 1 km of its landing zone flies on, and one whose
-pickup or way back is no longer safe or that is low on fuel.
+pickup or way back is no longer safe or that is low on fuel. When the assault is called off
+altogether while they are in the air, they still fly on.
 
 #### The assault goes in
 
