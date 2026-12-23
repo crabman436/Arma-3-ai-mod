@@ -228,7 +228,7 @@ private _holders = _attackers select { ((units _x) findIf { alive _x }) >= 0 && 
 _main set ["takenTime", time];
 { private _r = _x call _fnc_rec; { _r set _x } forEach [["task", "DEFEND"], ["objective", _mid], ["consolidateUntil", time + 180]] } forEach _holders;
 private _walkers = _holders select [0, 2];
-{ (_x call _fnc_rec) set ["task", "ATTACK"] } forEach _walkers;
+{ private _r = _x call _fnc_rec; _r set ["task", "ATTACK"]; _r deleteAt "consolidateUntil" } forEach _walkers;
 [_c] call AIC_fnc_garrisonStatus;
 private _wants = ((_c get "garrisons") getOrDefault [_mid, createHashMap]) getOrDefault ["desired", 0];
 private _fnc_heard = { _holders select { "briefed" in (_x call _fnc_rec) } };
