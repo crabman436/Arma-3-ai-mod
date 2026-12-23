@@ -73,7 +73,8 @@
         to call off a pickup or to send an assault in early.
         Vehicle event handlers (vehicles the group uses, guarded by
         "AIC_ehAttached" on the vehicle): "Hit" (AIC_fnc_groupEngaged for
-        the crew's group, under fire, same throttle) and "MPKilled" (fires on the server
+        the crew's group, under fire, same throttle), "GetOut" (whoever leaves
+        the driver's seat can walk) and "MPKilled" (fires on the server
         whatever the vehicle's locality): stamps "AIC_killedAt" and queues
         the wreck in "deadQueue" of the commander of the side stored in the
         vehicle variable "AIC_side".
@@ -132,6 +133,20 @@ private _fnc_attachVehicle = {
         private _shooter = if (isNull _src || { _src isKindOf "CAManBase" }) then { _src } else { effectiveCommander _src };
         if (isNull _shooter || { (side _grp getFriend side group _shooter) >= AIC_HOSTILE_FRIEND }) exitWith {};
         [_grp, true] call AIC_fnc_groupEngaged;
+    }];
+    // a vehicle made to stand (forceSpeed 0: at its post, before mines, behind its squad) passes that speed on to the
+    // man who drives it, and he keeps it on foot: he stands beside it for good, whatever his orders. Once he is out only
+    // -1 to him helps, not to the vehicle
+    _veh addEventHandler ["GetOut", {
+        params ["", "_role", "_unit"];
+        if ((toLowerANSI _role) isNotEqualTo "driver" || { !alive _unit } || { isPlayer _unit }) exitWith {};
+        private _ops = [["forceSpeed", -1]];
+        // his movement off as well (AIC_fnc_holdVehicle). A prisoner's is off for another reason: AIC_fnc_surrenderCycle
+        if (_unit getVariable ["AIC_driveOff", false] && { !captive _unit }) then {
+            _unit setVariable ["AIC_driveOff", nil];
+            _ops pushBack ["enableAI", "MOVE"];
+        };
+        [_unit, "batch", _ops] call AIC_fnc_do;
     }];
     _veh addMPEventHandler ["MPKilled", {
         params ["_veh"];
