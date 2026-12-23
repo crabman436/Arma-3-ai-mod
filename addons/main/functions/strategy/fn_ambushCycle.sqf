@@ -13,7 +13,9 @@
  *   (AIC_fnc_cacheGroup) count as well, and are brought back to go. The nearest
  *   to the enemy come first, one team a cycle, AIC_AMBUSH_MAX in all, and a
  *   place rests AIC_AMBUSH_AGAIN s after its last one. The first team of a
- *   place held from the start is put there (AIC_fnc_readyStart).
+ *   place held from the start is put there (AIC_fnc_readyStart). Half of a
+ *   squad goes back to it when it has had enough (record "sentOut",
+ *   AIC_fnc_teamGoesHome).
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -187,6 +189,10 @@ _order sort true;
         if ("initialSize" in _old) then {_old set ["initialSize", ((_old get "initialSize") - 1) max 1]};
         private _tr = _groupData getOrDefault [hashValue _team, createHashMap];
         if ("initialSize" in _tr) then {_tr set ["initialSize", (_tr get "initialSize") + 1]};
+    };
+    if (_part > 0) then {
+        private _tr = _groupData getOrDefault [hashValue _team, createHashMap];
+        _tr set ["sentOut", [_tr getOrDefault ["teamId", 0], _id, -1]];
     };
     if ([_cmd, _team, _id, _road, _dir, !isNull _engineer, (_obj getOrDefault ["readyUntil", -1]) > _now] call AIC_fnc_orderAmbush) exitWith {};
     _obj set ["ambushAt", _now];

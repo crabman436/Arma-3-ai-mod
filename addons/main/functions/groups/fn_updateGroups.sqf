@@ -81,7 +81,10 @@
  *                    after that or below AIC_MORALE_SHAKY; else 0. A group
  *                    breaks only when its morale crosses the line (it must
  *                    recover above AIC_MORALE_BREAK before it can break
- *                    again).
+ *                    again). Men sent out from their squad who may go back
+ *                    to it (AIC_fnc_teamGoesHome) do not break: morale stays
+ *                    at AIC_MORALE_BREAK, and an ambush or lookout team gets
+ *                    DEFEND of the place it came from after the loop.
  *   Records whose group is null or dead are skipped (they are removed by
  *   AIC_fnc_registerGroups). Missing records for groups in "groups" are
  *   created with AIC_fnc_newGroupRecord.
@@ -122,6 +125,7 @@ private _recentLosses = createHashMap;   // hashValue group -> men killed within
 private _ownZones = [];                  // [pos, radius] of the objectives the side holds
 private _friendlyGrid = createHashMap;   // [gx, gy] (400 m) -> [[grpKey, power], ...]
 private _breaks = [];                    // [group, record] that broke this cycle
+private _goHome = [];                    // [group, record] sent back to their squad instead
 private _recover = ([_commander, "recoverBroken"] call AIC_fnc_getSetting) isEqualTo true;
 private _crewsHome = _recover && {([_commander, "crewsGoHome"] call AIC_fnc_getSetting) isEqualTo true};
 if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
@@ -607,10 +611,13 @@ if (_useMorale) then {
                     };
                 };
                 if (!_broken && {_prev >= AIC_MORALE_BREAK} && {_morale < AIC_MORALE_BREAK} && {_canBreak}) then {
-                    if (_taskNow in ["TRANSPORT", "TRANSPORTED", "RTB"]) then {
+                    private _back = [_commander, _record] call AIC_fnc_teamGoesHome;
+                    if (_back || {_taskNow in ["TRANSPORT", "TRANSPORTED", "RTB"]}) then {
                         // defer dropping below AIC_MORALE_BREAK until dismount/arrival
                         // so _prev >= AIC_MORALE_BREAK still triggers the break then
+                        // (or until men sent out are one with their squad again)
                         _morale = AIC_MORALE_BREAK;
+                        if (_back && {_taskNow in ["AMBUSH", "LOOKOUT"]}) then {_goHome pushBack [_grp, _record]};
                     } else {
                         _record set ["brokenUntil", time + AIC_MORALE_BROKEN_TIME];
                         _record set ["brokenPos", _lPos];
@@ -724,6 +731,23 @@ private _defSmokeOn = (([_commander, "useSmoke"] call AIC_fnc_getSetting) isEqua
     };
     _grp setVariable ["AIC_retreatFrom", nil];
 } forEach _breaks;
+
+// --- men sent out go back to their squad (in one piece: the script that watches over
+// them, AIC_fnc_ambushWatch or AIC_fnc_lookoutWatch, may be doing the same just now)
+{
+    _x params ["_grp", "_record"];
+    isNil {
+        if (isNull _grp || {!((_record getOrDefault ["task", ""]) in ["AMBUSH", "LOOKOUT"])}) exitWith {};
+        private _id = (_record get "sentOut") select 1;
+        [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
+        if ([_commander, _grp, "DEFEND", ([_commander, _id] call AIC_fnc_getObjective) get "pos", _id, true] call AIC_fnc_issueOrder) then {
+            [_grp, "setSpeedMode", "FULL"] call AIC_fnc_do;
+            ["updateGroups: %1 team %2 has had enough (%3 men left), goes back to its squad at '%4'", [
+                _commander getOrDefault ["side", sideUnknown], groupId _grp, {alive _x} count (units _grp), _id
+            ]] call AIC_fnc_log;
+        };
+    };
+} forEach _goHome;
 
 _commander set ["ownPower", _totalPower];
 

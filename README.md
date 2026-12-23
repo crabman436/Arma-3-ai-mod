@@ -523,6 +523,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `recoverBroken` | true | A broken group falls back to a rally spot about a kilometre from the threat, gathers for two minutes, and is picked up and taken home to the nearest base (see "Morale, rally points and reaction times") |
 | `crewsGoHome` | true | A crew that has lost its vehicle (pilots, drivers, tank crews of up to four men) goes home like a broken group and takes no part in attacks until it has a vehicle again (needs `useMorale` and `recoverBroken`). Off: it fights on as infantry |
 | `fallBackTogether` | true | Squads that break in the same fight gather at one spot and what is left of them becomes one squad there (both need `recoverBroken`); their neighbours cover them with fire while they leave (see "Morale, rally points and reaction times"); off: each falls back alone |
+| `teamsGoHome` | true | Men sent out from their squad (an ambush, lookouts) who have had enough go back to it (see "Morale, rally points and reaction times"); off: they fall back about a kilometre on their own |
 | `replaceLosses` | true | A group back at a base after a recovery gets its dead replaced by new men of its original classes, as long as the base has men in store (`limitedSupplies`) |
 | `replaceLossesPerHour` | 24 | Most men a base replaces in an hour |
 | `surrender` | true | A broken squad that is surrounded by a much stronger enemy and out of ammunition gives up. The prisoners are driven to one of the enemy's bases, or freed when their own side gets to them (see "The wounded, ammunition and prisoners"). Off: nobody gives up |
@@ -1755,6 +1756,12 @@ squads becomes one when the smaller has lost half of its men or more. That squad
 rides home in one lift and is filled up there: as one squad, so the men it was
 short of when the two joined stay lost. Groups with `AIC_noSplit` are left as they are.
 
+**Back to the squad** (`teamsGoHome`). Three or four men on an ambush or as
+lookouts have had enough after losing one or two, while the squad they come from
+is in good order a few hundred metres behind them. They go back to it then, and
+are one squad with it again when it is quiet. If the place is lost, or the enemy
+is known to be between them and it, they fall back like any other squad.
+
 **Rally points.** A group that falls back goes to the nearest objective or
 base its side holds that is not under threat and lies behind it, never
 towards the enemy (unless there is nothing else) and never back to the place
@@ -2447,6 +2454,7 @@ from the RPT:
   `t_crew_lost` (pilots and drivers without their vehicle go home instead of attacking on foot),
   `t_crew_vehicle` (they man an empty vehicle at the base before a squad gives men for it),
   `t_fall_back` (squads beaten in the same fight fall back together),
+  `t_teams_home` (men sent out from their squad who have had enough go back to it),
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
   (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), an assault
   that waits for those who are nearly there (`t_wait_rest`),

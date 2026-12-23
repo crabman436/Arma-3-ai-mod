@@ -151,7 +151,9 @@ _order sort true;
     [_g, "setCurrentWaypoint", _wp] call AIC_fnc_do;
     {_rec set _x} forEach [
         ["task", "LOOKOUT"], ["taskPos", _spot], ["taskTime", _now], ["objective", _id], ["home", _id],
-        ["lastPos", getPosATL leader _g], ["lastMoveTime", _now], ["vehPosts", false]
+        ["lastPos", getPosATL leader _g], ["lastMoveTime", _now], ["vehPosts", false],
+        // (they go back to their squad when they have had enough: AIC_fnc_teamGoesHome)
+        ["sentOut", [_rec getOrDefault ["teamId", 0], _id, -1]]
     ];
     _out set [_id, _g];
     [_cmd, _g, _id, _spot, _from] spawn AIC_fnc_lookoutWatch;

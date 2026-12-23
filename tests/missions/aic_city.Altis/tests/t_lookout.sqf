@@ -42,6 +42,8 @@ private _n = [_c] call AIC_fnc_lookoutCycle;
 private _g = (_c getOrDefault ["lookouts", createHashMap]) getOrDefault [_objId, grpNull];
 [_id, _n == 1 && { !isNull _g } && { count units _g == 3 }, format ["three men go out (%1 team, %2 men, squads now %3)", _n, count units _g, _squads apply { count units _x }]] call AIC_T_check;
 if (isNull _g) exitWith {};
+private _sent = ((_c get "groupData") getOrDefault [hashValue _g, createHashMap]) getOrDefault ["sentOut", []];
+[_id, (_sent param [0, 0]) > 0 && { (_sent param [1, ""]) isEqualTo _objId }, format ["the commander knows them as men of that squad (%1)", _sent]] call AIC_T_check;
 private _manned = call _fnc_manned;
 [_id, _manned == 2, format ["the men at the guns stay there, no squad got a new order (%1 of 2)", _manned]] call AIC_T_check;
 [_id, ((units _g) findIf { !(_x checkAIFeature "AUTOCOMBAT") }) < 0 && { !((_guns select 0 select 1) checkAIFeature "AUTOCOMBAT") }, "those who go are off the march, the others still on it"] call AIC_T_check;
