@@ -146,9 +146,20 @@ isNil {
 };
 private _rideAt = time;
 [_id, _given && { _outside > 0 } && { _after }, format ["a ride given while %1 of the crew are still outside is not called off at once (given %2, on %3)", _outside, _given, _after]] call AIC_T_check;
-waitUntil { sleep 1; if (round (time - _rideAt) % 10 == 0) then { [_c] call AIC_fnc_transportCycle }; ({ (objectParent _x) isEqualTo _apc } count (units _squad)) == 4 || { time - _rideAt > 150 } };
-[_id, ({ (objectParent _x) isEqualTo _apc } count (units _squad)) == 4 && { (_ag call _fnc_out) == 0 } && { call _state },
-    format ["the squad is aboard after %1 s, the crew too (%2 outside)", round (time - _rideAt), _ag call _fnc_out]] call AIC_T_check;
+// (the squad may be in before the last of the crew: the vehicle waits for both)
+private _stood = getPosATL _apc;
+private _drove = 0;
+private _squadIn = -1;
+waitUntil {
+    sleep 1;
+    if (round (time - _rideAt) % 10 == 0) then { [_c] call AIC_fnc_transportCycle };
+    if ((_ag call _fnc_out) > 0) then { _drove = _drove max (_apc distance2D _stood) };
+    if (_squadIn < 0 && { ({ (objectParent _x) isEqualTo _apc } count (units _squad)) == 4 }) then { _squadIn = round (time - _rideAt) };
+    (_squadIn >= 0 && { (_ag call _fnc_out) == 0 }) || { time - _rideAt > 150 }
+};
+[_id, _squadIn >= 0 && { (_ag call _fnc_out) == 0 } && { call _state },
+    format ["the squad is aboard after %1 s, the crew after %2 s (%3 outside)", _squadIn, round (time - _rideAt), _ag call _fnc_out]] call AIC_T_check;
+[_id, _drove < 3, format ["it does not drive off while men of its crew are outside (%1 m)", _drove toFixed 1]] call AIC_T_check;
 { _apc deleteVehicleCrew _x } forEach ((crew _apc) select { (group _x) isEqualTo _squad });
 { deleteVehicle _x } forEach units _squad;
 
