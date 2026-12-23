@@ -1696,7 +1696,8 @@ from the RPT:
   feints (`t_feint`), the postures of the front
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
   fought over (`t_contested`), late reports
-  (`t_reports`), wounded men (`t_wounded`), ammunition (`t_ammo`), surrender
+  (`t_reports`), wounded men (`t_wounded`,
+  `t_wounded_edges`), ammunition (`t_ammo`), surrender
   (`t_surrender`), air defences (`t_airdefence`), guns that move and answer
   (`t_guns`), attack waves (`t_waves`), supply convoys (`t_convoy`), planes
   against a parked vehicle (`t_cas_vehicle`), a helicopter that cannot land

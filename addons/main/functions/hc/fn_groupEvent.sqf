@@ -71,14 +71,18 @@ if (_kind isEqualTo "engaged") exitWith {
     if (!isNull _group) then { [_group, [false, _arg] select (!isNil "_arg" && { _arg isEqualTo true })] call AIC_fnc_groupEngaged; };
 };
 
+// a man went down, but nobody commands his squad any more, so nobody would look after him: the hit kills him
+private _fnc_noCare = {
+    if (_kind isEqualTo "UnitDown" && { !isNil "_arg" } && { _arg isEqualType objNull } && { !isNull _arg }) then { _arg setDamage 1; };
+};
 private _cmd = [_side] call AIC_fnc_getCommander;
-if (count _cmd == 0) exitWith {};
+if (count _cmd == 0) exitWith _fnc_noCare;
 
 // only groups still under this commander's control
 private _gd = _cmd get "groupData";
-if (isNil "_gd" || { !(typeName _gd isEqualTo "HASHMAP") }) exitWith {};
+if (isNil "_gd" || { !(typeName _gd isEqualTo "HASHMAP") }) exitWith _fnc_noCare;
 private _rec = _gd get _key;
-if (isNil "_rec" || { !(typeName _rec isEqualTo "HASHMAP") } || { count _rec == 0 }) exitWith {};
+if (isNil "_rec" || { !(typeName _rec isEqualTo "HASHMAP") } || { count _rec == 0 }) exitWith _fnc_noCare;
 
 if (_kind isEqualTo "VehicleAdded") exitWith {
     if (!isNull _group && { !isNil "_arg" } && { _arg isEqualType objNull }) then { [_cmd, _group, _arg] call AIC_fnc_attachGroupEHs; };

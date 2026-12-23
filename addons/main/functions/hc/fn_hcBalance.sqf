@@ -109,7 +109,8 @@ private _candidates = (_cmd getOrDefault ["groups", []]) select {
     && { (_rec getOrDefault ["cache", []]) isEqualTo [] && { !((_rec getOrDefault ["cacheWanted", false]) isEqualTo true) } }
     // called home to be towed (AIC_fnc_towCycle)
     && { (time - (_rec getOrDefault ["towWanted", -1e6])) > 120 }
-    && { ((units _x) findIf { isPlayer _x }) < 0 }
+    // (a man looking after a wounded one has AI features off: AIC_fnc_treatMan)
+    && { ((units _x) findIf { isPlayer _x || { _x getVariable ["AIC_helping", false] } }) < 0 }
 };
 if (_candidates isEqualTo []) exitWith { 0 };
 

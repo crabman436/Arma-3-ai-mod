@@ -186,6 +186,7 @@ private _staleKeys = (keys _groupData) select {!(_x in _newData)};
             _oldGrp setVariable ["AIC_hc", nil, true];
         };
         _oldGrp setVariable ["AIC_suppress", nil];
+        _oldGrp setVariable ["AIC_wounds", nil, true]; // (AIC_fnc_woundedCycle sets it again)
         // a released group must never stay frozen by AIC (setGroupSim
         // respects "AIC_noDynSim" itself)
         if ((_oldRec isEqualType createHashMap && {(_oldRec getOrDefault ["parked", false]) isEqualTo true}) || {dynamicSimulationEnabled _oldGrp}) then {

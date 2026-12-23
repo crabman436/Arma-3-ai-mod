@@ -11,6 +11,11 @@ if (_n < 1) exitWith {};
 private _g = [west, [0, 0] call AIC_T_at, 6] call AIC_T_squad;
 private _c = [west] call AIC_T_cmd;
 [_c] call AIC_fnc_registerGroups;
+// a man who carries a wounded one has his AI features off, and those would not survive the hand-over
+private _helper = (units _g) select 2;
+_helper setVariable ["AIC_helping", true];
+[_id, ([_c] call AIC_fnc_hcBalance) == 0 && { local _g }, "a squad with a man who looks after a wounded one stays on the server"] call AIC_T_check;
+_helper setVariable ["AIC_helping", nil];
 private _moved = [_c] call AIC_fnc_hcBalance;
 private _t = time;
 waitUntil { sleep 0.5; !local _g || { time - _t > 30 } };

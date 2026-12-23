@@ -39,6 +39,14 @@ private _side = _cmd getOrDefault ["side", sideUnknown];
 private _on = ([_cmd, "woundedCare"] call AIC_fnc_getSetting) isEqualTo true;
 private _records = (values (_cmd getOrDefault ["groupData", createHashMap])) select {_x isEqualType createHashMap && {!isNull (_x getOrDefault ["group", grpNull])}};
 
+// who goes down instead of dying (AIC_fnc_manHit): the men of all squads while the setting is on,
+// also of one that was out of command for a while
+private _care = _on && {!isClass (configFile >> "CfgPatches" >> "ace_medical")};
+{
+    private _g = _x get "group";
+    if ((_g getVariable ["AIC_wounds", false]) isNotEqualTo _care) then {_g setVariable ["AIC_wounds", _care, true]};
+} forEach _records;
+
 // ---------------------------------------------------------------------------
 // trucks under way to wounded
 // ---------------------------------------------------------------------------
@@ -67,6 +75,7 @@ private _fetching = [];
         if (_taken < _room && {(_x get "state") in ["BLEED", "STABLE"]} && {alive _u} && {(_u distance2D _truck) < AIC_EVAC_REACH}) then {
             _u moveInCargo _truck;
             _x set ["state", "ABOARD"];
+            _x set ["since", _now];
             _x set ["truck", _truck];
             _taken = _taken + 1;
         };
@@ -125,13 +134,21 @@ private _waiting = [];
     if (_state isEqualTo "ABOARD") then {
         private _truck = objectParent _u;
         if (isNull _truck) exitWith {_e set ["state", "STABLE"]; _e set ["since", _now]};
-        if (_i < 0 || {(abs (speed _truck)) > 3}) exitWith {};
+        if (_i < 0 || {(abs (speed _truck)) > 3}) exitWith {
+            // nobody brings it home any more: he gets out, for the next truck
+            if ([_truck, _e get "since"] call AIC_fnc_truckGivenUp) then {
+                moveOut _u;
+                _e set ["state", "STABLE"];
+                _e set ["since", _now];
+            };
+            continue;
+        };
         moveOut _u;
-        _state = "STABLE";
-        _e set ["state", _state];
+        _e set ["state", "STABLE"];
         _e set ["since", _now - AIC_WOUND_CALM];
+        // (the aid station has him in the next cycle: he is just getting out)
+        continue;
     };
-    if ((_e get "state") isEqualTo "ABOARD") then {continue};
     if (!_on) then {
         if !([_cmd, _e, 0.25] call AIC_fnc_manUp) then {_u setDamage 1};
         continue;
