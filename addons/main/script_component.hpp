@@ -842,7 +842,7 @@
 // LEAST m or more: OFF m from the edge of a place, places within a way BENT times the straight
 // line; drives that start and end within SAME m share an answer, for which WAIT s are given; one
 // LATE m on its way asks again; it passes within POINT m of the point; a squad that gets off
-// before the place has WALK m to go at most
+// before the place has WALK m to go at most and gets no new ride there for FOOT s
 #define AIC_ROAD_LEAST 1000
 #define AIC_ROAD_OFF 300
 #define AIC_ROAD_BENT 1.5
@@ -851,6 +851,7 @@
 #define AIC_ROAD_LATE 1000
 #define AIC_ROAD_POINT 80
 #define AIC_ROAD_WALK 2000
+#define AIC_ROAD_FOOT 1500
 // the armed vehicle that goes with it (AIC_fnc_escortFor, AIC_fnc_escortWatch): a group of
 // STRENGTH or more; speeds set every PERIOD s, GAP m ahead of the truck at SPEED km/h; in a
 // fight it stays until QUIET s after the last shot, FIGHT s at most

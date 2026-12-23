@@ -1583,7 +1583,8 @@ rides, columns, tanks and cars on their way to an attack or to a place they
 defend, trucks for the wounded and with supplies, and all of them on their way
 home. A column asks once for all its vehicles. If every road leads past the
 enemy, squads get off before him and walk when it is no more than 2 km from
-there; everybody else drives on.
+there (no truck picks them up again to take them past him); everybody else
+drives on.
 
 **Quick-reaction forces** (`useQRF`, with `manageGarrisons`). Every base the
 general holds with at least two (`qrfMinVehicleGroups`) motorised or mechanised

@@ -18,7 +18,10 @@
  *     DIRECT - it drives as it would have
  *     NONE   - every road leads past the enemy: a squad gets off before the
  *              place when it has no more than AIC_ROAD_WALK m to go from there
- *              and has come AIC_ROAD_LEAST m; everybody else drives on
+ *              and has come AIC_ROAD_LEAST m, and walks the rest (record
+ *              "roadWalk": [where it gets off, position and objective of its
+ *              order, time]: AIC_fnc_issueOrder gives it no new ride there);
+ *              everybody else drives on
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -128,7 +131,11 @@ private _script = {
             || {!([_d] call _fnc_waits) && {((_d get "veh") distance2D _from) > _out - 200}}) exitWith {false};
         [_g, _rec get "wpUnload"] setWaypointPosition [_stop, 0];
         {_rec set [_x, +_stop]} forEach ["dropPos", "taskPos"];
-        {_x set ["dropPos", +_stop]} forEach ([_d] call _fnc_cargo);
+        {
+            _x set ["dropPos", +_stop];
+            private _final = _x getOrDefault ["final", createHashMap];
+            _x set ["roadWalk", [+_stop, +(_final getOrDefault ["pos", _d get "goal"]), _final getOrDefault ["objective", ""], time]];
+        } forEach ([_d] call _fnc_cargo);
         {
             {if ((_x get "group") isEqualTo _g) then {_x set ["goal", +_stop]}} forEach (_x get "members");
         } forEach (_cmd getOrDefault ["columns", []]);

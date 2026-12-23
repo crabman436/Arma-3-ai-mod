@@ -161,4 +161,17 @@ waitUntil {
 private _new = _tRec2 getOrDefault ["dropPos", _drop2];
 [_id, _out2 isNotEqualTo [], format ["no road leads round the ring: the second squad is out after %1 s (answer after %2 s)", _out2 param [0, -1], round _asked2]] call AIC_T_check;
 [_id, _out2 isNotEqualTo [] && { _gap2 > AIC_ROAD_OFF - 60 } && { ((_out2 select 1) distance2D _far) < AIC_ROAD_WALK + 200 }, format ["before the enemy: %1 m from his places at least, %2 m to go, its drop was %3 m from the place", round _gap2, if (_out2 isEqualTo []) then { -1 } else { round ((_out2 select 1) distance2D _far) }, round (_drop2 distance2D _far)]] call AIC_T_check;
+// the same order again (GO, the reserve goes in, "stuck"): it walks on and is not driven past the enemy by the
+// truck that has just let it off. Without the note of it the truck would come
+private _fnc_free = { [_c] call AIC_fnc_updateGroups; [_c] call AIC_fnc_transportCycle; (_tRec2 getOrDefault ["task", ""]) isNotEqualTo "TRANSPORT" };
+_t = time;
+waitUntil { sleep 3; (call _fnc_free) || { time - _t > 60 } };
+private _sRec2 = _squad2 call _fnc_rec;
+(_c get "settings") set ["transportMinDistance", 600];
+private _tasks = [_tRec2, _sRec2] apply { _x getOrDefault ["task", ""] };
+[_c, _squad2, "DEFEND", _far, _own2 get "id", true] call AIC_fnc_issueOrder;
+[_id, (_sRec2 getOrDefault ["task", ""]) isEqualTo "DEFEND" && { "roadWalk" in _sRec2 }, format ["the same order again: it walks the rest, %1 m (%2, before %3)", round ((leader _squad2) distance2D _far), _sRec2 getOrDefault ["task", ""], _tasks]] call AIC_T_check;
+_sRec2 deleteAt "roadWalk";
+[_c, _squad2, "DEFEND", _far, _own2 get "id", true] call AIC_fnc_issueOrder;
+[_id, (_sRec2 getOrDefault ["task", ""]) isEqualTo "TRANSPORTED", format ["(without the note it would ride again: %1)", _sRec2 getOrDefault ["task", ""]]] call AIC_T_check;
 [_id, ({ alive _x } count [_truck, _car, _help, _truck2]) == 4, "all vehicles are whole"] call AIC_T_check;
