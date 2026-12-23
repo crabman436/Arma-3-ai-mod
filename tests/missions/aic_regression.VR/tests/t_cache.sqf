@@ -31,6 +31,13 @@ _rec set ["cacheSeen", time - 1000];
 [_c] call AIC_fnc_cacheCycle;
 [_id, count (units _g) == 6, format ["one that waits for a ride to an attack stays (%1 of 6 men there)", count (units _g)]] call AIC_T_check;
 _rec deleteAt "rideWait";
+// nor one with a man who looks after a wounded one (AIC_fnc_treatMan)
+private _helper = (units _g) select 2;
+_helper setVariable ["AIC_helping", true];
+_rec set ["cacheSeen", time - 1000];
+[_c] call AIC_fnc_cacheCycle;
+[_id, count (units _g) == 6, format ["one with a man who looks after a wounded one stays (%1 of 6 men there)", count (units _g)]] call AIC_T_check;
+_helper setVariable ["AIC_helping", nil];
 _rec deleteAt "cacheSeen";
 [_c, _g] call AIC_fnc_uncacheGroup;
 

@@ -190,6 +190,8 @@ private _flying = (values (_cmd getOrDefault ["drones", createHashMap])) apply {
         && { count _alive >= 2 }
         && { !(_grp getVariable ["AIC_noCache", false]) && { !(_grp getVariable ["AIC_noDynSim", false]) } }
         && { _task isEqualTo "IDLE" || { _task isEqualTo "DEFEND" && { (_rec getOrDefault ["garrisonDone", false]) isEqualTo true } } }
+        // (nor one with a man who looks after a wounded one: AIC_fnc_treatMan)
+        && { (_alive findIf { _x getVariable ["AIC_helping", false] }) < 0 }
         // (men off duty have left their posts for a while: AIC_fnc_garrisonLife)
         && { isNull (_grp getVariable ["AIC_life", scriptNull]) }
         && { (time - (_rec getOrDefault ["lastEngaged", -1e6])) > AIC_CACHE_CALM }

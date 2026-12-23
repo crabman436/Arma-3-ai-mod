@@ -27,6 +27,9 @@ _rec set ["serverUntil", time + _seconds];
 // (on its way to a client just now, AIC_fnc_hcSettle: it counts as local until it is there)
 if (_group getVariable ["AIC_resettle", false]) exitWith {false};
 if (local _group) exitWith {true};
+// (a man who carries a wounded one has his AI features off on that machine: they come on again only
+// where he is then, AIC_fnc_carryMan. The caller asks again)
+if (((units _group) findIf {_x getVariable ["AIC_helping", false]}) >= 0) exitWith {false};
 // (as before a hand-over; AIC_fnc_registerGroups puts the rest right once it is here)
 [_group, false] call AIC_fnc_setMarch;
 [_group, true] call AIC_fnc_garrisonPath;
