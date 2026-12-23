@@ -7,7 +7,7 @@
  *   been begun ("smokeRequests"), AIC_GUN_STAY s at most. With setting
  *   "gunsLeaveAtOnce" off also after the fire before an assault ("prepFired")
  *   for the assault's smoke, until AIC_GUN_SMOKE_WAIT s after the last round
- *   has landed; on, another battery lays it, or this one from its new
+ *   has landed (without smoke rounds on board only until then); on, another battery lays it, or this one from its new
  *   position. It takes no other
  *   mission than smoke then (AIC_fnc_artyGuns). Vehicles drive AIC_GUN_DRIVE m to another
  *   flat spot; a mortar or gun on the ground is taken down, carried
@@ -62,7 +62,9 @@ if (!(([_cmd, "gunsLeaveAtOnce"] call AIC_fnc_getSetting) isEqualTo true) && {co
             ((_cmd getOrDefault ["smokeRequests", []]) findIf {(_x param [2, ""]) isEqualTo (_a getOrDefault ["id", "-"]) && {!((_x param [3, false]) isEqualTo true)}}) >= 0
         }
     };
-    waitUntil {sleep 1; time > (_shot + _lands + AIC_GUN_SMOKE_WAIT) || {!(call _fnc_smokeDue)}};
+    // (rocket launchers have no smoke to lay: they stay until the last round is down only)
+    private _wait = [0, AIC_GUN_SMOKE_WAIT] select ((_guns findIf {alive _x && {([_x, "SMOKE"] call AIC_fnc_gunRounds) > 0}}) >= 0);
+    waitUntil {sleep 1; time > (_shot + _lands + _wait) || {!(call _fnc_smokeDue)}};
     waitUntil {sleep 1; time > (_cmd getOrDefault ["lastSmokeTime", -1]) + 20};
 };
 // half a smoke screen hides nobody: the battery lays the rest of it first
