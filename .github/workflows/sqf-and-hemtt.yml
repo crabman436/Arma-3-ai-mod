@@ -27,6 +27,8 @@ jobs:
           python-version: "3.12"
       - name: Run SQF linter
         run: python3 tests/lint-sqf.py
+      - name: Test the linter (does it still find what it is there for?)
+        run: python3 tests/test-lint.py
 
   hemtt:
     name: HEMTT check & build

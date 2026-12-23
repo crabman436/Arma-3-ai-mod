@@ -1573,7 +1573,7 @@ def check_sqf_files(
 
         # 3) 0 = prefix
         for m in re.finditer(r"(?:^|[;{\n]|\b(?:then|else|do)\b)[ \t]*0[ \t]*=(?!=)", code_only):
-            ln = code_only.count("\n", 0, m.start()) + 1
+            ln = code_only.count("\n", 0, m.end()) + 1
             errors.append(f"{rel}:{ln}: forbidden `0 = ` assignment prefix")
 
         # 4) Unprivated locals (scope-aware)
