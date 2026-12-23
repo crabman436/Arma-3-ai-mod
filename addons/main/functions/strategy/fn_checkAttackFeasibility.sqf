@@ -20,7 +20,7 @@
 
     Parameters:
         0: HASHMAP - target record ("task", "urban", "required", "requiredBase", "requiredMin", "committed", "id", "kind")
-        1: ARRAY   - candidate group info HashMaps ("power", "rawPower", "type", "hv", "home", "garrisoned", "qrfBase", "outpost")
+        1: ARRAY   - candidate group info HashMaps ("power", "rawPower", "type", "hv", "home", "garrisoned", "qrfBase", "outpost", "opReserve")
         2: BOOL    - true if the target is an ATTACK already holding force (hysteresis)
         3: HASHMAP - garrison status map (read-only: "surplus", "released")
         4: HASHMAP - running released power per garrison base id (read-only)
@@ -65,7 +65,9 @@ private _fnc_isHome = {
 
 private _fnc_surplusHome = {
     params ["_info"];
-    if ((_info getOrDefault ["qrfBase", ""]) != "") exitWith { "" };
+    // (the reserve of an operation is not counted among the guard of the place
+    // it waits at, AIC_fnc_garrisonStatus: what that place can spare is no limit)
+    if ((_info getOrDefault ["qrfBase", ""]) != "" || { (_info getOrDefault ["opReserve", false]) isEqualTo true }) exitWith { "" };
     if ((_info getOrDefault ["outpost", []]) isNotEqualTo []) exitWith { "" };
     if (!_manageGarrisons || { !((_info getOrDefault ["garrisoned", false]) isEqualTo true) }) exitWith { "" };
     if ([_info] call _fnc_isHome) exitWith { "" };

@@ -1,7 +1,8 @@
 // the next attack is ready when the first town falls (setting "keepPressure"): while it goes well
 // there the next aim is known and the reserve is kept for it, unless the attack gets stuck or
 // becomes expensive, also when the attackers are thrown out again; a lost base comes before the
-// next aim; after the capture the force sets out together; those who come later come in
+// next aim; after the capture the force sets out together, the reserve also when nobody else
+// can be spared; those who come later come in
 // waves; the vehicles are for the attack, not for what is left of a beaten squad
 #include "\z\aic\addons\main\script_component.hpp"
 
@@ -62,10 +63,12 @@ private _first = count (call _fnc_reserve);
 [_id, ((call _fnc_op) getOrDefault ["main", ""]) == _mid && { _attackers isNotEqualTo [] } && { _first > 0 } && { !("next" in (call _fnc_op)) },
     format ["setup: %1 squads attack the first town, %2 are the reserve", count _attackers, _first]] call AIC_T_check;
 if (_attackers isEqualTo []) exitWith {};
-{ { _x setPosATL ((_main get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _x); } forEach _attackers;
+// (the assault is planned while they are still outside: who is in there already gets none)
 _c set ["assaults", createHashMap];
 private _a = [_c, _attackers select 0, _main get "pos", _mid] call AIC_fnc_assaultFor;
+if !(_mid in (_c get "assaults")) exitWith { [_id, false, "setup: an assault on the first town"] call AIC_T_check };
 { _a set _x } forEach [["state", "GO"], ["goTime", time], ["contactTime", time]];
+{ { _x setPosATL ((_main get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _x); } forEach _attackers;
 
 _set set ["keepPressure", false];
 [_c] call AIC_fnc_operationCycle;
@@ -159,6 +162,19 @@ call _fnc_plan;
 _op = call _fnc_op;
 [_id, (_op getOrDefault ["main", ""]) == _nid && { (_op get "n") == 2 } && { (_op getOrDefault ["reserveTo", ""]) == _nid }, format ["the next operation starts in the same cycle ('%1', number %2)", _op getOrDefault ["main", ""], _op getOrDefault ["n", 0]]] call AIC_T_check;
 [_id, "gather" in _op && { ([_nid] call _fnc_on) isEqualTo [] } && { count (call _fnc_reserve) == count _res }, format ["too few are free for it: nobody sets out alone (%1)", count ([_nid] call _fnc_on)]] call AIC_T_check;
+// (the places behind can spare nobody: the reserve alone is enough for a weak place, and goes at once)
+_strong = 8;
+private _before = _squads apply { private _r = _x call _fnc_rec; ["task", "objective", "taskPos", "taskTime"] apply { [_x, _r getOrDefault [_x, false]] } };
+private _ours = ((_c get "objectives") select { (_x getOrDefault ["owner", sideUnknown]) isEqualTo west }) apply { [_x, _x getOrDefault ["garrison", 0]] };
+{ (_x select 0) set ["garrison", 1000] } forEach _ours;
+call _fnc_plan;
+private _alone = [_nid] call _fnc_on;
+[_id, "left" in _op && { (_res findIf { !(_x in _alone) }) < 0 }, format ["nobody else can be spared: the reserve sets out for a weak place all the same (%1 squads, %2 of the reserve)", count _alone, count _res]] call AIC_T_check;
+{ (_x select 0) set ["garrison", _x select 1] } forEach _ours;
+{ private _r = _x call _fnc_rec; { _r set _x } forEach (_before select _forEachIndex) } forEach _squads;
+{ (_x call _fnc_rec) set ["opReserve", true] } forEach _res;
+{ _op deleteAt _x } forEach ["left", "wave"];
+_op set ["gather", time];
 _strong = 20;
 call _fnc_plan;
 private _out = [_nid] call _fnc_on;
@@ -174,6 +190,13 @@ private _keep = (_out - [_late]) select [0, 5];
     { _r set [_x select 0, _x select 1] } forEach [["task", "DEFEND"], ["objective", _base get "id"], ["taskPos", _basePos], ["taskTime", time]];
     if (_x isEqualTo _late) then { _r deleteAt "consolidateUntil"; _r set ["home", ""]; _r set ["objective", ""] } else { _x setVariable ["AIC_hold", true] };
 } forEach _squads;
+// (two of them are the new reserve, which comes before any wave: the free one is not needed for it)
+[_c] call AIC_fnc_operationCycle;
+{
+    private _r = _x call _fnc_rec;
+    _r set ["opReserve", true];
+    _r set ["objective", _op get "place"];
+} forEach ((_squads select { !(_x in (_keep + _attackers)) && { _x isNotEqualTo _late } }) select [0, 2]);
 _op set ["left", time - 10];
 _op set ["wave", time - 10];
 call _fnc_plan;
@@ -182,7 +205,7 @@ _op set ["wave", time - AIC_NEXT_GATHER - 10];
 { private _r = _late call _fnc_rec; _r set _x } forEach [["task", "DEFEND"], ["objective", ""], ["home", ""], ["taskTime", time]];
 call _fnc_plan;
 private _goes = _late in ([_nid] call _fnc_on);
-[_id, _waits && { _goes } && { count (_keep arrayIntersect ([_nid] call _fnc_on)) == count _keep }, format ["a single squad does not follow at once (%1), with the next wave it does (%2); the %3 on their way go on", _waits, _goes, count _keep]] call AIC_T_check;
+[_id, _waits && { _goes } && { count (call _fnc_reserve) == 2 } && { count (_keep arrayIntersect ([_nid] call _fnc_on)) == count _keep }, format ["a single squad does not follow at once (%1), with the next wave it does (%2); the %3 on their way go on (%4 in reserve)", _waits, _goes, count _keep, count (call _fnc_reserve)]] call AIC_T_check;
 
 // --- one truck -------------------------------------------------------------------------------------------
 _set set ["useTransport", true];
