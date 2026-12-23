@@ -55,7 +55,7 @@ isNil {
     private _men = _allUnits select { alive _x && { _x isNotEqualTo _leader } };
     if (!alive _leader || { _men isEqualTo [] } || { (_allUnits findIf { isPlayer _x || { !isNull objectParent _x } }) >= 0 }) exitWith {};
 
-    private _vars = ["AIC_garrisonSpot", "AIC_garrisonStance", "AIC_sentry", "AIC_buildingPos", "AIC_building", "AIC_mags", "AIC_ownVehicle"];
+    private _vars = ["AIC_garrisonSpot", "AIC_garrisonWatch", "AIC_garrisonStance", "AIC_sentry", "AIC_buildingPos", "AIC_building", "AIC_mags", "AIC_ownVehicle"];
     private _cache = _men apply {
         private _u = _x;
         [typeOf _u, getUnitLoadout _u, getPosASL _u, getDir _u, damage _u, skill _u, rank _u, unitPos _u,

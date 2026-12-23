@@ -381,7 +381,7 @@ if (_start) exitWith { _made };
                 // (its hull would swing over the men who sit beside it: AIC_fnc_crewWatch)
                 && { (_v getVariable ["AIC_restCrew", []]) isEqualTo [] } && { ((getPosATL _v) nearEntities [["CAManBase"], 6]) isEqualTo [] }
                 && { (side (group (effectiveCommander _v))) isEqualTo _side || { (crew _v) isEqualTo [] } }
-                && { allPlayers isEqualTo [] || { (allPlayers findIf { (_x distance _v) < AIC_FORT_PLAYER_NEAR }) < 0 } }) then {
+                && { allPlayers isEqualTo [] || { ((allPlayers - entities "HeadlessClient_F") findIf { (_x distance _v) < AIC_FORT_PLAYER_NEAR }) < 0 } }) then {
                 // (on its owner, in this order: a parked vehicle may belong to a headless client's group)
                 private _vPos = getPosATL _v;
                 [_v, "setDir", _pDir] call AIC_fnc_do;

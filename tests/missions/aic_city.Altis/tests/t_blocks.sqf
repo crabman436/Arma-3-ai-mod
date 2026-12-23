@@ -88,13 +88,19 @@ _gap = 1e6;
 // --- into position
 private _t0 = time;
 private _fnc_done = { { (_x getOrDefault ["garrisonDone", false]) isEqualTo true } count _recs };
+private _fnc_atPost = { { alive _x && { (_x distance2D ((_x getVariable ["AIC_vehPost", [[0, 0, 0]]]) select 0)) < 25 } } count _have };
 private _half = -1;
+private _lastN = 0;
+private _lastAt = time;
 waitUntil {
     sleep 5;
     [_c] call AIC_fnc_monitorOrders;
     private _n = call _fnc_done;
     if (_half < 0 && { _n >= 12 }) then { _half = time - _t0; };
-    _n >= 24 || { time - _t0 > 360 }
+    if (_n != _lastN) then { _lastN = _n; _lastAt = time };
+    // (one squad or the other never gets there: enough of them, and no new one for a minute, will do, once the vehicles
+    // that are looked at below had their time too)
+    (_n >= 24 || { _n >= 20 && { time - _lastAt > 60 } }) && { (call _fnc_atPost) >= 0.7 * count _have } || { time - _t0 > 360 }
 };
 [_id, (call _fnc_done) >= 20, format ["%1 of 24 squads in their positions after %2 s, half of them after %3 s", call _fnc_done, round (time - _t0), round _half]] call AIC_T_check;
 private _men = [];
@@ -107,7 +113,7 @@ private _near = 0;
     _near = _near + ({ alive _x && { (_x distance2D _p) < 110 } } count units _x);
 } forEach _squads;
 [_id, _near >= 0.85 * count _men, format ["%1 of %2 men within 110 m of their squad's post", _near, count _men]] call AIC_T_check;
-private _atPost = { alive _x && { (_x distance2D ((_x getVariable "AIC_vehPost") select 0)) < 25 } } count _have;
+private _atPost = call _fnc_atPost;
 [_id, _atPost >= 0.7 * count _have, format ["%1 of %2 vehicles at their posts", _atPost, count _have]] call AIC_T_check;
 
 // --- a threat in the south: a squad told to take that side gets a block there

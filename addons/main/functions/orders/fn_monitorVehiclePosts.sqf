@@ -162,7 +162,7 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
             && {(_x distance2D ((_x getVariable "AIC_vehPost") select 0)) <= (3 * AIC_VEHPOST_HOLD)}
         };
         {
-            [_x, _group, _threatPos, !_hasThreat] call AIC_fnc_holdVehicle;
+            [_x, _group] call AIC_fnc_holdVehicle;
         } forEach _reHold;
     };
     // the leader took over a held vehicle (his own was lost): its driver drives
@@ -177,7 +177,7 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
             if (_v getVariable ["AIC_parkTidy", false]) then {continue};
             (_v getVariable "AIC_vehPost") params ["_p", "_dir"];
             if ((_v distance2D _p) > (2 * AIC_VEHPOST_NEAR) || {(abs (speed _v)) > 0.5} || {!isTouchingGround _v}) then {continue};
-            if ((allPlayers findIf {(_x distance2D _p) < AIC_FORT_PLAYER_NEAR}) >= 0) then {continue};
+            if (((allPlayers - entities "HeadlessClient_F") findIf {(_x distance2D _p) < AIC_FORT_PLAYER_NEAR}) >= 0) then {continue};
             if (((_p nearEntities [["Man", "LandVehicle", "Air"], 6]) - [_v]) isNotEqualTo []) then {continue};
             _v setVariable ["AIC_parkTidy", true];
             [_v, "setDir", _dir] call AIC_fnc_do;
@@ -212,7 +212,7 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
             if (_vehicles isNotEqualTo []) then {[_vehicles, "doWatch", _threatPos] call AIC_fnc_do};
             if (_infPlaced) then {
                 private _watchFoot = (units _group) select {alive _x && {isNull objectParent _x} && {!(_x getVariable ["AIC_sentry", false])}};
-                if (_watchFoot isNotEqualTo []) then {[_watchFoot, "doWatch", _threatPos] call AIC_fnc_do};
+                [_watchFoot, _threatPos] call AIC_fnc_lookOut;
             };
         };
     };

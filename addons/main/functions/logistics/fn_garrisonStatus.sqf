@@ -169,7 +169,10 @@ if (([_cmd, "secondLine"] call AIC_fnc_getSetting) isEqualTo true) then {
         private _guard = _x getOrDefault ["guardMost", 0];
         // (a scout has been there since: what he saw, as for the planner, AIC_fnc_buildTargets)
         if ((_x getOrDefault ["reconContacts", 0]) >= 0 && { (_x getOrDefault ["reconTime", -1e6]) >= _lostTime }) then {
-            _guard = _guard min (_x getOrDefault ["estPower", 0]);
+            private _saw = _x getOrDefault ["estPower", 0];
+            // (one who left with the first enemies he saw: there are at least these, AIC_fnc_lostTo)
+            if !((_x getOrDefault ["reconWatched", false]) isEqualTo true) then { _saw = _saw max (_guard * AIC_LOST_TO_SEEN) };
+            _guard = _guard min _saw;
         };
         private _lostPos = _x getOrDefault ["pos", []];
         if (_guard <= 0 || { count _lostPos < 2 }) then { continue };

@@ -68,15 +68,18 @@ if (_prof) then {
     };
 };
 
-// three pieces, one after the other: in the opening (AIC_fnc_commanderLoop) each runs in one go, with a
+// pieces, one after the other: in the opening (AIC_fnc_commanderLoop) each runs in one go, with a
 // few frames between them (what the orders started runs there); in every later cycle they just follow each other
 private _opening = canSuspend && { (_cmd getOrDefault ["opening", false]) isEqualTo true };
+// (s of orders given in one go in the opening: with a large army all of them together would stop the server for seconds)
+private _slice = if (_opening) then { [_cmd, "openingSlice"] call AIC_fnc_getSetting } else { 0 };
+private _infPlan = [];
 private _fnc_piece = {
     params ["_piece"];
     if (_opening) then { isNil _piece; sleep 0.001; } else { call _piece; };
 };
 
-[{ // --- the first piece: the picture, the plan and its orders
+[{ // --- the first piece: the picture and the plan
 // 1-2. own forces
 [_cmd] call AIC_fnc_registerGroups; if (_prof) then { ["registerGroups"] call _fnc_prof; };
 [_cmd] call AIC_fnc_updateGroups; if (_prof) then { ["updateGroups"] call _fnc_prof; };
@@ -136,7 +139,6 @@ _cmd set ["lastPlanTime", time];
 // in plan order an APC would be gone before the squad next to it asks for a ride
 private _planData = _cmd get "groupData";
 if (isNil "_planData" || { !(typeName _planData isEqualTo "HASHMAP") }) then { _planData = createHashMap; };
-private _infPlan = [];
 private _otherPlan = [];
 {
     if !(typeName _x isEqualTo "HASHMAP") then { continue };
@@ -150,32 +152,52 @@ private _otherPlan = [];
     };
 } forEach _plan;
 _infPlan append _otherPlan;
+}] call _fnc_piece;
 
-{
-    private _group = _x getOrDefault ["group", grpNull];
-    private _task = _x getOrDefault ["task", ""];
-    if (isNull _group || { _task isEqualTo "" }) then { continue };
-    if (!alive leader _group && { ((units _group) findIf { alive _x }) < 0 }) then { continue };
+// --- the second: the orders of the plan
+private _fnc_order = {
+    params ["_entry"];
+    private _group = _entry getOrDefault ["group", grpNull];
+    private _task = _entry getOrDefault ["task", ""];
+    if (isNull _group || { _task isEqualTo "" }) exitWith {};
+    if (!alive leader _group && { ((units _group) findIf { alive _x }) < 0 }) exitWith {};
 
-    private _pos = _x getOrDefault ["pos", []];
+    private _pos = _entry getOrDefault ["pos", []];
     if !(_pos isEqualType []) then { _pos = []; };
-    private _objective = _x getOrDefault ["objective", ""];
+    private _objective = _entry getOrDefault ["objective", ""];
     if !(_objective isEqualType "") then { _objective = ""; };
 
     // a plan reaches the groups after the staff work ("orderDelay"; 0 = at once)
     [_cmd, _group, _task, _pos, _objective] call AIC_fnc_queueOrder;
-} forEach _infPlan;
+};
+if (_opening && { _slice > 0 }) then {
+    // the same orders in the same sequence, as many in one go as fit into "openingSlice" (one at least)
+    private _i = 0;
+    while { _i < count _infPlan } do {
+        isNil {
+            private _end = diag_tickTime + _slice;
+            while { _i < count _infPlan } do {
+                [_infPlan select _i] call _fnc_order;
+                _i = _i + 1;
+                if (diag_tickTime >= _end) then { break };
+            };
+        };
+        sleep 0.001;
+    };
+} else {
+    [{ { [_x] call _fnc_order; } forEach _infPlan; }] call _fnc_piece;
+};
 [_cmd] call AIC_fnc_drainOrders; if (_prof) then { ["queue+drain"] call _fnc_prof; };
-}] call _fnc_piece;
 
-[{ // --- the second: the garrisons
+// --- the third: the garrisons
 // 9. logistics: garrisons between owned objectives / bases, then transports
-[_cmd] call AIC_fnc_garrisonCycle; if (_prof) then { ["garrisonCycle"] call _fnc_prof; };
+private _fnc_garrisons = { [_cmd] call AIC_fnc_garrisonCycle; if (_prof) then { ["garrisonCycle"] call _fnc_prof; }; };
+// (in the opening it cuts its own orders into slices)
+if (_opening && { _slice > 0 }) then { call _fnc_garrisons; } else { [_fnc_garrisons] call _fnc_piece; };
+
+[{ // --- the fourth: everything else
 // guns of a place under attack that lost their man
 [_cmd] call AIC_fnc_manGuns; if (_prof) then { ["manGuns"] call _fnc_prof; };
-}] call _fnc_piece;
-
-[{ // --- the third: everything else
 // where it is quiet, half of the garrison is off duty
 [_cmd] call AIC_fnc_garrisonLife; if (_prof) then { ["garrisonLife"] call _fnc_prof; };
 // crews of parked vehicles rest beside them
@@ -198,6 +220,8 @@ _infPlan append _otherPlan;
 [_cmd] call AIC_fnc_supplyCycle; if (_prof) then { ["supplyCycle"] call _fnc_prof; };
 // what the bases have in store, for everybody to see
 [_cmd] call AIC_fnc_depotCycle; if (_prof) then { ["depotCycle"] call _fnc_prof; };
+// who is short of what, for the log
+[_cmd] call AIC_fnc_needCycle; if (_prof) then { ["needCycle"] call _fnc_prof; };
 // (what the side holds when its commander starts is ready at once)
 if ((_cmd getOrDefault ["opening", false]) isEqualTo true) then {
     [_cmd] call AIC_fnc_readyStart;
@@ -215,10 +239,13 @@ if ((_cmd getOrDefault ["opening", false]) isEqualTo true) then {
 
 // squads sent into a town in this cycle: who is nearer to whose block?
 [_cmd] call AIC_fnc_tradeBlocks; if (_prof) then { ["tradeBlocks"] call _fnc_prof; };
+}] call _fnc_piece;
 
+[{ // --- the fifth: what follows up on orders
 // 10. follow up on running orders
 [_cmd] call AIC_fnc_freeVehicles; if (_prof) then { ["freeVehicles"] call _fnc_prof; };
 [_cmd] call AIC_fnc_monitorOrders; if (_prof) then { ["monitorOrders"] call _fnc_prof; };
+[_cmd] call AIC_fnc_launcherPosts; if (_prof) then { ["launcherPosts"] call _fnc_prof; };
 [_cmd] call AIC_fnc_assaultCycle; if (_prof) then { ["assaultCycle"] call _fnc_prof; };
 
 // 10a. split squads back together, remnants into groups with room

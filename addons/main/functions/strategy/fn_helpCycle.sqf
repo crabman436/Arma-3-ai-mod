@@ -14,11 +14,13 @@
  *       attack on it has just failed or it was given up on purpose
  *       ("givenUntil"), those who ride are taken to the nearest place we hold;
  *       the others are the planner's. (Until a scout has looked, more is
- *       assumed there than the few enemies seen: AIC_WALKIN_GARRISON.)
+ *       assumed there than the few enemies seen: AIC_fnc_lostTo.)
  *     - It is being fought over (no owner, ours before) and its men will not
  *       last until the group is there: that group does not go in by itself, it
  *       gathers at the assembly area and goes in with the others, if all of
- *       them and the men still in there are what an assault takes. With fewer
+ *       them and the men still in there are what an assault takes (with setting
+ *       "carefulCounters" one on as many as its garrison had, as it is counted
+ *       once the place has fallen). With fewer
  *       nobody waits outside: they go in as they come. How long
  *       the men last follows from how fast their number fell in
  *       the last AIC_HELP_TREND s (objective "holders": [[time, men], ...]).
@@ -122,11 +124,9 @@ private _goRatio = (linearConversion [0.5, 1, [_cmd, "aggression"] call AIC_fnc_
 private _seen = (_cmd getOrDefault ["objThreats", []]) param [2, createHashMap];
 // what an assault on it needs (as AIC_fnc_buildTargets has it, "attackNeed")
 private _fnc_need = {
-    params ["_obj"];
-    private _known = (_obj getOrDefault ["estPower", 0]) max ((_seen getOrDefault [_obj get "id", []]) param [2, 0]);
-    private _lostAt = _obj getOrDefault ["lostTime", -1e6];
-    if ((_obj getOrDefault ["owner", _side]) isNotEqualTo sideUnknown && {(time - _lostAt) < AIC_EST_HALF_LIFE}
-        && {(_obj getOrDefault ["reconContacts", 0]) < 0 || {(_obj getOrDefault ["reconTime", -1e6]) < _lostAt}}) then {_known = _known max AIC_WALKIN_GARRISON};
+    params ["_obj", ["_least", 0]];
+    private _known = _least max (_obj getOrDefault ["estPower", 0]) max ((_seen getOrDefault [_obj get "id", []]) param [2, 0]);
+    if ((_obj getOrDefault ["owner", _side]) isNotEqualTo sideUnknown) then {_known = _known max ([_cmd, _obj] call AIC_fnc_lostTo)};
     _known * ([1, 1.25] select ((_obj getOrDefault ["urban", false]) isEqualTo true)) * _goRatio
 };
 // (a squad counts for more in a town, a vehicle for less: AIC_fnc_assaultCycle)
@@ -373,6 +373,8 @@ private _fnc_gather = {
         }) apply {_x select 1};
         // enough for an assault, with the men in there and those who go in now?
         private _need = [_obj] call _fnc_need;
+        // (once it has fallen AIC_fnc_lostTo counts the garrison: too few for that would wait outside for nothing)
+        private _after = [_obj, [0, _obj getOrDefault ["guardMost", 0]] select (([_cmd, "carefulCounters"] call AIC_fnc_getSetting) isEqualTo true)] call _fnc_need;
         // (each squad with its men who are still outside: the first one over the edge does not stop the others)
         private _coming = 0;
         {
@@ -382,7 +384,7 @@ private _fnc_gather = {
             private _n = {(_x distance2D _pos) >= _radius} count _units;
             _coming = _coming + ([_obj, _rec] call _fnc_power) * _n / ((count _units) max 1);
         } forEach _help;
-        private _enough = _marked || {_in + _coming >= AIC_ASSAULT_ENOUGH * _need};
+        private _enough = _marked || {_in + _coming >= AIC_ASSAULT_ENOUGH * _after};
         if (_late isNotEqualTo [] && {_enough}) then {
             private _stage = [_obj, _late select 0] call _fnc_gather;
             if (_stage isEqualTo []) exitWith {};
@@ -398,7 +400,7 @@ private _fnc_gather = {
         if (_late isNotEqualTo [] && {!_enough} && {!("helpAlone" in _obj)}) then {
             _obj set ["helpAlone", true];
             ["%1: '%2' will not hold until its help is there (%3 men in it, %4 s), and all of it is too weak to retake it (power %5 of %6 needed): nobody waits outside", [
-                _side, _id, _men, round _left, round (_in + _coming), round (AIC_ASSAULT_ENOUGH * _need)
+                _side, _id, _men, round _left, round (_in + _coming), round (AIC_ASSAULT_ENOUGH * _after)
             ]] call AIC_fnc_log;
         };
         private _now = (_cmd getOrDefault ["assaults", createHashMap]) getOrDefault [_id, createHashMap];
@@ -415,9 +417,10 @@ private _fnc_gather = {
             _obj set ["attackFull", 0];
         };
         // the planner counts a squad as help at 1.2, an assault at 0.8, in a town at 1.3
-        // (not while the help may still be there in time)
+        // (not while the help may still be there in time. As much as would be enough once it has fallen: with less nobody
+        // could wait for the others)
         if (_gathers || {_late isNotEqualTo []}) then {
-            _obj set ["helpNeed", AIC_ASSAULT_ENOUGH * _need * 1.2 / ([0.8, 1.3] select ((_obj getOrDefault ["urban", false]) isEqualTo true))];
+            _obj set ["helpNeed", AIC_ASSAULT_ENOUGH * _after * 1.2 / ([0.8, 1.3] select ((_obj getOrDefault ["urban", false]) isEqualTo true))];
         };
         continue;
     };

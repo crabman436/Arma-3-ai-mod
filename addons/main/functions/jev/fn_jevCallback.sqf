@@ -11,7 +11,11 @@
         [qid, type, value, confidence, probsArray] entries that are stored
         in AIC_ns "jev" "answered" under the tag as a HashMap
             qid -> {"type", "value", "confidence", "probs" (HashMap key -> p)}
-        plus "_time" (diag_tickTime of the answer), "_asked" (diag_tickTime when
+        What comes back is not trusted: only questions that were asked count
+        (pending "asks"), with an answer of their type, a choice only when it
+        is one of the keys offered, a probability from 0 to 1, a score within
+        its levels. Data longer than AIC_JEV_DATA_MAX characters is not read.
+        Stored with them are "_time" (diag_tickTime of the answer), "_asked" (diag_tickTime when
         the request was sent, preventing stale out-of-order overwrites),
         "_latency" (s since asked) and "_assault" (the "assault" of the
         pending record, or "assault_id" of "state" when that is a HashMap,
@@ -23,8 +27,8 @@
         AIC_JEV_LOG_THROTTLE s. Malformed data is dropped (and counted as
         failed) without throwing. Stats: "answered" / "failed" /
         "failStreak" (failures in a row: reset by a stored answer; at
-        AIC_JEV_FAIL_STREAK Jev is marked unavailable until the next
-        re-probe, see AIC_fnc_jevAsk).
+        AIC_JEV_FAIL_STREAK, or at once when the key is refused, Jev is
+        marked unavailable for a while: AIC_fnc_jevFailed).
 
     Parameters:
         0: STRING - extension name (only "aic_jev" is handled)
@@ -61,19 +65,16 @@ private _logFailure = {
         [_msg, _args] call AIC_fnc_log;
     };
 };
-// a failed request: counted, and after AIC_JEV_FAIL_STREAK in a row Jev is
-// marked unavailable until the next re-probe (same rule as in AIC_fnc_jevAsk)
-private _fnc_failed = {
-    params ["_why"];
-    _stats set ["failed", (_stats getOrDefault ["failed", 0]) + 1];
-    private _streak = (_stats getOrDefault ["failStreak", 0]) + 1;
-    _stats set ["failStreak", _streak];
-    if (_streak >= AIC_JEV_FAIL_STREAK && { (_jev getOrDefault ["available", false]) isEqualTo true }) then {
-        _jev set ["available", false];
-        _jev set ["reason", format ["%1 failed requests in a row, last: %2", _streak, _why]];
-        _jev set ["probeTime", diag_tickTime];
-        ["Jev unavailable: %1", [_jev get "reason"]] call AIC_fnc_log;
-    };
+
+// --- far longer than any answer: not parsed here, on the game thread
+if (count _data > AIC_JEV_DATA_MAX) exitWith {
+    // (the request it belongs to is over: "[id," or "[""id"",")
+    private _open = _jev getOrDefault ["pending", createHashMap];
+    private _head = (_data select [0, 24]) splitString "[]"", ";
+    if (_open isEqualType createHashMap && { _head isNotEqualTo [] }) then { _open deleteAt (parseNumber (_head select 0)); };
+    ["answer too long"] call AIC_fnc_jevFailed;
+    ["Jev: answer of %1 characters not read (limit %2)", [count _data, AIC_JEV_DATA_MAX]] call _logFailure;
+    false
 };
 
 // --- parse: anything but [id, bool, payload] is malformed
@@ -81,7 +82,7 @@ private _parsed = [];
 // (parseSimpleArray raises a script error on text that is no array)
 if ((_data select [0, 1]) isEqualTo "[" && { (_data select [(count _data) - 1, 1]) isEqualTo "]" }) then { _parsed = parseSimpleArray _data; };
 if (!(_parsed isEqualType []) || { count _parsed < 3 }) exitWith {
-    ["malformed callback data"] call _fnc_failed;
+    ["malformed callback data"] call AIC_fnc_jevFailed;
     ["Jev: malformed callback data (%1 chars)", [count _data]] call _logFailure;
     false
 };
@@ -120,18 +121,35 @@ private _asked = _req getOrDefault ["time", _now];
 // --- failure: the extension passes the HTTP status and detail as the payload
 if (!_ok || { isNil "_payload" } || { !(_payload isEqualType []) }) exitWith {
     private _msg = if (!isNil "_payload" && { _payload isEqualType "" }) then { _payload } else { "no payload" };
-    [_msg] call _fnc_failed;
+    // (what may be logged of it)
+    _msg = [_msg] call AIC_fnc_jevFailed;
     _jev set ["lastError", [_now, _id, _tag, _msg]];
     ["Jev: request %1 (%2) failed: %3", [_id, _tag, _msg]] call _logFailure;
     false
 };
 
-// --- answers
+// --- answers (a record without "asks" takes any)
+private _asks = _req getOrDefault ["asks", createHashMap];
+if !(_asks isEqualType createHashMap) then { _asks = createHashMap; };
 private _answers = createHashMap;
 {
     if !(_x isEqualType []) then { continue };
     _x params [["_qid", "", [""]], ["_type", "", [""]], "_value", ["_confidence", 0, [0]], ["_probs", [], [[]]]];
     if (_qid isEqualTo "" || { isNil "_value" }) then { continue };
+    if (count _asks > 0) then {
+        (_asks getOrDefault [_qid, ["", []]]) params ["_want", "_range"];
+        private _fits = _type isEqualTo _want && {
+            switch (_type) do {
+                case "noul": { _value isEqualType 0 && { finite _value } && { _value >= 0 } && { _value <= 1 } };
+                case "choice": { _value isEqualType "" && { _range isEqualTo [] || { _value in _range } } };
+                case "score": { _value isEqualType 0 && { finite _value } && { _value >= 0 } && { !(_range isEqualType 0) || { _value <= _range } } };
+                default { false };
+            }
+        };
+        if (!_fits) then { continue };
+    };
+    // (more than certain would pass every "jevMinConfidence")
+    _confidence = [0, (_confidence max 0) min 1] select (finite _confidence);
     private _probMap = createHashMap;
     {
         if (_x isEqualType [] && { count _x >= 2 }) then {
@@ -150,7 +168,7 @@ private _answers = createHashMap;
 } forEach _payload;
 
 if (count _answers == 0) exitWith {
-    ["answer without usable answers"] call _fnc_failed;
+    ["answer without usable answers"] call AIC_fnc_jevFailed;
     _jev set ["lastError", [_now, _id, _tag, "answer without usable answers"]];
     ["Jev: request %1 (%2) answered without usable answers", [_id, _tag]] call _logFailure;
     false
@@ -183,7 +201,10 @@ private _stored = false;
 if (!(_prevAsked isEqualType 0) || { _asked >= _prevAsked }) then {
     _answered set [_tag, _answers];
     _stats set ["answered", (_stats getOrDefault ["answered", 0]) + 1];
+    // (AIC_fnc_jevInit says nothing while requests fail: only an answer shows that it is over)
+    if ((_stats getOrDefault ["failStreak", 0]) > 0 && { "retry" in _jev }) then { ["Jev answers again", []] call AIC_fnc_log; };
     _stats set ["failStreak", 0];
+    _jev deleteAt "retry";
     _stored = true;
 };
 

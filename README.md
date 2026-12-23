@@ -329,14 +329,23 @@ Known limits:
 - Large towns do not yet take back a lost block in practice: in our long test
   battles no counter-attack inside a town ever came about, because the squads
   broke before they gave a block up (`defenceInDepth`).
+- The search for a clearer place for vehicles on guard is off by default
+  (`fieldOfFire`). In the test the places it chose saw farther along some lines,
+  but not in more directions: of 13 directions across the front 4.9 were free for
+  80 m with it and without it.
+- That an anti-tank man of a garrison walks to a window from which he sees a tank
+  (`launcherPosts`) is written, not seen working in the game yet, and off by
+  default. The test found no street that suits it.
 - Lookouts are off by default (`lookouts`). In the test the team goes out and
   lies down in the right place, but it did not notice a squad walking towards
   it, even at 180 m.
 - Convoy escorts are off by default (`convoyEscorts`): after an attack on a
   convoy the next one can take the same road again without an escort, where that
   road runs far from the straight line between the two bases.
-- Mortars get no new shells: each fires what it has at the start of the
-  mission. After that assaults get no fire and no smoke from them.
+- With `supplyMortars` or `useSupplyTrucks` off mortars get no new shells: each
+  fires what it has at the start of the mission. After that assaults get no fire
+  and no smoke from them. With ACE3 loaded only those inside a held base get new
+  ones.
 - With ACE3 loaded supply trucks have nothing to give. ACE empties them so that
   players supply vehicles its own way, so nothing is refuelled, repaired or
   rearmed by truck and no squad gets ammunition from one. (Read in the code of
@@ -385,7 +394,10 @@ checkpoint, a tower), use this instead. It defends there and joins no attack:
 ```
 
 Groups led by a player are never commanded. With `excludePlayerGroups`
-(default true), groups that contain any player are left alone too.
+(default true), groups that contain any player are left alone too. A squad whose
+player is dead, or has left the game, stays his for `playerSquadWait` seconds (120;
+at least 30 s more than the mission's `respawnDelay`, up to ten minutes): he finds it
+where he left it. After that the general takes it over, until a player leads it again.
 
 AIC commands groups that are local to the server or to a connected headless
 client, and hands ground groups to headless clients itself (see "Headless
@@ -476,6 +488,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | Key | Default | Meaning |
 |---|---|---|
 | `loopInterval` | 30 | Seconds between commander cycles (minimum 5) |
+| `openingSlice` | 0.05 | Seconds of a commander's first orders in one frame. With a large army all of them in one frame would stop the server for a moment. 0: all in one frame |
 | `replanOnContact` | true | A group that meets the enemy, or is shot down to `retreatThreshold`, makes the commander run its next cycle early (see "Reacting between cycles") |
 | `replanMinInterval` | 10 | Least seconds between the end of one cycle and an early cycle (minimum 5) |
 | `aggression` | 0.5 | 0..1, biases the stance toward attacking |
@@ -487,12 +500,17 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `objectiveRadius` | 300 | Default capture radius (m) |
 | `maxAutoObjectives` | 12 | Maximum number of automatic objectives (the ones nearest HQ) |
 | `excludePlayerGroups` | true | Never command groups that contain players |
+| `playerSquadWait` | 120 | Seconds a squad is left alone after its player died or left (longer when the mission's `respawnDelay` is); 0 = the general takes it at once |
 | `garrisonHoldPath` | true | Garrison men who reached their spot hold it without pathfinding until the group is engaged or ordered (see "Garrison pathfinding") |
 | `garrisonVehiclePosts` | true | Every vehicle of a garrison stands at a post of its own at the approaches of the place, mechanised squads dismount beside their APC (see "Bases and garrisons"); off: a vehicle group holds one road spot on the threatened side |
 | `vehiclePostsFixed` | true | Needs `garrisonVehiclePosts`. Those vehicles take their posts once and stay: each has one other post, and goes there only when the threat has stayed on another side of the place for a minute and a half; in a large place three in four cars hold posts instead of patrolling. Off: all of them get new posts whenever the nearest threat is on another side |
+| `fieldOfFire` | false | Off for now (see the known limits under "What is new"). Needs `garrisonVehiclePosts`. At its post a vehicle stands where it can shoot: the spot near by with the longest view to its front, not one behind a house or a hedge. A post that sees less than 40 m is used last |
 | `holdHouses` | true | A squad in the houses of its own place stands more losses than one in the open. When it breaks it takes the next block of the town, or stays in its houses until the way out is free (see "Morale, rally points and reaction times"); off: it runs like every other |
 | `defenceInDepth` | true | Squads in a large town fall back block by block under heavy pressure and the reserve can counter-attack lost blocks (see "Bases and garrisons"); off: a squad holds its block until its strength is down to `retreatThreshold` |
 | `runToPosts` | true | Men on their way to their positions run there also in a fight, unless an enemy is within 60 m; off: they go from cover to cover, which takes twice as long |
+| `windowPosts` | true | Men in houses take positions from which they see out, and each looks out of his own side of the house; off: the highest positions, everybody faces the same way, a wall or not |
+| `rolePosts` | true | In a garrison riflemen man the static weapons, a marksman or a rifleman stands sentry, machine gunners and men with launchers get the places towards the enemy, the medic stays inside; off: everybody as he comes |
+| `launcherPosts` | false | Off for now (see the known limits under "What is new"). An anti-tank man of a garrison goes to a window from which he sees the enemy's vehicle, fires, and takes another one for the next rocket; off: he fires only at what passes his own window |
 | `steadyMarch` | true | Squads on a long way keep marching when they are only seen or shot at from far away, and march on after a fight; off: any contact ends the march for good |
 | `tradeBlocks` | true | Squads sent into a large town trade their blocks before they set out when that saves way (see "Bases and garrisons"); off: first come, first served |
 | `cacheDistance` | 2500 | Needs `manageDynSim`. Parked squads this far (m) from every player and enemy are stored as data, their men come back at 0.75 x this distance; 0 = off (see "Unit caching") |
@@ -523,6 +541,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `lateReports` | true | What a squad sees reaches the commander 15 to 75 seconds later, with a rough position and strength; a squad that is wiped out first has told nobody, and old reports fade (off: he knows at once and exactly) |
 | `airDefenceFirst` | true | The commander remembers known anti-air weapons. One that keeps his aircraft away, or stands near his next target, is shelled first (or attacked on the ground); helicopters and planes go in when it is destroyed or held down (see "Enemy air defences and guns"). Off: aircraft only stay away from anti-air weapons seen in the last few minutes |
 | `gunsMove` | true | Guns that fire are located within a minute and shelled by the enemy's guns, so batteries change position after every fire mission with high explosive (not after smoke or flares, and not while no enemy has guns): vehicles drive on, mortar crews carry their mortar (see "Enemy air defences and guns"). A battery answers the enemy's guns only when no assault waits for its fire or its smoke. Off: this commander's guns stay where they are and do not answer the enemy's |
+| `gunsLeaveAtOnce` | true | Needs `gunsMove`. A battery that has fired before an assault changes position at once; the smoke for the assault comes from another battery, with a single one later or not at all. Off: it waits for the smoke where it fired from |
 | `ambushes` | true | A place near the enemy (a place he holds, or where he was seen in the last ten minutes) with three or more squads sends half a squad out to lie in wait at the road the enemy would come by (see "Ambushes, feints and early withdrawals"). Off: nobody goes out, and no mines are laid |
 | `feints` | true | While the main attack of an operation is on its way, one or two squads that can be spared show themselves at another enemy place, fire at it and do not go in, so the enemy's reserve goes the wrong way (needs `operations`) |
 | `plannedWithdrawal` | true | An army on the defensive leaves an outlying place in time, before a much stronger enemy is there. The strongest squad covers the others and follows (never from a base; needs `frontPostures`). Off: a place is given up only when it cannot be held any more |
@@ -536,8 +555,10 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `helpTogether` | true | Squads sent to help a place that falls before they are there gather outside with the others and retake it together, or turn round when they are too few (see "Bases and garrisons"; needs `stagedAssaults`). Off: a squad that rides there gets off at the lost place by itself |
 | `knowEnemyBases` | true | The commander knows where the enemy's main base is when the mission marks it on the map (`aic_base_<side>`), not who is in it. Lookouts, ambushes and guns face it from the start and vehicles keep clear of it (see "Bases and garrisons"). Off: he learns where the enemy is only from sightings and objectives |
 | `secondLine` | true | When a place is lost the next one on the enemy's way gets squads from the bases and the rear at once, as many as the lost garrison had, for 20 minutes (see "Bases and garrisons"). Off: each place asks for itself, for the enemies seen near it |
+| `carefulCounters` | true | A place you have just lost is thought to be held by at least as many as its garrison had, less with time, until a scout has looked at it. A scout goes there before the counter-attack, also to a village (see "Bases and garrisons"). Off: the counter-attack is sized for the few enemies seen there |
 | `frontTownsFirst` | true | A town that lies behind another one the enemy holds does not become the main attack before that one, also when it scores better or a squad is on its way there already. It can be a supporting attack at the same time |
 | `keepPressure` | true | The next attack is prepared while the first town is being cleared and leaves as one force when it falls. After a success without heavy losses it follows after a minute at most, and worn squads rest longer in the place they took (see "Attacks"). Off: the reserve goes in as soon as an attack goes well, and the whole army pauses for five minutes after it |
+| `briefWhileHolding` | true | The squads that hold a town they have just taken hear in those 3 minutes what comes next, and set out when they are over. Its garrison is chosen first and stays; nobody is told while the enemy attacks the town. Off: the delay of their order (`orderDelay`) begins only when the 3 minutes are over |
 | `nightAssaults` | true | Staged assaults on towns wait for the night when it is less than 30 minutes away and at least half of the attackers have night vision |
 | `blackout` | true | At night vehicles near the enemy drive without lights |
 | `handFlares` | true | At night a squad in a fight that is mostly without night vision sends up flares over the enemy, six for a night |
@@ -553,7 +574,9 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `surrender` | true | A broken squad that is surrounded by a much stronger enemy and out of ammunition gives up. The prisoners are driven to one of the enemy's bases, or freed when their own side gets to them (see "The wounded, ammunition and prisoners"). Off: nobody gives up |
 | `woundedCare` | true | Many hits that would kill a man leave him badly wounded instead. A medic gets him on his feet; without one he is bandaged, carried to the road and fetched by a truck (see "The wounded, ammunition and prisoners"). Off, or with ACE medical loaded: such a hit kills |
 | `woundedPoint` | true | Needs `woundedCare`. The wounded of a fight are carried to one place behind it (up to 600 m), where one truck takes several of them. Off: they are carried to the nearest road and a truck comes for each place where one lies |
+| `woundedSearch` | true | Needs `woundedCare`. A badly wounded man with nobody near him gets a helper from farther away: from his own squad up to 250 m, from one that holds, patrols or waits up to 400 m, when no enemy is known near by. Off: only men within 100 m look after him |
 | `squadAmmo` | true | Squads run low on ammunition: they fill up at a base or supply point, or a truck brings it. Without any they are not sent to attack (see "The wounded, ammunition and prisoners"). Off: nobody looks at their ammunition |
+| `ammoBeforeAttack` | true | A squad with little ammunition (below 40 %) is filled up at the assembly area before its attack goes in, and in a town it has just taken (below 70 %). The attack waits for the truck within its usual limits; if none can come, the squad goes in behind the others when there are two or more of them. Needs `squadAmmo`. Off: trucks go only to squads that hold, patrol or wait |
 | `suppressiveFire` | true | The groups on overwatch fire on the defenders while an assault goes in, instead of waiting for a target to show (see "Fire support with the assault") |
 | `useSmoke` | true | The guns lay a smoke screen on the near edge of the objective as an assault goes in, and in front of a squad that breaks (needs `useArtillery` and a battery with smoke rounds) |
 | `useIllumination` | true | At night the guns fire illumination for infantry without night vision: over the objective of an assault going in, and over the enemy at a place of ours under attack (needs `useArtillery` and flare rounds) |
@@ -709,6 +732,23 @@ from 350 m away every man goes straight to his own position:
   squads do not stack up. Before they set out, squads trade blocks when that
   saves way (`tradeBlocks`), so they do not walk past each other. A squad takes
   its positions within 80 m of the middle of its block.
+- In a house every man gets a place he can **see out** of (`windowPosts`): high up
+  and towards the side his squad watches, the next one out of another side of the
+  house. Houses with nothing but walls in front of the men come last. When the
+  alarm comes from a side a man cannot see, he keeps watching his own.
+- **Who gets which place** goes by what he carries (`rolePosts`): riflemen man
+  the static weapons, the marksman is a sentry on a roof, the machine gunner and
+  the men with launchers get the first place of a house, towards the enemy, and
+  a rifleman or the medic the one behind.
+- **A tank on the next street** is on nobody's side of the house. With
+  `launcherPosts` (off for now, see the known limits under "What is new"), when an armed
+  vehicle was seen in the last minute within 500 m, one man of a squad with a
+  launcher goes to the nearest free window or roof within 60 m that has a clear
+  line to it, or takes aim at once if his own has. After his
+  shot, or after 25 s in its view without one, he ducks and looks for another
+  place: he does not fire twice from the same one. He does not aim through smoke. Not
+  while enemy soldiers are within 60 m of him, and not for squads on a headless
+  client.
 - When the enemy is there while the men are still on their way to their windows
   and roofs, they **run** there (`runToPosts`) instead of creeping from cover to
   cover, unless he is within 60 m of them.
@@ -751,8 +791,10 @@ the road, facing out along it, the threatened side first; then open high
 ground on the ring where no road comes in; then, in a large town, beside
 a street in each block; whatever is left near the centre. A post is always one
 the roads reach, with no wall or house in between, and off the road where there
-is room, so that the others get past. Anti-air vehicles and the reserve stand
-near the middle.
+is room, so that the others get past. With `fieldOfFire` (off for now, see the known
+limits under "What is new") the vehicle takes, of the free spots near by, the one
+that sees farthest to its front past houses, walls and trees. Anti-air vehicles and
+the reserve stand near the middle.
 They take their posts **once** (`vehiclePostsFixed`) and turn to the threat
 where they stand. Each has one other post. Only when the threat has stayed on
 another side of the place for a minute and a half and fewer than half of the
@@ -897,6 +939,15 @@ stays there. Those who are there already
 hold it instead of leaving for a counter-attack. A counter-attack that is under way goes on. When there
 is none because the general is too weak, the RPT says so once. If the next place is a base,
 nobody is sent: it has its guard and its squads.
+
+**The counter-attack** is measured by who beat the garrison (`carefulCounters`). The men who were driven out
+see little of the enemy, so the general assumes that the lost place is held by at least as many as its
+garrison had, half of that after 15 minutes and nobody after 45: the enemy's main force moves on. First he
+sends a scout, whatever the size of the place. When the scout has watched the place for his whole time, the
+attack is sized for what is really there. If he comes back with the first enemies he saw, there are at least
+these, and half of the assumed garrison still counts. If no scout can go or none comes back, he attacks only
+with enough for the garrison he assumes. When he has too little for that, he goes for another place meanwhile,
+if there is one, and comes back to this one after 15 minutes. A lost base stays his first aim.
 
 Help **comes together** (`helpTogether`). When the place falls before its help is
 there, nobody goes on to it squad by squad: with half of what an attack on it needs
@@ -1054,7 +1105,14 @@ built-up place is taken by infantry: the planner picks infantry first, and
 vehicles stop about 250 m outside to give fire support. They are sent in once the
 infantry has swept the place, or after a long fight. On open ground
 vehicles go in at a walk too. The squads that take a place hold it for 3
-minutes (worn ones for 7, `keepPressure`) before the planner may send them on;
+minutes (worn ones for 7, `keepPressure`) before the planner may send them on.
+Meanwhile the general picks those who stay as the garrison, as many as the town
+wants, and tells the others of the next operation (`briefWhileHolding`), so that
+they set out when the time is over. While the enemy attacks the town, or an
+alarm there is less than 2 minutes old, nobody is told of anything else and all
+of them hold on, up to 7 minutes after they took it. An attack is a force seen
+near the town at least half as strong as its garrison, not the few men who were
+thrown out of it;
 the reserve of an assault that had
 no assembly area waits outside the place, beyond the fire-support line.
 
@@ -1286,7 +1344,15 @@ target. A plane flies an attack run from 2.5 km out through the target. A
 helicopter does not fly over it but fights from a position 850 m short of it.
 Both come in straight from where they are, or up to 40 degrees to one side if
 there is less anti-air that way, go around known enemies, break off to the safer
-flank and return to their loiter. The crew is told everything the general knows about
+flank and return to their loiter. A helicopter may go farther round, up to 120
+degrees (`gunshipsKeepAway`): it looks for the side away from the enemy's other places
+and from vehicles and static weapons seen lately, flies round those places on the
+way there and back, turns away outwards, and does not come twice running from
+the same side. While an assault goes in, aircraft strike for it first
+(`gunshipsWithAssault`): there a helicopter picks the strongest enemy that stands clear of
+your own men and breaks off when they come within 120 m of him meanwhile, and from the preparatory fire until 3 minutes after the start
+helicopters do not fly off to another place, unless one of your own is under
+attack. The crew is told everything the general knows about
 the target and pointed at the most valuable vehicle there. An aircraft already
 up with ammunition left goes straight on to the next target instead of waiting
 for the cooldown. Crews on CAS are raised to the `casSkill` setting.
@@ -1426,6 +1492,10 @@ at night they keep closer, stop longer and move in file.
 
 ### Supply trucks
 
+(With **ACE3** loaded the game's own cargo of these trucks is empty: ACE takes it out, because its players
+repair, refuel and rearm by hand. The commanders then keep a count of their own for each truck, so their
+supply works as described here. What players take out of a truck with ACE is not taken off it.)
+
 A vehicle needs supply when it has more than 30 % damage or can't move, less
 than 25 % fuel, or most magazines empty. How it gets it depends on what it is:
 
@@ -1442,6 +1512,10 @@ than 25 % fuel, or most magazines empty. How it gets it depends on what it is:
   have no fuel, and to vehicles with no supply point in reach. Several trucks
   come to an aircraft at once when they carry different things. They stop
   beside it, and go back to their spots when done.
+- **Ammunition trucks come to mortars** (`supplyMortars`) that are low on high
+  explosive or have no smoke left; one inside a held base gets its shells out of
+  the store there, without a truck. A mortar carries about 32 shells of the one
+  and 8 of the other; without a truck it is silent once they are gone.
 
 Trucks use their cargo, a quarter per vehicle they drive to, and fill up again
 at their base. They stay away from vehicles with enemies known within 400 m and
@@ -1553,7 +1627,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `stagedAssaults` | true | Ground attacks on objectives gather in an assembly area first and come in on a broad front (off: each group attacks as it arrives; `suppressiveFire`, `nightAssaults`, `attackStrengthCheck`, `hHour` and `marchWhileScouting` then do nothing) |
 | `ridesForAttack` | true | While an attack needs the trucks (ten minutes per operation at most) none goes for wounded who can wait, or tows; the squad with the longest way rides first; an empty truck on its way home takes the next squad; free trucks drive to the squads that attack next and pick up those on the march; help for a place of its own under attack comes before all of that; in calm times one truck (two of four or more) stands near the front |
 | `transportWaves` | true | A squad with more than 3 km to its attack waits for a vehicle to come back when that is faster than walking |
-| `orderOfMarch` | false | Off for now (see "Phased assaults"). The squads of an attack get on at one loading place and its vehicles go there in a column, armour first, with fixed distances; empty trucks drive home together (off: each vehicle sets out by itself as soon as it is loaded) |
+| `orderOfMarch` | false | Leave it off for now: in five test battles the columns of this version lost 22 of their 42 vehicles on the way to an attack, and those drove on alone. A better version is written, but it has not been tried in the game yet (see "Phased assaults"). When it is on, the squads of an attack get on at one loading place and its vehicles go there in a column, armour first, with fixed distances; empty trucks drive home together (off: each vehicle sets out by itself as soon as it is loaded) |
 | `safeRoads` | true | Vehicles with a long way to go drive round the places the enemy holds. If no road leads round them, squads get off before the enemy and walk the rest (off: everybody takes the shortest road) |
 | `shutRoads` | true | Needs `safeRoads`. If every road to an attack leads past another place the enemy holds, tanks, APCs and gun cars do not drive past him: they assemble where the road is still safe, or the commander uses them for something else (off: they drive on) |
 | `frontPostures` | true | Each part of the front decides for itself: attack where it is strong although the army as a whole defends, hold where the enemy is stronger, pull back from a place that cannot be held (never from a base) |
@@ -1567,12 +1641,15 @@ attack. The rest of the army stays parked and costs nothing.
 | `supplyDepots` | true | Stacks beside the supply spots of a base show how much ammunition, fuel and spare parts it has in store. They can be blown up, and who takes the base gets the rest (needs `limitedSupplies` and the supply spots, so `useVehicleParks` and `spreadParking`). Off: nothing to be seen, and each side has a store of its own at a base, 70 % full when it takes it |
 | `useSupplyTrucks` | true | Repair, fuel and ammo trucks are sent to vehicles that need them (off: they only serve vehicles that come to them, see `supplyPoints`) |
 | `vehicleRecovery` | true | Disabled vehicles are towed to a base once it is safe, repaired there and used again |
+| `supplyMortars` | true | Ammunition trucks drive to manned mortars that are low on high explosive or out of smoke shells; inside a held base they are filled up from its store, not while they fire or change position (off, or with `useSupplyTrucks` off: a mortar only has its first load) |
 | `supplyPoints` | true | Supply trucks have fixed spots at their base; ground vehicles that run low drive to them, and to fuel stations and service points, instead of waiting for a truck (the spots need `useVehicleParks` and `spreadParking`) |
 | `planesWait` | true | A plane on the ground without a job stays parked until it gets one (off: its AI pilot starts up and taxies off by himself, and may wreck it) |
 | `useTransport` | true | Infantry ordered far away get a vehicle ride (off: they walk; no paradrops or airlifts either) |
 | `splitPassengers` | true | Passengers placed in the same group as a helicopter or truck crew get a squad of their own (group variable `AIC_noSplit` opts a group out) |
 | `transportMinDistance` | 1200 | Infantry orders farther than this (m) look for a transport |
 | `heliTransportDistance` | 3000 | Beyond this distance (m), helicopters are preferred (if `useAir`) |
+| `gunshipsKeepAway` | true | Attack helicopters fight from a side away from the enemy's other places and vehicles, fly round them and turn away outwards (off: straight in, at most 40 degrees to one side, only anti-air counts) |
+| `gunshipsWithAssault` | true | Aircraft strike at the place an assault goes in at before all other targets, and helicopters are kept for it at first (off: always at the strongest enemy known, wherever he is) |
 | `heliHotLanding` | true | Fast landings near the enemy (see Helicopter insertions) |
 | `safeFlights` | true | Transport helicopters fly round every place the enemy holds, the town they attack too, and do not pick up a squad with the enemy in sight (off: only places well away from the pickup and the landing zone are flown round, and a squad is picked up unless an enemy is known within 400 m) |
 | `useFastRope` | true | Fast-rope squads in where a helicopter cannot land |
@@ -1618,7 +1695,8 @@ event happens. Each commanded group gets them once
 `AIC_fnc_cleanupCycle` runs after `monitorOrders` and deletes bodies and
 wrecks of the commander's side that have been dead longer than
 `cleanupDelay`, with no player within `cleanupPlayerDistance`, at most
-`cleanupMaxPerCycle` per cycle.
+`cleanupMaxPerCycle` per cycle. The weapon a man dropped as he died goes with
+his body.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -1626,9 +1704,10 @@ wrecks of the commander's side that have been dead longer than
 | `cleanupDelay` | 300 | Seconds a body or wreck must have been dead before it is deleted |
 | `cleanupPlayerDistance` | 500 | Nothing is deleted while a player is within this many metres |
 | `cleanupMaxPerCycle` | 20 | Maximum bodies and wrecks deleted per commander cycle |
+| `cleanupWeapons` | true | The weapons a man dropped as he died are deleted together with his body. Off: they stay on the ground |
 
-The commander module has a `ManageCleanup` checkbox. To keep a body, wreck or
-group (a set piece, an intel item on a corpse), set `AIC_keep`:
+The commander module has a `ManageCleanup` checkbox. To keep a body, wreck,
+dropped weapon or group (a set piece, an intel item on a corpse), set `AIC_keep`:
 
 ```sqf
 _wreck setVariable ["AIC_keep", true];
@@ -1824,7 +1903,9 @@ a garrison transfer or a ride. A quick-reaction force is called like a
 support job: 20 s, whatever the distance. The reserve that was told which town
 is next makes ready while it waits (`keepPressure`): its order takes only what is
 left of the time, counted from when it was told, and after a minute and a half it
-leaves on the word. Sent anywhere else it needs the whole time, like everybody
+leaves on the word. So do the squads that were told of the next operation while
+they held the town they had taken (`briefWhileHolding`). Sent anywhere else they
+need the whole time, like everybody
 who hears of an attack only now. Players hear "Attack
 on X: orders issued" when a delayed attack goes out. `orderDelay` scales all
 of it; 0 gives every order at once, as before.
@@ -1865,6 +1946,11 @@ seconds:
 - **anybody else** stops the bleeding and carries him to a road close by, or a
   little away from the enemy, but cannot do more.
 
+When nobody is that near, one man comes from farther away (`woundedSearch`), a medic
+if there is one: from the wounded man's own squad up to 250 m, or up to 400 m from
+a squad that holds a place, patrols or waits. That squad must have been left alone for
+45 seconds, and no enemy may be known within 150 m of the wounded man or of the way.
+
 Those left lying are fetched by a truck from within 5 km, once no enemy is known
 near them. The wounded near each other share a **collecting point**
 (`woundedPoint`): 120 m behind the assembly area of their attack, or in cover away
@@ -1885,6 +1971,16 @@ command is his full load. After every contact the general looks at what is left:
 | below 70 % | the squad fills up when it is at a held base (out of its store) or within 250 m of a supply point with ammunition |
 | below 40 % | an ammunition truck from within 5 km is sent to it, one new one per cycle, and the squad counts for less in the plans |
 | below 15 % | the squad is not sent into attacks |
+
+Before an attack (`ammoBeforeAttack`) the truck also comes to a squad with less
+than 40 % at the assembly area, and to squads with less than 70 % that hold a
+town they have just taken, if it gets there before they go on. The attack waits
+for a truck that is there in time: within 8 minutes after the first squad got
+there, no longer than it may wait for its last squads. It does not wait when it
+starts together with others, when the guns have begun their fire or when it is
+shot at. If no truck comes in time, the squad goes in as the reserve, behind the
+others, as long as two others go in; in a smaller attack it goes along with what
+it has.
 
 **Prisoners** (`surrender`). A squad on foot gives up when all of this has been
 so for 45 seconds: it is broken or down to 40 % of its men, its rifles are nearly
@@ -2188,9 +2284,14 @@ battery changes
 position after such a mission, as long as an enemy has guns to answer with (not
 after smoke or flares): vehicles drive about 400 m, crews carry their mortar
 120 m and set it up again. They stay close to their first position, and a battery that has
-begun a smoke screen finishes it first; one that fired before an assault stays
-40 seconds longer to lay its smoke. The setting is per commander: with it
-off, his guns neither move nor answer.
+begun a smoke screen finishes it first. A battery that fired before an assault
+leaves at once too (`gunsLeaveAtOnce`), and another one lays the smoke for the
+assault. A side with a single battery gets that smoke later, from the new
+position, and now and then not at all: more than 75 seconds after the assault
+went in it is no use any more. Off: the battery stays up to 40 seconds longer
+for the smoke, and is what the enemy's guns hit. The enemy answers the guns
+that fired last, and nobody after two minutes. Both settings are per commander: with
+`gunsMove` off, his guns neither move nor answer.
 
 ### Ambushes, feints and early withdrawals
 
@@ -2256,17 +2357,40 @@ cycle's decisions. The scripted heuristics stay in charge: the advice is
 blended in with a weight, and without the extension, a key or a network the
 general simply plays as before.
 
+**In two minutes:**
+
+- *What it does:* it gives the general a second opinion on when to attack, wait,
+  break off or send in the reserve, and on where to attack first. It gives no
+  orders, moves nobody and writes no text; what it may change is limited (below).
+- *Do you need it?* No. The mod is complete without it, and without it nothing is
+  sent to anybody.
+- *What it needs:* the extension file next to `mod.cpp`, an API key of TypeSafe
+  and internet, all on the server only. Players need nothing. The steps are under
+  [Installing the extension and the key](#installing-the-extension-and-the-key).
+- *What it costs:* about 1 to 2 US cents an hour for each general, paid to
+  TypeSafe by whoever owns the key ([Cost and privacy](#cost-and-privacy)).
+- *How to see that it works:* `[AIC] Jev available` in the server's RPT, and with
+  debug on a line `Jev advice: ...` with every new batch of answers.
+- *How to turn it off:* `UseJev` in the module, `jevEnabled` false, or leave the
+  extension file out.
+
 ### What the general asks
 
-The situation summary (`AIC_fnc_jevState`, about 1.5k tokens) holds: side,
+The situation summary (`AIC_fnc_jevState`; its lists are capped, so it does not
+grow with the battle) holds: side,
 stance, scripted baseline stance and aggression; own and known enemy power,
-their ratio and enemy trend; artillery and CAS readiness; groups by
+their ratio, the odds in a word and the enemy trend; the operation under way
+(main and supporting attacks, losses, what comes next, whether its reserve is
+still kept); how full the main base's store is; the wounded who wait for help;
+where the enemy's bases are, if the map shows them; artillery and CAS readiness; groups by
 type with average strength; losses in the last 10 minutes (units, vehicles,
 groups); the eight best-scored objectives (owner, priority, distance and
-bearing from HQ, our power inside and on the way, enemy power nearby); the
+bearing from HQ, our power inside and on the way, enemy power nearby, whether it
+is to be held, attacked or given up, whether it is the next place behind a lost
+one); the
 five strongest threat clusters (power, types, distance to HQ and to the
 nearest own objective, age of the sighting); the main assault (stage, time in
-stage, attackers against defenders, losses of its own groups since it was
+stage, attackers against defenders, how much of the force is in place, losses of its own groups since it was
 planned, whether it waits for the night and why it is still staging, its
 support-by-fire / assault / reserve groups and whether the reserve is held or
 committed); the reserve holding the bases; the quick-reaction forces (home or
@@ -2281,7 +2405,7 @@ The questions, with the rubric each answer is judged by:
 |---|---|---|
 | `posture` | choice | Which posture should the commander adopt now? (`offensive` / `balanced` / `defensive`) |
 | `attack_now` | yes/no | Given the odds, intel freshness, daylight and reserves, should the planned main attack be launched or continued now rather than waiting? |
-| `break_off` | yes/no | Is the current attack failing badly enough that a competent commander would call it off and regroup? (not asked while the assault waits for the night without a loss) |
+| `break_off` | yes/no | Is the current attack failing badly enough that a competent commander would call it off and regroup? (only asked once it has lost 15 % of its force or made no progress for 15 minutes, and not while it waits for the night without a loss) |
 | `commit_reserve` | yes/no | Should the current assault commit its reserve now (the reserve groups held back at its assembly area)? |
 | `main_effort` | choice | Which objective should be the main effort? (over the five best-scored objectives; only asked with at least two candidates) |
 | `risk` | score 0..3 | How risky is the current plan for this force? (Safe, Acceptable, Risky, Reckless) |
@@ -2309,14 +2433,18 @@ fully) and only answers with confidence of at least `jevMinConfidence` count
   least 2.5 with confidence 0.4 means no *new* attack is started that cycle.
   Attacks already under way continue, and scouts still go out. When the
   reason is old intel, scouts go to any objective whatever its priority, and
-  a place scouted within the last 15 minutes is not held.
+  a place scouted within the last 15 minutes is not held. A hold ends after 15
+  minutes (`jevHoldMax`): then the general decides by his own checks alone for 10
+  minutes, whatever the staff says.
 - **Break off** (p > 0.6, confidence ≥ 0.4): the assault the staff was asked
   about is called off the way a failed one ends: its groups regroup at their
   home garrison (home more than 1.5 km away: at the nearest place their side
   holds, if that is less than half as far), the objective is left alone for 300 s, and no second abort
   happens within those 300 s (the place is then left alone for the usual
   failed-assault cooldown too). `attack_now` above 0.6 lets a staging assault
-  go as soon as the first group is at the assembly area.
+  go without waiting for its last groups, the scout, the night or the guns, once
+  half of the force is at the assembly area and strong enough for the enemy known
+  there.
 - **Preparatory fires** (p > 0.6): while the main effort's assault is still
   forming up, the artillery shells its defenders (or the objective centre
   when no fresh contact is known there), with the usual cooldown and
@@ -2351,9 +2479,15 @@ through the engine's `ExtensionCallback` event.
    server, and can read the key in it and use it at your cost. If you have
    already shared a mission with a key in it, make a new key at
    [TypeSafe](https://console.typesafe.ai/keys) and withdraw the old one.
+
+   After setting or changing the key while the game runs,
+   `[] call AIC_fnc_jevInit` on the server tries it at once.
 4. Start the server. The RPT shows `[AIC] Jev available: <reason>` once a
    commander starts, or `[AIC] Jev unavailable: <reason>` when the extension
-   or key is missing (the general then runs without advice).
+   or key is missing (the general then runs without advice). The same line
+   comes when the service refuses the key or five requests in a row fail; the
+   server then tries again after 1, 2, 4 ... at most 15 minutes and says `Jev
+   answers again` when it is over.
 
 Only the server needs the extension; clients need nothing.
 
@@ -2377,6 +2511,7 @@ server that did not have BattlEye turned off, the extension loads.
 | `jevInterval` | 0 | Seconds between batches of questions (0 = every commander cycle, `loopInterval`) |
 | `jevModel` | `jev-latest` | Model name sent to the API |
 | `jevMaxPerMinute` | 30 | Rate guard: requests per minute on the whole server, all commanders together |
+| `jevHoldMax` | 900 | Seconds the advice can hold back new attacks; then the general decides without it for 10 minutes (0 = no limit) |
 
 ### Public API for mission makers
 
@@ -2417,15 +2552,27 @@ A commander's current advice is in its HashMap under `"advice"`.
 
 ### Cost and privacy
 
-One commander request is about 1.5k tokens, and Jev charges $0.042 per
-million input tokens (output is free): about **$0.0001 per cycle**, so a
-general asking every 30 s costs roughly a cent per hour. `jevInterval` spaces
-the requests out, `jevMaxPerMinute` caps them for the whole server.
+TypeSafe charged $0.042 per million input tokens and nothing for the answers when
+this was last checked (23 December 2026, for `jev-latest`; look at
+[their documentation](https://docs.typesafe.ai) for today's price). A request has
+up to about 10,000 characters, by our estimate some 3,000 tokens, also in a very
+large battle: about **$0.00013 each**. A general who asks every 30 s sends 120 an
+hour and costs **about 1.5 cents an hour**, two generals twice that. At most
+`jevMaxPerMinute` (30) requests a minute leave the server, so even with many
+generals it stays below about 25 cents an hour. `jevInterval` spaces the requests
+out: 120 instead of 30 s costs a quarter. TypeSafe's console shows what was really
+used.
+
+`jev-latest` moves on when TypeSafe releases a new model. Who wants the same
+answers for longer sets `jevModel` to a fixed version from their documentation.
 
 The situation summary is sent to TypeSafe's API: unit counts and types, power
-estimates, losses, objective names and their positions relative to the HQ
-(distance and bearing, never map coordinates), threat clusters, time of day and
-weather. No player names, no chat, nothing about the mission beyond that.
+estimates, losses, the names you gave the objectives and their positions relative
+to the HQ (distance and bearing, never map coordinates), the operation under way,
+stores, wounded, threat clusters, time of day and
+weather. No player names, no chat, no mission or server name; as with any request
+on the internet TypeSafe sees the server's address, and the key tells whose account
+it is. So put nothing private into the name of an objective.
 Set `jevEnabled` to false (or leave the extension out) if that is not
 acceptable for your server.
 
@@ -2468,6 +2615,11 @@ section, and
 `python3 tests/check-missions.py` lets HEMTT parse the scripts, `mission.sqm` and
 `description.ext` of the test missions as well.
 
+`python tests/choose-tests.py --base <branch>` names the tests a change needs,
+the most telling first, within 30 minutes (`--minutes`); `tests/README.md` is
+the table of all tests with their minutes and what they cover (written by
+`--table`, not by hand).
+
 `tests/run-arma-tests.sh` (Git Bash on Windows) runs `hemtt check` and
 `hemtt build`, starts a local dedicated server (`arma3server_x64.exe -autoInit`)
 for each mission in `MISSIONS` (default: `aic_regression.VR`,
@@ -2477,12 +2629,14 @@ from the RPT:
 - `tests/missions/aic_regression.VR`: function and regression checks covering
   F01–F13 (`t_f01_danger_close`, `t_f02_park`, `t_f03_f04_surplus`, `t_f05_direct_go`,
   `t_f06_hq_capture`, `t_f07_antiair`, `t_f08_power`, `t_f09_cas_rearm` incl.
-  `R01`, `t_f10_march`, `t_f11_split`, `t_f12_supply_abort`, `t_f13_markers`)
+  `R01`, `t_f10_march`, `t_f11_split`, `t_f12_supply_abort`, `t_f13_markers`), mortars that get new shells (`t_mortar_ammo`)
   and F19 (`t_f19_air_reveal`),
-  Jev client/advisor (`t_jev`), the Jev extension itself (`t_jev_ext`), `t_paradrop`, `t_replan`,
+  Jev client/advisor (`t_jev`), the Jev extension itself (`t_jev_ext`), how much Jev is told in a battle of 90
+  groups a side (`t_jev_size`), `t_paradrop`, `t_replan`,
   `t_under_fire` (bullets that pass close by are noticed, and are no hit), `t_hc`, `t_path`,
-  `t_cache`, `t_assault`, tanks in twos (`t_armour_pairs`), `t_posts`, `t_recover`, `t_lz`, `t_air_ways`, `t_support`,
+  `t_cache`, `t_assault`, tanks in twos (`t_armour_pairs`), `t_posts`, `t_recover`, `t_lz`, `t_air_ways`, where gunships attack from (`t_gunship_ways`), what they do in an assault (`t_gunship_assault`), `t_support`,
   `t_i05_loadout` (per-vehicle loadout/AA cache invalidation and refresh, no anti-air vehicle without anti-air missiles),
+  `t_other_mods` (guns, shells and vehicles told apart by their config; also those of RHS and CUP if they are loaded),
   `t_setidle`, `t_fires` (one battery per HE mission, vehicles' covering fire),
   `t_hc_march` (march resumed after a handover), `t_hc_fire` (fire at a
   marching squad on a client), `t_player` (the headless
@@ -2491,6 +2645,7 @@ from the RPT:
   `t_recover_base` (a base that falls with squads on their way to it),
   `t_crew_lost` (pilots and drivers without their vehicle go home instead of attacking on foot),
   `t_crew_vehicle` (they man an empty vehicle at the base before a squad gives men for it),
+  `t_held_driver` (the driver of a parked vehicle can walk when he has got out, and gets in again),
   `t_fall_back` (squads beaten in the same fight fall back together),
   `t_teams_home` (men sent out from their squad who have had enough go back to it),
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
@@ -2502,8 +2657,11 @@ from the RPT:
   (`t_first_plan`), feints (`t_feint`), the postures of the front
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
   fought over (`t_contested`), late reports
-  (`t_reports`), wounded men (`t_wounded`,
-  `t_wounded_edges`) and their collecting point (`t_wounded_point`), ammunition (`t_ammo`), surrender
+  (`t_reports`), what a mission maker is told about his mistakes (`t_notes`),
+  wounded men (`t_wounded`, `t_wounded_edges`), helpers from farther away
+  (`t_wounded_search`) and their collecting point (`t_wounded_point`),
+  ammunition (`t_ammo`, before an attack `t_ammo_attack`), supply trucks with
+  ACE3 (`t_truck_cargo`), surrender
   (`t_surrender`), air defences (`t_airdefence`), guns that move and answer
   (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), whom the trucks serve first (`t_rides_first`), help for a place under attack before everything else (`t_rides_help`), trucks that drive ahead and pick up squads on the march (`t_rides_ahead`), a truck that stands near the front in calm times (`t_front_truck`), supply convoys (`t_convoy`), depots (`t_depots`), planes
   against a parked vehicle (`t_cas_vehicle`), vehicles that wait for their turn in
@@ -2514,11 +2672,16 @@ from the RPT:
   squads that keep marching under fire from far away (`t_steady`),
   men who run to their positions in a fight (`t_post_run`),
   groups that leave command (`t_letgo`),
+  the Eden modules as a mission maker sets them (`t_module`),
+  which group is a base's quick-reaction force and how long (`t_qrf`),
+  squads in one heap that spread out (`t_spread`),
+  what is taken away after a fight and what is not (`t_cleanup`),
   what guns and aircraft spend their time on (`t_firesupport`), all batteries
   before an assault and in front of a held place (`t_fire_plan`),
   two attacks and a helicopter that arrive together (`t_h_hour`),
   help on its way to a place that falls (`t_help`),
   squads from the rear for the next place after a loss (`t_second_line`),
+  the scout before a counter-attack (`t_careful_counter`),
   an armed car in a base (`t_hunt`),
   an alarm that comes before the attack (`t_early_alarm`) and the help that
   sets out with it (`t_alarm_help`),
@@ -2527,6 +2690,7 @@ from the RPT:
   (`t_hc_steps`, needs `HC=1`),
   the command post (`t_command_post`),
   what a stored squad counts for (`t_stored`),
+  dropped weapons that go with the body (`t_dropped`),
   a place that is dug in only when it matters (`t_fort_late`),
   garrison men who stop at their positions (`t_arrive`),
   and a two-commander `t_soak` for `SOAK` seconds.
@@ -2537,7 +2701,10 @@ from the RPT:
   `t_hot_lz`), driven with 20 s cycles.
 - `tests/missions/aic_city.Altis`: large-town and airfield layered garrisons
   (`t_city`, `t_airfield`, `t_blocks`), their vehicles staying in their posts
-  (`t_vehicle_posts`), a town attacked and defended block by
+  (`t_vehicle_posts`) where they have room to shoot (`t_field_of_fire`), men in
+  houses who see out and stand where they are of use (`t_window_posts`,
+  `t_role_posts`), the man with the launcher who goes where he sees the APC
+  (`t_launcher_posts`), a town attacked and defended block by
   block (`t_sweep`, `t_defence`), squads that hold out in their houses
   (`t_hold_houses`), ambushes and mines (`t_ambush`),
   places that are ready when the battle begins (`t_ready`),
@@ -2581,7 +2748,13 @@ from the RPT:
   `t_close`, is a smaller battle (46 against 41 groups, four places 2 to 4 km
   from the airfield) in which everything the commander can do comes into play.
   `t_next_town` (`SOAK=840`) begins where that battle takes its first town and
-  says for every group why it does not attack the next one.
+  says for every group why it does not attack the next one. `t_slices` compares
+  the first orders of 90 groups given in one frame and in slices.
+  `t_supply_battle` (`SOAK=1000`) is about supply: 15 squads and 12 vehicles a
+  side that start short of ammunition and fuel, some damaged, two unable to
+  move, with a fuel, a repair and an ammunition truck at each base. It says who
+  drove to a supply point, who had a truck or a tower sent, how long that took,
+  and who never got what he needed and why.
 
 `HC=N` also starts N headless clients on the same PC (every mission has three
 slots), and `ONLY=<text>` runs only the test files whose name contains it. The
@@ -2595,6 +2768,7 @@ MISSIONS=aic_scenarios.Stratis tests/run-arma-tests.sh
 MISSIONS=aic_stress.Altis SOAK=600 GROUPS_PER_SIDE=80 tests/run-arma-tests.sh
 MISSIONS=aic_battle.Altis SOAK=2700 ONLY=t_battle tests/run-arma-tests.sh
 MISSIONS=aic_battle.Altis SOAK=2700 ONLY=t_close tests/run-arma-tests.sh
+MISSIONS=aic_battle.Altis SOAK=1000 ONLY=t_supply_battle tests/run-arma-tests.sh
 HC=2 MISSIONS=aic_stress.Altis tests/run-arma-tests.sh
 ```
 
@@ -2638,9 +2812,11 @@ position of those groups (without such a marker: the average itself, moved
 onto land if it falls into water), collects objectives, and
 spawns `AIC_fnc_commanderLoop`. The loop calls `AIC_fnc_commanderCycle` every
 `loopInterval` seconds, or earlier when a replan has been requested (see
-"Reacting between cycles"). The first cycle runs in three pieces at the start of
-the mission (the plan, the garrisons, the rest), each in one go, so a large army
-has its orders within a second or two; the later ones are spread over many
+"Reacting between cycles"). The first cycle runs in a few pieces at the start of
+the mission (the plan, the orders, the garrisons, the rest), each in one go but
+for the orders: they go out in slices of `openingSlice` seconds with a frame
+between them, so a large army has its orders within a few seconds and the server
+does not stand still for it; the later ones are spread over many
 frames, and two generals do not think at the same time: one waits up to three
 seconds for the other. The layout of the towns is worked out just before it, one place a frame
 and for a second and a half at most. Each cycle runs these steps in order:
@@ -2664,7 +2840,7 @@ and for a second and a half at most. Each cycle runs these steps in order:
 | 7c | Town defence | `townDefence` | Squads in a town fall back block by block and counter-attack lost blocks (if `defenceInDepth`) |
 | 7d | Help | `helpCycle` | Groups on their way to a place that has fallen or will not hold gather and go in together (if `helpTogether`) |
 | 8 | Plan + orders | `garrisonCycle` (homes only), `allocateForces`, `queueOrder`, `drainOrders` | Assigns homes first, plans assignments (ATTACK, DEFEND, PATROL, RETREAT, RECON, ...), queues delayed orders (`orderDelay`, infantry first), and issues due orders through `issueOrder` |
-| 9 | Garrisons & logistics | `garrisonCycle`, `garrisonLife`, `baseLife`, `transportCycle`, `secureCycle`, `recoverCycle`, `airliftCycle`, `towCycle`, `resupplyCycle`, `woundedCycle`, `surrenderCycle`, `squadAmmoCycle`, `convoyCycle`, `supplyCycle`, `depotCycle`, `readyStart` (first cycle only), `fortifyCycle`, `ambushCycle`, `mineCycle`, `lookoutCycle`, `droneCycle`, `feintCycle` | Garrison refills and stand-to; men off duty where it is quiet, crews beside their parked vehicles; vehicle/helicopter transport rides; places just taken searched and worn-out squads relieved; broken-group rally/recovery/refills; inter-airfield plane airlifts; disabled vehicles towed home; vehicles that run low sent to a supply point; the wounded treated and fetched, prisoners taken, squads filled up with ammunition; convoys between bases (if `limitedSupplies`); repair/fuel/ammo supply trucks; objective fortifications/service points; ambush teams, mines laid and cleared, lookouts, scout drones and feints |
+| 9 | Garrisons & logistics | `garrisonCycle`, `garrisonLife`, `baseLife`, `transportCycle`, `secureCycle`, `recoverCycle`, `airliftCycle`, `towCycle`, `resupplyCycle`, `woundedCycle`, `surrenderCycle`, `squadAmmoCycle`, `convoyCycle`, `supplyCycle`, `depotCycle`, `needCycle`, `readyStart` (first cycle only), `fortifyCycle`, `ambushCycle`, `mineCycle`, `lookoutCycle`, `droneCycle`, `feintCycle` | Garrison refills and stand-to; men off duty where it is quiet, crews beside their parked vehicles; vehicle/helicopter transport rides; places just taken searched and worn-out squads relieved; broken-group rally/recovery/refills; inter-airfield plane airlifts; disabled vehicles towed home; vehicles that run low sent to a supply point; the wounded treated and fetched, prisoners taken, squads filled up with ammunition; convoys between bases (if `limitedSupplies`); repair/fuel/ammo supply trucks; objective fortifications/service points; ambush teams, mines laid and cleared, lookouts, scout drones and feints |
 | 9a | Short ways | `tradeBlocks` | Squads just sent into a large town trade their blocks when that saves way (if `tradeBlocks`) |
 | 10 | Follow-up | `freeVehicles`, `monitorOrders` (`setIdle`), `assaultCycle` | Stuck vehicles freed, finished tasks reset to IDLE (`AIC_fnc_setIdle`), stuck groups re-issued, garrisons placed, and staged assaults started/escalated/called off |
 | 10a | Squads | `teamCycle`, `spreadCycle` | Teams of one squad and remnants merge again, bunched-up infantry spreads out (if `dynamicSquads` / `spreadGroups`) |

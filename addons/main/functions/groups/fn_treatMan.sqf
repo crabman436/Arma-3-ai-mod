@@ -13,7 +13,11 @@
  *   to the side when something is in the way. When the point is given up
  *   meanwhile (the enemy is near it) he goes on to another one; without one,
  *   or when his squad drives off or falls back, he puts the man down.
- *   He gives up when he is hit himself, or cannot get there in 60 s.
+ *   He gives up when he is hit himself, or cannot get there in 60 s. One who
+ *   comes from farther away (AIC_fnc_woundedSearch) runs (AIC_fnc_postRun), has
+ *   half a second for every metre, and turns round when his squad drives off
+ *   or falls back. A new order calls everybody back to his leader: he goes on,
+ *   unless it takes his squad away from here and the man is of another one.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -34,6 +38,8 @@ params [["_cmd", createHashMap, [createHashMap]], ["_entry", createHashMap, [cre
 
 private _u = _entry getOrDefault ["unit", objNull];
 private _was = _entry getOrDefault ["state", "BLEED"];
+// (over in the meantime: dead, or a prisoner, AIC_fnc_takeWounded)
+if !(_was in ["BLEED", "STABLE"]) exitWith {_h setVariable ["AIC_helping", nil]};
 _entry set ["state", "TREAT"];
 _entry set ["treatAt", time];
 _h setVariable ["AIC_helping", true];
@@ -44,9 +50,30 @@ private _same = {((group _h) getVariable ["AIC_orderToken", 0]) isEqualTo _token
 if (_pathOff) then {[_h, "enableAI", "PATH"] call AIC_fnc_do};
 private _able = {alive _h && {alive _u} && {(_h getVariable ["AIC_down", -1]) < 0} && {isNull objectParent _h}};
 
+private _task = {((_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue (group _h), createHashMap]) getOrDefault ["task", ""]};
+private _far = (_h distance2D _u) > AIC_WOUND_HELP;
+private _limit = 60 max ((_h distance2D _u) * 0.5);
+if (_far) then {[_h, true] call AIC_fnc_postRun};
 [_h, "doMove", getPosATL _u] call AIC_fnc_do;
 private _t = time;
-waitUntil {sleep 1; !(call _able) || {(_h distance _u) < 3} || {(time - _t) > 60}};
+private _order = _token;
+private _off = false;
+waitUntil {
+    sleep 1;
+    if (_far && {((group _h) getVariable ["AIC_orderToken", 0]) isNotEqualTo _order}) then {
+        sleep 2; // (until AIC_fnc_clearWaypoints is through with him, also on a headless client)
+        _order = (group _h) getVariable ["AIC_orderToken", 0];
+        if ((call _task) in ["IDLE", "DEFEND", "PATROL"] || {(group _h) isEqualTo (_entry get "group")}) then {
+            if (call _able) then {
+                [_h, true] call AIC_fnc_postRun;
+                [_h, "doMove", getPosATL _u] call AIC_fnc_do;
+            };
+        } else {_off = true};
+    };
+    _off || {!(call _able)} || {(_h distance _u) < 3} || {(time - _t) > _limit} || {_far && {(call _task) in ["TRANSPORTED", "RETREAT"]}}
+};
+if (_far) then {[_h, false] call AIC_fnc_postRun};
+_entry set ["treatAt", time];
 private _state = _was;
 if (call _able && {(_h distance _u) < 3.5}) then {
     [_h, "doStop"] call AIC_fnc_do;
@@ -58,7 +85,7 @@ if (call _able && {(_h distance _u) < 3.5}) then {
     if (call _able) then {
         _state = "STABLE";
         _entry set ["since", time];
-        if (_medic && {[_cmd, _entry, 0.25] call AIC_fnc_manUp}) then {
+        if (_medic && {[_cmd, _entry, 0.25, group _h] call AIC_fnc_manUp}) then {
             _state = "UP";
         } else {
             sleep 2;
@@ -86,8 +113,7 @@ if (call _able && {(_h distance _u) < 3.5}) then {
                         if (_point isEqualTo []) then {break};
                         _aim = _point getPos [2 + random 4, random 360];
                     };
-                    private _rec = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue (group _h), createHashMap];
-                    if ((_rec getOrDefault ["task", ""]) in ["TRANSPORTED", "RETREAT"]) then {break};
+                    if ((call _task) in ["TRANSPORTED", "RETREAT"]) then {break};
                 };
                 _h setVariable ["AIC_bearer", nil];
             };

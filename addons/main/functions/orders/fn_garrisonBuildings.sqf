@@ -6,6 +6,11 @@
  *   and the unit variable "AIC_garrisonPos"; AIC_fnc_monitorGarrison settles
  *   them on later commander cycles once they arrive. Every unit on foot
  *   except players takes part, the leader last. In order:
+ *   Who gets which place goes by what he is (AIC_fnc_manRole, setting
+ *   "rolePosts"; off: as they come): riflemen man the static weapons, a
+ *   marksman or a rifleman stands sentry, the machine gunner, the men with
+ *   launchers and the marksman get the first place in a house, a rifleman or
+ *   the medic the next one. The leader stays last.
  *     1. Static weapons. Empty, armed, unlocked static weapons in the radius
  *        (no mortars) are manned, by at most half of the group. The gunner
  *        keeps the unit variable "AIC_gunnerOf" (AIC_fnc_classifyGroup still
@@ -31,10 +36,14 @@
  *        AIC_GARRISON_PER_BUILDING units, a big one (more than 4 positions)
  *        one more per 4 positions up to AIC_GARRISON_PER_BUILDING_MAX, and
  *        a building within 20 m of one already used is skipped while others
- *        remain, so one squad covers a street, not a single house. High
- *        positions and positions near the threat go first within a
- *        building; one the AI cannot get to is left out as soon as somebody
- *        has failed there (AIC_fnc_postReach). A position is claimed through the building variable
+ *        remain, so one squad covers a street, not a single house. Within a
+ *        building high positions, positions near the threat and those with a
+ *        view to the side the squad watches go first, and each man gets a
+ *        side of his own to look out of (AIC_fnc_bestPost, setting
+ *        "windowPosts"; a building nobody can look out of comes last, and the
+ *        blind rooms of one with windows stay empty); one
+ *        the AI cannot get to is left out as soon as somebody has failed
+ *        there (AIC_fnc_postReach). A position is claimed through the building variable
  *        "AIC_claims" and the unit variable "AIC_buildingPos", so two groups
  *        in one town never take the same spot.
  *     4. Perimeter. Whoever is left (open ground, a full town) spreads on a
@@ -84,6 +93,8 @@ private _c = [_center select 0, _center select 1, 0];
 private _hasThreat = count _threatPos >= 2;
 private _threatDir = if (_hasThreat) then {_c getDir _threatPos} else {_c getDir _leader};
 private _hasSector = _sector >= 0;
+private _cmd = [side _group] call AIC_fnc_getCommander;
+private _views = count _cmd > 0 && {([_cmd, "windowPosts"] call AIC_fnc_getSetting) isEqualTo true};
 private _facing = if (_hasSector) then {_sector} else {_threatDir};
 
 // the leader comes last: he takes what is left
@@ -93,6 +104,29 @@ private _free = (units _group) select {
 if (alive _leader && {isNull objectParent _leader} && {!isPlayer _leader}) then {_free pushBack _leader};
 if (_free isEqualTo []) exitWith {0};
 private _total = count _free;
+// the next man for a place: the first of the role that suits it best (not
+// for the night's extra sentries: those from outside go first)
+private _roles = createHashMap;
+if (!_sentriesOnly && {count _cmd > 0} && {([_cmd, "rolePosts"] call AIC_fnc_getSetting) isEqualTo true}) then {
+    {_roles set [hashValue _x, [[_x] call AIC_fnc_manRole, "LEADER"] select (_x isEqualTo _leader)]} forEach _free;
+};
+private _fnc_next = {
+    params ["_wantedRoles"];
+    private _at = 0;
+    if (count _roles > 0) then {
+        private _best = 1e6;
+        {
+            private _rank = _wantedRoles find (_roles getOrDefault [hashValue _x, "RIFLE"]);
+            if (_rank < 0) then {_rank = 100};
+            if (_rank < _best) then {_best = _rank; _at = _forEachIndex};
+        } forEach _free;
+    };
+    _free deleteAt _at
+};
+private _forGuns = ["RIFLE", "MARKSMAN", "MG", "LAUNCHER", "MEDIC"];
+private _forWatch = ["MARKSMAN", "RIFLE", "MG", "LAUNCHER", "MEDIC"];
+private _forFront = ["MG", "LAUNCHER", "MARKSMAN", "RIFLE", "MEDIC"];
+private _forInside = ["RIFLE", "MEDIC", "MARKSMAN", "LAUNCHER", "MG"];
 {_x setVariable ["AIC_garrisonMoves", nil]} forEach _free;
 
 // release any ex-gunner whose static weapon is gone
@@ -154,8 +188,8 @@ private _fnc_freePositions = {
     +_bps
 };
 private _fnc_claim = {
-    params ["_unit", "_b", "_bp", "_stance"];
-    [_unit, _b, _bp, _stance] call AIC_fnc_takePost;
+    params ["_unit", "_b", "_bp", "_stance", ["_watch", -1]];
+    [_unit, _b, _bp, _stance, _watch] call AIC_fnc_takePost;
     private _key = hashValue _b;
     if (_key in _bpCache) then {
         private _cached = _bpCache get _key;
@@ -187,7 +221,7 @@ if (_manStatics && {!_sentriesOnly}) then {
             && {((magazinesAllTurrets _static) findIf {(_x select 2) > 0}) >= 0}
             && {!alive _owner || {(_owner getVariable ["AIC_gunnerOf", objNull]) isNotEqualTo _static}}
         ) then {
-            private _unit = _free deleteAt 0;
+            private _unit = [_forGuns] call _fnc_next;
             [_unit, "batch", [["assignAsGunner", _static], ["allowGetIn", true], ["orderGetIn", true]]] call AIC_fnc_do;
             _unit setVariable ["AIC_gunnerOf", _static];
             _unit setVariable ["AIC_garrisonPos", getPosATL _static];
@@ -232,7 +266,7 @@ if (_wanted > 0) then {
         if (_free isEqualTo []) exitWith {};
         private _bearing = _x;
         private _post = _c getPos [_radius * 0.85, _bearing];
-        private _unit = _free deleteAt 0;
+        private _unit = [_forWatch] call _fnc_next;
         _unit setVariable ["AIC_sentry", true];
 
         // the highest free position of the edge buildings within 80 m of the
@@ -254,7 +288,13 @@ if (_wanted > 0) then {
             };
         } forEach _edge;
         if (!isNull _best) then {
-            [_unit, _best, _high, "UP"] call _fnc_claim;
+            private _watch = -1;
+            if (_views) then {
+                ([_best, [_best] call _fnc_freePositions, _bearing] call AIC_fnc_bestPost) params ["_pos", "_dir"];
+                _high = _pos;
+                _watch = _dir;
+            };
+            [_unit, _best, _high, "UP", _watch] call _fnc_claim;
         } else {
             // no building out there: a terrain post on high ground with trees
             private _p = [_post, 60, "hills + trees - 10*sea"] call AIC_fnc_bestPlace;
@@ -269,6 +309,7 @@ if (_wanted > 0) then {
             };
             // a man leaving a building for the post gives his place there up
             _unit setVariable ["AIC_buildingPos", nil];
+            _unit setVariable ["AIC_garrisonWatch", nil];
             _unit setVariable ["AIC_garrisonSpot", nil];
             [_unit, "doMove", _p] call AIC_fnc_do;
             _unit setVariable ["AIC_garrisonPos", _p];
@@ -327,7 +368,8 @@ if (_free isNotEqualTo [] && {_buildings isNotEqualTo []}) then {
     _order sort true;
 
     private _used = [];
-    // two passes: first only buildings well apart from each other, then the rest
+    // first only buildings well apart from each other, then the rest, last those
+    // nobody can look out of (setting "windowPosts")
     {
         private _pass = _x;
         {
@@ -338,6 +380,26 @@ if (_free isNotEqualTo [] && {_buildings isNotEqualTo []}) then {
             if (_pass == 0 && {(_used findIf {(_x distance2D _b) < 20}) >= 0}) then {continue};
             private _bps = _freeOf getOrDefault [_idx, []];
             if (_bps isEqualTo []) then {continue};
+
+            // a big building takes more men: one more per 4 positions over 4
+            private _cap = (AIC_GARRISON_PER_BUILDING + floor (((count _bps) - 4) / 4)) max AIC_GARRISON_PER_BUILDING;
+            _cap = _cap min AIC_GARRISON_PER_BUILDING_MAX;
+            if (_views) then {
+                // each man out of another side, if he can
+                private _left = +_bps;
+                private _dirs = [];
+                for "_i" from 1 to _cap do {
+                    if (_free isEqualTo [] || {_left isEqualTo []}) exitWith {};
+                    ([_b, _left, _facing, _threatPos, _dirs] call AIC_fnc_bestPost) params ["_pos", "_dir"];
+                    if (_dir < 0 && {_pass < 2}) exitWith {};
+                    [[[_forInside, _forFront] select (_i == 1 && {_dir >= 0})] call _fnc_next, _b, _pos, "UP", _dir] call _fnc_claim;
+                    _left deleteAt (_left find _pos);
+                    if (_dir >= 0) then {_dirs pushBack _dir};
+                    _inside = _inside + 1;
+                    _used pushBackUnique _b;
+                };
+                continue;
+            };
 
             // high up first; 10 m closer to the threat is worth one metre of height;
             // prefer positions with an unobstructed 12 m outward firing lane
@@ -350,18 +412,15 @@ if (_free isNotEqualTo [] && {_buildings isNotEqualTo []}) then {
                 _rank pushBack [(if (_hasThreat) then {(_x distance2D _threatPos) / 10} else {0}) - (_x select 2) + _clearBonus + random 1, _forEachIndex];
             } forEach _bps;
             _rank sort true;
-            // a big building takes more men: one more per 4 positions over 4
-            private _cap = (AIC_GARRISON_PER_BUILDING + floor (((count _bps) - 4) / 4)) max AIC_GARRISON_PER_BUILDING;
-            _cap = _cap min AIC_GARRISON_PER_BUILDING_MAX;
             for "_i" from 0 to (((count _rank) min _cap) - 1) do {
                 if (_free isEqualTo []) exitWith {};
-                [_free deleteAt 0, _b, _bps select ((_rank select _i) select 1), "UP"] call _fnc_claim;
+                [[[_forInside, _forFront] select (_i == 0)] call _fnc_next, _b, _bps select ((_rank select _i) select 1), "UP"] call _fnc_claim;
                 _inside = _inside + 1;
             };
             _used pushBack _b;
         } forEach _order;
         if (_free isEqualTo []) exitWith {};
-    } forEach [0, 1];
+    } forEach ([[0, 1], [0, 1, 2]] select _views);
 };
 
 // --- 4. perimeter --------------------------------------------------------------
@@ -382,6 +441,7 @@ if (_ring > 0) then {
         [_x, "doMove", _p] call AIC_fnc_do;
         _x setVariable ["AIC_garrisonPos", _p];
         _x setVariable ["AIC_garrisonSpot", nil];
+        _x setVariable ["AIC_garrisonWatch", nil];
         _x setVariable ["AIC_garrisonStance", "MIDDLE"];
     } forEach _free;
 };

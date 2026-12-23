@@ -58,6 +58,12 @@ if (count _cmd == 0) exitWith { createHashMap };
 if (count _pos < 2) exitWith { createHashMap };
 if !((_pos select 0) isEqualType 0 && { (_pos select 1) isEqualType 0 }) exitWith { createHashMap };
 
+// (getMarkerPos of a marker that is not there)
+if ((_pos select 0) == 0 && { (_pos select 1) == 0 }) exitWith {
+    ["The objective ""%1"" lies in the corner of the map and is left out: is its marker spelled as on the map?", [_name]] call AIC_fnc_note;
+    createHashMap
+};
+
 private _posATL = [_pos select 0, _pos select 1, 0];
 
 if (_radius <= 0) then {

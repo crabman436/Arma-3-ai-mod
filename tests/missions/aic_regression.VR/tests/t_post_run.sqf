@@ -6,15 +6,24 @@ private _id = "POSTRUN";
 { independent setFriend [_x, 0]; _x setFriend [independent, 0]; } forEach [west, east];
 private _on = [west, [["cacheDistance", 0]]] call AIC_T_cmd;
 private _off = [east, [["cacheDistance", 0], ["runToPosts", false]]] call AIC_T_cmd;
-// (no houses on this map)
-private _house = createVehicle ["Land_HelipadEmpty_F", [0, 3000] call AIC_T_at, [], 0, "CAN_COLLIDE"];
+// (no houses on this map: a mark on the ground in the middle of the four positions. Not far away: a man who
+// stops a few metres short is sent to the wall of his house, AIC_fnc_nextPost)
+private _houses = [];
 private _fnc_send = {
     params ["_g", "_dir", "_m"];
-    { if !(_x isEqualTo leader _g) then { [_x, _house, (getPosATL leader _g) getPos [_m, _dir + 8 * _forEachIndex]] call AIC_fnc_takePost; }; } forEach (units _g);
+    private _house = createVehicle ["Land_HelipadEmpty_F", (getPosATL leader _g) getPos [_m, _dir + 20], [], 0, "CAN_COLLIDE"];
+    _houses pushBack _house;
+    {
+        if !(_x isEqualTo leader _g) then {
+            private _p = (getPosATL leader _g) getPos [_m, _dir + 8 * _forEachIndex];
+            _x setVariable ["AIC_T_post", _p];
+            [_x, _house, _p] call AIC_fnc_takePost;
+        };
+    } forEach (units _g);
     [_g] spawn AIC_fnc_postWatch;
 };
 private _fnc_men = { params ["_g"]; (units _g) select { !(_x isEqualTo leader _g) } };
-private _fnc_there = { params ["_g"]; ({ (_x getVariable ["AIC_garrisonHalt", []]) isNotEqualTo [] } count ([_g] call _fnc_men)) == 4 };
+private _fnc_there = { params ["_g"]; ({ (_x getVariable ["AIC_garrisonHalt", []]) isNotEqualTo [] && { (_x distance2D (_x getVariable ["AIC_T_post", [0, 0]])) < 8 } } count ([_g] call _fnc_men)) == 4 };
 private _squads = [];
 {
     _x params ["_side", "_dx"];
@@ -60,4 +69,4 @@ _run = { _x getVariable ["AIC_postRun", false] } count _men;
 sleep 1;
 _back = { !(_x getVariable ["AIC_postRun", false]) && { behaviour _x isEqualTo "COMBAT" } && { _x checkAIFeature "AUTOCOMBAT" } } count _men;
 [_id, _run == 4 && { _back == 4 }, format ["a new order on the way: %1 ran, %2 are as the others again", _run, _back]] call AIC_T_check;
-deleteVehicle _house;
+{ deleteVehicle _x } forEach _houses;

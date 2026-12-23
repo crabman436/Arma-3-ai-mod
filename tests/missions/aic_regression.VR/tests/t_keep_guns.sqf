@@ -31,6 +31,8 @@ _first call _fnc_go;
 [_first] call _fnc_settle;
 private _fnc_by = { { alive gunner _x && { (group gunner _x) isEqualTo _this } } count _guns };
 [_id, (_first call _fnc_by) == 2, format ["the squad mans both guns (%1)", _first call _fnc_by]] call AIC_T_check;
+// (without them every wait below would last to its end, about 8 minutes, and say nothing new)
+if ((_first call _fnc_by) != 2) exitWith { { deleteVehicle _x } forEach _guns };
 private _second = [west, _pos getPos [15, 270], 8] call AIC_T_squad;
 sleep 1;
 [_c] call AIC_fnc_registerGroups;

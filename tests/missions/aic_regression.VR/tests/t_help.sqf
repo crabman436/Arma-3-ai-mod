@@ -222,6 +222,15 @@ _off1 = !(_fid in (_c get "assaults"));
 _n = call _fnc_again;
 [_id, _alone && { _off1 } && { _n == 0 } && { !(_fid in (_c get "assaults")) }, format ["given up on purpose: nobody gathers for it (%1, %2, %3)", _alone, _off1, _n]] call AIC_T_check;
 _fought deleteAt "givenUntil";
+// (setting "carefulCounters": once it has fallen the garrison it had counts. Too few for that would wait outside for
+// nothing: they go in as they come)
+_set set ["carefulCounters", true];
+_fought set ["guardMost", 60];
+_n = call _fnc_again;
+[_id, _n == 0 && { !(_fid in (_c get "assaults")) } && { (_far call _fnc_job) isEqualTo ["REINFORCE", _fid] } && { (_fought getOrDefault ["helpNeed", 0]) > 60 },
+    format ["too few to retake it from those who beat a garrison of 60: nobody waits outside (%1, %2), and the planner is asked for enough (%3 power)", _n, _far call _fnc_job, round (_fought getOrDefault ["helpNeed", 0])]] call AIC_T_check;
+_fought deleteAt "guardMost";
+_set set ["carefulCounters", false];
 // (4 men in there, 8 nearly there and 8 who come too late are enough, however many of the 8 are over the edge)
 _first = 1;
 _n = call _fnc_again;

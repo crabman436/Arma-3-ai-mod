@@ -564,8 +564,8 @@ private _postsFixed = ([_cmd, "vehiclePostsFixed"] call AIC_fnc_getSetting) isEq
     };
 } forEach _entries;
 
-{
-    _x params ["_grp", "_rec"];
+private _fnc_idle = {
+    params ["_grp", "_rec"];
     private _home = _rec getOrDefault ["home", ""];
     if (
         (_rec getOrDefault ["task", "IDLE"]) isEqualTo "IDLE"
@@ -605,7 +605,26 @@ private _postsFixed = ([_cmd, "vehiclePostsFixed"] call AIC_fnc_getSetting) isEq
             _mix set [_home, _m];
         };
     };
-} forEach _entries;
+};
+// (in the opening nearly every group gets its order here: as many in one go as fit into "openingSlice", one
+// at least, with a frame between them. All of a large army in one frame would stop the server for a second or more)
+private _slice = if (canSuspend && { (_cmd getOrDefault ["opening", false]) isEqualTo true }) then { [_cmd, "openingSlice"] call AIC_fnc_getSetting } else { 0 };
+if (_slice > 0) then {
+    private _i = 0;
+    while { _i < count _entries } do {
+        isNil {
+            private _end = diag_tickTime + _slice;
+            while { _i < count _entries } do {
+                (_entries select _i) call _fnc_idle;
+                _i = _i + 1;
+                if (diag_tickTime >= _end) then { break };
+            };
+        };
+        sleep 0.001;
+    };
+} else {
+    { _x call _fnc_idle; } forEach _entries;
+};
 
 // ------------------------------------------------------------ 5 & 6. stand-to & night sentries
 [_cmd, _entries, _status, _objById, _queued, _side, _donorTypes, _useMorale] call AIC_fnc_garrisonStandTo;

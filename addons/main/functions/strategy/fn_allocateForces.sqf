@@ -248,6 +248,10 @@
  *     within AIC_RECON_MAX_AGE is not held (the scout's report is the
  *     fresh intel). When an attack was held back,
  *     "advice" "hold_reason" / "hold_target" are set for AIC_fnc_report.
+ *     A hold ends: "jevHoldMax" s after the first attack was held back
+ *     (commander "adviceHoldSince"; 0 = never) the advice does not count for
+ *     AIC_ADVICE_HOLD_FREE s, the planner's own checks alone decide. Then, or
+ *     once the staff no longer says hold, a new count begins.
  *   - an objective whose assault AIC_fnc_assaultCycle called off on advice
  *     (commander "adviceAbort" [time, id]) gets no new attack for
  *     AIC_ADVICE_ABORT_COOLDOWN s.
@@ -455,6 +459,22 @@ if (_jevWeight > 0 && {count _advice > 0}) then {
             "the plan is too risky"
         };
         default {""};
+    };
+};
+// a hold has an end: advice that says no every time would keep the army
+// standing for the whole battle. The planner's own checks decide for a while
+private _holdMax = [_cmd, "jevHoldMax"] call AIC_fnc_getSetting;
+private _heldFor = _now - (_cmd getOrDefault ["adviceHoldSince", _now]);
+if (_holdReason == "" || {_holdMax > 0 && {_heldFor > (_holdMax + AIC_ADVICE_HOLD_FREE)}}) then {
+    _cmd deleteAt "adviceHoldSince";
+    _cmd deleteAt "adviceHoldOver";
+} else {
+    if (_holdMax > 0 && {_heldFor > _holdMax}) then {
+        _holdReason = "";
+        if !("adviceHoldOver" in _cmd) then {
+            _cmd set ["adviceHoldOver", true];
+            ["%1 plan: the staff has advised against new attacks for %2 min, the general decides without it for now", [_side, round (_heldFor / 60)]] call AIC_fnc_log;
+        };
     };
 };
 // an assault the staff called off (AIC_fnc_assaultCycle) is not restarted within the cooldown
@@ -736,15 +756,17 @@ private _fnc_freePower = {
 };
 
 // a place lost lately that is not attacked because there is too little for it: one line for
-// each loss, so that the log tells why no counter-attack came
+// each loss, so that the log tells why no counter-attack came. The operation does not wait for
+// it then ("tooWeak", AIC_fnc_operationCycle)
 private _fnc_tooWeak = {
     params ["_target", "_free"];
     if ((_target get "task") != "ATTACK") exitWith {};
     private _obj = [_cmd, _target get "id"] call AIC_fnc_getObjective;
     private _lost = _obj getOrDefault ["lostTime", -1e6];
+    if ((_now - _lost) < AIC_LOST_TO_TIME) then {_obj set ["tooWeak", true]};
     if ((_now - _lost) > AIC_LOST_LATELY || {(_obj getOrDefault ["weakSaid", -1]) isEqualTo _lost}) exitWith {};
     _obj set ["weakSaid", _lost];
-    ["%1 plan: no counter-attack on '%2' yet, too weak: %3 of %4 power free, %5 of the enemy known there, lost %6 s ago", [
+    ["%1 plan: no counter-attack on '%2' yet, too weak: %3 of %4 power free, %5 of the enemy thought to be there, lost %6 s ago", [
         _side, _target get "id", round _free, round (_target get "required"), round (_target getOrDefault ["threat", 0]), round (_now - _lost)
     ]] call AIC_fnc_log;
 };
@@ -993,12 +1015,17 @@ private _fnc_needsRecon = {
     if (count _obj == 0) exitWith {false};
     private _priority = _obj getOrDefault ["priority", 1];
     if !(_priority isEqualType 0) then {_priority = 1};
-    if (_priority < AIC_RECON_MIN_PRIORITY && {_holdReason != _intelHoldText}) exitWith {false};
+    // (a place lost lately, setting "carefulCounters": whatever its priority, and what the men
+    // who were driven out saw is no report; until then AIC_fnc_lostTo says who holds it)
+    private _lostAt = _obj getOrDefault ["lostTime", -1e6];
+    private _justLost = (_now - _lostAt) < AIC_LOST_TO_TIME && {(_obj getOrDefault ["reconTime", -1e6]) < _lostAt}
+        && {([_cmd, "carefulCounters"] call AIC_fnc_getSetting) isEqualTo true};
+    if (_priority < AIC_RECON_MIN_PRIORITY && {!_justLost} && {_holdReason != _intelHoldText}) exitWith {false};
     // no scout got there AIC_RECON_MAX_FAILS times (AIC_fnc_monitorOrders):
     // not scouted again for AIC_RECON_MAX_AGE / 2 s after the last timeout
     private _failAt = _obj getOrDefault ["reconFailTime", -1e6];
     if (_failAt isEqualType 0 && {(_now - _failAt) <= (AIC_RECON_MAX_AGE / 2)}) exitWith {false};
-    (_now - ([_obj] call _fnc_lookedAt)) > AIC_RECON_MAX_AGE
+    _justLost || {(_now - ([_obj] call _fnc_lookedAt)) > AIC_RECON_MAX_AGE}
 };
 
 // the scout: the cheapest group that may go (within AIC_RECON_SCOUT_RANGE,
@@ -1720,11 +1747,16 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
         private _held = 0;
         private _rest = call _fnc_remaining;
         {
-            if (_x get "opReserve") then {
-                [_x get "group", "DEFEND", _wait get "pos", _wait get "id"] call _fnc_assign;
-                _held = _held + (_x get "rawPower");
-            };
+            if (_x get "opReserve") then {[_x get "group", "DEFEND", _wait get "pos", _wait get "id"] call _fnc_assign};
         } forEach _rest;
+        // (all of it counts, also who has something to do in this plan: a few enemies near
+        // the place where it waits, say, a ride there, or men stored as data. Else a second one
+        // would form. Not who has gone back for new men, is broken or on the run: nobody can send them)
+        {
+            if (_y isEqualType createHashMap && {(_y getOrDefault ["opReserve", false]) isEqualTo true} && {count (_y getOrDefault ["recover", createHashMap]) == 0}
+                && {(_y getOrDefault ["brokenUntil", -1]) <= time} && {(_y getOrDefault ["task", ""]) isNotEqualTo "RETREAT"}
+                && {((units (_y getOrDefault ["group", grpNull])) findIf {alive _x}) >= 0 || {(_y getOrDefault ["cache", []]) isNotEqualTo []}}) then {_held = _held + ((_y getOrDefault ["power", 0]) max 0)};
+        } forEach _groupData;
         private _order = [];
         {
             // (not one that has no safe road to the main attack)
@@ -1764,6 +1796,7 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
 if (_heldTarget != "") then {
     _advice set ["hold_reason", _holdReason];
     _advice set ["hold_target", _heldTarget];
+    if !("adviceHoldSince" in _cmd) then {_cmd set ["adviceHoldSince", _now]};
     if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
         ["%1 plan: new attack on %2 held back, %3", [_side, _heldTarget, _holdReason]] call AIC_fnc_log;
     };

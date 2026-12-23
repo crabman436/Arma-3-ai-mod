@@ -27,6 +27,27 @@ sleep 0.5;
 private _gd = _c get "groupData";
 private _recs = _groups apply { _gd getOrDefault [hashValue _x, createHashMap] };
 if ((_recs findIf { count _x == 0 }) >= 0) exitWith { [_id, false, "setup: nine groups under command"] call AIC_T_check };
+// (put down in another place some 14 times within two seconds, one group was dead after the eighth time, with no
+// enemy anywhere: the numbers of the cases after it were those of eight groups. Nobody takes damage here, each man
+// has a spot of his own, and a check at the end says whether all were alive in every case)
+private _men = [];
+{ _men append (units _x) } forEach _groups;
+{ _x allowDamage false } forEach _men;
+private _fnc_put = {
+    params ["_i", "_p"];
+    {
+        private _n = 2 * _i + _forEachIndex;
+        _x setPosATL [(_p select 0) + 2.5 * (_n % 6), (_p select 1) + 2.5 * floor (_n / 6), 0];
+    } forEach units (_groups select _i);
+};
+private _cases = 0;
+private _short = []; // [number of the case, men alive, groups under fire]
+private _fnc_whole = {
+    _cases = _cases + 1;
+    private _alive = { alive _x } count _men;
+    private _hit = { (_x getOrDefault ["lastHit", -1e6]) > 0 } count _recs;
+    if (_alive < 18 || { _hit > 0 }) then { _short pushBack [_cases, _alive, _hit] };
+};
 // (times are put into the past: before the start of the mission would mean "never")
 waitUntil { sleep 1; time > 210 };
 
@@ -56,7 +77,7 @@ private _fnc_case = {
         private _at = _r getOrDefault ["stagePos", []];
         if (count _at < 2) then { _at = _a getOrDefault ["stage", _tPos] };
         private _p = _at getPos [_m, _tPos getDir (_base get "pos")];
-        { _x setPosATL [(_p select 0) + random 4, (_p select 1) + random 4, 0] } forEach units (_groups select _forEachIndex);
+        [_forEachIndex, _p] call _fnc_put;
         if (_m > 0) then { _r set ["stageWay", [_a get "key", time - 90, _m + ([_speed * 90, _late * 30] select (_late >= 0)), time - 30, _m + ([_speed, _late] select (_late >= 0)) * 30]] };
         if (_ride isNotEqualTo []) then {
             { _r set _x } forEach [["task", "TRANSPORTED"], ["transportPhase", _ride select 0], ["phaseTime", time - (_ride select 1)], ["final", createHashMapFromArray [["task", "ATTACK"], ["pos", +_tPos], ["objective", _tid]]]];
@@ -64,6 +85,7 @@ private _fnc_case = {
     } forEach _list;
     _a set ["firstArrive", time - _since];
     [_c] call AIC_fnc_assaultCycle;
+    call _fnc_whole;
     _a getOrDefault ["state", "-"]
 };
 private _fnc_why = { format ["%1, '%2'", _a getOrDefault ["state", "-"], _a getOrDefault ["stagingReason", ""]] };
@@ -89,6 +111,23 @@ _now = [[["MECH", 7, 0, 0], ["MOTOR", 3, 0, 0], ["INF", 8, 3000, 1.5], ["INF", 8
 [_id, _now isEqualTo "GO", format ["four squads 3 km away on foot, more than half an hour: they follow (%1)", call _fnc_why]] call AIC_T_check;
 _now = [[["INF", 8, 0, 0], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5]]] call _fnc_case;
 [_id, _now isEqualTo "STAGE", format ["one of four squads is there, the others need ten minutes: it does not go alone (%1)", call _fnc_why]] call AIC_T_check;
+
+// --- the staff says "attack now" (AIC_fnc_jevAdvisor): half of the force, strong enough by itself, not one squad alone
+_set set ["jevWeight", 0.6];
+_c set ["advice", createHashMapFromArray [["_assault", _tid], ["attack_now", createHashMapFromArray [["type", "noul"], ["value", 0.95], ["confidence", 0.9]]]]];
+private _alone = [["INF", 8, 0, 0], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5]];
+private _half = [["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5]];
+_now = [_alone, 10] call _fnc_case;
+[_id, _now isEqualTo "STAGE", format ["the staff says attack now with one of four squads there: it does not go alone (%1)", call _fnc_why]] call AIC_T_check;
+_now = [_half, 10] call _fnc_case;
+[_id, _now isEqualTo "GO", format ["two of four are there: they go on the staff's advice, 10 s after the first arrival (%1)", call _fnc_why]] call AIC_T_check;
+_town set ["attackNeed", 60];
+_now = [_half, 10] call _fnc_case;
+[_id, _now isEqualTo "STAGE", format ["60 needed, 16 there: no advice sends them in (%1)", call _fnc_why]] call AIC_T_check;
+_town set ["attackNeed", 5];
+_c deleteAt "advice";
+_now = [_half, 10] call _fnc_case;
+[_id, _now isEqualTo "STAGE", format ["the same two of four without advice: they wait (%1)", call _fnc_why]] call AIC_T_check;
 
 // --- rides ------------------------------------------------------------------------------------------------
 private _fnc_rider = { params ["_phase", "_age", ["_speed", 0]]; [["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 2500, _speed, [_phase, _age]]] };
@@ -126,6 +165,8 @@ _old = [_near, AIC_ASSAULT_MAX_WAIT + 5] call _fnc_case;
 [_id, _now isEqualTo "STAGE" && { _old isEqualTo "GO" }, format ["the third squad is three minutes away: waited for (%1), but not longer than %2 s after the first arrival (%3)", _now, AIC_ASSAULT_MAX_WAIT, _old]] call AIC_T_check;
 
 // --- the attacks of an operation start together, also when one of them waits for its rest (AIC_fnc_hHour) ----
+// (AIC_T_cmd has the setting off)
+_set set ["hHour", true];
 private _side = [_c, [1500, 2500] call AIC_T_at, "WrSide", 200, 1, "MARKER"] call AIC_fnc_addObjective;
 { _side set _x } forEach [["owner", east], ["urban", false], ["attackNeed", 5], ["attackAsk", 14], ["attackFull", 40]];
 private _sid = _side get "id";
@@ -158,6 +199,7 @@ private _fnc_two = {
     } forEach _all;
     { _x set ["firstArrive", time - _since] } forEach [_main, _support];
     [_c] call AIC_fnc_assaultCycle;
+    call _fnc_whole;
 };
 private _fnc_at = {
     params ["_i", "_obj", "_m"];
@@ -166,7 +208,7 @@ private _fnc_at = {
     private _at = _r getOrDefault ["stagePos", []];
     if (count _at < 2) then { _at = _as getOrDefault ["stage", _obj get "pos"] };
     private _p = _at getPos [_m, (_obj get "pos") getDir (_base get "pos")];
-    { _x setPosATL [(_p select 0) + random 4, (_p select 1) + random 4, 0] } forEach units (_groups select _i);
+    [_i, _p] call _fnc_put;
     if (_m > 0) then { _r set ["stageWay", [_as get "key", time - 90, _m + 135, time - 30, _m + 45]] } else { _r deleteAt "stageWay" };
 };
 // (as if it could have gone in that many s ago)
@@ -187,7 +229,8 @@ private _fnc_stay = { (_main getOrDefault ["state", "-"]) isEqualTo "STAGE" && {
 private _gap = (_main getOrDefault ["hHour", -1e6]) - (_support getOrDefault ["hHour", 1e6]);
 [_id, round _gap == AIC_HHOUR_SUPPORT, format ["they are there: both get their hour, the supporting one %1 s before the main one (%2)", round _gap, call _fnc_both]] call AIC_T_check;
 
-[[0, 0, 0, 0], [0, 1000, 1000, 1000]] call _fnc_two;
+// (three minutes away: a supporting attack waits for squads on foot AIC_ASSAULT_MAX_WAIT s at most)
+[[0, 0, 0, 0], [0, 400, 400, 400]] call _fnc_two;
 [_main, AIC_HHOUR_WAIT_MAIN + 60] call _fnc_again;
 _now = call _fnc_stay;
 _why = call _fnc_both;
@@ -204,3 +247,21 @@ _set set ["waitForRest", false];
 [_support, AIC_HHOUR_WAIT + 20] call _fnc_again;
 [_id, (_main getOrDefault ["state", "-"]) isEqualTo "STAGE" && { (_support getOrDefault ["state", "-"]) isEqualTo "GO" }, format ["setting off: after %1 s it goes in alone (%2)", AIC_HHOUR_WAIT + 20, call _fnc_both]] call AIC_T_check;
 _set set ["waitForRest", true];
+
+[_id, _short isEqualTo [] && { count _men == 18 }, format ["setup: all nine groups alive and nobody under fire in each of the %1 cases ([case, men alive, groups under fire]: %2)", _cases, _short]] call AIC_T_check;
+
+// --- what killed them (no check, for the log): pairs put down 14 times on one spot, others 3 m apart -----------
+private _pairs = [];
+for "_i" from 0 to 11 do { _pairs pushBack ([west, [-3000, _i * 40 - 1500] call AIC_T_at, 2] call AIC_T_squad) };
+sleep 1;
+for "_n" from 1 to 14 do {
+    {
+        private _p = [-3000 + 400 * (_n % 2), _forEachIndex * 40 - 1500] call AIC_T_at;
+        private _gap = [3, 0.2] select (_forEachIndex < 6);
+        { _x setPosATL [(_p select 0) + _gap * _forEachIndex, _p select 1, 0] } forEach units _x;
+    } forEach _pairs;
+    sleep 0.1;
+};
+sleep 2;
+private _fnc_dead = { params ["_some"]; private _d = 0; { _d = _d + 2 - ({ alive _x } count units _x) } forEach _some; _d };
+diag_log text format ["AIC_TEST|%1|INFO|put down 14 times: %2 of 12 men dead on one spot, %3 of 12 with 3 m between them", _id, [_pairs select [0, 6]] call _fnc_dead, [_pairs select [6, 6]] call _fnc_dead];

@@ -84,7 +84,7 @@ if (_pick && _keep) then {
     {
         private _man = _x;
         [_man, false] call AIC_fnc_postRun;
-        {_man setVariable [_x, nil]} forEach ["AIC_garrisonPos", "AIC_buildingPos", "AIC_garrisonStance", "AIC_garrisonRetry", "AIC_garrisonHalt", "AIC_garrisonMoves", "AIC_garrisonSpot", "AIC_sentry"];
+        {_man setVariable [_x, nil]} forEach ["AIC_garrisonPos", "AIC_buildingPos", "AIC_garrisonWatch", "AIC_garrisonStance", "AIC_garrisonRetry", "AIC_garrisonHalt", "AIC_garrisonMoves", "AIC_garrisonSpot", "AIC_sentry"];
         if (_man getVariable ["AIC_pathOff", false]) then {
             _man setVariable ["AIC_pathOff", nil];
             [_man, "enableAI", "PATH"] call AIC_fnc_do;

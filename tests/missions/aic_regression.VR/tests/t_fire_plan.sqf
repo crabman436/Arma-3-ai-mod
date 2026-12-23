@@ -187,6 +187,24 @@ private _stage = _a getOrDefault ["stage", []];
     private _sp = (_gd get hashValue _x) getOrDefault ["stagePos", _stage];
     { _x setPosATL (_sp vectorAdd [random 8, random 8, 0]) } forEach units _x;
 } forEach _squads;
+// no fire for a force that still waits for its rest, nor for one that is too weak: it would warn
+// the defenders long before anybody comes
+private _fnc_cycle = {
+    sleep 1;
+    [_c] call AIC_fnc_updateGroups;
+    [_c] call AIC_fnc_assaultCycle;
+    [_a getOrDefault ["state", ""], "prepTime" in _a]
+};
+private _second = units (_squads select 1);
+private _back = _second apply { getPosATL _x };
+{ _x setPosATL (_stage vectorAdd [random 8, -420 - random 8, 0]) } forEach _second;
+private _waits = call _fnc_cycle;
+[_id, "restUntil" in _a && { _waits isEqualTo ["STAGE", false] }, format ["half of the force waits for the other half, 420 m away: no fire yet [state, fire called] %1, waits for its rest: %2", _waits, "restUntil" in _a]] call AIC_T_check;
+{ _x setPosATL (_back select _forEachIndex) } forEach _second;
+_townObj set ["attackNeed", 1000];
+private _weak = call _fnc_cycle;
+[_id, _weak isEqualTo ["STAGE", false] && { (_a getOrDefault ["weakSince", -1]) >= 0 }, format ["all there, but too weak for the place: no fire yet %1", _weak]] call AIC_T_check;
+_townObj set ["attackNeed", 0];
 private _t0 = time;
 private _goAt = -1;
 waitUntil {

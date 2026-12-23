@@ -3,7 +3,8 @@
  * Description:
  *   Where a group falls back to: the nearest objective or base the side
  *   holds that is not contested (owner is the own side, no threat cluster
- *   within its radius + AIC_OBJ_THREAT_RANGE) and lies "behind" the group.
+ *   within its radius + AIC_OBJ_THREAT_RANGE) nor being given up
+ *   ("givenUntil", AIC_fnc_frontPostures) and lies "behind" the group.
  *   The threat is the given position, else the nearest known threat
  *   (AIC_fnc_nearestThreat) within AIC_THREAT_RADIUS of the leader.
  *   With a threat, candidates whose bearing from the group is within
@@ -99,13 +100,14 @@ private _fnc_blocked = {
     }) >= 0
 };
 
-// a held, uncontested place
+// a held, uncontested place the general is not just clearing
 private _fnc_valid = {
     params ["_obj"];
     private _p = _obj getOrDefault ["pos", []];
     private _r = _obj getOrDefault ["radius", 300];
     if !(_r isEqualType 0) then {_r = 300};
     (_obj getOrDefault ["owner", sideUnknown]) isEqualTo _side
+    && {(_obj getOrDefault ["givenUntil", -1]) <= time}
     && {_p isEqualType []} && {count _p >= 2}
     && {(_threatCentres findIf {(_x distance2D _p) < (_r + AIC_OBJ_THREAT_RANGE)}) < 0}
 };

@@ -4,7 +4,9 @@
 // next aim; after the capture the force sets out together, the reserve also when nobody else
 // can be spared, and its orders are only a signal ("orderDelay" counts from when it was told
 // what it is kept for); those who come later come in
-// waves; the vehicles are for the attack, not for what is left of a beaten squad
+// waves; the vehicles are for the attack, not for what is left of a beaten squad.
+// Those who hold the first town hear of the next attack meanwhile ("briefWhileHolding"), except
+// its garrison, and not while it is attacked
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "NEXTREADY";
@@ -220,6 +222,94 @@ private _second = _res param [1, _res select 0];
 [_c, _second, "ATTACK", _main get "pos", _mid] call AIC_fnc_queueOrder;
 (_second call _fnc_queued) params ["_due", "_written"];
 [_id, _due >= 0 && { abs (_due - _written - (_second call _fnc_whole)) < 1 }, format ["sent somewhere else than it was told: the whole delay (%1 s)", round (_due - _written)]] call AIC_T_check;
+
+// those who hold the first town (two of them are still on their way in)
+private _holders = _attackers select { ((units _x) findIf { alive _x }) >= 0 && { !(((_x call _fnc_rec) getOrDefault ["opReserve", false]) isEqualTo true) } };
+_main set ["takenTime", time];
+{ private _r = _x call _fnc_rec; { _r set _x } forEach [["task", "DEFEND"], ["objective", _mid], ["consolidateUntil", time + 180]] } forEach _holders;
+private _walkers = _holders select [0, 2];
+{ private _r = _x call _fnc_rec; _r set ["task", "ATTACK"]; _r deleteAt "consolidateUntil" } forEach _walkers;
+[_c] call AIC_fnc_garrisonStatus;
+private _wants = ((_c get "garrisons") getOrDefault [_mid, createHashMap]) getOrDefault ["desired", 0];
+private _fnc_heard = { _holders select { "briefed" in (_x call _fnc_rec) } };
+private _fnc_power = { private _p = 0; { _p = _p + ((_x call _fnc_rec) get "power") } forEach _this; _p };
+[_c] call AIC_fnc_briefHolders;
+private _heard = call _fnc_heard;
+private _stay = _holders - _heard;
+[_id, _wants > 0 && { _heard isNotEqualTo [] } && { (_stay call _fnc_power) >= _wants } && { ((_stay select [1]) call _fnc_power) < _wants } && { (_walkers - _heard) isEqualTo [] },
+    format ["%1 squads took the town: %2 stay as its garrison (%3 of %4 power), %5 hear of the next attack, both of those still on their way in too", count _holders, count _stay, _stay call _fnc_power, _wants, count _heard]] call AIC_T_check;
+private _fnc_wait = { // s the order for this squad takes, told of the operation that long ago
+    params ["_g", "_ago", "_to"];
+    ((_g call _fnc_rec) getOrDefault ["briefed", [0, 0]]) set [1, time - _ago];
+    _c set ["orderQueue", []];
+    _c deleteAt "orderQueueIndex";
+    [_c, _g, "ATTACK", (_to get "pos"), _to get "id"] call AIC_fnc_queueOrder;
+    (_g call _fnc_queued) params ["_due", "_written"];
+    _due - _written
+};
+private _one = _heard select 0;
+private _w = _one call _fnc_whole;
+private _waits3 = [[_one, 60, _next] call _fnc_wait, [_one, 200, _next] call _fnc_wait, [_one, 60, _village] call _fnc_wait, [_stay select 0, 60, _next] call _fnc_wait];
+[_id, abs ((_waits3 select 0) - (_w - 60)) < 1 && { (_waits3 select 1) == 0 } && { abs ((_waits3 select 2) - _w) < 1 } && { abs ((_waits3 select 3) - ((_stay select 0) call _fnc_whole)) < 1 },
+    format ["told a minute ago: the rest of its %1 s, told long ago: at once; another place and a squad of the garrison: all of it (%2)", round _w, _waits3 apply { round _x }]] call AIC_T_check;
+_c set ["orderQueue", []];
+_c deleteAt "orderQueueIndex";
+// what is left of those who had the town is no attack on it
+private _known = _c getOrDefault ["knownEnemies", []];
+private _fnc_seen = { // enemies near the town: [m from its middle, power, s since they were seen, in the air]; squads told then
+    params ["_m", "_pow", ["_ago", 5], ["_air", false]];
+    { (_x call _fnc_rec) set ["consolidateUntil", time + 20] } forEach (_holders - _walkers);
+    _c set ["knownEnemies", [createHashMapFromArray [["pos", (_main get "pos") vectorAdd [0, _m, 0]], ["power", _pow], ["lastSeen", time - _ago], ["airborne", _air]]]];
+    [_c] call AIC_fnc_briefHolders;
+    count (call _fnc_heard)
+};
+private _fnc_short = { (_holders - _walkers) findIf { ((_x call _fnc_rec) get "consolidateUntil") > time + 21 } < 0 }; // nobody holds on longer
+private _calm5 = [[800, 5], [100, _wants], [800, _wants, AIC_BRIEF_CALM + 5], [800, _wants, 5, true], [1000, _wants]] apply { [_x call _fnc_seen, call _fnc_short] };
+[_id, _calm5 findIf { _x isNotEqualTo [count _heard, true] } < 0, format ["five beaten men 600 m outside, a force inside the town, one seen two minutes ago, aircraft, one too far off: %1 squads hear of the next attack all the same and nobody holds on longer (%2)", count _heard, _calm5]] call AIC_T_check;
+// he comes for the town, as strong as its garrison; one of ours is still far out
+private _farOne = _walkers select 1;
+{ _x setPosATL ((_main get "pos") vectorAdd [random 20, -AIC_CONSOLIDATE_RANGE - 100, 0]) } forEach (units _farOne);
+private _farTold = [[800, 5] call _fnc_seen, "briefed" in (_farOne call _fnc_rec), "stays" in (_farOne call _fnc_rec)];
+[800, _wants] call _fnc_seen;
+_main set ["takenTime", time - 200];
+private _farFree = _farOne in ([_c] call AIC_fnc_availableGroups);
+[_id, (_farTold select 1) && { !(_farTold select 2) } && { _farFree }, format ["one who is still far out when the town falls hears of it too (%1) and is free after three minutes, also while it is attacked (%2)", _farTold, _farFree]] call AIC_T_check;
+{ _x setPosATL ((_main get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _farOne);
+_main set ["takenTime", time - 100];
+private _comes = [[800, _wants], [100, _wants], [800, 5], [100, _wants]] apply { _x call _fnc_seen };
+[_id, _comes isEqualTo [0, 0, count _heard, count _heard], format ["he comes nearer and is in the town: nobody hears of another task; he has gone: they do (%1 squads told)", _comes]] call AIC_T_check;
+[800, _wants] call _fnc_seen;
+private _none = (call _fnc_heard) isEqualTo [];
+private _on = (_holders - _walkers) findIf { ((_x call _fnc_rec) get "consolidateUntil") < time + 50 } < 0;
+_main set ["takenTime", time - 200];
+private _pool = [_c] call AIC_fnc_availableGroups;
+private _in = _walkers findIf { _x in _pool } < 0;
+[_id, _none && { _on } && { _in }, format ["the enemy comes for the town: what they were told does not count (%1), they hold on (%2), those on their way in come (%3)", _none, _on, _in]] call AIC_T_check;
+_c set ["knownEnemies", []];
+_main set ["takenTime", time - 100];
+_main set ["alarmTime", time - 30];
+[_c] call AIC_fnc_briefHolders;
+_none = (call _fnc_heard) isEqualTo [];
+_main set ["alarmTime", time - AIC_BRIEF_CALM - 5];
+[_c] call AIC_fnc_briefHolders;
+private _again = count (call _fnc_heard);
+[_id, _none && { _again == count _heard }, format ["an alarm there: nobody is told (%1), two minutes later they are (%2)", _none, _again]] call AIC_T_check;
+// a town that wants more than there are, and the setting off
+((_c get "garrisons") get _mid) set ["desired", 1000];
+[_c] call AIC_fnc_briefHolders;
+_main set ["takenTime", time - 200];
+_pool = [_c] call AIC_fnc_availableGroups;
+private _all3 = (call _fnc_heard) isEqualTo [] && { _walkers findIf { _x in _pool } < 0 };
+_set set ["briefWhileHolding", false];
+[_c] call AIC_fnc_briefHolders;
+_pool = [_c] call AIC_fnc_availableGroups;
+private _off = _holders findIf { private _r = _x call _fnc_rec; "briefed" in _r || { "stays" in _r } } < 0 && { _walkers findIf { !(_x in _pool) } < 0 };
+[_id, _all3 && { _off }, format ["all are needed as its garrison: nobody hears of it and nobody still on his way in gets another job (%1); setting off: neither (%2)", _all3, _off]] call AIC_T_check;
+_set set ["briefWhileHolding", true];
+_c set ["knownEnemies", _known];
+{ _main deleteAt _x } forEach ["takenTime", "alarmTime", "briefWaits"];
+[_c] call AIC_fnc_garrisonStatus;
+{ private _r = _x call _fnc_rec; _r deleteAt "briefed"; _r set ["consolidateUntil", time + 1000] } forEach _holders;
 _set set ["orderDelay", 0];
 _c set ["orderQueue", []];
 _c deleteAt "orderQueueIndex";

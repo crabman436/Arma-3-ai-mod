@@ -41,6 +41,31 @@ sleep 0.5;
 [_id, _left < 0.5 && { _n == 1 } && { ([_home] call AIC_fnc_squadAmmo) > 0.95 } && { ([_c, _hq, "ammo", 0] call AIC_fnc_baseStock) < _store },
     format ["at the base: from %1 back to %2, out of the store", _left toFixed 2, ([_home] call AIC_fnc_squadAmmo) toFixed 2]] call AIC_T_check;
 
+// --- a squad in one group with its tank (a tank crew alone is not looked at) --------------------------------
+(["B_MBT_01_cannon_F", _hqPos vectorAdd [-60, 0, 0]] call AIC_T_veh) params ["_tank", "_crew"];
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+[_c] call AIC_fnc_squadAmmoCycle;
+private _alone = [(_crew call _fnc_rec) getOrDefault ["type", ""], "ammo" in (_crew call _fnc_rec)];
+units ([west, _hqPos vectorAdd [-60, 20, 0], 6] call AIC_T_squad) joinSilent _crew;
+sleep 1;
+[_c] call AIC_fnc_updateGroups;
+[_c] call AIC_fnc_squadAmmoCycle;
+[_id, _alone isEqualTo ["ARMOR", false] && { count units _crew == 6 + count crew _tank } && { ((_crew call _fnc_rec) get "type") isEqualTo "ARMOR" }, format ["setup: a tank crew alone %1, then with six men on foot (%2 in all, %3)", _alone, count units _crew, (_crew call _fnc_rec) get "type"]] call AIC_T_check;
+[_crew, 1] call _fnc_spend;
+_left = [_crew] call AIC_fnc_squadAmmo;
+_n = [_c] call AIC_fnc_squadAmmoCycle;
+sleep 0.5;
+[_id, _left < 0.5 && { _n == 1 } && { ([_crew] call AIC_fnc_squadAmmo) > 0.95 }, format ["the squad with the tank is filled up as well: from %1 to %2", _left toFixed 2, ([_crew] call AIC_fnc_squadAmmo) toFixed 2]] call AIC_T_check;
+// (its squad dies with empty rifles: that must not keep the tank out of attacks for good)
+(_crew call _fnc_rec) set ["ammo", 0.1];
+{ deleteVehicle _x } forEach ((units _crew) select { isNull objectParent _x });
+sleep 1;
+[_c] call AIC_fnc_updateGroups;
+[_c] call AIC_fnc_squadAmmoCycle;
+[_id, count units _crew == count crew _tank && { count crew _tank > 0 } && { !("ammo" in (_crew call _fnc_rec)) }, format ["without the squad nobody asks for its ammunition any more (%1 men left)", count units _crew]] call AIC_T_check;
+
 // --- out there -------------------------------------------------------------------------------------------
 [_far, 0] call _fnc_spend;
 [_c] call AIC_fnc_squadAmmoCycle;

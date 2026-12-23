@@ -40,6 +40,9 @@
 #define AIC_JAM_POSTED 100
 #define AIC_JAM_FAR 15
 #define AIC_JAM_PLAYER 200
+// s at most a squad waits for its dead player when the mission's respawnDelay is
+// long (setting "playerSquadWait", AIC_fnc_registerGroups)
+#define AIC_PLAYER_WAIT_MAX 600
 #define AIC_JAM_SHIFT 25
 #define AIC_JAM_ROAD 200
 #define AIC_JAM_CLEAR 40
@@ -175,6 +178,34 @@
 #define AIC_POST_MOVES 2
 #define AIC_POST_NEXT 60
 #define AIC_POST_REACH_MIN 2
+// what a man sees from a position in a building (AIC_fnc_postViews): in so many directions, up to FAR m,
+// from EYE m above it; less than MIN m is a wall in front of him. In the choice (AIC_fnc_postView,
+// AIC_fnc_bestPost) TURN degrees off the side he is there for cost as much as a metre of height, and TRY
+// positions with a view are compared in a building. Within SIDE degrees of the
+// threat he turns to it (AIC_fnc_lookOut)
+#define AIC_VIEW_DIRS 24
+#define AIC_VIEW_FAR 60
+#define AIC_VIEW_EYE 1.55
+#define AIC_VIEW_MIN 12
+#define AIC_VIEW_TURN 30
+#define AIC_VIEW_TRY 10
+#define AIC_VIEW_SIDE 60
+// anti-tank men of a garrison go where they see the vehicle (AIC_fnc_launcherPosts, AIC_fnc_launcherWatch): s since it was seen;
+// m to it at most and at least; m to the new place, m from it to the leader, places looked at for one man, lines asked for in one cycle; s between two orders to aim,
+// how well he must see it (0..1), s he aims without a shot, s without a view of it, s in all (and until
+// he looks again when no place has a view of it)
+#define AIC_TUBE_FRESH 60
+#define AIC_TUBE_FAR 500
+#define AIC_TUBE_NEAR 30
+#define AIC_TUBE_WALK 60
+#define AIC_TUBE_LEAD 80
+#define AIC_TUBE_TRY 40
+#define AIC_TUBE_LINES 200
+#define AIC_TUBE_AGAIN 8
+#define AIC_TUBE_VIEW 0.3
+#define AIC_TUBE_AIM 25
+#define AIC_TUBE_LOST 40
+#define AIC_TUBE_TIME 180
 // every n-th infantry group of a large place holds the core (issueOrder)
 #define AIC_CORE_EVERY 4
 // in a large place one in so many car groups patrols, the others hold posts (garrisonCycle)
@@ -200,6 +231,9 @@
 #define AIC_VEHPOST_APART 40
 #define AIC_VEHPOST_ROAD 60
 #define AIC_CORE_POSTS_MAX 8
+// field of fire of a vehicle's post (fieldOfFire): m looked at, and the least it should have
+#define AIC_FIRE_FAR 200
+#define AIC_FIRE_MIN 40
 // a vehicle changes to its other post (garrisonStandTo) once the threat has been on that
 // side for SETTLE s, once in PAUSE s at most; a post covers this many degrees either way
 #define AIC_VEHPOST_SETTLE 90
@@ -815,6 +849,24 @@
 // initial point / standoff battle position short of the target (m), per aircraft type
 #define AIC_CAS_IP_PLANE 2500
 #define AIC_CAS_IP_HELI 850
+// (AIC_fnc_gunshipPosition) m gunships keep from vehicles and static weapons seen in the last so many
+// s; m past the target a pilot comes who does not stop; m he turns away outwards; what the side of
+// the last attack costs (1 = two degrees of a way round); degrees it goes round at most
+#define AIC_CAS_KEEP_OFF 900
+#define AIC_CAS_KEEP_AGE 300
+#define AIC_CAS_PAST 600
+#define AIC_CAS_AWAY 900
+#define AIC_CAS_SAME_SIDE 40
+#define AIC_CAS_ROUND 120
+// (AIC_fnc_assaultsToSupport) s after it went in an assault is supported from the air first; s after
+// that helicopters are kept for it; m beyond the place that belong to it; m round the enemy
+// picked there that the crew is shown; m from those a helicopter's strike is broken off when our own
+// men come near them meanwhile (AIC_fnc_airReveal)
+#define AIC_CAS_ASSAULT_TIME 900
+#define AIC_CAS_ASSAULT_WAIT 180
+#define AIC_CAS_ASSAULT_AREA 500
+#define AIC_CAS_ASSAULT_SHOW 150
+#define AIC_CAS_BREAK_OFF 120
 // a plane this near (m) to its target gets the object view distance raised on a
 // dedicated server, until s after the last such plane (AIC_fnc_airReveal)
 #define AIC_CAS_VIEW_RANGE 4000
@@ -928,6 +980,12 @@
 #define AIC_TURN_WAIT 3
 // s of real time at most for the layouts of the places before the first cycle
 #define AIC_OPENING_GROUND 1.5
+// what a mission maker is told (AIC_fnc_checkMission): the troops are looked at this long (s) after the
+// start, a headquarters with no group within AIC_CHECK_HQ m stands in nowhere, fewer ground groups than
+// AIC_CHECK_FEW are too few for garrisons and attacks
+#define AIC_CHECK_GROUPS 60
+#define AIC_CHECK_HQ 300
+#define AIC_CHECK_FEW 5
 // s between two checks of the commander loop while it waits for the next cycle
 #define AIC_REPLAN_POLL 0.5
 // min seconds between two side-chat reports of one commander
@@ -939,6 +997,9 @@
 // s between presence re-probes while the extension is unavailable, between
 // two failure log lines, and before an unanswered request counts as failed
 #define AIC_JEV_REPROBE 60
+// longest pause (s) between two tries while every request fails (jevFailed), and
+// while there is no extension (jevInit)
+#define AIC_JEV_RETRY_MAX 900
 #define AIC_JEV_LOG_THROTTLE 60
 #define AIC_JEV_PENDING_TIMEOUT 60
 // default age (s) past which stored answers are stale for AIC_fnc_jevAnswers
@@ -956,6 +1017,14 @@
 // s after an assault was called off on advice before advice may abort again,
 // and before the planner may attack that objective again (assaultCycle, allocateForces)
 #define AIC_ADVICE_ABORT_COOLDOWN 300
+// share of an assault's power that must be at the assembly area before "attack
+// now" lets it go without the rest (assaultCycle)
+#define AIC_ADVICE_READY 0.5
+// s the planner decides without the staff after a hold of "jevHoldMax" s (allocateForces)
+#define AIC_ADVICE_HOLD_FREE 600
+// share of its force an assault must have lost (or be AIC_ASSAULT_STALL s in its
+// stage) before the staff is asked whether to call it off (jevAdvisor)
+#define AIC_ADVICE_BREAK_LOSS 0.15
 // casualty log kept for the Jev state: window (s) reported, and the most
 // entries the handlers keep (attachGroupEHs, jevState)
 #define AIC_LOSS_WINDOW 600
@@ -991,6 +1060,11 @@
 #define AIC_DEPOT_AMMO ["Box_NATO_AmmoVeh_F"]
 #define AIC_DEPOT_FUEL ["FlexibleTank_01_sand_F"]
 #define AIC_DEPOT_REPAIR ["Land_CratesWooden_F"]
+// who is short of what (AIC_fnc_needCycle): s between two looks at the vehicles of a group, entries kept of
+// what is over ("needLog", "woundedLog"), s without a crew until a vehicle counts as lost
+#define AIC_NEED_CHECK 60
+#define AIC_NEED_LOG_MAX 300
+#define AIC_NEED_LEFT 300
 // convoys (AIC_fnc_convoyCycle): sent when a base has less than LOW of something,
 // with LOAD of what it can hold; enemies within DANGER m of the way stop them
 #define AIC_CONVOY_LOW 0.5
@@ -1048,6 +1122,17 @@
 #define AIC_WOUND_CALM 20
 #define AIC_WOUND_CARRY 60
 #define AIC_WOUND_CARRY_TIME 40
+// a helper from farther away (AIC_fnc_woundedSearch): m from another squad, m from his own whatever it does, s he has lain
+// there, s that squad was not hit, m round him and round the middle of the way without a known enemy, men it needs, m a medic
+// is worth, tries for one man
+#define AIC_WOUND_FAR 400
+#define AIC_WOUND_FAR_OWN 250
+#define AIC_WOUND_FAR_AFTER 45
+#define AIC_WOUND_FAR_CALM 45
+#define AIC_WOUND_FAR_DANGER 150
+#define AIC_WOUND_FAR_MEN 4
+#define AIC_WOUND_FAR_MEDIC 200
+#define AIC_WOUND_FAR_TRIES 3
 // trucks for them: m away, m round the truck, s to load
 #define AIC_EVAC_RANGE 5000
 #define AIC_EVAC_REACH 100
@@ -1075,6 +1160,8 @@
 #define AIC_AMMO_SQUAD 0.25
 // s between two counts while a squad is in contact
 #define AIC_AMMO_CHECK 45
+// m/s as the crow flies: when a truck will be with squads that go on or attack soon
+#define AIC_AMMO_DRIVE 8
 // surrender (AIC_fnc_surrenderCycle): share of its men left that counts as broken, m
 // and s for the enemies round it, how many times as strong, widest way out (degrees),
 // s it lasts; prisoners: s until they are led away, m for their own side to free them
@@ -1118,14 +1205,14 @@
 #define AIC_GUN_AREA 300
 #define AIC_GUN_STAY 75
 // s the battery that fired before an assault stays after its last round has
-// landed, for the smoke when the assault goes in
+// landed, for the smoke when the assault goes in (setting "gunsLeaveAtOnce" off)
 #define AIC_GUN_SMOKE_WAIT 40
 #define AIC_GUN_SILENT 12
 #define AIC_GUN_LOCATE 60
 #define AIC_GUN_LOCATE_OFF 50
 #define AIC_GUN_ANSWER 300
 #define AIC_GUN_ANSWER_ROUNDS 4
-#define AIC_GUN_REPORT_MAX 180
+#define AIC_GUN_REPORT_MAX 120
 
 // ---------------------------------------------------------------- ambushes and mines
 // (AIC_fnc_ambushCycle) an enemy place within that many m; squads at home so
@@ -1196,6 +1283,9 @@
 #define AIC_GUNS_AT_ONCE 2
 #define AIC_GUN_WAIT 20
 #define AIC_GUN_NEAR 100
+// a rifleman mans a gun when he is not this much farther (m) from it than a man with a launcher, a machine
+// gun or the medic's bag (AIC_fnc_manGun, setting "rolePosts")
+#define AIC_GUN_ROLE 40
 // the wake radius covers an enemy moving this fast (m/s) for one loop interval (dynSimCycle)
 #define AIC_WAKE_SPEED 25
 // s one look at all units serves the steps of a cycle (AIC_fnc_unitPicture; an enemy drives on meanwhile)
@@ -1215,10 +1305,12 @@
 
 // ---------------------------------------------------------------- jev robustness (review fixes)
 // consecutive failed requests (callback errors, unanswered or unsent
-// requests) after which Jev is marked unavailable until the next re-probe,
-// so a dead API or bad key costs one request per AIC_JEV_REPROBE s instead
-// of one per commander cycle (jevAsk, jevCallback); reset by a success
+// requests) after which Jev is marked unavailable for a while, longer after
+// every further one (jevFailed); reset by a success
 #define AIC_JEV_FAIL_STREAK 5
+// longest answer (characters) that is parsed on the game thread (jevCallback);
+// a batch of the advisor's eight questions comes back in about 1500
+#define AIC_JEV_DATA_MAX 65536
 // s before the same "attack postponed" hold text is announced again (report)
 #define AIC_REPORT_HOLD_REPEAT 300
 
@@ -1254,6 +1346,11 @@
 #define AIC_SECOND_LINE_RANGE 5000
 #define AIC_SECOND_LINE_SEEN 0.5
 #define AIC_GUARD_REST 900
+// s after a loss for which the place is thought to be held by whoever took it (AIC_fnc_lostTo)
+#define AIC_LOST_TO_TIME 2700
+// share of that which still counts when a scout went back with the first enemies he saw: there are at
+// least these, he did not watch the place (objective "reconWatched")
+#define AIC_LOST_TO_SEEN 0.5
 // below this share of loaded magazines on a real weapon's turret a vehicle
 // asks for the ammo truck (supplyCycle)
 #define AIC_SUPPLY_AMMO_LOW 0.4
@@ -1567,6 +1664,14 @@
 // below WORN_AT); fresh troops go on meanwhile
 #define AIC_CONSOLIDATE_WORN 420
 #define AIC_CONSOLIDATE_WORN_AT 0.75
+// setting "briefWhileHolding" (AIC_fnc_briefHolders): the holders are told of the next operation
+// unless the enemy attacks the place: an alarm there less than CALM s ago, or his men seen near
+// it in that time, SHARE of the garrison's power, ENEMY at least. As long as he does they hold on,
+// ON s at a time
+#define AIC_BRIEF_CALM 120
+#define AIC_BRIEF_ENEMY 4
+#define AIC_BRIEF_SHARE 0.5
+#define AIC_BRIEF_ON 60
 // m: an attacker farther from it than this when it falls does not go there any
 // more, he is free (the distance at which AIC_fnc_garrisonCycle gives an idle
 // group a place of ours as its home; the assembly areas lie inside it)

@@ -6,7 +6,7 @@
  *   stays aboard and keeps watch; to rest, nobody leaves a vehicle without
  *   one. The men keep their places: the vehicle notes who sits where (object
  *   variable "AIC_restCrew": [man, "driver" / "commander" / "turret", turret
- *   path] each), a man's variable "AIC_rest" is the vehicle. Such a man counts as aboard
+ *   path, a seat to fire from] each), a man's variable "AIC_rest" is the vehicle. Such a man counts as aboard
  *   for AIC_fnc_classifyGroup, AIC_fnc_groupPower and AIC_fnc_updateGroups,
  *   and AIC_fnc_driverOf finds the driver. Back in: AIC_fnc_crewBack.
  *
@@ -26,9 +26,11 @@ params [["_group", grpNull, [grpNull]], ["_veh", objNull, [objNull]], ["_work", 
 
 if (!isServer || {isNull _group} || {!alive _veh} || {(abs (speed _veh)) > 1} || {!isTouchingGround _veh} || {(locked _veh) > 1}
     || {(_veh getVariable ["AIC_restCrew", []]) isNotEqualTo []}) exitWith {[]};
+// (the commander of a tank or a wheeled APC sits in a seat that fullCrew calls one to fire from, like a passenger's)
+private _chief = commander _veh;
 private _seats = (fullCrew [_veh, "", false]) select {
     _x params ["_man", "_role", "", "", ["_ffv", false]];
-    alive _man && {(toLowerANSI _role) isNotEqualTo "cargo"} && {!_ffv}
+    alive _man && {(toLowerANSI _role) isNotEqualTo "cargo"} && {!_ffv || {_man isEqualTo _chief}}
 };
 if (((crew _veh) findIf {isPlayer _x}) >= 0 || {(_seats findIf {(group (_x select 0)) isNotEqualTo _group}) >= 0}) exitWith {[]};
 private _gunner = gunner _veh;
@@ -36,9 +38,9 @@ if (!_work && {isNull _gunner || {!alive _gunner}}) exitWith {[]};
 
 private _crew = [];
 {
-    _x params ["_man", "_role", "", "_path"];
+    _x params ["_man", "_role", "", "_path", ["_ffv", false]];
     if (_man isEqualTo _gunner || {captive _man} || {(_man getVariable ["AIC_down", -1]) >= 0}) then {continue};
-    _crew pushBack [_man, toLowerANSI _role, _path];
+    _crew pushBack [_man, toLowerANSI _role, _path, _ffv];
     _man setVariable ["AIC_rest", _veh];
     if (_man getVariable ["AIC_driveOff", false]) then {
         _man setVariable ["AIC_driveOff", nil];

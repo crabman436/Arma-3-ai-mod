@@ -102,8 +102,22 @@ sleep 1;
 [_id, (_a get "state") isEqualTo "GO", format ["with two more squads it does (%1)", _a get "state"]] call AIC_T_check;
 
 // nobody comes: it turns round
-// (the waits below are put into the past: a time before the mission start means "not yet")
-waitUntil { sleep 1; time > (AIC_ASSAULT_WEAK_WAIT max AIC_ASSAULT_SCOUT_WAIT) + 10 };
+// (the two waits, of ten and of five minutes, count from a time in the mission; one before its start
+// means "not yet". The same function with waits of 10 s; without it the test waits as long as they are)
+private _file = "\z\aic\addons\main\functions\strategy\fn_assaultCycle.sqf";
+private _fnc_weak = [_file, format ["[%1, %2] select _allEnough", AIC_ASSAULT_WEAK_WAIT, AIC_WAVE_STAGE_WAIT], format ["[10, %1] select _allEnough", AIC_WAVE_STAGE_WAIT]] call AIC_T_quickFnc;
+private _fnc_scouts = [_file, format ["(time - _first) < %1", AIC_ASSAULT_SCOUT_WAIT], "(time - _first) < 10"] call AIC_T_quickFnc;
+private _weakWait = 10;
+private _scoutWait = 10;
+if (_fnc_weak isEqualTo {} || { _fnc_scouts isEqualTo {} }) then {
+    _fnc_weak = AIC_fnc_assaultCycle;
+    _fnc_scouts = AIC_fnc_assaultCycle;
+    _weakWait = AIC_ASSAULT_WEAK_WAIT;
+    _scoutWait = AIC_ASSAULT_SCOUT_WAIT;
+};
+diag_log text format ["AIC_TEST|%1|INFO|waits of %2 and %3 s", _id, _weakWait, _scoutWait];
+// (and an order given a minute ago, below, must lie after the start of the mission too)
+waitUntil { sleep 1; time > (((_weakWait max _scoutWait) + 10) max 90) };
 _c set ["assaults", createHashMap];
 call _fnc_home;
 [_first, _vPos vectorAdd [-900, 0, 0]] call _fnc_put;
@@ -111,10 +125,14 @@ call _fnc_home;
 _a = [_vid] call _fnc_assault;
 [_first, _fr getOrDefault ["stagePos", _vPos vectorAdd [-700, 0, 0]]] call _fnc_put;
 sleep 1;
-[_c] call AIC_fnc_assaultCycle;
-_a set ["weakSince", time - AIC_ASSAULT_WEAK_WAIT - 1];
-[_c] call AIC_fnc_assaultCycle;
-[_c] call AIC_fnc_assaultCycle;
+[_c] call _fnc_weak;
+_a set ["weakSince", time - _weakWait + 3];
+[_c] call _fnc_weak;
+private _early = count ([_vid] call _fnc_assault);
+_a set ["weakSince", time - _weakWait - 1];
+[_c] call _fnc_weak;
+[_c] call _fnc_weak;
+[_id, _early > 0, "not before its time is up"] call AIC_T_check;
 [_id, count ([_vid] call _fnc_assault) == 0 && { (_village getOrDefault ["failReason", ""]) isEqualTo "strong" } && { (_fr get "task") isEqualTo "DEFEND" },
     format ["nobody else comes: it turns round (reason '%1', task %2)", _village getOrDefault ["failReason", ""], _fr get "task"]] call AIC_T_check;
 
@@ -157,8 +175,8 @@ sleep 1;
 [_c] call AIC_fnc_assaultCycle;
 _a = [_farId] call _fnc_assault;
 [_id, (_a getOrDefault ["state", ""]) isEqualTo "STAGE" && { (_a getOrDefault ["stagingReason", ""]) isEqualTo "scouts" }, format ["all in place, the scout still looks: they wait (%1, '%2')", _a getOrDefault ["state", "-"], _a getOrDefault ["stagingReason", ""]]] call AIC_T_check;
-_a set ["firstArrive", time - AIC_ASSAULT_SCOUT_WAIT - 1];
-[_c] call AIC_fnc_assaultCycle;
+_a set ["firstArrive", time - _scoutWait - 1];
+[_c] call _fnc_scouts;
 [_id, (_a getOrDefault ["state", ""]) isEqualTo "GO", format ["not for ever (%1)", _a getOrDefault ["state", "-"]]] call AIC_T_check;
 
 // --- after a success ------------------------------------------------------------------------------

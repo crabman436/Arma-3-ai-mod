@@ -36,7 +36,9 @@
  *       any n. Empty with fewer than AIC_BLOCKS_MIN such cells.
  *     - "slots": the posts for vehicles (AIC_fnc_garrisonVehicles), each
  *       where the roads reach: [id, position, facing, kind, bearing and
- *       distance from the centre, whether it is on a road]. Only roads that
+ *       distance from the centre, whether it is on a road, field of fire (m,
+ *       AIC_fnc_fieldOfFire), the clearer place near by [position, field of
+ *       fire] or [] (setting "fieldOfFire")]. Only roads that
  *       lead on count (joined to at least a tenth of the roads in and round
  *       the place). Beside a road means a dry, flat spot off every road with
  *       nothing within 2.5 m and no wall, fence or house between it and the
@@ -204,8 +206,18 @@ private _fnc_verge = {
 };
 private _slots = [];
 private _fnc_slot = {
-    params ["_slotId", "_p", "_dir", "_kind"];
-    _slots pushBack [_slotId, _p, _dir, _kind, _c getDir _p, _c distance2D _p, isOnRoad _p];
+    params ["_slotId", "_p", "_dir", "_kind", ["_others", []]];
+    private _field = [_p, _dir] call AIC_fnc_fieldOfFire;
+    // the clearer one of the other places it could stand at: worth it from 20 m more on
+    private _clear = [];
+    private _most = _field + 20;
+    if (_field < 0.9 * AIC_FIRE_FAR) then {
+        {
+            private _f = [_x, _dir] call AIC_fnc_fieldOfFire;
+            if (_f > _most) then {_most = _f; _clear = [_x, _f]};
+        } forEach _others;
+    };
+    _slots pushBack [_slotId, _p, _dir, _kind, _c getDir _p, _c distance2D _p, isOnRoad _p, _field, _clear];
 };
 {
     _x params ["", "_rp", "_dir", "_w"];
@@ -215,9 +227,34 @@ private _fnc_slot = {
         if (_q isNotEqualTo []) exitWith {_p = _q};
     } forEach [20, 35, 5];
     if (_p isEqualTo []) then {_p = (_rp getPos [20, _dir + 180]) getPos [((_w / 2) - 1.5) max 1, _dir + 90]};
-    [format ["A%1", _forEachIndex], [_p select 0, _p select 1, 0], _dir, "APPROACH"] call _fnc_slot;
+    // the nearest place with room on each side of the road, at four points of it
+    private _others = [];
+    {
+        private _from = _rp getPos [_x, _dir + 180];
+        {
+            private _side = _x;
+            {
+                private _q = _from getPos [(_w / 2) + _x, _dir + _side];
+                _q = [_q select 0, _q select 1, 0];
+                if ([_q, _from] call _fnc_spotOk) exitWith {_others pushBack _q};
+            } forEach [4, 7, 10, 14];
+        } forEach [90, -90];
+    } forEach [20, 35, 5, 50];
+    [format ["A%1", _forEachIndex], [_p select 0, _p select 1, 0], _dir, "APPROACH", _others] call _fnc_slot;
 } forEach _approaches;
-{[format ["O%1", _forEachIndex], _x select 1, _x select 0, "OUTPOST"] call _fnc_slot} forEach _outposts;
+{
+    _x params ["_b", "_q"];
+    private _others = [];
+    {
+        _x params ["_f", "_a"];
+        private _p = _c getPos [_ringR * _f, _b + _a];
+        _p = [_p select 0, _p select 1, 0];
+        if (surfaceIsWater _p || {isOnRoad _p} || {[_p] call AIC_fnc_onRunway} || {(_p isFlatEmpty [4, -1, 0.4, 4, 0, false]) isEqualTo []}) then {continue};
+        if (_large && {_roads isNotEqualTo []} && {(_roads findIf {((_x select 1) distance2D _p) < AIC_VEHPOST_ROAD}) < 0}) then {continue};
+        _others pushBack _p;
+    } forEach [[0.85, 0], [1, 0], [1, 12], [1, -12], [0.9, 15], [0.9, -15]];
+    [format ["O%1", _forEachIndex], _q, _b, "OUTPOST", _others] call _fnc_slot;
+} forEach _outposts;
 
 // --- blocks: the cells of a map-wide grid with houses in them -----------------------
 private _blocks = [];

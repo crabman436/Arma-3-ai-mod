@@ -142,14 +142,16 @@ if (_type in ["MOTOR", "MECH", "ARMOR"]) then {
         } forEach _keptOwn;
     };
 
+    // (whoever died in his seat is still sitting in it. A body that is not out at once counts as a free seat below)
+    { { if (!alive _x) then { [_x, "moveOut"] call AIC_fnc_do } } forEach (crew _x) } forEach _vehicles;
     {
         // (the seats of a crew that rests beside its vehicle are not free: AIC_fnc_crewOut)
-        if (isNull ([_x] call AIC_fnc_driverOf) && { isNull (assignedDriver _x) || { !alive (assignedDriver _x) } } && { (_x emptyPositions "driver") > 0 }) then {
+        if (!alive ([_x] call AIC_fnc_driverOf) && { isNull (assignedDriver _x) || { !alive (assignedDriver _x) } } && { !isNull (driver _x) || { (_x emptyPositions "driver") > 0 } }) then {
             _seats pushBack ["assignAsDriver", _x];
         };
     } forEach _vehicles;
     {
-        if (isNull (gunner _x) && { isNull (assignedGunner _x) || { !alive (assignedGunner _x) } } && { (_x emptyPositions "gunner") > 0 }) then {
+        if (!alive (gunner _x) && { isNull (assignedGunner _x) || { !alive (assignedGunner _x) } } && { !isNull (gunner _x) || { (_x emptyPositions "gunner") > 0 } }) then {
             _seats pushBack ["assignAsGunner", _x];
         };
     } forEach _vehicles;
@@ -166,10 +168,12 @@ if (_type in ["MOTOR", "MECH", "ARMOR"]) then {
         } forEach _alive;
         {
             _x params ["_u", "_role", "", "_turretPath", ["_isPersonTurret", false]];
+            private _is = toLowerANSI _role;
+            // (the commander of a wheeled APC sits in a seat that fullCrew calls one to fire from, like a passenger's)
             if (
-                _role in ["commander", "turret"]
-                && { !_isPersonTurret }
-                && { isNull _u }
+                _is in ["commander", "turret"]
+                && { !_isPersonTurret || { _is isEqualTo "commander" } }
+                && { !alive _u }
                 && { _turretPath isEqualType [] }
                 && { !(_turretPath in _claimedPaths) }
             ) then {

@@ -106,6 +106,40 @@ _village set ["owner", west];
 _c set ["assaults", createHashMap];
 { { _x setPosATL (_basePos vectorAdd [random 40, random 40, 0]) } forEach (units _x) } forEach _attackers;
 
+// --- enemies near the place where it waits: that is its job then, and no second reserve forms
+[""] call _fnc_state;
+_c set ["stance", "OFFENSIVE"];
+// (an attack that is under way and gets on)
+_c set ["assaults", createHashMapFromArray [[_tid, createHashMapFromArray [["id", _tid], ["key", "t"], ["pos", _town get "pos"], ["stage", []], ["state", "GO"], ["time", time], ["goTime", time], ["contactTime", time]]]]];
+private _fnc_held = { _squads select { ((_x call _fnc_rec) getOrDefault ["opReserve", false]) isEqualTo true } };
+private _fnc_new = { // squads that join the reserve in this plan
+    { (_x call _fnc_rec) deleteAt "opReserve" } forEach (_squads - _reserve);
+    private _had = call _fnc_held;
+    { _x set ["taskTime", time - 1000] } forEach ((_squads - _attackers - _reserve) apply { _x call _fnc_rec });
+    [_c] call AIC_fnc_garrisonStatus;
+    [_c] call AIC_fnc_allocateForces;
+    count ((call _fnc_held) - _had)
+};
+private _quiet = call _fnc_new;
+_c set ["threats", [createHashMapFromArray [
+    ["pos", (_village get "pos") vectorAdd [0, 250, 0]], ["power", 20], ["groundPower", 20], ["armorPower", 0], ["aaLevel", 0], ["hasArty", false], ["vel", [0, 0, 0]],
+    ["newestSeen", time], ["minErr", 5], ["count", 3], ["contacts", []]
+]]];
+_c set ["threatGridTime", -1];
+_c set ["threatRev", (_c getOrDefault ["threatRev", 0]) + 1];
+private _busy = call _fnc_new;
+_c set ["threats", []];
+_c set ["threatRev", (_c getOrDefault ["threatRev", 0]) + 1];
+{ (_x call _fnc_rec) set ["brokenUntil", time + 600] } forEach _reserve;
+private _shaken = call _fnc_new;
+{ (_x call _fnc_rec) set ["brokenUntil", -1] } forEach _reserve;
+private _back = call _fnc_new;
+{ (_x call _fnc_rec) deleteAt "opReserve" } forEach _reserve;
+private _gone = call _fnc_new;
+[_id, _quiet == 0 && { _busy == 0 } && { _gone > 0 }, format ["the reserve counts its squads also when they have enemies to look after: %1 new ones without, %2 with enemies near its place; %3 once there is no reserve", _quiet, _busy, _gone]] call AIC_T_check;
+[_id, _shaken > 0 && { _back == 0 }, format ["its squads are broken: others take their place (%1), none once they are back (%2)", _shaken, _back]] call AIC_T_check;
+_c set ["assaults", createHashMap];
+
 // --- its place is attacked in the moment the main attack is won: it does not leave either -------
 // (first with the next aim known, then with a supporting attack that becomes the main one)
 private _millId = _mill get "id";
@@ -143,6 +177,53 @@ _won = [[], createHashMap, west] call _fnc_won;
 [_id, (_won select 0) == _millId && { (_won select 2) == _millId }, format ["with its place quiet it goes along at once (%1)", _won]] call AIC_T_check;
 _n = { private _k = (_x call _fnc_rec) getOrDefault ["readyFor", ["", time]]; (_k select 0) == _millId && { time - (_k select 1) >= 60 } } count _reserve;
 [_id, _n == 3, format ["the minute it has known that counts for %1 of 3 squads", _n]] call AIC_T_check;
+// (a broken squad is no reserve that could go along)
+{ (_x call _fnc_rec) deleteAt "opReserve" } forEach (_squads - _reserve);
+{ (_x call _fnc_rec) set ["brokenUntil", time + 600] } forEach _reserve;
+_won = [[], createHashMap, west] call _fnc_won;
+{ (_x call _fnc_rec) set ["brokenUntil", -1] } forEach _reserve;
+[_id, (_won select 0) == _millId && { (_won select 2) == "" }, format ["all of it is broken: nobody goes along, a new one can form (%1)", _won]] call AIC_T_check;
+
+// --- it was sent in and has joined, only one squad still has the mark: a new one can form when that one is of no use ---
+_town set ["owner", east];
+_c deleteAt "operationPause";
+{ { _x setPosATL ((_town get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _x) } forEach _attackers;
+private _fnc_after = { // where the reserve goes after the next cycle, with this one squad: [broken until, task, record "recover"]
+    params [["_until", -1], ["_task", "DEFEND"], ["_recover", createHashMap]];
+    [_tid] call _fnc_state;
+    _c set ["stance", "OFFENSIVE"];
+    _c set ["assaults", createHashMapFromArray [[_tid, createHashMapFromArray [["id", _tid], ["key", "t"], ["pos", _town get "pos"], ["stage", []], ["state", "GO"], ["time", time], ["goTime", time], ["contactTime", time]]]]];
+    { (_c get "operation") set _x } forEach [["next", _millId], ["headway", [0, time]]];
+    { (_x call _fnc_rec) deleteAt "opReserve" } forEach (_squads - [_reserve select 0]);
+    private _r = (_reserve select 0) call _fnc_rec;
+    { _r set _x } forEach [["brokenUntil", _until], ["task", _task], ["recover", _recover]];
+    [_c] call AIC_fnc_scoreObjectives;
+    [_c] call AIC_fnc_operationCycle;
+    _r set ["brokenUntil", -1];
+    _r deleteAt "recover";
+    (_c getOrDefault ["operation", createHashMap]) getOrDefault ["reserveTo", "-"]
+};
+private _to4 = [[], [time + 600], [-1, "RETREAT"], [-1, "IDLE", createHashMapFromArray [["phase", "WAIT"]]]] apply { _x call _fnc_after };
+[_id, _to4 isEqualTo [_tid, "", "", ""], format ["one squad of the reserve that was sent in is not there yet: no new one; it is broken, on the run, gone back for new men: a new one can form (sent to: %1)", _to4]] call AIC_T_check;
+// (it broke on its way into the main attack, which fails: a supporting attack is the main one now, and
+// the reserve is not tied to the place nobody attacks any more)
+[_tid] call _fnc_state;
+_c set ["stance", "OFFENSIVE"];
+[_attackers, "ATTACK", _mill] call _fnc_give;
+{ { _x setPosATL ((_mill get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _x) } forEach _attackers;
+_op = _c get "operation";
+_op set ["supports", [_millId]];
+_op set ["men", createHashMapFromArray [[_millId, (_op get "men") get _tid]]];
+_c set ["assaults", createHashMapFromArray [[_millId, createHashMapFromArray [["id", _millId], ["key", "m"], ["pos", _mill get "pos"], ["stage", []], ["state", "GO"], ["time", time], ["goTime", time], ["contactTime", time]]]]];
+_town set ["failedUntil", time + 600];
+{ (_x call _fnc_rec) set ["brokenUntil", time + 600] } forEach _reserve;
+[_c] call AIC_fnc_scoreObjectives;
+[_c] call AIC_fnc_operationCycle;
+{ (_x call _fnc_rec) set ["brokenUntil", -1] } forEach _reserve;
+_town deleteAt "failedUntil";
+_op = _c getOrDefault ["operation", createHashMap];
+[_id, (_op getOrDefault ["main", ""]) == _millId && { (_op getOrDefault ["reserveTo", _tid]) in ["", _millId] }, format ["it broke on its way into the main attack, that failed, and '%1' is the main one now: it is not tied to the old place ('%2')", _op getOrDefault ["main", ""], _op getOrDefault ["reserveTo", "-"]]] call AIC_T_check;
+{ { _x setPosATL (_basePos vectorAdd [random 40, random 40, 0]) } forEach (units _x) } forEach _attackers;
 _town set ["owner", east];
 _mill set ["owner", west];
 _c set ["assaults", createHashMap];

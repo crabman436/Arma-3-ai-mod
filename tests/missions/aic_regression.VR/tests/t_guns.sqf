@@ -52,10 +52,11 @@ waitUntil { sleep 1; time - _t0 > 240 || { !(_spgG getVariable ["AIC_gunsMoving"
 // --- the answer ------------------------------------------------------------------------------
 private _reports = _e getOrDefault ["gunReports", []];
 private _at = (_reports select 0) select 0;
-_e set ["gunReports", [[_at, time - AIC_GUN_LOCATE - 1]]];
+// (the older report is of a place 600 m off: the newest is answered)
+_e set ["gunReports", [[_at vectorAdd [600, 0, 0], time - AIC_GUN_LOCATE - 40], [_at, time - AIC_GUN_LOCATE - 1]]];
 private _shot = [_e] call AIC_fnc_counterBattery;
 private _aim = ((_e get "groupData") get hashValue _theirsG) getOrDefault ["taskPos", [0, 0, 0]];
-[_id, _shot && { (_aim distance2D _from) <= AIC_GUN_LOCATE_OFF + 5 } && { (_aim distance2D _mortar) > 40 },
+[_id, _shot && { count (_e get "gunReports") == 1 } && { (_aim distance2D _from) <= AIC_GUN_LOCATE_OFF + 5 } && { (_aim distance2D _mortar) > 40 },
     format ["the enemy's mortar shells the place it fired from (%1 m off, %2 m from where it is now)", round (_aim distance2D _from), round (_aim distance2D _mortar)]] call AIC_T_check;
 _e set ["gunReports", [[_at, time - AIC_GUN_REPORT_MAX - 1]]];
 _e set ["lastAnswer", -1e6];

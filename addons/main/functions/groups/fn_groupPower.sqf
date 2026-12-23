@@ -64,6 +64,8 @@ private _resting = []; // vehicles with crew of this group beside them (AIC_fnc_
         if (!isNull _own && {alive _own} && {!_filter || {_own in _known}}) then {
             _vehicles pushBackUnique _own;
             _resting pushBackUnique _own;
+            // (a commander in a seat to fire from counts like a passenger below: outside as well)
+            if (((_own getVariable ["AIC_restCrew", []]) findIf {(_x select 0) isEqualTo _unit && {_x param [3, false]}}) >= 0) then {_power = _power + 1 - (damage _unit)};
             continue;
         };
         _power = _power + (1 - (damage _unit));

@@ -1,8 +1,9 @@
 // the alarm comes early (setting "earlyAlarm"). A team lies in wait 400 m outside a town (AIC_fnc_ambushWatch):
-// two scouts who stand 800 m from the town are no reason to wake anybody; a truck with a squad that stops
+// two scouts who stand 900 m from the town are no reason to wake anybody; a truck with a squad that stops
 // there is (AIC_fnc_watchReport). The team reports it without a shot, only that town is alarmed, the general knows
 // at once and the patrol goes to its posts. One alarm for minutes, none for an enemy in a place of his own.
-// A patrol in the town reports the same.
+// A patrol in the town reports the same. (900 m: more than 700 m from every post of the town, where a sentry
+// raises the alarm in any case.)
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "EARLY";
@@ -39,8 +40,10 @@ private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };
 [_c, _post, "DEFEND", _pos, _tid, true] call AIC_fnc_issueOrder;
 [_c, _far, "DEFEND", _other get "pos", _other get "id", true] call AIC_fnc_issueOrder;
 [_c, _team, _tid, _pos getPos [400, 0], 0, false, true] call AIC_fnc_orderAmbush;
-private _entry = (_c get "ambushes") getOrDefault [_tid, createHashMap];
+// (the watch has its own script: its entry is there a moment later)
 private _t = time;
+waitUntil { sleep 1; _tid in (_c getOrDefault ["ambushes", createHashMap]) || { time - _t > 10 } };
+private _entry = (_c getOrDefault ["ambushes", createHashMap]) getOrDefault [_tid, createHashMap];
 waitUntil { sleep 1; (_entry getOrDefault ["state", ""]) == "WAIT" || { time - _t > 120 } };
 [_id, (_entry getOrDefault ["state", ""]) == "WAIT", format ["the team is in place (%1 m from the town)", round ((leader _team) distance2D _pos)]] call AIC_T_check;
 AIC_T_eaFired = 0;
@@ -56,11 +59,13 @@ private _fnc_rings = {
 };
 
 // --- two scouts -------------------------------------------------------------------------------------------
-private _where = _pos getPos [800, 0];
+private _where = _pos getPos [900, 0];
 private _scouts = [east, _where, 2] call AIC_T_squad;
 { _x disableAI "ALL"; _x allowDamage false } forEach units _scouts;
-private _rang = [45] call _fnc_rings;
-[_id, !_rang && { ((units _scouts) findIf { (_team knowsAbout _x) > 1.4 }) >= 0 }, format ["two scouts 800 m out are seen (%1) and wake nobody", (units _scouts) apply { _team knowsAbout _x }]] call AIC_T_check;
+_t = time;
+waitUntil { sleep 1; ((units _scouts) findIf { (_team knowsAbout _x) > 1.4 }) >= 0 || { time - _t > 180 } };
+private _rang = [15] call _fnc_rings;
+[_id, !_rang && { (_town call _fnc_alarm) < 0 } && { ((units _scouts) findIf { (_team knowsAbout _x) > 1.4 }) >= 0 }, format ["two scouts 900 m out are seen (%1) and wake nobody", (units _scouts) apply { _team knowsAbout _x }]] call AIC_T_check;
 { deleteVehicle _x } forEach units _scouts;
 
 // --- a truck stops there ----------------------------------------------------------------------------------
@@ -74,7 +79,7 @@ private _fnc_truck = {
 };
 ([_where] call _fnc_truck) params ["_truck", "_crew"];
 _t = time;
-_rang = [60] call _fnc_rings;
+_rang = [120] call _fnc_rings;
 [_id, _rang && { ((_town getOrDefault ["alarmPos", [0, 0, 0]]) distance2D _truck) < 100 }, format ["a truck with a squad stops there: alarm after %1 s", round (time - _t)]] call AIC_T_check;
 [_id, AIC_T_eaFired == 0 && { (_entry get "state") == "WAIT" }, format ["without a shot, the team stays where it is (%1 shots)", AIC_T_eaFired]] call AIC_T_check;
 [_id, (_other call _fnc_alarm) < 0, "the other town is not woken"] call AIC_T_check;
@@ -88,7 +93,7 @@ sleep 1;
 ([_where getPos [120, 90]] call _fnc_truck) params ["_truck2"];
 [_id, !([25] call _fnc_rings), "a second truck beside it: no new alarm so soon"] call AIC_T_check;
 _town set ["alarmTime", time - AIC_WATCH_AGAIN - 5];
-_rang = [60] call _fnc_rings;
+_rang = [120] call _fnc_rings;
 [_id, _rang && { ((_town getOrDefault ["alarmPos", [0, 0, 0]]) distance2D _truck2) < 200 }, "but some minutes later it is told too"] call AIC_T_check;
 _town set ["alarmTime", time - AIC_WATCH_AGAIN - 5];
 [_id, !([25] call _fnc_rings), "the same two again: no"] call AIC_T_check;

@@ -203,10 +203,9 @@ private _awayFrom = createHashMap;
         _todo = _todo select {
             private _ok = ([_cmd, _base, _x, 0.25] call AIC_fnc_baseStock) > 0.05;
             if (!_ok && {_kind isEqualTo "TRUCK"}) then {
-                private _i = ["repair", "fuel", "ammo"] find _x;
-                private _has = [getRepairCargo _src, getFuelCargo _src, getAmmoCargo _src] select _i;
+                private _has = ([_src] call AIC_fnc_truckCargo) select (["repair", "fuel", "ammo"] find _x);
                 _ok = _has > 0.05;
-                if (_ok) then {[_src, ["setRepairCargo", "setFuelCargo", "setAmmoCargo"] select _i, (_has - 0.25) max 0] call AIC_fnc_do};
+                if (_ok) then {[_src, _x, _has - 0.25] call AIC_fnc_truckCargo};
             };
             _ok
         };

@@ -26,13 +26,13 @@
  *   "useArtillery", at least one ARTY group with an alive gunner, canFire,
  *   HE ammo and range to the objective) the commander's "prepTarget" is set
  *   once AIC_PREP_FIRE_READY of the power is at the assembly area (assault
- *   "prepTime"), and the GO waits until AIC_PREP_FIRE_DELAY s after that
+ *   "prepTime"), strong enough and not waiting for its rest, and the GO waits until AIC_PREP_FIRE_DELAY s after that
  *   fire (called then if it was not yet, or is older than
  *   AIC_PREP_FIRE_TIME + AIC_PREP_FIRE_DELAY), unless a group is under
  *   fire, the staff says attack_now (with a group in place), or AIC_ASSAULT_MAX_TOTAL +
  *   AIC_NIGHT_WAIT_MAX s have elapsed. While the stage waits, assault
  *   "stagingReason" says why ("night", "prep fire", "riding",
- *   "approaching", "too weak", "scouts", "h-hour", "forming"; "" once it goes) for
+ *   "approaching", "too weak", "scouts", "h-hour", "ammunition", "forming"; "" once it goes) for
  *   AIC_fnc_jevState.
  *   Strength (setting "attackStrengthCheck"): it goes with
  *   AIC_ASSAULT_SURE x the objective's "attackFull" in place, whoever is
@@ -54,6 +54,15 @@
  *   comes before a supporting one's, which gets half of the batteries (setting
  *   "firePlan") or none. Not under fire, on the staff's advice or past the
  *   last limit above.
+ *   Ammunition (setting "ammoBeforeAttack"): an assault by itself that could
+ *   go waits while a truck is on its way to a squad below AIC_AMMO_LOW at the
+ *   assembly area (record "ammoDue", AIC_fnc_squadAmmoCycle) that gets there
+ *   within AIC_ASSAULT_MAX_WAIT s after the first arrival, the limit of the wait
+ *   for its rest; never longer. Not
+ *   an attack that starts together with others, nor one whose preparatory
+ *   fire has been called, under fire or on the staff's advice. A squad that
+ *   goes with so little is in the reserve, not in the first line, as long as
+ *   two others go in, and not in support by fire if another one can do that.
  *   Scouts (setting "marchWhileScouting"): while a RECON order for the
  *   objective runs it waits, until AIC_ASSAULT_SCOUT_WAIT s after the first
  *   arrival; an assembly area with the enemy within AIC_STAGE_CLEAR m that
@@ -107,7 +116,7 @@
  *   by the usual rules once it is dark (assault "nightHold" is true while it
  *   waits). It drops the hold when a waiting group comes under fire (going
  *   once 0.5 power is ready or after AIC_ASSAULT_WAIT s under fire via
- *   "underFireSince") or the staff advises attack_now for this assault, and
+ *   "underFireSince") or goes early on the staff's advice (below), and
  *   in any case once it has existed for AIC_ASSAULT_MAX_TOTAL +
  *   AIC_NIGHT_WAIT_MAX s.
  *   Jev advice (commander "advice", AIC_fnc_jevAdvisor; "jevWeight" 0 =
@@ -123,7 +132,11 @@
  *   AIC_ADVICE_ABORT_COOLDOWN s) and "advice" "abort" holds the id for
  *   AIC_fnc_report. attack_now p > AIC_ADVICE_YES with confidence >=
  *   AIC_ADVICE_SURE advances the staging assault the staff was asked about
- *   ("advice" "_assault") as soon as any member is at the assembly area.
+ *   ("advice" "_assault"): it does not wait for the rest, the scout, the night
+ *   or the guns once AIC_ADVICE_READY of its power is at the assembly area and,
+ *   with "attackStrengthCheck", those are strong enough for what is known of the
+ *   enemy (as below). Never the first squad alone, and attacks of an operation
+ *   still start together (AIC_fnc_hHour).
  *   Phased assault (realism F): when an assault with infantry goes GO, its
  *   groups on ATTACK get roles (assault "roles": hashValue group -> role,
  *   read by AIC_fnc_orderAssault, which also writes the group record's
@@ -318,6 +331,12 @@ private _fnc_assaultPower = {
     } forEach _list;
     _sum
 };
+// with little ammunition: behind the others (setting "ammoBeforeAttack")
+private _ammoFirst = ([_cmd, "ammoBeforeAttack"] call AIC_fnc_getSetting) isEqualTo true;
+private _fnc_dry = {
+    params ["_rec"];
+    _ammoFirst && {(_rec getOrDefault ["ammo", 1]) < AIC_AMMO_LOW}
+};
 // hands out SBF / ASSAULT / RESERVE when the assault goes GO
 private _fnc_assignRoles = {
     params ["_assault", "_list", "_radius"];
@@ -379,12 +398,12 @@ private _fnc_assignRoles = {
             private _i = _forEachIndex;
             private _g = _x get "group";
             if !((hashValue _g) in _inside) then {
-                _rank pushBack [-([_g] call _fnc_mgCount), {alive _x} count (units _g), _i];
+                _rank pushBack [parseNumber ([_x] call _fnc_dry), -([_g] call _fnc_mgCount), {alive _x} count (units _g), _i];
             };
         } forEach _inf;
         if (_rank isNotEqualTo []) then {
             _rank sort true;
-            private _sbf = _rest deleteAt ((_rank select 0) select 2);
+            private _sbf = _rest deleteAt ((_rank select 0) select 3);
             _roles set [hashValue (_sbf get "group"), "SBF"];
         };
     };
@@ -392,6 +411,7 @@ private _fnc_assignRoles = {
     // area lead the assault
     private _order = [];
     private _nInside = 0;
+    private _nDry = 0;
     {
         private _gl = [_x get "group"] call AIC_fnc_groupLeader;
         private _lpos = if (isNull _gl) then { _pos } else { getPosATL _gl };
@@ -401,13 +421,20 @@ private _fnc_assignRoles = {
         if (_in) then {_nInside = _nInside + 1};
         private _p = _x getOrDefault ["power", 0];
         if !(_p isEqualType 0) then {_p = 0};
-        _order pushBack [[[2, 1] select _inPlace, 0] select _in, -_p, _forEachIndex];
+        private _dry = !_in && {[_x] call _fnc_dry};
+        if (_dry) then {_nDry = _nDry + 1};
+        _order pushBack [[[[2, 1] select _inPlace, 3] select _dry, 0] select _in, -_p, _forEachIndex];
     } forEach _rest;
     _order sort true;
     // (- 0.02: two thirds of 3 is 2, not 3)
     private _nAssault = count _rest;
     if (count _inf >= 3) then {
         _nAssault = ((ceil (((count _rest) * AIC_ASSAULT_SHARE) - 0.02)) max 1 max _nInside) min (count _rest);
+    };
+    // (but at least two go in, and half of them: the strength was reckoned with all, and
+    // no squad takes a place by itself. All as usual if none has more)
+    if (_nDry > 0 && {_nDry < count _rest}) then {
+        _nAssault = _nAssault min ((count _rest - _nDry) max (ceil ((count _rest) / 2)) max _nInside max 2);
     };
     {
         private _rec = _rest select (_x select 2);
@@ -881,6 +908,7 @@ private _started = 0;
             || { _infReady >= ([0.01, 0.5 * _infTotal] select ((_assault getOrDefault ["urban", false]) isEqualTo true)) };
 
         if (_ready > 0 && {(_assault get "firstArrive") < 0}) then {_assault set ["firstArrive", time]};
+        _assault set ["inPlace", _ready / (_power max 0.01)]; // (AIC_fnc_jevState)
         private _first = _assault get "firstArrive";
 
         // the enemy is where the force was to assemble, and nobody is there yet:
@@ -906,14 +934,23 @@ private _started = 0;
         };
 
         private _advGo = _attackNow && {_id isEqualTo _adviceAssault};
-        // the staff says attack now: the first groups in place go without
-        // waiting for the rest
-        private _early = _advGo && {_ready > 0} && {!_underFire};
+        // what the force has to be worth: enough for what is known of the enemy by
+        // now (and half of what the planner asked for, however little is known; not the
+        // help for a place of ours: AIC_fnc_helpCycle says what that needs)
+        private _needAll = if (_checkStrength) then {
+            (_obj getOrDefault ["attackNeed", 0]) max ([0, AIC_ASSAULT_LEAST * (_obj getOrDefault ["attackAsk", 0])] select (_waitRest && {!((_assault getOrDefault ["help", false]) isEqualTo true)} && {!_oursYet}))
+        } else {0};
+        // the staff says attack now: those in place go without waiting for the
+        // rest. Not one squad ahead of all others: half of the force, and by
+        // itself strong enough
+        private _early = _advGo && {_ready > 0} && {_infOk} && {!_underFire}
+            && {_ready >= (AIC_ADVICE_READY * _power)}
+            && {_effReady >= (AIC_ASSAULT_ENOUGH * _needAll)};
         private _maxStageOver = (time - (_assault get "time")) > (AIC_ASSAULT_MAX_TOTAL + AIC_NIGHT_WAIT_MAX);
         // a town is taken in the dark: wait for the night when it is close
         // (not with squads that see nothing then)
         private _nightWait = _nightAssaults && {(_assault getOrDefault ["urban", false]) isEqualTo true}
-            && {!_advGo} && {!_underFire}
+            && {!_early} && {!_underFire}
             && {!_maxStageOver}
             && {
                 if (_toNight < 0) then {_toNight = [] call AIC_fnc_timeToNight};
@@ -934,9 +971,9 @@ private _started = 0;
         private _scoutOut = _id in _scouted && {!_underFire} && {!_early} && {!_maxStageOver}
             && {_first < 0 || {(time - _first) < AIC_ASSAULT_SCOUT_WAIT}};
         // preparatory fire (own artillery only, setting "useArtillery"): once
-        // AIC_PREP_FIRE_READY of the force is at the assembly area the guns
-        // take the objective ("prepTarget", AIC_fnc_supportCycle), and the
-        // assault goes in AIC_PREP_FIRE_DELAY s after the fire was called.
+        // AIC_PREP_FIRE_READY of the force is at the assembly area, strong enough
+        // and not waiting for its rest (below, where that is known), the guns take
+        // the objective ("prepTarget", AIC_fnc_supportCycle), and the assault goes in AIC_PREP_FIRE_DELAY s after the fire was called.
         // A fire older than AIC_PREP_FIRE_TIME + AIC_PREP_FIRE_DELAY (the
         // force had to wait for more, or for the night) is called again once
         // the force can go, not before: every fire warns the defenders.
@@ -980,9 +1017,6 @@ private _started = 0;
             _cmd set ["prepTarget", [_assault get "pos", time, _share]];
             ["%1: preparatory fire on '%2' before the assault", [_side, _id]] call AIC_fnc_log;
         };
-        if (_artyReady && {_prepTime < 0} && {!_joint} && {!_nightWait} && {!_scoutOut} && {!_underFire}
-            && {_ready > 0} && {_infOk} && {_ready >= (AIC_PREP_FIRE_READY * _power)}) then {call _fnc_prepFire};
-
         // the clocks run from the first arrival, not from the planning: a
         // long ride does not make the assault go with nobody in place; and
         // while members still ride there the short wait holds. The total cap
@@ -1047,6 +1081,11 @@ private _started = 0;
         if (_waitRest && {_coming} && {_first >= 0}) then {
             _assault set ["restUntil", _first + ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select _long)];
         } else {_assault deleteAt "restUntil"};
+        // a truck brings ammunition to a squad that has little: within the same limit
+        // as the wait for the rest, and by itself only (nobody else waits for that)
+        private _ammoHold = _ammoFirst && {!_underFire} && {!_early} && {!_maxStageOver} && {!_joint} && {!("hHour" in _assault)} && {_prepTime < 0}
+            && {_first >= 0} && {(time - _first) < AIC_ASSAULT_MAX_WAIT}
+            && {(_attacking findIf {[_x] call _fnc_dry && {(_x getOrDefault ["ammoDue", 1e9]) < _first + AIC_ASSAULT_MAX_WAIT}}) >= 0};
         private _goNow = !_nightWait && {!_scoutOut} && {
             _goFire
             || {_enough}
@@ -1067,11 +1106,12 @@ private _started = 0;
         // the assembly area for AIC_ASSAULT_WAIT s: it is called off and
         // everybody turns round (above, next cycle)
         private _tooWeak = false;
-        private _need = if (_checkStrength && {!_early} && {!_maxStageOver} && {!_nightWait}) then {
-            // (and half of what the planner asked for, however little is known by now; not
-            // the help for a place of ours: AIC_fnc_helpCycle says what that needs)
-            (_obj getOrDefault ["attackNeed", 0]) max ([0, AIC_ASSAULT_LEAST * (_obj getOrDefault ["attackAsk", 0])] select (_waitRest && {!((_assault getOrDefault ["help", false]) isEqualTo true)} && {!_oursYet}))
-        } else {0};
+        private _need = [_needAll, 0] select (_maxStageOver || {_nightWait});
+        // the first fire: not for a force that still waits for its rest or is not strong
+        // enough yet, it would warn the defenders minutes before anybody comes
+        if (_artyReady && {_prepTime < 0} && {!_joint} && {!_nightWait} && {!_scoutOut} && {!_underFire}
+            && {_ready > 0} && {_infOk} && {_ready >= (AIC_PREP_FIRE_READY * _power)} && {!_ammoHold}
+            && {time >= (_assault getOrDefault ["restUntil", -1])} && {_effReady >= (AIC_ASSAULT_ENOUGH * _need)}) then {call _fnc_prepFire};
         if (_need > 0) then {
             private _allEnough = _effAll >= (AIC_ASSAULT_ENOUGH * _need);
             private _least = _effReady >= (AIC_ASSAULT_LEAST * _need);
@@ -1103,6 +1143,15 @@ private _started = 0;
                 };
             };
         };
+        // ready but for the ammunition
+        _ammoHold = _goNow && {_ammoHold};
+        if (_ammoHold) then {
+            _goNow = false;
+            if !("ammoWait" in _assault) then {
+                _assault set ["ammoWait", time];
+                ["%1: assault on '%2' waits for the ammunition truck, %3 s at most", [_side, _id, round (_first + AIC_ASSAULT_MAX_WAIT - time)]] call AIC_fnc_log;
+            };
+        };
         // its hour is off when it cannot go after all: the guns do not wait for it, and
         // the supporting attacks do not go in alone (AIC_fnc_hHour: all of them ask again)
         if ("hHour" in _assault && {_tooWeak || {_nightWait} || {_scoutOut}}) then {
@@ -1117,7 +1166,7 @@ private _started = 0;
         };
         // the attacks of an operation start together, and when the helicopters are there
         private _hourWait = false;
-        if (_goNow && {_joint} && {!_goFire} && {!_early} && {!_maxStageOver}) then {
+        if (_goNow && {_joint} && {!_goFire} && {!_maxStageOver}) then {
             private _lead = if (_artyReady && {!_prepFresh}) then {AIC_PREP_FIRE_DELAY + 10} else {0};
             {
                 private _tr = _groupData getOrDefault [hashValue (_x getOrDefault ["transport", grpNull]), createHashMap];
@@ -1153,6 +1202,7 @@ private _started = 0;
             case (_nightWait): {"night"};
             case (_tooWeak): {"too weak"};
             case (_prepWait): {"prep fire"};
+            case (_ammoHold): {"ammunition"};
             case (_hourWait): {"h-hour"};
             case (_riding isNotEqualTo [] || {_pending isNotEqualTo []}): {"riding"};
             case (_ready <= 0): {"approaching"};

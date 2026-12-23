@@ -120,8 +120,25 @@ private _late = (_inRear select 0) call _fnc_rec;
 [_id, !("townJob" in _late) && { (_late get "task") == "IDLE" }, format ["a counter-attack that ends after the village was given up: %1 '%2'", _late get "task", _late get "objective"]] call AIC_T_check;
 { _late set _x } forEach [["task", "DEFEND"], ["objective", _rear get "id"], ["taskPos", _rear get "pos"]];
 
-// --- the army defends, but here it is strong ------------------------------------------------
+// --- given up before the enemy is there: no refuge either ----------------------------------------
 [[]] call _fnc_enemies;
+[_c] call AIC_fnc_clusterThreats;
+private _worn = _inVillage select 0;
+private _wRec = _worn call _fnc_rec;
+private _strength = _wRec getOrDefault ["strength", 1];
+_wRec set ["strength", 0.2];
+{ _x setPosATL ((_village get "pos") getPos [10 + 3 * _forEachIndex, 90]) } forEach units _worn;
+sleep 0.5;
+_plan = [_c] call AIC_fnc_allocateForces;
+private _his = _plan select { (_x get "group") isEqualTo _worn };
+[_id, (_village getOrDefault ["givenUntil", -1]) > time && { (_his findIf { (_x get "objective") isEqualTo (_village get "id") || { ((_x get "pos") distance2D (_village get "pos")) < 300 } }) < 0 }, format ["a worn squad still in it is not told to stay there (%1)", _his apply { [_x get "task", _x get "objective"] }]] call AIC_T_check;
+{ _x setPosATL ((_village get "pos") getPos [600 + 3 * _forEachIndex, 180]) } forEach units _worn;
+sleep 0.5;
+private _rally = [_c, _worn] call AIC_fnc_rallyPoint;
+[_id, count _rally >= 2 && { (_rally distance2D (_village get "pos")) > 500 }, format ["one that breaks 600 m away does not fall back to it (but to a place %1 m from it)", round (_rally distance2D (_village get "pos"))]] call AIC_T_check;
+_wRec set ["strength", _strength];
+
+// --- the army defends, but here it is strong ------------------------------------------------
 { _x set ["ownerTime", time]; _x set ["reconTime", time]; } forEach [_weak, _strong];
 _weak set ["estPower", 8];
 _strong set ["estPower", 60];

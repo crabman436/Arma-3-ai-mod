@@ -104,7 +104,18 @@ private _onStreet = { private _p = _x select 0; isOnRoad _p && { (_appr findIf {
 // --- the garrison takes its positions (the cycle every 5 s, up to 6 min)
 private _t0 = time;
 private _fnc_allDone = { ((_recs + _vRecs) findIf { !((_x getOrDefault ["garrisonDone", false]) isEqualTo true) }) < 0 };
-waitUntil { sleep 5; [_c] call AIC_fnc_monitorOrders; (call _fnc_allDone) || { time - _t0 > 360 } };
+// (one group or the other never gets there: enough of them, and no new one for a minute, will do, once the
+// vehicles that are looked at below had their time too)
+private _fnc_atPost = { { alive _x && { (_x distance2D ((_x getVariable ["AIC_vehPost", [[0, 0, 0]]]) select 0)) < 25 } } count _cars };
+private _lastN = 0;
+private _lastAt = time;
+waitUntil {
+    sleep 5;
+    [_c] call AIC_fnc_monitorOrders;
+    private _n = { (_x getOrDefault ["garrisonDone", false]) isEqualTo true } count (_recs + _vRecs);
+    if (_n != _lastN) then { _lastN = _n; _lastAt = time };
+    (call _fnc_allDone) || { _n >= 8 && { time - _lastAt > 60 } && { (call _fnc_atPost) >= 4 } } || { time - _t0 > 360 }
+};
 private _doneN = { (_x getOrDefault ["garrisonDone", false]) isEqualTo true } count (_recs + _vRecs);
 [_id, _doneN >= 8, format ["%1/9 groups settled after %2 s", _doneN, round (time - _t0)]] call AIC_T_check;
 
@@ -134,7 +145,7 @@ private _sentries = _men select { _x getVariable ["AIC_sentry", false] };
 [_id, count _sentries >= 6, format ["%1 sentries posted", count _sentries]] call AIC_T_check;
 
 // --- the vehicles stand at their posts, the APC's men are out
-private _atPost = { alive _x && { (_x distance2D ((_x getVariable ["AIC_vehPost", [[0, 0, 0]]]) select 0)) < 25 } } count _cars;
+private _atPost = call _fnc_atPost;
 [_id, _atPost >= 4, format ["%1/5 vehicles within 25 m of their post", _atPost]] call AIC_T_check;
 private _vMinNow = 1e6;
 { private _v = _x; { if (_x isNotEqualTo _v) then { _vMinNow = _vMinNow min (_v distance2D _x) }; } forEach _cars; } forEach _cars;

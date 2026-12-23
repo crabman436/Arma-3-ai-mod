@@ -51,8 +51,8 @@ if (!_activated) exitWith {
 
 // --- settings
 private _settings = createHashMapFromArray [
-    ["aggression", (([_logic, "Aggression", 0.5] call AIC_fnc_moduleAttr) max 0) min 1],
-    ["loopInterval", ([_logic, "LoopInterval", 30] call AIC_fnc_moduleAttr) max 5],
+    ["aggression", [_logic, "Aggression", 0.5] call AIC_fnc_moduleAttr],
+    ["loopInterval", [_logic, "LoopInterval", 30] call AIC_fnc_moduleAttr],
     ["replanOnContact", [_logic, "ReplanOnContact", true] call AIC_fnc_moduleAttr],
     ["useArtillery", [_logic, "UseArtillery", true] call AIC_fnc_moduleAttr],
     ["useAir", [_logic, "UseAir", true] call AIC_fnc_moduleAttr],
@@ -74,7 +74,7 @@ private _settings = createHashMapFromArray [
     ["fortifyObjectives", [_logic, "FortifyObjectives", true] call AIC_fnc_moduleAttr],
     ["manageCleanup", [_logic, "ManageCleanup", true] call AIC_fnc_moduleAttr],
     ["jevEnabled", [_logic, "UseJev", true] call AIC_fnc_moduleAttr],
-    ["jevWeight", (([_logic, "JevWeight", 0.6] call AIC_fnc_moduleAttr) max 0) min 1],
+    ["jevWeight", [_logic, "JevWeight", 0.6] call AIC_fnc_moduleAttr],
     ["useMorale", [_logic, "UseMorale", true] call AIC_fnc_moduleAttr],
     ["useRecon", [_logic, "UseRecon", true] call AIC_fnc_moduleAttr],
     ["useQRF", [_logic, "UseQRF", true] call AIC_fnc_moduleAttr]

@@ -15,7 +15,8 @@
 # functions + a soak with two live commanders), aic_scenarios.Stratis
 # (paradrop flight, fast-rope, hot LZ, fortification), aic_city.Altis
 # (large-town and airfield layered garrisons), and aic_airlift.Tanoa
-# (inter-airfield plane airlift). tests/missions/common/harness.sqf is
+# (inter-airfield plane airlift). Every test with its minutes: tests/README.md;
+# which ones a change needs: python tests/choose-tests.py. tests/missions/common/harness.sqf is
 # copied into each.
 #
 # What it touches outside the repo: <ARMA>/MPMissions/<mission> (copied fresh

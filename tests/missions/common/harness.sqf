@@ -44,6 +44,76 @@ AIC_T_realSquad = {
     _g
 };
 
+// puts a group on foot down round a place, [group, place, m between the men (4)], and sees to it that
+// they stay there: a man on his way somewhere now and then stands at his old place again a moment
+// after setPosATL. Takes a second; returns how many had to be put there twice
+AIC_T_put = {
+    params ["_g", "_at", ["_gap", 4]];
+    private _men = (units _g) select { alive _x && { isNull objectParent _x } };
+    private _spots = _men apply {
+        private _i = _men find _x;
+        private _p = if (_i == 0) then { _at } else { _at getPos [_gap * ceil (_i / 6), 60 * _i] };
+        private _free = _p findEmptyPosition [0, 25, typeOf _x];
+        if (_free isEqualTo []) then { _free = _p };
+        [_free select 0, _free select 1, 0]
+    };
+    { _x setPosATL (_spots select _forEachIndex) } forEach _men;
+    private _again = 0;
+    for "_try" from 1 to 4 do {
+        sleep 0.25;
+        { if ((_x distance2D (_spots select _forEachIndex)) > 15) then { _again = _again + 1; _x setPosATL (_spots select _forEachIndex) } } forEach _men;
+    };
+    _again
+};
+
+// spares a test the long march: [group, where it goes, m, m, s] waits until the group has gone 40 m by itself (at
+// most the seconds of the last one), then puts it down so many m short of the place, on the line it
+// comes by. Returns whether it had set out by itself: check that
+AIC_T_shortcut = {
+    params ["_g", "_to", ["_left", 150], ["_go", 40], ["_most", 90]];
+    private _from = getPosATL leader _g;
+    private _t = time;
+    waitUntil { sleep 1; isNull _g || { ((leader _g) distance2D _from) >= _go } || { time - _t > _most } };
+    private _went = !isNull _g && { ((leader _g) distance2D _from) >= _go };
+    if (!isNull _g && { ((leader _g) distance2D _to) > _left + 30 }) then { [_g, _to getPos [_left, _to getDir (leader _g)]] call AIC_T_put };
+    _went
+};
+
+// a function of the mod with one of its waits shortened, for a wait that cannot be put into the past
+// (a time before the mission start means "not yet" there): [path in the PBO, text, new text], both
+// texts as they are with the constants filled in. {} if the text is not there exactly once: then
+// the test has to wait as long as the mod does
+AIC_T_quickFnc = {
+    params ["_path", "_was", "_new"];
+    private _src = preprocessFileLineNumbers _path;
+    private _i = _src find _was;
+    if (_i < 0 || { ((_src select [_i + 1]) find _was) >= 0 }) exitWith { {} };
+    compile ((_src select [0, _i]) + _new + (_src select [_i + count _was]))
+};
+
+// m by road for a vehicle ("car", "tank") from each place to one: [places, to, kind], 1e9 for no way.
+// Takes a few seconds
+AIC_T_roadWay = {
+    params ["_froms", "_to", ["_kind", "wheeled_APC"]];
+    private _out = _froms apply { [1e9] };
+    {
+        private _a = calculatePath [_kind, "safe", _x, _to];
+        if (isNull _a) then { continue };
+        _a setVariable ["AIC_T_way", _out select _forEachIndex];
+        _a addEventHandler ["PathCalculated", {
+            params ["_agent", "_path"];
+            private _r = _agent getVariable ["AIC_T_way", [0]];
+            if (count _path < 4) exitWith {};
+            private _len = 0;
+            for "_i" from 1 to (count _path) - 1 do { _len = _len + ((_path select _i) distance2D (_path select (_i - 1))) };
+            _r set [0, _len];
+        }];
+    } forEach _froms;
+    private _t = time;
+    waitUntil { sleep 0.5; (_out findIf { (_x select 0) >= 1e9 }) < 0 || { time - _t > 15 } };
+    _out apply { _x select 0 }
+};
+
 AIC_T_veh = {
     params ["_cls", "_pos"];
     private _v = createVehicle [_cls, _pos, [], 0, "NONE"];
@@ -99,7 +169,13 @@ AIC_T_killLog = {
         private _self = isNull _src || {(vehicle _src) isEqualTo (vehicle _dead)};
         diag_log text format ["AIC_TEST|KILL|%1|%2|%3|%4|%5|%6|%7", round (time - (_thisArgs select 0)),
             if (_man) then {side group _dead} else {_dead getVariable ["AIC_side", sideUnknown]}, typeOf _dead, mapGridPosition _dead,
-            if (!_man) then {format ["%1 alive aboard", {alive _x} count crew _dead]} else {["on foot", typeOf objectParent _dead] select (!isNull objectParent _dead)},
+            if (!_man) then {format ["%1 alive aboard", {alive _x} count crew _dead]} else {
+                private _in = objectParent _dead;
+                // (crews die in vehicles nobody shot at: how fast was it, was it on its wheels?)
+                if (isNull _in) then {"on foot"} else {
+                    if (_self) then {format ["%1 at %2 km/h, damage %3, up %4", typeOf _in, round speed _in, (damage _in) toFixed 2, ((vectorUp _in) select 2) toFixed 1]} else {typeOf _in}
+                }
+            },
             if (_self) then {"by itself"} else {format ["%1 %2", side group _src, typeOf vehicle _src]},
             if (_self) then {0} else {round (_src distance _dead)}];
     }, [time]];
@@ -205,15 +281,39 @@ AIC_T_dryDir = {
 // cycle runs between the calls of a test
 AIC_T_cmd = {
     params ["_side", ["_extra", []]];
-    // (reports at once and exact, bases that never run out, no wounded, no empty rifles:
-    // air defences not remembered, guns that stay, no ambushes, no feints or planned withdrawals, nobody gives up, tanks do not wait for infantry, captured places are not searched, no columns, no roads round enemy places, help comes one by one, nobody goes after an intruder, the enemy's base is not known, only sentries and lookouts raise the alarm, a gun without its man stays empty, no squads for the next place after a loss, no depots: only t_reports, t_convoy, t_wounded, t_ammo, t_airdefence, t_guns, t_ambush, t_feint, t_withdrawal, t_surrender, t_tanks, t_secure, t_escort, t_life, t_lookout, t_pursuit, t_dark, t_clear, t_command_post, t_drone, t_column, t_column_turn, t_safe_road, t_help, t_hunt, t_enemy_base, t_early_alarm, t_keep_guns, t_alarm_help, t_second_line, t_depots and t_supply are about them)
-    private _s = createHashMapFromArray ([["autoObjectives", false], ["loopInterval", 600], ["lateReports", false], ["limitedSupplies", false], ["woundedCare", false], ["squadAmmo", false], ["airDefenceFirst", false], ["gunsMove", false], ["ambushes", false], ["feints", false], ["plannedWithdrawal", false], ["surrender", false], ["tanksWithInfantry", false], ["secureCaptured", false], ["convoyEscorts", false], ["garrisonLife", false], ["lookouts", false], ["commandPost", false], ["fallBackTogether", false], ["scoutDrones", false], ["pursuit", false], ["blackout", false], ["handFlares", false], ["clearMines", false], ["firePlan", false], ["hHour", false], ["armourPairs", false], ["woundedPoint", false], ["orderOfMarch", false], ["safeRoads", false], ["helpTogether", false], ["huntIntruders", false], ["knowEnemyBases", false], ["earlyAlarm", false], ["keepGunsManned", false], ["secondLine", false], ["ridesForAttack", false], ["safeFlights", false], ["supplyDepots", false]] + _extra);
+    // (reports at once and exact, bases that never run out, no wounded, nobody comes to them from far, no empty rifles:
+    // air defences not remembered, guns that stay, no ambushes, no feints or planned withdrawals, nobody gives up, tanks do not wait for infantry, captured places are not searched, no columns, no roads round enemy places, help comes one by one, nobody goes after an intruder, the enemy's base is not known, only sentries and lookouts raise the alarm, a gun without its man stays empty, no squads for the next place after a loss, no depots, a counter-attack is sized for the enemies seen: only t_reports, t_convoy, t_wounded, t_ammo, t_airdefence, t_guns, t_ambush, t_feint, t_withdrawal, t_surrender, t_tanks, t_secure, t_escort, t_life, t_lookout, t_pursuit, t_dark, t_clear, t_command_post, t_drone, t_column, t_column_turn, t_safe_road, t_help, t_hunt, t_enemy_base, t_early_alarm, t_keep_guns, t_alarm_help, t_second_line, t_depots, t_supply, t_careful_counter and t_wounded_search are about them)
+    private _s = createHashMapFromArray ([["autoObjectives", false], ["loopInterval", 600], ["lateReports", false], ["limitedSupplies", false], ["woundedCare", false], ["squadAmmo", false], ["airDefenceFirst", false], ["gunsMove", false], ["ambushes", false], ["feints", false], ["plannedWithdrawal", false], ["surrender", false], ["tanksWithInfantry", false], ["secureCaptured", false], ["convoyEscorts", false], ["garrisonLife", false], ["lookouts", false], ["commandPost", false], ["fallBackTogether", false], ["scoutDrones", false], ["pursuit", false], ["blackout", false], ["handFlares", false], ["clearMines", false], ["firePlan", false], ["hHour", false], ["armourPairs", false], ["woundedPoint", false], ["orderOfMarch", false], ["safeRoads", false], ["helpTogether", false], ["huntIntruders", false], ["knowEnemyBases", false], ["earlyAlarm", false], ["keepGunsManned", false], ["secondLine", false], ["ridesForAttack", false], ["safeFlights", false], ["supplyDepots", false], ["carefulCounters", false], ["woundedSearch", false], ["ammoBeforeAttack", false]] + _extra);
     private _c = [_side, _s] call AIC_fnc_createCommander;
     // no planning loop of its own (each test calls the cycles it checks), but
     // still "enabled": the ride and airlift watchers end with a commander that is not
     private _h = _c getOrDefault ["loopHandle", scriptNull];
     if (!scriptDone _h) then { terminate _h; };
     _c
+};
+
+// how supply worked for a commander so far (AIC_fnc_needCycle, AIC_fnc_woundedCycle), one text each
+AIC_T_needsText = {
+    params ["_c"];
+    private _over = _c getOrDefault ["needLog", []];
+    private _open = values (_c getOrDefault ["needs", createHashMap]);
+    (["vehicles", "squads"] apply {
+        private _squads = _x isEqualTo "squads";
+        private _mine = _over select { ((_x select 0) isEqualTo "squad") isEqualTo _squads };
+        private _still = _open select { ((_x get "type") isEqualTo "squad") isEqualTo _squads };
+        private _secs = (_mine select { (_x select 5) isEqualTo "served" }) apply { round ((_x select 4) - (_x select 3)) };
+        _secs sort true;
+        format ["%1: %2 were short of something, %3 got it (after %4 s, the middle one), %5 were lost before, %6 still wait (%7)", _x, count _mine + count _still, count _secs,
+            if (_secs isEqualTo []) then { "-" } else { _secs select floor (count _secs / 2) }, { (_x select 5) isEqualTo "lost" } count _mine, count _still,
+            (_still apply { format ["%1 %2 %3 for %4 s", _x get "type", _x get "group", (_x get "what") joinString "+", round (time - (_x get "since"))] }) joinString ", "]
+    }) joinString "; "
+};
+AIC_T_woundedText = {
+    params ["_c"];
+    private _over = _c getOrDefault ["woundedLog", []];
+    private _n = { params ["_end"]; { (_x select 3) isEqualTo _end } count _over };
+    format ["%1 went down: %2 up again, %3 brought to a base, %4 died untreated, %5 died waiting for a truck, %6 were killed, %7 still lie there", count _over + count (_c getOrDefault ["wounded", []]),
+        ["up"] call _n, ["store"] call _n, ["bled"] call _n, ["waited"] call _n, ["killed"] call _n, count (_c getOrDefault ["wounded", []])]
 };
 
 // what the steps of a commander cycle really cost: the middle of _n cycles per commander, each in one frame (the
@@ -280,6 +380,23 @@ AIC_T_deepCopy = {
     _val
 };
 
+// what a test may change and the next one takes for granted: who is whose enemy, and the time of day
+// (called once before the first test, then after every one)
+AIC_T_world = {
+    private _sides = [west, east, independent, civilian];
+    if (isNil "AIC_T_worldWas") exitWith {
+        AIC_T_worldWas = [date, _sides apply { private _a = _x; _sides apply { _a getFriend _x } }];
+    };
+    AIC_T_worldWas params ["_date", "_friends"];
+    {
+        private _a = _x;
+        private _row = _friends select _forEachIndex;
+        { if (_a isNotEqualTo _x && { (_a getFriend _x) != (_row select _forEachIndex) }) then { _a setFriend [_x, _row select _forEachIndex] } } forEach _sides;
+    } forEach _sides;
+    // (also in a long run, in which it gets dark: a quarter of an hour does not matter)
+    if ((date select [0, 3]) isNotEqualTo (_date select [0, 3]) || { abs (dayTime - ((_date select 3) + (_date select 4) / 60)) > 0.25 }) then { setDate _date };
+};
+
 AIC_T_cleanup = {
     { [_x] call AIC_fnc_removeCommander; } forEach [west, east, independent];
     {
@@ -303,9 +420,15 @@ AIC_T_cleanup = {
     { deleteVehicle _x; } forEach ((allMissionObjects "All") select { (_x getVariable ["AIC_fortSide", sideUnknown]) isNotEqualTo sideUnknown });
     { deleteVehicle _x; } forEach (allDead select { !isPlayer _x && { !(_x isKindOf "HeadlessClient_F") } && { !(_x isKindOf "Logic") } });
     { deleteVehicle _x; } forEach (allMissionObjects "Land_HelipadEmpty_F");
+    // mines, what the dead dropped (a squad short of ammunition takes it), rounds still in the air
+    { deleteVehicle _x; } forEach allMines;
+    { deleteVehicle _x; } forEach ((allMissionObjects "WeaponHolder") + (entities "WeaponHolderSimulated"));
+    if (worldSize < 10000) then { { deleteVehicle _x; } forEach (AIC_T_ctr nearObjects ["ShellBase", worldSize]); };
     if (!isNil "AIC_ns" && { AIC_ns isEqualType createHashMap }) then {
         AIC_ns set ["debug", false];
         AIC_ns set ["profile", false];
+        // (worked out with what the last test had standing there)
+        { AIC_ns deleteAt _x } forEach ["parkPlaces", "garrisonLayouts"];
         if (!isNil "AIC_T_savedNs") then {
             AIC_T_savedNs params ["_hasAF", "_savedAF", "_hasAFR", "_savedAFR", "_hasJev", "_savedJev", "_hasMods", "_savedMods"];
             private _curEh = (AIC_ns getOrDefault ["jev", createHashMap]) getOrDefault ["ehId", -1];
@@ -325,6 +448,7 @@ AIC_T_cleanup = {
         setDate AIC_T_savedDate;
         AIC_T_savedDate = nil;
     };
+    call AIC_T_world;
     sleep 1;
 };
 
@@ -361,6 +485,7 @@ AIC_T_run = { params ["_tests"]; [_tests] spawn {
             diag_log text format ["AIC_TEST|ONLY|SKIP|AIC_T_ONLY='%1' matched 0 test files in %2", _only, worldName];
         };
     };
+    call AIC_T_world;
     {
         private _file = _x;
         diag_log text format ["AIC_TEST|RUN|%1", _file];
