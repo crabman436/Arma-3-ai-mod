@@ -341,6 +341,13 @@
 // aggression 0 and at aggression 1; the rest is the attack force
 #define AIC_KEEP_SHARE_LOW 0.67
 #define AIC_KEEP_SHARE_HIGH 0.33
+// setting "spareTroopsAttack": not more than this, less the aggression, x the garrisons
+// the places want is kept back, but at least this part of the share above (at aggression 0
+// and at 1). A place wants the most it has wanted in the last AIC_SPARE_MEMORY s
+#define AIC_SPARE_CAUTION 2
+#define AIC_SPARE_LEAST_LOW 0.8
+#define AIC_SPARE_LEAST_HIGH 0.5
+#define AIC_SPARE_MEMORY 180
 // a large army attacks more places at once: one per this much attack force
 // (when that is more than the numbers above), at most AIC_ATTACKS_MAX
 #define AIC_ATTACK_FORCE_PER 100

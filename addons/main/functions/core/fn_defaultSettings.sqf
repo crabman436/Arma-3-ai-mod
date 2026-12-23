@@ -179,6 +179,9 @@ createHashMapFromArray [
     // garrison, and set out when the time is over (AIC_fnc_briefHolders, AIC_fnc_queueOrder);
     // off: the delay of their order begins only then
     ["briefWhileHolding", true],
+    // on: what no place needs joins the attacks, the share kept back from them is measured by what the
+    // places held want as garrison (AIC_fnc_allocateForces); off: it is a fixed share of the army
+    ["spareTroopsAttack", false],
     // the towns in front are attacked before those behind them (AIC_fnc_operationCycle)
     ["frontTownsFirst", true],
     // a feint at another place while the main attack forms up (AIC_fnc_feintCycle)
