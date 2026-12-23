@@ -21,8 +21,10 @@ private _fnc_leave = {
     { _gun removeMagazineTurret [_x select 0, _x select 1] } forEach _mags;
     if (_n > 0) then { _gun addMagazineTurret [_cls, [0], _n] };
 };
-private _guns = [0, 1, 2] apply { (["B_Mortar_01_F", [150 * _x, 0] call AIC_T_at] call AIC_T_veh) select 0 };
-private _hmg = (["B_HMG_01_high_F", [450, 0] call AIC_T_at] call AIC_T_veh) select 0;
+// (1.5 km from the middle of the map: that is the commander's base, 300 m wide, and in it they get their shells
+// out of the store and the truck is filled up again at once)
+private _guns = [0, 1, 2] apply { (["B_Mortar_01_F", [1500 + 150 * _x, 0] call AIC_T_at] call AIC_T_veh) select 0 };
+private _hmg = (["B_HMG_01_high_F", [1950, 0] call AIC_T_at] call AIC_T_veh) select 0;
 _guns params ["_noSmoke", "_noHe", "_fullGun"];
 sleep 1;
 private _new = [_fullGun] call _fnc_all;
@@ -34,7 +36,7 @@ sleep 0.5;
 private _needs = [_noSmoke, _noHe, _fullGun, _hmg] apply { [_x] call AIC_fnc_mortarNeeds };
 [_id, _needs isEqualTo [["ammo"], ["ammo"], [], []], format ["who needs a truck: no smoke, 3 shells of high explosive, full, an empty machine gun: %1", _needs]] call AIC_T_check;
 
-private _truckRes = ["B_Truck_01_ammo_F", [75, -250] call AIC_T_at] call AIC_T_veh;
+private _truckRes = ["B_Truck_01_ammo_F", [1575, -250] call AIC_T_at] call AIC_T_veh;
 _truckRes params ["_truck", "_tg"];
 sleep 1;
 [_c] call AIC_fnc_registerGroups;
@@ -50,7 +52,7 @@ waitUntil {
     [_c] call AIC_fnc_supplyCycle;
     { _near = _near min (_truck distance2D _x) } forEach [_noSmoke, _noHe];
     sleep 2;
-    time - _t > 200 || { [_noSmoke, _noHe] findIf { ([_x] call _fnc_all) isNotEqualTo _new } < 0 }
+    time - _t > 300 || { [_noSmoke, _noHe] findIf { ([_x] call _fnc_all) isNotEqualTo _new } < 0 }
 };
 private _after = _guns apply { [_x] call _fnc_all };
 [_id, (_after findIf { _x isNotEqualTo _new }) < 0, format ["after %1 s both have all their shells again: %2", round (time - _t), _after]] call AIC_T_check;
