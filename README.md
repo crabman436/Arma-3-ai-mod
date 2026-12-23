@@ -280,6 +280,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `excludePlayerGroups` | true | Never command groups that contain players |
 | `garrisonHoldPath` | true | Garrison men who reached their spot hold it without pathfinding until the group is engaged or ordered (see "Garrison pathfinding") |
 | `garrisonVehiclePosts` | true | Every vehicle of a garrison stands at a post of its own at the approaches of the place, mechanised squads dismount beside their APC (see "Bases and garrisons"); off: a vehicle group holds one road spot on the threatened side |
+| `vehiclePostsFixed` | true | Those vehicles take their posts once and stay: each has one other post, and goes there only when the threat has stayed on another side of the place for a minute and a half; in a large place three in four cars hold posts instead of patrolling. Off: all of them get new posts whenever the nearest threat is on another side |
 | `defenceInDepth` | true | Squads in a large town fall back block by block under heavy pressure and the reserve counter-attacks lost blocks (see "Bases and garrisons"); off: a squad holds its block until its strength is down to `retreatThreshold` |
 | `tradeBlocks` | true | Squads sent into a large town trade their blocks before they set out when that saves way (see "Bases and garrisons"); off: first come, first served |
 | `cacheDistance` | 2500 | Needs `manageDynSim`. Parked squads this far (m) from every player and enemy are stored as data, their men come back at 0.75 x this distance; 0 = off (see "Unit caching") |
@@ -513,13 +514,20 @@ from 350 m away every man goes straight to his own position:
 Vehicles of a garrison each get a **post of their own** (`garrisonVehiclePosts`):
 a spot beside each road coming into the place, 20 m inside the ring and off
 the road, facing out along it, the threatened side first; then open high
-ground on the ring where no road comes in; then, in a large town, the side of
-a street in each block; whatever is left near the centre.
+ground on the ring where no road comes in; then, in a large town, beside
+a street in each block; whatever is left near the centre. A post is always one
+the roads reach, with no wall or house in between, and off the road where there
+is room, so that the others get past. Anti-air vehicles and the reserve stand
+near the middle.
+They take their posts **once** (`vehiclePostsFixed`) and turn to the threat
+where they stand. Each has one other post. Only when the threat has stayed on
+another side of the place for a minute and a half and fewer than half of the
+vehicles cover that side does one group at a time go round to its other post.
+In a large place most cars hold posts from the start, one in four patrols.
 Cars, APCs and tanks drive to their posts, stop, watch outward (or the threat)
 and switch their engines off. A mechanised squad's men get out and take
 positions in the buildings and cover round their APC; they get back in with
-the next order. When enemies come near, the vehicles move to the approaches on
-that side. Trucks and other transport-only crews wait in the rear, do not
+the next order. Trucks and other transport-only crews wait in the rear, do not
 count as defenders and are never sent to fill another garrison.
 
 A large town is **defended in depth** (`defenceInDepth`). A squad that is under
@@ -1969,7 +1977,8 @@ from the RPT:
   once (`t_landings`), and helicopter insertions (`t_ropes`, `t_fastrope`,
   `t_hot_lz`), driven with 20 s cycles.
 - `tests/missions/aic_city.Altis`: large-town and airfield layered garrisons
-  (`t_city`, `t_airfield`, `t_blocks`), a town attacked and defended block by
+  (`t_city`, `t_airfield`, `t_blocks`), their vehicles staying in their posts
+  (`t_vehicle_posts`), a town attacked and defended block by
   block (`t_sweep`, `t_defence`), ambushes and mines (`t_ambush`),
   tanks behind a squad (`t_tanks`),
   a place just taken (`t_secure`),

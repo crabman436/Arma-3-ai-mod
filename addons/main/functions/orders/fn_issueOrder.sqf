@@ -632,15 +632,15 @@ private _ok = switch (_task) do {
         } else {
             []
         };
-        // elsewhere every vehicle gets a post of its own at the approaches
-        // (AIC_fnc_garrisonVehicles); trucks and anti-air stay in the rear / middle
+        // elsewhere every vehicle gets a post of its own at the approaches,
+        // anti-air near the middle (AIC_fnc_garrisonVehicles); trucks stay in the rear
         private _vehPosts = _parked;
         if (
-            _parked isEqualTo [] && {_park isEqualTo []} && {!_rear} && {_type in ["MOTOR", "MECH", "ARMOR"]}
+            _parked isEqualTo [] && {_park isEqualTo []} && {!_rear || {_antiAir}} && {_type in ["MOTOR", "MECH", "ARMOR"]}
             && {_objective isNotEqualTo ""} && {count _objRec > 0}
             && {([_cmd, "garrisonVehiclePosts"] call AIC_fnc_getSetting) isEqualTo true}
         ) then {
-            _vehPosts = [_cmd, _group, _objRec, _threatPos] call AIC_fnc_garrisonVehicles;
+            _vehPosts = [_cmd, _group, _objRec, _threatPos, (_record getOrDefault ["postChange", false]) isEqualTo true] call AIC_fnc_garrisonVehicles;
         };
         _record set ["vehPosts", _vehPosts isNotEqualTo []];
         [_group, _pos, [_radius min 200, 60] select _rear, _type, _threatPos, _rear, _park, _sector, _post, _vehPosts, _parked isNotEqualTo []] call AIC_fnc_orderDefend

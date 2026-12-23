@@ -65,6 +65,12 @@ createHashMapFromArray [
     // of the place (AIC_fnc_garrisonVehicles); off: the group holds one
     // road spot on the threatened side
     ["garrisonVehiclePosts", true],
+    // those vehicles take their posts once, have one other post each and change
+    // to it only when the threat has stayed on another side of the place, and
+    // in a large place three in four cars hold posts instead of patrolling
+    // (AIC_fnc_garrisonStandTo, AIC_fnc_garrisonCycle); off: new posts for
+    // all whenever the nearest threat is on another side
+    ["vehiclePostsFixed", true],
     // squads in a town fall back block by block under heavy pressure, and
     // the reserve counter-attacks lost blocks (AIC_fnc_townDefence); off: a
     // squad holds its block until its strength is down to "retreatThreshold"

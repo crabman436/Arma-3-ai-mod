@@ -143,6 +143,8 @@
 #define AIC_POST_REACH_MIN 2
 // every n-th infantry group of a large place holds the core (issueOrder)
 #define AIC_CORE_EVERY 4
+// in a large place one in so many car groups patrols, the others hold posts (garrisonCycle)
+#define AIC_CAR_PATROLS 4
 // approaches of a place: degrees between two, and how many at most
 #define AIC_APPROACH_GAP 40
 #define AIC_APPROACH_MAX 8
@@ -159,6 +161,16 @@
 #define AIC_VEHPOST_SLOW 120
 #define AIC_VEHPOST_SLOW_KMH 20
 #define AIC_VEHPOST_HOLD 20
+// posts for vehicles (garrisonLayout "slots", garrisonVehicles): m between two, m from an
+// outpost of a large place to a road that leads on, and how many in the middle at most
+#define AIC_VEHPOST_APART 40
+#define AIC_VEHPOST_ROAD 60
+#define AIC_CORE_POSTS_MAX 8
+// a vehicle changes to its other post (garrisonStandTo) once the threat has been on that
+// side for SETTLE s, once in PAUSE s at most; a post covers this many degrees either way
+#define AIC_VEHPOST_SETTLE 90
+#define AIC_VEHPOST_PAUSE 600
+#define AIC_VEHPOST_SIDE 75
 
 // m between the landing zones of two helicopter rides (orderTransport), and the
 // height (m) below which a helicopter on another ride's LZ holds this one's landing
