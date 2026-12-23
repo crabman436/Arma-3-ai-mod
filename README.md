@@ -2757,7 +2757,7 @@ from the RPT:
   (`t_whole_squads`), the towns in front before those
   behind them (`t_front_towns`), what
   follows an attack (`t_after_attack`), the plan a battle starts with
-  (`t_first_plan`), feints (`t_feint`), the postures of the front
+  (`t_first_plan`), feints (`t_feint`) that stay where they are (`t_feint_stays`), the postures of the front
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
   fought over (`t_contested`), late reports
   (`t_reports`), what a mission maker is told about his mistakes (`t_notes`),

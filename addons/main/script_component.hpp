@@ -421,6 +421,7 @@
 #define AIC_FEINT_WALK 1200
 #define AIC_FEINT_TIME 420
 #define AIC_FEINT_LOSSES 0.25
+#define AIC_FEINT_CLOSER 100
 #define AIC_FEINT_RESERVE 3
 #define AIC_MASS_PER_CYCLE 12
 // the same in the opening plan: everybody knows his task when the battle starts
