@@ -2157,7 +2157,9 @@ through the engine's `ExtensionCallback` event.
 1. Take the ready-made binary from `extension/aic_jev/dist`: `aic_jev_x64.dll`
    for Windows, `aic_jev_x64.so` for a Linux server. (To build it yourself, see
    `extension/aic_jev/README.md`.)
-2. Put the binary in the mod folder root, next to `mod.cpp` (`@aic/`).
+2. Put the binary in the mod folder root, next to `mod.cpp` (`@aic/`). If you
+   pass the mod on with a binary, add `THIRD_PARTY_NOTICES.txt` from the same
+   folder: the licences of the packages in it ask for that.
 3. Give the server a TypeSafe API key, one of:
    - the environment variable `TYPESAFE_API_KEY`,
    - a file `aic_jev.key` (one line) in the game's working directory,
