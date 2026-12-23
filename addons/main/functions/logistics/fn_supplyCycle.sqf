@@ -206,7 +206,8 @@ private _fnc_lead = {
     {
         private _wp = _g addWaypoint [_x, 0];
         _wp setWaypointType "MOVE";
-        _wp setWaypointSpeed "NORMAL";
+        // (AIC_fnc_apronWatch slows it down in time)
+        _wp setWaypointSpeed (["NORMAL", "FULL"] select (_first isEqualTo []));
         _wp setWaypointCompletionRadius ([10, 5] select (_forEachIndex == count _way));
         if (_first isEqualTo []) then {_first = _wp};
     } forEach (_way + [_stop]);
@@ -347,7 +348,11 @@ private _taken = [];
             private _moved = (_target distance2D (_rec get "supplyAt")) > AIC_APRON_MOVED;
             if (_waits || _moved) then {
                 private _plan = [_rec, _truck, _target] call _fnc_apron;
-                if (_moved || {(_plan select 0) != 0}) then {[_rec, _target, _plan] call _fnc_lead};
+                if (_moved || {(_plan select 0) != 0}) then {
+                    [_rec, _target, _plan] call _fnc_lead;
+                    // (still far away: round the enemy as before)
+                    [_cmd, _grp, _rec get "supplyStop", [], "supplyWp"] call AIC_fnc_safeRoads;
+                };
                 // (waiting for its turn is no reason to give up)
                 if (_waits && {(_truck distance2D _p) < AIC_SUPPLY_REACH}) then {_rec set ["taskTime", time]};
             };
