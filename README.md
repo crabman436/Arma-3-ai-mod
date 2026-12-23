@@ -1342,9 +1342,9 @@ the enemy get all of theirs from the first half of the rest, the others share
 what is left, down to one gun behind sandbags each (400 objects are enough for
 two bases, a town at the front and 40 more places). A place that got nothing is
 dug in later when it matters: the towns in front of it are lost, or it gets a
-garrison it did not have. That is done one place after the other, as long as
-there are objects left. Mines wait until no vehicle of yours is still to come
-along that road.
+garrison it did not have. That is done one place after the other and comes out
+of that quarter, as long as there are objects left. Mines wait until no vehicle
+of yours is still to come along that road.
 
 Vehicle parks are laid out 7 m side by side with rows 13 m apart, off roads
 and runways, and standing vehicles are turned to face out of the base when
