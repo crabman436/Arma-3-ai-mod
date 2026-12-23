@@ -54,6 +54,11 @@ createHashMapFromArray [
     ["selectWeaponTurret", { (_this select 0) selectWeaponTurret (_this select 1) }],
     ["commandMove", { (_this select 0) commandMove (_this select 1) }],
     ["doStop", { doStop (_this select 0) }],
+    // moves and actions (the wounded: AIC_fnc_treatMan, AIC_fnc_carryMan)
+    ["playActionNow", { (_this select 0) playActionNow (_this select 1) }],
+    ["playMoveNow", { (_this select 0) playMoveNow (_this select 1) }],
+    ["switchMove", { (_this select 0) switchMove (_this select 1) }],
+    ["surrender", { [_this select 0, _this select 1] call AIC_fnc_manSurrender }],
     ["setUnitPos", { (_this select 0) setUnitPos (_this select 1) }],
     ["forceSpeed", { (_this select 0) forceSpeed (_this select 1) }],
     ["limitSpeed", { (_this select 0) limitSpeed (_this select 1) }],
@@ -87,7 +92,6 @@ createHashMapFromArray [
     ["setUnloadInCombat", { (_this select 0) setUnloadInCombat (_this select 1) }],
     // vehicles: driving, flying, state
     ["flyInHeight", { (_this select 0) flyInHeight (_this select 1) }],
-    ["forceFollowRoad", { (_this select 0) forceFollowRoad (_this select 1) }],
     ["setConvoySeparation", { (_this select 0) setConvoySeparation (_this select 1) }],
     ["landAt", { private _v = _this select 0; private _a = _this select 1; if (!(_v isEqualType objNull) || { isNull _v }) exitWith {}; if (_a isEqualType []) then { if (count _a >= 2 && { (_a select 0) isEqualType objNull } && { (_a select 1) isEqualType "" }) then { private _pad = _a select 0; private _mode = _a select 1; if (isNull _pad || { !(_v landAt [_pad, _mode]) }) then { private _fbId = if (count _a >= 3 && { (_a select 2) isEqualType 0 }) then { _a select 2 } else { -1 }; if (_fbId >= 0) then { _v landAt _fbId; } else { private _lm = if ((toUpperANSI _mode) in ["LAND", "GET IN", "GET OUT", "NONE"]) then { _mode } else { "LAND" }; _v land _lm; }; }; }; } else { _v landAt _a; }; }],
     ["land", { (_this select 0) land (_this select 1) }],
@@ -99,6 +103,8 @@ createHashMapFromArray [
     ["doArtilleryFire", { (_this select 0) doArtilleryFire (_this select 1) }],
     // unit equipment (paradrop backpack restore)
     ["removeBackpack", { removeBackpack (_this select 0); }],
+    ["addPrimaryWeaponItem", { (_this select 0) addPrimaryWeaponItem (_this select 1); }],
+    ["addMagazine", { (_this select 0) addMagazine (_this select 1); }],
     ["addBackpack", { (_this select 0) addBackpack (_this select 1); }],
     ["clearAllItemsFromBackpack", { clearAllItemsFromBackpack (_this select 0); }],
     ["addItemToBackpack", { (_this select 0) addItemToBackpack (_this select 1); }],
