@@ -69,6 +69,19 @@ All these numbers come from our long test battles; small missions are not measur
 - In singleplayer, or when you host, `AIC_ns set ["debug", true];` in the debug
   console shows these lines in the chat too.
 
+## Where to find what
+
+| You want to | Read |
+|---|---|
+| get the mod and load it | [Installing](#installing) |
+| place the modules, objectives and markers, or keep a group out | [Using it in Eden](#using-it-in-eden-modules) |
+| start a general from a script, or talk to a running one | [Using it from script](#using-it-from-script) |
+| turn something off or change it | [Settings](#settings), [Settings for parking, garrisons and transport](#settings-for-parking-garrisons-and-transport), [Performance and cleanup](#performance-and-cleanup) |
+| know why the general does something | [Attacks](#attacks), [Bases and garrisons](#bases-and-garrisons), [Transport](#transport) and the sections after them |
+| know what the last update changed | [What is new](#what-is-new) |
+| use headless clients | [Headless clients](#headless-clients) |
+| build, test or change the mod | [Working on the mod](#working-on-the-mod), [Building the PBO](#building-the-pbo) |
+
 ## Installing
 
 The source code of this repository (the green **Code** button) is not a mod
@@ -94,18 +107,9 @@ folder, next to `arma3_x64.exe`, and load it:
 
 Then place an AI Commander module in the editor, as the section "Using it in
 Eden (modules)" describes. The RPT log shows lines that begin with `[AIC]` once
-a commander runs.
-
-## Project coordination and review findings
-
-The [live review tracker](docs/REVIEW_TRACKER.md) records dated bugs, improvement
-work, owners, fix commits, verification results, and history. Contributors and AI
-models should start with [AGENTS.md](AGENTS.md) and the
-[coordination and handoff guide](docs/MODEL_HANDOFF.md) before claiming work.
-The [2026-11-03 review](docs/reviews/2026-11-03-initial-review.md) preserves the
-original evidence; current status lives in the tracker.
-[How the AI of Arma 3 moves and fights](docs/ARMA_AI_NOTES.md) says what the
-game's own AI does, how we measured it, and what this mod does about it.
+a commander runs. This log is a text file, a new one for each start: the newest
+`.rpt` in `%LOCALAPPDATA%\Arma 3` when you play or host, in the server's profile
+folder (`-profiles=`) for a dedicated server.
 
 ## Features
 
@@ -387,21 +391,59 @@ Both modules are under **Systems (F5) > Modules > AI Commander**.
    options.
 2. Optionally place **AI Commander Objective** modules where the fighting
    should happen. Set a Name, Radius (m) and Priority (1 for a village,
-   2 for a city, 3 for a capital; higher values attract more forces). Sync them
-   to the commander module, or leave them unsynced, because every commander
-   picks up every objective module.
+   2 for a city, 3 for a capital; higher values attract more forces, from 2 on a
+   place is scouted before an attack). **Garrison power** says how strong a guard
+   the general keeps there while he holds the place (0: he decides). **Base /
+   staging area** makes the place a base: a small guard stays, the other groups
+   there are his reserve. You need not sync them to the commander module: every
+   commander picks up every objective module.
 3. Optionally sync a trigger to the commander module to activate it later.
    Deactivating the trigger removes the commander.
 4. For a two-sided battle, place a second AI Commander module set to the other
    side. A side has one commander: the settings of a second module for the same
    side are ignored.
 
-The tooltip of each checkbox says what the general does without it.
+The tooltip of each checkbox says what the general does without it. The two Jev
+fields do nothing without an extension and a key (see "Jev"). A line
+`Jev unavailable` in the RPT log is no error.
 
-Map markers whose name starts with `aic_obj` (for example `aic_obj_airfield`)
-also become objectives for every commander. `_p` and a number in the name set the
-priority (`aic_obj_bridge_p3`, otherwise 1.5), and an area marker sets the radius
-(its larger half-size).
+**Power** is how strong a group counts: about 1 for each soldier, 3 for an armed
+car, 6 for an APC, 10 for a tank or an attack helicopter.
+
+Markers do the same without modules. One whose name starts with `aic_base_west`,
+`aic_base_east` or `aic_base_guer` (Independent) is a base of that side, and the one
+nearest to the middle of its troops is the headquarters. Markers whose name starts with
+`aic_obj` (for example `aic_obj_airfield`) become objectives for every commander: the
+marker's text is the name, `_p` and a number in the marker's name set the priority
+(`aic_obj_bridge_p3`, otherwise 1.5), and an area marker sets the radius (its larger
+half-size).
+
+### Where to put your troops
+
+Place your big armies at bases, not spread across the map: at an
+`aic_base_<side>` marker or an objective module with "Base / staging area" ticked.
+Give your towns sensible Priority or Garrison power values. At mission start the
+general parks the base, so it costs almost nothing. It then draws on the base: it
+refills towns, sends attack groups, and uses the base's trucks and helicopters to
+move infantry around. You can put several bases near the front lines to shorten
+the trips.
+
+What he can do depends on what you give him. Every vehicle needs its crew:
+
+| Place | He uses it for |
+|---|---|
+| trucks, APCs, transport helicopters | rides for squads. Without them everybody walks |
+| mortars and artillery | fire before an assault and in front of his places, smoke, light at night |
+| armed helicopters and planes | air strikes. Planes rearm at an airfield he holds |
+| transport planes at an airfield he holds | paradrops and flights between two airfields |
+| repair, fuel and ammunition trucks | supplying vehicles and aircraft. An ammunition truck also goes to squads |
+| recovery vehicles (Bobcat), repair or transport trucks | towing damaged vehicles home. A tank needs a recovery vehicle on tracks |
+| a medic in each squad | getting wounded men back on their feet |
+| an engineer or explosives specialist in some squads | laying mines at an ambush, clearing the enemy's |
+| a UAV operator with a small drone in the backpack | a look at the next target from above |
+| empty static weapons in a town or base | his garrison mans them |
+
+### Keeping groups out
 
 To keep a group out of the general's hands, put this in the leader's init:
 
@@ -418,6 +460,16 @@ checkpoint, a tower), use this instead. It defends there and joins no attack:
 (group this) setVariable ["AIC_hold", true, true];
 ```
 
+These variables keep a group out of one thing only. They are set the same way:
+
+| Variable | The group |
+|---|---|
+| `AIC_noSplit` | stays whole: no teams, no split from a truck or helicopter crew (see "Transport") |
+| `AIC_noDynSim` | is never parked or woken (see "Parking with dynamic simulation") |
+| `AIC_noCache` | is never stored as data (see "Unit caching") |
+| `AIC_noHC` | stays on the server (see "Headless clients") |
+| `AIC_keep` | is not deleted when it is empty. On a body or wreck: it is not cleaned up (see "Performance and cleanup") |
+
 Groups led by a player are never commanded. With `excludePlayerGroups`
 (default true), groups that contain any player are left alone too. A squad whose
 player is dead, or has left the game, stays his for `playerSquadWait` seconds (120;
@@ -431,7 +483,10 @@ curator) are left alone.
 
 ## Using it from script
 
-Run all of these on the server, for example in `initServer.sqf`.
+These run on the server only, for example from `initServer.sqf`. Take the lines you
+need, not the whole block: its last lines stop the general again. If the side has a
+general already, for example from a module, `AIC_fnc_createCommander` returns him
+as he is and ignores your settings.
 
 ```sqf
 // OPFOR general with default settings
@@ -508,7 +563,9 @@ The public function API (`AIC_fnc_createCommander`, `AIC_fnc_getCommander`,
 ## Settings
 
 Pass any of these in the settings HashMap to `AIC_fnc_createCommander`, or
-change them live through `(_cmd get "settings") set [key, value]`.
+change them live through `(_cmd get "settings") set [key, value]`. More of them are
+in "Settings for parking, garrisons and transport", "Performance and cleanup",
+"Airlift" and "Settings for Jev". All are given the same way.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -607,19 +664,30 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `useSmoke` | true | The guns lay a smoke screen on the near edge of the objective as an assault goes in, and in front of a squad that breaks (needs `useArtillery` and a battery with smoke rounds) |
 | `useIllumination` | true | At night the guns fire illumination for infantry without night vision: over the objective of an assault going in, and over the enemy at a place of ours under attack (needs `useArtillery` and flare rounds) |
 
-The Eden module has checkboxes and fields for Side, Aggression, LoopInterval,
-ReplanOnContact, UseArtillery, UseAir,
-AutoObjectives, DebugMarkers, ReportToPlayers, ManageDynSim, ManageGarrisons,
-UseTransport, UseParadrop, UseHeadlessClients, FortifyObjectives, ManageCleanup,
-SplitPassengers, DynamicSquads, StagedAssaults, SpreadGroups, UseVehicleParks,
-UseSupplyTrucks, GarrisonManStatics, UseJev, JevWeight, UseMorale, UseRecon and
-UseQRF. The others keep their defaults. To change one of them, start the general
-from script with your settings instead of placing his module, or change it while
-he runs, for example
-`(([east] call AIC_fnc_getCommander) get "settings") set ["feints", false];`
-(too late for what he does when he starts, such as `readyFromStart`). The settings
-for parking, garrisons and transport are listed in the next section, the
-cleanup settings in "Performance and cleanup".
+The AI Commander module has a field for the side and for these settings:
+Aggression (`aggression`), Think interval (s) (`loopInterval`), Replan on contact
+(`replanOnContact`), Use artillery (`useArtillery`), Use aircraft (`useAir`), Auto
+objectives (`autoObjectives`), Debug markers (`debugMarkers`), Report to players
+(`reportToPlayers`), Manage dynamic simulation (`manageDynSim`), Manage garrisons
+(`manageGarrisons`), Use transport (`useTransport`), Paradrops (`useParadrop`),
+Headless clients (`useHeadlessClients`), Split passengers from crews
+(`splitPassengers`), Dynamic squads (`dynamicSquads`), Staged assaults
+(`stagedAssaults`), Spread groups (`spreadGroups`), Vehicle parks at bases
+(`useVehicleParks`), Use supply trucks (`useSupplyTrucks`), Garrisons man static
+weapons (`garrisonManStatics`), Dig in at held places (`fortifyObjectives`),
+Manage cleanup (`manageCleanup`), Use Jev decision model (`jevEnabled`), Jev
+weight (`jevWeight`), Morale (`useMorale`), Reconnaissance (`useRecon`),
+Quick-reaction forces (`useQRF`). The others keep their defaults.
+
+To change one of the others, start the general from script with your settings instead
+of placing his module, or change it once he runs, for example in `initServer.sqf`:
+
+```sqf
+waitUntil { sleep 1; count ([east] call AIC_fnc_getCommander) > 0 };
+(([east] call AIC_fnc_getCommander) get "settings") set ["feints", false];
+```
+
+This is too late for what he does when he starts, such as `readyFromStart`.
 
 ## Large armies: parking, garrisons and transport
 
@@ -882,7 +950,7 @@ aboard at once. A crew at rest can still be asked for a ride or as an escort. Wh
 a repair truck and a damaged vehicle are together, the truck's crew and the vehicle's own
 kneel beside it and work: 20 s for a scratch, two minutes for a wreck that
 just about holds together. Without a player within `garrisonLifeRange` crews
-stay aboard and a repair takes 20 s, as before. (Damaged aircraft that fly home and
+stay aboard and a repair takes 20 s. (Damaged aircraft that fly home and
 vehicles towed to the workshop are repaired without men beside them.)
 
 **Lookouts** (`lookouts`, off for now, see the known limits under "What is new"). A place within 5 km of the enemy (a place he holds, or a
@@ -1043,8 +1111,8 @@ at a time. The vehicles are for this attack first: what is left of beaten squads
 (half their men or fewer) waits for its ride home until the force has left.
 
 Groups you placed more than 1000 m from any base or held town keep that post
-until an attack needs them; mark them with `AIC_hold` (see "Using it in Eden") to
-keep them there. An attack
+until an attack needs them; mark them with `AIC_hold` (see "Using it in Eden
+(modules)") to keep them there. An attack
 that is already being fought keeps its place in the plan and goes on while
 three quarters of what it needs can still be reached (or what an aggressive
 general would start it with, if that is less), however long it has lasted. When an assault starts, the artillery and aircraft take the defenders
@@ -1059,8 +1127,7 @@ the first group comes from. Each group goes to its own lane there, with vehicles
 and transports drop their troops there. The assault starts when 70 % of its
 power has arrived, three minutes after the first group got there, after eight
 minutes in any case, or when a waiting group comes under fire and either at
-least half the force is in place or the fire has lasted three minutes
-(`AIC_ASSAULT_WAIT` = 180 s). When the side has artillery, the guns shell the
+least half the force is in place or the fire has lasted three minutes. When the side has artillery, the guns shell the
 objective with six rounds each once half the force is at the assembly area, and
 the assault waits until the last of them has landed (90 s if no gun gets to fire,
 150 s at most; not when it is under fire or the staff says attack now).
@@ -1106,13 +1173,12 @@ supporting attack waits eight minutes for its own squads on foot, and longer
 only for those who ride. Then all who are ready get their time: the supporting attacks go in 45
 seconds before the main one, and the guns fire just before (the main attack
 comes first, a supporting one gets half of the batteries). A force that is shot
-at in its assembly area goes in as before, and the others with it. Whoever is not
+at in its assembly area goes in at once, and the others with it. Whoever is not
 ready by then starts later on his own.
 
 Squads that go to an assault by helicopter wait aboard at the pickup until the
 hour is set, and all helicopters take off so that the squads are on the ground
-half a minute before it. Before, they were set down first and stood at the
-assembly area by themselves. The helicopters do not wait when an enemy comes
+half a minute before it. The helicopters do not wait when an enemy comes
 near, when other squads need them to come back for them, or for more than 20
 minutes.
 
@@ -1241,12 +1307,11 @@ DEFEND farther than `transportMinDistance` away gets a ride if one is free:
   vehicles stay in the fight. A tank with room for troops carries them only when
   nothing else can come and no vehicle is worth waiting for (`armourPairs`).
 - A helicopter that cannot land at its drop tries up to two other places near by,
-  each away from the ones before. If none works it brings its squads home, and
-  the general plans with them again.
-- A helicopter that cannot land at its drop for 5 minutes lets its squad jump
-  (high enough); troops in an aircraft nobody flies any more (pilot dead,
-  airframe destroyed) bail out by parachute when it is at least 75 m up, and
-  ride it down below that.
+  each away from the ones before. If none works its squads jump by parachute when it
+  is high enough (after 5 minutes); else it brings them home, and the general plans
+  with them again.
+- Troops in an aircraft nobody flies any more (pilot dead, airframe destroyed) bail
+  out by parachute when it is at least 75 m up. Below that they stay aboard.
 - Beyond `heliTransportDistance`, helicopters are preferred (when `useAir` is
   on). Otherwise the closest ground vehicle is used.
 
@@ -1354,12 +1419,6 @@ pick), or fast-rope any units out of a hovering helicopter:
 [_cmd, _heliGroup, _squad, _townPos, "DEFEND", _townPos, "", "ROPE"] call AIC_fnc_orderTransport;
 [units _squad, _heli] call AIC_fnc_fastRope;
 ```
-
-| Key | Default | Meaning |
-|---|---|---|
-| `heliHotLanding` | true | Transport helicopters land fast near the enemy: low, AWARE, no hover, out and gone at once |
-| `useFastRope` | true | Fast-rope squads in where a helicopter cannot land |
-| `fastRopeUseAce` | true | Use ACE3's fast rope when ACE is loaded and supports the helicopter |
 
 ### Close air support
 
@@ -1640,7 +1699,7 @@ couple of groups to attack, refill the town those groups left with a group
 from the base, and fly a squad in by helicopter to reinforce a town under
 attack. The rest of the army stays parked and costs nothing.
 
-### Settings
+### Settings for parking, garrisons and transport
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -1656,7 +1715,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `stagedAssaults` | true | Ground attacks on objectives gather in an assembly area first and come in on a broad front (off: each group attacks as it arrives; `suppressiveFire`, `nightAssaults`, `attackStrengthCheck`, `hHour` and `marchWhileScouting` then do nothing) |
 | `ridesForAttack` | true | While an attack needs the trucks (ten minutes per operation at most) none goes for wounded who can wait, or tows; the squad with the longest way rides first; an empty truck on its way home takes the next squad; free trucks drive to the squads that attack next and pick up those on the march; help for a place of its own under attack comes before all of that; in calm times one truck (two of four or more) stands near the front |
 | `transportWaves` | true | A squad with more than 3 km to its attack waits for a vehicle to come back when that is faster than walking |
-| `orderOfMarch` | false | Leave it off for now: in five test battles the columns of this version lost 22 of their 42 vehicles on the way to an attack, and those drove on alone. A better version is written, but it has not been tried in the game yet (see "Phased assaults"). When it is on, the squads of an attack get on at one loading place and its vehicles go there in a column, armour first, with fixed distances; empty trucks drive home together (off: each vehicle sets out by itself as soon as it is loaded) |
+| `orderOfMarch` | false | Leave it off for now: in five test battles the columns of this version lost 22 of their 42 vehicles on the way to an attack, and those drove on alone. A better version is written, but it has not been tried in the game yet (see "Phased assaults, reserves and quick-reaction forces"). When it is on, the squads of an attack get on at one loading place and its vehicles go there in a column, armour first, with fixed distances; empty trucks drive home together (off: each vehicle sets out by itself as soon as it is loaded) |
 | `safeRoads` | true | Vehicles with a long way to go drive round the places the enemy holds. If no road leads round them, squads get off before the enemy and walk the rest (off: everybody takes the shortest road) |
 | `shutRoads` | true | Needs `safeRoads`. If every road to an attack leads past another place the enemy holds, tanks, APCs and gun cars do not drive past him: they assemble where the road is still safe, or the commander uses them for something else (off: they drive on) |
 | `frontPostures` | true | Each part of the front decides for itself: attack where it is strong although the army as a whole defends, hold where the enemy is stronger, pull back from a place that cannot be held (never from a base) |
@@ -1679,10 +1738,10 @@ attack. The rest of the army stays parked and costs nothing.
 | `heliTransportDistance` | 3000 | Beyond this distance (m), helicopters are preferred (if `useAir`) |
 | `gunshipsKeepAway` | true | Attack helicopters fight from a side away from the enemy's other places and vehicles, fly round them and turn away outwards (off: straight in, at most 40 degrees to one side, only anti-air counts) |
 | `gunshipsWithAssault` | true | Aircraft strike at the place an assault goes in at before all other targets, and helicopters are kept for it at first (off: always at the strongest enemy known, wherever he is) |
-| `heliHotLanding` | true | Fast landings near the enemy (see Helicopter insertions) |
+| `heliHotLanding` | true | Transport helicopters land fast near the enemy: low, no hover, out and gone at once (see "Helicopter insertions: fast landings and fast rope") |
 | `safeFlights` | true | Transport helicopters fly round every place the enemy holds, the town they attack too, and do not pick up a squad with the enemy in sight (off: only places well away from the pickup and the landing zone are flown round, and a squad is picked up unless an enemy is known within 400 m) |
 | `useFastRope` | true | Fast-rope squads in where a helicopter cannot land |
-| `fastRopeUseAce` | true | ACE3's fast rope when ACE is loaded |
+| `fastRopeUseAce` | true | Use ACE3's fast rope when ACE is loaded and supports the helicopter |
 | `transportSearchRadius` | 4000 | Maximum distance (m) between the infantry and a candidate transport |
 | `useParadrop` | true | Transport planes at a held airfield drop squads by parachute on long trips (needs `useAir`) |
 | `paradropDistance` | 3000 | Least trip (m) for a paradrop (at least 1000) |
@@ -1691,10 +1750,6 @@ attack. The rest of the army stays parked and costs nothing.
 | `fortifyServicePoints` | true | ... and a refuel / rearm / repair point at bases and airfields |
 | `fortifyMaxObjects` | 400 | Most objects one commander builds in a mission |
 | `readyFromStart` | true | What the side holds when its commander starts is dug in, mined and watched within two minutes, out of sight of players and only with no enemy within 1 km (what `fortifyObjectives`, `ambushes`, `layMines` and `lookouts` allow). Off: like places taken later |
-
-The commander module has `ManageDynSim`, `ManageGarrisons`, `UseTransport`,
-`UseParadrop`, `FortifyObjectives` and `UseHeadlessClients` checkboxes. The objective module has `Garrison` (power, 0 = automatic) and
-`IsBase`.
 
 ### Performance and cleanup
 
@@ -1733,12 +1788,11 @@ wrecks of the commander's side that have been dead longer than
 | `cleanupPlayerDistance` | 500 | Nothing is deleted while a player is within this many metres |
 | `cleanupMaxPerCycle` | 20 | Maximum bodies and wrecks deleted per commander cycle |
 
-The commander module has a `ManageCleanup` checkbox. To keep a body, wreck or
-group (a set piece, an intel item on a corpse), set `AIC_keep`. For a weapon
-that lies beside a body, set it on the body: a marked body is never deleted, but
-when a body goes, Arma itself deletes the weapon beside it too, even a marked one
-(seen in one test run). That the weapon beside a marked body stays has not been
-tested:
+To keep a body, wreck or group (a set piece, an intel item on a corpse), set
+`AIC_keep`. For a weapon that lies beside a body, set it on the body: a marked
+body is never deleted, but when a body goes, Arma itself deletes the weapon
+beside it too, even a marked one (seen in one test run). That the weapon beside
+a marked body stays has not been tested:
 
 ```sqf
 _wreck setVariable ["AIC_keep", true];
@@ -1752,7 +1806,7 @@ spot, AIC switches his pathfinding off (`disableAI "PATH"`); he still turns,
 aims and shoots. The squad leader keeps his. Everybody gets it back at once
 when the group is engaged (an enemy seen, a hit, fire nearby, a man killed),
 gets any new order, leaves the general's command or is handed to a headless
-client. After AIC_PATH_CALM (120) s of calm the men still at their spots are
+client. After two minutes of calm the men still at their spots are
 held again; a man who moved during the fight goes back to his spot first. Turn it
 off with `garrisonHoldPath` false.
 
@@ -1842,7 +1896,7 @@ arma3server_x64.exe -client -connect=127.0.0.1 -port=2302 -password=<server pass
 A mission whose `CfgRemoteExec` is in whitelist mode must also allow
 `AIC_fnc_execCmd`, `AIC_fnc_groupEvent` and `AIC_fnc_hcReport` (the mod allows
 them itself otherwise). Without headless clients, and in singleplayer,
-everything runs on the server as before.
+everything runs on the server.
 
 ### Morale, rally points and reaction times
 
@@ -1942,7 +1996,7 @@ they held the town they had taken (`briefWhileHolding`). Sent anywhere else they
 need the whole time, like everybody
 who hears of an attack only now. Players hear "Attack
 on X: orders issued" when a delayed attack goes out. `orderDelay` scales all
-of it; 0 gives every order at once, as before.
+of it; 0 gives every order at once.
 
 ### The command post
 
@@ -2024,7 +2078,7 @@ down and wait. A truck of the enemy commander fetches them, and at one of his
 bases they are gone for good. Men of their own side who get within 60 m while no
 captor is near free them. Prisoners no truck has come for after 20 minutes are
 taken off the map when no player is near. A squad with a player in it, or with
-`AIC_hold` (see "Using it in Eden"), never surrenders.
+`AIC_hold` (see "Using it in Eden (modules)"), never surrenders.
 
 ### Reconnaissance, night and weather
 
@@ -2044,13 +2098,13 @@ looked at for 7.5 minutes after each one, so the attack goes ahead unscouted
 (unless the staff holds it for old intel) and a place no scout reaches is
 tried again at most once in that time. Scouts within 2 km are preferred, and a
 scout whose way would pass close by the place makes a detour around it; a
-scout that is shot at (not merely one that spots the enemy) falls back to its
-rally point - the contact is the report. A scout that is shot at or loses men ends its job with a report the next
-cycle, and one wiped out on the job, or driven off before his report is in, counts
-as a look at the place ("scouts lost or driven off"), so no second scout walks into the same fire at once. A recon is sent even to a place the general cannot attack yet, or
-while the staff holds new attacks: scouting is how a wrong guess about its
-defenders is corrected. The attack is planned on
-the next cycle after that (with `marchWhileScouting` the force is on its way by
+scout that is shot at (not merely one that spots the enemy) or loses men falls
+back to its rally point, and the contact is its report in the next cycle. One wiped
+out on the job, or driven off before its report is in, counts as a look at the place
+("scouts lost or driven off"), so no second scout walks into the same fire at once.
+A recon is sent even to a place the general cannot attack yet, or while the staff
+holds new attacks: scouting is how a wrong guess about its defenders is corrected.
+The attack is planned on the next cycle after that (with `marchWhileScouting` the force is on its way by
 then, see "Attacks"). At most two new scouts go out per cycle; with no
 group to spare, the attack goes ahead unscouted.
 
@@ -2201,26 +2255,24 @@ leaves its base when no other squad is there to guard it.
 
 #### Fire support with the assault
 
-**Support by fire that fires** (`suppressiveFire`). The groups on overwatch
-used to sit on their hill with "fire at will" and wait for a defender to show
-himself; against men in houses that meant a silent overwatch. Now, every
-cycle while an assault is in GO, each group on its overwatch spot puts
-suppressive fire on the defenders: the known enemy contacts seen within the
-last 90 s inside the objective (the contact's spot and up to three of its
-men or vehicles, as positions, not as targets handed over), and, while
-nothing has been seen yet in the first 90 s after GO, the edge of the
-objective facing the assault, the buildings there first, so the overwatch
-opens up as the infantry steps off. Every armed vehicle and every man of the
-machine-gun team take a target each in turn and fire a burst every 8 s
-(measured on the dedicated server: a squad of seven fires about 200 rifle
-rounds a minute on the order; a vehicle's gunner takes the order but fires
-nothing for the first minute and a quarter, so the general's watcher aims the
-turret at the point itself and fires short bursts, from the coaxial machine
-gun where the turret has one, until the AI gunner joins in). No fire goes on a point with a friendly man or
-vehicle (players and allies included) within 60 m, or past a friendly
-standing within 25 m of the line of fire. The fire stops within a cycle of
-the assault ending and at once when the group gets a new order (so a
-support-by-fire group sent in does not keep firing while it moves).
+**Support by fire that fires** (`suppressiveFire`). The groups on overwatch do
+not wait until a defender shows himself. Every cycle while an assault goes in,
+each group on its overwatch spot puts suppressive fire on the defenders: the
+known enemy contacts seen within the last 90 s inside the objective (the
+contact's spot and up to three of its men or vehicles, as positions, not as
+targets handed over), and, while nothing has been seen yet in the first 90 s
+after GO, the edge of the objective facing the assault, the buildings there
+first, so the overwatch opens up as the infantry steps off. Every armed vehicle
+and every man of the machine-gun team take a target each in turn and fire a
+burst every 8 s (measured on the dedicated server: a squad of seven fires about
+200 rifle rounds a minute on the order; a vehicle's gunner takes the order but
+fires nothing for the first minute and a quarter, so the general's watcher aims
+the turret at the point itself and fires short bursts, from the coaxial machine
+gun where the turret has one, until the AI gunner joins in). No fire goes on a
+point with a friendly man or vehicle (players and allies included) within 60 m,
+or past a friendly standing within 25 m of the line of fire. The fire stops
+within a cycle of the assault ending and at once when the group gets a new order
+(so a support-by-fire group sent in does not keep firing while it moves).
 
 **Smoke** (`useSmoke`, with `useArtillery`). As an assault with infantry goes
 in (and again when it stalls), the general asks for a smoke screen on the
@@ -2241,7 +2293,7 @@ ours under attack (an enemy seen within the last two minutes) whose infantry
 garrison is. One round every 75 s per place, one place per cycle, the
 assault first. Troops with night vision get no light (it would help the
 enemy as much). Illumination is never refused as danger close; smoke is
-refused within 60 m of a friendly, HE within 150 m as before.
+refused within 60 m of a friendly, HE within 150 m.
 
 #### The fire plan
 
@@ -2370,18 +2422,6 @@ stronger enemy is within 2.5 km but not there yet, and there is a place behind
 it to go to. With two or more infantry squads there, the strongest one stays
 three minutes as a rear guard and then follows.
 
-### Mission-maker tip
-
-Place your big armies at bases, not spread across the map. Put an
-`aic_base_<side>` marker, or an objective module with `IsBase` ticked, where
-you put a large stock of infantry and vehicles. Give your towns sensible
-`Priority` or `Garrison` values. At mission start the general parks the base,
-so it costs almost nothing. It then draws on the base: it refills towns,
-sends attack groups, and uses the base's trucks and helicopters to move
-infantry around. You can put several bases near the front lines to shorten
-the trips. Keep player-led groups and scripted set pieces out with
-`AIC_exclude` or `AIC_noDynSim`.
-
 ## Jev: a decision model as the general's staff officer
 
 [Jev](https://docs.typesafe.ai) (TypeSafe AI) is a *System One* decision
@@ -2391,7 +2431,7 @@ staff officer. Every cycle it hands Jev a short summary of the battle and asks
 for judgment calls; the answers arrive asynchronously and shape the next
 cycle's decisions. The scripted heuristics stay in charge: the advice is
 blended in with a weight, and without the extension, a key or a network the
-general simply plays as before.
+general simply decides by his own rules.
 
 **In two minutes:**
 
@@ -2537,7 +2577,7 @@ way. A blocked extension should do no harm: the RPT says `Jev unavailable:
 extension not loaded` and the general runs without advice. On a dedicated Windows
 server that did not have BattlEye turned off, the extension loads.
 
-### Settings
+### Settings for Jev
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -2611,6 +2651,17 @@ on the internet TypeSafe sees the server's address, and the key tells whose acco
 it is. So put nothing private into the name of an objective.
 Set `jevEnabled` to false (or leave the extension out) if that is not
 acceptable for your server.
+
+## Working on the mod
+
+The [live review tracker](docs/REVIEW_TRACKER.md) records dated bugs, improvement
+work, owners, fix commits, verification results, and history. Contributors and AI
+models should start with [AGENTS.md](AGENTS.md) and the
+[coordination and handoff guide](docs/MODEL_HANDOFF.md) before claiming work.
+The [2026-11-03 review](docs/reviews/2026-11-03-initial-review.md) preserves the
+original evidence; current status lives in the tracker.
+[How the AI of Arma 3 moves and fights](docs/ARMA_AI_NOTES.md) says what the
+game's own AI does, how we measured it, and what this mod does about it.
 
 ## Building the PBO
 
