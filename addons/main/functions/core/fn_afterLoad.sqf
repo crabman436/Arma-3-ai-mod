@@ -14,7 +14,10 @@
              (AIC_fnc_registerGroups). A cycle that was saved half way would
              otherwise sweep the records, and with them the men stored in them
              (AIC_fnc_cacheGroup). What was found is kept in AIC_ns
-             "loadedLost".
+             "loadedLost". The stacks of the stores (AIC_fnc_depotCycle) are
+             looked for at their places, whether squads are lost or not: a
+             stack that is null counts as blown up, and what was in store
+             would be written off.
           2. A second later: the commander is removed and made again with the
              same settings, at the same main base. The stored men come back.
              Places keep their owner, what is known of them, the stock of a
@@ -42,6 +45,25 @@ private _commanders = AIC_ns getOrDefault ["commanders", createHashMap];
 
 // --- 1. which squads have lost their record?
 if (!_start) exitWith {
+    // the stacks first (a base and AIC_ns may each have a record of the same store now)
+    private _classes = createHashMapFromArray [["ammo", AIC_DEPOT_AMMO], ["fuel", AIC_DEPOT_FUEL], ["repair", AIC_DEPOT_REPAIR]];
+    private _depots = [] + (AIC_ns getOrDefault ["depots", []]);
+    { { if ("depot" in _x) then { _depots pushBack (_x get "depot"); }; } forEach (_y getOrDefault ["objectives", []]); } forEach _commanders;
+    private _again = 0;
+    {
+        private _spots = _x getOrDefault ["spots", createHashMap];
+        {
+            private _what = _x;
+            private _stacks = _y;
+            {
+                if (!isNull (_stacks param [_forEachIndex, objNull])) then { continue };
+                private _found = (nearestObjects [_x select 0, _classes getOrDefault [_what, []], 2, true]) select { alive _x };
+                if (_found isNotEqualTo []) then { _stacks set [_forEachIndex, _found select 0]; _again = _again + 1; };
+            } forEach (_spots getOrDefault [_what, []]);
+        } forEach (_x getOrDefault ["stacks", createHashMap]);
+    } forEach _depots;
+    if (_again > 0) then { ["game loaded, %1 stacks of the stores found again", [_again]] call AIC_fnc_log; };
+
     private _found = createHashMap;
     {
         private _side = _x;
@@ -96,7 +118,11 @@ private _again = [];
     _cmd set ["wounded", []];
     _cmd set ["groupData", _data];
     _cmd set ["groups", ((values _data) apply { _x getOrDefault ["group", grpNull] }) select { !isNull _x }];
+    // (the last commander takes the stacks of the stores with him: they stay where they are)
+    private _depots = AIC_ns getOrDefault ["depots", []];
+    AIC_ns deleteAt "depots";
     [_side] call AIC_fnc_removeCommander;
+    if (_depots isNotEqualTo []) then { AIC_ns set ["depots", _depots]; };
     AIC_ns deleteAt "thinking";
 
     private _new = [_side, _settings, _main] call AIC_fnc_createCommander;
