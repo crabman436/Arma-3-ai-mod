@@ -40,6 +40,23 @@ private _statics = _items select { (_x select 0) == "STATIC" };
 private _bad = _items select { private _p = _x select 2; _p isEqualType [] && { surfaceIsWater _p || { [_p, 40] call AIC_fnc_onRunway } } };
 [_id, _bad isEqualTo [], format ["nothing planned in water or on the runway (%1 bad)", count _bad]] call AIC_T_check;
 [_id, (_plan get "service") isNotEqualTo [], "service point planned"] call AIC_T_check;
+// (each of the two settings takes away its own part and nothing else)
+private _fnc_parts = {
+    params ["_p"];
+    private _i = _p get "items";
+    [{ (_x select 1) == "RoadCone_L_F" } count _i, { (_x select 0) == "SERVICE" } count _i, { (_x select 4) == "AA" } count _i]
+};
+private _with = [_plan] call _fnc_parts;
+(_c get "settings") set ["fortifyRoadblocks", false];
+private _noRoad = [[_c, _base] call AIC_fnc_fortifyPlan] call _fnc_parts;
+(_c get "settings") set ["fortifyRoadblocks", true];
+(_c get "settings") set ["fortifyServicePoints", false];
+private _noService = [_c, _base] call AIC_fnc_fortifyPlan;
+private _isOff = (_noService get "service") isEqualTo [];
+_noService = [_noService] call _fnc_parts;
+(_c get "settings") set ["fortifyServicePoints", true];
+[_id, (_with select 0) > 0 && { (_noRoad select 0) == 0 } && { (_noRoad select 1) > 0 } && { (_noRoad select 2) > 0 }, format ["without roadblocks no cones on the roads (cones, service, AA: %1, with them %2)", _noRoad, _with]] call AIC_T_check;
+[_id, _isOff && { (_with select 1) > 0 } && { (_noService select 1) == 0 } && { (_noService select 0) > 0 } && { (_noService select 2) > 0 }, format ["without a service point the rest stays (%1)", _noService]] call AIC_T_check;
 
 // build it: held long enough, the throttle reset between passes
 { _x set ["fortHeldSince", time - 1000]; } forEach ((_c get "objectives") select { (_x getOrDefault ["owner", sideUnknown]) == west });
