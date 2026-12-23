@@ -148,6 +148,8 @@ private _answers = createHashMap;
         };
         if (!_fits) then { continue };
     };
+    // (more than certain would pass every "jevMinConfidence")
+    _confidence = [0, (_confidence max 0) min 1] select (finite _confidence);
     private _probMap = createHashMap;
     {
         if (_x isEqualType [] && { count _x >= 2 }) then {

@@ -126,13 +126,15 @@ _pending set [9005, createHashMapFromArray [
 ]];
 ["aic_jev", "answer", str ["9005", true, [
     ["posture", "choice", "surrender", 0.9, []],
-    ["main_effort", "choice", "OBJ_2", 0.9, []],
+    ["main_effort", "choice", "OBJ_2", 7, []],
     ["risk", "score", 40, 0.9, []],
     ["attack_now", "choice", "yes", 0.9, []],
     ["break_off", "noul", 0.9, 0.8, []],
     ["hold_target", "choice", "OBJ_1", 1, []],
     ["commit", "noul", 1, 1, []]
 ]]] call AIC_fnc_jevCallback;
+private _sure = ((["test_jev_untrusted", 60] call AIC_fnc_jevAnswers) getOrDefault ["main_effort", createHashMap]) getOrDefault ["confidence", -1];
+[_id, _sure == 1, format ["a confidence of 7 counts as 1 (%1)", _sure]] call AIC_T_check;
 private _kept = (keys (["test_jev_untrusted", 60] call AIC_fnc_jevAnswers)) select { (_x select [0, 1]) isNotEqualTo "_" };
 _kept sort true;
 [_id, _kept isEqualTo ["break_off", "main_effort"],
