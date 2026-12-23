@@ -260,6 +260,15 @@ private _fnc_guards = { { { _x setPosATL (_this vectorAdd [random 20, random 20,
 ((_main get "pos") vectorAdd [(_main get "radius") + 300, 0, 0]) call _fnc_guards;
 private _away = call _fnc_free;
 (_main get "pos") call _fnc_guards;
+// (the other one on its way in is the other half of its squad: they become one first, setting "wholeSquads")
+_set set ["wholeSquads", true];
+{ (_x call _fnc_rec) set ["teamId", 902] } forEach _walkers;
+private _halves = [call _fnc_free];
+((_walkers select 1) call _fnc_rec) set ["teamId", 0];
+_halves pushBack (call _fnc_free);
+_pr set ["teamId", 0];
+_set set ["wholeSquads", false];
+[_id, _halves isEqualTo [[false, false], [true, false]], format ["half of a squad whose other half walks in too waits for it, one that is alone goes on (%1)", _halves]] call AIC_T_check;
 [_id, _free5 isEqualTo [[true, false], [false, false], [false, false], [false, false], [true, false]] && { _away isEqualTo [false, false] },
     format ["the town has its garrison: who is still outside is free at once, who is in it is not; nobody when it wants more, when he is worn, with the setting off (%1), or when its garrison is outside too (%2)", _free5, _away]] call AIC_T_check;
 { _x setPosATL ((_main get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _passer);

@@ -794,6 +794,13 @@
 #define AIC_ATTACK_SPLIT_COOLDOWN 900
 // s teams stay apart before they may merge, so a flank can develop
 #define AIC_TEAM_MIN_APART 240
+// setting "wholeSquads": s after the capture of a place until the teams in it may merge; a squad
+// of this many men or fewer is a weak one for a new attack and costs this much more; m between
+// teams that count as one squad
+#define AIC_TEAM_TAKEN_APART 30
+#define AIC_HALF_SQUAD 5
+#define AIC_HALF_SQUAD_COST 2
+#define AIC_TEAM_TOGETHER 500
 // s a team waits at the drop for the teams still riding
 #define AIC_TEAM_RALLY_WAIT 120
 // teams merge when their leaders are this close; after this many seconds

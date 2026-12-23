@@ -8,7 +8,14 @@
  *   within AIC_TEAM_MERGE_RADIUS (men who were sent out, as lookouts or to an
  *   ambush, or left behind by a ride, record "rejoin": anywhere in the same
  *   place), and they have been apart for at least
- *   AIC_TEAM_MIN_APART seconds, so a flank can develop. Teams that never meet
+ *   AIC_TEAM_MIN_APART seconds, so a flank can develop. Setting "wholeSquads":
+ *   teams in a place of ours that was taken more than AIC_TEAM_TAKEN_APART s
+ *   ago need no flank any more. They merge from anywhere in it (2 x its
+ *   radius), also when one of them still walks in (ATTACK) and the other
+ *   holds it already (DEFEND), so that the next attack finds whole squads. The
+ *   one with an order that waits in the queue takes the others in, else one that
+ *   holds the place; not two with different orders, nor one of the operation's
+ *   reserve with one that is not. Teams that never meet
  *   stop being teams AIC_TEAM_LIFETIME seconds after their last ride, and go
  *   on as ordinary groups (with "rejoin" not before they have arrived). Teams
  *   that are parked or stored (AIC_fnc_cacheGroup) are woken for it. A group
@@ -44,6 +51,20 @@ if !(([_cmd, "dynamicSquads"] call AIC_fnc_getSetting) isEqualTo true) exitWith 
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 if !(_groupData isEqualType createHashMap) exitWith {0};
 private _side = _cmd getOrDefault ["side", sideUnknown];
+private _whole = ([_cmd, "wholeSquads"] call AIC_fnc_getSetting) isEqualTo true;
+private _queued = if (_whole) then {[_cmd] call AIC_fnc_queuedGroups} else {createHashMap};
+// the order that waits for a team: [task, objective], [] without one
+private _fnc_waits = {
+    private _q = _queued getOrDefault [hashValue (_this get "group"), []];
+    if (count _q >= 5) then {[_q select 2, _q select 4]} else {[]}
+};
+// the place just taken that a team is in or walks into (setting "wholeSquads"), "" if none
+private _fnc_tookPlace = {
+    if (!_whole || {!((_this getOrDefault ["task", ""]) in ["ATTACK", "DEFEND", "PATROL", "IDLE"])}) exitWith {""};
+    private _o = [_cmd, _this getOrDefault ["objective", ""]] call AIC_fnc_getObjective;
+    private _since = time - (_o getOrDefault ["takenTime", -1e6]);
+    if ((_o getOrDefault ["owner", sideUnknown]) isEqualTo _side && {_since > AIC_TEAM_TAKEN_APART} && {_since < AIC_TEAM_LIFETIME}) then {_o get "id"} else {""}
+};
 
 private _sizes = createHashMap;
 private _freeMap = createHashMap;
@@ -180,6 +201,24 @@ private _teams = createHashMap;
         private _sz = _sizes get (hashValue (_x get "group"));
         if (_sz > _leadSize) then { _lead = _x; _leadSize = _sz; };
     } forEach _list;
+    // (in a place just taken: one whose next order waits, the order would be lost with its
+    // group; else one that holds the place, not one that still walks in)
+    private _took = "";
+    if (_whole) then {
+        private _in = _list apply {_x call _fnc_tookPlace};
+        private _i = _in findIf {private _p = _x; _p isNotEqualTo "" && {({_x isEqualTo _p} count _in) > 1}};
+        if (_i < 0) exitWith {};
+        _took = _in select _i;
+        private _rank = [];
+        {
+            if ((_in select _forEachIndex) isEqualTo _took && {[_x] call _fnc_free}) then {
+                _rank pushBack [parseNumber ((_x call _fnc_waits) isNotEqualTo []), parseNumber ((_x get "task") isNotEqualTo "ATTACK"), _sizes get (hashValue (_x get "group")), _forEachIndex];
+            };
+        } forEach _list;
+        if (_rank isEqualTo []) exitWith {_took = ""};
+        _rank sort false;
+        _lead = _list select ((_rank select 0) select 3);
+    };
 
     // a pincer keeps its arms until the place is taken: teams attacking an
     // objective that is not ours yet are not folded back into one body
@@ -207,6 +246,7 @@ private _teams = createHashMap;
         if (_rejoin && {_leadObj isNotEqualTo ""}) then {
             _reach = _reach max (2 * (([_cmd, _leadObj] call AIC_fnc_getObjective) getOrDefault ["radius", 0]));
         };
+        private _tookReach = if (_took isNotEqualTo "") then {_reach max (2 * (([_cmd, _took] call AIC_fnc_getObjective) getOrDefault ["radius", 0]))} else {0};
         {
             private _rec = _x;
             private _rGrp = _rec get "group";
@@ -214,11 +254,17 @@ private _teams = createHashMap;
             if (
                 _rGrp isNotEqualTo _leadGrp
                 && {!isNull _rLdr}
-                && {(time - (_rec getOrDefault ["teamTime", time])) > AIC_TEAM_MIN_APART}
                 && {[_rec] call _fnc_free}
-                && {(_rec getOrDefault ["task", ""]) isEqualTo _leadTask}
                 && {(_rec getOrDefault ["objective", ""]) isEqualTo _leadObj}
-                && {(_rLdr distance2D _leadPos) < _reach}
+                && {
+                    ((time - (_rec getOrDefault ["teamTime", time])) > AIC_TEAM_MIN_APART
+                        && {(_rec getOrDefault ["task", ""]) isEqualTo _leadTask}
+                        && {(_rLdr distance2D _leadPos) < _reach})
+                    || {_took isNotEqualTo "" && {(_rec call _fnc_tookPlace) isEqualTo _took}
+                        && {(_rLdr distance2D _leadPos) < _tookReach}
+                        && {(_rec call _fnc_waits) in [[], _lead call _fnc_waits]}
+                        && {((_rec getOrDefault ["opReserve", false]) isEqualTo true) isEqualTo ((_lead getOrDefault ["opReserve", false]) isEqualTo true)}}
+                }
             ) then {
                 // both on the same machine (server or one headless client); a stored squad
                 // stays on the server, so its men are called there (AIC_fnc_callHome)
@@ -228,6 +274,15 @@ private _teams = createHashMap;
                 // (parked or stored, AIC_fnc_cacheGroup: awake, with all their men)
                 {[_cmd, _x, false] call AIC_fnc_setGroupSim} forEach [_leadGrp, _rGrp];
                 if ([_rec, _lead, true] call _fnc_merge) then {
+                    // (what one of them was told, and the time it holds the place, is the squad's now: the earlier one)
+                    if (_took isNotEqualTo "") then {
+                        private _told = _rec getOrDefault ["briefed", []];
+                        private _own = _lead getOrDefault ["briefed", []];
+                        if (_told isNotEqualTo [] && {_own isEqualTo [] || {(_told select 1) < (_own select 1)}}) then {_lead set ["briefed", _told]};
+                        private _until = _rec getOrDefault ["consolidateUntil", -1];
+                        private _holds = _lead getOrDefault ["consolidateUntil", -1];
+                        if (_until > 0 && {_holds < 0 || {_until < _holds}}) then {_lead set ["consolidateUntil", _until]};
+                    };
                     _used set [hashValue _rGrp, true];
                     _used set [_leadKey, true];
                     _joined = _joined + 1;

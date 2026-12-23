@@ -90,6 +90,12 @@
  *      order again, which keeps its due time). Groups already on a target
  *      (or ordered there) are also strongly preferred when re-staffing it,
  *      so orders do not thrash.
+ *      Setting "wholeSquads": for an attack a squad on foot of AIC_HALF_SQUAD men
+ *      or fewer that is not on it yet costs AIC_HALF_SQUAD_COST times as much, so
+ *      full squads go and weak ones stay. Teams of one squad ("teamId",
+ *      AIC_fnc_splitGroup) that are both free and within AIC_TEAM_TOGETHER m
+ *      count as the squad they are, and when one is taken the other goes too.
+ *      A team whose other half is dead, away or busy is never kept waiting.
  *   5. Reserve: reserveRatio of pool power (x0.75 OFFENSIVE, x1.5 DEFENSIVE,
  *      max 0.6) DEFENDs HQ or the most threatened own objective. Formed when
  *      the pool has >= 3 groups (>= 1 in DEFENSIVE). Infantry/motorised and
@@ -562,6 +568,9 @@ private _fnc_cost = {
     private _cost = (_effDist * (_travelMult getOrDefault [_type, 1])) / ((_suit * _suit) max 0.1);
     // continuity bonus: already working on this target, or ordered there
     if ([_info, _target] call _fnc_onTarget || {[_info, _target] call _fnc_onTargetQ}) then {_cost = _cost * 0.5};
+    // (what is left of a squad, or half of one, holds a place while whole squads attack)
+    if (_whole && {(_target get "task") == "ATTACK"} && {_info getOrDefault ["half", false]}
+        && {!([_info, _target] call _fnc_onTarget)} && {!([_info, _target] call _fnc_onTargetQ)}) then {_cost = _cost * AIC_HALF_SQUAD_COST};
     // a base's quick-reaction force answers first (only DEFEND targets reach here)
     if ((_info get "qrfBase") != "") then {_cost = _cost * 0.2};
     // a town is taken by infantry: vehicles wait until infantry joins and stay secondary
@@ -578,6 +587,31 @@ private _fnc_cost = {
         };
     };
     _cost
+};
+
+// two teams of one squad, near each other (setting "wholeSquads")
+private _fnc_together = {
+    params ["_a", "_b"];
+    (_a get "team") > 0 && {(_a get "team") == (_b get "team")} && {((_a get "pos") distance2D (_b get "pos")) < AIC_TEAM_TOGETHER}
+};
+
+// what these groups cost for the target; teams that stand together cost the same for an
+// attack, what the cheaper one does, so that they come one after the other
+private _fnc_costs = {
+    params ["_infos", "_target", ["_urbanWait", false, [false]]];
+    private _costs = _infos apply {[_x, _target, _urbanWait] call _fnc_cost};
+    if (!_whole || {(_target get "task") != "ATTACK"}) exitWith {_costs};
+    private _own = +_costs;
+    {
+        private _info = _x;
+        if ((_info get "team") > 0) then {
+            private _i = _forEachIndex;
+            {
+                if (_forEachIndex != _i && {[_info, _x] call _fnc_together}) then {_costs set [_i, (_costs select _i) min (_own select _forEachIndex)]};
+            } forEach _infos;
+        };
+    } forEach _infos;
+    _costs
 };
 
 // does the group's current record point at this target?
@@ -795,6 +829,7 @@ private _fnc_waveWaits = {
 private _available = [_cmd, [], true] call AIC_fnc_availableGroups;
 if (isNil "_available" || {!(_available isEqualType [])}) then {_available = []};
 
+private _whole = ([_cmd, "wholeSquads"] call AIC_fnc_getSetting) isEqualTo true;
 private _pool = []; // array of info hashmaps
 private _poolByObj = createHashMap; // objective id -> array of info hashmaps
 private _hasReconPool = false;
@@ -885,6 +920,8 @@ private _hasReconPool = false;
         ["hold", (_grp getVariable ["AIC_hold", false]) isEqualTo true],
         ["shaky", _shaky],
         ["shut", _shut],
+        ["team", if (_whole && {_type isEqualTo "INF"}) then {_rec getOrDefault ["teamId", 0]} else {0}],
+        ["men", if (_whole && {_type isEqualTo "INF"}) then {[_rec] call AIC_fnc_squadSize} else {0}],
         ["opReserve", (_rec getOrDefault ["opReserve", false]) isEqualTo true],
         ["qrfBase", _qrfBase],
         ["qrfPos", _qrfPos],
@@ -903,6 +940,20 @@ private _hasReconPool = false;
 
 private _poolPower = 0;
 {_poolPower = _poolPower + (_x get "power")} forEach _pool;
+
+// a weak squad ("half", setting "wholeSquads"): few men on foot, those of its other teams near by counted
+if (_whole) then {
+    {
+        private _info = _x;
+        private _men = _info get "men";
+        if (_men > 0 && {(_info get "team") > 0}) then {
+            {
+                if (_x isNotEqualTo _info && {[_info, _x] call _fnc_together}) then {_men = _men + (_x get "men")};
+            } forEach _pool;
+        };
+        _info set ["half", (_info get "men") > 0 && {_men <= AIC_HALF_SQUAD}];
+    } forEach _pool;
+};
 
 private _fnc_remaining = {
     _pool select {!((_x get "hv") in _handled)}
@@ -1576,13 +1627,18 @@ private _fnc_release = {
         private _fnc_sortCands = {
             _list = _cands select {!((_x get "hv") in _handled) && {!((_x get "hv") in _blocked)}};
             _order = [];
-            {_order pushBack [[_x, _target, _urbanWait] call _fnc_cost, _forEachIndex]} forEach _list;
+            private _costs = [_list, _target, _urbanWait] call _fnc_costs;
+            // (the other half of the squad taken last comes next)
+            {_order pushBack [[_costs select _forEachIndex, -1] select (_x call _fnc_mate), _x get "team", _forEachIndex]} forEach _list;
             _order sort true;
         };
+        // (the squad taken last for an attack; is this the other half of it?)
+        private _last = createHashMap;
+        private _fnc_mate = {count _last > 0 && {[_last, _this] call _fnc_together}};
         call _fnc_sortCands;
         private _i = 0;
-        while {(_target get "committed") < _required && {_i < count _order}} do {
-            private _best = _list select ((_order select _i) select 1);
+        while {_i < count _order && {(_target get "committed") < _required || {(_list select ((_order select _i) select 2)) call _fnc_mate}}} do {
+            private _best = _list select ((_order select _i) select 2);
             _i = _i + 1;
             if ((_best get "hv") in _handled) then {continue};
             if !([_best, _target] call _fnc_mayLeave) then {continue};
@@ -1607,6 +1663,7 @@ private _fnc_release = {
             _target set ["antiArmor", _newAa];
             (_target get "members") pushBack [_best, _gTask, false, _eff];
             _handled set [_best get "hv", true];
+            if (_task == "ATTACK") then {_last = _best};
             private _resort = false;
             if (_urbanWait && {(_best get "type") == "INF"}) then {
                 _urbanWait = false;
@@ -1712,12 +1769,15 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
         private _cands = (call _fnc_remaining) select {!(_x get "shaky") && {[_x, _target] call _fnc_mayLeave}};
         // (those already on it first: they are not swapped for others)
         // (the reserve goes in all at once, before the others)
-        {_order pushBack [parseNumber !([_x, _target] call _fnc_onTarget), ([_x, _target] call _fnc_cost) - ([0, 1e9] select (_x get "opReserve")), _forEachIndex]} forEach _cands;
+        private _costs = [_cands, _target] call _fnc_costs;
+        {_order pushBack [parseNumber !([_x, _target] call _fnc_onTarget), (_costs select _forEachIndex) - ([0, 1e9] select (_x get "opReserve")), _forEachIndex]} forEach _cands;
         if ([_target, _cands] call _fnc_waveWaits) then {_order = _order select {(_x select 0) == 0 || {(_cands select (_x select 2)) get "opReserve"}}};
         _order sort true;
+        private _last = createHashMap;
         {
             private _info = _cands select (_x select 2);
-            private _res = _info get "opReserve";
+            // (the other half of the squad that has just joined goes with it, like the reserve)
+            private _res = (_info get "opReserve") || {_stance == "OFFENSIVE" && {count _last > 0} && {[_last, _info] call _fnc_together}};
             // (the reserve comes after those already on it: go on until it had its turn)
             if (!_res && {_stance != "OFFENSIVE" || {_out >= _force} || {_new >= _perCycle} || {(_target get "committed") >= _limit}}) then {continue};
             private _raw = _info get "rawPower";
@@ -1731,6 +1791,7 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
             _handled set [_info get "hv", true];
             _out = _out + _raw;
             _new = _new + (_x select 0);
+            _last = _info;
             if (_res) then {
                 private _rec = _groupData get (_info get "hv");
                 _rec deleteAt "opReserve";
