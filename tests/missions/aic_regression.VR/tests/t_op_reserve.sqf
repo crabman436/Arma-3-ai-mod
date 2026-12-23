@@ -1,6 +1,6 @@
 // the operation's reserve when things do not go to plan (AIC_fnc_operationCycle,
 // AIC_fnc_allocateForces): sent in while the stance is BALANCED, needed at home while it is
-// DEFENSIVE, its waiting place attacked or lost; and men of the operation are never stored as data
+// DEFENSIVE, its waiting place attacked, lost or given up; and men of the operation are never stored as data
 private _id = "OPRESERVE";
 private _basePos = [-2500, 0] call AIC_T_at;
 private _c = [west, [
@@ -152,6 +152,31 @@ _village set ["owner", east];
 private _new = (_c get "operation") getOrDefault ["place", ""];
 [_id, _new == (_mill get "id"), format ["its place is lost: it waits at the next one (%1)", _new]] call AIC_T_check;
 _village set ["owner", west];
+
+// --- the place where it waits is given up as hopeless (AIC_fnc_frontPostures): it leaves with the others
+// and does not go back alone, whether the enemy is in there already or not -------------------------------
+{
+    _x params ["_holder", "_what"];
+    [""] call _fnc_state;
+    _c set ["stance", "OFFENSIVE"];
+    { _village set _x } forEach [["owner", _holder], ["prevOwner", west], ["estPower", 10], ["giveSince", time - 200]];
+    _village deleteAt "givenUntil";
+    _c set ["knownEnemies", [createHashMapFromArray [["pos", [1000, 0] call AIC_T_at], ["power", 400], ["lastSeen", time], ["type", "INF"]]]];
+    { (_x call _fnc_rec) set ["lastHit", time] } forEach _reserve;
+    [_c] call AIC_fnc_scoreObjectives;
+    [_c] call AIC_fnc_frontPostures;
+    private _out = { ((_x call _fnc_rec) getOrDefault ["objective", ""]) != _vid } count _reserve;
+    [_c] call AIC_fnc_operationCycle;
+    private _waits = (_c get "operation") getOrDefault ["place", ""];
+    private _orders = [_c] call AIC_fnc_allocateForces;
+    private _back = [_orders, ["DEFEND", "REINFORCE", "ATTACK"], _village] call _fnc_sent;
+    _n = [_orders, ["DEFEND"], _mill] call _fnc_sent;
+    [_id, (_village getOrDefault ["givenUntil", -1]) > time && { _out == 3 } && { _waits == _millId } && { _back == 0 } && { _n == 3 },
+        format ["its place is given up (%1): %2 of 3 squads leave, %3 are sent back, %4 wait at the next one ('%5')", _what, _out, _back, _n, _waits]] call AIC_T_check;
+} forEach [[sideUnknown, "the enemy is in it"], [west, "he is not in it yet"]];
+{ _village deleteAt _x } forEach ["givenUntil", "giveSince", "posture"];
+_village set ["owner", west];
+_c set ["knownEnemies", []];
 
 // --- men of the running operation are not stored as data (their objects are counted) ---------
 [""] call _fnc_state;

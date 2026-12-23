@@ -12,7 +12,8 @@
  *                   staffed as the planner has attacks to give)
  *     "place"     - held objective nearest to the main attack ("" = none):
  *                   the reserve waits there. While that place is fought over
- *                   it stays and is not sent in; lost: the next one
+ *                   it stays and is not sent in; lost, or given up
+ *                   (AIC_fnc_frontPostures, "givenUntil"): the next one
  *     "start"     - time it was planned
  *     "men"       - objective id -> men sent into that attack so far
  *     "reserveTo" - attack the reserve goes to ("" = still held back)
@@ -147,11 +148,17 @@ private _fnc_open = {
     (_side getFriend _owner) < AIC_HOSTILE_FRIEND
 };
 
-// a place of ours the enemy fights us for (nobody's now, ours before)
+// given up as hopeless (AIC_fnc_frontPostures): everybody was called out of it
+private _fnc_given = {
+    params ["_id"];
+    ((_byId getOrDefault [_id, createHashMap]) getOrDefault ["givenUntil", -1]) > time
+};
+// a place of ours the enemy fights us for (nobody's now, ours before), and we for it
 private _fnc_fought = {
     params ["_id"];
     private _obj = _byId getOrDefault [_id, createHashMap];
     count _obj > 0 && {(_obj getOrDefault ["owner", sideUnknown]) isEqualTo sideUnknown} && {(_obj getOrDefault ["prevOwner", sideUnknown]) isEqualTo _side}
+    && {!([_id] call _fnc_given)}
 };
 // a base of ours that was lost and can be attacked: that comes first
 private _fnc_baseLost = {
@@ -278,7 +285,7 @@ private _fnc_waitAt = {
     private _bestD = 1e12;
     {
         private _d = (_x get "pos") distance2D _mainPos;
-        if ((_x getOrDefault ["owner", sideUnknown]) isEqualTo _side && {_d < _bestD}) then {_bestD = _d; _place = _x get "id"};
+        if ((_x getOrDefault ["owner", sideUnknown]) isEqualTo _side && {_d < _bestD} && {!([_x get "id"] call _fnc_given)}) then {_bestD = _d; _place = _x get "id"};
     } forEach _objectives;
     _place
 };
@@ -425,9 +432,10 @@ if (count _op > 0) then {
     };
 
     // the place where the reserve waits was lost (not while it is fought over:
-    // the reserve does not walk out of a town the enemy attacks)
+    // the reserve does not walk out of a town the enemy attacks), or given up: it was
+    // called out of there with the garrison and does not go back alone
     private _fought = !_done && {[_op get "place"] call _fnc_fought};
-    if (!_done && {!_fought} && {(_op get "reserveTo") isEqualTo ""} && {!([_op get "place"] call _fnc_ours)}) then {
+    if (!_done && {!_fought} && {(_op get "reserveTo") isEqualTo ""} && {!([_op get "place"] call _fnc_ours) || {[_op get "place"] call _fnc_given}}) then {
         _op set ["place", [(_byId get (_op get "main")) get "pos"] call _fnc_waitAt];
     };
 
