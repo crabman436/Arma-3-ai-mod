@@ -9,7 +9,7 @@
  *   rifle. The real seats for passengers say "dontCreateAI" in the config.
  *   Kept per vehicle class (AIC_ns "crewTurretClasses"); the lists of
  *   older versions, "turretPathsClasses", come along with a saved game and lack
- *   the gun of the BTR-K).
+ *   the gun of the BTR-K.
  *
  * Parameters:
  *   0: OBJECT - vehicle
