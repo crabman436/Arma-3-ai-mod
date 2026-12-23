@@ -21,6 +21,7 @@ private _guns = [60, 200] apply {
     private _p = [_c getPos [40, _x], 0, 30, 4, 0, 0.5, 0, [], [_c, _c]] call BIS_fnc_findSafePos;
     createVehicle ["B_HMG_01_high_F", [_p select 0, _p select 1, 0], [], 0, "NONE"]
 };
+[_id, (_guns findIf { !alive _x || { !isNull gunner _x } || { (_x distance2D _c) > 140 } }) < 0, format ["setup: two empty guns %1 m from the centre", _guns apply { round (_x distance2D _c) }]] call AIC_T_check;
 private _threat = _c getPos [700, 90];
 [_g, _c, 150, _threat, true, 90] call AIC_fnc_garrisonBuildings;
 private _fnc_who = {
@@ -83,11 +84,25 @@ private _rec = (_on get "groupData") get (hashValue _g);
 { _rec set _x } forEach [["task", "DEFEND"], ["objective", _obj get "id"], ["taskPos", _c], ["home", _obj get "id"]];
 private _gun = createVehicle ["B_HMG_01_high_F", _c getPos [30, 0], [], 0, "NONE"];
 private _at = getPosATL _gun;
-{ _x disableAI "MOVE"; _x setPosATL (_at getPos [90, 45 * _forEachIndex]) } forEach (units _g);
-(["MG"] call _fnc_who) setPosATL (_at getPos [10, 0]);
+// (on free ground, not into a house: the first bearing with a place there)
+private _fnc_spot = {
+    params ["_far", "_dir"];
+    private _p = _at getPos [_far, _dir];
+    for "_i" from 0 to 35 do {
+        private _free = (_at getPos [_far, _dir + 10 * _i]) findEmptyPosition [0, 4, "B_Soldier_F"];
+        if (_free isNotEqualTo []) exitWith { _p = _free };
+    };
+    [_p select 0, _p select 1, 0]
+};
+{ _x disableAI "MOVE"; _x setPosATL ([90, 45 * _forEachIndex] call _fnc_spot) } forEach (units _g);
+private _mg = ["MG"] call _fnc_who;
+_mg setPosATL ([10, 0] call _fnc_spot);
 private _rifle = (units _g) select 1;
-_rifle setPosATL (_at getPos [35, 180]);
+_rifle setPosATL ([35, 180] call _fnc_spot);
 sleep 1;
+private _near = (units _g) select { alive _x && { (_x distance _gun) < 60 } };
+[_id, alive _gun && { alive leader _g } && { (leader _g) isNotEqualTo _rifle } && { count _near == 2 } && { _mg in _near } && { _rifle in _near } && { (_mg distance _gun) < 20 } && { (_rifle distance _gun) < 45 },
+    format ["setup: the machine gunner %1 m from the gun, a rifleman %2, %3 men within 60 m, %4 alive", round (_mg distance _gun), round (_rifle distance _gun), count _near, { alive _x } count units _g]] call AIC_T_check;
 private _man = [_on, _obj, _gun] call AIC_fnc_manGun;
 [_id, _man isEqualTo _rifle, format ["an empty gun gets a %1 from %2 m, the machine gunner stood 10 m away", if (isNull _man) then { "nobody" } else { [_man] call AIC_fnc_manRole }, round (_man distance2D _at)]] call AIC_T_check;
 deleteVehicle _gun;
