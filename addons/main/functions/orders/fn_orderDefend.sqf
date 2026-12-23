@@ -182,6 +182,7 @@ if (_type in ["MOTOR", "MECH", "ARMOR"] && {_vehPosts isNotEqualTo []}) exitWith
             _veh setVariable ["AIC_vehPosted", false];
             _veh setVariable ["AIC_vehHeld", nil];
             _veh setVariable ["AIC_parkTidy", nil];
+            _veh setVariable ["AIC_vehStill", nil];
             _veh setVariable ["AIC_vehSlow", nil];
             _postedVehs pushBackUnique _veh;
             if (_nearObj && {_veh isNotEqualTo _leaderVeh}) then {

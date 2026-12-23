@@ -63,7 +63,8 @@ private _off = { !isEngineOn _x } count _vehs;
 
 // away and back: the same place
 private _g1 = _groups select 0;
-private _was = +(_spots select 0);
+// (it may have been given another place meanwhile)
+private _was = +(((_vehs select 0) getVariable ["AIC_vehPost", [_spots select 0]]) select 0);
 [_c, _g1, "ATTACK", _af getPos [900, 200], "", true] call AIC_fnc_issueOrder;
 private _new = ["B_MRAP_01_F", _af getPos [430, 300]] call AIC_T_veh;
 sleep 1;

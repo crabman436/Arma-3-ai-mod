@@ -238,6 +238,13 @@ private _giveUp = [];
     private _there = (_d < AIC_VEHPOST_NEAR && {_spd < 8}) || {_d < (([3, 2] select _inPark) * AIC_VEHPOST_NEAR) && {_spd < 0.5}};
     private _stopped = _spd < 0.5;
     private _retried = _v getVariable ["AIC_vehPostRetry", false];
+    // how long it has not moved (on a busy server a route can take a minute)
+    private _still = _v getVariable ["AIC_vehStill", []];
+    if (_still isEqualTo [] || {(_v distance2D (_still select 0)) > 3}) then {
+        _still = [getPosATL _v, time];
+        _v setVariable ["AIC_vehStill", _still];
+    };
+    private _stillFor = time - (_still select 1);
     if (!_there && {_stopped} && {_age > 30} && {!_retried} && {_age < AIC_VEHPOST_TIMEOUT}) then {
         // stopped short (a blocked lane, a move the driver gave up on): once
         // more, out of the formation (doStop) so the leader's hold does not pull it back
@@ -250,12 +257,12 @@ private _giveUp = [];
         _moving = _moving + 1;
         continue;
     };
-    if (_inPark && {!_there} && {_stopped} && {_retried} && {_age > 60} && {_moves < 2} && {_d > (2 * AIC_VEHPOST_NEAR)}) then {
+    if (_inPark && {!_there} && {_stopped} && {_retried} && {_age > 90} && {_stillFor > 50} && {_moves < 2} && {_d > (2 * AIC_VEHPOST_NEAR)}) then {
         _giveUp pushBack _v;
         _moving = _moving + 1;
         continue;
     };
-    if (_there || {_stopped && {_retried} && {_age > 90}} || {_age > AIC_VEHPOST_TIMEOUT && {_d < 300 || {_spd < 2} || {_age > (AIC_VEHPOST_TIMEOUT * 2)}}}) then {
+    if (_there || {_stopped && {_retried} && {_age > 90} && {!_inPark || {_moves >= 2} || {_age > 200}}} || {_age > AIC_VEHPOST_TIMEOUT && {_d < 300 || {_spd < 2} || {_age > (AIC_VEHPOST_TIMEOUT * 2)}}}) then {
         // the leader's vehicle holds by its waypoint; the others' crews are
         // stopped (doStop takes men) and the driver's movement switched off,
         // so the vehicle neither circles round the spot its move ended at
