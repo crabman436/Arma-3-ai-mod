@@ -51,6 +51,42 @@ AIC_T_veh = {
     [_v, _g]
 };
 
+// how long an army stands still after a success, for the long battles: [commander, log] call every
+// few seconds. The log (HashMap) gets "taken" [[objective id, time]] and "goes" [[objective id,
+// time its assault went in]]; AIC_T_standstillText: "<place> taken at <s>: next assault on <place>
+// after <s>", counted from the time given
+AIC_T_standstill = {
+    params ["_c", "_log"];
+    private _taken = _log getOrDefault ["taken", [], true];
+    private _goes = _log getOrDefault ["goes", [], true];
+    {
+        private _at = _x getOrDefault ["takenTime", -1];
+        if (_at >= 0 && { (_x getOrDefault ["owner", sideUnknown]) isEqualTo (_c get "side") }) then { _taken pushBackUnique [_x get "id", _at] };
+    } forEach (_c get "objectives");
+    {
+        private _at = _y getOrDefault ["goTime", _y getOrDefault ["time", -1]];
+        if ((_y getOrDefault ["state", ""]) isEqualTo "GO" && { _at >= 0 }) then { _goes pushBackUnique [_x, _at] };
+    } forEach (_c getOrDefault ["assaults", createHashMap]);
+};
+AIC_T_standstillText = {
+    params ["_c", "_log", "_from"];
+    private _fnc_name = { ([_c, _this] call AIC_fnc_getObjective) getOrDefault ["name", _this] };
+    private _taken = +(_log getOrDefault ["taken", []]);
+    _taken = _taken apply { [_x select 1, _x select 0] };
+    _taken sort true;
+    if (_taken isEqualTo []) exitWith { "nothing taken" };
+    (_taken apply {
+        _x params ["_at", "_place"];
+        private _after = ((_log getOrDefault ["goes", []]) select { (_x select 1) > _at }) apply { [_x select 1, _x select 0] };
+        _after sort true;
+        if (_after isEqualTo []) then {
+            format ["%1 taken at %2: no assault in the %3 s since", _place call _fnc_name, round (_at - _from), round (time - _at)]
+        } else {
+            format ["%1 taken at %2: next assault on %3 after %4", _place call _fnc_name, round (_at - _from), ((_after select 0) select 1) call _fnc_name, round (((_after select 0) select 0) - _at)]
+        }
+    }) joinString "; "
+};
+
 // who died where and of what, for the long battles: one line per man and vehicle,
 // AIC_TEST|KILL|<s>|<side>|<class>|<grid>|<vehicle he sat in, or "on foot">|<by whom>|<m>
 // ("by itself": a crash, a fall, a burning vehicle, or a mine without an owner)
@@ -67,6 +103,86 @@ AIC_T_killLog = {
             if (_self) then {"by itself"} else {format ["%1 %2", side group _src, typeOf vehicle _src]},
             if (_self) then {0} else {round (_src distance _dead)}];
     }, [time]];
+};
+
+// why the groups that attack nothing do not: one line per place held, one per reason,
+//   AIC_TEST|WHY|<label>|<side>|<place>: wanted 12, there 40, threat 3, spare 25, posture ""
+//   AIC_TEST|WHY|<label>|<side>|<reason>: 3 groups, 14 power|<group> <type> <power> s<strength %> m<morale %> <home>, ...
+// Reasons, the first that applies: what it does (its task), "to a place that is ours" (still on
+// ATTACK there), "back for men" (record "recover"), "driver", "gun", "broken", "holds first"
+// (consolidateUntil), "no ammunition", "worn" (retreatThreshold), "told to hold", "QRF", "reserve",
+// "shaken", "place pressed" (posture HOLD), "garrison" (the place cannot spare it), "free".
+// Returns [power of all that could attack, power on ATTACK or riding to one, power of "free"]
+AIC_T_why = {
+    params ["_c", "_label"];
+    private _side = _c get "side";
+    private _objs = createHashMap;
+    { _objs set [_x get "id", _x] } forEach (_c get "objectives");
+    private _garr = _c getOrDefault ["garrisons", createHashMap];
+    private _limit = [_c, "retreatThreshold"] call AIC_fnc_getSetting;
+    private _why = createHashMap;
+    private _sum = [0, 0, 0];
+    private _fnc_name = { ((_objs getOrDefault [_this, createHashMap]) getOrDefault ["name", _this]) };
+    {
+        private _id = _x;
+        private _o = _objs getOrDefault [_id, createHashMap];
+        private _let = 0;
+        { _let = _let + _y } forEach (_y getOrDefault ["released", createHashMap]);
+        diag_log text format ["AIC_TEST|WHY|%1|%2|%3: wanted %4, there %5, coming %6, threat %7, spare %8, posture '%9'", _label, _side, _id call _fnc_name,
+            round (_y get "desired"), round (_y get "present"), round (_y get "incoming"), round (_y get "threat"), round ((_y get "surplus") - _let), _o getOrDefault ["posture", ""]];
+    } forEach _garr;
+    {
+        private _r = _y;
+        private _g = _r getOrDefault ["group", grpNull];
+        private _type = _r getOrDefault ["type", ""];
+        if (isNull _g || { _type in ["HELI", "PLANE", "NAVAL"] } || { ((units _g) findIf { alive _x }) < 0 && { (_r getOrDefault ["cache", []]) isEqualTo [] } }) then { continue };
+        private _task = _r getOrDefault ["task", ""];
+        private _to = _r getOrDefault ["objective", ""];
+        if (_task isEqualTo "TRANSPORTED") then {
+            private _f = _r getOrDefault ["final", createHashMap];
+            _task = "rides to " + (_f getOrDefault ["task", ""]);
+            _to = _f getOrDefault ["objective", ""];
+        };
+        private _p = _r getOrDefault ["power", 0];
+        private _home = _r getOrDefault ["home", ""];
+        private _ours = ((_objs getOrDefault [_to, createHashMap]) getOrDefault ["owner", sideUnknown]) isEqualTo _side;
+        private _entry = _garr getOrDefault [_home, createHashMap];
+        private _spare = _entry getOrDefault ["surplus", 1e6];
+        private _reason = call {
+            if (count (_r getOrDefault ["recover", createHashMap]) > 0) exitWith { "back for men" };
+            if ((_r getOrDefault ["transportOnly", false]) isEqualTo true) exitWith { "driver" };
+            if (_type in ["STATIC", "ARTY"] || { (_r getOrDefault ["antiAir", false]) isEqualTo true }) exitWith { "gun" };
+            if ((_r getOrDefault ["brokenUntil", -1]) > time) exitWith { "broken" };
+            if (_task isEqualTo "ATTACK" && { _ours }) exitWith { "to a place that is ours" };
+            if !(_task in ["DEFEND", "PATROL", "IDLE"]) exitWith { _task };
+            if ((_r getOrDefault ["consolidateUntil", -1]) > time) exitWith { "holds first" };
+            if ((_r getOrDefault ["ammo", 1]) < 0.15) exitWith { "no ammunition" };
+            if ((_r getOrDefault ["strength", 1]) <= _limit) exitWith { "worn" };
+            if (_g getVariable ["AIC_hold", false]) exitWith { "told to hold" };
+            if ((_r getOrDefault ["role", ""]) isEqualTo "QRF") exitWith { "QRF" };
+            if ((_r getOrDefault ["opReserve", false]) isEqualTo true) exitWith { "reserve" };
+            if ((_r getOrDefault ["morale", 1]) < 0.6) exitWith { "shaken" };
+            if (((_objs getOrDefault [_home, createHashMap]) getOrDefault ["posture", ""]) isEqualTo "HOLD") exitWith { "place pressed" };
+            if (_spare < _p) exitWith { "garrison" };
+            "free"
+        };
+        if !(_reason in ["driver", "gun"]) then {
+            _sum set [0, (_sum select 0) + _p];
+            if (_reason in ["ATTACK", "rides to ATTACK"]) then { _sum set [1, (_sum select 1) + _p] };
+            if (_reason isEqualTo "free") then { _sum set [2, (_sum select 2) + _p] };
+        };
+        (_why getOrDefault [_reason, [], true]) pushBack [_p, format ["%1 %2 %3 s%4 m%5 %6", groupId _g, _type, _p toFixed 0, round (100 * (_r getOrDefault ["strength", 1])),
+            round (100 * (_r getOrDefault ["morale", 1])), ([_home, _to] select (_reason in ["ATTACK", "rides to ATTACK"])) call _fnc_name]];
+    } forEach (_c get "groupData");
+    {
+        private _p = 0;
+        { _p = _p + (_x select 0) } forEach _y;
+        // (a line of the RPT holds about 1000 characters)
+        for "_i" from 0 to (count _y - 1) step 14 do {
+            diag_log text format ["AIC_TEST|WHY|%1|%2|%3: %4 groups, %5 power|%6", _label, _side, _x, count _y, round _p, ((_y select [_i, 14]) apply { _x select 1 }) joinString ", "];
+        };
+    } forEach _why;
+    _sum
 };
 
 // a direction with dry land all the way out: [centre, distances, first bearing to try,

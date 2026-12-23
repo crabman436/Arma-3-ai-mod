@@ -41,6 +41,13 @@ _c set ["knownEnemies", [
     createHashMapFromArray [["pos", _pos getPos [120, 45]], ["lastSeen", time - 400], ["type", "INF"], ["power", 4], ["group", grpNull]]
 ]];
 { (_gd get hashValue _x) set ["lastEngaged", -1e6]; } forEach _squads;
+// one squad under fire: nobody searches. It only sees somebody far away: the others do
+private _third = _gd get hashValue (_squads select 2);
+_third set ["lastHit", time];
+[_c] call AIC_fnc_secureCycle;
+[_id, (_squads findIf { ((_gd get hashValue _x) get "task") isEqualTo "SEARCH" }) < 0, "a squad there is under fire: nobody searches"] call AIC_T_check;
+_third set ["lastHit", -1e6];
+_third set ["lastEngaged", time];
 [_c] call AIC_fnc_secureCycle;
 private _way = _obj getOrDefault ["enemyWay", []];
 [_id, count _way >= 2 && { (_way distance2D _away) < 50 }, "the defence looks the way the enemy went"] call AIC_T_check;

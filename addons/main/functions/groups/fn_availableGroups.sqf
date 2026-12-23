@@ -9,6 +9,9 @@
  *     - not broken: with setting "useMorale", record "brokenUntil" is not
  *       later than now (a group whose morale broke stays out of the fight)
  *     - record strength is above setting "retreatThreshold"
+ *     - it does not hold a place it has just taken (record
+ *       "consolidateUntil"), nor is it still on its way (task ATTACK) into
+ *       one taken less than AIC_CONSOLIDATE s ago
  *     - record "transportOnly" is not true (unarmed vehicle crews are left
  *       to the transport system)
  *     - type filter: if a non-empty types array is given, only groups whose
@@ -88,10 +91,13 @@ private _result = [];
             private _recovering = count (_record getOrDefault ["recover", createHashMap]) > 0
                 // nor is one that has hardly a round left (AIC_fnc_squadAmmoCycle)
                 || {(_record getOrDefault ["ammo", 1]) < AIC_AMMO_OUT};
-            // just took a place (or is taking it this very cycle): it holds it first
+            // just took a place (or is taking it this very cycle): it holds it first.
+            // One still far out by then need not walk in before it gets another job
             private _consolidating = (_record getOrDefault ["consolidateUntil", -1]) > time
                 || {_task isEqualTo "ATTACK" && {
-                    ((([_commander, _record getOrDefault ["objective", ""]] call AIC_fnc_getObjective) getOrDefault ["owner", sideUnknown]) isEqualTo (_commander getOrDefault ["side", sideUnknown]))
+                    private _obj = [_commander, _record getOrDefault ["objective", ""]] call AIC_fnc_getObjective;
+                    (_obj getOrDefault ["owner", sideUnknown]) isEqualTo (_commander getOrDefault ["side", sideUnknown])
+                        && {(time - (_obj getOrDefault ["takenTime", -1e6])) < AIC_CONSOLIDATE}
                 }};
             if (_typeOk && {!_qrf} && {!_recovering} && {!_consolidating} && {!_transportOnly} && {!_antiAir} && {!_broken} && {!(_task in _excludedTasks)} && {_strength > _threshold}) then {
                 _result pushBack [_record getOrDefault ["power", 0], _forEachIndex];

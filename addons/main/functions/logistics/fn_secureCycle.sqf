@@ -11,7 +11,7 @@
  *       garrison faces it while no nearer threat is known
  *       (AIC_fnc_issueOrder, case DEFEND).
  *     - Search: up to AIC_SEARCH_SQUADS squads that hold there and have not
- *       been in contact for AIC_SEARCH_CALM s go through the buildings, those
+ *       met an enemy for AIC_SEARCH_CALM s go through the buildings, those
  *       nearest to where enemies were last seen first (task "SEARCH",
  *       AIC_fnc_searchHouses), AIC_SEARCH_HOUSES buildings each. Once.
  *     - Relief: a squad down to AIC_RELIEF_STRENGTH of its strength goes
@@ -19,6 +19,9 @@
  *       AIC_fnc_recoverCycle) once enough others are there. If there are
  *       not, one fresh squad is sent from a base for it (objective key
  *       "reliefFor": [fresh group, since]).
+ *     Both wait while anybody there is under fire (record "lastHit") or an
+ *     enemy is seen inside the place, not because somebody there sees an
+ *     enemy a kilometre away: near the front somebody always does.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -89,6 +92,8 @@ private _status = _cmd getOrDefault ["garrisons", createHashMap];
         && {private _l = [_x get "group"] call AIC_fnc_groupLeader; !isNull _l && {(_l distance2D _pos) < _radius * 1.2}}
     };
     private _fnc_calm = {(_now - (_this getOrDefault ["lastEngaged", -1e6])) > AIC_SEARCH_CALM};
+    private _quiet = (_there findIf {(_now - (_x getOrDefault ["lastHit", -1e6])) <= AIC_SEARCH_CALM}) < 0
+        && {(_enemies findIf {(_now - (_x getOrDefault ["lastSeen", -1e6])) <= AIC_SEARCH_CALM && {((_x get "pos") distance2D _pos) < _radius}}) < 0};
 
     // ------------------------------------------------------------ search
     if !(_obj getOrDefault ["searched", false]) then {
@@ -101,7 +106,7 @@ private _status = _cmd getOrDefault ["garrisons", createHashMap];
         };
         // (one squad always keeps watch, and nobody searches under fire)
         private _n = AIC_SEARCH_SQUADS min ((count _there) - 1);
-        if (_squads isNotEqualTo [] && {_n > 0} && {(_there findIf {!(_x call _fnc_calm)}) < 0}
+        if (_squads isNotEqualTo [] && {_n > 0} && {_quiet}
             && {(_now - (_obj getOrDefault ["alarmTime", -1e6])) > AIC_SEARCH_CALM}) then {
             _obj set ["searched", true];
             // where the enemy was, else everywhere
@@ -140,7 +145,7 @@ private _status = _cmd getOrDefault ["garrisons", createHashMap];
 
     // ------------------------------------------------------------ relief
     // (once the search is over, and only when squads go back for new men at all)
-    if ((_now - (_obj get "takenTime")) > AIC_RELIEF_AFTER && {(_there findIf {!(_x call _fnc_calm)}) < 0}
+    if ((_now - (_obj get "takenTime")) > AIC_RELIEF_AFTER && {_quiet}
         && {([_cmd, "recoverBroken"] call AIC_fnc_getSetting) isEqualTo true} && {([_cmd, "replaceLosses"] call AIC_fnc_getSetting) isEqualTo true}
         && {(_records findIf {(_x getOrDefault ["task", ""]) isEqualTo "SEARCH" && {(_x getOrDefault ["objective", ""]) isEqualTo _id}}) < 0}) then {
         private _worn = _there select {

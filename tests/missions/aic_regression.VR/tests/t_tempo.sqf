@@ -188,6 +188,7 @@ private _pair = [_squads select 4, _squads select 5];
 {
     private _r = _x call _fnc_rec;
     { _r set _x } forEach [["task", "ATTACK"], ["objective", _vid], ["taskPos", _vPos], ["taskTime", time - 60], ["staged", true], ["strength", [1, 0.5] select _forEachIndex], ["morale", 1]];
+    [_x, _vPos vectorAdd [-150, 40 * _forEachIndex, 0]] call _fnc_put;
 } forEach _pair;
 [_c] call AIC_fnc_monitorOrders;
 private _rest = _pair apply { round (((_x call _fnc_rec) getOrDefault ["consolidateUntil", time]) - time) };

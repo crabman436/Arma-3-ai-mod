@@ -303,12 +303,25 @@
 #define AIC_OP_LOSS_MEN 24
 // dropped when nobody set out for that long; pause after a success, a failure
 #define AIC_OP_STALE 450
+// (but not before this long after those who took the last place have held it)
+#define AIC_OP_STALE_REST 120
 #define AIC_OP_PAUSE_WON 300
 // the same with "keepPressure", unless the operation has cost this share of
 // what it may cost: two cycles, so the garrisons settle in the place first
 #define AIC_OP_PAUSE_PRESS 60
 #define AIC_OP_PRESS_LOSS 0.75
 #define AIC_OP_PAUSE_LOST 900
+// the next aim, chosen while the main attack goes well ("keepPressure"): s
+// without headway there until the reserve that is kept for it goes in after all,
+// largest share of the attack force that is kept for it, s the next attack waits
+// at most to set out as one force, those who follow come in waves of this share
+// of it (or every GATHER s), s after it has left in which the remnants of worn
+// squads still get no vehicle
+#define AIC_NEXT_HOLD 240
+#define AIC_NEXT_SHARE 0.4
+#define AIC_NEXT_GATHER 240
+#define AIC_NEXT_WAVE 0.25
+#define AIC_NEXT_RIDES 300
 // feints (AIC_fnc_feintCycle): m between the place and the main attack, groups,
 // m from the edge of the place, m on foot / on wheels they may have to go, s for
 // the way, s they show themselves, share of the men lost that ends it, one in
@@ -1316,6 +1329,10 @@
 // below WORN_AT); fresh troops go on meanwhile
 #define AIC_CONSOLIDATE_WORN 420
 #define AIC_CONSOLIDATE_WORN_AT 0.75
+// m: an attacker farther from it than this when it falls does not go there any
+// more, he is free (the distance at which AIC_fnc_garrisonCycle gives an idle
+// group a place of ours as its home; the assembly areas lie inside it)
+#define AIC_CONSOLIDATE_RANGE 1000
 // least men of one side on a place for it to change hands (2:1 as well)
 #define AIC_CAPTURE_MIN 3
 

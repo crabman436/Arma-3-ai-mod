@@ -34,7 +34,10 @@
  *   AIC_ASSAULT_ENOUGH of the objective's "attackNeed" in place, under fire
  *   AIC_ASSAULT_LEAST if the rest is on its way; too weak for AIC_ASSAULT_WEAK_WAIT s (assault
  *   "weakSince"; AIC_WAVE_STAGE_WAIT s while enough are on their way) it is
- *   called off ("callOffWhy", "failReason" "strong").
+ *   called off ("callOffWhy", "failReason" "strong"). With "callOffWhy"
+ *   "held" (a walk-in that met an enemy beside the operation,
+ *   AIC_fnc_allocateForces) the squad comes back too, but the place may be
+ *   the aim of the next operation at once.
  *   The hour (setting "hHour", AIC_fnc_hHour): an assault that could go
  *   by these rules waits for the others of its operation, within limits, and
  *   they start together; squads that wait aboard their helicopters at the
@@ -685,15 +688,17 @@ private _started = 0;
         // no new attack on it for a while, whatever ended it (an advised
         // abort too: otherwise the same groups are planned on it again);
         // "failReason" tells AIC_fnc_report how it ended
-        _obj set ["failedUntil", time + AIC_ASSAULT_FAIL_COOLDOWN];
+        _obj set ["failedUntil", time + ([AIC_ASSAULT_FAIL_COOLDOWN, 0] select (_calledOff && {(_assault getOrDefault ["callOffWhy", ""]) isEqualTo "held"}))];
         _obj set ["failReason", ["advice", ["failed", "shaken"] select _shaken, _assault getOrDefault ["callOffWhy", "losses"]] select ([parseNumber _failed, 2] select _calledOff)];
         [_id] call _fnc_purgeQueued;
         if (_failed) then {
             if (_shaken) then {
                 ["%1: assault on '%2' is called off, the attackers are shaken, %3 groups regroup", [_side, _id, count _members]] call AIC_fnc_log;
+            } else { if (_calledOff) then {
+                ["%1: assault on '%2' is called off (%3), %4 groups regroup", [_side, _id, _assault getOrDefault ["callOffWhy", "losses"], count _members]] call AIC_fnc_log;
             } else {
                 ["%1: assault on '%2' has failed after %3 s, %4 groups regroup", [_side, _id, round _goAge, count _members]] call AIC_fnc_log;
-            };
+            }; };
         } else {
             _breakOff = false;
             _cmd set ["adviceAbortTime", time];
