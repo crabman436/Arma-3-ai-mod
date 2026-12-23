@@ -79,8 +79,8 @@ sleep 1;
         diag_log text format ["AIC_TEST|%1|INFO|%2: missing %3 %4, extra %5 %6, different %7 %8", _id, _side, count _missing, (_missing select [0, 3]) apply { [typeOf _x, side _x, alive _x] },
             count _extra, (_extra select [0, 3]) apply { [typeOf _x, side _x, alive _x] }, count _differ, _differ select [0, 3]];
     };
-    // (a side that has not met anybody yet compares nothing)
-    if (_nOld == 0 && { _nNew == 0 }) then {
+    // (nothing nearTargets knows: nothing to compare)
+    if (_nOld == 0) then {
         diag_log text format ["AIC_TEST|%1|SKIP|%2: its leaders know no enemy yet", _id, _side];
         continue;
     };

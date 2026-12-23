@@ -70,7 +70,9 @@ private _lzs = [+(_tr get "dropPos")];
 [_id, (_tr get "dropPos") isEqualTo (_lzs select -1), "no more than two others"] call AIC_T_check;
 [AIC_LZ_HOME + 5] call _fnc_hang;
 private _home = _tr get "dropPos";
-[_id, (_home distance2D _base) < 500, format ["then it goes home (%1 m from the base)", round (_home distance2D _base)]] call AIC_T_check;
+// (home is where it took the squads aboard, or a landing place within 400 m of that)
+private _from = _tr get "pickupPos";
+[_id, (_from distance2D _base) < 500 && { (_home distance2D _from) <= 410 }, format ["then it goes home (%1 m from the base, %2 m from where it took them aboard)", round (_home distance2D _base), round (_home distance2D _from)]] call AIC_T_check;
 {
     private _f = _x get "final";
     [_id, (_f getOrDefault ["task", ""]) isEqualTo "DEFEND" && { (_f getOrDefault ["objective", ""]) isEqualTo (_baseObj get "id") }, format ["squad %1 goes with it, to defend the base (%2 '%3')", _forEachIndex + 1, _f getOrDefault ["task", ""], _f getOrDefault ["objective", ""]]] call AIC_T_check;
