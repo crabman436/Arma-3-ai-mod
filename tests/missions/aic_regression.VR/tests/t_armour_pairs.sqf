@@ -52,6 +52,16 @@ sleep 2;
 private _a = (_c getOrDefault ["assaults", createHashMap]) getOrDefault [_o1 get "id", createHashMap];
 private _twos = (_a getOrDefault ["armour", []]) apply { _x get "groups" };
 [_id, count (_twos select { count _x == 2 }) == 2 && { count (_twos select { count _x == 1 }) == 1 }, format ["five tanks are two pairs and one alone (%1)", _twos apply { count _x }]] call AIC_T_check;
+// (the one that is alone is the first of them, equal ones are asked in the order of their hash: it
+// does not take the place of a pair)
+private _hashes = _five apply { hashValue (_x select 1) };
+_hashes sort false;
+private _sorted = _hashes apply { private _h = _x; (_five select (_five findIf { (hashValue (_x select 1)) isEqualTo _h })) select 1 };
+_a set ["armour", [[0], [1, 2], [3, 4]] apply {
+    private _groups = _x apply { _sorted select _x };
+    createHashMapFromArray [["groups", _groups], ["recs", _groups apply { _x call _fnc_rec }]]
+}];
+_twos = (_a get "armour") apply { _x get "groups" };
 _a set ["state", "GO"];
 _a set ["goTime", time];
 [_c] call AIC_fnc_assaultCycle;
