@@ -560,6 +560,17 @@
 #define AIC_AMMO_OUT 0.15
 #define AIC_AMMO_REACH 250
 #define AIC_AMMO_SQUAD 0.25
+// surrender (AIC_fnc_surrenderCycle): share of its men left that counts as broken, m
+// and s for the enemies round it, how many times as strong, widest way out (degrees),
+// s it lasts; prisoners: s until they are led away, m for their own side to free them
+#define AIC_SURRENDER_LEFT 0.4
+#define AIC_SURRENDER_RANGE 300
+#define AIC_SURRENDER_FRESH 120
+#define AIC_SURRENDER_ODDS 3
+#define AIC_SURRENDER_GAP 200
+#define AIC_SURRENDER_TIME 45
+#define AIC_PRISONER_WAIT 1200
+#define AIC_PRISONER_FREE 60
 
 // ---------------------------------------------------------------- air defences first
 // (AIC_fnc_airDefenceCycle) s a known anti-air vehicle / shoulder launcher is

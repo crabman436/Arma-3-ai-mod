@@ -41,6 +41,8 @@ class CfgFunctions
             class treatMan {};
             class carryMan {};
             class woundedCycle {};
+            class manSurrender {};
+            class surrenderCycle {};
             class availableGroups {};
             class attachGroupEHs {};
             class groupEngaged {};

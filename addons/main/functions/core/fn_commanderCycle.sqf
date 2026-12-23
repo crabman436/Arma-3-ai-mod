@@ -145,6 +145,7 @@ _infPlan append _otherPlan;
 [_cmd] call AIC_fnc_towCycle; if (_prof) then { ["towCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_resupplyCycle; if (_prof) then { ["resupplyCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_woundedCycle; if (_prof) then { ["woundedCycle"] call _fnc_prof; };
+[_cmd] call AIC_fnc_surrenderCycle; if (_prof) then { ["surrenderCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_squadAmmoCycle; if (_prof) then { ["squadAmmoCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_convoyCycle; if (_prof) then { ["convoyCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_supplyCycle; if (_prof) then { ["supplyCycle"] call _fnc_prof; };
