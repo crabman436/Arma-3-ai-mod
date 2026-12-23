@@ -178,7 +178,8 @@ private _fnc_failed = {
         [_cmd, _rec] call AIC_fnc_errandEnd;
         continue;
     };
-    private _truck = objectParent ([_rec get "group", false] call AIC_fnc_groupLeader);
+    // (also while its driver stands beside it: with objNull a whole truck would count as lost below)
+    private _truck = [[_rec get "group", false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
     private _to = _errand get "pos";
     _going pushBack [_to, _now + AIC_SUPPLY_WORK_TIME + (if (_state isEqualTo "GO") then {(_truck distance2D _to) / AIC_AMMO_DRIVE} else {0})];
     if (_state isEqualTo "GO" || {_detail < AIC_SUPPLY_WORK_TIME}) then {_onWay set [_key, [_to, _truck]]; continue};
