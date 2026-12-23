@@ -54,6 +54,8 @@ createHashMapFromArray [
     ["playerTasks", true],
     // his places and who holds them are on the map of his side's players (AIC_fnc_playerMapCycle)
     ["playerMap", true],
+    // a squad led by a player can ask him what it can do, and gets a task (AIC_fnc_playerJob)
+    ["playerJobs", true],
     // what a squad led by a player sees counts for him (AIC_fnc_playerEyes)
     ["playerSightings", true],
     // players of his side can respawn at what he holds: 0 no, 1 at his bases, 2 at every place (AIC_fnc_respawnCycle)

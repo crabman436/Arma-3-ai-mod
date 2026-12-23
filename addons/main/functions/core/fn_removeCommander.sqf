@@ -47,6 +47,7 @@ _cmd set ["cacheWatch", scriptNull];
 
 // the task on the players' map ends with him
 [_cmd, true] call AIC_fnc_playerTask;
+[_cmd, true] call AIC_fnc_playerJobCycle;
 [_cmd, true] call AIC_fnc_playerMenuCycle;
 [_cmd, true] call AIC_fnc_playerMapCycle;
 [_cmd, true] call AIC_fnc_respawnCycle;

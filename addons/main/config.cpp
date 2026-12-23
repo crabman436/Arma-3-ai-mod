@@ -40,6 +40,7 @@ class CfgRemoteExec
         class AIC_fnc_hcReport { allowedTargets = 2; jip = 0; };
         class AIC_fnc_zeusOrder { allowedTargets = 2; jip = 0; };
         class AIC_fnc_playerFire { allowedTargets = 2; jip = 0; };
+        class AIC_fnc_playerJob { allowedTargets = 2; jip = 0; };
         class AIC_fnc_playerTruck { allowedTargets = 2; jip = 0; };
         class AIC_fnc_playerLook { allowedTargets = 1; jip = 0; };
         class AIC_fnc_playerSeen { allowedTargets = 2; jip = 0; };

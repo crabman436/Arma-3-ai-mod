@@ -1,5 +1,5 @@
 // what a player who leads a squad can ask the commander of his side for in the support menu (keys
-// 0-8): AIC_fnc_playerMenu adds the entries, AIC_fnc_playerFire and AIC_fnc_playerTruck answer.
+// 0-8): AIC_fnc_playerMenu adds the entries, AIC_fnc_playerFire, AIC_fnc_playerTruck and AIC_fnc_playerJob answer.
 // _pos is where he points
 class CfgCommunicationMenu
 {
@@ -39,5 +39,11 @@ class CfgCommunicationMenu
         text = "Medical truck to me (AI Commander)";
         expression = "[getPosATL player, 'MEDIC'] call AIC_fnc_playerAsk";
         icon = "\a3\Ui_f\data\GUI\Cfg\CommunicationMenu\instructor_ca.paa";
+    };
+    class AIC_Job: AIC_TruckAmmo
+    {
+        text = "What can my squad do? (AI Commander)";
+        expression = "[getPosATL player, 'JOB'] call AIC_fnc_playerAsk";
+        icon = "\a3\Ui_f\data\GUI\Cfg\CommunicationMenu\call_ca.paa";
     };
 };
