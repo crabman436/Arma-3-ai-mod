@@ -298,6 +298,7 @@ class CfgFunctions
             class fromHC {};
             class hcBalance {};
             class callHome {};
+            class hcSettle {};
             class hcAttach {};
             class hcLoop {};
             class hcReport {};
