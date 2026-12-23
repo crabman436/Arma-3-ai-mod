@@ -78,8 +78,11 @@ private _fetching = [];
             [_x, "moveInCargo", _truck] call AIC_fnc_do;
         } forEach _men;
         _p set ["state", "ABOARD"];
+        // (men in the back get out once they see somebody they take for an enemy, armed or not)
+        _p set ["truck", _truck];
         _taken = _taken + count _men;
     } forEach _list;
+    if (_taken > 0) then {[_truck, "setUnloadInCombat", [false, false]] call AIC_fnc_do};
     ["%1: %2 takes %3 prisoners aboard", [_side, typeOf _truck, _taken]] call AIC_fnc_log;
     [_cmd, _x] call AIC_fnc_errandEnd;
 } forEach _records;
@@ -95,11 +98,18 @@ private _waiting = [];
     private _captor = _p get "captor";
     private _atBase = _captor isEqualTo _side && {(_bases findIf {((_x get "pos") distance2D _first) < ((_x getOrDefault ["radius", 300]) max 150)}) >= 0};
     if ((_p get "state") isEqualTo "ABOARD") then {
+        private _fnc_truck = {
+            private _t = _p getOrDefault ["truck", objNull];
+            if (alive _t) then {[_t, "setUnloadInCombat", [true, false]] call AIC_fnc_do}; // (as it is by default)
+            _p deleteAt "truck";
+        };
         if (isNull objectParent _first) exitWith {
             // (the truck was lost and they got out)
+            call _fnc_truck;
             _p set ["state", "WAIT"]; _p set ["since", _now]; _p set ["pos", getPosATL _first];
         };
         if (_atBase && {(abs (speed objectParent _first)) < 3}) then {
+            call _fnc_truck;
             _p set ["state", "GONE"];
         };
     } else {
