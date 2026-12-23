@@ -106,6 +106,42 @@ _village set ["owner", west];
 _c set ["assaults", createHashMap];
 { { _x setPosATL (_basePos vectorAdd [random 40, random 40, 0]) } forEach (units _x) } forEach _attackers;
 
+// --- its place is attacked in the moment the main attack is won: it does not leave either -------
+// (first with the next aim known, then with a supporting attack that becomes the main one)
+private _millId = _mill get "id";
+private _fnc_won = {
+    params ["_supports", "_assaults", "_holder", ["_there", true]];
+    [""] call _fnc_state;
+    if (!_there) then { { (_x call _fnc_rec) deleteAt "opReserve" } forEach _reserve };
+    _c set ["stance", "OFFENSIVE"];
+    _c set ["assaults", _assaults];
+    _c deleteAt "operationPause";
+    { _village set _x } forEach [["owner", _holder], ["prevOwner", west], ["estPower", 10]];
+    _town set ["owner", west];
+    _mill set ["owner", east];
+    { (_c get "operation") set _x } forEach [["supports", _supports], ["next", _millId]];
+    [_c] call AIC_fnc_scoreObjectives;
+    [_c] call AIC_fnc_operationCycle;
+    private _o = _c get "operation";
+    [_o getOrDefault ["main", ""], _o getOrDefault ["place", ""], _o getOrDefault ["reserveTo", "-"], { ((_x call _fnc_rec) getOrDefault ["opReserve", false]) isEqualTo true } count _reserve]
+};
+private _won = [[], createHashMap, sideUnknown] call _fnc_won;
+[_id, _won isEqualTo [_millId, _vid, "", 3], format ["the main attack is won while its place is attacked: it stays (main attack, place, sent to, squads: %1)", _won]] call AIC_T_check;
+private _plan = [_c] call AIC_fnc_allocateForces;
+_n = [_plan, ["ATTACK"], _mill] call _fnc_sent;
+[_id, _n == 0, format ["%1 of 3 squads leave for the next attack, %2 are told to defend the place", _n, [_plan, ["DEFEND", "REINFORCE"], _village] call _fnc_sent]] call AIC_T_check;
+_won = [[], createHashMap, sideUnknown, false] call _fnc_won;
+[_id, (_won select 0) == _millId && { (_won select 1) != _vid }, format ["with nobody waiting there the new reserve gathers at a quiet place (%1)", _won]] call AIC_T_check;
+private _under = createHashMapFromArray [[_millId, createHashMapFromArray [["id", _millId], ["key", "m"], ["pos", _mill get "pos"], ["stage", []], ["state", "STAGE"], ["time", time]]]];
+_won = [[_millId], _under, sideUnknown] call _fnc_won;
+[_id, _won isEqualTo [_millId, _vid, "", 3], format ["the same when a supporting attack becomes the main one (%1)", _won]] call AIC_T_check;
+_won = [[], createHashMap, west] call _fnc_won;
+[_id, (_won select 0) == _millId && { (_won select 2) == _millId }, format ["with its place quiet it goes along at once (%1)", _won]] call AIC_T_check;
+_town set ["owner", east];
+_mill set ["owner", west];
+_c set ["assaults", createHashMap];
+_c deleteAt "operationPause";
+
 // --- the place where it waits is lost --------------------------------------------------------
 [""] call _fnc_state;
 _c set ["stance", "OFFENSIVE"];

@@ -46,7 +46,9 @@
  *     "gather"    - time it was planned: nobody sets out before enough for the
  *                   place are free, AIC_NEXT_GATHER s at most
  *     "left"      - time the force set out, "wave" - the last ones to follow it
- *   and the reserve goes along ("reserveAlong").
+ *   and the reserve goes along ("reserveAlong"), unless the enemy is attacking
+ *   the place it waits at: then it stays there and fights, and goes later like
+ *   any reserve.
  *   The operation ends when
  *     "taken"   - the main objective is ours,
  *     "losses"  - the share of its men lost passes AIC_OP_LOSS_LOW (aggression
@@ -273,6 +275,7 @@ private _fnc_waitAt = {
 };
 
 private _nextMain = ""; // the last operation reached its aim, this one was next
+private _stays = ""; // its reserve waits at a place that is being fought over
 
 // ---------------------------------------------------------------------------
 // the running operation
@@ -337,16 +340,21 @@ if (count _op > 0) then {
                 // the aim that was chosen while it was being cleared: at once
                 private _ready = _op getOrDefault ["next", ""];
                 private _obj = _byId getOrDefault [_ready, createHashMap];
-                if (_fresh && {count _obj > 0} && {[_obj] call _fnc_open} && {!([_obj] call _fnc_cooling)} && {!([_main] call _fnc_baseLost)}) then {_nextMain = _ready};
+                if (_fresh && {count _obj > 0} && {[_obj] call _fnc_open} && {!([_obj] call _fnc_cooling)} && {!([_main] call _fnc_baseLost)}) then {
+                    _nextMain = _ready;
+                    if ((call _fnc_reserveCount) > 0 && {[_op get "place"] call _fnc_fought}) then {_stays = _op get "place"};
+                };
                 ["taken", [[AIC_OP_PAUSE_WON, AIC_OP_PAUSE_PRESS] select _fresh, 0] select (_nextMain isNotEqualTo ""), _nextMain isNotEqualTo ""] call _fnc_end;
                 true
             };
             ["%1: operation %2: '%3' is taken, '%4' becomes the main attack", [_side, _n, _main, _next]] call AIC_fnc_log;
             // (the reserve that was kept for the next aim goes along)
-            private _along = (_op getOrDefault ["next", ""]) isNotEqualTo "" && {(call _fnc_reserveCount) > 0};
+            // (not out of a place the enemy attacks. Without anybody there a new one waits elsewhere)
+            private _defends = (call _fnc_reserveCount) > 0 && {[_op get "place"] call _fnc_fought};
+            private _along = !_defends && {(_op getOrDefault ["next", ""]) isNotEqualTo ""} && {(call _fnc_reserveCount) > 0};
             _op set ["supports", _supports];
             [_next] call _fnc_shift;
-            _op set ["place", [(_byId get _next) get "pos"] call _fnc_waitAt];
+            if (!_defends) then {_op set ["place", [(_byId get _next) get "pos"] call _fnc_waitAt]};
             _op set ["reserveTo", ["", _next] select _along];
             _op set ["reserveWhy", ["", "it was kept ready for this"] select _along];
             if (_along) then {_op set ["reserveAlong", true]};
@@ -500,7 +508,7 @@ if (count _op == 0 && {_stance != "DEFENSIVE"} && {time >= (_cmd getOrDefault ["
         if ((_o get "id") isNotEqualTo (_mainObj get "id") && {_underWay > 0 || {((_o get "pos") distance2D _mainPos) < AIC_OP_SUPPORT_RANGE}}) then {_supports pushBack (_o get "id")};
     } forEach _aims;
     if (count _supports > AIC_ATTACKS_MAX) then {_supports resize AIC_ATTACKS_MAX};
-    private _place = [_mainPos] call _fnc_waitAt;
+    private _place = [[_mainPos] call _fnc_waitAt, _stays] select (_stays isNotEqualTo "");
     private _n = (_cmd getOrDefault ["operationCount", 0]) + 1;
     _cmd set ["operationCount", _n];
     _op = createHashMapFromArray [
@@ -512,7 +520,7 @@ if (count _op == 0 && {_stance != "DEFENSIVE"} && {time >= (_cmd getOrDefault ["
     if (_nextMain isNotEqualTo "") then {
         _op set ["gather", time];
         private _k = call _fnc_reserveCount;
-        if (_k > 0) then {
+        if (_k > 0 && {_stays isEqualTo ""}) then {
             // (it waits where it is until it sets out)
             _op set ["reserveAlong", true];
             _op set ["reserveTo", _nextMain];
