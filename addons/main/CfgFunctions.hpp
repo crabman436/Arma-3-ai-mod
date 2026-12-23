@@ -123,6 +123,7 @@ class CfgFunctions
             class hHour {};
             class helpCycle {};
             class lostTo {};
+            class needNote {};
             class checkAttackFeasibility {};
             class effectiveEnemyPower {};
             class allocateRetreats {};

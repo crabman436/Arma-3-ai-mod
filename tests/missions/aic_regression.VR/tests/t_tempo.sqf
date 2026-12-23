@@ -93,6 +93,7 @@ if (count _a == 0) exitWith {};
 sleep 1;
 [_c] call AIC_fnc_assaultCycle;
 [_id, (_a get "state") isEqualTo "STAGE" && { (_a getOrDefault ["stagingReason", ""]) isEqualTo "too weak" }, format ["alone it does not go in (%1, '%2', %3 needed)", _a get "state", _a getOrDefault ["stagingReason", ""], _village getOrDefault ["attackNeed", 0]]] call AIC_T_check;
+[_id, "needSaid" in _a, "and the log says what the need is made of"] call AIC_T_check;
 {
     [_c, _x, "ATTACK", _vPos, _vid] call AIC_fnc_issueOrder;
     [_x, (_x call _fnc_rec) getOrDefault ["stagePos", _a get "stage"]] call _fnc_put;
