@@ -64,6 +64,10 @@ private _side = _cmd getOrDefault ["side", sideUnknown];
 waitUntil { time > 0 };
 sleep 1;
 
+// what the mission maker should know: the map now, the troops once scripts have made theirs
+[_cmd] call AIC_fnc_checkMission;
+private _troopsAt = time + AIC_CHECK_GROUPS;
+
 // what the ground says about each place, for the first cycle: it is kept for good, and shared (each
 // in one piece, so that the other commander, who asks for the same places, finds it done)
 private _hq = _cmd getOrDefault ["hq", []];
@@ -128,6 +132,10 @@ while { (_cmd getOrDefault ["enabled", false]) isEqualTo true } do {
     };
     if ((AIC_ns getOrDefault ["thinking", sideUnknown]) isEqualTo _side) then { AIC_ns deleteAt "thinking"; };
     _cycle = _cycle + 1;
+    if (_troopsAt >= 0 && { time >= _troopsAt }) then {
+        _troopsAt = -1;
+        [_cmd, true] call AIC_fnc_checkMission;
+    };
     private _cycleEnd = time;
 
     private _elapsed = diag_tickTime - _start;

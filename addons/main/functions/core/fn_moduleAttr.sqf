@@ -41,6 +41,9 @@ switch (true) do {
         if (_value isEqualType "") exitWith {
             private _s = trim _value;
             if (_s regexMatch "^[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?$") exitWith { parseNumber _s };
+            if (_s isNotEqualTo "") then {
+                ["The field ""%1"" of an AI Commander module holds ""%2"", which is no number. Write it with a point, like 0.8. %3 is taken.", [_name, _value, _default]] call AIC_fnc_note;
+            };
             _default
         };
         if (_value isEqualType true) exitWith { parseNumber _value };

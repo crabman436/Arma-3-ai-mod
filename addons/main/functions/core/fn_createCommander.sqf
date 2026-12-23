@@ -22,7 +22,8 @@
 
     Parameters:
         0: SIDE    - side to command (west, east, independent, civilian)
-        1: HASHMAP - (optional) settings overriding the defaults
+        1: HASHMAP - (optional) settings overriding the defaults, also as pairs
+                     [["aggression", 0.8], ...]; checked by AIC_fnc_checkSettings
 
     Returns:
         HashMap - the commander (empty HashMap on failure / non-server)
@@ -35,7 +36,7 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_side", sideUnknown, [sideUnknown]], ["_userSettings", createHashMap, [createHashMap]]];
+params [["_side", sideUnknown, [sideUnknown]], ["_userSettings", createHashMap, [createHashMap, []]]];
 
 if (!isServer) exitWith { createHashMap };
 
@@ -43,13 +44,16 @@ if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
 private _commanders = AIC_ns get "commanders";
 
 if !(_side in [west, east, independent, civilian]) exitWith {
-    ["createCommander: invalid side %1", [_side]] call AIC_fnc_log;
+    ["AIC_fnc_createCommander: ""%1"" is no side a commander can have. Write west, east or independent, without quotes.", [_side]] call AIC_fnc_note;
     createHashMap
 };
 
 private _existing = _commanders getOrDefault [_side, createHashMap];
 if (count _existing > 0) exitWith {
     ["createCommander: commander for %1 already exists", [_side]] call AIC_fnc_log;
+    if (count _userSettings > 0) then {
+        ["%1 has a commander already. A second one does not start, and its settings are left out: use one AI Commander module for each side, or AIC_fnc_setSetting for one who runs.", [_side]] call AIC_fnc_note;
+    };
     // its loop ended (a script error aborted it) while it is still enabled:
     // it thinks again
     if ((_existing getOrDefault ["enabled", false]) isEqualTo true
@@ -61,57 +65,9 @@ if (count _existing > 0) exitWith {
     _existing
 };
 
-// --- settings: defaults + user overrides (type-checked against defaults)
+// --- settings: defaults + what is right of the mission maker's (he is told what is not)
 private _settings = [] call AIC_fnc_defaultSettings;
-{
-    private _key = _x;
-    private _value = _y;
-    if (isNil "_value") then { continue };
-    if (_key in _settings) then {
-        private _default = _settings get _key;
-        if (_value isEqualType _default) then {
-            _settings set [_key, _value];
-        } else {
-            ["createCommander: setting '%1' has wrong type (%2), keeping default %3", [_key, typeName _value, _default]] call AIC_fnc_log;
-        };
-    } else {
-        // unknown keys are kept so other subsystems / mission makers can extend settings
-        _settings set [_key, _value];
-    };
-} forEach _userSettings;
-
-// sanitise numeric ranges
-_settings set ["aggression", ((_settings get "aggression") max 0) min 1];
-_settings set ["retreatThreshold", ((_settings get "retreatThreshold") max 0) min 1];
-_settings set ["reserveRatio", ((_settings get "reserveRatio") max 0) min 1];
-_settings set ["loopInterval", (_settings get "loopInterval") max 5];
-_settings set ["replanMinInterval", (_settings get "replanMinInterval") max 5];
-_settings set ["objectiveRadius", (_settings get "objectiveRadius") max 25];
-_settings set ["maxAutoObjectives", (round (_settings get "maxAutoObjectives")) max 0];
-_settings set ["artyCooldown", (_settings get "artyCooldown") max 0];
-_settings set ["airCooldown", (_settings get "airCooldown") max 0];
-_settings set ["dynSimWakeRange", (_settings get "dynSimWakeRange") max 50];
-_settings set ["dynSimDistance", (_settings get "dynSimDistance") max 0];
-_settings set ["garrisonPerPriority", (_settings get "garrisonPerPriority") max 0];
-_settings set ["garrisonMovesPerCycle", (round (_settings get "garrisonMovesPerCycle")) max 0];
-_settings set ["transportMinDistance", (_settings get "transportMinDistance") max 0];
-_settings set ["heliTransportDistance", (_settings get "heliTransportDistance") max 0];
-_settings set ["paradropDistance", (_settings get "paradropDistance") max 1000];
-_settings set ["fortifyMaxObjects", (round (_settings get "fortifyMaxObjects")) max 0];
-_settings set ["transportSearchRadius", (_settings get "transportSearchRadius") max 0];
-_settings set ["cleanupDelay", (_settings get "cleanupDelay") max 0];
-_settings set ["cleanupPlayerDistance", (_settings get "cleanupPlayerDistance") max 0];
-_settings set ["cleanupMaxPerCycle", (round (_settings get "cleanupMaxPerCycle")) max 0];
-_settings set ["jevWeight", ((_settings get "jevWeight") max 0) min 1];
-_settings set ["jevMinConfidence", ((_settings get "jevMinConfidence") max 0) min 1];
-_settings set ["jevInterval", (_settings get "jevInterval") max 0];
-_settings set ["jevMaxPerMinute", (round (_settings get "jevMaxPerMinute")) max 1];
-_settings set ["jevHoldMax", (_settings get "jevHoldMax") max 0];
-_settings set ["airliftDistance", (_settings get "airliftDistance") max 0];
-_settings set ["cacheDistance", (_settings get "cacheDistance") max 0];
-_settings set ["orderDelay", (_settings get "orderDelay") max 0];
-_settings set ["qrfMinVehicleGroups", (round (_settings get "qrfMinVehicleGroups")) max 1];
-_settings set ["replaceLossesPerHour", (round (_settings get "replaceLossesPerHour")) max 0];
+_settings merge [[_userSettings, str _side] call AIC_fnc_checkSettings, true];
 
 // --- commander state
 private _cmd = createHashMapFromArray [

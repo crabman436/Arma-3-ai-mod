@@ -20,6 +20,10 @@ class CfgFunctions
             class moduleCommander {};
             class moduleObjective {};
             class moduleAttr {};
+            class note {};
+            class checkSettings {};
+            class checkMission {};
+            class setSetting {};
         };
 
         class groups

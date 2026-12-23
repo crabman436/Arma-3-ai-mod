@@ -952,6 +952,12 @@
 #define AIC_TURN_WAIT 3
 // s of real time at most for the layouts of the places before the first cycle
 #define AIC_OPENING_GROUND 1.5
+// what a mission maker is told (AIC_fnc_checkMission): the troops are looked at this long (s) after the
+// start, a headquarters with no group within AIC_CHECK_HQ m stands in nowhere, fewer ground groups than
+// AIC_CHECK_FEW are too few for garrisons and attacks
+#define AIC_CHECK_GROUPS 60
+#define AIC_CHECK_HQ 300
+#define AIC_CHECK_FEW 5
 // s between two checks of the commander loop while it waits for the next cycle
 #define AIC_REPLAN_POLL 0.5
 // min seconds between two side-chat reports of one commander

@@ -2580,7 +2580,7 @@ from the RPT:
   (`t_first_plan`), feints (`t_feint`), the postures of the front
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
   fought over (`t_contested`), late reports
-  (`t_reports`), wounded men (`t_wounded`,
+  (`t_reports`), what a mission maker is told about his mistakes (`t_notes`), wounded men (`t_wounded`,
   `t_wounded_edges`) and their collecting point (`t_wounded_point`), ammunition (`t_ammo`), supply trucks with ACE3 (`t_truck_cargo`), surrender
   (`t_surrender`), air defences (`t_airdefence`), guns that move and answer
   (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), whom the trucks serve first (`t_rides_first`), help for a place under attack before everything else (`t_rides_help`), trucks that drive ahead and pick up squads on the march (`t_rides_ahead`), a truck that stands near the front in calm times (`t_front_truck`), supply convoys (`t_convoy`), depots (`t_depots`), planes
