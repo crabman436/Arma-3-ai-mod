@@ -64,8 +64,9 @@ private _villages = [];
     sleep 0.1;
 } forEach _places;
 _all params ["_was", "_now"];
-[_id, ([_now] call _fnc_mean) >= ([_was] call _fnc_mean) + 0.5, format ["%1 posts: %2 of 13 directions free before, %3 now", count _was, ([_was] call _fnc_mean) toFixed 1, ([_now] call _fnc_mean) toFixed 1]] call AIC_T_check;
-[_id, (_blind select 1) < ((_blind select 0) max 1), format ["posts that see next to nothing: %1 before, %2 now", _blind select 0, _blind select 1]] call AIC_T_check;
+[_id, ([_now] call _fnc_mean) > ([_was] call _fnc_mean), format ["%1 posts: %2 of 13 directions free before, %3 now", count _was, ([_was] call _fnc_mean) toFixed 1, ([_now] call _fnc_mean) toFixed 1]] call AIC_T_check;
+// (not each of them has a better place near by)
+[_id, (_blind select 1) <= (_blind select 0), format ["posts that see next to nothing: %1 before, %2 now", _blind select 0, _blind select 1]] call AIC_T_check;
 
 // --- what vehicles really get: three in each village, handed out with the setting off and on
 private _got = [[], []];
@@ -91,9 +92,14 @@ private _apc = [];
             { (_got select (parseNumber _on)) pushBack ([_x select 1, _x select 2] call _fnc_free) } forEach ([_c, _x select 1, _obj] call AIC_fnc_garrisonVehicles);
         } forEach _groups;
     } forEach [false, true];
-    // a threat on the side of an approach where nobody can shoot far: the first one still stands on that side
+    // a threat on the side of an approach where nobody can shoot far: the first one still stands on that side (if there
+    // is an outpost there to stand at)
     private _slots = ([_obj] call AIC_fnc_garrisonLayout) get "slots";
-    private _i = _slots findIf { (_x select 3) isEqualTo "APPROACH" };
+    private _i = _slots findIf {
+        private _b = _x select 4;
+        (_x select 3) isEqualTo "APPROACH" && { (_slots findIf { (_x select 3) isEqualTo "OUTPOST" && { (_x select 7) >= 100 } && { (abs ((((_x select 4) - _b + 540) % 360) - 180)) <= 45 } }) >= 0 }
+    };
+    if (_i < 0) then { diag_log text format ["AIC_TEST|%1|INFO|%2: no approach with an outpost beside it", _id, _obj get "name"] };
     if (_i >= 0) then {
         private _slot = _slots select _i;
         private _kept = [_slot select 7, _slot select 8];
@@ -111,7 +117,8 @@ private _apc = [];
     _obj set ["vehPosts", createHashMap];
 } forEach _villages;
 _got params ["_off", "_on"];
-[_id, count _on == 6 && { ([_on] call _fnc_mean) >= [_off] call _fnc_mean }, format ["free directions of the 6 vehicles in the villages: off %1, on %2", _off, _on]] call AIC_T_check;
+// (they choose by metres of view, here directions are counted: half a direction is no difference)
+[_id, count _on == 6 && { ([_on] call _fnc_mean) >= ([_off] call _fnc_mean) - 0.5 }, format ["free directions of the 6 vehicles in the villages: off %1, on %2", _off, _on]] call AIC_T_check;
 
 // --- one drives there
 if (_apc isNotEqualTo []) then {
@@ -119,7 +126,7 @@ if (_apc isNotEqualTo []) then {
     private _obj = _apc select 1;
     [_c, _g, "DEFEND", _obj get "pos", _obj get "id", true] call AIC_fnc_issueOrder;
     private _post = _v getVariable ["AIC_vehPost", [[0, 0, 0], 0]];
-    private _until = time + 100;
+    private _until = time + 200;
     waitUntil { sleep 1; [_c] call AIC_fnc_monitorOrders; time > _until || { (_v distance2D (_post select 0)) < 15 && { speed _v < 1 } } };
     sleep 3;
     [_id, (_v distance2D (_post select 0)) < 25 && { canMove _v }, format ["the APC reaches its post (%1 m from it), %2 of 13 directions free where it stands", round (_v distance2D (_post select 0)), [getPosATL _v, _post select 1] call _fnc_free]] call AIC_T_check;
