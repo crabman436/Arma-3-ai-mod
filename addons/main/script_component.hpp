@@ -212,6 +212,8 @@
 // main one, the share of the attack force held back as reserve and when it
 // goes in at the latest (s after contact)
 #define AIC_OP_SUPPORT_RANGE 5000
+// (a supporting attack gets this times what it needs, the main one the rest)
+#define AIC_OP_SUPPORT_MASS 1.3
 #define AIC_OP_RESERVE_SHARE 0.2
 #define AIC_OP_RESERVE_WAIT 900
 // called off with this share of its men lost, at aggression 0 and at 1, once

@@ -100,7 +100,7 @@ User-tunable values are settings, not constants.
 | `AIC_ATTACKS_OFFENSIVE`, `AIC_ATTACKS_BALANCED`, `AIC_ATTACK_RATIO`, `AIC_ATTACK_MIN_FORCE` | 3, 2, 2, 8 | allocateForces: attacks at once, attack sizing |
 | `AIC_KEEP_SHARE_LOW`, `AIC_KEEP_SHARE_HIGH` | 0.67, 0.33 | allocateForces: share of the manoeuvre power kept back at aggression 0 and 1; the rest is the attack force |
 | `AIC_ATTACK_FORCE_PER`, `AIC_ATTACKS_MAX` | 100, 6 | allocateForces: one attack at once per this much attack force, at most this many |
-| `AIC_OP_SUPPORT_RANGE`, `AIC_OP_RESERVE_SHARE`, `AIC_OP_RESERVE_WAIT` | 5000, 0.2, 900 | operationCycle, allocateForces: supporting attacks within this of the main one; share of the attack force held back; longest wait of the reserve after contact |
+| `AIC_OP_SUPPORT_RANGE`, `AIC_OP_SUPPORT_MASS`, `AIC_OP_RESERVE_SHARE`, `AIC_OP_RESERVE_WAIT` | 5000, 1.3, 0.2, 900 | operationCycle, allocateForces: supporting attacks within this of the main one; a supporting attack gets this times what it needs; share of the attack force held back; longest wait of the reserve after contact |
 | `AIC_OP_LOSS_LOW`, `AIC_OP_LOSS_HIGH`, `AIC_OP_LOSS_MEN` | 0.3, 0.5, 24 | operationCycle: share of its men lost at which an operation is called off, at aggression 0 and 1, once this many were sent |
 | `AIC_OP_STALE`, `AIC_OP_PAUSE_WON`, `AIC_OP_PAUSE_LOST` | 900, 300, 900 | operationCycle: dropped when nobody set out for that long; pause after a success, after a failure |
 | `AIC_ATTACK_MASS`, `AIC_MASS_PER_CYCLE` | 2, 12 | allocateForces: the rest of the attack force joins the attacks: limit (x required power) for all but the main effort, new groups per cycle |

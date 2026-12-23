@@ -1535,8 +1535,9 @@ private _fnc_release = {
 // ---------------------------------------------------------------------------
 // The main effort, the attack that needs the most, takes all that is left;
 // the others up to AIC_ATTACK_MASS times what they need. A few groups per
-// cycle, so they set out one after another
-if (_manageGarrisons && {_stance == "OFFENSIVE"} && {_attackForce > 0} && {_holdReason == ""}) then {
+// cycle, so they set out one after another. Nobody joins while the army
+// draws breath after an operation
+if (_manageGarrisons && {_stance == "OFFENSIVE"} && {_attackForce > 0} && {_holdReason == ""} && {!_opGate || {count _op > 0}}) then {
     private _attacks = _staffedAttackTargets select {(_x get "kind") == "OBJ" && {!(_x getOrDefault ["walkIn", false])}};
     if (_attacks isEqualTo []) exitWith {};
     // all power attacking or on its way there
@@ -1569,7 +1570,7 @@ if (_manageGarrisons && {_stance == "OFFENSIVE"} && {_attackForce > 0} && {_hold
     // the others first (their share is small), the main effort takes the rest
     {
         private _target = _x;
-        private _limit = if ((_target get "id") == _mainId) then {1e9} else {(_target get "required") * AIC_ATTACK_MASS};
+        private _limit = if ((_target get "id") == _mainId) then {1e9} else {(_target get "required") * ([AIC_ATTACK_MASS, AIC_OP_SUPPORT_MASS] select (_mi >= 0))};
         private _order = [];
         private _cands = (call _fnc_remaining) select {!(_x get "shaky") && {[_x, _target] call _fnc_mayLeave}};
         // (those already on it first: they are not swapped for others)
@@ -1579,10 +1580,10 @@ if (_manageGarrisons && {_stance == "OFFENSIVE"} && {_attackForce > 0} && {_hold
         {
             private _info = _cands select (_x select 2);
             private _res = _info get "opReserve";
-            if (_out >= _force || {!_res && {_new >= AIC_MASS_PER_CYCLE}} || {!_res && {(_target get "committed") >= _limit}}) exitWith {};
+            if (!_res && {_out >= _force || {_new >= AIC_MASS_PER_CYCLE} || {(_target get "committed") >= _limit}}) exitWith {};
             private _raw = _info get "rawPower";
-            // (only what still fits in the attack force)
-            if ((_out + _raw) > (_force * 1.05)) then {continue};
+            // (only what still fits in the attack force; the reserve was kept out of it)
+            if (!_res && {(_out + _raw) > (_force * 1.05)}) then {continue};
             if !([_info, _target] call _fnc_mayLeave) then {continue};
             if !([_info, _target] call _fnc_takeFromGarrison) then {continue};
             private _eff = (_info get "power") * ([_info get "type", "ATTACK", _target get "urban"] call _fnc_suit);

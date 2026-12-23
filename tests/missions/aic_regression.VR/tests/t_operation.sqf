@@ -11,14 +11,13 @@ private _c = [west, [
 private _base = [_c, _basePos, "OpBase", 300, 1, "MARKER"] call AIC_fnc_addObjective;
 _base set ["owner", west];
 _base set ["isBase", true];
-// a held village half way: the reserve waits there
-private _village = [_c, [0, 0] call AIC_T_at, "OpVillage", 200, 1, "MARKER"] call AIC_fnc_addObjective;
+// a held village half way: the reserve waits there (the commander's own HQ is at the centre)
+private _village = [_c, [800, 0] call AIC_T_at, "OpVillage", 200, 1, "MARKER"] call AIC_fnc_addObjective;
 _village set ["owner", west];
 private _towns = [["OpMain", [1800, 0], 5], ["OpFlank", [1800, 1500], 3], ["OpFar", [-2500, 7000], 4]] apply {
     _x params ["_name", "_at", "_prio"];
     private _o = [_c, _at call AIC_T_at, _name, 200, _prio, "MARKER"] call AIC_fnc_addObjective;
     _o set ["owner", east];
-    _o set ["estPower", 20];
     _o
 };
 _towns params ["_main", "_flank", "_farTown"];
@@ -38,7 +37,7 @@ private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };
 // one step of the commander, as AIC_fnc_commanderCycle does it; the plan is carried out in the records
 private _fnc_plan = {
     params [["_stance", "OFFENSIVE"]];
-    { _x set ["ownerTime", time]; _x set ["reconTime", time]; } forEach _towns;
+    { _x set ["ownerTime", time]; _x set ["reconTime", time]; _x set ["estPower", [20, 10, 20] select _forEachIndex]; } forEach _towns;
     _c set ["stance", _stance];
     _c deleteAt "garrisonsTime";
     [_c] call AIC_fnc_scoreObjectives;
@@ -74,7 +73,13 @@ _farTown set ["priority", 4];
 // --- the reserve goes where it goes well: the support is in its village ---------------------
 private _in = _squads select { private _r = _x call _fnc_rec; (_r getOrDefault ["objective", ""]) == _fid };
 { { _x setPosATL ((_flank get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _x); } forEach _in;
-_c set ["assaults", createHashMapFromArray ([_mid, _fid] apply { [_x, createHashMapFromArray [["id", _x], ["key", _x], ["pos", ([_c, _x] call AIC_fnc_getObjective) get "pos"], ["state", "GO"], ["stage", []], ["time", time], ["goTime", time], ["contactTime", time], ["blocks", []], ["cleared", []]]] })];
+_c set ["assaults", createHashMap];
+{
+    private _a = [_c, _squads select 0, ([_c, _x] call AIC_fnc_getObjective) get "pos", _x] call AIC_fnc_assaultFor;
+    _a set ["state", "GO"];
+    _a set ["goTime", time];
+    _a set ["contactTime", time];
+} forEach [_mid, _fid];
 call _fnc_plan;
 _op = _c get "operation";
 [_id, (_op getOrDefault ["reserveTo", ""]) == _fid, format ["the reserve is sent to the attack that goes well (%1)", _op getOrDefault ["reserveTo", ""]]] call AIC_T_check;

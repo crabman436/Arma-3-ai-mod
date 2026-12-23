@@ -168,7 +168,8 @@ if (count _op > 0) then {
     } forEach _men;
     private _lossShare = if (_sent < AIC_OP_LOSS_MEN) then {0} else {_dead / _sent};
     _op set ["lossShare", _lossShare];
-    private _live = _ids select {_x in _assaults};
+    // (also one that was its main attack before)
+    private _live = (_ids + ((keys _men) - _ids)) select {_x in _assaults};
 
     private _done = call {
         if !(_main in _byId) exitWith {["gone", 0] call _fnc_end; true};
