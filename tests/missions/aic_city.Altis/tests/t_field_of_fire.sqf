@@ -78,12 +78,21 @@ private _apc = [];
     {
         private _q = [_p getPos [60, _forEachIndex * 120], 120] call AIC_fnc_roadPos;
         private _v = [_x, _q] call AIC_T_veh;
+        // (along the street, not across it between the walls)
+        private _road = roadAt _q;
+        if (!isNull _road) then { (getRoadInfo _road) params ["", "", "", "", "", "", "_a", "_b"]; (_v select 0) setDir (_a getDir _b) };
         _groups pushBack _v;
         sleep 0.2;
     } forEach ["I_APC_Wheeled_03_cannon_F", "I_MRAP_03_hmg_F", "I_MRAP_03_hmg_F"];
     sleep 1;
     [_c] call AIC_fnc_registerGroups;
     [_c] call AIC_fnc_updateGroups;
+    // (the post of a squad that does not defend this place is free again: without this all three get the same one)
+    private _recs = _groups apply { (_c get "groupData") getOrDefault [hashValue (_x select 1), createHashMap] };
+    private _were = _recs apply { [_x getOrDefault ["task", "IDLE"], _x getOrDefault ["objective", ""]] };
+    { _x set ["task", "DEFEND"]; _x set ["objective", _obj get "id"] } forEach _recs;
+    [_id, (_groups findIf { !canMove (_x select 0) }) < 0 && { (_recs findIf { !((_x getOrDefault ["type", ""]) in ["MOTOR", "MECH", "ARMOR"]) }) < 0 },
+        format ["setup: three vehicles in %1 that can move (%2)", _obj get "name", _recs apply { _x getOrDefault ["type", ""] }]] call AIC_T_check;
     {
         private _on = _x;
         _set set ["fieldOfFire", _on];
@@ -92,6 +101,7 @@ private _apc = [];
             { (_got select (parseNumber _on)) pushBack ([_x select 1, _x select 2] call _fnc_free) } forEach ([_c, _x select 1, _obj] call AIC_fnc_garrisonVehicles);
         } forEach _groups;
     } forEach [false, true];
+    { _x set ["task", (_were select _forEachIndex) select 0]; _x set ["objective", (_were select _forEachIndex) select 1] } forEach _recs;
     // a threat on the side of an approach where nobody can shoot far: the first one still stands on that side (if there
     // is an outpost there to stand at)
     private _slots = ([_obj] call AIC_fnc_garrisonLayout) get "slots";
@@ -108,7 +118,10 @@ private _apc = [];
         _obj set ["vehPosts", createHashMap];
         private _dir = _slot select 4;
         private _post = ([_c, (_groups select 0) select 1, _obj, _p getPos [900, _dir]] call AIC_fnc_garrisonVehicles) param [0, [objNull, _p, 0]];
-        private _off = abs ((((_p getDir (_post select 1)) - _dir + 540) % 360) - 180);
+        // (which side a post is on goes by the post itself, AIC_fnc_garrisonVehicles; its clearer place may lie 15 degrees and more beside it)
+        private _own = _slots select { (_x select 1) isEqualTo (_post select 1) || { (_x select 8) isNotEqualTo [] && { ((_x select 8) select 0) isEqualTo (_post select 1) } } };
+        private _b = if (_own isEqualTo []) then { _p getDir (_post select 1) } else { (_own select 0) select 4 };
+        private _off = abs (((_b - _dir + 540) % 360) - 180);
         [_id, _off <= 80, format ["%1: threat from %2 deg, its approach is shut in: the post is %3 deg off that side", _obj get "name", round _dir, round _off]] call AIC_T_check;
         _slot set [7, _kept select 0];
         _slot set [8, _kept select 1];
