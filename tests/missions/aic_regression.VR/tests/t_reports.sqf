@@ -71,6 +71,8 @@ private _j = [_c2, _foes2 select 0] call _fnc_knows;
 { { deleteVehicle _x } forEach (units _x) } forEach (_own2 + _foes2);
 [west] call AIC_fnc_removeCommander;
 sleep 1;
+// (his arrival lies AIC_RECON_DWELL s back: a time below 0 would mean that he is not there yet)
+waitUntil { sleep 1; time > AIC_RECON_DWELL + 10 };
 ([true, [[2500, 0], [-2500, 0]]] call _fnc_setup) params ["_c3", "_own3", "_foes3"];
 private _gd3 = _c3 get "groupData";
 private _jobs = [0, 1] apply {
