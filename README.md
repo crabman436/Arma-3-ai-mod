@@ -1710,10 +1710,12 @@ are out at once. Mines the side knew of when its general started, and those of
 its own and of friendly sides, are left alone.
 
 **Feints** (`feints`, with `operations`). Once men are on their way to the main
-attack of an operation, one or two squads that can be spared show themselves at
-another enemy place, 1.2 to 8 km from it. They stay 200 m from its edge, fire at
-it and do not go in. After seven minutes, or with a quarter of their men lost,
-they go home. One feint per operation.
+attack of an operation, one or two squads that can be spared, up to a third of
+the waiting reserve among them, show themselves at another enemy place nobody
+attacks, 1.2 to 8 km from it. They stay 200 m from its edge, fire at it and do
+not go in. After seven minutes, with a quarter of their men lost, or when a real
+attack goes there, they go home. While the main attack is ready and waits for its
+hour (`hHour`) they stay longer. One feint per operation.
 
 **Early withdrawals** (`plannedWithdrawal`, with `frontPostures`). In the
 DEFENSIVE posture the general gives up a place that is no base when a much

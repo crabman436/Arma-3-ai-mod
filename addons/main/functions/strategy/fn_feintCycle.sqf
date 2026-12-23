@@ -5,14 +5,22 @@
  *   to its main attack, one or two groups that can be spared show themselves
  *   at another enemy place, AIC_FEINT_APART_MIN to AIC_FEINT_APART_MAX m from
  *   the main attack, so the enemy looks there and sends his reserve the wrong
- *   way. One per operation. The groups (task "FEINT") drive or walk to
+ *   way. One per operation. A place in the plan of the operation counts too, as
+ *   long as nobody was sent to attack it. Besides groups their garrisons can
+ *   spare up to one in AIC_FEINT_RESERVE of the operation's waiting reserve may
+ *   go (the plan leaves nobody else over, as a rule); they are its reserve again
+ *   afterwards. The groups (task "FEINT") drive or walk to
  *   AIC_FEINT_STANDOFF m from the edge of the place, fire at known enemies
  *   and at the buildings on that side (AIC_fnc_suppressWatch), the guns may
  *   lay a little smoke there as before an attack. They do not go in: after
- *   AIC_FEINT_TIME s, with a quarter of the men lost, or when the operation
- *   is over, they go home.
+ *   AIC_FEINT_TIME s, with a quarter of the men lost, when the operation is
+ *   over or a real attack goes there, they go home. While the main attack
+ *   waits for its hour (AIC_fnc_hHour) they stay on, AIC_HHOUR_WAIT s at most,
+ *   until it is in. Why there is none is logged once per operation and reason
+ *   (operation key "feintWhy").
  *   Commander key "feint" (HashMap, empty = none): "n" (operation), "target"
- *   (objective id), "groups", "men", "state" ("GO", "SHOW"), "since".
+ *   (objective id), "groups", "men", "state" ("GO", "SHOW"), "since",
+ *   "reserve" (the groups that came from the reserve).
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -45,19 +53,32 @@ if (count _feint > 0) exitWith {
     private _lost = ({!alive _x} count _men) / ((count _men) max 1);
     private _age = _now - (_feint get "since");
     private _show = (_feint get "state") isEqualTo "SHOW";
+    // (the main attack is ready and waits for its hour, or has just gone in)
+    private _mainA = (_cmd getOrDefault ["assaults", createHashMap]) getOrDefault [_op getOrDefault ["main", ""], createHashMap];
+    private _stay = "hReady" in _mainA && {
+        (_mainA getOrDefault ["state", ""]) isEqualTo "STAGE" || {(_now - (_mainA getOrDefault ["goTime", -1e6])) < 120}
+    };
     private _why = switch (true) do {
         case (!_on): {"switched off"};
         case (_groups isEqualTo []): {"nobody left"};
         case (count _obj == 0 || {(_obj getOrDefault ["owner", sideUnknown]) isEqualTo _side}): {"the place is ours"};
         case (count _op == 0 || {(_op get "n") != (_feint get "n")}): {"the operation is over"};
+        case ((_feint get "target") in (_cmd getOrDefault ["assaults", createHashMap])): {"a real attack goes there now"};
         case (_lost >= AIC_FEINT_LOSSES): {"losses"};
-        case (_show && {_age > AIC_FEINT_TIME}): {"done"};
+        case (_show && {_age > (AIC_FEINT_TIME + ([0, AIC_HHOUR_WAIT] select _stay))}): {"done"};
         case (!_show && {_age > AIC_FEINT_WALK}): {"they did not get there"};
         default {""};
     };
     if (_why isNotEqualTo "") exitWith {
+        // (the operation goes on and its reserve still waits: they belong to it again)
+        private _reserve = if (count _op > 0 && {(_op get "n") == (_feint get "n")} && {(_op getOrDefault ["reserveTo", ""]) isEqualTo ""}) then {_feint getOrDefault ["reserve", []]} else {[]};
         {
             private _rec = _x call _fnc_rec;
+            if (_x in _reserve) then {
+                [_rec, true] call AIC_fnc_setIdle;
+                _rec set ["opReserve", true];
+                continue;
+            };
             private _home = _rec getOrDefault ["home", ""];
             private _hObj = if (_home isEqualTo "") then {createHashMap} else {[_cmd, _home] call AIC_fnc_getObjective};
             if (count _hObj > 0 && {(_hObj getOrDefault ["owner", sideUnknown]) isEqualTo _side}) then {
@@ -141,7 +162,15 @@ private _main = _op get "main";
 if (((_op get "men") getOrDefault [_main, []]) isEqualTo []) exitWith {createHashMap};
 private _mainPos = ([_cmd, _main] call AIC_fnc_getObjective) getOrDefault ["pos", []];
 if (count _mainPos < 2) exitWith {createHashMap};
-private _taken = [_main] + (_op get "supports");
+private _fnc_none = {
+    params ["_why"];
+    private _said = _op getOrDefault ["feintWhy", [], true];
+    if (_why in _said) exitWith {};
+    _said pushBack _why;
+    ["%1: operation %2: no feint yet, %3", [_side, _op get "n", _why]] call AIC_fnc_log;
+};
+private _assaults = _cmd getOrDefault ["assaults", createHashMap];
+private _taken = [_main] + ((_op get "supports") select {_x in _assaults || {((_op get "men") getOrDefault [_x, []]) isNotEqualTo []}});
 private _places = (_cmd getOrDefault ["objectives", []]) select {
     _x isEqualType createHashMap && {
         private _owner = _x getOrDefault ["owner", sideUnknown];
@@ -151,15 +180,19 @@ private _places = (_cmd getOrDefault ["objectives", []]) select {
             && {(_p distance2D _mainPos) >= AIC_FEINT_APART_MIN} && {(_p distance2D _mainPos) <= AIC_FEINT_APART_MAX}
     }
 };
-if (_places isEqualTo []) exitWith {createHashMap};
+if (_places isEqualTo []) exitWith {["no other enemy place to show up at"] call _fnc_none; createHashMap};
 
 // who can be spared, and where he could be soonest
 private _best = [];
+private _waits = (_op getOrDefault ["reserveTo", ""]) isEqualTo "";
+private _held = 0; // groups in the reserve
 {
     private _rec = _y;
+    private _res = _rec isEqualType createHashMap && {(_rec getOrDefault ["opReserve", false]) isEqualTo true};
+    if (_res) then {_held = _held + 1};
     if (!(_rec isEqualType createHashMap) || {!((_rec getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH"])}
         || {!((_rec getOrDefault ["task", ""]) in ["DEFEND", "PATROL", "IDLE"])} || {(_rec getOrDefault ["transportOnly", false]) isEqualTo true}
-        || {(_rec getOrDefault ["antiAir", false]) isEqualTo true} || {(_rec getOrDefault ["role", ""]) isEqualTo "QRF"} || {_rec getOrDefault ["opReserve", false]}
+        || {(_rec getOrDefault ["antiAir", false]) isEqualTo true} || {(_rec getOrDefault ["role", ""]) isEqualTo "QRF"} || {_res && {!_waits}}
         || {(_rec getOrDefault ["outpost", []]) isNotEqualTo []} || {(_rec getOrDefault ["brokenUntil", -1]) > _now} || {(_rec getOrDefault ["strength", 1]) < 0.7}
         || {(_rec getOrDefault ["ammo", 1]) < AIC_AMMO_LOW}) then {continue};
     private _g = _rec getOrDefault ["group", grpNull];
@@ -170,23 +203,32 @@ private _best = [];
     {
         private _d = (_x get "pos") distance2D _l;
         if (_d > ([AIC_FEINT_DRIVE, AIC_FEINT_MARCH] select _walks)) then {continue};
-        _best pushBack [_d * ([1, 2.5] select _walks), count _best, _g, _x];
+        // (rather somebody who is not in the reserve)
+        _best pushBack [_d * ([1, 2.5] select _walks) + ([0, 1500] select _res), count _best, _g, _x, _res];
     } forEach _places;
 } forEach _groupData;
-if (_best isEqualTo []) exitWith {createHashMap};
+if (_best isEqualTo []) exitWith {["nobody free is near enough to another enemy place"] call _fnc_none; createHashMap};
 _best sort true;
 
 private _target = createHashMap;
 private _groups = [];
+private _reserve = [];
+private _reserveMax = floor (_held / AIC_FEINT_RESERVE);
 {
-    _x params ["", "", "_g", "_place"];
+    _x params ["", "", "_g", "_place", "_res"];
     if (count _target > 0 && {_place isNotEqualTo _target}) then {continue};
-    if !([_cmd, _g] call AIC_fnc_canLeaveGarrison) then {continue};
+    if (_res) then {
+        if (count _reserve >= _reserveMax) then {continue};
+        _reserve pushBack _g;
+    } else {
+        if !([_cmd, _g] call AIC_fnc_canLeaveGarrison) then {continue};
+    };
     _target = _place;
     _groups pushBack _g;
     if (count _groups >= AIC_FEINT_GROUPS) exitWith {};
 } forEach _best;
-if (_groups isEqualTo []) exitWith {createHashMap};
+if (_groups isEqualTo []) exitWith {["nobody can be spared"] call _fnc_none; createHashMap};
+{(_x call _fnc_rec) deleteAt "opReserve"} forEach _reserve;
 
 private _pos = _target get "pos";
 private _radius = _target getOrDefault ["radius", 300];
@@ -219,9 +261,9 @@ private _men = [];
 } forEach _groups;
 _op set ["feinted", true];
 _feint = createHashMapFromArray [
-    ["n", _op get "n"], ["target", _target get "id"], ["groups", _groups], ["men", _men], ["state", "GO"], ["since", _now]
+    ["n", _op get "n"], ["target", _target get "id"], ["groups", _groups], ["men", _men], ["state", "GO"], ["since", _now], ["reserve", _reserve]
 ];
 _cmd set ["feint", _feint];
-["%1: operation %2: %3 groups feint at '%4', %5 m from the main attack", [_side, _op get "n", count _groups, _target get "id", round (_pos distance2D _mainPos)]] call AIC_fnc_log;
+["%1: operation %2: %3 groups (%6 of the reserve) feint at '%4', %5 m from the main attack", [_side, _op get "n", count _groups, _target get "id", round (_pos distance2D _mainPos), count _reserve]] call AIC_fnc_log;
 
 _feint

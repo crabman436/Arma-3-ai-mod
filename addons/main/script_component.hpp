@@ -309,7 +309,8 @@
 #define AIC_OP_PAUSE_LOST 900
 // feints (AIC_fnc_feintCycle): m between the place and the main attack, groups,
 // m from the edge of the place, m on foot / on wheels they may have to go, s for
-// the way, s they show themselves, share of the men lost that ends it
+// the way, s they show themselves, share of the men lost that ends it, one in
+// RESERVE groups of the operation's reserve may go
 #define AIC_FEINT_APART_MIN 1200
 #define AIC_FEINT_APART_MAX 8000
 #define AIC_FEINT_GROUPS 2
@@ -319,6 +320,7 @@
 #define AIC_FEINT_WALK 1200
 #define AIC_FEINT_TIME 420
 #define AIC_FEINT_LOSSES 0.25
+#define AIC_FEINT_RESERVE 3
 #define AIC_MASS_PER_CYCLE 12
 // the same in the opening plan: everybody knows his task when the battle starts
 #define AIC_MASS_OPENING 48

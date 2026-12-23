@@ -201,21 +201,27 @@ private _fnc_hitch = {
     };
     private _back = (-_rear) + 5 + _front;
     private _long = _back + _front + 1.5;
-    private _i = _dirs findIf {
-        private _d = _x;
-        ([_back, -9] findIf {
-            private _q = _tp getPos [_x, _d + 180];
-            (nearestTerrainObjects [_q, ["TREE", "SMALL TREE", "BUILDING", "HOUSE", "WALL", "FENCE", "ROCK", "ROCKS", "POWER LINES"], 5, false]) isNotEqualTo []
-            || {((_q nearEntities [["LandVehicle", "Air"], 5]) - [_tower, _v]) isNotEqualTo []}
-        }) < 0
-        && {
-            private _l = _tp getPos [2, _d + 90];
-            private _r = _tp getPos [2, _d - 90];
-            private _lb = _l getPos [_long, _d + 180];
-            private _rb = _r getPos [_long, _d + 180];
-            ([[_l, _lb], [_r, _rb], [_l, _rb], [_r, _lb], [_lb, _rb]] findIf {!(_x call _fnc_clear)}) < 0
+    private _fnc_side = {
+        params ["_kinds"];
+        _dirs findIf {
+            private _d = _x;
+            ([_back, -9] findIf {
+                private _q = _tp getPos [_x, _d + 180];
+                (nearestTerrainObjects [_q, ["TREE", "SMALL TREE", "BUILDING", "HOUSE", "WALL", "FENCE", "ROCK", "ROCKS", "POWER LINES"], 5, false]) isNotEqualTo []
+                || {((_q nearEntities [_kinds, 5]) - [_tower, _v]) isNotEqualTo []}
+            }) < 0
+            && {
+                private _l = _tp getPos [2, _d + 90];
+                private _r = _tp getPos [2, _d - 90];
+                private _lb = _l getPos [_long, _d + 180];
+                private _rb = _r getPos [_long, _d + 180];
+                ([[_l, _lb], [_r, _rb], [_l, _rb], [_r, _lb], [_lb, _rb]] findIf {!(_x call _fnc_clear)}) < 0
+            }
         }
     };
+    // (rather where nobody stands: the vehicle is put down there)
+    private _i = [["LandVehicle", "Air", "CAManBase"]] call _fnc_side;
+    if (_i < 0) then {_i = [["LandVehicle", "Air"]] call _fnc_side};
     if (_i < 0) exitWith {"no room"};
     if (_turn) then {
         _dir = _dirs select _i;

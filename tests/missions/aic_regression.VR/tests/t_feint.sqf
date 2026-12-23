@@ -1,6 +1,7 @@
 // a feint (AIC_fnc_feintCycle): while the main attack is on its way two squads show themselves at
 // another enemy place, fire at it and do not go in; the enemy's planner sends men there; it ends
-// with the operation, with losses, and there is one per operation
+// with the operation, with losses, and there is one per operation. With nobody else to spare the
+// reserve sends some, also to a place of the plan nobody attacks
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "FEINT";
@@ -126,6 +127,37 @@ sleep 1;
 [_c] call AIC_fnc_updateGroups;
 _f = [_c] call AIC_fnc_feintCycle;
 [_id, _second isNotEqualTo [] && { count _f == 0 }, format ["%1 of %2 men lost: the feint is broken off", { !alive _x } count _men, count _men]] call AIC_T_check;
+
+// --- everybody is in the reserve, and the plan names both places ------------------------------
+[_c] call AIC_fnc_updateGroups;
+private _left = _squads select { { alive _x } count units _x >= 6 };
+_left pushBack ([west, [1700, -1410] call AIC_T_at, 8] call AIC_T_squad);
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+{
+    private _r = _x call _fnc_rec;
+    { _r set _x } forEach [["task", "DEFEND"], ["objective", _village get "id"], ["taskPos", _village get "pos"], ["home", _village get "id"], ["taskTime", time - 1000], ["opReserve", true]];
+} forEach _left;
+_c deleteAt "garrisonsTime";
+_c deleteAt "garrisonsSig";
+[_c] call AIC_fnc_garrisonStatus;
+[4, units _attack] call _fnc_op;
+(_c get "operation") set ["supports", [_other get "id"]];
+(_c get "operation") set ["reserveTo", _main get "id"];
+[_id, count ([_c] call AIC_fnc_feintCycle) == 0, "the reserve is sent in: nobody of it goes on a feint"] call AIC_T_check;
+(_c get "operation") set ["reserveTo", ""];
+(_c get "operation") set ["men", createHashMapFromArray [[_main get "id", units _attack], [_other get "id", units _attack]]];
+[_id, count ([_c] call AIC_fnc_feintCycle) == 0, "no feint at a place that is attacked"] call AIC_T_check;
+(_c get "operation") set ["men", createHashMapFromArray [[_main get "id", units _attack]]];
+_f = [_c] call AIC_fnc_feintCycle;
+private _third = _f getOrDefault ["groups", []];
+[_id, count _left >= 3 && { count _third == (floor (count _left / AIC_FEINT_RESERVE)) min AIC_FEINT_GROUPS } && { (_f getOrDefault ["target", ""]) isEqualTo (_other get "id") } && { (_third findIf { (_x call _fnc_rec) getOrDefault ["opReserve", false] }) < 0 },
+    format ["%1 of %2 squads of the reserve feint at '%3', which nobody attacks", count _third, count _left, _f getOrDefault ["target", ""]]] call AIC_T_check;
+_c set ["assaults", createHashMapFromArray [[_other get "id", createHashMapFromArray [["state", "STAGE"]]]]];
+_f = [_c] call AIC_fnc_feintCycle;
+[_id, count _f == 0 && { _third isNotEqualTo [] } && { (_third findIf { !((_x call _fnc_rec) getOrDefault ["opReserve", false]) || { ((_x call _fnc_rec) getOrDefault ["task", ""]) isEqualTo "FEINT" } }) < 0 },
+    "a real attack goes there: the feint ends, they are the reserve again"] call AIC_T_check;
+_c set ["assaults", createHashMap];
 [3, units _attack] call _fnc_op;
 (_c get "settings") set ["feints", false];
 [_id, count ([_c] call AIC_fnc_feintCycle) == 0, "setting off: no feint"] call AIC_T_check;
