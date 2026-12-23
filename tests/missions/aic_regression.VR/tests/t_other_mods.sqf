@@ -123,10 +123,45 @@ _asked = 0;
     ["B_Truck_01_transport_F", 0, "MOTOR"], ["B_MRAP_01_F", 0, "MOTOR"], ["B_MRAP_01_hmg_F", 1, "MOTOR"], ["B_MRAP_01_gmg_F", 2, "MOTOR"],
     ["B_APC_Wheeled_01_cannon_F", 2, "MECH"], ["B_APC_Tracked_01_rcws_F", 2, "MECH"], ["O_APC_Tracked_02_cannon_F", 2, "MECH"],
     ["I_APC_tracked_03_cannon_F", 2, "MECH"], ["O_MBT_02_cannon_F", 2, "ARMOR"], ["I_MBT_03_cannon_F", 2, "ARMOR"],
-    ["B_MBT_01_arty_F", 2, "ARTY"], ["B_Heli_Light_01_F", 0, "HELI"], ["B_Heli_Transport_01_F", 1, "HELI"], ["O_Heli_Light_02_unarmed_F", 0, "HELI"],
+    ["B_MBT_01_cannon_F", 2, "ARMOR"], ["B_MBT_01_TUSK_F", 2, "ARMOR"], ["B_MBT_01_arty_F", 2, "ARTY"], ["B_Heli_Light_01_F", 0, "HELI"], ["B_Heli_Transport_01_F", 1, "HELI"], ["O_Heli_Light_02_unarmed_F", 0, "HELI"],
     // unarmed ones of other mods with switches and jammers for weapons
     ["rhs_tigr_m_vdv", 0, "MOTOR"], ["rhsusf_m1025_w", 0, "MOTOR"], ["RHS_Mi8mt_Cargo_vvs", 0, "HELI"], ["rhsusf_CH53E_USMC", 0, "HELI"],
     ["CUP_B_CH53E_USMC", 0, "HELI"], ["RHS_M2A3", 2, "MECH"], ["rhs_t72ba_tv", 2, "ARMOR"],
     ["rhs_bmd2", 2, "MECH"], ["rhsgref_ins_g_bmd2", 2, "MECH"], ["CUP_B_M2Bradley_USA_D", 2, "MECH"], ["CUP_B_M1A2C_TUSK_II_Desert_US_Army", 2, "ARMOR"]
 ];
 [_id, _wrong isEqualTo [], format ["armament and type of %1 vehicles; wrong: %2", _asked, _wrong]] call AIC_T_check;
+
+// ---- before and after, for every tracked vehicle and every vehicle gun of the game's own armies:
+// the rules as they were (type by the APC list or six seats, guns by name) against the ones of now
+private _own = "getNumber (_x >> 'scope') == 2 && { getText (_x >> 'faction') in ['BLU_F', 'OPF_F', 'IND_F', 'BLU_T_F', 'OPF_T_F', 'BLU_W_F', 'IND_E_F', 'BLU_G_F', 'OPF_G_F', 'IND_G_F'] } && { (configName _x) isKindOf 'AllVehicles' } && { !((configName _x) isKindOf 'Man') }"
+    configClasses _cfgV;
+private _changed = [];
+private _tracked = 0;
+{
+    private _class = configName _x;
+    if (!(_class isKindOf "Tank") || { getNumber (_x >> "artilleryScanner") == 1 } || { _class isKindOf "Wheeled_APC_F" } || { _class isKindOf "Tracked_APC" }) then { continue };
+    _tracked = _tracked + 1;
+    private _before = ["ARMOR", "MECH"] select (getText (_x >> "editorSubcategory") == "EdSubcat_APCs" || { getNumber (_x >> "transportSoldier") >= 6 });
+    private _v = createVehicle [_class, [-900, -900] call AIC_T_at, [], 0, "CAN_COLLIDE"];
+    private _now = [_v] call AIC_fnc_vehicleType;
+    deleteVehicle _v;
+    if (_now isNotEqualTo _before) then { _changed pushBack [_class, _before, _now]; };
+} forEach _own;
+[_id, _tracked >= 20 && { (_changed findIf { !("mbt_01" in (toLowerANSI (_x select 0))) || { (_x select 2) isNotEqualTo "ARMOR" } }) < 0 },
+    format ["of %1 tracked vehicles only the Slammer changes: %2", _tracked, _changed]] call AIC_T_check;
+
+private _guns = createHashMap;
+private _fnc_turrets = {
+    params ["_cfg"];
+    { _guns set [toLowerANSI _x, true]; } forEach (getArray (_cfg >> "weapons"));
+    { [_x] call _fnc_turrets; } forEach ("true" configClasses (_cfg >> "Turrets"));
+};
+{ [_x] call _fnc_turrets; } forEach _own;
+_changed = [];
+{
+    private _gun = _x;
+    private _before = (["horn", "smoke", "flare", "searchlight", "laserdesignator", "fakeweapon", "fake_weapon"] findIf { _x in _gun }) < 0;
+    if (([_gun] call AIC_fnc_isRealWeapon) isNotEqualTo _before) then { _changed pushBack _gun; };
+} forEach (keys _guns);
+// (the probes of the demining drones are no guns)
+[_id, count _guns >= 50 && { (_changed findIf { !("prob" in _x) }) < 0 }, format ["of %1 weapons on %2 vehicles these are no guns any more: %3", count _guns, count _own, _changed]] call AIC_T_check;
