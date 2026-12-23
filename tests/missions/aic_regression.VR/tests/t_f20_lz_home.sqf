@@ -42,6 +42,17 @@ private _fnc_hang = {
     _r1 set ["nearDropTime", time - _age];
     [_c] call AIC_fnc_transportCycle;
 };
+// (the engine calls it on the ground until it has simulated a step in the air)
+_heli engineOn true;
+private _up = time;
+waitUntil {
+    _heli setPosATL [((_tr get "dropPos") select 0) + 20, (_tr get "dropPos") select 1, 20];
+    _heli setVelocity [0, 0, 0];
+    sleep 0.1;
+    !([_heli] call AIC_fnc_isLanded) || { time - _up > 10 }
+};
+[_id, !([_heli] call AIC_fnc_isLanded), format ["setup: in the air over its LZ after %1 s", (time - _up) toFixed 1]] call AIC_T_check;
+{ _x set ["transportPhase", "RIDE"]; _x set ["phaseTime", time]; } forEach [_r1, _r2];
 private _lzs = [+(_tr get "dropPos")];
 {
     [125] call _fnc_hang;
