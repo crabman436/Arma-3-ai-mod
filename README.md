@@ -368,6 +368,12 @@ Known limits:
   ACE, not tried in the game.)
 - While a player is dead and waits for his respawn, his squad counts as one
   without a player: the general may give it orders.
+- The mod does not see the main gun of the BTR-K, nor that of some vehicles of
+  other mods (seen with the BMP-2 of RHS and the T-55 of CUP). They fight by
+  themselves. But supply trucks bring them no ammunition, they get no orders to
+  give covering fire, the general counts them a little too weak, and a squad
+  placed in the same group as one of them becomes a group of its own. (What
+  follows from the unseen gun is read in the code, not tried in the game.)
 
 ## Using it in Eden (modules)
 
