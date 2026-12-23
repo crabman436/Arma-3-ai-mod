@@ -103,22 +103,27 @@ if (count _cmd == 0 || { isNull _group } || { count _target < 2 }) exitWith { sc
         if (!_isCap && { _veh isKindOf "Helicopter" } && { _veh isNotEqualTo _gunship }) then {
             if (!isNull _gunship) then { _gunship removeEventHandler ["Fired", _handler]; };
             _gunship = _veh;
-            // [side, group, target, last shot, its weapon, rockets fired, first rounds still in the air]
-            _veh setVariable ["AIC_strike", [_side, _group, _target, -1e6, "", false, []]];
+            // [side, group, target, last shot, its weapon, rockets fired, first rounds still in the air,
+            // m from own troops to what the last burst was meant for]
+            _veh setVariable ["AIC_strike", [_side, _group, _target, -1e6, "", false, [], -1]];
             _handler = _veh addEventHandler ["Fired", {
                 params ["_veh", "_weapon", "", "", "_ammo", "", "_round"];
                 private _strike = _veh getVariable ["AIC_strike", []];
                 if (_strike isEqualTo []) exitWith {};
+                // (flares and smoke against missiles are no burst)
+                private _sim = toLowerANSI (getText (configFile >> "CfgAmmo" >> _ammo >> "simulation"));
+                if (_sim in ["shotcm", "shotsmoke", "shotsmokex"]) exitWith {};
                 _strike params ["_side", "_group", "_target", "_lastShot", "_lastWeapon", "", "_flying"];
                 private _new = _weapon isNotEqualTo _lastWeapon || { (time - _lastShot) > AIC_CAS_BURST };
                 _strike set [3, time];
                 _strike set [4, _weapon];
                 if (!_new) exitWith {};
-                if ((getText (configFile >> "CfgAmmo" >> _ammo >> "simulation")) == "shotRocket") then { _strike set [5, true]; };
+                if (_sim isEqualTo "shotrocket") then { _strike set [5, true]; };
                 private _aim = assignedTarget (gunner _veh);
                 if (isNull _aim) then { _aim = assignedTarget (driver _veh); };
                 private _at = if (isNull _aim) then { _target } else { getPosATL _aim };
                 private _own = [_side, _at, 1000, _group] call AIC_fnc_nearestOwn;
+                _strike set [7, _own];
                 ["airReveal: %1 fires %2 at %3 (%4), %5 m away, own troops %6 m from there", [
                     groupId _group, _weapon, mapGridPosition _at, ["its target", "the place"] select (isNull _aim), round (_veh distance2D _at),
                     if (_own > 1000) then { "over 1000" } else { round _own }
