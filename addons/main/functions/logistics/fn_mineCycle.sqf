@@ -154,8 +154,8 @@ if (_whole) then {
     _g = ([_cmd, _squad, 2, [_man] + ((_with select [0, AIC_CLEAR_MEN - 1]) apply {_x select 3}), true] call AIC_fnc_splitGroup) param [0, grpNull];
 };
 if (isNull _g) exitWith {count _spots};
-private _new = (_cmd get "groupData") getOrDefault [hashValue _g, createHashMap];
-{_new set _x} forEach [
+private _newRec = (_cmd get "groupData") getOrDefault [hashValue _g, createHashMap];
+{_newRec set _x} forEach [
     ["task", "CLEAR"], ["taskPos", _pos], ["taskTime", _now], ["objective", _order select 2], ["lastPos", getPosATL leader _g], ["lastMoveTime", _now],
     ["vehPosts", false], ["garrisonToken", -1], ["garrisonDone", false]
 ];

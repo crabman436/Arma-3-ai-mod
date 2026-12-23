@@ -110,8 +110,8 @@ private _dir = if (_threat isEqualTo []) then {random 360} else {(_threat getDir
 } forEach [0, 25, -25, 50, -50, 75, -75, 100, -100, 130, -130, 160, -160, 180, 10, -10, 35, -35, 60, -60, 115, -115, 145, -145];
 if (_to isEqualTo []) exitWith {_group setVariable ["AIC_gunsMoving", nil]};
 
-private _start = time;
-private _limit = _start + 60 + _far * ([1, 0.4] select _onWheels);
+private _began = time;
+private _limit = _began + 60 + _far * ([1, 0.4] select _onWheels);
 {_x setVariable ["AIC_gunBusy", _limit + 60]} forEach _all;
 [_cmd, _group, false] call AIC_fnc_setGroupSim;
 
@@ -189,4 +189,4 @@ if (_packs isNotEqualTo []) then {sleep 8};
 if (isNull _group) exitWith {};
 _group setVariable ["AIC_gunsMoving", nil];
 private _l = [_group] call AIC_fnc_groupLeader;
-["%1: %2 changed position after its fire mission, %3 m in %4 s", [_cmd getOrDefault ["side", sideUnknown], groupId _group, round (_from distance2D _l), round (time - _start)]] call AIC_fnc_log;
+["%1: %2 changed position after its fire mission, %3 m in %4 s", [_cmd getOrDefault ["side", sideUnknown], groupId _group, round (_from distance2D _l), round (time - _began)]] call AIC_fnc_log;

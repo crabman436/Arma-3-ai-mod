@@ -150,7 +150,6 @@ private _waiting = [];
         [_g] call AIC_fnc_deleteGroup;
     };
 } forEach _list;
-_list = _list select {!((_x get "state") in ["GONE", "FREE"])};
 
 // one more truck
 {
