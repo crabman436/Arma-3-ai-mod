@@ -41,6 +41,8 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [I06](#i06) | IMPROVEMENT | P3 | Restore pre-existing mission AI and vehicle settings after a march |
 | [I07](#i07) | IMPROVEMENT | P3 | Consolidate reserve accounting for a base marker co-located with implicit HQ |
 | [I08](#i08) | IMPROVEMENT | P1 | Command armies of 100+ groups a side: a job for every group at once, believable garrison, defence and attack |
+| [I09](#i09) | IMPROVEMENT | P2 | Spread-out parking, fixed supply points and recovery of disabled vehicles |
+| [I10](#i10) | IMPROVEMENT | P2 | A commander and an army that act like real ones: operations, late reports, limited supplies and more |
 | [F14](#f14) | BUG | P2 | Every artillery battery in range fires the same HE mission |
 | [F15](#f15) | BUG | P2 | Vehicles on overwatch are kept from firing by friendlies beside or behind them |
 | [F16](#f16) | BUG | P2 | A marching group handed to a headless client does not resume the march |
@@ -1099,7 +1101,7 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 | Claimed at / expires at (UTC) | 2026-12-23T02:25:00Z / 2026-12-25T02:25:00Z |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | [`d0ab36d`](https://github.com/crabman436/Arma-3-ai-mod/commit/d0ab36d14748b867b059cf8758fb0d500053e69b) |
-| Work branch / PR | one branch and PR per step, starting with `claude/large-battle-test` |
+| Work branch / PR | one branch and PR per step: [#31](https://github.com/crabman436/Arma-3-ai-mod/pull/31) (landed), [#32](https://github.com/crabman436/Arma-3-ai-mod/pull/32)–[#37](https://github.com/crabman436/Arma-3-ai-mod/pull/37) in review; [plan](plans/2026-12-22-large-battles.md) |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
 | Verified on / by | — / — |
@@ -1135,6 +1137,87 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 |---|---|---|---|
 | 2026-12-22 | Claude (Opus 5.6) | Created → IN_PROGRESS | Code review of `d0ab36d` for large battles; nothing measured yet. |
 | 2026-12-22 | Claude (Opus 5.6) | Step 1: baseline measured | `aic_battle.Altis`, SOAK=2700, mod code of `d0ab36d`, Arma 3 2.22 dedicated server, no headless client, no script errors. **Attackers (113 groups):** 1 % of the land groups out after 2 min, 7 % after 5, 12 % after 10, 20 % after 20 and 30; never more than 22 of 84 out or 9 attacking; half of the 41 groups that ever left had their first order after 859 s; the first attacks went to empty villages; 7 villages held after 45 min, Kavala not taken. **Defenders (102 groups):** half of them in position after 541 s, never 80 %; 1 of 13 vehicles with a post until the alarm at 21 min; 48 of 98 groups on patrol until then; then 95 on DEFEND, 14-28 % in position and up to 22 of 69 squads within 15 m of another. **Speed:** a cycle took 11.8 s (west) and 6.4 s (independent) on average, 9.0 s and 2.4 s of it in `gatherIntel`; FPS 21 on average, lowest 18 (29 without commanders). The defenders' position numbers of this run are somewhat too good: squads stored by the unit cache counted as in position. |
+| 2026-12-22 | Claude (Opus 5.6) | Step 1 landed, steps 2–7 in review | PR #31 merged (`65c9917`, tests only). PRs #32–#37 are open and stacked; they wait for the large-battle test to be run against the step 1 numbers. |
+
+<a id="i09"></a>
+
+### I09 · P2 · Spread-out parking, fixed supply points and recovery of disabled vehicles
+
+| Field | Value |
+|---|---|
+| Type | IMPROVEMENT |
+| Status | IN_REVIEW |
+| Found on / reported by | 2026-12-22 / the maintainer |
+| Last updated | 2026-12-22 |
+| Confidence | Seen in the source; behaviour of the new parts tested in-game |
+| Owner / claim token | Claude (Opus 5.6) / `claude/large-battles` |
+| Claimed at / expires at (UTC) | 2026-12-23T05:10:00Z / 2026-12-25T02:25:00Z |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`0f15102`](https://github.com/crabman436/Arma-3-ai-mod/commit/0f15102) |
+| Work branch / PR | [#38](https://github.com/crabman436/Arma-3-ai-mod/pull/38), [#39](https://github.com/crabman436/Arma-3-ai-mod/pull/39), [#40](https://github.com/crabman436/Arma-3-ai-mod/pull/40) |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | I08 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** A base has one vehicle park with tight rows, towns and villages have none. Supply trucks drive to vehicles instead of standing at a depot. A vehicle disabled beyond a truck's reach stays there for good.
+
+**Suggested change:** steps 8–10 of the [plan](plans/2026-12-22-large-battles.md): small parks that fit the place, supply trucks at spots of their own that ground vehicles drive to while aircraft get the trucks sent, and towing of disabled vehicles to a base where they are repaired and used again.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_parking`, `t_supply` and `t_tow` in `tests/missions/aic_city.Altis` pass.
+- [ ] Server FPS in the large-battle test is no worse than the I08 baseline.
+
+**Activity and decision history:**
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-22 | Claude (Opus 5.6) | Created → IN_REVIEW | `t_parking` passes. `t_supply`: in one run the fuel truck did not get to its spot, cause open. `t_tow`: a car was towed 1200 m in 443 s and repaired, the run with the tank is not finished. |
+
+<a id="i10"></a>
+
+### I10 · P2 · A commander and an army that act like real ones
+
+| Field | Value |
+|---|---|
+| Type | IMPROVEMENT |
+| Status | OPEN |
+| Found on / reported by | 2026-12-22 / the maintainer |
+| Last updated | 2026-12-22 |
+| Confidence | Read from the source at `0f15102`: none of the nine exists |
+| Owner / claim token | — / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`0f15102`](https://github.com/crabman436/Arma-3-ai-mod/commit/0f15102) |
+| Work branch / PR | — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | I08, I09, R02 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** The commander scores everything again every 30 seconds and lets one strength ratio decide between attack and defence for the whole army. He sees what any squad sees by his next cycle. Supplies never run out, infantry has no medics and no ammunition trouble, nobody surrenders, and there are no feints, ambushes or planned withdrawals.
+
+**Suggested change:** steps 11–19 of the [plan](plans/2026-12-22-large-battles.md), all approved by the maintainer on 2026-12-22, one PR each, starting with operations, late reports and limited supplies once I08 and I09 have landed.
+
+**Acceptance checks for closure:**
+
+- [ ] Each step has an in-game test and a setting that turns it off.
+- [ ] Server FPS in the large-battle test is no worse than before the step.
+
+**Activity and decision history:**
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-22 | Claude (Opus 5.6) | Created → OPEN | Steps and order recorded in the plan. |
 
 <a id="f14"></a>
 
