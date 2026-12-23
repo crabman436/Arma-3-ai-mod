@@ -9,6 +9,8 @@
         each other are merged afterwards).
         Writes "threats" - an array of threat cluster HashMaps with keys
         "pos", "power", "count", "contacts", sorted by power, strongest first.
+        "armorPower" is what calls for anti-tank weapons: tanks, APCs by half,
+        and gun cars with 3 each, as much as half an APC.
 
     Parameters:
         0: HASHMAP - commander
@@ -136,6 +138,9 @@ private _threats = [];
         if (!_airborne) then { _groundPower = _groundPower + _p; };
         if (_cType isEqualTo "ARMOR") then { _armorPower = _armorPower + _p; };
         if (_cType isEqualTo "MECH") then { _armorPower = _armorPower + _p * 0.5; };
+        // (riflemen do little to a gun car either)
+        private _cars = _x getOrDefault ["gunCars", 0];
+        if (_cars isEqualType 0 && { !(_cType in ["ARMOR", "MECH"]) }) then { _armorPower = _armorPower + _cars * 3; };
         if (_cType isEqualTo "ARTY") then { _hasArty = true; };
         private _aa = _x getOrDefault ["aaLevel", 0];
         if (_aa isEqualType 0) then { _aaLevel = _aaLevel max _aa; };

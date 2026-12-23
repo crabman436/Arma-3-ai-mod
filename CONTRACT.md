@@ -425,7 +425,7 @@ HashMap: `"pos"`, `"group"` (enemy group), `"type"` (same type enum as group
 record, from `AIC_fnc_classifyGroup`), `"power"`, `"lastSeen"` (time),
 `"err"` (lowest position error across observers),
 `"known"` (array of the group's units / vehicles some observer knows),
-`"aaLevel"` (`0`/`1`/`2`), `"airborne"` (bool), `"vel"` (`[vx, vy, vz]` velocity), `"posObj"` / `"posSeen"` (the object that gave `"pos"` and when it was seen; `"vel"` is the movement of that one object between two cycles, zero when it was not seen again).
+`"aaLevel"` (`0`/`1`/`2`), `"airborne"` (bool), `"gunCars"` (light vehicles with a manned weapon among the `"known"` objects), `"vel"` (`[vx, vy, vz]` velocity), `"posObj"` / `"posSeen"` (the object that gave `"pos"` and when it was seen; `"vel"` is the movement of that one object between two cycles, zero when it was not seen again).
 `"type"` and `"power"` count only the `"known"` objects (`AIC_fnc_classifyGroup`
 / `AIC_fnc_groupPower` with their optional known-objects parameter; power at
 least 1), and CAS (`AIC_fnc_tasksAir`) is handed only those objects, so
@@ -433,7 +433,7 @@ members nobody saw are never exposed (F08).
 
 ### Threat cluster record
 
-HashMap: `"pos"` (center), `"power"` (sum), `"groundPower"`, `"armorPower"`,
+HashMap: `"pos"` (center), `"power"` (sum), `"groundPower"`, `"armorPower"` (tanks, half of APCs, 3 per gun car: the planner sends one group with anti-tank weapons first per 6 of it),
 `"aaLevel"` (max across contacts), `"hasArty"` (bool), `"vel"` (power-weighted
 velocity), `"newestSeen"` (newest contact `"lastSeen"`), `"minErr"` (lowest
 contact `"err"`), `"count"` (number of contacts), `"contacts"` (array of enemy
