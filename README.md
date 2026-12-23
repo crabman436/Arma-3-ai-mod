@@ -297,7 +297,9 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `plannedWithdrawal` | true | An army on the defensive leaves an outlying place in time, before a much stronger enemy is there. The strongest squad covers the others and follows (never from a base; needs `frontPostures`). Off: a place is given up only when it cannot be held any more |
 | `layMines` | true | An engineer (or explosives specialist) in that garrison mines the road with four anti-tank mines (needs `ambushes`). Vehicles of your side are let through |
 | `useRecon` | true | Before attacking an important objective with stale intel, send a small group to watch it first |
-| `nightAssaults` | true | Staged assaults on towns wait for the night when it is less than 30 minutes away |
+| `nightAssaults` | true | Staged assaults on towns wait for the night when it is less than 30 minutes away and at least half of the attackers have night vision |
+| `blackout` | true | At night vehicles near the enemy drive without lights |
+| `handFlares` | true | At night a squad in a fight that is mostly without night vision sends up flares over the enemy, six for a night |
 | `useQRF` | true | Each held base keeps its best motorised / mechanised group ready as a quick-reaction force for attacks within 5 km (needs `manageGarrisons`; see "Phased assaults, reserves and quick-reaction forces") |
 | `qrfMinVehicleGroups` | 2 | A base keeps its quick-reaction force only while at least this many motorised / mechanised groups are at home there; a lone APC or armed car joins the attacks instead |
 | `recoverBroken` | true | A broken group falls back to a rally spot about a kilometre from the threat, gathers for two minutes, and is picked up and taken home to the nearest base (see "Morale, rally points and reaction times") |
@@ -1330,13 +1332,22 @@ group to spare, the attack goes ahead unscouted.
 
 **Night** (`nightAssaults`). An assault on a town that is ready to go while
 night is less than 30 minutes away waits at the assembly area for the dark
-(the map's sunset for the date, with time acceleration taken into account).
+(the map's sunset for the date, with time acceleration taken into account),
+unless more than half of its infantry has no night vision.
 It goes at once if it is shot at or the staff advises attacking now. At night
 garrisons post twice the sentries at their edge (up to half of each group).
 When night falls, a garrison that is awake and settled posts the extra
 sentries on the far side of its sector (a change of the watch: the day
 sentries and everybody else stay where they are), and the night watch stays
 posted at dawn; parked garrisons keep their sentries until they are woken.
+
+**Blackout** (`blackout`). At night vehicles drive without lights within 1.8 km of
+an enemy seen in the last two minutes and within 2.5 km of a place he holds.
+
+**Hand flares** (`handFlares`). At night a squad in a fight sends up a flare over an
+enemy 40 to 300 m away when fewer than half of its men have night vision: one
+every 45 seconds at most, six for the night, and none where another flare is
+already burning.
 
 **Weather.** No close air support in fog above 0.4 or rain above 0.6, and no
 helicopter sorties in wind above 12 m/s. Aircraft already out on a sortie
@@ -1798,6 +1809,7 @@ from the RPT:
   life in a quiet garrison (`t_life`),
   lookouts (`t_lookout`),
   vehicles after an enemy who leaves (`t_pursuit`),
+  blackout and hand flares at night (`t_dark`),
   and vehicles at a base: parking (`t_parking`),
   supply points (`t_supply`), towing (`t_tow`, `t_tow_ends`) and getting unstuck (`t_stuck`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
@@ -1900,7 +1912,7 @@ are spread over many frames. Each cycle runs these steps in order:
 | 10b | Cleanup | `cleanupCycle` | Old bodies and wrecks of the side, queued by the Killed handlers, are deleted (if `manageCleanup`) |
 | 11 | Parking | `dynSimCycle` (`setGroupSim`) | Settled groups are parked with dynamic simulation, and needed or threatened ones are woken (if `manageDynSim`) |
 | 11a | Unit caching | `cacheCycle` (`cacheGroup`, `uncacheGroup`) | Far idle/garrisoned infantry squads are stored as data and restored when players or enemies approach (if `cacheDistance` > 0) |
-| 12 | Support | `counterBattery`, `supportCycle` (`fireMission`, `tasksAir`, `hasCombatAmmo`) | Answers to the enemy's guns (if `gunsMove`), smoke screens, night illumination, preparatory fire, HE artillery and CAS from idle armed aircraft with combat ammo |
+| 12 | Support | `counterBattery`, `supportCycle` (`fireMission`, `tasksAir`, `hasCombatAmmo`), `nightCycle` | Answers to the enemy's guns (if `gunsMove`), smoke screens, night illumination, preparatory fire, HE artillery and CAS from idle armed aircraft with combat ammo; at night vehicles without lights and hand flares (if `blackout` / `handFlares`) |
 | 12a | Rearm | `rearmCycle` (`heldAirfield`, `hasCombatAmmo`, `setIdle`) | Planes out of combat ammo, low on fuel or damaged land at a held airfield, are restocked and return to IDLE |
 | 13 | Present | `updateDebugMarkers`, `report` | Debug map markers (group labels show the task, strength, role QRF / SBF / RES and morale or BROKEN) and throttled side-chat reports |
 

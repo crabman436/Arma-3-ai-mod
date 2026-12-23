@@ -86,6 +86,12 @@ private _toWake = (_cmd getOrDefault ["groups", []]) select { _x isEqualType grp
     };
 } forEach (_cmd getOrDefault ["objectives", []]);
 
+// drivers told to drive without lights (AIC_fnc_nightCycle)
+{
+    if (!isNull (_y select 0)) then { [_y select 0, "enableAI", "LIGHTS"] call AIC_fnc_do; };
+} forEach (_cmd getOrDefault ["darkDrivers", createHashMap]);
+_cmd set ["darkDrivers", createHashMap];
+
 // pads of airlifts still under way (AIC_fnc_airliftCycle, lift key "pad")
 {
     if (_y isEqualType createHashMap) then {

@@ -745,12 +745,17 @@ private _started = 0;
         private _early = _advGo && {_ready > 0} && {!_underFire};
         private _maxStageOver = (time - (_assault get "time")) > (AIC_ASSAULT_MAX_TOTAL + AIC_NIGHT_WAIT_MAX);
         // a town is taken in the dark: wait for the night when it is close
+        // (not with squads that see nothing then)
         private _nightWait = _nightAssaults && {(_assault getOrDefault ["urban", false]) isEqualTo true}
             && {!_advGo} && {!_underFire}
             && {!_maxStageOver}
             && {
                 if (_toNight < 0) then {_toNight = [] call AIC_fnc_timeToNight};
                 _toNight > 0 && {_toNight < AIC_NIGHT_WAIT_MAX}
+            }
+            && {
+                private _see = [(_members select {(_x getOrDefault ["type", ""]) isEqualTo "INF"}) apply {_x get "group"}] call AIC_fnc_nightVisionShare;
+                _see < 0 || {_see >= 0.5}
             };
         if (_nightWait isNotEqualTo ((_assault getOrDefault ["nightHold", false]) isEqualTo true)) then {
             _assault set ["nightHold", _nightWait];

@@ -167,6 +167,10 @@ createHashMapFromArray [
     ["useMorale", true],
     ["orderDelay", 1.0],
     ["nightAssaults", true],
+    // at night: vehicles near the enemy drive without lights, squads in a fight without
+    // night vision send up flares (AIC_fnc_nightCycle)
+    ["blackout", true],
+    ["handFlares", true],
     ["useQRF", true],
     // a base keeps a quick-reaction force only while this many motorised /
     // mechanised groups are at home there: a lone APC joins the attacks instead

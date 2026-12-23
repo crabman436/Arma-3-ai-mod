@@ -62,6 +62,7 @@ createHashMapFromArray [
     ["setUnitPos", { (_this select 0) setUnitPos (_this select 1) }],
     ["setCombatBehaviour", { (_this select 0) setCombatBehaviour (_this select 1) }],
     ["forceWalk", { (_this select 0) forceWalk (_this select 1) }],
+    ["setPilotLight", { (_this select 0) setPilotLight (_this select 1) }],
     ["forceSpeed", { (_this select 0) forceSpeed (_this select 1) }],
     ["limitSpeed", { (_this select 0) limitSpeed (_this select 1) }],
     ["disableAI", { (_this select 0) disableAI (_this select 1) }],
