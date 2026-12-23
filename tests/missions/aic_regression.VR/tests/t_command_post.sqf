@@ -21,6 +21,14 @@ private _other = [_c, _otherPos, "Second", 200, 1, "BASE", true, 0] call AIC_fnc
 private _gd = _c get "groupData";
 [_c, _guard, "DEFEND", _homePos, _home get "id", true] call AIC_fnc_issueOrder;
 [_c, _second, "DEFEND", _otherPos, _other get "id", true] call AIC_fnc_issueOrder;
+// one of them mans a gun (noted as AIC_fnc_garrisonBuildings does it)
+private _gun = createVehicle ["B_HMG_01_high_F", (getPosATL leader _guard) getPos [15, 90], [], 0, "NONE"];
+private _gunner = (units _guard) select 1;
+_gunner moveInGunner _gun;
+_gunner setVariable ["AIC_gunnerOf", _gun];
+_gun setVariable ["AIC_gunner", _gunner];
+sleep 1;
+private _token = _guard getVariable ["AIC_orderToken", 0];
 
 // how long an attack order would take to the squad 3 km away
 private _target = [1500, 0] call AIC_T_at;
@@ -48,6 +56,10 @@ private _objs = _p getOrDefault ["objects", []];
 [_id, !(_c get "postDown") && { count _objs >= 5 } && { (_p getOrDefault ["vital", []]) isNotEqualTo [] } && { ((_p get "pos") distance2D _homePos) < 130 }, format ["it stands at the base (%1 objects, %2 m from its middle)", count _objs, round ((_p get "pos") distance2D _homePos)]] call AIC_T_check;
 private _staff = _p getOrDefault ["staff", grpNull];
 [_id, count units _staff == AIC_POST_STAFF && { count units _guard == 10 - AIC_POST_STAFF } && { ((_guard call { _gd get hashValue _this }) get "task") isEqualTo "DEFEND" }, format ["%1 men of the garrison are its staff, the other %2 stay where they are", count units _staff, count units _guard]] call AIC_T_check;
+[_id, (gunner _gun) isEqualTo _gunner && { (group _gunner) isEqualTo _guard } && { (_guard getVariable ["AIC_orderToken", 0]) == _token }, "the man at the gun stays there, his squad got no new order"] call AIC_T_check;
+moveOut _gunner;
+_gunner setVariable ["AIC_gunnerOf", nil];
+deleteVehicle _gun;
 [_id, !([_c, _staff, "ATTACK", _target] call AIC_fnc_issueOrder), "they get no other orders"] call AIC_T_check;
 private _t = time;
 waitUntil {

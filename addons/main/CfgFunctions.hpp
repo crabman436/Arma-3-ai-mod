@@ -33,6 +33,7 @@ class CfgFunctions
             class refillGroup {};
             class splitPassengers {};
             class splitGroup {};
+            class spareMen {};
             class teamCycle {};
             class spreadCycle {};
             class groupPower {};

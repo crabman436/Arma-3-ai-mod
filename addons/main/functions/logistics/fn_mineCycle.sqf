@@ -84,12 +84,12 @@ private _open = _spots select {
 };
 if (_open isEqualTo []) exitWith {count _spots};
 private _fnc_trained = {_this getUnitTrait "explosiveSpecialist" || {_this getUnitTrait "engineer"}};
-// the man of a group who does it (its leader only when all of it goes)
+// the man of a group who does it: anybody when all of it goes, else one who can leave his post
 private _fnc_man = {
     params ["_g", "_whole"];
-    private _fit = (units _g) select {
-        alive _x && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x} && {!(_x getVariable ["AIC_helping", false])} && {_whole || {_x isNotEqualTo leader _g}}
-    };
+    private _fit = if (_whole) then {
+        (units _g) select {alive _x && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x} && {!(_x getVariable ["AIC_helping", false])}}
+    } else {[_g, true] call AIC_fnc_spareMen};
     _fit param [(_fit findIf {_x call _fnc_trained}) max 0, objNull]
 };
 // the squads that may go at all, asked once for all the places
@@ -114,9 +114,11 @@ private _who = [];
         if (_d > _best) then {continue};
         private _men = (units _g) select {alive _x};
         private _n = [_x] call AIC_fnc_squadSize;
-        if (_n < 2 || {(_men findIf {isPlayer _x || {!isNull objectParent _x}}) >= 0}) then {continue};
         private _whole = _g getVariable ["AIC_noSplit", false] || {_n < AIC_CLEAR_MEN + AIC_TEAM_MIN_SIZE};
         private _cache = _x getOrDefault ["cache", []];
+        // (one that mans static guns can spare some, but does not leave them)
+        if (_n < 2 || {(_men findIf {isPlayer _x || {_whole && {!isNull objectParent _x}}}) >= 0}
+            || {!_whole && {_cache isEqualTo []} && {count ([_g, true] call AIC_fnc_spareMen) < AIC_CLEAR_MEN}}) then {continue};
         private _man = [_g, _whole] call _fnc_man;
         if (isNull _man && {_cache isEqualTo []}) then {continue};
         // (a trained man from farther away before any other)
@@ -144,13 +146,12 @@ private _g = _squad;
 if (_whole) then {
     [_squad] call AIC_fnc_clearWaypoints;
 } else {
-    private _with = ((units _squad) select {alive _x && {!(_x in [leader _squad, _man])} && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x}}) apply {
-        [parseNumber (_x getUnitTrait "medic") + parseNumber (secondaryWeapon _x isNotEqualTo ""), random 1, _x]
+    private _with = (([_squad, true] call AIC_fnc_spareMen) - [_man]) apply {
+        [parseNumber (_x getVariable ["AIC_sentry", false]), parseNumber (_x getUnitTrait "medic") + parseNumber (secondaryWeapon _x isNotEqualTo ""), random 1, _x]
     };
     _with sort true;
-    _g = ([_cmd, _squad, 2, [_man] + ((_with select [0, AIC_CLEAR_MEN - 1]) apply {_x select 2})] call AIC_fnc_splitGroup) param [0, grpNull];
-    // the others go on with what they were doing
-    if (!isNull _g && {(_order select 0) isNotEqualTo "IDLE"}) then {[_cmd, _squad, _order select 0, _order select 1, _order select 2, true] call AIC_fnc_issueOrder};
+    // (the others go on with what they were doing, at their posts and guns)
+    _g = ([_cmd, _squad, 2, [_man] + ((_with select [0, AIC_CLEAR_MEN - 1]) apply {_x select 3}), true] call AIC_fnc_splitGroup) param [0, grpNull];
 };
 if (isNull _g) exitWith {count _spots};
 private _new = (_cmd get "groupData") getOrDefault [hashValue _g, createHashMap];

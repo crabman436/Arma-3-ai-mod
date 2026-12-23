@@ -175,7 +175,7 @@ if (!_down && {count _post > 0} && {(_post getOrDefault ["vital", []]) isNotEqua
             if (isNull _l || {(_l distance2D _pos) > 400} || {_g getVariable ["AIC_hold", false]} || {_g getVariable ["AIC_exclude", false]}
                 || {_g getVariable ["AIC_noSplit", false]} || {(_x getOrDefault ["outpost", []]) isNotEqualTo []} || {(_x getOrDefault ["teamId", 0]) > 0}
                 || {(_x getOrDefault ["brokenUntil", -1]) > _now} || {count (_x getOrDefault ["recover", createHashMap]) > 0}
-                || {((units _g) findIf {isPlayer _x || {!isNull objectParent _x}}) >= 0}) then {continue};
+                || {(_x getOrDefault ["cache", []]) isEqualTo [] && {count ([_g, true] call AIC_fnc_spareMen) < AIC_POST_STAFF}}) then {continue};
             private _n = [_x] call AIC_fnc_squadSize;
             if (_n >= _bestN) then {_bestN = _n; _best = _x};
         } forEach (values _groupData);
@@ -183,18 +183,18 @@ if (!_down && {count _post > 0} && {(_post getOrDefault ["vital", []]) isNotEqua
         // (a squad on a headless client cannot be split there: next cycle)
         if !([_best, 300] call AIC_fnc_callHome) exitWith {_post set ["askedAt", -1e6]};
         private _squad = _best get "group";
-        private _order = [_best getOrDefault ["task", ""], +(_best getOrDefault ["taskPos", []]), _best getOrDefault ["objective", ""]];
         [_cmd, _squad, false] call AIC_fnc_setGroupSim;
-        // an officer or the highest rank after the leader, never medics, engineers or launchers first
-        private _men = ((units _squad) select {alive _x && {_x isNotEqualTo leader _squad} && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x}}) apply {
-            [parseNumber (_x getUnitTrait "medic") + parseNumber (_x getUnitTrait "engineer") + parseNumber (secondaryWeapon _x isNotEqualTo ""), -(rankId _x), random 1, _x]
+        // an officer or the highest rank after the leader, never sentries, medics, engineers or launchers first
+        private _men = ([_squad, true] call AIC_fnc_spareMen) apply {
+            [
+                parseNumber (_x getVariable ["AIC_sentry", false]) + parseNumber (_x getUnitTrait "medic") + parseNumber (_x getUnitTrait "engineer") + parseNumber (secondaryWeapon _x isNotEqualTo ""),
+                -(rankId _x), random 1, _x
+            ]
         };
         _men sort true;
-        private _team = [_cmd, _squad, 2, (_men select [0, AIC_POST_STAFF]) apply {_x select 3}] call AIC_fnc_splitGroup;
+        // (the others stay where they are, at their posts and guns)
+        private _team = [_cmd, _squad, 2, (_men select [0, AIC_POST_STAFF]) apply {_x select 3}, true] call AIC_fnc_splitGroup;
         if (_team isEqualTo []) exitWith {};
-        // the others stay what they were
-        _order params ["_task", "_to", "_id"];
-        if (_task isEqualTo "IDLE" || {count _to < 2} || {!([_cmd, _squad, _task, _to, _id, true] call AIC_fnc_issueOrder)}) then {[_best, true] call AIC_fnc_setIdle};
         _staff = _team select 0;
         _post set ["staff", _staff];
         _post set ["staffMen", units _staff];

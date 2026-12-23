@@ -7,7 +7,8 @@
  *   AIC_LOOKOUT_MEN men to high ground AIC_LOOKOUT_OUT m outside of it on
  *   that side, from where they see the approach (AIC_fnc_lookoutWatch). They
  *   come from the biggest squad at home there; two squads or more have to
- *   be there. The places nearest to the enemy come first, one team a cycle
+ *   be there. The others of that squad stay at their posts and static guns
+ *   (AIC_fnc_spareMen). The places nearest to the enemy come first, one team a cycle
  *   (or one search for ground that finds none), AIC_LOOKOUT_MAX in all; a
  *   place rests AIC_LOOKOUT_AGAIN s after its last one. The first ones of a
  *   place held from the start are put there (AIC_fnc_readyStart). Commander
@@ -86,7 +87,7 @@ _order sort true;
             || {_g getVariable ["AIC_noSplit", false]} || {(_x getOrDefault ["outpost", []]) isNotEqualTo []} || {_x getOrDefault ["opReserve", false]}
             || {(_x getOrDefault ["role", ""]) isEqualTo "QRF"} || {(_x getOrDefault ["brokenUntil", -1]) > _now} || {(_x getOrDefault ["teamId", 0]) > 0}
             || {count (_x getOrDefault ["recover", createHashMap]) > 0}
-            || {((units _g) findIf {isPlayer _x || {!isNull objectParent _x}}) >= 0}) then {continue};
+            || {(_x getOrDefault ["cache", []]) isEqualTo [] && {count ([_g, true] call AIC_fnc_spareMen) < AIC_LOOKOUT_MEN}}) then {continue};
         private _n = [_x] call AIC_fnc_squadSize;
         if (_n >= _bestN) then {_bestN = _n; _best = _x};
     } forEach (_home get _id);
@@ -124,18 +125,17 @@ _order sort true;
     // (10 searches of the terrain: the next place in the next cycle)
     if (_spot isEqualTo []) then {_obj set ["lookoutAt", _now]; break};
 
-    // not the ones the squad needs most: medic, engineer, launchers
+    // not the ones the squad needs most: sentries, medic, engineer, launchers
     private _squad = _best get "group";
     [_cmd, _squad, false] call AIC_fnc_setGroupSim;
-    private _men = ((units _squad) select {alive _x && {_x isNotEqualTo leader _squad} && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x}}) apply {
-        [parseNumber (_x getUnitTrait "medic") + parseNumber (_x getUnitTrait "engineer") + parseNumber (secondaryWeapon _x isNotEqualTo ""), random 1, _x]
+    private _men = ([_squad, true] call AIC_fnc_spareMen) apply {
+        [parseNumber (_x getVariable ["AIC_sentry", false]), parseNumber (_x getUnitTrait "medic") + parseNumber (_x getUnitTrait "engineer") + parseNumber (secondaryWeapon _x isNotEqualTo ""), random 1, _x]
     };
     _men sort true;
-    private _team = [_cmd, _squad, 2, (_men select [0, AIC_LOOKOUT_MEN]) apply {_x select 2}] call AIC_fnc_splitGroup;
+    // (the others stay where they are)
+    private _team = [_cmd, _squad, 2, (_men select [0, AIC_LOOKOUT_MEN]) apply {_x select 3}, true] call AIC_fnc_splitGroup;
     _obj set ["lookoutAt", _now];
     if (_team isEqualTo []) then {continue};
-    // the others stay what they were
-    [_cmd, _squad, "DEFEND", _pos, _id, true] call AIC_fnc_issueOrder;
     private _g = _team select 0;
     private _rec = (_cmd get "groupData") getOrDefault [hashValue _g, createHashMap];
     [_g, false] call AIC_fnc_setMarch;
