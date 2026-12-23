@@ -102,7 +102,8 @@ waitUntil {
             };
         } forEach _towers;
     };
-    count _ready == 2 || { time - _t > 1500 }
+    // (the tank stands 1 km away, but 3.6 km by road)
+    count _ready == 2 || { time - _t > 2700 }
 };
 {
     private _v = _x;
