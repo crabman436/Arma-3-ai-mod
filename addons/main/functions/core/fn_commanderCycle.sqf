@@ -67,6 +67,15 @@ if (_prof) then {
     };
 };
 
+// three pieces, one after the other: in the opening (AIC_fnc_commanderLoop) each runs in one go, with a
+// few frames between them (what the orders started runs there); in every later cycle they just follow each other
+private _opening = canSuspend && { (_cmd getOrDefault ["opening", false]) isEqualTo true };
+private _fnc_piece = {
+    params ["_piece"];
+    if (_opening) then { isNil _piece; sleep 0.001; } else { call _piece; };
+};
+
+[{ // --- the first piece: the picture, the plan and its orders
 // 1-2. own forces
 [_cmd] call AIC_fnc_registerGroups; if (_prof) then { ["registerGroups"] call _fnc_prof; };
 [_cmd] call AIC_fnc_updateGroups; if (_prof) then { ["updateGroups"] call _fnc_prof; };
@@ -156,9 +165,14 @@ _infPlan append _otherPlan;
     [_cmd, _group, _task, _pos, _objective] call AIC_fnc_queueOrder;
 } forEach _infPlan;
 [_cmd] call AIC_fnc_drainOrders; if (_prof) then { ["queue+drain"] call _fnc_prof; };
+}] call _fnc_piece;
 
+[{ // --- the second: the garrisons
 // 9. logistics: garrisons between owned objectives / bases, then transports
 [_cmd] call AIC_fnc_garrisonCycle; if (_prof) then { ["garrisonCycle"] call _fnc_prof; };
+}] call _fnc_piece;
+
+[{ // --- the third: everything else
 // where it is quiet, half of the garrison is off duty
 [_cmd] call AIC_fnc_garrisonLife; if (_prof) then { ["garrisonLife"] call _fnc_prof; };
 // crews of parked vehicles rest beside them
@@ -231,6 +245,7 @@ if (([_cmd, "debugMarkers"] call AIC_fnc_getSetting) isEqualTo true) then {
 
 [_cmd] call AIC_fnc_report;
 if (_prof) then { ["debug+report"] call _fnc_prof; };
+}] call _fnc_piece;
 
 if (_prof) then {
     private _stats = _cmd get "profile";

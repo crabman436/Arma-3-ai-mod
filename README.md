@@ -2233,9 +2233,11 @@ position of those groups (without such a marker: the average itself, moved
 onto land if it falls into water), collects objectives, and
 spawns `AIC_fnc_commanderLoop`. The loop calls `AIC_fnc_commanderCycle` every
 `loopInterval` seconds, or earlier when a replan has been requested (see
-"Reacting between cycles"). The first cycle runs in one go at the start of the
-mission, so a large army has its orders within a second or two; the later ones
-are spread over many frames. Each cycle runs these steps in order:
+"Reacting between cycles"). The first cycle runs in three pieces at the start of
+the mission (the plan, the garrisons, the rest), each in one go, so a large army
+has its orders within a second or two; the later ones are spread over many
+frames. The layout of the towns is worked out just before it, one place a frame
+and for a second and a half at most. Each cycle runs these steps in order:
 
 | # | Step | Function(s) | Result |
 |---|---|---|---|
