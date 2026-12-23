@@ -314,7 +314,7 @@ when, repeated only after `AIC_REPORT_HOLD_REPEAT` s, and `"reserves"`),
 | `"reserveRatio"` | 0.2 | fraction of power kept as reserve at the HQ, only with `"manageGarrisons"` off |
 | `"useArtillery"` | true | allow artillery fire missions |
 | `"useAir"` | true | allow air groups to be tasked (CAS, rides, paradrops, airlifts) |
-| `"autoObjectives"` | true | add towns/villages from map locations as objectives |
+| `"autoObjectives"` | true | add towns, villages and airports from map locations as objectives |
 | `"objectiveRadius"` | 300 | default capture radius |
 | `"maxAutoObjectives"` | 12 | cap for auto-generated objectives (nearest to HQ) |
 | `"excludePlayerGroups"` | true | never command groups that contain players |
@@ -475,7 +475,7 @@ Functions added by a later step are described in the section of that step.
   6. `AIC_fnc_jevAdvisor` (last cycle's answers become `"advice"`, the next batch is asked), then `AIC_fnc_determineStance`
   7. `AIC_fnc_scoreObjectives`; 7a. `AIC_fnc_frontPostures`; 7b. `AIC_fnc_operationCycle`, `AIC_fnc_pursuitCycle`, `AIC_fnc_huntCycle`; 7c. `AIC_fnc_townDefence`
   8. `AIC_fnc_garrisonCycle` with homes only (when `manageGarrisons`: assign homes, recompute `garrisonStatus`, no orders), then `AIC_fnc_allocateForces` → plan; then for each assignment `AIC_fnc_queueOrder` (realism D: the order waits `"orderDelay"` × its delay in `"orderQueue"`; orders that go out at once are passed to `issueOrder` directly), infantry entries first (vehicles are staffed first by the planner, so in plan order an APC would be gone before the squad next to it asks for a ride), then `AIC_fnc_drainOrders` (every due order through `AIC_fnc_issueOrder`)
-  9. `AIC_fnc_garrisonCycle`, `AIC_fnc_garrisonLife`, `AIC_fnc_transportCycle`, `AIC_fnc_secureCycle`, `AIC_fnc_recoverCycle`, `AIC_fnc_airliftCycle`, `AIC_fnc_towCycle`, `AIC_fnc_resupplyCycle`, `AIC_fnc_woundedCycle`, `AIC_fnc_surrenderCycle`, `AIC_fnc_squadAmmoCycle`, `AIC_fnc_convoyCycle`, `AIC_fnc_supplyCycle`, `AIC_fnc_fortifyCycle`, `AIC_fnc_ambushCycle`, `AIC_fnc_mineCycle`, `AIC_fnc_lookoutCycle`, `AIC_fnc_feintCycle`
+  9. `AIC_fnc_garrisonCycle`, `AIC_fnc_garrisonLife`, `AIC_fnc_baseLife`, `AIC_fnc_transportCycle`, `AIC_fnc_secureCycle`, `AIC_fnc_recoverCycle`, `AIC_fnc_airliftCycle`, `AIC_fnc_towCycle`, `AIC_fnc_resupplyCycle`, `AIC_fnc_woundedCycle`, `AIC_fnc_surrenderCycle`, `AIC_fnc_squadAmmoCycle`, `AIC_fnc_convoyCycle`, `AIC_fnc_supplyCycle`, `AIC_fnc_readyStart` (first cycle only), `AIC_fnc_fortifyCycle`, `AIC_fnc_ambushCycle`, `AIC_fnc_mineCycle`, `AIC_fnc_lookoutCycle`, `AIC_fnc_droneCycle`, `AIC_fnc_feintCycle`
   9a. `AIC_fnc_tradeBlocks` (after every order of the cycle, before `monitorOrders` hands out positions)
   10. `AIC_fnc_freeVehicles`, `AIC_fnc_monitorOrders`, `AIC_fnc_assaultCycle`; 10a. `AIC_fnc_teamCycle`, `AIC_fnc_spreadCycle`; 10b. `AIC_fnc_cleanupCycle`
   11. `AIC_fnc_dynSimCycle`
@@ -588,7 +588,10 @@ Functions added by a later step are described in the section of that step.
   attributes `Side` (combo: 0 BLUFOR, 1 OPFOR, 2 INDEPENDENT), `Aggression`
   (edit/number 0..1), `LoopInterval` (number), `UseArtillery` (checkbox),
   `UseAir` (checkbox), `AutoObjectives` (checkbox), `DebugMarkers`
-  (checkbox), `ReportToPlayers` (checkbox). Function `AIC_fnc_moduleCommander`,
+  (checkbox), `ReportToPlayers` (checkbox); the checkboxes `UseParadrop`,
+  `UseHeadlessClients` and `FortifyObjectives` (settings `"useParadrop"`,
+  `"useHeadlessClients"`, `"fortifyObjectives"`); the others are named with their
+  settings below. Function `AIC_fnc_moduleCommander`,
   `isGlobal = 0`, `isTriggerActivated = 1`.
 - `AIC_ModuleObjective` (display "AI Commander Objective"): attributes `Name`
   (edit), `Radius` (number), `Priority` (number). Function

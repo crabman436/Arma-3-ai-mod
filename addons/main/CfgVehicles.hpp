@@ -217,7 +217,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_FortifyObjectives";
                 displayName = "Dig in at held places";
-                tooltip = "A base, airfield or town held for two minutes with no enemy near is fortified: roadblocks, machine-gun and AT nests; bases and airfields also get AA, a watchtower and a repair, fuel and ammo point. Off: nothing is built.";
+                tooltip = "Every place held for two minutes with no enemy near is fortified: roadblocks, machine-gun and AT nests; bases and airfields also get AA, a watchtower and a repair, fuel and ammo point. What the side holds when the mission starts is ready at once. Off: nothing is built.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
