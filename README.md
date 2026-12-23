@@ -317,6 +317,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `useQRF` | true | Each held base keeps its best motorised / mechanised group ready as a quick-reaction force for attacks within 5 km (needs `manageGarrisons`; see "Phased assaults, reserves and quick-reaction forces") |
 | `qrfMinVehicleGroups` | 2 | A base keeps its quick-reaction force only while at least this many motorised / mechanised groups are at home there; a lone APC or armed car joins the attacks instead |
 | `recoverBroken` | true | A broken group falls back to a rally spot about a kilometre from the threat, gathers for two minutes, and is picked up and taken home to the nearest base (see "Morale, rally points and reaction times") |
+| `fallBackTogether` | true | Squads that break in the same fight gather at one spot, their neighbours cover them with fire while they leave, and what is left of them becomes one squad there (see "Morale, rally points and reaction times"); off: each falls back alone |
 | `replaceLosses` | true | A group back at a base after a recovery gets its dead replaced by new men of its original classes, as long as the base has men in store (`limitedSupplies`) |
 | `replaceLossesPerHour` | 24 | Most men a base replaces in an hour |
 | `surrender` | true | A broken squad that is surrounded by a much stronger enemy and out of ammunition gives up. The prisoners are driven to one of the enemy's bases, or freed when their own side gets to them (see "The wounded, ammunition and prisoners"). Off: nobody gives up |
@@ -1302,6 +1303,16 @@ classes it was registered with join it, up to its original size, at most
 within 1.5 km of the base. From there the garrison system has it again.
 A group given another job on the way is left to it.
 
+**Falling back together** (`fallBackTogether`). Squads that break in the same
+fight, within 700 m and ten minutes of each other, go to the same rally spot.
+While a squad gets away, up to two neighbours within 300 m that still hold fire
+at the enemies seen last for 40 seconds: the machine guns first, four men of a
+squad, or a vehicle's gun, never past or near men of their own. At the spot the
+first ones there wait up to five minutes for the others, and what is left of two
+squads becomes one when the smaller has lost half of its men or more. That squad
+rides home in one lift and is filled up there: as one squad, so the men it was
+short of when the two joined stay lost. Groups with `AIC_noSplit` are left as they are.
+
 **Rally points.** A group that falls back goes to the nearest objective or
 base its side holds that is not under threat and lies behind it, never
 towards the enemy (unless there is nothing else) and never back to the place
@@ -1882,6 +1893,7 @@ from the RPT:
   client plays a soldier: F01, F10, F11 and F12 with a real player; both need `HC=1`), `t_enemy_power`,
   `t_air_requests` (one fighter per aircraft), `t_ride_phase`, `t_broken_ride`,
   `t_recover_base` (a base that falls with squads on their way to it),
+  `t_fall_back` (squads beaten in the same fight fall back together),
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
   (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), what
   follows an attack (`t_after_attack`), the plan a battle starts with

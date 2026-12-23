@@ -35,6 +35,7 @@ class CfgFunctions
             class spreadCycle {};
             class groupPower {};
             class updateGroups {};
+            class joinRemnants {};
             class manHit {};
             class manDown {};
             class manUp {};
@@ -136,6 +137,7 @@ class CfgFunctions
             class holdVehicle {};
             class releaseVehicle {};
             class rallySpot {};
+            class coverRetreat {};
             class suppressFor {};
             class suppressWatch {};
             class followWatch {};

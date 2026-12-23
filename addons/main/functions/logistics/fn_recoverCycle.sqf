@@ -13,7 +13,10 @@
                   within AIC_RECOVER_ARRIVE of the spot, it holds there
                   (DEFEND at the spot, no objective; AIC_fnc_monitorGarrison
                   puts the men into cover) -> WAIT.
-          WAIT  - gathering. After AIC_RECOVER_WAIT s at the spot and no
+          WAIT  - gathering. With "fallBackTogether" what is left of two
+                  squads becomes one there (AIC_fnc_joinRemnants), and
+                  others on their way to the same spot are waited for,
+                  AIC_RALLY_MEET s at most. After AIC_RECOVER_WAIT s at the spot and no
                   engagement in the last 60 s: with no base held, or the
                   spot a base itself, the recovery is over (the garrison
                   system has the group). Else a ride home is asked for
@@ -66,6 +69,7 @@ if !(_groupData isEqualType createHashMap) exitWith { 0 };
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _changes = 0;
 private _on = ([_cmd, "recoverBroken"] call AIC_fnc_getSetting) isEqualTo true;
+private _together = ([_cmd, "fallBackTogether"] call AIC_fnc_getSetting) isEqualTo true;
 
 // a recovery given up: the group is left to the garrison system (IDLE where
 // it stands, so garrisonCycle homes it; a DEFEND of a held place or the base stays)
@@ -249,7 +253,18 @@ if (!_on) exitWith {
             };
         };
         case "WAIT": {
-            if ((time - (_rc getOrDefault ["time", time])) < AIC_RECOVER_WAIT || { !_calm }) then { continue };
+            if (_together && { (_rc getOrDefault ["place", ""]) isEqualTo "" }) then {
+                if ([_cmd, _rec] call AIC_fnc_joinRemnants) then { _changes = _changes + 1; continue };
+            };
+            private _waited = time - (_rc getOrDefault ["time", time]);
+            if (_waited < AIC_RECOVER_WAIT || { !_calm }) then { continue };
+            // (men have just joined: a ride for all of them, in the next cycle)
+            if ((time - (_rec getOrDefault ["joinedAt", -1e6])) < AIC_JOIN_SETTLE) then { continue };
+            // (others from this fight are on their way here)
+            if (_together && { _waited < AIC_RALLY_MEET } && { count _spot >= 2 } && { ((values _groupData) findIf {
+                _x isEqualType createHashMap && { private _o = _x getOrDefault ["recover", createHashMap];
+                    (_o getOrDefault ["phase", ""]) isEqualTo "RALLY" && { ((_o getOrDefault ["spot", [0, 0]]) distance2D _spot) < 50 } }
+            }) >= 0 }) then { continue };
             if (!_hasBase) then { [_grp, _rec, "no base to go home to, left to the garrison system"] call _fnc_giveUp; _changes = _changes + 1; continue };
             private _useTransport = ([_cmd, "useTransport"] call AIC_fnc_getSetting) isEqualTo true;
             private _minRide = ([_cmd, "transportMinDistance"] call AIC_fnc_getSetting) min 800;
