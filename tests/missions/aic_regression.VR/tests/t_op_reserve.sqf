@@ -1,0 +1,119 @@
+// the operation's reserve when things do not go to plan (AIC_fnc_operationCycle,
+// AIC_fnc_allocateForces): sent in while the stance is BALANCED, needed at home while it is
+// DEFENSIVE, its waiting place lost; and men of the operation are never stored as data
+private _id = "OPRESERVE";
+private _basePos = [-2500, 0] call AIC_T_at;
+private _c = [west, [
+    ["manageGarrisons", true], ["garrisonPerPriority", 4], ["useAir", false], ["useTransport", false], ["useQRF", false], ["useMorale", false],
+    ["useRecon", false], ["jevEnabled", false], ["aggression", 1], ["orderDelay", 0], ["useHeadlessClients", false], ["useArtillery", false], ["blockAssaults", false]
+]] call AIC_T_cmd;
+private _fnc_place = {
+    params ["_name", "_at", "_prio", "_owner"];
+    private _o = [_c, _at call AIC_T_at, _name, 200, _prio, "MARKER"] call AIC_fnc_addObjective;
+    _o set ["owner", _owner];
+    _o
+};
+private _base = ["ResBase", [-2500, 0], 1, west] call _fnc_place;
+_base set ["isBase", true];
+private _village = ["ResVillage", [800, 0], 1, west] call _fnc_place;
+private _mill = ["ResMill", [900, 1200], 1, west] call _fnc_place;
+private _town = ["ResTown", [1800, 0], 5, east] call _fnc_place;
+private _tid = _town get "id";
+private _vid = _village get "id";
+private _squads = [];
+// (numbers 5 to 7 are the reserve: they stand at the village)
+for "_i" from 0 to 11 do {
+    private _from = if (_i in [5, 6, 7]) then { _village get "pos" } else { _basePos };
+    _squads pushBack ([west, _from vectorAdd [(_i % 6) * 40 - 100, floor (_i / 6) * 40, 0], 8] call AIC_T_squad);
+};
+sleep 0.5;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+[_c, true] call AIC_fnc_garrisonCycle;
+private _gd = _c get "groupData";
+private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };
+private _attackers = _squads select [0, 5];
+private _reserve = _squads select [5, 3];
+private _fnc_give = {
+    params ["_groups", "_task", "_obj"];
+    {
+        private _r = _x call _fnc_rec;
+        { _r set _x } forEach [["task", _task], ["objective", _obj get "id"], ["taskPos", _obj get "pos"], ["taskTime", time]];
+    } forEach _groups;
+};
+// an attack under way that has what it needs, three squads held back at the village
+private _fnc_state = {
+    params ["_reserveTo"];
+    [_attackers, "ATTACK", _town] call _fnc_give;
+    [_reserve, "DEFEND", _village] call _fnc_give;
+    { (_x call _fnc_rec) set ["opReserve", true] } forEach _reserve;
+    private _men = [];
+    { _men append (units _x) } forEach _attackers;
+    { _x setVariable ["AIC_operation", 7] } forEach _men;
+    _c set ["operation", createHashMapFromArray [
+        ["n", 7], ["main", _tid], ["supports", []], ["place", _vid], ["start", time],
+        ["men", createHashMapFromArray [[_tid, _men]]], ["lossShare", 0], ["reserveTo", _reserveTo], ["reserveWhy", ""]
+    ]];
+    { _town set _x } forEach [["ownerTime", time], ["reconTime", time], ["estPower", 4]];
+    _c set ["threats", []];
+    _c deleteAt "garrisonsTime";
+    _c deleteAt "garrisonsSig";
+};
+private _fnc_sent = {
+    params ["_plan", "_tasks", "_obj"];
+    { private _g = _x; (_plan findIf { (_x get "group") isEqualTo _g && { (_x get "task") in _tasks } && { (_x get "objective") == (_obj get "id") } }) >= 0 } count _reserve
+};
+
+// --- sent in while the big fight has pushed the stance to BALANCED ---------------------------
+[""] call _fnc_state;
+_c set ["stance", "BALANCED"];
+private _n = [[_c] call AIC_fnc_allocateForces, ["ATTACK"], _town] call _fnc_sent;
+[_id, _n == 0, format ["BALANCED: the reserve waits until it is sent in (%1 of 3 go)", _n]] call AIC_T_check;
+[_tid] call _fnc_state;
+_n = [[_c] call AIC_fnc_allocateForces, ["ATTACK"], _town] call _fnc_sent;
+[_id, _n == 3, format ["BALANCED: sent in, %1 of 3 reserve squads go", _n]] call AIC_T_check;
+[_id, { ((_x call _fnc_rec) getOrDefault ["opReserve", false]) isEqualTo true } count _reserve == 0, "they are an ordinary force then"] call AIC_T_check;
+
+// --- on the defensive: a strong enemy at another place of ours -------------------------------
+[""] call _fnc_state;
+_c set ["stance", "DEFENSIVE"];
+private _at = _mill get "pos";
+_c set ["threats", [createHashMapFromArray [
+    ["pos", _at], ["power", 30], ["groundPower", 30], ["armorPower", 0], ["aaLevel", 0], ["hasArty", false], ["vel", [0, 0, 0]],
+    ["newestSeen", time], ["minErr", 5], ["count", 3], ["contacts", []]
+]]];
+_c set ["threatGridTime", -1];
+_c set ["threatRev", (_c getOrDefault ["threatRev", 0]) + 1];
+// (REINFORCE: a DEFEND target farther off)
+_n = [[_c] call AIC_fnc_allocateForces, ["DEFEND", "REINFORCE"], _mill] call _fnc_sent;
+[_id, _n > 0, format ["DEFENSIVE: %1 of 3 reserve squads help the place that is attacked", _n]] call AIC_T_check;
+
+// --- the place where it waits is lost --------------------------------------------------------
+[""] call _fnc_state;
+_c set ["stance", "OFFENSIVE"];
+_village set ["owner", east];
+[_c] call AIC_fnc_scoreObjectives;
+[_c] call AIC_fnc_operationCycle;
+private _new = (_c get "operation") getOrDefault ["place", ""];
+[_id, _new == (_mill get "id"), format ["its place is lost: it waits at the next one (%1)", _new]] call AIC_T_check;
+_village set ["owner", west];
+
+// --- men of the running operation are not stored as data (their objects are counted) ---------
+[""] call _fnc_state;
+private _g = _attackers select 0;
+private _rec = _g call _fnc_rec;
+(_c get "settings") set ["cacheDistance", 600];
+[[_g], "DEFEND", _base] call _fnc_give;
+_rec set ["garrisonDone", true];
+_rec set ["lastEngaged", -1e6];
+[_c, _g, true] call AIC_fnc_setGroupSim;
+[_c] call AIC_fnc_cacheCycle;
+_rec set ["cacheSeen", time - 1000];
+[_c] call AIC_fnc_cacheCycle;
+private _stored = count (_rec getOrDefault ["cache", []]);
+_c set ["operation", createHashMap];
+[_c] call AIC_fnc_cacheCycle;
+_rec set ["cacheSeen", time - 1000];
+[_c] call AIC_fnc_cacheCycle;
+private _after = count (_rec getOrDefault ["cache", []]);
+[_id, _stored == 0 && { _after == 7 }, format ["a squad of the operation is not stored (%1 men), once it is over it is (%2)", _stored, _after]] call AIC_T_check;

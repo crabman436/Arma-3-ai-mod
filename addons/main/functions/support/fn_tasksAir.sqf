@@ -127,7 +127,7 @@ if (_vehList isEqualTo [] && { !isNull _veh } && { alive _veh } && { _veh isKind
 // point it at the most valuable of them
 private _prey = objNull;
 private _preyPower = -1;
-private _aaContacts = [];
+private _aaContacts = [_cmd] call AIC_fnc_airDefences;
 private _capAlt = [200, 400] select _isPlane;
 private _revealRange = [400, 800] select (_mode isEqualTo "CAP");
 private _capGroup = grpNull;
@@ -136,10 +136,6 @@ private _capGroupDist = 1e9;
     private _cPos = _x getOrDefault ["pos", []];
     if !(_cPos isEqualType [] && { count _cPos >= 2 }) then { continue };
     private _seen = _x getOrDefault ["lastSeen", -1e6];
-    private _aa = _x getOrDefault ["aaLevel", 0];
-    if (_seen isEqualType 0 && { (_now - _seen) <= 120 } && { _aa isEqualType 0 } && { _aa >= 1 }) then {
-        _aaContacts pushBack [_cPos, _aa];
-    };
     if ((_cPos distance2D _target) < _revealRange) then {
         private _maxAge = [120, 45] select (_mode isEqualTo "CAP");
         if !(_seen isEqualType 0 && { (_now - _seen) <= _maxAge }) then { continue };

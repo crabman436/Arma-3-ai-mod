@@ -69,3 +69,58 @@ waitUntil {
 [_id, count _arrived == count _trucks, format ["%1 of %2 trucks beside runway lights get to the base (%3 s, helped %4 times)", count _arrived, count _trucks, round (time - _t), _helped]] call AIC_T_check;
 [_id, (_trucks findIf { !alive (_x select 0) || { damage (_x select 0) > 0.3 } }) < 0, "none is damaged by it"] call AIC_T_check;
 { deleteVehicle _x } forEach _made;
+
+// on the march along the road north of the air base, where vehicles held to the road
+// (forceFollowRoad) stood at [14599, 17000] and never got past it. Nobody helps them here
+private _march = [];
+{
+    (["B_APC_Wheeled_01_cannon_F", _x] call AIC_T_veh) params ["_m", "_g"];
+    [_c] call AIC_fnc_registerGroups;
+    [_g] call AIC_fnc_clearWaypoints;
+    [_g, true] call AIC_fnc_setMarch;
+    private _wp = _g addWaypoint [[14455, 17800, 0], 0];
+    _g setCurrentWaypoint _wp;
+    _march pushBack _m;
+} forEach [[14650, 16390, 0], [14620, 16370, 0]];
+_t = time;
+waitUntil { sleep 2; (_march findIf { (_x distance2D [14455, 17800, 0]) > 60 }) < 0 || { time - _t > 420 } };
+[_id, (_march findIf { (_x distance2D [14455, 17800, 0]) > 60 }) < 0, format ["two on the march get through 1.5 km without help (%1 s, %2 m to go)", round (time - _t), _march apply { round (_x distance2D [14455, 17800, 0]) }]] call AIC_T_check;
+{ deleteVehicleCrew _x; deleteVehicle _x } forEach _march;
+
+// in the streets of Kavala, where vehicles got stuck in the big battle: no clear ground, so on
+// the road, and farther along when it comes back to the same spot
+{
+    private _at = [_x select 0, _x select 1, 0];
+    (["B_MRAP_01_hmg_F", _at] call AIC_T_veh) params ["_m", "_g"];
+    _m setVehiclePosition [_at, [], 0, "NONE"];
+    sleep 2;
+    [_c] call AIC_fnc_registerGroups;
+    [_g] call AIC_fnc_clearWaypoints;
+    private _was = getPosATL _m;
+    private _wp = _g addWaypoint [_at getPos [400, 45], 0];
+    _g setCurrentWaypoint _wp;
+    // (the driver needs a moment to find his way)
+    private _t0 = time;
+    waitUntil {
+        sleep 0.5;
+        time - _t0 > 40 || { !(((expectedDestination (driver _m)) param [1, "DoNotPlan"]) in ["DoNotPlan", "DoNotPlanFormation"]) }
+    };
+    private _plan = expectedDestination (driver _m);
+    if (count _plan < 2) then {
+        diag_log text format ["AIC_TEST|%1|TRACE|no driver at %2: %3, damage %4, crew %5 of %6, group %7", _id, _x, typeOf _m, damage _m, crew _m, units _g, _g];
+        _plan = [_was, "no driver"];
+    };
+    private _far = [];
+    {
+        _m setVehiclePosition [_was, [], 0, "NONE"];
+        _m setVelocity [0, 0, 0];
+        sleep 1;
+        private _now = getPosATL _m;
+        _m setVariable ["AIC_jam", [_now, time - 60, _x, _now]];
+        [_c] call AIC_fnc_freeVehicles;
+        _far pushBack [round (_m distance2D _now), isOnRoad _m];
+    } forEach [2, 5, 7];
+    [_id, (_far findIf { (_x select 0) < 8 }) < 0 && { ((_far select 2) select 0) >= 38 }, format ["at %1 it is moved at once, and farther each time ([m, on the road]: %2; %3, %4 m to go)", _x, _far, _plan select 1, round ((_plan select 0) distance2D _was)]] call AIC_T_check;
+    { deleteVehicle _x } forEach (crew _m);
+    deleteVehicle _m;
+} forEach [[3710, 13236], [3683, 13254], [3666, 13264]];

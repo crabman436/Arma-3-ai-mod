@@ -54,7 +54,9 @@
           (both by calling this function again with the object as 3rd
           parameter)
         Unit event handlers (every unit, guarded by "AIC_ehAttached" on the
-        unit): "Hit" and "FiredNear" (both with a hostile shooter only: a
+        unit): "HandleDamage" (AIC_fnc_manHit; works only in groups with the
+        public variable "AIC_wounds": setting "woundedCare", no ACE medical),
+        "Hit" and "FiredNear" (both with a hostile shooter only: a
         fall, a collision or rotor wash is no enemy fire) call
         AIC_fnc_groupEngaged with the under-fire flag ("lastHit"), so a
         parked group wakes the instant it is engaged. They are throttled to
@@ -150,6 +152,8 @@ private _fnc_attachUnit = {
     if (isNull _unit || { !alive _unit }) exitWith {};
     if (_unit getVariable ["AIC_ehAttached", false]) exitWith {};
     _unit setVariable ["AIC_ehAttached", true];
+    // badly wounded instead of dead (does nothing without the group's "AIC_wounds")
+    _unit addEventHandler ["HandleDamage", { _this call AIC_fnc_manHit }];
 
     // shared by Hit and FiredNear: wake a parked group the instant it is engaged
     _unit addEventHandler ["Hit", {
@@ -223,6 +227,10 @@ if (_gd isEqualType createHashMap) then {
 
 if (_groupDone) exitWith { false };
 _group setVariable ["AIC_ehAttached", true];
+// (a medical mod looks after its own wounded)
+if (([_cmd, "woundedCare"] call AIC_fnc_getSetting) isEqualTo true && { !isClass (configFile >> "CfgPatches" >> "ace_medical") }) then {
+    _group setVariable ["AIC_wounds", true, true];
+};
 
 // ------------------------------------------------------------------ group
 // (the reactions themselves are AIC_fnc_groupEvent, shared with the
