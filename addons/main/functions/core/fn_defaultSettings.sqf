@@ -34,6 +34,10 @@ createHashMapFromArray [
     ["excludePlayerGroups", true],
     // s a squad is left alone after its player was last seen in it: he may be waiting for his respawn
     ["playerSquadWait", 120],
+    // s a group follows Zeus after it should have reached his waypoint, 0 = not at all (AIC_fnc_zeusOrder)
+    ["zeusOrders", 300],
+    // groups Zeus has placed come under command (AIC_fnc_zeusGroups)
+    ["zeusGroups", false],
     // groups handed to connected headless clients (AIC_fnc_hcBalance)
     ["useHeadlessClients", true],
     // garrison men at their spots without pathfinding until engaged (AIC_fnc_garrisonPath)

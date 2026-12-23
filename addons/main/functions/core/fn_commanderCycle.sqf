@@ -81,6 +81,7 @@ private _fnc_piece = {
 
 [{ // --- the first piece: the picture and the plan
 // 1-2. own forces
+[_cmd] call AIC_fnc_zeusGroups;
 [_cmd] call AIC_fnc_registerGroups; if (_prof) then { ["registerGroups"] call _fnc_prof; };
 [_cmd] call AIC_fnc_updateGroups; if (_prof) then { ["updateGroups"] call _fnc_prof; };
 

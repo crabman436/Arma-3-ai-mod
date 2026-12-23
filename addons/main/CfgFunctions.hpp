@@ -32,6 +32,9 @@ class CfgFunctions
         {
             file = "\z\aic\addons\main\functions\groups";
             class registerGroups {};
+            class zeusInit { postInit = 1; };
+            class zeusOrder {};
+            class zeusGroups {};
             class classifyGroup {};
             class driverOf {};
             class vehicleOf {};

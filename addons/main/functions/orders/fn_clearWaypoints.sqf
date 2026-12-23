@@ -18,7 +18,9 @@
  *   created via setCurrentWaypoint (waypoint 0 may survive deletion).
  *
  * Parameters:
- *   0: GROUP - group to clear
+ *   0: GROUP  - group to clear
+ *   1: NUMBER - (optional) the waypoints from this index on stay (AIC_fnc_zeusOrder),
+ *               default -1: none
  *
  * Returns:
  *   NUMBER - the new order token of the group (-1 if group is null)
@@ -27,7 +29,7 @@
  *   [_group] call AIC_fnc_clearWaypoints;
  */
 
-params [["_group", grpNull, [grpNull]]];
+params [["_group", grpNull, [grpNull]], ["_keep", -1, [0]]];
 
 if (!isServer || {isNull _group}) exitWith {-1};
 
@@ -53,7 +55,8 @@ if (_group getVariable ["AIC_parked", false]) then {
 };
 
 // Delete waypoints back to front
-for "_i" from ((count waypoints _group) - 1) to 0 step -1 do {
+private _count = count waypoints _group;
+for "_i" from ((if (_keep < 0) then {_count} else {_keep min _count}) - 1) to 0 step -1 do {
     deleteWaypoint [_group, _i];
 };
 

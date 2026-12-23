@@ -526,6 +526,8 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `maxAutoObjectives` | 12 | Maximum number of automatic objectives (the ones nearest HQ) |
 | `excludePlayerGroups` | true | Never command groups that contain players |
 | `playerSquadWait` | 120 | Seconds a squad is left alone after its player died or left (longer when the mission's `respawnDelay` is); 0 = the general takes it at once |
+| `zeusOrders` | 300 | A group that gets a waypoint from Zeus follows him and not the commander: for the time the way takes and this many seconds more. Not in the middle of a ride. 0 = the commander's next order replaces it |
+| `zeusGroups` | false | On a dedicated server groups placed by Zeus follow only Zeus. true: the server takes them over and the commander commands them |
 | `garrisonHoldPath` | true | Garrison men who reached their spot hold it without pathfinding until the group is engaged or ordered (see "Garrison pathfinding") |
 | `garrisonVehiclePosts` | true | Every vehicle of a garrison stands at a post of its own at the approaches of the place, mechanised squads dismount beside their APC (see "Bases and garrisons"); off: a vehicle group holds one road spot on the threatened side |
 | `vehiclePostsFixed` | true | Needs `garrisonVehiclePosts`. Those vehicles take their posts once and stay: each has one other post, and goes there only when the threat has stayed on another side of the place for a minute and a half; in a large place three in four cars hold posts instead of patrolling. Off: all of them get new posts whenever the nearest threat is on another side |
@@ -2698,7 +2700,7 @@ from the RPT:
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
   fought over (`t_contested`), late reports
   (`t_reports`), what a mission maker is told about his mistakes (`t_notes`),
-  presets and other fields of the module (`t_presets`), the field for groups in the editor (`t_group_role`), the headquarters without a marker (`t_hq_base`), the main attack as a task (`t_player_task`), wounded men (`t_wounded`, `t_wounded_edges`), helpers from farther away
+  presets and other fields of the module (`t_presets`), the field for groups in the editor (`t_group_role`), the headquarters without a marker (`t_hq_base`), the main attack as a task (`t_player_task`), orders of Zeus (`t_zeus`), wounded men (`t_wounded`, `t_wounded_edges`), helpers from farther away
   (`t_wounded_search`) and their collecting point (`t_wounded_point`),
   ammunition (`t_ammo`, before an attack `t_ammo_attack`), supply trucks with
   ACE3 (`t_truck_cargo`), surrender

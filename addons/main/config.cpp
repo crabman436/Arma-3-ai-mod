@@ -37,5 +37,6 @@ class CfgRemoteExec
         class AIC_fnc_execCmd { allowedTargets = 0; jip = 0; };
         class AIC_fnc_groupEvent { allowedTargets = 2; jip = 0; };
         class AIC_fnc_hcReport { allowedTargets = 2; jip = 0; };
+        class AIC_fnc_zeusOrder { allowedTargets = 2; jip = 0; };
     };
 };

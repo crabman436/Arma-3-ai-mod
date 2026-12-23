@@ -12,6 +12,7 @@
  *       player who is dead and waits for his respawn finds his squad where
  *       he left it, not split, stored or on its way to an attack,
  *     - is not flagged with group variable "AIC_exclude" = true,
+ *     - has no order of Zeus to follow (AIC_fnc_zeusOrder, "AIC_zeusUntil"),
  *     - is not the crew of a drone on a player's terminal,
  *     - is local to the server or to a connected headless client (groups
  *       of a player's machine, e.g. made by a Zeus curator, are not
@@ -109,6 +110,7 @@ private _eligible = (groups _side) select {
         private _alive = (units _grp) select {alive _x};
         _alive isNotEqualTo []
         && {!(_grp getVariable ["AIC_exclude", false])}
+        && {(_grp getVariable ["AIC_zeusUntil", 0]) <= time}
         && {!([leader _grp] call _fnc_playersDrone)}
         && {!isPlayer (leader _grp)}
         && {!_excludePlayers || {(_alive findIf {isPlayer _x}) < 0}}
@@ -137,6 +139,9 @@ private _registered = [];
             [_old] call AIC_fnc_deleteHelipads;
         };
         _record = [_grp, _commander] call AIC_fnc_newGroupRecord;
+        // back from Zeus: its losses are still losses (AIC_fnc_zeusOrder)
+        { _record set _x; } forEach (_grp getVariable ["AIC_zeusKept", []]);
+        _grp setVariable ["AIC_zeusKept", nil];
         // re-check after potential scheduled suspension inside newGroupRecord
         private _cur = [_grp] call _fnc_ownRecord;
         if (

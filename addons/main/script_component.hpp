@@ -986,6 +986,9 @@
 #define AIC_CHECK_GROUPS 60
 #define AIC_CHECK_HQ 300
 #define AIC_CHECK_FEW 5
+// a group Zeus has sent somewhere (AIC_fnc_zeusOrder): m/s it is given for the way, on foot and in a vehicle
+#define AIC_ZEUS_WALK 1.5
+#define AIC_ZEUS_DRIVE 5
 // s between two checks of the commander loop while it waits for the next cycle
 #define AIC_REPLAN_POLL 0.5
 // min seconds between two side-chat reports of one commander

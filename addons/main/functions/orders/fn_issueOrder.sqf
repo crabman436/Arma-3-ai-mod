@@ -140,6 +140,8 @@ params [
 
 if (!isServer) exitWith {false};
 if (count _cmd == 0 || {isNull _group} || {_task isEqualTo ""}) exitWith {false};
+// it follows Zeus for now (AIC_fnc_zeusOrder)
+if ((_group getVariable ["AIC_zeusUntil", 0]) > time) exitWith {false};
 private _leader = [_group, true] call AIC_fnc_groupLeader;
 if (isNull _leader) exitWith {false};
 
