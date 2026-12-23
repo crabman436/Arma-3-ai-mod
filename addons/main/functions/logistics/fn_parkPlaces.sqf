@@ -11,6 +11,10 @@
  *     - HOUSE: beside the wall of a building, along it, with a clear way in
  *       from a road near by (no garden wall or fence between).
  *     - STREET: on the verge of a street, along it.
+ *     - SUPPLY: at a base with room, three spots for supply trucks, each
+ *       with a stop for the vehicle being served about 20 m from it:
+ *       ammunition far out and 80 m or more from anything parked, fuel (at a
+ *       fuel station, if there is one) and repairs.
  *   A town has HOUSE and STREET sites, as many as it has houses for; a
  *   village one to a few. The sites are taken so that each is as far as
  *   possible from those before it. Nothing on a road, a runway or taxiway,
@@ -21,7 +25,9 @@
  *
  * Returns:
  *   ARRAY - [position [x, y, 0], bearing, "LIGHT" / "ARMOR", site number,
- *           "ROW" / "HOUSE" / "STREET"] per place; [] when there is no room
+ *           "ROW" / "HOUSE" / "STREET"] per place, and [position, bearing,
+ *           "ammo" / "fuel" / "repair", site number, "SUPPLY", stop] per
+ *           supply spot; [] when there is no room
  *
  * Example:
  *   private _places = [_objRec] call AIC_fnc_parkPlaces;
@@ -175,20 +181,72 @@ if (_isBase || {_sites isEqualTo []}) then {
     };
 };
 
-// --- take them, each as far as it gets from those before ----------------------------
 private _places = [];
 private _site = 0;
 private _gapOf = _sites apply {1e6};
+
+// --- the supply spots of a base, before anything is parked --------------------------
+private _supply = 0;
+if (_isBase && {count _sites >= 6}) then {
+    private _station = (nearestTerrainObjects [_c, ["FUELSTATION"], _reach, true, true]) param [0, objNull];
+    private _spots = [];
+    {
+        private _role = _x;
+        private _pick = -1;
+        private _pickV = -1e9;
+        {
+            _x params ["_m", "", "_type", "_merit"];
+            private _other = 1e6;
+            {_other = _other min (_m distance2D _x)} forEach _spots;
+            if (_other < ([AIC_PARK_SITE_GAP, 80] select (count _spots == 1))) then {continue};
+            private _d = _m distance2D _c;
+            private _v = ([0, 60] select (_type isEqualTo "ROW")) + (_merit min 20) + (switch (_role) do {
+                case "ammo": {0.4 * _d};
+                case "fuel": {0.3 * (_other min 200) + (if (isNull _station) then {-0.1 * _d} else {150 - (_m distance2D _station)})};
+                default {0.2 * (_other min 100) - 0.2 * _d};
+            });
+            if (_v > _pickV) then {_pickV = _v; _pick = _forEachIndex};
+        } forEach _sites;
+        if (_pick < 0) then {continue};
+        (_sites select _pick) params ["_m", "_pl"];
+        _spots pushBack _m;
+        // the truck at one end of the row, the customer at the other; beside a
+        // building the customer stops on the road
+        private _at = _pl select 0;
+        private _stop = [];
+        private _far = 0;
+        {
+            private _a = _x;
+            {
+                private _d = (_a select 0) distance2D (_x select 0);
+                if (_d > _far) then {_far = _d; _at = _a; _stop = _x select 0};
+            } forEach _pl;
+        } forEach _pl;
+        if (_stop isEqualTo []) then {
+            private _near = (_at select 0) nearRoads 30;
+            _stop = if (_near isEqualTo []) then {(_at select 0) getPos [15, _at select 1]} else {getPosATL (_near select 0)};
+            _stop = [_stop select 0, _stop select 1, 0];
+        };
+        _places pushBack [_at select 0, _at select 1, _role, _site, "SUPPLY", _stop];
+        _site = _site + 1;
+        _supply = _supply + 1;
+        // (45 m more to the ammunition than to the other two)
+        private _extra = [0, 45] select (_role isEqualTo "ammo");
+        {_gapOf set [_forEachIndex, (_gapOf select _forEachIndex) min (((_x select 0) distance2D _m) - _extra)]} forEach _sites;
+    } forEach ["ammo", "fuel", "repair"];
+};
+
+// --- take them, each as far as it gets from those before ----------------------------
 private _rowsLeft = [0, AIC_PARK_ROWS] select (_isBase || {(_sites findIf {(_x select 2) isEqualTo "ROW"}) >= 0});
 private _rows = [];
-while {count _places < _max} do {
+while {(count _places) - _supply < _max} do {
     private _pick = -1;
     private _pickV = -1e9;
     {
         private _gap = _gapOf select _forEachIndex;
         if (_gap < AIC_PARK_SITE_GAP || {_rowsLeft <= 0 && {(_x select 2) isEqualTo "ROW"}}) then {continue};
         // (the first one near the middle; far enough is far enough)
-        private _v = (_x select 3) + (if (_site == 0) then {-0.2 * ((_x select 0) distance2D _c)} else {(_gap min 150) * 0.4});
+        private _v = (_x select 3) + (if (_site == _supply) then {-0.2 * ((_x select 0) distance2D _c)} else {(_gap min 150) * 0.4});
         if (_v > _pickV) then {_pickV = _v; _pick = _forEachIndex};
     } forEach _sites;
     if (_pick < 0) exitWith {};
@@ -205,8 +263,8 @@ private _armour = (_rows select [0, ceil ((count _rows) / 3)]) apply {_x select 
 
 _cache set [_key, _places];
 _obj set ["parkPlaces", _places];
-["parking at '%1': %2 places on %3 sites (%4 rows, %5 by buildings, %6 in streets), worked out in %7 ms", [
-    _obj getOrDefault ["name", ""], count _places, _site, count _rows,
-    {(_x select 4) isEqualTo "HOUSE"} count _places, {(_x select 4) isEqualTo "STREET"} count _places, round ((diag_tickTime - _tick) * 1000)
+["parking at '%1': %2 places on %3 sites (%4 rows, %5 by buildings, %6 in streets), %8 supply spots, worked out in %7 ms", [
+    _obj getOrDefault ["name", ""], (count _places) - _supply, _site - _supply, count _rows,
+    {(_x select 4) isEqualTo "HOUSE"} count _places, {(_x select 4) isEqualTo "STREET"} count _places, round ((diag_tickTime - _tick) * 1000), _supply
 ]] call AIC_fnc_log;
 _places

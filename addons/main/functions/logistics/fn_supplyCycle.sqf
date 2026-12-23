@@ -16,6 +16,12 @@
  *   Ground vehicles and landed helicopters count, static weapons and player
  *   vehicles do not. Crews that bailed out of an immobile vehicle still count
  *   through their assigned vehicle.
+ *   With supply points on (setting "supplyPoints", AIC_fnc_supplyPoints) the
+ *   trucks stay at their spots for everything that can come to them
+ *   (AIC_fnc_resupplyCycle): only vehicles that cannot drive, or have no
+ *   point within reach, are visited, and aircraft on the ground: planes at
+ *   an airfield the side holds too, topped up, and by several trucks at a
+ *   time when these carry different things. The trucks stop beside them.
  *   A truck is free with task IDLE or DEFEND, crewed by a transport-only
  *   group, able to move, with fuel, and not at a threatened home. Each cycle up to
  *   AIC_SUPPLY_JOBS_PER_CYCLE free trucks go to the nearest vehicle they can
@@ -55,172 +61,48 @@ if (count _cmd == 0) exitWith {0};
 if !(([_cmd, "useSupplyTrucks"] call AIC_fnc_getSetting) isEqualTo true) exitWith {0};
 
 if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
-private _compatCache = AIC_ns getOrDefault ["compatMagsClasses", createHashMap];
-AIC_ns set ["compatMagsClasses", _compatCache];
-private _defMagsCache = AIC_ns getOrDefault ["turretDefMagsClasses", createHashMap];
-AIC_ns set ["turretDefMagsClasses", _defMagsCache];
 
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 if !(_groupData isEqualType createHashMap) exitWith {0};
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _garrisons = _cmd getOrDefault ["garrisons", createHashMap];
 
+private _points = [_cmd] call AIC_fnc_supplyPoints;
+private _pointsOn = ([_cmd, "supplyPoints"] call AIC_fnc_getSetting) isEqualTo true;
+// what a truck is sent for: an aircraft on the ground at a base is topped up
+private _atBase = createHashMap;
+private _fnc_wants = {
+    params ["_v"];
+    private _top = false;
+    if (_pointsOn && {_v isKindOf "Air"}) then {
+        private _k = hashValue _v;
+        if !(_k in _atBase) then {
+            private _b = [_cmd, [_cmd, getPosATL _v] call AIC_fnc_nearestBase] call AIC_fnc_getObjective;
+            _atBase set [_k, count _b > 0 && {(_v distance2D (_b getOrDefault ["pos", [0, 0, 0]])) < 1.5 * (_b getOrDefault ["radius", 300])}];
+        };
+        _top = _atBase get _k;
+    };
+    [_v, _top] call AIC_fnc_vehicleNeeds
+};
+// a vehicle that drives to a supply point itself (AIC_fnc_resupplyCycle)
+private _fnc_comes = {
+    params ["_v", "_needs"];
+    _pointsOn && {_v isKindOf "LandVehicle"} && {canMove _v} && {(fuel _v) >= 0.04} && {alive (driver _v)}
+    && {(_points findIf {((_x select 0) distance2D _v) < AIC_RESUPPLY_RADIUS && {((_x select 1) arrayIntersect _needs) isNotEqualTo []}}) >= 0}
+};
+private _fnc_serviceable = {
+    params ["_v"];
+    _v isKindOf "LandVehicle" || {_v isKindOf "Helicopter" && {isTouchingGround _v}}
+    || {_pointsOn && {_v isKindOf "Plane"} && {isTouchingGround _v} && {(abs (speed _v)) < 1}}
+};
+// what trucks already bring to an aircraft: vehicle hash -> roles
+private _bringing = createHashMap;
+
 private _records = (values _groupData) select {
     _x isEqualType createHashMap
     && {(_x getOrDefault ["group", grpNull]) isEqualType grpNull}
     && {!isNull (_x getOrDefault ["group", grpNull])}
     && {({alive _x} count (units (_x get "group"))) > 0}
-};
-
-// what this vehicle needs
-private _fnc_turretCfg = {
-    params ["_cfg", "_path"];
-    if (_path isEqualTo [-1]) exitWith {_cfg};
-    {
-        private _sub = ("true" configClasses (_cfg >> "Turrets")) param [_x, configNull];
-        if (isNull _sub) exitWith {_cfg = configNull};
-        _cfg = _sub;
-    } forEach _path;
-    _cfg
-};
-private _fnc_realMag = {
-    params ["_mag"];
-    private _m = toLowerANSI _mag;
-    (["smoke", "flare", "chaff", "laserbatteries"] findIf {(_m find _x) >= 0}) < 0
-};
-private _fnc_liveDefMags = {
-    params ["_vType", "_vCfg", "_path", "_weps"];
-    private _defKey = [_vType, _path];
-    if !(_defKey in _defMagsCache) then {
-        private _dm = (getArray (([_vCfg, _path] call _fnc_turretCfg) >> "magazines")) select {[_x] call _fnc_realMag};
-        _defMagsCache set [_defKey, _dm];
-    };
-    private _liveCompat = createHashMap;
-    {
-        if !(_x in _compatCache) then {
-            _compatCache set [_x, compatibleMagazines _x];
-        };
-        { _liveCompat set [toLowerANSI _x, true]; } forEach (_compatCache get _x);
-    } forEach _weps;
-    (_defMagsCache get _defKey) select { (toLowerANSI _x) in _liveCompat }
-};
-private _fnc_needs = {
-    params ["_v"];
-    private _needs = [];
-    if ((damage _v) > 0.3 || {!canMove _v}) then {_needs pushBack "repair";};
-    if ((fuel _v) < 0.25) then {_needs pushBack "fuel";};
-    // live per-vehicle turrets with real weapons (I05: reflects loadout/pylon changes)
-    private _armedTurrets = [_v, false, true] call AIC_fnc_vehicleWeapons;
-    private _magCfg = configFile >> "CfgMagazines";
-    if (_armedTurrets isNotEqualTo []) then {
-        private _armedPaths = _armedTurrets apply {_x select 0};
-        private _mags = (magazinesAllTurrets _v) select {
-            private _p = _x select 1;
-            if (_p isEqualTo []) then {_p = [-1];};
-            _p in _armedPaths && {[_x select 0] call _fnc_realMag}
-        };
-        private _vType = typeOf _v;
-        private _vCfg = configOf _v;
-        // exclude default pylon attachments from config turret defaults so a
-        // stripped pylon never keeps requesting ammo that rearmVehicle won't respawn
-        private _pylonsCfg = _vCfg >> "Components" >> "TransportPylonsComponent" >> "Pylons";
-        private _defPylonByTurret = createHashMap;
-        if (isClass _pylonsCfg) then {
-            {
-                private _tPath = getArray (_x >> "turret");
-                if (_tPath isEqualTo []) then { _tPath = [-1]; };
-                private _att = getText (_x >> "attachment");
-                if (_att isNotEqualTo "") then {
-                    private _attK = toLowerANSI _att;
-                    private _dmMap = _defPylonByTurret getOrDefault [_tPath, createHashMap];
-                    _dmMap set [_attK, (_dmMap getOrDefault [_attK, 0]) + 1];
-                    _defPylonByTurret set [_tPath, _dmMap];
-                };
-            } forEach (configProperties [_pylonsCfg, "isClass _x"]);
-        };
-        private _sum = 0;
-        private _weights = 0;
-        private _empty = false;
-        {
-            _x params ["_path", "_weps"];
-            private _tm = _mags select {
-                private _p = _x select 1;
-                if (_p isEqualTo []) then {_p = [-1];};
-                _p isEqualTo _path
-            };
-            private _defMags = [_vType, _vCfg, _path, _weps] call _fnc_liveDefMags;
-            private _defPylons = _defPylonByTurret getOrDefault [_path, createHashMap];
-            if (count _defPylons > 0) then {
-                private _rem = +_defPylons;
-                _defMags = _defMags select {
-                    private _mk = toLowerANSI _x;
-                    private _dp = _rem getOrDefault [_mk, 0];
-                    if (_dp > 0) then {
-                        _rem set [_mk, _dp - 1];
-                        false
-                    } else {
-                        true
-                    }
-                };
-            };
-            if (_tm isEqualTo [] && {_defMags isNotEqualTo []}) then {
-                _empty = true;
-            } else {
-                // a weapon on a shared turret whose mags all disappeared when emptied
-                if (_defMags isNotEqualTo [] && {
-                    (_weps findIf {
-                        if !(_x in _compatCache) then {
-                            _compatCache set [_x, compatibleMagazines _x];
-                        };
-                        private _compatLower = (_compatCache get _x) apply { toLowerANSI _x };
-                        (_defMags findIf { (toLowerANSI _x) in _compatLower }) >= 0
-                        && { (_tm findIf { (_x select 2) > 0 && { (toLowerANSI (_x select 0)) in _compatLower } }) < 0 }
-                    }) >= 0
-                }) then {
-                    _empty = true;
-                };
-                private _rounds = 0;
-                private _curCap = 0;
-                {
-                    _rounds = _rounds + (_x select 2);
-                    _curCap = _curCap + ((getNumber (_magCfg >> (_x select 0) >> "count")) max 1);
-                } forEach _tm;
-                private _defCap = 0;
-                {_defCap = _defCap + ((getNumber (_magCfg >> _x >> "count")) max 1);} forEach _defMags;
-                private _cap = _defCap max _curCap;
-                if (_cap > 0) then {
-                    private _share = (_rounds / _cap) min 1;
-                    if (_share <= 0) then {_empty = true;};
-                    // the first armed turret is the main gun
-                    private _w = [1, 2] select (_forEachIndex == 0);
-                    _sum = _sum + _share * _w;
-                    _weights = _weights + _w;
-                };
-            };
-            if (_empty) exitWith {};
-        } forEach _armedTurrets;
-        if (_empty || {_weights > 0 && {(_sum / _weights) < AIC_SUPPLY_AMMO_LOW}}) then {_needs pushBack "ammo";};
-    };
-    if !("ammo" in _needs) then {
-        private _rawPylons = getPylonMagazines _v;
-        if (_rawPylons isNotEqualTo []) then {
-            private _pRounds = 0;
-            private _pCapSum = 0;
-            {
-                if (_x isNotEqualTo "" && { [_x] call AIC_fnc_isCombatMag }) then {
-                    private _cur = _v ammoOnPylon (_forEachIndex + 1);
-                    if (_cur isEqualType 0 && { _cur >= 0 }) then {
-                        _pRounds = _pRounds + _cur;
-                        _pCapSum = _pCapSum + ((getNumber (_magCfg >> _x >> "count")) max 1);
-                    };
-                };
-            } forEach _rawPylons;
-            if (_pCapSum > 0 && { _pRounds <= 0 || { (_pRounds / _pCapSum) < AIC_SUPPLY_AMMO_LOW } }) then {
-                _needs pushBack "ammo";
-            };
-        };
-    };
-    _needs
 };
 
 // what a truck has left of each thing it carries (cached per cycle so async HC AIC_fnc_do writes stay coherent)
@@ -263,6 +145,16 @@ private _fnc_truck = {
     _v
 };
 
+// where the truck stops: at the vehicle, beside an aircraft (clear of its wings)
+private _fnc_stop = {
+    params ["_v", "_truck"];
+    if !(_v isKindOf "Air") exitWith {getPosATL _v};
+    (boundingBoxReal [_v, "Geometry"]) params ["_lo", "_hi"];
+    private _off = 6 + ((((_hi select 0) - (_lo select 0)) / 2) min 14);
+    private _sides = [90, -90] apply {_v getPos [_off, (getDir _v) + _x]};
+    _sides select ((_truck distance2D (_sides select 1)) < (_truck distance2D (_sides select 0)))
+};
+
 private _fnc_finish = {
     params ["_rec", ["_allowChain", false]];
     private _grp = _rec get "group";
@@ -285,13 +177,14 @@ private _fnc_finish = {
                         && { alive _cv }
                         && { !(_cv in _taken) }
                         && { !(_cv isKindOf "StaticWeapon") }
-                        && { _cv isKindOf "LandVehicle" || { _cv isKindOf "Helicopter" && { isTouchingGround _cv } } }
+                        && { [_cv] call _fnc_serviceable }
                         && { !isPlayer (effectiveCommander _cv) }
                         && { (_truck distance2D _cv) <= 600 }
                     ) then {
-                        private _cNeeds = [_cv] call _fnc_needs;
+                        private _cNeeds = [_cv] call _fnc_wants;
                         if (
-                            (_cNeeds findIf { _x in _remStock }) >= 0
+                            !([_cv, _cNeeds] call _fnc_comes)
+                            && { (_cNeeds findIf { _x in _remStock }) >= 0 }
                             && { ([_cmd, getPosATL _cv, AIC_SUPPLY_DANGER_RADIUS] call AIC_fnc_nearestThreat) isEqualTo [] }
                         ) then { _chain = true; };
                     };
@@ -322,7 +215,12 @@ private _taken = [];
 {
     if ((_x getOrDefault ["task", ""]) isEqualTo "SUPPLY") then {
         private _st = _x getOrDefault ["supplyTarget", objNull];
-        if (_st isEqualType objNull && { !isNull _st } && { alive _st }) then { _taken pushBackUnique _st; };
+        if (_st isEqualType objNull && { !isNull _st } && { alive _st }) then {
+            _taken pushBackUnique _st;
+            private _tv = [_x get "group"] call _fnc_truck;
+            private _b = _bringing getOrDefault [hashValue _st, [], true];
+            if (!isNull _tv) then {{_b pushBackUnique _x} forEach ([_tv] call AIC_fnc_supplyRoles)};
+        };
     };
 } forEach _records;
 {
@@ -333,7 +231,7 @@ private _taken = [];
     private _target = _rec getOrDefault ["supplyTarget", objNull];
     private _stock = if (isNull _truck) then {[]} else {[_truck] call _fnc_stock};
     private _todo = if (isNull _target || {!alive _target}) then {[]} else {
-        ([_target] call _fnc_needs) select {_x in _stock}
+        ([_target] call _fnc_wants) select {_x in _stock}
     };
     private _reason = switch (true) do {
         case (isNull _truck): {"truck lost"};
@@ -360,7 +258,7 @@ private _taken = [];
     if ((_truck distance2D _target) > AIC_SUPPLY_REACH) then {
         _rec set ["supplyArrive", -1];
         // the vehicle moved on: follow it
-        private _p = getPosATL _target;
+        private _p = [_target, _truck] call _fnc_stop;
         if ((_p distance2D (_rec getOrDefault ["taskPos", _p])) > (AIC_SUPPLY_REACH * 0.5)) then {
             private _i = _rec getOrDefault ["supplyWp", 0];
             _rec set ["taskPos", [_p select 0, _p select 1, 0]];
@@ -378,20 +276,18 @@ private _taken = [];
     };
     if ((time - _arrive) < AIC_SUPPLY_WORK_TIME) then {continue};
 
+    [_target, _todo] call AIC_fnc_serviceVehicle;
     if ("repair" in _todo) then {
-        _target setDamage 0;
         private _nv = (([_truck, 0] call _fnc_getCargo) - 0.25) max 0;
         [_truck, 0, _nv] call _fnc_setCargoLocal;
         [_truck, "setRepairCargo", _nv] call AIC_fnc_do;
     };
     if ("fuel" in _todo) then {
-        [_target, "setFuel", 1] call AIC_fnc_do;
         private _nv = (([_truck, 1] call _fnc_getCargo) - 0.25) max 0;
         [_truck, 1, _nv] call _fnc_setCargoLocal;
         [_truck, "setFuelCargo", _nv] call AIC_fnc_do;
     };
     if ("ammo" in _todo) then {
-        [_target] call AIC_fnc_rearmVehicle;
         private _nv = (([_truck, 2] call _fnc_getCargo) - 0.25) max 0;
         [_truck, 2, _nv] call _fnc_setCargoLocal;
         [_truck, "setAmmoCargo", _nv] call AIC_fnc_do;
@@ -435,14 +331,14 @@ if (_freeTrucks isNotEqualTo []) then {
                 _seen pushBack _v;
                 if (
                     alive _v
-                    && {!(_v in _taken)}
+                    && {!(_v in _taken) || {_pointsOn && {_v isKindOf "Air"}}}
                     && {!(_v isKindOf "StaticWeapon")}
-                    && {_v isKindOf "LandVehicle" || {_v isKindOf "Helicopter" && {isTouchingGround _v}}}
+                    && {[_v] call _fnc_serviceable}
                     && {!isPlayer (effectiveCommander _v)}
                     && {(_truckVehs findIf {_v isNotEqualTo _x && {(_x distance2D _v) < AIC_SUPPLY_RADIUS}}) >= 0}
                 ) then {
-                    private _needs = [_v] call _fnc_needs;
-                    if (_needs isNotEqualTo []) then {_needy pushBack [_v, _needs];};
+                    private _needs = ([_v] call _fnc_wants) - (_bringing getOrDefault [hashValue _v, []]);
+                    if (_needs isNotEqualTo [] && {!([_v, _needs] call _fnc_comes)}) then {_needy pushBack [_v, _needs];};
                 };
             };
         } forEach (units (_x get "group"));
@@ -493,8 +389,8 @@ private _safe = createHashMap;
         if (
             _d < AIC_SUPPLY_RADIUS
             && {_v isNotEqualTo _truck}
-            && {!(_v in _taken)}
-            && {(_needs findIf {_x in _stock}) >= 0}
+            && {!(_v in _taken) || {_pointsOn && {_v isKindOf "Air"}}}
+            && {((_needs - (_bringing getOrDefault [hashValue _v, []])) findIf {_x in _stock}) >= 0}
             && {
                 // asked once per vehicle and cycle, not once per truck
                 private _k = hashValue _v;
@@ -522,7 +418,7 @@ private _safe = createHashMap;
     [_grp, "setBehaviour", "AWARE"] call AIC_fnc_do;
     [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
     [_grp, "setSpeedMode", "FULL"] call AIC_fnc_do;
-    private _p = getPosATL _best;
+    private _p = [_best, _truck] call _fnc_stop;
     private _wp = _grp addWaypoint [_p, 0];
     _wp setWaypointType "MOVE";
     _wp setWaypointSpeed "FULL";
@@ -543,7 +439,12 @@ private _safe = createHashMap;
     _rec set ["supplyTarget", _best];
     _rec set ["supplyWp", _wp select 1];
     _rec set ["supplyArrive", -1];
-    _taken pushBack _best;
+    _taken pushBackUnique _best;
+    private _b = _bringing getOrDefault [hashValue _best, [], true];
+    {_b pushBackUnique _x} forEach _stock;
+    _rec set ["inPark", false];
+    // (back to its spot as soon as it is done: AIC_fnc_resupplyCycle)
+    _rec deleteAt "parkTry";
     _jobs = _jobs + 1;
 
     ["%1: supply truck %2 (%3) goes to %4, %5 m away", [_side, groupId _grp, typeOf _truck, typeOf _best, round _bestDist]] call AIC_fnc_log;

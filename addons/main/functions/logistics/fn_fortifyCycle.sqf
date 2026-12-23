@@ -272,6 +272,8 @@ _cmd set ["fortifyCount", _count]; // (standing objects, for the debug log / mis
                 if (_item isNotEqualTo []) then { _has set [_item select 4, true]; };
             };
         } forEach ((_fort getOrDefault ["objects", []]) select { !isNull _x && { (_x distance2D _sp) < 20 } });
+        // (AIC_fnc_supplyPoints sends vehicles that need something here)
+        _fort set ["serviceHas", keys _has];
         if (count _has > 0) then {
             {
                 private _v = _x;

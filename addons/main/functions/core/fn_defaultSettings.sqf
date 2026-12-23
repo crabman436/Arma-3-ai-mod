@@ -75,6 +75,9 @@ createHashMapFromArray [
     ["spreadParking", true],
     // vehicles stuck on small things back off or are set beside them (AIC_fnc_freeVehicles)
     ["freeStuckVehicles", true],
+    ["supplyPoints", true],
+    // a plane on the ground without a job stays parked (AIC_fnc_rearmCycle)
+    ["planesWait", true],
     // --- logistics: digging in at held places (AIC_fnc_fortifyCycle)
     ["fortifyObjectives", true],
     ["fortifyRoadblocks", true],

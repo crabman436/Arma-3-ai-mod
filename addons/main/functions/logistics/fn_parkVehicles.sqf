@@ -7,7 +7,8 @@
  *   vehicles stand close together; the groups spread over the place: a site
  *   another group uses costs extra, so does a row another kind of vehicle
  *   (armour, trucks, light vehicles) stands in and armour beside a house.
- *   With a threat known the far side of the place is taken.
+ *   With a threat known the far side of the place is taken. A supply truck
+ *   gets the supply spot for what it carries (setting "supplyPoints").
  *   A vehicle keeps its place while its group is at home here or defends
  *   this place, also while it is away (objective key "parkClaims": place
  *   index -> [vehicle, group, kind]). A place a vehicle could not get to
@@ -92,17 +93,28 @@ private _c = _obj get "pos";
 private _toThreat = if (count _threatPos >= 2) then {_c getDir _threatPos} else {-1};
 private _posts = [];
 private _first = [];
+private _supplyOn = ([_cmd, "supplyPoints"] call AIC_fnc_getSetting) isEqualTo true;
 {
     private _v = _x;
     private _kind = [_v] call _fnc_kind;
     // its own place, if it has one
     private _pick = -1;
     {if ((_y select 0) isEqualTo _v) exitWith {_pick = _x}} forEach _claims;
+    if (_supplyOn && {_pick < 0 || {((_places select _pick) select 4) isNotEqualTo "SUPPLY"}}) then {
+        private _roles = [_v] call AIC_fnc_supplyRoles;
+        if (_roles isEqualTo []) exitWith {};
+        private _spot = -1;
+        {if ((_x select 4) isEqualTo "SUPPLY" && {(_x select 2) in _roles} && {!(_forEachIndex in _claims)}) exitWith {_spot = _forEachIndex}} forEach _places;
+        if (_spot < 0) exitWith {};
+        if (_pick >= 0) then {_claims deleteAt _pick};
+        _pick = _spot;
+    };
     if (_pick < 0) then {
         private _best = 1e9;
         {
             if (_forEachIndex in _claims || {_forEachIndex in _bad}) then {continue};
             _x params ["_p", "", "_for", "_site", "_type"];
+            if (_type isEqualTo "SUPPLY") then {continue};
             (_used getOrDefault [_site, [0, []]]) params ["_n", "_kinds"];
             private _cost = if (_first isEqualTo []) then {
                 0.15 * (_p distance2D _v) + 45 * _n
