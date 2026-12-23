@@ -96,7 +96,7 @@ private _fnc_pickUp = {
     private _v = [[_by, false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
     if !([_v, _l, _left] call AIC_fnc_rideFaster) exitWith {};
     // (it marches on until the truck is near)
-    if ([_cmd, _by, _g, _rec get "task", _pos, _rec getOrDefault ["objective", ""], true] call AIC_fnc_sendAfter) exitWith {_sent = _sent + 1};
+    if ([_cmd, _by, _g, _rec get "task", _pos, _rec getOrDefault ["objective", ""], true] call AIC_fnc_sendAfter) exitWith {if ("rideMeet" in _rec) then {_sent = _sent + 1}};
     private _way = _v distance2D _l;
     // (a ride that is refused is not tried again every cycle: each time the squad gets its order anew)
     _rec set ["aheadTried", time];

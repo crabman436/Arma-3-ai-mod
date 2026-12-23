@@ -12,6 +12,8 @@
  *       last minute: the truck stops, the squad does not wait for it. After
  *       AIC_MEET_HOLD s it drives home, and the squad is not picked up for
  *       AIC_RIDE_ABORT_COOLDOWN s;
+ *     - its crew is lost, or it took another squad: the squad may join that ride
+ *       (AIC_fnc_joinRide), else another truck may come;
  *     - it drives home as well when the squad has another order or is nearly there
  *       (sooner on foot than with the truck), and when it does not get to it.
  *
@@ -33,10 +35,35 @@ private _side = _cmd getOrDefault ["side", sideUnknown];
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 private _min = [_cmd, "transportMinDistance"] call AIC_fnc_getSetting;
 private _fnc_rec = {_groupData getOrDefault [hashValue _this, createHashMap]};
+// it is still on foot to where the truck was sent after it for
+private _fnc_marches = {
+    params ["_r", "_m"];
+    _m params ["", "", "_task", "_pos", "_objective"];
+    private _l = [_r get "group", false] call AIC_fnc_groupLeader;
+    !isNull _l && {isNull objectParent _l} && {(_r getOrDefault ["task", ""]) isEqualTo _task} && {(_r getOrDefault ["objective", ""]) isEqualTo _objective}
+        && {_objective isNotEqualTo "" || {((_r getOrDefault ["taskPos", _pos]) distance2D _pos) < AIC_ROAD_SAME}}
+};
+// squads whose truck is lost or carries others: another one may be sent after them
+{
+    if !(_x isEqualType createHashMap && {"rideMeet" in _x}) then {continue};
+    private _m = _x get "rideMeet";
+    private _group = _x get "group";
+    private _tRec = (_m select 0) call _fnc_rec;
+    private _errand = _tRec getOrDefault ["errand", createHashMap];
+    if ((_errand getOrDefault ["kind", ""]) isEqualTo "MEET" && {_group in (_errand getOrDefault ["squads", []])}) then {continue};
+    _x deleteAt "rideMeet";
+    if ((_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED") then {continue};
+    private _others = (_tRec getOrDefault ["task", ""]) isEqualTo "TRANSPORT";
+    ["%1: %2 does not pick up %3 on the march any more: %4", [_side, groupId (_m select 0), groupId _group, ["it is lost or has another job", "it carries another squad"] select _others]] call AIC_fnc_log;
+    // (perhaps there is room for both: AIC_fnc_joinRide)
+    if (_others && {[_x, _m] call _fnc_marches}) then {[_cmd, _group, _m select 2, +(_m select 3), _m select 4, true] call AIC_fnc_issueOrder};
+} forEach (values _groupData);
 private _trucks = (values _groupData) select {_x isEqualType createHashMap && {((_x getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""]) isEqualTo "MEET"}};
 {
     private _tRec = _x;
-    private _errand = _tRec get "errand";
+    // (an order given for another truck in this pass may have used it up)
+    private _errand = _tRec getOrDefault ["errand", createHashMap];
+    if ((_errand getOrDefault ["kind", ""]) isNotEqualTo "MEET") then {continue};
     private _tGroup = _tRec get "group";
     private _v = [[_tGroup, false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
     // the squads that still march to that place, with more than a short way to go
@@ -48,9 +75,8 @@ private _trucks = (values _groupData) select {_x isEqualType createHashMap && {(
         private _l = [_x, false] call AIC_fnc_groupLeader;
         private _m = _r getOrDefault ["rideMeet", []];
         if (_m isEqualTo [] || {(_m select 0) isNotEqualTo _tGroup}) then {continue};
-        _m params ["", "", "_task", "_pos", "_objective"];
-        private _marches = !isNull _l && {isNull objectParent _l} && {(_r getOrDefault ["task", ""]) isEqualTo _task} && {(_r getOrDefault ["objective", ""]) isEqualTo _objective}
-            && {_objective isNotEqualTo "" || {((_r getOrDefault ["taskPos", _pos]) distance2D _pos) < AIC_ROAD_SAME}};
+        private _pos = _m select 3;
+        private _marches = [_r, _m] call _fnc_marches;
         if (_marches && {(_l distance2D _pos) > _min} && {isNull _v || {[_v, _l, _l distance2D _pos] call AIC_fnc_rideFaster}}) then {_squads pushBack _x; continue};
         _r deleteAt "rideMeet";
         // (nearly there: no other one is sent after it either)

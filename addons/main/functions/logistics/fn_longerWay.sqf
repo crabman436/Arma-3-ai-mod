@@ -3,7 +3,7 @@
  * Description:
  *   The other squads that wait for a ride to their attack now
  *   (AIC_fnc_waitForRide, record "rideWait") and, for one objective, also those that
- *   ride to it already: how far has the one with the longest way to go? With it a
+ *   ride to it already or have a truck driving after them ("rideMeet"): how far has the one with the longest way to go? With it a
  *   squad with a short way sees that a vehicle is for somebody else, and that it
  *   would be there long before the others (setting "ridesForAttack"). A squad
  *   that only sets out later wants no vehicle and does not count.
@@ -43,6 +43,13 @@ private _radius = [_cmd, "transportSearchRadius"] call AIC_fnc_getSetting;
     if ((time - _asked) < (3 * AIC_WAVE_RETRY + 30)) then {
         if (!_later && {_objective in ["", _to]}) then {_way = _m};
     } else {
+        // (it marches, and a truck drives after it: AIC_fnc_sendAfter)
+        (_y getOrDefault ["rideMeet", []]) params [["_by", grpNull], "", ["_task", ""], ["_aim", []], ["_for", ""]];
+        private _truck = [[_by, false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
+        if (_objective isNotEqualTo "" && {_for isEqualTo _objective} && {_task isEqualTo "ATTACK"} && {!isNull _truck}) then {
+            _way = _l distance2D _aim;
+            _fetch = _truck distance2D _l;
+        };
         private _final = _y getOrDefault ["final", createHashMap];
         if (_objective isNotEqualTo "" && {(_y getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"} && {(_final getOrDefault ["objective", ""]) isEqualTo _objective}) then {
             private _goal = _final getOrDefault ["pos", []];

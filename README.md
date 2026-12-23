@@ -2112,7 +2112,7 @@ the lorry drives to the point where the two meet. Only when it is within 300 m d
 squad halt and get in; a second squad next to it that goes to the same place rides
 along. With an enemy known near by nobody gets in: the lorry stops, the squad marches on,
 and after three minutes the lorry drives home. No lorry comes when the squad is there sooner on
-foot, and a squad for which none is free marches as well and gets the first that is
+foot or would be nearly there when they meet, and a squad for which none is free marches as well and gets the first that is
 free again. The attack itself still starts from the assembly area, with everybody
 together. Helicopters and the vehicles of a garrison fetch squads where they stand,
 as before.
@@ -2687,7 +2687,8 @@ from the RPT:
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
   (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), an assault
   that waits for those who are nearly there (`t_wait_rest`), whose groups set out so
-  that all arrive together (`t_arrive_together`),
+  that all arrive together (`t_arrive_together`), the truck that comes after a squad
+  on the march (`t_meet_truck`),
   from one town to the next (`t_next_attack`, `t_next_ready`) with whole squads
   (`t_whole_squads`), the towns in front before those
   behind them (`t_front_towns`), what

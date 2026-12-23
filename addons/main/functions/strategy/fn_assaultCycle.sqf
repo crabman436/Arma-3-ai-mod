@@ -6,7 +6,8 @@
  *   "STAGE": the assault starts once AIC_ASSAULT_READY of the members' power
  *   has reached the assembly area (a member already inside the objective
  *   counts as ready), AIC_ASSAULT_WAIT seconds after the first group got
- *   there while no member is still riding there (TRANSPORTED) or (setting
+ *   there while no member is still riding there (TRANSPORTED, or marching with a
+ *   truck that drives after it, record "rideMeet") or (setting
  *   "waitForRest") on foot or driving and coming near fast enough to be there
  *   within AIC_ASSAULT_COMING s, with less than AIC_ASSAULT_FEW in place before
  *   the longest wait is over (record "stageWay"; a ride that has been under way
@@ -888,11 +889,15 @@ private _started = 0;
                 if (_waitRest && {!isNull _gl}) then {
                     private _to = [_assault getOrDefault ["stage", []], _stagePos] select (_stagePos isEqualType [] && {count _stagePos >= 2});
                     if (count _to < 2) then {_to = _assault get "pos"};
-                    private _rides = (_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED";
+                    private _aboard = (_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED";
+                    // (it marches, and a truck drives after it: AIC_fnc_sendAfter)
+                    private _meets = !_aboard && {"rideMeet" in _x};
                     // (its lorry is still on the way to it, or has just left: AIC_fnc_transportCycle
                     // ends a ride that never comes)
-                    private _sure = _rides && {(_x getOrDefault ["transportPhase", ""]) isNotEqualTo "RIDE" || {(time - (_x getOrDefault ["phaseTime", -1e6])) < AIC_ASSAULT_COMING}};
-                    _ways pushBack [[_x, _lpos, _to, _key] call _fnc_eta, _rides, _sure];
+                    private _sure = _aboard && {(_x getOrDefault ["transportPhase", ""]) isNotEqualTo "RIDE" || {(time - (_x getOrDefault ["phaseTime", -1e6])) < AIC_ASSAULT_COMING}};
+                    private _eta = [_x, _lpos, _to, _key] call _fnc_eta;
+                    if (_meets) then {_eta = _eta min ([_x, _to] call AIC_fnc_arrivalTime)};
+                    _ways pushBack [_eta, _aboard || _meets, _sure];
                 };
             };
         } forEach _members;
@@ -1054,7 +1059,7 @@ private _started = 0;
         // with less than AIC_ASSAULT_FEW of the force in place: before the wait is
         // over. A lorry that has been under way for that long and will not be there
         // before the wait is over is not waited for any more either
-        private _onRoad = _riding isNotEqualTo [] || {_pending isNotEqualTo []};
+        private _onRoad = _riding isNotEqualTo [] || {_pending isNotEqualTo []} || {(_attacking findIf {"rideMeet" in _x}) >= 0};
         private _coming = _onRoad;
         // the longest wait: longer with less than half in place. (A supporting attack
         // waits that long for rides only: it would come long after the main one)
@@ -1205,7 +1210,7 @@ private _started = 0;
             case (_prepWait): {"prep fire"};
             case (_ammoHold): {"ammunition"};
             case (_hourWait): {"h-hour"};
-            case (_riding isNotEqualTo [] || {_pending isNotEqualTo []}): {"riding"};
+            case (_onRoad): {"riding"};
             case (_ready <= 0): {"approaching"};
             case (_scoutOut): {"scouts"};
             default {"forming"};

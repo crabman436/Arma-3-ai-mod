@@ -6,7 +6,8 @@
  *   a vehicle for the squad is found: a transport truck more than AIC_MEET_HALT m away
  *   does not make the squad stand and wait. It drives to where it meets the squad
  *   on its way (AIC_fnc_meetDrive, errand "MEET"), and the squad halts for it when it is
- *   that near (AIC_fnc_meetCycle). When the squad is there sooner on foot, no truck comes.
+ *   that near (AIC_fnc_meetCycle). No truck comes when the squad is there sooner on
+ *   foot, or has less than "transportMinDistance" to go when they meet.
  *   Not for aircraft, and not for vehicles of a garrison: those are ordered at once.
  *   Squad record "rideMeet": [crew of the truck, time, task, position, objective id].
  *
@@ -62,8 +63,11 @@ if (_group in _squads && {(_rec getOrDefault ["rideMeet", []]) isNotEqualTo []})
     if ((_squads select 0) isEqualTo _group) then {_errand set ["to", _meet select 3]};
     true
 };
-if !([_v, _leader, _left] call AIC_fnc_rideFaster) exitWith {
-    if (!_marches) then {["%1: group %2 sets off on foot to '%3' (%4 m), the vehicle (%5 m away) would take longer", [_side, groupId _group, _objective, round _left, round _way]] call AIC_fnc_log};
+private _min = [_cmd, "transportMinDistance"] call AIC_fnc_getSetting;
+if (!([_v, _leader, _left] call AIC_fnc_rideFaster) || {_squads isEqualTo [] && {(([_v, _leader, _pos] call AIC_fnc_meetPlace) distance2D _pos) < _min}}) exitWith {
+    // (perhaps one that is nearer is free in a while)
+    _rec set ["aheadTried", time - AIC_RIDE_ABORT_COOLDOWN + AIC_MEET_HOLD];
+    if (!_marches) then {["%1: group %2 sets off on foot to '%3' (%4 m), the vehicle (%5 m away) would come too late", [_side, groupId _group, _objective, round _left, round _way]] call AIC_fnc_log};
     true
 };
 if (_squads isNotEqualTo []) then {

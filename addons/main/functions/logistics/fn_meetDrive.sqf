@@ -2,8 +2,8 @@
  * Name: AIC_fnc_meetDrive
  * Description:
  *   Drives a truck to where it meets a squad on the march (server; errand "MEET"): the
- *   place on its way where the squad will be when the truck gets there (the speeds of
- *   AIC_fnc_travelTime), on a road near by. With enemies known near that place: where the squad is now.
+ *   place on its way where the squad will be when the truck gets there
+ *   (AIC_fnc_meetPlace), on a road near by. With enemies known near that place: where the squad is now.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -32,11 +32,8 @@ private _p = _at;
 if (_stop) then {
     _p = _v getPos [40, getDir _v];
 } else {
-    private _dir = _at getDir _to;
-    private _most = _at distance2D _to;
-    for "_i" from 1 to 5 do {
-        _p = _at getPos [(AIC_TRAVEL_WALK * ([_v distance2D _p, "DRIVE"] call AIC_fnc_travelTime)) min _most, _dir];
-    };
+    // (not in front of the assembly area: with less than that to go nobody is picked up)
+    _p = [_v, _leader, _to, [_cmd, "transportMinDistance"] call AIC_fnc_getSetting] call AIC_fnc_meetPlace;
     if (surfaceIsWater _p || {([_cmd, _p, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []}) then {_p = _at};
     _p = [_p, AIC_MEET_REACH * 2] call AIC_fnc_roadPos;
 };
