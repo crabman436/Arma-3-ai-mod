@@ -179,6 +179,7 @@ class CfgFunctions
             class rocketsLeft {};
             class lookOut {};
             class garrisonLayout {};
+            class placedHouses {};
             class fieldOfFire {};
             class clearPosts {};
             class vehicleSpot {};

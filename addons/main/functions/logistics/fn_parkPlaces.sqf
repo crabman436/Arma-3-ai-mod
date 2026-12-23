@@ -58,6 +58,7 @@ private _tick = diag_tickTime;
 private _layout = [_obj] call AIC_fnc_garrisonLayout;
 private _reach = (if (_isBase) then {_r max 150} else {(_layout getOrDefault ["builtR", _r]) max 60}) min AIC_PARK_REACH;
 private _houses = nearestTerrainObjects [_c, ["HOUSE", "BUILDING", "HOSPITAL", "FUELSTATION", "CHURCH"], _reach, false, true];
+_houses append ([_c, _reach] call AIC_fnc_placedHouses);
 private _roads = (_c nearRoads _reach) select {
     private _i = getRoadInfo _x;
     (_i select 0) in ["MAIN ROAD", "ROAD", "TRACK"] && {!(_i select 8)}

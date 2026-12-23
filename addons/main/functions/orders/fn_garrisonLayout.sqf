@@ -8,7 +8,9 @@
  *   AIC_fnc_garrisonVehicles (where each vehicle stands):
  *     - "builtR": the radius of the built-up area: the distance within
  *       which 90 % of the houses inside the objective radius stand (at
- *       least 60 m). A place with fewer than AIC_LAYOUT_MIN_HOUSES houses
+ *       least 60 m). Houses the mission has put there count like those of
+ *       the map (AIC_fnc_placedHouses). A place with fewer than
+ *       AIC_LAYOUT_MIN_HOUSES houses
  *       (an airfield, open ground) is built up to its whole radius.
  *     - "large": the built-up area is wider than AIC_POST_LARGE: such a
  *       place is held in posts spread over it instead of one spot in the
@@ -96,6 +98,15 @@ if (_layoutKey in _layouts) exitWith {
 // --- the built-up area ---------------------------------------------------------
 // (map objects, nearest first: cheap even over a city)
 private _houses = nearestTerrainObjects [_c, ["HOUSE", "BUILDING", "CHURCH", "CHAPEL", "HOSPITAL", "FUELSTATION"], _r, true, true];
+private _placed = [_c, _r] call AIC_fnc_placedHouses;
+if (_placed isNotEqualTo []) then {
+    _houses append _placed;
+    private _byDist = _houses apply {_x distance2D _c};
+    private _order = [];
+    {_order pushBack [_x, _forEachIndex]} forEach _byDist;
+    _order sort true;
+    _houses = _order apply {_houses select (_x select 1)};
+};
 private _n = count _houses;
 private _builtR = if (_n < AIC_LAYOUT_MIN_HOUSES) then {
     _r
@@ -231,6 +242,7 @@ if (_large && {_n >= AIC_LAYOUT_MIN_HOUSES}) then {
             private _d = _p distance2D _c;
             if (_d > _builtR) then {continue};
             private _near = nearestTerrainObjects [_p, ["HOUSE", "BUILDING", "CHURCH", "CHAPEL", "HOSPITAL"], AIC_BLOCK_SIZE * 0.55, true, true];
+            _near append (_placed select {(_x distance2D _p) < AIC_BLOCK_SIZE * 0.55});
             if (count _near < 2) then {continue};
             private _h = getPosATL (_near select 0);
             private _post = _h getPos [6, _h getDir _c];
