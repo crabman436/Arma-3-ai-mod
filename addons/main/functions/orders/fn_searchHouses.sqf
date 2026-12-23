@@ -85,6 +85,8 @@ private _searched = 0;
     private _limit = AIC_SEARCH_WALK + ((_leader distance2D _house) * 0.6) + 8 * count _rooms;
     waitUntil {
         sleep 1.5;
+        // (a new order came in meanwhile: its men are not stopped or sent on any more)
+        if !(call _fnc_on) exitWith {true};
         {
             private _d = _x getVariable ["AIC_searchDir", -1];
             if (_d >= 0 && {alive _x} && {(time - _t) > 5} && {_x call _fnc_ready}) then {

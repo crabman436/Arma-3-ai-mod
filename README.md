@@ -2737,6 +2737,7 @@ from the RPT:
   `t_fall_back` (squads beaten in the same fight fall back together),
   `t_back_in_fight` (squads that are fit again, or whose town has fallen, do not go home),
   `t_teams_home` (men sent out from their squad who have had enough go back to it),
+  `t_asks_again` (men off duty and men who search a house go along when their squad gets a new order),
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
   (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), an empty
   place behind places the enemy holds (`t_walkin_way`), the side an attack
