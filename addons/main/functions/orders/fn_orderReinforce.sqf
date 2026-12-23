@@ -85,8 +85,10 @@ if (_type == "INF") then {
 };
 private _wpS = _group addWaypoint [_target, 0];
 _wpS setWaypointType "SAD";
-_wpS setWaypointBehaviour "COMBAT";
-_wpS setWaypointCombatMode "RED";
+// (infantry goes into COMBAT, RED with an enemy near: AIC_fnc_attackPace)
+private _steady = _type == "INF" && {([[side _group] call AIC_fnc_getCommander, "steadyAssaults"] call AIC_fnc_getSetting) isEqualTo true};
+_wpS setWaypointBehaviour (["COMBAT", "AWARE"] select _steady);
+_wpS setWaypointCombatMode (["RED", "YELLOW"] select _steady);
 _wpS setWaypointSpeed (if (_isAir) then {"FULL"} else {"NORMAL"});
 _wpS setWaypointFormation (if (_type == "INF") then {"LINE"} else {"WEDGE"});
 _wpS setWaypointCompletionRadius 75;

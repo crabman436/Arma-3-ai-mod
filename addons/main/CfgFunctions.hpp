@@ -145,6 +145,7 @@ class CfgFunctions
             class coverRetreat {};
             class suppressFor {};
             class suppressWatch {};
+            class attackPace {};
             class followWatch {};
             class searchHouses {};
             class lifeWatch {};

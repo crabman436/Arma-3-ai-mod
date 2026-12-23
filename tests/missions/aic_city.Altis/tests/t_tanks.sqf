@@ -62,8 +62,9 @@ waitUntil {
     };
     if (time - _cycle > 15) then {
         _cycle = time;
-        // (after ten minutes the assault would push the other tank in on purpose)
-        _a set ["goTime", time - 60];
+        // (after ten minutes the assault would push the other tank in on purpose; in the first
+        // AIC_SUPPRESS_OPENING s the tank stands and fires at the edge of the town)
+        _a set ["goTime", time - 120];
         [_c] call AIC_fnc_updateGroups;
         [_c] call AIC_fnc_assaultCycle;
         [_c] call AIC_fnc_freeVehicles;
@@ -100,20 +101,6 @@ private _lost = 0;
 { _roles deleteAt (hashValue _x); } forEach _squads;
 [_c] call AIC_fnc_assaultCycle;
 [_id, (_tankG call _fnc_role) isEqualTo "SUPPORT" && { !isNull ((_a get "pairs") getOrDefault [hashValue _tankG, grpNull]) }, "it stays with a squad that joined later as well"] call AIC_T_check;
-// held, then another driver: it can drive again
-[_tankG, "setCurrentWaypoint", [_tankG, 0]] call AIC_fnc_do;
-_tank setVariable ["AIC_followHeld", true];
-_tank forceSpeed 0;
-private _driver = driver _tank;
-_driver setDamage 1;
-sleep 1;
-[_tankG] call AIC_fnc_clearWaypoints;
-[_id, !(_tank getVariable ["AIC_followHeld", false]), "a held tank is let go although its driver is dead"] call AIC_T_check;
-moveOut _driver;
-deleteVehicle _driver;
-private _new = _tankG createUnit ["B_crew_F", getPosATL _tank, [], 5, "NONE"];
-_new moveInDriver _tank;
-sleep 1;
 
 // the infantry is gone, the enemy still there: out again
 { { deleteVehicle _x; } forEach units _x; } forEach _squads;
@@ -135,3 +122,15 @@ _c set ["knownEnemies", []];
 _a set ["armourAlone", time - 200];
 [_c] call AIC_fnc_assaultCycle;
 [_id, (_tanks findIf { !(((_x select 1) call _fnc_role) isEqualTo "ASSAULT") }) < 0, format ["once the place seems empty they go in (%1)", _tanks apply { (_x select 1) call _fnc_role }]] call AIC_T_check;
+
+// held behind a squad, then its driver dies: let go all the same, for whoever drives it next
+// (last: a man lost shakes the crew, and an attack by a shaken tank alone is called off)
+_tankG setVariable ["AIC_follow", [grpNull, _pos, createHashMap]];
+_tankG setVariable ["AIC_followVehs", [_tank]];
+_tank setVariable ["AIC_followHeld", true];
+_tank forceSpeed 0;
+private _driver = driver _tank;
+_driver setDamage 1;
+sleep 1;
+[_tankG] call AIC_fnc_clearWaypoints;
+[_id, !(_tank getVariable ["AIC_followHeld", false]), "a held tank is let go although its driver is dead"] call AIC_T_check;

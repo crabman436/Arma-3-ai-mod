@@ -292,6 +292,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `firePlan` | true | Every battery has its own turn, all of them fire before an assault, the fire lifts when it goes in, and the ways into your places are planned targets (see "The fire plan"). Off: one battery fires per `artyCooldown` |
 | `airCooldown` | 180 | Seconds between new CAS sorties (an aircraft already up goes straight on) |
 | `casSkill` | 0.8 | Air crews on CAS are raised to this skill where lower (-1 leaves them) |
+| `steadyAssaults` | true | Attacking squads walk in steadily until an enemy is known near them or their goal, then fight their way in from cover to cover (off: they move as under fire from their start line on, also with nobody there) |
 | `tanksWithInfantry` | true | In towns half of the tanks and APCs go in close behind a squad, the others fire from outside. Armour without infantry stays outside until more infantry comes or the place seems empty (off: vehicles go in by themselves) |
 | `armourPairs` | true | Tanks and APCs that attack a place stay together in twos: they stand side by side on overwatch or go in behind the same squad, and near the place one covers while the other moves. Tanks carry squads only when nothing else can come (off: each goes by itself, and a tank with seats is one ride among others) |
 | `pursuit` | true | When a place is taken and the enemy is seen leaving it, up to three armed vehicles that are strong enough go after him, 1.5 km and seven minutes at most |
@@ -701,7 +702,15 @@ minutes.
 #### The assault goes in
 
 Infantry then comes in at a walk, in line, on a broad front: each squad clears
-the near half of the place on its lane, then sweeps through to the centre. A
+the near half of the place on its lane, then sweeps through to the centre. It
+walks on steadily as long as no enemy is known near it or its goal. With one
+there it goes in as in a fight, from cover to cover and one man at a time, which is
+slow but costs far fewer men. It does the same for its first three minutes at the
+edge of a place the enemy owns, because the first burst comes from there. It is
+back at a walk when nobody has been seen and nobody has shot at it for a minute
+(`AIC_fnc_attackPace`, setting `steadyAssaults`). That does not always get it on
+again: the game's squad leader often keeps his men on the attack after an enemy
+who is gone. A
 built-up place is taken by infantry: the planner picks infantry first, and
 vehicles stop about 250 m outside to give fire support. They are sent in once the
 infantry has swept the place, or after a long fight. On open ground
@@ -2021,6 +2030,7 @@ from the RPT:
   (`t_vehicle_posts`), a town attacked and defended block by
   block (`t_sweep`, `t_defence`), ambushes and mines (`t_ambush`),
   tanks behind a squad (`t_tanks`),
+  squads that walk steadily into an empty town, fight when somebody is there and go on afterwards (`t_pace`),
   a place just taken (`t_secure`),
   a supply convoy with an escort (`t_escort`),
   life in a quiet garrison (`t_life`),

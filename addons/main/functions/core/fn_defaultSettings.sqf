@@ -81,6 +81,9 @@ createHashMapFromArray [
     // assaults take a large town block by block (AIC_fnc_sweepBlocks); off:
     // every group sweeps its own lane from the edge to the middle
     ["blockAssaults", true],
+    // attacking squads walk in steadily until an enemy is known, then fight their way in
+    // (AIC_fnc_attackPace); off: in COMBAT from their start line on, whoever is there
+    ["steadyAssaults", true],
     // in towns half of the tanks and APCs go in behind a squad, and armour without
     // infantry stays outside (AIC_fnc_closeSupport)
     ["tanksWithInfantry", true],
