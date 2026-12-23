@@ -2974,7 +2974,8 @@ from the RPT:
   `t_setidle`, `t_fires` (one battery per HE mission, vehicles' covering fire),
   `t_hc_march` (march resumed after a handover), `t_hc_fire` (fire at a
   marching squad on a client), `t_player` (the headless
-  client plays a soldier: F01, F10, F11 and F12 with a real player; all three need `HC=1`), `t_enemy_power`,
+  client plays a soldier: F01, F10, F11 and F12 with a real player), `t_messages` (what the players are
+  told, and that nothing is lost or said twice; all four need `HC=1`), `t_enemy_power`,
   `t_air_requests` (one fighter per aircraft, gunships before ground targets), `t_ride_phase`, `t_broken_ride`,
   `t_recover_base` (a base that falls with squads on their way to it),
   `t_crew_lost` (pilots and drivers without their vehicle go home instead of attacking on foot),
@@ -3011,6 +3012,7 @@ from the RPT:
   squads in one heap that spread out (`t_spread`),
   what is taken away after a fight and what is not (`t_cleanup`),
   planes on the ground without a job (`t_planes_wait`),
+  the commander's view on the map (`t_debug_markers`),
   what guns and aircraft spend their time on (`t_firesupport`), all batteries
   before an assault and in front of a held place (`t_fire_plan`),
   two attacks and a helicopter that arrive together (`t_h_hour`),
