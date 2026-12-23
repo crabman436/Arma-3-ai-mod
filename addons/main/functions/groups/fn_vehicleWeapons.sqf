@@ -8,7 +8,7 @@
  *   answer for every subsystem that asks
  *   "is this vehicle armed?" (AIC_fnc_groupPower, AIC_fnc_findTransport,
  *   AIC_fnc_supportCycle), so they always agree. Static turret paths per
- *   class (AIC_ns "turretPathsClasses") and the answer per weapon class
+ *   class (AIC_ns "crewTurretClasses") and the answer per weapon class
  *   (AIC_ns "realWeaponClasses") are cached globally; each vehicle's
  *   current loadout is tracked against its live weapons/pylons signature in
  *   vehicle variable "AIC_weaponCache" so dynamic pylons or scripted
