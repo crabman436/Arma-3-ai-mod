@@ -49,6 +49,14 @@ sleep 1;
 [_c] call AIC_fnc_registerGroups;
 [_c] call AIC_fnc_updateGroups;
 [_c, _squad, "DEFEND", _pos, _objId, true] call AIC_fnc_issueOrder;
+// one of them mans a gun (noted as AIC_fnc_garrisonBuildings does it)
+private _gun = createVehicle ["B_HMG_01_high_F", (getPosATL leader _squad) getPos [15, 90], [], 0, "NONE"];
+private _gunner = (units _squad) select 1;
+_gunner moveInGunner _gun;
+_gunner setVariable ["AIC_gunnerOf", _gun];
+_gun setVariable ["AIC_gunner", _gunner];
+sleep 1;
+private _token = _squad getVariable ["AIC_orderToken", 0];
 
 private _dir = _mid getDir (_way select (_i + 1));
 private _mines = [-6, 0, 6] apply { createMine ["ATMine", _mid getPos [_x, _dir], [], 0] };
@@ -58,6 +66,10 @@ west revealMine (_mines select 1);
 private _spot = (_c get "mineSpots") param [0, createHashMap];
 private _team = _spot getOrDefault ["team", grpNull];
 [_id, !isNull _team && { _engineer in units _team } && { count units _team == 3 } && { ((_gd getOrDefault [hashValue _squad, createHashMap]) getOrDefault ["task", ""]) isEqualTo "DEFEND" }, format ["the engineer and two men set out, the squad stays (%1 men)", count units _team]] call AIC_T_check;
+[_id, (gunner _gun) isEqualTo _gunner && { (group _gunner) isEqualTo _squad } && { (_squad getVariable ["AIC_orderToken", 0]) == _token }, "the man at the gun stays there, his squad got no new order"] call AIC_T_check;
+moveOut _gunner;
+_gunner setVariable ["AIC_gunnerOf", nil];
+deleteVehicle _gun;
 
 private _wp = _truckG addWaypoint [_beyond, 0];
 _truckG setBehaviour "SAFE";
