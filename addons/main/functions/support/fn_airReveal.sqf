@@ -34,6 +34,7 @@
         2: ARRAY   - target position
         3: STRING  - sortie mode: "CAS" or "CAP"
         4: NUMBER  - index of the attack waypoint
+        5: NUMBER  - (optional) "CAS": m round the target, default 400
 
     Returns:
         SCRIPT - handle of the watch, scriptNull if there is nothing to do
@@ -49,14 +50,15 @@ params [
     ["_group", grpNull, [grpNull]],
     ["_target", [], [[]]],
     ["_mode", "CAS", [""]],
-    ["_attackWp", -1, [0]]
+    ["_attackWp", -1, [0]],
+    ["_around", 400, [0]]
 ];
 
 if (!isServer) exitWith { scriptNull };
 if (count _cmd == 0 || { isNull _group } || { count _target < 2 }) exitWith { scriptNull };
 
-[_cmd, _group, _target, _mode, _attackWp] spawn {
-    params ["_cmd", "_group", "_target", "_mode", "_attackWp"];
+[_cmd, _group, _target, _mode, _attackWp, _around] spawn {
+    params ["_cmd", "_group", "_target", "_mode", "_attackWp", "_around"];
     private _isCap = _mode isEqualTo "CAP";
     private _maxAge = [120, 45] select _isCap;
     private _key = hashValue _group;
@@ -106,7 +108,7 @@ if (count _cmd == 0 || { isNull _group } || { count _target < 2 }) exitWith { sc
             private _wanted = if (_isCap) then {
                 !isNull _capGroup && { (_x getOrDefault ["group", grpNull]) isEqualTo _capGroup }
             } else {
-                (_x getOrDefault ["airborne", false]) isNotEqualTo true && { (_cPos distance2D _target) < 400 }
+                (_x getOrDefault ["airborne", false]) isNotEqualTo true && { (_cPos distance2D _target) < _around }
             };
             if (!_wanted) then { continue };
             if (!_isCap) then {

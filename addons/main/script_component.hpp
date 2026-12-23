@@ -858,6 +858,13 @@
 #define AIC_CAS_AWAY 900
 #define AIC_CAS_SAME_SIDE 40
 #define AIC_CAS_ROUND 120
+// (AIC_fnc_assaultsToSupport) s after it went in an assault is supported from the air first; s after
+// that helicopters are kept for it; m beyond the place that belong to it; m round the enemy
+// picked there that the crew is shown
+#define AIC_CAS_ASSAULT_TIME 900
+#define AIC_CAS_ASSAULT_WAIT 180
+#define AIC_CAS_ASSAULT_AREA 500
+#define AIC_CAS_ASSAULT_SHOW 150
 // a plane this near (m) to its target gets the object view distance raised on a
 // dedicated server, until s after the last such plane (AIC_fnc_airReveal)
 #define AIC_CAS_VIEW_RANGE 4000

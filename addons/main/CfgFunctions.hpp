@@ -223,6 +223,7 @@ class CfgFunctions
             class finishMission {};
             class tasksAir {};
             class gunshipPosition {};
+            class assaultsToSupport {};
             class airReveal {};
             class airDefence {};
             class airDefences {};

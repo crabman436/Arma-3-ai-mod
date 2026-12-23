@@ -50,6 +50,8 @@
         1: GROUP   - air group (type HELI or PLANE)
         2: ARRAY   - target position
         3: STRING  - (optional) sortie mode: "CAS" (default) or "CAP"
+        4: NUMBER  - (optional) "CAS": the crew is shown the enemies within so many m
+                     of the target, default 400
 
     Returns:
         BOOL - true if the group was tasked
@@ -65,7 +67,8 @@ params [
     ["_cmd", createHashMap, [createHashMap]],
     ["_group", grpNull, [grpNull]],
     ["_pos", [], [[]]],
-    ["_mode", "CAS", [""]]
+    ["_mode", "CAS", [""]],
+    ["_around", 400, [0]]
 ];
 
 if (!isServer) exitWith { false };
@@ -134,7 +137,7 @@ private _prey = objNull;
 private _preyPower = -1;
 private _aaContacts = [_cmd] call AIC_fnc_airDefences;
 private _capAlt = [200, 400] select _isPlane;
-private _revealRange = [400, 800] select (_mode isEqualTo "CAP");
+private _revealRange = [_around, 800] select (_mode isEqualTo "CAP");
 private _capGroup = grpNull;
 private _capGroupDist = 1e9;
 {
@@ -310,7 +313,7 @@ if (count _record > 0) then {
     // otherwise monitorOrders sees a stale lastMoveTime and re-issues
     _record set ["lastPos", getPosATL _leader];
     _record set ["lastMoveTime", time];
-    [_cmd, _group, _target, _mode, _attackWp] call AIC_fnc_airReveal;
+    [_cmd, _group, _target, _mode, _attackWp, _around] call AIC_fnc_airReveal;
 };
 
 ["tasksAir (%1): %2 (%3) tasked with %7 at %4, run-in from %5 degrees%6", [

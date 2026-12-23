@@ -252,6 +252,9 @@ createHashMapFromArray [
     // attack helicopters fight from a side away from the enemy's other places and vehicles, fly
     // round them on the way and turn away outwards (AIC_fnc_gunshipPosition)
     ["gunshipsKeepAway", true],
+    // aircraft strike for the assault that goes in first, at enemies clear of our men, and
+    // helicopters do not fly off to another place meanwhile (AIC_fnc_assaultsToSupport)
+    ["gunshipsWithAssault", true],
     ["useFastRope", true],
     ["fastRopeUseAce", true],
     ["useParadrop", true],
