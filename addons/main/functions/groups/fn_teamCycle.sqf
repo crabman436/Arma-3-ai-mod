@@ -197,14 +197,15 @@ private _teams = createHashMap;
         continue;
     };
 
-    // the biggest team takes the others in
+    // the biggest team takes the others in (before it one that is named as the garrison of a place
+    // just taken, AIC_fnc_settleIn: its men are to stay)
     private _lead = _list select 0;
-    private _leadSize = _sizes get (hashValue (_lead get "group"));
+    private _leadSize = -1;
     {
-        private _sz = _sizes get (hashValue (_x get "group"));
+        private _sz = (_sizes get (hashValue (_x get "group"))) + ([0, 1000] select ("settles" in _x));
         if (_sz > _leadSize) then { _lead = _x; _leadSize = _sz; };
     } forEach _list;
-    // (in a place just taken: one whose next order waits, the order would be lost with its
+    // (in a place just taken: one of its garrison; else one whose next order waits, the order would be lost with its
     // group; else one that holds the place, not one that still walks in)
     private _took = "";
     if (_whole) then {
@@ -215,12 +216,12 @@ private _teams = createHashMap;
         private _rank = [];
         {
             if ((_in select _forEachIndex) isEqualTo _took && {[_x] call _fnc_free}) then {
-                _rank pushBack [parseNumber ((_x call _fnc_waits) isNotEqualTo []), parseNumber ((_x get "task") isNotEqualTo "ATTACK"), _sizes get (hashValue (_x get "group")), _forEachIndex];
+                _rank pushBack [parseNumber ("settles" in _x), parseNumber ((_x call _fnc_waits) isNotEqualTo []), parseNumber ((_x get "task") isNotEqualTo "ATTACK"), _sizes get (hashValue (_x get "group")), _forEachIndex];
             };
         } forEach _list;
         if (_rank isEqualTo []) exitWith {_took = ""};
         _rank sort false;
-        _lead = _list select ((_rank select 0) select 3);
+        _lead = _list select ((_rank select 0) select 4);
     };
 
     // a pincer keeps its arms until the place is taken: teams attacking an

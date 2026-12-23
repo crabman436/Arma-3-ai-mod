@@ -166,7 +166,7 @@ if (_forHelp) then {
     private _aimPos = ([_cmd, _aim] call AIC_fnc_getObjective) getOrDefault ["pos", []];
     if (count _aimPos < 2) exitWith {};
     {
-        if (!((_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND", "PATROL"]) || {!((_x getOrDefault ["opReserve", false]) isEqualTo true) && {(_x getOrDefault ["consolidateUntil", -1]) <= time}}
+        if (!((_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND", "PATROL"]) || {!((_x getOrDefault ["opReserve", false]) isEqualTo true) && {((_x getOrDefault ["consolidateUntil", -1]) max (_x getOrDefault ["rests", -1])) <= time}}
             || {!([_x] call _fnc_onFoot)}) then {continue};
         private _p = getPosATL ([_x get "group", false] call AIC_fnc_groupLeader);
         private _m = _p distance2D _aimPos;

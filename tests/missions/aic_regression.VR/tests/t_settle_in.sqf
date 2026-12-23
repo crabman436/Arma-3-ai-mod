@@ -23,7 +23,8 @@ private _next = ["SiNext", [1800, 0], 2, east, 200] call _fnc_obj;
 private _tid = _town get "id";
 private _pos = _town get "pos";
 _town set ["prevOwner", east];
-private _gun = createVehicle ["O_HMG_01_high_F", _pos getPos [25, 90], [], 0, "CAN_COLLIDE"];
+// (beside a squad that is not one of the three nearest to the middle: it would take the gun if it might)
+private _gun = createVehicle ["O_HMG_01_high_F", _pos getPos [85, 180], [], 0, "CAN_COLLIDE"];
 _gun setVariable ["AIC_fortSide", east, true];
 
 // eight squads in it, the ninth is still 500 m out
@@ -66,7 +67,7 @@ call _fnc_fallen;
 private _stay = ["settles"] call _fnc_with;
 private _free = _squads - _stay;
 private _named = (_town getOrDefault ["settle", []]) param [5, []];
-[_id, count _stay == 3 && { _worn in _stay } && { count _named == 3 } && { (_named findIf { !((_x select 0) in _stay) }) < 0 },
+[_id, count _stay == 3 && { _worn in _stay } && { !((_squads select 4) in _stay) } && { count _named == 3 } && { (_named findIf { !((_x select 0) in _stay) }) < 0 },
     format ["on: %1 squads are named as its garrison, the worn one is one of them (%2)", count _stay, _worn in _stay]] call AIC_T_check;
 [_id, (_stay findIf { ((_x call _fnc_rec) get "task") isNotEqualTo "DEFEND" }) < 0, "they have their order at once"] call AIC_T_check;
 [_c] call AIC_fnc_briefHolders;
