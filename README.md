@@ -111,6 +111,8 @@ original evidence; current status lives in the tracker.
 - **Deception**: a feint at another place draws the enemy's reserve away from
   the main attack (`feints`), and an army on the defensive leaves a place it
   cannot hold before the enemy is there (`plannedWithdrawal`).
+- **Tanks with infantry**: in towns part of the armour goes in close behind the
+  squads and the rest fires from outside (`tanksWithInfantry`).
 - **Player reports**: short HQ messages in side chat about posture changes,
   objectives captured or lost, new major enemy forces, fire missions and CAS,
   delayed attack orders going out, reserves committed, failed or called-off
@@ -588,11 +590,22 @@ shaken"); the place is then left alone for a while.
 Infantry then comes in at a walk, in line, on a broad front: each squad clears
 the near half of the place on its lane, then sweeps through to the centre. A
 built-up place is taken by infantry: the planner picks infantry first, and
-vehicles stop about 250 m outside to give fire support. They go in once the
-infantry has swept the place, or is lost, or after a long fight. On open ground
+vehicles stop about 250 m outside to give fire support. They are sent in once the
+infantry has swept the place, or after a long fight. On open ground
 vehicles go in at a walk too. The squads that take a place hold it for 3
 minutes before the planner may send them on; the reserve of an assault that had
 no assembly area waits outside the place, beyond the fire-support line.
+
+In a built-up place **tanks go in with infantry** (`tanksWithInfantry`). With two
+or more groups of APCs or tanks, half of them go in from the start, each behind a
+squad with at least three men on foot: about 40 m behind it on the road, at
+10 km/h near it, and never ahead of it. The others fire from outside; when they
+are sent in later, each goes with a squad too. Vehicles whose squad is gone join
+another one, or drive back out when there is none. Armour without infantry stays
+outside while the general looks for more. It goes in alone once nobody has been
+seen in the place for three minutes; if that does not happen within 15 minutes,
+the assault is called off.
+A general who has no infantry at all sends his vehicles in by themselves.
 
 Long moves are **marches**. On a march the automatic combat mode is off, so a
 column that spots a distant enemy keeps walking instead of crawling the last
@@ -1270,7 +1283,8 @@ weather either (trucks and APCs do). Artillery fires in any weather.
 **Phased assaults** (part of `stagedAssaults`). When a staged assault with
 infantry goes in, every group gets a job:
 
-- **Support by fire**: the vehicles with real weapons and, with three or
+- **Support by fire**: the vehicles with real weapons (in a town half of the
+  armour goes in behind the squads instead, see "Assaults") and, with three or
   more infantry groups, one infantry team,
   the one with the most machine guns (or the smallest), take up an overwatch
   position about 250 m outside the objective and fire in support, on open
@@ -1712,7 +1726,9 @@ from the RPT:
   `t_hot_lz`), driven with 20 s cycles.
 - `tests/missions/aic_city.Altis`: large-town and airfield layered garrisons
   (`t_city`, `t_airfield`, `t_blocks`), a town attacked and defended block by
-  block (`t_sweep`, `t_defence`), ambushes and mines (`t_ambush`), and vehicles at a base: parking (`t_parking`),
+  block (`t_sweep`, `t_defence`), ambushes and mines (`t_ambush`),
+  tanks behind a squad (`t_tanks`),
+  and vehicles at a base: parking (`t_parking`),
   supply points (`t_supply`), towing (`t_tow`, `t_tow_ends`) and getting unstuck (`t_stuck`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
   Tanoa's main airport to the farthest airfield, delivered with their orders,

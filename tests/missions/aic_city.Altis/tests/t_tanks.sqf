@@ -7,17 +7,19 @@ if (isNull _loc) exitWith { [_id, "no town near Pyrgos' grid on this map"] call 
 private _pos = locationPosition _loc;
 _pos = [_pos select 0, _pos select 1, 0];
 private _r = 250;
-private _c = [west, [["tanksWithInfantry", true], ["useArtillery", false], ["useAir", false], ["nightAssaults", false]]] call AIC_T_cmd;
+private _c = [west, [["tanksWithInfantry", true], ["useArtillery", false], ["useAir", false], ["nightAssaults", false], ["dynamicSquads", false]]] call AIC_T_cmd;
 private _gd = _c get "groupData";
 private _obj = [_c, _pos, text _loc, _r, 3, "LOCATION"] call AIC_fnc_addObjective;
 _obj set ["owner", east];
 private _objId = _obj get "id";
 
-private _from = _pos getDir [14600, 16700, 0];
+// (Pyrgos lies on a bay: tanks put down out there drown)
+private _from = [_pos, [300, 450, 560, 680, 800, 1200, 1600], 30, 14] call AIC_T_dryDir;
+if (_from < 0) exitWith { [_id, "no dry way into the town"] call AIC_T_skip; };
 private _squads = [-14, 0, 14] apply { [west, [_pos getPos [560, _from + _x], 60] call AIC_fnc_roadPos, 8] call AIC_T_squad };
 private _tanks = [-8, 8] apply { (["B_MBT_01_cannon_F", [_pos getPos [680, _from + _x], 80] call AIC_fnc_roadPos] call AIC_T_veh) };
 // (a squad at home: the commander has more infantry)
-private _home = [west, _pos getPos [3500, _from], 4] call AIC_T_squad;
+private _home = [west, _pos getPos [1600, _from], 4] call AIC_T_squad;
 sleep 2;
 [_c] call AIC_fnc_registerGroups;
 [_c] call AIC_fnc_updateGroups;
@@ -46,10 +48,22 @@ private _worst = -1e3;
 private _in = -1;
 private _sbfNear = 1e9;
 private _squad = grpNull;
+private _nextRow = 0;
 waitUntil {
     sleep 3;
+    if (time > _nextRow) then {
+        _nextRow = time + 30;
+        diag_log text format ["AIC_TEST|TANKS|INFO|t=%1 (%2 fps, state %3): %4", round (time - _t), round diag_fps, _a getOrDefault ["state", ""], (_groups apply {
+            private _l = leader _x;
+            private _w = currentWaypoint _x;
+            format ["%1 %2 %3 m, %4 km/h, %5 %6, wp %7/%8 %9 %10 m on", groupId _x, _x call _fnc_role, round (_l distance2D _pos), round speed vehicle _l, behaviour _l, combatMode _x,
+                _w, count waypoints _x, waypointType [_x, _w], round (_l distance2D (waypointPosition [_x, _w]))]
+        }) joinString "; "];
+    };
     if (time - _cycle > 15) then {
         _cycle = time;
+        // (after ten minutes the assault would push the other tank in on purpose)
+        _a set ["goTime", time - 60];
         [_c] call AIC_fnc_updateGroups;
         [_c] call AIC_fnc_assaultCycle;
         [_c] call AIC_fnc_freeVehicles;
@@ -81,6 +95,25 @@ waitUntil {
 private _lost = 0;
 { _lost = _lost + (8 - ({ alive _x } count units _x)); } forEach _squads;
 [_id, _lost == 0, format ["nobody is run over (%1 lost)", _lost]] call AIC_T_check;
+
+// a squad without a role (a team split off, one that came later) is as good
+{ _roles deleteAt (hashValue _x); } forEach _squads;
+[_c] call AIC_fnc_assaultCycle;
+[_id, (_tankG call _fnc_role) isEqualTo "SUPPORT" && { !isNull ((_a get "pairs") getOrDefault [hashValue _tankG, grpNull]) }, "it stays with a squad that joined later as well"] call AIC_T_check;
+// held, then another driver: it can drive again
+[_tankG, "setCurrentWaypoint", [_tankG, 0]] call AIC_fnc_do;
+_tank setVariable ["AIC_followHeld", true];
+_tank forceSpeed 0;
+private _driver = driver _tank;
+_driver setDamage 1;
+sleep 1;
+[_tankG] call AIC_fnc_clearWaypoints;
+[_id, !(_tank getVariable ["AIC_followHeld", false]), "a held tank is let go although its driver is dead"] call AIC_T_check;
+moveOut _driver;
+deleteVehicle _driver;
+private _new = _tankG createUnit ["B_crew_F", getPosATL _tank, [], 5, "NONE"];
+_new moveInDriver _tank;
+sleep 1;
 
 // the infantry is gone, the enemy still there: out again
 { { deleteVehicle _x; } forEach units _x; } forEach _squads;

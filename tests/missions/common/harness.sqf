@@ -39,6 +39,22 @@ AIC_T_veh = {
     [_v, _g]
 };
 
+// a direction with dry land all the way out: [centre, distances, first bearing to try,
+// degrees to both sides that have to be dry too]; -1 if there is none
+AIC_T_dryDir = {
+    params ["_pos", "_dists", ["_first", 0], ["_side", 0]];
+    private _found = -1;
+    for "_i" from 0 to 23 do {
+        // (nearest to the first one first, on both sides in turn)
+        private _dir = (_first + 15 * (ceil (_i / 2)) * ([1, -1] select (_i % 2 == 0)) + 360) % 360;
+        if (([_dir, _dir - _side, _dir + _side] findIf {
+            private _a = _x;
+            (_dists findIf { (getTerrainHeightASL (_pos getPos [_x, _a])) < 2 }) >= 0
+        }) < 0) exitWith { _found = _dir };
+    };
+    _found
+};
+
 // a commander for unit tests: no auto objectives, its loop stopped so no
 // cycle runs between the calls of a test
 AIC_T_cmd = {

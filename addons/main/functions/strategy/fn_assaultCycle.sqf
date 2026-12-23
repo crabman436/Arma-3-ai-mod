@@ -381,14 +381,20 @@ private _fnc_commitReserve = {
     ["%1: assault on '%2': reserve committed (%3), %4 groups go in", [_side, _assault get "id", _why, _n]] call AIC_fnc_log;
     _n
 };
+// is there a squad to go in with? (the same test as in AIC_fnc_closeSupport)
+private _fnc_onFoot = {
+    params ["_roles", "_list"];
+    (_list findIf {
+        (_x getOrDefault ["type", ""]) isEqualTo "INF" && {([_roles, _x] call _fnc_role) in ["ASSAULT", ""]}
+        && {({alive _x && {isNull objectParent _x}} count (units (_x get "group"))) >= AIC_FOLLOW_MEN}
+    }) >= 0
+};
 // the vehicles (and the machine-gun team) on overwatch go in, as ASSAULT;
 // armour behind a squad where there is one to go with
 private _fnc_pushOverwatch = {
     params ["_assault", "_list"];
     private _roles = _assault getOrDefault ["roles", createHashMap];
-    private _behind = _withInf && {(_assault getOrDefault ["urban", false]) isEqualTo true} && {(_list findIf {
-        (_x getOrDefault ["type", ""]) isEqualTo "INF" && {([_roles, _x] call _fnc_role) isEqualTo "ASSAULT"}
-    }) >= 0};
+    private _behind = _withInf && {(_assault getOrDefault ["urban", false]) isEqualTo true} && {[_roles, _list] call _fnc_onFoot};
     {
         if ((_x getOrDefault ["overwatch", false]) isEqualTo true && {!(([_roles, _x] call _fnc_role) isEqualTo "SUPPORT")}) then {
             if (([_roles, _x] call _fnc_role) isEqualTo "SBF") then {
@@ -935,6 +941,8 @@ private _started = 0;
                 };
             };
         };
+        // into a town the vehicles are pushed only with a squad to go in with
+        private _onFoot = !(_withInf && {(_assault getOrDefault ["urban", false]) isEqualTo true}) || {[_roles, _attacking] call _fnc_onFoot};
         // stalled: ask for more force, fire on it again, reserve or vehicles in (once)
         if (_goAge > AIC_ASSAULT_STALL && {!((_assault getOrDefault ["escalated", false]) isEqualTo true)}) then {
             _assault set ["escalated", true];
@@ -946,7 +954,7 @@ private _started = 0;
                 [_assault, _attacking, "the assault is stalling"] call _fnc_commitReserve;
                 _reserveCommittedNow = true;
             } else {
-                if (!_reserveCommittedNow && {(_assault get "hasInf")} && {_hasInf || {!_withInf}} && {(_attacking findIf {(_x getOrDefault ["overwatch", false]) isEqualTo true}) >= 0}) then {
+                if (!_reserveCommittedNow && {(_assault get "hasInf")} && {_onFoot} && {(_attacking findIf {(_x getOrDefault ["overwatch", false]) isEqualTo true}) >= 0}) then {
                     _assault set ["hasInf", false];
                     [_assault, _attacking] call _fnc_pushOverwatch;
                 };
@@ -966,7 +974,7 @@ private _started = 0;
                 (currentWaypoint (_x get "group")) < (count waypoints (_x get "group"))
             }) < 0
         };
-        if ((_assault get "hasInf") && {_hasInf}
+        if ((_assault get "hasInf") && {_hasInf} && {_onFoot}
             && {(_goAge > AIC_ASSAULT_PUSH && {_infDone}) || {_goAge > 2 * AIC_ASSAULT_PUSH}}) then {
             if ([_assault, _attacking] call _fnc_reserveWaits) then {
                 [_assault, _attacking, "the assault has stalled"] call _fnc_commitReserve;

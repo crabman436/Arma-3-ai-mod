@@ -37,7 +37,7 @@ if (_support isEqualTo []) exitWith {0};
 
 private _squads = (_attacking select {
     (_x getOrDefault ["type", ""]) isEqualTo "INF"
-    && {(_roles getOrDefault [hashValue (_x get "group"), ""]) isEqualTo "ASSAULT"}
+    && {(_roles getOrDefault [hashValue (_x get "group"), ""]) in ["ASSAULT", ""]}
     && {({alive _x && {isNull objectParent _x}} count (units (_x get "group"))) >= AIC_FOLLOW_MEN}
 }) apply {_x get "group"};
 private _pairs = _assault getOrDefault ["pairs", createHashMap];
@@ -70,6 +70,8 @@ private _n = 0;
         // nobody left to go in with: back out, fire from there
         _pairs deleteAt _key;
         _roles set [_key, "SBF"];
+        // (it stays outside again: AIC_fnc_orderAssault asks for this)
+        _assault set ["hasInf", true];
         [_cmd, _g, "ATTACK", _assault get "pos", _assault get "id", true] call AIC_fnc_issueOrder;
         ["%1: %2 has no infantry left at '%3' and pulls back to fire from outside", [
             _cmd getOrDefault ["side", sideUnknown], groupId _g, _assault getOrDefault ["id", ""]

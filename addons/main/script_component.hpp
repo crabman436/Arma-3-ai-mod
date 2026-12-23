@@ -1033,6 +1033,8 @@
 // (AIC_fnc_orderAssault): from its own line of advance the infantry would
 // mask the fire
 #define AIC_ASSAULT_SBF_OFFSET 55
+// degrees round the place between two waypoints on the way there
+#define AIC_ASSAULT_ROUND 40
 // a suppressing vehicle's turret: degrees off the point within which it
 // fires, rounds a burst (current weapon / a machine gun of the turret)
 #define AIC_SUPPRESS_AIM 3

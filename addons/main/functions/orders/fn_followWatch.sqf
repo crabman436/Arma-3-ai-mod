@@ -37,6 +37,13 @@ private _fnc_vehicles = {
     } forEach (units _g);
     _list
 };
+// vehicles this group holds or slows down (group variable "AIC_followVehs"): let go
+// later whoever drives them then
+private _fnc_note = {
+    params ["_g", "_vs"];
+    private _noted = _g getVariable ["AIC_followVehs", []];
+    _g setVariable ["AIC_followVehs", _noted + (_vs - _noted)];
+};
 private _fnc_go = {
     params ["_v", "_kmh"];
     if (_v getVariable ["AIC_followHeld", false]) then {
@@ -51,14 +58,18 @@ private _fnc_go = {
 };
 
 if (_release) exitWith {
-    {[_x, 0] call _fnc_go} forEach ([_group] call _fnc_vehicles);
+    {if (alive _x) then {[_x, 0] call _fnc_go}} forEach (_group getVariable ["AIC_followVehs", []]);
+    _group setVariable ["AIC_followVehs", nil];
 };
 if (!isServer || {isNull _group}) exitWith {};
 
+private _held = [];
 private _fnc_step = {
     (_group getVariable ["AIC_follow", []]) params [["_squad", grpNull], ["_target", []], ["_rec", createHashMap]];
     private _vehs = [_group] call _fnc_vehicles;
     if (_vehs isEqualTo []) exitWith {};
+    [_group, _vehs] call _fnc_note;
+    _held = +(_group getVariable ["AIC_followVehs", []]);
     private _lead = vehicle (leader _group);
     if !(_lead in _vehs) then {_lead = _vehs select 0};
 
@@ -89,12 +100,17 @@ private _fnc_step = {
         private _w = waypointPosition [_squad, _i];
         if ((_w distance2D _mid) > 30) then {_aim = _w};
     };
-    private _front = _mid getDir _aim;
+    // (a squad that stands at its waypoint or in the middle keeps the direction it came in)
+    private _front = _group getVariable ["AIC_followDir", _mid getDir _aim];
+    if (_aim isNotEqualTo _target || {(_mid distance2D _target) > 100}) then {
+        _front = _mid getDir _aim;
+        _group setVariable ["AIC_followDir", _front];
+    };
     // how far a place is ahead of the squad on its way (behind: below 0)
     private _fnc_ahead = {(_mid distance2D _this) * cos ((_mid getDir _this) - _front)};
 
     private _d = _lead distance2D _mid;
-    private _kmh = [AIC_FOLLOW_SPEED * 3, AIC_FOLLOW_SPEED] select (_d < AIC_FOLLOW_SLOW);
+    private _kmh = [[AIC_FOLLOW_SPEED * 3, AIC_FOLLOW_SPEED] select (_d < AIC_FOLLOW_SLOW), 0] select (_d > 400);
     // level with the men or ahead of them: wait until they have gone on
     if (_d < AIC_FOLLOW_SLOW && {((getPosATL _lead) call _fnc_ahead) > -(AIC_FOLLOW_BEHIND * 0.4)}) exitWith {call _fnc_hold};
 
@@ -115,7 +131,7 @@ private _fnc_step = {
 
     {[_x, _kmh] call _fnc_go} forEach _vehs;
     private _last = _group getVariable ["AIC_followSpot", []];
-    if (_last isEqualTo [] || {(_last distance2D _spot) > 15} || {(currentWaypoint _group) >= count (waypoints _group)}) then {
+    if (_last isEqualTo [] || {(_last distance2D _spot) > (15 max (0.2 * (_lead distance2D _spot)))} || {(currentWaypoint _group) >= count (waypoints _group)}) then {
         _group setVariable ["AIC_followSpot", _spot];
         _rec set ["overwatchPos", _spot];
         // (one waypoint that moves along: the garrison and march state of the
@@ -143,5 +159,9 @@ while {
 if (!isNull _group) then {
     _group setVariable ["AIC_followWatch", nil];
     _group setVariable ["AIC_followSpot", nil];
+    _group setVariable ["AIC_followDir", nil];
     [_group, true] call AIC_fnc_followWatch;
+} else {
+    // (the whole crew is gone: whoever takes them later can drive them)
+    {if (alive _x) then {[_x, 0] call _fnc_go}} forEach _held;
 };
