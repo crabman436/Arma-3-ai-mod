@@ -9,7 +9,8 @@
  *   puts them together again (setting "dynamicSquads"): those left behind
  *   are not dead.
  *   The men aboard are not touched. A squad on a headless client stays there:
- *   with a change of owner they would get out one after the other. Only the
+ *   called over to the server at this moment its men got out one after the
+ *   other (a change of owner alone does not do that: t_hc_steps, 7). Only the
  *   men left behind come over to the server, which takes a moment; their
  *   record and order follow then (at most AIC_HC_ARRIVE s, squad's record
  *   "leftAt"). Whoever has not come by then is still in the squad, and the
@@ -101,9 +102,19 @@ _rec set ["leftAt", time];
     params ["_args", "_left", "_fnc_team"];
     _args params ["", "_group", "", "_new"];
     private _until = time + AIC_HC_ARRIVE - 2;
+    private _asked = -1e6;
     waitUntil {
         sleep 0.25;
-        isNull _new || {time > _until} || {(_left findIf {alive _x && {(group _x) isNotEqualTo _new || {!local _x}}}) < 0}
+        if (isNull _new || {time > _until}) exitWith {true};
+        private _men = _left select {alive _x};
+        private _in = (_men findIf {(group _x) isNotEqualTo _new}) < 0;
+        private _come = (_men findIf {!local _x}) < 0;
+        // (a group without men goes to the machine of the first one who joins it)
+        if (_in && {!_come} && {(time - _asked) > 5}) then {
+            _asked = time;
+            _new setGroupOwner 2;
+        };
+        _in && {_come}
     };
     isNil {
         if (isNull _new) exitWith {};
