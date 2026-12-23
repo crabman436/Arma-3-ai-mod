@@ -1708,7 +1708,7 @@ from the RPT:
 - `tests/missions/aic_city.Altis`: large-town and airfield layered garrisons
   (`t_city`, `t_airfield`, `t_blocks`), a town attacked and defended block by
   block (`t_sweep`, `t_defence`), ambushes and mines (`t_ambush`), and vehicles at a base: parking (`t_parking`),
-  supply points (`t_supply`), towing (`t_tow`) and getting unstuck (`t_stuck`).
+  supply points (`t_supply`), towing (`t_tow`, `t_tow_ends`) and getting unstuck (`t_stuck`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
   Tanoa's main airport to the farthest airfield, delivered with their orders,
   and the plane turned around (`t_airlift`).
