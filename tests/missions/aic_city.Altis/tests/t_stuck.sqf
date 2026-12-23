@@ -79,10 +79,13 @@ waitUntil {
     sleep 2;
     [_c] call AIC_fnc_registerGroups;
     [_g] call AIC_fnc_clearWaypoints;
+    private _was = getPosATL _m;
     private _wp = _g addWaypoint [_at getPos [400, 45], 0];
     _g setCurrentWaypoint _wp;
-    sleep 2;
-    private _was = getPosATL _m;
+    // (the driver needs a moment to find his way)
+    private _t0 = time;
+    waitUntil { sleep 0.5; !(((expectedDestination (driver _m)) select 1) in ["DoNotPlan", "DoNotPlanFormation"]) || { time - _t0 > 40 } };
+    private _plan = expectedDestination (driver _m);
     private _far = [];
     {
         _m setVehiclePosition [_was, [], 0, "NONE"];
@@ -93,7 +96,7 @@ waitUntil {
         [_c] call AIC_fnc_freeVehicles;
         _far pushBack [round (_m distance2D _now), isOnRoad _m];
     } forEach [2, 5, 7];
-    [_id, (_far findIf { (_x select 0) < 8 }) < 0 && { ((_far select 2) select 0) >= 38 }, format ["at %1 it is moved at once, and farther each time ([m, on the road]: %2)", _x, _far]] call AIC_T_check;
+    [_id, (_far findIf { (_x select 0) < 8 }) < 0 && { ((_far select 2) select 0) >= 38 }, format ["at %1 it is moved at once, and farther each time ([m, on the road]: %2; %3, %4 m to go)", _x, _far, _plan select 1, round ((_plan select 0) distance2D _was)]] call AIC_T_check;
     { deleteVehicle _x } forEach (crew _m);
     deleteVehicle _m;
 } forEach [[3710, 13236], [3683, 13254], [3666, 13264]];
