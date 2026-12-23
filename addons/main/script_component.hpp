@@ -564,12 +564,14 @@
 
 // ---------------------------------------------------------------- moving guns
 // (AIC_fnc_moveGuns) m vehicles drive / a crew carries its mortar to the next
-// position, m from the first one at most; (AIC_fnc_counterBattery) s until
+// position, m from the first one at most, s they stay to finish a smoke
+// screen; (AIC_fnc_counterBattery) s until
 // guns that fired are located, m that position is off at most, s between two
 // answers, rounds a gun, s after which a report is worth nothing
 #define AIC_GUN_DRIVE 400
 #define AIC_GUN_WALK 120
 #define AIC_GUN_AREA 300
+#define AIC_GUN_STAY 75
 #define AIC_GUN_LOCATE 60
 #define AIC_GUN_LOCATE_OFF 50
 #define AIC_GUN_ANSWER 60

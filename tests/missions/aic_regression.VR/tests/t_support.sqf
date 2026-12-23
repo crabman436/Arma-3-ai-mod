@@ -86,7 +86,10 @@ waitUntil {
     private _lit = !_night || { (_c getOrDefault ["lastIllumTime", -1]) >= _tGo - 5 };
     (_smoked && { _lit } && { _suppressSeen } && { (AIC_T_sbfShots - _shotsBefore) >= 10 }) || { time - _tGo > 180 } || { (_obj getOrDefault ["owner", sideUnknown]) isEqualTo west }
 };
+// (one gun lays the two halves of the screen one after the other)
+waitUntil { sleep 1; (_c getOrDefault ["smokeRequests", []]) isEqualTo [] || { time - _tGo > 180 } };
 private _smokeAt = _c getOrDefault ["lastSmokeTime", -1];
+[_id, (_c getOrDefault ["smokeRequests", []]) isEqualTo [] && { _smokeAt - _tGo < 110 }, format ["the whole screen is laid (+%1 s after GO)", round (_smokeAt - _tGo)]] call AIC_T_check;
 [_id, _smokeAsked || { _smokeAt >= _tGo - 5 }, format ["the assault asks for a smoke screen (asked %1, laid at +%2 s)", _smokeAsked, round (_smokeAt - _tGo)]] call AIC_T_check;
 [_id, _smokeAt >= _tGo - 5, format ["the mortars lay the screen (+%1 s after GO)", round (_smokeAt - _tGo)]] call AIC_T_check;
 if (_night) then {
