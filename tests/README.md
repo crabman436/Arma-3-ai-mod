@@ -6,11 +6,11 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_airlift.Tanoa
 
-1 test, 3 min.
+1 test, 10 min.
 
 | Test | Min | What it is about |
 |---|---|---|
-| t_airlift | ? | airlift (AIC_fnc_airliftFor / airliftCycle): three squads ordered to a place near a far airfield share one transport plane at their airfield, it flies them there, lands, they get their order, the plane is turned around ... |
+| t_airlift | 10.5 | airlift (AIC_fnc_airliftFor / airliftCycle): three squads ordered to a place near a far airfield share one transport plane at their airfield, it flies them there, lands, they get their order, the plane is turned around ... |
 
 ## aic_battle.Altis
 
@@ -26,7 +26,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_city.Altis
 
-41 tests, 200 min.
+41 tests, 214 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -35,13 +35,13 @@ change needs: `python tests/choose-tests.py`.
 | t_window_posts | ? | men in houses see out (setting "windowPosts", AIC_fnc_bestPost, AIC_fnc_lookOut): the positions six squads get in each of four places, with the setting (west) and without it (east), asked with a measure of its own: does a man ... |
 | t_role_posts | ? | who gets which place in a garrison (setting "rolePosts", AIC_fnc_manRole): a real squad of eight with two machine guns to man, the threat in the east |
 | t_launcher_posts | ? | an anti-tank man of a garrison goes where he can see the enemy's vehicle (setting "launcherPosts", AIC_fnc_launcherPosts): a real squad in the houses of Kavala, an armed APC on a street none of its launchers can see, though ... |
-| t_defence | 1.8 | the fight for a town block by block (AIC_fnc_townDefence): twelve squads and four car pairs hold Kavala; a strong force breaks into one outer block |
+| t_defence | 1.7 | the fight for a town block by block (AIC_fnc_townDefence): twelve squads and four car pairs hold Kavala; a strong force breaks into one outer block |
 | t_vehicle_posts | ? | garrison vehicles stay in their posts (setting "vehiclePostsFixed"): five cars and three Gorgons in Kavala, the commander's garrison steps every 28 s, an attack from the east that for a moment seems to come from the south |
 | t_field_of_fire | ? | posts of vehicles with room to shoot (setting "fieldOfFire"): the posts at the approaches and on the outposts of a city, two villages and the air base, as they were and with the clearer place near by; what three vehicles of ... |
 | t_sweep | 0.6 | a town taken block by block (AIC_fnc_sweepBlocks): six squads assault Kavala; each goes for a block of its own at the edge, a block without enemies counts as cleared once a squad has stood on it, the squad then goes on to the ... |
 | t_tanks | 12.4 | tanks and infantry together (setting "tanksWithInfantry", AIC_fnc_closeSupport): in a town half of the armour goes in behind a squad and never ahead of it, the rest fires from outside; without infantry it stays outside until ... |
 | t_pace | 5.4 | an attack keeps its pace: squads that go into a town (AIC_fnc_orderAssault) walk in steadily while nobody is there, are in COMBAT at the edge of a place the enemy owns (for a while), when he is known at their goal or shoots ... |
-| t_ride_follow | ? | the APC that carried a squad to a place thought empty (AIC_fnc_transportReturn): it goes in behind the squad, never far ahead of it; when its squad was never aboard and is far away it goes home instead of driving in alone |
+| t_ride_follow | 4.3 | the APC that carried a squad to a place thought empty (AIC_fnc_transportReturn): it goes in behind the squad, never far ahead of it; when its squad was never aboard and is far away it goes home instead of driving in alone |
 | t_rides_ahead | ? | trucks think ahead (AIC_fnc_ridesAhead): once the next aim is known a free truck drives from the base to a squad that will be sent there, waits with it and takes it when the order comes; a squad that marches to its attack on ... |
 | t_front_truck | ? | in calm times a truck stands near the front (AIC_fnc_frontTrucks): one of two, at the place with the most squads, and the main base keeps the other; it drives there, parks and is the one a squad there gets; when the place is ... |
 | t_set_down | ? | squads set down for an attack go on towards it, not back after the vehicle that brought them (AIC_fnc_transportCycle, AIC_fnc_orderAssault): two in trucks that drive home, one with an APC, half a squad on a tank, all for the ... |
@@ -50,27 +50,27 @@ change needs: `python tests/choose-tests.py`.
 | t_shut_road | 0.5 | no road to an attack but past other places the enemy holds (setting "shutRoads", AIC_fnc_safeRoads): the map of the battle in which five gun cars were lost that way |
 | t_secure | 12.6 | a place just taken (setting "secureCaptured", AIC_fnc_secureCycle): its buildings are searched, the defence faces the way the enemy went, a worn-out squad is relieved |
 | t_escort | ? | an armed vehicle goes with a supply convoy (setting "convoyEscorts", AIC_fnc_escortFor / escortWatch): it drives ahead, and in an ambush it fights while the truck turns round |
-| t_life | ? | a quiet garrison (setting "garrisonLife", AIC_fnc_garrisonLife / lifeWatch): half of the squad off duty, a pair in the streets, everybody back at his post at an alarm |
+| t_life | 10.0 | a quiet garrison (setting "garrisonLife", AIC_fnc_garrisonLife / lifeWatch): half of the squad off duty, a pair in the streets, everybody back at his post at an alarm |
 | t_base_life | ? | a base that lives (setting "baseLife", AIC_fnc_baseLife / crewWatch / crewBack / repairStart) at the main air base: the crews of parked vehicles rest beside them, man them at an alarm and with an order; a damaged truck is ... |
-| t_lookout | 13.6 | lookouts (setting "lookouts", AIC_fnc_lookoutCycle / lookoutWatch): three men on high ground outside the place, an early alarm, home again when the enemy is close |
+| t_lookout | 13.9 | lookouts (setting "lookouts", AIC_fnc_lookoutCycle / lookoutWatch): three men on high ground outside the place, an early alarm, home again when the enemy is close |
 | t_enemy_base | ? | the enemy's main base is known from the map (setting "knowEnemyBases", AIC_fnc_enemyBases): three squads hold Athira, 2 km from the airfield where the other side has its base marker and nobody has been seen |
 | t_hold_houses | ? | men in the houses of their own town hold on (setting "holdHouses", AIC_fnc_inHouses, AIC_fnc_holdOut): with three of eight dead a squad in the open runs, one in its houses does not |
 | t_pursuit | ? | pursuit (setting "pursuit", AIC_fnc_pursuitCycle / pursueWatch): vehicles at a place just taken go after the enemy who leaves it, not too far, and come back |
-| t_dark | ? | night (settings "blackout", "handFlares", AIC_fnc_nightCycle): no lights near the enemy, flares for a squad without night vision |
-| t_clear | 0.4 | enemy mines on a road (setting "clearMines", AIC_fnc_mineCycle, mineHold, clearMines): a truck stops short of them, a squad's engineer clears them, the truck drives on |
-| t_drone | ? | scout drones (setting "scoutDrones", AIC_fnc_droneCycle / droneWatch / droneEnd): nobody has one, nobody sends one; a man with a Darter in his backpack looks at the place of the main attack, his squad reports what it sees ... |
+| t_dark | 0.9 | night (settings "blackout", "handFlares", AIC_fnc_nightCycle): no lights near the enemy, flares for a squad without night vision |
+| t_clear | 4.3 | enemy mines on a road (setting "clearMines", AIC_fnc_mineCycle, mineHold, clearMines): a truck stops short of them, a squad's engineer clears them, the truck drives on |
+| t_drone | 2.6 | scout drones (setting "scoutDrones", AIC_fnc_droneCycle / droneWatch / droneEnd): nobody has one, nobody sends one; a man with a Darter in his backpack looks at the place of the main attack, his squad reports what it sees ... |
 | t_airfield | 2.2 | a layered garrison of the main airport: three squads and two vehicles hold a place with few houses: the vehicles stand apart on the ring, off the runway, the squads are not all in the middle |
-| t_stuck | 4.2 | stuck vehicles (AIC_fnc_freeVehicles): trucks that start right at the runway lights of the main air base, where drivers got stuck for good, and one with lights in front of its bumper |
+| t_stuck | 6.9 | stuck vehicles (AIC_fnc_freeVehicles): trucks that start right at the runway lights of the main air base, where drivers got stuck for good, and one with lights in front of its bumper |
 | t_parking | 7.5 | spread parking (AIC_fnc_parkPlaces, AIC_fnc_parkVehicles): the main air base, a town, a village |
 | t_supply | 17.8 | supply points (AIC_fnc_supplyPoints, AIC_fnc_resupplyCycle, AIC_fnc_supplyCycle) at the main air base: the trucks go to spots of their own, vehicles that run low drive to them and back, aircraft and a vehicle without fuel get ... |
 | t_tow | 19.0 | disabled vehicles are towed to the base, repaired and used again (AIC_fnc_towCycle): a car with its crew by a truck, a tank without a crew by the recovery vehicle; a squad at the base gives the tank a new crew |
-| t_hitch | ? | a tower takes a vehicle on its ropes (AIC_fnc_towCycle) while many other scripts run, as in a large battle: the two are put in line in one go, never inside each other or in something that stands there (both blew up with their ... |
+| t_hitch | 1.9 | a tower takes a vehicle on its ropes (AIC_fnc_towCycle) while many other scripts run, as in a large battle: the two are put in line in one go, never inside each other or in something that stands there (both blew up with their ... |
 | t_stragglers | 0.1 | men left behind by a ride (AIC_fnc_transportCycle): boarding has stalled for three minutes |
-| t_tow_ends | 0.5 | a tow that ends early (AIC_fnc_towCycle): the crew is under command again, whether it sat in the vehicle or stood beside it, also when the tower's crew is dead; the tower is as fast as before after another order and with a ... |
-| t_ambush | 11.5 | ambushes and mines (AIC_fnc_ambushCycle, AIC_fnc_ambushWatch, AIC_fnc_layMines, AIC_fnc_mineWatch): three squads hold a village with the enemy 3 km away |
+| t_tow_ends | 3.7 | a tow that ends early (AIC_fnc_towCycle): the crew is under command again, whether it sat in the vehicle or stood beside it, also when the tower's crew is dead; the tower is as fast as before after another order and with a ... |
+| t_ambush | 12.0 | ambushes and mines (AIC_fnc_ambushCycle, AIC_fnc_ambushWatch, AIC_fnc_layMines, AIC_fnc_mineWatch): three squads hold a village with the enemy 3 km away |
 | t_ready | 5.0 | what a side holds when its commander starts (setting "readyFromStart", AIC_fnc_readyStart): a base and a town are dug in, mined and watched within two minutes, with the commander's own loop; a village with an enemy 900 m away ... |
-| t_stored_town | ? | a quiet village whose squads are all stored (AIC_fnc_cacheGroup: only their leaders stand there) still lays ambushes and sends out lookouts, with the engineer of a stored squad, and the men who come back find their squad ... |
-| t_pickup | 3.7 | two transport helicopters on a base with a helipad between them and a truck fetch squads some hundred metres away: each has to come to its pickup (the helicopters not down on the pad or beside each other) and take its squad ... |
+| t_stored_town | 4.2 | a quiet village whose squads are all stored (AIC_fnc_cacheGroup: only their leaders stand there) still lays ambushes and sends out lookouts, with the engineer of a stored squad, and the men who come back find their squad ... |
+| t_pickup | 2.3 | two transport helicopters on a base with a helipad between them and a truck fetch squads some hundred metres away: each has to come to its pickup (the helicopters not down on the pad or beside each other) and take its squad ... |
 
 ## aic_regression.VR
 

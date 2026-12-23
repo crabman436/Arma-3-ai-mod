@@ -3,7 +3,8 @@ t_after_attack	0.1
 t_air_requests	0.1
 t_airdefence	0.1
 t_airfield	2.2
-t_ambush	11.5
+t_airlift	10.5
+t_ambush	12.0
 t_ammo	1.5
 t_armour_pairs	5.2
 t_army	0.1
@@ -15,14 +16,16 @@ t_broken_ride	0.1
 t_cache	0.1
 t_cas_vehicle	1.7
 t_city	6.6
-t_clear	0.4
+t_clear	4.3
 t_close	33.4
 t_column	6.0
 t_column_turn	1.1
 t_command_post	1.1
 t_contested	0.0
 t_convoy	2.2
-t_defence	1.8
+t_dark	0.9
+t_defence	1.7
+t_drone	2.6
 t_emptied	0.1
 t_enemy_power	0.1
 t_f01_danger_close	0.1
@@ -57,6 +60,7 @@ t_heli_ride	7.5
 t_heli_riders	4.7
 t_heli_twice	10.2
 t_help	4.6
+t_hitch	1.9
 t_hot_lz	4.4
 t_hunt	1.6
 t_i05_loadout	0.0
@@ -65,7 +69,8 @@ t_jev	0.0
 t_jev_ext	0.0
 t_landings	8.6
 t_letgo	0.7
-t_lookout	13.6
+t_life	10.0
+t_lookout	13.9
 t_lz	0.1
 t_next_attack	0.0
 t_next_ready	0.1
@@ -77,7 +82,7 @@ t_para_flow	7.3
 t_paradrop	2.3
 t_parking	7.5
 t_path	0.6
-t_pickup	3.7
+t_pickup	2.3
 t_player	0.0
 t_posts	1.1
 t_postures	0.1
@@ -87,6 +92,7 @@ t_recover	0.1
 t_recover_base	0.3
 t_replan	0.5
 t_reports	4.0
+t_ride_follow	4.3
 t_ride_phase	0.2
 t_ropes	0.1
 t_safe_road	4.8
@@ -96,8 +102,9 @@ t_setidle	0.0
 t_shut_road	0.5
 t_soak	4.1
 t_stored	0.3
+t_stored_town	4.2
 t_stragglers	0.1
-t_stuck	4.2
+t_stuck	6.9
 t_supply	17.8
 t_support	7.4
 t_support_first	0.8
@@ -107,7 +114,7 @@ t_tanks	12.4
 t_targets	0.8
 t_tempo	5.4
 t_tow	19.0
-t_tow_ends	0.5
+t_tow_ends	3.7
 t_trade	0.1
 t_under_fire	0.2
 t_waves	0.1
