@@ -2651,6 +2651,7 @@ from the RPT:
   `t_held_driver` (the driver of a parked vehicle can walk when he has got out, and gets in again),
   `t_fall_back` (squads beaten in the same fight fall back together),
   `t_teams_home` (men sent out from their squad who have had enough go back to it),
+  `t_asks_again` (men off duty and men who search a house go along when their squad gets a new order),
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
   (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), an assault
   that waits for those who are nearly there (`t_wait_rest`),

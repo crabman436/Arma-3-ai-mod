@@ -102,6 +102,8 @@ private _fnc_on = {
 };
 while {(call _fnc_on) && {(time - _start) < AIC_LIFE_SHIFT} && {(call _fnc_mine) isNotEqualTo []}} do {
     sleep 2;
+    // (a new order came in meanwhile: nobody sits down or walks on any more)
+    if !(call _fnc_on) exitWith {};
     _alarm = ((_rec getOrDefault ["lastEngaged", -1e6]) max (_obj getOrDefault ["alarmTime", -1e6]) max (_obj getOrDefault ["alertTime", -1e6])) > _start;
     if (_alarm) exitWith {};
     // taken away for something else (an ambush team): his pace back at once
