@@ -43,6 +43,11 @@ createHashMapFromArray [
     ["cacheDistance", 2500],
     ["debugMarkers", false],
     ["reportToPlayers", true],
+    // single rides, moves of garrisons, squads that fall back, wounded brought home and orders that go out
+    // are reported only while he has at most this many groups (AIC_fnc_report)
+    ["reportRoutineMax", 20],
+    // his main attack is a task on the map of his side's players (AIC_fnc_playerTask)
+    ["playerTasks", true],
     ["artyCooldown", 120],
     // every battery has its own turn, all of them fire before an assault and lift
     // their fire when it goes in, and the ways into our places are planned targets

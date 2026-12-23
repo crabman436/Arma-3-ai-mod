@@ -66,6 +66,9 @@
             time) when a queued ATTACK is issued ("Attack on X: orders
             issued"); the key is cleared once the message is sent, and kept
             while throttled
+        With more than "reportRoutineMax" groups the routine is left out:
+        transport dispatches, garrison moves, groups that broke, wounded
+        brought back and orders issued.
         At most one message per 20 s ("time"); up to AIC_REPORT_PARTS
         changes are joined into one message, the rest wait in "pending" (at
         most AIC_REPORT_PENDING_MAX, oldest first) and go first in the next
@@ -407,6 +410,8 @@ if (count _last == 0) exitWith {
 
 // --- diff
 private _parts = [];
+// what happens all the time in a large army would push out what matters (setting "reportRoutineMax")
+private _routine = count (_cmd getOrDefault ["groups", []]) <= ([_cmd, "reportRoutineMax"] call AIC_fnc_getSetting);
 
 private _lastStance = _last getOrDefault ["stance", _stance];
 if (_stance != _lastStance) then {
@@ -528,7 +533,7 @@ private _holds = createHashMap;   // objective id -> squads that hold out in its
     };
 } forEach _groupState;
 
-{
+if (_routine) then {{
     _y params ["_dest", "_mode", "_n"];
     _parts pushBack format ["Sending %1 to %2 by %3",
         ["reinforcements", format ["%1 groups", _n]] select (_n > 1), _dest, _mode];
@@ -537,12 +542,12 @@ private _holds = createHashMap;   // objective id -> squads that hold out in its
     _y params ["_from", "_to", "_n"];
     _parts pushBack format ["Moving %1 group%2 from %3 to %4 to reinforce the garrison",
         _n, ["", "s"] select (_n > 1), _from, _to];
-} forEach _moves;
+} forEach _moves};
 private _typeNames = createHashMapFromArray [["INF", "infantry"], ["MOTOR", "motorised"], ["MECH", "mechanised"], ["ARMOR", "armoured"]];
 {
     private _what = _typeNames getOrDefault [_x, "mixed"];
     _parts pushBack ([format ["%1 %2 element broke contact and fell back to rally", ["A", "An"] select ((_what select [0, 1]) in ["a", "e", "i", "o", "u"]), _what], format ["%1 %2 elements broke contact and fell back to rally", _y, _what]] select (_y > 1));
-} forEach _breaks;
+} forEach ([createHashMap, _breaks] select _routine);
 {
     private _place = _objNames getOrDefault [_x, _x];
     _parts pushBack ([format ["A squad holds out in the houses of %1", _place], format ["%1 squads hold out in the houses of %2", _y, _place]] select (_y > 1));
@@ -613,7 +618,7 @@ if (count _convoyLost >= 2 && { _convoyLost isNotEqualTo (_last getOrDefault ["c
     _parts pushBack format ["We lost the convoy to %1", _objNames getOrDefault [_convoyLost select 1, _convoyLost select 1]];
 };
 private _backNow = _broughtBack - (_last getOrDefault ["broughtBack", 0]);
-if (_backNow > 0) then {
+if (_backNow > 0 && { _routine }) then {
     _parts pushBack format ["%1 wounded are back at base", _backNow];
 };
 private _gaveNow = _surrendered - (_last getOrDefault ["surrendered", 0]);
@@ -669,7 +674,7 @@ private _ordersOut = _cmd getOrDefault ["ordersOut", createHashMap];
 if !(_ordersOut isEqualType createHashMap) then { _ordersOut = createHashMap; };
 {
     _parts pushBack format ["Attack on %1: orders issued", _objNames getOrDefault [_x, _x]];
-} forEach (keys _ordersOut);
+} forEach ([[], keys _ordersOut] select _routine);
 
 // items an earlier message had no room for go first
 private _pending = _last getOrDefault ["pending", []];

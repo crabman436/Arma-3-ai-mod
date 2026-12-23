@@ -542,6 +542,8 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `useHeadlessClients` | true | Hand ground groups to connected headless clients, so their AI runs on other CPU cores (see "Headless clients") |
 | `debugMarkers` | false | Draw the commander's view on the map, for all players of all sides |
 | `reportToPlayers` | true | Send HQ side-chat reports to players on the side |
+| `reportRoutineMax` | 20 | Single rides, garrison moves, squads that fall back, wounded brought home and orders that go out are reported only while the commander has at most this many groups; in a larger army they would hide what matters. 0 = never |
+| `playerTasks` | true | The main attack is a task on the map of the players of his side (needs `reportToPlayers` and `operations`): done when the place is taken, cancelled when the attack goes elsewhere. Nobody has to follow it. Switch it off if your mission has tasks of its own |
 | `artyCooldown` | 120 | Seconds between fire missions, of each battery (with `firePlan` off: of the side; an answer to the enemy's guns does not count) |
 | `firePlan` | true | Every battery has its own turn, all of them fire before an assault, the fire lifts when it goes in, and the ways into your places are planned targets (see "The fire plan"). Off: one battery fires per `artyCooldown` |
 | `airCooldown` | 180 | Seconds between new CAS sorties (an aircraft already up goes straight on) |
@@ -2696,7 +2698,7 @@ from the RPT:
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
   fought over (`t_contested`), late reports
   (`t_reports`), what a mission maker is told about his mistakes (`t_notes`),
-  presets and other fields of the module (`t_presets`), the field for groups in the editor (`t_group_role`), the headquarters without a marker (`t_hq_base`), wounded men (`t_wounded`, `t_wounded_edges`), helpers from farther away
+  presets and other fields of the module (`t_presets`), the field for groups in the editor (`t_group_role`), the headquarters without a marker (`t_hq_base`), the main attack as a task (`t_player_task`), wounded men (`t_wounded`, `t_wounded_edges`), helpers from farther away
   (`t_wounded_search`) and their collecting point (`t_wounded_point`),
   ammunition (`t_ammo`, before an attack `t_ammo_attack`), supply trucks with
   ACE3 (`t_truck_cargo`), surrender

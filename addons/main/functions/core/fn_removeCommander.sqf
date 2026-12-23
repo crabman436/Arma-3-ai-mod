@@ -45,6 +45,9 @@ if (!isNil "_cw" && { _cw isEqualType scriptNull } && { !isNull _cw } && { !scri
 };
 _cmd set ["cacheWatch", scriptNull];
 
+// the task on the players' map ends with him
+[_cmd, true] call AIC_fnc_playerTask;
+
 // delete debug markers
 { deleteMarker _x; } forEach (_cmd getOrDefault ["markers", []]);
 _cmd set ["markers", []];

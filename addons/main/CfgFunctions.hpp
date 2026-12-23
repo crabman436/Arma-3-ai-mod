@@ -394,6 +394,7 @@ class CfgFunctions
         {
             file = "\z\aic\addons\main\functions\ui";
             class report {};
+            class playerTask {};
             class updateDebugMarkers {};
             class sideColor {};
             class sideMessage {};
