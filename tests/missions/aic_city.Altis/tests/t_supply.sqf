@@ -140,9 +140,20 @@ private _planeAt = [_plane, _idle] apply { getPosATL (_x select 0) };
 _t = time;
 private _atOnce = 0;
 private _doneAt = createHashMap;
+private _said = 1;
 waitUntil {
     sleep 5;
     call _fnc_cycle;
+    if (time - _t > 60 * _said) then {
+        _said = _said + 1;
+        {
+            _x params ["_v", "_g"];
+            private _r = _g call _fnc_rec;
+            private _front = ((_v getPos [9, getDir _v]) nearEntities [["LandVehicle"], 7]) - [_v];
+            diag_log text format ["AIC_TEST|%1|TRACE|t%2 %3 at %4: %5, %6 km/h, %7 m to go, waypoint %8 of %9, driver %10, stuck %11, in front of it %12", _id, round (time - _t), typeOf _v, (getPosATL _v) apply { round _x }, _r getOrDefault ["task", "-"], round (speed _v),
+                round (_v distance2D (_r getOrDefault ["taskPos", _v])), currentWaypoint _g, count (waypoints _g), (expectedDestination (driver _v)) select [1, 2], _v getVariable ["AIC_jam", []], _front apply { [typeOf _x, isEngineOn _x, round (speed _x), _x getVariable ["AIC_jam", []]] }];
+        } forEach (_trucks select { (((_x select 1) call _fnc_rec) getOrDefault ["task", ""]) isEqualTo "SUPPLY" });
+    };
     _atOnce = _atOnce max ({ (((_x select 1) call _fnc_rec) getOrDefault ["supplyTarget", objNull]) isEqualTo (_heli select 0) } count _trucks);
     { if (!(_forEachIndex in _doneAt) && { [_x select 0] call _fnc_full }) then { _doneAt set [_forEachIndex, round (time - _t)] } } forEach [_heli, _plane, _dry];
     count _doneAt == 3 || { time - _t > 900 }
