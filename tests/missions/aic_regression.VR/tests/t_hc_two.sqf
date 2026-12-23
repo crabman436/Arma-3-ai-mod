@@ -69,7 +69,8 @@ call _fnc_round;
 [_id, ({ groupOwner _x == _b } count _new) == 4, format ["1. new squads go to the second one (%1 of 4)", { groupOwner _x == _b } count _new]] call AIC_T_check;
 
 // --- 2. a squad called home goes out again once, and nobody goes to and fro
-private _home = _march select 0;
+// (one of the new ones: called home it is taken off the march, and only a new order puts it on again)
+private _home = _new select 0;
 private _where = (_all - [_home]) apply { groupOwner _x };
 [_gd get (hashValue _home), 10] call AIC_fnc_callHome;
 private _t = time;
@@ -88,7 +89,7 @@ private _posted = (flatten (_hold apply { units _x })) select { private _h = _x 
 private _spots = _posted apply { _x getVariable "AIC_garrisonHalt" };
 private _orders = _all apply { private _r = _gd get (hashValue _x); [_r get "task", _r get "objective", _x getVariable ["AIC_orderToken", 0]] };
 private _his = _all select { groupOwner _x == _a };
-[_id, count _his >= 10, format ["3. setup: it has %1 squads", count _his]] call AIC_T_check;
+[_id, count _his == 12, format ["3. setup: it has %1 squads", count _his]] call AIC_T_check;
 private _hc = (allPlayers select { owner _x == _a }) param [0, objNull];
 private _name = name _hc;
 private _uid = getPlayerUID _hc;
