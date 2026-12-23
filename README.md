@@ -313,6 +313,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `marchWhileScouting` | true | The force sets out for a place far away while the scout still looks at it, and waits for his report at its assembly area (needs `useRecon` and `stagedAssaults`). Off: it stays at home until he has reported |
 | `carefulWalkIns` | true | A squad sent to walk into a place thought empty gets off its ride 450 m short of it and stops when somebody holds it. The attack on it is then planned against a garrison (see "Attacks"). Off: the ride goes on to the place, and the attack is sized for the few men seen there |
 | `attackStrengthCheck` | true | An assault leaves its assembly area only with enough for what is known of the enemy by then. It waits for more, and turns round when none comes (see "Assaults"). Off: it goes in with whoever is there |
+| `hHour` | true | The attacks of an operation start together, the supporting ones shortly before the main one, and squads that come by helicopter land when their assault starts (see "Attacks that start together"). Off: each assault starts when its own force is there |
 | `keepPressure` | true | After a success without heavy losses the next attack follows after a minute, and worn squads rest longer in the place they took (see "Attacks"). Off: the whole army pauses for five minutes |
 | `nightAssaults` | true | Staged assaults on towns wait for the night when it is less than 30 minutes away and at least half of the attackers have night vision |
 | `blackout` | true | At night vehicles near the enemy drive without lights |
@@ -667,6 +668,26 @@ minutes, counting those on their way, it turns round ("Assault on X put off - it
 is held too strongly for now"). A big force does not wait for its last lorry:
 with a quarter more in place than a full attack needs it goes in three minutes
 after its first group got there, and the others follow.
+
+#### Attacks that start together
+
+With `hHour` on, the assaults of one operation (`operations`) have a common hour.
+The first force that could go in waits for the others: for the main attack eight
+minutes, for a supporting attack that has somebody at its assembly area four
+minutes. Then all who are ready get their time: the supporting attacks go in 45
+seconds before the main one, and the guns fire just before (the main attack
+comes first, a supporting one gets half of the batteries). A force that is shot
+at in its assembly area goes in as before, and the others with it. Whoever is not
+ready by then starts later on his own.
+
+Squads that go to an assault by helicopter wait aboard at the pickup until the
+hour is set, and all helicopters take off so that the squads are on the ground
+half a minute before it. Before, they were set down first and stood at the
+assembly area by themselves. The helicopters do not wait when an enemy comes
+near, when other squads need them to come back for them, or for more than 20
+minutes.
+
+#### The assault goes in
 
 Infantry then comes in at a walk, in line, on a broad front: each squad clears
 the near half of the place on its lane, then sweeps through to the centre. A
@@ -1936,6 +1957,7 @@ from the RPT:
   groups that leave command (`t_letgo`),
   what guns and aircraft spend their time on (`t_firesupport`), all batteries
   before an assault and in front of a held place (`t_fire_plan`),
+  two attacks and a helicopter that arrive together (`t_h_hour`),
   garrisons, the wounded, prisoners and towing with squads on a headless client
   (`t_hc_steps`, needs `HC=1`),
   the command post (`t_command_post`),

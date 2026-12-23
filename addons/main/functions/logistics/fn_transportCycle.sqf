@@ -13,6 +13,7 @@
               cancelled and the transport is pushed on to its TR UNLOAD
               waypoint (in case the LOAD / GETIN synchronisation hangs). On
               a helicopter ride AIC_fnc_heliInsert usually does this first.
+              An air assault stays in PICKUP until its hour (AIC_fnc_airHold).
             - Helicopter hovering within 300 m of the PZ (pickup zone) for
               more than 45 s -> land "GET IN" (repeated every 60 s). Still
               airborne after 165 s -> moved once to an alternate PZ on flatter
@@ -821,6 +822,8 @@ private _fnc_boardFallback = {
                 };
             };
             if (_waitRiders) exitWith {};
+            // an air assault waits at the pickup for its hour
+            if (_isHeli && { _aboard == count _units } && { [_cmd, _tRec, _veh] call AIC_fnc_airHold }) exitWith {};
             if (_aboard == count _units) exitWith {
                 _rec set ["transportPhase", "RIDE"];
                 _veh setVariable ["AIC_loadCargo", nil, true];
@@ -1381,6 +1384,7 @@ private _fnc_boardFallback = {
         // AIC_fnc_issueOrder will not start another ride for this group
         // for a while (no abort / re-ride loops with a failing vehicle)
         _rec set ["rideAbortTime", time];
+        _rec deleteAt "airAssault";
     };
 
     // issueOrder (forced) sees the TRANSPORTED record, never diverts it to a

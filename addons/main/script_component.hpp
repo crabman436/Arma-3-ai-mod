@@ -1102,6 +1102,24 @@
 #ifndef AIC_PREP_FIRE_READY
 #define AIC_PREP_FIRE_READY 0.5
 #endif
+// the attacks of an operation start together (setting "hHour", AIC_fnc_hHour):
+// s a ready attack waits for the main attack / for supporting ones, s the
+// supporting attacks start before the main one, s after which an attack that
+// could go in no longer counts as ready
+#define AIC_HHOUR_WAIT 480
+#define AIC_HHOUR_WAIT_MAIN 240
+#define AIC_HHOUR_SUPPORT 45
+#define AIC_HHOUR_FRESH 75
+// a helicopter waits at the pickup for that hour (AIC_fnc_airHold): s at most
+// without one, s before it the squad is on the ground, m/s on the way, s for
+// take-off and landing, s the assault waits for one that is late, m its landing
+// zone is from the assembly area at most
+#define AIC_AIR_HOLD_MAX 1200
+#define AIC_AIR_EARLY 30
+#define AIC_AIR_SPEED 50
+#define AIC_AIR_LAND 45
+#define AIC_AIR_LATE 40
+#define AIC_AIR_STAGE 600
 // the fire plan (setting "firePlan", AIC_fnc_supportCycle): high-explosive
 // rounds a side fires in half an "artyCooldown" (120 s: a minute) at most, all batteries together; power from
 // which a target fired at within "artyCooldown" is worth another battery, m

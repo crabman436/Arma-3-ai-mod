@@ -24,6 +24,11 @@
         - all batteries in range fire before an assault, shared out over the
           enemies known there, AIC_FIRE_SPREAD m apart where nobody is seen
           (assault "prepShot");
+        - a supporting attack that starts with the main one (AIC_fnc_hHour) has
+          a share in "prepTarget" ([position, time, share]): that part of the
+          batteries, once. Until the main attack's fire has come the guns
+          keep their turn for it (also without "firePlan"), save for enemies
+          near a place of ours;
         - when it goes in the fire lifts: nothing on the place any more
           (AIC_fnc_fireLifted), a battery takes the way out behind it;
         - enemies near a place we hold come first after that, and on an alarm
@@ -710,6 +715,19 @@ if (_useArty) then {
                 private _prepHeld = false;
                 // (fire plan: the batteries are shared out over the enemies there)
                 private _prepLeft = if (_artyPrepOk) then { { ((_x get "pos") distance2D _artyPrepPos) < 600 } count _artyTargets } else { 0 };
+                // (a supporting attack: its share of them, once)
+                private _prepMost = 1e6;
+                if (_firePlan && { _artyPrepOk } && { (_artyPrep param [2, 1]) < 1 }) then {
+                    _prepMost = floor ((_artyPrep select 2) * count _artyGroups);
+                    if (((values _assaultsAll) findIf {
+                        _x isEqualType createHashMap && { ((_x getOrDefault ["pos", [1e9, 1e9, 0]]) distance2D _artyPrepPos) < 50 } && { (_x getOrDefault ["prepShot", -1]) >= (_artyPrep select 1) }
+                    }) >= 0) then { _prepMost = 0; };
+                };
+                // the main attack's hour is set and its fire is still to come: the guns wait for it
+                // (not for good, should it never be called for: the place is out of their range)
+                private _mainAssault = _assaultsAll getOrDefault [(_cmd getOrDefault ["operation", createHashMap]) getOrDefault ["main", ""], createHashMap];
+                private _keepGuns = (_mainAssault getOrDefault ["state", ""]) isEqualTo "STAGE" && { "hHour" in _mainAssault } && { !("prepShot" in _mainAssault) }
+                    && { time < ((_mainAssault get "hHour") + AIC_PREP_FIRE_DELAY) };
 
                 {
                     private _cluster = _x;
@@ -757,8 +775,11 @@ if (_useArty) then {
                         if (_isPrepShot) then {
                             _quota = ceil (({ (_x select 1) isNotEqualTo [] } count _batteries) / (_prepLeft max 1));
                             _prepLeft = _prepLeft - 1;
+                            _quota = _quota min _prepMost;
                         };
                     };
+                    if (_quota < 1) then { continue };
+                    if (_keepGuns && { !_isPrepShot } && { !([_cPos] call _fnc_atOurs) }) then { continue };
                     // our infantry is going in there; or fired at a moment ago and not worth more
                     if (_firePlan && { [_cmd, _target] call AIC_fnc_fireLifted }) then { continue };
                     private _again = [_artyCooldown, _effArtyCd] select _isGuns;
@@ -881,14 +902,15 @@ if (_useArty) then {
                                 // (AIC_fnc_assaultCycle waits until it has landed)
                                 if (_isPrepShot) then {
                                     private _lands = (_rawEta max 0) + 4 * _shots;
+                                    _prepMost = _prepMost - 1;
                                     if (_firePlan) then {
                                         // (until the last battery's has)
                                         (_cmd getOrDefault ["prepFired", [[0, 0, 0], -1e6, 0]]) params ["_firedAt", "_shot", "_landed"];
                                         if ((_firedAt distance2D _artyPrepPos) < 50) then { _lands = _lands max (_shot + _landed - time); };
-                                        {
-                                            if (_x isEqualType createHashMap && { ((_x getOrDefault ["pos", [1e9, 1e9, 0]]) distance2D _artyPrepPos) < 50 }) then { _x set ["prepShot", time]; };
-                                        } forEach (values _assaultsAll);
                                     };
+                                    {
+                                        if (_x isEqualType createHashMap && { ((_x getOrDefault ["pos", [1e9, 1e9, 0]]) distance2D _artyPrepPos) < 50 }) then { _x set ["prepShot", time]; };
+                                    } forEach (values _assaultsAll);
                                     _cmd set ["prepFired", [+_artyPrepPos, time, _lands]];
                                 };
                                 private _plan = _cluster getOrDefault ["plan", []];

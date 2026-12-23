@@ -100,6 +100,9 @@ createHashMapFromArray [
     // the enemy by then; else it waits for more, and turns round when none comes
     // (AIC_fnc_assaultCycle); off: it goes in with whoever is there
     ["attackStrengthCheck", true],
+    // the attacks of an operation start together, and squads that come by helicopter land
+    // when their assault starts (AIC_fnc_hHour, AIC_fnc_airHold)
+    ["hHour", true],
     // the force marches to its assembly area while the scout looks at the place,
     // and does not go in before he has reported (AIC_fnc_allocateForces,
     // AIC_fnc_assaultCycle); off: it stays at home until he is there

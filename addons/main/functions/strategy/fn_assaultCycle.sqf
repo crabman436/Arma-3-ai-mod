@@ -26,7 +26,7 @@
  *   fire, the staff says attack_now (with a group in place), or AIC_ASSAULT_MAX_TOTAL +
  *   AIC_NIGHT_WAIT_MAX s have elapsed. While the stage waits, assault
  *   "stagingReason" says why ("night", "prep fire", "riding",
- *   "approaching", "too weak", "scouts", "forming"; "" once it goes) for
+ *   "approaching", "too weak", "scouts", "h-hour", "forming"; "" once it goes) for
  *   AIC_fnc_jevState.
  *   Strength (setting "attackStrengthCheck"): it goes with
  *   AIC_ASSAULT_SURE x the objective's "attackFull" in place, whoever is
@@ -35,6 +35,15 @@
  *   AIC_ASSAULT_LEAST if the rest is on its way; too weak for AIC_ASSAULT_WEAK_WAIT s (assault
  *   "weakSince"; AIC_WAVE_STAGE_WAIT s while enough are on their way) it is
  *   called off ("callOffWhy", "failReason" "strong").
+ *   The hour (setting "hHour", AIC_fnc_hHour): an assault that could go
+ *   by these rules waits for the others of its operation, within limits, and
+ *   they start together; squads that wait aboard their helicopters at the
+ *   pickup (AIC_fnc_airHold, record "airAssault") count as in place, and it
+ *   goes when they have landed. Its preparatory fire is called
+ *   AIC_PREP_FIRE_DELAY s before the hour then, not before; the main attack's
+ *   comes before a supporting one's, which gets half of the batteries (setting
+ *   "firePlan") or none. Not under fire, on the staff's advice or past the
+ *   last limit above.
  *   Scouts (setting "marchWhileScouting"): while a RECON order for the
  *   objective runs it waits, until AIC_ASSAULT_SCOUT_WAIT s after the first
  *   arrival; an assembly area with the enemy within AIC_STAGE_CLEAR m that
@@ -560,6 +569,12 @@ private _ridingByObj = createHashMap;
     };
 } forEach _records;
 
+// the attacks of the operation start together (AIC_fnc_hHour)
+private _hHour = ([_cmd, "hHour"] call AIC_fnc_getSetting) isEqualTo true;
+private _operation = _cmd getOrDefault ["operation", createHashMap];
+private _opMain = _operation getOrDefault ["main", ""];
+private _opIds = if (_opMain isEqualTo "") then {[]} else {[_opMain] + (_operation getOrDefault ["supports", []])};
+
 private _started = 0;
 {
     private _id = _x;
@@ -733,6 +748,9 @@ private _started = 0;
         private _effAll = 0;
         private _effReady = 0;
         private _underFire = false;
+        // squads that wait aboard their helicopters for the hour, fly in or have just landed
+        private _key = _assault getOrDefault ["key", "-"];
+        private _air = if (_hHour) then {_members select {(_x getOrDefault ["airAssault", ""]) isEqualTo _key}} else {[]};
         // a group still on its way that is getting somewhere (moved within
         // AIC_STUCK_TIMEOUT s); orders still queued are on their way too
         private _progressing = _pending isNotEqualTo [];
@@ -749,18 +767,19 @@ private _started = 0;
             private _lpos = if (isNull _gl) then { [1e9, 1e9, 0] } else { getPosATL _gl };
             // waiting at the assembly area, or already inside the objective
             if (
-                !isNull _gl && { (_x getOrDefault ["task", ""]) isEqualTo "ATTACK" } && {
+                !isNull _gl && { (_hHour && { (_x getOrDefault ["airAssault", ""]) isEqualTo _key }) || { (_x getOrDefault ["task", ""]) isEqualTo "ATTACK" && {
                     ((_x getOrDefault ["staged", false]) isEqualTo true && {_stagePos isEqualType []} && {count _stagePos >= 2} && {(_lpos distance2D _stagePos) < 120})
                     || {(_lpos distance2D (_assault get "pos")) < _objRadius}
-                }
+                } } }
             ) then {
                 _ready = _ready + _p;
                 _effReady = _effReady + _eff;
                 if (_mIsInf) then { _infReady = _infReady + _p; };
                 // under fire (record "lastHit": Hit / FiredNear / UnitKilled),
                 // not merely in sight of the defenders
+                // (nor a squad that still waits in its helicopter)
                 private _hit = _x getOrDefault ["lastHit", -1e6];
-                if (_hit isEqualType 0 && {(time - _hit) < 30}) then {_underFire = true};
+                if (_hit isEqualType 0 && {(time - _hit) < 30} && {(_x getOrDefault ["task", ""]) isEqualTo "ATTACK"}) then {_underFire = true};
             } else {
                 private _moved = _x getOrDefault ["lastMoveTime", -1e6];
                 if (_moved isEqualType 0 && {(time - _moved) < AIC_STUCK_TIMEOUT}) then {_progressing = true};
@@ -794,7 +813,7 @@ private _started = 0;
                 _assault set ["stageMoves", AIC_STAGE_MOVES];
             } else {
                 _new set ["stageMoves", _moves + 1];
-                {if (_x in _assault) then {_new set [_x, _assault get _x]}} forEach ["time", "weakSince"];
+                {if (_x in _assault) then {_new set [_x, _assault get _x]}} forEach ["time", "weakSince", "hReady"];
                 ["%1: the enemy is at the assembly area for '%2', the force assembles elsewhere", [_side, _id]] call AIC_fnc_log;
                 {
                     [_cmd, _x get "group", "ATTACK", _assault get "pos", _id, true] call AIC_fnc_issueOrder;
@@ -854,17 +873,31 @@ private _started = 0;
         private _prepTime = _assault getOrDefault ["prepTime", -1];
         if !(_prepTime isEqualType 0) then {_prepTime = -1};
         private _prepFresh = _prepTime >= 0 && {(time - _prepTime) <= (AIC_PREP_FIRE_TIME + AIC_PREP_FIRE_DELAY)};
+        // it starts together with others, or with squads that come by air
+        private _joint = _hHour && {"hHour" in _assault || {_air isNotEqualTo []} || {_id in _opIds && {(_opIds findIf {
+            _x isNotEqualTo _id && {((_assaults getOrDefault [_x, createHashMap]) getOrDefault ["state", ""]) isEqualTo "STAGE"}
+        }) >= 0}}};
         private _fnc_prepFire = {
+            // the guns are for the main attack that starts with this one: half of
+            // the batteries, or none of a side that fires with one at a time
+            private _share = 1;
+            if (_joint && {_id isNotEqualTo _opMain}) then {
+                private _m = _assaults getOrDefault [_opMain, createHashMap];
+                if ((_m getOrDefault ["state", ""]) isEqualTo "STAGE" && {"hHour" in _m}) then {_share = [0, 0.5] select (([_cmd, "firePlan"] call AIC_fnc_getSetting) isEqualTo true)};
+            };
+            if (_share == 0) exitWith {};
             // the guns are busy with another assault's preparation: go without
+            // (the main attack comes before a supporting one)
             private _slot = _cmd getOrDefault ["prepTarget", []];
-            if (count _slot >= 2 && {(time - (_slot select 1)) <= AIC_PREP_FIRE_TIME} && {((_slot select 0) distance2D (_assault get "pos")) > 50}) exitWith {};
+            if (count _slot >= 2 && {(time - (_slot select 1)) <= AIC_PREP_FIRE_TIME} && {((_slot select 0) distance2D (_assault get "pos")) > 50}
+                && {!(_joint && {_id isEqualTo _opMain} && {(_slot param [2, 1]) < 1})}) exitWith {};
             _prepTime = time;
             _prepFresh = true;
             _assault set ["prepTime", time];
-            _cmd set ["prepTarget", [_assault get "pos", time]];
+            _cmd set ["prepTarget", [_assault get "pos", time, _share]];
             ["%1: preparatory fire on '%2' before the assault", [_side, _id]] call AIC_fnc_log;
         };
-        if (_artyReady && {_prepTime < 0} && {!_nightWait} && {!_scoutOut} && {!_underFire}
+        if (_artyReady && {_prepTime < 0} && {!_joint} && {!_nightWait} && {!_scoutOut} && {!_underFire}
             && {_ready > 0} && {_infOk} && {_ready >= (AIC_PREP_FIRE_READY * _power)}) then {call _fnc_prepFire};
 
         // the clocks run from the first arrival, not from the planning: a
@@ -909,6 +942,8 @@ private _started = 0;
             || {_totalFrom >= 0 && {(time - _totalFrom) > AIC_ASSAULT_MAX_TOTAL}}
             || {_early}
         };
+        // (its hour is set: nobody asks again whether all are there)
+        if ("hHour" in _assault && {_ready > 0} && {!_nightWait} && {!_scoutOut}) then {_goNow = true};
         // strong enough for what is known of the enemy by now (objective
         // "attackNeed", AIC_fnc_buildTargets)? If not, the force waits for more:
         // the planner sends whoever can be spared as long as the assault is
@@ -948,6 +983,33 @@ private _started = 0;
                 };
             };
         };
+        // its hour is off when it cannot go after all: the guns do not wait for it, and
+        // the supporting attacks do not go in alone (AIC_fnc_hHour: all of them ask again)
+        if ("hHour" in _assault && {_tooWeak || {_nightWait} || {_scoutOut}}) then {
+            {
+                private _a = _assaults getOrDefault [_x, createHashMap];
+                if ((_a getOrDefault ["state", ""]) isEqualTo "STAGE") then {_a deleteAt "hHour"};
+            } forEach ([_id] + ([[], _opIds] select (_id isEqualTo _opMain)));
+            _assault deleteAt "hSeen";
+            ["%1: the hour of the assault on '%2' is off, it has to wait (%3)", [
+                _side, _id, [["scouts", "night"] select _nightWait, "too weak"] select _tooWeak
+            ]] call AIC_fnc_log;
+        };
+        // the attacks of an operation start together, and when the helicopters are there
+        private _hourWait = false;
+        if (_goNow && {_joint} && {!_goFire} && {!_early} && {!_maxStageOver}) then {
+            private _lead = if (_artyReady && {!_prepFresh}) then {AIC_PREP_FIRE_DELAY + 10} else {0};
+            {
+                private _tr = _groupData getOrDefault [hashValue (_x getOrDefault ["transport", grpNull]), createHashMap];
+                if ((_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" && {!("airGone" in _tr)}) then {_lead = _lead max ((_tr getOrDefault ["airFlight", 0]) + AIC_AIR_EARLY + 10)};
+            } forEach _air;
+            private _go = [_cmd, _assault, _lead] call AIC_fnc_hHour;
+            // (the helicopters are late: a moment more)
+            if (_go && {time < (_assault getOrDefault ["hHour", 0]) + AIC_AIR_LATE} && {(_air findIf {(_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"}) >= 0}) then {_go = false};
+            if (!_go) then {_goNow = false; _hourWait = true};
+            // the guns fire just before the hour
+            if (_hourWait && {_artyReady} && {!_prepFresh} && {!_underFire} && {time >= (_assault getOrDefault ["hHour", 1e9]) - AIC_PREP_FIRE_DELAY - 10}) then {call _fnc_prepFire};
+        };
         // the guns get their time first (not under fire, not on the staff's go,
         // and never past the absolute stage ceiling)
         private _prepWait = false;
@@ -964,12 +1026,14 @@ private _started = 0;
         // why the stage still waits (AIC_fnc_jevState reports it): "night",
         // "prep fire", "riding" (members riding or orders queued),
         // "approaching" (nobody at the assembly area yet), "too weak", "scouts"
-        // (their report is awaited), "forming"
+        // (their report is awaited), "h-hour" (the others or its hour are
+        // awaited), "forming"
         _assault set ["stagingReason", switch (true) do {
             case (_goNow): {""};
             case (_nightWait): {"night"};
             case (_tooWeak): {"too weak"};
             case (_prepWait): {"prep fire"};
+            case (_hourWait): {"h-hour"};
             case (_riding isNotEqualTo [] || {_pending isNotEqualTo []}): {"riding"};
             case (_ready <= 0): {"approaching"};
             case (_scoutOut): {"scouts"};
@@ -980,6 +1044,7 @@ private _started = 0;
             // (armour alone takes up overwatch and waits for infantry)
             _assault set ["hasInf", _hasInf || {_withInf && {(_assault getOrDefault ["urban", false]) isEqualTo true}}];
             _assault set ["goTime", time];
+            {_x deleteAt "airAssault"} forEach _air;
             // no preparatory fire before (no artillery): the guns and aircraft
             // take the objective's defenders now, while the assault goes in
             // (AIC_fnc_supportCycle)
