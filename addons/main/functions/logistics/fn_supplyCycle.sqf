@@ -470,6 +470,7 @@ private _safe = createHashMap;
                 if !(_k in _safe) then { _safe set [_k, ([_cmd, getPosATL _v, AIC_SUPPLY_DANGER_RADIUS] call AIC_fnc_nearestThreat) isEqualTo []]; };
                 _safe get _k
             }
+            && {!([_cmd, _rec, getPosATL _v] call AIC_fnc_roadClosed)}
         ) then {
             private _urg = 1;
             // (a mortar never drives: that is no reason to hurry)

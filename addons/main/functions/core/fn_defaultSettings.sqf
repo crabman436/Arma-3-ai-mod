@@ -228,6 +228,9 @@ createHashMapFromArray [
     ["walkRound", true],
     // attacks assemble on a side that is reached without coming past other places the enemy holds (AIC_fnc_assaultFor)
     ["safeAssembly", true],
+    // drives that can wait do when every road leads past the enemy, armed vehicles wait where none of
+    // his places can see them, and roads keep farther away from his main bases (AIC_fnc_safeRoads)
+    ["safeWaiting", true],
     ["useVehicleParks", true],
     ["spreadParking", true],
     // vehicles stuck on small things back off or are set beside them (AIC_fnc_freeVehicles)

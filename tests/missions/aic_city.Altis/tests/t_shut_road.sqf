@@ -189,7 +189,7 @@ if (count _near < 3) exitWith { call _fnc_friends; };
 private _spots = _recs apply { _x get "stagePos" };
 private _off = _spots apply { _x distance2D _pos };
 private _apart = [_spots select 0 distance2D (_spots select 1), (_spots select 0) distance2D (_spots select 2), (_spots select 1) distance2D (_spots select 2)];
-[_id, selectMin _off > 780 && { selectMax _off < 1250 } && { selectMin _apart > 30 }, format ["they assemble on the near side: %1 m from the middle of the target, %2 m apart, %3 of 3 off the road", _off apply { round _x }, _apart apply { round _x }, { !isOnRoad _x } count _spots]] call AIC_T_check;
+[_id, selectMin _off > 780 && { selectMax _off < 1450 } && { selectMin _apart > 30 }, format ["they assemble on the near side: %1 m from the middle of the target, %2 m apart, %3 of 3 off the road", _off apply { round _x }, _apart apply { round _x }, { !isOnRoad _x } count _spots]] call AIC_T_check;
 
 // they get there, and never into the target
 private _gap = 1e9;

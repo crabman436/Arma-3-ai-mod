@@ -789,6 +789,8 @@ private _consolidate = [];
         continue;
     };
 
+    // (it waits for a road that does not lead past the enemy)
+    if ([_cmd, _rec] call AIC_fnc_roadHolds) then { continue };
     // --- stuck detection --------------------------------------------------------
     if (_type in ["STATIC", "ARTY", "PLANE"]) then { continue };
     // waiting in an assembly area or on overwatch (once there) is the order,

@@ -312,6 +312,9 @@ class CfgFunctions
             class safeRoute {};
             class roadDangers {};
             class roadShut {};
+            class roadClosed {};
+            class roadHolds {};
+            class waitSpot {};
             class safeRoads {};
             class squadAmmo {};
             class squadAmmoCycle {};

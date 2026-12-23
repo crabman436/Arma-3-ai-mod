@@ -179,7 +179,7 @@ private _going = [];
 
 if (_wanting isNotEqualTo []) then {
     _wanting sort true;
-    private _none = false; // (no truck to be had)
+    private _none = 0; // (no truck to be had: perhaps only the road to that one is closed)
     private _sent = false;
     {
         _x params ["_rank", "", "_i", "_until"];
@@ -188,11 +188,11 @@ if (_wanting isNotEqualTo []) then {
         private _pos = getPosATL _l;
         private _k = _going findIf {((_x select 0) distance2D _pos) < AIC_AMMO_REACH};
         if (_k >= 0) then {_rec set ["ammoDue", (_going select _k) select 1]; continue};
-        if (_none || {_sent && {_rank != 0}} || {([_cmd, _pos, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []}) then {continue};
+        if (_none > 2 || {_sent && {_rank != 0}} || {([_cmd, _pos, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []}) then {continue};
         // (one truck at a look: this one's turn is next)
         if (_sent) then {_rec set ["ammoDue", _now]; continue};
         ([_cmd, _pos, AIC_EVAC_RANGE, "ammo"] call AIC_fnc_errandTruck) params [["_tRec", createHashMap], ["_truck", objNull]];
-        if (isNull _truck) then {_none = true; continue};
+        if (isNull _truck) then {_none = _none + 1; continue};
         private _due = _now + AIC_SUPPLY_WORK_TIME + (_truck distance2D _pos) / AIC_AMMO_DRIVE;
         if (_due > _until) then {continue};
         if ([_cmd, _tRec, "AMMO", _pos, 60] call AIC_fnc_errandStart) then {

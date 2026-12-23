@@ -311,14 +311,20 @@ if (_bases isNotEqualTo []) then {
     };
     // (those first for whom an attack does not keep the trucks: AIC_fnc_spareTruck)
     _open = (_open select {_x select 2}) + (_open select {!(_x select 2)});
+    private _none = 0;
     {
         _x params ["_pos", "_n", "_dying"];
         if (([_cmd, _pos, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []) then {continue};
         private _found = [_cmd, _pos, AIC_EVAC_RANGE, "", _n, _dying] call AIC_fnc_errandTruck;
         if (_found isEqualTo [] && {_n > 1}) then {_found = [_cmd, _pos, AIC_EVAC_RANGE, "", 1, _dying] call AIC_fnc_errandTruck};
         _found params [["_rec", createHashMap], ["_truck", objNull]];
-        if (isNull _truck) exitWith {};
-        if ([_cmd, _rec, "EVAC", _pos, 60] call AIC_fnc_errandStart) then {
+        // (perhaps only the road to these is closed)
+        if (isNull _truck) then {
+            _none = _none + 1;
+            if (_none > 2) then {break};
+            continue;
+        };
+        if ([_cmd, _rec, "EVAC", _pos, 60, [["urgent", _dying]]] call AIC_fnc_errandStart) then {
             ["%1: %2 fetches the wounded at %3, %4 m away%5", [_side, typeOf _truck, mapGridPosition _pos, round (_truck distance2D _pos), ["", ", one would die"] select _dying]] call AIC_fnc_log;
         };
         break;
