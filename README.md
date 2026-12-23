@@ -250,6 +250,12 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `useMorale` | true | Groups have morale: losses and a fallen leader shake them, shaky groups get no new attacks, broken groups fall back to a rally point (see "Morale, rally points and reaction times") |
 | `orderDelay` | 1.0 | Multiplier on the time planned orders take to reach the groups; 0 = at once (the old behaviour) |
 | `lateReports` | true | What a squad sees reaches the commander 15 to 75 seconds later, with a rough position and strength; a squad that is wiped out first has told nobody, and old reports fade (off: he knows at once and exactly) |
+| `airDefenceFirst` | true | The commander remembers known anti-air weapons. One that keeps his aircraft away, or stands near his next target, is shelled first (or attacked on the ground); helicopters and planes go in when it is destroyed or held down |
+| `gunsMove` | true | Guns that fire are located within a minute and shelled by the enemy's guns, so batteries change position after every fire mission: vehicles drive on, mortar crews carry their mortar |
+| `ambushes` | true | A place near the enemy (a place he holds, or where he was seen in the last ten minutes) with three or more squads sends half a squad out to lie in wait at the road the enemy would come by |
+| `feints` | true | While the main attack of an operation is on its way, one or two squads that can be spared show themselves at another enemy place, fire at it and do not go in, so the enemy's reserve goes the wrong way |
+| `plannedWithdrawal` | true | An army on the defensive leaves an outlying place in time, before a much stronger enemy is there. The strongest squad covers the others and follows (never from a base; needs `frontPostures`) |
+| `layMines` | true | An engineer (or explosives specialist) in that garrison mines the road with four anti-tank mines. Vehicles of your side are let through |
 | `useRecon` | true | Before attacking an important objective with stale intel, send a small group to watch it first |
 | `nightAssaults` | true | Staged assaults on towns wait for the night when it is less than 30 minutes away |
 | `useQRF` | true | Each held base keeps its best motorised / mechanised group ready as a quick-reaction force for attacks within 5 km (needs `manageGarrisons`; see "Phased assaults, reserves and quick-reaction forces") |
@@ -257,6 +263,9 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `recoverBroken` | true | A broken group falls back to a rally spot about a kilometre from the threat, gathers for two minutes, and is picked up and taken home to the nearest base (see "Morale, rally points and reaction times") |
 | `replaceLosses` | true | A group back at a base after a recovery gets its dead replaced by new men of its original classes |
 | `replaceLossesPerHour` | 24 | Most men a base replaces in an hour |
+| `surrender` | true | A broken squad that is surrounded by a much stronger enemy and out of ammunition gives up. The prisoners are driven to one of the enemy's bases, or freed when their own side gets to them |
+| `woundedCare` | true | Many hits that would kill a man leave him badly wounded instead. A medic gets him on his feet; without one he is bandaged, carried to the road and fetched by a truck. Off when ACE medical is loaded |
+| `squadAmmo` | true | Squads run low on ammunition: they fill up at a base or supply point, or a truck brings it. Without any they are not sent to attack |
 | `suppressiveFire` | true | The groups on overwatch fire on the defenders while an assault goes in, instead of waiting for a target to show (see "Fire support with the assault") |
 | `useSmoke` | true | The guns lay a smoke screen on the near edge of the objective as an assault goes in (needs `useArtillery` and a battery with smoke rounds) |
 | `useIllumination` | true | At night the guns fire illumination for infantry without night vision: over the objective of an assault going in, and over the enemy at a place of ours under attack (needs `useArtillery` and flare rounds) |
@@ -1423,6 +1432,16 @@ through the engine's `ExtensionCallback` event.
 
 Only the server needs the extension; clients need nothing.
 
+**BattlEye.** On a PC where Arma runs with BattlEye, extensions that BattlEye has
+not whitelisted are blocked
+([callExtension](https://community.bistudio.com/wiki/callExtension) in the
+Bohemia wiki, [SITREP #00109](https://dev.arma3.com/post/sitrep-00109)). We know
+of no such approval for `aic_jev` and have not tried it in the game with BattlEye
+on, so expect it to be blocked when you play alone or host from the game that
+way. A blocked extension should do no harm: the RPT says `Jev unavailable:
+extension not loaded` and the general runs without advice. On a dedicated Windows
+server that did not have BattlEye turned off, the extension loads.
+
 ### Settings
 
 | Key | Default | Meaning |
@@ -1568,7 +1587,9 @@ from the RPT:
   the next: how soon every group has an order, how many groups are out and
   attacking, how many defenders stand in their positions, squads standing on
   top of each other, ground taken, men left, FPS and the length of a cycle.
-  `SOAK=900` shows the start, `SOAK=2700` the whole battle.
+  `SOAK=900` shows the start, `SOAK=2700` the whole battle. Its second test,
+  `t_close`, is a smaller battle (46 against 41 groups, four places 2 to 4 km
+  from the airfield) in which everything the commander can do comes into play.
 
 `HC=N` also starts N headless clients on the same PC (every mission has three
 slots), and `ONLY=<text>` runs only the test files whose name contains it. The
@@ -1580,7 +1601,8 @@ run on the headless clients and their FPS.
 ARMA="/d/SteamLibrary/steamapps/common/Arma 3" SOAK=240 tests/run-arma-tests.sh
 MISSIONS=aic_scenarios.Stratis tests/run-arma-tests.sh
 MISSIONS=aic_stress.Altis SOAK=600 GROUPS_PER_SIDE=80 tests/run-arma-tests.sh
-MISSIONS=aic_battle.Altis SOAK=2700 tests/run-arma-tests.sh
+MISSIONS=aic_battle.Altis SOAK=2700 ONLY=t_battle tests/run-arma-tests.sh
+MISSIONS=aic_battle.Altis SOAK=2700 ONLY=t_close tests/run-arma-tests.sh
 HC=2 MISSIONS=aic_stress.Altis tests/run-arma-tests.sh
 ```
 

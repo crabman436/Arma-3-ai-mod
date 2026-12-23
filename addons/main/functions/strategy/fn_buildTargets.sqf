@@ -294,6 +294,31 @@ if (_stance == "DEFENSIVE") then {
     } forEach _threats;
 };
 
+// an air defence in the way of our aircraft which the guns cannot reach or
+// did not destroy (AIC_fnc_airDefenceCycle)
+if (_stance != "DEFENSIVE") then {
+    {
+        if !(_y get "hunt") then { continue };
+        private _p = _y get "pos";
+        if (surfaceIsWater _p) then { continue };
+        // the attack on the place it stands at takes care of it
+        if ((_targets findIf { (_x get "task") == "ATTACK" && { ((_x get "pos") distance2D _p) < ((_x get "radius") + 300) } }) >= 0) then { continue };
+        private _pow = _y get "power";
+        private _armor = 0;
+        {
+            if ((_x getOrDefault ["pos", [-1e6, -1e6]]) distance2D _p < 300) then {
+                _pow = _pow max (_x getOrDefault ["power", 0]);
+                _armor = _armor max (_x getOrDefault ["armorPower", 0]);
+            };
+        } forEach _threats;
+        if (_pow > 0.35 * _ownPower) then { continue };
+        _targets pushBack ([
+            "", "air defence", _p, 200, "ATTACK", (_pow * 1.5) max 3,
+            20 + _pow, "CLUSTER", _pow, false, _armor
+        ] call _fnc_newTarget);
+    } forEach (_cmd getOrDefault ["airDefences", createHashMap]);
+};
+
 // order targets by score, highest first
 private _sortable = [];
 { _sortable pushBack [_x get "score", _forEachIndex]; } forEach _targets;

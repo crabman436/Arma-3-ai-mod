@@ -7,7 +7,8 @@
  *   road nearest to the place. The caller follows it up with
  *   AIC_fnc_errandState and ends it with AIC_fnc_errandEnd;
  *   AIC_fnc_supplyCycle leaves it alone.
- *   Kinds: "CONVOY" (AIC_fnc_convoyCycle).
+ *   Kinds: "CONVOY" (AIC_fnc_convoyCycle), "EVAC" (AIC_fnc_woundedCycle),
+ *   "AMMO" (AIC_fnc_squadAmmoCycle), "PRISONERS" (AIC_fnc_surrenderCycle).
  *
  * Parameters:
  *   0: HASHMAP - commander
