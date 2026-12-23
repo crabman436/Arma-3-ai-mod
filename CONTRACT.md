@@ -108,6 +108,7 @@ User-tunable values are settings, not constants.
 | `AIC_FRONT_GIVE_LOW`, `AIC_FRONT_GIVE_HIGH`, `AIC_FRONT_GIVE_TIME`, `AIC_FRONT_GIVEN_TIME` | 3, 5, 90, 900 | frontPostures: a place is given up when the enemies there are this many times as strong as its defenders (aggression 0, 1) for that long; no defenders for it for that long |
 | `AIC_FRONT_COMING`, `AIC_FRONT_COVER` | 2500, 180 | frontPostures, planned withdrawal: enemies within that many m count as coming; s the rear guard stays |
 | `AIC_FRONT_ATTACK`, `AIC_FRONT_RANGE` | 2.5, 3000 | frontPostures: attacked on local strength with this many times what is known there, counted within that distance |
+| `AIC_OP_BEHIND` | 600 | operationCycle, `"frontTownsFirst"`: a place is behind another one when that lies within this (m) of the straight line to it from the nearest place of ours |
 | `AIC_OP_SUPPORT_RANGE`, `AIC_OP_SUPPORT_MASS`, `AIC_OP_RESERVE_SHARE`, `AIC_OP_RESERVE_WAIT` | 5000, 1.3, 0.2, 900 | operationCycle, allocateForces: supporting attacks within this of the main one; a supporting attack gets this times what it needs; share of the attack force held back; longest wait of the reserve after contact |
 | `AIC_OP_LOSS_LOW`, `AIC_OP_LOSS_HIGH`, `AIC_OP_LOSS_MEN` | 0.3, 0.5, 24 | operationCycle: share of its men lost at which an operation is called off, at aggression 0 and 1, once this many were sent |
 | `AIC_OP_PAUSE_PRESS`, `AIC_OP_PRESS_LOSS` | 60, 0.75 | operationCycle, `"keepPressure"`: pause after a success instead of `AIC_OP_PAUSE_WON` while the losses are below this share of the limit |
@@ -679,6 +680,7 @@ is parked again.
 | `"marchWhileScouting"` | true | the force marches to its assembly area while the scout looks (needs `"stagedAssaults"`, `"useRecon"`) |
 | `"hHour"` | true | the attacks of an operation start together, and squads that come by helicopter land when their assault starts (`AIC_fnc_hHour`, `AIC_fnc_airHold`) |
 | `"helpTogether"` | true | help on its way to a place that falls, or that will not hold until it is there, gathers and goes in together (`AIC_fnc_helpCycle`) |
+| `"frontTownsFirst"` | true | an operation goes for the places in front before those behind another place the enemy holds, and an attack on a place whose holder is not known counts as under way only once it has gone in (`AIC_fnc_operationCycle`) |
 | `"keepPressure"` | true | the next aim is chosen and the reserve kept for it while the main attack goes well; after a success the next attack follows as one force with fresh troops, the worn ones rest |
 | `"stagedAssaults"` | true | ground attacks on objectives gather in an assembly area first and come in on a broad front |
 | `"spreadGroups"` | true | infantry groups that bunch up are spread out |

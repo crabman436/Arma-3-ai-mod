@@ -20,6 +20,13 @@
  *   nobody holds are still walked into, a lost base is still retaken), and
  *   the main attack is staffed first (its "score" is raised above the other
  *   attacks', the supports follow).
+ *   Which place comes first: the one with the best score; an attack already
+ *   under way before that. With setting "frontTownsFirst" a place that lies
+ *   behind another one the enemy holds, seen from the nearest place of ours
+ *   (AIC_OP_BEHIND), comes after all others: every road to it leads past
+ *   that one. A lost base is never put off. And an attack on a place whose
+ *   holder nobody knows (a squad that was to walk in, say) is under way only
+ *   once it has gone in.
  *   Reserve: goes in where it goes well (a group inside the place or a block
  *   cleared, with few losses in that attack), else to the main attack
  *   AIC_OP_RESERVE_WAIT s after its first contact; not once losses near the
@@ -201,15 +208,46 @@ private _fnc_aims = {
     // an assault already under way is part of it, the best one its main attack.
     // (Not the retaking of a village just lost, assault "help", AIC_fnc_helpCycle:
     // that is chosen only if it would be without it)
+    private _frontFirst = ([_cmd, "frontTownsFirst"] call AIC_fnc_getSetting) isEqualTo true;
+    // (the place given falls next: seen from there too)
+    private _ours = (_objectives select {(_x getOrDefault ["owner", sideUnknown]) isEqualTo _side || {(_x get "id") isEqualTo _without}}) apply {_x get "pos"};
+    private _held = _objectives select {
+        (_x get "id") isNotEqualTo _without && {(_x getOrDefault ["owner", sideUnknown]) isNotEqualTo sideUnknown} && {[_x] call _fnc_open}
+    };
+    private _fnc_behind = {
+        params ["_obj"];
+        if (_ours isEqualTo [] || {(_obj getOrDefault ["source", ""]) isEqualTo "BASE"}) exitWith {false};
+        private _to = _obj get "pos";
+        private _from = _ours select 0;
+        {if ((_x distance2D _to) < (_from distance2D _to)) then {_from = _x}} forEach _ours;
+        private _length = (_from distance2D _to) max 1;
+        private _dx = ((_to select 0) - (_from select 0)) / _length;
+        private _dy = ((_to select 1) - (_from select 1)) / _length;
+        (_held findIf {
+            (_x get "id") isNotEqualTo (_obj get "id") && {
+                private _ax = ((_x get "pos") select 0) - (_from select 0);
+                private _ay = ((_x get "pos") select 1) - (_from select 1);
+                private _along = _ax * _dx + _ay * _dy;
+                _along > 0 && {_along < _length} && {abs (_ax * _dy - _ay * _dx) < AIC_OP_BEHIND}
+            }
+        }) >= 0
+    };
+    private _fnc_rank = {
+        params ["_obj", "_underWay"];
+        if (!_frontFirst) exitWith {parseNumber _underWay};
+        if (_underWay && {((_assaults get (_obj get "id")) getOrDefault ["state", ""]) isEqualTo "GO"}) exitWith {3};
+        if ([_obj] call _fnc_behind) exitWith {0};
+        [1, 2] select (_underWay && {(_obj getOrDefault ["owner", sideUnknown]) isNotEqualTo sideUnknown})
+    };
     private _order = [];
     {
         private _underWay = (_x get "id") in _assaults && {
             !(((_assaults get (_x get "id")) getOrDefault ["help", false]) isEqualTo true) || {(_x getOrDefault ["source", ""]) isEqualTo "BASE"}
         };
-        _order pushBack [parseNumber _underWay, _x getOrDefault ["score", 0], _forEachIndex];
+        _order pushBack [[_x, _underWay] call _fnc_rank, _x getOrDefault ["score", 0], _forEachIndex, parseNumber _underWay];
     } forEach _open;
     _order sort false;
-    _order apply {[_x select 0, _x select 1, _open select (_x select 2)]}
+    _order apply {[_x select 3, _x select 1, _open select (_x select 2)]}
 };
 
 // another objective of the operation is the main attack now: what was planned

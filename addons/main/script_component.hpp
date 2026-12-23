@@ -302,6 +302,9 @@
 // main one, the share of the attack force held back as reserve and when it
 // goes in at the latest (s after contact)
 #define AIC_OP_SUPPORT_RANGE 5000
+// a place is behind another one the enemy holds when that lies within this (m) of
+// the straight line to it (setting "frontTownsFirst")
+#define AIC_OP_BEHIND 600
 // (a supporting attack gets this times what it needs, the main one the rest)
 #define AIC_OP_SUPPORT_MASS 1.3
 #define AIC_OP_RESERVE_SHARE 0.2
