@@ -68,6 +68,9 @@ createHashMapFromArray [
     // assaults take a large town block by block (AIC_fnc_sweepBlocks); off:
     // every group sweeps its own lane from the edge to the middle
     ["blockAssaults", true],
+    // in towns half of the tanks and APCs go in behind a squad, and armour without
+    // infantry stays outside (AIC_fnc_closeSupport)
+    ["tanksWithInfantry", true],
     // one operation at a time with a main attack, supporting attacks and a
     // reserve (AIC_fnc_operationCycle), instead of the best targets every cycle
     ["operations", true],

@@ -37,6 +37,11 @@ _group setVariable ["AIC_orderToken", _token];
 _group setVariable ["AIC_airLoiterWp", nil];
 // support by fire ends with the order (AIC_fnc_suppressFor / AIC_fnc_suppressWatch)
 _group setVariable ["AIC_suppress", nil];
+// armour behind a squad (AIC_fnc_followWatch) is let go
+if ((_group getVariable ["AIC_follow", []]) isNotEqualTo []) then {
+    _group setVariable ["AIC_follow", nil];
+    [_group, true] call AIC_fnc_followWatch;
+};
 // a plane held on the ground without a job (AIC_fnc_rearmCycle) may start up
 if (_group getVariable ["AIC_parked", false]) then {
     _group setVariable ["AIC_parked", nil];

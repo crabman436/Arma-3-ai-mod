@@ -30,6 +30,9 @@
  *                    alike, built-up objective or not, while the assault
  *                    has infantry going in (assault "hasInf")
  *     "ASSAULT"    : in, as above (vehicles with a role ASSAULT go in too)
+ *     "SUPPORT"    : armour that goes in behind a squad: it stands where it is
+ *                    until AIC_fnc_closeSupport has given it one (record
+ *                    "overwatch", "overwatchPos" moves along)
  *     "RESERVE"    : held at its place near the assembly area (as in
  *                    "STAGE": MOVE, then HOLD, AWARE; record "staged")
  *   A group without a role is ordered as before.
@@ -155,6 +158,18 @@ if ((_assault get "state") isEqualTo "STAGE" || {_role isEqualTo "RESERVE"}) exi
 };
 
 _record set ["staged", false];
+
+// --- armour behind a squad: AIC_fnc_followWatch leads it from here -------------
+if (_role isEqualTo "SUPPORT") exitWith {
+    private _p = getPosATL _leader;
+    _p = [_p select 0, _p select 1, 0];
+    private _wp = [_p, "MOVE", "AWARE", "LIMITED", "COLUMN", 40] call _fnc_wp;
+    [_group, "setCurrentWaypoint", _wp] call AIC_fnc_do;
+    _record set ["overwatch", true];
+    _record set ["overwatchPos", _p];
+    true
+};
+
 private _lanePos = {
     params ["_dist", "_spread", ["_fallback", _target]];
     [_target getPos [_dist, _dir + (_lane * _spread)], _fallback] call _fnc_dry
