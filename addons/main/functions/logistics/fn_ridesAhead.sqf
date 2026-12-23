@@ -173,7 +173,7 @@ private _trucks = [];
 {
     if (!((_x getOrDefault ["transportOnly", false]) isEqualTo true) || {!((_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND", "RTB"])} 
         || {[(_x getOrDefault ["aheadFor", -1]) isEqualTo _for, (time - (_x getOrDefault ["aheadHelp", -1e6])) < AIC_AHEAD_AGAIN] select _forHelp}
-        || {"recover" in _x} || {(_x getOrDefault ["role", ""]) isEqualTo "QRF"} || {(_x get "group") getVariable ["AIC_exclude", false]}) then {continue};
+        || {"recover" in _x} || {(_x getOrDefault ["role", ""]) isEqualTo "QRF"} || {(_x get "group") getVariable ["AIC_exclude", false]} || {(_x get "group") getVariable ["AIC_hold", false]}) then {continue};
     private _g = _x get "group";
     private _v = [[_g, false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
     if (isNull _v || {!(_v isKindOf "LandVehicle")} || {!alive _v} || {!canMove _v} || {(fuel _v) < AIC_RIDE_MIN_FUEL} || {!alive (driver _v)}

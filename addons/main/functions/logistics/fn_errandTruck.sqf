@@ -37,6 +37,8 @@ private _kinds = createHashMap;
 {
     if (!(_x isEqualType createHashMap) || {!((_x getOrDefault ["transportOnly", false]) isEqualTo true)} || {isNull (_x getOrDefault ["group", grpNull])}) then {continue};
     private _g = _x get "group";
+    // (told to stay where the mission maker placed it)
+    if (_g getVariable ["AIC_hold", false]) then {continue};
     private _l = [_g, false] call AIC_fnc_groupLeader;
     private _v = if (isNull _l) then {objNull} else {objectParent _l};
     if (isNull _v || {!(_v isKindOf "Truck_F" || {_v isKindOf "Wheeled_APC_F"} || {_v isKindOf "Car_F"})} || {!alive _v} || {!canMove _v}

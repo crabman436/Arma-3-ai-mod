@@ -388,7 +388,9 @@ A drone on a player's UAV terminal is left alone without that.
 
 To let the general command a group but keep it where you placed it (a
 checkpoint, a tower), use this instead. It defends there and joins no attack. A
-group inside a place its side holds belongs to the garrison of that place:
+group inside a place its side holds belongs to the garrison of that place. A truck
+marked like this gives no rides, runs no errands and tows nothing; a tank does not
+drive to a supply point, the supply truck comes to it:
 
 ```sqf
 (group this) setVariable ["AIC_hold", true, true];
@@ -2651,7 +2653,8 @@ from the RPT:
   `t_teams_home` (men sent out from their squad who have had enough go back to it),
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), squads told to hold (`t_hold_post`), operations
   (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), an assault
-  that waits for those who are nearly there (`t_wait_rest`),
+  that waits for those who are nearly there (`t_wait_rest`), trucks and tanks told to stay
+  where they are (`t_hold_vehicles`),
   from one town to the next (`t_next_attack`, `t_next_ready`), the towns in front before those
   behind them (`t_front_towns`), what
   follows an attack (`t_after_attack`), the plan a battle starts with

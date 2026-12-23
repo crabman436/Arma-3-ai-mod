@@ -75,6 +75,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_player.sqf",
     "tests\t_path.sqf",
     "tests\t_cache.sqf",
+    "tests\t_hold_vehicles.sqf",
     "tests\t_stored.sqf",
     "tests\t_fort_late.sqf",
     "tests\t_assault.sqf",
