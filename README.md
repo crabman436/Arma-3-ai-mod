@@ -232,6 +232,8 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `lateReports` | true | What a squad sees reaches the commander 15 to 75 seconds later, with a rough position and strength; a squad that is wiped out first has told nobody, and old reports fade (off: he knows at once and exactly) |
 | `airDefenceFirst` | true | The commander remembers known anti-air weapons. One that keeps his aircraft away, or stands near his next target, is shelled first (or attacked on the ground); helicopters and planes go in when it is destroyed or held down |
 | `gunsMove` | true | Guns that fire are located within a minute and shelled by the enemy's guns, so batteries change position after every fire mission: vehicles drive on, mortar crews carry their mortar |
+| `ambushes` | true | A place near the enemy with three or more squads sends half a squad out to lie in wait at the road the enemy would come by |
+| `layMines` | true | An engineer (or explosives specialist) in that garrison mines the road with four anti-tank mines. Vehicles of your side are let through |
 | `useRecon` | true | Before attacking an important objective with stale intel, send a small group to watch it first |
 | `nightAssaults` | true | Staged assaults on towns wait for the night when it is less than 30 minutes away |
 | `useQRF` | true | Each held base keeps its best motorised / mechanised group ready as a quick-reaction force for attacks within 5 km (needs `manageGarrisons`; see "Phased assaults, reserves and quick-reaction forces") |

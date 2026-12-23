@@ -71,6 +71,7 @@ class CfgFunctions
             file = "\z\aic\addons\main\functions\strategy";
             class determineStance {};
             class operationCycle {};
+            class ambushCycle {};
             class frontPostures {};
             class scoreObjectives {};
             class allocateForces {};
@@ -88,6 +89,9 @@ class CfgFunctions
         {
             file = "\z\aic\addons\main\functions\orders";
             class issueOrder {};
+            class wayIn {};
+            class orderAmbush {};
+            class ambushWatch {};
             class clearWaypoints {};
             class orderAttack {};
             class orderDefend {};
@@ -156,6 +160,8 @@ class CfgFunctions
         {
             file = "\z\aic\addons\main\functions\logistics";
             class setGroupSim {};
+            class layMines {};
+            class mineWatch {};
             class heliInsert {};
             class fastRope {};
             class ropeOrigins {};

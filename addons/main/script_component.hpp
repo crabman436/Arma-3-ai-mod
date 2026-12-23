@@ -577,6 +577,33 @@
 #define AIC_GUN_ANSWER 60
 #define AIC_GUN_ANSWER_ROUNDS 4
 #define AIC_GUN_REPORT_MAX 180
+
+// ---------------------------------------------------------------- ambushes and mines
+// (AIC_fnc_ambushCycle) an enemy place within that many m; squads at home so
+// that one can send a team, men in a team at least; teams at a time; s a place
+// rests after one. (AIC_fnc_wayIn) m outside the place where the road is
+// looked at. (AIC_fnc_orderAmbush, AIC_fnc_ambushWatch) m from the road,
+// m between the men, s for the way, s they wait, m round the point on the road,
+// s they fight, times their number they let through. (AIC_fnc_layMines,
+// AIC_fnc_mineWatch) mines a road, m from which our vehicles are let
+// through, fields at a time
+#define AIC_AMBUSH_RANGE 6000
+#define AIC_AMBUSH_SQUADS 3
+#define AIC_AMBUSH_MIN 4
+#define AIC_AMBUSH_MAX 4
+#define AIC_AMBUSH_AGAIN 900
+#define AIC_AMBUSH_OUT [300, 450, 600]
+#define AIC_AMBUSH_NEAR 35
+#define AIC_AMBUSH_FAR 75
+#define AIC_AMBUSH_GAP 6
+#define AIC_AMBUSH_WALK 900
+#define AIC_AMBUSH_TIME 1800
+#define AIC_AMBUSH_ZONE 60
+#define AIC_AMBUSH_FIGHT 90
+#define AIC_AMBUSH_ODDS 3
+#define AIC_MINES 4
+#define AIC_MINE_OPEN 100
+#define AIC_MINE_FIELDS 8
 // late and rough reports (AIC_fnc_gatherIntel): s until a sighting reaches the
 // commander (at once within HQ m of him), how far off its position is at most,
 // how rough the first estimate of its strength, what an old report still weighs

@@ -139,6 +139,10 @@ createHashMapFromArray [
     // guns that fired are located and shelled by the enemy's guns, so they
     // change position after every mission (AIC_fnc_moveGuns, AIC_fnc_counterBattery)
     ["gunsMove", true],
+    // a team from a place near the enemy lies in wait at the road he would come
+    // by, an engineer among them mines it (AIC_fnc_ambushCycle)
+    ["ambushes", true],
+    ["layMines", true],
     ["useMorale", true],
     ["orderDelay", 1.0],
     ["nightAssaults", true],
