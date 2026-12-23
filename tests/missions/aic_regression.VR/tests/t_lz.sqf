@@ -51,8 +51,37 @@ private _ok = [_c, _truck select 1, _sq3, _town, "ATTACK", _town, _obj get "id"]
 private _d3 = (_gd get hashValue _sq3) getOrDefault ["dropPos", _between];
 [_id, _ok && { (_d3 distance2D _between) >= 150 + 500 } && { (_d3 distance2D _town) < 500 }, format ["a truck sets its squad down %1 m from the other enemy place (650 or more) and %2 m from its target", round (_d3 distance2D _between), round (_d3 distance2D _town)]] call AIC_T_check;
 [_c, _sq3, "IDLE", [], "", true] call AIC_fnc_issueOrder;
-private _stage = ([_c, _sq3, _town, _obj get "id"] call AIC_fnc_assaultFor) getOrDefault ["stage", []];
-[_id, _stage isNotEqualTo [] && { (_stage distance2D _between) >= 150 + 250 }, format ["the assembly area is %1 m from the other enemy place (400 or more; %2)", if (_stage isEqualTo []) then { "-" } else { round (_stage distance2D _between) }, _stage apply { round _x }]] call AIC_T_check;
+// (planned four times: the cover it moves to is not the same each time). Straight on and at 45 degrees it is
+// within 500 m of that place, at 90 degrees it is not
+private _fnc_stages = {
+    [1, 2, 3, 4] apply {
+        (_c getOrDefault ["assaults", createHashMap]) deleteAt (_obj get "id");
+        private _s = ([_c, _sq3, _town, _obj get "id"] call AIC_fnc_assaultFor) getOrDefault ["stage", []];
+        if (_s isEqualTo []) then { -1 } else { round (_s distance2D _between) }
+    }
+};
+private _far = call _fnc_stages;
+[_id, (selectMin _far) >= 650, format ["the assembly area is 500 m or more from the edge of the other enemy place, not only a bit to one side (%1 m from its middle, 650 or more)", _far]] call AIC_T_check;
+// (his main base, known from the map, at the same spot: just as far)
+private _foe = [east] call AIC_T_cmd;
+private _hq = [_foe, "BASE_HQ"] call AIC_fnc_getObjective;
+{ _hq set _x } forEach [["pos", _between], ["radius", 150], ["owner", east]];
+_foe set ["hqOnMap", true];
+(_c get "settings") set ["knowEnemyBases", true];
+_other set ["owner", sideUnknown];
+private _known = count ([_c, 500, _obj get "id"] call AIC_fnc_enemyPlaces);
+private _farBase = call _fnc_stages;
+[_id, _known == 1 && { (selectMin _farBase) >= 650 }, format ["and as far from his main base (%1 known, %2 m)", _known, _farBase]] call AIC_T_check;
+_foe set ["hqOnMap", false];
+(_c get "settings") set ["knowEnemyBases", false];
+// (so large that no direction is free: the one farthest from it. From its middle 972 m at
+// 90 degrees, 527 m at 45, and up to 200 m of cover search)
+{ _other set _x } forEach [["owner", east], ["radius", 1000]];
+private _farNone = call _fnc_stages;
+[_id, (selectMin _farNone) >= 750, format ["no direction is free: the one farthest from it (%1 m)", _farNone]] call AIC_T_check;
+_other set ["radius", 150];
+call _fnc_stages;
+private _stage = ((_c get "assaults") getOrDefault [_obj get "id", createHashMap]) getOrDefault ["stage", []];
 // and none of nine squads that attack together gathers in front of it, or behind the town: they
 // keep apart all the same
 private _a = (_c get "assaults") getOrDefault [_obj get "id", createHashMap];
