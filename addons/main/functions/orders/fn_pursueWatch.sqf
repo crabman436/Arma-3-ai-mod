@@ -34,7 +34,8 @@ private _start = time;
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _fnc_on = {
     params ["_g", "_rec"];
-    !isNull _g && {(_rec getOrDefault ["task", ""]) isEqualTo "PURSUE"} && {((units _g) findIf {alive _x}) >= 0}
+    // (an intruder at a place of ours is another script's: AIC_fnc_huntWatch)
+    !isNull _g && {(_rec getOrDefault ["task", ""]) isEqualTo "PURSUE"} && {!("hunt" in _rec)} && {((units _g) findIf {alive _x}) >= 0}
 };
 // (in one piece: AIC_fnc_issueOrder takes the group's state as it finds it)
 private _fnc_home = {

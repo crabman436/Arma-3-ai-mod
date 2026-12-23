@@ -187,7 +187,8 @@ private _queued = [_cmd] call AIC_fnc_queuedGroups;
             };
             private _near = (_where distance2D (_obj get "pos")) <= (_radius * 1.5);
 
-            if (_task in ["DEFEND", "PATROL", "IDLE", "SEARCH"]) then {
+            // (after an intruder in the place itself, AIC_fnc_huntCycle: still there)
+            if (_task in ["DEFEND", "PATROL", "IDLE", "SEARCH"] || { _task isEqualTo "PURSUE" && { (_rec getOrDefault ["hunt", ""]) isEqualTo _home } }) then {
                 if (_near) then {
                     _entry set ["present", (_entry get "present") + _power];
                     (_entry get "groups") pushBack _grp;

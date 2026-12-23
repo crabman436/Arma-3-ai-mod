@@ -91,6 +91,7 @@ private _sent = 0;
             ["task", "PURSUE"], ["taskPos", +_pos], ["taskTime", _now], ["objective", _id], ["lastPos", getPosATL (leader _x)], ["lastMoveTime", _now],
             ["vehPosts", false], ["inPark", false], ["overwatch", false], ["assaultRole", ""], ["garrisonToken", -1], ["garrisonDone", false]
         ];
+        _rec deleteAt "hunt";
     } forEach _groups;
     [_cmd, _groups, _id] spawn AIC_fnc_pursueWatch;
     _sent = _sent + count _groups;

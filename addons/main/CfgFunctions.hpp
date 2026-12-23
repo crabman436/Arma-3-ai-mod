@@ -82,6 +82,7 @@ class CfgFunctions
             class determineStance {};
             class operationCycle {};
             class pursuitCycle {};
+            class huntCycle {};
             class fleeingEnemies {};
             class ambushCycle {};
             class lookoutCycle {};
@@ -154,6 +155,7 @@ class CfgFunctions
             class droneWatch {};
             class droneEnd {};
             class pursueWatch {};
+            class huntWatch {};
             class letGo {};
             class alarmPos {};
             class orderAssault {};

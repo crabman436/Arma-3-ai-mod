@@ -163,8 +163,8 @@ private _teams = createHashMap;
         continue;
     };
     // the clock starts when the last ride has ended
-    // (or before the men sent out are back: lookouts, an ambush, mines being cleared)
-    private _away = (_list findIf {(_x getOrDefault ["task", ""]) in ["LOOKOUT", "STAFF", "AMBUSH", "CLEAR"]}) >= 0;
+    // (or before the men sent out are back: lookouts, an ambush, mines being cleared, a hunt)
+    private _away = (_list findIf {(_x getOrDefault ["task", ""]) in ["LOOKOUT", "STAFF", "AMBUSH", "CLEAR", "PURSUE"]}) >= 0;
     if (_away || {(_list findIf {(_x getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED"]}) >= 0}) then {
         {
             _x set ["teamTime", time];
