@@ -30,6 +30,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_airdefence.sqf",
     "tests\t_guns.sqf",
     "tests\t_postures.sqf",
+    "tests\t_contested.sqf",
     "tests\t_withdrawal.sqf",
     "tests\t_feint.sqf",
     "tests\t_surrender.sqf",

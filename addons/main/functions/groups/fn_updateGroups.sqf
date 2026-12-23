@@ -179,7 +179,7 @@ if (_useMorale) then {
         private _record = _groupData getOrDefault [_key, createHashMap];
 
         if (count _record == 0) then {
-            _record = [_grp] call AIC_fnc_newGroupRecord;
+            _record = [_grp, _commander] call AIC_fnc_newGroupRecord;
             _groupData set [_key, _record];
         };
         // cached (AIC_fnc_cacheGroup): only the leader stands there, the

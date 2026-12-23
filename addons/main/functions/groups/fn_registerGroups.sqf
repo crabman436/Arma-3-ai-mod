@@ -99,7 +99,7 @@ private _registered = [];
         if (_old isEqualType createHashMap && {count _old > 0} && {(_old getOrDefault ["task", ""]) isNotEqualTo "TRANSPORTED"}) then {
             [_old] call AIC_fnc_deleteHelipads;
         };
-        _record = [_grp] call AIC_fnc_newGroupRecord;
+        _record = [_grp, _commander] call AIC_fnc_newGroupRecord;
         // re-check after potential scheduled suspension inside newGroupRecord
         private _cur = [_grp] call _fnc_ownRecord;
         if (

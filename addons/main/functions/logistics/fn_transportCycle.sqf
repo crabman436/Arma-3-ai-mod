@@ -1023,7 +1023,7 @@ private _fnc_boardFallback = {
                         { _sGrp setVariable [_x, _grp getVariable [_x, false]]; } forEach ["AIC_noDynSim", "AIC_noCache", "AIC_keep", "AIC_noHC"];
                         // a record at once, so the stragglers follow their
                         // squad's order instead of idling home-less
-                        private _sRec = [_sGrp] call AIC_fnc_newGroupRecord;
+                        private _sRec = [_sGrp, _cmd] call AIC_fnc_newGroupRecord;
                         _sRec set ["home", _rec getOrDefault ["home", ""]];
                         _sRec set ["teamId", _rec getOrDefault ["teamId", 0]];
                         _sRec set ["teamTime", time];

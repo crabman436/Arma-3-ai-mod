@@ -122,3 +122,33 @@ private _on = (_squads + [_late]) select { private _r = _gd get hashValue _x; (_
 _t0 = time;
 waitUntil { sleep 5; [_c] call AIC_fnc_townDefence; [_c] call AIC_fnc_monitorOrders; (_jobs findIf { ((_gd get hashValue _x) getOrDefault ["townJob", []]) isNotEqualTo [] }) < 0 || { time - _t0 > 120 } };
 [_id, (_jobs findIf { private _r = _gd get hashValue _x; (_r getOrDefault ["townJob", []]) isNotEqualTo [] || { (_r get "task") isNotEqualTo "DEFEND" } }) < 0, "the other counter-attackers are back in the garrison"] call AIC_T_check;
+
+// --- two lost blocks, one empty, one held: the squad that takes the empty one stays with it ----
+private _lostMap = _c get "lostBlocks";
+{ _lostMap deleteAt _x; } forEach (keys _lostMap);
+private _yb = _blocks select 0;
+private _xb = [];
+private _near = 1e9;
+{ private _d = (_x select 1) distance2D (_yb select 1); if (_d > 1 && { _d < _near }) then { _near = _d; _xb = _x; }; } forEach _blocks;
+{ _lostMap set [_x select 0, [time - 1000, _x select 1, _objId]]; } forEach [_xb, _yb];
+// (they are looked at in this order: the empty one has to be the first)
+if ((keys _lostMap select 0) isNotEqualTo (_xb select 0)) then { private _swap = _xb; _xb = _yb; _yb = _swap; };
+private _sq = _squads select [0, 2];
+private _shared = "";
+{ if !((_x select 0) in [_xb select 0, _yb select 0]) exitWith { _shared = _x select 0; }; } forEach _blocks;
+{
+    private _r = _gd get hashValue _x;
+    _r set ["defendBlock", _shared]; _r set ["defendBand", "core"]; _r set ["task", "DEFEND"]; _r set ["objective", _objId];
+    _r set ["lastEngaged", -1e6]; _r set ["fallbackTime", -1e6]; _r set ["lastHit", -1e6];
+    _r deleteAt "townJob";
+} forEach _sq;
+(_c get "blockClaims") set [_shared, +_sq];
+private _spot = (_yb select 1) getPos [215, (_yb select 1) getDir (_xb select 1)];
+{ _x setPosATL [(_spot select 0) + random 3, (_spot select 1) + random 3, 0]; } forEach units (_sq select 0);
+sleep 1;
+_c set ["knownEnemies", [createHashMapFromArray [["pos", +(_yb select 1)], ["power", 2], ["lastSeen", time], ["type", "INF"]]]];
+[_c] call AIC_fnc_townDefence;
+private _took = (_squads + [_late]) select { ((_gd get hashValue _x) getOrDefault ["defendBlock", ""]) isEqualTo (_xb select 0) };
+private _twice = _took select { ((_gd get hashValue _x) getOrDefault ["townJob", []]) isNotEqualTo [] || { ((_gd get hashValue _x) get "task") isNotEqualTo "DEFEND" } };
+private _others = (_squads + _vGroups + [_late]) select { (((_gd get hashValue _x) getOrDefault ["townJob", [""]]) select 0) isEqualTo (_yb select 0) };
+[_id, !((_xb select 0) in _lostMap) && { _took isNotEqualTo [] } && { _twice isEqualTo [] }, format ["%1 squad(s) take the empty block, %2 of them get a second order, %3 counter-attack the other", count _took, count _twice, count _others]] call AIC_T_check;

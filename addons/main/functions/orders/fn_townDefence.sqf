@@ -113,8 +113,14 @@ private _fnc_ownAt = {
 private _fnc_defend = {
     params ["_g", "_rec", "_objId", ["_block", "", [""]]];
     _rec deleteAt "townJob";
-    if (_block isNotEqualTo "") then {_rec set ["takeBlock", _block]};
     private _o = [_cmd, _objId] call AIC_fnc_getObjective;
+    // given up (AIC_fnc_frontPostures) or lost while it fought there: free for another job
+    private _owner = _o getOrDefault ["owner", sideUnknown];
+    if ((_o getOrDefault ["givenUntil", -1]) > _now
+        || {!(_owner isEqualTo _side || {_owner isEqualTo sideUnknown && {(_o getOrDefault ["prevOwner", sideUnknown]) isEqualTo _side}})}) exitWith {
+        [_rec, true] call AIC_fnc_setIdle
+    };
+    if (_block isNotEqualTo "") then {_rec set ["takeBlock", _block]};
     [_cmd, _g, "DEFEND", _o getOrDefault ["pos", []], _objId, true] call AIC_fnc_issueOrder
 };
 private _orders = 0;
@@ -226,6 +232,7 @@ private _reached = createHashMap;
     } forEach _garrison;
 
     // --- 3. counter-attack, or take an empty block again ----------------------------------
+    private _used = []; // squads that got a block in this pass
     {
         private _bid = _x;
         private _l = _lost get _bid;
@@ -236,7 +243,7 @@ private _reached = createHashMap;
         // free: not in contact, nobody near it
         private _free = _garrison select {
             _x params ["", "_rec", "_lp", "_pw"];
-            _pw > 0 && {(_now - (_rec getOrDefault ["lastEngaged", -1e6])) > 60}
+            _pw > 0 && {!((_x select 0) in _used)} && {(_now - (_rec getOrDefault ["lastEngaged", -1e6])) > 60}
             && {(_now - (_rec getOrDefault ["fallbackTime", -1e6])) > AIC_FALLBACK_PAUSE}
             && {(_rec getOrDefault ["strength", 1]) > 0.6}
             && {(_rec getOrDefault ["brokenUntil", -1]) < _now}
@@ -255,6 +262,7 @@ private _reached = createHashMap;
             } forEach _free;
             if (_back isNotEqualTo []) then {
                 _lost deleteAt _bid;
+                _used pushBack (_back select 0);
                 [_back select 0, _back select 1, _objId, _bid] call _fnc_defend;
                 _orders = _orders + 1;
                 ["%1: group %2 takes the empty block %3 of '%4' again", [_side, groupId (_back select 0), _bid, _objId]] call AIC_fnc_log;

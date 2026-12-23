@@ -7,7 +7,8 @@
         group (setting "useMorale", record "brokenUntil" later than now: it
         stays where it rallied) or one the mission maker told to hold (group
         variable "AIC_hold" true), nor while the enemy at its home is stronger
-        than the garrison (objective "posture" "HOLD", AIC_fnc_frontPostures).
+        than the garrison (objective "posture" "HOLD", AIC_fnc_frontPostures)
+        or its home is being fought over (contested: ours before, nobody's now).
         Otherwise true if:
           - the group has no home (record "home" is ""), or
           - its home is not garrisoned any more (not owned by the side, so it
@@ -61,7 +62,15 @@ private _home = _rec getOrDefault ["home", ""];
 if (!(_home isEqualType "") || { _home isEqualTo "" }) exitWith { true };
 
 // the enemy there is stronger than the garrison (AIC_fnc_frontPostures)
-if ((([_cmd, _home] call AIC_fnc_getObjective) getOrDefault ["posture", ""]) isEqualTo "HOLD") exitWith { false };
+private _homeObj = [_cmd, _home] call AIC_fnc_getObjective;
+if ((_homeObj getOrDefault ["posture", ""]) isEqualTo "HOLD") exitWith { false };
+// being fought over: no entry in "garrisons" (AIC_fnc_garrisonStatus), but not lost
+// (given up, AIC_fnc_frontPostures: they may go)
+if (
+    (_homeObj getOrDefault ["owner", sideUnknown]) isEqualTo sideUnknown
+    && { (_homeObj getOrDefault ["prevOwner", sideUnknown]) isEqualTo (_cmd getOrDefault ["side", civilian]) }
+    && { (_homeObj getOrDefault ["givenUntil", -1]) <= time }
+) exitWith { false };
 
 private _garrisons = _cmd getOrDefault ["garrisons", createHashMap];
 if (!(_garrisons isEqualType createHashMap) || { count _garrisons == 0 }) then {

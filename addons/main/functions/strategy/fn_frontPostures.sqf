@@ -249,8 +249,10 @@ private _pulled = 0;
     private _n = 0;
     {
         _x params ["_g", "_rec", "_p", "", "_task", "_on"];
-        private _there = (_rec getOrDefault ["home", ""]) isEqualTo _id || {_on isEqualTo _id};
-        if (!_there || {!(_task in ["DEFEND", "PATROL", "IDLE", "REINFORCE"])} || {(_rec getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"}
+        // (also those counter-attacking in the town, AIC_fnc_townDefence)
+        private _fights = ((_rec getOrDefault ["townJob", []]) param [1, ""]) isEqualTo _id;
+        private _there = _fights || {(_rec getOrDefault ["home", ""]) isEqualTo _id} || {_on isEqualTo _id};
+        if (!_there || {!_fights && {!(_task in ["DEFEND", "PATROL", "IDLE", "REINFORCE"])}} || {(_rec getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"}
             || {_g getVariable ["AIC_hold", false]}) then {continue};
         _rec deleteAt "townJob";
         if (_g isEqualTo _guard) then {
