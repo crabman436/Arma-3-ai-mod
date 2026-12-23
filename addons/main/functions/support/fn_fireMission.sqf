@@ -24,7 +24,9 @@
         would otherwise block every mission on a populated town) unless the
         commander itself is civilian.
 
-        On success "lastArtyTime" is set on the commander ("lastSmokeTime"
+        On success the battery changes position once the rounds are away
+        and hostile commanders with guns get a report (setting "gunsMove",
+        AIC_fnc_moveGuns, AIC_fnc_counterBattery), "lastArtyTime" is set on the commander ("lastSmokeTime"
         / "lastIllumTime" for the other kinds: smoke and light do not use up
         the guns' turn at the enemy), the artillery
         group's record gets task "SUPPORT" and players of the side get a
@@ -126,6 +128,7 @@ if (_guns isEqualTo []) exitWith {
 [_cmd, _group, false] call AIC_fnc_setGroupSim;
 
 private _fired = 0;
+private _firing = [];
 private _eta = -1;
 private _usedMag = "";
 {
@@ -172,6 +175,7 @@ private _usedMag = "";
 
     [_veh, "doArtilleryFire", [_aim, _chosen, _rounds]] call AIC_fnc_do;
     _fired = _fired + 1;
+    _firing pushBack _veh;
     _usedMag = _chosen;
 
     if (_vehEta > 0) then { _eta = _eta max _vehEta; };
@@ -200,6 +204,23 @@ if (count _record > 0) then {
     private _gLdr = [_group] call AIC_fnc_groupLeader;
     if (!isNull _gLdr) then { _record set ["lastPos", getPosATL _gLdr]; };
     _record set ["lastMoveTime", time];
+};
+
+// guns that fired are located by the enemy's (AIC_fnc_counterBattery), so they
+// go somewhere else (AIC_fnc_moveGuns)
+{
+    private _their = _y;
+    if (
+        _x in [west, east, independent] && {_x isNotEqualTo _side} && {(_side getFriend _x) < AIC_HOSTILE_FRIEND}
+        && {([_their, "gunsMove"] call AIC_fnc_getSetting) isEqualTo true}
+        && {((values (_their getOrDefault ["groupData", createHashMap])) findIf {_x isEqualType createHashMap && {(_x getOrDefault ["type", ""]) isEqualTo "ARTY"}}) >= 0}
+    ) then {
+        private _at = getPosATL (_firing select 0) getPos [random AIC_GUN_LOCATE_OFF, random 360];
+        (_their getOrDefault ["gunReports", [], true]) pushBack [[_at select 0, _at select 1, 0], time];
+    };
+} forEach (AIC_ns getOrDefault ["commanders", createHashMap]);
+if (([_cmd, "gunsMove"] call AIC_fnc_getSetting) isEqualTo true) then {
+    [_cmd, _group, _firing, _rounds] spawn AIC_fnc_moveGuns;
 };
 
 private _missionLabel = switch (_kind) do {

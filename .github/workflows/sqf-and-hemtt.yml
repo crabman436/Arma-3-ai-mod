@@ -1,26 +1,9 @@
 name: sqf-and-hemtt
 
+# for every change, so that a pull request without checks cannot pass for green
 on:
   push:
-    paths:
-      - "addons/**"
-      - "tests/**"
-      - ".hemtt/**"
-      - ".github/workflows/sqf-and-hemtt.yml"
-      - "mod.cpp"
-      - "README.md"
-      - "CONTRACT.md"
-      - "extension/aic_jev/Cargo.toml"
   pull_request:
-    paths:
-      - "addons/**"
-      - "tests/**"
-      - ".hemtt/**"
-      - ".github/workflows/sqf-and-hemtt.yml"
-      - "mod.cpp"
-      - "README.md"
-      - "CONTRACT.md"
-      - "extension/aic_jev/Cargo.toml"
   workflow_dispatch:
 
 permissions:
@@ -36,8 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Run SQF linter
@@ -48,18 +31,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: arma-actions/hemtt@a0570ddd80d2b7be9c0f052494c0f700b42668dd # v1
         # (without a token the release lookup shares the runner's rate limit and fails at times)
         env:
           GITHUB_TOKEN: ${{ github.token }}
+        with:
+          # fixed: a new HEMTT brings new checks, which would fail changes that
+          # have nothing to do with it. Try a new version in a pull request.
+          version: v1.24.0
       - name: HEMTT check
         run: hemtt check
       - name: HEMTT check of the test missions
         run: python3 tests/check-missions.py
       - name: HEMTT build
         run: hemtt build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: aic-hemtt-build
           path: .hemttout/build

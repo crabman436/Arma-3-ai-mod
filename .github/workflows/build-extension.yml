@@ -22,6 +22,14 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  dist:
+    name: dist/ belongs to the sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 extension/aic_jev/check_dist.py
+
   windows:
     name: Windows (aic_jev_x64.dll)
     runs-on: windows-latest
@@ -30,12 +38,12 @@ jobs:
       run:
         working-directory: extension/aic_jev
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: x86_64-pc-windows-msvc
           components: clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: extension/aic_jev
       - name: Clippy
@@ -50,7 +58,7 @@ jobs:
           mkdir -p out
           cp target/x86_64-pc-windows-msvc/release/aic_jev.dll out/aic_jev_x64.dll
           ls -l out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: aic_jev-windows
           path: extension/aic_jev/out/aic_jev_x64.dll
@@ -81,8 +89,8 @@ jobs:
         run: |
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --target x86_64-unknown-linux-gnu -c clippy
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-      - uses: actions/checkout@v4
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: extension/aic_jev
       - name: Clippy
@@ -121,7 +129,7 @@ jobs:
           cp target/x86_64-unknown-linux-gnu/release/libaic_jev.so out/aic_jev_x64.so
           chmod +x out/aic_jev_x64.so
           ls -l out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: aic_jev-linux
           path: extension/aic_jev/out/aic_jev_x64.so
