@@ -79,7 +79,7 @@ change needs: `python tests/choose-tests.py`.
 | t_f09_cas_rearm | 1.7 | F09: CAS maintenance reservation vs preemption |
 | t_f19_air_reveal | 0.2 | F19: an aircraft sent from beyond the view distance is shown its target again on the way in (the engine forgets it out there): only what somebody saw, only while the sighting is fresh, only during the sortie |
 | t_cas_vehicle | 1.7 | R03: planes sent on close air support (AIC_fnc_tasksAir) against a parked enemy APC, engine off |
-| t_f10_march | 0.0 | F10: a group released while marching gets automatic combat and free driving back |
+| t_f10_march | 0.0 | F10: a group released while marching gets automatic combat and free driving back; the march leaves the pace of a column alone |
 | t_f11_split | 0.1 | F11: groups split off by AIC_fnc_splitPassengers keep AIC_noDynSim / AIC_keep |
 | t_f12_supply_abort | 0.1 | F12: active supply job aborts on helicopter takeoff or player takeover, while grounded eligible helicopters still receive service |
 | t_f13_markers | 0.0 | F13: late markers found by name and place, not by coverage; updates idempotent |
