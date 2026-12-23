@@ -244,9 +244,10 @@ In a held place:
 - **Life in a garrison** (`garrisonLife`): where it is quiet half of a squad is
   off duty, sits by its building or walks the streets, and runs to its posts at
   an alarm.
-- **Life in a base** (`baseLife`): crews sit beside their parked vehicles, and
-  men kneel at a damaged one to repair it. The worse the damage, the longer it
-  takes.
+- **Life in a base** (`baseLife`, off for now): crews sit beside their parked
+  vehicles, and men kneel at a damaged one to repair it. The worse the damage,
+  the longer it takes. It is finished, but stays off until its last fault is
+  repaired: the commanders of some tanks and APCs do not get out with their crew.
 - **Lookouts** (`lookouts`): three men lie outside a place near the enemy and
   raise the alarm before he is there.
 - **Vehicles stay at their posts** (`vehiclePostsFixed`): cars and APCs of a
@@ -498,7 +499,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `scoutDrones` | true | A man who carries a small drone in his backpack (a UAV operator with a Darter) sends it up before the main attack to look at the place, and in front of a place of yours that expects an attack. It comes back after ten minutes, or when his squad boards or falls back. Soldiers may shoot it down. Two at a time for each side; a side whose men carry none sends none |
 | `garrisonLife` | true | Where it is quiet, half of each garrison squad is off duty: men sit together beside their building, a pair walks the streets, then they change over. At an alarm everybody runs to his post |
 | `garrisonLifeRange` | 1500 | `garrisonLife` and `baseLife` are only for places with a player within this many metres (0: for all places) |
-| `baseLife` | true | Where it is quiet, the crews of parked armed vehicles sit beside them while the gunner keeps watch, and man them at an alarm or an order. Repairs are done by men kneeling beside the vehicle and take longer the worse the damage is. Only with a player within `garrisonLifeRange`; for the crews also with `useVehicleParks` and `spreadParking` on |
+| `baseLife` | false | Off for now, until its last fault is repaired (the commanders of some tanks and APCs stay in their seats). On: where it is quiet, the crews of parked armed vehicles sit beside them while the gunner keeps watch, and man them at an alarm or an order. Repairs are done by men kneeling beside the vehicle and take longer the worse the damage is. Only with a player within `garrisonLifeRange`; for the crews also with `useVehicleParks` and `spreadParking` on |
 | `secureCaptured` | true | After a capture two squads search the buildings, those where the enemy was seen first. The defence faces the way he went, and worn-out squads are relieved by a fresh one from a base and go back for new men |
 | `convoyEscorts` | true | Needs `limitedSupplies`. An armed vehicle of the main base drives ahead of a supply convoy. In an ambush it stays and fights while the truck turns round. For the next 45 minutes convoys take another road past that place, or go there only with an escort when there is none |
 | `useMorale` | true | Groups have morale: losses and a fallen leader shake them, shaky groups get no new attacks, broken groups fall back to a rally point (see "Morale, rally points and reaction times") |
@@ -780,7 +781,7 @@ night they stay where they are), and one pair in each place walks the streets.
 At an alarm everybody runs back to his post. This happens only where a player is
 within `garrisonLifeRange` (1500 m).
 
-**A base that lives** (`baseLife`). In the same quiet hours the crews of vehicles in
+**A base that lives** (`baseLife`, off by default for now). In the same quiet hours the crews of vehicles in
 their parking places get out and sit down beside them for ten minutes. The gunner
 stays in his seat and keeps watch, so an unarmed truck stays manned. At an alarm
 or with a new order they run back in and the vehicle waits for them; whoever is not
