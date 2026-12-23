@@ -1692,7 +1692,8 @@ from the RPT:
   `t_recover_base` (a base that falls with squads on their way to it),
   `t_rally_intel`, the opening (`t_opening`), a large army (`t_army`), operations
   (`t_operation`, `t_op_reserve`), feints (`t_feint`), the postures of the front
-  (`t_postures`) and early withdrawals (`t_withdrawal`), late reports
+  (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
+  fought over (`t_contested`), late reports
   (`t_reports`), wounded men (`t_wounded`), ammunition (`t_ammo`), surrender
   (`t_surrender`), air defences (`t_airdefence`), guns that move and answer
   (`t_guns`), attack waves (`t_waves`), supply convoys (`t_convoy`), planes
