@@ -135,6 +135,10 @@ createHashMapFromArray [
     // the enemy's main base is known from the map, not who is in it: lookouts, ambushes and guns look that
     // way from the start, and nobody drives past it (AIC_fnc_enemyBases)
     ["knowEnemyBases", true],
+    // when a place is lost the next one on the enemy's way gets squads from the rear at once, as many
+    // as the lost garrison had (AIC_fnc_garrisonStatus, AIC_fnc_garrisonCycle); off: each place asks
+    // for itself, for the enemies seen near it
+    ["secondLine", true],
     // the force marches to its assembly area while the scout looks at the place,
     // and does not go in before he has reported (AIC_fnc_allocateForces,
     // AIC_fnc_assaultCycle); off: it stays at home until he is there

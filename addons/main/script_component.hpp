@@ -1160,6 +1160,14 @@
 // cycles a garrison deficit must last before a transfer is ordered
 // (objective key "deficitCycles", garrisonCycle)
 #define AIC_DEFICIT_CYCLES 2
+// the next place after a loss (setting "secondLine", AIC_fnc_garrisonStatus): for LOST_LATELY s it wants what
+// the lost garrison had; it is one of those within RANGE m of the lost place, whose own squads stay where they
+// are: the nearest, or the nearest where enemies with SEEN of that power are known already. A garrison
+// that was in a fight counts with its dead until nobody has been near it for GUARD_REST s
+#define AIC_LOST_LATELY 1200
+#define AIC_SECOND_LINE_RANGE 5000
+#define AIC_SECOND_LINE_SEEN 0.5
+#define AIC_GUARD_REST 900
 // below this share of loaded magazines on a real weapon's turret a vehicle
 // asks for the ammo truck (supplyCycle)
 #define AIC_SUPPLY_AMMO_LOW 0.4

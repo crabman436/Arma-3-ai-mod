@@ -11,7 +11,15 @@
             priority * "garrisonPerPriority" (villages have priority 1, cities
             2, capitals 3), twice "garrisonPerPriority" for bases ("isBase"
             true). Plus 50 % of the power of the threat clusters within
-            1500 m of the objective.
+            1500 m of the objective. And with setting "secondLine", for
+            AIC_LOST_LATELY s after a place of ours was lost, at the next one
+            on the enemy's way: what the lost garrison had when its fight
+            began ("secondLine" below), or no more than the enemy known in
+            the lost place once a scout has looked at it since. That is the nearest place of ours
+            within AIC_SECOND_LINE_RANGE m of the lost one, or the nearest of
+            those where he already shows up in force. Nothing is added when it
+            is a base (it has its guard, and its squads are there) or is fought
+            over itself (AIC_fnc_helpCycle).
           - "present": summed power of groups whose record "home" is this
             objective, whose task is DEFEND / PATROL / IDLE and whose leader
             (for a PATROL: its patrol centre, "taskPos") is within
@@ -42,6 +50,13 @@
             already answers.
           - "released": HashMap hashValue group -> power of the groups
             AIC_fnc_canLeaveGarrison has let go this cycle.
+          - "secondLine": the part of "desired" that is there because of a
+            loss near by (0 without one), "lostAt": the positions of those
+            places. AIC_fnc_garrisonCycle sends squads from the rear for it.
+        Each objective remembers the most its garrison had since the enemy
+        came near ("guardMost", power): the dead and the broken still count, who
+        left on an order (an attack, help, a new home) does not. Until nobody has
+        been near for AIC_GUARD_REST s ("fightTime": the last time somebody was).
         The result is stored in the commander under "garrisons".
 
     Parameters:
@@ -127,6 +142,8 @@ private _objById = createHashMap; // id -> objective record (only the garrisoned
                 ["threat", _threat],
                 ["threatDist", _threatDist],
                 ["incoming", 0],
+                ["secondLine", 0],
+                ["lostAt", []],
                 ["released", createHashMap]
             ]];
             _objById set [_id, _obj];
@@ -134,8 +151,57 @@ private _objById = createHashMap; // id -> objective record (only the garrisoned
     };
 } forEach _objectives;
 
+// ------------------------------------------------------------ the next place after a loss
+// It wants what the lost garrison had, whatever is known of the enemy: he is at least as strong
+// as those he has beaten. A place fought over counts as the next one too, so that the squads do
+// not run to the one behind it and back
+if (([_cmd, "secondLine"] call AIC_fnc_getSetting) isEqualTo true) then {
+    private _places = _objectives select {
+        _x isEqualType createHashMap && { count (_x getOrDefault ["pos", []]) >= 2 } && {
+            (_x getOrDefault ["id", ""]) in _status
+            || { (_x getOrDefault ["owner", _side]) isEqualTo sideUnknown && { (_x getOrDefault ["prevOwner", sideUnknown]) isEqualTo _side } }
+        }
+    };
+    {
+        if (!(_x isEqualType createHashMap) || { (_x getOrDefault ["owner", _side]) isEqualTo _side }) then { continue };
+        private _lostTime = _x getOrDefault ["lostTime", -1e6];
+        if ((time - _lostTime) > AIC_LOST_LATELY) then { continue };
+        private _guard = _x getOrDefault ["guardMost", 0];
+        // (a scout has been there since: what he saw, as for the planner, AIC_fnc_buildTargets)
+        if ((_x getOrDefault ["reconContacts", 0]) >= 0 && { (_x getOrDefault ["reconTime", -1e6]) >= _lostTime }) then {
+            _guard = _guard min (_x getOrDefault ["estPower", 0]);
+        };
+        private _lostPos = _x getOrDefault ["pos", []];
+        if (_guard <= 0 || { count _lostPos < 2 }) then { continue };
+        private _near = [];
+        {
+            private _d = (_x get "pos") distance2D _lostPos;
+            if (_d > AIC_SECOND_LINE_RANGE) then { continue };
+            private _seen = (_status getOrDefault [_x get "id", createHashMap]) getOrDefault ["threat", 0];
+            _near pushBack [parseNumber (_seen < AIC_SECOND_LINE_SEEN * _guard), _d, _x get "id"];
+        } forEach (_places - [_x]);
+        if (_near isEqualTo []) then { continue };
+        _near sort true;
+        private _next = (_near select 0) select 2;
+        if (!(_next in _status) || { ((_objById get _next) getOrDefault ["isBase", false]) isEqualTo true }) then { continue };
+        private _entry = _status get _next;
+        // (two places lost to the same enemy: the larger garrison, not both)
+        private _more = (_guard - (_entry get "secondLine")) max 0;
+        _entry set ["secondLine", (_entry get "secondLine") + _more];
+        _entry set ["desired", (_entry get "desired") + _more];
+        (_entry get "lostAt") pushBack _lostPos;
+        if ((_x getOrDefault ["nextPlace", []]) isNotEqualTo [_next, _lostTime]) then {
+            _x set ["nextPlace", [_next, _lostTime]];
+            ["%1: '%2' is lost, '%3' is the next one on his way: %4 power more is wanted there, %5 in all", [
+                _side, _x getOrDefault ["id", ""], _next, round _guard, round (_entry get "desired")
+            ]] call AIC_fnc_log;
+        };
+    } forEach _objectives;
+};
+
 // ------------------------------------------------------------ present / incoming
 private _queued = [_cmd] call AIC_fnc_queuedGroups;
+private _guards = createHashMap; // objective id -> HashMap hashValue group -> [group, power] of "present"
 {
     private _rec = _y;
     if (_rec isEqualType createHashMap) then {
@@ -192,6 +258,7 @@ private _queued = [_cmd] call AIC_fnc_queuedGroups;
                 if (_near) then {
                     _entry set ["present", (_entry get "present") + _power];
                     (_entry get "groups") pushBack _grp;
+                    if (_power > 0) then { (_guards getOrDefault [_home, createHashMap, true]) set [_x, [_grp, _power]]; };
                 } else {
                     _entry set ["incoming", (_entry get "incoming") + _power];
                 };
@@ -266,6 +333,40 @@ private _countedReinf = createHashMap;
 // ------------------------------------------------------------ surplus
 {
     _y set ["surplus", (_y get "present") - (_y get "desired")];
+} forEach _status;
+
+// ------------------------------------------------------------ what each garrison had when its fight began
+// (for the day it is lost): the squads that were there when it was strongest, without those that
+// have left on an order since
+{
+    private _id = _x;
+    private _obj = _objById get _id;
+    private _here = _guards getOrDefault [_id, createHashMap];
+    private _was = _obj getOrDefault ["guardWas", createHashMap];
+    if ((_y get "threat") > 0) then { _obj set ["fightTime", time]; };
+    private _most = 0;
+    {
+        (_was get _x) params ["_grp", "_power"];
+        // (broken, and on its way back to a base that is its home now, AIC_fnc_recoverCycle: counts like a dead one)
+        if (!(_x in _here) && { count ((_groupData getOrDefault [_x, createHashMap]) getOrDefault ["recover", createHashMap]) > 0 }) then {
+            _was set [_x, [grpNull, _power]];
+            _most = _most + _power;
+            continue;
+        };
+        private _left = !(_x in _here) && { !isNull _grp } && { ((units _grp) findIf { alive _x }) >= 0 } && {
+            private _rec = _groupData getOrDefault [_x, createHashMap];
+            (_rec getOrDefault ["home", ""]) isNotEqualTo _id
+            || { (_rec getOrDefault ["task", ""]) in ["ATTACK", "REINFORCE", "RECON", "SUPPORT", "FEINT", "PURSUE", "TRANSPORTED"] && { (_rec getOrDefault ["objective", ""]) isNotEqualTo _id } }
+            || { ((_queued getOrDefault [_x, []]) param [2, ""]) in ["ATTACK", "RECON"] }
+        };
+        if (_left) then { _was deleteAt _x } else { _most = _most + _power };
+    } forEach (keys _was);
+    if ((_y get "present") >= _most || { (time - (_obj getOrDefault ["fightTime", -1e6])) > AIC_GUARD_REST }) then {
+        _was = _here;
+        _most = _y get "present";
+    };
+    _obj set ["guardWas", _was];
+    _obj set ["guardMost", _most];
 } forEach _status;
 
 _cmd set ["garrisons", _status];
