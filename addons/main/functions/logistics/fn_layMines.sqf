@@ -8,6 +8,9 @@
  *   "mines" [[position, object], ...], "open". A field from the start of the
  *   commander also has "first" (time until which vehicles of ours that are
  *   still to come along keep it open) and "laid": AIC_fnc_mineWatch lays it.
+ *   He stops when his squad gets another order, and when the ambush opens
+ *   fire (AIC_fnc_ambushWatch takes his mark "AIC_laying" away): the mines he
+ *   has laid by then stay.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -58,23 +61,31 @@ if (_atOnce) exitWith {
     };
     _hidden
 };
+private _g = group _man;
+private _token = _g getVariable ["AIC_orderToken", 0];
+private _fnc_same = {alive _man && {(group _man) isEqualTo _g} && {(_g getVariable ["AIC_orderToken", 0]) isEqualTo _token}};
+private _fnc_on = {call _fnc_same && {_man getVariable ["AIC_laying", false]}};
 _man setVariable ["AIC_laying", true];
 [_man, "setUnitPos", "AUTO"] call AIC_fnc_do;
 {
-    if (!alive _man) exitWith {};
     private _p = _x;
-    [_man, "doMove", _p] call AIC_fnc_do;
+    // (in one piece: an order that comes just now has sent him somewhere else)
+    isNil {if (call _fnc_on) then {[_man, "doMove", _p] call AIC_fnc_do}};
+    if !(call _fnc_on) exitWith {};
     // (he may come from his place in the ambush, crouched)
     private _until = time + 30 + (_man distance2D _p);
-    waitUntil {sleep 1; !alive _man || {time > _until} || {(_man distance2D _p) < 3}};
-    if (!alive _man || {(_man distance2D _p) > 12}) then {continue};
+    waitUntil {sleep 1; !(call _fnc_on) || {time > _until} || {(_man distance2D _p) < 3}};
+    if !(call _fnc_on) exitWith {};
+    if ((_man distance2D _p) > 12) then {continue};
     [_man, "playActionNow", "PutDown"] call AIC_fnc_do;
     sleep 5;
-    if (!alive _man) exitWith {};
+    if !(call _fnc_on) exitWith {};
     [_p] call _fnc_lay;
 } forEach _spots;
 if (isNull _man) exitWith {};
 _man setVariable ["AIC_laying", nil];
-private _p = _man getVariable ["AIC_ambushPos", []];
-if (alive _man && {_p isNotEqualTo []}) then {[_man, "doMove", _p] call AIC_fnc_do};
+isNil {
+    private _p = _man getVariable ["AIC_ambushPos", []];
+    if (call _fnc_same && {_p isNotEqualTo []}) then {[_man, "doMove", _p] call AIC_fnc_do};
+};
 ["%1: %2 mines on the road at %3", [_side, count (_field get "mines"), mapGridPosition _road]] call AIC_fnc_log;

@@ -142,6 +142,7 @@ change needs: `python tests/choose-tests.py`.
 | t_fires | 0.1 | F14: one HE mission a cycle is fired by one battery, not by every battery in range |
 | t_i05_loadout | 0.0 | I05: per-vehicle loadout cache invalidation and refresh across same-class vehicles |
 | t_setidle | 0.0 | AIC_fnc_setIdle clears task-scoped recovery and recon fields alongside standard task state |
+| t_mines_end | ? | the engineer of an ambush (AIC_fnc_layMines) lays no more mines and comes along when his squad gets another order, leaves command, or opens fire |
 | t_letgo | 0.7 | a group that leaves command while a script of its own leads it is let go (AIC_fnc_letGo), and an order is given in one frame (AIC_fnc_issueOrder) |
 | t_enemy_power | 0.1 | enemy power estimate and the retreat at a lost HQ: one enemy group near several hostile villages counts once (AIC_fnc_effectiveEnemyPower), the trend told to Jev does not follow own losses (AIC_fnc_jevState), and with the HQ ... |
 | t_air_requests | 0.1 | requests for air and smoke that compete (AIC_fnc_supportCycle / tasksAir): one enemy aircraft on the move is intercepted by one jet, not by a further one every cycle; the only jet goes for a gunship near our own before it ... |
