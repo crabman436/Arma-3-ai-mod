@@ -112,6 +112,39 @@ private _ansAfterStale = ["test_jev_tag", 60] call AIC_fnc_jevAnswers;
 [_id, !_cbStale && { !(9004 in _pending) } && { (_stats getOrDefault ["answered", -1]) == 1 } && { ((_ansAfterStale get "posture") get "value") isEqualTo "defensive" } && { (_ansAfterStale getOrDefault ["_assault", ""]) isEqualTo "OBJ_1" },
     "jevCallback ignores stale out-of-order response with older _asked timestamp"] call AIC_T_check;
 
+// what comes back is not trusted: only what was asked, of its type and in range
+_pending set [9005, createHashMapFromArray [
+    ["tag", "test_jev_untrusted"], ["time", diag_tickTime - 1], ["assault", ""],
+    ["asks", createHashMapFromArray [
+        ["posture", ["choice", ["offensive", "balanced", "defensive"]]],
+        ["main_effort", ["choice", ["OBJ_1", "OBJ_2"]]],
+        ["risk", ["score", 3]],
+        ["attack_now", ["noul", []]],
+        ["break_off", ["noul", []]]
+    ]]
+]];
+["aic_jev", "answer", str ["9005", true, [
+    ["posture", "choice", "surrender", 0.9, []],
+    ["main_effort", "choice", "OBJ_2", 0.9, []],
+    ["risk", "score", 40, 0.9, []],
+    ["attack_now", "choice", "yes", 0.9, []],
+    ["break_off", "noul", 0.9, 0.8, []],
+    ["hold_target", "choice", "OBJ_1", 1, []],
+    ["commit", "noul", 1, 1, []]
+]]] call AIC_fnc_jevCallback;
+private _kept = (keys (["test_jev_untrusted", 60] call AIC_fnc_jevAnswers)) select { (_x select [0, 1]) isNotEqualTo "_" };
+_kept sort true;
+[_id, _kept isEqualTo ["break_off", "main_effort"],
+    format ["jevCallback keeps only answers that fit what was asked (%1)", _kept]] call AIC_T_check;
+
+// an answer far too long is not parsed, and its request is over
+_pending set [9006, createHashMapFromArray [["tag", "test_jev_untrusted"], ["time", diag_tickTime], ["assault", ""]]];
+private _block = "0123456789abcdef";
+while { count _block <= AIC_JEV_DATA_MAX } do { _block = _block + _block; };
+private _cbLong = ["aic_jev", "answer", "[""9006"",true,[[""posture"",""choice"",""" + _block + """,1,[]]]]"] call AIC_fnc_jevCallback;
+[_id, !_cbLong && { !(9006 in _pending) }, format ["jevCallback does not read an answer of %1 characters", count _block]] call AIC_T_check;
+(_jev get "answered") deleteAt "test_jev_untrusted";
+
 // failure streak trips availability
 _stats set ["failStreak", AIC_JEV_FAIL_STREAK - 1];
 _pending set [9002, createHashMapFromArray [["tag", "test_jev_tag"], ["time", diag_tickTime], ["assault", ""]]];

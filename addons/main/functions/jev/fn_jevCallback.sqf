@@ -11,7 +11,11 @@
         [qid, type, value, confidence, probsArray] entries that are stored
         in AIC_ns "jev" "answered" under the tag as a HashMap
             qid -> {"type", "value", "confidence", "probs" (HashMap key -> p)}
-        plus "_time" (diag_tickTime of the answer), "_asked" (diag_tickTime when
+        What comes back is not trusted: only questions that were asked count
+        (pending "asks"), with an answer of their type, a choice only when it
+        is one of the keys offered, a probability from 0 to 1, a score within
+        its levels. Data longer than AIC_JEV_DATA_MAX characters is not read.
+        Stored with them are "_time" (diag_tickTime of the answer), "_asked" (diag_tickTime when
         the request was sent, preventing stale out-of-order overwrites),
         "_latency" (s since asked) and "_assault" (the "assault" of the
         pending record, or "assault_id" of "state" when that is a HashMap,
@@ -76,6 +80,17 @@ private _fnc_failed = {
     };
 };
 
+// --- far longer than any answer: not parsed here, on the game thread
+if (count _data > AIC_JEV_DATA_MAX) exitWith {
+    // (the request it belongs to is over: "[id," or "[""id"",")
+    private _open = _jev getOrDefault ["pending", createHashMap];
+    private _head = (_data select [0, 24]) splitString "[]"", ";
+    if (_open isEqualType createHashMap && { _head isNotEqualTo [] }) then { _open deleteAt (parseNumber (_head select 0)); };
+    ["answer too long"] call _fnc_failed;
+    ["Jev: answer of %1 characters not read (limit %2)", [count _data, AIC_JEV_DATA_MAX]] call _logFailure;
+    false
+};
+
 // --- parse: anything but [id, bool, payload] is malformed
 private _parsed = [];
 // (parseSimpleArray raises a script error on text that is no array)
@@ -126,12 +141,26 @@ if (!_ok || { isNil "_payload" } || { !(_payload isEqualType []) }) exitWith {
     false
 };
 
-// --- answers
+// --- answers (a record without "asks" takes any)
+private _asks = _req getOrDefault ["asks", createHashMap];
+if !(_asks isEqualType createHashMap) then { _asks = createHashMap; };
 private _answers = createHashMap;
 {
     if !(_x isEqualType []) then { continue };
     _x params [["_qid", "", [""]], ["_type", "", [""]], "_value", ["_confidence", 0, [0]], ["_probs", [], [[]]]];
     if (_qid isEqualTo "" || { isNil "_value" }) then { continue };
+    if (count _asks > 0) then {
+        (_asks getOrDefault [_qid, ["", []]]) params ["_want", "_range"];
+        private _fits = _type isEqualTo _want && {
+            switch (_type) do {
+                case "noul": { _value isEqualType 0 && { finite _value } && { _value >= 0 } && { _value <= 1 } };
+                case "choice": { _value isEqualType "" && { _range isEqualTo [] || { _value in _range } } };
+                case "score": { _value isEqualType 0 && { finite _value } && { _value >= 0 } && { !(_range isEqualType 0) || { _value <= _range } } };
+                default { false };
+            }
+        };
+        if (!_fits) then { continue };
+    };
     private _probMap = createHashMap;
     {
         if (_x isEqualType [] && { count _x >= 2 }) then {

@@ -7,9 +7,11 @@
         with AIC_fnc_jevToJSON and hands it to the "aic_jev" extension,
         which posts it on a worker thread; the answers come back through
         AIC_fnc_jevCallback and are read with [tag] call AIC_fnc_jevAnswers.
-        A pending record {"tag","time","assault"} is kept in AIC_ns "jev"
-        "pending" under the request id (a number; passed to the extension
-        as a string). Returns -1 without side effects when Jev is
+        A pending record {"tag","time","assault","asks"} is kept in AIC_ns
+        "jev" "pending" under the request id (a number; passed to the
+        extension as a string). "asks" is what may come back: question id ->
+        [type, the keys of a choice or the highest level of a score]
+        (AIC_fnc_jevCallback takes nothing else). Returns -1 without side effects when Jev is
         unavailable (AIC_fnc_jevInit is called lazily, re-probing at most
         every AIC_JEV_REPROBE s), when the tag or questions are empty, or
         when the rate guard trips: at most "jevMaxPerMinute" requests per
@@ -164,6 +166,20 @@ if (_state isEqualType createHashMap) then {
     if !(_assaultId isEqualType "") then { _assaultId = ""; };
 };
 
+// what may come back (AIC_fnc_jevCallback): the ids asked, their type, and
+// the keys of a choice or the highest level of a score
+private _asks = createHashMap;
+{
+    if !(_y isEqualType createHashMap) then { continue };
+    private _type = _y getOrDefault ["type", ""];
+    private _criteria = _y getOrDefault ["criteria", 0];
+    _asks set [_x, [_type, switch (true) do {
+        case (_type isEqualTo "choice" && { _criteria isEqualType createHashMap }): { keys _criteria };
+        case (_type isEqualTo "score" && { _criteria isEqualType [] }): { (count _criteria) - 1 };
+        default { [] };
+    }]];
+} forEach _questions;
+
 // --- send critical section: re-check availability & rate guard, allocate id,
 // insert pending record BEFORE callExtension, and update counters atomically
 private _sentId = -1;
@@ -190,7 +206,8 @@ isNil {
     _pending set [_id, createHashMapFromArray [
         ["tag", _tag],
         ["time", _now],
-        ["assault", _assaultId]
+        ["assault", _assaultId],
+        ["asks", _asks]
     ]];
 
     // the array form returns [result, extension return code, engine error code]

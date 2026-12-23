@@ -1242,6 +1242,9 @@
 // so a dead API or bad key costs one request per AIC_JEV_REPROBE s instead
 // of one per commander cycle (jevAsk, jevCallback); reset by a success
 #define AIC_JEV_FAIL_STREAK 5
+// longest answer (characters) that is parsed on the game thread (jevCallback);
+// a batch of the advisor's eight questions comes back in about 1500
+#define AIC_JEV_DATA_MAX 65536
 // s before the same "attack postponed" hold text is announced again (report)
 #define AIC_REPORT_HOLD_REPEAT 300
 
