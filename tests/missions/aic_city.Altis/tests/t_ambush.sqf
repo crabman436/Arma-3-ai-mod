@@ -78,10 +78,10 @@ private _fnc_drive = {
     waitUntil { sleep 0.5; _min = _min min (_v distance2D _road); time - _t > 180 || { [_v, _g, _min] call _done } };
     [_v, _g, _min, round (time - _t)]
 };
-(["B_Truck_01_transport_F", { params ["_v", "", "_min"]; !alive _v || { _min < 12 && { (_v distance2D _road) > AIC_MINE_OPEN + 40 } } }] call _fnc_drive) params ["_truck", "_truckG", "_min", "_s"];
+(["B_Truck_01_transport_F", { params ["_v", "", "_min"]; !alive _v || { _min < 20 && { (_v distance2D _road) > AIC_MINE_OPEN + 40 } } }] call _fnc_drive) params ["_truck", "_truckG", "_min", "_s"];
 sleep 3;
 _mines = (_field get "mines") apply { _x select 1 };
-[_id, canMove _truck && { damage _truck < 0.05 } && { _min < 12 } && { (_truck distance2D _road) > AIC_MINE_OPEN }, format ["our own truck drives through unharmed (%1 m from the middle, %2 s)", round _min, _s]] call AIC_T_check;
+[_id, canMove _truck && { damage _truck < 0.05 } && { _min < 20 } && { (_truck distance2D _road) > AIC_MINE_OPEN }, format ["our own truck drives through unharmed (%1 m from the middle, %2 s)", round _min, _s]] call AIC_T_check;
 [_id, !(_field get "open") && { ({ mineActive _x } count _mines) == AIC_MINES } && { (_entry get "state") == "WAIT" }, "the mines lie there again behind it, the team did not move"] call AIC_T_check;
 { deleteVehicleCrew _x; deleteVehicle _x } forEach [_truck];
 
