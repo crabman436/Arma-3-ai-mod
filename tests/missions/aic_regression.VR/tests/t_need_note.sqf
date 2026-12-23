@@ -26,7 +26,7 @@ private _fnc_need = { // -> the numbers of the line, in their order
 };
 [_id, ([_c, _town] call AIC_fnc_needNote) isEqualTo "", "nothing worked out yet: nothing is said"] call AIC_T_check;
 
-_c set ["knownEnemies", [[100, 4, 10], [600, 6, 10], [550, 5, 300], [1000, 3, 10]] apply { _x call _fnc_contact }];
+_c set ["knownEnemies", [[100, 4, 10], [600, 6, 10], [550, 5, 300], [940, 3, 10]] apply { _x call _fnc_contact }]; // (the last one is 490 m from the middle of the others: one group up to 500 m, and more than 900 m from the town)
 private _is = call _fnc_need;
 private _parts = _is select [3, 6];
 private _same = true;
