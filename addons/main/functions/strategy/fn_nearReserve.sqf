@@ -118,7 +118,7 @@ if (_on && {count _front > 0} && {!_given} && {_marked isNotEqualTo []}
     private _far = 0;
     {
         private _l = [_x get "group"] call AIC_fnc_groupLeader;
-        _men = _men + ({alive _x} count (units (_x get "group")));
+        _men = _men + ([_x] call AIC_fnc_squadSize);
         _far = _far max (_l distance2D (_front get "pos"));
         _x deleteAt "opReserve";
         [_x, "REINFORCE", _front get "pos", _placeId] call _fnc_order;
@@ -136,6 +136,12 @@ if (_on && {count _front > 0} && {!_given} && {_marked isNotEqualTo []}
 // --- an operation has a reserve of its own, or switched off ------------------------------------
 private _op = _cmd getOrDefault ["operation", createHashMap];
 private _ofOp = count _op > 0 && {(_op getOrDefault ["place", ""]) isNotEqualTo ""};
+// (no operation has a reserve: who has the mark and is not one of these, whatever he does, is in none.
+// He would count nothing in his garrison, and the planner would not use him)
+if (!_ofOp) then {
+    private _groups = _there apply {_x get "group"};
+    {if ([_x] call _fnc_marked && {!((_x get "group") in _groups)}) then {_x deleteAt "opReserve"}} forEach _records;
+};
 if (!_on || {_ofOp}) exitWith {
     private _left = 0;
     {
@@ -248,10 +254,6 @@ _there = _there select {
     if (_fit) then {_x set ["opReserve", true]} else {_x deleteAt "opReserve"};
     _fit
 };
-// (no operation has a reserve now: who has the mark and another job is in none)
-{
-    if ([_x] call _fnc_marked && {!(_x in _there)} && {(([_x] call _fnc_job) select 0) in ["ATTACK", "REINFORCE", "RETREAT", "RECON", "COVER", "DEFEND"]}) then {_x deleteAt "opReserve"};
-} forEach _records;
 
 // --- one more -------------------------------------------------------------------------------------
 if (count _there >= _most || {_now < (_st getOrDefault ["next", -1])} || {(_now - (_st getOrDefault ["used", -1e6])) < AIC_NEAR_AGAIN}
@@ -274,6 +276,8 @@ private _cands = [];
     if (_d < AIC_NEAR_DRAW) then {_cands pushBack [_d, _forEachIndex]};
 } forEach _records;
 _cands sort true;
+// (nobody to spare: not again in every cycle)
+_st set ["next", _now + 15];
 {
     private _rec = _records select (_x select 1);
     // (asked last: it reserves what the garrison can spare)

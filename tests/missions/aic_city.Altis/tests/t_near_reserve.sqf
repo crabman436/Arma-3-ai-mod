@@ -99,6 +99,14 @@ private _plan = [_c] call AIC_fnc_allocateForces;
 call _fnc_cycle;
 [_id, (_two - (call _fnc_marked)) isEqualTo [], "who waits there without the mark (an operation is over) gets it back"] call AIC_T_check;
 
+// (one that was set idle on its way and is on patrol at home again, with the mark)
+private _stray = (_two select 0) call _fnc_rec;
+private _home = [_c, _stray get "home"] call AIC_fnc_getObjective;
+{ _stray set _x } forEach [["task", "PATROL"], ["objective", _home get "id"], ["taskPos", +(_home get "pos")], ["opReserve", true]];
+call _fnc_cycle;
+[_id, (call _fnc_marked) isEqualTo [_two select 1], format ["one on patrol at home loses the mark, the other one keeps it (%1 have it)", count (call _fnc_marked)]] call AIC_T_check;
+[true] call _fnc_wait;
+
 // --- Athira is not given up while they stand behind it ---------------------------------------------------
 [_c] call AIC_fnc_updateGroups;
 private _fnc_power = { private _s = 0; { _s = _s + ((_x call _fnc_rec) getOrDefault ["power", 0]) } forEach _this; _s };

@@ -663,7 +663,7 @@ private _fnc_qrfOk = {
 };
 
 // the operation's reserve: the attack it is sent to, and the place it waits at
-private _nearReserve = ([_cmd, "nearReserve"] call AIC_fnc_getSetting) isEqualTo true;
+private _nearReserve = _manageGarrisons && {([_cmd, "nearReserve"] call AIC_fnc_getSetting) isEqualTo true};
 private _fnc_opReserveOk = {
     params ["_info", "_target"];
     private _id = _target get "id";
