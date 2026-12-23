@@ -318,6 +318,7 @@ Created by `AIC_fnc_createCommander`. Keys (all strings):
 | `"replanUrgent"` | bool — wake at the 5 s floor instead of `replanMinInterval` | core: set by `AIC_fnc_requestReplan` when `urgent` is true, cleared by `AIC_fnc_commanderLoop` |
 | `"lastArtyTime"` | number | support |
 | `"lastAirTime"` | number | support |
+| `"gunsLog"`, `"noShellsLog"` | number (`time`) — when the rounds left in the guns (every 300 s) and the targets that got no shells, with the reason (every 60 s), were last logged | support (`AIC_fnc_supportCycle`) |
 | `"lastCapTime"` | number (`time`) — CAP cooldown timestamp separate from CAS `"lastAirTime"` (used for urgent CAP scrambles) | support (`AIC_fnc_tasksAir`, `AIC_fnc_supportCycle`) |
 | `"lastEnemyPow"` | array `[enemyPower, diag_tickTime]` — commander-scoped trend snapshot of the known enemy power (not `enemy_est`, whose garrison priors scale with own power) (`<= 300 s` staleness, `>= 5 s` write throttle) | jev (`AIC_fnc_jevState`) |
 | `"markers"` | array of marker names created for debug | ui |

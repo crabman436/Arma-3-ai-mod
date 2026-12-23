@@ -255,6 +255,34 @@ private _sideTop = _cmd getOrDefault ["side", sideUnknown];
     };
 } forEach _groups;
 
+// for the log: what each gun has left, every five minutes
+if ((_now - (_cmd getOrDefault ["gunsLog", -1e6])) >= 300) then {
+    _cmd set ["gunsLog", _now];
+    private _rows = [];
+    {
+        private _grp = _x;
+        if (isNull _grp || { ((_groupData getOrDefault [hashValue _grp, createHashMap]) getOrDefault ["type", ""]) isNotEqualTo "ARTY" }) then { continue };
+        private _guns = [];
+        {
+            private _veh = objectParent _x;
+            if (!isNull _veh && { alive _veh } && { getNumber (configOf _veh >> "artilleryScanner") == 1 }) then { _guns pushBackUnique _veh; };
+        } forEach (units _grp);
+        {
+            private _he = 0;
+            private _smoke = 0;
+            {
+                _x params ["_mag", "", "_left"];
+                if (([_mag, "HE"] call AIC_fnc_artilleryMagScore) >= 0) then { _he = _he + _left; };
+                if (([_mag, "SMOKE"] call AIC_fnc_artilleryMagScore) >= 0) then { _smoke = _smoke + _left; };
+            } forEach (magazinesAllTurrets _x);
+            _rows pushBack format ["%1 %2 at %3: %4 HE, %5 smoke", groupId _grp, typeOf _x, mapGridPosition _x, _he, _smoke];
+        } forEach _guns;
+    } forEach _groups;
+    if (_rows isNotEqualTo []) then {
+        ["supportCycle (%1): rounds left, %2", [_sideTop, _rows joinString "; "]] call AIC_fnc_log;
+    };
+};
+
 // (smoke asked for by an assault, preparatory fire, an assault going in
 // at night, or fresh airborne contacts for CAP, needs no ground threat cluster)
 private _assaultsAll = _cmd getOrDefault ["assaults", createHashMap];
@@ -275,7 +303,8 @@ if (_smokeReqs isNotEqualTo []) then {
         } else {
             private _sId = _x select 2;
             private _age = _now - (_x select 1);
-            if ([_sId] call _fnc_isDefSmoke) then {
+            private _defends = [_sId] call _fnc_isDefSmoke;
+            private _keep = if (_defends) then {
                 _age <= 60
             } else {
                 private _aRec = _assaultsAll getOrDefault [_sId, createHashMap];
@@ -283,7 +312,15 @@ if (_smokeReqs isNotEqualTo []) then {
                 _age <= ([AIC_SMOKE_LATE, AIC_SMOKE_REQUEST_MAX] select ((_x param [3, false]) isEqualTo true))
                     && { _aRec isEqualType createHashMap }
                     && { (_aRec getOrDefault ["state", ""]) isEqualTo "GO" }
-            }
+            };
+            if (!_keep) then {
+                private _last = _now - (_cmd getOrDefault [["lastSmokeTime", "lastDefSmokeTime"] select _defends, -1e6]);
+                ["supportCycle (%1): OBSCURATION smoke screen for '%2': dropped after %3 s with %4 point(s) to go, %5", [
+                    _sideTop, _sId, round _age, count (_x select 0),
+                    if (_last < AIC_SMOKE_COOLDOWN) then { format ["the last one was laid %1 s ago", round _last] } else { "no gun was free or the assault is over" }
+                ]] call AIC_fnc_log;
+            };
+            _keep
         }
     };
     if ((count _smokeReqs) != _origSmokeCount) then {
@@ -503,7 +540,10 @@ if (_useArty) then {
                     // laid in full, or nobody has smoke with the range: spent
                     if (_laid > 0) then { _served = true; };
                     ["supportCycle (%1): OBSCURATION smoke screen for '%2': %3 point(s) laid, %4 to go%5", [
-                        _sideS, _req param [2, ""], _laid, count _left, ["", " (no battery with smoke in range)"] select (!_anyBattery)
+                        _sideS, _req param [2, ""], _laid, count _left,
+                        if (_anyBattery) then { "" } else {
+                            format [" (no battery with smoke in range: %1)", ["none left", "too far"] select ((_artyGroups findIf { ([_x, false, "SMOKE"] call AIC_fnc_artyGuns) isNotEqualTo [] }) >= 0)]
+                        }
                     ]] call AIC_fnc_log;
                 } else {
                     _req set [0, _left];
@@ -640,6 +680,9 @@ if (_useArty) then {
             };
             _artyTargets = _artyTargets + _liftFires;
         };
+        // for the log: reason -> where nobody fires because of it
+        private _noHe = createHashMap;
+        private _fnc_noHe = { params ["_why", "_at"]; (_noHe getOrDefault [_why, [], true]) pushBackUnique (mapGridPosition [_at select 0, _at select 1, 0]); };
         if (_artyTargets isNotEqualTo []) then {
             // pre-compute usable guns + candidate magazines per group
             private _batteries = [];
@@ -776,7 +819,7 @@ if (_useArty) then {
                     private _target = [_bestAimPos select 0, _bestAimPos select 1, 0];
                     // (the fire before an assault is worth more than a chance target)
                     private _isPrepShot = _artyPrepOk && { (_cPos distance2D _artyPrepPos) < 600 };
-                    if (_prepHeld && { !_isPrepShot }) then { continue };
+                    if (_prepHeld && { !_isPrepShot }) then { ["the fire before an assault comes first", _target] call _fnc_noHe; continue };
                     private _rounds = ((2 + floor (_power / 4)) min 6) max ([2, AIC_PREP_FIRE_ROUNDS] select _isPrepShot);
                     private _quota = 1;
                     private _isGuns = (_cluster getOrDefault ["hasArty", false]) isEqualTo true && { [_cluster] call _fnc_hasFreshArty };
@@ -788,14 +831,14 @@ if (_useArty) then {
                             _quota = _quota min _prepMost;
                         };
                     };
-                    if (_quota < 1) then { continue };
-                    if (_keepGuns && { !_isPrepShot } && { !([_cPos] call _fnc_atOurs) }) then { continue };
+                    if (_quota < 1) then { ["its share of the guns has fired", _target] call _fnc_noHe; continue };
+                    if (_keepGuns && { !_isPrepShot } && { !([_cPos] call _fnc_atOurs) }) then { ["the guns wait for the main attack", _target] call _fnc_noHe; continue };
                     // our infantry is going in there; or fired at a moment ago and not worth more
-                    if (_firePlan && { [_cmd, _target] call AIC_fnc_fireLifted }) then { continue };
+                    if (_firePlan && { [_cmd, _target] call AIC_fnc_fireLifted }) then { ["our infantry is going in there", _target] call _fnc_noHe; continue };
                     private _again = [_artyCooldown, _effArtyCd] select _isGuns;
                     if (_firePlan && { !_isPrepShot } && { _power < AIC_FIRE_MASS } && { ((_cmd getOrDefault ["heLog", []]) findIf {
                         (_now - (_x select 0)) < _again && { ((_x select 1) distance2D _target) < AIC_FIRE_SAME }
-                    }) >= 0 }) then { continue };
+                    }) >= 0 }) then { ["fired at a moment ago", _target] call _fnc_noHe; continue };
                     private _sheaf = if (_spread > 30) then { ((_spread * 0.45) min 60) max 20 } else { 0 };
 
                     private _aimSrc = if (count _bestAimContact > 0) then { _bestAimContact } else { _cluster };
@@ -837,7 +880,10 @@ if (_useArty) then {
                         if (_bestScore < 1e9) then { _ranked pushBack [_bestScore, _forEachIndex, _rawBestEta]; };
                     } forEach _batteries;
 
-                    if (_ranked isNotEqualTo []) then {
+                    if (_ranked isEqualTo []) then {
+                        [["too far", "the guns fire at another target"] select ((_batteries findIf { (_x select 1) isEqualTo [] }) >= 0), _target] call _fnc_noHe;
+                    } else {
+                        private _why = "the gun did not fire";
                         _ranked sort true;
                         private _staticChecked = false;
                         private _staticBlocked = false;
@@ -876,7 +922,7 @@ if (_useArty) then {
                                     _staticChecked = true;
                                     _staticBlocked = [_target, true] call _fnc_heDangerClose;
                                 };
-                                if (_staticBlocked) then { continue };
+                                if (_staticBlocked) then { _why = "own men within 150 m"; continue };
                                 // (nobody seen there: the batteries take a piece of the place each)
                                 if (_hits > 0 && { (_cluster getOrDefault ["contacts", []]) isEqualTo [] }) then {
                                     private _piece = _target getPos [AIC_FIRE_SPREAD, _hits * 137.5];
@@ -886,6 +932,7 @@ if (_useArty) then {
                             };
                             if ([_fireTarget, _rawEta max 10] call _fnc_closingIn) then {
                                 if (_isPrepShot) then { _prepHeld = true; };
+                                _why = "own men on their way there";
                                 continue
                             };
                             // what is left of the side's rounds for now, shared with
@@ -905,7 +952,7 @@ if (_useArty) then {
                                 };
                                 if (_left < 2) then { _shots = 0; };
                             };
-                            if (_shots < 1) then { break };
+                            if (_shots < 1) then { _why = "enough rounds for this minute"; break };
                             if ([_cmd, _battGrp, _fireTarget, _shots, "HE", true, _maxGuns, _sheaf] call AIC_fnc_fireMission) then {
                                 _artyFired = true;
                                 _hits = _hits + 1;
@@ -935,11 +982,24 @@ if (_useArty) then {
                                 if (!_firePlan || { _hits >= _quota }) then { break };
                             };
                         } forEach _ranked;
+                        if (_hits == 0) then { [_why, _target] call _fnc_noHe; };
                     };
 
                     if (_artyFired && { !_firePlan || { (_batteries findIf { (_x select 1) isNotEqualTo [] }) < 0 } }) then { break };
                 } forEach _artyTargets;
+            } else {
+                private _why = ["no high explosive left, or no gun in order", "the guns fire, move or had their turn a moment ago"]
+                    select ((_artyGroups findIf { ([_x, false, "HE"] call AIC_fnc_artyGuns) isNotEqualTo [] }) >= 0);
+                { [_why, _x get "pos"] call _fnc_noHe; } forEach _artyTargets;
             };
+        };
+        if (count _noHe > 0 && { (_now - (_cmd getOrDefault ["noShellsLog", -1e6])) > 60 }) then {
+            _cmd set ["noShellsLog", _now];
+            private _rows = [];
+            { _rows pushBack format ["%1 (%2)", _x, _y joinString ", "]; } forEach _noHe;
+            ["supportCycle (%1): no shells for %2 of %3 targets: %4", [
+                _sideS, count (flatten (values _noHe)), count _artyTargets, _rows joinString "; "
+            ]] call AIC_fnc_log;
         };
     };
 
