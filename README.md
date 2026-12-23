@@ -1636,7 +1636,8 @@ event happens. Each commanded group gets them once
 `AIC_fnc_cleanupCycle` runs after `monitorOrders` and deletes bodies and
 wrecks of the commander's side that have been dead longer than
 `cleanupDelay`, with no player within `cleanupPlayerDistance`, at most
-`cleanupMaxPerCycle` per cycle.
+`cleanupMaxPerCycle` per cycle. The weapon a man dropped as he died goes with
+his body.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -1644,9 +1645,10 @@ wrecks of the commander's side that have been dead longer than
 | `cleanupDelay` | 300 | Seconds a body or wreck must have been dead before it is deleted |
 | `cleanupPlayerDistance` | 500 | Nothing is deleted while a player is within this many metres |
 | `cleanupMaxPerCycle` | 20 | Maximum bodies and wrecks deleted per commander cycle |
+| `cleanupWeapons` | true | The weapons a man dropped as he died are deleted together with his body. Off: they stay on the ground |
 
-The commander module has a `ManageCleanup` checkbox. To keep a body, wreck or
-group (a set piece, an intel item on a corpse), set `AIC_keep`:
+The commander module has a `ManageCleanup` checkbox. To keep a body, wreck,
+dropped weapon or group (a set piece, an intel item on a corpse), set `AIC_keep`:
 
 ```sqf
 _wreck setVariable ["AIC_keep", true];
@@ -2604,6 +2606,7 @@ from the RPT:
   (`t_hc_steps`, needs `HC=1`),
   the command post (`t_command_post`),
   what a stored squad counts for (`t_stored`),
+  dropped weapons that go with the body (`t_dropped`),
   a place that is dug in only when it matters (`t_fort_late`),
   garrison men who stop at their positions (`t_arrive`),
   and a two-commander `t_soak` for `SOAK` seconds.

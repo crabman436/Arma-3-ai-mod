@@ -944,6 +944,7 @@ New objective sources:
 | `"cleanupDelay"` | 300 | seconds a body / wreck must have been dead before it is deleted |
 | `"cleanupPlayerDistance"` | 500 | nothing is deleted while an alive player is within this many metres |
 | `"cleanupMaxPerCycle"` | 20 | max bodies / wrecks deleted per commander cycle |
+| `"cleanupWeapons"` | true | `cleanupCycle` deletes the weapon holders of a body (`getCorpseWeaponholders`, read before the body is deleted) with it, but for those with `"AIC_keep"` |
 
 `AIC_ModuleCommander` gets a checkbox `ManageCleanup` (default true), read by
 `AIC_fnc_moduleCommander` into `"manageCleanup"`. The same holds for the
