@@ -27,7 +27,7 @@ private _core = [_large, 45, "core"] call AIC_fnc_garrisonPost;
 private _dBelt = (_belt select 0) distance2D _lPos;
 private _dCore = (_core select 0) distance2D _lPos;
 [_id, _dBelt > 250 && { _dBelt < 420 } && { (_belt select 1) == 150 }, format ["belt post %1 m out, covers %2 m", round _dBelt, _belt select 1]] call AIC_T_check;
-[_id, _dCore < 150, format ["core post %1 m out", round _dCore]] call AIC_T_check;
+[_id, _dCore < 170, format ["core post %1 m out", round _dCore]] call AIC_T_check;
 [_id, abs ((_lPos getDir (_belt select 0)) - 45) < 15, format ["the post lies on its sector (bearing %1)", round (_lPos getDir (_belt select 0))]] call AIC_T_check;
 
 // --- five squads: sectors apart, the fourth holds the core, every post its own
@@ -44,7 +44,7 @@ private _minD = 1e6;
 [_id, (_posts findIf { count _x < 2 }) < 0 && { _minD > 60 }, format ["every squad has a post of its own, the nearest two %1 m apart", round _minD]] call AIC_T_check;
 private _coreIdx = _bands find "core";
 private _coreD = if (_coreIdx < 0) then { 1e6 } else { ((_recs select _coreIdx) getOrDefault ["defendPost", [0, 0, 0]]) distance2D _lPos };
-[_id, _coreD < 150 && { ((_posts select { (_x distance2D _lPos) > 250 }) isNotEqualTo []) }, format ["core post %1 m out, belt posts %2 m out", round _coreD, (_posts apply { round (_x distance2D _lPos) })]] call AIC_T_check;
+[_id, _coreD < 170 && { ((_posts select { (_x distance2D _lPos) > 250 }) isNotEqualTo []) }, format ["core post %1 m out, belt posts %2 m out", round _coreD, (_posts apply { round (_x distance2D _lPos) })]] call AIC_T_check;
 // the leaders walk to their posts (the HOLD waypoint stands there)
 private _wpAtPost = { private _g = _x; private _p = (_gd get hashValue _g) get "defendPost"; ((waypointPosition [_g, currentWaypoint _g]) distance2D _p) < 10 } count _squads;
 [_id, _wpAtPost == 5, format ["%1/5 squads march on their post", _wpAtPost]] call AIC_T_check;

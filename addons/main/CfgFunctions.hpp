@@ -119,6 +119,11 @@ class CfgFunctions
             class garrisonPath {};
             class resettle {};
             class monitorGarrison {};
+            class postWatch {};
+            class postReach {};
+            class freePositions {};
+            class takePost {};
+            class nextPost {};
             class garrisonLayout {};
             class garrisonPost {};
             class garrisonVehicles {};

@@ -271,6 +271,7 @@ private _reposted = 0;
         // the new sentries are settled by AIC_fnc_monitorGarrison like the rest
         _rec set ["garrisonDone", false];
         _rec set ["garrisonTime", time];
+        _rec set ["garrisonWalk", 90 + 2 * _reach];
         _reposted = _reposted + 1;
     };
     _rec set ["nightSentries", [_night, _taskTime]];

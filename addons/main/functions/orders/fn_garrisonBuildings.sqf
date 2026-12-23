@@ -33,7 +33,8 @@
  *        a building within 20 m of one already used is skipped while others
  *        remain, so one squad covers a street, not a single house. High
  *        positions and positions near the threat go first within a
- *        building. A position is claimed through the building variable
+ *        building; one the AI cannot get to is left out as soon as somebody
+ *        has failed there (AIC_fnc_postReach). A position is claimed through the building variable
  *        "AIC_claims" and the unit variable "AIC_buildingPos", so two groups
  *        in one town never take the same spot.
  *     4. Perimeter. Whoever is left (open ground, a full town) spreads on a
@@ -92,6 +93,7 @@ private _free = (units _group) select {
 if (alive _leader && {isNull objectParent _leader} && {!isPlayer _leader}) then {_free pushBack _leader};
 if (_free isEqualTo []) exitWith {0};
 private _total = count _free;
+{_x setVariable ["AIC_garrisonMoves", nil]} forEach _free;
 
 // release any ex-gunner whose static weapon is gone
 private _relGunners = [];
@@ -147,22 +149,13 @@ private _fnc_freePositions = {
     params ["_b"];
     private _key = hashValue _b;
     if (_key in _bpCache) exitWith {+(_bpCache get _key)};
-    private _taken = ([_b] call AIC_fnc_claimPos) apply {_x select 0};
-    private _bps = (_b buildingPos -1) select {
-        (((_x select 0) != 0) || {(_x select 1) != 0}) && {!(_x in _taken)}
-    };
+    private _bps = [_b] call AIC_fnc_freePositions;
     _bpCache set [_key, _bps];
     +_bps
 };
 private _fnc_claim = {
     params ["_unit", "_b", "_bp", "_stance"];
-    [_unit, "doMove", _bp] call AIC_fnc_do;
-    _unit setVariable ["AIC_garrisonPos", _bp];
-    _unit setVariable ["AIC_buildingPos", _bp];
-    _unit setVariable ["AIC_building", _b];
-    _unit setVariable ["AIC_garrisonSpot", nil];
-    _unit setVariable ["AIC_garrisonStance", _stance];
-    [_b, _unit, _bp] call AIC_fnc_claimPos;
+    [_unit, _b, _bp, _stance] call AIC_fnc_takePost;
     private _key = hashValue _b;
     if (_key in _bpCache) then {
         private _cached = _bpCache get _key;
