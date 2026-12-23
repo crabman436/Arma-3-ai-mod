@@ -274,8 +274,8 @@ Each cycle the general parks a group when all of these hold:
   the task. A group still marching to a distant town is never parked on the
   way,
 - infantry defending a town have finished moving into their building
-  positions (or 120 s have passed since they started), so nobody freezes in
-  the street,
+  positions (or their time to walk there is over: one and a half minutes plus
+  a second per metre), so nobody freezes in the street,
 - its leader is not in COMBAT, and no enemy is near: no known contact and no
   enemy unit within `dynSimWakeRange` (surrendered or captured units don't
   count).
@@ -367,19 +367,26 @@ Each cycle the garrison system:
    transport ride still count for their home, so lending a truck doesn't
    trigger a refill.
 
-Infantry on DEFEND take real positions once they arrive:
+Infantry on DEFEND take real positions. A squad on foot runs to its place, and
+from 350 m away every man goes straight to his own position:
 
 - Each squad gets a **sector** of the town, the slice the other defenders
   cover least, so several squads spread around the place instead of stacking
   in its middle. The first squad takes the threatened side.
-- A **large place** (a city, an airfield: the built-up area is wider than
-  200 m) is held in layers. The commander reads the town once: how far out
-  the houses stand, which roads come in, where the open ground on the ring
-  is. Each squad then gets a **post** of its own on its sector: most squads in
-  the **belt** a little over halfway out through the built-up area, every
-  fourth squad in the **core** as the reserve. A squad takes its positions
-  within 80–150 m of its post, so a Kavala-sized garrison covers the whole
-  town instead of the 200 m around its centre. A village is still one area.
+- A **large town** is divided into **blocks** 130 m wide. Every squad gets a
+  block of its own while there are free ones, then a second squad joins the
+  first on each. The first squads spread evenly over the town, later ones fill
+  the gaps, and with a threat known its side fills first. Two objectives that
+  overlap, such as a town and the HQ inside it, share the blocks, so their
+  squads do not stack up. A squad takes its positions within 80 m of the middle
+  of its block.
+- A **large place with few houses** (an airfield: more than 200 m across) is
+  held in layers. The commander reads the place once: how far out the houses
+  stand, which roads come in, where the open ground on the ring is. Each squad
+  then gets a **post** of its own on its sector: most squads in the **belt** a
+  little over halfway out, every fourth squad in the **core** as the reserve. A
+  squad takes its positions within 80–150 m of its post. A village is still
+  one area.
 - Up to half of the group mans empty, armed static weapons in the area.
   Mortars are left alone.
 - A squad of four or more posts one **sentry**, seven or more two, in the
@@ -403,7 +410,8 @@ Infantry on DEFEND take real positions once they arrive:
 Vehicles of a garrison each get a **post of their own** (`garrisonVehiclePosts`):
 a spot beside each road coming into the place, 20 m inside the ring and off
 the road, facing out along it, the threatened side first; then open high
-ground on the ring where no road comes in; whatever is left near the centre.
+ground on the ring where no road comes in; then, in a large town, the side of
+a street in each block; whatever is left near the centre.
 Cars, APCs and tanks drive to their posts, stop, watch outward (or the threat)
 and switch their engines off. A mechanised squad's men get out and take
 positions in the buildings and cover round their APC; they get back in with
@@ -413,13 +421,16 @@ count as defenders and are never sent to fill another garrison.
 
 At a base, vehicles wait in a **motor pool**: rows of parking places on open,
 flat ground, engines off, with a separate helicopter park of invisible helipads.
+In a base inside a town only trucks do; fighting vehicles take posts in the
+streets.
 A group keeps its place while it is away on a ride. When enemies come near,
 armed vehicles leave the park for the threatened side, and return afterwards.
 
 Patrols walk a route around the edge of the place, stopping to look around, and
 armed cars also drive to the next owned objective and back. Tanks and APCs do
 not patrol. A second group at a place goes on patrol, the third defends, and so
-on, so one group always holds the place itself.
+on, so one group always holds the place itself. From eight groups on, only one
+in four goes on patrol.
 
 When a threat cluster comes within 800 m of a garrisoned objective's edge, the
 garrison **stands to**. Its patrols come in and take positions facing the

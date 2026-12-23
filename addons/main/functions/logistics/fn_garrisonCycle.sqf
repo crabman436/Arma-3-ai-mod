@@ -56,7 +56,8 @@
              stripped first, then largest surplus, then role match (ARMOR/MECH
              vs enemy armor or open terrain, INF for urban), then distance.
           4. Groups at their home with task IDLE get DEFEND there, or PATROL
-             when the home already has more defenders than patrols (not QRF,
+             when the home already has more defenders than patrols (three times
+             as many from 8 groups on; not QRF,
              transport-only, AA, threatened, or shaken).
           5 & 6. Stand-to (including awake calm INF sector shifts) and night
              sentries (delegated to AIC_fnc_garrisonStandTo).
@@ -552,7 +553,8 @@ private _mix = createHashMap;
         private _m = _mix getOrDefault [_home, [0, 0]];
         // transport-only crews (trucks) wait at home for rides instead of
         // patrolling, and nobody starts a patrol into a coming attack
-        private _patrol = (_m select 0) > (_m select 1)
+        // (one patrol per defender at first, one per three in a big garrison)
+        private _patrol = (_m select 0) > (_m select 1) * ([1, 3] select ((_m select 0) + (_m select 1) >= 8))
             // infantry and armed cars patrol, tanks and APCs stand ready
             && { (_rec getOrDefault ["type", ""]) in ["INF", "MOTOR"] }
             && { !((_rec getOrDefault ["antiAir", false]) isEqualTo true) }

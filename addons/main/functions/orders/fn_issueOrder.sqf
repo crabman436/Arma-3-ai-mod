@@ -471,7 +471,17 @@ private _ok = switch (_task) do {
         private _sector = -1;
         private _post = [];
         private _postR = 0;
-        if (_type == "INF" && {_objective isNotEqualTo ""} && {count _objRec > 0}) then {
+        // a large town: a block of its own (AIC_fnc_garrisonBlock)
+        private _block = if (_type == "INF" && {_objective isNotEqualTo ""} && {count _objRec > 0}) then {
+            [_cmd, _group, _objRec, _threatPos] call AIC_fnc_garrisonBlock
+        } else {[]};
+        if (_block isNotEqualTo []) then {
+            _post = _block select 0;
+            _postR = _block select 1;
+            _sector = _block select 2;
+        };
+        if (_block isEqualTo [] && {_type == "INF"} && {_objective isNotEqualTo ""} && {count _objRec > 0}) then {
+            _record deleteAt "defendBlock";
             _sector = _record getOrDefault ["defendSector", -1];
             private _band = _record getOrDefault ["defendBand", ""];
             if !(_band isEqualType "") then {_band = ""};
@@ -544,8 +554,12 @@ private _ok = switch (_task) do {
         _record set ["defendPost", _post];
         _record set ["defendPostR", _postR];
         // (the radius the men take their positions in: AIC_fnc_monitorOrders reads it from the record)
-        // at a quiet base vehicles wait in the motor pool
-        private _park = if (!_antiAir && {_threatPos isEqualTo []} && {_type in ["MOTOR", "MECH", "ARMOR"]}) then {
+        // at a quiet base vehicles wait in the motor pool (not in the middle of
+        // a town: there the fighting vehicles take posts in the streets)
+        private _park = if (
+            !_antiAir && {_threatPos isEqualTo []} && {_type in ["MOTOR", "MECH", "ARMOR"]}
+            && {_rear || {count _objRec == 0} || {!(([_objRec] call AIC_fnc_garrisonLayout) getOrDefault ["town", false])}}
+        ) then {
             [_cmd, _group, _objRec] call AIC_fnc_parkSlot
         } else {
             []

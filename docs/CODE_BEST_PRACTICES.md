@@ -218,6 +218,7 @@ Verified Arma 3 engine behaviors that affect AI Commander code:
 - **`doSuppressiveFire`:** fires a random burst count that cannot be cancelled mid-burst (so aborting fire near advancing friendlies incurs an engine delay). Passing an array of same-group units runs in one command, and passing `PositionASL` avoids `getPosWorld` mismatch on non-target objects.
 - **`setGroupOwner`:** rapid back-to-back transfers can strip AI loadouts and dismount leaders of stationary vehicles, and locality-local commands (`forceSpeed`, `disableAI`, `limitSpeed`) do not survive transfer. Space/throttle transfers and clear order/path state (`setMarch`, `garrisonPath`) before transferring.
 - **`hashValue` of a group (tested in-game, 2.22):** the engine gives a new group the hash of a deleted one. A map keyed by group hash has to check that the stored group is the one asked for (`AIC_fnc_registerGroups`), or a new group is taken for a known one and never gets orders.
+- **`unitReady` (tested in-game, 2.22):** never becomes true for a man who hangs on something on his way. Wait with a timeout on the distance moved as well.
 
 ## 11. Before you commit
 

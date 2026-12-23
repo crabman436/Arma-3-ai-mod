@@ -24,13 +24,23 @@
  *       high open ground off the houses, trees, roads and runways
  *       (AIC_fnc_bestPlace, flat for a vehicle), where a vehicle or an
  *       observation post stands when no road comes in from that side.
+ *     - "town": AIC_TOWN_DENSITY houses per square km or more.
+ *     - "blocks": a large place divided into blocks (AIC_fnc_garrisonBlock,
+ *       AIC_fnc_garrisonVehicles): the cells of one map-wide grid of
+ *       AIC_BLOCK_SIZE m with at least two houses, [id "<x>_<y>", post
+ *       beside the house nearest the cell's middle, distance and bearing
+ *       from the centre, street spot [position, bearing] or []], in fill
+ *       order: the middle first, then each time the block farthest from
+ *       those before it (the outer fifth later), so the first n blocks cover the place evenly for
+ *       any n. Empty with fewer than AIC_BLOCKS_MIN such cells.
  *
  * Parameters:
  *   0: HASHMAP - objective record ("pos", "radius")
  *
  * Returns:
  *   HASHMAP - "radius", "builtR", "ringR", "large", "houses", "approaches",
- *             "outposts" (empty map for a record without position)
+ *             "outposts", "town", "blocks" (empty map for a record without
+ *             position)
  *
  * Example:
  *   private _layout = [_objRec] call AIC_fnc_garrisonLayout;
@@ -119,8 +129,59 @@ for "_b" from 0 to 315 step 45 do {
     if (_q isNotEqualTo [] && {!([_q] call AIC_fnc_onRunway)}) then {_outposts pushBack [_b, _q]};
 };
 
+// --- blocks: the cells of a map-wide grid with houses in them -----------------------
+private _blocks = [];
+if (_large && {_n >= AIC_LAYOUT_MIN_HOUSES}) then {
+    private _dy = AIC_BLOCK_SIZE * 0.87;
+    private _cells = [];
+    for "_j" from (floor (((_c select 1) - _builtR) / _dy)) to (ceil (((_c select 1) + _builtR) / _dy)) do {
+        private _shift = if (_j % 2 == 0) then {0} else {AIC_BLOCK_SIZE / 2};
+        for "_i" from (floor (((_c select 0) - _builtR) / AIC_BLOCK_SIZE)) to (ceil (((_c select 0) + _builtR) / AIC_BLOCK_SIZE)) do {
+            private _p = [_i * AIC_BLOCK_SIZE + _shift, _j * _dy, 0];
+            private _d = _p distance2D _c;
+            if (_d > _builtR) then {continue};
+            private _near = nearestTerrainObjects [_p, ["HOUSE", "BUILDING", "CHURCH", "CHAPEL", "HOSPITAL"], AIC_BLOCK_SIZE * 0.55, true, true];
+            if (count _near < 2) then {continue};
+            private _h = getPosATL (_near select 0);
+            private _post = _h getPos [6, _h getDir _c];
+            if (surfaceIsWater _post) then {continue};
+            _post = [_post select 0, _post select 1, 0];
+            // a place for a vehicle: at the side of the block's street, looking out along it
+            private _street = [];
+            {
+                private _info = getRoadInfo _x;
+                _info params ["_type", "_w", "_ped", "", "", "", "_beg", "_end", ["_bridge", false]];
+                if (_type in ["MAIN ROAD", "ROAD", "TRACK"] && {!_ped} && {!_bridge}) exitWith {
+                    private _dir = _beg getDir _end;
+                    if (([_dir, _c getDir _x] call _fnc_angDiff) > 90) then {_dir = (_dir + 180) % 360};
+                    private _s = (getPosATL _x) getPos [((_w / 2) - 1.5) max 1, _dir + 90];
+                    _street = [[_s select 0, _s select 1, 0], _dir];
+                };
+            } forEach (_post nearRoads (AIC_BLOCK_SIZE * 0.45));
+            _cells pushBack [format ["%1_%2", _i, _j], _post, _c distance2D _post, _c getDir _post, _street];
+        };
+    };
+    if (count _cells >= AIC_BLOCKS_MIN) then {
+        // fill order (greedy: the block farthest from those already chosen;
+        // the outermost houses count half, a small garrison does not start there)
+        private _gap = _cells apply {1e6 - (_x select 2)};
+        private _worth = _cells apply {[1, 0.5] select ((_x select 2) > 0.8 * _builtR)};
+        for "_k" from 1 to (count _cells) do {
+            private _best = 0;
+            {if (_x * (_worth select _forEachIndex) > (_gap select _best) * (_worth select _best)) then {_best = _forEachIndex}} forEach _gap;
+            private _b = _cells select _best;
+            _blocks pushBack _b;
+            private _bp = _b select 1;
+            {_gap set [_forEachIndex, (_gap select _forEachIndex) min ((_x select 1) distance2D _bp)]} forEach _cells;
+            _gap set [_best, -1e6];
+        };
+    };
+};
+
 _layout = createHashMapFromArray [
     ["radius", _r],
+    ["town", _n >= AIC_TOWN_DENSITY * pi * (_builtR / 1000) ^ 2],
+    ["blocks", _blocks],
     ["builtR", _builtR],
     ["ringR", _ringR],
     ["large", _large],
@@ -131,9 +192,9 @@ _layout = createHashMapFromArray [
 _layouts set [_layoutKey, _layout];
 _obj set ["layout", _layout];
 
-["garrison: layout of '%1': %2 houses, built up to %3 m of %4, %5 approaches, %6 outposts%7", [
+["garrison: layout of '%1': %2 houses, built up to %3 m of %4, %5 approaches, %6 outposts%7, %8 blocks", [
     _obj getOrDefault ["name", _obj getOrDefault ["id", ""]], _n, round _builtR, round _r,
-    count _approaches, count _outposts, ["", " (held in posts)"] select _large
+    count _approaches, count _outposts, ["", " (held in posts)"] select _large, count _blocks
 ]] call AIC_fnc_log;
 
 _layout

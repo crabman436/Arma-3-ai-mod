@@ -22,7 +22,7 @@
  *       without one (doWatch). A unit whose move ended short of its spot
  *       (unitReady away from it: a door the engine gave up on, a blocked
  *       path) is sent once more (unit variable "AIC_garrisonRetry"); the
- *       second time, or 120 s after "garrisonTime", it is stopped where it
+ *       second time, or "garrisonWalk" s after "garrisonTime", it is stopped where it
  *       is, crouched ("MIDDLE": nobody stands in the street), watching like
  *       the others. Gunners that have not reached their gun are left alone
  *       until the timeout. When no unit is left to place, "garrisonDone" =
@@ -98,23 +98,33 @@ if (_valid && {(_rec getOrDefault ["garrisonDone", false]) isEqualTo true}) exit
 if (!_valid) exitWith {
     _radius = (_radius min 200) max 30;
     private _done = false;
+    // a squad on foot goes straight to its positions once it is near, instead
+    // of gathering at the post first (not under fire: then it fights its way)
+    private _early = _leader distance2D _center < (AIC_GARRISON_EARLY max _radius)
+        && {(time - (_rec getOrDefault ["lastEngaged", -1e6])) > 30}
+        && {((units _group) findIf {alive _x && {!isNull objectParent _x}}) < 0};
     // (also a leader that stopped short of that ring but near the place,
     // once the order is older than AIC_STUCK_TIMEOUT: it would wait forever)
     private _d = _leader distance2D _center;
-    if (_d < (((_radius * 0.5) max 50) + 30)
+    if (_early || {_d < (((_radius * 0.5) max 50) + 30)}
         || {_d < (_radius + 80) && {(time - (_rec getOrDefault ["taskTime", time])) > AIC_STUCK_TIMEOUT}}) then {
         private _sent = [_group, _center, _radius, _threatPos, _manStatics, _sector] call AIC_fnc_garrisonBuildings;
         _done = _sent == 0;
         _rec set ["garrisonToken", _token];
         _rec set ["garrisonTime", time];
+        // time to walk there: a position lies up to the radius beyond the
+        // post, and a man walks 1.5 m/s round the houses (whoever runs out
+        // of time is halted in the open)
+        _rec set ["garrisonWalk", 90 + _d + _radius];
         _rec set ["garrisonDone", _done];
     };
     _done
 };
 
-// --- garrisoned: stop units at their positions, give up after 120 s
+// --- garrisoned: stop units at their positions, give up once the time to walk
+// there is over
 private _age = time - (_rec getOrDefault ["garrisonTime", time]);
-private _timedOut = _age > 120;
+private _timedOut = _age > (_rec getOrDefault ["garrisonWalk", 120]);
 private _atSpot = [];
 private _unassign = [];
 private _stopUnits = [];
@@ -142,6 +152,19 @@ private _watchOut = [];
             // unitReady knows only local units: one on a headless client is
             // "ready" once it stands still (wait past RPC arrival at t=0)
             private _ready = if (local _x) then {unitReady _x} else {_age > 5 && {(abs (speed _x)) < 0.5}};
+            // a man caught on something never gets "ready": standing still for
+            // AIC_GARRISON_STILL s counts as the end of his move
+            if (!_ready && {!_there} && {_age > AIC_GARRISON_STUCK_AFTER}) then {
+                private _still = _x getVariable ["AIC_garrisonStill", []];
+                if (_still isEqualTo [] || {((_still select 0) distance (getPosASL _x)) > 2}) then {
+                    _x setVariable ["AIC_garrisonStill", [getPosASL _x, time]];
+                } else {
+                    if ((time - (_still select 1)) > AIC_GARRISON_STILL) then {
+                        _ready = true;
+                        _x setVariable ["AIC_garrisonStill", nil];
+                    };
+                };
+            };
             if (_ready && {!_there} && {!_timedOut} && {!(_x getVariable ["AIC_garrisonRetry", false])}) then {
                 // the move ended short of the spot (a door the engine gave up
                 // on, a blocked path): once more before it settles for the open
@@ -169,6 +192,7 @@ private _watchOut = [];
                     };
                     _x setVariable ["AIC_garrisonPos", nil];
                     _x setVariable ["AIC_garrisonRetry", nil];
+                    _x setVariable ["AIC_garrisonStill", nil];
                     // at his spot: nowhere to walk (AIC_fnc_garrisonPath)
                     if (_there) then {
                         _x setVariable ["AIC_garrisonSpot", _bp];
