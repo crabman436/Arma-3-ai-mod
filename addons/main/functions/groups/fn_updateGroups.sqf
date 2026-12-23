@@ -14,6 +14,21 @@
  *                    truck or transport helicopter crew, which carries
  *                    others and never fights (a few passengers the
  *                    mission maker put aboard do not make it an attack group)
+ *     - "crewLost" = since when a crew ("crewMen", AIC_fnc_newGroupRecord:
+ *                    the group was the crew of a vehicle and nothing else
+ *                    when it came under command) has had none it could
+ *                    drive within 300 m ("crewVehicles": what it drove
+ *                    last). Not for a crew that rests or works beside its
+ *                    vehicle (AIC_fnc_crewOut) or is towed along with it
+ *                    (task "TOW", AIC_fnc_towCycle). Pilots and drivers are no
+ *                    infantry: with "crewsGoHome" (and "useMorale",
+ *                    "recoverBroken") such a group counts as broken from
+ *                    AIC_CREW_LOST s on, until it has a vehicle again
+ *                    ("crewUntil": the "brokenUntil" set for that). It falls
+ *                    back like a broken one, once ("crewSent"), when it has
+ *                    something to attack or is neither in a held place nor
+ *                    beside its broken-down vehicle; in those the garrison
+ *                    system has it
  *     - reorganisation: a group at or below "retreatThreshold" that has
  *                    held a base it owns (task DEFEND there) for
  *                    AIC_REORG_TIME s without being engaged for
@@ -105,6 +120,8 @@ private _recentLosses = createHashMap;   // hashValue group -> men killed within
 private _ownZones = [];                  // [pos, radius] of the objectives the side holds
 private _friendlyGrid = createHashMap;   // [gx, gy] (400 m) -> [[grpKey, power], ...]
 private _breaks = [];                    // [group, record] that broke this cycle
+private _recover = ([_commander, "recoverBroken"] call AIC_fnc_getSetting) isEqualTo true;
+private _crewsHome = _recover && {([_commander, "crewsGoHome"] call AIC_fnc_getSetting) isEqualTo true};
 if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
 private _atCache = AIC_ns getOrDefault ["atLauncherClasses", createHashMap];
 AIC_ns set ["atLauncherClasses", _atCache];
@@ -327,7 +344,10 @@ if (_useMorale) then {
             private _grpLdr = [_grp, false] call AIC_fnc_groupLeader;
             private _ordered = [];
             if (_driven isEqualTo []) then {
-                _driven = (_record getOrDefault ["ownVehicles", []]) select {
+                private _owns = +(_record getOrDefault ["ownVehicles", []]);
+                // (a crew takes its vehicle again if somebody has repaired it since)
+                if ("crewLost" in _record) then {{_owns pushBackUnique _x} forEach (_record getOrDefault ["crewVehicles", []])};
+                _driven = _owns select {
                     private _ad = assignedDriver _x;
                     alive _x && {isNull (driver _x)}
                     && {isNull _ad || {!alive _ad} || {(group _ad) isEqualTo _grp}}
@@ -389,6 +409,25 @@ if (_useMorale) then {
                 }
                 && {(_driven findIf {([_x] call AIC_fnc_vehicleArmament) > 0}) < 0};
             _record set ["transportOnly", _transportOnly];
+            if (_record getOrDefault ["crewMen", false]) then {
+                if (_driven isNotEqualTo []) then {_record set ["crewVehicles", +_driven]};
+                // (others have joined it: a squad now)
+                if ((count _alive) > AIC_CREW_MEN) then {_record set ["crewMen", false]};
+                // one it sits in or rests beside, or can get into (a crew that is
+                // towed along has the task "TOW"; one that waits for its vehicle does not fight)
+                if (!_crewsHome || {!_useMorale} || {_crewed isNotEqualTo []} || {(count _alive) > AIC_CREW_MEN}
+                    || {(_record getOrDefault ["task", ""]) isEqualTo "TOW"}
+                    || {(_driven findIf {canMove _x && {(fuel _x) >= 0.01} && {!isNull _grpLdr} && {(_grpLdr distance2D _x) < 300}}) >= 0}) then {
+                    if ("crewLost" in _record) then {
+                        // broken for that alone: no more
+                        if ((_record getOrDefault ["brokenUntil", -1]) isEqualTo (_record getOrDefault ["crewUntil", -2])
+                            && {(_record getOrDefault ["morale", 1]) >= AIC_MORALE_BREAK}) then {_record set ["brokenUntil", -1]};
+                        {_record deleteAt _x} forEach ["crewLost", "crewSent", "crewUntil"];
+                    };
+                } else {
+                    if !("crewLost" in _record) then {_record set ["crewLost", time]};
+                };
+            };
             // anti-air crews protect what they stand next to: never sent to fight on the ground
             _record set ["antiAir", _crewed isNotEqualTo [] && {(_crewed findIf {!([_x] call AIC_fnc_isAntiAir)}) < 0}];
             {
@@ -543,6 +582,25 @@ if (_useMorale) then {
                 private _canBreak = (_record getOrDefault ["type", "INF"]) in ["INF", "MOTOR", "MECH", "ARMOR"]
                     && {!_transportOnly};
                 private _taskNow = _record getOrDefault ["task", "IDLE"];
+                // pilots and drivers without a vehicle do not attack on foot
+                if (_canBreak && {"crewLost" in _record} && {(time - (_record get "crewLost")) > AIC_CREW_LOST} && {!(_taskNow in ["TRANSPORT", "TRANSPORTED", "RTB"])}) then {
+                    _broken = true;
+                    private _noVehicle = time + AIC_MORALE_BROKEN_TIME;
+                    _record set ["brokenUntil", _noVehicle];
+                    _record set ["crewUntil", _noVehicle];
+                    private _stays = !(_taskNow in ["ATTACK", "REINFORCE", "RECON", "PATROL", "PURSUE", "SUPPORT"])
+                        && {((_record getOrDefault ["crewVehicles", []]) findIf {alive _x && {(_lPos distance2D _x) < 250}}) >= 0
+                            || {(_ownZones findIf {(_lPos distance2D (_x select 0)) < (_x select 1)}) >= 0}};
+                    // (once, but again when the place it was in is lost)
+                    if (_stays) then {_record deleteAt "crewSent"} else {
+                        if (!("crewSent" in _record) && {_taskNow isNotEqualTo "RETREAT"} && {count (_record getOrDefault ["recover", createHashMap]) == 0}) then {
+                            _record set ["brokenPos", _lPos];
+                            _justBroke = true;
+                            _breaks pushBack [_grp, _record];
+                        };
+                        _record set ["crewSent", time];
+                    };
+                };
                 if (!_broken && {_prev >= AIC_MORALE_BREAK} && {_morale < AIC_MORALE_BREAK} && {_canBreak}) then {
                     if (_taskNow in ["TRANSPORT", "TRANSPORTED", "RTB"]) then {
                         // defer dropping below AIC_MORALE_BREAK until dismount/arrival
@@ -580,7 +638,6 @@ if (_useMorale) then {
 // --- broken groups fall back to their rally point (after the loop: issueOrder
 // may wake groups and change records); with "recoverBroken" infantry falls back
 // to a rally spot about a kilometre away, from where AIC_fnc_recoverCycle takes it home
-private _recover = ([_commander, "recoverBroken"] call AIC_fnc_getSetting) isEqualTo true;
 private _together = ([_commander, "fallBackTogether"] call AIC_fnc_getSetting) isEqualTo true;
 private _defSmokeOn = (([_commander, "useSmoke"] call AIC_fnc_getSetting) isEqualTo true)
     && { ([_commander, "useArtillery"] call AIC_fnc_getSetting) isEqualTo true };
@@ -619,9 +676,9 @@ private _defSmokeOn = (([_commander, "useSmoke"] call AIC_fnc_getSetting) isEqua
                 _record set ["home", _base];
                 _record set ["homeTime", time];
             };
-            ["updateGroups: %1 group %2 broke (morale %3), falls back to %4 %5 m away%6", [
+            ["updateGroups: %1 group %2 %3, falls back to %4 %5 m away%6", [
                 _commander getOrDefault ["side", sideUnknown], groupId _grp,
-                (round ((_record getOrDefault ["morale", 0]) * 100)) / 100,
+                if ("crewLost" in _record) then {"has lost its vehicle"} else {format ["broke (morale %1)", (round ((_record getOrDefault ["morale", 0]) * 100)) / 100]},
                 [mapGridPosition _spot, format ["'%1'", _place]] select (_place isNotEqualTo ""),
                 round (_spot distance2D _brLdr),
                 ["", format [", home '%1'", _base]] select (_base isNotEqualTo "")

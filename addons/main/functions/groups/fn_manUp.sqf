@@ -36,7 +36,7 @@ if (isNull _group || {(_group call _near) > 600}) then {
     private _best = 200;
     {
         if (_y isEqualType createHashMap && {(_y getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH"]}
-            && {!((_y getOrDefault ["transportOnly", false]) isEqualTo true)} && {(_y getOrDefault ["cache", []]) isEqualTo []}) then {
+            && {!((_y getOrDefault ["transportOnly", false]) isEqualTo true)} && {!("crewLost" in _y)} && {(_y getOrDefault ["cache", []]) isEqualTo []}) then {
             private _g = _y getOrDefault ["group", grpNull];
             private _d = if (isNull _g) then {1e9} else {_g call _near};
             if (_d < _best) then {_best = _d; _group = _g};

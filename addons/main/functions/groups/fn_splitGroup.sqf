@@ -146,6 +146,7 @@ private _new = [];
         _cmd set ["teamCounter", _teamId];
     };
     private _r = [_grp, _cmd] call AIC_fnc_newGroupRecord;
+    _r set ["crewMen", false]; // (part of a squad)
     _r set ["home", _rec getOrDefault ["home", ""]];
     _r set ["rideAbortTime", _rec getOrDefault ["rideAbortTime", -1e6]];
     {

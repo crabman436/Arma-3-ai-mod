@@ -38,6 +38,7 @@ if (((units _group) findIf { isPlayer _x || { alive _x && { !isNull objectParent
 private _fnc_free = {
     params ["_r"];
     !((_r get "group") getVariable ["AIC_noSplit", false])
+    && { !("crewLost" in _r) } // (a crew without its vehicle is no squad)
     && { (time - (_r getOrDefault ["lastEngaged", -1e6])) > 60 }
     && { (time - (_r getOrDefault ["joinedAt", -1e6])) > AIC_JOIN_SETTLE }
 };
