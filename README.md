@@ -317,10 +317,11 @@ helicopter waits up to two minutes for its riders once the first squad is
 aboard, sets everybody down at the same LZ, and goes home once the last
 squad is out. Fast-rope rides take no riders.
 
-Two helicopters never land on the same spot: a ride's pickup and drop LZs
-keep 80 m from the LZs of the other rides under way, and a helicopter whose
-LZ another transport helicopter is just landing on or sitting on holds its
-landing until that one has gone.
+Transport helicopters under way at the same time fly at heights 25 m apart, as
+AI pilots do not avoid each other. Two helicopters never land on the same spot:
+a ride's pickup and drop LZs keep 80 m from the LZs of the other rides under
+way, and a helicopter whose LZ another transport helicopter is just landing on
+or sitting on holds its landing until that one has gone.
 
 ### Bases and garrisons
 
@@ -534,7 +535,9 @@ assembly area, or as soon as the group is engaged or knows of enemies within
 Positions come from the engine's own terrain scoring: landing zones on open
 flat ground, assembly areas in woods and folds, flanking points through cover,
 motor pools on flat open ground. Vehicles on overwatch pick high ground that
-has a line of sight to the town. Helicopters land on their own helipad at the
+has a line of sight to the town. A helicopter gets a spot with room for its
+rotors: no trees, buildings or power lines near it, level ground, and at least
+80 m to the next helicopter's spot. Helicopters land on their own helipad at the
 landing zone and in the park, rather than on whatever pad is nearest.
 
 Intel comes from one engine target query per group leader, so the general
@@ -570,6 +573,9 @@ DEFEND farther than `transportMinDistance` away gets a ride if one is free:
   fight with it. Unarmed crews go home at once, to be used again.
 - Unarmed or lightly armed vehicles are preferred over IFVs, so fighting
   vehicles stay in the fight; tanks never carry troops.
+- A helicopter that cannot land at its drop tries up to two other places near by,
+  each away from the ones before. If none works it brings its squads home, and
+  the general plans with them again.
 - A helicopter that cannot land at its drop for 5 minutes lets its squad jump
   (high enough); troops in an aircraft nobody flies any more (pilot dead,
   airframe destroyed) bail out by parachute when it is at least 75 m up, and
@@ -692,6 +698,14 @@ then back to its loiter. The crew is told everything the general knows about
 the target and pointed at the most valuable vehicle there. An aircraft already
 up with ammunition left goes straight on to the next target instead of waiting
 for the cooldown. Crews on CAS are raised to the `casSkill` setting.
+
+AI pilots fire guided missiles only at vehicles that show up warm and stand
+within the server's object view distance, which is just 800 m on a dedicated
+server that sets nothing else. So while a plane is on its attack run, parked
+vehicles your troops have seen are marked for it, and a dedicated server's
+object view distance is raised to nearly its view distance (1600 m by default)
+and set back afterwards. With a longer view distance set by the mission, planes
+fire from further away.
 
 A plane that is out of ammunition, below 30 % fuel or damaged lands at an
 **airfield the general holds**: any of the map's airfields within 500 m of an

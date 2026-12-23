@@ -8,6 +8,11 @@
         AIC_fnc_transportCycle). Updates the cargo record flag, tries counter,
         transport "lzMoveState" (shared across promoted riders), helipad
         (except "hotRope"), position keys, and transport waypoint.
+        The drop LZ is moved up to AIC_LZ_MOVES times per ride, away from every
+        LZ the helicopter could not land at (transport "badLz": [ride id,
+        positions]); pickup, hot LZ and rope spot once. Leg "home" brings the
+        ride back to the centre given, whatever was moved before, and starts
+        the list anew.
 
     Parameters:
         0: HASHMAP - commander
@@ -15,7 +20,7 @@
         2: HASHMAP - transport group record
         3: GROUP   - transport group
         4: OBJECT  - transport helicopter
-        5: STRING  - leg: "pickup", "drop", or "hotRope"
+        5: STRING  - leg: "pickup", "drop", "home" or "hotRope"
         6: ARRAY   - active transport helicopters to keep clear of
         7: ARRAY   - active transport group records
         8: HASHMAP - commander groupData
@@ -109,12 +114,18 @@ if (_leg isEqualTo "hotRope") exitWith {
 
 private _isPickup = _leg isEqualTo "pickup";
 if (_flag isEqualTo "") then { _flag = ["dropLzMoved", "pickupLzMoved"] select _isPickup; };
-if (_rec getOrDefault [_flag, false]) exitWith { false };
+private _isHome = _leg isEqualTo "home";
 private _ridPre = _tRec getOrDefault ["rideId", -1];
+// LZs of this ride it could not land at (drop LZ only)
+private _badRec = _tRec getOrDefault ["badLz", [-2, []]];
+private _bad = if (!_isHome && { _badRec isEqualType [] } && { count _badRec >= 2 } && { (_badRec select 0) isEqualTo _ridPre }) then { +(_badRec select 1) } else { [] };
+private _isDropMove = _flag isEqualTo "dropLzMoved";
+if (_isDropMove && { count _bad >= AIC_LZ_MOVES }) exitWith { false };
+if (!_isDropMove && { _rec getOrDefault [_flag, false] }) exitWith { false };
 private _msPre = _tRec getOrDefault ["lzMoveState", [-2, []]];
-if (_msPre isEqualType [] && { count _msPre >= 2 } && { (_msPre select 0) isEqualTo _ridPre } && { _flag in (_msPre select 1) }) exitWith { false };
+if (!_isDropMove && { _msPre isEqualType [] } && { count _msPre >= 2 } && { (_msPre select 0) isEqualTo _ridPre } && { _flag in (_msPre select 1) }) exitWith { false };
 // (a search that finds nothing does not use the move up; three tries)
-private _tries = (_rec getOrDefault [_flag + "Tries", 0]) + 1;
+private _tries = if (_isHome) then { 1 } else { (_rec getOrDefault [_flag + "Tries", 0]) + 1 };
 _rec set [_flag + "Tries", _tries];
 if (_tries > 3) exitWith { false };
 private _posKey = ["dropPos", "pickupPos"] select _isPickup;
@@ -126,29 +137,45 @@ private _c = [_old select 0, _old select 1, 0];
 // a hot LZ is moved AIC_LZ_OFFSET_HELI short of the threat: search only so
 // far around that spot that the new pad stays out of AIC_HOT_LZ_RADIUS
 private _maxR = [400, (AIC_LZ_OFFSET_HELI - AIC_HOT_LZ_RADIUS - 20) max 50] select (_flag isEqualTo "hotLzMoved");
+// (nor back to an LZ that did not work)
+if (_isDropMove && { !_isHome }) then { _bad pushBack _c; };
+private _fnc_notBad = {
+    params ["_q"];
+    count _bad < 2 || { (_bad findIf { (_x distance2D _q) < AIC_LZ_BAD_RADIUS }) < 0 }
+};
 private _p = [_c, 20, _maxR, 15, 0, 0.2, 0, [], [_c, _c]] call BIS_fnc_findSafePos;
 if (_p isEqualType [] && { count _p >= 2 }) then {
-    _p = [_p select 0, _p select 1, 0];
-    if (surfaceIsWater _p || { (_p distance2D _c) < 20 } || { !([_p] call _fnc_clearBusy) }) then { _p = []; };
+    // with room for its rotors (AIC_fnc_clearLz)
+    _p = [[_p select 0, _p select 1, 0], _veh, 60 min _maxR] call AIC_fnc_clearLz;
+    if (_p isEqualTo [] || { (_p distance2D _c) < 20 } || { (_p distance2D _c) > _maxR } || { !([_p] call _fnc_clearBusy) } || { !([_p] call _fnc_notBad) }) then { _p = []; };
 } else {
     _p = [];
 };
 if (_p isEqualTo []) then {
-    private _radii = [((AIC_LZ_SEPARATION + 40) min _maxR) max 25, _maxR];
+    // with room for the rotors, else at least flat and empty
+    private _r1 = ((AIC_LZ_SEPARATION + 40) min _maxR) max 25;
     {
-        private _rad = _x;
+        _x params ["_rad", "_roomy"];
         {
             private _q = _c getPos [_rad, _x];
             _q = [_q select 0, _q select 1, 0];
             if (!surfaceIsWater _q && { (_q distance2D _c) >= 20 } && { (_q distance2D _c) <= _maxR }
-                && { [_q] call _fnc_clearBusy }
-                && { (_q isFlatEmpty [12, -1, 0.25, 12, 0, false]) isNotEqualTo [] }) exitWith { _p = _q; };
+                && { [_q] call _fnc_clearBusy } && { [_q] call _fnc_notBad }
+                && { (_q isFlatEmpty [12, -1, 0.25, 12, 0, false]) isNotEqualTo [] }
+                && { !_roomy || { ([_q, _veh, 0] call AIC_fnc_clearLz) isNotEqualTo [] } }) exitWith { _p = _q; };
         } forEach [0, 90, 180, 270, 45, 135, 225, 315];
         if (_p isNotEqualTo []) exitWith {};
-    } forEach _radii;
+    } forEach [[_r1, true], [_maxR, true], [_r1, false], [_maxR, false]];
 };
+// (home: the spot itself rather than nothing, it took off from there)
+if (_p isEqualTo [] && { _isHome }) then { _p = _c; };
 if (_p isEqualTo []) exitWith { false };
 
+if (_isDropMove) then {
+    _tRec set ["badLz", [_ridPre, _bad]];
+    // the next move gets its own three tries
+    _rec set [_flag + "Tries", 0];
+};
 _rec set [_flag, true];
 private _rid = _tRec getOrDefault ["rideId", -1];
 private _ms = _tRec getOrDefault ["lzMoveState", [-2, []]];

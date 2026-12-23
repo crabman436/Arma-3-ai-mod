@@ -116,6 +116,8 @@ private _sWait = [west, [0, 0] call AIC_T_at, 4] call AIC_T_squad;
 (["B_Truck_01_transport_F", [300, 800] call AIC_T_at] call AIC_T_veh) params ["_truck2", "_tg2"];
 private _sRide = [west, [300, 815] call AIC_T_at, 4] call AIC_T_squad;
 private _sWalk = [west, [0, 1600] call AIC_T_at, 4] call AIC_T_squad;
+// (nothing left over from an earlier test may hurt them)
+{ _x allowDamage false; } forEach ((units _sWait) + (units _sRide) + (units _sWalk));
 private _heli = createVehicle ["B_Heli_Transport_01_F", [-300, -800] call AIC_T_at, [], 0, "FLY"];
 private _hg = createVehicleCrew _heli;
 private _sAir = [west, [-300, -780] call AIC_T_at, 4] call AIC_T_squad;
@@ -159,7 +161,7 @@ waitUntil {
 } forEach [[_rWait, _sWait, "RIDE", 120], [_rRide, _sRide, "RIDE", 120], [_rWalk, _sWalk, "WALK", 10], [_rAir, _sAir, "RIDE", 120]];
 private _fnc_aboard = { params ["_grp", "_veh"]; { alive _x && { (objectParent _x) isEqualTo _veh } } count (units _grp) };
 [_id, _ok1 && { (_rWait getOrDefault ["task", ""]) == "TRANSPORTED" } && { (_rWait getOrDefault ["transportPhase", ""]) == "PICKUP" }
-    && { ((_rWait getOrDefault ["dropPos", [0, 0, 0]]) distance2D _aPos) < 500 } && { ([_sWait, _truck1] call _fnc_aboard) == 0 },
+    && { ((_rWait getOrDefault ["dropPos", [0, 0, 0]]) distance2D _aPos) < 500 } && { ([_sWait, _truck1] call _fnc_aboard) == 0 } && { ({ alive _x } count (units _sWait)) == 4 },
     format ["setup: a squad waits on foot for the truck to base A (%1, %2)", _rWait getOrDefault ["task", ""], _rWait getOrDefault ["transportPhase", ""]]] call AIC_T_check;
 [_id, _ok2 && { (_rRide getOrDefault ["task", ""]) == "TRANSPORTED" } && { (_rRide getOrDefault ["transportPhase", ""]) == "RIDE" } && { ([_sRide, _truck2] call _fnc_aboard) == 4 },
     format ["setup: a squad rides in a truck to base A (%1, %2 aboard)", _rRide getOrDefault ["transportPhase", ""], [_sRide, _truck2] call _fnc_aboard]] call AIC_T_check;

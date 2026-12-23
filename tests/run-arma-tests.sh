@@ -99,7 +99,7 @@ for MISSION in $MISSIONS; do
     cp -r "$REPO/tests/missions/$MISSION" "$ARMA/MPMissions/"
     cp "$REPO/tests/missions/common/"*.sqf "$ARMA/MPMissions/$MISSION/"
     # soak length and (stress mission) groups per side for this run
-    printf '\nAIC_T_SOAK = %s;\nAIC_T_GROUPS = %s;\nAIC_T_HC = %s;\nAIC_T_ONLY = "%s";\n' "$SOAK" "${GROUPS_PER_SIDE:-80}" "$HC" "$ONLY_SQF" > "$ARMA/MPMissions/$MISSION/init.sqf"
+    printf '\nAIC_T_SOAK = %s;\nAIC_T_GROUPS = %s;\nAIC_T_ROUNDS = %s;\nAIC_T_HC = %s;\nAIC_T_ONLY = "%s";\n' "$SOAK" "${GROUPS_PER_SIDE:-80}" "${ROUNDS:-1}" "$HC" "$ONLY_SQF" > "$ARMA/MPMissions/$MISSION/init.sqf"
     cat > "$STAGE/server-$MISSION.cfg" <<CFG
 hostname = "aic-tests";
 password = "aic-local-only";

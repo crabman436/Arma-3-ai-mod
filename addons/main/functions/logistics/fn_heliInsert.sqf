@@ -176,7 +176,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
             [_tGroup, false] call AIC_fnc_setMarch;
             _aware = false;
         };
-        [_veh, "flyInHeight", [100, false]] call AIC_fnc_do;
+        [_veh, "flyInHeight", [[_veh] call AIC_fnc_flightLevel, false]] call AIC_fnc_do;
         _forced = false;
     };
     private _fnc_release = {
@@ -254,7 +254,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
         _cRec set ["landOrderTime", time];
         _landTime = time;
         _low = false;
-        [_veh, "flyInHeight", [100, false]] call AIC_fnc_do;
+        [_veh, "flyInHeight", [[_veh] call AIC_fnc_flightLevel, false]] call AIC_fnc_do;
         _forced = false;
         ["TR UNLOAD", []] call _fnc_unloadWp;
         ["%1: %2 gives up the fast rope for group %3 (%4), lands instead", [_side, groupId _tGroup, groupId _cGroup, _why]] call AIC_fnc_log;
@@ -270,7 +270,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
         _guide = false;
         call _fnc_release;
         [_veh, "land", "NONE"] call AIC_fnc_do;
-        [_veh, "flyInHeight", [[100, AIC_HOT_LOW_HEIGHT] select _aware, false]] call AIC_fnc_do;
+        [_veh, "flyInHeight", [[[_veh] call AIC_fnc_flightLevel, AIC_HOT_LOW_HEIGHT] select _aware, false]] call AIC_fnc_do;
         _forced = false;
         _height = _aware;
         private _drop = ["dropPos", getPosATL _veh] call _fnc_pos;
@@ -634,7 +634,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
     if (alive _veh && { _sameOrCleared }) then {
         private _tTask = _tRec getOrDefault ["task", ""];
         if (_forced || { _height }) then {
-            [_veh, "flyInHeight", [if (_tTask isEqualTo "SUPPORT") then { 60 } else { 100 }, false]] call AIC_fnc_do;
+            [_veh, "flyInHeight", [if (_tTask isEqualTo "SUPPORT") then { 60 } else { [_veh] call AIC_fnc_flightLevel }, false]] call AIC_fnc_do;
         };
         if (_aware && { !isNull _tGroup }) then {
             [_tGroup, false] call AIC_fnc_setMarch;

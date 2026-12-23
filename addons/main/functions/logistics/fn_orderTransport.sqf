@@ -283,6 +283,9 @@ private _fnc_lzPos = {
         };
         if (_flat isNotEqualTo []) then { _p = _flat; };
     };
+    // room for its rotors: the terrain scoring only says that trees are few
+    private _clear = [_p, _veh, 120] call AIC_fnc_clearLz;
+    if (_clear isEqualTo []) then { _q = _q max 3; } else { _p = _clear; };
     [_p, _q]
 };
 
@@ -319,9 +322,25 @@ private _fnc_apart = {
     // a flat, dry spot (or clear rope spot) a little farther out, the first free bearing
     private _found = [];
     private _dKeep = if (_keepFrom isEqualTo []) then { 0 } else { _p distance2D _keepFrom };
+    // with room for the rotors (0), else flat and empty (1), else just dry and
+    // not steep (2): anything rather than the spot of another helicopter
+    private _tries = [];
     {
-        private _q = _p getPos [AIC_LZ_SEPARATION + 40, _x];
+        private _tier = _x;
+        {
+            private _d = _x;
+            { _tries pushBack [_d, _x, _tier]; } forEach [0, 90, 180, 270, 45, 135, 225, 315];
+        } forEach [AIC_LZ_SEPARATION + 40, AIC_LZ_SEPARATION + 100, AIC_LZ_SEPARATION + 160];
+    } forEach ([[0, 1, 2], [0]] select _isRope);
+    {
+        _x params ["_far", "_dir", "_tier"];
+        private _q = _p getPos [_far, _dir];
         _q = [_q select 0, _q select 1, 0];
+        if (!_isRope && { _tier == 0 }) then {
+            private _clear = [_q, _veh, 36] call AIC_fnc_clearLz;
+            if (_clear isEqualTo []) then { continue };
+            _q = _clear;
+        };
         if (_isRope) then {
             private _rq = [_q, 40] call AIC_fnc_ropePoint;
             if (_rq isNotEqualTo [] && { !surfaceIsWater _rq } && { (_busyLz findIf { (_x distance2D _rq) < AIC_LZ_SEPARATION }) < 0 }
@@ -332,11 +351,15 @@ private _fnc_apart = {
             if (!surfaceIsWater _q && { (_busyLz findIf { (_x distance2D _q) < AIC_LZ_SEPARATION }) < 0 }
                 && { _near isEqualTo [] || { (_q distance2D _near) <= _maxFrom } }
                 && { _keepFrom isEqualTo [] || { (_q distance2D _keepFrom) >= _dKeep } }
-                && { (_q isFlatEmpty [12, -1, 0.3, 12, 0, false]) isNotEqualTo [] }) then { _found = _q; };
+                && { _tier != 1 || { (_q isFlatEmpty [12, -1, 0.3, 12, 0, false]) isNotEqualTo [] } }
+                && { _tier != 2 || { ((surfaceNormal _q) select 2) > 0.96 } }) then { _found = _q; };
         };
         if (_found isNotEqualTo []) exitWith {};
-    } forEach [0, 90, 180, 270, 45, 135, 225, 315];
-    if (_found isEqualTo []) then { _found = _p; };
+    } forEach _tries;
+    if (_found isEqualTo []) then {
+        ["orderTransport: no landing spot %1 m from the others near %2 for %3", [AIC_LZ_SEPARATION, _p apply { round _x }, groupId _tGroup]] call AIC_fnc_log;
+        _found = _p;
+    };
     _found
 };
 
@@ -707,6 +730,8 @@ _cRec set ["lastMoveTime", time];
 private _rideId = (AIC_ns getOrDefault ["rideCounter", 0]) + 1;
 AIC_ns set ["rideCounter", _rideId];
 _tRec set ["rideId", _rideId];
+// (each transport helicopter at a height of its own: their ways cross)
+if (_isHeli) then { [_veh, "flyInHeight", [[_veh, _groupData] call AIC_fnc_flightLevel, false]] call AIC_fnc_do; };
 // invalidate joinRide's per-frame pickup cache for all non-plane rides;
 // a helicopter's landing (fast, under fire) or rope insertion is flown by
 // its own watcher, twice a second
