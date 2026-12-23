@@ -565,6 +565,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `arriveTogether` | false | Needs `stagedAssaults`. Groups that would be at the assembly area long before the others, vehicles above all, set out later, and vehicles wait there out of sight of the place (see "Assaults"). Off until it has been compared in whole battles |
 | `hHour` | true | The attacks of an operation start together, the supporting ones shortly before the main one, and squads that come by helicopter land when their assault starts (see "Attacks that start together"). Off: each assault starts when its own force is there |
 | `helpTogether` | true | Squads sent to help a place that falls before they are there gather outside with the others and retake it together, or turn round when they are too few (see "Bases and garrisons"; needs `stagedAssaults`). Off: a squad that rides there gets off at the lost place by itself |
+| `dropBehind` | true | Trucks and APCs that bring squads to an attack stop behind its assembly area as seen from the place, and the assembly area is not moved nearer to the enemy to get into cover (see "Assaults"). Off: they stop on the side they come from, which can be the edge of the place |
 | `knowEnemyBases` | true | The commander knows where the enemy's main base is when the mission marks it on the map (`aic_base_<side>`), not who is in it. Lookouts, ambushes and guns face it from the start and vehicles keep clear of it (see "Bases and garrisons"). Off: he learns where the enemy is only from sightings and objectives |
 | `secondLine` | true | When a place is lost the next one on the enemy's way gets squads from the bases and the rear at once, as many as the lost garrison had, for 20 minutes (see "Bases and garrisons"). Off: each place asks for itself, for the enemies seen near it |
 | `carefulCounters` | true | A place you have just lost is thought to be held by at least as many as its garrison had, less with time, until a scout has looked at it. A scout goes there before the counter-attack, also to a village (see "Bases and garrisons"). Off: the counter-attack is sized for the few enemies seen there |
@@ -1047,7 +1048,8 @@ the first group comes from. It is not in front of another place the enemy holds,
 and a side that can only be reached by coming past such a place, or through the target
 itself, is taken only when no other will do (`safeAssembly`). Each group goes to its
 own lane there, with vehicles behind the infantry,
-and transports drop their troops there. The assault starts when 70 % of its
+and transports drop their troops there: trucks stop behind it as seen from the enemy
+(`dropBehind`), up to 250 m farther out. The assault starts when 70 % of its
 power has arrived, three minutes after the first group got there, after eight
 minutes in any case, or when a waiting group comes under fire and either at
 least half the force is in place or the fire has lasted three minutes
@@ -2827,7 +2829,8 @@ from the RPT:
   supply points (`t_supply`), towing (`t_tow`, `t_tow_ends`), taking a vehicle on
   the ropes in a busy battle (`t_hitch`), getting unstuck (`t_stuck`),
   going in behind the squad they carried (`t_ride_follow`), squads that go on
-  from where they are set down (`t_set_down`), an attack that sets out in a
+  from where they are set down (`t_set_down`) and trucks that stop behind the
+  assembly area (`t_drop_behind`), an attack that sets out in a
   column (`t_column`), roads round the enemy (`t_safe_road`), attacks with
   no safe road (`t_shut_road`), drives that wait for one (`t_safe_waiting`) and
   vehicles that come to the squads they pick up (`t_pickup`).

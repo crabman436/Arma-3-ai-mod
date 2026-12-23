@@ -963,6 +963,8 @@
 #define AIC_HELI_WALK 400
 #define AIC_DROP_OFFSET_GROUND 250
 #define AIC_DROP_OFFSET_GROUND_THREAT 400
+// degrees off straight behind an assembly area at which a vehicle still sets a squad down (setting "dropBehind")
+#define AIC_DROP_SIDE 60
 // squads are set down and assemble this far (m) from the edge of any other place the enemy holds, if they can
 #define AIC_PLACE_KEEP_OFF 500
 // setting "safeAssembly" (AIC_fnc_assaultFor): m of a way round the enemy's places that count one point against a side

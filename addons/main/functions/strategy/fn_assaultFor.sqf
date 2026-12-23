@@ -38,7 +38,8 @@
  *   degrees around if that spot is wet, has an enemy known within 300 m or
  *   lies less than AIC_PLACE_KEEP_OFF m from another place the enemy holds, his
  *   main base too (AIC_fnc_enemyPlaces), moved to the best cover within 200 m
- *   of it (AIC_fnc_bestPlace). Setting "safeAssembly": while he holds other
+ *   of it (AIC_fnc_bestPlace), with setting "dropBehind" never nearer to the
+ *   objective than that. Setting "safeAssembly": while he holds other
  *   places, the first group (or the HQ, when the spots are counted from there)
  *   must be able to get to the spot without coming past one of them or through
  *   the objective (AIC_fnc_footWay: geometry, it serves for vehicles as well),
@@ -126,6 +127,8 @@ private _dir = _pos getDir _start;
 private _home = _dir;
 private _posEye = (AGLToASL _pos) vectorAdd [0, 0, 2];
 private _expr = "forest + trees + 0.5*hills - 2*houses - 10*sea";
+// (cover that lies nearer to him than the assembly area should be is none; 1 m for rounding)
+private _keep = if (([_cmd, "dropBehind"] call AIC_fnc_getSetting) isEqualTo true) then {[_pos, _stageDist - 1]} else {[]};
 private _places = [_cmd, AIC_PLACE_KEEP_OFF, _objective] call AIC_fnc_enemyPlaces;
 // m too near to another place he holds, 0: not in front of one
 private _fnc_deep = {
@@ -171,11 +174,11 @@ private _cut = [];
         if (surfaceIsWater _p) then { continue };
         _p = [_p select 0, _p select 1, 0];
         private _hadCover = false;
-        private _cand = [_p, 200, _expr, 0, [], _pos] call AIC_fnc_bestPlace;
+        private _cand = [_p, 200, _expr, 0, [], _pos, _keep] call AIC_fnc_bestPlace;
         if (_cand isNotEqualTo []) then {
             _hadCover = true;
         } else {
-            _cand = [_p, 200, _expr] call AIC_fnc_bestPlace;
+            _cand = [_p, 200, _expr, 0, [], [], _keep] call AIC_fnc_bestPlace;
             if (_cand isNotEqualTo []) then {
                 _hadCover = true;
             } else {

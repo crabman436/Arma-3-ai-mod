@@ -173,6 +173,10 @@ createHashMapFromArray [
     // help that would be too late for a place, or finds it lost, gathers outside and goes in
     // together; off: every group goes on by itself (AIC_fnc_helpCycle)
     ["helpTogether", true],
+    // vehicles set squads down behind the assembly area as seen from the place that is attacked, and
+    // the assembly area is not moved nearer to it for the sake of cover; off: on the side the vehicle
+    // comes from, which can be the edge of the place (AIC_fnc_dropBehind, AIC_fnc_assaultFor)
+    ["dropBehind", true],
     // the enemy's main base is known from the map, not who is in it: lookouts, ambushes and guns look that
     // way from the start, and nobody drives past it (AIC_fnc_enemyBases)
     ["knowEnemyBases", true],

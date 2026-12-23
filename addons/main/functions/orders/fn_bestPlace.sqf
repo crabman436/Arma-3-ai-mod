@@ -24,6 +24,8 @@
  *   4: ARRAY  - (optional) position the spot must see, [] = any, default []
  *   5: ARRAY  - (optional) position the spot must be hidden from (terrain
  *               dead ground), [] = any, default []
+ *   6: ARRAY  - (optional) [position, m] the spot must be at least that far
+ *               from, [] = any, default []
  *
  * Returns:
  *   ARRAY - [x, y, 0], or [] when nothing scores above zero
@@ -39,7 +41,8 @@ params [
     ["_expression", "", [""]],
     ["_flat", 0, [0]],
     ["_lookAt", [], [[]]],
-    ["_hideFrom", [], [[]]]
+    ["_hideFrom", [], [[]]],
+    ["_keep", [], [[]]]
 ];
 
 if (count _center < 2 || {_radius <= 0} || {_expression isEqualTo ""}) exitWith {[]};
@@ -54,11 +57,12 @@ private _found = [];
     if (_score <= 0) exitWith {};
     private _q = [_p select 0, _p select 1, 0];
     if (surfaceIsWater _q) then {continue};
+    if (_keep isNotEqualTo [] && {(_q distance2D (_keep select 0)) < (_keep select 1)}) then {continue};
     if (_flat > 0 && {(_q isFlatEmpty [_flat, -1, 0.35, _flat, 0, false]) isEqualTo []}) then {continue};
     if (_eyeTarget isNotEqualTo [] && {terrainIntersectASL [(AGLToASL _q) vectorAdd [0, 0, 2], _eyeTarget]}) then {continue};
     if (_hideEye isNotEqualTo [] && {!terrainIntersectASL [(AGLToASL _q) vectorAdd [0, 0, 2], _hideEye]}) then {continue};
     _found = _q;
     break;
-} forEach (selectBestPlaces [_c, _radius, _expression, _precision, 8]);
+} forEach (selectBestPlaces [_c, _radius, _expression, _precision, [24, 8] select (_keep isEqualTo [])]);
 
 _found

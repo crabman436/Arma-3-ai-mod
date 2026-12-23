@@ -358,6 +358,7 @@ class CfgFunctions
             class joinColumn {};
             class columnWatch {};
             class orderTransport {};
+            class dropBehind {};
             class joinRide {};
             class airHold {};
             class airPickup {};

@@ -66,7 +66,8 @@
             the choice.
           - Ground vehicle: 200-400 m short (400 m if threatened, else
             250 m, same rule as above; never more than 40 % of the trip),
-            road-snapped.
+            road-snapped. From an assembly area: behind it, as seen from the
+            place that is attacked (setting "dropBehind", AIC_fnc_dropBehind).
           - All: on the side they come from, or up to 90 degrees round when
             that is within AIC_PLACE_KEEP_OFF m of another place the enemy
             holds (AIC_fnc_enemyPlaces). A ground vehicle also drives round
@@ -554,6 +555,11 @@ if (_isPlane) then {
     };
 } else {
     private _short = ((if (_threatened) then { AIC_DROP_OFFSET_GROUND_THREAT } else { AIC_DROP_OFFSET_GROUND }) min (_trip * 0.4)) max 0;
+    // to an assembly area: behind it as seen from the place, not towards a pickup beside or beyond that
+    if (_finalTask isEqualTo "ATTACK" && { (_dest distance2D _finalPos) >= 300 }
+        && { ([_cmd, "dropBehind"] call AIC_fnc_getSetting) isEqualTo true }) exitWith {
+        _dropPos = [_cmd, _dest, _finalPos, _pickupPos, _short, _objective] call AIC_fnc_dropBehind;
+    };
     private _p = _dest getPos [_short, _dirBack];
     _p = [_p select 0, _p select 1, 0];
     private _r = [_p, 120] call AIC_fnc_roadPos;

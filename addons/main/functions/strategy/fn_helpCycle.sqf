@@ -42,7 +42,8 @@
  *   than AIC_HELP_LEAST of what it takes now, or the place is given up on
  *   purpose, it is called off.
  *   A ride goes on with a new destination, the squad stays aboard: a vehicle
- *   stops AIC_DROP_OFFSET_GROUND m short of the assembly area and asks for a road
+ *   stops AIC_DROP_OFFSET_GROUND m from the assembly area, behind it as seen from the place
+ *   (setting "dropBehind", AIC_fnc_dropBehind), and asks for a road
  *   round the enemy again (AIC_fnc_safeRoads), a helicopter gets a landing zone there (AIC_fnc_transportRelocateLz). One that is landing
  *   already, a plane and a vehicle on ropes under a helicopter keep theirs, only
  *   the order for afterwards changes. A quick-reaction force goes home as it
@@ -197,11 +198,17 @@ private _fnc_redirect = {
     };
     // a vehicle: on a road short of it (and no nearer to the enemy, if it is past that point)
     private _way = _from distance2D _dest;
-    private _nearest = if (_task isEqualTo "ATTACK") then {(_dest distance2D _pos) - 50} else {-1};
-    private _p = _dest getPos [AIC_DROP_OFFSET_GROUND min (_way * 0.4), _dest getDir _from];
-    if (surfaceIsWater _p || {(_p distance2D _pos) < _nearest}) then {_p = _dest};
-    private _road = [[_p select 0, _p select 1, 0], 120] call AIC_fnc_roadPos;
-    if (!surfaceIsWater _road && {(_road distance2D _pos) >= _nearest}) then {_p = _road};
+    private _off = AIC_DROP_OFFSET_GROUND min (_way * 0.4);
+    private _p = _dest getPos [_off, _dest getDir _from];
+    // (an assembly area: behind it, not on the side towards the vehicle, which can be the edge of the place)
+    if (_task isEqualTo "ATTACK" && {([_cmd, "dropBehind"] call AIC_fnc_getSetting) isEqualTo true}) then {
+        _p = [_cmd, _dest, _pos, _from, _off, _id] call AIC_fnc_dropBehind;
+    } else {
+        private _nearest = if (_task isEqualTo "ATTACK") then {(_dest distance2D _pos) - 50} else {-1};
+        if (surfaceIsWater _p || {(_p distance2D _pos) < _nearest}) then {_p = _dest};
+        private _road = [[_p select 0, _p select 1, 0], 120] call AIC_fnc_roadPos;
+        if (!surfaceIsWater _road && {(_road distance2D _pos) >= _nearest}) then {_p = _road};
+    };
     _p = [_p select 0, _p select 1, 0];
     private _limit = 2 * _way / 8 + 240;
     {
