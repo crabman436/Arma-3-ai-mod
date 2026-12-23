@@ -9,8 +9,9 @@
  *     - one that is not at its job there gets DEFEND at its post, without an
  *       objective: so no patrol, no transfer, no stand-to of the garrison
  *       takes it along (AIC_fnc_issueOrder sees to every other order).
- *   It still belongs to the garrison of its "home" and counts there. Without the
- *   variable it is a group like any other again.
+ *   It still belongs to the garrison of its "home", and counts there when its
+ *   post lies within 1.5 x the radius of that place. Without the variable it is
+ *   a group like any other again.
  *   Not for guns, aircraft and boats: they are never sent to hold a place.
  *
  * Parameters:
@@ -28,7 +29,7 @@
 params [["_cmd", createHashMap, [createHashMap]]];
 
 if (!isServer || {count _cmd == 0}) exitWith {0};
-private _sent = 0;
+private _back = [];
 {
     private _rec = _y;
     private _group = _rec getOrDefault ["group", grpNull];
@@ -41,6 +42,8 @@ private _sent = 0;
         };
         continue;
     };
+    // (on a ride or an errand: afterwards, and one not seen before gets its post where that ended)
+    if !((_rec getOrDefault ["task", "IDLE"]) in ["IDLE", "DEFEND", "PATROL", "REINFORCE", "ATTACK", "RECON"]) then {continue};
     if !("holdPost" in _rec) then {
         private _leader = [_group, true] call AIC_fnc_groupLeader;
         if (isNull _leader) then {continue};
@@ -57,14 +60,16 @@ private _sent = 0;
             };
         } forEach (units _group);
         _rec set ["holdVehicles", _vehs];
+        // (no longer the reserve of an operation: it can never be sent)
+        _rec deleteAt "opReserve";
         ["%1: group %2 holds its post at %3 (AIC_hold)", [_cmd getOrDefault ["side", sideUnknown], groupId _group, mapGridPosition _p]] call AIC_fnc_log;
     };
-    if !((_rec getOrDefault ["task", "IDLE"]) in ["IDLE", "DEFEND", "PATROL", "REINFORCE", "ATTACK", "RECON"]) then {continue};
     private _post = [_cmd, _group, _rec] call AIC_fnc_holdPost;
     if (_post isEqualTo []) then {continue};
     private _at = _rec getOrDefault ["taskPos", []];
     if ((_rec getOrDefault ["task", ""]) isEqualTo "DEFEND" && {(_rec getOrDefault ["objective", ""]) isEqualTo ""}
         && {count _at >= 2} && {(_at distance2D _post) < 5}) then {continue};
-    if ([_cmd, _group, "DEFEND", _post, "", true] call AIC_fnc_issueOrder) then {_sent = _sent + 1};
+    _back pushBack [_group, _post];
 } forEach (_cmd getOrDefault ["groupData", createHashMap]);
-_sent
+// (outside the iteration: AIC_fnc_issueOrder may touch groupData)
+{[_cmd, _x select 0, "DEFEND", _x select 1, "", true] call AIC_fnc_issueOrder} count _back

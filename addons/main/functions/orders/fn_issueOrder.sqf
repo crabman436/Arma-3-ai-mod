@@ -736,6 +736,11 @@ private _ok = switch (_task) do {
                 private _v = _x select 0;
                 alive _v && {canMove _v} && {(group driver _v) isEqualTo _group}
             };
+            // (it has another vehicle by now)
+            private _own = objectParent _leader;
+            if (_vehPosts isEqualTo [] && {_type in ["MOTOR", "MECH", "ARMOR"]} && {!isNull _own} && {canMove _own} && {(group driver _own) isEqualTo _group}) then {
+                _vehPosts = [[_own, _holdPost, getDir _own]];
+            };
         };
         _record set ["vehPosts", _vehPosts isNotEqualTo []];
         [_group, _pos, [_radius min 200, 60] select _rear, _type, _threatPos, _rear, _park, _sector, _post, _vehPosts, _parked isNotEqualTo []] call AIC_fnc_orderDefend

@@ -141,6 +141,7 @@ private _bestVehByBase = createHashMap;
         case (!((_rec getOrDefault ["type", ""]) in ["MOTOR", "MECH"])): { "it is no longer motorised or mechanised" };
         case ((_rec getOrDefault ["transportOnly", false]) isEqualTo true): { "it is transport-only" };
         case ((_rec getOrDefault ["antiAir", false]) isEqualTo true): { "it is anti-air" };
+        case ((_grp getVariable ["AIC_hold", false]) isEqualTo true): { "it was told to hold" };
         case (_strength < 0.7): { "its strength is too low" };
         case (_useMorale && { _morale < AIC_MORALE_SHAKY }): { "its morale is shaken" };
         case ((_vehCounts getOrDefault [_base, 0]) < ([_base] call _fnc_min) && { (time - (_rec getOrDefault ["qrfSince", -1e6])) >= _qrfKeep }): { format ["the base has fewer than %1 vehicle groups, it fights with the rest", _qrfMin] };

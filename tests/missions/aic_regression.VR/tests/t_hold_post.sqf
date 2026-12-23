@@ -84,9 +84,18 @@ _r set ["brokenUntil", -1];
 [_r, true] call AIC_fnc_setIdle;
 private _sent = [_c] call AIC_fnc_holdPosts;
 [_id, _sent == 1 && { (_r get "task") isEqualTo "DEFEND" } && { ((_r get "taskPos") distance2D _post) < 1 }, format ["fit again it goes back to it (%1, %2)", _sent, _r get "task"]] call AIC_T_check;
+// (its home may be a place it does not stand in: it is not on its way there)
+private _f = _far call _fnc_rec;
+private _home = _f getOrDefault ["home", ""];
+private _incoming = ["", AIC_BASE_ID] apply {
+    _f set ["home", _x];
+    (([_c] call AIC_fnc_garrisonStatus) getOrDefault [AIC_BASE_ID, createHashMap]) getOrDefault ["incoming", -1]
+};
+_f set ["home", _home];
+[_id, (_f getOrDefault ["task", ""]) isEqualTo "DEFEND" && { (_incoming select 0) >= 0 } && { abs ((_incoming select 0) - (_incoming select 1)) < 0.01 },
+    format ["one that holds 1500 m from its home is not counted as on its way there (%1)", _incoming]] call AIC_T_check;
 _far setVariable ["AIC_hold", nil, true];
 [_c] call AIC_fnc_holdPosts;
-private _f = _far call _fnc_rec;
 [_c, _far, "ATTACK", _town get "pos", _town get "id", true] call AIC_fnc_issueOrder;
 [_id, !("holdPost" in _f) && { (_f get "task") isNotEqualTo "DEFEND" || { (_f get "objective") isNotEqualTo "" } }, format ["without the variable it is a group like any other (%1 '%2')", _f get "task", _f get "objective"]] call AIC_T_check;
 { deleteVehicle _x } forEach ((units _foe) + (units _guard));

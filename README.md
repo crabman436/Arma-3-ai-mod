@@ -422,9 +422,10 @@ A drone on a player's UAV terminal is left alone without that.
 
 To let the general command a group but keep it where you placed it (a
 checkpoint, a tower), use this instead. It defends there: no patrol, no attack, no
-help for a neighbour, no rides for other squads. It counts for the defence of a base or town within 1000 m,
-falls back only when it is broken or badly weakened, or is a crew that has lost its
-vehicle, and returns when it is fit again:
+help for a neighbour, no rides for other squads. It counts for the defence of the
+base or town it stands in, falls back only when it is broken or badly weakened, or
+is a crew that has lost its vehicle, and returns when it is fit again. Its place is
+where it stands when you set the variable, so set it where the group is to stay:
 
 ```sqf
 (group this) setVariable ["AIC_hold", true, true];
