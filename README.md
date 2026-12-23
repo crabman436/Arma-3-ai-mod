@@ -335,8 +335,10 @@ Known limits:
 - Convoy escorts are off by default (`convoyEscorts`): after an attack on a
   convoy the next one can take the same road again without an escort, where that
   road runs far from the straight line between the two bases.
-- Mortars get no new shells: each fires what it has at the start of the
-  mission. After that assaults get no fire and no smoke from them.
+- With `supplyMortars` or `useSupplyTrucks` off mortars get no new shells: each
+  fires what it has at the start of the mission. After that assaults get no fire
+  and no smoke from them. With ACE3 loaded only those inside a held base get new
+  ones.
 - With ACE3 loaded supply trucks have nothing to give. ACE empties them so that
   players supply vehicles its own way, so nothing is refuelled, repaired or
   rearmed by truck and no squad gets ammunition from one. (Read in the code of
