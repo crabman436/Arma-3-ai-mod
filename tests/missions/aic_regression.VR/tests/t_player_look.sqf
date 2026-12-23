@@ -35,10 +35,10 @@ private _fnc_look = {
     waitUntil { sleep 0.2; !isNil "AIC_T_look" || { time - _t0 > 15 } };
     missionNamespace getVariable ["AIC_T_look", ["no answer"]]
 };
-sleep 20;
+sleep 2;
 private _rows = call _fnc_look;
 // (no check: there is nobody who looks at a screen)
-["t_player_look: without being told, after 20 s 150 m away, he knows %1 of 3: %2", [count _rows, _rows apply { if (_x isEqualType []) then { _x select 6 } else { _x } }]] call AIC_fnc_log;
+["t_player_look: without being told, after 2 s 150 m away, he knows %1 of 3: %2", [count _rows, _rows apply { if (_x isEqualType []) then { _x select 6 } else { _x } }]] call AIC_fnc_log;
 [[_squad, units _foes], { params ["_g", "_u"]; { _g reveal [_x, 4]; } forEach _u; }] remoteExec ["call", _owner];
 sleep 2;
 _rows = call _fnc_look;

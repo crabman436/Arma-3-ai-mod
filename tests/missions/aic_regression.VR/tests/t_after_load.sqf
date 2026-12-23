@@ -29,7 +29,9 @@ _c set ["hq", +(_town get "pos")];
 [_id, (_a getVariable ["AIC_key", ""]) isEqualTo (hashValue _a) && { "Loaded" in (AIC_ns getOrDefault ["handlers", []]) }, "a squad carries its key, and the handler is there"] call AIC_T_check;
 
 // --- nothing lost: he is left alone
-private _again = ([] call AIC_fnc_afterLoad) + ([true] call AIC_fnc_afterLoad);
+// (inside isNil, as the handler of the mod does it: nothing comes in between)
+private _again = [];
+isNil { _again = ([] call AIC_fnc_afterLoad) + ([true] call AIC_fnc_afterLoad); };
 private _now = (AIC_ns get "commanders") getOrDefault [west, createHashMap];
 [_id, _again isEqualTo [] && { (_now get "born") isEqualTo (_c get "born") }, format ["records whole: nothing happens (%1)", _again]] call AIC_T_check;
 
@@ -44,10 +46,11 @@ _man setVariable ["AIC_down", time, true];
 _man setUnconscious true;
 { _x set ["group", grpNull]; } forEach (values (_c get "groupData"));
 (_town get "fort") set ["objects", [objNull]];
-private _first = [] call AIC_fnc_afterLoad;
+private _first = [];
+isNil { _first = [] call AIC_fnc_afterLoad; };
 // (a cycle that was saved half way goes on in the second between the two steps)
 [_c] call AIC_fnc_registerGroups;
-_again = [true] call AIC_fnc_afterLoad;
+isNil { _again = [true] call AIC_fnc_afterLoad; };
 private _new = (AIC_ns get "commanders") getOrDefault [west, createHashMap];
 // (he thinks; not during the checks)
 private _thinks = !scriptDone (_new getOrDefault ["loopHandle", scriptNull]);

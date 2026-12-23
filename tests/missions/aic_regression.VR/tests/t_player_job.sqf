@@ -117,6 +117,8 @@ call _fnc_go;
 _mine set ["owner", west];
 _n = call _fnc_go;
 private _calm = _job get "calm";
+// (put into the past: a time before the mission start would mean "not calm yet")
+waitUntil { sleep 1; time > AIC_JOB_CALM + 2 };
 _job set ["calm", time - AIC_JOB_CALM - 1];
 private _n2 = call _fnc_go;
 [_id, _n == 1 && { _calm >= 0 } && { _n2 == 0 } && { (_t4 call _fnc_state) isEqualTo "SUCCEEDED" }, format ["it goes on until it has been calm for a while (%1, %2, %3)", _n, _calm, _t4 call _fnc_state]] call AIC_T_check;
