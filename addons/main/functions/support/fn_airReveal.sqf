@@ -17,9 +17,16 @@
         the first of these reveals it ends: from then on the crew relies on its
         own eyes, so a sighting cannot keep itself alive through the aircraft.
         During "CAS" the known vehicles there that stand with a cold engine are
-        marked for the pilots every 20 s: AI pilots use guided missiles only on
+        marked for the pilots every 10 s: AI pilots use guided missiles only on
         a vehicle that shows up warm (setVehicleTIPars; it cools down again by
         itself), on a cold one they have nothing but guns, rockets and bombs.
+        Plane crews also fire at nothing further off than the object view
+        distance, 800 m on a dedicated server that sets nothing else: too near
+        for a plane to do anything. On a dedicated server it is raised to
+        almost the view distance while a plane is within AIC_CAS_VIEW_RANGE m
+        of its target, and set back AIC_CAS_VIEW_KEEP s after the last one
+        (AIC_ns "airViewUntil"; not when the mission changed it meanwhile). A
+        player who hosts keeps his own.
 
     Parameters:
         0: HASHMAP - commander
@@ -72,6 +79,21 @@ if (count _cmd == 0 || { isNull _group } || { count _target < 2 }) exitWith { sc
 
         private _capGroup = _rec getOrDefault ["capGroup", grpNull];
         private _range = viewDistance * 0.95;
+        if (isDedicated && { !_isCap } && { _veh isKindOf "Plane" } && { (_veh distance2D _target) < AIC_CAS_VIEW_RANGE }) then {
+            AIC_ns set ["airViewUntil", time + AIC_CAS_VIEW_KEEP];
+            private _was = getObjectViewDistance;
+            private _want = round _range;
+            if ((_was select 0) < _want && { !(AIC_ns getOrDefault ["airViewOn", false]) }) then {
+                AIC_ns set ["airViewOn", true];
+                setObjectViewDistance [_want, _was select 1];
+                [_was, _want] spawn {
+                    params ["_was", "_want"];
+                    waitUntil { sleep 2; time > (AIC_ns getOrDefault ["airViewUntil", 0]) };
+                    if ((round (getObjectViewDistance select 0)) == _want) then { setObjectViewDistance _was; };
+                    AIC_ns deleteAt "airViewOn";
+                };
+            };
+        };
         private _show = [];
         private _prey = objNull;
         private _preyPower = -1;
@@ -89,7 +111,7 @@ if (count _cmd == 0 || { isNull _group } || { count _target < 2 }) exitWith { sc
             if (!_wanted) then { continue };
             if (!_isCap) then {
                 {
-                    if (alive _x && { _x isKindOf "LandVehicle" } && { !isEngineOn _x } && { (time - (_x getVariable ["AIC_markedAt", -1e6])) > 20 }) then {
+                    if (alive _x && { _x isKindOf "LandVehicle" } && { !isEngineOn _x } && { (time - (_x getVariable ["AIC_markedAt", -1e6])) > 10 }) then {
                         _x setVariable ["AIC_markedAt", time];
                         _x setVehicleTIPars [1, 1, 1];
                     };

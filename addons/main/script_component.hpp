@@ -132,6 +132,9 @@
 // height (m) below which a helicopter on another ride's LZ holds this one's landing
 #define AIC_LZ_SEPARATION 80
 #define AIC_LZ_HOLD_ALT 25
+// m of room a landing spot needs outside the helicopter's own radius: it comes
+// down several metres beside its pad (AIC_fnc_clearLz)
+#define AIC_LZ_CLEARANCE 10
 // a helicopter that cannot land at its drop LZ gets this many others, each at
 // least AIC_LZ_BAD_RADIUS m from the ones before; still in the air AIC_LZ_HOME s
 // after reaching the last one it brings its squads home (AIC_fnc_transportCycle)
@@ -291,6 +294,10 @@
 // initial point / standoff battle position short of the target (m), per aircraft type
 #define AIC_CAS_IP_PLANE 2500
 #define AIC_CAS_IP_HELI 850
+// a plane this near (m) to its target gets the object view distance raised on a
+// dedicated server, until s after the last such plane (AIC_fnc_airReveal)
+#define AIC_CAS_VIEW_RANGE 4000
+#define AIC_CAS_VIEW_KEEP 15
 // no strike with own troops this close to the target (m)
 #define AIC_CAS_DANGER_CLOSE 200
 // planes: an airfield counts as held within an owned objective's radius plus

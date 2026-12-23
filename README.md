@@ -696,6 +696,14 @@ the target and pointed at the most valuable vehicle there. An aircraft already
 up with ammunition left goes straight on to the next target instead of waiting
 for the cooldown. Crews on CAS are raised to the `casSkill` setting.
 
+AI pilots fire guided missiles only at vehicles that show up warm and stand
+within the server's object view distance, which is just 800 m on a dedicated
+server that sets nothing else. So while a plane is on its attack run, parked
+vehicles your troops have seen are marked for it, and a dedicated server's
+object view distance is raised to nearly its view distance (1600 m by default)
+and set back afterwards. With a longer view distance set by the mission, planes
+fire from further away.
+
 A plane that is out of ammunition, below 30 % fuel or damaged lands at an
 **airfield the general holds**: any of the map's airfields within 500 m of an
 owned objective or base. It is assigned to that airfield, lands, spends two

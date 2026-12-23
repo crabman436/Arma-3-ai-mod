@@ -283,6 +283,9 @@ private _fnc_lzPos = {
         };
         if (_flat isNotEqualTo []) then { _p = _flat; };
     };
+    // room for its rotors: the terrain scoring only says that trees are few
+    private _clear = [_p, _veh, 120] call AIC_fnc_clearLz;
+    if (_clear isEqualTo []) then { _q = _q max 3; } else { _p = _clear; };
     [_p, _q]
 };
 
@@ -332,7 +335,8 @@ private _fnc_apart = {
             if (!surfaceIsWater _q && { (_busyLz findIf { (_x distance2D _q) < AIC_LZ_SEPARATION }) < 0 }
                 && { _near isEqualTo [] || { (_q distance2D _near) <= _maxFrom } }
                 && { _keepFrom isEqualTo [] || { (_q distance2D _keepFrom) >= _dKeep } }
-                && { (_q isFlatEmpty [12, -1, 0.3, 12, 0, false]) isNotEqualTo [] }) then { _found = _q; };
+                && { (_q isFlatEmpty [12, -1, 0.3, 12, 0, false]) isNotEqualTo [] }
+                && { ([_q, _veh, 0] call AIC_fnc_clearLz) isNotEqualTo [] }) then { _found = _q; };
         };
         if (_found isNotEqualTo []) exitWith {};
     } forEach [0, 90, 180, 270, 45, 135, 225, 315];

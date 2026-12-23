@@ -176,6 +176,7 @@ class CfgFunctions
             class orderTransport {};
             class joinRide {};
             class transportRelocateLz {};
+            class clearLz {};
             class transportReturn {};
             class transportCycle {};
             class airliftFor {};

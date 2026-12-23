@@ -40,6 +40,7 @@ private _flights = 0;
 private _lost = 0;
 private _landed = 0;
 private _menLost = 0;
+private _hurt = 0;
 for "_round" from 1 to _rounds do {
     private _c = [west, [["useParadrop", false], ["useAirlift", false], ["useFastRope", false], ["fortifyObjectives", false], ["cacheDistance", 0], ["heliTransportDistance", 1500], ["transportMinDistance", 1000]]] call AIC_T_cmd;
     private _gd = _c get "groupData";
@@ -132,10 +133,12 @@ for "_round" from 1 to _rounds do {
     {
         _x params ["_h", "", "_sqs"];
         _flights = _flights + 1;
-        if (!alive _h) then { _lost = _lost + 1; };
+        if (!alive _h) then { _lost = _lost + 1; } else {
+            if ((damage _h) > 0.1 || { ((getAllHitPointsDamage _h) param [2, []]) findIf { _x > 0.5 } >= 0 }) then { _hurt = _hurt + 1; };
+        };
         if ((_h getVariable ["AIC_T_n", "?"]) in _downAt) then { _landed = _landed + 1; };
         { _menLost = _menLost + ({ !alive _x } count units _x); } forEach _sqs;
-        diag_log text format ["AIC_TEST|%1|INFO|%2 alive %3, down after %4 s, men %5", _id, _h getVariable ["AIC_T_n", "?"], alive _h, round (_downAt getOrDefault [_h getVariable ["AIC_T_n", "?"], -1]), _sqs apply { { alive _x } count units _x }];
+        diag_log text format ["AIC_TEST|%1|INFO|%2 alive %3, damage %4, down after %5 s, men %6", _id, _h getVariable ["AIC_T_n", "?"], alive _h, (damage _h) toFixed 2, round (_downAt getOrDefault [_h getVariable ["AIC_T_n", "?"], -1]), _sqs apply { { alive _x } count units _x }];
     } forEach _jobs;
     [west] call AIC_fnc_removeCommander;
     {
@@ -148,4 +151,5 @@ for "_round" from 1 to _rounds do {
 };
 AIC_T_track = nil;
 [_id, _lost == 0, format ["%1 of %2 helicopters lost", _lost, _flights]] call AIC_T_check;
+[_id, _hurt == 0, format ["%1 of %2 damaged on landing", _hurt, _flights]] call AIC_T_check;
 [_id, _landed == _flights, format ["%1 of %2 set their squads down, %3 men lost", _landed, _flights, _menLost]] call AIC_T_check;

@@ -145,8 +145,9 @@ private _fnc_notBad = {
 };
 private _p = [_c, 20, _maxR, 15, 0, 0.2, 0, [], [_c, _c]] call BIS_fnc_findSafePos;
 if (_p isEqualType [] && { count _p >= 2 }) then {
-    _p = [_p select 0, _p select 1, 0];
-    if (surfaceIsWater _p || { (_p distance2D _c) < 20 } || { !([_p] call _fnc_clearBusy) } || { !([_p] call _fnc_notBad) }) then { _p = []; };
+    // with room for its rotors (AIC_fnc_clearLz)
+    _p = [[_p select 0, _p select 1, 0], _veh, 60 min _maxR] call AIC_fnc_clearLz;
+    if (_p isEqualTo [] || { (_p distance2D _c) < 20 } || { (_p distance2D _c) > _maxR } || { !([_p] call _fnc_clearBusy) } || { !([_p] call _fnc_notBad) }) then { _p = []; };
 } else {
     _p = [];
 };
@@ -159,7 +160,8 @@ if (_p isEqualTo []) then {
             _q = [_q select 0, _q select 1, 0];
             if (!surfaceIsWater _q && { (_q distance2D _c) >= 20 } && { (_q distance2D _c) <= _maxR }
                 && { [_q] call _fnc_clearBusy } && { [_q] call _fnc_notBad }
-                && { (_q isFlatEmpty [12, -1, 0.25, 12, 0, false]) isNotEqualTo [] }) exitWith { _p = _q; };
+                && { (_q isFlatEmpty [12, -1, 0.25, 12, 0, false]) isNotEqualTo [] }
+                && { ([_q, _veh, 0] call AIC_fnc_clearLz) isNotEqualTo [] }) exitWith { _p = _q; };
         } forEach [0, 90, 180, 270, 45, 135, 225, 315];
         if (_p isNotEqualTo []) exitWith {};
     } forEach _radii;
