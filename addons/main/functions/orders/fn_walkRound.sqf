@@ -32,9 +32,11 @@
 
 params [["_cmd", createHashMap, [createHashMap]], ["_group", grpNull, [grpNull]], ["_rec", createHashMap, [createHashMap]], ["_places", [], [[]]], ["_target", [], [[]]]];
 
-if (!isServer || {isNull _group} || {_places isEqualTo []}) exitWith {false};
+if (!isServer || {isNull _group}) exitWith {false};
 private _token = _group getVariable ["AIC_orderToken", 0];
 private _entry = _rec getOrDefault ["walkRound", []];
+// (with nobody left to go round, only a point it still has matters)
+if (_places isEqualTo [] && {(_entry param [2, []]) isEqualTo []}) exitWith {false};
 if (_entry isEqualTo [] || {(_entry select 0) isNotEqualTo _token}) then {_entry = [_token, [], [], []]};
 _entry params ["", "_asked", "_point", "_goal"];
 
@@ -53,7 +55,7 @@ private _others = if (count _target < 2) then {_places} else {_places select {((
 ([_cmd, _from, _to, "", [_others]] call AIC_fnc_footWay) params ["_answer", "_via", "_m"];
 private _side = _cmd getOrDefault ["side", sideUnknown];
 if (_answer isEqualTo "NONE") exitWith {
-    ["%1: group %2 finds no way round the enemy between %3 and %4, it goes on", [_side, groupId _group, mapGridPosition _from, mapGridPosition _to]] call AIC_fnc_log;
+    ["%1: group %2 finds no way round the enemy between %3 and %4, it goes %5", [_side, groupId _group, mapGridPosition _from, mapGridPosition _to, ["straight on", "on by way of the point it had"] select _old]] call AIC_fnc_log;
     false
 };
 if (_answer isEqualTo "DIRECT") exitWith {
@@ -62,6 +64,7 @@ if (_answer isEqualTo "DIRECT") exitWith {
         deleteWaypoint [_group, _i];
         [_group, "setCurrentWaypoint", [_group, _i]] call AIC_fnc_do;
         (_rec get "walkRound") set [2, []];
+        ["%1: group %2 has nobody in its way any more, it goes straight to %3", [_side, groupId _group, mapGridPosition _to]] call AIC_fnc_log;
     };
     _old
 };
@@ -77,6 +80,7 @@ _wp setWaypointSpeed (_like select 2);
 _wp setWaypointFormation (_like select 3);
 _wp setWaypointCompletionRadius 50;
 [_group, "setCurrentWaypoint", _wp] call AIC_fnc_do;
-(_rec get "walkRound") set [2, _via];
+// (where the waypoint really is, it is known again by that)
+(_rec get "walkRound") set [2, waypointPosition _wp];
 ["%1: group %2 goes round the enemy by way of %3, %4 m instead of %5", [_side, groupId _group, mapGridPosition _via, round _m, round (_from distance2D _to)]] call AIC_fnc_log;
 true

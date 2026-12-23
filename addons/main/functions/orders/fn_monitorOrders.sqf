@@ -399,7 +399,7 @@ private _consolidate = [];
                 };
             };
         };
-        if (_heldPlaces isNotEqualTo [] && {!_close} && {!_contact} && {_type == "INF"} && {isNull objectParent _leader} && {_task in ["ATTACK", "REINFORCE", "DEFEND", "RTB"]}) then {
+        if ((_heldPlaces isNotEqualTo [] || {((_rec getOrDefault ["walkRound", []]) param [2, []]) isNotEqualTo []}) && {!_close} && {!_contact} && {_type == "INF"} && {isNull objectParent _leader} && {_task in ["ATTACK", "REINFORCE", "DEFEND", "RTB"]}) then {
             private _aim = [_cmd, _rec getOrDefault ["objective", ""]] call AIC_fnc_getObjective;
             [_cmd, _group, _rec, _heldPlaces, _aim getOrDefault ["pos", []]] call AIC_fnc_walkRound;
         };

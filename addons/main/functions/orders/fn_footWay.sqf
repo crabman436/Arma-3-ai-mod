@@ -16,9 +16,9 @@
  *     "DIRECT" - nothing he knows of is in the way;
  *     "ROUND"  - go by way of the point;
  *     "NONE"   - a held place is in the way and no such point was found. A
- *                squad that is on its way already goes straight on
- *                (AIC_fnc_walkRound); whoever plans should not send a single
- *                squad there.
+ *                squad that is on its way already goes on as it was: straight,
+ *                or by the point it had (AIC_fnc_walkRound); whoever plans
+ *                should not send a single squad there.
  *
  * Parameters:
  *   0: HASHMAP - commander
