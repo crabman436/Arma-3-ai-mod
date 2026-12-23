@@ -159,4 +159,6 @@ private _sum = 0;
 // (what the running loop measures is mostly waiting: the cost of every step, in one frame)
 [_id, _cmds] call AIC_T_cycleCost;
 AIC_ns set ["profile", false];
+// (it took them 846 to 1381 s so far: a run shorter than half an hour says nothing about it)
+if (_firstTaken < 0 && { _dur < 1800 }) exitWith { [_id, format ["no place taken yet, the battle lasted only %1 s", round (time - _tStart)]] call AIC_T_skip };
 [_id, _firstTaken >= 0, format ["the attackers take a place (the first after %1 s)", round _firstTaken]] call AIC_T_check;
