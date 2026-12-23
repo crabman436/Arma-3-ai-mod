@@ -455,7 +455,8 @@ also attacks when he cannot bring twice the threat, down to even strength at 1.
 
 A place nobody holds, with no enemy seen there, gets no attack: one squad walks
 in and takes it, several places at a time. Important places (priority 2 or
-more) are scouted first.
+more) are scouted first. When there is nothing else to attack, the main force goes
+to the best of these places.
 
 Groups you placed more than 1000 m from any base or held town keep that post
 until an attack needs them; mark them with `AIC_hold` (see "Using it in Eden") to
