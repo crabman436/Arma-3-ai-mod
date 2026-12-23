@@ -35,7 +35,7 @@ private _t0 = diag_tickTime;
 private _via = [_c, _from, _to, false, true] call AIC_fnc_flightPath;
 private _ms = (diag_tickTime - _t0) * 1000;
 private _new = [[_from, _via, _to] call _fnc_way] call _fnc_dists;
-[_id, (_straight select 0) < 400, format ["setup: the straight way leads over the town (m from the three places: %1; the detour without the setting: %2)", _straight, _before]] call AIC_T_check;
+[_id, (_straight select 1) < 495, format ["setup: the straight way leads too near the place in the north-east (m from the three places: %1, 495 or more is asked there; the detour without the setting: %2)", _straight, _before]] call AIC_T_check;
 // (the LZ is 707 m from the middle of the town: 0.8 of that, the others their radius and 300 m)
 [_id, _via isNotEqualTo [] && {(_new select 0) >= 560} && {(_new select 1) >= 495} && {(_new select 2) >= 495}, format ["the way to an LZ behind the town keeps clear of all three places (%1 m; 560, 495, 495 or more), %2 ms", _new, round _ms]] call AIC_T_check;
 private _home = [[_to, [_c, _to, _from, false, true] call AIC_fnc_flightPath, _from] call _fnc_way] call _fnc_dists;
