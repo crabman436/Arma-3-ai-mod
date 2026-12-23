@@ -61,6 +61,10 @@ createHashMapFromArray [
     // of the place (AIC_fnc_garrisonVehicles); off: the group holds one
     // road spot on the threatened side
     ["garrisonVehiclePosts", true],
+    // squads in a town fall back block by block under heavy pressure, and
+    // the reserve counter-attacks lost blocks (AIC_fnc_townDefence); off: a
+    // squad holds its block until its strength is down to "retreatThreshold"
+    ["defenceInDepth", true],
     ["useVehicleParks", true],
     // --- logistics: digging in at held places (AIC_fnc_fortifyCycle)
     ["fortifyObjectives", true],

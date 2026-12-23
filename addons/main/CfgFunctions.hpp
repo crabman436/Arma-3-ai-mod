@@ -107,6 +107,7 @@ class CfgFunctions
             class bestPlace {};
             class setMarch {};
             class splitForAttack {};
+            class townDefence {};
             class orderRecon {};
             class rallyPoint {};
             class queueOrder {};

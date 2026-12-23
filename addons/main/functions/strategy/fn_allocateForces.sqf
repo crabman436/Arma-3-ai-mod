@@ -543,6 +543,10 @@ if (_abort isEqualType [] && {count _abort >= 2} && {(_abort select 0) isEqualTy
 
 private _plan = [];
 private _handled = createHashMap; // hashValue group -> true
+// counter-attacks inside a town belong to AIC_fnc_townDefence
+{
+    if (_y isEqualType createHashMap && {(_y getOrDefault ["townJob", []]) isNotEqualTo []}) then {_handled set [_x, true]};
+} forEach (_cmd getOrDefault ["groupData", createHashMap]);
 
 // ---------------------------------------------------------------------------
 // Helpers (called with 'call' -> see the locals above via dynamic scope)

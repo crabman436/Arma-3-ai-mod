@@ -1211,6 +1211,16 @@ A place whose built-up area is wider than `AIC_POST_LARGE` (200 m) is held in po
 - `AIC_fnc_garrisonCycle` step 4: PATROL only while defenders > 3 x patrols in a home of 8 or more groups.
 - Test: `aic_city.Altis` `t_blocks`.
 
+# Defence in depth 2026-12-22 (as built, I08 step 5)
+
+- `AIC_fnc_townDefence` (orders, new) — `[commander] call` → number of orders given. Called by `commanderCycle` after `scoreObjectives`, before the planner; setting `"defenceInDepth"` (default true). Places with layout `"blocks"` that are owned, or contested with `"prevOwner"` the own side. Enemies: contacts on the ground seen within `AIC_EST_FRESH` s. Orders go out at once (`issueOrder`, forced).
+  - Fall back: INF on DEFEND with `"lastHit"` within 60 s, its block farther out than 0.3 x `"builtR"`, enemy power within 200 m at least `AIC_FALLBACK_RATIO` 2 x own power within 130 m, or more than it at `"strength"` <= `AIC_FALLBACK_STRENGTH` 0.5; at most every `AIC_FALLBACK_PAUSE` 120 s (record `"fallbackTime"`), to a block within `AIC_FALLBACK_MAX` 400 m. A block without another squad on it goes into the commander key `"lostBlocks"` (block id → `[time, post, objective id]`).
+  - Counter-attack: `AIC_COUNTER_DELAY` 20 s after the loss, with `AIC_COUNTER_ODDS` 1.5 x the enemy power within 150 m, at most `AIC_COUNTER_MAX` 6 groups and half of the free ones; ATTACK on the post without objective. Record `"townJob"` = `[block id, objective id, until]` (`AIC_COUNTER_TIME` 420 s); `AIC_fnc_allocateForces` treats these groups as handled.
+  - An empty lost block goes to a squad within 500 m that shares its block; otherwise it is free again after `AIC_BLOCK_LOST_TIME` 600 s.
+- `AIC_fnc_garrisonBlock`: skips `"lostBlocks"`; record `"takeBlock"` (block id, used once) names the block to take.
+- `AIC_fnc_garrisonVehicles`: record `"townReserve"` (bool): one in `AIC_RESERVE_EVERY` 4 vehicle groups of a place with blocks takes the street post nearest the middle.
+- Test: `aic_city.Altis` `t_defence`.
+
 # Recovery of broken groups 2026-11-07 (as built)
 
 - Settings `"recoverBroken"` (true), `"replaceLosses"` (true), `"replaceLossesPerHour"` (24). Constants `AIC_RALLY_SPOT_DIST` 1000, `AIC_RALLY_SPOT_NEAR` 1500, `AIC_RALLY_SPOT_CLEAR` 600, `AIC_RECOVER_ARRIVE` 150, `AIC_RECOVER_WAIT` 120, `AIC_RECOVER_RETRY` 120, `AIC_RECOVER_TIMEOUT` 1800.

@@ -9,7 +9,9 @@
  *   in the layout's fill order (which spreads a garrison of any size
  *   evenly), and of these the nearest to the group. With a known threat, or
  *   a sector the group was told to take (record "defendSector"), it looks
- *   further down the order and that side comes first. A
+ *   further down the order and that side comes first. Blocks lost to the
+ *   enemy (commander key "lostBlocks", AIC_fnc_townDefence) are left out,
+ *   and a block it names (record "takeBlock", used once) is taken as told. A
  *   group keeps its block while it defends the same objective.
  *   Claims: commander key "blockClaims", HashMap block id -> groups; a
  *   claim counts while the group's record "defendBlock" names the block and
@@ -72,21 +74,29 @@ private _sector = _rec getOrDefault ["defendSector", -1];
 private _same = (_rec getOrDefault ["defendSectorObj", ""]) isEqualTo _id && {(_rec getOrDefault ["task", ""]) isEqualTo "DEFEND"};
 private _bid = _rec getOrDefault ["defendBlock", ""];
 private _i = if (_same && {_bid isNotEqualTo ""}) then {_blocks findIf {(_x select 0) isEqualTo _bid}} else {-1};
+private _lost = _cmd getOrDefault ["lostBlocks", createHashMap];
+private _told = _rec getOrDefault ["takeBlock", ""];
+_rec deleteAt "takeBlock";
+if (_told isNotEqualTo "") then {_told = _blocks findIf {(_x select 0) isEqualTo _told}} else {_told = -1};
+if (_told >= 0) then {_i = _told};
 // sent to another side meanwhile (AIC_fnc_garrisonStandTo): a new block there
 private _want = -1;
-if (_i >= 0 && {_sector < 0 || {([_sector, (_blocks select _i) select 3] call _fnc_angDiff) > 5}}) then {
+if (_told < 0 && {_i >= 0} && {_sector < 0 || {([_sector, (_blocks select _i) select 3] call _fnc_angDiff) > 5}}) then {
     _want = _sector;
     _i = -1;
 };
 
 if (_i < 0) then {
-    // how many of the next blocks to choose from, and what an angle costs
+    // how many of the next blocks to choose from, what an angle and another
+    // squad on the block cost (m)
     private _pick = 3;
     private _perDeg = 0;
+    private _perSquad = 1e6;
     if (_want >= 0) then {
-        // told to take that side: anywhere there
+        // told to take that side: anywhere there, next to others if need be
         _pick = count _blocks;
         _perDeg = 10;
+        _perSquad = 200;
     } else {
         if (count _threatPos >= 2) then {
             _want = _c getDir _threatPos;
@@ -95,15 +105,15 @@ if (_i < 0) then {
         };
     };
     private _order = [];
-    {_order pushBack [[_x select 0] call _fnc_on, _forEachIndex]} forEach _blocks;
+    {if !((_x select 0) in _lost) then {_order pushBack [[_x select 0] call _fnc_on, _forEachIndex]}} forEach _blocks;
+    if (_order isEqualTo []) then {{_order pushBack [[_x select 0] call _fnc_on, _forEachIndex]} forEach _blocks};
     _order sort true;
-    private _least = (_order select 0) select 0;
-    private _bestCost = 1e9;
+    private _bestCost = 1e12;
     {
         _x params ["_on", "_k"];
-        if (_on > _least || {_forEachIndex >= _pick}) exitWith {};
+        if (_forEachIndex >= _pick) exitWith {};
         (_blocks select _k) params ["", "_p", "", "_dir"];
-        private _cost = _leader distance2D _p;
+        private _cost = _on * _perSquad + (_leader distance2D _p);
         if (_want >= 0) then {_cost = _cost + ([_dir, _want] call _fnc_angDiff) * _perDeg};
         if (_cost < _bestCost) then {_bestCost = _cost; _i = _k};
     } forEach _order;
