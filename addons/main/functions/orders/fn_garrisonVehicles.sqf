@@ -98,6 +98,7 @@ if !(_groupData isEqualType createHashMap) then {_groupData = createHashMap};
         || {count _rec == 0}
         || {(_rec getOrDefault ["task", ""]) isNotEqualTo "DEFEND"}
         || {(_rec getOrDefault ["objective", ""]) isNotEqualTo _id}
+        || {(_rec getOrDefault ["inPark", false]) isEqualTo true}
         || {((crew _v) findIf {alive _x && {(group _x) isEqualTo _g}}) < 0}
     ) then {_claims deleteAt _slot};
 } forEach (keys _claims);

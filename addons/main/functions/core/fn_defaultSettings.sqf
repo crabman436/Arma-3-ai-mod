@@ -72,6 +72,7 @@ createHashMapFromArray [
     // when that is faster than walking (AIC_fnc_waitForRide)
     ["transportWaves", true],
     ["useVehicleParks", true],
+    ["spreadParking", true],
     // --- logistics: digging in at held places (AIC_fnc_fortifyCycle)
     ["fortifyObjectives", true],
     ["fortifyRoadblocks", true],

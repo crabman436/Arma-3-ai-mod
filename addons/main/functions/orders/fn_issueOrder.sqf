@@ -565,10 +565,25 @@ private _ok = switch (_task) do {
         _record set ["defendPost", _post];
         _record set ["defendPostR", _postR];
         // (the radius the men take their positions in: AIC_fnc_monitorOrders reads it from the record)
-        // at a quiet base vehicles wait in the motor pool (not in the middle of
-        // a town: there the fighting vehicles take posts in the streets)
+        // at a quiet base vehicles are parked, spread over the place
+        // (AIC_fnc_parkVehicles; not in the middle of a town: there the
+        // fighting vehicles take posts in the streets); trucks always, on the
+        // side away from a threat
+        private _parked = if (
+            !_antiAir && {_type in ["MOTOR", "MECH", "ARMOR"]} && {count _objRec > 0}
+            && {_rear || {
+                _threatPos isEqualTo [] && {(_objRec getOrDefault ["isBase", false]) isEqualTo true}
+                && {!(([_objRec] call AIC_fnc_garrisonLayout) getOrDefault ["town", false])}
+            }}
+        ) then {
+            [_cmd, _group, _objRec, _threatPos] call AIC_fnc_parkVehicles
+        } else {
+            []
+        };
+        _record set ["inPark", _parked isNotEqualTo []];
+        // or in the one motor pool of a base (setting "spreadParking" off, no room)
         private _park = if (
-            !_antiAir && {_threatPos isEqualTo []} && {_type in ["MOTOR", "MECH", "ARMOR"]}
+            _parked isEqualTo [] && !_antiAir && {_threatPos isEqualTo []} && {_type in ["MOTOR", "MECH", "ARMOR"]}
             && {_rear || {count _objRec == 0} || {!(([_objRec] call AIC_fnc_garrisonLayout) getOrDefault ["town", false])}}
         ) then {
             [_cmd, _group, _objRec] call AIC_fnc_parkSlot
@@ -577,16 +592,16 @@ private _ok = switch (_task) do {
         };
         // elsewhere every vehicle gets a post of its own at the approaches
         // (AIC_fnc_garrisonVehicles); trucks and anti-air stay in the rear / middle
-        private _vehPosts = [];
+        private _vehPosts = _parked;
         if (
-            _park isEqualTo [] && {!_rear} && {_type in ["MOTOR", "MECH", "ARMOR"]}
+            _parked isEqualTo [] && {_park isEqualTo []} && {!_rear} && {_type in ["MOTOR", "MECH", "ARMOR"]}
             && {_objective isNotEqualTo ""} && {count _objRec > 0}
             && {([_cmd, "garrisonVehiclePosts"] call AIC_fnc_getSetting) isEqualTo true}
         ) then {
             _vehPosts = [_cmd, _group, _objRec, _threatPos] call AIC_fnc_garrisonVehicles;
         };
         _record set ["vehPosts", _vehPosts isNotEqualTo []];
-        [_group, _pos, [_radius min 200, 60] select _rear, _type, _threatPos, _rear, _park, _sector, _post, _vehPosts] call AIC_fnc_orderDefend
+        [_group, _pos, [_radius min 200, 60] select _rear, _type, _threatPos, _rear, _park, _sector, _post, _vehPosts, _parked isNotEqualTo []] call AIC_fnc_orderDefend
     };
     case "PATROL": {
         // armed cars also drive to the next owned objective

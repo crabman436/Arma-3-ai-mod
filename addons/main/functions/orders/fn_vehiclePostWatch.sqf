@@ -127,7 +127,8 @@ while {call _fnc_live} do {
     if (!isNull _leaderVeh) then {
         private _sIdx = _stopping find _leaderVeh;
         if (_sIdx >= 0) then {_stopping deleteAt _sIdx};
-        if (_leaderVeh getVariable ["AIC_vehHeld", false]) then {
+        // (not one held in its parking place: AIC_fnc_monitorVehiclePosts)
+        if (_leaderVeh getVariable ["AIC_vehHeld", false] && {_hasThreat || {(_group getVariable ["AIC_holdDir", 0]) isNotEqualTo -1}}) then {
             [_leaderVeh, _group] call AIC_fnc_releaseVehicle;
         };
     };

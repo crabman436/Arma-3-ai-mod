@@ -26,6 +26,14 @@
  *     - done ("garrisonDone") once every vehicle is posted and every man
  *       on foot is placed; a known threat then turns the vehicles to it
  *       when it moves more than 45 degrees ("garrisonWatchDir").
+ *     - a group in its parking places (record "inPark", AIC_fnc_parkVehicles): each vehicle
+ *       that stands within 2 x AIC_VEHPOST_NEAR of its place is put straight
+ *       into it once, while no player is within AIC_FORT_PLAYER_NEAR. The
+ *       leader's vehicle is held there like the others while no threat is
+ *       known (the engine sends fuel and ammunition trucks off by itself). One
+ *       that stopped short of its place for good gives it up ("parkBad" of
+ *       the objective) and the group is given others, twice per objective
+ *       (record "parkMoves": [objective, times]).
  *   AIC_fnc_dynSimCycle parks such a group only once it is done.
  *
  * Parameters:
@@ -157,9 +165,36 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
             [_x, _group, _threatPos, !_hasThreat] call AIC_fnc_holdVehicle;
         } forEach _reHold;
     };
-    // the leader took over a held vehicle (his own was lost): its driver drives again
-    if (!isNull _leaderVeh && {_leaderVeh getVariable ["AIC_vehHeld", false]}) then {
+    // the leader took over a held vehicle (his own was lost): its driver drives
+    // again. A parked one stays held while all is quiet
+    private _parked = _calm && {!_hasThreat} && {(_rec getOrDefault ["inPark", false]) isEqualTo true};
+    if (!_parked && {!isNull _leaderVeh} && {_leaderVeh getVariable ["AIC_vehHeld", false]}) then {
         [_leaderVeh, _group] call AIC_fnc_releaseVehicle;
+    };
+    if (_calm && {(_rec getOrDefault ["inPark", false]) isEqualTo true}) then {
+        {
+            private _v = _x;
+            if (_v getVariable ["AIC_parkTidy", false]) then {continue};
+            (_v getVariable "AIC_vehPost") params ["_p", "_dir"];
+            if ((_v distance2D _p) > (2 * AIC_VEHPOST_NEAR) || {(abs (speed _v)) > 0.5} || {!isTouchingGround _v}) then {continue};
+            if ((allPlayers findIf {(_x distance2D _p) < AIC_FORT_PLAYER_NEAR}) >= 0) then {continue};
+            if (((_p nearEntities [["Man", "LandVehicle", "Air"], 6]) - [_v]) isNotEqualTo []) then {continue};
+            _v setVariable ["AIC_parkTidy", true];
+            [_v, "setDir", _dir] call AIC_fnc_do;
+            [_v, "setPosATL", [_p select 0, _p select 1, 0.1]] call AIC_fnc_do;
+        } forEach _vehicles;
+    };
+    // the leader's parked vehicle (let go by an engagement, or never held):
+    // held where it belongs, sent back from further off
+    if (_parked && {_leaderVeh in _vehicles} && {!(_leaderVeh getVariable ["AIC_vehHeld", false])} && {(abs (speed _leaderVeh)) < 0.5}) then {
+        private _p = (_leaderVeh getVariable "AIC_vehPost") select 0;
+        if ((_leaderVeh distance2D _p) <= (2 * AIC_VEHPOST_NEAR)) then {
+            [_leaderVeh, _group] call AIC_fnc_holdVehicle;
+            [_leaderVeh, "engineOn", false] call AIC_fnc_do;
+        } else {
+            _leaderVeh setVariable ["AIC_parkTidy", nil];
+            [_leaderVeh, "doMove", _p] call AIC_fnc_do;
+        };
     };
     private _infPlaced = (_rec getOrDefault ["vehInfPlaced", false]) isEqualTo true;
     if (_infPlaced && {_holdPath} && {_calm}) then {
@@ -186,6 +221,11 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
 
 // --- the vehicles: stop each at its post ---------------------------------------------------
 private _moving = 0;
+private _inPark = (_rec getOrDefault ["inPark", false]) isEqualTo true;
+private _objective = _rec getOrDefault ["objective", ""];
+(_rec getOrDefault ["parkMoves", ["", 0]]) params ["_movedAt", "_moves"];
+if (_movedAt isNotEqualTo _objective) then {_moves = 0};
+private _giveUp = [];
 {
     private _v = _x;
     if (_v getVariable ["AIC_vehPosted", false]) then {continue};
@@ -193,10 +233,18 @@ private _moving = 0;
     private _d = _v distance2D _p;
     private _spd = abs (speed _v);
     // at its post: on the spot and slowing down (a car driving through at
-    // speed is not there yet), or halted within 3 x the post radius of it
-    private _there = (_d < AIC_VEHPOST_NEAR && {_spd < 8}) || {_d < (3 * AIC_VEHPOST_NEAR) && {_spd < 0.5}};
+    // speed is not there yet), or halted within 3 x the post radius of it (2 x
+    // of a parking place: from there it is put straight into it)
+    private _there = (_d < AIC_VEHPOST_NEAR && {_spd < 8}) || {_d < (([3, 2] select _inPark) * AIC_VEHPOST_NEAR) && {_spd < 0.5}};
     private _stopped = _spd < 0.5;
     private _retried = _v getVariable ["AIC_vehPostRetry", false];
+    // how long it has not moved (on a busy server a route can take a minute)
+    private _still = _v getVariable ["AIC_vehStill", []];
+    if (_still isEqualTo [] || {(_v distance2D (_still select 0)) > 3}) then {
+        _still = [getPosATL _v, time];
+        _v setVariable ["AIC_vehStill", _still];
+    };
+    private _stillFor = time - (_still select 1);
     if (!_there && {_stopped} && {_age > 30} && {!_retried} && {_age < AIC_VEHPOST_TIMEOUT}) then {
         // stopped short (a blocked lane, a move the driver gave up on): once
         // more, out of the formation (doStop) so the leader's hold does not pull it back
@@ -209,14 +257,21 @@ private _moving = 0;
         _moving = _moving + 1;
         continue;
     };
-    if (_there || {_stopped && {_retried} && {_age > 90}} || {_age > AIC_VEHPOST_TIMEOUT && {_d < 300 || {_spd < 2} || {_age > (AIC_VEHPOST_TIMEOUT * 2)}}}) then {
+    if (_inPark && {!_there} && {_stopped} && {_retried} && {_age > 90} && {_stillFor > 50} && {_moves < 2} && {_d > (2 * AIC_VEHPOST_NEAR)}) then {
+        _giveUp pushBack _v;
+        _moving = _moving + 1;
+        continue;
+    };
+    if (_there || {_stopped && {_retried} && {_age > 90} && {!_inPark || {_moves >= 2} || {_age > 200}}} || {_age > AIC_VEHPOST_TIMEOUT && {_d < 300 || {_spd < 2} || {_age > (AIC_VEHPOST_TIMEOUT * 2)}}}) then {
         // the leader's vehicle holds by its waypoint; the others' crews are
         // stopped (doStop takes men) and the driver's movement switched off,
         // so the vehicle neither circles round the spot its move ended at
         // nor drifts back into formation (AIC_fnc_vehiclePostWatch does the
         // same the second a vehicle reaches its post; AIC_fnc_clearWaypoints
         // and AIC_fnc_garrisonPath let it go)
-        if (_v isNotEqualTo _leaderVeh) then {
+        // (a parked leader's vehicle is held too: the engine sends fuel and
+        // ammunition trucks off by itself to vehicles that need them)
+        if (_v isNotEqualTo _leaderVeh || {_inPark && {_there} && {!_hasThreat}}) then {
             [_v, _group] call AIC_fnc_holdVehicle;
         };
         [_v, "doWatch", if (_hasThreat) then {_threatPos} else {_p getPos [300, _dir]}] call AIC_fnc_do;
@@ -227,6 +282,22 @@ private _moving = 0;
         _moving = _moving + 1;
     };
 } forEach _vehicles;
+if (_giveUp isNotEqualTo []) exitWith {
+    private _objRec = [_cmd, _objective] call AIC_fnc_getObjective;
+    private _claims = _objRec getOrDefault ["parkClaims", createHashMap];
+    private _bad = _objRec getOrDefault ["parkBad", []];
+    _objRec set ["parkBad", _bad];
+    {
+        if (((_claims get _x) select 0) in _giveUp) then {
+            _claims deleteAt _x;
+            _bad pushBackUnique _x;
+        };
+    } forEach (keys _claims);
+    _rec set ["parkMoves", [_objective, _moves + 1]];
+    ["parking: %1 of group %2 cannot get to its place at '%3', another one", [count _giveUp, groupId _group, _objRec getOrDefault ["name", ""]]] call AIC_fnc_log;
+    [_cmd, _group, "DEFEND", _objRec getOrDefault ["pos", _rec getOrDefault ["taskPos", []]], _objective, true] call AIC_fnc_issueOrder;
+    false
+};
 if (_moving > 0) exitWith {
     // re-spawn the watcher if an engagement / HC handover cleared it before all posts settled
     if (
