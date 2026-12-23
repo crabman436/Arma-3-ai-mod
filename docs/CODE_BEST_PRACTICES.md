@@ -242,3 +242,5 @@ Verified Arma 3 engine behaviors that affect AI Commander code:
       (`grep -rn "_this select" addons/` comes back empty).
 - [ ] New settings are added to `AIC_fnc_defaultSettings`, `CONTRACT.md` and `README.md`.
 - [ ] Brackets and quotes balance.
+- [ ] `python tests/lint-sqf.py`, `hemtt check` and, after changes in `tests/missions`,
+      `python tests/check-missions.py` report no errors.
