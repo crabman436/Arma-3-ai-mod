@@ -443,6 +443,8 @@ private _safe = createHashMap;
     private _b = _bringing getOrDefault [hashValue _best, [], true];
     {_b pushBackUnique _x} forEach _stock;
     _rec set ["inPark", false];
+    // (back to its spot as soon as it is done: AIC_fnc_resupplyCycle)
+    _rec deleteAt "parkTry";
     _jobs = _jobs + 1;
 
     ["%1: supply truck %2 (%3) goes to %4, %5 m away", [_side, groupId _grp, typeOf _truck, typeOf _best, round _bestDist]] call AIC_fnc_log;
