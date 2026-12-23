@@ -1960,7 +1960,8 @@ most. The truck sets out when three men lie there or three minutes after the fir
 one, and goes on to others within 800 m while it has room. Men nobody carries are
 fetched where they lie, after three minutes. At a base a man returns to his squad if it is there; otherwise he
 joins the replacements the base has in store (`limitedSupplies`). A wounded man
-nobody gets to dies after 10 minutes, a bandaged one after 30. Players and
+nobody gets to dies after 10 minutes, a bandaged one after 30. One whom a player or
+Zeus heals gets up within a few seconds and goes back to his squad. Players and
 men in vehicles are hit as usual. With ACE medical loaded all this is off.
 
 **Ammunition** (`squadAmmo`). What a man carries when his squad comes under
@@ -2658,7 +2659,7 @@ from the RPT:
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
   fought over (`t_contested`), late reports
   (`t_reports`), what a mission maker is told about his mistakes (`t_notes`),
-  wounded men (`t_wounded`, `t_wounded_edges`), helpers from farther away
+  wounded men (`t_wounded`, `t_wounded_edges`, `t_player_treats`), helpers from farther away
   (`t_wounded_search`) and their collecting point (`t_wounded_point`),
   ammunition (`t_ammo`, before an attack `t_ammo_attack`), supply trucks with
   ACE3 (`t_truck_cargo`), surrender

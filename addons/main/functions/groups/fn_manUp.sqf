@@ -15,6 +15,8 @@
  *   1: HASHMAP - entry of the commander's "wounded" list
  *   2: NUMBER  - (optional) damage he keeps, default 0
  *   3: GROUP   - (optional) the squad of the man who got him up
+ *   4: BOOL    - (optional) with no squad near by he gets up all the same, in
+ *                a group of his own, default false
  *
  * Returns:
  *   BOOL - true when he is back in a squad
@@ -23,7 +25,7 @@
  *   [_cmd, _entry, 0.3] call AIC_fnc_manUp;
  */
 
-params [["_cmd", createHashMap, [createHashMap]], ["_entry", createHashMap, [createHashMap]], ["_dmg", 0, [0]], ["_by", grpNull, [grpNull]]];
+params [["_cmd", createHashMap, [createHashMap]], ["_entry", createHashMap, [createHashMap]], ["_dmg", 0, [0]], ["_by", grpNull, [grpNull]], ["_alone", false, [false]]];
 
 private _u = _entry getOrDefault ["unit", objNull];
 if (!isServer || {isNull _u} || {!alive _u}) exitWith {false};
@@ -47,6 +49,7 @@ if (isNull _group || {(_group call _near) > 600}) then {
         };
     } forEach _groupData;
 };
+if (isNull _group && {_alone}) then {_group = createGroup [_cmd getOrDefault ["side", side _u], true]};
 if (isNull _group) exitWith {false};
 
 _u setDamage _dmg;
