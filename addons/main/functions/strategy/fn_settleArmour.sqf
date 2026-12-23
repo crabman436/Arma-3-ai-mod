@@ -172,7 +172,7 @@ private _all = 0;
 } forEach _places;
 
 // ------------------------------------------------------------ the marks
-private _holds = createHashMap; // hash value of a group -> objective id
+private _holds = createHashMap; // hash value of a group -> [objective id, until when it is to stay]
 {
     if !(_x isEqualType createHashMap) then {continue};
     private _state = _x getOrDefault ["settleArmour", []];
@@ -185,14 +185,15 @@ private _holds = createHashMap; // hash value of a group -> objective id
         continue;
     };
     private _id = _x getOrDefault ["id", ""];
-    {_holds set [hashValue (_x select 0), _id]} forEach (_state select 2);
+    private _until = ((_state select 0) + AIC_SETTLE_TIME) max (_now + AIC_SETTLE_ARMOUR_HOLD);
+    {_holds set [hashValue (_x select 0), [_id, _until]]} forEach (_state select 2);
 } forEach (_cmd getOrDefault ["objectives", []]);
 {
     if !(_y isEqualType createHashMap) then {continue};
     private _rec = _y;
     if (_x in _holds) then {
-        private _at = _holds get _x;
-        {_rec set _x} forEach [["settles", _now + AIC_SETTLE_ARMOUR_HOLD], ["settlesAt", _at], ["settlesArmour", true]];
+        (_holds get _x) params ["_at", "_until"];
+        {_rec set _x} forEach [["settles", _until], ["settlesAt", _at], ["settlesArmour", true]];
     } else {
         if ("settlesArmour" in _rec) then {_rec call _fnc_free};
     };
