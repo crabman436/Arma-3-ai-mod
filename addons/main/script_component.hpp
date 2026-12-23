@@ -978,6 +978,19 @@
 #define AIC_STOCK_START 0.7
 #define AIC_STOCK_MAIN 4
 #define AIC_STOCK_ARRIVE 0.5
+// what is in store can be seen (AIC_fnc_depotCycle): stacks of each thing at a base, changes a
+// cycle, m behind a parked vehicle that stay free (AIC_fnc_depotSpots); two bases within SAME m, or
+// one inside the other, are one place (AIC_fnc_depotAt); a change waits WAIT s for nobody to see it, then only for players
+// within SIGHT m; what the stacks are made of (first one nearest to the truck)
+#define AIC_DEPOT_STACKS 5
+#define AIC_DEPOT_PER_CYCLE 6
+#define AIC_DEPOT_BEHIND 7
+#define AIC_DEPOT_SAME 150
+#define AIC_DEPOT_WAIT 300
+#define AIC_DEPOT_SIGHT 40
+#define AIC_DEPOT_AMMO ["Box_NATO_AmmoVeh_F"]
+#define AIC_DEPOT_FUEL ["FlexibleTank_01_sand_F"]
+#define AIC_DEPOT_REPAIR ["Land_CratesWooden_F"]
 // convoys (AIC_fnc_convoyCycle): sent when a base has less than LOW of something,
 // with LOAD of what it can hold; enemies within DANGER m of the way stop them
 #define AIC_CONVOY_LOW 0.5

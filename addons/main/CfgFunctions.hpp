@@ -272,6 +272,9 @@ class CfgFunctions
             class supplyRoles {};
             class supplyCycle {};
             class baseStock {};
+            class depotAt {};
+            class depotSpots {};
+            class depotCycle {};
             class convoyCycle {};
             class escortFor {};
             class escortWatch {};

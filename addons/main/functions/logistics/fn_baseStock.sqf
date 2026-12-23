@@ -10,6 +10,9 @@
  *   AIC_STOCK_MAIN times as much). Convoys bring more
  *   (AIC_fnc_convoyCycle). With the setting off everything asked for is
  *   granted and nothing is counted.
+ *   With "supplyDepots" on, fuel, ammunition and spare parts belong to the
+ *   place, whichever side holds it: who takes the base gets what is left
+ *   (AIC_fnc_depotAt, key "stock"). The men stay each side's own.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -41,8 +44,21 @@ if (count _stock == 0) then {
     {_stock set [_x, _size * AIC_STOCK_START * ([AIC_STOCK_LOADS, AIC_STOCK_MEN] select (_x isEqualTo "men"))]} forEach ["fuel", "ammo", "repair", "men"];
     _base set ["stock", _stock];
 };
-private _has = _stock getOrDefault [_what, 0];
+private _stores = [_stock];
+if (_what isNotEqualTo "men" && {([_cmd, "supplyDepots"] call AIC_fnc_getSetting) isEqualTo true}) then {
+    private _depot = [_base] call AIC_fnc_depotAt;
+    private _here = _depot get "stock";
+    // nobody has had a store here yet: this one is it
+    if (count _here == 0) then {
+        {_here set [_x, _stock getOrDefault [_x, 0]]} forEach ["fuel", "ammo", "repair"];
+    };
+    // (what is full for the one who holds it: the main base of one side is an ordinary one for the other)
+    _depot set ["cap", _cap];
+    // (the side's own is kept up as well: that is what counts once the setting is off)
+    _stores = [_here, _stock];
+};
+private _has = (_stores select 0) getOrDefault [_what, 0];
 if (_n == 0) exitWith {_has};
 private _moved = if (_n > 0) then {_n min _has} else {_n max ((_has - _cap) min 0)};
-_stock set [_what, _has - _moved];
+{_x set [_what, _has - _moved]} forEach _stores;
 _moved
