@@ -7,10 +7,10 @@
 
         Algorithm (one engine target query per observer):
           - collect the leaders of all commanded groups once ([group, leader]);
-          - every observer leader lists what it knows within AIC_INTEL_RANGE
-            (nearTargets: perceived position, perceived side, position
-            error, the object). A leader on a headless client cannot be
-            asked here (AI knowledge exists only where it is local): its
+          - every observer leader lists the hostile targets it knows within
+            AIC_INTEL_RANGE (AIC_fnc_hostileTargets: perceived position,
+            perceived side, position error, the object, when last seen). A
+            leader on a headless client cannot be asked here (AI knowledge exists only where it is local): its
             client's last report is used instead (AIC_fnc_hcKnown, the same
             rows plus the last-seen time; none when older than AIC_HC_STALE). A target counts once the observer has
             recognised it as a hostile side, and the group it belongs to
@@ -67,7 +67,7 @@ if !(_side in [west, east, independent, civilian]) exitWith { [] };
 private _now = time;
 private _forgetAfter = 300;
 // leaders on a headless client: AI knowledge exists only there, so their
-// client's last report stands in for nearTargets / targetKnowledge
+// client's last report stands in for AIC_fnc_hostileTargets
 private _hcKnown = [] call AIC_fnc_hcKnown;
 
 // ------------------------------------------------------------ own observers
@@ -131,19 +131,19 @@ if (_observers isNotEqualTo []) then {
             };
         };
         private _local = local _ownLeader;
-        // remote rows carry the last-seen time as a 7th element
-        private _rows = if (_local) then { _ownLeader nearTargets AIC_INTEL_RANGE } else {
-            (_hcKnown getOrDefault [_ownKey, [[]]]) select 0
-        };
-        // drop null/dead/non-hostile targets and cap before calling targetKnowledge
-        _rows = _rows select {
-            private _rObj = _x select 4;
-            private _rSide = _x select 2;
-            !isNull _rObj
-            && { alive _rObj }
-            && { _rSide in [west, east, independent, civilian] }
-            && { _rSide != _side }
-            && { (_side getFriend _rSide) < AIC_HOSTILE_FRIEND }
+        private _rows = if (_local) then {
+            [_ownLeader, _side, AIC_INTEL_RANGE] call AIC_fnc_hostileTargets
+        } else {
+            // the client's report may be a while old: check it again
+            ((_hcKnown getOrDefault [_ownKey, [[]]]) select 0) select {
+                private _rObj = _x select 4;
+                private _rSide = _x select 2;
+                !isNull _rObj
+                && { alive _rObj }
+                && { _rSide in [west, east, independent, civilian] }
+                && { _rSide != _side }
+                && { (_side getFriend _rSide) < AIC_HOSTILE_FRIEND }
+            }
         };
         if (_local && { count _rows > AIC_HC_ROWS }) then {
             if (_isRecon && { _reconObjPos isNotEqualTo [] }) then {
@@ -175,28 +175,11 @@ if (_observers isNotEqualTo []) then {
             };
         };
         {
-            _x params ["_tPos", "", "", "", "_obj", "_err", ["_rSeen", -1]];
+            _x params ["_tPos", "", "", "", "_obj", "_err", ["_seenAt", -1, [0]]];
             private _eg = if (_obj isKindOf "CAManBase") then { group _obj } else { group (effectiveCommander _obj) };
             if (isNull _eg) then { continue };
             private _key = hashValue _eg;
             if !(_err isEqualType 0) then { _err = 1e6; };
-            // [knownByGroup, knownByUnit, lastSeen, lastThreat, side, errorMargin, position, ignoreTarget (2.18+)]
-            // Defensive against stale/mid-frame transitions where ignoreTarget is set after nearTargets.
-            private _ignored = false;
-            private _seenAt = -1;
-            if (_local) then {
-                private _tk = _ownLeader targetKnowledge _obj;
-                if (_tk isEqualType []) then {
-                    if (count _tk > 7 && { (_tk param [7, false, [false]]) isEqualTo true }) then {
-                        _ignored = true;
-                    } else {
-                        if (count _tk >= 3 && { (_tk select 2) isEqualType 0 }) then { _seenAt = _tk select 2; };
-                    };
-                };
-            } else {
-                if (_rSeen isEqualType 0) then { _seenAt = _rSeen; };
-            };
-            if (_ignored) then { continue };
             // a scout confirms only what it saw itself on this job, lately
             // (not knowledge its group had before it set out)
             if (_isRecon && { _seenAt > _reconStart } && { (_now - _seenAt) <= AIC_EST_FRESH }) then {

@@ -7,6 +7,16 @@
         remaining part of "loopInterval" (read every iteration so changes
         apply live). Must be spawned.
 
+        The first cycle runs in one go (unscheduled, one long frame at the
+        start of the mission): scheduled scripts get about 3 ms per frame,
+        which stretched it to 15-28 s for a hundred groups while the whole
+        army stood idle. It is the "opening" (commander key, only during
+        that cycle): its orders are given at once, without "orderDelay"
+        (AIC_fnc_queueOrder); the plan was made before the battle.
+
+        While it waits, orders that fall due (AIC_fnc_queueOrder) go out
+        within AIC_REPLAN_POLL s, not at the start of the next cycle.
+
         The wait ends early when a replan has been requested
         (AIC_fnc_requestReplan, commander key "replanRequested", e.g. a
         group met the enemy) and at least "replanMinInterval" seconds have
@@ -52,7 +62,13 @@ while { (_cmd getOrDefault ["enabled", false]) isEqualTo true } do {
     _cmd set ["replanReason", ""];
     _cmd set ["replanUrgent", false];
 
-    [_cmd] call AIC_fnc_commanderCycle;
+    if (_cycle == 0) then {
+        _cmd set ["opening", true];
+        isNil { [_cmd] call AIC_fnc_commanderCycle };
+        _cmd deleteAt "opening";
+    } else {
+        [_cmd] call AIC_fnc_commanderCycle;
+    };
     _cycle = _cycle + 1;
     private _cycleEnd = time;
 
@@ -73,6 +89,9 @@ while { (_cmd getOrDefault ["enabled", false]) isEqualTo true } do {
 
     waitUntil {
         sleep AIC_REPLAN_POLL;
+        if (((_cmd getOrDefault ["orderQueue", []]) findIf { count _x >= 5 && { (_x select 0) <= time } }) >= 0) then {
+            [_cmd] call AIC_fnc_drainOrders;
+        };
         !((_cmd getOrDefault ["enabled", false]) isEqualTo true)
         || { time >= _nextCycle }
         || {
