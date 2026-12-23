@@ -345,8 +345,9 @@ Known limits:
   stays in its houses instead) is off by default. It works in its test, but in
   the one pair of battles we compared, 22 % of the men of broken squads were at
   their posts three minutes later (without it none), and the limit set
-  beforehand was 25 %. Counted for the squads that defend a town alone it is
-  28 %; the next battle is judged by a rule for these.
+  beforehand was 25 %. Counted only for squads that were in a town when they
+  broke, and without the badly wounded, it was 3 of 13 men, 23 %. The next
+  battles are judged by a rule for these squads.
 - A feint can come too near: in both battles we compared it lost one car and its
   crew, in one of them because the car drove up to the edge of the town. Whether
   feints draw the enemy's reserve away has not been shown yet.
