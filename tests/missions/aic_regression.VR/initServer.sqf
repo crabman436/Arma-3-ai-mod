@@ -96,6 +96,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_other_mods.sqf",
     "tests\t_setidle.sqf",
     "tests\t_letgo.sqf",
+    "tests\t_module.sqf",
     "tests\t_qrf.sqf",
     "tests\t_spread.sqf",
     "tests\t_cleanup.sqf",
