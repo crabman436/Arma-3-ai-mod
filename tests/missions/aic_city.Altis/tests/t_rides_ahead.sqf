@@ -68,7 +68,8 @@ if (_ahead isNotEqualTo []) then {
 
 // --- on the road ----------------------------------------------------------------------------------
 _c set ["operation", createHashMap];
-private _way = [_af getPos [200, 45], 200] call AIC_fnc_roadPos;
+// (it marches to its assembly area, 500 to 900 m short of the place: that way is what counts)
+private _way = [_af getPos [900, 45], 200] call AIC_fnc_roadPos;
 private _marching = [west, _way, 6] call AIC_T_squad;
 private _close = [west, (_aim get "pos") getPos [1300, 90], 6] call AIC_T_squad;
 sleep 1;
@@ -80,20 +81,22 @@ sleep 10;
 (_c get "settings") set ["useTransport", true];
 private _mr = _marching call _fnc_rec;
 private _cr = _close call _fnc_rec;
-private _left = (leader _marching) distance2D (_aim get "pos");
+private _left = (leader _marching) distance2D (_mr get (["taskPos", "stagePos"] select ((_mr getOrDefault ["staged", false]) isEqualTo true)));
 [_id, _marching getVariable ["AIC_marching", false] && { (_mr get "task") isEqualTo "ATTACK" } && { _left > AIC_AHEAD_LEFT }, format ["setup: a squad is on the march, %1 m to go", round _left]] call AIC_T_check;
 // a truck far away would come too late
 private _free = _trucks select { ((_x select 1) call _fnc_rec) getOrDefault ["task", ""] isNotEqualTo "TRANSPORT" };
 private _tv = if (_free isEqualTo []) then { objNull } else { (_free select 0) select 0 };
-private _home = getPosATL _tv;
 if (!isNull _tv) then {
     ((_free select 0) select 1) call _fnc_rec set ["task", "IDLE"];
-    _tv setPosATL ([(leader _marching) getPos [4300, 20], 300] call AIC_fnc_roadPos);
+    private _far = ([20, 60, 90, 140] apply { (leader _marching) getPos [5000, _x] }) select { !surfaceIsWater _x };
+    _tv setPosATL ([_far param [0, (leader _marching) getPos [5000, 90]], 300] call AIC_fnc_roadPos);
     sleep 1;
     [_c] call AIC_fnc_ridesAhead;
     [_id, (_mr get "task") isEqualTo "ATTACK", format ["a truck %1 m away is not worth it", round (_tv distance2D leader _marching)]] call AIC_T_check;
-    _tv setPosATL _home;
-    sleep 2;
+    private _near = [(leader _marching) getPos [250, 225], 150] call AIC_fnc_roadPos;
+    private _open = _near findEmptyPosition [0, 60, typeOf _tv];
+    _tv setPosATL ([_open, _near] select (_open isEqualTo []));
+    sleep 6; // (the vehicles found for an order are kept for 5 s: AIC_fnc_findTransport)
 };
 _t = time;
 [_c] call AIC_fnc_ridesAhead;
