@@ -343,9 +343,14 @@ Known limits:
   deleted.
 - A broken squad that defends a town falls back as before: `holdHouses` (it
   stays in its houses instead) is off by default. It works in its test, but in
-  the one pair of battles we compared, only 22 % of the men of broken squads
-  were at their posts three minutes later; the limit set beforehand was 25 %
-  (before: none of them).
+  the one pair of battles we compared, 22 % of the men of broken squads were at
+  their posts three minutes later (without it none), and the limit set
+  beforehand was 25 %. Counted for the squads that defend a town alone it is
+  28 %; the next battle is judged by a rule for these.
+- A feint can come too near: in the same battle one of its two cars drove up to
+  the edge of the town and was lost, and the feint ended for its losses 86 s
+  after it had shown itself. The enemy's help for the town under attack set out
+  287 s after the attack began, in the battle compared with it after 239 s.
 - Lookouts are off by default (`lookouts`). In the test the team goes out and
   lies down in the right place, but it did not notice a squad walking towards
   it, even at 180 m.
@@ -1843,7 +1848,7 @@ returns to attack duty. Only infantry and ground vehicle groups that can
 break have their fleeing set; aircraft, guns and transport crews keep the
 mission maker's setting.
 
-**In the houses** (`holdHouses`). A squad that has at least half of its men at
+**In the houses** (`holdHouses`, off by default for now). A squad that has at least half of its men at
 their posts in the houses, or on the guns, of a place its side holds stands
 more: losses count half, being shot at does not count, and it gets 0.1 for the
 walls. So a squad of eight gives in at about five dead, one in the open at
