@@ -54,6 +54,7 @@ helicopters, which takes two to three minutes. Important places are scouted firs
 a place nobody holds is entered by one squad. The others gather outside a town and
 go in together. In our test battles (about 45 groups a side, towns 2 km away) the
 first town fell after 14 to 23 minutes. About half of the army stays where it is.
+All these numbers come from our long test battles; small missions are not measured yet.
 
 **When nothing moves**, search the RPT log of the server for `[AIC]`:
 
@@ -319,6 +320,17 @@ Known limits:
 - The objects a side may build (`fortifyMaxObjects`) are shared out when its
   general starts. If he holds more places than they last for, the last ones get
   none. They stay without, unless they are lost and taken back.
+- Large towns do not yet take back a lost block in practice: in our long test
+  battles no counter-attack inside a town ever came about, because the squads
+  broke before they gave a block up (`defenceInDepth`).
+- Mortars get no new shells: each fires what it has at the start of the
+  mission. After that assaults get no fire and no smoke from them.
+- With ACE3 loaded supply trucks have nothing to give. ACE empties them so that
+  players supply vehicles its own way, so nothing is refuelled, repaired or
+  rearmed by truck and no squad gets ammunition from one. (Read in the code of
+  ACE, not tried in the game.)
+- While a player is dead and waits for his respawn, his squad counts as one
+  without a player: the general may give it orders.
 
 ## Using it in Eden (modules)
 
@@ -466,7 +478,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `garrisonHoldPath` | true | Garrison men who reached their spot hold it without pathfinding until the group is engaged or ordered (see "Garrison pathfinding") |
 | `garrisonVehiclePosts` | true | Every vehicle of a garrison stands at a post of its own at the approaches of the place, mechanised squads dismount beside their APC (see "Bases and garrisons"); off: a vehicle group holds one road spot on the threatened side |
 | `vehiclePostsFixed` | true | Needs `garrisonVehiclePosts`. Those vehicles take their posts once and stay: each has one other post, and goes there only when the threat has stayed on another side of the place for a minute and a half; in a large place three in four cars hold posts instead of patrolling. Off: all of them get new posts whenever the nearest threat is on another side |
-| `defenceInDepth` | true | Squads in a large town fall back block by block under heavy pressure and the reserve counter-attacks lost blocks (see "Bases and garrisons"); off: a squad holds its block until its strength is down to `retreatThreshold` |
+| `defenceInDepth` | true | Squads in a large town fall back block by block under heavy pressure and the reserve can counter-attack lost blocks (see "Bases and garrisons"); off: a squad holds its block until its strength is down to `retreatThreshold` |
 | `tradeBlocks` | true | Squads sent into a large town trade their blocks before they set out when that saves way (see "Bases and garrisons"); off: first come, first served |
 | `cacheDistance` | 2500 | Needs `manageDynSim`. Parked squads this far (m) from every player and enemy are stored as data, their men come back at 0.75 x this distance; 0 = off (see "Unit caching") |
 | `useHeadlessClients` | true | Hand ground groups to connected headless clients, so their AI runs on other CPU cores (see "Headless clients") |
@@ -737,7 +749,8 @@ enemies in it, the reserve first: one in four vehicle groups waits near the
 middle for this, and the squads in the core. If they can't, the next line holds.
 When the enemy is gone, a squad takes the block over again. This needs no
 settings in the mission; places without blocks (villages, airfields) are held as
-before.
+before. In our long test battles no lost block has been counter-attacked yet (see
+the known limits in "What is new").
 
 Vehicles that are not on guard are **parked**, engines off, spread over the
 place on small sites read from the map (`spreadParking`): at an air base or
