@@ -87,17 +87,22 @@ private _sup2 = [_c] call AIC_fnc_supportCycle;
 _plane allowDamage false;
 _plane setPosATL _afPos;
 _plane setVelocity [0, 0, 0];
-private _tDown = time;
-waitUntil {
-    sleep 0.1;
-    [_plane, "engineOn", false] call AIC_fnc_do;
-    _plane setVelocity [0, 0, 0];
-    (isTouchingGround _plane && { (abs (speed _plane)) < 2 }) || { time - _tDown > 10 }
+private _fnc_down = {
+    private _tDown = time;
+    waitUntil {
+        sleep 0.1;
+        [_plane, "engineOn", false] call AIC_fnc_do;
+        _plane setVelocity [0, 0, 0];
+        (isTouchingGround _plane && { (abs (speed _plane)) < 2 }) || { time - _tDown > 10 }
+    };
 };
+call _fnc_down;
 [_id, alive _plane && { isTouchingGround _plane }, format ["setup: the plane is down in one piece (alive %1, touching %2, speed %3)", alive _plane, isTouchingGround _plane, round (speed _plane)]] call AIC_T_check;
 // (a negative "turnaround" means none under way: not before the mission is that old)
 waitUntil { sleep 0.5; time > AIC_TURNAROUND_TIME + 6 };
-_plane setVelocity [0, 0, 0];
+// (its crew may have rolled it off meanwhile)
+if ((_plane distance2D _afPos) > 30) then { _plane setPosATL _afPos; };
+call _fnc_down;
 _rec set ["turnaround", time - AIC_TURNAROUND_TIME - 5];
 private _rearm2 = [_c] call AIC_fnc_rearmCycle;
 [_id, _rearm2 == 1 && { (fuel _plane) > 0.95 } && { (_rec getOrDefault ["task", ""]) isEqualTo "IDLE" } && { (_rec getOrDefault ["airfield", -1]) < 0 },
