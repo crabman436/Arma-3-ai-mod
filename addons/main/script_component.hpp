@@ -40,6 +40,9 @@
 #define AIC_JAM_POSTED 100
 #define AIC_JAM_FAR 15
 #define AIC_JAM_PLAYER 200
+// s at most a squad waits for its dead player when the mission's respawnDelay is
+// long (setting "playerSquadWait", AIC_fnc_registerGroups)
+#define AIC_PLAYER_WAIT_MAX 600
 #define AIC_JAM_SHIFT 25
 #define AIC_JAM_ROAD 200
 #define AIC_JAM_CLEAR 40

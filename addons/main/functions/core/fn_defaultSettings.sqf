@@ -32,6 +32,8 @@ createHashMapFromArray [
     ["objectiveRadius", 300],
     ["maxAutoObjectives", 12],
     ["excludePlayerGroups", true],
+    // s a squad is left alone after its player was last seen in it: he may be waiting for his respawn
+    ["playerSquadWait", 120],
     // groups handed to connected headless clients (AIC_fnc_hcBalance)
     ["useHeadlessClients", true],
     // garrison men at their spots without pathfinding until engaged (AIC_fnc_garrisonPath)

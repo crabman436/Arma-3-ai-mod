@@ -365,7 +365,10 @@ checkpoint, a tower), use this instead. It defends there and joins no attack:
 ```
 
 Groups led by a player are never commanded. With `excludePlayerGroups`
-(default true), groups that contain any player are left alone too.
+(default true), groups that contain any player are left alone too. A squad whose
+player is dead, or has left the game, stays his for `playerSquadWait` seconds (120;
+at least 30 s more than the mission's `respawnDelay`, up to ten minutes): he finds it
+where he left it. After that the general takes it over, until a player leads it again.
 
 AIC commands groups that are local to the server or to a connected headless
 client, and hands ground groups to headless clients itself (see "Headless
@@ -468,6 +471,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `objectiveRadius` | 300 | Default capture radius (m) |
 | `maxAutoObjectives` | 12 | Maximum number of automatic objectives (the ones nearest HQ) |
 | `excludePlayerGroups` | true | Never command groups that contain players |
+| `playerSquadWait` | 120 | Seconds a squad is left alone after its player died or left (longer when the mission's `respawnDelay` is); 0 = the general takes it at once |
 | `garrisonHoldPath` | true | Garrison men who reached their spot hold it without pathfinding until the group is engaged or ordered (see "Garrison pathfinding") |
 | `garrisonVehiclePosts` | true | Every vehicle of a garrison stands at a post of its own at the approaches of the place, mechanised squads dismount beside their APC (see "Bases and garrisons"); off: a vehicle group holds one road spot on the threatened side |
 | `vehiclePostsFixed` | true | Needs `garrisonVehiclePosts`. Those vehicles take their posts once and stay: each has one other post, and goes there only when the threat has stayed on another side of the place for a minute and a half; in a large place three in four cars hold posts instead of patrolling. Off: all of them get new posts whenever the nearest threat is on another side |
