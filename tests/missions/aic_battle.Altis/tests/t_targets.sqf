@@ -57,6 +57,7 @@ sleep 1;
     private _missing = [];
     private _extra = [];
     private _differ = [];
+    private _over = 0; // (what he knew of a man ended between the two questions: no side, no position)
     {
         private _o = _x;
         private _n = _new select _forEachIndex;
@@ -70,6 +71,7 @@ sleep 1;
             private _i = _nObjs find (_x select 0);
             if (_i >= 0) then {
                 private _m = _n select _i;
+                if ((_m select 1) isEqualTo sideUnknown && { (_m select 3) isEqualTo [0, 0, 0] }) then { _over = _over + 1; continue };
                 if ((_x select 1) isNotEqualTo (_m select 1) || { (abs ((_x select 2) - (_m select 2))) > 1 } || { ((_x select 3) distance2D (_m select 3)) > 5 }) then { _differ pushBack [_x select [1, 3], _m select [1, 3]]; };
             };
         } forEach _o;
@@ -85,6 +87,6 @@ sleep 1;
         continue;
     };
     [_id, _nOld > 0 && { _missing isEqualTo [] }, format ["%1: targets finds every enemy nearTargets finds (%2)", _side, _nOld]] call AIC_T_check;
-    [_id, _differ isEqualTo [], format ["%1: same side, position and error for each (%2 differ)", _side, count _differ]] call AIC_T_check;
+    [_id, _differ isEqualTo [] && { _over <= (1 max (0.05 * _nOld)) }, format ["%1: same side, position and error for each (%2 differ, %3 of %4 no longer known a moment later)", _side, count _differ, _over, _nOld]] call AIC_T_check;
     [_id, _msNew < _msOld, format ["%1: targets %2 ms against %3 ms", _side, _msNew toFixed 1, _msOld toFixed 1]] call AIC_T_check;
 } forEach [west, independent];
