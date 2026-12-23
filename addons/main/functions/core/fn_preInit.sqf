@@ -59,7 +59,9 @@ if !((AIC_ns getOrDefault ["jev", 0]) isEqualType createHashMap) then {
         ["ehId", -1],
         ["pending", createHashMap],
         ["answered", createHashMap],
-        ["nextId", 1],
+        // (the extension outlives the mission: an answer that comes after a restart must
+        // not find a request with its number, so these rise from mission to mission)
+        ["nextId", 1 + floor diag_tickTime],
         ["stats", createHashMapFromArray [["asked", 0], ["answered", 0], ["failed", 0], ["tokens", 0]]]
     ]];
 };

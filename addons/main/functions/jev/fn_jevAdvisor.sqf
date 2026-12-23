@@ -9,7 +9,7 @@
            unavailable (no extension / key, AIC_ns "jev" "available"), the
            commander's "advice" is cleared and nothing is asked: every hook
            then runs its scripted heuristics unchanged. While unavailable,
-           AIC_fnc_jevInit re-probes at most every AIC_JEV_REPROBE s, so a
+           AIC_fnc_jevInit re-probes every "retry" s, so a
            key set later ("setKey") or a late-loaded extension is picked up.
         2. Before the old advice is replaced, what the general did with it
            is kept in "adviceLast" (posture advised and stance taken, main
@@ -76,12 +76,23 @@ if (!(_jev isEqualType createHashMap) || { count _jev == 0 }) then {
     if (!isNil "AIC_fnc_jevInit") then { call AIC_fnc_jevInit; };
     _jev = AIC_ns getOrDefault ["jev", createHashMap];
 };
-// while unavailable, re-probe at most every AIC_JEV_REPROBE s, so a key set
+// a savegame loaded after the game was started again: the clock began anew, times
+// kept from before lie in the future and what was asked is never answered
+if (_jev isEqualType createHashMap) then {
+    if (diag_tickTime < (_jev getOrDefault ["clock", 0])) then {
+        { _jev deleteAt _x; } forEach ["failLogTime", "askTimes", "probeTime", "retry"];
+        { _jev set _x; } forEach [["available", false], ["pending", createHashMap], ["answered", createHashMap], ["nextId", 1 + floor diag_tickTime]];
+    };
+    _jev set ["clock", diag_tickTime];
+};
+if ((_cmd getOrDefault ["lastAdviceAsked", -1e6]) > diag_tickTime) then { _cmd deleteAt "lastAdviceAsked"; };
+
+// while unavailable, re-probe every "retry" s, so a key set
 // later (setKey) or a late-loaded extension is picked up
 if (
     _jev isEqualType createHashMap
     && { !((_jev getOrDefault ["available", false]) isEqualTo true) }
-    && { diag_tickTime - (_jev getOrDefault ["probeTime", -1e6]) >= AIC_JEV_REPROBE }
+    && { diag_tickTime - (_jev getOrDefault ["probeTime", -1e6]) >= (_jev getOrDefault ["retry", AIC_JEV_REPROBE]) }
     && { !isNil "AIC_fnc_jevInit" }
 ) then {
     call AIC_fnc_jevInit;

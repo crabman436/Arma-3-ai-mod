@@ -2361,9 +2361,15 @@ through the engine's `ExtensionCallback` event.
    server, and can read the key in it and use it at your cost. If you have
    already shared a mission with a key in it, make a new key at
    [TypeSafe](https://console.typesafe.ai/keys) and withdraw the old one.
+
+   After setting or changing the key while the game runs,
+   `[] call AIC_fnc_jevInit` on the server tries it at once.
 4. Start the server. The RPT shows `[AIC] Jev available: <reason>` once a
    commander starts, or `[AIC] Jev unavailable: <reason>` when the extension
-   or key is missing (the general then runs without advice).
+   or key is missing (the general then runs without advice). The same line
+   comes when the service refuses the key or five requests in a row fail; the
+   server then tries again after 1, 2, 4 ... at most 15 minutes and says `Jev
+   answers again` when it is over.
 
 Only the server needs the extension; clients need nothing.
 

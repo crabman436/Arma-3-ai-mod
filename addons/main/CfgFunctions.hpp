@@ -343,6 +343,7 @@ class CfgFunctions
             class jevInit {};
             class jevToJSON {};
             class jevAsk {};
+            class jevFailed {};
             class jevCallback {};
             class jevAnswers {};
             class jevState {};

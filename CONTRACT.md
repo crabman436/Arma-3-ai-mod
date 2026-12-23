@@ -234,7 +234,8 @@ User-tunable values are settings, not constants.
 | `AIC_RESERVE_COMMIT_TIME`, `AIC_RESERVE_POWER_FRACTION`, `AIC_ASSAULT_SHARE` | 600, 0.6, 0.67 | assaultCycle (realism F): s in GO without a capture before the reserve is committed (from the first ASSAULT group near the objective, see `AIC_ASSAULT_APPROACH`); share of `"goPower"` the ASSAULT groups may fall to before it is committed; share of the infantry after the SBF team that is ASSAULT (rounded up) |
 | `AIC_QRF_RANGE`, `AIC_QRF_RELEASE` | 5000, 300 | allocateForces: a QRF answers DEFEND targets this close (m) to its base (not when the base's `"present"` is 0 and no `"opReserve"` group is there: nobody would guard it); monitorOrders: s without a threat cluster near its target before a QRF goes home (realism F) |
 | `AIC_JEV_DATA_MAX` | 65536 | jevCallback: longest answer (characters) that is parsed on the game thread; a longer one counts as failed |
-| `AIC_JEV_FAIL_STREAK` | 5 | jevAsk, jevCallback: failed requests in a row (jev `"stats"` `"failStreak"`, reset by a success) after which Jev is unavailable until the next re-probe |
+| `AIC_JEV_FAIL_STREAK` | 5 | jevAsk, jevCallback: failed requests in a row (jev `"stats"` `"failStreak"`, reset by a success) after which Jev is unavailable for a while (`AIC_fnc_jevFailed`) |
+| `AIC_JEV_RETRY_MAX` | 900 | longest pause (s) between two tries while requests fail (jevFailed; doubled from `AIC_JEV_REPROBE`) and without the extension (jevInit) |
 | `AIC_REPORT_HOLD_REPEAT` | 300 | report: s before the same "attack postponed" hold text is announced again (`"lastReport"` `"hold"` / `"holdTime"`) |
 | `AIC_ASSAULT_APPROACH`, `AIC_ASSAULT_CONTACT` | 900, 300 | assaultCycle: s after GO before the GO clocks run although no ASSAULT group has come within the objective radius + `AIC_ASSAULT_CONTACT` m yet (assault `"contactTime"`) |
 | `AIC_PREP_FIRE_DELAY`, `AIC_PREP_FIRE_READY` | 90, 0.5 | assaultCycle: s of preparatory fire before a staged assault goes GO when the side has artillery (assault `"prepTime"`), called once this share of the force is at the assembly area |
@@ -1049,7 +1050,7 @@ Strings are escaped for SQF (`"` doubled).
 
 ## SQF client (category `jev`, folder `functions/jev`)
 
-Globals (inside `AIC_ns`): `"jev"` → HashMap `{"available"(bool), "reason"(string), "ehId"(number), "pending"(HashMap id → request record), "answered"(HashMap tag → answers), "nextId"(number), "stats"({"asked","answered","failed","tokens","failStreak"})}` (`"failStreak"`: failed requests in a row, reset by a success; at `AIC_JEV_FAIL_STREAK` Jev is unavailable until the next re-probe).
+Globals (inside `AIC_ns`): `"jev"` → HashMap `{"available"(bool), "reason"(string), "ehId"(number), "pending"(HashMap id → request record), "answered"(HashMap tag → answers), "nextId"(number), "stats"({"asked","answered","failed","tokens","failStreak"})}` (`"failStreak"`: failed requests in a row, reset by a success; at `AIC_JEV_FAIL_STREAK` Jev is unavailable for a while).
 
 - `AIC_fnc_jevInit` — `[] call` → bool. Idempotent. Tests `"aic_jev" callExtension "version"`; sets `available`/`reason`; installs the `ExtensionCallback` mission EH once (`addMissionEventHandler`, handler just calls `AIC_fnc_jevCallback`). Called lazily by `jevAsk` and by `createCommander` when `jevEnabled`.
 - `AIC_fnc_jevToJSON` — `[value] call` → JSON string. HashMap → object (keys as strings), array → array, string → escaped string, number → number (no `e` notation; integers without `.0`), bool → true/false, `nil`/other → `null`. Must handle nested structures and unicode/quotes/backslashes/newlines.
@@ -1150,10 +1151,20 @@ if (count _a > 0) then { diag_log ((_a get "ambush") get "value") };
 
 - `jevInit` also calls `["status", []]`: `"nokey"` makes Jev unavailable
   (`reason` says so) even though the extension is loaded. Every call
-  re-probes; `jevAsk` re-probes at most every `AIC_JEV_REPROBE` (60) s while
-  unavailable, so a key set at runtime is picked up. A change in
-  availability is logged once.
-- Extra keys in `AIC_ns "jev"`: `"probeTime"` (last probe), `"askTimes"`
+  re-probes; `jevAsk` and `jevAdvisor` re-probe `"retry"` s after the last try
+  while unavailable, so a key set at runtime is picked up (at once with
+  `[] call AIC_fnc_jevInit`). A change in availability is logged once.
+- `AIC_fnc_jevFailed` — `[why] call` → string (what may be logged). Counts a
+  failed request; from `AIC_JEV_FAIL_STREAK` in a row on Jev is unavailable for
+  `"retry"` s (60, 120, ... `AIC_JEV_RETRY_MAX`); HTTP 401 / 403 (the key is
+  refused) at once, and the text of the service is then not kept or logged.
+- A savegame loaded in a new game session: `"clock"` (last `diag_tickTime`) lies
+  in the future, so `jevAdvisor` drops the pending requests, the answers and the
+  time stamps and probes again. `"nextId"` starts at `1 + floor diag_tickTime`: the
+  extension outlives a mission, and an answer to the last one must not fit a request
+  of this one.
+- Extra keys in `AIC_ns "jev"`: `"probeTime"` (last probe), `"retry"` (s until the
+  next one), `"clock"`, `"askTimes"`
   (request times of the last minute, the rate guard), `"failLogTime"`
   (log throttle), `"lastError"` (`[diag_tickTime, id, tag, message]` of the last
   failed request), `"advisorQuestions"` (cached static advisor question
@@ -1174,9 +1185,9 @@ if (count _a > 0) then { diag_log ((_a get "ambush") get "value") };
   readers skip keys starting with `_`. On `ask`, only `"error:nokey"` or
   non-zero `callExtension` / return codes immediately mark Jev unavailable
   until the next re-probe; other errors (such as `"error:busy"`) drop the
-  pending entry and increment `failStreak` (unavailable after `AIC_JEV_FAIL_STREAK`).
+  pending entry and increment `failStreak` (`AIC_fnc_jevFailed`).
 - Constants in `script_component.hpp`: `AIC_JEV_EXT`, `AIC_JEV_REPROBE`,
-  `AIC_JEV_LOG_THROTTLE`, `AIC_JEV_PENDING_TIMEOUT`,
+  `AIC_JEV_RETRY_MAX`, `AIC_JEV_LOG_THROTTLE`, `AIC_JEV_PENDING_TIMEOUT`,
   `AIC_JEV_ANSWER_MAX_AGE` (120, the `jevAnswers` default).
 
 ---

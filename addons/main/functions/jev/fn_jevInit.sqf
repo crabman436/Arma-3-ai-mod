@@ -14,10 +14,15 @@
         in "ehId"; the handler only forwards "aic_jev" events to
         AIC_fnc_jevCallback). Idempotent: every call re-probes, so a key set
         at runtime ("setKey") or a late-loaded extension is picked up; the
-        availability is logged only when it changes.
+        availability is logged only when it changes, and "available" not
+        while requests fail ("stats" "failStreak"; AIC_fnc_jevCallback says
+        when it answers again).
         Called by AIC_fnc_createCommander when "jevEnabled" is on and
-        lazily by AIC_fnc_jevAsk and AIC_fnc_jevAdvisor (at most every
-        AIC_JEV_REPROBE s while unavailable). Everything keeps working
+        lazily by AIC_fnc_jevAsk and AIC_fnc_jevAdvisor while unavailable,
+        "retry" s after the last try: AIC_JEV_REPROBE without a key,
+        AIC_JEV_RETRY_MAX without the extension, after failed requests what
+        AIC_fnc_jevFailed says. After "setKey", call this function to try at
+        once. Everything keeps working
         without the extension.
 
     Parameters:
@@ -86,6 +91,8 @@ if (_version isEqualTo "") then {
 _jev set ["available", _available];
 _jev set ["reason", _reason];
 _jev set ["probeTime", diag_tickTime];
+// (a file that is not there or blocked will hardly turn up in the middle of a battle; a key may)
+if (!_available) then { _jev set ["retry", [AIC_JEV_REPROBE, AIC_JEV_RETRY_MAX] select (_version isEqualTo "")]; };
 
 // --- answers arrive through the engine's extension callback; install the handler once
 if ((_jev getOrDefault ["ehId", -1]) < 0) then {
@@ -96,7 +103,8 @@ if ((_jev getOrDefault ["ehId", -1]) < 0) then {
     _jev set ["ehId", _ehId];
 };
 
-if (_available isNotEqualTo _wasAvailable || { _reason isNotEqualTo _oldReason }) then {
+private _failing = _available && { ((_jev getOrDefault ["stats", createHashMap]) getOrDefault ["failStreak", 0]) > 0 };
+if (!_failing && { _available isNotEqualTo _wasAvailable || { _reason isNotEqualTo _oldReason } }) then {
     ["Jev %1: %2", [["unavailable", "available"] select _available, _reason]] call AIC_fnc_log;
 };
 

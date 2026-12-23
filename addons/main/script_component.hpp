@@ -951,6 +951,9 @@
 // s between presence re-probes while the extension is unavailable, between
 // two failure log lines, and before an unanswered request counts as failed
 #define AIC_JEV_REPROBE 60
+// longest pause (s) between two tries while every request fails (jevFailed), and
+// while there is no extension (jevInit)
+#define AIC_JEV_RETRY_MAX 900
 #define AIC_JEV_LOG_THROTTLE 60
 #define AIC_JEV_PENDING_TIMEOUT 60
 // default age (s) past which stored answers are stale for AIC_fnc_jevAnswers
@@ -1238,9 +1241,8 @@
 
 // ---------------------------------------------------------------- jev robustness (review fixes)
 // consecutive failed requests (callback errors, unanswered or unsent
-// requests) after which Jev is marked unavailable until the next re-probe,
-// so a dead API or bad key costs one request per AIC_JEV_REPROBE s instead
-// of one per commander cycle (jevAsk, jevCallback); reset by a success
+// requests) after which Jev is marked unavailable for a while, longer after
+// every further one (jevFailed); reset by a success
 #define AIC_JEV_FAIL_STREAK 5
 // longest answer (characters) that is parsed on the game thread (jevCallback);
 // a batch of the advisor's eight questions comes back in about 1500
