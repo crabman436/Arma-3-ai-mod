@@ -147,6 +147,12 @@ def git(*args: str) -> str:
     return run.stdout.decode("utf-8", "replace")
 
 
+def default_branch() -> str:
+    """The default branch as the clone knows it; one made without it falls back to the name."""
+    run = subprocess.run(["git", "-C", str(REPO), "symbolic-ref", "--short", "refs/remotes/origin/HEAD"], capture_output=True)
+    return run.stdout.decode("utf-8", "replace").strip() or DEFAULT_BRANCH
+
+
 def changed_lines(base: str | None, path: str) -> str:
     if base is None:
         return ""
@@ -333,7 +339,7 @@ def main() -> int:
     base = a.base
     files = a.files
     if not files:
-        base = git("merge-base", "HEAD", base or DEFAULT_BRANCH).strip()
+        base = git("merge-base", "HEAD", base or default_branch()).strip()
         files = git("diff", "--name-only", base).split("\n")
         files = [f for f in files if f]
     if not files:

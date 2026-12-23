@@ -2457,6 +2457,11 @@ section, and
 `python3 tests/check-missions.py` lets HEMTT parse the scripts, `mission.sqm` and
 `description.ext` of the test missions as well.
 
+`python tests/choose-tests.py --base <branch>` names the tests a change needs,
+the most telling first, within 30 minutes (`--minutes`); `tests/README.md` is
+the table of all tests with their minutes and what they cover (written by
+`--table`, not by hand).
+
 `tests/run-arma-tests.sh` (Git Bash on Windows) runs `hemtt check` and
 `hemtt build`, starts a local dedicated server (`arma3server_x64.exe -autoInit`)
 for each mission in `MISSIONS` (default: `aic_regression.VR`,
