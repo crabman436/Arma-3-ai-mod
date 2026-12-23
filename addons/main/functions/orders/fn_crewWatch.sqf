@@ -166,6 +166,14 @@ isNil {
         if (isNull _x) then {continue};
         _x setVariable ["AIC_restCrew", nil];
         _x setVariable ["AIC_restCall", nil];
+        // (whoever went down on his way back is no longer in the group, so AIC_fnc_crewBack did not come to his vehicle
+        // again: it would stand for good, whoever drives it next)
+        if (_x getVariable ["AIC_restHeld", false]) then {
+            _x setVariable ["AIC_restHeld", nil];
+            if (alive _x && {isNil {_x getVariable "AIC_mineHeld"}} && {!(_x getVariable ["AIC_vehHeld", false])} && {!(_x getVariable ["AIC_followHeld", false])} && {!(_x getVariable ["AIC_columnHeld", false])}) then {
+                [_x, "forceSpeed", -1] call AIC_fnc_do;
+            };
+        };
         // back in its parking place it is held as before
         if (alive _x && {_x getVariable ["AIC_vehHeld", false]} && {call _fnc_same}) then {
             [_x, _group] call AIC_fnc_holdVehicle;
