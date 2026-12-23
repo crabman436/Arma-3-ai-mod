@@ -20,7 +20,8 @@
             change of owner).
         Off again (AIC_fnc_monitorGarrison) once the group has been calm for
         AIC_PATH_CALM s, for the men still at their spot (unit variable
-        "AIC_garrisonSpot").
+        "AIC_garrisonSpot"). Nobody is held while the group is on its way to
+        a headless client (group variable "AIC_resettle", AIC_fnc_hcSettle).
 
     Parameters:
         0: GROUP  - the group
@@ -93,6 +94,9 @@ if (_on) exitWith {
     (count _held) + _releasedVehs
 };
 
+// on its way to a headless client: switched off here it would be on again
+// there, with the men noted as held (AIC_fnc_hcSettle; the next cycle holds them)
+if (_group getVariable ["AIC_resettle", false]) exitWith { 0 };
 private _leader = [_group, false] call AIC_fnc_groupLeader;
 private _hold = _units select {
     alive _x && { _x isNotEqualTo _leader } && { isNull objectParent _x } && { !isPlayer _x }
