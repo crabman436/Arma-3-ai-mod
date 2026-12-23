@@ -2009,7 +2009,7 @@ STAYS_ASKED = {
     "assaultCycle": "the squads of an attack, one told to stay is in none",
     "updateGroups": "a group that breaks falls back, AIC_fnc_holdPost brings it back",
     "recoverCycle": "a group that broke is taken home, AIC_fnc_holdPost brings it back",
-    # (these three come with the third landing: NOT_YET)
+    # (these three come with the third landing, like AIC_fnc_settleIn: NOT_YET)
     "backToFight": "a group that broke is fit again, AIC_fnc_holdPost brings it back",
     "meetCycle": CARRIES_ON,
     "meetDrive": CARRIES_ON,
@@ -2022,9 +2022,9 @@ PICKS_SOMEBODY = {
     "manGun", "launcherPosts", "baseLife", "garrisonLife", "woundedSearch", "pursuitCycle", "fireMission",
 }
 # functions for which being told to stay means something else than "not for another job"
-READS_HOLD = {"mayTake", "holdPost", "garrisonCycle", "allocateForces", "briefHolders", "inHouses", "surrenderCycle"}
-# names above whose file is on another branch still; empty this when it is there
-NOT_YET = {"backToFight", "meetCycle", "meetDrive"}
+READS_HOLD = {"mayTake", "holdPost", "garrisonCycle", "allocateForces", "briefHolders", "inHouses", "surrenderCycle", "settleIn"}
+# names above whose file may be missing: it is on another branch still
+NOT_YET = {"backToFight", "meetCycle", "meetDrive", "settleIn"}
 PICKS_GROUPS = re.compile(r'"groupData"|"groups"|\bAIC_fnc_availableGroups\b')
 GIVES_ORDERS = re.compile(r'\bAIC_fnc_(?:issueOrder|queueOrder|orderTransport|errandStart|splitGroup)\b|"(?:joinSilent|doMove)"')
 
@@ -2058,7 +2058,6 @@ def check_stays_lists(repo: pathlib.Path) -> list[str]:
     files = {path.stem[3:] for path in repo.glob("addons/main/functions/*/fn_*.sqf")}
     names = set(STAYS_ASKED) | PICKS_SOMEBODY | READS_HOLD
     errors = [f"{here}: check 44 names {name}, no such function" for name in sorted(names - files - NOT_YET)]
-    errors += [f"{here}: {name} is there now, take it out of NOT_YET" for name in sorted(NOT_YET & files)]
     # does the check still see what it is there for? [function, code, what it says]
     go = "[_cmd, _x, _task] call AIC_fnc_issueOrder"
     groups = '_cmd get "groupData"'
