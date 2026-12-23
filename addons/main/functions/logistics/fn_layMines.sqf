@@ -71,7 +71,8 @@ if (_atOnce) exitWith {
 private _g = group _man;
 private _token = _g getVariable ["AIC_orderToken", 0];
 private _fnc_same = {alive _man && {(group _man) isEqualTo _g} && {(_g getVariable ["AIC_orderToken", 0]) isEqualTo _token}};
-private _fnc_on = {call _fnc_same && {_man getVariable ["AIC_laying", false]}};
+// (nor for a commander that has been switched off: nobody looks after the mines then, AIC_fnc_mineWatch)
+private _fnc_on = {call _fnc_same && {_man getVariable ["AIC_laying", false]} && {(_cmd getOrDefault ["enabled", true]) isEqualTo true}};
 _man setVariable ["AIC_laying", true];
 [_man, "setUnitPos", "AUTO"] call AIC_fnc_do;
 {

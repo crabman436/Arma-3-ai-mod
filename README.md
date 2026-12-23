@@ -2406,7 +2406,8 @@ most four teams are out at once.
 **Mines** (`layMines`). With an engineer or explosives specialist among the men
 there, the road is also mined: four anti-tank mines across its whole width, once for each place, eight
 fields in all. A field that was not finished stays as it is, with one mine or two. The
-mines are taken up while a vehicle of your side or an ally is within 100 m.
+mines are taken up while a vehicle of your side or an ally is within 100 m, and
+when the general is removed or switched off (until he is switched on again).
 
 **Clearing mines** (`clearMines`). Mines count as known once a man of the side has
 seen them or one of its vehicles has run onto one. Vehicles then stop about 110 m

@@ -12,6 +12,9 @@
  *   waits for vehicles of ours that are still to come along (AIC_fnc_oursComing),
  *   and it opens at three times the distance: everybody sets out at once then,
  *   and this script may have to wait for its turn.
+ *   When the commander is switched off or removed the mines are taken up:
+ *   nobody would open the road for our vehicles any more. A commander that is
+ *   switched on again lays them back.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -66,3 +69,11 @@ while {(_cmd getOrDefault ["minefields", []]) isNotEqualTo [] && {(_cmd getOrDef
     isNil {_cmd set ["minefields", (_cmd get "minefields") select {(_x get "mines") isNotEqualTo []}]};
     sleep 1;
 };
+// switched off or removed
+{
+    if (_x get "open") then {continue};
+    // (those that went off already are not laid again)
+    _x set ["mines", (_x get "mines") select {!isNull (_x select 1) && {mineActive (_x select 1)}}];
+    {deleteVehicle (_x select 1)} forEach (_x get "mines");
+    _x set ["open", true];
+} forEach (_cmd getOrDefault ["minefields", []]);
