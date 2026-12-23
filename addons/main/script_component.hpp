@@ -143,6 +143,11 @@
 // this long at most (AIC_fnc_postWatch)
 #define AIC_POST_LOOK 0.5
 #define AIC_POST_WATCH_MAX 600
+// in a fight a man runs to his position unless an enemy seen in the last OLD s is within FAR m;
+// NEAR m when he runs already (AIC_fnc_postRun)
+#define AIC_POST_RUN_NEAR 60
+#define AIC_POST_RUN_FAR 90
+#define AIC_POST_RUN_OLD 60
 // who stands below his position for this long (s), or has stopped near it for
 // this long, cannot get to it; he gets another one this many times at most, in a building this near (m). Failures
 // below this height (m) say nothing about the building (AIC_fnc_nextPost)

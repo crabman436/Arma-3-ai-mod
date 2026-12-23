@@ -139,6 +139,7 @@ class CfgFunctions
             class resettle {};
             class monitorGarrison {};
             class postWatch {};
+            class postRun {};
             class postReach {};
             class freePositions {};
             class takePost {};

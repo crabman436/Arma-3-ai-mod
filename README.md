@@ -467,6 +467,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `garrisonVehiclePosts` | true | Every vehicle of a garrison stands at a post of its own at the approaches of the place, mechanised squads dismount beside their APC (see "Bases and garrisons"); off: a vehicle group holds one road spot on the threatened side |
 | `vehiclePostsFixed` | true | Needs `garrisonVehiclePosts`. Those vehicles take their posts once and stay: each has one other post, and goes there only when the threat has stayed on another side of the place for a minute and a half; in a large place three in four cars hold posts instead of patrolling. Off: all of them get new posts whenever the nearest threat is on another side |
 | `defenceInDepth` | true | Squads in a large town fall back block by block under heavy pressure and the reserve counter-attacks lost blocks (see "Bases and garrisons"); off: a squad holds its block until its strength is down to `retreatThreshold` |
+| `runToPosts` | true | Men on their way to their positions run there also in a fight, unless an enemy is within 60 m; off: they go from cover to cover, which takes twice as long |
 | `steadyMarch` | true | Squads on a long way keep marching when they are only seen or shot at from far away, and march on after a fight; off: any contact ends the march for good |
 | `tradeBlocks` | true | Squads sent into a large town trade their blocks before they set out when that saves way (see "Bases and garrisons"); off: first come, first served |
 | `cacheDistance` | 2500 | Needs `manageDynSim`. Parked squads this far (m) from every player and enemy are stored as data, their men come back at 0.75 x this distance; 0 = off (see "Unit caching") |
@@ -682,6 +683,9 @@ from 350 m away every man goes straight to his own position:
   squads do not stack up. Before they set out, squads trade blocks when that
   saves way (`tradeBlocks`), so they do not walk past each other. A squad takes
   its positions within 80 m of the middle of its block.
+- When the enemy is there while the men are still on their way to their windows
+  and roofs, they **run** there (`runToPosts`) instead of creeping from cover to
+  cover, unless he is within 60 m of them.
 - A **large place with few houses** (an airfield: more than 200 m from its
   middle to the edge) is
   held in layers. The commander reads the place once: how far out the houses
@@ -2433,6 +2437,7 @@ from the RPT:
   keep each other waiting (`t_jam`),
   squads that trade blocks of a town to save way (`t_trade`),
   squads that keep marching under fire from far away (`t_steady`),
+  men who run to their positions in a fight (`t_post_run`),
   groups that leave command (`t_letgo`),
   what guns and aircraft spend their time on (`t_firesupport`), all batteries
   before an assault and in front of a held place (`t_fire_plan`),

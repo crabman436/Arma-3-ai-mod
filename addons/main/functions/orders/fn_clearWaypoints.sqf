@@ -88,6 +88,7 @@ private _resetOnlyUnits = [];
     if (!isNull _pv && {(_pv getVariable ["AIC_vehPost", []]) isNotEqualTo []}) then {_posted pushBackUnique _pv};
     if (!isNull _dm && {(_dm getVariable ["AIC_vehPost", []]) isNotEqualTo []}) then {_posted pushBackUnique _dm};
 
+    [_x, false] call AIC_fnc_postRun;
     _x setVariable ["AIC_garrisonPos", nil];
     _x setVariable ["AIC_buildingPos", nil];
     _x setVariable ["AIC_garrisonStance", nil];

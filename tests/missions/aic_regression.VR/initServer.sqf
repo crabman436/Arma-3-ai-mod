@@ -70,6 +70,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_assault.sqf",
     "tests\t_armour_pairs.sqf",
     "tests\t_posts.sqf",
+    "tests\t_post_run.sqf",
     "tests\t_trade.sqf",
     "tests\t_recover.sqf",
     "tests\t_lz.sqf",
