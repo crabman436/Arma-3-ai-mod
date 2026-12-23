@@ -34,4 +34,10 @@ class CfgCommunicationMenu
         cursor = "";
         enable = "1";
     };
+    class AIC_TruckMedic: AIC_TruckAmmo
+    {
+        text = "Medical truck to me (AI Commander)";
+        expression = "[getPosATL player, 'MEDIC'] call AIC_fnc_playerAsk";
+        icon = "\a3\Ui_f\data\GUI\Cfg\CommunicationMenu\instructor_ca.paa";
+    };
 };

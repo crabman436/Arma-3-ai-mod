@@ -6,6 +6,8 @@
         (support menu, CfgCommunicationMenu.hpp; setting "playerTrucks").
           "AMMO" - an ammunition truck comes to him, with magazines for the
                    weapons of his squad in its load, and waits a while.
+          "MEDIC" - any truck comes to him with first aid kits in its load;
+                   its crew treats the hurt men of his squad beside it.
           "RIDE" - a truck with seats for his squad comes to him and drives
                    them to the place he points at.
         The nearest free truck within AIC_EVAC_RANGE goes (AIC_fnc_errandTruck,
@@ -18,7 +20,7 @@
     Parameters:
         0: OBJECT - the player's unit
         1: ARRAY  - position he points at (only "RIDE" uses it)
-        2: STRING - "AMMO" or "RIDE"
+        2: STRING - "AMMO", "MEDIC" or "RIDE"
 
     Returns:
         STRING - "" when a truck is on its way, else the reason why not
@@ -33,7 +35,7 @@ params [["_unit", objNull, [objNull]], ["_pos", [], [[]], [2, 3]], ["_job", "AMM
 
 if (!isServer || { isNil "AIC_ns" } || { isNull _unit } || { !alive _unit } || { count _pos < 2 } || { !(_pos isEqualTypeAll 0) }) exitWith { "no unit or no place" };
 if (isMultiplayer && { isRemoteExecuted } && { (owner _unit) != remoteExecutedOwner }) exitWith { "not his own unit" };
-if !(_job in ["AMMO", "RIDE"]) exitWith { "no such request" };
+if !(_job in ["AMMO", "MEDIC", "RIDE"]) exitWith { "no such request" };
 
 private _group = group _unit;
 private _cmd = (AIC_ns get "commanders") getOrDefault [side _group, createHashMap];
@@ -56,8 +58,8 @@ private _why = switch (true) do {
 private _text = "";
 if (_why isEqualTo "") then {
     private _seats = [0, { alive _x } count (units _group)] select _ride;
-    ([_cmd, _here, AIC_EVAC_RANGE, ["ammo", ""] select _ride, _seats, false, true] call AIC_fnc_errandTruck) params [["_rec", createHashMap], ["_truck", objNull]];
-    if (isNull _truck) exitWith { _why = ["no truck with ammunition is free", format ["no truck with %1 seats is free", _seats]] select _ride; };
+    ([_cmd, _here, AIC_EVAC_RANGE, ["", "ammo"] select (_job isEqualTo "AMMO"), _seats, false, true] call AIC_fnc_errandTruck) params [["_rec", createHashMap], ["_truck", objNull]];
+    if (isNull _truck) exitWith { _why = ["no truck is free", "no truck with ammunition is free", format ["no truck with %1 seats is free", _seats]] select (["MEDIC", "AMMO", "RIDE"] find _job); };
     if !([_cmd, _rec, "PLAYER", _here, AIC_PLAYER_TRUCK_NEAR] call AIC_fnc_errandStart) exitWith { _why = "the truck cannot start"; };
     _group setVariable ["AIC_truck", _truck];
     [_cmd, _rec, _truck, _group, _job, _to] spawn AIC_fnc_playerTruckWatch;

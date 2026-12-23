@@ -1002,6 +1002,10 @@
 #define AIC_PLAYER_RIDE_LATE 45
 #define AIC_PLAYER_RIDE_MIN 300
 #define AIC_PLAYER_MAGS 6
+// the medical truck: first aid kits a man, s for each man its crew treats, m from it at most
+#define AIC_PLAYER_KITS 2
+#define AIC_PLAYER_HEAL 10
+#define AIC_PLAYER_HEAL_NEAR 20
 // s between two checks of the commander loop while it waits for the next cycle
 #define AIC_REPLAN_POLL 0.5
 // min seconds between two side-chat reports of one commander

@@ -17,7 +17,7 @@ private _to = _at getPos [600, 90];
 private _fnc_rec = { (_c get "groupData") getOrDefault [hashValue _this, createHashMap] };
 private _fnc_kind = { ((_this call _fnc_rec) getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""] };
 
-[_id, (["AIC_TruckAmmo", "AIC_TruckRide"] findIf { private _e = configFile >> "CfgCommunicationMenu" >> _x; !isClass _e || { !fileExists getText (_e >> "icon") } }) < 0, "both menu entries are there, with their pictures"] call AIC_T_check;
+[_id, (["AIC_TruckAmmo", "AIC_TruckMedic", "AIC_TruckRide"] findIf { private _e = configFile >> "CfgCommunicationMenu" >> _x; !isClass _e || { !fileExists getText (_e >> "icon") } }) < 0, "the three menu entries are there, with their pictures"] call AIC_T_check;
 [_id, ((_ammoG call _fnc_rec) getOrDefault ["transportOnly", false]) isEqualTo true, "setup: the truck is under command"] call AIC_T_check;
 private _why = [(units _squad) select 1, _to, "AMMO"] call AIC_fnc_playerTruck;
 [_id, "leader" in _why, format ["not the leader: %1", _why]] call AIC_T_check;
@@ -61,6 +61,25 @@ sleep 25;
 { moveOut _x; } forEach (units _squad);
 sleep 5;
 [_id, (_busG call _fnc_kind) isEqualTo "" && { isNull (_squad getVariable ["AIC_truck", objNull]) }, "they are out: it drives home"] call AIC_T_check;
+
+// --- medical help: the ammunition truck is out of the way, the one with seats comes
+_ammo setFuel 0;
+_t = time;
+waitUntil { sleep 2; (((_busG call _fnc_rec) getOrDefault ["task", ""]) in ["IDLE", "DEFEND"] && { speed _bus < 3 }) || { time - _t > 150 } };
+private _man = (units _squad) select 2;
+_man setDamage 0.5;
+_why = [_lead, getPosATL _lead, "MEDIC"] call AIC_fnc_playerTruck;
+[_id, _why isEqualTo "" && { (_squad getVariable ["AIC_truck", objNull]) isEqualTo _bus }, format ["the medical truck sets out (%1)", _why]] call AIC_T_check;
+_t = time;
+waitUntil { sleep 1; "FirstAidKit" in ((getItemCargo _bus) select 0) || { time - _t > 150 } };
+{ _x setPosATL ((getPosATL _bus) vectorAdd [6 + _forEachIndex, 6, 0]); } forEach (units _squad);
+_t = time;
+waitUntil { sleep 1; damage _man < 0.05 || { time - _t > 40 } };
+(getItemCargo _bus) params ["_names", "_numbers"];
+[_id, damage _man < 0.05 && { (_numbers param [_names find "FirstAidKit", 0]) >= 4 * AIC_PLAYER_KITS }, format ["the hurt man is well after %1 s, in its load: %2", round (time - _t), getItemCargo _bus]] call AIC_T_check;
+_t = time;
+waitUntil { sleep 2; isNull (_squad getVariable ["AIC_truck", objNull]) || { time - _t > AIC_PLAYER_TRUCK_WAIT + 30 } };
+[_id, (_busG call _fnc_kind) isEqualTo "", format ["it leaves after %1 s", round (time - _t)]] call AIC_T_check;
 
 [_c, "playerTrucks", false] call AIC_fnc_setSetting;
 _why = [_lead, _to, "RIDE"] call AIC_fnc_playerTruck;

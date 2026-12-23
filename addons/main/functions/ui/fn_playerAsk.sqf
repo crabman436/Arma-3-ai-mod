@@ -9,7 +9,7 @@
 
     Parameters:
         0: ARRAY  - position
-        1: STRING - "HE", "SMOKE", "AMMO" or "RIDE"
+        1: STRING - "HE", "SMOKE", "AMMO", "MEDIC" or "RIDE"
 
     Returns:
         Nothing
@@ -20,7 +20,7 @@
 
 params [["_pos", [], [[]]], ["_kind", "HE", [""]]];
 
-if (_kind in ["AMMO", "RIDE"]) then {
+if (_kind in ["AMMO", "MEDIC", "RIDE"]) then {
     [player, _pos, _kind] remoteExecCall ["AIC_fnc_playerTruck", 2];
 } else {
     [player, _pos, _kind] remoteExecCall ["AIC_fnc_playerFire", 2];

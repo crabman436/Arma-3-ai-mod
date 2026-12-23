@@ -5,8 +5,8 @@
         What the players of the commander's side can ask him for in their
         support menu (keys 0-8), if they lead a group: fire and smoke while he
         has artillery (setting "playerFire", AIC_fnc_playerFire), a truck with
-        ammunition and a ride while he has trucks (setting "playerTrucks",
-        AIC_fnc_playerTruck). Their machines are told with AIC_fnc_playerMenu,
+        ammunition, one with medical supplies and a ride while he has trucks
+        (setting "playerTrucks", AIC_fnc_playerTruck). Their machines are told with AIC_fnc_playerMenu,
         but only what is new. What was told last is kept for each connection
         and not on the unit (AIC_ns "playerMenus": owner -> [unit, entries]):
         so a new unit after a respawn and a player who lost the connection and
@@ -44,7 +44,7 @@ if (_made isEqualTo []) then {
             _entries append ["AIC_FireHE", "AIC_FireSmoke"];
         };
         if (([_cmd, "playerTrucks"] call AIC_fnc_getSetting) isEqualTo true && { (_recs findIf { (_x getOrDefault ["transportOnly", false]) isEqualTo true }) >= 0 }) then {
-            _entries append ["AIC_TruckAmmo", "AIC_TruckRide"];
+            _entries append ["AIC_TruckAmmo", "AIC_TruckMedic", "AIC_TruckRide"];
         };
     };
     // (who has gone to a side without a commander loses the menu too)

@@ -97,6 +97,36 @@ if (_job isEqualTo "AMMO") exitWith {
     call _fnc_end;
 };
 
+if (_job isEqualTo "MEDIC") exitWith {
+    // (ACE makes its own bandages of the kits, and treats in its own way)
+    private _ace = isClass (configFile >> "CfgPatches" >> "ace_medical");
+    _truck addItemCargoGlobal ["FirstAidKit", AIC_PLAYER_KITS * ({ alive _x } count (units _group))];
+    _truck addItemCargoGlobal ["Medikit", 1];
+    (format ["The medical truck is at grid %1, with first aid kits in its load. %2It leaves in %3 min.", mapGridPosition _truck,
+        ["Its crew treats whoever is hurt and stays beside it. ", ""] select _ace, round (AIC_PLAYER_TRUCK_WAIT / 60)]) call _fnc_tell;
+    private _until = time + AIC_PLAYER_TRUCK_WAIT;
+    private _next = time + AIC_PLAYER_HEAL;
+    waitUntil {
+        sleep 1;
+        if (!_ace && { time >= _next }) then {
+            _next = time + AIC_PLAYER_HEAL;
+            // (one after the other, the worst first; who lies unconscious is for the revive of the mission)
+            private _hurt = ((units _group) select {
+                alive _x && { (lifeState _x) isNotEqualTo "INCAPACITATED" } && { (_x distance _truck) < AIC_PLAYER_HEAL_NEAR }
+                && { damage _x > 0.05 || { ((getAllHitPointsDamage _x) param [2, []]) findIf { _x > 0.05 } >= 0 } }
+            }) apply { [damage _x, netId _x, _x] };
+            if (_hurt isNotEqualTo [] && { alive (driver _truck) }) then {
+                _hurt sort false;
+                private _man = (_hurt select 0) select 2;
+                _man setDamage 0;
+                if (isPlayer _man) then { "[AIC] The crew of the truck has treated you." remoteExec ["systemChat", _man]; };
+            };
+        };
+        time > _until || { ((call _fnc_state) select 0) isNotEqualTo "THERE" }
+    };
+    call _fnc_end;
+};
+
 (format ["Your truck is at grid %1. Get in with your squad, it waits %2 min for you.", mapGridPosition _truck, round (AIC_PLAYER_TRUCK_WAIT / 60)]) call _fnc_tell;
 private _until = time + AIC_PLAYER_TRUCK_WAIT;
 private _late = -1;
