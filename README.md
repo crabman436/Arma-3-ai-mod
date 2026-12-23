@@ -1318,9 +1318,8 @@ How a transport helicopter puts its squad down depends on where it is going:
   a squad with a known enemy within 700 m, or in a place of ours with the enemy
   within 700 m of its edge; a truck may still come, or the squad walks. A
   helicopter that has not left its pad 90 s after its order gets the order once
-  more (whether that gets one off the ground that is really stuck has not been
-  seen yet), and after another 90 s the ride is called off if the squad is
-  still far from it.
+  more (in our one try that did not get it off the ground), and after another
+  90 s the ride is called off if the squad is still far from it.
 - **Fast rope** (`useFastRope`), when there is no open, flat ground to land on
   near where the squad should be (a town, a forest, a held town to reinforce)
   and no known threat within 350 m of the spot. The helicopter flies to a spot
@@ -1363,7 +1362,7 @@ pick), or fast-rope any units out of a hovering helicopter:
 CAS picks its targets like a pilot would: planes go for armour, gunships for
 infantry and light vehicles, and nothing flies into a cluster with an anti-air
 vehicle in it. Helicopters also stay away from clusters where a shoulder-fired
-launcher was seen. No strike goes in with your own troops within 200 m of the
+launcher was seen. No strike is sent with your own troops within 200 m of the
 target. A plane flies an attack run from 2.5 km out through the target. A
 helicopter does not fly over it but fights from a position 850 m short of it.
 Both come in straight from where they are, or up to 40 degrees to one side if
