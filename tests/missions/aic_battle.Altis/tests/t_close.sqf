@@ -120,6 +120,8 @@ waitUntil {
     if (_t >= _next) then {
         diag_log text format ["AIC_TEST|SOAKSTAT|%1 min|west %2 men, guer %3 men, %4 fps, west holds %5|west: %6|guer: %7", round (_next / 60), [west] call _fnc_men, [independent] call _fnc_men, round diag_fps,
             [west] call _fnc_held, [_cw] call _fnc_tasks, [_ci] call _fnc_tasks];
+        // (once he has a place: why those who do not attack do not)
+        if (_firstTaken >= 0 && { _next % 120 == 0 }) then { [_cw, format ["%1 min", round (_next / 60)]] call AIC_T_why };
         if (_next % 300 == 0) then { diag_log text format ["AIC_TEST|SOAKSTAT|%1 min|ammunition left, west: %2|guer: %3", round (_next / 60), [_cw] call _fnc_ammo, [_ci] call _fnc_ammo] };
         _next = _next + 60;
     };

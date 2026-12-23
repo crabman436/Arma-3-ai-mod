@@ -2050,6 +2050,8 @@ from the RPT:
   `SOAK=900` shows the start, `SOAK=2700` the whole battle. Its second test,
   `t_close`, is a smaller battle (46 against 41 groups, four places 2 to 4 km
   from the airfield) in which everything the commander can do comes into play.
+  `t_next_town` (`SOAK=840`) begins where that battle takes its first town and
+  says for every group why it does not attack the next one.
 
 `HC=N` also starts N headless clients on the same PC (every mission has three
 slots), and `ONLY=<text>` runs only the test files whose name contains it. The
