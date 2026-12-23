@@ -43,6 +43,8 @@ private _o = [_c2, [1500, 0] call AIC_T_at, "PtAlpha", 200, 1, "MARKER"] call AI
 _o set ["owner", east];
 _c2 set ["operation", createHashMapFromArray [["n", 1], ["main", _o get "id"], ["supports", []]]];
 private _quiet = [_c2] call AIC_fnc_playerTask;
+private _t5 = [_c2, false, true] call AIC_fnc_playerTask;
+[_id, !(_t5 in [_t1, _t2, _t3, _t4]) && { !((_t5 call _fnc_state) in ["SUCCEEDED", "CANCELED"]) }, format ["the side's next commander: a task of its own (%1)", _t5]] call AIC_T_check;
 [_id, allPlayers isNotEqualTo [] || { _quiet isEqualTo "" }, "no player on the side: no task"] call AIC_T_check;
 [west] call AIC_fnc_removeCommander;
-{ [_x] call BIS_fnc_deleteTask; } forEach [_t1, _t2, _t3, _t4];
+{ [_x] call BIS_fnc_deleteTask; } forEach [_t1, _t2, _t3, _t4, _t5];
