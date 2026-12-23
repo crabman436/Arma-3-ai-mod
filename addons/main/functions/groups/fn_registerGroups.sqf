@@ -230,7 +230,7 @@ private _staleKeys = (keys _groupData) select {!(_x in _newData)};
             [_oldRec] call AIC_fnc_deleteHelipads;
         };
         // a script of its own that leads it (an ambush, armour behind a squad) ends
-        [_oldRec, _oldGrp] call AIC_fnc_letGo;
+        [_oldRec, _oldGrp, true] call AIC_fnc_letGo;
         // all killed at one blow: the dead are still in the group, "Empty" comes too late for the record
         if (!isNull _oldGrp && {(units _oldGrp) isNotEqualTo []} && {((units _oldGrp) findIf {alive _x}) < 0}
             && {!((_oldRec getOrDefault ["removed", false]) isEqualTo true)} && {!((_oldRec getOrDefault ["merged", false]) isEqualTo true)}) then {

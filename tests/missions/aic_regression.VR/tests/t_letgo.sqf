@@ -55,6 +55,26 @@ _tank setVariable ["AIC_exclude", true, true];
 [_c] call AIC_fnc_registerGroups;
 [_id, isNil { _tank getVariable "AIC_follow" }, "one that follows a squad follows no more"] call AIC_T_check;
 
+// --- men on their way to their posts belong to whoever leads the squad now
+private _post = [west, [180, 0] call AIC_T_at, 3] call AIC_T_squad;
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+private _pRec = _gd get (hashValue _post);
+_pRec set ["task", "DEFEND"];
+private _walker = (units _post) select 2;
+_walker setVariable ["AIC_garrisonPos", (getPosATL _walker) getPos [300, 90]];
+_walker setVariable ["AIC_garrisonStance", "MIDDLE"];
+_walker setUnitPos "MIDDLE";
+private _pw = [_post] spawn AIC_fnc_postWatch;
+sleep 3;
+private _ran = !scriptDone _pw;
+_post setVariable ["AIC_exclude", true, true];
+[_c] call AIC_fnc_registerGroups;
+_t = time;
+waitUntil { sleep 0.5; scriptDone _pw || { time - _t > 15 } };
+[_id, _ran && { scriptDone _pw } && { isNil { _walker getVariable "AIC_garrisonPos" } } && { (toUpperANSI (unitPos _walker)) isEqualTo "MIDDLE" } && { (_pRec get "task") isEqualTo "IDLE" },
+    format ["nobody sends a man of a squad that has left command to his post any more, and without a player he keeps his stance (%1 s, %2)", round (time - _t), unitPos _walker]] call AIC_T_check;
+
 // --- one frame for each order
 private _groups = [];
 for "_i" from 0 to 11 do { _groups pushBack ([west, [_i * 25, -150] call AIC_T_at, 6] call AIC_T_squad); };

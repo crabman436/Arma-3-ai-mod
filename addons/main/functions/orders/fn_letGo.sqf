@@ -7,25 +7,49 @@
  *   or armour that follows a squad. Those scripts hold on to the group's record, so its task
  *   is set to IDLE and "AIC_follow" is taken away, which ends them; and
  *   as no order follows, the men get up and are free to fire again.
- *   Called by AIC_fnc_registerGroups and AIC_fnc_removeCommander.
+ *   With the third argument (it does leave command) the men's posts and the watch over its vehicles are
+ *   forgotten too and its task ends: the scripts that bring men to their posts
+ *   (AIC_fnc_postWatch), give them their hours off (AIC_fnc_lifeWatch) or see
+ *   to vehicles (AIC_fnc_vehiclePostWatch) went on for minutes and took a
+ *   player's men away from him. Called by AIC_fnc_registerGroups and
+ *   AIC_fnc_removeCommander.
  *
  * Parameters:
  *   0: HASHMAP - group record
  *   1: GROUP   - group
+ *   2: BOOL    - (optional) it leaves command, default false
  *
  * Returns:
  *   BOOL - true when such a script led it
  *
  * Example:
- *   [_rec, _group] call AIC_fnc_letGo;
+ *   [_rec, _group, true] call AIC_fnc_letGo;
  */
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_rec", createHashMap, [createHashMap]], ["_group", grpNull, [grpNull]]];
+params [["_rec", createHashMap, [createHashMap]], ["_group", grpNull, [grpNull]], ["_leaves", false, [false]]];
 
 private _follows = !isNull _group && {(_group getVariable ["AIC_follow", []]) isNotEqualTo []};
 if (_follows) then {_group setVariable ["AIC_follow", nil]};
+if (_leaves && {!isNull _group} && {((units _group) findIf {alive _x}) >= 0}) then {
+    _group setVariable ["AIC_vehWatch", nil];
+    // (a player gets men who stand as they like and come with him; without one they stay at their windows. On another
+    // machine a halt is forgotten with the change of owner, and he may have sent them somewhere already)
+    private _his = ((units _group) findIf {isPlayer _x}) >= 0;
+    private _leads = isPlayer (leader _group);
+    {
+        private _man = _x;
+        if (_his && {alive _man} && {!isPlayer _man} && {isNull objectParent _man}) then {
+            if ((_man getVariable ["AIC_garrisonStance", ""]) isNotEqualTo "") then {[_man, "setUnitPos", "AUTO"] call AIC_fnc_do};
+            if (_leads && {local _man} && {(_man getVariable ["AIC_garrisonPos", _man getVariable ["AIC_garrisonSpot", []]]) isNotEqualTo []}) then {
+                [[_man], "doFollow", leader _group] call AIC_fnc_do;
+            };
+        };
+        {_man setVariable [_x, nil]} forEach ["AIC_garrisonPos", "AIC_buildingPos", "AIC_garrisonStance", "AIC_garrisonRetry", "AIC_garrisonHalt", "AIC_garrisonMoves", "AIC_garrisonSpot", "AIC_sentry"];
+    } forEach (units _group);
+    if (!((_rec getOrDefault ["task", ""]) in ["AMBUSH", "LOOKOUT", "STAFF", "PURSUE", "ESCORT", "SEARCH", "CLEAR"])) then {_rec set ["task", "IDLE"]};
+};
 if !((_rec getOrDefault ["task", ""]) in ["AMBUSH", "LOOKOUT", "STAFF", "PURSUE", "ESCORT", "SEARCH", "CLEAR"]) exitWith {_follows};
 _rec set ["task", "IDLE"];
 if (isNull _group) exitWith {true};
