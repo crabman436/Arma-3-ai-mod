@@ -1,5 +1,6 @@
-// dropped weapons: a dead man's rifle lies beside him in an object of its own. It goes with his body
-// (AIC_fnc_cleanupCycle, setting "cleanupWeapons"); off, and with AIC_keep, it stays
+// dropped weapons: a dead man's rifle lies beside him in an object of its own. The engine deletes it together with his
+// body, with setting "cleanupWeapons" on or off (AIC_fnc_cleanupCycle), and with AIC_keep on the weapon too. With
+// AIC_keep on the body both stay
 private _id = "DROPPED";
 private _pos = [-600, 900, 0] call AIC_T_at;
 // (a long delay: only the bodies the test hands over, dead for longer than that, are cleaned up)
@@ -90,17 +91,14 @@ private _fnc_round = {
     [_before, _named, _after, _ms, { !isNull _x } count _men, _bodies]
 };
 private _old = [false] call _fnc_round;
-// (does the engine take them away by itself, only later? Then the setting is not needed)
-sleep 45;
-private _later = call _fnc_lying;
 { deleteVehicle _x } forEach (call _fnc_holders);
 sleep 1;
 private _new = [true] call _fnc_round;
-diag_log text format ["AIC_TEST|DROPPED|RESULT|[lying, named by the engine, left, ms, bodies left, bodies before] setting off %1 (after 45 s more %3 left), on %2", _old, _new, _later];
-[_id, (_old select 0) > 0 && { _later > 0 }, format ["setting off: of %1 dropped weapons %2 stay when the bodies are gone, %3 of them after 45 s more", _old select 0, _old select 2, _later]] call AIC_T_check;
+diag_log text format ["AIC_TEST|DROPPED|RESULT|[lying, named by the engine, left, ms, bodies left, bodies before] setting off %1, on %2", _old, _new];
+[_id, (_old select 0) > 0 && { (_old select 2) == 0 } && { (_old select 4) == 0 }, format ["setting off: %1 dropped weapons go with the bodies, %2 stay (the engine)", _old select 0, _old select 2]] call AIC_T_check;
 [_id, (_new select 0) > 0 && { (_new select 2) == 0 } && { (_new select 4) == 0 }, format ["setting on: %1 dropped weapons go with the bodies, %2 stay", _new select 0, _new select 2]] call AIC_T_check;
 
-// a weapon the mission wants to keep
+// AIC_keep on the weapon: the engine does not ask for it (measured, not checked)
 private _g = [west, _pos, 2] call AIC_T_squad;
 private _men = units _g;
 [_men, "AIC_keep"] call _fnc_die;
@@ -111,7 +109,22 @@ _c set ["deadQueue", +_men];
 { _x setVariable ["AIC_killedAt", time - 2000] } forEach _men;
 [_c] call AIC_fnc_cleanupCycle;
 sleep 1;
-[_id, _holders isNotEqualTo [] && { (_holders findIf { isNull _x }) < 0 } && { (_men findIf { !isNull _x }) < 0 }, format ["%1 weapons with AIC_keep stay (%2 gone), the bodies go (%3 left)",
-    count _holders, { isNull _x } count _holders, { !isNull _x } count _men]] call AIC_T_check;
+diag_log text format ["AIC_TEST|%1|RESULT|AIC_keep on %2 weapons, not on the bodies: %3 of them gone, %4 bodies left", _id, count _holders, { isNull _x } count _holders, { !isNull _x } count _men];
 { deleteVehicle _x } forEach _holders;
+
+// a weapon the mission wants to keep: AIC_keep on the body. The third body has none and goes in the same pass
+_g = [west, _pos, 3] call AIC_T_squad;
+_men = units _g;
+[_men, "AIC_keep on two of three bodies"] call _fnc_die;
+private _marked = _men select [0, 2];
+private _other = _men select 2;
+_holders = _marked call _fnc_weaponsOf;
+{ _x setVariable ["AIC_keep", true] } forEach _marked;
+_c set ["deadQueue", +_men];
+{ _x setVariable ["AIC_killedAt", time - 2000] } forEach _men;
+[_c] call AIC_fnc_cleanupCycle;
+sleep 1;
+[_id, count _holders == 2 && { (_holders findIf { isNull _x }) < 0 } && { (_marked findIf { isNull _x }) < 0 } && { isNull _other }, format ["with AIC_keep on the body both stay (%1 of 2 bodies, %2 of %3 weapons), the body without it is gone (%4)",
+    { !isNull _x } count _marked, { !isNull _x } count _holders, count _holders, isNull _other]] call AIC_T_check;
+{ deleteVehicle _x } forEach (_marked + _holders);
 [west] call AIC_fnc_removeCommander;

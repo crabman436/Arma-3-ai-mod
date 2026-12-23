@@ -337,8 +337,8 @@ Known limits:
   (`launcherPosts`) is written, not seen working in the game yet, and off by
   default. The test found no street that suits it.
 - `cleanupWeapons` (the weapon beside a body is deleted with it) is off by
-  default: its test has not shown yet that the setting makes a difference, nor
-  that a weapon marked with `AIC_keep` stays when the body goes. If a weapon
+  default and makes no difference in our test: Arma itself deletes a dropped
+  weapon together with its body, even one marked with `AIC_keep`. If a weapon
   beside a body must stay, set `AIC_keep` on the body: a marked body is never
   deleted.
 - A broken squad that defends a town falls back as before: `holdHouses` (it
@@ -1727,7 +1727,7 @@ wrecks of the commander's side that have been dead longer than
 | `cleanupDelay` | 300 | Seconds a body or wreck must have been dead before it is deleted |
 | `cleanupPlayerDistance` | 500 | Nothing is deleted while a player is within this many metres |
 | `cleanupMaxPerCycle` | 20 | Maximum bodies and wrecks deleted per commander cycle |
-| `cleanupWeapons` | false | Off for now (see the known limits under "What is new"). The weapons a man dropped as he died are deleted together with his body. Off: the mod does not touch them |
+| `cleanupWeapons` | false | Off for now (see the known limits under "What is new"). The weapons a man dropped as he died are deleted together with his body. Off: Arma does that by itself |
 
 The commander module has a `ManageCleanup` checkbox. To keep a body, wreck or
 group (a set piece, an intel item on a corpse), set `AIC_keep`. For a weapon
