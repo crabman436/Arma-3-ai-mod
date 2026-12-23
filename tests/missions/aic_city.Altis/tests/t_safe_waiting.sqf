@@ -171,6 +171,19 @@ private _ms = 0;
 diag_log text format ["AIC_TEST|%1|INFO|waiting places: %2 of 8 sides have one, %3 m from where it would be without, %4 ms at most", _id, _found, _off, round _ms];
 [_id, _found > 0 && { _seen isEqualTo [] }, format ["none of the enemy's places sees a vehicle that waits there (%1 places found, seen: %2)", _found, _seen]] call AIC_T_check;
 
+// --- the choice of the spot itself: it is about the way on foot round the places as well. The line of points is no
+// road; reckoned on the height map, from its first 200 m there is no way round them to the goal, farther on there is
+private _line = [];
+for "_i" from 0 to 20 do { _line pushBack ([13977, 15886, 0] getPos [50 * _i, 330]) };
+private _aim = [[11649, 14747, 0], "", [[_c, AIC_FOOT_OFF] call AIC_fnc_enemyPlaces]];
+private _ask = { params ["_limits", "_walk"]; [_c, _line, "B_Truck_01_transport_F", [], _limits, _walk] call AIC_fnc_getOffSpot };
+private _onFoot = { if (_this isEqualTo []) then { "" } else { (([_c, _this] + _aim) call AIC_fnc_footWay) select 0 } };
+private _first = [[], []] call _ask;
+private _round = [[], _aim] call _ask;
+[_id, (_first call _onFoot) isEqualTo "NONE" && { (_round call _onFoot) in ["ROUND", "DIRECT"] }, format ["the first spot has no way round on foot (%1), so one %2 m farther back is taken that has (%3)", _first call _onFoot, if (_first isEqualTo [] || _round isEqualTo []) then { -1 } else { round (_first distance2D _round) }, _round call _onFoot]] call AIC_T_check;
+private _short = [[[_line select 0, 150]], _aim] call _ask;
+[_id, _short isNotEqualTo [] && { _first isNotEqualTo [] } && { (_short distance2D _first) < 20 } && { (_short distance2D (_line select 0)) < 170 }, format ["with 150 m allowed no spot has one: the first is taken (%1, %2)", _short, _first]] call AIC_T_check;
+
 // --- a squad that gets off before the enemy: not in the open in front of the town, where the truck is shot
 private _riders = [west, _hq getPos [60, 200], 4] call AIC_T_squad;
 (_all select 1) params ["_bus", "_busGrp"];
@@ -214,6 +227,14 @@ if (_open0 isNotEqualTo [] && { _hidden isNotEqualTo [] }) then {
     [_id, (_by select 1) isEqualTo [], format ["no place of his that sees it is within %4 m (%1, seen from %2; with the setting off: seen from %3)", _gaps select 1, _by select 1, _by select 0, AIC_ROAD_SHOT]] call AIC_T_check;
     [_id, (_gaps select 1 select 0) > AIC_ROAD_OFF - 20 && { (_open0 distance2D _hidden) <= AIC_ROAD_BACK + AIC_ROAD_POINT + 20 } && { (_hidden distance2D _behind) <= AIC_ROAD_WALK } && { (_hidden nearRoads (AIC_ROAD_POINT + 20)) isNotEqualTo [] },
         format ["that spot lies back beside the road, %1 m from the other one, with %2 m to walk", round (_open0 distance2D _hidden), round (_hidden distance2D _behind)]] call AIC_T_check;
+    // (the walk is limited: nearer than that spot there is none he cannot hit, so it is the one farthest from him)
+    private _back = [];
+    for "_i" from 0 to 24 do { _back pushBack (_open0 getPos [50 * _i, _open0 getDir _hidden]) };
+    private _all0 = [_c, _back, "B_Truck_01_transport_F"] call AIC_fnc_getOffSpot;
+    private _limit = if (_all0 isEqualTo []) then { 0 } else { (_all0 distance2D _open0) - 80 };
+    private _best = [_c, _back, "B_Truck_01_transport_F", [], [[_open0, _limit]]] call AIC_fnc_getOffSpot;
+    private _gap = if (_best isEqualTo []) then { 0 } else { ([_best] call _fnc_nearest) select 0 };
+    [_id, _limit > 100 && { _best isNotEqualTo [] } && { (_best distance2D _open0) <= _limit + 20 } && { _gap > (_gaps select 0 select 0) }, format ["not more than %1 m back allowed: the best spot within that is taken, %2 m back and %3 m from the edge of the nearest place (the old stop: %4)", round _limit, if (_best isEqualTo []) then { -1 } else { round (_best distance2D _open0) }, round _gap, _gaps select 0]] call AIC_T_check;
     // (it really drives there: where the squad gets out is what counts)
     private _t0 = time;
     private _next = 0;

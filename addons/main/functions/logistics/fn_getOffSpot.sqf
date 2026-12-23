@@ -21,8 +21,9 @@
  *   3: ARRAY   - (optional) spots that are taken: 40 m from each, default []
  *   4: ARRAY   - (optional) limits of the walk: [[position, m], ...], not
  *                farther than that from any of them, default []
- *   5: ARRAY   - (optional) where the squad walks from there: [position,
- *                objective id of its target], default [] = do not ask
+ *   5: ARRAY   - (optional) where the squad walks from there: what
+ *                AIC_fnc_footWay wants after the start, [position, objective
+ *                id of its target, the places], default [] = do not ask
  *
  * Returns:
  *   ARRAY - position, [] when there is none
@@ -57,6 +58,7 @@ private _fnc_free = {
 };
 private _found = [];
 private _second = []; // no way round on foot from there
+private _asked = [];
 private _rest = []; // [- m from the edge of the nearest place, number, spot]: those he can hit
 private _last = [];
 {
@@ -77,7 +79,11 @@ private _last = [];
         };
         private _spot = [_q] call _fnc_free;
         if (_spot isEqualTo []) then {continue};
-        if (_walk isEqualTo [] || {(([_cmd, _spot] + _walk) call AIC_fnc_footWay) select 0 != "NONE"}) then {_found = _spot} else {
+        if (_walk isEqualTo []) then {_found = _spot; break};
+        // (a few steps farther on the answer is the same: asked again after AIC_ROAD_ASK m)
+        if (_asked isNotEqualTo [] && {(_asked distance2D _spot) < AIC_ROAD_ASK}) then {break};
+        _asked = _spot;
+        if ((([_cmd, _spot] + _walk) call AIC_fnc_footWay) select 0 isNotEqualTo "NONE") then {_found = _spot} else {
             if (_second isEqualTo []) then {_second = _spot};
         };
         // (the other spots at this point of the road are no better)

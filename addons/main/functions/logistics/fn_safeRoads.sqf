@@ -169,13 +169,24 @@ private _script = {
             private _past = if ([_d] call _fnc_waits) then {0} else {((_d get "veh") distance2D _from) + 200};
             private _final = (([_d] call _fnc_cargo) param [0, createHashMap]) getOrDefault ["final", createHashMap];
             private _to = _final getOrDefault ["pos", _d get "goal"];
-            private _r = ([_cmd, _final getOrDefault ["objective", ""]] call AIC_fnc_getObjective) getOrDefault ["radius", 0];
+            private _id = _final getOrDefault ["objective", ""];
+            private _r = ([_cmd, _id] call AIC_fnc_getObjective) getOrDefault ["radius", 0];
+            // (the way on foot as the squad will ask for it itself, AIC_fnc_walkRound: to its assembly area, and then the
+            // target is a place in the way like the others)
+            private _walk = [];
+            if (([_cmd, "walkRound"] call AIC_fnc_getSetting) isEqualTo true) then {
+                private _stage = if ((_final getOrDefault ["task", ""]) isEqualTo "ATTACK") then {
+                    ((_cmd getOrDefault ["assaults", createHashMap]) getOrDefault [_id, createHashMap]) getOrDefault ["stage", []]
+                } else {[]};
+                private _all = _stage isNotEqualTo [] && {([_cmd, "safeAssembly"] call AIC_fnc_getSetting) isEqualTo true};
+                _walk = [[_stage, _d get "goal"] select (_stage isEqualTo []), "", [[_cmd, AIC_FOOT_OFF, [_id, ""] select _all] call AIC_fnc_enemyPlaces]];
+            };
             private _spot = [_cmd, _way select {(_x distance2D _from) >= (AIC_ROAD_LEAST max _past)}, typeOf (_d get "veh"), _stops,
                 [[_to, (_r + AIC_ROAD_AFOOT) max ((_stop distance2D _to) + AIC_ROAD_MORE)], [_d get "goal", AIC_ROAD_WALK]],
-                [[], [_d get "goal", _final getOrDefault ["objective", ""]]] select (([_cmd, "walkRound"] call AIC_fnc_getSetting) isEqualTo true)] call AIC_fnc_getOffSpot;
+                _walk] call AIC_fnc_getOffSpot;
             if (_spot isNotEqualTo []) then {_stop = _spot};
             // (told in the log: from there they walk straight on, close past him)
-            if ((([_cmd, _stop, _d get "goal", _final getOrDefault ["objective", ""]] call AIC_fnc_footWay) select 0) isEqualTo "NONE") then {_noWay pushBack mapGridPosition _stop};
+            if (_walk isNotEqualTo [] && {((([_cmd, _stop] + _walk) call AIC_fnc_footWay) select 0) isEqualTo "NONE"}) then {_noWay pushBack mapGridPosition _stop};
         };
         _stops pushBack +_stop;
         [_g, _rec get "wpUnload"] setWaypointPosition [_stop, 0];
