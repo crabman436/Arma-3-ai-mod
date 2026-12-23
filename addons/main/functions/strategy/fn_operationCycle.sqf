@@ -32,8 +32,10 @@
  *     "failed"  - the main attack failed (AIC_fnc_assaultCycle) and no
  *                 supporting attack goes well; one that does becomes the main
  *                 attack instead,
- *     "stalled" - nobody set out for the main attack in AIC_OP_STALE s: that
- *                 objective is passed over for as long,
+ *     "stalled" - nobody set out for the main attack in AIC_OP_STALE s (too
+ *                 strong for us, say): that objective is passed over for
+ *                 twice as long, and a supporting attack under way becomes
+ *                 the main one instead, if there is one,
  *     "defence" - the stance is DEFENSIVE and nothing is being assaulted.
  *   Then the army draws breath (commander "operationPause", no new attack
  *   until then: AIC_OP_PAUSE_WON s after a success, AIC_OP_PAUSE_LOST s after
@@ -195,10 +197,15 @@ if (count _op > 0) then {
             _op set ["supports", _supports - [_best]];
             false
         };
-        if (_sent == 0 && {(time - (_op get "start")) > AIC_OP_STALE}) exitWith {
-            (_byId get _main) set ["opSkipUntil", time + AIC_OP_STALE];
-            ["stalled", 0] call _fnc_end;
-            true
+        if ((_men getOrDefault [_main, []]) isEqualTo [] && {(time - (_op get "start")) > AIC_OP_STALE}) exitWith {
+            (_byId get _main) set ["opSkipUntil", time + 2 * AIC_OP_STALE];
+            // (one of the supporting attacks under way: that is the main attack then)
+            private _on = _supports select {(_men getOrDefault [_x, []]) isNotEqualTo [] && {!([_x] call _fnc_ours)}};
+            if (_on isEqualTo []) exitWith {["stalled", 0] call _fnc_end; true};
+            ["%1: operation %2: nobody can be spared for '%3', '%4' becomes the main attack", [_side, _n, _main, _on select 0]] call AIC_fnc_log;
+            _op set ["main", _on select 0];
+            _op set ["supports", _supports - [_on select 0]];
+            false
         };
         false
     };

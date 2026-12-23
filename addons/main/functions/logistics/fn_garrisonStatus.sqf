@@ -92,6 +92,8 @@ private _objById = createHashMap; // id -> objective record (only the garrisoned
             && { _pos isEqualType [] && { count _pos >= 2 } }
             && { (_obj getOrDefault ["owner", sideUnknown]) isEqualTo _side }
             && { !(_id in _status) }
+            // given up (AIC_fnc_frontPostures): no garrison for now
+            && { (_obj getOrDefault ["givenUntil", -1]) <= time }
         ) then {
             private _priority = _obj getOrDefault ["priority", 1];
             if !(_priority isEqualType 0) then { _priority = 1; };

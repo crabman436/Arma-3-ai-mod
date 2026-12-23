@@ -71,6 +71,8 @@ createHashMapFromArray [
     // one operation at a time with a main attack, supporting attacks and a
     // reserve (AIC_fnc_operationCycle), instead of the best targets every cycle
     ["operations", true],
+    // each part of the front attacks, holds or pulls back by itself (AIC_fnc_frontPostures)
+    ["frontPostures", true],
     // a squad with a long way to its attack waits for a vehicle to come back
     // when that is faster than walking (AIC_fnc_waitForRide)
     ["transportWaves", true],

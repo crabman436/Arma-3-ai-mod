@@ -82,6 +82,9 @@ if (_prof) then {
 [_cmd] call AIC_fnc_determineStance; if (_prof) then { ["determineStance"] call _fnc_prof; };
 [_cmd] call AIC_fnc_scoreObjectives; if (_prof) then { ["scoreObjectives"] call _fnc_prof; };
 
+// each part of the front: attack, hold or pull back
+[_cmd] call AIC_fnc_frontPostures; if (_prof) then { ["frontPostures"] call _fnc_prof; };
+
 // one operation at a time: main attack, supporting attacks, reserve
 [_cmd] call AIC_fnc_operationCycle; if (_prof) then { ["operationCycle"] call _fnc_prof; };
 

@@ -1,0 +1,105 @@
+// the postures of the front (AIC_fnc_frontPostures): a village that cannot be held is given up
+// under smoke, a base never is, a pressed garrison holds, a weak enemy place is attacked although
+// the army defends
+#include "\z\aic\addons\main\script_component.hpp"
+
+private _id = "POSTURES";
+private _c = [west, [
+    ["manageGarrisons", true], ["garrisonPerPriority", 4], ["useAir", false], ["useTransport", false], ["useQRF", false], ["useMorale", false],
+    ["useRecon", false], ["jevEnabled", false], ["aggression", 0], ["orderDelay", 0], ["useHeadlessClients", false], ["useArtillery", false], ["blockAssaults", false]
+]] call AIC_T_cmd;
+private _fnc_obj = {
+    params ["_name", "_at", "_owner", ["_isBase", false]];
+    private _o = [_c, _at call AIC_T_at, _name, 200, 1, "MARKER"] call AIC_fnc_addObjective;
+    _o set ["owner", _owner];
+    if (_isBase) then { _o set ["isBase", true]; };
+    _o
+};
+private _village = ["PoVillage", [1500, 0], west] call _fnc_obj;
+private _rear = ["PoRear", [-1500, 0], west] call _fnc_obj;
+private _side = ["PoSide", [2100, 700], west] call _fnc_obj; // nearer, but towards the enemy
+private _base = ["PoBase", [0, 3000], west, true] call _fnc_obj;
+private _weak = ["PoWeak", [-1500, -2000], east] call _fnc_obj;
+private _strong = ["PoStrong", [3500, 3500], east] call _fnc_obj;
+private _fnc_squads = { params ["_at", "_n"]; private _p = _at call AIC_T_at; private _r = []; for "_i" from 1 to _n do { _r pushBack ([west, _p getPos [40, _i * 70], 8] call AIC_T_squad) }; _r };
+private _inVillage = [[1500, 0], 2] call _fnc_squads;
+private _inRear = [[-1500, 0], 5] call _fnc_squads;
+private _inBase = [[0, 3000], 1] call _fnc_squads;
+private _inSide = [[2100, 700], 1] call _fnc_squads;
+sleep 0.5;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+[_c, true] call AIC_fnc_garrisonCycle;
+private _gd = _c get "groupData";
+private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };
+{
+    _x params ["_groups", "_o"];
+    {
+        private _r = _x call _fnc_rec;
+        _r set ["task", "DEFEND"]; _r set ["objective", _o get "id"]; _r set ["taskPos", _o get "pos"]; _r set ["home", _o get "id"]; _r set ["taskTime", time - 1000];
+    } forEach _groups;
+} forEach [[_inVillage, _village], [_inRear, _rear], [_inBase, _base], [_inSide, _side]];
+private _power = 0;
+{ _power = _power + ((_x call _fnc_rec) getOrDefault ["power", 0]); } forEach _inVillage;
+// what the enemies near the village are thought to be, seen this moment
+private _fnc_enemies = {
+    params ["_list"];
+    _c set ["knownEnemies", _list apply { _x params ["_at", "_p"]; createHashMapFromArray [["pos", _at call AIC_T_at], ["power", _p], ["lastSeen", time], ["type", "INF"]] }];
+};
+private _fnc_posture = { _this getOrDefault ["posture", ""] };
+
+// --- stronger, but not hopeless: hold, and nobody leaves -------------------------------
+[[[[1700, 0], _power * 1.5]]] call _fnc_enemies;
+{ (_x call _fnc_rec) set ["lastHit", time] } forEach _inVillage;
+[_c] call AIC_fnc_frontPostures;
+[_c] call AIC_fnc_garrisonStatus;
+[_id, (_village call _fnc_posture) == "HOLD" && { !([_c, _inVillage select 0] call AIC_fnc_canLeaveGarrison) }, format ["1.5 to 1 against the village: %1, nobody leaves it", _village call _fnc_posture]] call AIC_T_check;
+[_id, (_rear call _fnc_posture) == "", "a quiet place has no special posture"] call AIC_T_check;
+
+// --- hopeless: not at once, then under smoke to the rear ---------------------------------
+private _fnc_hopeless = { [[[[1700, 0], _power * 4], [[0, 3200], 200]]] call _fnc_enemies; { (_x call _fnc_rec) set ["lastHit", time] } forEach (_inVillage + _inBase); };
+call _fnc_hopeless;
+[_c] call AIC_fnc_frontPostures;
+[_id, (_village call _fnc_posture) == "HOLD", format ["4 to 1: not given up at the first sight (%1)", _village call _fnc_posture]] call AIC_T_check;
+_village set ["giveSince", time - 200];
+_base set ["giveSince", time - 200];
+call _fnc_hopeless;
+private _n = [_c] call AIC_fnc_frontPostures;
+sleep 1;
+private _to = _inVillage apply { (_x call _fnc_rec) getOrDefault ["objective", ""] };
+[_id, _n == 2 && { (_village call _fnc_posture) == "GIVE" } && { _to isEqualTo [_rear get "id", _rear get "id"] }, format ["4 to 1 for a while: %1 squads pull back to %2", _n, _to]] call AIC_T_check;
+[_id, ((_inBase select 0) call _fnc_rec getOrDefault ["objective", ""]) == (_base get "id") && { (_base call _fnc_posture) == "HOLD" }, "the base is never given up"] call AIC_T_check;
+private _smoke = 0;
+private _t = time;
+waitUntil { sleep 0.5; _smoke = count ((_village get "pos") nearObjects ["SmokeShell", 250]); _smoke > 0 || { time - _t > 15 } };
+[_id, _smoke > 0, format ["they pull back under smoke (%1)", _smoke]] call AIC_T_check;
+
+// --- nobody is sent back there for now ----------------------------------------------------
+[_c] call AIC_fnc_garrisonCycle;
+private _status = _c getOrDefault ["garrisons", createHashMap];
+_c set ["stance", "DEFENSIVE"];
+[_c] call AIC_fnc_clusterThreats;
+[_c] call AIC_fnc_scoreObjectives;
+private _plan = [_c] call AIC_fnc_allocateForces;
+private _back = _plan select { (_x get "objective") == (_village get "id") };
+[_id, !((_village get "id") in _status) && { _back isEqualTo [] } && { (_inVillage findIf { ((_x call _fnc_rec) getOrDefault ["home", ""]) == (_village get "id") }) < 0 }, format ["no garrison and no order for it (%1)", count _back]] call AIC_T_check;
+
+// --- the army defends, but here it is strong ------------------------------------------------
+[[]] call _fnc_enemies;
+{ _x set ["ownerTime", time]; _x set ["reconTime", time]; } forEach [_weak, _strong];
+_weak set ["estPower", 8];
+_strong set ["estPower", 60];
+_c set ["stance", "DEFENSIVE"];
+[_c] call AIC_fnc_frontPostures;
+[_id, (_weak call _fnc_posture) == "ATTACK" && { (_strong call _fnc_posture) == "" }, format ["weak place near the reserves: '%1', strong one far away: '%2'", _weak call _fnc_posture, _strong call _fnc_posture]] call AIC_T_check;
+[_c] call AIC_fnc_clusterThreats;
+[_c] call AIC_fnc_scoreObjectives;
+[_c] call AIC_fnc_garrisonStatus;
+_plan = [_c] call AIC_fnc_allocateForces;
+private _att = _plan select { (_x get "task") == "ATTACK" };
+[_id, count _att > 0 && { (_att findIf { (_x get "objective") != (_weak get "id") }) < 0 }, format ["%1 squads attack it although the army defends", count _att]] call AIC_T_check;
+
+// --- off --------------------------------------------------------------------------------------
+(_c get "settings") set ["frontPostures", false];
+[_c] call AIC_fnc_frontPostures;
+[_id, !("posture" in _weak) && { !("givenUntil" in _village) }, "setting off: no postures"] call AIC_T_check;
