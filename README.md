@@ -1222,7 +1222,9 @@ groups to them and keeps the planning on the server:
   A group with `AIC_noHC` set stays too.
   When a headless client leaves, the engine gives its groups back to the
   server and AIC hands them out again. After every change of machine the men of
-  a garrison go back to their positions and are held there again.
+  a garrison are halted at their positions again, and a squad on the march is
+  put back on it, as soon as the new machine has them (at most one cycle later
+  when they come back to the server).
 - Orders still come from the server. Every argument-local command AIC gives
   (`setBehaviour`, `doMove`, `orderGetIn`, `land`, ...) goes through
   `AIC_fnc_do`: run at once when the group is local, otherwise sent to its
