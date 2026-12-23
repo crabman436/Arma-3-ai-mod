@@ -25,13 +25,17 @@ private _rows = [_squad, west] call AIC_fnc_playerLook;
 
 // what comes from another machine
 private _key = hashValue _squad;
-private _sent = [[[1, 2, 0], "", east, 0, _leader, 5, 10], [[1, 2, 0], "", east, 0, _leader, 5, -1], ["no row"]];
+private _far = leader ([east, [0, 3800] call AIC_T_at, 1] call AIC_T_squad);
+private _sent = [[[1, 2, 0], "", east, 0, _leader, 5, 10], [[1, 2, 0], "", east, 0, _leader, 5, -1], ["no row"], [["a", "b"], "", east, 0, _leader, 5, 10], [[1, 2, 0], "", east, 0, _far, 5, 10]];
 private _took = [_squad, _sent] call AIC_fnc_playerSeen;
 private _kept = (AIC_ns get "playerSeen") getOrDefault [_key, [-1, []]];
 [_id, _took && { count (_kept select 1) == 2 } && { abs ((((_kept select 1) select 0) select 6) - ((time - 10) max 0)) < 2 } && { (((_kept select 1) select 1) select 6) == -1 },
-    format ["the age becomes the server's time, what is no row is left out (%1)", _kept]] call AIC_T_check;
-_kept set [0, time - 1000];
+    format ["the age becomes the server's time, what is no row or an enemy 3.8 km away is left out (%1)", _kept]] call AIC_T_check;
+_leader setVariable ["AIC_down", time];
+[_id, !([[_squad]] call _fnc_known), "its leader lies unconscious: he tells nothing"] call AIC_T_check;
+_leader setVariable ["AIC_down", nil];
+_kept set [0, time - 1300];
 [_c, [_squad]] call AIC_fnc_playerEyes;
 [_id, !(_key in (AIC_ns get "playerSeen")), "an old answer is forgotten"] call AIC_T_check;
-{ deleteVehicle _x; } forEach ((units _squad) + (units _foes));
+{ deleteVehicle _x; } forEach ((units _squad) + (units _foes) + [_far]);
 [west] call AIC_fnc_removeCommander;
