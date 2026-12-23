@@ -7,7 +7,8 @@
 
 private _id = "WOUNDSEARCH";
 private _c = [west, [
-    ["woundedCare", true], ["woundedPoint", false], ["jevEnabled", false], ["useHeadlessClients", false], ["useAir", false], ["useTransport", false], ["manageDynSim", false]
+    ["woundedCare", true], ["woundedPoint", false], ["jevEnabled", false], ["useHeadlessClients", false], ["useAir", false], ["useTransport", false], ["manageDynSim", false],
+    ["useMorale", false]
 ]] call AIC_T_cmd;
 private _at = [1100, 0] call AIC_T_at;
 private _far = _at getPos [260, 0];
@@ -87,6 +88,8 @@ _s = [{ (_medic distance2D leader _squad) < 50 && { !(_medic getVariable ["AIC_h
 
 // --- a squad in an attack ------------------------------------------------------------------------------
 deleteVehicle _medic;
+// (nobody of the squad is nearer to the next ones than its leader)
+{ _x setPosATL ((getPosATL leader _squad) getPos [6 + 3 * _forEachIndex, 0]) } forEach _two;
 _rec set ["task", "ATTACK"];
 _rec deleteAt "staged";
 private _other = [west, _at getPos [300, 180], 1] call AIC_T_squad;
@@ -102,6 +105,8 @@ deleteVehicle _o;
 private _own = ((units _squad) - [leader _squad]) select 0;
 [_own, (getPosATL leader _squad) getPos [220, 180]] call _fnc_down;
 [_own] call _fnc_long;
+// (a man who goes down counts as a hit on his squad, and that one sends nobody for a while)
+_rec set ["lastHit", -1e6];
 [_c] call AIC_fnc_woundedCycle;
 [_id, (call _fnc_out) isEqualTo [], "nor to one of its own while the assault goes in"] call AIC_T_check;
 _rec set ["staged", true];
