@@ -219,6 +219,10 @@
 #define AIC_FRONT_GIVE_HIGH 5
 #define AIC_FRONT_GIVE_TIME 90
 #define AIC_FRONT_GIVEN_TIME 900
+// planned withdrawal: enemies within that many m count as coming, s the rear
+// guard stays
+#define AIC_FRONT_COMING 2500
+#define AIC_FRONT_COVER 180
 #define AIC_FRONT_ATTACK 2.5
 #define AIC_FRONT_RANGE 3000
 // operations (AIC_fnc_operationCycle): supporting attacks within this of the
@@ -238,6 +242,18 @@
 #define AIC_OP_STALE 450
 #define AIC_OP_PAUSE_WON 300
 #define AIC_OP_PAUSE_LOST 900
+// feints (AIC_fnc_feintCycle): m between the place and the main attack, groups,
+// m from the edge of the place, m on foot / on wheels they may have to go, s for
+// the way, s they show themselves, share of the men lost that ends it
+#define AIC_FEINT_APART_MIN 1200
+#define AIC_FEINT_APART_MAX 8000
+#define AIC_FEINT_GROUPS 2
+#define AIC_FEINT_STANDOFF 200
+#define AIC_FEINT_MARCH 2500
+#define AIC_FEINT_DRIVE 7000
+#define AIC_FEINT_WALK 1200
+#define AIC_FEINT_TIME 420
+#define AIC_FEINT_LOSSES 0.25
 #define AIC_MASS_PER_CYCLE 12
 // places nobody holds are walked into by one squad: power sent, and walks at
 // once (one, plus one per this much attack force, at most the maximum)

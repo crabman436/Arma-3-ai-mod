@@ -71,6 +71,11 @@ createHashMapFromArray [
     // one operation at a time with a main attack, supporting attacks and a
     // reserve (AIC_fnc_operationCycle), instead of the best targets every cycle
     ["operations", true],
+    // a feint at another place while the main attack forms up (AIC_fnc_feintCycle)
+    ["feints", true],
+    // an army on the defensive gives up an outlying place in time, before a much
+    // stronger enemy is there, and leaves a rear guard (AIC_fnc_frontPostures)
+    ["plannedWithdrawal", true],
     // each part of the front attacks, holds or pulls back by itself (AIC_fnc_frontPostures)
     ["frontPostures", true],
     // a squad with a long way to its attack waits for a vehicle to come back

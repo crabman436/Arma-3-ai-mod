@@ -122,7 +122,7 @@ private _due = [];   // [infantry 0 / other 1, def/retreat 0 / other 1, dueTime,
 
     private _curTask = _rec getOrDefault ["task", "IDLE"];
     private _taskTime = _rec getOrDefault ["taskTime", -1];
-    if ((_taskTime isNotEqualTo _stamp) && {_curTask in ["RETREAT", "RTB", "TRANSPORT", "TRANSPORTED", "RECON", "ATTACK", "SUPPORT", "SUPPLY", "RESUPPLY", "TOW", "AMBUSH"]}) then {continue};
+    if ((_taskTime isNotEqualTo _stamp) && {_curTask in ["RETREAT", "RTB", "TRANSPORT", "TRANSPORTED", "RECON", "ATTACK", "SUPPORT", "SUPPLY", "RESUPPLY", "TOW", "AMBUSH", "FEINT", "COVER"]}) then {continue};
 
     if (_useMorale && {_task in ["ATTACK", "RECON", "REINFORCE", "SUPPORT", "PATROL"]}) then {
         private _until = _rec getOrDefault ["brokenUntil", -1];

@@ -150,6 +150,7 @@ _infPlan append _otherPlan;
 [_cmd] call AIC_fnc_supplyCycle; if (_prof) then { ["supplyCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_fortifyCycle; if (_prof) then { ["fortifyCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_ambushCycle; if (_prof) then { ["ambushCycle"] call _fnc_prof; };
+[_cmd] call AIC_fnc_feintCycle; if (_prof) then { ["feintCycle"] call _fnc_prof; };
 
 // 10. follow up on running orders
 [_cmd] call AIC_fnc_freeVehicles; if (_prof) then { ["freeVehicles"] call _fnc_prof; };

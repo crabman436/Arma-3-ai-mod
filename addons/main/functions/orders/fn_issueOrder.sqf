@@ -160,9 +160,9 @@ if (!_force && {_curTask in ["TRANSPORT", "TRANSPORTED"]}) exitWith {
     false
 };
 // --- Externally managed: a recon job (AIC_fnc_monitorOrders ends it) -----------
-// or lying in ambush (AIC_fnc_ambushWatch ends it)
+// or in ambush (AIC_fnc_ambushWatch), a feint (AIC_fnc_feintCycle), a rear guard (AIC_fnc_frontPostures)
 // (a falling-back group may always retreat)
-if (!_force && {_curTask in ["RECON", "AMBUSH"]} && {_task isNotEqualTo "RETREAT"}) exitWith {
+if (!_force && {_curTask in ["RECON", "AMBUSH", "FEINT", "COVER"]} && {_task isNotEqualTo "RETREAT"}) exitWith {
     if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
         ["issueOrder: group %1 is on %3, order %2 skipped", [groupId _group, _task, _curTask]] call AIC_fnc_log;
     };
