@@ -65,6 +65,12 @@ createHashMapFromArray [
     // the reserve counter-attacks lost blocks (AIC_fnc_townDefence); off: a
     // squad holds its block until its strength is down to "retreatThreshold"
     ["defenceInDepth", true],
+    // assaults take a large town block by block (AIC_fnc_sweepBlocks); off:
+    // every group sweeps its own lane from the edge to the middle
+    ["blockAssaults", true],
+    // a squad with a long way to its attack waits for a vehicle to come back
+    // when that is faster than walking (AIC_fnc_waitForRide)
+    ["transportWaves", true],
     ["useVehicleParks", true],
     // --- logistics: digging in at held places (AIC_fnc_fortifyCycle)
     ["fortifyObjectives", true],

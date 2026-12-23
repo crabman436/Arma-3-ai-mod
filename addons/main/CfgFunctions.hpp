@@ -67,6 +67,8 @@ class CfgFunctions
             class scoreObjectives {};
             class allocateForces {};
             class assaultFor {};
+            class assaultBlock {};
+            class sweepBlocks {};
             class assaultCycle {};
             class checkAttackFeasibility {};
             class effectiveEnemyPower {};
@@ -170,6 +172,7 @@ class CfgFunctions
             class isLanded {};
             class freeSeats {};
             class findTransport {};
+            class waitForRide {};
             class orderTransport {};
             class joinRide {};
             class transportRelocateLz {};

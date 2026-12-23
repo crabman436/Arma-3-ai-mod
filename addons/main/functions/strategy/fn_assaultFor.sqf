@@ -15,6 +15,11 @@
  *     "urban"       - the objective is built up
  *     "hasInf"      - infantry is part of the assault
  *     "slots"       - lanes handed out so far
+ *     "blocks"      - the blocks of a large town (AIC_fnc_garrisonLayout),
+ *                     [] for any other place or with "blockAssaults" off
+ *     "cleared"     - ids of the blocks cleared so far (AIC_fnc_sweepBlocks);
+ *                     "blockGroups": block id -> groups on it
+ *                     (AIC_fnc_assaultBlock)
  *     "nightHold"   - the assault waits at the assembly area for the night
  *                     (setting "nightAssaults", urban objectives only;
  *                     AIC_fnc_assaultCycle sets it)
@@ -163,6 +168,11 @@ private _assault = createHashMapFromArray [
     // assault finds out at GO, AIC_fnc_assaultCycle)
     ["hasInf", _stage isNotEqualTo [] || {(((_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _group, createHashMap]) getOrDefault ["type", "INF"]) isEqualTo "INF"}],
     ["slots", 0],
+    // a large town is taken block by block (AIC_fnc_sweepBlocks)
+    ["blocks", if (([_cmd, "blockAssaults"] call AIC_fnc_getSetting) isEqualTo true) then {
+        ([_obj] call AIC_fnc_garrisonLayout) getOrDefault ["blocks", []]
+    } else {[]}],
+    ["cleared", []],
     ["nightHold", false]
 ];
 // created straight in GO: the GO clocks (AIC_fnc_assaultCycle) run from now

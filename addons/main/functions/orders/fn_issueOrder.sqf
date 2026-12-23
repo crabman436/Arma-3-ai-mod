@@ -88,6 +88,9 @@
  *       "airliftDistance" or over water between two held airfields puts the
  *       squad on a transport plane (AIC_fnc_airliftFor), several squads per
  *       plane.
+ *     - An unforced ATTACK of an INF group that found no ride can wait for a
+ *       vehicle that is out (AIC_fnc_waitForRide): the order is queued again,
+ *       the group keeps its current task and the function returns true.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -408,6 +411,11 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
         };
     };
 };
+// every vehicle is out: wait for one to come back when that is faster than
+// walking (its order is queued again)
+if (_task == "ATTACK" && {_type == "INF"} && {!_force} && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}
+    && {[_cmd, _group, _pos, _objective] call AIC_fnc_waitForRide}) exitWith {true};
+_record deleteAt "rideWait";
 if (_task isEqualTo "TRANSPORTED") exitWith {
     [_group, false] call AIC_fnc_setMarch;
     _record set ["staged", false];
@@ -449,7 +457,10 @@ private _ok = switch (_task) do {
         private _assault = if (_type in ["INF", "MOTOR", "MECH", "ARMOR"] && {!_inside}) then {
             [_cmd, _group, _pos, _objective] call AIC_fnc_assaultFor
         } else {
-            createHashMap
+            // inside already: only an assault under way that takes the place
+            // block by block has a next step for it (AIC_fnc_sweepBlocks)
+            private _run = if (_inside) then {(_cmd getOrDefault ["assaults", createHashMap]) getOrDefault [_objective, createHashMap]} else {createHashMap};
+            if (_type == "INF" && {(_run getOrDefault ["state", ""]) isEqualTo "GO"} && {(_run getOrDefault ["blocks", []]) isNotEqualTo []}) then {_run} else {createHashMap}
         };
         if (count _assault == 0) then {
             [_group, _pos, _radius, _type, _via] call AIC_fnc_orderAttack

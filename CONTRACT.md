@@ -1221,6 +1221,17 @@ A place whose built-up area is wider than `AIC_POST_LARGE` (200 m) is held in po
 - `AIC_fnc_garrisonVehicles`: record `"townReserve"` (bool): one in `AIC_RESERVE_EVERY` 4 vehicle groups of a place with blocks takes the street post nearest the middle.
 - Test: `aic_city.Altis` `t_defence`.
 
+# Town assaults 2026-12-22 (as built, I08 step 6)
+
+- Setting `"blockAssaults"` (default true). `AIC_fnc_assaultFor`: assault keys `"blocks"` (layout `"blocks"` of the objective, `[]` without or with the setting off), `"cleared"` (block ids).
+- `AIC_fnc_assaultBlock` (strategy, new) — `[assault, group, record] call` → post `[x, y, 0]` or `[]`. The nearest block not cleared, `AIC_SWEEP_SHARE` 120 m per other group on it (assault `"blockGroups"`: block id → groups). Record keys `"assaultBlock"` (id, `""` none), `"assaultBlockTime"` (dropped).
+- `AIC_fnc_sweepBlocks` (strategy, new) — `[commander, assault, attacking records] call` → groups sent on. Called by `assaultCycle` in GO. Cleared: the leader within `AIC_SWEEP_NEAR` 60 m of the post for `AIC_SWEEP_TIME` 30 s and no contact seen in the last `AIC_SWEEP_FRESH` 60 s within `AIC_SWEEP_CLEAR` 80 m; opened again by a contact within 0.4 x `AIC_BLOCK_SIZE`. The next order goes through `issueOrder` (forced ATTACK on the objective).
+- `AIC_fnc_orderAssault` GO, infantry with a block: line of departure, then SAD on the block's post. `AIC_fnc_issueOrder`: a group inside the objective radius still gets no assembly area, but while such an assault is in GO it gets its next block from it.
+- `AIC_fnc_assaultCycle`: with blocks the "reached the objective" rule for the reserve waits for `AIC_SWEEP_BLOCKS_IN` 2 cleared blocks.
+- `AIC_fnc_waitForRide` (logistics, new) — `[commander, group, pos, objectiveId] call` → BOOL. Setting `"transportWaves"` (default true). Called by `issueOrder` for an unforced INF ATTACK without a ride: more than `AIC_WAVE_DISTANCE` 3000 m to go, task IDLE / DEFEND / PATROL, fewer squads waiting than MOTOR / MECH / HELI vehicles with enough cargo and FFV seats on TRANSPORT or RTB, waited less than `AIC_WAVE_WAIT_PER_KM` 100 s per km: the order is queued again (`AIC_WAVE_RETRY` 20 s) and `issueOrder` returns true. Record key `"rideWait"` (`[since, last asked]`).
+- `AIC_fnc_assaultCycle` STAGE: less than half the power in place and members riding or orders queued: `AIC_WAVE_STAGE_WAIT` 1200 s after the first arrival instead of `AIC_ASSAULT_MAX_WAIT`.
+- Tests: `aic_city.Altis` `t_sweep`, `aic_regression.VR` `t_waves`.
+
 # Recovery of broken groups 2026-11-07 (as built)
 
 - Settings `"recoverBroken"` (true), `"replaceLosses"` (true), `"replaceLossesPerHour"` (24). Constants `AIC_RALLY_SPOT_DIST` 1000, `AIC_RALLY_SPOT_NEAR` 1500, `AIC_RALLY_SPOT_CLEAR` 600, `AIC_RECOVER_ARRIVE` 150, `AIC_RECOVER_WAIT` 120, `AIC_RECOVER_RETRY` 120, `AIC_RECOVER_TIMEOUT` 1800.
