@@ -24,8 +24,8 @@
  *   ("posture" "HOLD") or when enough of his were seen on the ground within
  *   AIC_OBJ_THREAT_RANGE m of its edge in the last AIC_BRIEF_CALM s: AIC_BRIEF_SHARE
  *   of the power that would stay as the garrison, AIC_BRIEF_ENEMY at least. The men
- *   it was taken from are no attack: those inside it do not count, nor who is
- *   in a place he holds.
+ *   it was taken from are no attack: those inside it do not count (they do once
+ *   he attacks: he has come in), nor who is in a place he holds.
  *   The reserve is not among them: it has its own word ("readyFor").
  *
  * Parameters:
@@ -121,11 +121,13 @@ private _told = 0;
     private _close = _squads select {(_x select 5) == 0};
     private _here = 0;
     {_here = _here + ((_groupData get (_x select 4)) getOrDefault ["power", 0])} forEach _close;
+    // (he has attacked it since this capture: he may be inside by now)
+    private _in = (_obj getOrDefault ["briefWaits", -1]) isEqualTo _since;
     private _attacked = (_alarm > _since && {(_now - _alarm) < AIC_BRIEF_CALM}) || {(_obj getOrDefault ["posture", ""]) isEqualTo "HOLD"} || {
         private _power = 0;
         {
             private _d = (_x select 0) distance2D _pos;
-            if (_d > _radius && {_d < _radius + AIC_OBJ_THREAT_RANGE}) then {_power = _power + (_x select 1)};
+            if ((_in || {_d > _radius}) && {_d < _radius + AIC_OBJ_THREAT_RANGE}) then {_power = _power + (_x select 1)};
         } forEach _seen;
         _power >= (AIC_BRIEF_ENEMY max (AIC_BRIEF_SHARE * (if (_wants > 0) then {_wants min _here} else {_here})))
     };
@@ -140,13 +142,13 @@ private _told = 0;
                 if (_holds > _now) then {_rec set ["consolidateUntil", _holds max _until]};
             };
         } forEach _squads;
-        if !(_obj getOrDefault ["briefWaits", false]) then {
-            _obj set ["briefWaits", true];
+        if (!_in) then {
+            _obj set ["briefWaits", _since];
             ["%1: '%2' is attacked, the %3 squads that took it stay and hear of no other task", [_side, _id, count _close]] call AIC_fnc_log;
         };
         continue;
     };
-    _obj set ["briefWaits", false];
+    _obj deleteAt "briefWaits";
     // (what it wants is known from the cycle after the capture on)
     if (_manage && {count _entry == 0}) then {continue};
     private _new = 0;

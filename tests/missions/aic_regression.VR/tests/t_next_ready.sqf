@@ -276,6 +276,8 @@ private _farFree = _farOne in ([_c] call AIC_fnc_availableGroups);
 [_id, (_farTold select 1) && { !(_farTold select 2) } && { _farFree }, format ["one who is still far out when the town falls hears of it too (%1) and is free after three minutes, also while it is attacked (%2)", _farTold, _farFree]] call AIC_T_check;
 { _x setPosATL ((_main get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _farOne);
 _main set ["takenTime", time - 100];
+private _comes = [[800, _wants], [100, _wants], [800, 5], [100, _wants]] apply { _x call _fnc_seen };
+[_id, _comes isEqualTo [0, 0, count _heard, count _heard], format ["he comes nearer and is in the town: nobody hears of another task; he has gone: they do (%1 squads told)", _comes]] call AIC_T_check;
 [800, _wants] call _fnc_seen;
 private _none = (call _fnc_heard) isEqualTo [];
 private _on = (_holders - _walkers) findIf { ((_x call _fnc_rec) get "consolidateUntil") < time + 50 } < 0;
