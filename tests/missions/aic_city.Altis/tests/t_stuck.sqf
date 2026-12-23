@@ -70,6 +70,23 @@ waitUntil {
 [_id, (_trucks findIf { !alive (_x select 0) || { damage (_x select 0) > 0.3 } }) < 0, "none is damaged by it"] call AIC_T_check;
 { deleteVehicle _x } forEach _made;
 
+// on the march along the road north of the air base, where vehicles held to the road
+// (forceFollowRoad) stood at [14599, 17000] and never got past it. Nobody helps them here
+private _march = [];
+{
+    (["B_APC_Wheeled_01_cannon_F", _x] call AIC_T_veh) params ["_m", "_g"];
+    [_c] call AIC_fnc_registerGroups;
+    [_g] call AIC_fnc_clearWaypoints;
+    [_g, true] call AIC_fnc_setMarch;
+    private _wp = _g addWaypoint [[14455, 17800, 0], 0];
+    _g setCurrentWaypoint _wp;
+    _march pushBack _m;
+} forEach [[14650, 16390, 0], [14620, 16370, 0]];
+_t = time;
+waitUntil { sleep 2; (_march findIf { (_x distance2D [14455, 17800, 0]) > 60 }) < 0 || { time - _t > 420 } };
+[_id, (_march findIf { (_x distance2D [14455, 17800, 0]) > 60 }) < 0, format ["two on the march get through 1.5 km without help (%1 s, %2 m to go)", round (time - _t), _march apply { round (_x distance2D [14455, 17800, 0]) }]] call AIC_T_check;
+{ deleteVehicleCrew _x; deleteVehicle _x } forEach _march;
+
 // in the streets of Kavala, where vehicles got stuck in the big battle: no clear ground, so on
 // the road, and farther along when it comes back to the same spot
 {
