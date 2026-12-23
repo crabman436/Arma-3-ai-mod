@@ -144,12 +144,15 @@ _apcG allowFleeing 0;
 _g setCombatMode "YELLOW";
 _g allowFleeing 0;
 
-// every rocket: [man, where he fired from, when, his eyes]
+// every rocket: [man, where he fired from, when, his eyes, m from the place he was sent to (-1: not sent)]
 AIC_T_rockets = [];
 {
     _x addEventHandler ["Fired", {
         params ["_u", "_w"];
-        if (_w isEqualTo (secondaryWeapon _u)) then { AIC_T_rockets pushBack [_u, getPosATL _u, time, eyePos _u] };
+        if (_w isNotEqualTo (secondaryWeapon _u)) exitWith {};
+        private _spot = _u getVariable ["AIC_buildingPos", []];
+        private _off = if (isNull (_u getVariable ["AIC_tankPost", objNull]) || { count _spot < 3 }) then { -1 } else { (ASLToAGL getPosASL _u) distance _spot };
+        AIC_T_rockets pushBack [_u, getPosATL _u, time, eyePos _u, _off];
     }];
 } forEach (units _g);
 sleep 3;
@@ -198,13 +201,15 @@ private _how = if (_who isEqualTo []) then { "nobody on his way" } else {
 private _n = count AIC_T_rockets;
 [_id, _n > _off, format ["on: the first rocket after %1 s (%2)", _s, _how]] call AIC_T_check;
 if (_n > _off) then {
-    (AIC_T_rockets select _off) params ["_u", "_from", "", "_eyes"];
-    [_id, _u in _tubes && { [_eyes, _place, _u, _apc] call _fnc_line }, format ["from a place with a clear line to it, %1 m away", round (_from distance2D _place)]] call AIC_T_check;
+    (AIC_T_rockets select _off) params ["_u", "_from", "", "_eyes", "_at"];
+    // (not from wherever he came by it in the fight: from the place he was sent to)
+    [_id, _u in _tubes && { [_eyes, _place, _u, _apc] call _fnc_line } && { _at >= 0 && { _at < 3 } }, format ["from a place with a clear line to it, %1 m away; %2 m from the place he was sent to (-1: not sent)", round (_from distance2D _place), _at toFixed 1]] call AIC_T_check;
     // --- the next one from somewhere else
     ([AIC_TUBE_TIME + 120, _n + 1] call _fnc_phase) params ["", "_later"];
     private _two = count AIC_T_rockets > _n;
     private _moved = if (_two) then { ((AIC_T_rockets select (_n - 1)) select 1) distance ((AIC_T_rockets select _n) select 1) } else { 0 };
-    [_id, _two && { _moved > 3 }, format ["a second rocket after %1 s: %2, %3 m from where the first came from", _later, _two, round _moved]] call AIC_T_check;
+    private _at = if (_two) then { (AIC_T_rockets select _n) select 4 } else { -1 };
+    [_id, _two && { _moved > 3 } && { _at >= 0 && { _at < 3 } }, format ["a second rocket after %1 s: %2, %3 m from where the first came from, %4 m from the place he was sent to (-1: not sent)", _later, _two, round _moved, _at toFixed 1]] call AIC_T_check;
 };
 if (_sent == 0) exitWith { AIC_T_rockets = nil; call _fnc_clean };
 // --- they may not fire: nobody stays standing in its view --------------------------------------------------
