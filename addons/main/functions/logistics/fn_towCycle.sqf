@@ -510,6 +510,8 @@ private _candidates = [];
 {
     _y params ["_v", "_seen"];
     if (!isNull (_v getVariable ["AIC_towBy", grpNull]) || {(_workshop findIf {(_x get "veh") isEqualTo _v}) >= 0} || {((crew _v) findIf {isPlayer _x}) >= 0} || {surfaceIsWater (getPosATL _v)}) then {continue};
+    // (it drives and has a crew: nobody needs to look for men around it)
+    if (canMove _v && {(_now - _seen) <= 180 || {_x in _owned} || {((crew _v) findIf {alive _x}) >= 0}}) then {continue};
     private _p = getPosATL _v;
     [_v] call _fnc_men params ["_in", "_out"];
     private _nobody = _in isEqualTo [] && {_out isEqualTo []};
