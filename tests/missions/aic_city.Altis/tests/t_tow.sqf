@@ -96,9 +96,9 @@ waitUntil {
                 round (speed _tv), if (isNull _v) then { "-" } else { (_tv distance _v) toFixed 1 }, if (isNull _v) then { "-" } else { round (_v distance2D (_j get "dest")) }];
             if ((_j getOrDefault ["phase", ""]) in ["GO", "HOME"] && { (abs (speed _tv)) < 2 }) then {
                 private _d = driver _tv;
-                diag_log text format ["AIC_TEST|%1|INFO|   it stands at %2 dir %3, engine %4, path %5, ready %6, goes to %7, waypoint %8 of %9 at %10; within 12 m: %11", _id, (getPosATL _tv) apply { _x toFixed 1 }, round (getDir _tv), isEngineOn _tv,
+                diag_log text format ["AIC_TEST|%1|INFO|   simulated %12, it stands at %2 dir %3, engine %4, path %5, ready %6, goes to %7, waypoint %8 of %9 at %10; within 12 m: %11", _id, (getPosATL _tv) apply { _x toFixed 1 }, round (getDir _tv), isEngineOn _tv,
                     _d checkAIFeature "PATH", unitReady _d, (expectedDestination _d) select [0, 2], currentWaypoint _tg, count (waypoints _tg), waypointPosition [_tg, currentWaypoint _tg],
-                    (((nearestObjects [_tv, [], 12]) - [_tv]) select { !(_x isKindOf "CAManBase") && { (sizeOf (typeOf _x)) > 1 || { (typeOf _x) isEqualTo "" } } } apply { [(getModelInfo _x) select 0, (_x distance _tv) toFixed 1] }) select [0, 8]];
+                    (((nearestObjects [_tv, [], 12]) - [_tv]) select { !(_x isKindOf "CAManBase") && { (sizeOf (typeOf _x)) > 1 || { (typeOf _x) isEqualTo "" } } } apply { [(getModelInfo _x) select 0, (_x distance _tv) toFixed 1] }) select [0, 8], [simulationEnabled _tv, simulationEnabled _d, dynamicSimulationEnabled _tg]];
             };
         } forEach _towers;
     };
