@@ -245,6 +245,8 @@ createHashMapFromArray [
     // vehicles stuck on small things back off or are set beside them (AIC_fnc_freeVehicles)
     ["freeStuckVehicles", true],
     ["supplyPoints", true],
+    // a vehicle that is to be repaired and can be joins no new attack before (AIC_fnc_repairFirst)
+    ["repairBeforeAttack", true],
     // a plane on the ground without a job stays parked (AIC_fnc_rearmCycle)
     ["planesWait", true],
     ["vehicleRecovery", true],

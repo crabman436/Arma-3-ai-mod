@@ -876,6 +876,13 @@
 #define AIC_RESUPPLY_PER_CYCLE 3
 #define AIC_RESUPPLY_PAUSE 300
 #define AIC_TOPUP_PAUSE 900
+// damage above which a vehicle needs a repair (AIC_fnc_vehicleNeeds); with setting "repairBeforeAttack"
+// it is kept out of new attacks for HOLD s when it can have one, and not again before AGAIN s are over;
+// asked anew after LOOK s (AIC_fnc_repairFirst)
+#define AIC_REPAIR_NEED 0.3
+#define AIC_REPAIR_HOLD 600
+#define AIC_REPAIR_AGAIN 1800
+#define AIC_REPAIR_LOOK 5
 // disabled vehicles towed home (AIC_fnc_towCycle): towers within RADIUS m, JOBS
 // at once, TIMEOUT s plus a second per metre; above HEAVY kg only a tower above
 // TRACTOR kg (measured: a truck pulls a 30 t APC, no truck moves a tank); none

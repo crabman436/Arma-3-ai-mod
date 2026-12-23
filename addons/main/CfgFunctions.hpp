@@ -300,6 +300,7 @@ class CfgFunctions
             class supplyPoints {};
             class supplyTruckNear {};
             class resupplyCycle {};
+            class repairFirst {};
             class towCycle {};
             class nearestBase {};
             class needCycle {};
