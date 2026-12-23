@@ -371,6 +371,8 @@ if (_useArty) then {
         private _hasCapable = false;
         {
             private _grp = _x;
+            // (changing position, AIC_fnc_moveGuns: it is only busy)
+            if (_grp getVariable ["AIC_gunsMoving", false]) then { _hasCapable = true; };
             private _guns = [_grp, false, _kind, _target] call AIC_fnc_artyGuns;
             if (_guns isNotEqualTo []) then {
                 _hasCapable = true;
@@ -908,7 +910,9 @@ if (_useAir && {_flyWeather}) then {
         _heldAirfields
     };
 
-    private _aaZones = [];
+    // where air defences keep aircraft away, those held down by our fire left out
+    private _aaZones = [_cmd] call AIC_fnc_airDefences;
+    private _aaSites = _cmd getOrDefault ["airDefences", createHashMap];
     private _airEnemyContacts = [];
     {
         if !(_x isEqualType createHashMap) then { continue };
@@ -916,10 +920,6 @@ if (_useAir && {_flyWeather}) then {
         private _seen = _x getOrDefault ["lastSeen", -1e6];
         if !(_cPos isEqualType [] && { count _cPos >= 2 } && { _seen isEqualType 0 }) then { continue };
         private _age = _now - _seen;
-        private _aa = _x getOrDefault ["aaLevel", 0];
-        if (_age <= 120 && { _aa isEqualType 0 } && { _aa >= 1 }) then {
-            _aaZones pushBack [_cPos, _aa];
-        };
         if ((_x getOrDefault ["airborne", false]) isEqualTo true && { _age <= 45 }) then {
             _airEnemyContacts pushBack _x;
         };
@@ -1044,12 +1044,19 @@ if (_useAir && {_flyWeather}) then {
             private _cGrp = _x getOrDefault ["group", grpNull];
             private _cKnown = _x getOrDefault ["known", []];
             if !(_cKnown isEqualType []) then { _cKnown = []; };
-            if (!("known" in _x) || { _cKnown isNotEqualTo [] }) then {
+            // (men with launchers our guns have just hit: AIC_fnc_airDefenceCycle)
+            private _held = ((_aaSites getOrDefault [hashValue _cGrp, createHashMap]) getOrDefault ["quietUntil", -1]) > _now;
+            if (!_held && { !("known" in _x) || { _cKnown isNotEqualTo [] } }) then {
                 _airDefence = _airDefence max ([_cGrp, _cKnown] call AIC_fnc_airDefence);
             };
             if (_airDefence >= _adStop) exitWith { _adAbort = true; };
             if ((_x getOrDefault ["type", ""]) in ["ARMOR", "MECH"]) then { _armour = _armour + 1; };
         } forEach _contacts;
+        // what is in the way is dealt with first
+        {
+            _x params ["_ap", "_lvl", "_site"];
+            if ((_cPos distance2D _ap) < ([1100, 2200] select (_lvl >= 2))) then { _site set ["wanted", _now]; };
+        } forEach _aaZones;
         if (_adAbort) then { continue };
 
         private _heliAaVeto = _airDefence >= 1 || {

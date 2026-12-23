@@ -71,6 +71,7 @@ if (_prof) then {
 // 3-5. picture of the battlefield
 [_cmd] call AIC_fnc_gatherIntel; if (_prof) then { ["gatherIntel"] call _fnc_prof; };
 [_cmd] call AIC_fnc_clusterThreats; if (_prof) then { ["clusterThreats"] call _fnc_prof; };
+[_cmd] call AIC_fnc_airDefenceCycle; if (_prof) then { ["airDefenceCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_updateObjectives; if (_prof) then { ["updateObjectives"] call _fnc_prof; };
 
 // 6. the staff officer first: last cycle's Jev answers become "advice" so the
@@ -144,10 +145,13 @@ _infPlan append _otherPlan;
 [_cmd] call AIC_fnc_towCycle; if (_prof) then { ["towCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_resupplyCycle; if (_prof) then { ["resupplyCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_woundedCycle; if (_prof) then { ["woundedCycle"] call _fnc_prof; };
+[_cmd] call AIC_fnc_surrenderCycle; if (_prof) then { ["surrenderCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_squadAmmoCycle; if (_prof) then { ["squadAmmoCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_convoyCycle; if (_prof) then { ["convoyCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_supplyCycle; if (_prof) then { ["supplyCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_fortifyCycle; if (_prof) then { ["fortifyCycle"] call _fnc_prof; };
+[_cmd] call AIC_fnc_ambushCycle; if (_prof) then { ["ambushCycle"] call _fnc_prof; };
+[_cmd] call AIC_fnc_feintCycle; if (_prof) then { ["feintCycle"] call _fnc_prof; };
 
 // 10. follow up on running orders
 [_cmd] call AIC_fnc_freeVehicles; if (_prof) then { ["freeVehicles"] call _fnc_prof; };
@@ -167,6 +171,7 @@ _infPlan append _otherPlan;
 [_cmd] call AIC_fnc_cacheCycle; if (_prof) then { ["cacheCycle"] call _fnc_prof; };
 
 // 12. fire support / CAS
+[_cmd] call AIC_fnc_counterBattery; if (_prof) then { ["counterBattery"] call _fnc_prof; };
 [_cmd] call AIC_fnc_supportCycle; if (_prof) then { ["supportCycle"] call _fnc_prof; };
 // 12a. planes out of ammunition or fuel land at a held airfield to rearm
 [_cmd] call AIC_fnc_rearmCycle; if (_prof) then { ["rearmCycle"] call _fnc_prof; };

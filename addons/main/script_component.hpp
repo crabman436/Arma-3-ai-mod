@@ -219,6 +219,10 @@
 #define AIC_FRONT_GIVE_HIGH 5
 #define AIC_FRONT_GIVE_TIME 90
 #define AIC_FRONT_GIVEN_TIME 900
+// planned withdrawal: enemies within that many m count as coming, s the rear
+// guard stays
+#define AIC_FRONT_COMING 2500
+#define AIC_FRONT_COVER 180
 #define AIC_FRONT_ATTACK 2.5
 #define AIC_FRONT_RANGE 3000
 // operations (AIC_fnc_operationCycle): supporting attacks within this of the
@@ -238,6 +242,18 @@
 #define AIC_OP_STALE 450
 #define AIC_OP_PAUSE_WON 300
 #define AIC_OP_PAUSE_LOST 900
+// feints (AIC_fnc_feintCycle): m between the place and the main attack, groups,
+// m from the edge of the place, m on foot / on wheels they may have to go, s for
+// the way, s they show themselves, share of the men lost that ends it
+#define AIC_FEINT_APART_MIN 1200
+#define AIC_FEINT_APART_MAX 8000
+#define AIC_FEINT_GROUPS 2
+#define AIC_FEINT_STANDOFF 200
+#define AIC_FEINT_MARCH 2500
+#define AIC_FEINT_DRIVE 7000
+#define AIC_FEINT_WALK 1200
+#define AIC_FEINT_TIME 420
+#define AIC_FEINT_LOSSES 0.25
 #define AIC_MASS_PER_CYCLE 12
 // places nobody holds are walked into by one squad: power sent, and walks at
 // once (one, plus one per this much attack force, at most the maximum)
@@ -544,6 +560,82 @@
 #define AIC_AMMO_OUT 0.15
 #define AIC_AMMO_REACH 250
 #define AIC_AMMO_SQUAD 0.25
+// surrender (AIC_fnc_surrenderCycle): share of its men left that counts as broken, m
+// and s for the enemies round it, how many times as strong, widest way out (degrees),
+// s it lasts; prisoners: s until they are led away, m for their own side to free them
+#define AIC_SURRENDER_LEFT 0.4
+#define AIC_SURRENDER_RANGE 300
+#define AIC_SURRENDER_FRESH 120
+#define AIC_SURRENDER_ODDS 3
+#define AIC_SURRENDER_GAP 200
+#define AIC_SURRENDER_TIME 45
+#define AIC_PRISONER_WAIT 1200
+#define AIC_PRISONER_FREE 60
+
+// ---------------------------------------------------------------- air defences first
+// (AIC_fnc_airDefenceCycle) s a known anti-air vehicle / shoulder launcher is
+// remembered after it was last seen; s a site stays wanted after it kept an
+// aircraft away, m from what we attack within which it is wanted anyway;
+// position error (m) up to which the guns fire; missions before the ground
+// forces take over, s between two; rounds a gun at a vehicle / at men; s after
+// the last shell men with launchers keep their heads down; m from the ground
+// forces within which they attack a site
+#define AIC_AA_MEMORY 900
+#define AIC_AA_MEMORY_MEN 300
+#define AIC_AA_WANTED 300
+#define AIC_AA_FRONT 2500
+#define AIC_AA_AIM 75
+#define AIC_AA_STRIKES 3
+#define AIC_AA_AGAIN 90
+#define AIC_AA_ROUNDS 6
+#define AIC_AA_ROUNDS_MEN 4
+#define AIC_AA_QUIET 120
+#define AIC_AA_HUNT 3000
+
+// ---------------------------------------------------------------- moving guns
+// (AIC_fnc_moveGuns) m vehicles drive / a crew carries its mortar to the next
+// position, m from the first one at most, s they stay to finish a smoke
+// screen; (AIC_fnc_counterBattery) s until
+// guns that fired are located, m that position is off at most, s between two
+// answers, rounds a gun, s after which a report is worth nothing
+#define AIC_GUN_DRIVE 400
+#define AIC_GUN_WALK 120
+#define AIC_GUN_AREA 300
+#define AIC_GUN_STAY 75
+#define AIC_GUN_LOCATE 60
+#define AIC_GUN_LOCATE_OFF 50
+#define AIC_GUN_ANSWER 60
+#define AIC_GUN_ANSWER_ROUNDS 4
+#define AIC_GUN_REPORT_MAX 180
+
+// ---------------------------------------------------------------- ambushes and mines
+// (AIC_fnc_ambushCycle) an enemy place within that many m; squads at home so
+// that one can send a team, men in a team at least; teams at a time; s a place
+// rests after one. (AIC_fnc_wayIn) m outside the place where the road is
+// looked at. (AIC_fnc_orderAmbush, AIC_fnc_ambushWatch) m from the road,
+// m between the men, s for the way, s they wait, m round the point on the road,
+// s they fight, times their number they let through. (AIC_fnc_layMines,
+// AIC_fnc_mineWatch) mines a road, m from which our vehicles are let
+// through, fields at a time
+// (SEEN: s, a sighting counts like an enemy place)
+#define AIC_AMBUSH_RANGE 6000
+#define AIC_AMBUSH_SEEN 600
+#define AIC_AMBUSH_SQUADS 3
+#define AIC_AMBUSH_MIN 4
+#define AIC_AMBUSH_MAX 4
+#define AIC_AMBUSH_AGAIN 900
+#define AIC_AMBUSH_OUT [300, 450, 600]
+#define AIC_AMBUSH_NEAR 35
+#define AIC_AMBUSH_FAR 75
+#define AIC_AMBUSH_GAP 6
+#define AIC_AMBUSH_WALK 900
+#define AIC_AMBUSH_TIME 1800
+#define AIC_AMBUSH_ZONE 60
+#define AIC_AMBUSH_FIGHT 90
+#define AIC_AMBUSH_ODDS 3
+#define AIC_MINES 4
+#define AIC_MINE_OPEN 100
+#define AIC_MINE_FIELDS 8
 // late and rough reports (AIC_fnc_gatherIntel): s until a sighting reaches the
 // commander (at once within HQ m of him), how far off its position is at most,
 // how rough the first estimate of its strength, what an old report still weighs
