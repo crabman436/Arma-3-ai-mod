@@ -71,6 +71,11 @@ createHashMapFromArray [
     // one operation at a time with a main attack, supporting attacks and a
     // reserve (AIC_fnc_operationCycle), instead of the best targets every cycle
     ["operations", true],
+    // a feint at another place while the main attack forms up (AIC_fnc_feintCycle)
+    ["feints", true],
+    // an army on the defensive gives up an outlying place in time, before a much
+    // stronger enemy is there, and leaves a rear guard (AIC_fnc_frontPostures)
+    ["plannedWithdrawal", true],
     // each part of the front attacks, holds or pulls back by itself (AIC_fnc_frontPostures)
     ["frontPostures", true],
     // a squad with a long way to its attack waits for a vehicle to come back
@@ -133,6 +138,16 @@ createHashMapFromArray [
     ["useRecon", true],
     // what a group sees reaches the commander late and roughly (AIC_fnc_gatherIntel)
     ["lateReports", true],
+    // known anti-air is remembered, and shelled or attacked before aircraft go
+    // in where it stands (AIC_fnc_airDefenceCycle)
+    ["airDefenceFirst", true],
+    // guns that fired are located and shelled by the enemy's guns, so they
+    // change position after every mission (AIC_fnc_moveGuns, AIC_fnc_counterBattery)
+    ["gunsMove", true],
+    // a team from a place near the enemy lies in wait at the road he would come
+    // by, an engineer among them mines it (AIC_fnc_ambushCycle)
+    ["ambushes", true],
+    ["layMines", true],
     ["useMorale", true],
     ["orderDelay", 1.0],
     ["nightAssaults", true],
@@ -146,6 +161,13 @@ createHashMapFromArray [
     ["recoverBroken", true],
     ["replaceLosses", true],
     ["replaceLossesPerHour", 24],
+    // badly wounded men are treated and brought back (AIC_fnc_woundedCycle), squads
+    // run low on ammunition and are filled up (AIC_fnc_squadAmmoCycle)
+    ["woundedCare", true],
+    // a broken squad that is surrounded and out of ammunition gives up; prisoners are
+    // driven to a base or freed (AIC_fnc_surrenderCycle)
+    ["surrender", true],
+    ["squadAmmo", true],
     // the groups on overwatch fire on the defenders while the assault goes in
     // (AIC_fnc_suppressFor); the guns lay smoke on the near edge of the
     // objective as it starts and light a night fight for men without night
