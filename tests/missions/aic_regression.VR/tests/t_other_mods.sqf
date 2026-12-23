@@ -97,6 +97,7 @@ _asked = 0;
     ["B_MBT_01_arty_F", 2, "ARTY"], ["B_Heli_Light_01_F", 0, "HELI"], ["B_Heli_Transport_01_F", 1, "HELI"], ["O_Heli_Light_02_unarmed_F", 0, "HELI"],
     // unarmed ones of other mods with switches and jammers for weapons
     ["rhs_tigr_m_vdv", 0, "MOTOR"], ["rhsusf_m1025_w", 0, "MOTOR"], ["RHS_Mi8mt_Cargo_vvs", 0, "HELI"], ["rhsusf_CH53E_USMC", 0, "HELI"],
-    ["CUP_B_CH53E_USMC", 0, "HELI"], ["RHS_M2A3", 2, "MECH"], ["rhs_t72ba_tv", 2, "ARMOR"]
+    ["CUP_B_CH53E_USMC", 0, "HELI"], ["RHS_M2A3", 2, "MECH"], ["rhs_t72ba_tv", 2, "ARMOR"],
+    ["rhs_bmd2", 2, "MECH"], ["rhsgref_ins_g_bmd2", 2, "MECH"], ["CUP_B_M2Bradley_USA_D", 2, "MECH"], ["CUP_B_M1A2C_TUSK_II_Desert_US_Army", 2, "ARMOR"]
 ];
 [_id, _wrong isEqualTo [], format ["armament and type of %1 vehicles; wrong: %2", _asked, _wrong]] call AIC_T_check;
