@@ -547,7 +547,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `blackout` | true | At night vehicles near the enemy drive without lights |
 | `handFlares` | true | At night a squad in a fight that is mostly without night vision sends up flares over the enemy, six for a night |
 | `useQRF` | true | Each held base keeps its best motorised / mechanised group ready as a quick-reaction force for attacks within 5 km (needs `manageGarrisons`; see "Phased assaults, reserves and quick-reaction forces") |
-| `qrfMinVehicleGroups` | 2 | A base keeps its quick-reaction force only while at least this many motorised / mechanised groups are at home there; a lone APC or armed car joins the attacks instead |
+| `qrfMinVehicleGroups` | 2 | A base keeps its quick-reaction force only while at least this many motorised, mechanised or tank groups are at home there; a lone APC or armed car joins the attacks instead. Tanks count, but are never the force themselves |
 | `qrfKeepTime` | 600 | Seconds a group stays the quick-reaction force of its base once it is chosen, also when fewer than `qrfMinVehicleGroups` are left there (0: it loses the job at once) |
 | `recoverBroken` | true | A broken group falls back to a rally spot about a kilometre from the threat, gathers for two minutes, and is picked up and taken home to the nearest base (see "Morale, rally points and reaction times") |
 | `crewsGoHome` | true | A crew that has lost its vehicle (pilots, drivers, tank crews of up to four men) goes home like a broken group and takes no part in attacks until it has a vehicle again (needs `useMorale` and `recoverBroken`). Off: it fights on as infantry |
@@ -2130,9 +2130,11 @@ and may use the vehicles for the place that is in the way. Everybody else drives
 on.
 
 **Quick-reaction forces** (`useQRF`, with `manageGarrisons`). Every base the
-general holds with at least two (`qrfMinVehicleGroups`) motorised or mechanised
-groups that are at the base, at 70 % strength or more and not shaken keeps the
-strongest of them as its quick-reaction force (QRF). The QRF does not patrol, is
+general holds with at least two (`qrfMinVehicleGroups`) motorised, mechanised or
+tank groups that are at the base, at 70 % strength or more and not shaken keeps
+the strongest of them that is not a tank as its quick-reaction force (QRF). Tanks
+only count: a base with two tanks and one APC keeps the APC for it, one with
+nothing but tanks has none. The QRF does not patrol, is
 never moved to another garrison, never gives rides and never joins an attack or
 a recon. It is the first to go after an enemy inside its own base
 (`huntIntruders`). It comes on top of the

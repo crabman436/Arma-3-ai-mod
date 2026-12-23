@@ -1590,7 +1590,7 @@ A place whose built-up area is wider than `AIC_POST_LARGE` (200 m) is held in po
 
 # Armed vehicles in attacks 2026-11-07 (as built)
 
-- Setting `"qrfMinVehicleGroups"` (2). `AIC_fnc_garrisonCycle` 2a: a base names a QRF only while it has at least that many MOTOR / MECH groups with home there (at the base, or the QRF itself, task IDLE / DEFEND / PATROL / REINFORCE, not transport-only, not anti-air, strength ≥ 0.7, not broken, morale ≥ `AIC_MORALE_SHAKY` with `"useMorale"`: the bar a QRF is named by), and a QRF of a base that has fewer is released ("the base has fewer than n vehicle groups, it fights with the rest"), so a base's only armed vehicle group is available to the planner for attacks like any other group. Setting `"qrfKeepTime"` (600): for that many s after it was named (record `"qrfSince"`) this reason does not count.
+- Setting `"qrfMinVehicleGroups"` (2). `AIC_fnc_garrisonCycle` 2a: a base names a QRF only while it has at least that many MOTOR / MECH / ARMOR groups with home there (the QRF itself is the strongest MOTOR / MECH one, never a tank; at the base, or the QRF itself, task IDLE / DEFEND / PATROL / REINFORCE, not transport-only, not anti-air, strength ≥ 0.7, not broken, morale ≥ `AIC_MORALE_SHAKY` with `"useMorale"`: the bar a QRF is named by), and a QRF of a base that has fewer is released ("the base has fewer than n vehicle groups, it fights with the rest"), so a base's only armed vehicle group is available to the planner for attacks like any other group. Setting `"qrfKeepTime"` (600): for that many s after it was named (record `"qrfSince"`) this reason does not count.
 
 # Transport fixes 2026-11-07 (as built)
 
