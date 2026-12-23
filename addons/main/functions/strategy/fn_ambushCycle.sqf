@@ -11,7 +11,8 @@
  *   among the men there the road is mined, once for each place. Stored squads
  *   (AIC_fnc_cacheGroup) count as well, and are brought back to go. The nearest
  *   to the enemy come first, one team a cycle, AIC_AMBUSH_MAX in all, and a
- *   place rests AIC_AMBUSH_AGAIN s after its last one.
+ *   place rests AIC_AMBUSH_AGAIN s after its last one. The first team of a
+ *   place held from the start is put there (AIC_fnc_readyStart).
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -154,7 +155,7 @@ _order sort true;
         private _tr = _groupData getOrDefault [hashValue _team, createHashMap];
         if ("initialSize" in _tr) then {_tr set ["initialSize", (_tr get "initialSize") + 1]};
     };
-    if ([_cmd, _team, _id, _road, _dir, !isNull _engineer] call AIC_fnc_orderAmbush) exitWith {};
+    if ([_cmd, _team, _id, _road, _dir, !isNull _engineer, (_obj getOrDefault ["readyUntil", -1]) > _now] call AIC_fnc_orderAmbush) exitWith {};
     _obj set ["ambushAt", _now];
 } forEach _order;
 

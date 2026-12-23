@@ -147,6 +147,9 @@ createHashMapFromArray [
     ["fortifyRoadblocks", true],
     ["fortifyServicePoints", true],
     ["fortifyMaxObjects", 400],
+    // what the side holds when its commander starts, with no enemy near, is dug in, mined
+    // and watched within two minutes, out of sight of the players (AIC_fnc_readyStart)
+    ["readyFromStart", true],
     ["stagedAssaults", true],
     ["spreadGroups", true],
 

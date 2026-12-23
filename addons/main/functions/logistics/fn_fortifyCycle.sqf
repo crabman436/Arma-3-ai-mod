@@ -27,6 +27,13 @@
         laid out (AIC_fnc_parkSlot) and goes over its middle; until then
         the place counts as done ("netPending") and the net is added later.
 
+        At the start of the commander (second parameter true, called again and
+        again by AIC_fnc_readyStart): only places with "readyUntil" in the
+        future, without the wait, AIC_READY_STEP objects a call. What a player
+        could see being put there (AIC_fnc_unseen) goes to the end of the plan
+        and waits (record "fort" key "look": how far the plan has been looked
+        through); the gunner is put into the gun if nobody sees him go.
+
         Manning. With setting "garrisonManStatics" a new static weapon gets
         a gunner at once from an infantry DEFEND group of the side at that
         objective, the man on foot nearest to it (no leader, sentry or
@@ -49,6 +56,7 @@
 
     Parameters:
         0: HASHMAP - commander
+        1: BOOL    - (optional) what he holds from the start, default false
 
     Returns:
         NUMBER - objects made this cycle
@@ -59,12 +67,12 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_cmd", createHashMap, [createHashMap]]];
+params [["_cmd", createHashMap, [createHashMap]], ["_start", false, [false]]];
 
 if (!isServer || { count _cmd == 0 }) exitWith { 0 };
 if !(([_cmd, "fortifyObjectives"] call AIC_fnc_getSetting) isEqualTo true) exitWith { 0 };
-if ((time - (_cmd getOrDefault ["fortifyTime", -1e6])) < AIC_FORT_INTERVAL) exitWith { 0 };
-_cmd set ["fortifyTime", time];
+if (!_start && { (time - (_cmd getOrDefault ["fortifyTime", -1e6])) < AIC_FORT_INTERVAL }) exitWith { 0 };
+if (!_start) then { _cmd set ["fortifyTime", time]; };
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
@@ -78,6 +86,7 @@ private _count = 0;
 private _dangers = ((_cmd getOrDefault ["knownEnemies", []]) + (_cmd getOrDefault ["threats", []]))
     select { _x isEqualType createHashMap && { (_x getOrDefault ["pos", []]) isEqualType [] } && { count (_x get "pos") >= 2 } };
 private _made = 0;
+private _step = [AIC_FORT_PER_CYCLE, AIC_READY_STEP] select _start;
 
 private _fnc_valid = { params ["_p"]; _p isEqualType [] && { count _p >= 2 } };
 
@@ -132,7 +141,7 @@ private _fnc_man = {
         _u setVariable ["AIC_buildingPos", nil];
         _u setVariable ["AIC_garrisonSpot", nil];
         _static setVariable ["AIC_gunner", _u];
-        if (dynamicSimulationEnabled _grp) then {
+        if (dynamicSimulationEnabled _grp || { _start && { [[getPosATL _u]] call AIC_fnc_unseen } }) then {
             // parked, nobody near: assign and seat directly so he stays on wake
             _u setVariable ["AIC_garrisonPos", nil];
             [_u, "assignAsGunner", _static] call AIC_fnc_do;
@@ -160,7 +169,7 @@ private _cands = _objectives select {
     if !(_r isEqualType 0) then { _r = 250; };
     (_o getOrDefault ["owner", sideUnknown]) isEqualTo _side
     && { [_c] call _fnc_valid }
-    && { (time - (_o getOrDefault ["fortHeldSince", time])) >= AIC_FORT_HOLD }
+    && { if (_start) then { (_o getOrDefault ["readyUntil", -1]) > time } else { (time - (_o getOrDefault ["fortHeldSince", time])) >= AIC_FORT_HOLD } }
     && { !((_o getOrDefault ["fort", createHashMap]) getOrDefault ["done", false])
         || { ((_o get "fort") getOrDefault ["side", sideUnknown]) isNotEqualTo _side }
         // the camo net that waited for the park, now that there is one
@@ -183,7 +192,7 @@ private _order = [];
 _order sort false;
 
 {
-    if (_made >= AIC_FORT_PER_CYCLE || { _count >= _max }) exitWith {};
+    if (_made >= _step || { _count >= _max }) exitWith {};
     private _obj = _cands select (_x select 1);
     private _fort = _obj getOrDefault ["fort", createHashMap];
     if ((_fort getOrDefault ["side", sideUnknown]) isNotEqualTo _side) then {
@@ -197,7 +206,26 @@ _order sort false;
     };
     private _items = _fort get "items";
     private _objects = _fort get "objects";
-    while { (_fort get "next") < (count _items) && { _made < AIC_FORT_PER_CYCLE } && { _count < _max } } do {
+    while { (_fort get "next") < (count _items) && { _made < _step } && { _count < _max } } do {
+        // at the start the next one that nobody sees comes first (the camo net is no hurry)
+        private _next = _fort get "next";
+        private _j = _next;
+        if (_start) then {
+            _j = _next max (_fort getOrDefault ["look", 0]);
+            while {
+                _j < count _items && {
+                    private _p = (_items select _j) select 2;
+                    _p isEqualTo "PARK" || { !([[_p], [2, 5] select (((_items select _j) select 1) isEqualTo AIC_FORT_TOWER)] call AIC_fnc_unseen) }
+                }
+            } do { _j = _j + 1; };
+            _fort set ["look", _j + 1];
+        };
+        if (_j >= count _items) exitWith {};
+        if (_j > _next) then {
+            private _item = _items select _j;
+            _items set [_j, _items select _next];
+            _items set [_next, _item];
+        };
         (_items select (_fort get "next")) params ["_kind", "_cls", "_pos", "_dir", "_role"];
         // the camo net waits for the park
         if (_pos isEqualTo "PARK") then {
@@ -262,6 +290,7 @@ _order sort false;
     };
 } forEach _order;
 _cmd set ["fortifyCount", _count]; // (standing objects, for the debug log / missions)
+if (_start) exitWith { _made };
 
 // ---------------------------------------------------------------- service points and parks
 {

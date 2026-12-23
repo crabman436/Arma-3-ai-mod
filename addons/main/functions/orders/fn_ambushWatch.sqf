@@ -16,7 +16,8 @@
  *   "spot", "state" ("GO", "WAIT", "FIRE"), "since".
  *
  * Parameters:
- *   as AIC_fnc_orderAmbush: commander, group, objective id, spot, road, direction, mines
+ *   as AIC_fnc_orderAmbush: commander, group, objective id, spot, road, direction, mines,
+ *   and whether they are there from the start (the mines lie at once then)
  *
  * Returns:
  *   Nothing (scheduled)
@@ -27,7 +28,7 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params ["_cmd", "_group", "_objId", "_spot", "_road", "_dir", "_mines"];
+params ["_cmd", "_group", "_objId", "_spot", "_road", "_dir", "_mines", ["_ready", false]];
 
 private _side = _cmd getOrDefault ["side", side _group];
 private _rec = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _group, createHashMap];
@@ -68,6 +69,7 @@ if (_there) then {
     [_group, "setCombatMode", "GREEN"] call AIC_fnc_do;
     private _men = call _fnc_alive;
     private _engineer = if (_mines) then {_men param [_men findIf {_x getUnitTrait "engineer" || {_x getUnitTrait "explosiveSpecialist"}}, objNull]} else {objNull};
+    if (_ready && {!isNull _engineer} && {[_cmd, _objId, _road, _dir, _engineer, true] call AIC_fnc_layMines}) then {_engineer = objNull};
     private _look = _spot getDir _road;
     {
         // a line along the road, a few metres between them

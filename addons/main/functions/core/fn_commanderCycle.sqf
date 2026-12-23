@@ -20,7 +20,8 @@
         the wounded (AIC_fnc_woundedCycle), squads that give up
         (AIC_fnc_surrenderCycle), the squads' ammunition
         (AIC_fnc_squadAmmoCycle), convoys (AIC_fnc_convoyCycle),
-        supply trucks, fortifications (AIC_fnc_fortifyCycle), ambushes
+        supply trucks, fortifications (AIC_fnc_readyStart,
+        AIC_fnc_fortifyCycle), ambushes
         (AIC_fnc_ambushCycle), feints (AIC_fnc_feintCycle), stuck vehicles
         (AIC_fnc_freeVehicles), monitor
         orders, assaults, squad merges, garbage cleanup, dynamic simulation
@@ -166,6 +167,8 @@ _infPlan append _otherPlan;
 [_cmd] call AIC_fnc_squadAmmoCycle; if (_prof) then { ["squadAmmoCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_convoyCycle; if (_prof) then { ["convoyCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_supplyCycle; if (_prof) then { ["supplyCycle"] call _fnc_prof; };
+// (what the side holds when its commander starts is ready at once)
+if ((_cmd getOrDefault ["opening", false]) isEqualTo true) then { [_cmd] call AIC_fnc_readyStart; };
 [_cmd] call AIC_fnc_fortifyCycle; if (_prof) then { ["fortifyCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_ambushCycle; if (_prof) then { ["ambushCycle"] call _fnc_prof; };
 // enemy mines on our roads: vehicles stop short, engineers clear them

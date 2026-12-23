@@ -1301,6 +1301,19 @@
 // runway line length each way from an airport's ilsPosition, and clearance (m)
 #define AIC_FORT_RUNWAY_LEN 1600
 #define AIC_FORT_RUNWAY_CLEAR 70
+// ready from the start (AIC_fnc_readyStart): s after the start of the commander in which what his
+// side holds is dug in and watched at once, not with an enemy within ENEMY m of the place; objects
+// STEP at a time, PAUSE s between; nothing within NEAR m of a player, nor where he has a free line
+// of sight within SEEN m (AIC_fnc_unseen), looked at again AGAIN s later; no team put where an
+// enemy is within CLEAR m (AIC_fnc_putInPlace)
+#define AIC_READY_TIME 120
+#define AIC_READY_ENEMY 1000
+#define AIC_READY_STEP 2
+#define AIC_READY_PAUSE 0.1
+#define AIC_READY_NEAR 50
+#define AIC_READY_SEEN 2500
+#define AIC_READY_AGAIN 10
+#define AIC_READY_CLEAR 500
 // props (vanilla classes); service point: the first class of each list that exists
 #define AIC_FORT_TOWER "Land_Cargo_Patrol_V1_F"
 #define AIC_FORT_BARRIER "Land_CncBarrier_stripes_F"

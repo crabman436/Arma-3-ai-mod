@@ -1031,6 +1031,17 @@ and tower that stand there and replaces the other side's empty guns with its
 own. A commander builds at most `fortifyMaxObjects` objects; every object
 carries the variable `AIC_fortSide`.
 
+**Ready from the start** (`readyFromStart`). What a side holds when its general
+starts is not dug in slowly: whoever sat there before the first shot had days
+for it. Everything above stands within two minutes, a few objects at a time,
+with the gunners in their guns. The first ambush team of such a place, its mines
+and its lookouts are where they belong instead of walking there. Nothing appears
+within 50 m of a player or where he could see it. What was in sight all the time
+is built later, like the camo net and the defences of places taken in the
+battle. A place with an enemy within 1 km at that moment gets nothing of this: a
+mission that begins in the middle of a fight stays one. The men have to be there
+when the general starts.
+
 Vehicle parks are laid out 7 m side by side with rows 13 m apart, off roads
 and runways, and standing vehicles are turned to face out of the base when
 no player is near. Infantry patrols go from cover to cover around the place;
@@ -1175,6 +1186,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `fortifyRoadblocks` | true | ... with roadblocks on the roads in |
 | `fortifyServicePoints` | true | ... and a refuel / rearm / repair point at bases and airfields |
 | `fortifyMaxObjects` | 400 | Most objects one commander builds in a mission |
+| `readyFromStart` | true | What the side holds when its commander starts is dug in, mined and watched within two minutes, out of sight of players and only with no enemy within 1 km. Off: like places taken later |
 
 The commander module has `ManageDynSim`, `ManageGarrisons`, `UseTransport`,
 `UseParadrop`, `FortifyObjectives` and `UseHeadlessClients` checkboxes. The objective module has `Garrison` (power, 0 = automatic) and
@@ -2015,6 +2027,7 @@ from the RPT:
   (`t_city`, `t_airfield`, `t_blocks`), their vehicles staying in their posts
   (`t_vehicle_posts`), a town attacked and defended block by
   block (`t_sweep`, `t_defence`), ambushes and mines (`t_ambush`),
+  places that are ready when the battle begins (`t_ready`),
   tanks behind a squad (`t_tanks`),
   a place just taken (`t_secure`),
   a supply convoy with an escort (`t_escort`),

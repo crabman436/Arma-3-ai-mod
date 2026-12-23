@@ -9,8 +9,9 @@
  *   come from the biggest squad at home there; two squads or more have to
  *   be there. The places nearest to the enemy come first, one team a cycle
  *   (or one search for ground that finds none), AIC_LOOKOUT_MAX in all; a
- *   place rests AIC_LOOKOUT_AGAIN s after its last one. Commander key
- *   "lookouts": objective id -> group.
+ *   place rests AIC_LOOKOUT_AGAIN s after its last one. The first ones of a
+ *   place held from the start are put there (AIC_fnc_readyStart). Commander
+ *   key "lookouts": objective id -> group.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -141,6 +142,9 @@ _order sort true;
     [_g, "setBehaviourStrong", "AWARE"] call AIC_fnc_do;
     [_g, "setCombatMode", "GREEN"] call AIC_fnc_do;
     [_g, "setSpeedMode", "NORMAL"] call AIC_fnc_do;
+    // (as AIC_fnc_lookoutWatch places them)
+    private _there = (_obj getOrDefault ["readyUntil", -1]) > _now
+        && {[_g, (units _g) apply {_spot getPos [4 * ((units _g) find _x), (_spot getDir _from) + 90]}, _from] call AIC_fnc_putInPlace};
     private _wp = _g addWaypoint [_spot, 0];
     _wp setWaypointType "MOVE";
     _wp setWaypointCompletionRadius 10;
@@ -151,8 +155,9 @@ _order sort true;
     ];
     _out set [_id, _g];
     [_cmd, _g, _id, _spot, _from] spawn AIC_fnc_lookoutWatch;
-    ["%1: %2 men go out as lookouts %3 m from '%4', %5 m above it", [
-        _side, count units _g, round (_spot distance2D _pos), _id, round ((getTerrainHeightASL _spot) - (getTerrainHeightASL _pos))
+    ["%1: %2 men %6 as lookouts %3 m from '%4', %5 m above it", [
+        _side, count units _g, round (_spot distance2D _pos), _id, round ((getTerrainHeightASL _spot) - (getTerrainHeightASL _pos)),
+        ["go out", "are there from the start"] select _there
     ]] call AIC_fnc_log;
     break;
 } forEach _order;

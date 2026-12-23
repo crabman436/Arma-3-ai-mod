@@ -67,6 +67,8 @@ class CfgFunctions
             class gatherIntel {};
             class hostileTargets {};
             class scanGround {};
+            class unseen {};
+            class enemyWithin {};
             class clusterThreats {};
             class collectObjectives {};
             class addObjective {};
@@ -112,6 +114,7 @@ class CfgFunctions
             class issueOrder {};
             class wayIn {};
             class orderAmbush {};
+            class putInPlace {};
             class ambushWatch {};
             class clearWaypoints {};
             class orderAttack {};
@@ -257,6 +260,7 @@ class CfgFunctions
             class rearmVehicle {};
             class splitForRide {};
             class paradrop {};
+            class readyStart {};
             class fortifyCycle {};
             class fortifyPlan {};
             class staticClasses {};
