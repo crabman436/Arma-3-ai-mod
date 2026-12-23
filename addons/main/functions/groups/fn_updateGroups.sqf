@@ -195,7 +195,17 @@ if (_useMorale) then {
             _record set ["strength", 0];
         } else {
             // --- Power ---
-            private _power = [_grp] call AIC_fnc_groupPower;
+            // (most squads are all on foot: their power is their men's health, their type infantry)
+            private _onFoot = (_alive findIf {
+                !isNull objectParent _x || {!isNull (_x getVariable ["AIC_dismounted", objNull])}
+                || {!isNull (_x getVariable ["AIC_rest", objNull])} // (a crew resting beside its vehicle)
+            }) < 0;
+            private _power = 0;
+            if (_onFoot) then {
+                {_power = _power + 1 - (damage _x)} forEach _alive;
+            } else {
+                _power = [_grp] call AIC_fnc_groupPower;
+            };
             // (a squad that is running out of ammunition: AIC_fnc_squadAmmoCycle)
             if ((_record getOrDefault ["ammo", 1]) < AIC_AMMO_LOW && {(_record getOrDefault ["type", "INF"]) isEqualTo "INF"}) then {
                 _power = _power * (0.5 + 0.5 * (_record get "ammo") / AIC_AMMO_LOW);
@@ -204,7 +214,7 @@ if (_useMorale) then {
             _totalPower = _totalPower + _power;
 
             // --- Type ---
-            private _newType = [_grp] call AIC_fnc_classifyGroup;
+            private _newType = if (_onFoot) then {"INF"} else {[_grp] call AIC_fnc_classifyGroup};
             private _oldType = _record getOrDefault ["type", "INF"];
             if (_newType != _oldType) then {
                 // Fire-support / static teams keep their role unless they lost their guns entirely
@@ -292,8 +302,9 @@ if (_useMorale) then {
                             _atCache set [_sec, _validMags];
                         };
                         if (_validMags isNotEqualTo []) then {
-                            private _heldLow = ((magazines _x) + (secondaryWeaponMagazine _x)) apply { toLowerANSI _x };
-                            if ((_heldLow findIf { _x in _validMags }) >= 0) then {
+                            // (loaded: no need to look through what he carries)
+                            if (((secondaryWeaponMagazine _x) findIf { (toLowerANSI _x) in _validMags }) >= 0
+                                || { ((magazines _x) findIf { (toLowerANSI _x) in _validMags }) >= 0 }) then {
                                 _atCount = _atCount + 1;
                             };
                         };
