@@ -14,7 +14,15 @@
  *      helper's squad was hit in the last AIC_WOUND_CALM s.
  *   2. Those left lying are fetched: a truck (AIC_fnc_errandStart, kind
  *      "EVAC") drives there when no enemy is known near by, takes all it
- *      has room for and brings them to a base.
+ *      has room for and brings them to a base. With setting "woundedPoint"
+ *      the wounded near each other share a collecting point behind the fight
+ *      (entry key "point", AIC_fnc_woundedPoint): men of the squads carry
+ *      them there (AIC_fnc_treatMan), one bearer a squad. The truck sets out
+ *      for AIC_POINT_MEN men there or AIC_POINT_WAIT s after the first one,
+ *      waits for one who is still being carried (not with the enemy near),
+ *      and goes on to others lying within AIC_POINT_NEXT m as long as it has
+ *      room, three places at most.
+ *      Men nobody carries are fetched where they lie after AIC_POINT_WAIT s.
  *   3. At a base he goes back to his squad if it is there, else he counts as
  *      a man in store (AIC_fnc_baseStock) and comes back as a replacement.
  *
@@ -45,6 +53,21 @@ if (_on && {isNull (_cmd getOrDefault ["casualties", grpNull])}) then {
     _group setVariable ["AIC_keep", true];
     _cmd set ["casualties", _group];
 };
+private _bases = (_cmd getOrDefault ["objectives", []]) select {
+    _x isEqualType createHashMap && {(_x getOrDefault ["isBase", false]) isEqualTo true} && {(_x getOrDefault ["owner", sideUnknown]) isEqualTo _side}
+};
+private _fnc_base = {
+    params ["_u"];
+    _bases findIf {((_x get "pos") distance2D _u) < ((_x getOrDefault ["radius", 300]) max 150)}
+};
+// collecting points nobody has needed for a while, or with the enemy near, are given up
+private _usePoint = _on && {([_cmd, "woundedPoint"] call AIC_fnc_getSetting) isEqualTo true};
+private _points = if (_usePoint) then {
+    (_cmd getOrDefault ["woundedPoints", []]) select {
+        (_now - (_x get "used")) < AIC_POINT_KEEP && {([_cmd, _x get "pos", AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isEqualTo []}
+    }
+} else {[]};
+_cmd set ["woundedPoints", _points];
 
 // who goes down instead of dying (AIC_fnc_manHit): the men of all squads while the setting is on,
 // also of one that was out of command for a while
@@ -74,6 +97,12 @@ private _fetching = [];
     };
     _fetching pushBack (_errand get "pos");
     if (_state isEqualTo "GO" || {_detail < AIC_EVAC_LOAD}) then {continue};
+    // somebody is still being carried here
+    private _at = _errand get "pos";
+    if (_usePoint && {_detail < AIC_POINT_LOAD} && {(_list findIf {
+        private _p = _x getOrDefault ["point", []];
+        (_x get "state") isEqualTo "TREAT" && {_p isNotEqualTo []} && {(_p distance2D _at) < 30} && {((_x get "unit") distance2D _at) < 250}
+    }) >= 0} && {([_cmd, _at, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isEqualTo []}) then {continue};
     private _truck = objectParent ([_x get "group", false] call AIC_fnc_groupLeader);
     private _room = _truck emptyPositions "cargo";
     private _taken = 0;
@@ -88,6 +117,24 @@ private _fetching = [];
         };
     } forEach _list;
     ["%1: %2 takes %3 wounded aboard", [_side, typeOf _truck, _taken]] call AIC_fnc_log;
+    // room for more, and others lie not far away
+    private _stops = _errand getOrDefault ["stops", 1];
+    private _next = if (_usePoint && {_taken < _room} && {_stops < 3}) then {
+        _list findIf {
+            private _u = _x get "unit";
+            (_x get "state") in ["BLEED", "STABLE"] && {alive _u} && {(_u distance2D _truck) < AIC_POINT_NEXT}
+            && {(_fetching findIf {(_x distance2D _u) < AIC_EVAC_REACH}) < 0} && {([_u] call _fnc_base) < 0}
+            && {([_cmd, getPosATL _u, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isEqualTo []}
+        }
+    } else {-1};
+    if (_next >= 0) then {
+        private _to = getPosATL ((_list select _next) get "unit");
+        if ([_cmd, _x, "EVAC", _to, 60, [["stops", _stops + 1]]] call AIC_fnc_errandStart) then {
+            _fetching pushBack _to;
+            ["%1: %2 goes on to the wounded at %3", [_side, typeOf _truck, mapGridPosition _to]] call AIC_fnc_log;
+            continue;
+        };
+    };
     [_cmd, _x] call AIC_fnc_errandEnd;
 } forEach _records;
 if (_list isEqualTo []) exitWith {0};
@@ -95,10 +142,7 @@ if (_list isEqualTo []) exitWith {0};
 // ---------------------------------------------------------------------------
 // each man
 // ---------------------------------------------------------------------------
-private _bases = (_cmd getOrDefault ["objectives", []]) select {
-    _x isEqualType createHashMap && {(_x getOrDefault ["isBase", false]) isEqualTo true} && {(_x getOrDefault ["owner", sideUnknown]) isEqualTo _side}
-};
-// helpers: [unit, medic] of the squads on foot that are not under fire
+// helpers: [unit, medic, may carry somebody away] of the squads on foot that are not under fire
 private _helpers = [];
 if (_on && {(_list findIf {(_x get "state") in ["BLEED", "STABLE"]}) >= 0}) then {
     {
@@ -106,12 +150,13 @@ if (_on && {(_list findIf {(_x get "state") in ["BLEED", "STABLE"]}) >= 0}) then
             || {(_x getOrDefault ["cache", []]) isNotEqualTo []} || {(_x getOrDefault ["task", ""]) in ["TRANSPORTED", "RETREAT"]}) then {continue};
         private _l = [_x get "group", false] call AIC_fnc_groupLeader;
         if ((_list findIf {(_x get "state") in ["BLEED", "STABLE"] && {((_x get "unit") distance2D _l) < 2 * AIC_WOUND_HELP}}) < 0) then {continue};
+        private _able = (units (_x get "group")) select {alive _x && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x}};
+        private _bears = _usePoint && {count _able >= AIC_POINT_SQUAD} && {(_able findIf {_x getVariable ["AIC_bearer", false]}) < 0};
         {
-            if (alive _x && {isNull objectParent _x} && {!isPlayer _x} && {_x isNotEqualTo _l || {_x getUnitTrait "medic"}}
-                && {!(_x getVariable ["AIC_helping", false])} && {(_x getVariable ["AIC_down", -1]) < 0}) then {
-                _helpers pushBack [_x, _x getUnitTrait "medic"];
+            if (isNull objectParent _x && {!isPlayer _x} && {_x isNotEqualTo _l || {_x getUnitTrait "medic"}} && {!(_x getVariable ["AIC_helping", false])}) then {
+                _helpers pushBack [_x, _x getUnitTrait "medic", _bears];
             };
-        } forEach (units (_x get "group"));
+        } forEach _able;
     } forEach _records;
 };
 private _waiting = [];
@@ -136,7 +181,7 @@ private _waiting = [];
         continue;
     };
     private _pos = getPosATL _u;
-    private _i = _bases findIf {((_x get "pos") distance2D _u) < ((_x getOrDefault ["radius", 300]) max 150)};
+    private _i = [_u] call _fnc_base;
     private _base = if (_i < 0) then {createHashMap} else {_bases select _i};
     if (_state isEqualTo "ABOARD") then {
         private _truck = objectParent _u;
@@ -175,14 +220,31 @@ private _waiting = [];
         _u setDamage 1;
         continue;
     };
+    // where the wounded near him are brought together
+    private _point = _e getOrDefault ["point", []];
+    if (_usePoint && {_i < 0}) then {
+        private _k = _points findIf {(_x get "pos") isEqualTo _point};
+        if (_k < 0 && {(_now - (_e getOrDefault ["pointAt", -1e6])) > 30}) then {
+            _e set ["pointAt", _now];
+            _point = [_cmd, _pos] call AIC_fnc_woundedPoint;
+            _k = _points findIf {(_x get "pos") isEqualTo _point};
+        };
+        if (_k < 0) then {_point = []} else {(_points select _k) set ["used", _now]};
+        _e set ["point", _point];
+    } else {
+        _point = [];
+        _e deleteAt "point";
+    };
+    // (a bandaged man lies apart from it: anybody who can be spared carries him there)
+    private _carry = _point isNotEqualTo [] && {_state isEqualTo "STABLE"} && {(_u distance2D _point) > 25} && {(_e getOrDefault ["carried", 0]) < 3};
     // somebody to help him: a medic, else (bleeding) anybody; own squad first
     private _best = [];
     private _bestScore = 1e9;
     if ((_now - (_e getOrDefault ["tryAt", -1e6])) > 45) then {
         {
-            _x params ["_h", "_medic"];
+            _x params ["_h", "_medic", "_bears"];
             private _d = _h distance2D _u;
-            if (_d > AIC_WOUND_HELP || {!_medic && {_state isEqualTo "STABLE"}} || {_h getVariable ["AIC_helping", false]}) then {continue};
+            if (_d > AIC_WOUND_HELP || {!_medic && {_state isEqualTo "STABLE"} && {!(_carry && _bears)}} || {_h getVariable ["AIC_helping", false]}) then {continue};
             private _score = _d + ([150, 0] select _medic) + ([50, 0] select ((group _h) isEqualTo (_e get "group")));
             if (_score < _bestScore) then {_bestScore = _score; _best = _x};
         } forEach _helpers;
@@ -198,15 +260,30 @@ private _waiting = [];
 // ---------------------------------------------------------------------------
 // one more truck for those left lying
 // ---------------------------------------------------------------------------
-if (_waiting isNotEqualTo [] && {_bases isNotEqualTo []}) then {
-    private _open = _waiting select {
-        private _u = _x get "unit";
-        (_fetching findIf {(_x distance2D _u) < AIC_EVAC_REACH}) < 0
+if (_bases isNotEqualTo []) then {
+    private _places = []; // [position, men]
+    {
+        // (at a point: enough of them, or the first one has waited long enough)
+        private _pos = _x get "pos";
+        private _fnc_here = {((_x get "unit") distance2D _pos) < (AIC_EVAC_REACH * 0.5)};
+        private _n = {call _fnc_here} count _waiting;
+        if (_n == 0) then {_x deleteAt "first"; continue};
+        if (_n >= AIC_POINT_MEN || {(_now - (_x getOrDefault ["first", _now, true])) >= AIC_POINT_WAIT}) then {_places pushBack [_pos, _n]};
+        _waiting = _waiting select {!(call _fnc_here)};
+    } forEach _points;
+    {
+        if (!_usePoint || {(_now - (_x get "since")) > AIC_POINT_WAIT}) then {_places pushBack [getPosATL (_x get "unit"), 1]};
+    } forEach _waiting;
+    private _open = _places select {
+        private _p = _x select 0;
+        (_fetching findIf {(_x distance2D _p) < AIC_EVAC_REACH}) < 0
     };
     {
-        private _pos = getPosATL (_x get "unit");
+        _x params ["_pos", "_n"];
         if (([_cmd, _pos, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []) then {continue};
-        ([_cmd, _pos, AIC_EVAC_RANGE, "", 1] call AIC_fnc_errandTruck) params [["_rec", createHashMap], ["_truck", objNull]];
+        private _found = [_cmd, _pos, AIC_EVAC_RANGE, "", _n] call AIC_fnc_errandTruck;
+        if (_found isEqualTo [] && {_n > 1}) then {_found = [_cmd, _pos, AIC_EVAC_RANGE, "", 1] call AIC_fnc_errandTruck};
+        _found params [["_rec", createHashMap], ["_truck", objNull]];
         if (isNull _truck) exitWith {};
         if ([_cmd, _rec, "EVAC", _pos, 60] call AIC_fnc_errandStart) then {
             ["%1: %2 fetches the wounded at %3, %4 m away", [_side, typeOf _truck, mapGridPosition _pos, round (_truck distance2D _pos)]] call AIC_fnc_log;

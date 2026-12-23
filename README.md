@@ -96,9 +96,9 @@ original evidence; current status lives in the tracker.
   it thinks again within seconds (`replanOnContact`), so reinforcements,
   retreats and fire support don't wait for the next think step.
 - **Wounded men**: many hits that would kill leave a man badly wounded. Medics
-  get him up again, others bandage him and carry him to the road, and a truck
-  takes him to a base (`woundedCare`, see "The wounded, ammunition and
-  prisoners").
+  get him up again, others bandage him and carry him to a collecting point
+  behind the fight (`woundedPoint`), and a truck takes him to a base
+  (`woundedCare`, see "The wounded, ammunition and prisoners").
 - **Ammunition**: squads run low, fill up at a base or supply point or have a
   truck sent, and attack only with something left to fire (`squadAmmo`).
 - **Surrender**: a broken squad that is surrounded and has nothing left to fire
@@ -329,6 +329,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `replaceLossesPerHour` | 24 | Most men a base replaces in an hour |
 | `surrender` | true | A broken squad that is surrounded by a much stronger enemy and out of ammunition gives up. The prisoners are driven to one of the enemy's bases, or freed when their own side gets to them (see "The wounded, ammunition and prisoners"). Off: nobody gives up |
 | `woundedCare` | true | Many hits that would kill a man leave him badly wounded instead. A medic gets him on his feet; without one he is bandaged, carried to the road and fetched by a truck (see "The wounded, ammunition and prisoners"). Off, or with ACE medical loaded: such a hit kills |
+| `woundedPoint` | true | The wounded of a fight are carried to one place behind it (up to 600 m), where one truck takes several of them. Off: they are carried to the nearest road and a truck comes for each place where one lies |
 | `squadAmmo` | true | Squads run low on ammunition: they fill up at a base or supply point, or a truck brings it. Without any they are not sent to attack (see "The wounded, ammunition and prisoners"). Off: nobody looks at their ammunition |
 | `suppressiveFire` | true | The groups on overwatch fire on the defenders while an assault goes in, instead of waiting for a target to show (see "Fire support with the assault") |
 | `useSmoke` | true | The guns lay a smoke screen on the near edge of the objective as an assault goes in, and in front of a squad that breaks (needs `useArtillery` and a battery with smoke rounds) |
@@ -1419,7 +1420,13 @@ seconds:
   little away from the enemy, but cannot do more.
 
 Those left lying are fetched by a truck from within 5 km, once no enemy is known
-near them. At a base a man returns to his squad if it is there; otherwise he
+near them. The wounded near each other share a **collecting point**
+(`woundedPoint`): 120 m behind the assembly area of their attack, or in cover away
+from the enemy, where a truck can come while the fight goes on. A squad with four
+or more men left spares one of them at a time to carry the wounded there, 600 m at
+most. The truck sets out when three men lie there or three minutes after the first
+one, and goes on to others within 800 m while it has room. Men nobody carries are
+fetched where they lie, after three minutes. At a base a man returns to his squad if it is there; otherwise he
 joins the replacements the base has in store (`limitedSupplies`). A wounded man
 nobody gets to dies after 10 minutes, a bandaged one after 30. Players and
 men in vehicles are hit as usual. With ACE medical loaded all this is off.
@@ -1966,7 +1973,7 @@ from the RPT:
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
   fought over (`t_contested`), late reports
   (`t_reports`), wounded men (`t_wounded`,
-  `t_wounded_edges`), ammunition (`t_ammo`), surrender
+  `t_wounded_edges`) and their collecting point (`t_wounded_point`), ammunition (`t_ammo`), surrender
   (`t_surrender`), air defences (`t_airdefence`), guns that move and answer
   (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), supply convoys (`t_convoy`), planes
   against a parked vehicle (`t_cas_vehicle`), a helicopter that cannot land
