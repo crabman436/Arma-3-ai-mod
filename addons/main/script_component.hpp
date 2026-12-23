@@ -950,6 +950,11 @@
 #define AIC_TRANSPORT_RANGE_MULT 2
 // no ride with an enemy known this close to the waiting squad (m)
 #define AIC_PICKUP_DANGER_RADIUS 400
+// (setting "hiddenPickup") m from the edge of a place the enemy holds within which nobody is picked
+// up in its view: nine of ten vehicles shot in the test battles were hit from less than 576 m,
+// all from less than 820; m a meeting place is moved on along the squad's way at most
+#define AIC_PICKUP_SEEN 700
+#define AIC_PICKUP_ON 1000
 // a vehicle needs this much fuel for a ride
 #define AIC_RIDE_MIN_FUEL 0.2
 // least fuel of a helicopter or plane given a ride (the trip and the way home)

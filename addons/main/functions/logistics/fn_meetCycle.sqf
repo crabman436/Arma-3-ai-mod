@@ -139,7 +139,8 @@ private _trucks = (values _groupData) select {_x isEqualType createHashMap && {(
     };
     if (_close) then {[["enemies near", _detail] select (_state isEqualTo "BACK"), true] call _fnc_end; continue};
 
-    if (_d <= AIC_MEET_HALT) then {
+    // (in view of a place the enemy holds nobody halts: AIC_fnc_placeSees)
+    if (_d <= AIC_MEET_HALT && {!([_cmd, getPosATL (leader _group)] call AIC_fnc_placeSees)}) then {
         ["%1: group %2 halts for its vehicle after %3 s on the march, it is %4 m away", [_side, groupId _group, round (time - _since), round _d]] call AIC_fnc_log;
         {
             private _r = _x call _fnc_rec;
@@ -151,7 +152,8 @@ private _trucks = (values _groupData) select {_x isEqualType createHashMap && {(
             // (kept until here: AIC_fnc_meetTruck looks for its own truck by it. A new one has another truck)
             if ((_r getOrDefault ["rideMeet", _m]) isEqualTo _m || {((_r get "rideMeet") select 0) isEqualTo _tGroup}) then {
                 _r deleteAt "rideMeet";
-                if ((_r getOrDefault ["task", ""]) isNotEqualTo "TRANSPORTED") then {_r set ["aheadTried", time]};
+                // (one that has to get out of view first is asked again soon)
+                if ((_r getOrDefault ["task", ""]) isNotEqualTo "TRANSPORTED" && {!("hiddenFirst" in _r)}) then {_r set ["aheadTried", time]};
             };
         } forEach _squads;
         if ((_rec getOrDefault ["task", ""]) isNotEqualTo "TRANSPORTED" && {((_tRec getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""]) isEqualTo "MEET"}) then {["the ride could not be ordered"] call _fnc_end};
@@ -161,7 +163,7 @@ private _trucks = (values _groupData) select {_x isEqualType createHashMap && {(
     // (the squad comes to it: it waits)
     private _was = _errand getOrDefault ["lastD", 1e9];
     _errand set ["lastD", _d];
-    private _new = "holdSince" in _errand || {_state isEqualTo "THERE" && {_d > _was - 10}};
+    private _new = "holdSince" in _errand || {"waits" in _errand} || {_state isEqualTo "THERE" && {_d > _was - 10}};
     if (!_new && {_state isEqualTo "GO"} && {(time - (_errand getOrDefault ["steered", 0])) > AIC_MEET_STEER}) then {
         // m the squad is off the line from the place where they meet to its target
         private _at = _errand get "pos";

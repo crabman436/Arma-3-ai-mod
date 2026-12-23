@@ -447,6 +447,8 @@ if (_curTask isNotEqualTo "TRANSPORTED") then {
 // AIC_fnc_transportCycle, so a failing vehicle cannot cause abort/re-ride loops)
 private _noRide = false; // it looked for one and there is none
 _record deleteAt "rideLack";
+private _told = "hiddenFirst" in _record;
+_record deleteAt "hiddenFirst";
 private _after = false; // it walks, and a truck drives after it if that is faster (AIC_fnc_sendAfter)
 if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask isNotEqualTo "TRANSPORTED"} && {!_walks}
     && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}
@@ -460,6 +462,16 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
         && {((getPosATL _leader) distance2D _pos) > _minDist}
         && {!(_engaged isEqualType 0) || {(time - _engaged) > 60}}
         && {([_cmd, getPosATL _leader, AIC_PICKUP_DANGER_RADIUS] call AIC_fnc_nearestThreat) isEqualTo []}) then {
+        // in view of a place the enemy holds nobody waits for a vehicle or gets in: on foot out of its
+        // sight first (setting "hiddenPickup"), then AIC_fnc_ridesAhead asks again
+        if ([_cmd, getPosATL _leader] call AIC_fnc_placeSees) exitWith {
+            _record set ["hiddenFirst", true];
+            if (!_told) then {
+                ["%1: group %2 sets off on foot to '%3' from %4, in view of a place the enemy holds: no vehicle comes there", [
+                    _cmd getOrDefault ["side", sideUnknown], groupId _group, _objective, mapGridPosition _leader
+                ]] call AIC_fnc_log;
+            };
+        };
         // far, or over the water, between two held airfields: by plane (AIC_fnc_airliftFor)
         if ([_cmd, _group, _task, _pos, _objective] call AIC_fnc_airliftFor) exitWith { _task = "TRANSPORTED"; };
         // a helicopter ride another squad is just boarding near by, going the same way (AIC_fnc_joinRide)
@@ -505,7 +517,7 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
 };
 // every vehicle is out: wait for one to come back when that is faster than
 // walking (its order is queued again)
-if (_task == "ATTACK" && {_type == "INF"} && {!_force} && {!_walks} && {!_after} && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}
+if (_task == "ATTACK" && {_type == "INF"} && {!_force} && {!_walks} && {!_after} && {!("hiddenFirst" in _record)} && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}
     && {[_cmd, _group, _pos, _objective] call AIC_fnc_waitForRide}) exitWith {true};
 _record deleteAt "rideWait";
 // (a truck that drives after it for another order turns back: AIC_fnc_meetCycle)

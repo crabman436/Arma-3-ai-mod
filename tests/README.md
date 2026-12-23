@@ -26,7 +26,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_city.Altis
 
-46 tests, 214 min.
+47 tests, 218 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -52,6 +52,7 @@ change needs: `python tests/choose-tests.py`.
 | t_safe_road | 4.8 | roads round the places the enemy holds (setting "safeRoads", AIC_fnc_safeRoads): a truck with a squad, an armed car and a truck for the wounded go from the airfield to a place 2 to 4 km away |
 | t_shut_road | 0.5 | no road to an attack but past other places the enemy holds (setting "shutRoads", AIC_fnc_safeRoads): the map of the battle in which five gun cars were lost that way |
 | t_safe_waiting | ? | no road but past places the enemy holds, for drives that can wait (setting "safeWaiting", AIC_fnc_safeRoads): the map of t_shut_road, where every road from the airfield to a spot behind Stavros and Lakka leads past one of them |
+| t_pickup_view | ? | nobody is picked up where a place the enemy holds looks on (setting "hiddenPickup", AIC_fnc_placeSees) |
 | t_secure | 12.6 | a place just taken (setting "secureCaptured", AIC_fnc_secureCycle): its buildings are searched, the defence faces the way the enemy went, a worn-out squad is relieved |
 | t_escort | ? | an armed vehicle goes with a supply convoy (setting "convoyEscorts", AIC_fnc_escortFor / escortWatch): it drives ahead, and in an ambush it fights while the truck turns round |
 | t_life | ? | a quiet garrison (setting "garrisonLife", AIC_fnc_garrisonLife / lifeWatch): half of the squad off duty, a pair in the streets, everybody back at his post at an alarm |

@@ -561,6 +561,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `carefulWalkIns` | true | A squad sent to walk into a place thought empty gets off its ride 450 m short of it and stops when somebody holds it. The attack on it is then planned against a garrison (see "Attacks"); while the main attack is somewhere else the squad comes back. No squad goes on foot to an empty place behind places the enemy is known to hold when there is no way round them, and none follows alone where the last one broke or died on the way, until a scout has looked or 15 minutes have passed (no scout is sent for that to a place with priority below 2, so a small village can stay empty that long). Off: the ride goes on to the place, and the attack is sized for the few men seen there |
 | `waitForRest` | true | Needs `stagedAssaults`. An assault waits at its assembly area also for squads on foot and vehicles on the road that will be there within five minutes, and goes in with half of what the planner asked for at least (see "Assaults"). Off: it waits only for squads that ride |
 | `attackStrengthCheck` | true | Needs `stagedAssaults`. An assault leaves its assembly area only with enough for what is known of the enemy by then. It waits for more, and turns round when none comes (see "Assaults"). Off: it goes in with whoever is there |
+| `hiddenPickup` | true | Nobody waits for a vehicle or gets in where a place the enemy holds looks on from less than 700 m from its edge: the squad goes on foot until it is out of sight and is picked up there (see "Phased assaults, reserves and quick-reaction forces"). Off: only enemies known within 400 m keep a vehicle away |
 | `walkFirst` | true | A squad that gets a lorry from more than 300 m away sets off on foot at once and is picked up on the march, and nobody stands waiting until a lorry is free (see "Phased assaults, reserves and quick-reaction forces") |
 | `arriveTogether` | false | Needs `stagedAssaults`. Groups that would be at the assembly area long before the others, vehicles above all, set out later, and vehicles wait there out of sight of the place (see "Assaults"). Off until it has been compared in whole battles |
 | `hHour` | true | The attacks of an operation start together, the supporting ones shortly before the main one, and squads that come by helicopter land when their assault starts (see "Attacks that start together"). Off: each assault starts when its own force is there |
@@ -2159,6 +2160,15 @@ free again. The attack itself still starts from the assembly area, with everybod
 together. Helicopters and the vehicles of a garrison fetch squads where they stand,
 as before.
 
+**Nobody gets in under the enemy's eyes** (`hiddenPickup`). When a place the enemy is
+known to hold looks at a squad from less than 700 m from its edge, no vehicle is
+sent there and the squad does not wait for one: it sets off on foot. As soon as a hill
+is between them or it is far enough away, it is picked up, if it still has more than
+`transportMinDistance` to go (this needs `ridesForAttack`; without it the squad walks
+all the way). The point where a lorry meets a squad on the march is chosen the same
+way. Trees and houses are not counted as cover, and a squad in a place of your own is
+picked up there as before.
+
 A **long attack comes in waves** that fit the vehicles there are. With `walkFirst` or
 `ridesForAttack` off (`transportWaves`) a squad with more than 3 km to go and no free vehicle waits
 for one that is out, one squad per vehicle and up to 100 seconds per kilometre;
@@ -2844,7 +2854,8 @@ from the RPT:
   assembly area (`t_drop_behind`), an attack that sets out in a
   column (`t_column`), roads round the enemy (`t_safe_road`), attacks with
   no safe road (`t_shut_road`), drives that wait for one (`t_safe_waiting`) and
-  vehicles that come to the squads they pick up (`t_pickup`).
+  vehicles that come to the squads they pick up (`t_pickup`), out of the
+  enemy's sight (`t_pickup_view`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
   Tanoa's main airport to the farthest airfield, delivered with their orders,
   and the plane turned around (`t_airlift`).

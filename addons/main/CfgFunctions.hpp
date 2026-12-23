@@ -322,6 +322,8 @@ class CfgFunctions
             class roadClosed {};
             class roadHolds {};
             class waitSpot {};
+            class placeEyes {};
+            class placeSees {};
             class safeRoads {};
             class squadAmmo {};
             class squadAmmoCycle {};

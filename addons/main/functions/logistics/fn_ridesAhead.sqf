@@ -49,6 +49,7 @@ private _soon = _on && {[_cmd, true] call AIC_fnc_ridesWanted};
 private _for = (_cmd getOrDefault ["ridesNeed", [-1]]) select 0;
 ([_cmd] call AIC_fnc_helpWanted) params ["_helpers", "_places"];
 private _sent = 0;
+private _min = [_cmd, "transportMinDistance"] call AIC_fnc_getSetting;
 
 // ---------------------------------------------------------------- trucks that wait with a squad
 private _posted = []; // where they are, or drive to
@@ -85,6 +86,8 @@ private _fnc_onFoot = {
     private _l = [_r get "group", false] call AIC_fnc_groupLeader;
     !isNull _l && {isNull objectParent _l} && {(_r getOrDefault ["type", ""]) isEqualTo "INF"} && {(_r getOrDefault ["cache", []]) isEqualTo []}
 };
+// (nobody is picked up in view of a place the enemy holds: setting "hiddenPickup")
+private _fnc_inView = {[_cmd, getPosATL ([_this get "group", false] call AIC_fnc_groupLeader)] call AIC_fnc_placeSees};
 private _fnc_pickUp = {
     params ["_rec", "_left"];
     private _g = _rec get "group";
@@ -111,7 +114,7 @@ private _fnc_pickUp = {
     // (the search costs time, and when these find none the others hardly will)
     if (_sent >= 2 || {_forEachIndex > 3}) then {break};
     [(_cmd get "groupData") get (_x select 1), _x select 0] call _fnc_pickUp;
-} forEach _helpers;
+} forEach (_helpers select {!(((_cmd get "groupData") get (_x select 1)) call _fnc_inView)});
 private _waiting = (_records findIf {(time - ((_x getOrDefault ["rideWait", []]) param [1, -1e6])) < (3 * AIC_WAVE_RETRY + 30)
     && {!((_x get "rideWait") param [4, false])}}) >= 0; // (not one that only sets out later)
 // (no vehicle that is free now suits the help: the others may have it)
@@ -124,26 +127,31 @@ if (_sent == 0 && {!_waiting} && {!("gather" in (_cmd getOrDefault ["operation",
         (_r getOrDefault ["task", ""]) isEqualTo "DEFEND" && {(_r getOrDefault ["brokenUntil", -1]) <= time} && {!("recover" in _r)}
             && {((_garrisons getOrDefault [_r getOrDefault ["objective", ""], createHashMap]) getOrDefault ["secondLine", 0]) > 0}
     };
+    // (it had to get out of the enemy's view first, wherever it goes: setting "hiddenPickup")
+    private _fnc_later = {
+        params ["_r"];
+        "hiddenFirst" in _r && {(_r getOrDefault ["task", ""]) in ["ATTACK", "REINFORCE", "DEFEND"]} && {(_r getOrDefault ["brokenUntil", -1]) <= time}
+    };
     {
-        if (!((_x getOrDefault ["task", ""]) isEqualTo "ATTACK" && {(_x get "group") getVariable ["AIC_marching", false]} || {[_x] call _fnc_toLine}) || {!([_x] call _fnc_onFoot)}
+        if (!((_x getOrDefault ["task", ""]) isEqualTo "ATTACK" && {(_x get "group") getVariable ["AIC_marching", false]} || {[_x] call _fnc_toLine} || {[_x] call _fnc_later}) || {!([_x] call _fnc_onFoot)}
             || {(time - (_x getOrDefault ["lastEngaged", -1e6])) < 60} || {(time - (_x getOrDefault ["rideAbortTime", -1e6])) < AIC_RIDE_ABORT_COOLDOWN}
             || {"roadWalk" in _x} || {"rideMeet" in _x} || {(_x getOrDefault ["overwatch", false]) isEqualTo true} || {(time - (_x getOrDefault ["aheadTried", -1e6])) < AIC_RIDE_ABORT_COOLDOWN}) then {continue};
         private _to = _x getOrDefault [["taskPos", "stagePos"] select ((_x getOrDefault ["staged", false]) isEqualTo true), []];
         if (!(_to isEqualType []) || {count _to < 2}) then {continue};
         private _left = ([_x get "group", false] call AIC_fnc_groupLeader) distance2D _to;
-        if (_left > AIC_AHEAD_LEFT) then {_march pushBack [_left, _forEachIndex]};
+        // (those who recover go home: after everybody else)
+        if (_left > ([AIC_AHEAD_LEFT, _min] select ([_x] call _fnc_later)) && {!(_x call _fnc_inView)}) then {_march pushBack [parseNumber !("recover" in _x), _left, _forEachIndex]};
     } forEach _records;
     _march sort false;
     {
         if (_sent >= 2 || {_forEachIndex > 3}) then {break};
-        [_records select (_x select 1), _x select 0] call _fnc_pickUp;
+        [_records select (_x select 2), _x select 1] call _fnc_pickUp;
     } forEach _march;
 };
 
 // ---------------------------------------------------------------- to the squads that go next
 private _op = _cmd getOrDefault ["operation", createHashMap];
 private _forHelp = _places isNotEqualTo [];
-private _min = [_cmd, "transportMinDistance"] call AIC_fnc_getSetting;
 private _squads = []; // [m, index, where, the place they go to]
 if (_forHelp) then {
     // an own place is attacked: the squads next to it are sent there soon
@@ -197,7 +205,7 @@ private _trucks = [];
     _k = _trucks findIf {((_x select 1) distance2D _p) < AIC_AHEAD_NEAR};
     if (_k >= 0) then {_trucks deleteAt _k; continue};
     if (_trucks isEqualTo []) then {break};
-    if (([_cmd, _p, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []) then {continue};
+    if (([_cmd, _p, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo [] || {[_cmd, _p] call AIC_fnc_placeSees}) then {continue};
     private _order = [];
     {if !([_cmd, _x select 0, _p] call AIC_fnc_roadClosed) then {_order pushBack [(_x select 1) distance2D _p, _forEachIndex]}} forEach _trucks;
     if (_order isEqualTo []) then {continue};
