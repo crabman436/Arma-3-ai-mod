@@ -332,8 +332,10 @@ Known limits:
 - Lookouts are off by default (`lookouts`). In the test the team goes out and
   lies down in the right place, but it did not notice a squad walking towards
   it, even at 180 m.
-- Mortars get no new shells: each fires what it has at the start of the
-  mission. After that assaults get no fire and no smoke from them.
+- With `supplyMortars` or `useSupplyTrucks` off mortars get no new shells: each
+  fires what it has at the start of the mission. After that assaults get no fire
+  and no smoke from them. With ACE3 loaded only those inside a held base get new
+  ones.
 - With ACE3 loaded supply trucks have nothing to give. ACE empties them so that
   players supply vehicles its own way, so nothing is refuelled, repaired or
   rearmed by truck and no squad gets ammunition from one. (Read in the code of
