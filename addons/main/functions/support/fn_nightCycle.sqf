@@ -58,6 +58,9 @@ private _sent = 0;
     private _type = _rec getOrDefault ["type", ""];
 
     if (_type in ["MOTOR", "MECH", "ARMOR", "ARTY", "SUPPORT"] || {(_rec getOrDefault ["transportOnly", false]) isEqualTo true}) then {
+        // (on its way to a client or back, AIC_fnc_hcBalance, AIC_fnc_callHome: told in the next
+        // cycle, on the new machine. The one it leaves would keep it for good)
+        if (_g getVariable ["AIC_resettle", false] || {!local _g && {(_rec getOrDefault ["serverUntil", -1]) > _now}}) then {continue};
         private _done = [];
         {
             private _v = objectParent _x;
