@@ -1424,6 +1424,10 @@
 // share of that which still counts when a scout went back with the first enemies he saw: there are at
 // least these, he did not watch the place (objective "reconWatched")
 #define AIC_LOST_TO_SEEN 0.5
+// a base just lost: its counter-attack needs no scout when an enemy was seen in it within SEEN s, and waits
+// for one at most WAIT s from the first time it could have been made (objective "scoutWait")
+#define AIC_LOST_BASE_SEEN 300
+#define AIC_LOST_BASE_WAIT 240
 // below this share of loaded magazines on a real weapon's turret a vehicle
 // asks for the ammo truck (supplyCycle)
 #define AIC_SUPPLY_AMMO_LOW 0.4

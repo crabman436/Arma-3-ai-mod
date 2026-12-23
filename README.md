@@ -335,6 +335,9 @@ Known limits:
 - The objects a side may build (`fortifyMaxObjects`) are shared out when its
   general starts. If he holds more places than they last for, the last ones get
   none. They stay without, unless they are lost and taken back.
+- Squads that go from a base to the next place after a loss (`secondLine`) stay
+  there when the 20 minutes are over. The base keeps its guard and nobody is
+  sent back to it, so an enemy who comes round the side finds only that guard.
 - Large towns do not yet take back a lost block in practice: in our long test
   battles no counter-attack inside a town ever came about, because the squads
   broke before they gave a block up (`defenceInDepth`).
@@ -966,7 +969,9 @@ sends a scout, whatever the size of the place. When the scout has watched the pl
 attack is sized for what is really there. If he comes back with the first enemies he saw, there are at least
 these, and half of the assumed garrison still counts. If no scout can go or none comes back, he attacks only
 with enough for the garrison he assumes. When he has too little for that, he goes for another place meanwhile,
-if there is one, and comes back to this one after 15 minutes. A lost base stays his first aim.
+if there is one, and comes back to this one after 15 minutes. A lost base stays his first aim, and it is not kept
+waiting: when one of his men has seen the enemy inside it within the last five minutes no scout is needed, and
+otherwise he waits four minutes for one at most.
 
 Help **comes together** (`helpTogether`). When the place falls before its help is
 there, nobody goes on to it squad by squad: with half of what an attack on it needs
