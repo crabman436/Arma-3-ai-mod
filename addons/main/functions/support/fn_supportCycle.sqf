@@ -97,7 +97,10 @@
         floor, bypassing ground "airCooldown"; one sortie per airborne
         contact: those within 800 m of an unfinished intercept's target
         (record "capGroup", where it is seen now) or target spot are left
-        to it. Cooldown and danger close apply as always.
+        to it. A ground strike goes before an intercept, except of an armed
+        aircraft (AIC_fnc_vehicleArmament 2: not a transport with door guns)
+        within AIC_CAP_FIRST_RANGE of one of our groups, bases or aircraft.
+        Cooldown and danger close apply as always.
 
     Parameters:
         0: HASHMAP - commander
@@ -1203,8 +1206,69 @@ if (_useAir && {_flyWeather}) then {
         || { _s in [west, east, independent] && { (_side getFriend _s) >= AIC_HOSTILE_FRIEND } }
     };
 
+    // ------------------------------------------------------------ air intercept (CAP)
+    // one aircraft against the nearest of these airborne contacts, unless each has its own
+    private _fnc_intercept = {
+        params ["_targets"];
+        private _aaAir = _available select { (_x select 6) && { (_x select 4) || { _capCooldownOver } } };
+        if (_aaAir isNotEqualTo []) then {
+            private _bestCap = [];
+            private _bestCapPos = [];
+            private _bestCapKey = 1e9;
+            {
+                private _tPos = _x get "pos";
+                if (_busyAir findIf { (_x distance2D _tPos) < 800 } >= 0) then { continue };
+                private _heliAaVeto = (_aaZones findIf {
+                    _x params ["_ap", "_lvl"];
+                    (_tPos distance2D _ap) < ([1100, 2200] select (_lvl >= 2))
+                }) >= 0;
+                private _planeAaVeto = (_aaZones findIf {
+                    _x params ["_ap", "_lvl"];
+                    _lvl >= 2 && { (_tPos distance2D _ap) < 1400 }
+                }) >= 0;
+                {
+                    _x params ["", "_veh", "_maxRange", "_isPlane", "_onSortie"];
+                    if (!_isPlane && { _heliAaVeto }) then { continue };
+                    if (_isPlane && { _planeAaVeto }) then { continue };
+                    private _d = _veh distance2D _tPos;
+                    if (_d <= _maxRange) then {
+                        private _key = (_d * ([1.4, 1] select _isPlane)) * ([1, 0.7] select _onSortie);
+                        if (_key < _bestCapKey) then {
+                            _bestCapKey = _key;
+                            _bestCap = _x;
+                            _bestCapPos = _tPos;
+                        };
+                    };
+                } forEach _aaAir;
+            } forEach _targets;
+            if (_bestCap isNotEqualTo [] && { [_cmd, _bestCap select 0, _bestCapPos, "CAP"] call AIC_fnc_tasksAir }) then {
+                _airTasked = true;
+            };
+        };
+    };
+
+    // an armed enemy aircraft (more than door guns) near our troops, a base or our own
+    // aircraft goes before any ground target: a side's only jet does not bomb a squad
+    // while a gunship is over its men
+    private _dangerous = _airEnemyContacts select {
+        private _at = _x get "pos";
+        private _craft = _x getOrDefault ["known", []];
+        if (!(_craft isEqualType []) || { _craft isEqualTo [] }) then { _craft = units (_x getOrDefault ["group", grpNull]); };
+        (_craft findIf { private _v = vehicle _x; alive _v && { _v isKindOf "Air" } && { ([_v] call AIC_fnc_vehicleArmament) >= 2 } }) >= 0
+        && {
+            (_groups findIf { private _l = [_x] call AIC_fnc_groupLeader; !isNull _l && { (_l distance2D _at) < AIC_CAP_FIRST_RANGE } }) >= 0
+            || {
+                ((_cmd getOrDefault ["objectives", []]) findIf {
+                    _x isEqualType createHashMap && { (_x getOrDefault ["isBase", false]) isEqualTo true } && { (_x getOrDefault ["owner", sideUnknown]) isEqualTo _side }
+                    && { count (_x getOrDefault ["pos", []]) >= 2 } && { ((_x get "pos") distance2D _at) < AIC_CAP_FIRST_RANGE }
+                }) >= 0
+            }
+        }
+    };
+    if (_dangerous isNotEqualTo []) then { [_dangerous] call _fnc_intercept; };
+
     // ------------------------------------------------------------ ground CAS
-    {
+    if (!_airTasked) then {{
         private _cluster = _x;
         private _cPos = _cluster get "pos";
         // its strongest fresh contact on the ground, as the guns aim: the middle of a wide
@@ -1309,46 +1373,10 @@ if (_useAir && {_flyWeather}) then {
             _airTasked = true;
             break;
         };
-    } forEach _airTargets;
+    } forEach _airTargets};
 
-    // ------------------------------------------------------------ air intercept (CAP)
-    if (!_airTasked && { _airEnemyContacts isNotEqualTo [] }) then {
-        private _aaAir = _available select { (_x select 6) && { (_x select 4) || { _capCooldownOver } } };
-        if (_aaAir isNotEqualTo []) then {
-            private _bestCap = [];
-            private _bestCapPos = [];
-            private _bestCapKey = 1e9;
-            {
-                private _tPos = _x get "pos";
-                if (_busyAir findIf { (_x distance2D _tPos) < 800 } >= 0) then { continue };
-                private _heliAaVeto = (_aaZones findIf {
-                    _x params ["_ap", "_lvl"];
-                    (_tPos distance2D _ap) < ([1100, 2200] select (_lvl >= 2))
-                }) >= 0;
-                private _planeAaVeto = (_aaZones findIf {
-                    _x params ["_ap", "_lvl"];
-                    _lvl >= 2 && { (_tPos distance2D _ap) < 1400 }
-                }) >= 0;
-                {
-                    _x params ["", "_veh", "_maxRange", "_isPlane", "_onSortie"];
-                    if (!_isPlane && { _heliAaVeto }) then { continue };
-                    if (_isPlane && { _planeAaVeto }) then { continue };
-                    private _d = _veh distance2D _tPos;
-                    if (_d <= _maxRange) then {
-                        private _key = (_d * ([1.4, 1] select _isPlane)) * ([1, 0.7] select _onSortie);
-                        if (_key < _bestCapKey) then {
-                            _bestCapKey = _key;
-                            _bestCap = _x;
-                            _bestCapPos = _tPos;
-                        };
-                    };
-                } forEach _aaAir;
-            } forEach _airEnemyContacts;
-            if (_bestCap isNotEqualTo [] && { [_cmd, _bestCap select 0, _bestCapPos, "CAP"] call AIC_fnc_tasksAir }) then {
-                _airTasked = true;
-            };
-        };
-    };
+    // ------------------------------------------------------------ air intercept (CAP), the rest
+    if (!_airTasked && { _airEnemyContacts isNotEqualTo [] }) then { [_airEnemyContacts] call _fnc_intercept; };
 };
 
 [_artyFired, _airTasked]

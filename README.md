@@ -1936,6 +1936,7 @@ from the RPT:
   `t_hc_march` (march resumed after a handover), `t_player` (the headless
   client plays a soldier: F01, F10, F11 and F12 with a real player; both need `HC=1`), `t_enemy_power`,
   `t_air_requests` (one fighter per aircraft), `t_ride_phase`, `t_broken_ride`,
+  `t_air_requests` (one fighter per aircraft, gunships before ground targets), `t_ride_phase`,
   `t_recover_base` (a base that falls with squads on their way to it),
   `t_fall_back` (squads beaten in the same fight fall back together),
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
