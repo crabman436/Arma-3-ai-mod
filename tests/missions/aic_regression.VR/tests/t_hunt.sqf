@@ -90,12 +90,20 @@ private _sr = _squad call _fnc_rec;
 // --- from two sides -----------------------------------------------------------------------------------------
 private _apcRec = _apcG call _fnc_rec;
 { _apcRec set _x } forEach [["role", "QRF"], ["qrfBase", _oid], ["qrfSince", time]];
+// (the APC does not fire until he can be hurt: with him in its sights it stands and shoots, for as long as he
+// lives, and nobody could tell whether it would go round him)
+private _aboard = units _apcG;
+{ private _u = _x; { _u disableAI _x } forEach ["TARGET", "AUTOTARGET"]; _u doWatch objNull } forEach _aboard;
+AIC_T_apcShots = 0;
+private _shots = _apc addEventHandler ["Fired", { AIC_T_apcShots = AIC_T_apcShots + 1 }];
 private _fnc_step = {
     [_c] call AIC_fnc_updateGroups;
     [_c] call AIC_fnc_gatherIntel;
     [_c] call AIC_fnc_huntCycle;
     [_c] call AIC_fnc_monitorOrders;
     [_c] call AIC_fnc_garrisonCycle;
+    // (it notes that the team is out and has to come back, "rejoin")
+    [_c] call AIC_fnc_teamCycle;
 };
 private _fnc_apart = {
     private _a = abs ((((_car getDir _apc) - (_car getDir leader _team)) + 540) % 360 - 180);
@@ -116,7 +124,8 @@ waitUntil {
         if ((_apcRec getOrDefault ["role", ""]) isNotEqualTo "QRF") then { _role = false };
         diag_log text format ["AIC_TEST|%1|INFO|%2 s: %3 deg apart, the APC %4 m from him (%5, goal %6 m from him), the team %7 m (%8, goal %9 m)", _id, round (time - _t), round (_now select 0),
             round (_now select 1), _apcG call _fnc_task, _apcG call _fnc_goal, round (_now select 2), _team call _fnc_task, _team call _fnc_goal];
-        diag_log text format ["AIC_TEST|%1|INFO|the men of the team are %2 m from him", _id, (units _team) apply { round (_x distance2D _car) }];
+        diag_log text format ["AIC_TEST|%1|INFO|the men of the team are %2 m from him; the APC: %3 km/h, %4, %5 shots", _id, (units _team) apply { round (_x distance2D _car) },
+            round speed _apc, behaviour leader _apcG, AIC_T_apcShots];
     };
     (_best select 0) > 60 || { time - _t > 120 }
 };
@@ -124,6 +133,8 @@ waitUntil {
 [_id, _role, "the quick-reaction force keeps its job on the hunt"] call AIC_T_check;
 
 // --- the end of him -----------------------------------------------------------------------------------------
+_apc removeEventHandler ["Fired", _shots];
+{ private _u = _x; { _u enableAI _x } forEach ["TARGET", "AUTOTARGET"] } forEach _aboard;
 _car allowDamage true;
 { _x allowDamage true } forEach _crew;
 _t = time;
@@ -145,6 +156,7 @@ deleteVehicle _mate;
 // (some minutes later)
 { private _r = _x call _fnc_rec; { _r set _x } forEach [["teamTime", time - 300], ["lastEngaged", time - 100], ["lastHit", time - 100]] } forEach [_squad, _team];
 private _left = { alive _x } count ((units _squad) + (units _team));
+diag_log text format ["AIC_TEST|%1|INFO|the team is %2 m from its squad, to come back: %3", _id, round ((leader _team) distance2D leader _squad), (_team call _fnc_rec) getOrDefault ["rejoin", false]];
 _t = time;
 waitUntil { sleep 5; [_c] call AIC_fnc_teamCycle; ({ alive _x } count units _squad) == _left || { time - _t > 60 } };
 [_id, ({ alive _x } count units _squad) == _left && { _left > 7 }, format ["the team is back with its squad (%1 men of 10)", { alive _x } count units _squad]] call AIC_T_check;
