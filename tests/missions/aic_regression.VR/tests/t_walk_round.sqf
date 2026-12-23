@@ -32,7 +32,8 @@ private _fnc_place = {
 
 // --- 1. two towns held at once: the places of a battle in which two squads were lost between them
 // (Neochori the target, Stavros and Lakka held; m from Neochori)
-private _z = [0, 3000] call AIC_T_at;
+// (not further north: every way has to stay on the map, outside of it nobody knows what surfaceIsWater says)
+private _z = [0, 1000] call AIC_T_at;
 private _target = [_on, _z, "Target", 400, sideUnknown] call _fnc_place;
 private _st = _z vectorAdd [448, 704, 0];
 private _la = _z vectorAdd [-220, 1395, 0];
@@ -85,17 +86,18 @@ private _off2 = (waypointPosition [_pair, currentWaypoint _pair]) distance2D ([3
 { deleteVehicle _x } forEach (units _pair);
 deleteGroup _pair;
 
-// --- 2. what it costs: 45 orders, twelve held places
+// --- 2. what it costs: 45 orders, twelve held places, and the worst case: no way round for any of them.
+// (each in one piece: a script of its own gets 3 ms a frame, and the clock would count the frames in between)
 private _twelve = [];
 for "_i" from 0 to 11 do { _twelve pushBack [_z vectorAdd [-3000 + 550 * _i, 500 * (_i % 3), 0], 500] };
 private _t = diag_tickTime;
-for "_i" from 1 to 45 do { [_on, _z vectorAdd [40 * _i, 3000, 0], _z vectorAdd [20 * _i, -3000, 0], "", [_twelve]] call AIC_fnc_footWay };
+isNil { for "_i" from 1 to 45 do { [_on, _z vectorAdd [40 * _i, 3000, 0], _z vectorAdd [20 * _i, -3000, 0], "", [_twelve]] call AIC_fnc_footWay } };
 private _round = 1000 * (diag_tickTime - _t);
 _t = diag_tickTime;
-for "_i" from 1 to 45 do { [_on, _z vectorAdd [40 * _i, 5000, 0], _z vectorAdd [3000, 5000, 0], "", [_twelve]] call AIC_fnc_footWay };
+isNil { for "_i" from 1 to 45 do { [_on, _z vectorAdd [40 * _i, 5000, 0], _z vectorAdd [3000, 5000, 0], "", [_twelve]] call AIC_fnc_footWay } };
 private _clear = 1000 * (diag_tickTime - _t);
 _t = diag_tickTime;
-for "_i" from 1 to 45 do { [_on, AIC_FOOT_OFF] call AIC_fnc_enemyPlaces };
+isNil { for "_i" from 1 to 45 do { [_on, AIC_FOOT_OFF] call AIC_fnc_enemyPlaces } };
 private _ask = 1000 * (diag_tickTime - _t) / 45;
 diag_log text format ["AIC_TEST|%1|RESULT|45 orders, twelve held places: %2 ms with places in the way, %3 ms with none; the list of places %4 ms, once a cycle", _id, _round toFixed 1, _clear toFixed 1, _ask toFixed 2];
 [_id, _round < 90 && { _clear < 30 }, format ["45 orders cost %1 ms at most", (_round max _clear) toFixed 1]] call AIC_T_check;
