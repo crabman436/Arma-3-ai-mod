@@ -196,8 +196,6 @@ private _pulled = 0;
     } forEach _own;
     _pulled = _pulled + _n;
     _cmd set ["gaveUp", [_now, _id, _toId]];
-    _cmd deleteAt "garrisonsTime";
-    _cmd deleteAt "garrisonsSig";
     ["%1: '%2' cannot be held (%3 against %4): %5 groups pull back to '%6'", [_side, _id, _d toFixed 0, _e toFixed 0, _n, _toId]] call AIC_fnc_log;
 } forEach _hopeless;
 
