@@ -132,8 +132,9 @@ createHashMapFromArray [
     ["transportWaves", true],
     // the squads of an attack get on at one place, and its vehicles go there in a
     // column, armour first; empty trucks go home together (AIC_fnc_loadingPlace,
-    // AIC_fnc_joinColumn, AIC_fnc_columnWatch)
-    ["orderOfMarch", true],
+    // AIC_fnc_joinColumn, AIC_fnc_columnWatch). Off for now: in a battle a column came apart
+    // whose vehicles started far from each other, and its armour arrived last
+    ["orderOfMarch", false],
     ["useVehicleParks", true],
     ["spreadParking", true],
     // vehicles stuck on small things back off or are set beside them (AIC_fnc_freeVehicles)
