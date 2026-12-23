@@ -395,9 +395,14 @@ private _fnc_requestSmoke = {
 };
 
 // where a group regroups after an aborted assault: its home garrison if we
-// still hold it, else the nearest base we hold, else the HQ
+// still hold it, else the nearest base we hold, else the HQ; but the nearest
+// place we hold if that is far behind (AIC_REGROUP_FAR) and this one is less
+// than half as far
 private _fnc_regroupDest = {
     params ["_rec"];
+    private _grp = _rec getOrDefault ["group", grpNull];
+    private _gLdr = if (isNull _grp) then { objNull } else { [_grp] call AIC_fnc_groupLeader };
+    private _from = if (isNull _gLdr) then {_cmd getOrDefault ["hq", [0, 0, 0]]} else {getPosATL _gLdr};
     private _home = _rec getOrDefault ["home", ""];
     if !(_home isEqualType "") then {_home = ""};
     private _dest = createHashMap;
@@ -406,10 +411,17 @@ private _fnc_regroupDest = {
         if (count _dest > 0 && {!((_dest getOrDefault ["owner", sideUnknown]) isEqualTo _side)}) then {_dest = createHashMap};
     };
     if (count _dest == 0) then {
-        private _grp = _rec getOrDefault ["group", grpNull];
-        private _gLdr = if (isNull _grp) then { objNull } else { [_grp] call AIC_fnc_groupLeader };
-        private _from = if (isNull _gLdr) then {_cmd getOrDefault ["hq", [0, 0, 0]]} else {getPosATL _gLdr};
         _dest = [_cmd, [_cmd, _from] call AIC_fnc_nearestBase] call AIC_fnc_getObjective;
+    };
+    private _far = if (count _dest > 0) then {_from distance2D (_dest get "pos")} else {0};
+    if (_far > AIC_REGROUP_FAR) then {
+        private _best = _far / 2;
+        {
+            if (_x isEqualType createHashMap && {(_x getOrDefault ["owner", sideUnknown]) isEqualTo _side} && {(_x getOrDefault ["givenUntil", -1]) <= time}) then {
+                private _d = _from distance2D (_x get "pos");
+                if (_d < _best) then {_best = _d; _dest = _x};
+            };
+        } forEach (_cmd getOrDefault ["objectives", []]);
     };
     if (count _dest == 0) exitWith {[_cmd getOrDefault ["hq", [0, 0, 0]], ""]};
     [_dest getOrDefault ["pos", _cmd getOrDefault ["hq", [0, 0, 0]]], _dest getOrDefault ["id", ""]]

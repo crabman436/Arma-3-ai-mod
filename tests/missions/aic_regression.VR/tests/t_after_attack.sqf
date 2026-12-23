@@ -34,7 +34,7 @@ private _pos = _town get "pos";
 { [_c, _x, "ATTACK", _pos, _tid, true] call AIC_fnc_issueOrder } forEach [_fromFar, _fromHamlet];
 private _assaults = _c getOrDefault ["assaults", createHashMap];
 [_id, _tid in _assaults && { ((_fromFar call _fnc_rec) get "task") == "ATTACK" }, "setup: two squads attack the town"] call AIC_T_check;
-(_assaults getOrDefault [_tid, createHashMap]) set ["callOff", true];
+if (_tid in _assaults) then { (_assaults get _tid) set ["callOff", true]; };
 [_c] call AIC_fnc_assaultCycle;
 private _to = [_fromFar, _fromHamlet] apply { private _r = _x call _fnc_rec; [_r get "task", _r get "objective"] };
 [_id, (_to select 0) isEqualTo ["DEFEND", _village get "id"], format ["the squad whose home is 5.4 km away regroups in the village 900 m away (%1)", _to select 0]] call AIC_T_check;

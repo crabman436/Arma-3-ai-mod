@@ -1389,7 +1389,8 @@ fully) and only answers with confidence of at least `jevMinConfidence` count
   a place scouted within the last 15 minutes is not held.
 - **Break off** (p > 0.6, confidence ≥ 0.4): the assault the staff was asked
   about is called off the way a failed one ends: its groups regroup at their
-  home garrison, the objective is left alone for 300 s, and no second abort
+  home garrison (home more than 1.5 km away: at the nearest place their side
+  holds, if that is less than half as far), the objective is left alone for 300 s, and no second abort
   happens within those 300 s (the place is then left alone for the usual
   failed-assault cooldown too). `attack_now` above 0.6 lets a staging assault
   go as soon as the first group is at the assembly area.

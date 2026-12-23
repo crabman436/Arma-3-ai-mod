@@ -655,8 +655,9 @@ private _consolidate = [];
     };
 
     // --- a big squad nearing its target splits into fireteams (after this
-    // loop: AIC_fnc_splitForAttack adds records to groupData)
-    if (_task == "ATTACK" && {_type == "INF"}
+    // loop: AIC_fnc_splitForAttack adds records to groupData); not for a
+    // place that is ours by now
+    if (_task == "ATTACK" && {_type == "INF"} && {(_objRec getOrDefault ["owner", sideUnknown]) isNotEqualTo _side}
         && {!((_rec getOrDefault ["staged", false]) isEqualTo true)}
         && {!((_rec getOrDefault ["overwatch", false]) isEqualTo true)}
         && {_dist < AIC_ATTACK_SPLIT_RANGE} && {_dist > 200}
