@@ -405,13 +405,17 @@
 #define AIC_NEXT_WAVE 0.25
 #define AIC_NEXT_RIDES 300
 // feints (AIC_fnc_feintCycle): m between the place and the main attack, groups,
-// m from the edge of the place, m on foot / on wheels they may have to go, s for
-// the way, s they show themselves, share of the men lost that ends it, one in
-// RESERVE groups of the operation's reserve may go
-#define AIC_FEINT_APART_MIN 1200
+// m from the edge of the place (at 200 m one machine gun in it killed eight men
+// in 90 s; told to fire at something 500 m away four men of eight still do, at
+// 600 m two, and riflemen without a scope none; from more than
+// AIC_OBJ_THREAT_RANGE - 60 the enemy's planner takes no notice), m on foot /
+// on wheels they may have to go, s for the way, s they show themselves, share
+// of the men lost that ends it, one in RESERVE groups of the operation's
+// reserve may go
+#define AIC_FEINT_APART_MIN 1500
 #define AIC_FEINT_APART_MAX 8000
 #define AIC_FEINT_GROUPS 2
-#define AIC_FEINT_STANDOFF 200
+#define AIC_FEINT_STANDOFF 400
 #define AIC_FEINT_MARCH 2500
 #define AIC_FEINT_DRIVE 7000
 #define AIC_FEINT_WALK 1200

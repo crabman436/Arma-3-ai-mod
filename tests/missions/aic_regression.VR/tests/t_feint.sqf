@@ -25,7 +25,8 @@ private _village = [_c, "FtVillage", [1700, -1500], west] call _fnc_obj;
 private _eMain = [_e, "FtMainE", [2500, 1500], east] call _fnc_obj;
 private _eOther = [_e, "FtOtherE", [2500, -1500], east] call _fnc_obj;
 private _squads = [];
-for "_i" from 0 to 4 do { _squads pushBack ([west, [1700, -1560 + _i * 30] call AIC_T_at, 8] call AIC_T_squad) };
+// (squads as the game has them: riflemen without a scope do not fire that far)
+for "_i" from 0 to 4 do { _squads pushBack ([west, [1700, -1560 + _i * 30] call AIC_T_at, 8] call AIC_T_realSquad) };
 private _attack = [west, [1500, 1500] call AIC_T_at, 8] call AIC_T_squad;
 private _theirs = [];
 // (a garrison at the place the main attack goes for, a reserve half way)
@@ -69,7 +70,7 @@ if (_groups isEqualTo []) exitWith {};
 
 // --- they show themselves -------------------------------------------------------------------
 AIC_T_feintShots = 0;
-{ { _x addEventHandler ["Fired", { AIC_T_feintShots = AIC_T_feintShots + 1 }] } forEach units _x } forEach _groups;
+{ { _x addEventHandler ["Fired", { params ["_man"]; AIC_T_feintShots = AIC_T_feintShots + 1; _man setVariable ["AIC_T_fired", true] }] } forEach units _x } forEach _groups;
 private _t0 = time;
 private _shown = -1;
 private _closest = 1e9;
@@ -82,8 +83,9 @@ waitUntil {
     time - _t0 > 420 || { count _f == 0 } || { _shown >= 0 && { time - _shown > 60 } }
 };
 [_id, _shown >= 0, format ["they are there after %1 s", round (_shown - _t0)]] call AIC_T_check;
-[_id, AIC_T_feintShots > 30, format ["they fire at the place (%1 shots in a minute)", AIC_T_feintShots]] call AIC_T_check;
-[_id, _closest > 240, format ["and stay out of it (nearest %1 m from the middle, radius 200)", round _closest]] call AIC_T_check;
+private _firing = _groups apply { { _x getVariable ["AIC_T_fired", false] } count units _x };
+[_id, AIC_T_feintShots > 30 && { selectMin _firing >= 4 }, format ["they fire at the place (%1 shots in a minute, by %2 men of 8 each)", AIC_T_feintShots, _firing]] call AIC_T_check;
+[_id, _closest > 500, format ["and stay well away from it (nearest %1 m from the middle, radius 200)", round _closest]] call AIC_T_check;
 
 // --- what the enemy makes of it: his planner without and with the feint ---------------------
 private _fnc_theirs = {

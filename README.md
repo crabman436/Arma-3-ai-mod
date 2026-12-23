@@ -2417,7 +2417,7 @@ its own and of friendly sides, are left alone.
 **Feints** (`feints`, with `operations`). Once men are on their way to the main
 attack of an operation, one or two squads that can be spared, up to a third of
 the waiting reserve among them, show themselves at another enemy place nobody
-attacks, 1.2 to 8 km from it. They stay 200 m from its edge, fire at it and do
+attacks, 1.5 to 8 km from it. They stay 400 m from its edge, fire at it and do
 not go in. After seven minutes, with a quarter of their men lost, or when a real
 attack goes there, they go home. While the main attack is ready and waits for its
 hour (`hHour`) they stay longer. One feint per operation.
