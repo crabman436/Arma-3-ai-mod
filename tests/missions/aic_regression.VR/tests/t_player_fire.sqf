@@ -17,7 +17,7 @@ private _fnc_free = { { _x setVariable ["AIC_gunBusy", -1]; } forEach [_mortar, 
 private _cfg = configFile >> "CfgCommunicationMenu";
 [_id, (["AIC_FireHE", "AIC_FireSmoke"] findIf { !isClass (_cfg >> _x) || { getText (_cfg >> _x >> "enable") isNotEqualTo "cursorOnGround" } || { !fileExists getText (_cfg >> _x >> "icon") } || { !fileExists getText (_cfg >> _x >> "cursor") } }) < 0, "both menu entries are there, with their pictures"] call AIC_T_check;
 private _why = [(units _squad) select 1, _to, "HE"] call AIC_fnc_playerFire;
-[_id, _why isNotEqualTo "", format ["not the leader: %1", _why]] call AIC_T_check;
+[_id, "leader" in _why, format ["not the leader: %1", _why]] call AIC_T_check;
 _why = [_lead, [0, 300 + AIC_PLAYER_FIRE_RANGE + 200] call AIC_T_at, "HE"] call AIC_fnc_playerFire;
 [_id, "far" in _why, format ["too far from the squad: %1", _why]] call AIC_T_check;
 _why = [_lead, [0, 360] call AIC_T_at, "HE"] call AIC_fnc_playerFire;
