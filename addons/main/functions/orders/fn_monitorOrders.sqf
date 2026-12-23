@@ -810,6 +810,8 @@ private _consolidate = [];
             _immobile pushBackUnique _v;
         };
     } forEach ((units _group) select {alive _x});
+    // (a tower is on its way: the crew waits for it, AIC_fnc_towCycle)
+    if ((_immobile findIf {!isNull (_x getVariable ["AIC_towBy", grpNull]) || {(time - (_x getVariable ["AIC_towWanted", -1e6])) < 300}}) >= 0) then {continue};
     // (a boat crew never leaves its boat: there is nothing to walk on)
     if (_immobile isNotEqualTo [] && {_type != "NAVAL"}) then {
         _abandon pushBack [_group, _rec, _immobile, (objectParent _leader) in _immobile];

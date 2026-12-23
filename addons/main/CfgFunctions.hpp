@@ -167,6 +167,7 @@ class CfgFunctions
             class supplyPoints {};
             class supplyTruckNear {};
             class resupplyCycle {};
+            class towCycle {};
             class nearestBase {};
             class supplyRoles {};
             class supplyCycle {};

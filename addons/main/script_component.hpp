@@ -320,6 +320,22 @@
 #define AIC_RESUPPLY_PER_CYCLE 3
 #define AIC_RESUPPLY_PAUSE 300
 #define AIC_TOPUP_PAUSE 900
+// disabled vehicles towed home (AIC_fnc_towCycle): towers within RADIUS m, JOBS
+// at once, TIMEOUT s plus a second per metre; above HEAVY kg only a tower above
+// TRACTOR kg (measured: a truck pulls a 30 t APC, no truck moves a tank)
+#define AIC_TOW_RADIUS 4000
+#define AIC_TOW_JOBS 3
+#define AIC_TOW_NEAR 35
+#define AIC_TOW_CALM 120
+#define AIC_TOW_HITCH_TIME 20
+#define AIC_TOW_SPEED 25
+#define AIC_TOW_LOAD 0.5
+#define AIC_TOW_HEAVY 35000
+#define AIC_TOW_TRACTOR 40000
+#define AIC_TOW_TIMEOUT 1200
+#define AIC_TOW_WORKSHOP 120
+#define AIC_TOW_RETRY 900
+#define AIC_TOW_SQUAD_KEEP 5
 #define AIC_SUPPLY_DANGER_RADIUS 400
 
 // ---------------------------------------------------------------- close air support

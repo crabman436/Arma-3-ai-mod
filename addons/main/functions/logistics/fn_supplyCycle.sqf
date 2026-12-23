@@ -92,6 +92,8 @@ private _fnc_comes = {
 };
 private _fnc_serviceable = {
     params ["_v"];
+    // (it is towed home: AIC_fnc_towCycle)
+    if (!isNull (_v getVariable ["AIC_towBy", grpNull]) || {(time - (_v getVariable ["AIC_towWanted", -1e6])) < 120}) exitWith {false};
     _v isKindOf "LandVehicle" || {_v isKindOf "Helicopter" && {isTouchingGround _v}}
     || {_pointsOn && {_v isKindOf "Plane"} && {isTouchingGround _v} && {(abs (speed _v)) < 1}}
 };
