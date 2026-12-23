@@ -59,7 +59,7 @@ private _searched = 0;
     _rooms = [];
     {if (_forEachIndex % _step == 0) then {_rooms pushBack (_x select 1)}} forEach _order;
 
-    private _men = (units _group) select {alive _x && {isNull objectParent _x} && {!captive _x} && {(_x getVariable ["AIC_down", -1]) < 0} && {!(_x getVariable ["AIC_helping", false])}};
+    private _men = (units _group) select {alive _x && {isNull objectParent _x} && {!captive _x} && {(_x getVariable ["AIC_down", -1]) < 0} && {(lifeState _x) isNotEqualTo "INCAPACITATED"} && {!(_x getVariable ["AIC_helping", false])}};
     if (count _men < 2) exitWith {};
     private _leader = leader _group;
     private _team = (_men - [_leader]) select [0, AIC_SEARCH_TEAM min ceil ((count _men) / 2)];

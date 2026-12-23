@@ -92,7 +92,7 @@ if (_valid && {(_rec getOrDefault ["garrisonDone", false]) isEqualTo true}) exit
     private _strays = [];
     if ((time - (_rec getOrDefault ["lastEngaged", -1e6])) > AIC_PATH_CALM) then {
         _strays = (units _group) select {
-            alive _x && {!isPlayer _x} && {isNull objectParent _x} && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x} && {!(_x getVariable ["AIC_helping", false])}
+            alive _x && {!isPlayer _x} && {isNull objectParent _x} && {(_x getVariable ["AIC_down", -1]) < 0} && {(lifeState _x) isNotEqualTo "INCAPACITATED"} && {!captive _x} && {!(_x getVariable ["AIC_helping", false])}
             && {isNull (_x getVariable ["AIC_gunnerOf", objNull])}
             && {_x isNotEqualTo _leader || {_x getVariable ["AIC_sentry", false]} || {(_x getVariable ["AIC_buildingPos", []]) isNotEqualTo []}}
             && {private _s = _x getVariable ["AIC_garrisonSpot", []]; _s isNotEqualTo [] && {((ASLToAGL getPosASL _x) distance _s) >= 4} && {(_s distance2D _center) < 1.2 * _radius + 150}}
