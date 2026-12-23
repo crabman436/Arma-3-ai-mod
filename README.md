@@ -2281,15 +2281,21 @@ general simply plays as before.
 
 ### What the general asks
 
-The situation summary (`AIC_fnc_jevState`, about 1.5k tokens) holds: side,
+The situation summary (`AIC_fnc_jevState`; its lists are capped, so it does not
+grow with the battle) holds: side,
 stance, scripted baseline stance and aggression; own and known enemy power,
-their ratio and enemy trend; artillery and CAS readiness; groups by
+their ratio, the odds in a word and the enemy trend; the operation under way
+(main and supporting attacks, losses, what comes next, whether its reserve is
+still kept); how full the main base's store is; the wounded who wait for help;
+where the enemy's bases are, if the map shows them; artillery and CAS readiness; groups by
 type with average strength; losses in the last 10 minutes (units, vehicles,
 groups); the eight best-scored objectives (owner, priority, distance and
-bearing from HQ, our power inside and on the way, enemy power nearby); the
+bearing from HQ, our power inside and on the way, enemy power nearby, whether it
+is to be held, attacked or given up, whether it is the next place behind a lost
+one); the
 five strongest threat clusters (power, types, distance to HQ and to the
 nearest own objective, age of the sighting); the main assault (stage, time in
-stage, attackers against defenders, losses of its own groups since it was
+stage, attackers against defenders, how much of the force is in place, losses of its own groups since it was
 planned, whether it waits for the night and why it is still staging, its
 support-by-fire / assault / reserve groups and whether the reserve is held or
 committed); the reserve holding the bases; the quick-reaction forces (home or
@@ -2518,7 +2524,8 @@ from the RPT:
   `t_f06_hq_capture`, `t_f07_antiair`, `t_f08_power`, `t_f09_cas_rearm` incl.
   `R01`, `t_f10_march`, `t_f11_split`, `t_f12_supply_abort`, `t_f13_markers`), mortars that get new shells (`t_mortar_ammo`)
   and F19 (`t_f19_air_reveal`),
-  Jev client/advisor (`t_jev`), the Jev extension itself (`t_jev_ext`), `t_paradrop`, `t_replan`,
+  Jev client/advisor (`t_jev`), the Jev extension itself (`t_jev_ext`), how much Jev is told in a battle of 90
+  groups a side (`t_jev_size`), `t_paradrop`, `t_replan`,
   `t_under_fire` (bullets that pass close by are noticed, and are no hit), `t_hc`, `t_path`,
   `t_cache`, `t_assault`, tanks in twos (`t_armour_pairs`), `t_posts`, `t_recover`, `t_lz`, `t_air_ways`, where gunships attack from (`t_gunship_ways`), `t_support`,
   `t_i05_loadout` (per-vehicle loadout/AA cache invalidation and refresh, no anti-air vehicle without anti-air missiles),

@@ -885,6 +885,7 @@ private _started = 0;
             || { _infReady >= ([0.01, 0.5 * _infTotal] select ((_assault getOrDefault ["urban", false]) isEqualTo true)) };
 
         if (_ready > 0 && {(_assault get "firstArrive") < 0}) then {_assault set ["firstArrive", time]};
+        _assault set ["inPlace", _ready / (_power max 0.01)]; // (AIC_fnc_jevState)
         private _first = _assault get "firstArrive";
 
         // the enemy is where the force was to assemble, and nobody is there yet:
