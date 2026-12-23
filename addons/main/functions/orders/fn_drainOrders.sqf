@@ -111,7 +111,9 @@ private _fnc_attackOff = {
 };
 
 private _keep = [];
-private _due = [];   // [infantry 0 / other 1, def/retreat 0 / other 1, dueTime, index into _queue]
+private _due = [];   // [infantry 0 / other 1, def/retreat 0 / other 1, -m to go (attacks), dueTime, index into _queue]
+// (the squad with the longest way asks for a vehicle first)
+private _longFirst = ([_cmd, "ridesForAttack"] call AIC_fnc_getSetting) isEqualTo true;
 {
     _x params [["_dueTime", 0, [0]], ["_group", grpNull, [grpNull]], ["_task", "", [""]], ["_qPos", [], [[]]], ["_qObj", "", [""]], "", ["_stamp", -1, [0]]];
     if (isNull _group || {({alive _x} count (units _group)) == 0}) then {continue};
@@ -131,7 +133,9 @@ private _due = [];   // [infantry 0 / other 1, def/retreat 0 / other 1, dueTime,
     if (_task isEqualTo "") then {continue};
 
     if (_dueTime <= time) then {
-        _due pushBack [parseNumber ((_rec getOrDefault ["type", ""]) isNotEqualTo "INF"), parseNumber !(_task in ["RETREAT", "RTB", "DEFEND", "REINFORCE"]), _dueTime, _forEachIndex];
+        _due pushBack [parseNumber ((_rec getOrDefault ["type", ""]) isNotEqualTo "INF"), parseNumber !(_task in ["RETREAT", "RTB", "DEFEND", "REINFORCE"]),
+            if (_longFirst && {_task isEqualTo "ATTACK"} && {count _qPos >= 2}) then {0 - round ((leader _group) distance2D _qPos)} else {0},
+            _dueTime, _forEachIndex];
     } else {
         _keep pushBack _x;
     };
@@ -147,7 +151,7 @@ private _issued = 0;
 private _out = _cmd getOrDefault ["ordersOut", createHashMap];
 if !(_out isEqualType createHashMap) then {_out = createHashMap};
 {
-    (_queue select (_x select 3)) params ["", "_group", "_task", "_pos", "_objective", "_force"];
+    (_queue select (_x select 4)) params ["", "_group", "_task", "_pos", "_objective", "_force"];
     if ([_cmd, _group, _task, _pos, _objective, _force] call AIC_fnc_issueOrder) then {
         _issued = _issued + 1;
         // (a squad that waits for a ride has its order back in the queue: AIC_fnc_waitForRide)

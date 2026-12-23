@@ -1515,6 +1515,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `keepGunsManned` | true | In a place under attack a static weapon whose gunner is dead, or whose squad has left, gets another man within 100 m after about 20 s, and the men for the guns come from different squads. Off: it stays empty until a squad takes up its positions anew |
 | `dynamicSquads` | true | Squads split into teams to fit vehicles and to flank attacks, then merge again (off: squads stay whole) |
 | `stagedAssaults` | true | Ground attacks on objectives gather in an assembly area first and come in on a broad front (off: each group attacks as it arrives; `suppressiveFire`, `nightAssaults`, `attackStrengthCheck`, `hHour` and `marchWhileScouting` then do nothing) |
+| `ridesForAttack` | true | While an attack needs the trucks (ten minutes per operation at most) none goes for wounded who can wait, or tows; the squad with the longest way rides first; an empty truck on its way home takes the next squad; free trucks drive to the squads that attack next and pick up those on the march; help for a place of its own under attack comes before all of that; in calm times one truck (two of four or more) stands near the front |
 | `transportWaves` | true | A squad with more than 3 km to its attack waits for a vehicle to come back when that is faster than walking |
 | `orderOfMarch` | false | Off for now (see "Phased assaults"). The squads of an attack get on at one loading place and its vehicles go there in a column, armour first, with fixed distances; empty trucks drive home together (off: each vehicle sets out by itself as soon as it is loaded) |
 | `safeRoads` | true | Vehicles with a long way to go drive round the places the enemy holds. If no road leads round them, squads get off before the enemy and walk the rest (off: everybody takes the shortest road) |
@@ -1929,6 +1930,31 @@ for one that is out, one squad per vehicle and up to 100 seconds per kilometre;
 all others set off on foot at once. With less than half its force at the
 assembly area and more on the way, the assault waits up to 20 minutes for the
 next wave instead of 8. Squads that arrive after it has begun follow it in.
+
+The **trucks are for the attack** first (`ridesForAttack`). From the moment the
+next target is known no truck fetches wounded men who can wait or tows a broken
+vehicle, for ten minutes per operation at most; after that one truck at a time
+does. A man with less than ten minutes to live is always fetched. The squad with
+the longest way rides first. One with less than half of that way walks, but sets
+out up to four minutes later, so that it does not stand in front of the town
+alone. An empty truck on its way home turns round for the next squad instead of
+driving back to its base first. Free trucks think ahead: they drive to the
+squads that will go to the next target and wait there on the road (five minutes
+at most), and they pick up a squad that is already on the march with more than
+2 km to go, if it gets there sooner that way than on foot. They do the same for squads
+that walk from the rear to the next town after a loss.
+
+**Help for a place under attack** comes before all of that. From the alarm on no
+truck goes on an errand (ten minutes at most, dying men are still fetched), and
+two trucks come forward to the squads next to that place. Squads that go there
+on foot are picked up first, and an attack, or a squad that moves to another place,
+leaves them the vehicle it was about to take. A squad does not wait for a truck if it
+would be there sooner on foot.
+
+In calm times one truck, with four or more of them two, **stands near the front**
+instead of at the main base: with the reserve, with a quick-reaction force that is
+not at the main base, or else at the quiet place with the most squads. The main
+base always keeps one.
 
 An attack can **set out in a column** (`orderOfMarch`, off by default for now:
 in a test battle a column of six came apart because its vehicles had been loaded
@@ -2416,7 +2442,7 @@ from the RPT:
   (`t_reports`), wounded men (`t_wounded`,
   `t_wounded_edges`) and their collecting point (`t_wounded_point`), ammunition (`t_ammo`), surrender
   (`t_surrender`), air defences (`t_airdefence`), guns that move and answer
-  (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), supply convoys (`t_convoy`), planes
+  (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), whom the trucks serve first (`t_rides_first`), help for a place under attack before everything else (`t_rides_help`), trucks that drive ahead and pick up squads on the march (`t_rides_ahead`), a truck that stands near the front in calm times (`t_front_truck`), supply convoys (`t_convoy`), planes
   against a parked vehicle (`t_cas_vehicle`), vehicles that wait for their turn in
   a column (`t_column_turn`), a helicopter that cannot land
   (`t_f20_lz_home`), a squad joined into another (`t_emptied`), vehicles that

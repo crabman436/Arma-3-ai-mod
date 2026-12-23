@@ -677,6 +677,7 @@ if (isNull _tLeader) then { _tLeader = _drv; };
 private _rideLength = _pickupPos distance2D _dropPos;
 private _rideLimit = AIC_RIDE_TIMEOUT max (round (2 * _rideLength / (if (_isHeli || _isPlane) then { 35 } else { 8 }) + 240));
 
+_tRec deleteAt "errand"; // (it waited with the squads: AIC_fnc_ridesAhead)
 _tRec set ["task", "TRANSPORT"];
 _tRec set ["taskPos", +_dropPos];
 _tRec set ["taskTime", time];
