@@ -179,6 +179,7 @@ User-tunable values are settings, not constants.
 | `AIC_PLAYER_TRUCK_NEAR`, `AIC_PLAYER_TRUCK_WAIT`, `AIC_PLAYER_RIDE_LATE`, `AIC_PLAYER_RIDE_MIN`, `AIC_PLAYER_MAGS` | 60, 180, 45, 300, 6 | playerTruck: m around the place within which it is there; s it waits; s it waits for the others once the leader is in; least m of a ride; magazines a man |
 | `AIC_ZEUS_WALK`, `AIC_ZEUS_DRIVE` | 1.5, 5 | zeusOrder: m/s a group is given for the way to a waypoint of Zeus, on foot and in a vehicle |
 | `AIC_CHECK_GROUPS`, `AIC_CHECK_HQ`, `AIC_CHECK_FEW` | 60, 300, 5 | checkMission: s after the start when the troops are looked at; m within which a group must stand of a headquarters without a marker; ground groups below which garrisons leave few for attacks |
+| `AIC_CHECK_ATTACK` | 600 | checkAttack: s after the start when a commander who has attacked no place is asked why |
 | `AIC_OPENING_GROUND` | 1.5 | commanderLoop: s of real time at most for working out layouts and parking places before the first cycle |
 | `AIC_REPLAN_POLL` | 0.5 | commanderLoop: s between checks while waiting for the next cycle |
 | `AIC_BASE_ID` | `"BASE_HQ"` | id of the implicit HQ base objective (createCommander, collectObjectives, updateObjectives, garrisonStatus, garrisonCycle, transportCycle, allocateForces) |
@@ -315,6 +316,7 @@ Created by `AIC_fnc_createCommander`. Keys (all strings):
 | `"threats"` | array of threat cluster records | intel |
 | `"stance"` | `"OFFENSIVE"` / `"BALANCED"` / `"DEFENSIVE"` | strategy |
 | `"plan"` | array of assignment records (last plan) | strategy |
+| `"tooWeak"` | `[lacks, name, free, required]` — the place that lacked the least of those not attacked for want of troops in the last plan; missing when there was none | strategy (`AIC_fnc_allocateForces`), read by `AIC_fnc_checkAttack` |
 | `"ownPower"` | number — summed power of own groups | groups |
 | `"enemyPower"` | number — summed power of known enemies | intel |
 | `"lastPlanTime"` | number (`time`) | core |
@@ -535,6 +537,7 @@ Functions added by a later step are described in the section of that step.
 - `AIC_fnc_readSettings` — `[text, where(optional string)] call` → array of pairs from `name = value` parts divided by commas, semicolons or line breaks (true/on/yes, false/off/no, numbers, text); names what it cannot read. Names and types are looked at by `AIC_fnc_checkSettings` afterwards.
 - `AIC_fnc_presetSettings` — `["SMALL" | "LARGE" | "DEFENCE" or 1..3] call` → HashMap of settings, empty for anything else. The Eden field "Preset"; scripts can pass it to `AIC_fnc_createCommander`.
 - `AIC_fnc_checkMission` — `[commander, troops(optional bool, false)] call` → number of new notes. Called by `commanderLoop` before the first cycle (markers beginning with `aic_` that are none of ours, no objective but bases, a headquarters without marker where nobody stands) and with `true` in the first cycle after `AIC_CHECK_GROUPS` s (no groups under command and why, too few for garrisons).
+- `AIC_fnc_checkAttack` — `[commander] call` → `"STANCE"`, `"WEAK"` or `""`. Called once by the loop, `AIC_CHECK_ATTACK` s after the start, when no plan has had an ATTACK on a place so far: one note (`AIC_fnc_note`) with the reason, the numbers and what helps.
 - `AIC_fnc_requestReplan` — `[commander, reason(optional string), urgent(optional bool, false)] call` → bool. Asks for an early cycle (see the replan-on-contact extension).
 - `AIC_fnc_commanderCycle` — `[commander] call`. One full think step, in order (the numbers are the comments in `fn_commanderCycle.sqf`):
   1. `AIC_fnc_registerGroups` (pick up new groups, drop dead); after `AIC_fnc_dynSimCycle`: 11a. `AIC_fnc_cacheCycle`

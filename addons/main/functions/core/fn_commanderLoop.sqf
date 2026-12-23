@@ -67,6 +67,7 @@ sleep 1;
 // what the mission maker should know: the map now, the troops once scripts have made theirs
 [_cmd] call AIC_fnc_checkMission;
 private _troopsAt = time + AIC_CHECK_GROUPS;
+private _attackAt = time + AIC_CHECK_ATTACK;
 
 // what the ground says about each place, for the first cycle: it is kept for good, and shared (each
 // in one piece, so that the other commander, who asks for the same places, finds it done)
@@ -135,6 +136,14 @@ while { (_cmd getOrDefault ["enabled", false]) isEqualTo true } do {
     if (_troopsAt >= 0 && { time >= _troopsAt }) then {
         _troopsAt = -1;
         [_cmd, true] call AIC_fnc_checkMission;
+    };
+    // has he attacked a place by now? If not, the mission maker is told why
+    if (_attackAt >= 0) then {
+        if (((_cmd getOrDefault ["plan", []]) findIf { (_x getOrDefault ["task", ""]) isEqualTo "ATTACK" && { (_x getOrDefault ["objective", ""]) isNotEqualTo "" } }) >= 0) exitWith { _attackAt = -1; };
+        if (time >= _attackAt) then {
+            _attackAt = -1;
+            [_cmd] call AIC_fnc_checkAttack;
+        };
     };
     private _cycleEnd = time;
 

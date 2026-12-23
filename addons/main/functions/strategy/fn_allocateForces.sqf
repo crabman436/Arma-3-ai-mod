@@ -502,6 +502,7 @@ if (count _opPlace > 0 && {(_opPlace getOrDefault ["owner", sideUnknown]) isNotE
     && {(_opPlace getOrDefault ["owner", sideUnknown]) isNotEqualTo sideUnknown || {(_opPlace getOrDefault ["prevOwner", sideUnknown]) isNotEqualTo _side}}) then {_opPlace = createHashMap};
 
 private _plan = [];
+_cmd deleteAt "tooWeak";
 private _handled = createHashMap; // hashValue group -> true
 // counter-attacks inside a town belong to AIC_fnc_townDefence, squads that hold
 // out in their houses to AIC_fnc_holdOut
@@ -762,6 +763,12 @@ private _fnc_tooWeak = {
     params ["_target", "_free"];
     if ((_target get "task") != "ATTACK") exitWith {};
     private _obj = [_cmd, _target get "id"] call AIC_fnc_getObjective;
+    // the place that lacks the least in this cycle, for the mission maker (AIC_fnc_checkAttack)
+    private _lacks = (_target get "required") - _free;
+    private _least = _cmd getOrDefault ["tooWeak", []];
+    if (count _obj > 0 && {_least isEqualTo [] || {_lacks < (_least select 0)}}) then {
+        _cmd set ["tooWeak", [_lacks, _obj getOrDefault ["name", _target get "id"], _free, _target get "required"]];
+    };
     private _lost = _obj getOrDefault ["lostTime", -1e6];
     if ((_now - _lost) < AIC_LOST_TO_TIME) then {_obj set ["tooWeak", true]};
     if ((_now - _lost) > AIC_LOST_LATELY || {(_obj getOrDefault ["weakSaid", -1]) isEqualTo _lost}) exitWith {};

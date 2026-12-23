@@ -986,6 +986,8 @@
 #define AIC_CHECK_GROUPS 60
 #define AIC_CHECK_HQ 300
 #define AIC_CHECK_FEW 5
+// s after the start when a commander who has attacked no place yet is asked why (AIC_fnc_checkAttack)
+#define AIC_CHECK_ATTACK 600
 // a group Zeus has sent somewhere (AIC_fnc_zeusOrder): m/s it is given for the way, on foot and in a vehicle
 #define AIC_ZEUS_WALK 1.5
 #define AIC_ZEUS_DRIVE 5

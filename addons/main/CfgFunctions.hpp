@@ -23,6 +23,7 @@ class CfgFunctions
             class note {};
             class checkSettings {};
             class checkMission {};
+            class checkAttack {};
             class setSetting {};
             class readSettings {};
             class presetSettings {};
