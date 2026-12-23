@@ -1079,7 +1079,8 @@ enemies known near it. With `convoyEscorts` convoys are safer:
 
 With `vehicleRecovery` on, a ground vehicle that can't move any more, or whose
 crew is dead, is brought home once it is safe: no contact for two
-minutes and no enemies known within 400 m. A tower drives out to it, takes it on
+minutes, no enemies known within 400 m and no attack of its side going in
+within 1200 m. A tower drives out to it, takes it on
 two ropes and tows it to a parking place at the nearest base, at walking to
 cycling pace. Recovery vehicles (Bobcat) go first, then repair trucks, then
 empty transport trucks. A truck can tow cars and APCs; a tank needs a tracked
@@ -2014,6 +2015,10 @@ from the RPT:
   supply points (`t_supply`), towing (`t_tow`, `t_tow_ends`) and getting unstuck (`t_stuck`).
   supply points (`t_supply`), towing (`t_tow`), getting unstuck (`t_stuck`),
   going in behind the squad they carried (`t_ride_follow`) and
+  supply points (`t_supply`), towing (`t_tow`), taking a vehicle on
+  the ropes in a busy battle (`t_hitch`), getting unstuck (`t_stuck`),
+  going in behind the squad they carried (`t_ride_follow`), squads that go on
+  from where they are set down (`t_set_down`) and
   vehicles that come to the squads they pick up (`t_pickup`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
   Tanoa's main airport to the farthest airfield, delivered with their orders,

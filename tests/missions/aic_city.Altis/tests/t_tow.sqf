@@ -64,6 +64,12 @@ if (_near isNotEqualTo []) then {
     [_id, (_towers findIf { "tow" in ((_x select 1) call _fnc_rec) }) < 0, "with enemies near them nobody goes out"] call AIC_T_check;
 } else { [_id, "no threat could be set up"] call AIC_T_skip; };
 _c set ["threats", []];
+// nor while an assault of ours goes in close by
+private _fight = [_c, _af getPos [200, 110], "Fight", 100, 1, "MARKER"] call AIC_fnc_addObjective;
+_c set ["assaults", createHashMapFromArray [[_fight get "id", createHashMapFromArray [["state", "GO"]]]]];
+[_c] call AIC_fnc_towCycle;
+[_id, (_towers findIf { "tow" in ((_x select 1) call _fnc_rec) }) < 0, "nor while an assault goes in close by"] call AIC_T_check;
+_c set ["assaults", createHashMap];
 
 call _fnc_cycle;
 private _job = (((_towers select 0) select 1) call _fnc_rec) getOrDefault ["tow", createHashMap];
