@@ -201,6 +201,17 @@ private _fOk5AfterRel = [_fTgt5, _fCands, false, _fGarrisons, _fRelPow, true, ""
     && { (_fRelPow getOrDefault ["home_1", -1]) == 2 },
     "F04 checkAttackFeasibility: does not mutate garrisons[released], surplus, or releasedPower"] call AIC_T_check;
 
+// the reserve of an operation is no part of the guard: a place that can spare nobody does not keep it
+private _rGarrisons = createHashMapFromArray [["home_1", createHashMapFromArray [["surplus", 0], ["released", createHashMap]]]];
+private _fnc_reserveOk = {
+    params ["_flag"];
+    private _cand = createHashMapFromArray [["power", 8], ["rawPower", 8], ["type", "INF"], ["hv", "cand_r"], ["home", "home_1"], ["garrisoned", true], ["qrfBase", ""], ["outpost", []], ["opReserve", _flag]];
+    [_fTgt5, [_cand], false, _rGarrisons, createHashMap, true, ""] call AIC_fnc_checkAttackFeasibility
+};
+private _rOk = [true] call _fnc_reserveOk;
+private _gOk = [false] call _fnc_reserveOk;
+[_id, _rOk && { !_gOk }, format ["checkAttackFeasibility: the reserve may go (%1) although its place can spare nobody, one of the guard may not (%2)", _rOk, _gOk]] call AIC_T_check;
+
 // Wave 8 density sorting (eff / raw) packs higher-efficiency INF over lower-density ARMOR
 private _dGarrisons = createHashMapFromArray [
     ["home_1", createHashMapFromArray [["surplus", 10], ["released", createHashMap]]]

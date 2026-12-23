@@ -1,7 +1,8 @@
 // the next attack is ready when the first town falls (setting "keepPressure"): while it goes well
 // there the next aim is known and the reserve is kept for it, unless the attack gets stuck or
 // becomes expensive, also when the attackers are thrown out again; a lost base comes before the
-// next aim; after the capture the force sets out together; those who come later come in
+// next aim; after the capture the force sets out together, the reserve also when nobody else
+// can be spared; those who come later come in
 // waves; the vehicles are for the attack, not for what is left of a beaten squad
 #include "\z\aic\addons\main\script_component.hpp"
 
@@ -161,6 +162,18 @@ call _fnc_plan;
 _op = call _fnc_op;
 [_id, (_op getOrDefault ["main", ""]) == _nid && { (_op get "n") == 2 } && { (_op getOrDefault ["reserveTo", ""]) == _nid }, format ["the next operation starts in the same cycle ('%1', number %2)", _op getOrDefault ["main", ""], _op getOrDefault ["n", 0]]] call AIC_T_check;
 [_id, "gather" in _op && { ([_nid] call _fnc_on) isEqualTo [] } && { count (call _fnc_reserve) == count _res }, format ["too few are free for it: nobody sets out alone (%1)", count ([_nid] call _fnc_on)]] call AIC_T_check;
+// (the places behind can spare nobody: the reserve alone is enough for a weak place, and goes at once)
+_strong = 8;
+private _before = _squads apply { private _r = _x call _fnc_rec; ["task", "objective", "taskPos", "taskTime"] apply { [_x, _r getOrDefault [_x, false]] } };
+{ _x set ["garrison", 1000] } forEach [_base, _village];
+call _fnc_plan;
+private _alone = [_nid] call _fnc_on;
+[_id, "left" in _op && { (_res findIf { !(_x in _alone) }) < 0 }, format ["nobody else can be spared: the reserve sets out for a weak place all the same (%1 squads, %2 of the reserve)", count _alone, count _res]] call AIC_T_check;
+{ _x set ["garrison", 0] } forEach [_base, _village];
+{ private _r = _x call _fnc_rec; { _r set _x } forEach (_before select _forEachIndex) } forEach _squads;
+{ (_x call _fnc_rec) set ["opReserve", true] } forEach _res;
+{ _op deleteAt _x } forEach ["left", "wave"];
+_op set ["gather", time];
 _strong = 20;
 call _fnc_plan;
 private _out = [_nid] call _fnc_on;
