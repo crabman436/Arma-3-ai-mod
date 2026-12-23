@@ -22,8 +22,10 @@
         20 m in or out); a spot is good when it is dry, not on a road or a
         runway / taxiway (AIC_fnc_onRunway), free of buildings, walls, fences,
         trees and rocks within 4 m, flat (isFlatEmpty gradient 0.3), with no
-        vehicle, static or prop within 4 m and at least 8 m from every other
-        planned spot. Spots are scored by height above the centre plus a
+        static or prop within 4 m, 3 m off the ends of every vehicle that
+        stands there, off the parking places and supply stops of the place
+        (AIC_fnc_parkPlaces, worked out now for a base) and the posts of the
+        side's vehicles, and at least 8 m from every other planned spot. Spots are scored by height above the centre plus a
         bonus towards the threat; the best ones, at least 45 degrees apart,
         get the nests (HMG, GMG, HMG ... then AT, from
         AIC_fnc_staticClasses) facing outwards behind a sandbag wall (one
@@ -99,11 +101,35 @@ private _taken = [];
 private _terrain = ["BUILDING", "HOUSE", "CHURCH", "CHAPEL", "FUELSTATION", "HOSPITAL", "RUIN", "BUNKER", "FORTRESS",
     "VIEW-TOWER", "LIGHTHOUSE", "WALL", "FENCE", "TREE", "ROCK", "ROCKS", "POWER LINES", "TRANSMITTER", "POWERSOLAR", "POWERWIND"];
 // (what an AIC commander dug in there does not count: the same plan reuses it)
-private _blockPos = ((nearestObjects [_c, ["AllVehicles", "Static", "Thing"], _ring + 180, true]) select {
+// each: position, m to keep from it at least
+private _blocks = ((nearestObjects [_c, ["AllVehicles", "Static", "Thing"], _ring + 180, true]) select {
     !(_x isKindOf "CAManBase")
     && { !(_x isKindOf "Air" && { !isTouchingGround _x }) }
     && { (_x getVariable ["AIC_fortSide", sideUnknown]) isEqualTo sideUnknown }
-}) apply { getPosATL _x };
+}) apply {
+    private _room = 0;
+    if (_x isKindOf "LandVehicle") then {
+        (boundingBoxReal [_x, "Geometry"]) params ["_lo", "_hi"];
+        _room = 3 + ((_hi select 1) max -(_lo select 1));
+    };
+    [getPosATL _x, _room]
+};
+// where vehicles park or are posted, also those still on their way there
+if ((_obj getOrDefault ["isBase", false]) isEqualTo true && { ([_cmd, "useVehicleParks"] call AIC_fnc_getSetting) isEqualTo true }
+    && { ([_cmd, "spreadParking"] call AIC_fnc_getSetting) isEqualTo true }) then { [_obj] call AIC_fnc_parkPlaces; };
+private _parks = (_obj getOrDefault ["parkSlots", []]) apply { [_x, 8] };
+{
+    _parks pushBack [_x select 0, 10];
+    if (count _x > 5) then { _parks pushBack [_x select 5, 8]; };
+} forEach (_obj getOrDefault ["parkPlaces", []]);
+{
+    if !(_x isEqualType createHashMap) then { continue };
+    {
+        private _v = objectParent _x;
+        private _post = if (isNull _v) then { [] } else { _v getVariable ["AIC_vehPost", []] };
+        if (_post isNotEqualTo [] && { ((_post select 0) distance2D _c) < _ring + 180 }) then { _parks pushBackUnique [_post select 0, 10]; };
+    } forEach (units (_x getOrDefault ["group", grpNull]));
+} forEach (values (_cmd getOrDefault ["groupData", createHashMap]));
 // (the rotor of a helicopter reaches much farther than the hull of a truck)
 private _heliPos = (((nearestObjects [_c, ["Air"], _ring + 180, true]) select { isTouchingGround _x })
     + ((nearestObjects [_c, ["HeliH"], _ring + 180, true]) select { !(_x isKindOf "Land_HelipadEmpty_F") })) apply { getPosATL _x };
@@ -114,7 +140,8 @@ private _fnc_spot = {
     && { _onRoadOk || { !isOnRoad _p } }
     && { !([_p] call _fnc_onRunway) }
     && { (_taken findIf { (_x distance2D _p) < 8 }) < 0 }
-    && { (_blockPos findIf { (_x distance2D _p) < _clear }) < 0 }
+    && { (_blocks findIf { ((_x select 0) distance2D _p) < (_clear max (_x select 1)) }) < 0 }
+    && { (_parks findIf { ((_x select 0) distance2D _p) < (_x select 1) }) < 0 }
     && { (_heliPos findIf { (_x distance2D _p) < AIC_HELI_ROOM }) < 0 }
     && { (nearestTerrainObjects [_p, _terrain, _clear, false, true]) isEqualTo [] }
     && { ((ATLToASL _p) isFlatEmpty [-1, -1, 0.3, 3, 0, false, objNull]) isNotEqualTo [] }
@@ -144,10 +171,11 @@ private _fnc_angDiff = { params ["_a", "_b"]; abs (((_a - _b + 540) % 360) - 180
 
 private _items = [];
 private _fnc_add = { params ["_kind", "_cls", "_p", "_dir", ["_role", ""]]; _items pushBack [_kind, _cls, [_p select 0, _p select 1, 0], _dir % 360, _role]; };
-// a prop at a road's edge: dry, not on a runway, not inside a building or wall
+// a prop at a road's edge: dry, not on a runway, not inside a building or wall, not where a vehicle parks
 private _fnc_propOk = {
     params ["_p"];
     !surfaceIsWater _p && { !([_p] call _fnc_onRunway) }
+    && { (_parks findIf { ((_x select 0) distance2D _p) < (_x select 1) - 3 }) < 0 }
     && { (nearestTerrainObjects [_p, ["BUILDING", "HOUSE", "WALL", "FENCE", "ROCK", "ROCKS", "TREE"], 1.5, false, true]) isEqualTo [] }
 };
 // a sandbag wall in front of a gun (long) and at its sides (short)

@@ -101,9 +101,8 @@ if !(_key in _obj) then {
     };
     private _real = +_slots;
     // what is still to be dug in here (AIC_fnc_fortifyPlan)
-    private _dug = if (_isHeli) then {
-        (((_obj getOrDefault ["fort", createHashMap]) getOrDefault ["items", []]) select { (_x select 2) isEqualType [] }) apply { _x select 2 }
-    } else { [] };
+    private _dug = (((_obj getOrDefault ["fort", createHashMap]) getOrDefault ["items", []]) select { (_x select 2) isEqualType [] }) apply { _x select 2 };
+    private _digRoom = [8, AIC_HELI_ROOM] select _isHeli;
     for "_r" from 0 to (_rows - 1) do {
         for "_col" from 0 to (_cols - 1) do {
             private _p = (_centre getPos [(_r - (_rows - 1) / 2) * _size, _dir]) getPos [(_col - (_cols - 1) / 2) * _gap, _dir + 90];
@@ -112,7 +111,7 @@ if !(_key in _obj) then {
             if (!surfaceIsWater _p && {!isOnRoad _p} && {!([_p] call AIC_fnc_onRunway)}
                 && {(_otherSlots findIf { (_x distance2D _p) < _minSlotGap }) < 0}
                 && {(_real findIf { (_x distance2D _p) < 35 }) < 0}
-                && {(_dug findIf { (_x distance2D _p) < AIC_HELI_ROOM }) < 0}
+                && {(_dug findIf { (_x distance2D _p) < _digRoom }) < 0}
                 && {(_p isFlatEmpty [_gap * 0.4, -1, 0.3, _gap * 0.4, 0, false]) isNotEqualTo []}) then {
                 _slots pushBack _p;
                 if (_isHeli) then {
