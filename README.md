@@ -2386,7 +2386,9 @@ begun a smoke screen finishes it first. A battery that fired before an assault
 leaves at once too (`gunsLeaveAtOnce`), and another one lays the smoke for the
 assault. A side with a single battery gets that smoke later, from the new
 position, and now and then not at all: more than 75 seconds after the assault
-went in it is no use any more. Off: the battery stays up to 40 seconds longer
+went in it is no use any more. An assault that is ready while its only battery
+is being carried calls for its fire all the same and waits for it, a minute and
+a half at most if no shell has been fired by then. `gunsLeaveAtOnce` off: the battery stays up to 40 seconds longer
 for the smoke, and is what the enemy's guns hit. The enemy answers the guns
 that fired last, and nobody after two minutes. Both settings are per commander: with
 `gunsMove` off, his guns neither move nor answer.

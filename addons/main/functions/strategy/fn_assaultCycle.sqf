@@ -25,7 +25,9 @@
  *   assault's power is in place or the fire has lasted AIC_ASSAULT_WAIT s
  *   (assault "underFireSince"). With artillery of its own (setting
  *   "useArtillery", at least one ARTY group with an alive gunner, canFire,
- *   HE ammo and range to the objective) the commander's "prepTarget" is set
+ *   HE ammo and range to the objective, or one whose guns are being carried to
+ *   the next position, group "AIC_gunsCarried", when some had the range before,
+ *   assault "artyCould") the commander's "prepTarget" is set
  *   once AIC_PREP_FIRE_READY of the power is at the assembly area (assault
  *   "prepTime"), strong enough and not waiting for its rest, and the GO waits until AIC_PREP_FIRE_DELAY s after that
  *   fire (called then if it was not yet, or is older than
@@ -225,6 +227,9 @@ private _records = (values _groupData) select {
 
 // artillery of our own that can prepare an objective (alive gunner, canFire, HE ammo)
 private _artyGuns = [];
+// (a battery being carried to its next position has nobody at its guns, but
+// stands again in about a minute: AIC_fnc_moveGuns)
+private _artyCarried = false;
 if (_useArtillery) then {
     private _seenVehs = [];
     {
@@ -237,6 +242,9 @@ if (_useArtillery) then {
                     _artyGuns pushBack _x;
                 };
             } forEach ([_x get "group", false, "HE"] call AIC_fnc_artyGuns);
+            if (!_artyCarried) then {
+                _artyCarried = (((_x get "group") getVariable ["AIC_gunsCarried", []]) findIf {alive _x && {([_x, "HE"] call AIC_fnc_gunRounds) > 0}}) >= 0;
+            };
         };
     } forEach _records;
 };
@@ -997,6 +1005,12 @@ private _started = 0;
                     }
                 }) >= 0
             }) >= 0
+        };
+        // (its guns are being carried just now: they count if some reached this place before)
+        if (_artyReady) then {
+            _assault set ["artyCould", true];
+        } else {
+            if (_artyCarried) then {_artyReady = (_assault getOrDefault ["artyCould", false]) isEqualTo true} else {_assault deleteAt "artyCould"};
         };
         private _prepTime = _assault getOrDefault ["prepTime", -1];
         if !(_prepTime isEqualType 0) then {_prepTime = -1};

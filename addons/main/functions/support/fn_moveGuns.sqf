@@ -16,7 +16,8 @@
  *   within AIC_GUN_AREA m of the first position, not nearer to a known
  *   enemy than that one, and no enemy is known within 500 m of it. The guns
  *   are busy (gun variable "AIC_gunBusy") until they stand again. Group
- *   variables "AIC_gunsMoving", "AIC_gunHome" (first position).
+ *   variables "AIC_gunsMoving", "AIC_gunHome" (first position), "AIC_gunsCarried"
+ *   (the guns that are taken down: AIC_fnc_assaultCycle waits for them).
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -120,6 +121,7 @@ private _limit = _began + 60 + _far * ([1, 0.4] select _onWheels);
 
 // ---------------------------------------------------------------- taken down
 private _packs = [];
+_group setVariable ["AIC_gunsCarried", _carry];
 {
     private _gun = _x;
     private _man = gunner _gun;
@@ -191,5 +193,6 @@ if (_packs isNotEqualTo []) then {sleep 8};
 {_x setVariable ["AIC_gunBusy", -1]} forEach _all;
 if (isNull _group) exitWith {};
 _group setVariable ["AIC_gunsMoving", nil];
+_group setVariable ["AIC_gunsCarried", nil];
 private _l = [_group] call AIC_fnc_groupLeader;
 ["%1: %2 changed position after its fire mission, %3 m in %4 s", [_cmd getOrDefault ["side", sideUnknown], groupId _group, round (_from distance2D _l), round (time - _began)]] call AIC_fnc_log;

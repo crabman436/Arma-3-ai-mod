@@ -205,6 +205,26 @@ _townObj set ["attackNeed", 1000];
 private _weak = call _fnc_cycle;
 [_id, _weak isEqualTo ["STAGE", false] && { (_a getOrDefault ["weakSince", -1]) >= 0 }, format ["all there, but too weak for the place: no fire yet %1", _weak]] call AIC_T_check;
 _townObj set ["attackNeed", 0];
+// the guns are being carried to another position just then (AIC_fnc_moveGuns: nobody sits at them):
+// the assault calls for its fire and waits, it does not go in without
+{
+    _x params ["_gun", "_g"];
+    _g setVariable ["AIC_gunsMoving", true];
+    _g setVariable ["AIC_gunsCarried", [_gun]];
+    { unassignVehicle _x; moveOut _x } forEach units _g;
+} forEach _guns;
+sleep 1;
+private _none = (_batteries findIf { ([_x, false, "HE"] call AIC_fnc_artyGuns) isNotEqualTo [] }) < 0;
+private _carried = call _fnc_cycle;
+[_id, _none && { _carried isEqualTo ["STAGE", true] }, format ["all there while the guns are being carried (nobody at them: %1): it calls for the fire and waits %2", _none, _carried]] call AIC_T_check;
+{
+    _x params ["_gun", "_g"];
+    private _man = (units _g) select 0;
+    _man assignAsGunner _gun;
+    _man moveInGunner _gun;
+    _g setVariable ["AIC_gunsMoving", nil];
+    _g setVariable ["AIC_gunsCarried", nil];
+} forEach _guns;
 private _t0 = time;
 private _goAt = -1;
 waitUntil {
