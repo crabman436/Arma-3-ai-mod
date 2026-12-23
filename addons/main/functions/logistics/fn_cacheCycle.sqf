@@ -8,6 +8,9 @@
         Cache (AIC_fnc_cacheGroup) a group that
           - is parked (AIC_fnc_dynSimCycle), INF, all men on foot, no player,
             at least 2 alive, no group variable "AIC_noCache" / "AIC_noDynSim";
+          - has no man but its leader with a variable name (Eden): he would be
+            another man afterwards, and a mission that asks "alive officer1"
+            would take him for dead;
           - is IDLE, or on DEFEND with its garrison in place ("garrisonDone");
           - has not been engaged for AIC_CACHE_CALM s;
           - has no scout drone in the air (AIC_fnc_droneCycle);
@@ -200,6 +203,8 @@ private _flying = (values (_cmd getOrDefault ["drones", createHashMap])) apply {
         // (so is the one to an attack: AIC_fnc_waitForRide)
         && { (time - ((_rec getOrDefault ["rideWait", []]) param [1, -1e6])) > (3 * AIC_WAVE_RETRY + 30) }
         && { !(_grp in _flying) }
+        // (a mission may ask for him by his name)
+        && { (_alive findIf { _x isNotEqualTo _leader && { (vehicleVarName _x) isNotEqualTo "" } }) < 0 }
         && { (_alive findIf { isPlayer _x || { !isNull objectParent _x } || { (_x getVariable ["AIC_operation", -1]) == _opN } }) < 0 }
         && { !([_lpos, _dist] call _fnc_near) };
     if (!_ok) then {
