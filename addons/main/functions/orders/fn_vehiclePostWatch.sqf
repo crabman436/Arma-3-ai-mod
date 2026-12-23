@@ -71,7 +71,7 @@ private _vehicles = [];
 while {call _fnc_live} do {
     private _ldr = [_group, false] call AIC_fnc_groupLeader;
     if (isNull _ldr) exitWith {};
-    private _leaderVeh = objectParent _ldr;
+    private _leaderVeh = [_ldr] call AIC_fnc_vehicleOf;
     // vehicles that died, lost their post, or lost their crew from this group drop out
     _vehicles = _vehicles select {
         private _vCheck = _x;

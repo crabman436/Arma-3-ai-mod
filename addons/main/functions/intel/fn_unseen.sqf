@@ -10,6 +10,8 @@
  *   0: ARRAY  - positions (ATL)
  *   1: NUMBER - (optional) m above the ground that must not be seen, default 2
  *   2: ARRAY  - (optional) who must not see it, default all living players
+ *               and the men in the mission variable "AIC_watchers" (a mission
+ *               maker's camera man)
  *
  * Returns:
  *   BOOL
@@ -22,7 +24,9 @@
 
 params [["_spots", [], [[]]], ["_height", 2, [0]], "_watchers"];
 
-if (isNil "_watchers") then {_watchers = (allPlayers - entities "HeadlessClient_F") select {alive _x}};
+if (isNil "_watchers") then {
+    _watchers = ((allPlayers - entities "HeadlessClient_F") + (missionNamespace getVariable ["AIC_watchers", []])) select {alive _x};
+};
 (_watchers findIf {
     private _man = _x;
     private _eye = eyePos _man;

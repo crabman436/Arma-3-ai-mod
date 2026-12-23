@@ -53,6 +53,7 @@ private _fnc_vehicles = {
     {
         private _v = objectParent _x;
         if (isNull _v) then {_v = _x getVariable ["AIC_dismounted", objNull]};
+        if (isNull _v) then {_v = _x getVariable ["AIC_rest", objNull]};
         if (alive _x && {!isNull _v} && {alive _v} && {_v isKindOf "LandVehicle"} && {!(_v isKindOf "StaticWeapon")}) then {_vs pushBackUnique _v};
     } forEach units _g;
     _vs
@@ -189,8 +190,11 @@ private _awayFrom = createHashMap;
         continue;
     };
     private _v = _next select 0;
-    if ((_job get "veh") isNotEqualTo _v) then {_job set ["veh", _v]; _job set ["vehAt", _now]; continue};
-    if ((_now - (_job get "vehAt")) < AIC_SUPPLY_WORK_TIME) then {continue};
+    if ((_job get "veh") isNotEqualTo _v) then {
+        {_job set _x} forEach [["veh", _v], ["vehAt", _now], ["work", [_cmd, _v, ([_v, true] call AIC_fnc_vehicleNeeds) arrayIntersect _roles, [objNull, _src] select (_kind isEqualTo "TRUCK")] call AIC_fnc_repairStart]];
+        continue;
+    };
+    if ((_now - (_job get "vehAt")) < (_job getOrDefault ["work", AIC_SUPPLY_WORK_TIME])) then {continue};
     private _todo = ([_v, true] call AIC_fnc_vehicleNeeds) arrayIntersect _roles;
     // at a base it comes out of the store, a quarter filling each, then out of
     // the truck (AIC_fnc_baseStock); what neither has is not done
@@ -230,7 +234,7 @@ private _new = 0;
         || {count (_rec getOrDefault ["recover", createHashMap]) > 0}) then {continue};
     private _g = _rec get "group";
     private _vehs = [_g] call _fnc_vehicles;
-    if (_vehs isEqualTo [] || {(_vehs findIf {!canMove _x || {(fuel _x) < 0.04} || {!alive (driver _x)}}) >= 0}
+    if (_vehs isEqualTo [] || {(_vehs findIf {!canMove _x || {(fuel _x) < 0.04} || {!alive ([_x] call AIC_fnc_driverOf)}}) >= 0}
         || {((units _g) findIf {isPlayer _x}) >= 0}) then {continue};
     // (its own supply spot is no reason to go anywhere)
     if ((_vehs findIf {([_x] call AIC_fnc_supplyRoles) isNotEqualTo []}) >= 0) then {continue};

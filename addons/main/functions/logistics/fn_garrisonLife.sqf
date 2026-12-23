@@ -54,10 +54,7 @@ private _sent = 0;
     if (_range > 0 && {(_players findIf {(_x distance2D _l) < _range}) < 0}) then {continue};
     private _id = _rec getOrDefault ["objective", ""];
     if !(_id in _calmAt) then {
-        private _obj = [_cmd, _id] call AIC_fnc_getObjective;
-        _calmAt set [_id, count _obj > 0 && {(_obj getOrDefault ["owner", sideUnknown]) isEqualTo _side}
-            && {(_now - (_obj getOrDefault ["alarmTime", -1e6])) > AIC_LIFE_CALM} && {(_now - (_obj getOrDefault ["alertTime", -1e6])) > AIC_LIFE_CALM}
-            && {([_cmd, _obj get "pos", AIC_LIFE_THREAT] call AIC_fnc_nearestThreat) isEqualTo []}];
+        _calmAt set [_id, [_cmd, _id] call AIC_fnc_placeCalm];
         if (count _queued == 0) then {_queued = [_cmd] call AIC_fnc_queuedGroups};
     };
     if (!(_calmAt get _id) || {(hashValue _g) in _queued}) then {continue};

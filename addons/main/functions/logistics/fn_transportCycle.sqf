@@ -666,7 +666,7 @@ private _fnc_boardFallback = {
 
     // -------------------------------------------------- transport still there?
     private _tUnits = if (isNull _tGroup) then { [] } else { (units _tGroup) select { alive _x } };
-    private _drv = if (isNull _veh) then { objNull } else { driver _veh };
+    private _drv = [_veh] call AIC_fnc_driverOf; // (one on his way back to his seat counts)
     private _aboardNow = { !isNull _veh && { objectParent _x isEqualTo _veh } } count _units;
     private _lost = switch (true) do {
         case (_tUnits isEqualTo []): { "crew dead" };
@@ -702,7 +702,7 @@ private _fnc_boardFallback = {
     // the driver / pilot must lead the transport group (waypoints follow the
     // leader); a leader that dismounted or was swapped in would strand the ride
     private _tLeader = leader _tGroup;
-    if (_tLeader isNotEqualTo _drv && { !((objectParent _tLeader) isEqualTo _veh) }) then {
+    if (_tLeader isNotEqualTo _drv && { !(([_tLeader] call AIC_fnc_vehicleOf) isEqualTo _veh) }) then {
         [_tGroup, "selectLeader", _drv] call AIC_fnc_do;
         ["%1: %2 leader was outside %3, the driver now leads the group", [_side, groupId _tGroup, typeOf _veh]] call AIC_fnc_log;
     };

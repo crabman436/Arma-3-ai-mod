@@ -65,8 +65,8 @@ private _dir = _target getDir _leader;
 // does the group drive vehicles of its own (MOTOR: the infantry rides along)?
 private _vehicles = [];
 {
-    private _veh = objectParent _x;
-    if (alive _x && {!isNull _veh} && {_veh isKindOf "LandVehicle"} && {(group (driver _veh)) isEqualTo _group}) then {
+    private _veh = [_x] call AIC_fnc_vehicleOf;
+    if (alive _x && {!isNull _veh} && {_veh isKindOf "LandVehicle"} && {(group ([_veh] call AIC_fnc_driverOf)) isEqualTo _group}) then {
         _vehicles pushBackUnique _veh;
     };
 } forEach (units _group);

@@ -55,8 +55,8 @@ private _fnc_vehicles = {
     params ["_m"];
     private _list = [_m get "veh"];
     {
-        private _v = objectParent _x;
-        if (alive _x && {!isNull _v} && {alive _v} && {_v isKindOf "LandVehicle"} && {(driver _v) isEqualTo _x}) then {_list pushBackUnique _v};
+        private _v = [_x] call AIC_fnc_vehicleOf;
+        if (alive _x && {!isNull _v} && {alive _v} && {_v isKindOf "LandVehicle"} && {([_v] call AIC_fnc_driverOf) isEqualTo _x}) then {_list pushBackUnique _v};
     } forEach (units (_m get "group"));
     _list
 };
@@ -85,10 +85,11 @@ private _fnc_hold = {
 private _fnc_go = {
     params ["_m"];
     {
-        _x setVariable ["AIC_columnHeld", nil];
+        private _v = _x;
+        _v setVariable ["AIC_columnHeld", nil];
         // (not one that stands for another reason)
-        if (alive _x && {isNil {_x getVariable "AIC_mineHeld"}} && {!(_x getVariable ["AIC_followHeld", false])} && {!(_x getVariable ["AIC_vehHeld", false])}) then {
-            [_x, "forceSpeed", -1] call AIC_fnc_do;
+        if (alive _v && {isNil {_v getVariable "AIC_mineHeld"}} && {(["AIC_followHeld", "AIC_vehHeld", "AIC_restHeld"] findIf {_v getVariable [_x, false]}) < 0}) then {
+            [_v, "forceSpeed", -1] call AIC_fnc_do;
         };
     } forEach (_m getOrDefault ["held", []]);
     _m set ["held", []];
@@ -119,7 +120,8 @@ private _fnc_on = {
     params ["_m"];
     private _v = _m get "veh";
     private _g = _m get "group";
-    !isNull _g && {(hashValue _g) in (_cmd getOrDefault ["groupData", createHashMap])} && {alive _v} && {canMove _v} && {alive (driver _v)} && {!isPlayer (driver _v)} && {(group (driver _v)) isEqualTo _g}
+    private _d = [_v] call AIC_fnc_driverOf;
+    !isNull _g && {(hashValue _g) in (_cmd getOrDefault ["groupData", createHashMap])} && {alive _v} && {canMove _v} && {alive _d} && {!isPlayer _d} && {(group _d) isEqualTo _g}
     && {(_g getVariable ["AIC_orderToken", 0]) isEqualTo (_m get "token")}
     && {!(_m get "ride") || {((_m get "rec") getOrDefault ["task", ""]) isEqualTo "TRANSPORT"}}
     && {(_v distance2D (_m get "goal")) > AIC_COLUMN_END}

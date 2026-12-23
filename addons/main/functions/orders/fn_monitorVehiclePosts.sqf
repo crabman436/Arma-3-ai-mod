@@ -80,7 +80,7 @@ if ((_rec getOrDefault ["garrisonToken", -1]) isNotEqualTo _token) then {
 private _age = time - (_rec getOrDefault ["garrisonTime", time]);
 
 // the vehicles of the group with a post
-private _leaderVeh = objectParent _leader;
+private _leaderVeh = [_leader] call AIC_fnc_vehicleOf;
 private _vehicles = [];
 {
     private _v = objectParent _x;

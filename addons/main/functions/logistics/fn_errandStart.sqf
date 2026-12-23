@@ -32,12 +32,13 @@ params [["_cmd", createHashMap, [createHashMap]], ["_rec", createHashMap, [creat
 private _grp = _rec getOrDefault ["group", grpNull];
 private _l = [_grp, false] call AIC_fnc_groupLeader;
 if (!isServer || {isNull _l} || {count _pos < 2}) exitWith {false};
-private _truck = objectParent _l;
+private _truck = [_l] call AIC_fnc_vehicleOf;
 if (isNull _truck) exitWith {false};
 
 [_cmd, _grp, false] call AIC_fnc_setGroupSim;
 [_grp] call AIC_fnc_clearWaypoints;
-if ((leader _grp) isNotEqualTo (driver _truck)) then {[_grp, "selectLeader", (driver _truck)] call AIC_fnc_do};
+private _drv = [_truck] call AIC_fnc_driverOf;
+if ((leader _grp) isNotEqualTo _drv) then {[_grp, "selectLeader", _drv] call AIC_fnc_do};
 [_grp, "setBehaviour", "SAFE"] call AIC_fnc_do;
 [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
 [_grp, "setSpeedMode", "NORMAL"] call AIC_fnc_do;

@@ -238,14 +238,17 @@ if (_useMorale) then {
             private _atCount = 0;
             {
                 private _veh = objectParent _x;
+                // (crew that rests or works beside its vehicle: AIC_fnc_crewOut)
+                private _own = if (isNull _veh) then {_x getVariable ["AIC_rest", objNull]} else {objNull};
+                if (!isNull _own && {alive _own}) then {_veh = _own};
                 _woundSum = _woundSum + (damage _x);
                 if (_useMorale) then {_skillSum = _skillSum + (skill _x)};
                 if (!isNull _veh) then {
-                    if ([_x, _veh] call _fnc_isRealCrew && {(_x getVariable ["AIC_gunnerOf", objNull]) isNotEqualTo _veh}) then {
+                    if ((_veh isEqualTo _own || {[_x, _veh] call _fnc_isRealCrew}) && {(_x getVariable ["AIC_gunnerOf", objNull]) isNotEqualTo _veh}) then {
                         _crewed pushBackUnique _veh;
                     };
                     if (alive _veh && {!(_veh isKindOf "StaticWeapon")}
-                        && {(group (driver _veh)) isEqualTo _grp || {(group (assignedDriver _veh)) isEqualTo _grp}}) then {
+                        && {(group ([_veh] call AIC_fnc_driverOf)) isEqualTo _grp || {(group (assignedDriver _veh)) isEqualTo _grp}}) then {
                         _driven pushBackUnique _veh;
                     };
                 } else {
@@ -406,6 +409,7 @@ if (_useMorale) then {
                     && {(locked _av) != 2}
                     && {(_lPosNow distance2D _av) < 300}
                     && {isNull (_x getVariable ["AIC_dismounted", objNull])}
+                    && {isNull (_x getVariable ["AIC_rest", objNull])}
                     && {isNull (_x getVariable ["AIC_gunnerOf", objNull])}
                 };
                 if (_foot isNotEqualTo []) then {

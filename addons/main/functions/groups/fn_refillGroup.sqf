@@ -141,7 +141,8 @@ if (_type in ["MOTOR", "MECH", "ARMOR"]) then {
     };
 
     {
-        if (isNull (driver _x) && { isNull (assignedDriver _x) || { !alive (assignedDriver _x) } } && { (_x emptyPositions "driver") > 0 }) then {
+        // (the seats of a crew that rests beside its vehicle are not free: AIC_fnc_crewOut)
+        if (isNull ([_x] call AIC_fnc_driverOf) && { isNull (assignedDriver _x) || { !alive (assignedDriver _x) } } && { (_x emptyPositions "driver") > 0 }) then {
             _seats pushBack ["assignAsDriver", _x];
         };
     } forEach _vehicles;
@@ -152,7 +153,7 @@ if (_type in ["MOTOR", "MECH", "ARMOR"]) then {
     } forEach _vehicles;
     {
         private _veh = _x;
-        private _claimedPaths = [];
+        private _claimedPaths = ((_veh getVariable ["AIC_restCrew", []]) select {alive (_x select 0)}) apply {_x select 2};
         {
             if ((assignedVehicle _x) isEqualTo _veh) then {
                 private _vr = assignedVehicleRole _x;

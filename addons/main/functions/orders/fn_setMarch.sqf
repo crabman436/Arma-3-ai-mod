@@ -51,8 +51,8 @@ private _vehicles = [];
 {
     if (alive _x && {!isPlayer _x}) then {
         _autoUnits pushBack _x;
-        private _veh = objectParent _x;
-        if (!isNull _veh && {(group (driver _veh)) isEqualTo _group} && {_veh isKindOf "LandVehicle"} && {!(_veh isKindOf "StaticWeapon")}) then {
+        private _veh = [_x] call AIC_fnc_vehicleOf;
+        if (!isNull _veh && {(group ([_veh] call AIC_fnc_driverOf)) isEqualTo _group} && {_veh isKindOf "LandVehicle"} && {!(_veh isKindOf "StaticWeapon")}) then {
             _vehicles pushBackUnique _veh;
         };
     };
@@ -83,7 +83,7 @@ if (_on) then {
             _x setVariable ["AIC_marchConvoy", true];
             [_x, "setConvoySeparation", AIC_CONVOY_SEPARATION] call AIC_fnc_do;
         } forEach _vehicles;
-        private _lead = vehicle (leader _group);
+        private _lead = [leader _group] call AIC_fnc_vehicleOf;
         if !(_lead in _vehicles) then {_lead = _vehicles select 0};
         if ((getNumber (configOf _lead >> "maxSpeed")) > 0) then {
             _lead setVariable ["AIC_marchSpeed", true];

@@ -1151,7 +1151,7 @@ if (_useAir && {_flyWeather}) then {
         if ((_rec getOrDefault ["strength", 1]) <= _retreatThreshold) then { continue };
 
         private _veh = objectParent ([_grp] call AIC_fnc_groupLeader);
-        if (isNull _veh || { !alive _veh } || { !alive (driver _veh) } || { !canMove _veh } || { !canFire _veh } || { fuel _veh < 0.25 }) then { continue };
+        if (isNull _veh || { !alive _veh } || { !alive ([_veh] call AIC_fnc_driverOf) } || { !canMove _veh } || { !canFire _veh } || { fuel _veh < 0.25 }) then { continue };
         if (!_heliWeather && { _veh isKindOf "Helicopter" }) then { continue };
 
         // require a manned armed turret or manned aircraft pylon turret

@@ -52,12 +52,19 @@ private _infScore = 0;
 private _vehicles = [];
 private _vehUnits = createHashMap;    // hashValue veh -> units of this group inside it
 private _vehPaxCount = createHashMap; // hashValue veh -> known passenger/dismounted count
+private _resting = [];                // vehicles with crew of this group beside them (AIC_fnc_crewOut)
 
 // men a garrison let out of their vehicle (AIC_fnc_monitorVehiclePosts) are
 // still its passengers: counted with that vehicle below, not as infantry
 {
     private _unit = _x;
     private _veh = objectParent _unit;
+    private _own = if (isNull _veh) then {_unit getVariable ["AIC_rest", objNull]} else {objNull};
+    if (!isNull _own && {alive _own} && {!_filter || {_own in _known}}) then {
+        _vehicles pushBackUnique _own;
+        _resting pushBackUnique _own;
+        continue;
+    };
     private _dm = if (isNull _veh) then {_unit getVariable ["AIC_dismounted", objNull]} else {objNull};
     if (!isNull _dm && {alive _dm} && {!_filter || {_dm in _known}}) then {
         _vehicles pushBackUnique _dm;
@@ -119,7 +126,7 @@ private _scores = createHashMap;
         }
     };
 
-    if (_crewIdx >= 0) then {
+    if (_crewIdx >= 0 || {_veh in _resting}) then {
         private _vType = [_veh] call AIC_fnc_vehicleType;
         _scores set [_vType, (_scores getOrDefault [_vType, 0]) + (_typeWeights getOrDefault [_vType, 1])];
     } else {

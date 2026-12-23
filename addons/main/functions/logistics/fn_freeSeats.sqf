@@ -44,6 +44,7 @@ private _free = {
 private _ownNeed = if (isNull _grp) then { 0 } else {
     {
         alive _x && { isNull objectParent _x } && { (assignedVehicle _x) in [objNull, _veh] }
+        && { isNull (_x getVariable ["AIC_rest", objNull]) } // (crew beside it: no cargo seat)
     } count (units _grp)
 };
 

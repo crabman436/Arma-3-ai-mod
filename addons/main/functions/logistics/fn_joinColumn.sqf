@@ -41,9 +41,9 @@ params [["_cmd", createHashMap, [createHashMap]], ["_group", grpNull, [grpNull]]
 if (!isServer || {count _cmd == 0} || {isNull _group} || {count _goal < 2}) exitWith {false};
 if !(([_cmd, "orderOfMarch"] call AIC_fnc_getSetting) isEqualTo true) exitWith {false};
 private _rec = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _group, createHashMap];
-private _veh = objectParent (leader _group);
+private _veh = [leader _group] call AIC_fnc_vehicleOf;
 if (count _rec == 0 || {isNull _veh} || {!(_veh isKindOf "LandVehicle")} || {_veh isKindOf "StaticWeapon"} || {!canMove _veh}
-    || {(group (driver _veh)) isNotEqualTo _group} || {((crew _veh) findIf {isPlayer _x}) >= 0}
+    || {(group ([_veh] call AIC_fnc_driverOf)) isNotEqualTo _group} || {((crew _veh) findIf {isPlayer _x}) >= 0}
     || {(_veh distance2D _goal) < AIC_COLUMN_LEAST}) exitWith {false};
 private _home = _objective isEqualTo "";
 private _ride = !_home && {(_rec getOrDefault ["task", ""]) isEqualTo "TRANSPORT"};
