@@ -131,6 +131,18 @@ private _fnc_state = {
     [_progress, _lost, _cleared > 0 || {_in >= 4}]
 };
 
+// the reserve waits at the held place nearest to the main attack
+private _fnc_waitAt = {
+    params ["_mainPos"];
+    private _place = "";
+    private _bestD = 1e12;
+    {
+        private _d = (_x get "pos") distance2D _mainPos;
+        if ((_x getOrDefault ["owner", sideUnknown]) isEqualTo _side && {_d < _bestD}) then {_bestD = _d; _place = _x get "id"};
+    } forEach _objectives;
+    _place
+};
+
 // ---------------------------------------------------------------------------
 // the running operation
 // ---------------------------------------------------------------------------
@@ -201,7 +213,9 @@ if (count _op > 0) then {
         // (the planner waits for the scout it sent there: that is no delay of ours)
         if (((values _groupData) findIf {_x isEqualType createHashMap && {(_x getOrDefault ["task", ""]) isEqualTo "RECON"} && {(_x getOrDefault ["objective", ""]) isEqualTo _main}
             && {!isNull (_x getOrDefault ["group", grpNull])}}) >= 0) then {_op set ["waitFrom", time]};
-        if ((_men getOrDefault [_main, []]) isEqualTo [] && {(time - ((_op get "start") max (_op getOrDefault ["waitFrom", -1e9]))) > AIC_OP_STALE}) exitWith {
+        // (or all who did are dead and no staged assault, which would fail, tells us so)
+        private _sentThere = _men getOrDefault [_main, []];
+        if ((_sentThere isEqualTo [] || {!(_main in _assaults) && {(_sentThere findIf {alive _x}) < 0}}) && {(time - ((_op get "start") max (_op getOrDefault ["waitFrom", -1e9]))) > AIC_OP_STALE}) exitWith {
             (_byId get _main) set ["opSkipUntil", time + 2 * AIC_OP_STALE];
             // (one of the supporting attacks under way: that is the main attack then)
             private _on = _supports select {(_men getOrDefault [_x, []]) isNotEqualTo [] && {!([_x] call _fnc_ours)}};
@@ -212,6 +226,11 @@ if (count _op > 0) then {
             false
         };
         false
+    };
+
+    // the place where the reserve waits was lost
+    if (!_done && {(_op get "reserveTo") isEqualTo ""} && {!([_op get "place"] call _fnc_ours)}) then {
+        _op set ["place", [(_byId get (_op get "main")) get "pos"] call _fnc_waitAt];
     };
 
     // the reserve goes where it goes well
@@ -261,13 +280,7 @@ if (count _op == 0 && {_stance != "DEFENSIVE"} && {time >= (_cmd getOrDefault ["
         if (_o isNotEqualTo _mainObj && {(_x select 0) > 0 || {((_o get "pos") distance2D _mainPos) < AIC_OP_SUPPORT_RANGE}}) then {_supports pushBack (_o get "id")};
     } forEach _order;
     if (count _supports > AIC_ATTACKS_MAX) then {_supports resize AIC_ATTACKS_MAX};
-    // the reserve waits at the held place nearest to the main attack
-    private _place = "";
-    private _bestD = 1e12;
-    {
-        private _d = (_x get "pos") distance2D _mainPos;
-        if ((_x getOrDefault ["owner", sideUnknown]) isEqualTo _side && {_d < _bestD}) then {_bestD = _d; _place = _x get "id"};
-    } forEach _objectives;
+    private _place = [_mainPos] call _fnc_waitAt;
     private _n = (_cmd getOrDefault ["operationCount", 0]) + 1;
     _cmd set ["operationCount", _n];
     _op = createHashMapFromArray [
