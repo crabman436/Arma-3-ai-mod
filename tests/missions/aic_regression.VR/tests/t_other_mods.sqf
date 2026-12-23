@@ -26,6 +26,26 @@ private _asked = 0;
 ];
 [_id, _wrong isEqualTo [] && { _asked >= 12 }, format ["what %1 magazines do; wrong: %2", _asked, _wrong]] call AIC_T_check;
 
+// ---- which shell goes into which mission: [magazine, HE, smoke, illumination]
+_wrong = [];
+_asked = 0;
+{
+    _x params ["_mag", "_want"];
+    if !(["CfgMagazines", _mag] call _fnc_has) then { continue };
+    _asked = _asked + 1;
+    private _is = ["HE", "SMOKE", "ILLUM"] apply { ([_mag, _x] call AIC_fnc_artilleryMagScore) >= 0 };
+    if (_is isNotEqualTo _want) then { _wrong pushBack [_mag, _is]; };
+} forEach [
+    ["32Rnd_155mm_Mo_shells", [true, false, false]], ["6Rnd_155mm_Mo_smoke", [false, true, false]], ["2Rnd_155mm_Mo_LG", [false, false, false]],
+    ["2Rnd_155mm_Mo_guided", [false, false, false]], ["6Rnd_155mm_Mo_mine", [false, false, false]], ["2Rnd_155mm_Mo_Cluster", [true, false, false]],
+    ["8Rnd_82mm_Mo_shells", [true, false, false]], ["8Rnd_82mm_Mo_Smoke_white", [false, true, false]], ["8Rnd_82mm_Mo_Flare_white", [false, false, true]],
+    ["12Rnd_230mm_rockets", [true, false, false]],
+    ["rhs_mag_d832du_10", [false, true, false]], ["rhs_mag_3vs25m_10", [false, false, true]], ["rhs_mag_s463", [false, false, true]],
+    ["rhs_mag_155mm_m712_2", [false, false, false]], ["rhs_mag_155mm_raams_1", [false, false, false]], ["rhs_mag_atomic_2a33", [false, false, false]],
+    ["rhs_mag_3of56_5", [true, false, false]], ["CUP_12Rnd_MLRS_HE", [true, false, false]]
+];
+[_id, _wrong isEqualTo [] && { _asked >= 9 }, format ["which missions %1 shells are for (HE, smoke, light); wrong: %2", _asked, _wrong]] call AIC_T_check;
+
 // ---- weapons: every armed vehicle of the game's own armies stays armed
 _wrong = [];
 _asked = 0;
