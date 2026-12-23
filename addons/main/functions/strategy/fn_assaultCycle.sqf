@@ -768,7 +768,8 @@ private _started = 0;
             || {_maxStageOver}
             || {_ready > 0 && {_infOk} && {_ready >= (AIC_ASSAULT_READY * _power)}}
             || {_first >= 0 && {(time - _first) > AIC_ASSAULT_WAIT} && {_riding isEqualTo []} && {_pending isEqualTo []}}
-            || {_first >= 0 && {(time - _first) > AIC_ASSAULT_MAX_WAIT}}
+            // (not with less than half the force while the next wave is on its way)
+            || {_first >= 0 && {(time - _first) > ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select (_ready < (0.5 * _power) && {_riding isNotEqualTo [] || {_pending isNotEqualTo []}}))}}
             || {_totalFrom >= 0 && {(time - _totalFrom) > AIC_ASSAULT_MAX_TOTAL}}
             || {_early}
         };

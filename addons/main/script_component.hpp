@@ -217,6 +217,14 @@
 #define AIC_SWEEP_CLEAR 80
 #define AIC_SWEEP_SHARE 120
 #define AIC_SWEEP_BLOCKS_IN 2
+// waves (AIC_fnc_waitForRide): with more than DISTANCE m to go, a squad without
+// a ride waits up to WAIT_PER_KM s per km for a vehicle that is out, asking
+// again every RETRY s. An assault with less than half its power in place and
+// more on the way waits STAGE_WAIT s for them instead of AIC_ASSAULT_MAX_WAIT
+#define AIC_WAVE_DISTANCE 3000
+#define AIC_WAVE_WAIT_PER_KM 100
+#define AIC_WAVE_RETRY 20
+#define AIC_WAVE_STAGE_WAIT 1200
 
 // ---------------------------------------------------------------- crowds
 // this many infantry groups with their leaders this close (m) are a crowd:

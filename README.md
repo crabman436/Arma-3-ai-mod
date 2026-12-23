@@ -850,6 +850,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `garrisonManStatics` | true | Infantry garrisons man empty static weapons in their area |
 | `dynamicSquads` | true | Squads split into teams to fit vehicles and to flank attacks, then merge again |
 | `stagedAssaults` | true | Ground attacks on objectives gather in an assembly area first and come in on a broad front |
+| `transportWaves` | true | A squad with more than 3 km to its attack waits for a vehicle to come back when that is faster than walking |
 | `blockAssaults` | true | Assaults take a large town block by block instead of sweeping it from the edge to the middle (see "Phased assaults, reserves and quick-reaction forces") |
 | `useVehicleParks` | true | Vehicles wait in a motor pool at bases |
 | `spreadGroups` | true | Infantry groups that bunch up are spread out |
@@ -1129,6 +1130,13 @@ counts as cleared once a squad has stood on it for half a minute with no enemy
 seen within 80 m; the squad then goes for the next one. If enemies come back into
 a cleared block, it has to be taken again. The reserve follows once two blocks
 are cleared.
+
+A **long attack comes in waves** that fit the vehicles there are
+(`transportWaves`). A squad with more than 3 km to go and no free vehicle waits
+for one that is out, one squad per vehicle and up to 100 seconds per kilometre;
+all others set off on foot at once. With less than half its force at the
+assembly area and more on the way, the assault waits up to 20 minutes for the
+next wave instead of 8. Squads that arrive after it has begun follow it in.
 
 **Quick-reaction forces** (`useQRF`, with `manageGarrisons`). Every base the
 general holds keeps its strongest motorised or mechanised group that is at the

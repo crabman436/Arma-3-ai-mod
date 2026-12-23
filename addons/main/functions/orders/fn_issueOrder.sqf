@@ -88,6 +88,9 @@
  *       "airliftDistance" or over water between two held airfields puts the
  *       squad on a transport plane (AIC_fnc_airliftFor), several squads per
  *       plane.
+ *     - An unforced ATTACK of an INF group that found no ride can wait for a
+ *       vehicle that is out (AIC_fnc_waitForRide): the order is queued again,
+ *       the group keeps its current task and the function returns true.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -408,6 +411,11 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
         };
     };
 };
+// every vehicle is out: wait for one to come back when that is faster than
+// walking (its order is queued again)
+if (_task == "ATTACK" && {_type == "INF"} && {!_force} && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}
+    && {[_cmd, _group, _pos, _objective] call AIC_fnc_waitForRide}) exitWith {true};
+_record deleteAt "rideWait";
 if (_task isEqualTo "TRANSPORTED") exitWith {
     [_group, false] call AIC_fnc_setMarch;
     _record set ["staged", false];

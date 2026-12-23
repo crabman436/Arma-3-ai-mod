@@ -1228,7 +1228,9 @@ A place whose built-up area is wider than `AIC_POST_LARGE` (200 m) is held in po
 - `AIC_fnc_sweepBlocks` (strategy, new) — `[commander, assault, attacking records] call` → groups sent on. Called by `assaultCycle` in GO. Cleared: the leader within `AIC_SWEEP_NEAR` 60 m of the post for `AIC_SWEEP_TIME` 30 s and no contact seen in the last `AIC_SWEEP_FRESH` 60 s within `AIC_SWEEP_CLEAR` 80 m; opened again by a contact within 0.4 x `AIC_BLOCK_SIZE`. The next order goes through `issueOrder` (forced ATTACK on the objective).
 - `AIC_fnc_orderAssault` GO, infantry with a block: line of departure, then SAD on the block's post. `AIC_fnc_issueOrder`: a group inside the objective radius still gets no assembly area, but while such an assault is in GO it gets its next block from it.
 - `AIC_fnc_assaultCycle`: with blocks the "reached the objective" rule for the reserve waits for `AIC_SWEEP_BLOCKS_IN` 2 cleared blocks.
-- Test: `aic_city.Altis` `t_sweep`.
+- `AIC_fnc_waitForRide` (logistics, new) — `[commander, group, pos, objectiveId] call` → BOOL. Setting `"transportWaves"` (default true). Called by `issueOrder` for an unforced INF ATTACK without a ride: more than `AIC_WAVE_DISTANCE` 3000 m to go, task IDLE / DEFEND / PATROL, fewer squads waiting than MOTOR / MECH / HELI vehicles with enough cargo and FFV seats on TRANSPORT or RTB, waited less than `AIC_WAVE_WAIT_PER_KM` 100 s per km: the order is queued again (`AIC_WAVE_RETRY` 20 s) and `issueOrder` returns true. Record key `"rideWait"` (`[since, last asked]`).
+- `AIC_fnc_assaultCycle` STAGE: less than half the power in place and members riding or orders queued: `AIC_WAVE_STAGE_WAIT` 1200 s after the first arrival instead of `AIC_ASSAULT_MAX_WAIT`.
+- Tests: `aic_city.Altis` `t_sweep`, `aic_regression.VR` `t_waves`.
 
 # Recovery of broken groups 2026-11-07 (as built)
 

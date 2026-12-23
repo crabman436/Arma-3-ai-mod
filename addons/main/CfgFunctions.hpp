@@ -172,6 +172,7 @@ class CfgFunctions
             class isLanded {};
             class freeSeats {};
             class findTransport {};
+            class waitForRide {};
             class orderTransport {};
             class joinRide {};
             class transportRelocateLz {};
