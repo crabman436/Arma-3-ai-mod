@@ -18,9 +18,9 @@ private _night = sunOrMoon < 0.5;
 // the defenders: dug in, they hold their ground
 private _def = [east, _pos, 6] call AIC_T_squad;
 { _x disableAI "PATH"; _x setUnitPos "MIDDLE"; } forEach units _def;
-// the attackers, 1.4 km out: two squads without night vision, an APC
+// the attackers, 900 m out: two squads without night vision, an APC
 private _atk = [];
-for "_i" from 0 to 1 do { _atk pushBack ([west, ([0, -1400] call AIC_T_at) vectorAdd [(_i - 0.5) * 60, 0, 0], 7] call AIC_T_squad); };
+for "_i" from 0 to 1 do { _atk pushBack ([west, ([0, -900] call AIC_T_at) vectorAdd [(_i - 0.5) * 60, 0, 0], 7] call AIC_T_squad); };
 {
     {
         _x unlinkItem (hmd _x);
@@ -42,7 +42,7 @@ for "_i" from 0 to 1 do { _atk pushBack ([west, ([0, -1400] call AIC_T_at) vecto
         }];
     } forEach units _x;
 } forEach _atk;
-([ "B_APC_Wheeled_01_cannon_F", ([80, -1400] call AIC_T_at)] call AIC_T_veh) params ["_apc", "_apcG"];
+([ "B_APC_Wheeled_01_cannon_F", ([80, -900] call AIC_T_at)] call AIC_T_veh) params ["_apc", "_apcG"];
 AIC_T_sbfShots = 0;
 _apc addEventHandler ["Fired", { AIC_T_sbfShots = AIC_T_sbfShots + 1; }];
 // a mortar section, 1.1 km out, with its HE, smoke and flares
