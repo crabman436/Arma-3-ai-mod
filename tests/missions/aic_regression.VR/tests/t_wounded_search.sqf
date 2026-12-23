@@ -123,3 +123,29 @@ _rec set ["task", "ATTACK"];
 ([_own] call _fnc_entry) deleteAt "tryAt";
 _s = [{ (_own call _fnc_state) isEqualTo "STABLE" }, 200] call _fnc_until;
 [_id, (_own call _fnc_state) isEqualTo "STABLE" && { alive _own }, format ["the next one bandages him, after %1 s", _s]] call AIC_T_check;
+
+// --- a squad in one group with its tank (a group of type ARMOR) ------------------------------------------------
+(["B_MBT_01_cannon_F", [-1200, 0] call AIC_T_at] call AIC_T_veh) params ["", "_both"];
+for "_i" from 1 to 6 do { _both createUnit ["B_Soldier_F", [-1200 + 3 * _i, 20] call AIC_T_at, [], 0, "NONE"] };
+private _doc = _both createUnit ["B_medic_F", [-1200, 20] call AIC_T_at, [], 0, "NONE"];
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+[_c] call AIC_fnc_woundedCycle;
+private _rb = (_c get "groupData") getOrDefault [hashValue _both, createHashMap];
+private _foot = (units _both) select { isNull objectParent _x && { _x isNotEqualTo _doc } };
+[_id, (_rb getOrDefault ["type", ""]) isEqualTo "ARMOR" && { count _foot == 6 }, format ["setup: a tank with a squad in its group (%1, %2 men on foot and the medic)", _rb getOrDefault ["type", ""], count _foot]] call AIC_T_check;
+{
+    _x params ["_man", "_m"];
+    [_man, (getPosATL _doc) getPos [_m, 0]] call _fnc_down;
+    [_man] call _fnc_long;
+    private _was = _man call _fnc_state;
+    _rb set ["lastHit", -1e6];
+    [_c] call AIC_fnc_woundedCycle;
+    sleep 0.5;
+    [_id, _was isEqualTo "BLEED" && { (_man call _fnc_state) isEqualTo "TREAT" } && { _doc getVariable ["AIC_helping", false] }, format ["its medic goes to a man %1 m away (%2, then %3)", _m, _was, _man call _fnc_state]] call AIC_T_check;
+    // (that is enough: nobody waits until he is on his feet)
+    _man setDamage 1;
+    private _t0 = time;
+    waitUntil { sleep 0.5; !(_doc getVariable ["AIC_helping", false]) || { time - _t0 > 15 } };
+} forEach [[_foot select 0, 15], [_foot select 1, 150]];

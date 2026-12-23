@@ -78,7 +78,11 @@ private _low = [];
     private _type = _x getOrDefault ["type", ""];
     // (a tank with a squad in its group: more men than its crews)
     if (!(_type in ["INF", "MOTOR", "MECH"] || {_type isEqualTo "ARMOR" && {({alive _x} count (units (_x get "group"))) > AIC_CREW_MEN * ((count (_x getOrDefault ["ownVehicles", []])) max 1)}})
-        || {(_x getOrDefault ["transportOnly", false]) isEqualTo true}) then {continue};
+        || {(_x getOrDefault ["transportOnly", false]) isEqualTo true}) then {
+        // (not looked at any more: what its rifles had left must not keep the tank out of attacks; a stored one keeps it)
+        if ((_x getOrDefault ["cache", []]) isEqualTo []) then {_x deleteAt "ammo"; _x deleteAt "ammoAt"};
+        continue;
+    };
     private _engaged = _x getOrDefault ["lastEngaged", -1e6];
     // (looked at once to note what the men carry, then only after contacts; not while they are stored)
     // (while the shooting goes on in every second cycle only: every magazine of every man is counted)
