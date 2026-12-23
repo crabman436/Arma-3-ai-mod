@@ -102,8 +102,11 @@ Ready-made binaries live in `dist/` and are also produced by the
 `build-extension` GitHub Actions workflow (artifacts `aic_jev-windows` and
 `aic_jev-linux`). The committed files are the artifacts of
 [run 50951450002](https://github.com/crabman436/Arma-3-ai-mod/actions/runs/50951450002),
-built from commit `dfe86d9`. After a change in `src/`, put the artifacts of the
-new run there and update this line.
+built from commit `dfe86d9`. After a change in `src/`, `Cargo.toml` or
+`Cargo.lock`, put the artifacts of the new run there, update this line and run
+`python extension/aic_jev/check_dist.py --record` from the repository root. It
+notes in `dist/built-from.txt` which sources the binaries belong to; CI fails
+while the two do not match.
 
 glibc: CI builds `aic_jev_x64.so` inside an `ubuntu:20.04` container and checks
 that it needs no glibc newer than 2.31, so it runs on Ubuntu 20.04 / Debian 11
