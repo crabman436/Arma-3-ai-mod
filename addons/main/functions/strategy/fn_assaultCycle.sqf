@@ -606,6 +606,9 @@ private _started = 0;
     private _riding = _ridingByObj getOrDefault [_id, []];
     private _obj = [_cmd, _id] call AIC_fnc_getObjective;
     private _members = _attacking + _riding;
+    // (fought over and ours before: its help gathers, AIC_fnc_helpCycle. That
+    // is no failed attack, and the help may come again at once)
+    private _oursYet = (_obj getOrDefault ["owner", sideUnknown]) isEqualTo sideUnknown && {(_obj getOrDefault ["prevOwner", sideUnknown]) isEqualTo _side};
     // ordered there, but the order is still on its way (not yet ATTACK)
     private _pending = (_queued getOrDefault [_id, []]) select {
         !((_x getOrDefault ["task", ""]) isEqualTo "ATTACK" && {(_x getOrDefault ["objective", ""]) isEqualTo _id})
@@ -615,7 +618,7 @@ private _started = 0;
         || {_members isEqualTo [] && {_pending isEqualTo []} && {(time - (_assault get "time")) > 60}}) then {
         // every group dropped out (released as stuck, wiped out) with the
         // place still not ours: not planned on again at once
-        if (count _obj > 0 && {(_obj getOrDefault ["owner", sideUnknown]) isNotEqualTo _side}) then {
+        if (count _obj > 0 && {(_obj getOrDefault ["owner", sideUnknown]) isNotEqualTo _side} && {!_oursYet}) then {
             private _until = _obj getOrDefault ["failedUntil", -1];
             if !(_until isEqualType 0) then {_until = -1};
             private _newUntil = time + AIC_ASSAULT_FAIL_COOLDOWN / 3;
@@ -688,7 +691,7 @@ private _started = 0;
         // no new attack on it for a while, whatever ended it (an advised
         // abort too: otherwise the same groups are planned on it again);
         // "failReason" tells AIC_fnc_report how it ended
-        _obj set ["failedUntil", time + ([AIC_ASSAULT_FAIL_COOLDOWN, 0] select (_calledOff && {(_assault getOrDefault ["callOffWhy", ""]) isEqualTo "held"}))];
+        _obj set ["failedUntil", time + ([AIC_ASSAULT_FAIL_COOLDOWN, 0] select (_oursYet || {_calledOff && {(_assault getOrDefault ["callOffWhy", ""]) isEqualTo "held"}}))];
         _obj set ["failReason", ["advice", ["failed", "shaken"] select _shaken, _assault getOrDefault ["callOffWhy", "losses"]] select ([parseNumber _failed, 2] select _calledOff)];
         [_id] call _fnc_purgeQueued;
         if (_failed) then {

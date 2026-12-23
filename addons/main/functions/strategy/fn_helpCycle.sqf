@@ -13,15 +13,26 @@
  *       turns round when they are too weak). With less, or when the last
  *       attack on it has just failed or it was given up on purpose
  *       ("givenUntil"), those who ride are taken to the nearest place we hold;
- *       the others are the planner's.
+ *       the others are the planner's. (Until a scout has looked, more is
+ *       assumed there than the few enemies seen: AIC_WALKIN_GARRISON.)
  *     - It is being fought over (no owner, ours before) and its men will not
  *       last until the group is there: that group does not go in by itself, it
- *       gathers at the assembly area and goes in with the others. How long
- *       they last follows from how fast the number of our men in there fell in
+ *       gathers at the assembly area and goes in with the others, if all of
+ *       them and the men still in there are what an assault takes. With fewer
+ *       nobody waits outside: they go in as they come. How long
+ *       the men last follows from how fast their number fell in
  *       the last AIC_HELP_TREND s (objective "holders": [[time, men], ...]).
+ *       As soon as somebody is too late the planner is asked for all that an
+ *       assault takes (objective "helpNeed", AIC_fnc_allocateForces), not only
+ *       for the usual help.
  *       As long as the place is fought over the group has the record key
  *       "helpFor" (the place): the planner counts it as help on its way there
  *       and gives it nothing else to do (AIC_fnc_availableGroups).
+ *   The assault they gather for has the key "help": it is no attack of the
+ *   operation and takes nothing from it (AIC_fnc_allocateForces,
+ *   AIC_fnc_operationCycle). When the place falls and all of them are less
+ *   than AIC_HELP_LEAST of what it takes now, or the place is given up on
+ *   purpose, it is called off.
  *   A ride goes on with a new destination, the squad stays aboard: a vehicle
  *   stops AIC_DROP_OFFSET_GROUND m short of the assembly area and asks for a road
  *   round the enemy again (AIC_fnc_safeRoads), a helicopter gets a landing zone there (AIC_fnc_transportRelocateLz). One that is landing
@@ -29,7 +40,8 @@
  *   the order for afterwards changes. A quick-reaction force goes home as it
  *   does on foot (AIC_fnc_monitorOrders). The reserve of the operation (record
  *   "opReserve") is no help: it stays the reserve, and rides to the place where
- *   it waits now (operation "place", AIC_fnc_operationCycle).
+ *   it waits now (operation "place", AIC_fnc_operationCycle). Either goes to
+ *   the nearest place we hold if that one is lost.
  *   Runs after AIC_fnc_updateObjectives and before AIC_fnc_allocateForces.
  *
  * Parameters:
@@ -69,15 +81,24 @@ private _fnc_fought = {
     params ["_obj"];
     (_obj getOrDefault ["owner", _side]) isEqualTo sideUnknown && {(_obj getOrDefault ["prevOwner", sideUnknown]) isEqualTo _side}
 };
+// given up on purpose (AIC_fnc_frontPostures)
+private _fnc_given = {
+    params ["_obj"];
+    (_obj getOrDefault ["givenUntil", -1]) > time
+};
 
 // it is decided, or the group has something else to do: the planner's again
 {
     private _for = _x getOrDefault ["helpFor", ""];
     if (_for isEqualTo "") then {continue};
     if (!_on || {([_x] call _fnc_job) isNotEqualTo ["ATTACK", _for]} || {!([_places getOrDefault [_for, createHashMap]] call _fnc_fought)}
+        || {[_places getOrDefault [_for, createHashMap]] call _fnc_given}
         || {!(_for in (_cmd getOrDefault ["assaults", createHashMap]))}) then {_x deleteAt "helpFor"};
 } forEach _records;
-if (!_on) exitWith {0};
+if (!_on) exitWith {
+    {_x deleteAt "helpNeed"} forEach _objectives;
+    0
+};
 
 // --- who is on his way where ---------------------------------------------------
 private _byPlace = createHashMap;
@@ -97,6 +118,9 @@ private _seen = (_cmd getOrDefault ["objThreats", []]) param [2, createHashMap];
 private _fnc_need = {
     params ["_obj"];
     private _known = (_obj getOrDefault ["estPower", 0]) max ((_seen getOrDefault [_obj get "id", []]) param [2, 0]);
+    private _lostAt = _obj getOrDefault ["lostTime", -1e6];
+    if ((_obj getOrDefault ["owner", _side]) isNotEqualTo sideUnknown && {(time - _lostAt) < AIC_EST_HALF_LIFE}
+        && {(_obj getOrDefault ["reconContacts", 0]) < 0 || {(_obj getOrDefault ["reconTime", -1e6]) < _lostAt}}) then {_known = _known max AIC_WALKIN_GARRISON};
     _known * ([1, 1.25] select ((_obj getOrDefault ["urban", false]) isEqualTo true)) * _goRatio
 };
 // (a squad counts for more in a town, a vehicle for less: AIC_fnc_assaultCycle)
@@ -109,6 +133,12 @@ private _fnc_power = {
         case "MECH": {[1.2, 1] select _town};
         default {[1.3, 0.7] select _town};
     })
+};
+private _fnc_powerOf = {
+    params ["_obj", "_recs"];
+    private _sum = 0;
+    {_sum = _sum + ([_obj, _x] call _fnc_power)} forEach _recs;
+    _sum
 };
 
 // s until it can be there
@@ -133,6 +163,7 @@ private _fnc_arrival = {
     _s + (_from distance2D _drop) * _perM + (_drop distance2D _pos) / AIC_HELP_WALK
 };
 
+private _changed = 0;
 // --- the ride goes on to another place, with another order at its end ---------------
 private _rides = [];
 private _helis = [];
@@ -217,6 +248,42 @@ private _fnc_kept = {
 };
 private _fnc_riding = {{(_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"} count _this};
 
+// a place we hold and keep
+private _fnc_held = {
+    params ["_obj"];
+    (_obj getOrDefault ["owner", sideUnknown]) isEqualTo _side && {!([_obj] call _fnc_given)} && {(_obj getOrDefault ["id", ""]) isNotEqualTo ""}
+};
+// those who ride turn round: the first of these places that is held, or the
+// nearest one we hold (or the HQ). Returns its id
+private _fnc_back = {
+    params ["_recs", ["_first", []]];
+    private _to = _first findIf {[_places getOrDefault [_x, createHashMap]] call _fnc_held};
+    private _id = if (_to >= 0) then {_first select _to} else {
+        private _at = getPosATL ([(_recs select 0) get "group"] call AIC_fnc_groupLeader);
+        private _near = (_objectives select {[_x] call _fnc_held}) apply {[(_x get "pos") distance2D _at, _x get "id"]};
+        _near sort true;
+        if (_near isEqualTo []) then {""} else {(_near select 0) select 1}
+    };
+    private _pos = if (_id isEqualTo "") then {_cmd getOrDefault ["hq", [0, 0, 0]]} else {(_places get _id) get "pos"};
+    {[_x, "DEFEND", _pos, _id, _pos] call _fnc_redirect} forEach _recs;
+    _changed = _changed + count _recs;
+    _id
+};
+// the quick-reaction force of a base and the reserve have a place of their own
+private _fnc_keptBack = {
+    params ["_recs"];
+    private _wait = (_cmd getOrDefault ["operation", createHashMap]) getOrDefault ["place", ""];
+    {
+        [[_x], [[_wait], [_x getOrDefault ["qrfBase", ""], _wait]] select ((_x getOrDefault ["role", ""]) isEqualTo "QRF")] call _fnc_back;
+    } forEach (_recs select {(_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"});
+};
+// the assault they gather for ends (AIC_fnc_assaultCycle, no cooldown: "held")
+private _fnc_callOff = {
+    params ["_assault"];
+    _assault set ["callOff", true];
+    _assault set ["callOffWhy", "held"];
+};
+
 // the assembly area they gather at, [] if there is none
 private _fnc_gather = {
     params ["_obj", "_first"];
@@ -228,12 +295,14 @@ private _fnc_gather = {
     _obj deleteAt "walkInContact";
     private _assault = [_cmd, _first get "group", _obj get "pos", _id] call AIC_fnc_assaultFor;
     private _stage = _assault getOrDefault ["stage", []];
-    // (nowhere to gather: that is no help that comes together)
-    if (_stage isEqualTo [] && {!_was}) then {_assaults deleteAt _id};
+    if (!_was) then {
+        _assault set ["help", true];
+        // (nowhere to gather: that is no help that comes together)
+        if (_stage isEqualTo []) then {_assaults deleteAt _id};
+    };
     _stage
 };
 
-private _changed = 0;
 {
     private _obj = _x;
     private _id = _obj getOrDefault ["id", ""];
@@ -244,11 +313,36 @@ private _changed = 0;
     private _help = _byPlace getOrDefault [_id, []];
     _help sort true;
     _help = _help apply {[_x select 0, _records select (_x select 1)]};
+    // those who gather for it already
+    private _assault = (_cmd getOrDefault ["assaults", createHashMap]) getOrDefault [_id, createHashMap];
+    private _marked = (_assault getOrDefault ["help", false]) isEqualTo true && {!((_assault getOrDefault ["callOff", false]) isEqualTo true)};
+    private _gathering = if (_marked) then {_records select {([_x] call _fnc_job) isEqualTo ["ATTACK", _id]}} else {[]};
+    private _given = [_obj] call _fnc_given;
+    if (_given && {_marked}) then {
+        [_assault] call _fnc_callOff;
+        _marked = false;
+        ["%1: '%2' is given up, nobody gathers for it any more", [_side, _id]] call AIC_fnc_log;
+    };
+    _obj deleteAt "helpNeed";
 
     // --- fought over: who comes too late by himself waits for the others ------------
     if ([_obj] call _fnc_fought) then {
+        if (_given) then {
+            private _riders = (_help apply {_x select 1}) select {(_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"};
+            [_riders select {[_x] call _fnc_kept}] call _fnc_keptBack;
+            _riders = _riders select {!([_x] call _fnc_kept)};
+            if (_riders isNotEqualTo []) then {[_riders] call _fnc_back};
+            continue;
+        };
         private _men = 0;
-        {_men = _men + ({alive _x && {(_x distance2D _pos) < _radius}} count units (_x get "group"))} forEach _records;
+        private _in = 0; // (their power, as an assault counts it)
+        {
+            private _units = (units (_x get "group")) select {alive _x};
+            private _n = {(_x distance2D _pos) < _radius} count _units;
+            if (_n == 0) then {continue};
+            _men = _men + _n;
+            if ((_x getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH", "ARMOR"]) then {_in = _in + ([_obj, _x] call _fnc_power) * _n / (count _units)};
+        } forEach _records;
         private _holders = (_obj getOrDefault ["holders", []]) select {(time - (_x select 0)) <= AIC_HELP_TREND};
         _holders pushBack [time, _men];
         _obj set ["holders", _holders];
@@ -263,7 +357,15 @@ private _changed = 0;
             _x params ["_d", "_rec"];
             _d > _radius * 0.5 + AIC_ASSAULT_STAGE && {!([_rec] call _fnc_kept)} && {([_rec, _pos] call _fnc_arrival) > _left}
         }) apply {_x select 1};
-        if (_late isNotEqualTo []) then {
+        // enough for an assault, with the men in there and those who go in now?
+        private _need = [_obj] call _fnc_need;
+        private _soon = (_help apply {_x select 1}) select {(units (_x get "group")) findIf {alive _x && {(_x distance2D _pos) < _radius}} < 0};
+        _soon = _soon select {
+            private _grp = _x get "group";
+            (_late findIf {(_x get "group") isEqualTo _grp}) < 0 && {!([_x] call _fnc_kept)}
+        };
+        private _enough = _marked || {_in + ([_obj, _soon + _late] call _fnc_powerOf) >= AIC_ASSAULT_ENOUGH * _need};
+        if (_late isNotEqualTo [] && {_enough}) then {
             private _stage = [_obj, _late select 0] call _fnc_gather;
             if (_stage isEqualTo []) exitWith {};
             {
@@ -275,37 +377,51 @@ private _changed = 0;
                 _side, _id, _men, round _left, count _late, _late call _fnc_riding, _stage apply {round _x}
             ]] call AIC_fnc_log;
         };
+        if (_late isNotEqualTo [] && {!_enough} && {!("helpAlone" in _obj)}) then {
+            _obj set ["helpAlone", true];
+            ["%1: '%2' will not hold until its help is there (%3 men in it, %4 s), and all of it is too weak to retake it (power %5 of %6 needed): nobody waits outside", [
+                _side, _id, _men, round _left, round (_in + ([_obj, _soon + _late] call _fnc_powerOf)), round (AIC_ASSAULT_ENOUGH * _need)
+            ]] call AIC_fnc_log;
+        };
+        private _gathers = _id in (_cmd getOrDefault ["assaults", createHashMap]);
         // together with those who are still in there
-        if (_id in (_cmd getOrDefault ["assaults", createHashMap])) then {
-            _obj set ["attackNeed", (([_obj] call _fnc_need) - _men) max 0];
+        if (_gathers) then {
+            _obj set ["attackNeed", (_need - _in / AIC_ASSAULT_ENOUGH) max 0];
             _obj set ["attackFull", 0];
+        };
+        // the planner counts a squad as help at 1.2, an assault at 0.8, in a town at 1.3
+        // (not while the help may still be there in time)
+        if (_gathers || {_late isNotEqualTo []}) then {
+            _obj set ["helpNeed", AIC_ASSAULT_ENOUGH * _need * 1.2 / ([0.8, 1.3] select ((_obj getOrDefault ["urban", false]) isEqualTo true))];
         };
         continue;
     };
-    _obj deleteAt "holders";
+    {_obj deleteAt _x} forEach ["holders", "helpAlone"];
 
     // --- fallen: together, or not at all ----------------------------------------------
     if (_owner isEqualTo _side || {_owner isEqualTo sideUnknown} || {(_side getFriend _owner) >= AIC_HOSTILE_FRIEND}) then {continue};
     _help = (_help select {(_x select 0) > _radius}) apply {_x select 1};
-    private _kept = _help select {[_x] call _fnc_kept};
+    [_help select {[_x] call _fnc_kept}] call _fnc_keptBack;
     _help = _help select {!([_x] call _fnc_kept)};
-    {
-        private _to = if ((_x getOrDefault ["role", ""]) isEqualTo "QRF") then {_x getOrDefault ["qrfBase", ""]} else {(_cmd getOrDefault ["operation", createHashMap]) getOrDefault ["place", ""]};
-        private _base = _places getOrDefault [_to, createHashMap];
-        if ((_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" && {(_base getOrDefault ["owner", sideUnknown]) isEqualTo _side}) then {
-            [_x, "DEFEND", _base get "pos", _to, _base get "pos"] call _fnc_redirect;
-            _changed = _changed + 1;
+
+    private _power = [_obj, _help + _gathering] call _fnc_powerOf;
+    private _need = [_obj] call _fnc_need;
+    // those who gathered while it was fought over: enough of them now that nobody is in there?
+    if (_marked && {!("fell" in _assault)}) then {
+        _assault set ["fell", true];
+        if ((_assault getOrDefault ["state", ""]) isEqualTo "STAGE" && {_power < AIC_HELP_LEAST * _need}) then {
+            [_assault] call _fnc_callOff;
+            ["%1: '%2' fell, the help that gathered is too weak to retake it (power %3 of %4 needed)", [_side, _id, round _power, round _need]] call AIC_fnc_log;
         };
-    } forEach _kept;
+    };
     if (_help isEqualTo []) then {continue};
 
-    private _power = 0;
-    {_power = _power + ([_obj, _x] call _fnc_power)} forEach _help;
-    private _need = ([_obj] call _fnc_need) max AIC_WALKIN_GARRISON;
-    private _strong = _id in (_cmd getOrDefault ["assaults", createHashMap])
-        || {_power >= AIC_HELP_LEAST * _need && {(_obj getOrDefault ["givenUntil", -1]) <= time} && {(_obj getOrDefault ["failedUntil", -1]) <= time}};
+    private _strong = if (count _assault > 0) then {!((_assault getOrDefault ["callOff", false]) isEqualTo true)} else {
+        _power >= AIC_HELP_LEAST * _need && {!_given} && {(_obj getOrDefault ["failedUntil", -1]) <= time}
+    };
     private _stage = if (_strong) then {[_obj, _help select 0] call _fnc_gather} else {[]};
     if (_stage isNotEqualTo []) then {
+        ((_cmd get "assaults") get _id) set ["fell", true];
         private _riding = _help call _fnc_riding;
         {[_x, "ATTACK", _pos, _id, _stage] call _fnc_order} forEach _help;
         _changed = _changed + count _help;
@@ -317,15 +433,7 @@ private _changed = 0;
     // too few: those who ride get off at a place of ours (the planner has the others)
     private _riders = _help select {(_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"};
     if (_riders isEqualTo []) then {continue};
-    private _held = _objectives select {
-        (_x getOrDefault ["owner", sideUnknown]) isEqualTo _side && {(_x getOrDefault ["givenUntil", -1]) <= time} && {(_x getOrDefault ["id", ""]) isNotEqualTo ""}
-    };
-    private _at = getPosATL ([(_riders select 0) get "group"] call AIC_fnc_groupLeader);
-    _held = _held apply {[(_x get "pos") distance2D _at, _x get "id"]};
-    _held sort true;
-    (if (_held isEqualTo []) then {["", _cmd getOrDefault ["hq", _at]]} else {[(_held select 0) select 1, (_places get ((_held select 0) select 1)) get "pos"]}) params ["_backId", "_backPos"];
-    {[_x, "DEFEND", _backPos, _backId, _backPos] call _fnc_redirect} forEach _riders;
-    _changed = _changed + count _riders;
+    private _backId = [_riders] call _fnc_back;
     ["%1: '%2' fell before its help was there, too few to retake it (power %3 of %4 needed): %5 groups that ride there go to '%6'", [
         _side, _id, round _power, round _need, count _riders, _backId
     ]] call AIC_fnc_log;

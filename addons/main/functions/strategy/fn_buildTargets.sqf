@@ -57,6 +57,7 @@ private _minRatio = linearConversion [0.5, 1, [_cmd, "aggression"] call AIC_fnc_
 private _goRatio = _minRatio min (AIC_ATTACK_RATIO * 0.75 / AIC_ASSAULT_ENOUGH);
 if (_stance != "OFFENSIVE") then { _minRatio = AIC_ATTACK_RATIO; };
 private _careful = ([_cmd, "carefulWalkIns"] call AIC_fnc_getSetting) isEqualTo true;
+private _together = ([_cmd, "helpTogether"] call AIC_fnc_getSetting) isEqualTo true;
 
 private _fnc_threatAndArmorAt = {
     params ["_p", "_r"];
@@ -164,6 +165,8 @@ if (_hqThreat > 0 && { _hqOwned }) then {
                 _id, _name, _opos, _radius, "DEFEND", (_known * 1.2) max 3,
                 _score, "OBJ", _known, false, _armor
             ] call _fnc_newTarget);
+            // (it will not hold: what retaking it takes, AIC_fnc_helpCycle)
+            if (_contestedOwn && { _together }) then { (_targets select (count _targets - 1)) set ["helpNeed", _obj getOrDefault ["helpNeed", 0]]; };
         };
     } else {
         private _isUnknown = _owner isEqualTo sideUnknown;
@@ -204,6 +207,12 @@ if (_hqThreat > 0 && { _hqOwned }) then {
             private _metAt = _obj getOrDefault ["walkInContact", -1e6];
             if (_careful && { _isHostile } && { (_now - _metAt) < AIC_EST_HALF_LIFE } && { _reconContacts < 0 || { _reconAt < _metAt } }) then {
                 _known = _known max AIC_WALKIN_GARRISON max (_priority * _perPriority * AIC_EST_PRIOR_SHARE);
+            };
+            // the same for a place that has just beaten its garrison: no single
+            // squad goes there (setting "helpTogether", AIC_fnc_helpCycle)
+            private _lostAt = _obj getOrDefault ["lostTime", -1e6];
+            if (_together && { _isHostile } && { (_now - _lostAt) < AIC_EST_HALF_LIFE } && { _reconContacts < 0 || { _reconAt < _lostAt } }) then {
+                _known = _known max AIC_WALKIN_GARRISON;
             };
             // a stalled assault asks for more (AIC_fnc_assaultCycle)
             private _boost = _obj getOrDefault ["attackBoost", 1];

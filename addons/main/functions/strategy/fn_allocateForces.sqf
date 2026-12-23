@@ -128,6 +128,12 @@
  *      lost base are exempt. A walk-in that meets an enemy (objective
  *      "walkInContact") does not become an attack beside the operation: the
  *      squad is released, an assault with it gets "callOff" ("held").
+ *      A village lost meanwhile and retaken by the help that was on its way
+ *      (assault "help", AIC_fnc_helpCycle) is no attack of the operation: no
+ *      slot, no more than its "attackNeed", nothing in 7b, and nobody new
+ *      while the next attack gathers. A place that is fought over and will
+ *      not hold (target "helpNeed") gets all that retaking it takes if it
+ *      can be spared.
  *      7b. Garrisons on, OFFENSIVE: the rest of the attack force joins the
  *      staffed attacks, AIC_MASS_PER_CYCLE new groups a cycle
  *      (AIC_MASS_OPENING in the opening plan): up to
@@ -1270,9 +1276,18 @@ private _fnc_hasOnBucket = {
         && {[_x, _target] call _fnc_mayLeave}
     }) >= 0
 };
+// a village lost while an operation runs is retaken beside it by those who were
+// on their way there (assault "help", AIC_fnc_helpCycle): it takes no attack slot,
+// gets what it needs and no more, and nobody new while the next attack gathers
+private _fnc_beside = {
+    params ["_tid"];
+    _opGate && {!(_tid in _opIds)} && {((_liveAssaults getOrDefault [_tid, createHashMap]) getOrDefault ["help", false]) isEqualTo true}
+        && {(([_cmd, _tid] call AIC_fnc_getObjective) getOrDefault ["source", ""]) isNotEqualTo "BASE"}
+};
+private _fnc_gathers = {_opGather >= 0 && {(_now - _opGather) < AIC_NEXT_GATHER}};
 private _runningLeft = createHashMap;
 {
-    if ((_x get "task") == "ATTACK" && {(_x get "kind") == "OBJ"} && {!(_x getOrDefault ["walkIn", false])} && {
+    if ((_x get "task") == "ATTACK" && {(_x get "kind") == "OBJ"} && {!(_x getOrDefault ["walkIn", false])} && {!([_x get "id"] call _fnc_beside)} && {
         (_x get "members") isNotEqualTo []
         || {(_x getOrDefault ["riders", 0]) > 0}
         || {(_x get "id") in _liveAssaults}
@@ -1309,6 +1324,11 @@ private _fnc_release = {
     private _isObjAttack = _task == "ATTACK" && {(_target get "kind") == "OBJ"};
     private _walkIn = _target getOrDefault ["walkIn", false];
     private _liveAssault = _isObjAttack && {_tid in _liveAssaults};
+    private _beside = _liveAssault && {[_tid] call _fnc_beside};
+    if (_beside) then {
+        private _need = ([_cmd, _tid] call AIC_fnc_getObjective) getOrDefault ["attackNeed", 0];
+        if (_need > 0) then {_required = _required min _need};
+    };
     if (_isObjAttack) then {_runningLeft deleteAt _tid};
 
     // already being fought for: members by their record, groups on it
@@ -1403,7 +1423,7 @@ private _fnc_release = {
         };
         // the next attack sets out as one force (operation "gather"), its
         // supporting attacks after it
-        if (_isObjAttack && {!_queuedOn} && {_opGather >= 0} && {(_now - _opGather) < AIC_NEXT_GATHER} && {_tid in _opIds}) then {
+        if (_isObjAttack && {!_queuedOn} && {call _fnc_gathers} && {_tid in _opIds}) then {
             private _free = [_target, call _fnc_remaining] call _fnc_freePower;
             if (_tid != _opMain || {_free < _required}) then {
                 if (_tid == _opMain) then {
@@ -1426,6 +1446,10 @@ private _fnc_release = {
     if (_task == "ATTACK") then {
         _cands = _cands select {!(_x get "shaky") || {[_x, _target] call _fnc_onTarget} || {[_x, _target] call _fnc_onTargetQ}};
     };
+    // (nor does it take anybody from the force that gathers, or once it is called off)
+    if (_beside && {call _fnc_gathers || {((_liveAssaults get _tid) getOrDefault ["callOff", false]) isEqualTo true}}) then {
+        _cands = _cands select {[_x, _target] call _fnc_onTarget || {[_x, _target] call _fnc_onTargetQ}};
+    };
 
     private _committed = _target get "committed";
     private _needFeasible = _committed < _required && {!_liveAssault} && {
@@ -1446,6 +1470,26 @@ private _fnc_release = {
         if (_task == "ATTACK") then {[_target, false] call _fnc_release};
         // stable defenders stay on an unholdable defend (they are there already)
         continue;
+    };
+
+    // a place of ours that will not hold: whoever is late gathers outside, and
+    // then it takes what an assault takes ("helpNeed", AIC_fnc_helpCycle). All of
+    // that, if it can be spared, or the usual help
+    private _helpNeed = if (_task == "DEFEND" && {!(call _fnc_gathers)}) then {_target getOrDefault ["helpNeed", 0]} else {0};
+    if (_helpNeed > (_required max _committed)) then {
+        // (a DEFEND is feasible with 0.6 of what it requires)
+        _target set ["required", _helpNeed / 0.6];
+        private _all = [
+            _target, _cands, _holding, _garrisons, _releasedPower,
+            _manageGarrisons, _hqObjId, _fnc_suit
+        ] call AIC_fnc_checkAttackFeasibility;
+        _target set ["required", _required];
+        if (_all) then {
+            ["%1 plan: '%2' will not hold until its help is there: %3 power goes there to retake it if need be, not %4 (%5 on their way)", [
+                _side, _tid, round _helpNeed, round _required, round _committed
+            ]] call AIC_fnc_log;
+            _required = _helpNeed;
+        };
     };
 
     // greedy fill: the candidates are sorted by cost once per target. Cost
@@ -1537,9 +1581,9 @@ private _fnc_release = {
     // a wave riding there or still in the queue counts toward the cap too
     if ((_target get "members") isNotEqualTo [] || {(_target getOrDefault ["riders", 0]) > 0}) then {
         if (_isObjAttack) then {
-            if (_walkIn) then {_walks = _walks + 1} else {_attacksStaffed = _attacksStaffed + 1};
+            if (_walkIn) then {_walks = _walks + 1} else {if (!_beside) then {_attacksStaffed = _attacksStaffed + 1}};
         };
-        if (_task == "ATTACK" && {(_target get "members") isNotEqualTo []}) then {_staffedAttackTargets pushBack _target};
+        if (_task == "ATTACK" && {!_beside} && {(_target get "members") isNotEqualTo []}) then {_staffedAttackTargets pushBack _target};
         // the force of the next attack is on its way
         if (_opGather >= 0 && {_isObjAttack} && {_tid == _opMain}) then {
             _opGather = -1;

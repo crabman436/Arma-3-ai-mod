@@ -625,9 +625,12 @@ all of them, riding or on foot, gather at one assembly area and retake it as one
 assault, which waits for more if it has to. Trucks and helicopters are given the
 new destination on the way. With less, a ride turns round and
 sets its squad down at the nearest place you hold. When a place is still fought over
-but its men get fewer so fast that a squad would be too late, that squad
-waits outside for the others and goes in with them. The reserve of an operation
-stays the reserve. Damaged groups
+but its men get fewer so fast that a squad would be too late, the general sends
+what an attack would take, if he can spare it, and those who come too late wait
+outside for each other and go in together. If he cannot, nobody waits: the help
+goes in as it comes. An operation goes on meanwhile: a village that is retaken
+gets what it needs and no more, and nobody of the force that gathers for the next
+attack. The reserve of an operation stays the reserve. Damaged groups
 still fall back to their rally point (the nearest held place behind them, else
 HQ) and join its garrison there.
 

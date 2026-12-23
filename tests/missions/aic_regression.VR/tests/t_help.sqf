@@ -1,7 +1,9 @@
 // help comes together (setting "helpTogether", AIC_fnc_helpCycle): two trucks, a helicopter and a squad on
 // foot are on their way to a place of ours when it falls: nobody gets off near it, all of them gather and go
 // in as one assault. Too few turn round. Who comes too late for a place that is fought over waits for the rest.
-// The reserve of the operation is no help, and a truck asks for a new road round the enemy (AIC_fnc_safeRoads)
+// The reserve of the operation is no help, and a truck asks for a new road round the enemy (AIC_fnc_safeRoads).
+// The planner sends all that an assault takes to a place that will not hold, or nobody waits outside; a place
+// retaken beside an operation takes nothing from it and is no aim of its own
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "HELP";
@@ -20,7 +22,7 @@ private _fnc_obj = {
 private _base = ["HpBase", [-2000, 0], 0] call _fnc_obj;
 private _town = ["HpTown", [1800, 0], 10] call _fnc_obj;
 private _strong = ["HpStrong", [1800, 2800], 60] call _fnc_obj;
-private _fought = ["HpFought", [1800, -2800], 10] call _fnc_obj;
+private _fought = ["HpFought", [1800, -2800], 8] call _fnc_obj;
 private _tid = _town get "id";
 private _tPos = _town get "pos";
 
@@ -87,6 +89,7 @@ private _drops = [_t1, _t2, _h] apply { round ((((_x select 0) call _fnc_rec) ge
 // --- it falls -------------------------------------------------------------------------------------------
 _town set ["prevOwner", west];
 _town set ["owner", east];
+_town set ["lostTime", time];
 private _tFell = time;
 private _n = [_c] call AIC_fnc_helpCycle;
 _jobs = _squads apply { _x call _fnc_job };
@@ -153,6 +156,13 @@ _job = (_t3 select 1) call _fnc_job;
 _drop = round ((_tr getOrDefault ["dropPos", [0, 0, 0]]) distance2D (_base get "pos"));
 [_id, _n == 1 && { _job isEqualTo ["DEFEND", _base get "id"] } && { _sr getOrDefault ["opReserve", false] } && { _drop < 400 } && { !((_strong get "id") in (_c get "assaults")) },
     format ["the reserve is not used up for it: %1, %2 m from where it waits", _job, _drop]] call AIC_T_check;
+// (the place that fell is the one where it waits, and it is not moved: the reserve is being sent in)
+_sr set ["final", createHashMapFromArray [["task", "DEFEND"], ["pos", +(_strong get "pos")], ["objective", _strong get "id"]]];
+(_c get "operation") set ["place", _strong get "id"];
+_n = [_c] call AIC_fnc_helpCycle;
+_job = (_t3 select 1) call _fnc_job;
+_back = [_c, _job select 1] call AIC_fnc_getObjective;
+[_id, _n == 1 && { (_job select 0) isEqualTo "DEFEND" } && { (_back getOrDefault ["owner", east]) isEqualTo west }, format ["its own place fell: it rides to one we hold (%1)", _job]] call AIC_T_check;
 _c set ["operation", createHashMap];
 
 // --- fought over ------------------------------------------------------------------------------------------
@@ -169,6 +179,27 @@ _n = [_c] call AIC_fnc_helpCycle;
 private _free = [_c] call AIC_fnc_availableGroups;
 [_id, _n == 1 && { (_far call _fnc_job) isEqualTo ["ATTACK", _fid] } && { !(_far in _free) } && { (_near call _fnc_job) isEqualTo ["REINFORCE", _fid] } && { _near in _free },
     format ["one that will fall in a minute: the squad 1500 m away gathers outside (%1), the one that is nearly there goes in (%2)", _far call _fnc_job, _near call _fnc_job]] call AIC_T_check;
+// too weak, called off: that is no failed attack on a place of ours
+private _fnc_again = {
+    [_c, _far, "REINFORCE", _fought get "pos", _fid, true] call AIC_fnc_issueOrder;
+    _fought set ["holders", [[time - 100, 12]]];
+    [_c] call AIC_fnc_helpCycle
+};
+{ ((_c get "assaults") get _fid) set _x } forEach [["callOff", true], ["callOffWhy", "strong"]];
+[_c] call AIC_fnc_assaultCycle;
+private _off1 = !(_fid in (_c get "assaults")) && { (_far call _fnc_job) isNotEqualTo ["ATTACK", _fid] };
+_n = call _fnc_again;
+[_id, _off1 && { (_fought getOrDefault ["failedUntil", -1]) <= time } && { _n == 1 } && { (_far call _fnc_job) isEqualTo ["ATTACK", _fid] },
+    format ["called off while it is still ours (%1): help may gather again at once (%2)", _off1, _far call _fnc_job]] call AIC_T_check;
+_fought set ["givenUntil", time + 600];
+[_c] call AIC_fnc_helpCycle;
+private _alone = !("helpFor" in (_far call _fnc_rec));
+[_c] call AIC_fnc_assaultCycle;
+_off1 = !(_fid in (_c get "assaults"));
+_n = call _fnc_again;
+[_id, _alone && { _off1 } && { _n == 0 } && { !(_fid in (_c get "assaults")) }, format ["given up on purpose: nobody gathers for it (%1, %2, %3)", _alone, _off1, _n]] call AIC_T_check;
+_fought deleteAt "givenUntil";
+call _fnc_again;
 _fought set ["owner", west];
 [_c] call AIC_fnc_helpCycle;
 [_c] call AIC_fnc_assaultCycle;
@@ -180,3 +211,136 @@ _set set ["helpTogether", false];
 _fought set ["owner", east];
 _n = [_c] call AIC_fnc_helpCycle;
 [_id, _n == 0 && { (_far call _fnc_job) isEqualTo ["REINFORCE", _fid] }, format ["with the setting off nothing is changed (%1)", _far call _fnc_job]] call AIC_T_check;
+
+// --- with the planner ---------------------------------------------------------------------------------------
+call AIC_T_cleanup;
+_c = [west, [
+    ["helpTogether", true], ["manageGarrisons", true], ["garrisonPerPriority", 4], ["aggression", 0.5], ["useAir", false], ["useTransport", false], ["useQRF", false],
+    ["useMorale", false], ["useRecon", false], ["jevEnabled", false], ["orderDelay", 0], ["useHeadlessClients", false], ["useArtillery", false], ["blockAssaults", false], ["dynamicSquads", false]
+]] call AIC_T_cmd;
+_base = ["HpBase", [-2500, 0], 0] call _fnc_obj;
+_base set ["isBase", true];
+private _village = ["HpVillage", [-1500, 3000], 12] call _fnc_obj;
+private _aim = ["HpAim", [2600, -2600], 20] call _fnc_obj;
+private _vid = _village get "id";
+private _aid = _aim get "id";
+private _army = [];
+for "_i" from 0 to 13 do { _army pushBack ([west, [-2600 + (_i % 7) * 40, floor (_i / 7) * 40] call AIC_T_at, 8] call AIC_T_squad) };
+private _inside = [west, [-1500, 3000] call AIC_T_at, 4] call AIC_T_squad;
+sleep 0.5;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+[_c, true] call AIC_fnc_garrisonCycle;
+_gd = _c get "groupData";
+private _fnc_give = {
+    params ["_groups", "_task", "_obj"];
+    {
+        private _r = _x call _fnc_rec;
+        { _r set _x } forEach [["task", _task], ["objective", _obj get "id"], ["taskPos", +(_obj get "pos")], ["taskTime", time]];
+        _r deleteAt "helpFor";
+    } forEach _groups;
+};
+// the planner's orders, squads of the army only: [group, task]
+private _fnc_plan = {
+    params ["_obj"];
+    ([_c] call AIC_fnc_allocateForces) select { (_x get "objective") isEqualTo (_obj get "id") && { (_x get "group") in _army } && { (_x get "task") in ["ATTACK", "DEFEND", "REINFORCE"] } } apply { [_x get "group", _x get "task"] }
+};
+private _fnc_reset = {
+    _c set ["assaults", createHashMap];
+    _c set ["operation", createHashMap];
+    [_army, "DEFEND", _base] call _fnc_give;
+    [[_inside], "DEFEND", _village] call _fnc_give;
+};
+private _fnc_fight = { // it is fought over, eight of twelve men have fallen
+    params ["_est"];
+    call _fnc_reset;
+    { _village set _x } forEach [["prevOwner", west], ["owner", sideUnknown], ["estPower", _est], ["holders", [[time - 100, 12]]]];
+    _village deleteAt "lostTime";
+    [_c] call AIC_fnc_helpCycle;
+};
+private _fnc_fell = { // [squads that gather, estimate]: it fell while they did
+    params ["_k", "_est"];
+    call _fnc_reset;
+    { _village set _x } forEach [["prevOwner", sideUnknown], ["owner", east], ["estPower", _est], ["lostTime", time]];
+    private _g = _army select [0, _k];
+    private _a = [_c, _g select 0, _village get "pos", _vid] call AIC_fnc_assaultFor;
+    _a set ["help", true];
+    [_g, "ATTACK", _village] call _fnc_give;
+    _a
+};
+_c set ["stance", "BALANCED"];
+
+// the same measure for those who gather and for the planner
+[12] call _fnc_fight;
+private _sent = [];
+private _fnc_more = { // the planner's help for it, on its way there; returns how many of them gather then
+    private _new = (([_village] call _fnc_plan) apply { _x select 0 }) - _sent;
+    [_new, "REINFORCE", _village] call _fnc_give;
+    _sent append _new;
+    _village set ["holders", [[time - 100, 12]]];
+    [_c] call AIC_fnc_helpCycle
+};
+_n = call _fnc_more;
+private _usual = count _sent;
+[_id, _usual > 0 && { _n == 0 } && { (_village getOrDefault ["helpNeed", 0]) > 14.4 }, format ["the usual help (%1 squad) is too late and too weak: it goes on, more is asked for (%2 power, not 14)", _usual, _village getOrDefault ["helpNeed", 0]]] call AIC_T_check;
+_n = call _fnc_more;
+private _eff = 0;
+{ _eff = _eff + 0.8 * ((_x call _fnc_rec) get "power") } forEach _sent;
+private _need = _village getOrDefault ["attackNeed", 1e9];
+[_id, _n > _usual && { _n == count _sent } && { _vid in (_c get "assaults") } && { _eff >= AIC_ASSAULT_ENOUGH * _need },
+    format ["the planner sends %1 squads to a place that will not hold, all of them gather (%2) and are enough: %3 for the %4 an assault needs", count _sent, _n, _eff, AIC_ASSAULT_ENOUGH * _need]] call AIC_T_check;
+private _more = ([_village] call _fnc_plan) select { !((_x select 0) in _sent) };
+[_id, _more isEqualTo [], format ["nobody is sent there one by one meanwhile (%1)", count _more]] call AIC_T_check;
+[70] call _fnc_fight;
+_sent = [];
+call _fnc_more;
+_n = call _fnc_more;
+[_id, _sent isNotEqualTo [] && { count _sent < 13 } && { _n == 0 } && { !(_vid in (_c get "assaults")) },
+    format ["more than can be spared: the usual help (%1 squads) goes in as it comes, nobody waits outside (%2)", count _sent, _n]] call AIC_T_check;
+
+// it falls: one squad is not enough, whatever has been seen; three are
+private _a = [1, 4] call _fnc_fell;
+[_c] call AIC_fnc_helpCycle;
+[_c] call AIC_fnc_assaultCycle;
+[_id, !(_vid in (_c get "assaults")) && { (_village getOrDefault ["failedUntil", -1]) <= time } && { (((_army select 0) call _fnc_rec) get "task") isEqualTo "DEFEND" },
+    format ["one squad does not go in where a garrison was beaten (%1)", (_army select 0) call _fnc_job]] call AIC_T_check;
+_a = [3, 4] call _fnc_fell;
+[_c] call AIC_fnc_helpCycle;
+[_village] call _fnc_plan;
+_need = _village getOrDefault ["attackNeed", 0];
+_village set ["reconTime", time + 1];
+[_village] call _fnc_plan;
+[_id, !((_a getOrDefault ["callOff", false]) isEqualTo true) && { _need >= AIC_WALKIN_GARRISON } && { (_village get "attackNeed") < _need },
+    format ["three wait for what a garrison takes (%1), once a scout has looked for what is there (%2)", _need, _village get "attackNeed"]] call AIC_T_check;
+_village deleteAt "reconTime";
+
+// beside an operation
+{ _aim set _x } forEach [["owner", east], ["prevOwner", west], ["score", 50], ["ownerTime", time]];
+_village set ["score", 10];
+[3, 20] call _fnc_fell;
+_c set ["stance", "OFFENSIVE"];
+_c set ["operationPause", -1];
+[_c] call AIC_fnc_operationCycle;
+private _op = _c get "operation";
+[_id, (_op getOrDefault ["main", ""]) isEqualTo _aid && { !(_vid in (_op getOrDefault ["supports", [_vid]])) }, format ["the village is no aim of the operation: %1, %2", _op getOrDefault ["main", ""], _op getOrDefault ["supports", []]]] call AIC_T_check;
+_village set ["source", "BASE"];
+_c set ["operation", createHashMap];
+[_c] call AIC_fnc_operationCycle;
+[_id, ((_c get "operation") getOrDefault ["main", ""]) isEqualTo _vid, format ["a base is (%1)", (_c get "operation") getOrDefault ["main", ""]]] call AIC_T_check;
+_village set ["source", "MARKER"];
+private _fnc_beside = { // [time since when the next attack gathers, -1: it does not]
+    params ["_gather"];
+    [3, 20] call _fnc_fell;
+    _op = createHashMapFromArray [
+        ["n", 1], ["main", _aid], ["supports", []], ["place", _base get "id"], ["start", time], ["men", createHashMap], ["lossShare", 0], ["reserveTo", ""], ["reserveWhy", ""]
+    ];
+    if (_gather >= 0) then { _op set ["gather", _gather] };
+    _c set ["operation", _op];
+    _aim set ["estPower", [10, 200] select (_gather >= 0)];
+    count ([_village] call _fnc_plan)
+};
+_n = [time] call _fnc_beside;
+[_id, _n == 3 && { "gather" in _op }, format ["the next attack gathers: only the three who were on their way go to the village (%1)", _n]] call AIC_T_check;
+_n = [-1] call _fnc_beside;
+_need = _village get "attackNeed";
+[_id, _n > 3 && { (_n - 1) * 6.4 < _need }, format ["an attack is under way: the village gets what it needs and no more (%1 squads for %2)", _n, _need]] call AIC_T_check;
