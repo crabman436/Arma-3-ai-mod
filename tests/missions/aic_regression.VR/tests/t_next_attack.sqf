@@ -1,5 +1,6 @@
 // from one town to the next: those who took it hold it from the capture on, not from when the last
-// one walks in; one still far out then gets another job, one at the base does not go there at all;
+// one walks in; one still far out then gets another job, one at the base does not go there at all,
+// one more than 1000 m out goes to the nearest place held and is free;
 // the next operation is not given up while they hold it; worn-out squads go back although somebody
 // there sees an enemy far away; a squad that was to walk into an empty place beside the operation
 // and finds it held comes back, nobody is sent after it
@@ -49,8 +50,22 @@ private _left = [_fresh, _worn] apply { round ((_x getOrDefault ["consolidateUnt
 [_id, (_fresh get "task") isEqualTo "DEFEND" && { (_left select 0) <= 0 }, format ["taken four minutes ago: a fresh squad that gets there now is free at once (%1 s)", _left select 0]] call AIC_T_check;
 [_id, (_left select 1) > 0 && { (_left select 1) <= AIC_CONSOLIDATE_WORN - AIC_CONSOLIDATE - 55 }, format ["a worn one rests until %1 s after the capture (%2 s more)", AIC_CONSOLIDATE_WORN, _left select 1]] call AIC_T_check;
 // (waiting at its base for its turn: that counts as "in place" for an assault, not for the town)
-[_id, (_late get "task") isEqualTo "IDLE" && { (_late getOrDefault ["consolidateUntil", -1]) <= time } && { (_squads select 4) in ([_c] call AIC_fnc_availableGroups) },
-    format ["one still at the base 2.9 km away is not sent into the town, it is free (%1)", _late get "task"]] call AIC_T_check;
+private _fnc_lateAt = { (_late get "task") isEqualTo "DEFEND" && { (_late get "objective") isEqualTo _this } };
+[_id, (_base get "id") call _fnc_lateAt && { !("consolidateUntil" in _late) } && { (_squads select 4) in ([_c] call AIC_fnc_availableGroups) },
+    format ["one still at the base 2.9 km away is not sent into the town, it is free (%1 '%2')", _late get "task", _late get "objective"]] call AIC_T_check;
+// (1.2 km from the town, 1.7 km from the base)
+private _fnc_move = { params ["_to"]; { _x setPosATL (_to vectorAdd [random 10, random 10, 0]) } forEach (units (_squads select 4)) };
+[[-900, 700] call AIC_T_at] call _fnc_move;
+call _fnc_attacks;
+[_c] call AIC_fnc_monitorOrders;
+[_id, _tid call _fnc_lateAt && { !("consolidateUntil" in _late) } && { (_squads select 4) in ([_c] call AIC_fnc_availableGroups) },
+    format ["one 1.2 km from the town goes on to it, not back to its base, and is free (%1 '%2')", _late get "task", _late get "objective"]] call AIC_T_check;
+(_c get "settings") set ["keepPressure", false];
+[[-2500, 60] call AIC_T_at] call _fnc_move;
+call _fnc_attacks;
+[_c] call AIC_fnc_monitorOrders;
+[_id, _tid call _fnc_lateAt && { "consolidateUntil" in _late }, format ["setting off: all of them hold the town (%1 '%2')", _late get "task", _late get "objective"]] call AIC_T_check;
+(_c get "settings") set ["keepPressure", true];
 
 // --- one who is still far out -------------------------------------------------------------------
 call _fnc_attacks;
@@ -90,13 +105,28 @@ _c set ["operation", createHashMapFromArray [
     ["men", createHashMap], ["lossShare", 0], ["reserveTo", ""], ["reserveWhy", ""]
 ]];
 { private _r = _x; { _r set _x } forEach [["task", "DEFEND"], ["taskTime", time]] } forEach _recs;
+_worn set ["objective", _tid];
 _worn set ["consolidateUntil", time + 100];
+_town set ["takenTime", time - AIC_OP_STALE - 10];
 [_c] call AIC_fnc_operationCycle;
-[_id, ((_c get "operation") getOrDefault ["main", ""]) isEqualTo _nid, "nobody has set out yet, they still hold the town: the operation stands"] call AIC_T_check;
+private _rest = AIC_OP_STALE - (time - ((_c get "operation") getOrDefault ["waitFrom", -1e6]));
+[_id, ((_c get "operation") getOrDefault ["main", ""]) isEqualTo _nid && { abs (_rest - AIC_OP_STALE_REST) < 2 },
+    format ["nobody has set out yet, they still hold the town: the operation stands, for %1 s after that", round _rest]] call AIC_T_check;
 _worn deleteAt "consolidateUntil";
 (_c get "operation") set ["waitFrom", time - AIC_OP_STALE - 5];
 [_c] call AIC_fnc_operationCycle;
 [_id, ((_c getOrDefault ["operationEnd", []]) param [2, ""]) isEqualTo "stalled", format ["nobody holds it any more and nobody sets out: it is given up (%1)", _c getOrDefault ["operationEnd", []]]] call AIC_T_check;
+// (a squad that walks into some village meanwhile is no reason to wait)
+_c set ["operation", createHashMapFromArray [
+    ["n", 3], ["main", _nid], ["supports", []], ["place", _tid], ["start", time - AIC_OP_STALE - 5],
+    ["men", createHashMap], ["lossShare", 0], ["reserveTo", ""], ["reserveWhy", ""]
+]];
+_c set ["operationEnd", []];
+_worn set ["consolidateUntil", time + 100];
+_town set ["takenTime", time - 50];
+[_c] call AIC_fnc_operationCycle;
+[_id, ((_c getOrDefault ["operationEnd", []]) param [2, ""]) isEqualTo "stalled", format ["one that holds a place taken since then does not keep it up (%1)", _c getOrDefault ["operationEnd", []]]] call AIC_T_check;
+_worn deleteAt "consolidateUntil";
 
 // --- relief ---------------------------------------------------------------------------------------
 _town set ["takenTime", time - AIC_RELIEF_AFTER - 60];

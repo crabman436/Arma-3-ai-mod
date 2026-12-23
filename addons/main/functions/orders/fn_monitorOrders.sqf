@@ -662,8 +662,22 @@ private _consolidate = [];
         _changes = _changes + 1;
         // a place just taken: the attackers hold it first (consolidation),
         // out of the planner's pool for AIC_CONSOLIDATE s (AIC_fnc_availableGroups)
-        // (not one still far out, at its base say: he is free for the next attack)
-        if (_task == "ATTACK" && {count _objRec > 0} && {(_objRec getOrDefault ["owner", sideUnknown]) isEqualTo _side} && {_dist < AIC_CONSOLIDATE_RANGE}) then {
+        private _taken = _task == "ATTACK" && {count _objRec > 0} && {(_objRec getOrDefault ["owner", sideUnknown]) isEqualTo _side};
+        // (one still far out goes to the place of ours nearest to him, the base he is
+        // still at or the one just taken, and is free for the next attack: "keepPressure")
+        private _farOut = _taken && {_dist >= AIC_CONSOLIDATE_RANGE} && {([_cmd, "keepPressure"] call AIC_fnc_getSetting) isEqualTo true};
+        if (_farOut) then {
+            private _near = [_dist, _objRec];
+            {
+                if (_x isEqualType createHashMap && {(_x getOrDefault ["owner", sideUnknown]) isEqualTo _side} && {(_x getOrDefault ["givenUntil", -1]) <= time}) then {
+                    private _d = _leaderPos distance2D (_x getOrDefault ["pos", [1e6, 1e6, 0]]);
+                    if (_d < (_near select 0)) then {_near = [_d, _x]};
+                };
+            } forEach (_cmd getOrDefault ["objectives", []]);
+            private _place = _near select 1;
+            _consolidate pushBack [_group, _place getOrDefault ["pos", _taskPos], _place getOrDefault ["id", _objId]];
+        };
+        if (_taken && {!_farOut}) then {
             // (the worn ones longer, fresh troops go on: setting "keepPressure").
             // From the capture on, not from when the last of them walks in: he
             // comes minutes later and would miss the next attack that much longer

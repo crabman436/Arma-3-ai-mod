@@ -28,9 +28,12 @@
  *   chosen ("next") and the reserve is kept for it. AIC_fnc_allocateForces
  *   adds fresh squads to the reserve and has a scout look at the place. The
  *   reserve goes into the main attack after all when that makes no headway
- *   for AIC_NEXT_HOLD s, costs half of what the operation may cost, or
- *   AIC_OP_RESERVE_WAIT s after contact; a second one forms ("reserveSent")
- *   once that attack gets on again.
+ *   for AIC_NEXT_HOLD s, costs half of what the operation may cost (both also
+ *   when the attackers were thrown out again), or AIC_OP_RESERVE_WAIT s after
+ *   contact; a second one forms ("reserveSent") once that attack gets on
+ *   again. As long as somebody is in the place that has no upper limit, else
+ *   the one above. There is no next aim while a lost base (source "BASE") can
+ *   be attacked: its counter-attack comes first and needs the men.
  *   When the place is taken the next operation starts at once with
  *     "gather"    - time it was planned: nobody sets out before enough for the
  *                   place are free, AIC_NEXT_GATHER s at most
@@ -48,8 +51,9 @@
  *     "stalled" - nobody set out for the main attack in AIC_OP_STALE s (too
  *                 strong for us, say), not counting the time a scout is on
  *                 his way there, an order to attack it is still on its way
- *                 to a group, or those who took the last place hold it
- *                 (record "consolidateUntil"): that objective is passed
+ *                 to a group, nor before AIC_OP_STALE_REST s after those who
+ *                 took the last place have held it (record
+ *                 "consolidateUntil"): that objective is passed
  *                 over for twice as long, and a supporting attack under way
  *                 becomes the main one instead, if there is one,
  *     "defence" - the stance is DEFENSIVE and nothing is being assaulted.
@@ -128,6 +132,15 @@ private _fnc_open = {
     if (_owner isEqualTo _side) exitWith {false};
     if (_owner isEqualTo sideUnknown) exitWith {(_obj getOrDefault ["prevOwner", sideUnknown]) isNotEqualTo _side};
     (_side getFriend _owner) < AIC_HOSTILE_FRIEND
+};
+
+// a base of ours that was lost and can be attacked: that comes first
+private _fnc_baseLost = {
+    params ["_without"];
+    (_objectives findIf {
+        (_x getOrDefault ["source", ""]) isEqualTo "BASE" && {(_x get "id") isNotEqualTo _without}
+        && {[_x] call _fnc_open} && {!([_x] call _fnc_cooling)} && {(_x getOrDefault ["opSkipUntil", -1]) < time}
+    }) >= 0
 };
 
 // how an attack goes: [progress 0..1, share of its men lost, somebody is in]
@@ -272,7 +285,7 @@ if (count _op > 0) then {
                 // the aim that was chosen while it was being cleared: at once
                 private _ready = _op getOrDefault ["next", ""];
                 private _obj = _byId getOrDefault [_ready, createHashMap];
-                if (_fresh && {count _obj > 0} && {[_obj] call _fnc_open} && {!([_obj] call _fnc_cooling)}) then {_nextMain = _ready};
+                if (_fresh && {count _obj > 0} && {[_obj] call _fnc_open} && {!([_obj] call _fnc_cooling)} && {!([_main] call _fnc_baseLost)}) then {_nextMain = _ready};
                 ["taken", [[AIC_OP_PAUSE_WON, AIC_OP_PAUSE_PRESS] select _fresh, 0] select (_nextMain isNotEqualTo ""), _nextMain isNotEqualTo ""] call _fnc_end;
                 true
             };
@@ -313,13 +326,18 @@ if (count _op > 0) then {
             [_best] call _fnc_shift;
             false
         };
-        // (the planner waits for the scout it sent there: that is no delay of ours.
-        // Nor are the minutes in which those who took the last place hold it)
-        if (((values _groupData) findIf {_x isEqualType createHashMap && {!isNull (_x getOrDefault ["group", grpNull])} && {
-            ((_x getOrDefault ["task", ""]) isEqualTo "RECON" && {(_x getOrDefault ["objective", ""]) isEqualTo _main})
-            || {(_x getOrDefault ["consolidateUntil", -1]) > time}
-        }}) >= 0
+        // (the planner waits for the scout it sent there: that is no delay of ours)
+        private _recs = (values _groupData) select {_x isEqualType createHashMap && {!isNull (_x getOrDefault ["group", grpNull])}};
+        if ((_recs findIf {(_x getOrDefault ["task", ""]) isEqualTo "RECON" && {(_x getOrDefault ["objective", ""]) isEqualTo _main}}) >= 0
             || {((values ([_cmd] call AIC_fnc_queuedGroups)) findIf {(_x select 4) isEqualTo _main && {(_x select 2) in ["ATTACK", "RECON"]}}) >= 0}) then {_op set ["waitFrom", time]};
+        // (nor are the minutes in which those who took the last place, or one of
+        // this operation, hold it: they may set out in the first ones after that)
+        if ((_recs findIf {
+            (_x getOrDefault ["consolidateUntil", -1]) > time && {
+                private _held = _x getOrDefault ["objective", ""];
+                _held in _supports || {((_byId getOrDefault [_held, createHashMap]) getOrDefault ["takenTime", -1e6]) <= (_op get "start")}
+            }
+        }) >= 0) then {_op set ["waitFrom", (_op getOrDefault ["waitFrom", -1e9]) max (time - AIC_OP_STALE + AIC_OP_STALE_REST)]};
         // (or all who did are dead and no staged assault, which would fail, tells us so)
         private _sentThere = _men getOrDefault [_main, []];
         if ((_sentThere isEqualTo [] || {!(_main in _assaults) && {(_sentThere findIf {alive _x}) < 0}}) && {(time - ((_op get "start") max (_op getOrDefault ["waitFrom", -1e9]))) > AIC_OP_STALE}) exitWith {
@@ -356,13 +374,15 @@ if (count _op > 0) then {
         _main = _op get "main";
         private _next = _op getOrDefault ["next", ""];
         private _obj = _byId getOrDefault [_next, createHashMap];
-        if (_next isNotEqualTo "" && {count _obj == 0 || {_next isEqualTo _main} || {!([_obj] call _fnc_open)} || {[_obj] call _fnc_cooling}}) then {
+        private _baseLost = [_main] call _fnc_baseLost;
+        if (_next isNotEqualTo "" && {_baseLost || {count _obj == 0} || {_next isEqualTo _main} || {!([_obj] call _fnc_open)} || {[_obj] call _fnc_cooling}}) then {
+            if (_baseLost) then {["%1: operation %2: a base is lost, '%3' is not next any more", [_side, _n, _next]] call AIC_fnc_log};
             _next = "";
             _op deleteAt "next";
         };
         ([_main] call _fnc_state) params ["_p", "_l", "_in"];
         // (a supporting attack under way becomes the main one: that is the next aim)
-        if (_next isEqualTo "" && {_in} && {_l < (_lossLimit * 0.6)}
+        if (_next isEqualTo "" && {!_baseLost} && {_in} && {_l < (_lossLimit * 0.6)}
             && {((_op get "supports") findIf {_x in _assaults && {!([_x] call _fnc_ours)}}) < 0}) then {
             private _aims = [_main] call _fnc_aims;
             if (_aims isEqualTo []) exitWith {};
@@ -375,8 +395,11 @@ if (count _op > 0) then {
         if (_next isNotEqualTo "" && {_p > (_head select 0)}) then {_op set ["headway", [_p, time]]};
     };
 
-    // the reserve goes where it goes well
-    if (!_done && {(_op get "reserveTo") isEqualTo ""} && {_lossShare < (_lossLimit * 0.75)}
+    // the reserve goes where it goes well. (One kept for the next aim may come
+    // late: as long as somebody is in the place it is never too late for it)
+    private _kept = !_done && {(_op getOrDefault ["next", ""]) isNotEqualTo ""};
+    if (!_done && {(_op get "reserveTo") isEqualTo ""}
+        && {_lossShare < (_lossLimit * 0.75) || {_kept && {([_op get "main"] call _fnc_state) select 2}}}
         && {(time - (_op getOrDefault ["reserveSent", -1e6])) > AIC_OP_RESERVE_WAIT}) then {
         _main = _op get "main";
         private _to = "";
@@ -387,8 +410,9 @@ if (count _op > 0) then {
             private _v = _p - _l;
             if (_in && {!([_x] call _fnc_ours)} && {_l < (_lossLimit * 0.6)} && {_v > _bestV}) then {_to = _x; _bestV = _v; _why = "it goes well there"};
         } forEach ([_main] + (_op get "supports"));
-        // (kept for the next aim as long as the main attack gets on without it)
-        if (_to isEqualTo _main && {(_op getOrDefault ["next", ""]) isNotEqualTo ""}) then {
+        // (kept for the next aim as long as the main attack gets on without it. That
+        // is asked also when nobody is in the place any more or many have fallen)
+        if (_kept && {_to in ["", _main]}) then {
             private _slow = (time - ((_op getOrDefault ["headway", [0, time]]) select 1)) > AIC_NEXT_HOLD;
             _to = ["", _main] select (_slow || {_lossShare > (_lossLimit * 0.5)});
             _why = ["it costs too much there without it", "it does not get on there without it"] select _slow;

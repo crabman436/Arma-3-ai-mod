@@ -1,6 +1,7 @@
 // the next attack is ready when the first town falls (setting "keepPressure"): while it goes well
 // there the next aim is known and the reserve is kept for it, unless the attack gets stuck or
-// becomes expensive; after the capture the force sets out together; those who come later come in
+// becomes expensive, also when the attackers are thrown out again; a lost base comes before the
+// next aim; after the capture the force sets out together; those who come later come in
 // waves; the vehicles are for the attack, not for what is left of a beaten squad
 #include "\z\aic\addons\main\script_component.hpp"
 
@@ -90,6 +91,52 @@ private _stuck = call _fnc_sent;
 _op set ["headway", [1, time]];
 private _calm = call _fnc_sent;
 [_id, _stuck && { !_calm }, format ["it goes in when the attack does not get on (%1), not while it does (%2)", _stuck, !_calm]] call AIC_T_check;
+
+// also when nobody is in there any more, or many fall between two looks (the attack may lose half)
+private _men = (_op get "men") getOrDefault [_mid, []];
+private _sent = +_men;
+private _fnc_lost = { // share of the men sent who are dead
+    _men resize 0;
+    _men append _sent;
+    for "_i" from 1 to round (_this / (1 - _this) * count _sent) do { _men pushBack objNull };
+};
+private _fnc_go = { params ["_to"]; { { _x setPosATL (_to vectorAdd [random 20, random 20, 0]) } forEach (units _x) } forEach _attackers };
+0.35 call _fnc_lost;
+private _dear = call _fnc_sent;
+0.42 call _fnc_lost;
+private _inside = call _fnc_sent;
+[_basePos] call _fnc_go;
+private _over = call _fnc_sent;
+0 call _fnc_lost;
+_op set ["headway", [1, time - AIC_NEXT_HOLD - 5]];
+private _out1 = call _fnc_sent;
+_op set ["headway", [1, time]];
+private _out2 = call _fnc_sent;
+[_main get "pos"] call _fnc_go;
+[_id, _dear && { _inside } && { !_over }, format ["a third of the men lost at once: it goes in (%1), with 42 %% lost as long as somebody is in the place (%2), not when all are out (%3)", _dear, _inside, !_over]] call AIC_T_check;
+[_id, _out1 && { !_out2 }, format ["thrown out again and nothing moves for four minutes: it goes in (%1), not at once (%2)", _out1, !_out2]] call AIC_T_check;
+
+// a base of ours is lost meanwhile: it is attacked at once, and there is no next aim until it is ours
+private _was = _squads apply { private _r = _x call _fnc_rec; ["task", "objective", "taskPos", "taskTime", "opReserve"] apply { [_x, _r getOrDefault [_x, false]] } };
+private _lost = [_c, [-2500, -2500] call AIC_T_at, "NrLost", 200, 3, "BASE", true, 0] call AIC_fnc_addObjective;
+private _lid = _lost get "id";
+{ _lost set _x } forEach [["owner", east], ["prevOwner", west], ["estPower", 8], ["ownerTime", time], ["reconTime", time]];
+// (a third of the attackers is to spare)
+{
+    private _r = _x call _fnc_rec;
+    { _r set _x } forEach [["task", "DEFEND"], ["objective", _base get "id"], ["taskPos", _basePos], ["taskTime", time - 1000]];
+} forEach (_attackers select [0, ceil (count _attackers / 3)]);
+call _fnc_plan;
+private _none = !("next" in _op);
+call _fnc_plan;
+private _back = count ([_lid] call _fnc_on);
+_c set ["objectives", (_c get "objectives") select { (_x get "id") isNotEqualTo _lid }];
+{ private _r = _x call _fnc_rec; { _r set _x } forEach (_was select _forEachIndex) } forEach _squads;
+_op set ["reserveTo", ""];
+[_c] call AIC_fnc_operationCycle;
+[_id, _none && { _back > 0 } && { (_op getOrDefault ["next", ""]) == _nid }, format ["a base is lost: no next aim (%1), %2 squads go to retake it; when it is ours again '%3' is next", _none, _back, _op getOrDefault ["next", ""]]] call AIC_T_check;
+_op set ["reserveTo", ""];
+_op deleteAt "reserveSent";
 
 // it has joined: another one forms once that attack gets on, not before
 { (_x call _fnc_rec) deleteAt "opReserve" } forEach _res;

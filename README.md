@@ -641,9 +641,14 @@ The next attack is prepared while the first town is still being cleared. Once
 his men are inside and get on well, the general names the next aim, keeps the
 reserve for it, adds fresh squads, and sends a scout. The reserve goes into the
 first town after all when nothing moves there for four minutes, or when it
-costs too much. When the town falls, those who took it hold it. The fresh force
+costs too much, also when his men have been thrown out again. Only when they are
+out and three quarters of the losses that end the operation have been reached does
+it stay back. While a base of his is in enemy hands he names no next aim: retaking
+the base comes first. When the town falls, those who took it hold it. The fresh force
 sets out together as soon as it is strong enough, after four minutes at the
-latest. Until the assault begins, others follow in groups instead of one squad
+latest. A squad still more than 1000 m from the town when it falls goes to the
+nearest place you hold, the town or the base it came from, and is free for the next
+attack. Until the assault begins, others follow in groups instead of one squad
 at a time. The vehicles are for this attack first: what is left of beaten squads
 (half their men or fewer) waits for its ride home until the force has left.
 

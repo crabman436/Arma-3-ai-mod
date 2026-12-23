@@ -303,6 +303,8 @@
 #define AIC_OP_LOSS_MEN 24
 // dropped when nobody set out for that long; pause after a success, a failure
 #define AIC_OP_STALE 450
+// (but not before this long after those who took the last place have held it)
+#define AIC_OP_STALE_REST 120
 #define AIC_OP_PAUSE_WON 300
 // the same with "keepPressure", unless the operation has cost this share of
 // what it may cost: two cycles, so the garrisons settle in the place first
