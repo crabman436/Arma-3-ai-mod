@@ -22,6 +22,8 @@
  *        that is soon enough (AIC_fnc_assaultCycle).
  *   A stored squad (AIC_fnc_cacheGroup) keeps what it had left and is brought
  *   back when it is filled up.
+ *   A squad in one group with its tank is looked at too (more than
+ *   AIC_CREW_MEN men for each of its vehicles), a tank crew alone is not.
  *   A squad with little left counts for less (record "power",
  *   AIC_fnc_updateGroups), and below AIC_AMMO_OUT it is sent into no attack
  *   (AIC_fnc_availableGroups).
@@ -73,7 +75,14 @@ private _fnc_fill = {
 private _low = [];
 {
     _x deleteAt "ammoDue";
-    if (!((_x getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH"]) || {(_x getOrDefault ["transportOnly", false]) isEqualTo true}) then {continue};
+    private _type = _x getOrDefault ["type", ""];
+    // (a tank with a squad in its group: more men than its crews)
+    if (!(_type in ["INF", "MOTOR", "MECH"] || {_type isEqualTo "ARMOR" && {({alive _x} count (units (_x get "group"))) > AIC_CREW_MEN * ((count (_x getOrDefault ["ownVehicles", []])) max 1)}})
+        || {(_x getOrDefault ["transportOnly", false]) isEqualTo true}) then {
+        // (not looked at any more: what its rifles had left must not keep the tank out of attacks; a stored one keeps it)
+        if ((_x getOrDefault ["cache", []]) isEqualTo []) then {_x deleteAt "ammo"; _x deleteAt "ammoAt"};
+        continue;
+    };
     private _engaged = _x getOrDefault ["lastEngaged", -1e6];
     // (looked at once to note what the men carry, then only after contacts; not while they are stored)
     // (while the shooting goes on in every second cycle only: every magazine of every man is counted)
