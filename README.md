@@ -467,6 +467,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `garrisonVehiclePosts` | true | Every vehicle of a garrison stands at a post of its own at the approaches of the place, mechanised squads dismount beside their APC (see "Bases and garrisons"); off: a vehicle group holds one road spot on the threatened side |
 | `vehiclePostsFixed` | true | Needs `garrisonVehiclePosts`. Those vehicles take their posts once and stay: each has one other post, and goes there only when the threat has stayed on another side of the place for a minute and a half; in a large place three in four cars hold posts instead of patrolling. Off: all of them get new posts whenever the nearest threat is on another side |
 | `defenceInDepth` | true | Squads in a large town fall back block by block under heavy pressure and the reserve counter-attacks lost blocks (see "Bases and garrisons"); off: a squad holds its block until its strength is down to `retreatThreshold` |
+| `steadyMarch` | true | Squads on a long way keep marching when they are only seen or shot at from far away, and march on after a fight; off: any contact ends the march for good |
 | `tradeBlocks` | true | Squads sent into a large town trade their blocks before they set out when that saves way (see "Bases and garrisons"); off: first come, first served |
 | `cacheDistance` | 2500 | Needs `manageDynSim`. Parked squads this far (m) from every player and enemy are stored as data, their men come back at 0.75 x this distance; 0 = off (see "Unit caching") |
 | `useHeadlessClients` | true | Hand ground groups to connected headless clients, so their AI runs on other CPU cores (see "Headless clients") |
@@ -1053,6 +1054,10 @@ kilometres, and vehicles stay on the roads in column with their lead vehicle
 held back so the rest keep up. The march ends 400 m from the target, at the
 assembly area, or as soon as the group is engaged or knows of enemies within
 500 m, and everything goes back to normal.
+A squad on foot is steadier than that (`steadyMarch`): being seen, or shot at
+from far away, does not stop it. It ends its march for an enemy within 250 m (an
+armed vehicle: 500 m) or when it loses a man, and then at once, so that the men
+take cover. When there has been no such contact for 40 s it marches on.
 
 Positions come from the engine's own terrain scoring: landing zones on open
 flat ground, assembly areas in woods and folds, flanking points through cover,
@@ -2427,6 +2432,7 @@ from the RPT:
   (`t_f20_lz_home`), a squad joined into another (`t_emptied`), vehicles that
   keep each other waiting (`t_jam`),
   squads that trade blocks of a town to save way (`t_trade`),
+  squads that keep marching under fire from far away (`t_steady`),
   groups that leave command (`t_letgo`),
   what guns and aircraft spend their time on (`t_firesupport`), all batteries
   before an assault and in front of a held place (`t_fire_plan`),

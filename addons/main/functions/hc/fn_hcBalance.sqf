@@ -220,7 +220,8 @@ private _moved = 0;
     // once ownership moves. The order stays the same, so nothing else would
     // put the group back on the march: AIC_fnc_hcSettle does
     // ("AIC_marchResume"), or at once if the handover fails
-    private _wasMarching = (_grp getVariable ["AIC_marching", false]) isEqualTo true;
+    // (also one that stopped for contact and would march on, "AIC_marchHeld")
+    private _wasMarching = (_grp getVariable ["AIC_marching", false]) isEqualTo true || {(_grp getVariable ["AIC_marchHeld", -1]) >= 0};
     [_grp, false] call AIC_fnc_setMarch;
     // disabled AI features may not survive the change of owner: held
     // garrison men walk again, AIC_fnc_monitorGarrison holds them anew there

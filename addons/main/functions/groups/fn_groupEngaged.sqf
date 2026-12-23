@@ -18,6 +18,11 @@
         AIC_fnc_dynSimCycle keeps a group with a recent "lastEngaged" awake
         for 120 s.
 
+        A squad on the march that meets real contact (AIC_fnc_marchContact)
+        ends the march here and now (setting "steadyMarch"): with the
+        automatic combat mode off its men would not look for cover until the
+        next cycle.
+
         The heavy work (re-planning, reinforcing, retreating, fire support)
         stays in the commander cycle. With setting "replanOnContact" on,
         the group asks for that cycle to come early
@@ -86,6 +91,18 @@ if (
     || { (_rec getOrDefault ["vehPosts", false]) isEqualTo true }
 ) then {
     [_group, true] call AIC_fnc_garrisonPath;
+};
+
+// real contact on the march: the men may take cover at once
+// (before anything a squad does under fire, such as a contact drill: that is only for squads that are not
+// "AIC_marching" any more after this, or one shot from far away would stop the march after all)
+if (_group getVariable ["AIC_marching", false]
+    && { (_rec getOrDefault ["type", ""]) isEqualTo "INF" }
+    && { (_rec getOrDefault ["task", ""]) in ["ATTACK", "REINFORCE", "DEFEND"] }
+    && { ([_cmd, "steadyMarch"] call AIC_fnc_getSetting) isEqualTo true }
+    && { [_group] call AIC_fnc_marchContact }) then {
+    [_group, false] call AIC_fnc_setMarch;
+    _group setVariable ["AIC_marchHeld", time];
 };
 
 // --- ask for an early commander cycle, so the general reacts in seconds

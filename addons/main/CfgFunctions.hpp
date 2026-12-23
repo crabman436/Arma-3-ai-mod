@@ -175,6 +175,7 @@ class CfgFunctions
             class orderAssault {};
             class bestPlace {};
             class setMarch {};
+            class marchContact {};
             class splitForAttack {};
             class townDefence {};
             class tradeBlocks {};

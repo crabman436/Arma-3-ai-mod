@@ -19,7 +19,10 @@
  *       speed limits or spacing, and guarding maxSpeed 0).
  *   The state is kept in the group variable "AIC_marching". AIC_fnc_issueOrder
  *   starts a march for long moves, AIC_fnc_monitorOrders ends it near the
- *   target, at the assembly area, or on contact.
+ *   target, at the assembly area, or on contact. A squad that ended it for
+ *   contact takes it up again there (group variable "AIC_marchHeld", time of
+ *   the last contact; every call here clears it, except one that ends the
+ *   march for a contact drill).
  *
  * Parameters:
  *   0: GROUP - group
@@ -43,6 +46,8 @@ if (!isServer || {isNull _group}) exitWith {false};
 // a march AIC_fnc_hcBalance means to take up again: any later word on the
 // group's march (a new order, idle, contact) settles it instead
 _group setVariable ["AIC_marchResume", nil];
+// (but a squad in its contact drill, group variable "AIC_drill", marches on when that is over)
+if (_on || {isNil {_group getVariable "AIC_drill"}}) then {_group setVariable ["AIC_marchHeld", nil]};
 if ((_group getVariable ["AIC_marching", false]) isEqualTo _on) exitWith {_on};
 _group setVariable ["AIC_marching", _on];
 

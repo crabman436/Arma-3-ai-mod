@@ -144,6 +144,7 @@ private _side = _cmd getOrDefault ["side", sideUnknown];
 private _enemies = _cmd getOrDefault ["knownEnemies", []];
 if !(_enemies isEqualType []) then { _enemies = []; };
 private _defRadius = [_cmd, "objectiveRadius"] call AIC_fnc_getSetting;
+private _useSteady = ([_cmd, "steadyMarch"] call AIC_fnc_getSetting) isEqualTo true;
 private _useQRF = ([_cmd, "useQRF"] call AIC_fnc_getSetting) isEqualTo true
     && {([_cmd, "manageGarrisons"] call AIC_fnc_getSetting) isEqualTo true};
 private _steady = ([_cmd, "steadyAssaults"] call AIC_fnc_getSetting) isEqualTo true;
@@ -316,8 +317,13 @@ private _consolidate = [];
         };
     };
 
-    // a march ends short of the target, at the assembly area, at overwatch, at a defend post, or on contact
-    if (_group getVariable ["AIC_marching", false]) then {
+    // a march ends short of the target, at the assembly area, at overwatch, at a defend post, or on contact.
+    // A squad on foot ends it for real contact only (AIC_fnc_marchContact) and marches on when that is over
+    // (not on its way into an attack, a SAD waypoint: its pace there is another matter)
+    private _marching = _group getVariable ["AIC_marching", false];
+    private _marchesOn = _useSteady && {_type == "INF"} && {isNull objectParent _leader} && {_task in ["ATTACK", "REINFORCE", "DEFEND"]};
+    private _heldAt = _group getVariable ["AIC_marchHeld", -1];
+    if (_marching || {_marchesOn && {_heldAt >= 0}}) then {
         private _engaged = _rec getOrDefault ["lastEngaged", -1e6];
         private _atStage = (_rec getOrDefault ["staged", false]) isEqualTo true
             && {count (_rec getOrDefault ["stagePos", []]) >= 2}
@@ -356,12 +362,38 @@ private _consolidate = [];
                 };
             };
         };
-        if (
-            _dist < AIC_MARCH_END || {_atStage} || {_atOverwatch} || {_atDefPost}
-            || {_engaged isEqualType 0 && {(time - _engaged) < 30}}
-            || {([_leaderPos, 500] call _fnc_nearestThreat) isNotEqualTo []}
-        ) then {
+        private _close = _dist < AIC_MARCH_END || {_atStage} || {_atOverwatch} || {_atDefPost}
+            || {_marchesOn && {(waypointType [_group, currentWaypoint _group]) isEqualTo "SAD"}};
+        private _contact = !_close && {
+            if (_marchesOn) then {
+                [_group] call AIC_fnc_marchContact || {([_leaderPos, AIC_MARCH_CONTACT] call _fnc_nearestThreat) isNotEqualTo []}
+            } else {
+                (_engaged isEqualType 0 && {(time - _engaged) < 30})
+                || {([_leaderPos, 500] call _fnc_nearestThreat) isNotEqualTo []}
+            }
+        };
+        if (_close || {_contact && {_marching}}) then {
             [_group, false] call AIC_fnc_setMarch;
+        };
+        if (_marchesOn && {!_close}) then {
+            if (_contact) then {
+                _group setVariable ["AIC_marchHeld", time];
+            } else {
+                // (never in the middle of a contact drill)
+                if (!_marching && {(time - _heldAt) > AIC_MARCH_HALT} && {isNil {_group getVariable "AIC_drill"}}) then {
+                    [_group, true] call AIC_fnc_setMarch;
+                    // (the engine leaves a squad in COMBAT long after the fight)
+                    private _cw = currentWaypoint _group;
+                    private _mb = if (_cw < count waypoints _group) then {waypointBehaviour [_group, _cw]} else {""};
+                    // (somebody may still shoot from far away: AWARE at least)
+                    if (_mb in ["CARELESS", "SAFE", "AWARE", "STEALTH"]) then {
+                        [_group, "setBehaviourStrong", ["AWARE", _mb] select (_mb isEqualTo "STEALTH")] call AIC_fnc_do;
+                        private _ms = waypointSpeed [_group, _cw];
+                        if (_ms in ["LIMITED", "NORMAL", "FULL"]) then {[_group, "setSpeedMode", _ms] call AIC_fnc_do};
+                    };
+                    ["%1: group %2 marches on", [_side, groupId _group]] call AIC_fnc_log;
+                };
+            };
         };
     };
 

@@ -675,6 +675,12 @@
 // on roads in column); it ends this close to the target (m)
 #define AIC_MARCH_RANGE 600
 #define AIC_MARCH_END 400
+// a squad on foot ends it for an enemy this near (m; an armed vehicle), or for a man lost in the last
+// LOSS s, not for fire from further away; HALT s without such contact and it marches on (AIC_fnc_marchContact)
+#define AIC_MARCH_CONTACT 250
+#define AIC_MARCH_CONTACT_VEH 500
+#define AIC_MARCH_LOSS 30
+#define AIC_MARCH_HALT 40
 // column spacing (m) and the lead vehicle's speed limit (km/h) of a convoy
 #define AIC_CONVOY_SEPARATION 35
 #define AIC_CONVOY_SPEED 70

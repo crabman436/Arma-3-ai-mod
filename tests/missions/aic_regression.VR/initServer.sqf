@@ -12,6 +12,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_f19_air_reveal.sqf",
     "tests\t_cas_vehicle.sqf",
     "tests\t_f10_march.sqf",
+    "tests\t_steady.sqf",
     "tests\t_f11_split.sqf",
     "tests\t_f12_supply_abort.sqf",
     "tests\t_f13_markers.sqf",

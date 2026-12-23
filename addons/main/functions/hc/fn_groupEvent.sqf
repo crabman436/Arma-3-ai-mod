@@ -145,7 +145,10 @@ if (_kind in ["UnitKilled", "UnitDown"]) exitWith {
         };
     };
     // (a scout hit on the job: "lastHit" ends it in AIC_fnc_monitorOrders)
-    if (!isNull _group) then { [_group, true] call AIC_fnc_groupEngaged; };
+    if (!isNull _group) then {
+        _group setVariable ["AIC_lossAt", time];
+        [_group, true] call AIC_fnc_groupEngaged;
+    };
     // last: the squad may be empty after this ("Empty")
     if (_down) then {
         private _wounded = _cmd getOrDefault ["casualties", grpNull];
