@@ -105,7 +105,7 @@ private _fnc_watch = {
         sleep 1;
         if (time > _next) then {
             _next = time + 15;
-            diag_log text format ["AIC_TEST|ARMOUR|INFO|t=%1: %2, %3 m apart", round (time - _t), [_v1, _v2] apply { format ["%1 m %2 km/h%3", round (_x distance2D _t2), round (speed _x), ["", " held"] select (_x getVariable ["AIC_followHeld", false])] }, round (_v1 distance2D _v2)];
+            diag_log text format ["AIC_TEST|ARMOUR|INFO|t=%1: %2, %3 m apart", round (time - _t), [_v1, _v2] apply { format ["%1 m (%4 m to go) %2 km/h%3", round (_x distance2D _t2), round (speed _x), ["", " held"] select (_x getVariable ["AIC_followHeld", false]), round (_x distance2D (((group driver _x) call _fnc_rec) getOrDefault ["overwatchPos", [0, 0]]))] }, round (_v1 distance2D _v2)];
             [_c] call AIC_fnc_updateGroups;
             [_c, _a, [_squad] + _groups apply { _x call _fnc_rec }] call AIC_fnc_closeSupport;
         };

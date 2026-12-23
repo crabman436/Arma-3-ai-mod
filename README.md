@@ -797,7 +797,8 @@ Single tanks and APCs **work in twos** (`armourPairs`). Two of a kind that join 
 same attack stay together: they wait at one spot of the assembly area and stand about
 60 m apart on overwatch, or go in behind the same squad, the second one 60 m farther
 back. From 500 m outside the place only one of them moves at a time, for 100 m or 45
-seconds, while the other stands and covers it. Pairs are not split up, so of only two
+seconds, while the other stands and covers it. On the way to overwatch the one behind
+comes level with the other in its turn. Pairs are not split up, so of only two
 vehicles both go in with the infantry. When one is lost the other looks for a new
 partner with its next order. Groups with several vehicles of their own drive as you
 placed them.
