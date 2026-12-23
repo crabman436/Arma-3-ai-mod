@@ -171,8 +171,8 @@ game's own AI does, how we measured it, and what this mod does about it.
   wait at the road, and engineers mine it (`ambushes`, `layMines`, see
   "Ambushes, feints and early withdrawals"). Enemy mines are avoided and cleared
   (`clearMines`).
-- **Lookouts**: three men of such a garrison lie outside the place and raise the
-  alarm early (`lookouts`).
+- **Lookouts** (off for now): three men of such a garrison lie outside the place
+  and raise the alarm early (`lookouts`).
 - **Command post**: the headquarters is a tent with a radio mast. While it is
   destroyed or taken, orders and reports are slow (`commandPost`).
 - **Deception**: a feint at another place draws the enemy's reserve away from
@@ -239,7 +239,7 @@ In an attack:
 In a held place:
 
 - **Ready from the start** (`readyFromStart`): what a side holds when its
-  general starts has its sandbags, manned guns, mines and lookouts within two
+  general starts has its sandbags, manned guns and mines within two
   minutes. Nothing appears where a player can see it.
 - **Life in a garrison** (`garrisonLife`): where it is quiet half of a squad is
   off duty, sits by its building or walks the streets, and runs to its posts at
@@ -248,8 +248,9 @@ In a held place:
   vehicles, and men kneel at a damaged one to repair it. The worse the damage,
   the longer it takes. It is finished, but stays off until its last fault is
   repaired: the commanders of some tanks and APCs do not get out with their crew.
-- **Lookouts** (`lookouts`): three men lie outside a place near the enemy and
-  raise the alarm before he is there.
+- **Lookouts** (`lookouts`, off for now): three men lie outside a place near the
+  enemy and raise the alarm before he is there. They stay off until they notice
+  him in time (see the known limits below).
 - **Vehicles stay at their posts** (`vehiclePostsFixed`): cars and APCs of a
   garrison no longer drive about in the town whenever an enemy is seen.
 - **Squads take the nearest block** (`tradeBlocks`): squads sent into a large
@@ -324,6 +325,9 @@ Known limits:
 - Large towns do not yet take back a lost block in practice: in our long test
   battles no counter-attack inside a town ever came about, because the squads
   broke before they gave a block up (`defenceInDepth`).
+- Lookouts are off by default (`lookouts`). In the test the team goes out and
+  lies down in the right place, but it did not notice a squad walking towards
+  it, even at 180 m.
 - Mortars get no new shells: each fires what it has at the start of the
   mission. After that assaults get no fire and no smoke from them.
 - With ACE3 loaded supply trucks have nothing to give. ACE empties them so that
@@ -495,7 +499,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `pursuit` | true | When a place is taken and the enemy is seen leaving it, up to three groups of armed vehicles, if together they are strong enough, go after him, 1.5 km and seven minutes at most |
 | `huntIntruders` | true | A weak enemy inside a place of ours that has raised its alarm, an armed car for example, is hunted: an armed vehicle and a team with launchers go after him from two sides while the others stay at their posts (off: everybody stays at his post) |
 | `clearMines` | true | Enemy mines on a road or in a place of yours, once they are seen or a vehicle has run onto one: vehicles stop short of them (five minutes at most) and a squad's engineer clears them. Mines that a side knows of when its commander starts are left alone |
-| `lookouts` | true | Three men of a garrison near the enemy lie outside the place where they see most of the ground on his side, raise the alarm when he comes and run home when he gets close |
+| `lookouts` | false | Off for now (see the known limits under "What is new"). Three men of a garrison near the enemy lie outside the place where they see most of the ground on his side, raise the alarm when he comes and run home when he gets close |
 | `scoutDrones` | true | A man who carries a small drone in his backpack (a UAV operator with a Darter) sends it up before the main attack to look at the place, and in front of a place of yours that expects an attack. It comes back after ten minutes, or when his squad boards or falls back. Soldiers may shoot it down. Two at a time for each side; a side whose men carry none sends none |
 | `garrisonLife` | true | Where it is quiet, half of each garrison squad is off duty: men sit together beside their building, a pair walks the streets, then they change over. At an alarm everybody runs to his post |
 | `garrisonLifeRange` | 1500 | `garrisonLife` and `baseLife` are only for places with a player within this many metres (0: for all places) |
@@ -793,7 +797,7 @@ just about holds together. Without a player within `garrisonLifeRange` crews
 stay aboard and a repair takes 20 s, as before. (Damaged aircraft that fly home and
 vehicles towed to the workshop are repaired without men beside them.)
 
-**Lookouts** (`lookouts`). A place within 5 km of the enemy (a place he holds, or a
+**Lookouts** (`lookouts`, off for now, see the known limits under "What is new"). A place within 5 km of the enemy (a place he holds, or a
 sighting in the last ten minutes), with nobody known close by and at least two
 squads at home, sends three men of its biggest squad about 450 m out on his side.
 They lie down where they see most of the ground there, hold their fire and
@@ -1310,7 +1314,7 @@ carries the variable `AIC_fortSide`.
 starts is not dug in slowly: whoever sat there before the first shot had days
 for it. Everything above stands within two minutes, a few objects at a time,
 with the gunners in their guns. The first ambush team of such a place, its mines
-and its lookouts are where they belong instead of walking there. Nothing appears
+and its lookouts (if they are switched on) are where they belong instead of walking there. Nothing appears
 within 50 m of a player or where he could see it. What was in sight all the time
 is built later, like the camo net and the defences of places taken in the
 battle. A place with an enemy within 1 km at that moment gets nothing of this: a
