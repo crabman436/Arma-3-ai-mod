@@ -34,7 +34,7 @@ private _far = 0;
 {
     private _man = _x;
     private _spot = _man getVariable "AIC_garrisonSpot";
-    {_man setVariable _x} forEach [["AIC_garrisonPos", _spot], ["AIC_garrisonRetry", nil], ["AIC_garrisonStill", nil]];
+    {_man setVariable _x} forEach [["AIC_garrisonPos", _spot], ["AIC_garrisonHalt", nil], ["AIC_garrisonRetry", nil], ["AIC_garrisonStill", nil]];
     private _d = (ASLToAGL getPosASL _man) distance _spot;
     if (_d > 2) then {[_man, "doMove", _spot] call AIC_fnc_do};
     _far = _far max _d;

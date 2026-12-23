@@ -14,8 +14,9 @@
  *       a little past the half-way mark), AIC_fnc_garrisonBuildings hands out positions (static
  *       weapons, buildings, perimeter); "garrisonToken", "garrisonTime"
  *       (time) and "garrisonDone" (true when nobody was sent) are set.
- *     - garrisoned: every unit that reached its position (closer than 3 m)
- *       is stopped there (doStop; the leader is only stopped when posted as
+ *     - garrisoned: every unit that reached its position (1.2 m, or 3 m and its move is over)
+ *       is stopped there (doStop, by AIC_fnc_postWatch the moment it gets
+ *       there; the leader is only stopped when posted as
  *       a sentry or inside a building, otherwise he keeps his HOLD
  *       waypoint), takes its stance (setUnitPos: "UP" in a building,
  *       "MIDDLE" on the perimeter) and watches the threat, or outwards
@@ -29,7 +30,9 @@
  *       true.
  *     - done: when the threat moves more than 45 degrees away from the
  *       direction the garrison watches ("garrisonWatchDir"), everybody on
- *       foot turns to it.
+ *       foot turns to it. Once it has been calm for AIC_PATH_CALM s, whoever
+ *       is not at his spot any more (a fight, a wounded man carried off, a
+ *       dressing station) is sent back to it.
  *   AIC_fnc_dynSimCycle parks an INF DEFEND group only once its garrison
  *   is done, so units never freeze halfway to their positions.
  *
@@ -81,6 +84,34 @@ if (_valid && {(_rec getOrDefault ["garrisonDone", false]) isEqualTo true}) exit
         };
         if (_back isNotEqualTo []) then {[_group, false, _back] call AIC_fnc_garrisonPath};
     };
+    // whoever left his spot for the fight goes back to it; if he does not get
+    // there he stays where he ends up, without a spot. (Not a leader with a HOLD
+    // waypoint instead of a post, who would walk off again; not to a spot of an
+    // order long gone, which a man treated elsewhere may still have)
+    private _strays = [];
+    if ((time - (_rec getOrDefault ["lastEngaged", -1e6])) > AIC_PATH_CALM) then {
+        _strays = (units _group) select {
+            alive _x && {!isPlayer _x} && {isNull objectParent _x} && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x} && {!(_x getVariable ["AIC_helping", false])}
+            && {isNull (_x getVariable ["AIC_gunnerOf", objNull])}
+            && {_x isNotEqualTo _leader || {_x getVariable ["AIC_sentry", false]} || {(_x getVariable ["AIC_buildingPos", []]) isNotEqualTo []}}
+            && {private _s = _x getVariable ["AIC_garrisonSpot", []]; _s isNotEqualTo [] && {((ASLToAGL getPosASL _x) distance _s) >= 4} && {(_s distance2D _center) < 1.2 * _radius + 150}}
+        };
+    };
+    if (_strays isNotEqualTo []) exitWith {
+        [_group, true, [], true] call AIC_fnc_garrisonPath;
+        private _far = 0;
+        {
+            private _man = _x;
+            private _spot = _man getVariable "AIC_garrisonSpot";
+            _far = _far max (_man distance2D _spot);
+            {_man setVariable _x} forEach [["AIC_garrisonPos", _spot], ["AIC_garrisonSpot", nil], ["AIC_garrisonHalt", nil], ["AIC_garrisonRetry", nil], ["AIC_garrisonStill", nil]];
+            [_man, "doMove", _spot] call AIC_fnc_do;
+        } forEach _strays;
+        {_rec set _x} forEach [["garrisonDone", false], ["garrisonTime", time], ["garrisonWalk", 90 + _far]];
+        [_group] spawn AIC_fnc_postWatch;
+        ["garrison: %1 men of %2 go back to their positions", [count _strays, groupId _group]] call AIC_fnc_log;
+        false
+    };
     // already in place: follow the threat around the town
     if (_hasThreat) then {
         private _dir = _center getDir _threatPos;
@@ -117,6 +148,7 @@ if (!_valid) exitWith {
         // of time is halted in the open)
         _rec set ["garrisonWalk", 90 + _d + _radius];
         _rec set ["garrisonDone", _done];
+        if (!_done) then {[_group] spawn AIC_fnc_postWatch};
     };
     _done
 };
@@ -124,6 +156,11 @@ if (!_valid) exitWith {
 // --- garrisoned: stop units at their positions, give up once the time to walk
 // there is over
 private _age = time - (_rec getOrDefault ["garrisonTime", time]);
+// (whoever was given another position on the way, AIC_fnc_nextPost, has a second walk)
+private _moves = 0;
+{_moves = _moves + (_x getVariable ["AIC_garrisonMoves", 0])} forEach (units _group);
+if (_moves > (_rec getOrDefault ["garrisonMoves", 0])) then {_rec set ["garrisonWalk", (_rec getOrDefault ["garrisonWalk", 120]) max (_age + 90)]};
+_rec set ["garrisonMoves", _moves];
 private _timedOut = _age > (_rec getOrDefault ["garrisonWalk", 120]);
 private _atSpot = [];
 private _unassign = [];
@@ -133,7 +170,8 @@ private _watchThreat = [];
 private _watchOut = [];
 {
     private _bp = _x getVariable ["AIC_garrisonPos", []];
-    if (_bp isNotEqualTo []) then {
+    // (busy with a wounded man, AIC_fnc_treatMan: he goes on when that is over)
+    if (_bp isNotEqualTo [] && {!(_x getVariable ["AIC_helping", false])}) then {
         private _gun = _x getVariable ["AIC_gunnerOf", objNull];
         if (!isNull _gun && {alive _gun} && {(gunner _gun) in [objNull, _x]} && {!_timedOut || {!isNull objectParent _x}}) then {
             // gunner: done once seated; a slow one keeps walking to his gun until timeout
@@ -148,10 +186,14 @@ private _watchOut = [];
                 };
                 _unassign pushBack _x;
             };
-            private _there = ((ASLToAGL getPosASL _x) distance _bp) < 3;
             // unitReady knows only local units: one on a headless client is
-            // "ready" once it stands still (wait past RPC arrival at t=0)
-            private _ready = if (local _x) then {unitReady _x} else {_age > 5 && {(abs (speed _x)) < 0.5}};
+            // "ready" once it stands still (wait past RPC arrival at t=0); one
+            // halted by AIC_fnc_postWatch never is
+            private _ready = (_x getVariable ["AIC_garrisonHalt", []]) isEqualTo _bp
+                || {if (local _x) then {unitReady _x} else {_age > 5 && {(abs (speed _x)) < 0.5}}};
+            // (on his way to the door he passes below his window: not there yet)
+            private _off = (ASLToAGL getPosASL _x) distance _bp;
+            private _there = _off < 1.2 || {_off < 3 && {_ready || {_timedOut}}};
             // a man caught on something never gets "ready": standing still for
             // AIC_GARRISON_STILL s counts as the end of his move
             if (!_ready && {!_there} && {_age > AIC_GARRISON_STUCK_AFTER}) then {
@@ -169,6 +211,7 @@ private _watchOut = [];
                 // the move ended short of the spot (a door the engine gave up
                 // on, a blocked path): once more before it settles for the open
                 _x setVariable ["AIC_garrisonRetry", true];
+                _x setVariable ["AIC_garrisonHalt", nil];
                 [_x, "doMove", _bp] call AIC_fnc_do;
             } else {
                 if (_there || {_ready} || {_timedOut}) then {
@@ -227,4 +270,6 @@ _rec set ["garrisonWatchDir", if (_hasThreat) then {_center getDir _threatPos} e
 
 private _done = ((units _group) findIf {alive _x && {(_x getVariable ["AIC_garrisonPos", []]) isNotEqualTo []}}) < 0;
 _rec set ["garrisonDone", _done];
+// (men sent somewhere else since, or on their second try)
+if (!_done) then {[_group] spawn AIC_fnc_postWatch};
 _done

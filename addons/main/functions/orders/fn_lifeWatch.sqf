@@ -154,7 +154,7 @@ isNil {
         if (!_on || {(group _man) isNotEqualTo _group} || {(_post select 0) isEqualTo []} || {(_man getVariable ["AIC_garrisonPos", []]) isNotEqualTo []}
             || {_man getVariable ["AIC_sentry", false]}
             || {(_man getVariable ["AIC_down", -1]) >= 0} || {_man getVariable ["AIC_helping", false]} || {!isNull objectParent _man}) then {continue};
-        {_man setVariable _x} forEach [["AIC_garrisonPos", _post select 0], ["AIC_garrisonStance", _post select 1], ["AIC_garrisonRetry", nil], ["AIC_garrisonStill", nil]];
+        {_man setVariable _x} forEach [["AIC_garrisonPos", _post select 0], ["AIC_garrisonStance", _post select 1], ["AIC_garrisonHalt", nil], ["AIC_garrisonRetry", nil], ["AIC_garrisonStill", nil]];
         [_man, "doMove", _post select 0] call AIC_fnc_do;
         _back pushBack _man;
     } forEach (_all select {!isNull _x});
@@ -162,6 +162,7 @@ isNil {
         // (AIC_fnc_monitorOrders, which settles them, passes parked groups by)
         [_cmd, _group, false] call AIC_fnc_setGroupSim;
         {_rec set _x} forEach [["garrisonDone", false], ["garrisonTime", time], ["garrisonWalk", 90 + selectMax (_back apply {_x distance2D (_x getVariable "AIC_garrisonPos")})]];
+        [_group] spawn AIC_fnc_postWatch;
     };
     _rec set ["lifeTime", time];
     if (!isNull _group) then {_group setVariable ["AIC_life", nil]};

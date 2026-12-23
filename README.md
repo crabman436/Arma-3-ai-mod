@@ -494,6 +494,10 @@ from 350 m away every man goes straight to his own position:
 - Whoever is left, or a whole group on open ground, spreads on a ring around
   its post next to whatever cover is close, crouched and facing out or
   towards the threat.
+- Everybody stops the moment he gets to his position. A man who cannot get up to
+  it is given another one in the same building or in one close by, twice at
+  most. After a fight, once it has been calm for two minutes, everybody goes
+  back to his position.
 - Units watch the threat, and turn when it moves to another side of the town.
 
 Vehicles of a garrison each get a **post of their own** (`garrisonVehiclePosts`):
@@ -1170,7 +1174,7 @@ aims and shoots. The squad leader keeps his. Everybody gets it back at once
 when the group is engaged (an enemy seen, a hit, fire nearby, a man killed),
 gets any new order, leaves the general's command or is handed to a headless
 client. After AIC_PATH_CALM (120) s of calm the men still at their spots are
-held again; a man who moved during the fight keeps his pathfinding. Turn it
+held again; a man who moved during the fight goes back to his spot first. Turn it
 off with `garrisonHoldPath` false.
 
 ### Unit caching
@@ -1890,6 +1894,7 @@ from the RPT:
   (`t_hc_steps`, needs `HC=1`),
   the command post (`t_command_post`),
   what a stored squad counts for (`t_stored`),
+  garrison men who stop at their positions (`t_arrive`),
   and a two-commander `t_soak` for `SOAK` seconds.
 - `tests/missions/aic_scenarios.Stratis`: airfield/village fortifications
   (`t_fortify`), full paradrop sortie (`t_para_flow`), helicopter rides and

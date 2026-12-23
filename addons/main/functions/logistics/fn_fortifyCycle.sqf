@@ -142,6 +142,7 @@ private _fnc_man = {
             _u setVariable ["AIC_garrisonPos", getPosATL _static];
             _gRec set ["garrisonDone", false];
             _gRec set ["garrisonTime", time];
+            _gRec set ["garrisonWalk", (_gRec getOrDefault ["garrisonWalk", 120]) max (90 + (_u distance2D _static))];
             [_grp, true] call AIC_fnc_garrisonPath;
             [_u, "assignAsGunner", _static] call AIC_fnc_do;
             [[_u], "allowGetIn", true] call AIC_fnc_do;

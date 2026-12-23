@@ -367,7 +367,7 @@ if !((_rec getOrDefault ["vehInfPlaced", false]) isEqualTo true) exitWith {
     _rec set ["vehInfPlaced", true];
     _rec set ["garrisonTime", time];
     private _sent = [_group, _post, AIC_VEHPOST_INF_RADIUS, _threatPos, false, _sector] call AIC_fnc_garrisonBuildings;
-    if (_sent == 0) then {_rec set ["garrisonDone", true]};
+    if (_sent == 0) then {_rec set ["garrisonDone", true]} else {[_group] spawn AIC_fnc_postWatch};
     _sent == 0
 };
 private _infDone = [_group, _rec, _post, AIC_VEHPOST_INF_RADIUS, _threatPos, false, _sector, _holdPath] call AIC_fnc_monitorGarrison;

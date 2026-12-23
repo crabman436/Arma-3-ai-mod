@@ -42,7 +42,8 @@
           - it is not in COMBAT behaviour;
           - infantry on DEFEND: its building occupation is done
             (AIC_fnc_monitorGarrison: all units placed or timed out for
-            the current order), or the task is older than 1100 s, so units
+            the current order), or the task is older than 1100 s and nobody
+            was sent to a position since, so units
             never freeze halfway to their building positions;
           - no wake condition applies, and no hostile unit is within
             the wake radius (the same proximity test as for parked
@@ -306,7 +307,9 @@ private _woken = 0;
     // (AIC_fnc_monitorVehiclePosts, record "vehPosts"): only once every unit is in place
     if (_settled && { _task isEqualTo "DEFEND" }
         && { (_rec getOrDefault ["type", ""]) isEqualTo "INF" || { (_rec getOrDefault ["vehPosts", false]) isEqualTo true } }) then {
-        _settled = (time - _taskTime) > _GARRISON_WAIT
+        // (men sent back to their positions long after the order, "garrisonTime": the wait starts again)
+        private _since = if ((_rec getOrDefault ["type", ""]) isEqualTo "INF") then { _taskTime max (_rec getOrDefault ["garrisonTime", -1]) } else { _taskTime };
+        _settled = (time - _since) > _GARRISON_WAIT
             || {
                 (_rec getOrDefault ["garrisonDone", false]) isEqualTo true
                 && { (_rec getOrDefault ["garrisonToken", -1]) isEqualTo (_grp getVariable ["AIC_orderToken", 0]) }

@@ -99,8 +99,8 @@ waitUntil {
 [_id, (call _fnc_done) >= 20, format ["%1 of 24 squads in their positions after %2 s, half of them after %3 s", call _fnc_done, round (time - _t0), round _half]] call AIC_T_check;
 private _men = [];
 { _men append ((units _x) select { alive _x }); } forEach _squads;
-private _in = { (_x getVariable ["AIC_buildingPos", []]) isNotEqualTo [] } count _men;
-[_id, _in >= 0.4 * count _men, format ["%1 of %2 men in buildings", _in, count _men]] call AIC_T_check;
+private _in = { private _bp = _x getVariable ["AIC_buildingPos", []]; _bp isNotEqualTo [] && { ((ASLToAGL getPosASL _x) distance _bp) < 4 } } count _men;
+[_id, _in >= 0.4 * count _men, format ["%1 of %2 men stand at their positions in buildings", _in, count _men]] call AIC_T_check;
 private _near = 0;
 {
     private _p = _posts select _forEachIndex;

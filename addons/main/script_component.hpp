@@ -123,6 +123,18 @@
 // STUCK_AFTER s after the squad was sent on, is stuck (AIC_fnc_monitorGarrison)
 #define AIC_GARRISON_STILL 30
 #define AIC_GARRISON_STUCK_AFTER 90
+// men on their way to their positions are looked at this often (s), and for
+// this long at most (AIC_fnc_postWatch)
+#define AIC_POST_LOOK 0.5
+#define AIC_POST_WATCH_MAX 600
+// who stands below his position for this long (s), or has stopped near it for
+// this long, cannot get to it; he gets another one this many times at most, in a building this near (m). Failures
+// below this height (m) say nothing about the building (AIC_fnc_nextPost)
+#define AIC_POST_BELOW 12
+#define AIC_POST_STILL 20
+#define AIC_POST_MOVES 2
+#define AIC_POST_NEXT 60
+#define AIC_POST_REACH_MIN 2
 // every n-th infantry group of a large place holds the core (issueOrder)
 #define AIC_CORE_EVERY 4
 // approaches of a place: degrees between two, and how many at most
