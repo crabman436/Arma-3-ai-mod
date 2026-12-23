@@ -627,3 +627,16 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
 - **Status transitions:** none.
 - **Claims:** none held.
 - **Concrete next step:** unchanged: F20, then R03 and R04, then the open checks of F17.
+
+### 2026-12-22 — Claude (Opus 5.6), I08 step 1: a battle of 215 groups and its numbers
+
+- **Authorized scope:** the owner asked for work on large armies (I08), one PR per step.
+- **Start → result:** `d0ab36d` → branch `claude/large-battle-test`.
+- **Work completed:** new test mission `aic_battle.Altis`; no mod code.
+  - `t_battle`: 113 BLUFOR groups at the main airfield against 102 independent groups at Kavala. It prints `RESULT` lines to compare versions with; only "the commander still runs" and the engine's group limit are checks.
+  - `t_targets`: checks that the `targets` command finds the same enemies as `nearTargets` plus a script filter, and how long both take.
+- **Tests run (Arma 3 2.22, dedicated server):** `aic_battle.Altis` SOAK=2700: all checks passed, no script errors. The numbers are in I08. `aic_stress.Altis` with 110 groups a side: 9/9.
+- **Status transitions:** I08 stays IN_PROGRESS.
+- **For whoever compares runs:** squads stored by the unit cache count as in position only if they were there when stored. The baseline run in I08 still counted all of them.
+- **Claims:** I08, token `claude/large-battles`.
+- **Concrete next step:** I08 step 2, orders at once.

@@ -1398,6 +1398,13 @@ from the RPT:
   armies of `GROUPS_PER_SIDE` groups each (default 80), server FPS without
   and with the commanders for `SOAK` seconds, the commanders' per-step cost,
   and one cycle per side measured unscheduled.
+- `tests/missions/aic_battle.Altis` (large battle, not in the default run): 113
+  BLUFOR groups at the main airfield attack 102 independent groups in and
+  around Kavala, 11.7 km away. It reports numbers to compare one version with
+  the next: how soon every group has an order, how many groups are out and
+  attacking, how many defenders stand in their positions, squads standing on
+  top of each other, ground taken, men left, FPS and the length of a cycle.
+  `SOAK=900` shows the start, `SOAK=2700` the whole battle.
 
 `HC=N` also starts N headless clients on the same PC (every mission has three
 slots), and `ONLY=<text>` runs only the test files whose name contains it. The
@@ -1409,6 +1416,7 @@ run on the headless clients and their FPS.
 ARMA="/d/SteamLibrary/steamapps/common/Arma 3" SOAK=240 tests/run-arma-tests.sh
 MISSIONS=aic_scenarios.Stratis tests/run-arma-tests.sh
 MISSIONS=aic_stress.Altis SOAK=600 GROUPS_PER_SIDE=80 tests/run-arma-tests.sh
+MISSIONS=aic_battle.Altis SOAK=2700 tests/run-arma-tests.sh
 HC=2 MISSIONS=aic_stress.Altis tests/run-arma-tests.sh
 ```
 

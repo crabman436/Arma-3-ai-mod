@@ -150,10 +150,11 @@ AIC_T_run = { params ["_tests"]; [_tests] spawn {
         ["BOOT", false, "AIC functions not loaded (mod missing?)"] call AIC_T_check;
         diag_log text "AIC_TEST|DONE";
     };
-    // AIC_T_ONLY (runner ONLY=<text>): only the test files whose name has it
+    // AIC_T_ONLY (runner ONLY=<text>[,<text>]): only the test files whose name has one of them
     private _only = missionNamespace getVariable ["AIC_T_ONLY", ""];
     if (_only isNotEqualTo "") then {
-        _tests = _tests select { (_x find _only) >= 0 };
+        private _wanted = _only splitString ",";
+        _tests = _tests select { private _t = _x; (_wanted findIf { (_t find _x) >= 0 }) >= 0 };
         if (_tests isEqualTo []) then {
             diag_log text format ["AIC_TEST|ONLY|SKIP|AIC_T_ONLY='%1' matched 0 test files in %2", _only, worldName];
         };

@@ -1,0 +1,6 @@
+// AIC battle mission (Altis): 113 groups attack a town held by 102, 11.7 km away
+call compile preprocessFileLineNumbers "harness.sqf";
+[[
+    "tests\t_targets.sqf",
+    "tests\t_battle.sqf"
+]] call AIC_T_run;
