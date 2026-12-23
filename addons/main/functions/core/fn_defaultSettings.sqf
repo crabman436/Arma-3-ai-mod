@@ -21,6 +21,8 @@
 
 createHashMapFromArray [
     ["loopInterval", 30],
+    // s: so much of the first cycle's orders in one go, then a frame for everybody else (0: all in one frame)
+    ["openingSlice", 0.05],
     ["aggression", 0.5],
     ["retreatThreshold", 0.3],
     ["reserveRatio", 0.2],

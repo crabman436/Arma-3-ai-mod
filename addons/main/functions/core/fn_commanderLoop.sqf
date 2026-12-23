@@ -7,9 +7,10 @@
         remaining part of "loopInterval" (read every iteration so changes
         apply live). Must be spawned.
 
-        The first cycle runs in three pieces, each in one go (unscheduled,
-        three long frames at the start of the mission, a few short ones
-        between them, AIC_fnc_commanderCycle):
+        The first cycle runs in pieces, each in one go (unscheduled, a few
+        long frames at the start of the mission, short ones between them),
+        its orders in slices of "openingSlice" s (AIC_fnc_commanderCycle,
+        AIC_fnc_garrisonCycle):
         scheduled scripts get about 3 ms per frame,
         which stretched it to 15-28 s for a hundred groups while the whole
         army stood idle. It is the "opening" (commander key, only during

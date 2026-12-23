@@ -456,6 +456,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | Key | Default | Meaning |
 |---|---|---|
 | `loopInterval` | 30 | Seconds between commander cycles (minimum 5) |
+| `openingSlice` | 0.05 | Seconds of a commander's first orders in one frame. With a large army all of them in one frame would stop the server for a moment. 0: all in one frame |
 | `replanOnContact` | true | A group that meets the enemy, or is shot down to `retreatThreshold`, makes the commander run its next cycle early (see "Reacting between cycles") |
 | `replanMinInterval` | 10 | Least seconds between the end of one cycle and an early cycle (minimum 5) |
 | `aggression` | 0.5 | 0..1, biases the stance toward attacking |
@@ -2593,7 +2594,8 @@ from the RPT:
   `t_close`, is a smaller battle (46 against 41 groups, four places 2 to 4 km
   from the airfield) in which everything the commander can do comes into play.
   `t_next_town` (`SOAK=840`) begins where that battle takes its first town and
-  says for every group why it does not attack the next one.
+  says for every group why it does not attack the next one. `t_slices` compares
+  the first orders of 90 groups given in one frame and in slices.
 
 `HC=N` also starts N headless clients on the same PC (every mission has three
 slots), and `ONLY=<text>` runs only the test files whose name contains it. The
@@ -2650,9 +2652,11 @@ position of those groups (without such a marker: the average itself, moved
 onto land if it falls into water), collects objectives, and
 spawns `AIC_fnc_commanderLoop`. The loop calls `AIC_fnc_commanderCycle` every
 `loopInterval` seconds, or earlier when a replan has been requested (see
-"Reacting between cycles"). The first cycle runs in three pieces at the start of
-the mission (the plan, the garrisons, the rest), each in one go, so a large army
-has its orders within a second or two; the later ones are spread over many
+"Reacting between cycles"). The first cycle runs in a few pieces at the start of
+the mission (the plan, the orders, the garrisons, the rest), each in one go but
+for the orders: they go out in slices of `openingSlice` seconds with a frame
+between them, so a large army has its orders within a few seconds and the server
+does not stand still for it; the later ones are spread over many
 frames, and two generals do not think at the same time: one waits up to three
 seconds for the other. The layout of the towns is worked out just before it, one place a frame
 and for a second and a half at most. Each cycle runs these steps in order:
