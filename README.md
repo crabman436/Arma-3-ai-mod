@@ -116,7 +116,8 @@ original evidence; current status lives in the tracker.
 - **Tanks with infantry**: in towns part of the armour goes in close behind the
   squads and the rest fires from outside (`tanksWithInfantry`).
 - **After a capture**: the buildings are searched, the defence faces the way the
-  enemy went, and worn-out squads are relieved (`secureCaptured`).
+  enemy went, and worn-out squads are relieved (`secureCaptured`). Armed vehicles
+  go after an enemy who leaves (`pursuit`).
 - **Player reports**: short HQ messages in side chat about posture changes,
   objectives captured or lost, new major enemy forces, fire missions and CAS,
   delayed attack orders going out, reserves committed, failed or called-off
@@ -280,6 +281,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `airCooldown` | 180 | Seconds between new CAS sorties (an aircraft already up goes straight on) |
 | `casSkill` | 0.8 | Air crews on CAS are raised to this skill where lower (-1 leaves them) |
 | `tanksWithInfantry` | true | In towns half of the tanks and APCs go in close behind a squad, the others fire from outside. Armour without infantry stays outside until more infantry comes or the place seems empty (off: vehicles go in by themselves) |
+| `pursuit` | true | When a place is taken and the enemy is seen leaving it, up to three armed vehicles that are strong enough go after him, 1.5 km and seven minutes at most |
 | `lookouts` | true | Three men of a garrison near the enemy lie on high ground outside the place, raise the alarm when he comes and run home when he gets close |
 | `garrisonLife` | true | Where it is quiet, half of each garrison squad is off duty: men sit together beside their building, a pair walks the streets, then they change over. At an alarm everybody runs to his post |
 | `garrisonLifeRange` | 1500 | Only for places with a player within this many metres, 0 for all places |
@@ -675,6 +677,12 @@ In the first half hour after a place has been taken the squads there secure it
   may go back to a base for new men, one after the other. A squad leaves only when
   the others have 70 % of the power the place wants, or when a fresh squad from a
   base within 8 km has arrived for it (needs `recoverBroken` and `replaceLosses`).
+
+**Pursuit** (`pursuit`). When the enemy is seen leaving the place within four
+minutes of its capture, up to three groups of armed vehicles that are there go
+after him, once for each capture. Together they have to be 1.3 times as strong as
+what is known of him, and a squad has to be there to hold the place. They follow
+him 1.5 km and seven minutes at most, and stay 600 m away from any place he holds.
 
 ### Transport
 
@@ -1789,6 +1797,7 @@ from the RPT:
   a supply convoy with an escort (`t_escort`),
   life in a quiet garrison (`t_life`),
   lookouts (`t_lookout`),
+  vehicles after an enemy who leaves (`t_pursuit`),
   and vehicles at a base: parking (`t_parking`),
   supply points (`t_supply`), towing (`t_tow`, `t_tow_ends`) and getting unstuck (`t_stuck`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
@@ -1882,7 +1891,7 @@ are spread over many frames. Each cycle runs these steps in order:
 | 6a | Stance | `determineStance` | Power ratio × aggression (plus Jev `posture` bias) gives OFFENSIVE, BALANCED or DEFENSIVE |
 | 7 | Score | `scoreObjectives` | Priority, enemy ownership, distance and local threat |
 | 7a | Front | `frontPostures` | Each objective gets its own posture: attack on local strength, hold, or give up a place that cannot be held (if `frontPostures`) |
-| 7b | Operation | `operationCycle` | One main attack, supporting attacks near it and a reserve that goes where it goes well; ends when the aim is taken, the main attack fails or losses pass 30 to 50 % (by aggression) |
+| 7b | Operation | `operationCycle`, `pursuitCycle` | One main attack, supporting attacks near it and a reserve that goes where it goes well; ends when the aim is taken, the main attack fails or losses pass 30 to 50 % (by aggression). Vehicles go after an enemy who leaves a place just taken (if `pursuit`) |
 | 7c | Town defence | `townDefence` | Squads in a town fall back block by block and counter-attack lost blocks (if `defenceInDepth`) |
 | 8 | Plan + orders | `garrisonCycle` (homes only), `allocateForces`, `queueOrder`, `drainOrders` | Assigns homes first, plans assignments (ATTACK, DEFEND, PATROL, RETREAT, RECON, ...), queues delayed orders (`orderDelay`, infantry first), and issues due orders through `issueOrder` |
 | 9 | Garrisons & logistics | `garrisonCycle`, `garrisonLife`, `transportCycle`, `secureCycle`, `recoverCycle`, `airliftCycle`, `towCycle`, `resupplyCycle`, `woundedCycle`, `surrenderCycle`, `squadAmmoCycle`, `convoyCycle`, `supplyCycle`, `fortifyCycle`, `ambushCycle`, `lookoutCycle`, `feintCycle` | Garrison refills and stand-to; men off duty where it is quiet; vehicle/helicopter transport rides; places just taken searched and worn-out squads relieved; broken-group rally/recovery/refills; inter-airfield plane airlifts; disabled vehicles towed home; vehicles that run low sent to a supply point; the wounded treated and fetched, prisoners taken, squads filled up with ammunition; convoys between bases (if `limitedSupplies`); repair/fuel/ammo supply trucks; objective fortifications/service points; ambush teams, mines, lookouts and feints |
