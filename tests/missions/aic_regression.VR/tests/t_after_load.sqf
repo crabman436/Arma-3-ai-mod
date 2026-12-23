@@ -3,7 +3,7 @@
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "LOADED";
-private _c = [west, [["autoObjectives", false], ["jevEnabled", false], ["useHeadlessClients", false], ["cacheDistance", 0], ["limitedSupplies", true], ["aggression", 0.77]]] call AIC_T_cmd;
+private _c = [west, [["autoObjectives", false], ["jevEnabled", false], ["useHeadlessClients", false], ["cacheDistance", 0], ["limitedSupplies", true], ["supplyDepots", true], ["aggression", 0.77]]] call AIC_T_cmd;
 private _a = [west, [0, 0] call AIC_T_at, 4] call AIC_T_squad;
 private _b = [west, [60, 0] call AIC_T_at, 6] call AIC_T_squad;
 sleep 0.5;
@@ -83,6 +83,10 @@ private _nb = [_new, AIC_BASE_ID] call AIC_fnc_getObjective;
     format ["the main base is where it was, and still lost (%1)", _nb getOrDefault ["owner", "missing"]]] call AIC_T_check;
 private _there = [_nb] call AIC_fnc_depotAt;
 [_id, _seen isEqualTo _boxes && { (((_there get "stacks") getOrDefault ["ammo", []]) select { alive _x }) isEqualTo _boxes }, format ["the stacks of the store are found again and still stand there (%1)", _seen]] call AIC_T_check;
+// (his first look after the store, as if the base were ours: a stack that is not found counts as blown up)
+_nb set ["owner", west];
+[_new] call AIC_fnc_depotCycle;
+_nb set ["owner", east];
 private _left = [_new, _nb, "ammo", 0] call AIC_fnc_baseStock;
 [_id, _ammo > 0 && { _left == _ammo }, format ["nothing of it is written off (%1 before, %2 now)", _ammo, _left]] call AIC_T_check;
 private _men = (([_new, AIC_BASE_ID] call AIC_fnc_getObjective) getOrDefault ["stock", createHashMap]) getOrDefault ["men", -1];
