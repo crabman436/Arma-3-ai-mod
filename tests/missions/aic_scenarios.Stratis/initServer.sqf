@@ -6,6 +6,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_heli_ride.sqf",
     "tests\t_heli_twice.sqf",
     "tests\t_heli_riders.sqf",
+    "tests\t_landings.sqf",
     "tests\t_ropes.sqf",
     "tests\t_fastrope.sqf",
     "tests\t_hot_lz.sqf"
