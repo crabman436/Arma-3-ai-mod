@@ -32,6 +32,7 @@ Checks:
  27. The numbered entries under `Parameters:` in a function header are as many as the elements of the function's `params` (headers that describe the parameters in words are skipped).
  28. Code that copies group flags (`AIC_noDynSim`, `AIC_noCache`, `AIC_keep`, `AIC_noHC`, `AIC_hold`) to a group made from another one copies all of them.
  29. Every `tests/missions/*/tests/t_*.sqf` is named in the README.
+ 44. A function that goes through the groups and gives orders asks `AIC_fnc_mayTake` (a group told to stay, `AIC_hold`), or stands in STAYS_ASKED with the reason why not. So does everybody in PICKS_SOMEBODY. Only READS_HOLD reads `AIC_hold` itself.
 """
 
 from __future__ import annotations
@@ -1597,6 +1598,7 @@ def check_sqf_files(
                         errors.append(f"{rel}:1: function header missing `{kw}` section")
             errors.extend(check_header_parameters(rel, text, code_only))
             errors.extend(check_group_flags(rel, nc))
+            errors.extend(check_stays(rel, nc))
             errors.extend(check_player_distance(rel, nc))
 
         # 6) AIC_fnc_do commands and literal "batch" op arrays vs cmdTable
@@ -1976,6 +1978,76 @@ def check_group_flags(rel: str, nc: str) -> list[str]:
             ln = nc.count("\n", 0, m.start()) + 1
             errors.append(f"{rel}:{ln}: copies group flags, but not {', '.join(missing)}")
     return errors
+
+
+# functions that go through the groups and give orders without asking AIC_fnc_mayTake, and why that is right
+CARRIES_ON = "goes on with an order the group has, or ends it"
+STAYS_ASKED = {
+    "commanderCycle": "hands on what AIC_fnc_allocateForces has planned",
+    "queueOrder": CARRIES_ON,
+    "drainOrders": CARRIES_ON,
+    "monitorOrders": CARRIES_ON,
+    "transportCycle": CARRIES_ON,
+    "airliftCycle": CARRIES_ON,
+    "heliInsert": CARRIES_ON,
+    "escortWatch": CARRIES_ON,
+    "ambushWatch": CARRIES_ON,
+    "huntWatch": CARRIES_ON,
+    "lookoutWatch": CARRIES_ON,
+    "pursueWatch": CARRIES_ON,
+    "searchHouses": CARRIES_ON,
+    "clearMines": CARRIES_ON,
+    "crewWatch": "the crew beside its own vehicle",
+    "lifeWatch": "men off duty, picked by AIC_fnc_garrisonLife",
+    "freeVehicles": "a vehicle that is under way already",
+    "resettle": "men back to the positions they had",
+    "treatMan": "a man helps one near by, picked by AIC_fnc_woundedCycle or AIC_fnc_woundedSearch",
+    "groupEvent": "the wounded leave their squad where they lie",
+    "tradeBlocks": "only squads with a block of a town, one told to stay has none",
+    "takeNextBlock": "only squads with a block of a town, one told to stay has none",
+    "splitForRide": "a group that has got its order, on the way to its ride",
+    "assaultCycle": "the squads of an attack, one told to stay is in none",
+    "helpCycle": "the squads on their way to help, one told to stay is not",
+    "updateGroups": "a group that breaks falls back, AIC_fnc_holdPost brings it back",
+    "recoverCycle": "a group that broke is taken home, AIC_fnc_holdPost brings it back",
+    # (these three come with the third landing)
+    "backToFight": "a group that broke is fit again, AIC_fnc_holdPost brings it back",
+    "meetCycle": CARRIES_ON,
+    "meetDrive": CARRIES_ON,
+    "convoyCycle": "trucks picked by AIC_fnc_errandTruck",
+    "squadAmmoCycle": "trucks picked by AIC_fnc_errandTruck",
+}
+# functions that pick somebody for others, or give orders in a way GIVES_ORDERS does not know
+PICKS_SOMEBODY = {
+    "errandTruck", "findTransport", "escortFor", "airliftFor", "supplyTruckNear", "frontTrucks", "canLeaveGarrison", "garrisonQrf", "garrisonStandTo",
+    "manGun", "launcherPosts", "baseLife", "garrisonLife", "woundedSearch", "pursuitCycle", "fireMission",
+}
+# functions for which being told to stay means something else than "not for another job"
+READS_HOLD = {"mayTake", "holdPost", "garrisonCycle", "allocateForces", "briefHolders", "inHouses", "surrenderCycle"}
+PICKS_GROUPS = re.compile(r'"groupData"|"groups"|\bAIC_fnc_availableGroups\b')
+GIVES_ORDERS = re.compile(r'\bAIC_fnc_(?:issueOrder|queueOrder|orderTransport|errandStart|splitGroup)\b|"(?:joinSilent|doMove)"')
+
+
+def check_stays(rel: str, nc: str) -> list[str]:
+    name = re.search(r"functions/\w+/fn_(\w+)\.sqf$", rel)
+    if name is None:
+        return []
+    function = name.group(1)
+    reads = re.search(r'\bgetVariable\s*\[?\s*"AIC_hold"', nc)
+    if reads and function not in READS_HOLD:
+        ln = nc.count("\n", 0, reads.start()) + 1
+        return [f"{rel}:{ln}: ask AIC_fnc_mayTake instead of reading `AIC_hold` (or see READS_HOLD in tests/lint-sqf.py)"]
+    order = GIVES_ORDERS.search(nc)
+    asks = reads or re.search(r"\bAIC_fnc_mayTake\b", nc) or '"AIC_hold"' in nc
+    if function in PICKS_SOMEBODY and not asks:
+        return [f"{rel}: picks somebody for a job and does not ask AIC_fnc_mayTake any more: a group told to stay (`AIC_hold`) must not be sent away"]
+    needs = order is not None and PICKS_GROUPS.search(nc) is not None and not asks
+    if needs and function not in STAYS_ASKED:
+        ln = nc.count("\n", 0, order.start()) + 1
+        return [f"{rel}:{ln}: gives orders to groups it picks, and never asks AIC_fnc_mayTake: a group told to stay (`AIC_hold`) must not be sent away (or see STAYS_ASKED in tests/lint-sqf.py)"]
+    if function in STAYS_ASKED and not needs:
+        return [f"{rel}: stands in STAYS_ASKED (tests/lint-sqf.py) and need not any more"]
+    return []
 
 
 def check_player_distance(rel: str, nc: str) -> list[str]:
