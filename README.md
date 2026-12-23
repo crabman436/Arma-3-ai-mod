@@ -1665,7 +1665,8 @@ Static checks (`python3 tests/lint-sqf.py`, also run in CI via
 1:1 `CfgFunctions.hpp` registration, `private` scoping, headers, `AIC_fnc_do`
 command whitelist entries, `AIC_fnc_*` references, `AIC_fnc_getSetting` keys,
 `CfgRemoteExec` targets, `#include` prefixes, mission `initServer.sqf` wiring,
-links and section names in the Markdown files, and
+links and section names in the Markdown files, that every test is named in this
+section, and
 `bash -n tests/run-arma-tests.sh`. `hemtt check` parses the mod, and
 `python3 tests/check-missions.py` lets HEMTT parse the scripts, `mission.sqm` and
 `description.ext` of the test missions as well.
