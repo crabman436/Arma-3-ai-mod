@@ -39,7 +39,7 @@ jobs:
         with:
           # fixed: a new HEMTT brings new checks, which would fail changes that
           # have nothing to do with it. Try a new version in a pull request.
-          version: v1.24.0
+          version: v1.24.0 # also in release-build.yml
       - name: HEMTT check
         run: hemtt check
       - name: HEMTT check of the test missions

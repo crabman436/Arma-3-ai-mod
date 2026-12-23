@@ -72,7 +72,7 @@ def main() -> int:
         print(f"{archive} not found: run `hemtt release` first")
         return 2
     faults = check(archive)
-    faults += [f"a private key lies in the project: {p}" for p in REPO.glob("*.*privatekey")]
+    faults += [f"a private key lies in the project: {p}" for p in REPO.rglob("*privatekey")]
     print("\n".join(faults) if faults else f"OK: {archive.name} is a complete, signed mod folder, version {version()}")
     return 1 if faults else 0
 

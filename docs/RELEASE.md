@@ -1,8 +1,10 @@
 # Making a release
 
-What a release is: one zip with the folder `@aic` in it. Whoever unpacks it into the Arma 3 folder can load the mod.
-It holds `addons/aic_main.pbo` with its signature, the key for servers in `keys`, `mod.cpp`, the README and the
+A release is one zip with the folder `@aic` in it, to be unpacked into the Arma 3 folder. It holds `addons/aic_main.pbo` with its signature, the key for servers in `keys`, `mod.cpp`, the README and the
 extension `aic_jev` for Windows and Linux with the licences of the packages in it.
+
+**Not tried yet** (2026-12-23): nobody has loaded such a zip in the game or joined a server that has its key. What is
+checked is what is in the zip and that the signature fits. Step 3 below is that test.
 
 ## Steps
 
@@ -34,7 +36,7 @@ Each of these is for the owner to decide:
   `LICENSE` in the root into the zip (`hemtt license` writes one). The licences of other people's code in the extension
   are there already.
 - **The extension in the zip, or not.** It is in there now, because a server needs it for the Jev advice. It does nothing
-  without an API key. Without it the zip is half as large: delete `.hemtt/hooks/pre_release/extension.rhai` and its three
+  without an API key. Without it the zip has 2.8 MB instead of 5.1: delete `.hemtt/hooks/pre_release/extension.rhai` and its three
   names in `tests/check-release.py`.
 - **A name and a picture.** The author is "AIC". `logo_ca.paa` and `logo_co.paa` in the root would go along by themselves
   and need `picture` / `logo` lines in `mod.cpp`; until then the launcher shows no picture.
