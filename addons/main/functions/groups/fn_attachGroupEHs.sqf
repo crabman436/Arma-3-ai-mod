@@ -63,7 +63,8 @@
         parked group wakes the instant it is engaged. They are throttled to
         once per AIC_EH_THROTTLE s per group while the group is awake (on
         the group variable "AIC_hitAt", so a sighting just before does not
-        swallow the first hit).
+        swallow the first hit). "FiredNear" also stamps the group variable
+        "AIC_closeAt": somebody hostile shoots from close by.
         "Suppressed" (a bullet of a hostile shooter passes within some 6 m of
         the man, from any distance, while "FiredNear" only knows shooters
         within 69 m) stamps the record's "lastPassed" and nothing else
@@ -188,7 +189,9 @@ private _fnc_attachUnit = {
         params ["_unit", "_firer"];
         private _grp = group _unit;
         if (isNull _grp || { isNull _firer } || { (group _firer) isEqualTo _grp }) exitWith {};
-        if (!dynamicSimulationEnabled _grp && { (time - (_grp getVariable ["AIC_hitAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
+        // (a hit from far away must not hide a shot from close by: AIC_fnc_marchContact tells them apart)
+        if (!dynamicSimulationEnabled _grp && { (time - (_grp getVariable ["AIC_hitAt", -1e6])) < AIC_EH_THROTTLE }
+            && { (time - (_grp getVariable ["AIC_closeAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
         // vehicle weapons report the vehicle as firer (its group is grpNull):
         // judge hostility by whoever commands it; skip caching empty vehicles
         // and include shooter side so a side flip within 1 s cannot mask fire
@@ -201,6 +204,8 @@ private _fnc_attachUnit = {
             _grp setVariable ["AIC_lastFriendlyFirer", [_fHash, _fSide]];
             _grp setVariable ["AIC_firedAt", time];
         };
+        // (this handler hears nobody farther off than about 70 m: AIC_fnc_marchContact)
+        _grp setVariable ["AIC_closeAt", time];
         [_grp, true] call AIC_fnc_groupEngaged;
     }];
 };

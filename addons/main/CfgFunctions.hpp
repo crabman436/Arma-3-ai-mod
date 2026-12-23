@@ -139,6 +139,7 @@ class CfgFunctions
             class resettle {};
             class monitorGarrison {};
             class postWatch {};
+            class postRun {};
             class postReach {};
             class freePositions {};
             class takePost {};
@@ -175,6 +176,7 @@ class CfgFunctions
             class orderAssault {};
             class bestPlace {};
             class setMarch {};
+            class marchContact {};
             class splitForAttack {};
             class townDefence {};
             class tradeBlocks {};

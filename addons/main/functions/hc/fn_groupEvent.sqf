@@ -13,7 +13,10 @@
         deleted is still found):
           - "engaged" [group, underFire]: AIC_fnc_groupEngaged (stamp
             "lastEngaged", with underFire also "lastHit"; wakes a parked
-            group).
+            group). A headless client adds after the side whether this is
+            real contact for a squad on the march: the group variable
+            "AIC_closeAt", as the server's own FiredNear handler sets it
+            (AIC_fnc_marchContact).
           - "passed" [group]: hostile bullets pass close by: stamps the
             record's "lastPassed", nothing else.
           - "UnitKilled" [group, unit]: stamps the unit's "AIC_killedAt";
@@ -58,7 +61,7 @@ if (!isServer) exitWith {};
 if !([isRemoteExecuted, remoteExecutedOwner] call AIC_fnc_fromHC) exitWith {};
 // a headless client adds the record key and side: an emptied group may be
 // gone (deleted by the engine) before its "Empty" arrives here
-_args params [["_group", grpNull, [grpNull]], "_arg", ["_key", "", [""]], ["_side", sideUnknown, [sideUnknown]]];
+_args params [["_group", grpNull, [grpNull]], "_arg", ["_key", "", [""]], ["_side", sideUnknown, [sideUnknown]], ["_close", false, [false]]];
 if (isNull _group && { _key isEqualTo "" }) exitWith {};
 private _validSides = [west, east, independent, civilian];
 if (!isNull _group) then {
@@ -70,6 +73,8 @@ if (!isNull _group) then {
 };
 
 if (_kind isEqualTo "engaged") exitWith {
+    // (first the stamp: the march ends in there)
+    if (_close && { !isNull _group }) then { _group setVariable ["AIC_closeAt", time]; };
     if (!isNull _group) then { [_group, [false, _arg] select (!isNil "_arg" && { _arg isEqualTo true })] call AIC_fnc_groupEngaged; };
 };
 
@@ -145,7 +150,10 @@ if (_kind in ["UnitKilled", "UnitDown"]) exitWith {
         };
     };
     // (a scout hit on the job: "lastHit" ends it in AIC_fnc_monitorOrders)
-    if (!isNull _group) then { [_group, true] call AIC_fnc_groupEngaged; };
+    if (!isNull _group) then {
+        _group setVariable ["AIC_lossAt", time];
+        [_group, true] call AIC_fnc_groupEngaged;
+    };
     // last: the squad may be empty after this ("Empty")
     if (_down) then {
         private _wounded = _cmd getOrDefault ["casualties", grpNull];

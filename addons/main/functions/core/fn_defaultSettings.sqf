@@ -82,6 +82,12 @@ createHashMapFromArray [
     // squads sent into a large town trade their blocks when that saves way
     // (AIC_fnc_tradeBlocks); off: first come, first served
     ["tradeBlocks", true],
+    // squads on a long way keep marching when they are only seen or shot at from
+    // far away, and march on after a fight (AIC_fnc_marchContact)
+    ["steadyMarch", true],
+    // a man on his way to his position runs there also in a fight, instead of going from
+    // cover to cover (AIC_fnc_postRun)
+    ["runToPosts", true],
     // assaults take a large town block by block (AIC_fnc_sweepBlocks); off:
     // every group sweeps its own lane from the edge to the middle
     ["blockAssaults", true],
