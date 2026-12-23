@@ -24,6 +24,7 @@ params [["_rec", createHashMap, [createHashMap]], ["_seconds", 180, [0]]];
 
 private _group = _rec getOrDefault ["group", grpNull];
 if (!isServer || {isNull _group}) exitWith {false};
+private _was = _rec getOrDefault ["serverUntil", -1];
 _rec set ["serverUntil", time + _seconds];
 // (on its way to a client just now, AIC_fnc_hcSettle: it counts as local until it is there)
 if (_group getVariable ["AIC_resettle", false]) exitWith {false};
@@ -31,7 +32,7 @@ if (local _group) exitWith {true};
 // (a man who carries a wounded one has his AI features off on that machine: they come on again only
 // where he is then, AIC_fnc_carryMan. The caller asks again; until then it is not on its way: AIC_fnc_ownerMoves)
 if (((units _group) findIf {_x getVariable ["AIC_helping", false]}) >= 0) exitWith {
-    _rec deleteAt "serverUntil";
+    _rec set ["serverUntil", _was]; // (an earlier call may still be bringing it)
     false
 };
 // (as before a hand-over; AIC_fnc_registerGroups puts the rest right once it is here)
