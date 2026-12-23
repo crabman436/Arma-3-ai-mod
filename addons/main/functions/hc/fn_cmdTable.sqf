@@ -57,6 +57,25 @@ createHashMapFromArray [
     // moves and actions (the wounded: AIC_fnc_treatMan, AIC_fnc_carryMan)
     ["playActionNow", { (_this select 0) playActionNow (_this select 1) }],
     ["setUnconscious", { (_this select 0) setUnconscious (_this select 1) }],
+    // an unconscious man wakes and gets up; with true: only if he still lies there though he is awake. From "deadstate"
+    // (he left a vehicle unconscious) no move leads on, and playMoveNow does nothing: he would lie there for good
+    ["getUp", {
+        params ["_u", ["_late", false]];
+        private _pose = toLowerANSI (animationState _u);
+        if (_late isEqualTo true) exitWith {
+            if ((_u getVariable ["AIC_down", -1]) < 0 && { isNull objectParent _u }
+                && { _pose isEqualTo "deadstate" || { (_pose find "unconscious") == 0 && { _pose isNotEqualTo "unconsciousoutprone" } } }) then {
+                _u switchMove "UnconsciousOutProne";
+            };
+        };
+        private _fell = _pose isEqualTo "deadstate" || { !isAwake _u };
+        _u setUnconscious false;
+        if (_pose isEqualTo "deadstate") then { _u switchMove "UnconsciousOutProne"; } else { _u playMoveNow "UnconsciousOutProne"; };
+        if (_fell && { isNull objectParent _u }) then { _u setPosATL (getPosATL _u); };
+    }],
+    // put anew where he is. The fallen body of one who left a vehicle unconscious goes on holding him when he is awake:
+    // he runs on the spot for good, and nothing else frees him (a push, simulation off and on, other moves, a ride)
+    ["ownPlace", { params ["_u"]; if (alive _u && { isNull objectParent _u } && { isNull attachedTo _u }) then { _u setPosATL (getPosATL _u); }; }],
     ["setCaptive", { (_this select 0) setCaptive (_this select 1) }],
     ["playMoveNow", { (_this select 0) playMoveNow (_this select 1) }],
     ["switchMove", { (_this select 0) switchMove (_this select 1) }],

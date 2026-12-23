@@ -1,6 +1,6 @@
 // badly wounded men (AIC_fnc_manHit, AIC_fnc_woundedCycle): one who is down leaves the squad, a
 // medic gets him up again, without a medic he is bandaged, carried away from the enemy and fetched
-// by a truck; untreated he dies
+// by a truck; untreated he dies. One who rode in a truck while he was down gets up as well
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "WOUNDED";
@@ -93,3 +93,37 @@ _d setPosATL ([2000, 600] call AIC_T_at);
 sleep 0.5;
 [_c] call AIC_fnc_woundedCycle;
 [_id, !alive _d && { (_c getOrDefault ["wounded", []]) isEqualTo [] }, "one nobody comes to dies"] call AIC_T_check;
+
+// --- treated after a ride ----------------------------------------------------------------------------------
+// (as at a base: they are taken out of the truck unconscious and lie there as "deadstate", which no move leads out
+// of; then the fallen body keeps hold of a man who is awake, and he runs on the spot. Six men, each with a truck)
+private _ldr = leader _squad;
+private _six = [_men select 3];
+for "_i" from 1 to 5 do { _six pushBack (_squad createUnit ["B_Soldier_F", (getPosATL _ldr) getPos [6 + 2 * _i, 180], [], 0, "NONE"]) };
+sleep 2;
+{ [_x, 1.5, true] call _fnc_hit } forEach _six;
+sleep 2;
+private _vans = _six apply { createVehicle ["B_Truck_01_transport_F", ((getPosATL _ldr) getPos [40, 180]) vectorAdd [14 * (_six find _x) - 35, 0, 0], [], 0, "NONE"] };
+{ [_x, "moveInCargo", _vans select _forEachIndex] call AIC_fnc_do } forEach _six;
+_s = time;
+waitUntil { sleep 0.5; (_six findIf { isNull objectParent _x }) < 0 || { time - _s > 15 } };
+private _in = { !isNull objectParent _x } count _six;
+sleep 2;
+{ [_x, "moveOut"] call AIC_fnc_do } forEach _six;
+_s = time;
+waitUntil { sleep 0.5; (_six findIf { !isNull objectParent _x }) < 0 || { time - _s > 15 } };
+sleep 3;
+private _lay = _six apply { [animationState _x, isAwake _x] };
+private _up = { lifeState _x == "INCAPACITATED" && { isNull objectParent _x } && { [_c, [_x] call _fnc_entry, 0.25] call AIC_fnc_manUp } } count _six;
+[_id, _in == 6 && { _up == 6 }, format ["%1 men ride in trucks unconscious, are taken out ([pose, awake] %2), %3 are treated", _in, _lay, _up]] call AIC_T_check;
+{ deleteVehicle _x } forEach _vans;
+sleep 4;
+// (long before the second look)
+private _early = _six apply { getPosATL _x };
+{ _x doMove ((getPosATL _x) getPos [60, 180]) } forEach _six;
+_s = time;
+private _fnc_gone = { _six apply { round (_x distance2D (_early select (_six find _x))) } };
+sleep 3.5;
+private _first = [] call _fnc_gone;
+waitUntil { sleep 1; (([] call _fnc_gone) findIf { _x < 25 }) < 0 || { time - _s > 60 } };
+[_id, (_six findIf { !(_x in units _squad) }) < 0 && { (([] call _fnc_gone) findIf { _x < 25 }) < 0 }, format ["they get up as well and walk %1 m in %2 s (%3 before anybody looks at them again; %4)", [] call _fnc_gone, round (time - _s), _first, _six apply { animationState _x }]] call AIC_T_check;

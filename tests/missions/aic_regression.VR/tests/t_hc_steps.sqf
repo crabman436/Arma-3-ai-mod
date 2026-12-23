@@ -8,7 +8,9 @@
 //    with his squad, and can go down again
 // 4. a squad on the client gives up: one group of prisoners that stays where it is
 // 5. the recovery vehicle still tows
-// 6. a truck leaves without the last man of a squad on the client, as it does with one on the server
+// 6. a truck leaves without the last man of a squad on the client, as it does with one on the server: the squad
+//    stays the client's and stays aboard, only that man comes over
+// 7. INFO only: how many of those who sit in a vehicle get out when their group changes its owner
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "HCSTEPS";
@@ -315,6 +317,9 @@ if (_there) then {
     [_id, _i >= 0 && { [_c, _list select (_i max 0), 0.2] call AIC_fnc_manUp }, "3. setup: he is treated and sent back to his squad"] call AIC_T_check;
     sleep 15;
     private _state = [[_u], { params ["_u"]; [local _u, lifeState _u, captive _u, animationState _u, _u getVariable ["AIC_down", -1]] }, owner _u] call _fnc_ask;
+    // (every machine moves its own picture of him)
+    private _seen = animationState _u;
+    [_id, toLowerANSI _seen isNotEqualTo "deadstate", format ["3. the server does not see him lie there either (%1)", _seen]] call AIC_T_check;
     private _p = getPosATL _u;
     [_u, "doMove", _p getPos [60, 0]] call AIC_fnc_do;
     _t = time;
@@ -427,15 +432,62 @@ if (_ok) then {
     private _in = { (objectParent _x) isEqualTo _vF } count _men;
     { _rF set _x; } forEach [["getInFallback", true], ["getInFallbackTime", time - 90]];
     [_c] call AIC_fnc_transportCycle;
-    private _home = [[_f], true] call _fnc_on;
-    _late disableAI "MOVE";
+    _t = time;
+    waitUntil { sleep 0.5; group _late isNotEqualTo _f && { count ((group _late) call _fnc_rec) > 0 } || { time - _t > 25 } };
+    private _took = round (time - _t);
+    private _gL = group _late;
+    private _rL = _gL call _fnc_rec;
+    [_id, _gL isNotEqualTo _f && { local _late } && { (_rL getOrDefault ["task", ""]) isEqualTo "DEFEND" } && { (_rL getOrDefault ["teamId", 0]) > 0 } && { (_rL get "teamId") isEqualTo (_rF getOrDefault ["teamId", -1]) },
+        format ["6. he is a team of his own on the server after %1 s (local %2, task %3, team %4 of %5)", _took, local _late, _rL getOrDefault ["task", ""], _rL getOrDefault ["teamId", 0], _rF getOrDefault ["teamId", -1]]] call AIC_T_check;
     call _fnc_short;
     [_c] call AIC_fnc_transportCycle;
-    sleep 10;
+    private _was = getPosATL _vF;
+    sleep 20;
     private _still = { (objectParent _x) isEqualTo _vF } count units _f;
-    [_id, _in == 7 && { count units _f == 7 } && { _still == 7 } && { group _late isNotEqualTo _f } && { (_rF getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" },
-        format ["6. the ride goes on without him: %1 were aboard, back on the server %2, %3 in the squad, %4 of them aboard 10 s later, task %5", _in, _home, count units _f, _still, _rF getOrDefault ["task", ""]]] call AIC_T_check;
+    [_id, _in == 7 && { !local _f } && { count units _f == 7 } && { _still == 7 } && { (_rF getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" },
+        format ["6. the ride goes on without him: %1 were aboard, the squad is on the client %2, %3 in it, %4 of them aboard 20 s later, task %5", _in, !local _f, count units _f, _still, _rF getOrDefault ["task", ""]]] call AIC_T_check;
+    [_id, (_vF distance2D _was) > 20, format ["6. and the truck is off (%1 m in 20 s)", round (_vF distance2D _was)]] call AIC_T_check;
 };
+
+// --- 7. who gets out when his group changes its owner (nothing is checked) ---------------------------------------------
+// (each set: what, vehicle, men who sit in it, group that changes, are they told to stay there when it has arrived?)
+private _sets = [
+    [0, "a squad in somebody else's truck", false, false], [60, "the same, seats given again", false, true],
+    [120, "the riders of an APC of their own", true, false], [180, "the same, seats given again", true, true]
+] apply {
+    _x params ["_dx", "_what", "_own", "_again"];
+    private _pos = [3000 + _dx, 3200] call AIC_T_at;
+    ([["B_Truck_01_transport_F", "B_APC_Wheeled_01_cannon_F"] select _own, _pos] call AIC_T_veh) params ["_v", "_vg"];
+    private _sq = [west, _pos getPos [12, 90], 6] call AIC_T_squad;
+    { _x setVariable ["AIC_exclude", true]; } forEach [_vg, _sq];
+    private _riders = units _sq;
+    { _x assignAsCargo _v; _x moveInCargo _v; } forEach _riders;
+    if (_own) then { _riders joinSilent _vg; };
+    [_what, _v, _riders, [_sq, _vg] select _own, _again]
+};
+sleep 4;
+{
+    _x params ["_from", "_to"];
+    { (_x select 3) setGroupOwner _to; } forEach _sets;
+    private _all = [_sets apply { _x select 3 }, _to == 2] call _fnc_on;
+    private _on = _sets apply { private _v = _x select 1; { (objectParent _x) isEqualTo _v } count (_x select 2) };
+    {
+        _x params ["", "_v", "_riders", "", "_again"];
+        if (_again) then {
+            private _in = _riders select { (objectParent _x) isEqualTo _v };
+            { [_x, "assignAsCargo", _v] call AIC_fnc_do; } forEach _in;
+            [_in, "orderGetIn", true] call AIC_fnc_do;
+        };
+    } forEach _sets;
+    sleep 15;
+    {
+        _x params ["_what", "_v", "_riders", "", ""];
+        ["7. owner %1 -> %2 (arrived %3), %4: %5 of %6 aboard when it arrived, %7 after 15 s", _from, _to, _all, _what,
+            _on select _forEachIndex, count _riders, { (objectParent _x) isEqualTo _v } count _riders] call _fnc_info;
+        { if (isNull objectParent _x) then { [_x, "moveInCargo", _v] call AIC_fnc_do; }; } forEach _riders;
+    } forEach _sets;
+    sleep 4;
+} forEach [[2, _hc], [_hc, 2]];
 
 AIC_T_answer = nil;
 AIC_T_askNr = nil;

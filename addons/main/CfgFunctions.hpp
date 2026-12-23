@@ -296,6 +296,7 @@ class CfgFunctions
             class joinRide {};
             class airHold {};
             class rideGetIn {};
+            class leaveBehind {};
             class transportRelocateLz {};
             class clearLz {};
             class flightLevel {};
