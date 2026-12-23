@@ -64,6 +64,8 @@ class CfgFunctions
             class scoutDrone {};
             class hasCombatAmmo {};
             class isCombatMag {};
+            class magKind {};
+            class isRealWeapon {};
             class groupLeader {};
             class squadSize {};
         };

@@ -2517,6 +2517,7 @@ from the RPT:
   `t_under_fire` (bullets that pass close by are noticed, and are no hit), `t_hc`, `t_path`,
   `t_cache`, `t_assault`, tanks in twos (`t_armour_pairs`), `t_posts`, `t_recover`, `t_lz`, `t_air_ways`, where gunships attack from (`t_gunship_ways`), `t_support`,
   `t_i05_loadout` (per-vehicle loadout/AA cache invalidation and refresh, no anti-air vehicle without anti-air missiles),
+  `t_other_mods` (guns, shells and vehicles told apart by their config; also those of RHS and CUP if they are loaded),
   `t_setidle`, `t_fires` (one battery per HE mission, vehicles' covering fire),
   `t_hc_march` (march resumed after a handover), `t_hc_fire` (fire at a
   marching squad on a client), `t_player` (the headless

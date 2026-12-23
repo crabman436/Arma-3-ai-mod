@@ -89,6 +89,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_support.sqf",
     "tests\t_fires.sqf",
     "tests\t_i05_loadout.sqf",
+    "tests\t_other_mods.sqf",
     "tests\t_setidle.sqf",
     "tests\t_letgo.sqf",
     "tests\t_enemy_power.sqf",
