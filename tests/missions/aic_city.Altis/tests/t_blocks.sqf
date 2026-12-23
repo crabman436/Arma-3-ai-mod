@@ -89,12 +89,16 @@ _gap = 1e6;
 private _t0 = time;
 private _fnc_done = { { (_x getOrDefault ["garrisonDone", false]) isEqualTo true } count _recs };
 private _half = -1;
+private _lastN = 0;
+private _lastAt = time;
 waitUntil {
     sleep 5;
     [_c] call AIC_fnc_monitorOrders;
     private _n = call _fnc_done;
     if (_half < 0 && { _n >= 12 }) then { _half = time - _t0; };
-    _n >= 24 || { time - _t0 > 360 }
+    if (_n != _lastN) then { _lastN = _n; _lastAt = time };
+    // (one squad or the other never gets there: enough of them, and no new one for a minute, will do)
+    _n >= 24 || { _n >= 20 && { time - _lastAt > 60 } } || { time - _t0 > 360 }
 };
 [_id, (call _fnc_done) >= 20, format ["%1 of 24 squads in their positions after %2 s, half of them after %3 s", call _fnc_done, round (time - _t0), round _half]] call AIC_T_check;
 private _men = [];
