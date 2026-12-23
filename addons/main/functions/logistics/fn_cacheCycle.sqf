@@ -10,6 +10,7 @@
             at least 2 alive, no group variable "AIC_noCache" / "AIC_noDynSim";
           - is IDLE, or on DEFEND with its garrison in place ("garrisonDone");
           - has not been engaged for AIC_CACHE_CALM s;
+          - has no scout drone in the air (AIC_fnc_droneCycle);
           - has no player, no hostile unit and no known enemy (contacts,
             threat clusters) within "cacheDistance" of its leader;
           - has been such a candidate for AIC_CACHE_AFTER s (record
@@ -130,6 +131,7 @@ private _men = 0;
 private _pulls = 0;
 // (the men sent into the running operation are counted one by one, AIC_fnc_operationCycle: stored ones would pass for dead)
 private _opN = (_cmd getOrDefault ["operation", createHashMap]) getOrDefault ["n", -2];
+private _flying = (values (_cmd getOrDefault ["drones", createHashMap])) apply { _x getOrDefault ["squad", grpNull] };
 {
     private _rec = _x;
     private _grp = _rec get "group";
@@ -196,6 +198,7 @@ private _opN = (_cmd getOrDefault ["operation", createHashMap]) getOrDefault ["n
         && { count (_rec getOrDefault ["recover", createHashMap]) == 0 }
         // (so is the one to an attack: AIC_fnc_waitForRide)
         && { (time - ((_rec getOrDefault ["rideWait", []]) param [1, -1e6])) > (3 * AIC_WAVE_RETRY + 30) }
+        && { !(_grp in _flying) }
         && { (_alive findIf { isPlayer _x || { !isNull objectParent _x } || { (_x getVariable ["AIC_operation", -1]) == _opN } }) < 0 }
         && { !([_lpos, _dist] call _fnc_near) };
     if (!_ok) then {

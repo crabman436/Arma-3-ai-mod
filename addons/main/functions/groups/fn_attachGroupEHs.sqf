@@ -19,7 +19,8 @@
         engine events fire only where the group is local):
           - "EnemyDetected": AIC_fnc_groupEngaged (stamp "lastEngaged",
             wake the group at once if it is parked). A sighting is no
-            contact under fire: it does not stamp "lastHit".
+            contact under fire: it does not stamp "lastHit". Seeing a small
+            unarmed drone (AIC_fnc_scoutDrone) is none at all.
           - "UnitKilled": stamps the unit's "AIC_killedAt" (time); if the
             group still has a record, queues the body in the commander's
             "deadQueue" for AIC_fnc_cleanupCycle (if "manageCleanup") and
@@ -236,7 +237,8 @@ if (([_cmd, "woundedCare"] call AIC_fnc_getSetting) isEqualTo true && { !isClass
 // (the reactions themselves are AIC_fnc_groupEvent, shared with the
 // forwarding handlers a headless client adds to its groups, AIC_fnc_hcAttach)
 _group addEventHandler ["EnemyDetected", {
-    params ["_group"];
+    params ["_group", ["_new", objNull]];
+    if ([_new] call AIC_fnc_scoutDrone) exitWith {};
     if (!dynamicSimulationEnabled _group && { (time - (_group getVariable ["AIC_seenAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
     _group setVariable ["AIC_seenAt", time];
     ["engaged", [_group, false]] call AIC_fnc_groupEvent;

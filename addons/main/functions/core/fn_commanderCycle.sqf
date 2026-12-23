@@ -172,6 +172,8 @@ _infPlan append _otherPlan;
 [_cmd] call AIC_fnc_mineCycle; if (_prof) then { ["mineCycle"] call _fnc_prof; };
 // lookouts on high ground outside the places near the enemy
 [_cmd] call AIC_fnc_lookoutCycle; if (_prof) then { ["lookoutCycle"] call _fnc_prof; };
+// scout drones over the place of the main attack and in front of threatened places
+[_cmd] call AIC_fnc_droneCycle; if (_prof) then { ["droneCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_feintCycle; if (_prof) then { ["feintCycle"] call _fnc_prof; };
 
 // 10. follow up on running orders

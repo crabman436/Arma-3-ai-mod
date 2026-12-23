@@ -51,6 +51,7 @@ class CfgFunctions
             class vehicleWeapons {};
             class vehicleArmament {};
             class isAntiAir {};
+            class scoutDrone {};
             class hasCombatAmmo {};
             class isCombatMag {};
             class groupLeader {};
@@ -79,6 +80,7 @@ class CfgFunctions
             class fleeingEnemies {};
             class ambushCycle {};
             class lookoutCycle {};
+            class droneCycle {};
             class commandPost {};
             class postPlace {};
             class postBuild {};
@@ -141,6 +143,8 @@ class CfgFunctions
             class sentryWatch {};
             class raiseAlarm {};
             class lookoutWatch {};
+            class droneWatch {};
+            class droneEnd {};
             class pursueWatch {};
             class letGo {};
             class alarmPos {};

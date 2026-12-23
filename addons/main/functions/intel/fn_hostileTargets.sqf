@@ -8,7 +8,9 @@
         of a hundred groups is hundreds of rows per leader to throw away in
         script, every cycle. Runs where the unit is local (AI knowledge
         exists only there). Dead targets and those the unit ignores
-        (targetKnowledge, Arma 3 2.18+) are left out.
+        (targetKnowledge, Arma 3 2.18+) are left out, and so are small unarmed
+        drones (AIC_fnc_scoutDrone): the men see one and may shoot at it, but
+        it is no contact that an army is sent after.
 
     Parameters:
         0: OBJECT - the observer
@@ -37,7 +39,7 @@ if (isNull _observer || { _hostile isEqualTo [] }) exitWith { [] };
 
 private _rows = [];
 {
-    if (!alive _x) then { continue };
+    if (!alive _x || { [_x] call AIC_fnc_scoutDrone }) then { continue };
     // [knownByGroup, knownByUnit, lastSeen, lastThreat, side, errorMargin, position, ignoreTarget (2.18+)]
     private _k = _observer targetKnowledge _x;
     if ((_k param [7, false, [false]]) isEqualTo true) then { continue };

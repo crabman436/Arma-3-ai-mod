@@ -7,7 +7,8 @@
         unit events fire only where the group / unit is local, so the
         server's own handlers stay silent for it). Each handler sends the
         event to the server (AIC_fnc_groupEvent, remoteExecCall):
-          - group "EnemyDetected" -> "engaged" (no fire),
+          - group "EnemyDetected" -> "engaged" (no fire; not for a small
+            unarmed drone, AIC_fnc_scoutDrone),
           - group "UnitKilled" -> "UnitKilled",
           - group "Empty" -> "Empty",
           - group "VehicleAdded" -> "VehicleAdded" (the server adds the
@@ -109,7 +110,8 @@ if (_group getVariable ["AIC_hcEH", false]) exitWith {};
 _group setVariable ["AIC_hcEH", true];
 
 _group addEventHandler ["EnemyDetected", {
-    params ["_g"];
+    params ["_g", ["_new", objNull]];
+    if ([_new] call AIC_fnc_scoutDrone) exitWith {};
     private _hc = _g getVariable ["AIC_hc", []];
     if (_hc isEqualTo []) exitWith {};
     if ((time - (_g getVariable ["AIC_hcSeenAt", -1e6])) < AIC_EH_THROTTLE) exitWith {};

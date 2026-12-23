@@ -8,6 +8,7 @@
  *     - has a non-player leader,
  *     - contains no players at all if setting "excludePlayerGroups" is true,
  *     - is not flagged with group variable "AIC_exclude" = true,
+ *     - is not the crew of a drone on a player's terminal,
  *     - is local to the server or to a connected headless client (groups
  *       of a player's machine, e.g. made by a Zeus curator, are not
  *       commanded). AIC_fnc_hcBalance hands groups to headless clients;
@@ -57,6 +58,19 @@ if (isNil "_groupData" || {!(_groupData isEqualType createHashMap)}) then {
 
 // --- Passengers sharing a group with a transport crew get their own group
 // (setting "splitPassengers"), so the sweep below registers both parts
+// a drone on a player's terminal is the player's: its crew is an AI group of its
+// own, which would be sent home and lose the waypoints it got there. (Not the
+// turrets, radars and designators the engine calls drones too: those stay ours.
+// Only the crew: a squad that rides on a player's vehicle is still commanded)
+private _fnc_playersDrone = {
+    params ["_l"];
+    private _v = objectParent _l;
+    !isNull _v && {unitIsUAV _v} && {!(_v isKindOf "StaticWeapon")} && {_l in [driver _v, gunner _v]}
+    && {
+        (allPlayers findIf {(getConnectedUAV _x) isEqualTo _v}) >= 0
+        || {((UAVControl _v) findIf {_x isEqualType objNull && {isPlayer _x}}) >= 0}
+    }
+};
 // (only groups without a record: a registered group was checked when it came)
 private _fnc_ownRecord = {
     params ["_g"];
@@ -76,6 +90,7 @@ private _eligible = (groups _side) select {
         private _alive = (units _grp) select {alive _x};
         _alive isNotEqualTo []
         && {!(_grp getVariable ["AIC_exclude", false])}
+        && {!([leader _grp] call _fnc_playersDrone)}
         && {!isPlayer (leader _grp)}
         && {!_excludePlayers || {(_alive findIf {isPlayer _x}) < 0}}
         // the server's or a headless client's (AIC_fnc_do reaches both)

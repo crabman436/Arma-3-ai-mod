@@ -22,7 +22,8 @@
             at AIC_WAKE_SPEED covers in one "loopInterval", so a fast column
             cannot reach a frozen garrison between two checks (airborne
             hostiles use a separate grid of (2.5 x "dynSimWakeRange") max
-            3000 m, never less than the wake radius). Parked groups are blind, so this is how they notice an
+            3000 m, never less than the wake radius; a small unarmed drone,
+            AIC_fnc_scoutDrone, wakes only those a man on foot would). Parked groups are blind, so this is how they notice an
             enemy coming. The hostile positions are collected once per cycle
             (alive, not captive units of hostile sides, vehicle crews
             included) into grids of wake-radius cells, so each group only
@@ -149,7 +150,9 @@ private _hostileAir = [];
         && { (_side getFriend _eSide) < AIC_HOSTILE_FRIEND }
     }) then {
         private _eVeh = objectParent _x;
-        if (!isNull _eVeh && { _eVeh isKindOf "Air" } && { !isTouchingGround _eVeh }) then {
+        // (a scout drone over one place would wake every garrison within 3 km: it counts as if it were on the ground,
+        // so that the men below it are awake to be seen and to shoot at it)
+        if (!isNull _eVeh && { _eVeh isKindOf "Air" } && { !isTouchingGround _eVeh } && { !([_eVeh] call AIC_fnc_scoutDrone) }) then {
             _hostileAir pushBack getPosATL _eVeh;
         } else {
             _hostile pushBack getPosATL _x;
