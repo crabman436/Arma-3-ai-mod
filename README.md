@@ -2229,7 +2229,8 @@ armed one that was driving home may be used for something else. Armed vehicles t
 before the target do it where neither the target nor another place of the enemy can
 see them, if there is such a spot within 300 m. Squads that get off before the enemy do
 it beside their road where the ground hides the truck, or 700 m from the edge of the town:
-trucks that stopped 300 m from it in the open were shot. And roads stay 600 m away from the
+trucks that stopped 300 m from it in the open were shot. If that is more than 1400 m from the
+town they attack, the truck takes the best place within that distance. And roads stay 600 m away from the
 edge of his main base instead of 300: vehicles that passed it closer were lost in
 test battles. (Not if the mission has made an objective of that base: then it counts
 like any other place.)
