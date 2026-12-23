@@ -157,7 +157,7 @@ if (isNull _g) exitWith {count _spots};
 private _newRec = (_cmd get "groupData") getOrDefault [hashValue _g, createHashMap];
 {_newRec set _x} forEach [
     ["task", "CLEAR"], ["taskPos", _pos], ["taskTime", _now], ["objective", _order select 2], ["lastPos", getPosATL leader _g], ["lastMoveTime", _now],
-    ["vehPosts", false], ["garrisonToken", -1], ["garrisonDone", false]
+    ["vehPosts", false], ["garrisonToken", -1], ["garrisonDone", false], ["clearMan", _man]
 ];
 _spot set ["team", _g];
 [_cmd, _g, _spot, _man, _order] spawn AIC_fnc_clearMines;

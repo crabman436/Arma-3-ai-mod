@@ -74,8 +74,10 @@ private _squads = [];
     if (count _able < AIC_WOUND_FAR_MEN || {(_able findIf {_x getVariable ["AIC_helping", false] || {isPlayer _x}}) >= 0}) then {continue};
     private _own = !((_rec getOrDefault ["task", ""]) in ["IDLE", "DEFEND", "PATROL"]) || {_g getVariable ["AIC_marching", false]};
     private _settled = (_rec getOrDefault ["garrisonDone", false]) isEqualTo true;
+    // (not the man who takes up mines: AIC_fnc_clearMines)
+    private _clears = if ((_rec getOrDefault ["task", ""]) isEqualTo "CLEAR") then {_rec getOrDefault ["clearMan", objNull]} else {objNull};
     _squads pushBack [_g, _able select {
-        isNull objectParent _x && {_x isNotEqualTo _l} && {!(_x getVariable ["AIC_sentry", false])} && {isNull (_x getVariable ["AIC_gunnerOf", objNull])}
+        isNull objectParent _x && {_x isNotEqualTo _l} && {_x isNotEqualTo _clears} && {!(_x getVariable ["AIC_sentry", false])} && {isNull (_x getVariable ["AIC_gunnerOf", objNull])}
         && {_settled || {(_x getVariable ["AIC_garrisonPos", []]) isEqualTo (_x getVariable ["AIC_garrisonHalt", []])}}
     }, _own];
 } forEach (values (_cmd getOrDefault ["groupData", createHashMap]));

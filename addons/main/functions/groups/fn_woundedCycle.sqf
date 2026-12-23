@@ -166,8 +166,10 @@ if (_on && {(_list findIf {(_x get "state") in ["BLEED", "STABLE"]}) >= 0}) then
         if ((_list findIf {(_x get "state") in ["BLEED", "STABLE"] && {((_x get "unit") distance2D _l) < 2 * AIC_WOUND_HELP}}) < 0) then {continue};
         private _able = (units (_x get "group")) select {alive _x && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x}};
         private _bears = _usePoint && {count _able >= AIC_POINT_SQUAD} && {(_able findIf {_x getVariable ["AIC_bearer", false]}) < 0};
+        // (the man who takes up mines goes on with that, the men who cover him may help: AIC_fnc_clearMines)
+        private _clears = if ((_x getOrDefault ["task", ""]) isEqualTo "CLEAR") then {_x getOrDefault ["clearMan", objNull]} else {objNull};
         {
-            if (isNull objectParent _x && {!isPlayer _x} && {_x isNotEqualTo _l || {_x getUnitTrait "medic"}} && {!(_x getVariable ["AIC_helping", false])}) then {
+            if (isNull objectParent _x && {!isPlayer _x} && {_x isNotEqualTo _l || {_x getUnitTrait "medic"}} && {_x isNotEqualTo _clears} && {!(_x getVariable ["AIC_helping", false])}) then {
                 _helpers pushBack [_x, _x getUnitTrait "medic", _bears];
             };
         } forEach _able;
