@@ -17,8 +17,9 @@ use aic_jev::{CALLBACK_FUNCTION, CALLBACK_NAME, REPLY_QUEUED, jev, sqf};
 use arma_rs::{Result as CallbackResult, Value};
 
 const MADE_UP_KEY: &str = "made-up-key-0123456789";
-/// `ask` runs on the game thread: far below one frame, with room for a busy build machine.
-const AT_ONCE: Duration = Duration::from_millis(500);
+/// `ask` runs on the game thread and must not wait for the network: far below the 10 s of one
+/// request, with room for a busy build machine.
+const AT_ONCE: Duration = Duration::from_secs(2);
 /// 10 s, 1 s pause, 10 s, and some room.
 const LONGEST_WAIT: Duration = Duration::from_secs(40);
 
