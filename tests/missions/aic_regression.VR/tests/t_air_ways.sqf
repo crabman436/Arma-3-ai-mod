@@ -74,8 +74,9 @@ _set set ["safeFlights", true];
 _c deleteAt "transportPool";
 private _hRec = _gd get hashValue (_heli select 1);
 private _sRec = _gd get hashValue _sq;
-(_heli select 0) setFuel 0;
 private _ok = [_c, _heli select 1, _sq, _goal, "ATTACK", _goal, ""] call AIC_fnc_orderTransport;
+// (behind the order: one without fuel gets none)
+(_heli select 0) setFuel 0;
 sleep 1;
 [_c] call AIC_fnc_transportCycle;
 private _early = "airStart" in _hRec;
