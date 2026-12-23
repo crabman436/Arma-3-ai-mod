@@ -87,7 +87,7 @@ createHashMapFromArray [
     ["defenceInDepth", true],
     // a squad in the houses of its own place stands more losses, and when it breaks it
     // takes the next block or stays until the way out is free (AIC_fnc_holdOut)
-    ["holdHouses", true],
+    ["holdHouses", false],
     // squads sent into a large town trade their blocks when that saves way
     // (AIC_fnc_tradeBlocks); off: first come, first served
     ["tradeBlocks", true],

@@ -355,7 +355,7 @@ when, repeated only after `AIC_REPORT_HOLD_REPEAT` s, and `"reserves"`),
 | `"playerSquadWait"` | 120 | s a group is not commanded after a player was last seen in it (as leader, or at all with `"excludePlayerGroups"`; group variable `"AIC_playerAt"`, `AIC_fnc_registerGroups`); at least the mission's `respawnDelay` + 30, up to `AIC_PLAYER_WAIT_MAX`; 0 = off |
 | `"crewsGoHome"` | true | crews without their vehicle go home and stay out of the attacks until they have one again (`AIC_fnc_updateGroups`; needs `"useMorale"`, `"recoverBroken"`) |
 | `"fieldOfFire"` | false | vehicles of a garrison stand at the spot of their post with the longest view to the front (`AIC_fnc_fieldOfFire`, `AIC_fnc_garrisonVehicles`) |
-| `"holdHouses"` | true | a squad in the houses of its own place stands more losses and leaves only when the way out is free (`AIC_fnc_inHouses`, `AIC_fnc_holdOut`) |
+| `"holdHouses"` | false | a squad in the houses of its own place stands more losses and leaves only when the way out is free (`AIC_fnc_inHouses`, `AIC_fnc_holdOut`) |
 | `"fallBackTogether"` | true | squads that break in the same fight share a rally spot, are covered by their neighbours and become one squad there (`AIC_fnc_rallySpot`, `AIC_fnc_coverRetreat`, `AIC_fnc_joinRemnants`) |
 | `"teamsGoHome"` | true | men sent out from their squad (ambush, lookouts) who would break go back to it (`AIC_fnc_teamGoesHome`) |
 | `"tradeBlocks"` | true | squads sent into a large town trade their blocks when that saves way (`AIC_fnc_tradeBlocks`) |
@@ -1541,7 +1541,7 @@ A place whose built-up area is wider than `AIC_POST_LARGE` (200 m) is held in po
 
 # Men in houses hold on 2026-12-23 (as built)
 
-- Setting `"holdHouses"` (true). Constants `AIC_HOLDOUT_*` (`script_component.hpp`).
+- Setting `"holdHouses"` (false for now). Constants `AIC_HOLDOUT_*` (`script_component.hpp`).
 - `AIC_fnc_inHouses` (groups) — `[commander, group, record] call` → BOOL. INF on DEFEND at a place that is owned, or contested with `"prevOwner"` the own side; at least `AIC_HOLDOUT_POSTS` 0.5 of the living men within `AIC_HOLDOUT_AT_POST` 5 m of their `"AIC_buildingPos"` or on a static weapon, or it was so within `AIC_HOLDOUT_MOVE` 120 s (record `"housedAt"`). Never with a player in it or `"AIC_hold"`.
 - `AIC_fnc_updateGroups`: in houses the morale target takes 0.05 instead of 0.1 for each tenth lost, nothing for being under fire, and gets `AIC_HOLDOUT_MORALE` 0.1; `allowFleeing` 0. A squad that breaks, and every record with `"holdOut"` each cycle, goes through `AIC_fnc_holdOut` first; only when that says false does it get its RETREAT.
 - `AIC_fnc_holdOut` (groups) — `[commander, group, record] call` → BOOL (true: it stays). Record `"holdOut"` = {`"objective"`, `"since"`, `"quietSince"`, `"ammo"`, `"giveUp"`}; while it is there `"brokenUntil"` is kept `AIC_HOLDOUT_BROKEN` 90 s ahead. Also asked by `AIC_fnc_allocateRetreats` for a squad at `"retreatThreshold"`. Leaves: not hit for 30 s, no enemy on the ground (seen within `AIC_EST_FRESH` s) within `AIC_HOLDOUT_CLEAR` 200 m or within `AIC_HOLDOUT_WAY` 300 m of the first kilometre to its rally spot, no aircraft within `AIC_HOLDOUT_AIR` 2500 m; in the dark half of it, aircraft ignored. Over: place owned and nobody attacks. Lost place and `AIC_HOLDOUT_QUIET` 600 s without a shot: leaves in the dark, `"giveUp"` by day (`AIC_fnc_surrenderCycle` then asks neither for empty rifles nor for odds, and takes them off their static guns).
