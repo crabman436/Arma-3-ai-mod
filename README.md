@@ -1925,8 +1925,9 @@ at most), and they pick up a squad that is already on the march with more than
 **Help for a place under attack** comes before all of that. From the alarm on no
 truck goes on an errand (ten minutes at most, dying men are still fetched), and
 two trucks come forward to the squads next to that place. Squads that go there
-on foot are picked up first, and an attack leaves them the vehicle it was about to
-take. A squad does not wait for a truck if it would be there sooner on foot.
+on foot are picked up first, and an attack, or a squad that moves to another place,
+leaves them the vehicle it was about to take. A squad does not wait for a truck if it
+would be there sooner on foot.
 
 In calm times one truck, with four or more of them two, **stands near the front**
 instead of at the main base: with the reserve, with a quick-reaction force that is

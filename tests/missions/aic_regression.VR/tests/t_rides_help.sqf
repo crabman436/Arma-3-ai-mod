@@ -1,7 +1,7 @@
 // help for a place of ours under attack comes before everything else (AIC_fnc_helpWanted, setting "ridesForAttack"): from
 // the alarm on no truck goes on an errand and one comes forward to the squad next to that place, a squad that goes
-// there on foot is picked up before one that attacks, an attack leaves it the truck, and nobody waits for a
-// truck that takes longer than the way on foot
+// there on foot is picked up before one that attacks, an attack and a squad that only moves to another place leave it
+// the truck, and nobody waits for a truck that takes longer than the way on foot
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "RIDESHELP";
 private _c = [west, [["ridesForAttack", true], ["useParadrop", false], ["useAirlift", false], ["useAir", false], ["useHeadlessClients", false], ["transportMinDistance", 1200]]] call AIC_T_cmd;
@@ -67,6 +67,9 @@ _place set ["alarmTime", time];
 ([_c] call AIC_fnc_helpWanted) params ["_squads", "_places"];
 [_id, (_squads apply { _x select 1 }) isEqualTo [hashValue _help] && { _places isEqualTo [_pid] }, format ["setup: one squad goes there on foot (%1, %2)", _squads, _places]] call AIC_T_check;
 
+_c deleteAt "transportPool";
+[_c, _late, "DEFEND", _nextPos, _next get "id"] call AIC_fnc_issueOrder;
+[_id, ((_late call _fnc_rec) get "task") isEqualTo "DEFEND" && { (_fr get "task") isEqualTo "IDLE" }, format ["a squad that moves to a quiet place leaves it the truck (task %1)", (_late call _fnc_rec) get "task"]] call AIC_T_check;
 _c deleteAt "transportPool";
 [_c, _late, "ATTACK", _enemyPos, _eid] call AIC_fnc_issueOrder;
 [_id, ((_late call _fnc_rec) get "task") isNotEqualTo "TRANSPORTED" && { (_fr get "task") isEqualTo "IDLE" }, format ["a squad that is to attack leaves it the truck (task %1)", (_late call _fnc_rec) get "task"]] call AIC_T_check;
