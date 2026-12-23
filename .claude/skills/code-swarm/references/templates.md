@@ -27,7 +27,7 @@ file, stop and report (see "When to stop").
 [The lead has already decided how to fix this. State it concretely: which function
 changes, what the new logic is, which variables or state keys are involved. Point to
 an existing place in the repo that already does it correctly, for example
-"mirror the guard at addons/main/functions/orders/fn_orderDefend.sqf:14-18".]
+"mirror the `exitWith` guard after `params` in addons/main/functions/orders/fn_orderDefend.sqf".]
 
 ### Invariants and conventions that apply
 [Quote the exact rules from the contract or style guide that this change touches.

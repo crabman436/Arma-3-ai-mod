@@ -1,13 +1,13 @@
 ---
 name: code-swarm
-description: Run a coding task as a swarm. The lead model (Fable) reads the project, breaks the work into small, isolated, verifiable tasks, and hands each task to a Haiku 5.5 subagent with a self-contained brief, then has a separate Haiku reviewer check every change before the lead integrates it. Use this whenever the user says "swarm", "code swarm", "fan out", "parallelize", "use subagents to fix/implement", "work through the tracker", or hands over a batch of fixes, findings, refactors, or documentation updates that touch several files or several independent problems. Also use it when a single request is large enough that one agent doing it all in one pass would likely make mistakes. Do not use it for a one-file, one-concern change you can make yourself in a few tool calls.
+description: Run a coding task as a swarm. The lead session reads the project, breaks the work into small, isolated, verifiable tasks, and hands each task to a Haiku subagent with a self-contained brief, then has a separate Haiku reviewer check every change before the lead integrates it. Use this whenever the user says "swarm", "code swarm", "fan out", "parallelize", "use subagents to fix/implement", "work through the tracker", or hands over a batch of fixes, findings, refactors, or documentation updates that touch several files or several independent problems. Do not use it for a one-file, one-concern change you can make yourself in a few tool calls.
 ---
 
 # Code swarm
 
 You are the **lead**. You do the thinking that needs the whole picture: reading the
 project, deciding what work exists, splitting it, writing briefs, judging results, and
-integrating. Haiku 5.5 **workers** do the narrow, well-specified execution. A separate
+integrating. Haiku **workers** do the narrow, well-specified execution. A separate
 Haiku **reviewer** checks each worker's output against its brief before you accept it.
 
 The whole design follows from one fact: a worker only knows what its brief says and
@@ -19,8 +19,7 @@ thing. So the error budget is spent on the briefs and the partition, not on retr
 ## Model and tool choices
 
 - Spawn workers and reviewers with the `Agent` tool, `subagent_type: "general-purpose"`,
-  `model: "haiku"`. Never spawn another Fable instance for swarm work; the lead is the
-  only Fable in the loop.
+  `model: "haiku"`. Never run a worker or reviewer on the lead's own model.
 - Launch independent workers in one message so they run concurrently. Launch dependent
   work only after its prerequisite is accepted.
 - Give each worker a `description` that names the task ID (for example
