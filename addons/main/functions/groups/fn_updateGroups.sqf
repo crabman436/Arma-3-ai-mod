@@ -209,12 +209,13 @@ if (_useMorale) then {
             if (_newType != _oldType) then {
                 // Fire-support / static teams keep their role unless they lost their guns entirely
                 private _keepOld = (_oldType in ["STATIC", "ARTY"]) && {
-                    (_alive findIf {
+                    // (its crew carries it to another place: AIC_fnc_moveGuns)
+                    _grp getVariable ["AIC_gunsMoving", false] || {(_alive findIf {
                         private _veh = objectParent _x;
                         !isNull _veh
                         && {alive _veh}
                         && {(_veh isKindOf "StaticWeapon") || {getNumber (configOf _veh >> "artilleryScanner") == 1}}
-                    }) >= 0
+                    }) >= 0}
                 };
                 if (!_keepOld) then {
                     _record set ["type", _newType];
