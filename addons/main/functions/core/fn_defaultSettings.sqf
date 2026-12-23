@@ -211,6 +211,9 @@ createHashMapFromArray [
     // bases have a store of fuel, ammunition, spare parts and men; convoys fill it
     // up from the main base (AIC_fnc_baseStock, AIC_fnc_convoyCycle)
     ["limitedSupplies", true],
+    // stacks beside the supply spots show what a base has in store; one that is blown up is
+    // lost, and who takes the base gets the rest (AIC_fnc_depotCycle)
+    ["supplyDepots", true],
     // an armed vehicle goes with a supply convoy if one can be spared (AIC_fnc_escortFor)
     ["convoyEscorts", false],
     ["transportMinDistance", 1200],

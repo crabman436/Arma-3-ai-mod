@@ -102,6 +102,8 @@ if !(_key in _obj) then {
     private _real = +_slots;
     // what is still to be dug in here (AIC_fnc_fortifyPlan)
     private _dug = (((_obj getOrDefault ["fort", createHashMap]) getOrDefault ["items", []]) select { (_x select 2) isEqualType [] }) apply { _x select 2 };
+    // and the stacks of its depot (AIC_fnc_depotSpots)
+    {{_dug pushBack (_x select 0)} forEach _y} forEach ((_obj getOrDefault ["depot", createHashMap]) getOrDefault ["spots", createHashMap]);
     private _digRoom = [8, AIC_HELI_ROOM] select _isHeli;
     for "_r" from 0 to (_rows - 1) do {
         for "_col" from 0 to (_cols - 1) do {

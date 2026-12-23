@@ -21,7 +21,7 @@
         the wounded (AIC_fnc_woundedCycle), squads that give up
         (AIC_fnc_surrenderCycle), the squads' ammunition
         (AIC_fnc_squadAmmoCycle), convoys (AIC_fnc_convoyCycle),
-        supply trucks, fortifications (AIC_fnc_readyStart,
+        supply trucks, depots (AIC_fnc_depotCycle), fortifications (AIC_fnc_readyStart,
         AIC_fnc_fortifyCycle), ambushes
         (AIC_fnc_ambushCycle), feints (AIC_fnc_feintCycle), stuck vehicles
         (AIC_fnc_freeVehicles), monitor
@@ -196,6 +196,8 @@ _infPlan append _otherPlan;
 [_cmd] call AIC_fnc_squadAmmoCycle; if (_prof) then { ["squadAmmoCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_convoyCycle; if (_prof) then { ["convoyCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_supplyCycle; if (_prof) then { ["supplyCycle"] call _fnc_prof; };
+// what the bases have in store, for everybody to see
+[_cmd] call AIC_fnc_depotCycle; if (_prof) then { ["depotCycle"] call _fnc_prof; };
 // (what the side holds when its commander starts is ready at once)
 if ((_cmd getOrDefault ["opening", false]) isEqualTo true) then {
     [_cmd] call AIC_fnc_readyStart;

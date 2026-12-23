@@ -258,6 +258,10 @@ In a held place:
 - **Intruders are hunted** (`huntIntruders`): a lone enemy car in a base is
   chased by an armed vehicle and a team with launchers, while all others stay
   at their posts.
+- **Depots** (`supplyDepots`): stacks of crates and fuel beside the supply
+  spots of a base show what it has in store. They can be blown up, and the store
+  then holds less. Whoever takes the base gets what is left; until now he found
+  his own store there, 70 % full.
 - **Help comes together** (`helpTogether`): squads on their way to a place that
   falls gather outside and retake it together, instead of driving into it one
   by one.
@@ -1459,6 +1463,18 @@ enemies known near it. With `convoyEscorts` (off for now, see the known limits u
   past known enemies, up to two and a half times as long. With no other road they
   go past such a place only with an escort.
 
+**Depots** (`supplyDepots`). What a base has in store can be seen. Beside each
+supply spot stand up to five stacks: ammunition, fuel, spare parts. All five
+mean a full store, and one goes for every fifth that has been used up. When a
+convoy has unloaded they grow again. A stack that is blown up takes its share of
+the store with it, the last one all that is left. The store stays where it is
+when a base changes hands: whoever takes the base has what is in it, provided the
+place is a base for that side too. Only the replacements are each side's own. If
+nothing is left, the next convoy goes there first. Stacks stand behind the parked
+supply truck, never on a road, in front of a vehicle or in its way, and they come
+and go only where no player can see it (after five minutes it is enough that
+nobody is within 40 m). There is nothing to take out of them by hand.
+
 ### Recovering disabled vehicles
 
 With `vehicleRecovery` on, a ground vehicle that can't move any more, or whose
@@ -1548,6 +1564,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `spreadParking` | true | Parked vehicles are spread over the place on small sites (by buildings, along streets, in short rows) instead of standing in one motor pool |
 | `spreadGroups` | true | Infantry groups that bunch up are spread out |
 | `limitedSupplies` | true | Every base has a store of fuel, ammunition, spare parts and replacements. Supplies from outside reach only the main base; trucks take them on to the others, not along a road with enemies near it (off: bases never run out) |
+| `supplyDepots` | true | Stacks beside the supply spots of a base show how much ammunition, fuel and spare parts it has in store. They can be blown up, and who takes the base gets the rest (needs `limitedSupplies` and the supply spots, so `useVehicleParks` and `spreadParking`). Off: nothing to be seen, and each side has a store of its own at a base, 70 % full when it takes it |
 | `useSupplyTrucks` | true | Repair, fuel and ammo trucks are sent to vehicles that need them (off: they only serve vehicles that come to them, see `supplyPoints`) |
 | `vehicleRecovery` | true | Disabled vehicles are towed to a base once it is safe, repaired there and used again |
 | `supplyPoints` | true | Supply trucks have fixed spots at their base; ground vehicles that run low drive to them, and to fuel stations and service points, instead of waiting for a truck (the spots need `useVehicleParks` and `spreadParking`) |
@@ -2488,7 +2505,7 @@ from the RPT:
   (`t_reports`), wounded men (`t_wounded`,
   `t_wounded_edges`) and their collecting point (`t_wounded_point`), ammunition (`t_ammo`), surrender
   (`t_surrender`), air defences (`t_airdefence`), guns that move and answer
-  (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), whom the trucks serve first (`t_rides_first`), help for a place under attack before everything else (`t_rides_help`), trucks that drive ahead and pick up squads on the march (`t_rides_ahead`), a truck that stands near the front in calm times (`t_front_truck`), supply convoys (`t_convoy`), planes
+  (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), whom the trucks serve first (`t_rides_first`), help for a place under attack before everything else (`t_rides_help`), trucks that drive ahead and pick up squads on the march (`t_rides_ahead`), a truck that stands near the front in calm times (`t_front_truck`), supply convoys (`t_convoy`), depots (`t_depots`), planes
   against a parked vehicle (`t_cas_vehicle`), vehicles that wait for their turn in
   a column (`t_column_turn`), a helicopter that cannot land
   (`t_f20_lz_home`), a squad joined into another (`t_emptied`), vehicles that
@@ -2647,7 +2664,7 @@ and for a second and a half at most. Each cycle runs these steps in order:
 | 7c | Town defence | `townDefence` | Squads in a town fall back block by block and counter-attack lost blocks (if `defenceInDepth`) |
 | 7d | Help | `helpCycle` | Groups on their way to a place that has fallen or will not hold gather and go in together (if `helpTogether`) |
 | 8 | Plan + orders | `garrisonCycle` (homes only), `allocateForces`, `queueOrder`, `drainOrders` | Assigns homes first, plans assignments (ATTACK, DEFEND, PATROL, RETREAT, RECON, ...), queues delayed orders (`orderDelay`, infantry first), and issues due orders through `issueOrder` |
-| 9 | Garrisons & logistics | `garrisonCycle`, `garrisonLife`, `baseLife`, `transportCycle`, `secureCycle`, `recoverCycle`, `airliftCycle`, `towCycle`, `resupplyCycle`, `woundedCycle`, `surrenderCycle`, `squadAmmoCycle`, `convoyCycle`, `supplyCycle`, `readyStart` (first cycle only), `fortifyCycle`, `ambushCycle`, `mineCycle`, `lookoutCycle`, `droneCycle`, `feintCycle` | Garrison refills and stand-to; men off duty where it is quiet, crews beside their parked vehicles; vehicle/helicopter transport rides; places just taken searched and worn-out squads relieved; broken-group rally/recovery/refills; inter-airfield plane airlifts; disabled vehicles towed home; vehicles that run low sent to a supply point; the wounded treated and fetched, prisoners taken, squads filled up with ammunition; convoys between bases (if `limitedSupplies`); repair/fuel/ammo supply trucks; objective fortifications/service points; ambush teams, mines laid and cleared, lookouts, scout drones and feints |
+| 9 | Garrisons & logistics | `garrisonCycle`, `garrisonLife`, `baseLife`, `transportCycle`, `secureCycle`, `recoverCycle`, `airliftCycle`, `towCycle`, `resupplyCycle`, `woundedCycle`, `surrenderCycle`, `squadAmmoCycle`, `convoyCycle`, `supplyCycle`, `depotCycle`, `readyStart` (first cycle only), `fortifyCycle`, `ambushCycle`, `mineCycle`, `lookoutCycle`, `droneCycle`, `feintCycle` | Garrison refills and stand-to; men off duty where it is quiet, crews beside their parked vehicles; vehicle/helicopter transport rides; places just taken searched and worn-out squads relieved; broken-group rally/recovery/refills; inter-airfield plane airlifts; disabled vehicles towed home; vehicles that run low sent to a supply point; the wounded treated and fetched, prisoners taken, squads filled up with ammunition; convoys between bases (if `limitedSupplies`); repair/fuel/ammo supply trucks; objective fortifications/service points; ambush teams, mines laid and cleared, lookouts, scout drones and feints |
 | 9a | Short ways | `tradeBlocks` | Squads just sent into a large town trade their blocks when that saves way (if `tradeBlocks`) |
 | 10 | Follow-up | `freeVehicles`, `monitorOrders` (`setIdle`), `assaultCycle` | Stuck vehicles freed, finished tasks reset to IDLE (`AIC_fnc_setIdle`), stuck groups re-issued, garrisons placed, and staged assaults started/escalated/called off |
 | 10a | Squads | `teamCycle`, `spreadCycle` | Teams of one squad and remnants merge again, bunched-up infantry spreads out (if `dynamicSquads` / `spreadGroups`) |

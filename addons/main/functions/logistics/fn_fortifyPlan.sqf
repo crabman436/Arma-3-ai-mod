@@ -122,6 +122,10 @@ private _parks = (_obj getOrDefault ["parkSlots", []]) apply { [_x, 8] };
     _parks pushBack [_x select 0, 10];
     if (count _x > 5) then { _parks pushBack [_x select 5, 8]; };
 } forEach (_obj getOrDefault ["parkPlaces", []]);
+// the stacks of its depot, also those that do not stand there now (AIC_fnc_depotSpots)
+{
+    { _parks pushBack [_x select 0, 6]; } forEach _y;
+} forEach ((_obj getOrDefault ["depot", createHashMap]) getOrDefault ["spots", createHashMap]);
 {
     if !(_x isEqualType createHashMap) then { continue };
     {

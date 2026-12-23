@@ -9,7 +9,8 @@
         waypoints and AI behaviour). Transport helipads of the records and
         the motor pools of the bases (AIC_fnc_parkSlot: "heliPads" deleted,
         "parkSlots" / "heliSlots" and their "...Claims" keys removed) go too,
-        and so do scout drones in the air (AIC_fnc_droneEnd).
+        and so do scout drones in the air (AIC_fnc_droneEnd). The depots
+        (AIC_fnc_depotCycle) go with the last commander.
 
     Parameters:
         0: SIDE - side whose commander is removed
@@ -151,6 +152,14 @@ _cmd set ["cachedRecs", createHashMap];
 _cmd set ["plan", []];
 
 _commanders deleteAt _side;
+
+// a depot belongs to its place, whoever holds it: gone when nobody commands any more
+if (count _commanders == 0) then {
+    {
+        { { deleteVehicle _x; } forEach _y; } forEach (_x get "stacks");
+    } forEach (AIC_ns getOrDefault ["depots", []]);
+    AIC_ns deleteAt "depots";
+};
 
 ["Commander for %1 removed, %2 groups released (%3 woken)", [_side, _released, _woken]] call AIC_fnc_log;
 
