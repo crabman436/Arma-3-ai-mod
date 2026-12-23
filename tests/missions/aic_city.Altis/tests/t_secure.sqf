@@ -107,6 +107,8 @@ _c set ["garrisons", createHashMapFromArray [[_objId, createHashMapFromArray [["
 sleep 1;
 [_c] call AIC_fnc_secureCycle;
 [_id, ((_rec getOrDefault ["recover", createHashMap]) getOrDefault ["base", ""]) isEqualTo _baseId, "once it is there, the worn-out squad goes back"] call AIC_T_check;
+// (1.5 km to walk: the first 60 m and the last 380)
+[_id, [_worn, _basePos, 380, 60, 240] call AIC_T_shortcut, "it sets out"] call AIC_T_check;
 _t = time;
 waitUntil {
     sleep 10;
