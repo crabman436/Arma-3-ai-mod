@@ -221,11 +221,11 @@ if (([_cmd, "jevEnabled"] call AIC_fnc_getSetting) isEqualTo true) then {
     ]] call AIC_fnc_log;
 };
 
-// --- a saved game that is loaded (the game's own functions wait a second there too)
+// --- a saved game that is loaded: the squads get their records back at once, he starts afresh a second later
 private _handlers = AIC_ns getOrDefault ["handlers", [], true];
 if !("Loaded" in _handlers) then {
     _handlers pushBack "Loaded";
-    addMissionEventHandler ["Loaded", { [] spawn { sleep 1; isNil { [] call AIC_fnc_afterLoad }; }; }];
+    addMissionEventHandler ["Loaded", { [] call AIC_fnc_afterLoad; [] spawn { sleep 1; isNil { [true] call AIC_fnc_afterLoad }; }; }];
 };
 
 // --- start thinking
