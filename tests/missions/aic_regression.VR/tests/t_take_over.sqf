@@ -74,16 +74,61 @@ _s = [120] call _fnc_wait;
 [_id, ([_one, _two] findIf { (_x getVariable ["AIC_fortSide", east]) isNotEqualTo west }) < 0, "and they count as its own"] call AIC_T_check;
 [_id, (gunner _his) isEqualTo _foe && { (_his getVariable ["AIC_fortSide", west]) isEqualTo east } && { (call _fnc_sent) == 2 }, format ["nobody goes to the gun in which he still sits (%1 men at guns)", call _fnc_sent]] call AIC_T_check;
 
+// --- who goes to one more gun: not the man whose post faces a known enemy -----------------------------------
+private _fnc_known = {
+    params ["_p", "_ago"];
+    private _seen = createHashMapFromArray [["pos", _p], ["seenPos", _p], ["known", []], ["type", "INF"], ["power", 4], ["count", 4], ["side", east], ["lastSeen", time - _ago], ["airborne", false], ["group", grpNull]];
+    _c set ["knownEnemies", [_seen]];
+    _c set ["threats", [createHashMapFromArray [["pos", _p], ["power", 4], ["newestSeen", time - _ago], ["count", 1], ["contacts", [_seen]]]]];
+};
+private _fnc_off = { params ["_a", "_b"]; abs (((_a - _b + 540) % 360) - 180) };
+private _spots = (units _g) apply { [_x, _x getVariable ["AIC_garrisonSpot", []]] };
+// (a gun in the middle, on the side away from the man who is sent when nobody is known)
+private _more = objNull;
+private _near = objNull;
+private _nearDir = 0;
+isNil {
+    _c set ["knownEnemies", []];
+    _c set ["threats", []];
+    {
+        _more = createVehicle ["O_HMG_01_high_F", _pos getPos [3, _x], [], 0, "CAN_COLLIDE"];
+        _near = [_c, _obj, _more] call AIC_fnc_manGun;
+        private _i = _spots findIf { (_x select 0) isEqualTo _near };
+        if (_i >= 0) then {
+            _nearDir = _pos getDir _near;
+            { _near setVariable _x } forEach [["AIC_gunnerOf", nil], ["AIC_garrisonPos", nil], ["AIC_garrisonSpot", (_spots select _i) select 1]];
+            [_near, "orderGetIn", false] call AIC_fnc_do;
+            unassignVehicle _near;
+            _more setVariable ["AIC_gunner", nil];
+            if (((_spots select _i) select 1) isNotEqualTo [] && { ([_x, _nearDir] call _fnc_off) > 70 }) then { break };
+        };
+        _near = objNull;
+        deleteVehicle _more;
+    } forEach [0, 90, 180, 270];
+};
+if (isNull _near) then {
+    [_id, "nobody at a post on the far side of a gun in the middle: who goes when an enemy is known is not checked"] call AIC_T_skip;
+} else {
+    private _went = objNull;
+    private _wentDir = 0;
+    private _hadPost = true;
+    isNil {
+        [_pos getPos [400, _nearDir], 10] call _fnc_known;
+        _went = [_c, _obj, _more] call AIC_fnc_manGun;
+        if (!isNull _went) then { _wentDir = _pos getDir _went };
+        _hadPost = (_spots findIf { (_x select 0) isEqualTo _went && { (_x select 1) isNotEqualTo [] } }) >= 0;
+    };
+    [_id, !isNull _went && { _went isNotEqualTo _near } && { !_hadPost || { ([_wentDir, _nearDir] call _fnc_off) > 60 } }, format ["an enemy is known at %1: the nearest man, whose post faces him, stays, another goes (from %2)", round _nearDir, if (isNull _went) then { "nobody" } else { round _wentDir }]] call AIC_T_check;
+    deleteVehicle _more;
+};
+
 // --- digging in ---------------------------------------------------------------------------------------------
 // (the town is 100 m in radius) an enemy so far away, seen so many s ago -> objects made
 private _fnc_dig = {
     params ["_on", "_ago", ["_m", 300], ["_fight", 1e6]];
     _rec set ["lastEngaged", time - _fight];
     _set set ["takeOver", _on];
-    private _p = _pos getPos [_m, 90];
-    private _seen = createHashMapFromArray [["pos", _p], ["seenPos", _p], ["known", []], ["type", "INF"], ["power", 4], ["count", 4], ["side", east], ["lastSeen", time - _ago], ["airborne", false], ["group", grpNull]];
-    _c set ["knownEnemies", [_seen]];
-    _c set ["threats", [createHashMapFromArray [["pos", _p], ["power", 4], ["newestSeen", time - _ago], ["count", 1], ["contacts", [_seen]]]]];
+    [_pos getPos [_m, 90], _ago] call _fnc_known;
     _c set ["fortifyTime", -1e6];
     [_c] call AIC_fnc_fortifyCycle
 };
