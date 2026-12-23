@@ -268,7 +268,22 @@ private _fnc_toWorkshop = {
             };
             if (call _fnc_stuck) then {
                 _job set ["tries", (_job get "tries") + 1];
-                if ((_job get "tries") > 4) exitWith {[_rec, "the tower does not get there"] call _fnc_end};
+                if ((_job get "tries") > 4) exitWith {
+                    // (another one, or this one later)
+                    _rec set ["towFailed", [_v, _now]];
+                    [_rec, format ["the tower does not get there, it stands at %1, %2 m from it", mapGridPosition _tower, round (_tower distance2D _v)]] call _fnc_end;
+                };
+                // wedged in where it stands: out on the road, unless somebody would see it
+                if ((_job get "tries") >= 2 && {!([getPosATL _tower, AIC_FORT_PLAYER_NEAR] call _fnc_player)}) then {
+                    private _road = [getPosATL _tower, 150] call AIC_fnc_roadPos;
+                    private _free = _road findEmptyPosition [0, 40, typeOf _tower];
+                    if (_free isNotEqualTo [] && {!surfaceIsWater _free}) then {
+                        ["%1: %2 (%3) is stuck at %4, back on the road %5 m away", [_side, groupId _g, typeOf _tower, mapGridPosition _tower, round (_free distance2D _tower)]] call AIC_fnc_log;
+                        _tower setDir (_free getDir _v);
+                        _tower setVehiclePosition [_free, [], 0, "NONE"];
+                        _job deleteAt "look";
+                    };
+                };
                 [_g, _v getPos [8, random 360], 1000, 10] call _fnc_drive;
             };
         };
@@ -491,7 +506,10 @@ private _free = [];
     private _best = -1;
     private _bestV = 1e9;
     {
-        _x params ["", "_t", "_mass", "_rank"];
+        _x params ["_tr", "_t", "_mass", "_rank"];
+        // (it could not get to this one a while ago)
+        (_tr getOrDefault ["towFailed", [objNull, -1e6]]) params ["_fv", "_ft"];
+        if (_fv isEqualTo _v && {(_now - _ft) < AIC_TOW_RETRY}) then {continue};
         if ((_t distance2D _v) > AIC_TOW_RADIUS || {_heavy && {_mass < AIC_TOW_TRACTOR}} || {(getMass _v) > 7 * _mass}) then {continue};
         private _c = (_t distance2D _v) + _rank + ([0, 1500] select (!_heavy && {_mass > AIC_TOW_TRACTOR} && {(getMass _v) < 12000}));
         if (_c < _bestV) then {_bestV = _c; _best = _forEachIndex};
