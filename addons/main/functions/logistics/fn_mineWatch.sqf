@@ -50,6 +50,7 @@ while {(_cmd getOrDefault ["minefields", []]) isNotEqualTo [] && {(_cmd getOrDef
         };
     } forEach (_cmd get "minefields");
     // (layMines adds to a field that is still being laid: only drop those left empty)
-    _cmd set ["minefields", (_cmd get "minefields") select {(_x get "mines") isNotEqualTo []}];
+    // (in one piece, or a field laid just now is lost)
+    isNil {_cmd set ["minefields", (_cmd get "minefields") select {(_x get "mines") isNotEqualTo []}]};
     sleep 1;
 };

@@ -29,6 +29,10 @@ params [["_cmd", createHashMap, [createHashMap]]];
 if (!isServer || {count _cmd == 0}) exitWith {0};
 private _ambushes = _cmd getOrDefault ["ambushes", createHashMap, true];
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
+// (AIC_fnc_layMines starts it, but it may just have been ending then)
+if ((_cmd getOrDefault ["minefields", []]) isNotEqualTo [] && {scriptDone (_cmd getOrDefault ["mineWatch", scriptNull])}) then {
+    _cmd set ["mineWatch", [_cmd] spawn AIC_fnc_mineWatch];
+};
 if !(([_cmd, "ambushes"] call AIC_fnc_getSetting) isEqualTo true) exitWith {count _ambushes};
 if (count _ambushes >= AIC_AMBUSH_MAX) exitWith {count _ambushes};
 

@@ -1793,8 +1793,9 @@ from the RPT:
   (`t_guns`), attack waves (`t_waves`), supply convoys (`t_convoy`), planes
   against a parked vehicle (`t_cas_vehicle`), a helicopter that cannot land
   (`t_f20_lz_home`), a squad joined into another (`t_emptied`), vehicles that
-  keep each other waiting (`t_jam`), and a
-  two-commander `t_soak` for `SOAK` seconds.
+  keep each other waiting (`t_jam`),
+  groups that leave command (`t_letgo`),
+  and a two-commander `t_soak` for `SOAK` seconds.
 - `tests/missions/aic_scenarios.Stratis`: airfield/village fortifications
   (`t_fortify`), full paradrop sortie (`t_para_flow`), helicopter rides and
   refuelling (`t_heli_ride`, `t_heli_twice`, `t_heli_riders`), eight landings at

@@ -47,13 +47,28 @@ waitUntil {
 };
 private _why = "";
 if (call _fnc_on && {((leader _group) distance2D _spot) < 40}) then {
-    [_group, "setBehaviourStrong", "STEALTH"] call AIC_fnc_do;
     private _look = _spot getDir _from;
+    private _men = (units _group) select {alive _x};
     {
         [_x, "batch", [["doMove", _spot getPos [4 * _forEachIndex, _look + 90]], ["doWatch", _spot getPos [800, _look + ([0, 40, -40, 70, -70] select (_forEachIndex min 4))]]]] call AIC_fnc_do;
-    } forEach ((units _group) select {alive _x});
-    sleep 12;
-    {[_x, "batch", [["doStop"], ["setUnitPos", "DOWN"]]] call AIC_fnc_do} forEach ((units _group) select {alive _x});
+    } forEach _men;
+    // each one lies down when he has reached his place (the last ones may be
+    // well behind the first)
+    private _since = time;
+    private _places = _men apply {[_x, _spot getPos [4 * (_men find _x), _look + 90]]};
+    while {_places isNotEqualTo [] && {call _fnc_on}} do {
+        sleep 1;
+        private _late = (time - _since) > 90;
+        private _in = _places select {
+            _x params ["_man", "_at"];
+            _late || {!alive _man} || {(_man distance2D _at) < 2.5} || {(_man distance2D _at) < 8 && {local _man} && {unitReady _man}}
+        };
+        if (call _fnc_on) then {
+            {[_x select 0, "batch", [["doStop"], ["setUnitPos", "DOWN"]]] call AIC_fnc_do} forEach (_in select {alive (_x select 0)});
+        };
+        _places = _places - _in;
+    };
+    if (call _fnc_on) then {[_group, "setBehaviourStrong", "STEALTH"] call AIC_fnc_do};
     private _there = time;
     private _told = [];
     while {_why isEqualTo "" && {call _fnc_on}} do {
@@ -101,7 +116,9 @@ if (isNull _group || {(_rec getOrDefault ["task", ""]) isNotEqualTo "LOOKOUT"} |
 ["%1: the lookouts at '%2' come home: %3", [_side, _id, [_why, "not there"] select (_why isEqualTo "")]] call AIC_fnc_log;
 // (in one piece: AIC_fnc_issueOrder takes the group's state as it finds it)
 isNil {
-    [_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;
-    [_cmd, _group, "DEFEND", _pos, _id, true] call AIC_fnc_issueOrder;
+    if ((_rec getOrDefault ["task", ""]) isEqualTo "LOOKOUT") then {
+        [_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;
+        [_cmd, _group, "DEFEND", _pos, _id, true] call AIC_fnc_issueOrder;
+    };
 };
 if (_why in ["shot at", "the enemy is close"]) then {[_group, "setSpeedMode", "FULL"] call AIC_fnc_do};

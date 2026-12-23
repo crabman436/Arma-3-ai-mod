@@ -111,6 +111,19 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
+// in one frame: a script of its own that leads a group (AIC_fnc_ambushWatch and
+// the like) must not order it while the cycle's order is half done, or the
+// record says one thing and the waypoints another
+if (canSuspend) exitWith {
+    private _args = _this;
+    private _done = false;
+    isNil {
+        _done = _args call AIC_fnc_issueOrder;
+        true
+    };
+    _done
+};
+
 params [
     ["_cmd", createHashMap, [createHashMap]],
     ["_group", grpNull, [grpNull]],
