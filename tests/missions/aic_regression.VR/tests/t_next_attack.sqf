@@ -1,0 +1,71 @@
+// from one town to the next: those who took it hold it from the capture on, not from when the last
+// one walks in; one still far out then gets another job; the next operation is not given up while
+// they hold it
+#include "\z\aic\addons\main\script_component.hpp"
+
+private _id = "NEXTATTACK";
+private _c = [west, [
+    ["manageGarrisons", true], ["garrisonPerPriority", 1], ["useAir", false], ["useTransport", false], ["useQRF", false], ["useMorale", false],
+    ["useRecon", false], ["jevEnabled", false], ["aggression", 1], ["orderDelay", 0], ["useHeadlessClients", false], ["useArtillery", false],
+    ["blockAssaults", false], ["secureCaptured", true]
+]] call AIC_T_cmd;
+private _fnc_obj = {
+    params ["_name", "_at", "_owner"];
+    private _o = [_c, _at call AIC_T_at, _name, 300, 1, "MARKER"] call AIC_fnc_addObjective;
+    _o set ["owner", _owner];
+    _o
+};
+private _base = ["NaBase", [-2500, 0], west] call _fnc_obj;
+_base set ["isBase", true];
+private _town = ["NaTown", [0, 1500], west] call _fnc_obj;
+private _next = ["NaNext", [2500, 1500], east] call _fnc_obj;
+private _tid = _town get "id";
+private _pos = _town get "pos";
+{ _town set _x } forEach [["prevOwner", east], ["searched", true]];
+private _squads = [[0, 1500], [60, 1450], [-60, 1450], [0, 600]] apply { [west, _x call AIC_T_at, 8] call AIC_T_squad };
+sleep 0.5;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+private _gd = _c get "groupData";
+private _recs = _squads apply { _gd getOrDefault [hashValue _x, createHashMap] };
+if ((_recs findIf { count _x == 0 }) >= 0) exitWith { [_id, false, "setup: four squads under command"] call AIC_T_check };
+_recs params ["_fresh", "_worn", "_third", "_walker"];
+private _fnc_attacks = {
+    {
+        private _rec = _x;
+        _rec deleteAt "consolidateUntil";
+        { _rec set _x } forEach [["task", "ATTACK"], ["objective", _tid], ["taskPos", +_pos], ["taskTime", time - 1000], ["staged", _forEachIndex < 3]];
+    } forEach _recs;
+};
+
+// --- how long they hold it ----------------------------------------------------------------------
+call _fnc_attacks;
+_town set ["takenTime", time - AIC_CONSOLIDATE - 60];
+_worn set ["strength", 0.5];
+[_c] call AIC_fnc_monitorOrders;
+private _left = [_fresh, _worn] apply { round ((_x getOrDefault ["consolidateUntil", time + 1e4]) - time) };
+[_id, (_fresh get "task") isEqualTo "DEFEND" && { (_left select 0) <= 0 }, format ["taken four minutes ago: a fresh squad that gets there now is free at once (%1 s)", _left select 0]] call AIC_T_check;
+[_id, (_left select 1) > 0 && { (_left select 1) <= AIC_CONSOLIDATE_WORN - AIC_CONSOLIDATE - 55 }, format ["a worn one rests until %1 s after the capture (%2 s more)", AIC_CONSOLIDATE_WORN, _left select 1]] call AIC_T_check;
+
+// --- one who is still far out -------------------------------------------------------------------
+call _fnc_attacks;
+private _far = _squads select 3;
+[_id, _far in ([_c] call AIC_fnc_availableGroups), "a squad still 900 m from it gets another job"] call AIC_T_check;
+_town set ["takenTime", time - 5];
+[_id, !(_far in ([_c] call AIC_fnc_availableGroups)), "not in the first minutes"] call AIC_T_check;
+
+// --- the next operation waits for them ----------------------------------------------------------
+private _nid = _next get "id";
+_c set ["stance", "OFFENSIVE"];
+_c set ["operation", createHashMapFromArray [
+    ["n", 2], ["main", _nid], ["supports", []], ["place", _tid], ["start", time - AIC_OP_STALE - 5],
+    ["men", createHashMap], ["lossShare", 0], ["reserveTo", ""], ["reserveWhy", ""]
+]];
+{ private _r = _x; { _r set _x } forEach [["task", "DEFEND"], ["taskTime", time]] } forEach _recs;
+_worn set ["consolidateUntil", time + 100];
+[_c] call AIC_fnc_operationCycle;
+[_id, ((_c get "operation") getOrDefault ["main", ""]) isEqualTo _nid, "nobody has set out yet, they still hold the town: the operation stands"] call AIC_T_check;
+_worn deleteAt "consolidateUntil";
+(_c get "operation") set ["waitFrom", time - AIC_OP_STALE - 5];
+[_c] call AIC_fnc_operationCycle;
+[_id, ((_c getOrDefault ["operationEnd", []]) param [2, ""]) isEqualTo "stalled", format ["nobody holds it any more and nobody sets out: it is given up (%1)", _c getOrDefault ["operationEnd", []]]] call AIC_T_check;

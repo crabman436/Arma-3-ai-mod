@@ -32,12 +32,13 @@
  *     "failed"  - the main attack failed (AIC_fnc_assaultCycle) and no
  *                 supporting attack goes well; one that does becomes the main
  *                 attack instead,
- *     "stalled" - nobody set out for the main attack in AIC_OP_STALE s,
- *                 not counting the time a scout is on his way there or an
- *                 order to attack it is still on its way to a group (too
- *                 strong for us, say): that objective is passed over for
- *                 twice as long, and a supporting attack under way becomes
- *                 the main one instead, if there is one,
+ *     "stalled" - nobody set out for the main attack in AIC_OP_STALE s (too
+ *                 strong for us, say), not counting the time a scout is on
+ *                 his way there, an order to attack it is still on its way
+ *                 to a group, or those who took the last place hold it
+ *                 (record "consolidateUntil"): that objective is passed
+ *                 over for twice as long, and a supporting attack under way
+ *                 becomes the main one instead, if there is one,
  *     "defence" - the stance is DEFENSIVE and nothing is being assaulted.
  *   Then the army draws breath (commander "operationPause", no new attack
  *   until then: AIC_OP_PAUSE_WON s after a success, or AIC_OP_PAUSE_PRESS s
@@ -239,9 +240,12 @@ if (count _op > 0) then {
             _op set ["supports", _supports - [_best]];
             false
         };
-        // (the planner waits for the scout it sent there: that is no delay of ours)
-        if (((values _groupData) findIf {_x isEqualType createHashMap && {(_x getOrDefault ["task", ""]) isEqualTo "RECON"} && {(_x getOrDefault ["objective", ""]) isEqualTo _main}
-            && {!isNull (_x getOrDefault ["group", grpNull])}}) >= 0
+        // (the planner waits for the scout it sent there: that is no delay of ours.
+        // Nor are the minutes in which those who took the last place hold it)
+        if (((values _groupData) findIf {_x isEqualType createHashMap && {!isNull (_x getOrDefault ["group", grpNull])} && {
+            ((_x getOrDefault ["task", ""]) isEqualTo "RECON" && {(_x getOrDefault ["objective", ""]) isEqualTo _main})
+            || {(_x getOrDefault ["consolidateUntil", -1]) > time}
+        }}) >= 0
             || {((values ([_cmd] call AIC_fnc_queuedGroups)) findIf {(_x select 4) isEqualTo _main && {(_x select 2) in ["ATTACK", "RECON"]}}) >= 0}) then {_op set ["waitFrom", time]};
         // (or all who did are dead and no staged assault, which would fail, tells us so)
         private _sentThere = _men getOrDefault [_main, []];

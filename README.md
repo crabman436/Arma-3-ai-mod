@@ -1982,7 +1982,8 @@ from the RPT:
   `t_recover_base` (a base that falls with squads on their way to it),
   `t_fall_back` (squads beaten in the same fight fall back together),
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
-  (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), what
+  (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`),
+  from one town to the next (`t_next_attack`), what
   follows an attack (`t_after_attack`), the plan a battle starts with
   (`t_first_plan`), feints (`t_feint`), the postures of the front
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being

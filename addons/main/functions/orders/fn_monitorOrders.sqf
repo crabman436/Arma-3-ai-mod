@@ -663,9 +663,13 @@ private _consolidate = [];
         // a place just taken: the attackers hold it first (consolidation),
         // out of the planner's pool for AIC_CONSOLIDATE s (AIC_fnc_availableGroups)
         if (_task == "ATTACK" && {count _objRec > 0} && {(_objRec getOrDefault ["owner", sideUnknown]) isEqualTo _side}) then {
-            // (the worn ones longer, fresh troops go on: setting "keepPressure")
+            // (the worn ones longer, fresh troops go on: setting "keepPressure").
+            // From the capture on, not from when the last of them walks in: he
+            // comes minutes later and would miss the next attack that much longer
             private _worn = (_rec getOrDefault ["strength", 1]) < AIC_CONSOLIDATE_WORN_AT || {(_rec getOrDefault ["morale", 1]) < AIC_CONSOLIDATE_WORN_AT};
-            _rec set ["consolidateUntil", time + ([AIC_CONSOLIDATE, AIC_CONSOLIDATE_WORN] select (_worn && {([_cmd, "keepPressure"] call AIC_fnc_getSetting) isEqualTo true}))];
+            private _from = _objRec getOrDefault ["takenTime", -1e6];
+            if (_from < _taskTime) then {_from = time};
+            _rec set ["consolidateUntil", _from + ([AIC_CONSOLIDATE, AIC_CONSOLIDATE_WORN] select (_worn && {([_cmd, "keepPressure"] call AIC_fnc_getSetting) isEqualTo true}))];
             _consolidate pushBack [_group, _objRec getOrDefault ["pos", _taskPos], _objId];
         };
         if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
