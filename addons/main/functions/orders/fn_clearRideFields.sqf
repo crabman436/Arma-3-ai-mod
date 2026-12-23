@@ -37,7 +37,8 @@ _rec set ["riders", []];
     "paraStarted", "paraTime", "paradrop", "paraLanding", "insert", "pickupHot",
     "rider", "kickCount", "kickTime", "lzMoveState", "badLz", "dzRunIn",
     "ropeBusy", "ropeDone", "ropeFailed", "ropeTime", "ropeLeft", "ropeAce",
-    "rideId", "aborting", "abortTime", "homeTried", "airSince", "airFlight", "airGone", "airCheck"
+    "rideId", "aborting", "abortTime", "homeTried", "airSince", "airFlight", "airGone", "airCheck",
+    "helpLz", "helpLzTries", "helpDrop"
 ];
 
 true

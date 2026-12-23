@@ -1078,6 +1078,17 @@ private _fnc_marchNow = {
         _target set ["riders", (_target getOrDefault ["riders", 0]) + 1];
     };
 } forEach _groupData;
+// and so does help that gathers outside a place of ours that is fought over
+// (AIC_fnc_helpCycle): nobody else is sent in its stead
+{
+    private _for = if (_y isEqualType createHashMap) then {_y getOrDefault ["helpFor", ""]} else {""};
+    if (_for isEqualTo "") then {continue};
+    private _ti = _targets findIf {(_x get "id") isEqualTo _for && {(_x get "task") isEqualTo "DEFEND"}};
+    if (_ti < 0) then {continue};
+    private _target = _targets select _ti;
+    private _eff = (_y getOrDefault ["power", 0]) * ([_y getOrDefault ["type", "INF"], "DEFEND", _target get "urban"] call _fnc_suit);
+    _target set ["committed", (_target get "committed") + _eff];
+} forEach _groupData;
 
 // ---------------------------------------------------------------------------
 // 4. Reserve location (HQ or most threatened own objective)
