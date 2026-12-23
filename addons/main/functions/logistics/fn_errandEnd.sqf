@@ -39,6 +39,7 @@ if (count _pos >= 2 && {(_l distance2D _pos) > (_base getOrDefault ["radius", 30
             _w setWaypointCompletionRadius 60;
         } forEach _via;
         [_grp, "setCurrentWaypoint", [_grp, _i]] call AIC_fnc_do;
+        _rec set ["roadVia", [_grp getVariable ["AIC_orderToken", 0], +_via]];
     };
     true
 };

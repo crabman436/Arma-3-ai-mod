@@ -94,6 +94,9 @@
  *       the group keeps its current task and the function returns true.
  *     - With nothing to wait for either a tank with seats takes it (setting
  *       "armourPairs"; otherwise tanks are among the first choices).
+ *     - A squad that got off in front of an enemy place (AIC_fnc_safeRoads,
+ *       record "roadWalk") walks the rest of the way to the same goal: no
+ *       ride for AIC_ROAD_FOOT s, it would only take it past the enemy.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -351,6 +354,17 @@ private _inside = _task == "ATTACK" && {count _objRec > 0}
 // an assault's troops are carried to its assembly area, not to the objective
 private _rideDest = [_group, _task, _pos, _objective, _radius] call _fnc_rideDest;
 
+// --- On foot from here: got off in front of an enemy place (AIC_fnc_safeRoads) ---
+private _walks = false;
+private _walk = _record getOrDefault ["roadWalk", []];
+if (_walk isNotEqualTo []) then {
+    _walk params ["_stop", "_to", "_toObj", "_since"];
+    private _same = if (_objective isNotEqualTo "") then {_objective isEqualTo _toObj} else {(_to distance2D _pos) < AIC_ROAD_SAME};
+    if (!_same || {(time - _since) > AIC_ROAD_FOOT}) exitWith {_record deleteAt "roadWalk"};
+    // (not one whose ride ended long before that)
+    _walks = ((getPosATL _leader) distance2D _pos) < (_stop distance2D _pos) + 300;
+};
+
 // --- Aboard another commanded group's vehicle ---------------------------------
 // (a squad placed in a helicopter / truck, split off by AIC_fnc_splitPassengers)
 private _rideAbort = _record getOrDefault ["rideAbortTime", -1e6];
@@ -382,7 +396,7 @@ if (_curTask isNotEqualTo "TRANSPORTED") then {
             private _cEngaged = _cRec getOrDefault ["lastEngaged", -1e6];
             private _gEngaged = _record getOrDefault ["lastEngaged", -1e6];
             private _isHeli = (_carrier isKindOf "Air") && { !(_carrier isKindOf "Plane") };
-            private _rideOk = _task in ["ATTACK", "REINFORCE", "DEFEND"] && { _far }
+            private _rideOk = _task in ["ATTACK", "REINFORCE", "DEFEND"] && { _far } && { !_walks }
                 && { ([_cmd, "useTransport"] call AIC_fnc_getSetting) isEqualTo true }
                 && { (time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN }
                 && { (_cRec getOrDefault ["type", ""]) in ["MOTOR", "MECH", "HELI"] }
@@ -417,7 +431,7 @@ if (_curTask isNotEqualTo "TRANSPORTED") then {
 // (no new ride within 600 s of an aborted one: "rideAbortTime" is set by
 // AIC_fnc_transportCycle, so a failing vehicle cannot cause abort/re-ride loops)
 private _noRide = false; // it looked for one and there is none
-if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask isNotEqualTo "TRANSPORTED"}
+if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask isNotEqualTo "TRANSPORTED"} && {!_walks}
     && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}
     && {([_cmd, "useTransport"] call AIC_fnc_getSetting) isEqualTo true}) then {
     private _minDist = [_cmd, "transportMinDistance"] call AIC_fnc_getSetting;
@@ -448,7 +462,7 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
 };
 // every vehicle is out: wait for one to come back when that is faster than
 // walking (its order is queued again)
-if (_task == "ATTACK" && {_type == "INF"} && {!_force} && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}
+if (_task == "ATTACK" && {_type == "INF"} && {!_force} && {!_walks} && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}
     && {[_cmd, _group, _pos, _objective] call AIC_fnc_waitForRide}) exitWith {true};
 _record deleteAt "rideWait";
 // nothing else can come: a tank with room for them
@@ -788,6 +802,8 @@ if (_type in ["INF", "MOTOR", "MECH", "ARMOR"] && {_task isNotEqualTo "IDLE"}) t
     if (_march && {_task == "ATTACK"} && {_type != "INF"} && {_objective isNotEqualTo ""} && {_marchDest isNotEqualTo _pos}) then {
         [_cmd, _group, _marchDest, _objective] call AIC_fnc_joinColumn;
     };
+    // round the places the enemy holds (not on the way out of a fight)
+    if (_march && {_type != "INF"} && {_task != "RETREAT"}) then {[_cmd, _group, _marchDest] call AIC_fnc_safeRoads};
 };
 
 // Static/arty groups return false from movement orders but still hold the

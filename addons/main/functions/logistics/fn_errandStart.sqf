@@ -5,7 +5,8 @@
  *   "errand", a HashMap with "kind", "pos", "radius" (it is there within
  *   that distance), "since" and what the caller adds. The truck stops on the
  *   road nearest to the place; with a key "via" (positions) it drives past
- *   these first. The caller follows it up with
+ *   these first, without one round the places the enemy holds
+ *   (AIC_fnc_safeRoads sets "via" then). The caller follows it up with
  *   AIC_fnc_errandState and ends it with AIC_fnc_errandEnd;
  *   AIC_fnc_supplyCycle leaves it alone.
  *   Kinds: "CONVOY" (AIC_fnc_convoyCycle), "EVAC" (AIC_fnc_woundedCycle),
@@ -62,4 +63,10 @@ _wp setWaypointCompletionRadius 20;
     ["supplyTarget", objNull], ["supplyWp", _wp select 1], ["supplyArrive", -1], ["errand", _errand]
 ];
 _rec deleteAt "parkTry";
+private _via = _errand getOrDefault ["via", []];
+if (_via isEqualTo []) then {
+    [_cmd, _grp, _to, [], "supplyWp"] call AIC_fnc_safeRoads;
+} else {
+    _rec set ["roadVia", [_grp getVariable ["AIC_orderToken", 0], +_via]];
+};
 true

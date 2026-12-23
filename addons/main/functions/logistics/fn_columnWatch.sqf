@@ -6,7 +6,8 @@
  *     1. FORM: vehicles without a squad to carry and rides with everybody
  *        aboard wait where they are. It leaves when all are ready and nobody
  *        has joined for AIC_COLUMN_JOIN s, AIC_COLUMN_WAIT s after the first
- *        squad was aboard, or AIC_COLUMN_WAIT_MAX s after it began; at once
+ *        squad was aboard, or AIC_COLUMN_WAIT_MAX s after it began (while it
+ *        waits its road is looked at: AIC_fnc_safeRoads); at once
  *        when the assault it is for has started or has its hour (AIC_fnc_hHour).
  *        Who is not ready then goes with the next one; once the assault has
  *        its hour nobody waits any more and he goes by himself.
@@ -130,6 +131,18 @@ private _fnc_loaded = {
     ((_v getVariable ["AIC_loadCargo", []]) findIf {!isNull _x && {((units _x) findIf {alive _x && {(objectParent _x) isNotEqualTo _v}}) >= 0}}) < 0
 };
 
+// m it still has to go, by way of the point on the road round the enemy (AIC_fnc_safeRoads)
+private _fnc_left = {
+    params ["_m"];
+    private _v = _m get "veh";
+    private _goal = _m get "goal";
+    ((_m get "rec") getOrDefault ["roadVia", []]) params [["_token", -1], ["_via", []]];
+    if (_via isEqualTo [] || {_token isNotEqualTo (_m get "token")} || {_m getOrDefault ["round", false]}) exitWith {_v distance2D _goal};
+    private _p = _via select 0;
+    if ((_v distance2D _p) < 2 * AIC_ROAD_POINT) then {_m set ["round", true]};
+    (_v distance2D _p) + (_p distance2D _goal)
+};
+
 private _fnc_form = {
     private _members = _column get "members";
     if (_members isEqualTo []) exitWith {_end = "nobody left"};
@@ -141,7 +154,8 @@ private _fnc_form = {
     if ((_column get "loaded") < 0 && {(_ready findIf {_x get "ride"}) >= 0}) then {_column set ["loaded", time]};
     private _loaded = _column get "loaded";
     private _on = (_assault getOrDefault ["state", ""]) isEqualTo "GO" || {"hHour" in _assault};
-    if !(_on || {_late isEqualTo [] && {(time - (_column get "joined")) > AIC_COLUMN_JOIN}} || {_loaded >= 0 && {(time - _loaded) > AIC_COLUMN_WAIT}}
+    private _asked = (_cmd getOrDefault ["roadsAsked", []]) apply {_x get "group"};
+    if !(_on || {_late isEqualTo [] && {(time - (_column get "joined")) > AIC_COLUMN_JOIN} && {(_members findIf {(_x get "group") in _asked}) < 0}} || {_loaded >= 0 && {(time - _loaded) > AIC_COLUMN_WAIT}}
         || {(time - (_column get "time")) > AIC_COLUMN_WAIT_MAX}) exitWith {};
 
     // the next column (not once the assault is on: its first look would find the
@@ -204,7 +218,7 @@ private _fnc_march = {
             private _p = _members select (_i - 1);
             private _pv = _p get "veh";
             private _since = time - (_p get "out");
-            _go = _since > AIC_COLUMN_TURN || {(_pv distance2D _v) > 0.7 * AIC_COLUMN_GAP && {(_pv distance2D (_m get "goal")) < (_v distance2D (_m get "goal")) - 20}};
+            _go = _since > AIC_COLUMN_TURN || {(_pv distance2D _v) > 0.7 * AIC_COLUMN_GAP && {([_p] call _fnc_left) < ([_m] call _fnc_left) - 20}};
         };
         if (_go) then {
             _m set ["out", time];
@@ -287,7 +301,7 @@ private _fnc_step = {
     // when the first of it will be at the assembly area (a road is a third longer)
     private _m = _members select 0;
     private _wait = if (_form) then {(AIC_COLUMN_WAIT - (time - ([_column get "loaded", time] select ((_column get "loaded") < 0)))) max 0} else {0};
-    (_assault getOrDefault ["columnsDue", createHashMap, true]) set [_column get "id", time + _wait + 1.3 * ((_m get "veh") distance2D (_m get "goal")) / (AIC_COLUMN_SPEED / 3.6)];
+    (_assault getOrDefault ["columnsDue", createHashMap, true]) set [_column get "id", time + _wait + 1.3 * ([_m] call _fnc_left) / (AIC_COLUMN_SPEED / 3.6)];
 };
 
 while {_end isEqualTo "" && {(_cmd getOrDefault ["enabled", true]) isEqualTo true}} do {
