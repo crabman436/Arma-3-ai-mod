@@ -1545,7 +1545,9 @@ from the RPT:
   the next: how soon every group has an order, how many groups are out and
   attacking, how many defenders stand in their positions, squads standing on
   top of each other, ground taken, men left, FPS and the length of a cycle.
-  `SOAK=900` shows the start, `SOAK=2700` the whole battle.
+  `SOAK=900` shows the start, `SOAK=2700` the whole battle. Its second test,
+  `t_close`, is a smaller battle (46 against 41 groups, four places 2 to 4 km
+  from the airfield) in which everything the commander can do comes into play.
 
 `HC=N` also starts N headless clients on the same PC (every mission has three
 slots), and `ONLY=<text>` runs only the test files whose name contains it. The
@@ -1557,7 +1559,8 @@ run on the headless clients and their FPS.
 ARMA="/d/SteamLibrary/steamapps/common/Arma 3" SOAK=240 tests/run-arma-tests.sh
 MISSIONS=aic_scenarios.Stratis tests/run-arma-tests.sh
 MISSIONS=aic_stress.Altis SOAK=600 GROUPS_PER_SIDE=80 tests/run-arma-tests.sh
-MISSIONS=aic_battle.Altis SOAK=2700 tests/run-arma-tests.sh
+MISSIONS=aic_battle.Altis SOAK=2700 ONLY=t_battle tests/run-arma-tests.sh
+MISSIONS=aic_battle.Altis SOAK=2700 ONLY=t_close tests/run-arma-tests.sh
 HC=2 MISSIONS=aic_stress.Altis tests/run-arma-tests.sh
 ```
 
