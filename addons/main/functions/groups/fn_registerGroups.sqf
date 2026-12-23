@@ -78,7 +78,8 @@ private _fnc_playersDrone = {
         || {((UAVControl _v) findIf {_x isEqualType objNull && {isPlayer _x}}) >= 0}
     }
 };
-// (only groups without a record: a registered group was checked when it came)
+// (only groups without a record: a registered group was checked when it came. Not one that follows
+// Zeus, which has none for that time)
 private _fnc_ownRecord = {
     params ["_g"];
     private _r = _groupData getOrDefault [hashValue _g, createHashMap];
@@ -97,7 +98,7 @@ private _fnc_waits = {
     params ["_g"];
     (time - (_g getVariable ["AIC_playerAt", -1e6])) < _wait
 };
-private _unregistered = (groups _side) select { count ([_x] call _fnc_ownRecord) == 0 && { !([_x] call _fnc_waits) } };
+private _unregistered = (groups _side) select { count ([_x] call _fnc_ownRecord) == 0 && { !([_x] call _fnc_waits) } && {(_x getVariable ["AIC_zeusUntil", 0]) <= time} };
 if (_unregistered isNotEqualTo []) then { [_commander, _unregistered] call AIC_fnc_splitPassengers; };
 
 // --- Collect currently eligible groups -----------------------------------
