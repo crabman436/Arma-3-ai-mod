@@ -128,6 +128,8 @@ createHashMapFromArray [
 
     // --- realism (CONTRACT.md, "Realism extension")
     ["useRecon", true],
+    // what a group sees reaches the commander late and roughly (AIC_fnc_gatherIntel)
+    ["lateReports", true],
     ["useMorale", true],
     ["orderDelay", 1.0],
     ["nightAssaults", true],

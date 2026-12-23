@@ -31,6 +31,19 @@
           - previous contacts not detected this cycle are kept with their old
             (stale) data while lastSeen is within 300 s and the enemy group
             still has alive units; otherwise they are forgotten.
+          - late and rough reports (setting "lateReports"): what a group
+            sees reaches the commander AIC_REPORT_MIN to AIC_REPORT_MAX s
+            after it first sees that enemy group (half as long again while it
+            is under fire; at once within AIC_REPORT_HQ m of the HQ). Own
+            group record "reports": enemy group -> [last seen, due at]. A
+            group that is wiped out before that has told nobody. The
+            position on the contact is off by up to AIC_REPORT_OFF m,
+            growing with the distance to the observer (record "seenPos" = the
+            one perceived, "err" = at least the shift), the strength by up to
+            AIC_REPORT_ROUGH (record "reportFactor", getting better every
+            cycle it is watched). A contact nobody sees any more loses
+            weight, down to AIC_REPORT_FADE of its power when it is
+            forgotten (record "powerSeen").
         Writes "knownEnemies" (array of contact records) and "enemyPower".
           - reconnaissance: the contacts a group on task "RECON" itself
             saw (its leader's targetKnowledge last-seen time) after the job
@@ -66,6 +79,24 @@ if !(_side in [west, east, independent, civilian]) exitWith { [] };
 
 private _now = time;
 private _forgetAfter = 300;
+private _late = ([_cmd, "lateReports"] call AIC_fnc_getSetting) isEqualTo true;
+private _hqPos = _cmd getOrDefault ["hq", []];
+// has the report about this enemy group reached the commander by now?
+private _fnc_reported = {
+    params ["_rec", "_key", "_leader"];
+    if (count _rec == 0 || { count _hqPos >= 2 && { (_leader distance2D _hqPos) < AIC_REPORT_HQ } }) exitWith { true };
+    private _reports = _rec getOrDefault ["reports", createHashMap, true];
+    private _r = _reports getOrDefault [_key, []];
+    if (_r isEqualTo [] || { (_now - (_r select 0)) > _forgetAfter }) then {
+        private _delay = AIC_REPORT_MIN + random (AIC_REPORT_MAX - AIC_REPORT_MIN);
+        private _hitAt = _rec getOrDefault ["lastHit", -1e6];
+        if (_hitAt isEqualType 0 && { (_now - _hitAt) < 30 }) then { _delay = _delay * 1.5; };
+        _r = [_now, _now + _delay];
+        _reports set [_key, _r];
+    };
+    _r set [0, _now];
+    _now >= (_r select 1)
+};
 // leaders on a headless client: AI knowledge exists only there, so their
 // client's last report stands in for AIC_fnc_hostileTargets
 private _hcKnown = [] call AIC_fnc_hcKnown;
@@ -113,6 +144,7 @@ if (_observers isNotEqualTo []) then {
         _x params ["_ownGroup", "_ownLeader"];
         private _ownKey = hashValue _ownGroup;
         private _isRecon = _ownKey in _reconJobs;
+        private _ownRec = if (_groupData isEqualType createHashMap) then { _groupData getOrDefault [_ownKey, createHashMap] } else { createHashMap };
         private _reconKeys = 0;
         private _reconStart = -1;
         private _reconObjPos = [];
@@ -179,6 +211,7 @@ if (_observers isNotEqualTo []) then {
             private _eg = if (_obj isKindOf "CAManBase") then { group _obj } else { group (effectiveCommander _obj) };
             if (isNull _eg) then { continue };
             private _key = hashValue _eg;
+            if (_late && { !([_ownRec, _key, _ownLeader] call _fnc_reported) }) then { continue };
             if !(_err isEqualType 0) then { _err = 1e6; };
             // a scout confirms only what it saw itself on this job, lately
             // (not knowledge its group had before it set out)
@@ -191,7 +224,7 @@ if (_observers isNotEqualTo []) then {
             private _cur = _best getOrDefault [_key, []];
             if (_cur isEqualTo []) then {
                 private _prevObj = (_previous getOrDefault [_key, createHashMap]) getOrDefault ["posObj", objNull];
-                _cur = [_err, [_tPos select 0, _tPos select 1, 0], _eg, _seenAt, _obj, _seenAt, _prevObj, []];
+                _cur = [_err, [_tPos select 0, _tPos select 1, 0], _eg, _seenAt, _obj, _seenAt, _prevObj, [], _ownLeader distance2D _tPos];
                 _best set [_key, _cur];
             } else {
                 if (_err < (_cur select 0)) then {
@@ -199,6 +232,7 @@ if (_observers isNotEqualTo []) then {
                     _cur set [1, [_tPos select 0, _tPos select 1, 0]];
                     _cur set [4, _obj];
                     _cur set [5, _seenAt];
+                    _cur set [8, _ownLeader distance2D _tPos];
                 };
                 if (_seenAt > (_cur select 3)) then {
                     _cur set [3, _seenAt];
@@ -211,7 +245,7 @@ if (_observers isNotEqualTo []) then {
     } forEach _observers;
 
     {
-        _y params ["_err", "_bestPos", "_eg", "_lastSeen", "_posObj", "_posSeen", "", "_again"];
+        _y params ["_err", "_bestPos", "_eg", "_lastSeen", "_posObj", "_posSeen", "", "_again", ["_seenFrom", 0]];
         // a misread side is no contact
         private _eSide = side _eg;
         if (!(_eSide in [west, east, independent, civilian]) || { _eSide == _side } || { (_side getFriend _eSide) >= AIC_HOSTILE_FRIEND }) then { continue };
@@ -228,8 +262,8 @@ if (_observers isNotEqualTo []) then {
         private _rec = _previous getOrDefault [_x, createHashMap];
         private _prevSeen = _rec getOrDefault ["lastSeen", -1];
         if !(_prevSeen isEqualType 0) then { _prevSeen = -1; };
-        private _prevPos = _rec getOrDefault ["pos", []];
-        private _prevErr = _rec getOrDefault ["err", 1e6];
+        private _prevPos = _rec getOrDefault ["seenPos", _rec getOrDefault ["pos", []]];
+        private _prevErr = _rec getOrDefault ["seenErr", _rec getOrDefault ["err", 1e6]];
         if !(_prevErr isEqualType 0) then { _prevErr = 1e6; };
         private _prevPosSeen = _rec getOrDefault ["posSeen", -1];
         if (_lastSeen <= 0) then {
@@ -242,6 +276,20 @@ if (_observers isNotEqualTo []) then {
         _rec set ["group", _eg];
         _rec set ["pos", _bestPos];
         _rec set ["err", _err];
+        _rec set ["seenPos", _bestPos];
+        _rec set ["seenErr", _err];
+        if (_late) then {
+            // the same shift for a while, not a new one every cycle
+            private _off = _rec getOrDefault ["reportOff", []];
+            if (_off isEqualTo [] || { (_now - (_off select 2)) > 120 }) then {
+                _off = [random 360, random 1, _now];
+                _rec set ["reportOff", _off];
+            };
+            private _shift = (_off select 1) * linearConversion [100, 1500, _seenFrom, 5, AIC_REPORT_OFF, true];
+            private _told = _bestPos getPos [_shift, _off select 0];
+            _rec set ["pos", [_told select 0, _told select 1, 0]];
+            _rec set ["err", _err max _shift];
+        };
         _rec set ["posObj", _posObj];
         _rec set ["posSeen", _posSeen];
         _rec set ["known", _known];
@@ -263,6 +311,13 @@ if (_observers isNotEqualTo []) then {
             };
             _rec set ["airborne", _isAirborne];
         };
+        if (_late) then {
+            if (_rec getOrDefault ["airborne", false]) then { _rec set ["pos", _bestPos]; };
+            private _factor = _rec getOrDefault ["reportFactor", 1 - AIC_REPORT_ROUGH + random (2 * AIC_REPORT_ROUGH)];
+            _rec set ["power", ((_rec get "power") * _factor) max 1];
+            _rec set ["reportFactor", 1 + (_factor - 1) * 0.8];
+        };
+        _rec set ["powerSeen", _rec get "power"];
         // smoothed 2D velocity when two accurate sightings of the same object
         // (not of two members of the group) are 5..90 s apart
         private _vel = [0, 0, 0];
@@ -379,6 +434,11 @@ private _confirmed = createHashMap;
             && { ((units _g) findIf { alive _x }) > -1 }
             && { (_now - (_rec getOrDefault ["lastSeen", -1e6])) <= _maxAge }
         ) then {
+            // an old report weighs less and less
+            if (_late) then {
+                _rec set ["power", ((_rec getOrDefault ["powerSeen", _rec getOrDefault ["power", 1]])
+                    * linearConversion [60, _forgetAfter, _now - (_rec getOrDefault ["lastSeen", _now]), 1, AIC_REPORT_FADE, true]) max 1];
+            };
             _contacts pushBack _rec;
         };
     };

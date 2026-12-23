@@ -141,6 +141,8 @@ User-tunable values are settings, not constants.
 | `AIC_ADVICE_RISKY` | 2.5 | risk score from which no new attack starts (allocateForces) |
 | `AIC_ADVICE_ABORT_COOLDOWN` | 300 | s after an advised abort before the next one (assaultCycle, allocateForces); the objective itself waits `AIC_ASSAULT_FAIL_COOLDOWN` (900 s), as after any failed assault |
 | `AIC_LOSS_WINDOW`, `AIC_LOSS_LOG_MAX` | 600, 400 | casualty log: window (s) reported to Jev, most entries kept (attachGroupEHs, jevState) |
+| `AIC_REPORT_MIN`, `AIC_REPORT_MAX`, `AIC_REPORT_HQ` | 15, 75, 300 | gatherIntel: s until a group's sighting reaches the commander; at once within that distance of the HQ |
+| `AIC_REPORT_OFF`, `AIC_REPORT_ROUGH`, `AIC_REPORT_FADE` | 120, 0.35, 0.4 | gatherIntel: largest shift of a reported position (m), error of the first strength estimate, what a report still weighs when it is forgotten |
 | `AIC_EST_HALF_LIFE`, `AIC_EST_FRESH`, `AIC_OBJ_THREAT_RANGE` | 900, 120, 700 | objective enemy estimate `"estPower"`: half-life (s) without a sighting, age (s) of a contact that counts as seen now, contacts / clusters within the objective radius plus this (m) belong to it (updateObjectives, scoreObjectives, allocateForces, jevState) |
 | `AIC_EST_PRIOR_SHARE` | 0.5 | allocateForces: an enemy-held objective not looked at (`"ownerTime"`) for `AIC_EST_HALF_LIFE` s is assumed to hold this share of priority × `garrisonPerPriority` |
 | `AIC_OBSERVE_RANGE` | 500 | updateObjectives: an owner change is only seen with an own leader within the radius plus this (or when it concerns the own side) |
@@ -991,6 +993,7 @@ Builds on the belief-state intel already in place (objective `estPower`/`estTime
 
 ## A. Reconnaissance (owner: strategy/orders)
 
+- Setting `"lateReports"` (true): `gatherIntel` lets a sighting count `AIC_REPORT_MIN`..`AIC_REPORT_MAX` s after the observing group first had it (x 1.5 under fire, at once within `AIC_REPORT_HQ` m of the HQ). Own group record `"reports"` (enemy group key → `[last seen, due at]`). Contact record: `"seenPos"`, `"seenErr"` (as perceived), `"reportOff"` `[direction, share, time]`, `"reportFactor"`, `"powerSeen"`; `"pos"`, `"err"`, `"power"` are what the commander was told.
 - Setting `"useRecon"` (true). Module attribute `UseRecon` (checkbox).
 - Objective keys: `"reconTime"` (time of the last completed recon, -1e6 default), `"reconGroup"` (hashValue of the group on the job or "").
 - `allocateForces`: before creating a NEW attack on an objective with priority ≥ `AIC_RECON_MIN_PRIORITY` (2) whose `estTime` is older than `AIC_RECON_MAX_AGE` (900 s) and `reconTime` older than the same, it emits a `RECON` assignment instead of the attack (one per objective, at most `AIC_RECON_MAX_JOBS` (2) per cycle): the cheapest suitable group (MOTOR preferred, else the smallest INF, never a garrison below its desired strength — `canLeaveGarrison`), not already on a job. The attack is created on a later cycle once the recon has refreshed `estTime`/`reconTime` (or `reconTime` is set by timeout).

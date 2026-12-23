@@ -501,6 +501,15 @@
 // scoreObjectives, allocateForces)
 #define AIC_EST_HALF_LIFE 900
 #define AIC_EST_FRESH 120
+// late and rough reports (AIC_fnc_gatherIntel): s until a sighting reaches the
+// commander (at once within HQ m of him), how far off its position is at most,
+// how rough the first estimate of its strength, what an old report still weighs
+#define AIC_REPORT_MIN 15
+#define AIC_REPORT_MAX 75
+#define AIC_REPORT_HQ 300
+#define AIC_REPORT_OFF 120
+#define AIC_REPORT_ROUGH 0.35
+#define AIC_REPORT_FADE 0.4
 #define AIC_OBJ_THREAT_RANGE 700
 // ownership of an objective is only observed with an own group leader within
 // its radius plus this (m) (updateObjectives)
