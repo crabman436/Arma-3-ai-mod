@@ -32,6 +32,8 @@
  *   private _air = [_commander, ["HELI", "PLANE"]] call AIC_fnc_availableGroups;
  */
 
+#include "\z\aic\addons\main\script_component.hpp"
+
 params [
     ["_commander", createHashMap, [createHashMap]],
     ["_types", [], [[]]],
