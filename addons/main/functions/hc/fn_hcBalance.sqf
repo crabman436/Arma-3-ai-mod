@@ -231,6 +231,8 @@ private _moved = 0;
     [_grp, true] call AIC_fnc_garrisonPath;
     // (their automatic combat mode would stay off for good; AIC_fnc_postWatch lets them run again there)
     {[_x, false] call AIC_fnc_postRun} forEach (units _grp);
+    // (their lights would be off again once they are back here, also by day)
+    [units _grp] call AIC_fnc_lightsBack;
     // replicate AIC_noDynSim once on handover so hcLoop sees it
     if (_grp getVariable ["AIC_noDynSim", false]) then {
         _grp setVariable ["AIC_noDynSim", true, true];

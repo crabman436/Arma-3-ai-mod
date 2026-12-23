@@ -241,6 +241,7 @@ class CfgFunctions
             class artilleryMagScore {};
             class timeToNight {};
             class nightCycle {};
+            class lightsBack {};
             class nightVisionShare {};
             class artyGuns {};
             class landAtAirfield {};
