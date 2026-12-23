@@ -981,10 +981,16 @@ private _fnc_boardFallback = {
 
             private _fallback = _rec getOrDefault ["getInFallback", false];
             if (!_fallback) then {
-                private _stalled = _orderAge > _PICKUP_STALL
-                    || { _nearPickupTime >= 0 && { (time - _nearPickupTime) > 90 } };
+                // (a vehicle still on its way is not stalled, however long the way:
+                // the squad stays at the pickup and nobody is ordered in yet)
+                private _nearFor = if (_nearPickupTime >= 0) then { time - _nearPickupTime } else { 0 };
+                private _stalled = (_orderAge > _PICKUP_STALL && { _tStill > AIC_PICKUP_STILL })
+                    || { _nearFor > 90 && { _tStill > 0 || { _nearFor > 180 } } };
                 if (!_stalled) exitWith {};
                 if (_near && { !_isHeli || { [_veh] call AIC_fnc_isLanded } }) then {
+                    // (it stands short of the pickup: the squads are added to it now,
+                    // TR UNLOAD would leave them aboard otherwise)
+                    [_groupData, _tRec, _veh] call AIC_fnc_rideGetIn;
                     private _n = [_units, _veh] call _fnc_boardFallback;
                     _rec set ["getInFallback", true];
                     _rec set ["getInFallbackTime", time];
@@ -1367,6 +1373,11 @@ private _fnc_boardFallback = {
     // gone (or the ride was aborted) remove them here as well
     if (_abort) then {
         [_rec] call AIC_fnc_deleteHelipads;
+        // (the men still on foot keep their order to get in otherwise, and climb
+        // into the vehicle whenever it stands near them again)
+        private _onFoot = (units _grp) select { alive _x && { isNull objectParent _x } };
+        { [_x, "unassignVehicle"] call AIC_fnc_do; } forEach _onFoot;
+        if (_onFoot isNotEqualTo []) then { [_onFoot, "orderGetIn", false] call AIC_fnc_do; };
         // AIC_fnc_issueOrder will not start another ride for this group
         // for a while (no abort / re-ride loops with a failing vehicle)
         _rec set ["rideAbortTime", time];

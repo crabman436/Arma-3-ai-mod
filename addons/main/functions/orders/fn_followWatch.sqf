@@ -2,14 +2,17 @@
  * Name: AIC_fnc_followWatch
  * Description:
  *   Keeps an armoured vehicle group behind the squad it goes into a town with
- *   (spawned once per group by AIC_fnc_closeSupport, flag "AIC_followWatch").
+ *   (spawned once per group by AIC_fnc_closeSupport, flag "AIC_followWatch"),
+ *   or the vehicle that carried a squad behind it on its way into a place
+ *   without an assault (AIC_fnc_transportReturn).
  *   Every AIC_FOLLOW_PERIOD s: the vehicles go to a piece of road about
  *   AIC_FOLLOW_BEHIND m behind the squad, seen from where it is heading, and
  *   stop there. They stop at once when they would get ahead of the men, and
  *   wait while the squad waits. Within AIC_FOLLOW_SLOW m of the squad they go
  *   at AIC_FOLLOW_SPEED km/h.
  *   The job is the group variable "AIC_follow" = [squad, objective position,
- *   group record]; a new order (AIC_fnc_clearWaypoints) ends it. The record's
+ *   group record, ends with the squad (default false: AIC_fnc_closeSupport finds
+ *   another one)]; a new order (AIC_fnc_clearWaypoints) ends it. The record's
  *   "overwatchPos" follows the vehicles, so that waiting is not taken for
  *   being stuck. Vehicle variable "AIC_followHeld": stopped behind the squad.
  *
@@ -65,7 +68,7 @@ if (!isServer || {isNull _group}) exitWith {};
 
 private _held = [];
 private _fnc_step = {
-    (_group getVariable ["AIC_follow", []]) params [["_squad", grpNull], ["_target", []], ["_rec", createHashMap]];
+    (_group getVariable ["AIC_follow", []]) params [["_squad", grpNull], ["_target", []], ["_rec", createHashMap], ["_ends", false]];
     private _vehs = [_group] call _fnc_vehicles;
     if (_vehs isEqualTo []) exitWith {};
     [_group, _vehs] call _fnc_note;
@@ -87,7 +90,12 @@ private _fnc_step = {
         _rec set ["overwatchPos", [_p select 0, _p select 1, 0]];
     };
     // (the next cycle finds another squad or sends them back out)
-    if (_men isEqualTo []) exitWith {call _fnc_hold};
+    if (_men isEqualTo []) exitWith {
+        if (_ends) then {
+            _group setVariable ["AIC_follow", nil];
+            _rec set ["overwatch", false];
+        } else {call _fnc_hold};
+    };
     private _mid = [0, 0, 0];
     {_mid = _mid vectorAdd (getPosATL _x)} forEach _men;
     _mid = _mid vectorMultiply (1 / count _men);

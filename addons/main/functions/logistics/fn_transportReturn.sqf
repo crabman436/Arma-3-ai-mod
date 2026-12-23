@@ -247,6 +247,14 @@ private _fnc_planeHome = {
         && { _cargoUnits isNotEqualTo [] }
         && { (_cOrder select 0) in ["ATTACK", "REINFORCE", "DEFEND"] }
         && { [_cOrder select 1] call _fnc_validPos };
+    // into a place without an assault (a walk-in, AIC_fnc_assaultFor) it goes
+    // behind its squad (AIC_fnc_followWatch), not minutes ahead of it; with the
+    // squad somewhere else (the ride was called off or ended on the way) it
+    // does not go there on its own
+    private _behind = _follow && { (_cOrder select 0) isEqualTo "ATTACK" }
+        && { ([_cmd, "tanksWithInfantry"] call AIC_fnc_getSetting) isEqualTo true }
+        && { !((_cOrder select 2) in (_cmd getOrDefault ["assaults", createHashMap])) };
+    if (_behind && { ((leader _cargo) distance2D _veh) > AIC_FOLLOW_RIDE }) then { _follow = false; _behind = false; };
     private _ok = call {
         if (_immobile) exitWith { false };
         if (_follow) exitWith {
@@ -258,6 +266,18 @@ private _fnc_planeHome = {
         [_rec] call AIC_fnc_setIdle;
     } else {
         _rec set ["transport", grpNull];
+        if (_behind && { (_rec getOrDefault ["task", ""]) isEqualTo "ATTACK" } && { !((_rec getOrDefault ["staged", false]) isEqualTo true) }
+            && { !((_rec getOrDefault ["overwatch", false]) isEqualTo true) }
+            && { ({ alive _x && { isNull objectParent _x } } count (units _cargo)) >= AIC_FOLLOW_MEN }) then {
+            private _at = getPosATL _veh;
+            _rec set ["overwatch", true];
+            _rec set ["overwatchPos", [_at select 0, _at select 1, 0]];
+            _grp setVariable ["AIC_follow", [_cargo, +(_cOrder select 1), _rec, true]];
+            if !(_grp getVariable ["AIC_followWatch", false]) then {
+                _grp setVariable ["AIC_followWatch", true];
+                [_grp] spawn AIC_fnc_followWatch;
+            };
+        };
         // route returning helicopters around known threats and AA envelopes
         if (!_follow && { (_rec getOrDefault ["type", ""]) isEqualTo "HELI" } && { !isNull _veh } && { alive _veh }) then {
             private _via = [_cmd, getPosATL _veh, _homePos, false] call AIC_fnc_flightPath;

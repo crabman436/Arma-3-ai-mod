@@ -28,8 +28,11 @@
             (AIC_fnc_bestPlace), else BIS_fnc_findSafePos / findEmptyPosition,
             with an invisible "Land_HelipadEmpty_F" the pilot is told to land
             on, stored as "pickupLz");
-          - the cargo gets a GETIN waypoint attached to the vehicle
-            (waypointAttachVehicle) and synchronised with the LOAD;
+          - the cargo waits beside the pickup (record "getInWait") and gets
+            in once the vehicle is there (AIC_fnc_rideGetIn makes its
+            waypoint, synchronised with the LOAD, a GETIN attached to the
+            vehicle); a squad that sits in it already, or in front of a
+            plane, gets the GETIN at once;
           - the transport group's own members on foot are ordered back in.
           The assignAsCargo + orderGetIn fallback (stalled pickup) is run by
           AIC_fnc_transportCycle.
@@ -612,15 +615,19 @@ if (!_isPlane) then {
 [_cGroup, "setBehaviour", "AWARE"] call AIC_fnc_do;
 [_cGroup, "setSpeedMode", "FULL"] call AIC_fnc_do;
 [(units _cGroup), "allowGetIn", true] call AIC_fnc_do;
-// TR UNLOAD only unloads groups the vehicle was added to (a squad placed aboard)
-[_cGroup, "addVehicle", _veh] call AIC_fnc_do;
+// the vehicle stops where it is as soon as men are ordered into it: they wait
+// beside the pickup until it is there (AIC_fnc_rideGetIn gives the order then).
+// A squad placed aboard is added at once: TR UNLOAD only unloads such groups
+private _wait = !_isPlane && { (_cargoUnits findIf { (objectParent _x) isNotEqualTo _veh }) >= 0 };
+if (!_wait) then { [_cGroup, "addVehicle", _veh] call AIC_fnc_do; };
 
-private _wpGetIn = _cGroup addWaypoint [_pickupPos, 0];
-_wpGetIn setWaypointType "GETIN";
+private _waitPos = if (_wait) then { _pickupPos getPos [[AIC_PICKUP_WAIT_ROAD, AIC_PICKUP_WAIT] select _isHeli, _pickupPos getDir _cPos] } else { _pickupPos };
+private _wpGetIn = _cGroup addWaypoint [_waitPos, 0];
+_wpGetIn setWaypointType (["GETIN", "MOVE"] select _wait);
 _wpGetIn setWaypointBehaviour "AWARE";
 _wpGetIn setWaypointSpeed "FULL";
 _wpGetIn setWaypointCompletionRadius 10;
-_wpGetIn waypointAttachVehicle _veh;
+if (_wait) then { _wpGetIn setWaypointStatements ["false", ""]; } else { _wpGetIn waypointAttachVehicle _veh; };
 
 if (!_isPlane) then {
     _wpGetIn synchronizeWaypoint [_wpLoad];
@@ -675,6 +682,7 @@ _cRec set ["dropPos", +_dropPos];
 _cRec set ["lz", objNull];
 _cRec set ["pickupLz", objNull];
 _cRec set ["wpGetIn", _wpGetIn select 1];
+_cRec set ["getInWait", _wait];
 _cRec set ["transportPhase", "PICKUP"];
 _cRec set ["paradrop", _isPlane];
 _cRec set ["paraStarted", false];
@@ -730,6 +738,21 @@ if (!_isPlane) then {
 };
 if (_isHeli) then {
     [_cmd, _cRec, _tRec, _veh, _rideId] call AIC_fnc_heliInsert;
+};
+// a ground vehicle: its squads (riders that join later too) get in once it is there
+if (!_isHeli && { !_isPlane }) then {
+    [_groupData, _tRec, _veh, _rideId] spawn {
+        params ["_groupData", "_tRec", "_veh", "_rideId"];
+        private _until = time + AIC_RIDE_TIMEOUT;
+        waitUntil {
+            sleep 2;
+            private _on = alive _veh && { time < _until } && { (_tRec getOrDefault ["rideId", -1]) isEqualTo _rideId } && { (_tRec getOrDefault ["task", ""]) isEqualTo "TRANSPORT" };
+            if (_on && { (_veh distance2D (_tRec getOrDefault ["pickupPos", [0, 0, 0]])) < AIC_PICKUP_AT_ROAD } && { (abs (speed _veh)) < 10 }) then {
+                [_groupData, _tRec, _veh] call AIC_fnc_rideGetIn;
+            };
+            !_on
+        };
+    };
 };
 
 ["%1: %2 (%3) picks up group %4 (%5 units) at %6, drop %7 (%8 m from target, %11), then %9 obj '%10'", [

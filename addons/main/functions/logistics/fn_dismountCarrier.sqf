@@ -83,8 +83,13 @@ if (_isAir && { !_landed } && { _h > 5 }) exitWith {
 
 private _aboard = (units _group) select { alive _x && { objectParent _x isEqualTo _carrier } };
 {
+    // told before and still in it: a parked vehicle (dynamic simulation) lets
+    // nobody get out by himself, he is put beside it
+    (_x getVariable ["AIC_outOrder", [objNull, 0]]) params ["_from", "_at"];
+    private _again = _from isEqualTo _carrier && { (time - _at) > 20 } && { (time - _at) < 300 } && { (abs (speed _carrier)) < 1 };
+    if (_from isNotEqualTo _carrier || { (time - _at) >= 300 }) then { _x setVariable ["AIC_outOrder", [_carrier, time]]; };
     [_x, "unassignVehicle"] call AIC_fnc_do;
-    [_x, "doGetOut"] call AIC_fnc_do;
+    [_x, ["doGetOut", "moveOut"] select _again] call AIC_fnc_do;
 } forEach _aboard;
 if (_aboard isNotEqualTo []) then {
     [_aboard, "orderGetIn", false] call AIC_fnc_do;

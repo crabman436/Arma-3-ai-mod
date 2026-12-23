@@ -157,6 +157,9 @@
 // m between the landing zones of two helicopter rides (orderTransport), and the
 // height (m) below which a helicopter on another ride's LZ holds this one's landing
 #define AIC_LZ_SEPARATION 80
+// m round the middle of a helicopter or its place where nothing is dug in and no
+// stuck vehicle is set down (its rotor)
+#define AIC_HELI_ROOM 18
 #define AIC_LZ_HOLD_ALT 25
 // m of room a landing spot needs outside the helicopter's own radius: it comes
 // down several metres beside its pad (AIC_fnc_clearLz)
@@ -180,6 +183,17 @@
 #define AIC_LZ_HOME 150
 // m: a pickup LZ kept apart from another ride's stays within this of the squad
 #define AIC_LZ_PICKUP_MAX 300
+// a vehicle stops where it is as soon as men are ordered into it (a helicopter
+// lands, on the nearest pad): the squads of a ride wait WAIT m beside the pickup
+// (WAIT_ROAD: a truck) and get in once it is within AT m of it (AT_ROAD), down
+// or nearly standing; a helicopter is told to land there from LAND m out
+#define AIC_PICKUP_WAIT 45
+#define AIC_PICKUP_WAIT_ROAD 15
+#define AIC_PICKUP_AT 100
+#define AIC_PICKUP_AT_ROAD 80
+#define AIC_PICKUP_LAND 400
+// a pickup has stalled when the vehicle has not moved for that many s
+#define AIC_PICKUP_STILL 45
 // riders (joinRide): a squad joins a helicopter ride still loading within this
 // (m) of it, for a destination within this (m) of the ride's; the ride waits
 // this long (s) for its riders once the first squad is aboard
@@ -345,13 +359,15 @@
 // armour behind a squad in a town (AIC_fnc_followWatch, checked every PERIOD s):
 // BEHIND m behind it, on a road within ROAD m of that spot, at SPEED km/h
 // within SLOW m; a squad needs MEN men on foot. Armour without infantry stays
-// outside until nobody has been seen in the place for CLEAR s, WAIT s at most
+// outside until nobody has been seen in the place for CLEAR s, WAIT s at most.
+// A vehicle that carried a squad goes in behind it when it is within RIDE m
 #define AIC_FOLLOW_PERIOD 6
 #define AIC_FOLLOW_BEHIND 40
 #define AIC_FOLLOW_ROAD 45
 #define AIC_FOLLOW_SLOW 130
 #define AIC_FOLLOW_SPEED 10
 #define AIC_FOLLOW_MEN 3
+#define AIC_FOLLOW_RIDE 400
 #define AIC_ARMOUR_CLEAR 180
 #define AIC_ARMOUR_WAIT 900
 // pursuit (AIC_fnc_pursuitCycle, AIC_fnc_pursueWatch): in the WINDOW s after a capture GROUPS vehicle
