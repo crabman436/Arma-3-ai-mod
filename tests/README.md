@@ -80,7 +80,7 @@ change needs: `python tests/choose-tests.py`.
 | t_f19_air_reveal | 0.2 | F19: an aircraft sent from beyond the view distance is shown its target again on the way in (the engine forgets it out there): only what somebody saw, only while the sighting is fresh, only during the sortie |
 | t_cas_vehicle | 1.7 | R03: planes sent on close air support (AIC_fnc_tasksAir) against a parked enemy APC, engine off |
 | t_f10_march | 0.0 | F10: a group released while marching gets automatic combat and free driving back |
-| t_f11_split | 0.1 | F11: groups split off by AIC_fnc_splitPassengers keep AIC_noDynSim / AIC_keep |
+| t_f11_split | 0.1 | F11: groups split off by AIC_fnc_splitPassengers keep AIC_noDynSim / AIC_keep / AIC_hold |
 | t_f12_supply_abort | 0.1 | F12: active supply job aborts on helicopter takeoff or player takeover, while grounded eligible helicopters still receive service |
 | t_f13_markers | 0.0 | F13: late markers found by name and place, not by coverage; updates idempotent |
 | t_jev | 0.0 | Jev SQF suite: jevToJSON, jevCallback, jevAnswers, jevState and jevAdvisor hooks |
@@ -90,6 +90,7 @@ change needs: `python tests/choose-tests.py`.
 | t_under_fire | 0.2 | A squad that is shot at from far away notices it before anybody is hit: bullets that pass close by (unit handler "Suppressed", AIC_fnc_attachGroupEHs) stamp "lastPassed" |
 | t_opening | 0.1 | the opening: the first cycle of a live commander gives its plan at once (no "orderDelay"), and between two cycles an order goes out when it is due, not when the next cycle starts (AIC_fnc_commanderLoop) |
 | t_army | 0.1 | a large army (AIC_fnc_allocateForces): most of it goes to the attacks, the main effort takes the most, a place nobody holds gets one squad, and groups placed far from a base are used unless they are told to hold ("AIC_hold") |
+| t_hold_post | 0.2 | squads told to hold ("AIC_hold") stay where they were placed (AIC_fnc_garrisonCycle): 600 m from a town of ours, also one that comes later, and a truck. A squad beside them without the variable goes to the town |
 | t_operation | 0.1 | operations (AIC_fnc_operationCycle): one plan that lasts, a main attack, supports close to it, a reserve held back and sent where it goes well, called off when losses are too high |
 | t_op_reserve | 0.1 | the operation's reserve when things do not go to plan (AIC_fnc_operationCycle, AIC_fnc_allocateForces): sent in while the stance is BALANCED, needed at home while it is DEFENSIVE, its waiting place attacked, lost or given up ... |
 | t_after_attack | 0.1 | what an attack leaves behind: nobody attacks a town that is ours by now, and beaten attackers regroup at the next place we hold, not at a home far behind |

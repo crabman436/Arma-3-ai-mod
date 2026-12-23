@@ -387,7 +387,8 @@ To keep a group out of the general's hands, put this in the leader's init:
 A drone on a player's UAV terminal is left alone without that.
 
 To let the general command a group but keep it where you placed it (a
-checkpoint, a tower), use this instead. It defends there and joins no attack:
+checkpoint, a tower), use this instead. It defends there and joins no attack. A
+group inside a place its side holds belongs to the garrison of that place:
 
 ```sqf
 (group this) setVariable ["AIC_hold", true, true];
@@ -2648,7 +2649,7 @@ from the RPT:
   `t_held_driver` (the driver of a parked vehicle can walk when he has got out, and gets in again),
   `t_fall_back` (squads beaten in the same fight fall back together),
   `t_teams_home` (men sent out from their squad who have had enough go back to it),
-  `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
+  `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), squads told to hold (`t_hold_post`), operations
   (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), an assault
   that waits for those who are nearly there (`t_wait_rest`),
   from one town to the next (`t_next_attack`, `t_next_ready`), the towns in front before those

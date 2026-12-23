@@ -26,6 +26,10 @@
                  IDLE. It keeps that post while it is at it (leader or task
                  position within AIC_OUTPOST_RANGE); a group that has gone
                  elsewhere loses the post and is treated as below;
+               - a group told to hold (variable "AIC_hold") gets such a post
+                 in any run and also near an owned objective, unless it
+                 stands inside one: then it belongs to the garrison there. A
+                 truck told to hold is not sent to a base either;
                - a group without home gets the nearest owned objective or
                  base within 1000 m of its leader, else the HQ base;
                - an IDLE group away from its home (e.g. after an attack)
@@ -260,16 +264,21 @@ private _sentHome = 0;
 
         // a post the mission maker placed the group on, away from every
         // garrison: it holds there instead of marching to the HQ base
+        // (told to hold: also close to a garrison, unless it stands right in one, and whenever it came)
+        private _held = (_grp getVariable ["AIC_hold", false]) isEqualTo true;
         private _outpost = _rec getOrDefault ["outpost", []];
         if (!(_outpost isEqualType []) || { count _outpost < 2 }) then { _outpost = []; };
         if (
-            _firstRun && { _outpost isEqualTo [] } && { _home isEqualTo "" } && { !_depot }
+            (_firstRun || { _held }) && { _outpost isEqualTo [] } && { _home isEqualTo "" } && { !_depot }
             && { (_rec getOrDefault ["type", ""]) in _donorTypes }
-            && { ([_leaderPos] call _fnc_nearestHome) isEqualTo "" }
+            && {
+                private _near = [_leaderPos] call _fnc_nearestHome;
+                _near isEqualTo "" || { _held && { private _o = _objById get _near; (_leaderPos distance2D (_o get "pos")) > ([_o] call _fnc_radius) } }
+            }
         ) then {
             _outpost = [_leaderPos select 0, _leaderPos select 1, 0];
             _rec set ["outpost", _outpost];
-            ["garrisonCycle: %1 group %2 holds its post at %3 (no garrison within 1000 m)", [_side, groupId _grp, _outpost apply { round _x }]] call AIC_fnc_log;
+            ["garrisonCycle: %1 group %2 holds its post at %3 (%4)", [_side, groupId _grp, _outpost apply { round _x }, ["no garrison within 1000 m", "told to hold"] select _held]] call AIC_fnc_log;
         };
         if (_outpost isNotEqualTo [] && { _home isEqualTo "" }) then {
             private _tp = _rec getOrDefault ["taskPos", []];
@@ -334,7 +343,7 @@ private _sentHome = 0;
             // a troop transport first gives squads near it the chance to ask for a ride,
             // and never leaves with somebody else's troops aboard; supply trucks go straight home
             && { if (_depot) then {
-                (_supplyTruck || { (time - (_rec getOrDefault ["taskTime", 0])) > AIC_DEPOT_DELAY }) && { !([_grp] call _fnc_carrying) }
+                !_held && { _supplyTruck || { (time - (_rec getOrDefault ["taskTime", 0])) > AIC_DEPOT_DELAY } } && { !([_grp] call _fnc_carrying) }
             } else {
                 _task isEqualTo "IDLE"
             } }
