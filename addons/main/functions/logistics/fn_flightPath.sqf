@@ -4,8 +4,8 @@
     Description:
         Finds a detour for a transport helicopter or plane around what the
         commander knows to be hostile: threat clusters, known contacts and
-        objectives held by an enemy side. Fresh (<= 180 s) anti-air threats
-        widen the avoidance radius (helicopters: 1100 m for aaLevel 1, 2200 m
+        objectives held by an enemy side. Air defences (AIC_fnc_airDefences,
+        contacts up to 180 s old) widen the avoidance radius (helicopters: 1100 m for aaLevel 1, 2200 m
         for aaLevel >= 2; planes: 1400 m for aaLevel >= 2; otherwise
         AIC_AIR_AVOID_RADIUS). Candidate detours on both sides of the worst
         intruder and the intruding corridor midpoint are scored by exact
@@ -43,28 +43,14 @@ private _length = _from distance2D _to;
 if (_length < 2 * AIC_AIR_AVOID_RADIUS) exitWith { [] };
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
-private _spots = [];
+private _spots = ([_cmd, 180] call AIC_fnc_airDefences) apply {
+    [_x select 0, [[1100, 2200], [AIC_AIR_AVOID_RADIUS, 1400]] select _isPlane select ((_x select 1) >= 2)]
+};
+private _aaAt = _spots apply { _x select 0 };
 {
     if (_x isEqualType createHashMap) then {
         private _p = _x getOrDefault ["pos", []];
-        if (_p isEqualType [] && { count _p >= 2 }) then {
-            private _aa = _x getOrDefault ["aaLevel", 0];
-            private _stamp = _x getOrDefault ["lastSeen", _x getOrDefault ["newestSeen", -1e6]];
-            private _freshAA = _stamp isEqualType 0 && { (time - _stamp) <= 180 };
-            private _r = AIC_AIR_AVOID_RADIUS;
-            if (_freshAA && { _aa isEqualType 0 }) then {
-                if (_isPlane) then {
-                    if (_aa >= 2) then { _r = 1400; };
-                } else {
-                    if (_aa >= 2) then {
-                        _r = 2200;
-                    } else {
-                        if (_aa >= 1) then { _r = 1100; };
-                    };
-                };
-            };
-            _spots pushBack [_p, _r];
-        };
+        if (_p isEqualType [] && { count _p >= 2 } && { !(_p in _aaAt) }) then { _spots pushBack [_p, AIC_AIR_AVOID_RADIUS]; };
     };
 } forEach ((_cmd getOrDefault ["threats", []]) + (_cmd getOrDefault ["knownEnemies", []]));
 {

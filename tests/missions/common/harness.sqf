@@ -44,8 +44,8 @@ AIC_T_veh = {
 AIC_T_cmd = {
     params ["_side", ["_extra", []]];
     // (reports at once and exact, bases that never run out, no wounded, no empty rifles:
-    // only t_reports, t_convoy, t_wounded and t_ammo are about them)
-    private _s = createHashMapFromArray ([["autoObjectives", false], ["loopInterval", 600], ["lateReports", false], ["limitedSupplies", false], ["woundedCare", false], ["squadAmmo", false]] + _extra);
+    // air defences not remembered: only t_reports, t_convoy, t_wounded, t_ammo and t_airdefence are about them)
+    private _s = createHashMapFromArray ([["autoObjectives", false], ["loopInterval", 600], ["lateReports", false], ["limitedSupplies", false], ["woundedCare", false], ["squadAmmo", false], ["airDefenceFirst", false]] + _extra);
     private _c = [_side, _s] call AIC_fnc_createCommander;
     // no planning loop of its own (each test calls the cycles it checks), but
     // still "enabled": the ride and airlift watchers end with a commander that is not

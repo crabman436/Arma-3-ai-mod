@@ -465,17 +465,7 @@ if (_isPlane) then {
         +_dest
     };
     if (_threatened) then {
-        private _aaSpots = [];
-        {
-            if (_x isEqualType createHashMap) then {
-                private _aa = _x getOrDefault ["aaLevel", 0];
-                private _stamp = _x getOrDefault ["lastSeen", _x getOrDefault ["newestSeen", -1e6]];
-                private _ap = _x getOrDefault ["pos", []];
-                if (_aa isEqualType 0 && { _aa >= 1 } && { _stamp isEqualType 0 } && { (time - _stamp) <= 120 } && { _ap isEqualType [] } && { count _ap >= 2 }) then {
-                    _aaSpots pushBack _ap;
-                };
-            };
-        } forEach ((_cmd getOrDefault ["threats", []]) + (_cmd getOrDefault ["knownEnemies", []]));
+        private _aaSpots = ([_cmd] call AIC_fnc_airDefences) apply { _x select 0 };
         if (_aaSpots isNotEqualTo [] && { (_aaSpots findIf { (_x distance2D _center) <= 1100 }) >= 0 }) then {
             private _backDist = (AIC_LZ_OFFSET_HELI * 1.6) min (_trip * 0.7);
             {
