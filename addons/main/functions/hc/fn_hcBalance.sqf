@@ -107,7 +107,8 @@ private _candidates = (_cmd getOrDefault ["groups", []]) select {
     && { private _eng = _rec getOrDefault ["lastEngaged", -1e6]; !(_eng isEqualType 0) || { (time - _eng) >= 30 } }
     // cached, or called home to be cached (AIC_fnc_cacheCycle)
     && { (_rec getOrDefault ["cache", []]) isEqualTo [] && { !((_rec getOrDefault ["cacheWanted", false]) isEqualTo true) } }
-    && { ((units _x) findIf { isPlayer _x }) < 0 }
+    // (a man looking after a wounded one has AI features off: AIC_fnc_treatMan)
+    && { ((units _x) findIf { isPlayer _x || { _x getVariable ["AIC_helping", false] } }) < 0 }
 };
 if (_candidates isEqualTo []) exitWith { 0 };
 
