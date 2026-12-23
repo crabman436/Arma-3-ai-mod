@@ -1456,7 +1456,8 @@ side's own faction's static weapons from the loaded config (modded factions
 too), with the vanilla guns as fallback. A new gun is manned at once by the
 garrison (`garrisonManStatics`, at most half a squad on guns). Vehicles of
 the side standing at the service point are refuelled, rearmed and repaired
-step by step. A side that takes a place over reuses the sandbags, barriers
+step by step, at a base for as long as it has something in store
+(`limitedSupplies`). A side that takes a place over reuses the sandbags, barriers
 and tower that stand there and replaces the other side's empty guns with its
 own. A commander builds at most `fortifyMaxObjects` objects; every object
 carries the variable `AIC_fortSide`.

@@ -102,6 +102,25 @@ if (_sp isNotEqualTo []) then {
     sleep 3;
     for "_i" from 1 to 4 do { _c set ["fortifyTime", -1e6]; [_c] call AIC_fnc_fortifyCycle; };
     [_id, (fuel _car) > 0.8 && { (damage _car) < 0.2 }, format ["service point: fuel %1, damage %2 (car %3 m from it, speed %4)", (fuel _car) toFixed 2, (damage _car) toFixed 2, round (_car distance2D _sp), round (speed _car)]] call AIC_T_check;
+    // with limited supplies it comes out of the store of the base, and an empty store gives nothing
+    (_c get "settings") set ["limitedSupplies", true];
+    private _things = ["fuel", "repair", "ammo"];
+    private _fnc_left = { _things apply { [_c, _base, _x, 0] call AIC_fnc_baseStock } };
+    { [_c, _base, _x, 1000] call AIC_fnc_baseStock } forEach _things;
+    private _empty = call _fnc_left;
+    _car setFuel 0.2;
+    _car setDamage 0.5;
+    sleep 1;
+    for "_i" from 1 to 4 do { _c set ["fortifyTime", -1e6]; [_c] call AIC_fnc_fortifyCycle; };
+    [_id, _empty isEqualTo [0, 0, 0] && { (fuel _car) < 0.25 } && { (damage _car) > 0.45 }, format ["an empty store (%1) gives nothing: fuel %2, damage %3", _empty, (fuel _car) toFixed 2, (damage _car) toFixed 2]] call AIC_T_check;
+    { [_c, _base, _x, -1] call AIC_fnc_baseStock } forEach _things;
+    private _full = call _fnc_left;
+    for "_i" from 1 to 4 do { _c set ["fortifyTime", -1e6]; [_c] call AIC_fnc_fortifyCycle; };
+    private _left = call _fnc_left;
+    // (0.8 of a tank and half of a repair, a quarter of a filling for a whole one each)
+    [_id, (fuel _car) > 0.8 && { (damage _car) < 0.2 } && { abs ((_full select 0) - (_left select 0) - 0.2) < 0.03 } && { abs ((_full select 1) - (_left select 1) - 0.125) < 0.03 } && { (_left select 2) isEqualTo (_full select 2) },
+        format ["it comes out of the store: %1 before, %2 after, fuel %3, damage %4", _full, _left, (fuel _car) toFixed 2, (damage _car) toFixed 2]] call AIC_T_check;
+    (_c get "settings") set ["limitedSupplies", false];
     { deleteVehicle _x; } forEach crew _car;
     deleteVehicle _car;
     deleteGroup (_vc select 1);

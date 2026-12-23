@@ -52,7 +52,10 @@
         AIC_FORT_SERVICE_RADIUS m of a built service point, on the ground
         (also an abandoned one, nobody aboard), is refuelled,
         rearmed and repaired by 0.25 per cycle, for what that point has
-        (fuel, ammunition, repair item).
+        (fuel, ammunition, repair item). At a base it comes out of the store
+        (AIC_fnc_baseStock, setting "limitedSupplies"): a quarter of a filling
+        for a whole tank, a whole repair or a rearmed vehicle, as in
+        AIC_fnc_resupplyCycle; what the store does not have is not given.
 
         Parks. A vehicle of the side standing on a place of its base's park
         (within 4 m, nobody on foot within 6 m, its crew aboard, no player within
@@ -346,13 +349,22 @@ if (_start) exitWith { _made };
         // (AIC_fnc_supplyPoints sends vehicles that need something here)
         _fort set ["serviceHas", keys _has];
         if (count _has > 0) then {
+            private _store = (_obj getOrDefault ["isBase", false]) isEqualTo true && { ([_cmd, "limitedSupplies"] call AIC_fnc_getSetting) isEqualTo true };
+            // true when it can be given: a base has it in store (a place without a store always has it)
+            private _fnc_give = {
+                params ["_what", "_share"];
+                private _n = 0.25 * _share;
+                !_store || { ([_cmd, _obj, _what, _n] call AIC_fnc_baseStock) > 0.5 * _n }
+            };
             {
                 private _v = _x;
                 if (alive _v && { (abs (speed _v)) < 1 } && { isTouchingGround _v } && { !(_v isKindOf "StaticWeapon") }
                     && { (crew _v) isEqualTo [] || { (side (group (effectiveCommander _v))) isEqualTo _side } }) then {
-                    if ("FUEL" in _has && { (fuel _v) < 1 }) then { [_v, "setFuel", (((fuel _v) + 0.25) min 1)] call AIC_fnc_do; };
-                    if ("REPAIR" in _has && { (damage _v) > 0 }) then { _v setDamage (((damage _v) - 0.25) max 0); };
-                    if ("AMMO" in _has) then {
+                    if ("FUEL" in _has && { (fuel _v) < 1 } && { ["fuel", 0.25 min (1 - (fuel _v))] call _fnc_give }) then { [_v, "setFuel", (((fuel _v) + 0.25) min 1)] call AIC_fnc_do; };
+                    if ("REPAIR" in _has && { (damage _v) > 0 } && { ["repair", 0.25 min (damage _v)] call _fnc_give }) then { _v setDamage (((damage _v) - 0.25) max 0); };
+                    // (smoke, or less than a tenth of its ammunition, is not counted, but an empty store gives none of it either)
+                    if ("AMMO" in _has && { !_store || { ([_cmd, _obj, "ammo", 0] call AIC_fnc_baseStock) > 0.05
+                        && { !("ammo" in ([_v, true] call AIC_fnc_vehicleNeeds)) || { ["ammo", 1] call _fnc_give } } } }) then {
                         [_v] call AIC_fnc_rearmVehicle;
                     };
                 };
