@@ -1748,7 +1748,10 @@ known enemy is within 0.75 x `cacheDistance`, or anything wakes the group
 hostile aircraft every 5 s between the cycles, so a helicopter cannot fly in
 on a half-empty town. A squad on a headless client is taken back to the
 server first. Vehicles, crews, patrols and groups with a player are never
-cached. To keep a group out of it:
+cached, nor is a squad in which a man other than the leader has a variable name in
+Eden: a mission that asks `alive officer1` would take him for dead. Men your
+script only gave an event handler or an action are not recognised. To keep such a
+group out of it:
 
 ```sqf
 _group setVariable ["AIC_noCache", true];

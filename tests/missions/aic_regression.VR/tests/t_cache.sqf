@@ -38,6 +38,12 @@ _rec set ["cacheSeen", time - 1000];
 [_c] call AIC_fnc_cacheCycle;
 [_id, count (units _g) == 6, format ["one with a man who looks after a wounded one stays (%1 of 6 men there)", count (units _g)]] call AIC_T_check;
 _helper setVariable ["AIC_helping", nil];
+// nor one with a man the mission may ask for by his name
+_helper setVehicleVarName "AIC_T_officer";
+_rec set ["cacheSeen", time - 1000];
+[_c] call AIC_fnc_cacheCycle;
+[_id, count (units _g) == 6 && { alive _helper }, format ["one with a man who has a variable name stays (%1 of 6 men there)", count (units _g)]] call AIC_T_check;
+_helper setVehicleVarName "";
 _rec deleteAt "cacheSeen";
 [_c, _g] call AIC_fnc_uncacheGroup;
 
