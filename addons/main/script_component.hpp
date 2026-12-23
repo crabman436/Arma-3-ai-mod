@@ -1654,10 +1654,12 @@
 #define AIC_CONSOLIDATE_WORN 420
 #define AIC_CONSOLIDATE_WORN_AT 0.75
 // setting "briefWhileHolding" (AIC_fnc_briefHolders): the holders are told of the next operation
-// unless the enemy attacks the place: an alarm there less than CALM s ago, or ENEMY power of his
-// known near it. As long as he does they hold on, ON s at a time
+// unless the enemy attacks the place: an alarm there less than CALM s ago, or his men seen near
+// it in that time, SHARE of the garrison's power, ENEMY at least. As long as he does they hold on,
+// ON s at a time
 #define AIC_BRIEF_CALM 120
 #define AIC_BRIEF_ENEMY 4
+#define AIC_BRIEF_SHARE 0.5
 #define AIC_BRIEF_ON 60
 // m: an attacker farther from it than this when it falls does not go there any
 // more, he is free (the distance at which AIC_fnc_garrisonCycle gives an idle

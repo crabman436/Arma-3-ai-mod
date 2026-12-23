@@ -254,18 +254,36 @@ private _waits3 = [[_one, 60, _next] call _fnc_wait, [_one, 200, _next] call _fn
     format ["told a minute ago: the rest of its %1 s, told long ago: at once; another place and a squad of the garrison: all of it (%2)", round _w, _waits3 apply { round _x }]] call AIC_T_check;
 _c set ["orderQueue", []];
 _c deleteAt "orderQueueIndex";
-// he comes for the town
-private _threats = _c getOrDefault ["threats", []];
-{ (_x call _fnc_rec) set ["consolidateUntil", time + 20] } forEach (_holders - _walkers);
-_c set ["threats", [createHashMapFromArray [["pos", (_main get "pos") vectorAdd [0, 600, 0]], ["power", 8]]]];
-[_c] call AIC_fnc_briefHolders;
+// what is left of those who had the town is no attack on it
+private _known = _c getOrDefault ["knownEnemies", []];
+private _fnc_seen = { // enemies near the town: [m from its middle, power, s since they were seen, in the air]; squads told then
+    params ["_m", "_pow", ["_ago", 5], ["_air", false]];
+    { (_x call _fnc_rec) set ["consolidateUntil", time + 20] } forEach (_holders - _walkers);
+    _c set ["knownEnemies", [createHashMapFromArray [["pos", (_main get "pos") vectorAdd [0, _m, 0]], ["power", _pow], ["lastSeen", time - _ago], ["airborne", _air]]]];
+    [_c] call AIC_fnc_briefHolders;
+    count (call _fnc_heard)
+};
+private _fnc_short = { (_holders - _walkers) findIf { ((_x call _fnc_rec) get "consolidateUntil") > time + 21 } < 0 }; // nobody holds on longer
+private _calm5 = [[800, 5], [100, _wants], [800, _wants, AIC_BRIEF_CALM + 5], [800, _wants, 5, true], [1000, _wants]] apply { [_x call _fnc_seen, call _fnc_short] };
+[_id, _calm5 findIf { _x isNotEqualTo [count _heard, true] } < 0, format ["five beaten men 600 m outside, a force inside the town, one seen two minutes ago, aircraft, one too far off: %1 squads hear of the next attack all the same and nobody holds on longer (%2)", count _heard, _calm5]] call AIC_T_check;
+// he comes for the town, as strong as its garrison; one of ours is still far out
+private _farOne = _walkers select 1;
+{ _x setPosATL ((_main get "pos") vectorAdd [random 20, -AIC_CONSOLIDATE_RANGE - 100, 0]) } forEach (units _farOne);
+private _farTold = [[800, 5] call _fnc_seen, "briefed" in (_farOne call _fnc_rec), "stays" in (_farOne call _fnc_rec)];
+[800, _wants] call _fnc_seen;
+_main set ["takenTime", time - 200];
+private _farFree = _farOne in ([_c] call AIC_fnc_availableGroups);
+[_id, (_farTold select 1) && { !(_farTold select 2) } && { _farFree }, format ["one who is still far out when the town falls hears of it too (%1) and is free after three minutes, also while it is attacked (%2)", _farTold, _farFree]] call AIC_T_check;
+{ _x setPosATL ((_main get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _farOne);
+_main set ["takenTime", time - 100];
+[800, _wants] call _fnc_seen;
 private _none = (call _fnc_heard) isEqualTo [];
 private _on = (_holders - _walkers) findIf { ((_x call _fnc_rec) get "consolidateUntil") < time + 50 } < 0;
 _main set ["takenTime", time - 200];
 private _pool = [_c] call AIC_fnc_availableGroups;
 private _in = _walkers findIf { _x in _pool } < 0;
 [_id, _none && { _on } && { _in }, format ["the enemy comes for the town: what they were told does not count (%1), they hold on (%2), those on their way in come (%3)", _none, _on, _in]] call AIC_T_check;
-_c set ["threats", []];
+_c set ["knownEnemies", []];
 _main set ["takenTime", time - 100];
 _main set ["alarmTime", time - 30];
 [_c] call AIC_fnc_briefHolders;
@@ -286,7 +304,7 @@ _pool = [_c] call AIC_fnc_availableGroups;
 private _off = _holders findIf { private _r = _x call _fnc_rec; "briefed" in _r || { "stays" in _r } } < 0 && { _walkers findIf { !(_x in _pool) } < 0 };
 [_id, _all3 && { _off }, format ["all are needed as its garrison: nobody hears of it and nobody still on his way in gets another job (%1); setting off: neither (%2)", _all3, _off]] call AIC_T_check;
 _set set ["briefWhileHolding", true];
-_c set ["threats", _threats];
+_c set ["knownEnemies", _known];
 { _main deleteAt _x } forEach ["takenTime", "alarmTime", "briefWaits"];
 [_c] call AIC_fnc_garrisonStatus;
 { private _r = _x call _fnc_rec; _r deleteAt "briefed"; _r set ["consolidateUntil", time + 1000] } forEach _holders;

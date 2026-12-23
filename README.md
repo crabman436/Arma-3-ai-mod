@@ -1078,7 +1078,9 @@ Meanwhile the general picks those who stay as the garrison, as many as the town
 wants, and tells the others of the next operation (`briefWhileHolding`), so that
 they set out when the time is over. While the enemy attacks the town, or an
 alarm there is less than 2 minutes old, nobody is told of anything else and all
-of them hold on, up to 7 minutes after they took it;
+of them hold on, up to 7 minutes after they took it. An attack is a force seen
+near the town at least half as strong as its garrison, not the few men who were
+thrown out of it;
 the reserve of an assault that had
 no assembly area waits outside the place, beyond the fire-support line.
 

@@ -12,16 +12,20 @@
  *      place, the worn ones first, infantry before vehicles, the nearest
  *      first. They hear nothing. One of them that is still walking in gets the
  *      record key "stays" (objective id): AIC_fnc_availableGroups gives it to
- *      nobody before it is there.
+ *      nobody before it is there. Not one farther out than AIC_CONSOLIDATE_RANGE
+ *      (setting "keepPressure"): it need not walk in, it is told like the others.
  *   2. The others are told of the operation: record "briefed" = [number of the
  *      operation, time, objective id of the place]. AIC_fnc_queueOrder counts
  *      the delay of an attack of that operation from then on.
  *   While the enemy attacks the place nobody is told, what was told before does
  *   not count, and they hold on, AIC_BRIEF_ON s at a time, until
  *   AIC_CONSOLIDATE_WORN s after the capture at most. He does when there was an
- *   alarm less than AIC_BRIEF_CALM s ago, when he is stronger than the garrison
- *   ("posture" "HOLD") or when AIC_BRIEF_ENEMY power of his is known within
- *   AIC_OBJ_THREAT_RANGE m of its edge (without those in a place he holds).
+ *   alarm less than AIC_BRIEF_CALM s ago, when he is stronger than its defenders
+ *   ("posture" "HOLD") or when enough of his were seen on the ground within
+ *   AIC_OBJ_THREAT_RANGE m of its edge in the last AIC_BRIEF_CALM s: AIC_BRIEF_SHARE
+ *   of the power that would stay as the garrison, AIC_BRIEF_ENEMY at least. The men
+ *   it was taken from are no attack: those inside it do not count, nor who is
+ *   in a place he holds.
  *   The reserve is not among them: it has its own word ("readyFor").
  *
  * Parameters:
@@ -45,6 +49,9 @@ private _now = time;
 private _on = ([_cmd, "briefWhileHolding"] call AIC_fnc_getSetting) isEqualTo true;
 private _op = _cmd getOrDefault ["operation", createHashMap];
 private _n = if (_on && {count _op > 0}) then {_op get "n"} else {-1};
+
+// (as in AIC_fnc_monitorOrders)
+private _range = [1e9, AIC_CONSOLIDATE_RANGE] select (([_cmd, "keepPressure"] call AIC_fnc_getSetting) isEqualTo true);
 
 private _places = createHashMap; // objective id -> [objective, squads]
 private _ours = createHashMap;
@@ -79,10 +86,11 @@ private _ours = createHashMap;
     if (isNull _man) then {continue};
     (_places get _id) params ["_obj", "_squads"];
     private _worn = ((_rec getOrDefault ["strength", 1]) min (_rec getOrDefault ["morale", 1])) < AIC_CONSOLIDATE_WORN_AT;
+    private _far = _man distance2D (_obj get "pos");
     _squads pushBack [
         [parseNumber _walks, -1] select ((_group getVariable ["AIC_hold", false]) isEqualTo true),
         parseNumber !_worn, parseNumber ((_rec getOrDefault ["type", ""]) isNotEqualTo "INF"),
-        _man distance2D (_obj get "pos"), _x
+        _far, _x, parseNumber (_walks && {_far >= _range})
     ];
 } forEach (_cmd getOrDefault ["groupData", createHashMap]);
 if (count _places == 0) exitWith {0};
@@ -91,6 +99,14 @@ private _groupData = _cmd get "groupData";
 private _garrisons = _cmd getOrDefault ["garrisons", createHashMap];
 private _manage = ([_cmd, "manageGarrisons"] call AIC_fnc_getSetting) isEqualTo true;
 private _his = [_cmd, 0] call AIC_fnc_enemyPlaces;
+// his men on the ground seen lately, out of his own places: [position, power]
+private _seen = [];
+{
+    if (!(_x isEqualType createHashMap) || {(_now - (_x getOrDefault ["lastSeen", -1e6])) >= AIC_BRIEF_CALM} || {(_x getOrDefault ["airborne", false]) isEqualTo true}) then {continue};
+    private _at = _x getOrDefault ["pos", []];
+    if (count _at < 2 || {(_his findIf {(_at distance2D (_x select 0)) < (_x select 1)}) >= 0}) then {continue};
+    _seen pushBack [_at, _x getOrDefault ["power", 0]];
+} forEach (_cmd getOrDefault ["knownEnemies", []]);
 private _told = 0;
 {
     private _id = _x;
@@ -99,21 +115,26 @@ private _told = 0;
     private _pos = _obj get "pos";
     private _since = _obj get "takenTime";
     private _alarm = _obj getOrDefault ["alarmTime", -1e6];
-    private _near = (_obj getOrDefault ["radius", 300]) + AIC_OBJ_THREAT_RANGE;
+    private _radius = _obj getOrDefault ["radius", 300];
+    private _entry = _garrisons getOrDefault [_id, createHashMap];
+    private _wants = _entry getOrDefault ["desired", 0];
+    private _close = _squads select {(_x select 5) == 0};
+    private _here = 0;
+    {_here = _here + ((_groupData get (_x select 4)) getOrDefault ["power", 0])} forEach _close;
     private _attacked = (_alarm > _since && {(_now - _alarm) < AIC_BRIEF_CALM}) || {(_obj getOrDefault ["posture", ""]) isEqualTo "HOLD"} || {
         private _power = 0;
         {
-            private _at = _x getOrDefault ["pos", []];
-            if (count _at < 2 || {(_at distance2D _pos) > _near} || {(_his findIf {(_at distance2D (_x select 0)) < (_x select 1)}) >= 0}) then {continue};
-            _power = _power + (_x getOrDefault ["power", 0]);
-        } forEach (_cmd getOrDefault ["threats", []]);
-        _power >= AIC_BRIEF_ENEMY
+            private _d = (_x select 0) distance2D _pos;
+            if (_d > _radius && {_d < _radius + AIC_OBJ_THREAT_RANGE}) then {_power = _power + (_x select 1)};
+        } forEach _seen;
+        _power >= (AIC_BRIEF_ENEMY max (AIC_BRIEF_SHARE * (if (_wants > 0) then {_wants min _here} else {_here})))
     };
     if (_attacked) then {
         private _until = (_now + AIC_BRIEF_ON) min (_since + AIC_CONSOLIDATE_WORN);
         {
             private _rec = _groupData get (_x select 4);
             _rec deleteAt "briefed";
+            if ((_x select 5) > 0) then {continue};
             if ((_rec get "task") isEqualTo "ATTACK") then {_rec set ["stays", _id]} else {
                 private _holds = _rec getOrDefault ["consolidateUntil", -1];
                 if (_holds > _now) then {_rec set ["consolidateUntil", _holds max _until]};
@@ -121,22 +142,20 @@ private _told = 0;
         } forEach _squads;
         if !(_obj getOrDefault ["briefWaits", false]) then {
             _obj set ["briefWaits", true];
-            ["%1: '%2' is attacked, the %3 squads that took it stay and hear of no other task", [_side, _id, count _squads]] call AIC_fnc_log;
+            ["%1: '%2' is attacked, the %3 squads that took it stay and hear of no other task", [_side, _id, count _close]] call AIC_fnc_log;
         };
         continue;
     };
     _obj set ["briefWaits", false];
     // (what it wants is known from the cycle after the capture on)
-    private _entry = _garrisons getOrDefault [_id, createHashMap];
     if (_manage && {count _entry == 0}) then {continue};
-    private _wants = _entry getOrDefault ["desired", 0];
     private _new = 0;
     private _stay = 0;
     _squads sort true;
     {
         private _rec = _groupData get (_x select 4);
         private _walks = (_rec get "task") isEqualTo "ATTACK";
-        if (_wants > 0 || {(_x select 0) < 0}) then {
+        if ((_x select 5) == 0 && {_wants > 0 || {(_x select 0) < 0}}) then {
             _wants = _wants - (_rec getOrDefault ["power", 0]);
             _stay = _stay + 1;
             _rec deleteAt "briefed";
