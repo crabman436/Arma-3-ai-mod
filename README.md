@@ -3030,8 +3030,8 @@ from the RPT:
 - `tests/missions/aic_scenarios.Stratis`: airfield/village fortifications
   (`t_fortify`), full paradrop sortie (`t_para_flow`), helicopter rides and
   refuelling (`t_heli_ride`, `t_heli_twice`, `t_heli_riders`), eight landings at
-  once (`t_landings`), and helicopter insertions (`t_ropes`, `t_fastrope`,
-  `t_hot_lz`), driven with 20 s cycles.
+  once (`t_landings`), helicopter insertions (`t_ropes`, `t_fastrope`,
+  `t_hot_lz`), and boats on every order (`t_boats`), driven with 20 s cycles.
 - `tests/missions/aic_city.Altis`: large-town and airfield layered garrisons
   (`t_city`, `t_airfield`, `t_blocks`), their vehicles staying in their posts
   (`t_vehicle_posts`) where they have room to shoot (`t_field_of_fire`), men in
