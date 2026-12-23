@@ -23,7 +23,8 @@
 # RPTs live there too. HC=N (default 0) also starts N headless clients on
 # this PC (each mission has three slots; their RPTs are checked too). Exit
 # code 0 only when every check passed (SKIPs are allowed), ONLY= matched at
-# least one test if set, and no RPT holds a script error.
+# least one test if set, and no RPT holds a script error. When the engine crashes,
+# its dump and the RPT are kept in .hemttout/crashes.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -186,6 +187,14 @@ CFG
     R="$(rpt || true)"
     if [ -z "$R" ]; then echo "no RPT written" >&2; STATUS=2; continue; fi
     cp "$R" "$STAGE/last-$MISSION.rpt"
+    # the engine crashed: its dump (some 35 MB) says what it was doing; $STAGE is wiped by the next run
+    for D in "$PROFILE"/*.mdmp "$PROFILE"-hc*/*.mdmp; do
+        [ -f "$D" ] || continue
+        mkdir -p "$REPO/.hemttout/crashes"
+        cp "$D" "$R" "$REPO/.hemttout/crashes/"
+        echo "== the engine crashed, dump and RPT kept: $REPO/.hemttout/crashes/$(basename "$D")"
+        if [ "$STATUS" -eq 0 ]; then STATUS=1; fi
+    done
     echo "== results ($STAGE/last-$MISSION.rpt)"
     grep -a "AIC_TEST|" "$R" | sed 's/^[0-9: ]*//' | grep -av "AIC_TEST|SOAKSTAT\|AIC_TEST|RUN|" || true
     if grep -aq "AIC_TEST|SOAKSTAT" "$R"; then
