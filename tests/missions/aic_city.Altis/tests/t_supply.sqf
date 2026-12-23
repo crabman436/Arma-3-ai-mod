@@ -49,6 +49,15 @@ private _t = time;
 private _fnc_there = { { private _v = _x select 0; alive _v && { (speed _v) < 1 } && { (_spots findIf { ((_x select 0) distance2D _v) < 20 }) >= 0 } } count _trucks };
 waitUntil { sleep 5; call _fnc_cycle; (call _fnc_there) == 3 || { time - _t > 400 } };
 [_id, (call _fnc_there) == 3, format ["%1 of 3 trucks stand at their spots after %2 s", call _fnc_there, round (time - _t)]] call AIC_T_check;
+if ((call _fnc_there) < 3) then {
+    {
+        _x params ["_v", "_g"];
+        private _r = _g call _fnc_rec;
+        private _d = driver _v;
+        diag_log text format ["AIC_TEST|%1|INFO|%2 at %3: alive %4, can move %5, fuel %6, simulated %7, driver %8 in %9 (his group's %10), task '%11', park %12, waypoint %13 of %14, path %15, engine %16", _id, typeOf _v, (getPosATL _v) apply { _x toFixed 1 }, alive _v, canMove _v, (fuel _v) toFixed 2,
+            simulationEnabled _v, _d, _g, (units _g) apply { [alive _x, simulationEnabled _x, objectParent _x isEqualTo _v] }, _r getOrDefault ["task", "no record"], _r getOrDefault ["parkTry", "-"], currentWaypoint _g, count (waypoints _g), !isNull _d && { _d checkAIFeature "PATH" }, isEngineOn _v];
+    } forEach _trucks;
+};
 private _points = [_c] call AIC_fnc_supplyPoints;
 private _have = [];
 { { _have pushBackUnique _x } forEach (_x select 1) } forEach _points;
