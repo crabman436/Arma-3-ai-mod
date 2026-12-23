@@ -2,3 +2,8 @@
 releases/
 __pycache__/
 *.pyc
+# keys: signing keys (HEMTT, Arma 3 Tools) and the TypeSafe API key, which the
+# extension reads from the folder the server is started in
+*.hemttprivatekey
+*.biprivatekey
+aic_jev.key
