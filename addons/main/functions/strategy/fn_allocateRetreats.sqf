@@ -13,6 +13,8 @@
         marked handled.
         A squad in the houses of a place of its side that is attacked stays
         there until the way out is free (AIC_fnc_holdOut).
+        Men sent out from their squad who may go back to it
+        (AIC_fnc_teamGoesHome) keep their order.
         Mutates _plan and _handled in place.
 
     Parameters:
@@ -106,6 +108,8 @@ private _fnc_assign = {
     private _strength = _rec getOrDefault ["strength", 1];
     if !(_strength isEqualType 0) then { _strength = 1; };
 
+    // men sent out from their squad go back to it, few as they are
+    if (_strength <= _retreatThreshold && { [_cmd, _rec] call AIC_fnc_teamGoesHome }) then { _handled set [_hv, true]; continue };
     // in the houses of its own place it leaves only when the way out is free
     // (asked by AIC_fnc_updateGroups for one that broke)
     private _holds = "holdOut" in _rec;

@@ -35,6 +35,7 @@ class CfgFunctions
             class splitGroup {};
             class spareMen {};
             class teamCycle {};
+            class teamGoesHome {};
             class spreadCycle {};
             class groupPower {};
             class updateGroups {};

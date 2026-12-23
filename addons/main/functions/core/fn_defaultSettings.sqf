@@ -296,6 +296,9 @@ createHashMapFromArray [
     // their neighbours, and small remnants become one squad there (AIC_fnc_rallySpot,
     // AIC_fnc_coverRetreat, AIC_fnc_joinRemnants)
     ["fallBackTogether", true],
+    // men sent out from their squad (ambush, lookouts) who have had enough go back to it
+    // instead of falling back on their own (AIC_fnc_teamGoesHome)
+    ["teamsGoHome", true],
     ["replaceLosses", true],
     ["replaceLossesPerHour", 24],
     // badly wounded men are treated and brought back (AIC_fnc_woundedCycle), squads

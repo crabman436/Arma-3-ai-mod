@@ -11,7 +11,8 @@
  *   place (AIC_fnc_watchReport, setting "earlyAlarm"). A force AIC_AMBUSH_ODDS times as strong, or
  *   armour when nobody has an anti-tank weapon, is let through. After
  *   AIC_AMBUSH_FIGHT s, a third of the men lost, or nobody left to shoot at,
- *   they go home; unused they are relieved after AIC_AMBUSH_TIME s. Any
+ *   they go home (with a third lost on the way there as well, setting
+ *   "teamsGoHome"); unused they are relieved after AIC_AMBUSH_TIME s. Any
  *   other order ends it.
  *   Commander key "ambushes": objective id -> HashMap "group", "road",
  *   "spot", "state" ("GO", "WAIT", "FIRE"), "since".
@@ -45,6 +46,8 @@ private _fnc_ours = {!isNull _group && {(_rec getOrDefault ["task", ""]) isEqual
 
 // ---------------------------------------------------------------- the way there
 private _limit = time + AIC_AMBUSH_WALK;
+private _set = count (call _fnc_alive);
+private _fnc_few = {count (call _fnc_alive) <= _set * 2 / 3 && {([_cmd, "teamsGoHome"] call AIC_fnc_getSetting) isEqualTo true}};
 private _free = false;
 waitUntil {
     sleep 3;
@@ -55,9 +58,9 @@ waitUntil {
     };
     if (_reports && {call _fnc_ours}) then {[_cmd, _group, _place, _out, 0, "the ambush team %1 (on its way)"] call AIC_fnc_watchReport};
     private _l = [_group] call AIC_fnc_groupLeader;
-    !(call _fnc_ours) || {isNull _l} || {time > _limit} || {(_l distance2D _spot) < 20}
+    !(call _fnc_ours) || {isNull _l} || {time > _limit} || {(_l distance2D _spot) < 20} || {call _fnc_few}
 };
-private _there = call _fnc_ours && {time <= _limit};
+private _there = call _fnc_ours && {time <= _limit} && {!(call _fnc_few)};
 
 // ---------------------------------------------------------------- in place
 private _fire = false;
