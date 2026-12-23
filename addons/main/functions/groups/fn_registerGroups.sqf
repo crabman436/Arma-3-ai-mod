@@ -153,7 +153,8 @@ private _registered = [];
             _grp setVariable ["AIC_hc", [_key, side _grp], true];
         };
     } else {
-        if (!isNil { _grp getVariable "AIC_hc" }) then {
+        // (not one just on its way there, which still counts as local: AIC_fnc_hcSettle)
+        if (!isNil { _grp getVariable "AIC_hc" } && {!(_grp getVariable ["AIC_resettle", false])}) then {
             _grp setVariable ["AIC_hc", nil, true];
             // Re-run idempotent per-object EH attach so units/vehicles joined on HC gain server EHs
             [_commander, _grp] call AIC_fnc_attachGroupEHs;
@@ -163,6 +164,9 @@ private _registered = [];
             if (_grp getVariable ["AIC_marching", false]) then {
                 [_grp, false] call AIC_fnc_setMarch;
                 [_grp, true] call AIC_fnc_setMarch;
+            } else {
+                // (switched off here by an order given while it was on its way to the client)
+                [units _grp, "marchAutoCombat", false] call AIC_fnc_do;
             };
             if ((_grp getVariable ["AIC_follow", []]) isNotEqualTo []) then {[_grp, true] call AIC_fnc_followWatch};
             [_commander, _grp] call AIC_fnc_resettle;
