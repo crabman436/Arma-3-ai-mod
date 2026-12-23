@@ -314,10 +314,10 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `layMines` | true | An engineer (or explosives specialist) in that garrison mines the road with four anti-tank mines (needs `ambushes`). Vehicles of your side are let through |
 | `useRecon` | true | Before attacking an important objective with stale intel, send a small group to watch it first |
 | `marchWhileScouting` | true | The force sets out for a place far away while the scout still looks at it, and waits for his report at its assembly area (needs `useRecon` and `stagedAssaults`). Off: it stays at home until he has reported |
-| `carefulWalkIns` | true | A squad sent to walk into a place thought empty gets off its ride 450 m short of it and stops when somebody holds it. The attack on it is then planned against a garrison (see "Attacks"). Off: the ride goes on to the place, and the attack is sized for the few men seen there |
+| `carefulWalkIns` | true | A squad sent to walk into a place thought empty gets off its ride 450 m short of it and stops when somebody holds it. The attack on it is then planned against a garrison (see "Attacks"); while the main attack is somewhere else the squad comes back. Off: the ride goes on to the place, and the attack is sized for the few men seen there |
 | `attackStrengthCheck` | true | An assault leaves its assembly area only with enough for what is known of the enemy by then. It waits for more, and turns round when none comes (see "Assaults"). Off: it goes in with whoever is there |
 | `hHour` | true | The attacks of an operation start together, the supporting ones shortly before the main one, and squads that come by helicopter land when their assault starts (see "Attacks that start together"). Off: each assault starts when its own force is there |
-| `keepPressure` | true | After a success without heavy losses the next attack follows after a minute, and worn squads rest longer in the place they took (see "Attacks"). Off: the whole army pauses for five minutes |
+| `keepPressure` | true | The next attack is prepared while the first town is being cleared and leaves as one force when it falls. After a success without heavy losses it follows after a minute at most, and worn squads rest longer in the place they took (see "Attacks"). Off: the reserve goes in as soon as an attack goes well, and the whole army pauses for five minutes after it |
 | `nightAssaults` | true | Staged assaults on towns wait for the night when it is less than 30 minutes away and at least half of the attackers have night vision |
 | `blackout` | true | At night vehicles near the enemy drive without lights |
 | `handFlares` | true | At night a squad in a fight that is mostly without night vision sends up flares over the enemy, six for a night |
@@ -621,7 +621,8 @@ A place nobody holds, with no enemy seen there, gets no attack: one squad walks
 in and takes it, several places at a time. Its ride ends 450 m from the edge. If
 somebody holds the place after all, the squad stops, and the attack is planned
 against a squad and a half at least, however few men it has seen
-(`carefulWalkIns`). Important places (priority 2 or
+(`carefulWalkIns`). While the main attack is somewhere else the squad comes back
+instead, and the place waits for its turn. Important places (priority 2 or
 more) are scouted first. When there is nothing else to attack, the main force goes
 to the best of these places.
 
@@ -635,6 +636,21 @@ starts after one minute instead of five, and a supporting attack still under
 way becomes the main attack at once (`keepPressure`). Squads worn down below
 75 % in strength or morale rest seven minutes in the place they took, the
 others go on after three.
+
+The next attack is prepared while the first town is still being cleared. Once
+his men are inside and get on well, the general names the next aim, keeps the
+reserve for it, adds fresh squads, and sends a scout. The reserve goes into the
+first town after all when nothing moves there for four minutes, or when it
+costs too much, also when his men have been thrown out again. Only when they are
+out and three quarters of the losses that end the operation have been reached does
+it stay back. A reserve whose own town is attacked defends it first. While a base of his is in enemy hands he names no next aim: retaking
+the base comes first. When the town falls, those who took it hold it. The fresh force
+sets out together as soon as it is strong enough, after four minutes at the
+latest. A squad still more than 1000 m from the town when it falls goes to the
+nearest place you hold, the town or the base it came from, and is free for the next
+attack. Until the assault begins, others follow in groups instead of one squad
+at a time. The vehicles are for this attack first: what is left of beaten squads
+(half their men or fewer) waits for its ride home until the force has left.
 
 Groups you placed more than 1000 m from any base or held town keep that post
 until an attack needs them; mark them with `AIC_hold` (see "Using it in Eden") to
@@ -1988,7 +2004,8 @@ from the RPT:
   `t_recover_base` (a base that falls with squads on their way to it),
   `t_fall_back` (squads beaten in the same fight fall back together),
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
-  (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), what
+  (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`),
+  from one town to the next (`t_next_attack`, `t_next_ready`), what
   follows an attack (`t_after_attack`), the plan a battle starts with
   (`t_first_plan`), feints (`t_feint`), the postures of the front
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
@@ -2056,6 +2073,8 @@ from the RPT:
   `SOAK=900` shows the start, `SOAK=2700` the whole battle. Its second test,
   `t_close`, is a smaller battle (46 against 41 groups, four places 2 to 4 km
   from the airfield) in which everything the commander can do comes into play.
+  `t_next_town` (`SOAK=840`) begins where that battle takes its first town and
+  says for every group why it does not attack the next one.
 
 `HC=N` also starts N headless clients on the same PC (every mission has three
 slots), and `ONLY=<text>` runs only the test files whose name contains it. The

@@ -128,6 +128,14 @@ _scout set ["task", "RECON"]; _scout set ["objective", _second];
 [_c] call AIC_fnc_operationCycle;
 private _waits = ((_c get "operation") getOrDefault ["main", ""]) == _second;
 _scout set ["task", _keep select 0]; _scout set ["objective", _keep select 1];
+// (an order takes its time to reach a squad: AIC_fnc_queueOrder)
+_op2 set ["waitFrom", time - AIC_OP_STALE - 5];
+_op2 set ["men", createHashMap];
+private _told = _squads select (_squads findIf { ({ alive _x } count units _x) > 0 });
+_c set ["orderQueue", [[time + 60, _told, "ATTACK", ([_c, _second] call AIC_fnc_getObjective) get "pos", _second, false, 0, time]]];
+[_c] call AIC_fnc_operationCycle;
+[_id, ((_c get "operation") getOrDefault ["main", ""]) == _second, "it waits for an order that is still on its way to a squad"] call AIC_T_check;
+_c set ["orderQueue", []];
 _op2 set ["waitFrom", time - AIC_OP_STALE - 5];
 _op2 set ["men", createHashMap];
 _op2 set ["supports", []];
