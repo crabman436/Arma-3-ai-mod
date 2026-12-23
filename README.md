@@ -854,9 +854,10 @@ armed vehicles leave the park for the threatened side, and return afterwards.
 
 Patrols walk a route around the edge of the place, stopping to look around, and
 armed cars also drive to the next owned objective and back. Tanks and APCs do
-not patrol. A second group at a place goes on patrol, the third defends, and so
-on, so one group always holds the place itself. From eight groups on, only one
-in four goes on patrol.
+not patrol. Three groups hold the place for each one that patrols
+(`garrisonPatrols`): a place with three to seven groups has one patrol, one with
+eight has two. With one or two groups there all stay in, and infantry goes out only
+when other infantry holds the place.
 
 **Off duty** (`garrisonLife`). After five minutes without a contact or an alarm,
 and with no enemy known within 1200 m, half of each garrison squad is off duty for
@@ -1664,6 +1665,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `manageGarrisons` | true | Distribute groups between owned objectives and bases (off: a reserve defends HQ, see `reserveRatio`, the others attack or patrol) |
 | `garrisonPerPriority` | 8 | Desired garrison power per point of objective priority (a base's guard is twice this) |
 | `garrisonMovesPerCycle` | 2 | Maximum garrison transfers ordered per cycle |
+| `garrisonPatrols` | 3 | How many squads hold a place for each one that patrols round it. A place with three to seven squads has one patrol, one with eight has two; with fewer than three all stay in. 0: every second squad patrols, from eight squads on one in four. Tried in no battle yet |
 | `garrisonManStatics` | true | Infantry garrisons man empty static weapons in their area |
 | `keepGunsManned` | true | In a place under attack a static weapon whose gunner is dead, or whose squad has left, gets another man within 100 m after about 20 s, and the men for the guns come from different squads. Off: it stays empty until a squad takes up its positions anew |
 | `keepPosts` | true | A place that sends squads away sends those without posts first and those who man its static weapons last. When only patrols are left, one comes in and takes over the posts. After an alarm patrols go out again only while at least as many squads hold the place. A squad that turned round for an attack keeps its new posts afterwards when half of its men are at them. An empty static weapon gets a man when it is quiet too, after about half a minute; one that two men could not reach is left alone for ten minutes. Off: distance and kind of squad decide who goes, and the posts of those who left stay empty |
@@ -2798,6 +2800,7 @@ from the RPT:
   sends squads away (`t_keep_posts`),
   the guns left behind in a town just taken get men and it is dug in soon (`t_take_over`),
   who stays in a town just taken and who goes on at once (`t_settle_in`),
+  how many squads of a place patrol (`t_patrol_share`),
   garrisons, the wounded, prisoners and towing with squads on a headless client
   (`t_hc_steps`, needs `HC=1`),
   squads that change to a headless client while their halves join, an order

@@ -59,9 +59,9 @@
              stripped first, then largest surplus, then role match (ARMOR/MECH
              vs enemy armor or open terrain, INF for urban), then distance.
           4. Groups at their home with task IDLE get DEFEND there, or PATROL
-             when the home already has more defenders than patrols (three times
-             as many from 8 groups on; not QRF,
-             transport-only, AA, threatened, or shaken).
+             when enough groups hold it already (setting "garrisonPatrols",
+             AIC_fnc_mayPatrol; not QRF, transport-only, AA, threatened, or
+             shaken, nor infantry while only vehicles hold the place).
           5 & 6. Stand-to (including awake calm INF sector shifts) and night
              sentries (delegated to AIC_fnc_garrisonStandTo).
 
@@ -545,8 +545,9 @@ if (_maxMoves > 0 && { _deficits isNotEqualTo [] }) then {
 };
 
 // ------------------------------------------------------------ 4. idle at home
-// per home: [defenders, patrols, car groups, those of them on patrol] already there
+// per home: [defenders, patrols, car groups, those of them on patrol, infantry among the defenders] already there
 private _mix = createHashMap;
+private _oldPatrols = ([_cmd, "garrisonPatrols"] call AIC_fnc_getSetting) <= 0;
 private _postsFixed = ([_cmd, "vehiclePostsFixed"] call AIC_fnc_getSetting) isEqualTo true
     && { ([_cmd, "garrisonVehiclePosts"] call AIC_fnc_getSetting) isEqualTo true };
 {
@@ -559,8 +560,9 @@ private _postsFixed = ([_cmd, "vehiclePostsFixed"] call AIC_fnc_getSetting) isEq
         && { (_rec getOrDefault ["objective", ""]) isEqualTo _home }
         && { !((_rec getOrDefault ["transportOnly", false]) isEqualTo true) }
     ) then {
-        private _m = _mix getOrDefault [_home, [0, 0, 0, 0]];
+        private _m = _mix getOrDefault [_home, [0, 0, 0, 0, 0]];
         if (_task isEqualTo "DEFEND") then { _m set [0, (_m select 0) + 1]; } else { _m set [1, (_m select 1) + 1]; };
+        if (_task isEqualTo "DEFEND" && { (_rec getOrDefault ["type", ""]) isEqualTo "INF" }) then { _m set [4, (_m select 4) + 1]; };
         if ((_rec getOrDefault ["type", ""]) isEqualTo "MOTOR") then {
             _m set [2, (_m select 2) + 1];
             if (_task isEqualTo "PATROL") then { _m set [3, (_m select 3) + 1]; };
@@ -581,12 +583,14 @@ private _fnc_idle = {
         && { [_grp, _objById get _home] call _fnc_atObjective }
     ) then {
         private _homeObj = _objById get _home;
-        private _m = _mix getOrDefault [_home, [0, 0, 0, 0]];
+        private _m = _mix getOrDefault [_home, [0, 0, 0, 0, 0]];
         private _car = (_rec getOrDefault ["type", ""]) isEqualTo "MOTOR";
+        private _foot = (_rec getOrDefault ["type", ""]) isEqualTo "INF";
         // transport-only crews (trucks) wait at home for rides instead of
         // patrolling, and nobody starts a patrol into a coming attack
-        // (one patrol per defender at first, one per three in a big garrison)
-        private _patrol = (_m select 0) > (_m select 1) * ([1, 3] select ((_m select 0) + (_m select 1) >= 8))
+        // (setting "garrisonPatrols"; posts and guns are for infantry: one squad of it at least holds the place)
+        private _patrol = ([_cmd, _m select 0, _m select 1] call AIC_fnc_mayPatrol)
+            && { !_foot || { _oldPatrols } || { (_m select 4) > 0 } }
             // infantry and armed cars patrol, tanks and APCs stand ready
             && { (_rec getOrDefault ["type", ""]) in ["INF", "MOTOR"] }
             && { !((_rec getOrDefault ["antiAir", false]) isEqualTo true) }
@@ -603,6 +607,7 @@ private _fnc_idle = {
         private _task = if (_patrol) then { "PATROL" } else { "DEFEND" };
         if ([_cmd, _grp, _task, _homeObj get "pos", _home] call AIC_fnc_issueOrder) then {
             if (_task isEqualTo "DEFEND") then { _m set [0, (_m select 0) + 1]; } else { _m set [1, (_m select 1) + 1]; };
+            if (_foot && { _task isEqualTo "DEFEND" }) then { _m set [4, (_m select 4) + 1]; };
             if (_car) then {
                 _m set [2, (_m select 2) + 1];
                 if (_patrol) then { _m set [3, (_m select 3) + 1]; };

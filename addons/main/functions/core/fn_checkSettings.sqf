@@ -48,7 +48,7 @@ private _ranges = createHashMapFromArray [
     ["paradropDistance", [1000]], ["transportSearchRadius", [0]], ["cleanupDelay", [0]],
     ["cleanupPlayerDistance", [0]], ["jevInterval", [0]], ["jevHoldMax", [0]], ["airliftDistance", [0]],
     ["cacheDistance", [0]], ["orderDelay", [0]],
-    ["maxAutoObjectives", [0, -1, true]], ["garrisonMovesPerCycle", [0, -1, true]],
+    ["maxAutoObjectives", [0, -1, true]], ["garrisonMovesPerCycle", [0, -1, true]], ["garrisonPatrols", [0, -1]],
     ["fortifyMaxObjects", [0, -1, true]], ["cleanupMaxPerCycle", [0, -1, true]],
     ["jevMaxPerMinute", [1, -1, true]], ["qrfMinVehicleGroups", [1, -1, true]],
     ["replaceLossesPerHour", [0, -1, true]]

@@ -10,7 +10,8 @@
         sector (rate-limited by "standToTime" > 180 s). When calm again,
         stood-to groups resume their prior task ("standToFrom": the one they
         had when they first stood to; a patrol moved to another side during
-        the alert still goes back on patrol). At night, settled awake INF
+        the alert still goes back on patrol), a patrol only while enough other
+        groups hold the place (setting "garrisonPatrols", AIC_fnc_mayPatrol). At night, settled awake INF
         garrisons post extra sentries.
         Armed vehicles stay in their posts (setting "vehiclePostsFixed") and
         only turn to the threat. One group of a place in a cycle changes to
@@ -125,6 +126,17 @@ private _fnc_enoughHold = {
         (_r getOrDefault ["type", ""]) isEqualTo "INF" && { (_r getOrDefault ["home", ""]) isEqualTo _at } && { (_r getOrDefault ["objective", ""]) isEqualTo _at }
     }) apply { (_x select 1) getOrDefault ["task", ""] };
     (({ _x isEqualTo "DEFEND" } count _tasks) - 1) >= (({ _x isEqualTo "PATROL" } count _tasks) + 1)
+};
+// (setting "garrisonPatrols") do enough squads of any kind hold it for one more patrol?
+private _oldPatrols = ([_cmd, "garrisonPatrols"] call AIC_fnc_getSetting) <= 0;
+private _fnc_mayGo = {
+    params ["_at"];
+    if (_oldPatrols) exitWith { true };
+    private _tasks = (_entries select {
+        private _r = _x select 1;
+        !((_r getOrDefault ["transportOnly", false]) isEqualTo true) && { (_r getOrDefault ["home", ""]) isEqualTo _at } && { (_r getOrDefault ["objective", ""]) isEqualTo _at }
+    }) apply { (_x select 1) getOrDefault ["task", ""] };
+    [_cmd, ({ _x isEqualTo "DEFEND" } count _tasks) - 1, { _x isEqualTo "PATROL" } count _tasks] call AIC_fnc_mayPatrol
 };
 private _movers = createHashMap; // home -> [degrees off the threat, group, record]
 // the side of the place the threat has stayed on (-1: none, or it still moves about)
@@ -287,7 +299,7 @@ private _fnc_side = {
                     // patrols back out, vehicles/infantry back to their place; shaken patrols stay on DEFEND
                     if ((_rec getOrDefault ["standToFrom", "PATROL"]) isEqualTo "PATROL") then {
                         // (setting "keepPosts": not when more would patrol than hold the place, those who held it may have left)
-                        if (!([_rec] call _fnc_shaken) && { !_keepPosts || { _type isNotEqualTo "INF" } || { [_home] call _fnc_enoughHold } }) then {
+                        if (!([_rec] call _fnc_shaken) && { !_keepPosts || { _type isNotEqualTo "INF" } || { [_home] call _fnc_enoughHold } } && { [_home] call _fnc_mayGo }) then {
                             [_cmd, _grp, "PATROL", _homePos, _home] call AIC_fnc_issueOrder;
                         };
                     } else {
