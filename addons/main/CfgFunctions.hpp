@@ -223,6 +223,7 @@ class CfgFunctions
             class onRunway {};
             class flyingWeather {};
             class fireMission {};
+            class playerFire {};
             class firePlan {};
             class fireLifted {};
             class finishMission {};
@@ -398,6 +399,9 @@ class CfgFunctions
             file = "\z\aic\addons\main\functions\ui";
             class report {};
             class playerTask {};
+            class playerFireCycle {};
+            class playerMenu {};
+            class playerAsk {};
             class updateDebugMarkers {};
             class sideColor {};
             class sideMessage {};

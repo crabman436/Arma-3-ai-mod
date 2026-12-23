@@ -52,6 +52,8 @@ createHashMapFromArray [
     ["reportRoutineMax", 20],
     // his main attack is a task on the map of his side's players (AIC_fnc_playerTask)
     ["playerTasks", true],
+    // s between two fire missions a squad led by a player can ask his guns for, 0 = none (AIC_fnc_playerFire)
+    ["playerFire", 180],
     ["artyCooldown", 120],
     // every battery has its own turn, all of them fire before an assault and lift
     // their fire when it goes in, and the ways into our places are planned targets

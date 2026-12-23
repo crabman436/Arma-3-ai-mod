@@ -24,8 +24,9 @@ class CfgFactionClasses
 #include "CfgFunctions.hpp"
 #include "CfgVehicles.hpp"
 #include "Cfg3DEN.hpp"
+#include "CfgCommunicationMenu.hpp"
 
-// remote calls between the server and headless clients (each function also
+// remote calls between the server, headless clients and players (each function also
 // checks who sent it); a mission in whitelist mode must allow them too.
 // No class Commands: AIC sends switchMove, deleteGroup and sideChat from the
 // server only, which these rules do not restrict; an entry here would only
@@ -38,5 +39,7 @@ class CfgRemoteExec
         class AIC_fnc_groupEvent { allowedTargets = 2; jip = 0; };
         class AIC_fnc_hcReport { allowedTargets = 2; jip = 0; };
         class AIC_fnc_zeusOrder { allowedTargets = 2; jip = 0; };
+        class AIC_fnc_playerFire { allowedTargets = 2; jip = 0; };
+        class AIC_fnc_playerMenu { allowedTargets = 1; jip = 0; };
     };
 };

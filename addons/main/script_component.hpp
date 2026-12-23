@@ -989,6 +989,9 @@
 // a group Zeus has sent somewhere (AIC_fnc_zeusOrder): m/s it is given for the way, on foot and in a vehicle
 #define AIC_ZEUS_WALK 1.5
 #define AIC_ZEUS_DRIVE 5
+// fire a player's squad asks for (AIC_fnc_playerFire): m from its leader at most, rounds a gun
+#define AIC_PLAYER_FIRE_RANGE 2000
+#define AIC_PLAYER_FIRE_ROUNDS 4
 // s between two checks of the commander loop while it waits for the next cycle
 #define AIC_REPLAN_POLL 0.5
 // min seconds between two side-chat reports of one commander
