@@ -4,9 +4,15 @@ private _id = "DROPPED";
 private _pos = [-600, 900, 0] call AIC_T_at;
 private _c = [west, createHashMapFromArray [["autoObjectives", false], ["loopInterval", 600], ["jevEnabled", false], ["useTransport", false],
     ["cleanupDelay", 0], ["cleanupPlayerDistance", 0]]] call AIC_fnc_createCommander;
-waitUntil { sleep 0.2; "lastPlanTime" in _c && { !("opening" in _c) } };
-private _fnc_lying = { count (_pos nearObjects ["WeaponHolderSimulated", 150]) + count (_pos nearObjects ["GroundWeaponHolder", 150]) };
-{ deleteVehicle _x } forEach ((_pos nearObjects ["WeaponHolderSimulated", 150]) + (_pos nearObjects ["GroundWeaponHolder", 150]));
+// (the key is there from the start, with a time long before the mission)
+private _t0 = time;
+waitUntil { sleep 0.2; ((_c get "lastPlanTime") >= 0 && { !("opening" in _c) }) || { time - _t0 > 60 } };
+private _fnc_holders = {
+    private _all = (nearestObjects [_pos, ["WeaponHolderSimulated", "GroundWeaponHolder"], 150]) + ((entities "WeaponHolderSimulated") select { (_x distance2D _pos) < 150 });
+    _all arrayIntersect _all
+};
+private _fnc_lying = { count (call _fnc_holders) };
+{ deleteVehicle _x } forEach (call _fnc_holders);
 
 // eight men with rifles die; [weapons lying with the bodies, how many of them the engine names, left after the cleanup, ms]
 private _fnc_round = {
@@ -14,7 +20,6 @@ private _fnc_round = {
     (_c get "settings") set ["cleanupWeapons", _on];
     private _g = [west, _pos, 8] call AIC_T_squad;
     private _men = units _g;
-    [_g] call AIC_fnc_attachGroupEHs;
     sleep 1;
     { _x setDamage 1 } forEach _men;
     sleep 6;
@@ -34,7 +39,7 @@ private _old = [false] call _fnc_round;
 // (does the engine take them away by itself, only later? Then the setting is not needed)
 sleep 45;
 private _later = call _fnc_lying;
-{ deleteVehicle _x } forEach ((_pos nearObjects ["WeaponHolderSimulated", 150]) + (_pos nearObjects ["GroundWeaponHolder", 150]));
+{ deleteVehicle _x } forEach (call _fnc_holders);
 sleep 1;
 private _new = [true] call _fnc_round;
 diag_log text format ["AIC_TEST|DROPPED|RESULT|[lying, named by the engine, left, ms, bodies left] setting off %1 (after 45 s more %3 left), on %2", _old, _new, _later];
