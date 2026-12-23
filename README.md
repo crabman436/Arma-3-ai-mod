@@ -2279,6 +2279,23 @@ cycle's decisions. The scripted heuristics stay in charge: the advice is
 blended in with a weight, and without the extension, a key or a network the
 general simply plays as before.
 
+**In two minutes:**
+
+- *What it does:* it gives the general a second opinion on when to attack, wait,
+  break off or send in the reserve, and on where to attack first. It gives no
+  orders, moves nobody and writes no text; what it may change is limited (below).
+- *Do you need it?* No. The mod is complete without it, and without it nothing is
+  sent to anybody.
+- *What it needs:* the extension file next to `mod.cpp`, an API key of TypeSafe
+  and internet, all on the server only. Players need nothing. The steps are under
+  [Installing the extension and the key](#installing-the-extension-and-the-key).
+- *What it costs:* about 1 to 2 US cents an hour for each general, paid to
+  TypeSafe by whoever owns the key ([Cost and privacy](#cost-and-privacy)).
+- *How to see that it works:* `[AIC] Jev available` in the server's RPT, and with
+  debug on a line `Jev advice: ...` with every new batch of answers.
+- *How to turn it off:* `UseJev` in the module, `jevEnabled` false, or leave the
+  extension file out.
+
 ### What the general asks
 
 The situation summary (`AIC_fnc_jevState`; its lists are capped, so it does not
@@ -2457,15 +2474,27 @@ A commander's current advice is in its HashMap under `"advice"`.
 
 ### Cost and privacy
 
-One commander request is about 1.5k tokens, and Jev charges $0.042 per
-million input tokens (output is free): about **$0.0001 per cycle**, so a
-general asking every 30 s costs roughly a cent per hour. `jevInterval` spaces
-the requests out, `jevMaxPerMinute` caps them for the whole server.
+TypeSafe charged $0.042 per million input tokens and nothing for the answers when
+this was last checked (23 December 2026, for `jev-latest`; look at
+[their documentation](https://docs.typesafe.ai) for today's price). A request has
+up to about 10,000 characters, by our estimate some 3,000 tokens, also in a very
+large battle: about **$0.00013 each**. A general who asks every 30 s sends 120 an
+hour and costs **about 1.5 cents an hour**, two generals twice that. At most
+`jevMaxPerMinute` (30) requests a minute leave the server, so even with many
+generals it stays below about 25 cents an hour. `jevInterval` spaces the requests
+out: 120 instead of 30 s costs a quarter. TypeSafe's console shows what was really
+used.
+
+`jev-latest` moves on when TypeSafe releases a new model. Who wants the same
+answers for longer sets `jevModel` to a fixed version from their documentation.
 
 The situation summary is sent to TypeSafe's API: unit counts and types, power
-estimates, losses, objective names and their positions relative to the HQ
-(distance and bearing, never map coordinates), threat clusters, time of day and
-weather. No player names, no chat, nothing about the mission beyond that.
+estimates, losses, the names you gave the objectives and their positions relative
+to the HQ (distance and bearing, never map coordinates), the operation under way,
+stores, wounded, threat clusters, time of day and
+weather. No player names, no chat, no mission or server name; as with any request
+on the internet TypeSafe sees the server's address, and the key tells whose account
+it is. So put nothing private into the name of an objective.
 Set `jevEnabled` to false (or leave the extension out) if that is not
 acceptable for your server.
 

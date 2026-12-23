@@ -56,7 +56,7 @@ if !(_version isEqualType "") then { _version = ""; };
 private _available = false;
 private _reason = "";
 if (_version isEqualTo "") then {
-    _reason = "extension not loaded (aic_jev_x64.dll / .so missing next to mod.cpp)";
+    _reason = "extension not loaded (it is optional, the mod works without it; wanted: aic_jev_x64.dll / .so next to mod.cpp, not blocked by BattlEye)";
 } else {
     // --- key: the extension looks for setKey / TYPESAFE_API_KEY / aic_jev.key itself
     // the array form returns [result, extension return code, engine error code]

@@ -1012,7 +1012,7 @@ judgment it asks every cycle: "launch the attack now?", "call it off?",
 the plan?". Everything keeps working without Jev: if the extension, key or
 network is missing, every hook falls back to the scripted heuristics.
 
-## API facts (verified 2026-11-03)
+## API facts (verified 2026-11-03; models, price, limits and errors again 2026-12-23)
 
 - `POST https://api.typesafe.ai/v1/systemone`, headers
   `Authorization: Bearer <TYPESAFE_API_KEY>`, `Content-Type: application/json`.
@@ -1021,8 +1021,10 @@ network is missing, every hook falls back to the scripted heuristics.
   - `noul`: `{"type":"noul","instructions":"<true/false question>","criteria":{"true":"...","false":"..."}}` (criteria optional) → answer `{"type":"noul","noul":0..1}` (probability the statement is true).
   - `choice`: `{"type":"choice","instructions":"...","criteria":{"<key>":"<description>",...}}` → `{"type":"choice","choice":"<key>","confidence":0..1,"probabilities":{key:p}}`.
   - `score`: `{"type":"score","instructions":"...","criteria":["<level 0>","<level 1>",...]}` → `{"type":"score","score":0..n-1 (float),"confidence":0..1,"legend":{...},"probabilities":{"0":p,...}}`.
-- Limits: 64k tokens per request, 32k per question. Latency 70–500 ms. Price $0.042 per million input tokens, output free. One commander request is ~1–2k tokens.
-- Errors: HTTP 400 `{"detail": ...}`, 401 bad key, 429 rate limit.
+- Models: `jev-latest` was `jev-1.14.0`, `jev-preview` `jev-1.16.0`; the provider recommends a fixed version for production.
+- Limits: 64k tokens per request, 32k per question; numbers must be finite. Latency 70–500 ms. Price $0.042 per million input tokens, output free. One commander request is at most ~10,000 characters (`t_jev_size`), estimated ~3k tokens.
+- Errors: HTTP 400 `{"detail": ...}`, 401 bad key, 413 too large, 415, 422, 429 rate limit, 529 overloaded.
+- What it is bad at, by the provider's own account: calculating, counting and comparing numbers (compute in SQF and send the result as a word), and situations with much that does not matter.
 
 ## Native extension `aic_jev` (`extension/aic_jev`, Rust + arma-rs)
 
