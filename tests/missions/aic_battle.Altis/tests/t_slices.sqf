@@ -24,14 +24,17 @@ for "_i" from 0 to 89 do {
 };
 { { _x disableAI "MOVE"; _x allowDamage false } forEach units ([independent, _x, 4] call AIC_T_realSquad) } forEach (_towns select [0, 4]);
 
-AIC_T_frame = [0, diag_tickTime];
+AIC_T_frame = [0, diag_tickTime, []];
 private _eh = addMissionEventHandler ["EachFrame", {
     private _n = diag_tickTime;
-    AIC_T_frame set [0, (AIC_T_frame select 0) max (_n - (AIC_T_frame select 1))];
+    private _d = _n - (AIC_T_frame select 1);
+    AIC_T_frame set [0, (AIC_T_frame select 0) max _d];
+    if (_d > 0.06) then { (AIC_T_frame select 2) pushBack round (1000 * _d) };
     AIC_T_frame set [1, _n];
 }];
 
-// [orders as "task objective" -> how many groups, longest frame ms, s until the opening is over, groups without an order]
+// [orders as "task objective" -> how many groups, longest frame ms, s until the opening is over, groups without an order,
+// the order of each group, all frames over 60 ms in their sequence]
 private _fnc_run = {
     params ["_slice"];
     private _groups = [];
@@ -45,6 +48,7 @@ private _fnc_run = {
     } forEach _spots;
     sleep 5;
     AIC_T_frame set [0, 0];
+    AIC_T_frame set [2, []];
     private _t = diag_tickTime;
     private _c = [west, createHashMapFromArray [["aggression", 0.6], ["autoObjectives", false], ["jevEnabled", false], ["loopInterval", 120],
         ["replanOnContact", false], ["openingSlice", _slice]]] call AIC_fnc_createCommander;
@@ -52,6 +56,8 @@ private _fnc_run = {
     private _took = diag_tickTime - _t;
     sleep 0.2;
     private _long = round (1000 * (AIC_T_frame select 0));
+    private _frames = +(AIC_T_frame select 2);
+    private _each = [];
     private _orders = createHashMap;
     private _gd = _c get "groupData";
     private _idle = 0;
@@ -61,6 +67,7 @@ private _fnc_run = {
         if (_task in ["none", "IDLE"]) then { _idle = _idle + 1 };
         private _key = format ["%1 %2", _task, _rec getOrDefault ["objective", ""]];
         _orders set [_key, (_orders getOrDefault [_key, 0]) + 1];
+        _each pushBack _key;
     } forEach _groups;
     [west] call AIC_fnc_removeCommander;
     {
@@ -71,7 +78,7 @@ private _fnc_run = {
         deleteGroup _g;
     } forEach _groups;
     sleep 5;
-    [_orders, _long, _took, _idle]
+    [_orders, _long, _took, _idle, _each, _frames]
 };
 // how many groups have another order in the second than in the first
 private _fnc_differ = {
@@ -91,6 +98,11 @@ private _differ = [_one select 0, _cut select 0] call _fnc_differ;
 diag_log text format ["AIC_TEST|SLICES|RESULT|in one go: longest frame %1 and %2 ms, over after %3 and %4 s; in slices of %5 s: %6 ms, %7 s",
     _one select 1, _again select 1, (_one select 2) toFixed 2, (_again select 2) toFixed 2, _slice, _cut select 1, (_cut select 2) toFixed 2];
 { diag_log text format ["AIC_TEST|SLICES|ORDERS|%1", _x select 0] } forEach [_one, _again, _cut];
+// (which piece is the longest: the plan comes first, then the orders, the garrisons, the rest)
+{ diag_log text format ["AIC_TEST|SLICES|FRAMES|%1: %2", ["in one go", "in one go", "in slices"] select _forEachIndex, _x select 5] } forEach [_one, _again, _cut];
+private _fnc_same = { params ["_a", "_b"]; private _n = 0; { if (_x isEqualTo (_b select _forEachIndex)) then { _n = _n + 1 } } forEach _a; _n };
+diag_log text format ["AIC_TEST|SLICES|RESULT|group by group: %1 of 90 have the same order in both runs in one go, %2 in one go and in slices",
+    [_one select 4, _again select 4] call _fnc_same, [_one select 4, _cut select 4] call _fnc_same];
 [_id, (_one select 3) < 9 && { (_cut select 3) <= (_one select 3) + 2 }, format ["groups without an order after the opening: %1 and %2 in one go, %3 in slices", _one select 3, _again select 3, _cut select 3]] call AIC_T_check;
 [_id, _differ <= _chance + 4, format ["%1 of 90 groups have another order with slices, %2 by chance alone", _differ, _chance]] call AIC_T_check;
 [_id, (_cut select 1) < 0.7 * ((_one select 1) min (_again select 1)), format ["the longest frame is shorter (%1 ms, in one go %2 and %3)", _cut select 1, _one select 1, _again select 1]] call AIC_T_check;
