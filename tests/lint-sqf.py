@@ -30,7 +30,7 @@ Checks:
  25. No 2-element `[pos, radius]` blacklist literal in `BIS_fnc_findSafePos`.
  26. Markdown files: the target of every relative link and `#anchor` exists, and every `see "Section"` names a heading of the same file.
  27. The numbered entries under `Parameters:` in a function header are as many as the elements of the function's `params` (headers that describe the parameters in words are skipped).
- 28. Code that copies group flags (`AIC_noDynSim`, `AIC_noCache`, `AIC_keep`, `AIC_noHC`) to a group made from another one copies all of them.
+ 28. Code that copies group flags (`AIC_noDynSim`, `AIC_noCache`, `AIC_keep`, `AIC_noHC`, `AIC_hold`) to a group made from another one copies all of them.
  29. Every `tests/missions/*/tests/t_*.sqf` is named in the README.
 """
 
@@ -1947,7 +1947,7 @@ def check_bash_syntax(repo: pathlib.Path) -> tuple[list[str], list[str]]:
     return [], []
 
 
-GROUP_FLAGS = {"AIC_noDynSim", "AIC_noCache", "AIC_keep", "AIC_noHC"}
+GROUP_FLAGS = {"AIC_noDynSim", "AIC_noCache", "AIC_keep", "AIC_noHC", "AIC_hold"}
 
 
 def check_header_parameters(rel: str, text: str, code_only: str) -> list[str]:

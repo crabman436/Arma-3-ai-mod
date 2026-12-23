@@ -32,7 +32,7 @@ if !(([_cmd, "useSupplyTrucks"] call AIC_fnc_getSetting) isEqualTo true && {([_c
     && {
         private _l = [_x getOrDefault ["group", grpNull], false] call AIC_fnc_groupLeader;
         private _v = [_l] call AIC_fnc_vehicleOf;
-        !isNull _v && {!((group _l) getVariable ["AIC_hold", false])} && {alive _v} && {canMove _v} && {(fuel _v) > 0.02} && {(_v distance2D _pos) < AIC_SUPPLY_RADIUS}
+        !isNull _v && {[group _l] call AIC_fnc_mayTake} && {alive _v} && {canMove _v} && {(fuel _v) > 0.02} && {(_v distance2D _pos) < AIC_SUPPLY_RADIUS}
         && {(([_v] call AIC_fnc_supplyRoles) arrayIntersect _needs) isNotEqualTo []}
     }
 }) >= 0

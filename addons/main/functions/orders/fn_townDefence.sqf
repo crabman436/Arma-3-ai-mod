@@ -187,7 +187,7 @@ private _reached = createHashMap;
         if (_type isNotEqualTo "INF" || {(_now - (_rec getOrDefault ["lastHit", -1e6])) > 60}
             || {(_now - (_rec getOrDefault ["fallbackTime", -1e6])) < AIC_FALLBACK_PAUSE}
             // (one that broke decides for itself: AIC_fnc_holdOut)
-            || {"holdOut" in _rec}) then {continue};
+            || {"holdOut" in _rec} || {!([_g] call AIC_fnc_mayTake)}) then {continue};
         private _bid = _rec getOrDefault ["defendBlock", ""];
         private _i = _blocks findIf {(_x select 0) isEqualTo _bid};
         if (_i < 0) then {continue};
@@ -215,7 +215,7 @@ private _reached = createHashMap;
         // free: not in contact, nobody near it
         private _free = _garrison select {
             _x params ["", "_rec", "_lp", "_pw"];
-            _pw > 0 && {!((_x select 0) in _used)} && {(_now - (_rec getOrDefault ["lastEngaged", -1e6])) > 60}
+            _pw > 0 && {!((_x select 0) in _used)} && {[_x select 0] call AIC_fnc_mayTake} && {(_now - (_rec getOrDefault ["lastEngaged", -1e6])) > 60}
             && {(_now - (_rec getOrDefault ["fallbackTime", -1e6])) > AIC_FALLBACK_PAUSE}
             && {(_rec getOrDefault ["strength", 1]) > 0.6}
             && {(_rec getOrDefault ["brokenUntil", -1]) < _now}

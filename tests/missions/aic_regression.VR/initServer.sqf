@@ -26,6 +26,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_opening.sqf",
     "tests\t_army.sqf",
     "tests\t_hold_post.sqf",
+    "tests\t_hold_block.sqf",
     "tests\t_operation.sqf",
     "tests\t_op_reserve.sqf",
     "tests\t_after_attack.sqf",

@@ -95,7 +95,7 @@ private _fnc_wants = {
 private _fnc_comes = {
     params ["_v", "_needs"];
     _pointsOn && {_v isKindOf "LandVehicle"} && {!(_v isKindOf "StaticWeapon")} && {canMove _v} && {(fuel _v) >= 0.04} && {alive ([_v] call AIC_fnc_driverOf)}
-    && {!((group ([_v] call AIC_fnc_driverOf)) getVariable ["AIC_hold", false])}
+    && {[group ([_v] call AIC_fnc_driverOf)] call AIC_fnc_mayTake}
     && {(_points findIf {((_x select 0) distance2D _v) < AIC_RESUPPLY_RADIUS && {((_x select 1) arrayIntersect _needs) isNotEqualTo []}}) >= 0}
 };
 // a mortar that fires a mission or changes its place gets nothing until it is done
@@ -450,7 +450,7 @@ private _safe = createHashMap;
         } forEach ([_truck] call AIC_fnc_supplyRoles);
     };
 
-    if (_jobs >= AIC_SUPPLY_JOBS_PER_CYCLE || {_grp getVariable ["AIC_hold", false]}) then {continue};
+    if (_jobs >= AIC_SUPPLY_JOBS_PER_CYCLE || {!([_grp] call AIC_fnc_mayTake)}) then {continue};
     if (((_garrisons getOrDefault [_home, createHashMap]) getOrDefault ["threat", 0]) > 0) then {continue};
     private _stock = [_truck] call _fnc_stock;
 

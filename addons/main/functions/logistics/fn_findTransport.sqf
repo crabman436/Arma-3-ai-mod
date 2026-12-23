@@ -219,7 +219,7 @@ if (_fresh) then {
         if (_type == "PLANE" && { !_usePara || { _planeBlocked } || { (_rec getOrDefault ["airfield", -1]) >= 0 } }) then { continue };
         if ((hashValue _grp) in _queued) then { continue };
         if !([_rec] call _fnc_free) then { continue };
-        if (_grp getVariable ["AIC_exclude", false] || { _grp getVariable ["AIC_hold", false] }) then { continue };
+        if (!([_grp] call AIC_fnc_mayTake)) then { continue };
         if ((_rec getOrDefault ["antiAir", false]) isEqualTo true) then { continue };
         // got stuck or never came on its last ride (AIC_fnc_transportCycle)
         if ((time - (_rec getOrDefault ["rideFailTime", -1e6])) < AIC_RIDE_ABORT_COOLDOWN) then { continue };

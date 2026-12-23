@@ -237,7 +237,7 @@ private _heard = false;
         _heard = true;
     };
 } forEach (AIC_ns getOrDefault ["commanders", createHashMap]);
-if (_heard && {([_cmd, "gunsMove"] call AIC_fnc_getSetting) isEqualTo true} && {!(_group getVariable ["AIC_hold", false])}) then {
+if (_heard && {([_cmd, "gunsMove"] call AIC_fnc_getSetting) isEqualTo true} && {[_group] call AIC_fnc_mayTake}) then {
     [_cmd, _group, _firing, _rounds] spawn AIC_fnc_moveGuns;
 };
 

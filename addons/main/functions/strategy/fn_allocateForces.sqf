@@ -713,8 +713,8 @@ private _fnc_mayLeave = {
     // (every road there leads past the enemy, AIC_fnc_safeRoads)
     if ((_target get "task") == "ATTACK" && {(_target get "id") in (_info get "shut")}) exitWith {false};
     if (_info get "opReserve") exitWith {[_info, _target] call _fnc_opReserveOk};
-    // (group variable "AIC_hold")
-    if ((_info get "hold") && {(_target get "task") == "ATTACK"}) exitWith {false};
+    // (group variable "AIC_hold": nothing but its own garrison)
+    if (_info get "hold") exitWith {[_info, _target] call _fnc_isHome};
     if ((_info get "qrfBase") != "") exitWith {[_info, _target] call _fnc_qrfOk};
     if ((_info get "outpost") isNotEqualTo []) exitWith {[_info, _target] call _fnc_outpostOk};
     private _home = [_info, _target] call _fnc_surplusHome;
@@ -724,6 +724,7 @@ private _fnc_mayLeave = {
 // commit-time check: asks AIC_fnc_canLeaveGarrison (reserves the surplus)
 private _fnc_takeFromGarrison = {
     params ["_info", "_target"];
+    if (_info get "hold") exitWith {[_info, _target] call _fnc_isHome};
     if (_info get "opReserve") exitWith {[_info, _target] call _fnc_opReserveOk};
     if ((_info get "qrfBase") != "") exitWith {[_info, _target] call _fnc_qrfOk};
     if ((_info get "outpost") isNotEqualTo []) exitWith {[_info, _target] call _fnc_outpostOk};
@@ -898,7 +899,9 @@ private _hasReconPool = false;
     // it stands, no reserve, patrol or reinforcement
     if (!_manageGarrisons && {_info get "hold"}) then {
         private _keeps = _task isEqualTo "DEFEND" && {_recObj isEqualTo ""} && {count _taskPos >= 2};
-        [_grp, "DEFEND", [_info get "pos", _taskPos] select _keeps, ""] call _fnc_assign;
+        private _post = [_cmd, _grp, _rec] call AIC_fnc_holdPost;
+        if (_post isEqualTo []) then {_post = [_info get "pos", _taskPos] select _keeps};
+        [_grp, "DEFEND", _post, ""] call _fnc_assign;
         continue;
     };
     _pool pushBack _info;

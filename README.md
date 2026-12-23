@@ -387,10 +387,13 @@ To keep a group out of the general's hands, put this in the leader's init:
 A drone on a player's UAV terminal is left alone without that.
 
 To let the general command a group but keep it where you placed it (a
-checkpoint, a tower), use this instead. It defends there and joins no attack. A
-group inside a place its side holds belongs to the garrison of that place. A truck
+checkpoint, a tower), use this instead. It defends there, its men within 40 m, joins
+no attack, and nobody is taken from it for another job. Inside a place its side holds
+it counts as part of the garrison, but stays where it is. A truck
 marked like this gives no rides, runs no errands and tows nothing; a tank does not
-drive to a supply point, the supply truck comes to it:
+move, nor drive to a supply point: the supply truck comes to it; an aircraft stays on
+the ground. A squad that breaks falls back like any other. It returns to its
+post when it is fit again and no enemy is within 500 m of it:
 
 ```sqf
 (group this) setVariable ["AIC_hold", true, true];
@@ -2651,7 +2654,7 @@ from the RPT:
   `t_held_driver` (the driver of a parked vehicle can walk when he has got out, and gets in again),
   `t_fall_back` (squads beaten in the same fight fall back together),
   `t_teams_home` (men sent out from their squad who have had enough go back to it),
-  `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), squads told to hold (`t_hold_post`), operations
+  `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), squads told to hold (`t_hold_post`, `t_hold_block`), operations
   (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), an assault
   that waits for those who are nearly there (`t_wait_rest`), trucks and tanks told to stay
   where they are (`t_hold_vehicles`),

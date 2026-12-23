@@ -266,6 +266,20 @@ private _sentHome = 0;
         // garrison: it holds there instead of marching to the HQ base
         // (told to hold: also close to a garrison, unless it stands right in one, and whenever it came)
         private _held = (_grp getVariable ["AIC_hold", false]) isEqualTo true;
+        // (it fell back or was sent off its post, and can go back: AIC_fnc_holdPost)
+        private _keep = [_cmd, _grp, _rec] call AIC_fnc_holdPost;
+        if (_keep isNotEqualTo [] && { !_homesOnly } && { (_leaderPos distance2D _keep) > AIC_OUTPOST_RANGE }
+            && { _task isEqualTo "IDLE" || { ((_rec getOrDefault ["taskPos", []]) param [0, 1e6]) isNotEqualTo (_keep select 0) } }) then {
+            private _in = [_keep] call _fnc_nearestHome;
+            if (_in isNotEqualTo "" && { private _o = _objById get _in; (_keep distance2D (_o get "pos")) > ([_o] call _fnc_radius) }) then { _in = ""; };
+            if ([_cmd, _grp, "DEFEND", _keep, _in, true] call AIC_fnc_issueOrder) then {
+                _rec set ["home", _in];
+                _rec set ["outpost", [[], +_keep] select (_in isEqualTo "")];
+                _sentHome = _sentHome + 1;
+                ["garrisonCycle: %1 group %2 goes back to the post it was told to hold, %3 m", [_side, groupId _grp, round (_leaderPos distance2D _keep)]] call AIC_fnc_log;
+                continue;
+            };
+        };
         private _outpost = _rec getOrDefault ["outpost", []];
         if (!(_outpost isEqualType []) || { count _outpost < 2 }) then { _outpost = []; };
         if (

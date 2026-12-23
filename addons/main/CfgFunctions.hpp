@@ -43,7 +43,9 @@ class CfgFunctions
             class spreadCycle {};
             class groupPower {};
             class updateGroups {};
+            class holdPost {};
             class joinRemnants {};
+            class mayTake {};
             class manHit {};
             class manDown {};
             class manUp {};

@@ -1157,7 +1157,7 @@ if (_useAir && {_flyWeather}) then {
         if (_capOnly && { !_capUrgent }) then { continue };
         // on its way to an airfield to rearm (AIC_fnc_rearmCycle)
         if ((_rec getOrDefault ["airfield", -1]) >= 0) then { continue };
-        if ((_rec getOrDefault ["strength", 1]) <= _retreatThreshold) then { continue };
+        if ((_rec getOrDefault ["strength", 1]) <= _retreatThreshold || { !([_grp] call AIC_fnc_mayTake) }) then { continue };
 
         private _veh = objectParent ([_grp] call AIC_fnc_groupLeader);
         if (isNull _veh || { !alive _veh } || { !alive ([_veh] call AIC_fnc_driverOf) } || { !canMove _veh } || { !canFire _veh } || { fuel _veh < 0.25 }) then { continue };

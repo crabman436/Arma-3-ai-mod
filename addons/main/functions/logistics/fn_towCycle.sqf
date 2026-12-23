@@ -602,7 +602,7 @@ private _back = 0;
         private _bestN = (count _seats) + AIC_TOW_SQUAD_KEEP - 1;
         {
             private _g = _x get "group";
-            if ((_x getOrDefault ["type", ""]) isNotEqualTo "INF" || {!((_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND", "PATROL"])} || {_g getVariable ["AIC_hold", false]}) then {continue};
+            if ((_x getOrDefault ["type", ""]) isNotEqualTo "INF" || {!((_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND", "PATROL"])} || {!([_g] call AIC_fnc_mayTake)}) then {continue};
             private _alive = (units _g) select {alive _x && {isNull objectParent _x}};
             private _n = count _alive + count (_x getOrDefault ["cache", []]);
             if (_n <= _bestN || {(_alive findIf {isPlayer _x}) >= 0}) then {continue};
@@ -704,7 +704,7 @@ private _free = [];
 {
     if !((_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND"] && {!("resupply" in _x)}) then {continue};
     private _g = _x get "group";
-    if (_g getVariable ["AIC_hold", false]) then {continue};
+    if (!([_g] call AIC_fnc_mayTake)) then {continue};
     private _l = [_g, false] call AIC_fnc_groupLeader;
     private _t = objectParent _l;
     if (isNull _t || {!(_t isKindOf "LandVehicle")} || {!local _t} || {!canMove _t} || {(fuel _t) < 0.2} || {!alive (driver _t)} || {(group (driver _t)) isNotEqualTo _g}) then {continue};

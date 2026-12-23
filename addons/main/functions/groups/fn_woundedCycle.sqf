@@ -165,7 +165,7 @@ if (_on && {(_list findIf {(_x get "state") in ["BLEED", "STABLE"]}) >= 0}) then
         private _l = [_x get "group", false] call AIC_fnc_groupLeader;
         if ((_list findIf {(_x get "state") in ["BLEED", "STABLE"] && {((_x get "unit") distance2D _l) < 2 * AIC_WOUND_HELP}}) < 0) then {continue};
         private _able = (units (_x get "group")) select {alive _x && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x}};
-        private _bears = _usePoint && {count _able >= AIC_POINT_SQUAD} && {(_able findIf {_x getVariable ["AIC_bearer", false]}) < 0};
+        private _bears = _usePoint && {[_x get "group"] call AIC_fnc_mayTake} && {count _able >= AIC_POINT_SQUAD} && {(_able findIf {_x getVariable ["AIC_bearer", false]}) < 0};
         {
             if (isNull objectParent _x && {!isPlayer _x} && {_x isNotEqualTo _l || {_x getUnitTrait "medic"}} && {!(_x getVariable ["AIC_helping", false])}) then {
                 _helpers pushBack [_x, _x getUnitTrait "medic", _bears];

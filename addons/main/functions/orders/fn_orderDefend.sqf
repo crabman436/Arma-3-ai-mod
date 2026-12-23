@@ -37,7 +37,9 @@
  *               group's part of the place lies on, -1 for any, default -1
  *   8: ARRAY  - (optional) infantry post (AIC_fnc_garrisonPost): where the
  *               group holds and takes its positions (the ground it covers
- *               is in the record, AIC_fnc_monitorOrders hands it on), [] =
+ *               is in the record, AIC_fnc_monitorOrders hands it on), or of
+ *               any ground group told to stay (AIC_fnc_holdPost): a vehicle
+ *               there does not move at all, one away from it drives back; [] =
  *               a spot off the centre on its sector, default []
  *   9: ARRAY  - (optional) vehicle posts (AIC_fnc_garrisonVehicles,
  *               [vehicle, post, facing] each, the leader's first): the
@@ -55,6 +57,8 @@
  * Example:
  *   [_group, getPosATL _flag, 150] call AIC_fnc_orderDefend;
  */
+
+#include "\z\aic\addons\main\script_component.hpp"
 
 params [
     ["_group", grpNull, [grpNull]],
@@ -119,6 +123,35 @@ if (_type == "NAVAL") exitWith {
     _wpH setWaypointType "HOLD";
     _wpH setWaypointCombatMode "YELLOW";
     [_group, "setCurrentWaypoint", _wpM] call AIC_fnc_do;
+    true
+};
+
+// --- Ground vehicles told to stay (AIC_fnc_holdPost) ------------------------
+if (_type in ["MOTOR", "MECH", "ARMOR"] && {count _post >= 2}) exitWith {
+    private _at = [_post select 0, _post select 1, 0];
+    _group setVariable ["AIC_holdDir", -1];
+    private _there = (_leader distance2D _at) <= AIC_HOLD_RADIUS;
+    // (there: it holds exactly where it stands)
+    if (_there) then {
+        _at = getPosATL _leader;
+        _at set [2, 0];
+    };
+    private _first = [];
+    if (!_there) then {
+        _first = _group addWaypoint [_at, 0];
+        _first setWaypointType "MOVE";
+        _first setWaypointBehaviour "AWARE";
+        _first setWaypointCombatMode "YELLOW";
+        _first setWaypointSpeed "NORMAL";
+        _first setWaypointFormation "COLUMN";
+        _first setWaypointCompletionRadius 15;
+    };
+    private _wpH = _group addWaypoint [_at, 0];
+    _wpH setWaypointType "HOLD";
+    _wpH setWaypointBehaviour "AWARE";
+    _wpH setWaypointCombatMode "YELLOW";
+    _wpH setWaypointCompletionRadius 15;
+    [_group, "setCurrentWaypoint", [_first, _wpH] select _there] call AIC_fnc_do;
     true
 };
 

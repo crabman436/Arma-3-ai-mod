@@ -113,7 +113,7 @@ _order sort true;
                 if (((_x getOrDefault ["cache", []]) findIf {"engineer" in (_x select 9) || {"explosiveSpecialist" in (_x select 9)}}) >= 0) then {_engSquad = _g};
             };
         };
-        if (_g getVariable ["AIC_hold", false] || {_g getVariable ["AIC_exclude", false]} || {_g getVariable ["AIC_noSplit", false]}
+        if (!([_g] call AIC_fnc_mayTake) || {_g getVariable ["AIC_noSplit", false]}
             || {(_x getOrDefault ["role", ""]) isEqualTo "QRF"} || {(_x getOrDefault ["outpost", []]) isNotEqualTo []} || {_x getOrDefault ["opReserve", false]}
             || {(_x getOrDefault ["brokenUntil", -1]) > _now} || {(_x getOrDefault ["strength", 1]) < 0.7} || {(_x getOrDefault ["teamId", 0]) > 0}) then {continue};
         private _n = [_x] call AIC_fnc_squadSize;

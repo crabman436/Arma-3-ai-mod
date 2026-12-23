@@ -196,7 +196,7 @@ private _held = 0; // groups in the reserve
         || {(_rec getOrDefault ["outpost", []]) isNotEqualTo []} || {(_rec getOrDefault ["brokenUntil", -1]) > _now} || {(_rec getOrDefault ["strength", 1]) < 0.7}
         || {(_rec getOrDefault ["ammo", 1]) < AIC_AMMO_LOW}) then {continue};
     private _g = _rec getOrDefault ["group", grpNull];
-    if (isNull _g || {_g getVariable ["AIC_hold", false]}) then {continue};
+    if (isNull _g || {!([_g] call AIC_fnc_mayTake)}) then {continue};
     private _l = [_g, true] call AIC_fnc_groupLeader;
     if (isNull _l) then {continue};
     private _walks = (_rec get "type") isEqualTo "INF";
