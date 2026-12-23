@@ -71,3 +71,16 @@ private _known = (hashValue _next) in (_c get "groupData");
 (_c get "assaults") deleteAt "F11_ROLES";
 [_id, !_known && { (hashValue _next) in (_c get "groupData") } && { !((hashValue _next) in _roles) }, "a new group does not take over a dead group's part in an assault"] call AIC_T_check;
 [_id, (hashValue _kept) in _roles, "a group that was there before keeps its own"] call AIC_T_check;
+
+// a BTR-K stays one group with the crew the game gives it, though its gunner and its commander sit in seats to fire from
+(["O_APC_Tracked_02_cannon_F", [900, -600] call AIC_T_at] call AIC_T_veh) params ["_btr", "_btrG"];
+sleep 1;
+private _men = units _btrG;
+private _seats = (fullCrew [_btr, "", false]) apply { [_x select 1, _x select 3, _x select 4] };
+private _aboard = [gunner _btr, commander _btr] apply { _x in _men };
+private _parts = [_c, [_btrG]] call AIC_fnc_splitPassengers;
+[_c] call AIC_fnc_registerGroups;
+private _in = [];
+{ _in pushBackUnique (group _x) } forEach _men;
+[_id, count _men == 3 && { _aboard isEqualTo [true, true] }, format ["setup: a BTR-K with three men, gunner and commander among them (role, turret, seat to fire from: %1; its guns: %2)", _seats, [_btr] call AIC_fnc_vehicleWeapons]] call AIC_T_check;
+[_id, _parts isEqualTo [] && { count _in == 1 }, format ["they stay one group (%1, split off: %2)", count _in, count _parts]] call AIC_T_check;
