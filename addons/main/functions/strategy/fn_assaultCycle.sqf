@@ -924,7 +924,7 @@ private _started = 0;
                 _assault set ["stageMoves", AIC_STAGE_MOVES];
             } else {
                 _new set ["stageMoves", _moves + 1];
-                {if (_x in _assault) then {_new set [_x, _assault get _x]}} forEach ["time", "weakSince", "hReady"];
+                {if (_x in _assault) then {_new set [_x, _assault get _x]}} forEach ["time", "weakSince", "hReady", "help", "fell"]; // (help for a lost place stays that: AIC_fnc_helpCycle)
                 ["%1: the enemy is at the assembly area for '%2', the force assembles elsewhere", [_side, _id]] call AIC_fnc_log;
                 {
                     [_cmd, _x get "group", "ATTACK", _assault get "pos", _id, true] call AIC_fnc_issueOrder;

@@ -2679,7 +2679,7 @@ from the RPT:
   what guns and aircraft spend their time on (`t_firesupport`), all batteries
   before an assault and in front of a held place (`t_fire_plan`),
   two attacks and a helicopter that arrive together (`t_h_hour`),
-  help on its way to a place that falls (`t_help`),
+  help on its way to a place that falls (`t_help`), also when it has to gather elsewhere (`t_help_moves`),
   squads from the rear for the next place after a loss (`t_second_line`),
   the scout before a counter-attack (`t_careful_counter`),
   an armed car in a base (`t_hunt`),
