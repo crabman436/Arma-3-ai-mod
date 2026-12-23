@@ -188,6 +188,9 @@ createHashMapFromArray [
     ["plannedWithdrawal", true],
     // each part of the front attacks, holds or pulls back by itself (AIC_fnc_frontPostures)
     ["frontPostures", true],
+    // he holds his places and takes back those he has lost, and attacks nothing else
+    // (AIC_fnc_determineStance, AIC_fnc_buildTargets)
+    ["defendOnly", false],
     // a squad with a long way to its attack waits for a vehicle to come back
     // when that is faster than walking (AIC_fnc_waitForRide)
     ["transportWaves", true],

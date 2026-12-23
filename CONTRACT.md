@@ -520,6 +520,8 @@ Functions added by a later step are described in the section of that step.
 - `AIC_fnc_note` — `[text, args(optional array)] call` → bool, true if new. Tells the mission maker what is wrong and what to write instead: `[AIC] CHECK: ...` in the RPT, once per text, and in the editor preview (`is3DENPreview`) as a hint and in the chat. For mistakes in a mission only, never for what the commander does.
 - `AIC_fnc_checkSettings` — `[settings(HashMap or array of pairs), where(optional string)] call` → HashMap of what is right. Other capitals are corrected, unknown names are kept (scripts may read them) with the most similar setting named, a wrong type is left out, a number outside its range is moved into it. The one place for ranges; used by `createCommander` and `setSetting`.
 - `AIC_fnc_setSetting` — `[side or commander, name, value] call` or `[side or commander, pairs or HashMap] call` → bool. Changes settings of a running commander after `AIC_fnc_checkSettings`. Server only.
+- `AIC_fnc_readSettings` — `[text, where(optional string)] call` → array of pairs from `name = value` parts divided by commas, semicolons or line breaks (true/on/yes, false/off/no, numbers, text); names what it cannot read. Names and types are looked at by `AIC_fnc_checkSettings` afterwards.
+- `AIC_fnc_presetSettings` — `["SMALL" | "LARGE" | "DEFENCE" or 1..3] call` → HashMap of settings, empty for anything else. The Eden field "Preset"; scripts can pass it to `AIC_fnc_createCommander`.
 - `AIC_fnc_checkMission` — `[commander, troops(optional bool, false)] call` → number of new notes. Called by `commanderLoop` before the first cycle (markers beginning with `aic_` that are none of ours, no objective but bases, a headquarters without marker where nobody stands) and with `true` in the first cycle after `AIC_CHECK_GROUPS` s (no groups under command and why, too few for garrisons).
 - `AIC_fnc_requestReplan` — `[commander, reason(optional string), urgent(optional bool, false)] call` → bool. Asks for an early cycle (see the replan-on-contact extension).
 - `AIC_fnc_commanderCycle` — `[commander] call`. One full think step, in order (the numbers are the comments in `fn_commanderCycle.sqf`):
@@ -660,7 +662,11 @@ Functions added by a later step are described in the section of that step.
   (checkbox), `ReportToPlayers` (checkbox); the checkboxes `UseParadrop`,
   `UseHeadlessClients` and `FortifyObjectives` (settings `"useParadrop"`,
   `"useHeadlessClients"`, `"fortifyObjectives"`); the others are named with their
-  settings below. Function `AIC_fnc_moduleCommander`,
+  settings below. `Preset` (combo: 0 none, 1 small, 2 large, 3 defence only,
+  `AIC_fnc_presetSettings`) fills in the fields left at their default;
+  `FurtherSettings` (text, `AIC_fnc_readSettings`) wins over fields and preset.
+  Headings between the fields are classes with `data = "AttributeSystemSubcategory"`.
+  Function `AIC_fnc_moduleCommander`,
   `isGlobal = 0`, `isTriggerActivated = 1`.
 - `AIC_ModuleObjective` (display "AI Commander Objective"): attributes `Name`
   (edit), `Radius` (number), `Priority` (number). Function
@@ -736,6 +742,7 @@ is parked again.
 | `"shutRoads"` | true | needs `"safeRoads"`: armed vehicles on their way to an attack do not drive past another enemy place when every road leads there (`AIC_fnc_safeRoads`, `AIC_fnc_roadShut`); false: they drive on |
 | `"freeStuckVehicles"` | true | stuck vehicles back off or are set on clear ground near by (`AIC_fnc_freeVehicles`) |
 | `"spreadParking"` | true | on small sites spread over the place (`AIC_fnc_parkVehicles`); false: one laid-out motor pool per base (`AIC_fnc_parkSlot`) |
+| `"defendOnly"` | false | stance always DEFENSIVE (`AIC_fnc_determineStance`), and `AIC_fnc_buildTargets` makes ATTACK targets only of objectives with `"lostTime"`, lost bases and assaults under way |
 | `"frontPostures"` | true | each part of the front attacks, holds or pulls back by itself (`AIC_fnc_frontPostures`) |
 | `"plannedWithdrawal"` | true | on the defensive an outlying place is left before a much stronger enemy is there, with a rear guard (`AIC_fnc_frontPostures`) |
 | `"tanksWithInfantry"` | true | armour goes into towns behind a squad, not alone (`AIC_fnc_closeSupport`) |

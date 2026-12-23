@@ -970,6 +970,9 @@ def _parse_module_cfg_attrs(
         if end_brace is None:
             continue
         body_co = veh_co[start_brace + 1 : end_brace]
+        # a heading between the fields holds no value
+        if re.search(r'\bdata\s*=\s*"AttributeSystemSubcategory"\s*;', veh_nc[start_brace + 1 : end_brace]):
+            continue
         dm = re.search(r"\bdefaultValue\s*=\s*([^;]+);", body_co)
         if dm:
             raw_val = veh_nc[start_brace + 1 + dm.start(1) : start_brace + 1 + dm.end(1)]

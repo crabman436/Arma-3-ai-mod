@@ -24,6 +24,8 @@ class CfgFunctions
             class checkSettings {};
             class checkMission {};
             class setSetting {};
+            class readSettings {};
+            class presetSettings {};
         };
 
         class groups

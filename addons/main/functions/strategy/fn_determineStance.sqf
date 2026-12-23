@@ -8,7 +8,8 @@
  *   A small hysteresis (0.1) is applied when leaving the current stance so
  *   the general does not flip-flop every cycle when the value sits on a
  *   threshold (OFFENSIVE is kept while value > 1.4, DEFENSIVE while < 0.9).
- *   With no own power at all the stance is always "DEFENSIVE".
+ *   With no own power at all, and with setting "defendOnly", the stance is
+ *   always "DEFENSIVE".
  *   Jev advice (commander "advice" "posture", AIC_fnc_jevAdvisor) shifts
  *   the value first, by jevWeight x confidence: offensive x(1 + 0.5 w c),
  *   defensive x(1 - 0.5 w c), balanced pulled toward 1.15.
@@ -72,6 +73,8 @@ if (_ownPower <= 0) then {
         default {"BALANCED"};
     };
 };
+// (setting "defendOnly": whatever the balance of power says)
+if (([_cmd, "defendOnly"] call AIC_fnc_getSetting) isEqualTo true) then {_stance = "DEFENSIVE"};
 
 if (_stance != _previous) then {
     ["%1 commander stance %2 -> %3 (own %4 / enemy %5, value %6)",

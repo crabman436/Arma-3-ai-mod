@@ -10,7 +10,9 @@
         StagedAssaults, SpreadGroups, UseVehicleParks, UseSupplyTrucks,
         GarrisonManStatics and FortifyObjectives, the Jev attributes UseJev and
         JevWeight, and the realism checkboxes UseMorale, UseRecon and UseQRF),
-        builds a settings HashMap and creates the commander via
+        adds the Preset (AIC_fnc_presetSettings, for fields left at their
+        default) and the Further settings (AIC_fnc_readSettings, they win) and
+        creates the commander via
         AIC_fnc_createCommander. Objective modules
         synchronised to this module are registered and added to the
         commander. When the module is deactivated (synced trigger
@@ -80,6 +82,16 @@ private _settings = createHashMapFromArray [
     ["useQRF", [_logic, "UseQRF", true] call AIC_fnc_moduleAttr]
 ];
 
+// a preset fills in the fields that were left as they are; what is written under
+// "Further settings" wins over both (it comes last)
+private _defaults = [] call AIC_fnc_defaultSettings;
+{
+    if (!(_x in _settings) || { (_settings get _x) isEqualTo (_defaults get _x) }) then { _settings set [_x, _y]; };
+} forEach ([[_logic, "Preset", 0] call AIC_fnc_moduleAttr] call AIC_fnc_presetSettings);
+private _pairs = [];
+{ _pairs pushBack [_x, _y]; } forEach _settings;
+_pairs append ([[_logic, "FurtherSettings", ""] call AIC_fnc_moduleAttr, str _side] call AIC_fnc_readSettings);
+
 // --- synced objective modules: make sure they are known before objectives are collected
 private _objModules = (synchronizedObjects _logic) select { typeOf _x == "AIC_ModuleObjective" };
 {
@@ -89,7 +101,7 @@ private _objModules = (synchronizedObjects _logic) select { typeOf _x == "AIC_Mo
     };
 } forEach _objModules;
 
-private _cmd = [_side, _settings] call AIC_fnc_createCommander;
+private _cmd = [_side, _pairs] call AIC_fnc_createCommander;
 if (count _cmd == 0) exitWith { true };
 
 // collectObjectives already reads AIC_ns "objectiveModules" (including HQ
