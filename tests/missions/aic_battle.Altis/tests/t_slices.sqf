@@ -52,7 +52,8 @@ private _fnc_run = {
     private _t = diag_tickTime;
     private _c = [west, createHashMapFromArray [["aggression", 0.6], ["autoObjectives", false], ["jevEnabled", false], ["loopInterval", 120],
         ["replanOnContact", false], ["openingSlice", _slice]]] call AIC_fnc_createCommander;
-    waitUntil { sleep 0.05; ("lastPlanTime" in _c && { !("opening" in _c) }) || { diag_tickTime - _t > 60 } };
+    // (the key is there from the start, with a time long before the mission)
+    waitUntil { sleep 0.05; ((_c get "lastPlanTime") >= 0 && { !("opening" in _c) }) || { diag_tickTime - _t > 60 } };
     private _took = diag_tickTime - _t;
     sleep 0.2;
     private _long = round (1000 * (AIC_T_frame select 0));
@@ -77,6 +78,9 @@ private _fnc_run = {
         { deleteVehicle _x } forEach (_vehs arrayIntersect _vehs);
         deleteGroup _g;
     } forEach _groups;
+    // (the next run finds the places as this one did)
+    { deleteVehicle _x } forEach allMines;
+    { deleteVehicle _x } forEach ((allMissionObjects "All") select { (_x getVariable ["AIC_fortSide", sideUnknown]) isNotEqualTo sideUnknown });
     sleep 5;
     [_orders, _long, _took, _idle, _each, _frames]
 };
