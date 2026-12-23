@@ -1541,7 +1541,8 @@ from the RPT:
   `t_air_requests` (one fighter per aircraft), `t_ride_phase`,
   `t_recover_base` (a base that falls with squads on their way to it),
   `t_rally_intel`, the opening (`t_opening`), a large army (`t_army`), operations
-  (`t_operation`), the postures of the front (`t_postures`), late reports
+  (`t_operation`, `t_op_reserve`), what follows an attack (`t_after_attack`), the
+  postures of the front (`t_postures`), late reports
   (`t_reports`), attack waves (`t_waves`), supply convoys (`t_convoy`), planes
   against a parked vehicle (`t_cas_vehicle`), a helicopter that cannot land
   (`t_f20_lz_home`), a squad joined into another (`t_emptied`), and a
