@@ -307,9 +307,9 @@ if (!_on) exitWith {
 private _workshop = _cmd getOrDefault ["workshop", []];
 _cmd set ["workshop", _workshop];
 private _fnc_toWorkshop = {
-    params ["_v", "_base"];
+    params ["_v", "_base", ["_men", []]];
     if ((_workshop findIf {(_x get "veh") isEqualTo _v}) < 0) then {
-        _workshop pushBack (createHashMapFromArray [["veh", _v], ["base", _base], ["since", _now], ["repaired", false], ["asked", -1e6]]);
+        _workshop pushBack (createHashMapFromArray [["veh", _v], ["base", _base], ["since", _now], ["repaired", false], ["asked", -1e6], ["men", _men]]);
     };
 };
 
@@ -425,8 +425,10 @@ private _fnc_toWorkshop = {
                     _v setVectorUp (surfaceNormal _dest);
                 };
                 ["%1: %2 is back at '%3', towed %4 m in %5 s", [_side, typeOf _v, _base getOrDefault ["name", ""], round (_job get "way"), round (_now - (_job get "start"))]] call AIC_fnc_log;
-                // (its crew waits aboard until it is repaired)
-                [_v, _job get "base"] call _fnc_toWorkshop;
+                // (its crew waits aboard until it is repaired. By name: should the vehicle or the base be lost
+                // while they are outside, they are under command again all the same)
+                private _aboard = ((crew _v) select {alive _x}) apply {group _x};
+                [_v, _job get "base", (_job getOrDefault ["men", []]) select {alive _x && {(group _x) in _aboard}}] call _fnc_toWorkshop;
                 {
                     private _cr = _groupData getOrDefault [hashValue (group _x), createHashMap];
                     if (count _cr > 0) then {_cr set ["home", _job get "base"]};

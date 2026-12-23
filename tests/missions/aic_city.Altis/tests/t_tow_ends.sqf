@@ -1,6 +1,7 @@
 // a tow that ends early (AIC_fnc_towCycle): the crew is under command again, whether it sat
 // in the vehicle or stood beside it, also when the tower's crew is dead; the tower is as fast as
-// before after another order and with a new crew; no tow starts with
+// before after another order and with a new crew; a crew that is outside when its vehicle is
+// destroyed in the workshop is under command again too; no tow starts with
 // enemies near the tower; a crew on a headless client is fetched and stays (runner HC=1)
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "TOWENDS";
@@ -119,13 +120,33 @@ call _fnc_cycle;
 private _fast = call _fnc_pace;
 [_id, _fast > _slow + 15, format ["after that the tower is as fast as before the tow (%1 km/h, %2 with the limit)", _fast, _slow]] call AIC_T_check;
 
+// --- home, and destroyed in the workshop while its crew is outside ---------------------------------
+_on = [_car2] call _fnc_hitched;
+private _job = (_towerG call _fnc_rec) getOrDefault ["tow", createHashMap];
+_job set ["dest", (getPosATL _tower) getPos [20, 0]];
+call _fnc_cycle;
+[_id, _on && { ((_c getOrDefault ["workshop", []]) findIf { (_x get "veh") isEqualTo _car2 }) >= 0 } && { (_carG2 call _fnc_task) == "TOW" } && { (crew _car2) isNotEqualTo [] },
+    format ["setup: the car is in the workshop with its crew aboard (%1, %2 men)", _carG2 call _fnc_task, count (crew _car2)]] call AIC_T_check;
+{ _x allowDamage false; moveOut _x } forEach (crew _car2);
+sleep 1;
+_car2 setDamage 1;
+sleep 1;
+call _fnc_cycle;
+private _men = (units _carG2) select { alive _x };
+[_id, _men isNotEqualTo [] && { (_carG2 call _fnc_task) != "TOW" } && { (_men findIf { !(_x checkAIFeature "PATH") }) < 0 },
+    format ["the car is destroyed there: its crew is under command again (%1) and can move", _carG2 call _fnc_task]] call AIC_T_check;
+{ deleteVehicle _x } forEach (units _carG2) + [_car2];
+
 // --- the tower's crew is shot with a car on the ropes --------------------------------------------
+([110] call _fnc_car) params ["_car4", "_carG4"];
+_car2 = _car4;
+_carG2 = _carG4;
 _on = [_car2] call _fnc_hitched;
 [_id, _on && { (_carG2 call _fnc_task) == "TOW" }, format ["setup: the car is on the ropes, its crew waits (%1)", _carG2 call _fnc_task]] call AIC_T_check;
 { _tower deleteVehicleCrew _x } forEach (crew _tower);
 sleep 2;
 call _fnc_cycle;
-private _men = (units _carG2) select { alive _x };
+_men = (units _carG2) select { alive _x };
 [_id, _men isNotEqualTo [] && { (_carG2 call _fnc_task) != "TOW" } && { (_men findIf { !(_x checkAIFeature "PATH") }) < 0 }, format ["the tower's crew is dead: the car's crew is under command again (%1) and can move", _carG2 call _fnc_task]] call AIC_T_check;
 [_id, isNull (getTowParent _car2) && { (ropes _tower) isEqualTo [] } && { isNull (_car2 getVariable ["AIC_towBy", grpNull]) }, "and the car is off the ropes"] call AIC_T_check;
 
