@@ -67,7 +67,7 @@ private _fnc_free = {
         && {!((_r getOrDefault ["staged", false]) isEqualTo true)}
         && {!(_gKey in _assaultGroups)}
         && {(_r getOrDefault ["type", ""]) isEqualTo "INF"}
-        && {!((_r getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED", "RETREAT", "RTB", "SUPPLY", "RESUPPLY", "TOW", "SUPPORT", "AMBUSH", "FEINT", "COVER"])}
+        && {!((_r getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED", "RETREAT", "RTB", "SUPPLY", "RESUPPLY", "TOW", "SUPPORT", "AMBUSH", "FEINT", "COVER", "SEARCH"])}
         && {!(_recover isEqualType createHashMap && {count _recover > 0})}
         && {!(_brokenUntil isEqualType 0 && {_brokenUntil > time})}
         && {!(_grp getVariable ["AIC_exclude", false])}

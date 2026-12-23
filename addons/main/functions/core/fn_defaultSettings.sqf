@@ -71,6 +71,9 @@ createHashMapFromArray [
     // in towns half of the tanks and APCs go in behind a squad, and armour without
     // infantry stays outside (AIC_fnc_closeSupport)
     ["tanksWithInfantry", true],
+    // a place just taken is searched, its defence faces the way the enemy went and
+    // worn-out squads are relieved by fresh ones (AIC_fnc_secureCycle)
+    ["secureCaptured", true],
     // one operation at a time with a main attack, supporting attacks and a
     // reserve (AIC_fnc_operationCycle), instead of the best targets every cycle
     ["operations", true],

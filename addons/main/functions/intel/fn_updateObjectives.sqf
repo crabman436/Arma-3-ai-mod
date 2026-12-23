@@ -346,6 +346,14 @@ private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select {
             _obj set ["owner", _owner];
             if (_owner isEqualTo _cmdSide) then {
                 _obj deleteAt "lostTime";
+                // taken from somebody else (AIC_fnc_secureCycle), not only no longer contested
+                private _from = [_prevOwner, _prevPrev] select (_prevOwner isEqualTo sideUnknown);
+                if (_from isNotEqualTo sideUnknown && { _from isNotEqualTo _cmdSide }) then {
+                    _obj set ["takenTime", _now];
+                    _obj deleteAt "enemyWay";
+                    _obj deleteAt "searched";
+                    _obj deleteAt "reliefFor";
+                };
             } else {
                 if (
                     (_prevOwner isEqualTo _cmdSide && { _owner isNotEqualTo sideUnknown })

@@ -163,7 +163,7 @@ if (!_force && {_curTask in ["TRANSPORT", "TRANSPORTED"]}) exitWith {
 // --- Externally managed: a recon job (AIC_fnc_monitorOrders ends it) -----------
 // or in ambush (AIC_fnc_ambushWatch), a feint (AIC_fnc_feintCycle), a rear guard (AIC_fnc_frontPostures)
 // (a falling-back group may always retreat)
-if (!_force && {_curTask in ["RECON", "AMBUSH", "FEINT", "COVER"]} && {_task isNotEqualTo "RETREAT"}) exitWith {
+if (!_force && {_curTask in ["RECON", "AMBUSH", "FEINT", "COVER", "SEARCH"]} && {_task isNotEqualTo "RETREAT"}) exitWith {
     if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
         ["issueOrder: group %1 is on %3, order %2 skipped", [groupId _group, _task, _curTask]] call AIC_fnc_log;
     };
@@ -489,6 +489,11 @@ private _ok = switch (_task) do {
         private _threatPos = [_cmd, _pos] call AIC_fnc_nearestThreat;
         // no cluster known yet: the side the sentries raised the alarm on
         if (_threatPos isEqualTo [] && {_objective isNotEqualTo ""}) then {_threatPos = [_cmd, _objective] call AIC_fnc_alarmPos};
+        // a place just taken: the way the enemy went (AIC_fnc_secureCycle)
+        if (_threatPos isEqualTo [] && {(time - (_objRec getOrDefault ["takenTime", -1e6])) < AIC_SECURE_TIME}) then {
+            private _way = _objRec getOrDefault ["enemyWay", []];
+            if (count _way >= 2) then {_threatPos = [_way select 0, _way select 1, 0]};
+        };
         // infantry: a sector of its own, the slice of the place the other
         // defenders cover least (kept while it defends this objective), a
         // band (belt or core, AIC_fnc_garrisonPost) and the post where it holds

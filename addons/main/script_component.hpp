@@ -306,6 +306,31 @@
 #define AIC_FOLLOW_MEN 3
 #define AIC_ARMOUR_CLEAR 180
 #define AIC_ARMOUR_WAIT 900
+// a place just taken (AIC_fnc_secureCycle), for TIME s: enemies known within FLED m
+// in the last FRESH s show the way they went, else their next place within NEXT m
+#define AIC_SECURE_TIME 1800
+#define AIC_SECURE_FLED 2500
+#define AIC_SECURE_FRESH 300
+#define AIC_SECURE_NEXT 8000
+// its buildings (AIC_fnc_searchHouses): SQUADS squads of MEN men or more, CALM s
+// without contact, HOUSES buildings with ROOMS positions each, TEAM men go in; a man
+// has WALK s for the way to a position
+#define AIC_SEARCH_SQUADS 2
+#define AIC_SEARCH_MEN 4
+#define AIC_SEARCH_CALM 60
+#define AIC_SEARCH_HOUSES 5
+#define AIC_SEARCH_ROOMS 3
+#define AIC_SEARCH_TEAM 3
+#define AIC_SEARCH_WALK 25
+// relief AFTER s after the capture: a squad below STRENGTH goes home once the others
+// have ENOUGH of the power wanted there, or a squad of FRESH strength or more from a
+// base within RANGE m is there; another one is sent after WAIT s
+#define AIC_RELIEF_AFTER 240
+#define AIC_RELIEF_STRENGTH 0.6
+#define AIC_RELIEF_ENOUGH 0.7
+#define AIC_RELIEF_FRESH 0.9
+#define AIC_RELIEF_RANGE 8000
+#define AIC_RELIEF_WAIT 1200
 // waves (AIC_fnc_waitForRide): with more than DISTANCE m to go, a squad without
 // a ride waits up to WAIT_PER_KM s per km for a vehicle that is out, asking
 // again every RETRY s. An assault with less than half its power in place and
