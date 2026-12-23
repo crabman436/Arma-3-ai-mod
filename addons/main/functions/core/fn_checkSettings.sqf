@@ -46,7 +46,7 @@ private _ranges = createHashMapFromArray [
     ["artyCooldown", [0]], ["airCooldown", [0]], ["dynSimWakeRange", [50]], ["dynSimDistance", [0]],
     ["garrisonPerPriority", [0]], ["transportMinDistance", [0]], ["heliTransportDistance", [0]],
     ["paradropDistance", [1000]], ["transportSearchRadius", [0]], ["cleanupDelay", [0]],
-    ["cleanupPlayerDistance", [0]], ["jevInterval", [0]], ["airliftDistance", [0]],
+    ["cleanupPlayerDistance", [0]], ["jevInterval", [0]], ["jevHoldMax", [0]], ["airliftDistance", [0]],
     ["cacheDistance", [0]], ["orderDelay", [0]],
     ["maxAutoObjectives", [0, -1, true]], ["garrisonMovesPerCycle", [0, -1, true]],
     ["fortifyMaxObjects", [0, -1, true]], ["cleanupMaxPerCycle", [0, -1, true]],
