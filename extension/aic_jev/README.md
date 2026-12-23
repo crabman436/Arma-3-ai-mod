@@ -71,11 +71,18 @@ Example: `[7,true,[["attack_now","noul",0.82,0.64,[["true",0.82],["false",0.18]]
 
 Lookup order (first non-empty wins):
 
-1. `"aic_jev" callExtension ["setKey", [key]]` from a **server-side** script
-   (for example `initServer.sqf`), which overrides the other two.
+1. `"aic_jev" callExtension ["setKey", [key]]`, which overrides the other two.
+   Only from a file that stays on the server, such as an addon loaded with
+   `-serverMod=`.
 2. The environment variable `TYPESAFE_API_KEY` of the server process.
 3. A file named `aic_jev.key` (one line) in the Arma working directory, i.e.
    the directory the server/game was started from.
+
+**Never put the key into a mission file** (`init.sqf`, `initServer.sqf`,
+`description.ext`, an init field). Every player who joins downloads the whole
+mission, also the parts that only run on the server, and can read the key in
+it. Prefer 2 or 3. If a mission with a key in it has already been shared, make a
+new key at the provider and withdraw the old one.
 
 The key is never logged and never returned to SQF. `status` only reports
 whether one was found.

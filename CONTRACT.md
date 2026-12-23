@@ -979,7 +979,10 @@ Commands (`"aic_jev" callExtension [fn, args]`, all return immediately):
 Immediate `ask` errors: `error:toolarge`, `error:badjson`, `error:nokey`, `error:busy` (all 16 concurrent worker threads are busy), `error:thread` (OS refused to start a worker thread).
 
 Key lookup order: `setKey` → env var `TYPESAFE_API_KEY` → file `aic_jev.key`
-in the game working directory (one line). The key is never logged.
+in the game working directory (one line). The key is never logged. It must never
+stand in a mission file (`init.sqf`, `initServer.sqf`, `description.ext`, an init
+field): every player who joins downloads the mission. `setKey` only from a file
+that stays on the server (an addon loaded with `-serverMod=`).
 
 Callback: `ExtensionCallback` with `_name == "aic_jev"`, `_function == "answer"`,
 `_data` a string that `parseSimpleArray` reads as
