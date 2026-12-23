@@ -555,6 +555,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `helpTogether` | true | Squads sent to help a place that falls before they are there gather outside with the others and retake it together, or turn round when they are too few (see "Bases and garrisons"; needs `stagedAssaults`). Off: a squad that rides there gets off at the lost place by itself |
 | `knowEnemyBases` | true | The commander knows where the enemy's main base is when the mission marks it on the map (`aic_base_<side>`), not who is in it. Lookouts, ambushes and guns face it from the start and vehicles keep clear of it (see "Bases and garrisons"). Off: he learns where the enemy is only from sightings and objectives |
 | `secondLine` | true | When a place is lost the next one on the enemy's way gets squads from the bases and the rear at once, as many as the lost garrison had, for 20 minutes (see "Bases and garrisons"). Off: each place asks for itself, for the enemies seen near it |
+| `nearReserve` | false | Up to four squads that quiet places can spare wait about 1200 m behind the place nearest to the enemy and go in at once when it will not hold or falls (see "Bases and garrisons"). The reserve of an attack also helps a place within 5 km of the one it waits at. Off by default until battles have shown what it is worth |
 | `carefulCounters` | true | A place you have just lost is thought to be held by at least as many as its garrison had, less with time, until a scout has looked at it. A scout goes there before the counter-attack, also to a village (see "Bases and garrisons"). Off: the counter-attack is sized for the few enemies seen there |
 | `frontTownsFirst` | true | A town that lies behind another one the enemy holds does not become the main attack before that one, also when it scores better or a squad is on its way there already. It can be a supporting attack at the same time |
 | `keepPressure` | true | The next attack is prepared while the first town is being cleared and leaves as one force when it falls. After a success without heavy losses it follows after a minute at most, and worn squads rest longer in the place they took (see "Attacks"). Off: the reserve goes in as soon as an attack goes well, and the whole army pauses for five minutes after it |
@@ -927,6 +928,15 @@ attack objective stays and DEFENDs it. A group whose attack or reinforcement
 is called off goes back to DEFEND its home (or the town it was reinforcing).
 Groups sent to reinforce a threatened town count as incoming for it, so the
 garrison system doesn't send extra donors to the same threat.
+
+**A reserve close behind the front** (`nearReserve`, off by default) is for a side that does not attack: an
+attack keeps a reserve of its own. One squad for every ten groups of the side, four at most and none below 20 groups,
+waits about 1200 m behind the place nearest to the enemy: in another place you hold there, else in cover near a
+road. They come one a minute from places that have more than they need, the nearest first, never from a
+quick-reaction force or a post of its own. When the enemy at that place is stronger than its garrison, or it falls, they all go in at
+once and are help like any other from then on. New ones follow ten minutes later. While
+they stand there the place is not given up as early. Another place has to be in front for five minutes before they move.
+When the general starts an attack they become its reserve; when nobody is wanted there any more they go home.
 
 **When a place is lost** the next one on the enemy's way gets squads from the rear at once
 (`secondLine`). For 20 minutes it wants as many men as the lost garrison had when its fight began, on top of its own
@@ -2731,7 +2741,7 @@ from the RPT:
   going in behind the squad they carried (`t_ride_follow`), squads that go on
   from where they are set down (`t_set_down`), an attack that sets out in a
   column (`t_column`), roads round the enemy (`t_safe_road`), attacks with
-  no safe road (`t_shut_road`) and
+  no safe road (`t_shut_road`), squads that wait close behind the front (`t_near_reserve`) and
   vehicles that come to the squads they pick up (`t_pickup`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
   Tanoa's main airport to the farthest airfield, delivered with their orders,

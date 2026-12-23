@@ -145,7 +145,9 @@
  *      main effort is its main attack and AIC_OP_RESERVE_SHARE of the attack
  *      force is held back: groups with record "opReserve" DEFEND the held
  *      place nearest to the main attack ("place"; not counted in its
- *      garrison), help only there, and join the attack "reserveTo" once the
+ *      garrison), help only there (setting "nearReserve": also another place
+ *      within AIC_QRF_RANGE m of it that will not hold, without the mark from
+ *      then on), and join the attack "reserveTo" once the
  *      operation names it. While the operation knows its next aim ("next",
  *      setting "keepPressure") the reserve grows to what that one needs (at
  *      most AIC_NEXT_SHARE of the attack force) and a scout looks at it. The
@@ -661,13 +663,20 @@ private _fnc_qrfOk = {
 };
 
 // the operation's reserve: the attack it is sent to, and the place it waits at
+private _nearReserve = ([_cmd, "nearReserve"] call AIC_fnc_getSetting) isEqualTo true;
 private _fnc_opReserveOk = {
     params ["_info", "_target"];
     private _id = _target get "id";
     if ((_target get "task") == "ATTACK") exitWith {_opTo != "" && {_id == _opTo}};
+    // (behind the front without an operation: AIC_fnc_nearReserve sends it in)
+    if (_nearReserve && {count _op == 0}) exitWith {false};
     // (on the defensive, or without a place to wait at: for every place of ours)
     if (_stance == "DEFENSIVE" || {count _opPlace == 0}) exitWith {true};
-    _id != "" && {_id == (_opPlace getOrDefault ["id", ""])}
+    if (_id != "" && {_id == (_opPlace getOrDefault ["id", ""])}) exitWith {true};
+    // (a place near by that will not hold)
+    if (!_nearReserve || {_id == ""} || {((_target get "pos") distance2D (_opPlace get "pos")) > AIC_QRF_RANGE}) exitWith {false};
+    private _obj = [_cmd, _id] call AIC_fnc_getObjective;
+    (_obj getOrDefault ["posture", ""]) == "HOLD" || {(_obj getOrDefault ["helpNeed", 0]) > 0}
 };
 
 // the home whose surplus a group draws on when it leaves for this target,
@@ -1820,6 +1829,10 @@ if (_heldTarget != "") then {
             _emitPos = _info get "qPos";
         };
         [_info get "group", _gTask, _emitPos, _target get "id"] call _fnc_assign;
+        // (sent to help another place than the one it waits at: help like any other, AIC_fnc_helpCycle)
+        if (_nearReserve && {_gTask != "ATTACK"} && {_info get "opReserve"} && {count _op > 0} && {(_target get "id") != (_op getOrDefault ["place", ""])}) then {
+            (_groupData get (_info get "hv")) deleteAt "opReserve";
+        };
         if (_gTask == "ATTACK") then {
             if (_info get "opReserve") then {(_groupData get (_info get "hv")) deleteAt "opReserve"};
             if ("left" in _op && {(_target get "id") == _opMain} && {(_info get "task") != "ATTACK"} && {(_info get "qTask") != "ATTACK"}) then {_op set ["wave", _now]};
