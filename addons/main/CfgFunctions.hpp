@@ -123,6 +123,7 @@ class CfgFunctions
             class suppressWatch {};
             class followWatch {};
             class searchHouses {};
+            class lifeWatch {};
             class sentryWatch {};
             class alarmPos {};
             class orderAssault {};
@@ -183,6 +184,7 @@ class CfgFunctions
             class garrisonQrf {};
             class garrisonStandTo {};
             class garrisonCycle {};
+            class garrisonLife {};
             class recoverCycle {};
             class secureCycle {};
             class dismountCarrier {};

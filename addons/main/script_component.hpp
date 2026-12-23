@@ -306,6 +306,12 @@
 #define AIC_FOLLOW_MEN 3
 #define AIC_ARMOUR_CLEAR 180
 #define AIC_ARMOUR_WAIT 900
+// off duty in a garrison (AIC_fnc_garrisonLife): CALM s without contact or alarm and no enemy
+// known within THREAT m; a shift lasts SHIFT s, the next one PAUSE s after the men are back
+#define AIC_LIFE_CALM 300
+#define AIC_LIFE_THREAT 1200
+#define AIC_LIFE_SHIFT 600
+#define AIC_LIFE_PAUSE 90
 // a place just taken (AIC_fnc_secureCycle), for TIME s: enemies known within FLED m
 // in the last FRESH s show the way they went, else their next place within NEXT m
 #define AIC_SECURE_TIME 1800
