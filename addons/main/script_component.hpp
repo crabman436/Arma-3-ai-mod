@@ -662,6 +662,10 @@
 #define AIC_ASSAULT_STALL 900
 #define AIC_ASSAULT_ABORT 1800
 #define AIC_ASSAULT_FAIL_COOLDOWN 900
+// the attackers of an assault that was called off regroup at the nearest place
+// their side holds if their home is farther away than this (m) and that place
+// less than half as far
+#define AIC_REGROUP_FAR 1500
 
 // ---------------------------------------------------------------- garrisons / dynamic simulation
 // a garrison stays stood to this long (s) after the last alert (objective key "alertTime")

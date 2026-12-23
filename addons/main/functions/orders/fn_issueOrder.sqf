@@ -63,6 +63,7 @@
  *       unless _force is true. A forced order ends the pairing (cargo units
  *       leave the transport vehicle, a transport's helipads are deleted,
  *       "transport" / "final" are cleared).
+ *     - An ATTACK on an objective the side owns becomes DEFEND.
  *     - Before dispatching, the group is woken (AIC_fnc_setGroupSim false).
  *       Skipped (identical) orders do not wake it, so parked garrisons
  *       that keep their order stay parked.
@@ -174,6 +175,8 @@ private _objRec = createHashMap;
 if (_objective isNotEqualTo "") then {
     _objRec = [_cmd, _objective] call AIC_fnc_getObjective;
 };
+// ours by now (the ride arrived after the capture): the group holds it
+if (_task == "ATTACK" && {count _objRec > 0} && {(_objRec getOrDefault ["owner", sideUnknown]) isEqualTo (_cmd getOrDefault ["side", civilian])}) then {_task = "DEFEND"};
 private _defRadius = [_cmd, "objectiveRadius"] call AIC_fnc_getSetting;
 private _radius = _objRec getOrDefault ["radius", _defRadius];
 if !(_radius isEqualType 0) then { _radius = _defRadius; };
