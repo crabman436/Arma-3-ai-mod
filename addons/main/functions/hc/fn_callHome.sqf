@@ -34,5 +34,6 @@ if (((units _group) findIf {_x getVariable ["AIC_helping", false]}) >= 0) exitWi
 [_group, false] call AIC_fnc_setMarch;
 [_group, true] call AIC_fnc_garrisonPath;
 {[_x, false] call AIC_fnc_postRun} forEach (units _group);
+[units _group] call AIC_fnc_lightsBack;
 _group setGroupOwner 2;
 false

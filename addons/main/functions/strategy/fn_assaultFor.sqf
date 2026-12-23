@@ -5,6 +5,7 @@
  *   there (server only, setting "stagedAssaults"). An assault record lives in
  *   the commander's "assaults" HashMap under the objective id:
  *     "id", "pos"   - objective id and position
+ *     "was"         - keys it had before its assembly area moved (AIC_fnc_assaultCycle)
  *     "key"         - id plus creation time: lanes handed out by an earlier
  *                     assault on the same objective are not reused
  *     "stage"       - assembly area short of the objective, [] if there is none

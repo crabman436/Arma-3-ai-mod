@@ -157,11 +157,12 @@ private _pressed = createHashMap; // id -> enemies there
     private _id = _obj get "id";
     private _owner = _obj getOrDefault ["owner", sideUnknown];
     private _ours = _owner isEqualTo _side || {_owner isEqualTo sideUnknown && {(_obj getOrDefault ["prevOwner", sideUnknown]) isEqualTo _side}};
+    // (also a place that is nobody's by now: the "ATTACK" from when an enemy held it is over)
+    _obj set ["posture", ""];
     if (!_ours) then {
         _obj deleteAt "giveSince";
         continue;
     };
-    _obj set ["posture", ""];
     private _pos = _obj get "pos";
     private _reach = (_obj getOrDefault ["radius", 300]) + 400;
     private _e = [_pos, _reach] call _fnc_enemyAt;

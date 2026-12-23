@@ -74,6 +74,8 @@ if (count _feint > 0) exitWith {
         private _reserve = if (count _op > 0 && {(_op get "n") == (_feint get "n")} && {(_op getOrDefault ["reserveTo", ""]) isEqualTo ""}) then {_feint getOrDefault ["reserve", []]} else {[]};
         {
             private _rec = _x call _fnc_rec;
+            // (they fired at will: whoever only waits now does not go after everybody he sees)
+            [_x, "setCombatMode", "YELLOW"] call AIC_fnc_do;
             if (_x in _reserve) then {
                 [_rec, true] call AIC_fnc_setIdle;
                 _rec set ["opReserve", true];

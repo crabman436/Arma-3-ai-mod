@@ -46,7 +46,12 @@
         than 600 m out, is diverted to an LZ AIC_LZ_OFFSET_HELI short of it
         (AIC_fnc_transportRelocateLz). In WAIT, groups already
         within min(transportMinDistance, 800 m) of the base skip transport
-        lookup and march directly (WALK). Men that could not be replaced upon
+        lookup and march directly (WALK); with "backInTheFight" that is measured
+        to where home begins, 1.5 x the base's radius from its middle. With that
+        setting a squad does not go home at all when it is fit again or when the
+        place it fell back from is ours by now (AIC_fnc_backToFight; recover
+        "from": [[objective id, key of the assault], ...]; "fit", "fitSince",
+        "fitLate"). Men that could not be replaced upon
         arrival are retried via record keys "refillDue" ([base id, since]) and
         "refillTry" every AIC_RECOVER_RETRY s for up to an hour while the
         group stays at the base. While a record holds "recover",
@@ -74,6 +79,7 @@ private _side = _cmd getOrDefault ["side", sideUnknown];
 private _changes = 0;
 private _on = ([_cmd, "recoverBroken"] call AIC_fnc_getSetting) isEqualTo true;
 private _together = ([_cmd, "fallBackTogether"] call AIC_fnc_getSetting) isEqualTo true;
+private _toEdge = ([_cmd, "backInTheFight"] call AIC_fnc_getSetting) isEqualTo true;
 // the vehicles are for the attack first: squads wait for one (AIC_fnc_waitForRide),
 // or the next attack is about to leave (AIC_fnc_operationCycle)
 // (asked every cycle: AIC_fnc_spareTruck counts from the first time)
@@ -87,6 +93,7 @@ _attackFirst = ((([_cmd] call AIC_fnc_helpWanted) select 0) isNotEqualTo []) || 
 private _fnc_giveUp = {
     params ["_grp", "_rec", "_why"];
     private _rc = _rec getOrDefault ["recover", createHashMap];
+    if (_toEdge && { "from" in _rc }) then { _rec set ["brokeIn", +(_rc get "from")] }; // (see below)
     _rec deleteAt "recover";
     _rec deleteAt "refillDue";
     if ((_rec getOrDefault ["task", ""]) in ["DEFEND", "RETREAT"] && { (_rec getOrDefault ["objective", ""]) isEqualTo "" }) then {
@@ -180,7 +187,14 @@ if (!_on) exitWith {
         case "TRANSPORTED": { ((_rec getOrDefault ["final", createHashMap]) getOrDefault ["objective", ""]) in [_baseId, _oldBase, ""] };
         default { false };
     };
+    // (a job for one that is fit again may be the base or the HQ as well: any order that takes it away from the spot)
+    if (_ours && { "fit" in _rc } && { _phase isEqualTo "WAIT" }) then {
+        private _to = _rec getOrDefault ["taskPos", []];
+        if (_task isEqualTo "TRANSPORTED" || { _task isEqualTo "DEFEND" && { count _to >= 2 } && { count _spot >= 2 } && { (_to distance2D _spot) > 100 } }) then { _ours = false };
+    };
     if (!_ours) then {
+        // (still not the assault it broke in: AIC_fnc_backToFight, AIC_fnc_allocateForces)
+        if (_toEdge && { "from" in _rc }) then { _rec set ["brokeIn", +(_rc get "from")] };
         _rec deleteAt "recover";
         ["recover: %1 group %2 given another job (%3), recovery dropped", [_side, groupId _grp, _task]] call AIC_fnc_log;
         continue;
@@ -276,15 +290,25 @@ if (!_on) exitWith {
                 _x isEqualType createHashMap && { private _o = _x getOrDefault ["recover", createHashMap];
                     (_o getOrDefault ["phase", ""]) isEqualTo "RALLY" && { ((_o getOrDefault ["spot", [0, 0]]) distance2D _spot) < 50 } }
             }) >= 0 }) then { continue };
+            // (fit again, or its place is ours by now: it does not go home)
+            private _fight = [_cmd, _rec] call AIC_fnc_backToFight;
+            if (_fight > 0) then {
+                if (_fight > 1) then { _changes = _changes + 1 };
+                continue
+            };
             if (!_hasBase) then { [_grp, _rec, "no base to go home to, left to the garrison system"] call _fnc_giveUp; _changes = _changes + 1; continue };
+            // (on its way home it is nobody's again)
+            private _fnc_leaves = { params ["_how"]; _rc set ["phase", _how]; _rc set ["time", time]; _rc deleteAt "fit" };
+            // (home begins 1.5 x the base's radius from its middle, see RIDE / WALK)
+            private _wayHome = _leader distance2D _basePos;
+            if (_toEdge) then { _wayHome = (_wayHome - 1.5 * (_base getOrDefault ["radius", 300])) max 0 };
             private _useTransport = ([_cmd, "useTransport"] call AIC_fnc_getSetting) isEqualTo true;
             private _minRide = ([_cmd, "transportMinDistance"] call AIC_fnc_getSetting) min 800;
-            if (!_useTransport || { (_leader distance2D _basePos) <= _minRide }) then {
+            if (!_useTransport || { _wayHome <= _minRide }) then {
                 _rec set ["home", _baseId];
                 _rec set ["homeTime", time];
                 [_cmd, _grp, "DEFEND", _basePos, _baseId, true] call AIC_fnc_issueOrder;
-                _rc set ["phase", "WALK"];
-                _rc set ["time", time];
+                ["WALK"] call _fnc_leaves;
                 _changes = _changes + 1;
                 ["recover: %1 group %2 is %3 m from '%4', marches directly%5", [
                     _side, groupId _grp, round (_leader distance2D _basePos), _baseId,
@@ -295,7 +319,7 @@ if (!_on) exitWith {
             if ((time - (_rc getOrDefault ["tryTime", -1e6])) < AIC_RECOVER_RETRY) then { continue };
             _rc set ["tryTime", time];
             // (never longer than the walk home takes; before they walk even a tank will do)
-            private _patience = AIC_RECOVER_TIMEOUT min (AIC_RECOVER_WALK * (_leader distance2D _basePos));
+            private _patience = AIC_RECOVER_TIMEOUT min (AIC_RECOVER_WALK * _wayHome);
             private _late = (time - (_rc getOrDefault ["time", time])) > _patience;
             if (_attackFirst && { !_late } && { (2 * ([_rec] call AIC_fnc_squadSize)) <= (_rec getOrDefault ["initialSize", 0]) }) then { continue };
             private _tGrp = [_cmd, _grp, _basePos, -1, [], _late] call AIC_fnc_findTransport;
@@ -304,8 +328,7 @@ if (!_on) exitWith {
             if (_ok) then {
                 _rec set ["home", _baseId];
                 _rec set ["homeTime", time];
-                _rc set ["phase", "RIDE"];
-                _rc set ["time", time];
+                ["RIDE"] call _fnc_leaves;
                 _changes = _changes + 1;
                 ["recover: %1 group %2 is picked up by %3 and taken home to '%4'", [_side, groupId _grp, groupId _tGrp, _baseId]] call AIC_fnc_log;
             } else {
@@ -313,8 +336,7 @@ if (!_on) exitWith {
                     _rec set ["home", _baseId];
                     _rec set ["homeTime", time];
                     [_cmd, _grp, "DEFEND", _basePos, _baseId, true] call AIC_fnc_issueOrder;
-                    _rc set ["phase", "WALK"];
-                    _rc set ["time", time];
+                    ["WALK"] call _fnc_leaves;
                     _changes = _changes + 1;
                     ["recover: %1 group %2 waited %3 s for a ride, walks home to '%4'", [_side, groupId _grp, round _patience, _baseId]] call AIC_fnc_log;
                 };
@@ -337,7 +359,9 @@ if (!_on) exitWith {
                 // spent) is tried again while the group stays at the base
                 _rec set ["refillDue", [_baseId, time]];
                 _changes = _changes + 1;
-                ["recover: %1 group %2 is home at '%3', %4 men replaced", [_side, groupId _grp, _baseId, _n]] call AIC_fnc_log;
+                ["recover: %1 group %2 is home at '%3', %4 men replaced (%5 of %6)", [
+                    _side, groupId _grp, _baseId, _n, [_rec] call AIC_fnc_squadSize, _rec getOrDefault ["initialSize", 0]
+                ]] call AIC_fnc_log;
             } else {
                 // a ride that ended short of home (aborted), a march given up
                 // (stuck -> IDLE) or a base that fell on the way: walk (again)

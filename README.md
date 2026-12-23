@@ -289,6 +289,9 @@ The men and the general:
 - **Falling back together** (`fallBackTogether`): beaten squads gather at one
   spot while their neighbours cover them, and what is left of them becomes one
   squad.
+- **Back in the fight** (`backInTheFight`): a beaten squad that is fit again at
+  that spot is used from there, and if the town has fallen meanwhile it goes
+  there instead of home.
 - **A collecting point for the wounded** (`woundedPoint`): the wounded are
   carried to one place behind the fight, and one truck fetches several of them.
 - **A command post** (`commandPost`): the headquarters is a tent with a radio
@@ -547,6 +550,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `lateReports` | true | What a squad sees reaches the commander 15 to 75 seconds later, with a rough position and strength; a squad that is wiped out first has told nobody, and old reports fade (off: he knows at once and exactly) |
 | `airDefenceFirst` | true | The commander remembers known anti-air weapons. One that keeps his aircraft away, or stands near his next target, is shelled first (or attacked on the ground); helicopters and planes go in when it is destroyed or held down (see "Enemy air defences and guns"). Off: aircraft only stay away from anti-air weapons seen in the last few minutes |
 | `gunsMove` | true | Guns that fire are located within a minute and shelled by the enemy's guns, so batteries change position after every fire mission with high explosive (not after smoke or flares, and not while no enemy has guns): vehicles drive on, mortar crews carry their mortar (see "Enemy air defences and guns"). A battery answers the enemy's guns only when no assault waits for its fire or its smoke. Off: this commander's guns stay where they are and do not answer the enemy's |
+| `gunsKeepReserve` | true | While an assault is forming up, the guns that reach its place keep their last six rounds of high explosive each for the fire before it; only enemies near a place of ours get those too. Off: they fire at whatever is seen until nothing is left |
 | `gunsLeaveAtOnce` | true | Needs `gunsMove`. A battery that has fired before an assault changes position at once; the smoke for the assault comes from another battery, with a single one later or not at all. Off: it waits for the smoke where it fired from |
 | `ambushes` | true | A place near the enemy (a place he holds, or where he was seen in the last ten minutes) with three or more squads sends half a squad out to lie in wait at the road the enemy would come by (see "Ambushes, feints and early withdrawals"). Off: nobody goes out, and no mines are laid |
 | `feints` | true | While the main attack of an operation is on its way, one or two squads that can be spared show themselves at another enemy place, fire at it and do not go in, so the enemy's reserve goes the wrong way (needs `operations`) |
@@ -576,6 +580,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `recoverBroken` | true | A broken group falls back to a rally spot about a kilometre from the threat, gathers for two minutes, and is picked up and taken home to the nearest base (see "Morale, rally points and reaction times") |
 | `crewsGoHome` | true | A crew that has lost its vehicle (pilots, drivers, tank crews of up to four men) goes home like a broken group and takes no part in attacks until it has a vehicle again (needs `useMorale` and `recoverBroken`). Off: it fights on as infantry |
 | `fallBackTogether` | true | Squads that break in the same fight gather at one spot and what is left of them becomes one squad there (both need `recoverBroken`); their neighbours cover them with fire while they leave (see "Morale, rally points and reaction times"); off: each falls back alone |
+| `backInTheFight` | true | A beaten squad that has at least three quarters of its men (four or more) at the rally spot, mostly because others have joined it, need not go home: the general may use it from there. If the place it fell back from is ours by now it goes there. Nobody waits for a vehicle when the edge of the base is less than 800 m away (needs `recoverBroken`; see "Morale, rally points and reaction times") |
 | `teamsGoHome` | true | Men sent out from their squad (an ambush, lookouts) who have had enough go back to it (see "Morale, rally points and reaction times"); off: they fall back about a kilometre on their own |
 | `replaceLosses` | true | A group back at a base after a recovery gets its dead replaced by new men of its original classes, as long as the base has men in store (`limitedSupplies`) |
 | `replaceLossesPerHour` | 24 | Most men a base replaces in an hour |
@@ -1595,7 +1600,8 @@ three men, as long as five stay in the squad. Aircraft are not towed, but one of
 the side's own that stands empty at a base goes to pilots who have lost theirs. When enemies turn up on the way, the vehicle is left and
 fetched later. Without a tower that can do it, a repair truck comes to the
 vehicle instead. Burnt-out wrecks and vehicles that were empty from the start
-are left alone, so are vehicles with a player in them. At most three tows run at
+are left alone, so are vehicles with a player in them and one a player drove last,
+as long as it can move and that player lives. At most three tows run at
 once.
 
 ### Transport crews
@@ -1909,6 +1915,17 @@ first ones there wait up to five minutes for the others, and what is left of two
 squads becomes one when the smaller has lost half of its men or more. That squad
 rides home in one lift and is filled up there: as one squad, so the men it was
 short of when the two joined stay lost. Groups with `AIC_noSplit` are left as they are.
+
+**Back in the fight** (`backInTheFight`). A squad at the rally spot does not always
+have to go home. Has the town it fell back from fallen meanwhile, and nobody attacks
+it, then half a squad goes there to its other half and is one squad with it again,
+and a squad that is fit goes there too. Fit means three quarters of its men and at
+least four, which is often so once others have joined it. If the town still holds
+out, a fit squad stays at the spot for up to ten minutes and the general may send
+it somewhere, but not into the attack it was beaten in while that goes on. None of
+this happens in the first ten minutes after a squad broke. Who does go home sets
+off on foot when the edge of the base is less than 800 m away, instead of waiting for
+a vehicle.
 
 **Back to the squad** (`teamsGoHome`). Three or four men on an ambush or as
 lookouts have had enough after losing one or two, while the squad they come from
@@ -2713,8 +2730,10 @@ from the RPT:
   `t_recover_base` (a base that falls with squads on their way to it),
   `t_crew_lost` (pilots and drivers without their vehicle go home instead of attacking on foot),
   `t_crew_vehicle` (they man an empty vehicle at the base before a squad gives men for it),
+  `t_crew_shot` (a vehicle that waited for its driver drives again when he went down on the way),
   `t_held_driver` (the driver of a parked vehicle can walk when he has got out, and gets in again),
   `t_fall_back` (squads beaten in the same fight fall back together),
+  `t_back_in_fight` (squads that are fit again, or whose town has fallen, do not go home),
   `t_teams_home` (men sent out from their squad who have had enough go back to it),
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
   (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), an empty
@@ -2752,8 +2771,9 @@ from the RPT:
   what is taken away after a fight and what is not (`t_cleanup`),
   what guns and aircraft spend their time on (`t_firesupport`), all batteries
   before an assault and in front of a held place (`t_fire_plan`),
+  the last shells kept for an assault (`t_gun_reserve`),
   two attacks and a helicopter that arrive together (`t_h_hour`),
-  help on its way to a place that falls (`t_help`),
+  help on its way to a place that falls (`t_help`), also when it has to gather elsewhere (`t_help_moves`),
   squads from the rear for the next place after a loss (`t_second_line`),
   the scout before a counter-attack (`t_careful_counter`),
   an armed car in a base (`t_hunt`),

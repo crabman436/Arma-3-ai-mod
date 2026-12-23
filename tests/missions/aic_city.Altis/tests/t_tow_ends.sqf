@@ -65,6 +65,10 @@ _car setDamage 1;
 sleep 1;
 call _fnc_cycle;
 [_id, !("tow" in (_towerG call _fnc_rec)) && { ({ alive _x } count (units _carG)) > 0 } && { (_carG call _fnc_task) != "TOW" }, format ["the car is destroyed: its crew is under command again (%1)", _carG call _fnc_task]] call AIC_T_check;
+// (one that has come far already drives home first: AIC_fnc_orderRetreat has its own)
+if ((_towerG call _fnc_task) == "IDLE") then {
+    [_id, combatMode _towerG == "YELLOW" && { behaviour leader _towerG != "CARELESS" }, format ["the tower waits at the base and would shoot back (%1, %2)", combatMode _towerG, behaviour leader _towerG]] call AIC_T_check;
+} else { [_id, format ["the tower does not wait at the base yet (%1)", _towerG call _fnc_task]] call AIC_T_skip; };
 
 // --- another order for the tower with a car on the ropes -------------------------------------------
 { deleteVehicle _x } forEach (units _carG);

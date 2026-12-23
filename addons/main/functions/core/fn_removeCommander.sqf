@@ -96,9 +96,7 @@ private _toWake = (_cmd getOrDefault ["groups", []]) select { _x isEqualType grp
 } forEach (_cmd getOrDefault ["objectives", []]);
 
 // drivers told to drive without lights (AIC_fnc_nightCycle)
-{
-    if (!isNull (_y select 0)) then { [_y select 0, "enableAI", "LIGHTS"] call AIC_fnc_do; };
-} forEach (_cmd getOrDefault ["darkDrivers", createHashMap]);
+[(values (_cmd getOrDefault ["darkDrivers", createHashMap])) apply { _x select 0 }] call AIC_fnc_lightsBack;
 _cmd set ["darkDrivers", createHashMap];
 
 // scout drones in the air: gone, and back on the men who sent them up

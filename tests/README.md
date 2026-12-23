@@ -80,7 +80,7 @@ change needs: `python tests/choose-tests.py`.
 | t_f09_cas_rearm | 1.7 | F09: CAS maintenance reservation vs preemption |
 | t_f19_air_reveal | 0.2 | F19: an aircraft sent from beyond the view distance is shown its target again on the way in (the engine forgets it out there): only what somebody saw, only while the sighting is fresh, only during the sortie |
 | t_cas_vehicle | 1.7 | R03: planes sent on close air support (AIC_fnc_tasksAir) against a parked enemy APC, engine off |
-| t_f10_march | 0.0 | F10: a group released while marching gets automatic combat and free driving back |
+| t_f10_march | 0.0 | F10: a group released while marching gets automatic combat and free driving back; the march leaves the pace of a column alone |
 | t_f11_split | 0.1 | F11: groups split off by AIC_fnc_splitPassengers keep AIC_noDynSim / AIC_keep |
 | t_f12_supply_abort | 0.1 | F12: active supply job aborts on helicopter takeoff or player takeover, while grounded eligible helicopters still receive service |
 | t_f13_markers | 0.0 | F13: late markers found by name and place, not by coverage; updates idempotent |
@@ -105,7 +105,7 @@ change needs: `python tests/choose-tests.py`.
 | t_convoy | 2.2 | limited supplies (AIC_fnc_baseStock, AIC_fnc_convoyCycle): a base that runs low gets a convoy from the main base, not along a road with enemies near it; trucks and replacements draw on the store; what a lost truck carried is lost |
 | t_column_turn | 1.1 | who waits for whom in a column (AIC_fnc_columnWatch): an assault that has its hour does not wait for a truck that still loads, and no further columns are made for it; a vehicle that waited behind another one drives on when ... |
 | t_wounded | 4.3 | badly wounded men (AIC_fnc_manHit, AIC_fnc_woundedCycle): one who is down leaves the squad, a medic gets him up again, without a medic he is bandaged, carried away from the enemy and fetched by a truck; untreated he dies |
-| t_wounded_edges | 0.2 | wounded men and prisoners whom something came between: their squad leaves command, the driver of their truck is killed, their squad gets a new order, they were on the march |
+| t_wounded_edges | 0.2 | wounded men and prisoners whom something came between: their squad leaves command, the driver of their truck is killed, their squad gets a new order, they were on the march; the nearest man is busy with mines |
 | t_wounded_point | 5.5 | the collecting point for the wounded (setting "woundedPoint", AIC_fnc_woundedPoint, AIC_fnc_woundedCycle, AIC_fnc_treatMan): three wounded men of two squads in an attack are carried to one place behind the assembly area and ... |
 | t_ammo | 1.5 | ammunition of squads (AIC_fnc_squadAmmo, AIC_fnc_squadAmmoCycle): a squad that has fired most of it counts for less, is not sent to attack without any, and gets it from the base or by truck |
 | t_airdefence | 0.1 | air defences first (AIC_fnc_airDefenceCycle, AIC_fnc_airDefences): the commander remembers an anti-air vehicle and men with launchers; the gunship is kept away and the mortar fires on them, the vehicle first; past the men it ... |

@@ -58,6 +58,9 @@ private _sent = 0;
     private _type = _rec getOrDefault ["type", ""];
 
     if (_type in ["MOTOR", "MECH", "ARMOR", "ARTY", "SUPPORT"] || {(_rec getOrDefault ["transportOnly", false]) isEqualTo true}) then {
+        // (on its way to a client or back, AIC_fnc_hcBalance, AIC_fnc_callHome: told in the next
+        // cycle, on the new machine. The one it leaves would keep it for good)
+        if (_g getVariable ["AIC_resettle", false] || {!local _g && {(_rec getOrDefault ["serverUntil", -1]) > _now}}) then {continue};
         private _done = [];
         {
             private _v = objectParent _x;
@@ -67,9 +70,10 @@ private _sent = 0;
             if (!_blackout || {
                 (_known inAreaArray [_v, AIC_BLACKOUT_ENEMY, AIC_BLACKOUT_ENEMY]) isEqualTo [] && {(_theirs inAreaArray [_v, AIC_BLACKOUT_PLACE, AIC_BLACKOUT_PLACE]) isEqualTo []}
             }) then {continue};
-            // (told again when he drives another vehicle or has changed machines)
+            // (told again when he drives another vehicle or has changed machines: AIC_fnc_lightsBack)
             private _entry = [_x, _v, owner _x];
-            if ((_told getOrDefault [hashValue _x, []]) isNotEqualTo _entry) then {
+            if ((_told getOrDefault [hashValue _x, []]) isNotEqualTo _entry || {!(_x getVariable ["AIC_dark", false])}) then {
+                _x setVariable ["AIC_dark", true];
                 [_x, "disableAI", "LIGHTS"] call AIC_fnc_do;
                 [_v, "setPilotLight", false] call AIC_fnc_do;
             };
@@ -100,9 +104,9 @@ private _sent = 0;
     _sent = _sent + 1;
 } forEach (values (_cmd getOrDefault ["groupData", createHashMap]));
 
-{
-    if (!(_x in _drivers) && {!isNull (_y select 0)}) then {[_y select 0, "enableAI", "LIGHTS"] call AIC_fnc_do};
-} forEach _told;
+private _free = [];
+{if !(_x in _drivers) then {_free pushBack (_y select 0)}} forEach _told;
+[_free] call AIC_fnc_lightsBack;
 _cmd set ["darkDrivers", _drivers];
 
 if (_sent > 0) then {["%1: %2 squads send up flares", [_side, _sent]] call AIC_fnc_log};

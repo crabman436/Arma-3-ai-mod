@@ -165,6 +165,7 @@ private _merges = 0;
 private _used = createHashMap;
 
 // ------------------------------------------------------------ teams
+private _back = ([_cmd, "backInTheFight"] call AIC_fnc_getSetting) isEqualTo true;
 private _teams = createHashMap;
 {
     private _id = _x getOrDefault ["teamId", 0];
@@ -185,8 +186,10 @@ private _teams = createHashMap;
     };
     // the clock starts when the last ride has ended
     // (or before the men sent out are back: lookouts, an ambush, mines being cleared, a hunt)
+    // (or while one of them recovers and may come back: AIC_fnc_backToFight)
     private _away = (_list findIf {(_x getOrDefault ["task", ""]) in ["LOOKOUT", "STAFF", "AMBUSH", "CLEAR", "PURSUE"]}) >= 0;
-    if (_away || {(_list findIf {(_x getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED"]}) >= 0}) then {
+    private _waits = _back && {(_list findIf {"from" in (_x getOrDefault ["recover", createHashMap])}) >= 0};
+    if (_away || {_waits && {({count (_x getOrDefault ["recover", createHashMap]) == 0} count _list) < 2}} || {(_list findIf {(_x getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED"]}) >= 0}) then {
         {
             _x set ["teamTime", time];
             if (_away) then {_x set ["rejoin", true]};
@@ -306,7 +309,7 @@ private _teams = createHashMap;
     };
 
     // (whoever is still walking home to his squad is waited for)
-    if ((time - (_lead getOrDefault ["teamTime", time])) > AIC_TEAM_LIFETIME
+    if (!_waits && {(time - (_lead getOrDefault ["teamTime", time])) > AIC_TEAM_LIFETIME}
         && {!_rejoin || {(_list findIf {(_x get "group") getVariable ["AIC_marching", false]}) < 0}}) then {
         {
             _x set ["teamId", 0];

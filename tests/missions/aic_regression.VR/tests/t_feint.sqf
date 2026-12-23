@@ -152,9 +152,11 @@ private _third = _f getOrDefault ["groups", []];
 [_id, count _left >= 3 && { count _third == (floor (count _left / AIC_FEINT_RESERVE)) min AIC_FEINT_GROUPS } && { (_f getOrDefault ["target", ""]) isEqualTo (_other get "id") } && { (_third findIf { (_x call _fnc_rec) getOrDefault ["opReserve", false] }) < 0 },
     format ["%1 of %2 squads of the reserve feint at '%3', which nobody attacks", count _third, count _left, _f getOrDefault ["target", ""]]] call AIC_T_check;
 _c set ["assaults", createHashMapFromArray [[_other get "id", createHashMapFromArray [["state", "STAGE"]]]]];
+{ _x setCombatMode "RED" } forEach _third; // (as when they have fired)
 _f = [_c] call AIC_fnc_feintCycle;
 [_id, count _f == 0 && { _third isNotEqualTo [] } && { (_third findIf { !((_x call _fnc_rec) getOrDefault ["opReserve", false]) || { ((_x call _fnc_rec) getOrDefault ["task", ""]) isEqualTo "FEINT" } }) < 0 },
     "a real attack goes there: the feint ends, they are the reserve again"] call AIC_T_check;
+[_id, _third isNotEqualTo [] && { (_third findIf { combatMode _x != "YELLOW" }) < 0 }, format ["and no longer fire at will (%1)", _third apply { combatMode _x }]] call AIC_T_check;
 _c set ["assaults", createHashMap];
 [3, units _attack] call _fnc_op;
 (_c get "settings") set ["feints", false];

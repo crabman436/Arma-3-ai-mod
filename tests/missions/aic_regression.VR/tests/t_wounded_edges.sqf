@@ -1,5 +1,5 @@
 // wounded men and prisoners whom something came between: their squad leaves command, the driver of
-// their truck is killed, their squad gets a new order, they were on the march
+// their truck is killed, their squad gets a new order, they were on the march; the nearest man is busy with mines
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "WOUNDEDGE";
@@ -63,6 +63,25 @@ sleep 1;
 private _up = [_c, [_m] call _fnc_entry, 0] call AIC_fnc_manUp;
 sleep 0.5;
 [_id, _off && _up && { _m checkAIFeature "AUTOCOMBAT" }, format ["a man wounded on the march fights as usual once he is up (%1 before)", ["on", "off"] select _off]] call AIC_T_check;
+
+// --- the man next to him takes up mines: another one helps ----------------------------------------
+private _team = [west, _at getPos [600, 90], 4] call AIC_T_squad;
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+[_c] call AIC_fnc_woundedCycle;
+(units _team) params ["", "_clears", "_hurt", "_covers"];
+_hurt setPosATL (_at getPos [620, 90]);
+_clears setPosATL (_at getPos [625, 90]);
+_covers setPosATL (_at getPos [660, 90]);
+private _tr = _gd get (hashValue _team);
+{ _tr set _x } forEach [["task", "CLEAR"], ["clearMan", _clears]];
+[_hurt] call _fnc_hit;
+sleep 1;
+_tr set ["lastHit", -1e6];
+[_c] call AIC_fnc_woundedCycle;
+private _who = (units _team) select { _x getVariable ["AIC_helping", false] };
+[_id, _who isEqualTo [_covers], format ["the man who takes up mines, %1 m away, goes on with it, one %2 m away helps (%3 of the team went)", round (_clears distance2D _hurt), round (_covers distance2D _hurt), count _who]] call AIC_T_check;
 
 // --- the driver of the truck with the wounded is killed -----------------------------------------
 private _w = _men select 1;

@@ -236,6 +236,7 @@ class CfgFunctions
             class airDefenceCycle {};
             class moveGuns {};
             class gunRounds {};
+            class gunReserve {};
             class counterBattery {};
             class airfields {};
             class heldAirfield {};
@@ -245,6 +246,7 @@ class CfgFunctions
             class artilleryMagScore {};
             class timeToNight {};
             class nightCycle {};
+            class lightsBack {};
             class nightVisionShare {};
             class artyGuns {};
             class landAtAirfield {};
@@ -284,6 +286,7 @@ class CfgFunctions
             class lifeSeen {};
             class repairStart {};
             class recoverCycle {};
+            class backToFight {};
             class secureCycle {};
             class dismountCarrier {};
             class parkSlot {};

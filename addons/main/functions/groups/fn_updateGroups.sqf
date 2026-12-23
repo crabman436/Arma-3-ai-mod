@@ -691,10 +691,18 @@ private _defSmokeOn = (([_commander, "useSmoke"] call AIC_fnc_getSetting) isEqua
         private _rs = [_commander, _grp, _threat] call AIC_fnc_rallySpot;
         if (_rs isEqualTo []) then {continue};
         _rs params ["_spot", "_base", "_place"];
+        // the place it falls back from, and which assault on it (AIC_fnc_backToFight);
+        // one that breaks again on its way back keeps the first
+        private _left = _record getOrDefault ["objective", ""];
+        private _earlier = _record getOrDefault ["recover", createHashMap];
+        private _from = +(_earlier getOrDefault ["from", []]);
+        if (_left isNotEqualTo "" && {count _earlier == 0}) then {
+            _from pushBack [_left, ((_commander getOrDefault ["assaults", createHashMap]) getOrDefault [_left, createHashMap]) getOrDefault ["key", ""]];
+        };
         if (_threat isNotEqualTo []) then {_grp setVariable ["AIC_retreatFrom", [_threat, time]]};
         if ([_commander, _grp, "RETREAT", _spot, "", true] call AIC_fnc_issueOrder) then {
             [_grp, _record, 0.6] call _fnc_setFleeing;
-            _record set ["recover", createHashMapFromArray [["phase", "RALLY"], ["spot", _spot], ["base", _base], ["place", _place], ["time", time]]];
+            _record set ["recover", createHashMapFromArray [["phase", "RALLY"], ["spot", _spot], ["base", _base], ["place", _place], ["time", time], ["from", _from]]];
             if (_base isNotEqualTo "" && {_base isNotEqualTo (_record getOrDefault ["home", ""])}) then {
                 _record set ["home", _base];
                 _record set ["homeTime", time];
