@@ -352,6 +352,7 @@ private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select {
                     _obj deleteAt "enemyWay";
                     _obj deleteAt "searched";
                     _obj deleteAt "reliefFor";
+                    _obj deleteAt "guardWas"; // (another garrison than the one that lost it, AIC_fnc_garrisonStatus)
                 };
             } else {
                 if (

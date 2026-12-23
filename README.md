@@ -855,11 +855,13 @@ Groups sent to reinforce a threatened town count as incoming for it, so the
 garrison system doesn't send extra donors to the same threat.
 
 **When a place is lost** the next one on the enemy's way gets squads from the rear at once
-(`secondLine`). For 20 minutes it wants as many men as the lost garrison had, on top of its own
-guard, whatever is known of the enemy: whoever has beaten that garrison is at least as strong. The next
+(`secondLine`). For 20 minutes it wants as many men as the lost garrison had when its fight began, on top of its own
+guard, whatever is known of the enemy: whoever has beaten that garrison is at least as strong. When a scout
+has looked at the lost place since, it wants no more than the enemy he found there. The next
 one is the nearest place you hold within 5 km of the lost one, or the nearest where the
 enemy already shows up in force. The squads come from the bases, which keep their guard, and from
-places farther back; the towns beside the lost one keep theirs. Those who are there already
+places farther back; the towns beside the lost one keep theirs, and a group on a post of its own
+stays there. Those who are there already
 hold it instead of leaving for a counter-attack. A counter-attack that is under way goes on. When there
 is none because the general is too weak, the RPT says so once. If the next place is a base,
 nobody is sent: it has its guard and its squads.

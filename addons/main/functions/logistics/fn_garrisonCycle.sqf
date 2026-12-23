@@ -55,7 +55,7 @@
              once, and only from the rear: from bases and from places
              farther than AIC_SECOND_LINE_RANGE m from the lost one. Donors: INF / MOTOR / MECH
              / ARMOR groups, settled, not QRF/transport-only/AA/recovering/
-             queued, home not threatened, canLeaveGarrison true. Bases are
+             queued/on a post of its own ("outpost"), home not threatened, canLeaveGarrison true. Bases are
              stripped first, then largest surplus, then role match (ARMOR/MECH
              vs enemy armor or open terrain, INF for urban), then distance.
           4. Groups at their home with task IDLE get DEFEND there, or PATROL
@@ -416,6 +416,8 @@ if (_maxMoves > 0 && { _deficits isNotEqualTo [] }) then {
         (_rec getOrDefault ["type", ""]) in _donorTypes
         && { !((_rec getOrDefault ["transportOnly", false]) isEqualTo true) }
         && { !((_rec getOrDefault ["antiAir", false]) isEqualTo true) }
+        // a post the mission maker gave it, away from every garrison, stays manned
+        && { (_rec getOrDefault ["outpost", []]) isEqualTo [] }
         // a base's quick-reaction force stays where it is
         && { !([_rec] call _fnc_isQrf) }
         // so does the reserve of an operation
