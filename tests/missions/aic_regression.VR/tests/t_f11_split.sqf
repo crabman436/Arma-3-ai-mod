@@ -53,3 +53,23 @@ _new = allGroups - _before;
 [_id, count _new == 1 && { !((_new select 0) getVariable ["AIC_noDynSim", false]) } && { !((_new select 0) getVariable ["AIC_keep", false]) },
     format ["a group without the flags is split into one without them (%1 new)", count _new]] call AIC_T_check;
 [_id, ([_noSplit, _excl] apply { count units _x }) isEqualTo _sizes, "groups with AIC_noSplit or AIC_exclude stay whole"] call AIC_T_check;
+
+// a new team gets the hash of a deleted group (the engine reuses them), but not the part that one had in an assault
+private _squad = [east, [1000, -300] call AIC_T_at, 8] call AIC_T_squad;
+sleep 0.5;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+private _roles = createHashMap;
+private _dead = [];
+for "_i" from 1 to 5 do { _dead pushBack (createGroup east) };
+{ _roles set [hashValue _x, "RESERVE"]; deleteGroup _x; } forEach _dead;
+(_c getOrDefault ["assaults", createHashMap, true]) set ["F11_ROLES", createHashMapFromArray [["roles", _roles]]];
+private _hashes = keys _roles;
+private _teams = [_c, _squad, 2] call AIC_fnc_splitGroup;
+private _reused = _teams select { (hashValue _x) in _hashes };
+(_c get "assaults") deleteAt "F11_ROLES";
+if (_reused isEqualTo []) then {
+    [_id, format ["the new team did not get the hash of a deleted group (%1 teams)", count _teams]] call AIC_T_skip;
+} else {
+    [_id, (_reused findIf { (hashValue _x) in _roles }) < 0, "a new team does not take over a dead group's part in an assault"] call AIC_T_check;
+};
