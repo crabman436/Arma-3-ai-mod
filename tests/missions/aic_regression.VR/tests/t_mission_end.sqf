@@ -2,6 +2,8 @@
 private _id = "MEND";
 private _keptNotes = +(AIC_ns getOrDefault ["notes", []]);
 AIC_ns set ["notes", []];
+// (who held a place last outlives a commander: not what an earlier test left at the same spot)
+AIC_ns deleteAt "placeHolders";
 AIC_T_taken = [];
 private _eh = [missionNamespace, "AIC_placeTaken", { AIC_T_taken pushBack _this; }] call BIS_fnc_addScriptedEventHandler;
 private _c = [west, [["autoObjectives", false], ["jevEnabled", false], ["useHeadlessClients", false]]] call AIC_T_cmd;
