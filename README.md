@@ -2459,8 +2459,9 @@ With `convoyEscorts` (off for now, see the known limits under "What is new") con
 **Depots** (`supplyDepots`). What a base has in store can be seen. Beside each
 supply spot stand up to five stacks: ammunition, fuel, spare parts. All five
 mean a full store, and one goes for every fifth that has been used up. When a
-convoy has unloaded they grow again. A stack that is blown up takes its share of
-the store with it, the last one all that is left. The store stays where it is
+convoy has unloaded they grow again. A stack that is blown up, or carried more
+than 10 m away, takes its share of the store with it, the last one all that is
+left. One that a truck has only pushed stays where it is and counts. The store stays where it is
 when a base changes hands: whoever takes the base has what is in it, provided the
 place is a base for that side too. Only the replacements are each side's own. If
 nothing is left, the next convoy goes there first. Stacks stand behind the parked
