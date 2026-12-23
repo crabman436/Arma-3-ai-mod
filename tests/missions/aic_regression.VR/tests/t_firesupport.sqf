@@ -234,7 +234,7 @@ _t = time;
 // (busy until it stands at its new place: from when it sets off)
 waitUntil { sleep 0.5; (_mlrs getVariable ["AIC_gunBusy", -1]) > time || { time - _t > 70 } };
 private _off = time - _t;
-[_id, ([_mlrs, "HE"] call AIC_fnc_gunRounds) > 0 && { ([_mlrs, "SMOKE"] call AIC_fnc_gunRounds) == 0 } && { _off >= 15 } && { _off < 30 },
+[_id, ([_mlrs, "HE"] call AIC_fnc_gunRounds) > 0 && { ([_mlrsG, false, "SMOKE"] call AIC_fnc_artyGuns) isEqualTo [] } && { _off >= 15 } && { _off < 30 },
     format ["a rocket launcher without smoke leaves %1 s after it fired, its last round is down after 15 s", round _off]] call AIC_T_check;
 _c set ["assaults", createHashMap];
 { deleteVehicle _x } forEach ((crew _mlrs) + [_mlrs]);
