@@ -1,26 +1,9 @@
 name: sqf-and-hemtt
 
+# for every change, so that a pull request without checks cannot pass for green
 on:
   push:
-    paths:
-      - "addons/**"
-      - "tests/**"
-      - ".hemtt/**"
-      - ".github/workflows/sqf-and-hemtt.yml"
-      - "mod.cpp"
-      - "README.md"
-      - "CONTRACT.md"
-      - "extension/aic_jev/Cargo.toml"
   pull_request:
-    paths:
-      - "addons/**"
-      - "tests/**"
-      - ".hemtt/**"
-      - ".github/workflows/sqf-and-hemtt.yml"
-      - "mod.cpp"
-      - "README.md"
-      - "CONTRACT.md"
-      - "extension/aic_jev/Cargo.toml"
   workflow_dispatch:
 
 permissions:
@@ -53,6 +36,10 @@ jobs:
         # (without a token the release lookup shares the runner's rate limit and fails at times)
         env:
           GITHUB_TOKEN: ${{ github.token }}
+        with:
+          # fixed: a new HEMTT brings new checks, which would fail changes that
+          # have nothing to do with it. Try a new version in a pull request.
+          version: v1.24.0
       - name: HEMTT check
         run: hemtt check
       - name: HEMTT check of the test missions
