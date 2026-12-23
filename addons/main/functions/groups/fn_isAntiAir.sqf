@@ -5,7 +5,10 @@
  *   weapons or combat pylon ordnance, and its editor subcategory is an anti-air
  *   one (modded vehicles usually follow the vanilla "EdSubcat_AAs" name),
  *   or one of its weapons / pylons fires ammunition made only for air
- *   targets (airLock >= 2), or its CfgVehicles threat air rating (>= 0.8)
+ *   targets (airLock >= 2) that the vehicle really has (aboard now, or in the
+ *   magazines of its own config: an APC whose missile launcher could take
+ *   anti-air missiles but carries anti-tank ones, such as the Gorgon and the
+ *   Kamysh, is none), or its CfgVehicles threat air rating (>= 0.8)
  *   strictly dominates soft/armor ratings while carrying an airLock >= 1 weapon
  *   (radar/gun AAA such as Praetorian 1C, Shilka, Gepard). Cached per vehicle
  *   loadout in "AIC_weaponCache" (and per weapon class in AIC_ns
@@ -66,7 +69,17 @@ if (_turrets isNotEqualTo [] || { _pylonMags isNotEqualTo [] }) then {
             _wCache = createHashMap;
             AIC_ns set ["weaponAntiAirClasses", _wCache];
         };
+        // what it has aboard, and what it comes with (a launcher shot empty)
+        private _fnc_cfgMags = {
+            params ["_cfg"];
+            private _all = +(getArray (_cfg >> "magazines"));
+            { _all append ([_x] call _fnc_cfgMags); } forEach (configProperties [_cfg >> "Turrets", "isClass _x", true]);
+            _all
+        };
+        private _ownMags = ((magazinesAllTurrets _veh) apply { _x select 0 }) + ([configOf _veh] call _fnc_cfgMags);
+        private _hasAirMags = [_ownMags arrayIntersect _ownMags, 2] call _fnc_hasAA;
         {
+            if (!_hasAirMags) exitWith {};
             {
                 private _wep = _x;
                 if !(_wep in _wCache) then {

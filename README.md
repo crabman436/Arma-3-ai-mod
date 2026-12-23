@@ -1931,7 +1931,7 @@ from the RPT:
   and F19 (`t_f19_air_reveal`),
   Jev client/advisor (`t_jev`), the Jev extension itself (`t_jev_ext`), `t_paradrop`, `t_replan`, `t_hc`, `t_path`,
   `t_cache`, `t_assault`, `t_posts`, `t_recover`, `t_lz`, `t_support`,
-  `t_i05_loadout` (per-vehicle loadout/AA cache invalidation and refresh),
+  `t_i05_loadout` (per-vehicle loadout/AA cache invalidation and refresh, no anti-air vehicle without anti-air missiles),
   `t_setidle`, `t_fires` (one battery per HE mission, vehicles' covering fire),
   `t_hc_march` (march resumed after a handover), `t_player` (the headless
   client plays a soldier: F01, F10, F11 and F12 with a real player; both need `HC=1`), `t_enemy_power`,
