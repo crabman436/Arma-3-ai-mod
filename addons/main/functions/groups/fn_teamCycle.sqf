@@ -274,14 +274,16 @@ private _teams = createHashMap;
                 // (parked or stored, AIC_fnc_cacheGroup: awake, with all their men)
                 {[_cmd, _x, false] call AIC_fnc_setGroupSim} forEach [_leadGrp, _rGrp];
                 if ([_rec, _lead, true] call _fnc_merge) then {
-                    // (what one of them was told, and the time it holds the place, is the squad's now: the earlier one)
+                    // (what one of them was told is the squad's now, and so is the end of the time it holds the
+                    // place: the earlier one. A lead that holds nothing does not begin to: the plan would leave it
+                    // out, and the order that waits for it would be dropped)
                     if (_took isNotEqualTo "") then {
                         private _told = _rec getOrDefault ["briefed", []];
                         private _own = _lead getOrDefault ["briefed", []];
                         if (_told isNotEqualTo [] && {_own isEqualTo [] || {(_told select 1) < (_own select 1)}}) then {_lead set ["briefed", _told]};
                         private _until = _rec getOrDefault ["consolidateUntil", -1];
                         private _holds = _lead getOrDefault ["consolidateUntil", -1];
-                        if (_until > 0 && {_holds < 0 || {_until < _holds}}) then {_lead set ["consolidateUntil", _until]};
+                        if (_until > 0 && {_holds > 0} && {_until < _holds}) then {_lead set ["consolidateUntil", _until]};
                     };
                     _used set [hashValue _rGrp, true];
                     _used set [_leadKey, true];

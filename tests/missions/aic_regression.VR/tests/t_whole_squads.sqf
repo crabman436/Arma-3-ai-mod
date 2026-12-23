@@ -2,9 +2,10 @@
 // apart in a town just taken, one still walks in, the other holds it: one squad before the hold ends
 // (AIC_fnc_teamCycle). Not with the setting off, right after the capture, in a fight, too far apart, with two
 // different orders on their way, or when only one is of the reserve. The half whose next order waits takes the
-// other one in. The planner (AIC_fnc_allocateForces) sends full squads before nearer halves, and never one half
-// without the other near by; a half whose other half is dead or busy goes alone, it is not kept waiting.
-// Not in here: the squads that join an attack later (garrisons on, OFFENSIVE)
+// other one in, and does not hold the place longer for it: the plan would leave it out and the order be lost.
+// The planner (AIC_fnc_allocateForces) sends full squads before nearer halves (not before squads that were never
+// bigger), and never one half without the other near by; a half whose other half is dead or busy goes alone, it
+// is not kept waiting. The garrison lets both halves go or none, and the operation's reserve takes both or none
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "WHOLE";
@@ -89,11 +90,14 @@ sleep 1;
 
 (call _fnc_pair) params ["_d", "_e"];
 [_d, _e] call _fnc_ready;
+// (the three minutes are over; the other half is worn and holds the place two minutes longer)
+_town set ["takenTime", time - AIC_CONSOLIDATE - 20];
 [_e, _nid] call _fnc_queue;
 _n = [_c] call AIC_fnc_teamCycle;
 sleep 1;
 [_id, _n == 1 && { _e call _fnc_men == 8 } && { (hashValue _e) in ([_c] call AIC_fnc_queuedGroups) },
     format ["the half with an order on its way takes the other in, the order is still there (%1 merge, %2 men)", _n, _e call _fnc_men]] call AIC_T_check;
+[_id, _e in ([_c, [], true] call AIC_fnc_availableGroups), "and it is free for the next plan, which would drop the order otherwise"] call AIC_T_check;
 { { deleteVehicle _x } forEach (units _x) } forEach [_a, _b, _d, _e];
 sleep 0.5;
 
@@ -128,6 +132,10 @@ private _weak = [6, 4, 2000] call _fnc_new;
 call _fnc_known;
 private _off = [false, 2] call _fnc_sent;
 private _on = [true, 2] call _fnc_sent;
+[_id, _on isNotEqualTo [] && { (_on - _weak) isEqualTo [] }, format ["squads of four that were never bigger are no weak ones: the nearest go, %1", count _on]] call AIC_T_check;
+private _fnc_split = { { (_x call _fnc_rec) set ["lastSplit", time - 300] } forEach _this };
+_weak call _fnc_split;
+_on = [true, 2] call _fnc_sent;
 [_id, _off isNotEqualTo [] && { (_off - _weak) isEqualTo [] }, format ["setting off: the nearest go, %1 squads of four", count _off]] call AIC_T_check;
 [_id, _on isNotEqualTo [] && { (_on - _full) isEqualTo [] }, format ["with it %1 full squads go, from 1 km farther away", count _on]] call AIC_T_check;
 _full call _fnc_clear;
@@ -140,6 +148,7 @@ _full = [3, 8, 2000] call _fnc_new;
 private _halves = [2, 4, 2600] call _fnc_new;
 call _fnc_known;
 { (_x call _fnc_rec) set ["teamId", 901] } forEach _halves;
+_halves call _fnc_split;
 private _fnc_torn = { // [times one half goes, times both go], over all strengths
     private _r = [0, 0];
     for "_e" from 2 to 20 step 0.5 do {
@@ -161,4 +170,74 @@ _on = true call _fnc_torn;
 sleep 1;
 _on = true call _fnc_torn;
 [_id, (_on select 0) > 0, format ["the other half is dead: this one goes alone (%1)", _on]] call AIC_T_check;
+(_full + _halves) call _fnc_clear;
+
+// --- the garrison of the town and the reserve of an operation: four full squads and four in two halves -------
+_full = [];
+_halves = [];
+for "_i" from 0 to 3 do { _full pushBack ([west, _pos vectorAdd [_i * 40 - 60, -60, 0], 8] call AIC_T_squad) };
+for "_i" from 0 to 7 do { _halves pushBack ([west, _pos vectorAdd [_i * 30 - 100, 60, 0], 4] call AIC_T_squad) };
+call _fnc_known;
+{ (_x call _fnc_rec) set ["teamId", 910 + floor (_forEachIndex / 2)] } forEach _halves;
+_halves call _fnc_split;
+{ _set set _x } forEach [["manageGarrisons", true], ["useQRF", false], ["useArtillery", false]];
+{ _town deleteAt _x } forEach ["takenTime"];
+private _fnc_joined = { // [squads torn, squads that go whole] after one plan; who goes attacks or is in the reserve
+    params ["_on", "_wants", "_aggression", "_attackers"];
+    _set set ["wholeSquads", _on];
+    _set set ["aggression", _aggression];
+    _town set ["garrison", _wants];
+    { _next set _x } forEach [["estPower", 6], ["ownerTime", time], ["reconTime", time], ["failedUntil", -1]];
+    { _c set _x } forEach [["stance", "OFFENSIVE"], ["orderQueue", []], ["assaults", createHashMap]];
+    _c deleteAt "orderQueueIndex";
+    {
+        private _r = _x call _fnc_rec;
+        private _o = [_town, _next] select (_x in _attackers);
+        { _r set _x } forEach [["task", ["DEFEND", "ATTACK"] select (_x in _attackers)], ["objective", _o get "id"], ["taskPos", +(_o get "pos")], ["home", ["", _tid] select !(_x in _attackers)], ["taskTime", time - 1000]];
+        _r deleteAt "opReserve";
+    } forEach (_full + _halves);
+    if (_attackers isNotEqualTo []) then {
+        _c set ["assaults", createHashMapFromArray [[_nid, createHashMapFromArray [["id", _nid], ["key", "t"], ["pos", _next get "pos"], ["stage", []], ["state", "GO"], ["time", time], ["goTime", time], ["contactTime", time]]]]];
+        _c set ["operation", createHashMapFromArray [["n", 7], ["main", _nid], ["supports", []], ["place", _tid], ["start", time], ["men", createHashMap], ["lossShare", 0], ["reserveTo", ""], ["reserveWhy", ""]]];
+    };
+    [_c] call AIC_fnc_garrisonStatus;
+    [_c] call AIC_fnc_scoreObjectives;
+    private _plan = [_c] call AIC_fnc_allocateForces;
+    private _go = _halves apply {
+        private _g = _x;
+        if (((_g call _fnc_rec) getOrDefault ["opReserve", false]) isEqualTo true) then { "RESERVE" } else {
+            ["", "ATTACK"] select ((_plan findIf { (_x get "group") isEqualTo _g && { (_x get "task") isEqualTo "ATTACK" } }) >= 0)
+        }
+    };
+    private _r = [0, 0];
+    for "_i" from 0 to 6 step 2 do {
+        private _p = [_go select _i, _go select (_i + 1)];
+        if ((_p select 0) isNotEqualTo (_p select 1)) then { _r set [0, (_r select 0) + 1] } else {
+            if ((_p select 0) isNotEqualTo "") then { _r set [1, (_r select 1) + 1] };
+        };
+    };
+    _r
+};
+private _fnc_sum = { // over all garrisons the town may want
+    private _r = [0, 0];
+    for "_w" from 6 to 60 step 3 do { ([_this, _w, 1, []] call _fnc_joined) params ["_torn", "_both"]; _r = [(_r select 0) + _torn, (_r select 1) + _both] };
+    _r
+};
+_off = false call _fnc_sum;
+_on = true call _fnc_sum;
+[_id, (_off select 0) > 0, format ["the town spares some of its squads, setting off: some of them go by halves ([torn, whole]: %1)", _off]] call AIC_T_check;
+[_id, (_on select 0) == 0 && { (_on select 1) > 0 }, format ["with it both halves go or none (%1)", _on]] call AIC_T_check;
+
+// (the full squads are at the next place already)
+{ [_x, _next get "pos"] call _fnc_put } forEach _full;
+{ _set set _x } forEach [["operations", true]];
+_fnc_sum = { // over all kinds of generals: the more careful, the smaller his reserve
+    private _r = [0, 0];
+    for "_a" from 0 to 1 step 0.1 do { ([_this, 1, _a, _full] call _fnc_joined) params ["_torn", "_both"]; _r = [(_r select 0) + _torn, (_r select 1) + _both] };
+    _r
+};
+_off = false call _fnc_sum;
+_on = true call _fnc_sum;
+[_id, (_off select 0) > 0, format ["the operation keeps a reserve, setting off: it takes single halves ([torn, whole]: %1)", _off]] call AIC_T_check;
+[_id, (_on select 0) == 0 && { (_on select 1) > 0 }, format ["with it both halves or none (%1)", _on]] call AIC_T_check;
 (_full + _halves) call _fnc_clear;
