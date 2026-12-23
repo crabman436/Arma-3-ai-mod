@@ -104,7 +104,7 @@ private _supplyOn = ([_cmd, "supplyPoints"] call AIC_fnc_getSetting) isEqualTo t
         private _roles = [_v] call AIC_fnc_supplyRoles;
         if (_roles isEqualTo []) exitWith {};
         private _spot = -1;
-        {if ((_x select 4) isEqualTo "SUPPLY" && {(_x select 2) in _roles} && {!(_forEachIndex in _claims)}) exitWith {_spot = _forEachIndex}} forEach _places;
+        {if ((_x select 4) isEqualTo "SUPPLY" && {(_x select 2) in _roles} && {!(_forEachIndex in _claims)} && {!(_forEachIndex in _bad)}) exitWith {_spot = _forEachIndex}} forEach _places;
         if (_spot < 0) exitWith {};
         if (_pick >= 0) then {_claims deleteAt _pick};
         _pick = _spot;

@@ -7,7 +7,8 @@
  * Parameters:
  *   0: HASHMAP - commander
  *   1: HASHMAP - group record of the truck
- *   2: STRING  - (optional) objective id of the base, default "" (the nearest)
+ *   2: STRING  - (optional) objective id of the base, default "" (the nearest,
+ *                also when that base is not ours any more)
  *
  * Returns:
  *   BOOL - true when it drives to a base
@@ -22,7 +23,7 @@ _rec deleteAt "errand";
 private _grp = _rec getOrDefault ["group", grpNull];
 private _l = [_grp, false] call AIC_fnc_groupLeader;
 if (!isServer || {isNull _l}) exitWith {false};
-if (_baseId isEqualTo "") then {_baseId = [_cmd, getPosATL _l] call AIC_fnc_nearestBase};
+if ((([_cmd, _baseId] call AIC_fnc_getObjective) getOrDefault ["owner", sideUnknown]) isNotEqualTo (_cmd getOrDefault ["side", sideUnknown])) then {_baseId = [_cmd, getPosATL _l] call AIC_fnc_nearestBase};
 private _base = [_cmd, _baseId] call AIC_fnc_getObjective;
 private _pos = _base getOrDefault ["pos", []];
 if (count _pos >= 2 && {(_l distance2D _pos) > (_base getOrDefault ["radius", 300])} && {[_cmd, _grp, "RTB", _pos, _baseId, true] call AIC_fnc_issueOrder}) exitWith {true};

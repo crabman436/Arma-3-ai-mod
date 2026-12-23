@@ -43,9 +43,13 @@ private _now = time;
 private _things = ["fuel", "ammo", "repair", "men"];
 private _records = (values _groupData) select {_x isEqualType createHashMap && {!isNull (_x getOrDefault ["group", grpNull])}};
 
-if !(([_cmd, "limitedSupplies"] call AIC_fnc_getSetting) isEqualTo true) exitWith {
+private _fnc_endAll = {
     {if (((_x getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""]) isEqualTo "CONVOY") then {[_cmd, _x, (_x get "errand") get "from"] call AIC_fnc_errandEnd}} forEach _records;
     _cmd deleteAt "shortOf";
+    _cmd deleteAt "convoys";
+};
+if !(([_cmd, "limitedSupplies"] call AIC_fnc_getSetting) isEqualTo true) exitWith {
+    call _fnc_endAll;
     0
 };
 
@@ -53,7 +57,10 @@ private _bases = (_cmd getOrDefault ["objectives", []]) select {
     _x isEqualType createHashMap && {(_x getOrDefault ["isBase", false]) isEqualTo true}
     && {(_x getOrDefault ["owner", sideUnknown]) isEqualTo _side} && {count (_x getOrDefault ["pos", []]) >= 2}
 };
-if (_bases isEqualTo []) exitWith {0};
+if (_bases isEqualTo []) exitWith {
+    call _fnc_endAll;
+    0
+};
 
 // ---------------------------------------------------------------------------
 // 1. the main base and what reaches it from outside
@@ -94,16 +101,25 @@ private _fnc_wayClear = {
 // ---------------------------------------------------------------------------
 private _running = 0;
 private _coming = createHashMap;
+// group hash -> where it goes: a truck that dies with its crew leaves no record behind
+private _sent = _cmd getOrDefault ["convoys", createHashMap];
+private _convoys = createHashMap;
+private _fnc_lost = {
+    params ["_to", "_why"];
+    ["%1: the convoy to '%2' is lost: %3", [_side, _to, _why]] call AIC_fnc_log;
+    _cmd set ["convoyLost", [_now, _to]];
+};
 {
     private _rec = _x;
     private _c = _rec getOrDefault ["errand", createHashMap];
     if ((_c getOrDefault ["kind", ""]) isNotEqualTo "CONVOY") then {continue};
+    private _key = hashValue (_rec get "group");
+    _sent deleteAt _key;
     private _to = [_cmd, _c get "to"] call AIC_fnc_getObjective;
     ([_cmd, _rec] call AIC_fnc_errandState) params ["_state", "_detail"];
     if (_state isEqualTo "LOST") then {
         _rec deleteAt "errand";
-        ["%1: the convoy to '%2' is lost: %3", [_side, _c get "to", _detail]] call AIC_fnc_log;
-        _cmd set ["convoyLost", [_now, _c get "to"]];
+        [_c get "to", _detail] call _fnc_lost;
         if ((_rec getOrDefault ["task", ""]) isEqualTo "SUPPLY") then {[_rec, true] call AIC_fnc_setIdle};
         continue;
     };
@@ -117,12 +133,14 @@ private _coming = createHashMap;
     };
     _running = _running + 1;
     _coming set [_c get "to", true];
-    if (_state isEqualTo "GO" || {_detail < AIC_CONVOY_UNLOAD}) then {continue};
+    if (_state isEqualTo "GO" || {_detail < AIC_CONVOY_UNLOAD}) then {_convoys set [_key, _c get "to"]; continue};
     {[_cmd, _to, _x, -_y] call AIC_fnc_baseStock} forEach (_c get "load");
     private _load = _c get "load";
     ["%1: a convoy reached '%2' with %3", [_side, _c get "to", (keys _load) apply {format ["%1 %2", round (_load get _x), _x]}]] call AIC_fnc_log;
     [_cmd, _rec, _c get "from"] call AIC_fnc_errandEnd;
 } forEach _records;
+{[_y, "destroyed with its crew"] call _fnc_lost} forEach _sent;
+_cmd set ["convoys", _convoys];
 
 // ---------------------------------------------------------------------------
 // 3. a new one
@@ -173,6 +191,7 @@ private _cut = _cmd getOrDefault ["roadsCut", createHashMap];
         {[_cmd, _main, _x, -_y] call AIC_fnc_baseStock} forEach _load;
         break;
     };
+    _convoys set [hashValue (_rec get "group"), _id];
     _running = _running + 1;
     ["%1: a convoy (%2) leaves '%3' for '%4' with %5", [_side, typeOf _truck, _mainId, _id, (keys _load) apply {format ["%1 %2", round (_load get _x), _x]}]] call AIC_fnc_log;
     break;
