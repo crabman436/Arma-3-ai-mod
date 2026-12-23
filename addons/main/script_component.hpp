@@ -1160,6 +1160,8 @@
 #define AIC_AMMO_SQUAD 0.25
 // s between two counts while a squad is in contact
 #define AIC_AMMO_CHECK 45
+// m/s as the crow flies: when a truck will be with squads that go on or attack soon
+#define AIC_AMMO_DRIVE 8
 // surrender (AIC_fnc_surrenderCycle): share of its men left that counts as broken, m
 // and s for the enemies round it, how many times as strong, widest way out (degrees),
 // s it lasts; prisoners: s until they are led away, m for their own side to free them

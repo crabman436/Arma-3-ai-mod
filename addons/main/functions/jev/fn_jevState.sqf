@@ -55,7 +55,7 @@
             "night_hold" (it waits at the assembly area for the night,
             assault "nightHold"), "staging_reason" (why a STAGE assault
             still waits: assault "stagingReason" (AIC_fnc_assaultCycle:
-            "night", "prep fire", "h-hour", "riding", "approaching", "forming", "")
+            "night", "prep fire", "ammunition", "h-hour", "riding", "approaching", "forming", "")
             when set, else derived the same way without "prep fire";
             "" in GO), "roles" {"sbf", "assault", "reserve"}
             (group counts, assault "roles" handed out at GO), "reserve"

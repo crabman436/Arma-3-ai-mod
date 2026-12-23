@@ -13,6 +13,13 @@
  *     2. A squad below AIC_AMMO_LOW with neither gets an ammunition truck
  *        sent (AIC_fnc_errandStart, kind "AMMO"), one new one per cycle; it
  *        fills up every squad of ours within AIC_AMMO_REACH m.
+ *     3. Before an attack (setting "ammoBeforeAttack") one is also sent to a
+ *        squad below AIC_AMMO_LOW that waits at the assembly area, first of
+ *        all, and to one below AIC_AMMO_TOPUP that holds a place just taken
+ *        (record "consolidateUntil"), if it gets there while the squad is still
+ *        there. Record "ammoDue": when the truck on its way to that squad will
+ *        have filled it up (its turn is next: now); the assault waits for it if
+ *        that is soon enough (AIC_fnc_assaultCycle).
  *   A stored squad (AIC_fnc_cacheGroup) keeps what it had left and is brought
  *   back when it is filled up.
  *   A squad with little left counts for less (record "power",
@@ -46,6 +53,8 @@ if (!_on) exitWith {
     0
 };
 
+private _before = ([_cmd, "ammoBeforeAttack"] call AIC_fnc_getSetting) isEqualTo true;
+private _assaults = _cmd getOrDefault ["assaults", createHashMap];
 private _filled = 0;
 private _fnc_fill = {
     params ["_rec", "_from"];
@@ -63,6 +72,7 @@ private _fnc_fill = {
 // ---------------------------------------------------------------------------
 private _low = [];
 {
+    _x deleteAt "ammoDue";
     if (!((_x getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH"]) || {(_x getOrDefault ["transportOnly", false]) isEqualTo true}) then {continue};
     private _engaged = _x getOrDefault ["lastEngaged", -1e6];
     // (looked at once to note what the men carry, then only after contacts; not while they are stored)
@@ -100,7 +110,25 @@ if (_low isNotEqualTo []) then {
             [_rec, "at a supply point"] call _fnc_fill;
             continue;
         };
-        if ((_rec get "ammo") < AIC_AMMO_LOW && {(_rec getOrDefault ["task", ""]) in ["IDLE", "DEFEND", "PATROL"]}) then {_wanting pushBack [_rec get "ammo", _forEachIndex]};
+        private _dry = (_rec get "ammo") < AIC_AMMO_LOW;
+        private _task = _rec getOrDefault ["task", ""];
+        // [0 at the assembly area, 1 as always, 2 holding a place just taken, what is left, who, until when he is there]
+        switch (true) do {
+            case (_dry && {_task in ["IDLE", "DEFEND", "PATROL"]}): {_wanting pushBack [1, _rec get "ammo", _forEachIndex, 1e9]};
+            case (!_before): {};
+            case (_dry && {_task isEqualTo "ATTACK"} && {(_rec getOrDefault ["staged", false]) isEqualTo true}): {
+                private _spot = _rec getOrDefault ["stagePos", []];
+                // (not once the attack is on: its reserve waits there too)
+                if (count _spot >= 2 && {(_l distance2D _spot) < 120}
+                    && {((_assaults getOrDefault [_rec getOrDefault ["objective", ""], createHashMap]) getOrDefault ["state", ""]) isEqualTo "STAGE"}) then {
+                    _wanting pushBack [0, _rec get "ammo", _forEachIndex, 1e9];
+                };
+            };
+            case (_task in ["IDLE", "DEFEND"] && {(_rec getOrDefault ["consolidateUntil", -1]) > _now}): {
+                _wanting pushBack [2, _rec get "ammo", _forEachIndex, _rec get "consolidateUntil"];
+            };
+            default {};
+        };
     } forEach _low;
 };
 
@@ -123,9 +151,10 @@ private _going = [];
         [_cmd, _rec] call AIC_fnc_errandEnd;
         continue;
     };
-    _going pushBack (_errand get "pos");
-    if (_state isEqualTo "GO" || {_detail < AIC_SUPPLY_WORK_TIME}) then {continue};
     private _truck = objectParent ([_rec get "group", false] call AIC_fnc_groupLeader);
+    private _to = _errand get "pos";
+    _going pushBack [_to, _now + AIC_SUPPLY_WORK_TIME + (if (_state isEqualTo "GO") then {(_truck distance2D _to) / AIC_AMMO_DRIVE} else {0})];
+    if (_state isEqualTo "GO" || {_detail < AIC_SUPPLY_WORK_TIME}) then {continue};
     private _cargo = ([_truck] call AIC_fnc_truckCargo) select 2;
     {
         private _l = [_x get "group", false] call AIC_fnc_groupLeader;
@@ -141,17 +170,28 @@ private _going = [];
 
 if (_wanting isNotEqualTo []) then {
     _wanting sort true;
+    private _none = false; // (no truck to be had)
+    private _sent = false;
     {
-        private _rec = _low select (_x select 1);
+        _x params ["_rank", "", "_i", "_until"];
+        private _rec = _low select _i;
         private _l = [_rec get "group", false] call AIC_fnc_groupLeader;
         private _pos = getPosATL _l;
-        if ((_going findIf {(_x distance2D _pos) < AIC_AMMO_REACH}) >= 0 || {([_cmd, _pos, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []}) then {continue};
+        private _k = _going findIf {((_x select 0) distance2D _pos) < AIC_AMMO_REACH};
+        if (_k >= 0) then {_rec set ["ammoDue", (_going select _k) select 1]; continue};
+        if (_none || {_sent && {_rank != 0}} || {([_cmd, _pos, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []}) then {continue};
+        // (one truck at a look: this one's turn is next)
+        if (_sent) then {_rec set ["ammoDue", _now]; continue};
         ([_cmd, _pos, AIC_EVAC_RANGE, "ammo"] call AIC_fnc_errandTruck) params [["_tRec", createHashMap], ["_truck", objNull]];
-        if (isNull _truck) exitWith {};
+        if (isNull _truck) then {_none = true; continue};
+        private _due = _now + AIC_SUPPLY_WORK_TIME + (_truck distance2D _pos) / AIC_AMMO_DRIVE;
+        if (_due > _until) then {continue};
         if ([_cmd, _tRec, "AMMO", _pos, 60] call AIC_fnc_errandStart) then {
-            ["%1: %2 takes ammunition to group %3, %4 m away", [_side, typeOf _truck, groupId (_rec get "group"), round (_truck distance2D _pos)]] call AIC_fnc_log;
+            ["%1: %2 takes ammunition to group %3, %4 m away%5", [_side, typeOf _truck, groupId (_rec get "group"), round (_truck distance2D _pos), [" at its assembly area", "", " before it goes on"] select _rank]] call AIC_fnc_log;
+            _going pushBack [_pos, _due];
+            _rec set ["ammoDue", _due];
         };
-        break;
+        _sent = true;
     } forEach _wanting;
 };
 

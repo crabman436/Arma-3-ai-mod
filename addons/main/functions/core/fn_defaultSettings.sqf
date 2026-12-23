@@ -351,6 +351,9 @@ createHashMapFromArray [
     // driven to a base or freed (AIC_fnc_surrenderCycle)
     ["surrender", true],
     ["squadAmmo", true],
+    // ... also at the assembly area of an attack, which waits for the truck within limits, and in
+    // a place just taken; who goes in with little left goes last (AIC_fnc_assaultCycle)
+    ["ammoBeforeAttack", true],
     // the groups on overwatch fire on the defenders while the assault goes in
     // (AIC_fnc_suppressFor); the guns lay smoke on the near edge of the
     // objective as it starts and light a night fight for men without night

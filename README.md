@@ -547,6 +547,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `woundedPoint` | true | Needs `woundedCare`. The wounded of a fight are carried to one place behind it (up to 600 m), where one truck takes several of them. Off: they are carried to the nearest road and a truck comes for each place where one lies |
 | `woundedSearch` | true | Needs `woundedCare`. A badly wounded man with nobody near him gets a helper from farther away: from his own squad up to 250 m, from one that holds, patrols or waits up to 400 m, when no enemy is known near by. Off: only men within 100 m look after him |
 | `squadAmmo` | true | Squads run low on ammunition: they fill up at a base or supply point, or a truck brings it. Without any they are not sent to attack (see "The wounded, ammunition and prisoners"). Off: nobody looks at their ammunition |
+| `ammoBeforeAttack` | true | A squad with little ammunition (below 40 %) is filled up at the assembly area before its attack goes in, and in a town it has just taken (below 70 %). The attack waits for the truck within its usual limits; if none can come, the squad goes in behind the others when there are two or more of them. Needs `squadAmmo`. Off: trucks go only to squads that hold, patrol or wait |
 | `suppressiveFire` | true | The groups on overwatch fire on the defenders while an assault goes in, instead of waiting for a target to show (see "Fire support with the assault") |
 | `useSmoke` | true | The guns lay a smoke screen on the near edge of the objective as an assault goes in, and in front of a squad that breaks (needs `useArtillery` and a battery with smoke rounds) |
 | `useIllumination` | true | At night the guns fire illumination for infantry without night vision: over the objective of an assault going in, and over the enemy at a place of ours under attack (needs `useArtillery` and flare rounds) |
@@ -1940,6 +1941,16 @@ command is his full load. After every contact the general looks at what is left:
 | below 40 % | an ammunition truck from within 5 km is sent to it, one new one per cycle, and the squad counts for less in the plans |
 | below 15 % | the squad is not sent into attacks |
 
+Before an attack (`ammoBeforeAttack`) the truck also comes to a squad with less
+than 40 % at the assembly area, and to squads with less than 70 % that hold a
+town they have just taken, if it gets there before they go on. The attack waits
+for a truck that is there in time: within 8 minutes after the first squad got
+there, no longer than it may wait for its last squads. It does not wait when it
+starts together with others, when the guns have begun their fire or when it is
+shot at. If no truck comes in time, the squad goes in as the reserve, behind the
+others, as long as two others go in; in a smaller attack it goes along with what
+it has.
+
 **Prisoners** (`surrender`). A squad on foot gives up when all of this has been
 so for 45 seconds: it is broken or down to 40 % of its men, its rifles are nearly
 empty, the enemies seen within 300 m are three times as strong and stand on all
@@ -2617,7 +2628,8 @@ from the RPT:
   (`t_reports`), what a mission maker is told about his mistakes (`t_notes`),
   wounded men (`t_wounded`, `t_wounded_edges`), helpers from farther away
   (`t_wounded_search`) and their collecting point (`t_wounded_point`),
-  ammunition (`t_ammo`), supply trucks with ACE3 (`t_truck_cargo`), surrender
+  ammunition (`t_ammo`, before an attack `t_ammo_attack`), supply trucks with
+  ACE3 (`t_truck_cargo`), surrender
   (`t_surrender`), air defences (`t_airdefence`), guns that move and answer
   (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), whom the trucks serve first (`t_rides_first`), help for a place under attack before everything else (`t_rides_help`), trucks that drive ahead and pick up squads on the march (`t_rides_ahead`), a truck that stands near the front in calm times (`t_front_truck`), supply convoys (`t_convoy`), depots (`t_depots`), planes
   against a parked vehicle (`t_cas_vehicle`), vehicles that wait for their turn in
