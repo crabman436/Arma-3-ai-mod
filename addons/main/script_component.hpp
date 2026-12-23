@@ -308,6 +308,11 @@
 #define AIC_RECOVER_TIMEOUT 1800
 // s it waits for a ride per m of the way home, at most (the walk takes about as long)
 #define AIC_RECOVER_WALK 0.6
+// "backInTheFight" (backToFight): a squad at the rally spot with this share of its men, and MEN at least, is
+// fit again and need not go home; s it waits there for an order or for its place to be quiet
+#define AIC_FIT_SHARE 0.75
+#define AIC_FIT_MEN 4
+#define AIC_FIT_WAIT 600
 // falling back together (rallySpot, recoverCycle, coverRetreat): a squad that breaks within SHARE m of
 // where another one broke goes to the same spot, up to SHARE_TIME s later; who is there waits for the
 // others MEET s at most. (joinRemnants) JOIN_SETTLE: s until the men of a squad that took others in

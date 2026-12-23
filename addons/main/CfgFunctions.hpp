@@ -278,6 +278,7 @@ class CfgFunctions
             class lifeSeen {};
             class repairStart {};
             class recoverCycle {};
+            class backToFight {};
             class secureCycle {};
             class dismountCarrier {};
             class parkSlot {};
