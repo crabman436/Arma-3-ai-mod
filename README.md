@@ -762,7 +762,8 @@ from 350 m away every man goes straight to his own position:
   one area.
 - Up to half of the group mans empty, armed static weapons in the area. During an
   attack another man takes over a gun whose gunner is dead or gone (`keepGunsManned`),
-  and when it is quiet too (`keepPosts`).
+  and when it is quiet too (`keepPosts`). In a town just taken the guns the enemy
+  left behind are manned as well (`takeOver`).
   Mortars are left alone.
 - A squad of four or more posts one **sentry**, seven or more two, in the
   highest position of the buildings at the edge of its ground on its sector
@@ -1625,6 +1626,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `garrisonManStatics` | true | Infantry garrisons man empty static weapons in their area |
 | `keepGunsManned` | true | In a place under attack a static weapon whose gunner is dead, or whose squad has left, gets another man within 100 m after about 20 s, and the men for the guns come from different squads. Off: it stays empty until a squad takes up its positions anew |
 | `keepPosts` | true | A place that sends squads away sends those without posts first and those who man its static weapons last. When only patrols are left, one comes in and takes over the posts. After an alarm patrols go out again only while at least as many squads hold the place. A squad that turned round for an attack keeps its new posts afterwards when half of its men are at them. An empty static weapon gets a man when it is quiet too, after about half a minute; one that two men could not reach is left alone for ten minutes. Off: distance and kind of squad decide who goes, and the posts of those who left stay empty |
+| `takeOver` | true | In a place just taken the garrison mans the static weapons the enemy left behind, and digs in as soon as no enemy near it has been seen for two minutes. Off: his guns stand empty until they are cleared away, and digging in waits until the last enemy seen near the place is forgotten, five minutes |
 | `dynamicSquads` | true | Squads split into teams to fit vehicles and to flank attacks, then merge again (off: squads stay whole) |
 | `stagedAssaults` | true | Ground attacks on objectives gather in an assembly area first and come in on a broad front (off: each group attacks as it arrives; `suppressiveFire`, `nightAssaults`, `attackStrengthCheck`, `hHour` and `marchWhileScouting` then do nothing) |
 | `ridesForAttack` | true | While an attack needs the trucks (ten minutes per operation at most) none goes for wounded who can wait, or tows; the squad with the longest way rides first; an empty truck on its way home takes the next squad; free trucks drive to the squads that attack next and pick up those on the march; help for a place of its own under attack comes before all of that; in calm times one truck (two of four or more) stands near the front |
@@ -2692,6 +2694,7 @@ from the RPT:
   sets out with it (`t_alarm_help`),
   guns that stay manned (`t_keep_guns`), a place that keeps its posts when it
   sends squads away (`t_keep_posts`),
+  the guns left behind in a town just taken get men and it is dug in soon (`t_take_over`),
   garrisons, the wounded, prisoners and towing with squads on a headless client
   (`t_hc_steps`, needs `HC=1`),
   the command post (`t_command_post`),

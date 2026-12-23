@@ -8,7 +8,8 @@
         Fortifying. An objective is worked on while the side holds it
         (record "owner"; "fortHeldSince" = when it was taken, kept here) for
         at least AIC_FORT_HOLD s, no known enemy contact or threat cluster is
-        within its radius + AIC_FORT_SAFE m, and a group of the side with
+        within its radius + AIC_FORT_SAFE m (setting "takeOver": none seen in
+        the last AIC_FORT_FRESH s; a contact is remembered for five minutes), and a group of the side with
         living men is inside its radius (somebody to do the work). Bases and
         airfields go first, then by priority. Its plan (AIC_fnc_fortifyPlan,
         record "fort": "side", "kind", "items", "next", "objects", "service",
@@ -89,6 +90,10 @@ private _count = 0;
 { _count = _count + ({ alive _x } count ((_x getOrDefault ["fort", createHashMap]) getOrDefault ["objects", []])); } forEach ((_cmd getOrDefault ["objectives", []]) select { _x isEqualType createHashMap });
 private _dangers = ((_cmd getOrDefault ["knownEnemies", []]) + (_cmd getOrDefault ["threats", []]))
     select { _x isEqualType createHashMap && { (_x getOrDefault ["pos", []]) isEqualType [] } && { count (_x get "pos") >= 2 } };
+if (([_cmd, "takeOver"] call AIC_fnc_getSetting) isEqualTo true) then {
+    // (a cluster of contacts carries "newestSeen"; without either it counts)
+    _dangers = _dangers select { (time - (_x getOrDefault ["lastSeen", _x getOrDefault ["newestSeen", time]])) <= AIC_FORT_FRESH };
+};
 private _made = 0;
 private _step = [AIC_FORT_PER_CYCLE, AIC_READY_STEP] select _start;
 

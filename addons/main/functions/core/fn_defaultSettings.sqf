@@ -74,6 +74,10 @@ createHashMapFromArray [
     // its new posts, and a gun without a man gets one when it is quiet too; off: distance and kind decide
     // who goes, and the posts of those who left stay empty
     ["keepPosts", true],
+    // in a place just taken the garrison mans the static weapons the enemy left behind (AIC_fnc_manGuns) and
+    // digs in once no enemy near it has been seen for two minutes (AIC_fnc_fortifyCycle); off: his guns stand
+    // empty until they are replaced, and digging in waits until the last enemy seen is forgotten (five minutes)
+    ["takeOver", true],
     // every vehicle of a garrison gets a post of its own at the approaches
     // of the place (AIC_fnc_garrisonVehicles); off: the group holds one
     // road spot on the threatened side

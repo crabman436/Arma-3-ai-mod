@@ -721,6 +721,7 @@ is parked again.
 | `"garrisonMovesPerCycle"` | 2 | max garrison transfers ordered per cycle |
 | `"keepGunsManned"` | true | a static weapon of a place that stands to which has lost its man gets another one, and the squad with the fewest men at guns gives him (`AIC_fnc_manGuns`, `AIC_fnc_manGun`) |
 | `"keepPosts"` | true | of the squads of one place those without posts leave first and those at its static weapons last (`AIC_fnc_postsHeld`; `allocateForces`, `garrisonCycle`), a patrol comes in when more squads patrol than hold the place, the end of a stand-to gives a squad with half of its men at posts no new order and sends patrols out only while as many hold the place, and `manGuns` works where it is quiet too |
+| `"takeOver"` | true | in a place of the side `manGuns` also mans empty static weapons of another side's commander (`"AIC_fortSide"`, set to the own side then), quiet or not, and for `fortifyCycle` only enemies seen in the last `AIC_FORT_FRESH` 120 s keep it from digging in |
 | `"garrisonManStatics"` | true | infantry garrisons man empty static weapons in their area, at most half of a group |
 | `"dynamicSquads"` | true | squads split into teams to fit vehicles and to flank attacks, teams and remnants merge again |
 | `"useSupplyTrucks"` | true | repair, fuel and ammo trucks are sent to vehicles that need them |
