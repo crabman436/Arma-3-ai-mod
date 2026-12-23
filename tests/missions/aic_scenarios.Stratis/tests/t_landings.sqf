@@ -20,7 +20,16 @@ private _tgts = [_af getPos [3000, 45]];
     _p = [_p select 0, _p select 1, 0];
     if (!surfaceIsWater _p && { (_p distance2D _af) > 2200 } && { (_tgts findIf { (_x distance2D _p) < 700 }) < 0 }) then { _tgts pushBack _p; };
 } forEach (nearestLocations [_af, ["NameVillage", "NameCity", "NameLocal", "Hill", "NameMarine"], 5500]);
-private _n = 8 min count _tgts;
+// flat land round the airfield, 45 m apart (part of it is a beach)
+private _pads = [];
+for "_r" from 0 to 450 step 25 do {
+    for "_a" from 0 to 345 step 15 do {
+        private _p = _af getPos [_r, _a];
+        if ((_pads findIf { (_x distance2D _p) < 45 }) < 0 && { !surfaceIsWater _p } && { (getTerrainHeightASL _p) > 2 } && { !(_p isFlatEmpty [14, -1, 0.12, 14, 0, false, objNull] isEqualTo []) }) then { _pads pushBack [_p select 0, _p select 1, 0]; };
+    };
+};
+private _n = 8 min count _tgts min count _pads;
+if (_n < 4) exitWith { [_id, format ["only %1 places to start from", count _pads]] call AIC_T_skip; };
 private _fnc_track = {
     params ["_h"];
     format ["%1 m up, %2 m/s down, %3 km/h, tilt %4 deg, ground %5 deg, damage %6", ((getPosATL _h) select 2) toFixed 1, (-((velocity _h) select 2)) toFixed 1, round (vectorMagnitude [(velocity _h) select 0, (velocity _h) select 1, 0] * 3.6),
@@ -39,10 +48,8 @@ for "_round" from 1 to _rounds do {
         // later rounds go to the next places of the list
         private _tgt = _tgts select ((_i + (_round - 1) * (_n - 1)) % count _tgts);
         if (_i == 0) then { _tgt = _tgts select 0; };
-        private _hp = _af getPos [120 + 70 * (_i % 4), 45 * _i];
-        private _e = _hp findEmptyPosition [10, 50, _cls];
-        if (_e isNotEqualTo []) then { _hp = _e; };
-        private _h = createVehicle [_cls, _hp, [], 0, "NONE"];
+        private _hp = _pads select _i;
+        private _h = createVehicle [_cls, _hp, [], 0, "CAN_COLLIDE"];
         private _hg = createVehicleCrew _h;
         _h setVariable ["AIC_T_n", format ["%1.%2", _round, _i + 1]];
         _h addEventHandler ["EpeContactStart", {
@@ -60,9 +67,12 @@ for "_round" from 1 to _rounds do {
             };
         }];
         private _sqs = [0, 1] apply { [west, _hp getPos [25 + 10 * _x, 90], 8] call AIC_T_squad };
+        // (nobody is hurt before the flight)
+        _h allowDamage false;
         _jobs pushBack [_h, _hg, _sqs, _tgt];
     };
     sleep 3;
+    { (_x select 0) allowDamage true; } forEach _jobs;
     private _objs = [];
     { _objs pushBack ([_c, _x select 3, format ["Landing%1", _forEachIndex + 1], 150, 1, "MARKER"] call AIC_fnc_addObjective); } forEach _jobs;
     [_c] call AIC_fnc_registerGroups;
