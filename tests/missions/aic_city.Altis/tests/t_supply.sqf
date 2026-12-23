@@ -36,6 +36,7 @@ private _fnc_cycle = {
     [_c] call AIC_fnc_updateGroups;
     [_c] call AIC_fnc_resupplyCycle;
     [_c] call AIC_fnc_supplyCycle;
+    [_c] call AIC_fnc_freeVehicles;
     [_c] call AIC_fnc_monitorOrders;
     [_c] call AIC_fnc_rearmCycle;
 };
