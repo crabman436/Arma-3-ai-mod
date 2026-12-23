@@ -422,7 +422,7 @@ A drone on a player's UAV terminal is left alone without that.
 
 To let the general command a group but keep it where you placed it (a
 checkpoint, a tower), use this instead. It defends there: no patrol, no attack, no
-help for a neighbour. It counts for the defence of a base or town within 1000 m,
+help for a neighbour, no rides for other squads. It counts for the defence of a base or town within 1000 m,
 falls back only when it is broken or badly weakened, and returns when it is fit again:
 
 ```sqf
