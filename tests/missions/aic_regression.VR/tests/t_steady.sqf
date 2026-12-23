@@ -105,7 +105,7 @@ sleep 2;
 [_id, !(_g getVariable ["AIC_marching", false]) && { (leader _g) checkAIFeature "AUTOCOMBAT" }, "A: a man killed, the march ends at once"] call AIC_T_check;
 
 // --- what is contact and what is not, for a squad that only looks north
-private _p = [6000, 0] call AIC_T_at;
+private _p = [3400, -3400] call AIC_T_at;
 private _d = [west, _p, 4] call AIC_T_squad;
 _d setCombatMode "BLUE";
 _d setFormDir 0;
@@ -158,7 +158,7 @@ while { time - _t0 < 10 && { (_d getVariable ["AIC_closeAt", -1]) < 0 } } do {
 // his own, on the march, looks north and sees one 120 m off. When the engine tells of him (EnemyDetected;
 // this handler comes after the mod's own) and he is real contact, the march has to be over at once.
 // No reveal, the man has to see him himself. Three tries; without any such event nothing is judged
-private _w = [west, [6000, -500] call AIC_T_at, 1] call AIC_T_squad;
+private _w = [west, [-3400, -3400] call AIC_T_at, 1] call AIC_T_squad;
 private _lone = leader _w;
 _w setCombatMode "BLUE";
 _w setFormDir 0;
