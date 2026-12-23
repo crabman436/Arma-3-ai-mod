@@ -8,7 +8,8 @@
         map (markers that look like ours but are none, no place to fight for,
         a headquarters where nobody stands), and once AIC_CHECK_GROUPS s later for
         the troops, which a script may create after the start (no groups and
-        why, too few for the garrisons).
+        why, too few for the garrisons, a High Command module that gives them
+        all to a player as well).
 
     Parameters:
         0: HASHMAP - commander
@@ -41,9 +42,15 @@ if (_troops) exitWith {
         };
         private _players = { ((units _x) findIf { isPlayer _x }) >= 0 } count _all;
         private _out = { _x getVariable ["AIC_exclude", false] } count _all;
-        ["%1 has %2 groups, but its commander has none of them: %3 with a player, %4 with AIC_exclude, the others belong to the computer of a player (Zeus).",
-            [_side, count _all, _players, _out]] call _fnc_note;
+        private _led = { [_x] call AIC_fnc_highCommand } count _all;
+        ["%1 has %2 groups, but its commander has none of them: %3 with a player, %4 led by a player with High Command, %5 with AIC_exclude, the others belong to the computer of a player (Zeus).",
+            [_side, count _all, _players, _led, _out]] call _fnc_note;
     } else {
+        if (([_cmd, "leaveHighCommand"] call AIC_fnc_getSetting) isEqualTo true
+            && { ((_mine select { !isNull (hcLeader _x) }) findIf { private _scope = (hcLeader _x) getVariable ["BIS_HC_scope", objNull]; !isNull _scope && { (_scope getVariable ["addAllGroups", false]) isEqualTo true } }) >= 0 }) then {
+            ["The module ""High Command - Commander"" gives a player all groups of %1, and the commander leads them too. Synchronize a module ""High Command - Subordinate"" with it and with the groups the player is to lead: the commander leaves those alone.",
+                [_side]] call _fnc_note;
+        };
         private _data = _cmd getOrDefault ["groupData", createHashMap];
         private _ground = { ((_data getOrDefault [hashValue _x, createHashMap]) getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH", "ARMOR"] } count _mine;
         if (_ground < AIC_CHECK_FEW && { ([_cmd, "manageGarrisons"] call AIC_fnc_getSetting) isEqualTo true }) then {

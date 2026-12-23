@@ -3,7 +3,8 @@
 
     Description:
         Squads with a player that are not under command (he leads them, or
-        "excludePlayerGroups") are no use to the plan, but what they see counts
+        "excludePlayerGroups"), and those he leads with High Command
+        (AIC_fnc_highCommand), are no use to the plan, but what they see counts
         for the commander of their side (setting "playerSightings"): this
         gives AIC_fnc_gatherIntel their leaders as further observers. What a
         man on another machine knows is known only there: his machine is asked
@@ -35,6 +36,7 @@ if (!isServer || { count _cmd == 0 } || { ([_cmd, "playerSightings"] call AIC_fn
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _groups = if (_made isEqualTo []) then {
     private _all = (allPlayers select { alive _x && { !(_x isKindOf "HeadlessClient_F") } }) apply { group _x };
+    _all append ((groups _side) select { [_x] call AIC_fnc_highCommand });
     private _under = _cmd getOrDefault ["groups", []];
     (_all arrayIntersect _all) select { (side _x) isEqualTo _side && { !(_x getVariable ["AIC_exclude", false]) } && { !(_x in _under) } }
 } else { _made };

@@ -11,6 +11,8 @@
  *       than the mission's respawnDelay, group variable "AIC_playerAt"): a
  *       player who is dead and waits for his respawn finds his squad where
  *       he left it, not split, stored or on its way to an attack,
+ *     - is not led by a player with the game's High Command (setting
+ *       "leaveHighCommand", AIC_fnc_highCommand),
  *     - is not flagged with group variable "AIC_exclude" = true,
  *     - has no order of Zeus to follow (AIC_fnc_zeusOrder, "AIC_zeusUntil"),
  *     - is not the crew of a drone on a player's terminal,
@@ -57,6 +59,7 @@ private _side = _commander getOrDefault ["side", sideUnknown];
 if (_side isEqualTo sideUnknown) exitWith {[]};
 
 private _excludePlayers = [_commander, "excludePlayerGroups"] call AIC_fnc_getSetting;
+private _highCommand = ([_commander, "leaveHighCommand"] call AIC_fnc_getSetting) isEqualTo true;
 
 private _groupData = _commander getOrDefault ["groupData", createHashMap];
 if (isNil "_groupData" || {!(_groupData isEqualType createHashMap)}) then {
@@ -79,7 +82,7 @@ private _fnc_playersDrone = {
     }
 };
 // (only groups without a record: a registered group was checked when it came. Not one that follows
-// Zeus, which has none for that time)
+// Zeus or a player with High Command: they have none for that time)
 private _fnc_ownRecord = {
     params ["_g"];
     private _r = _groupData getOrDefault [hashValue _g, createHashMap];
@@ -98,7 +101,8 @@ private _fnc_waits = {
     params ["_g"];
     (time - (_g getVariable ["AIC_playerAt", -1e6])) < _wait
 };
-private _unregistered = (groups _side) select { count ([_x] call _fnc_ownRecord) == 0 && { !([_x] call _fnc_waits) } && {(_x getVariable ["AIC_zeusUntil", 0]) <= time} };
+private _unregistered = (groups _side) select { count ([_x] call _fnc_ownRecord) == 0 && { !([_x] call _fnc_waits) } && {(_x getVariable ["AIC_zeusUntil", 0]) <= time}
+    && {!_highCommand || {!([_x] call AIC_fnc_highCommand)}} };
 if (_unregistered isNotEqualTo []) then { [_commander, _unregistered] call AIC_fnc_splitPassengers; };
 
 // --- Collect currently eligible groups -----------------------------------
@@ -114,6 +118,7 @@ private _eligible = (groups _side) select {
         && {(_grp getVariable ["AIC_zeusUntil", 0]) <= time}
         && {!([leader _grp] call _fnc_playersDrone)}
         && {!isPlayer (leader _grp)}
+        && {!_highCommand || {!([_grp] call AIC_fnc_highCommand)}}
         && {!_excludePlayers || {(_alive findIf {isPlayer _x}) < 0}}
         && {!([_grp] call _fnc_waits)}
         // the server's or a headless client's (AIC_fnc_do reaches both)
@@ -265,6 +270,9 @@ private _staleKeys = (keys _groupData) select {!(_x in _newData)};
         [_oldGrp, false] call AIC_fnc_setMarch;
         // and its garrison its pathfinding (AIC_fnc_garrisonPath)
         [_oldGrp, true] call AIC_fnc_garrisonPath;
+        // a player leads it with High Command now: the men leave their posts and follow their leader
+        // (with 0 the waypoints stay, one of them may be his)
+        if (_highCommand && {[_oldGrp] call AIC_fnc_highCommand}) then {[_oldGrp, 0] call AIC_fnc_clearWaypoints};
     };
     if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
         ["Commander %1 released group %2", [_side, if (isNull _oldGrp) then {"<dead>"} else {groupId _oldGrp}]] call AIC_fnc_log;

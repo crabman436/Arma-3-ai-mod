@@ -37,6 +37,7 @@ class CfgFunctions
         {
             file = "\z\aic\addons\main\functions\groups";
             class registerGroups {};
+            class highCommand {};
             class zeusInit { postInit = 1; };
             class zeusOrder {};
             class zeusGroups {};
