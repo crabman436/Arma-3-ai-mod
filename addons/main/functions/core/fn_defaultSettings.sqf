@@ -122,6 +122,10 @@ createHashMapFromArray [
     // the enemy by then; else it waits for more, and turns round when none comes
     // (AIC_fnc_assaultCycle); off: it goes in with whoever is there
     ["attackStrengthCheck", true],
+    // it waits also for squads on foot and vehicles on the road that will be there within a few
+    // minutes, and goes with half of what the planner asked for at least (AIC_fnc_assaultCycle);
+    // off: only rides are waited for
+    ["waitForRest", true],
     // the attacks of an operation start together, and squads that come by helicopter land
     // when their assault starts (AIC_fnc_hHour, AIC_fnc_airHold)
     ["hHour", true],
