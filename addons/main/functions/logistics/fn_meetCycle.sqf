@@ -41,6 +41,8 @@ private _trucks = (values _groupData) select {_x isEqualType createHashMap && {(
     private _v = [[_tGroup, false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
     // the squads that still march to that place, with more than a short way to go
     private _squads = [];
+    private _names = (_errand getOrDefault ["squads", []]) apply {groupId _x};
+    private _why = "they have another order";
     {
         private _r = _x call _fnc_rec;
         private _l = [_x, false] call AIC_fnc_groupLeader;
@@ -52,7 +54,7 @@ private _trucks = (values _groupData) select {_x isEqualType createHashMap && {(
         if (_marches && {(_l distance2D _pos) > _min} && {isNull _v || {[_v, _l, _l distance2D _pos] call AIC_fnc_rideFaster}}) then {_squads pushBack _x; continue};
         _r deleteAt "rideMeet";
         // (nearly there: no other one is sent after it either)
-        if (_marches) then {_r set ["aheadTried", time]};
+        if (_marches) then {_r set ["aheadTried", time]; _why = "they are nearly there"};
     } forEach (_errand getOrDefault ["squads", []]);
     ([_cmd, _tRec] call AIC_fnc_errandState) params ["_state", "_detail"];
     // (it is no use any more: later = true, nobody tries for the squads again for a while)
@@ -63,7 +65,7 @@ private _trucks = (values _groupData) select {_x isEqualType createHashMap && {(
             _r deleteAt "rideMeet";
             if (_later) then {_r set ["aheadTried", time]};
         } forEach _squads;
-        ["%1: %2 does not pick up squads on the march any more: %3", [_side, groupId _tGroup, _why]] call AIC_fnc_log;
+        ["%1: %2 does not pick up %3 on the march any more: %4", [_side, groupId _tGroup, _names joinString ", ", _why]] call AIC_fnc_log;
         if (_state isEqualTo "LOST") then {
             _tRec deleteAt "errand";
             if ((_tRec getOrDefault ["task", ""]) isEqualTo "SUPPLY") then {[_tRec, true] call AIC_fnc_setIdle};
@@ -72,7 +74,7 @@ private _trucks = (values _groupData) select {_x isEqualType createHashMap && {(
         };
     };
     if (_state isEqualTo "LOST") then {[_detail] call _fnc_end; continue};
-    if (_squads isEqualTo []) then {["they are nearly there or have another order"] call _fnc_end; continue};
+    if (_squads isEqualTo []) then {[_why] call _fnc_end; continue};
     if ((time - (_errand getOrDefault ["began", time])) > AIC_CONVOY_TIMEOUT) then {["it does not get to them", true] call _fnc_end; continue};
     // the nearest one first
     private _near = _squads apply {[_v distance2D (leader _x), _squads find _x]};
