@@ -19,7 +19,8 @@
  *       (until when, AIC_SETTLE_REST s after the capture) and "restsAt". Without another job they wait in
  *       the place on DEFEND, but take no posts (AIC_fnc_monitorOrders) and no guns (AIC_fnc_manGun). Worn
  *       ones (AIC_CONSOLIDATE_WORN_AT) are not sent on before AIC_CONSOLIDATE_WORN s ("consolidateUntil").
- *     - When the enemy attacks it (an alarm, posture "HOLD", or AIC_fnc_briefHolders says so) those who are
+ *     - When the enemy attacks it (an alarm with enemies of AIC_BRIEF_ENEMY power near it, not one man left
+ *       behind in a house; posture "HOLD", or AIC_fnc_briefHolders says so) those who are
  *       still there take posts like the garrison and stay as long as the attack lasts (AIC_BRIEF_ON s at a
  *       time, until AIC_CONSOLIDATE_WORN s after the capture at most).
  *   Objective keys: "settle" = [time of the capture, power wanted, most power it had, least share of that
@@ -132,6 +133,13 @@ private _his = [_cmd, 0] call AIC_fnc_enemyPlaces;
 private _queued = [_cmd] call AIC_fnc_queuedGroups;
 private _perPriority = ([_cmd, "garrisonPerPriority"] call AIC_fnc_getSetting) max 0;
 private _useMorale = ([_cmd, "useMorale"] call AIC_fnc_getSetting) isEqualTo true;
+// his men on the ground seen lately: [position, power]
+private _seen = [];
+{
+    if (!(_x isEqualType createHashMap) || {(_now - (_x getOrDefault ["lastSeen", -1e6])) >= AIC_BRIEF_CALM} || {(_x getOrDefault ["airborne", false]) isEqualTo true}
+        || {count (_x getOrDefault ["pos", []]) < 2}) then {continue};
+    _seen pushBack [_x get "pos", _x getOrDefault ["power", 0]];
+} forEach (_cmd getOrDefault ["knownEnemies", []]);
 private _fnc_spirit = {(_this getOrDefault ["strength", 1]) min ([1, _this getOrDefault ["morale", 1]] select _useMorale)};
 private _told = 0;
 {
@@ -142,7 +150,9 @@ private _told = 0;
     private _radius = _obj getOrDefault ["radius", 300];
     private _taken = _obj get "takenTime";
     private _alarm = _obj getOrDefault ["alarmTime", -1e6];
-    private _attacked = (_alarm > _taken && {(_now - _alarm) < AIC_BRIEF_CALM}) || {(_obj getOrDefault ["posture", ""]) isEqualTo "HOLD"}
+    private _near = 0;
+    {if (((_x select 0) distance2D _pos) < _radius + AIC_OBJ_THREAT_RANGE) then {_near = _near + (_x select 1)}} forEach _seen;
+    private _attacked = (_alarm > _taken && {(_now - _alarm) < AIC_BRIEF_CALM} && {_near >= AIC_BRIEF_ENEMY}) || {(_obj getOrDefault ["posture", ""]) isEqualTo "HOLD"}
         || {(_obj getOrDefault ["briefWaits", -1]) isEqualTo _taken};
     private _next = (_his findIf {((_x select 0) distance2D _pos) < AIC_SETTLE_NEXT}) >= 0;
     private _priority = _obj getOrDefault ["priority", 1];

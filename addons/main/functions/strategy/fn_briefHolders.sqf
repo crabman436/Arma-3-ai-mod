@@ -133,7 +133,12 @@ private _told = 0;
     {_here = _here + ((_groupData get (_x select 4)) getOrDefault ["power", 0])} forEach _close;
     // (he has attacked it since this capture: he may be inside by now)
     private _in = (_obj getOrDefault ["briefWaits", -1]) isEqualTo _since;
-    private _attacked = (_alarm > _since && {(_now - _alarm) < AIC_BRIEF_CALM}) || {(_obj getOrDefault ["posture", ""]) isEqualTo "HOLD"} || {
+    // (with the garrison named, "settleIn", one man left behind in a house calls nobody back)
+    private _attacked = (_alarm > _since && {(_now - _alarm) < AIC_BRIEF_CALM} && {!("settle" in _obj) || {
+        private _power = 0;
+        {if (((_x select 0) distance2D _pos) < _radius + AIC_OBJ_THREAT_RANGE) then {_power = _power + (_x select 1)}} forEach _seen;
+        _power >= AIC_BRIEF_ENEMY
+    }}) || {(_obj getOrDefault ["posture", ""]) isEqualTo "HOLD"} || {
         private _power = 0;
         {
             private _d = (_x select 0) distance2D _pos;

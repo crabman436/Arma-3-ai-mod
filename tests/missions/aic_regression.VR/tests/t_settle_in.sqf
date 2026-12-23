@@ -105,16 +105,23 @@ private _in = _free select { (_x call _fnc_posts) > 0 };
 [_id, _in isEqualTo [] && { count (["rests"] call _fnc_with) == count _free }, format ["none of the others has a post (%1)", count _in]] call AIC_T_check;
 
 // --- the enemy attacks the town: those who are still there are called back ------------------------------------------
-_town set ["alarmTime", time];
-[_c] call AIC_fnc_settleIn;
-_pool = [_c] call AIC_fnc_availableGroups;
+private _fnc_alarm = { // that much of the enemy is seen 450 m out
+    _town set ["alarmTime", time];
+    _c set ["knownEnemies", [createHashMapFromArray [["pos", _pos getPos [450, 90]], ["seenPos", _pos getPos [450, 90]], ["known", []], ["type", "INF"], ["power", _this], ["count", _this], ["side", east], ["lastSeen", time], ["airborne", false], ["group", grpNull]]]];
+    [_c] call AIC_fnc_settleIn;
+    _pool = [_c] call AIC_fnc_availableGroups;
+};
+1 call _fnc_alarm;
+[_id, count (_free arrayIntersect _pool) == count _free, "an alarm because of one man calls nobody back"] call AIC_T_check;
+8 call _fnc_alarm;
 private _back = _free arrayIntersect (["consolidateUntil"] call _fnc_with);
-[_id, count _back == count _free && { (_free arrayIntersect _pool) isEqualTo [] }, format ["an alarm: all others stay as well (%1 of %2)", count _back, count _free]] call AIC_T_check;
+[_id, count _back == count _free && { (_free arrayIntersect _pool) isEqualTo [] }, format ["an alarm because of a squad: all others stay as well (%1 of %2)", count _back, count _free]] call AIC_T_check;
 _t0 = time;
 waitUntil { sleep 3; [_c] call AIC_fnc_monitorOrders; (_free findIf { (_x call _fnc_posts) == 0 }) < 0 || { time - _t0 > 40 } };
 _in = _free select { (_x call _fnc_posts) > 0 };
 [_id, count _in == count _free, format ["and are sent to posts (%1 of %2 squads after %3 s)", count _in, count _free, round (time - _t0)]] call AIC_T_check;
 _town set ["alarmTime", time - 1000];
+_c set ["knownEnemies", []];
 
 // --- a squad of the garrison is lost ------------------------------------------------------------------------------
 private _lost = _stay select 0;
