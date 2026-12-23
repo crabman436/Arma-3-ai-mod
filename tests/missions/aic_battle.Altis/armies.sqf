@@ -57,7 +57,14 @@ private _t0 = diag_tickTime;
     ["I_APC_Wheeled_03_cannon_F", 14, 7], ["I_MRAP_03_hmg_F", 20, 6], ["I_Mortar_01_F", 3, 4],
     [10, 5, 2], [8, 25, 2], [4, 19, 2], [2, 16, 2]
 ]] call _fnc_army;
-AIC_B_men = { params ["_s"]; { alive _x && { side group _x isEqualTo _s } } count allUnits };
+// (men of parked squads the commander stored as data are alive too: AIC_fnc_cacheGroup)
+AIC_B_stored = {
+    params ["_s"];
+    private _n = 0;
+    { _n = _n + count (_x getOrDefault ["cache", []]); } forEach values (([_s] call AIC_fnc_getCommander) getOrDefault ["groupData", createHashMap]);
+    _n
+};
+AIC_B_men = { params ["_s"]; ({ alive _x && { side group _x isEqualTo _s } } count allUnits) + ([_s] call AIC_B_stored) };
 AIC_B_start = [west, independent] apply { [_x] call AIC_B_men };
 diag_log text format ["AIC_TEST|%1|INFO|spawned %2 west groups (%3 men), %4 independent groups (%5 men), %6 vehicles in %7 s", _id,
     count groups west, AIC_B_start select 0, count groups independent, AIC_B_start select 1, count vehicles, round (diag_tickTime - _t0)];

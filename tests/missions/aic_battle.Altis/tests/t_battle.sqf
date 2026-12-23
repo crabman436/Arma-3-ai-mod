@@ -237,9 +237,7 @@ private _fnc_spread = {
     [_name, if (_i < 0) then { -1 } else { round ((_placed select _i) select 0) }] call _fnc_result;
 } forEach [["defenders_half_in_position_s", 50], ["defenders_80pct_in_position_s", 80]];
 {
-    private _stored = 0;
-    { _stored = _stored + count (_x getOrDefault ["cache", []]) } forEach values ((_cmds select _forEachIndex) get "groupData");
-    [format ["men_%1", _x], format ["%1 of %2 (%3 of them stored)", ([_x] call _fnc_men) + _stored, _start select _forEachIndex, _stored]] call _fnc_result;
+    [format ["men_%1", _x], format ["%1 of %2 (%3 of them stored)", [_x] call _fnc_men, _start select _forEachIndex, [_x] call AIC_B_stored]] call _fnc_result;
 } forEach _sides;
 ["max_groups_west", _maxGroups select 0] call _fnc_result;
 ["max_groups_independent", _maxGroups select 1] call _fnc_result;
