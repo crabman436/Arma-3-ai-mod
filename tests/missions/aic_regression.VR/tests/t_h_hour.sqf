@@ -126,6 +126,29 @@ _support set ["hReady", time - AIC_HHOUR_WAIT - 1];
 [_id, _first isEqualTo "STAGE" && { _second isEqualTo "STAGE" } && { (_support getOrDefault ["state", ""]) isEqualTo "GO" } && { (_main getOrDefault ["state", ""]) isEqualTo "STAGE" },
     format ["the main attack does not get ready: after %1 s the other one goes in without it (%2, %3, %4)", AIC_HHOUR_WAIT, _first, _second, _support getOrDefault ["state", ""]]] call AIC_T_check;
 
+// a supporting attack that comes in a column counts as there when the column will be in time (AIC_fnc_columnWatch)
+{ _assaults deleteAt _x } forEach [_mid, _sid];
+{ (_gd get hashValue _x) set ["task", "IDLE"]; { _x setPosATL (([-1000, -1500] call AIC_T_at) vectorAdd [random 20, random 20, 0]) } forEach units _x } forEach [_ground select 0, _side];
+sleep 1;
+[_c, _ground select 0, "ATTACK", _mainObj get "pos", _mid, true] call AIC_fnc_issueOrder;
+[_c, _side, "ATTACK", _sideObj get "pos", _sid, true] call AIC_fnc_issueOrder;
+_main = _assaults getOrDefault [_mid, createHashMap];
+_support = _assaults getOrDefault [_sid, createHashMap];
+_support set ["columnsDue", createHashMapFromArray [[1, time + 60]]];
+[_ground select 0] call _fnc_there;
+[_c] call AIC_fnc_updateGroups;
+[_c] call AIC_fnc_assaultCycle;
+_first = _main getOrDefault ["state", ""];
+private _why = _main getOrDefault ["stagingReason", ""];
+// (it was due a moment ago: its men are getting out)
+_support set ["columnsDue", createHashMapFromArray [[1, time - 0.5 * AIC_HHOUR_DISMOUNT]]];
+[_c] call AIC_fnc_assaultCycle;
+_second = _main getOrDefault ["state", ""];
+_support set ["columnsDue", createHashMapFromArray [[1, time + AIC_HHOUR_WAIT_MAIN + 100]]];
+[_c] call AIC_fnc_assaultCycle;
+[_id, _first isEqualTo "STAGE" && { _why isEqualTo "h-hour" } && { _second isEqualTo "STAGE" } && { (_main getOrDefault ["state", ""]) isEqualTo "GO" },
+    format ["the main attack waits for a column that will be there in a minute and for one that has just got there, not for one that comes too late (%1, '%2', %3, %4)", _first, _why, _second, _main getOrDefault ["state", ""]]] call AIC_T_check;
+
 // under fire nobody looks at the clock
 { _assaults deleteAt _x } forEach [_mid, _sid];
 { (_gd get hashValue _x) set ["task", "IDLE"]; { _x setPosATL (([-1000, -1500] call AIC_T_at) vectorAdd [random 20, random 20, 0]) } forEach units _x } forEach [_ground select 0, _side];

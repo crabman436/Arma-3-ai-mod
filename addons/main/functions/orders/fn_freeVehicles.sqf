@@ -108,7 +108,7 @@ private _seen = [];
             && {((assignedCargo _v) findIf {alive _x && {isNull objectParent _x} && {(_x distance2D _v) < AIC_PICKUP_AT_ROAD}}) >= 0};
         private _aim = if (_busy || _loading || {!canMove _v} || {(fuel _v) <= 0} || {!simulationEnabled _v}
             || {!isNull (attachedTo _v)} || {!isNull (ropeAttachedTo _v)} || {(ropeAttachedObjects _v) isNotEqualTo []}
-            || {((crew _v) findIf {isPlayer _x}) >= 0} || {_v getVariable ["AIC_followHeld", false]} || {!isNil {_v getVariable "AIC_mineHeld"}}
+            || {((crew _v) findIf {isPlayer _x}) >= 0} || {_v getVariable ["AIC_followHeld", false]} || {_v getVariable ["AIC_columnHeld", false]} || {!isNil {_v getVariable "AIC_mineHeld"}}
             || {(_v getVariable ["AIC_vehPosted", false]) && {(_v distance2D ((_v getVariable ["AIC_vehPost", [_v]]) select 0)) < AIC_JAM_POSTED}}) then {[]} else {[_v, _grp, _rec] call _fnc_aim};
         if (_aim isEqualTo [] || {(_aim distance2D _v) < AIC_JAM_FAR}) then {
             // a contact, or a driver without a plan for a moment: the steps taken
@@ -144,7 +144,8 @@ private _seen = [];
         private _others = ((_v getPos [_len + 5, _dir]) nearEntities [["LandVehicle"], 7]) - [_v];
         if ((_others findIf {
             private _j = _x getVariable ["AIC_jam", []];
-            alive (driver _x) && {isEngineOn _x} && {(abs (speed _x)) > 3 || {_j isNotEqualTo [] && {(_j select 2) == 0} && {(time - (_j select 1)) < AIC_JAM_WAIT}}}
+            alive (driver _x) && {_x getVariable ["AIC_columnHeld", false]
+                || {isEngineOn _x && {(abs (speed _x)) > 3 || {_j isNotEqualTo [] && {(_j select 2) == 0} && {(time - (_j select 1)) < AIC_JAM_WAIT}}}}}
         }) >= 0) then {continue};
 
         private _done = "";

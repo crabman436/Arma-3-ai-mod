@@ -266,6 +266,8 @@ private _fnc_planeHome = {
         [_rec] call AIC_fnc_setIdle;
     } else {
         _rec set ["transport", grpNull];
+        // (the trucks of an attack go back together)
+        if (!_follow && { !(_veh isKindOf "Air") }) then { [_cmd, _grp, _homePos] call AIC_fnc_joinColumn; };
         if (_behind && { (_rec getOrDefault ["task", ""]) isEqualTo "ATTACK" } && { !((_rec getOrDefault ["staged", false]) isEqualTo true) }
             && { !((_rec getOrDefault ["overwatch", false]) isEqualTo true) }
             && { ({ alive _x && { isNull objectParent _x } } count (units _cargo)) >= AIC_FOLLOW_MEN }) then {

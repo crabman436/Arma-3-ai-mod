@@ -784,6 +784,10 @@ if (_type in ["INF", "MOTOR", "MECH", "ARMOR"] && {_task isNotEqualTo "IDLE"}) t
     private _march = _ok && {_task in ["ATTACK", "REINFORCE", "DEFEND", "RETREAT", "RTB"]}
         && {((getPosATL _leader) distance2D _marchDest) > AIC_MARCH_RANGE};
     [_group, _march] call AIC_fnc_setMarch;
+    // to the assembly area together with the others of the attack
+    if (_march && {_task == "ATTACK"} && {_type != "INF"} && {_objective isNotEqualTo ""} && {_marchDest isNotEqualTo _pos}) then {
+        [_cmd, _group, _marchDest, _objective] call AIC_fnc_joinColumn;
+    };
 };
 
 // Static/arty groups return false from movement orders but still hold the

@@ -558,6 +558,40 @@
 // column spacing (m) and the lead vehicle's speed limit (km/h) of a convoy
 #define AIC_CONVOY_SEPARATION 35
 #define AIC_CONVOY_SPEED 70
+// order of march (AIC_fnc_joinColumn, AIC_fnc_columnWatch): up to MAX vehicles with more
+// than LEAST m to go that start within AREA m of each other; it leaves JOIN s after the last
+// one joined, WAIT s after the first squad was aboard, WAIT_MAX s after it began
+#define AIC_COLUMN_MAX 8
+#define AIC_COLUMN_LEAST 1000
+#define AIC_COLUMN_AREA 700
+#define AIC_COLUMN_JOIN 20
+#define AIC_COLUMN_WAIT 120
+#define AIC_COLUMN_WAIT_MAX 240
+// home: started within that many m and s of each other
+#define AIC_COLUMN_AREA_HOME 500
+#define AIC_COLUMN_HOME_TIME 90
+// looked at every PERIOD s: GAP m between two, stop when NEARer to a standing one, stretched
+// from FAR m on, out of touch beyond LOST m; SPEED km/h, SLOW for SLOW_TIME s at most to let
+// the others catch up; TURN s at most until the next one sets out, left behind after STAND s
+// of standing, on their own END m before the goal
+#define AIC_COLUMN_PERIOD 2
+#define AIC_COLUMN_GAP 60
+#define AIC_COLUMN_NEAR 20
+#define AIC_COLUMN_FAR 150
+#define AIC_COLUMN_LOST 400
+#define AIC_COLUMN_SPEED 50
+#define AIC_COLUMN_SLOW 20
+#define AIC_COLUMN_SLOW_TIME 60
+#define AIC_COLUMN_TURN 25
+#define AIC_COLUMN_STAND 45
+#define AIC_COLUMN_END 400
+// loading place (AIC_fnc_loadingPlace): spots GAP m apart beside the roads within SEARCH m,
+// for LEAST vehicles or more; WALK m at most for a squad, no enemy within DANGER m
+#define AIC_LOAD_GAP 20
+#define AIC_LOAD_SEARCH 250
+#define AIC_LOAD_LEAST 3
+#define AIC_LOAD_WALK 350
+#define AIC_LOAD_DANGER 800
 
 // ---------------------------------------------------------------- patrols
 // armed cars also patrol to an owned objective this close (m)
@@ -1145,11 +1179,13 @@
 // the attacks of an operation start together (setting "hHour", AIC_fnc_hHour):
 // s a ready attack waits for the main attack / for supporting ones, s the
 // supporting attacks start before the main one, s after which an attack that
-// could go in no longer counts as ready
+// could go in no longer counts as ready, s for the men of a column that is there
+// to get out and to the assembly area
 #define AIC_HHOUR_WAIT 480
 #define AIC_HHOUR_WAIT_MAIN 240
 #define AIC_HHOUR_SUPPORT 45
 #define AIC_HHOUR_FRESH 75
+#define AIC_HHOUR_DISMOUNT 120
 // a helicopter waits at the pickup for that hour (AIC_fnc_airHold): s at most
 // without one, s before it the squad is on the ground, m/s on the way, s for
 // take-off and landing, s the assault waits for one that is late, m its landing
