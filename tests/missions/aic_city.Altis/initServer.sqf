@@ -6,6 +6,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_defence.sqf",
     "tests\t_sweep.sqf",
     "tests\t_tanks.sqf",
+    "tests\t_ride_follow.sqf",
     "tests\t_secure.sqf",
     "tests\t_escort.sqf",
     "tests\t_life.sqf",
@@ -22,5 +23,6 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_stragglers.sqf",
     "tests\t_tow_ends.sqf",
     "tests\t_ambush.sqf",
-    "tests\t_stored_town.sqf"
+    "tests\t_stored_town.sqf",
+    "tests\t_pickup.sqf"
 ]] call AIC_T_run;

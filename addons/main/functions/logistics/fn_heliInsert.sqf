@@ -39,9 +39,11 @@
                  another rope point near by (three tries). No luck in time
                  (AIC_ROPE_TIMEOUT s near the point): "insert" goes back to
                  LAND and the normal landing takes over (TR UNLOAD again).
-        Pickup ("pickupHot", or a threat near the pickup / the squad under
-        fire): the same low AWARE approach, and the landing order comes from
-        AIC_HOT_LAND_DIST m out instead of after 45 s of hovering.
+        Pickup: the squads wait beside it; the landing order comes from
+        AIC_PICKUP_LAND m out, and once the helicopter is down there they are
+        ordered in (AIC_fnc_rideGetIn). Hot ("pickupHot", or a threat near
+        the pickup / the squad under fire): the same low AWARE approach, and
+        the landing order comes from AIC_HOT_LAND_DIST m out.
         Everybody aboard (every pickup, hot or not): the squads go from
         PICKUP to RIDE and the helicopter leaves at once, usually before
         AIC_fnc_transportCycle sees it: landing order cancelled, engine on,
@@ -112,6 +114,7 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
     private _ropeRec = createHashMap; // ROPE: record passed to AIC_fnc_fastRope
     private _egress = -1;       // when it left
     private _nextThreat = 0;
+    private _pickAt = [];       // the pickup the squads wait at
     private _boarded = false;
     private _t0 = time;
 
@@ -367,16 +370,22 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
                         ["%1: pickup of group %2 is hot, %3 comes in fast", [_side, groupId _cGroup, groupId _tGroup]] call AIC_fnc_log;
                     };
                 };
-                if (_cRec getOrDefault ["pickupHot", false]) then {
-                    if (!_low && { _d < AIC_HOT_LOW_DIST }) then { ["wpLoad"] call _fnc_goHot; _low = true; };
-                    if (_d < AIC_HOT_LAND_DIST && { time >= _landHoldUntil } && { (time - _landTime) > 30 } && { !([_veh] call AIC_fnc_isLanded) }) then {
-                        [_tRec getOrDefault ["pickupLz", objNull], "GET IN"] call _fnc_landOn;
-                    };
+                private _hot = _cRec getOrDefault ["pickupHot", false];
+                if (_hot && { !_low } && { _d < AIC_HOT_LOW_DIST }) then { ["wpLoad"] call _fnc_goHot; _low = true; };
+                private _isDown = [_veh] call AIC_fnc_isLanded;
+                if (_d < ([AIC_PICKUP_LAND, AIC_HOT_LAND_DIST] select _hot) && { time >= _landHoldUntil } && { (time - _landTime) > 30 } && { !_isDown }) then {
+                    [_tRec getOrDefault ["pickupLz", objNull], "GET IN"] call _fnc_landOn;
+                };
+                if (_isDown && { _d < AIC_PICKUP_AT }) then { [_groupData, _tRec, _veh] call AIC_fnc_rideGetIn; } else {
+                    // (the pickup was moved: they go there too)
+                    if (_pickAt isNotEqualTo [] && { (_pickAt distance2D _pick) > 1 }) then { [_groupData, _tRec, _veh, _pick] call AIC_fnc_rideGetIn; };
+                    _pickAt = _pick;
                 };
                 continue;
             };
             // everybody aboard: the drop leg begins
             _boarded = true;
+            [_groupData, _tRec, _veh] call AIC_fnc_rideGetIn;
             _low = false;
             _landTime = -1e6;
             _landHoldUntil = -1e6;

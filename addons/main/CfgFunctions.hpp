@@ -256,6 +256,7 @@ class CfgFunctions
             class waitForRide {};
             class orderTransport {};
             class joinRide {};
+            class rideGetIn {};
             class transportRelocateLz {};
             class clearLz {};
             class flightLevel {};

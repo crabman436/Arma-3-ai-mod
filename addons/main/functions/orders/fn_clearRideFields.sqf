@@ -29,7 +29,7 @@ _rec set ["riders", []];
 {
     _rec deleteAt _x;
 } forEach [
-    "airlift", "pickupPos", "dropPos", "wpLoad", "wpUnload", "wpGetIn",
+    "airlift", "pickupPos", "dropPos", "wpLoad", "wpUnload", "wpGetIn", "getInWait",
     "cargoOutTime", "phaseTime", "rideLimit", "getInFallback", "getInFallbackTime",
     "nearPickupTime", "nearDropTime", "hoverTime", "landOrderTime", "approachTime",
     "pickupLzMoved", "pickupLzMovedTries", "dropLzMoved", "dropLzMovedTries",

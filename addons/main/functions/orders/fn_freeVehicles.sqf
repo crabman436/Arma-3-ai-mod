@@ -103,7 +103,10 @@ private _seen = [];
         if (_x isNotEqualTo (driver _v)) then {continue};
         _seen pushBack _v;
         if (!alive _x || {isPlayer _x} || {!(_v isKindOf "LandVehicle")}) then {continue};
-        private _aim = if (_busy || {!canMove _v} || {(fuel _v) <= 0} || {!simulationEnabled _v}
+        // (men are climbing in: it waits for them, some way short of the pickup)
+        private _loading = (_rec getOrDefault ["task", ""]) isEqualTo "TRANSPORT"
+            && {((assignedCargo _v) findIf {alive _x && {isNull objectParent _x} && {(_x distance2D _v) < AIC_PICKUP_AT_ROAD}}) >= 0};
+        private _aim = if (_busy || _loading || {!canMove _v} || {(fuel _v) <= 0} || {!simulationEnabled _v}
             || {!isNull (attachedTo _v)} || {!isNull (ropeAttachedTo _v)} || {(ropeAttachedObjects _v) isNotEqualTo []}
             || {((crew _v) findIf {isPlayer _x}) >= 0} || {_v getVariable ["AIC_followHeld", false]} || {!isNil {_v getVariable "AIC_mineHeld"}}
             || {(_v getVariable ["AIC_vehPosted", false]) && {(_v distance2D ((_v getVariable ["AIC_vehPost", [_v]]) select 0)) < AIC_JAM_POSTED}}) then {[]} else {[_v, _grp, _rec] call _fnc_aim};
@@ -160,7 +163,8 @@ private _seen = [];
                 private _least = 10 + 15 * ((_step - 5) max 0);
                 {
                     private _d = _x distance2D _v;
-                    if (_d < _best && {_d > _least} && {!(_x call _fnc_bridge)} && {((getPosATL _x) nearEntities [["LandVehicle", "Man"], 10]) isEqualTo []}) then {_best = _d; _road = _x};
+                    if (_d < _best && {_d > _least} && {!(_x call _fnc_bridge)} && {((getPosATL _x) nearEntities [["LandVehicle", "Man"], 10]) isEqualTo []}
+                        && {((getPosATL _x) nearEntities [["Air"], AIC_HELI_ROOM]) isEqualTo []}) then {_best = _d; _road = _x};
                 } forEach (_v nearRoads AIC_JAM_ROAD);
                 if (!isNull _road) then {_spot = getPosATL _road; _spot set [2, 0]};
             };
@@ -173,6 +177,7 @@ private _seen = [];
                     if (!surfaceIsWater _p && {(_p isFlatEmpty [_size, -1, 0.4, _size, 0, false, _v]) isNotEqualTo []}
                         && {(nearestTerrainObjects [_p, [], _size + 1, false, true]) isEqualTo []}
                         && {((_p nearRoads 20) findIf {_x call _fnc_bridge}) < 0}
+                        && {(_p nearEntities [["Air"], AIC_HELI_ROOM]) isEqualTo []}
                         && {((nearestObjects [_p, [], _size + 1]) findIf {_x isNotEqualTo _v && {!(_x isKindOf "Logic")} && {(sizeOf typeOf _x) > 0}
                             && {((boundingBoxReal _x) select 1 select 2) > 0.1}}) < 0}) exitWith {_spot = _p};
                 } forEach [0, 30, -30, 60, -60, 90, -90, 135, -135, 180];

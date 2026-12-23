@@ -30,7 +30,7 @@
         "paradrop" false, "paraStarted" false, "rider" true,
         "getInFallback" false, "nearPickupTime", "nearDropTime", "hoverTime",
         and per-ride resets; no helipads of its own, those are the ride's),
-        it gets a GETIN waypoint attached to the vehicle, and the
+        it waits beside the pickup for its GETIN (AIC_fnc_rideGetIn), and the
         transport record's "riders" lists its group.
         AIC_fnc_transportCycle holds the ride until the riders are aboard
         (AIC_RIDE_JOIN_WAIT s after the first squad is), drops them with the
@@ -150,17 +150,18 @@ _best params ["_tGroup", "_tRec", "_cargo", "_cRec", "_veh", "_pickup"];
 [_group, "setBehaviour", "AWARE"] call AIC_fnc_do;
 [_group, "setSpeedMode", "FULL"] call AIC_fnc_do;
 [_units, "allowGetIn", true] call AIC_fnc_do;
-[_group, "addVehicle", _veh] call AIC_fnc_do;
+// (they get in once it is at the pickup: AIC_fnc_rideGetIn)
+private _isAir = _veh isKindOf "Air";
 // the helicopter's LOAD waits for this squad too (public: the condition runs where it is local)
 private _loadCargo = +(_veh getVariable ["AIC_loadCargo", [_cargo]]);
 _loadCargo pushBackUnique _group;
 _veh setVariable ["AIC_loadCargo", _loadCargo, true];
-private _wpGetIn = _group addWaypoint [_pickup, 0];
-_wpGetIn setWaypointType "GETIN";
+private _wpGetIn = _group addWaypoint [_pickup getPos [[AIC_PICKUP_WAIT_ROAD, AIC_PICKUP_WAIT] select _isAir, _pickup getDir _lPos], 0];
+_wpGetIn setWaypointType "MOVE";
 _wpGetIn setWaypointBehaviour "AWARE";
 _wpGetIn setWaypointSpeed "FULL";
 _wpGetIn setWaypointCompletionRadius 10;
-_wpGetIn waypointAttachVehicle _veh;
+_wpGetIn setWaypointStatements ["false", ""];
 [_group, "setCurrentWaypoint", _wpGetIn] call AIC_fnc_do;
 
 private _riders = _tRec getOrDefault ["riders", []];
@@ -181,6 +182,7 @@ _rec set ["dropPos", +(_cRec getOrDefault ["dropPos", _pickup])];
 _rec set ["lz", objNull];
 _rec set ["pickupLz", objNull];
 _rec set ["wpGetIn", _wpGetIn select 1];
+_rec set ["getInWait", true];
 _rec set ["transportPhase", "PICKUP"];
 _rec set ["phaseTime", time];
 _rec set ["rideLimit", _cRec getOrDefault ["rideLimit", AIC_RIDE_TIMEOUT]];

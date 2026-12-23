@@ -1922,6 +1922,9 @@ from the RPT:
   scout drones (`t_drone`),
   and vehicles at a base: parking (`t_parking`),
   supply points (`t_supply`), towing (`t_tow`, `t_tow_ends`) and getting unstuck (`t_stuck`).
+  supply points (`t_supply`), towing (`t_tow`), getting unstuck (`t_stuck`),
+  going in behind the squad they carried (`t_ride_follow`) and
+  vehicles that come to the squads they pick up (`t_pickup`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
   Tanoa's main airport to the farthest airfield, delivered with their orders,
   and the plane turned around (`t_airlift`).

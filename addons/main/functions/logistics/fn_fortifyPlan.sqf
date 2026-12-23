@@ -104,6 +104,10 @@ private _blockPos = ((nearestObjects [_c, ["AllVehicles", "Static", "Thing"], _r
     && { !(_x isKindOf "Air" && { !isTouchingGround _x }) }
     && { (_x getVariable ["AIC_fortSide", sideUnknown]) isEqualTo sideUnknown }
 }) apply { getPosATL _x };
+// (the rotor of a helicopter reaches much farther than the hull of a truck)
+private _heliPos = (((nearestObjects [_c, ["Air"], _ring + 180, true]) select { isTouchingGround _x })
+    + ((nearestObjects [_c, ["HeliH"], _ring + 180, true]) select { !(_x isKindOf "Land_HelipadEmpty_F") })) apply { getPosATL _x };
+_heliPos append (_obj getOrDefault ["heliSlots", []]);
 private _fnc_spot = {
     params ["_p", ["_clear", 4], ["_onRoadOk", false]];
     !surfaceIsWater _p
@@ -111,6 +115,7 @@ private _fnc_spot = {
     && { !([_p] call _fnc_onRunway) }
     && { (_taken findIf { (_x distance2D _p) < 8 }) < 0 }
     && { (_blockPos findIf { (_x distance2D _p) < _clear }) < 0 }
+    && { (_heliPos findIf { (_x distance2D _p) < AIC_HELI_ROOM }) < 0 }
     && { (nearestTerrainObjects [_p, _terrain, _clear, false, true]) isEqualTo [] }
     && { ((ATLToASL _p) isFlatEmpty [-1, -1, 0.3, 3, 0, false, objNull]) isNotEqualTo [] }
 };
