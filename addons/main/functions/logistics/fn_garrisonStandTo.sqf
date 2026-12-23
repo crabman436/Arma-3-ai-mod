@@ -127,11 +127,16 @@ private _fnc_enoughHold = {
     }) apply { (_x select 1) getOrDefault ["task", ""] };
     (({ _x isEqualTo "DEFEND" } count _tasks) - 1) >= (({ _x isEqualTo "PATROL" } count _tasks) + 1)
 };
-// (setting "garrisonPatrols") do enough squads of any kind hold it for one more patrol?
+// (setting "garrisonPatrols") do enough squads hold it without this one, and other infantry when it is infantry?
 private _oldPatrols = ([_cmd, "garrisonPatrols"] call AIC_fnc_getSetting) <= 0;
 private _fnc_mayGo = {
-    params ["_at"];
+    params ["_at", "_own", "_kind"];
     if (_oldPatrols) exitWith { true };
+    if (_kind isEqualTo "INF" && { (_entries findIf {
+        private _r = _x select 1;
+        (_x select 0) isNotEqualTo _own && { (_r getOrDefault ["type", ""]) isEqualTo "INF" } && { (_r getOrDefault ["task", ""]) isEqualTo "DEFEND" }
+        && { (_r getOrDefault ["home", ""]) isEqualTo _at } && { (_r getOrDefault ["objective", ""]) isEqualTo _at }
+    }) < 0 }) exitWith { false };
     private _tasks = (_entries select {
         private _r = _x select 1;
         !((_r getOrDefault ["transportOnly", false]) isEqualTo true) && { (_r getOrDefault ["home", ""]) isEqualTo _at } && { (_r getOrDefault ["objective", ""]) isEqualTo _at }
@@ -299,7 +304,7 @@ private _fnc_side = {
                     // patrols back out, vehicles/infantry back to their place; shaken patrols stay on DEFEND
                     if ((_rec getOrDefault ["standToFrom", "PATROL"]) isEqualTo "PATROL") then {
                         // (setting "keepPosts": not when more would patrol than hold the place, those who held it may have left)
-                        if (!([_rec] call _fnc_shaken) && { !_keepPosts || { _type isNotEqualTo "INF" } || { [_home] call _fnc_enoughHold } } && { [_home] call _fnc_mayGo }) then {
+                        if (!([_rec] call _fnc_shaken) && { !_keepPosts || { _type isNotEqualTo "INF" } || { [_home] call _fnc_enoughHold } } && { [_home, _grp, _type] call _fnc_mayGo }) then {
                             [_cmd, _grp, "PATROL", _homePos, _home] call AIC_fnc_issueOrder;
                         };
                     } else {

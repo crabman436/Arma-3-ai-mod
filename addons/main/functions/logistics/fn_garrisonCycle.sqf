@@ -606,7 +606,10 @@ private _fnc_idle = {
                 || { !(([_homeObj] call AIC_fnc_garrisonLayout) getOrDefault ["large", false]) } };
         private _task = if (_patrol) then { "PATROL" } else { "DEFEND" };
         if ([_cmd, _grp, _task, _homeObj get "pos", _home] call AIC_fnc_issueOrder) then {
-            if (_task isEqualTo "DEFEND") then { _m set [0, (_m select 0) + 1]; } else { _m set [1, (_m select 1) + 1]; };
+            // (a truck crew does not hold the place, as in the count above)
+            if (_task isEqualTo "DEFEND") then {
+                if (_oldPatrols || { !((_rec getOrDefault ["transportOnly", false]) isEqualTo true) }) then { _m set [0, (_m select 0) + 1]; };
+            } else { _m set [1, (_m select 1) + 1]; };
             if (_foot && { _task isEqualTo "DEFEND" }) then { _m set [4, (_m select 4) + 1]; };
             if (_car) then {
                 _m set [2, (_m select 2) + 1];
@@ -616,16 +619,33 @@ private _fnc_idle = {
         };
     };
 };
+// first those who never patrol, then infantry, then cars: else the last ones of a place may be tanks, all others hold it
+// by then, and nobody patrols (setting "garrisonPatrols"; with the old rule in any order)
+private _deal = _entries;
+if (!_oldPatrols) then {
+    private _fnc_rank = {
+        params ["", "_r"];
+        private _t = _r getOrDefault ["type", ""];
+        if (!(_t in ["INF", "MOTOR"]) || { (_r getOrDefault ["antiAir", false]) isEqualTo true } || { [_r] call _fnc_isQrf }) exitWith { 0 };
+        [2, 1] select (_t isEqualTo "INF")
+    };
+    private _ranks = _entries apply { _x call _fnc_rank };
+    _deal = [];
+    {
+        private _n = _x;
+        { if ((_ranks select _forEachIndex) == _n) then { _deal pushBack _x; }; } forEach _entries;
+    } forEach [0, 1, 2];
+};
 // (in the opening nearly every group gets its order here: as many in one go as fit into "openingSlice", one
 // at least, with a frame between them. All of a large army in one frame would stop the server for a second or more)
 private _slice = if (canSuspend && { (_cmd getOrDefault ["opening", false]) isEqualTo true }) then { [_cmd, "openingSlice"] call AIC_fnc_getSetting } else { 0 };
 if (_slice > 0) then {
     private _i = 0;
-    while { _i < count _entries } do {
+    while { _i < count _deal } do {
         isNil {
             private _end = diag_tickTime + _slice;
-            while { _i < count _entries } do {
-                (_entries select _i) call _fnc_idle;
+            while { _i < count _deal } do {
+                (_deal select _i) call _fnc_idle;
                 _i = _i + 1;
                 if (diag_tickTime >= _end) then { break };
             };
@@ -633,7 +653,7 @@ if (_slice > 0) then {
         sleep 0.001;
     };
 } else {
-    { _x call _fnc_idle; } forEach _entries;
+    { _x call _fnc_idle; } forEach _deal;
 };
 
 // ------------------------------------------------------------ 4a. the posts before the patrols

@@ -641,6 +641,7 @@ Each cycle the general parks a group when all of these hold:
   enemy unit within `dynSimWakeRange` (surrendered or captured units don't
   count),
 - it is not the last patrol of its place that is awake: one always stays awake
+  (a place without a patrol may be parked as a whole, see `garrisonPatrols`)
   as the eyes of the garrison.
 
 It wakes a group when:
@@ -921,7 +922,7 @@ When a threat cluster comes within 800 m of a garrisoned objective's edge, the
 garrison **stands to**. Its patrols come in and take positions facing the
 threat, no new patrols start, and armed vehicles on the wrong side of the town
 move across. Once the threat has been gone for five minutes and the group has not
-been engaged for two, the patrols go back out.
+been engaged for two, the patrols go back out, as many as `garrisonPatrols` allows.
 
 **Intruders** (`huntIntruders`). When a place has raised its alarm and the enemy
 inside it is weak (one or two groups, no stronger than an APC and a few men, half
