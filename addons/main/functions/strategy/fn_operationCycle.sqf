@@ -285,7 +285,9 @@ private _fnc_aims = {
 // around the old one goes
 private _fnc_shift = {
     params ["_to"];
-    if ((_op get "reserveTo") isEqualTo (_op get "main") && {(call _fnc_reserveCount) > 0}) then {_op set ["reserveTo", ""]};
+    // (whoever still has the mark, broken or not: he would be tied to the old place)
+    if ((_op get "reserveTo") isEqualTo (_op get "main")
+        && {((values _groupData) findIf {_x isEqualType createHashMap && {(_x getOrDefault ["opReserve", false]) isEqualTo true}}) >= 0}) then {_op set ["reserveTo", ""]};
     _op set ["supports", (_op get "supports") - [_to]];
     _op set ["main", _to];
     (_byId get _to) deleteAt "tooWeak";

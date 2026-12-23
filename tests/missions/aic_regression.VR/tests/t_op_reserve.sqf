@@ -205,6 +205,24 @@ private _fnc_after = { // where the reserve goes after the next cycle, with this
 };
 private _to4 = [[], [time + 600], [-1, "RETREAT"], [-1, "IDLE", createHashMapFromArray [["phase", "WAIT"]]]] apply { _x call _fnc_after };
 [_id, _to4 isEqualTo [_tid, "", "", ""], format ["one squad of the reserve that was sent in is not there yet: no new one; it is broken, on the run, gone back for new men: a new one can form (sent to: %1)", _to4]] call AIC_T_check;
+// (it broke on its way into the main attack, which fails: a supporting attack is the main one now, and
+// the reserve is not tied to the place nobody attacks any more)
+[_tid] call _fnc_state;
+_c set ["stance", "OFFENSIVE"];
+[_attackers, "ATTACK", _mill] call _fnc_give;
+{ { _x setPosATL ((_mill get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _x) } forEach _attackers;
+_op = _c get "operation";
+_op set ["supports", [_millId]];
+_op set ["men", createHashMapFromArray [[_millId, (_op get "men") get _tid]]];
+_c set ["assaults", createHashMapFromArray [[_millId, createHashMapFromArray [["id", _millId], ["key", "m"], ["pos", _mill get "pos"], ["stage", []], ["state", "GO"], ["time", time], ["goTime", time], ["contactTime", time]]]]];
+_town set ["failedUntil", time + 600];
+{ (_x call _fnc_rec) set ["brokenUntil", time + 600] } forEach _reserve;
+[_c] call AIC_fnc_scoreObjectives;
+[_c] call AIC_fnc_operationCycle;
+{ (_x call _fnc_rec) set ["brokenUntil", -1] } forEach _reserve;
+_town deleteAt "failedUntil";
+_op = _c getOrDefault ["operation", createHashMap];
+[_id, (_op getOrDefault ["main", ""]) == _millId && { (_op getOrDefault ["reserveTo", _tid]) in ["", _millId] }, format ["it broke on its way into the main attack, that failed, and '%1' is the main one now: it is not tied to the old place ('%2')", _op getOrDefault ["main", ""], _op getOrDefault ["reserveTo", "-"]]] call AIC_T_check;
 { { _x setPosATL (_basePos vectorAdd [random 40, random 40, 0]) } forEach (units _x) } forEach _attackers;
 _town set ["owner", east];
 _mill set ["owner", west];
