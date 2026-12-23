@@ -132,18 +132,14 @@ if (
     ([_cmd, _aPos, AIC_PICKUP_DANGER_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo []
     || { ([_cmd, _bPos, AIC_PICKUP_DANGER_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo [] }
 ) exitWith { false };
-private _aaDanger = ((_cmd getOrDefault ["threats", []]) + (_cmd getOrDefault ["knownEnemies", []])) findIf {
-    if !(_x isEqualType createHashMap) then { false } else {
-        private _aa = _x getOrDefault ["aaLevel", 0];
-        private _stamp = _x getOrDefault ["lastSeen", _x getOrDefault ["newestSeen", -1e6]];
-        private _ap = _x getOrDefault ["pos", []];
-        _aa isEqualType 0 && { _aa >= 2 }
-            && { _stamp isEqualType 0 } && { (time - _stamp) <= 120 }
-            && { _ap isEqualType [] } && { count _ap >= 2 }
-            && { (_ap distance2D _aPos) <= 1500 || { (_ap distance2D _bPos) <= 1500 } }
-    }
+private _aaDanger = ([_cmd] call AIC_fnc_airDefences) select {
+    _x params ["_ap", "_aa"];
+    _aa >= 2 && { (_ap distance2D _aPos) <= 1500 || { (_ap distance2D _bPos) <= 1500 } }
 };
-if (_aaDanger >= 0) exitWith { false };
+if (_aaDanger isNotEqualTo []) exitWith {
+    { (_x select 2) set ["wanted", time]; } forEach _aaDanger;
+    false
+};
 
 _cmd set ["airlifts", _lifts];
 private _n = count _men;
