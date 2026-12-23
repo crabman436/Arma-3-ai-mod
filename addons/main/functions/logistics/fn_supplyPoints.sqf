@@ -46,13 +46,8 @@ private _points = [];
             private _place = _places param [_x, []];
             if ((_place param [4, ""]) isNotEqualTo "SUPPLY" || {!alive _v} || {(abs (speed _v)) > 1}
                 || {(_v distance2D (_place select 0)) > 20}) then {continue};
-            private _roles = ([_v] call AIC_fnc_supplyRoles) select {
-                switch (_x) do {
-                    case "repair": {(getRepairCargo _v) > 0};
-                    case "fuel": {(getFuelCargo _v) > 0};
-                    default {(getAmmoCargo _v) > 0};
-                }
-            };
+            private _cargo = [_v] call AIC_fnc_truckCargo;
+            private _roles = ([_v] call AIC_fnc_supplyRoles) select {(_cargo select (["repair", "fuel", "ammo"] find _x)) > 0};
             if (_roles isNotEqualTo []) then {_points pushBack [_place select 5, _roles, _v, "TRUCK", _id]};
         } forEach _claims;
     };

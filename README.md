@@ -1434,6 +1434,10 @@ at night they keep closer, stop longer and move in file.
 
 ### Supply trucks
 
+(With **ACE3** loaded the game's own cargo of these trucks is empty: ACE takes it out, because its players
+repair, refuel and rearm by hand. The commanders then keep a count of their own for each truck, so their
+supply works as described here. What players take out of a truck with ACE is not taken off it.)
+
 A vehicle needs supply when it has more than 30 % damage or can't move, less
 than 25 % fuel, or most magazines empty. How it gets it depends on what it is:
 
@@ -2533,7 +2537,7 @@ from the RPT:
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
   fought over (`t_contested`), late reports
   (`t_reports`), wounded men (`t_wounded`,
-  `t_wounded_edges`) and their collecting point (`t_wounded_point`), ammunition (`t_ammo`), surrender
+  `t_wounded_edges`) and their collecting point (`t_wounded_point`), ammunition (`t_ammo`), supply trucks with ACE3 (`t_truck_cargo`), surrender
   (`t_surrender`), air defences (`t_airdefence`), guns that move and answer
   (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), whom the trucks serve first (`t_rides_first`), help for a place under attack before everything else (`t_rides_help`), trucks that drive ahead and pick up squads on the march (`t_rides_ahead`), a truck that stands near the front in calm times (`t_front_truck`), supply convoys (`t_convoy`), depots (`t_depots`), planes
   against a parked vehicle (`t_cas_vehicle`), vehicles that wait for their turn in

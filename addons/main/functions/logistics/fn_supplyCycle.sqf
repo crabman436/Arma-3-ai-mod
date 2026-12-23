@@ -116,7 +116,7 @@ private _fnc_getCargo = {
     params ["_truck", "_idx"];
     private _cv = _cargoOverride get (hashValue _truck);
     if (isNil "_cv") then {
-        _cv = [getRepairCargo _truck, getFuelCargo _truck, getAmmoCargo _truck];
+        _cv = [_truck] call AIC_fnc_truckCargo;
         _cargoOverride set [hashValue _truck, _cv];
     };
     _cv select _idx
@@ -125,7 +125,7 @@ private _fnc_setCargoLocal = {
     params ["_truck", "_idx", "_val"];
     private _cv = _cargoOverride get (hashValue _truck);
     if (isNil "_cv") then {
-        _cv = [getRepairCargo _truck, getFuelCargo _truck, getAmmoCargo _truck];
+        _cv = [_truck] call AIC_fnc_truckCargo;
     };
     _cv set [_idx, _val];
     _cargoOverride set [hashValue _truck, _cv];
@@ -225,7 +225,7 @@ private _fnc_serve = {
         if (_i < 0) then {continue};
         private _nv = (([_truck, _i] call _fnc_getCargo) - 0.25) max 0;
         [_truck, _i, _nv] call _fnc_setCargoLocal;
-        [_truck, ["setRepairCargo", "setFuelCargo", "setAmmoCargo"] select _i, _nv] call AIC_fnc_do;
+        [_truck, _x, _nv] call AIC_fnc_truckCargo;
     } forEach _todo;
 };
 
@@ -402,7 +402,7 @@ private _safe = createHashMap;
             if (_has < 0.99) then {
                 private _new = _has + ([_cmd, _refillObj, _x, 1 - _has] call AIC_fnc_baseStock);
                 [_truck, _i, _new] call _fnc_setCargoLocal;
-                [_truck, ["setRepairCargo", "setFuelCargo", "setAmmoCargo"] select _i, _new] call AIC_fnc_do;
+                [_truck, _x, _new] call AIC_fnc_truckCargo;
             };
         } forEach ([_truck] call AIC_fnc_supplyRoles);
     };

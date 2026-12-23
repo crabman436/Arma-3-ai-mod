@@ -279,6 +279,7 @@ class CfgFunctions
             class nearestBase {};
             class needCycle {};
             class supplyRoles {};
+            class truckCargo {};
             class supplyCycle {};
             class baseStock {};
             class depotAt {};

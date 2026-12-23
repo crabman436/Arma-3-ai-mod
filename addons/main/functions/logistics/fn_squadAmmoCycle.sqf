@@ -96,7 +96,7 @@ if (_low isNotEqualTo []) then {
         _i = _points findIf {((_x select 0) distance2D _l) < AIC_AMMO_REACH};
         if (_i >= 0) then {
             private _src = (_points select _i) select 2;
-            if (!isNull _src && {((_points select _i) select 3) isEqualTo "TRUCK"}) then {[_src, "setAmmoCargo", ((getAmmoCargo _src) - _need) max 0] call AIC_fnc_do};
+            if (!isNull _src && {((_points select _i) select 3) isEqualTo "TRUCK"}) then {[_src, "ammo", (([_src] call AIC_fnc_truckCargo) select 2) - _need] call AIC_fnc_truckCargo};
             [_rec, "at a supply point"] call _fnc_fill;
             continue;
         };
@@ -126,7 +126,7 @@ private _going = [];
     _going pushBack (_errand get "pos");
     if (_state isEqualTo "GO" || {_detail < AIC_SUPPLY_WORK_TIME}) then {continue};
     private _truck = objectParent ([_rec get "group", false] call AIC_fnc_groupLeader);
-    private _cargo = getAmmoCargo _truck;
+    private _cargo = ([_truck] call AIC_fnc_truckCargo) select 2;
     {
         private _l = [_x get "group", false] call AIC_fnc_groupLeader;
         if (isNull _l || {(_l distance2D _truck) > AIC_AMMO_REACH} || {(_x getOrDefault ["ammo", 1]) >= AIC_AMMO_TOPUP}) then {continue};
@@ -135,7 +135,7 @@ private _going = [];
         _cargo = (_cargo - _need) max 0;
         [_x, "from the truck"] call _fnc_fill;
     } forEach _low;
-    [_truck, "setAmmoCargo", _cargo] call AIC_fnc_do;
+    [_truck, "ammo", _cargo] call AIC_fnc_truckCargo;
     [_cmd, _rec] call AIC_fnc_errandEnd;
 } forEach _records;
 
