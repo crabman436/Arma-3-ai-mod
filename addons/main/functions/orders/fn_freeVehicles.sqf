@@ -1,0 +1,158 @@
+/*
+ * Name: AIC_fnc_freeVehicles
+ * Description:
+ *   Frees ground vehicles that are stuck (server; setting
+ *   "freeStuckVehicles"; once per commander cycle, before
+ *   AIC_fnc_monitorOrders). AI drivers do not see small solid things
+ *   (runway lights, bollards, low walls) and stand in front of them with the
+ *   engine running for good; the same order again does not help. Right
+ *   beside one the engine finds no way at all, passes over the waypoint and
+ *   never sets out.
+ *   Stuck: an AI driver who is under way (a planned move of more than
+ *   AIC_JAM_FAR m, free to move) and has not got
+ *   AIC_JAM_MOVE m further for AIC_JAM_TIME s. Not: in combat, engaged in
+ *   the last minute, with a player aboard, towed or towing, or waiting
+ *   behind another vehicle that is under way (a column, a crossing).
+ *   What is done, one step per cycle:
+ *     1.-2. it backs off a few metres (not with something behind it) and
+ *           its driver plans the way again,
+ *     3.    with no player within AIC_JAM_PLAYER m it is set on clear, level
+ *           ground up to AIC_JAM_SHIFT m away, on the side it wants to go.
+ *           With players near by it backs off again instead.
+ *   Vehicles a headless client runs are judged by their waypoint, as their
+ *   driver's plan is not known here.
+ *   Vehicle variable "AIC_jam" = [position, since, steps, where the first
+ *   step was taken]; the steps start afresh once it is AIC_JAM_CLEAR m away
+ *   from there.
+ *
+ * Parameters:
+ *   0: HASHMAP - commander
+ *
+ * Returns:
+ *   NUMBER - vehicles helped
+ *
+ * Example:
+ *   [_cmd] call AIC_fnc_freeVehicles;
+ */
+
+#include "\z\aic\addons\main\script_component.hpp"
+
+params [["_cmd", createHashMap, [createHashMap]]];
+
+if (!isServer || {count _cmd == 0}) exitWith {0};
+if !(([_cmd, "freeStuckVehicles"] call AIC_fnc_getSetting) isEqualTo true) exitWith {0};
+
+private _side = _cmd getOrDefault ["side", sideUnknown];
+
+// where the driver is heading ([] = nowhere)
+private _fnc_aim = {
+    params ["_v", "_grp"];
+    private _d = driver _v;
+    if (local _d) exitWith {
+        if ((stopped _d) || {!(_d checkAIFeature "MOVE")} || {!(_d checkAIFeature "PATH")}) exitWith {[]};
+        (expectedDestination _d) params ["_p", "_mode"];
+        if (_mode in ["DoNotPlan", "DoNotPlanFormation"]) exitWith {[]};
+        [_p select 0, _p select 1, 0]
+    };
+    private _i = currentWaypoint _grp;
+    if (_i >= count (waypoints _grp) || {!((waypointType [_grp, _i]) in ["MOVE", "SAD", "GETOUT", "TR UNLOAD"])}) exitWith {[]};
+    private _p = waypointPosition [_grp, _i];
+    [_p select 0, _p select 1, 0]
+};
+
+private _helped = 0;
+private _seen = [];
+{
+    private _rec = _y;
+    if !(_rec isEqualType createHashMap) then {continue};
+    private _grp = _rec getOrDefault ["group", grpNull];
+    if (isNull _grp) then {continue};
+    private _hit = _rec getOrDefault ["lastEngaged", -1e6];
+    private _busy = behaviour (leader _grp) isEqualTo "COMBAT" || {_hit isEqualType 0 && {(time - _hit) < 60}};
+    {
+        private _v = objectParent _x;
+        if (isNull _v || {_v in _seen}) then {continue};
+        if (_x isNotEqualTo (driver _v)) then {continue};
+        _seen pushBack _v;
+        if (!alive _x || {isPlayer _x} || {!(_v isKindOf "LandVehicle")}) then {continue};
+        private _aim = if (_busy || {!canMove _v} || {(fuel _v) <= 0} || {!simulationEnabled _v}
+            || {!isNull (attachedTo _v)} || {!isNull (ropeAttachedTo _v)} || {(ropeAttachedObjects _v) isNotEqualTo []}
+            || {(abs (speed _v)) > 3} || {((crew _v) findIf {isPlayer _x}) >= 0}) then {[]} else {[_v, _grp] call _fnc_aim};
+        if (_aim isEqualTo [] || {(_aim distance2D _v) < AIC_JAM_FAR}) then {
+            _v setVariable ["AIC_jam", nil];
+            continue;
+        };
+        private _pos = getPosATL _v;
+        private _jam = _v getVariable ["AIC_jam", []];
+        if (_jam isEqualTo [] || {((_jam select 0) distance2D _pos) > AIC_JAM_MOVE}) then {
+            private _near = _jam isNotEqualTo [] && {((_jam select 3) distance2D _pos) < AIC_JAM_CLEAR};
+            _v setVariable ["AIC_jam", [_pos, time, if (_near) then {_jam select 2} else {0}, if (_near) then {_jam select 3} else {_pos}]];
+            continue;
+        };
+        _jam params ["", "_since", "_step", "_first"];
+        if ((time - _since) < AIC_JAM_TIME) then {continue};
+
+        // behind another one that is under way: it waits, it is not stuck
+        private _dir = getDir _v;
+        private _len = ((boundingBoxReal _v) select 1 select 1) max 3;
+        private _others = ((_v getPos [_len + 5, _dir]) nearEntities [["LandVehicle"], 7]) - [_v];
+        if ((_others findIf {alive (driver _x) && {isEngineOn _x} && {count (_x getVariable ["AIC_jam", []]) == 0 || {((_x getVariable "AIC_jam") select 2) == 0}}}) >= 0) then {continue};
+
+        private _done = "";
+        private _players = (allPlayers findIf {(_x distance2D _v) < AIC_JAM_PLAYER}) >= 0;
+        if (_step >= 2 && {!_players}) then {
+            // clear ground near by, on the side it wants to go
+            private _to = _v getDir _aim;
+            private _size = ((boundingBoxReal _v) select 2) * 0.4 max 4;
+            private _spot = [];
+            {
+                private _r = _x;
+                {
+                    private _p = _v getPos [_r, _to + _x];
+                    _p = [_p select 0, _p select 1, 0];
+                    if (!surfaceIsWater _p && {(_p isFlatEmpty [_size, -1, 0.4, _size, 0, false, _v]) isNotEqualTo []}
+                        && {(nearestTerrainObjects [_p, [], _size + 1, false, true]) isEqualTo []}
+                        && {((nearestObjects [_p, [], _size + 1]) findIf {_x isNotEqualTo _v && {!(_x isKindOf "Logic")} && {(sizeOf typeOf _x) > 0}
+                            && {((boundingBoxReal _x) select 1 select 2) > 0.1}}) < 0}) exitWith {_spot = _p};
+                } forEach [0, 30, -30, 60, -60, 90, -90, 135, -135, 180];
+                if (_spot isNotEqualTo []) exitWith {};
+            } forEach [12, 18, AIC_JAM_SHIFT];
+            if (_spot isEqualTo []) exitWith {};
+            _v setVehiclePosition [_spot, [], 0, "NONE"];
+            [_v, "setVelocity", [0, 0, 0]] call AIC_fnc_do;
+            _done = format ["set on clear ground %1 m away", round (_pos distance2D _spot)];
+        };
+        if (_done isEqualTo "") then {
+            private _behind = _v getPos [_len + 4, _dir + 180];
+            if (((_behind nearEntities [["LandVehicle", "Man", "Air"], 5]) - (crew _v) - [_v]) isEqualTo []) then {
+                [_v] spawn {
+                    params ["_v"];
+                    for "_i" from 1 to 8 do {
+                        if (!alive _v) exitWith {};
+                        [_v, "setVelocity", ((vectorDir _v) vectorMultiply -3) vectorAdd [0, 0, 0.2]] call AIC_fnc_do;
+                        sleep 0.25;
+                    };
+                };
+                _done = "backs off";
+            };
+        };
+        // the way is planned again from there (a waypoint passed over on the
+        // spot: back to it, the one after it only holds)
+        private _i = currentWaypoint _grp;
+        if (_v isEqualTo (vehicle (leader _grp)) && {_i < count (waypoints _grp)}) then {
+            if (_i > 0 && {(waypointType [_grp, _i]) isEqualTo "HOLD"} && {(waypointType [_grp, _i - 1]) isEqualTo "MOVE"}
+                && {((waypointPosition [_grp, _i - 1]) distance2D _v) > AIC_JAM_FAR}) then {_i = _i - 1};
+            [_grp, "setCurrentWaypoint", [_grp, _i]] call AIC_fnc_do;
+        } else {
+            [_v, "doMove", _aim] call AIC_fnc_do;
+        };
+        // (measured from here on; the third step again after three pauses)
+        _v setVariable ["AIC_jam", [getPosATL _v, [time, time + 3 * AIC_JAM_TIME] select (_step >= 3), _step + 1, _first]];
+        if (_done isNotEqualTo "") then {
+            _helped = _helped + 1;
+            ["%1: %2 of group %3 is stuck at %4, it %5", [_side, typeOf _v, groupId _grp, _pos apply {round _x}, _done]] call AIC_fnc_log;
+        };
+    } forEach (units _grp);
+} forEach (_cmd getOrDefault ["groupData", createHashMap]);
+
+_helped

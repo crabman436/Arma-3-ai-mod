@@ -137,6 +137,7 @@ _infPlan append _otherPlan;
 [_cmd] call AIC_fnc_fortifyCycle; if (_prof) then { ["fortifyCycle"] call _fnc_prof; };
 
 // 10. follow up on running orders
+[_cmd] call AIC_fnc_freeVehicles; if (_prof) then { ["freeVehicles"] call _fnc_prof; };
 [_cmd] call AIC_fnc_monitorOrders; if (_prof) then { ["monitorOrders"] call _fnc_prof; };
 [_cmd] call AIC_fnc_assaultCycle; if (_prof) then { ["assaultCycle"] call _fnc_prof; };
 
