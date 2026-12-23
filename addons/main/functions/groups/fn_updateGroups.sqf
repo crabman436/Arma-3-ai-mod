@@ -196,6 +196,10 @@ if (_useMorale) then {
         } else {
             // --- Power ---
             private _power = [_grp] call AIC_fnc_groupPower;
+            // (a squad that is running out of ammunition: AIC_fnc_squadAmmoCycle)
+            if ((_record getOrDefault ["ammo", 1]) < AIC_AMMO_LOW && {(_record getOrDefault ["type", "INF"]) isEqualTo "INF"}) then {
+                _power = _power * (0.5 + 0.5 * (_record get "ammo") / AIC_AMMO_LOW);
+            };
             _record set ["power", _power];
             _totalPower = _totalPower + _power;
 

@@ -35,6 +35,12 @@ class CfgFunctions
             class spreadCycle {};
             class groupPower {};
             class updateGroups {};
+            class manHit {};
+            class manDown {};
+            class manUp {};
+            class treatMan {};
+            class carryMan {};
+            class woundedCycle {};
             class availableGroups {};
             class attachGroupEHs {};
             class groupEngaged {};
@@ -175,6 +181,8 @@ class CfgFunctions
             class supplyCycle {};
             class baseStock {};
             class convoyCycle {};
+            class squadAmmo {};
+            class squadAmmoCycle {};
             class errandTruck {};
             class errandStart {};
             class errandState {};
