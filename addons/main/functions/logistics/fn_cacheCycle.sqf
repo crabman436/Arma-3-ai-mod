@@ -128,6 +128,8 @@ private _cached = 0;
 private _back = 0;
 private _men = 0;
 private _pulls = 0;
+// (the men sent into the running operation are counted one by one, AIC_fnc_operationCycle: stored ones would pass for dead)
+private _opN = (_cmd getOrDefault ["operation", createHashMap]) getOrDefault ["n", -2];
 {
     private _rec = _x;
     private _grp = _rec get "group";
@@ -192,7 +194,7 @@ private _pulls = 0;
         && { count (_rec getOrDefault ["recover", createHashMap]) == 0 }
         // (so is the one to an attack: AIC_fnc_waitForRide)
         && { (time - ((_rec getOrDefault ["rideWait", []]) param [1, -1e6])) > (3 * AIC_WAVE_RETRY + 30) }
-        && { (_alive findIf { isPlayer _x || { !isNull objectParent _x } }) < 0 }
+        && { (_alive findIf { isPlayer _x || { !isNull objectParent _x } || { (_x getVariable ["AIC_operation", -1]) == _opN } }) < 0 }
         && { !([_lpos, _dist] call _fnc_near) };
     if (!_ok) then {
         _rec deleteAt "cacheSeen";

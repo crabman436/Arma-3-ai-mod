@@ -152,9 +152,13 @@ of groups.
 | `params` / `param` | `BIS_fnc_param` | 14× faster |
 
 **Scheduled vs unscheduled code:**
-- Only `AIC_fnc_commanderLoop` is spawned (scheduled), because it needs `sleep`.
-  No other function spawns a script: work that has to wait (for example
-  infantry moving into buildings) is done one step per commander cycle.
+- The commander is one scheduled script, `AIC_fnc_commanderLoop`. Work that has
+  to wait (for example infantry moving into buildings) is done one step per
+  commander cycle. A script of its own (`spawn`) is only for what has to be
+  followed every few seconds or faster, such as men on ropes, a parachute drop, a
+  helicopter on its way in, suppressing fire or the watch at a vehicle post, or
+  has to wait for the next frame (`deleteGroup`, section 10). It ends when its
+  job is done.
 - Everything the loop calls with `call` (the whole `AIC_fnc_commanderCycle`)
   **runs scheduled too**: the engine can suspend it between any two
   statements, and event handlers (unscheduled) can run in that gap.

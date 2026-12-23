@@ -32,6 +32,9 @@
  *   the truck does all it can: setDamage 0, setFuel 1, and ammo refill
  *   (AIC_fnc_rearmVehicle), each using a quarter of that cargo, and the crew is told to
  *   get back in.
+ *   The engine itself draws such trucks to a vehicle that has run dry and
+ *   keeps them there: a truck that stands still on its way beside a vehicle
+ *   it can help serves that one first (record key "supplyBy": since when).
  *   A job ends when it is done, or the target is gone, in danger, or not
  *   reached in AIC_SUPPLY_TIMEOUT seconds. After a completed service, if the
  *   truck still has stock and another safe needy vehicle is within 600 m, it
@@ -211,6 +214,19 @@ private _fnc_finish = {
     [_rec, true] call AIC_fnc_setIdle;
 };
 
+// what the truck has to give, a quarter of its load each
+private _fnc_serve = {
+    params ["_truck", "_target", "_todo"];
+    [_target, _todo] call AIC_fnc_serviceVehicle;
+    {
+        private _i = ["repair", "fuel", "ammo"] find _x;
+        if (_i < 0) then {continue};
+        private _nv = (([_truck, _i] call _fnc_getCargo) - 0.25) max 0;
+        [_truck, _i, _nv] call _fnc_setCargoLocal;
+        [_truck, ["setRepairCargo", "setFuelCargo", "setAmmoCargo"] select _i, _nv] call AIC_fnc_do;
+    } forEach _todo;
+};
+
 // ------------------------------------------------------------ running jobs
 private _served = 0;
 private _taken = [];
@@ -269,6 +285,27 @@ private _taken = [];
             // also restarts a waypoint the truck had already finished
             [_grp, "setCurrentWaypoint", [_grp, _i]] call AIC_fnc_do;
         };
+        // the engine sends fuel, ammunition and repair trucks by itself to a
+        // vehicle that has run out and keeps them there, whatever their
+        // waypoint: that one is served first, then the truck drives on
+        private _dry = objNull;
+        if ((abs (speed _truck)) < 1) then {
+            private _near = ((_truck nearEntities [["LandVehicle"], AIC_SUPPLY_REACH]) - [_truck]) select {
+                (side (group (effectiveCommander _x))) isEqualTo _side && {!isPlayer (effectiveCommander _x)} && {[_x] call _fnc_serviceable}
+                    && {(([_x] call _fnc_wants) findIf {_x in _stock}) >= 0}
+            };
+            _dry = _near param [0, objNull];
+        };
+        if (isNull _dry) then {_rec deleteAt "supplyBy"} else {
+            private _since = _rec getOrDefault ["supplyBy", time, true];
+            if ((time - _since) < AIC_SUPPLY_WORK_TIME) then {continue};
+            _rec deleteAt "supplyBy";
+            private _wants = ([_dry] call _fnc_wants) select {_x in _stock};
+            [_truck, _dry, _wants] call _fnc_serve;
+            _served = _served + 1;
+            ["%1: supply truck %2 (%3) serviced %4 on its way: %5", [_side, groupId _grp, typeOf _truck, typeOf _dry, _wants]] call AIC_fnc_log;
+            [_grp, "setCurrentWaypoint", [_grp, _rec getOrDefault ["supplyWp", 0]]] call AIC_fnc_do;
+        };
         continue;
     };
 
@@ -279,22 +316,7 @@ private _taken = [];
     };
     if ((time - _arrive) < AIC_SUPPLY_WORK_TIME) then {continue};
 
-    [_target, _todo] call AIC_fnc_serviceVehicle;
-    if ("repair" in _todo) then {
-        private _nv = (([_truck, 0] call _fnc_getCargo) - 0.25) max 0;
-        [_truck, 0, _nv] call _fnc_setCargoLocal;
-        [_truck, "setRepairCargo", _nv] call AIC_fnc_do;
-    };
-    if ("fuel" in _todo) then {
-        private _nv = (([_truck, 1] call _fnc_getCargo) - 0.25) max 0;
-        [_truck, 1, _nv] call _fnc_setCargoLocal;
-        [_truck, "setFuelCargo", _nv] call AIC_fnc_do;
-    };
-    if ("ammo" in _todo) then {
-        private _nv = (([_truck, 2] call _fnc_getCargo) - 0.25) max 0;
-        [_truck, 2, _nv] call _fnc_setCargoLocal;
-        [_truck, "setAmmoCargo", _nv] call AIC_fnc_do;
-    };
+    [_truck, _target, _todo] call _fnc_serve;
     // a crew that bailed out climbs back in
     {
         private _out = (units (_x get "group")) select {alive _x && {isNull objectParent _x} && {(assignedVehicle _x) isEqualTo _target}};

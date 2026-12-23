@@ -8,11 +8,12 @@
  *       follows its waypoints' own behaviour. Each unit's pre-march
  *       AUTOCOMBAT state is saved and restored on its owning machine
  *       ("marchAutoCombat" command via AIC_fnc_do);
- *     - vehicles the group drives stay on roads (forceFollowRoad), and a
- *       convoy of several vehicles keeps column spacing
+ *     - a convoy of several vehicles keeps column spacing
  *       (AIC_CONVOY_SEPARATION) with its lead vehicle held to
- *       AIC_CONVOY_SPEED so the others keep up. Since Arma 3 has no getters
- *       for forceFollowRoad / limitSpeed / setConvoySeparation, each
+ *       AIC_CONVOY_SPEED so the others keep up. No forceFollowRoad: drivers
+ *       take the roads anyway, and with it they stop for good at junctions
+ *       where the engine's road network has a gap. Since Arma 3 has no
+ *       getters for limitSpeed / setConvoySeparation, each
  *       AIC-applied override is marked on the vehicle so off-march only
  *       clears what AIC set (never clobbering pre-existing single-vehicle
  *       speed limits or spacing, and guarding maxSpeed 0).
@@ -74,10 +75,6 @@ if (!_on) then {
 if (_vehicles isEqualTo []) exitWith {_on};
 
 if (_on) then {
-    {
-        _x setVariable ["AIC_marchRoad", true];
-        [_x, "forceFollowRoad", true] call AIC_fnc_do;
-    } forEach _vehicles;
     // the convoy follows its lead vehicle (one of its own land vehicles);
     // spacing and lead speed limit apply only to multi-vehicle convoys,
     // leaving single vehicles' limits and spacing untouched
@@ -96,10 +93,6 @@ if (_on) then {
     _group setVariable ["AIC_marchVehicles", _vehicles];
 } else {
     {
-        if (_x getVariable ["AIC_marchRoad", false]) then {
-            _x setVariable ["AIC_marchRoad", nil];
-            [_x, "forceFollowRoad", false] call AIC_fnc_do;
-        };
         if (_x getVariable ["AIC_marchSpeed", false]) then {
             _x setVariable ["AIC_marchSpeed", nil];
             // documented reset: a negative value does not clear the cap (it caps at 1 km/h),
