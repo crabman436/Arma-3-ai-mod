@@ -152,19 +152,20 @@ if (_p isEqualType [] && { count _p >= 2 }) then {
     _p = [];
 };
 if (_p isEqualTo []) then {
-    private _radii = [((AIC_LZ_SEPARATION + 40) min _maxR) max 25, _maxR];
+    // with room for the rotors, else at least flat and empty
+    private _r1 = ((AIC_LZ_SEPARATION + 40) min _maxR) max 25;
     {
-        private _rad = _x;
+        _x params ["_rad", "_roomy"];
         {
             private _q = _c getPos [_rad, _x];
             _q = [_q select 0, _q select 1, 0];
             if (!surfaceIsWater _q && { (_q distance2D _c) >= 20 } && { (_q distance2D _c) <= _maxR }
                 && { [_q] call _fnc_clearBusy } && { [_q] call _fnc_notBad }
                 && { (_q isFlatEmpty [12, -1, 0.25, 12, 0, false]) isNotEqualTo [] }
-                && { ([_q, _veh, 0] call AIC_fnc_clearLz) isNotEqualTo [] }) exitWith { _p = _q; };
+                && { !_roomy || { ([_q, _veh, 0] call AIC_fnc_clearLz) isNotEqualTo [] } }) exitWith { _p = _q; };
         } forEach [0, 90, 180, 270, 45, 135, 225, 315];
         if (_p isNotEqualTo []) exitWith {};
-    } forEach _radii;
+    } forEach [[_r1, true], [_maxR, true], [_r1, false], [_maxR, false]];
 };
 // (home: the spot itself rather than nothing, it took off from there)
 if (_p isEqualTo [] && { _isHome }) then { _p = _c; };

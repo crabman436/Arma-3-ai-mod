@@ -1,6 +1,7 @@
 // R04: transport helicopters land with two squads aboard at eight places of the
 // island at once. Every contact, every hit and the last seconds before a loss
 // are logged. More rounds: AIC_T_ROUNDS (default 1, about 4 minutes each)
+#include "\z\aic\addons\main\script_component.hpp"
 private _id = "LANDINGS";
 private _cls = "B_Heli_Transport_03_F";
 private _rounds = missionNamespace getVariable ["AIC_T_ROUNDS", 1];
@@ -41,6 +42,7 @@ private _lost = 0;
 private _landed = 0;
 private _menLost = 0;
 private _hurt = 0;
+private _apart = 1e9;
 for "_round" from 1 to _rounds do {
     private _c = [west, [["useParadrop", false], ["useAirlift", false], ["useFastRope", false], ["fortifyObjectives", false], ["cacheDistance", 0], ["heliTransportDistance", 1500], ["transportMinDistance", 1000]]] call AIC_T_cmd;
     private _gd = _c get "groupData";
@@ -91,6 +93,8 @@ for "_round" from 1 to _rounds do {
     } forEach _jobs;
     private _riding = (_jobs apply { _x select 2 }) apply { { ((_gd getOrDefault [hashValue _x, createHashMap]) getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" } count _x };
     diag_log text format ["AIC_TEST|%1|INFO|round %2: squads on each helicopter's job %3, drops %4", _id, _round, _riding, _jobs apply { (((_gd getOrDefault [hashValue (_x select 1), createHashMap]) getOrDefault ["dropPos", []]) select [0, 2]) apply { round _x } }];
+    private _drops = (_jobs apply { (_gd getOrDefault [hashValue (_x select 1), createHashMap]) getOrDefault ["dropPos", []] }) select { count _x >= 2 };
+    { private _a = _x; private _i = _forEachIndex; { if (_forEachIndex > _i) then { _apart = _apart min (_a distance2D _x) }; } forEach _drops; } forEach _drops;
     private _t0 = time;
     private _next = 0;
     private _ring = createHashMap;
@@ -151,6 +155,7 @@ for "_round" from 1 to _rounds do {
     sleep 3;
 };
 AIC_T_track = nil;
+[_id, _apart >= AIC_LZ_SEPARATION, format ["the landing spots of two helicopters are %1 m apart or more", round _apart]] call AIC_T_check;
 [_id, _lost == 0, format ["%1 of %2 helicopters lost", _lost, _flights]] call AIC_T_check;
 [_id, _hurt == 0, format ["%1 of %2 damaged on landing", _hurt, _flights]] call AIC_T_check;
 [_id, _landed == _flights, format ["%1 of %2 set their squads down, %3 men lost", _landed, _flights, _menLost]] call AIC_T_check;

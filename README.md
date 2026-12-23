@@ -533,7 +533,8 @@ assembly area, or as soon as the group is engaged or knows of enemies within
 
 Positions come from the engine's own terrain scoring: landing zones on open
 flat ground, assembly areas in woods and folds, flanking points through cover,
-motor pools on flat open ground. Vehicles on overwatch pick high ground that
+motor pools on flat open ground. A helicopter gets a spot with room for its
+rotors: no trees, buildings or power lines near it, and level ground. Vehicles on overwatch pick high ground that
 has a line of sight to the town. Helicopters land on their own helipad at the
 landing zone and in the park, rather than on whatever pad is nearest.
 
