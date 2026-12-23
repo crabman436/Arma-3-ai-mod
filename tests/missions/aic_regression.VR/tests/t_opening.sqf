@@ -44,4 +44,12 @@ _t0 = time;
 waitUntil { sleep 0.1; (_rec get "task") isEqualTo "REINFORCE" || { time - _t0 > 15 } };
 [_id, (_rec get "task") isEqualTo "REINFORCE" && { (_c get "lastPlanTime") == _plan },
     format ["the order goes out %1 s after it is due, without a new cycle (%2)", (time - _due) toFixed 1, _rec get "task"]] call AIC_T_check;
+
+// a new group with the hash of a deleted one, whose record is still there
+private _new = [west, _aPos getPos [120, 180], 4] call AIC_T_squad;
+_gd set [hashValue _new, createHashMapFromArray [["group", grpNull], ["removed", true], ["task", "DEFEND"]]];
+private _reg = [_c] call AIC_fnc_registerGroups;
+private _nr = _gd getOrDefault [hashValue _new, createHashMap];
+[_id, _new in _reg && { (_nr getOrDefault ["group", grpNull]) isEqualTo _new } && { !(_nr getOrDefault ["removed", false]) },
+    format ["a new group is under command at once, whatever stands under its hash (%1, task %2)", _new in _reg, _nr getOrDefault ["task", "none"]]] call AIC_T_check;
 [west] call AIC_fnc_removeCommander;

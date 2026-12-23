@@ -760,7 +760,7 @@ read into the settings of the same name in lower camel case.
 
 ## Changes to existing functions
 
-- `AIC_fnc_registerGroups`: calls `AIC_fnc_attachGroupEHs` for every eligible group without `"AIC_ehAttached"`. Its drop sweep (over a `keys` snapshot) removes every stale record, including the records of dead groups the `"Empty"` handler marked `"removed"`.
+- `AIC_fnc_registerGroups`: a record found under a group's hash counts only when its `"group"` is that group (the engine reuses the hash of a deleted group), else the group is new and replaces it. Calls `AIC_fnc_attachGroupEHs` for every eligible group without `"AIC_ehAttached"`. Its drop sweep (over a `keys` snapshot) removes every stale record, including the records of dead groups the `"Empty"` handler marked `"removed"`.
 - `AIC_fnc_commanderCycle`: `cleanupCycle` after the follow-up steps (`monitorOrders`, `assaultCycle`, `teamCycle`, `spreadCycle`), before `dynSimCycle`.
 - `AIC_fnc_createCommander`: initial keys `"objectiveIndex"` (empty HashMap) and `"deadQueue"` (`[]`); clamps the cleanup settings to ≥ 0.
 - `AIC_fnc_dynSimCycle`: recent `"lastEngaged"` (< 120 s) is a wake condition. The hostile-unit proximity check for parked groups stays: a group frozen by dynamic simulation is blind and fires no `EnemyDetected`.

@@ -25,8 +25,10 @@
  *   variable "AIC_ehAttached"). Its "Empty" handler takes a dead group out
  *   of "groups" at once and marks the record "removed"; the record itself
  *   is dropped by the sweep here (handlers never delete records, because
- *   the scheduled commander cycle may be iterating "groupData"). Server
- *   only.
+ *   the scheduled commander cycle may be iterating "groupData"). The
+ *   engine gives the hash of a deleted group to new ones: a record that is
+ *   not this group's own is replaced, so a fresh group never waits a cycle
+ *   for the old record to go. Server only.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -56,7 +58,12 @@ if (isNil "_groupData" || {!(_groupData isEqualType createHashMap)}) then {
 // --- Passengers sharing a group with a transport crew get their own group
 // (setting "splitPassengers"), so the sweep below registers both parts
 // (only groups without a record: a registered group was checked when it came)
-private _unregistered = (groups _side) select { !((hashValue _x) in _groupData) };
+private _fnc_ownRecord = {
+    params ["_g"];
+    private _r = _groupData getOrDefault [hashValue _g, createHashMap];
+    if (_r isEqualType createHashMap && {(_r getOrDefault ["group", grpNull]) isEqualTo _g}) then {_r} else {createHashMap}
+};
+private _unregistered = (groups _side) select { count ([_x] call _fnc_ownRecord) == 0 };
 if (_unregistered isNotEqualTo []) then { [_commander, _unregistered] call AIC_fnc_splitPassengers; };
 
 // --- Collect currently eligible groups -----------------------------------
@@ -82,18 +89,23 @@ private _registered = [];
     private _grp = _x;
     if (isNull _grp) then {continue};
     private _key = hashValue _grp;
-    private _record = _groupData getOrDefault [_key, createHashMap];
-    if (_record isEqualType createHashMap && {(_record getOrDefault ["removed", false]) isEqualTo true}) then {continue};
+    private _record = [_grp] call _fnc_ownRecord;
+    if ((_record getOrDefault ["removed", false]) isEqualTo true) then {continue};
 
-    private _isNew = count _record == 0 || {!((_record getOrDefault ["group", grpNull]) isEqualTo _grp)};
+    private _isNew = count _record == 0;
     if (_isNew) then {
+        // (the helipads of a dead group that had this hash)
+        private _old = _groupData getOrDefault [_key, createHashMap];
+        if (_old isEqualType createHashMap && {count _old > 0} && {(_old getOrDefault ["task", ""]) isNotEqualTo "TRANSPORTED"}) then {
+            [_old] call AIC_fnc_deleteHelipads;
+        };
         _record = [_grp] call AIC_fnc_newGroupRecord;
         // re-check after potential scheduled suspension inside newGroupRecord
-        private _cur = _groupData getOrDefault [_key, createHashMap];
+        private _cur = [_grp] call _fnc_ownRecord;
         if (
             isNull _grp
             || {(_record getOrDefault ["removed", false]) isEqualTo true}
-            || {_cur isEqualType createHashMap && {(_cur getOrDefault ["removed", false]) isEqualTo true}}
+            || {(_cur getOrDefault ["removed", false]) isEqualTo true}
             || {({alive _x} count (units _grp)) == 0}
         ) then {continue};
         if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
@@ -108,11 +120,11 @@ private _registered = [];
         [_commander, _grp] call AIC_fnc_attachGroupEHs;
     };
     // re-check after potential scheduled suspension inside attachGroupEHs
-    private _curAfter = _groupData getOrDefault [_key, createHashMap];
+    private _curAfter = [_grp] call _fnc_ownRecord;
     if (
         isNull _grp
         || {(_record getOrDefault ["removed", false]) isEqualTo true}
-        || {_curAfter isEqualType createHashMap && {(_curAfter getOrDefault ["removed", false]) isEqualTo true}}
+        || {(_curAfter getOrDefault ["removed", false]) isEqualTo true}
         || {({alive _x} count (units _grp)) == 0}
     ) then {continue};
 
