@@ -2600,6 +2600,7 @@ from the RPT:
   squads that keep marching under fire from far away (`t_steady`),
   men who run to their positions in a fight (`t_post_run`),
   groups that leave command (`t_letgo`),
+  squads in one heap that spread out (`t_spread`),
   what is taken away after a fight and what is not (`t_cleanup`),
   what guns and aircraft spend their time on (`t_firesupport`), all batteries
   before an assault and in front of a held place (`t_fire_plan`),
