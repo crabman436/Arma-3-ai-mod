@@ -132,10 +132,10 @@ private _there = { (_groups findIf { ((leader _x) distance2D ((_x call _fnc_rec)
 ([240, _there] call _fnc_watch) params ["_both", "_one", "_gap", "_took"];
 [_id, call _there, format ["both are on overwatch after %1 s", _took]] call AIC_T_check;
 [_id, (_one select 0) > 5 && { (_one select 1) > 5 } && { _both <= 0.2 * (_both + (_one select 0) + (_one select 1)) }, format ["near the place one moves at a time (alone %1 looks, both %2)", _one, _both]] call AIC_T_check;
-// (up to 70 m apart when a turn begins, their places at the assembly area, then a turn of AIC_PAIR_BOUND = 100 m
-// and the way to stop, about 30 m. It must not grow from turn to turn: from AIC_PAIR_APART = 250 m on they do
-// not wait for each other any more)
-[_id, _gap < 200, format ["never more than %1 m apart", _gap]] call AIC_T_check;
+// (up to 70 m side by side, their places at the assembly area, and AIC_PAIR_AHEAD = 80 m ahead at the look at
+// which a turn ends, then the way to stop, about 30 m. It must not grow from turn to turn: from AIC_PAIR_APART =
+// 250 m on they do not wait for each other any more)
+[_id, _gap < 150, format ["never more than %1 m apart", _gap]] call AIC_T_check;
 // (it ends for a tank within 45 m of its place: AIC_fnc_followWatch looks every AIC_FOLLOW_PERIOD s, and is
 // gone one look later)
 private _fnc_off = { (_groups apply { (leader _x) distance2D ((_x call _fnc_rec) getOrDefault ["overwatchPos", [0, 0]]) }) apply { round _x } };
