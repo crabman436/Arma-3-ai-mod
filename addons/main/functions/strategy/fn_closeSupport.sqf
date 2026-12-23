@@ -5,8 +5,9 @@
  *   AIC_fnc_assaultCycle every cycle for an assault on a built-up place that
  *   goes in). Every armoured vehicle group with the role "SUPPORT" gets a
  *   squad with the role "ASSAULT" to go in with: the one with the fewest
- *   vehicles so far, then the nearest. AIC_fnc_followWatch keeps it behind
- *   that squad. When its squad is gone it gets another one; with no squad
+ *   vehicles so far, then the nearest. Of a pair (AIC_fnc_armourPair) the
+ *   second one goes with the squad of the first. AIC_fnc_followWatch keeps it
+ *   behind that squad. When its squad is gone it gets another one; with no squad
  *   left it goes back out to an overwatch position (role "SBF").
  *   Assault "pairs": hashValue vehicle group -> squad.
  *
@@ -53,6 +54,9 @@ private _n = 0;
     private _g = _rec get "group";
     private _key = hashValue _g;
     private _squad = _pairs getOrDefault [_key, grpNull];
+    ([_assault, _g, _rec] call AIC_fnc_armourPair) params [["_pair", createHashMap], ["_other", grpNull], "", ["_second", false]];
+    private _theirs = _pairs getOrDefault [hashValue _other, grpNull];
+    if (!isNull _other && {_theirs in _squads} && {_second || {!(_squad in _squads)}}) then {_squad = _theirs};
     if (isNull _squad || {!(_squad in _squads)}) then {
         _squad = grpNull;
         private _best = 1e9;
@@ -79,7 +83,7 @@ private _n = 0;
     } else {
         _pairs set [_key, _squad];
         _n = _n + 1;
-        _g setVariable ["AIC_follow", [_squad, _assault get "pos", _rec]];
+        _g setVariable ["AIC_follow", [_squad, _assault get "pos", _rec, false, [], _pair]];
         if !(_g getVariable ["AIC_followWatch", false]) then {
             _g setVariable ["AIC_followWatch", true];
             [_g] spawn AIC_fnc_followWatch;

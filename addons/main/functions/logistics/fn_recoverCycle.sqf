@@ -283,7 +283,10 @@ if (!_on) exitWith {
             };
             if ((time - (_rc getOrDefault ["tryTime", -1e6])) < AIC_RECOVER_RETRY) then { continue };
             _rc set ["tryTime", time];
-            private _tGrp = [_cmd, _grp, _basePos] call AIC_fnc_findTransport;
+            // (never longer than the walk home takes; before they walk even a tank will do)
+            private _patience = AIC_RECOVER_TIMEOUT min (AIC_RECOVER_WALK * (_leader distance2D _basePos));
+            private _late = (time - (_rc getOrDefault ["time", time])) > _patience;
+            private _tGrp = [_cmd, _grp, _basePos, -1, [], _late] call AIC_fnc_findTransport;
             private _ok = !isNil "_tGrp" && { _tGrp isEqualType grpNull } && { !isNull _tGrp }
                 && { [_cmd, _tGrp, _grp, _basePos, "DEFEND", _basePos, _baseId] call AIC_fnc_orderTransport };
             if (_ok) then {
@@ -294,9 +297,7 @@ if (!_on) exitWith {
                 _changes = _changes + 1;
                 ["recover: %1 group %2 is picked up by %3 and taken home to '%4'", [_side, groupId _grp, groupId _tGrp, _baseId]] call AIC_fnc_log;
             } else {
-                // (never longer than the walk home takes)
-                private _patience = AIC_RECOVER_TIMEOUT min (AIC_RECOVER_WALK * (_leader distance2D _basePos));
-                if ((time - (_rc getOrDefault ["time", time])) > _patience) then {
+                if (_late) then {
                     _rec set ["home", _baseId];
                     _rec set ["homeTime", time];
                     [_cmd, _grp, "DEFEND", _basePos, _baseId, true] call AIC_fnc_issueOrder;

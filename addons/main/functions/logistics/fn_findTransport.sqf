@@ -64,6 +64,9 @@
         AIC_fnc_vehicleWeapons). Groups at home in a base are preferred: other
         homes add 25 % to the cost. Within a group the leader's vehicle is
         taken first, then the one with most seats.
+        Tanks (a "Tank" that the editor lists among the tanks, not the APCs)
+        carry nobody with setting "armourPairs" on, unless the caller asks
+        for them (parameter 5), when nothing else could be had.
 
         The pool. One order asks several times: AIC_fnc_issueOrder once for
         the whole group, AIC_fnc_splitForRide once per team of every split it
@@ -87,6 +90,7 @@
                      logs nothing and remembers no vehicle. Default: all
                      alive units of the group
         4: ARRAY   - (optional) transport groups to leave out, default []
+        5: BOOL    - (optional) tanks too, default false
 
     Returns:
         GROUP - the transport group, or grpNull if none fits
@@ -103,7 +107,8 @@ params [
     ["_cargo", grpNull, [grpNull]],
     ["_dest", [], [[]]],
     ["_seats", -1, [0]],
-    ["_exclude", [], [[]]]
+    ["_exclude", [], [[]]],
+    ["_tanks", false, [false]]
 ];
 
 if (!isServer) exitWith { grpNull };
@@ -279,7 +284,8 @@ if (_fresh) then {
             };
             if (_isPlane) then { _arm = _arm + 1; };
             private _key = _tier * 1e7 + _d * _aaPenalty * (1 + 0.6 * _arm) * ([1.25, 1] select _atBase);
-            _entries pushBack [_key, _grp, _veh, [_veh, _grp, _cargo] call AIC_fnc_freeSeats, _veh isEqualTo _leaderVeh, _transportOnly];
+            private _tank = _veh isKindOf "Tank" && { "tank" in (toLowerANSI (getText (configOf _veh >> "editorSubcategory"))) };
+            _entries pushBack [_key, _grp, _veh, [_veh, _grp, _cargo] call AIC_fnc_freeSeats, _veh isEqualTo _leaderVeh, _transportOnly, _tank];
         } forEach _vehicles;
     } forEach _groupData;
 
@@ -334,8 +340,10 @@ private _fnc_mayLeave = {
 // per group the best of its fitting vehicles (leader's first, then most
 // seats); the group's cost is that vehicle's
 private _byGroup = createHashMap;
+if (!_tanks) then { _tanks = !(([_cmd, "armourPairs"] call AIC_fnc_getSetting) isEqualTo true); };
 {
-    _x params ["_key", "_grp", "_veh", "_free", "_leaderVeh", "_transportOnly"];
+    _x params ["_key", "_grp", "_veh", "_free", "_leaderVeh", "_transportOnly", "_tank"];
+    if (_tank && { !_tanks }) then { continue };
     if (_free < _cargoCount || { isNull _grp } || { _grp in _exclude } || { (hashValue _grp) in _queued }) then { continue };
     // still free (an earlier pick of this order may have taken it since the pool was built)
     private _rec = _groupData getOrDefault [hashValue _grp, createHashMap];

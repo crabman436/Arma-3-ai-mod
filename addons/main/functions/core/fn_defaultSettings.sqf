@@ -84,6 +84,9 @@ createHashMapFromArray [
     // in towns half of the tanks and APCs go in behind a squad, and armour without
     // infantry stays outside (AIC_fnc_closeSupport)
     ["tanksWithInfantry", true],
+    // tanks and APCs of an assault stay together in twos, one covers while the other moves
+    // (AIC_fnc_armourPair), and tanks carry a squad only when nothing else can come (AIC_fnc_findTransport)
+    ["armourPairs", true],
     // a place just taken is searched, its defence faces the way the enemy went and
     // worn-out squads are relieved by fresh ones (AIC_fnc_secureCycle)
     ["secureCaptured", true],

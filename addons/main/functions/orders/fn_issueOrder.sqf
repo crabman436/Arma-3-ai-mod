@@ -92,6 +92,8 @@
  *     - An unforced ATTACK of an INF group that found no ride can wait for a
  *       vehicle that is out (AIC_fnc_waitForRide): the order is queued again,
  *       the group keeps its current task and the function returns true.
+ *     - With nothing to wait for either a tank with seats takes it (setting
+ *       "armourPairs"; otherwise tanks are among the first choices).
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -414,6 +416,7 @@ if (_curTask isNotEqualTo "TRANSPORTED") then {
 // --- Long infantry moves: try to get a ride -----------------------------------
 // (no new ride within 600 s of an aborted one: "rideAbortTime" is set by
 // AIC_fnc_transportCycle, so a failing vehicle cannot cause abort/re-ride loops)
+private _noRide = false; // it looked for one and there is none
 if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask isNotEqualTo "TRANSPORTED"}
     && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}
     && {([_cmd, "useTransport"] call AIC_fnc_getSetting) isEqualTo true}) then {
@@ -438,6 +441,8 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
         if (!isNil "_tGrp" && {_tGrp isEqualType grpNull} && {!isNull _tGrp}) then {
             private _r = [_cmd, _tGrp, _group, _rideDest, _task, _pos, _objective] call AIC_fnc_orderTransport;
             if (!isNil "_r" && {_r isEqualTo true}) then { _task = "TRANSPORTED"; };
+        } else {
+            _noRide = true;
         };
     };
 };
@@ -446,6 +451,11 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
 if (_task == "ATTACK" && {_type == "INF"} && {!_force} && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}
     && {[_cmd, _group, _pos, _objective] call AIC_fnc_waitForRide}) exitWith {true};
 _record deleteAt "rideWait";
+// nothing else can come: a tank with room for them
+if (_noRide && {([_cmd, "armourPairs"] call AIC_fnc_getSetting) isEqualTo true}) then {
+    private _tGrp = [_cmd, _group, _pos, -1, [], true] call AIC_fnc_findTransport;
+    if (!isNull _tGrp && {([_cmd, _tGrp, _group, _rideDest, _task, _pos, _objective] call AIC_fnc_orderTransport) isEqualTo true}) then {_task = "TRANSPORTED"};
+};
 if (_asleep) then {[_cmd, _group, false] call AIC_fnc_setGroupSim};
 if (_task isEqualTo "TRANSPORTED") exitWith {
     [_group, false] call AIC_fnc_setMarch;

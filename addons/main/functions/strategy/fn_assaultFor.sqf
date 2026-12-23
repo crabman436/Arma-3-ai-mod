@@ -175,6 +175,8 @@ private _assault = createHashMapFromArray [
     ["cleared", []],
     ["nightHold", false]
 ];
+// armour in twos (AIC_fnc_armourPair)
+if (([_cmd, "armourPairs"] call AIC_fnc_getSetting) isEqualTo true) then {_assault set ["armour", []]};
 // created straight in GO: the GO clocks (AIC_fnc_assaultCycle) run from now
 if (_stage isEqualTo []) then {_assault set ["goTime", time]};
 _assaults set [_objective, _assault];

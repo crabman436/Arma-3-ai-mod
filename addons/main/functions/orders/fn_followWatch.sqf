@@ -2,19 +2,28 @@
  * Name: AIC_fnc_followWatch
  * Description:
  *   Keeps an armoured vehicle group behind the squad it goes into a town with
- *   (spawned once per group by AIC_fnc_closeSupport, flag "AIC_followWatch"),
- *   or the vehicle that carried a squad behind it on its way into a place
- *   without an assault (AIC_fnc_transportReturn).
+ *   (spawned once per group by AIC_fnc_closeSupport and
+ *   AIC_fnc_orderAssault, flag "AIC_followWatch"), or the vehicle that carried
+ *   a squad behind it on its way into a place without an assault
+ *   (AIC_fnc_transportReturn).
  *   Every AIC_FOLLOW_PERIOD s: the vehicles go to a piece of road about
  *   AIC_FOLLOW_BEHIND m behind the squad, seen from where it is heading, and
  *   stop there. They stop at once when they would get ahead of the men, and
  *   wait while the squad waits. Within AIC_FOLLOW_SLOW m of the squad they go
  *   at AIC_FOLLOW_SPEED km/h.
+ *   Armour in twos (AIC_fnc_armourPair): the second one of a pair keeps
+ *   AIC_PAIR_GAP m more behind the squad, and near the objective only one of
+ *   them moves while the other one stands and covers it. With a place instead
+ *   of a squad (from AIC_fnc_orderAssault: on the way to overwatch, or in
+ *   without infantry) the group goes there on its own waypoints and is only
+ *   made to wait for its turn; it ends when the group is there. One that takes
+ *   no turns (any more) is waited for AIC_PAIR_TURN s at most.
  *   The job is the group variable "AIC_follow" = [squad, objective position,
  *   group record, ends with the squad (default false: AIC_fnc_closeSupport finds
- *   another one)]; a new order (AIC_fnc_clearWaypoints) ends it. The record's
- *   "overwatchPos" follows the vehicles, so that waiting is not taken for
- *   being stuck. Vehicle variable "AIC_followHeld": stopped behind the squad.
+ *   another one), place, pair]; a new order (AIC_fnc_clearWaypoints) ends it.
+ *   Behind a squad the record's "overwatchPos" follows the vehicles, so that
+ *   waiting is not taken for being stuck. Vehicle variable "AIC_followHeld":
+ *   stopped behind the squad, or for the other one's turn.
  *
  * Parameters:
  *   0: GROUP - the vehicle group
@@ -68,7 +77,7 @@ if (!isServer || {isNull _group}) exitWith {};
 
 private _held = [];
 private _fnc_step = {
-    (_group getVariable ["AIC_follow", []]) params [["_squad", grpNull], ["_target", []], ["_rec", createHashMap], ["_ends", false]];
+    (_group getVariable ["AIC_follow", []]) params [["_squad", grpNull], ["_target", []], ["_rec", createHashMap], ["_ends", false], ["_place", []], ["_pair", createHashMap]];
     private _vehs = [_group] call _fnc_vehicles;
     if (_vehs isEqualTo []) exitWith {};
     [_group, _vehs] call _fnc_note;
@@ -76,25 +85,81 @@ private _fnc_step = {
     private _lead = vehicle (leader _group);
     if !(_lead in _vehs) then {_lead = _vehs select 0};
 
-    // the middle of the squad, without stragglers
-    private _chief = leader _squad;
-    private _men = (units _squad) select {alive _x && {isNull objectParent _x} && {(_x distance2D _chief) < 75}};
-    private _fnc_hold = {
+    private _fnc_stop = {
         {
             if !(_x getVariable ["AIC_followHeld", false]) then {
                 _x setVariable ["AIC_followHeld", true];
                 [_x, "forceSpeed", 0] call AIC_fnc_do;
             };
         } forEach _vehs;
+    };
+
+    // the other one of the pair
+    private _other = if (count _pair == 0) then {grpNull} else {((_pair get "groups") - [_group]) param [0, grpNull]};
+    private _otherVeh = if (isNull _other) then {objNull} else {([_other] call _fnc_vehicles) param [0, objNull]};
+    // may this one move now? While it asks it has a turn of AIC_PAIR_BOUND m or
+    // AIC_PAIR_TURN s if the other one waits for his; without a wish to move
+    // (false) it gives its turn away
+    private _fnc_turn = {
+        params ["_wants"];
+        private _mine = (_pair getOrDefault ["mover", grpNull]) isEqualTo _group;
+        if (!_wants) exitWith {if (_mine) then {_pair set ["mover", grpNull]}; false};
+        // alone, or far from the place or from each other
+        if (isNull _otherVeh || {!canMove _otherVeh}) exitWith {true};
+        private _range = _pair getOrDefault ["range", 300 + AIC_PAIR_RANGE];
+        if ((_lead distance2D _otherVeh) > AIC_PAIR_APART || {(_lead distance2D _target) > _range && {(_otherVeh distance2D _target) > _range}}) exitWith {true};
+        private _stands = (abs (speed _otherVeh)) < 3;
+        // (it is where it was to go, has another order or by now another partner: it takes no
+        // turns with this one and is not told to stop. This one lets it pass, for a turn at most)
+        private _theirs = (_other getVariable ["AIC_follow", []]) param [5, createHashMap];
+        if !(_group in (_theirs getOrDefault ["groups", []])) exitWith {
+            if (_stands) exitWith {_pair deleteAt "alone"; true};
+            (time - (_pair getOrDefault ["alone", time, true])) > AIC_PAIR_TURN
+        };
+        private _fnc_give = {
+            params ["_to", "_v"];
+            {_pair set _x} forEach [["mover", _to], ["since", time], ["from", getPosATL _v], ["waits", grpNull]];
+        };
+        if (_mine && {(_pair getOrDefault ["waits", grpNull]) isEqualTo _other}
+            && {(time - (_pair get "since")) > AIC_PAIR_TURN || {(_lead distance2D (_pair get "from")) > AIC_PAIR_BOUND}}) then {
+            [_other, _otherVeh] call _fnc_give;
+            _mine = false;
+        };
+        if (!_mine && {isNull (_pair getOrDefault ["mover", grpNull])}) then {
+            [_group, _lead] call _fnc_give;
+            _mine = true;
+        };
+        if (_mine) exitWith {_stands};
+        _pair set ["waits", _group];
+        false
+    };
+
+    // to a place of its own, on the waypoints it has
+    if (_place isNotEqualTo []) exitWith {
+        if (_other isEqualTo grpNull || {(_lead distance2D _place) < 45} || {(currentWaypoint _group) >= count (waypoints _group)}) exitWith {
+            [false] call _fnc_turn;
+            _group setVariable ["AIC_follow", nil];
+            {[_x, 0] call _fnc_go} forEach _vehs;
+        };
+        if ([true] call _fnc_turn) then {{[_x, 0] call _fnc_go} forEach _vehs} else {call _fnc_stop};
+    };
+
+    // the middle of the squad, without stragglers
+    private _chief = leader _squad;
+    private _men = (units _squad) select {alive _x && {isNull objectParent _x} && {(_x distance2D _chief) < 75}};
+    private _fnc_hold = {
+        call _fnc_stop;
         private _p = getPosATL _lead;
         _rec set ["overwatchPos", [_p select 0, _p select 1, 0]];
     };
+    // (nothing to do for it: the other one may move)
+    private _fnc_rest = {[false] call _fnc_turn; call _fnc_hold};
     // (the next cycle finds another squad or sends them back out)
     if (_men isEqualTo []) exitWith {
         if (_ends) then {
             _group setVariable ["AIC_follow", nil];
             _rec set ["overwatch", false];
-        } else {call _fnc_hold};
+        } else {call _fnc_rest};
     };
     private _mid = [0, 0, 0];
     {_mid = _mid vectorAdd (getPosATL _x)} forEach _men;
@@ -117,25 +182,30 @@ private _fnc_step = {
     // how far a place is ahead of the squad on its way (behind: below 0)
     private _fnc_ahead = {(_mid distance2D _this) * cos ((_mid getDir _this) - _front)};
 
+    // the second one of a pair keeps farther back
+    private _behind = AIC_FOLLOW_BEHIND;
+    if (!isNull _otherVeh && {((_pair get "groups") find _group) == 1} && {(_lead distance2D _otherVeh) < AIC_PAIR_APART}) then {_behind = _behind + AIC_PAIR_GAP};
+
     private _d = _lead distance2D _mid;
     private _kmh = [[AIC_FOLLOW_SPEED * 3, AIC_FOLLOW_SPEED] select (_d < AIC_FOLLOW_SLOW), 0] select (_d > 400);
     // level with the men or ahead of them: wait until they have gone on
-    if (_d < AIC_FOLLOW_SLOW && {((getPosATL _lead) call _fnc_ahead) > -(AIC_FOLLOW_BEHIND * 0.4)}) exitWith {call _fnc_hold};
+    if (_d < AIC_FOLLOW_SLOW && {((getPosATL _lead) call _fnc_ahead) > -(_behind * 0.4)}) exitWith {call _fnc_rest};
 
     // a piece of road behind them, clear of the men, else open ground there
-    private _p = _mid getPos [AIC_FOLLOW_BEHIND, _front + 180];
+    private _p = _mid getPos [_behind, _front + 180];
     private _spot = [];
     private _best = 1e9;
     {
         private _q = getPosATL _x;
-        private _cost = _q distance2D _p;
-        if (_cost < _best && {(_q call _fnc_ahead) < -(AIC_FOLLOW_BEHIND * 0.5)}) then {_best = _cost; _spot = [_q select 0, _q select 1, 0]};
+        private _cost = (_q distance2D _p) + ([0, 100] select (!isNull _otherVeh && {(_q distance2D _otherVeh) < 20}));
+        if (_cost < _best && {(_q call _fnc_ahead) < -(_behind * 0.5)}) then {_best = _cost; _spot = [_q select 0, _q select 1, 0]};
     } forEach (_p nearRoads AIC_FOLLOW_ROAD);
     if (_spot isEqualTo []) then {
         private _e = _p findEmptyPosition [0, 25, typeOf _lead];
         _spot = if (_e isEqualTo []) then {[]} else {[_e select 0, _e select 1, 0]};
     };
-    if (_spot isEqualTo [] || {(_lead distance2D _spot) < 15}) exitWith {call _fnc_hold};
+    if (_spot isEqualTo [] || {(_lead distance2D _spot) < 15}) exitWith {call _fnc_rest};
+    if !([true] call _fnc_turn) exitWith {call _fnc_hold};
 
     {[_x, _kmh] call _fnc_go} forEach _vehs;
     private _last = _group getVariable ["AIC_followSpot", []];
