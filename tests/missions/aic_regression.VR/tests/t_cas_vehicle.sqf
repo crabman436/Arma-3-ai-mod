@@ -4,6 +4,7 @@
 // ground forces see is marked for them, and the distance raised while they are
 // near it (AIC_fnc_airReveal). Four kinds of plane, each with an APC of its own.
 // (Whether one attack run hits varies)
+#include "\z\aic\addons\main\script_component.hpp"
 private _id = "CASVEHICLE";
 private _wait = missionNamespace getVariable ["AIC_T_CASWAIT", 260];
 private _c = [west, [["useAir", true], ["jevEnabled", false], ["reportToPlayers", false]]] call AIC_T_cmd;
