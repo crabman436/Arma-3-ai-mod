@@ -40,6 +40,7 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F13](#f13) | BUG | P2 | Late markers inside an existing objective radius are silently missed |
 | [I06](#i06) | IMPROVEMENT | P3 | Restore pre-existing mission AI and vehicle settings after a march |
 | [I07](#i07) | IMPROVEMENT | P3 | Consolidate reserve accounting for a base marker co-located with implicit HQ |
+| [I08](#i08) | IMPROVEMENT | P1 | Command armies of 100+ groups a side: a job for every group at once, believable garrison, defence and attack |
 | [F14](#f14) | BUG | P2 | Every artillery battery in range fires the same HE mission |
 | [F15](#f15) | BUG | P2 | Vehicles on overwatch are kept from firing by friendlies beside or behind them |
 | [F16](#f16) | BUG | P2 | A marching group handed to a headless client does not resume the march |
@@ -1083,6 +1084,57 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 | 2026-12-17 | Antigravity | OPEN → FIXED | Revalidated at `b4c6bc6`: co-located `aic_base_<side>` already folded into `BASE_HQ` by `c0b18d9` (PR #7). Residuals fixed on `swarm/improve-and-fix-bugs` (`fn_collectObjectives.sqf` consolidates HQ-located `IsBase` modules and orders HQ-covering base markers first). |
 | 2026-12-17 | Antigravity | FIXED (note) | Clarified scope: baseline `I07` marker-HQ consolidation landed via PR #7 (`c0b18d9`), while the additional `IsBase` module consolidation and marker-ordering polish (`fn_collectObjectives.sqf`, `fn_moduleCommander.sqf`, `fn_moduleObjective.sqf`) on `swarm/improve-and-fix-bugs` remains unmerged (`IN_REVIEW` pending PR merge). |
 
+<a id="i08"></a>
+
+### I08 · P1 · Command armies of 100+ groups a side
+
+| Field | Value |
+|---|---|
+| Type | IMPROVEMENT |
+| Status | IN_PROGRESS |
+| Found on / reported by | 2026-12-22 / Claude (Opus 5.6), from the maintainer's goal for the mod |
+| Last updated | 2026-12-22 |
+| Confidence | Source trace only; step 1 measures it in-game |
+| Owner / claim token | Claude (Opus 5.6) / `claude/large-battles` |
+| Claimed at / expires at (UTC) | 2026-12-23T02:25:00Z / 2026-12-25T02:25:00Z |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`d0ab36d`](https://github.com/crabman436/Arma-3-ai-mod/commit/d0ab36d14748b867b059cf8758fb0d500053e69b) |
+| Work branch / PR | one branch and PR per step, starting with `claude/large-battle-test` |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F20, R03, R04 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** With 113 groups attacking a town held by 102 groups, 11.7 km away, reading the code suggests that:
+
+1. Attacks are the wrong size: about 6 squads against an unscouted town, and none at all once all its defenders are known (`fn_buildTargets`, `fn_checkAttackFeasibility`).
+2. At most 3 attacks run per side; the other groups stay in their garrison (`fn_allocateForces`).
+3. An attack order that far from the HQ waits about 3.5 minutes, then for the next cycle (`fn_queueOrder`, `fn_drainOrders`).
+4. All defenders of a town share 12 directions, and vehicles without a post can be sent to the same spot (`fn_issueOrder`, `fn_garrisonVehicles`).
+5. Men get their building or post only once the squad has arrived (`fn_monitorGarrison`).
+6. No second line and no counter-attack inside a town that is being overrun.
+7. Groups that start over 1000 m from a base or held town stay there (`fn_garrisonCycle`).
+
+**Suggested change:** one PR per step: (1) a test of that size and today's numbers, (2) immediate tasking, (3) use of the whole army, (4) garrison by blocks with positions picked before arrival, (5) outer line, main line, reserve and counter-attack, (6) attacks with support, assault and follow-up squads, (7) F20, R04 and R03.
+
+**Files this will touch:** `strategy/`, `orders/`, `logistics/fn_garrison*`, `core/fn_commanderCycle.sqf`. Please coordinate here before changing them.
+
+**Acceptance checks for closure:**
+
+- [ ] The large-battle test shows better numbers than the step 1 baseline for time to first order, share of groups with a job, time into position and ground taken.
+- [ ] Server FPS in that test is no worse than the baseline.
+- [ ] The existing test missions still pass, and existing mission settings keep working.
+
+**Activity and decision history:**
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-22 | Claude (Opus 5.6) | Created → IN_PROGRESS | Code review of `d0ab36d` for large battles; nothing measured yet. |
+
 <a id="f14"></a>
 
 ### F14 · P2 · Every artillery battery in range fires the same HE mission
@@ -1468,4 +1520,4 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F21, I08, or R05 as of 2026-12-21), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F21, I09, or R05 as of 2026-12-22), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
