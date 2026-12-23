@@ -3,7 +3,9 @@
  * Description:
  *   Squads run low on ammunition and are filled up again (server; setting
  *   "squadAmmo"; once per commander cycle). Record key "ammo": what is left,
- *   0..1 (AIC_fnc_squadAmmo), looked at again after every contact.
+ *   0..1 (AIC_fnc_squadAmmo), looked at again after every contact and at
+ *   most every AIC_AMMO_CHECK s while the contact lasts (every second cycle
+ *   with the usual 30 s: a squad is known to be low up to 30 s later).
  *     1. Low squads (below AIC_AMMO_TOPUP) not in contact for 60 s are
  *        filled up at a held base (out of its store, AIC_fnc_baseStock) or
  *        within AIC_AMMO_REACH m of a supply point with ammunition
@@ -64,7 +66,8 @@ private _low = [];
     if (!((_x getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH"]) || {(_x getOrDefault ["transportOnly", false]) isEqualTo true}) then {continue};
     private _engaged = _x getOrDefault ["lastEngaged", -1e6];
     // (looked at once to note what the men carry, then only after contacts; not while they are stored)
-    if ((_x getOrDefault ["cache", []]) isEqualTo [] && {!("ammoAt" in _x) || {_engaged > (_x get "ammoAt") - 60}}) then {
+    // (while the shooting goes on in every second cycle only: every magazine of every man is counted)
+    if ((_x getOrDefault ["cache", []]) isEqualTo [] && {!("ammoAt" in _x) || {_engaged > (_x get "ammoAt") - 60 && {(_now - (_x get "ammoAt")) >= AIC_AMMO_CHECK}}}) then {
         _x set ["ammo", [_x get "group"] call AIC_fnc_squadAmmo];
         _x set ["ammoAt", _now];
     };
