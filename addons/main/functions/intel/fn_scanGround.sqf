@@ -52,6 +52,13 @@ if (_range < 50) exitWith { [] };
 private _eye = eyePos _man;
 private _from = getPosATL _man;
 private _look = if (_towards isEqualTo []) then { -1 } else { _from getDir _towards };
+// nobody hostile in reach: nothing to sort out. (Every squad at its posts looks out, most of them
+// far from any enemy, and what stands around them are hundreds of their own)
+private _foes = [];
+{
+    if ((_side getFriend _x) < AIC_HOSTILE_FRIEND) then { { _foes append units _x } forEach (groups _x) };
+} forEach [west, east, independent];
+if ((_foes inAreaArray [_from, _range + 50, _range + 50]) isEqualTo []) exitWith { [] };
 // the enemy squads there: hash -> who of them is in reach (false: not an enemy, so that
 // friend or foe is asked once for a group and not for each of its men)
 private _squads = createHashMap;

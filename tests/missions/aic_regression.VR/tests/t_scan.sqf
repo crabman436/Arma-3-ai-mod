@@ -34,6 +34,42 @@ private _walk = [_e, 1.5] call _fnc_looks;
 [_id, _still < _walk, format ["one that stands still less often (%1)", _still]] call AIC_T_check;
 [_id, ([_back, 1.5] call _fnc_looks) == 0, "nobody behind them"] call AIC_T_check;
 
+// a car with its crew, and nobody at all (what a look costs then, with a garrison around them)
+private _car = createVehicle ["O_MRAP_02_F", _spot getPos [700, 10], [], 0, "NONE"];
+private _crew = createVehicleCrew _car;
+_car allowDamage false;
+{ _x disableAI "ALL"; _x allowDamage false; } forEach units _crew;
+sleep 1;
+private _hits = 0;
+isNil {
+    for "_i" from 1 to 200 do {
+        { _w forgetTarget _x; } forEach (units _crew + [_car]);
+        if (_car in ([_w, west, _north, 4] call AIC_fnc_scanGround)) then { _hits = _hits + 1; };
+    };
+};
+[_id, _hits > 0, format ["a car 700 m away is made out in %1 of 200 looks", _hits]] call AIC_T_check;
+private _fnc_cost = {
+    private _to = _this;
+    private _t = diag_tickTime;
+    isNil { for "_i" from 1 to 200 do { [_w, west, _to, 4] call AIC_fnc_scanGround; }; };
+    round ((diag_tickTime - _t) * 5000)
+};
+private _own = [];
+for "_i" from 0 to 11 do { _own pushBack ([west, _spot getPos [150 + 10 * _i, 180], 8] call AIC_T_squad); };
+{ { _x disableAI "ALL"; } forEach units _x; } forEach _own;
+sleep 1;
+private _some = _north call _fnc_cost;
+private _posts = (units _e + units _back + [_car]) apply { [_x, getPosATL _x] };
+{ (_x select 0) setPosATL (_spot getPos [2500 + 10 * _forEachIndex, 0]); } forEach _posts;
+sleep 0.5;
+private _none = [_w, west, [], 400] call AIC_fnc_scanGround;
+[_id, _none isEqualTo [], format ["nobody in reach: nothing is made out (%1); with 96 of their own around them a look takes %2 us, with enemies in reach %3 us", _none, _north call _fnc_cost, _some]] call AIC_T_check;
+{ (_x select 0) setPosATL (_x select 1); } forEach _posts;
+{ { deleteVehicle _x; } forEach units _x; } forEach _own;
+{ _car deleteVehicleCrew _x; } forEach crew _car;
+deleteVehicle _car;
+sleep 1;
+
 { _w forgetTarget _x; } forEach units _e;
 private _new = [];
 for "_i" from 1 to 400 do { _new = [_w, west, _north, 4] call AIC_fnc_scanGround; if (_new isNotEqualTo []) exitWith {}; };
