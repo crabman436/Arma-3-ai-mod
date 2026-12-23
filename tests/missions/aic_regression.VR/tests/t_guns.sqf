@@ -61,7 +61,25 @@ _e set ["gunReports", [[_at, time - AIC_GUN_REPORT_MAX - 1]]];
 _e set ["lastAnswer", -1e6];
 [_id, !([_e] call AIC_fnc_counterBattery) && { (_e get "gunReports") isEqualTo [] }, "an old report is worth nothing"] call AIC_T_check;
 
+// --- another mission while it waits for the rest of a smoke screen ------------------------------
+private _t1 = time;
+waitUntil { sleep 1; time - _t1 > 240 || { !(_mortarG getVariable ["AIC_gunsMoving", false]) } };
+_mortar setVariable ["AIC_gunBusy", -1];
+_c set ["smokeRequests", [[[[300, 1000] call AIC_T_at], time, "", true]]];
+private _smoke = [_c, _mortarG, [300, 1000] call AIC_T_at, 1, "SMOKE"] call AIC_fnc_fireMission;
+_t1 = time;
+waitUntil { sleep 1; time - _t1 > 90 || { (_mortar getVariable ["AIC_gunBusy", -1]) < time } };
+private _waits = !isObjectHidden _mortar && { _mortarG getVariable ["AIC_gunsMoving", false] };
+_rounds = [_mortar] call AIC_fnc_gunRounds;
+private _he = [_c, _mortarG, [300, 1000] call AIC_T_at, 6] call AIC_fnc_fireMission;
+_c set ["smokeRequests", []];
+_t1 = time;
+waitUntil { sleep 0.5; time - _t1 > 150 || { isObjectHidden _mortar } || { !(_mortarG getVariable ["AIC_gunsMoving", false]) } };
+[_id, _smoke && _waits && _he && { _rounds - ([_mortar] call AIC_fnc_gunRounds) == 6 },
+    format ["a mission it gets meanwhile is fired to the end before it moves (%1 of 6 rounds, taken down after %2 s, setup %3)", _rounds - ([_mortar] call AIC_fnc_gunRounds), round (time - _t1), [_smoke, _waits, _he]]] call AIC_T_check;
+
 // --- off -------------------------------------------------------------------------------------
+_t0 = time;
 { (_x get "settings") set ["gunsMove", false]; _x deleteAt "gunReports" } forEach [_c, _e];
 waitUntil { sleep 1; time - _t0 > 400 || { !(_mortarG getVariable ["AIC_gunsMoving", false]) } };
 { _x setVariable ["AIC_gunBusy", -1] } forEach [_spg, _mortar];

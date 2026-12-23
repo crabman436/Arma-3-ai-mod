@@ -201,6 +201,7 @@ private _men = [];
     if (_spot isEqualTo []) then {_spot = _pos getPos [_out, _dir]; _spot set [2, 0]};
     if (surfaceIsWater _spot) then {_spot = getPosATL _l};
     [_g] call AIC_fnc_clearWaypoints;
+    [_g, false] call AIC_fnc_setMarch; // (nobody else ends it while the task is FEINT)
     [_g, "setBehaviourStrong", "AWARE"] call AIC_fnc_do;
     [_g, "setCombatMode", "YELLOW"] call AIC_fnc_do;
     [_g, "setSpeedMode", "FULL"] call AIC_fnc_do;
