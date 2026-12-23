@@ -270,8 +270,6 @@ createHashMapFromArray [
     ["cleanupDelay", 300],
     ["cleanupPlayerDistance", 500],
     ["cleanupMaxPerCycle", 20],
-    // what a man dropped as he died goes with his body
-    ["cleanupWeapons", false],
 
     // --- Jev decision model (CONTRACT.md, "Jev extension")
     ["jevEnabled", true],

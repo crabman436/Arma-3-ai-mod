@@ -336,11 +336,6 @@ Known limits:
 - That an anti-tank man of a garrison walks to a window from which he sees a tank
   (`launcherPosts`) is written, not seen working in the game yet, and off by
   default. The test found no street that suits it.
-- `cleanupWeapons` (the weapon beside a body is deleted with it) is off by
-  default and makes no difference in our test: Arma itself deletes a dropped
-  weapon together with its body, even one marked with `AIC_keep`. If a weapon
-  beside a body must stay, set `AIC_keep` on the body: a marked body is never
-  deleted.
 - A broken squad that defends a town falls back as before: `holdHouses` (it
   stays in its houses instead) is off by default. It works in its test, but in
   the one pair of battles we compared, 22 % of the men of broken squads were at
@@ -1728,11 +1723,11 @@ wrecks of the commander's side that have been dead longer than
 | `cleanupDelay` | 300 | Seconds a body or wreck must have been dead before it is deleted |
 | `cleanupPlayerDistance` | 500 | Nothing is deleted while a player is within this many metres |
 | `cleanupMaxPerCycle` | 20 | Maximum bodies and wrecks deleted per commander cycle |
-| `cleanupWeapons` | false | Off for now (see the known limits under "What is new"). The weapons a man dropped as he died are deleted together with his body. Off: Arma does that by itself |
 
 The commander module has a `ManageCleanup` checkbox. To keep a body, wreck or
 group (a set piece, an intel item on a corpse), set `AIC_keep`. For a weapon
-that lies beside a body, set it on the body:
+that lies beside a body, set it on the body: Arma itself deletes a dropped weapon
+together with its body, even a marked one (seen in one test):
 
 ```sqf
 _wreck setVariable ["AIC_keep", true];
@@ -2720,7 +2715,6 @@ from the RPT:
   (`t_hc_steps`, needs `HC=1`),
   the command post (`t_command_post`),
   what a stored squad counts for (`t_stored`),
-  dropped weapons that go with the body (`t_dropped`),
   a place that is dug in only when it matters (`t_fort_late`),
   garrison men who stop at their positions (`t_arrive`),
   and a two-commander `t_soak` for `SOAK` seconds.
