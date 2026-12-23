@@ -12,7 +12,8 @@
  *       player who is dead and waits for his respawn finds his squad where
  *       he left it, not split, stored or on its way to an attack,
  *     - is not led by a player with the game's High Command (setting
- *       "leaveHighCommand", AIC_fnc_highCommand),
+ *       "leaveHighCommand", AIC_fnc_highCommand), nor was led by one who has
+ *       died, for the same time as above (group variable "AIC_hcMan"),
  *     - is not flagged with group variable "AIC_exclude" = true,
  *     - has no order of Zeus to follow (AIC_fnc_zeusOrder, "AIC_zeusUntil"),
  *     - is not the crew of a drone on a player's terminal,
@@ -97,9 +98,21 @@ if (_wait > 0) then {
         if (isPlayer (leader _x) || {_excludePlayers && {((units _x) findIf {isPlayer _x}) >= 0}}) then {_x setVariable ["AIC_playerAt", time]};
     } forEach (groups _side);
 };
+// (a squad he gives back while he lives is free at once: only a man who is dead or gone counts)
+if (_highCommand && {_wait > 0}) then {
+    {
+        if ([_x] call AIC_fnc_highCommand) then {_x setVariable ["AIC_hcMan", [hcLeader _x, time]]} else {
+            // (given back while he lives: whatever becomes of him later)
+            if (alive ((_x getVariable ["AIC_hcMan", [objNull]]) select 0)) then {_x setVariable ["AIC_hcMan", nil]};
+        };
+    } forEach (groups _side);
+};
 private _fnc_waits = {
     params ["_g"];
-    (time - (_g getVariable ["AIC_playerAt", -1e6])) < _wait
+    (time - (_g getVariable ["AIC_playerAt", -1e6])) < _wait || {
+        (_g getVariable ["AIC_hcMan", [objNull, -1e6]]) params ["_man", "_at"];
+        _highCommand && {!alive _man} && {(time - _at) < _wait}
+    }
 };
 private _unregistered = (groups _side) select { count ([_x] call _fnc_ownRecord) == 0 && { !([_x] call _fnc_waits) } && {(_x getVariable ["AIC_zeusUntil", 0]) <= time}
     && {!_highCommand || {!([_x] call AIC_fnc_highCommand)}} };

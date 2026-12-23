@@ -541,7 +541,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `maxAutoObjectives` | 12 | Maximum number of automatic objectives (the ones nearest HQ) |
 | `excludePlayerGroups` | true | Never command groups that contain players |
 | `playerSquadWait` | 120 | Seconds a squad is left alone after its player died or left (longer when the mission's `respawnDelay` is); 0 = the general takes it at once |
-| `leaveHighCommand` | true | Squads a player leads with Arma's High Command (linked with the module "High Command - Subordinate", or by `hcSetGroup`) are left to him; what they see still counts. With the module "High Command - Commander" alone the game gives him all squads of the side: then the general leads them as well, and a note in the log says so |
+| `leaveHighCommand` | true | Squads a player leads with Arma's High Command (linked with the module "High Command - Subordinate", or by `hcSetGroup`) are left to him, after his death for `playerSquadWait` seconds; what they see still counts. With the module "High Command - Commander" alone the game gives him all squads of the side: then the general leads them as well, and a note in the log says so |
 | `zeusOrders` | 300 | A group that gets a waypoint from Zeus follows him and not the commander: for the time the way takes and this many seconds more. Not in the middle of a ride. 0 = the commander's next order replaces it |
 | `zeusGroups` | false | On a dedicated server groups placed by Zeus follow only Zeus. true: the server takes them over and the commander commands them |
 | `garrisonHoldPath` | true | Garrison men who reached their spot hold it without pathfinding until the group is engaged or ordered (see "Garrison pathfinding") |

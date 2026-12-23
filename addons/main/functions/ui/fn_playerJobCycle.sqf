@@ -18,7 +18,7 @@
         "HELP" and "HOLD" are cancelled when the commander gives the place up
         ("givenUntil").
         Cancelled too when no player has been in the squad for AIC_JOB_AWAY s
-        (one who is dead comes back), when the commander
+        (one who is dead comes back; longer when respawnDelay is), when the commander
         gives it orders himself now, when the setting is off or he goes. Server only, once per commander cycle.
 
     Parameters:
@@ -42,6 +42,9 @@ private _jobs = _cmd getOrDefault ["playerJobs", createHashMap];
 if (count _jobs == 0) exitWith { 0 };
 private _side = _cmd getOrDefault ["side", sideUnknown];
 if (([_cmd, "playerJobs"] call AIC_fnc_getSetting) isNotEqualTo true) then { _end = true; };
+private _away = AIC_JOB_AWAY;
+private _respawn = getMissionConfigValue ["respawnDelay", 0];
+if (_respawn isEqualType 0) then { _away = _away max ((_respawn + 30) min AIC_PLAYER_WAIT_MAX); };
 
 {
     private _job = _jobs get _x;
@@ -55,7 +58,7 @@ if (([_cmd, "playerJobs"] call AIC_fnc_getSetting) isNotEqualTo true) then { _en
     private _state = "";
     private _say = "";
     if (_players isNotEqualTo [] || { _always && { !isNull _leader } }) then { _job set ["seen", time]; };
-    if (_end || { isNull _group } || { count _obj == 0 } || { _x in (_cmd getOrDefault ["groupData", createHashMap]) } || { (time - (_job get "seen")) > AIC_JOB_AWAY }) then { _state = "CANCELED"; } else {
+    if (_end || { isNull _group } || { count _obj == 0 } || { _x in (_cmd getOrDefault ["groupData", createHashMap]) } || { (time - (_job get "seen")) > _away }) then { _state = "CANCELED"; } else {
         private _pos = _obj get "pos";
         private _owner = _obj getOrDefault ["owner", sideUnknown];
         private _ours = _owner isEqualTo _side;

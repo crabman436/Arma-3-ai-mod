@@ -1,3 +1,4 @@
+#include "\z\aic\addons\main\script_component.hpp"
 // squads a player leads with the game's High Command (setting "leaveHighCommand", AIC_fnc_highCommand). No
 // player on a test server: a man in "AIC_watchers" counts as one
 private _id = "HIGHCMD";
@@ -77,6 +78,18 @@ if ((missionNamespace getVariable ["AIC_T_HC", 0]) >= 1 && { ([] call AIC_T_wait
     ["t_high_command: hcSetGroup on another machine, the server's hcLeader after 3 s: %1", [hcLeader _b]] call AIC_fnc_log;
     hcRemoveAllGroups _boss;
 };
+
+// he dies: his squad waits for him as one he was in himself (setting "playerSquadWait"), not for ever
+_boss hcSetGroup [_b, "", "teamred"];
+sleep 0.5;
+call _fnc_has;
+_boss setDamage 1;
+missionNamespace setVariable ["AIC_watchers", []]; // (his body is no player's any more once he is back)
+sleep 0.5;
+_r = call _fnc_has;
+_b setVariable ["AIC_hcMan", [_boss, time - AIC_PLAYER_WAIT_MAX - 1]];
+_r2 = call _fnc_has;
+[_id, _r isEqualTo [true, false] && { _r2 isEqualTo [true, true] }, format ["he is dead: the squad waits for him, then it is the commander's (%1, %2)", _r, _r2]] call AIC_T_check;
 
 missionNamespace setVariable ["AIC_watchers", _kept];
 [west] call AIC_fnc_removeCommander;

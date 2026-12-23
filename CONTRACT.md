@@ -374,7 +374,7 @@ when, repeated only after `AIC_REPORT_HOLD_REPEAT` s, and `"reserves"`),
 | `"maxAutoObjectives"` | 12 | cap for auto-generated objectives (nearest to HQ) |
 | `"excludePlayerGroups"` | true | never command groups that contain players |
 | `"playerSquadWait"` | 120 | s a group is not commanded after a player was last seen in it (as leader, or at all with `"excludePlayerGroups"`; group variable `"AIC_playerAt"`, `AIC_fnc_registerGroups`); at least the mission's `respawnDelay` + 30, up to `AIC_PLAYER_WAIT_MAX`; 0 = off |
-| `"leaveHighCommand"` | true | squads a player leads with the game's High Command are not under command (`AIC_fnc_highCommand`) |
+| `"leaveHighCommand"` | true | squads a player leads with the game's High Command are not under command (`AIC_fnc_highCommand`), nor for `"playerSquadWait"` s after he was seen last if he is dead or gone (group variable `"AIC_hcMan"` = `[man, time]`) |
 | `"zeusOrders"` | 300 | s a group follows Zeus beyond the time its way takes (`AIC_fnc_zeusOrder`); 0 = off |
 | `"zeusGroups"` | false | the server takes over groups local to a Zeus (`AIC_fnc_zeusGroups`) |
 | `"crewsGoHome"` | true | crews without their vehicle go home and stay out of the attacks until they have one again (`AIC_fnc_updateGroups`; needs `"useMorale"`, `"recoverBroken"`) |
