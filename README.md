@@ -13,6 +13,61 @@ side to let two AI generals fight each other.
 - Runs on the server only, so it works in singleplayer, hosted and dedicated MP.
 - Function tag `AIC`, PBO prefix `z\aic\addons\main`.
 
+## Start here
+
+For mission makers: one page to get a first battle going. Load the mod first (see
+"Installing"). Everything named here is explained further down.
+
+**What to place**
+
+1. Troops in groups, as usual, and trucks, APCs or helicopters **with a crew** to
+   carry them. Give a side at least five squads; for less there is "Small mission" below.
+2. An **AI Commander** module for each side that gets a general: Systems (F5) >
+   Modules > AI Commander. Choose the **Side**. The other fields can stay as they are.
+3. A map marker named `aic_base_west`, `aic_base_east` or `aic_base_guer` (Independent)
+   where most of its troops stand: his headquarters. Without one it is the middle of
+   all his groups, which can be an empty field.
+4. If you want to say where the fighting happens: **AI Commander Objective** modules.
+
+Groups led by a player, or with a player in them, are left alone.
+
+**The fields that matter most** (all in the AI Commander module)
+
+| Field | Default | What it decides |
+|---|---|---|
+| Aggression | 0.5 | How bold he is. At 0 two thirds of his ground forces stay back, at 0.5 half, at 1 a third. Above 0.5 he also attacks without twice the enemy's strength |
+| Auto objectives | on | The size of the battle: up to 12 towns, villages and airports, those nearest to his headquarters, are fought for. Off: only what you placed |
+| Manage garrisons | on | Every base and town he holds keeps a guard. Off: a small reserve stays at the headquarters, all others attack or patrol |
+| Manage dynamic simulation | on | Fps: settled groups far from players and enemies are frozen. Leave it on in large battles |
+| Headless clients | on | Fps: ground groups move to headless clients, if any are connected (see "Headless clients") |
+| Dig in at held places | on | He builds roadblocks and gun nests, up to 400 objects a side |
+| Think interval (s) | 30 | Less makes him react faster and costs more server time |
+| Debug markers | off | Tick it for your first test: the map shows what he knows and orders, to every player |
+
+**Small mission** (three or four squads a side): untick Auto objectives, Manage
+garrisons and Dig in at held places, place one or two objectives, set Aggression to
+0.7 or more. With garrisons on, the guard of the headquarters alone takes two squads.
+
+**The first ten minutes.** Orders go out within seconds. Guards walk into houses,
+vehicles drive to their posts. Squads with more than 1200 m to go get on trucks and
+helicopters, which takes two to three minutes. Important places are scouted first,
+a place nobody holds is entered by one squad. The others gather outside a town and
+go in together. In our test battles (about 45 groups a side, towns 2 km away) the
+first town fell after 14 to 23 minutes. About half of the army stays where it is.
+
+**When nothing moves**, search the RPT log of the server for `[AIC]`:
+
+- No line `Commander created for WEST: 46 groups, 5 objectives`: the mod is not
+  loaded on the server, or the module waits for a trigger synced to it.
+- 0 groups: wrong side, or every group has a player in it, is marked `AIC_exclude`
+  or was made on a player's machine (Zeus).
+- 1 objective: that is only his headquarters. Tick Auto objectives or place some.
+- Both are there, but no attack: he has too few troops. A place the enemy holds takes
+  10 to 14 soldiers at least, and twice the enemies he expects. Or he defends himself
+  (`commander stance BALANCED -> DEFENSIVE`): give him more troops or more Aggression.
+- In singleplayer, or when you host, `AIC_ns set ["debug", true];` in the debug
+  console shows these lines in the chat too.
+
 ## Installing
 
 The source code of this repository (the green **Code** button) is not a mod
