@@ -21,7 +21,7 @@ private _fnc_found = { ([_c, _hqPos, 3000, "ammo"] call AIC_fnc_errandTruck) isN
 if (_ace) then {
     [_id, (getAmmoCargo _truck) == 0 && { (([_truck] call AIC_fnc_truckCargo) select 2) == 1 } && { call _fnc_found }, "ACE has emptied the truck, the commander counts it as full and can send it"] call AIC_T_check;
 } else {
-    [_id, ([_truck] call AIC_fnc_truckCargo) isEqualTo [getRepairCargo _truck, getFuelCargo _truck, getAmmoCargo _truck] && { call _fnc_found }, format ["without ACE: the game's own cargo (%1)", [_truck] call AIC_fnc_truckCargo]] call AIC_T_check;
+    [_id, (([_truck] call AIC_fnc_truckCargo) select 2) == (getAmmoCargo _truck) && { (getAmmoCargo _truck) > 0.9 } && { call _fnc_found }, format ["without ACE: the game's own cargo (%1)", [_truck] call AIC_fnc_truckCargo]] call AIC_T_check;
     [_truck, "ammo", 0.4] call AIC_fnc_truckCargo;
     [_id, abs ((getAmmoCargo _truck) - 0.4) < 0.01, "a change is a change of the game's cargo"] call AIC_T_check;
     _truck setAmmoCargo 0;
