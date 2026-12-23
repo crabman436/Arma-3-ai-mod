@@ -70,6 +70,7 @@ private _fnc_of = { params ["_o", "_key"]; (([_c] call AIC_fnc_garrisonStatus) g
 [_a, "present"] call _fnc_of;
 [[_a get "pos", 40] call _fnc_threat] call _fnc_threats;
 { deleteVehicle _x } forEach (units (_ofA select 0));
+sleep 0.5; // (until then they may still count as alive)
 [_c] call AIC_fnc_updateGroups;
 private _left = [_a, "present"] call _fnc_of;
 [] call _fnc_threats; // (nobody seen there for a while)
@@ -117,6 +118,7 @@ private _r = _gone call _fnc_rec;
 // --- the planner in the same situation: nobody gets a second order, the base is not emptied -----
 // (nobody is on his way to A any more)
 { deleteVehicle _x } forEach (units _gone);
+sleep 0.5;
 [_c] call AIC_fnc_updateGroups;
 _c set ["stance", "OFFENSIVE"];
 _a set ["estPower", 60];
@@ -176,6 +178,7 @@ sleep 1;
 [_m, "present"] call _fnc_of;
 private _all = _m getOrDefault ["guardMost", 0];
 { deleteVehicle _x } forEach (units (_ofM deleteAt 3));
+sleep 0.5;
 [_c] call AIC_fnc_updateGroups;
 [] call _fnc_threats;
 private _there = [_m, "present"] call _fnc_of;

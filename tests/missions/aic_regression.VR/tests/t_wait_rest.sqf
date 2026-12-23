@@ -143,6 +143,8 @@ _old = [_near, AIC_ASSAULT_MAX_WAIT + 5] call _fnc_case;
 [_id, _now isEqualTo "STAGE" && { _old isEqualTo "GO" }, format ["the third squad is three minutes away: waited for (%1), but not longer than %2 s after the first arrival (%3)", _now, AIC_ASSAULT_MAX_WAIT, _old]] call AIC_T_check;
 
 // --- the attacks of an operation start together, also when one of them waits for its rest (AIC_fnc_hHour) ----
+// (AIC_T_cmd has the setting off)
+_set set ["hHour", true];
 private _side = [_c, [1500, 2500] call AIC_T_at, "WrSide", 200, 1, "MARKER"] call AIC_fnc_addObjective;
 { _side set _x } forEach [["owner", east], ["urban", false], ["attackNeed", 5], ["attackAsk", 14], ["attackFull", 40]];
 private _sid = _side get "id";
@@ -204,7 +206,8 @@ private _fnc_stay = { (_main getOrDefault ["state", "-"]) isEqualTo "STAGE" && {
 private _gap = (_main getOrDefault ["hHour", -1e6]) - (_support getOrDefault ["hHour", 1e6]);
 [_id, round _gap == AIC_HHOUR_SUPPORT, format ["they are there: both get their hour, the supporting one %1 s before the main one (%2)", round _gap, call _fnc_both]] call AIC_T_check;
 
-[[0, 0, 0, 0], [0, 1000, 1000, 1000]] call _fnc_two;
+// (three minutes away: a supporting attack waits for squads on foot AIC_ASSAULT_MAX_WAIT s at most)
+[[0, 0, 0, 0], [0, 400, 400, 400]] call _fnc_two;
 [_main, AIC_HHOUR_WAIT_MAIN + 60] call _fnc_again;
 _now = call _fnc_stay;
 _why = call _fnc_both;
