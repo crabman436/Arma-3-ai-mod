@@ -284,8 +284,8 @@ _group addEventHandler ["EnemyDetected", {
 }];
 
 _group addEventHandler ["UnitKilled", {
-    params ["_group", "_unit"];
-    ["UnitKilled", [_group, _unit]] call AIC_fnc_groupEvent;
+    params ["_group", "_unit", ["_killer", objNull], ["_instigator", objNull]];
+    ["UnitKilled", [_group, _unit, "", sideUnknown, false, [_instigator, _killer] select (isNull _instigator)]] call AIC_fnc_groupEvent;
 }];
 
 _group addEventHandler ["Empty", {

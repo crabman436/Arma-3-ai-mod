@@ -12,6 +12,7 @@
  *   parked squad (nobody near) is put into the seat.
  *   While an enemy is known near the place (setting "takeOver") a man at a post that faces
  *   him stays at it, unless the gun faces him too.
+ *   A squad the mission maker holds ("AIC_hold") gives only a man within AIC_GUN_POST m of the gun.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -74,9 +75,10 @@ private _byRole = ([_cmd, "rolePosts"] call AIC_fnc_getSetting) isEqualTo true;
     private _grp = _rec get "group";
     private _leader = [_grp] call AIC_fnc_groupLeader;
     private _cache = _rec getOrDefault ["cache", []];
+    private _near = if ((_grp getVariable ["AIC_hold", false]) isEqualTo true) then {_far min AIC_GUN_POST} else {_far};
     if (_cache isNotEqualTo []) then {
         // (somebody near enough who is no sentry and does not face the enemy)
-        if ((_cache findIf {((_x select 2) distance2D _static) <= _far && {!(["AIC_sentry", true] in (_x select 8))} && {!((_x select 2) call _fnc_faces)}}) < 0) then {continue};
+        if ((_cache findIf {((_x select 2) distance2D _static) <= _near && {!(["AIC_sentry", true] in (_x select 8))} && {!((_x select 2) call _fnc_faces)}}) < 0) then {continue};
         [_cmd, _grp] call AIC_fnc_uncacheGroup;
     };
     private _all = (units _grp) select {alive _x};
@@ -84,7 +86,7 @@ private _byRole = ([_cmd, "rolePosts"] call AIC_fnc_getSetting) isEqualTo true;
     if (({alive (_x getVariable ["AIC_gunnerOf", objNull])} count _all) >= floor ((count _all) / 2)) then {continue};
     private _free = _all select {
         isNull objectParent _x && {!isPlayer _x} && {_x isNotEqualTo _leader}
-        && {(_x distance2D _static) <= _far} && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x}
+        && {(_x distance2D _static) <= _near} && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x}
         && {!(_x getVariable ["AIC_sentry", false])} && {!alive (_x getVariable ["AIC_gunnerOf", objNull])}
         && {!_quiet || {isNil {_x getVariable "AIC_lifePost"} && {!(_x getVariable ["AIC_helping", false])}}}
         && {(_x getVariable ["AIC_garrisonSpot", []]) isEqualTo [] || {!(_x call _fnc_faces)}}

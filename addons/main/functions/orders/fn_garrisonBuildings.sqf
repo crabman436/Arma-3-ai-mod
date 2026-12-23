@@ -222,6 +222,7 @@ if (_manStatics && {!_sentriesOnly}) then {
             && {getNumber (configOf _static >> "artilleryScanner") != 1}
             && {((magazinesAllTurrets _static) findIf {(_x select 2) > 0}) >= 0}
             && {!alive _owner || {(_owner getVariable ["AIC_gunnerOf", objNull]) isNotEqualTo _static}}
+            && {!([_cmd, _static] call AIC_fnc_deadlyGun)}
         ) then {
             private _unit = [_forGuns] call _fnc_next;
             [_unit, "batch", [["assignAsGunner", _static], ["allowGetIn", true], ["orderGetIn", true]]] call AIC_fnc_do;

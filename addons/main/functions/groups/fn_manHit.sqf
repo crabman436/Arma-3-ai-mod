@@ -24,7 +24,7 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params ["_u", "_part", "_dmg", "", "", ["_index", -1], "", "", "", ["_context", -1]];
+params ["_u", "_part", "_dmg", ["_source", objNull], "", ["_index", -1], ["_instigator", objNull], "", "", ["_context", -1]];
 
 private _downAt = _u getVariable ["AIC_down", -1];
 if (_downAt < 0 && {_dmg < 0.95}) exitWith {};
@@ -44,5 +44,5 @@ if ((time - _at) > 0.5 || {_at < 0}) then {
 };
 if (!_lives) exitWith {};
 _u setVariable ["AIC_down", time];
-[_u] spawn AIC_fnc_manDown;
+[_u, [_instigator, _source] select (isNull _instigator)] spawn AIC_fnc_manDown;
 _was min 0.8
