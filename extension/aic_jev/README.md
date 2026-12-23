@@ -91,12 +91,17 @@ Arma loads an extension only from a mod folder that was passed with `-mod=` /
 ├── mod.cpp
 ├── addons/
 ├── aic_jev_x64.dll      (Windows client and server)
-└── aic_jev_x64.so       (Linux dedicated server)
+├── aic_jev_x64.so       (Linux dedicated server)
+└── THIRD_PARTY_NOTICES.txt
 ```
 
 On a Linux server the `.so` must be executable (`chmod +x aic_jev_x64.so`), and
 the server must be allowed outbound HTTPS to `api.typesafe.ai`. Only the
 server needs the extension; clients never call it.
+
+`THIRD_PARTY_NOTICES.txt` (in `dist/`) holds the licences of the Rust packages
+built into the binaries. Those licences ask that it goes along whenever you pass
+a binary on. It says nothing about the licence of AI Commander itself.
 
 Ready-made binaries live in `dist/` and are also produced by the
 `build-extension` GitHub Actions workflow (artifacts `aic_jev-windows` and
@@ -106,7 +111,11 @@ built from commit `dfe86d9`. After a change in `src/`, `Cargo.toml` or
 `Cargo.lock`, put the artifacts of the new run there, update this line and run
 `python extension/aic_jev/check_dist.py --record` from the repository root. It
 notes in `dist/built-from.txt` which sources the binaries belong to; CI fails
-while the two do not match.
+while the two do not match. If a package or the version of Rust changed, run
+`python extension/aic_jev/notices.py --write` after that: it writes
+`dist/THIRD_PARTY_NOTICES.txt` again from the packages themselves. CI fails
+while a package, its version or the version of Rust in the binaries is missing
+there.
 
 glibc: CI builds `aic_jev_x64.so` inside an `ubuntu:20.04` container and checks
 that it needs no glibc newer than 2.31, so it runs on Ubuntu 20.04 / Debian 11
