@@ -139,6 +139,85 @@ original evidence; current status lives in the tracker.
 - **Debug map**: optional markers, seen by every player, show HQ, objectives
   (coloured by owner, with their score), threat clusters, each group's task and a line to its target.
 
+## What is new
+
+The update of December 2026 changes the following. The name in brackets is the
+setting that turns it off (`false`); everything not marked otherwise is on.
+More about each one is in "Settings" and in the sections below.
+
+In an attack:
+
+- **Tanks with infantry** (`tanksWithInfantry`): in a town half of the tanks
+  and APCs drive in close behind a squad, the others fire from outside.
+- **Tanks in twos** (`armourPairs`): tanks and APCs attack in pairs, one covers
+  while the other moves. Tanks carry squads only when nothing else can come.
+- **Attacks that start together** (`hHour`): the attacks of one operation begin
+  at the same time, and squads in helicopters land just before.
+- **A fire plan** (`firePlan`): all batteries fire on a place before the
+  assault and stop when the infantry goes in. An enemy who comes towards a held
+  place gets shells on his way there.
+- **Columns** (`orderOfMarch`): the vehicles of an attack set out together on
+  the road, with the tanks in front if they can be.
+- **Enough men or none** (`attackStrengthCheck`, `carefulWalkIns`,
+  `marchWhileScouting`): an assault waits until it is strong enough, or turns
+  round. A squad sent to a town that seems empty gets off its truck before it,
+  and the main force sets out while a scout still looks.
+- **The next attack** (`keepPressure`): while one town is being cleared the
+  general gathers the force for the next one, and it leaves when the town has
+  fallen.
+- **Pursuit** (`pursuit`): armed vehicles go after an enemy who leaves a place
+  that has just been taken.
+- **Captured places** (`secureCaptured`): squads search the buildings, the
+  defence turns to where the enemy went, and worn-out squads are relieved.
+
+In a held place:
+
+- **Ready from the start** (`readyFromStart`): what a side holds when its
+  general starts has its sandbags, manned guns, mines and lookouts within two
+  minutes. Nothing appears where a player can see it.
+- **Life in a garrison** (`garrisonLife`): where it is quiet half of a squad is
+  off duty, sits by its building or walks the streets, and runs to its posts at
+  an alarm.
+- **Life in a base** (`baseLife`): crews sit beside their parked vehicles, and
+  men kneel at a damaged one to repair it. The worse the damage, the longer it
+  takes.
+- **Lookouts** (`lookouts`): three men lie outside a place near the enemy and
+  raise the alarm before he is there.
+- **Vehicles stay at their posts** (`vehiclePostsFixed`): cars and APCs of a
+  garrison no longer drive about in the town whenever an enemy is seen.
+- **Squads take the nearest block** (`tradeBlocks`): squads sent into a large
+  town no longer walk past each other to its far end.
+- **Intruders are hunted** (`huntIntruders`): a lone enemy car in a base is
+  chased by an armed vehicle and a team with launchers, while all others stay
+  at their posts.
+
+On the road:
+
+- **Roads round the enemy** (`safeRoads`): vehicles drive round places the
+  enemy holds. If there is no such road, squads get off before him and walk.
+- **Escorts** (`convoyEscorts`): an armed vehicle drives ahead of a supply
+  truck, and convoys keep away from where others were attacked.
+- **Mines** (`clearMines`): vehicles stop short of enemy mines that have been
+  seen, and an engineer clears them.
+
+The men and the general:
+
+- **Falling back together** (`fallBackTogether`): beaten squads gather at one
+  spot while their neighbours cover them, and what is left of them becomes one
+  squad.
+- **A collecting point for the wounded** (`woundedPoint`): the wounded are
+  carried to one place behind the fight, and one truck fetches several of them.
+- **A command post** (`commandPost`): the headquarters is a tent with a radio
+  mast. Destroy it, and orders and reports of that side take twice as long or
+  more.
+- **Scout drones** (`scoutDrones`): a soldier with a small drone in his
+  backpack sends it up before the main attack, or when his place expects one.
+- **At night** (`blackout`, `handFlares`): vehicles near the enemy drive
+  without lights, and squads without night vision send up flares.
+
+Without a setting: with a large army the game stands still for a shorter time
+when a mission starts.
+
 ## Using it in Eden (modules)
 
 Both modules are under **Systems (F5) > Modules > AI Commander**.
