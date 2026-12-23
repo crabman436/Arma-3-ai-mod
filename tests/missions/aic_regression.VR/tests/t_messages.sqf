@@ -34,8 +34,9 @@ private _t = time;
 waitUntil { sleep 0.2; owner _man == _owner || { time - _t > 20 } };
 [_man] remoteExec ["selectPlayer", _owner];
 _t = time;
-waitUntil { sleep 0.2; isPlayer _man || { time - _t > 20 } };
-[_id, isPlayer _man, "setup: the client is this soldier now"] call AIC_T_check;
+// (he is looked for in the list of players)
+waitUntil { sleep 0.2; (isPlayer _man && { _man in allPlayers }) || { time - _t > 20 } };
+[_id, isPlayer _man && { _man in allPlayers }, "setup: the client is this soldier now"] call AIC_T_check;
 
 _c deleteAt "lastReport";
 [_id, [_c] call AIC_fnc_report && { !(call _fnc_say) }, "he says that he has taken command, and then nothing as long as nothing is new"] call AIC_T_check;
