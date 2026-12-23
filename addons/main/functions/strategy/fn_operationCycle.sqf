@@ -1,0 +1,295 @@
+/*
+ * Name: AIC_fnc_operationCycle
+ * Description:
+ *   The commander's operation (setting "operations"): one plan that lasts,
+ *   instead of the best targets picked afresh every cycle. Runs after
+ *   AIC_fnc_scoreObjectives and before AIC_fnc_allocateForces, which reads it.
+ *   The commander key "operation" (HashMap, empty = none) holds:
+ *     "n"         - number of the operation
+ *     "main"      - objective of the main attack, "supports" - objectives of
+ *                   the supporting attacks, best first (within
+ *                   AIC_OP_SUPPORT_RANGE of the main attack; as many are
+ *                   staffed as the planner has attacks to give)
+ *     "place"     - held objective nearest to the main attack ("" = none):
+ *                   the reserve waits there
+ *     "start"     - time it was planned
+ *     "men"       - objective id -> men sent into that attack so far
+ *     "reserveTo" - attack the reserve goes to ("" = still held back)
+ *   While an operation runs only its objectives are attacked anew (places
+ *   nobody holds are still walked into, a lost base is still retaken), and
+ *   the main attack is staffed first (its "score" is raised above the other
+ *   attacks', the supports follow).
+ *   Reserve: goes in where it goes well (a group inside the place or a block
+ *   cleared, with few losses in that attack), else to the main attack
+ *   AIC_OP_RESERVE_WAIT s after its first contact; not once losses near the
+ *   limit: then it stays and covers the others.
+ *   The operation ends when
+ *     "taken"   - the main objective is ours,
+ *     "losses"  - the share of its men lost passes AIC_OP_LOSS_LOW (aggression
+ *                 0) to AIC_OP_LOSS_HIGH (1), with AIC_OP_LOSS_MEN or more
+ *                 sent: its assaults are called off (assault "callOff",
+ *                 AIC_fnc_assaultCycle),
+ *     "failed"  - the main attack failed (AIC_fnc_assaultCycle) and no
+ *                 supporting attack goes well; one that does becomes the main
+ *                 attack instead,
+ *     "stalled" - nobody set out for the main attack in AIC_OP_STALE s,
+ *                 not counting the time a scout is on his way there (too
+ *                 strong for us, say): that objective is passed over for
+ *                 twice as long, and a supporting attack under way becomes
+ *                 the main one instead, if there is one,
+ *     "defence" - the stance is DEFENSIVE and nothing is being assaulted.
+ *   Then the army draws breath (commander "operationPause", no new attack
+ *   until then: AIC_OP_PAUSE_WON s after a success, AIC_OP_PAUSE_LOST s after
+ *   a failure, none after "stalled") and the reserve is an ordinary force
+ *   again (record "opReserve"). "operationEnd" keeps [time, main, reason].
+ *
+ * Parameters:
+ *   0: HASHMAP - commander
+ *
+ * Returns:
+ *   HASHMAP - the operation, empty when there is none
+ *
+ * Example:
+ *   [_cmd] call AIC_fnc_operationCycle;
+ */
+
+#include "\z\aic\addons\main\script_component.hpp"
+
+params [["_cmd", createHashMap, [createHashMap]]];
+
+if (!isServer || {count _cmd == 0}) exitWith {createHashMap};
+
+private _side = _cmd getOrDefault ["side", sideUnknown];
+private _groupData = _cmd getOrDefault ["groupData", createHashMap];
+private _op = _cmd getOrDefault ["operation", createHashMap];
+if !(_op isEqualType createHashMap) then {_op = createHashMap};
+
+private _fnc_end = {
+    params ["_reason", "_pause"];
+    ["%1: operation %2 against '%3' ends: %4", [_side, _op get "n", _op get "main", _reason]] call AIC_fnc_log;
+    _cmd set ["operationEnd", [time, _op get "main", _reason]];
+    _cmd set ["operationPause", time + _pause];
+    {
+        if (_y isEqualType createHashMap) then {_y deleteAt "opReserve"};
+    } forEach _groupData;
+    _op = createHashMap;
+    _cmd set ["operation", _op];
+};
+
+if !(([_cmd, "operations"] call AIC_fnc_getSetting) isEqualTo true) exitWith {
+    if (count _op > 0) then {["switched off", 0] call _fnc_end};
+    _cmd deleteAt "operationPause";
+    createHashMap
+};
+
+private _objectives = (_cmd getOrDefault ["objectives", []]) select {
+    _x isEqualType createHashMap && {count (_x getOrDefault ["pos", []]) >= 2} && {(_x getOrDefault ["id", ""]) isNotEqualTo ""}
+};
+private _byId = createHashMap;
+{_byId set [_x get "id", _x]} forEach _objectives;
+private _assaults = _cmd getOrDefault ["assaults", createHashMap];
+private _stance = _cmd getOrDefault ["stance", "BALANCED"];
+private _aggression = (([_cmd, "aggression"] call AIC_fnc_getSetting) max 0) min 1;
+private _lossLimit = linearConversion [0, 1, _aggression, AIC_OP_LOSS_LOW, AIC_OP_LOSS_HIGH, true];
+
+private _fnc_ours = {
+    params ["_id"];
+    ((_byId getOrDefault [_id, createHashMap]) getOrDefault ["owner", sideUnknown]) isEqualTo _side
+};
+private _fnc_cooling = {
+    params ["_obj"];
+    private _until = _obj getOrDefault ["failedUntil", -1];
+    _until isEqualType 0 && {_until > time}
+};
+// a place that can be attacked: held by an enemy, or by nobody
+private _fnc_open = {
+    params ["_obj"];
+    private _owner = _obj getOrDefault ["owner", sideUnknown];
+    if (_owner isEqualTo _side) exitWith {false};
+    if (_owner isEqualTo sideUnknown) exitWith {(_obj getOrDefault ["prevOwner", sideUnknown]) isNotEqualTo _side};
+    (_side getFriend _owner) < AIC_HOSTILE_FRIEND
+};
+
+// how an attack goes: [progress 0..1, share of its men lost, somebody is in]
+private _fnc_state = {
+    params ["_id"];
+    private _men = (_op get "men") getOrDefault [_id, []];
+    private _lost = if (_men isEqualTo []) then {0} else {({!alive _x} count _men) / (count _men)};
+    private _obj = _byId getOrDefault [_id, createHashMap];
+    if (count _obj == 0) exitWith {[0, _lost, false]};
+    if ([_id] call _fnc_ours) exitWith {[1, _lost, true]};
+    private _assault = _assaults getOrDefault [_id, createHashMap];
+    if ((_assault getOrDefault ["state", ""]) isNotEqualTo "GO") exitWith {[0, _lost, false]};
+    private _blocks = count (_assault getOrDefault ["blocks", []]);
+    private _cleared = count (_assault getOrDefault ["cleared", []]);
+    private _pos = _obj get "pos";
+    private _radius = _obj getOrDefault ["radius", 300];
+    private _alive = _men select {alive _x};
+    private _in = {(_x distance2D _pos) < _radius} count _alive;
+    private _share = if (_alive isEqualTo []) then {0} else {_in / (count _alive)};
+    private _progress = if (_blocks > 0) then {(_cleared / _blocks) max (_share * 0.3)} else {_share * 0.7};
+    [_progress, _lost, _cleared > 0 || {_in >= 4}]
+};
+
+// ---------------------------------------------------------------------------
+// the running operation
+// ---------------------------------------------------------------------------
+if (count _op > 0) then {
+    private _main = _op get "main";
+    private _supports = (_op get "supports") select {_x in _byId};
+    private _ids = [_main] + _supports;
+
+    // the men sent into its attacks (riding there counts)
+    private _men = _op get "men";
+    private _n = _op get "n";
+    {
+        private _rec = _y;
+        if !(_rec isEqualType createHashMap) then {continue};
+        private _grp = _rec getOrDefault ["group", grpNull];
+        if (isNull _grp) then {continue};
+        private _task = _rec getOrDefault ["task", ""];
+        private _obj = _rec getOrDefault ["objective", ""];
+        if (_task isEqualTo "TRANSPORTED") then {
+            private _final = _rec getOrDefault ["final", createHashMap];
+            _task = _final getOrDefault ["task", ""];
+            _obj = _final getOrDefault ["objective", ""];
+        };
+        if (_task isNotEqualTo "ATTACK" || {!(_obj in _ids)}) then {continue};
+        private _list = _men getOrDefault [_obj, [], true];
+        {
+            if (alive _x && {(_x getVariable ["AIC_operation", -1]) != _n}) then {
+                _x setVariable ["AIC_operation", _n];
+                _list pushBack _x;
+            };
+        } forEach (units _grp);
+    } forEach _groupData;
+    private _sent = 0;
+    private _dead = 0;
+    {
+        _sent = _sent + count _y;
+        _dead = _dead + ({!alive _x} count _y);
+    } forEach _men;
+    private _lossShare = if (_sent < AIC_OP_LOSS_MEN) then {0} else {_dead / _sent};
+    _op set ["lossShare", _lossShare];
+    // (also one that was its main attack before)
+    private _live = (_ids + ((keys _men) - _ids)) select {_x in _assaults};
+
+    private _done = call {
+        if !(_main in _byId) exitWith {["gone", 0] call _fnc_end; true};
+        if ([_main] call _fnc_ours) exitWith {["taken", AIC_OP_PAUSE_WON] call _fnc_end; true};
+        if (_lossShare > _lossLimit) exitWith {
+            {(_assaults get _x) set ["callOff", true]} forEach _live;
+            ["%1: operation %2 has lost %3 of %4 men, it is called off", [_side, _n, _dead, _sent]] call AIC_fnc_log;
+            ["losses", AIC_OP_PAUSE_LOST] call _fnc_end;
+            true
+        };
+        if (_stance == "DEFENSIVE" && {_live isEqualTo []}) exitWith {["defence", 0] call _fnc_end; true};
+        if ([_byId get _main] call _fnc_cooling) exitWith {
+            // a supporting attack that goes well becomes the main attack
+            private _best = "";
+            private _bestP = 0;
+            {
+                ([_x] call _fnc_state) params ["_p", "_l", "_in"];
+                if (_in && {!([_x] call _fnc_ours)} && {_l < (_lossLimit * 0.6)} && {_p > _bestP}) then {_best = _x; _bestP = _p};
+            } forEach _supports;
+            if (_best isEqualTo "") exitWith {["failed", AIC_OP_PAUSE_LOST] call _fnc_end; true};
+            ["%1: operation %2: the main attack on '%3' failed, '%4' becomes the main attack", [_side, _n, _main, _best]] call AIC_fnc_log;
+            _op set ["main", _best];
+            _op set ["supports", _supports - [_best]];
+            false
+        };
+        // (the planner waits for the scout it sent there: that is no delay of ours)
+        if (((values _groupData) findIf {_x isEqualType createHashMap && {(_x getOrDefault ["task", ""]) isEqualTo "RECON"} && {(_x getOrDefault ["objective", ""]) isEqualTo _main}
+            && {!isNull (_x getOrDefault ["group", grpNull])}}) >= 0) then {_op set ["waitFrom", time]};
+        if ((_men getOrDefault [_main, []]) isEqualTo [] && {(time - ((_op get "start") max (_op getOrDefault ["waitFrom", -1e9]))) > AIC_OP_STALE}) exitWith {
+            (_byId get _main) set ["opSkipUntil", time + 2 * AIC_OP_STALE];
+            // (one of the supporting attacks under way: that is the main attack then)
+            private _on = _supports select {(_men getOrDefault [_x, []]) isNotEqualTo [] && {!([_x] call _fnc_ours)}};
+            if (_on isEqualTo []) exitWith {["stalled", 0] call _fnc_end; true};
+            ["%1: operation %2: nobody can be spared for '%3', '%4' becomes the main attack", [_side, _n, _main, _on select 0]] call AIC_fnc_log;
+            _op set ["main", _on select 0];
+            _op set ["supports", _supports - [_on select 0]];
+            false
+        };
+        false
+    };
+
+    // the reserve goes where it goes well
+    if (!_done && {(_op get "reserveTo") isEqualTo ""} && {_lossShare < (_lossLimit * 0.75)}) then {
+        _main = _op get "main";
+        private _to = "";
+        private _why = "";
+        private _bestV = -1;
+        {
+            ([_x] call _fnc_state) params ["_p", "_l", "_in"];
+            private _v = _p - _l;
+            if (_in && {!([_x] call _fnc_ours)} && {_l < (_lossLimit * 0.6)} && {_v > _bestV}) then {_to = _x; _bestV = _v; _why = "it goes well there"};
+        } forEach ([_main] + (_op get "supports"));
+        if (_to isEqualTo "") then {
+            private _contact = (_assaults getOrDefault [_main, createHashMap]) getOrDefault ["contactTime", -1];
+            if (_contact isEqualType 0 && {_contact >= 0} && {(time - _contact) > AIC_OP_RESERVE_WAIT}) then {_to = _main; _why = "the main attack needs it"};
+        };
+        if (_to isNotEqualTo "") then {
+            _op set ["reserveTo", _to];
+            _op set ["reserveWhy", _why];
+            private _k = {_x isEqualType createHashMap && {(_x getOrDefault ["opReserve", false]) isEqualTo true}} count (values _groupData);
+            ["%1: operation %2: the reserve (%3 groups) goes to '%4', %5", [_side, _n, _k, _to, _why]] call AIC_fnc_log;
+        };
+    };
+};
+
+// ---------------------------------------------------------------------------
+// a new one
+// ---------------------------------------------------------------------------
+if (count _op == 0 && {_stance != "DEFENSIVE"} && {time >= (_cmd getOrDefault ["operationPause", -1])}) then {
+    private _open = _objectives select {
+        [_x] call _fnc_open && {!([_x] call _fnc_cooling)} && {(_x getOrDefault ["opSkipUntil", -1]) < time}
+        && {(_x getOrDefault ["score", 0]) > 0}
+        // (nobody there: a squad walks in, that takes no operation)
+        && {!((_x getOrDefault ["walkIn", false]) isEqualTo true) || {(_x get "id") in _assaults}}
+    };
+    if (_open isEqualTo []) exitWith {};
+    // an assault already under way is part of it, the best one its main attack
+    private _order = [];
+    {_order pushBack [parseNumber ((_x get "id") in _assaults), _x getOrDefault ["score", 0], _forEachIndex]} forEach _open;
+    _order sort false;
+    private _mainObj = _open select ((_order select 0) select 2);
+    private _mainPos = _mainObj get "pos";
+    private _supports = [];
+    {
+        private _o = _open select (_x select 2);
+        if (_o isNotEqualTo _mainObj && {(_x select 0) > 0 || {((_o get "pos") distance2D _mainPos) < AIC_OP_SUPPORT_RANGE}}) then {_supports pushBack (_o get "id")};
+    } forEach _order;
+    if (count _supports > AIC_ATTACKS_MAX) then {_supports resize AIC_ATTACKS_MAX};
+    // the reserve waits at the held place nearest to the main attack
+    private _place = "";
+    private _bestD = 1e12;
+    {
+        private _d = (_x get "pos") distance2D _mainPos;
+        if ((_x getOrDefault ["owner", sideUnknown]) isEqualTo _side && {_d < _bestD}) then {_bestD = _d; _place = _x get "id"};
+    } forEach _objectives;
+    private _n = (_cmd getOrDefault ["operationCount", 0]) + 1;
+    _cmd set ["operationCount", _n];
+    _op = createHashMapFromArray [
+        ["n", _n], ["main", _mainObj get "id"], ["supports", _supports], ["place", _place],
+        ["start", time], ["men", createHashMap], ["lossShare", 0], ["reserveTo", ""], ["reserveWhy", ""]
+    ];
+    _cmd set ["operation", _op];
+    ["%1: operation %2: main attack on '%3', supporting attacks %4, reserve at '%5'", [_side, _n, _op get "main", _supports, _place]] call AIC_fnc_log;
+};
+
+// the planner staffs by score: the main attack first, then the supports
+if (count _op > 0) then {
+    private _top = 0;
+    {
+        if ([_x] call _fnc_open) then {_top = _top max (_x getOrDefault ["score", 0])};
+    } forEach _objectives;
+    private _ids = [_op get "main"] + (_op get "supports");
+    private _k = count _ids;
+    {
+        private _obj = _byId getOrDefault [_x, createHashMap];
+        if (count _obj > 0 && {[_obj] call _fnc_open}) then {_obj set ["score", _top + 0.1 * (_k - _forEachIndex)]};
+    } forEach _ids;
+};
+
+_op

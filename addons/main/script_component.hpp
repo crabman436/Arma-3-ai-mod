@@ -208,6 +208,33 @@
 // an attack that is not the main effort gets at most this many times its
 // required power; new groups added to attacks beyond that power per cycle
 #define AIC_ATTACK_MASS 2
+// postures of the front (AIC_fnc_frontPostures): a place is given up when the
+// enemies there are this many times as strong as its defenders (aggression 0
+// and 1) for GIVE_TIME s; nobody is sent there as defender for GIVEN_TIME s.
+// Attacked on local strength: this many times what is known there, within RANGE
+#define AIC_FRONT_GIVE_LOW 3
+#define AIC_FRONT_GIVE_HIGH 5
+#define AIC_FRONT_GIVE_TIME 90
+#define AIC_FRONT_GIVEN_TIME 900
+#define AIC_FRONT_ATTACK 2.5
+#define AIC_FRONT_RANGE 3000
+// operations (AIC_fnc_operationCycle): supporting attacks within this of the
+// main one, the share of the attack force held back as reserve and when it
+// goes in at the latest (s after contact)
+#define AIC_OP_SUPPORT_RANGE 5000
+// (a supporting attack gets this times what it needs, the main one the rest)
+#define AIC_OP_SUPPORT_MASS 1.3
+#define AIC_OP_RESERVE_SHARE 0.2
+#define AIC_OP_RESERVE_WAIT 900
+// called off with this share of its men lost, at aggression 0 and at 1, once
+// this many men were sent
+#define AIC_OP_LOSS_LOW 0.3
+#define AIC_OP_LOSS_HIGH 0.5
+#define AIC_OP_LOSS_MEN 24
+// dropped when nobody set out for that long; pause after a success, a failure
+#define AIC_OP_STALE 450
+#define AIC_OP_PAUSE_WON 300
+#define AIC_OP_PAUSE_LOST 900
 #define AIC_MASS_PER_CYCLE 12
 // places nobody holds are walked into by one squad: power sent, and walks at
 // once (one, plus one per this much attack force, at most the maximum)

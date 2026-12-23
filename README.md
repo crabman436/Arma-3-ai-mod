@@ -906,6 +906,8 @@ attack. The rest of the army stays parked and costs nothing.
 | `dynamicSquads` | true | Squads split into teams to fit vehicles and to flank attacks, then merge again |
 | `stagedAssaults` | true | Ground attacks on objectives gather in an assembly area first and come in on a broad front |
 | `transportWaves` | true | A squad with more than 3 km to its attack waits for a vehicle to come back when that is faster than walking |
+| `frontPostures` | true | Each part of the front decides for itself: attack where it is strong although the army as a whole defends, hold where the enemy is stronger, pull back from a place that cannot be held (never from a base) |
+| `operations` | true | The commander fights one operation at a time: a main attack, supporting attacks near it and a reserve, called off when losses get too high (off: the best targets are picked afresh every cycle) |
 | `blockAssaults` | true | Assaults take a large town block by block instead of sweeping it from the edge to the middle (see "Phased assaults, reserves and quick-reaction forces") |
 | `useVehicleParks` | true | Vehicles that are not on guard are parked: at bases, and trucks in towns and villages too |
 | `freeStuckVehicles` | true | A vehicle stuck on something small (a runway light, a bollard) backs off; if that does not help and no player is within 200 m, it is set on clear ground beside it, at last on the nearest road |
@@ -1604,6 +1606,7 @@ are spread over many frames. Each cycle runs these steps in order:
 | 6 | Advice | `jevAdvisor` (`jevState`, `jevAsk`, `jevAnswers`) | Last cycle's Jev answers become `advice` and the next batch of questions goes out (if `jevEnabled` and the extension is available), so the stance, the scores and the plan all act on the same batch |
 | 6a | Stance | `determineStance` | Power ratio × aggression (plus Jev `posture` bias) gives OFFENSIVE, BALANCED or DEFENSIVE |
 | 7 | Score | `scoreObjectives` | Priority, enemy ownership, distance and local threat |
+| 7a | Operation | `operationCycle` | One main attack, supporting attacks near it and a reserve that goes where it goes well; ends when the aim is taken, the main attack fails or losses pass 30 to 50 % (by aggression) |
 | 8 | Plan + orders | `garrisonCycle` (homes only), `allocateForces`, `queueOrder`, `drainOrders` | Assigns homes first, plans assignments (ATTACK, DEFEND, PATROL, RETREAT, RECON, ...), queues delayed orders (`orderDelay`, infantry first), and issues due orders through `issueOrder` |
 | 9 | Garrisons & logistics | `garrisonCycle`, `transportCycle`, `recoverCycle`, `airliftCycle`, `supplyCycle`, `fortifyCycle` | Garrison refills and stand-to; vehicle/helicopter transport rides; broken-group rally/recovery/refills; inter-airfield plane airlifts; repair/fuel/ammo supply trucks; and objective fortifications/service points |
 | 10 | Follow-up | `monitorOrders` (`setIdle`), `assaultCycle` | Finished tasks reset to IDLE (`AIC_fnc_setIdle`), stuck groups re-issued, garrisons placed, and staged assaults started/escalated/called off |

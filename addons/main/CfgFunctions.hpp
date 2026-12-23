@@ -64,6 +64,8 @@ class CfgFunctions
         {
             file = "\z\aic\addons\main\functions\strategy";
             class determineStance {};
+            class operationCycle {};
+            class frontPostures {};
             class scoreObjectives {};
             class allocateForces {};
             class assaultFor {};

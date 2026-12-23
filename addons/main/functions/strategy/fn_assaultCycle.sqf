@@ -55,6 +55,8 @@
  *   on their way: their power counts toward the assault's total (not toward
  *   what is ready), they hold the short wait like riding groups, and they
  *   keep an assault without other members alive.
+ *   Operations (AIC_fnc_operationCycle): an assault with "callOff" true is
+ *   called off as failed the same way ("failReason" "losses").
  *   Morale (setting "useMorale"): when the average record "morale" (default
  *   1) of the groups on ATTACK at the objective falls below
  *   AIC_MORALE_SHAKY, the assault is called off as failed the same way, in
@@ -556,6 +558,9 @@ private _started = 0;
         };
     };
     if (_shaken) then { _failed = true; };
+    // its operation has lost too many men (AIC_fnc_operationCycle)
+    private _calledOff = (_assault getOrDefault ["callOff", false]) isEqualTo true;
+    if (_calledOff) then { _failed = true; };
 
     // the staff calls the assault off (or it failed): everybody regroups at
     // home, the way a released attack ends (AIC_fnc_allocateForces
@@ -566,7 +571,7 @@ private _started = 0;
         // abort too: otherwise the same groups are planned on it again);
         // "failReason" tells AIC_fnc_report how it ended
         _obj set ["failedUntil", time + AIC_ASSAULT_FAIL_COOLDOWN];
-        _obj set ["failReason", ["advice", ["failed", "shaken"] select _shaken] select _failed];
+        _obj set ["failReason", ["advice", ["failed", "shaken"] select _shaken, "losses"] select ([parseNumber _failed, 2] select _calledOff)];
         [_id] call _fnc_purgeQueued;
         if (_failed) then {
             if (_shaken) then {

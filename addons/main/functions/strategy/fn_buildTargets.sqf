@@ -152,7 +152,8 @@ if (_hqThreat > 0 && { _hqOwned }) then {
 
     if (_owner isEqualTo _side || { _contestedOwn }) then {
         // contested: defended in every stance, whatever the clusters say
-        if (_threat > 0 || { _contestedOwn }) then {
+        // (not a place just given up, AIC_fnc_frontPostures)
+        if ((_threat > 0 || { _contestedOwn }) && { (_obj getOrDefault ["givenUntil", -1]) <= _now }) then {
             private _known = if (_contestedOwn) then { _threat max _est } else { _threat };
             _targets pushBack ([
                 _id, _name, _opos, _radius, "DEFEND", (_known * 1.2) max 3,
@@ -166,7 +167,11 @@ if (_hqThreat > 0 && { _hqOwned }) then {
         private _lostBase = _isHostile && { (_obj getOrDefault ["source", ""]) isEqualTo "BASE" };
         // objectives held by a friendly third side are left alone; an assault
         // under way is ended by AIC_fnc_assaultCycle, not by a stance change
-        if ((_isUnknown || { _isHostile }) && { _stance != "DEFENSIVE" || { _lostBase } || { _id in _liveAssaults } }) then {
+        if ((_isUnknown || { _isHostile }) && {
+            _stance != "DEFENSIVE" || { _lostBase } || { _id in _liveAssaults }
+            // strong enough on this part of the front (AIC_fnc_frontPostures)
+            || { (_obj getOrDefault ["posture", ""]) isEqualTo "ATTACK" }
+        }) then {
             private _floor = AIC_ATTACK_MIN_FORCE + (if (_isHostile) then { 2 * (_priority min 3) } else { 0 });
             private _known = _threat max _est;
             // nobody has looked at an enemy-held place for a while (an own

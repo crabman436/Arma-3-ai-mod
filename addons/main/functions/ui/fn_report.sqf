@@ -186,6 +186,9 @@ if ((allPlayers findIf { (side group _x) isEqualTo _side && { !(_x isKindOf "Hea
         _last set ["holdTime", _now];
     };
     _last set ["abort", _abort];
+    private _opRec = _cmd getOrDefault ["operation", createHashMap];
+    _last set ["operation", [_opRec getOrDefault ["n", 0], _opRec getOrDefault ["main", ""], _opRec getOrDefault ["reserveTo", ""]]];
+    _last set ["gaveUp", +(_cmd getOrDefault ["gaveUp", []])];
     _last set ["commit", _commit];
     _last set ["reserves", _reserves];
     _last set ["goes", _goes];
@@ -263,6 +266,10 @@ private _abortRec = _cmd getOrDefault ["adviceAbort", []];
 if (_abortRec isEqualType [] && { count _abortRec >= 2 } && { (_abortRec select 0) isEqualType 0 } && { (_abortRec select 1) isEqualType "" }) then {
     _abort = format ["%1|%2", _abortRec select 0, _abortRec select 1];
 };
+// the commander's operation (AIC_fnc_operationCycle), a place given up (AIC_fnc_frontPostures)
+private _opRec = _cmd getOrDefault ["operation", createHashMap];
+private _opNow = [_opRec getOrDefault ["n", 0], _opRec getOrDefault ["main", ""], _opRec getOrDefault ["reserveTo", ""]];
+private _gaveUp = _cmd getOrDefault ["gaveUp", []];
 private _commit = (_advice getOrDefault ["commit", false]) isEqualTo true;
 if (!_commit && { count _last > 0 }) then {
     _commit = (_last getOrDefault ["pendingCommit", false]) isEqualTo true;
@@ -352,6 +359,8 @@ private _fnc_storeBaseline = {
         _target set ["holdTime", _now];
     };
     _target set ["abort", _abort];
+    _target set ["operation", +_opNow];
+    _target set ["gaveUp", +_gaveUp];
     _target set ["commit", _commit];
     _target set ["reserves", _reserves];
     _target set ["goes", _goes];
@@ -540,6 +549,26 @@ if (_commit && { !_advisedOut } && { !((_last getOrDefault ["commit", false]) is
     _parts pushBack "Reserve committed to the fight on the staff's advice";
 };
 
+// a new operation, a new main attack, the reserve on its way
+private _lastOp = _last getOrDefault ["operation", [0, "", ""]];
+_opNow params ["_opN", "_opMain", "_opTo"];
+if (_opMain != "") then {
+    if (_opN != (_lastOp select 0)) then {
+        private _with = (_opRec getOrDefault ["supports", []]) apply { _objNames getOrDefault [_x, _x] };
+        _parts pushBack format ["Operation %1: main attack on %2%3", _opN, _objNames getOrDefault [_opMain, _opMain],
+            if (_with isEqualTo []) then { "" } else { ", supporting attacks near by on " + (_with joinString ", ") }];
+    } else {
+        if (_opMain != (_lastOp select 1)) then { _parts pushBack format ["Main attack shifts to %1", _objNames getOrDefault [_opMain, _opMain]]; };
+    };
+    if (_opTo != "" && { _opTo != (_lastOp select 2) || { _opN != (_lastOp select 0) } }) then {
+        _parts pushBack format ["The reserve goes to %1, %2", _objNames getOrDefault [_opTo, _opTo], _opRec getOrDefault ["reserveWhy", ""]];
+    };
+};
+if (count _gaveUp >= 3 && { _gaveUp isNotEqualTo (_last getOrDefault ["gaveUp", []]) }) then {
+    _gaveUp params ["", "_from", "_to"];
+    _parts pushBack format ["%1 cannot be held - its garrison pulls back to %2", _objNames getOrDefault [_from, _from], _objNames getOrDefault [_to, _to]];
+};
+
 // assaults that failed or were called off (the advised abort is announced above)
 private _lastFails = _last getOrDefault ["fails", createHashMap];
 if !(_lastFails isEqualType createHashMap) then { _lastFails = createHashMap; };
@@ -550,6 +579,7 @@ if !(_lastFails isEqualType createHashMap) then { _lastFails = createHashMap; };
     switch (_why) do {
         case "failed": { _parts pushBack format ["Assault on %1 stalled - pulling back to rally and reorganize", _name]; };
         case "shaken": { _parts pushBack format ["Assault on %1 called off - the attackers are shaken", _name]; };
+        case "losses": { _parts pushBack format ["Assault on %1 called off - losses are too high", _name]; };
         default {};
     };
 } forEach _fails;

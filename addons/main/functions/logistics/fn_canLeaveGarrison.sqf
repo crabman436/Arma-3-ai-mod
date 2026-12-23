@@ -6,7 +6,9 @@
         attack, a reinforcement or another garrison). Never for a broken
         group (setting "useMorale", record "brokenUntil" later than now: it
         stays where it rallied) or one the mission maker told to hold (group
-        variable "AIC_hold" true). Otherwise true if:
+        variable "AIC_hold" true), nor while the enemy at its home is stronger
+        than the garrison (objective "posture" "HOLD", AIC_fnc_frontPostures).
+        Otherwise true if:
           - the group has no home (record "home" is ""), or
           - its home is not garrisoned any more (not owned by the side, so it
             is missing from the commander's "garrisons"), or
@@ -57,6 +59,9 @@ if !(([_cmd, "manageGarrisons"] call AIC_fnc_getSetting) isEqualTo true) exitWit
 
 private _home = _rec getOrDefault ["home", ""];
 if (!(_home isEqualType "") || { _home isEqualTo "" }) exitWith { true };
+
+// the enemy there is stronger than the garrison (AIC_fnc_frontPostures)
+if ((([_cmd, _home] call AIC_fnc_getObjective) getOrDefault ["posture", ""]) isEqualTo "HOLD") exitWith { false };
 
 private _garrisons = _cmd getOrDefault ["garrisons", createHashMap];
 if (!(_garrisons isEqualType createHashMap) || { count _garrisons == 0 }) then {

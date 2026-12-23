@@ -164,6 +164,8 @@ private _reached = createHashMap;
     private _objId = _obj getOrDefault ["id", ""];
     private _owner = _obj getOrDefault ["owner", sideUnknown];
     if !(_owner isEqualTo _side || {_owner isEqualTo sideUnknown && {(_obj getOrDefault ["prevOwner", sideUnknown]) isEqualTo _side}}) then {continue};
+    // given up as a whole (AIC_fnc_frontPostures)
+    if ((_obj getOrDefault ["givenUntil", -1]) > _now) then {continue};
     private _garrison = _byObj getOrDefault [_objId, []];
     if (_garrison isEqualTo []) then {continue};
     private _layout = [_obj] call AIC_fnc_garrisonLayout;
