@@ -117,7 +117,7 @@ private _homes = _objectives select { (_x getOrDefault ["owner", sideUnknown]) i
 private _keptHomes = _homes select { (_x getOrDefault ["givenUntil", -1]) <= time };
 if (_keptHomes isNotEqualTo []) then { _homes = _keptHomes; };
 if (_homes isEqualTo []) exitWith {
-    if (!_homesOnly) then { [_cmd] call AIC_fnc_garrisonStatus; _cmd set ["garrisonsTime", time]; _cmd deleteAt "garrisonsSig"; };
+    if (!_homesOnly) then { [_cmd] call AIC_fnc_garrisonStatus; };
     0
 };
 private _homeIds = _homes apply { _x get "id" };
@@ -229,7 +229,7 @@ private _entries = [];
 } forEach _groupData;
 
 if (_entries isEqualTo []) exitWith {
-    if (!_homesOnly) then { [_cmd] call AIC_fnc_garrisonStatus; _cmd set ["garrisonsTime", time]; _cmd deleteAt "garrisonsSig"; };
+    if (!_homesOnly) then { [_cmd] call AIC_fnc_garrisonStatus; };
     0
 };
 
@@ -356,13 +356,11 @@ _cmd set ["homesAssigned", true];
 // (homes only: AIC_fnc_allocateForces computes it right after this)
 if (_homesOnly) exitWith { 0 };
 private _status = [_cmd] call AIC_fnc_garrisonStatus;
-_cmd set ["garrisonsTime", time];
-_cmd deleteAt "garrisonsSig";
 
 // ------------------------------------------------------------ 2a. quick-reaction forces
 private _qrfChanged = [_cmd, _entries, _homes, _objById, _side, _useQRF, _useMorale, _settleTasks, _queued] call AIC_fnc_garrisonQrf;
 // a QRF assigned or cleared changes guard surpluses: refresh status
-if (_qrfChanged > 0) then { _status = [_cmd] call AIC_fnc_garrisonStatus; _cmd set ["garrisonsTime", time]; _cmd deleteAt "garrisonsSig"; };
+if (_qrfChanged > 0) then { _status = [_cmd] call AIC_fnc_garrisonStatus; };
 
 // ------------------------------------------------------------ 3. transfers
 private _moves = 0;

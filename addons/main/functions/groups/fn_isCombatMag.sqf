@@ -25,12 +25,16 @@
 params [["_mag", "", [""]], ["_groundOnly", false, [false]]];
 
 if (_mag isEqualTo "") exitWith { false };
+// (asked for every magazine of every vehicle in every cycle: one answer per class)
+if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
+private _cache = AIC_ns getOrDefault [["combatMagClasses", "combatMagGroundClasses"] select _groundOnly, createHashMap, true];
+if (_mag in _cache) exitWith { _cache get _mag };
 private _cmWords = ["smoke", "flare", "chaff", "laserbatteries"];
 private _mLow = toLowerANSI _mag;
-if ((_cmWords findIf { (_mLow find _x) >= 0 }) >= 0) exitWith { false };
+if ((_cmWords findIf { (_mLow find _x) >= 0 }) >= 0) exitWith { _cache set [_mag, false]; false };
 
 private _ammo = getText (configFile >> "CfgMagazines" >> _mag >> "ammo");
-if (_ammo isEqualTo "") exitWith { false };
+if (_ammo isEqualTo "") exitWith { _cache set [_mag, false]; false };
 
 private _ammoRoot = configFile >> "CfgAmmo";
 private _visited = createHashMap;
@@ -73,4 +77,5 @@ for "_depth" from 0 to 2 do {
     _frontier = _next;
 };
 
+_cache set [_mag, _lethal];
 _lethal

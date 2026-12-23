@@ -35,7 +35,6 @@ private _fnc_plan = {
     _town set ["ownerTime", time];
     _town set ["reconTime", time];
     _c set ["stance", _stance];
-    _c deleteAt "garrisonsTime";
     [_c] call AIC_fnc_scoreObjectives;
     [_c] call AIC_fnc_allocateForces
 };

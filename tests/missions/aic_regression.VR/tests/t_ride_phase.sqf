@@ -191,6 +191,8 @@ sleep 1;
 [_c] call AIC_fnc_updateGroups;
 private _rE = _gd getOrDefault [hashValue _e1, createHashMap];
 _ok = [_c, _tgE, _e1, _dest, "DEFEND", _dest, ""] call AIC_fnc_orderTransport;
+// (marked by the mission maker: not to a headless client, not stored as data)
+{ _e1 setVariable [_x, true]; } forEach ["AIC_noHC", "AIC_noCache"];
 private _in = (units _e1) select [0, 5];
 private _rest = (units _e1) - _in;
 { _x disableAI "MOVE"; } forEach _rest;
@@ -202,6 +204,7 @@ _rE set ["getInFallbackTime", time - 200];
 private _sg = group (_rest select 0);
 private _rS = _gd getOrDefault [hashValue _sg, createHashMap];
 [_id, _ok && { _sg isNotEqualTo _e1 } && { count _rS > 0 }, format ["setup: the truck goes with %1 of 9, the others are a group of their own", count (units _e1)]] call AIC_T_check;
+[_id, (["AIC_noHC", "AIC_noCache"] findIf { !(_sg getVariable [_x, false]) }) < 0 && { (["AIC_noDynSim", "AIC_keep"] findIf { _sg getVariable [_x, false] }) < 0 }, "with the same marks as their squad"] call AIC_T_check;
 [_c] call AIC_fnc_updateGroups;
 [_id, (_rE get "initialSize") == 5 && { (_rS get "initialSize") == 4 } && { (_rE get "strength") > 0.95 }, format ["those left behind do not count as dead (full size %1 and %2, strength %3)", _rE get "initialSize", _rS getOrDefault ["initialSize", "-"], (_rE get "strength") toFixed 2]] call AIC_T_check;
 [_id, (_rE getOrDefault ["teamId", 0]) > 0 && { (_rE get "teamId") isEqualTo (_rS getOrDefault ["teamId", -1]) }, "both are teams of one squad, so they join up again"] call AIC_T_check;

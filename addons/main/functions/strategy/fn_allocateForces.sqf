@@ -191,8 +191,7 @@
  *     target of their "final" order, so the planner does not send a second
  *     wave while the first one is still riding.
  *   - When setting "manageGarrisons" is on:
- *       - the garrison status is fetched (AIC_fnc_garrisonStatus, reusing a
- *         cached result <= 2 s old when its state signature matches);
+ *       - the garrison status is worked out afresh (AIC_fnc_garrisonStatus);
  *       - a group settled in a garrison (task DEFEND/PATROL/IDLE, home
  *         garrisoned) may only be staffed onto a target that is not its own
  *         home if AIC_fnc_canLeaveGarrison allows it (asked only when the
@@ -313,105 +312,8 @@ private _queuedMap = [_cmd] call AIC_fnc_queuedGroups;
 // fresh garrison status (also used by AIC_fnc_canLeaveGarrison)
 private _garrisons = createHashMap;
 if (_manageGarrisons) then {
-    private _gSigGroups = (keys _groupData) apply {
-        private _r = _groupData get _x;
-        if (_r isEqualType createHashMap) then {
-            private _pw = _r getOrDefault ["power", 0];
-            if !(_pw isEqualType 0) then { _pw = 0; };
-            private _gTask = _r getOrDefault ["task", ""];
-            private _fTask = "";
-            private _fObj = "";
-            private _final = _r getOrDefault ["final", createHashMap];
-            if (_final isEqualType createHashMap) then {
-                _fTask = str (_final getOrDefault ["task", ""]);
-                _fObj = str (_final getOrDefault ["objective", ""]);
-            };
-            private _tp = [];
-            if (_gTask isEqualTo "PATROL") then {
-                private _rawTp = _r getOrDefault ["taskPos", []];
-                if (_rawTp isEqualType [] && { count _rawTp >= 2 } && { (_rawTp select 0) isEqualType 0 } && { (_rawTp select 1) isEqualType 0 }) then {
-                    _tp = [round (_rawTp select 0), round (_rawTp select 1)];
-                };
-            };
-            private _grpObj = _r getOrDefault ["group", grpNull];
-            private _aliveCnt = 0;
-            private _cell = [];
-            if (_grpObj isEqualType grpNull && { !isNull _grpObj }) then {
-                _aliveCnt = { alive _x } count (units _grpObj);
-                private _gl = [_grpObj] call AIC_fnc_groupLeader;
-                if (!isNull _gl) then {
-                    private _lp = getPosATL _gl;
-                    _cell = [floor ((_lp select 0) / 50), floor ((_lp select 1) / 50)];
-                };
-            };
-            [
-                str _x,
-                str (_r getOrDefault ["home", ""]),
-                str _gTask,
-                _pw,
-                str (_r getOrDefault ["objective", ""]),
-                parseNumber ((_r getOrDefault ["transportOnly", false]) isEqualTo true),
-                str (_r getOrDefault ["role", ""]),
-                _fTask,
-                _fObj,
-                _tp,
-                _aliveCnt,
-                _cell
-            ]
-        } else {
-            [str _x, "", "", -1, "", -1, "", "", "", [], 0, []]
-        }
-    };
-    _gSigGroups sort true;
-    private _qSig = (keys _queuedMap) apply {
-        private _qe = _queuedMap get _x;
-        [str _x, str (_qe param [2, ""]), str (_qe param [4, ""])]
-    };
-    _qSig sort true;
-    private _gSig = [
-        _objectives apply {
-            private _oPos = _x getOrDefault ["pos", []];
-            private _oPosSig = if (_oPos isEqualType [] && { count _oPos >= 2 } && { (_oPos select 0) isEqualType 0 } && { (_oPos select 1) isEqualType 0 }) then {
-                [round (_oPos select 0), round (_oPos select 1)]
-            } else {
-                []
-            };
-            private _oRad = _x getOrDefault ["radius", 300];
-            if !(_oRad isEqualType 0) then { _oRad = 300; };
-            [
-                _x getOrDefault ["id", ""],
-                _x getOrDefault ["owner", sideUnknown],
-                _x getOrDefault ["garrison", 0],
-                _x getOrDefault ["priority", 1],
-                _x getOrDefault ["isBase", false],
-                _oPosSig,
-                _oRad
-            ]
-        },
-        _threatSig,
-        [_perPriority, _useQRF],
-        _gSigGroups,
-        _qSig
-    ];
-    private _gTime = _cmd getOrDefault ["garrisonsTime", -1e6];
-    private _cachedG = _cmd getOrDefault ["garrisons", createHashMap];
-    private _cachedSig = _cmd getOrDefault ["garrisonsSig", []];
-    private _hasReleased = _cachedG isEqualType createHashMap && {
-        ((values _cachedG) findIf {
-            _x isEqualType createHashMap && { count (_x getOrDefault ["released", createHashMap]) > 0 }
-        }) >= 0
-    };
-    if (_gTime isEqualType 0 && {(_now - _gTime) >= 0} && {(_now - _gTime) <= 2}
-        && {_cachedG isEqualType createHashMap} && {count _cachedG > 0}
-        && {!_hasReleased}
-        && {_cachedSig isEqualTo _gSig}) then {
-        _garrisons = _cachedG;
-    } else {
-        _garrisons = [_cmd] call AIC_fnc_garrisonStatus;
-        if (isNil "_garrisons" || {!(_garrisons isEqualType createHashMap)}) then {_garrisons = createHashMap};
-        _cmd set ["garrisonsTime", _now];
-        _cmd set ["garrisonsSig", _gSig];
-    };
+    _garrisons = [_cmd] call AIC_fnc_garrisonStatus;
+    if (isNil "_garrisons" || {!(_garrisons isEqualType createHashMap)}) then {_garrisons = createHashMap};
 };
 
 // HQ objective id and ownership (computed unconditionally so Strategy-A2 prevents
@@ -503,7 +405,6 @@ if (_jevWeight > 0 && {count _advice > 0}) then {
         if (_reserveRatio > 0) then {
             _reserveRatio = (_reserveRatio * (1 - _cut)) max 0.05;
         };
-        private _garrisonsMutated = false;
         {
             private _entry = _y;
             if !(_entry isEqualType createHashMap) then {continue};
@@ -515,14 +416,8 @@ if (_jevWeight > 0 && {count _advice > 0}) then {
                 if !(_surplus isEqualType 0) then {_surplus = 0};
                 _entry set ["desired", _desired * (1 - _cut)];
                 _entry set ["surplus", _surplus + _desired * _cut];
-                _garrisonsMutated = true;
             };
         } forEach _garrisons;
-        if (_garrisonsMutated) then {
-            // prevent a follow-up allocateForces call within 2 s from reusing cut values
-            _cmd deleteAt "garrisonsTime";
-            _cmd deleteAt "garrisonsSig";
-        };
         // ("advice" "commit" is AIC_fnc_assaultCycle's: set only when a
         // reserve was actually sent in, so the report never claims a
         // commitment that did not happen)
@@ -790,8 +685,6 @@ private _fnc_takeFromGarrison = {
         if (_rel isEqualType createHashMap) then {
             _releasedPower set [_resHome, (_releasedPower getOrDefault [_resHome, 0]) + (_rel getOrDefault [_info get "hv", 0])];
         };
-        _cmd deleteAt "garrisonsTime";
-        _cmd deleteAt "garrisonsSig";
     };
     true
 };
@@ -1638,8 +1531,6 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
             _picked = _picked + 1;
         } forEach _order;
         if (_picked > 0) then {
-            _cmd deleteAt "garrisonsTime";
-            _cmd deleteAt "garrisonsSig";
             ["%1 plan: %2 groups form the reserve at '%3', %4 of %5 power", [_side, _picked, _wait get "id", round _held, round _holdBack]] call AIC_fnc_log;
         };
     };

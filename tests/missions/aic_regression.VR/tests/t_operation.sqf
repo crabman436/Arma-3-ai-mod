@@ -39,7 +39,6 @@ private _fnc_plan = {
     params [["_stance", "OFFENSIVE"]];
     { _x set ["ownerTime", time]; _x set ["reconTime", time]; _x set ["estPower", [20, 10, 20] select _forEachIndex]; } forEach _towns;
     _c set ["stance", _stance];
-    _c deleteAt "garrisonsTime";
     [_c] call AIC_fnc_scoreObjectives;
     [_c] call AIC_fnc_operationCycle;
     private _p = [_c] call AIC_fnc_allocateForces;

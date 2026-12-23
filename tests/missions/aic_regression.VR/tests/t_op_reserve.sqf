@@ -56,8 +56,6 @@ private _fnc_state = {
     ]];
     { _town set _x } forEach [["ownerTime", time], ["reconTime", time], ["estPower", 4]];
     _c set ["threats", []];
-    _c deleteAt "garrisonsTime";
-    _c deleteAt "garrisonsSig";
 };
 private _fnc_sent = {
     params ["_plan", "_tasks", "_obj"];
