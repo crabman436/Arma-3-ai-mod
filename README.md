@@ -475,7 +475,7 @@ if (count _cmd > 0) then {
 }] call BIS_fnc_addScriptedEventHandler;
 
 // Tell the general which place to attack next (Zeus has a module for it: "Attack here next").
-// He carries an attack under way through first, and attacks nothing while he is on the defensive
+// He carries an attack under way through first, takes back a lost base before it, and attacks nothing on the defensive
 [west, "Agia Marina"] call AIC_fnc_attackNext;
 
 // Stop the general. Its groups keep their last orders.

@@ -31,8 +31,8 @@
  *   holder nobody knows (a squad that was to walk in, say) is under way only
  *   once it has gone in.
  *   A place he was asked to attack next (commander key "wish",
- *   AIC_fnc_attackNext) comes before all others; an operation without an
- *   assault under way ends for it.
+ *   AIC_fnc_attackNext) comes before all others but a lost base; an
+ *   operation nobody has set out for ends for it.
  *   Reserve: goes in where it goes well (a group inside the place or a block
  *   cleared, with few losses in that attack), else to the main attack
  *   AIC_OP_RESERVE_WAIT s after its first contact; not once losses near the
@@ -188,6 +188,14 @@ private _fnc_baseLost = {
     }) >= 0
 };
 
+// the place he was asked for can be the main attack now (a lost base comes first)
+private _fnc_wishNow = {
+    _wish isNotEqualTo "" && {
+        private _obj = _byId get _wish;
+        [_obj] call _fnc_open && {!([_obj] call _fnc_cooling)} && {(_obj getOrDefault ["opSkipUntil", -1]) < time} && {!([_wish] call _fnc_baseLost)}
+    }
+};
+
 // how an attack goes: [progress 0..1, share of its men lost, somebody is in]
 private _fnc_state = {
     params ["_id"];
@@ -276,7 +284,7 @@ private _fnc_aims = {
     // that is chosen only if it would be without it)
     private _fnc_rank = {
         params ["_obj", "_underWay"];
-        if ((_obj get "id") isEqualTo _wish) exitWith {4};
+        if ((_obj get "id") isEqualTo _wish && {!([_wish] call _fnc_baseLost)}) exitWith {4};
         if (!_frontFirst) exitWith {parseNumber _underWay};
         if ([_obj, _without] call _fnc_putOff) exitWith {0};
         if (_underWay && {((_assaults get (_obj get "id")) getOrDefault ["state", ""]) isEqualTo "GO"}) exitWith {3};
@@ -333,6 +341,7 @@ if (count _op > 0) then {
     // the men sent into its attacks (riding there counts)
     private _men = _op get "men";
     private _n = _op get "n";
+    private _out = false; // somebody is on his way or there
     {
         private _rec = _y;
         if !(_rec isEqualType createHashMap) then {continue};
@@ -346,6 +355,7 @@ if (count _op > 0) then {
             _obj = _final getOrDefault ["objective", ""];
         };
         if (_task isNotEqualTo "ATTACK" || {!(_obj in _ids)}) then {continue};
+        _out = true;
         private _list = _men getOrDefault [_obj, [], true];
         {
             if (alive _x && {(_x getVariable ["AIC_operation", -1]) != _n}) then {
@@ -404,9 +414,6 @@ if (count _op > 0) then {
             if (_along) then {_op set ["reserveAlong", true]};
             false
         };
-        // asked for another place, and nobody has set out yet: that one now
-        if (_wish isNotEqualTo "" && {_wish isNotEqualTo _main} && {_live isEqualTo []} && {[_byId get _wish] call _fnc_open}
-            && {!([_byId get _wish] call _fnc_cooling)} && {((_byId get _wish) getOrDefault ["opSkipUntil", -1]) < time}) exitWith {["asked for another aim", 0] call _fnc_end; true};
         if (_lossShare > _lossLimit) exitWith {
             {(_assaults get _x) set ["callOff", true]} forEach _live;
             ["%1: operation %2 has lost %3 of %4 men, it is called off", [_side, _n, _dead, _sent]] call AIC_fnc_log;
@@ -435,6 +442,8 @@ if (count _op > 0) then {
             false
         };
         private _busy = false;
+        // asked for another place, and nobody has set out yet: that one now
+        if (!_out && {_live isEqualTo []} && {_wish isNotEqualTo _main} && {call _fnc_wishNow}) exitWith {["asked for another aim", 0] call _fnc_end; true};
         // (the planner waits for the scout it sent there: that is no delay of ours)
         private _recs = (values _groupData) select {_x isEqualType createHashMap && {!isNull (_x getOrDefault ["group", grpNull])}};
         if ((_recs findIf {(_x getOrDefault ["task", ""]) isEqualTo "RECON" && {(_x getOrDefault ["objective", ""]) isEqualTo _main}}) >= 0

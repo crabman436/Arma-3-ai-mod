@@ -22,6 +22,8 @@
         [west, "Agia Marina"] call AIC_fnc_attackNext;
 */
 
+#include "\z\aic\addons\main\script_component.hpp"
+
 params [["_who", sideUnknown, [sideUnknown, createHashMap]], ["_name", "", [""]]];
 
 if (!isServer || { isNil "AIC_ns" }) exitWith { "only on the server" };
@@ -33,9 +35,14 @@ if !(([_cmd, "operations"] call AIC_fnc_getSetting) isEqualTo true) exitWith {
     ["%1: AIC_fnc_attackNext needs the setting ""operations"" to be true.", [_side]] call AIC_fnc_note;
     "the setting operations is off"
 };
-private _obj = ([[_cmd], _name, "AIC_fnc_attackNext"] call AIC_fnc_placesNamed) param [0, createHashMap];
-if (count _obj == 0) exitWith { "no such place" };
-if ((_obj getOrDefault ["owner", sideUnknown]) isEqualTo _side) exitWith { "it is his already" };
+private _places = [[_cmd], _name, "AIC_fnc_attackNext"] call AIC_fnc_placesNamed;
+if (_places isEqualTo []) exitWith { "no such place" };
+// (two places can have the same name)
+_places = _places select { (_x getOrDefault ["owner", sideUnknown]) isNotEqualTo _side };
+if (_places isEqualTo []) exitWith { "it is his already" };
+private _i = _places findIf { private _o = _x getOrDefault ["owner", sideUnknown]; _o isEqualTo sideUnknown || { (_side getFriend _o) < AIC_HOSTILE_FRIEND } };
+if (_i < 0) exitWith { "a friendly side holds it" };
+private _obj = _places select _i;
 
 _cmd set ["wish", _obj get "id"];
 _obj deleteAt "opSkipUntil";
