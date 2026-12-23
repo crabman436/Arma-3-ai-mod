@@ -107,6 +107,8 @@ private _candidates = (_cmd getOrDefault ["groups", []]) select {
     && { private _eng = _rec getOrDefault ["lastEngaged", -1e6]; !(_eng isEqualType 0) || { (time - _eng) >= 30 } }
     // cached, or called home to be cached (AIC_fnc_cacheCycle)
     && { (_rec getOrDefault ["cache", []]) isEqualTo [] && { !((_rec getOrDefault ["cacheWanted", false]) isEqualTo true) } }
+    // called home to be towed (AIC_fnc_towCycle)
+    && { (time - (_rec getOrDefault ["towWanted", -1e6])) > 120 }
     && { ((units _x) findIf { isPlayer _x }) < 0 }
 };
 if (_candidates isEqualTo []) exitWith { 0 };

@@ -62,6 +62,9 @@ private _records = (values _groupData) select {
     _x isEqualType createHashMap && {!isNull (_x getOrDefault ["group", grpNull])}
 };
 private _now = time;
+// the jobs under way, vehicle hash -> job (the same as the tower's record key
+// "tow"): it is known here also when the tower and its record are gone
+private _tows = _cmd getOrDefault ["tows", createHashMap, true];
 
 private _fnc_player = {
     params ["_p", "_r"];
@@ -90,16 +93,28 @@ private _fnc_freeCrew = {
         if (count _cr > 0 && {!("tow" in _cr)} && {(_cr getOrDefault ["task", ""]) isEqualTo "TOW"}) then {[_cr, true] call AIC_fnc_setIdle};
     } forEach _gs;
 };
+// the ropes come off, the crew is free, aboard or not (`_home`: those aboard wait for the repair)
+private _fnc_letGo = {
+    params ["_job", ["_home", false]];
+    private _v = _job get "veh";
+    [_job get "tower", _v] call _fnc_unhitch;
+    if (!isNull _v) then {_v setVariable ["AIC_towBy", nil]};
+    _tows deleteAt (_job get "key");
+    private _men = _job get "men";
+    if (_home) then {
+        private _aboard = ((crew _v) select {alive _x}) apply {group _x};
+        [objNull, _men select {!((group _x) in _aboard)}] call _fnc_freeCrew;
+    } else {
+        [_v, _men] call _fnc_freeCrew;
+    };
+};
 private _fnc_end = {
     params ["_rec", "_why", ["_home", false]];
     private _job = _rec get "tow";
     private _g = _rec get "group";
-    private _v = _job get "veh";
-    [objectParent ([_g, false] call AIC_fnc_groupLeader), _v] call _fnc_unhitch;
-    if (!isNull _v) then {
-        _v setVariable ["AIC_towBy", nil];
-        if (!_home) then {[_v] call _fnc_freeCrew};
-    };
+    [_job, _home] call _fnc_letGo;
+    // (not the same one again at once)
+    if (_why in ["the ropes do not hold", "it does not get on", "it takes too long"]) then {_rec set ["towFailed", [_job get "veh", _now]]};
     _rec deleteAt "tow";
     ["%1: %2 stops towing: %3", [_side, groupId _g, _why]] call AIC_fnc_log;
     if ((_rec getOrDefault ["task", ""]) isEqualTo "TOW") then {
@@ -230,6 +245,15 @@ private _owned = createHashMap; // vehicles with a living crewman, wherever he i
 {if (!alive ((_pool get _x) select 0)) then {_pool deleteAt _x}} forEach (keys _pool);
 
 private _towers = _records select {"tow" in _x};
+// a tower whose crew is dead has no record any more
+{
+    private _job = _tows get _x;
+    private _key = _x;
+    if ((_towers findIf {((_x get "tow") get "key") isEqualTo _key}) < 0) then {
+        ["%1: the tower of %2 is lost", [_side, typeOf (_job get "veh")]] call AIC_fnc_log;
+        [_job] call _fnc_letGo;
+    };
+} forEach (keys _tows);
 if (!_on) exitWith {
     {[_x, "vehicle recovery is off"] call _fnc_end} forEach _towers;
     {[_x get "veh", _x getOrDefault ["men", []]] call _fnc_freeCrew} forEach (_cmd getOrDefault ["workshop", []]);
@@ -512,6 +536,8 @@ private _free = [];
     private _roles = [_t] call AIC_fnc_supplyRoles;
     private _transport = (_x getOrDefault ["transportOnly", false]) isEqualTo true;
     if (!_transport && {!("repair" in _roles)}) then {continue};
+    // (it would be called back at once, step 1)
+    if (([_cmd, getPosATL _t, AIC_SUPPLY_DANGER_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo []) then {continue};
     if (((crew _t) findIf {isPlayer _x || {(group _x) isNotEqualTo _g}}) >= 0) then {continue};
     private _rank = switch (true) do {
         case (_t isKindOf "Tank"): {0};
@@ -539,7 +565,13 @@ private _free = [];
     // (while it waits for its tower no repair truck is sent: AIC_fnc_supplyCycle)
     if (_best >= 0 || {_jobs > 0}) then {_v setVariable ["AIC_towWanted", _now]};
     if (_best < 0 || {_jobs >= AIC_TOW_JOBS}) then {continue};
-    if (!isNull _crewG && {!local _crewG}) then {_crewG setGroupOwner 2; continue};
+    if (!isNull _crewG && {!local _crewG}) then {
+        // (AIC_fnc_hcBalance does not send it back meanwhile)
+        private _cr = _groupData getOrDefault [hashValue _crewG, createHashMap];
+        if (count _cr > 0) then {_cr set ["towWanted", _now]};
+        _crewG setGroupOwner 2;
+        continue;
+    };
     (_free deleteAt _best) params ["_rec", "_t"];
     private _g = _rec get "group";
     private _base = [_cmd, _baseId] call AIC_fnc_getObjective;
@@ -566,10 +598,12 @@ private _free = [];
     [_cmd, _g, false] call AIC_fnc_setGroupSim;
     [_g, _v getPos [8, _v getDir _t], 1000, 10] call _fnc_drive;
     private _way = _v distance2D _dest;
-    _rec set ["tow", createHashMapFromArray [
-        ["veh", _v], ["base", _baseId], ["dest", [_dest select 0, _dest select 1, 0]], ["dir", _dir],
+    private _job = createHashMapFromArray [
+        ["veh", _v], ["key", hashValue _v], ["tower", _t], ["men", _aboard], ["base", _baseId], ["dest", [_dest select 0, _dest select 1, 0]], ["dir", _dir],
         ["phase", "GO"], ["since", _now], ["start", _now], ["tries", 0], ["way", _way]
-    ]];
+    ];
+    _rec set ["tow", _job];
+    _tows set [hashValue _v, _job];
     {_rec set _x} forEach [
         ["task", "TOW"], ["taskPos", getPosATL _v], ["taskTime", _now], ["objective", ""], ["lastPos", getPosATL _t], ["lastMoveTime", _now],
         ["garrisonToken", -1], ["garrisonDone", false], ["defendPost", []], ["defendPostR", 0], ["vehPosts", false], ["inPark", false]
