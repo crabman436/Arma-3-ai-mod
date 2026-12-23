@@ -619,7 +619,7 @@ private _fnc_pairSpared = {
     private _need = _info get "rawPower";
     {
         // (one that cannot go anyway keeps nobody waiting)
-        if (!(_x get "shaky") && {!(_x get "hold")} && {!((_target get "id") in (_x get "shut"))} && {([_x, _target] call _fnc_surplusHome) == _home}) then {_need = _need + (_x get "rawPower")};
+        if (!(_x get "shaky") && {!(_x get "hold")} && {!((_target get "id") in (_x get "shut"))} && {!([_x, _target] call _fnc_walkShut)} && {([_x, _target] call _fnc_surplusHome) == _home}) then {_need = _need + (_x get "rawPower")};
     } forEach _mates;
     ([_home] call _fnc_homeSpare) >= _need
 };
