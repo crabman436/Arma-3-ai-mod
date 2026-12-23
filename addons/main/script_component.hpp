@@ -1356,6 +1356,10 @@
 #define AIC_FORT_SAFE 600
 // objects made per pass, all places together
 #define AIC_FORT_PER_CYCLE 6
+// nothing is put down with a vehicle driving within PASS m; after TRIES passes in which something
+// stands wherever something is still to be put, the plan ends without it
+#define AIC_FORT_PASS 40
+#define AIC_FORT_TRIES 10
 // m around a service point within which standing vehicles are serviced
 #define AIC_FORT_SERVICE_RADIUS 25
 // no park vehicle is turned while a player is this close (m)
@@ -1363,6 +1367,22 @@
 // runway line length each way from an airport's ilsPosition, and clearance (m)
 #define AIC_FORT_RUNWAY_LEN 1600
 #define AIC_FORT_RUNWAY_CLEAR 70
+// ready from the start (AIC_fnc_readyStart): s after the start of the commander in which what his
+// side holds is dug in and watched at once, not with an enemy within ENEMY m of the place; objects
+// STEP at a time, PAUSE s between; nothing within NEAR m of a player, nor where he has a free line
+// of sight within SEEN m (AIC_fnc_unseen), looked at again AGAIN s later; no team put where an
+// enemy is within CLEAR m (AIC_fnc_putInPlace); SPEND of "fortifyMaxObjects" is for the places held
+// then, PIECES the most a base or airfield / any other place gets of it (AIC_fnc_fortShares)
+#define AIC_READY_TIME 120
+#define AIC_READY_ENEMY 1000
+#define AIC_READY_STEP 2
+#define AIC_READY_PAUSE 0.1
+#define AIC_READY_NEAR 50
+#define AIC_READY_SEEN 2500
+#define AIC_READY_AGAIN 10
+#define AIC_READY_CLEAR 500
+#define AIC_READY_SPEND 0.75
+#define AIC_READY_PIECES [50, 28]
 // props (vanilla classes); service point: the first class of each list that exists
 #define AIC_FORT_TOWER "Land_Cargo_Patrol_V1_F"
 #define AIC_FORT_BARRIER "Land_CncBarrier_stripes_F"

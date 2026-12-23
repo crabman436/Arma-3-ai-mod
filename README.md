@@ -1070,7 +1070,9 @@ garrison digs in (`fortifyObjectives`), six objects every 45 s:
   vehicle park once it is laid out.
 
 Nothing is put on water, roads, runways or taxiways, steep ground, or within
-4 m of buildings, walls, trees, rocks or other objects. The guns are the
+4 m of buildings, walls, trees, rocks or other objects, nor on the places
+where vehicles park. Where somebody stands or a vehicle drives past, a piece
+waits until the ground is free. The guns are the
 side's own faction's static weapons from the loaded config (modded factions
 too), with the vanilla guns as fallback. A new gun is manned at once by the
 garrison (`garrisonManStatics`, at most half a squad on guns). Vehicles of
@@ -1079,6 +1081,27 @@ step by step. A side that takes a place over reuses the sandbags, barriers
 and tower that stand there and replaces the other side's empty guns with its
 own. A commander builds at most `fortifyMaxObjects` objects; every object
 carries the variable `AIC_fortSide`.
+
+**Ready from the start** (`readyFromStart`). What a side holds when its general
+starts is not dug in slowly: whoever sat there before the first shot had days
+for it. Everything above stands within two minutes, a few objects at a time,
+with the gunners in their guns. The first ambush team of such a place, its mines
+and its lookouts are where they belong instead of walking there. Nothing appears
+within 50 m of a player or where he could see it. What was in sight all the time
+is built later, like the camo net and the defences of places taken in the
+battle. A place with an enemy within 1 km at that moment gets nothing of this: a
+mission that begins in the middle of a fight stays one; one an enemy comes near
+to within the two minutes gets nothing more. The men have to be there when the
+general starts. That moment counts, not the start of the mission: a general you
+create later makes ready what he holds then. If you do not want that, turn the
+setting off for him.
+
+With many places the objects are shared out: a quarter of `fortifyMaxObjects`
+is kept for places taken later. Bases, airfields and then the places nearest to
+the enemy get all of theirs from the first half of the rest, the others share
+what is left, down to one gun behind sandbags each (400 objects are enough for
+two bases, a town at the front and 40 more places). Mines wait until no vehicle
+of yours is still to come along that road.
 
 Vehicle parks are laid out 7 m side by side with rows 13 m apart, off roads
 and runways, and standing vehicles are turned to face out of the base when
@@ -1225,6 +1248,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `fortifyRoadblocks` | true | ... with roadblocks on the roads in |
 | `fortifyServicePoints` | true | ... and a refuel / rearm / repair point at bases and airfields |
 | `fortifyMaxObjects` | 400 | Most objects one commander builds in a mission |
+| `readyFromStart` | true | What the side holds when its commander starts is dug in, mined and watched within two minutes, out of sight of players and only with no enemy within 1 km. Off: like places taken later |
 
 The commander module has `ManageDynSim`, `ManageGarrisons`, `UseTransport`,
 `UseParadrop`, `FortifyObjectives` and `UseHeadlessClients` checkboxes. The objective module has `Garrison` (power, 0 = automatic) and
@@ -2086,6 +2110,7 @@ from the RPT:
   (`t_city`, `t_airfield`, `t_blocks`), their vehicles staying in their posts
   (`t_vehicle_posts`), a town attacked and defended block by
   block (`t_sweep`, `t_defence`), ambushes and mines (`t_ambush`),
+  places that are ready when the battle begins (`t_ready`),
   tanks behind a squad (`t_tanks`),
   a place just taken (`t_secure`),
   a supply convoy with an escort (`t_escort`),

@@ -12,6 +12,9 @@
  *   3: ARRAY   - road position
  *   4: NUMBER  - direction of the road
  *   5: BOOL    - (optional) mines on the road, default false
+ *   6: BOOL    - (optional) from the start of the commander (AIC_fnc_readyStart):
+ *                they are put there, and the mines with them, unless somebody
+ *                could see it (AIC_fnc_putInPlace); default false
  *
  * Returns:
  *   BOOL
@@ -22,7 +25,7 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_cmd", createHashMap, [createHashMap]], ["_group", grpNull, [grpNull]], ["_objId", "", [""]], ["_road", [], [[]]], ["_dir", 0, [0]], ["_mines", false, [false]]];
+params [["_cmd", createHashMap, [createHashMap]], ["_group", grpNull, [grpNull]], ["_objId", "", [""]], ["_road", [], [[]]], ["_dir", 0, [0]], ["_mines", false, [false]], ["_ready", false, [false]]];
 
 private _rec = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _group, createHashMap];
 private _leader = [_group] call AIC_fnc_groupLeader;
@@ -54,14 +57,22 @@ _wp setWaypointType "MOVE";
 _wp setWaypointFormation "STAG COLUMN";
 _wp setWaypointCompletionRadius 15;
 [_group, "setCurrentWaypoint", _wp] call AIC_fnc_do;
+if (_ready) then {
+    // (as AIC_fnc_ambushWatch lines them up)
+    private _look = _spot getDir _road;
+    private _places = [];
+    for "_n" from 0 to (count units _group) do {_places pushBack (_spot getPos [AIC_AMBUSH_GAP * ceil (_n / 2), _look + ([90, -90] select (_n % 2))])};
+    _ready = [_group, _places, _road] call AIC_fnc_putInPlace;
+};
 {_rec set _x} forEach [
     ["task", "AMBUSH"], ["taskPos", _spot], ["taskTime", time], ["objective", _objId],
     ["lastPos", getPosATL _leader], ["lastMoveTime", time], ["vehPosts", false]
 ];
-[_cmd, _group, _objId, _spot, _road, _dir, _mines] spawn AIC_fnc_ambushWatch;
-["%1: %2 lies in wait at the road %3 m from '%4'%5", [
+[_cmd, _group, _objId, _spot, _road, _dir, _mines, _ready] spawn AIC_fnc_ambushWatch;
+["%1: %2 lies in wait at the road %3 m from '%4'%5%6", [
     _cmd getOrDefault ["side", sideUnknown], groupId _group,
-    round (_road distance2D (([_cmd, _objId] call AIC_fnc_getObjective) getOrDefault ["pos", _road])), _objId, ["", ", with mines"] select _mines
+    round (_road distance2D (([_cmd, _objId] call AIC_fnc_getObjective) getOrDefault ["pos", _road])), _objId, ["", ", with mines"] select _mines,
+    ["", ", there from the start"] select _ready
 ]] call AIC_fnc_log;
 
 true
