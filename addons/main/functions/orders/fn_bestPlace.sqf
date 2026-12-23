@@ -64,6 +64,9 @@ private _found = [];
     if (_hideEye isNotEqualTo [] && {!terrainIntersectASL [(AGLToASL _q) vectorAdd [0, 0, 2], _hideEye]}) then {continue};
     _found = _q;
     break;
-} forEach (selectBestPlaces [_c, _radius, _expression, _precision, [24, 8] select (_keep isEqualTo [])]);
+} forEach (selectBestPlaces [_c, _radius, _expression, _precision, [8, 24] select (_keep isNotEqualTo [] || {_edge && {
+    // (a circle over the edge: the best eight may all lie outside)
+    (selectMin [_c select 0, _c select 1, worldSize - (_c select 0), worldSize - (_c select 1)]) < _radius
+}})]);
 
 _found
