@@ -47,7 +47,7 @@ _cmd set ["cacheWatch", scriptNull];
 
 // the task on the players' map ends with him
 [_cmd, true] call AIC_fnc_playerTask;
-[_cmd, true] call AIC_fnc_playerFireCycle;
+[_cmd, true] call AIC_fnc_playerMenuCycle;
 
 // delete debug markers
 { deleteMarker _x; } forEach (_cmd getOrDefault ["markers", []]);

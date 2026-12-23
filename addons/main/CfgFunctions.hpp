@@ -316,6 +316,8 @@ class CfgFunctions
             class squadAmmo {};
             class squadAmmoCycle {};
             class errandTruck {};
+            class playerTruck {};
+            class playerTruckWatch {};
             class errandStart {};
             class errandState {};
             class errandEnd {};
@@ -399,7 +401,7 @@ class CfgFunctions
             file = "\z\aic\addons\main\functions\ui";
             class report {};
             class playerTask {};
-            class playerFireCycle {};
+            class playerMenuCycle {};
             class playerMenu {};
             class playerAsk {};
             class updateDebugMarkers {};

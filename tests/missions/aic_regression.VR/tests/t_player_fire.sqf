@@ -40,12 +40,12 @@ call _fnc_free;
 [_c, "playerFire", 0] call AIC_fnc_setSetting;
 _why = [_lead, _to, "HE"] call AIC_fnc_playerFire;
 [_id, "nobody" in _why, format ["switched off: %1", _why]] call AIC_T_check;
-[_id, allPlayers isNotEqualTo [] || { ([_c] call AIC_fnc_playerFireCycle) isEqualTo [] }, "no player: nobody gets the menu"] call AIC_T_check;
+[_id, allPlayers isNotEqualTo [] || { ([_c] call AIC_fnc_playerMenuCycle) isEqualTo [] }, "no player: nobody gets the menu"] call AIC_T_check;
 // who is told, with made-up connections 901 and 902 and two units
 private _other = (units _squad) select 1;
-private _fnc_told = { params ["_owner", "_unit", "_can"]; [_c, false, [[_owner, _unit, _can]]] call AIC_fnc_playerFireCycle };
+private _fnc_told = { params ["_owner", "_unit", "_can"]; [_c, false, [[_owner, _unit, [[], ["AIC_FireHE"]] select _can]]] call AIC_fnc_playerMenuCycle };
 private _told = [[901, _lead, false], [901, _lead, true], [901, _lead, true], [901, _other, true], [902, _other, true], [901, _other, false]] apply { _x call _fnc_told };
-[_id, _told isEqualTo [[], [[901, true]], [], [[901, true]], [[902, true]], [[901, false]]], format ["told once, again for a new unit and for a new connection, and when it ends: %1", _told]] call AIC_T_check;
-{ (AIC_ns get "fireMenus") deleteAt _x; } forEach [901, 902];
+[_id, _told isEqualTo [[], [[901, ["AIC_FireHE"]]], [], [[901, ["AIC_FireHE"]]], [[902, ["AIC_FireHE"]]], [[901, []]]], format ["told once, again for a new unit and for a new connection, and when it ends: %1", _told]] call AIC_T_check;
+{ (AIC_ns get "playerMenus") deleteAt _x; } forEach [901, 902];
 { deleteVehicle _x; } forEach ((units _squad) + (units _mortarG) + (units _mortarG2) + [_mortar, _mortar2]);
 [west] call AIC_fnc_removeCommander;

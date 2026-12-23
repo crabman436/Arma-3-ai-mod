@@ -11,7 +11,7 @@
  *   AIC_fnc_supplyCycle leaves it alone.
  *   Kinds: "CONVOY" (AIC_fnc_convoyCycle), "EVAC" (AIC_fnc_woundedCycle),
  *   "AMMO" (AIC_fnc_squadAmmoCycle), "PRISONERS" (AIC_fnc_surrenderCycle),
- *   "AHEAD" (AIC_fnc_ridesAhead).
+ *   "AHEAD" (AIC_fnc_ridesAhead), "PLAYER" (AIC_fnc_playerTruck).
  *
  * Parameters:
  *   0: HASHMAP - commander

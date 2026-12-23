@@ -54,6 +54,8 @@ createHashMapFromArray [
     ["playerTasks", true],
     // s between two fire missions a squad led by a player can ask his guns for, 0 = none (AIC_fnc_playerFire)
     ["playerFire", 180],
+    // a squad led by a player can ask for a truck with ammunition or for a ride (AIC_fnc_playerTruck)
+    ["playerTrucks", true],
     ["artyCooldown", 120],
     // every battery has its own turn, all of them fire before an assault and lift
     // their fire when it goes in, and the ways into our places are planned targets

@@ -992,6 +992,14 @@
 // fire a player's squad asks for (AIC_fnc_playerFire): m from its leader at most, rounds a gun
 #define AIC_PLAYER_FIRE_RANGE 2000
 #define AIC_PLAYER_FIRE_ROUNDS 4
+// a truck a player's squad asks for (AIC_fnc_playerTruck): m around the place within which it is there,
+// s it waits, s it waits for the others once the leader is in, m a ride must be long at least,
+// magazines a man for his rifle
+#define AIC_PLAYER_TRUCK_NEAR 60
+#define AIC_PLAYER_TRUCK_WAIT 180
+#define AIC_PLAYER_RIDE_LATE 45
+#define AIC_PLAYER_RIDE_MIN 300
+#define AIC_PLAYER_MAGS 6
 // s between two checks of the commander loop while it waits for the next cycle
 #define AIC_REPLAN_POLL 0.5
 // min seconds between two side-chat reports of one commander

@@ -1,5 +1,6 @@
-// entries of the support menu (keys 0-8) of a player who leads a squad on the side of a commander
-// with guns: AIC_fnc_playerMenu adds them, AIC_fnc_playerFire answers. _pos is where he points
+// what a player who leads a squad can ask the commander of his side for in the support menu (keys
+// 0-8): AIC_fnc_playerMenu adds the entries, AIC_fnc_playerFire and AIC_fnc_playerTruck answer.
+// _pos is where he points
 class CfgCommunicationMenu
 {
     class AIC_FireHE
@@ -18,5 +19,19 @@ class CfgCommunicationMenu
         text = "Smoke screen (AI Commander)";
         expression = "[_pos, 'SMOKE'] call AIC_fnc_playerAsk";
         icon = "\a3\Ui_f\data\GUI\Cfg\CommunicationMenu\mortar_ca.paa";
+    };
+    class AIC_TruckRide: AIC_FireHE
+    {
+        text = "Truck ride to this place (AI Commander)";
+        expression = "[_pos, 'RIDE'] call AIC_fnc_playerAsk";
+        icon = "\a3\Ui_f\data\GUI\Cfg\CommunicationMenu\transport_ca.paa";
+    };
+    class AIC_TruckAmmo: AIC_FireHE
+    {
+        text = "Ammunition truck to me (AI Commander)";
+        expression = "[getPosATL player, 'AMMO'] call AIC_fnc_playerAsk";
+        icon = "\a3\Ui_f\data\GUI\Cfg\CommunicationMenu\supplydrop_ca.paa";
+        cursor = "";
+        enable = "1";
     };
 };

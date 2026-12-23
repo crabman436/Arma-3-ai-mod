@@ -4,11 +4,12 @@
     Description:
         On a player's machine: he has picked an entry of his support menu
         (CfgCommunicationMenu.hpp) and pointed at a place. Sends the request
-        to the server (AIC_fnc_playerFire), which decides and answers.
+        to the server (AIC_fnc_playerFire, AIC_fnc_playerTruck), which decides
+        and answers.
 
     Parameters:
         0: ARRAY  - position
-        1: STRING - "HE" or "SMOKE"
+        1: STRING - "HE", "SMOKE", "AMMO" or "RIDE"
 
     Returns:
         Nothing
@@ -19,4 +20,8 @@
 
 params [["_pos", [], [[]]], ["_kind", "HE", [""]]];
 
-[player, _pos, _kind] remoteExecCall ["AIC_fnc_playerFire", 2];
+if (_kind in ["AMMO", "RIDE"]) then {
+    [player, _pos, _kind] remoteExecCall ["AIC_fnc_playerTruck", 2];
+} else {
+    [player, _pos, _kind] remoteExecCall ["AIC_fnc_playerFire", 2];
+};
