@@ -93,14 +93,31 @@ private _fnc_pace = {
     waitUntil { sleep 0.5; _best = _best max (speed _tower); time - _t > 45 || { (_tower distance2D (_af getPos [700, _runway])) < 60 } };
     round _best
 };
+// (with a crew: its men, who bailed out of the disabled vehicle, get in first, as in a real tow)
 private _fnc_hitched = {
-    params ["_v"];
+    params ["_v", ["_crew", grpNull]];
     (_towerG call _fnc_rec) deleteAt "towFailed";
     [_c, _towerG, "DEFEND", _af, _base get "id", true] call AIC_fnc_issueOrder;
     _tower setVehiclePosition [(getPosATL _v) getPos [15, 0], [], 0, "NONE"];
     sleep 1;
     call _fnc_cycle;
     private _job = (_towerG call _fnc_rec) getOrDefault ["tow", createHashMap];
+    if (count _job > 0 && { !isNull _crew }) then {
+        // the tower is there: this is the look at which the men are told to get in
+        call _fnc_cycle;
+        private _t = time;
+        private _log = (units _crew) apply { [_x, round (_x distance2D _v), -1] };
+        waitUntil {
+            sleep 1;
+            { if ((_x select 2) < 0 && { (objectParent (_x select 0)) isEqualTo _v }) then { _x set [2, round (time - _t)] } } forEach _log;
+            (_log findIf { alive (_x select 0) && { (_x select 2) < 0 } }) < 0 || { time - _t > 60 }
+        };
+        diag_log text format ["AIC_TEST|%1|INFO|the crew is told to get in (phase %2): m away, aboard after s (-1: not in 60 s) %3; the ropes come after %4 s",
+            _id, _job getOrDefault ["phase", ""], _log apply { [_x select 1, _x select 2] }, AIC_TOW_HITCH_TIME];
+        // (what is looked at here is the workshop)
+        { if (alive _x && { isNull objectParent _x }) then { _x moveInAny _v } } forEach (units _crew);
+        sleep 1;
+    };
     if (count _job > 0) then { _job set ["phase", "HITCH"]; _job set ["since", time - 300]; call _fnc_cycle; };
     (getTowParent _v) isEqualTo _tower
 };
@@ -121,7 +138,7 @@ private _fast = call _fnc_pace;
 [_id, _fast > _slow + 15, format ["after that the tower is as fast as before the tow (%1 km/h, %2 with the limit)", _fast, _slow]] call AIC_T_check;
 
 // --- home, and destroyed in the workshop while its crew is outside ---------------------------------
-_on = [_car2] call _fnc_hitched;
+_on = [_car2, _carG2] call _fnc_hitched;
 private _job = (_towerG call _fnc_rec) getOrDefault ["tow", createHashMap];
 _job set ["dest", (getPosATL _tower) getPos [20, 0]];
 call _fnc_cycle;

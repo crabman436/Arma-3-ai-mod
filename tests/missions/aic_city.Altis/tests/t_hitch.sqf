@@ -11,7 +11,7 @@ private _base = [_c, _af, "Air base", 500, 5, "BASE", true, 0] call AIC_fnc_addO
 _base set ["owner", west];
 private _spot = [];
 {
-    private _p = _x select 0;
+    private _p = [(_x select 0) select 0, (_x select 0) select 1, 0];
     if ((nearestTerrainObjects [_p, [], 40, false]) isEqualTo [] && { (_p isFlatEmpty [-1, -1, 0.15, 25, 0, false]) isNotEqualTo [] }) exitWith { _spot = [_p select 0, _p select 1, 0] };
 } forEach (selectBestPlaces [_af, 900, "meadow - 3*houses - 3*trees - 10*sea", 30, 60]);
 if (_spot isEqualTo []) exitWith { [_id, "no open ground near the airfield"] call AIC_T_skip; };
@@ -19,6 +19,8 @@ private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };
 
 (["B_Truck_01_transport_F", _spot] call AIC_T_veh) params ["_tower", "_towerG"];
 (["B_MRAP_01_hmg_F", _spot getPos [25, 90]] call AIC_T_veh) params ["_car", "_carG"];
+// (without wheels they would climb out, and the car is put down among them)
+_car allowCrewInImmobile true;
 sleep 1;
 [_c] call AIC_fnc_registerGroups;
 [_c] call AIC_fnc_updateGroups;
@@ -32,7 +34,11 @@ private _fnc_place = {
     { ropeDestroy _x } forEach (ropes _tower);
     _car setTowParent objNull;
     _car setMass _mass;
+    // (the tower stands, as it does when it has come to a vehicle: with the way home of the try
+    // before it would drive off, across the car beside it)
     isNil {
+        for "_k" from (count (waypoints _towerG)) - 1 to 0 step -1 do { deleteWaypoint [_towerG, _k] };
+        doStop (driver _tower);
         { _x setVelocity [0, 0, 0]; _x setDir _dir; _x setVectorUp [0, 0, 1] } forEach [_tower, _car];
         _tower setPosATL [_spot select 0, _spot select 1, 0.1];
         private _q = _spot getPos [6, _dir + 90];
@@ -46,7 +52,7 @@ private _fnc_job = {
     _rec set ["task", "TOW"];
     _rec set ["taskTime", time];
     _rec set ["tow", createHashMapFromArray [
-        ["veh", _car], ["base", _base get "id"], ["dest", [_dest select 0, _dest select 1, 0]], ["dir", 0], ["phase", "HITCH"],
+        ["veh", _car], ["key", hashValue _car], ["tower", _tower], ["men", []], ["base", _base get "id"], ["dest", [_dest select 0, _dest select 1, 0]], ["dir", 0], ["phase", "HITCH"],
         ["since", time - 300], ["start", time], ["tries", 0], ["way", 900], ["route", [900, _dir + 90]]
     ]];
     _car setVariable ["AIC_towBy", _towerG];
