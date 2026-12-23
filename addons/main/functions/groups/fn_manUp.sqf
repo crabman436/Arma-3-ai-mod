@@ -5,7 +5,9 @@
  *   goes back to his squad, or to the squad of his side nearest to him
  *   within 200 m if his own is gone. With no squad near by he stays with
  *   the wounded and false is returned. 8 and 20 s later he is looked at
- *   again: if he still lies there he is set on his feet.
+ *   again: if he still lies there he is set on his feet, and one who has not
+ *   left the spot is put there anew (he may be running on it for good:
+ *   AIC_fnc_cmdTable, "ownPlace").
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -61,8 +63,8 @@ _u setVariable ["AIC_fate", nil, true];
 [_u] joinSilent _group;
 [_u, "doFollow", leader _group] call AIC_fnc_do;
 // with his squad he may change to a headless client in the middle of it: once more there
-[_u, _group, _up, _fnc_show] spawn {
-    params ["_u", "_group", "_up", "_fnc_show"];
+[_u, _group, _up, _fnc_show, getPosATL _u] spawn {
+    params ["_u", "_group", "_up", "_fnc_show", "_at"];
     sleep 3;
     if (alive _u && {!local _u} && {(group _u) isEqualTo _group}) then {
         [_u, "batch", _up + [["marchAutoCombat", _group getVariable ["AIC_marching", false]]]] call AIC_fnc_do;
@@ -74,6 +76,8 @@ _u setVariable ["AIC_fate", nil, true];
         if (!alive _u || {(_u getVariable ["AIC_down", -1]) >= 0} || {!isNull objectParent _u}) exitWith {};
         [_u] call _fnc_show;
         [_u, "getUp", true] call AIC_fnc_do;
+        // (same place, same height: nobody sees it)
+        if ((_u distance2D _at) < 1) then {[_u, "ownPlace", true] call AIC_fnc_do};
     } forEach [5, 12];
 };
 _entry set ["state", "UP"];

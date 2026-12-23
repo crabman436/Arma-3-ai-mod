@@ -68,9 +68,14 @@ createHashMapFromArray [
                 _u switchMove "UnconsciousOutProne";
             };
         };
+        private _fell = _pose isEqualTo "deadstate" || { !isAwake _u };
         _u setUnconscious false;
         if (_pose isEqualTo "deadstate") then { _u switchMove "UnconsciousOutProne"; } else { _u playMoveNow "UnconsciousOutProne"; };
+        if (_fell && { isNull objectParent _u }) then { _u setPosATL (getPosATL _u); };
     }],
+    // put anew where he is. The fallen body of one who left a vehicle unconscious goes on holding him when he is awake:
+    // he runs on the spot for good, and nothing else frees him (a push, simulation off and on, other moves, a ride)
+    ["ownPlace", { params ["_u"]; if (alive _u && { isNull objectParent _u } && { isNull attachedTo _u }) then { _u setPosATL (getPosATL _u); }; }],
     ["setCaptive", { (_this select 0) setCaptive (_this select 1) }],
     ["playMoveNow", { (_this select 0) playMoveNow (_this select 1) }],
     ["switchMove", { (_this select 0) switchMove (_this select 1) }],
