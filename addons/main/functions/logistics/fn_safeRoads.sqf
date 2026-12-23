@@ -12,7 +12,9 @@
  *   AIC_fnc_safeRoute about one after the other; vehicles that start and end
  *   within AIC_ROAD_SAME m of each other, a column, share the answer. They set
  *   out meanwhile; one more than AIC_ROAD_LATE m on its way when the answer
- *   comes asks again from there, twice at most.
+ *   comes asks again from there, twice at most. Called again for the same
+ *   order (a ride with a new destination, AIC_fnc_helpCycle) it forgets the
+ *   way to the old one.
  *     VIA    - it drives past that point: a waypoint before the goal (record
  *              key "roadVia": [order token, [position]]; an errand's "via")
  *     DIRECT - it drives as it would have
@@ -50,6 +52,14 @@ private _veh = objectParent (leader _group);
 if (count _rec == 0 || {isNull _veh} || {!(_veh isKindOf "LandVehicle")} || {_veh isKindOf "StaticWeapon"} || {!canMove _veh}
     || {(group (driver _veh)) isNotEqualTo _group} || {isPlayer (driver _veh)}) exitWith {false};
 if (count _from < 2) then {_from = getPosATL _veh};
+// (another goal now: what was asked about the old one is void, and so is the way
+// round to it; a ride still at the pickup has that point ahead of it)
+{if ((_x get "group") isEqualTo _group) then {_x set ["group", grpNull]}} forEach (_cmd getOrDefault ["roadsAsked", []]);
+if (((_rec getOrDefault ["roadVia", []]) param [0, -1]) isEqualTo (_group getVariable ["AIC_orderToken", 0])) then {
+    private _i = if (_key isEqualTo "") then {-1} else {(_rec getOrDefault [_key, 0]) - 1};
+    if (_i >= 0 && {_i < count (waypoints _group)}) then {[_group, _i] setWaypointPosition [_from, 0]};
+};
+_rec deleteAt "roadVia";
 if ((_from distance2D _goal) < AIC_ROAD_LEAST || {([_cmd, _from, _goal] call AIC_fnc_roadDangers) isEqualTo []}) exitWith {false};
 
 private _drive = createHashMapFromArray [

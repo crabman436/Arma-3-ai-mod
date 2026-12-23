@@ -320,6 +320,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `carefulWalkIns` | true | A squad sent to walk into a place thought empty gets off its ride 450 m short of it and stops when somebody holds it. The attack on it is then planned against a garrison (see "Attacks"); while the main attack is somewhere else the squad comes back. Off: the ride goes on to the place, and the attack is sized for the few men seen there |
 | `attackStrengthCheck` | true | An assault leaves its assembly area only with enough for what is known of the enemy by then. It waits for more, and turns round when none comes (see "Assaults"). Off: it goes in with whoever is there |
 | `hHour` | true | The attacks of an operation start together, the supporting ones shortly before the main one, and squads that come by helicopter land when their assault starts (see "Attacks that start together"). Off: each assault starts when its own force is there |
+| `helpTogether` | true | Squads sent to help a place that falls before they are there gather outside with the others and retake it together, or turn round when they are too few (see "Bases and garrisons"; needs `stagedAssaults`). Off: a squad that rides there gets off at the lost place by itself |
 | `keepPressure` | true | The next attack is prepared while the first town is being cleared and leaves as one force when it falls. After a success without heavy losses it follows after a minute at most, and worn squads rest longer in the place they took (see "Attacks"). Off: the reserve goes in as soon as an attack goes well, and the whole army pauses for five minutes after it |
 | `nightAssaults` | true | Staged assaults on towns wait for the night when it is less than 30 minutes away and at least half of the attackers have night vision |
 | `blackout` | true | At night vehicles near the enemy drive without lights |
@@ -617,7 +618,19 @@ HQ reserve is replaced by the `BASE_HQ` garrison. A group that captured its
 attack objective stays and DEFENDs it. A group whose attack or reinforcement
 is called off goes back to DEFEND its home (or the town it was reinforcing).
 Groups sent to reinforce a threatened town count as incoming for it, so the
-garrison system doesn't send extra donors to the same threat. Damaged groups
+garrison system doesn't send extra donors to the same threat.
+Help **comes together** (`helpTogether`). When the place falls before its help is
+there, nobody goes on to it squad by squad: with half of what an attack on it needs
+all of them, riding or on foot, gather at one assembly area and retake it as one
+assault, which waits for more if it has to. Trucks and helicopters are given the
+new destination on the way. With less, a ride turns round and
+sets its squad down at the nearest place you hold. When a place is still fought over
+but its men get fewer so fast that a squad would be too late, the general sends
+what an attack would take, if he can spare it, and those who come too late wait
+outside for each other and go in together. If he cannot, nobody waits: the help
+goes in as it comes. An operation goes on meanwhile: a village that is retaken
+gets what it needs and no more, and nobody of the force that gathers for the next
+attack. The reserve of an operation stays the reserve. Damaged groups
 still fall back to their rally point (the nearest held place behind them, else
 HQ) and join its garrison there.
 
@@ -2056,6 +2069,7 @@ from the RPT:
   what guns and aircraft spend their time on (`t_firesupport`), all batteries
   before an assault and in front of a held place (`t_fire_plan`),
   two attacks and a helicopter that arrive together (`t_h_hour`),
+  help on its way to a place that falls (`t_help`),
   an armed car in a base (`t_hunt`),
   garrisons, the wounded, prisoners and towing with squads on a headless client
   (`t_hc_steps`, needs `HC=1`),
@@ -2186,6 +2200,7 @@ are spread over many frames. Each cycle runs these steps in order:
 | 7a | Front | `frontPostures` | Each objective gets its own posture: attack on local strength, hold, or give up a place that cannot be held (if `frontPostures`) |
 | 7b | Operation | `operationCycle`, `pursuitCycle`, `huntCycle` | One main attack, supporting attacks near it and a reserve that goes where it goes well; ends when the aim is taken, the main attack fails or losses pass 30 to 50 % (by aggression). Vehicles go after an enemy who leaves a place just taken (if `pursuit`), and after a weak one inside a place of ours (if `huntIntruders`) |
 | 7c | Town defence | `townDefence` | Squads in a town fall back block by block and counter-attack lost blocks (if `defenceInDepth`) |
+| 7d | Help | `helpCycle` | Groups on their way to a place that has fallen or will not hold gather and go in together (if `helpTogether`) |
 | 8 | Plan + orders | `garrisonCycle` (homes only), `allocateForces`, `queueOrder`, `drainOrders` | Assigns homes first, plans assignments (ATTACK, DEFEND, PATROL, RETREAT, RECON, ...), queues delayed orders (`orderDelay`, infantry first), and issues due orders through `issueOrder` |
 | 9 | Garrisons & logistics | `garrisonCycle`, `garrisonLife`, `transportCycle`, `secureCycle`, `recoverCycle`, `airliftCycle`, `towCycle`, `resupplyCycle`, `woundedCycle`, `surrenderCycle`, `squadAmmoCycle`, `convoyCycle`, `supplyCycle`, `fortifyCycle`, `ambushCycle`, `mineCycle`, `lookoutCycle`, `feintCycle` | Garrison refills and stand-to; men off duty where it is quiet; vehicle/helicopter transport rides; places just taken searched and worn-out squads relieved; broken-group rally/recovery/refills; inter-airfield plane airlifts; disabled vehicles towed home; vehicles that run low sent to a supply point; the wounded treated and fetched, prisoners taken, squads filled up with ammunition; convoys between bases (if `limitedSupplies`); repair/fuel/ammo supply trucks; objective fortifications/service points; ambush teams, mines laid and cleared, lookouts and feints |
 | 9a | Short ways | `tradeBlocks` | Squads just sent into a large town trade their blocks when that saves way (if `tradeBlocks`) |
