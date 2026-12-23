@@ -501,7 +501,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `garrisonHoldPath` | true | Garrison men who reached their spot hold it without pathfinding until the group is engaged or ordered (see "Garrison pathfinding") |
 | `garrisonVehiclePosts` | true | Every vehicle of a garrison stands at a post of its own at the approaches of the place, mechanised squads dismount beside their APC (see "Bases and garrisons"); off: a vehicle group holds one road spot on the threatened side |
 | `vehiclePostsFixed` | true | Needs `garrisonVehiclePosts`. Those vehicles take their posts once and stay: each has one other post, and goes there only when the threat has stayed on another side of the place for a minute and a half; in a large place three in four cars hold posts instead of patrolling. Off: all of them get new posts whenever the nearest threat is on another side |
-| `fieldOfFire` | false | Off for now (see the known limits under "What is new"). Needs `garrisonVehiclePosts`. At its post a vehicle stands where it can shoot: the spot near by with the longest view to its front, not one behind a house or a hedge. A post that sees less than 40 m is used last |
+| `fieldOfFire` | false | Off for now (see the known limits under "What is new"). Needs `garrisonVehiclePosts`. At its post a vehicle stands where it can shoot: the spot near by with the most directions to its front free for 80 m, not one behind a house or a hedge. A post with fewer than 4 of 13 free is used last |
 | `holdHouses` | true | A squad in the houses of its own place stands more losses than one in the open. When it breaks it takes the next block of the town, or stays in its houses until the way out is free (see "Morale, rally points and reaction times"); off: it runs like every other |
 | `defenceInDepth` | true | Squads in a large town fall back block by block under heavy pressure and the reserve can counter-attack lost blocks (see "Bases and garrisons"); off: a squad holds its block until its strength is down to `retreatThreshold` |
 | `runToPosts` | true | Men on their way to their positions run there also in a fight, unless an enemy is within 60 m; off: they go from cover to cover, which takes twice as long |
@@ -789,7 +789,7 @@ a street in each block; whatever is left near the centre. A post is always one
 the roads reach, with no wall or house in between, and off the road where there
 is room, so that the others get past. With `fieldOfFire` (off for now, see the known
 limits under "What is new") the vehicle takes, of the free spots near by, the one
-that sees farthest to its front past houses, walls and trees. Anti-air vehicles and
+with the most directions to its front free of houses, walls and trees. Anti-air vehicles and
 the reserve stand near the middle.
 They take their posts **once** (`vehiclePostsFixed`) and turn to the threat
 where they stand. Each has one other post. Only when the threat has stayed on

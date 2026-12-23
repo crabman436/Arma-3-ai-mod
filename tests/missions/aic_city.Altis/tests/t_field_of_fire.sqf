@@ -1,17 +1,18 @@
 // posts of vehicles with room to shoot (setting "fieldOfFire"): the posts at the approaches and on the outposts of a
 // city, two villages and the air base, as they were and with the clearer place near by; what three vehicles of
 // each village get with the setting off and on; and one APC that drives to such a post. What a gunner sees is
-// counted here on its own: of 13 directions across his front, those free for 80 m or more
+// counted here on its own: of 13 directions across his front, those free for 80 m or more. The marks: two directions
+// more on average than the posts as they were, half as many that see next to nothing, 43 m between two posts
 private _id = "FIELDS";
 private _c = [independent, [["fortifyObjectives", false]]] call AIC_T_cmd;
 private _set = _c get "settings";
 private _fnc_free = {
-    params ["_p", "_dir"];
+    params ["_p", "_dir", ["_but", objNull]];
     private _eye = [_p select 0, _p select 1, (getTerrainHeightASL _p) + 2.2];
     {
         private _to = _p getPos [80, _dir + _x];
         !terrainIntersectASL [_eye, [_to select 0, _to select 1, (getTerrainHeightASL _to) + 2]]
-        && { !(lineIntersects [_eye, [_to select 0, _to select 1, (getTerrainHeightASL _to) + 2]]) }
+        && { !(lineIntersects [_eye, [_to select 0, _to select 1, (getTerrainHeightASL _to) + 2], _but]) }
     } count [-42, -35, -28, -21, -14, -7, 0, 7, 14, 21, 28, 35, 42]
 };
 private _fnc_mean = { params ["_l"]; if (_l isEqualTo []) exitWith { 0 }; private _s = 0; { _s = _s + _x } forEach _l; _s / count _l };
@@ -51,10 +52,11 @@ private _villages = [];
         _now pushBack _b;
         if (_a < 4) then { _blind set [0, (_blind select 0) + 1] };
         if (_b < 4) then { _blind set [1, (_blind select 1) + 1] };
-        _lines pushBack format ["%1 %2 m/%3 -> %4/%5", _slot, round _field, _a, if (_clear isEqualTo []) then { "same" } else { format ["%1 m", round (_clear select 1)] }, _b];
+        _lines pushBack format ["%1 %2/%3 -> %4/%5", _slot, _field, _a, if (_clear isEqualTo []) then { "same" } else { format ["%1 m off %2", round ((_clear select 0) distance2D _at), _clear select 1] }, _b];
         if (_clear isNotEqualTo []) then {
             private _q = _clear select 0;
             if (isOnRoad _q || { surfaceIsWater _q } || { (_q distance2D _at) > 0.6 * (_layout get "ringR") + 60 } || { ((_q nearRoads 70) findIf { !((getRoadInfo _x) select 2) }) < 0 && { _layout get "large" } }) then { _bad pushBack _slot };
+            if ((_posts findIf { (_x select 0) isNotEqualTo _slot && { ((if ((_x select 8) isEqualTo []) then { _x select 1 } else { (_x select 8) select 0 }) distance2D _q) < 43 } }) >= 0) then { _bad pushBack format ["%1 beside another", _slot] };
         };
     } forEach _posts;
     (_all select 0) append _was;
@@ -64,9 +66,9 @@ private _villages = [];
     sleep 0.1;
 } forEach _places;
 _all params ["_was", "_now"];
-[_id, ([_now] call _fnc_mean) > ([_was] call _fnc_mean), format ["%1 posts: %2 of 13 directions free before, %3 now", count _was, ([_was] call _fnc_mean) toFixed 1, ([_now] call _fnc_mean) toFixed 1]] call AIC_T_check;
+[_id, count _was >= 20 && { ([_now] call _fnc_mean) >= ([_was] call _fnc_mean) + 2 }, format ["%1 posts: %2 of 13 directions free before, %3 now", count _was, ([_was] call _fnc_mean) toFixed 1, ([_now] call _fnc_mean) toFixed 1]] call AIC_T_check;
 // (not each of them has a better place near by)
-[_id, (_blind select 1) <= (_blind select 0), format ["posts that see next to nothing: %1 before, %2 now", _blind select 0, _blind select 1]] call AIC_T_check;
+[_id, (_blind select 1) <= 0.5 * (_blind select 0), format ["posts that see next to nothing: %1 before, %2 now", _blind select 0, _blind select 1]] call AIC_T_check;
 
 // --- what vehicles really get: three in each village, handed out with the setting off and on
 private _got = [[], []];
@@ -107,13 +109,13 @@ private _apc = [];
     private _slots = ([_obj] call AIC_fnc_garrisonLayout) get "slots";
     private _i = _slots findIf {
         private _b = _x select 4;
-        (_x select 3) isEqualTo "APPROACH" && { (_slots findIf { (_x select 3) isEqualTo "OUTPOST" && { (_x select 7) >= 100 } && { (abs ((((_x select 4) - _b + 540) % 360) - 180)) <= 45 } }) >= 0 }
+        (_x select 3) isEqualTo "APPROACH" && { (_slots findIf { (_x select 3) isEqualTo "OUTPOST" && { (_x select 7) >= 7 } && { (abs ((((_x select 4) - _b + 540) % 360) - 180)) <= 45 } }) >= 0 }
     };
     if (_i < 0) then { diag_log text format ["AIC_TEST|%1|INFO|%2: no approach with an outpost beside it", _id, _obj get "name"] };
     if (_i >= 0) then {
         private _slot = _slots select _i;
         private _kept = [_slot select 7, _slot select 8];
-        _slot set [7, 20];
+        _slot set [7, 1];
         _slot set [8, []];
         _obj set ["vehPosts", createHashMap];
         private _dir = _slot select 4;
@@ -130,8 +132,7 @@ private _apc = [];
     _obj set ["vehPosts", createHashMap];
 } forEach _villages;
 _got params ["_off", "_on"];
-// (they choose by metres of view, here directions are counted: half a direction is no difference)
-[_id, count _on == 6 && { ([_on] call _fnc_mean) >= ([_off] call _fnc_mean) - 0.5 }, format ["free directions of the 6 vehicles in the villages: off %1, on %2", _off, _on]] call AIC_T_check;
+[_id, count _on == 6 && { ([_on] call _fnc_mean) >= ([_off] call _fnc_mean) }, format ["free directions of the 6 vehicles in the villages: off %1, on %2", _off, _on]] call AIC_T_check;
 
 // --- one drives there
 if (_apc isNotEqualTo []) then {
@@ -142,5 +143,5 @@ if (_apc isNotEqualTo []) then {
     private _until = time + 200;
     waitUntil { sleep 1; [_c] call AIC_fnc_monitorOrders; time > _until || { (_v distance2D (_post select 0)) < 15 && { speed _v < 1 } } };
     sleep 3;
-    [_id, (_v distance2D (_post select 0)) < 25 && { canMove _v }, format ["the APC reaches its post (%1 m from it), %2 of 13 directions free where it stands", round (_v distance2D (_post select 0)), [getPosATL _v, _post select 1] call _fnc_free]] call AIC_T_check;
+    [_id, (_v distance2D (_post select 0)) < 25 && { canMove _v }, format ["the APC reaches its post (%1 m from it), %2 of 13 directions free where it stands", round (_v distance2D (_post select 0)), [getPosATL _v, _post select 1, _v] call _fnc_free]] call AIC_T_check;
 };
