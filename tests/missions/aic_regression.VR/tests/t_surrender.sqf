@@ -79,8 +79,18 @@ waitUntil {
     sleep 3;
     [_e] call AIC_fnc_updateGroups;
     [_e] call AIC_fnc_surrenderCycle;
+    [_e] call AIC_fnc_freeVehicles;
     if (_aboard < 0 && { (_men findIf { isNull objectParent _x }) < 0 }) then { _aboard = time };
     time - _t0 > 400 || { (_e getOrDefault ["prisonersTaken", 0]) > 0 }
+};
+if ((_e getOrDefault ["prisonersTaken", 0]) == 0) then {
+    {
+        private _g = _y get "group";
+        private _v = vehicle (leader _g);
+        if (_v isKindOf "Truck_F") then {
+            diag_log text format ["AIC_TEST|%1|INFO|%2 at %3, %4 m from the base: task %5, waypoint %6 of %7, driver %8, stuck %9, aboard %10", _id, typeOf _v, (getPosATL _v) apply { round _x }, round (_v distance2D ((_e get "objectives") select 0 get "pos")), _y getOrDefault ["task", "-"], currentWaypoint _g, count (waypoints _g), (expectedDestination (driver _v)) select [1, 2], _v getVariable ["AIC_jam", []], count (crew _v)];
+        };
+    } forEach (_e get "groupData");
 };
 sleep 1; // (what is deleted is gone in the next frame)
 [_id, _aboard >= 0, format ["a truck of his takes them aboard after %1 s", round (_aboard - _t0)]] call AIC_T_check;
