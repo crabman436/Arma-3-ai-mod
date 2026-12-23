@@ -36,6 +36,10 @@ _c set ["operation", createHashMapFromArray [["n", 1], ["main", _held get "id"],
 [_c] call AIC_fnc_ridesAhead;
 [_id, (call _fnc_ahead) isEqualTo [], "a squad that is not in the plan gets no truck"] call AIC_T_check;
 _sr set ["opReserve", true];
+{ (_x select 1) setVariable ["AIC_hold", true]; } forEach _trucks;
+[_c] call AIC_fnc_ridesAhead;
+[_id, (call _fnc_ahead) isEqualTo [], "both trucks are told to stay where they are: none drives to it"] call AIC_T_check;
+{ (_x select 1) setVariable ["AIC_hold", nil]; } forEach _trucks;
 [_c] call AIC_fnc_ridesAhead;
 private _ahead = call _fnc_ahead;
 [_id, count _ahead == 1, format ["the next aim is known: one truck (%1) drives to the reserve squad, %2 m", count _ahead, if (_ahead isEqualTo []) then { -1 } else { round (((_ahead select 0) select 0) distance2D leader _squad) }]] call AIC_T_check;

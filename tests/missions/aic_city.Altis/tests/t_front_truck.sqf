@@ -45,6 +45,10 @@ _town set ["alarmTime", time - AIC_LIFE_CALM + 60]; // (no "alarmPos": not attac
 [_c] call AIC_fnc_frontTrucks;
 [_id, (call _fnc_front) isEqualTo [], "the last alarm there is not long ago: none goes there"] call AIC_T_check;
 _town deleteAt "alarmTime";
+{ (_x select 1) setVariable ["AIC_hold", true]; } forEach _trucks;
+[_c] call AIC_fnc_frontTrucks;
+[_id, (call _fnc_front) isEqualTo [], "both are told to stay where they are: none goes there"] call AIC_T_check;
+{ (_x select 1) setVariable ["AIC_hold", nil]; } forEach _trucks;
 [_c] call AIC_fnc_frontTrucks;
 [_c] call AIC_fnc_frontTrucks;
 private _front = call _fnc_front;
@@ -79,6 +83,10 @@ private _errand = [_c, (_town get "pos") getPos [700, 165], 4000] call AIC_fnc_e
 // --- attacked ----------------------------------------------------------------------------------------
 _town set ["alarmTime", time];
 _town set ["alarmPos", (_town get "pos") getPos [300, 0]];
+_g setVariable ["AIC_hold", true];
+[_c] call AIC_fnc_frontTrucks;
+[_id, (_rec getOrDefault ["frontHome", ""]) isEqualTo _tid, "the town is attacked, but the truck is told to stay: its place is still there"] call AIC_T_check;
+_g setVariable ["AIC_hold", nil];
 [_c] call AIC_fnc_frontTrucks;
 _rec set ["taskTime", time - AIC_DEPOT_DELAY - 1];
 [_c] call AIC_fnc_garrisonCycle;

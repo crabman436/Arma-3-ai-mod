@@ -15,6 +15,8 @@
  *   takes that as its home: it drives there and parks (AIC_fnc_parkVehicles),
  *   also after a ride. When the place is attacked, lost or given up, or the truck
  *   is pulled back because of its losses, it belongs to a base again.
+ *   A truck told to stay (group variable "AIC_hold") gets no such place, and
+ *   one that has it keeps it.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -39,6 +41,7 @@ private _trucks = [];
 {
     private _front = _x getOrDefault ["frontHome", ""];
     private _g = _x get "group";
+    if (_g getVariable ["AIC_hold", false]) then {continue};
     private _v = [[_g, false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
     private _fit = (_x getOrDefault ["transportOnly", false]) isEqualTo true && {!isNull _v} && {_v isKindOf "LandVehicle"} && {alive _v} && {canMove _v}
         && {alive (driver _v)} && {(damage _v) < 0.5} && {(_x getOrDefault ["task", ""]) isNotEqualTo "RETREAT"} && {([_v] call AIC_fnc_supplyRoles) isEqualTo []} && {!(_g getVariable ["AIC_exclude", false])};
