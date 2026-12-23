@@ -340,6 +340,8 @@
 #define AIC_TURNAROUND_TIME 120
 #define AIC_TURNAROUND_TRUCK 600
 #define AIC_REARM_TIMEOUT 900
+// a plane on the ground without a job is held there when it rolls no faster (km/h)
+#define AIC_PLANE_TAXI_SPEED 30
 
 // ---------------------------------------------------------------- transport
 // s a transport-only crew stays put before leaving for its base, so squads

@@ -896,6 +896,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `spreadGroups` | true | Infantry groups that bunch up are spread out |
 | `useSupplyTrucks` | true | Repair, fuel and ammo trucks are sent to vehicles that need them |
 | `supplyPoints` | true | Supply trucks have fixed spots at their base; ground vehicles that run low drive to them, and to fuel stations and service points, instead of waiting for a truck |
+| `planesWait` | true | A plane on the ground without a job stays parked until it gets one (off: its AI pilot starts up and taxies off by himself, and may wreck it) |
 | `useTransport` | true | Infantry ordered far away get a vehicle ride |
 | `splitPassengers` | true | Passengers placed in the same group as a helicopter or truck crew get a squad of their own (group variable `AIC_noSplit` opts a group out) |
 | `transportMinDistance` | 1200 | Infantry orders farther than this (m) look for a transport |

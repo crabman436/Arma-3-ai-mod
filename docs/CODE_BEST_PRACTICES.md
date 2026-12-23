@@ -223,6 +223,8 @@ Verified Arma 3 engine behaviors that affect AI Commander code:
 - **AI helicopters do not avoid each other (tested in-game, 2.22):** pilots of different groups on crossing routes at the same `flyInHeight` collide in cruise. Give every transport a height of its own (`AIC_fnc_flightLevel`) and a landing spot of its own.
 - **`isFlatEmpty` slopes (tested in-game, 2.22):** its gradient test lets ground of up to 14 degrees through at a limit of 8 degrees. Where a rotor or a parked vehicle depends on the slope, measure it with `surfaceNormal` at several points (`AIC_fnc_clearLz`).
 - **Fuel and ammunition trucks (tested in-game, 2.22):** the engine sends them off to vehicles that need them, without any order and whatever waypoint they have. A truck that has to stay needs `forceSpeed 0` and a stopped crew (`AIC_fnc_holdVehicle`).
+- **Crewed planes on the ground (tested in-game, 2.22):** an AI pilot without orders starts up and taxies about by himself, and wrecks the plane once it is off the taxiways. `doStop`, `disableAI "ALL"`, `engineOn false` and `land "NONE"` do not keep him from it; a group on `CARELESS` / `GREEN` with `land "NONE"` stays put with the engine off (`AIC_fnc_rearmCycle`). A plane brought down with `landAt` stops by itself.
+- **`setAccTime` (tested in-game, 2.22):** does nothing on a dedicated server (`accTime` stays 1), so in-game tests cannot be sped up with it.
 
 ## 11. Before you commit
 

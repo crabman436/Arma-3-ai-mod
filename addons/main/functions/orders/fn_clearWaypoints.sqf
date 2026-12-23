@@ -9,7 +9,8 @@
  *   "AIC_buildingPos", "AIC_garrisonStance", "AIC_garrisonRetry",
  *   "AIC_garrisonSpot", "AIC_sentry", "AIC_dismounted", "AIC_driveOff"),
  *   releases posted vehicles (AIC_fnc_releaseVehicle), gets garrison gunners
- *   off their static weapons ("AIC_gunnerOf") and makes all units rejoin
+ *   off their static weapons ("AIC_gunnerOf"), lets a plane held on the
+ *   ground go again ("AIC_parked", AIC_fnc_rearmCycle) and makes all units rejoin
  *   formation (doFollow), undoing doStop / doMove / doWatch from garrisons.
  *   With no waypoints left the group holds where it is. Order functions
  *   add their own waypoints afterwards and select the first one they
@@ -36,6 +37,12 @@ _group setVariable ["AIC_orderToken", _token];
 _group setVariable ["AIC_airLoiterWp", nil];
 // support by fire ends with the order (AIC_fnc_suppressFor / AIC_fnc_suppressWatch)
 _group setVariable ["AIC_suppress", nil];
+// a plane held on the ground without a job (AIC_fnc_rearmCycle) may start up
+if (_group getVariable ["AIC_parked", false]) then {
+    _group setVariable ["AIC_parked", nil];
+    [_group, "setBehaviour", "AWARE"] call AIC_fnc_do;
+    [_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;
+};
 
 // Delete waypoints back to front
 for "_i" from ((count waypoints _group) - 1) to 0 step -1 do {

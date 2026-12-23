@@ -37,6 +37,7 @@ private _fnc_cycle = {
     [_c] call AIC_fnc_resupplyCycle;
     [_c] call AIC_fnc_supplyCycle;
     [_c] call AIC_fnc_monitorOrders;
+    [_c] call AIC_fnc_rearmCycle;
 };
 private _fnc_full = { params ["_v"]; ([_v, false] call AIC_fnc_vehicleNeeds) isEqualTo [] && { fuel _v > 0.8 } && { damage _v < 0.05 } };
 
@@ -108,12 +109,31 @@ waitUntil {
 
 // --- a vehicle without fuel, a helicopter and a plane get the trucks sent --------------------
 private _heli = ["B_Heli_Attack_01_dynamicLoadout_F"] call _fnc_veh;
-private _plane = ["B_Plane_CAS_01_dynamicLoadout_F"] call _fnc_veh;
+// (planes stand on the taxiways: where a landing one stops, and where the way to the runway starts)
+private _fnc_taxi = {
+    params ["_key", "_atEnd"];
+    private _l = getArray (configFile >> "CfgWorlds" >> worldName >> _key);
+    private _i = [0, (count _l) - 2] select _atEnd;
+    private _j = [2, (count _l) - 4] select _atEnd;
+    private _p = [_l select _i, _l select (_i + 1), 0];
+    private _dir = _p getDir [_l select _j, _l select (_j + 1), 0];
+    (["B_Plane_CAS_01_dynamicLoadout_F", _p] call AIC_T_veh) params ["_v", "_g"];
+    _v setDir ([_dir, _dir + 180] select _atEnd);
+    _v setVehiclePosition [_p, [], 0, "NONE"];
+    [_v, _g]
+};
+private _plane = ["ilsTaxiOff", true] call _fnc_taxi;
 private _dry = ["B_MRAP_01_F"] call _fnc_veh;
-{ (_x select 0) engineOn false; { _x disableAI "MOVE" } forEach (crew (_x select 0)); } forEach [_heli, _plane];
-sleep 3;
+// a second plane, full and without a job: its pilot must not drive off with it
+private _idle = ["ilsTaxiIn", false] call _fnc_taxi;
+diag_log text format ["AIC_TEST|%1|INFO|the planes stand %2 m apart, %3 and %4 m from the base", _id, round ((_plane select 0) distance2D (_idle select 0)), round ((_plane select 0) distance2D _af), round ((_idle select 0) distance2D _af)];
+(_heli select 0) engineOn false; { _x disableAI "MOVE" } forEach (crew (_heli select 0));
+sleep 1;
 [_c] call AIC_fnc_registerGroups;
-{ ((_x select 1) call _fnc_rec) set ["home", _baseId]; } forEach [_heli, _plane, _dry];
+{ ((_x select 1) call _fnc_rec) set ["home", _baseId]; } forEach [_heli, _plane, _dry, _idle];
+call _fnc_cycle;
+sleep 3;
+private _planeAt = [_plane, _idle] apply { getPosATL (_x select 0) };
 { (_x select 0) setFuel 0.3; (_x select 0) setVehicleAmmo 0.1; (_x select 0) setDamage 0.2; } forEach [_heli, _plane];
 (_dry select 0) setFuel 0;
 _t = time;
@@ -132,6 +152,17 @@ waitUntil {
 } forEach [_heli, _plane, _dry];
 [_id, _atOnce >= 2, format ["%1 trucks at the helicopter's service at once", _atOnce]] call AIC_T_check;
 [_id, ([_heli, _plane] findIf { !alive (_x select 0) || { damage (_x select 0) > 0.05 } }) < 0, "no truck ran into an aircraft"] call AIC_T_check;
+{
+    private _v = _x select 0;
+    private _moved = _v distance2D (_planeAt select _forEachIndex);
+    [_id, alive _v && { _moved < 40 }, format ["%1 stays where it is (moved %2 m, alive %3)", ["the plane that is served", "the plane without a job"] select _forEachIndex, round _moved, alive _v]] call AIC_T_check;
+} forEach [_plane, _idle];
+// and goes when it gets a job
+[_c, _idle select 1, _af getPos [3000, 0], "CAS"] call AIC_fnc_tasksAir;
+_t = time;
+waitUntil { sleep 5; !isTouchingGround (_idle select 0) || { !alive (_idle select 0) } || { time - _t > 300 } };
+sleep 10;
+[_id, alive (_idle select 0) && { !isTouchingGround (_idle select 0) }, format ["with a job it takes off (%1 s, %2 m up)", round (time - _t), round ((getPosATL (_idle select 0)) select 2)]] call AIC_T_check;
 _t = time;
 waitUntil { sleep 5; call _fnc_cycle; (call _fnc_there) == 3 || { time - _t > 600 } };
 [_id, (call _fnc_there) == 3, format ["%1 of 3 trucks are back at their spots after %2 s", call _fnc_there, round (time - _t)]] call AIC_T_check;
