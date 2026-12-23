@@ -114,6 +114,20 @@ private _fnc_close = {
     diag_log text format ["AIC_TEST|%1|INFO|%2: %3 shots, the client heard %4; close by at %5 s on the server", _id, _what, _man getVariable "AIC_T_fired", AIC_T_heard, (_g getVariable ["AIC_closeAt", -1]) - _t];
     [_id, _on && { !(_g getVariable ["AIC_marching", false]) } && { _late < 6 } && { !local _g }, format ["%1: the march ends (on the march before: %2, %3 s after the first shot, %4 m off)",
         _what, _on, _late toFixed 1, round (_man distance leader _g)]] call AIC_T_check;
+    // (in the run of 23 December 17:13 the stamp of part 3 was from the very moment of the shot and the client had told nothing
+    // yet: the server's own handler may hear it as well. What the client itself noted, s ago: near fire, any fire)
+    AIC_T_hcNoted = nil;
+    sleep 1;
+    [[_g], {
+        params ["_grp"];
+        AIC_T_hcNoted = ["AIC_hcCloseAt", "AIC_hcHitAt"] apply { time - (_grp getVariable [_x, -1e6]) };
+        publicVariableServer "AIC_T_hcNoted";
+    }] remoteExec ["call", groupOwner _g];
+    _t = time;
+    waitUntil { sleep 0.1; !isNil "AIC_T_hcNoted" || { time - _t > 10 } };
+    private _noted = if (isNil "AIC_T_hcNoted") then { [1e6, 1e6] } else { AIC_T_hcNoted };
+    AIC_T_hcNoted = nil;
+    [_id, (_noted select 0) < _late + 4, format ["%1: the client has noted the near shot itself (%2 s ago, any fire %3 s ago)", _what, (_noted select 0) toFixed 1, (_noted select 1) toFixed 1]] call AIC_T_check;
     deleteVehicle _man;
 };
 // (the client's throttle for all kinds of contact is AIC_EH_THROTTLE s)
