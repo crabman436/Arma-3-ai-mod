@@ -2,7 +2,8 @@
 // there the next aim is known and the reserve is kept for it, unless the attack gets stuck or
 // becomes expensive, also when the attackers are thrown out again; a lost base comes before the
 // next aim; after the capture the force sets out together, the reserve also when nobody else
-// can be spared; those who come later come in
+// can be spared, and its orders are only a signal ("orderDelay" counts from when it was told
+// what it is kept for); those who come later come in
 // waves; the vehicles are for the attack, not for what is left of a beaten squad
 #include "\z\aic\addons\main\script_component.hpp"
 
@@ -55,6 +56,8 @@ private _fnc_plan = {
 private _fnc_on = { params ["_oid"]; _squads select { private _r = _x call _fnc_rec; (_r getOrDefault ["task", ""]) == "ATTACK" && { (_r getOrDefault ["objective", ""]) == _oid } } };
 private _fnc_reserve = { _squads select { ((_x call _fnc_rec) getOrDefault ["opReserve", false]) isEqualTo true } };
 private _fnc_op = { _c getOrDefault ["operation", createHashMap] };
+// what a squad was told to make ready for: [objective, time]
+private _fnc_told = { (_this call _fnc_rec) getOrDefault ["readyFor", ["", 0]] };
 
 // --- it goes well in the first town ----------------------------------------------------------------
 for "_i" from 1 to 6 do { call _fnc_plan; };
@@ -72,7 +75,7 @@ if !(_mid in (_c get "assaults")) exitWith { [_id, false, "setup: an assault on 
 
 _set set ["keepPressure", false];
 [_c] call AIC_fnc_operationCycle;
-[_id, ((call _fnc_op) getOrDefault ["reserveTo", ""]) == _mid && { !("next" in (call _fnc_op)) }, "setting off: the reserve goes in as soon as it goes well"] call AIC_T_check;
+[_id, ((call _fnc_op) getOrDefault ["reserveTo", ""]) == _mid && { !("next" in (call _fnc_op)) } && { (_squads findIf { "readyFor" in (_x call _fnc_rec) }) < 0 }, "setting off: the reserve goes in as soon as it goes well, nobody is told anything beforehand"] call AIC_T_check;
 _set set ["keepPressure", true];
 (call _fnc_op) set ["reserveTo", ""];
 
@@ -81,6 +84,10 @@ private _op = call _fnc_op;
 private _res = call _fnc_reserve;
 [_id, (_op getOrDefault ["next", ""]) == _nid && { (_op get "reserveTo") == "" } && { count _res >= _first } && { ([_nid] call _fnc_on) isEqualTo [] },
     format ["the next aim is known ('%1'), the reserve is kept for it (%2 squads, %3 before), nobody goes there yet", _op getOrDefault ["next", ""], count _res, _first]] call AIC_T_check;
+
+[_c] call AIC_fnc_operationCycle;
+private _know = _squads select { ((_x call _fnc_told) select 0) == _nid };
+[_id, _res isNotEqualTo [] && { count _know == count _res } && { (_res findIf { !(_x in _know) }) < 0 }, format ["the %1 squads of the reserve are told what they are kept for, nobody else is (%2)", count _res, count _know]] call AIC_T_check;
 
 // the first town needs it after all
 private _fnc_sent = {
@@ -152,6 +159,10 @@ _op set ["headway", [1, time]];
 [_id, _all && { (_op get "reserveTo") == "" } && { "reserveSent" in _op }, format ["it has joined the attack: a second one forms when that one gets on again ('%1'), not before (%2)", _op get "reserveTo", _all]] call AIC_T_check;
 _op deleteAt "reserveSent";
 { (_x call _fnc_rec) set ["opReserve", true] } forEach _res;
+[_c] call AIC_fnc_operationCycle;
+// (they have known it for a minute, the first one for longer than an order takes)
+{ (_x call _fnc_told) set [1, time - ([60, 200] select (_forEachIndex == 0))] } forEach _res;
+private _told = _res apply { +(_x call _fnc_told) };
 
 // --- the town is taken -------------------------------------------------------------------------------
 _strong = 300;
@@ -176,9 +187,43 @@ private _alone = [_nid] call _fnc_on;
 { _op deleteAt _x } forEach ["left", "wave"];
 _op set ["gather", time];
 _strong = 20;
-call _fnc_plan;
+private _orders = call _fnc_plan;
 private _out = [_nid] call _fnc_on;
 [_id, "left" in _op && { !("gather" in _op) } && { (_res findIf { !(_x in _out) }) < 0 } && { (call _fnc_reserve) isEqualTo [] }, format ["enough are free: %1 squads set out in one plan, all %2 of the reserve with them", count _out, count _res]] call AIC_T_check;
+// the orders for it, with their delay: for the reserve it began when it was told
+private _after = _squads apply { private _r = _x call _fnc_rec; ["task", "objective", "taskPos", "taskTime"] apply { [_x, _r getOrDefault [_x, false]] } };
+{ private _r = _x call _fnc_rec; { _r set _x } forEach (_before select _forEachIndex) } forEach _squads;
+private _hq = _c getOrDefault ["hq", []];
+private _fnc_whole = { // s an attack order takes to this squad
+    AIC_DELAY_ATTACK + (if (count _hq >= 2) then { AIC_DELAY_PER_KM * ((getPosATL ([_this, false] call AIC_fnc_groupLeader)) distance2D _hq) / 1000 } else { 0 })
+};
+private _fnc_queued = { // [due, written] of the order that waits for this squad
+    private _g = _this;
+    private _e = ((_c getOrDefault ["orderQueue", []]) select { count _x >= 8 && { (_x select 1) isEqualTo _g } }) param [0, []];
+    if (_e isEqualTo []) then { [-1, -1] } else { [_e select 0, _e select 7] }
+};
+_c set ["orderQueue", []];
+_c deleteAt "orderQueueIndex";
+_set set ["orderDelay", 1];
+{ [_c, _x get "group", _x get "task", _x get "pos", _x get "objective"] call AIC_fnc_queueOrder } forEach (_orders select { (_x get "objective") == _nid });
+private _others = _out - _res;
+private _bad = _others select { (_x call _fnc_queued) params ["_due", "_written"]; _due < 0 || { abs (_due - _written - (_x call _fnc_whole)) > 1 } };
+[_id, _others isNotEqualTo [] && { _bad isEqualTo [] }, format ["%1 squads that hear of it only now wait the whole delay (%2 do not)", count _others, count _bad]] call AIC_T_check;
+_bad = _res select {
+    (_x call _fnc_queued) params ["_due", "_written"];
+    private _from = (_told select (_res find _x)) select 1;
+    _due < 0 || { _x isNotEqualTo (_res select 0) && { abs (_due - ((_from + (_x call _fnc_whole)) max _written)) > 1 } }
+};
+private _left = _res apply { (_x call _fnc_queued) params ["_due", "_written"]; round (_due - _written) };
+[_id, count _res > 1 && { _bad isEqualTo [] } && { (_left select 0) == 0 }, format ["the reserve has known it for a minute: only the rest of the delay, the first squad, told long ago, goes at once (%1 s)", _left]] call AIC_T_check;
+private _second = _res param [1, _res select 0];
+[_c, _second, "ATTACK", _main get "pos", _mid] call AIC_fnc_queueOrder;
+(_second call _fnc_queued) params ["_due", "_written"];
+[_id, _due >= 0 && { abs (_due - _written - (_second call _fnc_whole)) < 1 }, format ["sent somewhere else than it was told: the whole delay (%1 s)", round (_due - _written)]] call AIC_T_check;
+_set set ["orderDelay", 0];
+_c set ["orderQueue", []];
+_c deleteAt "orderQueueIndex";
+{ private _r = _x call _fnc_rec; { _r set _x } forEach (_after select _forEachIndex) } forEach _squads;
 
 // --- who comes later -----------------------------------------------------------------------------------
 // (one squad is free, all the others are out or stay where they are)
