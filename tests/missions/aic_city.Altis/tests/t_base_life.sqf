@@ -51,6 +51,7 @@ if (_held < 4) exitWith {};
 private _seats = _tanks apply { (_x select 0) call _fnc_seats };
 private _was = _tanks apply { private _r = (_x select 1) call _fnc_rec; [_r get "type", (_r get "power") toFixed 1, _r getOrDefault ["transportOnly", false]] };
 private _places = _tanks apply { getPosATL (_x select 0) };
+private _free = _tanks apply { _x call AIC_fnc_freeSeats };
 
 // somebody watches each of them: the men have to walk and to get in by themselves
 private _eyes = _tanks apply {
@@ -84,6 +85,8 @@ private _sit = { "sit" in (toLowerANSI (animationState (_x select 0))) } count _
 [_c] call AIC_fnc_updateGroups;
 private _now = _tanks apply { private _r = (_x select 1) call _fnc_rec; [_r get "type", (_r get "power") toFixed 1, _r getOrDefault ["transportOnly", false]] };
 [_id, _now isEqualTo _was, format ["the side counts them as before (%1, was %2)", _now, _was]] call AIC_T_check;
+private _freeNow = _tanks apply { _x call AIC_fnc_freeSeats };
+[_id, _freeNow isEqualTo _free, format ["their seats are not offered to a squad (free %1, were %2)", _freeNow, _free]] call AIC_T_check;
 sleep 10;
 [_id, (_off findIf { !isNull objectParent (_x select 0) }) < 0, "and nobody is sent back in for no reason"] call AIC_T_check;
 // (the rows are lined up now and then: not a vehicle its crew sits beside)
