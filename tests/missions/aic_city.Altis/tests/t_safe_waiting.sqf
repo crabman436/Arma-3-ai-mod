@@ -34,6 +34,8 @@ private _all = [["B_Truck_01_transport_F", 40, 0], ["B_Truck_01_transport_F", 90
     _x params ["_cls", "_m", "_dir"];
     [_cls, [_hq getPos [_m, _dir], 150] call AIC_fnc_roadPos] call AIC_T_veh
 };
+// (a squad on the march beyond the two places: a truck is to pick it up there)
+private _squad = [west, _behind getPos [60, 225], 4] call AIC_T_squad;
 sleep 2;
 [_c] call AIC_fnc_registerGroups;
 [_c] call AIC_fnc_updateGroups;
@@ -63,6 +65,14 @@ private _can = [false, true] apply { !isNull ([_x] call _fnc_truck) };
 private _open = [_c, _t1, _behind] call AIC_fnc_roadClosed;
 (_enemy select 1) set ["owner", independent];
 [_id, !_open && { !isNull ([false] call _fnc_truck) }, "one of the places in the way falls: the road is worth another look"] call AIC_T_check;
+
+// --- one that is to pick up a squad on the march (setting "walkFirst": errand "MEET" with "squads")
+_c deleteAt "roadClosed";
+private _sRec = _squad call _fnc_rec;
+[_c, _t1, "MEET", _behind, 60, [["squads", [_squad]]]] call AIC_fnc_errandStart;
+_s = call _fnc_asked;
+private _tried = time - (_sRec getOrDefault ["aheadTried", -1e6]);
+[_id, count _sRec > 0 && { !("errand" in _t1) } && { _tried < 30 }, format ["a truck for a squad on the march turns round, and no other one is sent after that squad for a while (given up %1 s ago, after %2 s)", round _tried, _s]] call AIC_T_check;
 
 // --- one for a man who would die
 [_c, _t2, "EVAC", _behind, 60, [["urgent", true]]] call AIC_fnc_errandStart;
