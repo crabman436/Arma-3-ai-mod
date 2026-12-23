@@ -599,11 +599,13 @@ inside it is weak (one or two groups, no stronger than an APC and a few men, hal
 as strong as the garrison at most, nobody else within 800 m), somebody goes after
 him instead of everybody watching him drive about: an armed vehicle, the
 quick-reaction force first, and a team on foot, a small squad with launchers or
-four men of the squad nearest to him, those with launchers first. Sentries never
-leave, and the rest of the squad keeps its positions. The team goes up to 150 m
+four men of the squad nearest to him, those with launchers first. Sentries and
+men at static guns never leave, and the rest of the squad keeps its positions. The team goes up to 150 m
 from him, closer if something is in the way, and lets him come; the vehicle comes from another side. A machine-gun car
 is not sent against an APC, and one of the two alone goes only if it can deal
-with him alone. When he is dead and nobody else is about, it is all clear and the
+with him alone (a team against an APC: with two launchers). They know only of
+those who have been seen. When a hunt costs a group, nobody else goes for five
+minutes. When he is dead and nobody else is about, it is all clear and the
 alarm is over. The hunt also ends when he has left the place by 400 m, has not been
 seen for a minute and a half, or after eight minutes. Then the hunters go back to
 their posts, the team to its squad.

@@ -21,7 +21,8 @@
  *   3: ARRAY   - (optional) exactly these men become the one new team (2 or
  *                more, not the leader; a small team such as lookouts)
  *   4: BOOL    - (optional, with 3) the others keep their waypoints and
- *                positions, only the chosen men get up, default false
+ *                positions, only the chosen men get up, default false. Some
+ *                of them may man static guns
  *
  * Returns:
  *   ARRAY - the new groups, [] if the group was not split
@@ -61,7 +62,10 @@ if (_pick) then {
 };
 if (_pick && {count _chosen < 2 || {(_total - count _chosen) < AIC_TEAM_MIN_SIZE}}) exitWith {[]};
 if (!_pick && {_teams < 2 || {_total < (_teams * AIC_TEAM_MIN_SIZE)}}) exitWith {[]};
-if ((_alive findIf {isPlayer _x || {!isNull objectParent _x}}) >= 0) exitWith {[]};
+// (those who stay may man a static gun if they keep what they do)
+if ((_alive findIf {
+    isPlayer _x || {!isNull objectParent _x && {!_pick || {!_keep} || {_x in _chosen} || {!((objectParent _x) isKindOf "StaticWeapon")}}}
+}) >= 0) exitWith {[]};
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
 if ((count (groups _side)) + _teams - 1 > AIC_MAX_SIDE_GROUPS) exitWith {[]};

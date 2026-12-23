@@ -1,7 +1,8 @@
 // somebody goes after an intruder (setting "huntIntruders", AIC_fnc_huntCycle / huntWatch): one enemy gun car
 // drives into a base of ours. An armed vehicle and a team with launchers go for it from two sides, the others
-// stay where they are; then all clear, and the men are back with their squad. Many of them, or a strong one:
-// everybody stays at his post. The quick-reaction force keeps its job meanwhile (setting "qrfKeepTime").
+// stay where they are; then all clear, and the men are back with their squad. Of his comrades far outside
+// nobody learns anything. Many of them, a strong one, or no team that can deal with them alone, or a group lost
+// just now: everybody stays at his post. The quick-reaction force keeps its job meanwhile (setting "qrfKeepTime").
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "HUNT";
@@ -28,9 +29,14 @@ private _fnc_task = { (_this call _fnc_rec) getOrDefault ["task", ""] };
 private _t = time;
 waitUntil { sleep 5; [_c] call AIC_fnc_monitorOrders; ([_squad, _other] findIf { !((_x call _fnc_rec) getOrDefault ["garrisonDone", false]) }) < 0 || { time - _t > 100 } };
 diag_log text format ["AIC_TEST|%1|INFO|in position after %2 s", _id, round (time - _t)];
-// one man on watch, with the launcher of the squad's light anti-tank man
+// one man on watch, with the launcher of the squad's light anti-tank man, and one at a machine gun
 private _sentry = (units _squad) select ((units _squad) findIf { secondaryWeapon _x isNotEqualTo "" });
 _sentry setVariable ["AIC_sentry", true];
+private _gun = createVehicle ["B_HMG_01_high_F", [-70, -30] call AIC_T_at, [], 0, "NONE"];
+private _gunner = (units _squad) select ((units _squad) findIf { _x isNotEqualTo leader _squad && { secondaryWeapon _x isEqualTo "" } });
+_gunner setVariable ["AIC_gunnerOf", _gun];
+_gunner assignAsGunner _gun;
+_gunner moveInGunner _gun;
 
 // --- the intruder: he shoots at nobody, and nothing happens to him before he is told to -------------------
 (["O_MRAP_02_hmg_F", [450, 0] call AIC_T_at] call AIC_T_veh) params ["_car", "_foe"];
@@ -40,6 +46,10 @@ _car allowDamage false;
 _foe setBehaviour "CARELESS";
 _foe setCombatMode "BLUE";
 _foe addWaypoint [[190, 0] call AIC_T_at, 0];
+private _crew = units _foe;
+// one of his comrades far behind: nobody has seen him
+private _mate = _foe createUnit ["O_Soldier_F", [2200, 900] call AIC_T_at, [], 0, "NONE"];
+_mate disableAI "ALL";
 _t = time;
 waitUntil { sleep 1; (_car distance2D _pos) < 320 || { time - _t > 60 } };
 private _fnc_known = {
@@ -72,6 +82,7 @@ private _team = if (_i < 0) then { grpNull } else { _hunters select _i };
     format ["the APC and a team go after him (%1 groups: %2)", _n, _hunters apply { groupId _x }]] call AIC_T_check;
 [_id, count units _team == AIC_HUNT_MEN && { ((units _team) findIf { secondaryWeapon _x isNotEqualTo "" }) >= 0 } && { !(_sentry in units _team) } && { !((leader _squad) in units _team) },
     format ["%1 men with a launcher, the sentry stays (%2)", count units _team, (units _team) apply { typeOf _x }]] call AIC_T_check;
+[_id, _gunner in units _squad && { (objectParent _gunner) isEqualTo _gun }, format ["the man at the machine gun stays there (%1)", typeOf objectParent _gunner]] call AIC_T_check;
 private _sr = _squad call _fnc_rec;
 [_id, ([_squad, _other] findIf { (_x call _fnc_task) isNotEqualTo "DEFEND" }) < 0 && { (_squad getVariable ["AIC_orderToken", 0]) == _token } && { _sr getOrDefault ["garrisonDone", false] },
     "the others keep their positions"] call AIC_T_check;
@@ -105,6 +116,7 @@ waitUntil {
         if ((_apcRec getOrDefault ["role", ""]) isNotEqualTo "QRF") then { _role = false };
         diag_log text format ["AIC_TEST|%1|INFO|%2 s: %3 deg apart, the APC %4 m from him (%5, goal %6 m from him), the team %7 m (%8, goal %9 m)", _id, round (time - _t), round (_now select 0),
             round (_now select 1), _apcG call _fnc_task, _apcG call _fnc_goal, round (_now select 2), _team call _fnc_task, _team call _fnc_goal];
+        diag_log text format ["AIC_TEST|%1|INFO|the men of the team are %2 m from him", _id, (units _team) apply { round (_x distance2D _car) }];
     };
     (_best select 0) > 60 || { time - _t > 120 }
 };
@@ -113,20 +125,23 @@ waitUntil {
 
 // --- the end of him -----------------------------------------------------------------------------------------
 _car allowDamage true;
-{ _x allowDamage true } forEach units _foe;
+{ _x allowDamage true } forEach _crew;
 _t = time;
 _told = time;
 waitUntil {
     sleep 2;
     if (time - _told > 12) then { _told = time; call _fnc_step };
-    ((units _foe) findIf { alive _x }) < 0 || { time - _t > 120 }
+    (_crew findIf { alive _x }) < 0 || { time - _t > 120 }
 };
-[_id, ((units _foe) findIf { alive _x }) < 0, format ["he is dead after %1 s (%2 of %3 alive in the team)", round (time - _t), { alive _x } count units _team, AIC_HUNT_MEN]] call AIC_T_check;
-{ _x setDamage 1 } forEach units _foe;
+[_id, (_crew findIf { alive _x }) < 0, format ["he is dead after %1 s (%2 of %3 alive in the team)", round (time - _t), { alive _x } count units _team, AIC_HUNT_MEN]] call AIC_T_check;
+{ _x setDamage 1 } forEach _crew;
 _t = time;
 waitUntil { sleep 1; ([_apcG, _team] findIf { (_x call _fnc_task) isEqualTo "PURSUE" }) < 0 || { time - _t > 20 } };
 [_id, ([_apcG, _team] findIf { (_x call _fnc_task) isNotEqualTo "DEFEND" }) < 0 && { (_obj getOrDefault ["alarmTime", 0]) < 0 } && { !("hunters" in _obj) } && { !("hunt" in _apcRec) },
     format ["all clear, both defend the place again (%1)", [_apcG, _team] apply { _x call _fnc_task }]] call AIC_T_check;
+private _knows = [_apcG, _team] apply { _x knowsAbout _mate };
+[_id, alive _mate && { selectMax _knows == 0 }, format ["nobody has told them of his comrade %1 m away (%2)", round (_mate distance2D _pos), _knows]] call AIC_T_check;
+deleteVehicle _mate;
 // (some minutes later)
 { private _r = _x call _fnc_rec; { _r set _x } forEach [["teamTime", time - 300], ["lastEngaged", time - 100], ["lastHit", time - 100]] } forEach [_squad, _team];
 private _left = { alive _x } count ((units _squad) + (units _team));
@@ -155,6 +170,17 @@ sleep 1;
 (_tubes call _fnc_rec) set ["home", _oid];
 _apc setFuel 0;
 [_c, _squad, _obj, getPosATL _car2, [_car2], "a sentry spotted a gun car"] call AIC_fnc_raiseAlarm;
+// two groups of four, and no vehicle to go with a team
+private _in = [[60, 60], [-60, 100]] apply {
+    private _g = [east, [2200, -900] call AIC_T_at, 1] call AIC_T_squad;
+    createHashMapFromArray [["pos", _x call AIC_T_at], ["lastSeen", time], ["type", "INF"], ["power", 4], ["group", _g], ["known", units _g]]
+};
+_obj set ["alarmTargets", []];
+_c set ["knownEnemies", _in];
+_n = [_c] call AIC_fnc_huntCycle;
+[_id, _n == 0, format ["two groups inside and no vehicle to go along: nobody goes (%1)", _n]] call AIC_T_check;
+_c set ["knownEnemies", []];
+_obj set ["alarmTargets", [_car2]];
 _n = [_c] call AIC_fnc_huntCycle;
 [_id, _n == 1 && { (_tubes call _fnc_task) isEqualTo "PURSUE" } && { (_squad call _fnc_task) isEqualTo "DEFEND" }, format ["a team with launchers goes alone if there is no vehicle (%1 groups, %2)", _n, _tubes call _fnc_task]] call AIC_T_check;
 // he gets away
@@ -164,3 +190,19 @@ _t = time;
 waitUntil { sleep 1; (_tubes call _fnc_task) isNotEqualTo "PURSUE" || { time - _t > 20 } };
 _n = [_c] call AIC_fnc_huntCycle;
 [_id, (_tubes call _fnc_task) isEqualTo "DEFEND" && { _n == 0 }, format ["outside the place he is let go (%1 after %2 s, then %3)", _tubes call _fnc_task, round (time - _t), _n]] call AIC_T_check;
+// he comes back, and the team loses too much
+_car2 setPosATL ([230, 60] call AIC_T_at);
+_c set ["knownEnemies", []];
+_obj deleteAt "huntEnd";
+[_c, _squad, _obj, getPosATL _car2, [_car2], "a sentry spotted a gun car"] call AIC_fnc_raiseAlarm;
+_n = [_c] call AIC_fnc_huntCycle;
+(_tubes call _fnc_rec) set ["strength", 0.3];
+_t = time;
+waitUntil { sleep 1; !("hunters" in _obj) || { time - _t > 20 } };
+private _back = _tubes call _fnc_task;
+(_tubes call _fnc_rec) set ["strength", 1];
+_obj deleteAt "huntEnd";
+private _n2 = [_c] call AIC_fnc_huntCycle;
+_obj deleteAt "huntLost";
+private _n3 = [_c] call AIC_fnc_huntCycle;
+[_id, _n == 1 && { _back isEqualTo "DEFEND" } && { _n2 == 0 } && { _n3 == 1 }, format ["a hunt that lost too much (%1 group, then %2): nobody is sent after it (%3), later again (%4)", _n, _back, _n2, _n3]] call AIC_T_check;
