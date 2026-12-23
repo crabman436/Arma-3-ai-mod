@@ -106,6 +106,17 @@ private _fnc_gunWorks = {
     private _g = group (gunner _v);
     !isNull _g && {_g getVariable ["AIC_gunsMoving", false]}
 };
+// the base out of whose store the crew of a mortar gets its shells, empty: none, or nothing in it
+private _bases = (_cmd getOrDefault ["objectives", []]) select {
+    _x isEqualType createHashMap && {(_x getOrDefault ["isBase", false]) isEqualTo true} && {(_x getOrDefault ["owner", sideUnknown]) isEqualTo _side}
+};
+private _fnc_gunStore = {
+    params ["_gun"];
+    if (!(_gun isKindOf "StaticWeapon")) exitWith {createHashMap};
+    private _i = _bases findIf {((_x get "pos") distance2D _gun) < ((_x getOrDefault ["radius", 300]) max 150)};
+    if (_i < 0 || {([_cmd, _bases select _i, "ammo", 0] call AIC_fnc_baseStock) < 0.125}) exitWith {createHashMap};
+    _bases select _i
+};
 private _fnc_serviceable = {
     params ["_v"];
     // (it is towed home: AIC_fnc_towCycle)
@@ -354,21 +365,18 @@ private _taken = [];
 // ------------------------------------------------------------ mortars inside a base
 // their crews fetch the shells from its store themselves (as squads do: AIC_fnc_squadAmmoCycle)
 if (_mortars) then {
-    private _bases = (_cmd getOrDefault ["objectives", []]) select {
-        _x isEqualType createHashMap && {(_x getOrDefault ["isBase", false]) isEqualTo true} && {(_x getOrDefault ["owner", sideUnknown]) isEqualTo _side}
-    };
     {
         if ((_x getOrDefault ["type", ""]) isNotEqualTo "ARTY") then {continue};
         {
             private _gun = objectParent _x;
             if (isNull _gun || {!(_gun isKindOf "StaticWeapon")} || {_x isNotEqualTo (gunner _gun)} || {isPlayer _x}) then {continue};
-            private _i = _bases findIf {((_x get "pos") distance2D _gun) < ((_x getOrDefault ["radius", 300]) max 150)};
-            if (_i < 0 || {[_gun] call _fnc_gunWorks} || {([_gun] call AIC_fnc_mortarNeeds) isEqualTo []}) then {continue};
-            if (([_cmd, _bases select _i, "ammo", 0] call AIC_fnc_baseStock) < 0.125) then {continue};
-            [_cmd, _bases select _i, "ammo", 0.25] call AIC_fnc_baseStock;
+            if ([_gun] call _fnc_gunWorks || {([_gun] call AIC_fnc_mortarNeeds) isEqualTo []}) then {continue};
+            private _base = [_gun] call _fnc_gunStore;
+            if (count _base == 0) then {continue};
+            [_cmd, _base, "ammo", 0.25] call AIC_fnc_baseStock;
             [_gun, ["ammo"]] call AIC_fnc_serviceVehicle;
             _served = _served + 1;
-            ["%1: %2 gets new shells from the store of '%3'", [_side, typeOf _gun, (_bases select _i) get "id"]] call AIC_fnc_log;
+            ["%1: %2 gets new shells from the store of '%3'", [_side, typeOf _gun, _base get "id"]] call AIC_fnc_log;
         } forEach (units (_x get "group"));
     } forEach _records;
 };
@@ -408,7 +416,8 @@ if (_freeTrucks isNotEqualTo []) then {
                     && {(_truckVehs findIf {_v isNotEqualTo _x && {(_x distance2D _v) < AIC_SUPPLY_RADIUS}}) >= 0}
                 ) then {
                     private _needs = ([_v] call _fnc_wants) - (_bringing getOrDefault [hashValue _v, []]);
-                    if (_needs isNotEqualTo [] && {!([_v, _needs] call _fnc_comes)}) then {_needy pushBack [_v, _needs];};
+                    // (no truck to a mortar that only waits for the end of its fire mission to fill up from the store)
+                    if (_needs isNotEqualTo [] && {!([_v, _needs] call _fnc_comes)} && {count ([_v] call _fnc_gunStore) == 0}) then {_needy pushBack [_v, _needs];};
                 };
             };
         } forEach (units (_x get "group"));

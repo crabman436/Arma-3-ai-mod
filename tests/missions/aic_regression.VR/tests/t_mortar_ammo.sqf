@@ -86,6 +86,22 @@ private _firing = [2, time + 60] call _fnc_store;
 [_id, _firing isEqualTo [false, 2], format ["one that fires a mission is left alone until it is done %1", _firing]] call AIC_T_check;
 private _some = [2] call _fnc_store;
 [_id, _empty isEqualTo [false, 0] && { (_some select 0) } && { (_some select 1) < 2 }, format ["inside a base [full again, left in store]: empty store %1, store of 2 %2", _empty, _some]] call AIC_T_check;
+// a truck beside it: not sent while the gun only waits for the end of its mission, sent when the store is empty
+// (in a battle the only truck of a side left its place three times for nothing)
+private _spare = ["B_Truck_01_ammo_F", [1800, -250] call AIC_T_at] call AIC_T_veh;
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+private _sRec = (_c get "groupData") getOrDefault [hashValue (_spare select 1), createHashMap];
+private _sent = [[2, time + 60], [0]] apply {
+    _x call _fnc_store;
+    [_sRec getOrDefault ["task", ""], (_sRec getOrDefault ["supplyTarget", objNull]) isEqualTo _fullGun]
+};
+[_id, ((_sent select 0) select 0) isNotEqualTo "SUPPLY" && { (_sent select 1) isEqualTo ["SUPPLY", true] }, format ["a truck near by [task, to this gun]: it fires and the store has shells %1, the store is empty %2", _sent select 0, _sent select 1]] call AIC_T_check;
+(_spare select 0) deleteVehicleCrew driver (_spare select 0);
+deleteVehicle (_spare select 0);
+[2] call _fnc_store;
+
 // its smoke is gone again at once (a gun whose smoke cannot be brought back): the store is not emptied for it
 [_fullGun, "SMOKE", 0] call _fnc_leave;
 private _left = (_base get "stock") get "ammo";
