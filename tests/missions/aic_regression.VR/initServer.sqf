@@ -102,6 +102,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_qrf.sqf",
     "tests\t_spread.sqf",
     "tests\t_cleanup.sqf",
+    "tests\t_planes_wait.sqf",
     "tests\t_enemy_power.sqf",
     "tests\t_air_requests.sqf",
     "tests\t_ride_phase.sqf",
