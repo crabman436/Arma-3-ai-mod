@@ -79,5 +79,9 @@ private _iU = _tr getOrDefault ["wpUnload", -1];
 [_id, _iU >= 0 && { ((waypointPosition [_tg, _iU]) distance2D _home) < 5 } && { (currentWaypoint _tg) <= _iU }, "its unload waypoint is there"] call AIC_T_check;
 [_id, ({ (objectParent _x) isEqualTo _heli } count ((units _sq1) + (units _sq2))) == 12, "nobody was left behind"] call AIC_T_check;
 
+// no landing at home either: the ride is given up, not started afresh for ever
+{ [_x] call _fnc_hang; } forEach [125, 125, AIC_LZ_HOME + 5];
+[_id, (_r1 getOrDefault ["aborting", false]) isEqualTo true, format ["it cannot land at home either: the ride is given up (task %1)", _r1 getOrDefault ["task", ""]]] call AIC_T_check;
+
 { deleteVehicle _x; } forEach ((units _sq1) + (units _sq2) + (crew _heli));
 deleteVehicle _heli;

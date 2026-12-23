@@ -158,3 +158,50 @@ _n = [units _a1, _vA] call _fnc_aboard;
 _t0 = time;
 waitUntil { sleep 0.2; isEngineOn _vA || { time - _t0 > 5 } };
 [_id, isEngineOn _vA, "its engine is started"] call AIC_T_check;
+
+// --- a squad that still waits on the ground gets another order (AIC_fnc_dismountCarrier) ---
+private _posD = [2000, -1500] call AIC_T_at;
+([_cls, _posD] call AIC_T_veh) params ["_vD", "_hD"];
+private _d1 = [west, _posD getPos [60, 0], 3] call AIC_T_squad;
+_vD allowDamage false;
+{ _x allowDamage false; } forEach ((units _hD) + (units _d1));
+sleep 2;
+[_vD] call _fnc_hang;
+_d1 addVehicle _vD;
+{ _x assignAsCargo _vD; } forEach (units _d1);
+sleep 0.5;
+private _bound = { (assignedVehicle _x) isEqualTo _vD } count (units _d1);
+[_d1, _vD, true, true] call AIC_fnc_dismountCarrier;
+sleep 0.5;
+[_id, _bound == 3 && { (_vD getVariable ["AIC_landOrderTime", -1]) < 0 }, format ["nobody of it aboard: the helicopter is not told to land where it is (%1 men had a seat)", _bound]] call AIC_T_check;
+_n = { (assignedVehicle _x) isEqualTo _vD } count (units _d1);
+[_id, _n == 0, format ["%1 of 3 men still belong to it", _n]] call AIC_T_check;
+[units _d1, _vD] call _fnc_moveIn;
+[_d1, _vD, true, true] call AIC_fnc_dismountCarrier;
+[_id, ([units _d1, _vD] call _fnc_aboard) == 3 && { (_vD getVariable ["AIC_landOrderTime", -1]) >= 0 }, "with the squad aboard it is told to land"] call AIC_T_check;
+
+// --- a truck leaves without some of the squad ------------------------------------------------
+// (the clock below is set back by 200 s: a time before the start of the mission counts as not set)
+waitUntil { sleep 1; time > 210 };
+private _posE = [3000, -1500] call AIC_T_at;
+(["B_Truck_01_transport_F", _posE] call AIC_T_veh) params ["_vE", "_tgE"];
+private _e1 = [west, _posE getPos [15, 90], 9] call AIC_T_squad;
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+private _rE = _gd getOrDefault [hashValue _e1, createHashMap];
+_ok = [_c, _tgE, _e1, _dest, "DEFEND", _dest, ""] call AIC_fnc_orderTransport;
+private _in = (units _e1) select [0, 5];
+private _rest = (units _e1) - _in;
+{ _x disableAI "MOVE"; } forEach _rest;
+[_in, _vE] call _fnc_moveIn;
+sleep 0.2;
+_rE set ["getInFallback", true];
+_rE set ["getInFallbackTime", time - 200];
+[_c] call AIC_fnc_transportCycle;
+private _sg = group (_rest select 0);
+private _rS = _gd getOrDefault [hashValue _sg, createHashMap];
+[_id, _ok && { _sg isNotEqualTo _e1 } && { count _rS > 0 }, format ["setup: the truck goes with %1 of 9, the others are a group of their own", count (units _e1)]] call AIC_T_check;
+[_c] call AIC_fnc_updateGroups;
+[_id, (_rE get "initialSize") == 5 && { (_rS get "initialSize") == 4 } && { (_rE get "strength") > 0.95 }, format ["those left behind do not count as dead (full size %1 and %2, strength %3)", _rE get "initialSize", _rS getOrDefault ["initialSize", "-"], (_rE get "strength") toFixed 2]] call AIC_T_check;
+[_id, (_rE getOrDefault ["teamId", 0]) > 0 && { (_rE get "teamId") isEqualTo (_rS getOrDefault ["teamId", -1]) }, "both are teams of one squad, so they join up again"] call AIC_T_check;

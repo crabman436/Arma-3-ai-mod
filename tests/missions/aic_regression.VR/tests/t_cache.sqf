@@ -18,6 +18,15 @@ private _power = _rec get "power";
 private _fnc_men = { ((units _g) select { alive _x && { _x isNotEqualTo leader _g } }) apply { [getPosASL _x, getUnitLoadout _x] } };
 private _before = call _fnc_men;
 
+// a squad that waits for its ride home is not stored: the ride is chosen for the men who are there
+_rec set ["recover", createHashMapFromArray [["phase", "WAIT"]]];
+_rec set ["cacheSeen", time - 1000];
+[_c] call AIC_fnc_cacheCycle;
+[_id, count (units _g) == 6, format ["one that waits for its ride home stays (%1 of 6 men there)", count (units _g)]] call AIC_T_check;
+_rec deleteAt "recover";
+_rec deleteAt "cacheSeen";
+[_c, _g] call AIC_fnc_uncacheGroup;
+
 // a candidate first, cached once it stayed one long enough
 [_c] call AIC_fnc_cacheCycle;
 [_id, ("cacheSeen" in _rec) && { (_rec getOrDefault ["cache", []]) isEqualTo [] }, "a far parked squad becomes a candidate, not cached at once"] call AIC_T_check;
