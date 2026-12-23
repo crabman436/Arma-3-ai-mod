@@ -36,7 +36,9 @@ _tr set ["task", "RTB"];
 private _since = ((_recs select 0) getOrDefault ["rideWait", [-1]]) select 0;
 { if (count _x >= 5) then { _x set [0, time - 1]; }; } forEach (_c get "orderQueue");
 _c deleteAt "ordersOut";
+private _parked = [_c, _squads select 0, true] call AIC_fnc_setGroupSim;
 [_c] call AIC_fnc_drainOrders;
+[_id, _parked && { dynamicSimulationEnabled (_squads select 0) }, "a parked squad is not woken as long as it only waits"] call AIC_T_check;
 [_id, !(_oid in (_c getOrDefault ["ordersOut", createHashMap])), "an order that only waits is not reported as issued"] call AIC_T_check;
 [_id, [_squads select 0] call _fnc_queued && { (((_recs select 0) getOrDefault ["rideWait", [-2]]) select 0) isEqualTo _since }, "asked again, it waits on"] call AIC_T_check;
 
@@ -46,7 +48,7 @@ _tr set ["task", "IDLE"];
 _c deleteAt "transportPool";
 [_c] call AIC_fnc_drainOrders;
 [_id, ((_recs select 0) get "task") isEqualTo "TRANSPORTED" && { ((_recs select 0) getOrDefault ["transport", grpNull]) isEqualTo _tg }, format ["the truck is back: it rides (task %1)", (_recs select 0) get "task"]] call AIC_T_check;
-[_id, !("rideWait" in (_recs select 0)), "and waits no more"] call AIC_T_check;
+[_id, !("rideWait" in (_recs select 0)) && { !dynamicSimulationEnabled (_squads select 0) }, "it waits no more and is awake"] call AIC_T_check;
 
 // too long: on foot (the truck is out again, on that ride: with the first
 // squad aboard and on its way, nobody can join it any more)

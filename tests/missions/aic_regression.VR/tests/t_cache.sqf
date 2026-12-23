@@ -24,6 +24,13 @@ _rec set ["cacheSeen", time - 1000];
 [_c] call AIC_fnc_cacheCycle;
 [_id, count (units _g) == 6, format ["one that waits for its ride home stays (%1 of 6 men there)", count (units _g)]] call AIC_T_check;
 _rec deleteAt "recover";
+[_c, _g] call AIC_fnc_uncacheGroup;
+// nor one that waits for a vehicle to come back (AIC_fnc_waitForRide)
+_rec set ["rideWait", [time, time]];
+_rec set ["cacheSeen", time - 1000];
+[_c] call AIC_fnc_cacheCycle;
+[_id, count (units _g) == 6, format ["one that waits for a ride to an attack stays (%1 of 6 men there)", count (units _g)]] call AIC_T_check;
+_rec deleteAt "rideWait";
 _rec deleteAt "cacheSeen";
 [_c, _g] call AIC_fnc_uncacheGroup;
 
