@@ -100,6 +100,8 @@ private _facing = if (_hasSector) then {_sector} else {_threatDir};
 // the leader comes last: he takes what is left
 private _free = (units _group) select {
     alive _x && {_x != _leader} && {isNull objectParent _x} && {!isPlayer _x}
+    // (not one who is on his way to a gun already, AIC_fnc_manGun)
+    && {private _gun = _x getVariable ["AIC_gunnerOf", objNull]; !alive _gun || {(_gun getVariable ["AIC_gunner", objNull]) isNotEqualTo _x} || {!((gunner _gun) in [objNull, _x])}}
 };
 if (alive _leader && {isNull objectParent _leader} && {!isPlayer _leader}) then {_free pushBack _leader};
 if (_free isEqualTo []) exitWith {0};

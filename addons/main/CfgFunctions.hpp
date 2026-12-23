@@ -112,6 +112,7 @@ class CfgFunctions
             class feintCycle {};
             class frontPostures {};
             class scoreObjectives {};
+            class settleIn {};
             class allocateForces {};
             class assaultFor {};
             class assaultBlock {};
@@ -172,6 +173,7 @@ class CfgFunctions
             class monitorVehiclePosts {};
             class freeVehicles {};
             class vehiclePostWatch {};
+            class vehPostLog {};
             class holdVehicle {};
             class releaseVehicle {};
             class rallySpot {};

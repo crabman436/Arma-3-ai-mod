@@ -48,7 +48,8 @@ private _order = [];
     private _grp = _x getOrDefault ["group", grpNull];
     if (isNull _grp || {(_x getOrDefault ["task", ""]) isNotEqualTo "DEFEND"} || {(_x getOrDefault ["type", ""]) isNotEqualTo "INF"}
         // (a squad that holds out in its houses does not leave them for a gun)
-        || {"holdOut" in _x} || {_quiet && {(_x getOrDefault ["cache", []]) isNotEqualTo [] || {_grp getVariable ["AIC_resettle", false]}}}) then {continue};
+        // (nor does one that only waits there for its next job, AIC_fnc_settleIn, take one)
+        || {"holdOut" in _x} || {(_x getOrDefault ["rests", -1]) > time} || {_quiet && {(_x getOrDefault ["cache", []]) isNotEqualTo [] || {_grp getVariable ["AIC_resettle", false]}}}) then {continue};
     private _tp = _x getOrDefault ["taskPos", []];
     if (!(_tp isEqualType []) || {count _tp < 2} || {(_tp distance2D _c) > _reach}) then {continue};
     private _leader = [_grp] call AIC_fnc_groupLeader;

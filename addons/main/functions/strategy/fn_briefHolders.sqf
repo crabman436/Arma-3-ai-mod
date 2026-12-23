@@ -23,6 +23,8 @@
  *      when it has walked in before its new order is due (AIC_fnc_monitorOrders).
  *      Not one team of a squad while another one is in the place or walks in
  *      (setting "wholeSquads"): they become one squad first (AIC_fnc_teamCycle).
+ *   Where the garrison is named already (setting "settleIn", AIC_fnc_settleIn: record
+ *   "settles") it is that one, and all others are told and need not walk in.
  *   While the enemy attacks the place nobody is told, what was told before does
  *   not count, and they hold on, AIC_BRIEF_ON s at a time, until
  *   AIC_CONSOLIDATE_WORN s after the capture at most. He does when there was an
@@ -95,7 +97,7 @@ private _ours = createHashMap;
     private _worn = ((_rec getOrDefault ["strength", 1]) min (_rec getOrDefault ["morale", 1])) < AIC_CONSOLIDATE_WORN_AT;
     private _far = _man distance2D (_obj get "pos");
     _squads pushBack [
-        [parseNumber _walks, -1] select ((_group getVariable ["AIC_hold", false]) isEqualTo true),
+        [parseNumber _walks, -1] select ((_group getVariable ["AIC_hold", false]) isEqualTo true || {(_rec getOrDefault ["settles", -1]) > _now}),
         parseNumber !_worn, parseNumber ((_rec getOrDefault ["type", ""]) isNotEqualTo "INF"),
         _far, _x, parseNumber (_walks && {_far >= _range})
     ];
@@ -159,6 +161,7 @@ private _told = 0;
     _obj deleteAt "briefWaits";
     // (what it wants is known from the cycle after the capture on)
     if (_manage && {count _entry == 0}) then {continue};
+    if ((_obj getOrDefault ["settleFree", false]) isEqualTo true) then {_wants = 0};
     private _new = 0;
     private _stay = 0;
     _squads sort true;
@@ -183,7 +186,7 @@ private _told = 0;
         };
         private _team = _rec getOrDefault ["teamId", 0];
         if (_walks && {_guarded} && {(_x select 1) > 0} && {(_x select 3) > _radius} && {({_x == _team} count _teams) < 2}) then {_rec set ["passes", _id]};
-        private _holds = if (_walks) then {(_now - _since) < AIC_CONSOLIDATE} else {(_rec getOrDefault ["consolidateUntil", -1]) > _now};
+        private _holds = if (_walks) then {(_now - _since) < AIC_CONSOLIDATE} else {((_rec getOrDefault ["consolidateUntil", -1]) max (_rec getOrDefault ["rests", -1])) > _now};
         if (_n < 0 || {!_holds} || {"briefed" in _rec}) then {continue};
         _rec set ["briefed", [_n, _now, _id]];
         _new = _new + 1;

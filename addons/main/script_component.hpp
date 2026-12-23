@@ -1735,6 +1735,20 @@
 // more, he is free (the distance at which AIC_fnc_garrisonCycle gives an idle
 // group a place of ours as its home; the assembly areas lie inside it)
 #define AIC_CONSOLIDATE_RANGE 1000
+// the garrison of a place just taken is named at once (setting "settleIn", AIC_fnc_settleIn): it stays until
+// the place is dug in, TIME s after the capture at most; with a place of the enemy within NEXT m it is MORE
+// (share) stronger than the size of the place asks for; LEAST and MOST squads, none under MEN men if there are
+// others; more are named in the first JOIN s until it is complete, and when less than KEEP (share) of its power
+// is left. The others take no posts for REST s after the capture
+#define AIC_SETTLE_TIME 900
+#define AIC_SETTLE_NEXT 2500
+#define AIC_SETTLE_MORE 0.5
+#define AIC_SETTLE_LEAST 2
+#define AIC_SETTLE_MOST 4
+#define AIC_SETTLE_MEN 4
+#define AIC_SETTLE_JOIN 120
+#define AIC_SETTLE_KEEP 0.7
+#define AIC_SETTLE_REST 420
 // least men of one side on a place for it to change hands (2:1 as well)
 #define AIC_CAPTURE_MIN 3
 

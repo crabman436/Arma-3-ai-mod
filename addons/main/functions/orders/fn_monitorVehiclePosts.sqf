@@ -280,6 +280,7 @@ private _giveUp = [];
         if (!_hasThreat) then {[_v, "engineOn", false] call AIC_fnc_do};
         _v setVariable ["AIC_vehPosted", true];
         _v setVariable ["AIC_vehPostRetry", nil];
+        [_cmd, _rec, _v] call AIC_fnc_vehPostLog;
     } else {
         _moving = _moving + 1;
     };

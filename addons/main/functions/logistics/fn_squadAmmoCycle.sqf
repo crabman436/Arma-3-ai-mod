@@ -133,8 +133,8 @@ if (_low isNotEqualTo []) then {
                     _wanting pushBack [0, _rec get "ammo", _forEachIndex, 1e9];
                 };
             };
-            case (_task in ["IDLE", "DEFEND"] && {(_rec getOrDefault ["consolidateUntil", -1]) > _now}): {
-                _wanting pushBack [2, _rec get "ammo", _forEachIndex, _rec get "consolidateUntil"];
+            case (_task in ["IDLE", "DEFEND"] && {((_rec getOrDefault ["consolidateUntil", -1]) max (_rec getOrDefault ["settles", -1]) max (_rec getOrDefault ["rests", -1])) > _now}): {
+                _wanting pushBack [2, _rec get "ammo", _forEachIndex, (_rec getOrDefault ["consolidateUntil", -1]) max (_rec getOrDefault ["settles", -1]) max (_rec getOrDefault ["rests", -1])];
             };
             default {};
         };

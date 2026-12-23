@@ -565,7 +565,7 @@ if (_useMorale) then {
                 } else {
                     if (_pinned && { _nearbyGroups == 0 }) then { _cohesion = -0.06; };
                 };
-                private _consUntil = _record getOrDefault ["consolidateUntil", -1];
+                private _consUntil = (_record getOrDefault ["consolidateUntil", -1]) max (_record getOrDefault ["settles", -1]);
                 private _consBonus = [0, 0.06] select (_consUntil isEqualType 0 && { _consUntil > time });
                 // men in the houses of their own place stand more (AIC_fnc_inHouses)
                 private _housed = "holdOut" in _record || {(_pinned || {_lossTenths > 0}) && {[_commander, _grp, _record] call AIC_fnc_inHouses}};

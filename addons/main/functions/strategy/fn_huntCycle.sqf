@@ -155,7 +155,9 @@ private _sent = 0;
         // (one that is here comes before one on a headless client, and one that was asked for stays the one)
         _feet pushBack [
             _d - ([0, AIC_HUNT_FIRST] select (({alive _x} count units _g) <= AIC_HUNT_SMALL)) + ([AIC_HUNT_FIRST, 0] select (local _g))
-                - ([0, 5 * AIC_HUNT_FIRST] select (_g isEqualTo _asked)),
+                - ([0, 5 * AIC_HUNT_FIRST] select (_g isEqualTo _asked))
+                // (the garrison named for a place just taken last, AIC_fnc_settleIn)
+                + ([0, 5 * AIC_HUNT_FIRST] select ((_rec getOrDefault ["settles", -1]) > _now)),
             _forEachIndex, _g, _rec
         ];
     } forEach _records;

@@ -57,7 +57,7 @@ if (_enemy isEqualTo []) exitWith {count _ambushes};
 private _home = createHashMap;
 {
     if (!(_x isEqualType createHashMap) || {(_x getOrDefault ["type", ""]) isNotEqualTo "INF"}) then {continue};
-    if !((_x getOrDefault ["task", ""]) in ["DEFEND", "PATROL", "IDLE"]) then {continue};
+    if (!((_x getOrDefault ["task", ""]) in ["DEFEND", "PATROL", "IDLE"]) || {(_x getOrDefault ["settles", -1]) > time}) then {continue};
     private _id = _x getOrDefault ["home", ""];
     if (_id isEqualTo "") then {_id = _x getOrDefault ["objective", ""]};
     if (_id isEqualTo "") then {continue};

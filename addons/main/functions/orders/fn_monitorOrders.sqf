@@ -567,7 +567,8 @@ private _consolidate = [];
     };
     // --- infantry DEFEND: occupy buildings once arrived (unscheduled, one
     // step per cycle; AIC_fnc_dynSimCycle parks the group only when done).
-    if (_task == "DEFEND" && {_type == "INF"}) then {
+    // (not one that only waits there for its next job, AIC_fnc_settleIn)
+    if (_task == "DEFEND" && {_type == "INF"} && {(_rec getOrDefault ["rests", -1]) <= time || {(_rec getOrDefault ["restsAt", ""]) isNotEqualTo _objId}}) then {
         private _threatPos = [_taskPos] call _fnc_nearestThreat;
         if (_threatPos isEqualTo []) then {_threatPos = [_objId] call _fnc_alarmPos};
         // a place just taken: he comes back the way he went (AIC_fnc_secureCycle)
@@ -737,8 +738,8 @@ private _consolidate = [];
             private _place = _near select 1;
             _consolidate pushBack [_group, _place getOrDefault ["pos", _taskPos], _place getOrDefault ["id", _objId]];
         };
-        // (one that need not hold the place, AIC_fnc_briefHolders, waits there for its next order, but stays free for it)
-        private _passes = _taken && {(_rec getOrDefault ["passes", ""]) isEqualTo _objId};
+        // (one that need not hold the place, AIC_fnc_briefHolders, AIC_fnc_settleIn, waits there for its next order, but stays free for it)
+        private _passes = _taken && {(_rec getOrDefault ["passes", ""]) isEqualTo _objId || {(_rec getOrDefault ["rests", -1]) > time && {(_rec getOrDefault ["restsAt", ""]) isEqualTo _objId}}};
         if (_taken && {!_farOut} && {_passes}) then {_consolidate pushBack [_group, _objRec getOrDefault ["pos", _taskPos], _objId]};
         if (_taken && {!_farOut} && {!_passes}) then {
             // (the worn ones longer, fresh troops go on: setting "keepPressure").

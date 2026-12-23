@@ -778,6 +778,9 @@ from 350 m away every man goes straight to his own position:
   attack another man takes over a gun whose gunner is dead or gone (`keepGunsManned`),
   and when it is quiet too (`keepPosts`). In a town just taken the guns the enemy
   left behind are manned as well (`takeOver`).
+  Who stays in a town just taken is settled at once (`settleIn`): two to four squads
+  of those in it, the worn ones first. The others take no posts there and are free
+  for the next attack.
   Mortars are left alone.
 - A squad of four or more posts one **sentry**, seven or more two, in the
   highest position of the buildings at the edge of its ground on its sector
@@ -1662,6 +1665,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `keepGunsManned` | true | In a place under attack a static weapon whose gunner is dead, or whose squad has left, gets another man within 100 m after about 20 s, and the men for the guns come from different squads. Off: it stays empty until a squad takes up its positions anew |
 | `keepPosts` | true | A place that sends squads away sends those without posts first and those who man its static weapons last. When only patrols are left, one comes in and takes over the posts. After an alarm patrols go out again only while at least as many squads hold the place. A squad that turned round for an attack keeps its new posts afterwards when half of its men are at them. An empty static weapon gets a man when it is quiet too, after about half a minute; one that two men could not reach is left alone for ten minutes. Off: distance and kind of squad decide who goes, and the posts of those who left stay empty |
 | `takeOver` | true | In a place just taken the garrison mans the static weapons the enemy left behind, and digs in as soon as nobody there is in a fight and no enemy has been seen within about 300 m of it for two minutes. Off: his guns stand empty until they are cleared away, and digging in waits until the last enemy seen near the place is forgotten, five minutes |
+| `settleIn` | true | The garrison of a place just taken is named at once: two to four whole squads of those already in it, by its size and by whether the enemy holds another place within 2.5 km. They stay until it is dug in, 15 minutes at most, and take the posts and the guns. All others are free for the next attack from the first minute and take no posts, unless the enemy attacks the place. Needs `manageGarrisons`. Off: everybody who took it takes posts there for three minutes, then most of them leave |
 | `dynamicSquads` | true | Squads split into teams to fit vehicles and to flank attacks, then merge again (off: squads stay whole) |
 | `wholeSquads` | true | The teams of a squad that was split for an attack are one squad again soon after the town has fallen, once they are out of the fight. Full squads go to the next attack before those that have shrunk to five men or fewer, and a team does not go without the other one if that is near and free. Off: teams count as whole squads and find together some minutes later |
 | `stagedAssaults` | true | Ground attacks on objectives gather in an assembly area first and come in on a broad front (off: each group attacks as it arrives; `suppressiveFire`, `nightAssaults`, `attackStrengthCheck`, `hHour` and `marchWhileScouting` then do nothing) |
@@ -2789,6 +2793,7 @@ from the RPT:
   guns that stay manned (`t_keep_guns`), a place that keeps its posts when it
   sends squads away (`t_keep_posts`),
   the guns left behind in a town just taken get men and it is dug in soon (`t_take_over`),
+  who stays in a town just taken and who goes on at once (`t_settle_in`),
   garrisons, the wounded, prisoners and towing with squads on a headless client
   (`t_hc_steps`, needs `HC=1`),
   the command post (`t_command_post`),

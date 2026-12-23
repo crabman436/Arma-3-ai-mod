@@ -79,6 +79,11 @@ createHashMapFromArray [
     // (AIC_fnc_fortifyCycle); off: his guns stand
     // empty until they are replaced, and digging in waits until the last enemy seen is forgotten (five minutes)
     ["takeOver", true],
+    // the garrison of a place just taken is named at once: two to four whole squads of those already in it, by
+    // its size and by what stands near. They stay until it is dug in (15 minutes at most) and take the posts and
+    // the enemy's guns, all others are free for the next attack from the first minute and take no posts
+    // (AIC_fnc_settleIn); off: everybody who took it takes posts there for three minutes, then most leave
+    ["settleIn", true],
     // every vehicle of a garrison gets a post of its own at the approaches
     // of the place (AIC_fnc_garrisonVehicles); off: the group holds one
     // road spot on the threatened side

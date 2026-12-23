@@ -336,6 +336,18 @@ private _countedReinf = createHashMap;
     };
 } forEach _queued;
 
+// ------------------------------------------------------------ just taken, its garrison is named
+// (AIC_fnc_settleIn: that is what it wants for now, everybody else there is surplus)
+{
+    if (!((_objById get _x) getOrDefault ["settleFree", false]) || { (_y get "secondLine") > 0 }) then { continue };
+    private _named = 0;
+    {
+        private _rec = _groupData getOrDefault [hashValue _x, createHashMap];
+        if ((_rec getOrDefault ["settles", -1]) > time) then { _named = _named + (_rec getOrDefault ["power", 0]) };
+    } forEach (_y get "groups");
+    _y set ["desired", (_y get "desired") min _named];
+} forEach _status;
+
 // ------------------------------------------------------------ surplus
 {
     _y set ["surplus", (_y get "present") - (_y get "desired")];

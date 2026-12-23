@@ -99,11 +99,17 @@ private _status = _cmd getOrDefault ["garrisons", createHashMap];
     if !(_obj getOrDefault ["searched", false]) then {
         private _squads = _there select {
             private _g = _x get "group";
-            (_x getOrDefault ["type", ""]) isEqualTo "INF" && {_x call _fnc_calm}
+            // (not the garrison named for it, AIC_fnc_settleIn)
+            (_x getOrDefault ["type", ""]) isEqualTo "INF" && {_x call _fnc_calm} && {(_x getOrDefault ["settles", -1]) <= _now}
             && {(_x getOrDefault ["townJob", []]) isEqualTo []}
             && {({alive _x && {isNull objectParent _x} && {!isPlayer _x}} count (units _g)) >= AIC_SEARCH_MEN}
             && {((units _g) findIf {isPlayer _x}) < 0}
         };
+        // (who has to rest here anyway before who has heard of the next attack, AIC_fnc_settleIn)
+        private _rank = [];
+        {_rank pushBack [parseNumber ((_x getOrDefault ["consolidateUntil", -1]) <= _now), parseNumber ("briefed" in _x), _forEachIndex]} forEach _squads;
+        _rank sort true;
+        _squads = _rank apply {_squads select (_x select 2)};
         // (one squad always keeps watch, and nobody searches under fire)
         private _n = AIC_SEARCH_SQUADS min ((count _there) - 1);
         if (_squads isNotEqualTo [] && {_n > 0} && {_quiet}
@@ -150,7 +156,7 @@ private _status = _cmd getOrDefault ["garrisons", createHashMap];
         && {(_records findIf {(_x getOrDefault ["task", ""]) isEqualTo "SEARCH" && {(_x getOrDefault ["objective", ""]) isEqualTo _id}}) < 0}) then {
         private _worn = _there select {
             (_x getOrDefault ["type", ""]) isEqualTo "INF"
-            && {(_x getOrDefault ["strength", 1]) < AIC_RELIEF_STRENGTH}
+            && {(_x getOrDefault ["strength", 1]) < AIC_RELIEF_STRENGTH} && {(_x getOrDefault ["settles", -1]) <= _now}
             && {!((_x getOrDefault ["transportOnly", false]) isEqualTo true)}
             && {!((_x get "group") getVariable ["AIC_hold", false])}
         };

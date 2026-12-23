@@ -43,7 +43,7 @@ private _sent = 0;
     private _rec = _x;
     if (!(_rec isEqualType createHashMap) || {(_rec getOrDefault ["type", ""]) isNotEqualTo "INF"} || {(_rec getOrDefault ["task", ""]) isNotEqualTo "DEFEND"}
         || {!((_rec getOrDefault ["garrisonDone", false]) isEqualTo true)} || {(_rec getOrDefault ["townJob", []]) isNotEqualTo []}
-        || {count (_rec getOrDefault ["recover", createHashMap]) > 0}
+        || {count (_rec getOrDefault ["recover", createHashMap]) > 0} || {(_rec getOrDefault ["settles", -1]) > _now}
         || {(_now - (_rec getOrDefault ["lastEngaged", -1e6])) < AIC_LIFE_CALM}
         || {(_now - (_rec getOrDefault ["lifeTime", -1e6])) < AIC_LIFE_PAUSE}) then {continue};
     private _g = _rec getOrDefault ["group", grpNull];
