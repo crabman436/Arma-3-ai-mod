@@ -4,7 +4,7 @@ The [review tracker](REVIEW_TRACKER.md) is the authoritative issue ledger. This 
 
 ## Start here
 
-1. Read [AGENTS.md](../AGENTS.md), this guide, [the tracker](REVIEW_TRACKER.md), [CONTRACT.md](../CONTRACT.md), and [CODE_BEST_PRACTICES.md](CODE_BEST_PRACTICES.md).
+1. Read [AGENTS.md](../AGENTS.md), this guide, [the tracker](REVIEW_TRACKER.md), [CONTRACT.md](../CONTRACT.md), and [CODE_BEST_PRACTICES.md](CODE_BEST_PRACTICES.md). Before you change how squads move or fight, read [ARMA_AI_NOTES.md](ARMA_AI_NOTES.md): what the engine does by itself, as measured in the game.
 2. Fetch the current default branch and inspect your working tree, branch, and current instructions. The initial review examined `01e0eeda58fbc5e109cd4d31025ac5013d8b14bb`; it does not establish the state of later commits or alternate branches.
 3. Search existing F/I/R records and history before creating a finding. Reproduce or revalidate the finding against the branch you intend to change. If it is already fixed elsewhere, record the commit and whether that fix reached the target branch.
 4. For review-only or documentation-only requests, record findings without implementing gameplay changes. A tracker entry does not authorize additional work by itself.

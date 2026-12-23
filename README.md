@@ -103,6 +103,8 @@ models should start with [AGENTS.md](AGENTS.md) and the
 [coordination and handoff guide](docs/MODEL_HANDOFF.md) before claiming work.
 The [2026-11-03 review](docs/reviews/2026-11-03-initial-review.md) preserves the
 original evidence; current status lives in the tracker.
+[How the AI of Arma 3 moves and fights](docs/ARMA_AI_NOTES.md) says what the
+game's own AI does, how we measured it, and what this mod does about it.
 
 ## Features
 
