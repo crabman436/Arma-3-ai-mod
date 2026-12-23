@@ -35,8 +35,10 @@
  *   The assembly area is objective radius / 2 + 600 m out, on the first
  *   group's side (the HQ's side if that group is already close), or up to 90
  *   degrees around if that spot is wet, has an enemy known within 300 m or
- *   lies in front of another place the enemy holds (AIC_fnc_enemyPlaces),
- *   moved to the best cover within 200 m of it (AIC_fnc_bestPlace).
+ *   lies less than AIC_PLACE_KEEP_OFF m from another place the enemy holds, his
+ *   main base too (AIC_fnc_enemyPlaces), moved to the best cover within 200 m
+ *   of it (AIC_fnc_bestPlace). Only when each of these spots is so near to
+ *   another place, the one farthest from it is taken.
  *   An assault that finds no such spot starts in state "GO" (with "goTime"
  *   set to its creation time). A group whose
  *   leader is already inside the objective radius gets no assault (empty
@@ -120,6 +122,18 @@ private _home = _dir;
 private _posEye = (AGLToASL _pos) vectorAdd [0, 0, 2];
 private _expr = "forest + trees + 0.5*hills - 2*houses - 10*sea";
 private _places = [_cmd, AIC_PLACE_KEEP_OFF, _objective] call AIC_fnc_enemyPlaces;
+// m too near to another place he holds, 0: not in front of one
+private _fnc_deep = {
+    params ["_p"];
+    private _in = 0;
+    {
+        _x params ["_at", "_r"];
+        _in = _in max (_r - (_p distance2D _at));
+    } forEach _places;
+    _in
+};
+private _leastDeep = 1e9;
+private _spare = [];
 {
     private _clearR = _x;
     private _bestScore = -1e9;
@@ -145,41 +159,38 @@ private _places = [_cmd, AIC_PLACE_KEEP_OFF, _objective] call AIC_fnc_enemyPlace
             _cand = _p;
             _hadCover = false;
         };
+        // (cover in front of another place he holds is none; a direction where
+        // everything is, only if there is no other)
+        private _in = [_cand] call _fnc_deep;
+        if (_in > 0 && {([_p] call _fnc_deep) <= 0} && {([_cmd, _p, _clearR] call AIC_fnc_nearestThreat) isEqualTo []}) then {
+            _cand = _p;
+            _hadCover = false;
+            _in = 0;
+        };
+        if (_in > 0) then {
+            if (_in < _leastDeep) then {_leastDeep = _in; _spare = _cand};
+            continue;
+        };
         private _deadGround = terrainIntersectASL [(AGLToASL _cand) vectorAdd [0, 0, 2], _posEye];
         private _wideClear = ([_cmd, _cand, 900] call AIC_fnc_nearestThreat) isEqualTo [];
         private _score = -(abs _ang) * 0.5
             + ([0, 40] select _wideClear)
             + ([0, 30] select _deadGround)
             + ([0, 20] select _hadCover);
-        // (the nearer to another place he holds, the worse: inside it is the last choice)
-        {
-            _x params ["_at", "_r"];
-            private _in = _r - (_cand distance2D _at);
-            if (_in > 0) then { _score = _score - 150 * ((_in / AIC_PLACE_KEEP_OFF) min 1); };
-        } forEach _places;
         if (_score > _bestScore) then {
             _bestScore = _score;
             _stage = _cand;
         };
     } forEach [0, 45, -45, 90, -90];
-    if (_stage isNotEqualTo []) exitWith {
-        _dir = _pos getDir _stage;
-    };
+    if (_stage isNotEqualTo []) exitWith {};
 } forEach [400, 300];
+if (_stage isEqualTo []) then {_stage = _spare};
+if (_stage isNotEqualTo []) then {_dir = _pos getDir _stage};
 
 // the approaches to both sides: no nearer to another place he holds than the
 // assembly area itself, and not round behind the objective
 private _axes = [0, 70, -70];
 if (_stage isNotEqualTo []) then {
-    private _fnc_deep = {
-        params ["_p"];
-        private _in = 0;
-        {
-            _x params ["_at", "_r"];
-            _in = _in max (_r - (_p distance2D _at));
-        } forEach _places;
-        _in
-    };
     private _far = _pos distance2D _stage;
     private _deep = [_stage] call _fnc_deep;
     _axes = [[0], [70, 50, 110, 35], [-70, -50, -110, -35]] apply {
