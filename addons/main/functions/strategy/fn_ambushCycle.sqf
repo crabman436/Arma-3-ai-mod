@@ -7,7 +7,8 @@
  *   sends a team out to lie in wait at the road they would come by
  *   (AIC_fnc_wayIn, AIC_fnc_orderAmbush). It comes from the squads at home
  *   there when these are AIC_AMBUSH_SQUADS or more: half of the smallest one
- *   (AIC_fnc_splitGroup), or all of it when it is small. With an engineer
+ *   (AIC_fnc_spareMen, AIC_fnc_splitGroup), the others stay at their posts and
+ *   static guns; or all of it when it is small and mans none. With an engineer
  *   among the men there the road is mined, once for each place. Stored squads
  *   (AIC_fnc_cacheGroup) count as well, and are brought back to go. The nearest
  *   to the enemy come first, one team a cycle, AIC_AMBUSH_MAX in all, and a
@@ -61,6 +62,8 @@ private _home = createHashMap;
     (_home getOrDefault [_id, [], true]) pushBack _x;
 } forEach (values _groupData);
 
+private _teams = ([_cmd, "dynamicSquads"] call AIC_fnc_getSetting) isEqualTo true;
+private _fnc_trained = {_x getUnitTrait "engineer" || {_x getUnitTrait "explosiveSpecialist"}};
 private _now = time;
 private _order = [];
 {
@@ -90,6 +93,7 @@ _order sort true;
     // the smallest squad that can do it
     private _best = createHashMap;
     private _bestN = 1e9;
+    private _part = 0; // (how many of it, 0 = all)
     private _engineer = objNull;
     private _engSquad = grpNull; // (a stored squad with one)
     private _mined = ((_cmd getOrDefault ["minefields", []]) findIf {(_x get "objective") isEqualTo _id}) >= 0
@@ -101,8 +105,9 @@ _order sort true;
         private _men = (units _g) select {alive _x};
         if (_men findIf {isPlayer _x} >= 0) then {continue};
         if (isNull _engineer && {isNull _engSquad} && {!_mined}) then {
-            private _i = _men findIf {_x getUnitTrait "engineer" || {_x getUnitTrait "explosiveSpecialist"}};
-            if (_i >= 0) then {_engineer = _men select _i} else {
+            private _free = [_g, true] call AIC_fnc_spareMen;
+            private _i = _free findIf _fnc_trained;
+            if (_i >= 0) then {_engineer = _free select _i} else {
                 if (((_x getOrDefault ["cache", []]) findIf {"engineer" in (_x select 9) || {"explosiveSpecialist" in (_x select 9)}}) >= 0) then {_engSquad = _g};
             };
         };
@@ -110,7 +115,19 @@ _order sort true;
             || {(_x getOrDefault ["role", ""]) isEqualTo "QRF"} || {(_x getOrDefault ["outpost", []]) isNotEqualTo []} || {_x getOrDefault ["opReserve", false]}
             || {(_x getOrDefault ["brokenUntil", -1]) > _now} || {(_x getOrDefault ["strength", 1]) < 0.7} || {(_x getOrDefault ["teamId", 0]) > 0}) then {continue};
         private _n = [_x] call AIC_fnc_squadSize;
-        if (_n >= AIC_AMBUSH_MIN && {_n < _bestN}) then {_bestN = _n; _best = _x};
+        if (_n < AIC_AMBUSH_MIN || {_n >= _bestN}) then {continue};
+        // half of a big one and of one that mans static guns, from those who can leave their posts
+        // (the men of a stored one man none: AIC_fnc_cacheGroup); a small one goes as it is
+        private _guns = (_men findIf {!isNull objectParent _x || {!isNull (_x getVariable ["AIC_gunnerOf", objNull])}}) >= 0;
+        private _go = 0;
+        if (_teams && {_guns || {_n >= 2 * AIC_AMBUSH_MIN}}) then {
+            _go = ((floor (_n / 2)) max AIC_AMBUSH_MIN) min (_n - AIC_TEAM_MIN_SIZE);
+            if ((_x getOrDefault ["cache", []]) isEqualTo []) then {_go = _go min count ([_g, true] call AIC_fnc_spareMen)};
+            if (_go < AIC_AMBUSH_MIN) then {_go = -1};
+        } else {
+            if (_guns) then {_go = -1};
+        };
+        if (_go >= 0) then {_bestN = _n; _best = _x; _part = _go};
     } forEach (_home get _id);
     if (count _best == 0) then {continue};
 
@@ -123,7 +140,7 @@ _order sort true;
     _way params ["_road", "_dir"];
 
     // (squads on a headless client cannot be split there, nor the engineer sent along: next cycle)
-    private _here = _bestN < 2 * AIC_AMBUSH_MIN || {[_best, 300] call AIC_fnc_callHome};
+    private _here = _part == 0 || {[_best, 300] call AIC_fnc_callHome};
     if (!isNull _engineer && {(group _engineer) isNotEqualTo (_best get "group")} && {_engineer isNotEqualTo leader _engineer}) then {
         _here = ([_groupData getOrDefault [hashValue group _engineer, createHashMap], 300] call AIC_fnc_callHome) && {[_best, 300] call AIC_fnc_callHome};
     };
@@ -133,16 +150,30 @@ _order sort true;
     if (!isNull _engSquad) then {
         [_cmd, _engSquad] call AIC_fnc_uncacheGroup;
         {
-            if (alive _x && {_x getUnitTrait "engineer" || {_x getUnitTrait "explosiveSpecialist"}}) exitWith {_engineer = _x};
+            if (alive _x && _fnc_trained) exitWith {_engineer = _x};
         } forEach (units _engSquad);
     };
-    if (_bestN >= 2 * AIC_AMBUSH_MIN) then {
-        private _new = [_cmd, _team, 2] call AIC_fnc_splitGroup;
-        if (_new isNotEqualTo []) then {
-            // the other half stays what it was
-            [_cmd, _team, "DEFEND", _pos, _id, true] call AIC_fnc_issueOrder;
-            _team = _new select 0;
+    if (_part > 0) then {
+        // an engineer, then every second man (machine gunners and launchers in both halves), sentries last;
+        // the others stay at their posts and guns
+        private _men = [_team, true] call AIC_fnc_spareMen;
+        private _first = if (_mined) then {-1} else {_men findIf _fnc_trained};
+        private _pick = [];
+        {
+            _pick pushBack [parseNumber (_forEachIndex != _first), parseNumber (_x getVariable ["AIC_sentry", false]), _forEachIndex % 2, _forEachIndex];
+        } forEach _men;
+        _pick sort true;
+        _team = if (count _pick < AIC_AMBUSH_MIN) then {grpNull} else {
+            ([_cmd, _team, 2, (_pick select [0, _part]) apply {_men select (_x select 3)}, true] call AIC_fnc_splitGroup) param [0, grpNull]
         };
+    };
+    if (isNull _team) then {
+        _obj set ["ambushAt", _now];
+        continue;
+    };
+    if (!_mined) then {
+        private _own = (units _team) findIf {alive _x && _fnc_trained};
+        if (_own >= 0) then {_engineer = (units _team) select _own};
     };
     if (!isNull _engineer && {(group _engineer) isNotEqualTo _team}) then {
         // the engineer goes along
@@ -151,6 +182,8 @@ _order sort true;
         // (his squad may be parked: he would stay frozen)
         [_cmd, group _engineer, false] call AIC_fnc_setGroupSim;
         [[_engineer], "joinSilent", _team] call AIC_fnc_do;
+        // (as in AIC_fnc_splitGroup: his squad may be on the march, this one is not)
+        [[_engineer], "batch", [["marchAutoCombat", false]]] call AIC_fnc_do;
         if ("initialSize" in _old) then {_old set ["initialSize", ((_old get "initialSize") - 1) max 1]};
         private _tr = _groupData getOrDefault [hashValue _team, createHashMap];
         if ("initialSize" in _tr) then {_tr set ["initialSize", (_tr get "initialSize") + 1]};

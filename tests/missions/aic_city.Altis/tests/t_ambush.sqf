@@ -33,6 +33,19 @@ sleep 2;
 [_c] call AIC_fnc_updateGroups;
 private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };
 { (_x call _fnc_rec) set ["home", _objId]; [_c, _x, "DEFEND", _pos, _objId, true] call AIC_fnc_issueOrder } forEach _squads;
+// one man of each squad mans a gun (noted as AIC_fnc_garrisonBuildings does it)
+private _guns = _squads apply {
+    private _gun = createVehicle ["B_HMG_01_high_F", (getPosATL leader _x) getPos [15, 90], [], 0, "NONE"];
+    private _man = (units _x) select 1;
+    _man moveInGunner _gun;
+    _man setVariable ["AIC_gunnerOf", _gun];
+    _gun setVariable ["AIC_gunner", _man];
+    [_gun, _man, _x, _x getVariable ["AIC_orderToken", 0]]
+};
+sleep 1;
+private _fnc_manned = {
+    { _x params ["_gun", "_man", "_squad", "_token"]; (gunner _gun) isEqualTo _man && { (group _man) isEqualTo _squad } && { (_squad getVariable ["AIC_orderToken", 0]) == _token } } count _guns
+};
 
 // --- the way in -------------------------------------------------------------------------------------
 private _way = [_pos, 200, _from] call AIC_fnc_wayIn;
@@ -48,6 +61,9 @@ private _team = _entry getOrDefault ["group", grpNull];
 [_id, !isNull _team && { count units _team <= 6 } && { _eng in units _team } && { ((_team call _fnc_rec) getOrDefault ["task", ""]) isEqualTo "AMBUSH" },
     format ["%1 men go, the engineer with them", count units _team]] call AIC_T_check;
 [_id, ({ ((_x call _fnc_rec) getOrDefault ["task", ""]) isEqualTo "DEFEND" } count _squads) == 3, "the rest stays at home"] call AIC_T_check;
+private _manned = call _fnc_manned;
+[_id, _manned == 3, format ["the men at the guns stay there, no squad got a new order (%1 of 3)", _manned]] call AIC_T_check;
+{ _x params ["_gun", "_man"]; moveOut _man; _man setVariable ["AIC_gunnerOf", nil]; deleteVehicle _gun } forEach _guns;
 if (isNull _team) exitWith {};
 [_id, !(_team in ([_c] call AIC_fnc_availableGroups)) && { !([_c, _team, "ATTACK", _from, "", false] call AIC_fnc_issueOrder) }, "the planner leaves the team alone"] call AIC_T_check;
 private _road = _entry get "road";

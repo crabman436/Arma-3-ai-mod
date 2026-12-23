@@ -23,11 +23,30 @@ sleep 2;
 [_c] call AIC_fnc_registerGroups;
 [_c] call AIC_fnc_updateGroups;
 { [_c, _x, "DEFEND", _pos, _objId, true] call AIC_fnc_issueOrder; (_gd get hashValue _x) set ["home", _objId]; } forEach _squads;
+// one man of each squad mans a gun (noted as AIC_fnc_garrisonBuildings does it)
+private _guns = _squads apply {
+    private _gun = createVehicle ["B_HMG_01_high_F", (getPosATL leader _x) getPos [15, 90], [], 0, "NONE"];
+    private _man = (units _x) select 1;
+    _man moveInGunner _gun;
+    _man setVariable ["AIC_gunnerOf", _gun];
+    _gun setVariable ["AIC_gunner", _man];
+    [_gun, _man, _x, _x getVariable ["AIC_orderToken", 0]]
+};
 sleep 1;
+private _fnc_manned = {
+    { _x params ["_gun", "_man", "_squad", "_token"]; (gunner _gun) isEqualTo _man && { (group _man) isEqualTo _squad } && { (_squad getVariable ["AIC_orderToken", 0]) == _token } } count _guns
+};
+// (on the march, as they are when they have only just been sent here)
+{ [_x, true] call AIC_fnc_setMarch } forEach _squads;
 private _n = [_c] call AIC_fnc_lookoutCycle;
 private _g = (_c getOrDefault ["lookouts", createHashMap]) getOrDefault [_objId, grpNull];
 [_id, _n == 1 && { !isNull _g } && { count units _g == 3 }, format ["three men go out (%1 team, %2 men, squads now %3)", _n, count units _g, _squads apply { count units _x }]] call AIC_T_check;
 if (isNull _g) exitWith {};
+private _manned = call _fnc_manned;
+[_id, _manned == 2, format ["the men at the guns stay there, no squad got a new order (%1 of 2)", _manned]] call AIC_T_check;
+[_id, ((units _g) findIf { !(_x checkAIFeature "AUTOCOMBAT") }) < 0 && { !((_guns select 0 select 1) checkAIFeature "AUTOCOMBAT") }, "those who go are off the march, the others still on it"] call AIC_T_check;
+{ [_x, false] call AIC_fnc_setMarch } forEach _squads;
+{ _x params ["_gun", "_man"]; moveOut _man; _man setVariable ["AIC_gunnerOf", nil]; deleteVehicle _gun } forEach _guns;
 private _rec = _gd get hashValue _g;
 private _spot = _rec get "taskPos";
 private _above = (getTerrainHeightASL _spot) - (getTerrainHeightASL _pos);

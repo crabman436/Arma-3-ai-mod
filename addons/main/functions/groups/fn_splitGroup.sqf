@@ -89,6 +89,8 @@ if (_pick && _keep) then {
             [_man, "enableAI", "PATH"] call AIC_fnc_do;
         };
     } forEach _chosen;
+    // (their new group is not on the march, so nobody would switch it on for them again: AIC_fnc_setMarch)
+    [_chosen, "batch", [["marchAutoCombat", false]]] call AIC_fnc_do;
 } else {
     [_group] call AIC_fnc_clearWaypoints;
     [_group, false] call AIC_fnc_setMarch;

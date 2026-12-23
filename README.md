@@ -1819,7 +1819,8 @@ off, his guns neither move nor answer.
 **Ambushes** (`ambushes`). A held place with the enemy within 6 km (a place of
 his, or a sighting in the last ten minutes), but none known close by, and with
 at least three squads at home sends half of its smallest squad out (all of it
-when it is under eight men). The team hides at the road the enemy would come by,
+when it is under eight men and mans no static gun). The others stay at their
+posts and guns. The team hides at the road the enemy would come by,
 300 to 600 m outside, and holds its fire until he is within 60 m of the chosen
 spot. A force three times as strong, or armour the team has nothing against, is
 let through. After a minute and a half of fighting, or with a third
