@@ -102,7 +102,7 @@ private _terrain = ["BUILDING", "HOUSE", "CHURCH", "CHAPEL", "FUELSTATION", "HOS
     "VIEW-TOWER", "LIGHTHOUSE", "WALL", "FENCE", "TREE", "ROCK", "ROCKS", "POWER LINES", "TRANSMITTER", "POWERSOLAR", "POWERWIND"];
 // (what an AIC commander dug in there does not count: the same plan reuses it)
 // each: position, m to keep from it at least
-private _blocks = ((nearestObjects [_c, ["AllVehicles", "Static", "Thing"], _ring + 180, true]) select {
+private _standing = ((nearestObjects [_c, ["AllVehicles", "Static", "Thing"], _ring + 180, true]) select {
     !(_x isKindOf "CAManBase")
     && { !(_x isKindOf "Air" && { !isTouchingGround _x }) }
     && { (_x getVariable ["AIC_fortSide", sideUnknown]) isEqualTo sideUnknown }
@@ -140,7 +140,7 @@ private _fnc_spot = {
     && { _onRoadOk || { !isOnRoad _p } }
     && { !([_p] call _fnc_onRunway) }
     && { (_taken findIf { (_x distance2D _p) < 8 }) < 0 }
-    && { (_blocks findIf { ((_x select 0) distance2D _p) < (_clear max (_x select 1)) }) < 0 }
+    && { (_standing findIf { ((_x select 0) distance2D _p) < (_clear max (_x select 1)) }) < 0 }
     && { (_parks findIf { ((_x select 0) distance2D _p) < (_x select 1) }) < 0 }
     && { (_heliPos findIf { (_x distance2D _p) < AIC_HELI_ROOM }) < 0 }
     && { (nearestTerrainObjects [_p, _terrain, _clear, false, true]) isEqualTo [] }

@@ -135,6 +135,11 @@ deleteVehicle _truck;
 
 // --- the place taken later ----------------------------------------------------------------------------
 private _late = [west, _lPos, 8] call AIC_T_squad;
+// (the village with the enemy near it: asked before the usual digging in may begin, AIC_FORT_HOLD after it was taken)
+waitUntil { sleep 1; time - _t0 > AIC_FORT_HOLD - 5 };
+private _nHeld = time - (_nObj getOrDefault ["fortHeldSince", -1e6]);
+private _nCount = count (((_nObj getOrDefault ["fort", createHashMap]) getOrDefault ["objects", []]) select { !isNull _x });
+private _nReady = "readyUntil" in _nObj;
 waitUntil { sleep 1; time - _t0 > 122 };
 private _dt = AIC_T_readyDt;
 AIC_T_readyDt = [];
@@ -176,7 +181,8 @@ private _lie = { !isNull (_x select 1) } count (_field getOrDefault ["mines", []
     format ["the lookouts are at theirs (%1 m from it, %2 m from the town)", (units _look) apply { round (_x distance2D _lookSpot) }, round (_lookSpot distance2D _pos)]] call AIC_T_check;
 
 // --- where nothing may come of itself ---------------------------------------------------------------------
-[_id, (_nObj getOrDefault ["owner", sideUnknown]) isEqualTo west && { count (_nObj call _objects) == 0 } && { !("readyUntil" in _nObj) }, format ["%1 with an enemy 900 m away: nothing (%2 objects, owner %3)", _near, count (_nObj call _objects), _nObj getOrDefault ["owner", sideUnknown]]] call AIC_T_check;
+[_id, (_nObj getOrDefault ["owner", sideUnknown]) isEqualTo west && { _nHeld > 60 } && { _nHeld < AIC_FORT_HOLD } && { _nCount == 0 } && { !_nReady },
+    format ["%1 with an enemy 900 m away: nothing of itself (%2 objects %3 s after it was taken, owner %4)", _near, _nCount, round _nHeld, _nObj getOrDefault ["owner", sideUnknown]]] call AIC_T_check;
 private _taken = _lObj getOrDefault ["fortHeldSince", -1];
 [_id, _taken - _t0 > 30 && { count (_lObj call _objects) == 0 } && { !("readyUntil" in _lObj) }, format ["%1, taken after %2 s: nothing yet (%3 objects)", _later, round (_taken - _t0), count (_lObj call _objects)]] call AIC_T_check;
 private _tEnd = _taken + AIC_FORT_HOLD + 100;
