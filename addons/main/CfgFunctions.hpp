@@ -404,6 +404,7 @@ class CfgFunctions
             class fromHC {};
             class hcBalance {};
             class callHome {};
+            class ownerMoves {};
             class hcSettle {};
             class hcAttach {};
             class hcLoop {};

@@ -10,7 +10,8 @@
  *   Called by AIC_fnc_monitorOrders for squads on the march (ATTACK, REINFORCE,
  *   DEFEND, RTB) that are not in contact: feints, patrols, scouts, lookouts and
  *   ambushes belong near the enemy, and a retreat finds its own way
- *   (AIC_fnc_orderRetreat).
+ *   (AIC_fnc_orderRetreat). A squad on its way to a headless client or back
+ *   is asked about when it is there (AIC_fnc_ownerMoves).
  *   Record key "walkRound": [order token, the places asked about, the point or [],
  *   the goal asked about, the places the point leads past]. The last one is older
  *   than the second when there was no way round the new places and the squad keeps
@@ -37,6 +38,8 @@
 params [["_cmd", createHashMap, [createHashMap]], ["_group", grpNull, [grpNull]], ["_rec", createHashMap, [createHashMap]], ["_places", [], [[]]], ["_target", [], [[]]]];
 
 if (!isServer || {isNull _group}) exitWith {false};
+// (asked once for a leg: on its way to another machine it would never get to know the answer)
+if ([_rec] call AIC_fnc_ownerMoves) exitWith {false};
 private _token = _group getVariable ["AIC_orderToken", 0];
 private _entry = _rec getOrDefault ["walkRound", []];
 // (with nobody left to go round, only a point it still has matters)

@@ -82,6 +82,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_hc_march.sqf",
     "tests\t_hc_fire.sqf",
     "tests\t_hc_steps.sqf",
+    "tests\t_hc_third.sqf",
     "tests\t_player.sqf",
     "tests\t_path.sqf",
     "tests\t_cache.sqf",

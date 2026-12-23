@@ -2800,6 +2800,8 @@ from the RPT:
   who stays in a town just taken and who goes on at once (`t_settle_in`),
   garrisons, the wounded, prisoners and towing with squads on a headless client
   (`t_hc_steps`, needs `HC=1`),
+  squads that change to a headless client while their halves join, an order
+  comes in or a truck drives after them (`t_hc_third`, needs `HC=1`),
   the command post (`t_command_post`),
   what a stored squad counts for (`t_stored`),
   dropped weapons that go with the body (`t_dropped`),

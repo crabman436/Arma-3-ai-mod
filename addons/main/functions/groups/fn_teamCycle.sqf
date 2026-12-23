@@ -27,7 +27,8 @@
  *   AIC_REMNANT_JOIN_RADIUS.
  *   Groups flagged "AIC_exclude" / "AIC_noSplit" and groups with anybody in a
  *   vehicle never take part (a team may have men at static weapons), nor do
- *   parked groups with a remnant. A group left empty is deleted by its "Empty"
+ *   parked groups with a remnant, nor groups on their way to a headless client or
+ *   back (AIC_fnc_ownerMoves). A group left empty is deleted by its "Empty"
  *   handler.
  *
  * Parameters:
@@ -90,6 +91,8 @@ private _fnc_free = {
     // (a group emptied by a merge, perhaps still listing its men while the
     // join travels to a headless client)
     private _res = !((_r getOrDefault ["merged", false]) isEqualTo true)
+        // (half of its men would stay behind on the machine it leaves)
+        && {!([_r] call AIC_fnc_ownerMoves)}
         && {!((_r getOrDefault ["staged", false]) isEqualTo true)}
         && {!(_gKey in _assaultGroups)}
         && {(_r getOrDefault ["type", ""]) isEqualTo "INF"}
