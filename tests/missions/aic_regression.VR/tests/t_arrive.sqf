@@ -25,14 +25,22 @@ private _posts = (units _group) apply { [_x, _x getVariable ["AIC_garrisonPos", 
 sleep 100;
 // (a leader without a building keeps his HOLD waypoint; who could not get up to his position
 // has another one by now)
-private _own = (_posts apply { [_x select 0, (_x select 0) getVariable ["AIC_garrisonPos", _x select 1]] }) select { (_x select 0) isNotEqualTo leader _group || { ((_x select 0) getVariable ["AIC_buildingPos", []]) isNotEqualTo [] } };
+private _fnc_own = { (_posts apply { [_x select 0, (_x select 0) getVariable ["AIC_garrisonPos", _x select 1]] }) select { (_x select 0) isNotEqualTo leader _group || { ((_x select 0) getVariable ["AIC_buildingPos", []]) isNotEqualTo [] } } };
+private _own = call _fnc_own;
+private _first = _own select { ((_x select 0) getVariable ["AIC_garrisonMoves", 0]) == 0 };
+private _there = { (_x call _fnc_off) < 3 } count _first;
+[_id, _there >= (count _first) - 1, format ["%1 of %2 men who kept their first position stand at it without anybody looking (off: %3)", _there, count _first, _first apply { round (_x call _fnc_off) }]] call AIC_T_check;
+// (who had to give one up, AIC_fnc_nextPost, stood below it for 12 to 20 s first and has a second way to
+// go: up to a minute more, still without a cycle)
+private _t = time;
+waitUntil { _own = call _fnc_own; ({ (_x call _fnc_off) < 3 } count _own) >= (count _own) - 1 || { sleep 3; time - _t > 60 } };
 private _at = _own select { (_x call _fnc_off) < 3 };
-[_id, count _at >= (count _own) - 1, format ["%1 of %2 men stand at their positions without anybody looking (off: %3)", count _at, count _own, _own apply { round (_x call _fnc_off) }]] call AIC_T_check;
+[_id, count _at >= (count _own) - 1, format ["%1 of %2 men stand at their positions without anybody looking, %3 s later (off: %4, positions given up: %5)", count _at, count _own, round (time - _t), _own apply { round (_x call _fnc_off) }, _own apply { (_x select 0) getVariable ["AIC_garrisonMoves", 0] }]] call AIC_T_check;
 diag_log text format ["AIC_TEST|%1|INFO|%2 of them within 1.2 m of it", _id, { (_x call _fnc_off) < 1.25 } count _own];
 call _fnc_cycle;
 private _settled = _own select { ((_x select 0) getVariable ["AIC_garrisonSpot", []]) isNotEqualTo [] };
 [_id, count _settled >= count _at, format ["the next cycle settles them (%1)", count _settled]] call AIC_T_check;
-private _t = time;
+_t = time;
 waitUntil { sleep 5; (call _fnc_cycle) || { time - _t > 150 } };
 [_id, (_rec get "garrisonDone") isEqualTo true, format ["done after %1 s more", round (time - _t)]] call AIC_T_check;
 sleep 4; // (it looks every 3 s at most)
