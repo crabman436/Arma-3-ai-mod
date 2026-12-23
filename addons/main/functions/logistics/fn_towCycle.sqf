@@ -31,8 +31,17 @@
  *     2. The workshop (commander key "workshop"): a vehicle that is home, or
  *        was disabled at a base where no repair truck can come, is repaired,
  *        refuelled and rearmed after AIC_TOW_WORKSHOP s. One without a crew
- *        gets one from the largest squad at that base that can spare it
- *        (keeping at least AIC_TOW_SQUAD_KEEP men).
+ *        gets a crew that has lost its vehicle (record "crewLost",
+ *        AIC_fnc_updateGroups) and waits at that base: its own first, then
+ *        one of the right size, pilots only for an aircraft or an unarmed
+ *        vehicle. One that is on its way there is waited for,
+ *        AIC_TOW_CREW_WAIT s at most. Without any the largest squad at that
+ *        base that can spare the men gives them (keeping at least
+ *        AIC_TOW_SQUAD_KEEP), but none for an aircraft.
+ *        An empty vehicle of the pool that stands at a base goes through the
+ *        workshop as well, an aircraft only if pilots wait there and no
+ *        player is near it. Vehicles the mission maker placed empty are not
+ *        in the pool and stay as they are.
  *     3. New tows, at most AIC_TOW_JOBS at once: the vehicle has had no
  *        contact for AIC_TOW_CALM s, no enemies are known near it, and no
  *        assault of ours is going in within AIC_TOW_FIGHT m of it. A
@@ -267,14 +276,24 @@ private _fnc_men = {
 private _pool = _cmd getOrDefault ["motorPool", createHashMap];
 _cmd set ["motorPool", _pool];
 private _owned = createHashMap; // vehicles with a living crewman, wherever he is now
+private _pilots = false; // do any wait for an aircraft
 {
+    private _rec = _x;
+    // (a crew that went home without its vehicle does not come back for it)
+    private _left = (_now - (_rec getOrDefault ["crewLost", _now])) > 180;
+    if (_left && {_rec getOrDefault ["crewAir", false]}) then {_pilots = true};
     {
         private _v = objectParent _x;
         private _own = _x getVariable ["AIC_ownVehicle", objNull];
-        if (alive _x && {!isNull _own}) then {_owned set [hashValue _own, true]};
-        if (alive _x && {!isNull _v} && {alive _v} && {_v isKindOf "LandVehicle"} && {!(_v isKindOf "StaticWeapon")} && {(_v getCargoIndex _x) < 0}) then {
+        if (alive _x && {!isNull _own} && {!_left || {(_x distance2D _own) < 300}}) then {_owned set [hashValue _own, true]};
+        if (alive _x && {!isNull _v} && {alive _v} && {!(_v isKindOf "StaticWeapon")} && {(_v getCargoIndex _x) < 0}) then {
+            private _air = _v isKindOf "Air";
+            if (!_air && {!(_v isKindOf "LandVehicle")}) then {continue};
+            // (no drones, no parachutes, nobody who shoots from a seat in the cabin)
+            if (_air && {unitIsUAV _v || {_v isKindOf "ParachuteBase"} || {(_v unitTurret _x) isNotEqualTo [-1] && {(((fullCrew [_v, "", false]) select {(_x select 4)}) apply {_x select 0}) find _x >= 0}}}) then {continue};
             _pool set [hashValue _v, [_v, _now]];
             _x setVariable ["AIC_ownVehicle", _v];
+            if (_rec getOrDefault ["crewMen", false]) then {_rec set ["crewAir", _air]};
         };
     } forEach (units (_x get "group"));
     // (the men of a stored squad, AIC_fnc_cacheGroup, still have theirs)
@@ -458,6 +477,56 @@ private _fnc_toWorkshop = {
 } forEach _towers;
 
 // --- 2. the workshop ------------------------------------------------------------------------------
+// the crew without a vehicle that takes this one over: [record, does it wait here already], [] if none
+// (`_wait`: also one that is on its way here)
+private _promised = []; // crews on their way that another vehicle waits for
+private _fnc_crewFor = {
+    params ["_v", "_baseId", "_base", "_seats", "_wait"];
+    private _air = _v isKindOf "Air";
+    private _armed = ([_v] call AIC_fnc_vehicleArmament) > 0;
+    private _least = [1, 2 min (count _seats)] select _armed;
+    private _most = (count _seats) + (_v emptyPositions "cargo");
+    private _found = [];
+    private _foundV = 1e9;
+    {
+        if ((_now - (_x getOrDefault ["crewLost", _now])) <= AIC_CREW_LOST) then {continue};
+        private _own = _v in (_x getOrDefault ["crewVehicles", []]);
+        private _pilot = _x getOrDefault ["crewAir", false];
+        // (a tank for tank crews, an aircraft for pilots; a truck can be driven by anybody)
+        if (!_own && {_pilot isNotEqualTo _air} && {_air || {_armed}}) then {continue};
+        private _g = _x get "group";
+        private _n = [_x] call AIC_fnc_squadSize;
+        if (_g in _promised) then {continue};
+        if (_n < _least || {_n > _most} || {((units _g) findIf {isPlayer _x || {alive _x && {!isNull objectParent _x}}}) >= 0}) then {continue};
+        private _l = [_g, false] call AIC_fnc_groupLeader;
+        if (isNull _l) then {continue};
+        private _way = _x getOrDefault ["recover", createHashMap];
+        private _here = count _way == 0 && {(_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND", "PATROL"]}
+            && {(_l distance2D (_base get "pos")) <= 1.5 * (_base getOrDefault ["radius", 300]) + 100};
+        if (!_here && {!_wait || {(_way getOrDefault ["base", ""]) isNotEqualTo _baseId}}) then {continue};
+        private _value = ([1000, 0] select _own) + ([200, 0] select _here) + ([400, 0] select (_pilot isEqualTo _air)) + 50 * abs (_n - count _seats);
+        if (_value < _foundV) then {_foundV = _value; _found = [_x, _here]};
+    } forEach _records;
+    _found
+};
+private _fnc_seat = {
+    params ["_men", "_v", "_seats"];
+    {
+        _x setVariable ["AIC_garrisonSpot", nil];
+        _x setVariable ["AIC_ownVehicle", _v];
+        [_x, "setUnitPos", "AUTO"] call AIC_fnc_do;
+        private _seat = _seats param [_forEachIndex, ["", "cargo"]];
+        switch (_seat select 1) do {
+            case "driver": {_x assignAsDriver _v};
+            case "gunner": {_x assignAsGunner _v};
+            case "commander": {_x assignAsCommander _v};
+            case "cargo": {_x assignAsCargo _v};
+            default {_x assignAsTurret [_v, _seat select 3]};
+        };
+    } forEach _men;
+    _men allowGetIn true;
+    _men orderGetIn true;
+};
 private _back = 0;
 {
     private _w = _x;
@@ -491,7 +560,33 @@ private _back = 0;
     private _seats = [];
     {private _role = _x; _seats append (_all select {(_x select 1) isEqualTo _role})} forEach ["driver", "gunner", "commander", "turret"];
     _seats = _seats select [0, 3];
+    private _crew = if (_sent isEqualTo []) then {
+        [_v, _baseId, _base, _seats, (_now - (_w get "since")) < AIC_TOW_WORKSHOP + AIC_TOW_CREW_WAIT] call _fnc_crewFor
+    } else {[]};
+    if (_crew isNotEqualTo []) then {
+        _crew params ["_cr", "_here"];
+        // (not here yet: another look in half a minute)
+        if (!_here) then {_promised pushBack (_cr get "group"); _w set ["asked", _now - 90]; continue};
+        if !([_cr, 180] call AIC_fnc_callHome) then {continue};
+        private _g = _cr get "group";
+        [_cmd, _g] call AIC_fnc_uncacheGroup;
+        [_cmd, _g, false] call AIC_fnc_setGroupSim;
+        [_g, true] call AIC_fnc_garrisonPath;
+        [_g] call AIC_fnc_clearWaypoints;
+        // (the task of a crew whose vehicle is in the workshop, `_fnc_freeCrew` ends it once they drive)
+        {_cr set _x} forEach [["task", "TOW"], ["taskPos", getPosATL _v], ["taskTime", _now], ["objective", ""], ["vehPosts", false], ["inPark", false]];
+        private _men = (units _g) select {alive _x};
+        // (the leader last: he does not drive if somebody else can)
+        reverse _men;
+        [_men, _v, _seats] call _fnc_seat;
+        _w set ["men", _men];
+        _w set ["asked", _now];
+        ["%1: %2 (%3 men), without a vehicle, takes over %4 at '%5'", [_side, groupId _g, count _men, typeOf _v, _base getOrDefault ["name", ""]]] call AIC_fnc_log;
+        continue;
+    };
     if (_sent isEqualTo []) then {
+        // (no riflemen for an aircraft)
+        if (_v isKindOf "Air") then {_w set ["asked", _now]; continue};
         private _best = grpNull;
         private _bestN = (count _seats) + AIC_TOW_SQUAD_KEEP - 1;
         {
@@ -519,19 +614,7 @@ private _back = 0;
         _men joinSilent _ng;
         _w set ["men", _men];
         _w set ["asked", _now];
-        {
-            _x setVariable ["AIC_garrisonSpot", nil];
-            _x setVariable ["AIC_ownVehicle", _v];
-            [_x, "setUnitPos", "AUTO"] call AIC_fnc_do;
-            private _seat = _seats select _forEachIndex;
-            switch (_seat select 1) do {
-                case "driver": {_x assignAsDriver _v};
-                case "gunner": {_x assignAsGunner _v};
-                case "commander": {_x assignAsCommander _v};
-                default {_x assignAsTurret [_v, _seat select 3]};
-            };
-        } forEach _men;
-        _men orderGetIn true;
+        [_men, _v, _seats] call _fnc_seat;
         ["%1: %2 men of %3 take over %4 at '%5'", [_side, count _men, groupId _best, typeOf _v, _base getOrDefault ["name", ""]]] call AIC_fnc_log;
     } else {
         // (they had two minutes to walk)
@@ -575,6 +658,8 @@ private _candidates = [];
     private _p = getPosATL _v;
     [_v] call _fnc_men params ["_in", "_out"];
     private _nobody = _in isEqualTo [] && {_out isEqualTo []};
+    // (an aircraft is not towed: only one that stands empty at a base, for pilots who wait)
+    if (_v isKindOf "Air" && {!_nobody || {!_pilots} || {(_now - _seen) <= 180} || {_x in _owned} || {!([_v] call AIC_fnc_isLanded)} || {[_p, 50] call _fnc_player}}) then {continue};
     // (a squad that left its truck behind to fight on foot comes back for it)
     if (canMove _v && {!(_nobody && {(_now - _seen) > 180} && {!(_x in _owned)})}) then {continue};
     // only out of fuel: the fuel truck
@@ -591,6 +676,7 @@ private _candidates = [];
         if (_nobody || {!([_cmd, _p, ["repair"]] call AIC_fnc_supplyTruckNear)}) then {[_v, _baseId] call _fnc_toWorkshop};
         continue;
     };
+    if (_v isKindOf "Air") then {continue};
     _candidates pushBack [_v, _crewG, _baseId, _in + _out];
 } forEach _pool;
 if (_candidates isEqualTo []) exitWith {_back};

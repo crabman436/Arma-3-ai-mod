@@ -344,7 +344,10 @@ if (_useMorale) then {
             private _grpLdr = [_grp, false] call AIC_fnc_groupLeader;
             private _ordered = [];
             if (_driven isEqualTo []) then {
-                _driven = (_record getOrDefault ["ownVehicles", []]) select {
+                private _owns = +(_record getOrDefault ["ownVehicles", []]);
+                // (a crew takes its vehicle again if somebody has repaired it since)
+                if ("crewLost" in _record) then {{_owns pushBackUnique _x} forEach (_record getOrDefault ["crewVehicles", []])};
+                _driven = _owns select {
                     private _ad = assignedDriver _x;
                     alive _x && {isNull (driver _x)}
                     && {isNull _ad || {!alive _ad} || {(group _ad) isEqualTo _grp}}

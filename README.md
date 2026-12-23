@@ -1402,8 +1402,11 @@ cycling pace. Recovery vehicles (Bobcat) go first, then repair trucks, then
 empty transport trucks. A truck can tow cars and APCs; a tank needs a tracked
 recovery vehicle. The crew rides along. Two minutes after it is home the vehicle
 is repaired, refuelled and rearmed and gets orders again. If its crew is lost,
-the largest squad at that base gives up to three men for a new one, as long as
-five stay in the squad. When enemies turn up on the way, the vehicle is left and
+a crew that has lost its own vehicle and waits at that base takes it over
+(tank crews a tank, anybody a truck); one on its way there is waited for, ten
+minutes at most. Without such a crew the largest squad at the base gives up to
+three men, as long as five stay in the squad. Aircraft are not towed, but one of
+the side's own that stands empty at a base goes to pilots who have lost theirs. When enemies turn up on the way, the vehicle is left and
 fetched later. Without a tower that can do it, a repair truck comes to the
 vehicle instead. Burnt-out wrecks and vehicles that were empty from the start
 are left alone, so are vehicles with a player in them. At most three tows run at
@@ -2347,6 +2350,7 @@ from the RPT:
   `t_air_requests` (one fighter per aircraft, gunships before ground targets), `t_ride_phase`, `t_broken_ride`,
   `t_recover_base` (a base that falls with squads on their way to it),
   `t_crew_lost` (pilots and drivers without their vehicle go home instead of attacking on foot),
+  `t_crew_vehicle` (they man an empty vehicle at the base before a squad gives men for it),
   `t_fall_back` (squads beaten in the same fight fall back together),
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
   (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`),

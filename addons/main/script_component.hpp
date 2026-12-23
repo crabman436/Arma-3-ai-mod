@@ -735,6 +735,8 @@
 #define AIC_TOW_RETRY 900
 #define AIC_TOW_FIGHT 1200
 #define AIC_TOW_SQUAD_KEEP 5
+// s a repaired vehicle waits for a crew without one that is on its way to the base (towCycle)
+#define AIC_TOW_CREW_WAIT 600
 #define AIC_SUPPLY_DANGER_RADIUS 400
 
 // ---------------------------------------------------------------- close air support
