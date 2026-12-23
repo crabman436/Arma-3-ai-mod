@@ -65,7 +65,10 @@ sleep 5;
 // --- medical help: the ammunition truck is out of the way, the one with seats comes
 _ammo setFuel 0;
 _t = time;
-waitUntil { sleep 2; (((_busG call _fnc_rec) getOrDefault ["task", ""]) in ["IDLE", "DEFEND"] && { speed _bus < 3 }) || { time - _t > 150 } };
+// (it is free again once the commander has seen that it is home)
+waitUntil { sleep 2; [_c] call AIC_fnc_monitorOrders; (((_busG call _fnc_rec) getOrDefault ["task", ""]) in ["IDLE", "DEFEND"] && { speed _bus < 3 }) || { time - _t > 200 } };
+[_id, ((_busG call _fnc_rec) getOrDefault ["task", ""]) in ["IDLE", "DEFEND"], format ["setup: the truck is home after %1 s (%2)", round (time - _t), (_busG call _fnc_rec) getOrDefault ["task", ""]]] call AIC_T_check;
+clearItemCargoGlobal _bus; // (the game's own first aid kits: those of the commander are counted)
 private _man = (units _squad) select 2;
 _man setDamage 0.5;
 _why = [_lead, getPosATL _lead, "MEDIC"] call AIC_fnc_playerTruck;
