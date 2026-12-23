@@ -1,0 +1,57 @@
+/*
+ * Name: AIC_fnc_errandStart
+ * Description:
+ *   Sends a truck on an errand (server): task "SUPPLY" and the record key
+ *   "errand", a HashMap with "kind", "pos", "radius" (it is there within
+ *   that distance), "since" and what the caller adds. The truck stops on the
+ *   road nearest to the place. The caller follows it up with
+ *   AIC_fnc_errandState and ends it with AIC_fnc_errandEnd;
+ *   AIC_fnc_supplyCycle leaves it alone.
+ *   Kinds: "CONVOY" (AIC_fnc_convoyCycle).
+ *
+ * Parameters:
+ *   0: HASHMAP - commander
+ *   1: HASHMAP - group record of the truck (AIC_fnc_errandTruck)
+ *   2: STRING  - kind
+ *   3: ARRAY   - position
+ *   4: NUMBER  - radius (m)
+ *   5: ARRAY   - (optional) more [key, value] pairs for the errand
+ *
+ * Returns:
+ *   BOOL - true when it is on its way
+ *
+ * Example:
+ *   [_cmd, _rec, "CONVOY", _pos, 150, [["to", "BASE_1"]]] call AIC_fnc_errandStart;
+ */
+
+params [["_cmd", createHashMap, [createHashMap]], ["_rec", createHashMap, [createHashMap]], ["_kind", "", [""]], ["_pos", [], [[]]], ["_radius", 100, [0]], ["_more", [], [[]]]];
+
+private _grp = _rec getOrDefault ["group", grpNull];
+private _l = [_grp, false] call AIC_fnc_groupLeader;
+if (!isServer || {isNull _l} || {count _pos < 2}) exitWith {false};
+private _truck = objectParent _l;
+if (isNull _truck) exitWith {false};
+
+[_cmd, _grp, false] call AIC_fnc_setGroupSim;
+[_grp] call AIC_fnc_clearWaypoints;
+if ((leader _grp) isNotEqualTo (driver _truck)) then {[_grp, "selectLeader", (driver _truck)] call AIC_fnc_do};
+[_grp, "setBehaviour", "SAFE"] call AIC_fnc_do;
+[_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
+[_grp, "setSpeedMode", "NORMAL"] call AIC_fnc_do;
+private _road = [_pos, _radius * 0.8] call AIC_fnc_roadPos;
+private _to = [_road select 0, _road select 1, 0];
+private _wp = _grp addWaypoint [_to, 0];
+_wp setWaypointType "MOVE";
+_wp setWaypointCompletionRadius 20;
+[_grp, "setCurrentWaypoint", _wp] call AIC_fnc_do;
+
+private _errand = createHashMapFromArray [["kind", _kind], ["pos", [_pos select 0, _pos select 1, 0]], ["radius", _radius], ["since", time]];
+{_errand set _x} forEach _more;
+{_rec set _x} forEach [
+    ["task", "SUPPLY"], ["taskPos", _to], ["taskTime", time], ["objective", ""],
+    ["lastPos", getPosATL _truck], ["lastMoveTime", time], ["garrisonToken", -1], ["garrisonDone", false],
+    ["defendPost", []], ["defendPostR", 0], ["vehPosts", false], ["inPark", false],
+    ["supplyTarget", objNull], ["supplyWp", _wp select 1], ["supplyArrive", -1], ["errand", _errand]
+];
+_rec deleteAt "parkTry";
+true

@@ -227,8 +227,8 @@ private _taken = [];
 } forEach _records;
 {
     private _rec = _x;
-    // (a convoy between bases: AIC_fnc_convoyCycle)
-    if ((_rec getOrDefault ["task", ""]) isNotEqualTo "SUPPLY" || {count (_rec getOrDefault ["convoy", createHashMap]) > 0}) then {continue};
+    // (a truck on an errand, such as a convoy, is not this function's: AIC_fnc_errandStart)
+    if ((_rec getOrDefault ["task", ""]) isNotEqualTo "SUPPLY" || {count (_rec getOrDefault ["errand", createHashMap]) > 0}) then {continue};
     private _grp = _rec get "group";
     private _truck = [_grp] call _fnc_truck;
     private _target = _rec getOrDefault ["supplyTarget", objNull];

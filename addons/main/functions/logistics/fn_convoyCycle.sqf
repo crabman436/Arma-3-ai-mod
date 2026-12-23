@@ -8,17 +8,15 @@
  *        the HQ) gets supplies from outside: AIC_STOCK_ARRIVE of what it can
  *        hold every hour, by sea, air or a road off the map. No other base
  *        does.
- *     2. Convoys under way (task "SUPPLY", record "convoy": HashMap "to",
- *        "from", "load", "phase"): at the base they go to they unload for
- *        AIC_CONVOY_UNLOAD s and drive home. A truck that is lost is lost
- *        with its load. Enemies known within AIC_CONVOY_DANGER m of its
- *        way: it turns back with it. Not there in AIC_CONVOY_TIMEOUT s: the
- *        same.
+ *     2. Convoys under way (errands of kind "CONVOY" with "to", "from" and
+ *        "load": AIC_fnc_errandStart): at the base they go to they unload
+ *        for AIC_CONVOY_UNLOAD s and drive home. A truck that is lost is
+ *        lost with its load. One that had better turn round
+ *        (AIC_fnc_errandState) brings its load back.
  *     3. New ones: a base with less than AIC_CONVOY_LOW of something gets a
- *        convoy when none is on its way: the nearest free truck of the main
- *        base (one without cargo of its own first, a supply truck only when
- *        there is another of its kind) takes up to AIC_CONVOY_LOAD of what
- *        the base can hold of each thing it lacks. A way with enemies near
+ *        convoy when none is on its way: a free truck of the main base
+ *        (AIC_fnc_errandTruck) takes up to AIC_CONVOY_LOAD of what the base
+ *        can hold of each thing it lacks. A way with enemies near
  *        it is not driven: the road is cut, and that base has to make do.
  *        One new convoy per cycle.
  *   The commander key "shortOf" (base id -> [things]) keeps what is all but
@@ -45,15 +43,8 @@ private _now = time;
 private _things = ["fuel", "ammo", "repair", "men"];
 private _records = (values _groupData) select {_x isEqualType createHashMap && {!isNull (_x getOrDefault ["group", grpNull])}};
 
-private _fnc_home = {
-    params ["_rec", "_baseId"];
-    _rec deleteAt "convoy";
-    private _base = [_cmd, _baseId] call AIC_fnc_getObjective;
-    private _p = _base getOrDefault ["pos", []];
-    if (count _p < 2 || {!([_cmd, _rec get "group", "RTB", _p, _baseId, true] call AIC_fnc_issueOrder)}) then {[_rec, true] call AIC_fnc_setIdle};
-};
 if !(([_cmd, "limitedSupplies"] call AIC_fnc_getSetting) isEqualTo true) exitWith {
-    {if (count (_x getOrDefault ["convoy", createHashMap]) > 0) then {[_x, (_x get "convoy") get "from"] call _fnc_home}} forEach _records;
+    {if (((_x getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""]) isEqualTo "CONVOY") then {[_cmd, _x, (_x get "errand") get "from"] call AIC_fnc_errandEnd}} forEach _records;
     _cmd deleteAt "shortOf";
     0
 };
@@ -105,45 +96,32 @@ private _running = 0;
 private _coming = createHashMap;
 {
     private _rec = _x;
-    private _c = _rec getOrDefault ["convoy", createHashMap];
-    if (count _c == 0) then {continue};
-    private _grp = _rec get "group";
-    private _l = [_grp, false] call AIC_fnc_groupLeader;
-    private _truck = if (isNull _l) then {objNull} else {objectParent _l};
-    // (another order: it is no convoy any more; what it carried is lost with it)
-    if ((_rec getOrDefault ["task", ""]) isNotEqualTo "SUPPLY" || {isNull _truck} || {!alive _truck} || {!canMove _truck}) then {
-        _rec deleteAt "convoy";
-        ["%1: the convoy to '%2' is lost", [_side, _c get "to"]] call AIC_fnc_log;
+    private _c = _rec getOrDefault ["errand", createHashMap];
+    if ((_c getOrDefault ["kind", ""]) isNotEqualTo "CONVOY") then {continue};
+    private _to = [_cmd, _c get "to"] call AIC_fnc_getObjective;
+    ([_cmd, _rec] call AIC_fnc_errandState) params ["_state", "_detail"];
+    if (_state isEqualTo "LOST") then {
+        _rec deleteAt "errand";
+        ["%1: the convoy to '%2' is lost: %3", [_side, _c get "to", _detail]] call AIC_fnc_log;
         _cmd set ["convoyLost", [_now, _c get "to"]];
         if ((_rec getOrDefault ["task", ""]) isEqualTo "SUPPLY") then {[_rec, true] call AIC_fnc_setIdle};
         continue;
     };
-    private _to = [_cmd, _c get "to"] call AIC_fnc_getObjective;
-    private _held = (_to getOrDefault ["owner", sideUnknown]) isEqualTo _side;
-    private _toPos = _to getOrDefault ["pos", _mainPos];
-    private _there = (_truck distance2D _toPos) < ((_to getOrDefault ["radius", 300]) max 150);
-    private _back = switch (true) do {
-        case (!_held): {"the base is not ours any more"};
-        case (_there): {""};
-        case ((_now - (_rec getOrDefault ["taskTime", _now])) > AIC_CONVOY_TIMEOUT): {"it does not get there"};
-        case (([_cmd, getPosATL _truck, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []): {"enemies on the road"};
-        default {""};
-    };
-    if (_back isNotEqualTo "") then {
-        ["%1: the convoy to '%2' turns back: %3", [_side, _c get "to", _back]] call AIC_fnc_log;
+    if ((_to getOrDefault ["owner", sideUnknown]) isNotEqualTo _side) then {_state = "BACK"; _detail = "the base is not ours any more"};
+    if (_state isEqualTo "BACK") then {
+        ["%1: the convoy to '%2' turns back: %3", [_side, _c get "to", _detail]] call AIC_fnc_log;
         // (what it carries goes back into the store it came from)
         {[_cmd, _main, _x, -_y] call AIC_fnc_baseStock} forEach (_c get "load");
-        [_rec, _c get "from"] call _fnc_home;
+        [_cmd, _rec, _c get "from"] call AIC_fnc_errandEnd;
         continue;
     };
     _running = _running + 1;
     _coming set [_c get "to", true];
-    if (!_there) then {continue};
-    private _at = _c getOrDefault ["at", _now, true];
-    if (_now - _at < AIC_CONVOY_UNLOAD) then {continue};
+    if (_state isEqualTo "GO" || {_detail < AIC_CONVOY_UNLOAD}) then {continue};
     {[_cmd, _to, _x, -_y] call AIC_fnc_baseStock} forEach (_c get "load");
-    ["%1: a convoy reached '%2' with %3", [_side, _c get "to", (keys (_c get "load")) apply {format ["%1 %2", round ((_c get "load") get _x), _x]}]] call AIC_fnc_log;
-    [_rec, _c get "from"] call _fnc_home;
+    private _load = _c get "load";
+    ["%1: a convoy reached '%2' with %3", [_side, _c get "to", (keys _load) apply {format ["%1 %2", round (_load get _x), _x]}]] call AIC_fnc_log;
+    [_cmd, _rec, _c get "from"] call AIC_fnc_errandEnd;
 } forEach _records;
 
 // ---------------------------------------------------------------------------
@@ -168,26 +146,9 @@ _cmd set ["shortOf", _short];
 if (_wanting isEqualTo []) exitWith {_running};
 _wanting sort true;
 
-// the free trucks at the main base: those with nothing to give first
-private _trucks = [];
-private _kinds = createHashMap;
-{
-    if !((_x getOrDefault ["transportOnly", false]) isEqualTo true) then {continue};
-    private _l = [_x get "group", false] call AIC_fnc_groupLeader;
-    private _v = if (isNull _l) then {objNull} else {objectParent _l};
-    if (isNull _v || {!(_v isKindOf "Truck_F")} || {!alive _v} || {!canMove _v} || {(fuel _v) < 0.3} || {!alive (driver _v)}) then {continue};
-    private _roles = [_v] call AIC_fnc_supplyRoles;
-    {_kinds set [_x, (_kinds getOrDefault [_x, 0]) + 1]} forEach _roles;
-    if (!((_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND"]) || {(_v distance2D _mainPos) > 1.5 * (_main getOrDefault ["radius", 300])}
-        || {((crew _v) findIf {isPlayer _x || {(group _x) isNotEqualTo (group (driver _v))}}) >= 0}) then {continue};
-    _trucks pushBack [_x, _v, _roles];
-} forEach _records;
-_trucks = _trucks select {private _r = _x select 2; _r isEqualTo [] || {(_r findIf {(_kinds get _x) < 2}) < 0}};
-if (_trucks isEqualTo []) exitWith {_running};
-private _order = [];
-{_order pushBack [count (_x select 2), (_x select 1) distance2D _mainPos, _forEachIndex]} forEach _trucks;
-_order sort true;
-(_trucks select ((_order select 0) select 2)) params ["_rec", "_truck"];
+// a free truck at the main base
+([_cmd, _mainPos, 1.5 * (_main getOrDefault ["radius", 300])] call AIC_fnc_errandTruck) params [["_rec", createHashMap], ["_truck", objNull]];
+if (isNull _truck) exitWith {_running};
 
 private _cut = _cmd getOrDefault ["roadsCut", createHashMap];
 {
@@ -208,27 +169,10 @@ private _cut = _cmd getOrDefault ["roadsCut", createHashMap];
         if (_got > 0) then {_load set [_x, _got]};
     } forEach _lack;
     if (count _load == 0) then {continue};
-    private _grp = _rec get "group";
-    [_cmd, _grp, false] call AIC_fnc_setGroupSim;
-    [_grp] call AIC_fnc_clearWaypoints;
-    if ((leader _grp) isNotEqualTo (driver _truck)) then {[_grp, "selectLeader", (driver _truck)] call AIC_fnc_do};
-    [_grp, "setBehaviour", "SAFE"] call AIC_fnc_do;
-    [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
-    [_grp, "setSpeedMode", "NORMAL"] call AIC_fnc_do;
-    private _road = [_pos, (_base getOrDefault ["radius", 300]) * 0.5] call AIC_fnc_roadPos;
-    if (count _road < 2) then {_road = _pos};
-    private _wp = _grp addWaypoint [[_road select 0, _road select 1, 0], 0];
-    _wp setWaypointType "MOVE";
-    _wp setWaypointCompletionRadius 30;
-    [_grp, "setCurrentWaypoint", _wp] call AIC_fnc_do;
-    {_rec set _x} forEach [
-        ["task", "SUPPLY"], ["taskPos", [_road select 0, _road select 1, 0]], ["taskTime", _now], ["objective", ""],
-        ["lastPos", getPosATL _truck], ["lastMoveTime", _now], ["garrisonToken", -1], ["garrisonDone", false],
-        ["defendPost", []], ["defendPostR", 0], ["vehPosts", false], ["inPark", false],
-        ["supplyTarget", objNull], ["supplyWp", _wp select 1], ["supplyArrive", -1],
-        ["convoy", createHashMapFromArray [["to", _id], ["from", _mainId], ["load", _load]]]
-    ];
-    _rec deleteAt "parkTry";
+    if !([_cmd, _rec, "CONVOY", _pos, (_base getOrDefault ["radius", 300]) max 150, [["to", _id], ["from", _mainId], ["load", _load]]] call AIC_fnc_errandStart) then {
+        {[_cmd, _main, _x, -_y] call AIC_fnc_baseStock} forEach _load;
+        break;
+    };
     _running = _running + 1;
     ["%1: a convoy (%2) leaves '%3' for '%4' with %5", [_side, typeOf _truck, _mainId, _id, (keys _load) apply {format ["%1 %2", round (_load get _x), _x]}]] call AIC_fnc_log;
     break;

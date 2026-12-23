@@ -46,8 +46,8 @@ _n = [_c] call AIC_fnc_convoyCycle;
 { deleteVehicle _x } forEach (units _foe);
 private _before = [_hq, "fuel"] call _fnc_has;
 _n = [_c] call AIC_fnc_convoyCycle;
-private _on = _trucks select { count (((_x select 1) call _fnc_rec) getOrDefault ["convoy", createHashMap]) > 0 };
-private _load = if (_on isEqualTo []) then { createHashMap } else { ((((_on select 0) select 1) call _fnc_rec) get "convoy") get "load" };
+private _on = _trucks select { count (((_x select 1) call _fnc_rec) getOrDefault ["errand", createHashMap]) > 0 };
+private _load = if (_on isEqualTo []) then { createHashMap } else { ((((_on select 0) select 1) call _fnc_rec) get "errand") get "load" };
 [_id, _n == 1 && { count _on == 1 } && { (_load getOrDefault ["fuel", 0]) > 0 } && { (_load getOrDefault ["ammo", 0]) > 0 } && { !("repair" in _load) } && { ([_hq, "fuel"] call _fnc_has) < _before },
     format ["one truck leaves with %1, out of the HQ's store", _load]] call AIC_T_check;
 [_id, ([_c] call AIC_fnc_convoyCycle) == 1, "no second one while it is on its way"] call AIC_T_check;
@@ -66,7 +66,7 @@ private _task = if (_on isEqualTo []) then { "" } else { (((_on select 0) select
 // --- a lost truck ---------------------------------------------------------------------------------
 (_front get "stock") set ["repair", 0];
 [_c] call AIC_fnc_convoyCycle;
-_on = _trucks select { count (((_x select 1) call _fnc_rec) getOrDefault ["convoy", createHashMap]) > 0 };
+_on = _trucks select { count (((_x select 1) call _fnc_rec) getOrDefault ["errand", createHashMap]) > 0 };
 if (_on isNotEqualTo []) then { ((_on select 0) select 0) setDamage 1; };
 sleep 1;
 [_c] call AIC_fnc_convoyCycle;

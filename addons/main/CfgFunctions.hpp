@@ -175,6 +175,10 @@ class CfgFunctions
             class supplyCycle {};
             class baseStock {};
             class convoyCycle {};
+            class errandTruck {};
+            class errandStart {};
+            class errandState {};
+            class errandEnd {};
             class rearmVehicle {};
             class splitForRide {};
             class paradrop {};
