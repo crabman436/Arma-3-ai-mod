@@ -57,6 +57,7 @@ _c deleteAt "gunReports";
 _set2 set ["useAir", false];
 private _free0 = time;
 waitUntil { sleep 1; (([_mortar] call AIC_fnc_gunRounds) >= 0 && { !(_mortarG getVariable ["AIC_gunsMoving", false]) }) || { time - _free0 > 300 } };
+[_id, ([_mortar] call AIC_fnc_gunRounds) >= 0 && { !(_mortarG getVariable ["AIC_gunsMoving", false]) }, format ["setup: the mortar stands ready after %1 s", round (time - _free0)]] call AIC_T_check;
 sleep 25;
 
 // ---------------------------------------------------------------- our own men on their way there
