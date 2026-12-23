@@ -133,6 +133,23 @@
 // attacks on objectives at once, by stance (concentration of force)
 #define AIC_ATTACKS_OFFENSIVE 3
 #define AIC_ATTACKS_BALANCED 2
+// share of the manoeuvre power kept back from attacks (garrisons on), at
+// aggression 0 and at aggression 1; the rest is the attack force
+#define AIC_KEEP_SHARE_LOW 0.67
+#define AIC_KEEP_SHARE_HIGH 0.33
+// a large army attacks more places at once: one per this much attack force
+// (when that is more than the numbers above), at most AIC_ATTACKS_MAX
+#define AIC_ATTACK_FORCE_PER 100
+#define AIC_ATTACKS_MAX 6
+// an attack that is not the main effort gets at most this many times its
+// required power; new groups added to attacks beyond that power per cycle
+#define AIC_ATTACK_MASS 2
+#define AIC_MASS_PER_CYCLE 12
+// places nobody holds are walked into by one squad: power sent, and walks at
+// once (one, plus one per this much attack force, at most the maximum)
+#define AIC_WALKIN_FORCE 4
+#define AIC_WALKIN_PER 60
+#define AIC_WALKINS_MAX 8
 // an attack brings this many times the known threat, and at least a squad's
 // worth of power (plus 2 per priority point on a hostile objective)
 #define AIC_ATTACK_RATIO 2

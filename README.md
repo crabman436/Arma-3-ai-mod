@@ -100,6 +100,13 @@ To keep a group out of the general's hands, put this in the leader's init:
 (group this) setVariable ["AIC_exclude", true, true];
 ```
 
+To let the general command a group but keep it where you placed it (a
+checkpoint, a tower), use this instead. It defends there and joins no attack:
+
+```sqf
+(group this) setVariable ["AIC_hold", true, true];
+```
+
 Groups led by a player are never commanded. With `excludePlayerGroups`
 (default true), groups that contain any player are left alone too.
 
@@ -433,12 +440,30 @@ HQ) and join its garrison there.
 
 ### Attacks
 
-The general concentrates: at most three attacks on objectives at once in the
-OFFENSIVE posture, two in BALANCED, each brought up to twice the known threat
-and at least a squad's worth of power, more on high-priority towns. An attack
+The general divides his army. A share stays back as garrison and reserve: about
+a third of the ground forces at `aggression` 1, half at 0.5, two thirds at 0.
+The rest is the **attack force**. Garrisons never drop below what their place
+needs, so a small army may keep more.
+
+He concentrates it: at most three attacks on objectives at once in the
+OFFENSIVE posture, two in BALANCED, or one per 100 power of attack force if that
+is more (six at most). Each is brought up to twice the known threat and at least
+a squad's worth of power, more on high-priority towns. In the OFFENSIVE posture
+the rest of the attack force then joins in, a dozen groups per cycle: the
+largest attack, the main effort, takes the most. With `aggression` above 0.5 he
+also attacks when he cannot bring twice the threat, down to even strength at 1.
+
+A place nobody holds, with no enemy seen there, gets no attack: one squad walks
+in and takes it, several places at a time. Important places (priority 2 or
+more) are scouted first. When there is nothing else to attack, the main force goes
+to the best of these places.
+
+Groups you placed more than 1000 m from any base or held town keep that post
+until an attack needs them; mark them with `AIC_hold` (see "Using it in Eden") to
+keep them there. An attack
 that is already being fought keeps its place in the plan and goes on while
-three quarters of what it needs can still be reached, however long it has
-lasted. When an assault starts, the artillery and aircraft take the defenders
+three quarters of what it needs can still be reached (or what an aggressive
+general would start it with, if that is less), however long it has lasted. When an assault starts, the artillery and aircraft take the defenders
 of that objective first for two minutes. If the infantry sweeps the place
 without taking it, the vehicles on overwatch go in after five minutes.
 

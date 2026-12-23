@@ -7,6 +7,9 @@
         "" + "BASE_HQ" targets when manageGarrisons is false), objective
         DEFEND/ATTACK targets with armorThreat aggregation and urban 1.25x
         defender multiplier, and DEFENSIVE counter-attack cluster targets.
+        A place nobody holds and nobody was seen at is a walk-in for one
+        squad ("walkIn"), unless there is no other objective to attack: then
+        the best of them is attacked like any other, with the main force.
 
     Parameters:
         0: HASHMAP - commander
@@ -48,6 +51,8 @@ if (count _cmd == 0) exitWith { [[], 0, createHashMap] };
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _now = time;
+private _minRatio = linearConversion [0.5, 1, [_cmd, "aggression"] call AIC_fnc_getSetting, AIC_ATTACK_RATIO, 1, true];
+if (_stance != "OFFENSIVE") then { _minRatio = AIC_ATTACK_RATIO; };
 
 private _fnc_threatAndArmorAt = {
     params ["_p", "_r"];
@@ -187,6 +192,15 @@ if (_hqThreat > 0 && { _hqOwned }) then {
                 _urban = [_opos, _radius] call _fnc_isUrban;
                 _obj set ["urban", _urban];
             };
+            // nobody holds it and nobody was seen there: one squad walks in
+            // (an important place is looked at first, as for an attack)
+            // (not once an assault on it is planned)
+            private _fullFloor = _floor;
+            private _walkIn = _isUnknown && { _known <= 0 } && { !(_id in _liveAssaults) } && {
+                _priority < AIC_RECON_MIN_PRIORITY || { _reconContacts == 0 && { (_now - _seenAt) <= AIC_RECON_MAX_AGE } }
+            };
+            _obj set ["walkIn", _walkIn];
+            if (_walkIn) then { _floor = AIC_WALKIN_FORCE; };
             // defenders in built-up terrain hold an advantage: scale known threat, not the empty floor
             private _effKnown = _known * ([1, 1.25] select _urban);
             private _reqBase = (_effKnown * AIC_ATTACK_RATIO) max _floor;
@@ -197,6 +211,11 @@ if (_hqThreat > 0 && { _hqOwned }) then {
             // the boost asks for more new force; whether an attack under way
             // can go on is judged without it
             _t set ["requiredBase", _reqBase];
+            // an aggressive general attacks with less than AIC_ATTACK_RATIO
+            // when he has no more: down to even strength at aggression 1
+            _t set ["requiredMin", ((_effKnown * _minRatio) max _floor) * (_boost max 1)];
+            _t set ["walkIn", _walkIn];
+            if (_walkIn) then { _t set ["fullFloor", _fullFloor * (_boost max 1)]; };
             // a failed assault leaves the objective alone for a while
             private _failedUntil = _obj getOrDefault ["failedUntil", -1];
             if !(_failedUntil isEqualType 0) then { _failedUntil = -1; };
@@ -205,6 +224,17 @@ if (_hqThreat > 0 && { _hqOwned }) then {
         };
     };
 } forEach _objectives;
+
+// nothing but empty places to go for: the best one gets the main force
+private _attacks = _targets select { (_x get "task") == "ATTACK" && { !(_x getOrDefault ["cooldown", false]) } };
+if (_attacks isNotEqualTo [] && { (_attacks findIf { !(_x getOrDefault ["walkIn", false]) }) < 0 }) then {
+    private _best = _attacks select 0;
+    { if ((_x get "score") > (_best get "score")) then { _best = _x; }; } forEach _attacks;
+    private _full = _best get "fullFloor";
+    { _best set [_x, _full]; } forEach ["required", "requiredBase", "requiredMin"];
+    _best set ["walkIn", false];
+    { if ((_x getOrDefault ["id", ""]) isEqualTo (_best get "id")) exitWith { _x set ["walkIn", false]; }; } forEach _objectives;
+};
 
 // DEFENSIVE: counter-attack weak clusters close to what we hold
 if (_stance == "DEFENSIVE") then {
