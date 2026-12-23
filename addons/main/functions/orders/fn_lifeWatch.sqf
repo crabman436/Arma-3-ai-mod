@@ -151,6 +151,12 @@ isNil {
         _man setVariable ["AIC_lifePost", nil];
         if (!alive _man) then {continue};
         [_man, "batch", [["setCombatBehaviour", "AWARE"], ["forceWalk", false]]] call AIC_fnc_do;
+        // (busy with a wounded man: AIC_fnc_monitorGarrison sends him back to it afterwards)
+        if (_on && {_man getVariable ["AIC_helping", false]} && {(group _man) isEqualTo _group} && {(_post select 0) isNotEqualTo []}
+            && {(_man getVariable ["AIC_garrisonPos", []]) isEqualTo []} && {(_man getVariable ["AIC_garrisonSpot", []]) isEqualTo []}) then {
+            _man setVariable ["AIC_garrisonSpot", _post select 0];
+            _man setVariable ["AIC_garrisonStance", _post select 1];
+        };
         if (!_on || {(group _man) isNotEqualTo _group} || {(_post select 0) isEqualTo []} || {(_man getVariable ["AIC_garrisonPos", []]) isNotEqualTo []}
             || {_man getVariable ["AIC_sentry", false]}
             || {(_man getVariable ["AIC_down", -1]) >= 0} || {_man getVariable ["AIC_helping", false]} || {!isNull objectParent _man}) then {continue};
