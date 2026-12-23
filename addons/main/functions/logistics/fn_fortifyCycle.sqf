@@ -54,7 +54,7 @@
         (fuel, ammunition, repair item).
 
         Parks. A vehicle of the side standing on a place of its base's park
-        (within 4 m, nobody of it outside giving it orders, no player within
+        (within 4 m, nobody on foot within 6 m, its crew aboard, no player within
         AIC_FORT_PLAYER_NEAR m) is turned to the park's facing (record
         "parkDir", AIC_fnc_parkSlot), so the rows look parked, not dumped.
 
@@ -385,6 +385,8 @@ if (_start) exitWith { _made };
             if (alive _v && { (abs (speed _v)) < 0.5 } && { isTouchingGround _v }
                 && { (abs (((getDir _v) - _pDir + 540) % 360 - 180)) > 10 }
                 && { (_slots findIf { (_x distance2D _v) < 4 }) >= 0 }
+                // (its hull would swing over the men who sit beside it: AIC_fnc_crewWatch)
+                && { (_v getVariable ["AIC_restCrew", []]) isEqualTo [] } && { ((getPosATL _v) nearEntities [["CAManBase"], 6]) isEqualTo [] }
                 && { (side (group (effectiveCommander _v))) isEqualTo _side || { (crew _v) isEqualTo [] } }
                 && { allPlayers isEqualTo [] || { (allPlayers findIf { (_x distance _v) < AIC_FORT_PLAYER_NEAR }) < 0 } }) then {
                 // (on its owner, in this order: a parked vehicle may belong to a headless client's group)

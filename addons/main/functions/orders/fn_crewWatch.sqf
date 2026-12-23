@@ -171,7 +171,15 @@ isNil {
             [_x, _group] call AIC_fnc_holdVehicle;
         } else {
             private _aboard = (crew _x) select {alive _x && {(group _x) isEqualTo _group} && {!isPlayer _x}};
-            if (_aboard isNotEqualTo []) then {[_aboard, "doFollow", leader _group] call AIC_fnc_do};
+            if (_aboard isEqualTo []) then {continue};
+            private _post = _x getVariable ["AIC_vehPost", []];
+            if (_post isEqualTo [] || {_x getVariable ["AIC_vehPosted", false]} || {(leader _group) in _aboard}) then {
+                [_aboard, "doFollow", leader _group] call AIC_fnc_do;
+            } else {
+                // (a new order has given it a post of its own: AIC_fnc_orderDefend could not send it off without a driver)
+                [_aboard, "doStop"] call AIC_fnc_do;
+                [_x, "doMove", _post select 0] call AIC_fnc_do;
+            };
         };
     } forEach _vehs;
     if (isNull _group) exitWith {};

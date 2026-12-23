@@ -86,6 +86,21 @@ private _now = _tanks apply { private _r = (_x select 1) call _fnc_rec; [_r get 
 [_id, _now isEqualTo _was, format ["the side counts them as before (%1, was %2)", _now, _was]] call AIC_T_check;
 sleep 10;
 [_id, (_off findIf { !isNull objectParent (_x select 0) }) < 0, "and nobody is sent back in for no reason"] call AIC_T_check;
+// (the rows are lined up now and then: not a vehicle its crew sits beside)
+private _heavy = (_tanks select 2) select 0;
+private _old = [_base getOrDefault ["parkSlots", []], _base getOrDefault ["parkDir", 0], (_c get "settings") getOrDefault ["fortifyObjectives", false]];
+private _dirWas = getDir _heavy;
+_base set ["parkSlots", [getPosATL _heavy]];
+_base set ["parkDir", (_dirWas + 90) % 360];
+{ (_c get "settings") set _x } forEach [["fortifyObjectives", true], ["fortifyMaxObjects", 0]];
+_c set ["fortifyTime", -1e6];
+[_c] call AIC_fnc_fortifyCycle;
+sleep 1;
+private _turned = abs (((getDir _heavy) - _dirWas + 540) % 360 - 180);
+[_id, _turned < 5 && { (_off findIf { !alive (_x select 0) }) < 0 }, format ["a parked tank is not turned over the men who sit beside it (%1 degrees)", round _turned]] call AIC_T_check;
+_base set ["parkSlots", _old select 0];
+_base set ["parkDir", _old select 1];
+(_c get "settings") set ["fortifyObjectives", _old select 2];
 
 // --- alarm ----------------------------------------------------------------------------------
 _base set ["alarmTime", time];
