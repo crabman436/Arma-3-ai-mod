@@ -106,6 +106,35 @@ _village set ["owner", west];
 _c set ["assaults", createHashMap];
 { { _x setPosATL (_basePos vectorAdd [random 40, random 40, 0]) } forEach (units _x) } forEach _attackers;
 
+// --- enemies near the place where it waits: that is its job then, and no second reserve forms
+[""] call _fnc_state;
+_c set ["stance", "OFFENSIVE"];
+// (an attack that is under way and gets on)
+_c set ["assaults", createHashMapFromArray [[_tid, createHashMapFromArray [["id", _tid], ["key", "t"], ["pos", _town get "pos"], ["stage", []], ["state", "GO"], ["time", time], ["goTime", time], ["contactTime", time]]]]];
+private _fnc_held = { _squads select { ((_x call _fnc_rec) getOrDefault ["opReserve", false]) isEqualTo true } };
+private _fnc_new = { // squads that join the reserve in this plan
+    { (_x call _fnc_rec) deleteAt "opReserve" } forEach (_squads - _reserve);
+    private _had = call _fnc_held;
+    { _x set ["taskTime", time - 1000] } forEach ((_squads - _attackers - _reserve) apply { _x call _fnc_rec });
+    [_c] call AIC_fnc_garrisonStatus;
+    [_c] call AIC_fnc_allocateForces;
+    count ((call _fnc_held) - _had)
+};
+private _quiet = call _fnc_new;
+_c set ["threats", [createHashMapFromArray [
+    ["pos", (_village get "pos") vectorAdd [0, 250, 0]], ["power", 20], ["groundPower", 20], ["armorPower", 0], ["aaLevel", 0], ["hasArty", false], ["vel", [0, 0, 0]],
+    ["newestSeen", time], ["minErr", 5], ["count", 3], ["contacts", []]
+]]];
+_c set ["threatGridTime", -1];
+_c set ["threatRev", (_c getOrDefault ["threatRev", 0]) + 1];
+private _busy = call _fnc_new;
+{ (_x call _fnc_rec) deleteAt "opReserve" } forEach _reserve;
+_c set ["threats", []];
+_c set ["threatRev", (_c getOrDefault ["threatRev", 0]) + 1];
+private _gone = call _fnc_new;
+[_id, _quiet == 0 && { _busy == 0 } && { _gone > 0 }, format ["the reserve counts its squads also when they have enemies to look after: %1 new ones without, %2 with enemies near its place; %3 once there is no reserve", _quiet, _busy, _gone]] call AIC_T_check;
+_c set ["assaults", createHashMap];
+
 // --- its place is attacked in the moment the main attack is won: it does not leave either -------
 // (first with the next aim known, then with a supporting attack that becomes the main one)
 private _millId = _mill get "id";
