@@ -190,6 +190,8 @@ private _pulls = 0;
         && { (time - (_rec getOrDefault ["lastEngaged", -1e6])) > AIC_CACHE_CALM }
         // (its ride home is chosen for the men who are there: AIC_fnc_recoverCycle)
         && { count (_rec getOrDefault ["recover", createHashMap]) == 0 }
+        // (so is the one to an attack: AIC_fnc_waitForRide)
+        && { (time - ((_rec getOrDefault ["rideWait", []]) param [1, -1e6])) > (3 * AIC_WAVE_RETRY + 30) }
         && { (_alive findIf { isPlayer _x || { !isNull objectParent _x } }) < 0 }
         && { !([_lpos, _dist] call _fnc_near) };
     if (!_ok) then {
