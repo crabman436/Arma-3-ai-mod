@@ -277,12 +277,18 @@ _c set ["smokeRequests", []];
 _c set ["lastArtyTime", -1e6];
 call _fnc_reset;
 (_c get "assaults") deleteAt _tid;
+private _fnc_back = {
+    {
+        private _sp = (_gd get hashValue _x) getOrDefault ["stagePos", _stage];
+        { _x setPosATL (_sp vectorAdd [random 8, random 8, 0]) } forEach units _x;
+    } forEach _squads;
+};
+// (back before the order too: a squad that is inside the place by now attacks at once, without gathering)
+call _fnc_back;
+sleep 1;
 { [_c, _x, "ATTACK", _town, _tid, true] call AIC_fnc_issueOrder } forEach _squads;
 _a = (_c get "assaults") getOrDefault [_tid, createHashMap];
-{
-    private _sp = (_gd get hashValue _x) getOrDefault ["stagePos", _stage];
-    { _x setPosATL (_sp vectorAdd [random 8, random 8, 0]) } forEach units _x;
-} forEach _squads;
+call _fnc_back;
 [_id, (_a getOrDefault ["state", ""]) isEqualTo "STAGE", "setup: a second assault gathers"] call AIC_T_check;
 (call _fnc_goesIn) params ["_goAt2", "_firstOut2", "_last2", "_late2", "_n2"];
 [_id, _n2 >= 20 && { _firstOut2 > 0 } && { _firstOut2 < _last2 }, format ["setting on: the first crew is off its gun %1 s before the last of %2 shells is down", round (_last2 - _firstOut2), _n2]] call AIC_T_check;
