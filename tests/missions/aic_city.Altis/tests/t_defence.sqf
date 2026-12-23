@@ -126,10 +126,11 @@ waitUntil { sleep 5; [_c] call AIC_fnc_townDefence; [_c] call AIC_fnc_monitorOrd
 // --- two lost blocks, one empty, one held: the squad that takes the empty one stays with it ----
 private _lostMap = _c get "lostBlocks";
 { _lostMap deleteAt _x; } forEach (keys _lostMap);
+// (more than 150 m apart: an enemy in one of them must not count for the other)
 private _yb = _blocks select 0;
 private _xb = [];
 private _near = 1e9;
-{ private _d = (_x select 1) distance2D (_yb select 1); if (_d > 1 && { _d < _near }) then { _near = _d; _xb = _x; }; } forEach _blocks;
+{ private _d = (_x select 1) distance2D (_yb select 1); if (_d > 170 && { _d < _near }) then { _near = _d; _xb = _x; }; } forEach _blocks;
 { _lostMap set [_x select 0, [time - 1000, _x select 1, _objId]]; } forEach [_xb, _yb];
 // (they are looked at in this order: the empty one has to be the first)
 if ((keys _lostMap select 0) isNotEqualTo (_xb select 0)) then { private _swap = _xb; _xb = _yb; _yb = _swap; };
@@ -143,12 +144,21 @@ private _shared = "";
     _r deleteAt "townJob";
 } forEach _sq;
 (_c get "blockClaims") set [_shared, +_sq];
-private _spot = (_yb select 1) getPos [215, (_yb select 1) getDir (_xb select 1)];
-{ _x setPosATL [(_spot select 0) + random 3, (_spot select 1) + random 3, 0]; } forEach units (_sq select 0);
+// (only these two are free, and the first is the nearest to both blocks: without the memory of
+// who got a block it would be sent on to the other one as well)
+(_gd get hashValue (_sq select 1)) set ["defendBand", "outer"];
+{ if !(_x in _sq) then { (_gd get hashValue _x) set ["lastEngaged", time]; }; } forEach (_squads + _vGroups + [_late]);
+{
+    private _spot = (_yb select 1) getPos [[215, 515] select _forEachIndex, (_yb select 1) getDir (_xb select 1)];
+    { _x setPosATL [(_spot select 0) + random 3, (_spot select 1) + random 3, 0]; } forEach units _x;
+} forEach _sq;
 sleep 1;
 _c set ["knownEnemies", [createHashMapFromArray [["pos", +(_yb select 1)], ["power", 2], ["lastSeen", time], ["type", "INF"]]]];
+private _empty = 0;
+{ if (((_x get "pos") distance2D (_xb select 1)) < 150) then { _empty = _empty + 1; }; } forEach (_c get "knownEnemies");
+[_id, _empty == 0 && { ((leader (_sq select 0)) distance2D (_yb select 1)) > 200 } && { ((leader (_sq select 0)) distance2D (_xb select 1)) < 500 }, format ["setup: blocks %1 m apart, the enemy only in one, the free squad %2 m from the empty one", round _near, round ((leader (_sq select 0)) distance2D (_xb select 1))]] call AIC_T_check;
 [_c] call AIC_fnc_townDefence;
 private _took = (_squads + [_late]) select { ((_gd get hashValue _x) getOrDefault ["defendBlock", ""]) isEqualTo (_xb select 0) };
 private _twice = _took select { ((_gd get hashValue _x) getOrDefault ["townJob", []]) isNotEqualTo [] || { ((_gd get hashValue _x) get "task") isNotEqualTo "DEFEND" } };
 private _others = (_squads + _vGroups + [_late]) select { (((_gd get hashValue _x) getOrDefault ["townJob", [""]]) select 0) isEqualTo (_yb select 0) };
-[_id, !((_xb select 0) in _lostMap) && { _took isNotEqualTo [] } && { _twice isEqualTo [] }, format ["%1 squad(s) take the empty block, %2 of them get a second order, %3 counter-attack the other", count _took, count _twice, count _others]] call AIC_T_check;
+[_id, !((_xb select 0) in _lostMap) && { _took isNotEqualTo [] } && { _twice isEqualTo [] } && { count _others == 1 }, format ["%1 squad(s) take the empty block, %2 of them get a second order, %3 counter-attack the other", count _took, count _twice, count _others]] call AIC_T_check;
