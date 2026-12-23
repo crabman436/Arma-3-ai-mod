@@ -324,7 +324,7 @@ Created by `AIC_fnc_createCommander`. Keys (all strings):
 | `"plan"` | array of assignment records (last plan) | strategy |
 | `"tooWeak"` | `[lacks, name, free, required]` — the place that lacked the least of those not attacked for want of troops in the last plan; missing when there was none | strategy (`AIC_fnc_allocateForces`), read by `AIC_fnc_checkAttack` |
 | `"wish"` | objective id he was asked to attack next; missing when there is none | strategy (`AIC_fnc_attackNext`), read and ended by `AIC_fnc_operationCycle` |
-| `"playerJobs"` | HashMap: hashValue group -> HashMap `"group"`, `"task"`, `"kind"` (`"HELP"`, `"ATTACK"`, `"HOLD"`, `"LOOK"`), `"id"`, `"there"`, `"last"`, `"calm"`, `"stage"`; may be missing | ui (`AIC_fnc_playerJob`, ended by `AIC_fnc_playerJobCycle`) |
+| `"playerJobs"` | HashMap: hashValue group -> HashMap `"group"`, `"task"`, `"kind"` (`"HELP"`, `"ATTACK"`, `"HOLD"`, `"LOOK"`), `"id"`, `"there"`, `"last"`, `"calm"`, `"to"`, `"phase"`; may be missing | ui (`AIC_fnc_playerJob`, ended by `AIC_fnc_playerJobCycle`) |
 | `"respawns"` | HashMap: objective id -> `[target, id]` of `BIS_fnc_addRespawnPosition`; may be missing | ui (`AIC_fnc_respawnCycle`) |
 | `"ownPower"` | number — summed power of own groups | groups |
 | `"enemyPower"` | number — summed power of known enemies | intel |
@@ -693,9 +693,10 @@ Functions added by a later step are described in the section of that step.
 - `AIC_fnc_playerAsk` — `[pos, kind] call` on a player's machine, from his support menu: sends `AIC_fnc_playerFire` or `AIC_fnc_playerTruck` to the server.
 - `AIC_fnc_playerFire` — `[unit, pos, kind(optional, "HE" / "SMOKE")] call` → `""` when the guns fire, else the reason. Server; from another machine only for that player's own unit. Group variable `"AIC_fireNext"` (time of the next possible mission).
 - `AIC_fnc_playerMenuCycle` — `[commander, end(optional), madeUpList(optional, tests)] call` → `[[owner, entries], ...]` told now. Entries: `AIC_FireHE`, `AIC_FireSmoke` (artillery, `"playerFire"`), `AIC_TruckAmmo`, `AIC_TruckMedic`, `AIC_TruckRide` (trucks, `"playerTrucks"`). Sends `AIC_fnc_playerMenu` when the unit or the entries of a connection are new (`"playerMenus"` in `AIC_ns`).
+- `AIC_fnc_attackMeet` — `[commander, objectiveId] call` → `["WAIT", []]`, `["STAGE", assembly area]` or `["GO", place]`: where a player's squad joins an attack.
 - `AIC_fnc_findJob` — `[commander, pos, notId(optional)] call` → `[kind, objective record, [x,y,0], text]` or `[]`. Only looks.
-- `AIC_fnc_playerJob` — `[unit] remoteExecCall` on the server from the player's menu → `""` or the reason why not. A task of his group (`AIC_job_<n>`, counted by `"playerTaskN"`), kept in the commander key `"playerJobs"`; one per group, a second request gives another place.
-- `AIC_fnc_playerJobCycle` — `[commander, end(optional), alsoWithoutPlayer(optional, tests)] call` → jobs that go on. Every cycle; ends the tasks.
+- `AIC_fnc_playerJob` — `[unit] remoteExecCall` on the server from the player's menu → `""` or the reason why not. A task of his group (`AIC_job_<n>`, counted by `"playerTaskN"`), kept in the commander key `"playerJobs"`; one per group, a second request gives another place, one request in `AIC_JOB_ASK` s (group variable `"AIC_jobAsked"`).
+- `AIC_fnc_playerJobCycle` — `[commander, end(optional), alsoWithoutPlayer(optional, tests)] call` → jobs that go on. Every cycle; moves and ends the tasks. Objective keys `"jobHeld"`, `"jobLooked"`: time a player's squad has done this job there, missing = never.
 - `AIC_fnc_playerMapCycle` — `[commander, end(optional), madeUpList(optional, tests)] call` → `[[owner, places], ...]` told now. A place is `[[x, y], radius, side, text]`. Sends `AIC_fnc_playerMap` when the places or their owners are new for a connection (`"playerMaps"` in `AIC_ns`).
 - `AIC_fnc_playerMap` — `[places] call` on a player's machine: local markers `mapAIC_area_<n>` and `mapAIC_icon_<n>`. Accepted from the server only.
 - `AIC_fnc_respawnCycle` — `[commander, end(optional)] call` → number of places on offer. Adds and removes `BIS_fnc_addRespawnPosition` entries for the side (setting `"playerRespawn"`).

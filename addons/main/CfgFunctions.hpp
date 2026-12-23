@@ -410,6 +410,7 @@ class CfgFunctions
             class report {};
             class playerTask {};
             class playerMenuCycle {};
+            class attackMeet {};
             class findJob {};
             class playerJob {};
             class playerJobCycle {};

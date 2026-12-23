@@ -1012,12 +1012,15 @@
 #define AIC_PLAYER_ROWS 40
 #define AIC_PLAYER_SEEN_OLD 90
 // jobs for a player's squad (AIC_fnc_findJob, AIC_fnc_playerJobCycle): m to a place at most, s without an
-// attack until help is no longer needed, s to hold a place, s and m for a look at one
+// attack until help is no longer needed, s to hold a place, s and m for a look at one, s until a place that
+// was held is offered again, s between two questions of a squad
 #define AIC_JOB_RANGE 5000
 #define AIC_JOB_CALM 120
 #define AIC_JOB_HOLD 600
 #define AIC_JOB_LOOK 60
 #define AIC_JOB_LOOK_NEAR 800
+#define AIC_JOB_AGAIN 1200
+#define AIC_JOB_ASK 5
 // s between two checks of the commander loop while it waits for the next cycle
 #define AIC_REPLAN_POLL 0.5
 // min seconds between two side-chat reports of one commander

@@ -6,13 +6,18 @@
         most (AIC_fnc_playerJob). In this order:
           "HELP"   - the nearest place of ours under attack
                      (AIC_fnc_placeAttacked) within AIC_JOB_RANGE m
-          "ATTACK" - the main attack of the operation: to its assembly area
-                     while it gathers there, else to the place
+          "ATTACK" - the main attack of the operation, however far: to its
+                     assembly area while it gathers there, else to the place;
+                     where he is while there is no assembly area yet
+                     (AIC_fnc_attackMeet)
           "HOLD"   - the nearest place of ours within AIC_JOB_RANGE m whose
-                     garrison is less than half of what it should be
+                     garrison is less than half of what it should be, not one
+                     the commander gives up ("givenUntil") or a player's squad
+                     has held within AIC_JOB_AGAIN s (objective "jobHeld")
           "LOOK"   - the nearest place of the enemy (or nobody's) within
                      AIC_JOB_RANGE m that nobody has looked at for
-                     AIC_RECON_MAX_AGE s
+                     AIC_RECON_MAX_AGE s, no player's squad either (objective
+                     "jobLooked")
         It only looks, nothing is changed.
 
     Parameters:
@@ -56,12 +61,12 @@ if (_job isEqualTo []) then {
     private _main = (_cmd getOrDefault ["operation", createHashMap]) getOrDefault ["main", ""];
     private _obj = if (_main in ["", _not]) then { createHashMap } else { [_cmd, _main] call AIC_fnc_getObjective };
     if (count _obj == 0 || { (_obj getOrDefault ["owner", sideUnknown]) isEqualTo _side }) exitWith {};
-    private _assault = (_cmd getOrDefault ["assaults", createHashMap]) getOrDefault [_main, createHashMap];
-    private _stage = _assault getOrDefault ["stage", []];
-    _job = if ((_assault getOrDefault ["state", ""]) isEqualTo "STAGE" && { count _stage >= 2 }) then {
-        ["ATTACK", _obj, [_stage select 0, _stage select 1, 0], format ["The attack on %1 gathers at grid %2. Join it there and go in with it.", _obj call _fnc_name, mapGridPosition _stage]]
-    } else {
-        ["ATTACK", _obj, _obj call _fnc_to, format ["Our main attack goes to %1. Go in with it.", _obj call _fnc_name]]
+    ([_cmd, _main] call AIC_fnc_attackMeet) params ["_phase", "_to"];
+    private _name = _obj call _fnc_name;
+    _job = switch (_phase) do {
+        case "STAGE": { ["ATTACK", _obj, _to, format ["The attack on %1 gathers at grid %2. Join it there and go in with it.", _name, mapGridPosition _to]] };
+        case "GO": { ["ATTACK", _obj, _to, format ["Our main attack goes to %1. Go in with it.", _name]] };
+        default { ["ATTACK", _obj, [_from select 0, _from select 1, 0], format ["An attack on %1 is being prepared. Stay where you are and get ready, you will be told where it gathers.", _name]] };
     };
 };
 
@@ -69,7 +74,7 @@ if (_job isEqualTo [] && { ([_cmd, "manageGarrisons"] call AIC_fnc_getSetting) i
     private _garrisons = _cmd getOrDefault ["garrisons", createHashMap];
     _i = _places findIf {
         private _g = _garrisons getOrDefault [_x get "id", createHashMap];
-        (_x getOrDefault ["owner", sideUnknown]) isEqualTo _side && { (_g getOrDefault ["present", 0]) < 0.5 * (_g getOrDefault ["desired", 0]) }
+        (_x getOrDefault ["owner", sideUnknown]) isEqualTo _side && { (_x getOrDefault ["givenUntil", -1]) <= time } && { (time - (_x getOrDefault ["jobHeld", -1e6])) > AIC_JOB_AGAIN } && { (_g getOrDefault ["present", 0]) < 0.5 * (_g getOrDefault ["desired", 0]) }
     };
     if (_i < 0) exitWith {};
     private _obj = _places select _i;
@@ -80,7 +85,7 @@ if (_job isEqualTo []) then {
     _i = _places findIf {
         private _owner = _x getOrDefault ["owner", sideUnknown];
         (_owner isEqualTo sideUnknown || { _owner isNotEqualTo _side && { (_side getFriend _owner) < AIC_HOSTILE_FRIEND } })
-            && { (time - ((_x getOrDefault ["ownerTime", -1e6]) max (_x getOrDefault ["reconTime", -1e6]))) > AIC_RECON_MAX_AGE }
+            && { (time - ((_x getOrDefault ["ownerTime", -1e6]) max (_x getOrDefault ["reconTime", -1e6]) max (_x getOrDefault ["jobLooked", -1e6]))) > AIC_RECON_MAX_AGE }
     };
     if (_i < 0) exitWith {};
     private _obj = _places select _i;

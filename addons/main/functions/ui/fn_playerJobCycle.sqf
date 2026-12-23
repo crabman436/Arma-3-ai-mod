@@ -8,11 +8,15 @@
                      s, if they came to it, else cancelled; failed when the
                      enemy has taken it
           "ATTACK" - done when the place is ours; cancelled when the attack
-                     goes elsewhere. When those who gathered set out, the task
-                     moves from the assembly area to the place
-          "HOLD"   - done after AIC_JOB_HOLD s there; failed when it is lost
-          "LOOK"   - done after AIC_JOB_LOOK s within AIC_JOB_LOOK_NEAR m;
-                     cancelled when the place is ours
+                     goes elsewhere. The task moves to the assembly area as
+                     soon as there is one, and to the place when the attack
+                     sets out (AIC_fnc_attackMeet)
+          "HOLD"   - done after AIC_JOB_HOLD s there (objective "jobHeld");
+                     failed when it is lost
+          "LOOK"   - done after AIC_JOB_LOOK s within AIC_JOB_LOOK_NEAR m
+                     (objective "jobLooked"); cancelled when the place is ours
+        "HELP" and "HOLD" are cancelled when the commander gives the place up
+        ("givenUntil").
         Cancelled too when no player is left in the squad, when the commander
         gives it orders himself now, when the setting is off or he goes. Server only, once per commander cycle.
 
@@ -59,6 +63,11 @@ if (([_cmd, "playerJobs"] call AIC_fnc_getSetting) isNotEqualTo true) then { _en
         if (alive _leader && { (_leader distance2D _pos) < _reach }) then { _job set ["there", (_job get "there") + time - (_job get "last")]; };
         _job set ["last", time];
         private _there = _job get "there";
+        // (nobody is sent into a place his own men leave)
+        if (_kind in ["HELP", "HOLD"] && { !_lost } && { (_obj getOrDefault ["givenUntil", -1]) > time }) exitWith {
+            _state = "CANCELED";
+            _say = format ["Our men leave %1. Do not stay there.", _name];
+        };
         switch (_kind) do {
             case "HELP": {
                 if (_lost) exitWith { _state = "FAILED"; _say = format ["%1 is lost.", _name]; };
@@ -75,19 +84,20 @@ if (([_cmd, "playerJobs"] call AIC_fnc_getSetting) isNotEqualTo true) then { _en
                     _state = "CANCELED";
                     _say = format ["The attack on %1 is off.", _name];
                 };
-                if ((_job get "stage") && { (_assault getOrDefault ["state", ""]) isNotEqualTo "STAGE" }) then {
-                    _job set ["stage", false];
-                    [_task, [_pos select 0, _pos select 1, 0]] call BIS_fnc_taskSetDestination;
-                    _say = format ["The attack on %1 sets out now.", _name];
-                };
+                ([_cmd, _id] call AIC_fnc_attackMeet) params ["_phase", "_to"];
+                if (_phase isEqualTo "WAIT" || { _phase isEqualTo (_job get "phase") && { (_to distance2D (_job get "to")) < 50 } }) exitWith {};
+                _job set ["phase", _phase];
+                _job set ["to", _to];
+                [_task, _to] call BIS_fnc_taskSetDestination;
+                _say = if (_phase isEqualTo "GO") then { format ["The attack on %1 sets out now.", _name] } else { format ["The attack on %1 gathers at grid %2.", _name, mapGridPosition _to] };
             };
             case "HOLD": {
                 if (_lost) exitWith { _state = "FAILED"; _say = format ["%1 is lost.", _name]; };
-                if (_there >= AIC_JOB_HOLD) then { _state = "SUCCEEDED"; _say = format ["Thank you, you can leave %1.", _name]; };
+                if (_there >= AIC_JOB_HOLD) then { _state = "SUCCEEDED"; _obj set ["jobHeld", time]; _say = format ["Thank you, you can leave %1.", _name]; };
             };
             case "LOOK": {
                 if (_ours) exitWith { _state = "CANCELED"; _say = format ["%1 is ours already.", _name]; };
-                if (_there >= AIC_JOB_LOOK) then { _state = "SUCCEEDED"; _say = format ["Thank you, that is enough about %1.", _name]; };
+                if (_there >= AIC_JOB_LOOK) then { _state = "SUCCEEDED"; _obj set ["jobLooked", time]; _say = format ["Thank you, that is enough about %1.", _name]; };
             };
         };
     };
