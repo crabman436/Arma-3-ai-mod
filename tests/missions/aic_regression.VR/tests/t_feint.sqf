@@ -54,12 +54,17 @@ private _fnc_op = {
 [_id, count ([_c] call AIC_fnc_feintCycle) == 0, "no feint before anybody set out for the main attack"] call AIC_T_check;
 
 [1, units _attack] call _fnc_op;
+// (they were still on the march to the village)
+{ [_x, true] call AIC_fnc_setMarch } forEach _squads;
 private _f = [_c] call AIC_fnc_feintCycle;
 private _groups = _f getOrDefault ["groups", []];
 [_id, (_f getOrDefault ["target", ""]) isEqualTo (_other get "id") && { count _groups == AIC_FEINT_GROUPS }, format ["%1 squads feint at '%2', not at the place next to the main attack", count _groups, _f getOrDefault ["target", ""]]] call AIC_T_check;
 if (_groups isEqualTo []) exitWith {};
 [_id, !([_c, _groups select 0, "DEFEND", _village get "pos", _village get "id"] call AIC_fnc_issueOrder) && { (([_c] call AIC_fnc_availableGroups) apply { _x param [0, grpNull] }) arrayIntersect _groups isEqualTo [] },
     "the planner leaves them alone"] call AIC_T_check;
+
+[_id, (_groups findIf { _x getVariable ["AIC_marching", false] }) < 0 && { (_groups findIf { ((units _x) findIf { !(_x checkAIFeature "AUTOCOMBAT") }) >= 0 }) < 0 },
+    "their march is over: they react to the enemy as usual"] call AIC_T_check;
 
 // --- they show themselves -------------------------------------------------------------------
 AIC_T_feintShots = 0;

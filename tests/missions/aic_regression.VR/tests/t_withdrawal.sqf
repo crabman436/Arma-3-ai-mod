@@ -53,8 +53,17 @@ call _fnc_coming;
 _village set ["leaveSince", time - 200];
 [_id, ([_c] call AIC_fnc_frontPostures) == 0 && { (_village getOrDefault ["posture", ""]) isEqualTo "" }, "an army that attacks gives nothing up"] call AIC_T_check;
 
-// --- on the defensive ------------------------------------------------------------------------
+// --- a strong garrison in its own town is not on its way -----------------------------------------
 _c set ["stance", "DEFENSIVE"];
+private _theirs = ["WdTheirs", [3500, 0]] call _fnc_obj;
+_theirs set ["owner", east];
+_village set ["leaveSince", time - 200];
+call _fnc_coming;
+[_id, ([_c] call AIC_fnc_frontPostures) == 0 && { !("leaveSince" in _village) }, "4 to 1, but in a town they hold: nobody leaves"] call AIC_T_check;
+// (once it is not theirs any more, the same men count)
+_theirs set ["owner", sideUnknown];
+
+// --- on the defensive ------------------------------------------------------------------------
 _village deleteAt "leaveSince";
 [_id, ([_c] call AIC_fnc_frontPostures) == 0, "not at the first sight of them"] call AIC_T_check;
 _village set ["leaveSince", time - 200];
