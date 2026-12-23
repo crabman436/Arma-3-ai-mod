@@ -6,8 +6,9 @@
  *   AIC_fnc_garrisonBlock) that the side holds or that are contested. Runs
  *   once per commander cycle, before the planner:
  *     1. Counter-attacks under way (record "townJob": [block, objective,
- *        until]). The enemy is gone from the block and the group is there:
- *        the first group takes the block over, the others go back to the
+ *        until]). The enemy is gone from the block and one of the groups is
+ *        there: the nearest squad takes the block over (a vehicle that got
+ *        there first does not wait for it), the others go back to the
  *        garrison. Out of time or down to half strength: back to the
  *        garrison. While it runs AIC_fnc_allocateForces leaves the group
  *        alone.
@@ -120,21 +121,33 @@ private _orders = 0;
 
 // --- 1. counter-attacks under way ---------------------------------------------------------
 private _jobsAt = createHashMap;
+// the blocks one of the groups has reached and found free: block -> [distance, squad to take it]
+private _reached = createHashMap;
+{
+    private _bid = ((_x select 1) get "townJob") select 0;
+    private _post = (_lost getOrDefault [_bid, []]) param [1, []];
+    if (_post isEqualTo [] || {((_x select 2) distance2D _post) >= 90} || {([_post, 90] call _fnc_enemyAt) > 0}) then {continue};
+    _reached set [_bid, [1e9, grpNull]];
+} forEach _jobs;
 {
     _x params ["_g", "_rec", "_lp", "", "_type"];
+    private _bid = (_rec get "townJob") select 0;
+    if (_type isNotEqualTo "INF" || {!(_bid in _reached)} || {!((_rec getOrDefault ["task", ""]) in ["ATTACK", "IDLE"])}) then {continue};
+    private _d = _lp distance2D ((_lost get _bid) select 1);
+    if (_d < ((_reached get _bid) select 0)) then {_reached set [_bid, [_d, _g]]};
+} forEach _jobs;
+{
+    _x params ["_g", "_rec"];
     (_rec get "townJob") params ["_bid", "_objId", "_until"];
-    private _l = _lost getOrDefault [_bid, []];
-    private _post = _l param [1, []];
-    private _taken = _post isEqualTo [] || {([_post, 90] call _fnc_enemyAt) <= 0};
     switch (true) do {
         // (a ride, a retreat: another system has it now)
         case (!((_rec getOrDefault ["task", ""]) in ["ATTACK", "IDLE"])): {_rec deleteAt "townJob"};
-        case (_taken && {_post isEqualTo [] || {(_lp distance2D _post) < 90}}): {
-            private _takes = _l isNotEqualTo [] && {_type isEqualTo "INF"};
+        case (!(_bid in _lost) || {_bid in _reached}): {
+            private _takes = _bid in _lost && {_g isEqualTo ((_reached getOrDefault [_bid, [0, grpNull]]) select 1)};
             if (_takes) then {_lost deleteAt _bid};
             [_g, _rec, _objId, ["", _bid] select _takes] call _fnc_defend;
             _orders = _orders + 1;
-            ["%1: group %2 has block %3 of '%4' back", [_side, groupId _g, _bid, _objId]] call AIC_fnc_log;
+            ["%1: block %3 of '%4' is free again, group %2 %5", [_side, groupId _g, _bid, _objId, ["goes back to its garrison", "takes it over"] select _takes]] call AIC_fnc_log;
         };
         case (_now > _until || {(_rec getOrDefault ["task", ""]) isEqualTo "IDLE"} || {(_rec getOrDefault ["strength", 1]) <= AIC_FALLBACK_STRENGTH}): {
             [_g, _rec, _objId] call _fnc_defend;
