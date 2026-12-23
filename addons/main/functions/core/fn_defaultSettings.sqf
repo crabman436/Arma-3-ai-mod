@@ -98,6 +98,9 @@ createHashMapFromArray [
     // streets, for places with a player within this many metres (0: all) (AIC_fnc_garrisonLife)
     ["garrisonLife", true],
     ["garrisonLifeRange", 1500],
+    // crews of parked vehicles rest beside them where it is quiet, repairs are done by men who
+    // kneel beside the vehicle (AIC_fnc_baseLife, AIC_fnc_repairStart); same distance to a player
+    ["baseLife", true],
     // one operation at a time with a main attack, supporting attacks and a
     // reserve (AIC_fnc_operationCycle), instead of the best targets every cycle
     ["operations", true],

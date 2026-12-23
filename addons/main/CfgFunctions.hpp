@@ -27,6 +27,7 @@ class CfgFunctions
             file = "\z\aic\addons\main\functions\groups";
             class registerGroups {};
             class classifyGroup {};
+            class driverOf {};
             class newGroupRecord {};
             class refillGroup {};
             class splitPassengers {};
@@ -151,6 +152,9 @@ class CfgFunctions
             class followWatch {};
             class searchHouses {};
             class lifeWatch {};
+            class crewOut {};
+            class crewBack {};
+            class crewWatch {};
             class sentryWatch {};
             class raiseAlarm {};
             class lookoutWatch {};
@@ -230,6 +234,10 @@ class CfgFunctions
             class garrisonStandTo {};
             class garrisonCycle {};
             class garrisonLife {};
+            class placeCalm {};
+            class baseLife {};
+            class lifeSeen {};
+            class repairStart {};
             class recoverCycle {};
             class secureCycle {};
             class dismountCarrier {};

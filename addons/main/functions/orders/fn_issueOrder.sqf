@@ -315,7 +315,11 @@ if (_task isEqualTo "") exitWith {false};
 // parked until it walks, below, or rides: AIC_fnc_orderTransport wakes it)
 private _asleep = !_force && {_task == "ATTACK"} && {"rideWait" in _record}
     && {(_record getOrDefault ["cache", []]) isEqualTo []} && {isNull objectParent _leader};
-if (!_asleep) then {[_cmd, _group, false] call AIC_fnc_setGroupSim};
+if (!_asleep) then {
+    [_cmd, _group, false] call AIC_fnc_setGroupSim;
+    // a crew that rests beside its vehicle first of all gets in
+    [_group] call AIC_fnc_crewBack;
+};
 
 // --- A forced order ends a transport pairing ----------------------------------
 private _clearedRide = false;

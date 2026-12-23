@@ -170,8 +170,9 @@ if (count _tRec == 0 || { count _cRec == 0 }) exitWith {
 // ---------------------------------------------------------------- vehicle
 private _fnc_usable = {
     params ["_veh"];
+    private _d = [_veh] call AIC_fnc_driverOf;
     !isNull _veh && { alive _veh } && { canMove _veh } && { fuel _veh >= AIC_RIDE_MIN_FUEL } && { (locked _veh) != 2 }
-    && { !isNull (driver _veh) } && { alive (driver _veh) } && { (group (driver _veh)) isEqualTo _tGroup }
+    && { !isNull _d } && { alive _d } && { (group _d) isEqualTo _tGroup }
 };
 
 private _veh = _tGroup getVariable ["AIC_transportVehicle", objNull];
@@ -208,7 +209,7 @@ private _isHeli = (_veh isKindOf "Air") && { !_isPlane };
 // Waypoints are followed by the group leader. A leader outside the vehicle
 // (a crew chief on foot, a helicopter grouped with a squad) would walk the
 // LOAD waypoint while the vehicle stays put, so the driver / pilot leads.
-private _drv = driver _veh;
+private _drv = [_veh] call AIC_fnc_driverOf;
 if ((leader _tGroup) isNotEqualTo _drv && { !((objectParent (leader _tGroup)) isEqualTo _veh) }) then {
     [_tGroup, "selectLeader", _drv] call AIC_fnc_do;
     ["orderTransport: %1 leader was not aboard %2, the driver now leads the group", [groupId _tGroup, typeOf _veh]] call AIC_fnc_log;

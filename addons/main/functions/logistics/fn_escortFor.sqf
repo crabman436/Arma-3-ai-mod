@@ -50,7 +50,7 @@ private _order = [];
     {private _v = objectParent _x; if (!isNull _v) then {_vehs pushBackUnique _v}} forEach ((units _g) select {alive _x});
     if (count _vehs != 1) then {continue};
     private _v = _vehs select 0;
-    if (!(_v isKindOf "Car") || {!canMove _v} || {(fuel _v) < 0.3} || {!alive (driver _v)} || {(group (driver _v)) isNotEqualTo _g}
+    if (!(_v isKindOf "Car") || {!canMove _v} || {(fuel _v) < 0.3} || {(group ([_v] call AIC_fnc_driverOf)) isNotEqualTo _g}
         || {([_v, true] call AIC_fnc_vehicleWeapons) isEqualTo []}) then {continue};
     _order pushBack [parseNumber ((_x get "type") isNotEqualTo "MOTOR"), _v distance2D _truck, _forEachIndex, _g, _v];
 } forEach (values (_cmd getOrDefault ["groupData", createHashMap]));

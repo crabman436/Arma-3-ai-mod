@@ -229,7 +229,7 @@ if (_fresh) then {
         {
             private _veh = objectParent _x;
             if (!isNull _veh) then {
-                private _drv = driver _veh;
+                private _drv = [_veh] call AIC_fnc_driverOf;
                 if (!isNull _drv && { alive _drv } && { (group _drv) isEqualTo _grp }) then {
                     _vehicles pushBackUnique _veh;
                 };

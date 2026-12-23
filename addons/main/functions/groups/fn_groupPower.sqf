@@ -54,11 +54,18 @@ if (_units isEqualTo []) exitWith {0};
 
 private _power = 0;
 private _vehicles = [];
+private _resting = []; // vehicles with crew of this group beside them (AIC_fnc_crewOut)
 
 {
     private _unit = _x;
     private _veh = objectParent _unit;
     if (isNull _veh) then {
+        private _own = _unit getVariable ["AIC_rest", objNull];
+        if (!isNull _own && {alive _own} && {!_filter || {_own in _known}}) then {
+            _vehicles pushBackUnique _own;
+            _resting pushBackUnique _own;
+            continue;
+        };
         _power = _power + (1 - (damage _unit));
     } else {
         _vehicles pushBackUnique _veh;
@@ -106,7 +113,7 @@ _powerWeights params ["_armedValue", "_unarmedValue"];
 
     _power = _power + _passengers;
 
-    if (_ourCrew isNotEqualTo []) then {
+    if (_ourCrew isNotEqualTo [] || {_veh in _resting}) then {
         private _vType = [_veh] call AIC_fnc_vehicleType;
 
         // Weapons on turrets that are actually manned (driver = [-1])

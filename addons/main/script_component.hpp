@@ -510,6 +510,13 @@
 #define AIC_LIFE_THREAT 1200
 #define AIC_LIFE_SHIFT 600
 #define AIC_LIFE_PAUSE 90
+// crews beside their vehicles (AIC_fnc_crewWatch): s until one who has not got in is put into his
+// seat; repairs by men (AIC_fnc_repairStart): AIC_SUPPLY_WORK_TIME x (1 + SLOW x damage), a vehicle
+// that cannot move counts as damaged by at least LAME; s they stay longer for a late cycle
+#define AIC_CREW_IN 20
+#define AIC_CREW_WAIT 45
+#define AIC_REPAIR_SLOW 5
+#define AIC_REPAIR_LAME 0.5
 // a place just taken (AIC_fnc_secureCycle), for TIME s: enemies known within FLED m
 // in the last FRESH s show the way they went, else their next place within NEXT m
 #define AIC_SECURE_TIME 1800
