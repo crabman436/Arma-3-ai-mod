@@ -41,7 +41,7 @@ _c set ["operation", createHashMap];
 sleep 1;
 call _fnc_update;
 [_c, true] call AIC_fnc_garrisonCycle;
-_town set ["alarmTime", time - AIC_ALARM_TIME - 1];
+_town set ["alarmTime", time - AIC_LIFE_CALM + 60]; // (no "alarmPos": not attacked any more, only not calm yet)
 [_c] call AIC_fnc_frontTrucks;
 [_id, (call _fnc_front) isEqualTo [], "the last alarm there is not long ago: none goes there"] call AIC_T_check;
 _town deleteAt "alarmTime";
@@ -60,9 +60,14 @@ private _other = ((_trucks - _front) select 0) select 1;
 [_id, (_rec get "task") isEqualTo "DEFEND" && { (_rec get "objective") isEqualTo _tid } && { (_rec get "home") isEqualTo _tid } && { ((_other call _fnc_rec) get "home") isEqualTo AIC_BASE_ID },
     format ["it is sent there (%1 '%2'), the other one is at home at '%3'", _rec get "task", _rec get "objective", (_other call _fnc_rec) get "home"]] call AIC_T_check;
 private _place = [];
-{ if ((_y select 0) isEqualTo _v) exitWith { _place = ((_town getOrDefault ["parkPlaces", []]) select _x) select 0 }; } forEach (_town getOrDefault ["parkClaims", createHashMap]);
+// (a place it cannot get to is changed for another on the way: AIC_fnc_monitorVehiclePosts)
+private _fnc_place = {
+    _place = [];
+    { if ((_y select 0) isEqualTo _v) exitWith { _place = ((_town getOrDefault ["parkPlaces", []]) select _x) select 0 }; } forEach (_town getOrDefault ["parkClaims", createHashMap]);
+};
+call _fnc_place;
 private _t = time;
-waitUntil { sleep 5; [_c] call AIC_fnc_updateGroups; [_c] call AIC_fnc_monitorOrders; (_place isNotEqualTo [] && { _v distance2D _place < 15 } && { abs (speed _v) < 1 }) || { time - _t > 330 } };
+waitUntil { sleep 5; [_c] call AIC_fnc_updateGroups; [_c] call AIC_fnc_monitorOrders; call _fnc_place; (_place isNotEqualTo [] && { _v distance2D _place < 15 } && { abs (speed _v) < 1 }) || { time - _t > 330 } };
 [_id, _place isNotEqualTo [] && { _v distance2D _place < 15 }, format ["it stands in its parking place in the town after %1 s (%2 m from it)", round (time - _t), if (_place isEqualTo []) then { -1 } else { round (_v distance2D _place) }]] call AIC_T_check;
 
 // --- who gets it ------------------------------------------------------------------------------------
