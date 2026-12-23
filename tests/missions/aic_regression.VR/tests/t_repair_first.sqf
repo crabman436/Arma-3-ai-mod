@@ -116,9 +116,27 @@ _tRec set ["task", "IDLE"];
 deleteVehicle _truck;
 { deleteVehicle _x } forEach units _truckG;
 
+// (an armed one that carries supplies itself is not sent to a service point, and no truck comes to it there)
+_fort set ["serviceHas", ["REPAIR"]];
+([("B_APC_Tracked_01_CRV_F"), [660, 40] call AIC_T_at] call AIC_T_veh) params ["_crv", "_crvG"];
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+private _cRec = _gd getOrDefault [hashValue _crvG, createHashMap];
+{ _cRec set _x } forEach [["task", "DEFEND"], ["objective", _front get "id"], ["taskPos", _front get "pos"], ["taskTime", time], ["lastEngaged", time - 200]];
+_crv setDamage 0.5;
+sleep 1;
+private _own = [_c, _cRec] call AIC_fnc_repairFirst;
+private _hold = _rec getOrDefault ["resupplyTry", -1e6];
+_rec set ["resupplyTry", time];
+[_c] call AIC_fnc_resupplyCycle;
+_rec set ["resupplyTry", _hold];
+[_id, count _cRec > 0 && { ([_crv] call AIC_fnc_supplyRoles) isNotEqualTo [] } && { !_own } && { (_cRec getOrDefault ["task", ""]) isEqualTo "DEFEND" }, format ["a recovery vehicle (%1, only transport %2) does not wait for a service point it is not sent to (%3, %4)", [_crv] call AIC_fnc_supplyRoles, _cRec getOrDefault ["transportOnly", false], _own, _cRec getOrDefault ["task", ""]]] call AIC_T_check;
+deleteVehicle _crv;
+{ deleteVehicle _x } forEach units _crvG;
+
 // --- and it really is sent there, and whole again it is free ------------------------------------------
 call _fnc_new;
-_fort set ["serviceHas", ["REPAIR"]];
 private _w = call _fnc_waits;
 _rec set ["lastEngaged", time - 200];
 [_c] call AIC_fnc_resupplyCycle;

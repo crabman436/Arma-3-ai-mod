@@ -76,14 +76,15 @@ if (_wait) then {
             private _points = if (_drives) then {
                 ([_cmd] call AIC_fnc_supplyPoints) select {"repair" in (_x select 1) && {((_x select 0) distance2D _pos) < AIC_RESUPPLY_RADIUS}}
             } else {[]};
-            // (with such a point about no truck comes: it is to drive there itself)
+            // (with such a point about no truck comes: it is to drive there itself. One that carries supplies of its
+            // own, an armoured recovery vehicle, is not sent there: AIC_fnc_resupplyCycle)
             if (_points isNotEqualTo []) exitWith {
-                (_points findIf {
+                (_vehs findIf {([_x] call AIC_fnc_supplyRoles) isNotEqualTo []}) < 0 && {(_points findIf {
                     _x params ["_bay", "", "", "_kind", "_id"];
                     private _place = [_cmd, _id] call AIC_fnc_getObjective;
                     (_kind isEqualTo "TRUCK" || {!((_place getOrDefault ["isBase", false]) isEqualTo true)} || {([_cmd, _place, "repair", 0] call AIC_fnc_baseStock) > 0.05})
                         && {[_bay] call _fnc_calm} && {!([_cmd, _rec, _bay] call AIC_fnc_roadClosed)}
-                }) >= 0
+                }) >= 0}
             };
             if ((_bad findIf {!isNull (_x getVariable ["AIC_towBy", grpNull]) || {(time - (_x getVariable ["AIC_towWanted", -1e6])) < 120}}) >= 0) exitWith {true};
             if !(([_cmd, "useSupplyTrucks"] call AIC_fnc_getSetting) isEqualTo true) exitWith {false};
