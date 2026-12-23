@@ -1,0 +1,177 @@
+# In-game tests
+
+Written by `python tests/choose-tests.py --table`: change the first comment of the test, or run
+`--measure` on the logs of a run, not this file. How to run them: README, "Tests". Which ones a
+change needs: `python tests/choose-tests.py`.
+
+## aic_airlift.Tanoa
+
+1 test, 3 min.
+
+| Test | Min | What it is about |
+|---|---|---|
+| t_airlift | ? | airlift (AIC_fnc_airliftFor / airliftCycle): three squads ordered to a place near a far airfield share one transport plane at their airfield, it flies them there, lands, they get their order, the plane is turned around ... |
+
+## aic_battle.Altis
+
+4 tests, 111 min, not in the default run.
+
+| Test | Min | What it is about |
+|---|---|---|
+| t_targets | 0.8 | targets: two ways to ask what a squad leader knows about the enemy, in the armies of the battle test |
+| t_battle | 31.5 | battle: a whole army attacks a town held by another army. 113 BLUFOR groups at the main airfield, 102 independent groups in Kavala, 11.7 km apart (the size and mix of a real mission; vanilla units, no fixed-wing aircraft) |
+| t_close | 33.4 | close: a battle in which everything meets. 46 BLUFOR groups at the main airfield attack four places 2 to 4 km away that 41 independent groups hold, both with every part of the commander switched on (feints, reserves ... |
+| t_next_town | ? | next town: what the attacker does once he has his first town |
+
+## aic_city.Altis
+
+33 tests, 176 min.
+
+| Test | Min | What it is about |
+|---|---|---|
+| t_city | 6.6 | a layered garrison of Kavala: six squads, two pairs of armed cars and a mechanised squad defend the capital; the squads spread over the town in a belt with a reserve in the core, take tall buildings and roofs, the vehicles ... |
+| t_blocks | 6.3 | a big garrison of a town: 24 squads and 14 vehicles hold Kavala, a third of them "the HQ" whose circle lies inside the town |
+| t_defence | 1.8 | the fight for a town block by block (AIC_fnc_townDefence): twelve squads and four car pairs hold Kavala; a strong force breaks into one outer block |
+| t_vehicle_posts | ? | garrison vehicles stay in their posts (setting "vehiclePostsFixed"): five cars and three Gorgons in Kavala, the commander's garrison steps every 28 s, an attack from the east that for a moment seems to come from the south |
+| t_sweep | 0.6 | a town taken block by block (AIC_fnc_sweepBlocks): six squads assault Kavala; each goes for a block of its own at the edge, a block without enemies counts as cleared once a squad has stood on it, the squad then goes on to the ... |
+| t_tanks | 12.4 | tanks and infantry together (setting "tanksWithInfantry", AIC_fnc_closeSupport): in a town half of the armour goes in behind a squad and never ahead of it, the rest fires from outside; without infantry it stays outside until ... |
+| t_pace | 5.4 | an attack keeps its pace: squads that go into a town (AIC_fnc_orderAssault) walk in steadily while nobody is there, are in COMBAT at the edge of a place the enemy owns (for a while), when he is known at their goal or shoots ... |
+| t_ride_follow | ? | the APC that carried a squad to a place thought empty (AIC_fnc_transportReturn): it goes in behind the squad, never far ahead of it; when its squad was never aboard and is far away it goes home instead of driving in alone |
+| t_set_down | ? | squads set down for an attack go on towards it, not back after the vehicle that brought them (AIC_fnc_transportCycle, AIC_fnc_orderAssault): two in trucks that drive home, one with an APC, half a squad on a tank, all for the ... |
+| t_column | 6.0 | order of march (AIC_fnc_loadingPlace, AIC_fnc_joinColumn, AIC_fnc_columnWatch): six squads with a vehicle each and two tanks leave the airfield for Stavros, 2.3 km away |
+| t_safe_road | 4.8 | roads round the places the enemy holds (setting "safeRoads", AIC_fnc_safeRoads): a truck with a squad, an armed car and a truck for the wounded go from the airfield to a place 2 to 4 km away |
+| t_shut_road | 0.5 | no road to an attack but past other places the enemy holds (setting "shutRoads", AIC_fnc_safeRoads): the map of the battle in which five gun cars were lost that way |
+| t_secure | 12.6 | a place just taken (setting "secureCaptured", AIC_fnc_secureCycle): its buildings are searched, the defence faces the way the enemy went, a worn-out squad is relieved |
+| t_escort | ? | an armed vehicle goes with a supply convoy (setting "convoyEscorts", AIC_fnc_escortFor / escortWatch): it drives ahead, and in an ambush it fights while the truck turns round |
+| t_life | ? | a quiet garrison (setting "garrisonLife", AIC_fnc_garrisonLife / lifeWatch): half of the squad off duty, a pair in the streets, everybody back at his post at an alarm |
+| t_base_life | ? | a base that lives (setting "baseLife", AIC_fnc_baseLife / crewWatch / crewBack / repairStart) at the main air base: the crews of parked vehicles rest beside them, man them at an alarm and with an order; a damaged truck is ... |
+| t_lookout | 13.6 | lookouts (setting "lookouts", AIC_fnc_lookoutCycle / lookoutWatch): three men on high ground outside the place, an early alarm, home again when the enemy is close |
+| t_pursuit | ? | pursuit (setting "pursuit", AIC_fnc_pursuitCycle / pursueWatch): vehicles at a place just taken go after the enemy who leaves it, not too far, and come back |
+| t_dark | ? | night (settings "blackout", "handFlares", AIC_fnc_nightCycle): no lights near the enemy, flares for a squad without night vision |
+| t_clear | 0.4 | enemy mines on a road (setting "clearMines", AIC_fnc_mineCycle, mineHold, clearMines): a truck stops short of them, a squad's engineer clears them, the truck drives on |
+| t_drone | ? | scout drones (setting "scoutDrones", AIC_fnc_droneCycle / droneWatch / droneEnd): nobody has one, nobody sends one; a man with a Darter in his backpack looks at the place of the main attack, his squad reports what it sees ... |
+| t_airfield | 2.2 | a layered garrison of the main airport: three squads and two vehicles hold a place with few houses: the vehicles stand apart on the ring, off the runway, the squads are not all in the middle |
+| t_stuck | 4.2 | stuck vehicles (AIC_fnc_freeVehicles): trucks that start right at the runway lights of the main air base, where drivers got stuck for good, and one with lights in front of its bumper |
+| t_parking | 7.5 | spread parking (AIC_fnc_parkPlaces, AIC_fnc_parkVehicles): the main air base, a town, a village |
+| t_supply | 17.8 | supply points (AIC_fnc_supplyPoints, AIC_fnc_resupplyCycle, AIC_fnc_supplyCycle) at the main air base: the trucks go to spots of their own, vehicles that run low drive to them and back, aircraft and a vehicle without fuel get ... |
+| t_tow | 19.0 | disabled vehicles are towed to the base, repaired and used again (AIC_fnc_towCycle): a car with its crew by a truck, a tank without a crew by the recovery vehicle; a squad at the base gives the tank a new crew |
+| t_hitch | ? | a tower takes a vehicle on its ropes (AIC_fnc_towCycle) while many other scripts run, as in a large battle: the two are put in line in one go, never inside each other or in something that stands there (both blew up with their ... |
+| t_stragglers | 0.1 | men left behind by a ride (AIC_fnc_transportCycle): boarding has stalled for three minutes |
+| t_tow_ends | 0.5 | a tow that ends early (AIC_fnc_towCycle): the crew is under command again, whether it sat in the vehicle or stood beside it, also when the tower's crew is dead; the tower is as fast as before after another order and with a ... |
+| t_ambush | 11.5 | ambushes and mines (AIC_fnc_ambushCycle, AIC_fnc_ambushWatch, AIC_fnc_layMines, AIC_fnc_mineWatch): three squads hold a village with the enemy 3 km away |
+| t_ready | 5.0 | what a side holds when its commander starts (setting "readyFromStart", AIC_fnc_readyStart): a base and a town are dug in, mined and watched within two minutes, with the commander's own loop; a village with an enemy 900 m away ... |
+| t_stored_town | ? | a quiet village whose squads are all stored (AIC_fnc_cacheGroup: only their leaders stand there) still lays ambushes and sends out lookouts, with the engineer of a stored squad, and the men who come back find their squad ... |
+| t_pickup | 3.7 | two transport helicopters on a base with a helipad between them and a truck fetch squads some hundred metres away: each has to come to its pickup (the helicopters not down on the pad or beside each other) and take its squad ... |
+
+## aic_regression.VR
+
+82 tests, 110 min.
+
+| Test | Min | What it is about |
+|---|---|---|
+| t_f08_power | 0.1 | F08: contact type / power from the known objects only |
+| t_f01_danger_close | 0.1 | F01: no CAS on top of friendly troops: a squad member away from his leader, men outside the commander's groups (as a player's are), allies, vehicle crews, a low helicopter |
+| t_f07_antiair | 0.0 | F07: a garrison gunner on a static AA gun does not make his squad an AA crew |
+| t_f02_park | 0.1 | F02: helicopters (no home) keep different pads; a ground group that moves home frees its place |
+| t_f03_f04_surplus | 0.1 | F03 & F04: shared garrison surplus reservation in transport selection and attack feasibility / rollback |
+| t_f05_direct_go | 0.1 | F05: direct-GO assaults initialize goTime and advance their overwatch push timer |
+| t_f06_hq_capture | 0.1 | F06: captured BASE_HQ is excluded from nearestBase, heldAirfield and garrisonStatus, relocates commander HQ to an owned base, and restores on recapture |
+| t_f09_cas_rearm | 1.7 | F09: CAS maintenance reservation vs preemption |
+| t_f19_air_reveal | 0.2 | F19: an aircraft sent from beyond the view distance is shown its target again on the way in (the engine forgets it out there): only what somebody saw, only while the sighting is fresh, only during the sortie |
+| t_cas_vehicle | 1.7 | R03: planes sent on close air support (AIC_fnc_tasksAir) against a parked enemy APC, engine off |
+| t_f10_march | 0.0 | F10: a group released while marching gets automatic combat and free driving back |
+| t_f11_split | 0.1 | F11: groups split off by AIC_fnc_splitPassengers keep AIC_noDynSim / AIC_keep |
+| t_f12_supply_abort | 0.1 | F12: active supply job aborts on helicopter takeoff or player takeover, while grounded eligible helicopters still receive service |
+| t_f13_markers | 0.0 | F13: late markers found by name and place, not by coverage; updates idempotent |
+| t_jev | 0.0 | Jev SQF suite: jevToJSON, jevCallback, jevAnswers, jevState and jevAdvisor hooks |
+| t_jev_ext | 0.0 | the aic_jev extension itself (extension/aic_jev/dist, put next to mod.cpp by the runner): it loads, answers and refuses bad requests at once |
+| t_paradrop | 2.3 | AIC_fnc_paradrop: a stick jumps from a plane in flight, everybody gets a parachute (also without one equipped), own backpacks are untouched, all land alive |
+| t_replan | 0.5 | replan on contact: a live commander loop (sleep inside the waitUntil condition), early cycles, the minimum interval, groupEngaged's fresh-contact request, stop |
+| t_under_fire | 0.2 | A squad that is shot at from far away notices it before anybody is hit: bullets that pass close by (unit handler "Suppressed", AIC_fnc_attachGroupEHs) stamp "lastPassed" |
+| t_opening | 0.1 | the opening: the first cycle of a live commander gives its plan at once (no "orderDelay"), and between two cycles an order goes out when it is due, not when the next cycle starts (AIC_fnc_commanderLoop) |
+| t_army | 0.1 | a large army (AIC_fnc_allocateForces): most of it goes to the attacks, the main effort takes the most, a place nobody holds gets one squad, and groups placed far from a base are used unless they are told to hold ("AIC_hold") |
+| t_operation | 0.1 | operations (AIC_fnc_operationCycle): one plan that lasts, a main attack, supports close to it, a reserve held back and sent where it goes well, called off when losses are too high |
+| t_op_reserve | 0.1 | the operation's reserve when things do not go to plan (AIC_fnc_operationCycle, AIC_fnc_allocateForces): sent in while the stance is BALANCED, needed at home while it is DEFENSIVE, its waiting place attacked, lost or given up ... |
+| t_after_attack | 0.1 | what an attack leaves behind: nobody attacks a town that is ours by now, and beaten attackers regroup at the next place we hold, not at a home far behind |
+| t_tempo | 5.4 | attacks that keep moving and do not run into the unknown: a squad walking into a place thought empty gets off short of it and stops when it is held ("carefulWalkIns"), an assault goes in only with enough for what is known ... |
+| t_next_attack | 0.0 | from one town to the next: those who took it hold it from the capture on, not from when the last one walks in; one still far out then gets another job, one at the base does not go there at all, one more than 1000 m out goes ... |
+| t_front_towns | 0.0 | which town an operation goes for (AIC_fnc_operationCycle, setting "frontTownsFirst"): the towns in front come before one behind them, also when a squad is on its way to that one already or it scores better; not when its ... |
+| t_next_ready | 0.1 | the next attack is ready when the first town falls (setting "keepPressure"): while it goes well there the next aim is known and the reserve is kept for it, unless the attack gets stuck or becomes expensive, also when the ... |
+| t_first_plan | 0.1 | the plan a battle starts with, and an assault that does not wait for the last lorry: an empty village is no main attack in the first cycle either (AIC_fnc_operationCycle), the opening plan sends everybody at once ... |
+| t_reports | 4.0 | late and rough reports (AIC_fnc_gatherIntel, setting "lateReports"): the commander hears of an enemy some time after a squad has seen him, roughly; never when the squad died first; at once from the squad at the HQ; old ... |
+| t_scan | 0.2 | field glasses (AIC_fnc_scanGround): lookouts and scouts make out a squad on the move long before the engine's men would notice it; not behind them, less often when it lies still, and by night only near without night vision |
+| t_convoy | 2.2 | limited supplies (AIC_fnc_baseStock, AIC_fnc_convoyCycle): a base that runs low gets a convoy from the main base, not along a road with enemies near it; trucks and replacements draw on the store; what a lost truck carried is lost |
+| t_column_turn | 1.1 | who waits for whom in a column (AIC_fnc_columnWatch): an assault that has its hour does not wait for a truck that still loads, and no further columns are made for it; a vehicle that waited behind another one drives on when ... |
+| t_wounded | 4.3 | badly wounded men (AIC_fnc_manHit, AIC_fnc_woundedCycle): one who is down leaves the squad, a medic gets him up again, without a medic he is bandaged, carried away from the enemy and fetched by a truck; untreated he dies |
+| t_wounded_edges | 0.2 | wounded men and prisoners whom something came between: their squad leaves command, the driver of their truck is killed, their squad gets a new order, they were on the march |
+| t_wounded_point | 5.5 | the collecting point for the wounded (setting "woundedPoint", AIC_fnc_woundedPoint, AIC_fnc_woundedCycle, AIC_fnc_treatMan): three wounded men of two squads in an attack are carried to one place behind the assembly area and ... |
+| t_ammo | 1.5 | ammunition of squads (AIC_fnc_squadAmmo, AIC_fnc_squadAmmoCycle): a squad that has fired most of it counts for less, is not sent to attack without any, and gets it from the base or by truck |
+| t_airdefence | 0.1 | air defences first (AIC_fnc_airDefenceCycle, AIC_fnc_airDefences): the commander remembers an anti-air vehicle and men with launchers; the gunship is kept away and the mortar fires on them, the vehicle first; past the men it ... |
+| t_guns | 2.4 | guns that move (AIC_fnc_moveGuns, AIC_fnc_counterBattery): a mortar and a self-propelled gun change position once their rounds are away and can fire again from there; the enemy's guns locate the place they fired from and shell it |
+| t_support_first | 0.8 | what the guns do first (AIC_fnc_supportCycle, AIC_fnc_counterBattery, AIC_fnc_fireMission): an assault's preparation is more than two rounds and comes before a duel with the enemy's guns, each assault has its own smoke ... |
+| t_firesupport | 3.2 | what the guns and aircraft spend their time on (AIC_fnc_fireMission, counterBattery, supportCycle, heliService, quietAirfields) |
+| t_fire_plan | 2.1 | the fire plan (setting "firePlan": AIC_fnc_supportCycle, AIC_fnc_firePlan, AIC_fnc_fireLifted): all batteries before an assault, no fire on the place once it goes in, a turn per battery, planned targets in front of our ... |
+| t_h_hour | 4.7 | attacks that start together (setting "hHour": AIC_fnc_hHour, AIC_fnc_airHold): the supporting attack waits for the main one and goes in shortly before it, a helicopter squad waits aboard and is set down when its assault ... |
+| t_help | 4.6 | help comes together (setting "helpTogether", AIC_fnc_helpCycle): two trucks, a helicopter and a squad on foot are on their way to a place of ours when it falls: nobody gets off near it, all of them gather and go in as one assault |
+| t_hunt | 1.6 | somebody goes after an intruder (setting "huntIntruders", AIC_fnc_huntCycle / huntWatch): one enemy gun car drives into a base of ours |
+| t_postures | 0.1 | the postures of the front (AIC_fnc_frontPostures): a village that cannot be held is given up under smoke, a base never is, a pressed garrison holds, a weak enemy place is attacked although the army defends |
+| t_contested | 0.0 | a town of ours that is being fought over (contested: no owner, so no entry in the garrisons) keeps its garrison and its vehicles: another place that is short of men gets them from a quiet one |
+| t_command_post | 1.1 | the headquarters as a place (setting "commandPost", AIC_fnc_commandPost): it stands from the start with two men of the garrison, without it orders and reports are slow, and a new one is set up after a while, elsewhere when ... |
+| t_arrive | 4.9 | men sent to garrison positions stay there from the moment they arrive, also when no commander cycle looks for a minute (AIC_fnc_postWatch), and go back to them after a fight |
+| t_withdrawal | 1.4 | a planned withdrawal (AIC_fnc_frontPostures, setting "plannedWithdrawal"): an army on the defensive leaves an outlying village before a much stronger enemy is there, a rear guard stays and follows; not while it attacks, never ... |
+| t_feint | 2.5 | a feint (AIC_fnc_feintCycle): while the main attack is on its way two squads show themselves at another enemy place, fire at it and do not go in; the enemy's planner sends men there; it ends with the operation, with losses ... |
+| t_surrender | 3.8 | surrender (AIC_fnc_surrenderCycle): a broken squad gives up only when it is surrounded by a much stronger enemy and its rifles are empty; nobody shoots the prisoners; the captor's truck brings them to his base, or their own ... |
+| t_hc | 0.0 | headless clients (runner HC=N): a commanded squad is handed to a headless client, the commander's commands reach it (AIC_fnc_do), its events come back (AIC_fnc_hcAttach -> AIC_fnc_groupEvent) and so does what it sees ... |
+| t_hc_march | 0.1 | F16 (runner HC=N): a group handed to a headless client in the middle of a long move is back on the march there; a new order in between is respected |
+| t_hc_steps | 7.9 | steps 11 to 27 with a headless client (runner HC=1): 0 |
+| t_player | 0.0 | real players (runner HC=N): the headless client takes over a soldier (selectPlayer), the server then sees a player in him |
+| t_path | 0.6 | garrison pathfinding (AIC_fnc_garrisonPath): men at their spot hold it without pathfinding, the leader keeps his; an engagement gives it back to all of them, calm holds them again, a real enemy in sight gives it back through ... |
+| t_cache | 0.1 | unit caching (AIC_fnc_cacheCycle / cacheGroup / uncacheGroup): a parked squad far from everybody is stored (the leader stays, damage off), keeps its power, comes back whole where it stood when an enemy comes near, and an ... |
+| t_stored | 0.3 | squads stored while nobody is near (AIC_fnc_cacheGroup: only the leader stands there) are still whole squads: their men hold the place, are not replaced as dead, get ammunition, keep their vehicle, their trade and their ... |
+| t_assault | 10.9 | an assault from plan to capture with the real commander loop: a west commander with five squads takes an east-held place (one squad dug in) |
+| t_armour_pairs | 5.2 | armour in twos (setting "armourPairs", AIC_fnc_armourPair, AIC_fnc_followWatch): two tanks of an assault stay together and near the place only one of them moves at a time, on the way to overwatch and behind a squad; and a ... |
+| t_posts | 1.1 | layered garrisons (AIC_fnc_garrisonLayout / garrisonPost / garrisonVehicles / monitorVehiclePosts): a small place is one area; a large one is held in a belt and a core, every infantry group at a post of its own; every vehicle ... |
+| t_trade | 0.1 | squads sent into a large town do not walk past each other: 14 squads that stand all over a town get the order to hold it (the town is made up: 25 blocks of 130 m, there is no house on this map) |
+| t_recover | 0.1 | recovery of broken groups (AIC_fnc_rallySpot / recoverCycle / refillGroup): a squad that breaks falls back to a spot a kilometre from the threat, gathers there, is picked up by a truck from the base and taken home, and its ... |
+| t_lz | 0.1 | landing zones of two helicopter rides stay apart (AIC_fnc_orderTransport): two squads 40 m apart ordered to the same town get two helicopters (the second does not fit on the first), and the second ride's pickup and drop LZs ... |
+| t_waves | 0.1 | attack waves by the transport there is (AIC_fnc_waitForRide): the only truck is out, two squads 3.4 km from their objective are ordered to attack |
+| t_f20_lz_home | 0.1 | F20: a helicopter that cannot land at its drop LZ. The first two times the LZ moves, each time away from every LZ that did not work; the third time it brings everybody aboard home instead of hanging there for good |
+| t_emptied | 0.1 | a squad whose men all join another one leaves an empty group behind (AIC_fnc_groupEvent "Empty"): it is deleted without taking the server with it |
+| t_jam | 3.2 | stuck vehicles (AIC_fnc_freeVehicles): who waits for whom, a truck whose driver gave up its way, a vehicle settled near its post |
+| t_support | 7.4 | fire support with the assault (real commander loop, at night): a west commander with two squads without night vision, an armed APC and a mortar section attacks an east-held place |
+| t_fires | 0.1 | F14: one HE mission a cycle is fired by one battery, not by every battery in range |
+| t_i05_loadout | 0.0 | I05: per-vehicle loadout cache invalidation and refresh across same-class vehicles |
+| t_setidle | 0.0 | AIC_fnc_setIdle clears task-scoped recovery and recon fields alongside standard task state |
+| t_letgo | 0.7 | a group that leaves command while a script of its own leads it is let go (AIC_fnc_letGo), and an order is given in one frame (AIC_fnc_issueOrder) |
+| t_enemy_power | 0.1 | enemy power estimate and the retreat at a lost HQ: one enemy group near several hostile villages counts once (AIC_fnc_effectiveEnemyPower), the trend told to Jev does not follow own losses (AIC_fnc_jevState), and with the HQ ... |
+| t_air_requests | 0.1 | requests for air and smoke that compete (AIC_fnc_supportCycle / tasksAir): one enemy aircraft on the move is intercepted by one jet, not by a further one every cycle; the only jet goes for a gunship near our own before it ... |
+| t_ride_phase | 0.2 | the phases of a helicopter ride, checked cycle by cycle (PR #18 follow-up): - a first squad giving up in the air hands the ride to the rider squad aboard, whose own checks then order the landing (AIC_fnc_transportCycle) - ... |
+| t_broken_ride | 0.1 | a vehicle that got stuck on a ride is not given to the next squad right away |
+| t_recover_base | 0.3 | a base that falls while broken squads are on their way to it (AIC_fnc_recoverCycle): a ride on the ground ends at once and the squad goes to the other base, one in the air is flown on but not into the lost base |
+| t_fall_back | 1.2 | squads that are beaten in the same fight fall back together: two of three squads side by side break |
+| t_rally_intel | 0.3 | where a broken group falls back to (AIC_fnc_rallyPoint / rallySpot): to its own HQ, also when that is threatened or it stands in it, not through the enemy to a held place beyond him; a recon's crew is not marked as passengers ... |
+| t_soak | 4.1 | soak: two live commanders with bases, objectives and mixed forces fight for AIC_T_SOAK s (default 240); the runner greps the RPT for script errors |
+
+## aic_scenarios.Stratis
+
+9 tests, 48 min.
+
+| Test | Min | What it is about |
+|---|---|---|
+| t_fortify | 1.0 | AIC_fnc_fortifyCycle / fortifyPlan: the held airfield base and a town dig in; placement rules, manning, service point, reuse by the next owner |
+| t_para_flow | 7.3 | a whole paradrop ride: findTransport picks the transport plane at the held airfield, the squad walks to it and boards, the plane flies to the drop zone, the stick jumps, the squad lands and takes its order, the plane lands ... |
+| t_heli_ride | 7.5 | a whole helicopter ride: a squad near the airbase ordered to defend a town 4 km away gets the base's transport helicopter (issueOrder -> findTransport -> orderTransport), boards, flies, is set down short of the town, takes ... |
+| t_heli_twice | 10.2 | a transport helicopter flies two rides in a row: it carries a squad to a town, flies home, lands at the base; a second squad at the base gets it next and it takes off again with them aboard (owner's report: after its first ... |
+| t_heli_riders | 4.7 | several squads per helicopter (AIC_fnc_joinRide): a Huron at the base gets one squad for a town 3 km out; a second squad near by, ordered the same way a moment later, joins that ride as a rider instead of waiting for a ... |
+| t_landings | 8.6 | R04: transport helicopters land with two squads aboard at eight places of the island at once |
+| t_ropes | 0.1 | fast-rope building blocks: rope points on the vanilla helicopters (each with a clear drop, none on one without cargo seats), the rope pose, and the hover spot search (a town street, open ground, never water) |
+| t_fastrope | 4.7 | a whole fast-rope insertion: a squad at the airbase is flown into Agia Marina by a Ghost Hawk and fast-ropes down into a street (orderTransport with "ROPE"); the helicopter hovers (never lands there), the men come down the ... |
+| t_hot_lz | 4.4 | a fast landing under fire: a squad ordered to ATTACK a place held by a real enemy squad (known to the commander) is flown in by a Ghost Hawk; the ride is HOT on its own (orderTransport picks it), the helicopter comes in low ... |
+
+## aic_stress.Altis
+
+1 test, 3 min, not in the default run.
+
+| Test | Min | What it is about |
+|---|---|---|
+| t_stress | ? | stress: two large armies (AIC_T_GROUPS groups per side), server FPS without and with the commanders, cycle wall time, per-step cost (AIC_ns "profile"), one unscheduled cycle per side for the pure CPU cost of every step |
