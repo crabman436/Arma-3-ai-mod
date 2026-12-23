@@ -503,6 +503,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `lateReports` | true | What a squad sees reaches the commander 15 to 75 seconds later, with a rough position and strength; a squad that is wiped out first has told nobody, and old reports fade (off: he knows at once and exactly) |
 | `airDefenceFirst` | true | The commander remembers known anti-air weapons. One that keeps his aircraft away, or stands near his next target, is shelled first (or attacked on the ground); helicopters and planes go in when it is destroyed or held down (see "Enemy air defences and guns"). Off: aircraft only stay away from anti-air weapons seen in the last few minutes |
 | `gunsMove` | true | Guns that fire are located within a minute and shelled by the enemy's guns, so batteries change position after every fire mission with high explosive (not after smoke or flares, and not while no enemy has guns): vehicles drive on, mortar crews carry their mortar (see "Enemy air defences and guns"). A battery answers the enemy's guns only when no assault waits for its fire or its smoke. Off: this commander's guns stay where they are and do not answer the enemy's |
+| `gunsLeaveAtOnce` | true | Needs `gunsMove`. A battery that has fired before an assault changes position at once; the smoke for the assault comes from another battery or from its new position. Off: it waits for the smoke where it fired from |
 | `ambushes` | true | A place near the enemy (a place he holds, or where he was seen in the last ten minutes) with three or more squads sends half a squad out to lie in wait at the road the enemy would come by (see "Ambushes, feints and early withdrawals"). Off: nobody goes out, and no mines are laid |
 | `feints` | true | While the main attack of an operation is on its way, one or two squads that can be spared show themselves at another enemy place, fire at it and do not go in, so the enemy's reserve goes the wrong way (needs `operations`) |
 | `plannedWithdrawal` | true | An army on the defensive leaves an outlying place in time, before a much stronger enemy is there. The strongest squad covers the others and follows (never from a base; needs `frontPostures`). Off: a place is given up only when it cannot be held any more |
@@ -2177,9 +2178,12 @@ battery changes
 position after such a mission, as long as an enemy has guns to answer with (not
 after smoke or flares): vehicles drive about 400 m, crews carry their mortar
 120 m and set it up again. They stay close to their first position, and a battery that has
-begun a smoke screen finishes it first; one that fired before an assault stays
-40 seconds longer to lay its smoke. The setting is per commander: with it
-off, his guns neither move nor answer.
+begun a smoke screen finishes it first. A battery that fired before an assault
+leaves at once too: another one lays the smoke for the assault, or the same one
+from its new position (`gunsLeaveAtOnce`; off: it stays up to 40 seconds longer
+for the smoke, and is what the enemy's guns hit). The enemy answers the guns
+that fired last, and nobody after two minutes. Both settings are per commander: with
+`gunsMove` off, his guns neither move nor answer.
 
 ### Ambushes, feints and early withdrawals
 

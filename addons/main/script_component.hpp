@@ -1118,14 +1118,14 @@
 #define AIC_GUN_AREA 300
 #define AIC_GUN_STAY 75
 // s the battery that fired before an assault stays after its last round has
-// landed, for the smoke when the assault goes in
+// landed, for the smoke when the assault goes in (setting "gunsLeaveAtOnce" off)
 #define AIC_GUN_SMOKE_WAIT 40
 #define AIC_GUN_SILENT 12
 #define AIC_GUN_LOCATE 60
 #define AIC_GUN_LOCATE_OFF 50
 #define AIC_GUN_ANSWER 300
 #define AIC_GUN_ANSWER_ROUNDS 4
-#define AIC_GUN_REPORT_MAX 180
+#define AIC_GUN_REPORT_MAX 120
 
 // ---------------------------------------------------------------- ambushes and mines
 // (AIC_fnc_ambushCycle) an enemy place within that many m; squads at home so

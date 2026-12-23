@@ -4,9 +4,11 @@
  *   A battery changes position after a fire mission (setting "gunsMove"),
  *   before the enemy's guns answer. Started by AIC_fnc_fireMission, waits
  *   until the last round is away, and for the rest of a smoke screen that has
- *   been begun ("smokeRequests"), AIC_GUN_STAY s at most; after the fire
- *   before an assault ("prepFired") for the assault's smoke, until
- *   AIC_GUN_SMOKE_WAIT s after the last round has landed. It takes no other
+ *   been begun ("smokeRequests"), AIC_GUN_STAY s at most. With setting
+ *   "gunsLeaveAtOnce" off also after the fire before an assault ("prepFired")
+ *   for the assault's smoke, until AIC_GUN_SMOKE_WAIT s after the last round
+ *   has landed; on, another battery lays it, or this one from its new
+ *   position. It takes no other
  *   mission than smoke then (AIC_fnc_artyGuns). Vehicles drive AIC_GUN_DRIVE m to another
  *   flat spot; a mortar or gun on the ground is taken down, carried
  *   AIC_GUN_WALK m by its crew (hidden meanwhile, the gunner has a pack on
@@ -47,9 +49,10 @@ waitUntil {
 };
 sleep 1;
 // the fire before an assault: the assault goes in when it has landed, and wants
-// its smoke then, not when the guns stand again
+// its smoke then, not when the guns stand again (setting "gunsLeaveAtOnce" off: who
+// waits here is what the enemy's guns answer)
 private _prep = _cmd getOrDefault ["prepFired", []];
-if (count _prep >= 3 && {(abs (_begun - (_prep select 1))) < 5} && {([_cmd, "useSmoke"] call AIC_fnc_getSetting) isEqualTo true}) then {
+if (!(([_cmd, "gunsLeaveAtOnce"] call AIC_fnc_getSetting) isEqualTo true) && {count _prep >= 3} && {(abs (_begun - (_prep select 1))) < 5} && {([_cmd, "useSmoke"] call AIC_fnc_getSetting) isEqualTo true}) then {
     _prep params ["_prepAt", "_shot", "_lands"];
     private _fnc_smokeDue = {
         private _a = ((values (_cmd getOrDefault ["assaults", createHashMap])) select {((_x getOrDefault ["pos", [0, 0, 0]]) distance2D _prepAt) < 50}) param [0, createHashMap];

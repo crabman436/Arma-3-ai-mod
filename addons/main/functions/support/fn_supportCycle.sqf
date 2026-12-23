@@ -394,8 +394,10 @@ if (_useArty) then {
     private _sideS = _cmd getOrDefault ["side", sideUnknown];
     // nearest battery with a free gun that can fire this kind at the point;
     // returns [group, hasCapableInRange] so callers distinguish busy vs impossible
+    // (_finish: also one about to change position, for the rest of a screen)
+    private _leaveAtOnce = ([_cmd, "gunsLeaveAtOnce"] call AIC_fnc_getSetting) isEqualTo true;
     private _fnc_battery = {
-        params ["_kind", "_target"];
+        params ["_kind", "_target", ["_finish", true]];
         private _found = grpNull;
         private _bestDist = 1e9;
         private _hasCapable = false;
@@ -404,7 +406,7 @@ if (_useArty) then {
             // (changing position, AIC_fnc_moveGuns: it is only busy)
             if (_grp getVariable ["AIC_gunsMoving", false]) then {
                 _hasCapable = true;
-                if (_kind isNotEqualTo "SMOKE") then { continue };
+                if (_kind isNotEqualTo "SMOKE" || { _leaveAtOnce && { !_finish } }) then { continue };
             };
             private _guns = [_grp, false, _kind, _target] call AIC_fnc_artyGuns;
             if (_guns isNotEqualTo []) then {
@@ -473,7 +475,7 @@ if (_useArty) then {
                         };
                         if (!surfaceIsWater _pWind && { _blk < 0 }) then { _p = _pWind; };
                     };
-                    (["SMOKE", _p] call _fnc_battery) params ["_grp", "_capable"];
+                    (["SMOKE", _p, _started || { _laid > 0 }] call _fnc_battery) params ["_grp", "_capable"];
                     if (_capable) then { _anyBattery = true; };
                     if (!isNull _grp) then {
                         _anyFreeCapable = true;
