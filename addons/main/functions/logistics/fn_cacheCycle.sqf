@@ -128,6 +128,8 @@ private _cached = 0;
 private _back = 0;
 private _men = 0;
 private _pulls = 0;
+// (the men sent into the running operation are counted one by one, AIC_fnc_operationCycle: stored ones would pass for dead)
+private _opN = (_cmd getOrDefault ["operation", createHashMap]) getOrDefault ["n", -2];
 {
     private _rec = _x;
     private _grp = _rec get "group";
@@ -188,7 +190,7 @@ private _pulls = 0;
         && { !(_grp getVariable ["AIC_noCache", false]) && { !(_grp getVariable ["AIC_noDynSim", false]) } }
         && { _task isEqualTo "IDLE" || { _task isEqualTo "DEFEND" && { (_rec getOrDefault ["garrisonDone", false]) isEqualTo true } } }
         && { (time - (_rec getOrDefault ["lastEngaged", -1e6])) > AIC_CACHE_CALM }
-        && { (_alive findIf { isPlayer _x || { !isNull objectParent _x } }) < 0 }
+        && { (_alive findIf { isPlayer _x || { !isNull objectParent _x } || { (_x getVariable ["AIC_operation", -1]) == _opN } }) < 0 }
         && { !([_lpos, _dist] call _fnc_near) };
     if (!_ok) then {
         _rec deleteAt "cacheSeen";

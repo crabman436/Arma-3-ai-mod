@@ -723,6 +723,8 @@ private _fnc_opReserveOk = {
     params ["_info", "_target"];
     private _id = _target get "id";
     if ((_target get "task") == "ATTACK") exitWith {_opTo != "" && {_id == _opTo}};
+    // (on the defensive, or without a place to wait at: for every place of ours)
+    if (_stance == "DEFENSIVE" || {count _opPlace == 0}) exitWith {true};
     _id != "" && {_id == (_opPlace getOrDefault ["id", ""])}
 };
 
@@ -1536,8 +1538,9 @@ private _fnc_release = {
 // The main effort, the attack that needs the most, takes all that is left;
 // the others up to AIC_ATTACK_MASS times what they need. A few groups per
 // cycle, so they set out one after another. Nobody joins while the army
-// draws breath after an operation
-if (_manageGarrisons && {_stance == "OFFENSIVE"} && {_attackForce > 0} && {_holdReason == ""} && {!_opGate || {count _op > 0}}) then {
+// draws breath after an operation. In BALANCED only the operation's reserve
+// goes, once it is sent in (AIC_fnc_operationCycle, "reserveTo")
+if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_opTo != ""}}} && {_attackForce > 0} && {_holdReason == ""} && {!_opGate || {count _op > 0}}) then {
     private _attacks = _staffedAttackTargets select {(_x get "kind") == "OBJ" && {!(_x getOrDefault ["walkIn", false])}};
     if (_attacks isEqualTo []) exitWith {};
     // all power attacking or on its way there
@@ -1580,7 +1583,8 @@ if (_manageGarrisons && {_stance == "OFFENSIVE"} && {_attackForce > 0} && {_hold
         {
             private _info = _cands select (_x select 2);
             private _res = _info get "opReserve";
-            if (!_res && {_out >= _force || {_new >= AIC_MASS_PER_CYCLE} || {(_target get "committed") >= _limit}}) exitWith {};
+            // (the reserve comes after those already on it: go on until it had its turn)
+            if (!_res && {_stance != "OFFENSIVE" || {_out >= _force} || {_new >= AIC_MASS_PER_CYCLE} || {(_target get "committed") >= _limit}}) then {continue};
             private _raw = _info get "rawPower";
             // (only what still fits in the attack force; the reserve was kept out of it)
             if (!_res && {(_out + _raw) > (_force * 1.05)}) then {continue};

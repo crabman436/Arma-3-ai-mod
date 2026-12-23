@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 
@@ -1901,13 +1902,34 @@ def check_mission_wiring(repo: pathlib.Path) -> list[str]:
     return errors
 
 
-def check_bash_syntax(repo: pathlib.Path) -> list[str]:
+def find_bash() -> str | None:
+    """Path of a bash that reads the runner, or None.
+
+    On Windows that is Git's own: outside Git Bash it is not on the PATH, and
+    a bash.exe found there instead starts WSL, which does not know C:\\ paths.
+    """
+    if sys.platform != "win32":
+        return shutil.which("bash")
+    git = shutil.which("git")
+    for folder in pathlib.Path(git).resolve().parents if git else ():
+        for rel in ("bin/bash.exe", "usr/bin/bash.exe"):
+            if (folder / rel).is_file():
+                return str(folder / rel)
+    return None
+
+
+def check_bash_syntax(repo: pathlib.Path) -> tuple[list[str], list[str]]:
+    """Returns (errors, warnings)."""
     runner = repo / "tests" / "run-arma-tests.sh"
-    res = subprocess.run(["bash", "-n", str(runner)], capture_output=True, text=True)
+    bash = find_bash()
+    if bash is None:
+        msg = "tests/run-arma-tests.sh: not checked, no bash found"
+        return ([], [msg]) if sys.platform == "win32" else ([msg], [])
+    res = subprocess.run([bash, "-n", str(runner)], capture_output=True, text=True)
     if res.returncode != 0:
         msg = (res.stderr or res.stdout).strip()
-        return [f"tests/run-arma-tests.sh: bash -n failed: {msg}"]
-    return []
+        return [f"tests/run-arma-tests.sh: bash -n failed: {msg}"], []
+    return [], []
 
 
 def main() -> int:
@@ -1930,7 +1952,9 @@ def main() -> int:
     errors.extend(check_script_component_hygiene(REPO))
     errors.extend(check_aic_ns_and_versions(REPO))
     errors.extend(check_mission_wiring(REPO))
-    errors.extend(check_bash_syntax(REPO))
+    bash_errs, bash_warns = check_bash_syntax(REPO)
+    errors.extend(bash_errs)
+    warnings.extend(bash_warns)
 
     if warnings:
         print(f"WARN: {len(warnings)} advisory warning(s):", file=sys.stderr)
@@ -1948,7 +1972,7 @@ def main() -> int:
         f"OK: {sqf_count} SQF files, CfgFunctions 1:1 ({len(registered_fns)} functions), "
         f"{len(cmd_table)} cmdTable commands ({len(unary_cmds)} unary), {len(settings_keys)} settings, "
         f"{len(remote_exec_targets)} CfgRemoteExec entries, module/macro/CONTRACT/version/clock/scope/style/blacklist checks, "
-        f"mission wiring, and bash -n passed."
+        f"mission wiring{'' if bash_warns else ', and bash -n'} passed."
     )
     return 0
 
