@@ -1107,11 +1107,13 @@
 // what is in store can be seen (AIC_fnc_depotCycle): stacks of each thing at a base, changes a
 // cycle, m behind a parked vehicle that stay free (AIC_fnc_depotSpots); two bases within SAME m, or
 // one inside the other, are one place (AIC_fnc_depotAt); a change waits WAIT s for nobody to see it, then only for players
-// within SIGHT m; what the stacks are made of (first one nearest to the truck)
+// within SIGHT m; one that is whole and within AWAY m of its place was only pushed and counts;
+// what the stacks are made of (first one nearest to the truck)
 #define AIC_DEPOT_STACKS 5
 #define AIC_DEPOT_PER_CYCLE 6
 #define AIC_DEPOT_BEHIND 7
 #define AIC_DEPOT_SAME 150
+#define AIC_DEPOT_AWAY 10
 #define AIC_DEPOT_WAIT 300
 #define AIC_DEPOT_SIGHT 40
 #define AIC_DEPOT_AMMO ["Box_NATO_AmmoVeh_F"]

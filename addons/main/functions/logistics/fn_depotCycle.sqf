@@ -7,9 +7,10 @@
  *   a base the side holds (AIC_fnc_depotSpots) stand stacks of ammunition,
  *   fuel or spare parts: all of them when the store is full, one less for
  *   each fifth that is gone.
- *     1. A stack that was blown up, thrown from its place or taken away
- *        since the last look: its share of what was there is lost, all with
- *        the last one.
+ *     1. A stack that was blown up, or thrown or carried more than
+ *        AIC_DEPOT_AWAY m from its place since the last look: its share of
+ *        what was there is lost, all with the last one. One that was only
+ *        pushed stays where it is now and counts as before.
  *     2. Stacks come and go with the store (AIC_fnc_baseStock), the one
  *        farthest from the truck first. AIC_DEPOT_PER_CYCLE changes a call,
  *        none where somebody stands or a player could see it
@@ -69,16 +70,20 @@ private _laid = false;
             private _has = (_depot get "stock") getOrDefault [_what, 0];
             private _stacks = (_depot get "stacks") getOrDefault [_what, _slots apply {objNull}, true];
             private _shown = (_depot get "shown") getOrDefault [_what, 0];
-            // (an explosion near by throws a box of a ton and a half 20 m)
-            {
-                if (alive _x && {(_x distance2D ((_slots select _forEachIndex) select 0)) > 2}) then {_x setDamage 1};
-            } forEach _stacks;
-            private _up = {alive _x} count _stacks;
+            // (an explosion near by throws a box of a ton and a half 20 m. A truck that backs too far only pushes
+            // one: it is left there. Destroying it would set off the others, putting it back might put it into the truck)
+            private _fnc_stands = {
+                params ["_i"];
+                private _o = _stacks select _i;
+                alive _o && {(_o distance2D ((_slots select _i) select 0)) <= AIC_DEPOT_AWAY}
+            };
+            private _up = 0;
+            {if ([_forEachIndex] call _fnc_stands) then {_up = _up + 1}} forEach _stacks;
             // --- 1. blown up
             if (_up < _shown) then {
                 private _lost = _has * (_shown - _up) / _shown;
                 [_cmd, _base, _what, _lost] call AIC_fnc_baseStock;
-                ["%1: %2 of %3 stacks of %4 at '%5' destroyed, %6 fillings lost, %7 left", [
+                ["%1: %2 of %3 stacks of %4 at '%5' destroyed or gone, %6 fillings lost, %7 left", [
                     _side, _shown - _up, _shown, _what, _base getOrDefault ["name", ""], _lost toFixed 1, (_has - _lost) toFixed 1
                 ]] call AIC_fnc_log;
                 _has = _has - _lost;
@@ -91,8 +96,9 @@ private _laid = false;
                 _want = ((_up max (ceil (_n - 0.2))) min (ceil (_n + 0.2))) min (count _slots);
             };
             private _due = _depot get "due";
-            private _wrecks = _stacks select {!isNull _x && {!alive _x}};
-            if (_want == _up && {_wrecks isEqualTo []}) exitWith {
+            private _wreck = false;
+            {if (!isNull _x && {!([_forEachIndex] call _fnc_stands)}) then {_wreck = true}} forEach _stacks;
+            if (_want == _up && {!_wreck}) exitWith {
                 _due deleteAt _what;
                 (_depot get "shown") set [_what, _up];
             };
@@ -101,11 +107,11 @@ private _laid = false;
                 params ["_p"];
                 [[_p]] call AIC_fnc_unseen || {_long && {(_players findIf {(_x distance2D _p) < AIC_DEPOT_SIGHT}) < 0}}
             };
-            // what is left of the destroyed ones, then the last ones that are too many
+            // what is left of the lost ones, then the last ones that are too many
             {
                 private _i = _forEachIndex;
                 private _o = _stacks select _i;
-                if (isNull _o || {alive _o} || {_made >= AIC_DEPOT_PER_CYCLE} || {!([getPosATL _o] call _fnc_unseen)}) then {continue};
+                if (isNull _o || {[_i] call _fnc_stands} || {_made >= AIC_DEPOT_PER_CYCLE} || {!([getPosATL _o] call _fnc_unseen)}) then {continue};
                 deleteVehicle _o;
                 _stacks set [_i, objNull];
                 _made = _made + 1;
@@ -113,7 +119,7 @@ private _laid = false;
             for "_i" from ((count _slots) - 1) to 0 step -1 do {
                 if (_up <= _want || {_made >= AIC_DEPOT_PER_CYCLE}) exitWith {};
                 private _o = _stacks select _i;
-                if (!alive _o || {!([(_slots select _i) select 0] call _fnc_unseen)}) then {continue};
+                if (!([_i] call _fnc_stands) || {!([getPosATL _o] call _fnc_unseen)}) then {continue};
                 deleteVehicle _o;
                 _stacks set [_i, objNull];
                 _up = _up - 1;
@@ -128,7 +134,9 @@ private _laid = false;
             {
                 if (_up >= _want || {_made >= AIC_DEPOT_PER_CYCLE}) exitWith {};
                 _x params ["_p", "_dir"];
-                if (!isNull (_stacks select _forEachIndex) || {(_p nearEntities [["CAManBase", "LandVehicle", "Air"], 4]) isNotEqualTo []} || {!([_p] call _fnc_unseen)}) then {continue};
+                if (!isNull (_stacks select _forEachIndex) || {(_p nearEntities [["CAManBase", "LandVehicle", "Air"], 4]) isNotEqualTo []}
+                    // (nor where one that was pushed stands now)
+                    || {((flatten (values (_depot get "stacks"))) findIf {!isNull _x && {(_x distance2D _p) < 2.5}}) >= 0} || {!([_p] call _fnc_unseen)}) then {continue};
                 private _o = createVehicle [_classes select (_forEachIndex % count _classes), _p, [], 0, "CAN_COLLIDE"];
                 if (isNull _o) exitWith {};
                 // (in line, as men put them down)
