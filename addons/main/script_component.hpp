@@ -31,12 +31,14 @@
 #define AIC_STUCK_TIMEOUT 180
 // a vehicle under way (more than FAR m to go) that has not got MOVE m further
 // for TIME s is stuck: it backs off, then (no player within PLAYER m) it is
-// set on clear ground up to SHIFT m away (AIC_fnc_freeVehicles)
+// set on clear ground up to SHIFT m away, at last on a road within ROAD m
+// (AIC_fnc_freeVehicles)
 #define AIC_JAM_TIME 25
 #define AIC_JAM_MOVE 10
 #define AIC_JAM_FAR 15
 #define AIC_JAM_PLAYER 200
 #define AIC_JAM_SHIFT 25
+#define AIC_JAM_ROAD 200
 #define AIC_JAM_CLEAR 40
 #define AIC_MOVE_THRESHOLD 20
 // the same order re-issued this often without the group moving: the group is

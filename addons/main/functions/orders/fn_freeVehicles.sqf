@@ -17,8 +17,10 @@
  *   What is done, one step per cycle:
  *     1.-2. it backs off a few metres (not with something behind it) and
  *           its driver plans the way again,
- *     3.    with no player within AIC_JAM_PLAYER m it is set on clear, level
- *           ground up to AIC_JAM_SHIFT m away, on the side it wants to go.
+ *     3.-5. with no player within AIC_JAM_PLAYER m it is set on clear, level
+ *           ground near by on the side it wants to go, farther each time (up
+ *           to AIC_JAM_SHIFT m),
+ *     6.    after that on the nearest road within AIC_JAM_ROAD m.
  *           With players near by it backs off again instead.
  *   Vehicles a headless client runs are judged by their waypoint, as their
  *   driver's plan is not known here.
@@ -106,7 +108,16 @@ private _seen = [];
             private _to = _v getDir _aim;
             private _size = ((boundingBoxReal _v) select 2) * 0.4 max 4;
             private _spot = [];
-            {
+            private _road = objNull;
+            if (_step >= 5) then {
+                private _best = AIC_JAM_ROAD;
+                {
+                    private _d = _x distance2D _v;
+                    if (_d < _best && {_d > 10} && {((getPosATL _x) nearEntities [["LandVehicle", "Man"], 10]) isEqualTo []}) then {_best = _d; _road = _x};
+                } forEach (_v nearRoads AIC_JAM_ROAD);
+                if (!isNull _road) then {_spot = getPosATL _road; _spot set [2, 0]};
+            };
+            if (_spot isEqualTo []) then {{
                 private _r = _x;
                 {
                     private _p = _v getPos [_r, _to + _x];
@@ -117,11 +128,15 @@ private _seen = [];
                             && {((boundingBoxReal _x) select 1 select 2) > 0.1}}) < 0}) exitWith {_spot = _p};
                 } forEach [0, 30, -30, 60, -60, 90, -90, 135, -135, 180];
                 if (_spot isNotEqualTo []) exitWith {};
-            } forEach [12, 18, AIC_JAM_SHIFT];
+            } forEach ([12, 18, AIC_JAM_SHIFT] select [((_step - 2) min 2), 3])};
             if (_spot isEqualTo []) exitWith {};
             _v setVehiclePosition [_spot, [], 0, "NONE"];
             [_v, "setVelocity", [0, 0, 0]] call AIC_fnc_do;
-            _done = format ["set on clear ground %1 m away", round (_pos distance2D _spot)];
+            if (!isNull _road) then {
+                private _next = (roadsConnectedTo _road) param [0, objNull];
+                if (!isNull _next) then {[_v, "setDir", _road getDir _next] call AIC_fnc_do};
+            };
+            _done = format ["is set on %1 %2 m away", ["the road", "clear ground"] select (isNull _road), round (_pos distance2D _spot)];
         };
         if (_done isEqualTo "") then {
             private _behind = _v getPos [_len + 4, _dir + 180];
@@ -147,8 +162,8 @@ private _seen = [];
         } else {
             [_v, "doMove", _aim] call AIC_fnc_do;
         };
-        // (measured from here on; the third step again after three pauses)
-        _v setVariable ["AIC_jam", [getPosATL _v, [time, time + 3 * AIC_JAM_TIME] select (_step >= 3), _step + 1, _first]];
+        // (measured from here on; the last step again after three pauses)
+        _v setVariable ["AIC_jam", [getPosATL _v, [time, time + 3 * AIC_JAM_TIME] select (_step >= 5), _step + 1, _first]];
         if (_done isNotEqualTo "") then {
             _helped = _helped + 1;
             ["%1: %2 of group %3 is stuck at %4, it %5", [_side, typeOf _v, groupId _grp, _pos apply {round _x}, _done]] call AIC_fnc_log;
