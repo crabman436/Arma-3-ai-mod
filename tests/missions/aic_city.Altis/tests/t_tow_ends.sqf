@@ -135,6 +135,7 @@ sleep 1;
 call _fnc_cycle;
 [_id, damage _car2 < 0.1 && { _off isNotEqualTo [] } && { (_off findIf { !isNull objectParent _x || { (_x distance2D _car2) < 400 } }) < 0 },
     format ["it is repaired, and its crew is not put aboard from %1 m away (damage %2)", _off apply { round (_x distance2D _car2) }, damage _car2]] call AIC_T_check;
+[_id, (_carG2 call _fnc_task) != "TOW", format ["and does not wait for it any longer (%1)", _carG2 call _fnc_task]] call AIC_T_check;
 _car2 setDamage 1;
 sleep 1;
 call _fnc_cycle;

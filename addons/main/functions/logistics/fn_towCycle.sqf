@@ -544,6 +544,15 @@ private _back = 0;
     };
     // its own crew
     [_v] call _fnc_men params ["_in", "_out"];
+    // (whoever is somewhere else by now is under command again, and may come back as a crew without a vehicle:
+    // no squad is asked in the meantime)
+    private _near = (_in + _out) apply {group _x};
+    private _gone = ((_w getOrDefault ["kept", []]) - (_w getOrDefault ["men", []])) select {alive _x && {!((group _x) in _near)}};
+    if (_gone isNotEqualTo []) then {
+        [objNull, _gone] call _fnc_freeCrew;
+        _w set ["kept", (_w get "kept") - _gone];
+        if (_in isEqualTo [] && {_out isEqualTo []}) then {_w set ["asked", (_w get "asked") max (_now - 60)]};
+    };
     if (_in isNotEqualTo []) then {
         if (!isNull (driver _v) && {alive (driver _v)}) exitWith {_w set ["gone", true]};
         if (local (_in select 0)) then {(_in select 0) enableAI "PATH"};
