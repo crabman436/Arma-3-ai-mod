@@ -2162,9 +2162,17 @@ through the engine's `ExtensionCallback` event.
    folder: the licences of the packages in it ask for that.
 3. Give the server a TypeSafe API key, one of:
    - the environment variable `TYPESAFE_API_KEY`,
-   - a file `aic_jev.key` (one line) in the game's working directory,
-   - at runtime: `"aic_jev" callExtension ["setKey", ["<key>"]]`.
-   The key is never logged.
+   - a file `aic_jev.key` (one line) in the game's working directory (the
+     folder the server is started from),
+   - at runtime: `"aic_jev" callExtension ["setKey", ["<key>"]]`, only from a
+     file that stays on the server, such as an addon loaded with `-serverMod=`.
+
+   **Never put the key into the mission**: not into `init.sqf`,
+   `initServer.sqf`, `description.ext` or an init field. Every player who joins
+   downloads the whole mission file, also the parts that only run on the
+   server, and can read the key in it and use it at your cost. If you have
+   already shared a mission with a key in it, make a new key at
+   [TypeSafe](https://console.typesafe.ai/keys) and withdraw the old one.
 4. Start the server. The RPT shows `[AIC] Jev available: <reason>` once a
    commander starts, or `[AIC] Jev unavailable: <reason>` when the extension
    or key is missing (the general then runs without advice).
