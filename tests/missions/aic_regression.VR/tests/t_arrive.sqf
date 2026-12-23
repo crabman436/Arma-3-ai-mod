@@ -29,13 +29,17 @@ private _fnc_own = { (_posts apply { [_x select 0, (_x select 0) getVariable ["A
 private _own = call _fnc_own;
 private _first = _own select { ((_x select 0) getVariable ["AIC_garrisonMoves", 0]) == 0 };
 private _there = { (_x call _fnc_off) < 3 } count _first;
-[_id, _there >= (count _first) - 1, format ["%1 of %2 men who kept their first position stand at it without anybody looking (off: %3)", _there, count _first, _first apply { round (_x call _fnc_off) }]] call AIC_T_check;
+// (at least three: were it nearly everybody who gives his up, this would say nothing)
+[_id, count _first >= 3 && { _there >= (count _first) - 1 }, format ["%1 of %2 men who kept their first position stand at it without anybody looking (off: %3)", _there, count _first, _first apply { round (_x call _fnc_off) }]] call AIC_T_check;
 // (who had to give one up, AIC_fnc_nextPost, stood below it for 12 to 20 s first and has a second way to
 // go: up to a minute more, still without a cycle)
 private _t = time;
 waitUntil { _own = call _fnc_own; ({ (_x call _fnc_off) < 3 } count _own) >= (count _own) - 1 || { sleep 3; time - _t > 60 } };
 private _at = _own select { (_x call _fnc_off) < 3 };
-[_id, count _at >= (count _own) - 1, format ["%1 of %2 men stand at their positions without anybody looking, %3 s later (off: %4, positions given up: %5)", count _at, count _own, round (time - _t), _own apply { round (_x call _fnc_off) }, _own apply { (_x select 0) getVariable ["AIC_garrisonMoves", 0] }]] call AIC_T_check;
+// (who finds no other one either has the place where he stands as his position: one at most)
+private _lost = _own select { ((_x select 0) getVariable ["AIC_garrisonMoves", 0]) > 0 && { ((_x select 0) getVariable ["AIC_buildingPos", []]) isEqualTo [] } };
+[_id, count _at >= (count _own) - 1 && { count _lost <= 1 }, format ["%1 of %2 men stand at their positions without anybody looking, %3 s later (off: %4, positions given up: %5, without one in the end: %6)",
+    count _at, count _own, round (time - _t), _own apply { round (_x call _fnc_off) }, _own apply { (_x select 0) getVariable ["AIC_garrisonMoves", 0] }, count _lost]] call AIC_T_check;
 diag_log text format ["AIC_TEST|%1|INFO|%2 of them within 1.2 m of it", _id, { (_x call _fnc_off) < 1.25 } count _own];
 call _fnc_cycle;
 private _settled = _own select { ((_x select 0) getVariable ["AIC_garrisonSpot", []]) isNotEqualTo [] };
