@@ -1207,14 +1207,6 @@ if (_useAir && {_flyWeather}) then {
 
     if (_available isEqualTo []) exitWith {};
 
-    // own and allied troops: no strike on top of them. Every unit counts, not
-    // only group leaders (spread squads, sentries, dismounted crews)
-    private _fnc_friendly = {
-        params ["_s"];
-        _s isEqualTo _side
-        || { _s in [west, east, independent] && { (_side getFriend _s) >= AIC_HOSTILE_FRIEND } }
-    };
-
     // ------------------------------------------------------------ air intercept (CAP)
     // one aircraft against the nearest of these airborne contacts, unless each has its own
     private _fnc_intercept = {
