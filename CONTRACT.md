@@ -38,6 +38,8 @@ Keys of `AIC_ns`:
 | `"playerTaskN"` | number | tasks made so far for players of all sides (`AIC_fnc_playerTask`); may be missing |
 | `"playerMenus"` | HashMap: owner -> `[unit, entries]` | what each player's machine was last told about its support menu (`AIC_fnc_playerMenuCycle`, server); may be missing |
 | `"playerMenu"` | `[unit, ids]` | our entries in this player's support menu (`AIC_fnc_playerMenu`, his machine); may be missing |
+| `"playerMaps"` | HashMap: owner -> `[side, places]` | what each player's machine was last told about his commander's places (`AIC_fnc_playerMapCycle`, server); may be missing |
+| `"mapMarkers"` | array of marker names | the local markers of those places (`AIC_fnc_playerMap`, his machine); may be missing |
 | `"commanders"` | HashMap: side -> commander HashMap | running commanders; read with `AIC_fnc_getCommander`, written only by `createCommander` / `removeCommander` |
 | `"objectiveModules"` | array of `AIC_ModuleObjective` logics | written by `AIC_fnc_moduleObjective`, read by `collectObjectives` / `moduleCommander` |
 | `"debug"` | bool, default false | `AIC_fnc_log` also echoes to `systemChat`; extra debug logging in subsystems |
@@ -381,6 +383,7 @@ when, repeated only after `AIC_REPORT_HOLD_REPEAT` s, and `"reserves"`),
 | `"reportToPlayers"` | true | side-chat reports to players on the side |
 | `"reportRoutineMax"` | 20 | `AIC_fnc_report` leaves out rides, garrison moves, broken groups, wounded brought back and orders issued with more groups than this |
 | `"playerTasks"` | true | the operation's main attack is a task for the side's players (`AIC_fnc_playerTask`) |
+| `"playerMap"` | true | his places and their owners on the map of the side's players (`AIC_fnc_playerMapCycle`) |
 | `"playerFire"` | 180 | s between two fire missions of a squad led by a player (`AIC_fnc_playerFire`); 0 = off |
 | `"playerTrucks"` | true | a squad led by a player can ask for an ammunition truck or a ride (`AIC_fnc_playerTruck`) |
 | `"artyCooldown"` | 120 | seconds between fire missions of a battery (`"firePlan"` off: of the side) |
@@ -672,6 +675,8 @@ Functions added by a later step are described in the section of that step.
 - `AIC_fnc_playerAsk` — `[pos, kind] call` on a player's machine, from his support menu: sends `AIC_fnc_playerFire` or `AIC_fnc_playerTruck` to the server.
 - `AIC_fnc_playerFire` — `[unit, pos, kind(optional, "HE" / "SMOKE")] call` → `""` when the guns fire, else the reason. Server; from another machine only for that player's own unit. Group variable `"AIC_fireNext"` (time of the next possible mission).
 - `AIC_fnc_playerMenuCycle` — `[commander, end(optional), madeUpList(optional, tests)] call` → `[[owner, entries], ...]` told now. Entries: `AIC_FireHE`, `AIC_FireSmoke` (artillery, `"playerFire"`), `AIC_TruckAmmo`, `AIC_TruckRide` (trucks, `"playerTrucks"`). Sends `AIC_fnc_playerMenu` when the unit or the entries of a connection are new (`"playerMenus"` in `AIC_ns`).
+- `AIC_fnc_playerMapCycle` — `[commander, end(optional), madeUpList(optional, tests)] call` → `[[owner, places], ...]` told now. A place is `[[x, y], radius, side, text]`. Sends `AIC_fnc_playerMap` when the places or their owners are new for a connection (`"playerMaps"` in `AIC_ns`).
+- `AIC_fnc_playerMap` — `[places] call` on a player's machine: local markers `mapAIC_area_<n>` and `mapAIC_icon_<n>`. Accepted from the server only.
 - `AIC_fnc_playerTruck` — `[unit, pos, "AMMO" / "RIDE"] call` → `""` when a truck is on its way, else the reason. Server; from another machine only for that player's own unit. Errand kind `"PLAYER"` (`AIC_fnc_errandStart`); group variable `"AIC_truck"` = the truck while it is his. `AIC_fnc_playerTruckWatch` — `[commander, record, truck, squad, job, to] spawn` sees it through and ends the errand.
 - `AIC_fnc_playerMenu` — `[entries] call` on a player's machine: class names in `CfgCommunicationMenu` (`BIS_fnc_addCommMenuItem`), kept in `"playerMenu"` of its `AIC_ns`. Accepted from the server only.
 - `AIC_fnc_playerTask` — `[commander, end(optional), alsoWithoutPlayers(optional)] call` → id of the open task or `""`. Server only, after `report` in every cycle and with `end` from `removeCommander`. Commander keys `"playerTask"` = `[task id, objective id]`; `"playerTaskN"` in `AIC_ns` counts. Tasks are made and closed by `BIS_fnc_taskCreate` / `BIS_fnc_taskSetState` (ids `AIC_<side>_<n>`), which also serve players who join later.

@@ -403,6 +403,8 @@ class CfgFunctions
             class report {};
             class playerTask {};
             class playerMenuCycle {};
+            class playerMapCycle {};
+            class playerMap {};
             class playerMenu {};
             class playerAsk {};
             class updateDebugMarkers {};

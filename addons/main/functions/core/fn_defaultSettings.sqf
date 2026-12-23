@@ -52,6 +52,8 @@ createHashMapFromArray [
     ["reportRoutineMax", 20],
     // his main attack is a task on the map of his side's players (AIC_fnc_playerTask)
     ["playerTasks", true],
+    // his places and who holds them are on the map of his side's players (AIC_fnc_playerMapCycle)
+    ["playerMap", true],
     // s between two fire missions a squad led by a player can ask his guns for, 0 = none (AIC_fnc_playerFire)
     ["playerFire", 180],
     // a squad led by a player can ask for a truck with ammunition or for a ride (AIC_fnc_playerTruck)

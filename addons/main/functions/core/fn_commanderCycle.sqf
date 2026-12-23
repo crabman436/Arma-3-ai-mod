@@ -286,6 +286,7 @@ if (([_cmd, "debugMarkers"] call AIC_fnc_getSetting) isEqualTo true) then {
 [_cmd] call AIC_fnc_report;
 [_cmd] call AIC_fnc_playerTask;
 [_cmd] call AIC_fnc_playerMenuCycle;
+[_cmd] call AIC_fnc_playerMapCycle;
 if (_prof) then { ["debug+report"] call _fnc_prof; };
 }] call _fnc_piece;
 
