@@ -766,7 +766,8 @@ private _fnc_tooWeak = {
     // the place that lacks the least in this cycle, for the mission maker (AIC_fnc_checkAttack)
     private _lacks = (_target get "required") - _free;
     private _least = _cmd getOrDefault ["tooWeak", []];
-    if (count _obj > 0 && {_least isEqualTo [] || {_lacks < (_least select 0)}}) then {
+    // (none lacking: something else than the numbers keeps him from it)
+    if (count _obj > 0 && {_lacks > 0} && {_least isEqualTo [] || {_lacks < (_least select 0)}}) then {
         _cmd set ["tooWeak", [_lacks, _obj getOrDefault ["name", _target get "id"], _free, _target get "required"]];
     };
     private _lost = _obj getOrDefault ["lostTime", -1e6];

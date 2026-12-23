@@ -38,7 +38,15 @@ if ((_cmd getOrDefault ["stance", ""]) isEqualTo "DEFENSIVE") exitWith {
     private _now = [_cmd, "aggression"] call AIC_fnc_getSetting;
     // (he leaves the defensive at 0.9: AIC_fnc_determineStance)
     private _wanted = (ceil (10 * (0.9 / (_ratio max 0.01) - 0.5))) / 10;
-    private _help = if (_wanted <= 1 && { _wanted > _now }) then { format ["Aggression %1 would be enough (it is %2), or more troops.", _wanted, _now] } else { "He needs more troops." };
+    // (the staff officer's advice moves the limit: no number then)
+    private _advice = _cmd getOrDefault ["advice", createHashMap];
+    private _advised = _advice isEqualType createHashMap && { count (_advice getOrDefault ["posture", createHashMap]) > 0 };
+    private _help = switch (true) do {
+        case (_advised): { "The advice of Jev counts in this too. More troops help, or more Aggression." };
+        case (_wanted <= _now): { "He is just below the limit: a few more men are enough." };
+        case (_wanted <= 1): { format ["Aggression %1 would be enough (it is %2), or more troops.", _wanted, _now] };
+        default { "He needs more troops." };
+    };
     ["%1 has not attacked in %2 minutes: he stays on the defensive, with a strength of about %3 against about %4 of the enemy (a soldier counts 1). %5",
         [_side, _min, round _own, round _enemy, _help]] call AIC_fnc_note;
     "STANCE"
