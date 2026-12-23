@@ -40,7 +40,9 @@ private _records = (values (_cmd getOrDefault ["groupData", createHashMap])) sel
 private _order = [];
 {
     private _grp = _x getOrDefault ["group", grpNull];
-    if (isNull _grp || {(_x getOrDefault ["task", ""]) isNotEqualTo "DEFEND"} || {(_x getOrDefault ["type", ""]) isNotEqualTo "INF"}) then {continue};
+    if (isNull _grp || {(_x getOrDefault ["task", ""]) isNotEqualTo "DEFEND"} || {(_x getOrDefault ["type", ""]) isNotEqualTo "INF"}
+        // (a squad that holds out in its houses does not leave them for a gun)
+        || {"holdOut" in _x}) then {continue};
     private _tp = _x getOrDefault ["taskPos", []];
     if (!(_tp isEqualType []) || {count _tp < 2} || {(_tp distance2D _c) > _reach}) then {continue};
     private _leader = [_grp] call AIC_fnc_groupLeader;

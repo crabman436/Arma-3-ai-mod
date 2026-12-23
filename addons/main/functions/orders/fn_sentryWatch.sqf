@@ -88,6 +88,6 @@ _foundKeys sort true;
 (_foundData select ((_foundKeys select 0) select 1)) params ["_spotted", "_where"];
 private _revealTargets = (_foundKeys select [0, 3]) apply { (_foundData select (_x select 1)) select 0 };
 
-[_cmd, _group, _obj, _where, _revealTargets, format ["a sentry of group %1 spotted %2", groupId _group, typeOf _spotted]] call AIC_fnc_raiseAlarm;
+[_cmd, _group, _obj, _where, _revealTargets, format ["a sentry of group %1 spotted %2 %3 m out", groupId _group, typeOf _spotted, round (_where distance2D (_obj getOrDefault ["pos", _where]))]] call AIC_fnc_raiseAlarm;
 
 true
