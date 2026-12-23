@@ -2666,7 +2666,8 @@ from the RPT:
   keep each other waiting (`t_jam`),
   squads that trade blocks of a town to save way (`t_trade`),
   squads that keep marching under fire from far away (`t_steady`),
-  men who run to their positions in a fight (`t_post_run`),
+  men who run to their positions in a fight (`t_post_run`), the man with the
+  launcher who goes where he sees the APC (`t_launcher_posts`),
   groups that leave command (`t_letgo`),
   the Eden modules as a mission maker sets them (`t_module`),
   which group is a base's quick-reaction force and how long (`t_qrf`),
@@ -2699,8 +2700,7 @@ from the RPT:
   (`t_city`, `t_airfield`, `t_blocks`), their vehicles staying in their posts
   (`t_vehicle_posts`) where they have room to shoot (`t_field_of_fire`), men in
   houses who see out and stand where they are of use (`t_window_posts`,
-  `t_role_posts`), the man with the launcher who goes where he sees the APC
-  (`t_launcher_posts`), a town attacked and defended block by
+  `t_role_posts`), a town attacked and defended block by
   block (`t_sweep`, `t_defence`), squads that hold out in their houses
   (`t_hold_houses`), ambushes and mines (`t_ambush`),
   places that are ready when the battle begins (`t_ready`),

@@ -1,59 +1,51 @@
 // an anti-tank man of a garrison goes where he can see the enemy's vehicle (setting "launcherPosts",
-// AIC_fnc_launcherPosts): a real squad in the houses of Kavala, an armed APC on a street none of its
-// launchers can see, though other houses near them can. Shots are counted, not orders: none with the
-// setting off; on, he fires, and the next time from another place. Who may not fire does not stand in the
-// vehicle's view for longer than AIC_TUBE_AIM s
+// AIC_fnc_launcherPosts): a real squad in a house on open ground, a wall of containers in front of it, an armed APC
+// 120 m behind the wall, and a house on either side from which it can be seen. Shots are counted, not orders: none
+// with the setting off; on, he fires, and the next time from another place. Who may not fire does not stand in the
+// vehicle's view for longer than AIC_TUBE_AIM s. (The scene is built so that the case comes about: when it does not,
+// that is a failure, nothing is left out)
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "TUBES";
-private _loc = (nearestLocations [[3600, 13100, 0], ["NameCityCapital", "NameCity"], 2500]) param [0, locationNull];
-if (isNull _loc) exitWith { [_id, "no city near Kavala's grid on this map"] call AIC_T_skip };
-private _pos = locationPosition _loc;
+private _pos = [2500, 3000] call AIC_T_at;
 _pos = [_pos select 0, _pos select 1, 0];
 private _c = [west, [["launcherPosts", false], ["cacheDistance", 0], ["fortifyObjectives", false], ["replanOnContact", false], ["garrisonLife", false]]] call AIC_T_cmd;
 private _set = _c get "settings";
-private _obj = [_c, _pos, text _loc, 300, 3, "LOCATION"] call AIC_fnc_addObjective;
+private _obj = [_c, _pos, "TubeFarm", 150, 3, "MARKER"] call AIC_fnc_addObjective;
 _obj set ["owner", west];
-private _g = [west, _pos, 8] call AIC_T_realSquad;
-// (one man has the launcher: a rocket that hits his own window frame, or a fall when he is put in his house, ends all that follows)
-{ _x allowDamage false } forEach (units _g);
-sleep 1;
-[_c] call AIC_fnc_registerGroups;
-[_c] call AIC_fnc_updateGroups;
-private _rec = (_c get "groupData") get (hashValue _g);
-private _threat = _pos getPos [600, 90];
-{ _rec set _x } forEach [
-    ["task", "DEFEND"], ["objective", _obj get "id"], ["taskPos", _pos], ["home", _obj get "id"], ["garrisonToken", _g getVariable ["AIC_orderToken", 0]]
-];
-[_g, _pos, 120, _threat, false, 90] call AIC_fnc_garrisonBuildings;
-// (their walk is not what this is about)
-{
-    private _p = _x getVariable ["AIC_buildingPos", []];
-    if (_p isNotEqualTo []) then { _x setPosATL _p; _x setVariable ["AIC_garrisonSpot", _p] };
-    _x setVariable ["AIC_garrisonPos", nil];
-    doStop _x;
-} forEach (units _g);
-_rec set ["garrisonDone", true];
-// (a man who has just been sent off can stand at his old place again a moment after setPosATL)
-private _fnc_astray = { (units _g) select { private _s = _x getVariable ["AIC_garrisonSpot", []]; _s isNotEqualTo [] && { ((ASLToAGL getPosASL _x) distance _s) > 3 } } };
-for "_i" from 1 to 8 do {
-    sleep 0.25;
-    { _x setPosATL (_x getVariable "AIC_garrisonSpot"); doStop _x } forEach (call _fnc_astray);
-};
-sleep 1;
-private _tubes = (units _g) select { _x isNotEqualTo (leader _g) && { ([_x] call AIC_fnc_rocketsLeft) > 0 } && { ([_g, [_x]] call AIC_fnc_airDefence) == 0 } };
-[_id, _tubes isNotEqualTo [], format ["%1 men with a launcher, and their rockets: %2", count _tubes, _tubes apply { [secondaryWeapon _x, [_x] call AIC_fnc_rocketsLeft] }]] call AIC_T_check;
-if (_tubes isEqualTo []) exitWith {};
-private _astray = (call _fnc_astray) arrayIntersect _tubes;
-[_id, _astray isEqualTo [], format ["setup: they stand at their places (%1 do not)", count _astray]] call AIC_T_check;
-if (_astray isNotEqualTo []) exitWith {};
+private _place = _pos getPos [120, 0];
+_place = [_place select 0, _place select 1, 0];
+private _along = 90;
+private _threat = +_place;
 
-// a street that none of them sees, and that several places within 60 m of the first one do
+// --- the scene: his house, the containers two high 12 m in front of it, the houses beside it ---------------
+private _house = createVehicle ["Land_i_House_Big_02_V1_F", _pos, [], 0, "CAN_COLLIDE"];
+private _built = [_house];
+{
+    private _at = _pos vectorAdd [_x, 14, 0];
+    {
+        private _box = createVehicle ["Land_Cargo40_grey_F", _at, [], 0, "CAN_COLLIDE"];
+        _box allowDamage false;
+        // (the long side across his front)
+        (boundingBoxReal _box) params ["_a", "_b"];
+        if (((_b select 1) - (_a select 1)) > ((_b select 0) - (_a select 0))) then { _box setDir 90 };
+        _box setPosATL (_at vectorAdd [0, 0, _x]);
+        _box enableSimulationGlobal false;
+        _built pushBack _box;
+    } forEach [0, 2.6];
+} forEach [-12.2, 0, 12.2];
+private _beside = [38, -38] apply {
+    createVehicle ["Land_i_House_Big_02_V1_F", _pos vectorAdd [_x, 0, 0], [], 0, "CAN_COLLIDE"]
+};
+_built append _beside;
+{ _x allowDamage false } forEach _built;
+sleep 0.5;
+private _fnc_clean = { { deleteVehicle _x } forEach _built };
+
 private _fnc_line = {
     params ["_eye", "_at", "_man", ["_but", objNull]];
     (lineIntersectsSurfaces [_eye, (AGLToASL _at) vectorAdd [0, 0, 1.5], _man, _but, true, 1, "VIEW", "FIRE"]) isEqualTo []
 };
-private _man = _tubes select 0;
 // (as AIC_fnc_launcherPosts looks: the nearest AIC_TUBE_TRY places round him, none far from his leader)
 private _fnc_places = {
     params ["_from"];
@@ -63,18 +55,6 @@ private _fnc_places = {
     { _order pushBack [_x distance2D _from, _forEachIndex] } forEach _all;
     _order sort true;
     (_order select [0, AIC_TUBE_TRY - 5]) apply { _all select (_x select 1) }
-};
-// (the vehicle stands along the street: is there room for it, 3.4 x 8.6 m, between the houses?)
-private _fnc_room = {
-    params ["_at", "_dir"];
-    private _corners = [[-1.7, 4.3], [1.7, 4.3], [1.7, -4.3], [-1.7, -4.3]] apply { (_at getPos [_x select 1, _dir]) getPos [_x select 0, _dir + 90] };
-    ([[0, 1], [1, 2], [2, 3], [3, 0], [0, 2], [1, 3]] findIf {
-        private _a = _corners select (_x select 0);
-        private _b = _corners select (_x select 1);
-        ([0.8, 2] findIf {
-            (lineIntersectsSurfaces [[_a select 0, _a select 1, (getTerrainHeightASL _a) + _x], [_b select 0, _b select 1, (getTerrainHeightASL _b) + _x], objNull, objNull, true, 1, "GEOM", "FIRE"]) isNotEqualTo []
-        }) >= 0
-    }) < 0
 };
 // (nor do they see its roof, its bow or its stern: who sees a corner of it fires with the setting off as well)
 private _fnc_seen = {
@@ -89,20 +69,64 @@ private _fnc_seen = {
         }) >= 0
     }) >= 0
 };
-private _spots = [getPosATL _man] call _fnc_places;
-private _place = [];
-private _along = 0;
+// (each house beside it turned so that most of its places see the vehicle)
+private _turned = _beside apply {
+    private _h = _x;
+    private _best = [-1, 0];
+    {
+        _h setDir _x;
+        sleep 0.1;
+        private _n = { [(AGLToASL _x) vectorAdd [0, 0, AIC_VIEW_EYE], _place, objNull] call _fnc_line } count ([_h] call AIC_fnc_freePositions);
+        if (_n > (_best select 0)) then { _best = [_n, _x] };
+    } forEach [0, 45, 90, 135, 180, 225, 270, 315];
+    _h setDir (_best select 1);
+    _best
+};
+sleep 0.2;
+
+// --- the squad in his house, the man with the launcher on the lowest place ---------------------------------
+private _g = [west, _pos getPos [15, 180], 8] call AIC_T_realSquad;
+// (one man has the launcher: a rocket that hits his own window frame ends all that follows)
+{ _x allowDamage false } forEach (units _g);
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+private _rec = (_c get "groupData") get (hashValue _g);
+{ _rec set _x } forEach [
+    ["task", "DEFEND"], ["objective", _obj get "id"], ["taskPos", _pos], ["home", _obj get "id"], ["garrisonToken", _g getVariable ["AIC_orderToken", 0]], ["garrisonDone", true]
+];
+private _tubes = (units _g) select { _x isNotEqualTo (leader _g) && { ([_x] call AIC_fnc_rocketsLeft) > 0 } && { ([_g, [_x]] call AIC_fnc_airDefence) == 0 } };
+[_id, count _tubes == 1, format ["%1 men with a launcher, and their rockets: %2", count _tubes, _tubes apply { [secondaryWeapon _x, [_x] call AIC_fnc_rocketsLeft] }]] call AIC_T_check;
+if (_tubes isEqualTo []) exitWith { call _fnc_clean };
+private _man = _tubes select 0;
+private _low = [];
+{ _low pushBack [_x select 2, _forEachIndex] } forEach (_house buildingPos -1);
+_low sort true;
+private _in = _low apply { (_house buildingPos -1) select (_x select 1) };
 {
-    private _at = getPosATL _x;
-    (getRoadInfo _x) params ["", "", "_ped", "", "", "", "_beg", "_end", ["_bridge", false]];
-    _along = _beg getDir _end;
-    if (_ped || { _bridge } || { _at distance2D _man < 90 } || { !([_at, _along] call _fnc_room) } || { [_at, _along] call _fnc_seen }) then { continue };
-    private _see = _spots select { [(AGLToASL _x) vectorAdd [0, 0, AIC_VIEW_EYE], _at, _man] call _fnc_line };
-    if (count _see < 3) then { continue };
-    // (and from the first of them another one, for the second rocket)
-    if ((([_see select 0] call _fnc_places) findIf { [(AGLToASL _x) vectorAdd [0, 0, AIC_VIEW_EYE], _at, _man] call _fnc_line }) >= 0) then { _place = [_at select 0, _at select 1, 0]; break };
-} forEach ((_man nearRoads 260) select [0, 400]);
-if (_place isEqualTo []) exitWith { [_id, "no street there that only other houses see"] call AIC_T_skip };
+    private _p = _in param [_forEachIndex, []];
+    if (_p isEqualTo []) then { _x setPosATL (_pos getPos [14 + _forEachIndex, 180]); doStop _x; continue };
+    { _x params ["_u", "_k", "_v"]; _u setVariable [_k, _v] } forEach [[_x, "AIC_buildingPos", _p], [_x, "AIC_building", _house], [_x, "AIC_garrisonSpot", _p], [_x, "AIC_garrisonStance", "UP"]];
+    [_house, _x, _p] call AIC_fnc_claimPos;
+    _x setPosATL _p;
+    doStop _x;
+} forEach ([_man] + ((units _g) - [_man]));
+// (a man who has just been sent off can stand at his old place again a moment after setPosATL)
+private _fnc_astray = { (units _g) select { private _s = _x getVariable ["AIC_garrisonSpot", []]; _s isNotEqualTo [] && { ((ASLToAGL getPosASL _x) distance _s) > 3 } } };
+for "_i" from 1 to 8 do {
+    sleep 0.25;
+    { _x setPosATL (_x getVariable "AIC_garrisonSpot"); doStop _x } forEach (call _fnc_astray);
+};
+sleep 1;
+[_id, !(_man in (call _fnc_astray)), format ["setup: he stands at his place, %1 m from it", (_man distance (_man getVariable ["AIC_garrisonSpot", [0, 0, 0]])) toFixed 1]] call AIC_T_check;
+
+// (what the test needs: he sees no part of it, three of the places he would look at do, and from the first of
+// them another one, for the second rocket)
+private _see = ([getPosATL _man] call _fnc_places) select { [(AGLToASL _x) vectorAdd [0, 0, AIC_VIEW_EYE], _place, _man] call _fnc_line };
+private _more = if (_see isEqualTo []) then { 0 } else { { [(AGLToASL _x) vectorAdd [0, 0, AIC_VIEW_EYE], _place, _man] call _fnc_line } count ([_see select 0] call _fnc_places) };
+private _hidden = !([_place, _along] call _fnc_seen);
+[_id, _hidden && { count _see >= 3 } && { _more > 0 }, format ["setup: he does not see where it will stand (%1), %2 places round him do, %3 round the first of these; the houses beside his [places that see it, turned by]: %4", _hidden, count _see, _more, _turned]] call AIC_T_check;
+if (!_hidden || { count _see < 3 } || { _more == 0 }) exitWith { call _fnc_clean };
 
 (["O_APC_Wheeled_02_rcws_v2_F", _place] call AIC_T_veh) params ["_apc", "_apcG"];
 _apc allowDamage false;
@@ -129,8 +153,8 @@ AIC_T_rockets = [];
     }];
 } forEach (units _g);
 sleep 3;
-[_id, (_apc distance2D _place) < 2 && { ((vectorUp _apc) select 2) > 0.8 } && { ((crew _apc) findIf { alive _x }) >= 0 }, format ["setup: the APC stands in the street, %1 m from where it was put, upright %2", (_apc distance2D _place) toFixed 1, ((vectorUp _apc) select 2) toFixed 2]] call AIC_T_check;
-if ((_apc distance2D _place) >= 2) exitWith { AIC_T_rockets = nil };
+[_id, (_apc distance2D _place) < 2 && { ((vectorUp _apc) select 2) > 0.8 } && { ((crew _apc) findIf { alive _x }) >= 0 }, format ["setup: the APC stands behind the wall, %1 m from where it was put, upright %2", (_apc distance2D _place) toFixed 1, ((vectorUp _apc) select 2) toFixed 2]] call AIC_T_check;
+if ((_apc distance2D _place) >= 2) exitWith { AIC_T_rockets = nil; call _fnc_clean };
 private _fnc_look = {
     _c set ["knownEnemies", [createHashMapFromArray [
         ["pos", +_place], ["seenPos", +_place], ["posObj", _apc], ["known", [_apc]], ["type", "MECH"], ["power", 6], ["count", 3], ["side", east], ["lastSeen", time], ["airborne", false], ["group", _apcG]
@@ -159,7 +183,7 @@ private _fnc_phase = {
 // --- off ----------------------------------------------------------------------------------------------
 ([30, 1] call _fnc_phase) params ["_sentOff"];
 private _off = count AIC_T_rockets;
-[_id, _sentOff == 0 && { _off == 0 }, format ["off: an APC %1 m away on a street no launcher sees, %2 rockets in 30 s", round (_man distance2D _place), _off]] call AIC_T_check;
+[_id, _sentOff == 0 && { _off == 0 }, format ["off: an APC %1 m away that no launcher sees, %2 rockets in 30 s", round (_man distance2D _place), _off]] call AIC_T_check;
 
 // --- on -----------------------------------------------------------------------------------------------
 _set set ["launcherPosts", true];
@@ -182,7 +206,7 @@ if (_n > _off) then {
     private _moved = if (_two) then { ((AIC_T_rockets select (_n - 1)) select 1) distance ((AIC_T_rockets select _n) select 1) } else { 0 };
     [_id, _two && { _moved > 3 }, format ["a second rocket after %1 s: %2, %3 m from where the first came from", _later, _two, round _moved]] call AIC_T_check;
 };
-if (_sent == 0) exitWith { AIC_T_rockets = nil };
+if (_sent == 0) exitWith { AIC_T_rockets = nil; call _fnc_clean };
 // --- they may not fire: nobody stays standing in its view --------------------------------------------------
 _g setCombatMode "BLUE";
 // (who has none left is not sent)
@@ -210,3 +234,4 @@ waitUntil {
 [_id, _jobs > 0 && { _stood > 5 } && { _stood < AIC_TUBE_AIM + 6 }, format ["not allowed to fire: %1 jobs in 130 s, the longest time in its view %2 s", _jobs, round _stood]] call AIC_T_check;
 diag_log text format ["AIC_TEST|%1|INFO|rockets [who, m from the APC, at]: %2", _id, AIC_T_rockets apply { [name (_x select 0), round ((_x select 1) distance2D _place), round (_x select 2)] }];
 AIC_T_rockets = nil;
+call _fnc_clean;
