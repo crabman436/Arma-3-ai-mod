@@ -183,6 +183,8 @@ private _setG = _c get "settings";
 _setG set ["gunsLeaveAtOnce", true];
 _t = time;
 [_c, _mortarG, [_mortar], 0] spawn AIC_fnc_moveGuns;
+// (the new script has its first turn after this one: before that the battery still counts as free)
+waitUntil { _mortarG getVariable ["AIC_gunsMoving", false] || { time - _t > 5 } };
 private _a = (_c get "assaults") get "T";
 _a set ["state", "GO"];
 _a set ["goTime", time];
