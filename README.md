@@ -15,21 +15,28 @@ side to let two AI generals fight each other.
 
 ## Start here
 
-For mission makers: one page to get a first battle going. Load the mod first (see
-"Installing"). Everything named here is explained further down.
+For mission makers: one page to get a first battle going, in the order you need it.
+Everything named here is explained further down.
 
-**What to place**
-
-1. Troops in groups, as usual, and trucks, APCs or helicopters **with a crew** to
-   carry them. Give a side at least five squads; for less there is "Small mission" below.
-2. An **AI Commander** module for each side that gets a general: Systems (F5) >
-   Modules > AI Commander. Choose the **Side**. The other fields can stay as they are.
-3. A map marker named `aic_base_west`, `aic_base_east` or `aic_base_guer` (Independent)
-   where most of its troops stand: his headquarters. Without one it is the middle of
-   all his groups, which can be an empty field.
-4. If you want to say where the fighting happens: **AI Commander Objective** modules.
-
-Groups led by a player, or with a player in them, are left alone.
+1. **The mod.** Download the built mod and unpack it as the folder `@aic` (see
+   "Installing"; the green **Code** button is not it). Add it as a local mod in the
+   Arma 3 launcher, tick it and start the game.
+2. **The map.** Open the editor on a map with towns, such as Altis or Stratis. Put a
+   marker named `aic_base_west`, `aic_base_east` or `aic_base_guer` (Independent) where
+   most troops of that side will stand: the headquarters. Without one it is the middle
+   of all its groups, which can be an empty field. The towns near by are found without
+   you. To say yourself where the fighting happens, place **AI Commander Objective**
+   modules (Systems (F5) > Modules > AI Commander).
+3. **The troops.** Place them in groups, as usual, most of them at the headquarters, and
+   trucks, APCs or helicopters **with a crew** to carry them. Give a side at least five
+   squads; for less there is "Small mission" below. The enemy needs troops too, with a
+   general or without. Give yourself a soldier in a group of its own: groups led by a
+   player, or with a player in them, are left alone.
+4. **The module.** Place an **AI Commander** module for each side that gets a general
+   (Systems (F5) > Modules > AI Commander). Choose the **Side** and, for this first test,
+   tick Debug markers. The other fields can stay as they are.
+5. **Play.** Start the mission from the editor and open the map: the markers show what
+   the general knows and orders. What to expect is under "The first ten minutes" below.
 
 **The fields that matter most** (all in the AI Commander module)
 
@@ -56,7 +63,8 @@ go in together. In our test battles (about 45 groups a side, towns 2 km away) th
 first town fell after 14 to 23 minutes. About half of the army stays where it is.
 All these numbers come from our long test battles; small missions are not measured yet.
 
-**When nothing moves**, search the RPT log of the server for `[AIC]`:
+**When nothing moves**, search the RPT log of the server for `[AIC]` (in the editor that
+is your own game: the newest `.rpt` file in `%LOCALAPPDATA%\Arma 3`):
 
 - No line `Commander created for WEST: 46 groups, 5 objectives`: the mod is not
   loaded on the server, or the module waits for a trigger synced to it.
