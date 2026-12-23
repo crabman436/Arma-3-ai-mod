@@ -734,6 +734,20 @@ private _fnc_freePower = {
     _sum
 };
 
+// a place lost lately that is not attacked because there is too little for it: one line for
+// each loss, so that the log tells why no counter-attack came
+private _fnc_tooWeak = {
+    params ["_target", "_free"];
+    if ((_target get "task") != "ATTACK") exitWith {};
+    private _obj = [_cmd, _target get "id"] call AIC_fnc_getObjective;
+    private _lost = _obj getOrDefault ["lostTime", -1e6];
+    if ((_now - _lost) > AIC_LOST_LATELY || {(_obj getOrDefault ["weakSaid", -1]) isEqualTo _lost}) exitWith {};
+    _obj set ["weakSaid", _lost];
+    ["%1 plan: no counter-attack on '%2' yet, too weak: %3 of %4 power free, %5 of the enemy known there, lost %6 s ago", [
+        _side, _target get "id", round _free, round (_target get "required"), round (_target getOrDefault ["threat", 0]), round (_now - _lost)
+    ]] call AIC_fnc_log;
+};
+
 // those who follow an attack that set out as one force come in waves, not one
 // squad after the other: each of them would keep its assault waiting. Not once
 // it goes in, nor when it is too weak and waits for help
@@ -1478,6 +1492,7 @@ private _fnc_release = {
     };
 
     if (!_feasible) then {
+        if (!_holding) then {[_target, [_target, _cands] call _fnc_freePower] call _fnc_tooWeak};
         // release the members of an attack that cannot be supported
         if (_task == "ATTACK") then {[_target, false] call _fnc_release};
         // stable defenders stay on an unholdable defend (they are there already)
@@ -1599,6 +1614,7 @@ private _fnc_release = {
         if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
             ["%1 plan: attack on %2 not launched, only %3 of %4 power free", [_side, _target get "name", _staffed, _required]] call AIC_fnc_log;
         };
+        [_target, _staffed] call _fnc_tooWeak;
         continue;
     };
 

@@ -50,7 +50,10 @@
              incoming) is more than 2 power for AIC_DEFICIT_CYCLES cycles in
              a row (objective key "deficitCycles") are served first by
              deficit * priority (x 1.35 for threatened or frontline objectives
-             within 2500 m of a hostile objective). Donors: INF / MOTOR / MECH
+             within 2500 m of a hostile objective). What a place wants
+             because the one before it was lost (status "secondLine") is sent at
+             once, and only from the rear: from bases and from places
+             farther than AIC_SECOND_LINE_RANGE m from the lost one. Donors: INF / MOTOR / MECH
              / ARMOR groups, settled, not QRF/transport-only/AA/recovering/
              queued, home not threatened, canLeaveGarrison true. Bases are
              stripped first, then largest surplus, then role match (ARMOR/MECH
@@ -381,22 +384,25 @@ private _threats = (_cmd getOrDefault ["threats", []]) select {
 {
     if (!(_x in _status) && { ((_objById get _x) getOrDefault ["deficitCycles", 0]) > 0 }) then { (_objById get _x) set ["deficitCycles", 0]; };
 } forEach (keys _objById);
-// deficits: [-(deficit * priority), id, need]  (sort ascending = largest first)
+// deficits: [-(deficit * priority), id, need, how much of it only the rear sends]
+// (sort ascending = largest first)
 private _deficits = [];
 {
     private _need = (_y get "desired") - (_y get "present") - (_y getOrDefault ["incoming", 0]);
     private _obj = _objById getOrDefault [_x, createHashMap];
     // a deficit must last a few cycles before groups are moved for it
-    private _cycles = if (_need > 2) then { (_obj getOrDefault ["deficitCycles", 0]) + 1 } else { 0 };
+    // (what it wants because of a loss near by is no question of cycles)
+    private _line = _y getOrDefault ["secondLine", 0];
+    private _cycles = if (_need - _line > 2) then { (_obj getOrDefault ["deficitCycles", 0]) + 1 } else { 0 };
     if (count _obj > 0) then { _obj set ["deficitCycles", _cycles]; };
-    if (_cycles >= AIC_DEFICIT_CYCLES) then {
+    if (_cycles >= AIC_DEFICIT_CYCLES || { _line > 0 && { _need > 2 } }) then {
         private _prio = _obj getOrDefault ["priority", 1];
         if !(_prio isEqualType 0) then { _prio = 1; };
         private _oPos = _obj getOrDefault ["pos", []];
         private _frontline = ((_y getOrDefault ["threat", 0]) > 0)
             || { _oPos isEqualType [] && { count _oPos >= 2 } && { (_hostileObjPos findIf { (_x distance2D _oPos) <= 2500 }) >= 0 } };
         private _effPrio = (_prio max 0.1) * ([1, 1.35] select _frontline);
-        _deficits pushBack [-(_need * _effPrio), _x, _need];
+        _deficits pushBack [-(_need * _effPrio), _x, _need, [_need, _line] select (_cycles >= AIC_DEFICIT_CYCLES)];
     };
 } forEach _status;
 _deficits sort true;
@@ -430,8 +436,9 @@ if (_maxMoves > 0 && { _deficits isNotEqualTo [] }) then {
 
     {
         if (_moves >= _maxMoves) exitWith {};
-        _x params ["", "_targetId", "_need"];
+        _x params ["", "_targetId", "_need", "_fromRear"];
         private _target = _objById get _targetId;
+        private _lostAt = (_status get _targetId) getOrDefault ["lostAt", []];
         private _targetPos = _target get "pos";
         private _isUrban = (_target getOrDefault ["urban", false]) isEqualTo true;
         private _enemyArmor = (_threats findIf {
@@ -466,7 +473,10 @@ if (_maxMoves > 0 && { _deficits isNotEqualTo [] }) then {
                 };
                 private _dLeader = [_grp] call AIC_fnc_groupLeader;
                 if (!isNull _dLeader && { alive _dLeader }) then {
-                    _ranked pushBack [_baseRank, -_surplus, _roleRank, (getPosATL _dLeader) distance2D _targetPos, _forEachIndex];
+                    // (is it behind the front? the towns beside the lost one keep their squads)
+                    private _rear = _baseRank == 0 || { count _homeObj == 0 }
+                        || { (_lostAt findIf { (_x distance2D (_homeObj get "pos")) <= AIC_SECOND_LINE_RANGE }) < 0 };
+                    _ranked pushBack [_baseRank, -_surplus, _roleRank, (getPosATL _dLeader) distance2D _targetPos, _forEachIndex, _rear];
                 };
             };
         } forEach _donors;
@@ -474,6 +484,7 @@ if (_maxMoves > 0 && { _deficits isNotEqualTo [] }) then {
 
         {
             if (_moves >= _maxMoves || { _need <= 2 }) exitWith {};
+            if (_need <= _fromRear && { !(_x select 5) }) then { continue };
             private _entry = _donors select (_x select 4);
             _entry params ["_grp", "_rec"];
             private _power = _rec getOrDefault ["power", 0];
