@@ -1648,7 +1648,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `wholeSquads` | true | The teams of a squad that was split for an attack are one squad again soon after the town has fallen, once they are out of the fight. Full squads go to the next attack before those that have shrunk to five men or fewer, and a team does not go without the other one if that is near and free. Off: teams count as whole squads and find together some minutes later |
 | `stagedAssaults` | true | Ground attacks on objectives gather in an assembly area first and come in on a broad front (off: each group attacks as it arrives; `suppressiveFire`, `nightAssaults`, `attackStrengthCheck`, `hHour` and `marchWhileScouting` then do nothing) |
 | `ridesForAttack` | true | While an attack needs the trucks (ten minutes per operation at most) none goes for wounded who can wait, or tows; the squad with the longest way rides first; an empty truck on its way home takes the next squad; free trucks drive to the squads that attack next and pick up those on the march; help for a place of its own under attack comes before all of that; in calm times one truck (two of four or more) stands near the front |
-| `transportWaves` | true | Only with `walkFirst` off: a squad with more than 3 km to its attack waits for a vehicle to come back when that is faster than walking |
+| `transportWaves` | true | Only with `walkFirst` or `ridesForAttack` off: a squad with more than 3 km to its attack waits for a vehicle to come back when that is faster than walking |
 | `orderOfMarch` | false | Leave it off for now: in five test battles the columns of this version lost 22 of their 42 vehicles on the way to an attack, and those drove on alone. A better version is written, but it has not been tried in the game yet (see "Phased assaults"). When it is on, the squads of an attack get on at one loading place and its vehicles go there in a column, armour first, with fixed distances; empty trucks drive home together (off: each vehicle sets out by itself as soon as it is loaded) |
 | `safeRoads` | true | Vehicles with a long way to go drive round the places the enemy holds. If no road leads round them, squads get off before the enemy and walk the rest (off: everybody takes the shortest road) |
 | `shutRoads` | true | Needs `safeRoads`. If every road to an attack leads past another place the enemy holds, tanks, APCs and gun cars do not drive past him: they assemble where the road is still safe, or the commander uses them for something else (off: they drive on) |
@@ -2117,8 +2117,8 @@ free again. The attack itself still starts from the assembly area, with everybod
 together. Helicopters and the vehicles of a garrison fetch squads where they stand,
 as before.
 
-A **long attack comes in waves** that fit the vehicles there are. With `walkFirst`
-off (`transportWaves`) a squad with more than 3 km to go and no free vehicle waits
+A **long attack comes in waves** that fit the vehicles there are. With `walkFirst` or
+`ridesForAttack` off (`transportWaves`) a squad with more than 3 km to go and no free vehicle waits
 for one that is out, one squad per vehicle and up to 100 seconds per kilometre;
 all others set off on foot at once. With less than half its force at the
 assembly area and more on the way, the assault waits up to 20 minutes for the
