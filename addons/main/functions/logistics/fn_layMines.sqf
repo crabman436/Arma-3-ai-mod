@@ -34,7 +34,8 @@ for "_i" from 0 to (AIC_MINES - 1) do {
     private _p = (_road getPos [(_i - (AIC_MINES - 1) / 2) * 7, _dir]) getPos [1.4, _dir + ([90, -90] select (_i % 2))];
     _p set [2, 0];
     [_man, "doMove", _p] call AIC_fnc_do;
-    private _until = time + 45;
+    // (he may come from his place in the ambush, crouched)
+    private _until = time + 30 + (_man distance2D _p);
     waitUntil {sleep 1; !alive _man || {time > _until} || {(_man distance2D _p) < 3}};
     if (!alive _man || {(_man distance2D _p) > 12}) then {continue};
     [_man, "playActionNow", "PutDown"] call AIC_fnc_do;
