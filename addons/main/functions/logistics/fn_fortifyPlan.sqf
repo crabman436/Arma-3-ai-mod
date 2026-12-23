@@ -181,6 +181,8 @@ private _fnc_propOk = {
     !surfaceIsWater _p && { !([_p] call _fnc_onRunway) }
     && { (_parks findIf { ((_x select 0) distance2D _p) < (_x select 1) - 3 }) < 0 }
     && { (nearestTerrainObjects [_p, ["BUILDING", "HOUSE", "WALL", "FENCE", "ROCK", "ROCKS", "TREE"], 1.5, false, true]) isEqualTo [] }
+    // (nor in a building of the mission: something solid over it or in its place)
+    && { private _asl = AGLToASL [_p select 0, _p select 1, 0]; (lineIntersectsSurfaces [_asl vectorAdd [0, 0, 15], _asl vectorAdd [0, 0, 0.3], objNull, objNull, true, 1, "GEOM", "NONE"]) isEqualTo [] }
 };
 // a sandbag wall in front of a gun (long) and at its sides (short)
 private _fnc_sandbags = {

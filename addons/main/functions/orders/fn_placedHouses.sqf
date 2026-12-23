@@ -25,8 +25,12 @@
 params [["_pos", [], [[]]], ["_r", 0, [0]]];
 
 if (count _pos < 2 || { _r <= 0 }) exitWith { [] };
-// (getObjectType 1: part of the map)
-(nearestObjects [[_pos select 0, _pos select 1, 0], ["House", "Building"], _r, true]) select {
+// (getObjectType 1: part of the map. The few that are left are compared with the map's own to be sure)
+private _placed = (nearestObjects [[_pos select 0, _pos select 1, 0], ["House", "Building"], _r, true]) select {
     (getObjectType _x) != 1 && { alive _x } && { !isObjectHidden _x } && { (_x getVariable ["AIC_fortSide", sideUnknown]) isEqualTo sideUnknown }
     && { count (_x buildingPos -1) >= AIC_PLACED_ROOMS }
-}
+};
+if (_placed isEqualTo []) exitWith { [] };
+_placed - (nearestTerrainObjects [[_pos select 0, _pos select 1, 0], [
+    "HOUSE", "BUILDING", "CHURCH", "CHAPEL", "HOSPITAL", "FUELSTATION", "BUNKER", "FORTRESS", "RUIN", "LIGHTHOUSE", "VIEW-TOWER", "TRANSMITTER"
+], _r + 50, false, true])

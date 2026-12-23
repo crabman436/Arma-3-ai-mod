@@ -30,6 +30,12 @@ _obj set ["owner", east];
 private _l = [_obj] call AIC_fnc_garrisonLayout;
 [_id, (_empty get "houses") == 0 && { (_empty get "builtR") == 400 } && { (_l get "houses") == 16 } && { (_l get "builtR") < 200 },
     format ["built up to %1 m (before: %2 m), %3 houses", round (_l get "builtR"), _empty get "builtR", _l get "houses"]] call AIC_T_check;
+// (this one is no large place; one laid out as such gets a post beside a house)
+private _big = createHashMapFromArray [["pos", _at], ["radius", 390], ["layout", +_l]];
+{ (_big get "layout") set _x; } forEach [["large", true], ["builtR", 390]];
+private _post = [_big, 90, "core"] call AIC_fnc_garrisonPost;
+private _nearest = selectMin (_houses apply { _x distance2D (_post param [0, [0, 0, 0]]) });
+[_id, _nearest < 8, format ["a squad's post is beside a house (%1 m)", _nearest]] call AIC_T_check;
 private _g = [west, _at vectorAdd [-1200, 0, 0], 6] call AIC_T_squad;
 sleep 0.5;
 [_c] call AIC_fnc_registerGroups;
