@@ -16,7 +16,11 @@
         made once per owner and built AIC_FORT_PER_CYCLE items per cycle in
         all, so a place is dug in over a few minutes, until
         "fortifyMaxObjects" of the objects it built still stand (destroyed
-        ones free the budget). A place the side loses has its plan dropped;
+        ones free the budget) or the place has its share (objective key
+        "fortShare", AIC_fnc_fortShares). Nothing is put where somebody stands
+        or a vehicle drives past, nor on a parking place given to a vehicle:
+        that item goes to the end of the plan, and after AIC_FORT_TRIES cycles
+        with nothing else left to do it is dropped. A place the side loses has its plan dropped;
         retaken, it is planned again and what still stands is reused. Before an item is made, what stands there is
         reused: a static weapon of any class within 3 m or an object of the
         same class within 1.2 m counts as built. An empty static weapon another side's
@@ -26,6 +30,13 @@
         "AIC_fortSide". The camo net waits until the base's vehicle park is
         laid out (AIC_fnc_parkSlot) and goes over its middle; until then
         the place counts as done ("netPending") and the net is added later.
+
+        At the start of the commander (second parameter true, called again and
+        again by AIC_fnc_readyStart): only places with "readyUntil" in the
+        future, without the wait, AIC_READY_STEP objects a call. What a player
+        could see being put there (AIC_fnc_unseen) goes to the end of the plan
+        and waits (record "fort" key "look": how far the plan has been looked
+        through); the gunner is put into the gun if nobody sees him go.
 
         Manning. With setting "garrisonManStatics" a new static weapon gets
         a gunner at once from an infantry DEFEND group of the side at that
@@ -49,6 +60,7 @@
 
     Parameters:
         0: HASHMAP - commander
+        1: BOOL    - (optional) what he holds from the start, default false
 
     Returns:
         NUMBER - objects made this cycle
@@ -59,12 +71,12 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_cmd", createHashMap, [createHashMap]]];
+params [["_cmd", createHashMap, [createHashMap]], ["_start", false, [false]]];
 
 if (!isServer || { count _cmd == 0 }) exitWith { 0 };
 if !(([_cmd, "fortifyObjectives"] call AIC_fnc_getSetting) isEqualTo true) exitWith { 0 };
-if ((time - (_cmd getOrDefault ["fortifyTime", -1e6])) < AIC_FORT_INTERVAL) exitWith { 0 };
-_cmd set ["fortifyTime", time];
+if (!_start && { (time - (_cmd getOrDefault ["fortifyTime", -1e6])) < AIC_FORT_INTERVAL }) exitWith { 0 };
+if (!_start) then { _cmd set ["fortifyTime", time]; };
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
@@ -78,6 +90,25 @@ private _count = 0;
 private _dangers = ((_cmd getOrDefault ["knownEnemies", []]) + (_cmd getOrDefault ["threats", []]))
     select { _x isEqualType createHashMap && { (_x getOrDefault ["pos", []]) isEqualType [] } && { count (_x get "pos") >= 2 } };
 private _made = 0;
+private _step = [AIC_FORT_PER_CYCLE, AIC_READY_STEP] select _start;
+
+// nobody stands or drives where this is to be put, and no vehicle is to park there (`_parked`)
+private _fnc_free = {
+    params ["_p", "_cls"];
+    private _half = [2, 5] select (_cls isEqualTo AIC_FORT_TOWER);
+    (_parked findIf { (_x distance2D _p) < _half + 5 }) < 0
+    && { (_p nearEntities [["CAManBase"], _half]) isEqualTo [] }
+    && { ((_p nearEntities [["LandVehicle", "Air"], AIC_FORT_PASS]) findIf {
+        !(_x isKindOf "StaticWeapon") && { !(_x isKindOf "Air") || { isTouchingGround _x } } && {
+            (abs (speed _x)) > 3 || {
+                (boundingBoxReal [_x, "Geometry"]) params ["_lo", "_hi"];
+                (_x worldToModel _p) params ["_px", "_py"];
+                _px > (_lo select 0) - _half && { _px < (_hi select 0) + _half }
+                    && { _py > (_lo select 1) - _half } && { _py < (_hi select 1) + _half }
+            }
+        }
+    }) < 0 }
+};
 
 private _fnc_valid = { params ["_p"]; _p isEqualType [] && { count _p >= 2 } };
 
@@ -89,6 +120,9 @@ private _fnc_valid = { params ["_p"]; _p isEqualType [] && { count _p >= 2 } };
         _x deleteAt "fortHeldSince";
         // lost: planned afresh (and what stands reused) once it is ours again
         _x deleteAt "fort";
+        // (what it was given at the start is gone with it)
+        _x deleteAt "fortShare";
+        _x deleteAt "readyUntil";
     };
 } forEach _objectives;
 
@@ -132,7 +166,7 @@ private _fnc_man = {
         _u setVariable ["AIC_buildingPos", nil];
         _u setVariable ["AIC_garrisonSpot", nil];
         _static setVariable ["AIC_gunner", _u];
-        if (dynamicSimulationEnabled _grp) then {
+        if (dynamicSimulationEnabled _grp || { _start && { [[getPosATL _u]] call AIC_fnc_unseen } }) then {
             // parked, nobody near: assign and seat directly so he stays on wake
             _u setVariable ["AIC_garrisonPos", nil];
             [_u, "assignAsGunner", _static] call AIC_fnc_do;
@@ -160,7 +194,8 @@ private _cands = _objectives select {
     if !(_r isEqualType 0) then { _r = 250; };
     (_o getOrDefault ["owner", sideUnknown]) isEqualTo _side
     && { [_c] call _fnc_valid }
-    && { (time - (_o getOrDefault ["fortHeldSince", time])) >= AIC_FORT_HOLD }
+    && { ((_o getOrDefault ["fortShare", [0, 1]]) select 1) > 0 }
+    && { if (_start) then { (_o getOrDefault ["readyUntil", -1]) > time } else { (time - (_o getOrDefault ["fortHeldSince", time])) >= AIC_FORT_HOLD } }
     && { !((_o getOrDefault ["fort", createHashMap]) getOrDefault ["done", false])
         || { ((_o get "fort") getOrDefault ["side", sideUnknown]) isNotEqualTo _side }
         // the camo net that waited for the park, now that there is one
@@ -171,19 +206,19 @@ private _cands = _objectives select {
             !isNull _g && { alive leader _g } && { ((leader _g) distance2D _c) < _r }
         }) >= 0 }
 };
-// (bases and airfields first, then priority; sorted as [key, index]: never a HashMap as a sort key)
+// (at the start by their share's rank; later bases and airfields first, then priority; sorted as [key, index]: never a HashMap as a sort key)
 private _fields = call AIC_fnc_airfields;
 private _order = [];
 {
     private _o = _x;
     private _major = (_o getOrDefault ["isBase", false]) isEqualTo true
         || { (_fields findIf { ((_x select 1) distance2D (_o get "pos")) < ((_o getOrDefault ["radius", 250]) + 600) }) >= 0 };
-    _order pushBack [([0, 10] select _major) + (_o getOrDefault ["priority", 1]), _forEachIndex];
+    _order pushBack [if (_start) then { -((_o getOrDefault ["fortShare", [0, 0]]) select 0) } else { ([0, 10] select _major) + (_o getOrDefault ["priority", 1]) }, _forEachIndex];
 } forEach _cands;
 _order sort false;
 
 {
-    if (_made >= AIC_FORT_PER_CYCLE || { _count >= _max }) exitWith {};
+    if (_made >= _step || { _count >= _max }) exitWith {};
     private _obj = _cands select (_x select 1);
     private _fort = _obj getOrDefault ["fort", createHashMap];
     if ((_fort getOrDefault ["side", sideUnknown]) isNotEqualTo _side) then {
@@ -197,7 +232,41 @@ _order sort false;
     };
     private _items = _fort get "items";
     private _objects = _fort get "objects";
-    while { (_fort get "next") < (count _items) && { _made < AIC_FORT_PER_CYCLE } && { _count < _max } } do {
+    private _share = (_obj getOrDefault ["fortShare", [0, 1e9]]) select 1;
+    private _places = _obj getOrDefault ["parkPlaces", []];
+    private _parked = ((keys (_obj getOrDefault ["parkClaims", createHashMap])) apply { (_places param [_x, [[]]]) select 0 }) select { _x isNotEqualTo [] };
+    while { (_fort get "next") < (count _items) && { _made < _step } && { _count < _max } && { count _objects < _share } } do {
+        // the next one with nobody in the way comes first, at the start one that nobody sees
+        // either (the camo net is no hurry: the last one)
+        private _next = _fort get "next";
+        private _j = _next;
+        if (_start) then { _j = _next max (_fort getOrDefault ["look", 0]); };
+        while {
+            _j < count _items && {
+                (_items select _j) params ["", "_cls", "_p"];
+                if (_p isEqualTo "PARK") then { _start || { _next < (count _items) - 1 } } else {
+                    !([_p, _cls] call _fnc_free) || { _start && { !([[_p], [2, 5] select (_cls isEqualTo AIC_FORT_TOWER)] call AIC_fnc_unseen) } }
+                }
+            }
+        } do { _j = _j + 1; };
+        if (_start) then { _fort set ["look", _j + 1]; };
+        if (_j >= count _items) exitWith {
+            if (_start) exitWith {};
+            private _tries = (_fort getOrDefault ["tries", 0]) + 1;
+            _fort set ["tries", _tries];
+            if (_tries < AIC_FORT_TRIES) exitWith {};
+            // what stands there never leaves: done without (the camo net may still come)
+            private _rest = _items select [_next, count _items];
+            private _net = _rest select { (_x select 2) isEqualTo "PARK" };
+            _fort set ["items", (_items select [0, _next]) + _net];
+            ["%1: '%2' is dug in without %3 pieces, something stands there", [_side, _obj getOrDefault ["name", ""], (count _rest) - (count _net)]] call AIC_fnc_log;
+        };
+        _fort deleteAt "tries";
+        if (_j > _next) then {
+            private _item = _items select _j;
+            _items set [_j, _items select _next];
+            _items set [_next, _item];
+        };
         (_items select (_fort get "next")) params ["_kind", "_cls", "_pos", "_dir", "_role"];
         // the camo net waits for the park
         if (_pos isEqualTo "PARK") then {
@@ -255,13 +324,14 @@ _order sort false;
         _count = _count + 1;
         if (_kind isEqualTo "STATIC") then { [_obj, _o] call _fnc_man; };
     };
-    if ((_fort get "next") >= (count _items)) then {
+    if ((_fort get "next") >= (count (_fort get "items")) || { count _objects >= _share }) then {
         _fort set ["done", true];
         _fort set ["netPending", false];
         ["%1: '%2' is dug in (%3 objects)", [_side, _obj getOrDefault ["name", ""], count _objects]] call AIC_fnc_log;
     };
 } forEach _order;
 _cmd set ["fortifyCount", _count]; // (standing objects, for the debug log / missions)
+if (_start) exitWith { _made };
 
 // ---------------------------------------------------------------- service points and parks
 {
