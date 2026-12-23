@@ -21,6 +21,8 @@
  *   _groupData set [hashValue _grp, [_grp, _cmd] call AIC_fnc_newGroupRecord];
  */
 
+#include "\z\aic\addons\main\script_component.hpp"
+
 params [
     ["_group", grpNull, [grpNull]],
     ["_cmd", createHashMap, [createHashMap]]
@@ -33,6 +35,16 @@ private _key = hashValue _group;
 } forEach (_cmd getOrDefault ["assaults", createHashMap]);
 
 private _alive = if (isNull _group) then { [] } else { (units _group) select {alive _x} };
+// the crew of a vehicle and nobody else (a squad with a car is none, however few are left of it later)
+private _crewMen = _alive isNotEqualTo [] && {count _alive <= AIC_CREW_MEN} && {(_alive findIf {
+    private _man = _x;
+    private _veh = [_man] call AIC_fnc_vehicleOf;
+    isNull _veh || {_veh isKindOf "StaticWeapon"} || {
+        isNull (_man getVariable ["AIC_rest", objNull]) && {((fullCrew [_veh, "", false]) findIf {
+            (_x select 0) isEqualTo _man && {(toLowerANSI (_x select 1)) isNotEqualTo "cargo"} && {!(_x param [4, false])}
+        }) < 0}
+    }
+}) < 0};
 
 createHashMapFromArray [
     ["group", _group],
@@ -41,6 +53,8 @@ createHashMapFromArray [
     ["initialSize", (count _alive) max 1],
     // the men it was registered with, by class: AIC_fnc_refillGroup replaces its dead from it
     ["roster", _alive apply {typeOf _x}],
+    // a crew: goes home without its vehicle (AIC_fnc_updateGroups)
+    ["crewMen", _crewMen],
     // the leader at registration (AIC_fnc_groupEvent: "leaderLost" when he
     // falls; refreshed every cycle by AIC_fnc_updateGroups)
     ["leaderUnit", leader _group],

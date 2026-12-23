@@ -1133,6 +1133,11 @@
 // a crew of unarmed vehicles with at most this many extra men aboard is still
 // a transport-only crew (updateGroups)
 #define AIC_TRANSPORT_MAX_RIDERS 3
+// a crew: a group that came under command as the crew of a vehicle, with no more men
+// than this (newGroupRecord). Without a vehicle for AIC_CREW_LOST s it goes home and
+// fights no more (updateGroups)
+#define AIC_CREW_MEN 4
+#define AIC_CREW_LOST 20
 // degrees: an infantry defend sector this close to another defender's is
 // chosen again (issueOrder)
 #define AIC_SECTOR_MIN_GAP 30

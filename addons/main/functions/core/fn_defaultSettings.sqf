@@ -261,6 +261,9 @@ createHashMapFromArray [
     // (AIC_fnc_recoverCycle), and its dead are replaced at the base
     // (AIC_fnc_refillGroup): at most this many men per base an hour
     ["recoverBroken", true],
+    // so does a crew that has lost its vehicle, and it stays out of the attacks
+    // until it has one again (AIC_fnc_updateGroups)
+    ["crewsGoHome", true],
     // squads that break in the same fight gather at one spot, covered by the fire of
     // their neighbours, and small remnants become one squad there (AIC_fnc_rallySpot,
     // AIC_fnc_coverRetreat, AIC_fnc_joinRemnants)
