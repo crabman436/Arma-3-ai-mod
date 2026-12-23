@@ -23,6 +23,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_army.sqf",
     "tests\t_operation.sqf",
     "tests\t_reports.sqf",
+    "tests\t_convoy.sqf",
     "tests\t_postures.sqf",
     "tests\t_hc.sqf",
     "tests\t_hc_march.sqf",

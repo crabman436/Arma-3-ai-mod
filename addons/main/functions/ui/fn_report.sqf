@@ -189,6 +189,8 @@ if ((allPlayers findIf { (side group _x) isEqualTo _side && { !(_x isKindOf "Hea
     private _opRec = _cmd getOrDefault ["operation", createHashMap];
     _last set ["operation", [_opRec getOrDefault ["n", 0], _opRec getOrDefault ["main", ""], _opRec getOrDefault ["reserveTo", ""]]];
     _last set ["gaveUp", +(_cmd getOrDefault ["gaveUp", []])];
+    _last set ["shortOf", +(_cmd getOrDefault ["shortOf", createHashMap])];
+    _last set ["convoyLost", +(_cmd getOrDefault ["convoyLost", []])];
     _last set ["commit", _commit];
     _last set ["reserves", _reserves];
     _last set ["goes", _goes];
@@ -270,6 +272,9 @@ if (_abortRec isEqualType [] && { count _abortRec >= 2 } && { (_abortRec select 
 private _opRec = _cmd getOrDefault ["operation", createHashMap];
 private _opNow = [_opRec getOrDefault ["n", 0], _opRec getOrDefault ["main", ""], _opRec getOrDefault ["reserveTo", ""]];
 private _gaveUp = _cmd getOrDefault ["gaveUp", []];
+// stores that run out, convoys that were lost (AIC_fnc_convoyCycle)
+private _shortOf = _cmd getOrDefault ["shortOf", createHashMap];
+private _convoyLost = _cmd getOrDefault ["convoyLost", []];
 private _commit = (_advice getOrDefault ["commit", false]) isEqualTo true;
 if (!_commit && { count _last > 0 }) then {
     _commit = (_last getOrDefault ["pendingCommit", false]) isEqualTo true;
@@ -361,6 +366,8 @@ private _fnc_storeBaseline = {
     _target set ["abort", _abort];
     _target set ["operation", +_opNow];
     _target set ["gaveUp", +_gaveUp];
+    _target set ["shortOf", +_shortOf];
+    _target set ["convoyLost", +_convoyLost];
     _target set ["commit", _commit];
     _target set ["reserves", _reserves];
     _target set ["goes", _goes];
@@ -567,6 +574,19 @@ if (_opMain != "") then {
 if (count _gaveUp >= 3 && { _gaveUp isNotEqualTo (_last getOrDefault ["gaveUp", []]) }) then {
     _gaveUp params ["", "_from", "_to"];
     _parts pushBack format ["%1 cannot be held - its garrison pulls back to %2", _objNames getOrDefault [_from, _from], _objNames getOrDefault [_to, _to]];
+};
+
+// supplies
+private _lastShort = _last getOrDefault ["shortOf", createHashMap];
+{
+    private _new = _y - (_lastShort getOrDefault [_x, []]);
+    if (_new isNotEqualTo []) then {
+        _parts pushBack format ["%1 is running out of %2", _objNames getOrDefault [_x, _x],
+            (_new apply { switch (_x) do { case "ammo": { "ammunition" }; case "repair": { "spare parts" }; case "men": { "replacements" }; default { _x } } }) joinString ", "];
+    };
+} forEach _shortOf;
+if (count _convoyLost >= 2 && { _convoyLost isNotEqualTo (_last getOrDefault ["convoyLost", []]) }) then {
+    _parts pushBack format ["We lost the convoy to %1", _objNames getOrDefault [_convoyLost select 1, _convoyLost select 1]];
 };
 
 // assaults that failed or were called off (the advised abort is announced above)

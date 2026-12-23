@@ -38,7 +38,7 @@
  *   stays IDLE to chain directly to it this cycle. Otherwise, if far from its
  *   nearest base (> 1.5 x base radius), the truck is immediately issued RTB;
  *   else it goes IDLE. Trucks near any held friendly base (nearestBase) are
- *   filled up again. Target selection ranks needy vehicles by urgency
+ *   filled up again, as far as the base has it in store (AIC_fnc_baseStock). Target selection ranks needy vehicles by urgency
  *   (immobile/low fuel, combat vehicle type, empty combat ammo) weighted
  *   against distance.
  *
@@ -227,7 +227,8 @@ private _taken = [];
 } forEach _records;
 {
     private _rec = _x;
-    if ((_rec getOrDefault ["task", ""]) isNotEqualTo "SUPPLY") then {continue};
+    // (a convoy between bases: AIC_fnc_convoyCycle)
+    if ((_rec getOrDefault ["task", ""]) isNotEqualTo "SUPPLY" || {count (_rec getOrDefault ["convoy", createHashMap]) > 0}) then {continue};
     private _grp = _rec get "group";
     private _truck = [_grp] call _fnc_truck;
     private _target = _rec getOrDefault ["supplyTarget", objNull];
@@ -370,10 +371,13 @@ private _safe = createHashMap;
         && {count _refillPos >= 2}
         && {(_truck distance2D _refillPos) < (_refillR * 1.5)}) then {
         {
-            switch (_x) do {
-                case "repair": { [_truck, 0, 1] call _fnc_setCargoLocal; [_truck, "setRepairCargo", 1] call AIC_fnc_do };
-                case "fuel": { [_truck, 1, 1] call _fnc_setCargoLocal; [_truck, "setFuelCargo", 1] call AIC_fnc_do };
-                default { [_truck, 2, 1] call _fnc_setCargoLocal; [_truck, "setAmmoCargo", 1] call AIC_fnc_do };
+            // as far as the base has it (AIC_fnc_baseStock)
+            private _i = ["repair", "fuel", "ammo"] find _x;
+            private _has = [_truck, _i] call _fnc_getCargo;
+            if (_has < 0.99) then {
+                private _new = _has + ([_cmd, _refillObj, _x, 1 - _has] call AIC_fnc_baseStock);
+                [_truck, _i, _new] call _fnc_setCargoLocal;
+                [_truck, ["setRepairCargo", "setFuelCargo", "setAmmoCargo"] select _i, _new] call AIC_fnc_do;
             };
         } forEach ([_truck] call AIC_fnc_supplyRoles);
     };

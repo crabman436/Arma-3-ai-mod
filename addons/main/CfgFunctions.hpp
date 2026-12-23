@@ -173,6 +173,8 @@ class CfgFunctions
             class nearestBase {};
             class supplyRoles {};
             class supplyCycle {};
+            class baseStock {};
+            class convoyCycle {};
             class rearmVehicle {};
             class splitForRide {};
             class paradrop {};

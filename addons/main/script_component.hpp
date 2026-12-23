@@ -501,6 +501,21 @@
 // scoreObjectives, allocateForces)
 #define AIC_EST_HALF_LIFE 900
 #define AIC_EST_FRESH 120
+// stores of the bases (AIC_fnc_baseStock): truck fillings of fuel, ammunition and
+// spare parts and men a base can hold, what it starts with, how many times as
+// much the main base has, what arrives there from outside per hour (share)
+#define AIC_STOCK_LOADS 10
+#define AIC_STOCK_MEN 24
+#define AIC_STOCK_START 0.7
+#define AIC_STOCK_MAIN 4
+#define AIC_STOCK_ARRIVE 0.5
+// convoys (AIC_fnc_convoyCycle): sent when a base has less than LOW of something,
+// with LOAD of what it can hold; enemies within DANGER m of the way stop them
+#define AIC_CONVOY_LOW 0.5
+#define AIC_CONVOY_LOAD 0.4
+#define AIC_CONVOY_DANGER 500
+#define AIC_CONVOY_UNLOAD 45
+#define AIC_CONVOY_TIMEOUT 1500
 // late and rough reports (AIC_fnc_gatherIntel): s until a sighting reaches the
 // commander (at once within HQ m of him), how far off its position is at most,
 // how rough the first estimate of its strength, what an old report still weighs
