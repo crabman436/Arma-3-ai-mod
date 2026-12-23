@@ -190,6 +190,16 @@
 #define AIC_VIEW_TURN 30
 #define AIC_VIEW_TRY 10
 #define AIC_VIEW_SIDE 60
+// anti-tank men of a garrison go where they see the vehicle (AIC_fnc_launcherPosts, AIC_fnc_launcherWatch): s since it was seen;
+// m to it at most and at least; m to the new place, places looked at; s between two orders to aim, without a view of it, in all
+#define AIC_TUBE_FRESH 60
+#define AIC_TUBE_FAR 500
+#define AIC_TUBE_NEAR 30
+#define AIC_TUBE_WALK 60
+#define AIC_TUBE_TRY 40
+#define AIC_TUBE_AGAIN 8
+#define AIC_TUBE_LOST 40
+#define AIC_TUBE_TIME 180
 // every n-th infantry group of a large place holds the core (issueOrder)
 #define AIC_CORE_EVERY 4
 // in a large place one in so many car groups patrols, the others hold posts (garrisonCycle)

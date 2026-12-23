@@ -159,6 +159,9 @@ class CfgFunctions
             class postViews {};
             class postView {};
             class bestPost {};
+            class launcherPosts {};
+            class launcherWatch {};
+            class rocketsLeft {};
             class lookOut {};
             class garrisonLayout {};
             class fieldOfFire {};

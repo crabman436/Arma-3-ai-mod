@@ -245,6 +245,7 @@ if ((_cmd getOrDefault ["opening", false]) isEqualTo true) then {
 // 10. follow up on running orders
 [_cmd] call AIC_fnc_freeVehicles; if (_prof) then { ["freeVehicles"] call _fnc_prof; };
 [_cmd] call AIC_fnc_monitorOrders; if (_prof) then { ["monitorOrders"] call _fnc_prof; };
+[_cmd] call AIC_fnc_launcherPosts; if (_prof) then { ["launcherPosts"] call _fnc_prof; };
 [_cmd] call AIC_fnc_assaultCycle; if (_prof) then { ["assaultCycle"] call _fnc_prof; };
 
 // 10a. split squads back together, remnants into groups with room
