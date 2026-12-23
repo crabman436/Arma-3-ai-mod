@@ -147,6 +147,7 @@ private _COOLDOWN = 600; // s a group must stay at a new home before it can be m
 private _donorTypes = ["INF", "MOTOR", "MECH", "ARMOR"];
 private _useQRF = ([_cmd, "useQRF"] call AIC_fnc_getSetting) isEqualTo true;
 private _useMorale = ([_cmd, "useMorale"] call AIC_fnc_getSetting) isEqualTo true;
+private _keepPosts = ([_cmd, "keepPosts"] call AIC_fnc_getSetting) isEqualTo true;
 // groups with an order waiting in the queue (realism D) are spoken for
 private _queued = [_cmd] call AIC_fnc_queuedGroups;
 if !(_queued isEqualType createHashMap) then { _queued = createHashMap; };
@@ -482,7 +483,9 @@ if (_maxMoves > 0 && { _deficits isNotEqualTo [] }) then {
                     // (is it behind the front? the towns beside the lost one keep their squads)
                     private _rear = _baseRank == 0 || { count _homeObj == 0 }
                         || { (_lostAt findIf { (_x distance2D (_homeObj get "pos")) <= AIC_SECOND_LINE_RANGE }) < 0 };
-                    _ranked pushBack [_baseRank, -_surplus, _roleRank, (getPosATL _dLeader) distance2D _targetPos, _forEachIndex, _rear];
+                    // (setting "keepPosts": of the squads of a place the one with the fewest men at posts, then the nearest)
+                    private _held = if (_keepPosts) then { [_rec] call AIC_fnc_postsHeld } else { 0 };
+                    _ranked pushBack [_baseRank, -_surplus, _roleRank, 1e5 * _held + ((getPosATL _dLeader) distance2D _targetPos), _forEachIndex, _rear];
                 };
             };
         } forEach _donors;
@@ -624,6 +627,42 @@ if (_slice > 0) then {
     };
 } else {
     { _x call _fnc_idle; } forEach _entries;
+};
+
+// ------------------------------------------------------------ 4a. the posts before the patrols
+// those who held a place have gone and its patrols still walk round it: one squad a cycle comes in
+// (setting "keepPosts"), until as many hold it as patrol
+if (_keepPosts) then {
+    private _foot = createHashMap; // home -> [squads on DEFEND, squads on PATROL as [distance, index]]
+    {
+        _x params ["_grp", "_rec"];
+        private _home = _rec getOrDefault ["home", ""];
+        private _task = _rec getOrDefault ["task", ""];
+        if (
+            !(_home in _homeIds)
+            || { (_rec getOrDefault ["type", ""]) isNotEqualTo "INF" }
+            || { !(_task in ["DEFEND", "PATROL"]) }
+            || { (_rec getOrDefault ["objective", ""]) isNotEqualTo _home }
+        ) then { continue };
+        private _f = _foot getOrDefault [_home, [0, []], true];
+        if (_task isEqualTo "DEFEND") then { _f set [0, (_f select 0) + 1]; } else {
+            (_f select 1) pushBack [([_grp] call AIC_fnc_groupLeader) distance2D ((_objById get _home) get "pos"), _forEachIndex];
+        };
+    } forEach _entries;
+    {
+        _y params ["_hold", "_patrols"];
+        if (count _patrols <= _hold) then { continue };
+        _patrols sort true;
+        private _home = _x;
+        {
+            (_entries select (_x select 1)) params ["_grp", "_rec"];
+            // (not one with an order on its way, nor one in a fight)
+            if ((hashValue _grp) in _queued || { (time - (_rec getOrDefault ["lastEngaged", -1e6])) < 60 }) then { continue };
+            if ([_cmd, _grp, "DEFEND", (_objById get _home) get "pos", _home] call AIC_fnc_issueOrder) exitWith {
+                ["garrisonCycle: %1 patrol %2 takes over posts at '%3', %4 squads hold it and %5 patrol", [_side, groupId _grp, _home, _hold, count _patrols]] call AIC_fnc_log;
+            };
+        } forEach _patrols;
+    } forEach _foot;
 };
 
 // ------------------------------------------------------------ 5 & 6. stand-to & night sentries

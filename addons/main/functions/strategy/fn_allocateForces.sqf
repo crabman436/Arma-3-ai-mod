@@ -327,6 +327,7 @@ private _useRecon = ([_cmd, "useRecon"] call AIC_fnc_getSetting) isEqualTo true;
 private _marchEarly = _useRecon && {([_cmd, "marchWhileScouting"] call AIC_fnc_getSetting) isEqualTo true}
     && {([_cmd, "stagedAssaults"] call AIC_fnc_getSetting) isEqualTo true};
 private _useMorale = ([_cmd, "useMorale"] call AIC_fnc_getSetting) isEqualTo true;
+private _keepPosts = ([_cmd, "keepPosts"] call AIC_fnc_getSetting) isEqualTo true;
 // quick-reaction forces exist only with the garrison system (AIC_fnc_garrisonCycle)
 private _useQRF = _manageGarrisons && {([_cmd, "useQRF"] call AIC_fnc_getSetting) isEqualTo true};
 
@@ -717,6 +718,35 @@ private _fnc_mayLeave = {
     if ((_info get "outpost") isNotEqualTo []) exitWith {[_info, _target] call _fnc_outpostOk};
     private _home = [_info, _target] call _fnc_surplusHome;
     _home == "" || {([_home] call _fnc_homeSpare) >= (_info get "rawPower")}
+};
+
+// setting "keepPosts": the squads of one place change places in an order made with _fnc_cost, so that
+// those with the fewest men at posts and guns there go first (AIC_fnc_postsHeld). Which place gives how
+// many squads stays as it is, and so does who is on that target already. Each row of the order ends
+// with the index into _infos; changed in place
+private _fnc_postsLast = {
+    params ["_order", "_infos", "_target"];
+    if (!_keepPosts) exitWith {};
+    private _byHome = createHashMap; // home, with launchers or without -> [rows of the order, [men at posts, turn, index]]
+    private _armor = (_target getOrDefault ["armorThreat", 0]) > 0;
+    {
+        private _i = _x select (count _x - 1);
+        private _info = _infos select _i;
+        if ((_info get "type") != "INF" || {[_info, _target] call _fnc_onTarget} || {[_info, _target] call _fnc_onTargetQ}) then {continue};
+        private _home = [_info, _target] call _fnc_surplusHome;
+        if (_home == "") then {continue};
+        private _e = _byHome getOrDefault [[_home, _armor && {(_info get "antiArmor") > 0}], [[], []], true];
+        (_e select 0) pushBack _forEachIndex;
+        (_e select 1) pushBack [[_groupData getOrDefault [_info get "hv", createHashMap]] call AIC_fnc_postsHeld, _forEachIndex, _i];
+    } forEach _order;
+    {
+        _y params ["_rows", "_squads"];
+        _squads sort true;
+        {
+            private _row = _order select _x;
+            _row set [count _row - 1, (_squads select _forEachIndex) select 2];
+        } forEach _rows;
+    } forEach _byHome;
 };
 
 // commit-time check: asks AIC_fnc_canLeaveGarrison (reserves the surplus)
@@ -1578,6 +1608,7 @@ private _fnc_release = {
             _order = [];
             {_order pushBack [[_x, _target, _urbanWait] call _fnc_cost, _forEachIndex]} forEach _list;
             _order sort true;
+            [_order, _list, _target] call _fnc_postsLast;
         };
         call _fnc_sortCands;
         private _i = 0;
@@ -1715,6 +1746,7 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
         {_order pushBack [parseNumber !([_x, _target] call _fnc_onTarget), ([_x, _target] call _fnc_cost) - ([0, 1e9] select (_x get "opReserve")), _forEachIndex]} forEach _cands;
         if ([_target, _cands] call _fnc_waveWaits) then {_order = _order select {(_x select 0) == 0 || {(_cands select (_x select 2)) get "opReserve"}}};
         _order sort true;
+        [_order, _cands, _target] call _fnc_postsLast;
         {
             private _info = _cands select (_x select 2);
             private _res = _info get "opReserve";
@@ -1764,6 +1796,7 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
                 && {(_x get "task") in ["DEFEND", "PATROL", "IDLE"]}) then {_order pushBack [[_x, _wait] call _fnc_cost, _forEachIndex]};
         } forEach _rest;
         _order sort true;
+        [_order, _rest, _wait] call _fnc_postsLast;
         private _picked = 0;
         {
             if (_held >= _holdBack || {_picked >= _perCycle}) exitWith {};

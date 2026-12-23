@@ -69,6 +69,11 @@ createHashMapFromArray [
     // men for the guns come from different squads (AIC_fnc_manGuns); off: it stays empty until a squad
     // takes up its positions anew
     ["keepGunsManned", true],
+    // a place that gives squads away gives those without posts first (AIC_fnc_postsHeld), a patrol comes in
+    // when fewer squads hold the place than patrol round it, a squad that turned round for an attack keeps
+    // its new posts, and a gun without a man gets one when it is quiet too; off: distance and kind decide
+    // who goes, and the posts of those who left stay empty
+    ["keepPosts", true],
     // every vehicle of a garrison gets a post of its own at the approaches
     // of the place (AIC_fnc_garrisonVehicles); off: the group holds one
     // road spot on the threatened side

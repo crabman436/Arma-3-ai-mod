@@ -8,6 +8,8 @@
  *   a cycle, the one nearest to the enemy first, from somebody within AIC_GUN_NEAR m
  *   of it. Nobody jumps into a seat in which somebody was hit just now: a gun has
  *   to be empty for AIC_GUN_WAIT s first (object variable "AIC_emptyAt").
+ *   Where it is quiet (setting "keepPosts"): one gun a cycle, empty for AIC_GUN_QUIET s, by
+ *   a man from anywhere in the place. A squad that left took its gunners with it.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -25,20 +27,22 @@ params [["_cmd", createHashMap, [createHashMap]]];
 
 if (!isServer || {!(([_cmd, "keepGunsManned"] call AIC_fnc_getSetting) isEqualTo true)} || {!(([_cmd, "garrisonManStatics"] call AIC_fnc_getSetting) isEqualTo true)}) exitWith {0};
 private _side = _cmd getOrDefault ["side", sideUnknown];
+private _keep = ([_cmd, "keepPosts"] call AIC_fnc_getSetting) isEqualTo true;
 private _sent = 0;
 {
     private _obj = _x;
     private _pos = _obj getOrDefault ["pos", []];
     // (fought over: ours before, nobody's now)
     private _owner = _obj getOrDefault ["owner", sideUnknown];
-    if (count _pos < 2 || {(time - (_obj getOrDefault ["alertTime", -1e6])) > AIC_STANDTO_HOLD}
+    private _quiet = (time - (_obj getOrDefault ["alertTime", -1e6])) > AIC_STANDTO_HOLD;
+    if (count _pos < 2 || {_quiet && {!_keep || {_owner isNotEqualTo _side}}}
         || {_owner isNotEqualTo _side && {_owner isNotEqualTo sideUnknown || {(_obj getOrDefault ["prevOwner", sideUnknown]) isNotEqualTo _side}}}) then {continue};
     private _guns = (_pos nearEntities [["StaticWeapon"], (((_obj getOrDefault ["radius", 250]) min 200) max 30) + 50]) select {
         private _man = _x getVariable ["AIC_gunner", objNull];
         private _empty = alive _x && {!alive gunner _x} && {!alive _man || {(_man getVariable ["AIC_gunnerOf", objNull]) isNotEqualTo _x}};
         private _since = _x getVariable ["AIC_emptyAt", -1];
         if (!_empty) then {if (_since >= 0) then {_x setVariable ["AIC_emptyAt", nil]}} else {if (_since < 0) then {_x setVariable ["AIC_emptyAt", time]}};
-        _empty && {_since >= 0} && {(time - _since) >= AIC_GUN_WAIT} && {(locked _x) != 2} && {(_x getVariable ["AIC_fortSide", _side]) isEqualTo _side}
+        _empty && {_since >= 0} && {(time - _since) >= ([AIC_GUN_WAIT, AIC_GUN_QUIET] select _quiet)} && {(locked _x) != 2} && {(_x getVariable ["AIC_fortSide", _side]) isEqualTo _side}
             && {getNumber (configOf _x >> "artilleryScanner") != 1}
             && {((magazinesAllTurrets _x) findIf {(_x select 2) > 0}) >= 0}
     };
@@ -52,10 +56,10 @@ private _sent = 0;
     private _n = 0;
     {
         private _gun = _guns select (_x select 1);
-        if (_n >= AIC_GUNS_AT_ONCE) then {break};
+        if (_n >= ([AIC_GUNS_AT_ONCE, 1] select _quiet)) then {break};
         // (a dead man in the seat would be in the way)
         {if (!alive _x) then {[_x, "moveOut"] call AIC_fnc_do}} forEach crew _gun;
-        private _man = [_cmd, _obj, _gun, false, AIC_GUN_NEAR] call AIC_fnc_manGun;
+        private _man = [_cmd, _obj, _gun, false, [AIC_GUN_NEAR, 1e6] select _quiet, _quiet] call AIC_fnc_manGun;
         if (isNull _man) then {continue};
         _n = _n + 1;
         ["%1: a man of %2 takes over the empty %3 at '%4'", [_side, groupId group _man, typeOf _gun, _obj getOrDefault ["name", ""]]] call AIC_fnc_log;

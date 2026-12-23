@@ -89,6 +89,7 @@ private _fnc_angDiff = {
 
 // ------------------------------------------------------------ 5. stand-to
 private _standTo = 0;
+private _keepPosts = ([_cmd, "keepPosts"] call AIC_fnc_getSetting) isEqualTo true;
 private _threatByHome = createHashMap;
 private _fixed = ([_cmd, "vehiclePostsFixed"] call AIC_fnc_getSetting) isEqualTo true
     && { ([_cmd, "garrisonVehiclePosts"] call AIC_fnc_getSetting) isEqualTo true };
@@ -280,8 +281,9 @@ private _fnc_side = {
                             [_cmd, _grp, "PATROL", _homePos, _home] call AIC_fnc_issueOrder;
                         };
                     } else {
-                        // (vehicles stay in the posts they took, unless they came out of their parking places)
-                        if (_type isEqualTo "INF" || { !_fixed } || { (_rec getOrDefault ["standToParked", false]) isEqualTo true }) then {
+                        // (vehicles stay in the posts they took, unless they came out of their parking places;
+                        // so does a squad, setting "keepPosts": a new order would empty its posts and guns again)
+                        if ((_type isEqualTo "INF" && { !_keepPosts || { ([_rec] call AIC_fnc_postsHeld) == 0 } }) || { _type isNotEqualTo "INF" && { !_fixed || { (_rec getOrDefault ["standToParked", false]) isEqualTo true } } }) then {
                             private _oldSec = _rec getOrDefault ["defendSector", -1];
                             if (_type isEqualTo "INF") then { _rec set ["defendSector", -1]; };
                             if !([_cmd, _grp, "DEFEND", _homePos, _home, true] call AIC_fnc_issueOrder) then {

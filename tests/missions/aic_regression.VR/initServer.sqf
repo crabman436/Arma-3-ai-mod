@@ -60,6 +60,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_early_alarm.sqf",
     "tests\t_alarm_help.sqf",
     "tests\t_keep_guns.sqf",
+    "tests\t_keep_posts.sqf",
     "tests\t_postures.sqf",
     "tests\t_contested.sqf",
     "tests\t_command_post.sqf",
