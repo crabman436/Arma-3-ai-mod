@@ -623,6 +623,12 @@ if (_useArty) then {
             params ["_pt"];
             (_heldPlaces findIf { ((_x select 0) distance2D _pt) < ((_x select 1) + AIC_OBJ_THREAT_RANGE) }) >= 0
         };
+        // (the places whose enemies get the last shells too; without the fire plan nobody has listed them)
+        private _ownPlaces = if (_firePlan) then { _heldPlaces } else {
+            ((_cmd getOrDefault ["objectives", []]) select {
+                _x isEqualType createHashMap && { (_x getOrDefault ["owner", sideUnknown]) isEqualTo (_cmd getOrDefault ["side", sideUnknown]) } && { count (_x getOrDefault ["pos", []]) >= 2 }
+            }) apply { [_x get "pos", _x getOrDefault ["radius", 300]] }
+        };
         private _artyTargets = _threats select {
             private _pow = _x getOrDefault ["power", 0];
             private _cnt = _x getOrDefault ["count", 0];
@@ -895,7 +901,7 @@ if (_useArty) then {
                             _x params ["", "_bIdx", "_rawEta"];
                             (_batteries select _bIdx) params ["_battGrp", "_battGuns", "", "_spare"];
                             // (the last shells are for the assault that is forming up, or for who comes to a place of ours)
-                            if (_isPrepShot || { [_cPos] call _fnc_atOurs }) then { _spare = 1e6; };
+                            if (_isPrepShot || { (_ownPlaces findIf { ((_x select 0) distance2D _cPos) < ((_x select 1) + AIC_OBJ_THREAT_RANGE) }) >= 0 }) then { _spare = 1e6; };
                             if (_spare < 2) then { _why = "the last shells are for the assault that is forming up"; continue };
                             private _fireTarget = _target;
                             private _useLead = false;

@@ -6,7 +6,8 @@ private _id = "GUNRESERVE";
 (["B_Mortar_01_F", [0, -1000] call AIC_T_at] call AIC_T_veh) params ["_gun", "_battery"];
 private _c = [west, [
     ["gunsKeepReserve", false], ["firePlan", true], ["gunsMove", true], ["useArtillery", true], ["useAir", false], ["useTransport", false],
-    ["useSmoke", false], ["useIllumination", false], ["useHeadlessClients", false], ["jevEnabled", false], ["useMorale", false], ["artyCooldown", 120]
+    ["useSmoke", false], ["useIllumination", false], ["useHeadlessClients", false], ["jevEnabled", false], ["useMorale", false], ["artyCooldown", 120],
+    ["airDefenceFirst", true]
 ]] call AIC_T_cmd;
 private _set = _c get "settings";
 sleep 1;
@@ -23,14 +24,24 @@ _cmds set ["doArtilleryFire", { params ["", "_order"]; AIC_T_resFired pushBack [
 private _he = ((magazinesAllTurrets _gun) select { ([_x select 0, "HE"] call AIC_fnc_artilleryMagScore) >= 0 }) apply { _x select 0 };
 private _shell = _he param [0, ""];
 private _full = getNumber (configFile >> "CfgMagazines" >> _shell >> "count");
-// so many shells left, and its turn has come
+private _guns = [_gun];
+private _wrong = []; // loads that did not come out as wanted
+// so many shells left (a number for each gun), and its turn has come
 private _fnc_load = {
-    params ["_n"];
-    { if (([_x select 0, "HE"] call AIC_fnc_artilleryMagScore) >= 0) then { _gun removeMagazineTurret [_x select 0, _x select 1] } } forEach (magazinesAllTurrets _gun);
-    while { _n > 0 } do { _gun addMagazineTurret [_shell, [0], _n min _full]; _n = _n - _full; };
-    _gun setVariable ["AIC_gunBusy", -1];
-    // (the last mission is over: nobody orders the rest of it again, AIC_fnc_finishMission)
-    _gun setVariable ["AIC_gunMission", (_gun getVariable ["AIC_gunMission", 0]) + 1];
+    params ["_all"];
+    if (_all isEqualType 0) then { _all = [_all] };
+    {
+        private _g = _x;
+        private _n = _all select _forEachIndex;
+        { if (([_x select 0, "HE"] call AIC_fnc_artilleryMagScore) >= 0) then { _g removeMagazineTurret [_x select 0, _x select 1] } } forEach (magazinesAllTurrets _g);
+        private _add = _n;
+        while { _add > 0 } do { _g addMagazineTurret [_shell, [0], _add min _full]; _add = _add - _full; };
+        private _has = [_g, "HE"] call AIC_fnc_gunRounds;
+        if (_has != _n) then { _wrong pushBack [_n, _has] };
+        _g setVariable ["AIC_gunBusy", -1];
+        // (the last mission is over: nobody orders the rest of it again, AIC_fnc_finishMission)
+        _g setVariable ["AIC_gunMission", (_g getVariable ["AIC_gunMission", 0]) + 1];
+    } forEach _guns;
     _battery setVariable ["AIC_gunsMoving", nil];
     _rec deleteAt "lastHE";
     { _c deleteAt _x } forEach ["heLog", "lastAnswer", "prepFired"];
@@ -81,12 +92,19 @@ private _after = [AIC_PREP_FIRE_ROUNDS, _else] call _fnc_shoot;
 [_id, _after == 5, format ["after it nothing is kept (%1 fired)", _after]] call AIC_T_check;
 _a deleteAt "prepShot";
 
-// enemies near a place of ours
+// enemies near a place of ours, with and without the fire plan; the same enemies when it is not ours
 private _ours = [_c, [1500, -200] call AIC_T_at, "ResHeld", 200, 1, "MARKER"] call AIC_fnc_addObjective;
 _ours set ["owner", west];
-private _def = [AIC_PREP_FIRE_ROUNDS, (_ours get "pos") getPos [400, 0]] call _fnc_shoot;
-[_id, _def == 5, format ["enemies 400 m from a place of ours are fired at with the last shells (%1)", _def]] call AIC_T_check;
-_ours set ["owner", east];
+private _near = (_ours get "pos") getPos [400, 0];
+private _def = [];
+{
+    _x params ["_owner", "_plan"];
+    _ours set ["owner", _owner];
+    _set set ["firePlan", _plan];
+    _def pushBack ([AIC_PREP_FIRE_ROUNDS, _near] call _fnc_shoot);
+} forEach [[west, true], [west, false], [east, true], [east, false]];
+_set set ["firePlan", true];
+[_id, _def isEqualTo [5, 5, 0, 0], format ["enemies 400 m from a place of ours are fired at with the last shells, with the fire plan and without, not when it is the enemy's (%1)", _def]] call AIC_T_check;
 
 // an assault the gun does not reach is no reason to keep any
 private _far = [0, 3900] call AIC_T_at;
@@ -107,6 +125,43 @@ private _fnc_answer = {
 private _cbKept = [AIC_PREP_FIRE_ROUNDS] call _fnc_answer;
 private _cbMany = [32] call _fnc_answer;
 [_id, _cbKept == 0 && { _cbMany == AIC_GUN_ANSWER_ROUNDS }, format ["the enemy's guns are answered with 32 shells left (%1 fired), not with the last %2 (%3 fired)", _cbMany, AIC_PREP_FIRE_ROUNDS, _cbKept]] call AIC_T_check;
+
+// the enemy's air defence: no shells left for it, so it is a job for the squads
+private _gd = _c get "groupData";
+private _aa = [east, _else, 1] call AIC_T_squad;
+{ _x disableAI "ALL"; _x allowDamage false } forEach units _aa;
+_gd set ["resHeli", createHashMapFromArray [["type", "HELI"]]];
+_gd set ["resInf", createHashMapFromArray [["type", "INF"], ["group", _battery]]];
+_set set ["useAir", true];
+private _fnc_sky = {
+    params ["_n"];
+    [_n] call _fnc_load;
+    { _c deleteAt _x } forEach ["airDefences", "lastAirDefenceFire"];
+    _c set ["knownEnemies", [createHashMapFromArray [["group", _aa], ["pos", _else], ["err", 5], ["known", []], ["type", "ARMOR"], ["power", 8], ["aaLevel", 2],
+        ["airborne", false], ["lastSeen", time], ["vel", [0, 0, 0]]]]];
+    private _site = ([_c] call AIC_fnc_airDefenceCycle) getOrDefault [hashValue _aa, createHashMap];
+    [call _fnc_rounds, _site getOrDefault ["hunt", "no site"]]
+};
+private _skyKept = [AIC_PREP_FIRE_ROUNDS] call _fnc_sky;
+private _skyMany = [32] call _fnc_sky;
+_set set ["useAir", false];
+{ _gd deleteAt _x } forEach ["resHeli", "resInf"];
+_c set ["knownEnemies", []];
+[_id, _skyKept isEqualTo [0, true] && { _skyMany isEqualTo [AIC_AA_ROUNDS, false] },
+    format ["an anti-air vehicle: with the last %1 no fire, squads go for it (%2); with 32 the gun fires (%3)", AIC_PREP_FIRE_ROUNDS, _skyKept, _skyMany]] call AIC_T_check;
+
+// two guns, one of them nearly empty: the other one has shells to spare
+(["B_Mortar_01_F", [20, -1000] call AIC_T_at] call AIC_T_veh) params ["_gun2", "_group2"];
+sleep 1;
+(units _group2) joinSilent _battery;
+sleep 1;
+[_c] call AIC_fnc_updateGroups;
+_guns pushBack _gun2;
+private _two = [[1, 30], _else] call _fnc_shoot;
+private _low = [[AIC_PREP_FIRE_ROUNDS, AIC_PREP_FIRE_ROUNDS], _else] call _fnc_shoot;
+[_id, count ([_battery, false, "HE"] call AIC_fnc_artyGuns) == 2 && { _two > 0 } && { _low == 0 },
+    format ["two guns with 1 and 30 shells fire (%1), with %2 each they keep silent (%3)", _two, AIC_PREP_FIRE_ROUNDS, _low]] call AIC_T_check;
+[_id, _wrong isEqualTo [], format ["the guns had the shells they were given each time (wanted and had: %1)", _wrong]] call AIC_T_check;
 
 _cmds set ["doArtilleryFire", _fireOrig];
 AIC_T_resFired = nil;
