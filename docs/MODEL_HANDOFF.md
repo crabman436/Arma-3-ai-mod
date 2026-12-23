@@ -640,3 +640,20 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
 - **For whoever compares runs:** squads stored by the unit cache count as in position only if they were there when stored. The baseline run in I08 still counted all of them.
 - **Claims:** I08, token `claude/large-battles`.
 - **Concrete next step:** I08 step 2, orders at once.
+
+### 2026-12-23 — Claude (Opus 5.6), steps 1–19 of the large-battle and realism plan
+
+- **Authorized scope:** the maintainer approved the [plan](plans/2026-12-22-large-battles.md) with all 19 steps, wants one pull request per step, and leaves merge decisions to this contributor. On 2026-12-23 they asked for more fixes and realism: [steps 20–29](plans/2026-12-23-more-realism.md).
+- **Start → result:** `d0ab36d` → [`0f39f52`](https://github.com/crabman436/Arma-3-ai-mod/commit/0f39f52) on `claude/arma3-ai-coordination-qilgd4`.
+- **Work completed:** steps 1–19 ([PR #31](https://github.com/crabman436/Arma-3-ai-mod/pull/31)–[PR #48](https://github.com/crabman436/Arma-3-ai-mod/pull/48), [PR #51](https://github.com/crabman436/Arma-3-ai-mod/pull/51)–[PR #53](https://github.com/crabman436/Arma-3-ai-mod/pull/53)), a server crash when squads merge ([PR #50](https://github.com/crabman436/Arma-3-ai-mod/pull/50)), vehicles that stopped for good on the march ([PR #54](https://github.com/crabman436/Arma-3-ai-mod/pull/54)). Every new behaviour has a setting that turns it off.
+- **Tests run** (local Windows 11 PC, Arma 3 2.22 dedicated server, `-showScriptErrors`, no other mods, no headless client):
+  - Full suite with steps 1–19: 505 pass, 2 fail; both fixed and passed when run again. The full suite was not repeated after that.
+  - Stratis scenarios with all steps and the march fix (`d4d37ce`): 91 pass, 0 fail.
+  - Large battle (`fc55edd`, 1090 men, 45 minutes) and closer battle (`5e535c1`): numbers in I08 of the tracker.
+- **Status transitions:** I10 OPEN → FIXED; F21 created → VERIFIED; F22, F23 created → FIXED; R05 created → NEEDS_REPRO. I08 stays IN_PROGRESS: too few defenders stand at their positions.
+- **Not tested / open:**
+  - R05: the server crashed once and hung once in large battles, inside the engine's memory allocator. Cause unknown.
+  - Human players, other mods, a headless client together with steps 11–19.
+  - The closer battle with PR #54 in it.
+- **Claims:** I08–I10 (`claude/large-battles`).
+- **Concrete next step:** posts for all men of a garrison (I08), then steps 20–29, one pull request each.
