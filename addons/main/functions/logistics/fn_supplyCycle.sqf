@@ -365,8 +365,8 @@ private _taken = [];
 // ------------------------------------------------------------ mortars inside a base
 // their crews fetch the shells from its store themselves (as squads do: AIC_fnc_squadAmmoCycle)
 if (_mortars) then {
+    // (every group: a squad with one man in a mortar counts as infantry)
     {
-        if ((_x getOrDefault ["type", ""]) isNotEqualTo "ARTY") then {continue};
         {
             private _gun = objectParent _x;
             if (isNull _gun || {!(_gun isKindOf "StaticWeapon")} || {_x isNotEqualTo (gunner _gun)} || {isPlayer _x}) then {continue};
