@@ -1020,7 +1020,7 @@ private _fnc_boardFallback = {
                             // no group can be made (group limit / empty): no split, the ride is called off
                             [_grp, _rec, _veh, "stragglers could not be split off", true] call _fnc_abortRide;
                         };
-                        { _sGrp setVariable [_x, _grp getVariable [_x, false]]; } forEach ["AIC_noDynSim", "AIC_keep"];
+                        { _sGrp setVariable [_x, _grp getVariable [_x, false]]; } forEach ["AIC_noDynSim", "AIC_noCache", "AIC_keep", "AIC_noHC"];
                         // a record at once, so the stragglers follow their
                         // squad's order instead of idling home-less
                         private _sRec = [_sGrp] call AIC_fnc_newGroupRecord;

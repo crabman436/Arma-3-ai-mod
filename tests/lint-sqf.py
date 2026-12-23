@@ -29,6 +29,9 @@ Checks:
  24. HEMTT `L-S04` (`dayTime` casing) and `L-S07` (prefer `parseNumber` over `[0, 1] select` / `[1, 0] select`).
  25. No 2-element `[pos, radius]` blacklist literal in `BIS_fnc_findSafePos`.
  26. Markdown files: the target of every relative link and `#anchor` exists, and every `see "Section"` names a heading of the same file.
+ 27. The numbered entries under `Parameters:` in a function header are as many as the elements of the function's `params` (headers that describe the parameters in words are skipped).
+ 28. Code that copies group flags (`AIC_noDynSim`, `AIC_noCache`, `AIC_keep`, `AIC_noHC`) to a group made from another one copies all of them.
+ 29. Every `tests/missions/*/tests/t_*.sqf` is named in the README (warning).
 """
 
 from __future__ import annotations
@@ -1584,6 +1587,8 @@ def check_sqf_files(
                 for kw in ("Description", "Parameters", "Returns", "Example"):
                     if kw.lower() not in hdr.lower():
                         errors.append(f"{rel}:1: function header missing `{kw}` section")
+            errors.extend(check_header_parameters(rel, text, code_only))
+            errors.extend(check_group_flags(rel, nc))
 
         # 6) AIC_fnc_do commands and literal "batch" op arrays vs cmdTable
         for m in re.finditer(r"\]\s*call\s+AIC_fnc_do\b", code_only):
@@ -1933,6 +1938,46 @@ def check_bash_syntax(repo: pathlib.Path) -> tuple[list[str], list[str]]:
     return [], []
 
 
+GROUP_FLAGS = {"AIC_noDynSim", "AIC_noCache", "AIC_keep", "AIC_noHC"}
+
+
+def check_header_parameters(rel: str, text: str, code_only: str) -> list[str]:
+    header = re.match(r"\s*/\*(.*?)\*/", text, re.S)
+    params = re.search(r"(?m)^params\s*\[", code_only)
+    if header is None or params is None:
+        return []
+    section = re.search(r"(?ms)^[ \t*]*Parameters?:(.*?)^[ \t*]*Returns?:", header.group(1))
+    documented = re.findall(r"(?m)^[ \t*]*\d+\s*:", section.group(1)) if section else []
+    close = find_matching_close(code_only, params.end() - 1)
+    if not documented or close is None:
+        return []
+    taken = split_top_level_sqf(code_only[params.end() : close])
+    if len(documented) == len(taken):
+        return []
+    ln = code_only.count("\n", 0, params.start()) + 1
+    return [f"{rel}:{ln}: `params` takes {len(taken)} parameter(s), the header describes {len(documented)}"]
+
+
+def check_group_flags(rel: str, nc: str) -> list[str]:
+    errors: list[str] = []
+    for m in re.finditer(r'\bforEach\s*\[((?:\s*"AIC_\w+"\s*,?)+)\]', nc):
+        flags = set(re.findall(r"AIC_\w+", m.group(1)))
+        missing = sorted(GROUP_FLAGS - flags)
+        if flags & GROUP_FLAGS and missing:
+            ln = nc.count("\n", 0, m.start()) + 1
+            errors.append(f"{rel}:{ln}: copies group flags, but not {', '.join(missing)}")
+    return errors
+
+
+def check_tests_in_readme(repo: pathlib.Path) -> list[str]:
+    readme = (repo / "README.md").read_text(encoding="utf-8")
+    return [
+        f"{path.relative_to(repo).as_posix()}: not named in README.md (Regression tests and static checks)"
+        for path in sorted(repo.glob("tests/missions/*/tests/t_*.sqf"))
+        if not re.search(rf"\b{path.stem}\b", readme)
+    ]
+
+
 def check_markdown_links(repo: pathlib.Path) -> list[str]:
     errors: list[str] = []
 
@@ -1996,6 +2041,7 @@ def main() -> int:
     errors.extend(check_aic_ns_and_versions(REPO))
     errors.extend(check_mission_wiring(REPO))
     errors.extend(check_markdown_links(REPO))
+    warnings.extend(check_tests_in_readme(REPO))
     bash_errs, bash_warns = check_bash_syntax(REPO)
     errors.extend(bash_errs)
     warnings.extend(bash_warns)

@@ -1543,10 +1543,11 @@ from the RPT:
   `t_air_requests` (one fighter per aircraft), `t_ride_phase`,
   `t_recover_base` (a base that falls with squads on their way to it),
   `t_rally_intel`, the opening (`t_opening`), a large army (`t_army`), operations
-  (`t_operation`), the postures of the front (`t_postures`), late reports
+  (`t_operation`, `t_op_reserve`), the postures of the front (`t_postures`), late reports
   (`t_reports`), attack waves (`t_waves`), supply convoys (`t_convoy`), planes
   against a parked vehicle (`t_cas_vehicle`), a helicopter that cannot land
-  (`t_f20_lz_home`), a squad joined into another (`t_emptied`), and a
+  (`t_f20_lz_home`), a squad joined into another (`t_emptied`), vehicles that
+  keep each other waiting (`t_jam`), and a
   two-commander `t_soak` for `SOAK` seconds.
 - `tests/missions/aic_scenarios.Stratis`: airfield/village fortifications
   (`t_fortify`), full paradrop sortie (`t_para_flow`), helicopter rides and
@@ -1563,10 +1564,11 @@ from the RPT:
 - `tests/missions/aic_stress.Altis` (load test, not in the default run): two
   armies of `GROUPS_PER_SIDE` groups each (default 80), server FPS without
   and with the commanders for `SOAK` seconds, the commanders' per-step cost,
-  and one cycle per side measured unscheduled.
+  and one cycle per side measured unscheduled (`t_stress`).
 - `tests/missions/aic_battle.Altis` (large battle, not in the default run): 113
   BLUFOR groups at the main airfield attack 102 independent groups in and
-  around Kavala, 11.7 km away. It reports numbers to compare one version with
+  around Kavala, 11.7 km away (`t_battle`; `t_targets` only compares two ways to
+  ask squad leaders what they know). It reports numbers to compare one version with
   the next: how soon every group has an order, how many groups are out and
   attacking, how many defenders stand in their positions, squads standing on
   top of each other, ground taken, men left, FPS and the length of a cycle.
