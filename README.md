@@ -1920,7 +1920,8 @@ alone. An empty truck on its way home turns round for the next squad instead of
 driving back to its base first. Free trucks think ahead: they drive to the
 squads that will go to the next target and wait there on the road (five minutes
 at most), and they pick up a squad that is already on the march with more than
-2 km to go, if it gets there sooner that way than on foot.
+2 km to go, if it gets there sooner that way than on foot. They do the same for squads
+that walk from the rear to the next town after a loss.
 
 **Help for a place under attack** comes before all of that. From the alarm on no
 truck goes on an errand (ten minutes at most, dying men are still fetched), and

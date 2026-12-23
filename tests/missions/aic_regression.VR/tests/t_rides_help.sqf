@@ -1,7 +1,8 @@
 // help for a place of ours under attack comes before everything else (AIC_fnc_helpWanted, setting "ridesForAttack"): from
 // the alarm on no truck goes on an errand and one comes forward to the squad next to that place, a squad that goes
 // there on foot is picked up before one that attacks, an attack and a squad that only moves to another place leave it
-// the truck, and nobody waits for a truck that takes longer than the way on foot
+// the truck, and nobody waits for a truck that takes longer than the way on foot. When it is over a squad on its way from
+// the rear to the next place after a loss is picked up on the march
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "RIDESHELP";
 private _c = [west, [["ridesForAttack", true], ["useParadrop", false], ["useAirlift", false], ["useAir", false], ["useHeadlessClients", false], ["transportMinDistance", 1200]]] call AIC_T_cmd;
@@ -124,3 +125,24 @@ _place set ["alarmTime", -1e6];
 { (_x call _fnc_rec) set ["aheadTried", time]; } forEach [_attack, _late];
 [_c] call AIC_fnc_ridesAhead;
 [_id, !("errand" in (_t3 call _fnc_rec)) && { ((_t3 call _fnc_rec) get "task") isNotEqualTo "SUPPLY" }, "no alarm any more: a truck that came forward drives home"] call AIC_T_check;
+
+// --- from the rear to the next place after a loss --------------------------------------------------------
+private _rear = [west, _base getPos [60, 300], 6] call AIC_T_squad;
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+(_t3 call _fnc_rec) set ["task", "IDLE"];
+(_c get "settings") set ["useTransport", false];
+[_c, _rear, "DEFEND", _placePos, _pid, true] call AIC_fnc_issueOrder;
+(_c get "settings") set ["useTransport", true];
+private _rr = _rear call _fnc_rec;
+_rr set ["home", _pid];
+_c deleteAt "transportPool";
+[_c] call AIC_fnc_ridesAhead;
+private _before = _rr get "task";
+_c set ["garrisons", createHashMapFromArray [[_pid, createHashMapFromArray [["secondLine", 8], ["desired", 12], ["present", 0], ["incoming", 6], ["surplus", -12], ["threat", 0], ["groups", []], ["released", createHashMap]]]]];
+_c deleteAt "transportPool";
+[_c] call AIC_fnc_ridesAhead;
+private _final = _rr getOrDefault ["final", createHashMap];
+[_id, _before isEqualTo "DEFEND" && { (_rr get "task") isEqualTo "TRANSPORTED" } && { (_final getOrDefault ["task", ""]) isEqualTo "DEFEND" } && { (_final getOrDefault ["objective", ""]) isEqualTo _pid } && { (_rr get "home") isEqualTo _pid },
+    format ["a squad that walks to a place of ours is not picked up (%1), one from the rear that goes to the next place after a loss is (%2)", _before, _rr get "task"]] call AIC_T_check;

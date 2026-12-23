@@ -7,7 +7,9 @@
  *      with more than AIC_AHEAD_LEFT m to go is picked up when a vehicle is free
  *      and nobody waits for one, the longest way first, two per cycle. Only when
  *      it is there sooner than on foot, with the way of the vehicle to it and the
- *      time to get in (AIC_fnc_rideFaster). Not in a fight. Before them all the squads
+ *      time to get in (AIC_fnc_rideFaster). Not in a fight. The same for squads from
+ *      the rear on their way to the next place after a loss (AIC_fnc_garrisonStatus,
+ *      "secondLine"), who walked because every truck was out. Before them all the squads
  *      that help a place of ours under attack (AIC_fnc_helpWanted), the one that can
  *      be there first; nobody else is picked up in a cycle in which one of them is.
  *   2. To the squads. As soon as it is known that squads will soon be sent on (the
@@ -107,8 +109,15 @@ private _waiting = (_records findIf {(time - ((_x getOrDefault ["rideWait", []])
 // (no vehicle that is free now suits the help: the others may have it)
 if (_sent == 0 && {!_waiting} && {!("gather" in (_cmd getOrDefault ["operation", createHashMap]))}) then {
     private _march = [];
+    private _garrisons = _cmd getOrDefault ["garrisons", createHashMap];
+    // (a broken one is no help for that place: AIC_fnc_recoverCycle)
+    private _fnc_toLine = {
+        params ["_r"];
+        (_r getOrDefault ["task", ""]) isEqualTo "DEFEND" && {(_r getOrDefault ["brokenUntil", -1]) <= time} && {!("recover" in _r)}
+            && {((_garrisons getOrDefault [_r getOrDefault ["objective", ""], createHashMap]) getOrDefault ["secondLine", 0]) > 0}
+    };
     {
-        if ((_x getOrDefault ["task", ""]) isNotEqualTo "ATTACK" || {!((_x get "group") getVariable ["AIC_marching", false])} || {!([_x] call _fnc_onFoot)}
+        if (!((_x getOrDefault ["task", ""]) isEqualTo "ATTACK" && {(_x get "group") getVariable ["AIC_marching", false]} || {[_x] call _fnc_toLine}) || {!([_x] call _fnc_onFoot)}
             || {(time - (_x getOrDefault ["lastEngaged", -1e6])) < 60} || {(time - (_x getOrDefault ["rideAbortTime", -1e6])) < AIC_RIDE_ABORT_COOLDOWN}
             || {"roadWalk" in _x} || {(_x getOrDefault ["overwatch", false]) isEqualTo true} || {(time - (_x getOrDefault ["aheadTried", -1e6])) < AIC_RIDE_ABORT_COOLDOWN}) then {continue};
         private _to = _x getOrDefault [["taskPos", "stagePos"] select ((_x getOrDefault ["staged", false]) isEqualTo true), []];
