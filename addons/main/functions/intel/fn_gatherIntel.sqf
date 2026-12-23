@@ -81,6 +81,9 @@ private _now = time;
 private _forgetAfter = 300;
 private _late = ([_cmd, "lateReports"] call AIC_fnc_getSetting) isEqualTo true;
 private _hqPos = _cmd getOrDefault ["hq", []];
+// (no command post, AIC_fnc_commandPost: nobody at the headquarters takes a report, and all are slower)
+private _slow = 1;
+if ((_cmd getOrDefault ["postDown", false]) isEqualTo true) then { _hqPos = []; _slow = AIC_POST_SLOW_REPORTS; };
 // has the report about this enemy group reached the commander by now?
 private _fnc_reported = {
     params ["_rec", "_key", "_leader"];
@@ -88,7 +91,7 @@ private _fnc_reported = {
     private _reports = _rec getOrDefault ["reports", createHashMap, true];
     private _r = _reports getOrDefault [_key, []];
     if (_r isEqualTo [] || { (_now - (_r select 0)) > _forgetAfter }) then {
-        private _delay = AIC_REPORT_MIN + random (AIC_REPORT_MAX - AIC_REPORT_MIN);
+        private _delay = _slow * (AIC_REPORT_MIN + random (AIC_REPORT_MAX - AIC_REPORT_MIN));
         private _hitAt = _rec getOrDefault ["lastHit", -1e6];
         if (_hitAt isEqualType 0 && { (_now - _hitAt) < 30 }) then { _delay = _delay * 1.5; };
         _r = [_now, _now + _delay];

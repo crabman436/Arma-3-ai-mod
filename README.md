@@ -112,6 +112,8 @@ original evidence; current status lives in the tracker.
   (`clearMines`).
 - **Lookouts**: three men of such a garrison lie outside the place and raise the
   alarm early (`lookouts`).
+- **Command post**: the headquarters is a tent with a radio mast. While it is
+  destroyed or taken, orders and reports are slow (`commandPost`).
 - **Deception**: a feint at another place draws the enemy's reserve away from
   the main attack (`feints`), and an army on the defensive leaves a place it
   cannot hold before the enemy is there (`plannedWithdrawal`).
@@ -292,6 +294,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `convoyEscorts` | true | An armed vehicle of the main base drives ahead of a supply convoy. In an ambush it stays and fights while the truck turns round. For the next 45 minutes convoys take another road past that place, or go there only with an escort when there is none |
 | `useMorale` | true | Groups have morale: losses and a fallen leader shake them, shaky groups get no new attacks, broken groups fall back to a rally point (see "Morale, rally points and reaction times") |
 | `orderDelay` | 1.0 | Multiplier on the time planned orders take to reach the groups; 0 = at once (the old behaviour) |
+| `commandPost` | true | The headquarters is a real place at the general's main base: a tent, a radio mast, a generator and two men. While it is destroyed or taken, orders and reports take at least twice as long (see "The command post"). Off: there is no such place, and nothing to lose |
 | `lateReports` | true | What a squad sees reaches the commander 15 to 75 seconds later, with a rough position and strength; a squad that is wiped out first has told nobody, and old reports fade (off: he knows at once and exactly) |
 | `airDefenceFirst` | true | The commander remembers known anti-air weapons. One that keeps his aircraft away, or stands near his next target, is shelled first (or attacked on the ground); helicopters and planes go in when it is destroyed or held down (see "Enemy air defences and guns"). Off: aircraft only stay away from anti-air weapons seen in the last few minutes |
 | `gunsMove` | true | Guns that fire are located within a minute and shelled by the enemy's guns, so batteries change position after every fire mission with high explosive (not after smoke or flares, and not while no enemy has guns): vehicles drive on, mortar crews carry their mortar (see "Enemy air defences and guns"). A battery answers the enemy's guns only when no assault waits for its fire or its smoke. Off: this commander's guns stay where they are and do not answer the enemy's |
@@ -1308,6 +1311,28 @@ support job: 20 s, whatever the distance. Players hear "Attack
 on X: orders issued" when a delayed attack goes out. `orderDelay` scales all
 of it; 0 gives every order at once, as before.
 
+### The command post
+
+The general's headquarters is a real place (`commandPost`): a camo net, a table
+with a radio, a radio mast and a generator, and two men of a squad at home there
+as its staff. It stands in `BASE_HQ`, or, while that is lost, in the nearest base
+(without a base, the nearest place) the side holds. It is out of action when
+
+- the mast or the generator is blown up (it takes explosives),
+- the staff is dead,
+- an enemy is within 25 m of the table and nobody of its own side is, or
+- the place is lost.
+
+Until there is a new one, orders take two and a half times as long to reach the
+groups (`orderDelay`) and reports twice as long to reach the general
+(`lateReports`). The new one is set up in the place that is the headquarters by
+then, after five minutes in which somebody of the side was there and no enemy
+was known within 500 m. The players of the side hear of both from HQ. A side that
+holds no place at all is led from the field after 15 minutes, as fast as before,
+until it takes one again. Where there is no room for a tent the
+headquarters works without one and cannot be blown up, and when no squad can
+spare two men it works without a staff. On the debug map it is marked "CP".
+
 ### The wounded, ammunition and prisoners
 
 **Wounded men** (`woundedCare`). Of the hits that would kill a man on foot, six
@@ -1858,6 +1883,7 @@ from the RPT:
   what guns and aircraft spend their time on (`t_firesupport`),
   garrisons, the wounded, prisoners and towing with squads on a headless client
   (`t_hc_steps`, needs `HC=1`),
+  the command post (`t_command_post`),
   and a two-commander `t_soak` for `SOAK` seconds.
 - `tests/missions/aic_scenarios.Stratis`: airfield/village fortifications
   (`t_fortify`), full paradrop sortie (`t_para_flow`), helicopter rides and
@@ -1964,6 +1990,7 @@ are spread over many frames. Each cycle runs these steps in order:
 | 4 | Cluster | `clusterThreats` | Threat clusters within 500 m, sorted by power |
 | 4a | Air defences | `airDefenceCycle` | Known anti-air weapons are remembered, and those in the way shelled (if `airDefenceFirst`) |
 | 5 | Objectives | `updateObjectives` | Owner of each objective from units in its radius |
+| 5a | Command post | `commandPost` | The headquarters is set up, watched, and set up again when it was lost (if `commandPost`) |
 | 6 | Advice | `jevAdvisor` (`jevState`, `jevAsk`, `jevAnswers`) | Last cycle's Jev answers become `advice` and the next batch of questions goes out (if `jevEnabled` and the extension is available), so the stance, the scores and the plan all act on the same batch |
 | 6a | Stance | `determineStance` | Power ratio × aggression (plus Jev `posture` bias) gives OFFENSIVE, BALANCED or DEFENSIVE |
 | 7 | Score | `scoreObjectives` | Priority, enemy ownership, distance and local threat |

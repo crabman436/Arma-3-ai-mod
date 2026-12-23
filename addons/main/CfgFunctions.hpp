@@ -78,6 +78,9 @@ class CfgFunctions
             class fleeingEnemies {};
             class ambushCycle {};
             class lookoutCycle {};
+            class commandPost {};
+            class postPlace {};
+            class postBuild {};
             class feintCycle {};
             class frontPostures {};
             class scoreObjectives {};

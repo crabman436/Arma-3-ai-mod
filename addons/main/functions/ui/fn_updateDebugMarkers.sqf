@@ -159,6 +159,10 @@ private _fnc_marker = {
 
 // ---------------------------------------------------------------- HQ
 private _hq = _cmd getOrDefault ["hq", []];
+private _post = _cmd getOrDefault ["commandPost", createHashMap];
+if (count _post > 0 && { (_post getOrDefault ["objects", []]) isNotEqualTo [] }) then {
+    ["post", _post get "pos", "ICON", "loc_Transmitter", _sideColor, ["CP", "CP (out of action)"] select ((_cmd getOrDefault ["postDown", false]) isEqualTo true), [1, 1]] call _fnc_marker;
+};
 ["hq", _hq, "ICON", "mil_flag", _sideColor, format ["HQ %1 (%2)", _side, _cmd getOrDefault ["stance", "?"]], [1, 1]] call _fnc_marker;
 
 // line (rectangle) between two positions; returns marker name or ""

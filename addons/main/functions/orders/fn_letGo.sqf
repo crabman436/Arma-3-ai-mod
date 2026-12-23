@@ -26,7 +26,7 @@ params [["_rec", createHashMap, [createHashMap]], ["_group", grpNull, [grpNull]]
 
 private _follows = !isNull _group && {(_group getVariable ["AIC_follow", []]) isNotEqualTo []};
 if (_follows) then {_group setVariable ["AIC_follow", nil]};
-if !((_rec getOrDefault ["task", ""]) in ["AMBUSH", "LOOKOUT", "PURSUE", "ESCORT", "SEARCH", "CLEAR"]) exitWith {_follows};
+if !((_rec getOrDefault ["task", ""]) in ["AMBUSH", "LOOKOUT", "STAFF", "PURSUE", "ESCORT", "SEARCH", "CLEAR"]) exitWith {_follows};
 _rec set ["task", "IDLE"];
 if (isNull _group) exitWith {true};
 private _men = (units _group) select {alive _x && {!isPlayer _x}};

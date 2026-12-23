@@ -89,7 +89,7 @@ private _range = [_cmd, "dynSimWakeRange"] call AIC_fnc_getSetting;
 // non-positive range: use the default (an empty commander reads the defaults)
 if (_range <= 0) then { _range = [createHashMap, "dynSimWakeRange"] call AIC_fnc_getSetting; };
 
-private _wakeTasks = ["ATTACK", "REINFORCE", "RETREAT", "SUPPORT", "RECON", "TRANSPORT", "TRANSPORTED", "RTB", "SUPPLY", "RESUPPLY", "TOW", "AMBUSH", "FEINT", "COVER", "SEARCH", "ESCORT", "LOOKOUT", "PURSUE", "CLEAR"];
+private _wakeTasks = ["ATTACK", "REINFORCE", "RETREAT", "SUPPORT", "RECON", "TRANSPORT", "TRANSPORTED", "RTB", "SUPPLY", "RESUPPLY", "TOW", "AMBUSH", "FEINT", "COVER", "SEARCH", "ESCORT", "LOOKOUT", "STAFF", "PURSUE", "CLEAR"];
 private _parkTasks = ["IDLE", "DEFEND", "PATROL"];
 private _defRadius = [_cmd, "objectiveRadius"] call AIC_fnc_getSetting;
 private _GARRISON_WAIT = 1100; // s: an INF DEFEND group whose garrison never finished is parked anyway
