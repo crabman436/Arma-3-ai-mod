@@ -189,7 +189,9 @@ private _fnc_attachUnit = {
         params ["_unit", "_firer"];
         private _grp = group _unit;
         if (isNull _grp || { isNull _firer } || { (group _firer) isEqualTo _grp }) exitWith {};
-        if (!dynamicSimulationEnabled _grp && { (time - (_grp getVariable ["AIC_hitAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
+        // (a hit from far away must not hide a shot from close by: AIC_fnc_marchContact tells them apart)
+        if (!dynamicSimulationEnabled _grp && { (time - (_grp getVariable ["AIC_hitAt", -1e6])) < AIC_EH_THROTTLE }
+            && { (time - (_grp getVariable ["AIC_closeAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
         // vehicle weapons report the vehicle as firer (its group is grpNull):
         // judge hostility by whoever commands it; skip caching empty vehicles
         // and include shooter side so a side flip within 1 s cannot mask fire

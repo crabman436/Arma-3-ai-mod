@@ -87,7 +87,8 @@ while {_next > 0 && {time < _until}} do {
             if ((_asl distance _stood) > 1) then {_moved = time; _walk set [4, _asl]; _walk set [5, _moved]};
             private _ready = !_new && {local _x} && {unitReady _x};
             private _fight = _x getVariable ["AIC_postRun", false] || {(behaviour _x) isEqualTo "COMBAT"};
-            private _run = _runs && {_fight} && {!_busy} && {
+            // (not while the squad changes its owner: the order is lost, the note of it stays)
+            private _run = _runs && {_fight} && {!_busy} && {!(_group getVariable ["AIC_resettle", false])} && {
                 private _enemy = [_x, _x] call AIC_fnc_nearestEnemy;
                 // (where he was seen, not where he is by now)
                 private _at = getPosATL _enemy;

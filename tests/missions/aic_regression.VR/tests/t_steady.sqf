@@ -137,3 +137,19 @@ private _over = [_d] call AIC_fnc_marchContact;
 // (as the handler does when somebody shoots from 40 m)
 _d setVariable ["AIC_closeAt", time];
 [_id, [_d] call AIC_fnc_marchContact, "shots from close by are contact, whoever it was"] call AIC_T_check;
+// and the handler hears such a shot although the squad was hit from far away a moment ago
+[_on] call AIC_fnc_registerGroups;
+private _near = [independent, _p vectorAdd [25, 25, 0], 1] call AIC_T_squad;
+private _shooter = leader _near;
+{ _shooter disableAI _x; } forEach ["PATH", "TARGET", "AUTOTARGET"];
+_shooter allowDamage false;
+sleep 1;
+_d setVariable ["AIC_closeAt", nil];
+_t0 = time;
+while { time - _t0 < 10 && { (_d getVariable ["AIC_closeAt", -1]) < 0 } } do {
+    _d setVariable ["AIC_hitAt", time];
+    _shooter forceWeaponFire [currentMuzzle _shooter, "Single"];
+    sleep 0.5;
+};
+[_id, (_d getVariable ["AIC_closeAt", -1]) >= 0, format ["a shot from 35 m is noted right after a hit from far away (after %1 s)", round (time - _t0)]] call AIC_T_check;
+{ deleteVehicle _x; } forEach (units _near);
