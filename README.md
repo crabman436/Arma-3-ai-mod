@@ -354,8 +354,9 @@ Known limits:
 - The alarm still comes mostly from the sentries, up to 700 m away. Teams in
   ambush and patrols report an enemy who gathers farther out. The men at their
   posts in houses do not search with field glasses by default (`postsLookFar` is
-  off): with many garrisons it cost the server too much time, and in 43 minutes
-  of the last test battle they raised one alarm that way.
+  off): with many garrisons it would cost the server too much time (calculated,
+  not measured yet), and in 43 minutes of the last test battle they raised one
+  alarm that way.
 - Lookouts are off by default (`lookouts`). In the test the team goes out and
   lies down in the right place, but it did not notice a squad walking towards
   it, even at 180 m.
