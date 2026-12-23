@@ -5,8 +5,8 @@
  *   AIC_fnc_queueOrder) through AIC_fnc_issueOrder, infantry first (as the
  *   plan loop does: a squad asks for a ride before the vehicles next to it
  *   are taken), then by due time. Called by AIC_fnc_commanderCycle at the
- *   start of a cycle (orders that fell due during the sleep) and right
- *   after the plan.
+ *   start of a cycle and right after the plan, and by AIC_fnc_commanderLoop
+ *   between two cycles as soon as an order is due.
  *   A queued order is dropped (never given) when:
  *     - the group is null, has no living unit or no record (or "removed");
  *     - the group got another order meanwhile that takes it away from the

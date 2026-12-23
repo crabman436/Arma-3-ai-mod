@@ -3,7 +3,7 @@
  * Description:
  *   The alarm. Each cycle the sentries of a garrisoned infantry group (unit
  *   variable "AIC_sentry", posted by AIC_fnc_garrisonBuildings) are asked
- *   what they know within AIC_SENTRY_RANGE (nearTargets; for a group on a
+ *   what they know within AIC_SENTRY_RANGE (AIC_fnc_hostileTargets; for a group on a
  *   headless client its leader's reported targets within that range of the
  *   sentry, AIC_fnc_hcKnown). The first target
  *   a sentry has recognised as a hostile side raises the alarm for the
@@ -82,7 +82,7 @@ private _seenTargets = [];
             private _idx = _foundData pushBack [_target, [_tPos select 0, _tPos select 1, 0]];
             _foundKeys pushBack [_score, _idx];
         };
-    } forEach (if (_localSentry) then {_sentry nearTargets AIC_SENTRY_RANGE} else {_reported});
+    } forEach (if (_localSentry) then {[_sentry, _side, AIC_SENTRY_RANGE] call AIC_fnc_hostileTargets} else {_reported});
 } forEach _sentries;
 if (_foundKeys isEqualTo []) exitWith {false};
 

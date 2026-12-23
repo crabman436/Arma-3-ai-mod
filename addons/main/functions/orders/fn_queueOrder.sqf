@@ -10,6 +10,8 @@
  *   the HQ and the group's leader):
  *     - forced orders, IDLE, RETREAT, RTB, DEFEND / PATROL of the group's
  *       own "home": 0 (no per-km part either)
+ *     - every order of the opening plan (commander key "opening", set by
+ *       AIC_fnc_commanderLoop during its first cycle): 0
  *     - ATTACK, RECON: AIC_DELAY_ATTACK
  *     - SUPPORT: AIC_DELAY_SUPPORT (no per-km part: fire support is radioed)
  *     - REINFORCE by a quick-reaction force (record "role" "QRF"):
@@ -110,7 +112,7 @@ private _fnc_issueNow = {
 };
 
 private _mult = [_cmd, "orderDelay"] call AIC_fnc_getSetting;
-if (_mult <= 0 || {_force}) exitWith {call _fnc_issueNow};
+if (_mult <= 0 || {_force} || {(_cmd getOrDefault ["opening", false]) isEqualTo true}) exitWith {call _fnc_issueNow};
 
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 if !(_groupData isEqualType createHashMap) then {_groupData = createHashMap};

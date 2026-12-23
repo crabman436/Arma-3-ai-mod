@@ -8,10 +8,10 @@
           - attaches the forwarding handlers (AIC_fnc_hcAttach) once;
           - reports what each active (non-parked) group's leader knows to
             the server, because AI knowledge exists only where the unit is
-            local (the server's nearTargets / targetKnowledge /
+            local (the server's targets / targetKnowledge /
             findNearestEnemy return nothing useful for a remote unit): per
-            group the hostile rows of "leader nearTargets AIC_INTEL_RANGE"
-            in nearTargets form plus the sighting age (seconds since last
+            group the hostile targets its leader knows within AIC_INTEL_RANGE
+            (AIC_fnc_hostileTargets) with the sighting age (seconds since last
             seen, -1 if never), [perceived pos, "", perceived side, 0,
             object, position error, age] (at most AIC_HC_ROWS, nearest first),
             and the leader's findNearestEnemy (parked groups with
@@ -35,7 +35,6 @@
 if (isServer || hasInterface) exitWith {};
 ["hcLoop: headless client %1 reports every %2 s", [clientOwner, AIC_HC_REPORT]] call AIC_fnc_log;
 
-private _validSides = [west, east, independent, civilian];
 private _round = 0;
 private _lastReport = -AIC_HC_REPORT;
 while { true } do {
@@ -73,16 +72,7 @@ while { true } do {
             if (dynamicSimulationEnabled _g && { !(_g getVariable ["AIC_noDynSim", false]) }) then { continue };
             private _ldr = leader _g;
             if (!alive _ldr) then { continue };
-            private _side = side _g;
-            private _rows = (_ldr nearTargets AIC_INTEL_RANGE) select {
-                private _tObj = _x select 4;
-                private _ts = _x select 2;
-                !isNull _tObj
-                && { alive _tObj }
-                && { _ts in _validSides }
-                && { _ts != _side }
-                && { (_side getFriend _ts) < AIC_HOSTILE_FRIEND }
-            };
+            private _rows = [_ldr, side _g, AIC_INTEL_RANGE] call AIC_fnc_hostileTargets;
             if (count _rows > AIC_HC_ROWS) then {
                 private _byDist = [];
                 { _byDist pushBack [(_x select 0) distance2D _ldr, _forEachIndex]; } forEach _rows;
@@ -90,19 +80,11 @@ while { true } do {
                 _rows = (_byDist select [0, AIC_HC_ROWS]) apply { _rows select (_x select 1) };
             };
             private _hcNow = time;
-            private _outRows = [];
+            // the time last seen becomes an age: the server's clock differs
             {
-                private _tObj = _x select 4;
-                private _tk = _ldr targetKnowledge _tObj;
-                // [knownByGroup, knownByUnit, lastSeen, lastThreat, side, errorMargin, position, ignoreTarget (2.18+)]
-                // Defensive against stale/mid-frame transitions where ignoreTarget is set after nearTargets.
-                private _tkIsArr = _tk isEqualType [];
-                if (_tkIsArr && { count _tk > 7 } && { (_tk param [7, false, [false]]) isEqualTo true }) then { continue };
-                private _seen = if (_tkIsArr && { count _tk >= 3 } && { (_tk select 2) isEqualType 0 }) then { _tk select 2 } else { -1 };
-                private _age = if (_seen > 0) then { (_hcNow - _seen) max 0 } else { -1 };
-                _outRows pushBack [_x select 0, "", _x select 2, 0, _tObj, _x select 5, _age];
+                private _seen = _x select 6;
+                _x set [6, if (_seen > 0) then { (_hcNow - _seen) max 0 } else { -1 }];
             } forEach _rows;
-            _rows = _outRows;
             _report pushBack [_g, _rows, _ldr findNearestEnemy _ldr];
         } forEach _mine;
         if (_round <= 3) then {

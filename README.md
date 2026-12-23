@@ -920,7 +920,7 @@ groups to them and keeps the planning on the server:
   owner. Only the commands in `AIC_fnc_cmdTable` can be sent, and a headless
   client accepts them only from the server.
 - AI knowledge exists only where a unit is local, so every 10 s each headless
-  client reports what its groups' leaders know (their hostile `nearTargets`,
+  client reports what its groups' leaders know (the hostile targets they know,
   the last-seen time, the nearest enemy) and the server's intel uses that for
   them. Their engine events (contact, hits, losses, an emptied group) are
   forwarded to the server the same way.
@@ -988,7 +988,9 @@ straight away from the threat before turning towards the rally point.
 **Reaction times** (`orderDelay`). The general's plans take time to reach the
 troops: about 30 s plus 10 s per km from the HQ for a move, 90 s plus 10 s per
 km for an attack or a recon, 20 s for a support job. Retreats, forced orders
-and orders to defend a group's own home go out at once. Until the order
+and orders to defend a group's own home go out at once, and so does the whole
+opening plan (a commander's first cycle: it was made before the battle). A
+waiting order goes out when its time is up, also between two cycles. Until it
 arrives the group carries on with what it was doing. A waiting order is
 dropped when the group dies or breaks, when it gets a retreat, ride, recon or
 attack order meanwhile, when the next plan no longer wants it (the planner
@@ -1460,7 +1462,9 @@ position of those groups (without such a marker: the average itself, moved
 onto land if it falls into water), collects objectives, and
 spawns `AIC_fnc_commanderLoop`. The loop calls `AIC_fnc_commanderCycle` every
 `loopInterval` seconds, or earlier when a replan has been requested (see
-"Reacting between cycles"). Each cycle runs these steps in order:
+"Reacting between cycles"). The first cycle runs in one go at the start of the
+mission, so a large army has its orders within a second or two; the later ones
+are spread over many frames. Each cycle runs these steps in order:
 
 | # | Step | Function(s) | Result |
 |---|---|---|---|
