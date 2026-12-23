@@ -80,7 +80,39 @@ private _hr = _help call _fnc_rec;
 [_id, (_hr get "task") isEqualTo "TRANSPORTED" && { ((_hr getOrDefault ["final", createHashMap]) getOrDefault ["task", ""]) isEqualTo "REINFORCE" } && { ((_attack call _fnc_rec) get "task") isEqualTo "ATTACK" },
     format ["the help is picked up, the attack walks (tasks %1, %2)", _hr get "task", (_attack call _fnc_rec) get "task"]] call AIC_T_check;
 
-// --- it is over ---------------------------------------------------------------------------------------
-_place set ["alarmTime", -1e6];
+// the squad that is there sooner on foot keeps nobody from the truck that is left
+([_c] call AIC_fnc_helpWanted) params ["_left"];
+_c deleteAt "transportPool";
 [_c] call AIC_fnc_ridesAhead;
-[_id, (call _fnc_ahead) isEqualTo [], "no alarm any more: the truck that came forward drives home"] call AIC_T_check;
+private _rides = { ((_x call _fnc_rec) get "task") isEqualTo "TRANSPORTED" } count [_attack, _late];
+[_id, _left isEqualTo [] && { ((_close call _fnc_rec) get "task") isEqualTo "REINFORCE" } && { _rides == 1 }, format ["only the squad near the place is left (%1): the other truck picks up one that attacks (%2)", _left, _rides]] call AIC_T_check;
+
+// --- a place just taken -------------------------------------------------------------------------------
+private _fnc_attacked = {
+    params ["_taken", "_m"];
+    _place set ["takenTime", _taken];
+    _place set ["alarmTime", time];
+    _place set ["alarmPos", _placePos getPos [_m, 0]];
+    [_c, _pid] call AIC_fnc_placeAttacked
+};
+private _seen = [[time, 100], [time, 600], [time - AIC_SECURE_TIME - 1, 100]] apply { _x call _fnc_attacked };
+[_id, _seen isEqualTo [false, true, true], format ["alarm 100 m from the middle of a place just taken, 600 m from it, 100 m in one held for long: attacked %1", _seen]] call AIC_T_check;
+_place set ["alarmTime", -1e6];
+_place set ["takenTime", time];
+private _fnc_known = { _c set ["knownEnemies", [createHashMapFromArray [["pos", _placePos getPos [_this, 0]], ["lastSeen", time], ["type", "INF"], ["power", 6], ["strength", 6], ["airborne", false], ["group", grpNull]]]]; [_c, _pid] call AIC_fnc_placeAttacked };
+_seen = [100, 600] apply { _x call _fnc_known };
+[_id, _seen isEqualTo [false, true], format ["the same for enemies known there: %1", _seen]] call AIC_T_check;
+_c set ["knownEnemies", []];
+_place deleteAt "takenTime";
+
+// --- it is over ---------------------------------------------------------------------------------------
+(["B_Truck_01_transport_F", _base getPos [60, 90]] call AIC_T_veh) params ["", "_t3"];
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+_place set ["alarmTime", time];
+[_c, _t3 call _fnc_rec, "AHEAD", _nextPos, AIC_AHEAD_REACH] call AIC_fnc_errandStart;
+_place set ["alarmTime", -1e6];
+{ (_x call _fnc_rec) set ["aheadTried", time]; } forEach [_attack, _late];
+[_c] call AIC_fnc_ridesAhead;
+[_id, !("errand" in (_t3 call _fnc_rec)) && { ((_t3 call _fnc_rec) get "task") isNotEqualTo "SUPPLY" }, "no alarm any more: a truck that came forward drives home"] call AIC_T_check;

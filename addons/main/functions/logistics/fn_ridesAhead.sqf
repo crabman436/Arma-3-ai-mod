@@ -9,7 +9,7 @@
  *      it is there sooner than on foot, with the way of the vehicle to it and the
  *      time to get in (AIC_fnc_rideFaster). Not in a fight. Before them all the squads
  *      that help a place of ours under attack (AIC_fnc_helpWanted), the one that can
- *      be there first; as long as one of them walks nobody else is picked up.
+ *      be there first; nobody else is picked up in a cycle in which one of them is.
  *   2. To the squads. As soon as it is known that squads will soon be sent on (the
  *      next aim of the operation is known, or they took a place and still hold it:
  *      AIC_fnc_ridesWanted), a free truck drives to each of them that has none near by
@@ -104,7 +104,8 @@ private _fnc_pickUp = {
 } forEach _helpers;
 private _waiting = (_records findIf {(time - ((_x getOrDefault ["rideWait", []]) param [1, -1e6])) < (3 * AIC_WAVE_RETRY + 30)
     && {!((_x get "rideWait") param [4, false])}}) >= 0; // (not one that only sets out later)
-if (_helpers isEqualTo [] && {!_waiting} && {!("gather" in (_cmd getOrDefault ["operation", createHashMap]))}) then {
+// (no vehicle that is free now suits the help: the others may have it)
+if (_sent == 0 && {!_waiting} && {!("gather" in (_cmd getOrDefault ["operation", createHashMap]))}) then {
     private _march = [];
     {
         if ((_x getOrDefault ["task", ""]) isNotEqualTo "ATTACK" || {!((_x get "group") getVariable ["AIC_marching", false])} || {!([_x] call _fnc_onFoot)}

@@ -8,7 +8,8 @@
  *   an errand meanwhile (AIC_fnc_spareTruck), from the alarm on.
  *   A squad counts when it goes there on foot (DEFEND, REINFORCE, or gathers
  *   to go in together: record "helpFor") with more than "transportMinDistance"
- *   to go, is not in a fight and can be picked up.
+ *   to go, is not in a fight and can be picked up, and if there is a vehicle at all
+ *   (it may be out now) with room for it that would bring it there sooner than its feet.
  *   The commander key "helpRides" keeps [since when, last time] for that.
  *
  * Parameters:
@@ -40,6 +41,19 @@ private _attacked = createHashMap;
 private _min = [_cmd, "transportMinDistance"] call AIC_fnc_getSetting;
 private _seats = if (isNull _veh) then {1e9} else {[_veh, group (driver _veh)] call AIC_fnc_freeSeats};
 private _radius = [_cmd, "transportSearchRadius"] call AIC_fnc_getSetting;
+// all vehicles that carry somebody, with their seats, taken or not (looked up for the first squad)
+private _carriers = [];
+private _looked = false;
+private _fnc_carriers = {
+    _looked = true;
+    private _types = ["MOTOR", "MECH"] + (if (([_cmd, "useAir"] call AIC_fnc_getSetting) isEqualTo true) then {["HELI"]} else {[]});
+    {
+        if (!(_y isEqualType createHashMap) || {!((_y getOrDefault ["type", ""]) in _types)} || {(_y getOrDefault ["role", ""]) isEqualTo "QRF"}) then {continue};
+        private _v = [[_y getOrDefault ["group", grpNull], false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
+        if (isNull _v || {!alive _v} || {!canMove _v}) then {continue};
+        _carriers pushBack [_v, {(_x select 1) isEqualTo "cargo" || {(_x select 4) isEqualTo true}} count (fullCrew [_v, "", true])];
+    } forEach (_cmd getOrDefault ["groupData", createHashMap]);
+};
 private _squads = [];
 {
     if (!(_y isEqualType createHashMap) || {(_y getOrDefault ["type", ""]) isNotEqualTo "INF"}) then {continue};
@@ -57,7 +71,13 @@ private _squads = [];
     private _id = _y getOrDefault ["objective", ""];
     if !(_id in _attacked) then {_attacked set [_id, [_cmd, _id] call AIC_fnc_placeAttacked]};
     if !(_attacked get _id) then {continue};
-    if (!isNull _veh && {({alive _x} count (units _g)) > _seats || {(_l distance2D _veh) > _radius} || {!([_veh, _l, _left] call AIC_fnc_rideFaster)}}) then {continue};
+    private _men = {alive _x} count (units _g);
+    if (isNull _veh) then {
+        if (!_looked) then {call _fnc_carriers};
+        if ((_carriers findIf {(_x select 1) >= _men && {[_x select 0, _l, _left] call AIC_fnc_rideFaster}}) < 0) then {continue};
+    } else {
+        if (_men > _seats || {(_l distance2D _veh) > _radius} || {!([_veh, _l, _left] call AIC_fnc_rideFaster)}) then {continue};
+    };
     _squads pushBack [round _left, _x];
 } forEach (_cmd getOrDefault ["groupData", createHashMap]);
 _squads sort true;
