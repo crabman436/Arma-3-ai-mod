@@ -1,0 +1,30 @@
+/*
+ * Name: AIC_fnc_manDown
+ * Description:
+ *   A man goes down badly wounded (where he is local, scheduled;
+ *   AIC_fnc_manHit): unconscious, a captive to the engine so that nobody
+ *   shoots at him any more, and reported to the server as "UnitDown"
+ *   (AIC_fnc_groupEvent), which takes him out of his squad and hands him to
+ *   AIC_fnc_woundedCycle.
+ *
+ * Parameters:
+ *   0: OBJECT - the man
+ *
+ * Returns:
+ *   Nothing
+ *
+ * Example:
+ *   [_unit] spawn AIC_fnc_manDown;
+ */
+
+params [["_u", objNull, [objNull]]];
+
+if (!alive _u) exitWith {};
+_u setUnconscious true;
+_u setCaptive true;
+private _g = group _u;
+if (isServer) then {
+    ["UnitDown", [_g, _u]] call AIC_fnc_groupEvent;
+} else {
+    ["UnitDown", [_g, _u] + (_g getVariable ["AIC_hc", []])] remoteExecCall ["AIC_fnc_groupEvent", 2];
+};

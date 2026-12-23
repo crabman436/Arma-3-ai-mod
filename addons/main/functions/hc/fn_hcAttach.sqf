@@ -13,6 +13,8 @@
           - group "VehicleAdded" -> "VehicleAdded" (the server adds the
             vehicle's MPKilled handler),
           - group "UnitJoined" -> attaches the unit handlers here,
+          - unit "HandleDamage" -> AIC_fnc_manHit (here), which reports a
+            man who goes down as "UnitDown",
           - unit "Hit" and hostile "FiredNear", and "Hit" of the vehicles
             the group uses (added when the vehicle is) -> "engaged" under fire.
         "engaged" is throttled to once per AIC_EH_THROTTLE s per group and
@@ -45,6 +47,8 @@ private _fnc_unit = {
     params ["_u"];
     if (isNull _u || { !alive _u } || { _u getVariable ["AIC_hcEH", false] }) exitWith {};
     _u setVariable ["AIC_hcEH", true];
+    // (one the server made has the handler there only: they fire where the unit is local)
+    _u addEventHandler ["HandleDamage", { _this call AIC_fnc_manHit }];
     _u addEventHandler ["Hit", {
         params ["_u", "_source", "", "_instigator"];
         private _g = group _u;
