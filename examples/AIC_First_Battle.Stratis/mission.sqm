@@ -2116,7 +2116,7 @@ class Mission
 				position[]={1728,5.5,5182};
 			};
 			title="1. Start here";
-			description="Press Play, open the map (M) and watch: BLUFOR attacks Agia Marina, OPFOR holds it. You are alone in your own group. A group with a player in it gets no orders, so go where you like, the quad bike is yours. Nothing in this mission is a script: copy it and change it.";
+			description="Press Play, open the map (M) and watch: BLUFOR attacks Agia Marina, OPFOR holds it. The map shows every squad and where it is sent, the BLUFOR headquarters reports in the chat. You are alone in your own group. A group with a player in it gets no orders, so go where you like, the quad bike is yours. The battle has no end: press Esc when you have seen enough. There is no script, only one line for the guard (note 7): copy the mission and change it.";
 			id=95;
 		};
 		class Item28
@@ -2160,7 +2160,7 @@ class Mission
 				position[]={1710,5.5,5160};
 			};
 			title="5. The headquarters";
-			description="The marker aic_base_west. Move it to where most of his troops stand. The name counts, the text does not. OPFOR: aic_base_east, Independent: aic_base_guer.";
+			description="The marker aic_base_west. Move it to where most of his troops stand. The name counts, the text does not. Where there is room he puts up a tent with a radio, and two men of a squad work there. OPFOR: aic_base_east, Independent: aic_base_guer.";
 			id=99;
 		};
 		class Item32
