@@ -85,7 +85,7 @@ if (call _able && {(_h distance _u) < 3.5}) then {
     if (call _able) then {
         _state = "STABLE";
         _entry set ["since", time];
-        if (_medic && {[_cmd, _entry, 0.25] call AIC_fnc_manUp}) then {
+        if (_medic && {[_cmd, _entry, 0.25, group _h] call AIC_fnc_manUp}) then {
             _state = "UP";
         } else {
             sleep 2;

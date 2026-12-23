@@ -3,7 +3,8 @@
  * Description:
  *   A wounded man is on his feet again (server; AIC_fnc_woundedCycle) and
  *   goes back to his squad, or to the squad of his side nearest to him
- *   within 200 m if his own is gone. With no squad near by he stays with
+ *   within 200 m if his own is gone, or to that of the man who got him up,
+ *   wherever that is. With no squad near by he stays with
  *   the wounded and false is returned. 8 and 20 s later he is looked at
  *   again: if he still lies there he is set on his feet, and one who has not
  *   left the spot is put there anew (he may be running on it for good:
@@ -13,6 +14,7 @@
  *   0: HASHMAP - commander
  *   1: HASHMAP - entry of the commander's "wounded" list
  *   2: NUMBER  - (optional) damage he keeps, default 0
+ *   3: GROUP   - (optional) the squad of the man who got him up
  *
  * Returns:
  *   BOOL - true when he is back in a squad
@@ -21,7 +23,7 @@
  *   [_cmd, _entry, 0.3] call AIC_fnc_manUp;
  */
 
-params [["_cmd", createHashMap, [createHashMap]], ["_entry", createHashMap, [createHashMap]], ["_dmg", 0, [0]]];
+params [["_cmd", createHashMap, [createHashMap]], ["_entry", createHashMap, [createHashMap]], ["_dmg", 0, [0]], ["_by", grpNull, [grpNull]]];
 
 private _u = _entry getOrDefault ["unit", objNull];
 if (!isServer || {isNull _u} || {!alive _u}) exitWith {false};
@@ -39,6 +41,8 @@ if (isNull _group || {(_group call _near) > 600}) then {
             && {!((_y getOrDefault ["transportOnly", false]) isEqualTo true)} && {!("crewLost" in _y)} && {(_y getOrDefault ["cache", []]) isEqualTo []}) then {
             private _g = _y getOrDefault ["group", grpNull];
             private _d = if (isNull _g) then {1e9} else {_g call _near};
+            // (its medic may have come from 400 m away: AIC_fnc_woundedSearch)
+            if (!isNull _g && {_g isEqualTo _by}) then {_d = _d min 199};
             if (_d < _best) then {_best = _d; _group = _g};
         };
     } forEach _groupData;
