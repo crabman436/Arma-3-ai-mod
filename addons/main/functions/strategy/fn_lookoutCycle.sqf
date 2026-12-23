@@ -82,7 +82,7 @@ private _home = createHashMap;
     {
         private _g = _x getOrDefault ["group", grpNull];
         private _l = [_g] call AIC_fnc_groupLeader;
-        if (isNull _l || {!local _g} || {(_l distance2D _pos) > _radius + 200} || {_g getVariable ["AIC_hold", false]} || {_g getVariable ["AIC_exclude", false]}
+        if (isNull _l || {(_l distance2D _pos) > _radius + 200} || {_g getVariable ["AIC_hold", false]} || {_g getVariable ["AIC_exclude", false]}
             || {_g getVariable ["AIC_noSplit", false]} || {(_x getOrDefault ["outpost", []]) isNotEqualTo []} || {_x getOrDefault ["opReserve", false]}
             || {(_x getOrDefault ["role", ""]) isEqualTo "QRF"} || {(_x getOrDefault ["brokenUntil", -1]) > _now} || {(_x getOrDefault ["teamId", 0]) > 0}
             || {count (_x getOrDefault ["recover", createHashMap]) > 0} || {(_x getOrDefault ["cache", []]) isNotEqualTo []}
@@ -91,6 +91,8 @@ private _home = createHashMap;
         if (_n >= _bestN) then {_bestN = _n; _best = _x};
     } forEach _squads;
     if (count _best == 0) then {continue};
+    // (a squad on a headless client cannot be split there: next cycle)
+    if !([_best, 300] call AIC_fnc_callHome) then {continue};
 
     // the place on that side that sees most of the ground the enemy comes over: high
     // ground is mostly, but not always, the best (it may look at the back of a ridge)

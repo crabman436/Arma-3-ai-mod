@@ -74,7 +74,7 @@ private _fetching = [];
         // (all of them or none: they are one group)
         if (count _men > _room - _taken) then {_p set ["seats", count _men]; continue};
         {
-            _x enableAI "MOVE";
+            [_x, "enableAI", "MOVE"] call AIC_fnc_do;
             [_x, "moveInCargo", _truck] call AIC_fnc_do;
         } forEach _men;
         _p set ["state", "ABOARD"];
@@ -222,7 +222,10 @@ private _gave = 0;
             }
         }) >= 0) exitWith {};
         _done = false;
+        // (disarmed and moved into a group of their own in one go: that takes men who are local)
+        private _home = [_rec, 180] call AIC_fnc_callHome;
         if (_now - (_rec getOrDefault ["giveUpSince", _now, true]) < AIC_SURRENDER_TIME) exitWith {};
+        if (!_home) exitWith {};
 
         // they do
         private _captor = sideUnknown;

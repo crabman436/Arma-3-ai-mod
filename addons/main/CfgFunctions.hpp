@@ -112,6 +112,7 @@ class CfgFunctions
             class garrisonBlock {};
             class garrisonBuildings {};
             class garrisonPath {};
+            class resettle {};
             class monitorGarrison {};
             class garrisonLayout {};
             class garrisonPost {};
@@ -275,6 +276,8 @@ class CfgFunctions
             class hcOwners {};
             class fromHC {};
             class hcBalance {};
+            class callHome {};
+            class hcSettle {};
             class hcAttach {};
             class hcLoop {};
             class hcReport {};

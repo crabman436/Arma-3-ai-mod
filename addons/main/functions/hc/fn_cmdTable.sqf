@@ -56,6 +56,8 @@ createHashMapFromArray [
     ["doStop", { doStop (_this select 0) }],
     // moves and actions (the wounded: AIC_fnc_treatMan, AIC_fnc_carryMan)
     ["playActionNow", { (_this select 0) playActionNow (_this select 1) }],
+    ["setUnconscious", { (_this select 0) setUnconscious (_this select 1) }],
+    ["setCaptive", { (_this select 0) setCaptive (_this select 1) }],
     ["playMoveNow", { (_this select 0) playMoveNow (_this select 1) }],
     ["switchMove", { (_this select 0) switchMove (_this select 1) }],
     ["surrender", { [_this select 0, _this select 1] call AIC_fnc_manSurrender }],

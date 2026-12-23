@@ -116,6 +116,12 @@ _order sort true;
     };
     _way params ["_road", "_dir"];
 
+    // (squads on a headless client cannot be split there, nor the engineer sent along: next cycle)
+    private _here = _bestN < 2 * AIC_AMBUSH_MIN || {[_best, 300] call AIC_fnc_callHome};
+    if (!isNull _engineer && {(group _engineer) isNotEqualTo (_best get "group")} && {_engineer isNotEqualTo leader _engineer}) then {
+        _here = ([_groupData getOrDefault [hashValue group _engineer, createHashMap], 300] call AIC_fnc_callHome) && {[_best, 300] call AIC_fnc_callHome};
+    };
+    if (!_here) then {continue};
     private _team = _best get "group";
     [_cmd, _team, false] call AIC_fnc_setGroupSim;
     if (_bestN >= 2 * AIC_AMBUSH_MIN) then {
