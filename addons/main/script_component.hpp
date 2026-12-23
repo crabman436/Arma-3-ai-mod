@@ -710,6 +710,8 @@
 #define AIC_AIR_AVOID_RADIUS 700
 #define AIC_DROP_OFFSET_GROUND 250
 #define AIC_DROP_OFFSET_GROUND_THREAT 400
+// squads are set down and assemble this far (m) from the edge of any other place the enemy holds, if they can
+#define AIC_PLACE_KEEP_OFF 500
 
 // ---------------------------------------------------------------- helicopter insertions
 // fast landing under fire (AIC_fnc_heliInsert): a known threat this close to
