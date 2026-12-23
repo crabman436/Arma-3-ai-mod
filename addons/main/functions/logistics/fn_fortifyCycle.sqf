@@ -56,6 +56,10 @@
         (AIC_fnc_baseStock, setting "limitedSupplies"): a quarter of a filling
         for a whole tank, a whole repair or a rearmed vehicle, as in
         AIC_fnc_resupplyCycle; what the store does not have is not given.
+        Ammunition from a store only for a vehicle that is short of it
+        (AIC_fnc_vehicleNeeds with top up: less than nine tenths left, or less
+        than AIC_SUPPLY_AMMO_LOW within AIC_TOPUP_PAUSE s of the last time), so
+        one that keeps firing beside the point does not empty it.
 
         Parks. A vehicle of the side standing on a place of its base's park
         (within 4 m, nobody on foot within 6 m, its crew aboard, no player within
@@ -362,10 +366,10 @@ if (_start) exitWith { _made };
                     && { (crew _v) isEqualTo [] || { (side (group (effectiveCommander _v))) isEqualTo _side } }) then {
                     if ("FUEL" in _has && { (fuel _v) < 1 } && { ["fuel", 0.25 min (1 - (fuel _v))] call _fnc_give }) then { [_v, "setFuel", (((fuel _v) + 0.25) min 1)] call AIC_fnc_do; };
                     if ("REPAIR" in _has && { (damage _v) > 0 } && { ["repair", 0.25 min (damage _v)] call _fnc_give }) then { _v setDamage (((damage _v) - 0.25) max 0); };
-                    // (smoke, or less than a tenth of its ammunition, is not counted, but an empty store gives none of it either)
-                    if ("AMMO" in _has && { !_store || { ([_cmd, _obj, "ammo", 0] call AIC_fnc_baseStock) > 0.05
-                        && { !("ammo" in ([_v, true] call AIC_fnc_vehicleNeeds)) || { ["ammo", 1] call _fnc_give } } } }) then {
-                        [_v] call AIC_fnc_rearmVehicle;
+                    if ("AMMO" in _has) then {
+                        if (!_store) exitWith { [_v] call AIC_fnc_rearmVehicle; };
+                        // (it is noted when: AIC_TOPUP_PAUSE)
+                        if ("ammo" in ([_v, true] call AIC_fnc_vehicleNeeds) && { ["ammo", 1] call _fnc_give }) then { [_v, ["ammo"]] call AIC_fnc_serviceVehicle; };
                     };
                 };
             } forEach (_sp nearEntities [["LandVehicle", "Air"], AIC_FORT_SERVICE_RADIUS]);

@@ -120,6 +120,28 @@ if (_sp isNotEqualTo []) then {
     // (0.8 of a tank and half of a repair, a quarter of a filling for a whole one each)
     [_id, (fuel _car) > 0.8 && { (damage _car) < 0.2 } && { abs ((_full select 0) - (_left select 0) - 0.2) < 0.03 } && { abs ((_full select 1) - (_left select 1) - 0.125) < 0.03 } && { (_left select 2) isEqualTo (_full select 2) },
         format ["it comes out of the store: %1 before, %2 after, fuel %3, damage %4", _full, _left, (fuel _car) toFixed 2, (damage _car) toFixed 2]] call AIC_T_check;
+    { deleteVehicle _x; } forEach crew _car;
+    deleteVehicle _car;
+    deleteGroup (_vc select 1);
+    sleep 1;
+    // ammunition: a quarter of a filling each time, and one that keeps firing beside the point waits until it runs low
+    _vc = ["B_MRAP_01_hmg_F", _sp getPos [8, 180]] call AIC_T_veh;
+    _car = _vc select 0;
+    sleep 3;
+    private _fnc_rounds = { private _n = 0; { _n = _n + (_x select 2); } forEach (magazinesAllTurrets _car); _n };
+    private _all = (call _fnc_rounds) max 1;
+    private _had = (call _fnc_left) select 2;
+    private _rows = [];
+    {
+        _car setVehicleAmmo _x;
+        sleep 1;
+        for "_i" from 1 to 4 do { _c set ["fortifyTime", -1e6]; [_c] call AIC_fnc_fortifyCycle; };
+        sleep 1;
+        _rows pushBack [(call _fnc_rounds) / _all, _had - ((call _fnc_left) select 2)];
+    } forEach [0.5, 0.5, 0.1];
+    _rows params ["_first", "_soon", "_low"];
+    [_id, (_first select 0) > 0.95 && { abs ((_first select 1) - 0.25) < 0.01 } && { (_soon select 0) < 0.7 } && { abs ((_soon select 1) - 0.25) < 0.01 } && { (_low select 0) > 0.95 } && { abs ((_low select 1) - 0.5) < 0.01 },
+        format ["ammunition [share it has, fillings taken so far]: half of it gone %1, half gone again at once %2, nearly all gone %3", _first, _soon, _low]] call AIC_T_check;
     (_c get "settings") set ["limitedSupplies", false];
     { deleteVehicle _x; } forEach crew _car;
     deleteVehicle _car;
