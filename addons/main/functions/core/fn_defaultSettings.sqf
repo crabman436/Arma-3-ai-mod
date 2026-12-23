@@ -76,6 +76,8 @@ createHashMapFromArray [
     ["secureCaptured", true],
     // vehicles go after an enemy who leaves a place just taken, for a while (AIC_fnc_pursuitCycle)
     ["pursuit", true],
+    // enemy mines on our roads: vehicles stop short of them, engineers clear them (AIC_fnc_mineCycle)
+    ["clearMines", true],
     // where it is quiet, half of a garrison squad is off duty and a pair walks the
     // streets, for places with a player within this many metres (0: all) (AIC_fnc_garrisonLife)
     ["garrisonLife", true],

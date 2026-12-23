@@ -107,7 +107,8 @@ original evidence; current status lives in the tracker.
   change position after every mission (`gunsMove`).
 - **Ambushes and mines**: garrisons near the enemy send a team out to lie in
   wait at the road, and engineers mine it (`ambushes`, `layMines`, see
-  "Ambushes, feints and early withdrawals").
+  "Ambushes, feints and early withdrawals"). Enemy mines are avoided and cleared
+  (`clearMines`).
 - **Lookouts**: three men of such a garrison lie outside the place and raise the
   alarm early (`lookouts`).
 - **Deception**: a feint at another place draws the enemy's reserve away from
@@ -282,7 +283,8 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `casSkill` | 0.8 | Air crews on CAS are raised to this skill where lower (-1 leaves them) |
 | `tanksWithInfantry` | true | In towns half of the tanks and APCs go in close behind a squad, the others fire from outside. Armour without infantry stays outside until more infantry comes or the place seems empty (off: vehicles go in by themselves) |
 | `pursuit` | true | When a place is taken and the enemy is seen leaving it, up to three armed vehicles that are strong enough go after him, 1.5 km and seven minutes at most |
-| `lookouts` | true | Three men of a garrison near the enemy lie on high ground outside the place, raise the alarm when he comes and run home when he gets close |
+| `clearMines` | true | Enemy mines on a road or in a place of yours, once they are seen or a vehicle has run onto one: vehicles stop short of them (five minutes at most) and a squad's engineer clears them. Mines that a side knows of when its commander starts are left alone |
+| `lookouts` | true | Three men of a garrison near the enemy lie outside the place where they see most of the ground on his side, raise the alarm when he comes and run home when he gets close |
 | `garrisonLife` | true | Where it is quiet, half of each garrison squad is off duty: men sit together beside their building, a pair walks the streets, then they change over. At an alarm everybody runs to his post |
 | `garrisonLifeRange` | 1500 | Only for places with a player within this many metres, 0 for all places |
 | `secureCaptured` | true | After a capture two squads search the buildings, those where the enemy was seen first. The defence faces the way he went, and worn-out squads are relieved by a fresh one from a base and go back for new men |
@@ -1526,6 +1528,15 @@ there, the road is also mined: four anti-tank mines, once for each place, eight
 fields in all. The mines are taken up while a vehicle of your side or an ally is
 within 100 m.
 
+**Clearing mines** (`clearMines`). Mines count as known once a man of the side has
+seen them or one of its vehicles has run onto one. Vehicles then stop about 110 m
+short of those on a road or in a place of theirs, five minutes at most. An
+engineer from a squad within 1 km goes there with two men and clears them, ten
+seconds for each, as long as no enemy is known within 400 m. Without an engineer
+in reach another squad does it and takes three times as long. At most two teams
+are out at once. Mines the side knew of when its general started, and those of
+its own and of friendly sides, are left alone.
+
 **Feints** (`feints`, with `operations`). Once men are on their way to the main
 attack of an operation, one or two squads that can be spared show themselves at
 another enemy place, 1.2 to 8 km from it. They stay 200 m from its edge, fire at
@@ -1811,6 +1822,7 @@ from the RPT:
   lookouts (`t_lookout`),
   vehicles after an enemy who leaves (`t_pursuit`),
   blackout and hand flares at night (`t_dark`),
+  enemy mines on a road (`t_clear`),
   and vehicles at a base: parking (`t_parking`),
   supply points (`t_supply`), towing (`t_tow`, `t_tow_ends`) and getting unstuck (`t_stuck`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
@@ -1907,7 +1919,7 @@ are spread over many frames. Each cycle runs these steps in order:
 | 7b | Operation | `operationCycle`, `pursuitCycle` | One main attack, supporting attacks near it and a reserve that goes where it goes well; ends when the aim is taken, the main attack fails or losses pass 30 to 50 % (by aggression). Vehicles go after an enemy who leaves a place just taken (if `pursuit`) |
 | 7c | Town defence | `townDefence` | Squads in a town fall back block by block and counter-attack lost blocks (if `defenceInDepth`) |
 | 8 | Plan + orders | `garrisonCycle` (homes only), `allocateForces`, `queueOrder`, `drainOrders` | Assigns homes first, plans assignments (ATTACK, DEFEND, PATROL, RETREAT, RECON, ...), queues delayed orders (`orderDelay`, infantry first), and issues due orders through `issueOrder` |
-| 9 | Garrisons & logistics | `garrisonCycle`, `garrisonLife`, `transportCycle`, `secureCycle`, `recoverCycle`, `airliftCycle`, `towCycle`, `resupplyCycle`, `woundedCycle`, `surrenderCycle`, `squadAmmoCycle`, `convoyCycle`, `supplyCycle`, `fortifyCycle`, `ambushCycle`, `lookoutCycle`, `feintCycle` | Garrison refills and stand-to; men off duty where it is quiet; vehicle/helicopter transport rides; places just taken searched and worn-out squads relieved; broken-group rally/recovery/refills; inter-airfield plane airlifts; disabled vehicles towed home; vehicles that run low sent to a supply point; the wounded treated and fetched, prisoners taken, squads filled up with ammunition; convoys between bases (if `limitedSupplies`); repair/fuel/ammo supply trucks; objective fortifications/service points; ambush teams, mines, lookouts and feints |
+| 9 | Garrisons & logistics | `garrisonCycle`, `garrisonLife`, `transportCycle`, `secureCycle`, `recoverCycle`, `airliftCycle`, `towCycle`, `resupplyCycle`, `woundedCycle`, `surrenderCycle`, `squadAmmoCycle`, `convoyCycle`, `supplyCycle`, `fortifyCycle`, `ambushCycle`, `mineCycle`, `lookoutCycle`, `feintCycle` | Garrison refills and stand-to; men off duty where it is quiet; vehicle/helicopter transport rides; places just taken searched and worn-out squads relieved; broken-group rally/recovery/refills; inter-airfield plane airlifts; disabled vehicles towed home; vehicles that run low sent to a supply point; the wounded treated and fetched, prisoners taken, squads filled up with ammunition; convoys between bases (if `limitedSupplies`); repair/fuel/ammo supply trucks; objective fortifications/service points; ambush teams, mines laid and cleared, lookouts and feints |
 | 10 | Follow-up | `freeVehicles`, `monitorOrders` (`setIdle`), `assaultCycle` | Stuck vehicles freed, finished tasks reset to IDLE (`AIC_fnc_setIdle`), stuck groups re-issued, garrisons placed, and staged assaults started/escalated/called off |
 | 10a | Squads | `teamCycle`, `spreadCycle` | Teams of one squad and remnants merge again, bunched-up infantry spreads out (if `dynamicSquads` / `spreadGroups`) |
 | 10b | Cleanup | `cleanupCycle` | Old bodies and wrecks of the side, queued by the Killed handlers, are deleted (if `manageCleanup`) |

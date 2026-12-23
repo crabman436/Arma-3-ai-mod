@@ -166,6 +166,8 @@ _infPlan append _otherPlan;
 [_cmd] call AIC_fnc_supplyCycle; if (_prof) then { ["supplyCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_fortifyCycle; if (_prof) then { ["fortifyCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_ambushCycle; if (_prof) then { ["ambushCycle"] call _fnc_prof; };
+// enemy mines on our roads: vehicles stop short, engineers clear them
+[_cmd] call AIC_fnc_mineCycle; if (_prof) then { ["mineCycle"] call _fnc_prof; };
 // lookouts on high ground outside the places near the enemy
 [_cmd] call AIC_fnc_lookoutCycle; if (_prof) then { ["lookoutCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_feintCycle; if (_prof) then { ["feintCycle"] call _fnc_prof; };

@@ -93,7 +93,7 @@ private _seen = [];
         if (!alive _x || {isPlayer _x} || {!(_v isKindOf "LandVehicle")}) then {continue};
         private _aim = if (_busy || {!canMove _v} || {(fuel _v) <= 0} || {!simulationEnabled _v}
             || {!isNull (attachedTo _v)} || {!isNull (ropeAttachedTo _v)} || {(ropeAttachedObjects _v) isNotEqualTo []}
-            || {((crew _v) findIf {isPlayer _x}) >= 0} || {_v getVariable ["AIC_followHeld", false]}
+            || {((crew _v) findIf {isPlayer _x}) >= 0} || {_v getVariable ["AIC_followHeld", false]} || {!isNil {_v getVariable "AIC_mineHeld"}}
             || {(_v getVariable ["AIC_vehPosted", false]) && {(_v distance2D ((_v getVariable ["AIC_vehPost", [_v]]) select 0)) < AIC_JAM_POSTED}}) then {[]} else {[_v, _grp, _rec] call _fnc_aim};
         if (_aim isEqualTo [] || {(_aim distance2D _v) < AIC_JAM_FAR}) then {
             _v setVariable ["AIC_jam", nil];
@@ -108,6 +108,16 @@ private _seen = [];
         };
         _jam params ["", "_since", "_step", "_first"];
         if ((time - _since) < AIC_JAM_TIME) then {continue};
+        // (in the queue behind one that waits for mines to be cleared: AIC_fnc_mineHold)
+        // (or behind one that waits in that queue itself)
+        if (((_v nearEntities [["LandVehicle"], 80]) findIf {
+            _x isNotEqualTo _v && {!isNil {_x getVariable "AIC_mineHeld"} || {(time - (_x getVariable ["AIC_mineQueue", -1e6])) < 60}}
+        }) >= 0) then {
+            // (two at the end of it do not keep each other there for good)
+            if (((_v nearEntities [["LandVehicle"], 3 * AIC_MINE_HOLD]) findIf {!isNil {_x getVariable "AIC_mineHeld"}}) >= 0) then {_v setVariable ["AIC_mineQueue", time]};
+            _v setVariable ["AIC_jam", nil];
+            continue;
+        };
 
         // behind another one that is under way: it waits, it is not stuck
         private _dir = getDir _v;

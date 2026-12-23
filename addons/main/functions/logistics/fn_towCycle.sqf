@@ -292,6 +292,8 @@ private _fnc_toWorkshop = {
     if (_why isNotEqualTo "") then {[_rec, _why] call _fnc_end; continue};
     private _age = _now - (_job get "since");
     private _fnc_stuck = {
+        // (it waits for mines to be cleared: AIC_fnc_mineHold)
+        if (!isNil {_tower getVariable "AIC_mineHeld"}) exitWith {_job deleteAt "look"; false};
         // hangs: hardly moved since the last look 60 s ago
         private _last = _job getOrDefault ["look", [_now, getPosATL _tower]];
         if (!("look" in _job)) then {_job set ["look", _last]};
