@@ -170,16 +170,9 @@ All mod-wide state lives in one global HashMap, `AIC_ns`, created by
 | `"defaultSettings"` | HashMap | the default settings, read only by `AIC_fnc_getSetting` |
 | `"jev"` | HashMap | the Jev client state (extension availability, pending requests) |
 
-Further keys are per-class and runtime caches that functions fill lazily
-(`"vehicleTypeClasses"`, `"turretPathsClasses"`, `"realWeaponClasses"`,
-`"weaponArmamentClasses"`, `"weaponAntiAirClasses"`, `"supplyRolesClasses"`,
-`"aaLauncherClasses"`, `"mgClasses"`, `"classifyTypeWeights"`,
-`"groupPowerWeights"`, `"artilleryMagScores"`, `"compatMagsClasses"`,
-`"turretDefMagsClasses"`, `"garrisonLayouts"`, `"patrolCover"`, `"airfields"` /
-`"airfieldsRead"`, `"runways"`, `"staticClasses"`, `"cmds"`, `"hcIntel"`,
-`"hcStats"`, `"hcRejected"`, `"hcOwnersCache"`, `"hcKnownCache"`,
-`"rideCounter"`, `"ropeOriginCache"`, `"profile"`, plus `"advisorQuestions"`
-inside `"jev"`); `CONTRACT.md` lists their owners.
+Further keys are the command table, headless client data, the `"profile"` switch
+and caches that functions fill when they need them; `CONTRACT.md` lists every
+key and the function that owns it.
 
 Read it with the accessor functions (`AIC_fnc_getCommander`, ...) or with
 `AIC_ns getOrDefault [key, default]`. Type `AIC_ns` in the debug console to
@@ -457,8 +450,8 @@ in four goes on patrol.
 When a threat cluster comes within 800 m of a garrisoned objective's edge, the
 garrison **stands to**. Its patrols come in and take positions facing the
 threat, no new patrols start, and armed vehicles on the wrong side of the town
-move across. Once the threat has gone and the group has not been engaged for
-two minutes, the patrols go back out.
+move across. Once the threat has been gone for five minutes and the group has not
+been engaged for two, the patrols go back out.
 
 The attack planner follows the same rules. A group settled in a garrison is
 only sent to attack or reinforce if its home can spare it. Groups that have no
@@ -699,10 +692,11 @@ CAS picks its targets like a pilot would: planes go for armour, gunships for
 infantry and light vehicles, and nothing flies into a cluster with an anti-air
 vehicle in it. Helicopters also stay away from clusters where a shoulder-fired
 launcher was seen. No strike goes in with your own troops within 200 m of the
-target. The aircraft flies an attack run: an initial point 2.5 km (planes) or
-1.2 km (helicopters) short of the target on the side it comes from, around
-known enemies on the way, straight through the target and out the far side,
-then back to its loiter. The crew is told everything the general knows about
+target. A plane flies an attack run from 2.5 km out through the target. A
+helicopter does not fly over it but fights from a position 850 m short of it.
+Both come in straight from where they are, or up to 40 degrees to one side if
+there is less anti-air that way, go around known enemies, break off to the safer
+flank and return to their loiter. The crew is told everything the general knows about
 the target and pointed at the most valuable vehicle there. An aircraft already
 up with ammunition left goes straight on to the next target instead of waiting
 for the cooldown. Crews on CAS are raised to the `casSkill` setting.
@@ -872,11 +866,11 @@ standing outside would otherwise walk to the pickup while the helicopter
 stays put). The vehicle then carries them to a drop point. Every minute each
 ride writes a status line to the RPT (distance to the troops, landed or
 airborne, units aboard), so a ride that does not progress can be read off
-the log. Trucks and APCs stop 200 to 400 m
-short of the destination. Helicopters land at an LZ 300 to 600 m short of it,
+the log. Trucks and APCs stop about 250 m short of the destination, 400 m with
+enemies near it. Helicopters land at an LZ 300 to 600 m short of it,
 or right at the objective if no enemy is near it. A helicopter that cannot
-land at its pickup or drop LZ (a town, a cluttered base) gets the LZ moved
-once to a flatter spot up to 400 m away. After the drop the
+land at its LZ (a town, a cluttered base) gets the LZ moved to a flatter spot up
+to 400 m away, once at the pickup and up to twice at the drop. After the drop the
 infantry carry out their real order, and the vehicle returns home (task `RTB`)
 and is parked there again (a vehicle that can no longer move is released as
 IDLE instead). If the vehicle is destroyed or the ride takes more than 15
@@ -1518,13 +1512,21 @@ from the RPT:
   client plays a soldier: F01, F10, F11 and F12 with a real player; both need `HC=1`), `t_enemy_power`,
   `t_air_requests` (one fighter per aircraft), `t_ride_phase`,
   `t_recover_base` (a base that falls with squads on their way to it),
-  `t_rally_intel`, and a two-commander `t_soak` for `SOAK` seconds.
+  `t_rally_intel`, the opening (`t_opening`), a large army (`t_army`), operations
+  (`t_operation`), the postures of the front (`t_postures`), late reports
+  (`t_reports`), attack waves (`t_waves`), supply convoys (`t_convoy`), planes
+  against a parked vehicle (`t_cas_vehicle`), a helicopter that cannot land
+  (`t_f20_lz_home`), a squad joined into another (`t_emptied`), and a
+  two-commander `t_soak` for `SOAK` seconds.
 - `tests/missions/aic_scenarios.Stratis`: airfield/village fortifications
   (`t_fortify`), full paradrop sortie (`t_para_flow`), helicopter rides and
-  refuelling (`t_heli_ride`, `t_heli_twice`, `t_heli_riders`), and helicopter
-  insertions (`t_ropes`, `t_fastrope`, `t_hot_lz`), driven with 20 s cycles.
+  refuelling (`t_heli_ride`, `t_heli_twice`, `t_heli_riders`), eight landings at
+  once (`t_landings`), and helicopter insertions (`t_ropes`, `t_fastrope`,
+  `t_hot_lz`), driven with 20 s cycles.
 - `tests/missions/aic_city.Altis`: large-town and airfield layered garrisons
-  (`t_city`, `t_airfield`).
+  (`t_city`, `t_airfield`, `t_blocks`), a town attacked and defended block by
+  block (`t_sweep`, `t_defence`), and vehicles at a base: parking (`t_parking`),
+  supply points (`t_supply`), towing (`t_tow`) and getting unstuck (`t_stuck`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
   Tanoa's main airport to the farthest airfield, delivered with their orders,
   and the plane turned around (`t_airlift`).
@@ -1601,19 +1603,21 @@ are spread over many frames. Each cycle runs these steps in order:
 | # | Step | Function(s) | Result |
 |---|---|---|---|
 | 1 | Register | `registerGroups` | Picks up new AI groups and drops dead or excluded ones |
-| 1a | Headless offload | `hcBalance` | Moves eligible ground groups to the headless client with fewest units (if `useHeadlessClients`) |
 | 2 | Assess own forces | `updateGroups` (`classifyGroup`, `groupPower`) | Strength, morale and power per group, plus `ownPower` |
 | 2a | Due orders | `drainOrders` | Issues previously queued orders whose delay expired during the sleep |
+| 2b | Headless offload | `hcBalance` | Moves eligible ground groups to the headless client with fewest units (if `useHeadlessClients`) |
 | 3 | Gather intel | `gatherIntel` | Enemy contacts from what friendly leaders (and HC reports) know, plus `enemyPower` |
 | 4 | Cluster | `clusterThreats` | Threat clusters within 500 m, sorted by power |
 | 5 | Objectives | `updateObjectives` | Owner of each objective from units in its radius |
 | 6 | Advice | `jevAdvisor` (`jevState`, `jevAsk`, `jevAnswers`) | Last cycle's Jev answers become `advice` and the next batch of questions goes out (if `jevEnabled` and the extension is available), so the stance, the scores and the plan all act on the same batch |
 | 6a | Stance | `determineStance` | Power ratio × aggression (plus Jev `posture` bias) gives OFFENSIVE, BALANCED or DEFENSIVE |
 | 7 | Score | `scoreObjectives` | Priority, enemy ownership, distance and local threat |
-| 7a | Operation | `operationCycle` | One main attack, supporting attacks near it and a reserve that goes where it goes well; ends when the aim is taken, the main attack fails or losses pass 30 to 50 % (by aggression) |
+| 7a | Front | `frontPostures` | Each objective gets its own posture: attack on local strength, hold, or give up a place that cannot be held (if `frontPostures`) |
+| 7b | Operation | `operationCycle` | One main attack, supporting attacks near it and a reserve that goes where it goes well; ends when the aim is taken, the main attack fails or losses pass 30 to 50 % (by aggression) |
+| 7c | Town defence | `townDefence` | Squads in a town fall back block by block and counter-attack lost blocks (if `defenceInDepth`) |
 | 8 | Plan + orders | `garrisonCycle` (homes only), `allocateForces`, `queueOrder`, `drainOrders` | Assigns homes first, plans assignments (ATTACK, DEFEND, PATROL, RETREAT, RECON, ...), queues delayed orders (`orderDelay`, infantry first), and issues due orders through `issueOrder` |
-| 9 | Garrisons & logistics | `garrisonCycle`, `transportCycle`, `recoverCycle`, `airliftCycle`, `supplyCycle`, `fortifyCycle` | Garrison refills and stand-to; vehicle/helicopter transport rides; broken-group rally/recovery/refills; inter-airfield plane airlifts; repair/fuel/ammo supply trucks; and objective fortifications/service points |
-| 10 | Follow-up | `monitorOrders` (`setIdle`), `assaultCycle` | Finished tasks reset to IDLE (`AIC_fnc_setIdle`), stuck groups re-issued, garrisons placed, and staged assaults started/escalated/called off |
+| 9 | Garrisons & logistics | `garrisonCycle`, `transportCycle`, `recoverCycle`, `airliftCycle`, `towCycle`, `resupplyCycle`, `convoyCycle`, `supplyCycle`, `fortifyCycle` | Garrison refills and stand-to; vehicle/helicopter transport rides; broken-group rally/recovery/refills; inter-airfield plane airlifts; disabled vehicles towed home; vehicles that run low sent to a supply point; convoys between bases (if `limitedSupplies`); repair/fuel/ammo supply trucks; and objective fortifications/service points |
+| 10 | Follow-up | `freeVehicles`, `monitorOrders` (`setIdle`), `assaultCycle` | Stuck vehicles freed, finished tasks reset to IDLE (`AIC_fnc_setIdle`), stuck groups re-issued, garrisons placed, and staged assaults started/escalated/called off |
 | 10a | Squads | `teamCycle`, `spreadCycle` | Teams of one squad and remnants merge again, bunched-up infantry spreads out (if `dynamicSquads` / `spreadGroups`) |
 | 10b | Cleanup | `cleanupCycle` | Old bodies and wrecks of the side, queued by the Killed handlers, are deleted (if `manageCleanup`) |
 | 11 | Parking | `dynSimCycle` (`setGroupSim`) | Settled groups are parked with dynamic simulation, and needed or threatened ones are woken (if `manageDynSim`) |
@@ -1627,6 +1631,7 @@ Subsystems are split by folder, and each one owns the commander keys listed in
 
 - **core**: lifecycle, settings, the loop and the Eden module glue.
 - **groups**: registration, classification and power.
+- **hc**: headless clients, and the commands that run where a group is local.
 - **intel**: contacts, threats and objectives.
 - **strategy**: stance, scoring and allocation.
 - **orders**: waypoint construction and monitoring.
