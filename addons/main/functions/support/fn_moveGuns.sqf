@@ -4,7 +4,8 @@
  *   A battery changes position after a fire mission (setting "gunsMove"),
  *   before the enemy's guns answer. Started by AIC_fnc_fireMission, waits
  *   until the last round is away, and for the rest of a smoke screen that has
- *   been begun ("smokeRequests"), AIC_GUN_STAY s at most. Vehicles drive AIC_GUN_DRIVE m to another
+ *   been begun ("smokeRequests"), AIC_GUN_STAY s at most, and then for a
+ *   mission it got in the meantime. Vehicles drive AIC_GUN_DRIVE m to another
  *   flat spot; a mortar or gun on the ground is taken down, carried
  *   AIC_GUN_WALK m by its crew (hidden meanwhile, the gunner has a pack on
  *   his back) and set up again with the ammunition it had. The new spot is
@@ -47,6 +48,8 @@ if (call _fnc_screen) then {
     private _stay = time + AIC_GUN_STAY;
     waitUntil {sleep 2; time > _stay || {!(call _fnc_screen)}};
     waitUntil {sleep 1; time > (_cmd getOrDefault ["lastSmokeTime", -1]) + 20};
+    // a mission it got meanwhile is fired to the end
+    waitUntil {sleep 1; ((units _group) findIf {!isNull objectParent _x && {((objectParent _x) getVariable ["AIC_gunBusy", -1]) >= time}}) < 0};
 };
 if (isNull _group) exitWith {};
 
