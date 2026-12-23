@@ -731,7 +731,10 @@ private _consolidate = [];
             private _place = _near select 1;
             _consolidate pushBack [_group, _place getOrDefault ["pos", _taskPos], _place getOrDefault ["id", _objId]];
         };
-        if (_taken && {!_farOut}) then {
+        // (one that need not hold the place, AIC_fnc_briefHolders, waits there for its next order, but stays free for it)
+        private _passes = _taken && {(_rec getOrDefault ["passes", ""]) isEqualTo _objId};
+        if (_taken && {!_farOut} && {_passes}) then {_consolidate pushBack [_group, _objRec getOrDefault ["pos", _taskPos], _objId]};
+        if (_taken && {!_farOut} && {!_passes}) then {
             // (the worn ones longer, fresh troops go on: setting "keepPressure").
             // From the capture on, not from when the last of them walks in: he
             // comes minutes later and would miss the next attack that much longer

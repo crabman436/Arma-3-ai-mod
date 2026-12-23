@@ -17,6 +17,10 @@
  *   2. The others are told of the operation: record "briefed" = [number of the
  *      operation, time, objective id of the place]. AIC_fnc_queueOrder counts
  *      the delay of an attack of that operation from then on.
+ *   3. One of the others that is still outside the place, and is not worn, need not
+ *      walk in first if those in there are the garrison it wants: record key
+ *      "passes" (objective id), AIC_fnc_availableGroups gives it to anybody, also
+ *      when it has walked in before its new order is due (AIC_fnc_monitorOrders).
  *   While the enemy attacks the place nobody is told, what was told before does
  *   not count, and they hold on, AIC_BRIEF_ON s at a time, until
  *   AIC_CONSOLIDATE_WORN s after the capture at most. He does when there was an
@@ -67,6 +71,7 @@ private _ours = createHashMap;
     private _rec = _y;
     if !(_rec isEqualType createHashMap) then {continue};
     _rec deleteAt "stays";
+    _rec deleteAt "passes";
     // (another operation by now, or the place is lost)
     private _briefed = _rec getOrDefault ["briefed", []];
     if (_briefed isNotEqualTo [] && {(_briefed select 0) isNotEqualTo _n || {!((_briefed select 2) in _ours)}}) then {_rec deleteAt "briefed"};
@@ -154,6 +159,13 @@ private _told = 0;
     private _new = 0;
     private _stay = 0;
     _squads sort true;
+    // (guarded by those inside: a vehicle on overwatch or the assault's reserve defends the place from up to 1 km away)
+    private _inside = 0;
+    {
+        private _rec = _groupData get (_x select 4);
+        if ((_rec get "task") isNotEqualTo "ATTACK" && {(_x select 3) <= _radius}) then {_inside = _inside + (_rec getOrDefault ["power", 0])};
+    } forEach _squads;
+    private _guarded = _manage && {_inside >= _wants};
     {
         private _rec = _groupData get (_x select 4);
         private _walks = (_rec get "task") isEqualTo "ATTACK";
@@ -164,6 +176,7 @@ private _told = 0;
             if (_walks) then {_rec set ["stays", _id]};
             continue;
         };
+        if (_walks && {_guarded} && {(_x select 1) > 0} && {(_x select 3) > _radius}) then {_rec set ["passes", _id]};
         private _holds = if (_walks) then {(_now - _since) < AIC_CONSOLIDATE} else {(_rec getOrDefault ["consolidateUntil", -1]) > _now};
         if (_n < 0 || {!_holds} || {"briefed" in _rec}) then {continue};
         _rec set ["briefed", [_n, _now, _id]];

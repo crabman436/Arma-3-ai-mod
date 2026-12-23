@@ -11,7 +11,8 @@
  *     - record strength is above setting "retreatThreshold"
  *     - it does not hold a place it has just taken (record
  *       "consolidateUntil"), nor is it still on its way (task ATTACK) into
- *       one taken less than AIC_CONSOLIDATE s ago
+ *       one taken less than AIC_CONSOLIDATE s ago (unless the place has its
+ *       garrison and the group is still outside: record "passes")
  *     - record "transportOnly" is not true (unarmed vehicle crews are left
  *       to the transport system)
  *     - type filter: if a non-empty types array is given, only groups whose
@@ -100,12 +101,13 @@ private _result = [];
                 || {"holdOut" in _record};
             // just took a place (or is taking it this very cycle): it holds it first.
             // One still far out by then need not walk in before it gets another job,
-            // unless it is to be the garrison ("stays", AIC_fnc_briefHolders)
+            // unless it is to be the garrison ("stays", AIC_fnc_briefHolders). One outside a place
+            // that has its garrison goes on at once ("passes", there too)
             private _consolidating = (_record getOrDefault ["consolidateUntil", -1]) > time
-                || {_task isEqualTo "ATTACK" && {
+                || {_task isEqualTo "ATTACK" && {(_record getOrDefault ["passes", ""]) isNotEqualTo (_record getOrDefault ["objective", ""])} && {
                     private _obj = [_commander, _record getOrDefault ["objective", ""]] call AIC_fnc_getObjective;
                     (_obj getOrDefault ["owner", sideUnknown]) isEqualTo (_commander getOrDefault ["side", sideUnknown])
-                        && {(time - (_obj getOrDefault ["takenTime", -1e6])) < ([AIC_CONSOLIDATE, AIC_CONSOLIDATE_WORN] select ("stays" in _record))}
+                        && {(time - (_obj getOrDefault ["takenTime", -1e6])) < ([AIC_CONSOLIDATE, AIC_CONSOLIDATE_WORN] select ((_record getOrDefault ["stays", ""]) isEqualTo (_record getOrDefault ["objective", ""])))}
                 }};
             if (_typeOk && {!_qrf} && {!_recovering} && {!_consolidating} && {!_transportOnly} && {!_antiAir} && {!_broken} && {!(_task in _excludedTasks)} && {_strength > _threshold}) then {
                 _result pushBack [_record getOrDefault ["power", 0], _forEachIndex];
