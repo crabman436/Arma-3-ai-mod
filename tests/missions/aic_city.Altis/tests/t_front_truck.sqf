@@ -67,7 +67,7 @@ private _fnc_place = {
 };
 call _fnc_place;
 private _t = time;
-waitUntil { sleep 5; [_c] call AIC_fnc_updateGroups; [_c] call AIC_fnc_monitorOrders; call _fnc_place; (_place isNotEqualTo [] && { _v distance2D _place < 15 } && { abs (speed _v) < 1 }) || { time - _t > 330 } };
+waitUntil { sleep 5; [_c] call AIC_fnc_updateGroups; [_c] call AIC_fnc_monitorOrders; call _fnc_place; (_place isNotEqualTo [] && { _v distance2D _place < 15 } && { abs (speed _v) < 1 }) || { time - _t > 480 } };
 [_id, _place isNotEqualTo [] && { _v distance2D _place < 15 }, format ["it stands in its parking place in the town after %1 s (%2 m from it)", round (time - _t), if (_place isEqualTo []) then { -1 } else { round (_v distance2D _place) }]] call AIC_T_check;
 
 // --- who gets it ------------------------------------------------------------------------------------

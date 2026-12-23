@@ -43,7 +43,8 @@ private _ahead = call _fnc_ahead;
 private _t = time;
 if (_ahead isNotEqualTo []) then {
     private _v = (_ahead select 0) select 0;
-    waitUntil { sleep 5; [_c] call AIC_fnc_updateGroups; [_c] call AIC_fnc_ridesAhead; _v distance2D (leader _squad) < AIC_AHEAD_REACH + 30 || { time - _t > 220 } };
+    // (2 km as the crow flies, farther by road)
+    waitUntil { sleep 5; [_c] call AIC_fnc_updateGroups; [_c] call AIC_fnc_ridesAhead; _v distance2D (leader _squad) < AIC_AHEAD_REACH + 30 || { time - _t > 420 } };
     [_id, _v distance2D (leader _squad) < AIC_AHEAD_REACH + 30 && { count (call _fnc_ahead) == 1 }, format ["it is with the squad after %1 s and waits (%2 m)", round (time - _t), round (_v distance2D (leader _squad))]] call AIC_T_check;
     private _pos = getPosATL leader _squad;
     [_id, ([_c, _pos, 3000, "", 0, true] call AIC_fnc_errandTruck) param [1, objNull] isEqualTo _v && { ([_c, _pos, 3000] call AIC_fnc_errandTruck) isEqualTo [] },
