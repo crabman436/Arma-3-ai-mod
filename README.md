@@ -347,10 +347,9 @@ Known limits:
   their posts three minutes later (without it none), and the limit set
   beforehand was 25 %. Counted for the squads that defend a town alone it is
   28 %; the next battle is judged by a rule for these.
-- A feint can come too near: in the same battle one of its two cars drove up to
-  the edge of the town and was lost, and the feint ended for its losses 86 s
-  after it had shown itself. The enemy's help for the town under attack set out
-  287 s after the attack began, in the battle compared with it after 239 s.
+- A feint can come too near: in both battles we compared it lost one car and its
+  crew, in one of them because the car drove up to the edge of the town. Whether
+  feints draw the enemy's reserve away has not been shown yet.
 - Lookouts are off by default (`lookouts`). In the test the team goes out and
   lies down in the right place, but it did not notice a squad walking towards
   it, even at 180 m.
