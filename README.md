@@ -641,8 +641,8 @@ Each cycle the general parks a group when all of these hold:
   enemy unit within `dynSimWakeRange` (surrendered or captured units don't
   count),
 - it is not the last patrol of its place that is awake: one always stays awake
-  (a place without a patrol may be parked as a whole, see `garrisonPatrols`)
-  as the eyes of the garrison.
+  as the eyes of the garrison. (A place without a patrol may be parked as a whole,
+  see `garrisonPatrols`.)
 
 It wakes a group when:
 
