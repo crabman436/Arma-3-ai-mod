@@ -815,6 +815,10 @@
 // a contact is fresh (and asks for an early cycle) when the group had not met
 // the enemy for this many seconds before it
 #define AIC_REPLAN_FRESH_CONTACT 60
+// s a commander waits at most while another one's cycle runs (commanderLoop: they take turns)
+#define AIC_TURN_WAIT 3
+// s of real time at most for the layouts of the places before the first cycle
+#define AIC_OPENING_GROUND 1.5
 // s between two checks of the commander loop while it waits for the next cycle
 #define AIC_REPLAN_POLL 0.5
 // min seconds between two side-chat reports of one commander
@@ -943,6 +947,8 @@
 #define AIC_AMMO_OUT 0.15
 #define AIC_AMMO_REACH 250
 #define AIC_AMMO_SQUAD 0.25
+// s between two counts while a squad is in contact
+#define AIC_AMMO_CHECK 45
 // surrender (AIC_fnc_surrenderCycle): share of its men left that counts as broken, m
 // and s for the enemies round it, how many times as strong, widest way out (degrees),
 // s it lasts; prisoners: s until they are led away, m for their own side to free them
@@ -1061,6 +1067,8 @@
 #define AIC_STANDTO_HOLD 300
 // the wake radius covers an enemy moving this fast (m/s) for one loop interval (dynSimCycle)
 #define AIC_WAKE_SPEED 25
+// s one look at all units serves the steps of a cycle (AIC_fnc_unitPicture; an enemy drives on meanwhile)
+#define AIC_PICTURE_AGE 3
 // a group below "retreatThreshold" that has held a base this long (s) without
 // contact for AIC_REORG_CALM s is reorganised: its initialSize becomes its size (updateGroups)
 #define AIC_REORG_TIME 600

@@ -64,6 +64,7 @@ Keys of `AIC_ns`:
 | `"parkPlaces"` | HashMap | parking places per location, keyed by `"<x>_<y>_<r>_<isBase>"` (`AIC_fnc_parkPlaces`), never cleared |
 | `"primaryMags"`, `"magSizes"` | HashMap / HashMap | rifle -> its magazines, magazine -> rounds (lower-case; `AIC_fnc_squadAmmo`) |
 | `"atLauncherClasses"`, `"aaMagClasses"` | HashMap / HashMap | cached compatible ground-AT magazine classes (lower-case) per launcher weapon (`AIC_fnc_updateGroups`) and air-to-air missile check (`airLock >= 2`) per magazine class (`AIC_fnc_supportCycle`), never cleared |
+| `"thinking"` | side, unset between cycles | whose cycle is running: commanders take turns (`AIC_fnc_commanderLoop`, `AIC_TURN_WAIT`) |
 | `"profile"` | bool, default unset (false) | `AIC_fnc_commanderCycle` times every step and logs the slowest (commander key `"profile"`) |
 
 The per-class caches are created lazily by the function that owns them
@@ -152,6 +153,8 @@ User-tunable values are settings, not constants.
 | `AIC_LZ_THREAT_RADIUS`, `AIC_LZ_OFFSET_HELI`, `AIC_DROP_OFFSET_GROUND`, `AIC_DROP_OFFSET_GROUND_THREAT` | 800, 450, 250, 400 | orderTransport drop point stand-offs |
 | `AIC_EH_THROTTLE` | 10 | attachGroupEHs Hit/FiredNear throttle, and that of Suppressed |
 | `AIC_REPLAN_FRESH_CONTACT` | 60 | groupEngaged: a contact is fresh (asks for an early cycle) when the group's previous `"lastEngaged"` is at least this many s old |
+| `AIC_TURN_WAIT` | 3 | commanderLoop: s of real time a commander waits at most while the cycle of another one runs (`AIC_ns "thinking"`) |
+| `AIC_OPENING_GROUND` | 1.5 | commanderLoop: s of real time at most for working out layouts and parking places before the first cycle |
 | `AIC_REPLAN_POLL` | 0.5 | commanderLoop: s between checks while waiting for the next cycle |
 | `AIC_BASE_ID` | `"BASE_HQ"` | id of the implicit HQ base objective (createCommander, collectObjectives, updateObjectives, garrisonStatus, garrisonCycle, transportCycle, allocateForces) |
 | `AIC_MARKER_OBJ_PREFIX` | `"aic_obj"` | objective marker prefix (collectObjectives, updateObjectives) |
@@ -171,7 +174,7 @@ User-tunable values are settings, not constants.
 | `AIC_PRISONER_WAIT`, `AIC_PRISONER_FREE` | 1200, 60 | surrenderCycle: s until prisoners without a truck are led away; m for their own side to free them |
 | `AIC_EVAC_RANGE`, `AIC_EVAC_REACH`, `AIC_EVAC_LOAD` | 5000, 100, 20 | woundedCycle: truck this far away at most; takes those within that many m; s to load |
 | `AIC_POINT_RANGE`, `AIC_POINT_TIME`, `AIC_POINT_BACK`, `AIC_POINT_SQUAD`, `AIC_POINT_MEN`, `AIC_POINT_WAIT`, `AIC_POINT_LOAD`, `AIC_POINT_NEXT`, `AIC_POINT_KEEP` | 600, 420, 120, 4, 3, 180, 120, 800, 900 | woundedPoint, woundedCycle, treatMan: m a man is carried to the collecting point at most and s that may take; m it lies behind the assembly area; men a squad needs to spare a bearer; men there, or s since the first one, before a truck comes; s it waits for one being carried; m to the next man it goes on to; s without anybody until the point is given up |
-| `AIC_AMMO_TOPUP`, `AIC_AMMO_LOW`, `AIC_AMMO_OUT`, `AIC_AMMO_REACH`, `AIC_AMMO_SQUAD` | 0.7, 0.4, 0.15, 250, 0.25 | squadAmmoCycle: filled up below; truck sent and less power below; no attack below; m round a supply point or truck; truck filling for a whole squad |
+| `AIC_AMMO_TOPUP`, `AIC_AMMO_LOW`, `AIC_AMMO_OUT`, `AIC_AMMO_REACH`, `AIC_AMMO_SQUAD`, `AIC_AMMO_CHECK` | 0.7, 0.4, 0.15, 250, 0.25, 45 | squadAmmoCycle (the last: s between two counts of a squad in contact): filled up below; truck sent and less power below; no attack below; m round a supply point or truck; truck filling for a whole squad |
 | `AIC_AA_MEMORY`, `AIC_AA_MEMORY_MEN`, `AIC_AA_WANTED`, `AIC_AA_FRONT`, `AIC_AA_HUNT` | 900, 300, 300, 2500, 3000 | airDefenceCycle: s an anti-air vehicle / a launcher is remembered; s a site stays wanted; m from our targets; m from ground forces that attack it |
 | `AIC_AA_AIM`, `AIC_AA_STRIKES`, `AIC_AA_AGAIN`, `AIC_AA_ROUNDS`, `AIC_AA_ROUNDS_MEN`, `AIC_AA_QUIET` | 75, 3, 90, 6, 4, 120 | airDefenceCycle: position error the guns fire at; missions a site; s between two; rounds a gun at a vehicle / at men; s after the shells aircraft may pass men with launchers |
 | `AIC_GUN_DRIVE`, `AIC_GUN_WALK`, `AIC_GUN_AREA`, `AIC_GUN_STAY`, `AIC_GUN_SMOKE_WAIT` | 400, 120, 300, 75, 40 | moveGuns: m vehicles drive / a mortar is carried to the next position; m from the first one at most; s they stay to finish a smoke screen; s after the fire before an assault has landed they stay for the assault's smoke |
@@ -192,6 +195,7 @@ User-tunable values are settings, not constants.
 | `AIC_STANDTO_HOLD` | 300 | garrisonCycle: an alert holds this long after it was last raised (objective `"alertTime"`) |
 | `AIC_DEFICIT_CYCLES` | 2 | garrisonCycle: cycles a deficit must last before a transfer (objective `"deficitCycles"`) |
 | `AIC_OUTPOST_RANGE` | 150 | garrisonCycle, allocateForces: a group is at its `"outpost"` within this (m) |
+| `AIC_PICTURE_AGE` | 3 | unitPicture: s the look at all units taken by a cycle may be used by its later steps, then they take a new one |
 | `AIC_WAKE_SPEED` | 25 | dynSimCycle: the wake radius is `dynSimWakeRange` + this (m/s) × `loopInterval` |
 | `AIC_REORG_TIME`, `AIC_REORG_CALM` | 600, 300 | updateGroups: a remnant at a base it holds is reorganised after this long, without contact for this long |
 | `AIC_TRANSPORT_MAX_RIDERS` | 3 | updateGroups: extra men aboard a crew of unarmed vehicles that still leave it transport-only |
@@ -458,14 +462,14 @@ Functions added by a later step are described in the section of that step.
 - `AIC_fnc_getCommander` — `[side] call` → commander HashMap, or an empty HashMap if none (callers check `count _cmd == 0`).
 - `AIC_fnc_getSetting` — `[commander, key] call` → value (falls back to the default when the key is missing or the value has the wrong type; an empty commander reads the defaults).
 - `AIC_fnc_defaultSettings` — `[] call` → new HashMap of default settings.
-- `AIC_fnc_commanderLoop` — `[commander] spawn`. While `"enabled"`: clear `"replanRequested"` / `"replanReason"` / `"replanUrgent"`, call `AIC_fnc_commanderCycle`, then wait for the rest of `loopInterval` (while waiting it calls `AIC_fnc_drainOrders` as soon as a queued order is due). The first cycle runs unscheduled, in one go, with commander key `"opening"` true (removed right after): its orders have no `"orderDelay"`. The wait is in game time (the cycle's own game-time length is subtracted) and shorter when a replan is requested (see the replan-on-contact extension).
+- `AIC_fnc_commanderLoop` — `[commander] spawn`. While `"enabled"`: clear `"replanRequested"` / `"replanReason"` / `"replanUrgent"`, call `AIC_fnc_commanderCycle`, then wait for the rest of `loopInterval` (while waiting it calls `AIC_fnc_drainOrders` as soon as a queued order is due). Before the first cycle it works out `AIC_fnc_garrisonLayout` of the places (own bases, own places, then the others from the nearest on) and `AIC_fnc_parkPlaces` of its own bases, one a frame, for `AIC_OPENING_GROUND` s of real time at most (with `manageGarrisons`; parking places with `useVehicleParks` and `spreadParking`); the cycle works out what is left. The first cycle runs with commander key `"opening"` true (removed right after): its three pieces (up to `queue+drain`, `garrisonCycle`, the rest) are unscheduled, each in one frame, with a few frames between them, and its orders have no `"orderDelay"`. The wait is in game time (the cycle's own game-time length is subtracted) and shorter when a replan is requested (see the replan-on-contact extension).
 - `AIC_fnc_requestReplan` — `[commander, reason(optional string), urgent(optional bool, false)] call` → bool. Asks for an early cycle (see the replan-on-contact extension).
 - `AIC_fnc_commanderCycle` — `[commander] call`. One full think step, in order (the numbers are the comments in `fn_commanderCycle.sqf`):
   1. `AIC_fnc_registerGroups` (pick up new groups, drop dead); after `AIC_fnc_dynSimCycle`: 11a. `AIC_fnc_cacheCycle`
   2. `AIC_fnc_updateGroups` (strength/power refresh); 2a. `AIC_fnc_drainOrders` (queued orders that fell due during the sleep); 2b. `AIC_fnc_hcBalance` (ground groups to headless clients, after `updateGroups` & `drainOrders`)
   3. `AIC_fnc_gatherIntel`
   4. `AIC_fnc_clusterThreats`; 4a. `AIC_fnc_airDefenceCycle`
-  5. `AIC_fnc_updateObjectives`; 5a. `AIC_fnc_commandPost`
+  5. `AIC_fnc_unitPicture` (kept until 11a is done), `AIC_fnc_updateObjectives`; 5a. `AIC_fnc_commandPost`
   6. `AIC_fnc_jevAdvisor` (last cycle's answers become `"advice"`, the next batch is asked), then `AIC_fnc_determineStance`
   7. `AIC_fnc_scoreObjectives`; 7a. `AIC_fnc_frontPostures`; 7b. `AIC_fnc_operationCycle`, `AIC_fnc_pursuitCycle`, `AIC_fnc_huntCycle`; 7c. `AIC_fnc_townDefence`
   8. `AIC_fnc_garrisonCycle` with homes only (when `manageGarrisons`: assign homes, recompute `garrisonStatus`, no orders), then `AIC_fnc_allocateForces` → plan; then for each assignment `AIC_fnc_queueOrder` (realism D: the order waits `"orderDelay"` × its delay in `"orderQueue"`; orders that go out at once are passed to `issueOrder` directly), infantry entries first (vehicles are staffed first by the planner, so in plan order an APC would be gone before the squad next to it asks for a ride), then `AIC_fnc_drainOrders` (every due order through `AIC_fnc_issueOrder`)
@@ -722,6 +726,7 @@ New objective sources:
 ## New functions (category `logistics`, folder `functions/logistics`)
 
 - `AIC_fnc_setGroupSim` — `[commander, group, park(bool)] call`. Does nothing if the group variable `"AIC_noDynSim"` is true or `manageDynSim` is false. Otherwise it does `group enableDynamicSimulation park`, sets the record's `"parked"`, and logs. Never parks a group whose vehicle is airborne (`!isTouchingGround` for air) or a player group. Waking must always work, even if `manageDynSim` was turned off later.
+- `AIC_fnc_unitPicture` (intel) — `[commander, keep = false] call` → HashMap side → `[counted, other, flying]` positions of all living men who are not captive: men on foot and crews of vehicles and boats (they count for a place); men in standing aircraft, scout drones and carried vehicles; men in the air. The one walk over `allUnits` for `updateObjectives`, `dynSimCycle` and `cacheCycle`: the cycle takes it with `keep` (commander key `"unitPicture"`, `[time, picture]`, deleted after `cacheCycle`); without a kept one younger than `AIC_PICTURE_AGE` s every call looks afresh. Read only.
 - `AIC_fnc_dynSimCycle` — `[commander] call`. Runs only if `manageDynSim`.
   - **Wake** if any of these holds:
     - the task is ATTACK, REINFORCE, RETREAT, SUPPORT, TRANSPORT, TRANSPORTED or RTB

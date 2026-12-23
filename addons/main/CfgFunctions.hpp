@@ -71,6 +71,7 @@ class CfgFunctions
             class scanGround {};
             class unseen {};
             class enemyWithin {};
+            class unitPicture {};
             class clusterThreats {};
             class collectObjectives {};
             class addObjective {};

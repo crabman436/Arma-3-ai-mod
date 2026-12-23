@@ -7,15 +7,30 @@
         remaining part of "loopInterval" (read every iteration so changes
         apply live). Must be spawned.
 
-        The first cycle runs in one go (unscheduled, one long frame at the
-        start of the mission): scheduled scripts get about 3 ms per frame,
+        The first cycle runs in three pieces, each in one go (unscheduled,
+        three long frames at the start of the mission, a few short ones
+        between them, AIC_fnc_commanderCycle):
+        scheduled scripts get about 3 ms per frame,
         which stretched it to 15-28 s for a hundred groups while the whole
         army stood idle. It is the "opening" (commander key, only during
         that cycle): its orders are given at once, without "orderDelay"
         (AIC_fnc_queueOrder); the plan was made before the battle.
+        What depends on the ground only (AIC_fnc_garrisonLayout of every
+        place, AIC_fnc_parkPlaces of its own bases) is worked out just
+        before it, one place a frame, so that these frames are shorter:
+        own bases, own places, then the others from the nearest on, for
+        AIC_OPENING_GROUND s at most. The cycle works out what is left.
+        (Only with "manageGarrisons"; parking places only with
+        "useVehicleParks" and "spreadParking".)
 
         While it waits, orders that fall due (AIC_fnc_queueOrder) go out
         within AIC_REPLAN_POLL s, not at the start of the next cycle.
+
+        Commanders take turns (AIC_ns "thinking": side): all
+        scheduled scripts share about 3 ms a frame, so two cycles at the same
+        time take twice as long each. One after the other, the first is done
+        in half the time and the second no later. Nobody waits longer than
+        AIC_TURN_WAIT s; the opening does not wait.
 
         The wait ends early when a replan has been requested
         (AIC_fnc_requestReplan, commander key "replanRequested", e.g. a
@@ -48,11 +63,50 @@ private _side = _cmd getOrDefault ["side", sideUnknown];
 waitUntil { time > 0 };
 sleep 1;
 
+// what the ground says about each place, for the first cycle: it is kept for good, and shared (each
+// in one piece, so that the other commander, who asks for the same places, finds it done)
+private _hq = _cmd getOrDefault ["hq", []];
+private _places = if (([_cmd, "manageGarrisons"] call AIC_fnc_getSetting) isEqualTo true) then { _cmd getOrDefault ["objectives", []] } else { [] };
+private _parks = ([_cmd, "useVehicleParks"] call AIC_fnc_getSetting) isEqualTo true && { ([_cmd, "spreadParking"] call AIC_fnc_getSetting) isEqualTo true };
+private _ground = [];
+{
+    if !(_x isEqualType createHashMap) then { continue };
+    private _own = (_x getOrDefault ["owner", sideUnknown]) isEqualTo _side;
+    private _base = _own && { (_x getOrDefault ["isBase", false]) isEqualTo true };
+    private _at = _x getOrDefault ["pos", []];
+    private _far = if (_hq isEqualType [] && { count _hq >= 2 } && { _at isEqualType [] } && { count _at >= 2 }) then { _at distance2D _hq } else { 0 };
+    _ground pushBack [[[2, 1] select _own, 0] select _base, _far, _forEachIndex];
+} forEach _places;
+_ground sort true;
+private _until = diag_tickTime + AIC_OPENING_GROUND;
+{
+    _x params ["_class", "", "_i"];
+    private _place = _places select _i;
+    {
+        if (diag_tickTime > _until) then { break };
+        private _t0 = diag_tickTime;
+        isNil { [_place] call _x };
+        if ((diag_tickTime - _t0) > 0.002) then { sleep 0.001 };
+    } forEach ([[AIC_fnc_garrisonLayout], [AIC_fnc_garrisonLayout, AIC_fnc_parkPlaces]] select (_parks && { _class == 0 }));
+    if (diag_tickTime > _until) then { break };
+} forEach _ground;
+
 ["Commander loop started for %1", [_side]] call AIC_fnc_log;
 
 private _cycle = 0;
 private _earlyReason = "";
 while { (_cmd getOrDefault ["enabled", false]) isEqualTo true } do {
+    if (_cycle > 0) then {
+        private _latest = diag_tickTime + AIC_TURN_WAIT;
+        waitUntil {
+            private _go = true;
+            isNil {
+                _go = (AIC_ns getOrDefault ["thinking", _side]) isEqualTo _side || { diag_tickTime > _latest };
+                if (_go) then { AIC_ns set ["thinking", _side]; };
+            };
+            _go
+        };
+    };
     private _start = diag_tickTime;
     private _startTime = time;
 
@@ -64,11 +118,14 @@ while { (_cmd getOrDefault ["enabled", false]) isEqualTo true } do {
 
     if (_cycle == 0) then {
         _cmd set ["opening", true];
-        isNil { [_cmd] call AIC_fnc_commanderCycle };
+        private _frame = diag_frameNo;
+        [_cmd] call AIC_fnc_commanderCycle;
         _cmd deleteAt "opening";
+        ["%1: the opening took %2 ms, %3 frames", [_side, round (1000 * (diag_tickTime - _start)), diag_frameNo - _frame + 1]] call AIC_fnc_log;
     } else {
         [_cmd] call AIC_fnc_commanderCycle;
     };
+    if ((AIC_ns getOrDefault ["thinking", sideUnknown]) isEqualTo _side) then { AIC_ns deleteAt "thinking"; };
     _cycle = _cycle + 1;
     private _cycleEnd = time;
 

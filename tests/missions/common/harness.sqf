@@ -216,6 +216,44 @@ AIC_T_cmd = {
     _c
 };
 
+// what the steps of a commander cycle really cost: the middle of _n cycles per commander, each in one frame (the
+// times AIC_ns "profile" gives for the running loop are mostly waiting for its turn: 3 ms a frame
+// for all scripts together). [test id, commanders, cycles] -> "AIC_TEST|<id>|RESULT|cpu_ms_<side>|..."
+AIC_T_cycleCost = {
+    params ["_id", "_cmds", ["_n", 5]];
+    private _was = AIC_ns getOrDefault ["profile", false];
+    AIC_ns set ["profile", true];
+    {
+        private _c = _x;
+        private _sum = createHashMap;
+        for "_i" from 1 to _n do {
+            // (taken out in the same frame: its own loop goes on between them)
+            isNil {
+                private _kept = _c getOrDefault ["profile", createHashMap];
+                _c set ["profile", createHashMap];
+                [_c] call AIC_fnc_commanderCycle;
+                { (_sum getOrDefault [_x, [], true]) pushBack (1000 * (_y select 1)); } forEach (_c get "profile");
+                _c set ["profile", _kept];
+            };
+            sleep 5;
+        };
+        private _rows = [];
+        private _total = 0;
+        {
+            // (the middle one: another program that takes the processor for a moment spoils one, not all)
+            while { count _y < _n } do { _y pushBack 0 };
+            _y sort true;
+            private _ms = _y select floor (_n / 2);
+            _rows pushBack [_ms, _x];
+            _total = _total + _ms;
+        } forEach _sum;
+        _rows sort false;
+        diag_log text format ["AIC_TEST|%1|RESULT|cpu_ms_%2|%3 for %4 groups (%5 units on the map, %6 scripts); %7", _id, _c get "side", _total toFixed 1, count (_c getOrDefault ["groups", []]),
+            count allUnits, diag_activeScripts select 0, ((_rows select { (_x select 0) >= 0.05 }) apply { format ["%1 %2", _x select 1, (_x select 0) toFixed 1] }) joinString ", "];
+    } forEach _cmds;
+    AIC_ns set ["profile", _was];
+};
+
 AIC_T_deepCopy = {
     params ["_val", ["_depth", 0]];
     if (isNil "_val") exitWith { nil };

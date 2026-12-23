@@ -206,7 +206,7 @@ private _now = time;
 
 // bucket alive non-captive units of counted sides into 500 m cells once
 // (equivalent to nearEntities [["CAManBase", "LandVehicle", "Ship"], _radius]:
-// infantry on foot and alive crew of living non-Air vehicles)
+// infantry on foot and alive crew of living non-Air vehicles, AIC_fnc_unitPicture)
 private _cellSize = 500;
 private _uGrid = createHashMap;
 private _fnc_count = {
@@ -214,19 +214,9 @@ private _fnc_count = {
     (_uGrid getOrDefault [[floor ((_p select 0) / _cellSize), floor ((_p select 1) / _cellSize)], [], true]) pushBack [[_p select 0, _p select 1, 0], _s];
 };
 {
-    if (alive _x && { !captive _x }) then {
-        private _s = side group _x;
-        if (_s in _countSides) then {
-            private _veh = objectParent _x;
-            private _uPos = if (isNull _veh) then {
-                getPosATL _x
-            } else {
-                if (alive _veh && { !(_veh isKindOf "Air") } && { isNull (isVehicleCargo _veh) }) then { getPosATL _veh } else { [] }
-            };
-            if (_uPos isNotEqualTo []) then { [_uPos, _s] call _fnc_count; };
-        };
-    };
-} forEach allUnits;
+    private _s = _x;
+    if (_s in _countSides) then { { [_x, _s] call _fnc_count; } forEach (_y select 0); };
+} forEach ([_cmd] call AIC_fnc_unitPicture);
 // the men of stored squads, every commander's
 {
     private _s = _x;

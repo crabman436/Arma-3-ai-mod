@@ -102,11 +102,10 @@ if (allPlayers isNotEqualTo []) then {
     { [getPosATL _x] call _fnc_add; } forEach ((allPlayers - entities "HeadlessClient_F") select { alive _x });
 };
 {
-    if (alive _x && { !captive _x } && {
-        private _s = side group _x;
-        _s in [west, east, independent, civilian] && { _s isNotEqualTo _side } && { (_side getFriend _s) < AIC_HOSTILE_FRIEND }
-    }) then { [getPosATL _x] call _fnc_add; };
-} forEach allUnits;
+    if (_x in [west, east, independent, civilian] && { _x isNotEqualTo _side } && { (_side getFriend _x) < AIC_HOSTILE_FRIEND }) then {
+        { { [_x] call _fnc_add; } forEach _x; } forEach _y;
+    };
+} forEach ([_cmd] call AIC_fnc_unitPicture);
 {
     private _p = _x getOrDefault ["pos", []];
     if (_p isEqualType [] && { count _p >= 2 }) then { [_p] call _fnc_add; };
