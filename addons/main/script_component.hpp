@@ -81,6 +81,24 @@
 // blocks with houses than AIC_BLOCKS_MIN: held in belt and core instead
 #define AIC_BLOCK_SIZE 130
 #define AIC_BLOCKS_MIN 4
+// the fight for a town (AIC_fnc_townDefence): a squad gives its block up
+// against this many times the strength of the defenders around it, or when
+// outmatched and down to this share of its men; at most every PAUSE s, to a
+// block at most MAX m away
+#define AIC_FALLBACK_RATIO 2
+#define AIC_FALLBACK_STRENGTH 0.5
+#define AIC_FALLBACK_PAUSE 120
+#define AIC_FALLBACK_MAX 400
+// a lost block is attacked DELAY s later with ODDS times the strength of the
+// enemies in it, by at most MAX groups, for at most TIME s; nobody else is
+// sent to hold it for LOST_TIME s
+#define AIC_COUNTER_DELAY 20
+#define AIC_COUNTER_ODDS 1.5
+#define AIC_COUNTER_MAX 6
+#define AIC_COUNTER_TIME 420
+#define AIC_BLOCK_LOST_TIME 600
+// one in so many vehicle groups of a town waits near the middle as the reserve
+#define AIC_RESERVE_EVERY 4
 // houses per square km of built-up area that make a place a town: vehicles of
 // a base in a town stand in its streets, not in a motor pool
 #define AIC_TOWN_DENSITY 500

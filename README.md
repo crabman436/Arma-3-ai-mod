@@ -219,6 +219,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `excludePlayerGroups` | true | Never command groups that contain players |
 | `garrisonHoldPath` | true | Garrison men who reached their spot hold it without pathfinding until the group is engaged or ordered (see "Garrison pathfinding") |
 | `garrisonVehiclePosts` | true | Every vehicle of a garrison stands at a post of its own at the approaches of the place, mechanised squads dismount beside their APC (see "Bases and garrisons"); off: a vehicle group holds one road spot on the threatened side |
+| `defenceInDepth` | true | Squads in a large town fall back block by block under heavy pressure and the reserve counter-attacks lost blocks (see "Bases and garrisons"); off: a squad holds its block until its strength is down to `retreatThreshold` |
 | `cacheDistance` | 2500 | Parked squads this far (m) from every player and enemy are stored as data, their men come back at 0.75 x this distance; 0 = off (see "Unit caching") |
 | `useHeadlessClients` | true | Hand ground groups to connected headless clients, so their AI runs on other CPU cores (see "Headless clients") |
 | `debugMarkers` | false | Draw the commander's view on the map |
@@ -418,6 +419,18 @@ positions in the buildings and cover round their APC; they get back in with
 the next order. When enemies come near, the vehicles move to the approaches on
 that side. Trucks and other transport-only crews wait in the rear, do not
 count as defenders and are never sent to fill another garrison.
+
+A large town is **defended in depth** (`defenceInDepth`). A squad that is under
+fire and faces twice the strength of the defenders around it, or is down to half
+its men and outmatched, gives its block up: one man throws smoke and the squad
+takes a block behind it, away from the enemy and never farther out. The middle
+of the town is held to the last. A lost block is **counter-attacked** as soon as
+groups that are not in contact can bring one and a half times the strength of the
+enemies in it, the reserve first: one in four vehicle groups waits near the
+middle for this, and the squads in the core. If they can't, the next line holds.
+When the enemy is gone, a squad takes the block over again. This needs no
+settings in the mission; places without blocks (villages, airfields) are held as
+before.
 
 At a base, vehicles wait in a **motor pool**: rows of parking places on open,
 flat ground, engines off, with a separate helicopter park of invisible helipads.

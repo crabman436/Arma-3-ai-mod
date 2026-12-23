@@ -15,7 +15,8 @@
  *        facing outwards.
  *     3. Streets. In a large town the side of a street in each block
  *        (layout "blocks"), looking out along it, 40 m or more from any
- *        other post.
+ *        other post. The reserve (one in AIC_RESERVE_EVERY groups, record
+ *        "townReserve") takes such a post near the middle right away.
  *     4. The core. A road spot near the centre, facing the threat (or the
  *        first approach), the vehicles 15 m apart: whatever is left.
  *   A post is claimed in the objective key "vehPosts" (slot id ->
@@ -110,6 +111,15 @@ private _fnc_spotOk = {
 };
 private _slots = []; // [slot id, position, facing]
 private _need = count _vehicles;
+// one in AIC_RESERVE_EVERY vehicle groups of a large town is its reserve: it
+// waits in the streets near the middle (AIC_fnc_townDefence)
+private _blocks = _layout getOrDefault ["blocks", []];
+private _holders = [];
+{_holders pushBackUnique ((_claims get _x) select 1)} forEach (keys _claims);
+private _reserves = {((_groupData getOrDefault [hashValue _x, createHashMap]) getOrDefault ["townReserve", false]) isEqualTo true} count _holders;
+private _reserve = _blocks isNotEqualTo [] && {([_cmd, "defenceInDepth"] call AIC_fnc_getSetting) isEqualTo true}
+    && {_reserves < floor ((count _holders + 1) / AIC_RESERVE_EVERY)};
+if ((hashValue _group) in _groupData) then {(_groupData get hashValue _group) set ["townReserve", _reserve]};
 // 1. approaches, the threatened (or arrival) side first
 private _appr = _layout getOrDefault ["approaches", []];
 private _layoutR = _layout getOrDefault ["radius", -1];
@@ -127,7 +137,7 @@ private _order = [];
 {_order pushBack [[_x select 0, _facing] call _fnc_angDiff, _forEachIndex]} forEach _appr;
 _order sort true;
 {
-    if ((count _slots) >= _need) exitWith {};
+    if (_reserve || {(count _slots) >= _need}) exitWith {};
     private _idx = _x select 1;
     private _slotId = format ["A%1", _idx];
     if (_slotId in _claims) then {continue};
@@ -163,7 +173,7 @@ _order sort true;
     _slots pushBack [_slotId, _p, _dir, "APPROACH"];
 } forEach _order;
 // 2. outposts, the threatened side first
-if ((count _slots) < _need) then {
+if (!_reserve && {(count _slots) < _need}) then {
     private _outs = _layout getOrDefault ["outposts", []];
     _order = [];
     {_order pushBack [[_x select 0, _facing] call _fnc_angDiff, _forEachIndex]} forEach _outs;
@@ -180,7 +190,6 @@ if ((count _slots) < _need) then {
 // 3. the streets of the blocks (a town's garrison has more vehicles than roads
 // lead in), the threatened side and near ones first, not next to another post
 if ((count _slots) < _need) then {
-    private _blocks = _layout getOrDefault ["blocks", []];
     private _taken = _slots apply {_x select 1};
     // (the posts of other places too: the HQ in a town shares its streets)
     {
@@ -194,9 +203,11 @@ if ((count _slots) < _need) then {
     } forEach ((_cmd getOrDefault ["objectives", []]) select {_x isEqualType createHashMap && {((_x getOrDefault ["pos", [0, 0, 0]]) distance2D _c) < 2000}});
     _order = [];
     {
-        _x params ["", "_p", "", "_dir", "_street"];
+        _x params ["", "_p", "_dist", "_dir", "_street"];
         if (_street isEqualTo []) then {continue};
-        private _cost = (_leader distance2D _p) / 20 + (if (_hasThreat) then {([_dir, _facing] call _fnc_angDiff) / 5} else {0});
+        private _cost = if (_reserve) then {_dist} else {
+            (_leader distance2D _p) / 20 + (if (_hasThreat) then {([_dir, _facing] call _fnc_angDiff) / 5} else {0})
+        };
         _order pushBack [_cost, _forEachIndex];
     } forEach _blocks;
     _order sort true;

@@ -80,6 +80,9 @@ if (_prof) then {
 [_cmd] call AIC_fnc_determineStance; if (_prof) then { ["determineStance"] call _fnc_prof; };
 [_cmd] call AIC_fnc_scoreObjectives; if (_prof) then { ["scoreObjectives"] call _fnc_prof; };
 
+// the fight for a town, block by block: before the planner, which leaves its counter-attacks alone
+[_cmd] call AIC_fnc_townDefence; if (_prof) then { ["townDefence"] call _fnc_prof; };
+
 // 8. plan and orders. Garrison homes first (homes only, no orders), so the
 // planner sees which groups hold a garrison even on the very first cycle
 [_cmd, true] call AIC_fnc_garrisonCycle; if (_prof) then { ["garrisonHomes"] call _fnc_prof; };
