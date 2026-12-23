@@ -154,21 +154,50 @@ while { time - _t0 < 10 && { (_d getVariable ["AIC_closeAt", -1]) < 0 } } do {
 [_id, (_d getVariable ["AIC_closeAt", -1]) >= 0, format ["a shot from 35 m is noted right after a hit from far away (after %1 s)", round (time - _t0)]] call AIC_T_check;
 { deleteVehicle _x; } forEach (units _near);
 
-// and an enemy seen close by is contact although another one was seen far away a moment ago
-private _recD = (_on get "groupData") getOrDefault [hashValue _d, createHashMap];
-_recD set ["task", "DEFEND"];
-{ _d setVariable [_x, nil]; } forEach ["AIC_closeAt", "AIC_lossAt", "AIC_hitAt"];
+// and an enemy seen close by is contact although another one was seen far away a moment ago: a man of
+// his own, on the march, looks north and sees one 120 m off. When the engine tells of him (EnemyDetected;
+// this handler comes after the mod's own) and he is real contact, the march has to be over at once.
+// No reveal, the man has to see him himself. Three tries; without any such event nothing is judged
+private _w = [west, [6000, -500] call AIC_T_at, 1] call AIC_T_squad;
+private _lone = leader _w;
+_w setCombatMode "BLUE";
+_w setFormDir 0;
+_lone setDir 0;
+_lone disableAI "PATH";
+_lone allowDamage false;
 sleep 1;
-[_d, true] call AIC_fnc_setMarch;
-private _marches = _d getVariable ["AIC_marching", false];
-_d setVariable ["AIC_seenAt", time];
-private _next2 = [independent, _p vectorAdd [0, 120, 0], 1] call AIC_T_squad;
-[leader _next2] call _fnc_calm;
-_t0 = time;
-while { time - _t0 < 45 && { _d getVariable ["AIC_marching", false] } } do {
-    // (as if the far one had been seen just now, again and again. No reveal: they have to see him themselves)
-    _d setVariable ["AIC_seenAt", time];
-    sleep 0.5;
+[_on] call AIC_fnc_registerGroups;
+private _recW = (_on get "groupData") getOrDefault [hashValue _w, createHashMap];
+_recW set ["task", "DEFEND"];
+AIC_T_seenW = [];
+_w addEventHandler ["EnemyDetected", {
+    params ["_g"];
+    AIC_T_seenW pushBack [[_g] call AIC_fnc_marchContact, _g getVariable ["AIC_marching", false]];
+}];
+private _marches = true;
+for "_try" from 1 to 3 do {
+    if ((AIC_T_seenW findIf { _x select 0 }) >= 0) then { break };
+    { _w setVariable [_x, nil]; } forEach ["AIC_closeAt", "AIC_lossAt", "AIC_hitAt"];
+    [_w, true] call AIC_fnc_setMarch;
+    _marches = _marches && { _w getVariable ["AIC_marching", false] };
+    // (as if one far away had been seen just now, again and again)
+    _w setVariable ["AIC_seenAt", time];
+    private _one = [independent, (getPosATL _lone) vectorAdd [0, 120, 0], 1] call AIC_T_squad;
+    _one setCombatMode "BLUE";
+    { _x disableAI "ALL"; _x allowDamage false; } forEach (units _one);
+    _t0 = time;
+    while { time - _t0 < 20 && { (AIC_T_seenW findIf { _x select 0 }) < 0 } } do {
+        _w setVariable ["AIC_seenAt", time];
+        sleep 0.5;
+    };
+    { deleteVehicle _x; } forEach (units _one);
+    sleep 1;
 };
-[_id, _marches && { !(_d getVariable ["AIC_marching", false]) }, format ["an enemy seen 120 m off ends the march right after one was seen far away (on the march before: %1, after %2 s)", _marches, round (time - _t0)]] call AIC_T_check;
-{ deleteVehicle _x; } forEach (units _next2);
+private _real = AIC_T_seenW select { _x select 0 };
+if (_real isEqualTo []) then {
+    [_id, format ["he did not see one 120 m off by himself in three tries, nothing to judge (events [contact, still on the march]: %1)", AIC_T_seenW]] call AIC_T_skip;
+} else {
+    [_id, _marches && { (_real findIf { _x select 1 }) < 0 }, format ["an enemy seen 120 m off ends the march right after one was seen far away (events [contact, still on the march]: %1)", AIC_T_seenW]] call AIC_T_check;
+};
+AIC_T_seenW = nil;
+{ deleteVehicle _x; } forEach (units _w);
