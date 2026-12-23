@@ -1,7 +1,9 @@
 // targets: two ways to ask what a squad leader knows about the enemy, in the
 // armies of the battle test. "nearTargets" lists everybody he knows, his own
 // army too, and the script throws the friends away; "targets" lets the engine
-// return hostile ones only. Same enemies, same details, how much time each?
+// return the hostile sides only ([false, ...]: with "enemies only" on it leaves
+// out everybody revealed but not seen yet). Same enemies, same details, how
+// much time each?
 private _id = "TARGETS";
 [_id] call compile preprocessFileLineNumbers "armies.sqf";
 sleep 20;
@@ -43,7 +45,7 @@ sleep 1;
         _t = diag_tickTime;
         {
             private _l = _x;
-            _new pushBack (((_l targets [true, 1500, _hostile]) select { alive _x }) apply {
+            _new pushBack (((_l targets [false, 1500, _hostile]) select { alive _x }) apply {
                 private _k = _l targetKnowledge _x;
                 [_x, _k select 4, _k select 5, _k select 6, _k]
             });
