@@ -99,6 +99,9 @@ private _in = (fullCrew [_ride, "", false]) select { (group (_x select 0)) isEqu
 private _bad = _in select { [_ride, _x] call AIC_fnc_crewSeat };
 [_id, count _in == _seats && { _bad isEqualTo [] } && { isNull (commander _ride) }, format ["%1 of %2 men are aboard after %3 s, in the commander's seat or another of the crew: %4", count _in, _seats, round (time - _t), _bad apply { _x select [1, 4] }]] call AIC_T_check;
 
+// (they would drive on, in sight of the next one)
+{ deleteVehicle _x } forEach (units _squad + units _crew + [_ride]);
+
 // --- 4. at the base: the commander and the gunner of a BTR-K are dead in their seats
 (["O_APC_Tracked_02_cannon_F", _basePos getPos [80, 270]] call AIC_T_veh) params ["_apc", "_apcMen"];
 sleep 1;
