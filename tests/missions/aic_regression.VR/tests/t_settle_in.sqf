@@ -5,7 +5,7 @@
 
 private _id = "SETTLE";
 private _c = [west, [
-    ["settleIn", true], ["takeOver", true], ["keepGunsManned", true], ["manageGarrisons", true], ["garrisonPerPriority", 4], ["useArtillery", false], ["useAir", false],
+    ["settleIn", true], ["keepPressure", true], ["takeOver", true], ["keepGunsManned", true], ["manageGarrisons", true], ["garrisonPerPriority", 4], ["useArtillery", false], ["useAir", false],
     ["useTransport", false], ["useHeadlessClients", false], ["jevEnabled", false], ["useMorale", false], ["orderDelay", 0], ["useRecon", false], ["cacheDistance", 0],
     ["manageDynSim", false], ["dynamicSquads", false], ["useQRF", false], ["operations", false], ["stagedAssaults", false], ["aggression", 1], ["fortifyObjectives", false]
 ]] call AIC_T_cmd;
@@ -77,6 +77,24 @@ _pool = [_c] call AIC_fnc_availableGroups;
 [_c] call AIC_fnc_monitorOrders;
 _pool = [_c] call AIC_fnc_availableGroups;
 [_id, (_free findIf { ((_x call _fnc_rec) get "task") isNotEqualTo "DEFEND" }) < 0 && { count (_free arrayIntersect _pool) == count _free }, "they wait in the town and stay free when their attack is over"] call AIC_T_check;
+
+// --- those still on their way in: a worn squad far out, the other half of a named squad --------------------------------
+private _far = _out call _fnc_rec;
+private _halfOf = (_stay select 0) call _fnc_rec;
+private _teamWas = [_far getOrDefault ["teamId", 0], _halfOf getOrDefault ["teamId", 0]];
+{ _far deleteAt _x } forEach ["rests", "restsAt", "consolidateUntil"];
+{ _far set _x } forEach [["task", "ATTACK"], ["strength", 0.7]];
+{ _x setPosATL ((_pos getPos [AIC_CONSOLIDATE_RANGE + 500, 270]) vectorAdd [2 * _forEachIndex, 0, 0]) } forEach units _out;
+[_c] call AIC_fnc_settleIn;
+[_id, "rests" in _far && { !("consolidateUntil" in _far) } && { _out in ([_c] call AIC_fnc_availableGroups) }, "a worn squad far out has nothing to rest from there: it is free"] call AIC_T_check;
+{ _x set ["teamId", 4711] } forEach [_far, _halfOf];
+[_c] call AIC_fnc_settleIn;
+[_id, !("rests" in _far) && { "settles" in _halfOf }, "the other half of a named squad is not free, it comes in to join it"] call AIC_T_check;
+_far set ["teamId", _teamWas select 0];
+_halfOf set ["teamId", _teamWas select 1];
+_far set ["strength", 1];
+{ _x setPosATL ((_pos getPos [500, 270]) vectorAdd [2 * _forEachIndex, 0, 0]) } forEach units _out;
+[_c] call AIC_fnc_settleIn;
 
 // --- who may leave, and a plan with a target in reach ---------------------------------------------------------
 [_c, true] call AIC_fnc_garrisonCycle;

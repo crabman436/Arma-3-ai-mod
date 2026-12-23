@@ -112,6 +112,8 @@ private _places = createHashMap; // objective id -> [objective, settlers, the ot
 } forEach (_cmd getOrDefault ["objectives", []]);
 
 // ------------------------------------------------------------ the squads
+if (count _places == 0 && {!(_cmd getOrDefault ["settling", false])}) exitWith {0};
+_cmd set ["settling", count _places > 0]; // (once more after the last one, to clear the marks)
 {
     private _rec = _y;
     if !(_rec isEqualType createHashMap) then {continue};
@@ -132,6 +134,7 @@ if (count _places == 0) exitWith {0};
 private _his = [_cmd, 0] call AIC_fnc_enemyPlaces;
 private _queued = [_cmd] call AIC_fnc_queuedGroups;
 private _perPriority = ([_cmd, "garrisonPerPriority"] call AIC_fnc_getSetting) max 0;
+private _press = ([_cmd, "keepPressure"] call AIC_fnc_getSetting) isEqualTo true;
 private _useMorale = ([_cmd, "useMorale"] call AIC_fnc_getSetting) isEqualTo true;
 // his men on the ground seen lately: [position, power]
 private _seen = [];
@@ -258,6 +261,9 @@ private _told = 0;
     // ------------------------------------------------------------ the others
     if (_attacked) then {_obj deleteAt "settleFree"} else {_obj set ["settleFree", true]};
     private _until = _taken + AIC_SETTLE_REST;
+    // (the other half of a squad that is named comes in as always and joins it, AIC_fnc_teamCycle: it is not
+    // free, or it would be sent on alone)
+    private _teams = (_stay apply {(_groupData get _x) getOrDefault ["teamId", 0]}) - [0];
     {
         private _rec = _groupData get _x;
         private _g = _rec get "group";
@@ -271,11 +277,16 @@ private _told = 0;
             };
             continue;
         };
+        if ((_rec getOrDefault ["teamId", 0]) in _teams) then {
+            [_rec, ["rests", "restsAt"]] call _fnc_forget;
+            continue;
+        };
         // (who has posts already keeps them until he goes)
         if (!("rests" in _rec) && {([_rec] call AIC_fnc_postsHeld) > 0}) then {continue};
         _rec set ["rests", _until];
         _rec set ["restsAt", _id];
-        if ((_rec call _fnc_spirit) < AIC_CONSOLIDATE_WORN_AT) then {_rec set ["consolidateUntil", (_rec getOrDefault ["consolidateUntil", -1]) max (_taken + AIC_CONSOLIDATE_WORN)]};
+        // (a worn one gets its breath back, unless it is still far out: as in AIC_fnc_monitorOrders)
+        if ((_rec call _fnc_spirit) < AIC_CONSOLIDATE_WORN_AT && {!_press || {(([_g] call AIC_fnc_groupLeader) distance2D _pos) < AIC_CONSOLIDATE_RANGE}}) then {_rec set ["consolidateUntil", (_rec getOrDefault ["consolidateUntil", -1]) max (_taken + AIC_CONSOLIDATE_WORN)]};
     } forEach _rest;
 } forEach _places;
 
