@@ -38,6 +38,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_stuck.sqf",
     "tests\t_parking.sqf",
     "tests\t_supply.sqf",
+    "tests\t_apron.sqf",
     "tests\t_tow.sqf",
     "tests\t_hitch.sqf",
     "tests\t_stragglers.sqf",

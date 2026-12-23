@@ -850,6 +850,20 @@
 #define AIC_SUPPLY_RADIUS 3000
 #define AIC_SUPPLY_TIMEOUT 600
 #define AIC_SUPPLY_JOBS_PER_CYCLE 4
+// trucks at an aircraft (AIC_fnc_apronStop, AIC_fnc_apronWatch): FAR km/h at most from COME m before
+// their place, KMH from SLOW m on, and as slow until they are OUT m from the aircraft again (END s at
+// most after the job); they come and go along it from LANE m ahead or behind, wait their turn WAIT m
+// away, have LEAVE s to drive clear, and a new place when it has moved MOVED m
+#define AIC_APRON_COME 150
+#define AIC_APRON_FAR 30
+#define AIC_APRON_SLOW 75
+#define AIC_APRON_KMH 15
+#define AIC_APRON_OUT 35
+#define AIC_APRON_END 90
+#define AIC_APRON_LANE 28
+#define AIC_APRON_WAIT 60
+#define AIC_APRON_LEAVE 45
+#define AIC_APRON_MOVED 8
 // vehicles that drive to a supply point (AIC_fnc_resupplyCycle): points within
 // RADIUS m, served within REACH m of the stop, QUEUE groups per point, a group
 // asks again after PAUSE s; a vehicle is not topped up again for TOPUP_PAUSE s

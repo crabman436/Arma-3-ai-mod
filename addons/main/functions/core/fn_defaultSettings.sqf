@@ -269,6 +269,8 @@ createHashMapFromArray [
     // counts as any squad, and they merge minutes later
     ["wholeSquads", true],
     ["useSupplyTrucks", true],
+    // a place of its own for each truck beside an aircraft, slowly there and away (AIC_fnc_apronStop, AIC_fnc_apronWatch)
+    ["carefulTrucks", true],
     // ammunition trucks drive to mortars that run out of high explosive or smoke (AIC_fnc_mortarNeeds)
     ["supplyMortars", true],
     // bases have a store of fuel, ammunition, spare parts and men; convoys fill it

@@ -1548,8 +1548,11 @@ than 25 % fuel, or most magazines empty. How it gets it depends on what it is:
   (see above) and the map's fuel stations in places the side holds count too.
 - **The trucks come to aircraft on the ground**, to vehicles that can't move or
   have no fuel, and to vehicles with no supply point in reach. Several trucks
-  come to an aircraft at once when they carry different things. They stop
-  beside it, and go back to their spots when done.
+  come to an aircraft at once when they carry different things. Each has a place
+  of its own, on one side, on the other or behind the tail, clear of wings and
+  rotor (`carefulTrucks`). They come up slowly, never past the nose; if there is no
+  room yet, a truck waits 60 m away. When done they drive off as slowly and go
+  back to their spots.
 - **Ammunition trucks come to mortars** (`supplyMortars`) that are low on high
   explosive or have no smoke left; one inside a held base gets its shells out of
   the store there, without a truck. A mortar carries about 32 shells of the one
@@ -1687,6 +1690,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `limitedSupplies` | true | Every base has a store of fuel, ammunition, spare parts and replacements. Supplies from outside reach only the main base; trucks take them on to the others, not along a road with enemies near it (off: bases never run out) |
 | `supplyDepots` | true | Stacks beside the supply spots of a base show how much ammunition, fuel and spare parts it has in store. They can be blown up, and who takes the base gets the rest (needs `limitedSupplies` and the supply spots, so `useVehicleParks` and `spreadParking`). Off: nothing to be seen, and each side has a store of its own at a base, 70 % full when it takes it |
 | `useSupplyTrucks` | true | Repair, fuel and ammo trucks are sent to vehicles that need them (off: they only serve vehicles that come to them, see `supplyPoints`) |
+| `carefulTrucks` | true | Supply trucks at an aircraft: one place each, 15 km/h on the last 50 m, clear of wings, rotor and nose, and they wait for their turn (off: all drive at full speed to the nearer side of it) |
 | `vehicleRecovery` | true | Disabled vehicles are towed to a base once it is safe, repaired there and used again |
 | `supplyMortars` | true | Ammunition trucks drive to manned mortars that are low on high explosive or out of smoke shells; inside a held base they are filled up from its store, not while they fire or change position (off, or with `useSupplyTrucks` off: a mortar only has its first load) |
 | `supplyPoints` | true | Supply trucks have fixed spots at their base; ground vehicles that run low drive to them, and to fuel stations and service points, instead of waiting for a truck (the spots need `useVehicleParks` and `spreadParking`) |
@@ -2831,7 +2835,7 @@ from the RPT:
   men a ride left behind (`t_stragglers`),
   scout drones (`t_drone`),
   and vehicles at a base: parking (`t_parking`),
-  supply points (`t_supply`), towing (`t_tow`, `t_tow_ends`), taking a vehicle on
+  supply points (`t_supply`), trucks at an aircraft (`t_apron`), towing (`t_tow`, `t_tow_ends`), taking a vehicle on
   the ropes in a busy battle (`t_hitch`), getting unstuck (`t_stuck`),
   going in behind the squad they carried (`t_ride_follow`), squads that go on
   from where they are set down (`t_set_down`) and trucks that stop behind the

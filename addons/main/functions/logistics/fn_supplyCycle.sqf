@@ -23,7 +23,12 @@
  *   (AIC_fnc_resupplyCycle): only vehicles that cannot drive, or have no
  *   point within reach, are visited, and aircraft on the ground: planes at
  *   an airfield the side holds too, topped up, and by several trucks at a
- *   time when these carry different things. The trucks stop beside them.
+ *   time when these carry different things. The trucks stop beside them. With
+ *   setting "carefulTrucks" each has a place of its own there (AIC_fnc_apronStop;
+ *   record keys "supplySide", "supplyStop", "supplyExit", "supplyAt"), comes up
+ *   slowly (AIC_fnc_apronWatch), works once it stands, and drives clear of the
+ *   aircraft before its job ends ("supplyLeave": since when); a truck for which
+ *   there is no room yet waits at a distance.
  *   A truck is free with task IDLE or DEFEND, crewed by a transport-only
  *   group, able to move, with fuel, and not at a threatened home. Each cycle up to
  *   AIC_SUPPLY_JOBS_PER_CYCLE free trucks go to the nearest vehicle they can
@@ -180,9 +185,40 @@ private _fnc_stop = {
     _sides select ((_truck distance2D (_sides select 1)) < (_truck distance2D (_sides select 0)))
 };
 
+// a truck and an aircraft: its place there, and the way to it (setting "carefulTrucks")
+private _careful = ([_cmd, "carefulTrucks"] call AIC_fnc_getSetting) isEqualTo true;
+private _fnc_apron = {
+    params ["_rec", "_truck", "_air"];
+    private _used = [];
+    {
+        if ((_x getOrDefault ["task", ""]) isEqualTo "SUPPLY" && {(_x getOrDefault ["supplyTarget", objNull]) isEqualTo _air} && {(_x get "group") isNotEqualTo (_rec get "group")}) then {
+            _used pushBack (_x getOrDefault ["supplySide", 0]);
+        };
+    } forEach _records;
+    [_truck, _air, _used] call AIC_fnc_apronStop
+};
+// waypoints for it, behind those the group has; the first one is the one to drive to
+private _fnc_lead = {
+    params ["_rec", "_air", "_plan"];
+    _plan params ["_place", "_stop", "_way", "_exit"];
+    private _g = _rec get "group";
+    private _first = [];
+    {
+        private _wp = _g addWaypoint [_x, 0];
+        _wp setWaypointType "MOVE";
+        _wp setWaypointSpeed "NORMAL";
+        _wp setWaypointCompletionRadius ([10, 5] select (_forEachIndex == count _way));
+        if (_first isEqualTo []) then {_first = _wp};
+    } forEach (_way + [_stop]);
+    [_g, "setCurrentWaypoint", _first] call AIC_fnc_do;
+    {_rec set _x} forEach [["supplySide", _place], ["supplyStop", +_stop], ["supplyExit", +_exit], ["supplyAt", getPosATL _air], ["taskPos", +_stop], ["supplyWp", _first select 1]];
+    _rec deleteAt "supplyLeave";
+};
+
 private _fnc_finish = {
     params ["_rec", ["_allowChain", false]];
     private _grp = _rec get "group";
+    {_rec deleteAt _x} forEach ["supplySide", "supplyStop", "supplyExit", "supplyAt", "supplyLeave"];
     private _prevTarget = _rec getOrDefault ["supplyTarget", objNull];
     _rec set ["supplyTarget", objNull];
     private _truck = [_grp] call _fnc_truck;
@@ -268,6 +304,12 @@ private _taken = [];
     private _grp = _rec get "group";
     private _truck = [_grp] call _fnc_truck;
     private _target = _rec getOrDefault ["supplyTarget", objNull];
+    // done at an aircraft: it drives clear of it first (AIC_fnc_apronWatch)
+    if ("supplyLeave" in _rec) then {
+        if (isNull _truck || {isNull _target} || {(time - (_rec get "supplyLeave")) > AIC_APRON_LEAVE} || {(_truck distance2D _target) > AIC_APRON_OUT}
+            || {([_cmd, getPosATL _truck, AIC_SUPPLY_DANGER_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo []}) then {[_rec, true] call _fnc_finish};
+        continue;
+    };
     private _stock = if (isNull _truck) then {[]} else {[_truck] call _fnc_stock};
     private _todo = if (isNull _target || {!alive _target}) then {[]} else {
         ([_target] call _fnc_wants) select {_x in _stock}
@@ -294,11 +336,23 @@ private _taken = [];
     };
     _taken pushBackUnique _target;
 
-    if ((_truck distance2D _target) > AIC_SUPPLY_REACH) then {
+    // (at an aircraft it works once it stands)
+    private _apron = "supplySide" in _rec;
+    if ((_truck distance2D _target) > AIC_SUPPLY_REACH || {_apron && {(abs (speed _truck)) >= 1}}) then {
         _rec set ["supplyArrive", -1];
         // the vehicle moved on: follow it
-        private _p = [_target, _truck] call _fnc_stop;
-        if ((_p distance2D (_rec getOrDefault ["taskPos", _p])) > (AIC_SUPPLY_REACH * 0.5)) then {
+        private _p = if (_apron) then {_rec get "supplyStop"} else {[_target, _truck] call _fnc_stop};
+        if (_apron) then {
+            private _waits = (_rec get "supplySide") == 0;
+            private _moved = (_target distance2D (_rec get "supplyAt")) > AIC_APRON_MOVED;
+            if (_waits || _moved) then {
+                private _plan = [_rec, _truck, _target] call _fnc_apron;
+                if (_moved || {(_plan select 0) != 0}) then {[_rec, _target, _plan] call _fnc_lead};
+                // (waiting for its turn is no reason to give up)
+                if (_waits && {(_truck distance2D _p) < AIC_SUPPLY_REACH}) then {_rec set ["taskTime", time]};
+            };
+        };
+        if (!_apron && {(_p distance2D (_rec getOrDefault ["taskPos", _p])) > (AIC_SUPPLY_REACH * 0.5)}) then {
             private _i = _rec getOrDefault ["supplyWp", 0];
             _rec set ["taskPos", [_p select 0, _p select 1, 0]];
             [_grp, _i] setWaypointPosition [_p, 0];
@@ -324,7 +378,10 @@ private _taken = [];
             [_truck, _dry, _wants] call _fnc_serve;
             _served = _served + 1;
             ["%1: supply truck %2 (%3) serviced %4 on its way: %5", [_side, groupId _grp, typeOf _truck, typeOf _dry, _wants]] call AIC_fnc_log;
-            [_grp, "setCurrentWaypoint", [_grp, _rec getOrDefault ["supplyWp", 0]]] call AIC_fnc_do;
+            // (to an aircraft it has more than one: the one it was driving to)
+            private _i = _rec getOrDefault ["supplyWp", 0];
+            if (_apron) then {_i = ((currentWaypoint _grp) max _i) min ((count (waypoints _grp)) - 1)};
+            [_grp, "setCurrentWaypoint", [_grp, _i]] call AIC_fnc_do;
         };
         continue;
     };
@@ -348,7 +405,7 @@ private _taken = [];
 
     _served = _served + 1;
     ["%1: supply truck %2 (%3) serviced %4: %5", [_side, groupId _grp, typeOf _truck, typeOf _target, _todo]] call AIC_fnc_log;
-    [_rec, true] call _fnc_finish;
+    if (_apron && {(_rec getOrDefault ["supplyExit", []]) isNotEqualTo []}) then {_rec set ["supplyLeave", time]} else {[_rec, true] call _fnc_finish};
 } forEach _records;
 
 // ------------------------------------------------------------ mortars inside a base
@@ -494,12 +551,23 @@ private _safe = createHashMap;
     [_grp, "setBehaviour", "AWARE"] call AIC_fnc_do;
     [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
     [_grp, "setSpeedMode", "FULL"] call AIC_fnc_do;
-    private _p = [_best, _truck] call _fnc_stop;
-    private _wp = _grp addWaypoint [_p, 0];
-    _wp setWaypointType "MOVE";
-    _wp setWaypointSpeed "FULL";
-    _wp setWaypointCompletionRadius (AIC_SUPPLY_REACH * 0.5);
-    [_grp, "setCurrentWaypoint", _wp] call AIC_fnc_do;
+    {_rec deleteAt _x} forEach ["supplySide", "supplyStop", "supplyExit", "supplyAt", "supplyLeave"];
+    private _apron = _careful && {_best isKindOf "Air"};
+    private _p = [];
+    private _wpIdx = -1;
+    if (_apron) then {
+        [_rec, _best, [_rec, _truck, _best] call _fnc_apron] call _fnc_lead;
+        _p = _rec get "supplyStop";
+        _wpIdx = _rec get "supplyWp";
+    } else {
+        _p = [_best, _truck] call _fnc_stop;
+        private _wp = _grp addWaypoint [_p, 0];
+        _wp setWaypointType "MOVE";
+        _wp setWaypointSpeed "FULL";
+        _wp setWaypointCompletionRadius (AIC_SUPPLY_REACH * 0.5);
+        [_grp, "setCurrentWaypoint", _wp] call AIC_fnc_do;
+        _wpIdx = _wp select 1;
+    };
 
     _rec set ["task", "SUPPLY"];
     _rec set ["taskPos", [_p select 0, _p select 1, 0]];
@@ -513,8 +581,9 @@ private _safe = createHashMap;
     _rec set ["defendPostR", 0];
     _rec set ["vehPosts", false];
     _rec set ["supplyTarget", _best];
-    _rec set ["supplyWp", _wp select 1];
+    _rec set ["supplyWp", _wpIdx];
     _rec set ["supplyArrive", -1];
+    if (_apron) then {[_rec, _truck, _best] spawn AIC_fnc_apronWatch};
     [_cmd, _grp, _p, [], "supplyWp"] call AIC_fnc_safeRoads;
     _taken pushBackUnique _best;
     private _b = _bringing getOrDefault [hashValue _best, [], true];

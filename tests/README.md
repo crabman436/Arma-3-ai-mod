@@ -66,6 +66,7 @@ change needs: `python tests/choose-tests.py`.
 | t_airfield | 2.2 | a layered garrison of the main airport: three squads and two vehicles hold a place with few houses: the vehicles stand apart on the ring, off the runway, the squads are not all in the middle |
 | t_stuck | 4.2 | stuck vehicles (AIC_fnc_freeVehicles): trucks that start right at the runway lights of the main air base, where drivers got stuck for good, and one with lights in front of its bumper |
 | t_parking | 7.5 | spread parking (AIC_fnc_parkPlaces, AIC_fnc_parkVehicles): the main air base, a town, a village |
+| t_apron | - | supply trucks at an aircraft (setting "carefulTrucks": AIC_fnc_apronStop, AIC_fnc_apronWatch, AIC_fnc_supplyCycle): two trucks sent to one plane at the same moment, a second plane 23 m beside it, then a helicopter whose rotor turns ... |
 | t_supply | 17.8 | supply points (AIC_fnc_supplyPoints, AIC_fnc_resupplyCycle, AIC_fnc_supplyCycle) at the main air base: the trucks go to spots of their own, vehicles that run low drive to them and back, aircraft and a vehicle without fuel get ... |
 | t_tow | 19.0 | disabled vehicles are towed to the base, repaired and used again (AIC_fnc_towCycle): a car with its crew by a truck, a tank without a crew by the recovery vehicle; a squad at the base gives the tank a new crew |
 | t_hitch | ? | a tower takes a vehicle on its ropes (AIC_fnc_towCycle) while many other scripts run, as in a large battle: the two are put in line in one go, never inside each other or in something that stands there (both blew up with their ... |

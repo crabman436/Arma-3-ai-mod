@@ -306,6 +306,8 @@ class CfgFunctions
             class supplyRoles {};
             class truckCargo {};
             class supplyCycle {};
+            class apronStop {};
+            class apronWatch {};
             class baseStock {};
             class depotAt {};
             class depotSpots {};
