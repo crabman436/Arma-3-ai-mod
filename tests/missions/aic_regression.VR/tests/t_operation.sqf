@@ -119,6 +119,23 @@ call _fnc_plan;
 private _second = (_c get "operation") getOrDefault ["main", ""];
 [_id, _second != "" && { _second != _first }, format ["the next one has another aim (%1)", _second]] call AIC_T_check;
 
+// --- nobody sets out ---------------------------------------------------------------------------
+private _op2 = _c get "operation";
+_op2 set ["men", createHashMap];
+_op2 set ["start", time - AIC_OP_STALE - 5];
+private _scout = (values (_c get "groupData")) select 0;
+private _keep = [_scout get "task", _scout get "objective"];
+_scout set ["task", "RECON"]; _scout set ["objective", _second];
+[_c] call AIC_fnc_operationCycle;
+private _waits = ((_c get "operation") getOrDefault ["main", ""]) == _second;
+_scout set ["task", _keep select 0]; _scout set ["objective", _keep select 1];
+_op2 set ["waitFrom", time - AIC_OP_STALE - 5];
+_op2 set ["men", createHashMap];
+_op2 set ["supports", []];
+[_c] call AIC_fnc_operationCycle;
+_end = _c getOrDefault ["operationEnd", []];
+[_id, _waits && { (_end param [1, ""]) == _second } && { (_end param [2, ""]) == "stalled" }, format ["it waits for a scout who is on his way (%1), without one it is given up (%2)", _waits, _end]] call AIC_T_check;
+
 // --- off ---------------------------------------------------------------------------------------
 (_c get "settings") set ["operations", false];
 call _fnc_plan;

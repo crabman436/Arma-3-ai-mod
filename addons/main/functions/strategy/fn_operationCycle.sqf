@@ -32,7 +32,8 @@
  *     "failed"  - the main attack failed (AIC_fnc_assaultCycle) and no
  *                 supporting attack goes well; one that does becomes the main
  *                 attack instead,
- *     "stalled" - nobody set out for the main attack in AIC_OP_STALE s (too
+ *     "stalled" - nobody set out for the main attack in AIC_OP_STALE s,
+ *                 not counting the time a scout is on his way there (too
  *                 strong for us, say): that objective is passed over for
  *                 twice as long, and a supporting attack under way becomes
  *                 the main one instead, if there is one,
@@ -197,7 +198,10 @@ if (count _op > 0) then {
             _op set ["supports", _supports - [_best]];
             false
         };
-        if ((_men getOrDefault [_main, []]) isEqualTo [] && {(time - (_op get "start")) > AIC_OP_STALE}) exitWith {
+        // (the planner waits for the scout it sent there: that is no delay of ours)
+        if (((values _groupData) findIf {_x isEqualType createHashMap && {(_x getOrDefault ["task", ""]) isEqualTo "RECON"} && {(_x getOrDefault ["objective", ""]) isEqualTo _main}
+            && {!isNull (_x getOrDefault ["group", grpNull])}}) >= 0) then {_op set ["waitFrom", time]};
+        if ((_men getOrDefault [_main, []]) isEqualTo [] && {(time - ((_op get "start") max (_op getOrDefault ["waitFrom", -1e9]))) > AIC_OP_STALE}) exitWith {
             (_byId get _main) set ["opSkipUntil", time + 2 * AIC_OP_STALE];
             // (one of the supporting attacks under way: that is the main attack then)
             private _on = _supports select {(_men getOrDefault [_x, []]) isNotEqualTo [] && {!([_x] call _fnc_ours)}};
