@@ -446,6 +446,7 @@ if (_curTask isNotEqualTo "TRANSPORTED") then {
 // (no new ride within 600 s of an aborted one: "rideAbortTime" is set by
 // AIC_fnc_transportCycle, so a failing vehicle cannot cause abort/re-ride loops)
 private _noRide = false; // it looked for one and there is none
+_record deleteAt "rideLack";
 private _after = false; // it walks, and a truck drives after it if that is faster (AIC_fnc_sendAfter)
 if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask isNotEqualTo "TRANSPORTED"} && {!_walks}
     && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}
@@ -502,7 +503,6 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
         };
     };
 };
-_record deleteAt "rideLack";
 // every vehicle is out: wait for one to come back when that is faster than
 // walking (its order is queued again)
 if (_task == "ATTACK" && {_type == "INF"} && {!_force} && {!_walks} && {!_after} && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}

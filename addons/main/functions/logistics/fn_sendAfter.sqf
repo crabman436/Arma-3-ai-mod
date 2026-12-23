@@ -73,6 +73,7 @@ private _min = [_cmd, "transportMinDistance"] call AIC_fnc_getSetting;
 if (!([_v, _leader, _left] call AIC_fnc_rideFaster) || {_squads isEqualTo [] && {(([_v, _leader, _dest] call AIC_fnc_meetPlace) distance2D _dest) < _min}}) exitWith {
     // (perhaps one that is nearer is free in a while)
     _rec set ["aheadTried", time - AIC_RIDE_ABORT_COOLDOWN + AIC_MEET_HOLD];
+    _rec set ["rideLack", true];
     if (!_marches) then {["%1: group %2 sets off on foot to '%3' (%4 m), the vehicle (%5 m away) would come too late", [_side, groupId _group, _objective, round _left, round _way]] call AIC_fnc_log};
     true
 };

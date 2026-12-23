@@ -57,6 +57,7 @@ private _fnc_marches = {
     private _others = (_tRec getOrDefault ["task", ""]) isEqualTo "TRANSPORT";
     ["%1: %2 does not pick up %3 on the march any more: %4", [_side, groupId (_m select 0), groupId _group, ["it is lost or has another job", "it carries another squad"] select _others]] call AIC_fnc_log;
     // (perhaps there is room for both: AIC_fnc_joinRide)
+    _x set ["rideLack", true];
     if (_others && {[_x, _m] call _fnc_marches}) then {[_cmd, _group, _m select 2, +(_m select 3), _m select 4, true] call AIC_fnc_issueOrder};
 } forEach (values _groupData);
 private _trucks = (values _groupData) select {_x isEqualType createHashMap && {((_x getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""]) isEqualTo "MEET"}};
