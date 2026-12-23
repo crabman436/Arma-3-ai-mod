@@ -140,7 +140,7 @@ private _key = hashValue _group;
 private _record = _groupData getOrDefault [_key, createHashMap];
 if (count _record == 0) then {
     // Not registered yet (should be rare) - create a complete record
-    _record = [_group] call AIC_fnc_newGroupRecord;
+    _record = [_group, _cmd] call AIC_fnc_newGroupRecord;
     _groupData set [_key, _record];
 };
 private _type = _record getOrDefault ["type", ""];
