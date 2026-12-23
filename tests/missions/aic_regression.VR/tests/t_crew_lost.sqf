@@ -18,17 +18,21 @@ private _home = ["B_Truck_01_transport_F", _basePos getPos [40, 0]] call AIC_T_v
 private _rest = ["B_MRAP_01_hmg_F", _basePos getPos [60, 180]] call AIC_T_veh;
 private _towed = ["B_APC_Wheeled_01_cannon_F", [0, 80] call AIC_T_at] call AIC_T_veh;
 private _lame = ["B_APC_Wheeled_01_cannon_F", [0, 160] call AIC_T_at] call AIC_T_veh;
-private _fnc_squad = { // eight men and a car, one of them at the wheel
-    params ["_at"];
+private _fnc_squad = { // eight men and a car, one of them at the wheel, and one at its gun if it has one
+    params ["_at", ["_cls", "B_MRAP_01_hmg_F"]];
     private _g = [west, _at, 8] call AIC_T_squad;
-    private _car = createVehicle ["B_MRAP_01_F", _at getPos [15, 0], [], 0, "NONE"];
-    private _man = (units _g) select 0;
+    private _car = createVehicle [_cls, _at getPos [15, 0], [], 0, "NONE"];
+    (units _g) params ["_man", "_other"];
     _man assignAsDriver _car;
     _man moveInDriver _car;
+    if ((_car emptyPositions "gunner") > 0) then { _other assignAsGunner _car; _other moveInGunner _car };
     [_car, _g]
 };
 private _squad = [[120, 0] call AIC_T_at] call _fnc_squad;
 private _few = [[180, 0] call AIC_T_at] call _fnc_squad;
+// (an unarmed car: AIC_fnc_splitPassengers makes its driver a group of his own)
+private _cab = [[240, 0] call AIC_T_at, "B_MRAP_01_F"] call _fnc_squad;
+private _cabMen = (units (_cab select 1)) select [0, 2];
 private _crews = [_air select 1, _truck select 1, _home select 1];
 private _others = [_rest select 1, _towed select 1, _lame select 1];
 private _squads = [_squad select 1, _few select 1];
@@ -40,6 +44,9 @@ private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };
 private _fnc_crew = { (_this call _fnc_rec) getOrDefault ["crewMen", "?"] };
 [_id, ((_crews + _others) findIf { (_x call _fnc_crew) isNotEqualTo true }) < 0 && { (_squads findIf { (_x call _fnc_crew) isNotEqualTo false }) < 0 },
     format ["crews are known as such, squads with a car are none (%1 / %2)", (_crews + _others) apply { _x call _fnc_crew }, _squads apply { _x call _fnc_crew }]] call AIC_T_check;
+private _apart = _cabMen apply { (group _x) call _fnc_crew };
+[_id, _apart isEqualTo [true, false], format ["the driver of an unarmed car is a crew, the squad he drove is none (%1)", _apart]] call AIC_T_check;
+{ deleteVehicle _x } forEach (units (group (_cabMen select 1)) + [_cabMen select 0, _cab select 0]);
 
 // --- five of the second squad fall, then all the vehicles are gone
 { if (_forEachIndex > 2) then { _x allowDamage true; _x setDamage 1 } } forEach units (_few select 1);
@@ -131,5 +138,8 @@ sleep 1;
 [_c] call AIC_fnc_updateGroups;
 [_id, !("crewLost" in _r) && { (_r getOrDefault ["transportOnly", false]) isEqualTo true }, "with another truck he is a driver again"] call AIC_T_check;
 [_id, (_r getOrDefault ["brokenUntil", -1]) <= time, format ["and at once, not in ten minutes (broken for %1 s)", round (((_r getOrDefault ["brokenUntil", -1]) - time) max 0)]] call AIC_T_check;
+// (nobody gets in while it drives)
+private _kmh = round speed _truck2;
+_truck2 setVelocity [0, 0, 0];
 _new = [_c, _crews select 2, _base getOrDefault ["id", ""]] call AIC_fnc_refillGroup;
-[_id, _new > 0, format ["and gets new men again (%1)", _new]] call AIC_T_check;
+[_id, _new > 0, format ["and gets new men again (%1; %2 there, full with %3, it drove at %4 km/h)", _new, count units (_crews select 2), _r getOrDefault ["initialSize", 0], _kmh]] call AIC_T_check;
