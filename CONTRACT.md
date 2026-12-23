@@ -1320,7 +1320,7 @@ The commander stays on the server; ground groups run on headless clients.
 - `AIC_fnc_allocateForces`: running attacks (members not only queued, riders, a live assault) hold their cap slots before new attacks are weighed (`_runningLeft`).
 - `AIC_fnc_issueOrder`: an infantry ride to an ATTACK whose assault is in GO ends at R + 300 m on the assault's axis (line of departure), not at the assembly area.
 - `AIC_fnc_teamCycle`: groups with a role in an assault, or staged, are not merged.
-- `AIC_fnc_monitorOrders` / `AIC_fnc_availableGroups`: the attackers of a place just taken get DEFEND on it and record `"consolidateUntil"` = the capture (`"takenTime"`; now, if it was not taken from anybody) + `AIC_CONSOLIDATE` (180 s; worn ones `AIC_CONSOLIDATE_WORN`); groups with it, or on ATTACK of an objective their side took less than `AIC_CONSOLIDATE` s ago, are not in the planner's pool.
+- `AIC_fnc_monitorOrders` / `AIC_fnc_availableGroups`: the attackers of a place just taken who are within `AIC_CONSOLIDATE_RANGE` (1000 m) of it get DEFEND on it (the others IDLE) and record `"consolidateUntil"` = the capture (`"takenTime"`; now, if it was not taken from anybody) + `AIC_CONSOLIDATE` (180 s; worn ones `AIC_CONSOLIDATE_WORN`); groups with it, or on ATTACK of an objective their side took less than `AIC_CONSOLIDATE` s ago, are not in the planner's pool.
 
 # Transport review 2026-11-05 (as built)
 

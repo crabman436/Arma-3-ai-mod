@@ -1316,6 +1316,10 @@
 // below WORN_AT); fresh troops go on meanwhile
 #define AIC_CONSOLIDATE_WORN 420
 #define AIC_CONSOLIDATE_WORN_AT 0.75
+// m: an attacker farther from it than this when it falls does not go there any
+// more, he is free (the distance at which AIC_fnc_garrisonCycle gives an idle
+// group a place of ours as its home; the assembly areas lie inside it)
+#define AIC_CONSOLIDATE_RANGE 1000
 // least men of one side on a place for it to change hands (2:1 as well)
 #define AIC_CAPTURE_MIN 3
 

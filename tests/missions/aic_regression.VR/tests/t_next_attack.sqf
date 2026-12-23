@@ -1,6 +1,7 @@
 // from one town to the next: those who took it hold it from the capture on, not from when the last
-// one walks in; one still far out then gets another job; the next operation is not given up while
-// they hold it; worn-out squads go back although somebody there sees an enemy far away
+// one walks in; one still far out then gets another job, one at the base does not go there at all;
+// the next operation is not given up while they hold it; worn-out squads go back although somebody
+// there sees an enemy far away
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "NEXTATTACK";
@@ -22,19 +23,19 @@ private _next = ["NaNext", [2500, 1500], east] call _fnc_obj;
 private _tid = _town get "id";
 private _pos = _town get "pos";
 { _town set _x } forEach [["prevOwner", east], ["searched", true]];
-private _squads = [[0, 1500], [60, 1450], [-60, 1450], [0, 600]] apply { [west, _x call AIC_T_at, 8] call AIC_T_squad };
+private _squads = [[0, 1500], [60, 1450], [-60, 1450], [0, 600], [-2500, 60]] apply { [west, _x call AIC_T_at, 8] call AIC_T_squad };
 sleep 0.5;
 [_c] call AIC_fnc_registerGroups;
 [_c] call AIC_fnc_updateGroups;
 private _gd = _c get "groupData";
 private _recs = _squads apply { _gd getOrDefault [hashValue _x, createHashMap] };
-if ((_recs findIf { count _x == 0 }) >= 0) exitWith { [_id, false, "setup: four squads under command"] call AIC_T_check };
-_recs params ["_fresh", "_worn", "_third", "_walker"];
+if ((_recs findIf { count _x == 0 }) >= 0) exitWith { [_id, false, "setup: five squads under command"] call AIC_T_check };
+_recs params ["_fresh", "_worn", "_third", "", "_late"];
 private _fnc_attacks = {
     {
         private _rec = _x;
         _rec deleteAt "consolidateUntil";
-        { _rec set _x } forEach [["task", "ATTACK"], ["objective", _tid], ["taskPos", +_pos], ["taskTime", time - 1000], ["staged", _forEachIndex < 3]];
+        { _rec set _x } forEach [["task", "ATTACK"], ["objective", _tid], ["taskPos", +_pos], ["taskTime", time - 1000], ["staged", _forEachIndex != 3]];
     } forEach _recs;
 };
 
@@ -46,6 +47,9 @@ _worn set ["strength", 0.5];
 private _left = [_fresh, _worn] apply { round ((_x getOrDefault ["consolidateUntil", time + 1e4]) - time) };
 [_id, (_fresh get "task") isEqualTo "DEFEND" && { (_left select 0) <= 0 }, format ["taken four minutes ago: a fresh squad that gets there now is free at once (%1 s)", _left select 0]] call AIC_T_check;
 [_id, (_left select 1) > 0 && { (_left select 1) <= AIC_CONSOLIDATE_WORN - AIC_CONSOLIDATE - 55 }, format ["a worn one rests until %1 s after the capture (%2 s more)", AIC_CONSOLIDATE_WORN, _left select 1]] call AIC_T_check;
+// (waiting at its base for its turn: that counts as "in place" for an assault, not for the town)
+[_id, (_late get "task") isEqualTo "IDLE" && { (_late getOrDefault ["consolidateUntil", -1]) <= time } && { (_squads select 4) in ([_c] call AIC_fnc_availableGroups) },
+    format ["one still at the base 2.9 km away is not sent into the town, it is free (%1)", _late get "task"]] call AIC_T_check;
 
 // --- one who is still far out -------------------------------------------------------------------
 call _fnc_attacks;

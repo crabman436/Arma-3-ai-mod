@@ -662,7 +662,8 @@ private _consolidate = [];
         _changes = _changes + 1;
         // a place just taken: the attackers hold it first (consolidation),
         // out of the planner's pool for AIC_CONSOLIDATE s (AIC_fnc_availableGroups)
-        if (_task == "ATTACK" && {count _objRec > 0} && {(_objRec getOrDefault ["owner", sideUnknown]) isEqualTo _side}) then {
+        // (not one still far out, at its base say: he is free for the next attack)
+        if (_task == "ATTACK" && {count _objRec > 0} && {(_objRec getOrDefault ["owner", sideUnknown]) isEqualTo _side} && {_dist < AIC_CONSOLIDATE_RANGE}) then {
             // (the worn ones longer, fresh troops go on: setting "keepPressure").
             // From the capture on, not from when the last of them walks in: he
             // comes minutes later and would miss the next attack that much longer
