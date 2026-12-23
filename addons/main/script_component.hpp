@@ -267,6 +267,9 @@
 #define AIC_PARK_GRID 45
 #define AIC_PARK_ROAD 30
 #define AIC_PARK_SITE_GAP 35
+// m: no parked vehicle this near to a door, nor in front of a hangar's gate this near to it (blocksDoor)
+#define AIC_PARK_DOOR 2
+#define AIC_PARK_GATE 20
 // a helicopter that cannot land at its drop LZ gets this many others, each at
 // least AIC_LZ_BAD_RADIUS m from the ones before; still in the air AIC_LZ_HOME s
 // after reaching the last one it brings its squads home (AIC_fnc_transportCycle)

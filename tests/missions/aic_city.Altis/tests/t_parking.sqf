@@ -24,6 +24,41 @@ private _sites = [];
 [_id, count _places >= 15 && { count _sites >= 6 }, format ["air base: %1 places on %2 sites, worked out in %3 ms", count _places, count _sites, _ms]] call AIC_T_check;
 [_id, (_places findIf { isOnRoad (_x select 0) || { [_x select 0] call AIC_fnc_onRunway } }) < 0, "none on a road or a runway"] call AIC_T_check;
 
+// nobody parks in front of a door or a gate. First the question itself: a car in the middle of the
+// way into a hangar and one across the door of a house are in the way, one 60 m off is not
+private _fnc_doors = {
+    // the outer and inner doors of the houses round a place
+    params ["_p", "_r"];
+    private _all = [];
+    {
+        private _b = _x;
+        for "_i" from 1 to (getNumber (configOf _b >> "numberOfDoors")) do {
+            private _at = _b selectionPosition [format ["Door_%1_trigger", _i], "Memory"];
+            if (_at isNotEqualTo [0, 0, 0]) then { _all pushBack (_b modelToWorld _at) };
+        };
+    } forEach (nearestTerrainObjects [_p, ["HOUSE", "BUILDING"], _r, false, true]);
+    _all
+};
+private _hangars = (nearestTerrainObjects [_af, ["HOUSE", "BUILDING"], 700, true, true]) select { ((toLowerANSI typeOf _x) find "hangar") >= 0 };
+private _gates = _hangars apply {
+    private _h = _x;
+    (boundingBoxReal [_h, "Geometry"]) params ["_lo", "_hi"];
+    private _half = (((_hi select 0) - (_lo select 0)) max ((_hi select 1) - (_lo select 1))) / 2;
+    { private _q = (getPosWorld _h) getPos [_half + 8, (getDir _h) + _x]; [_q, (getDir _h) + _x] call AIC_fnc_blocksDoor } count [0, 90, 180, 270]
+};
+[_id, _hangars isEqualTo [] || { selectMin _gates >= 1 && { selectMax _gates <= 3 } }, format ["sides of the %1 hangars (%2) that count as a gate: %3", count _hangars, _hangars apply { typeOf _x }, _gates]] call AIC_T_check;
+private _doorsAt = [_af, 450] call _fnc_doors;
+private _fnc_blocked = {
+    // places whose outline (3.4 x 8 m) comes nearer than 1.5 m to a door
+    params ["_pl", "_doors"];
+    { private _p = _x select 0; private _b = _x select 1; (_doors findIf {
+        private _d = _p distance2D _x;
+        private _a = (_p getDir _x) - _b;
+        abs (_d * sin _a) < 3.2 && { abs (_d * cos _a) < 5.5 }
+    }) >= 0 } count _pl
+};
+[_id, ([_places, _doorsAt] call _fnc_blocked) == 0, format ["air base: %1 of %2 places are in front of a door, %3 doors", [_places, _doorsAt] call _fnc_blocked, count _places, count _doorsAt]] call AIC_T_check;
+
 private _start = (selectBestPlaces [_af, 450, "meadow - houses - 10*sea", 40, 12]) apply { _x select 0 };
 private _cls = ["B_MRAP_01_F", "B_MRAP_01_F", "B_MRAP_01_hmg_F", "B_Truck_01_transport_F", "B_Truck_01_covered_F", "B_Truck_01_transport_F", "B_MBT_01_cannon_F", "B_MBT_01_cannon_F", "B_APC_Wheeled_01_cannon_F"];
 private _groups = [];
@@ -87,6 +122,8 @@ sleep 1;
     private _byHouse = { (nearestTerrainObjects [_x select 0, ["HOUSE", "BUILDING"], 25, false, true]) isNotEqualTo [] } count _pl;
     [_id, count _pl >= _n, format ["%1: %2 places, %3 of them within 25 m of a building", _name, count _pl, _byHouse]] call AIC_T_check;
     [_id, count _pl < 2 || { ([_pl apply { _x select 0 }] call _fnc_near) >= 8 }, format ["%1: the two nearest places are %2 m apart", _name, round ([_pl apply { _x select 0 }] call _fnc_near)]] call AIC_T_check;
+    private _doors = [_p, _radius] call _fnc_doors;
+    [_id, count _doors > 5 && { ([_pl, _doors] call _fnc_blocked) == 0 }, format ["%1: %2 of %3 places are in front of a door, %4 doors", _name, [_pl, _doors] call _fnc_blocked, count _pl, count _doors]] call AIC_T_check;
     private _trucks = [];
     for "_i" from 1 to 3 do {
         private _r = [_p getPos [_radius + 60, 120 * _i], 200] call AIC_fnc_roadPos;
