@@ -261,8 +261,11 @@ _rows sort false;
 private _armour = (_rows select [0, ceil ((count _rows) / 3)]) apply {_x select 1};
 {if ((_x select 3) in _armour) then {_x set [2, "ARMOR"]}} forEach _places;
 
-_cache set [_key, _places];
-_obj set ["parkPlaces", _places];
+// (in one piece: whoever asked for the same place meanwhile has the same list)
+isNil {
+    if (_key in _cache) then {_places = _cache get _key} else {_cache set [_key, _places]};
+    _obj set ["parkPlaces", _places];
+};
 ["parking at '%1': %2 places on %3 sites (%4 rows, %5 by buildings, %6 in streets), %8 supply spots, worked out in %7 ms", [
     _obj getOrDefault ["name", ""], (count _places) - _supply, _site - _supply, count _rows,
     {(_x select 4) isEqualTo "HOUSE"} count _places, {(_x select 4) isEqualTo "STREET"} count _places, round ((diag_tickTime - _tick) * 1000), _supply

@@ -1021,7 +1021,9 @@ garrison digs in (`fortifyObjectives`), six objects every 45 s:
   vehicle park once it is laid out.
 
 Nothing is put on water, roads, runways or taxiways, steep ground, or within
-4 m of buildings, walls, trees, rocks or other objects. The guns are the
+4 m of buildings, walls, trees, rocks or other objects, nor on the places
+where vehicles park. Where somebody stands or a vehicle drives past, a piece
+waits until the ground is free. The guns are the
 side's own faction's static weapons from the loaded config (modded factions
 too), with the vanilla guns as fallback. A new gun is manned at once by the
 garrison (`garrisonManStatics`, at most half a squad on guns). Vehicles of
@@ -1039,8 +1041,18 @@ and its lookouts are where they belong instead of walking there. Nothing appears
 within 50 m of a player or where he could see it. What was in sight all the time
 is built later, like the camo net and the defences of places taken in the
 battle. A place with an enemy within 1 km at that moment gets nothing of this: a
-mission that begins in the middle of a fight stays one. The men have to be there
-when the general starts.
+mission that begins in the middle of a fight stays one; one an enemy comes near
+to within the two minutes gets nothing more. The men have to be there when the
+general starts. That moment counts, not the start of the mission: a general you
+create later makes ready what he holds then. If you do not want that, turn the
+setting off for him.
+
+With many places the objects are shared out: a quarter of `fortifyMaxObjects`
+is kept for places taken later. Bases, airfields and then the places nearest to
+the enemy get all of theirs from the first half of the rest, the others share
+what is left, down to one gun behind sandbags each (400 objects are enough for
+two bases, a town at the front and 40 more places). Mines wait until no vehicle
+of yours is still to come along that road.
 
 Vehicle parks are laid out 7 m side by side with rows 13 m apart, off roads
 and runways, and standing vehicles are turned to face out of the base when

@@ -211,6 +211,7 @@ class CfgFunctions
             class setGroupSim {};
             class layMines {};
             class mineWatch {};
+            class oursComing {};
             class mineCycle {};
             class foreignMines {};
             class mineHold {};
@@ -261,6 +262,7 @@ class CfgFunctions
             class splitForRide {};
             class paradrop {};
             class readyStart {};
+            class fortShares {};
             class fortifyCycle {};
             class fortifyPlan {};
             class staticClasses {};

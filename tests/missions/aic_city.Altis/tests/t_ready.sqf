@@ -33,6 +33,41 @@ private _behind = _flat getPos [120, 90];
 [_id, [[_flat getPos [AIC_READY_SEEN + 100, 0]], 1, [_man]] call AIC_fnc_unseen && { [[_open], 1] call AIC_fnc_unseen }, "far away, and with no player at all, it does"] call AIC_T_check;
 { deleteVehicle _x } forEach [_man, _wall];
 
+// --- how the objects are shared out: two bases, eighteen towns 1 to 18 km from the enemy ------------------
+private _fake = createHashMapFromArray [["side", west], ["settings", createHashMapFromArray [["fortifyMaxObjects", 400]]], ["groupData", createHashMap]];
+private _mine = [];
+for "_i" from 0 to 19 do {
+    _mine pushBack (createHashMapFromArray [["id", str _i], ["owner", west], ["isBase", _i > 17], ["radius", 1], ["priority", 1 + (_i % 3)], ["pos", [-20000 - 1000 * _i, -20000, 0]]]);
+};
+_fake set ["objectives", _mine + [createHashMapFromArray [["owner", east], ["pos", [-19000, -20000, 0]]]]];
+private _given = [_fake, _mine] call AIC_fnc_fortShares;
+private _parts = _mine apply { (_x get "fortShare") select 1 };
+[_id, _given <= 300 && { _given >= 280 } && { (_parts select [18, 2]) isEqualTo [50, 50] } && { (_parts select 0) == 28 } && { (selectMin _parts) >= 4 }
+    && { ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] findIf { (_parts select _x) > (_parts select (_x - 1)) }) < 0 },
+    format ["%1 of 400 objects for 20 places, the bases first, then by the way to the enemy: %2", _given, _parts]] call AIC_T_check;
+
+// --- mines wait for vehicles of ours that are still to come along ------------------------------------------
+private _car = (["B_MRAP_01_F", _flat getPos [30, 90]] call AIC_T_veh) select 0;
+private _carRec = createHashMapFromArray [["group", group driver _car], ["taskPos", _flat getPos [900, _openDir select 0]]];
+_fake set ["groupData", createHashMapFromArray [["car", _carRec]]];
+private _on = _flat getPos [500, _openDir select 0];
+_on set [2, 0];
+[_id, [_fake, _on] call AIC_fnc_oursComing && { !([_fake, _flat getPos [500, (_openDir select 0) + 180]] call AIC_fnc_oursComing) }
+    && { !([_fake, _on getPos [600, (_openDir select 0) + 90]] call AIC_fnc_oursComing) } && { !([_fake, _flat getPos [1300, _openDir select 0]] call AIC_fnc_oursComing) },
+    "a car on its way comes along there, but not behind it, beside its way or beyond its goal"] call AIC_T_check;
+[_fake, "x", _on, 0, objNull, true] call AIC_fnc_layMines;
+private _fnc_lie = { { !isNull (_x select 1) } count (((_fake get "minefields") select 0) get "mines") };
+sleep 5;
+private _before = call _fnc_lie;
+_carRec set ["taskPos", getPosATL _car];
+sleep 4;
+private _after = call _fnc_lie;
+[_id, _before == 0 && { _after == AIC_MINES }, format ["with the car still to come %1 mines on its way, %2 when it stays", _before, _after]] call AIC_T_check;
+_fake set ["enabled", false];
+{ deleteVehicle (_x select 1) } forEach (((_fake get "minefields") select 0) get "mines");
+{ deleteVehicle _x } forEach (crew _car);
+deleteVehicle _car;
+
 // --- the places --------------------------------------------------------------------------------------
 private _towns = [];
 {
@@ -84,8 +119,21 @@ private _objId = _obj get "id";
 AIC_T_readyDt = [];
 private _eh = addMissionEventHandler ["EachFrame", { AIC_T_readyDt pushBack diag_deltaTime }];
 
+// --- a truck stands where the town's last gun is to go: it waits for that ---------------------------------
+waitUntil { sleep 0.01; "fort" in _obj || { time - _t0 > 30 } };
+private _spots = (((_obj getOrDefault ["fort", createHashMap]) getOrDefault ["items", []]) select { (_x select 0) isEqualTo "STATIC" }) apply { _x select 2 };
+private _gunPos = _spots param [(count _spots) - 1, _pos];
+private _truck = createVehicle ["B_Truck_01_transport_F", _gunPos, [], 0, "CAN_COLLIDE"];
+sleep 38;
+(boundingBoxReal [_truck, "Geometry"]) params ["_lo", "_hi"];
+private _in = (nearestObjects [_gunPos, [], 9]) select {
+    (_truck worldToModel (ASLToAGL getPosASL _x)) params ["_px", "_py"];
+    (_x getVariable ["AIC_fortSide", sideUnknown]) isEqualTo west && { _px > (_lo select 0) } && { _px < (_hi select 0) } && { _py > (_lo select 1) } && { _py < (_hi select 1) }
+};
+[_id, _spots isNotEqualTo [] && { _in isEqualTo [] } && { alive _truck } && { (damage _truck) < 0.05 }, format ["nothing is put into a truck that stands where a gun is to go (%1, damage %2)", _in apply { typeOf _x }, damage _truck]] call AIC_T_check;
+deleteVehicle _truck;
+
 // --- the place taken later ----------------------------------------------------------------------------
-sleep 40;
 private _late = [west, _lPos, 8] call AIC_T_squad;
 waitUntil { sleep 1; time - _t0 > 122 };
 private _dt = AIC_T_readyDt;
@@ -103,6 +151,12 @@ private _left = { private _f = _this getOrDefault ["fort", createHashMap]; ((_f 
     private _men = { alive gunner _x } count _guns;
     [_id, _men >= 2, format ["%1: %2 of %3 guns are manned", _what, _men, count _guns]] call AIC_T_check;
 } forEach [["the base", _base, 20], ["the town", _obj, 12]];
+private _parks = _base getOrDefault ["parkPlaces", []];
+private _onPark = (((_base getOrDefault ["fort", createHashMap]) getOrDefault ["items", []]) select {
+    private _p = _x select 2;
+    _p isEqualType [] && { (_parks findIf { ((_x select 0) distance2D _p) < 6 }) >= 0 }
+}) apply { _x select 1 };
+[_id, _parks isNotEqualTo [] && { _onPark isEqualTo [] }, format ["nothing stands on the base's %1 parking places (%2)", count _parks, _onPark]] call AIC_T_check;
 [_id, (_stats select 0) >= 32 && { (_stats select 0) <= 2 * (count (_base call _objects) + count (_obj call _objects)) }, format ["%1 objects, %2 ms a step of %3, %4 ms at most (%5 steps measured)", _stats select 0,
     ((_stats select 2) / ((_stats select 1) max 1)) toFixed 2, AIC_READY_STEP, (_stats select 3) toFixed 1, _stats select 1]] call AIC_T_check;
 
@@ -116,7 +170,8 @@ private _look = _outs getOrDefault [_objId, grpNull];
 private _lookSpot = ((_c get "groupData") getOrDefault [hashValue _look, createHashMap]) getOrDefault ["taskPos", [0, 0, 0]];
 [_id, !isNull _team && { (_entry getOrDefault ["state", ""]) isEqualTo "WAIT" } && { ((units _team) findIf { (_x distance2D _spot) > 30 }) < 0 },
     format ["the ambush team lies at its spot (%1, %2 m from it)", _entry getOrDefault ["state", "none"], (units _team) apply { round (_x distance2D _spot) }]] call AIC_T_check;
-[_id, count (_field getOrDefault ["mines", []]) == AIC_MINES, format ["%1 mines lie on the road", count (_field getOrDefault ["mines", []])]] call AIC_T_check;
+private _lie = { !isNull (_x select 1) } count (_field getOrDefault ["mines", []]);
+[_id, _lie == AIC_MINES, format ["%1 mines lie on the road", _lie]] call AIC_T_check;
 [_id, !isNull _look && { ((units _look) findIf { (_x distance2D _lookSpot) > 30 }) < 0 } && { (_lookSpot distance2D _pos) > 300 },
     format ["the lookouts are at theirs (%1 m from it, %2 m from the town)", (units _look) apply { round (_x distance2D _lookSpot) }, round (_lookSpot distance2D _pos)]] call AIC_T_check;
 
