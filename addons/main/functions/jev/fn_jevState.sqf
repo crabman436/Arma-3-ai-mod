@@ -449,6 +449,8 @@ private _bestKey = -1;
         private _k = switch (_y) do {
             case "SBF": { "sbf" };
             case "ASSAULT": { "assault" };
+            // (armour behind a squad, AIC_fnc_closeSupport)
+            case "SUPPORT": { "assault" };
             case "RESERVE": { "reserve" };
             default { "" };
         };

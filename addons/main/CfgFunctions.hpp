@@ -82,6 +82,7 @@ class CfgFunctions
             class assaultFor {};
             class assaultBlock {};
             class sweepBlocks {};
+            class closeSupport {};
             class assaultCycle {};
             class checkAttackFeasibility {};
             class effectiveEnemyPower {};
@@ -120,6 +121,7 @@ class CfgFunctions
             class rallySpot {};
             class suppressFor {};
             class suppressWatch {};
+            class followWatch {};
             class sentryWatch {};
             class alarmPos {};
             class orderAssault {};

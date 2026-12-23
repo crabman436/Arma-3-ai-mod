@@ -127,6 +127,15 @@
  *   SBF and RESERVE groups do not count for "every infantry group's
  *   waypoints done", and the SBF infantry not for "the infantry is gone".
  *   Without infantry, or with "stagedAssaults" off, there are no roles.
+ *   Tanks and infantry together (setting "tanksWithInfantry", built-up
+ *   objective): of two or more armoured vehicle groups (MECH, ARMOR) half
+ *   get the role "SUPPORT" and go in behind a squad (AIC_fnc_closeSupport);
+ *   the ones on overwatch that are sent in later do so too. As long as the
+ *   commander has infantry, armour does not go in alone: without infantry
+ *   in the assault it stays on overwatch (assault "armourAlone": since) and
+ *   more force is asked for; it goes in after AIC_ARMOUR_CLEAR s if nobody
+ *   has been seen in the place for that long, and the assault is called off
+ *   after AIC_ARMOUR_WAIT s.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -150,6 +159,11 @@ if (count _assaults == 0) exitWith {0};
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _useMorale = ([_cmd, "useMorale"] call AIC_fnc_getSetting) isEqualTo true;
 private _nightAssaults = ([_cmd, "nightAssaults"] call AIC_fnc_getSetting) isEqualTo true;
+// tanks go into towns with infantry only, if the commander has any
+private _withInf = ([_cmd, "tanksWithInfantry"] call AIC_fnc_getSetting) isEqualTo true
+    && {((values (_cmd getOrDefault ["groupData", createHashMap])) findIf {
+        _x isEqualType createHashMap && {(_x getOrDefault ["type", ""]) isEqualTo "INF"} && {(_x getOrDefault ["strength", 1]) > 0}
+    }) >= 0};
 private _toNight = -1; // AIC_fnc_timeToNight, asked once per cycle when needed
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 private _useArtillery = ([_cmd, "useArtillery"] call AIC_fnc_getSetting) isEqualTo true;
@@ -278,6 +292,15 @@ private _fnc_assignRoles = {
             _roles set [_hv, ["SBF", "ASSAULT"] select (_hv in _inside)];
         };
     } forEach _list;
+    // half of the armour goes in behind the squads (AIC_fnc_closeSupport), the
+    // strongest first; a single vehicle group stays on overwatch
+    if (_withInf && {(_assault getOrDefault ["urban", false]) isEqualTo true}) then {
+        private _armour = (_list select {
+            (_x getOrDefault ["type", ""]) in ["MECH", "ARMOR"] && {([_roles, _x] call _fnc_role) isEqualTo "SBF"}
+        }) apply {[_x getOrDefault ["power", 0], hashValue (_x get "group")]};
+        _armour sort false;
+        for "_i" from 1 to (floor ((count _armour) / 2)) do {_roles set [(_armour select (_i - 1)) select 1, "SUPPORT"]};
+    };
     // the machine-gun team: one outside the objective, most machine guns,
     // then the smallest team (only with three or more infantry groups: of two,
     // one on overwatch would leave one squad to take the place by itself)
@@ -329,8 +352,8 @@ private _fnc_assignRoles = {
     _assault set ["reserveCommitted", -1];
     private _count = createHashMap;
     {_count set [_y, (_count getOrDefault [_y, 0]) + 1]} forEach _roles;
-    ["%1: assault on '%2' roles: %3 support by fire, %4 assault, %5 reserve", [
-        _side, _assault get "id", _count getOrDefault ["SBF", 0], _count getOrDefault ["ASSAULT", 0], _count getOrDefault ["RESERVE", 0]
+    ["%1: assault on '%2' roles: %3 support by fire, %4 assault, %5 vehicles with them, %6 reserve", [
+        _side, _assault get "id", _count getOrDefault ["SBF", 0], _count getOrDefault ["ASSAULT", 0], _count getOrDefault ["SUPPORT", 0], _count getOrDefault ["RESERVE", 0]
     ]] call AIC_fnc_log;
 };
 // is a reserve still waiting to be committed?
@@ -358,13 +381,25 @@ private _fnc_commitReserve = {
     ["%1: assault on '%2': reserve committed (%3), %4 groups go in", [_side, _assault get "id", _why, _n]] call AIC_fnc_log;
     _n
 };
-// the vehicles (and the machine-gun team) on overwatch go in, as ASSAULT
+// is there a squad to go in with? (the same test as in AIC_fnc_closeSupport)
+private _fnc_onFoot = {
+    params ["_roles", "_list"];
+    (_list findIf {
+        (_x getOrDefault ["type", ""]) isEqualTo "INF" && {([_roles, _x] call _fnc_role) in ["ASSAULT", ""]}
+        && {({alive _x && {isNull objectParent _x}} count (units (_x get "group"))) >= AIC_FOLLOW_MEN}
+    }) >= 0
+};
+// the vehicles (and the machine-gun team) on overwatch go in, as ASSAULT;
+// armour behind a squad where there is one to go with
 private _fnc_pushOverwatch = {
     params ["_assault", "_list"];
     private _roles = _assault getOrDefault ["roles", createHashMap];
+    private _behind = _withInf && {(_assault getOrDefault ["urban", false]) isEqualTo true} && {[_roles, _list] call _fnc_onFoot};
     {
-        if ((_x getOrDefault ["overwatch", false]) isEqualTo true) then {
-            if (([_roles, _x] call _fnc_role) isEqualTo "SBF") then {_roles set [hashValue (_x get "group"), "ASSAULT"]};
+        if ((_x getOrDefault ["overwatch", false]) isEqualTo true && {!(([_roles, _x] call _fnc_role) isEqualTo "SUPPORT")}) then {
+            if (([_roles, _x] call _fnc_role) isEqualTo "SBF") then {
+                _roles set [hashValue (_x get "group"), ["ASSAULT", "SUPPORT"] select (_behind && {(_x getOrDefault ["type", ""]) in ["MECH", "ARMOR"]})];
+            };
             [_cmd, _x get "group", "ATTACK", _assault get "pos", _assault get "id", true] call AIC_fnc_issueOrder;
         };
     } forEach _list;
@@ -810,7 +845,8 @@ private _started = 0;
         }];
         if (_goNow) then {
             _assault set ["state", "GO"];
-            _assault set ["hasInf", _hasInf];
+            // (armour alone takes up overwatch and waits for infantry)
+            _assault set ["hasInf", _hasInf || {_withInf && {(_assault getOrDefault ["urban", false]) isEqualTo true}}];
             _assault set ["goTime", time];
             // no preparatory fire before (no artillery): the guns and aircraft
             // take the objective's defenders now, while the assault goes in
@@ -865,6 +901,8 @@ private _started = 0;
         [_cmd, _assault, _attacking, _obj] call AIC_fnc_suppressFor;
         // a large town: block by block
         [_cmd, _assault, _attacking] call AIC_fnc_sweepBlocks;
+        // vehicles behind the squads
+        [_cmd, _assault, _attacking] call AIC_fnc_closeSupport;
         // reserve may already have been committed above; vehicles on overwatch wait until a later cycle
         // the reserve goes in: the assault at the objective's edge (exploit),
         // the assault bleeding, on the staff's advice, or no capture after a
@@ -903,6 +941,8 @@ private _started = 0;
                 };
             };
         };
+        // into a town the vehicles are pushed only with a squad to go in with
+        private _onFoot = !(_withInf && {(_assault getOrDefault ["urban", false]) isEqualTo true}) || {[_roles, _attacking] call _fnc_onFoot};
         // stalled: ask for more force, fire on it again, reserve or vehicles in (once)
         if (_goAge > AIC_ASSAULT_STALL && {!((_assault getOrDefault ["escalated", false]) isEqualTo true)}) then {
             _assault set ["escalated", true];
@@ -914,7 +954,7 @@ private _started = 0;
                 [_assault, _attacking, "the assault is stalling"] call _fnc_commitReserve;
                 _reserveCommittedNow = true;
             } else {
-                if (!_reserveCommittedNow && {(_assault get "hasInf")} && {(_attacking findIf {(_x getOrDefault ["overwatch", false]) isEqualTo true}) >= 0}) then {
+                if (!_reserveCommittedNow && {(_assault get "hasInf")} && {_onFoot} && {(_attacking findIf {(_x getOrDefault ["overwatch", false]) isEqualTo true}) >= 0}) then {
                     _assault set ["hasInf", false];
                     [_assault, _attacking] call _fnc_pushOverwatch;
                 };
@@ -934,7 +974,7 @@ private _started = 0;
                 (currentWaypoint (_x get "group")) < (count waypoints (_x get "group"))
             }) < 0
         };
-        if ((_assault get "hasInf") && {_hasInf}
+        if ((_assault get "hasInf") && {_hasInf} && {_onFoot}
             && {(_goAge > AIC_ASSAULT_PUSH && {_infDone}) || {_goAge > 2 * AIC_ASSAULT_PUSH}}) then {
             if ([_assault, _attacking] call _fnc_reserveWaits) then {
                 [_assault, _attacking, "the assault has stalled"] call _fnc_commitReserve;
@@ -947,10 +987,30 @@ private _started = 0;
                 };
             };
         };
-        // the infantry is gone: the vehicles have to go in themselves
+        if (_hasInf) then {_assault deleteAt "armourAlone"};
+        // the infantry is gone: the vehicles have to go in themselves, but not
+        // into a town that is still held while the commander has other infantry
         if (!_reserveCommittedNow && {(_assault get "hasInf")} && {!_hasInf}) then {
-            _assault set ["hasInf", false];
-            [_assault, _attacking] call _fnc_pushOverwatch;
+            private _in = !(_withInf && {(_assault getOrDefault ["urban", false]) isEqualTo true});
+            if (!_in) then {
+                private _since = _assault getOrDefault ["armourAlone", -1];
+                if (_since < 0) then {
+                    _since = time;
+                    _assault set ["armourAlone", time];
+                    _obj set ["attackBoost", AIC_ASSAULT_BOOST];
+                    ["%1: no infantry left in the assault on '%2', the vehicles stay outside until more comes", [_side, _id]] call AIC_fnc_log;
+                };
+                private _seen = (_cmd getOrDefault ["knownEnemies", []]) findIf {
+                    _x isEqualType createHashMap && {(time - (_x getOrDefault ["lastSeen", -1e6])) < AIC_ARMOUR_CLEAR}
+                    && {((_x getOrDefault ["pos", [0, 0, 0]]) distance2D (_assault get "pos")) < _objRadius}
+                };
+                _in = _seen < 0 && {(time - _since) > AIC_ARMOUR_CLEAR};
+                if (!_in && {(time - _since) > AIC_ARMOUR_WAIT}) then {_assault set ["callOff", true]};
+            };
+            if (_in) then {
+                _assault set ["hasInf", false];
+                [_assault, _attacking] call _fnc_pushOverwatch;
+            };
         };
     };
 } forEach (keys _assaults);

@@ -294,6 +294,18 @@
 #define AIC_SWEEP_CLEAR 80
 #define AIC_SWEEP_SHARE 120
 #define AIC_SWEEP_BLOCKS_IN 2
+// armour behind a squad in a town (AIC_fnc_followWatch, checked every PERIOD s):
+// BEHIND m behind it, on a road within ROAD m of that spot, at SPEED km/h
+// within SLOW m; a squad needs MEN men on foot. Armour without infantry stays
+// outside until nobody has been seen in the place for CLEAR s, WAIT s at most
+#define AIC_FOLLOW_PERIOD 6
+#define AIC_FOLLOW_BEHIND 40
+#define AIC_FOLLOW_ROAD 45
+#define AIC_FOLLOW_SLOW 130
+#define AIC_FOLLOW_SPEED 10
+#define AIC_FOLLOW_MEN 3
+#define AIC_ARMOUR_CLEAR 180
+#define AIC_ARMOUR_WAIT 900
 // waves (AIC_fnc_waitForRide): with more than DISTANCE m to go, a squad without
 // a ride waits up to WAIT_PER_KM s per km for a vehicle that is out, asking
 // again every RETRY s. An assault with less than half its power in place and
@@ -1021,6 +1033,8 @@
 // (AIC_fnc_orderAssault): from its own line of advance the infantry would
 // mask the fire
 #define AIC_ASSAULT_SBF_OFFSET 55
+// degrees round the place between two waypoints on the way there
+#define AIC_ASSAULT_ROUND 40
 // a suppressing vehicle's turret: degrees off the point within which it
 // fires, rounds a burst (current weapon / a machine gun of the turret)
 #define AIC_SUPPRESS_AIM 3

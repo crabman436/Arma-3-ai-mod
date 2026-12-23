@@ -39,13 +39,29 @@ AIC_T_veh = {
     [_v, _g]
 };
 
+// a direction with dry land all the way out: [centre, distances, first bearing to try,
+// degrees to both sides that have to be dry too]; -1 if there is none
+AIC_T_dryDir = {
+    params ["_pos", "_dists", ["_first", 0], ["_side", 0]];
+    private _found = -1;
+    for "_i" from 0 to 23 do {
+        // (nearest to the first one first, on both sides in turn)
+        private _dir = (_first + 15 * (ceil (_i / 2)) * ([1, -1] select (_i % 2 == 0)) + 360) % 360;
+        if (([_dir, _dir - _side, _dir + _side] findIf {
+            private _a = _x;
+            (_dists findIf { (getTerrainHeightASL (_pos getPos [_x, _a])) < 2 }) >= 0
+        }) < 0) exitWith { _found = _dir };
+    };
+    _found
+};
+
 // a commander for unit tests: no auto objectives, its loop stopped so no
 // cycle runs between the calls of a test
 AIC_T_cmd = {
     params ["_side", ["_extra", []]];
     // (reports at once and exact, bases that never run out, no wounded, no empty rifles:
-    // air defences not remembered, guns that stay, no ambushes, no feints or planned withdrawals, nobody gives up: only t_reports, t_convoy, t_wounded, t_ammo, t_airdefence, t_guns, t_ambush, t_feint, t_withdrawal and t_surrender are about them)
-    private _s = createHashMapFromArray ([["autoObjectives", false], ["loopInterval", 600], ["lateReports", false], ["limitedSupplies", false], ["woundedCare", false], ["squadAmmo", false], ["airDefenceFirst", false], ["gunsMove", false], ["ambushes", false], ["feints", false], ["plannedWithdrawal", false], ["surrender", false]] + _extra);
+    // air defences not remembered, guns that stay, no ambushes, no feints or planned withdrawals, nobody gives up, tanks do not wait for infantry: only t_reports, t_convoy, t_wounded, t_ammo, t_airdefence, t_guns, t_ambush, t_feint, t_withdrawal, t_surrender and t_tanks are about them)
+    private _s = createHashMapFromArray ([["autoObjectives", false], ["loopInterval", 600], ["lateReports", false], ["limitedSupplies", false], ["woundedCare", false], ["squadAmmo", false], ["airDefenceFirst", false], ["gunsMove", false], ["ambushes", false], ["feints", false], ["plannedWithdrawal", false], ["surrender", false], ["tanksWithInfantry", false]] + _extra);
     private _c = [_side, _s] call AIC_fnc_createCommander;
     // no planning loop of its own (each test calls the cycles it checks), but
     // still "enabled": the ride and airlift watchers end with a commander that is not

@@ -14,7 +14,8 @@
  *   front of it). A truck on a supply job whose driver has given up its way
  *   short of the place counts too. Not: in combat, engaged in
  *   the last minute, with a player aboard, towed or towing, settled near its
- *   post (AIC_fnc_monitorVehiclePosts left it where it stopped), or waiting
+ *   post (AIC_fnc_monitorVehiclePosts left it where it stopped), stopped
+ *   behind its squad (AIC_fnc_followWatch), or waiting
  *   behind another vehicle that is under way (a column, a crossing): one
  *   that moves, or has not stood still for longer than AIC_JAM_WAIT s (two
  *   that meet nose to nose would wait for each other for good).
@@ -92,7 +93,7 @@ private _seen = [];
         if (!alive _x || {isPlayer _x} || {!(_v isKindOf "LandVehicle")}) then {continue};
         private _aim = if (_busy || {!canMove _v} || {(fuel _v) <= 0} || {!simulationEnabled _v}
             || {!isNull (attachedTo _v)} || {!isNull (ropeAttachedTo _v)} || {(ropeAttachedObjects _v) isNotEqualTo []}
-            || {((crew _v) findIf {isPlayer _x}) >= 0}
+            || {((crew _v) findIf {isPlayer _x}) >= 0} || {_v getVariable ["AIC_followHeld", false]}
             || {(_v getVariable ["AIC_vehPosted", false]) && {(_v distance2D ((_v getVariable ["AIC_vehPost", [_v]]) select 0)) < AIC_JAM_POSTED}}) then {[]} else {[_v, _grp, _rec] call _fnc_aim};
         if (_aim isEqualTo [] || {(_aim distance2D _v) < AIC_JAM_FAR}) then {
             _v setVariable ["AIC_jam", nil];

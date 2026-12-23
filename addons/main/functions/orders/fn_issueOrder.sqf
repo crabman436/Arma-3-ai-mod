@@ -469,7 +469,11 @@ private _ok = switch (_task) do {
             // inside already: only an assault under way that takes the place
             // block by block has a next step for it (AIC_fnc_sweepBlocks)
             private _run = if (_inside) then {(_cmd getOrDefault ["assaults", createHashMap]) getOrDefault [_objective, createHashMap]} else {createHashMap};
-            if (_type == "INF" && {(_run getOrDefault ["state", ""]) isEqualTo "GO"} && {(_run getOrDefault ["blocks", []]) isNotEqualTo []}) then {_run} else {createHashMap}
+            if ((_run getOrDefault ["state", ""]) isEqualTo "GO" && {
+                (_type == "INF" && {(_run getOrDefault ["blocks", []]) isNotEqualTo []})
+                // armour behind a squad, or on its way back out (AIC_fnc_closeSupport)
+                || {_type in ["MECH", "ARMOR"] && {((_run getOrDefault ["roles", createHashMap]) getOrDefault [_key, ""]) in ["SUPPORT", "SBF"]}}
+            }) then {_run} else {createHashMap}
         };
         if (count _assault == 0) then {
             [_group, _pos, _radius, _type, _via] call AIC_fnc_orderAttack

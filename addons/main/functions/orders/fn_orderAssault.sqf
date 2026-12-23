@@ -20,7 +20,8 @@
  *                    overwatch position outside the town, off the assault's
  *                    axis (AIC_ASSAULT_SBF_OFFSET degrees), on high ground
  *                    with a terrain line of sight to it when there is any
- *                    within 150 m, and hold there, firing in support
+ *                    within 150 m, and hold there, firing in support; round
+ *                    the place, not on the roads through it
  *                    (record "overwatch"). Open ground, or
  *                    no infantry: to the line of departure, then seek and
  *                    destroy at a walk, so they do not race ahead.
@@ -30,6 +31,9 @@
  *                    alike, built-up objective or not, while the assault
  *                    has infantry going in (assault "hasInf")
  *     "ASSAULT"    : in, as above (vehicles with a role ASSAULT go in too)
+ *     "SUPPORT"    : armour that goes in behind a squad: it stands where it is
+ *                    until AIC_fnc_closeSupport has given it one (record
+ *                    "overwatch", "overwatchPos" moves along)
  *     "RESERVE"    : held at its place near the assembly area (as in
  *                    "STAGE": MOVE, then HOLD, AWARE; record "staged")
  *   A group without a role is ordered as before.
@@ -155,6 +159,18 @@ if ((_assault get "state") isEqualTo "STAGE" || {_role isEqualTo "RESERVE"}) exi
 };
 
 _record set ["staged", false];
+
+// --- armour behind a squad: AIC_fnc_followWatch leads it from here -------------
+if (_role isEqualTo "SUPPORT") exitWith {
+    private _p = getPosATL _leader;
+    _p = [_p select 0, _p select 1, 0];
+    private _wp = [_p, "MOVE", "AWARE", "LIMITED", "COLUMN", 40] call _fnc_wp;
+    [_group, "setCurrentWaypoint", _wp] call AIC_fnc_do;
+    _record set ["overwatch", true];
+    _record set ["overwatchPos", _p];
+    true
+};
+
 private _lanePos = {
     params ["_dist", "_spread", ["_fallback", _target]];
     [_target getPos [_dist, _dir + (_lane * _spread)], _fallback] call _fnc_dry
@@ -180,9 +196,28 @@ if ((_role isEqualTo "SBF" || {_role isEqualTo "" && {!_isInf} && {_assault get 
     // 2 m up; vehicles also require flat, clear ground via isFlatEmpty)
     private _spot = [_p, 150, "hills - forest - trees - houses - 10*sea", [7, 0] select _isInf, _target] call AIC_fnc_bestPlace;
     if (_spot isNotEqualTo []) then {_p = _spot};
-    private _wp = [_p, "MOVE", "AWARE", "LIMITED", "WEDGE", 40] call _fnc_wp;
+    // round the place: the shortest way on roads leads straight through it
+    private _first = [];
+    private _b = _target getDir _leader;
+    private _d = _target distance2D _leader;
+    private _turn = (((_target getDir _p) - _b + 540) % 360) - 180;
+    if (_d > _radius) then {
+        private _n = ceil ((abs _turn) / AIC_ASSAULT_ROUND);
+        for "_i" from 1 to (_n - 1) do {
+            private _q = _target getPos [(_d + ((_target distance2D _p) - _d) * _i / _n) max (_radius + 150), _b + _turn * _i / _n];
+            _q = [_q select 0, _q select 1, 0];
+            if (!_isInf) then {
+                private _road = [_q, 100] call AIC_fnc_roadPos;
+                if ((_road distance2D _target) > (_radius + 100)) then {_q = _road};
+            };
+            if (surfaceIsWater _q) then {continue};
+            private _w = [_q, "MOVE", "AWARE", "NORMAL", _formation, 50] call _fnc_wp;
+            if (_first isEqualTo []) then {_first = _w};
+        };
+    };
+    private _wp = [_p, "MOVE", "AWARE", "NORMAL", "WEDGE", 40] call _fnc_wp;
     [_p, "HOLD", "AWARE", "LIMITED", "WEDGE", 40] call _fnc_wp;
-    [_group, "setCurrentWaypoint", _wp] call AIC_fnc_do;
+    [_group, "setCurrentWaypoint", ([_first, _wp] select (_first isEqualTo []))] call AIC_fnc_do;
     _record set ["overwatch", true];
     _record set ["overwatchPos", _p];
     true
