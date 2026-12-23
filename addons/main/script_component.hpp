@@ -832,12 +832,13 @@
 #define AIC_CAS_IP_HELI 850
 // (AIC_fnc_gunshipPosition) m gunships keep from vehicles and static weapons seen in the last so many
 // s; m past the target a pilot comes who does not stop; m he turns away outwards; what the side of
-// the last attack costs (1 = two degrees of a way round)
+// the last attack costs (1 = two degrees of a way round); degrees it goes round at most
 #define AIC_CAS_KEEP_OFF 900
 #define AIC_CAS_KEEP_AGE 300
 #define AIC_CAS_PAST 600
 #define AIC_CAS_AWAY 900
 #define AIC_CAS_SAME_SIDE 40
+#define AIC_CAS_ROUND 120
 // a plane this near (m) to its target gets the object view distance raised on a
 // dedicated server, until s after the last such plane (AIC_fnc_airReveal)
 #define AIC_CAS_VIEW_RANGE 4000

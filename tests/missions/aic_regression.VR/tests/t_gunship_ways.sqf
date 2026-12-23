@@ -37,6 +37,15 @@ private _round = ([_c, _target, _from] call AIC_fnc_gunshipPosition) select 1;
 _contact set ["lastSeen", time - 400];
 private _old = ([_c, _target, _from] call AIC_fnc_gunshipPosition) select 0;
 [_id, (_round distance2D _apc) > (_at distance2D _apc) + 200 && {([_old, _dir] call _fnc_off) < 1}, format ["he keeps %1 m from a cannon vehicle seen there (%2 m without knowing it); one seen 400 s ago no longer counts (%3 degrees)", round (_round distance2D _apc), round (_at distance2D _apc), round _old]] call AIC_T_check;
+
+// two of them in front and nothing known behind the enemy: he does not go there, nobody has looked
+{_x set ["owner", west]} forEach [_objs select 0, _objs select 2];
+_c set ["knownEnemies", [-90, 90] apply {
+    createHashMapFromArray [["pos", (_target getPos [850, _direct]) getPos [400, _direct + _x]], ["group", grpNull], ["type", "MECH"], ["power", 3], ["lastSeen", time], ["known", []]]
+}];
+private _front = ([_c, _target, _from] call AIC_fnc_gunshipPosition) select 0;
+[_id, ([_front, _direct] call _fnc_off) <= 121, format ["two cannon vehicles in front: %1 degrees off the straight way, not behind the enemy", round ([_front, _direct] call _fnc_off)]] call AIC_T_check;
+{_x set ["owner", east]} forEach _objs;
 _c set ["knownEnemies", []];
 
 // the order itself, with the setting and without

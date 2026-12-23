@@ -1290,8 +1290,8 @@ target. A plane flies an attack run from 2.5 km out through the target. A
 helicopter does not fly over it but fights from a position 850 m short of it.
 Both come in straight from where they are, or up to 40 degrees to one side if
 there is less anti-air that way, go around known enemies, break off to the safer
-flank and return to their loiter. A helicopter may take any side
-(`gunshipsKeepAway`): it looks for the one away from the enemy's other places
+flank and return to their loiter. A helicopter may go farther round, up to 120
+degrees (`gunshipsKeepAway`): it looks for the side away from the enemy's other places
 and from vehicles and static weapons seen lately, flies round those places on the
 way there and back, turns away outwards, and does not come twice running from
 the same side. The crew is told everything the general knows about

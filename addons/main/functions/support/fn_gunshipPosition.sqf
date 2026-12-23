@@ -2,14 +2,17 @@
  * Name: AIC_fnc_gunshipPosition
  * Description:
  *   Where an attack helicopter fights from and where it turns away to
- *   (setting "gunshipsKeepAway"), for AIC_fnc_tasksAir. Of the positions all
- *   round the target, AIC_CAS_IP_HELI m from it, the one with the least
+ *   (setting "gunshipsKeepAway"), for AIC_fnc_tasksAir. Of the positions
+ *   AIC_CAS_IP_HELI m from the target, up to AIC_CAS_ROUND degrees to either
+ *   side of the straight way, the one with the least
  *   danger, there and on the far side of the target, where a pilot who does not stop
  *   in time comes out. Dangerous are air defences (AIC_fnc_airDefences), the
  *   places the enemy holds (AIC_fnc_enemyPlaces), and vehicles and static
  *   weapons seen in the last AIC_CAS_KEEP_AGE s within AIC_CAS_KEEP_OFF m: their cannons
  *   and machine guns bring helicopters down as well. A long way round counts a
- *   little, so does the side the last attack on this target came from. It turns away
+ *   little, so does the side the last attack on this target came from; more than 90
+ *   degrees count much: what is behind the enemy nobody has seen, it only looks
+ *   safe, and from there the fire goes towards our own men. It turns away
  *   outwards from there, never across the front of the enemy.
  *
  * Parameters:
@@ -39,6 +42,8 @@ private _dangers = ([_cmd] call AIC_fnc_airDefences) apply {[_x select 0, [1100,
     if (count _p < 2 || {(time - (_x getOrDefault ["lastSeen", -1e6])) > AIC_CAS_KEEP_AGE} || {(_p distance2D _target) < 300}) then {continue};
     _dangers pushBack [_p, AIC_CAS_KEEP_OFF, 200];
 } forEach (_cmd getOrDefault ["knownEnemies", []]);
+// (too far off to count at any of the places asked about)
+_dangers = _dangers select {((_x select 0) distance2D _target) < (_x select 1) + AIC_CAS_IP_HELI + AIC_CAS_AWAY};
 private _fnc_danger = {
     params ["_at"];
     private _sum = 0;
@@ -52,13 +57,13 @@ private _fnc_danger = {
 private _direct = _target getDir _from;
 private _best = _direct;
 private _bestCost = 1e9;
-for "_i" from 0 to 17 do {
+for "_i" from 0 to (2 * floor (AIC_CAS_ROUND / 20)) do {
     // (0, 20, -20, 40, -40 ...: the direct way first)
     private _turn = 20 * ceil (_i / 2) * ([1, -1] select (_i % 2 == 0));
     private _bearing = (_direct + _turn + 360) % 360;
     private _cost = ([_target getPos [AIC_CAS_IP_HELI, _bearing]] call _fnc_danger)
         + 0.5 * ([_target getPos [AIC_CAS_PAST, _bearing + 180]] call _fnc_danger)
-        + 0.5 * abs _turn;
+        + 0.5 * abs _turn + 2.5 * (((abs _turn) - 90) max 0);
     if (_last >= 0 && {(abs (((_bearing - _last + 540) % 360) - 180)) < 40}) then {_cost = _cost + AIC_CAS_SAME_SIDE};
     if (_cost < _bestCost) then {_bestCost = _cost; _best = _bearing};
 };
