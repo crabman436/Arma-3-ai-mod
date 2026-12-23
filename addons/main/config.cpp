@@ -5,7 +5,7 @@ class CfgPatches
         name = "AI Commander";
         author = "AIC";
         url = "";
-        units[] = {"AIC_ModuleCommander", "AIC_ModuleObjective"};
+        units[] = {"AIC_ModuleCommander", "AIC_ModuleObjective", "AIC_ModuleAttackNext"};
         weapons[] = {};
         requiredVersion = 2.18;
         requiredAddons[] = {"A3_Modules_F"};

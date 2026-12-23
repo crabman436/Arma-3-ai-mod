@@ -30,23 +30,10 @@ params [["_side", sideUnknown, [sideUnknown]], ["_name", "", [""]]];
 if (!isServer || { isNil "AIC_ns" } || { _side isEqualTo sideUnknown }) exitWith { false };
 private _commanders = AIC_ns getOrDefault ["commanders", createHashMap];
 private _asked = if (_side in _commanders) then { [_commanders get _side] } else { values _commanders };
-private _want = toLowerANSI _name;
-private _places = [];
-{
-    private _all = _x getOrDefault ["objectives", []];
-    _places = if (_name isEqualTo "") then { _all } else {
-        _all select { (toLowerANSI (_x getOrDefault ["name", ""])) isEqualTo _want || { (toLowerANSI (_x getOrDefault ["id", ""])) isEqualTo _want } }
-    };
-    if (_places isNotEqualTo []) exitWith {};
-} forEach _asked;
-
-if (_places isEqualTo []) exitWith {
-    // (before the commander is there, there is no place at all)
-    private _names = [];
-    { { _names pushBackUnique (_x getOrDefault ["name", ""]); } forEach (_x getOrDefault ["objectives", []]); } forEach _asked;
-    if (_name isNotEqualTo "" && { _names isNotEqualTo [] }) then {
-        ["AIC_fnc_holds: no place is called ""%1"". The places are: %2.", [_name, _names joinString ", "]] call AIC_fnc_note;
-    };
-    false
+// (all: the first commander who has any)
+private _places = if (_name isNotEqualTo "") then { [_asked, _name, "AIC_fnc_holds"] call AIC_fnc_placesNamed } else {
+    private _i = _asked findIf { (_x getOrDefault ["objectives", []]) isNotEqualTo [] };
+    if (_i < 0) then { [] } else { (_asked select _i) get "objectives" }
 };
+if (_places isEqualTo []) exitWith { false };
 (_places findIf { (_x getOrDefault ["owner", sideUnknown]) isNotEqualTo _side }) < 0

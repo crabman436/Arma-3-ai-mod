@@ -19,12 +19,14 @@ class CfgFunctions
             class log {};
             class moduleCommander {};
             class moduleObjective {};
+            class moduleAttackNext {};
             class moduleAttr {};
             class note {};
             class checkSettings {};
             class checkMission {};
             class checkAttack {};
             class holds {};
+            class placesNamed {};
             class setSetting {};
             class readSettings {};
             class presetSettings {};
@@ -107,6 +109,7 @@ class CfgFunctions
             class determineStance {};
             class operationCycle {};
             class briefHolders {};
+            class attackNext {};
             class pursuitCycle {};
             class huntCycle {};
             class fleeingEnemies {};

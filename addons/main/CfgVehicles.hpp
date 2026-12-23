@@ -410,4 +410,21 @@ class CfgVehicles
             position = 1;
         };
     };
+
+    // ------------------------------------------------------------------
+    // For Zeus only: the commander is asked to attack the place next
+    // ------------------------------------------------------------------
+    class AIC_ModuleAttackNext: Module_F
+    {
+        scope = 1;
+        scopeCurator = 2;
+        displayName = "Attack here next (AI Commander)";
+        category = "AIC_Modules";
+        function = "AIC_fnc_moduleAttackNext";
+        functionPriority = 3;
+        isGlobal = 0;
+        isTriggerActivated = 0;
+        isDisposable = 1;
+        is3DEN = 0;
+    };
 };

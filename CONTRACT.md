@@ -322,6 +322,7 @@ Created by `AIC_fnc_createCommander`. Keys (all strings):
 | `"stance"` | `"OFFENSIVE"` / `"BALANCED"` / `"DEFENSIVE"` | strategy |
 | `"plan"` | array of assignment records (last plan) | strategy |
 | `"tooWeak"` | `[lacks, name, free, required]` — the place that lacked the least of those not attacked for want of troops in the last plan; missing when there was none | strategy (`AIC_fnc_allocateForces`), read by `AIC_fnc_checkAttack` |
+| `"wish"` | objective id he was asked to attack next; missing when there is none | strategy (`AIC_fnc_attackNext`), read and ended by `AIC_fnc_operationCycle` |
 | `"respawns"` | HashMap: objective id -> `[target, id]` of `BIS_fnc_addRespawnPosition`; may be missing | ui (`AIC_fnc_respawnCycle`) |
 | `"ownPower"` | number — summed power of own groups | groups |
 | `"enemyPower"` | number — summed power of known enemies | intel |
@@ -547,6 +548,9 @@ Functions added by a later step are described in the section of that step.
 - `AIC_fnc_checkMission` — `[commander, troops(optional bool, false)] call` → number of new notes. Called by `commanderLoop` before the first cycle (markers beginning with `aic_` that are none of ours, no objective but bases, a headquarters without marker where nobody stands) and with `true` in the first cycle after `AIC_CHECK_GROUPS` s (no groups under command and why, too few for garrisons).
 - `AIC_fnc_checkAttack` — `[commander] call` → `"STANCE"`, `"WEAK"` or `""`. Called once by the loop, `AIC_CHECK_ATTACK` s after the start, when no plan has had an ATTACK on a place so far: one note (`AIC_fnc_note`) with the reason, the numbers and what helps.
 - `AIC_fnc_holds` — `[side, name(optional)] call` → bool. Server only. For mission makers: holds the side the place of that name or id, or every place of its own commander? An unknown name is told with `AIC_fnc_note`.
+- `AIC_fnc_placesNamed` — `[commanders, name, who asks(optional)] call` → objective records of that name or id, from the first commander who has one; `[]` and a note when there is none.
+- `AIC_fnc_attackNext` (strategy) — `[side or commander, name] call` → `""` or the reason why not. Sets the commander key `"wish"`; `""` as name takes it back. Needs `"operations"`.
+- `AIC_fnc_moduleAttackNext` — function of the module `AIC_ModuleAttackNext` (Zeus only): `AIC_fnc_attackNext` for every commander hostile to the holder of the place within 300 m or its radius; answers in the chat of the Zeus players.
 - Scripted event `"AIC_placeTaken"` on `missionNamespace` (server): `[name, newOwner, lastOwner, pos]`, called by `AIC_fnc_updateObjectives`, once for each change of hands, by the first commander who sees it (`"placeHolders"` in `AIC_ns`).
 - `AIC_fnc_requestReplan` — `[commander, reason(optional string), urgent(optional bool, false)] call` → bool. Asks for an early cycle (see the replan-on-contact extension).
 - `AIC_fnc_commanderCycle` — `[commander] call`. One full think step, in order (the numbers are the comments in `fn_commanderCycle.sqf`):

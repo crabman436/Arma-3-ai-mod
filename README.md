@@ -474,6 +474,10 @@ if (count _cmd > 0) then {
     [format ["%1 has fallen to %2", _name, _newOwner]] remoteExec ["systemChat"];
 }] call BIS_fnc_addScriptedEventHandler;
 
+// Tell the general which place to attack next (Zeus has a module for it: "Attack here next").
+// He carries an attack under way through first, and attacks nothing while he is on the defensive
+[west, "Agia Marina"] call AIC_fnc_attackNext;
+
 // Stop the general. Its groups keep their last orders.
 [east] call AIC_fnc_removeCommander;
 
@@ -2715,7 +2719,7 @@ from the RPT:
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
   fought over (`t_contested`), late reports
   (`t_reports`), what a mission maker is told about his mistakes (`t_notes`),
-  presets and other fields of the module (`t_presets`), the field for groups in the editor (`t_group_role`), the headquarters without a marker (`t_hq_base`), the main attack as a task (`t_player_task`), orders of Zeus (`t_zeus`), fire for a player's squad (`t_player_fire`), trucks for it (`t_player_truck`), why there is no attack (`t_no_attack`), his places on their map (`t_player_map`), what a mission maker's scripts can ask and hear (`t_mission_end`), where players respawn (`t_player_respawn`), wounded men (`t_wounded`, `t_wounded_edges`), helpers from farther away
+  presets and other fields of the module (`t_presets`), the field for groups in the editor (`t_group_role`), the headquarters without a marker (`t_hq_base`), the main attack as a task (`t_player_task`), orders of Zeus (`t_zeus`), fire for a player's squad (`t_player_fire`), trucks for it (`t_player_truck`), why there is no attack (`t_no_attack`), his places on their map (`t_player_map`), what a mission maker's scripts can ask and hear (`t_mission_end`), where players respawn (`t_player_respawn`), which place to attack next (`t_attack_next`), wounded men (`t_wounded`, `t_wounded_edges`), helpers from farther away
   (`t_wounded_search`) and their collecting point (`t_wounded_point`),
   ammunition (`t_ammo`, before an attack `t_ammo_attack`), supply trucks with
   ACE3 (`t_truck_cargo`), surrender

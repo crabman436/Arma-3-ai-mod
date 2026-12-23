@@ -30,6 +30,9 @@
  *   enemy, and a lost base is never put off. And an attack on a place whose
  *   holder nobody knows (a squad that was to walk in, say) is under way only
  *   once it has gone in.
+ *   A place he was asked to attack next (commander key "wish",
+ *   AIC_fnc_attackNext) comes before all others; an operation without an
+ *   assault under way ends for it.
  *   Reserve: goes in where it goes well (a group inside the place or a block
  *   cleared, with few losses in that attack), else to the main attack
  *   AIC_OP_RESERVE_WAIT s after its first contact; not once losses near the
@@ -144,6 +147,12 @@ private _fnc_ours = {
     params ["_id"];
     ((_byId getOrDefault [_id, createHashMap]) getOrDefault ["owner", sideUnknown]) isEqualTo _side
 };
+// the place he was asked to attack next (AIC_fnc_attackNext), until it is his
+private _wish = _cmd getOrDefault ["wish", ""];
+if (_wish isNotEqualTo "" && {!(_wish in _byId) || {[_wish] call _fnc_ours}}) then {
+    _cmd deleteAt "wish";
+    _wish = "";
+};
 private _fnc_cooling = {
     params ["_obj"];
     private _until = _obj getOrDefault ["failedUntil", -1];
@@ -256,15 +265,18 @@ private _fnc_aims = {
     private _open = _objectives select {
         (_x get "id") isNotEqualTo _without
         && {[_x] call _fnc_open} && {!([_x] call _fnc_cooling)} && {(_x getOrDefault ["opSkipUntil", -1]) < time}
-        && {(_x getOrDefault ["score", 0]) > 0}
-        // (nobody there: a squad walks in, that takes no operation)
-        && {!([_x] call _fnc_walkIn) || {(_x get "id") in _assaults}}
+        && {(_x get "id") isEqualTo _wish || {
+            (_x getOrDefault ["score", 0]) > 0
+            // (nobody there: a squad walks in, that takes no operation)
+            && {!([_x] call _fnc_walkIn) || {(_x get "id") in _assaults}}
+        }}
     };
     // an assault already under way is part of it, the best one its main attack.
     // (Not the retaking of a village just lost, assault "help", AIC_fnc_helpCycle:
     // that is chosen only if it would be without it)
     private _fnc_rank = {
         params ["_obj", "_underWay"];
+        if ((_obj get "id") isEqualTo _wish) exitWith {4};
         if (!_frontFirst) exitWith {parseNumber _underWay};
         if ([_obj, _without] call _fnc_putOff) exitWith {0};
         if (_underWay && {((_assaults get (_obj get "id")) getOrDefault ["state", ""]) isEqualTo "GO"}) exitWith {3};
@@ -392,6 +404,9 @@ if (count _op > 0) then {
             if (_along) then {_op set ["reserveAlong", true]};
             false
         };
+        // asked for another place, and nobody has set out yet: that one now
+        if (_wish isNotEqualTo "" && {_wish isNotEqualTo _main} && {_live isEqualTo []} && {[_byId get _wish] call _fnc_open}
+            && {!([_byId get _wish] call _fnc_cooling)} && {((_byId get _wish) getOrDefault ["opSkipUntil", -1]) < time}) exitWith {["asked for another aim", 0] call _fnc_end; true};
         if (_lossShare > _lossLimit) exitWith {
             {(_assaults get _x) set ["callOff", true]} forEach _live;
             ["%1: operation %2 has lost %3 of %4 men, it is called off", [_side, _n, _dead, _sent]] call AIC_fnc_log;
