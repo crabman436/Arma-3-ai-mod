@@ -257,6 +257,8 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `recoverBroken` | true | A broken group falls back to a rally spot about a kilometre from the threat, gathers for two minutes, and is picked up and taken home to the nearest base (see "Morale, rally points and reaction times") |
 | `replaceLosses` | true | A group back at a base after a recovery gets its dead replaced by new men of its original classes |
 | `replaceLossesPerHour` | 24 | Most men a base replaces in an hour |
+| `woundedCare` | true | Many hits that would kill a man leave him badly wounded instead. A medic gets him on his feet; without one he is bandaged, carried to the road and fetched by a truck. Off when ACE medical is loaded |
+| `squadAmmo` | true | Squads run low on ammunition: they fill up at a base or supply point, or a truck brings it. Without any they are not sent to attack |
 | `suppressiveFire` | true | The groups on overwatch fire on the defenders while an assault goes in, instead of waiting for a target to show (see "Fire support with the assault") |
 | `useSmoke` | true | The guns lay a smoke screen on the near edge of the objective as an assault goes in (needs `useArtillery` and a battery with smoke rounds) |
 | `useIllumination` | true | At night the guns fire illumination for infantry without night vision: over the objective of an assault going in, and over the enemy at a place of ours under attack (needs `useArtillery` and flare rounds) |
@@ -1422,6 +1424,16 @@ through the engine's `ExtensionCallback` event.
    or key is missing (the general then runs without advice).
 
 Only the server needs the extension; clients need nothing.
+
+**BattlEye.** On a PC where Arma runs with BattlEye, extensions that BattlEye has
+not whitelisted are blocked
+([callExtension](https://community.bistudio.com/wiki/callExtension) in the
+Bohemia wiki, [SITREP #00109](https://dev.arma3.com/post/sitrep-00109)). We know
+of no such approval for `aic_jev` and have not tried it in the game with BattlEye
+on, so expect it to be blocked when you play alone or host from the game that
+way. A blocked extension should do no harm: the RPT says `Jev unavailable:
+extension not loaded` and the general runs without advice. On a dedicated Windows
+server that did not have BattlEye turned off, the extension loads.
 
 ### Settings
 

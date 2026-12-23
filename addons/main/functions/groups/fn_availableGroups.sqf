@@ -32,6 +32,8 @@
  *   private _air = [_commander, ["HELI", "PLANE"]] call AIC_fnc_availableGroups;
  */
 
+#include "\z\aic\addons\main\script_component.hpp"
+
 params [
     ["_commander", createHashMap, [createHashMap]],
     ["_types", [], [[]]],
@@ -83,7 +85,9 @@ private _result = [];
             };
             private _qrf = _skipQRF && {(_record getOrDefault ["role", ""]) isEqualTo "QRF"};
             // a broken group on its way home (AIC_fnc_recoverCycle) is nobody's
-            private _recovering = count (_record getOrDefault ["recover", createHashMap]) > 0;
+            private _recovering = count (_record getOrDefault ["recover", createHashMap]) > 0
+                // nor is one that has hardly a round left (AIC_fnc_squadAmmoCycle)
+                || {(_record getOrDefault ["ammo", 1]) < AIC_AMMO_OUT};
             // just took a place (or is taking it this very cycle): it holds it first
             private _consolidating = (_record getOrDefault ["consolidateUntil", -1]) > time
                 || {_task isEqualTo "ATTACK" && {

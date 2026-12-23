@@ -54,6 +54,10 @@ createHashMapFromArray [
     ["selectWeaponTurret", { (_this select 0) selectWeaponTurret (_this select 1) }],
     ["commandMove", { (_this select 0) commandMove (_this select 1) }],
     ["doStop", { doStop (_this select 0) }],
+    // moves and actions (the wounded: AIC_fnc_treatMan, AIC_fnc_carryMan)
+    ["playActionNow", { (_this select 0) playActionNow (_this select 1) }],
+    ["playMoveNow", { (_this select 0) playMoveNow (_this select 1) }],
+    ["switchMove", { (_this select 0) switchMove (_this select 1) }],
     ["setUnitPos", { (_this select 0) setUnitPos (_this select 1) }],
     ["forceSpeed", { (_this select 0) forceSpeed (_this select 1) }],
     ["limitSpeed", { (_this select 0) limitSpeed (_this select 1) }],
@@ -98,6 +102,8 @@ createHashMapFromArray [
     ["doArtilleryFire", { (_this select 0) doArtilleryFire (_this select 1) }],
     // unit equipment (paradrop backpack restore)
     ["removeBackpack", { removeBackpack (_this select 0); }],
+    ["addPrimaryWeaponItem", { (_this select 0) addPrimaryWeaponItem (_this select 1); }],
+    ["addMagazine", { (_this select 0) addMagazine (_this select 1); }],
     ["addBackpack", { (_this select 0) addBackpack (_this select 1); }],
     ["clearAllItemsFromBackpack", { clearAllItemsFromBackpack (_this select 0); }],
     ["addItemToBackpack", { (_this select 0) addItemToBackpack (_this select 1); }],

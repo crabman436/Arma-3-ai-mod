@@ -191,6 +191,7 @@ if ((allPlayers findIf { (side group _x) isEqualTo _side && { !(_x isKindOf "Hea
     _last set ["gaveUp", +(_cmd getOrDefault ["gaveUp", []])];
     _last set ["shortOf", +(_cmd getOrDefault ["shortOf", createHashMap])];
     _last set ["convoyLost", +(_cmd getOrDefault ["convoyLost", []])];
+    _last set ["broughtBack", _cmd getOrDefault ["broughtBack", 0]];
     _last set ["commit", _commit];
     _last set ["reserves", _reserves];
     _last set ["goes", _goes];
@@ -275,6 +276,8 @@ private _gaveUp = _cmd getOrDefault ["gaveUp", []];
 // stores that run out, convoys that were lost (AIC_fnc_convoyCycle)
 private _shortOf = _cmd getOrDefault ["shortOf", createHashMap];
 private _convoyLost = _cmd getOrDefault ["convoyLost", []];
+// wounded brought back to a base (AIC_fnc_woundedCycle)
+private _broughtBack = _cmd getOrDefault ["broughtBack", 0];
 private _commit = (_advice getOrDefault ["commit", false]) isEqualTo true;
 if (!_commit && { count _last > 0 }) then {
     _commit = (_last getOrDefault ["pendingCommit", false]) isEqualTo true;
@@ -368,6 +371,7 @@ private _fnc_storeBaseline = {
     _target set ["gaveUp", +_gaveUp];
     _target set ["shortOf", +_shortOf];
     _target set ["convoyLost", +_convoyLost];
+    _target set ["broughtBack", _broughtBack];
     _target set ["commit", _commit];
     _target set ["reserves", _reserves];
     _target set ["goes", _goes];
@@ -587,6 +591,10 @@ private _lastShort = _last getOrDefault ["shortOf", createHashMap];
 } forEach _shortOf;
 if (count _convoyLost >= 2 && { _convoyLost isNotEqualTo (_last getOrDefault ["convoyLost", []]) }) then {
     _parts pushBack format ["We lost the convoy to %1", _objNames getOrDefault [_convoyLost select 1, _convoyLost select 1]];
+};
+private _backNow = _broughtBack - (_last getOrDefault ["broughtBack", 0]);
+if (_backNow > 0) then {
+    _parts pushBack format ["%1 wounded are back at base", _backNow];
 };
 
 // assaults that failed or were called off (the advised abort is announced above)
