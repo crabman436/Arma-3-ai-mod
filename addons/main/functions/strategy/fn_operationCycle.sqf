@@ -73,7 +73,8 @@
  *   until then: AIC_OP_PAUSE_WON s after a success, or AIC_OP_PAUSE_PRESS s
  *   with setting "keepPressure" and few losses (none if the next aim is
  *   known), AIC_OP_PAUSE_LOST s after a
- *   failure, none after "stalled" and "strong") and the reserve is an ordinary force
+ *   failure, none after "stalled", "strong" and "roads": no road there but
+ *   past another enemy place) and the reserve is an ordinary force
  *   again (record "opReserve"). "operationEnd" keeps [time, main, reason].
  *
  * Parameters:
@@ -385,8 +386,9 @@ if (count _op > 0) then {
             } forEach _supports;
             if (_best isEqualTo "") exitWith {
                 // (turned round before it began: nobody is beaten, the next aim at once)
-                private _strong = ((_byId get _main) getOrDefault ["failReason", ""]) isEqualTo "strong";
-                [["failed", "strong"] select _strong, [AIC_OP_PAUSE_LOST, 0] select _strong] call _fnc_end;
+                private _why = (_byId get _main) getOrDefault ["failReason", ""];
+                private _turned = _why in ["strong", "roads"];
+                [["failed", _why] select _turned, [AIC_OP_PAUSE_LOST, 0] select _turned] call _fnc_end;
                 true
             };
             ["%1: operation %2: the main attack on '%3' failed, '%4' becomes the main attack", [_side, _n, _main, _best]] call AIC_fnc_log;

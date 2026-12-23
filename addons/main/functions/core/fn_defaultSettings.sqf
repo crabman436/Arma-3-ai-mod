@@ -151,6 +151,8 @@ createHashMapFromArray [
     ["orderOfMarch", false],
     // vehicles drive round the places the enemy holds, or squads get off before them (AIC_fnc_safeRoads)
     ["safeRoads", true],
+    // tanks, APCs and gun cars do not drive past another enemy place to an attack when every road leads there (AIC_fnc_safeRoads)
+    ["shutRoads", true],
     ["useVehicleParks", true],
     ["spreadParking", true],
     // vehicles stuck on small things back off or are set beside them (AIC_fnc_freeVehicles)

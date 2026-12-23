@@ -89,7 +89,11 @@
  *   its "attackBoost" is then cleared. If it ended because all members
  *   dropped out while the objective is still not ours, "failedUntil" is set
  *   AIC_ASSAULT_FAIL_COOLDOWN / 3 s ahead (when later than the current
- *   value) and "failReason" is deleted.
+ *   value) and "failReason" is deleted. If the last of them turned round
+ *   because every road leads past another enemy place (assault "roadShut",
+ *   setting "shutRoads"), it is AIC_ROAD_SHUT s and "failReason" "roads":
+ *   the next aim comes at once (AIC_fnc_operationCycle), and
+ *   AIC_fnc_roadShut ends it when a place in the way falls.
  *   Night (setting "nightAssaults"): a staging assault on a built-up
  *   objective ("urban") holds at the assembly area while night
  *   (AIC_fnc_timeToNight) is less than AIC_NIGHT_WAIT_MAX s away, then goes
@@ -621,16 +625,21 @@ private _started = 0;
         if (count _obj > 0 && {(_obj getOrDefault ["owner", sideUnknown]) isNotEqualTo _side} && {!_oursYet}) then {
             private _until = _obj getOrDefault ["failedUntil", -1];
             if !(_until isEqualType 0) then {_until = -1};
-            private _newUntil = time + AIC_ASSAULT_FAIL_COOLDOWN / 3;
+            // (nobody was beaten: they turned round because every road there leads
+            // past another place he holds, AIC_fnc_safeRoads. Until one is open)
+            private _roads = (_assault getOrDefault ["roadShut", false]) isEqualTo true;
+            private _newUntil = time + ([AIC_ASSAULT_FAIL_COOLDOWN / 3, AIC_ROAD_SHUT] select _roads);
             if (_newUntil > _until) then {
                 _obj set ["failedUntil", _newUntil];
-                _obj deleteAt "failReason";
+                if (_roads) then {_obj set ["failReason", "roads"]} else {_obj deleteAt "failReason"};
             };
         };
         _obj deleteAt "attackBoost";
         _assaults deleteAt _id;
         continue;
     };
+    // (somebody is still in it: if they are lost too, that was not the road)
+    if (_members isNotEqualTo []) then {_assault deleteAt "roadShut"};
 
     // GO for too long without a capture: a siege that goes nowhere is called
     // off. The GO clocks run from the first group going in that came within

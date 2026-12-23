@@ -625,6 +625,7 @@ if !(_lastFails isEqualType createHashMap) then { _lastFails = createHashMap; };
         case "shaken": { _parts pushBack format ["Assault on %1 called off - the attackers are shaken", _name]; };
         case "losses": { _parts pushBack format ["Assault on %1 called off - losses are too high", _name]; };
         case "strong": { _parts pushBack format ["Assault on %1 put off - it is held too strongly for now", _name]; };
+        case "roads": { _parts pushBack format ["Assault on %1 put off - every road there leads past another place the enemy holds", _name]; };
         default {};
     };
 } forEach _fails;

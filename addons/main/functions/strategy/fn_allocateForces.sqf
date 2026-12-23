@@ -683,6 +683,8 @@ private _fnc_homeSpare = {
 // side-effect free estimate of AIC_fnc_canLeaveGarrison (feasibility / candidate lists)
 private _fnc_mayLeave = {
     params ["_info", "_target"];
+    // (every road there leads past the enemy, AIC_fnc_safeRoads)
+    if ((_target get "task") == "ATTACK" && {(_target get "id") in (_info get "shut")}) exitWith {false};
     if (_info get "opReserve") exitWith {[_info, _target] call _fnc_opReserveOk};
     // (group variable "AIC_hold")
     if ((_info get "hold") && {(_target get "task") == "ATTACK"}) exitWith {false};
@@ -819,6 +821,11 @@ private _hasReconPool = false;
         _hasReconPool = true;
     };
 
+    // (attacks it has no safe road to, AIC_fnc_safeRoads. The reserve is sent
+    // to one of them: it stays behind, free for something else)
+    private _shut = [_cmd, _rec] call AIC_fnc_roadShut;
+    if (_opTo in _shut) then {_rec deleteAt "opReserve"};
+
     private _info = createHashMapFromArray [
         ["group", _grp],
         ["hv", _hv],
@@ -836,6 +843,7 @@ private _hasReconPool = false;
         ["outpost", _outpost],
         ["hold", (_grp getVariable ["AIC_hold", false]) isEqualTo true],
         ["shaky", _shaky],
+        ["shut", _shut],
         ["opReserve", (_rec getOrDefault ["opReserve", false]) isEqualTo true],
         ["qrfBase", _qrfBase],
         ["qrfPos", _qrfPos],
@@ -1686,7 +1694,8 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
         } forEach _rest;
         private _order = [];
         {
-            if (!(_x get "opReserve") && {!(_x get "shaky")} && {!(_x get "hold")} && {(_x get "qrfBase") == ""} && {(_x get "outpost") isEqualTo []}
+            // (not one that has no safe road to the main attack)
+            if (!(_x get "opReserve") && {!(_x get "shaky")} && {!(_x get "hold")} && {!(_opMain in (_x get "shut"))} && {(_x get "qrfBase") == ""} && {(_x get "outpost") isEqualTo []}
                 && {(_x get "task") in ["DEFEND", "PATROL", "IDLE"]}) then {_order pushBack [[_x, _wait] call _fnc_cost, _forEachIndex]};
         } forEach _rest;
         _order sort true;
@@ -1772,6 +1781,7 @@ private _ownIds = _ownObjectives apply {_x get "id"};
         private _bestT = objNull;
         private _bestD = 1e12;
         {
+            if ((_x get "id") in (_info get "shut")) then {continue};
             private _d = _gpos distance2D (_x get "pos");
             if (_d < _bestD) then {_bestD = _d; _bestT = _x};
         } forEach _staffedAttackTargets;
