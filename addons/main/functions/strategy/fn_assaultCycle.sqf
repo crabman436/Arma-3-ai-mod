@@ -955,14 +955,19 @@ private _started = 0;
             params ["_what"];
             _assault set ["needSaid", time];
             if (_away isNotEqualTo []) then {
-                ["%1: '%2' %3, not in place: %4", [_side, _id, _what, (_away apply {
+                private _names = _away apply {
+                    // (without "staged" its "stagePos" may be that of an earlier attack)
                     private _to = _x getOrDefault ["stagePos", []];
-                    private _has = _to isEqualType [] && {count _to >= 2};
+                    private _has = (_x getOrDefault ["staged", false]) isEqualTo true && {_to isEqualType []} && {count _to >= 2};
                     private _l = [_x get "group"] call AIC_fnc_groupLeader;
-                    format ["%1 (%2, %3 m from %4%5)", groupId (_x get "group"), _x getOrDefault ["task", ""],
+                    format ["%1 (%2, %3 m from %4)", groupId (_x get "group"), _x getOrDefault ["task", ""],
                         if (isNull _l) then {-1} else {round (_l distance2D (if (_has) then {_to} else {_assault get "pos"}))},
-                        ["the middle", "its place"] select _has, ["", ", told to wait there"] select ((_x getOrDefault ["staged", false]) isEqualTo true)]
-                }) joinString ", "]] call AIC_fnc_log;
+                        ["the middle", "its place"] select _has]
+                };
+                // (a long line is cut off in the log)
+                for "_i" from 0 to (count _names - 1) step 10 do {
+                    ["%1: '%2' %3, not in place: %4", [_side, _id, _what, (_names select [_i, 10]) joinString ", "]] call AIC_fnc_log;
+                };
             };
             private _made = [_cmd, _obj] call AIC_fnc_needNote;
             if (_made isEqualTo "") exitWith {};
