@@ -918,6 +918,7 @@ private _fnc_boardFallback = {
             };
 
             if (_orderAge > _PICKUP_TIMEOUT) exitWith {
+                if ((_vPos distance2D _lpos) >= _FALLBACK_RANGE) then { _tRec set ["rideFailTime", time]; };
                 [_grp, _rec, _veh, "pickup timed out", true] call _fnc_abortRide;
             };
 
@@ -939,6 +940,7 @@ private _fnc_boardFallback = {
             // stuck on the way: no point in waiting for the timeout
             if (!_isHeli && { !_isPlane } && { !_near } && { (_vPos distance2D _pickupPos) > 100 } && { _tStill > AIC_STUCK_TIMEOUT } && { (abs (speed _veh)) < 3 }) exitWith {
                 [_veh, _grp] call _fnc_pruneLoadCargo;
+                _tRec set ["rideFailTime", time];
                 _finals pushBack [_grp, _rec, "pickup called off, vehicle stuck", true];
             };
             // a transport never leaves without its troops
@@ -1090,6 +1092,7 @@ private _fnc_boardFallback = {
     private _rideLimit = _rec getOrDefault ["rideLimit", AIC_RIDE_TIMEOUT];
     if !(_rideLimit isEqualType 0) then { _rideLimit = AIC_RIDE_TIMEOUT; };
     if (_phaseAge > (_rideLimit max AIC_RIDE_TIMEOUT)) then {
+        _tRec set ["rideFailTime", time];
         [_grp, _rec, _veh, "ride timed out", false] call _fnc_abortRide;
         continue;
     };
@@ -1104,6 +1107,7 @@ private _fnc_boardFallback = {
         _rec set ["kickCount", _kicks];
         // one that cannot be got off the ground (no fuel, no engine): the squad walks
         if (_kicks > AIC_HELI_KICK_MAX) then {
+            _tRec set ["rideFailTime", time];
             [_grp, _rec, _veh, format ["transport would not take off (%1 tries, fuel %2)", _kicks - 1, (fuel _veh) toFixed 2], false] call _fnc_abortRide;
             continue;
         };
@@ -1322,6 +1326,7 @@ private _fnc_boardFallback = {
 
     // ride stuck away from the drop -> get out and walk
     if (_tStill > AIC_STUCK_TIMEOUT && { _stopped }) then {
+        _tRec set ["rideFailTime", time];
         [_grp, _rec, _veh, format ["transport stuck %1 m from drop", round _dDrop], false] call _fnc_abortRide;
     };
 } forEach _cargoRecs;

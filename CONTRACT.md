@@ -128,7 +128,7 @@ User-tunable values are settings, not constants.
 | `AIC_GARRISON_STILL`, `AIC_GARRISON_STUCK_AFTER` | 30, 90 | monitorGarrison: a man on his way to his position who has not moved for that long, from that long after the squad was sent on, is stuck |
 | `AIC_STANDTO_RANGE` | 800 | garrisonCycle: a threat cluster this close to an objective's edge makes its garrison stand to |
 | `AIC_RIDE_TIMEOUT` | 900 | orderTransport `"rideLimit"` minimum, transportCycle ride abort |
-| `AIC_RIDE_ABORT_COOLDOWN` | 600 | issueOrder: no new ride after `"rideAbortTime"` (set by transportCycle) |
+| `AIC_RIDE_ABORT_COOLDOWN` | 600 | issueOrder: no new ride after `"rideAbortTime"`; findTransport, waitForRide: the vehicle gets no new ride after `"rideFailTime"` (both set by transportCycle) |
 | `AIC_LZ_THREAT_RADIUS`, `AIC_LZ_OFFSET_HELI`, `AIC_DROP_OFFSET_GROUND`, `AIC_DROP_OFFSET_GROUND_THREAT` | 800, 450, 250, 400 | orderTransport drop point stand-offs |
 | `AIC_EH_THROTTLE` | 10 | attachGroupEHs Hit/FiredNear throttle |
 | `AIC_REPLAN_FRESH_CONTACT` | 60 | groupEngaged: a contact is fresh (asks for an early cycle) when the group's previous `"lastEngaged"` is at least this many s old |
@@ -589,6 +589,7 @@ Group record:
 - `"final"`: HashMap `{"task","pos","objective"}` — for `TRANSPORTED` cargo: the order to execute after dismount.
 - `"homeTime"`: number — `time` the garrison system last moved the group to a new home (transfer, or DEFEND adoption). Groups whose home changed less than 600 s ago are not used as garrison donors.
 - `"rideAbortTime"`: number — `time` the group's last transport ride was aborted (set by `transportCycle`). `issueOrder` starts no new ride for it within 600 s.
+- `"rideFailTime"`: number — on a transport group: `time` its last ride failed because of the vehicle (stuck, never came to the pickup, would not take off, ride timed out; set by `transportCycle`). It gets no other squad within 600 s (`findTransport`), and no squad waits for it (`waitForRide`).
 - `"outpost"`: `[x,y,0]` — set by `garrisonCycle` on its first run (commander key `"homesAssigned"`) for an INF/MOTOR/MECH/ARMOR group with no owned objective within 1000 m: it holds where it was placed (DEFEND there, objective `""`, home `""`) while it is within `AIC_OUTPOST_RANGE`; `allocateForces` takes it for attacks on objectives, and for DEFEND/REINFORCE targets within `AIC_THREAT_RADIUS`. Deleted once the group has gone elsewhere. A group with group variable `"AIC_hold"` true joins no attack or recon and is not moved to another garrison (`canLeaveGarrison` false).
 - `"landTries"`: number — RTBs of an idle airborne helicopter (`monitorOrders`); from `AIC_HELI_LAND_ATTEMPTS` on it lands where it is. Reset on the ground.
 - `"reorgTime"`: number — `time` `updateGroups` reorganised the group (`"initialSize"` set to its alive count).

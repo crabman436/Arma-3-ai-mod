@@ -197,6 +197,8 @@ if (_fresh) then {
         if !((_rec getOrDefault ["task", "IDLE"]) in ["IDLE", "DEFEND", "PATROL"]) then { continue };
         if (_grp getVariable ["AIC_exclude", false]) then { continue };
         if ((_rec getOrDefault ["antiAir", false]) isEqualTo true) then { continue };
+        // got stuck or never came on its last ride (AIC_fnc_transportCycle)
+        if ((time - (_rec getOrDefault ["rideFailTime", -1e6])) < AIC_RIDE_ABORT_COOLDOWN) then { continue };
         // a base's quick-reaction force (AIC_fnc_garrisonCycle) is no taxi
         if ((_rec getOrDefault ["role", ""]) isEqualTo "QRF") then { continue };
         // a threatened garrison keeps its vehicles (trucks and other
