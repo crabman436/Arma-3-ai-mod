@@ -19,8 +19,10 @@ private _tid = _town get "id";
 private _tPos = _town get "pos";
 
 // two men each stand for a squad: how strong it is and what it has left comes from its record
+// (they stay where they are put: the way of an attack begins with a point halfway, and they would go back to it)
 private _groups = [];
 for "_i" from 0 to 3 do { _groups pushBack ([west, [-1500, _i * 30 - 60] call AIC_T_at, 2] call AIC_T_squad) };
+{ { _x disableAI "MOVE"; _x allowDamage false } forEach units _x } forEach _groups;
 (["B_Truck_01_ammo_F", [-1200, 100] call AIC_T_at] call AIC_T_veh) params ["_truck", "_tg"];
 sleep 1;
 [_c] call AIC_fnc_registerGroups;
