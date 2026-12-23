@@ -85,10 +85,19 @@ _rec set ["lastHit", time];
     ["setting off", { _set set ["teamsGoHome", false] }],
     ["the enemy between it and the place", { (_pos getPos [300, 90]) call _fnc_enemy }],
     ["the place lost", { _obj set ["owner", east] }],
-    ["sent back too long ago", { (_rec get "sentOut") set [2, time - AIC_AMBUSH_WALK - 5] }],
     ["no team of this squad any more", { (_rec get "sentOut") set [0, 99] }],
     ["a squad that was not sent out", { _rec deleteAt "sentOut" }]
 ];
+// (a time before the mission start means "not on its way yet": early in a run the rule itself is asked, with 5 s for its limit)
+if (time > AIC_AMBUSH_WALK + 10) then {
+    _r = ["AMBUSH", _out, { (_rec get "sentOut") set [2, time - AIC_AMBUSH_WALK - 5] }] call _fnc_look;
+    [_id, (_r select 0) && { (_r select 1) isNotEqualTo "DEFEND" }, format ["sent back too long ago: it breaks (%1)", _r]] call AIC_T_check;
+} else {
+    private _fnc_quick = ["\z\aic\addons\main\functions\groups\fn_teamGoesHome.sqf", format ["(time - _since) > %1", AIC_AMBUSH_WALK], "(time - _since) > 5"] call AIC_T_quickFnc;
+    ["AMBUSH", _out] call _fnc_look;
+    (_rec get "sentOut") set [2, time - 10];
+    [_id, _fnc_quick isNotEqualTo {} && { [_c, _rec] call AIC_fnc_teamGoesHome } && { !([_c, _rec] call _fnc_quick) }, "sent back too long ago (5 s for the limit): no way home any more"] call AIC_T_check;
+};
 // (the enemy beside it, no nearer than the ambush reaches)
 _r = ["AMBUSH", _out, { (_pos getPos [500 - AIC_AMBUSH_ZONE + 10, 90]) call _fnc_enemy }] call _fnc_look;
 [_id, !(_r select 0), format ["the enemy in the ambush itself does not count as on its way (%1)", _r]] call AIC_T_check;
