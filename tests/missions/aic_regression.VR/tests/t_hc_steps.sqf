@@ -8,6 +8,7 @@
 //    with his squad, and can go down again
 // 4. a squad on the client gives up: one group of prisoners that stays where it is
 // 5. the recovery vehicle still tows
+// 6. a truck leaves without the last man of a squad on the client, as it does with one on the server
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "HCSTEPS";
@@ -402,6 +403,39 @@ waitUntil {
     count _job > 0 || { time - _t > 90 }
 };
 [_id, (_job getOrDefault ["veh", objNull]) isEqualTo _tank, format ["5. the recovery vehicle goes for it after %1 s (it was handed to the client: %2)", round (time - _t), _away]] call AIC_T_check;
+{ if (!isNull _x) then { { deleteVehicle _x; } forEach (crew _x); deleteVehicle _x; }; } forEach [_tower, _tank];
+
+// --- 6. one man of eight is not aboard -------------------------------------------------------------------------------
+private _posF = [-2500, -1900] call AIC_T_at;
+(["B_Truck_01_transport_F", _posF] call AIC_T_veh) params ["_vF", "_tgF"];
+_tgF setVariable ["AIC_noHC", true]; // (its driver stays on the server, as a transport's does)
+private _f = [west, _posF getPos [15, 90], 8] call AIC_T_squad;
+sleep 1;
+call _fnc_short;
+_there = [[_f], false] call _fnc_on;
+private _rF = _f call _fnc_rec;
+private _destF = [-2500, 1900] call AIC_T_at;
+private _ok = _there && { [_c, _tgF, _f, _destF, "DEFEND", _destF, ""] call AIC_fnc_orderTransport };
+[_id, _ok, "setup: a truck is to fetch a squad on the client"] call AIC_T_check;
+if (_ok) then {
+    private _men = units _f;
+    private _late = _men select 7;
+    [_late, "disableAI", "MOVE"] call AIC_fnc_do;
+    { [_x, "assignAsCargo", _vF] call AIC_fnc_do; [_x, "moveInCargo", _vF] call AIC_fnc_do; } forEach (_men - [_late]);
+    _t = time;
+    waitUntil { sleep 0.2; ({ (objectParent _x) isEqualTo _vF } count _men) == 7 || { time - _t > 20 } };
+    private _in = { (objectParent _x) isEqualTo _vF } count _men;
+    { _rF set _x; } forEach [["getInFallback", true], ["getInFallbackTime", time - 90]];
+    [_c] call AIC_fnc_transportCycle;
+    private _home = [[_f], true] call _fnc_on;
+    _late disableAI "MOVE";
+    call _fnc_short;
+    [_c] call AIC_fnc_transportCycle;
+    sleep 10;
+    private _still = { (objectParent _x) isEqualTo _vF } count units _f;
+    [_id, _in == 7 && { count units _f == 7 } && { _still == 7 } && { group _late isNotEqualTo _f } && { (_rF getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" },
+        format ["6. the ride goes on without him: %1 were aboard, back on the server %2, %3 in the squad, %4 of them aboard 10 s later, task %5", _in, _home, count units _f, _still, _rF getOrDefault ["task", ""]]] call AIC_T_check;
+};
 
 AIC_T_answer = nil;
 AIC_T_askNr = nil;

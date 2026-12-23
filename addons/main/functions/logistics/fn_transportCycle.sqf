@@ -1022,6 +1022,9 @@ private _fnc_boardFallback = {
             } else {
                 private _fbAge = time - (_rec getOrDefault ["getInFallbackTime", time]);
                 if (_fbAge > ([180, AIC_PICKUP_LAST_MEN] select ((_aboard * 4) >= (count _units * 3)))) exitWith {
+                    // (the split below takes men who are local: a squad on a headless client
+                    // comes home first, the ride is not called off for one man)
+                    if (!local _grp && { (_aboard * 2) >= count _units } && { _fbAge < 300 } && { !([_rec, 300] call AIC_fnc_callHome) }) exitWith {};
                     private _left = _units select { objectParent _x isNotEqualTo _veh };
                     if (local _grp && { (_aboard * 2) >= count _units } && { (_left findIf { !local _x }) < 0 }) then {
                         // most are aboard (and stragglers are local so joinSilent
