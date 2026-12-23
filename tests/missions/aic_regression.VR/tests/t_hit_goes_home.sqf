@@ -5,12 +5,11 @@ private _id = "HITHOME";
 private _c = [west, [["gunshipsGoHome", false], ["useTransport", false], ["manageGarrisons", false], ["replanOnContact", false], ["manageDynSim", false]]] call AIC_T_cmd;
 private _set = _c get "settings";
 private _gd = _c get "groupData";
-private _home = [1500, -2500] call AIC_T_at;
-private _base = [_c, _home, "HitBase", 300, 1, "MARKER"] call AIC_fnc_addObjective;
-{ _base set _x } forEach [["owner", west], ["isBase", true]];
-private _target = [0, 2000] call AIC_T_at;
+// (the commander's own base: the middle of the map when he is made before there are any groups)
+private _home = ([_c, "BASE_HQ"] call AIC_fnc_getObjective) getOrDefault ["pos", [0, 0] call AIC_T_at];
+private _target = [0, 3000] call AIC_T_at;
 
-private _heli = createVehicle ["B_Heli_Attack_01_dynamicLoadout_F", [0, 0] call AIC_T_at, [], 0, "FLY"];
+private _heli = createVehicle ["B_Heli_Attack_01_dynamicLoadout_F", [0, 1500] call AIC_T_at, [], 0, "FLY"];
 private _g = createVehicleCrew _heli;
 _g setCombatMode "BLUE";
 sleep 1;
