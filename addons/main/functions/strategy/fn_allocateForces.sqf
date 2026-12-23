@@ -794,6 +794,8 @@ private _fnc_postsLast = {
     private _byHome = createHashMap; // home, with launchers or without -> [rows of the order, [what they hold, turn, index]]
     private _armor = (_target getOrDefault ["armorThreat", 0]) > 0;
     {
+        // (the other half of the squad taken last stays in front)
+        if (_whole && {(_x select 0) == -1}) then {continue};
         private _i = _x select (count _x - 1);
         private _info = _infos select _i;
         if ((_info get "type") != "INF") then {continue};
@@ -810,7 +812,9 @@ private _fnc_postsLast = {
         if (((_info get "pos") distance2D (_place select 0)) > (_place select 1)) then {continue};
         // (asked once in a plan)
         if !("held" in _info) then {_info set ["held", [_groupData getOrDefault [_info get "hv", createHashMap]] call AIC_fnc_postsHeld]};
-        private _e = _byHome getOrDefault [[_home, _armor && {(_info get "antiArmor") > 0}], [[], []], true];
+        // (a full squad does not change places with half of one, setting "wholeSquads": that one goes last for an attack)
+        private _half = (_target getOrDefault ["task", ""]) == "ATTACK" && {_info getOrDefault ["half", false]};
+        private _e = _byHome getOrDefault [[_home, _armor && {(_info get "antiArmor") > 0}, _half], [[], []], true];
         (_e select 0) pushBack _forEachIndex;
         (_e select 1) pushBack [if (!_stays && {[_info, _target] call _fnc_onTargetQ}) then {-1} else {_info get "held"}, _forEachIndex, _i];
     } forEach _order;
@@ -822,6 +826,25 @@ private _fnc_postsLast = {
             _row set [count _row - 1, (_squads select _forEachIndex) select 2];
         } forEach _rows;
     } forEach _byHome;
+    // (setting "wholeSquads": the other half of a squad comes right behind it, wherever the change has put it)
+    if (_whole) then {
+        private _i = 0;
+        while {_i < count _order - 1} do {
+            private _row = _order select _i;
+            private _info = _infos select (_row select (count _row - 1));
+            private _to = _i + 1;
+            if ((_info get "team") > 0) then {
+                for "_j" from _i + 1 to count _order - 1 do {
+                    _row = _order select _j;
+                    if ([_info, _infos select (_row select (count _row - 1))] call _fnc_together) then {
+                        if (_j > _to) then {_order deleteAt _j; _order insert [_to, [_row]]};
+                        _to = _to + 1;
+                    };
+                };
+            };
+            _i = _to;
+        };
+    };
 };
 
 // commit-time check: asks AIC_fnc_canLeaveGarrison (reserves the surplus)
