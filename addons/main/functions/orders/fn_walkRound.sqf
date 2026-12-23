@@ -21,7 +21,9 @@
  *   1: GROUP   - infantry squad on foot
  *   2: HASHMAP - its record
  *   3: ARRAY   - AIC_fnc_enemyPlaces with AIC_FOOT_OFF
- *   4: ARRAY   - (optional) position of the target, which is no danger, default []
+ *   4: ARRAY   - (optional) position of the target, default []. It is no danger, but on
+ *                the way to the assembly area (record "staged") nobody is led through it
+ *                either (setting "safeAssembly")
  *
  * Returns:
  *   BOOL - it goes another way now
@@ -55,7 +57,9 @@ private _from = getPosATL _leader;
 _entry = [_token, _known, [[], _point] select _old, _to select [0, 2], [[], _past] select _old];
 _rec set ["walkRound", _entry];
 
-private _others = if (count _target < 2) then {_places} else {_places select {((_x select 0) distance2D _target) > 1}};
+// (on the way to the assembly area the target is a place in the way like the others: AIC_fnc_assaultFor chose it so)
+private _all = count _target < 2 || {(_rec getOrDefault ["staged", false]) isEqualTo true && {([_cmd, "safeAssembly"] call AIC_fnc_getSetting) isEqualTo true}};
+private _others = if (_all) then {_places} else {_places select {((_x select 0) distance2D _target) > 1}};
 ([_cmd, _from, _to, "", [_others]] call AIC_fnc_footWay) params ["_answer", "_via", "_m"];
 private _side = _cmd getOrDefault ["side", sideUnknown];
 if (_answer isEqualTo "NONE") exitWith {

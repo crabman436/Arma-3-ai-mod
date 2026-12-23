@@ -272,6 +272,8 @@ On the road:
   enemy holds. If there is no such road, squads get off before him and walk.
 - **On foot round the enemy** (`walkRound`): squads on a long march keep clear
   of the places the enemy is known to hold.
+- **Assembly areas in reach** (`safeAssembly`): an attack gathers on a side of
+  its target that is reached without coming past other places the enemy holds.
 - **No drive past the enemy** (`shutRoads`): if every road to an attack leads
   past another place the enemy holds, tanks, APCs and gun cars do not drive on.
   They gather before it or get another job.
@@ -1034,7 +1036,10 @@ without taking it, the vehicles on overwatch go in after five minutes.
 
 With `stagedAssaults` on, ground groups attacking an objective do not run at it
 one by one. They gather in an **assembly area** about 750 m out, on the side
-the first group comes from. Each group goes to its own lane there, with vehicles behind the infantry,
+the first group comes from. It is not in front of another place the enemy holds,
+and a side that can only be reached by coming past such a place, or through the target
+itself, is taken only when no other will do (`safeAssembly`). Each group goes to its
+own lane there, with vehicles behind the infantry,
 and transports drop their troops there. The assault starts when 70 % of its
 power has arrived, three minutes after the first group got there, after eight
 minutes in any case, or when a waiting group comes under fire and either at
@@ -1655,6 +1660,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `safeRoads` | true | Vehicles with a long way to go drive round the places the enemy holds. If no road leads round them, squads get off before the enemy and walk the rest (off: everybody takes the shortest road) |
 | `shutRoads` | true | Needs `safeRoads`. If every road to an attack leads past another place the enemy holds, tanks, APCs and gun cars do not drive past him: they assemble where the road is still safe, or the commander uses them for something else (off: they drive on) |
 | `walkRound` | true | Squads on foot on a long march go round the places the enemy is known to hold (off: they walk straight past them) |
+| `safeAssembly` | true | Needs `stagedAssaults`. An attack gathers on a side of its target that can be reached without coming past other places the enemy holds or through the target, and squads on foot go round the target on their way there (`walkRound`) (off: only the assembly area itself keeps away from them) |
 | `frontPostures` | true | Each part of the front decides for itself: attack where it is strong although the army as a whole defends, hold where the enemy is stronger, pull back from a place that cannot be held (never from a base) |
 | `operations` | true | The commander fights one operation at a time: a main attack, supporting attacks near it and a reserve, called off when losses get too high (off: the best targets are picked afresh every cycle; no feints, no attack prepared ahead as `keepPressure` does, and attacks do not wait for each other as with `hHour`) |
 | `blockAssaults` | true | Assaults take a large town block by block instead of sweeping it from the edge to the middle (see "Phased assaults, reserves and quick-reaction forces") |
@@ -2699,7 +2705,8 @@ from the RPT:
   `t_teams_home` (men sent out from their squad who have had enough go back to it),
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
   (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), an empty
-  place behind places the enemy holds (`t_walkin_way`), an assault
+  place behind places the enemy holds (`t_walkin_way`), the side an attack
+  assembles on when other places of the enemy are near (`t_safe_assembly`), an assault
   that waits for those who are nearly there (`t_wait_rest`), whose groups set out so
   that all arrive together (`t_arrive_together`), the truck that comes after a squad
   on the march (`t_meet_truck`),

@@ -224,13 +224,14 @@ if ((_assault get "state") isEqualTo "STAGE" || {_role isEqualTo "RESERVE"}) exi
     };
     // (a lane in the water: somewhere dry near it, else the assembly area itself)
     _p = [_p, [_stage, _target] select (_stage isEqualTo [])] call _fnc_dry;
-    // groups from one base do not march up one line: each goes its own way
+    // groups from one base do not march up one line: each goes its own way (but not through
+    // the target, for those who come from behind it: assault "keepOut", AIC_fnc_assaultFor)
     private _from = getPosATL _leader;
     private _way = _from distance2D _p;
     private _first = [];
     if (_way > 800) then {
         private _mid = (_from getPos [_way * 0.5, _from getDir _p]) getPos [(_lane * 200) + (random 100) - 50, (_from getDir _p) + 90];
-        if (!surfaceIsWater _mid) then {
+        if (!surfaceIsWater _mid && {(_mid distance2D _target) >= (_assault getOrDefault ["keepOut", 0])}) then {
             _first = [[_mid select 0, _mid select 1, 0], "MOVE", "AWARE", "NORMAL", _formation, 60] call _fnc_wp;
         };
     };

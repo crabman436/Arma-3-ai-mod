@@ -37,8 +37,15 @@
  *   degrees around if that spot is wet, has an enemy known within 300 m or
  *   lies less than AIC_PLACE_KEEP_OFF m from another place the enemy holds, his
  *   main base too (AIC_fnc_enemyPlaces), moved to the best cover within 200 m
- *   of it (AIC_fnc_bestPlace). Only when each of these spots is so near to
- *   another place, the one farthest from it is taken.
+ *   of it (AIC_fnc_bestPlace). Setting "safeAssembly": while he holds other
+ *   places, the first group (or the HQ, when the spots are counted from there)
+ *   must be able to get to the spot without coming past one of them or through
+ *   the objective (AIC_fnc_footWay: geometry, it serves for vehicles as well),
+ *   and AIC_STAGE_DETOUR m of a way round count as much as 2 degrees. If no
+ *   spot is like that, one AIC_FOOT_OFF m from the edge of another place will
+ *   do; next comes one that is only reached past him, the log says so. Only when
+ *   each of these spots is too near to another place, the one farthest from it
+ *   is taken.
  *   An assault that finds no such spot starts in state "GO" (with "goTime"
  *   set to its creation time). A group whose
  *   leader is already inside the objective radius gets no assault (empty
@@ -113,11 +120,8 @@ if !(_urban isEqualType true) then {
 // best concealed, threat-clear assembly area across bearings (400 m clearance, 300 m fallback)
 private _stage = [];
 private _hq = _cmd getOrDefault ["hq", []];
-private _dir = if (_dist > (_stageDist + 200) || { !(_hq isEqualType []) } || { count _hq < 2 }) then {
-    _pos getDir _leader
-} else {
-    _pos getDir _hq
-};
+private _start = if (_dist > (_stageDist + 200) || { !(_hq isEqualType []) } || { count _hq < 2 }) then {getPosATL _leader} else {_hq};
+private _dir = _pos getDir _start;
 private _home = _dir;
 private _posEye = (AGLToASL _pos) vectorAdd [0, 0, 2];
 private _expr = "forest + trees + 0.5*hills - 2*houses - 10*sea";
@@ -134,6 +138,29 @@ private _fnc_deep = {
 };
 private _leastDeep = 1e9;
 private _spare = [];
+// what lies in the way of those who come from there (setting "safeAssembly"): his other places, and
+// the objective: a way round the others that leads through it is none. Asked from where the squad is, not
+// from the HQ; left out are places that no way AIC_fnc_footWay allows can come near
+private _from = getPosATL _leader;
+private _held = if (_places isNotEqualTo [] && {([_cmd, "safeAssembly"] call AIC_fnc_getSetting) isEqualTo true}) then {
+    private _reach = _stageDist + 200;
+    private _most = (AIC_FOOT_LONGER * (_dist + _reach)) min (_dist + _reach + AIC_FOOT_MORE);
+    (([_cmd, AIC_FOOT_OFF, _objective] call AIC_fnc_enemyPlaces) select {
+        ((_x select 0) distance2D _from) + ((_x select 0) distance2D _pos) <= _most + _reach + 2 * (_x select 1)
+    }) + [[_pos, _radius + AIC_FOOT_OFF]]
+} else {[]};
+// m more than straight on, -1: only past him
+private _fnc_round = {
+    params ["_p"];
+    if (_held isEqualTo []) exitWith {0};
+    ([_cmd, _from, _p, "", [_held]] call AIC_fnc_footWay) params ["_answer", "", "_m"];
+    if (_answer isEqualTo "NONE") exitWith {-1};
+    (_m - (_from distance2D _p)) max 0
+};
+private _leastNear = 1e9;
+private _near = [];
+private _cutScore = -1e9;
+private _cut = [];
 {
     private _clearR = _x;
     private _bestScore = -1e9;
@@ -169,6 +196,7 @@ private _spare = [];
         };
         if (_in > 0) then {
             if (_in < _leastDeep) then {_leastDeep = _in; _spare = _cand};
+            if (_held isNotEqualTo [] && {_in <= AIC_PLACE_KEEP_OFF - AIC_FOOT_OFF} && {_in < _leastNear} && {([_cand] call _fnc_round) >= 0}) then {_leastNear = _in; _near = _cand};
             continue;
         };
         private _deadGround = terrainIntersectASL [(AGLToASL _cand) vectorAdd [0, 0, 2], _posEye];
@@ -177,6 +205,12 @@ private _spare = [];
             + ([0, 40] select _wideClear)
             + ([0, 30] select _deadGround)
             + ([0, 20] select _hadCover);
+        private _more = [_cand] call _fnc_round;
+        if (_more < 0) then {
+            if (_score > _cutScore) then {_cutScore = _score; _cut = _cand};
+            continue;
+        };
+        _score = _score - _more / AIC_STAGE_DETOUR;
         if (_score > _bestScore) then {
             _bestScore = _score;
             _stage = _cand;
@@ -184,15 +218,20 @@ private _spare = [];
     } forEach [0, 45, -45, 90, -90];
     if (_stage isNotEqualTo []) exitWith {};
 } forEach [400, 300];
+if (_stage isEqualTo []) then {_stage = _near};
+private _past = _stage isEqualTo [] && {_cut isNotEqualTo []};
+if (_past) then {_stage = _cut};
 if (_stage isEqualTo []) then {_stage = _spare};
 if (_stage isNotEqualTo []) then {_dir = _pos getDir _stage};
 
 // the approaches to both sides: no nearer to another place he holds than the
-// assembly area itself, and not round behind the objective
+// assembly area itself, not round behind the objective, and reached without
+// coming past him if the assembly area is
 private _axes = [0, 70, -70];
 if (_stage isNotEqualTo []) then {
     private _far = _pos distance2D _stage;
     private _deep = [_stage] call _fnc_deep;
+    private _ask = _held isNotEqualTo [] && {([_stage] call _fnc_round) >= 0};
     _axes = [[0], [70, 50, 110, 35], [-70, -50, -110, -35]] apply {
         private _try = _x;
         private _i = _try findIf {
@@ -200,6 +239,7 @@ if (_stage isNotEqualTo []) then {
             _x == 0 || {
                 !surfaceIsWater _p && {([_p] call _fnc_deep) <= _deep}
                 && {(abs (((_dir + _x - _home + 540) % 360) - 180)) <= AIC_ASSAULT_SIDE_MAX}
+                && {!_ask || {([[_p select 0, _p select 1, 0]] call _fnc_round) >= 0}}
             }
         };
         if (_i < 0) then {0} else {_try select _i}
@@ -213,6 +253,8 @@ private _assault = createHashMapFromArray [
     ["stage", _stage],
     ["dir", _dir],
     ["axes", _axes],
+    // (m from its middle that nobody comes nearer on the way to the assembly area, AIC_fnc_orderAssault)
+    ["keepOut", [0, _radius + AIC_FOOT_OFF] select (([_cmd, "safeAssembly"] call AIC_fnc_getSetting) isEqualTo true)],
     ["state", ["GO", "STAGE"] select (_stage isNotEqualTo [])],
     ["time", time],
     ["firstArrive", -1],
@@ -236,7 +278,9 @@ _assaults set [_objective, _assault];
 
 ["%1: assault on '%2' planned, %3", [
     _cmd getOrDefault ["side", sideUnknown], _objective,
-    if (_stage isEqualTo []) then {"going straight in"} else {format ["assembly area %1", _stage apply {round _x}]}
+    if (_stage isEqualTo []) then {"going straight in"} else {
+        format ["assembly area %1%2", _stage apply {round _x}, ["", ", and no side of it is reached without coming past other places the enemy holds"] select _past]
+    }
 ]] call AIC_fnc_log;
 
 _assault

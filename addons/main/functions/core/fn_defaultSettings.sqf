@@ -226,6 +226,8 @@ createHashMapFromArray [
     ["shutRoads", true],
     // squads on foot go round the places the enemy is known to hold (AIC_fnc_walkRound)
     ["walkRound", true],
+    // attacks assemble on a side that is reached without coming past other places the enemy holds (AIC_fnc_assaultFor)
+    ["safeAssembly", true],
     ["useVehicleParks", true],
     ["spreadParking", true],
     // vehicles stuck on small things back off or are set beside them (AIC_fnc_freeVehicles)
