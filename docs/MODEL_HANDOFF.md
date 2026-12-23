@@ -616,3 +616,14 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
 - **Not changed / open:** the `code-swarm` evals still ask for F03–F05 and I03, which are already done. They need open items before the next run.
 - **Claims:** none held.
 - **Concrete next step:** unchanged: F20, then R03 and R04, then the open checks of F17.
+
+### 2026-12-22 — Claude (Opus 5.6), code-swarm removed
+
+- **Authorized scope:** the owner asked to remove the `code-swarm` skill.
+- **Start → result:** `e5bcd6c` → branch `claude/remove-code-swarm`.
+- **Work completed:** `.claude/skills/code-swarm/` deleted with its templates and evals, and its line in `AGENTS.md`. No mod code. This also closes the open point about its evals in the note above.
+- **Decision:** when the owner's sessions split work, Sonnet agents scout and check, and the lead session writes every fix.
+- **Tests run:** none; no code changed.
+- **Status transitions:** none.
+- **Claims:** none held.
+- **Concrete next step:** unchanged: F20, then R03 and R04, then the open checks of F17.
