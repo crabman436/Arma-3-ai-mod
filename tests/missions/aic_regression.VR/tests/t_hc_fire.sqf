@@ -69,6 +69,8 @@ publicVariable "AIC_T_heard";
             [[round _m, _firer isKindOf "CAManBase", side group _firer, _u checkAIFeature "AUTOCOMBAT", round (time - ((group _u) getVariable ["AIC_hcHitAt", -1e6])), (group _u) getVariable ["AIC_hc", []]], { AIC_T_heard pushBack _this }] remoteExec ["call", 2];
         }];
     } forEach (units _grp);
+    // (without this row in the log an empty list says nothing)
+    [["listening", { local _x } count (units _grp), "of", count (units _grp)], { AIC_T_heard pushBack _this }] remoteExec ["call", 2];
 }] remoteExec ["call", groupOwner _g];
 // (in the first run of this test four shots of a man with all his AI off ended no march, and nobody had looked whether he
 // fired: how many go off that way, for the log)
