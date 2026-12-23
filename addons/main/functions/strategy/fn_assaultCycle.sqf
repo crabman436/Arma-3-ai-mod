@@ -150,7 +150,8 @@
  *   Without infantry, or with "stagedAssaults" off, there are no roles.
  *   Tanks and infantry together (setting "tanksWithInfantry", built-up
  *   objective): of two or more armoured vehicle groups (MECH, ARMOR) half
- *   get the role "SUPPORT" and go in behind a squad (AIC_fnc_closeSupport);
+ *   get the role "SUPPORT" and go in behind a squad (AIC_fnc_closeSupport),
+ *   pairs (AIC_fnc_armourPair) as one, so of only two both;
  *   the ones on overwatch that are sent in later do so too. As long as the
  *   commander has infantry, armour does not go in alone: without infantry
  *   in the assault it stays on overwatch (assault "armourAlone": since) and
@@ -328,7 +329,25 @@ private _fnc_assignRoles = {
             (_x getOrDefault ["type", ""]) in ["MECH", "ARMOR"] && {([_roles, _x] call _fnc_role) isEqualTo "SBF"}
         }) apply {[_x getOrDefault ["power", 0], hashValue (_x get "group")]};
         _armour sort false;
-        for "_i" from 1 to (floor ((count _armour) / 2)) do {_roles set [(_armour select (_i - 1)) select 1, "SUPPORT"]};
+        // (a pair is not split up, AIC_fnc_armourPair: the only one goes in together)
+        private _twos = [];
+        {
+            private _two = (_x get "groups") apply {hashValue _x};
+            if (count _two == 2 && {(_two findIf {private _hv = _x; (_armour findIf {(_x select 1) isEqualTo _hv}) < 0}) < 0}) then {_twos pushBack _two};
+        } forEach (_assault getOrDefault ["armour", []]);
+        private _half = floor ((count _armour) / 2);
+        private _in = 0;
+        private _seen = [];
+        {
+            private _hv = _x select 1;
+            if (_hv in _seen) then {continue};
+            private _i = _twos findIf {_hv in _x};
+            private _unit = if (_i < 0) then {[_hv]} else {_twos select _i};
+            _seen append _unit;
+            if (_in + count _unit > _half && {_in > 0 || {count _unit == 1}}) then {continue};
+            {_roles set [_x, "SUPPORT"]} forEach _unit;
+            _in = _in + count _unit;
+        } forEach _armour;
     };
     // the machine-gun team: one outside the objective, most machine guns,
     // then the smallest team (only with three or more infantry groups: of two,

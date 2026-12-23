@@ -120,7 +120,8 @@ original evidence; current status lives in the tracker.
   the main attack (`feints`), and an army on the defensive leaves a place it
   cannot hold before the enemy is there (`plannedWithdrawal`).
 - **Tanks with infantry**: in towns part of the armour goes in close behind the
-  squads and the rest fires from outside (`tanksWithInfantry`).
+  squads and the rest fires from outside (`tanksWithInfantry`). Tanks and APCs
+  attack in twos, one covers while the other moves (`armourPairs`).
 - **After a capture**: the buildings are searched, the defence faces the way the
   enemy went, and worn-out squads are relieved (`secureCaptured`). Armed vehicles
   go after an enemy who leaves (`pursuit`).
@@ -292,6 +293,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `airCooldown` | 180 | Seconds between new CAS sorties (an aircraft already up goes straight on) |
 | `casSkill` | 0.8 | Air crews on CAS are raised to this skill where lower (-1 leaves them) |
 | `tanksWithInfantry` | true | In towns half of the tanks and APCs go in close behind a squad, the others fire from outside. Armour without infantry stays outside until more infantry comes or the place seems empty (off: vehicles go in by themselves) |
+| `armourPairs` | true | Tanks and APCs that attack a place stay together in twos: they stand side by side on overwatch or go in behind the same squad, and near the place one covers while the other moves. Tanks carry squads only when nothing else can come (off: each goes by itself, and a tank with seats is one ride among others) |
 | `pursuit` | true | When a place is taken and the enemy is seen leaving it, up to three armed vehicles that are strong enough go after him, 1.5 km and seven minutes at most |
 | `clearMines` | true | Enemy mines on a road or in a place of yours, once they are seen or a vehicle has run onto one: vehicles stop short of them (five minutes at most) and a squad's engineer clears them. Mines that a side knows of when its commander starts are left alone |
 | `lookouts` | true | Three men of a garrison near the enemy lie outside the place where they see most of the ground on his side, raise the alarm when he comes and run home when he gets close |
@@ -718,6 +720,15 @@ seen in the place for three minutes; if that does not happen within 15 minutes,
 the assault is called off.
 A general who has no infantry at all sends his vehicles in by themselves.
 
+Single tanks and APCs **work in twos** (`armourPairs`). Two of a kind that join the
+same attack stay together: they wait at one spot of the assembly area and stand about
+60 m apart on overwatch, or go in behind the same squad, the second one 60 m farther
+back. From 500 m outside the place only one of them moves at a time, for 100 m or 45
+seconds, while the other stands and covers it. Pairs are not split up, so of only two
+vehicles both go in with the infantry. When one is lost the other looks for a new
+partner with its next order. Groups with several vehicles of their own drive as you
+placed them.
+
 Long moves are **marches**. On a march the automatic combat mode is off, so a
 column that spots a distant enemy keeps walking instead of crawling the last
 kilometres, and vehicles stay on the roads in column with their lead vehicle
@@ -788,7 +799,8 @@ DEFEND farther than `transportMinDistance` away gets a ride if one is free:
   carried a squad into an attack, a reinforcement or a place to hold stay and
   fight with it. Unarmed crews go home at once, to be used again.
 - Unarmed or lightly armed vehicles are preferred over IFVs, so fighting
-  vehicles stay in the fight; tanks never carry troops.
+  vehicles stay in the fight. A tank with room for troops carries them only when
+  nothing else can come and no vehicle is worth waiting for (`armourPairs`).
 - A helicopter that cannot land at its drop tries up to two other places near by,
   each away from the ones before. If none works it brings its squads home, and
   the general plans with them again.
@@ -1938,7 +1950,7 @@ from the RPT:
   `R01`, `t_f10_march`, `t_f11_split`, `t_f12_supply_abort`, `t_f13_markers`)
   and F19 (`t_f19_air_reveal`),
   Jev client/advisor (`t_jev`), the Jev extension itself (`t_jev_ext`), `t_paradrop`, `t_replan`, `t_hc`, `t_path`,
-  `t_cache`, `t_assault`, `t_posts`, `t_recover`, `t_lz`, `t_support`,
+  `t_cache`, `t_assault`, tanks in twos (`t_armour_pairs`), `t_posts`, `t_recover`, `t_lz`, `t_support`,
   `t_i05_loadout` (per-vehicle loadout/AA cache invalidation and refresh, no anti-air vehicle without anti-air missiles),
   `t_setidle`, `t_fires` (one battery per HE mission, vehicles' covering fire),
   `t_hc_march` (march resumed after a handover), `t_player` (the headless

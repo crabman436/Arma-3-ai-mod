@@ -94,6 +94,7 @@ class CfgFunctions
             class assaultBlock {};
             class sweepBlocks {};
             class closeSupport {};
+            class armourPair {};
             class assaultCycle {};
             class hHour {};
             class checkAttackFeasibility {};

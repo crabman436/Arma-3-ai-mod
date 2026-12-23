@@ -37,6 +37,10 @@
  *     "RESERVE"    : held at its place near the assembly area (as in
  *                    "STAGE": MOVE, then HOLD, AWARE; record "staged")
  *   A group without a role is ordered as before.
+ *   Armour in twos (AIC_fnc_armourPair): the second vehicle group has the
+ *   lane beside the first one, waits behind it at the assembly area, takes up
+ *   overwatch AIC_PAIR_GAP m beside it, and near the objective they move in
+ *   turns (AIC_fnc_followWatch with a place instead of a squad).
  *
  * Parameters:
  *   0: GROUP   - group
@@ -88,6 +92,13 @@ if ((_record getOrDefault ["assaultId", ""]) isNotEqualTo (_assault get "key")) 
     _record set ["assaultAxis", (floor (_n / AIC_ASSAULT_AXIS_LANES)) % 3];
     _record set ["assaultRow", floor (_n / (3 * AIC_ASSAULT_AXIS_LANES))];
 };
+// armour in twos: the second one goes beside the first
+(if (_type in ["MECH", "ARMOR"]) then {[_assault, _group, _record] call AIC_fnc_armourPair} else {[]}) params [["_pair", createHashMap], ["_other", grpNull], ["_oRec", createHashMap], ["_second", false]];
+if (_second && {(_oRec getOrDefault ["assaultId", ""]) isEqualTo (_assault get "key")}) then {
+    _record set ["assaultLane", (_oRec get "assaultLane") + 0.5];
+    {_record set [_x, _oRec get _x]} forEach ["assaultAxis", "assaultRow"];
+};
+if (count _pair > 0) then {_pair set ["range", _radius + AIC_PAIR_RANGE]};
 private _lane = _record get "assaultLane";
 private _row = _record get "assaultRow";
 
@@ -117,6 +128,23 @@ private _fnc_dry = {
     } forEach [0, 15, -15, 30, -30, 45, -45, 60, -60];
     _found
 };
+// a clear spot for a vehicle near a position
+private _fnc_clear = {
+    params ["_p"];
+    private _e = _p findEmptyPosition [0, 30, typeOf (vehicle _leader)];
+    if (_e isEqualTo []) then {_e = _p};
+    [_e select 0, _e select 1, 0]
+};
+// the two of a pair take turns on the way to a place
+private _fnc_turns = {
+    params ["_p"];
+    if (isNull _other) exitWith {};
+    _group setVariable ["AIC_follow", [grpNull, _target, _record, false, _p, _pair]];
+    if !(_group getVariable ["AIC_followWatch", false]) then {
+        _group setVariable ["AIC_followWatch", true];
+        [_group] spawn AIC_fnc_followWatch;
+    };
+};
 private _fnc_wp = {
     params ["_p", "_wpType", "_beh", "_speed", "_form", "_done"];
     private _wp = _group addWaypoint [_p, 0];
@@ -137,6 +165,11 @@ if ((_assault get "state") isEqualTo "STAGE" || {_role isEqualTo "RESERVE"}) exi
     if !(_isInf) then {
         _p = _p getPos [120, _dir];
         _p = [[_p select 0, _p select 1, 0], 100] call AIC_fnc_roadPos;
+        // (both on the same piece of road)
+        private _oSpot = _oRec getOrDefault ["stagePos", []];
+        if (_second && {(_oRec getOrDefault ["staged", false]) isEqualTo true} && {count _oSpot >= 2} && {(_p distance2D _oSpot) < 30}) then {
+            _p = [_oSpot getPos [AIC_PAIR_GAP, _dir]] call _fnc_clear;
+        };
     };
     // (a lane in the water: somewhere dry near it, else the assembly area itself)
     _p = [_p, [_stage, _target] select (_stage isEqualTo [])] call _fnc_dry;
@@ -196,6 +229,20 @@ if ((_role isEqualTo "SBF" || {_role isEqualTo "" && {!_isInf} && {_assault get 
     // 2 m up; vehicles also require flat, clear ground via isFlatEmpty)
     private _spot = [_p, 150, "hills - forest - trees - houses - 10*sea", [7, 0] select _isInf, _target] call AIC_fnc_bestPlace;
     if (_spot isNotEqualTo []) then {_p = _spot};
+    // in twos: beside the other one, if it has its place outside already
+    private _oPlace = _oRec getOrDefault ["overwatchPos", []];
+    if (!isNull _other && {(_oRec getOrDefault ["overwatch", false]) isEqualTo true} && {(_oRec getOrDefault ["assaultRole", ""]) isNotEqualTo "SUPPORT"}
+        && {count _oPlace >= 2} && {(_oPlace distance2D _target) > (_radius + 50)}) then {
+        private _beside = [90, -90] apply {_oPlace getPos [AIC_PAIR_GAP, (_oPlace getDir _target) + _x]};
+        _beside = _beside select {!surfaceIsWater _x};
+        _spot = [];
+        {
+            _spot = [_x, 35, "hills - forest - trees - houses - 10*sea", 7, _target] call AIC_fnc_bestPlace;
+            if (_spot isNotEqualTo []) then {break};
+        } forEach _beside;
+        if (_spot isEqualTo [] && {_beside isNotEqualTo []}) then {_spot = [_beside select 0] call _fnc_clear};
+        if (_spot isNotEqualTo []) then {_p = _spot};
+    };
     // round the place: the shortest way on roads leads straight through it
     private _first = [];
     private _b = _target getDir _leader;
@@ -220,6 +267,7 @@ if ((_role isEqualTo "SBF" || {_role isEqualTo "" && {!_isInf} && {_assault get 
     [_group, "setCurrentWaypoint", ([_first, _wp] select (_first isEqualTo []))] call AIC_fnc_do;
     _record set ["overwatch", true];
     _record set ["overwatchPos", _p];
+    [_p] call _fnc_turns;
     true
 };
 
@@ -256,7 +304,9 @@ if (_block isNotEqualTo []) exitWith {
 private _nearFrac = if (_type == "MOTOR" && {_assault getOrDefault ["urban", false]}) then {0.65} else {0.45};
 private _deepFrac = if (_type == "MOTOR" && {_assault getOrDefault ["urban", false]}) then {0.55} else {0.1};
 private _wpS = [[_radius * _nearFrac, 40] call _lanePos, "SAD", "COMBAT", "LIMITED", ["WEDGE", "LINE"] select _isInf, (_radius * 0.2) max 30] call _fnc_wp;
-[[_radius * _deepFrac, 40] call _lanePos, "SAD", "COMBAT", "LIMITED", ["WEDGE", "LINE"] select _isInf, (_radius * 0.15) max 25] call _fnc_wp;
+private _deep = [_radius * _deepFrac, 40] call _lanePos;
+[_deep, "SAD", "COMBAT", "LIMITED", ["WEDGE", "LINE"] select _isInf, (_radius * 0.15) max 25] call _fnc_wp;
 [_group, "setCurrentWaypoint", ([_first, _wpS] select (_first isEqualTo []))] call AIC_fnc_do;
+[_deep] call _fnc_turns;
 
 true

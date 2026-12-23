@@ -403,6 +403,14 @@
 #define AIC_FOLLOW_RIDE 400
 #define AIC_ARMOUR_CLEAR 180
 #define AIC_ARMOUR_WAIT 900
+// armour in twos (AIC_fnc_armourPair, AIC_fnc_followWatch): the second one GAP m beside or
+// behind the first; within RANGE m of the objective's edge one of them moves at a time while
+// they are APART m from each other at most, BOUND m or TURN s when the other one waits
+#define AIC_PAIR_GAP 60
+#define AIC_PAIR_RANGE 500
+#define AIC_PAIR_APART 250
+#define AIC_PAIR_BOUND 100
+#define AIC_PAIR_TURN 45
 // pursuit (AIC_fnc_pursuitCycle, AIC_fnc_pursueWatch): in the WINDOW s after a capture GROUPS vehicle
 // groups at most, NEAR m around the place, each of STRENGTH or more and ODDS times as strong
 // together as the enemy seen leaving in the last FRESH s (infantry counts as LEAST at least), not nearer than KEEP m to a place of his;
