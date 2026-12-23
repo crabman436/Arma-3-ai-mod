@@ -80,7 +80,8 @@ while {_why isEqualTo ""} do {
 };
 if (isNull _man) exitWith {};
 _man setVariable ["AIC_tankPost", nil];
-private _duck = alive _man && {_why in ["fired", "does not fire"]};
+// (with a new order in the same second his stance is no business of this one)
+private _duck = alive _man && {_why in ["fired", "does not fire"]} && {(_group getVariable ["AIC_orderToken", 0]) isEqualTo _token};
 if (_duck) then {
     _man setVariable ["AIC_tubeSpot", ASLToAGL getPosASL _man];
     [_man, "setUnitPos", "MIDDLE"] call AIC_fnc_do;
