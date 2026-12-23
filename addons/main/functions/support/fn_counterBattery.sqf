@@ -64,7 +64,8 @@ reverse _newest;
         };
     } forEach _batteries;
     if (_answered) exitWith {
-        _reports deleteAt ((count _reports) - 1 - _forEachIndex);
+        // (counted in the copy: a new report may have come in at the end meanwhile)
+        _reports deleteAt ((count _newest) - 1 - _forEachIndex);
         _cmd set ["lastAnswer", _now];
         // (it does not use up the guns' turn at the enemy's troops)
         _cmd set ["lastArtyTime", _lastArty];

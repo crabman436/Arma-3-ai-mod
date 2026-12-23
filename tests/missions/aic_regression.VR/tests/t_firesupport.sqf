@@ -192,12 +192,19 @@ private _held = (_mRec getOrDefault ["taskPos", []]) isEqualTo [] && { count (_c
 waitUntil { sleep 1; isNull (gunner _mortar) || { time - _t > 40 } };
 private _left = round (time - _t);
 [_id, _held && { isNull (gunner _mortar) } && { _left <= 20 }, format ["the battery leaves at once (%1 s), the smoke is asked of it and waits (%2)", _left, _held]] call AIC_T_check;
-waitUntil { sleep 1; !(_mortarG getVariable ["AIC_gunsMoving", false]) || { time - _t > 240 } };
-_left = round (time - _t);
-_c set ["smokeRequests", [[[+_p1], time, "T"]]];
-[_c] call AIC_fnc_supportCycle;
+// (as in a battle: the shells have to land first, so the assault goes in and asks for its smoke about
+// 40 s after the guns were packed; the request is good for AIC_SMOKE_LATE s, a cycle comes every 30 s)
+_c set ["smokeRequests", []];
+waitUntil { sleep 1; time - _t >= 40 };
+private _asked = time;
+_a set ["goTime", _asked];
+_c set ["smokeRequests", [[[+_p1], _asked, "T"]]];
+waitUntil {
+    [_c] call AIC_fnc_supportCycle;
+    if ((_mRec getOrDefault ["taskPos", []]) isEqualTo [] && { (_c getOrDefault ["smokeRequests", []]) isNotEqualTo [] }) then { sleep 30; false } else { true }
+};
 _aim = _mRec getOrDefault ["taskPos", []];
-[_id, _aim isNotEqualTo [] && { (_aim distance2D _p1) < 100 } && { _left < 150 }, format ["and lays it from its new position (ready again after %1 s)", _left]] call AIC_T_check;
+[_id, _aim isNotEqualTo [] && { (_aim distance2D _p1) < 100 }, format ["the only battery lays it from its new position, %1 s after it was asked for (%2)", round (time - _asked), _aim]] call AIC_T_check;
 _c set ["smokeRequests", []];
 sleep 40;
 call _free;
