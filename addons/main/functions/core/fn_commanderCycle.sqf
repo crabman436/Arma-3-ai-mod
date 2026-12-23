@@ -5,18 +5,27 @@
         One full think step of a commander, in contract order:
         register groups, update groups, drain due orders
         (AIC_fnc_drainOrders), hand ground groups to headless clients
-        (AIC_fnc_hcBalance), gather intel, cluster threats, update
+        (AIC_fnc_hcBalance), gather intel, cluster threats, enemy air
+        defences (AIC_fnc_airDefenceCycle), update
         objectives, Jev advice (AIC_fnc_jevAdvisor), determine stance, score
-        objectives, garrison homes (AIC_fnc_garrisonCycle homes only),
+        objectives, postures of the front (AIC_fnc_frontPostures), the
+        operation (AIC_fnc_operationCycle), town defence
+        (AIC_fnc_townDefence), garrison homes (AIC_fnc_garrisonCycle homes only),
         allocate forces and queue the plan's orders (AIC_fnc_queueOrder:
         they reach the groups after "orderDelay", drained right after via
         AIC_fnc_drainOrders), garrison distribution, transports, broken-group
         recovery (AIC_fnc_recoverCycle), airlifts (AIC_fnc_airliftCycle),
         disabled vehicles towed home (AIC_fnc_towCycle),
         vehicles driving to supply points (AIC_fnc_resupplyCycle),
-        supply trucks, fortifications (AIC_fnc_fortifyCycle), monitor
+        the wounded (AIC_fnc_woundedCycle), squads that give up
+        (AIC_fnc_surrenderCycle), the squads' ammunition
+        (AIC_fnc_squadAmmoCycle), convoys (AIC_fnc_convoyCycle),
+        supply trucks, fortifications (AIC_fnc_fortifyCycle), ambushes
+        (AIC_fnc_ambushCycle), feints (AIC_fnc_feintCycle), stuck vehicles
+        (AIC_fnc_freeVehicles), monitor
         orders, assaults, squad merges, garbage cleanup, dynamic simulation
-        (park / wake), unit caching, support, plane rearming
+        (park / wake), unit caching, answers to enemy guns
+        (AIC_fnc_counterBattery), support, plane rearming
         (AIC_fnc_rearmCycle), debug markers and player reports.
 
         Profiling (AIC_ns "profile" true): the time of every step
