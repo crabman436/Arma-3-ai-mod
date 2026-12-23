@@ -19,6 +19,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_jev_ext.sqf",
     "tests\t_paradrop.sqf",
     "tests\t_replan.sqf",
+    "tests\t_under_fire.sqf",
     "tests\t_opening.sqf",
     "tests\t_army.sqf",
     "tests\t_operation.sqf",

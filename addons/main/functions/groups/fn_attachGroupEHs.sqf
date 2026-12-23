@@ -64,6 +64,12 @@
         once per AIC_EH_THROTTLE s per group while the group is awake (on
         the group variable "AIC_hitAt", so a sighting just before does not
         swallow the first hit).
+        "Suppressed" (a bullet of a hostile shooter passes within some 6 m of
+        the man, from any distance, while "FiredNear" only knows shooters
+        within 69 m) stamps the record's "lastPassed" and nothing else
+        (AIC_fnc_groupEvent, "passed"; throttled the same way on
+        "AIC_passedAt"). It is no "lastHit": one stray bullet is not enough
+        to call off a pickup or to send an assault in early.
         Vehicle event handlers (vehicles the group uses, guarded by
         "AIC_ehAttached" on the vehicle): "Hit" (AIC_fnc_groupEngaged for
         the crew's group, under fire, same throttle) and "MPKilled" (fires on the server
@@ -166,6 +172,17 @@ private _fnc_attachUnit = {
         private _shooter = if (isNull _src || { _src isKindOf "CAManBase" }) then { _src } else { effectiveCommander _src };
         if (isNull _shooter || { (side _grp getFriend side group _shooter) >= AIC_HOSTILE_FRIEND }) exitWith {};
         [_grp, true] call AIC_fnc_groupEngaged;
+    }];
+    // a bullet passes close by (many a second in a fire fight: the throttle comes first)
+    _unit addEventHandler ["Suppressed", {
+        params ["_unit", "", "_source", "_instigator"];
+        private _grp = group _unit;
+        if (isNull _grp || { (time - (_grp getVariable ["AIC_passedAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
+        private _src = [_instigator, _source] select (isNull _instigator);
+        private _shooter = if (isNull _src || { _src isKindOf "CAManBase" }) then { _src } else { effectiveCommander _src };
+        if (isNull _shooter || { (side _grp getFriend side group _shooter) >= AIC_HOSTILE_FRIEND }) exitWith {};
+        _grp setVariable ["AIC_passedAt", time];
+        ["passed", [_grp]] call AIC_fnc_groupEvent;
     }];
     _unit addEventHandler ["FiredNear", {
         params ["_unit", "_firer"];
