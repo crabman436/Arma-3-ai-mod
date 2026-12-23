@@ -386,6 +386,23 @@
 #define AIC_LOOKOUT_TIME 2400
 #define AIC_LOOKOUT_SEES 1300
 #define AIC_LOOKOUT_CLOSE 170
+// the command post (AIC_fnc_commandPost): men of its staff, m within which an
+// enemy alone in it takes it, m without a known enemy and s for a new one, s
+// between two tries to find a staff, how much slower orders and reports are
+// without it, and its furniture (the first class that exists)
+#define AIC_POST_STAFF 2
+#define AIC_POST_NEAR 25
+#define AIC_POST_CALM 500
+#define AIC_POST_SETUP 300
+// s without a post on a side that holds no place for one: it is led from the field then
+#define AIC_POST_FIELD 900
+#define AIC_POST_ASK 120
+#define AIC_POST_SLOW_ORDERS 2.5
+#define AIC_POST_SLOW_REPORTS 2
+#define AIC_POST_TABLE ["Land_CampingTable_F"]
+#define AIC_POST_RADIO ["Land_PortableLongRangeRadio_F"]
+#define AIC_POST_ANTENNA ["Land_TTowerSmall_1_F", "Land_TTowerSmall_2_F"]
+#define AIC_POST_GENERATOR ["Land_PowerGenerator_F"]
 // off duty in a garrison (AIC_fnc_garrisonLife): CALM s without contact or alarm and no enemy
 // known within THREAT m; a shift lasts SHIFT s, the next one PAUSE s after the men are back
 #define AIC_LIFE_CALM 300

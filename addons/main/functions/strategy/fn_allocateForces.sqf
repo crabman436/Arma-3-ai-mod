@@ -299,7 +299,7 @@ _ownPower = _ownPower max 1;
 private _now = time;
 private _stableWindow = 300;
 private _manageGarrisons = ([_cmd, "manageGarrisons"] call AIC_fnc_getSetting) isEqualTo true;
-private _logisticsTasks = ["TRANSPORT", "TRANSPORTED", "RTB", "RESUPPLY", "TOW", "AMBUSH", "FEINT", "COVER", "SEARCH", "ESCORT", "LOOKOUT", "PURSUE", "CLEAR"];
+private _logisticsTasks = ["TRANSPORT", "TRANSPORTED", "RTB", "RESUPPLY", "TOW", "AMBUSH", "FEINT", "COVER", "SEARCH", "ESCORT", "LOOKOUT", "STAFF", "PURSUE", "CLEAR"];
 
 private _perPriority = ([_cmd, "garrisonPerPriority"] call AIC_fnc_getSetting) max 0;
 private _useRecon = ([_cmd, "useRecon"] call AIC_fnc_getSetting) isEqualTo true;

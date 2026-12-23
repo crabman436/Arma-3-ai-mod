@@ -55,6 +55,12 @@ if ("motorPool" in _cmd) then {
     [_cmd] call AIC_fnc_towCycle;
 };
 
+// the command post is taken down, its staff goes back to its squad
+if (count (_cmd getOrDefault ["commandPost", createHashMap]) > 0) then {
+    (_cmd getOrDefault ["settings", createHashMap, true]) set ["commandPost", false];
+    [_cmd] call AIC_fnc_commandPost;
+};
+
 // wake every commanded group: parked groups must not stay frozen without a general.
 // Groups flagged "AIC_noDynSim" were never touched by AIC and keep the mission maker's setting.
 private _records = (values (_cmd getOrDefault ["groupData", createHashMap])) select { _x isEqualType createHashMap };

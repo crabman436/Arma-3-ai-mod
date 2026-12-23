@@ -184,6 +184,9 @@ createHashMapFromArray [
     ["layMines", true],
     ["useMorale", true],
     ["orderDelay", 1.0],
+    // the headquarters is a place with a radio and a staff; without it orders and
+    // reports are slow until a new one stands (AIC_fnc_commandPost)
+    ["commandPost", true],
     ["nightAssaults", true],
     // at night: vehicles near the enemy drive without lights, squads in a fight without
     // night vision send up flares (AIC_fnc_nightCycle)

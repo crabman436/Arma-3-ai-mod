@@ -79,7 +79,7 @@ private _sent = 0;
 
     if (!_useFlares || {_type isNotEqualTo "INF"} || {(_now - (_rec getOrDefault ["lastEngaged", -1e6])) > 40}
         || {(_now - (_rec getOrDefault ["flareTime", -1e6])) < AIC_FLARE_PAUSE} || {(_rec getOrDefault ["flares", AIC_FLARES]) <= 0}
-        || {(_rec getOrDefault ["task", ""]) in ["AMBUSH", "LOOKOUT", "RECON"]}) then {continue};
+        || {(_rec getOrDefault ["task", ""]) in ["AMBUSH", "LOOKOUT", "STAFF", "RECON"]}) then {continue};
     private _l = [_g, false] call AIC_fnc_groupLeader;
     if (isNull _l || {!isNull objectParent _l} || {isPlayer _l}) then {continue};
     private _near = _known select {private _d = _x distance2D _l; _d > 40 && {_d < AIC_FLARE_RANGE}};

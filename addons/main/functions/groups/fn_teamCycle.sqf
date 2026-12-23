@@ -67,7 +67,7 @@ private _fnc_free = {
         && {!((_r getOrDefault ["staged", false]) isEqualTo true)}
         && {!(_gKey in _assaultGroups)}
         && {(_r getOrDefault ["type", ""]) isEqualTo "INF"}
-        && {!((_r getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED", "RETREAT", "RTB", "SUPPLY", "RESUPPLY", "TOW", "SUPPORT", "AMBUSH", "FEINT", "COVER", "SEARCH", "ESCORT", "LOOKOUT", "PURSUE", "CLEAR"])}
+        && {!((_r getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED", "RETREAT", "RTB", "SUPPLY", "RESUPPLY", "TOW", "SUPPORT", "AMBUSH", "FEINT", "COVER", "SEARCH", "ESCORT", "LOOKOUT", "STAFF", "PURSUE", "CLEAR"])}
         && {!(_recover isEqualType createHashMap && {count _recover > 0})}
         && {!(_brokenUntil isEqualType 0 && {_brokenUntil > time})}
         && {!(_grp getVariable ["AIC_exclude", false])}
@@ -158,7 +158,7 @@ private _teams = createHashMap;
     };
     // the clock starts when the last ride has ended
     // (or before the men sent out are back: lookouts, an ambush, mines being cleared)
-    if ((_list findIf {(_x getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED", "LOOKOUT", "AMBUSH", "CLEAR"]}) >= 0) then {
+    if ((_list findIf {(_x getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED", "LOOKOUT", "STAFF", "AMBUSH", "CLEAR"]}) >= 0) then {
         {_x set ["teamTime", time]} forEach _list;
         continue;
     };

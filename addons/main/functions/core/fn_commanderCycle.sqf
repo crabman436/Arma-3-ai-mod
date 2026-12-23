@@ -82,6 +82,8 @@ if (_prof) then {
 [_cmd] call AIC_fnc_clusterThreats; if (_prof) then { ["clusterThreats"] call _fnc_prof; };
 [_cmd] call AIC_fnc_airDefenceCycle; if (_prof) then { ["airDefenceCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_updateObjectives; if (_prof) then { ["updateObjectives"] call _fnc_prof; };
+// the headquarters: is it still there?
+[_cmd] call AIC_fnc_commandPost; if (_prof) then { ["commandPost"] call _fnc_prof; };
 
 // 6. the staff officer first: last cycle's Jev answers become "advice" so the
 // stance, the scores and the planner all act on the same batch; the next batch

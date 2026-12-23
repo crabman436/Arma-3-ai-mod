@@ -108,7 +108,7 @@ private _candidates = (_cmd getOrDefault ["groups", []]) select {
         }
     }
     && { isNull (_rec getOrDefault ["transport", grpNull]) }
-    && { !((_rec getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED", "SUPPORT", "SUPPLY", "RESUPPLY", "TOW", "RTB", "RECON", "AMBUSH", "FEINT", "COVER", "SEARCH", "ESCORT", "LOOKOUT", "PURSUE", "CLEAR"]) }
+    && { !((_rec getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED", "SUPPORT", "SUPPLY", "RESUPPLY", "TOW", "RTB", "RECON", "AMBUSH", "FEINT", "COVER", "SEARCH", "ESCORT", "LOOKOUT", "STAFF", "PURSUE", "CLEAR"]) }
     && {
         private _qe = _queued getOrDefault [hashValue _x, []];
         !(_qe isEqualType [] && { count _qe >= 3 } && { (_qe select 2) in ["TRANSPORT", "TRANSPORTED", "SUPPORT", "SUPPLY", "RTB", "RECON"] })

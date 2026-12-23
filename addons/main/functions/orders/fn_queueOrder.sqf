@@ -17,6 +17,8 @@
  *     - REINFORCE by a quick-reaction force (record "role" "QRF"):
  *       AIC_DELAY_SUPPORT, no per-km part (a force on standby is radioed)
  *     - DEFEND / PATROL elsewhere, REINFORCE, anything else: AIC_DELAY_MOVE
+ *   times AIC_POST_SLOW_ORDERS while the command post is out of action
+ *   (AIC_fnc_commandPost).
  *   An order with no delay (also every order with "orderDelay" 0, the old
  *   behaviour) and an order the group already has (same task and
  *   objective, or same task and position within the AIC_fnc_issueOrder
@@ -198,7 +200,8 @@ if (_task isNotEqualTo "SUPPORT" && {!_radioPrio} && {[_hq] call _fnc_validPos})
         _km = ((getPosATL _ldr) distance2D _hq) / 1000;
     };
 };
-private _delay = _mult * (_base + AIC_DELAY_PER_KM * _km);
+// (without a command post, AIC_fnc_commandPost, everything takes longer)
+private _delay = _mult * (_base + AIC_DELAY_PER_KM * _km) * ([1, AIC_POST_SLOW_ORDERS] select ((_cmd getOrDefault ["postDown", false]) isEqualTo true));
 if (_delay <= 0) exitWith {call _fnc_issueNow};
 
 // --- the same order already on its way keeps its due time
@@ -213,6 +216,12 @@ if (_idx >= 0) then {
             && {(_oldPos distance2D _resolvedPos) < ([AIC_REISSUE_TOL_FIXED, AIC_REISSUE_TOL_MOVING] select (_task in ["ATTACK", "REINFORCE"]))}}
     };
     if (_same) exitWith {};
+    // an attack on an enemy who moves is the same order still: the target is
+    // brought up to date, the due time stays (or an order that takes longer than
+    // he needs for AIC_REISSUE_TOL_MOVING m would never be given)
+    if (_objective isEqualTo "" && {(_old select 4) isEqualTo ""} && {(_old select 2) isEqualTo _task} && {_task in ["ATTACK", "REINFORCE"]}
+        && {[_oldPos] call _fnc_validPos} && {[_resolvedPos] call _fnc_validPos}
+        && {(_oldPos distance2D _resolvedPos) < 4 * AIC_REISSUE_TOL_MOVING}) exitWith {_old set [3, +_pos]};
     _idx = -1;
     call _fnc_dropQueued;
 };

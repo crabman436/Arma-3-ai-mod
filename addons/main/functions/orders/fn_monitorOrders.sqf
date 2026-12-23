@@ -286,7 +286,7 @@ private _consolidate = [];
     // that search buildings by AIC_fnc_searchHouses, escorts by AIC_fnc_escortWatch,
     // lookouts by AIC_fnc_lookoutWatch, a pursuit by AIC_fnc_pursueWatch,
     // men who clear mines by AIC_fnc_clearMines
-    if (_task in ["TRANSPORT", "TRANSPORTED", "AMBUSH", "FEINT", "COVER", "SEARCH", "ESCORT", "LOOKOUT", "PURSUE", "CLEAR"]) then { continue };
+    if (_task in ["TRANSPORT", "TRANSPORTED", "AMBUSH", "FEINT", "COVER", "SEARCH", "ESCORT", "LOOKOUT", "STAFF", "PURSUE", "CLEAR"]) then { continue };
 
     // a squad on orders that still sits in another group's vehicle (the
     // vehicle was moving when the order came) keeps trying to get out
