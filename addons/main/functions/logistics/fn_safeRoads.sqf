@@ -35,9 +35,10 @@
  *              as the place in the way (record "roadShut", AIC_fnc_roadShut).
  *              A job that can wait does (setting "safeWaiting"): a truck gives its
  *              errand up and is not sent there again for a while
- *              (AIC_fnc_roadClosed), unless a man would die or others sit in it;
- *              a vehicle on its way home or to a place that nobody attacks stays
- *              where it stood until the road is open (AIC_fnc_roadHolds).
+ *              (AIC_fnc_roadClosed), unless a man would die; a vehicle on its
+ *              way home or to a place that nobody attacks stays where it stood
+ *              until the road is open (AIC_fnc_roadHolds), an armed one on its
+ *              way home is free for other jobs there. Not with others aboard.
  *              Everybody else drives on
  *
  * Parameters:
@@ -255,14 +256,20 @@ private _script = {
         private _g = _d get "group";
         private _veh = _d get "veh";
         private _task = _rec getOrDefault ["task", ""];
-        if (_m <= 0 || {(_d get "key") isEqualTo "wpUnload"} || {!(([_cmd, "safeWaiting"] call AIC_fnc_getSetting) isEqualTo true)}) exitWith {""};
+        // (with others aboard it does not wait: perhaps they are wounded)
+        if (_m <= 0 || {(_d get "key") isEqualTo "wpUnload"} || {!(([_cmd, "safeWaiting"] call AIC_fnc_getSetting) isEqualTo true)}
+            || {((crew _veh) findIf {alive _x && {(group _x) isNotEqualTo _g}}) >= 0}) exitWith {""};
         private _in = _inWay apply {+(_x select 0)};
         if (_task isEqualTo "SUPPLY") exitWith {
             private _errand = _rec getOrDefault ["errand", createHashMap];
             // (a convoy looks for its road itself: AIC_fnc_convoyCycle)
-            if ((_errand getOrDefault ["kind", ""]) isEqualTo "CONVOY" || {(_errand getOrDefault ["urgent", false]) isEqualTo true}
-                || {((crew _veh) findIf {(group _x) isNotEqualTo _g}) >= 0}) exitWith {""};
-            [_cmd, _rec, _d get "goal", _in] call AIC_fnc_roadClosed;
+            if ((_errand getOrDefault ["kind", ""]) isEqualTo "CONVOY" || {(_errand getOrDefault ["urgent", false]) isEqualTo true}) exitWith {""};
+            [_cmd, _rec, _d get "goal", _in, _d get "from"] call AIC_fnc_roadClosed;
+            // (squads it was to pick up: no other truck gets to them either)
+            {
+                private _r = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _x, createHashMap];
+                if (count _r > 0) then {_r set ["aheadTried", time]};
+            } forEach (_errand getOrDefault ["squads", []]);
             [_g] call AIC_fnc_clearWaypoints;
             // (without a vehicle to go to AIC_fnc_supplyCycle sends it home)
             if (count _errand > 0) then {[_cmd, _rec, _rec getOrDefault ["frontHome", ""]] call AIC_fnc_errandEnd} else {_rec set ["supplyTarget", objNull]};
@@ -271,7 +278,14 @@ private _script = {
         private _objective = _rec getOrDefault ["objective", ""];
         if (!(_task in ["RTB", "DEFEND", "REINFORCE", "PATROL"]) || {_objective isNotEqualTo "" && {[_cmd, _objective] call AIC_fnc_placeAttacked}}
             || {([_cmd, getPosATL _veh, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []}) exitWith {""};
-        [_g] call AIC_fnc_clearWaypoints;
+        [_cmd, _rec, _d get "goal", _in, _d get "from"] call AIC_fnc_roadClosed;
+        // (an armed one is no use to anybody while it drives home: the commander may have it)
+        if (_task isEqualTo "RTB" && {!((_rec getOrDefault ["transportOnly", false]) isEqualTo true)}) exitWith {
+            [_rec, true] call AIC_fnc_setIdle;
+            "HOLD"
+        };
+        // (a new number: this ends the order as it was)
+        private _token = [_g] call AIC_fnc_clearWaypoints;
         private _wps = ["MOVE", "HOLD"] apply {
             private _w = _g addWaypoint [_d get "from", 0];
             _w setWaypointType _x;
@@ -279,7 +293,7 @@ private _script = {
             _w
         };
         [_g, "setCurrentWaypoint", _wps select 0] call AIC_fnc_do;
-        _rec set ["roadHold", [_d get "token", _in, time]];
+        _rec set ["roadHold", [_token, _in, time]];
         "HOLD"
     };
 

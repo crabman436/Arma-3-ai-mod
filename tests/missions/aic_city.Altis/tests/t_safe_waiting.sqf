@@ -3,7 +3,8 @@
 // them. A truck for the wounded gives its errand up, no truck from there is sent again (AIC_fnc_roadClosed) until
 // one of the two places is taken, and one for a man who would die drives. A gun car on its way to a quiet place of
 // ours stays where it stood, is not taken for stuck (AIC_fnc_roadHolds), and goes when the road opens or the place
-// is attacked. Places to wait near an enemy place lie out of its sight (AIC_fnc_waitSpot). With the setting off
+// is attacked. A truck on its way home waits as well, but not with a man of another group aboard, and a gun car on
+// its way home is free for something else. Places to wait near an enemy place lie out of its sight (AIC_fnc_waitSpot). With the setting off
 // they drive on all the same. Nobody is there to shoot: this is about where they go
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "SAFE_WAITING";
@@ -73,6 +74,9 @@ _s = call _fnc_asked;
 private _fnc_send = { [_c, _carGrp, "REINFORCE", _behind, _quiet get "id", true] call AIC_fnc_issueOrder; call _fnc_asked };
 _s = call _fnc_send;
 private _token = _carGrp getVariable ["AIC_orderToken", 0];
+_car set ["home", _quiet get "id"];
+private _coming = (([_c] call AIC_fnc_garrisonStatus) getOrDefault [_quiet get "id", createHashMap]) getOrDefault ["incoming", -1];
+[_id, _coming == 0 && { (_car getOrDefault ["power", 0]) > 0 }, format ["it does not count as on its way there (%1; its power is %2)", _coming, _car getOrDefault ["power", 0]]] call AIC_T_check;
 [_id, "roadHold" in _car && { (_car get "task") isEqualTo "REINFORCE" }, format ["a gun car on its way to a quiet place waits (%1, after %2 s)", _car get "task", _s]] call AIC_T_check;
 private _far = 0;
 for "_i" from 1 to 40 do {
@@ -110,7 +114,24 @@ call _fnc_send;
 _to = (_carGrp call _fnc_goal) distance2D _behind;
 [_id, !("roadHold" in _car) && { _to < 400 }, format ["safeWaiting off: it drives on (its way ends %1 m from there)", round _to]] call AIC_T_check;
 (_c get "settings") set ["safeWaiting", true];
-[_car, true] call AIC_fnc_setIdle;
+
+// --- on the way home: a gun car, an empty truck, and one with somebody else's man in the back
+[_c, _carGrp, "RTB", _behind, _quiet get "id", true] call AIC_fnc_issueOrder;
+_s = call _fnc_asked;
+[_id, (_car get "task") isEqualTo "IDLE", format ["a gun car on its way home is free for something else (%1, after %2 s)", _car get "task", _s]] call AIC_T_check;
+(_all select 0) params ["_truck", "_truckGrp"];
+[_c, _truckGrp, "RTB", _behind, _quiet get "id", true] call AIC_fnc_issueOrder;
+_s = call _fnc_asked;
+[_id, "roadHold" in _t1 && { (_t1 get "task") isEqualTo "RTB" }, format ["an empty truck on its way home waits (%1, after %2 s)", _t1 get "task", _s]] call AIC_T_check;
+private _man = (createGroup [west, true]) createUnit ["B_Soldier_F", getPosATL _truck, [], 10, "NONE"];
+_man moveInCargo _truck;
+sleep 1;
+[_c, _truckGrp, "RTB", _behind, _quiet get "id", true] call AIC_fnc_issueOrder;
+_s = call _fnc_asked;
+_to = (_truckGrp call _fnc_goal) distance2D _behind;
+[_id, (objectParent _man) isEqualTo _truck && { !("roadHold" in _t1) || { ((_t1 get "roadHold") select 0) isNotEqualTo (_truckGrp getVariable ["AIC_orderToken", 0]) } } && { _to < 400 }, format ["with another group's man aboard it drives on (its way ends %1 m from there, after %2 s)", round _to, _s]] call AIC_T_check;
+deleteVehicle _man;
+[_t1, true] call AIC_fnc_setIdle;
 
 // --- places to wait: 950 m from the middle of the target, from all sides
 private _found = 0;

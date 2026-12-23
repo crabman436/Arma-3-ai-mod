@@ -2194,13 +2194,15 @@ not, they are free again at once: the commander sends other troops to that attac
 and may use the vehicles for the place that is in the way. What can wait waits
 (`safeWaiting`): a truck gives up an errand and tries again when a place in the way
 has fallen, after a quarter of an hour at the latest; a vehicle on its way home or to
-a quiet place stays where it stood until a road is open. Armed vehicles that assemble
+a quiet place stays where it stood until a road is open or enemies come near, and an
+armed one that was driving home may be used for something else. Armed vehicles that assemble
 before the target do it where neither the target nor another place of the enemy can
 see them, if there is such a spot within 300 m. And roads stay 600 m away from the
 edge of his main base instead of 300: vehicles that passed it closer were lost in
-test battles.
+test battles. (Not if the mission has made an objective of that base: then it counts
+like any other place.)
 Everybody else drives on: squads on a ride that would have too far to walk, trucks
-with wounded men aboard or for one who would die, and help for a place under attack.
+with wounded men or prisoners aboard or for a man who would die, and help for a place under attack.
 
 **On foot round the enemy** (`walkRound`). A squad on foot on its way to an attack,
 to a place it is to help or hold, or home does not walk past another place the

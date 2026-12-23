@@ -505,6 +505,8 @@ if (_maxMoves > 0 && { _deficits isNotEqualTo [] }) then {
                 _power > 0
                 && { (_rec getOrDefault ["task", "IDLE"]) in _settleTasks }
                 && { (_rec getOrDefault ["home", ""]) isNotEqualTo _targetId }
+                // (a vehicle that would only wait for a safe road there)
+                && { (_rec getOrDefault ["type", ""]) isEqualTo "INF" || { !([_cmd, _rec, _targetPos] call AIC_fnc_roadClosed) } }
                 && { [_cmd, _grp] call AIC_fnc_canLeaveGarrison }
             ) then {
                 private _oldHome = _rec getOrDefault ["home", ""];

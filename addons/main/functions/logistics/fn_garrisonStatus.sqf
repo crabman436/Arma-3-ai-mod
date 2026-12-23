@@ -38,7 +38,8 @@
           - "incoming": power of groups whose home is this objective but are
             still on their way (DEFEND / PATROL / IDLE outside the radius,
             TRANSPORTED with a ride ending at this objective) or away on a
-            ride (TRANSPORT / RTB vehicle groups). Not the base's
+            ride (TRANSPORT / RTB vehicle groups). Not one that waits because
+            every road there leads past the enemy (AIC_fnc_roadHolds). Not the base's
             quick-reaction force out on a job: it is no part of the guard
             (above); it still counts at the place it reinforces, see below.
             Also the power of groups
@@ -255,6 +256,8 @@ private _guards = createHashMap; // objective id -> HashMap hashValue group -> [
                 getPosATL _ldr
             };
             private _near = (_where distance2D (_obj get "pos")) <= (_radius * 1.5);
+            // (nobody can say when it gets there: others may be sent)
+            if (!_near && { ((_rec getOrDefault ["roadHold", []]) param [0, -1]) isEqualTo (_grp getVariable ["AIC_orderToken", 0]) }) then { _power = 0; };
 
             // (after an intruder in the place itself, AIC_fnc_huntCycle: still there)
             if (_task in ["DEFEND", "PATROL", "IDLE", "SEARCH"] || { _task isEqualTo "PURSUE" && { (_rec getOrDefault ["hunt", ""]) isEqualTo _home } }) then {

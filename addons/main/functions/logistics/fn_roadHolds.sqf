@@ -5,8 +5,8 @@
  *   (setting "safeWaiting", AIC_fnc_safeRoads, record "roadHold": [order token, positions of
  *   the places in the way, time])? Asked by AIC_fnc_monitorOrders: such a group is not
  *   stuck. When one of these places is no longer the enemy's, when its goal is attacked and
- *   needs it, or after AIC_ROAD_SHUT s it gets its order again, and the road is looked at
- *   anew.
+ *   needs it, when enemies come near it (AIC_CONVOY_DANGER m) or after AIC_ROAD_SHUT s it
+ *   gets its order again, and the road is looked at anew.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -31,6 +31,7 @@ if (isNull _group || {(_group getVariable ["AIC_orderToken", 0]) isNotEqualTo _t
 private _places = [_cmd, 0] call AIC_fnc_enemyPlaces;
 private _objective = _rec getOrDefault ["objective", ""];
 if ((time - _since) < AIC_ROAD_SHUT && {(_in findIf {private _p = _x; (_places findIf {(_x select 0) isEqualTo _p}) < 0}) < 0}
+    && {([_cmd, getPosATL (leader _group), AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isEqualTo []}
     && {_objective isEqualTo "" || {!([_cmd, _objective] call AIC_fnc_placeAttacked)}}) exitWith {
     _rec set ["lastMoveTime", time];
     true
