@@ -117,8 +117,9 @@ for "_round" from 1 to _rounds do {
             _r pushBack format ["%1 s: %2", (time - _t0) toFixed 1, [_h] call _fnc_track];
             if (count _r > 40) then { _r deleteAt 0; };
             if !(_k in _downAt) then {
-                private _in = 0;
-                { _in = _in + ({ alive _x && { (objectParent _x) isEqualTo _h } } count (units _x)); } forEach (_x select 2);
+                // (whoever is aboard: a squad may ride with the helicopter next to its own)
+                private _hg = _x select 1;
+                private _in = { alive _x && { (group _x) isNotEqualTo _hg } } count (crew _h);
                 if (_in == 0 && { (_h distance2D _af) > 1000 }) then {
                     _downAt set [_k, time - _t0];
                     diag_log text format ["AIC_TEST|%1|INFO|%2 empty at %3 after %4 s: %5", _id, _k, (getPosATL _h) apply { round _x }, round (time - _t0), [_h] call _fnc_track];
