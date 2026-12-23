@@ -267,11 +267,39 @@ The men and the general:
   more.
 - **Scout drones** (`scoutDrones`): a soldier with a small drone in his
   backpack sends it up before the main attack, or when his place expects one.
+- **A quick-reaction force that stays one** (`qrfKeepTime`): a group chosen for
+  it keeps the job for 600 seconds, also when other vehicles leave its base (0:
+  it loses the job at once).
 - **At night** (`blackout`, `handFlares`): vehicles near the enemy drive
   without lights, and squads without night vision send up flares.
 
-Without a setting: with a large army the game stands still for a shorter time
-when a mission starts.
+Without a setting:
+
+- Fixed: a transport helicopter could stay on its pad for minutes instead of
+  flying to its squad. The squad was ordered to get in too early, so the pilot
+  waited for it while it walked all the way to him. Now the squad waits at the
+  pickup and gets in when the helicopter is there.
+- Enemy cars with a machine gun count as light armour: groups with anti-tank
+  weapons are sent against them first.
+- Squads that take a place hold it for 3 minutes (worn ones for 7) from its
+  capture on, not from when each of them walks in. The last ones are free for
+  the next attack sooner.
+- With several generals only one thinks at a time. The others wait for him, 3
+  seconds at most.
+- A squad in a fight counts its ammunition every second cycle, so it may ask
+  for more up to 30 seconds later.
+- With a large army the game stands still for a shorter time when a mission
+  starts.
+
+Known limits:
+
+- The objects a side may build (`fortifyMaxObjects`) are shared out when its
+  general starts. If he holds more places than they last for, the last ones get
+  none. They stay without, unless they are lost and taken back.
+- With a headless client a truck may leave nearly empty when a man of the squad
+  is not aboard yet.
+- A way round one enemy place may lead through another one: only places near
+  the straight line are looked at (`safeRoads`).
 
 ## Using it in Eden (modules)
 
@@ -1263,7 +1291,8 @@ With many places the objects are shared out: a quarter of `fortifyMaxObjects`
 is kept for places taken later. Bases, airfields and then the places nearest to
 the enemy get all of theirs from the first half of the rest, the others share
 what is left, down to one gun behind sandbags each (400 objects are enough for
-two bases, a town at the front and 40 more places). Mines wait until no vehicle
+two bases, a town at the front and 40 more places). A place that gets nothing
+then stays without, unless it is lost and taken back. Mines wait until no vehicle
 of yours is still to come along that road.
 
 Vehicle parks are laid out 7 m side by side with rows 13 m apart, off roads
