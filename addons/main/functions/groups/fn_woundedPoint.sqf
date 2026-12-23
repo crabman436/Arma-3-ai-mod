@@ -8,7 +8,8 @@
  *       fought near by (AIC_fnc_assaultFor);
  *     - away from the nearest known enemy, as far as a truck needs it
  *       (AIC_CONVOY_DANGER m);
- *     - with no enemy known near him, right there.
+ *     - with no enemy known near him, right there;
+ *     - out of a place the enemy holds, the shortest way.
  *   It lies beside a road if there is one within 120 m, in cover, where the
  *   enemy does not see it if possible. No enemy may be known within
  *   AIC_CONVOY_DANGER m of it, it lies in no place he holds nor within
@@ -68,6 +69,13 @@ private _threat = [_cmd, _pos, 1500] call AIC_fnc_nearestThreat;
 _tries pushBack (if (_threat isEqualTo []) then {[_pos, []]} else {
     [_pos getPos [(AIC_CONVOY_DANGER + 80 - (_threat distance2D _pos)) max 0, _threat getDir _pos], _threat]
 });
+// (he lies within AIC_ROAD_OFF m of a place the enemy holds and nobody attacks: a squad that came past, an attack
+// that was called off. A little farther than that, the search for cover moves it by up to 35 m)
+{
+    _x params ["_town", "_off"];
+    private _d = _town distance2D _pos;
+    if (_d < _off) then {_tries pushBack [_pos getPos [_off + 50 - _d, _town getDir _pos], _town]};
+} forEach ([_cmd, AIC_ROAD_OFF] call AIC_fnc_enemyPlaces);
 {
     _x params ["_at", "_from"];
     private _road = [_at, 120] call AIC_fnc_roadPos;

@@ -80,6 +80,8 @@ private _town = [_c, (getPosATL _b) getPos [300, 90], "Held", 200, 1, "MARKER"] 
 _town set ["owner", east];
 [_c] call AIC_fnc_woundedCycle;
 [_id, alive _b && { isNull objectParent _b } && { count ((_tg call _fnc_rec) getOrDefault ["errand", createHashMap]) == 0 }, "nor into a town the enemy holds, though nobody is known there"] call AIC_T_check;
+private _out = [_c, getPosATL _b] call AIC_fnc_woundedPoint;
+[_id, _out isNotEqualTo [] && { (_out distance2D (_town get "pos")) >= 200 + AIC_ROAD_OFF }, format ["a collecting point for him would lie outside, %1 m from the edge of the town", if (_out isEqualTo []) then { -1 } else { round ((_out distance2D (_town get "pos")) - 200) }]] call AIC_T_check;
 _town set ["owner", west];
 [_c] call AIC_fnc_woundedCycle;
 private _went = ((_tg call _fnc_rec) getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""];
