@@ -336,6 +336,11 @@ Known limits:
 - That an anti-tank man of a garrison walks to a window from which he sees a tank
   (`launcherPosts`) is written, not seen working in the game yet, and off by
   default. The test found no street that suits it.
+- `cleanupWeapons` (the weapon beside a body is deleted with it) is off by
+  default: its test has not shown yet that the setting makes a difference, nor
+  that a weapon marked with `AIC_keep` stays when the body goes. If a weapon
+  beside a body must stay, set `AIC_keep` on the body: a marked body is never
+  deleted.
 - Lookouts are off by default (`lookouts`). In the test the team goes out and
   lies down in the right place, but it did not notice a squad walking towards
   it, even at 180 m.
@@ -1695,8 +1700,7 @@ event happens. Each commanded group gets them once
 `AIC_fnc_cleanupCycle` runs after `monitorOrders` and deletes bodies and
 wrecks of the commander's side that have been dead longer than
 `cleanupDelay`, with no player within `cleanupPlayerDistance`, at most
-`cleanupMaxPerCycle` per cycle. The weapon a man dropped as he died goes with
-his body.
+`cleanupMaxPerCycle` per cycle.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -1704,10 +1708,11 @@ his body.
 | `cleanupDelay` | 300 | Seconds a body or wreck must have been dead before it is deleted |
 | `cleanupPlayerDistance` | 500 | Nothing is deleted while a player is within this many metres |
 | `cleanupMaxPerCycle` | 20 | Maximum bodies and wrecks deleted per commander cycle |
-| `cleanupWeapons` | true | The weapons a man dropped as he died are deleted together with his body. Off: they stay on the ground |
+| `cleanupWeapons` | false | Off for now (see the known limits under "What is new"). The weapons a man dropped as he died are deleted together with his body. Off: the mod does not touch them |
 
-The commander module has a `ManageCleanup` checkbox. To keep a body, wreck,
-dropped weapon or group (a set piece, an intel item on a corpse), set `AIC_keep`:
+The commander module has a `ManageCleanup` checkbox. To keep a body, wreck or
+group (a set piece, an intel item on a corpse), set `AIC_keep`. For a weapon
+that lies beside a body, set it on the body:
 
 ```sqf
 _wreck setVariable ["AIC_keep", true];
