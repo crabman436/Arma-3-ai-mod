@@ -437,6 +437,8 @@ if (_useMorale) then {
             private _brokenNow = (_record getOrDefault ["brokenUntil", -1]) isEqualType 0 && {(_record getOrDefault ["brokenUntil", -1]) > time};
             if (_strength <= _reorgBar && {(count _alive) < _initial}
                 && {!_useMorale || {!_brokenNow}}
+                // (one on its way to new men gets them: AIC_fnc_recoverCycle)
+                && {count (_record getOrDefault ["recover", createHashMap]) == 0}
                 && {(_record getOrDefault ["task", ""]) isEqualTo "DEFEND"}
                 && {(time - (_record getOrDefault ["taskTime", time])) > AIC_REORG_TIME}
                 && {!(_engaged isEqualType 0) || {(time - _engaged) > AIC_REORG_CALM}}) then {
@@ -446,6 +448,9 @@ if (_useMorale) then {
                     (_useMorale || {(_base getOrDefault ["isBase", false]) isEqualTo true})
                     && {(_base getOrDefault ["owner", sideUnknown]) isEqualTo (_commander getOrDefault ["side", sideUnknown])}
                     && {count _bPos >= 2}
+                    // (a place just taken: AIC_fnc_secureCycle has it relieved)
+                    && {!(([_commander, "secureCaptured"] call AIC_fnc_getSetting) isEqualTo true)
+                        || {(time - (_base getOrDefault ["takenTime", -1e6])) > AIC_SECURE_TIME}}
                     && {!isNull _grpLdr && {(_grpLdr distance2D _bPos) <= (((_base getOrDefault ["radius", 300]) max 100) * 1.5)}}
                 ) then {
                     _record set ["initialSize", count _alive];

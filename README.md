@@ -113,6 +113,8 @@ original evidence; current status lives in the tracker.
   cannot hold before the enemy is there (`plannedWithdrawal`).
 - **Tanks with infantry**: in towns part of the armour goes in close behind the
   squads and the rest fires from outside (`tanksWithInfantry`).
+- **After a capture**: the buildings are searched, the defence faces the way the
+  enemy went, and worn-out squads are relieved (`secureCaptured`).
 - **Player reports**: short HQ messages in side chat about posture changes,
   objectives captured or lost, new major enemy forces, fire missions and CAS,
   delayed attack orders going out, reserves committed, failed or called-off
@@ -276,6 +278,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `airCooldown` | 180 | Seconds between new CAS sorties (an aircraft already up goes straight on) |
 | `casSkill` | 0.8 | Air crews on CAS are raised to this skill where lower (-1 leaves them) |
 | `tanksWithInfantry` | true | In towns half of the tanks and APCs go in close behind a squad, the others fire from outside. Armour without infantry stays outside until more infantry comes or the place seems empty (off: vehicles go in by themselves) |
+| `secureCaptured` | true | After a capture two squads search the buildings, those where the enemy was seen first. The defence faces the way he went, and worn-out squads are relieved by a fresh one from a base and go back for new men |
 | `useMorale` | true | Groups have morale: losses and a fallen leader shake them, shaky groups get no new attacks, broken groups fall back to a rally point (see "Morale, rally points and reaction times") |
 | `orderDelay` | 1.0 | Multiplier on the time planned orders take to reach the groups; 0 = at once (the old behaviour) |
 | `lateReports` | true | What a squad sees reaches the commander 15 to 75 seconds later, with a rough position and strength; a squad that is wiped out first has told nobody, and old reports fade (off: he knows at once and exactly) |
@@ -632,6 +635,23 @@ long march, defending groups make for different parts of a town, and groups
 falling back or reinforcing spread out around the place. With `spreadGroups` on,
 three or more groups that still bunch up within 70 m walk 150 m apart, unless
 they are in contact or taking up positions.
+
+### After a capture
+
+In the first half hour after a place has been taken the squads there secure it
+(`secureCaptured`):
+
+- **Search.** After a minute without contact up to two squads of four or more men
+  go through the buildings, five each, those where the enemy was seen first. Three
+  men go in, the others keep watch outside. One squad always stays on guard, so
+  a squad that is alone there does not search. A contact breaks the search off;
+  it goes on when it is calm again.
+- **Facing.** The defence faces the way the enemies known within 2.5 km went. If
+  none are known it faces the nearest place he holds.
+- **Relief.** Four minutes after the capture, squads below 60 % of their strength
+  may go back to a base for new men, one after the other. A squad leaves only when
+  the others have 70 % of the power the place wants, or when a fresh squad from a
+  base within 8 km has arrived for it (needs `recoverBroken` and `replaceLosses`).
 
 ### Transport
 
@@ -1728,6 +1748,7 @@ from the RPT:
   (`t_city`, `t_airfield`, `t_blocks`), a town attacked and defended block by
   block (`t_sweep`, `t_defence`), ambushes and mines (`t_ambush`),
   tanks behind a squad (`t_tanks`),
+  a place just taken (`t_secure`),
   and vehicles at a base: parking (`t_parking`),
   supply points (`t_supply`), towing (`t_tow`, `t_tow_ends`) and getting unstuck (`t_stuck`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
@@ -1824,7 +1845,7 @@ are spread over many frames. Each cycle runs these steps in order:
 | 7b | Operation | `operationCycle` | One main attack, supporting attacks near it and a reserve that goes where it goes well; ends when the aim is taken, the main attack fails or losses pass 30 to 50 % (by aggression) |
 | 7c | Town defence | `townDefence` | Squads in a town fall back block by block and counter-attack lost blocks (if `defenceInDepth`) |
 | 8 | Plan + orders | `garrisonCycle` (homes only), `allocateForces`, `queueOrder`, `drainOrders` | Assigns homes first, plans assignments (ATTACK, DEFEND, PATROL, RETREAT, RECON, ...), queues delayed orders (`orderDelay`, infantry first), and issues due orders through `issueOrder` |
-| 9 | Garrisons & logistics | `garrisonCycle`, `transportCycle`, `recoverCycle`, `airliftCycle`, `towCycle`, `resupplyCycle`, `woundedCycle`, `surrenderCycle`, `squadAmmoCycle`, `convoyCycle`, `supplyCycle`, `fortifyCycle`, `ambushCycle`, `feintCycle` | Garrison refills and stand-to; vehicle/helicopter transport rides; broken-group rally/recovery/refills; inter-airfield plane airlifts; disabled vehicles towed home; vehicles that run low sent to a supply point; the wounded treated and fetched, prisoners taken, squads filled up with ammunition; convoys between bases (if `limitedSupplies`); repair/fuel/ammo supply trucks; objective fortifications/service points; ambush teams, mines and feints |
+| 9 | Garrisons & logistics | `garrisonCycle`, `transportCycle`, `secureCycle`, `recoverCycle`, `airliftCycle`, `towCycle`, `resupplyCycle`, `woundedCycle`, `surrenderCycle`, `squadAmmoCycle`, `convoyCycle`, `supplyCycle`, `fortifyCycle`, `ambushCycle`, `feintCycle` | Garrison refills and stand-to; vehicle/helicopter transport rides; places just taken searched and worn-out squads relieved; broken-group rally/recovery/refills; inter-airfield plane airlifts; disabled vehicles towed home; vehicles that run low sent to a supply point; the wounded treated and fetched, prisoners taken, squads filled up with ammunition; convoys between bases (if `limitedSupplies`); repair/fuel/ammo supply trucks; objective fortifications/service points; ambush teams, mines and feints |
 | 10 | Follow-up | `freeVehicles`, `monitorOrders` (`setIdle`), `assaultCycle` | Stuck vehicles freed, finished tasks reset to IDLE (`AIC_fnc_setIdle`), stuck groups re-issued, garrisons placed, and staged assaults started/escalated/called off |
 | 10a | Squads | `teamCycle`, `spreadCycle` | Teams of one squad and remnants merge again, bunched-up infantry spreads out (if `dynamicSquads` / `spreadGroups`) |
 | 10b | Cleanup | `cleanupCycle` | Old bodies and wrecks of the side, queued by the Killed handlers, are deleted (if `manageCleanup`) |

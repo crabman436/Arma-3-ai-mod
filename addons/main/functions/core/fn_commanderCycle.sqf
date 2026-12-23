@@ -149,6 +149,8 @@ _infPlan append _otherPlan;
 // 9. logistics: garrisons between owned objectives / bases, then transports
 [_cmd] call AIC_fnc_garrisonCycle; if (_prof) then { ["garrisonCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_transportCycle; if (_prof) then { ["transportCycle"] call _fnc_prof; };
+// a place just taken: searched, faced the right way, worn-out squads relieved
+[_cmd] call AIC_fnc_secureCycle; if (_prof) then { ["secureCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_recoverCycle; if (_prof) then { ["recoverCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_airliftCycle; if (_prof) then { ["airliftCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_towCycle; if (_prof) then { ["towCycle"] call _fnc_prof; };

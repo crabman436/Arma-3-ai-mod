@@ -282,8 +282,9 @@ private _consolidate = [];
 
     if (_task == "IDLE" || {!(_taskPos isEqualType [])} || {count _taskPos < 2}) then { continue };
     // transport rides are followed by AIC_fnc_transportCycle, ambushes by AIC_fnc_ambushWatch,
-    // feints by AIC_fnc_feintCycle, rear guards by AIC_fnc_frontPostures
-    if (_task in ["TRANSPORT", "TRANSPORTED", "AMBUSH", "FEINT", "COVER"]) then { continue };
+    // feints by AIC_fnc_feintCycle, rear guards by AIC_fnc_frontPostures, squads
+    // that search buildings by AIC_fnc_searchHouses
+    if (_task in ["TRANSPORT", "TRANSPORTED", "AMBUSH", "FEINT", "COVER", "SEARCH"]) then { continue };
 
     // a squad on orders that still sits in another group's vehicle (the
     // vehicle was moving when the order came) keeps trying to get out
@@ -515,6 +516,11 @@ private _consolidate = [];
     if (_task == "DEFEND" && {_type == "INF"}) then {
         private _threatPos = [_taskPos] call _fnc_nearestThreat;
         if (_threatPos isEqualTo []) then {_threatPos = [_objId] call _fnc_alarmPos};
+        // a place just taken: he comes back the way he went (AIC_fnc_secureCycle)
+        if (_threatPos isEqualTo [] && {(time - (_objRec getOrDefault ["takenTime", -1e6])) < AIC_SECURE_TIME}) then {
+            private _way = _objRec getOrDefault ["enemyWay", []];
+            if (count _way >= 2) then {_threatPos = [_way select 0, _way select 1, 0]};
+        };
         private _inPlace = [
             _group, _rec, [_taskPos, _defPost] select (_defPost isNotEqualTo []), _defR,
             _threatPos,
