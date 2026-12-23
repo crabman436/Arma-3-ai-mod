@@ -98,6 +98,8 @@ sleep 1;
 private _off2 = (units _g) select { (_x getVariable ["AIC_lifePost", []]) isNotEqualTo [] };
 [_id, _n == 1 && { count (_off2 arrayIntersect _off) <= 1 }, format ["then the others have their turn (%1 men, %2 of them again)", count _off2, count (_off2 arrayIntersect _off)]] call AIC_T_check;
 // the shift runs out while the squad is parked (nobody but friends near): all take their posts again
+// (with "manageDynSim" off AIC_fnc_setGroupSim parks nobody; everything before this needs them awake)
+(_c get "settings") set ["manageDynSim", true];
 [_c, _g, true] call AIC_fnc_setGroupSim;
 terminate (_g getVariable ["AIC_life", scriptNull]);
 { _x setVariable ["AIC_lifePost", nil]; } forEach units _g;
@@ -118,7 +120,9 @@ _t = time;
 waitUntil { sleep 1; isNull (_g getVariable ["AIC_life", scriptNull]) || { time - _t > 20 } };
 _s = call _fnc_settle;
 _after = count (call _fnc_posts);
-[_id, _n == 1 && { _parked } && { _after >= _before - 1 } && { _rec getOrDefault ["garrisonDone", false] }, format ["parked meanwhile, they still take their posts again (%1 of %2 after %3 s)", _after, _before, _s]] call AIC_T_check;
+[_id, _n == 1 && { _parked } && { _after >= _before - 1 } && { _rec getOrDefault ["garrisonDone", false] }, format ["parked meanwhile, they still take their posts again (%1 of %2 after %3 s; watch changed in %4 squads, parked %5, awake again %6)", _after, _before, _s, _n, _parked, !(dynamicSimulationEnabled _g)]] call AIC_T_check;
+(_c get "settings") set ["manageDynSim", false];
+[_c, _g, false] call AIC_fnc_setGroupSim;
 _obj set ["alarmTime", -1e6];
 _rec set ["lifeTime", -1e6];
 _rec set ["lastEngaged", -1e6];
