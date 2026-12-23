@@ -1391,7 +1391,8 @@ to 600 m behind the target; if there are some on every side, the one where they 
 farthest off. That is where it is sent; the pilot does not always stay there.
 While an assault goes in, aircraft strike for it first
 (`gunshipsWithAssault`): there a helicopter picks the strongest enemy that stands clear of
-your own men and breaks off when they come within 120 m of him meanwhile, and from the preparatory fire until 3 minutes after the start
+your own men and breaks off when they come within 160 m of him meanwhile (200 m
+once it has fired unguided rockets), and from the preparatory fire until 3 minutes after the start
 helicopters do not fly off to another place, unless one of your own is under
 attack. The crew is told everything the general knows about
 the target and pointed at the most valuable vehicle there. An aircraft already

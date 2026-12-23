@@ -18,9 +18,14 @@
         own eyes, so a sighting cannot keep itself alive through the aircraft.
         At an assault (_around below 400, helicopters) our own men walk towards
         the enemy meanwhile: every 3 s near the target, to the end of the
-        attack, the enemies with own troops within AIC_CAS_BREAK_OFF m are
-        neither shown nor targeted, and with nobody else left there the
-        pilot breaks off and flies on to the next waypoint.
+        attack, the enemies with own troops within AIC_CAS_BREAK_OFF m
+        (AIC_CAS_BREAK_OFF_ROCKETS once it has fired unguided rockets in this
+        attack) are neither shown nor targeted, and with nobody else left there
+        the pilot breaks off and flies on to the next waypoint.
+        While a helicopter's strike lasts, every burst is logged with the
+        weapon and the m from own troops to the enemy it is meant for, and its
+        first round again with the m from where it came down (event handler
+        "Fired", taken off again at the end; vehicle variable "AIC_strike").
         During "CAS" the known vehicles there that stand with a cold engine are
         marked for the pilots every 10 s: AI pilots use guided missiles only on
         a vehicle that shows up warm (setVehicleTIPars; it cools down again by
@@ -75,6 +80,10 @@ if (count _cmd == 0 || { isNull _group } || { count _target < 2 }) exitWith { sc
     private _nextLook = 0;
     private _tooNear = [];
     private _breakOff = false;
+    private _nearest = 1e6;
+    // the helicopter whose shots are listened for, and the event handler
+    private _gunship = objNull;
+    private _handler = -1;
     private _begun = false;
     while { true } do {
         sleep 1;
@@ -90,6 +99,49 @@ if (count _cmd == 0 || { isNull _group } || { count _target < 2 }) exitWith { sc
         ) exitWith {};
         private _veh = objectParent ([_group] call AIC_fnc_groupLeader);
         if (isNull _veh || { !alive _veh }) then { continue };
+
+        if (!_isCap && { _veh isKindOf "Helicopter" } && { _veh isNotEqualTo _gunship }) then {
+            if (!isNull _gunship) then { _gunship removeEventHandler ["Fired", _handler]; };
+            _gunship = _veh;
+            // [side, group, target, last shot, its weapon, rockets fired, first rounds still in the air]
+            _veh setVariable ["AIC_strike", [_side, _group, _target, -1e6, "", false, []]];
+            _handler = _veh addEventHandler ["Fired", {
+                params ["_veh", "_weapon", "", "", "_ammo", "", "_round"];
+                private _strike = _veh getVariable ["AIC_strike", []];
+                if (_strike isEqualTo []) exitWith {};
+                _strike params ["_side", "_group", "_target", "_lastShot", "_lastWeapon", "", "_flying"];
+                private _new = _weapon isNotEqualTo _lastWeapon || { (time - _lastShot) > AIC_CAS_BURST };
+                _strike set [3, time];
+                _strike set [4, _weapon];
+                if (!_new) exitWith {};
+                if ((getText (configFile >> "CfgAmmo" >> _ammo >> "simulation")) == "shotRocket") then { _strike set [5, true]; };
+                private _aim = assignedTarget (gunner _veh);
+                if (isNull _aim) then { _aim = assignedTarget (driver _veh); };
+                private _at = if (isNull _aim) then { _target } else { getPosATL _aim };
+                private _own = [_side, _at, 1000, _group] call AIC_fnc_nearestOwn;
+                ["airReveal: %1 fires %2 at %3 (%4), %5 m away, own troops %6 m from there", [
+                    groupId _group, _weapon, mapGridPosition _at, ["its target", "the place"] select (isNull _aim), round (_veh distance2D _at),
+                    if (_own > 1000) then { "over 1000" } else { round _own }
+                ]] call AIC_fnc_log;
+                if (isNull _round) exitWith {};
+                _flying pushBack _round;
+                private _down = {
+                    // ("Explode": [round, position, ...]; "HitPart": [round, what it hit, owner, position, ...])
+                    params ["_round", "_second", "", "_fourth"];
+                    private _strike = ((getShotParents _round) param [0, objNull]) getVariable ["AIC_strike", []];
+                    private _i = (_strike param [6, []]) find _round;
+                    // (once: a shell that hits something explodes as well)
+                    if (_i < 0) exitWith {};
+                    (_strike select 6) deleteAt _i;
+                    private _pos = ASLToATL ([_fourth, _second] select (_second isEqualType []));
+                    private _own = [_strike select 0, _pos, 1000, _strike select 1] call AIC_fnc_nearestOwn;
+                    ["airReveal: %1's round came down at %2, own troops %3 m from there", [
+                        groupId (_strike select 1), mapGridPosition _pos, if (_own > 1000) then { "over 1000" } else { round _own }
+                    ]] call AIC_fnc_log;
+                };
+                { _round addEventHandler [_x, _down] } forEach ["Explode", "HitPart"];
+            }];
+        };
 
         private _capGroup = _rec getOrDefault ["capGroup", grpNull];
         private _range = viewDistance * 0.95;
@@ -117,8 +169,16 @@ if (count _cmd == 0 || { isNull _group } || { count _target < 2 }) exitWith { sc
                     && { (time - (_x getOrDefault ["lastSeen", -1e6])) <= _maxAge }) then { _there append ((_x getOrDefault ["known", []]) select { alive _x }) };
             } forEach (_cmd getOrDefault ["knownEnemies", []]);
             // (where they really are: the pilot sees both)
-            _tooNear = _there select { ([_side, getPosATL _x, AIC_CAS_BREAK_OFF, _group] call AIC_fnc_nearestOwn) < 1e6 };
-            _breakOff = if (_there isEqualTo []) then { ([_side, _target, AIC_CAS_BREAK_OFF, _group] call AIC_fnc_nearestOwn) < 1e6 } else { count _tooNear == count _there };
+            // (rockets scatter more than the gun)
+            private _margin = [AIC_CAS_BREAK_OFF, AIC_CAS_BREAK_OFF_ROCKETS] select ((_veh getVariable ["AIC_strike", []]) param [5, false]);
+            _tooNear = [];
+            _nearest = 1e6;
+            {
+                private _m = [_side, getPosATL _x, _margin, _group] call AIC_fnc_nearestOwn;
+                if (_m < 1e6) then { _tooNear pushBack _x; _nearest = _nearest min _m; };
+            } forEach _there;
+            if (_there isEqualTo []) then { _nearest = [_side, _target, _margin, _group] call AIC_fnc_nearestOwn; };
+            _breakOff = _nearest < 1e6 && { count _tooNear == count _there };
             private _drop = (units _group) select { alive _x && { _breakOff || { (assignedTarget _x) in _tooNear } } };
             { [_x, "doTarget", objNull] call AIC_fnc_do; } forEach _drop;
             if (!_begun && { currentWaypoint _group == _attackWp }) then {
@@ -129,7 +189,7 @@ if (count _cmd == 0 || { isNull _group } || { count _target < 2 }) exitWith { sc
         };
         if (_breakOff) exitWith {
             [_group, "setCurrentWaypoint", [_group, _attackWp + 1]] call AIC_fnc_do;
-            ["airReveal: %1 breaks off at %2, own troops are too near", [groupId _group, mapGridPosition _target]] call AIC_fnc_log;
+            ["airReveal: %1 breaks off at %2, own troops are too near (%3 m)", [groupId _group, mapGridPosition _target, round _nearest]] call AIC_fnc_log;
         };
         if (_until >= 0 && { time > _until }) then { continue };
         private _show = [];
@@ -178,4 +238,6 @@ if (count _cmd == 0 || { isNull _group } || { count _target < 2 }) exitWith { sc
             if (alive _x && { !isNull objectParent _x }) then { [_x, "doTarget", _prey] call AIC_fnc_do; };
         } forEach (units _group);
     };
+    // (what it has fired may still be on its way: "AIC_strike" stays until the next one)
+    if (!isNull _gunship) then { _gunship removeEventHandler ["Fired", _handler]; };
 }

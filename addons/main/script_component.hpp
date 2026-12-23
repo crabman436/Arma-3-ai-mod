@@ -917,12 +917,15 @@
 // (AIC_fnc_assaultsToSupport) s after it went in an assault is supported from the air first; s after
 // that helicopters are kept for it; m beyond the place that belong to it; m round the enemy
 // picked there that the crew is shown; m from those a helicopter's strike is broken off when our own
-// men come near them meanwhile (AIC_fnc_airReveal)
+// men come near them meanwhile, the same once it has fired unguided rockets; s without a shot after
+// which the next one is a new burst in the log (AIC_fnc_airReveal)
 #define AIC_CAS_ASSAULT_TIME 900
 #define AIC_CAS_ASSAULT_WAIT 180
 #define AIC_CAS_ASSAULT_AREA 500
 #define AIC_CAS_ASSAULT_SHOW 150
-#define AIC_CAS_BREAK_OFF 120
+#define AIC_CAS_BREAK_OFF 160
+#define AIC_CAS_BREAK_OFF_ROCKETS 200
+#define AIC_CAS_BURST 3
 // a plane this near (m) to its target gets the object view distance raised on a
 // dedicated server, until s after the last such plane (AIC_fnc_airReveal)
 #define AIC_CAS_VIEW_RANGE 4000
