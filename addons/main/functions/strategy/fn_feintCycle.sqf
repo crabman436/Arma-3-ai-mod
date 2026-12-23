@@ -13,11 +13,11 @@
  *   AIC_FEINT_STANDOFF m from the edge of the place, fire at known enemies
  *   and at the buildings on that side (AIC_fnc_suppressWatch), the guns may
  *   lay a little smoke there as before an attack. They do not go in: after
- *   AIC_FEINT_TIME s, with a quarter of the men lost, when the operation is
- *   over or a real attack goes there, they go home. While the main attack
- *   waits for its hour (AIC_fnc_hHour) they stay on, AIC_HHOUR_WAIT s at most,
- *   until it is in. Why there is none is logged once per operation and reason
- *   (operation key "feintWhy").
+ *   AIC_FEINT_TIME s, with a quarter of the men lost (dead, badly wounded or
+ *   taken prisoner), when the operation is over or a real attack goes there,
+ *   they go home. While the main attack waits for its hour (AIC_fnc_hHour) they
+ *   stay on, AIC_HHOUR_WAIT s at most, until it is in. Why there is none is
+ *   logged once per operation and reason (operation key "feintWhy").
  *   Commander key "feint" (HashMap, empty = none): "n" (operation), "target"
  *   (objective id), "groups", "men", "state" ("GO", "SHOW"), "since",
  *   "reserve" (the groups that came from the reserve).
@@ -50,7 +50,7 @@ if (count _feint > 0) exitWith {
     private _obj = [_cmd, _feint get "target"] call AIC_fnc_getObjective;
     private _groups = (_feint get "groups") select {!isNull _x && {((_x call _fnc_rec) getOrDefault ["task", ""]) isEqualTo "FEINT"}};
     private _men = _feint get "men";
-    private _lost = ({!alive _x} count _men) / ((count _men) max 1);
+    private _lost = ({!alive _x || {(_x getVariable ["AIC_down", -1]) >= 0} || {_x getVariable ["AIC_prisoner", false]}} count _men) / ((count _men) max 1);
     private _age = _now - (_feint get "since");
     private _show = (_feint get "state") isEqualTo "SHOW";
     // (the main attack is ready and waits for its hour, or has just gone in)

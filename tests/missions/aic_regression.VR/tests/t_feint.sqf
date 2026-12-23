@@ -124,11 +124,15 @@ _c set ["operation", _op];
 _f = [_c] call AIC_fnc_feintCycle;
 private _second = _f getOrDefault ["groups", []];
 private _men = +(_f getOrDefault ["men", []]);
-{ _x setDamage 1 } forEach (_men select [0, ceil (count _men * 0.4)]);
+// (one dead man, the others badly wounded: AIC_fnc_manHit marks them so)
+private _hit = _men select [0, ceil (count _men * 0.4)];
+{ if (_forEachIndex == 0) then { _x setDamage 1 } else { _x setVariable ["AIC_down", time] } } forEach _hit;
 sleep 1;
 [_c] call AIC_fnc_updateGroups;
 _f = [_c] call AIC_fnc_feintCycle;
-[_id, _second isNotEqualTo [] && { count _f == 0 }, format ["%1 of %2 men lost: the feint is broken off", { !alive _x } count _men, count _men]] call AIC_T_check;
+[_id, _second isNotEqualTo [] && { count _f == 0 }, format ["%1 of %2 men lost, %3 of them dead, the others badly wounded: the feint is broken off", count _hit, count _men, { !alive _x } count _hit]] call AIC_T_check;
+{ _x setDamage 1 } forEach _hit;
+sleep 1;
 
 // --- everybody is in the reserve, and the plan names both places ------------------------------
 [_c] call AIC_fnc_updateGroups;
