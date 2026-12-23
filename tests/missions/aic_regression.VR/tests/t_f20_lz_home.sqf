@@ -4,6 +4,8 @@
 // to fly: it is put in the air over its LZ with the clock run down)
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "F20";
+// (the clocks below are set back by up to AIC_LZ_HOME s: a time before the start of the mission counts as not set)
+waitUntil { sleep 1; time > AIC_LZ_HOME + 10 };
 private _c = [west, [["useParadrop", false], ["useAirlift", false], ["useFastRope", false], ["heliTransportDistance", 1000], ["transportMinDistance", 1000]]] call AIC_T_cmd;
 private _gd = _c get "groupData";
 private _base = [0, -800] call AIC_T_at;
