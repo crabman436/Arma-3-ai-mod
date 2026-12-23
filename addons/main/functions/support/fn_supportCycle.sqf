@@ -34,6 +34,9 @@
         - enemies near a place we hold come first after that, and on an alarm
           the planned target on the way they come is fired at
           (AIC_fnc_firePlan);
+        - while an assault is forming up, the shells for the fire before it
+          are kept (AIC_fnc_gunReserve, also without "firePlan"), save for
+          enemies near a place of ours;
         - the side fires AIC_FIRE_ROUNDS_MIN rounds of high explosive in half
           an "artyCooldown" (a minute) at most ("heLog").
 
@@ -693,7 +696,7 @@ if (_useArty) then {
                 // the same magazine rule AIC_fnc_fireMission fires with
                 private _guns = [_grp, true, "HE"] call AIC_fnc_artyGuns;
                 // (its turn has come only against the enemy's guns)
-                if (_guns isNotEqualTo []) then { _batteries pushBack [_grp, _guns, _turn < _artyCooldown]; };
+                if (_guns isNotEqualTo []) then { _batteries pushBack [_grp, _guns, _turn < _artyCooldown, [_cmd, _grp] call AIC_fnc_gunReserve]; };
             } forEach _artyGroups;
             if (_batteries isNotEqualTo []) then {
                 private _fnc_artyFriendly = {
@@ -890,7 +893,10 @@ if (_useArty) then {
                         private _hits = 0;
                         {
                             _x params ["", "_bIdx", "_rawEta"];
-                            (_batteries select _bIdx) params ["_battGrp", "_battGuns"];
+                            (_batteries select _bIdx) params ["_battGrp", "_battGuns", "", "_spare"];
+                            // (the last shells are for the assault that is forming up, or for who comes to a place of ours)
+                            if (_isPrepShot || { [_cPos] call _fnc_atOurs }) then { _spare = 1e6; };
+                            if (_spare < 2) then { _why = "the last shells are for the assault that is forming up"; continue };
                             private _fireTarget = _target;
                             private _useLead = false;
                             if (_canLead && { _rawEta > 0 }) then {
@@ -937,7 +943,7 @@ if (_useArty) then {
                             };
                             // what is left of the side's rounds for now, shared with
                             // the batteries still to fire at the same place
-                            private _shots = _rounds;
+                            private _shots = _rounds min _spare;
                             private _maxGuns = 0;
                             if (_firePlan) then {
                                 private _left = call _fnc_roundsLeft;
@@ -945,7 +951,7 @@ if (_useArty) then {
                                 if (_isPrepShot) then {
                                     { _nGuns = _nGuns + count ((_batteries select (_x select 1)) select 1); } forEach (_ranked select [_forEachIndex + 1, (_quota - _hits - 1) max 0]);
                                 };
-                                _shots = _rounds min (floor (_left / (_nGuns max 1)));
+                                _shots = _shots min (floor (_left / (_nGuns max 1)));
                                 if (_shots < 2) then {
                                     _shots = 2;
                                     _maxGuns = floor (_left / 2);

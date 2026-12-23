@@ -544,6 +544,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `lateReports` | true | What a squad sees reaches the commander 15 to 75 seconds later, with a rough position and strength; a squad that is wiped out first has told nobody, and old reports fade (off: he knows at once and exactly) |
 | `airDefenceFirst` | true | The commander remembers known anti-air weapons. One that keeps his aircraft away, or stands near his next target, is shelled first (or attacked on the ground); helicopters and planes go in when it is destroyed or held down (see "Enemy air defences and guns"). Off: aircraft only stay away from anti-air weapons seen in the last few minutes |
 | `gunsMove` | true | Guns that fire are located within a minute and shelled by the enemy's guns, so batteries change position after every fire mission with high explosive (not after smoke or flares, and not while no enemy has guns): vehicles drive on, mortar crews carry their mortar (see "Enemy air defences and guns"). A battery answers the enemy's guns only when no assault waits for its fire or its smoke. Off: this commander's guns stay where they are and do not answer the enemy's |
+| `gunsKeepReserve` | true | While an assault is forming up, the guns that reach its place keep their last six rounds of high explosive each for the fire before it; only enemies near a place of ours get those too. Off: they fire at whatever is seen until nothing is left |
 | `gunsLeaveAtOnce` | true | Needs `gunsMove`. A battery that has fired before an assault changes position at once; the smoke for the assault comes from another battery, with a single one later or not at all. Off: it waits for the smoke where it fired from |
 | `ambushes` | true | A place near the enemy (a place he holds, or where he was seen in the last ten minutes) with three or more squads sends half a squad out to lie in wait at the road the enemy would come by (see "Ambushes, feints and early withdrawals"). Off: nobody goes out, and no mines are laid |
 | `feints` | true | While the main attack of an operation is on its way, one or two squads that can be spared show themselves at another enemy place, fire at it and do not go in, so the enemy's reserve goes the wrong way (needs `operations`) |
@@ -2697,6 +2698,7 @@ from the RPT:
   what is taken away after a fight and what is not (`t_cleanup`),
   what guns and aircraft spend their time on (`t_firesupport`), all batteries
   before an assault and in front of a held place (`t_fire_plan`),
+  the last shells kept for an assault (`t_gun_reserve`),
   two attacks and a helicopter that arrive together (`t_h_hour`),
   help on its way to a place that falls (`t_help`),
   squads from the rear for the next place after a loss (`t_second_line`),
