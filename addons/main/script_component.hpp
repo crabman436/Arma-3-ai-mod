@@ -443,6 +443,29 @@
 #define AIC_PURSUE_DIST 1500
 #define AIC_PURSUE_TIME 420
 #define AIC_PURSUE_PERIOD 8
+// an intruder at a place of ours (AIC_fnc_huntCycle, AIC_fnc_huntWatch): seen in the last FRESH s
+// within the place's radius + NEAR m, PREY groups at most, power WEAK at most with everybody within
+// radius + AROUND m. An armed vehicle and a team of MEN go (a squad of SMALL men or fewer goes as it is;
+// it and the quick-reaction force count as FIRST m nearer; a team may join LATE s after the start).
+// Every PERIOD s; the team stops SHOOT m from him, CLOSE m if it cannot see him from there; over when he is OUT m outside, not seen for LOST s,
+// after TIME s, for a group below WORN of its strength; the next hunt there AGAIN s after one without success
+#define AIC_HUNT_FRESH 90
+#define AIC_HUNT_NEAR 200
+#define AIC_HUNT_PREY 2
+#define AIC_HUNT_WEAK 8.5
+#define AIC_HUNT_AROUND 800
+#define AIC_HUNT_MEN 4
+#define AIC_HUNT_SMALL 5
+#define AIC_HUNT_FIRST 1000
+#define AIC_HUNT_LATE 90
+#define AIC_HUNT_PERIOD 5
+#define AIC_HUNT_SHOOT 150
+#define AIC_HUNT_CLOSE 60
+#define AIC_HUNT_OUT 400
+#define AIC_HUNT_LOST 90
+#define AIC_HUNT_TIME 480
+#define AIC_HUNT_WORN 0.5
+#define AIC_HUNT_AGAIN 60
 // enemy mines (AIC_fnc_mineCycle, mineHold, clearMines): a hit vehicle's men look LOOK m around, SPOTS
 // mined places at most; vehicles stop HOLD m short, WAIT s at most; CLEAR_MEN men from a squad
 // not farther than RANGE m, not with an enemy known within THREAT m, TEAMS at once, the next try

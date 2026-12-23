@@ -6,6 +6,8 @@
  *     - the objective record gets "alarmTime" (time) and "alarmPos" (the
  *       perceived position); AIC_fnc_garrisonCycle stands the garrison to
  *       on it, AIC_fnc_alarmPos gives the defenders a side to face;
+ *       "alarmTargets" (who was seen): AIC_fnc_huntCycle sends somebody
+ *       after a weak intruder at the start of the next cycle;
  *     - every group of the place (record "home" or "objective" is it) is
  *       woken and told about the targets (reveal), so its leader's own intel
  *       picks them up next cycle;
@@ -43,6 +45,7 @@ private _id = _obj getOrDefault ["id", ""];
 
 _obj set ["alarmTime", time];
 _obj set ["alarmPos", _where];
+_obj set ["alarmTargets", +_revealTargets];
 private _objPos = _obj getOrDefault ["pos", []];
 private _objR = _obj getOrDefault ["radius", 300];
 if (!(_objR isEqualType 0) || {_objR <= 0}) then {_objR = 300};

@@ -20,6 +20,8 @@
  *   2: NUMBER  - (optional) number of teams, default 2
  *   3: ARRAY   - (optional) exactly these men become the one new team (2 or
  *                more, not the leader; a small team such as lookouts)
+ *   4: BOOL    - (optional, with 3) the others keep their waypoints and
+ *                positions, only the chosen men get up, default false
  *
  * Returns:
  *   ARRAY - the new groups, [] if the group was not split
@@ -34,7 +36,8 @@ params [
     ["_cmd", createHashMap, [createHashMap]],
     ["_group", grpNull, [grpNull]],
     ["_teams", 2, [0]],
-    ["_chosen", [], [[]]]
+    ["_chosen", [], [[]]],
+    ["_keep", false, [false]]
 ];
 
 if (!isServer) exitWith {[]};
@@ -72,8 +75,20 @@ if (_newGroups isEqualTo []) exitWith {[]};
 
 // releases building positions, static guns and doStop before anybody leaves
 [_cmd, _group, false] call AIC_fnc_setGroupSim;
-[_group] call AIC_fnc_clearWaypoints;
-[_group, false] call AIC_fnc_setMarch;
+if (_pick && _keep) then {
+    // (as AIC_fnc_clearWaypoints does it, for these men alone)
+    {
+        private _man = _x;
+        {_man setVariable [_x, nil]} forEach ["AIC_garrisonPos", "AIC_buildingPos", "AIC_garrisonStance", "AIC_garrisonRetry", "AIC_garrisonHalt", "AIC_garrisonMoves", "AIC_garrisonSpot", "AIC_sentry"];
+        if (_man getVariable ["AIC_pathOff", false]) then {
+            _man setVariable ["AIC_pathOff", nil];
+            [_man, "enableAI", "PATH"] call AIC_fnc_do;
+        };
+    } forEach _chosen;
+} else {
+    [_group] call AIC_fnc_clearWaypoints;
+    [_group, false] call AIC_fnc_setMarch;
+};
 
 // deal the units out, the leader first so he stays with the original group
 private _dealt = (_alive select {_x isEqualTo _leader}) + (_alive - [_leader]);
@@ -109,6 +124,7 @@ private _new = [];
     };
     private _allLocal = (_team findIf { !local _x }) < 0;
     [_team, "joinSilent", _grp] call AIC_fnc_do;
+    if (_pick && _keep) then {[_team, "batch", [["doFollow", leader _grp], ["doWatch", objNull], ["setUnitPos", "AUTO"]]] call AIC_fnc_do};
     private _grpAlive = {alive _x} count (units _grp);
     if (_grpAlive == 0) then {
         // Leave remote-pending groups alive for async joinSilent, and do not
