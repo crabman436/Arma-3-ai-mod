@@ -6,13 +6,19 @@
         loaded config (server). The faction is the one most of the
         commander's group leaders belong to, so a modded army gets its own
         guns. Every public (scope 2) "StaticWeapon" of that faction is
-        sorted by its class name and config:
-          "AA"  - name or editorSubcategory with "_aa"
-          "AT"  - name with "_at_", "static_at" or "_atgm" (launcher on a tripod)
-          "GMG" - name with "gmg"
-          "HMG" - any other gun (high tripods preferred: they fire over
-                  sandbags), never a mortar or other artillery
-                  (artilleryScanner 1) or a weapon without magazines.
+        sorted by what its own magazines fire (names tell nothing in other
+        mods):
+          "AA"  - missiles made for aircraft (CfgAmmo airLock 2, or the gun's
+                  own "threat" is highest against air); behind them the
+                  anti-aircraft cannons (exploding bullets)
+          "AT"  - other missiles and rockets, and shells of a gun whose
+                  "threat" is highest against armour (recoilless guns)
+          "GMG" - other shells, up to the size of a grenade
+          "HMG" - bullets. High tripods first (they fire over sandbags), low
+                  ones last
+        Left out: mortars and other artillery (artilleryScanner 1), field
+        howitzers, drones, and what hurts nobody (AIC_fnc_isCombatMag):
+        searchlights, radars, designators.
         A role the faction has nothing for falls back to the vanilla gun of
         the side (B_ / O_ / I_ HMG_01_high, GMG_01_high, static_AT,
         static_AA), if that class exists. Cached per faction in AIC_ns
@@ -51,31 +57,48 @@ if (_key in _cache) exitWith { _cache get _key };
 
 private _roles = createHashMapFromArray [["HMG", []], ["GMG", []], ["AT", []], ["AA", []]];
 if (_faction isNotEqualTo "") then {
+    private _ammoRoot = configFile >> "CfgAmmo";
+    private _cannons = [];
     private _cfgs = "getNumber (_x >> 'scope') == 2 && { getText (_x >> 'faction') == _faction } && { (configName _x) isKindOf 'StaticWeapon' }"
         configClasses (configFile >> "CfgVehicles");
     {
         private _cls = configName _x;
-        private _n = toLowerANSI _cls;
-        private _sub = toLowerANSI getText (_x >> "editorSubcategory");
         if (getNumber (_x >> "artilleryScanner") == 1 || { getNumber (_x >> "isUav") == 1 }) then { continue };
-        // some real weapon magazine on some turret (not only a laser designator)
+        // the ammunition of its magazines that hurts somebody
         private _mags = [];
         { _mags append getArray (_x >> "magazines"); } forEach ("true" configClasses (_x >> "Turrets"));
-        _mags = _mags select { ((toLowerANSI _x) find "laserbatteries") < 0 };
-        if (_mags isEqualTo []) then { continue };
-        private _role = switch (true) do {
-            case ((_n find "_aa") >= 0 || { (_sub find "_aa") >= 0 }): { "AA" };
-            case ((_n find "_at_") >= 0 || { (_n find "static_at") >= 0 } || { (_n find "_atgm") >= 0 }): { "AT" };
-            case ((_n find "gmg") >= 0): { "GMG" };
-            default { "HMG" };
+        private _ammo = (_mags select { [_x] call AIC_fnc_isCombatMag }) apply { _ammoRoot >> getText (configFile >> "CfgMagazines" >> _x >> "ammo") };
+        if (_ammo isEqualTo []) then { continue };
+        private _sims = _ammo apply { toLowerANSI getText (_x >> "simulation") };
+        // [soft, armour, air]: what the gun is for
+        (getArray (_x >> "threat")) params [["_soft", 0, [0]], ["_armour", 0, [0]], ["_air", 0, [0]]];
+        private _forAir = _air >= 0.7 && { _air > _soft } && { _air > _armour };
+        private _role = call {
+            if ((_ammo findIf { getNumber (_x >> "airLock") >= 2 }) >= 0) exitWith { "AA" };
+            if ("shotmissile" in _sims || { "shotrocket" in _sims }) exitWith { ["AT", "AA"] select _forAir };
+            private _shells = _ammo select { (toLowerANSI getText (_x >> "simulation")) isNotEqualTo "shotbullet" };
+            if (_shells isNotEqualTo []) exitWith {
+                if (_armour >= 0.9 && { _armour > _soft }) exitWith { "AT" };
+                // a field gun is no post behind sandbags
+                ["GMG", ""] select ((_shells findIf { getNumber (_x >> "hit") >= 150 || { getNumber (_x >> "indirectHitRange") >= 12 } }) >= 0)
+            };
+            if (_forAir || { (_ammo findIf { getNumber (_x >> "indirectHit") >= 10 }) >= 0 }) exitWith { "CANNON" };
+            "HMG"
         };
-        (_roles get _role) pushBack _cls;
+        switch (_role) do {
+            case "": {};
+            case "CANNON": { _cannons pushBack _cls; };
+            default { (_roles get _role) pushBack _cls; };
+        };
     } forEach _cfgs;
-    // high tripods first: they fire over a sandbag wall
+    // high tripods first: they fire over a sandbag wall, one on a low tripod does not
     {
         private _l = _roles get _x;
-        _roles set [_x, (_l select { (toLowerANSI _x find "high") >= 0 }) + (_l select { (toLowerANSI _x find "high") < 0 })];
+        private _high = _l select { "high" in (toLowerANSI _x) };
+        private _low = (_l - _high) select { "low" in (toLowerANSI _x) || { "mini" in (toLowerANSI _x) } };
+        _roles set [_x, _high + (_l - _high - _low) + _low];
     } forEach ["HMG", "GMG"];
+    (_roles get "AA") append _cannons;
 };
 
 // vanilla fallback of the side

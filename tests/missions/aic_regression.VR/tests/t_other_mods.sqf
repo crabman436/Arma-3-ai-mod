@@ -46,6 +46,35 @@ _asked = 0;
 ];
 [_id, _wrong isEqualTo [] && { _asked >= 9 }, format ["which missions %1 shells are for (HE, smoke, light); wrong: %2", _asked, _wrong]] call AIC_T_check;
 
+// ---- the static guns of a faction by role: the first of each is the one that is set up
+_wrong = [];
+_asked = 0;
+{
+    _x params ["_man", "_side", "_want"];
+    if !(["CfgVehicles", _man] call _fnc_has) then { continue };
+    _asked = _asked + 1;
+    private _g = createGroup [_side, true];
+    _g createUnit [_man, [-700, -700] call AIC_T_at, [], 0, "NONE"];
+    private _roles = [createHashMapFromArray [["side", _side], ["groups", [_g]]]] call AIC_fnc_staticClasses;
+    {
+        _x params ["_role", "_words", ["_not", []]];
+        private _all = (_roles get _role) apply { toLowerANSI _x };
+        if (_all isEqualTo [] || { (_words findIf { _x in (_all select 0) }) < 0 } || { (_all findIf { private _c = _x; (_not findIf { _x in _c }) >= 0 }) >= 0 }) then {
+            _wrong pushBack [_man, _role, _all];
+        };
+    } forEach _want;
+    { deleteVehicle _x } forEach (units _g);
+    deleteGroup _g;
+} forEach [
+    ["B_Soldier_F", west, [["HMG", ["hmg_01_high"]], ["GMG", ["gmg_01_high"]], ["AT", ["static_at"]], ["AA", ["static_aa"]]]],
+    ["O_Soldier_F", east, [["HMG", ["hmg_01_high"]], ["GMG", ["gmg_01_high"]], ["AT", ["static_at"]], ["AA", ["static_aa"]]]],
+    ["I_soldier_F", independent, [["HMG", ["hmg_01_high"]], ["GMG", ["gmg_01_high"]], ["AT", ["static_at"]], ["AA", ["static_aa"]]]],
+    ["rhsusf_army_ucp_rifleman", west, [["HMG", ["m2static"], ["tow", "mk19"]], ["GMG", ["mk19"]], ["AT", ["tow"]], ["AA", ["stinger"]]]],
+    ["rhs_msv_rifleman", east, [["HMG", ["kord", "nsv", "dshk"], ["zu23", "kornet", "spg9", "ags"]], ["GMG", ["ags"]], ["AT", ["kornet", "metis", "spg9"], ["d30"]], ["AA", ["igla"]]]],
+    ["CUP_O_RU_Soldier_EMR", east, [["HMG", ["kord", "dshk", "nsv"], ["searchlight", "zu23", "spg9"]], ["GMG", ["ags"]], ["AT", ["metis", "kornet"], ["d30"]]]]
+];
+[_id, _wrong isEqualTo [] && { _asked >= 3 }, format ["static guns of %1 factions by role; wrong: %2", _asked, _wrong]] call AIC_T_check;
+
 // ---- weapons: every armed vehicle of the game's own armies stays armed
 _wrong = [];
 _asked = 0;
