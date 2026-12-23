@@ -813,6 +813,19 @@
 #define AIC_EVAC_RANGE 5000
 #define AIC_EVAC_REACH 100
 #define AIC_EVAC_LOAD 20
+// the collecting point for them (AIC_fnc_woundedPoint): m a man is carried there at most and s
+// that may take, m behind the assembly area, men a squad needs to spare a bearer; a truck comes
+// for MEN men there, or WAIT s after the first one; it waits LOAD s for a man still being
+// carried, goes on to one NEXT m away at most; s without anybody until it is given up
+#define AIC_POINT_RANGE 600
+#define AIC_POINT_TIME 420
+#define AIC_POINT_BACK 120
+#define AIC_POINT_SQUAD 4
+#define AIC_POINT_MEN 3
+#define AIC_POINT_WAIT 180
+#define AIC_POINT_LOAD 120
+#define AIC_POINT_NEXT 800
+#define AIC_POINT_KEEP 900
 // ammunition of squads (AIC_fnc_squadAmmoCycle): shares below which one is filled up,
 // gets a truck and counts for less, is sent into no attack; m round a supply point;
 // truck filling a whole squad takes

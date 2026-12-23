@@ -6,7 +6,13 @@
  *   (AIC_fnc_manUp). Anybody else can only stop the bleeding (entry state
  *   "STABLE") and then carries him back (AIC_fnc_carryMan): to the road if
  *   there is one within AIC_WOUND_CARRY m, where a truck can pick him up,
- *   else as far away from the enemy.
+ *   else as far away from the enemy. With a collecting point (entry key
+ *   "point", AIC_fnc_woundedPoint) he carries him there instead, if his squad
+ *   has AIC_POINT_SQUAD men or more and no other bearer (unit variable
+ *   "AIC_bearer") on the way: in legs of AIC_WOUND_CARRY_TIME s, a few steps
+ *   to the side when something is in the way. When the point is given up
+ *   meanwhile (the enemy is near it) he goes on to another one; without one,
+ *   or when his squad drives off or falls back, he puts the man down.
  *   He gives up when he is hit himself, or cannot get there in 60 s.
  *
  * Parameters:
@@ -46,7 +52,8 @@ if (call _able && {(_h distance _u) < 3.5}) then {
     [_h, "doStop"] call AIC_fnc_do;
     [_h, "setDir", _h getDir _u] call AIC_fnc_do;
     [_h, "playActionNow", "medicStart"] call AIC_fnc_do;
-    sleep ([14, 8] select _medic);
+    // (a bandaged man is only picked up)
+    sleep ([[14, 3] select (_was isEqualTo "STABLE"), 8] select _medic);
     if (alive _h) then {[_h, "playActionNow", "medicStop"] call AIC_fnc_do};
     if (call _able) then {
         _state = "STABLE";
@@ -58,6 +65,32 @@ if (call _able && {(_h distance _u) < 3.5}) then {
             private _p = getPosATL _u;
             private _road = [_p, AIC_WOUND_CARRY] call AIC_fnc_roadPos;
             private _onRoad = (_p nearRoads 12) isNotEqualTo [];
+            private _point = _entry getOrDefault ["point", []];
+            private _mates = (units _h) select {alive _x && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x}};
+            if (_point isNotEqualTo [] && {(_u distance2D _point) > 25} && {count _mates >= AIC_POINT_SQUAD} && {(_mates findIf {_x getVariable ["AIC_bearer", false]}) < 0}) exitWith {
+                _h setVariable ["AIC_bearer", true];
+                _entry set ["carried", (_entry getOrDefault ["carried", 0]) + 1];
+                private _aim = _point getPos [2 + random 4, random 360];
+                private _end = time + AIC_POINT_TIME;
+                private _tries = 0;
+                while {call _able && {(_u distance2D _aim) > 6} && {_tries < 6} && {time < _end}} do {
+                    _entry set ["treatAt", time];
+                    if (([_h, _u, _aim] call AIC_fnc_carryMan) < 15 && {(_u distance2D _aim) > 6}) then {
+                        _tries = _tries + 1;
+                        if (call _able) then {[_h, _u, _h getPos [15, (_h getDir _aim) + ([70, -70, 110] select (_tries % 3))]] call AIC_fnc_carryMan};
+                    };
+                    sleep 1;
+                    if (((_cmd getOrDefault ["woundedPoints", []]) findIf {(_x get "pos") isEqualTo _point}) < 0) then {
+                        _point = if (([_cmd, "woundedPoint"] call AIC_fnc_getSetting) isEqualTo true) then {[_cmd, getPosATL _u] call AIC_fnc_woundedPoint} else {[]};
+                        _entry set ["point", _point];
+                        if (_point isEqualTo []) then {break};
+                        _aim = _point getPos [2 + random 4, random 360];
+                    };
+                    private _rec = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue (group _h), createHashMap];
+                    if ((_rec getOrDefault ["task", ""]) in ["TRANSPORTED", "RETREAT"]) then {break};
+                };
+                _h setVariable ["AIC_bearer", nil];
+            };
             if (!_onRoad) then {
                 private _to = if ((_road distance2D _p) > 1) then {_road} else {
                     private _threat = [_cmd, _p, 600] call AIC_fnc_nearestThreat;
@@ -77,7 +110,8 @@ if (_pathOff && {call _same}) then {
     // back to the post he was put at, unless his squad gets another order
     [_h, "doMove", _from] call AIC_fnc_do;
     _t = time;
-    waitUntil {sleep 1; !alive _h || {!(call _same)} || {(_h distance _from) < 2} || {(time - _t) > 40}};
+    private _limit = 40 max ((_h distance2D _from) / 2);
+    waitUntil {sleep 1; !alive _h || {!(call _same)} || {(_h distance _from) < 2} || {(time - _t) > _limit}};
     if !(call _same) exitWith {[_h, "doFollow", leader _h] call AIC_fnc_do};
     if (_h getVariable ["AIC_pathOff", false]) then {[_h, "disableAI", "PATH"] call AIC_fnc_do};
 } else {

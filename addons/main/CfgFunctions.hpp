@@ -43,6 +43,7 @@ class CfgFunctions
             class carryMan {};
             class woundedCycle {};
             class truckGivenUp {};
+            class woundedPoint {};
             class manSurrender {};
             class surrenderCycle {};
             class availableGroups {};
