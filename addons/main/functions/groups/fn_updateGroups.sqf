@@ -566,6 +566,7 @@ if (_useMorale) then {
 // may wake groups and change records); with "recoverBroken" infantry falls back
 // to a rally spot about a kilometre away, from where AIC_fnc_recoverCycle takes it home
 private _recover = ([_commander, "recoverBroken"] call AIC_fnc_getSetting) isEqualTo true;
+private _together = ([_commander, "fallBackTogether"] call AIC_fnc_getSetting) isEqualTo true;
 private _defSmokeOn = (([_commander, "useSmoke"] call AIC_fnc_getSetting) isEqualTo true)
     && { ([_commander, "useArtillery"] call AIC_fnc_getSetting) isEqualTo true };
 {
@@ -589,6 +590,8 @@ private _defSmokeOn = (([_commander, "useSmoke"] call AIC_fnc_getSetting) isEqua
             };
         };
     };
+    // (the neighbours keep the enemy's heads down)
+    if (_together) then {[_commander, _grp] call AIC_fnc_coverRetreat};
     if (_recover && { _gType isEqualTo "INF" }) then {
         private _rs = [_commander, _grp, _threat] call AIC_fnc_rallySpot;
         if (_rs isEqualTo []) then {continue};

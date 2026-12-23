@@ -69,6 +69,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_ride_phase.sqf",
     "tests\t_broken_ride.sqf",
     "tests\t_recover_base.sqf",
+    "tests\t_fall_back.sqf",
     "tests\t_rally_intel.sqf",
     "tests\t_soak.sqf"
 ]] call AIC_T_run;

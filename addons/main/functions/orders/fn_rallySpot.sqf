@@ -5,7 +5,10 @@
  *   "recoverBroken"; AIC_fnc_updateGroups orders the retreat,
  *   AIC_fnc_recoverCycle takes it from there). A held place behind the
  *   group (AIC_fnc_rallyPoint) within AIC_RALLY_SPOT_NEAR is the spot:
- *   it is safe and has a garrison. Otherwise a spot of its own about
+ *   it is safe and has a garrison. Otherwise, with "fallBackTogether", the
+ *   spot of another squad that broke within AIC_RALLY_SHARE m of here a
+ *   short while ago, when it is not towards the threat and still quiet.
+ *   Otherwise a spot of its own about
  *   AIC_RALLY_SPOT_DIST m away from the threat: cover (forest, trees,
  *   high ground, no houses; AIC_fnc_bestPlace within 300 m of the ideal
  *   point), dry, with no known threat within AIC_RALLY_SPOT_CLEAR m; the
@@ -54,6 +57,29 @@ if (_rally isNotEqualTo [] && {_rallyObj isNotEqualTo ""} && {(_rally distance2D
 // (a rally point this far is no use to a broken squad on foot; its record is cleared)
 _rec set ["rallyObj", ""];
 _rec set ["rallyHq", false];
+
+// --- with the others from this fight ---------------------------------------------------
+private _shared = [];
+if (([_cmd, "fallBackTogether"] call AIC_fnc_getSetting) isEqualTo true) then {
+    private _nearest = AIC_RALLY_SPOT_NEAR;
+    {
+        if !(_x isEqualType createHashMap) then {continue};
+        private _rc = _x getOrDefault ["recover", createHashMap];
+        private _broke = _x getOrDefault ["brokenPos", []];
+        if (count _rc == 0 || {(_x getOrDefault ["group", grpNull]) isEqualTo _group} || {!((_rc getOrDefault ["phase", ""]) in ["RALLY", "WAIT"])}
+            || {(_rc getOrDefault ["place", ""]) isNotEqualTo ""} || {(time - (_rc getOrDefault ["time", -1e6])) > AIC_RALLY_SHARE_TIME}
+            || {count _broke < 2} || {(_broke distance2D _lPos) > AIC_RALLY_SHARE}) then {continue};
+        private _s = _rc getOrDefault ["spot", []];
+        if (count _s < 2) then {continue};
+        private _d = _s distance2D _lPos;
+        if (_d >= _nearest) then {continue};
+        if (_threat isNotEqualTo [] && {_d > 200} && {(abs (((_lPos getDir _s) - (_lPos getDir _threat) + 540) % 360 - 180)) < AIC_RALLY_THREAT_CONE}) then {continue};
+        if (([_cmd, _s, AIC_RALLY_SPOT_CLEAR] call AIC_fnc_nearestThreat) isNotEqualTo []) then {continue};
+        _nearest = _d;
+        _shared = [+_s, _rc getOrDefault ["base", ""], ""];
+    } forEach (values (_cmd getOrDefault ["groupData", createHashMap]));
+};
+if (_shared isNotEqualTo []) exitWith {_shared};
 
 // --- a spot of its own, a kilometre from the threat --------------------------------------
 private _side = _cmd getOrDefault ["side", sideUnknown];

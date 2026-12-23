@@ -39,6 +39,8 @@
  *   after the last refresh here, so the fire stops within a cycle of the
  *   assault ending) or a new order clears the variable
  *   (AIC_fnc_clearWaypoints, so a group sent in stops suppressing at once).
+ *   A group without a target here goes on covering a squad that falls back
+ *   (AIC_fnc_coverRetreat).
  *   Groups with a player and groups that are not on their overwatch spot
  *   yet (leader farther than 60 m from the HOLD waypoint, still driving up)
  *   are left alone.
@@ -92,6 +94,11 @@ private _sbf = _attacking select {
     }
 };
 if (_sbf isEqualTo []) exitWith {0};
+// nothing to fire at here (covering fire for a squad beside it goes on: AIC_fnc_coverRetreat)
+private _fnc_stop = {
+    params ["_g"];
+    if ((_g getVariable ["AIC_suppress", []]) param [2, ""] isNotEqualTo "COVER") then {_g setVariable ["AIC_suppress", nil]};
+};
 
 // --- friendlies near the objective: the assault, players, allies -------------
 private _fnc_friendlySide = {
@@ -182,7 +189,7 @@ if (_targets isEqualTo [] && {(time - _goTime) <= AIC_SUPPRESS_OPENING}) then {
     } forEach [0, -25, 25];
 };
 if (_targets isEqualTo []) exitWith {
-    { (_x get "group") setVariable ["AIC_suppress", nil]; } forEach _sbf;
+    { [_x get "group"] call _fnc_stop; } forEach _sbf;
     0
 };
 
@@ -210,7 +217,7 @@ if (_targets isEqualTo [] && {_hadTargets}) then {
     };
 };
 if (_targets isEqualTo []) exitWith {
-    { (_x get "group") setVariable ["AIC_suppress", nil]; } forEach _sbf;
+    { [_x get "group"] call _fnc_stop; } forEach _sbf;
     0
 };
 
@@ -336,7 +343,7 @@ private _given = 0;
         if (_picked isNotEqualTo []) then {_jobs pushBack [_u, _picked]};
     } forEach _shooters;
     if (_jobs isEqualTo []) then {
-        _g setVariable ["AIC_suppress", nil];
+        [_g] call _fnc_stop;
         continue;
     };
 

@@ -226,6 +226,21 @@
 #define AIC_RECOVER_TIMEOUT 1800
 // s it waits for a ride per m of the way home, at most (the walk takes about as long)
 #define AIC_RECOVER_WALK 0.6
+// falling back together (rallySpot, recoverCycle, coverRetreat): a squad that breaks within SHARE m of
+// where another one broke goes to the same spot, up to SHARE_TIME s later; who is there waits for the
+// others MEET s at most. (joinRemnants) JOIN_SETTLE: s until the men of a squad that took others in
+// are counted right, also on a headless client. The neighbours: SQUADS of them within NEAR m fire for TIME s, MEN of a squad,
+// at enemies within RANGE m of the broken squad seen in the last FRESH s
+#define AIC_RALLY_SHARE 700
+#define AIC_RALLY_SHARE_TIME 600
+#define AIC_RALLY_MEET 300
+#define AIC_JOIN_SETTLE 10
+#define AIC_COVER_SQUADS 2
+#define AIC_COVER_NEAR 300
+#define AIC_COVER_TIME 40
+#define AIC_COVER_MEN 4
+#define AIC_COVER_RANGE 450
+#define AIC_COVER_FRESH 60
 #define AIC_SENTRY_RANGE 700
 #define AIC_ALARM_TIME 300
 #define AIC_ALARM_REPEAT 60
