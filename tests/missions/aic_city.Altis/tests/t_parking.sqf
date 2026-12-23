@@ -98,7 +98,11 @@ sleep 1;
     private _t1 = time;
     waitUntil { sleep 5; [_c] call AIC_fnc_monitorOrders; ({ ((_gd get hashValue (_x select 1)) getOrDefault ["garrisonDone", false]) isEqualTo true } count _trucks) == 3 || { time - _t1 > 330 } };
     private _in = { private _v = _x select 0; alive _v && { (_v distance2D ((_v getVariable ["AIC_vehPost", [[0, 0, 0]]]) select 0)) < 20 } } count _trucks;
-    [_id, _in >= 2, format ["%1: %2 of 3 vehicles parked after %3 s, the two nearest %4 m apart", _name, _in, round (time - _t1), round ([_trucks apply { getPosATL (_x select 0) }] call _fnc_near)]] call AIC_T_check;
+    [_id, _in >= 2, format ["%1: %2 of 3 vehicles parked after %3 s, the two nearest %4 m apart (%5)", _name, _in, round (time - _t1), round ([_trucks apply { getPosATL (_x select 0) }] call _fnc_near), (_trucks apply {
+        private _v = _x select 0;
+        (_v getVariable ["AIC_vehPost", [[0, 0, 0], 0]]) params ["_at"];
+        format ["%1 m off, %2 at %3 to %4", round (_v distance2D _at), typeOf _v, mapGridPosition _v, mapGridPosition _at]
+    }) joinString "; "]] call AIC_T_check;
     { deleteVehicleCrew (_x select 0); deleteVehicle (_x select 0) } forEach _trucks;
 } forEach [
     ["Kavala", [3600, 13100, 0], ["NameCityCapital", "NameCity"], 500, 15],

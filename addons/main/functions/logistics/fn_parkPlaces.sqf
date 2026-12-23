@@ -8,7 +8,8 @@
  *     - ROW: up to four places side by side on open flat ground near a
  *       building or a road, facing the road. Bases and airfields have most
  *       of them; the rows farthest out have room for armour ("ARMOR").
- *     - HOUSE: beside the wall of a building, along it, a road near by.
+ *     - HOUSE: beside the wall of a building, along it, with a clear way in
+ *       from a road near by (no garden wall or fence between).
  *     - STREET: on the verge of a street, along it.
  *   A town has HOUSE and STREET sites, as many as it has houses for; a
  *   village one to a few. The sites are taken so that each is as far as
@@ -82,6 +83,24 @@ private _fnc_clear = {
     && {(lineIntersectsSurfaces [[_p select 0, _p select 1, _z + 6], [_p select 0, _p select 1, _z - 0.5], objNull, objNull, true, 1, "GEOM", "FIRE"]) isEqualTo []}
 };
 
+// the way in: from a piece of road near by, as wide as a vehicle, nothing in
+// it at bumper height (garden walls, fences, the building itself)
+private _fnc_wayIn = {
+    params ["_p"];
+    ((_p nearRoads AIC_PARK_ROAD) findIf {
+        private _q = getPosATL _x;
+        private _dir = _p getDir _q;
+        ([-1.6, 0, 1.6] findIf {
+            private _a = _p getPos [_x, _dir + 90];
+            private _b = _q getPos [_x, _dir + 90];
+            ((lineIntersectsSurfaces [
+                [_a select 0, _a select 1, (getTerrainHeightASL _a) + 0.6], [_b select 0, _b select 1, (getTerrainHeightASL _b) + 0.6],
+                objNull, objNull, true, 3, "GEOM", "FIRE"
+            ]) findIf {!isNull (_x select 2)}) >= 0
+        }) < 0
+    }) >= 0
+};
+
 // --- the sites: [middle, places, type, merit] ---------------------------------------
 private _sites = [];
 // beside a building (evenly over the whole place)
@@ -101,7 +120,7 @@ for "_i" from 0 to ((count _houses) - 1) step _step do {
         _p = [_p select 0, _p select 1, 0];
         private _near = _p nearRoads AIC_PARK_ROAD;
         if (_near isEqualTo []) then {continue};
-        if ([_p] call _fnc_groundOk && {[_p, _hd + _along] call _fnc_clear}) exitWith {
+        if ([_p] call _fnc_groundOk && {[_p, _hd + _along] call _fnc_clear} && {[_p] call _fnc_wayIn}) exitWith {
             // nose towards the road, as far as the wall lets it
             private _rd = _p getDir (_near select 0);
             private _dir = _hd + _along;
@@ -122,7 +141,7 @@ if (!_isBase) then {
         {
             private _p = _m getPos [_w / 2 + 2, _dir + _x];
             _p = [_p select 0, _p select 1, 0];
-            if ([_p] call _fnc_groundOk && {[_p, _dir] call _fnc_clear}) exitWith {
+            if ([_p] call _fnc_groundOk && {[_p, _dir] call _fnc_clear} && {[_p] call _fnc_wayIn}) exitWith {
                 _sites pushBack [_p, [[_p, [_dir, _dir + 180] select (_x < 0)]], "STREET", 0];
             };
         } forEach [90, -90];

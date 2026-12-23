@@ -28,7 +28,10 @@
  *       when it moves more than 45 degrees ("garrisonWatchDir").
  *     - a group in its parking places (record "inPark", AIC_fnc_parkVehicles): each vehicle
  *       that stands within 2 x AIC_VEHPOST_NEAR of its place is put straight
- *       into it once, while no player is within AIC_FORT_PLAYER_NEAR.
+ *       into it once, while no player is within AIC_FORT_PLAYER_NEAR. One
+ *       that stopped short of its place for good gives it up ("parkBad" of
+ *       the objective) and the group is given others, twice per objective
+ *       (record "parkMoves": [objective, times]).
  *   AIC_fnc_dynSimCycle parks such a group only once it is done.
  *
  * Parameters:
@@ -202,6 +205,11 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
 
 // --- the vehicles: stop each at its post ---------------------------------------------------
 private _moving = 0;
+private _inPark = (_rec getOrDefault ["inPark", false]) isEqualTo true;
+private _objective = _rec getOrDefault ["objective", ""];
+(_rec getOrDefault ["parkMoves", ["", 0]]) params ["_movedAt", "_moves"];
+if (_movedAt isNotEqualTo _objective) then {_moves = 0};
+private _giveUp = [];
 {
     private _v = _x;
     if (_v getVariable ["AIC_vehPosted", false]) then {continue};
@@ -209,8 +217,9 @@ private _moving = 0;
     private _d = _v distance2D _p;
     private _spd = abs (speed _v);
     // at its post: on the spot and slowing down (a car driving through at
-    // speed is not there yet), or halted within 3 x the post radius of it
-    private _there = (_d < AIC_VEHPOST_NEAR && {_spd < 8}) || {_d < (3 * AIC_VEHPOST_NEAR) && {_spd < 0.5}};
+    // speed is not there yet), or halted within 3 x the post radius of it (2 x
+    // of a parking place: from there it is put straight into it)
+    private _there = (_d < AIC_VEHPOST_NEAR && {_spd < 8}) || {_d < (([3, 2] select _inPark) * AIC_VEHPOST_NEAR) && {_spd < 0.5}};
     private _stopped = _spd < 0.5;
     private _retried = _v getVariable ["AIC_vehPostRetry", false];
     if (!_there && {_stopped} && {_age > 30} && {!_retried} && {_age < AIC_VEHPOST_TIMEOUT}) then {
@@ -222,6 +231,11 @@ private _moving = 0;
             if (_crewStop isNotEqualTo []) then {[_crewStop, "doStop"] call AIC_fnc_do};
         };
         [_v, "doMove", _p] call AIC_fnc_do;
+        _moving = _moving + 1;
+        continue;
+    };
+    if (_inPark && {!_there} && {_stopped} && {_retried} && {_age > 60} && {_moves < 2} && {_d > (2 * AIC_VEHPOST_NEAR)}) then {
+        _giveUp pushBack _v;
         _moving = _moving + 1;
         continue;
     };
@@ -243,6 +257,22 @@ private _moving = 0;
         _moving = _moving + 1;
     };
 } forEach _vehicles;
+if (_giveUp isNotEqualTo []) exitWith {
+    private _objRec = [_cmd, _objective] call AIC_fnc_getObjective;
+    private _claims = _objRec getOrDefault ["parkClaims", createHashMap];
+    private _bad = _objRec getOrDefault ["parkBad", []];
+    _objRec set ["parkBad", _bad];
+    {
+        if (((_claims get _x) select 0) in _giveUp) then {
+            _claims deleteAt _x;
+            _bad pushBackUnique _x;
+        };
+    } forEach (keys _claims);
+    _rec set ["parkMoves", [_objective, _moves + 1]];
+    ["parking: %1 of group %2 cannot get to its place at '%3', another one", [count _giveUp, groupId _group, _objRec getOrDefault ["name", ""]]] call AIC_fnc_log;
+    [_cmd, _group, "DEFEND", _objRec getOrDefault ["pos", _rec getOrDefault ["taskPos", []]], _objective, true] call AIC_fnc_issueOrder;
+    false
+};
 if (_moving > 0) exitWith {
     // re-spawn the watcher if an engagement / HC handover cleared it before all posts settled
     if (

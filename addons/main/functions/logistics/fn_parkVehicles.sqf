@@ -10,7 +10,8 @@
  *   With a threat known the far side of the place is taken.
  *   A vehicle keeps its place while its group is at home here or defends
  *   this place, also while it is away (objective key "parkClaims": place
- *   index -> [vehicle, group, kind]).
+ *   index -> [vehicle, group, kind]). A place a vehicle could not get to
+ *   (objective key "parkBad", AIC_fnc_monitorVehiclePosts) is not used again.
  *   The first row in use is also written to "parkSlots" / "parkDir" (the
  *   camouflage net, AIC_fnc_fortifyCycle).
  *
@@ -63,6 +64,7 @@ private _id = _obj getOrDefault ["id", ""];
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 private _claims = _obj getOrDefault ["parkClaims", createHashMap];
 _obj set ["parkClaims", _claims];
+private _bad = _obj getOrDefault ["parkBad", []];
 
 // --- claims that lapsed: the vehicle or its crew is gone, or the group belongs elsewhere
 {
@@ -99,7 +101,7 @@ private _first = [];
     if (_pick < 0) then {
         private _best = 1e9;
         {
-            if (_forEachIndex in _claims) then {continue};
+            if (_forEachIndex in _claims || {_forEachIndex in _bad}) then {continue};
             _x params ["_p", "", "_for", "_site", "_type"];
             (_used getOrDefault [_site, [0, []]]) params ["_n", "_kinds"];
             private _cost = if (_first isEqualTo []) then {

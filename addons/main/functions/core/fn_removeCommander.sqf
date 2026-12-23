@@ -76,6 +76,7 @@ private _toWake = (_cmd getOrDefault ["groups", []]) select { _x isEqualType grp
         _x deleteAt "parkSlotsClaims";
         _x deleteAt "parkDir";
         _x deleteAt "parkClaims";
+        _x deleteAt "parkBad";
     };
 } forEach (_cmd getOrDefault ["objectives", []]);
 
