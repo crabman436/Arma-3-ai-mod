@@ -77,12 +77,19 @@ private _fnc_clear = {
     }) < 0
 };
 
+// (not on the other side of a hangar's wall)
+private _fnc_open = {
+    params ["_p"];
+    private _z = [0, 0, 1];
+    (lineIntersectsSurfaces [(ATLToASL [_c select 0, _c select 1, 0]) vectorAdd _z, (ATLToASL _p) vectorAdd _z, _truck, _air, true, 1, "GEOM", "FIRE"]) isEqualTo []
+};
+
 (_air worldToModel (getPosATL _truck)) params ["_tx", "_ty"];
 private _near = [-1, 1] select (_tx >= 0);
 private _places = [[_near, [_near * _off, 0] call _fnc_at, _d], [-_near, [-_near * _off, 0] call _fnc_at, _d], [2, [0, -_back] call _fnc_at, _d + 90]];
 private _good = _places select {
     _x params ["_n", "_p", "_dir"];
-    !(_n in _used) && {[_p] call _fnc_free} && {[_p, _dir] call _fnc_clear}
+    !(_n in _used) && {[_p] call _fnc_free} && {[_p, _dir] call _fnc_clear} && {[_p] call _fnc_open}
 };
 if (3 in _used) then {_good = []};
 private _pick = _good findIf {!([_x select 1] call AIC_fnc_onRunway)};
