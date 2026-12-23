@@ -5,6 +5,7 @@
 #   tests/run-arma-tests.sh                      # all default missions below
 #   MISSIONS=aic_scenarios.Stratis SOAK=240 tests/run-arma-tests.sh
 #   MISSIONS=aic_stress.Altis SOAK=600 GROUPS_PER_SIDE=80 tests/run-arma-tests.sh   (load test)
+#   MISSIONS=aic_battle.Altis SOAK=2700 tests/run-arma-tests.sh   (113 against 102 groups at Kavala)
 #   HC=2 MISSIONS=aic_stress.Altis tests/run-arma-tests.sh   (with 2 headless clients)
 #   ONLY=t_hc HC=1 MISSIONS=aic_regression.VR tests/run-arma-tests.sh   (only matching test files)
 #   MODS="@CBA_A3;@ace" ONLY=t_fastrope MISSIONS=aic_scenarios.Stratis tests/run-arma-tests.sh

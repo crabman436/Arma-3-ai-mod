@@ -1094,7 +1094,7 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 | Status | IN_PROGRESS |
 | Found on / reported by | 2026-12-22 / Claude (Opus 5.6), from the maintainer's goal for the mod |
 | Last updated | 2026-12-22 |
-| Confidence | Source trace only; step 1 measures it in-game |
+| Confidence | Points 2-5 seen in-game (step 1 baseline below); 1, 6 and 7 from the source only |
 | Owner / claim token | Claude (Opus 5.6) / `claude/large-battles` |
 | Claimed at / expires at (UTC) | 2026-12-23T02:25:00Z / 2026-12-25T02:25:00Z |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
@@ -1134,6 +1134,7 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-22 | Claude (Opus 5.6) | Created → IN_PROGRESS | Code review of `d0ab36d` for large battles; nothing measured yet. |
+| 2026-12-22 | Claude (Opus 5.6) | Step 1: baseline measured | `aic_battle.Altis`, SOAK=2700, mod code of `d0ab36d`, Arma 3 2.22 dedicated server, no headless client, no script errors. **Attackers (113 groups):** 1 % of the land groups out after 2 min, 7 % after 5, 12 % after 10, 20 % after 20 and 30; never more than 22 of 84 out or 9 attacking; half of the 41 groups that ever left had their first order after 859 s; the first attacks went to empty villages; 7 villages held after 45 min, Kavala not taken. **Defenders (102 groups):** half of them in position after 541 s, never 80 %; 1 of 13 vehicles with a post until the alarm at 21 min; 48 of 98 groups on patrol until then; then 95 on DEFEND, 14-28 % in position and up to 22 of 69 squads within 15 m of another. **Speed:** a cycle took 11.8 s (west) and 6.4 s (independent) on average, 9.0 s and 2.4 s of it in `gatherIntel`; FPS 21 on average, lowest 18 (29 without commanders). The defenders' position numbers of this run are somewhat too good: squads stored by the unit cache counted as in position. |
 
 <a id="f14"></a>
 
