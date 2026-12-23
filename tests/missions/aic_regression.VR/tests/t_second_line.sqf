@@ -177,6 +177,17 @@ private _all = _m getOrDefault ["guardMost", 0];
 [] call _fnc_threats;
 private _there = [_m, "present"] call _fnc_of;
 private _worn = _m getOrDefault ["guardMost", 0];
+// (a broken squad gets the base as its home on the way back; it still counts there, and also when it is whole again)
+private _hurt = (_ofM select 2) call _fnc_rec;
+{ _hurt set _x } forEach [["recover", createHashMapFromArray [["phase", "WALK"]]], ["home", AIC_BASE_ID], ["objective", AIC_BASE_ID]];
+private _fewer = [_m, "present"] call _fnc_of;
+private _broke = [_m get "guardMost"];
+_hurt deleteAt "recover";
+[_m, "present"] call _fnc_of;
+_broke pushBack (_m get "guardMost");
+{ _hurt set [_x, _m get "id"] } forEach ["home", "objective"];
+[_id, _fewer < _there - 7 && { (_broke findIf { abs (_x - _all) > 0.1 }) < 0 },
+    format ["one more squad of M is broken and goes home to the base: %1 are left there, and %2 still count", _fewer, _broke]] call AIC_T_check;
 _m set ["fightTime", time - AIC_GUARD_REST - 1];
 [_m, "present"] call _fnc_of;
 [_id, abs (_all - _worn) < 0.1 && { _there < _all - 7 } && { abs ((_m get "guardMost") - _there) < 0.1 },

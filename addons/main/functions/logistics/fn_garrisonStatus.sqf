@@ -347,6 +347,12 @@ private _countedReinf = createHashMap;
     private _most = 0;
     {
         (_was get _x) params ["_grp", "_power"];
+        // (broken, and on its way back to a base that is its home now, AIC_fnc_recoverCycle: counts like a dead one)
+        if (!(_x in _here) && { count ((_groupData getOrDefault [_x, createHashMap]) getOrDefault ["recover", createHashMap]) > 0 }) then {
+            _was set [_x, [grpNull, _power]];
+            _most = _most + _power;
+            continue;
+        };
         private _left = !(_x in _here) && { !isNull _grp } && { ((units _grp) findIf { alive _x }) >= 0 } && {
             private _rec = _groupData getOrDefault [_x, createHashMap];
             (_rec getOrDefault ["home", ""]) isNotEqualTo _id
