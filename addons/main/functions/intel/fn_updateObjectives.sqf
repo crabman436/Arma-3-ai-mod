@@ -170,7 +170,6 @@ private _kept = [];
 if (count _kept < count _objectives) then {
     _objectives = _kept;
     _cmd set ["objectives", _objectives];
-    _cmd set ["garrisonsTime", -1e6];
     private _index = _cmd getOrDefault ["objectiveIndex", createHashMap];
     if (_index isEqualType createHashMap) then {
         { _index deleteAt _x; } forEach _removedIds;
@@ -355,7 +354,6 @@ private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select {
                     _obj set ["lostTime", _now];
                 };
             };
-            _cmd set ["garrisonsTime", -1e6];
             if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
                 ["updateObjectives: %1 '%2' owner %3 -> %4 (%5)", [
                     _cmdSide, _obj getOrDefault ["name", ""], _prevOwner, _owner, _counts toArray false
