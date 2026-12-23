@@ -29,7 +29,7 @@ params [["_cmd", createHashMap, [createHashMap]], ["_rec", createHashMap, [creat
 if (!isServer || {!(([_cmd, "convoyEscorts"] call AIC_fnc_getSetting) isEqualTo true)}) exitWith {grpNull};
 private _basePos = _base getOrDefault ["pos", []];
 private _leader = [_rec getOrDefault ["group", grpNull], false] call AIC_fnc_groupLeader;
-private _truck = if (isNull _leader) then {objNull} else {objectParent _leader};
+private _truck = [_leader] call AIC_fnc_vehicleOf;
 if (isNull _truck || {count _basePos < 2}) exitWith {grpNull};
 if (([_cmd, _basePos] call AIC_fnc_nearestThreat) isNotEqualTo []) exitWith {grpNull};
 

@@ -103,7 +103,7 @@ private _fetching = [];
         private _p = _x getOrDefault ["point", []];
         (_x get "state") isEqualTo "TREAT" && {_p isNotEqualTo []} && {(_p distance2D _at) < 30} && {((_x get "unit") distance2D _at) < 250}
     }) >= 0} && {([_cmd, _at, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isEqualTo []}) then {continue};
-    private _truck = objectParent ([_x get "group", false] call AIC_fnc_groupLeader);
+    private _truck = [[_x get "group", false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
     private _room = _truck emptyPositions "cargo";
     private _taken = 0;
     {

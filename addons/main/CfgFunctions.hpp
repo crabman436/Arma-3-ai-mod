@@ -28,6 +28,7 @@ class CfgFunctions
             class registerGroups {};
             class classifyGroup {};
             class driverOf {};
+            class vehicleOf {};
             class newGroupRecord {};
             class refillGroup {};
             class splitPassengers {};

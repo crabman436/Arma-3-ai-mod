@@ -172,7 +172,7 @@ if (_type in ["MOTOR", "MECH", "ARMOR"] && {_vehPosts isNotEqualTo []}) exitWith
     // or in an immobile / player vehicle)
     private _nearObj = (_leader distance2D _center) <= (_radius + 400);
     _group setVariable ["AIC_vehPostsDeployed", _nearObj];
-    private _leaderVeh = objectParent _leader;
+    private _leaderVeh = [_leader] call AIC_fnc_vehicleOf;
     private _watchCount = 0;
     private _postedVehs = [];
     {

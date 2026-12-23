@@ -152,7 +152,7 @@ private _fnc_lost = {
     };
     _running = _running + 1;
     _coming set [_c get "to", true];
-    if (_state isEqualTo "GO" || {_detail < AIC_CONVOY_UNLOAD}) then {_convoys set [_key, [_c get "to", objectParent ([_rec get "group", false] call AIC_fnc_groupLeader)]]; continue};
+    if (_state isEqualTo "GO" || {_detail < AIC_CONVOY_UNLOAD}) then {_convoys set [_key, [_c get "to", [[_rec get "group", false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf]]; continue};
     {[_cmd, _to, _x, -_y] call AIC_fnc_baseStock} forEach (_c get "load");
     private _load = _c get "load";
     ["%1: a convoy reached '%2' with %3", [_side, _c get "to", (keys _load) apply {format ["%1 %2", round (_load get _x), _x]}]] call AIC_fnc_log;

@@ -66,7 +66,7 @@ if (isNull _leader) exitWith {[]};
 // nobody halts or stops the engine of a player's vehicle)
 private _vehicles = [];
 private _fnc_noPlayer = {params ["_v"]; ((crew _v) findIf {isPlayer _x}) < 0};
-private _lv = objectParent _leader;
+private _lv = [_leader] call AIC_fnc_vehicleOf;
 if (!isNull _lv && {alive _lv} && {canMove _lv} && {(_lv getCargoIndex _leader) < 0} && {[_lv] call _fnc_noPlayer}) then {_vehicles pushBack _lv};
 {
     private _v = objectParent _x;

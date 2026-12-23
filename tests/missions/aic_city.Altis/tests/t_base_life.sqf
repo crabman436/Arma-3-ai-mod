@@ -113,6 +113,28 @@ sleep 1;
 [_c] call AIC_fnc_registerGroups;
 private _ride = [_c, _squad, _af getPos [1500, 180]] call AIC_fnc_findTransport;
 [_id, _k == 4 && { !isNull _ride }, format ["a vehicle whose crew rests is found for a ride (%1 groups at rest, %2)", _k, if (isNull _ride) then { "none" } else { typeOf (_ride getVariable ["AIC_transportVehicle", objNull]) }]] call AIC_T_check;
+// (watched, so its crew has to run back, and the cycle that gave the ride looks at it at once)
+(_tanks select ((_tanks findIf { (_x select 1) isEqualTo _ride }) max 0)) params ["_apc", "_ag"];
+private _to = _af getPos [1500, 180];
+private _given = false;
+private _outside = 0;
+private _state = {
+    private _tr = _ag call _fnc_rec;
+    (_tr getOrDefault ["task", ""]) isEqualTo "TRANSPORT" && { ((_squad call _fnc_rec) getOrDefault ["transport", grpNull]) isEqualTo _ag }
+};
+private _after = false;
+isNil {
+    _given = [_c, _ag, _squad, _to, "REINFORCE", _to, ""] call AIC_fnc_orderTransport;
+    _outside = _ag call _fnc_out;
+    [_c] call AIC_fnc_transportCycle;
+    _after = call _state;
+};
+private _rideAt = time;
+[_id, _given && { _outside > 0 } && { _after }, format ["a ride given while %1 of the crew are still outside is not called off at once (given %2, on %3)", _outside, _given, _after]] call AIC_T_check;
+waitUntil { sleep 1; if (round (time - _rideAt) % 10 == 0) then { [_c] call AIC_fnc_transportCycle }; ({ (objectParent _x) isEqualTo _apc } count (units _squad)) == 4 || { time - _rideAt > 150 } };
+[_id, ({ (objectParent _x) isEqualTo _apc } count (units _squad)) == 4 && { (_ag call _fnc_out) == 0 } && { call _state },
+    format ["the squad is aboard after %1 s, the crew too (%2 outside)", round (time - _rideAt), _ag call _fnc_out]] call AIC_T_check;
+{ _apc deleteVehicleCrew _x } forEach ((crew _apc) select { (group _x) isEqualTo _squad });
 { deleteVehicle _x } forEach units _squad;
 
 // --- an order, watched ------------------------------------------------------------------------

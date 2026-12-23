@@ -145,9 +145,8 @@ private _fnc_stock = {
 private _fnc_truck = {
     params ["_grp"];
     private _ldr = [_grp] call AIC_fnc_groupLeader;
-    private _v = if (!isNull _ldr) then { objectParent _ldr } else { objNull };
-    // (he works on a vehicle beside it: AIC_fnc_repairStart)
-    if (isNull _v && {!isNull _ldr}) then {_v = _ldr getVariable ["AIC_rest", objNull]};
+    // (also while he works on a vehicle beside it: AIC_fnc_repairStart)
+    private _v = [_ldr] call AIC_fnc_vehicleOf;
     private _drv = [_v] call AIC_fnc_driverOf;
     if (isNull _v || {!alive _v} || {!canMove _v} || {(fuel _v) < 0.02} || {!alive _drv} || {(group _drv) isNotEqualTo _grp}) exitWith {objNull};
     _v
@@ -446,7 +445,8 @@ private _safe = createHashMap;
 
     [_cmd, _grp, false] call AIC_fnc_setGroupSim;
     [_grp] call AIC_fnc_clearWaypoints;
-    if ((leader _grp) isNotEqualTo (driver _truck)) then {[_grp, "selectLeader", (driver _truck)] call AIC_fnc_do};
+    private _drv = [_truck] call AIC_fnc_driverOf;
+    if ((leader _grp) isNotEqualTo _drv) then {[_grp, "selectLeader", _drv] call AIC_fnc_do};
     [_grp, "setBehaviour", "AWARE"] call AIC_fnc_do;
     [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
     [_grp, "setSpeedMode", "FULL"] call AIC_fnc_do;

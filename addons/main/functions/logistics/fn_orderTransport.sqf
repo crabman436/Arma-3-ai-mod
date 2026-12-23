@@ -210,7 +210,7 @@ private _isHeli = (_veh isKindOf "Air") && { !_isPlane };
 // (a crew chief on foot, a helicopter grouped with a squad) would walk the
 // LOAD waypoint while the vehicle stays put, so the driver / pilot leads.
 private _drv = [_veh] call AIC_fnc_driverOf;
-if ((leader _tGroup) isNotEqualTo _drv && { !((objectParent (leader _tGroup)) isEqualTo _veh) }) then {
+if ((leader _tGroup) isNotEqualTo _drv && { !(([leader _tGroup] call AIC_fnc_vehicleOf) isEqualTo _veh) }) then {
     [_tGroup, "selectLeader", _drv] call AIC_fnc_do;
     ["orderTransport: %1 leader was not aboard %2, the driver now leads the group", [groupId _tGroup, typeOf _veh]] call AIC_fnc_log;
 };
