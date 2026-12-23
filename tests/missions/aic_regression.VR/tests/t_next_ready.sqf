@@ -165,11 +165,12 @@ _op = call _fnc_op;
 // (the places behind can spare nobody: the reserve alone is enough for a weak place, and goes at once)
 _strong = 8;
 private _before = _squads apply { private _r = _x call _fnc_rec; ["task", "objective", "taskPos", "taskTime"] apply { [_x, _r getOrDefault [_x, false]] } };
-{ _x set ["garrison", 1000] } forEach [_base, _village];
+private _ours = ((_c get "objectives") select { (_x getOrDefault ["owner", sideUnknown]) isEqualTo west }) apply { [_x, _x getOrDefault ["garrison", 0]] };
+{ (_x select 0) set ["garrison", 1000] } forEach _ours;
 call _fnc_plan;
 private _alone = [_nid] call _fnc_on;
 [_id, "left" in _op && { (_res findIf { !(_x in _alone) }) < 0 }, format ["nobody else can be spared: the reserve sets out for a weak place all the same (%1 squads, %2 of the reserve)", count _alone, count _res]] call AIC_T_check;
-{ _x set ["garrison", 0] } forEach [_base, _village];
+{ (_x select 0) set ["garrison", _x select 1] } forEach _ours;
 { private _r = _x call _fnc_rec; { _r set _x } forEach (_before select _forEachIndex) } forEach _squads;
 { (_x call _fnc_rec) set ["opReserve", true] } forEach _res;
 { _op deleteAt _x } forEach ["left", "wave"];
