@@ -736,12 +736,14 @@ private _fnc_freePower = {
 };
 
 // a place lost lately that is not attacked because there is too little for it: one line for
-// each loss, so that the log tells why no counter-attack came
+// each loss, so that the log tells why no counter-attack came. The operation does not wait for
+// it then ("tooWeak", AIC_fnc_operationCycle)
 private _fnc_tooWeak = {
     params ["_target", "_free"];
     if ((_target get "task") != "ATTACK") exitWith {};
     private _obj = [_cmd, _target get "id"] call AIC_fnc_getObjective;
     private _lost = _obj getOrDefault ["lostTime", -1e6];
+    if ((_now - _lost) < AIC_LOST_TO_TIME) then {_obj set ["tooWeak", true]};
     if ((_now - _lost) > AIC_LOST_LATELY || {(_obj getOrDefault ["weakSaid", -1]) isEqualTo _lost}) exitWith {};
     _obj set ["weakSaid", _lost];
     ["%1 plan: no counter-attack on '%2' yet, too weak: %3 of %4 power free, %5 of the enemy thought to be there, lost %6 s ago", [

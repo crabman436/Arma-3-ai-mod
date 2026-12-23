@@ -1256,6 +1256,9 @@
 #define AIC_GUARD_REST 900
 // s after a loss for which the place is thought to be held by whoever took it (AIC_fnc_lostTo)
 #define AIC_LOST_TO_TIME 2700
+// share of that which still counts when a scout went back with the first enemies he saw: there are at
+// least these, he did not watch the place (objective "reconWatched")
+#define AIC_LOST_TO_SEEN 0.5
 // below this share of loaded magazines on a real weapon's turret a vehicle
 // asks for the ammo truck (supplyCycle)
 #define AIC_SUPPLY_AMMO_LOW 0.4

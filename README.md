@@ -881,8 +881,11 @@ nobody is sent: it has its guard and its squads.
 **The counter-attack** is measured by who beat the garrison (`carefulCounters`). The men who were driven out
 see little of the enemy, so the general assumes that the lost place is held by at least as many as its
 garrison had, half of that after 15 minutes and nobody after 45: the enemy's main force moves on. First he
-sends a scout, whatever the size of the place. With the scout's report the attack is sized for what is really
-there. If no scout can go or none comes back, he attacks only with enough for the garrison he assumes.
+sends a scout, whatever the size of the place. When the scout has watched the place for his whole time, the
+attack is sized for what is really there. If he comes back with the first enemies he saw, there are at least
+these, and half of the assumed garrison still counts. If no scout can go or none comes back, he attacks only
+with enough for the garrison he assumes. When he has too little for that, he goes for another place meanwhile,
+if there is one, and comes back to this one after 15 minutes. A lost base stays his first aim.
 
 Help **comes together** (`helpTogether`). When the place falls before its help is
 there, nobody goes on to it squad by squad: with half of what an attack on it needs

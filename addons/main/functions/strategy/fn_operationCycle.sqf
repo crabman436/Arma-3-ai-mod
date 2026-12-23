@@ -71,7 +71,12 @@
  *                 took the last place have held it (record
  *                 "consolidateUntil"): that objective is passed
  *                 over for twice as long, and a supporting attack under way
- *                 becomes the main one instead, if there is one,
+ *                 becomes the main one instead, if there is one. At once with
+ *                 setting "carefulCounters" when the planner has too little for
+ *                 the counter-attack on a place lost lately (objective
+ *                 "tooWeak", AIC_fnc_allocateForces), nobody holds or scouts
+ *                 for it any more and there is another aim: the rest of the
+ *                 war does not wait for it. Not for a lost base,
  *     "defence" - the stance is DEFENSIVE and nothing is being assaulted.
  *   Then the army draws breath (commander "operationPause", no new attack
  *   until then: AIC_OP_PAUSE_WON s after a success, or AIC_OP_PAUSE_PRESS s
@@ -278,6 +283,7 @@ private _fnc_shift = {
     if ((_op get "reserveTo") isEqualTo (_op get "main") && {(call _fnc_reserveCount) > 0}) then {_op set ["reserveTo", ""]};
     _op set ["supports", (_op get "supports") - [_to]];
     _op set ["main", _to];
+    (_byId get _to) deleteAt "tooWeak";
     {_op deleteAt _x} forEach ["next", "headway", "reserveSent", "reserveAlong", "gather", "left", "wave"];
 };
 
@@ -406,10 +412,11 @@ if (count _op > 0) then {
             [_best] call _fnc_shift;
             false
         };
+        private _busy = false;
         // (the planner waits for the scout it sent there: that is no delay of ours)
         private _recs = (values _groupData) select {_x isEqualType createHashMap && {!isNull (_x getOrDefault ["group", grpNull])}};
         if ((_recs findIf {(_x getOrDefault ["task", ""]) isEqualTo "RECON" && {(_x getOrDefault ["objective", ""]) isEqualTo _main}}) >= 0
-            || {((values ([_cmd] call AIC_fnc_queuedGroups)) findIf {(_x select 4) isEqualTo _main && {(_x select 2) in ["ATTACK", "RECON"]}}) >= 0}) then {_op set ["waitFrom", time]};
+            || {((values ([_cmd] call AIC_fnc_queuedGroups)) findIf {(_x select 4) isEqualTo _main && {(_x select 2) in ["ATTACK", "RECON"]}}) >= 0}) then {_op set ["waitFrom", time]; _busy = true};
         // (nor are the minutes in which those who took the last place, or one of
         // this operation, hold it: they may set out in the first ones after that)
         if ((_recs findIf {
@@ -417,11 +424,21 @@ if (count _op > 0) then {
                 private _held = _x getOrDefault ["objective", ""];
                 _held in _supports || {((_byId getOrDefault [_held, createHashMap]) getOrDefault ["takenTime", -1e6]) <= (_op get "start")}
             }
-        }) >= 0) then {_op set ["waitFrom", (_op getOrDefault ["waitFrom", -1e9]) max (time - AIC_OP_STALE + AIC_OP_STALE_REST)]};
+        }) >= 0) then {_op set ["waitFrom", (_op getOrDefault ["waitFrom", -1e9]) max (time - AIC_OP_STALE + AIC_OP_STALE_REST)]; _busy = true};
         // (or all who did are dead and no staged assault, which would fail, tells us so)
         private _sentThere = _men getOrDefault [_main, []];
-        if ((_sentThere isEqualTo [] || {!(_main in _assaults) && {(_sentThere findIf {alive _x}) < 0}}) && {(time - ((_op get "start") max (_op getOrDefault ["waitFrom", -1e9]))) > AIC_OP_STALE}) exitWith {
-            (_byId get _main) set ["opSkipUntil", time + 2 * AIC_OP_STALE];
+        // too weak for the counter-attack, and the planner has seen everybody it can have: something else, if there is any
+        private _mainObj = _byId get _main;
+        private _weak = false;
+        if (_busy) then {_op set ["busy", true]} else {
+            if ("busy" in _op) then {_op deleteAt "busy"; _mainObj deleteAt "tooWeak"} else {
+                _weak = _sentThere isEqualTo [] && {(_mainObj getOrDefault ["tooWeak", false]) isEqualTo true} && {(_mainObj getOrDefault ["source", ""]) isNotEqualTo "BASE"}
+                    && {([_cmd, "carefulCounters"] call AIC_fnc_getSetting) isEqualTo true} && {([_main] call _fnc_aims) isNotEqualTo []};
+            };
+        };
+        if (_weak) then {["%1: operation %2: too weak for the counter-attack on '%3', it does not hold up the rest", [_side, _n, _main]] call AIC_fnc_log};
+        if (_weak || {(_sentThere isEqualTo [] || {!(_main in _assaults) && {(_sentThere findIf {alive _x}) < 0}}) && {(time - ((_op get "start") max (_op getOrDefault ["waitFrom", -1e9]))) > AIC_OP_STALE}}) exitWith {
+            _mainObj set ["opSkipUntil", time + 2 * AIC_OP_STALE];
             // (one of the supporting attacks under way: that is the main attack then)
             private _on = _supports select {(_men getOrDefault [_x, []]) isNotEqualTo [] && {!([_x] call _fnc_ours)}};
             if (_on isEqualTo []) exitWith {["stalled", 0] call _fnc_end; true};
@@ -534,6 +551,7 @@ if (count _op == 0 && {_stance != "DEFENSIVE"} && {time >= (_cmd getOrDefault ["
     private _place = [[_mainPos] call _fnc_waitAt, _stays] select (_stays isNotEqualTo "");
     private _n = (_cmd getOrDefault ["operationCount", 0]) + 1;
     _cmd set ["operationCount", _n];
+    _mainObj deleteAt "tooWeak";
     _op = createHashMapFromArray [
         ["n", _n], ["main", _mainObj get "id"], ["supports", _supports], ["place", _place],
         ["start", time], ["men", createHashMap], ["lossShare", 0], ["reserveTo", ""], ["reserveWhy", ""]
