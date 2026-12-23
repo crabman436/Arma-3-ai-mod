@@ -827,7 +827,8 @@
 // that one can send a team, men in a team at least; teams at a time; s a place
 // rests after one. (AIC_fnc_wayIn) m outside the place where the road is
 // looked at. (AIC_fnc_orderAmbush, AIC_fnc_ambushWatch) m from the road,
-// m between the men, s for the way, s they wait, m round the point on the road,
+// m between the men, s for the way, s they wait, m round the point on the road
+// (FOOT: m from the leader, men on foot),
 // s they fight, times their number they let through. (AIC_fnc_layMines,
 // AIC_fnc_mineWatch) mines a road, m from which our vehicles are let
 // through, fields at a time
@@ -845,6 +846,7 @@
 #define AIC_AMBUSH_WALK 900
 #define AIC_AMBUSH_TIME 1800
 #define AIC_AMBUSH_ZONE 60
+#define AIC_AMBUSH_FOOT 90
 #define AIC_AMBUSH_FIGHT 90
 #define AIC_AMBUSH_ODDS 3
 #define AIC_MINES 4
