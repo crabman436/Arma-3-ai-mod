@@ -1,6 +1,7 @@
 // the operation's reserve when things do not go to plan (AIC_fnc_operationCycle,
 // AIC_fnc_allocateForces): sent in while the stance is BALANCED, needed at home while it is
-// DEFENSIVE, its waiting place attacked, lost or given up; and men of the operation are never stored as data
+// DEFENSIVE, its waiting place attacked, lost or given up; and men of the operation are never stored as data. A
+// new one formed at its own place takes the patrol there first, not the squads with posts (setting "keepPosts")
 private _id = "OPRESERVE";
 private _basePos = [-2500, 0] call AIC_T_at;
 private _c = [west, [
@@ -138,6 +139,27 @@ private _back = call _fnc_new;
 private _gone = call _fnc_new;
 [_id, _quiet == 0 && { _busy == 0 } && { _gone > 0 }, format ["the reserve counts its squads also when they have enemies to look after: %1 new ones without, %2 with enemies near its place; %3 once there is no reserve", _quiet, _busy, _gone]] call AIC_T_check;
 [_id, _shaken > 0 && { _back == 0 }, format ["its squads are broken: others take their place (%1), none once they are back (%2)", _shaken, _back]] call AIC_T_check;
+// (two of the three squads at the village have posts, the third one patrols)
+private _marked = call _fnc_held;
+private _walker = _reserve select 2;
+private _homes = _reserve apply { (_x call _fnc_rec) getOrDefault ["home", ""] };
+{ (_x call _fnc_rec) set ["home", _vid] } forEach _reserve;
+{ { _x setVariable ["AIC_garrisonSpot", getPosATL _x] } forEach units _x } forEach (_reserve - [_walker]);
+private _who = [false, true] apply {
+    (_c get "settings") set ["keepPosts", _x];
+    { (_x call _fnc_rec) deleteAt "opReserve" } forEach _squads;
+    [_reserve, "DEFEND", _village] call _fnc_give;
+    [[_walker], "PATROL", _village] call _fnc_give;
+    call _fnc_new;
+    private _in = (call _fnc_held) arrayIntersect _reserve;
+    [count _in, _walker in _in]
+};
+(_c get "settings") set ["keepPosts", false];
+[_id, (_who select 0) in [[1, false], [2, false]] && { (_who select 1) in [[1, true], [2, true]] }, format ["a reserve formed at its own place, squads of the village in it and whether the patrol is one of them: off %1, on %2", _who select 0, _who select 1]] call AIC_T_check;
+{ { _x setVariable ["AIC_garrisonSpot", nil] } forEach units _x; (_x call _fnc_rec) set ["home", _homes select _forEachIndex] } forEach _reserve;
+{ (_x call _fnc_rec) deleteAt "opReserve" } forEach _squads;
+{ (_x call _fnc_rec) set ["opReserve", true] } forEach _marked;
+[_reserve, "DEFEND", _village] call _fnc_give;
 _c set ["assaults", createHashMap];
 
 // --- its place is attacked in the moment the main attack is won: it does not leave either -------

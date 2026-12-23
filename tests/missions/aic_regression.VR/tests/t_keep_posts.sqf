@@ -1,7 +1,8 @@
 // a place that gives squads away keeps its posts (setting "keepPosts"): a village in alarm asks for help, six squads
 // stand in the base, the three with posts nearer to the village than the three patrols. The patrols go first; with
 // the setting off those with posts go. Of six squads with posts the one at a static weapon stays, though it is the
-// nearest. A place without a garrison gets a patrol, not the squad with posts that is nearer.
+// nearest; one that is still on its way to the base, 2 km behind it, does not go before those who are there. A place
+// without a garrison gets a patrol, not the squad with posts that is nearer.
 // After an alarm the patrols do not all go out again when nobody else holds the town. When only patrols are left in
 // a town one of them comes in and holds it, the other goes on. A squad that turned round for an attack keeps its new
 // posts when it is over; off: it gets a new order. A gun without a man gets one when it is quiet, but not at once, not
@@ -79,7 +80,7 @@ private _fnc_plan = {
     _village set ["alarmPos", +_where];
     [_c] call AIC_fnc_scoreObjectives;
     private _go = (([_c] call AIC_fnc_allocateForces) select { (_x get "objective") isEqualTo (_village get "id") && { (_x get "group") isNotEqualTo _inside } }) apply { _x get "group" };
-    [count _go, count (_go arrayIntersect _held), count (_go arrayIntersect _round)]
+    [count _go, count (_go arrayIntersect _held), count (_go arrayIntersect _round), _go]
 };
 _set set ["keepPosts", false];
 private _off = call _fnc_plan;
@@ -87,6 +88,14 @@ _set set ["keepPosts", true];
 private _on = call _fnc_plan;
 [_id, (_off select 0) in [2, 3, 4, 5] && { (_off select 1) == ((_off select 0) min 3) }, format ["off: of %1 squads that go to the village %2 leave posts behind (they are the nearest)", _off select 0, _off select 1]] call AIC_T_check;
 [_id, (_on select 0) == (_off select 0) && { (_on select 2) == ((_on select 0) min 3) }, format ["on: as many go (%1), the %2 patrols first", _on select 0, _on select 2]] call AIC_T_check;
+// (one patrol is still on its way to the base)
+private _late = _round select 0;
+private _lead = leader _late;
+private _was = getPosATL _lead;
+_lead setPosATL (_bPos getPos [2000, _to + 180]);
+private _far = call _fnc_plan;
+_lead setPosATL _was;
+[_id, (_far select 0) in [2, 3, 4, 5] && { !(_late in (_far select 3)) } && { (_far select 2) == ((_far select 0) min 2) }, format ["a squad 2 km behind the base stays behind (goes: %1), the two patrols that are there go first (%2 of %3 squads)", _late in (_far select 3), _far select 2, _far select 0]] call AIC_T_check;
 // (all six have posts now, the nearest one mans the gun)
 _gunner setVariable ["AIC_gunnerOf", _gun];
 [_round, _base, "DEFEND"] call _fnc_give;
