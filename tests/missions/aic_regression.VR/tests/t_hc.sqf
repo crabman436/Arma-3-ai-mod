@@ -22,6 +22,29 @@ waitUntil { sleep 0.5; !local _g || { time - _t > 30 } };
 [_id, _moved == 1 && { !local _g } && { (groupOwner _g) in ([] call AIC_fnc_hcOwners) }, format ["squad handed to a headless client (moved %1, owner %2)", _moved, groupOwner _g]] call AIC_T_check;
 if (local _g) exitWith {};
 
+// nor is it called home while he is at it
+private _rec = (_c get "groupData") get hashValue _g;
+_helper setVariable ["AIC_helping", true];
+private _home = [_rec, 60] call AIC_fnc_callHome;
+sleep 5;
+[_id, !_home && { !local _g }, "a squad with such a man is not called home from the client either"] call AIC_T_check;
+_helper setVariable ["AIC_helping", nil];
+
+// a car that waits at mines is held on the server, and that would count again once it is back there
+(["B_MRAP_01_hmg_F", [400, 0] call AIC_T_at] call AIC_T_veh) params ["_car", "_carG"];
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+_car setVariable ["AIC_mineHeld", [createHashMap, time, _carG getVariable ["AIC_orderToken", 0]]];
+_moved = [_c] call AIC_fnc_hcBalance;
+[_id, _moved == 0 && { local _carG }, format ["a car that waits at mines stays on the server (moved %1)", _moved]] call AIC_T_check;
+_car setVariable ["AIC_mineHeld", nil];
+_moved = [_c] call AIC_fnc_hcBalance;
+_t = time;
+waitUntil { sleep 0.5; !local _carG || { time - _t > 30 } };
+[_id, _moved == 1 && { !local _carG }, format ["and goes to the client when it drives on (moved %1)", _moved]] call AIC_T_check;
+{ deleteVehicle _x } forEach (units _carG) + [_car];
+
 // commands reach the remote group
 [_g, "setBehaviour", "STEALTH"] call AIC_fnc_do;
 [_g, "setSpeedMode", "FULL"] call AIC_fnc_do;

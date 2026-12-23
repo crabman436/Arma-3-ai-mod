@@ -56,6 +56,13 @@ private _together = [];
 { diag_log text format ["AIC_TEST|LIFE|INFO|sits at %1, inside %2", getPosATL _x apply { round _x }, (lineIntersectsSurfaces [getPosASL _x vectorAdd [0, 0, 0.5], getPosASL _x vectorAdd [0, 0, 10], _x, objNull, true, 1, "GEOM", "NONE"]) isNotEqualTo []]; } forEach _sat;
 
 // alarm: everybody back at his post
+// (the one farthest from his looks after a wounded man just then, AIC_fnc_treatMan)
+private _fnc_astray = { _this distance2D ((_this getVariable ["AIC_lifePost", [getPosATL _this]]) select 0) };
+private _busy = _off select 0;
+{ if ((_x call _fnc_astray) > (_busy call _fnc_astray)) then { _busy = _x } } forEach _off;
+private _busyPost = (_busy getVariable ["AIC_lifePost", [getPosATL _busy]]) select 0;
+private _busyAway = round (_busy distance2D _busyPost);
+_busy setVariable ["AIC_helping", true];
 _obj set ["alarmTime", time];
 _t = time;
 waitUntil { sleep 1; isNull (_g getVariable ["AIC_life", scriptNull]) || { time - _t > 20 } };
@@ -63,7 +70,17 @@ private _react = time - _t;
 private _run = 0;
 private _t2 = time;
 while { time - _t2 < 15 } do { sleep 1; { _run = _run max (vectorMagnitude velocity _x) } forEach _off; };
+_busy setVariable ["AIC_helping", nil];
+[_busy, "doFollow", leader _g] call AIC_fnc_do;
 _s = call _fnc_settle;
+_t2 = time;
+waitUntil {
+    sleep 5;
+    [_c] call AIC_fnc_monitorOrders;
+    ((_busy distance2D _busyPost) < 4 && { _rec getOrDefault ["garrisonDone", false] }) || { time - _t2 > 180 }
+};
+[_id, _busyAway > 6 && { (_busy distance2D _busyPost) < 4 } && { (_busy getVariable ["AIC_garrisonSpot", []]) isNotEqualTo [] },
+    format ["the one who was busy with a wounded man at the alarm goes back to his post afterwards (%1 m away then, %2 m now)", _busyAway, round (_busy distance2D _busyPost)]] call AIC_T_check;
 private _after = count (call _fnc_posts);
 [_id, _react < 6 && { _run > 2.6 }, format ["the alarm reaches them after %1 s, they run (%2 m/s)", round _react, _run toFixed 1]] call AIC_T_check;
 [_id, _after >= _before - 1, format ["%1 men are at their posts again (%2 before), %3 s", _after, _before, _s]] call AIC_T_check;

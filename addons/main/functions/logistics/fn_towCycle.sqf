@@ -100,7 +100,12 @@ private _fnc_freeCrew = {
 private _fnc_letGo = {
     params ["_job", ["_home", false]];
     private _v = _job get "veh";
-    [_job get "tower", _v] call _fnc_unhitch;
+    private _tower = _job getOrDefault ["tower", objNull];
+    [_tower, _v] call _fnc_unhitch;
+    // (the limit of the way home stays on the vehicle, whatever its order is now and whoever drives it
+    // next. Another script that slows it has sent its own since, and marked it)
+    if (alive _tower && {(["AIC_marchSpeed", "AIC_vehSlow"] findIf {_tower getVariable [_x, false]}) < 0}
+        && {(["AIC_columnSpeed", "AIC_followSpeed"] findIf {!isNil {_tower getVariable _x}}) < 0}) then {[_tower, "limitSpeed", 1000] call AIC_fnc_do};
     if (!isNull _v) then {_v setVariable ["AIC_towBy", nil]};
     _tows deleteAt (_job get "key");
     private _men = _job get "men";
@@ -122,7 +127,6 @@ private _fnc_end = {
     ["%1: %2 stops towing: %3", [_side, groupId _g, _why]] call AIC_fnc_log;
     if ((_rec getOrDefault ["task", ""]) isEqualTo "TOW") then {
         private _tower = objectParent ([_g, false] call AIC_fnc_groupLeader);
-        if (!isNull _tower) then {[_tower, "limitSpeed", 1000] call AIC_fnc_do};
         private _base = [_cmd, _job get "base"] call AIC_fnc_getObjective;
         private _bp = _base getOrDefault ["pos", []];
         if (!isNull _tower && {count _bp >= 2} && {(_base getOrDefault ["owner", sideUnknown]) isEqualTo _side} && {(_tower distance2D _bp) > 1.5 * (_base getOrDefault ["radius", 300])}
@@ -295,7 +299,7 @@ private _towers = _records select {"tow" in _x};
 } forEach (keys _tows);
 if (!_on) exitWith {
     {[_x, "vehicle recovery is off"] call _fnc_end} forEach _towers;
-    {[_x get "veh", _x getOrDefault ["men", []]] call _fnc_freeCrew} forEach (_cmd getOrDefault ["workshop", []]);
+    {[_x get "veh", (_x getOrDefault ["men", []]) + (_x getOrDefault ["kept", []])] call _fnc_freeCrew} forEach (_cmd getOrDefault ["workshop", []]);
     _cmd set ["workshop", []];
     0
 };
@@ -303,9 +307,9 @@ if (!_on) exitWith {
 private _workshop = _cmd getOrDefault ["workshop", []];
 _cmd set ["workshop", _workshop];
 private _fnc_toWorkshop = {
-    params ["_v", "_base"];
+    params ["_v", "_base", ["_kept", []]];
     if ((_workshop findIf {(_x get "veh") isEqualTo _v}) < 0) then {
-        _workshop pushBack (createHashMapFromArray [["veh", _v], ["base", _base], ["since", _now], ["repaired", false], ["asked", -1e6]]);
+        _workshop pushBack (createHashMapFromArray [["veh", _v], ["base", _base], ["since", _now], ["repaired", false], ["asked", -1e6], ["kept", _kept]]);
     };
 };
 
@@ -421,8 +425,11 @@ private _fnc_toWorkshop = {
                     _v setVectorUp (surfaceNormal _dest);
                 };
                 ["%1: %2 is back at '%3', towed %4 m in %5 s", [_side, typeOf _v, _base getOrDefault ["name", ""], round (_job get "way"), round (_now - (_job get "start"))]] call AIC_fnc_log;
-                // (its crew waits aboard until it is repaired)
-                [_v, _job get "base"] call _fnc_toWorkshop;
+                // (its crew waits aboard until it is repaired. By name, "kept": should the vehicle or the base be
+                // lost while they are outside, they are under command again all the same. Not "men", those told
+                // to get in: whoever is far away by then is not put aboard)
+                private _aboard = ((crew _v) select {alive _x}) apply {group _x};
+                [_v, _job get "base", (_job getOrDefault ["men", []]) select {alive _x && {(group _x) in _aboard}}] call _fnc_toWorkshop;
                 {
                     private _cr = _groupData getOrDefault [hashValue (group _x), createHashMap];
                     if (count _cr > 0) then {_cr set ["home", _job get "base"]};
@@ -544,7 +551,7 @@ private _back = 0;
 for "_i" from (count _workshop) - 1 to 0 step -1 do {
     private _w = _workshop select _i;
     if (_w getOrDefault ["gone", false]) then {
-        [_w get "veh", _w getOrDefault ["men", []]] call _fnc_freeCrew;
+        [_w get "veh", (_w getOrDefault ["men", []]) + (_w getOrDefault ["kept", []])] call _fnc_freeCrew;
         _workshop deleteAt _i;
     };
 };

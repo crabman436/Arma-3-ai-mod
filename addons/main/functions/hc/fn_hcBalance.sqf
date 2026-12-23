@@ -12,7 +12,8 @@
         MECH or ARMOR, not "transportOnly", has no ride arranged (record
         "transport" null), its task is none of TRANSPORT, TRANSPORTED,
         SUPPORT, SUPPLY, RTB, RECON, it does not drive in a column
-        (AIC_fnc_columnWatch), and it has no "AIC_noHC" group variable. Air,
+        (AIC_fnc_columnWatch) or wait at mines (AIC_fnc_mineHold), and it
+        has no "AIC_noHC" group variable. Air,
         artillery, statics, boats and the logistics roles stay on the server
         (few groups, long scripted sequences). It goes to the headless client
         with the fewest units (all sides counted), at most AIC_HC_MOVES groups
@@ -119,14 +120,15 @@ private _candidates = (_cmd getOrDefault ["groups", []]) select {
     && { (_rec getOrDefault ["cache", []]) isEqualTo [] && { !((_rec getOrDefault ["cacheWanted", false]) isEqualTo true) } }
     // called home (AIC_fnc_callHome)
     && { (_rec getOrDefault ["serverUntil", -1e6]) <= time }
-    // men off duty, armour behind a squad, covering fire, vehicles in a column: their scripts note what they have switched
-    // off, and that is lost with the owner
+    // men off duty, armour behind a squad, covering fire, vehicles in a column or waiting at mines: their scripts note what
+    // they have switched off, and that is lost with the owner (and it counts again once the group is back on the server,
+    // whatever was given to the client meanwhile: a car would stand for good)
     && { isNull (_x getVariable ["AIC_life", scriptNull]) }
     && { (_x getVariable ["AIC_follow", []]) isEqualTo [] }
     && { !(_x getVariable ["AIC_suppressWatch", false]) }
     && { ((units _x) findIf {
         private _cv = objectParent _x;
-        !isNull _cv && { (_cv getVariable ["AIC_columnHeld", false]) || { !isNil { _cv getVariable "AIC_columnSpeed" } } }
+        !isNull _cv && { (_cv getVariable ["AIC_columnHeld", false]) || { !isNil { _cv getVariable "AIC_columnSpeed" } } || { !isNil { _cv getVariable "AIC_mineHeld" } } }
     }) < 0 }
     // (a man looking after a wounded one has AI features off: AIC_fnc_treatMan)
     && { ((units _x) findIf { isPlayer _x || { _x getVariable ["AIC_helping", false] } }) < 0 }
