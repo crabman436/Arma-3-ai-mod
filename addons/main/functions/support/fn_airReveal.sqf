@@ -16,6 +16,10 @@
         as fresh as for the tasking (120 s, "CAP" 45 s). The same time after
         the first of these reveals it ends: from then on the crew relies on its
         own eyes, so a sighting cannot keep itself alive through the aircraft.
+        During "CAS" the known vehicles there that stand with a cold engine are
+        marked for the pilots every 20 s: AI pilots use guided missiles only on
+        a vehicle that shows up warm (setVehicleTIPars; it cools down again by
+        itself), on a cold one they have nothing but guns, rockets and bombs.
 
     Parameters:
         0: HASHMAP - commander
@@ -83,6 +87,14 @@ if (count _cmd == 0 || { isNull _group } || { count _target < 2 }) exitWith { sc
                 (_x getOrDefault ["airborne", false]) isNotEqualTo true && { (_cPos distance2D _target) < 400 }
             };
             if (!_wanted) then { continue };
+            if (!_isCap) then {
+                {
+                    if (alive _x && { _x isKindOf "LandVehicle" } && { !isEngineOn _x } && { (time - (_x getVariable ["AIC_markedAt", -1e6])) > 20 }) then {
+                        _x setVariable ["AIC_markedAt", time];
+                        _x setVehicleTIPars [1, 1, 1];
+                    };
+                } forEach (_x getOrDefault ["known", []]);
+            };
             private _new = (_x getOrDefault ["known", []]) select {
                 alive _x && { (_veh distance _x) < _range } && { (_group knowsAbout _x) < 1.5 }
             };
