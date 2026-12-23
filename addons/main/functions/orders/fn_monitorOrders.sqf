@@ -283,8 +283,8 @@ private _consolidate = [];
     if (_task == "IDLE" || {!(_taskPos isEqualType [])} || {count _taskPos < 2}) then { continue };
     // transport rides are followed by AIC_fnc_transportCycle, ambushes by AIC_fnc_ambushWatch,
     // feints by AIC_fnc_feintCycle, rear guards by AIC_fnc_frontPostures, squads
-    // that search buildings by AIC_fnc_searchHouses
-    if (_task in ["TRANSPORT", "TRANSPORTED", "AMBUSH", "FEINT", "COVER", "SEARCH"]) then { continue };
+    // that search buildings by AIC_fnc_searchHouses, escorts by AIC_fnc_escortWatch
+    if (_task in ["TRANSPORT", "TRANSPORTED", "AMBUSH", "FEINT", "COVER", "SEARCH", "ESCORT"]) then { continue };
 
     // a squad on orders that still sits in another group's vehicle (the
     // vehicle was moving when the order came) keeps trying to get out

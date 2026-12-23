@@ -279,6 +279,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `casSkill` | 0.8 | Air crews on CAS are raised to this skill where lower (-1 leaves them) |
 | `tanksWithInfantry` | true | In towns half of the tanks and APCs go in close behind a squad, the others fire from outside. Armour without infantry stays outside until more infantry comes or the place seems empty (off: vehicles go in by themselves) |
 | `secureCaptured` | true | After a capture two squads search the buildings, those where the enemy was seen first. The defence faces the way he went, and worn-out squads are relieved by a fresh one from a base and go back for new men |
+| `convoyEscorts` | true | An armed vehicle of the main base drives ahead of a supply convoy. In an ambush it stays and fights while the truck turns round. For the next 45 minutes convoys take another road past that place, or go there only with an escort when there is none |
 | `useMorale` | true | Groups have morale: losses and a fallen leader shake them, shaky groups get no new attacks, broken groups fall back to a rally point (see "Morale, rally points and reaction times") |
 | `orderDelay` | 1.0 | Multiplier on the time planned orders take to reach the groups; 0 = at once (the old behaviour) |
 | `lateReports` | true | What a squad sees reaches the commander 15 to 75 seconds later, with a rough position and strength; a squad that is wiped out first has told nobody, and old reports fade (off: he knows at once and exactly) |
@@ -929,6 +930,20 @@ at their base. They stay away from vehicles with enemies known within 400 m and
 never carry troops. A crew that bailed out of a repaired vehicle gets back in.
 With `supplyPoints` off the trucks drive to every vehicle; with
 `useSupplyTrucks` off they go nowhere.
+
+**Supply convoys** (`limitedSupplies`). A base that runs short of something gets
+it from the main base, one truck at a time. The truck does not take a road with
+enemies known near it. With `convoyEscorts` convoys are safer:
+
+- An armed vehicle drives about 50 m ahead of the truck: a motorised or
+  mechanised group of the main base at 70 % strength or more, not its
+  quick-reaction force, and only while no enemy threatens the base. A convoy that
+  finds no escort goes without one.
+- When they are attacked the escort stops and fights, four minutes at most, while
+  the truck turns round.
+- The place is remembered for 45 minutes. Convoys take another road past it, and
+  past known enemies, up to two and a half times as long. With no other road they
+  go past such a place only with an escort.
 
 ### Recovering disabled vehicles
 
@@ -1749,6 +1764,7 @@ from the RPT:
   block (`t_sweep`, `t_defence`), ambushes and mines (`t_ambush`),
   tanks behind a squad (`t_tanks`),
   a place just taken (`t_secure`),
+  a supply convoy with an escort (`t_escort`),
   and vehicles at a base: parking (`t_parking`),
   supply points (`t_supply`), towing (`t_tow`, `t_tow_ends`) and getting unstuck (`t_stuck`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from

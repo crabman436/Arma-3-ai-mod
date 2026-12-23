@@ -111,6 +111,8 @@ createHashMapFromArray [
     // bases have a store of fuel, ammunition, spare parts and men; convoys fill it
     // up from the main base (AIC_fnc_baseStock, AIC_fnc_convoyCycle)
     ["limitedSupplies", true],
+    // an armed vehicle goes with a supply convoy if one can be spared (AIC_fnc_escortFor)
+    ["convoyEscorts", true],
     ["transportMinDistance", 1200],
     ["heliTransportDistance", 3000],
     // helicopters land fast under fire and fast-rope squads in where they

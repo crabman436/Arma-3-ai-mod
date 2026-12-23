@@ -197,9 +197,9 @@ private _queued = [_cmd] call AIC_fnc_queuedGroups;
             } else {
                 // a transport on a ride (or driving back) still belongs to its
                 // home: counting it keeps the home from asking for a refill
-                // every time one of its vehicles gives somebody a lift; so does
-                // one that fetches supplies, tows or is towed
-                if (_task in ["TRANSPORT", "RTB", "RESUPPLY", "TOW"]) then {
+                // every time one of its vehicles gives somebody a lift or goes
+                // with a convoy; so does one that fetches supplies, tows or is towed
+                if (_task in ["TRANSPORT", "RTB", "ESCORT", "RESUPPLY", "TOW"]) then {
                     _entry set ["incoming", (_entry get "incoming") + _power];
                 } else {
                     // cargo only counts for the home its ride ends at
