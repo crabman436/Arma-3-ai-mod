@@ -190,6 +190,10 @@ private _opN = (_cmd getOrDefault ["operation", createHashMap]) getOrDefault ["n
         && { !(_grp getVariable ["AIC_noCache", false]) && { !(_grp getVariable ["AIC_noDynSim", false]) } }
         && { _task isEqualTo "IDLE" || { _task isEqualTo "DEFEND" && { (_rec getOrDefault ["garrisonDone", false]) isEqualTo true } } }
         && { (time - (_rec getOrDefault ["lastEngaged", -1e6])) > AIC_CACHE_CALM }
+        // (its ride home is chosen for the men who are there: AIC_fnc_recoverCycle)
+        && { count (_rec getOrDefault ["recover", createHashMap]) == 0 }
+        // (so is the one to an attack: AIC_fnc_waitForRide)
+        && { (time - ((_rec getOrDefault ["rideWait", []]) param [1, -1e6])) > (3 * AIC_WAVE_RETRY + 30) }
         && { (_alive findIf { isPlayer _x || { !isNull objectParent _x } || { (_x getVariable ["AIC_operation", -1]) == _opN } }) < 0 }
         && { !([_lpos, _dist] call _fnc_near) };
     if (!_ok) then {

@@ -64,10 +64,14 @@ call _fnc_hopeless;
 _village set ["giveSince", time - 200];
 _base set ["giveSince", time - 200];
 call _fnc_hopeless;
+// (one of the two is just counter-attacking in the village, AIC_fnc_townDefence: it comes along)
+private _fighter = (_inVillage select 1) call _fnc_rec;
+{ _fighter set _x } forEach [["task", "ATTACK"], ["objective", ""], ["townJob", ["PoBlock", _village get "id", time + 400]]];
 private _n = [_c] call AIC_fnc_frontPostures;
 sleep 1;
 private _to = _inVillage apply { (_x call _fnc_rec) getOrDefault ["objective", ""] };
 [_id, _n == 2 && { (_village call _fnc_posture) == "GIVE" } && { (_to findIf { !(_x in [_rear get "id", AIC_BASE_ID]) }) < 0 }, format ["4 to 1 for a while: %1 squads pull back to %2", _n, _to]] call AIC_T_check;
+[_id, (_fighter get "task") == "DEFEND" && { !("townJob" in _fighter) }, "also the squad that was counter-attacking there"] call AIC_T_check;
 [_id, ((_inBase select 0) call _fnc_rec getOrDefault ["objective", ""]) == (_base get "id") && { (_base call _fnc_posture) == "HOLD" }, "the base is never given up"] call AIC_T_check;
 private _smoke = 0;
 private _t = time;
@@ -83,6 +87,13 @@ _c set ["stance", "DEFENSIVE"];
 private _plan = [_c] call AIC_fnc_allocateForces;
 private _back = _plan select { (_x get "objective") == (_village get "id") };
 [_id, !((_village get "id") in _status) && { _back isEqualTo [] } && { (_inVillage findIf { ((_x call _fnc_rec) getOrDefault ["home", ""]) == (_village get "id") }) < 0 }, format ["no garrison and no order for it (%1)", count _back]] call AIC_T_check;
+
+// one whose counter-attack in the village ends only now does not go back into it either
+private _late = (_inRear select 0) call _fnc_rec;
+{ _late set _x } forEach [["task", "ATTACK"], ["objective", ""], ["townJob", ["PoBlock", _village get "id", time - 1]]];
+[_c] call AIC_fnc_townDefence;
+[_id, !("townJob" in _late) && { (_late get "task") == "IDLE" }, format ["a counter-attack that ends after the village was given up: %1 '%2'", _late get "task", _late get "objective"]] call AIC_T_check;
+{ _late set _x } forEach [["task", "DEFEND"], ["objective", _rear get "id"], ["taskPos", _rear get "pos"]];
 
 // --- the army defends, but here it is strong ------------------------------------------------
 [[]] call _fnc_enemies;

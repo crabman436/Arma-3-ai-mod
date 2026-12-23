@@ -193,14 +193,24 @@ if (_fresh) then {
         if !((_rec getOrDefault ["task", "IDLE"]) in ["IDLE", "DEFEND", "PATROL"]) then { continue };
         if (_grp getVariable ["AIC_exclude", false]) then { continue };
         if ((_rec getOrDefault ["antiAir", false]) isEqualTo true) then { continue };
+        // got stuck or never came on its last ride (AIC_fnc_transportCycle)
+        if ((time - (_rec getOrDefault ["rideFailTime", -1e6])) < AIC_RIDE_ABORT_COOLDOWN) then { continue };
         // a base's quick-reaction force (AIC_fnc_garrisonCycle) is no taxi
         if ((_rec getOrDefault ["role", ""]) isEqualTo "QRF") then { continue };
-        // a threatened garrison keeps its vehicles (trucks and other
-        // transport-only crews defend nothing, they stay available)
+        // a threatened garrison keeps its vehicles, a town being fought over
+        // too (contested: ours before, no entry in "garrisons"); trucks and
+        // other transport-only crews defend nothing, they stay available
         private _home = _rec getOrDefault ["home", ""];
         if !(_home isEqualType "") then { _home = ""; };
         private _transportOnly = (_rec getOrDefault ["transportOnly", false]) isEqualTo true;
-        if (!_transportOnly && { (((_garrisons getOrDefault [_home, createHashMap]) getOrDefault ["threat", 0]) max 0) > 0 }) then { continue };
+        private _homeObj = [_cmd, _home] call AIC_fnc_getObjective;
+        if (!_transportOnly && {
+            (((_garrisons getOrDefault [_home, createHashMap]) getOrDefault ["threat", 0]) max 0) > 0
+            || {
+                (_homeObj getOrDefault ["owner", sideUnknown]) isEqualTo sideUnknown
+                && { (_homeObj getOrDefault ["prevOwner", sideUnknown]) isEqualTo (_cmd getOrDefault ["side", civilian]) }
+            }
+        }) then { continue };
         // a vehicle in a fight stays in it
         private _engaged = _rec getOrDefault ["lastEngaged", -1e6];
         if (_engaged isEqualType 0 && { (time - _engaged) < 60 }) then { continue };
@@ -226,7 +236,7 @@ if (_fresh) then {
         if (_vehicles isEqualTo []) then { continue };
 
         // prefer base vehicles over the ones of a town garrison
-        private _atBase = (([_cmd, _home] call AIC_fnc_getObjective) getOrDefault ["isBase", false]) isEqualTo true;
+        private _atBase = (_homeObj getOrDefault ["isBase", false]) isEqualTo true;
         private _leaderVeh = vehicle (leader _grp);
         {
             private _veh = _x;

@@ -10,16 +10,27 @@
  *   lack a key.
  *
  * Parameters:
- *   0: GROUP - group
+ *   0: GROUP   - group
+ *   1: HASHMAP - (optional) commander: the group forgets what a deleted
+ *                group whose hash it got was in a running assault ("roles")
  *
  * Returns:
  *   HASHMAP - new group record
  *
  * Example:
- *   _groupData set [hashValue _grp, [_grp] call AIC_fnc_newGroupRecord];
+ *   _groupData set [hashValue _grp, [_grp, _cmd] call AIC_fnc_newGroupRecord];
  */
 
-params [["_group", grpNull, [grpNull]]];
+params [
+    ["_group", grpNull, [grpNull]],
+    ["_cmd", createHashMap, [createHashMap]]
+];
+
+// (the engine gives a new group the hash of a deleted one)
+private _key = hashValue _group;
+{
+    if (_y isEqualType createHashMap && {"roles" in _y} && {_key in (_y get "roles")}) then {(_y get "roles") deleteAt _key};
+} forEach (_cmd getOrDefault ["assaults", createHashMap]);
 
 private _alive = if (isNull _group) then { [] } else { (units _group) select {alive _x} };
 

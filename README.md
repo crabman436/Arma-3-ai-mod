@@ -1526,7 +1526,8 @@ fully) and only answers with confidence of at least `jevMinConfidence` count
   a place scouted within the last 15 minutes is not held.
 - **Break off** (p > 0.6, confidence ≥ 0.4): the assault the staff was asked
   about is called off the way a failed one ends: its groups regroup at their
-  home garrison, the objective is left alone for 300 s, and no second abort
+  home garrison (home more than 1.5 km away: at the nearest place their side
+  holds, if that is less than half as far), the objective is left alone for 300 s, and no second abort
   happens within those 300 s (the place is then left alone for the usual
   failed-assault cooldown too). `attack_now` above 0.6 lets a staging assault
   go as soon as the first group is at the assembly area.
@@ -1688,11 +1689,13 @@ from the RPT:
   `t_setidle`, `t_fires` (one battery per HE mission, vehicles' covering fire),
   `t_hc_march` (march resumed after a handover), `t_player` (the headless
   client plays a soldier: F01, F10, F11 and F12 with a real player; both need `HC=1`), `t_enemy_power`,
-  `t_air_requests` (one fighter per aircraft), `t_ride_phase`,
+  `t_air_requests` (one fighter per aircraft), `t_ride_phase`, `t_broken_ride`,
   `t_recover_base` (a base that falls with squads on their way to it),
   `t_rally_intel`, the opening (`t_opening`), a large army (`t_army`), operations
-  (`t_operation`, `t_op_reserve`), feints (`t_feint`), the postures of the front
-  (`t_postures`) and early withdrawals (`t_withdrawal`), late reports
+  (`t_operation`, `t_op_reserve`), what follows an attack (`t_after_attack`),
+  feints (`t_feint`), the postures of the front
+  (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
+  fought over (`t_contested`), late reports
   (`t_reports`), wounded men (`t_wounded`), ammunition (`t_ammo`), surrender
   (`t_surrender`), air defences (`t_airdefence`), guns that move and answer
   (`t_guns`), attack waves (`t_waves`), supply convoys (`t_convoy`), planes

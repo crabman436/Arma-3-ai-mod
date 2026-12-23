@@ -5,7 +5,8 @@
         Gets a group out of a vehicle that belongs to another group (server
         only). The one place that does so. Nobody jumps from a flying
         helicopter that still has a pilot: it can be told to land instead,
-        and the caller tries again. Otherwise only a stopped vehicle or a
+        and the caller tries again. A group that has nobody aboard does not
+        make it land; forced, it no longer belongs to it. Otherwise only a stopped vehicle or a
         landed helicopter is left, unless the caller forces it. Forced out of
         an aircraft still in the air that nobody flies (pilot dead,
         destroyed), the men bail out by parachute (AIC_fnc_paradrop) when it
@@ -47,6 +48,16 @@ private _isAir = _carrier isKindOf "Air";
 private _flying = _isAir && { !_landed } && { alive _carrier } && { alive (driver _carrier) }
     && { canMove _carrier || { (abs (speed _carrier)) > 3 } };
 if (_flying) exitWith {
+    private _men = (units _group) select { alive _x };
+    if ((_men findIf { (objectParent _x) isEqualTo _carrier }) < 0) exitWith {
+        if (_force) then {
+            private _bound = _men select { (assignedVehicle _x) isEqualTo _carrier };
+            { [_x, "unassignVehicle"] call AIC_fnc_do; } forEach _bound;
+            if (_bound isNotEqualTo []) then { [_bound, "orderGetIn", false] call AIC_fnc_do; };
+            [_group, "leaveVehicle", _carrier] call AIC_fnc_do;
+        };
+        false
+    };
     if (_land && { (time - (_carrier getVariable ["AIC_landOrderTime", -1e6])) > 45 }) then {
         _carrier setVariable ["AIC_landOrderTime", time];
         [_carrier, "land", "GET OUT"] call AIC_fnc_do;

@@ -23,6 +23,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_army.sqf",
     "tests\t_operation.sqf",
     "tests\t_op_reserve.sqf",
+    "tests\t_after_attack.sqf",
     "tests\t_reports.sqf",
     "tests\t_convoy.sqf",
     "tests\t_wounded.sqf",
@@ -30,6 +31,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_airdefence.sqf",
     "tests\t_guns.sqf",
     "tests\t_postures.sqf",
+    "tests\t_contested.sqf",
     "tests\t_withdrawal.sqf",
     "tests\t_feint.sqf",
     "tests\t_surrender.sqf",
@@ -53,6 +55,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_enemy_power.sqf",
     "tests\t_air_requests.sqf",
     "tests\t_ride_phase.sqf",
+    "tests\t_broken_ride.sqf",
     "tests\t_recover_base.sqf",
     "tests\t_rally_intel.sqf",
     "tests\t_soak.sqf"

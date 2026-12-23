@@ -431,7 +431,8 @@ if !(_lastOwners isEqualType createHashMap) then { _lastOwners = createHashMap; 
     };
     private _grid = mapGridPosition _oPos;
     if (_cur isEqualTo _side) then {
-        _parts pushBack format ["%1 (%2) captured", _name, _grid];
+        // (it was ours before the enemy came: not a capture)
+        _parts pushBack format ["%1 (%2) %3", _name, _grid, ["captured", "held, the enemy is thrown out"] select (_prev isEqualTo sideUnknown && { _id in _lastWasOurs })];
     } else {
         if (_prev isEqualTo _side || { _prev isEqualTo sideUnknown && { _id in _lastWasOurs } && { _cur isNotEqualTo sideUnknown } }) then {
             private _status = call {

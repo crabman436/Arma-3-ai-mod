@@ -63,6 +63,7 @@
  *       unless _force is true. A forced order ends the pairing (cargo units
  *       leave the transport vehicle, a transport's helipads are deleted,
  *       "transport" / "final" are cleared).
+ *     - An ATTACK on an objective the side owns becomes DEFEND.
  *     - Before dispatching, the group is woken (AIC_fnc_setGroupSim false).
  *       Skipped (identical) orders do not wake it, so parked garrisons
  *       that keep their order stay parked.
@@ -140,7 +141,7 @@ private _key = hashValue _group;
 private _record = _groupData getOrDefault [_key, createHashMap];
 if (count _record == 0) then {
     // Not registered yet (should be rare) - create a complete record
-    _record = [_group] call AIC_fnc_newGroupRecord;
+    _record = [_group, _cmd] call AIC_fnc_newGroupRecord;
     _groupData set [_key, _record];
 };
 private _type = _record getOrDefault ["type", ""];
@@ -174,6 +175,8 @@ private _objRec = createHashMap;
 if (_objective isNotEqualTo "") then {
     _objRec = [_cmd, _objective] call AIC_fnc_getObjective;
 };
+// ours by now (the ride arrived after the capture): the group holds it
+if (_task == "ATTACK" && {count _objRec > 0} && {(_objRec getOrDefault ["owner", sideUnknown]) isEqualTo (_cmd getOrDefault ["side", civilian])}) then {_task = "DEFEND"};
 private _defRadius = [_cmd, "objectiveRadius"] call AIC_fnc_getSetting;
 private _radius = _objRec getOrDefault ["radius", _defRadius];
 if !(_radius isEqualType 0) then { _radius = _defRadius; };
@@ -284,7 +287,11 @@ if (!_force && {_curTask == _task}) then {
 if (_task isEqualTo "") exitWith {false};
 
 // --- Wake the group (parked by dynamic simulation) ----------------------------
-[_cmd, _group, false] call AIC_fnc_setGroupSim;
+// (one that waits for a ride is asked again every AIC_WAVE_RETRY s: it stays
+// parked until it walks, below, or rides: AIC_fnc_orderTransport wakes it)
+private _asleep = !_force && {_task == "ATTACK"} && {"rideWait" in _record}
+    && {(_record getOrDefault ["cache", []]) isEqualTo []} && {isNull objectParent _leader};
+if (!_asleep) then {[_cmd, _group, false] call AIC_fnc_setGroupSim};
 
 // --- A forced order ends a transport pairing ----------------------------------
 private _clearedRide = false;
@@ -417,6 +424,7 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
 if (_task == "ATTACK" && {_type == "INF"} && {!_force} && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}
     && {[_cmd, _group, _pos, _objective] call AIC_fnc_waitForRide}) exitWith {true};
 _record deleteAt "rideWait";
+if (_asleep) then {[_cmd, _group, false] call AIC_fnc_setGroupSim};
 if (_task isEqualTo "TRANSPORTED") exitWith {
     [_group, false] call AIC_fnc_setMarch;
     _record set ["staged", false];
