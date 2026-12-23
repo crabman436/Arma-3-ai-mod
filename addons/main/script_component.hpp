@@ -1162,6 +1162,8 @@
 #define AIC_INTEL_RANGE 1500
 // groups AIC_fnc_hcBalance hands over per call (per side and cycle)
 #define AIC_HC_MOVES 16
+// s a group may take to arrive there (AIC_fnc_hcSettle)
+#define AIC_HC_ARRIVE 25
 // times a command may be re-sent after its target changed owner on the way
 #define AIC_HC_HOPS 3
 // s between two reports of a headless client; a report older than
