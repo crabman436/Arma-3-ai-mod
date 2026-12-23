@@ -55,6 +55,17 @@ private _have = [];
 [_id, count (_have arrayIntersect ["ammo", "fuel", "repair"]) == 3, format ["%1 supply points with %2", count _points, _have]] call AIC_T_check;
 
 // --- vehicles that run low come to them --------------------------------------------------
+private _fnc_trace = {
+    {
+        private _v = _x select 0;
+        private _r = (_x select 1) call _fnc_rec;
+        private _d = selectMin (_spots apply { (_x select 0) distance2D _v });
+        if (_d > 8 && { !((_r getOrDefault ["task", ""]) isEqualTo "SUPPLY") }) then {
+            diag_log text format ["AIC_TEST|%1|INFO|%2 is %3 m off its spot, %4 km/h, task %5, posted %6, done %7, waypoint %8 of %9, post %10 m off", _id, typeOf _v, _d toFixed 1, round (speed _v),
+                _r getOrDefault ["task", ""], _v getVariable ["AIC_vehPosted", "-"], _r getOrDefault ["garrisonDone", "-"], currentWaypoint (_x select 1), count (waypoints (_x select 1)), round (_v distance2D ((_v getVariable ["AIC_vehPost", [[0, 0, 0]]]) select 0))];
+        };
+    } forEach _trucks;
+};
 private _low = ["B_MRAP_01_hmg_F", "B_APC_Wheeled_01_cannon_F"] apply { [_x] call _fnc_veh };
 sleep 2;
 [_c] call AIC_fnc_registerGroups;
@@ -75,6 +86,7 @@ waitUntil {
     sleep 5;
     call _fnc_cycle;
     _left = _left max (3 - (call _fnc_there));
+    call _fnc_trace;
     ({ [_x select 0] call _fnc_full && { (((_x select 1) call _fnc_rec) getOrDefault ["task", ""]) isEqualTo "DEFEND" } } count _low) == 2 || { time - _t > 700 }
 };
 {
