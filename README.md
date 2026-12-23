@@ -1726,8 +1726,10 @@ wrecks of the commander's side that have been dead longer than
 
 The commander module has a `ManageCleanup` checkbox. To keep a body, wreck or
 group (a set piece, an intel item on a corpse), set `AIC_keep`. For a weapon
-that lies beside a body, set it on the body: Arma itself deletes a dropped weapon
-together with its body, even a marked one (seen in one test):
+that lies beside a body, set it on the body: a marked body is never deleted, but
+when a body goes, Arma itself deletes the weapon beside it too, even a marked one
+(seen in one test run). That the weapon beside a marked body stays has not been
+tested:
 
 ```sqf
 _wreck setVariable ["AIC_keep", true];
