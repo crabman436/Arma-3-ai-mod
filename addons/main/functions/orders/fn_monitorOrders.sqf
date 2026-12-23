@@ -576,8 +576,9 @@ private _consolidate = [];
             _defSector,
             _holdPath
         ] call AIC_fnc_monitorGarrison;
-        // the sentries raise the alarm
-        if (_inPlace && {[_cmd, _group, _rec] call AIC_fnc_sentryWatch}) then {
+        // the sentries raise the alarm (also while the man with the launcher changes his place, AIC_fnc_launcherPosts)
+        private _watching = _inPlace || {((units _group) findIf {!isNull (_x getVariable ["AIC_tankPost", objNull])}) >= 0};
+        if (_watching && {[_cmd, _group, _rec] call AIC_fnc_sentryWatch}) then {
             private _alarmId = if (_objId isNotEqualTo "") then {_objId} else {_rec getOrDefault ["home", ""]};
             if (_alarmId isEqualType "" && {_alarmId isNotEqualTo ""}) then {_alarmMemo deleteAt _alarmId};
         };
