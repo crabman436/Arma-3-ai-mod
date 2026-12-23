@@ -542,6 +542,8 @@ Functions added by a later step are described in the section of that step.
 - `AIC_fnc_presetSettings` — `["SMALL" | "LARGE" | "DEFENCE" or 1..3] call` → HashMap of settings, empty for anything else. The Eden field "Preset"; scripts can pass it to `AIC_fnc_createCommander`.
 - `AIC_fnc_checkMission` — `[commander, troops(optional bool, false)] call` → number of new notes. Called by `commanderLoop` before the first cycle (markers beginning with `aic_` that are none of ours, no objective but bases, a headquarters without marker where nobody stands) and with `true` in the first cycle after `AIC_CHECK_GROUPS` s (no groups under command and why, too few for garrisons).
 - `AIC_fnc_checkAttack` — `[commander] call` → `"STANCE"`, `"WEAK"` or `""`. Called once by the loop, `AIC_CHECK_ATTACK` s after the start, when no plan has had an ATTACK on a place so far: one note (`AIC_fnc_note`) with the reason, the numbers and what helps.
+- `AIC_fnc_holds` — `[side, name(optional)] call` → bool. Server only. For mission makers: holds the side the place of that name or id, or every place of its own commander? An unknown name is told with `AIC_fnc_note`.
+- Scripted event `"AIC_placeTaken"` on `missionNamespace` (server): `[name, newOwner, lastOwner, pos]`, called by `AIC_fnc_updateObjectives`, once for each change of hands.
 - `AIC_fnc_requestReplan` — `[commander, reason(optional string), urgent(optional bool, false)] call` → bool. Asks for an early cycle (see the replan-on-contact extension).
 - `AIC_fnc_commanderCycle` — `[commander] call`. One full think step, in order (the numbers are the comments in `fn_commanderCycle.sqf`):
   1. `AIC_fnc_registerGroups` (pick up new groups, drop dead); after `AIC_fnc_dynSimCycle`: 11a. `AIC_fnc_cacheCycle`

@@ -21,6 +21,11 @@
         confirmed, "prevOwner" the owner before the last change (sideUnknown
         until one), so a contested town whose "prevOwner" is the own side is
         a town of ours under attack.
+        When a place has a new owner the scripted event "AIC_placeTaken" is
+        called on the server (BIS_fnc_addScriptedEventHandler on
+        missionNamespace) with [name, new owner, last owner or sideUnknown,
+        position]; not when it is only fought over, and not for what each
+        side holds at the start.
         Bases ("isBase" true, including "BASE_HQ") are sticky: they keep
         their owner while nobody / a mixed force / a friendly side is there,
         and only change hands when an enemy of the current owner actually
@@ -360,6 +365,18 @@ private _contacts = (_cmd getOrDefault ["knownEnemies", []]) select {
                     || { _prevOwner isEqualTo sideUnknown && { _prevPrev isEqualTo _cmdSide } }
                 ) then {
                     _obj set ["lostTime", _now];
+                };
+            };
+            // for the mission maker's own scripts, once: from the commander of the side that has it now,
+            // from the others only when that side has none. Not for what each side holds at the start
+            private _last = [_prevOwner, _prevPrev] select (_prevOwner isEqualTo sideUnknown);
+            if (
+                _owner isNotEqualTo sideUnknown && { _last isNotEqualTo _owner } && { !((_cmd getOrDefault ["opening", false]) isEqualTo true) }
+                && { _owner isEqualTo _cmdSide || { !(_owner in (AIC_ns getOrDefault ["commanders", createHashMap])) } }
+            ) then {
+                // (in a script of its own: whatever it does, the commander goes on)
+                [_obj getOrDefault ["name", ""], _owner, _last, +_pos] spawn {
+                    [missionNamespace, "AIC_placeTaken", _this] call BIS_fnc_callScriptedEventHandler;
                 };
             };
             if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {

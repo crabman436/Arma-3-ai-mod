@@ -24,6 +24,7 @@ class CfgFunctions
             class checkSettings {};
             class checkMission {};
             class checkAttack {};
+            class holds {};
             class setSetting {};
             class readSettings {};
             class presetSettings {};

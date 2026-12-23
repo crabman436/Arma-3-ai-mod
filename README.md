@@ -463,6 +463,17 @@ if (count _cmd > 0) then {
 // for example from a trigger. The reason shows in the debug log.
 [_cmd, "alarm at the airfield"] call AIC_fnc_requestReplan;
 
+// Does a side hold a place, or all places? For example as the condition of a trigger with
+// "Server only" ticked and "end1" call BIS_fnc_endMissionServer in its activation field
+[west, "Agia Marina"] call AIC_fnc_holds;
+[west] call AIC_fnc_holds;
+
+// Do something when a place is taken (initServer.sqf)
+[missionNamespace, "AIC_placeTaken", {
+    params ["_name", "_newOwner", "_lastOwner", "_pos"];
+    [format ["%1 has fallen to %2", _name, _newOwner]] remoteExec ["systemChat"];
+}] call BIS_fnc_addScriptedEventHandler;
+
 // Stop the general. Its groups keep their last orders.
 [east] call AIC_fnc_removeCommander;
 
@@ -2703,7 +2714,7 @@ from the RPT:
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
   fought over (`t_contested`), late reports
   (`t_reports`), what a mission maker is told about his mistakes (`t_notes`),
-  presets and other fields of the module (`t_presets`), the field for groups in the editor (`t_group_role`), the headquarters without a marker (`t_hq_base`), the main attack as a task (`t_player_task`), orders of Zeus (`t_zeus`), fire for a player's squad (`t_player_fire`), trucks for it (`t_player_truck`), why there is no attack (`t_no_attack`), his places on their map (`t_player_map`), wounded men (`t_wounded`, `t_wounded_edges`), helpers from farther away
+  presets and other fields of the module (`t_presets`), the field for groups in the editor (`t_group_role`), the headquarters without a marker (`t_hq_base`), the main attack as a task (`t_player_task`), orders of Zeus (`t_zeus`), fire for a player's squad (`t_player_fire`), trucks for it (`t_player_truck`), why there is no attack (`t_no_attack`), his places on their map (`t_player_map`), what a mission maker's scripts can ask and hear (`t_mission_end`), wounded men (`t_wounded`, `t_wounded_edges`), helpers from farther away
   (`t_wounded_search`) and their collecting point (`t_wounded_point`),
   ammunition (`t_ammo`, before an attack `t_ammo_attack`), supply trucks with
   ACE3 (`t_truck_cargo`), surrender
