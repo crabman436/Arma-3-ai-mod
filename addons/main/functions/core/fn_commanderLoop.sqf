@@ -26,6 +26,12 @@
         While it waits, orders that fall due (AIC_fnc_queueOrder) go out
         within AIC_REPLAN_POLL s, not at the start of the next cycle.
 
+        Commanders take turns (AIC_ns "thinking": side): all
+        scheduled scripts share about 3 ms a frame, so two cycles at the same
+        time take twice as long each. One after the other, the first is done
+        in half the time and the second no later. Nobody waits longer than
+        AIC_TURN_WAIT s; the opening does not wait.
+
         The wait ends early when a replan has been requested
         (AIC_fnc_requestReplan, commander key "replanRequested", e.g. a
         group met the enemy) and at least "replanMinInterval" seconds have
@@ -90,6 +96,17 @@ private _until = diag_tickTime + AIC_OPENING_GROUND;
 private _cycle = 0;
 private _earlyReason = "";
 while { (_cmd getOrDefault ["enabled", false]) isEqualTo true } do {
+    if (_cycle > 0) then {
+        private _latest = diag_tickTime + AIC_TURN_WAIT;
+        waitUntil {
+            private _go = true;
+            isNil {
+                _go = (AIC_ns getOrDefault ["thinking", _side]) isEqualTo _side || { diag_tickTime > _latest };
+                if (_go) then { AIC_ns set ["thinking", _side]; };
+            };
+            _go
+        };
+    };
     private _start = diag_tickTime;
     private _startTime = time;
 
@@ -108,6 +125,7 @@ while { (_cmd getOrDefault ["enabled", false]) isEqualTo true } do {
     } else {
         [_cmd] call AIC_fnc_commanderCycle;
     };
+    if ((AIC_ns getOrDefault ["thinking", sideUnknown]) isEqualTo _side) then { AIC_ns deleteAt "thinking"; };
     _cycle = _cycle + 1;
     private _cycleEnd = time;
 

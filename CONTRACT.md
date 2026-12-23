@@ -64,6 +64,7 @@ Keys of `AIC_ns`:
 | `"parkPlaces"` | HashMap | parking places per location, keyed by `"<x>_<y>_<r>_<isBase>"` (`AIC_fnc_parkPlaces`), never cleared |
 | `"primaryMags"`, `"magSizes"` | HashMap / HashMap | rifle -> its magazines, magazine -> rounds (lower-case; `AIC_fnc_squadAmmo`) |
 | `"atLauncherClasses"`, `"aaMagClasses"` | HashMap / HashMap | cached compatible ground-AT magazine classes (lower-case) per launcher weapon (`AIC_fnc_updateGroups`) and air-to-air missile check (`airLock >= 2`) per magazine class (`AIC_fnc_supportCycle`), never cleared |
+| `"thinking"` | side, unset between cycles | whose cycle is running: commanders take turns (`AIC_fnc_commanderLoop`, `AIC_TURN_WAIT`) |
 | `"profile"` | bool, default unset (false) | `AIC_fnc_commanderCycle` times every step and logs the slowest (commander key `"profile"`) |
 
 The per-class caches are created lazily by the function that owns them
@@ -152,6 +153,7 @@ User-tunable values are settings, not constants.
 | `AIC_LZ_THREAT_RADIUS`, `AIC_LZ_OFFSET_HELI`, `AIC_DROP_OFFSET_GROUND`, `AIC_DROP_OFFSET_GROUND_THREAT` | 800, 450, 250, 400 | orderTransport drop point stand-offs |
 | `AIC_EH_THROTTLE` | 10 | attachGroupEHs Hit/FiredNear throttle, and that of Suppressed |
 | `AIC_REPLAN_FRESH_CONTACT` | 60 | groupEngaged: a contact is fresh (asks for an early cycle) when the group's previous `"lastEngaged"` is at least this many s old |
+| `AIC_TURN_WAIT` | 3 | commanderLoop: s of real time a commander waits at most while the cycle of another one runs (`AIC_ns "thinking"`) |
 | `AIC_OPENING_GROUND` | 1.5 | commanderLoop: s of real time at most for working out layouts and parking places before the first cycle |
 | `AIC_REPLAN_POLL` | 0.5 | commanderLoop: s between checks while waiting for the next cycle |
 | `AIC_BASE_ID` | `"BASE_HQ"` | id of the implicit HQ base objective (createCommander, collectObjectives, updateObjectives, garrisonStatus, garrisonCycle, transportCycle, allocateForces) |

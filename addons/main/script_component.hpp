@@ -815,6 +815,8 @@
 // a contact is fresh (and asks for an early cycle) when the group had not met
 // the enemy for this many seconds before it
 #define AIC_REPLAN_FRESH_CONTACT 60
+// s a commander waits at most while another one's cycle runs (commanderLoop: they take turns)
+#define AIC_TURN_WAIT 3
 // s of real time at most for the layouts of the places before the first cycle
 #define AIC_OPENING_GROUND 1.5
 // s between two checks of the commander loop while it waits for the next cycle
