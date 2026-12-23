@@ -154,6 +154,7 @@ class CfgFunctions
             class onRunway {};
             class flyingWeather {};
             class fireMission {};
+            class finishMission {};
             class tasksAir {};
             class airReveal {};
             class airDefence {};
@@ -164,7 +165,9 @@ class CfgFunctions
             class counterBattery {};
             class airfields {};
             class heldAirfield {};
+            class quietAirfields {};
             class rearmCycle {};
+            class heliService {};
             class artilleryMagScore {};
             class timeToNight {};
             class nightCycle {};

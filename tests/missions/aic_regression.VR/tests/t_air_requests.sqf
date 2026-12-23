@@ -105,8 +105,8 @@ private _second = _sent param [0, grpNull];
 _heights = AIC_T_airHeights apply { _x select 1 };
 [_id, _heights isNotEqualTo [] && { abs ((selectMin _heights) - 600) <= 1 } && { abs ((selectMax _heights) - 600) <= 1 }, format ["at its height, 600 m (told %1 m)", _heights]] call AIC_T_check;
 
-// the first jet is given a ground target: its helicopter is open to the last one
-private _cas = if (isNull _first) then { false } else { [_c, _first, [-3000, 2500] call AIC_T_at, "CAS"] call AIC_fnc_tasksAir };
+// the first jet is given a ground target 500 m from it: its helicopter is open to the last one
+private _cas = if (isNull _first) then { false } else { [_c, _first, _next getPos [500, 0], "CAS"] call AIC_fnc_tasksAir };
 _sent = [[_low, _high]] call _fnc_cycle;
 [_id, _cas && { count _sent == 1 } && { (((_sent param [0, grpNull]) call _taskPos) distance2D _next) < 1 },
     format ["a target whose jet was sent elsewhere gets another (%1)", count _sent]] call AIC_T_check;

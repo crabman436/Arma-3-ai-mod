@@ -250,7 +250,8 @@ if (_smokeReqs isNotEqualTo []) then {
                 _age <= 60
             } else {
                 private _aRec = _assaultsAll getOrDefault [_sId, createHashMap];
-                _age <= AIC_SMOKE_REQUEST_MAX
+                // (a screen not begun by then comes too late)
+                _age <= ([AIC_SMOKE_LATE, AIC_SMOKE_REQUEST_MAX] select ((_x param [3, false]) isEqualTo true))
                     && { _aRec isEqualType createHashMap }
                     && { (_aRec getOrDefault ["state", ""]) isEqualTo "GO" }
             }
@@ -420,7 +421,9 @@ if (_useArty) then {
                 private _started = (_req param [3, false]) isEqualTo true;
                 private _isDef = [_req select 2] call _fnc_isDefSmoke;
                 private _lastSmoke = _cmd getOrDefault ["lastSmokeTime", -1e6];
-                if (_served || { !_started && { !([_cooldownOk, _defCooldownOk] select _isDef) } }) then {
+                // (the cooldown is for one assault asking again, another one has its own)
+                private _another = !_isDef && { (_req select 2) isNotEqualTo (_cmd getOrDefault ["lastSmokeFor", ""]) };
+                if (_served || { !_started && { !_another } && { !([_cooldownOk, _defCooldownOk] select _isDef) } }) then {
                     _newReqs pushBack _req;
                     continue;
                 };
@@ -444,6 +447,7 @@ if (_useArty) then {
                         _anyFreeCapable = true;
                         if ([_cmd, _grp, _p, AIC_SMOKE_ROUNDS, "SMOKE", false, 1] call AIC_fnc_fireMission) then {
                             _laid = _laid + 1;
+                            if (!_isDef) then { _cmd set ["lastSmokeFor", _req select 2]; };
                             // fireMission stamped the assaults' cooldown
                             if (_isDef) then {
                                 _cmd set ["lastSmokeTime", _lastSmoke];
@@ -613,6 +617,23 @@ if (_useArty) then {
                     };
                     false
                 };
+                // our own men on their way there: where they are when the rounds land
+                private _closing = [];
+                {
+                    private _l = [_x] call AIC_fnc_groupLeader;
+                    if (!isNull _l && { !((vehicle _l) isKindOf "Air") }) then {
+                        private _v = velocity (vehicle _l);
+                        if ((vectorMagnitude _v) > 1) then { _closing pushBack [getPosATL _l, _v]; };
+                    };
+                } forEach _groups;
+                private _fnc_closingIn = {
+                    params ["_pt", "_eta"];
+                    (_closing findIf {
+                        _x params ["_at", "_v"];
+                        (_at distance2D _pt) < 1000
+                        && { ([_eta, _eta + 25] findIf { ((_at vectorAdd (_v vectorMultiply _x)) distance2D _pt) < 200 }) >= 0 }
+                    }) >= 0
+                };
 
                 {
                     private _cluster = _x;
@@ -649,7 +670,9 @@ if (_useArty) then {
                         };
                     } forEach (_cluster getOrDefault ["contacts", []]);
                     private _target = [_bestAimPos select 0, _bestAimPos select 1, 0];
-                    private _rounds = ((2 + floor (_power / 4)) min 6) max 2;
+                    // (the fire before an assault is worth more than a chance target)
+                    private _isPrepShot = _artyPrepOk && { (_cPos distance2D _artyPrepPos) < 600 };
+                    private _rounds = ((2 + floor (_power / 4)) min 6) max ([2, AIC_PREP_FIRE_ROUNDS] select _isPrepShot);
                     private _sheaf = if (_spread > 30) then { ((_spread * 0.45) min 60) max 20 } else { 0 };
 
                     private _aimSrc = if (count _bestAimContact > 0) then { _bestAimContact } else { _cluster };
@@ -730,8 +753,11 @@ if (_useArty) then {
                                 };
                                 if (_staticBlocked) then { continue };
                             };
+                            if ([_fireTarget, _rawEta max 10] call _fnc_closingIn) then { continue };
                             if ([_cmd, _battGrp, _fireTarget, _rounds, "HE", true, 0, _sheaf] call AIC_fnc_fireMission) exitWith {
                                 _artyFired = true;
+                                // (AIC_fnc_assaultCycle waits until it has landed)
+                                if (_isPrepShot) then { _cmd set ["prepFired", [+_artyPrepPos, time, (_rawEta max 0) + 4 * _rounds]]; };
                             };
                         } forEach _ranked;
                     };
@@ -918,7 +944,7 @@ if (_useAir && {_flyWeather}) then {
     private _capUrgent = _airEnemyContacts isNotEqualTo [] && { _capCooldownOver };
 
     private _available = [];   // [group, vehicle, maxRange, isPlane, onSortie, hasGroundAmmo, hasAaAmmo]
-    private _busyTargets = []; // positions currently being struck
+    private _busyTargets = []; // positions on the ground currently being struck
     private _busyAir = [];     // where the targets of unfinished intercepts are seen now
     {
         private _grp = _x;
@@ -940,9 +966,9 @@ if (_useAir && {_flyWeather}) then {
         private _free = _done || { _task == "SUPPORT" && { (_now - (_rec getOrDefault ["taskTime", 0])) > 600 } };
 
         if (!_free) then {
-            if (_task == "SUPPORT" && { _taskPos isEqualType [] } && { count _taskPos >= 2 }) then { _busyTargets pushBack _taskPos; };
             // an aircraft has long left the spot its interceptor was sent to
             private _capGroup = _rec getOrDefault ["capGroup", grpNull];
+            if (_task == "SUPPORT" && { isNull _capGroup } && { _taskPos isEqualType [] } && { count _taskPos >= 2 }) then { _busyTargets pushBack _taskPos; };
             if (_task == "SUPPORT" && { !isNull _capGroup }) then {
                 private _capIdx = _airEnemyContacts findIf { (_x getOrDefault ["group", grpNull]) isEqualTo _capGroup };
                 if (_capIdx >= 0) then { _busyAir pushBack ((_airEnemyContacts select _capIdx) get "pos"); };
@@ -975,6 +1001,8 @@ if (_useAir && {_flyWeather}) then {
         // a plane due for its turnaround is kept for AIC_fnc_rearmCycle while
         // a held airfield can take it and it is not waiting on rearmGaveUp
         private _isPlane = _veh isKindOf "Plane";
+        // (a damaged helicopter stays down until it is repaired: AIC_fnc_rearmCycle)
+        if (!_isPlane && { (damage _veh) > 0.3 }) then { continue };
         private _rearmGaveUp = _rec getOrDefault ["rearmGaveUp", -1e6];
         private _rearmRetryReady = !(_rearmGaveUp isEqualType 0) || { (_now - _rearmGaveUp) >= AIC_REARM_RETRY };
         private _hasGroundWep = (_pylons findIf { _x isNotEqualTo "" && { [_x, true] call AIC_fnc_isCombatMag } }) >= 0;
@@ -987,7 +1015,7 @@ if (_useAir && {_flyWeather}) then {
         private _planeNeedsRearm = _isPlane
             && { _rearmRetryReady }
             && { (!_hasAnyAmmo) || { _hasGroundWep && { !_hasGroundAmmo } } || { (fuel _veh) < AIC_PLANE_RTB_FUEL } || { (damage _veh) > 0.3 } }
-            && { ([_cmd, getPosATL _veh, call _fnc_ensureHeldAirfields] call AIC_fnc_heldAirfield) isNotEqualTo [] };
+            && { ([_cmd, getPosATL _veh, [_cmd, call _fnc_ensureHeldAirfields, fuel _veh] call AIC_fnc_quietAirfields] call AIC_fnc_heldAirfield) isNotEqualTo [] };
         if (_planeNeedsRearm && { !_hasAaAmmo || { _airEnemyContacts isEqualTo [] } || { (fuel _veh) < AIC_PLANE_RTB_FUEL } || { (damage _veh) > 0.3 } }) then { continue };
 
         if (!_hasAnyAmmo) then { continue };
@@ -1010,6 +1038,19 @@ if (_useAir && {_flyWeather}) then {
     {
         private _cluster = _x;
         private _cPos = _cluster get "pos";
+        // its strongest fresh contact on the ground, as the guns aim: the middle of a wide
+        // cluster, or of one with an aircraft in it, may be half a kilometre from everybody
+        private _ground = (_cluster getOrDefault ["contacts", []]) select {
+            _x isEqualType createHashMap && { count (_x getOrDefault ["pos", []]) >= 2 } && { (_x getOrDefault ["airborne", false]) isNotEqualTo true }
+            && { (_now - (_x getOrDefault ["lastSeen", -1e6])) <= 120 } && { (_x getOrDefault ["err", 0]) <= 500 }
+        };
+        private _strongest = -1;
+        {
+            private _p = _x getOrDefault ["power", 0];
+            if (_p > _strongest) then { _strongest = _p; _cPos = _x get "pos"; };
+        } forEach _ground;
+        // (the crew is shown what is within 400 m of it: AIC_fnc_tasksAir)
+        _ground = _ground select { ((_x get "pos") distance2D _cPos) < 400 };
         if (_busyTargets findIf { (_x distance2D _cPos) < 300 } >= 0) then { continue };
 
         // 1. any ground-armed aircraft within reach
@@ -1029,7 +1070,6 @@ if (_useAir && {_flyWeather}) then {
         private _contacts = (_cluster getOrDefault ["contacts", []]) select { _x isEqualType createHashMap };
         private _adStop = [1, 2] select _hasPlaneInRange;
         private _airDefence = 0;
-        private _armour = 0;
         private _adAbort = false;
         {
             private _cGrp = _x getOrDefault ["group", grpNull];
@@ -1041,7 +1081,6 @@ if (_useAir && {_flyWeather}) then {
                 _airDefence = _airDefence max ([_cGrp, _cKnown] call AIC_fnc_airDefence);
             };
             if (_airDefence >= _adStop) exitWith { _adAbort = true; };
-            if ((_x getOrDefault ["type", ""]) in ["ARMOR", "MECH"]) then { _armour = _armour + 1; };
         } forEach _contacts;
         // what is in the way is dealt with first
         {
@@ -1061,14 +1100,9 @@ if (_useAir && {_flyWeather}) then {
             _lvl >= 2 && { (_cPos distance2D _ap) < 1400 }
         }) >= 0;
 
-        // 3. danger close: friendly units within the cluster's spread plus the margin
+        // 3. danger close: friendly units within the spread of what is attacked plus the margin
         private _spread = 0;
-        {
-            private _xp = _x getOrDefault ["pos", _cPos];
-            if (_xp isEqualType [] && { count _xp >= 2 }) then {
-                _spread = _spread max (_xp distance2D _cPos);
-            };
-        } forEach _contacts;
+        { _spread = _spread max ((_x get "pos") distance2D _cPos); } forEach _ground;
         private _close = ([_cPos select 0, _cPos select 1, 0] nearEntities [["CAManBase", "LandVehicle", "Ship", "StaticWeapon", "Air"], AIC_CAS_DANGER_CLOSE + _spread]) findIf {
             if (_x isKindOf "CAManBase") then {
                 alive _x && { [side group _x] call _fnc_friendly }
@@ -1083,7 +1117,7 @@ if (_useAir && {_flyWeather}) then {
         };
         if (_close >= 0) then { continue };
 
-        private _armourShare = if (_contacts isEqualTo []) then { 0 } else { _armour / (count _contacts) };
+        private _armourShare = if (_ground isEqualTo []) then { 0 } else { ({ (_x getOrDefault ["type", ""]) in ["ARMOR", "MECH"] } count _ground) / (count _ground) };
 
         // 4. the aircraft that fits the target best: planes for armour, gunships
         //    for infantry, nearer is better, one already up is cheaper to use
@@ -1117,7 +1151,7 @@ if (_useAir && {_flyWeather}) then {
             private _bestCapKey = 1e9;
             {
                 private _tPos = _x get "pos";
-                if ((_busyTargets + _busyAir) findIf { (_x distance2D _tPos) < 800 } >= 0) then { continue };
+                if (_busyAir findIf { (_x distance2D _tPos) < 800 } >= 0) then { continue };
                 private _heliAaVeto = (_aaZones findIf {
                     _x params ["_ap", "_lvl"];
                     (_tPos distance2D _ap) < ([1100, 2200] select (_lvl >= 2))

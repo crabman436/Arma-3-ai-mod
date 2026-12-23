@@ -86,10 +86,12 @@ if (count _feint > 0) exitWith {
         // smoke on the edge, as before an attack
         if (([_cmd, "useArtillery"] call AIC_fnc_getSetting) isEqualTo true && {([_cmd, "useSmoke"] call AIC_fnc_getSetting) isEqualTo true}) then {
             private _edge = _pos getPos [_radius, _pos getDir ([_friends select 0] call AIC_fnc_groupLeader)];
+            // (the main attack's smoke does not wait for it)
+            private _lastSmoke = _cmd getOrDefault ["lastSmokeTime", -1e6];
             {
                 private _g = _y getOrDefault ["group", grpNull];
                 if ((_y getOrDefault ["type", ""]) isEqualTo "ARTY" && {!isNull _g} && {!(_g getVariable ["AIC_gunsMoving", false])}
-                    && {[_cmd, _g, _edge, AIC_SMOKE_ROUNDS, "SMOKE", false, 1] call AIC_fnc_fireMission}) exitWith {};
+                    && {[_cmd, _g, _edge, AIC_SMOKE_ROUNDS, "SMOKE", false, 1] call AIC_fnc_fireMission}) exitWith {_cmd set ["lastSmokeTime", _lastSmoke]};
             } forEach _groupData;
         };
     };

@@ -835,7 +835,13 @@ private _started = 0;
         private _prepWait = false;
         if (_goNow && {_artyReady} && {!_underFire} && {!_early} && {!_maxStageOver}) then {
             if (!_prepFresh) then {call _fnc_prepFire};
-            if (_prepTime >= 0 && {(time - _prepTime) < AIC_PREP_FIRE_DELAY}) then {_goNow = false; _prepWait = true};
+            if (_prepTime >= 0) then {
+                private _until = _prepTime + AIC_PREP_FIRE_DELAY;
+                // (once it has been fired, until it has landed)
+                (_cmd getOrDefault ["prepFired", [[0, 0, 0], -1e6, 0]]) params ["_firedAt", "_shot", "_lands"];
+                if (_shot >= _prepTime && {(_firedAt distance2D (_assault get "pos")) < 50}) then {_until = (_shot + _lands + 5) min (_until + 60)};
+                if (time < _until) then {_goNow = false; _prepWait = true};
+            };
         };
         // why the stage still waits (AIC_fnc_jevState reports it): "night",
         // "prep fire", "riding" (members riding or orders queued),

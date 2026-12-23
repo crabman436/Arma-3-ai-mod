@@ -488,6 +488,8 @@
 #define AIC_PLANE_RTB_FUEL 0.3
 #define AIC_TURNAROUND_TIME 120
 #define AIC_TURNAROUND_TRUCK 600
+// m round an airfield without a known enemy for a plane to land there (AIC_fnc_quietAirfields)
+#define AIC_AIRFIELD_QUIET 1000
 #define AIC_REARM_TIMEOUT 900
 // a plane on the ground without a job is held there when it rolls no faster (km/h)
 #define AIC_PLANE_TAXI_SPEED 30
@@ -708,9 +710,10 @@
 #define AIC_GUN_WALK 120
 #define AIC_GUN_AREA 300
 #define AIC_GUN_STAY 75
+#define AIC_GUN_SILENT 12
 #define AIC_GUN_LOCATE 60
 #define AIC_GUN_LOCATE_OFF 50
-#define AIC_GUN_ANSWER 60
+#define AIC_GUN_ANSWER 300
 #define AIC_GUN_ANSWER_ROUNDS 4
 #define AIC_GUN_REPORT_MAX 180
 
@@ -957,6 +960,10 @@
 #ifndef AIC_PREP_FIRE_DELAY
 #define AIC_PREP_FIRE_DELAY 90
 #endif
+// rounds of a battery before an assault (AIC_fnc_supportCycle)
+#ifndef AIC_PREP_FIRE_ROUNDS
+#define AIC_PREP_FIRE_ROUNDS 6
+#endif
 #ifndef AIC_PREP_FIRE_READY
 #define AIC_PREP_FIRE_READY 0.5
 #endif
@@ -1125,6 +1132,8 @@
 #define AIC_SMOKE_ROUNDS 2
 #define AIC_SMOKE_COOLDOWN 150
 #define AIC_SMOKE_REQUEST_MAX 180
+// s after which a screen of which nothing has been laid comes too late (AIC_fnc_supportCycle)
+#define AIC_SMOKE_LATE 75
 #define AIC_ILLUM_INTERVAL 75
 #define AIC_SMOKE_DANGER 60
 // m from its attack position within which an ATTACK group is left on its lane
