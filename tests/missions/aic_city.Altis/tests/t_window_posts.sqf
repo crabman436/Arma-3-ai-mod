@@ -30,6 +30,22 @@ if (count _places < 3) exitWith { [_id, "places missing on this map"] call AIC_T
 private _af = ((call AIC_fnc_airfields) select 0) select 1;
 _places pushBack ["airfield", [_af select 0, _af select 1, 0], 200];
 
+// a blind room, however high up, never wins over a window
+private _mixed = 0;
+private _blind = [];
+{
+    _x params ["", "_c", "_r"];
+    {
+        private _b = _x;
+        private _all = [_b] call AIC_fnc_freePositions;
+        private _with = { (([_b, _x, 0] call AIC_fnc_postView) select 0) >= 0 } count _all;
+        if (_with == 0 || { _with == count _all }) then { continue };
+        _mixed = _mixed + 1;
+        if ((([_b, _all, 90] call AIC_fnc_bestPost) select 1) < 0) then { _blind pushBack typeOf _b };
+    } forEach (nearestObjects [_c, ["House"], _r]);
+} forEach _places;
+[_id, _mixed > 0 && { _blind isEqualTo [] }, format ["of %1 houses with windows and blind rooms the first man gets a window in all; not in: %2", _mixed, _blind]] call AIC_T_check;
+
 private _sum = createHashMap;
 {
     _x params ["_name", "_c", "_r"];

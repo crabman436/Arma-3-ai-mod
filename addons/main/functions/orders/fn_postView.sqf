@@ -14,8 +14,8 @@
  *
  * Returns:
  *   ARRAY - [bearing, or -1 when he sees nothing but walls; what it costs:
- *           1 for AIC_VIEW_TURN degrees off that side, AIC_VIEW_BLIND for
- *           nothing but walls]
+ *           1 for AIC_VIEW_TURN degrees off that side (1e6 for nothing but
+ *           walls)]
  *
  * Example:
  *   ([_house, _position, 90] call AIC_fnc_postView) params ["_dir", "_cost"];
@@ -26,7 +26,7 @@
 params [["_building", objNull, [objNull]], ["_pos", [], [[]]], ["_side", 0, [0]], ["_others", [], [[]]]];
 
 private _best = -1;
-private _bestCost = AIC_VIEW_BLIND;
+private _bestCost = 1e6;
 {
     if (_x < AIC_VIEW_MIN) then {continue};
     private _dir = _forEachIndex * 360 / AIC_VIEW_DIRS;

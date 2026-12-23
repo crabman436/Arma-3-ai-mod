@@ -35,7 +35,8 @@
  *        building high positions, positions near the threat and those with a
  *        view to the side the squad watches go first, and each man gets a
  *        side of his own to look out of (AIC_fnc_bestPost, setting
- *        "windowPosts"; a building nobody can look out of comes last); one
+ *        "windowPosts"; a building nobody can look out of comes last, and the
+ *        blind rooms of one with windows stay empty); one
  *        the AI cannot get to is left out as soon as somebody has failed
  *        there (AIC_fnc_postReach). A position is claimed through the building variable
  *        "AIC_claims" and the unit variable "AIC_buildingPos", so two groups

@@ -30,8 +30,8 @@ private _toThreat = [];
     private _own = _x getVariable ["AIC_garrisonWatch", -1];
     private _spot = _x getVariable ["AIC_buildingPos", []];
     private _building = _x getVariable ["AIC_building", objNull];
-    // (nor for one who has stopped short of his window or is still on his way)
-    if (_own < 0 || {_spot isEqualTo []} || {isNull _building} || {((getPosATL _x) distance _spot) > 5}) then {
+    // (nor for one who has stopped short of his window, stands below it or is still on his way)
+    if (_own < 0 || {_spot isEqualTo []} || {isNull _building} || {((getPosATL _x) distance2D _spot) > 5} || {(abs (((getPosASL _x) select 2) - ((AGLToASL _spot) select 2))) > 2}) then {
         if (_hasThreat) then {_toThreat pushBack _x} else {
             if (count _center >= 2) then {[_x, "doWatch", _x getPos [200, _center getDir _x]] call AIC_fnc_do};
         };
