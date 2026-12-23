@@ -24,6 +24,7 @@
         0: SIDE    - side to command (west, east, independent, civilian)
         1: HASHMAP - (optional) settings overriding the defaults, also as pairs
                      [["aggression", 0.8], ...]; checked by AIC_fnc_checkSettings
+        2: ARRAY   - (optional) the HQ, instead of working it out (AIC_fnc_afterLoad)
 
     Returns:
         HashMap - the commander (empty HashMap on failure / non-server)
@@ -36,7 +37,7 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_side", sideUnknown, [sideUnknown]], ["_userSettings", createHashMap, [createHashMap, []]]];
+params [["_side", sideUnknown, [sideUnknown]], ["_userSettings", createHashMap, [createHashMap, []]], ["_hqGiven", [], [[]]]];
 
 if (!isServer) exitWith { createHashMap };
 
@@ -95,8 +96,10 @@ private _cmd = createHashMapFromArray [
     ["replanRequested", false],
     ["replanReason", ""],
     ["loopHandle", scriptNull],
-    ["loopPending", true]
+    ["loopPending", true],
+    ["born", (AIC_ns getOrDefault ["born", 0]) + 1]
 ];
+AIC_ns set ["born", _cmd get "born"];
 
 _commanders set [_side, _cmd];
 
@@ -168,6 +171,7 @@ if (_baseMarkers isNotEqualTo []) then {
         };
     };
 };
+if (count _hqGiven >= 2) then { _hq = [_hqGiven select 0, _hqGiven select 1, 0]; };
 _cmd set ["hq", _hq];
 // (the other side knows a base that is on the map, not one worked out from where the troops are: AIC_fnc_enemyBases.
 // A base module is no marker here: the other side has the place among its own objectives, and learns whose it is by looking)
@@ -215,6 +219,13 @@ if (([_cmd, "jevEnabled"] call AIC_fnc_getSetting) isEqualTo true) then {
         ["unavailable, scripted heuristics only", "available"] select _jevOk,
         _jevReason
     ]] call AIC_fnc_log;
+};
+
+// --- a saved game that is loaded (the game's own functions wait a second there too)
+private _handlers = AIC_ns getOrDefault ["handlers", [], true];
+if !("Loaded" in _handlers) then {
+    _handlers pushBack "Loaded";
+    addMissionEventHandler ["Loaded", { [] spawn { sleep 1; isNil { [] call AIC_fnc_afterLoad }; }; }];
 };
 
 // --- start thinking

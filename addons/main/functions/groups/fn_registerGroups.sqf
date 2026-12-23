@@ -139,6 +139,8 @@ private _registered = [];
             [_old] call AIC_fnc_deleteHelipads;
         };
         _record = [_grp, _commander] call AIC_fnc_newGroupRecord;
+        // (finds its record again after a saved game was loaded: AIC_fnc_afterLoad)
+        _grp setVariable ["AIC_key", _key];
         // back from Zeus: its losses are still losses (AIC_fnc_zeusOrder)
         { _record set _x; } forEach (_grp getVariable ["AIC_zeusKept", []]);
         _grp setVariable ["AIC_zeusKept", nil];

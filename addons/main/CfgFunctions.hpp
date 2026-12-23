@@ -10,6 +10,7 @@ class CfgFunctions
             class preInit { preInit = 1; };
             class createCommander {};
             class removeCommander {};
+            class afterLoad {};
             class getCommander {};
             class getSetting {};
             class defaultSettings {};

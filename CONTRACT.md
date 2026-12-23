@@ -36,6 +36,8 @@ Keys of `AIC_ns`:
 | Key | Type | Meaning |
 |---|---|---|
 | `"playerTaskN"` | number | tasks made so far for players of all sides (`AIC_fnc_playerTask`); may be missing |
+| `"born"` | number | commanders made so far (`AIC_fnc_createCommander`); each keeps his number under the same key; may be missing |
+| `"handlers"` | array of names | mission event handlers that have been added (`"Loaded"`, `AIC_fnc_createCommander`); may be missing |
 | `"playerMenus"` | HashMap: owner -> `[unit, entries]` | what each player's machine was last told about its support menu (`AIC_fnc_playerMenuCycle`, server); may be missing |
 | `"playerMenu"` | `[unit, ids]` | our entries in this player's support menu (`AIC_fnc_playerMenu`, his machine); may be missing |
 | `"playerMaps"` | HashMap: owner -> `[side, places]` | what each player's machine was last told about his commander's places (`AIC_fnc_playerMapCycle`, server); may be missing |
@@ -309,6 +311,7 @@ Created by `AIC_fnc_createCommander`. Keys (all strings):
 |---|---|---|
 | `"side"` | side | core |
 | `"enabled"` | bool | core |
+| `"born"` | number, counted up in `AIC_ns` `"born"`; a loop whose commander has been replaced ends | core (`AIC_fnc_createCommander`) |
 | `"settings"` | HashMap (see below) | core |
 | `"hqOnMap"` | BOOL — the HQ stands on a base marker of the mission, so the other side knows it (`AIC_fnc_enemyBases`) | core: at start |
 | `"hq"` | position ATL [x,y,z] — commander's base/rally point | core: at start, the side's `aic_base_<side>*` marker nearest to the average leader position of its groups; without such a marker the average itself (moved to the nearest leader on land if it is on water); without groups the respawn marker, else the map centre; intel (`updateObjectives`): while `"BASE_HQ"` is held by an enemy, the nearest owned base to it (else the nearest owned objective), back to `"BASE_HQ"` once it is held again |
@@ -540,6 +543,7 @@ Functions added by a later step are described in the section of that step.
 ### core (`functions/core`)
 - `AIC_fnc_createCommander` — `[side, settingsHashMap(optional)] call` → commander HashMap. Server only. Merges settings with defaults, stores in `AIC_ns get "commanders"`, collects groups/objectives (calls `AIC_fnc_registerGroups`, `AIC_fnc_collectObjectives`), sets `"hq"`, starts `AIC_fnc_commanderLoop` via `spawn`, returns commander. If a commander for that side exists, returns it (and restarts its loop when it is still `"enabled"` but the loop script has ended).
 - `AIC_fnc_removeCommander` — `[side] call` → bool. Stops loop, wakes and releases groups (clears waypoints not required), deletes markers, deletes the transport helipads (`"heliPads"`) and removes the motor-pool keys of the objective records (`deleteAt` of `"parkSlots"`, `"heliSlots"`, their `"...Claims"`, `"parkDir"`, `"parkClaims"` and `"parkBad"`).
+- `AIC_fnc_afterLoad` — `[] call` → sides whose commander started afresh. Mission event handler `"Loaded"` (added once, `AIC_ns` `"handlers"`), 1 s after a saved game was loaded. A record whose `"group"` is null although a squad carries its key (group variable `"AIC_key"`, set by `registerGroups`) is a lost one: the records get their squads back, then `removeCommander` and `createCommander` with the same settings and HQ (its third parameter). Kept: numbers, bools and sides of each objective, `"name"`, `"stock"`; commander key `"wish"`. Without a lost record nothing happens.
 - `AIC_fnc_getCommander` — `[side] call` → commander HashMap, or an empty HashMap if none (callers check `count _cmd == 0`).
 - `AIC_fnc_getSetting` — `[commander, key] call` → value (falls back to the default when the key is missing or the value has the wrong type; an empty commander reads the defaults).
 - `AIC_fnc_defaultSettings` — `[] call` → new HashMap of default settings.
