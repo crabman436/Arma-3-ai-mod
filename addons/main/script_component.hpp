@@ -1086,6 +1086,11 @@
 // ---------------------------------------------------------------- garrisons / dynamic simulation
 // a garrison stays stood to this long (s) after the last alert (objective key "alertTime")
 #define AIC_STANDTO_HOLD 300
+// guns of a place under attack get a new man (AIC_fnc_manGuns): so many a cycle, empty for WAIT s, he comes
+// from at most NEAR m away
+#define AIC_GUNS_AT_ONCE 2
+#define AIC_GUN_WAIT 20
+#define AIC_GUN_NEAR 100
 // the wake radius covers an enemy moving this fast (m/s) for one loop interval (dynSimCycle)
 #define AIC_WAKE_SPEED 25
 // s one look at all units serves the steps of a cycle (AIC_fnc_unitPicture; an enemy drives on meanwhile)

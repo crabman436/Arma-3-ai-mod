@@ -1,0 +1,102 @@
+/*
+ * Name: AIC_fnc_manGun
+ * Description:
+ *   Sends a man to an empty static weapon of a place we hold: one of an
+ *   infantry squad on DEFEND there, the man on foot nearest to the gun, no
+ *   leader, sentry or player, and at most half of a squad on guns. The squad
+ *   with the fewest men at guns first (setting "keepGunsManned"), so that not all the
+ *   guns fall silent when one squad breaks; a stored squad (AIC_fnc_cacheGroup)
+ *   is brought back only when no other has a man. He is noted as
+ *   AIC_fnc_garrisonBuildings does it ("AIC_gunnerOf", "AIC_gunner",
+ *   "AIC_garrisonPos") and AIC_fnc_monitorGarrison watches him walk there. A man of a
+ *   parked squad (nobody near) is put into the seat.
+ *
+ * Parameters:
+ *   0: HASHMAP - commander
+ *   1: HASHMAP - objective record of the place
+ *   2: OBJECT  - the static weapon
+ *   3: BOOL    - (optional) put him into the seat when no player can see it, default false
+ *   4: NUMBER  - (optional) how far (m) from the gun he may be, default 1e6 (anywhere in the place)
+ *
+ * Returns:
+ *   OBJECT - the man, objNull = nobody can be spared
+ *
+ * Example:
+ *   private _man = [_cmd, _obj, _gun] call AIC_fnc_manGun;
+ */
+
+#include "\z\aic\addons\main\script_component.hpp"
+
+params [["_cmd", createHashMap, [createHashMap]], ["_obj", createHashMap, [createHashMap]], ["_static", objNull, [objNull]], ["_seat", false, [false]], ["_far", 1e6, [0]]];
+
+private _c = _obj getOrDefault ["pos", []];
+if (!isServer || {count _c < 2} || {!alive _static} || {!(([_cmd, "garrisonManStatics"] call AIC_fnc_getSetting) isEqualTo true)}) exitWith {objNull};
+private _reach = (((_obj getOrDefault ["radius", 250]) min 200) max 30) + 50;
+_far = _far min _reach;
+private _even = ([_cmd, "keepGunsManned"] call AIC_fnc_getSetting) isEqualTo true;
+
+// the squads there: [stored, men at guns, index]
+private _records = (values (_cmd getOrDefault ["groupData", createHashMap])) select {_x isEqualType createHashMap};
+private _order = [];
+{
+    private _grp = _x getOrDefault ["group", grpNull];
+    if (isNull _grp || {(_x getOrDefault ["task", ""]) isNotEqualTo "DEFEND"} || {(_x getOrDefault ["type", ""]) isNotEqualTo "INF"}) then {continue};
+    private _tp = _x getOrDefault ["taskPos", []];
+    if (!(_tp isEqualType []) || {count _tp < 2} || {(_tp distance2D _c) > _reach}) then {continue};
+    private _leader = [_grp] call AIC_fnc_groupLeader;
+    if (isNull _leader || {(_leader distance2D _c) > (_reach * 1.5)}) then {continue};
+    private _at = {alive _x && {alive (_x getVariable ["AIC_gunnerOf", objNull])}} count units _grp;
+    _order pushBack [parseNumber ((_x getOrDefault ["cache", []]) isNotEqualTo []), [0, _at] select _even, _forEachIndex];
+} forEach _records;
+_order sort true;
+
+private _man = objNull;
+{
+    private _rec = _records select (_x select 2);
+    private _grp = _rec get "group";
+    private _leader = [_grp] call AIC_fnc_groupLeader;
+    private _cache = _rec getOrDefault ["cache", []];
+    if (_cache isNotEqualTo []) then {
+        // (somebody near enough who is no sentry)
+        if ((_cache findIf {((_x select 2) distance2D _static) <= _far && {!(["AIC_sentry", true] in (_x select 8))}}) < 0) then {continue};
+        [_cmd, _grp] call AIC_fnc_uncacheGroup;
+    };
+    private _all = (units _grp) select {alive _x};
+    // (a gunner whose gun is gone is a rifleman again)
+    if (({alive (_x getVariable ["AIC_gunnerOf", objNull])} count _all) >= floor ((count _all) / 2)) then {continue};
+    private _free = _all select {
+        isNull objectParent _x && {!isPlayer _x} && {_x isNotEqualTo _leader}
+        && {(_x distance2D _static) <= _far} && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x}
+        && {!(_x getVariable ["AIC_sentry", false])} && {!alive (_x getVariable ["AIC_gunnerOf", objNull])}
+    };
+    if (_free isEqualTo []) then {continue};
+    // the nearest man ([distance, index]: two at the same distance must
+    // never make sort compare the units)
+    private _byDist = [];
+    {_byDist pushBack [_x distance _static, _forEachIndex]} forEach _free;
+    _byDist sort true;
+    _man = _free select ((_byDist select 0) select 1);
+    _man setVariable ["AIC_gunnerOf", _static];
+    _man setVariable ["AIC_buildingPos", nil];
+    _man setVariable ["AIC_garrisonSpot", nil];
+    _static setVariable ["AIC_gunner", _man];
+    _static setVariable ["AIC_emptyAt", nil];
+    if (dynamicSimulationEnabled _grp || {_seat && {[[getPosATL _man]] call AIC_fnc_unseen}}) then {
+        // parked, nobody near: assign and seat directly so he stays on wake
+        _man setVariable ["AIC_garrisonPos", nil];
+        [_man, "assignAsGunner", _static] call AIC_fnc_do;
+        [[_man], "allowGetIn", true] call AIC_fnc_do;
+        [_man, "moveInGunner", _static] call AIC_fnc_do;
+    } else {
+        _man setVariable ["AIC_garrisonPos", getPosATL _static];
+        _rec set ["garrisonDone", false];
+        _rec set ["garrisonTime", time];
+        _rec set ["garrisonWalk", (_rec getOrDefault ["garrisonWalk", 120]) max (90 + (_man distance2D _static))];
+        [_grp, true] call AIC_fnc_garrisonPath;
+        [_man, "assignAsGunner", _static] call AIC_fnc_do;
+        [[_man], "allowGetIn", true] call AIC_fnc_do;
+        [[_man], "orderGetIn", true] call AIC_fnc_do;
+    };
+    break;
+} forEach _order;
+_man

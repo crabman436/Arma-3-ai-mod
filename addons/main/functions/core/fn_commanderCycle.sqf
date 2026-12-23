@@ -13,7 +13,8 @@
         (AIC_fnc_townDefence), garrison homes (AIC_fnc_garrisonCycle homes only),
         allocate forces and queue the plan's orders (AIC_fnc_queueOrder:
         they reach the groups after "orderDelay", drained right after via
-        AIC_fnc_drainOrders), garrison distribution, transports, broken-group
+        AIC_fnc_drainOrders), garrison distribution, empty guns of places under
+        attack (AIC_fnc_manGuns), transports, broken-group
         recovery (AIC_fnc_recoverCycle), airlifts (AIC_fnc_airliftCycle),
         disabled vehicles towed home (AIC_fnc_towCycle),
         vehicles driving to supply points (AIC_fnc_resupplyCycle),
@@ -170,6 +171,8 @@ _infPlan append _otherPlan;
 [{ // --- the second: the garrisons
 // 9. logistics: garrisons between owned objectives / bases, then transports
 [_cmd] call AIC_fnc_garrisonCycle; if (_prof) then { ["garrisonCycle"] call _fnc_prof; };
+// guns of a place under attack that lost their man
+[_cmd] call AIC_fnc_manGuns; if (_prof) then { ["manGuns"] call _fnc_prof; };
 }] call _fnc_piece;
 
 [{ // --- the third: everything else

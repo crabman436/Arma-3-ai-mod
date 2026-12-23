@@ -242,6 +242,8 @@ class CfgFunctions
             class canLeaveGarrison {};
             class garrisonQrf {};
             class garrisonStandTo {};
+            class manGun {};
+            class manGuns {};
             class garrisonCycle {};
             class garrisonLife {};
             class placeCalm {};

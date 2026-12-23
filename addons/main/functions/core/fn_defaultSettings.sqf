@@ -61,6 +61,10 @@ createHashMapFromArray [
     ["garrisonPerPriority", 8],
     ["garrisonMovesPerCycle", 2],
     ["garrisonManStatics", true],
+    // in a place that stands to, a static weapon whose gunner is dead or gone gets another man, and the
+    // men for the guns come from different squads (AIC_fnc_manGuns); off: it stays empty until a squad
+    // takes up its positions anew
+    ["keepGunsManned", true],
     // every vehicle of a garrison gets a post of its own at the approaches
     // of the place (AIC_fnc_garrisonVehicles); off: the group holds one
     // road spot on the threatened side

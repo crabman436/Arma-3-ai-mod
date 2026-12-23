@@ -686,7 +686,8 @@ from 350 m away every man goes straight to his own position:
   little over halfway out, every fourth squad in the **core** as the reserve. A
   squad takes its positions within 80–150 m of its post. A village is still
   one area.
-- Up to half of the group mans empty, armed static weapons in the area.
+- Up to half of the group mans empty, armed static weapons in the area. During an
+  attack another man takes over a gun whose gunner is dead or gone (`keepGunsManned`).
   Mortars are left alone.
 - A squad of four or more posts one **sentry**, seven or more two, in the
   highest position of the buildings at the edge of its ground on its sector
@@ -1449,6 +1450,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `garrisonPerPriority` | 8 | Desired garrison power per point of objective priority (a base's guard is twice this) |
 | `garrisonMovesPerCycle` | 2 | Maximum garrison transfers ordered per cycle |
 | `garrisonManStatics` | true | Infantry garrisons man empty static weapons in their area |
+| `keepGunsManned` | true | In a place under attack a static weapon whose gunner is dead, or whose squad has left, gets another man within 100 m after about 20 s, and the men for the guns come from different squads. Off: it stays empty until a squad takes up its positions anew |
 | `dynamicSquads` | true | Squads split into teams to fit vehicles and to flank attacks, then merge again (off: squads stay whole) |
 | `stagedAssaults` | true | Ground attacks on objectives gather in an assembly area first and come in on a broad front (off: each group attacks as it arrives; `suppressiveFire`, `nightAssaults`, `attackStrengthCheck`, `hHour` and `marchWhileScouting` then do nothing) |
 | `transportWaves` | true | A squad with more than 3 km to its attack waits for a vehicle to come back when that is faster than walking |
@@ -2356,6 +2358,7 @@ from the RPT:
   help on its way to a place that falls (`t_help`),
   an armed car in a base (`t_hunt`),
   an alarm that comes before the attack (`t_early_alarm`),
+  guns that stay manned (`t_keep_guns`),
   garrisons, the wounded, prisoners and towing with squads on a headless client
   (`t_hc_steps`, needs `HC=1`),
   the command post (`t_command_post`),
