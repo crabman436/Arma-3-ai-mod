@@ -240,7 +240,7 @@ createHashMapFromArray [
     // lost, and who takes the base gets the rest (AIC_fnc_depotCycle)
     ["supplyDepots", true],
     // an armed vehicle goes with a supply convoy if one can be spared (AIC_fnc_escortFor)
-    ["convoyEscorts", true],
+    ["convoyEscorts", false],
     ["transportMinDistance", 1200],
     ["heliTransportDistance", 3000],
     // helicopters land fast under fire and fast-rope squads in where they
