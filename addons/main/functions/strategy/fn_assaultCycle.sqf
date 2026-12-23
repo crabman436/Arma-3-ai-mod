@@ -6,9 +6,15 @@
  *   "STAGE": the assault starts once AIC_ASSAULT_READY of the members' power
  *   has reached the assembly area (a member already inside the objective
  *   counts as ready), AIC_ASSAULT_WAIT seconds after the first group got
- *   there while no member is still riding there (TRANSPORTED),
+ *   there while no member is still riding there (TRANSPORTED) or (setting
+ *   "waitForRest") on foot or driving and coming near fast enough to be there
+ *   within AIC_ASSAULT_COMING s, with less than AIC_ASSAULT_FEW in place before
+ *   the longest wait is over (record "stageWay"; a ride that has been under way
+ *   for AIC_ASSAULT_COMING s only if it will be there before that, too),
  *   AIC_ASSAULT_MAX_WAIT seconds after the first group got there even with
- *   rides under way, AIC_ASSAULT_MAX_TOTAL seconds after the assault was
+ *   rides under way (AIC_WAVE_STAGE_WAIT with less than half in place and more
+ *   to come, a supporting attack of the operation only if they ride; while it
+ *   waits like that assault "restUntil" says until when at the latest), AIC_ASSAULT_MAX_TOTAL seconds after the assault was
  *   planned in any case (after the first arrival instead while a member is
  *   still getting closer: moved within AIC_STUCK_TIMEOUT s, or its order
  *   still queued; but never later than AIC_ASSAULT_MAX_TOTAL +
@@ -31,7 +37,8 @@
  *   Strength (setting "attackStrengthCheck"): it goes with
  *   AIC_ASSAULT_SURE x the objective's "attackFull" in place, whoever is
  *   still on the road (a big force is under way for half an hour), and only with
- *   AIC_ASSAULT_ENOUGH of the objective's "attackNeed" in place, under fire
+ *   AIC_ASSAULT_ENOUGH of the objective's "attackNeed" (with "waitForRest" at
+ *   least of AIC_ASSAULT_LEAST x "attackAsk") in place, under fire
  *   AIC_ASSAULT_LEAST if the rest is on its way; too weak for AIC_ASSAULT_WEAK_WAIT s (assault
  *   "weakSince"; AIC_WAVE_STAGE_WAIT s while enough are on their way) it is
  *   called off ("callOffWhy", "failReason" "strong"). With "callOffWhy"
@@ -607,6 +614,30 @@ private _operation = _cmd getOrDefault ["operation", createHashMap];
 private _opMain = _operation getOrDefault ["main", ""];
 private _opIds = if (_opMain isEqualTo "") then {[]} else {[_opMain] + (_operation getOrDefault ["supports", []])};
 
+// those on their way on foot or in their own vehicles are waited for as well (setting "waitForRest")
+private _waitRest = ([_cmd, "waitForRest"] call AIC_fnc_getSetting) isEqualTo true;
+// seconds until a member is at its place, by how fast it has come nearer in the
+// last one to two samples, or since the last one if that is faster: he may have
+// stood until then (straight line; record "stageWay": [assault, time, distance,
+// time, distance]). Somebody who does not come nearer: 1e6
+private _fnc_eta = {
+    params ["_rec", "_from", "_to", "_key"];
+    private _d = _from distance2D _to;
+    (_rec getOrDefault ["stageWay", []]) params [["_k", "-"], ["_t0", time], ["_d0", _d], ["_t1", time], ["_d1", _d]];
+    if (_k isNotEqualTo _key) then {_t0 = time; _d0 = _d; _t1 = time; _d1 = _d};
+    if ((time - _t1) >= AIC_ASSAULT_COMING_SAMPLE) then {_t0 = _t1; _d0 = _d1; _t1 = time; _d1 = _d};
+    _rec set ["stageWay", [_key, _t0, _d0, _t1, _d1]];
+    private _age = time - _t0;
+    private _speed = if (_age < AIC_ASSAULT_COMING_SAMPLE) then {
+        [AIC_ASSAULT_COMING_DRIVE, AIC_ASSAULT_COMING_FOOT] select ((_rec getOrDefault ["type", ""]) isEqualTo "INF" && {isNull objectParent ([_rec get "group"] call AIC_fnc_groupLeader)})
+    } else {
+        private _since = time - _t1;
+        ((_d0 - _d) / _age) max ([0, (_d1 - _d) / (_since max 1)] select (_since >= (AIC_ASSAULT_COMING_SAMPLE / 3)))
+    };
+    if (_speed < 0.3) exitWith {1e6};
+    ((_d - 100) max 0) / _speed
+};
+
 private _started = 0;
 {
     private _id = _x;
@@ -796,6 +827,7 @@ private _started = 0;
         // a group still on its way that is getting somewhere (moved within
         // AIC_STUCK_TIMEOUT s); orders still queued are on their way too
         private _progressing = _pending isNotEqualTo [];
+        private _ways = []; // [s until it is there, rides, waited for whatever the s say]
         {
             private _p = _x getOrDefault ["power", 0];
             if !(_p isEqualType 0) then {_p = 0};
@@ -825,6 +857,15 @@ private _started = 0;
             } else {
                 private _moved = _x getOrDefault ["lastMoveTime", -1e6];
                 if (_moved isEqualType 0 && {(time - _moved) < AIC_STUCK_TIMEOUT}) then {_progressing = true};
+                if (_waitRest && {!isNull _gl}) then {
+                    private _to = [_assault getOrDefault ["stage", []], _stagePos] select (_stagePos isEqualType [] && {count _stagePos >= 2});
+                    if (count _to < 2) then {_to = _assault get "pos"};
+                    private _rides = (_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED";
+                    // (its lorry is still on the way to it, or has just left: AIC_fnc_transportCycle
+                    // ends a ride that never comes)
+                    private _sure = _rides && {(_x getOrDefault ["transportPhase", ""]) isNotEqualTo "RIDE" || {(time - (_x getOrDefault ["phaseTime", -1e6])) < AIC_ASSAULT_COMING}};
+                    _ways pushBack [[_x, _lpos, _to, _key] call _fnc_eta, _rides, _sure];
+                };
             };
         } forEach _members;
         // groups whose order is still on its way are part of the force too
@@ -973,14 +1014,47 @@ private _started = 0;
             && {_first >= 0} && {(time - _first) > AIC_ASSAULT_WAIT}
             && {_effReady >= (AIC_ASSAULT_SURE * _full)}
             && {!((_assault getOrDefault ["urban", false]) isEqualTo true) || {_infReady >= (0.5 * _ready)}};
+        // who is still to come: riding, his order on its way, or (setting
+        // "waitForRest") on foot or driving and there within AIC_ASSAULT_COMING s;
+        // with less than AIC_ASSAULT_FEW of the force in place: before the wait is
+        // over. A lorry that has been under way for that long and will not be there
+        // before the wait is over is not waited for any more either
+        private _onRoad = _riding isNotEqualTo [] || {_pending isNotEqualTo []};
+        private _coming = _onRoad;
+        // the longest wait: longer with less than half in place. (A supporting attack
+        // waits that long for rides only: it would come long after the main one)
+        private _few = _ready < (0.5 * _power);
+        private _long = _few && {_coming};
+        if (_waitRest && {_first >= 0}) then {
+            private _besides = _id in (_opIds - [_opMain]);
+            private _left = _first + ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select _few) - time;
+            private _leftFoot = _first + ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select (_few && {!_besides})) - time;
+            private _within = [AIC_ASSAULT_COMING min _leftFoot, _leftFoot] select (_ready < (AIC_ASSAULT_FEW * _power));
+            private _late = _ways select {
+                _x params ["_eta", "_rides", "_sure"];
+                _sure || {_eta <= ([_within, _left] select _rides)}
+            };
+            _coming = _pending isNotEqualTo [] || {_late isNotEqualTo []};
+            _long = _few && {_coming} && {!_besides || {_pending isNotEqualTo []} || {(_late findIf {_x select 1}) >= 0}};
+            if (_coming && {!_onRoad} && {(time - _first) > AIC_ASSAULT_WAIT} && {!("restSince" in _assault)}) then {
+                _assault set ["restSince", time];
+                ["%1: assault on '%2' waits for %3 groups on foot or driving, the first there in %4 s: %5 of %6 power in place", [
+                    _side, _id, count _late, round (selectMin (_late apply {_x select 0})), round _ready, round _power
+                ]] call AIC_fnc_log;
+            };
+        };
+        // (until then it may wait for its rest: the others of the operation wait with it, AIC_fnc_hHour)
+        if (_waitRest && {_coming} && {_first >= 0}) then {
+            _assault set ["restUntil", _first + ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select _long)];
+        } else {_assault deleteAt "restUntil"};
         private _goNow = !_nightWait && {!_scoutOut} && {
             _goFire
             || {_enough}
             || {_maxStageOver}
             || {_ready > 0 && {_infOk} && {_ready >= (AIC_ASSAULT_READY * _power)}}
-            || {_first >= 0 && {(time - _first) > AIC_ASSAULT_WAIT} && {_riding isEqualTo []} && {_pending isEqualTo []}}
+            || {_first >= 0 && {(time - _first) > AIC_ASSAULT_WAIT} && {!_coming}}
             // (not with less than half the force while the next wave is on its way)
-            || {_first >= 0 && {(time - _first) > ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select (_ready < (0.5 * _power) && {_riding isNotEqualTo [] || {_pending isNotEqualTo []}}))}}
+            || {_first >= 0 && {(time - _first) > ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select _long)}}
             || {_totalFrom >= 0 && {(time - _totalFrom) > AIC_ASSAULT_MAX_TOTAL}}
             || {_early}
         };
@@ -993,7 +1067,11 @@ private _started = 0;
         // the assembly area for AIC_ASSAULT_WAIT s: it is called off and
         // everybody turns round (above, next cycle)
         private _tooWeak = false;
-        private _need = if (_checkStrength && {!_early} && {!_maxStageOver} && {!_nightWait}) then {_obj getOrDefault ["attackNeed", 0]} else {0};
+        private _need = if (_checkStrength && {!_early} && {!_maxStageOver} && {!_nightWait}) then {
+            // (and half of what the planner asked for, however little is known by now; not
+            // the help for a place of ours: AIC_fnc_helpCycle says what that needs)
+            (_obj getOrDefault ["attackNeed", 0]) max ([0, AIC_ASSAULT_LEAST * (_obj getOrDefault ["attackAsk", 0])] select (_waitRest && {!((_assault getOrDefault ["help", false]) isEqualTo true)} && {!_oursYet}))
+        } else {0};
         if (_need > 0) then {
             private _allEnough = _effAll >= (AIC_ASSAULT_ENOUGH * _need);
             private _least = _effReady >= (AIC_ASSAULT_LEAST * _need);

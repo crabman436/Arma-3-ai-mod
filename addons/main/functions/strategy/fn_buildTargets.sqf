@@ -301,6 +301,8 @@ if (_hqThreat > 0 && { _hqOwned }) then {
             // what an assault needs before it goes in (AIC_fnc_assaultCycle):
             // 0 while no enemy is known there
             _obj set ["attackNeed", _effKnown * _goRatio];
+            // what the attack is asked to bring (without the boost of a stalled one)
+            _obj set ["attackAsk", _reqBase];
             // what is enough whoever is still on the road: the full attack on
             // the garrison to be expected there, however little a scout has seen
             _obj set ["attackFull", ((_known max (_priority * _perPriority * AIC_EST_PRIOR_SHARE)) * ([1, 1.25] select _urban) * AIC_ATTACK_RATIO) max _fullFloor];

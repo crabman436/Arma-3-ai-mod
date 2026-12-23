@@ -523,6 +523,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `useRecon` | true | Before attacking an important objective with stale intel, send a small group to watch it first |
 | `marchWhileScouting` | true | The force sets out for a place far away while the scout still looks at it, and waits for his report at its assembly area (needs `useRecon` and `stagedAssaults`). Off: it stays at home until he has reported |
 | `carefulWalkIns` | true | A squad sent to walk into a place thought empty gets off its ride 450 m short of it and stops when somebody holds it. The attack on it is then planned against a garrison (see "Attacks"); while the main attack is somewhere else the squad comes back. Off: the ride goes on to the place, and the attack is sized for the few men seen there |
+| `waitForRest` | true | Needs `stagedAssaults`. An assault waits at its assembly area also for squads on foot and vehicles on the road that will be there within five minutes, and goes in with half of what the planner asked for at least (see "Assaults"). Off: it waits only for squads that ride |
 | `attackStrengthCheck` | true | Needs `stagedAssaults`. An assault leaves its assembly area only with enough for what is known of the enemy by then. It waits for more, and turns round when none comes (see "Assaults"). Off: it goes in with whoever is there |
 | `hHour` | true | The attacks of an operation start together, the supporting ones shortly before the main one, and squads that come by helicopter land when their assault starts (see "Attacks that start together"). Off: each assault starts when its own force is there |
 | `helpTogether` | true | Squads sent to help a place that falls before they are there gather outside with the others and retake it together, or turn round when they are too few (see "Bases and garrisons"; needs `stagedAssaults`). Off: a squad that rides there gets off at the lost place by itself |
@@ -972,6 +973,14 @@ the attack orders still waiting for that objective, and HQ says so ("Assault
 on X stalled - pulling back to rally and reorganize", "... called off - the attackers are
 shaken"); the place is then left alone for a while.
 
+The three minutes are for a force that is complete (`waitForRest`). A squad that
+waits for its lorry or rides is waited for, unless the ride will take longer than
+the wait may last, and so is a squad on foot or a vehicle that will be there
+within five minutes, judged by how much nearer it came in the last minute or two. With less than a third of the force in place everybody is waited for who
+can be there in time. Whoever does not come nearer is not. The wait is over after
+eight minutes, or after twenty while less than half are there and more are
+coming. Shots at the assembly area end it as described above.
+
 These times are for an assault that is **strong enough** (`attackStrengthCheck`).
 It leaves the assembly area only with 85 % of what the general wants against the
 enemy known there by then. Half of it will do when the rest is on its way and
@@ -987,7 +996,11 @@ after its first group got there, and the others follow.
 With `hHour` on, the assaults of one operation (`operations`) have a common hour.
 The first force that could go in waits for the others: for the main attack eight
 minutes, for a supporting attack that has somebody at its assembly area four
-minutes. Then all who are ready get their time: the supporting attacks go in 45
+minutes. If the main attack waits for squads that are nearly there (`waitForRest`,
+see above), the others wait as long as it does, 20 minutes after its first group
+got there at the most; for a supporting attack that does so, eight minutes. A
+supporting attack waits eight minutes for its own squads on foot, and longer
+only for those who ride. Then all who are ready get their time: the supporting attacks go in 45
 seconds before the main one, and the guns fire just before (the main attack
 comes first, a supporting one gets half of the batteries). A force that is shot
 at in its assembly area goes in as before, and the others with it. Whoever is not
@@ -2374,7 +2387,8 @@ from the RPT:
   `t_crew_vehicle` (they man an empty vehicle at the base before a squad gives men for it),
   `t_fall_back` (squads beaten in the same fight fall back together),
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
-  (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`),
+  (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), an assault
+  that waits for those who are nearly there (`t_wait_rest`),
   from one town to the next (`t_next_attack`, `t_next_ready`), the towns in front before those
   behind them (`t_front_towns`), what
   follows an attack (`t_after_attack`), the plan a battle starts with

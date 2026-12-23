@@ -395,6 +395,17 @@
 #define AIC_ASSAULT_READY 0.7
 #define AIC_ASSAULT_WAIT 180
 #define AIC_ASSAULT_MAX_WAIT 480
+// a member on foot or driving to the assembly area is waited for when it will be
+// there within COMING s (setting "waitForRest"), by how much nearer it has come in
+// the last one to two SAMPLEs (s); before that it is taken to walk at FOOT or drive
+// at DRIVE m/s. With less than FEW of the force in place: when it can be there
+// before the longest wait is over. A squad whose lorry is still coming, or left
+// less than COMING s ago, is waited for anyway
+#define AIC_ASSAULT_COMING 300
+#define AIC_ASSAULT_COMING_SAMPLE 60
+#define AIC_ASSAULT_COMING_FOOT 1.5
+#define AIC_ASSAULT_COMING_DRIVE 8
+#define AIC_ASSAULT_FEW 0.34
 // strong enough to go in: this share of the strength the commander wants
 // against what is known there by now (objective "attackNeed") is in place; shot
 // at in the assembly area this share, if the rest is on its way. Too weak for
