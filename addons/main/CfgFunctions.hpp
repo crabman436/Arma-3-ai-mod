@@ -90,6 +90,7 @@ class CfgFunctions
             class getObjective {};
             class nearestThreat {};
             class enemyPlaces {};
+            class inEnemyPlace {};
             class enemyBases {};
             class updateObjectives {};
         };

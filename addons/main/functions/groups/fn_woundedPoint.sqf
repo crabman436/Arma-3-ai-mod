@@ -11,8 +11,9 @@
  *     - with no enemy known near him, right there.
  *   It lies beside a road if there is one within 120 m, in cover, where the
  *   enemy does not see it if possible. No enemy may be known within
- *   AIC_CONVOY_DANGER m of it, and no water on the straight line there: that
- *   is the way the man is carried (AIC_fnc_carryMan).
+ *   AIC_CONVOY_DANGER m of it, it lies in no place he holds nor within
+ *   AIC_ROAD_OFF m of its edge, and there is no water on the straight line
+ *   there: that is the way the man is carried (AIC_fnc_carryMan).
  *   The points are the commander's "woundedPoints", a list of HashMaps:
  *   "pos", "used" (time somebody last needed it), "first" (time since when
  *   somebody lies there).
@@ -35,7 +36,7 @@ params [["_cmd", createHashMap, [createHashMap]], ["_pos", [], [[]]]];
 if (!isServer || {count _cmd == 0} || {count _pos < 2}) exitWith {[]};
 _pos = [_pos select 0, _pos select 1, 0];
 private _points = _cmd getOrDefault ["woundedPoints", [], true];
-private _fnc_safe = {([_cmd, _this, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isEqualTo []};
+private _fnc_safe = {([_cmd, _this, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isEqualTo [] && {!([_cmd, _this, AIC_ROAD_OFF] call AIC_fnc_inEnemyPlace)}};
 private _fnc_dry = {
     private _dir = _pos getDir _this;
     private _dry = true;

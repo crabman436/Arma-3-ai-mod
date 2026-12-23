@@ -2017,7 +2017,7 @@ a squad that holds a place, patrols or waits. That squad must have been left alo
 45 seconds, and no enemy may be known within 150 m of the wounded man or of the way.
 
 Those left lying are fetched by a truck from within 5 km, once no enemy is known
-near them. The wounded near each other share a **collecting point**
+near them, but not in a town the enemy holds nor within 300 m of its edge. The wounded near each other share a **collecting point**
 (`woundedPoint`): 120 m behind the assembly area of their attack, or in cover away
 from the enemy, where a truck can come while the fight goes on. A squad with four
 or more men left spares one of them at a time to carry the wounded there, 600 m at
