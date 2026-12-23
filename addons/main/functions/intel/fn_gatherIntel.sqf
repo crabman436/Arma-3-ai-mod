@@ -25,6 +25,7 @@
             AIC_fnc_classifyGroup / AIC_fnc_groupPower, counting only the
             members and vehicles some observer knows: record "known", the
             objects seen; unseen members of the group are not exposed);
+            "gunCars" = light vehicles among them with a manned weapon;
           - velocity ("vel", smoothed, 2D) = the movement of ONE object, the
             one that gave the last cycle's position ("posObj", seen at
             "posSeen"), between two accurate sightings 5..90 s apart; zero
@@ -313,6 +314,7 @@ if (_observers isNotEqualTo []) then {
             _rec set ["power", 1];
             _rec set ["aaLevel", 0];
             _rec set ["airborne", false];
+            _rec set ["gunCars", 0];
         } else {
             _cType = [_eg, _known] call AIC_fnc_classifyGroup;
             _rec set ["type", _cType];
@@ -322,6 +324,12 @@ if (_observers isNotEqualTo []) then {
                 (_known findIf { _x isEqualType objNull && { alive _x } && { _x isKindOf "Air" } && { isTouchingGround _x } }) < 0
             };
             _rec set ["airborne", _isAirborne];
+            private _cars = [];
+            {
+                private _v = if (_x isKindOf "CAManBase") then { objectParent _x } else { _x };
+                if (!isNull _v && { alive _v } && { ([_v] call AIC_fnc_vehicleType) isEqualTo "MOTOR" }) then { _cars pushBackUnique _v; };
+            } forEach _known;
+            _rec set ["gunCars", { ([_x, true] call AIC_fnc_vehicleWeapons) isNotEqualTo [] } count _cars];
         };
         if (_late) then {
             if (_rec getOrDefault ["airborne", false]) then { _rec set ["pos", _bestPos]; };

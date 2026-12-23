@@ -134,6 +134,27 @@ sleep 1;
 private _ct2 = call _fnc_contact;
 [_id, (_ct2 getOrDefault ["known", []]) isEqualTo [_seenMan] && { (time - (_ct2 getOrDefault ["lastSeen", -1e6])) < 30 }, format ["seen again he is a contact again, alone (%1)", _ct2 getOrDefault ["known", []]]] call AIC_T_check;
 
+// a gun car calls for anti-tank weapons, the same car without a gun does not
+private _cars = [["O_MRAP_02_hmg_F", 200], ["O_MRAP_02_F", 900]] apply { [_x select 0, _spot getPos [_x select 1, 0]] call AIC_T_veh };
+private _obs3 = [west, _spot getPos [800, 0], 2] call AIC_T_squad;
+{ _x setCombatMode "BLUE"; { _x disableAI "MOVE"; _x allowDamage false; } forEach units _x } forEach [_obs3, _cars select 0 select 1, _cars select 1 select 1];
+sleep 0.5;
+[_wc] call AIC_fnc_registerGroups;
+(leader _obs2) reveal [_cars select 0 select 0, 4];
+(leader _obs3) reveal [_cars select 1 select 0, 4];
+sleep 1;
+[_wc] call AIC_fnc_gatherIntel;
+private _seen = _cars apply {
+    private _g = _x select 1;
+    ((_wc get "knownEnemies") select { (_x getOrDefault ["group", grpNull]) isEqualTo _g }) param [0, createHashMap]
+};
+[_id, (_seen apply { _x getOrDefault ["gunCars", -1] }) isEqualTo [1, 0], format ["gun cars seen: %1 in the one with a gun, %2 in the one without", (_seen select 0) getOrDefault ["gunCars", -1], (_seen select 1) getOrDefault ["gunCars", -1]]] call AIC_T_check;
+private _fnc_armor = { _wc set ["knownEnemies", [_this]]; (([_wc] call AIC_fnc_clusterThreats) param [0, createHashMap]) getOrDefault ["armorPower", -1] };
+private _armor = _seen apply { _x call _fnc_armor };
+[_id, _armor isEqualTo [3, 0], format ["armour to be reckoned with: %1", _armor]] call AIC_T_check;
+{ { deleteVehicle _x } forEach (units (_x select 1)); deleteVehicle (_x select 0) } forEach _cars;
+{ deleteVehicle _x } forEach (units _obs3);
+
 // attachGroupEHs guard & return-value checks
 private _ehNull = [createHashMap, grpNull] call AIC_fnc_attachGroupEHs;
 private _ehCmd = [west] call AIC_T_cmd;
