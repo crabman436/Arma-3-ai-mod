@@ -7,8 +7,9 @@
  *   a base the side holds (AIC_fnc_depotSpots) stand stacks of ammunition,
  *   fuel or spare parts: all of them when the store is full, one less for
  *   each fifth that is gone.
- *     1. A stack that was blown up (or taken away) since the last look: its
- *        share of what was there is lost, all with the last one.
+ *     1. A stack that was blown up, thrown from its place or taken away
+ *        since the last look: its share of what was there is lost, all with
+ *        the last one.
  *     2. Stacks come and go with the store (AIC_fnc_baseStock), the one
  *        farthest from the truck first. AIC_DEPOT_PER_CYCLE changes a call,
  *        none where somebody stands or a player could see it
@@ -68,6 +69,10 @@ private _laid = false;
             private _has = (_depot get "stock") getOrDefault [_what, 0];
             private _stacks = (_depot get "stacks") getOrDefault [_what, _slots apply {objNull}, true];
             private _shown = (_depot get "shown") getOrDefault [_what, 0];
+            // (an explosion near by throws a box of a ton and a half 20 m)
+            {
+                if (alive _x && {(_x distance2D ((_slots select _forEachIndex) select 0)) > 2}) then {_x setDamage 1};
+            } forEach _stacks;
             private _up = {alive _x} count _stacks;
             // --- 1. blown up
             if (_up < _shown) then {
@@ -100,7 +105,7 @@ private _laid = false;
             {
                 private _i = _forEachIndex;
                 private _o = _stacks select _i;
-                if (isNull _o || {alive _o} || {_made >= AIC_DEPOT_PER_CYCLE} || {!([(_slots select _i) select 0] call _fnc_unseen)}) then {continue};
+                if (isNull _o || {alive _o} || {_made >= AIC_DEPOT_PER_CYCLE} || {!([getPosATL _o] call _fnc_unseen)}) then {continue};
                 deleteVehicle _o;
                 _stacks set [_i, objNull];
                 _made = _made + 1;

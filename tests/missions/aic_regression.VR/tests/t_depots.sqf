@@ -105,13 +105,20 @@ deleteVehicle _man;
 [10, ["ammo"]] call _fnc_store;
 [_c] call _fnc_settle;
 private _ammo = (call _fnc_all) select { (_x getVariable "AIC_depot") isEqualTo "ammo" };
-private _shell = createVehicle ["Sh_155mm_AMOS", (getPosATL (_ammo select 0)) vectorAdd [0.5, 0, 0.5], [], 0, "CAN_COLLIDE"];
-triggerAmmo _shell;
-sleep 3;
-private _left = { alive _x } count _ammo;
+private _fuel = (call _fnc_all) select { (_x getVariable "AIC_depot") isEqualTo "fuel" };
+private _stood = _ammo apply { getPosATL _x };
+{
+    private _charge = createVehicle ["SatchelCharge_Remote_Ammo", (getPosATL _x) vectorAdd [1, 0, 0], [], 0, "CAN_COLLIDE"];
+    _charge setPosATL ((getPosATL _x) vectorAdd [1, 0, 0]);
+    triggerAmmo _charge;
+} forEach [_ammo select 0, _fuel select 0];
+sleep 5;
+// (one that is thrown away counts as lost)
+private _left = { alive _x && { (_x distance2D (_stood select (_ammo find _x))) < 2 } } count _ammo;
 [_c] call AIC_fnc_depotCycle;
 private _has = [_c, _front, "ammo"] call _fnc_has;
-[_id, count _ammo == 5 && { _left < 5 } && { abs (_has - 2 * _left) < 0.1 }, format ["a shell on the ammunition: %1 of %2 stacks left, %3 of 10 fillings in store", _left, count _ammo, _has toFixed 1]] call AIC_T_check;
+[_id, count _ammo == 5 && { _left < 5 } && { abs (_has - 2 * _left) < 0.1 }, format ["a charge beside the ammunition: %1 of %2 stacks left, %3 of 10 fillings in store", _left, count _ammo, _has toFixed 1]] call AIC_T_check;
+[_id, count _fuel == 5 && { !alive (_fuel select 0) } && { ([_c, _front, "fuel"] call _fnc_has) < 9 }, format ["one beside the fuel: %1 of %2 stacks left, %3 fillings", { alive _x } count _fuel, count _fuel, ([_c, _front, "fuel"] call _fnc_has) toFixed 1]] call AIC_T_check;
 [_c] call _fnc_settle;
 [_id, ((call _fnc_count) select 0) == _left && { ({ !isNull _x && { !alive _x } } count _ammo) == 0 }, format ["they do not come back by themselves (%1), what is left of the others is cleared away", (call _fnc_count) select 0]] call AIC_T_check;
 { if (alive _x) then { _x setDamage 1 } } forEach _ammo;
