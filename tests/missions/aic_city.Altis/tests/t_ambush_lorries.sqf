@@ -1,7 +1,8 @@
 // what an ambush is there for (AIC_fnc_ambushCycle, AIC_fnc_ambushWatch, AIC_fnc_layMines, AIC_fnc_stopsCars): the enemy's
 // lorry with men aboard does not get through, and the team comes away. Six at once, at six roads into villages, three for
 // a NATO commander and three for an AAF one, with squads as the game has them; three of them have an engineer and mine
-// their road. In each team there is a man who takes on a lorry by himself, and the medic stays at home. Five of the six
+// their road. In each team but one there is a man who takes on a lorry by himself, and the medic stays at home; at the first
+// place there is one launcher and no more, and he stays there (that road is mined). Five of the six
 // lorries have to stop at the ambush: t_ambush has one, and one lorry says little
 #include "\z\aic\addons\main\script_component.hpp"
 
@@ -40,9 +41,10 @@ private _cmds = [[west, _set] call AIC_T_cmd, [independent, _set] call AIC_T_cmd
     _obj set ["readyUntil", time + 300];
     ([_c, _place get "from", format ["Their place %1", _forEachIndex], 300, 3, "LOCATION"] call AIC_fnc_addObjective) set ["owner", east];
     private _squad = [_side, _p getPos [20, 0], 8] call AIC_T_realSquad;
-    private _mines = _forEachIndex < 3;
+    // (on mined roads one team of NATO and two of the AAF, by fire alone two of NATO and one of the AAF)
+    private _mines = _forEachIndex in [0, 1, 3];
     { _x setUnitTrait ["engineer", _mines && { _forEachIndex == 1 }]; _x setUnitTrait ["explosiveSpecialist", false] } forEach units _squad;
-    { _place set _x } forEach [["cmd", _c], ["obj", _obj], ["squad", _squad], ["mined", _mines], ["all", [_squad] + ([120, 240] apply { [_side, _p getPos [40, _x], 3] call AIC_T_squad })]];
+    { _place set _x } forEach [["cmd", _c], ["obj", _obj], ["squad", _squad], ["mined", _mines], ["all", [_squad] + [[_side, _p getPos [40, 120], 3] call ([AIC_T_realSquad, AIC_T_squad] select (_forEachIndex == 0)), [_side, _p getPos [40, 240], 3] call AIC_T_squad]]];
 } forEach _places;
 sleep 2;
 { [_x] call AIC_fnc_registerGroups; [_x] call AIC_fnc_updateGroups } forEach _cmds;
@@ -63,7 +65,10 @@ private _out = _places select { !isNull (_x get "team") };
 [_id, count _out == 6, format ["%1 of 6 places have sent a team out", count _out]] call AIC_T_check;
 if (count _out < 6) exitWith {};
 private _who = _out apply { ((units (_x get "team")) apply { [_x] call AIC_fnc_stopsCars }) };
-[_id, (_who findIf { selectMax _x == 0 }) < 0, format ["in each team there is one who takes on a lorry by himself (2 with his main weapon, 1 with a launcher: %1)", _who]] call AIC_T_check;
+[_id, ((_who select [1]) findIf { selectMax _x == 0 }) < 0, format ["in each team but the first there is one who takes on a lorry by himself (2 with his main weapon, 1 with a launcher: %1)", _who]] call AIC_T_check;
+private _tubesAt = ((_out select 0) get "all") apply { { ([_x] call AIC_fnc_rocketsLeft) > 0 } count units _x };
+private _tubesOut = { ([_x] call AIC_fnc_rocketsLeft) > 0 } count units ((_out select 0) get "team");
+[_id, _tubesAt isEqualTo [1, 0, 0] && { _tubesOut == 0 }, format ["at the first place the only launcher stays at home (squads there %1, team %2)", _tubesAt, _tubesOut]] call AIC_T_check;
 [_id, (_out findIf { (_x get "cmd" get "side") isEqualTo independent && { selectMax ((units (_x get "team")) apply { [_x] call AIC_fnc_stopsCars }) < 2 } }) < 0, "with the AAF it is the marksman with his 7.62 mm, before the launcher"] call AIC_T_check;
 [_id, (_out findIf { ((units (_x get "squad")) findIf { _x getUnitTrait "medic" }) < 0 || { count units (_x get "squad") < 4 } }) < 0, format ["the medic and half of the men stay at home (men at home %1, in the teams %2)", _out apply { count units (_x get "squad") }, _out apply { count units (_x get "team") }]] call AIC_T_check;
 
@@ -120,6 +125,8 @@ sleep 5;
         ["GOT THROUGH", "stopped"] select (_x get "held"), _x get "stopped", round _past, (damage (_x get "lorry")) toFixed 2, (_x get "entry") get "state", count (([_x] call _fnc_field) getOrDefault ["mines", []])];
 } forEach _out;
 private _held = { _x get "held" } count _out;
+private _byFire = { _x get "held" && { !(_x get "mined") } } count _out;
+[_id, _byFire >= 2, format ["%1 of the 3 lorries on roads without mines are stopped, by fire alone", _byFire]] call AIC_T_check;
 [_id, _held >= 5, format ["%1 of 6 lorries are stopped at the ambush (%2 of 3 on mined roads, %3 of 3 by fire alone)", _held, { _x get "held" && { _x get "mined" } } count _out, { _x get "held" && { !(_x get "mined") } } count _out]] call AIC_T_check;
 
 // --- and the teams come away ---------------------------------------------------------------------------------
@@ -127,6 +134,6 @@ _t0 = time;
 private _fnc_task = { params ["_place"]; (((_place get "cmd") get "groupData") getOrDefault [hashValue (_place get "team"), createHashMap]) getOrDefault ["task", ""] };
 waitUntil { sleep 2; time - _t0 > AIC_AMBUSH_FIGHT + 60 || { (_out findIf { ([_x] call _fnc_task) isEqualTo "AMBUSH" }) < 0 } };
 private _left = _out apply { [{ alive _x } count units (_x get "team"), _x get "men", [_x] call _fnc_task] };
-[_id, ({ (_x select 0) * 2 >= (_x select 1) && { (_x select 2) isNotEqualTo "AMBUSH" } } count _left) >= 5, format ["the teams come away with half of their men or more ([men left, of, task] %1)", _left]] call AIC_T_check;
+[_id, ({ (_x select 0) * 2 >= (_x select 1) && { (_x select 2) isNotEqualTo "AMBUSH" } } count _left) >= 5, format ["at the order to go home the teams have half of their men or more ([men left, of, task] %1)", _left]] call AIC_T_check;
 { _x set ["minefields", []] } forEach _cmds;
 { deleteVehicle _x } forEach allMines;

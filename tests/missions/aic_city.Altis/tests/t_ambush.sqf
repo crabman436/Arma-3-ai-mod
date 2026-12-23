@@ -93,6 +93,7 @@ private _prone = { stance _x == "PRONE" } count units _team;
 // was beside the wheels)
 private _spots = (_field getOrDefault ["mines", []]) apply { _x select 0 };
 private _beside = [];
+private _openAt = []; // [m to the middle of the field when it opened, m per s then]
 // drives a truck along the road through the field to the village, returns the closest it came
 private _fnc_drive = {
     params ["_cls", "_done"];
@@ -105,11 +106,12 @@ private _fnc_drive = {
     private _min = 1e9;
     private _t = time;
     _beside = _spots apply { "-" };
-    waitUntil { sleep 0.5; { private _m = _v worldToModel _x; if (abs (_m select 1) < 6) then { _beside set [_forEachIndex, (_m select 0) toFixed 1] } } forEach _spots; _min = _min min (_v distance2D _road); time - _t > 180 || { [_v, _g, _min] call _done } };
+    waitUntil { sleep 0.5; { private _m = _v worldToModel _x; if (abs (_m select 1) < 6) then { _beside set [_forEachIndex, (_m select 0) toFixed 1] } } forEach _spots; if (_openAt isEqualTo [] && { _field get "open" }) then { _openAt = [round (_v distance2D (_field get "pos")), round (vectorMagnitude velocity _v)] }; _min = _min min (_v distance2D _road); time - _t > 180 || { [_v, _g, _min] call _done } };
     [_v, _g, _min, round (time - _t)]
 };
 (["B_Truck_01_transport_F", { params ["_v", "", "_min"]; !alive _v || { _min < 20 && { (_v distance2D _road) > AIC_MINE_OPEN + 40 } } }] call _fnc_drive) params ["_truck", "_truckG", "_min", "_s"];
 sleep 3;
+diag_log text format ["AIC_TEST|%1|INFO|the field opened with our truck %2 m away ([m, m per s], looked at twice a second)", _id, _openAt];
 _mines = (_field get "mines") apply { _x select 1 };
 [_id, canMove _truck && { damage _truck < 0.05 } && { _min < 20 } && { (_truck distance2D _road) > AIC_MINE_OPEN }, format ["our own truck drives through unharmed (%1 m from the middle, %2 s)", round _min, _s]] call AIC_T_check;
 [_id, !(_field get "open") && { ({ mineActive _x } count _mines) == AIC_MINES } && { (_entry get "state") == "WAIT" }, "the mines lie there again behind it, the team did not move"] call AIC_T_check;

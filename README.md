@@ -2395,7 +2395,8 @@ at least three squads at home sends half of its smallest squad out (all of it
 when it is under eight men and mans no static gun). The others stay at their
 posts and guns. If the squad has a man who fires at a lorry without being told to, he
 goes along (the game's AI uses 5.56 and 6.5 mm rounds against men only, 7.62 mm and
-rockets against vehicles too). The team hides at the road the enemy would come by,
+rockets against vehicles too); but the last man of the place with an anti-tank
+launcher stays there, except when a squad under eight goes as a whole. The team hides at the road the enemy would come by,
 300 to 600 m outside, and holds its fire until he is within 60 m of the chosen
 spot. A force three times as strong, or armour the team has nothing against, is
 let through. After a minute and a half of fighting, or with a third
@@ -2404,8 +2405,8 @@ most four teams are out at once.
 
 **Mines** (`layMines`). With an engineer or explosives specialist among the men
 there, the road is also mined: four anti-tank mines across its whole width, once for each place, eight
-fields in all. The mines are taken up while a vehicle of your side or an ally is
-within 100 m.
+fields in all. A field that was not finished stays as it is, with one mine or two. The
+mines are taken up while a vehicle of your side or an ally is within 100 m.
 
 **Clearing mines** (`clearMines`). Mines count as known once a man of the side has
 seen them or one of its vehicles has run onto one. Vehicles then stop about 110 m
