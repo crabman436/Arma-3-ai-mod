@@ -190,6 +190,8 @@ _infPlan append _otherPlan;
 // 12. fire support / CAS
 [_cmd] call AIC_fnc_counterBattery; if (_prof) then { ["counterBattery"] call _fnc_prof; };
 [_cmd] call AIC_fnc_supportCycle; if (_prof) then { ["supportCycle"] call _fnc_prof; };
+// at night: no lights near the enemy, flares for squads that cannot see
+[_cmd] call AIC_fnc_nightCycle; if (_prof) then { ["nightCycle"] call _fnc_prof; };
 // 12a. planes out of ammunition or fuel land at a held airfield to rearm
 [_cmd] call AIC_fnc_rearmCycle; if (_prof) then { ["rearmCycle"] call _fnc_prof; };
 

@@ -884,6 +884,13 @@
 // s: a staged urban assault waits for the night when it is at most this far
 // away (assaultCycle, setting "nightAssaults")
 #define AIC_NIGHT_WAIT_MAX 1800
+// AIC_fnc_nightCycle: no lights within ENEMY m of a known enemy or PLACE m of a place he
+// holds; hand flares, m, s between two of a squad and how many it has for a night
+#define AIC_BLACKOUT_ENEMY 1800
+#define AIC_BLACKOUT_PLACE 2500
+#define AIC_FLARE_RANGE 300
+#define AIC_FLARE_PAUSE 45
+#define AIC_FLARES 6
 
 // ---------------------------------------------------------------- realism: phased assaults, reserve and QRF (F)
 // s an assault may be in GO (counted from its first ASSAULT group near the

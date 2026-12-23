@@ -755,17 +755,8 @@ if (_useArty) then {
         // more than half the men on foot have no night vision
         private _fnc_needsLight = {
             params ["_grps"];
-            private _men = 0;
-            private _dark = 0;
-            {
-                {
-                    if (alive _x && { isNull objectParent _x }) then {
-                        _men = _men + 1;
-                        if ((hmd _x) isEqualTo "") then { _dark = _dark + 1; };
-                    };
-                } forEach (units _x);
-            } forEach _grps;
-            _men > 0 && { (_dark * 2) > _men }
+            private _see = [_grps] call AIC_fnc_nightVisionShare;
+            _see >= 0 && { _see < 0.5 }
         };
         private _lit = false;
         // (a) the assaults going in
