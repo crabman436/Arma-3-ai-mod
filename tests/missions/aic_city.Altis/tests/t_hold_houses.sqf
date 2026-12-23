@@ -145,7 +145,7 @@ _set set ["holdHouses", true];
 private _near6 = [(_outer select 0) call _out] call _fnc_contact;
 // (one of the last two of the first squad mans a gun)
 private _gunAt = (_outer select 4) select 1;
-private _open = _gunAt findEmptyPosition [5, 60, "B_HMG_01_high_F"];
+private _open = _gunAt findEmptyPosition [5, 50, "B_HMG_01_high_F"];
 private _gun = createVehicle ["B_HMG_01_high_F", if (_open isEqualTo []) then { _gunAt getPos [12, 0] } else { _open }, [], 0, "NONE"];
 private _gunner = (units _g5) select 1;
 _gunner setVariable ["AIC_buildingPos", nil];

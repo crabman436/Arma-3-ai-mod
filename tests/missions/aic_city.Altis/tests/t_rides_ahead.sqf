@@ -94,7 +94,7 @@ if (!isNull _tv) then {
     [_c] call AIC_fnc_ridesAhead;
     [_id, (_mr get "task") isEqualTo "ATTACK", format ["a truck %1 m away is not worth it", round (_tv distance2D leader _marching)]] call AIC_T_check;
     private _near = [(leader _marching) getPos [250, 225], 150] call AIC_fnc_roadPos;
-    private _open = _near findEmptyPosition [0, 60, typeOf _tv];
+    private _open = _near findEmptyPosition [0, 50, typeOf _tv];
     _tv setPosATL ([_open, _near] select (_open isEqualTo []));
     sleep 6; // (the vehicles found for an order are kept for 5 s: AIC_fnc_findTransport)
 };
