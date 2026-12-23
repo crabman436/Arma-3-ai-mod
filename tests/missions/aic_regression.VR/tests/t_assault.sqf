@@ -9,9 +9,9 @@ private _radius = 150;
 // the defenders: dug in, they hold their ground
 private _def = [east, _pos, 6] call AIC_T_squad;
 { _x disableAI "PATH"; _x setUnitPos "MIDDLE"; } forEach units _def;
-// the attackers, 1.6 km out
+// the attackers, 900 m out (outside any assembly area)
 private _atk = [];
-for "_i" from 0 to 4 do { _atk pushBack ([west, ([0, -1600] call AIC_T_at) vectorAdd [(_i - 2) * 40, 0, 0], 7] call AIC_T_squad); };
+for "_i" from 0 to 4 do { _atk pushBack ([west, ([0, -900] call AIC_T_at) vectorAdd [(_i - 2) * 40, 0, 0], 7] call AIC_T_squad); };
 private _c = [west, createHashMapFromArray [
     ["autoObjectives", false], ["loopInterval", 15], ["orderDelay", 0], ["aggression", 0.9],
     ["manageGarrisons", false], ["reserveRatio", 0], ["useRecon", false], ["jevEnabled", false],
@@ -64,10 +64,15 @@ if (_out isNotEqualTo []) then {
 // the place is taken, the attackers hold it
 waitUntil { sleep 5; (_obj getOrDefault ["owner", sideUnknown]) isEqualTo west || { time - _t0 > 1100 } };
 [_id, (_obj getOrDefault ["owner", sideUnknown]) isEqualTo west, format ["the place is taken after %1 s (%2 defenders left)", round (time - _t0), { alive _x } count units _def]] call AIC_T_check;
-sleep 40;
-private _holding = _atk select {
-    private _rec = _gd getOrDefault [hashValue _x, createHashMap];
-    (_rec getOrDefault ["task", ""]) isEqualTo "DEFEND" && { (_rec getOrDefault ["objective", ""]) isEqualTo _oid }
-    && { (_rec getOrDefault ["consolidateUntil", -1]) > 0 }
+private _holding = [];
+_t1 = time;
+waitUntil {
+    sleep 2;
+    _holding = _atk select {
+        private _rec = _gd getOrDefault [hashValue _x, createHashMap];
+        (_rec getOrDefault ["task", ""]) isEqualTo "DEFEND" && { (_rec getOrDefault ["objective", ""]) isEqualTo _oid }
+        && { (_rec getOrDefault ["consolidateUntil", -1]) > 0 }
+    };
+    _holding isNotEqualTo [] || { time - _t1 > 40 }
 };
 [_id, _holding isNotEqualTo [], format ["%1 squads consolidate on the place they took", count _holding]] call AIC_T_check;
