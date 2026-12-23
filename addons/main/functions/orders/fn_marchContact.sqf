@@ -20,7 +20,8 @@
  *   Called for squads on the march by AIC_fnc_groupEngaged (at once) and
  *   AIC_fnc_monitorOrders (every cycle, also to see when it is over). Cheap:
  *   one engine query. A squad on a headless client: its last report counts, and
- *   shots from close by are not told apart.
+ *   what the client's own handlers say (AIC_fnc_hcAttach asks this function there,
+ *   where the squad's knowledge is).
  *
  * Parameters:
  *   0: GROUP - infantry squad

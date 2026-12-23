@@ -2411,8 +2411,9 @@ from the RPT:
   `t_cache`, `t_assault`, tanks in twos (`t_armour_pairs`), `t_posts`, `t_recover`, `t_lz`, `t_support`,
   `t_i05_loadout` (per-vehicle loadout/AA cache invalidation and refresh, no anti-air vehicle without anti-air missiles),
   `t_setidle`, `t_fires` (one battery per HE mission, vehicles' covering fire),
-  `t_hc_march` (march resumed after a handover), `t_player` (the headless
-  client plays a soldier: F01, F10, F11 and F12 with a real player; both need `HC=1`), `t_enemy_power`,
+  `t_hc_march` (march resumed after a handover), `t_hc_fire` (fire at a
+  marching squad on a client), `t_player` (the headless
+  client plays a soldier: F01, F10, F11 and F12 with a real player; all three need `HC=1`), `t_enemy_power`,
   `t_air_requests` (one fighter per aircraft, gunships before ground targets), `t_ride_phase`, `t_broken_ride`,
   `t_recover_base` (a base that falls with squads on their way to it),
   `t_crew_lost` (pilots and drivers without their vehicle go home instead of attacking on foot),
