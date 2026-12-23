@@ -176,6 +176,13 @@ private _keep = (_out - [_late]) select [0, 5];
     { _r set [_x select 0, _x select 1] } forEach [["task", "DEFEND"], ["objective", _base get "id"], ["taskPos", _basePos], ["taskTime", time]];
     if (_x isEqualTo _late) then { _r deleteAt "consolidateUntil"; _r set ["home", ""]; _r set ["objective", ""] } else { _x setVariable ["AIC_hold", true] };
 } forEach _squads;
+// (two of them are the new reserve, which comes before any wave: the free one is not needed for it)
+[_c] call AIC_fnc_operationCycle;
+{
+    private _r = _x call _fnc_rec;
+    _r set ["opReserve", true];
+    _r set ["objective", _op get "place"];
+} forEach ((_squads select { !(_x in (_keep + _attackers)) && { _x isNotEqualTo _late } }) select [0, 2]);
 _op set ["left", time - 10];
 _op set ["wave", time - 10];
 call _fnc_plan;
@@ -184,7 +191,7 @@ _op set ["wave", time - AIC_NEXT_GATHER - 10];
 { private _r = _late call _fnc_rec; _r set _x } forEach [["task", "DEFEND"], ["objective", ""], ["home", ""], ["taskTime", time]];
 call _fnc_plan;
 private _goes = _late in ([_nid] call _fnc_on);
-[_id, _waits && { _goes } && { count (_keep arrayIntersect ([_nid] call _fnc_on)) == count _keep }, format ["a single squad does not follow at once (%1), with the next wave it does (%2); the %3 on their way go on", _waits, _goes, count _keep]] call AIC_T_check;
+[_id, _waits && { _goes } && { count (call _fnc_reserve) == 2 } && { count (_keep arrayIntersect ([_nid] call _fnc_on)) == count _keep }, format ["a single squad does not follow at once (%1), with the next wave it does (%2); the %3 on their way go on (%4 in reserve)", _waits, _goes, count _keep, count (call _fnc_reserve)]] call AIC_T_check;
 
 // --- one truck -------------------------------------------------------------------------------------------
 _set set ["useTransport", true];
