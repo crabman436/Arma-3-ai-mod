@@ -70,6 +70,8 @@ if (isNull _team) exitWith {};
 [_id, !(_team in ([_c] call AIC_fnc_availableGroups)) && { !([_c, _team, "ATTACK", _from, "", false] call AIC_fnc_issueOrder) }, "the planner leaves the team alone"] call AIC_T_check;
 private _road = _entry get "road";
 private _t0 = time;
+// (the walk takes three to four minutes: its first 60 m and its last 90)
+[_id, [_team, _entry get "spot", 90, 60, 120] call AIC_T_shortcut, "they set out for it"] call AIC_T_check;
 waitUntil { sleep 2; (_entry get "state") != "GO" || { time - _t0 > 600 } };
 [_id, (_entry get "state") == "WAIT", format ["in place after %1 s, %2 m from the road", round (time - _t0), round ((leader _team) distance2D _road)]] call AIC_T_check;
 private _fields = [];
@@ -77,7 +79,8 @@ waitUntil { sleep 2; _fields = _c getOrDefault ["minefields", []]; time - _t0 > 
 private _field = _fields param [0, createHashMap];
 private _mines = (_field getOrDefault ["mines", []]) apply { _x select 1 };
 [_id, count _mines == AIC_MINES && { ({ mineActive _x && { isOnRoad getPosATL _x } } count _mines) >= AIC_MINES - 1 }, format ["%1 mines on the road", count _mines]] call AIC_T_check;
-sleep 45;
+private _t1 = time;
+waitUntil { sleep 2; (({ stance _x == "PRONE" } count units _team) >= count units _team - 1 && { combatMode _team == "GREEN" }) || { time - _t1 > 45 } };
 private _prone = { stance _x == "PRONE" } count units _team;
 [_id, _prone >= count units _team - 1 && { combatMode _team == "GREEN" }, format ["%1 of %2 lie down and hold their fire", _prone, count units _team]] call AIC_T_check;
 
@@ -137,9 +140,10 @@ if (isNull _team2) exitWith {};
 private _road2 = _entry2 get "road";
 private _watch = _entry2 get "spot";
 { _x setPosATL (_watch getPos [2 + 2 * _forEachIndex, 40 * _forEachIndex]) } forEach units _team2;
-private _t1 = time;
+_t1 = time;
 waitUntil { sleep 2; (_entry2 get "state") != "GO" || { time - _t1 > 240 } };
-sleep 45;
+_t1 = time;
+waitUntil { sleep 2; ((units _team2) findIf { alive _x && { stance _x != "PRONE" } }) < 0 || { time - _t1 > 45 } };
 private _l = leader _team2;
 // (they cross the road 70 m further out, from the side the team looks at)
 private _side = _road2 getDir _watch;
