@@ -298,8 +298,9 @@ createHashMapFromArray [
     // a team from a place near the enemy lies in wait at the road he would come
     // by, an engineer among them mines it (AIC_fnc_ambushCycle)
     ["ambushes", true],
-    // a few men on high ground outside a place near the enemy raise the alarm early (AIC_fnc_lookoutCycle)
-    ["lookouts", true],
+    // a few men on high ground outside a place near the enemy raise the alarm early (AIC_fnc_lookoutCycle);
+    // off for now: lying flat they notice a squad that walks towards them too late
+    ["lookouts", false],
     // teams in ambush, patrols and the men at their posts report an enemy force too, lookouts also one that unloads
     // or gathers near the place, and help is asked for with the alarm (AIC_fnc_watchReport, AIC_fnc_buildTargets);
     // off: only sentries and lookouts raise the alarm, and help is sent for what is seen within 700 m of the place
