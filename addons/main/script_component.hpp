@@ -1161,9 +1161,12 @@
 #define AIC_FOOT_LONGER 2
 #define AIC_FOOT_MORE 1500
 // (setting "safeWaiting") m within which a place of the enemy may see a vehicle that waits; m
-// farther than AIC_ROAD_OFF from the edge of his main bases
+// farther than AIC_ROAD_OFF from the edge of his main bases; m from the edge within which he hits
+// a truck he sees, and m back on the road where a squad may get off before that (AIC_fnc_getOffSpot)
 #define AIC_ROAD_SEEN 2000
 #define AIC_ROAD_BASE 300
+#define AIC_ROAD_SHOT 700
+#define AIC_ROAD_BACK 1200
 // the armed vehicle that goes with it (AIC_fnc_escortFor, AIC_fnc_escortWatch): a group of
 // STRENGTH or more; speeds set every PERIOD s, GAP m ahead of the truck at SPEED km/h; in a
 // fight it stays until QUIET s after the last shot, FIGHT s at most

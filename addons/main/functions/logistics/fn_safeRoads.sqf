@@ -22,8 +22,8 @@
  *     NONE   - every road leads past the enemy: a squad gets off before the
  *              place when it has no more than AIC_ROAD_WALK m to go from there
  *              and has come AIC_ROAD_LEAST m, and walks the rest; with setting
- *              "safeWaiting" where the enemy does not see it, if there is such
- *              a spot near by (AIC_fnc_waitSpot) (record
+ *              "safeWaiting" farther back on that road, where the enemy does not
+ *              see it or not reach it (AIC_fnc_getOffSpot) (record
  *              "roadWalk": [where it gets off, position and objective of its
  *              order, time]: AIC_fnc_issueOrder gives it no new ride there).
  *              A tank, APC or gun car on its way to an attack (setting
@@ -153,21 +153,19 @@ private _script = {
     // the squad gets off there: true when it does
     private _stops = [];
     private _fnc_stop = {
-        params ["_d", "_stop"];
+        params ["_d", "_way"];
+        private _stop = _way select 0;
         private _g = _d get "group";
         private _rec = _d get "rec";
         private _from = _d get "from";
         private _out = _stop distance2D _from;
         if ((_d get "key") isNotEqualTo "wpUnload" || {_out < AIC_ROAD_LEAST} || {(_stop distance2D (_d get "goal")) > AIC_ROAD_WALK}
             || {!([_d] call _fnc_waits) && {((_d get "veh") distance2D _from) > _out - 200}}) exitWith {false};
-        // (that point lies in the open 300 m from the edge of the place, where machine guns reach the truck: beside
-        // the road behind a rise near by, hidden from all of his places or at least from this one)
+        // (that point lies in the open 300 m from the edge of the place, where machine guns reach the truck)
         if (([_cmd, "safeWaiting"] call AIC_fnc_getSetting) isEqualTo true) then {
-            {
-                private _spot = [_cmd, _stop, _stop getDir _from, typeOf (_d get "veh"), _stops, AIC_ROAD_POINT, _x] call AIC_fnc_waitSpot;
-                if (_spot isNotEqualTo [] && {(_spot distance2D _from) >= AIC_ROAD_LEAST}
-                    && {([_d] call _fnc_waits) || {((_d get "veh") distance2D _from) <= (_spot distance2D _from) - 200}}) exitWith {_stop = _spot};
-            } forEach [AIC_ROAD_SEEN, 2 * AIC_ROAD_OFF];
+            private _spot = [_cmd, _way, typeOf (_d get "veh"), _stops] call AIC_fnc_getOffSpot;
+            if (_spot isNotEqualTo [] && {(_spot distance2D _from) >= AIC_ROAD_LEAST} && {(_spot distance2D (_d get "goal")) <= AIC_ROAD_WALK}
+                && {([_d] call _fnc_waits) || {((_d get "veh") distance2D _from) <= (_spot distance2D _from) - 200}}) then {_stop = _spot};
         };
         _stops pushBack +_stop;
         [_g, _rec get "wpUnload"] setWaypointPosition [_stop, 0];
@@ -357,7 +355,7 @@ private _script = {
                         switch ([_d, _m] call _fnc_rest) do {
                             case "HOME": {_home pushBack _name};
                             case "HOLD": {_hold pushBack _name};
-                            default {([_on, _off] select (_points isNotEqualTo [] && {[_d, _points select 0] call _fnc_stop})) pushBack _name};
+                            default {([_on, _off] select (_points isNotEqualTo [] && {[_d, _points] call _fnc_stop})) pushBack _name};
                         };
                     };
                 };

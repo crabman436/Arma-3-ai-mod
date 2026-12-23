@@ -5,8 +5,9 @@
 // ours stays where it stood, is not taken for stuck (AIC_fnc_roadHolds), and goes when the road opens or the place
 // is attacked. A truck on its way home waits as well, but not with a man of another group aboard, and a gun car on
 // its way home is free for something else. Places to wait near an enemy place lie out of its sight (AIC_fnc_waitSpot),
-// and so does the spot where a squad gets off before the enemy. With the setting off
-// they drive on all the same. Nobody is there to shoot: this is about where they go
+// and a squad gets off before the enemy where he does not see its truck or not reach it (AIC_fnc_getOffSpot); a
+// truck is driven there. With the setting off they drive on all the same. Nobody is there to shoot: this is about
+// where they go
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "SAFE_WAITING";
 // (the independents are the enemy here: the mission's sides are friends otherwise; put back at the end)
@@ -183,7 +184,7 @@ private _fnc_sees = {
         private _q = _x get "pos";
         private _r = _x get "radius";
         private _edge = _q getPos [0.8 * _r, _q getDir _p];
-        (_q distance2D _p) < AIC_ROAD_SEEN && { !terrainIntersectASL [_top, AGLToASL [_q select 0, _q select 1, 8]] || { !terrainIntersectASL [_top, AGLToASL [_edge select 0, _edge select 1, 1]] } }
+        (_q distance2D _p) < _r + AIC_ROAD_SHOT - 20 && { !terrainIntersectASL [_top, AGLToASL [_q select 0, _q select 1, 8]] || { !terrainIntersectASL [_top, AGLToASL [_edge select 0, _edge select 1, 1]] } }
     }) apply { _x get "name" }
 };
 private _fnc_nearest = {
@@ -210,9 +211,20 @@ if (_open0 isNotEqualTo [] && { _hidden isNotEqualTo [] }) then {
     private _gaps = [_open0, _hidden] apply { [_x] call _fnc_nearest };
     diag_log text format ["AIC_TEST|%1|INFO|where the squad gets off: setting off %2, seen from %3, on %4, seen from %5; %6 m between them, a road %7", _id, _gaps select 0, _by select 0, _gaps select 1, _by select 1,
         round (_open0 distance2D _hidden), (_hidden nearRoads AIC_ROAD_POINT) isNotEqualTo []];
-    [_id, !((_gaps select 1 select 1) in (_by select 1)), format ["it is not seen from the place it stands before (%1, seen from %2; with the setting off: seen from %3)", _gaps select 1, _by select 1, _by select 0]] call AIC_T_check;
-    [_id, (_gaps select 1 select 0) > AIC_ROAD_OFF - 5 && { (_open0 distance2D _hidden) < 370 } && { (_hidden nearRoads (AIC_ROAD_POINT + 20)) isNotEqualTo [] },
-        format ["that spot is near by, beside the road and no nearer to him (%1 m from the other one)", round (_open0 distance2D _hidden)]] call AIC_T_check;
+    [_id, (_by select 1) isEqualTo [], format ["no place of his that sees it is within %4 m (%1, seen from %2; with the setting off: seen from %3)", _gaps select 1, _by select 1, _by select 0, AIC_ROAD_SHOT]] call AIC_T_check;
+    [_id, (_gaps select 1 select 0) > AIC_ROAD_OFF - 20 && { (_open0 distance2D _hidden) <= AIC_ROAD_BACK + AIC_ROAD_POINT + 20 } && { (_hidden distance2D _behind) <= AIC_ROAD_WALK } && { (_hidden nearRoads (AIC_ROAD_POINT + 20)) isNotEqualTo [] },
+        format ["that spot lies back beside the road, %1 m from the other one, with %2 m to walk", round (_open0 distance2D _hidden), round (_hidden distance2D _behind)]] call AIC_T_check;
+    // (it really drives there: where the squad gets out is what counts)
+    private _t0 = time;
+    private _next = 0;
+    waitUntil {
+        sleep 1;
+        if (time >= _next) then { _next = time + 10; { [_c] call _x } forEach [AIC_fnc_updateGroups, AIC_fnc_transportCycle] };
+        ((_rRec getOrDefault ["task", ""]) isNotEqualTo "TRANSPORTED" && { ((units _riders) findIf { !isNull objectParent _x }) < 0 }) || { time - _t0 > 480 }
+    };
+    private _busAt = getPosATL _bus;
+    [_id, ((units _riders) findIf { !isNull objectParent _x }) < 0 && { (_bus distance2D _hq) > AIC_ROAD_LEAST } && { ([_busAt] call _fnc_sees) isEqualTo [] },
+        format ["the truck drives there and sets the squad down out of his reach: after %1 s, %2 m from that spot, %3 from the nearest place, seen from %4", round (time - _t0), round (_bus distance2D _hidden), [_busAt] call _fnc_nearest, [_busAt] call _fnc_sees]] call AIC_T_check;
 };
 [_id, ({ alive (_x select 0) } count _all) == 3, "all vehicles are whole"] call AIC_T_check;
 independent setFriend [west, _friendI];

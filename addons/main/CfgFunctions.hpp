@@ -323,6 +323,7 @@ class CfgFunctions
             class roadClosed {};
             class roadHolds {};
             class waitSpot {};
+            class getOffSpot {};
             class safeRoads {};
             class squadAmmo {};
             class squadAmmoCycle {};
