@@ -9,6 +9,9 @@
  *   its work is done (record "supplyLeave") it first drives straight on, to the
  *   point "supplyExit". Under fire nothing holds it. Then its speed is as
  *   it was: no limit, or the one of a column, march or post it belongs to by now.
+ *   Nothing is sent while a player drives it or nobody is at the wheel: the
+ *   limit is the server's (or a headless client's) and goes when an AI
+ *   drives it again.
  *   Vehicle variables: "AIC_apronId" (the newest of these scripts goes on),
  *   "AIC_apronKmh" (the limit set here).
  *
@@ -62,6 +65,11 @@ private _fnc_limit = {
     [_truck, "limitSpeed", _kmh] call AIC_fnc_do;
 };
 
+private _fnc_driven = {
+    private _man = driver _truck;
+    !isNull _man && {!isPlayer _man}
+};
+
 private _ended = -1;
 private _drivesOn = false;
 while {alive _truck && {(_truck getVariable ["AIC_apronId", 0]) == _id}} do {
@@ -76,7 +84,7 @@ while {alive _truck && {(_truck getVariable ["AIC_apronId", 0]) == _id}} do {
         case (_toStop < AIC_APRON_COME): {AIC_APRON_FAR};
         default {-1};
     };
-    [_want] call _fnc_limit;
+    if (call _fnc_driven) then {[_want] call _fnc_limit};
     if (_on && {!_drivesOn} && {"supplyLeave" in _rec}) then {
         _drivesOn = true;
         private _exit = _rec getOrDefault ["supplyExit", []];
@@ -90,6 +98,11 @@ while {alive _truck && {(_truck getVariable ["AIC_apronId", 0]) == _id}} do {
         };
     };
     sleep ([1, 3] select (_toStop > 250 && {_toAir > 250}));
+};
+waitUntil {
+    if (!alive _truck || {(_truck getVariable ["AIC_apronId", 0]) != _id} || {_kmh < 0} || {call _fnc_driven}) exitWith {true};
+    sleep 5;
+    false
 };
 if (alive _truck && {(_truck getVariable ["AIC_apronId", 0]) == _id}) then {
     [-1] call _fnc_limit;
