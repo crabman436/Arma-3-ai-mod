@@ -77,6 +77,8 @@ private _waiting = 0;
         continue;
     };
     if !((_y getOrDefault ["task", ""]) in ["TRANSPORT", "RTB"] && {_type in ["MOTOR", "MECH"] || {_type isEqualTo "HELI" && {_useAir}}}) then {continue};
+    // (an armed carrier on a ride stays with the squad it carries: AIC_fnc_transportReturn)
+    if ((_y get "task") isEqualTo "TRANSPORT" && {_type in ["MOTOR", "MECH"]} && {!((_y getOrDefault ["transportOnly", false]) isEqualTo true)}) then {continue};
     private _v = _y getOrDefault ["transportVeh", objNull];
     if (!(_v isEqualType objNull) || {isNull _v}) then {
         private _l = [_g, false] call AIC_fnc_groupLeader;

@@ -35,7 +35,11 @@ _tr set ["task", "RTB"];
 // asked again while the truck is still out: waits on, since the same time
 private _since = ((_recs select 0) getOrDefault ["rideWait", [-1]]) select 0;
 { if (count _x >= 5) then { _x set [0, time - 1]; }; } forEach (_c get "orderQueue");
+_c deleteAt "ordersOut";
+private _parked = [_c, _squads select 0, true] call AIC_fnc_setGroupSim;
 [_c] call AIC_fnc_drainOrders;
+[_id, _parked && { dynamicSimulationEnabled (_squads select 0) }, "a parked squad is not woken as long as it only waits"] call AIC_T_check;
+[_id, !(_oid in (_c getOrDefault ["ordersOut", createHashMap])), "an order that only waits is not reported as issued"] call AIC_T_check;
 [_id, [_squads select 0] call _fnc_queued && { (((_recs select 0) getOrDefault ["rideWait", [-2]]) select 0) isEqualTo _since }, "asked again, it waits on"] call AIC_T_check;
 
 // the truck is home
@@ -44,7 +48,7 @@ _tr set ["task", "IDLE"];
 _c deleteAt "transportPool";
 [_c] call AIC_fnc_drainOrders;
 [_id, ((_recs select 0) get "task") isEqualTo "TRANSPORTED" && { ((_recs select 0) getOrDefault ["transport", grpNull]) isEqualTo _tg }, format ["the truck is back: it rides (task %1)", (_recs select 0) get "task"]] call AIC_T_check;
-[_id, !("rideWait" in (_recs select 0)), "and waits no more"] call AIC_T_check;
+[_id, !("rideWait" in (_recs select 0)) && { !dynamicSimulationEnabled (_squads select 0) }, "it waits no more and is awake"] call AIC_T_check;
 
 // too long: on foot (the truck is out again, on that ride: with the first
 // squad aboard and on its way, nobody can join it any more)
@@ -53,3 +57,19 @@ _c deleteAt "transportPool";
 (_recs select 2) set ["rideWait", [time - AIC_WAVE_WAIT_PER_KM * 4, time]];
 [_c, _squads select 2, "ATTACK", _town, _oid] call AIC_fnc_issueOrder;
 [_id, ((_recs select 2) get "task") isEqualTo "ATTACK", format ["a squad that waited long enough walks (task %1)", (_recs select 2) get "task"]] call AIC_T_check;
+
+// an armed carrier goes in with the squad it carries: nobody waits for it, only for one on its way home
+{ deleteVehicle _x; } forEach ((units (_squads select 0)) + (crew _truck) + [_truck]);
+private _ag = group (driver ((["B_APC_Wheeled_01_cannon_F", _base getPos [60, 270]] call AIC_T_veh) select 0));
+private _more = [0, 1] apply { [west, _base getPos [140 + 25 * _x, 90], 6] call AIC_T_squad };
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+private _ar = _gd getOrDefault [hashValue _ag, createHashMap];
+private _mr = _more apply { _gd get hashValue _x };
+_ar set ["task", "TRANSPORT"];
+[_c, _more select 0, "ATTACK", _town, _oid] call AIC_fnc_issueOrder;
+[_id, (_ar getOrDefault ["type", ""]) isEqualTo "MECH" && { ((_mr select 0) get "task") isEqualTo "ATTACK" } && { !([_more select 0] call _fnc_queued) }, format ["an APC carries another squad: nobody waits for it (task %1)", (_mr select 0) get "task"]] call AIC_T_check;
+_ar set ["task", "RTB"];
+[_c, _more select 1, "ATTACK", _town, _oid] call AIC_fnc_issueOrder;
+[_id, ((_mr select 1) get "task") isNotEqualTo "ATTACK" && { [_more select 1] call _fnc_queued }, format ["it is on its way home: a squad waits for it (task %1)", (_mr select 1) get "task"]] call AIC_T_check;

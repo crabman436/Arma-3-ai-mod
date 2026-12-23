@@ -284,7 +284,11 @@ if (!_force && {_curTask == _task}) then {
 if (_task isEqualTo "") exitWith {false};
 
 // --- Wake the group (parked by dynamic simulation) ----------------------------
-[_cmd, _group, false] call AIC_fnc_setGroupSim;
+// (one that waits for a ride is asked again every AIC_WAVE_RETRY s: it stays
+// parked until it walks, below, or rides: AIC_fnc_orderTransport wakes it)
+private _asleep = !_force && {_task == "ATTACK"} && {"rideWait" in _record}
+    && {(_record getOrDefault ["cache", []]) isEqualTo []} && {isNull objectParent _leader};
+if (!_asleep) then {[_cmd, _group, false] call AIC_fnc_setGroupSim};
 
 // --- A forced order ends a transport pairing ----------------------------------
 private _clearedRide = false;
@@ -417,6 +421,7 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
 if (_task == "ATTACK" && {_type == "INF"} && {!_force} && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}
     && {[_cmd, _group, _pos, _objective] call AIC_fnc_waitForRide}) exitWith {true};
 _record deleteAt "rideWait";
+if (_asleep) then {[_cmd, _group, false] call AIC_fnc_setGroupSim};
 if (_task isEqualTo "TRANSPORTED") exitWith {
     [_group, false] call AIC_fnc_setMarch;
     _record set ["staged", false];
