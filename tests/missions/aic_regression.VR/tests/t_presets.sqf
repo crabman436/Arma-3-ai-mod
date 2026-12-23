@@ -40,6 +40,11 @@ _s = [[["FurtherSettings", "feints; useArtilery = false"]]] call _fnc_module;
 private _notes = AIC_ns get "notes";
 [_id, (_s get "feints") isEqualTo true && { (_notes findIf { (_x find """feints""") >= 0 && { (_x find "name = value") >= 0 } }) >= 0 } && { (_notes findIf { (_x find "useArtillery") >= 0 }) >= 0 },
     format ["what cannot be read and a wrong name are told: %1", _notes]] call AIC_T_check;
+AIC_ns set ["notes", []];
+_s = [[["FurtherSettings", "aggression = 0,8, feints = false"]]] call _fnc_module;
+_notes = AIC_ns get "notes";
+[_id, (_s get "aggression") == 0.5 && { (_s get "feints") isEqualTo false } && { count _notes == 1 } && { ((_notes select 0) find "aggression = 0.8") >= 0 },
+    format ["a decimal comma: not taken for 0, the right way is named (%1)", _notes]] call AIC_T_check;
 AIC_ns set ["notes", _keptNotes];
 
 // --- defence only

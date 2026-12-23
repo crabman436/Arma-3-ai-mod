@@ -57,7 +57,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_Preset";
                 displayName = "Preset";
-                tooltip = "Fills in fields you have left as they were; a field you have changed keeps your value. Small battle: no Auto objectives, no Manage garrisons, no Dig in. Large battle: he thinks every 45 s. Defence only: he holds his places, takes back lost ones and attacks nothing else.";
+                tooltip = "Fills in fields you have left as they were; a field you have changed keeps your value. Small battle: no Auto objectives, no Manage garrisons, no Dig in; set Aggression yourself, 0.7 or more suits it. Large battle: he thinks every 45 s. Defence only: he holds his places, takes back lost ones and attacks nothing else.";
                 typeName = "NUMBER";
                 defaultValue = "0";
                 class Values
@@ -397,7 +397,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleObjective_IsBase";
                 displayName = "Base / staging area";
-                tooltip = "A base of the side that holds it: a small guard stays, all other groups here are a reserve the general sends where they are needed. It is his headquarters if he has no marker aic_base_west, _east or _guer and most of his groups stand here. Off: an ordinary objective with a garrison.";
+                tooltip = "A base of the side that holds it: a small guard stays, all other groups here are a reserve the general sends where they are needed. It is his headquarters if he has no marker aic_base_west, _east or _guer and more of his groups stand here than at another base. Off: an ordinary objective with a garrison.";
                 typeName = "BOOL";
                 defaultValue = "false";
             };

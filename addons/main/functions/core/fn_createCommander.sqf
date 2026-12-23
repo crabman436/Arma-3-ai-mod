@@ -169,7 +169,8 @@ if (_baseMarkers isNotEqualTo []) then {
     };
 };
 _cmd set ["hq", _hq];
-// (the other side knows a base that is on the map, not one worked out from where the troops are: AIC_fnc_enemyBases)
+// (the other side knows a base that is on the map, not one worked out from where the troops are: AIC_fnc_enemyBases.
+// A base module is no marker here: the other side has the place among its own objectives, and learns whose it is by looking)
 _cmd set ["hqOnMap", _baseMarkers isNotEqualTo []];
 
 // --- objectives (needs HQ for nearest auto objectives)
