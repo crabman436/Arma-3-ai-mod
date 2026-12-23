@@ -82,8 +82,9 @@ waitUntil {
     if (_aboard < 0 && { (_men findIf { isNull objectParent _x }) < 0 }) then { _aboard = time };
     time - _t0 > 400 || { (_e getOrDefault ["prisonersTaken", 0]) > 0 }
 };
+sleep 1; // (what is deleted is gone in the next frame)
 [_id, _aboard >= 0, format ["a truck of his takes them aboard after %1 s", round (_aboard - _t0)]] call AIC_T_check;
-[_id, (_e getOrDefault ["prisonersTaken", 0]) == 5 && { ({ !isNull _x } count _men) == 0 } && { alive _truck }, format ["they are at his base after %1 s (%2 brought in)", round (time - _t0), _e getOrDefault ["prisonersTaken", 0]]] call AIC_T_check;
+[_id, (_e getOrDefault ["prisonersTaken", 0]) == 5 && { ({ !isNull _x } count _men) == 0 } && { alive _truck }, format ["they are at his base after %1 s (%2 brought in, %3 still there, truck %4)", round (time - _t0), _e getOrDefault ["prisonersTaken", 0], { !isNull _x } count _men, alive _truck]] call AIC_T_check;
 
 // --- freed by their own side ----------------------------------------------------------------------
 { { deleteVehicle _x } forEach units _x } forEach _guards;
@@ -108,8 +109,10 @@ sleep 1;
 sleep 5;
 [_id, (_others findIf { captive _x || { !((group _x) isEqualTo _rescue) } || { (primaryWeapon _x) isEqualTo "" } }) < 0, format ["they get there: %1 men are free, armed and in their squad", { (group _x) isEqualTo _rescue } count _others]] call AIC_T_check;
 private _from = _others apply { getPosATL _x };
+private _ldr = leader _rescue;
+private _ldrFrom = getPosATL _ldr;
 [_rescue] call AIC_fnc_clearWaypoints;
 _rescue move (_at getPos [300, 270]);
 sleep 45;
 private _way = (_others apply { _x distance2D (_from select (_others find _x)) });
-[_id, selectMin _way > 40, format ["and walk with it (%1 m in 45 s)", _way apply { round _x }]] call AIC_T_check;
+[_id, selectMin _way > 40, format ["and walk with it (%1 m in 45 s, their leader %2 m, %3)", _way apply { round _x }, round (_ldr distance2D _ldrFrom), animationState (_others select 0)]] call AIC_T_check;

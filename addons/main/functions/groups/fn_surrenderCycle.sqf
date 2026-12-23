@@ -111,6 +111,7 @@ private _waiting = [];
             private _to = group (_near select _friend);
             {[_x, "surrender", false] call AIC_fnc_do} forEach _men;
             [_men, "joinSilent", _to] call AIC_fnc_do;
+            [_men, "doFollow", leader _to] call AIC_fnc_do;
             _p set ["state", "FREE"];
             ["%1: %2 prisoners are freed at %3", [_theirs, count _men, mapGridPosition _first]] call AIC_fnc_log;
         };
@@ -208,6 +209,7 @@ private _gave = 0;
         _pow setVariable ["AIC_exclude", true, true];
         _pow setVariable ["AIC_prisoners", true];
         private _task = _rec getOrDefault ["task", ""];
+        private _name = groupId _g; // (the group is gone once its men have left it)
         {
             _x setVariable ["AIC_prisoner", true];
             [_x, "surrender", true] call AIC_fnc_do;
@@ -224,7 +226,7 @@ private _gave = 0;
             ["group", _pow], ["side", _side], ["captor", _captor], ["pos", _pos], ["since", _now], ["state", "WAIT"]
         ]]];
         _gave = _gave + 1;
-        ["%1: %2 surrenders to %3 at %4: %5 men left, no ammunition, enemies all round", [_side, groupId _g, _captor, mapGridPosition _pos, count _men]] call AIC_fnc_log;
+        ["%1: %2 surrenders to %3 at %4: %5 men left, no ammunition, enemies all round", [_side, _name, _captor, mapGridPosition _pos, count _men]] call AIC_fnc_log;
     };
     if (_done) then {_rec deleteAt "giveUpSince"};
 } forEach _records;
