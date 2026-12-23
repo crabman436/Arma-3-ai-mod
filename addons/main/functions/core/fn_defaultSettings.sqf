@@ -91,6 +91,9 @@ createHashMapFromArray [
     // a man on his way to his position runs there also in a fight, instead of going from
     // cover to cover (AIC_fnc_postRun)
     ["runToPosts", true],
+    // men in houses take positions from which they see out, each looks out of his own side
+    // of the house (AIC_fnc_bestPost, AIC_fnc_lookOut)
+    ["windowPosts", true],
     // assaults take a large town block by block (AIC_fnc_sweepBlocks); off:
     // every group sweeps its own lane from the edge to the middle
     ["blockAssaults", true],

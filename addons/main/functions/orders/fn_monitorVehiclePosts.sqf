@@ -212,7 +212,7 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
             if (_vehicles isNotEqualTo []) then {[_vehicles, "doWatch", _threatPos] call AIC_fnc_do};
             if (_infPlaced) then {
                 private _watchFoot = (units _group) select {alive _x && {isNull objectParent _x} && {!(_x getVariable ["AIC_sentry", false])}};
-                if (_watchFoot isNotEqualTo []) then {[_watchFoot, "doWatch", _threatPos] call AIC_fnc_do};
+                [_watchFoot, _threatPos] call AIC_fnc_lookOut;
             };
         };
     };

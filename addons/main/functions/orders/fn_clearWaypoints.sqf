@@ -92,6 +92,7 @@ private _resetOnlyUnits = [];
     _x setVariable ["AIC_garrisonPos", nil];
     _x setVariable ["AIC_buildingPos", nil];
     _x setVariable ["AIC_garrisonStance", nil];
+    _x setVariable ["AIC_garrisonWatch", nil];
     _x setVariable ["AIC_garrisonRetry", nil];
     _x setVariable ["AIC_garrisonHalt", nil];
     _x setVariable ["AIC_garrisonMoves", nil];

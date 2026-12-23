@@ -20,7 +20,8 @@
  *       a sentry or inside a building, otherwise he keeps his HOLD
  *       waypoint), takes its stance (setUnitPos: "UP" in a building,
  *       "MIDDLE" on the perimeter) and watches the threat, or outwards
- *       without one (doWatch). A unit whose move ended short of its spot
+ *       without one, a man in a building out of the side he sees out of
+ *       (AIC_fnc_lookOut). A unit whose move ended short of its spot
  *       (unitReady away from it: a door the engine gave up on, a blocked
  *       path) is sent once more (unit variable "AIC_garrisonRetry"); the
  *       second time, or "garrisonWalk" s after "garrisonTime", it is stopped where it
@@ -119,7 +120,7 @@ if (_valid && {(_rec getOrDefault ["garrisonDone", false]) isEqualTo true}) exit
         if (_old < 0 || {(abs ((_dir - _old + 540) % 360 - 180)) > 45}) then {
             _rec set ["garrisonWatchDir", _dir];
             private _watch = (units _group) select {alive _x && {isNull objectParent _x} && {!(_x getVariable ["AIC_sentry", false])}};
-            if (_watch isNotEqualTo []) then {[_watch, "doWatch", _threatPos] call AIC_fnc_do};
+            [_watch, _threatPos] call AIC_fnc_lookOut;
         };
     };
     true
@@ -231,7 +232,7 @@ private _watchOut = [];
                     if (_hasThreat && {!_isSentry}) then {
                         _watchThreat pushBack _x;
                     } else {
-                        _watchOut pushBack [_x, _bp getPos [200, _center getDir _bp]];
+                        _watchOut pushBack _x;
                     };
                     _x setVariable ["AIC_garrisonPos", nil];
                     _x setVariable ["AIC_garrisonRetry", nil];
@@ -255,13 +256,8 @@ if (_stopUnits isNotEqualTo []) then {
 {
     [_y, "batch", [["setUnitPos", _x]]] call AIC_fnc_do;
 } forEach _stanceByMode;
-if (_watchThreat isNotEqualTo []) then {
-    [_watchThreat, "doWatch", _threatPos] call AIC_fnc_do;
-};
-{
-    _x params ["_wu", "_wp"];
-    [_wu, "doWatch", _wp] call AIC_fnc_do;
-} forEach _watchOut;
+[_watchThreat, _threatPos] call AIC_fnc_lookOut;
+[_watchOut, [], _center] call AIC_fnc_lookOut;
 // (not while the group is engaged: then it may need to move)
 if (_holdPath && {_atSpot isNotEqualTo []} && {(time - (_rec getOrDefault ["lastEngaged", -1e6])) > AIC_PATH_CALM}) then {
     [_group, false, _atSpot] call AIC_fnc_garrisonPath;

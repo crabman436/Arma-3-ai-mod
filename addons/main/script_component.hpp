@@ -175,6 +175,19 @@
 #define AIC_POST_MOVES 2
 #define AIC_POST_NEXT 60
 #define AIC_POST_REACH_MIN 2
+// what a man sees from a position in a building (AIC_fnc_postViews): in so many directions, up to FAR m,
+// from EYE m above it; less than MIN m is a wall in front of him. In the choice (AIC_fnc_postView,
+// AIC_fnc_bestPost) TURN degrees off the side he is there for cost as much as a metre of height, nothing
+// but walls costs BLIND, and TRY positions of a building are looked at. Within SIDE degrees of the
+// threat he turns to it (AIC_fnc_lookOut)
+#define AIC_VIEW_DIRS 24
+#define AIC_VIEW_FAR 60
+#define AIC_VIEW_EYE 1.55
+#define AIC_VIEW_MIN 12
+#define AIC_VIEW_TURN 30
+#define AIC_VIEW_BLIND 12
+#define AIC_VIEW_TRY 10
+#define AIC_VIEW_SIDE 60
 // every n-th infantry group of a large place holds the core (issueOrder)
 #define AIC_CORE_EVERY 4
 // in a large place one in so many car groups patrols, the others hold posts (garrisonCycle)

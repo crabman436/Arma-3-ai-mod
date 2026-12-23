@@ -148,6 +148,10 @@ class CfgFunctions
             class freePositions {};
             class takePost {};
             class nextPost {};
+            class postViews {};
+            class postView {};
+            class bestPost {};
+            class lookOut {};
             class garrisonLayout {};
             class garrisonPost {};
             class garrisonVehicles {};
