@@ -293,8 +293,9 @@ createHashMapFromArray [
     // guns that fired are located and shelled by the enemy's guns, so they
     // change position after every mission (AIC_fnc_moveGuns, AIC_fnc_counterBattery)
     ["gunsMove", true],
-    // at once, and not only after the smoke for the assault they have prepared (AIC_fnc_moveGuns)
-    ["gunsLeaveAtOnce", true],
+    // at once, and not only after the smoke for the assault they have prepared (AIC_fnc_moveGuns).
+    // Off: with nobody at the guns that assault no longer waits until the last shells are down
+    ["gunsLeaveAtOnce", false],
     // a team from a place near the enemy lies in wait at the road he would come
     // by, an engineer among them mines it (AIC_fnc_ambushCycle)
     ["ambushes", true],
