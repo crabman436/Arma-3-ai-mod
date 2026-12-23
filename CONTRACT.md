@@ -255,9 +255,9 @@ when, repeated only after `AIC_REPORT_HOLD_REPEAT` s, and `"reserves"`),
 | `"loopInterval"` | 30 | seconds between commander cycles |
 | `"aggression"` | 0.5 | 0..1, biases stance toward attack |
 | `"retreatThreshold"` | 0.3 | group strength below which it retreats to its rally point (`AIC_fnc_rallyPoint`: the nearest held place behind it, else HQ; aircraft to HQ) |
-| `"reserveRatio"` | 0.2 | fraction of power kept as reserve / defence |
+| `"reserveRatio"` | 0.2 | fraction of power kept as reserve at the HQ, only with `"manageGarrisons"` off |
 | `"useArtillery"` | true | allow artillery fire missions |
-| `"useAir"` | true | allow air groups to be tasked (CAS) |
+| `"useAir"` | true | allow air groups to be tasked (CAS, rides, paradrops, airlifts) |
 | `"autoObjectives"` | true | add towns/villages from map locations as objectives |
 | `"objectiveRadius"` | 300 | default capture radius |
 | `"maxAutoObjectives"` | 12 | cap for auto-generated objectives (nearest to HQ) |
