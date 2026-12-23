@@ -87,8 +87,7 @@ private _fnc_idlePlanes = {
             && { (_r getOrDefault ["task", ""]) isEqualTo "IDLE" }
             && { !((_r getOrDefault ["antiAir", false]) isEqualTo true) }
             && { _af isEqualType 0 }
-            && { _af < 0 }
-            && { [_r getOrDefault ["group", grpNull]] call AIC_fnc_mayTake }) then {
+            && { _af < 0 }) then {
             _res pushBack _r;
         };
     } forEach _gd;

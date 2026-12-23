@@ -609,6 +609,8 @@ private _fnc_idle = {
             && { (_rec getOrDefault ["type", ""]) in ["INF", "MOTOR"] }
             && { !((_rec getOrDefault ["antiAir", false]) isEqualTo true) }
             && { !((_rec getOrDefault ["transportOnly", false]) isEqualTo true) }
+            // (told to stay: it goes to its post, AIC_fnc_holdPost)
+            && { [_grp] call AIC_fnc_mayTake }
             // the quick-reaction force stands ready, it does not patrol
             && { !([_rec] call _fnc_isQrf) }
             // nor does a broken or shaky group (drainOrders agrees)

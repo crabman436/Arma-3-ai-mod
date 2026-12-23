@@ -10,6 +10,8 @@
  *   does without being asked: fight, man the guns beside it, look after its
  *   own wounded, fall back when it breaks (AIC_fnc_holdPost brings it back).
  *   Whether it is free (task, fight, players in it) is the caller's question.
+ *   "AIC_hold" is for squads, vehicles and guns. Support flights and rides by
+ *   air do not ask: an aircraft that is to stay on the ground gets "AIC_exclude".
  *
  * Parameters:
  *   0: GROUP or OBJECT - group, man or vehicle (a vehicle: its driver's

@@ -37,6 +37,24 @@ call _fnc_cycle;
 [_id, ((_inside call _fnc_rec) getOrDefault ["home", ""]) isEqualTo _tid && { count ((_inside call _fnc_rec) getOrDefault ["outpost", []]) == 0 }, "one that holds in the middle of the town belongs to its garrison"] call AIC_T_check;
 [_c, _inside, "DEFEND", _townPos, _tid, true] call AIC_fnc_issueOrder;
 [_id, ((_inside call _fnc_rec) getOrDefault ["taskPos", [0, 0]]) distance2D (_townPos getPos [60, 0]) < 15 && { ((_inside call _fnc_rec) getOrDefault ["defendPostR", 0]) == AIC_HOLD_RADIUS }, format ["and holds exactly where it was placed (%1)", _inside call _fnc_say]] call AIC_T_check;
+// two others defend the town, it has nothing to do: one more could go on patrol, but not this one
+private _pals = [[90, 80], [90, 200]] apply { [west, _townPos getPos _x, 6] call AIC_T_squad };
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+private _fnc_idle = { // what the idle squad gets, with the mark and without it
+    params ["_on"];
+    _inside setVariable ["AIC_hold", [nil, true] select _on];
+    { private _q = _x call _fnc_rec; { _q set _x } forEach [["task", "DEFEND"], ["objective", _tid], ["taskPos", +_townPos], ["home", _tid], ["taskTime", time]] } forEach (_pals + [_free]);
+    private _q = _inside call _fnc_rec;
+    { _q set _x } forEach [["task", "IDLE"], ["objective", ""], ["home", _tid], ["taskTime", time]];
+    [_c] call AIC_fnc_garrisonCycle;
+    _q getOrDefault ["task", ""]
+};
+private _without = [false] call _fnc_idle;
+private _with = [true] call _fnc_idle;
+[_id, _without isEqualTo "PATROL" && { _with isEqualTo "DEFEND" }, format ["idle in the town with two others at its defence: on patrol without the mark (%1), at its post with it (%2)", _without, _with]] call AIC_T_check;
+{ { deleteVehicle _x } forEach (units _x) } forEach _pals;
 { (_x call _fnc_rec) set ["taskTime", time - AIC_DEPOT_DELAY - 5] } forEach [_truck, _other];
 call _fnc_cycle;
 [_id, ((_truck call _fnc_rec) getOrDefault ["task", ""]) isEqualTo "IDLE" && { ((_other call _fnc_rec) getOrDefault ["task", ""]) isEqualTo "DEFEND" },

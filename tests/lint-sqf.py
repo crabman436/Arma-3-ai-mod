@@ -1984,6 +1984,7 @@ def check_group_flags(rel: str, nc: str) -> list[str]:
 CARRIES_ON = "goes on with an order the group has, or ends it"
 STAYS_ASKED = {
     "commanderCycle": "hands on what AIC_fnc_allocateForces has planned",
+    "supportCycle": "picks aircraft: `AIC_hold` is for squads, vehicles and guns, an aircraft with it flies",
     "queueOrder": CARRIES_ON,
     "drainOrders": CARRIES_ON,
     "monitorOrders": CARRIES_ON,
@@ -2018,7 +2019,7 @@ STAYS_ASKED = {
 }
 # functions that pick somebody for others, or give orders in a way GIVES_ORDERS does not know
 PICKS_SOMEBODY = {
-    "errandTruck", "findTransport", "escortFor", "airliftFor", "supplyTruckNear", "frontTrucks", "canLeaveGarrison", "garrisonQrf", "garrisonStandTo",
+    "errandTruck", "findTransport", "escortFor", "supplyTruckNear", "frontTrucks", "canLeaveGarrison", "garrisonQrf", "garrisonStandTo",
     "manGun", "launcherPosts", "baseLife", "garrisonLife", "woundedSearch", "pursuitCycle", "fireMission",
 }
 # functions for which being told to stay means something else than "not for another job"

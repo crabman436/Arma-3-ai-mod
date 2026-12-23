@@ -6,7 +6,7 @@
 private _id = "HOLDBLOCK";
 private _c = [west, createHashMapFromArray [
     ["autoObjectives", false], ["loopInterval", 10], ["replanMinInterval", 10], ["orderDelay", 0], ["aggression", 1],
-    ["useAir", false], ["useRecon", false], ["useHeadlessClients", false], ["jevEnabled", false], ["useDynamicSimulation", false]
+    ["useAir", false], ["useRecon", false], ["useHeadlessClients", false], ["jevEnabled", false], ["manageDynSim", false], ["cacheDistance", 0]
 ]] call AIC_fnc_createCommander;
 private _townPos = [1500, 0] call AIC_T_at;
 private _town = [_c, _townPos, "BlockTown", 300, 2, "MARKER"] call AIC_fnc_addObjective;

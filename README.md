@@ -391,8 +391,9 @@ checkpoint, a tower), use this instead. It defends there, its men within 40 m, j
 no attack, and nobody is taken from it for another job. Inside a place its side holds
 it counts as part of the garrison, but stays where it is. A truck
 marked like this gives no rides, runs no errands and tows nothing; a tank does not
-move, nor drive to a supply point: the supply truck comes to it; an aircraft stays on
-the ground. A squad that breaks falls back like any other. It returns to its
+move, nor drive to a supply point: the supply truck comes to it. Aircraft are not
+meant: they fly support and carry squads as before (one that is to stay on the ground
+gets `AIC_exclude`, above). A squad that breaks falls back like any other. It returns to its
 post when it is fit again and no enemy is within 500 m of it:
 
 ```sqf
