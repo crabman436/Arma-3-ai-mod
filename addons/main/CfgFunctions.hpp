@@ -179,6 +179,10 @@ class CfgFunctions
             class setGroupSim {};
             class layMines {};
             class mineWatch {};
+            class mineCycle {};
+            class foreignMines {};
+            class mineHold {};
+            class clearMines {};
             class heliInsert {};
             class fastRope {};
             class ropeOrigins {};

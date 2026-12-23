@@ -255,7 +255,7 @@ private _taken = [];
     private _reason = switch (true) do {
         case (isNull _truck): {"truck lost"};
         case (_todo isEqualTo []): {"nothing left to do"};
-        case ((time - (_rec getOrDefault ["taskTime", time])) > AIC_SUPPLY_TIMEOUT): {"not reached in time"};
+        case (isNil {_truck getVariable "AIC_mineHeld"} && {(time - (_rec getOrDefault ["taskTime", time])) > AIC_SUPPLY_TIMEOUT}): {"not reached in time"};
         // still a vehicle the truck may serve: a player took it over, or a
         // helicopter left the ground (AIC_fnc_isLanded: a low hover counts)
         case (isPlayer (effectiveCommander _target)): {"a player commands the vehicle"};

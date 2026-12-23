@@ -321,6 +321,24 @@
 #define AIC_PURSUE_DIST 1500
 #define AIC_PURSUE_TIME 420
 #define AIC_PURSUE_PERIOD 8
+// enemy mines (AIC_fnc_mineCycle, mineHold, clearMines): a hit vehicle's men look LOOK m around, SPOTS
+// mined places at most; vehicles stop HOLD m short, WAIT s at most; CLEAR_MEN men from a squad
+// not farther than RANGE m, not with an enemy known within THREAT m, TEAMS at once, the next try
+// after AGAIN s; the others stay STAND m short, TIME s for one mine (SLOW times
+// that without an engineer), SEE m around the engineer
+#define AIC_MINE_LOOK 45
+#define AIC_MINE_SPOTS 12
+#define AIC_MINE_HOLD 110
+#define AIC_MINE_WAIT 300
+#define AIC_CLEAR_MEN 3
+#define AIC_CLEAR_RANGE 1000
+#define AIC_CLEAR_THREAT 400
+#define AIC_CLEAR_TEAMS 2
+#define AIC_CLEAR_AGAIN 180
+#define AIC_CLEAR_STAND 40
+#define AIC_CLEAR_TIME 10
+#define AIC_CLEAR_SLOW 3
+#define AIC_CLEAR_SEE 25
 // lookouts (AIC_fnc_lookoutCycle, AIC_fnc_lookoutWatch): MEN men on high ground OUT m outside a
 // place with the enemy within RANGE m, MAX teams, relieved after TIME s, the next AGAIN s later;
 // they watch SEES m and go home when one is CLOSE m near

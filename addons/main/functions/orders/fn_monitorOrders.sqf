@@ -284,8 +284,9 @@ private _consolidate = [];
     // transport rides are followed by AIC_fnc_transportCycle, ambushes by AIC_fnc_ambushWatch,
     // feints by AIC_fnc_feintCycle, rear guards by AIC_fnc_frontPostures, squads
     // that search buildings by AIC_fnc_searchHouses, escorts by AIC_fnc_escortWatch,
-    // lookouts by AIC_fnc_lookoutWatch, a pursuit by AIC_fnc_pursueWatch
-    if (_task in ["TRANSPORT", "TRANSPORTED", "AMBUSH", "FEINT", "COVER", "SEARCH", "ESCORT", "LOOKOUT", "PURSUE"]) then { continue };
+    // lookouts by AIC_fnc_lookoutWatch, a pursuit by AIC_fnc_pursueWatch,
+    // men who clear mines by AIC_fnc_clearMines
+    if (_task in ["TRANSPORT", "TRANSPORTED", "AMBUSH", "FEINT", "COVER", "SEARCH", "ESCORT", "LOOKOUT", "PURSUE", "CLEAR"]) then { continue };
 
     // a squad on orders that still sits in another group's vehicle (the
     // vehicle was moving when the order came) keeps trying to get out

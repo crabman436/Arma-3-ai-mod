@@ -229,6 +229,8 @@ private _giveUp = [];
 {
     private _v = _x;
     if (_v getVariable ["AIC_vehPosted", false]) then {continue};
+    // (waits for mines to be cleared: AIC_fnc_mineHold)
+    if (!isNil {_v getVariable "AIC_mineHeld"}) then {_rec set ["garrisonTime", time]; _moving = _moving + 1; continue};
     (_v getVariable "AIC_vehPost") params ["_p", "_dir"];
     private _d = _v distance2D _p;
     private _spd = abs (speed _v);
