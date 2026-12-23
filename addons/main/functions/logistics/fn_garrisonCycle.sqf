@@ -269,7 +269,7 @@ private _sentHome = 0;
         // (it fell back or was sent off its post, and can go back: AIC_fnc_holdPost)
         private _keep = [_cmd, _grp, _rec] call AIC_fnc_holdPost;
         if (_keep isNotEqualTo [] && { !_homesOnly } && { (_leaderPos distance2D _keep) > AIC_OUTPOST_RANGE }
-            && { _task isEqualTo "IDLE" || { ((_rec getOrDefault ["taskPos", []]) param [0, 1e6]) isNotEqualTo (_keep select 0) } }) then {
+            && { _task isEqualTo "IDLE" || { private _tp = _rec getOrDefault ["taskPos", []]; count _tp < 2 || { (_tp distance2D _keep) > 1 } } }) then {
             private _in = [_keep] call _fnc_nearestHome;
             if (_in isNotEqualTo "" && { private _o = _objById get _in; (_keep distance2D (_o get "pos")) > ([_o] call _fnc_radius) }) then { _in = ""; };
             if ([_cmd, _grp, "DEFEND", _keep, _in, true] call AIC_fnc_issueOrder) then {
