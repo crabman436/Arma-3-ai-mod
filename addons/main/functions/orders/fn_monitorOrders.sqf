@@ -395,11 +395,14 @@ private _consolidate = [];
         // the way there may take long on foot: the limit grows with it
         private _limit = _rec getOrDefault ["reconLimit", AIC_RECON_TIMEOUT];
         if !(_limit isEqualType 0) then {_limit = AIC_RECON_TIMEOUT};
+        // enemies he has seen on this job, the report not in yet (AIC_fnc_gatherIntel, "lateReports")
+        private _owed = ((values (_rec getOrDefault ["reports", createHashMap])) findIf {(_x select 0) >= _start && {(_x select 1) > time}}) >= 0;
         private _outcome = switch (true) do {
             case (count _objRec == 0): {"objective gone"};
             case (_hit > _start): {"engaged"};
             case (_seen > _start): {"contacts reported"};
-            case (_arrive >= 0 && {(time - _arrive) >= AIC_RECON_DWELL}): {"watched"};
+            // (he waits for his own report: it ends the job when it is in)
+            case (_arrive >= 0 && {(time - _arrive) >= AIC_RECON_DWELL} && {!_owed}): {"watched"};
             case (_arrive < 0 && {(time - _start) > _limit}): {"timed out"};
             default {""};
         };
@@ -463,7 +466,8 @@ private _consolidate = [];
                 if (_outcome isNotEqualTo "engaged" || {_arrive >= 0} || {_found > 0}) then {
                     _objRec set ["reconFails", 0];
                     _objRec set ["reconTime", time];
-                    _objRec set ["reconContacts", _found];
+                    // (driven off before his report: a look that proves nothing, -1 as for a scout who was lost)
+                    _objRec set ["reconContacts", [_found, -1] select (_found == 0 && {_owed})];
                 } else {
                     private _fails = _objRec getOrDefault ["reconFails", 0];
                     if !(_fails isEqualType 0) then {_fails = 0};
