@@ -125,7 +125,9 @@
  *      Operations (setting "operations", AIC_fnc_operationCycle): a new
  *      attack is launched only on an objective of the commander's
  *      "operation", none while it pauses ("operationPause"); walk-ins and a
- *      lost base are exempt.
+ *      lost base are exempt. A walk-in that meets an enemy (objective
+ *      "walkInContact") does not become an attack beside the operation: the
+ *      squad is released, an assault with it gets "callOff" ("held").
  *      7b. Garrisons on, OFFENSIVE: the rest of the attack force joins the
  *      staffed attacks, AIC_MASS_PER_CYCLE new groups a cycle
  *      (AIC_MASS_OPENING in the opening plan): up to
@@ -1275,6 +1277,28 @@ private _fnc_release = {
         _queuedOn = (_members findIf {_x param [2, false]}) >= 0;
         _holding = _holdingReal || {_queuedOn};
     };
+
+    // a place beside the operation where the squad that was to walk in met an
+    // enemy is no attack of its own: the squad comes back and nobody follows it
+    // in, one squad after the other ("walkInContact": setting "carefulWalkIns")
+    if (_isObjAttack && {_holding} && {!_walkIn} && {_opGate} && {!(_tid in _opIds)}) then {
+        private _place = [_cmd, _tid] call AIC_fnc_getObjective;
+        private _assault = _liveAssaults getOrDefault [_tid, createHashMap];
+        if ((_place getOrDefault ["walkInContact", -1e6]) >= (_op getOrDefault ["start", 0])
+            && {(_place getOrDefault ["source", ""]) isNotEqualTo "BASE"} && {(_assault getOrDefault ["state", ""]) isNotEqualTo "GO"}) then {
+            [_target, false] call _fnc_release;
+            if (_liveAssault) then {
+                _assault set ["callOff", true];
+                _assault set ["callOffWhy", "held"];
+            };
+            if ((_now - (_place getOrDefault ["walkInBack", -1e6])) > 120) then {
+                ["%1: '%2' is held and not part of the operation, the squad sent there comes back", [_side, _tid]] call AIC_fnc_log;
+            };
+            _place set ["walkInBack", _now];
+            _holding = false;
+        };
+    };
+    if (_isObjAttack && {!_holding} && {_holdingReal || {_queuedOn}}) then {continue};
 
     // gates for a NEW attack (none of ours on it or riding there yet; a
     // wave still in the queue is not yet an attack and is checked again)

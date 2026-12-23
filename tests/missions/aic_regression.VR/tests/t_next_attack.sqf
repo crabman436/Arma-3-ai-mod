@@ -1,7 +1,8 @@
 // from one town to the next: those who took it hold it from the capture on, not from when the last
 // one walks in; one still far out then gets another job, one at the base does not go there at all;
 // the next operation is not given up while they hold it; worn-out squads go back although somebody
-// there sees an enemy far away
+// there sees an enemy far away; a squad that was to walk into an empty place beside the operation
+// and finds it held comes back, nobody is sent after it
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "NEXTATTACK";
@@ -57,6 +58,29 @@ private _far = _squads select 3;
 [_id, _far in ([_c] call AIC_fnc_availableGroups), "a squad still 900 m from it gets another job"] call AIC_T_check;
 _town set ["takenTime", time - 5];
 [_id, !(_far in ([_c] call AIC_fnc_availableGroups)), "not in the first minutes"] call AIC_T_check;
+
+// --- a place beside the operation is held after all ----------------------------------------------
+private _hamlet = ["NaHamlet", [0, -2500], east] call _fnc_obj;
+private _hid = _hamlet get "id";
+{ _hamlet set _x } forEach [["walkInContact", time], ["ownerTime", time], ["reconTime", time - 60], ["estPower", 4], ["score", 1]];
+{ private _r = _x; { _r set _x } forEach [["task", "DEFEND"], ["objective", _tid], ["taskTime", time - 1000]]; _r deleteAt "consolidateUntil" } forEach _recs;
+private _lone = _squads select 4;
+{ _late set _x } forEach [["task", "ATTACK"], ["objective", _hid], ["taskPos", _hamlet get "pos"], ["staged", true]];
+_c set ["stance", "OFFENSIVE"];
+_c set ["operation", createHashMapFromArray [
+    ["n", 1], ["main", _next get "id"], ["supports", []], ["place", _tid], ["start", time - 300],
+    ["men", createHashMap], ["lossShare", 0], ["reserveTo", ""], ["reserveWhy", ""]
+]];
+private _assault = [_c, _lone, _hamlet get "pos", _hid] call AIC_fnc_assaultFor;
+_assault set ["state", "STAGE"];
+private _plan = [_c] call AIC_fnc_allocateForces;
+private _there = { (_x get "task") isEqualTo "ATTACK" && { (_x get "objective") isEqualTo _hid } } count _plan;
+[_id, _there == 0, format ["a walk-in beside the operation meets an enemy: nobody attacks there (%1 squads)", _there]] call AIC_T_check;
+[_c] call AIC_fnc_assaultCycle;
+[_id, !(_hid in (_c get "assaults")) && { (_late get "task") isEqualTo "DEFEND" } && { (_hamlet getOrDefault ["failedUntil", -1]) <= time },
+    format ["the squad comes back (%1), the next operation may go there at once", _late get "task"]] call AIC_T_check;
+_c set ["assaults", createHashMap];
+_hamlet set ["owner", west];
 
 // --- the next operation waits for them ----------------------------------------------------------
 private _nid = _next get "id";
