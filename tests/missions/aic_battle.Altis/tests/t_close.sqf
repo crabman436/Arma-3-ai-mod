@@ -110,12 +110,14 @@ private _fnc_ammo = {
     format ["%1 squads, mean %2, lowest %3, below 70: %4, below 40: %5", count _left, round (_sum / count _left), selectMin _left, { _x < 70 } count _left, { _x < 40 } count _left]
 };
 private _fps = [];
+private _still = _cmds apply { createHashMap };
 private _next = 60;
 private _firstTaken = -1;
 waitUntil {
     sleep 5;
     private _t = time - _tStart;
     _fps pushBack diag_fps;
+    { [_x, _still select _forEachIndex] call AIC_T_standstill } forEach _cmds;
     if (_firstTaken < 0 && { count ([west] call _fnc_held) > 1 }) then { _firstTaken = _t };
     if (_t >= _next) then {
         diag_log text format ["AIC_TEST|SOAKSTAT|%1 min|west %2 men, guer %3 men, %4 fps, west holds %5|west: %6|guer: %7", round (_next / 60), [west] call _fnc_men, [independent] call _fnc_men, round diag_fps,
@@ -133,6 +135,8 @@ removeMissionEventHandler ["EntityKilled", _killLog];
 ["minutes", round ((time - _tStart) / 60)] call _fnc_result;
 ["first_place_taken_s", round _firstTaken] call _fnc_result;
 ["west_holds", [west] call _fnc_held] call _fnc_result;
+// (the time an attacker stands still after a success)
+{ [format ["after_a_success_%1", _x get "side"], [_x, _still select _forEachIndex, _tStart] call AIC_T_standstillText] call _fnc_result } forEach _cmds;
 { [format ["men_%1", _x], format ["%1 of %2", [_x] call _fnc_men, _start select _forEachIndex]] call _fnc_result } forEach _sides;
 {
     private _c = _x;

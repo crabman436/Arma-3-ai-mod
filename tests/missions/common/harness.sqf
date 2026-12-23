@@ -51,6 +51,42 @@ AIC_T_veh = {
     [_v, _g]
 };
 
+// how long an army stands still after a success, for the long battles: [commander, log] call every
+// few seconds. The log (HashMap) gets "taken" [[objective id, time]] and "goes" [[objective id,
+// time its assault went in]]; AIC_T_standstillText: "<place> taken at <s>: next assault on <place>
+// after <s>", counted from the time given
+AIC_T_standstill = {
+    params ["_c", "_log"];
+    private _taken = _log getOrDefault ["taken", [], true];
+    private _goes = _log getOrDefault ["goes", [], true];
+    {
+        private _at = _x getOrDefault ["takenTime", -1];
+        if (_at >= 0 && { (_x getOrDefault ["owner", sideUnknown]) isEqualTo (_c get "side") }) then { _taken pushBackUnique [_x get "id", _at] };
+    } forEach (_c get "objectives");
+    {
+        private _at = _y getOrDefault ["goTime", _y getOrDefault ["time", -1]];
+        if ((_y getOrDefault ["state", ""]) isEqualTo "GO" && { _at >= 0 }) then { _goes pushBackUnique [_x, _at] };
+    } forEach (_c getOrDefault ["assaults", createHashMap]);
+};
+AIC_T_standstillText = {
+    params ["_c", "_log", "_from"];
+    private _fnc_name = { ([_c, _this] call AIC_fnc_getObjective) getOrDefault ["name", _this] };
+    private _taken = +(_log getOrDefault ["taken", []]);
+    _taken = _taken apply { [_x select 1, _x select 0] };
+    _taken sort true;
+    if (_taken isEqualTo []) exitWith { "nothing taken" };
+    (_taken apply {
+        _x params ["_at", "_place"];
+        private _after = ((_log getOrDefault ["goes", []]) select { (_x select 1) > _at }) apply { [_x select 1, _x select 0] };
+        _after sort true;
+        if (_after isEqualTo []) then {
+            format ["%1 taken at %2: no assault in the %3 s since", _place call _fnc_name, round (_at - _from), round (time - _at)]
+        } else {
+            format ["%1 taken at %2: next assault on %3 after %4", _place call _fnc_name, round (_at - _from), ((_after select 0) select 1) call _fnc_name, round (((_after select 0) select 0) - _at)]
+        }
+    }) joinString "; "
+};
+
 // who died where and of what, for the long battles: one line per man and vehicle,
 // AIC_TEST|KILL|<s>|<side>|<class>|<grid>|<vehicle he sat in, or "on foot">|<by whom>|<m>
 // ("by itself": a crash, a fall, a burning vehicle, or a mine without an owner)

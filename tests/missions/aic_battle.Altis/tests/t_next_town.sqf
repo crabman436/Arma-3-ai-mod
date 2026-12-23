@@ -35,8 +35,8 @@ private _fnc_army = {
             private _p = _centre getPos [_radius * sqrt ((count _all + 0.5) / _n), (count _all) * 137.508];
             private _at = [_p, 0, 120, _room, 0, 0.35, 0, [], [_p, _p]] call BIS_fnc_findSafePos;
             _at = [_at select 0, _at select 1, 0];
-            private _g = if (_what isEqualType "") then { ([_what, _at] call AIC_T_veh) select 1 } else { [_side, _at, _what] call AIC_T_squad };
-            if !(_what isEqualType "") then { { _x setUnitTrait ["engineer", _forEachIndex == 3 && { _k % 3 == 0 }]; _x setUnitTrait ["medic", _forEachIndex == 2] } forEach units _g };
+            private _g = if (_what isEqualType "") then { ([_what, _at] call AIC_T_veh) select 1 } else { [_side, _at, _what] call AIC_T_realSquad };
+            if !(_what isEqualType "") then { { _x setUnitTrait ["engineer", _forEachIndex == 1 && { _k % 3 == 0 }] } forEach units _g };
             _all pushBack _g;
         };
     } forEach _mix;
@@ -91,10 +91,12 @@ private _searched = -1;
 private _relieved = createHashMap;
 private _rows = [];
 private _fps = [];
+private _still = createHashMap;
 private _tFile = time;
 waitUntil {
     sleep 5;
     _fps pushBack diag_fps;
+    [_cw, _still] call AIC_T_standstill;
     if (_t0 < 0) then { if ((_athira get "owner") isEqualTo west) then { _t0 = time } } else {
         private _t = time - _t0;
         if (_op2 < 0 && { ((_cw getOrDefault ["operation", createHashMap]) getOrDefault ["n", 0]) > 1 }) then { _op2 = _t };
@@ -113,6 +115,7 @@ if (_t0 < 0) exitWith { [_id, false, "setup: the town is taken"] call AIC_T_chec
 
 ["minute_power_attacking_free", _rows] call _fnc_result;
 ["next_operation_s", round _op2] call _fnc_result;
+["after_a_success", [_cw, _still, _t0] call AIC_T_standstillText] call _fnc_result;
 ["next_operation", ((_cw getOrDefault ["operation", createHashMap]) getOrDefault ["main", "-"])] call _fnc_result;
 ["searched_s", round _searched] call _fnc_result;
 ["relieved", count _relieved] call _fnc_result;
