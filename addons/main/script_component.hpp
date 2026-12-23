@@ -657,6 +657,10 @@
 #define AIC_AHEAD_TRUCKS 2
 #define AIC_AHEAD_HELP 5000
 #define AIC_AHEAD_AGAIN 900
+// trucks that stand near the front in calm times, with four or more (AIC_fnc_frontTrucks); for an
+// errand one of them counts as FAR m farther away
+#define AIC_FRONT_TRUCKS 2
+#define AIC_FRONT_FAR 3000
 
 // ---------------------------------------------------------------- crowds
 // this many infantry groups with their leaders this close (m) are a crowd:

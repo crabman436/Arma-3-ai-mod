@@ -183,6 +183,8 @@ _infPlan append _otherPlan;
 [_cmd] call AIC_fnc_transportCycle; if (_prof) then { ["transportCycle"] call _fnc_prof; };
 // free trucks go to the squads that attack next, and pick up those on the march
 [_cmd] call AIC_fnc_ridesAhead; if (_prof) then { ["ridesAhead"] call _fnc_prof; };
+// in calm times one of them belongs to a place near the front
+[_cmd] call AIC_fnc_frontTrucks; if (_prof) then { ["frontTrucks"] call _fnc_prof; };
 // a place just taken: searched, faced the right way, worn-out squads relieved
 [_cmd] call AIC_fnc_secureCycle; if (_prof) then { ["secureCycle"] call _fnc_prof; };
 [_cmd] call AIC_fnc_recoverCycle; if (_prof) then { ["recoverCycle"] call _fnc_prof; };

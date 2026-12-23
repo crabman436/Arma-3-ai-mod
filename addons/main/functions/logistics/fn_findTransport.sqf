@@ -262,7 +262,7 @@ if (_fresh) then {
         if (_vehicles isEqualTo []) then { continue };
 
         // prefer base vehicles over the ones of a town garrison
-        private _atBase = (_homeObj getOrDefault ["isBase", false]) isEqualTo true;
+        private _atBase = (_homeObj getOrDefault ["isBase", false]) isEqualTo true || { "frontHome" in _rec };
         private _leaderVeh = [leader _grp] call AIC_fnc_vehicleOf;
         {
             private _veh = _x;

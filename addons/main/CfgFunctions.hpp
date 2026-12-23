@@ -300,6 +300,7 @@ class CfgFunctions
             class placeAttacked {};
             class helpWanted {};
             class rideFaster {};
+            class frontTrucks {};
             class loadingPlace {};
             class joinColumn {};
             class columnWatch {};

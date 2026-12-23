@@ -163,7 +163,8 @@ createHashMapFromArray [
     // the longest way rides first, and an empty truck on its way home takes the next one
     // (AIC_fnc_spareTruck, AIC_fnc_longerWay, AIC_fnc_findTransport); free trucks drive to the
     // squads that attack next and pick up those on the march (AIC_fnc_ridesAhead); help for a
-    // place of ours under attack comes before all of that (AIC_fnc_helpWanted)
+    // place of ours under attack comes before all of that (AIC_fnc_helpWanted); in calm times one
+    // or two stand near the front (AIC_fnc_frontTrucks)
     ["ridesForAttack", true],
     // the squads of an attack get on at one place, and its vehicles go there in a
     // column, armour first; empty trucks go home together (AIC_fnc_loadingPlace,

@@ -66,7 +66,7 @@ private _posted = []; // where they are, or drive to
     };
     if (_why isNotEqualTo "") then {
         ["%1: %2 went to the squads for nothing, it drives home (%3)", [_side, groupId (_x get "group"), _why]] call AIC_fnc_log;
-        [_cmd, _x] call AIC_fnc_errandEnd;
+        [_cmd, _x, _x getOrDefault ["frontHome", ""]] call AIC_fnc_errandEnd;
         continue;
     };
     _posted pushBack (_errand get "pos");

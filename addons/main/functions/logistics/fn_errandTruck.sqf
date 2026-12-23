@@ -56,9 +56,11 @@ private _kinds = createHashMap;
 
 private _order = [];
 {
-    _x params ["", "_v", "_roles"];
+    _x params ["_r", "_v", "_roles"];
     if (_cargo isEqualTo "" && {(_roles findIf {(_kinds get _x) < 2}) >= 0}) then {continue};
-    _order pushBack [[count _roles, 0] select (_cargo isNotEqualTo ""), _v distance2D _pos, _forEachIndex];
+    _order pushBack [[count _roles, 0] select (_cargo isNotEqualTo ""), 
+        // (one that stands near the front waits for squads: only for a man who would die, or when there is no other)
+        (_v distance2D _pos) + ([0, AIC_FRONT_FAR] select (!_urgent && {"frontHome" in _r})), _forEachIndex];
 } forEach _trucks;
 if (_order isEqualTo []) exitWith {[]};
 _order sort true;

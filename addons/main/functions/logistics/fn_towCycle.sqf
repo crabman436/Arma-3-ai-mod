@@ -713,7 +713,7 @@ private _free = [];
     if (((crew _t) findIf {isPlayer _x || {(group _x) isNotEqualTo _g}}) >= 0) then {continue};
     private _rank = switch (true) do {
         case (_t isKindOf "Tank"): {0};
-        case (_roles isEqualTo []): {600};
+        case (_roles isEqualTo []): {600 + ([0, AIC_FRONT_FAR] select ("frontHome" in _x))};
         case ("repair" in _roles): {300};
         default {1500};
     };
