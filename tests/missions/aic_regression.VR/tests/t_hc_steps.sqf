@@ -315,6 +315,9 @@ if (_there) then {
     [_id, _i >= 0 && { [_c, _list select (_i max 0), 0.2] call AIC_fnc_manUp }, "3. setup: he is treated and sent back to his squad"] call AIC_T_check;
     sleep 15;
     private _state = [[_u], { params ["_u"]; [local _u, lifeState _u, captive _u, animationState _u, _u getVariable ["AIC_down", -1]] }, owner _u] call _fnc_ask;
+    // (every machine moves its own picture of him)
+    private _seen = animationState _u;
+    [_id, toLowerANSI _seen isNotEqualTo "deadstate", format ["3. the server does not see him lie there either (%1)", _seen]] call AIC_T_check;
     private _p = getPosATL _u;
     [_u, "doMove", _p getPos [60, 0]] call AIC_fnc_do;
     _t = time;

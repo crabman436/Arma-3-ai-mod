@@ -1,6 +1,6 @@
 // badly wounded men (AIC_fnc_manHit, AIC_fnc_woundedCycle): one who is down leaves the squad, a
 // medic gets him up again, without a medic he is bandaged, carried away from the enemy and fetched
-// by a truck; untreated he dies
+// by a truck; untreated he dies. One who rode in a truck while he was down gets up as well
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "WOUNDED";
@@ -93,3 +93,31 @@ _d setPosATL ([2000, 600] call AIC_T_at);
 sleep 0.5;
 [_c] call AIC_fnc_woundedCycle;
 [_id, !alive _d && { (_c getOrDefault ["wounded", []]) isEqualTo [] }, "one nobody comes to dies"] call AIC_T_check;
+
+// --- treated after a ride ----------------------------------------------------------------------------------
+// (as at a base: he is taken out of the truck unconscious and lies there as "deadstate", which no move leads out of)
+private _e = _men select 3;
+private _ldr = leader _squad;
+[_e, 1.5, true] call _fnc_hit;
+sleep 2;
+private _van = createVehicle ["B_Truck_01_transport_F", (getPosATL _ldr) getPos [15, 180], [], 0, "NONE"];
+[_e, "moveInCargo", _van] call AIC_fnc_do;
+_s = time;
+waitUntil { sleep 0.5; (objectParent _e) isEqualTo _van || { time - _s > 15 } };
+private _in = (objectParent _e) isEqualTo _van;
+sleep 2;
+[_e, "moveOut"] call AIC_fnc_do;
+_s = time;
+waitUntil { sleep 0.5; isNull objectParent _e || { time - _s > 15 } };
+sleep 3;
+private _lay = animationState _e;
+[_id, _in && { isNull objectParent _e } && { lifeState _e == "INCAPACITATED" } && { [_c, [_e] call _fnc_entry, 0.25] call AIC_fnc_manUp },
+    format ["a man rides in a truck unconscious, is taken out (%1) and treated", _lay]] call AIC_T_check;
+deleteVehicle _van;
+sleep 15;
+private _stood = animationState _e;
+_p = getPosATL _e;
+_e doMove (_p getPos [60, 0]);
+_s = time;
+waitUntil { sleep 1; (_e distance2D _p) > 25 || { time - _s > 60 } };
+[_id, _e in units _squad && { (_e distance2D _p) > 25 }, format ["he gets up as well (%1) and walks %2 m in %3 s (%4)", _stood, round (_e distance2D _p), round (time - _s), animationState _e]] call AIC_T_check;

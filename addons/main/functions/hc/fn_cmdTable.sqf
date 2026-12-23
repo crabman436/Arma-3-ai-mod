@@ -57,6 +57,20 @@ createHashMapFromArray [
     // moves and actions (the wounded: AIC_fnc_treatMan, AIC_fnc_carryMan)
     ["playActionNow", { (_this select 0) playActionNow (_this select 1) }],
     ["setUnconscious", { (_this select 0) setUnconscious (_this select 1) }],
+    // an unconscious man wakes and gets up; with true: only if he still lies there though he is awake. From "deadstate"
+    // (he left a vehicle unconscious) no move leads on, and playMoveNow does nothing: he would lie there for good
+    ["getUp", {
+        params ["_u", ["_late", false]];
+        private _pose = toLowerANSI (animationState _u);
+        if (_late isEqualTo true) exitWith {
+            if ((_u getVariable ["AIC_down", -1]) < 0 && { isNull objectParent _u }
+                && { _pose isEqualTo "deadstate" || { (_pose find "unconscious") == 0 && { _pose isNotEqualTo "unconsciousoutprone" } } }) then {
+                _u switchMove "UnconsciousOutProne";
+            };
+        };
+        _u setUnconscious false;
+        if (_pose isEqualTo "deadstate") then { _u switchMove "UnconsciousOutProne"; } else { _u playMoveNow "UnconsciousOutProne"; };
+    }],
     ["setCaptive", { (_this select 0) setCaptive (_this select 1) }],
     ["playMoveNow", { (_this select 0) playMoveNow (_this select 1) }],
     ["switchMove", { (_this select 0) switchMove (_this select 1) }],

@@ -4,7 +4,8 @@
  *   A wounded man is on his feet again (server; AIC_fnc_woundedCycle) and
  *   goes back to his squad, or to the squad of his side nearest to him
  *   within 200 m if his own is gone. With no squad near by he stays with
- *   the wounded and false is returned.
+ *   the wounded and false is returned. 8 and 20 s later he is looked at
+ *   again: if he still lies there he is set on his feet.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -43,8 +44,15 @@ if (isNull _group || {(_group call _near) > 600}) then {
 if (isNull _group) exitWith {false};
 
 _u setDamage _dmg;
-// (without the move an AI man stays in the pose of an unconscious one)
-private _up = [["setUnconscious", false], ["playMoveNow", "UnconsciousOutProne"], ["setCaptive", false]];
+// (without a move an AI man stays in the pose of an unconscious one)
+private _up = [["getUp", false], ["setCaptive", false]];
+// a man who was unconscious when he left a vehicle lies there as "deadstate". What gets him out of it (switchMove)
+// shows only on the machine it runs on: the others get it from here
+private _fnc_show = {
+    params ["_u"];
+    if ((toLowerANSI (animationState _u)) isEqualTo "deadstate") then {[_u, "UnconsciousOutProne"] remoteExec ["switchMove", -(owner _u)]};
+};
+[_u] call _fnc_show;
 // he went down on the march: automatic combat mode as his squad has it now
 [_u, "batch", _up + [["marchAutoCombat", _group getVariable ["AIC_marching", false]]]] call AIC_fnc_do;
 // (also where a headless client runs him: AIC_fnc_manHit asks there)
@@ -53,12 +61,20 @@ _u setVariable ["AIC_fate", nil, true];
 [_u] joinSilent _group;
 [_u, "doFollow", leader _group] call AIC_fnc_do;
 // with his squad he may change to a headless client in the middle of it: once more there
-[_u, _group, _up] spawn {
-    params ["_u", "_group", "_up"];
+[_u, _group, _up, _fnc_show] spawn {
+    params ["_u", "_group", "_up", "_fnc_show"];
     sleep 3;
-    if (!alive _u || {local _u} || {(group _u) isNotEqualTo _group}) exitWith {};
-    [_u, "batch", _up + [["marchAutoCombat", _group getVariable ["AIC_marching", false]]]] call AIC_fnc_do;
-    [_u, "doFollow", leader _group] call AIC_fnc_do;
+    if (alive _u && {!local _u} && {(group _u) isEqualTo _group}) then {
+        [_u, "batch", _up + [["marchAutoCombat", _group getVariable ["AIC_marching", false]]]] call AIC_fnc_do;
+        [_u, "doFollow", leader _group] call AIC_fnc_do;
+    };
+    // nobody stays lying in his squad
+    {
+        sleep _x;
+        if (!alive _u || {(_u getVariable ["AIC_down", -1]) >= 0} || {!isNull objectParent _u}) exitWith {};
+        [_u] call _fnc_show;
+        [_u, "getUp", true] call AIC_fnc_do;
+    } forEach [5, 12];
 };
 _entry set ["state", "UP"];
 true
