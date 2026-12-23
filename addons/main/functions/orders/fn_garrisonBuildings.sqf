@@ -6,6 +6,11 @@
  *   and the unit variable "AIC_garrisonPos"; AIC_fnc_monitorGarrison settles
  *   them on later commander cycles once they arrive. Every unit on foot
  *   except players takes part, the leader last. In order:
+ *   Who gets which place goes by what he is (AIC_fnc_manRole, setting
+ *   "rolePosts"; off: as they come): riflemen man the static weapons, a
+ *   marksman or a rifleman stands sentry, the machine gunner, the men with
+ *   launchers and the marksman get the first place in a house, a rifleman or
+ *   the medic the next one. The leader stays last.
  *     1. Static weapons. Empty, armed, unlocked static weapons in the radius
  *        (no mortars) are manned, by at most half of the group. The gunner
  *        keeps the unit variable "AIC_gunnerOf" (AIC_fnc_classifyGroup still
@@ -99,6 +104,29 @@ private _free = (units _group) select {
 if (alive _leader && {isNull objectParent _leader} && {!isPlayer _leader}) then {_free pushBack _leader};
 if (_free isEqualTo []) exitWith {0};
 private _total = count _free;
+// the next man for a place: the first of the role that suits it best (not
+// for the night's extra sentries: those from outside go first)
+private _roles = createHashMap;
+if (!_sentriesOnly && {count _cmd > 0} && {([_cmd, "rolePosts"] call AIC_fnc_getSetting) isEqualTo true}) then {
+    {_roles set [hashValue _x, [[_x] call AIC_fnc_manRole, "LEADER"] select (_x isEqualTo _leader)]} forEach _free;
+};
+private _fnc_next = {
+    params ["_wantedRoles"];
+    private _at = 0;
+    if (count _roles > 0) then {
+        private _best = 1e6;
+        {
+            private _rank = _wantedRoles find (_roles getOrDefault [hashValue _x, "RIFLE"]);
+            if (_rank < 0) then {_rank = 100};
+            if (_rank < _best) then {_best = _rank; _at = _forEachIndex};
+        } forEach _free;
+    };
+    _free deleteAt _at
+};
+private _forGuns = ["RIFLE", "MARKSMAN", "MG", "LAUNCHER", "MEDIC"];
+private _forWatch = ["MARKSMAN", "RIFLE", "MG", "LAUNCHER", "MEDIC"];
+private _forFront = ["MG", "LAUNCHER", "MARKSMAN", "RIFLE", "MEDIC"];
+private _forInside = ["RIFLE", "MEDIC", "MARKSMAN", "LAUNCHER", "MG"];
 {_x setVariable ["AIC_garrisonMoves", nil]} forEach _free;
 
 // release any ex-gunner whose static weapon is gone
@@ -193,7 +221,7 @@ if (_manStatics && {!_sentriesOnly}) then {
             && {((magazinesAllTurrets _static) findIf {(_x select 2) > 0}) >= 0}
             && {!alive _owner || {(_owner getVariable ["AIC_gunnerOf", objNull]) isNotEqualTo _static}}
         ) then {
-            private _unit = _free deleteAt 0;
+            private _unit = [_forGuns] call _fnc_next;
             [_unit, "batch", [["assignAsGunner", _static], ["allowGetIn", true], ["orderGetIn", true]]] call AIC_fnc_do;
             _unit setVariable ["AIC_gunnerOf", _static];
             _unit setVariable ["AIC_garrisonPos", getPosATL _static];
@@ -238,7 +266,7 @@ if (_wanted > 0) then {
         if (_free isEqualTo []) exitWith {};
         private _bearing = _x;
         private _post = _c getPos [_radius * 0.85, _bearing];
-        private _unit = _free deleteAt 0;
+        private _unit = [_forWatch] call _fnc_next;
         _unit setVariable ["AIC_sentry", true];
 
         // the highest free position of the edge buildings within 80 m of the
@@ -364,7 +392,7 @@ if (_free isNotEqualTo [] && {_buildings isNotEqualTo []}) then {
                     if (_free isEqualTo [] || {_left isEqualTo []}) exitWith {};
                     ([_b, _left, _facing, _threatPos, _dirs] call AIC_fnc_bestPost) params ["_pos", "_dir"];
                     if (_dir < 0 && {_pass < 2}) exitWith {};
-                    [_free deleteAt 0, _b, _pos, "UP", _dir] call _fnc_claim;
+                    [[[_forInside, _forFront] select (_i == 1)] call _fnc_next, _b, _pos, "UP", _dir] call _fnc_claim;
                     _left deleteAt (_left find _pos);
                     if (_dir >= 0) then {_dirs pushBack _dir};
                     _inside = _inside + 1;
@@ -386,7 +414,7 @@ if (_free isNotEqualTo [] && {_buildings isNotEqualTo []}) then {
             _rank sort true;
             for "_i" from 0 to (((count _rank) min _cap) - 1) do {
                 if (_free isEqualTo []) exitWith {};
-                [_free deleteAt 0, _b, _bps select ((_rank select _i) select 1), "UP"] call _fnc_claim;
+                [[[_forInside, _forFront] select (_i == 0)] call _fnc_next, _b, _bps select ((_rank select _i) select 1), "UP"] call _fnc_claim;
                 _inside = _inside + 1;
             };
             _used pushBack _b;

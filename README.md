@@ -474,6 +474,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `defenceInDepth` | true | Squads in a large town fall back block by block under heavy pressure and the reserve counter-attacks lost blocks (see "Bases and garrisons"); off: a squad holds its block until its strength is down to `retreatThreshold` |
 | `runToPosts` | true | Men on their way to their positions run there also in a fight, unless an enemy is within 60 m; off: they go from cover to cover, which takes twice as long |
 | `windowPosts` | true | Men in houses take positions from which they see out, and each looks out of his own side of the house; off: the highest positions, everybody faces the same way, a wall or not |
+| `rolePosts` | true | In a garrison riflemen man the static weapons, a marksman or a rifleman stands sentry, machine gunners and men with launchers get the places towards the enemy, the medic stays inside; off: everybody as he comes |
 | `steadyMarch` | true | Squads on a long way keep marching when they are only seen or shot at from far away, and march on after a fight; off: any contact ends the march for good |
 | `tradeBlocks` | true | Squads sent into a large town trade their blocks before they set out when that saves way (see "Bases and garrisons"); off: first come, first served |
 | `cacheDistance` | 2500 | Needs `manageDynSim`. Parked squads this far (m) from every player and enemy are stored as data, their men come back at 0.75 x this distance; 0 = off (see "Unit caching") |
@@ -696,6 +697,10 @@ from 350 m away every man goes straight to his own position:
   and towards the side his squad watches, the next one out of another side of the
   house. Houses with nothing but walls in front of the men come last. When the
   alarm comes from a side a man cannot see, he keeps watching his own.
+- **Who gets which place** goes by what he carries (`rolePosts`): riflemen man
+  the static weapons, the marksman is a sentry on a roof, the machine gunner and
+  the men with launchers get the first place of a house, towards the enemy, and
+  a rifleman or the medic the one behind.
 - When the enemy is there while the men are still on their way to their windows
   and roofs, they **run** there (`runToPosts`) instead of creeping from cover to
   cover, unless he is within 60 m of them.
@@ -2543,7 +2548,8 @@ from the RPT:
   `t_hot_lz`), driven with 20 s cycles.
 - `tests/missions/aic_city.Altis`: large-town and airfield layered garrisons
   (`t_city`, `t_airfield`, `t_blocks`), their vehicles staying in their posts
-  (`t_vehicle_posts`), men in houses who see out (`t_window_posts`), a town attacked and defended block by
+  (`t_vehicle_posts`), men in houses who see out and stand where they are of use (`t_window_posts`,
+  `t_role_posts`), a town attacked and defended block by
   block (`t_sweep`, `t_defence`), squads that hold out in their houses
   (`t_hold_houses`), ambushes and mines (`t_ambush`),
   places that are ready when the battle begins (`t_ready`),

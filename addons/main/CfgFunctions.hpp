@@ -51,6 +51,7 @@ class CfgFunctions
             class manSurrender {};
             class surrenderCycle {};
             class inHouses {};
+            class manRole {};
             class holdOut {};
             class availableGroups {};
             class attachGroupEHs {};

@@ -53,6 +53,7 @@ private _order = [];
 _order sort true;
 
 private _man = objNull;
+private _byRole = ([_cmd, "rolePosts"] call AIC_fnc_getSetting) isEqualTo true;
 {
     private _rec = _records select (_x select 2);
     private _grp = _rec get "group";
@@ -72,10 +73,14 @@ private _man = objNull;
         && {!(_x getVariable ["AIC_sentry", false])} && {!alive (_x getVariable ["AIC_gunnerOf", objNull])}
     };
     if (_free isEqualTo []) then {continue};
-    // the nearest man ([distance, index]: two at the same distance must
-    // never make sort compare the units)
+    // the nearest man, a rifleman before one with a launcher, a machine gun or
+    // the medic's bag when he is not AIC_GUN_ROLE m farther away ([distance,
+    // index]: two at the same distance must never make sort compare the units)
     private _byDist = [];
-    {_byDist pushBack [_x distance _static, _forEachIndex]} forEach _free;
+    {
+        private _more = if (_byRole && {([_x] call AIC_fnc_manRole) in ["LAUNCHER", "MG", "MEDIC"]}) then {AIC_GUN_ROLE} else {0};
+        _byDist pushBack [(_x distance _static) + _more, _forEachIndex];
+    } forEach _free;
     _byDist sort true;
     _man = _free select ((_byDist select 0) select 1);
     _man setVariable ["AIC_gunnerOf", _static];

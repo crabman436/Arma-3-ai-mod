@@ -94,6 +94,9 @@ createHashMapFromArray [
     // men in houses take positions from which they see out, each looks out of his own side
     // of the house (AIC_fnc_bestPost, AIC_fnc_lookOut)
     ["windowPosts", true],
+    // riflemen man the static weapons, a marksman or a rifleman stands sentry, machine gunners and
+    // men with launchers get the places towards the enemy, the medic stays inside (AIC_fnc_manRole)
+    ["rolePosts", true],
     // assaults take a large town block by block (AIC_fnc_sweepBlocks); off:
     // every group sweeps its own lane from the edge to the middle
     ["blockAssaults", true],

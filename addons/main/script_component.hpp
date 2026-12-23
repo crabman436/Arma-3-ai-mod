@@ -1208,6 +1208,9 @@
 #define AIC_GUNS_AT_ONCE 2
 #define AIC_GUN_WAIT 20
 #define AIC_GUN_NEAR 100
+// a rifleman mans a gun when he is not this much farther (m) from it than a man with a launcher, a machine
+// gun or the medic's bag (AIC_fnc_manGun, setting "rolePosts")
+#define AIC_GUN_ROLE 40
 // the wake radius covers an enemy moving this fast (m/s) for one loop interval (dynSimCycle)
 #define AIC_WAKE_SPEED 25
 // s one look at all units serves the steps of a cycle (AIC_fnc_unitPicture; an enemy drives on meanwhile)
