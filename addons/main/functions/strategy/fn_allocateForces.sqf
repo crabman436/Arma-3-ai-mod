@@ -239,8 +239,9 @@
  *         "outpost", AIC_fnc_garrisonCycle) is taken for attacks on
  *         objectives, and for DEFEND / REINFORCE targets within
  *         AIC_THREAT_RADIUS of that post;
- *       - a group with variable "AIC_hold" true joins no attack or recon
- *         and is not moved to another garrison.
+ *       - a group with variable "AIC_hold" true stays at its post
+ *         (AIC_fnc_holdPosts): it counts for the defence of its home and
+ *         gets no other job.
  *
  *   Jev advice (commander "advice", AIC_fnc_jevAdvisor; "jevWeight" 0 = off):
  *   - commit_reserve p > 0.5: when reserveRatio > 0 it is multiplied by
@@ -818,9 +819,9 @@ private _fnc_mayLeave = {
     if ([_info, _target] call _fnc_walkShut) exitWith {false};
     // (every road there leads past the enemy, AIC_fnc_safeRoads)
     if ((_target get "task") == "ATTACK" && {(_target get "id") in (_info get "shut")}) exitWith {false};
-    if (_info get "opReserve") exitWith {[_info, _target] call _fnc_opReserveOk};
     // (group variable "AIC_hold")
-    if ((_info get "hold") && {(_target get "task") == "ATTACK"}) exitWith {false};
+    if (_info get "hold") exitWith {(_target get "task") == "DEFEND" && {[_info, _target] call _fnc_isHome}};
+    if (_info get "opReserve") exitWith {[_info, _target] call _fnc_opReserveOk};
     if ((_info get "qrfBase") != "") exitWith {[_info, _target] call _fnc_qrfOk};
     if ((_info get "outpost") isNotEqualTo []) exitWith {[_info, _target] call _fnc_outpostOk};
     private _home = [_info, _target] call _fnc_surplusHome;
@@ -2075,6 +2076,8 @@ private _ownIds = _ownObjectives apply {_x get "id"};
     private _info = _x;
     private _grp = _info get "group";
     private _gpos = _info get "pos";
+    // (told to hold: AIC_fnc_holdPosts)
+    if (_info get "hold") then {continue};
 
     // OFFENSIVE: pile onto the nearest staffed attack
     if (_stance == "OFFENSIVE" && {_staffedAttackTargets isNotEqualTo []} && {!(_info get "shaky")} && {(_info get "qrfBase") == ""}) then {

@@ -49,6 +49,9 @@
  *     "TRANSPORT" / "TRANSPORTED" -> only with force: re-runs
  *                    AIC_fnc_orderTransport for the pair stored in the
  *                    record ("transport" partner, cargo "final" order)
+ *   A group told to hold (group variable "AIC_hold") stays at its post: any
+ *   ATTACK, DEFEND, PATROL, REINFORCE or RECON becomes DEFEND there, without an
+ *   objective (AIC_fnc_holdPost; not while it is broken or badly weakened).
  *   Empty/invalid position falls back to: objective position, then (for
  *   RTB) the group's "home" objective, then (for RETREAT/DEFEND/RTB) the
  *   HQ, then the leader's position.
@@ -173,6 +176,14 @@ if !(_type isEqualType "") then { _type = ""; };
 if (_type isEqualTo "") then {
     _type = [_group] call AIC_fnc_classifyGroup;
     _record set ["type", _type];
+};
+
+// --- Told to hold: it stays at its post -----------------------------------------
+private _holdPost = if (_task in ["ATTACK", "DEFEND", "PATROL", "REINFORCE", "RECON"]) then {[_cmd, _group, _record] call AIC_fnc_holdPost} else {[]};
+if (_holdPost isNotEqualTo []) then {
+    _task = "DEFEND";
+    _pos = _holdPost;
+    _objective = "";
 };
 
 // --- Externally managed: transport rides --------------------------------------
@@ -674,6 +685,14 @@ private _ok = switch (_task) do {
                 _postR = _pp select 1;
             };
         };
+        // (told to hold: its own post, and the men stay close to it)
+        if (_holdPost isNotEqualTo []) then {
+            _post = _holdPost;
+            _postR = AIC_HOLD_RADIUS;
+            _record set ["defendSector", -1];
+            _record set ["defendSectorObj", ""];
+            _record deleteAt "defendBlock";
+        };
         _record set ["defendPost", _post];
         _record set ["defendPostR", _postR];
         // (the radius the men take their positions in: AIC_fnc_monitorOrders reads it from the record)
@@ -695,7 +714,7 @@ private _ok = switch (_task) do {
         _record set ["inPark", _parked isNotEqualTo []];
         // or in the one motor pool of a base (setting "spreadParking" off, no room)
         private _park = if (
-            _parked isEqualTo [] && !_antiAir && {_threatPos isEqualTo []} && {_type in ["MOTOR", "MECH", "ARMOR"]}
+            _holdPost isEqualTo [] && _parked isEqualTo [] && !_antiAir && {_threatPos isEqualTo []} && {_type in ["MOTOR", "MECH", "ARMOR"]}
             && {_rear || {count _objRec == 0} || {!(([_objRec] call AIC_fnc_garrisonLayout) getOrDefault ["town", false])}}
         ) then {
             [_cmd, _group, _objRec] call AIC_fnc_parkSlot
@@ -711,6 +730,12 @@ private _ok = switch (_task) do {
             && {([_cmd, "garrisonVehiclePosts"] call AIC_fnc_getSetting) isEqualTo true}
         ) then {
             _vehPosts = [_cmd, _group, _objRec, _threatPos, (_record getOrDefault ["postChange", false]) isEqualTo true] call AIC_fnc_garrisonVehicles;
+        };
+        if (_holdPost isNotEqualTo []) then {
+            _vehPosts = (_record getOrDefault ["holdVehicles", []]) select {
+                private _v = _x select 0;
+                alive _v && {canMove _v} && {(group driver _v) isEqualTo _group}
+            };
         };
         _record set ["vehPosts", _vehPosts isNotEqualTo []];
         [_group, _pos, [_radius min 200, 60] select _rear, _type, _threatPos, _rear, _park, _sector, _post, _vehPosts, _parked isNotEqualTo []] call AIC_fnc_orderDefend

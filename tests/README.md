@@ -147,6 +147,7 @@ change needs: `python tests/choose-tests.py`.
 | t_second_line | ? | the next place after a loss (setting "secondLine", AIC_fnc_garrisonStatus, AIC_fnc_garrisonCycle), with the distances of a battle on Altis in which five squads stood in the main base, 3 km from Lakka, while it was attacked ... |
 | t_careful_counter | ? | the counter-attack after a loss (setting "carefulCounters", AIC_fnc_lostTo, AIC_fnc_allocateForces): the lost place is thought to be held by what its garrison had, less with time, until a scout has reported from there |
 | t_hunt | 1.6 | somebody goes after an intruder (setting "huntIntruders", AIC_fnc_huntCycle / huntWatch): one enemy gun car drives into a base of ours |
+| t_hold_post | ? | groups told to hold (group variable "AIC_hold", AIC_fnc_holdPosts, AIC_fnc_holdPost) stay at their posts for ten minutes, near a base and far from one, while others attack and the base is attacked |
 | t_early_alarm | ? | the alarm comes early (setting "earlyAlarm") |
 | t_alarm_help | ? | what an alarm is answered with (setting "earlyAlarm", AIC_fnc_buildTargets): four squads gather 980 m from a village, one man of each has been seen |
 | t_keep_guns | ? | the guns of a place under attack stay manned (setting "keepGunsManned", AIC_fnc_manGuns / AIC_fnc_manGun): two squads hold a town with two machine guns, the first one mans both |

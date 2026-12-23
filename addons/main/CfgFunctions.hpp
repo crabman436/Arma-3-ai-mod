@@ -134,6 +134,8 @@ class CfgFunctions
         {
             file = "\z\aic\addons\main\functions\orders";
             class issueOrder {};
+            class holdPost {};
+            class holdPosts {};
             class wayIn {};
             class orderAmbush {};
             class putInPlace {};

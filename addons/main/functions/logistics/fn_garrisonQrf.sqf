@@ -102,6 +102,7 @@ private _bestVehByBase = createHashMap;
     if (!(_task in ["IDLE", "DEFEND", "PATROL", "REINFORCE"]) && { !([_rec, _home] call _fnc_hunts) }) then { continue };
     if ((_rec getOrDefault ["transportOnly", false]) isEqualTo true) then { continue };
     if ((_rec getOrDefault ["antiAir", false]) isEqualTo true) then { continue };
+    if ((_grp getVariable ["AIC_hold", false]) isEqualTo true) then { continue };
     private _strength = _rec getOrDefault ["strength", 1];
     if !(_strength isEqualType 0) then { _strength = 1; };
     if (_strength < 0.7) then { continue };
