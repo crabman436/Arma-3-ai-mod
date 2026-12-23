@@ -243,8 +243,13 @@ if ((_role isEqualTo "SBF" || {_role isEqualTo "" && {!_isInf} && {_assault get 
     private _p = [_target getPos [_radius + AIC_ASSAULT_OVERWATCH, _sbfBearing], _sbfFallback] call _fnc_dry;
     // high ground near it that can actually see the town (terrain line of sight,
     // 2 m up; vehicles also require flat, clear ground via isFlatEmpty)
-    // (not so far off that those on the same approach find the same hill)
-    private _spot = [_p, [150, 20] select _shared, "hills - forest - trees - houses - 10*sea", [7, 0] select _isInf, _target] call AIC_fnc_bestPlace;
+    // (those on the same approach look close by first, or they all find the same
+    // hill; further off only when nothing close sees the town)
+    private _spot = [];
+    {
+        _spot = [_p, _x, "hills - forest - trees - houses - 10*sea", [7, 0] select _isInf, _target] call AIC_fnc_bestPlace;
+        if (_spot isNotEqualTo []) then {break};
+    } forEach ([[150], [20, 60, 150]] select _shared);
     if (_spot isNotEqualTo []) then {_p = _spot};
     // in twos: beside the other one, if it has its place outside already
     private _oPlace = _oRec getOrDefault ["overwatchPos", []];
