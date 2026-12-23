@@ -140,7 +140,22 @@ if (_baseMarkers isNotEqualTo []) then {
         if (_d < _bestD) then { _bestD = _d; _hq = [_mPos select 0, _mPos select 1, 0]; };
     } forEach _baseMarkers;
 } else {
-    if (surfaceIsWater _hq) then {
+    // no marker: a module "Base / staging area" where his troops stand is it (setting "hqAtBase")
+    private _bestN = 0;
+    if ((_settings get "hqAtBase") isEqualTo true) then {
+        private _others = (allGroups select { (side _x) isNotEqualTo _side && { (_side getFriend (side _x)) < AIC_HOSTILE_FRIEND } }) apply { leader _x };
+        {
+            if !([_x, "IsBase", false] call AIC_fnc_moduleAttr) then { continue };
+            private _p = getPosATL _x;
+            private _r = ([_x, "Radius", 300] call AIC_fnc_moduleAttr) max 100;
+            private _n = { ((leader _x) distance2D _p) <= _r } count _groups;
+            if (_n > _bestN && { _n > ({ alive _x && { (_x distance2D _p) <= _r } } count _others) }) then {
+                _bestN = _n;
+                _hq = [_p select 0, _p select 1, 0];
+            };
+        } forEach (allMissionObjects "AIC_ModuleObjective");
+    };
+    if (_bestN == 0 && { surfaceIsWater _hq }) then {
         private _landLeaders = (_groups apply { leader _x }) select { !surfaceIsWater (getPosATL _x) };
         if (_landLeaders isNotEqualTo []) then {
             private _avg = +_hq;

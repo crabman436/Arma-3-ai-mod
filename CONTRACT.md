@@ -745,6 +745,7 @@ is parked again.
 | `"shutRoads"` | true | needs `"safeRoads"`: armed vehicles on their way to an attack do not drive past another enemy place when every road leads there (`AIC_fnc_safeRoads`, `AIC_fnc_roadShut`); false: they drive on |
 | `"freeStuckVehicles"` | true | stuck vehicles back off or are set on clear ground near by (`AIC_fnc_freeVehicles`) |
 | `"spreadParking"` | true | on small sites spread over the place (`AIC_fnc_parkVehicles`); false: one laid-out motor pool per base (`AIC_fnc_parkSlot`) |
+| `"hqAtBase"` | true | `AIC_fnc_createCommander`, no base marker: the HQ is the `IsBase` module with the most own group leaders within its radius (100 m at least), if they outnumber hostile ones there; `"hqOnMap"` stays false |
 | `"defendOnly"` | false | stance always DEFENSIVE (`AIC_fnc_determineStance`), and `AIC_fnc_buildTargets` makes ATTACK targets only of objectives with `"lostTime"`, lost bases and assaults under way |
 | `"frontPostures"` | true | each part of the front attacks, holds or pulls back by itself (`AIC_fnc_frontPostures`) |
 | `"plannedWithdrawal"` | true | on the defensive an outlying place is left before a much stronger enemy is there, with a rear guard (`AIC_fnc_frontPostures`) |

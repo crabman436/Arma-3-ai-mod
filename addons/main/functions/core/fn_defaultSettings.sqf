@@ -191,6 +191,9 @@ createHashMapFromArray [
     // he holds his places and takes back those he has lost, and attacks nothing else
     // (AIC_fnc_determineStance, AIC_fnc_buildTargets)
     ["defendOnly", false],
+    // without a base marker his headquarters is the "Base / staging area" module where most of his
+    // groups stand; off: the middle of all his groups (AIC_fnc_createCommander)
+    ["hqAtBase", true],
     // a squad with a long way to its attack waits for a vehicle to come back
     // when that is faster than walking (AIC_fnc_waitForRide)
     ["transportWaves", true],
