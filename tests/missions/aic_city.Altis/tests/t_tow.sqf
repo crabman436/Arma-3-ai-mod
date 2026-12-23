@@ -29,14 +29,26 @@ private _towers = [];
     _towers pushBack [_v, _g];
 } forEach ["B_APC_Tracked_01_CRV_F", "B_Truck_01_transport_F"];
 private _squad = [west, _af getPos [60, 45], 9] call AIC_T_squad;
-// disabled in the field, near roads
+// disabled in the field, on roads 700 to 1000 m out: where the way home by road is shortest (from
+// the places taken before it was 3.6 km for 1 km as the crow flies: a quarter of an hour on the ropes)
+private _places = [];
+for "_i" from 0 to 23 do {
+    private _r = [_af getPos [850, 15 * _i], 150] call AIC_fnc_roadPos;
+    if (isOnRoad _r && { (_r distance2D _af) > 700 } && { (_places findIf { (_x distance2D _r) < 100 }) < 0 }) then { _places pushBack _r };
+};
+private _ways = [_places, _af] call AIC_T_roadWay;
+private _order = [];
+{ _order pushBack [_ways select _forEachIndex, _forEachIndex] } forEach _places;
+_order sort true;
+_places = _order apply { _places select (_x select 1) };
+private _first = _places select 0;
+private _second = (_places select { (_x distance2D _first) > 300 }) select 0;
+diag_log text format ["AIC_TEST|%1|INFO|%2 places on roads, home by road %3 m; taken: %4 and %5", _id, count _places, _order apply { round (_x select 0) }, _first, _second];
 private _down = [];
 {
-    _x params ["_cls", "_dir", "_dist"];
-    private _r = [_af getPos [_dist, _dir], 400] call AIC_fnc_roadPos;
-    ([_cls, _r] call AIC_T_veh) params ["_v", "_g"];
+    ([_x, [_first, _second] select _forEachIndex] call AIC_T_veh) params ["_v", "_g"];
     _down pushBack [_v, _g];
-} forEach [["B_MRAP_01_F", 200, 1100], ["B_MBT_01_cannon_F", 20, 1000]];
+} forEach ["B_MRAP_01_F", "B_MBT_01_cannon_F"];
 sleep 2;
 [_c] call AIC_fnc_registerGroups;
 [_c] call AIC_fnc_updateGroups;
@@ -108,7 +120,6 @@ waitUntil {
             };
         } forEach _towers;
     };
-    // (the tank stands 1 km away, but 3.6 km by road)
     count _ready == 2 || { time - _t > 2700 }
 };
 {
