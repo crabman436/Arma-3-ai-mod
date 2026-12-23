@@ -26,7 +26,7 @@
  *   "useArtillery", at least one ARTY group with an alive gunner, canFire,
  *   HE ammo and range to the objective) the commander's "prepTarget" is set
  *   once AIC_PREP_FIRE_READY of the power is at the assembly area (assault
- *   "prepTime"), and the GO waits until AIC_PREP_FIRE_DELAY s after that
+ *   "prepTime"), strong enough and not waiting for its rest, and the GO waits until AIC_PREP_FIRE_DELAY s after that
  *   fire (called then if it was not yet, or is older than
  *   AIC_PREP_FIRE_TIME + AIC_PREP_FIRE_DELAY), unless a group is under
  *   fire, the staff says attack_now (with a group in place), or AIC_ASSAULT_MAX_TOTAL +
@@ -947,9 +947,9 @@ private _started = 0;
         private _scoutOut = _id in _scouted && {!_underFire} && {!_early} && {!_maxStageOver}
             && {_first < 0 || {(time - _first) < AIC_ASSAULT_SCOUT_WAIT}};
         // preparatory fire (own artillery only, setting "useArtillery"): once
-        // AIC_PREP_FIRE_READY of the force is at the assembly area the guns
-        // take the objective ("prepTarget", AIC_fnc_supportCycle), and the
-        // assault goes in AIC_PREP_FIRE_DELAY s after the fire was called.
+        // AIC_PREP_FIRE_READY of the force is at the assembly area, strong enough
+        // and not waiting for its rest (below, where that is known), the guns take
+        // the objective ("prepTarget", AIC_fnc_supportCycle), and the assault goes in AIC_PREP_FIRE_DELAY s after the fire was called.
         // A fire older than AIC_PREP_FIRE_TIME + AIC_PREP_FIRE_DELAY (the
         // force had to wait for more, or for the night) is called again once
         // the force can go, not before: every fire warns the defenders.
@@ -993,9 +993,6 @@ private _started = 0;
             _cmd set ["prepTarget", [_assault get "pos", time, _share]];
             ["%1: preparatory fire on '%2' before the assault", [_side, _id]] call AIC_fnc_log;
         };
-        if (_artyReady && {_prepTime < 0} && {!_joint} && {!_nightWait} && {!_scoutOut} && {!_underFire}
-            && {_ready > 0} && {_infOk} && {_ready >= (AIC_PREP_FIRE_READY * _power)}) then {call _fnc_prepFire};
-
         // the clocks run from the first arrival, not from the planning: a
         // long ride does not make the assault go with nobody in place; and
         // while members still ride there the short wait holds. The total cap
@@ -1081,6 +1078,11 @@ private _started = 0;
         // everybody turns round (above, next cycle)
         private _tooWeak = false;
         private _need = [_needAll, 0] select (_maxStageOver || {_nightWait});
+        // the first fire: not for a force that still waits for its rest or is not strong
+        // enough yet, it would warn the defenders minutes before anybody comes
+        if (_artyReady && {_prepTime < 0} && {!_joint} && {!_nightWait} && {!_scoutOut} && {!_underFire}
+            && {_ready > 0} && {_infOk} && {_ready >= (AIC_PREP_FIRE_READY * _power)}
+            && {time >= (_assault getOrDefault ["restUntil", -1])} && {_effReady >= (AIC_ASSAULT_ENOUGH * _need)}) then {call _fnc_prepFire};
         if (_need > 0) then {
             private _allEnough = _effAll >= (AIC_ASSAULT_ENOUGH * _need);
             private _least = _effReady >= (AIC_ASSAULT_LEAST * _need);
