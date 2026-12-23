@@ -22,7 +22,12 @@ private _ms = (diag_tickTime - _t) * 1000;
 private _slots = _layout getOrDefault ["slots", []];
 private _kinds = ["APPROACH", "OUTPOST", "STREET", "CORE"] apply { private _k = _x; { (_x select 3) isEqualTo _k } count _slots };
 diag_log text format ["AIC_TEST|%1|INFO|%2 posts (approaches, outposts, streets, middle: %3), %4 on a road, layout worked out in %5 ms", _id, count _slots, _kinds, { _x select 6 } count _slots, round _ms];
-[_id, count _slots >= 20 && { (_kinds select 0) >= 3 } && { (_kinds select 3) >= 3 }, format ["%1 posts for vehicles, %2 of them at approaches, %3 in the middle", count _slots, _kinds select 0, _kinds select 3]] call AIC_T_check;
+// (anti-air vehicles take the free one nearest the middle, a street's as well as one of the middle's own: the
+// old town of Kavala has no room beside a road there)
+private _middle = (_slots select { (_x select 3) in ["STREET", "CORE"] }) apply { round (_x select 5) };
+_middle sort true;
+private _nearMiddle = { _x < 250 } count _middle;
+[_id, count _slots >= 20 && { (_kinds select 0) >= 3 } && { _nearMiddle >= 3 }, format ["%1 posts for vehicles, %2 of them at approaches, %3 within 250 m of the middle (%4 of its own, the nearest %5 m)", count _slots, _kinds select 0, _nearMiddle, _kinds select 3, _middle select [0, 3]]] call AIC_T_check;
 private _far = _slots select { private _p = _x select 1; !(_x select 6) && { ((_p nearRoads 65) findIf { !((getRoadInfo _x) select 2) }) < 0 } };
 [_id, _far isEqualTo [], format ["no post is more than 65 m from a road (%1)", _far apply { _x select 0 }]] call AIC_T_check;
 
@@ -30,14 +35,17 @@ private _far = _slots select { private _p = _x select 1; !(_x select 6) && { ((_
 private _groups = [];
 private _vehs = [];
 private _spots = [];
+private _tries = [];
+{ private _turn = _x; { _tries pushBack [_turn, _x] } forEach [300, 350, 250, 400, 450, 200] } forEach [0, 15, -15, 30];
 {
     private _cls = _x;
     private _i = _forEachIndex;
     private _p = [];
     {
-        private _q = [_pos getPos [_x, _i * 45 + 10], 120] call AIC_fnc_roadPos;
+        _x params ["_turn", "_m"];
+        private _q = [_pos getPos [_m, _i * 45 + 10 + _turn], 120] call AIC_fnc_roadPos;
         if (isOnRoad _q && { (_spots findIf { (_x distance2D _q) < 25 }) < 0 }) exitWith { _p = _q; };
-    } forEach [300, 350, 250, 400, 450, 200];
+    } forEach _tries;
     if (_p isEqualTo []) then { continue };
     _spots pushBack _p;
     private _road = roadAt _p;
