@@ -18,6 +18,8 @@
  *   0: HASHMAP - commander
  *   1: GROUP   - group to split
  *   2: NUMBER  - (optional) number of teams, default 2
+ *   3: ARRAY   - (optional) exactly these men become the one new team (2 or
+ *                more, not the leader; a small team such as lookouts)
  *
  * Returns:
  *   ARRAY - the new groups, [] if the group was not split
@@ -31,7 +33,8 @@
 params [
     ["_cmd", createHashMap, [createHashMap]],
     ["_group", grpNull, [grpNull]],
-    ["_teams", 2, [0]]
+    ["_teams", 2, [0]],
+    ["_chosen", [], [[]]]
 ];
 
 if (!isServer) exitWith {[]};
@@ -48,7 +51,13 @@ private _leader = leader _group;
 private _alive = (units _group) select {alive _x};
 private _total = count _alive;
 _teams = round _teams;
-if (_teams < 2 || {_total < (_teams * AIC_TEAM_MIN_SIZE)}) exitWith {[]};
+private _pick = _chosen isNotEqualTo [];
+if (_pick) then {
+    _teams = 2;
+    _chosen = _chosen select {_x in _alive && {_x isNotEqualTo _leader}};
+};
+if (_pick && {count _chosen < 2 || {(_total - count _chosen) < AIC_TEAM_MIN_SIZE}}) exitWith {[]};
+if (!_pick && {_teams < 2 || {_total < (_teams * AIC_TEAM_MIN_SIZE)}}) exitWith {[]};
 if ((_alive findIf {isPlayer _x || {!isNull objectParent _x}}) >= 0) exitWith {[]};
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
@@ -70,7 +79,9 @@ if (_newGroups isEqualTo []) exitWith {[]};
 private _dealt = (_alive select {_x isEqualTo _leader}) + (_alive - [_leader]);
 private _buckets = [];
 for "_t" from 1 to _teams do {_buckets pushBack []};
-{(_buckets select (_forEachIndex % _teams)) pushBack _x} forEach _dealt;
+if (_pick) then {_buckets = [_alive - _chosen, _chosen]} else {
+    {(_buckets select (_forEachIndex % _teams)) pushBack _x} forEach _dealt;
+};
 
 private _teamId = -1;
 private _oldInitial = (_rec getOrDefault ["initialSize", _total]) max _total;
