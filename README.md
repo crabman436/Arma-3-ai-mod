@@ -558,6 +558,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `reportRoutineMax` | 20 | Single rides, garrison moves, squads that fall back, wounded brought home and orders that go out are reported only while the commander has at most this many groups; in a larger army they would hide what matters. 0 = never |
 | `playerTasks` | true | The main attack is a task on the map of the players of his side (needs `reportToPlayers` and `operations`): done when the place is taken, cancelled when the attack goes elsewhere. Nobody has to follow it. Switch it off if your mission has tasks of its own |
 | `playerMap` | true | The places he fights for are on the map of the players of his side, in the colour of who holds them as far as he knows (yellow: fought over or not known). Other sides do not see it. Not shown while `debugMarkers` is on |
+| `playerRespawn` | 0 | Players of his side can respawn at what he holds: 1 = at his bases, 2 = at every place of his, as long as no enemy is known near it. They choose in the game's respawn menu; `description.ext` needs `respawn = 3;` and `respawnTemplates[] = {"MenuPosition"};` |
 | `playerFire` | 180 | A player who leads a squad can ask the commander's artillery for fire or smoke in the support menu (keys 0-8), up to 2 km from himself: a squad once in this many seconds. 0 = not at all |
 | `playerTrucks` | true | In the same menu he can ask for a truck: with ammunition for his squad, with first aid kits (its crew treats who is hurt; with ACE only the kits), or for a ride to the place he points at. One truck at a time for a squad, none where enemies are known within 500 m |
 | `artyCooldown` | 120 | Seconds between fire missions, of each battery (with `firePlan` off: of the side; an answer to the enemy's guns does not count) |
@@ -2714,7 +2715,7 @@ from the RPT:
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
   fought over (`t_contested`), late reports
   (`t_reports`), what a mission maker is told about his mistakes (`t_notes`),
-  presets and other fields of the module (`t_presets`), the field for groups in the editor (`t_group_role`), the headquarters without a marker (`t_hq_base`), the main attack as a task (`t_player_task`), orders of Zeus (`t_zeus`), fire for a player's squad (`t_player_fire`), trucks for it (`t_player_truck`), why there is no attack (`t_no_attack`), his places on their map (`t_player_map`), what a mission maker's scripts can ask and hear (`t_mission_end`), wounded men (`t_wounded`, `t_wounded_edges`), helpers from farther away
+  presets and other fields of the module (`t_presets`), the field for groups in the editor (`t_group_role`), the headquarters without a marker (`t_hq_base`), the main attack as a task (`t_player_task`), orders of Zeus (`t_zeus`), fire for a player's squad (`t_player_fire`), trucks for it (`t_player_truck`), why there is no attack (`t_no_attack`), his places on their map (`t_player_map`), what a mission maker's scripts can ask and hear (`t_mission_end`), where players respawn (`t_player_respawn`), wounded men (`t_wounded`, `t_wounded_edges`), helpers from farther away
   (`t_wounded_search`) and their collecting point (`t_wounded_point`),
   ammunition (`t_ammo`, before an attack `t_ammo_attack`), supply trucks with
   ACE3 (`t_truck_cargo`), surrender

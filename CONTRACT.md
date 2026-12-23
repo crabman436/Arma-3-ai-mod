@@ -322,6 +322,7 @@ Created by `AIC_fnc_createCommander`. Keys (all strings):
 | `"stance"` | `"OFFENSIVE"` / `"BALANCED"` / `"DEFENSIVE"` | strategy |
 | `"plan"` | array of assignment records (last plan) | strategy |
 | `"tooWeak"` | `[lacks, name, free, required]` — the place that lacked the least of those not attacked for want of troops in the last plan; missing when there was none | strategy (`AIC_fnc_allocateForces`), read by `AIC_fnc_checkAttack` |
+| `"respawns"` | HashMap: objective id -> `[target, id]` of `BIS_fnc_addRespawnPosition`; may be missing | ui (`AIC_fnc_respawnCycle`) |
 | `"ownPower"` | number — summed power of own groups | groups |
 | `"enemyPower"` | number — summed power of known enemies | intel |
 | `"lastPlanTime"` | number (`time`) | core |
@@ -387,6 +388,7 @@ when, repeated only after `AIC_REPORT_HOLD_REPEAT` s, and `"reserves"`),
 | `"reportRoutineMax"` | 20 | `AIC_fnc_report` leaves out rides, garrison moves, broken groups, wounded brought back and orders issued with more groups than this |
 | `"playerTasks"` | true | the operation's main attack is a task for the side's players (`AIC_fnc_playerTask`) |
 | `"playerMap"` | true | his places and their owners on the map of the side's players (`AIC_fnc_playerMapCycle`) |
+| `"playerRespawn"` | 0 | respawn positions for the side's players at his bases (1) or every place he holds (2) (`AIC_fnc_respawnCycle`) |
 | `"playerFire"` | 180 | s between two fire missions of a squad led by a player (`AIC_fnc_playerFire`); 0 = off |
 | `"playerTrucks"` | true | a squad led by a player can ask for an ammunition truck, a medical truck or a ride (`AIC_fnc_playerTruck`) |
 | `"artyCooldown"` | 120 | seconds between fire missions of a battery (`"firePlan"` off: of the side) |
@@ -682,6 +684,7 @@ Functions added by a later step are described in the section of that step.
 - `AIC_fnc_playerMenuCycle` — `[commander, end(optional), madeUpList(optional, tests)] call` → `[[owner, entries], ...]` told now. Entries: `AIC_FireHE`, `AIC_FireSmoke` (artillery, `"playerFire"`), `AIC_TruckAmmo`, `AIC_TruckMedic`, `AIC_TruckRide` (trucks, `"playerTrucks"`). Sends `AIC_fnc_playerMenu` when the unit or the entries of a connection are new (`"playerMenus"` in `AIC_ns`).
 - `AIC_fnc_playerMapCycle` — `[commander, end(optional), madeUpList(optional, tests)] call` → `[[owner, places], ...]` told now. A place is `[[x, y], radius, side, text]`. Sends `AIC_fnc_playerMap` when the places or their owners are new for a connection (`"playerMaps"` in `AIC_ns`).
 - `AIC_fnc_playerMap` — `[places] call` on a player's machine: local markers `mapAIC_area_<n>` and `mapAIC_icon_<n>`. Accepted from the server only.
+- `AIC_fnc_respawnCycle` — `[commander, end(optional)] call` → number of places on offer. Adds and removes `BIS_fnc_addRespawnPosition` entries for the side (setting `"playerRespawn"`).
 - `AIC_fnc_playerTruck` — `[unit, pos, "AMMO" / "MEDIC" / "RIDE"] call` → `""` when a truck is on its way, else the reason. Server; from another machine only for that player's own unit. Errand kind `"PLAYER"` (`AIC_fnc_errandStart`); group variable `"AIC_truck"` = the truck while it is his. `AIC_fnc_playerTruckWatch` — `[commander, record, truck, squad, job, to] spawn` sees it through and ends the errand.
 - `AIC_fnc_playerMenu` — `[entries] call` on a player's machine: class names in `CfgCommunicationMenu` (`BIS_fnc_addCommMenuItem`), kept in `"playerMenu"` of its `AIC_ns`. Accepted from the server only.
 - `AIC_fnc_playerTask` — `[commander, end(optional), alsoWithoutPlayers(optional)] call` → id of the open task or `""`. Server only, after `report` in every cycle and with `end` from `removeCommander`. Commander keys `"playerTask"` = `[task id, objective id]`; `"playerTaskN"` in `AIC_ns` counts. Tasks are made and closed by `BIS_fnc_taskCreate` / `BIS_fnc_taskSetState` (ids `AIC_<side>_<n>`), which also serve players who join later.

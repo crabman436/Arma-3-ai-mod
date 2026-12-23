@@ -406,6 +406,7 @@ class CfgFunctions
             class playerMenuCycle {};
             class playerMapCycle {};
             class playerMap {};
+            class respawnCycle {};
             class playerMenu {};
             class playerAsk {};
             class updateDebugMarkers {};

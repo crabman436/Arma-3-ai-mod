@@ -49,6 +49,7 @@ _cmd set ["cacheWatch", scriptNull];
 [_cmd, true] call AIC_fnc_playerTask;
 [_cmd, true] call AIC_fnc_playerMenuCycle;
 [_cmd, true] call AIC_fnc_playerMapCycle;
+[_cmd, true] call AIC_fnc_respawnCycle;
 
 // delete debug markers
 { deleteMarker _x; } forEach (_cmd getOrDefault ["markers", []]);
