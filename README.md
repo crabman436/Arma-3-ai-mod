@@ -834,6 +834,23 @@ never carry troops. A crew that bailed out of a repaired vehicle gets back in.
 With `supplyPoints` off the trucks drive to every vehicle; with
 `useSupplyTrucks` off they go nowhere.
 
+### Recovering disabled vehicles
+
+With `vehicleRecovery` on, a ground vehicle that can't move any more, or whose
+crew is dead or gone, is brought home once it is safe: no contact for two
+minutes and no enemies known within 400 m. A tower drives out to it, takes it on
+two ropes and tows it to a parking place at the nearest base, at walking to
+cycling pace. Recovery vehicles (Bobcat) go first, then repair trucks, then
+empty transport trucks. A truck can tow cars and APCs; a tank needs a tracked
+recovery vehicle. The crew rides along. Two minutes after it is home the vehicle
+is repaired, refuelled and rearmed and gets orders again. If its crew is lost,
+the largest squad at that base gives up to three men for a new one, as long as
+five stay in the squad. When enemies turn up on the way, the vehicle is left and
+fetched later. Without a tower that can do it, a repair truck comes to the
+vehicle instead. Burnt-out wrecks and vehicles that were empty from the start
+are left alone, so are vehicles with a player in them. At most three tows run at
+once.
+
 ### Transport crews
 
 Crews of unarmed vehicles (trucks, transport helicopters without guns) are
@@ -895,6 +912,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `spreadParking` | true | Parked vehicles are spread over the place on small sites (by buildings, along streets, in short rows) instead of standing in one motor pool |
 | `spreadGroups` | true | Infantry groups that bunch up are spread out |
 | `useSupplyTrucks` | true | Repair, fuel and ammo trucks are sent to vehicles that need them |
+| `vehicleRecovery` | true | Disabled vehicles are towed to a base once it is safe, repaired there and used again |
 | `supplyPoints` | true | Supply trucks have fixed spots at their base; ground vehicles that run low drive to them, and to fuel stations and service points, instead of waiting for a truck |
 | `planesWait` | true | A plane on the ground without a job stays parked until it gets one (off: its AI pilot starts up and taxies off by himself, and may wreck it) |
 | `useTransport` | true | Infantry ordered far away get a vehicle ride |

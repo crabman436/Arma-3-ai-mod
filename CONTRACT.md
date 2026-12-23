@@ -109,6 +109,7 @@ User-tunable values are settings, not constants.
 | `AIC_TEAM_MIN_APART`, `AIC_DEPOT_DELAY`, `AIC_TRANSPORT_RANGE_MULT`, `AIC_PICKUP_DANGER_RADIUS`, `AIC_RIDE_MIN_FUEL` | 240, 180, 2, 400, 0.2 | teamCycle, garrisonCycle, findTransport, issueOrder |
 | `AIC_SUPPLY_REACH`, `AIC_SUPPLY_WORK_TIME`, `AIC_SUPPLY_RADIUS`, `AIC_SUPPLY_TIMEOUT`, `AIC_SUPPLY_JOBS_PER_CYCLE`, `AIC_SUPPLY_DANGER_RADIUS` | 30, 20, 3000, 600, 4, 400 | supplyCycle |
 | `AIC_RESUPPLY_RADIUS`, `AIC_RESUPPLY_REACH`, `AIC_RESUPPLY_TIMEOUT`, `AIC_RESUPPLY_QUEUE`, `AIC_RESUPPLY_PER_CYCLE`, `AIC_RESUPPLY_PAUSE`, `AIC_TOPUP_PAUSE` | 4000, 45, 900, 2, 3, 300, 900 | resupplyCycle, vehicleNeeds |
+| `AIC_TOW_RADIUS`, `AIC_TOW_JOBS`, `AIC_TOW_NEAR`, `AIC_TOW_CALM`, `AIC_TOW_HITCH_TIME`, `AIC_TOW_SPEED`, `AIC_TOW_HEAVY`, `AIC_TOW_TRACTOR`, `AIC_TOW_TIMEOUT`, `AIC_TOW_WORKSHOP`, `AIC_TOW_SQUAD_KEEP` | 4000, 3, 35, 120, 20, 25, 35000, 40000, 1200, 120, 5 | towCycle |
 | `AIC_TURNAROUND_TRUCK` | 600 | rearmCycle: longest wait for supply trucks |
 | `AIC_PLANE_TAXI_SPEED` | 30 | rearmCycle: a plane without a job that rolls no faster is held on the ground |
 | `AIC_TEAM_MIN_SIZE`, `AIC_TEAM_MAX`, `AIC_MAX_SIDE_GROUPS` | 3, 3, 240 | splitGroup, splitForRide limits |
@@ -380,7 +381,7 @@ HashMap: `"group"`, `"task"`, `"pos"`, `"objective"` (id or `""`).
   6. `AIC_fnc_jevAdvisor` (last cycle's answers become `"advice"`, the next batch is asked), then `AIC_fnc_determineStance`
   7. `AIC_fnc_scoreObjectives`
   8. `AIC_fnc_garrisonCycle` with homes only (when `manageGarrisons`: assign homes, recompute `garrisonStatus`, no orders), then `AIC_fnc_allocateForces` → plan; then for each assignment `AIC_fnc_queueOrder` (realism D: the order waits `"orderDelay"` × its delay in `"orderQueue"`; orders that go out at once are passed to `issueOrder` directly), infantry entries first (vehicles are staffed first by the planner, so in plan order an APC would be gone before the squad next to it asks for a ride), then `AIC_fnc_drainOrders` (every due order through `AIC_fnc_issueOrder`)
-  9. `AIC_fnc_garrisonCycle`, `AIC_fnc_transportCycle`, `AIC_fnc_recoverCycle`, `AIC_fnc_airliftCycle`, `AIC_fnc_resupplyCycle`, `AIC_fnc_supplyCycle`, `AIC_fnc_fortifyCycle`
+  9. `AIC_fnc_garrisonCycle`, `AIC_fnc_transportCycle`, `AIC_fnc_recoverCycle`, `AIC_fnc_airliftCycle`, `AIC_fnc_towCycle`, `AIC_fnc_resupplyCycle`, `AIC_fnc_supplyCycle`, `AIC_fnc_fortifyCycle`
   10. `AIC_fnc_monitorOrders`, `AIC_fnc_assaultCycle`; 10a. `AIC_fnc_teamCycle`, `AIC_fnc_spreadCycle`; 10b. `AIC_fnc_cleanupCycle`
   11. `AIC_fnc_dynSimCycle`
   12. `AIC_fnc_supportCycle`; 12a. `AIC_fnc_rearmCycle`
@@ -545,6 +546,7 @@ is parked again.
 | `"garrisonManStatics"` | true | infantry garrisons man empty static weapons in their area, at most half of a group |
 | `"dynamicSquads"` | true | squads split into teams to fit vehicles and to flank attacks, teams and remnants merge again |
 | `"useSupplyTrucks"` | true | repair, fuel and ammo trucks are sent to vehicles that need them |
+| `"vehicleRecovery"` | true | disabled vehicles are towed to a base, repaired and used again (`AIC_fnc_towCycle`) |
 | `"supplyPoints"` | true | supply trucks have spots of their own at a base, ground vehicles that run low drive to supply points (`AIC_fnc_resupplyCycle`) |
 | `"planesWait"` | true | a plane on the ground without a job is held there (`AIC_fnc_rearmCycle`, group variable `"AIC_parked"`) until `AIC_fnc_clearWaypoints` starts its next order |
 | `"useVehicleParks"` | true | vehicles that are not on guard are parked |
@@ -631,6 +633,7 @@ New objective sources:
 - `AIC_fnc_supplyRoles` — `[vehicle] call` → any of `"repair"`, `"fuel"`, `"ammo"`, from the config values `transportRepair`, `transportFuel`, `transportAmmo`. Such vehicles never carry troops.
 - `AIC_fnc_supplyPoints` — `[commander] call` → `[stop, roles, truck or pump (objNull at a service point), "TRUCK"/"FORT"/"STATION", objective id]` each: supply trucks standing at their spots, service points (`fort` keys `"service"`, `"serviceHas"`), fuel stations in held places (objective key `"fuelStations"`). `[]` with setting `supplyPoints` off.
 - `AIC_fnc_resupplyCycle` — `[commander] call` → vehicles served. Runs before `supplyCycle`. Sends IDLE trucks at their base to a place there (record `"parkTry"`: last time), and ground groups with needs to a point: task `"RESUPPLY"`, record key `"resupply"` HashMap `"point"`, `"since"`, `"at"`, `"veh"`, `"vehAt"`, `"back"` (`[task, pos, objective id]` it returns to); `"resupplyTry"`: last time, asked again after `AIC_RESUPPLY_PAUSE`.
+- `AIC_fnc_towCycle` — `[commander] call` → vehicles put back into service. Runs before `resupplyCycle`. Commander keys `"motorPool"` (vehicle hash → `[vehicle, last time it had a crew]`) and `"workshop"` (HashMaps `"veh"`, `"base"`, `"since"`, `"repaired"`, `"asked"`, `"men"`). Tower: task `"TOW"`, record key `"tow"`, rules in the function header; the crew's group has the task `"TOW"` too. Vehicle variables `"AIC_towBy"` (tower's group) and `"AIC_towWanted"` (time; `supplyCycle` and the stuck check of `monitorOrders` leave such a vehicle alone), group variable `"AIC_towCrew"` (with `"AIC_exclude"`, until the vehicle is in service).
 - `AIC_fnc_vehicleNeeds` — `[vehicle, topUp(optional, false)] call` → any of `"repair"`, `"fuel"`, `"ammo"`. `topUp`: everything not nearly full, except what it got within `AIC_TOPUP_PAUSE` (vehicle variable `"AIC_topUp"`: role → time).
 - `AIC_fnc_serviceVehicle` — `[vehicle, roles] call` → bool. Repairs / refuels / rearms and notes it in `"AIC_topUp"`.
 - `AIC_fnc_supplyTruckNear` — `[commander, position, needs] call` → bool: a supply truck with one of the needs can come (within `AIC_SUPPLY_RADIUS`); aircraft wait for it (`rearmCycle` up to `AIC_TURNAROUND_TRUCK` s, the RTB refuel of `monitorOrders`).
