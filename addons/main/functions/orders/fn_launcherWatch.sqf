@@ -5,10 +5,13 @@
  *   (AIC_fnc_launcherPosts; scheduled). Once he is at his place he stays
  *   there, is shown the vehicle whenever nothing stands between them, and
  *   told every AIC_TUBE_AGAIN s to aim at it: some take the launcher out and
- *   put it away again. Over with the shot (unit variable "AIC_tubeSpot": where
+ *   put it away again. He aims only at what he sees (smoke counts), and who
+ *   has not fired AIC_TUBE_AIM s after the first order to aim does not stand
+ *   there any longer: it sees him too. Over with the shot (unit variable "AIC_tubeSpot": where
  *   he fired from), when the vehicle is destroyed or out of sight for
  *   AIC_TUBE_LOST s, when he is hit or gets another order, or after
- *   AIC_TUBE_TIME s.
+ *   AIC_TUBE_TIME s. After the shot, or without one, he ducks until he gets
+ *   another place, AIC_TUBE_FRESH s at most.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -34,6 +37,7 @@ private _had = [_man] call AIC_fnc_rocketsLeft;
 private _start = time;
 private _seen = -1;   // when he last saw it from his place
 private _told = -1e6;
+private _aims = -1;   // since when he aims
 private _held = false;
 private _why = "";
 while {_why isEqualTo ""} do {
@@ -50,6 +54,7 @@ while {_why isEqualTo ""} do {
         // (AIC_fnc_nextPost sent him somewhere else)
         case (_p isNotEqualTo [] && {(_man getVariable ["AIC_buildingPos", []]) isNotEqualTo _p}): {"he cannot get there"};
         case ((time - _start) > AIC_TUBE_TIME): {"long enough"};
+        case (_aims >= 0 && {(time - _aims) > AIC_TUBE_AIM}): {"does not fire"};
         case (_there && {(time - _seen) > AIC_TUBE_LOST}): {"out of sight"};
         default {""};
     };
@@ -63,8 +68,9 @@ while {_why isEqualTo ""} do {
         _held = true;
     };
     private _to = (getPosASL _v) vectorAdd [0, 0, 1.5];
-    if ((_v distance _man) < 1.2 * AIC_TUBE_FAR && {(lineIntersectsSurfaces [eyePos _man, _to, _man, _v, true, 1, "VIEW", "FIRE"]) isEqualTo []}) then {
+    if ((_v distance _man) < 1.2 * AIC_TUBE_FAR && {([_man, "VIEW", _v] checkVisibility [eyePos _man, _to]) > AIC_TUBE_VIEW}) then {
         _seen = time;
+        if (_aims < 0) then {_aims = time};
         if ((time - _told) > AIC_TUBE_AGAIN) then {
             _told = time;
             [_man, "reveal", [_v, 4]] call AIC_fnc_do;
@@ -74,7 +80,11 @@ while {_why isEqualTo ""} do {
 };
 if (isNull _man) exitWith {};
 _man setVariable ["AIC_tankPost", nil];
-if (_why isEqualTo "fired") then {_man setVariable ["AIC_tubeSpot", ASLToAGL getPosASL _man]};
+private _duck = alive _man && {_why in ["fired", "does not fire"]};
+if (_duck) then {
+    _man setVariable ["AIC_tubeSpot", ASLToAGL getPosASL _man];
+    [_man, "setUnitPos", "MIDDLE"] call AIC_fnc_do;
+};
 // (held again by AIC_fnc_monitorGarrison once it is calm)
 if (_held && {alive _man} && {_man getVariable ["AIC_pathOff", false]}) then {
     _man setVariable ["AIC_pathOff", nil];
@@ -82,3 +92,11 @@ if (_held && {alive _man} && {_man getVariable ["AIC_pathOff", false]}) then {
 };
 if (alive _man && {_why isNotEqualTo "fired"}) then {[_man, "doTarget", objNull] call AIC_fnc_do};
 ["%1: the anti-tank man of %2 and the %3: %4 after %5 s", [_cmd getOrDefault ["side", sideUnknown], groupId _group, typeOf _v, _why, round (time - _start)]] call AIC_fnc_log;
+if (!_duck) exitWith {};
+// nobody has sent him anywhere since: up again
+private _post = _man getVariable ["AIC_buildingPos", []];
+sleep AIC_TUBE_FRESH;
+if (alive _man && {isNull (_man getVariable ["AIC_tankPost", objNull])} && {(_group getVariable ["AIC_orderToken", 0]) isEqualTo _token}
+    && {_post isNotEqualTo []} && {(_man getVariable ["AIC_buildingPos", []]) isEqualTo _post}) then {
+    [_man, "setUnitPos", _man getVariable ["AIC_garrisonStance", "UP"]] call AIC_fnc_do;
+};

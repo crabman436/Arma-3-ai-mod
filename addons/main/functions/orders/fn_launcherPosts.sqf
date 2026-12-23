@@ -12,7 +12,8 @@
  *       fired from there: he takes it as his target;
  *     - else he goes to the nearest free position in a building within
  *       AIC_TUBE_WALK m that has a clear line to it (AIC_fnc_takePost), not
- *       nearer than AIC_TUBE_NEAR m to it, nor the one he last fired from.
+ *       nearer than AIC_TUBE_NEAR m to it, nor the one he last fired from,
+ *       nor farther than AIC_TUBE_LEAD m from his leader.
  *   AIC_fnc_launcherWatch does the rest until the rocket is out. After a shot
  *   the next cycle finds him another place: he does not fire twice from one.
  *   Who finds no such place does not look again for AIC_TUBE_TIME s, unless
@@ -55,8 +56,7 @@ private _targets = [];
         private _v = vehicle _x;
         if (!alive _v || {!(_v isKindOf "LandVehicle")} || {_v isKindOf "StaticWeapon"} || {((crew _v) findIf {alive _x}) < 0} || {(_v distance2D _at) > 100 && {_v isNotEqualTo _first}}
             || {(_targets findIf {(_x select 0) isEqualTo _v}) >= 0} || {([_v] call AIC_fnc_vehicleArmament) == 0}) then {continue};
-        private _p = if (_v isEqualTo _first) then {_at} else {getPosATL _v};
-        _targets pushBack [_v, [_p select 0, _p select 1, 0]];
+        _targets pushBack [_v, [_at select 0, _at select 1, 0]];
     } forEach ([_first] + (_x getOrDefault ["known", []]));
 } forEach (_cmd getOrDefault ["knownEnemies", []]);
 if (_targets isEqualTo []) exitWith {0};
@@ -123,7 +123,7 @@ private _sent = 0;
                 private _b = _x;
                 {
                     private _far = _x distance2D _man;
-                    if (_far < AIC_TUBE_WALK && {(_x distance _last) > 4} && {(_x distance2D _at) > AIC_TUBE_NEAR}) then {_spots pushBack [_far, _b, _x]};
+                    if (_far < AIC_TUBE_WALK && {(_x distance _last) > 4} && {(_x distance2D _at) > AIC_TUBE_NEAR} && {(_x distance2D _leader) < AIC_TUBE_LEAD}) then {_spots pushBack [_far, _b, _x]};
                 } forEach ([_b] call AIC_fnc_freePositions);
             } forEach ((nearestObjects [_man, ["House", "Building"], AIC_TUBE_WALK, true]) select {alive _x});
             // (sorted by index: an object in the list cannot be compared)

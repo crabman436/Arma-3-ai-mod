@@ -191,15 +191,19 @@
 #define AIC_VIEW_TRY 10
 #define AIC_VIEW_SIDE 60
 // anti-tank men of a garrison go where they see the vehicle (AIC_fnc_launcherPosts, AIC_fnc_launcherWatch): s since it was seen;
-// m to it at most and at least; m to the new place, places looked at for one man, lines asked for in one cycle; s between two orders to aim, without a view of it, in all (and until
+// m to it at most and at least; m to the new place, m from it to the leader, places looked at for one man, lines asked for in one cycle; s between two orders to aim,
+// how well he must see it (0..1), s he aims without a shot, s without a view of it, s in all (and until
 // he looks again when no place has a view of it)
 #define AIC_TUBE_FRESH 60
 #define AIC_TUBE_FAR 500
 #define AIC_TUBE_NEAR 30
 #define AIC_TUBE_WALK 60
+#define AIC_TUBE_LEAD 80
 #define AIC_TUBE_TRY 40
 #define AIC_TUBE_LINES 200
 #define AIC_TUBE_AGAIN 8
+#define AIC_TUBE_VIEW 0.3
+#define AIC_TUBE_AIM 25
 #define AIC_TUBE_LOST 40
 #define AIC_TUBE_TIME 180
 // every n-th infantry group of a large place holds the core (issueOrder)

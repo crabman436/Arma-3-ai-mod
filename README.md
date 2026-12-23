@@ -713,7 +713,8 @@ from 350 m away every man goes straight to his own position:
   vehicle was seen in the last minute within 500 m, one man of a squad with a
   launcher goes to the nearest free window or roof within 60 m that has a clear
   line to it (`launcherPosts`), or takes aim at once if his own has. After his
-  shot he looks for another place: he does not fire twice from the same one. Not
+  shot, or after 25 s in its view without one, he ducks and looks for another
+  place: he does not fire twice from the same one. He does not aim through smoke. Not
   while enemy soldiers are within 60 m of him, and not for squads on a headless
   client.
 - When the enemy is there while the men are still on their way to their windows
