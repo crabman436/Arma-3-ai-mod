@@ -151,5 +151,6 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_teams_home.sqf",
     "tests\t_asks_again.sqf",
     "tests\t_rally_intel.sqf",
+    "tests\t_zeus_men.sqf",
     "tests\t_soak.sqf"
 ]] call AIC_T_run;

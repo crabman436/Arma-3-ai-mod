@@ -58,6 +58,7 @@ Keys of `AIC_ns`:
 | `"aceCargoParts"` | `[repair, fuel, ammo]` bools: the ACE addon that takes this cargo out of trucks is loaded | `AIC_fnc_truckCargo`, never cleared |
 | `"aaLauncherClasses"` | HashMap: launcher weapon class -> bool (fires `airLock` 2 ammunition) | `AIC_fnc_airDefence` cache, never cleared |
 | `"airViewUntil"`, `"airViewOn"` | time, bool: the object view distance is raised for planes on their attack run, absent otherwise | `AIC_fnc_airReveal` |
+| `"zeusMen"` | array `[time, units]` | `AIC_fnc_zeusMen` cache, read again after `AIC_ZEUS_READ` s |
 | `"scanFoes"` | HashMap side -> [time, all men hostile to it] | `AIC_fnc_scanGround`, gathered anew after half a second |
 | `"airfields"`, `"airfieldsRead"` | array `[[id, [x,y,0]], ...]` from the world config, bool (read once, also when the world has none) | `AIC_fnc_airfields` cache, never cleared |
 | `"droneBags"` | HashMap: backpack class -> class of the small drone in it (`""`: none, or an armed one) | `AIC_fnc_droneCycle` cache, never cleared (`AIC_fnc_droneWatch` strikes out what turns out to be armed or to have no crew) |
@@ -380,6 +381,7 @@ when, repeated only after `AIC_REPORT_HOLD_REPEAT` s, and `"reserves"`),
 | `"objectiveRadius"` | 300 | default capture radius |
 | `"maxAutoObjectives"` | 12 | cap for auto-generated objectives (nearest to HQ) |
 | `"excludePlayerGroups"` | true | never command groups that contain players |
+| `"leaveZeusMen"` | true | a man of `AIC_fnc_zeusMen` counts as a player for `AIC_fnc_registerGroups` (as leader always, else with `"excludePlayerGroups"`) |
 | `"playerSquadWait"` | 120 | s a group is not commanded after a player was last seen in it (as leader, or at all with `"excludePlayerGroups"`; group variable `"AIC_playerAt"`, `AIC_fnc_registerGroups`); at least the mission's `respawnDelay` + 30, up to `AIC_PLAYER_WAIT_MAX`; 0 = off |
 | `"crewsGoHome"` | true | crews without their vehicle go home and stay out of the attacks until they have one again (`AIC_fnc_updateGroups`; needs `"useMorale"`, `"recoverBroken"`) |
 | `"fieldOfFire"` | false | vehicles of a garrison stand at the spot of their post with the most free directions to the front (`AIC_fnc_fieldOfFire`, `AIC_fnc_garrisonVehicles`) |
@@ -586,6 +588,7 @@ Functions added by a later step are described in the section of that step.
 ### groups (`functions/groups`)
 - `AIC_fnc_groupLeader` — `[group, selectAlive(optional bool, false)] call` → alive leader unit (or first alive member; promotes via `selectLeader` on the server when `selectAlive` is true), or `objNull`. A leader who is unconscious (`lifeState` `"INCAPACITATED"`, not a player) is passed over while anybody of the group is awake.
 - `AIC_fnc_squadSize` — `[record] call` → living men of the group with those of a stored squad (record `"cache"`). Use it wherever a squad's men are counted: only the leader of a stored squad stands there.
+- `AIC_fnc_zeusMen` (groups) — `[] call` → living units a Zeus controls himself: public unit variable `"bis_fnc_moduleRemoteControl_owner"` (set by the game's module and by Zeus Enhanced) names one of `allPlayers` or `AIC_watchers`. Cached `AIC_ZEUS_READ` (5) s. Used by `AIC_fnc_registerGroups` (setting `"leaveZeusMen"`), `AIC_fnc_unseen`, `AIC_fnc_cacheCycle`.
 - `AIC_fnc_registerGroups` — `[commander] call`. Adds all groups of the side with alive units, `!isPlayer` leaders (always; `excludePlayerGroups` additionally excludes groups that contain any player), no such player in the last `playerSquadWait` s, not `group getVariable ["AIC_exclude", false]`, not the crew of a drone on a player's terminal, and local to the server **or to a connected headless client** (`groupOwner` in `AIC_fnc_hcOwners`; a group local to a player's machine is not commanded and is released by the sweep). Sets the public group variable `"AIC_hc"` (`[record key, side]`) on a commanded group that is not local. Removes empty/dead groups. Creates group records.
 - `AIC_fnc_classifyGroup` — `[group, known(optional array)] call` → type string (with known objects: only those count).
 - `AIC_fnc_newGroupRecord` — `[group, commander?] call` → a complete group record (type, power, `initialSize`, task `"IDLE"`, and every logistics key). With the commander it also deletes the group's hash from the `"roles"` of all assaults: the engine gives a new group the hash of a deleted one. The one record constructor, used by `registerGroups`, `updateGroups` and `issueOrder`.

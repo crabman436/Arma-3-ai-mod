@@ -638,6 +638,9 @@ Groups led by a player are never commanded. With `excludePlayerGroups`
 player is dead, or has left the game, stays his for `playerSquadWait` seconds (120;
 at least 30 s more than the mission's `respawnDelay`, up to ten minutes): he finds it
 where he left it. After that the general takes it over, until a player leads it again.
+A man a Zeus controls himself (remote control) counts as a player as long as he
+does: his squad keeps what it was doing, gets no new orders, and is commanded again
+when he lets go (`leaveZeusMen`).
 
 AIC commands groups that are local to the server or to a connected headless
 client, and hands ground groups to headless clients itself (see "Headless
@@ -755,6 +758,7 @@ This is too late for what he does when he starts, such as `readyFromStart`.
 | `retreatThreshold` | 0.3 |  | Group strength below which the group falls back: a vehicle to its rally point (the nearest place its side holds behind it, else the HQ), a squad to a rally spot (see "Morale, rally points and reaction times") |
 | `reserveRatio` | 0.2 |  | Only with `manageGarrisons` off: share of combat power kept back as a reserve to defend HQ (with garrisons on, the garrison of the HQ does this) |
 | `excludePlayerGroups` | true |  | Never command groups that contain players |
+| `leaveZeusMen` | true |  | A man a Zeus controls himself (remote control of the game or of Zeus Enhanced, whose source was read; not tested in the game together) counts as a player: his squad gets no orders until he lets go, and squads near him are not stored. Off: it is commanded all the time |
 | `playerSquadWait` | 120 |  | Seconds a squad is left alone after its player died or left (longer when the mission's `respawnDelay` is); 0 = the general takes it at once |
 | `autoObjectives` | true | Auto objectives | Add towns, villages and airports from the map as objectives (off: only modules, markers and bases count) |
 | `maxAutoObjectives` | 12 |  | Maximum number of automatic objectives (the ones nearest HQ) |
@@ -3233,6 +3237,7 @@ from the RPT:
   a town held by stored squads (`t_stored_town`),
   men a ride left behind (`t_stragglers`),
   scout drones (`t_drone`),
+  squads with a man a Zeus controls himself (`t_zeus_men`),
   and vehicles at a base: parking (`t_parking`),
   supply points (`t_supply`), trucks at an aircraft (`t_apron`), towing (`t_tow`, `t_tow_ends`), taking a vehicle on
   the ropes in a busy battle (`t_hitch`), getting unstuck (`t_stuck`),

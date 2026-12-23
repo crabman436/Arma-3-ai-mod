@@ -1819,6 +1819,8 @@
 #define AIC_FORT_SERVICE_RADIUS 25
 // no park vehicle is turned while a player is this close (m)
 #define AIC_FORT_PLAYER_NEAR 300
+// s between two looks at which men a Zeus controls himself (AIC_fnc_zeusMen)
+#define AIC_ZEUS_READ 5
 // runway line length each way from an airport's ilsPosition, and clearance (m)
 #define AIC_FORT_RUNWAY_LEN 1600
 #define AIC_FORT_RUNWAY_CLEAR 70
