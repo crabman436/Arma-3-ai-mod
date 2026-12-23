@@ -46,7 +46,10 @@ _c deleteAt "transportPool";
 [_id, ((_recs select 0) get "task") isEqualTo "TRANSPORTED" && { ((_recs select 0) getOrDefault ["transport", grpNull]) isEqualTo _tg }, format ["the truck is back: it rides (task %1)", (_recs select 0) get "task"]] call AIC_T_check;
 [_id, !("rideWait" in (_recs select 0)), "and waits no more"] call AIC_T_check;
 
-// too long: on foot (the truck is out again, on that ride)
+// too long: on foot (the truck is out again, on that ride: with the first
+// squad aboard and on its way, nobody can join it any more)
+(_recs select 0) set ["transportPhase", "RIDE"];
+{ _x moveInCargo _truck; } forEach units (_squads select 0);
 (_recs select 2) set ["rideWait", [time - AIC_WAVE_WAIT_PER_KM * 4, time]];
 [_c, _squads select 2, "ATTACK", _town, _oid] call AIC_fnc_issueOrder;
 [_id, ((_recs select 2) get "task") isEqualTo "ATTACK", format ["a squad that waited long enough walks (task %1)", (_recs select 2) get "task"]] call AIC_T_check;
