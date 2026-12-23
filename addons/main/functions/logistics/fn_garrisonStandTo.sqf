@@ -4,14 +4,27 @@
     Description:
         Runs garrison stand-to alerts and night sentry doubling (server only;
         I02 extraction of steps 5 and 6 from AIC_fnc_garrisonCycle). During an
-        alert, patrols switch to DEFEND, armed vehicles re-orient toward the
-        threatened bearing, and awake calm INF DEFEND groups whose assigned
+        alert, patrols switch to DEFEND, parked armed vehicles take their
+        posts, and awake calm INF DEFEND groups whose assigned
         sector faces away (> 110 deg off) shift to cover an unguarded threatened
         sector (rate-limited by "standToTime" > 180 s). When calm again,
         stood-to groups resume their prior task ("standToFrom": the one they
         had when they first stood to; a patrol moved to another side during
         the alert still goes back on patrol). At night, settled awake INF
         garrisons post extra sentries.
+        Armed vehicles stay in their posts (setting "vehiclePostsFixed") and
+        only turn to the threat. One group of a place in a cycle changes to
+        its other post (AIC_fnc_garrisonVehicles) when the threat has stayed
+        on one side of the place for AIC_VEHPOST_SETTLE s (objective key
+        "threatSide": [bearing, since, last seen]; more than 45 deg off is
+        another side), fewer than half of the vehicles in their posts cover
+        that side (within AIC_VEHPOST_SIDE deg), and there is a free post on
+        it: the group whose post is the least far round from it, not engaged,
+        and not one that has changed in the last AIC_VEHPOST_PAUSE s. They
+        stay where they are when it is calm again. With the setting off every
+        vehicle group is given a new post on the threatened side whenever the
+        bearing has changed by more than 60 deg, every two minutes at most,
+        and another one after the alert.
 
     Parameters:
         0: HASHMAP - commander
@@ -77,6 +90,60 @@ private _fnc_angDiff = {
 // ------------------------------------------------------------ 5. stand-to
 private _standTo = 0;
 private _threatByHome = createHashMap;
+private _fixed = ([_cmd, "vehiclePostsFixed"] call AIC_fnc_getSetting) isEqualTo true
+    && { ([_cmd, "garrisonVehiclePosts"] call AIC_fnc_getSetting) isEqualTo true };
+// can this group go to a post on that side? (its other one, or a free one)
+private _fnc_canChange = {
+    params ["_grp", "_rec", "_obj", "_from"];
+    private _hit = _rec getOrDefault ["lastEngaged", -1e6];
+    if (
+        (_rec getOrDefault ["townReserve", false]) isEqualTo true
+        // (about to leave on a planned order: another one goes round)
+        || { (hashValue _grp) in _queued }
+        || { _hit isEqualType 0 && { (time - _hit) < 60 } }
+        || { (time - (_rec getOrDefault ["postChanged", -1e6])) < AIC_VEHPOST_PAUSE }
+        || { !((_rec getOrDefault ["vehPosts", false]) isEqualTo true) }
+    ) exitWith { false };
+    private _pos = _obj get "pos";
+    private _claims = _obj getOrDefault ["vehPosts", createHashMap];
+    private _own = (values _claims) select { (_x select 1) isEqualTo _grp };
+    private _now = _own select { !(_x param [2, false]) };
+    private _other = _own select { _x param [2, false] };
+    private _fnc_on = { ([_pos getDir _this, _from] call _fnc_angDiff) <= AIC_VEHPOST_SIDE };
+    if (_now isEqualTo [] || { (_now findIf { (_x select 3) call _fnc_on }) >= 0 }) exitWith { false };
+    if (_other isNotEqualTo []) exitWith { (_other findIf { (_x select 3) call _fnc_on }) >= 0 };
+    ((([_obj] call AIC_fnc_garrisonLayout) getOrDefault ["slots", []]) findIf {
+        (_x select 3) isNotEqualTo "CORE" && { !((_x select 0) in _claims) } && { (_x select 1) call _fnc_on }
+    }) >= 0
+};
+private _movers = createHashMap; // home -> [degrees off the threat, group, record]
+// the side of the place the threat has stayed on (-1: none, or it still moves about)
+private _sides = createHashMap;
+private _fnc_side = {
+    params ["_id", "_obj", "_at"];
+    if (_id in _sides) exitWith { _sides get _id };
+    private _from = -1;
+    if (count _at >= 2) then {
+        private _b = (_obj get "pos") getDir _at;
+        private _known = _obj getOrDefault ["threatSide", []];
+        if (_known isEqualTo [] || { (time - (_known select 2)) > AIC_STANDTO_HOLD } || { ([_b, _known select 0] call _fnc_angDiff) > 45 }) then {
+            _known = [_b, time, time];
+        };
+        _known set [2, time];
+        _obj set ["threatSide", _known];
+        if ((time - (_known select 1)) >= AIC_VEHPOST_SETTLE) then { _from = _known select 0; };
+    };
+    // enough vehicles there already, or no free post
+    if (_from >= 0) then {
+        private _claims = _obj getOrDefault ["vehPosts", createHashMap];
+        private _pos = _obj get "pos";
+        private _posts = (values _claims) select { !(_x param [2, false]) };
+        private _there = { ([_pos getDir (_x param [3, _pos]), _from] call _fnc_angDiff) <= AIC_VEHPOST_SIDE } count _posts;
+        if (_there >= 0.5 * count _posts) then { _from = -1; };
+    };
+    _sides set [_id, _from];
+    _from
+};
 {
     _x params ["_grp", "_rec"];
     private _home = _rec getOrDefault ["home", ""];
@@ -88,6 +155,7 @@ private _threatByHome = createHashMap;
         _rec set ["standTo", false];
         _rec deleteAt "standToFrom";
         _rec deleteAt "standToTime";
+        _rec deleteAt "standToParked";
         _stood = false;
     };
     private _entry = _status getOrDefault [_home, createHashMap];
@@ -168,7 +236,7 @@ private _threatByHome = createHashMap;
             _task isEqualTo "DEFEND"
             && { _type isNotEqualTo "INF" }
             && { !((_rec getOrDefault ["antiAir", false]) isEqualTo true) }
-            && { (time - (_rec getOrDefault ["standToTime", -1e6])) > 120 }
+            && { _fixed || { (time - (_rec getOrDefault ["standToTime", -1e6])) > 120 } }
             && {
                 if !(_home in _threatByHome) then {
                     private _tp = [_cmd, _homePos] call AIC_fnc_nearestThreat;
@@ -179,9 +247,21 @@ private _threatByHome = createHashMap;
                 _threatPos isNotEqualTo []
             }
             // parked, or holding the wrong side of the town
-            && { _holdDir < 0 || { ([_homePos getDir _threatPos, _holdDir] call _fnc_angDiff) > 60 } }
+            && {
+                private _from = if (_fixed) then { [_home, _homeObj, _threatPos] call _fnc_side } else { -1 };
+                if (_fixed && { _holdDir >= 0 }) then {
+                    if (_from >= 0 && { [_grp, _rec, _homeObj, _from] call _fnc_canChange }) then {
+                        private _off = [_homePos getDir ((_grp getVariable ["AIC_vehPost0", [_homePos]]) select 0), _from] call _fnc_angDiff;
+                        if (_off < ((_movers getOrDefault [_home, [1e6]]) select 0)) then { _movers set [_home, [_off, _grp, _rec]]; };
+                    };
+                    false
+                } else {
+                    _holdDir < 0 || { ([_homePos getDir _threatPos, _holdDir] call _fnc_angDiff) > 60 }
+                }
+            }
         ) then {
             _rec set ["standToTime", time];
+            _rec set ["standToParked", _holdDir < 0];
             if ([_cmd, _grp, "DEFEND", _homePos, _home, true] call AIC_fnc_issueOrder) then {
                 _rec set ["standTo", true];
                 if (!_stood) then { _rec set ["standToFrom", "DEFEND"]; };
@@ -200,18 +280,37 @@ private _threatByHome = createHashMap;
                             [_cmd, _grp, "PATROL", _homePos, _home] call AIC_fnc_issueOrder;
                         };
                     } else {
-                        private _oldSec = _rec getOrDefault ["defendSector", -1];
-                        if (_type isEqualTo "INF") then { _rec set ["defendSector", -1]; };
-                        if !([_cmd, _grp, "DEFEND", _homePos, _home, true] call AIC_fnc_issueOrder) then {
-                            if (_type isEqualTo "INF") then { _rec set ["defendSector", _oldSec]; };
+                        // (vehicles stay in the posts they took, unless they came out of their parking places)
+                        if (_type isEqualTo "INF" || { !_fixed } || { (_rec getOrDefault ["standToParked", false]) isEqualTo true }) then {
+                            private _oldSec = _rec getOrDefault ["defendSector", -1];
+                            if (_type isEqualTo "INF") then { _rec set ["defendSector", -1]; };
+                            if !([_cmd, _grp, "DEFEND", _homePos, _home, true] call AIC_fnc_issueOrder) then {
+                                if (_type isEqualTo "INF") then { _rec set ["defendSector", _oldSec]; };
+                            };
                         };
                     };
                 };
                 _rec deleteAt "standToFrom";
+                _rec deleteAt "standToParked";
             };
         };
     };
 } forEach _entries;
+// one vehicle group of a place at a time goes round to its other post
+{
+    _y params ["", "_grp", "_rec"];
+    private _obj = _objById get _x;
+    _rec set ["postChanged", time];
+    _rec set ["postChange", true];
+    if ([_cmd, _grp, "DEFEND", _obj get "pos", _x, true] call AIC_fnc_issueOrder) then {
+        if !((_rec getOrDefault ["standTo", false]) isEqualTo true) then {
+            _rec set ["standTo", true];
+            _rec set ["standToFrom", "DEFEND"];
+        };
+        _standTo = _standTo + 1;
+    };
+    _rec deleteAt "postChange";
+} forEach _movers;
 
 if (_standTo > 0) then {
     ["garrisonCycle: %1 stands to, %2 groups take up defensive positions", [_side, _standTo]] call AIC_fnc_log;

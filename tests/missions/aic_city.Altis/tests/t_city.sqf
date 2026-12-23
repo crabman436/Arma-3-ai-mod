@@ -149,7 +149,9 @@ private _apcPlaced = { (_x getVariable ["AIC_dismounted", objNull]) isEqualTo _a
 
 // --- a threat from the east: the vehicle groups stand to on that side
 // (each re-issued in turn, as AIC_fnc_garrisonCycle does; the first takes the
-// eastern approaches, the claims of the others still hold theirs)
+// eastern approaches, the claims of the others still hold theirs; with
+// "vehiclePostsFixed" on they stay where they are: t_vehicle_posts)
+(_c get "settings") set ["vehiclePostsFixed", false];
 private _threat = _pos getPos [1400, 90];
 _c set ["threats", [createHashMapFromArray [["pos", _threat], ["power", 12], ["units", 10], ["time", time]]]];
 { [_c, _x, "DEFEND", _pos, _obj get "id", true] call AIC_fnc_issueOrder; } forEach _vGroups;

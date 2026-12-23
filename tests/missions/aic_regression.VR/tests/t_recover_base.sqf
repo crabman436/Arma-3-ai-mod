@@ -55,6 +55,8 @@ sleep 1;
 
 // ---------------------------------------------------------------- stand-to of a patrol
 private _tPos = [0, 3000] call AIC_T_at;
+// (a car that stays in its post through all this: t_vehicle_posts)
+(_c get "settings") set ["vehiclePostsFixed", false];
 private _town = [_c, _tPos, "Standby", 200, 1, "MARKER"] call AIC_fnc_addObjective;
 _town set ["owner", west];
 private _tid = _town get "id";

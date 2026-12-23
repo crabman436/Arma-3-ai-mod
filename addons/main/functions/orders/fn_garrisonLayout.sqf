@@ -23,7 +23,8 @@
  *     - "outposts": [bearing, position] every 45 degrees at 0.85 x ring:
  *       high open ground off the houses, trees, roads and runways
  *       (AIC_fnc_bestPlace, flat for a vehicle), where a vehicle or an
- *       observation post stands when no road comes in from that side.
+ *       observation post stands when no road comes in from that side. In a
+ *       large place only with a road that leads on within AIC_VEHPOST_ROAD m.
  *     - "town": AIC_TOWN_DENSITY houses per square km or more.
  *     - "blocks": a large place divided into blocks (AIC_fnc_garrisonBlock,
  *       AIC_fnc_garrisonVehicles): the cells of one map-wide grid of
@@ -33,14 +34,29 @@
  *       order: the middle first, then each time the block farthest from
  *       those before it (the outer fifth later), so the first n blocks cover the place evenly for
  *       any n. Empty with fewer than AIC_BLOCKS_MIN such cells.
+ *     - "slots": the posts for vehicles (AIC_fnc_garrisonVehicles), each
+ *       where the roads reach: [id, position, facing, kind, bearing and
+ *       distance from the centre, whether it is on a road]. Only roads that
+ *       lead on count (joined to at least a tenth of the roads in and round
+ *       the place). Beside a road means a dry, flat spot off every road with
+ *       nothing within 2.5 m and no wall, fence or house between it and the
+ *       road.
+ *         "APPROACH" A<n>: beside each road coming in, 5-35 m inside the
+ *           ring, looking out along it; the side of the road itself when
+ *           there is no room beside it,
+ *         "OUTPOST" O<n>: the outposts, looking outwards,
+ *         "STREET" S<block>: beside a street in each block, looking out
+ *           along it; its edge when there is no room,
+ *         "CORE" C<n>: beside the roads nearest the middle, at most
+ *           AIC_CORE_POSTS_MAX, AIC_VEHPOST_APART m apart.
  *
  * Parameters:
  *   0: HASHMAP - objective record ("pos", "radius")
  *
  * Returns:
  *   HASHMAP - "radius", "builtR", "ringR", "large", "houses", "approaches",
- *             "outposts", "town", "blocks" (empty map for a record without
- *             position)
+ *             "outposts", "town", "blocks", "slots" (empty map for a record
+ *             without position)
  *
  * Example:
  *   private _layout = [_objRec] call AIC_fnc_garrisonLayout;
@@ -87,26 +103,53 @@ private _large = _builtR > AIC_POST_LARGE;
 
 private _fnc_angDiff = {params ["_a", "_b"]; abs (((_a - _b + 540) % 360) - 180)};
 
+// --- the roads a vehicle can come and go by: those joined to a tenth of all the
+// roads in and round the place (a yard's own bit of road leads nowhere) -------------
+private _roads = [];
+private _byKey = createHashMap;
+{
+    private _info = getRoadInfo _x;
+    _info params ["_type", "_w", "_ped", "", "", "", "_beg", "_end", ["_bridge", false]];
+    if (!(_type in ["MAIN ROAD", "ROAD", "TRACK"]) || {_ped}) then {continue};
+    private _rp = getPosATL _x;
+    private _road = [_x, [_rp select 0, _rp select 1, 0], _beg getDir _end, _w max 4, _bridge];
+    _roads pushBack _road;
+    _byKey set [str _x, _road];
+} forEach (_c nearRoads (_ringR + 100));
+private _joined = createHashMap;
+private _done = createHashMap;
+{
+    if (_x in _done) then {continue};
+    _done set [_x, true];
+    private _part = [_x];
+    private _i = 0;
+    while {_i < count _part} do {
+        {
+            private _k = str _x;
+            if (_k in _byKey && {!(_k in _done)}) then {_done set [_k, true]; _part pushBack _k};
+        } forEach (roadsConnectedTo [(_byKey get (_part select _i)) select 0, true]);
+        _i = _i + 1;
+    };
+    if (count _part >= 0.1 * count _roads) then {{_joined set [_x, true]} forEach _part};
+} forEach (keys _byKey);
+// (a bridge joins two roads, but nobody stands on it)
+_roads = _roads select {!(_x select 4) && {(str (_x select 0)) in _joined}};
+
 // --- the approaches: roads coming in across the ring ------------------------------
 private _candKeys = [];
 private _candData = [];
 {
-    private _d = _x distance2D _c;
-    if (_d < (_ringR * 0.7) || {_d > (_ringR + 100)}) then {continue};
-    private _info = getRoadInfo _x;
-    _info params ["_type", "_w", "_ped", "", "", "", "_beg", "_end", ["_bridge", false]];
-    if (!(_type in ["MAIN ROAD", "ROAD", "TRACK"]) || {_ped} || {_bridge}) then {continue};
-    private _rp = getPosATL _x;
-    _rp = [_rp select 0, _rp select 1, 0];
+    _x params ["", "_rp", "_dir", "_w"];
+    private _d = _rp distance2D _c;
+    if (_d < (_ringR * 0.7)) then {continue};
     private _b = _c getDir _rp;
-    private _dir = _beg getDir _end;
     // running outwards: within ~50 degrees of radial, either way along it
     private _off = [_dir, _b] call _fnc_angDiff;
     if (_off > 50 && {_off < 130}) then {continue};
     if (_off >= 130) then {_dir = _dir + 180};
-    private _idx = _candData pushBack [_b, _rp, _dir % 360, _w max 4];
+    private _idx = _candData pushBack [_b, _rp, _dir % 360, _w];
     _candKeys pushBack [abs (_d - (_ringR + 20)), _b, _idx];
-} forEach (_c nearRoads (_ringR + 100));
+} forEach _roads;
 _candKeys sort true;
 private _approaches = [];
 {
@@ -126,8 +169,55 @@ for "_b" from 0 to 315 step 45 do {
     if (_q isNotEqualTo [] && {isOnRoad _q}) then {_q = []};
     if (_q isEqualTo [] && {!surfaceIsWater _p} && {!isOnRoad _p}
         && {(_p isFlatEmpty [4, -1, 0.4, 4, 0, false]) isNotEqualTo []}) then {_q = _p};
+    if (_q isNotEqualTo [] && {_large} && {_roads isNotEqualTo []} && {(_roads findIf {((_x select 1) distance2D _q) < AIC_VEHPOST_ROAD}) < 0}) then {_q = []};
     if (_q isNotEqualTo [] && {!([_q] call AIC_fnc_onRunway)}) then {_outposts pushBack [_b, _q]};
 };
+
+// --- a spot for a vehicle beside a road -----------------------------------------------
+private _fnc_spotOk = {
+    params ["_p", "_from"];
+    !surfaceIsWater _p && {!isOnRoad _p} && {!([_p] call AIC_fnc_onRunway)}
+    && {(_p isFlatEmpty [3, -1, 0.4, 3, 0, false]) isNotEqualTo []}
+    && {(nearestTerrainObjects [_p, ["BUILDING", "HOUSE", "WALL", "FENCE", "TREE", "ROCK", "ROCKS"], 2.5, false, true]) isEqualTo []}
+    // no wall, fence or house on the way from the road
+    && {((lineIntersectsSurfaces [(AGLToASL _from) vectorAdd [0, 0, 0.6], (AGLToASL _p) vectorAdd [0, 0, 0.6], objNull, objNull, true, 5, "GEOM", "NONE"]) findIf {!isNull (_x select 2)}) < 0}
+};
+// the nearest one with room on either side of a point of the road, from the verge
+// outwards; one with 150 m of open ground ahead goes first ([] = none)
+private _fnc_verge = {
+    params ["_from", "_dir", "_w", "_offs", ["_look", true]];
+    private _best = [];
+    private _spare = [];
+    {
+        private _off = _x;
+        {
+            private _q = _from getPos [(_w / 2) + _off, _dir + _x];
+            _q = [_q select 0, _q select 1, 0];
+            if !([_q, _from] call _fnc_spotOk) then {continue};
+            if (_spare isEqualTo []) then {_spare = _q};
+            private _ahead = _q getPos [150, _dir];
+            if (!_look || {!terrainIntersectASL [(AGLToASL _q) vectorAdd [0, 0, 2], (AGLToASL [_ahead select 0, _ahead select 1, 0]) vectorAdd [0, 0, 2]]}) exitWith {_best = _q};
+        } forEach [90, -90];
+        if (_best isNotEqualTo []) exitWith {};
+    } forEach _offs;
+    if (_best isEqualTo []) then {_spare} else {_best}
+};
+private _slots = [];
+private _fnc_slot = {
+    params ["_slotId", "_p", "_dir", "_kind"];
+    _slots pushBack [_slotId, _p, _dir, _kind, _c getDir _p, _c distance2D _p, isOnRoad _p];
+};
+{
+    _x params ["", "_rp", "_dir", "_w"];
+    private _p = [];
+    {
+        private _q = [_rp getPos [_x, _dir + 180], _dir, _w, [4, 7, 10, 14]] call _fnc_verge;
+        if (_q isNotEqualTo []) exitWith {_p = _q};
+    } forEach [20, 35, 5];
+    if (_p isEqualTo []) then {_p = (_rp getPos [20, _dir + 180]) getPos [((_w / 2) - 1.5) max 1, _dir + 90]};
+    [format ["A%1", _forEachIndex], [_p select 0, _p select 1, 0], _dir, "APPROACH"] call _fnc_slot;
+} forEach _approaches;
+{[format ["O%1", _forEachIndex], _x select 1, _x select 0, "OUTPOST"] call _fnc_slot} forEach _outposts;
 
 // --- blocks: the cells of a map-wide grid with houses in them -----------------------
 private _blocks = [];
@@ -146,17 +236,26 @@ if (_large && {_n >= AIC_LAYOUT_MIN_HOUSES}) then {
             private _post = _h getPos [6, _h getDir _c];
             if (surfaceIsWater _post) then {continue};
             _post = [_post select 0, _post select 1, 0];
-            // a place for a vehicle: at the side of the block's street, looking out along it
+            // a place for a vehicle: beside a street of the block, looking out along it
+            // (at its edge where there is no room: the others have to get past)
             private _street = [];
+            private _beside = false;
+            private _tried = 0;
             {
-                private _info = getRoadInfo _x;
-                _info params ["_type", "_w", "_ped", "", "", "", "_beg", "_end", ["_bridge", false]];
-                if (_type in ["MAIN ROAD", "ROAD", "TRACK"] && {!_ped} && {!_bridge}) exitWith {
-                    private _dir = _beg getDir _end;
-                    if (([_dir, _c getDir _x] call _fnc_angDiff) > 90) then {_dir = (_dir + 180) % 360};
-                    private _s = (getPosATL _x) getPos [((_w / 2) - 1.5) max 1, _dir + 90];
-                    _street = [[_s select 0, _s select 1, 0], _dir];
+                private _k = str _x;
+                if !(_k in _joined) then {continue};
+                (_byKey get _k) params ["", "_rp", "_dir", "_w", "_bridge"];
+                if (_bridge) then {continue};
+                if (([_dir, _c getDir _rp] call _fnc_angDiff) > 90) then {_dir = (_dir + 180) % 360};
+                private _s = [_rp, _dir, _w, [2.5, 5, 8], false] call _fnc_verge;
+                _beside = _s isNotEqualTo [];
+                if (!_beside && {_street isEqualTo []}) then {
+                    _s = _rp getPos [((_w / 2) - 1.5) max 1, _dir + 90];
+                    _s = [_s select 0, _s select 1, 0];
                 };
+                if (_s isNotEqualTo []) then {_street = [_s, _dir]};
+                _tried = _tried + 1;
+                if (_beside || {_tried >= 4}) exitWith {};
             } forEach (_post nearRoads (AIC_BLOCK_SIZE * 0.45));
             _cells pushBack [format ["%1_%2", _i, _j], _post, _c distance2D _post, _c getDir _post, _street];
         };
@@ -178,8 +277,33 @@ if (_large && {_n >= AIC_LAYOUT_MIN_HOUSES}) then {
     };
 };
 
+{
+    private _street = _x select 4;
+    if (_street isNotEqualTo []) then {[format ["S%1", _x select 0], _street select 0, _street select 1, "STREET"] call _fnc_slot};
+} forEach _blocks;
+
+// --- the middle: beside the roads nearest the centre -----------------------------------
+private _near = [];
+{
+    private _d = (_x select 1) distance2D _c;
+    if (_d < ((_ringR * 0.4) max 100) min 250) then {_near pushBack [_d, _forEachIndex]};
+} forEach _roads;
+_near sort true;
+private _core = [];
+{
+    if (count _core >= AIC_CORE_POSTS_MAX || {_forEachIndex > 80}) exitWith {};
+    (_roads select (_x select 1)) params ["", "_rp", "_dir", "_w"];
+    if ((_core findIf {(_x distance2D _rp) < AIC_VEHPOST_APART}) >= 0) then {continue};
+    if (([_dir, _c getDir _rp] call _fnc_angDiff) > 90) then {_dir = (_dir + 180) % 360};
+    private _p = [_rp, _dir, _w, [2.5, 5, 8, 12], false] call _fnc_verge;
+    if (_p isEqualTo []) then {continue};
+    _core pushBack _p;
+    [format ["C%1", count _core], _p, _dir, "CORE"] call _fnc_slot;
+} forEach _near;
+
 _layout = createHashMapFromArray [
     ["radius", _r],
+    ["slots", _slots],
     ["town", _n >= AIC_TOWN_DENSITY * pi * (_builtR / 1000) ^ 2],
     ["blocks", _blocks],
     ["builtR", _builtR],
@@ -192,9 +316,9 @@ _layout = createHashMapFromArray [
 _layouts set [_layoutKey, _layout];
 _obj set ["layout", _layout];
 
-["garrison: layout of '%1': %2 houses, built up to %3 m of %4, %5 approaches, %6 outposts%7, %8 blocks", [
+["garrison: layout of '%1': %2 houses, built up to %3 m of %4, %5 approaches, %6 outposts%7, %8 blocks, %9 vehicle posts (%10 on a road)", [
     _obj getOrDefault ["name", _obj getOrDefault ["id", ""]], _n, round _builtR, round _r,
-    count _approaches, count _outposts, ["", " (held in posts)"] select _large, count _blocks
+    count _approaches, count _outposts, ["", " (held in posts)"] select _large, count _blocks, count _slots, {_x select 6} count _slots
 ]] call AIC_fnc_log;
 
 _layout

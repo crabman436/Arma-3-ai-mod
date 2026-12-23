@@ -523,8 +523,10 @@ if (_maxMoves > 0 && { _deficits isNotEqualTo [] }) then {
 };
 
 // ------------------------------------------------------------ 4. idle at home
-// per home: [defenders, patrols] already there
+// per home: [defenders, patrols, car groups, those of them on patrol] already there
 private _mix = createHashMap;
+private _postsFixed = ([_cmd, "vehiclePostsFixed"] call AIC_fnc_getSetting) isEqualTo true
+    && { ([_cmd, "garrisonVehiclePosts"] call AIC_fnc_getSetting) isEqualTo true };
 {
     _x params ["_grp", "_rec"];
     private _home = _rec getOrDefault ["home", ""];
@@ -535,8 +537,12 @@ private _mix = createHashMap;
         && { (_rec getOrDefault ["objective", ""]) isEqualTo _home }
         && { !((_rec getOrDefault ["transportOnly", false]) isEqualTo true) }
     ) then {
-        private _m = _mix getOrDefault [_home, [0, 0]];
+        private _m = _mix getOrDefault [_home, [0, 0, 0, 0]];
         if (_task isEqualTo "DEFEND") then { _m set [0, (_m select 0) + 1]; } else { _m set [1, (_m select 1) + 1]; };
+        if ((_rec getOrDefault ["type", ""]) isEqualTo "MOTOR") then {
+            _m set [2, (_m select 2) + 1];
+            if (_task isEqualTo "PATROL") then { _m set [3, (_m select 3) + 1]; };
+        };
         _mix set [_home, _m];
     };
 } forEach _entries;
@@ -553,7 +559,8 @@ private _mix = createHashMap;
         && { [_grp, _objById get _home] call _fnc_atObjective }
     ) then {
         private _homeObj = _objById get _home;
-        private _m = _mix getOrDefault [_home, [0, 0]];
+        private _m = _mix getOrDefault [_home, [0, 0, 0, 0]];
+        private _car = (_rec getOrDefault ["type", ""]) isEqualTo "MOTOR";
         // transport-only crews (trucks) wait at home for rides instead of
         // patrolling, and nobody starts a patrol into a coming attack
         // (one patrol per defender at first, one per three in a big garrison)
@@ -566,10 +573,18 @@ private _mix = createHashMap;
             && { !([_rec] call _fnc_isQrf) }
             // nor does a broken or shaky group (drainOrders agrees)
             && { !([_rec] call _fnc_shaken) }
-            && { !([_homeObj, _status getOrDefault [_home, createHashMap]] call _fnc_alert) };
+            && { !([_homeObj, _status getOrDefault [_home, createHashMap]] call _fnc_alert) }
+            // in a large place most cars stand in their posts before anything happens:
+            // one in AIC_CAR_PATROLS (and one at least) drives round it
+            && { !_car || { !_postsFixed } || { (_m select 3) < 1 max floor (((_m select 2) + 1) / AIC_CAR_PATROLS) }
+                || { !(([_homeObj] call AIC_fnc_garrisonLayout) getOrDefault ["large", false]) } };
         private _task = if (_patrol) then { "PATROL" } else { "DEFEND" };
         if ([_cmd, _grp, _task, _homeObj get "pos", _home] call AIC_fnc_issueOrder) then {
             if (_task isEqualTo "DEFEND") then { _m set [0, (_m select 0) + 1]; } else { _m set [1, (_m select 1) + 1]; };
+            if (_car) then {
+                _m set [2, (_m select 2) + 1];
+                if (_patrol) then { _m set [3, (_m select 3) + 1]; };
+            };
             _mix set [_home, _m];
         };
     };
