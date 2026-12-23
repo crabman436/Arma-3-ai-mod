@@ -84,8 +84,15 @@ waitUntil {
     _g setCurrentWaypoint _wp;
     // (the driver needs a moment to find his way)
     private _t0 = time;
-    waitUntil { sleep 0.5; !(((expectedDestination (driver _m)) select 1) in ["DoNotPlan", "DoNotPlanFormation"]) || { time - _t0 > 40 } };
+    waitUntil {
+        sleep 0.5;
+        time - _t0 > 40 || { !(((expectedDestination (driver _m)) param [1, "DoNotPlan"]) in ["DoNotPlan", "DoNotPlanFormation"]) }
+    };
     private _plan = expectedDestination (driver _m);
+    if (count _plan < 2) then {
+        diag_log text format ["AIC_TEST|%1|TRACE|no driver at %2: %3, damage %4, crew %5 of %6, group %7", _id, _x, typeOf _m, damage _m, crew _m, units _g, _g];
+        _plan = [_was, "no driver"];
+    };
     private _far = [];
     {
         _m setVehiclePosition [_was, [], 0, "NONE"];
