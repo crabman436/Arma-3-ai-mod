@@ -99,3 +99,14 @@ sleep 1;
 [_id, count (_c get "ambushes") == 0, "the place rests before the next one"] call AIC_T_check;
 _c set ["minefields", []];
 { deleteVehicle _x } forEach allMines;
+
+// --- no enemy place on the list: he goes by where the enemy was seen -------------------------------------
+_theirs set ["owner", sideUnknown];
+_obj deleteAt "ambushAt";
+_c set ["knownEnemies", []];
+[_c] call AIC_fnc_ambushCycle;
+private _none = count (_c get "ambushes");
+_c set ["knownEnemies", [createHashMapFromArray [["pos", _from], ["lastSeen", time - 60], ["type", "MOTOR"], ["strength", 5], ["airborne", false], ["group", grpNull]]]];
+[_c] call AIC_fnc_ambushCycle;
+sleep 1;
+[_id, _none == 0 && { _objId in (_c get "ambushes") }, format ["without a list of enemy places a sighting 3 km away sends a team out (before it %1)", _none]] call AIC_T_check;

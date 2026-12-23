@@ -587,7 +587,9 @@
 // s they fight, times their number they let through. (AIC_fnc_layMines,
 // AIC_fnc_mineWatch) mines a road, m from which our vehicles are let
 // through, fields at a time
+// (SEEN: s, a sighting counts like an enemy place)
 #define AIC_AMBUSH_RANGE 6000
+#define AIC_AMBUSH_SEEN 600
 #define AIC_AMBUSH_SQUADS 3
 #define AIC_AMBUSH_MIN 4
 #define AIC_AMBUSH_MAX 4

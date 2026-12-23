@@ -2,7 +2,8 @@
  * Name: AIC_fnc_ambushCycle
  * Description:
  *   Ambushes and mines (settings "ambushes", "layMines"). A place we hold
- *   with an enemy place within AIC_AMBUSH_RANGE m and no enemy known close by
+ *   with an enemy place (or an enemy seen in the last AIC_AMBUSH_SEEN s)
+ *   within AIC_AMBUSH_RANGE m and no enemy known close by
  *   sends a team out to lie in wait at the road they would come by
  *   (AIC_fnc_wayIn, AIC_fnc_orderAmbush). It comes from the squads at home
  *   there when these are AIC_AMBUSH_SQUADS or more: half of the smallest one
@@ -37,6 +38,10 @@ private _enemy = _objectives select {
     private _o = _x getOrDefault ["owner", sideUnknown];
     _o in [west, east, independent] && {_o isNotEqualTo _side} && {(_side getFriend _o) < AIC_HOSTILE_FRIEND}
 };
+// (a defender without a list of the enemy's places goes by where he has seen him)
+{
+    if ((time - (_x getOrDefault ["lastSeen", -1e6])) < AIC_AMBUSH_SEEN && {!(_x getOrDefault ["airborne", false])}) then {_enemy pushBack _x};
+} forEach (_cmd getOrDefault ["knownEnemies", []]);
 if (_enemy isEqualTo []) exitWith {count _ambushes};
 
 // the squads at home at each place
