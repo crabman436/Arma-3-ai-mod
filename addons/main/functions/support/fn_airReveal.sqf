@@ -117,13 +117,13 @@ if (count _cmd == 0 || { isNull _group } || { count _target < 2 }) exitWith { sc
                     && { (time - (_x getOrDefault ["lastSeen", -1e6])) <= _maxAge }) then { _there append ((_x getOrDefault ["known", []]) select { alive _x }) };
             } forEach (_cmd getOrDefault ["knownEnemies", []]);
             // (where they really are: the pilot sees both)
-            _tooNear = _there select { ([_side, getPosATL _x, AIC_CAS_BREAK_OFF] call AIC_fnc_nearestOwn) < 1e6 };
-            _breakOff = if (_there isEqualTo []) then { ([_side, _target, AIC_CAS_BREAK_OFF] call AIC_fnc_nearestOwn) < 1e6 } else { count _tooNear == count _there };
+            _tooNear = _there select { ([_side, getPosATL _x, AIC_CAS_BREAK_OFF, _group] call AIC_fnc_nearestOwn) < 1e6 };
+            _breakOff = if (_there isEqualTo []) then { ([_side, _target, AIC_CAS_BREAK_OFF, _group] call AIC_fnc_nearestOwn) < 1e6 } else { count _tooNear == count _there };
             private _drop = (units _group) select { alive _x && { _breakOff || { (assignedTarget _x) in _tooNear } } };
             { [_x, "doTarget", objNull] call AIC_fnc_do; } forEach _drop;
             if (!_begun && { currentWaypoint _group == _attackWp }) then {
                 _begun = true;
-                private _own = [_side, _target, 1000] call AIC_fnc_nearestOwn;
+                private _own = [_side, _target, 1000, _group] call AIC_fnc_nearestOwn;
                 ["airReveal: %1 begins its attack at %2, own troops %3 m from there", [groupId _group, mapGridPosition _target, if (_own > 1000) then { "over 1000" } else { round _own }]] call AIC_fnc_log;
             };
         };

@@ -1421,7 +1421,7 @@ if (_useAir && {_flyWeather}) then {
         {
             _x params ["_entry", "_d"];
             _entry params ["", "", "", "_isPlane", "_onSortie"];
-            if (!_isPlane && { _heliAaVeto || { _wait } }) then { continue };
+            if (!_isPlane && { _heliAaVeto || { _wait } || { _noneClear } }) then { continue };
             if (_isPlane && { _planeAaVeto || { _close } }) then { continue };
             private _suit = if (_isPlane) then { 0.8 + _armourShare } else { 1.2 - 0.4 * _armourShare };
             private _key = (_d / _suit) * ([1, 0.7] select _onSortie);
@@ -1439,7 +1439,7 @@ if (_useAir && {_flyWeather}) then {
             };
             break;
         };
-        [if (_heliAaVeto) then { 2 } else { if (_wait) then { 4 } else { [2, 3] select _close } }] call _fnc_no;
+        [if (_heliAaVeto) then { 2 } else { if (_wait) then { 4 } else { [2, 3] select (_close || { _noneClear }) } }] call _fnc_no;
     } forEach _airTargets};
     if (!_airTasked && { _airTargets isNotEqualTo [] } && { (_available findIf { _x select 5 }) >= 0 } && { (_now - (_cmd getOrDefault ["noStrikeLog", -1e6])) > 60 }) then {
         _cmd set ["noStrikeLog", _now];

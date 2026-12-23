@@ -80,6 +80,16 @@ private _later = [[_beside] call _fnc_sent] call _fnc_name;
 private _mid = _town getPos [180, 20];
 private _errs = [5, 140] apply { ([[[[_near, 4], [_mid, 3, _x]]]] call _fnc_sent) isNotEqualTo [] };
 [_id, _errs isEqualTo [true, false], format ["one %1 m from our men, known to 5 m and to 140 m: flown %2", round (_mid distance2D (leader _squad)), _errs]] call AIC_T_check;
+_errs = [5, 140] apply { ([[[[_mid, 3, _x]]]] call _fnc_sent) isNotEqualTo [] };
+[_id, _errs isEqualTo [true, false], format ["the same with nobody else there: flown %1", _errs]] call AIC_T_check;
+// (a gunship low over its target is not one of our men there, for itself)
+private _pad = getPosATL _heli;
+_heli setPosATL (_mid vectorAdd [0, 0, 30]);
+private _seen = [[west, _mid, 100] call AIC_fnc_nearestOwn, [west, _mid, 100, _hg] call AIC_fnc_nearestOwn];
+_heli setVelocity [0, 0, 0];
+_heli setVectorUp [0, 0, 1];
+_heli setPosATL _pad;
+[_id, (_seen select 0) < 100 && { (_seen select 1) == 1e6 }, format ["the gunship 30 m over its target: %1 m, and %2 when it asks itself", round (_seen select 0), _seen select 1]] call AIC_T_check;
 
 // before it goes in: from the call for the preparatory fire on, not while the squads still gather
 private _a = (_c get "assaults") get _oid;
