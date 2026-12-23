@@ -141,6 +141,9 @@ private _fnc_end = {
         if (!isNull _tower && {count _bp >= 2} && {(_base getOrDefault ["owner", sideUnknown]) isEqualTo _side} && {(_tower distance2D _bp) > 1.5 * (_base getOrDefault ["radius", 300])}
             && {[_cmd, _g, "RTB", _bp, _job get "base", true] call AIC_fnc_issueOrder}) exitWith {};
         [_rec, true] call AIC_fnc_setIdle;
+        // (it drove CARELESS and held its fire, and no order changes that while it waits)
+        [_g, "setBehaviour", "AWARE"] call AIC_fnc_do;
+        [_g, "setCombatMode", "YELLOW"] call AIC_fnc_do;
     };
 };
 private _fnc_drive = {
