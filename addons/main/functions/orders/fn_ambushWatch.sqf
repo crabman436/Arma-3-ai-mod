@@ -5,7 +5,8 @@
  *   per group). At the spot the men lie down in a line facing the road and
  *   hold their fire; the engineer lays mines on the road if wanted
  *   (AIC_fnc_layMines). They open fire when an enemy they know of is within
- *   AIC_AMBUSH_ZONE m of the point on the road or close to one of them, or
+ *   AIC_AMBUSH_ZONE m of the point on the road or close to one of them (on
+ *   foot AIC_AMBUSH_FOOT m: attackers walk in across the fields), or
  *   when they are shot at. A force AIC_AMBUSH_ODDS times as strong, or
  *   armour when nobody has an anti-tank weapon, is let through. After
  *   AIC_AMBUSH_FIGHT s, a third of the men lost, or nobody left to shoot at,
@@ -37,8 +38,14 @@ private _fnc_ours = {!isNull _group && {(_rec getOrDefault ["task", ""]) isEqual
 
 // ---------------------------------------------------------------- the way there
 private _limit = time + AIC_AMBUSH_WALK;
+private _free = false;
 waitUntil {
     sleep 3;
+    // shot at on the way: they fight back (GREEN again at the spot)
+    if (!_free && {(time - (_rec getOrDefault ["lastHit", -1e6])) < 6} && {call _fnc_ours}) then {
+        _free = true;
+        [_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;
+    };
     private _l = [_group] call AIC_fnc_groupLeader;
     !(call _fnc_ours) || {isNull _l} || {time > _limit} || {(_l distance2D _spot) < 20}
 };
@@ -97,7 +104,7 @@ if (_there) then {
         // (what a group on a headless client knows comes with its report)
         private _told = if (local _group) then {[]} else {((([] call AIC_fnc_hcKnown) getOrDefault [hashValue _group, [[]]]) select 0) apply {_x param [4, objNull]}};
         private _known = {params ["_e"]; if (local _group) then {(_leader knowsAbout _e) > 0.4} else {_e in _told || {(vehicle _e) in _told}}};
-        private _enemies = ((_road nearEntities [["CAManBase", "LandVehicle"], AIC_AMBUSH_ZONE]) + (_leader nearEntities [["CAManBase", "LandVehicle"], 40])) select {
+        private _enemies = ((_road nearEntities [["CAManBase", "LandVehicle"], AIC_AMBUSH_ZONE]) + (_leader nearEntities [["CAManBase", "LandVehicle"], 40]) + (_leader nearEntities [["CAManBase"], AIC_AMBUSH_FOOT])) select {
             private _s = side group effectiveCommander _x;
             alive _x && {!captive _x} && {_s in [west, east, independent]} && {(_side getFriend _s) < AIC_HOSTILE_FRIEND} && {[_x] call _known}
         };

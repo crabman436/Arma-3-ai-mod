@@ -111,3 +111,32 @@ _c set ["knownEnemies", [createHashMapFromArray [["pos", _from], ["lastSeen", ti
 [_c] call AIC_fnc_ambushCycle;
 sleep 1;
 [_id, _none == 0 && { _objId in (_c get "ambushes") }, format ["without a list of enemy places a sighting 3 km away sends a team out (before it %1)", _none]] call AIC_T_check;
+
+// --- men on foot who walk in across the field, not along the road ----------------------------------------
+private _entry2 = (_c get "ambushes") getOrDefault [_objId, createHashMap];
+private _team2 = _entry2 getOrDefault ["group", grpNull];
+if (isNull _team2) exitWith {};
+private _road2 = _entry2 get "road";
+private _watch = _entry2 get "spot";
+{ _x setPosATL (_watch getPos [2 + 2 * _forEachIndex, 40 * _forEachIndex]) } forEach units _team2;
+private _t1 = time;
+waitUntil { sleep 2; (_entry2 get "state") != "GO" || { time - _t1 > 240 } };
+sleep 45;
+private _l = leader _team2;
+// (they cross the road 70 m further out, from the side the team looks at)
+private _side = _road2 getDir _watch;
+private _cross = _road2 getPos [70, _pos getDir _road2];
+private _walkers = [east, _cross getPos [120, _side + 180], 4] call AIC_T_squad;
+_walkers setBehaviour "CARELESS";
+_walkers setCombatMode "BLUE";
+_walkers setFormation "COLUMN";
+_walkers setCurrentWaypoint (_walkers addWaypoint [_cross getPos [250, _side], 0]);
+_t1 = time;
+private _near = 1e9;
+private _nearRoad = 1e9;
+waitUntil {
+    sleep 1;
+    { _near = _near min (_x distance2D _l); _nearRoad = _nearRoad min (_x distance2D _road2) } forEach (units _walkers select { alive _x });
+    (_entry2 get "state") != "WAIT" || { time - _t1 > 200 }
+};
+[_id, (_entry2 get "state") == "FIRE" && { _nearRoad > AIC_AMBUSH_ZONE }, format ["men who walk in across the field are fired on too (%1 after %2 s, %3 m from the leader, %4 m from the road point)", _entry2 get "state", round (time - _t1), round _near, round _nearRoad]] call AIC_T_check;
