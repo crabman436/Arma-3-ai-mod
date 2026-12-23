@@ -11,12 +11,13 @@
         _target, or _cands.
 
         Thresholds match AIC_fnc_allocateForces:
-          - ATTACK (not holding): committed + availEff >= required
+          - ATTACK (not holding): committed + availEff >= requiredMin
+            ("required" when the target has none)
           - ATTACK (holding):     committed + availEff >= requiredBase * 0.75
           - DEFEND / REINFORCE:   committed + availEff >= required * 0.6
 
     Parameters:
-        0: HASHMAP - target record ("task", "urban", "required", "requiredBase", "committed", "id", "kind")
+        0: HASHMAP - target record ("task", "urban", "required", "requiredBase", "requiredMin", "committed", "id", "kind")
         1: ARRAY   - candidate group info HashMaps ("power", "rawPower", "type", "hv", "home", "garrisoned", "qrfBase", "outpost")
         2: BOOL    - true if the target is an ATTACK already holding force (hysteresis)
         3: HASHMAP - garrison status map (read-only: "surplus", "released")
@@ -129,7 +130,9 @@ if (_task == "ATTACK") then {
         if !(_reqBase isEqualType 0) then { _reqBase = _required; };
         (_committed + _availEff) >= (_reqBase * 0.75)
     } else {
-        (_committed + _availEff) >= _required
+        private _reqMin = _target getOrDefault ["requiredMin", _required];
+        if !(_reqMin isEqualType 0) then { _reqMin = _required; };
+        (_committed + _availEff) >= (_reqMin min _required)
     }
 } else {
     (_committed + _availEff) >= (_required * 0.6)

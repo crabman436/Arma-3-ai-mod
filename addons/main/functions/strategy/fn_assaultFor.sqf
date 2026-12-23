@@ -71,6 +71,8 @@ if (!isServer || { isNull _group } || { isNull _leader } || { _objective isEqual
 if !(([_cmd, "stagedAssaults"] call AIC_fnc_getSetting) isEqualTo true) exitWith {createHashMap};
 
 private _obj = [_cmd, _objective] call AIC_fnc_getObjective;
+// nobody there (AIC_fnc_buildTargets): the squad walks in, no assembly area
+if ((_obj getOrDefault ["walkIn", false]) isEqualTo true && {!(_objective in (_cmd getOrDefault ["assaults", createHashMap]))}) exitWith {createHashMap};
 private _radius = _obj getOrDefault ["radius", 300];
 private _pos = [_target select 0, _target select 1, 0];
 private _dist = _leader distance2D _pos;

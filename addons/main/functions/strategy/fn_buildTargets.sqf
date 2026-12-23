@@ -48,6 +48,8 @@ if (count _cmd == 0) exitWith { [[], 0, createHashMap] };
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _now = time;
+private _minRatio = linearConversion [0.5, 1, [_cmd, "aggression"] call AIC_fnc_getSetting, AIC_ATTACK_RATIO, 1, true];
+if (_stance != "OFFENSIVE") then { _minRatio = AIC_ATTACK_RATIO; };
 
 private _fnc_threatAndArmorAt = {
     params ["_p", "_r"];
@@ -187,6 +189,13 @@ if (_hqThreat > 0 && { _hqOwned }) then {
                 _urban = [_opos, _radius] call _fnc_isUrban;
                 _obj set ["urban", _urban];
             };
+            // nobody holds it and nobody was seen there: one squad walks in
+            // (an important place is looked at first, as for an attack)
+            private _walkIn = _isUnknown && { _known <= 0 } && {
+                _priority < AIC_RECON_MIN_PRIORITY || { _reconContacts == 0 && { (_now - _seenAt) <= AIC_RECON_MAX_AGE } }
+            };
+            _obj set ["walkIn", _walkIn];
+            if (_walkIn) then { _floor = AIC_WALKIN_FORCE; };
             // defenders in built-up terrain hold an advantage: scale known threat, not the empty floor
             private _effKnown = _known * ([1, 1.25] select _urban);
             private _reqBase = (_effKnown * AIC_ATTACK_RATIO) max _floor;
@@ -197,6 +206,10 @@ if (_hqThreat > 0 && { _hqOwned }) then {
             // the boost asks for more new force; whether an attack under way
             // can go on is judged without it
             _t set ["requiredBase", _reqBase];
+            // an aggressive general attacks with less than AIC_ATTACK_RATIO
+            // when he has no more: down to even strength at aggression 1
+            _t set ["requiredMin", ((_effKnown * _minRatio) max _floor) * (_boost max 1)];
+            _t set ["walkIn", _walkIn];
             // a failed assault leaves the objective alone for a while
             private _failedUntil = _obj getOrDefault ["failedUntil", -1];
             if !(_failedUntil isEqualType 0) then { _failedUntil = -1; };

@@ -5,7 +5,8 @@
         Tells whether a group may be taken away from its garrison (for an
         attack, a reinforcement or another garrison). Never for a broken
         group (setting "useMorale", record "brokenUntil" later than now: it
-        stays where it rallied). Otherwise true if:
+        stays where it rallied) or one the mission maker told to hold (group
+        variable "AIC_hold" true). Otherwise true if:
           - the group has no home (record "home" is ""), or
           - its home is not garrisoned any more (not owned by the side, so it
             is missing from the commander's "garrisons"), or
@@ -37,6 +38,8 @@ params [
 ];
 
 if (count _cmd == 0 || { isNull _group }) exitWith { false };
+
+if ((_group getVariable ["AIC_hold", false]) isEqualTo true) exitWith { false };
 
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 if !(_groupData isEqualType createHashMap) exitWith { true };
