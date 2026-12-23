@@ -138,7 +138,7 @@ private _waiting = [];
             ["%1: %2 prisoners are freed at %3", [_theirs, count _men, mapGridPosition _first]] call AIC_fnc_log;
         };
         if (_atBase) exitWith {_p set ["state", "GONE"]};
-        if ((_now - (_p get "since")) > AIC_PRISONER_WAIT && {(allPlayers findIf {(_x distance2D _first) < 600}) < 0}) exitWith {_p set ["state", "GONE"]};
+        if ((_now - (_p get "since")) > AIC_PRISONER_WAIT && {((allPlayers - entities "HeadlessClient_F") findIf {(_x distance2D _first) < 600}) < 0}) exitWith {_p set ["state", "GONE"]};
         if (_captor isEqualTo _side && {(_now - (_p get "since")) > 60}) then {_waiting pushBack _p};
     };
     if ((_p get "state") isEqualTo "GONE") then {

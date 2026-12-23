@@ -149,7 +149,7 @@ private _seen = [];
         }) >= 0) then {continue};
 
         private _done = "";
-        private _players = (allPlayers findIf {(_x distance2D _v) < AIC_JAM_PLAYER}) >= 0;
+        private _players = ((allPlayers - entities "HeadlessClient_F") findIf {(_x distance2D _v) < AIC_JAM_PLAYER}) >= 0;
         if (_step >= 2 && {!_players}) then {
             // clear ground near by, on the side it wants to go
             private _to = _v getDir _aim;

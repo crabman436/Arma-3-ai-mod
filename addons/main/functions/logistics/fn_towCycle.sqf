@@ -80,7 +80,7 @@ private _tows = _cmd getOrDefault ["tows", createHashMap, true];
 
 private _fnc_player = {
     params ["_p", "_r"];
-    (allPlayers findIf {(_x distance2D _p) < _r}) >= 0
+    ((allPlayers - entities "HeadlessClient_F") findIf {(_x distance2D _p) < _r}) >= 0
 };
 private _fnc_unhitch = {
     params ["_tower", "_v"];
