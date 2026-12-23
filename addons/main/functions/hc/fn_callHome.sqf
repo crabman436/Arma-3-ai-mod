@@ -1,0 +1,32 @@
+/*
+ * Name: AIC_fnc_callHome
+ * Description:
+ *   Brings a group from a headless client to the server and keeps it there
+ *   for a while (record "serverUntil", AIC_fnc_hcBalance): for work that
+ *   needs its men local, such as splitting it. The caller waits for the
+ *   next cycle while this returns false.
+ *
+ * Parameters:
+ *   0: HASHMAP - group record
+ *   1: NUMBER  - s it stays (default 180)
+ *
+ * Returns:
+ *   BOOL - true when it is on the server
+ *
+ * Example:
+ *   if !([_rec, 300] call AIC_fnc_callHome) then {continue};
+ */
+
+#include "\z\aic\addons\main\script_component.hpp"
+
+params [["_rec", createHashMap, [createHashMap]], ["_seconds", 180, [0]]];
+
+private _group = _rec getOrDefault ["group", grpNull];
+if (!isServer || {isNull _group}) exitWith {false};
+_rec set ["serverUntil", time + _seconds];
+if (local _group) exitWith {true};
+// (as before a hand-over; AIC_fnc_registerGroups puts the rest right once it is here)
+[_group, false] call AIC_fnc_setMarch;
+[_group, true] call AIC_fnc_garrisonPath;
+_group setGroupOwner 2;
+false

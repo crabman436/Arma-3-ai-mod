@@ -44,8 +44,17 @@ if (!isServer || { count _cmd == 0 }) exitWith { 0 };
     if (!isNull _x && { (_x getVariable ["AIC_marchResume", false]) isEqualTo true }) then {
         [_x, true] call AIC_fnc_setMarch;
     };
+    // and a garrison back at its posts (what held it there may be lost with the old owner)
+    if (!isNull _x && { _x getVariable ["AIC_resettle", false] }) then {
+        _x setVariable ["AIC_resettle", nil];
+        [_cmd, _x] call AIC_fnc_resettle;
+    };
 } forEach (_cmd getOrDefault ["groups", []]);
 if !(([_cmd, "useHeadlessClients"] call AIC_fnc_getSetting) isEqualTo true) exitWith { 0 };
+// the opening plan: nearly every group gets an order in this very frame, and
+// what is switched off for the march would be lost with the change of owner.
+// They are handed over from the next cycle on, on the march
+if ((_cmd getOrDefault ["opening", false]) isEqualTo true) exitWith { 0 };
 private _hcs = [] call AIC_fnc_hcOwners;
 if (_hcs isEqualTo []) exitWith { 0 };
 
@@ -62,6 +71,8 @@ private _candidates = (_cmd getOrDefault ["groups", []]) select {
     && { !(_x getVariable ["AIC_noHC", false]) }
     && { (_rec getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH", "ARMOR"] }
     && { !((_rec getOrDefault ["transportOnly", false]) isEqualTo true) }
+    // a recovery or supply vehicle: AIC_fnc_towCycle works on the server only
+    && { private _own = objectParent (leader _x); isNull _own || { ([_own] call AIC_fnc_supplyRoles) isEqualTo [] } }
     && {
         // fallback when called standalone before updateGroups has populated ownVehicles
         if ("ownVehicles" in _rec) then { true } else {
@@ -107,8 +118,13 @@ private _candidates = (_cmd getOrDefault ["groups", []]) select {
     && { private _eng = _rec getOrDefault ["lastEngaged", -1e6]; !(_eng isEqualType 0) || { (time - _eng) >= 30 } }
     // cached, or called home to be cached (AIC_fnc_cacheCycle)
     && { (_rec getOrDefault ["cache", []]) isEqualTo [] && { !((_rec getOrDefault ["cacheWanted", false]) isEqualTo true) } }
-    // called home to be towed (AIC_fnc_towCycle)
-    && { (time - (_rec getOrDefault ["towWanted", -1e6])) > 120 }
+    // called home (AIC_fnc_callHome)
+    && { (_rec getOrDefault ["serverUntil", -1e6]) <= time }
+    // men off duty, armour behind a squad, covering fire: their scripts note what they have switched
+    // off, and that is lost with the owner
+    && { isNull (_x getVariable ["AIC_life", scriptNull]) }
+    && { (_x getVariable ["AIC_follow", []]) isEqualTo [] }
+    && { !(_x getVariable ["AIC_suppressWatch", false]) }
     // (a man looking after a wounded one has AI features off: AIC_fnc_treatMan)
     && { ((units _x) findIf { isPlayer _x || { _x getVariable ["AIC_helping", false] } }) < 0 }
 };
@@ -216,6 +232,7 @@ private _moved = 0;
         };
         _moved = _moved + 1;
         if (_wasMarching) then { _grp setVariable ["AIC_marchResume", true]; };
+        _grp setVariable ["AIC_resettle", true];
     } else {
         _grp setVariable ["AIC_hc", nil, true];
         if (_wasMarching) then { [_grp, true] call AIC_fnc_setMarch; };

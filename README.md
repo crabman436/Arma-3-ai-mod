@@ -1205,10 +1205,12 @@ groups to them and keeps the planning on the server:
 - `AIC_fnc_hcBalance` (each cycle, before the intel is gathered)
   moves INF, MOTOR, MECH and ARMOR groups that are local to the server to the
   headless client running the fewest units, at most 16 groups per side and
-  cycle. Air, artillery, statics, boats, transport crews, supply trucks and
-  groups on a ride stay on the server. A group with `AIC_noHC` set stays too.
+  cycle. Air, artillery, statics, boats, transport crews, supply and recovery
+  vehicles, squads with men off duty and groups on a ride stay on the server.
+  A group with `AIC_noHC` set stays too.
   When a headless client leaves, the engine gives its groups back to the
-  server and AIC hands them out again.
+  server and AIC hands them out again. After every change of machine the men of
+  a garrison go back to their positions and are held there again.
 - Orders still come from the server. Every argument-local command AIC gives
   (`setBehaviour`, `doMove`, `orderGetIn`, `land`, ...) goes through
   `AIC_fnc_do`: run at once when the group is local, otherwise sent to its
@@ -1220,7 +1222,10 @@ groups to them and keeps the planning on the server:
   them. Their engine events (contact, hits, losses, an emptied group) are
   forwarded to the server the same way.
 - Squads on a headless client are not split into fire teams or merged
-  with squads on another machine (the server's squads still are).
+  with squads on another machine (the server's squads still are). A squad whose
+  men are needed one by one (an ambush, lookouts, mines to clear, a crew for a
+  towed vehicle, prisoners) comes back to the server first and stays there for
+  three to five minutes.
 
 To use it, place playable Headless Client entities (Eden: Systems > Logic
 Entities > Virtual Entities > Headless Client), allow them in the server
@@ -1851,6 +1856,8 @@ from the RPT:
   keep each other waiting (`t_jam`),
   groups that leave command (`t_letgo`),
   what guns and aircraft spend their time on (`t_firesupport`),
+  garrisons, the wounded, prisoners and towing with squads on a headless client
+  (`t_hc_steps`, needs `HC=1`),
   and a two-commander `t_soak` for `SOAK` seconds.
 - `tests/missions/aic_scenarios.Stratis`: airfield/village fortifications
   (`t_fortify`), full paradrop sortie (`t_para_flow`), helicopter rides and

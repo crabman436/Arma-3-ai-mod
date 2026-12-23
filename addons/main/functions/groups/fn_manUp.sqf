@@ -43,16 +43,22 @@ if (isNull _group || {(_group call _near) > 600}) then {
 if (isNull _group) exitWith {false};
 
 _u setDamage _dmg;
-_u setUnconscious false;
-// (without this an AI man stays in the pose of an unconscious one)
-_u playMoveNow "UnconsciousOutProne";
-_u setCaptive false;
+// (without the move an AI man stays in the pose of an unconscious one)
+private _up = [["setUnconscious", false], ["playMoveNow", "UnconsciousOutProne"], ["setCaptive", false]];
+// he went down on the march: automatic combat mode as his squad has it now
+[_u, "batch", _up + [["marchAutoCombat", _group getVariable ["AIC_marching", false]]]] call AIC_fnc_do;
 // (also where a headless client runs him: AIC_fnc_manHit asks there)
 _u setVariable ["AIC_down", nil, true];
 _u setVariable ["AIC_fate", nil, true];
-// he went down on the march: automatic combat mode as his squad has it now
-[_u, "marchAutoCombat", _group getVariable ["AIC_marching", false]] call AIC_fnc_do;
 [_u] joinSilent _group;
-_u doFollow (leader _group);
+[_u, "doFollow", leader _group] call AIC_fnc_do;
+// with his squad he may change to a headless client in the middle of it: once more there
+[_u, _group, _up] spawn {
+    params ["_u", "_group", "_up"];
+    sleep 3;
+    if (!alive _u || {local _u} || {(group _u) isNotEqualTo _group}) exitWith {};
+    [_u, "batch", _up + [["marchAutoCombat", _group getVariable ["AIC_marching", false]]]] call AIC_fnc_do;
+    [_u, "doFollow", leader _group] call AIC_fnc_do;
+};
 _entry set ["state", "UP"];
 true

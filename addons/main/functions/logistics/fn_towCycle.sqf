@@ -439,13 +439,15 @@ private _back = 0;
             private _g = _x get "group";
             if ((_x getOrDefault ["type", ""]) isNotEqualTo "INF" || {!((_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND", "PATROL"])}) then {continue};
             private _alive = (units _g) select {alive _x && {isNull objectParent _x}};
-            if (count _alive <= _bestN || {(_alive findIf {isPlayer _x || {!local _x}}) >= 0}) then {continue};
+            if (count _alive <= _bestN || {(_alive findIf {isPlayer _x}) >= 0}) then {continue};
             if (((leader _g) distance2D (_base get "pos")) > 1.5 * (_base getOrDefault ["radius", 300]) + 100) then {continue};
             _bestN = count _alive;
             _best = _g;
         } forEach _records;
         _w set ["asked", _now];
         if (isNull _best) then {continue};
+        // (a squad on a headless client: next cycle)
+        if !([_groupData get (hashValue _best), 180] call AIC_fnc_callHome) then {_w set ["asked", -1e6]; continue};
         private _men = ((units _best) select {alive _x && {isNull objectParent _x} && {_x isNotEqualTo (leader _best)}});
         reverse _men;
         _men = _men select [0, count _seats];
@@ -568,12 +570,12 @@ private _free = [];
     if (_best >= 0 || {_jobs > 0}) then {_v setVariable ["AIC_towWanted", _now]};
     if (_best < 0 || {_jobs >= AIC_TOW_JOBS}) then {continue};
     if (!isNull _crewG && {!local _crewG}) then {
-        // (AIC_fnc_hcBalance does not send it back meanwhile)
         private _cr = _groupData getOrDefault [hashValue _crewG, createHashMap];
-        if (count _cr > 0) then {_cr set ["towWanted", _now]};
-        _crewG setGroupOwner 2;
+        if (count _cr > 0) then {[_cr, 180] call AIC_fnc_callHome} else {_crewG setGroupOwner 2};
         continue;
     };
+    // (left behind by a crew of a headless client, it still belongs to that machine)
+    if (isNull _crewG && {!local _v}) then {_v setOwner 2; continue};
     (_free deleteAt _best) params ["_rec", "_t"];
     private _g = _rec get "group";
     private _base = [_cmd, _baseId] call AIC_fnc_getObjective;

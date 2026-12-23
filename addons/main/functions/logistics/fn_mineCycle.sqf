@@ -102,7 +102,7 @@ private _who = [];
         private _men = (units _g) select {alive _x};
         if (count _men < 2 || {(_men findIf {isPlayer _x || {!isNull objectParent _x}}) >= 0}) then {continue};
         private _fit = _men select {(_x getVariable ["AIC_down", -1]) < 0 && {!captive _x} && {!(_x getVariable ["AIC_helping", false])}};
-        private _whole = !local _g || {_g getVariable ["AIC_noSplit", false]} || {count _men < AIC_CLEAR_MEN + AIC_TEAM_MIN_SIZE};
+        private _whole = _g getVariable ["AIC_noSplit", false] || {count _men < AIC_CLEAR_MEN + AIC_TEAM_MIN_SIZE};
         if (!_whole) then {_fit = _fit - [leader _g]};
         if (_fit isEqualTo []) then {continue};
         private _i = _fit findIf {_x getUnitTrait "explosiveSpecialist" || {_x getUnitTrait "engineer"}};
@@ -118,6 +118,8 @@ private _who = [];
 if (_who isEqualTo []) exitWith {count _spots};
 
 _who params ["_rec", "_man", "_whole"];
+// (a squad on a headless client cannot be split there: next cycle)
+if (!_whole && {!([_rec, 300] call AIC_fnc_callHome)}) exitWith {count _spots};
 private _squad = _rec get "group";
 private _order = [_rec getOrDefault ["task", ""], +(_rec getOrDefault ["taskPos", []]), _rec getOrDefault ["objective", ""]];
 _spot set ["again", _now + AIC_CLEAR_AGAIN];

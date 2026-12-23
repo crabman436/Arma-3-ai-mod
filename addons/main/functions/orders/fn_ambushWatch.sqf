@@ -94,8 +94,9 @@ if (_there) then {
         private _leader = [_group] call AIC_fnc_groupLeader;
         if (isNull _leader) exitWith {};
         private _shot = (time - (_rec getOrDefault ["lastHit", -1e6])) < 6; // (a sighting is no shot)
-        // (what a group on a headless client knows is not known here: what is on the road is seen)
-        private _known = {params ["_e"]; !local _leader || {(_leader knowsAbout _e) > 0.4}};
+        // (what a group on a headless client knows comes with its report)
+        private _told = if (local _group) then {[]} else {((([] call AIC_fnc_hcKnown) getOrDefault [hashValue _group, [[]]]) select 0) apply {_x param [4, objNull]}};
+        private _known = {params ["_e"]; if (local _group) then {(_leader knowsAbout _e) > 0.4} else {_e in _told || {(vehicle _e) in _told}}};
         private _enemies = ((_road nearEntities [["CAManBase", "LandVehicle"], AIC_AMBUSH_ZONE]) + (_leader nearEntities [["CAManBase", "LandVehicle"], 40])) select {
             private _s = side group effectiveCommander _x;
             alive _x && {!captive _x} && {_s in [west, east, independent]} && {(_side getFriend _s) < AIC_HOSTILE_FRIEND} && {[_x] call _known}

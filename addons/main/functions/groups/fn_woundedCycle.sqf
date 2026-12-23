@@ -38,6 +38,13 @@ private _now = time;
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _on = ([_cmd, "woundedCare"] call AIC_fnc_getSetting) isEqualTo true;
 private _records = (values (_cmd getOrDefault ["groupData", createHashMap])) select {_x isEqualType createHashMap && {!isNull (_x getOrDefault ["group", grpNull])}};
+// the group of the wounded, beforehand: one made at the moment a man falls may not be known yet on his headless client
+if (_on && {isNull (_cmd getOrDefault ["casualties", grpNull])}) then {
+    private _group = createGroup [_side, false];
+    _group setVariable ["AIC_exclude", true];
+    _group setVariable ["AIC_keep", true];
+    _cmd set ["casualties", _group];
+};
 
 // who goes down instead of dying (AIC_fnc_manHit): the men of all squads while the setting is on,
 // also of one that was out of command for a while
@@ -73,7 +80,7 @@ private _fetching = [];
     {
         private _u = _x get "unit";
         if (_taken < _room && {(_x get "state") in ["BLEED", "STABLE"]} && {alive _u} && {(_u distance2D _truck) < AIC_EVAC_REACH}) then {
-            _u moveInCargo _truck;
+            [_u, "moveInCargo", _truck] call AIC_fnc_do;
             _x set ["state", "ABOARD"];
             _x set ["since", _now];
             _x set ["truck", _truck];
@@ -137,13 +144,13 @@ private _waiting = [];
         if (_i < 0 || {(abs (speed _truck)) > 3}) exitWith {
             // nobody brings it home any more: he gets out, for the next truck
             if ([_truck, _e get "since"] call AIC_fnc_truckGivenUp) then {
-                moveOut _u;
+                [_u, "moveOut"] call AIC_fnc_do;
                 _e set ["state", "STABLE"];
                 _e set ["since", _now];
             };
             continue;
         };
-        moveOut _u;
+        [_u, "moveOut"] call AIC_fnc_do;
         _e set ["state", "STABLE"];
         _e set ["since", _now - AIC_WOUND_CALM];
         // (the aid station has him in the next cycle: he is just getting out)
