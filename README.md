@@ -213,8 +213,16 @@ In an attack:
 - **A fire plan** (`firePlan`): all batteries fire on a place before the
   assault and stop when the infantry goes in. An enemy who comes towards a held
   place gets shells on his way there.
-- **Columns** (`orderOfMarch`): the vehicles of an attack set out together on
-  the road, with the tanks in front if they can be.
+- **The town in front first** (`frontTownsFirst`): a town that lies behind
+  another one the enemy holds is attacked after it, not before.
+- **Columns** (`orderOfMarch`): with `true` the vehicles of an attack set out
+  together on the road, with the tanks in front if they can be. Off by default:
+  in a test battle an attack waited three and a half minutes for its column,
+  and in other tests the last vehicle came two minutes after the first and the
+  tanks were not in front.
+- **A steady pace** (`steadyAssaults`): attacking squads walk on until an enemy
+  is known near them, instead of creeping from cover to cover with nobody
+  there.
 - **Enough men or none** (`attackStrengthCheck`, `carefulWalkIns`,
   `marchWhileScouting`): an assault waits until it is strong enough, or turns
   round. A squad sent to a town that seems empty gets off its truck before it,
@@ -247,11 +255,17 @@ In a held place:
 - **Intruders are hunted** (`huntIntruders`): a lone enemy car in a base is
   chased by an armed vehicle and a team with launchers, while all others stay
   at their posts.
+- **Help comes together** (`helpTogether`): squads on their way to a place that
+  falls gather outside and retake it together, instead of driving into it one
+  by one.
 
 On the road:
 
 - **Roads round the enemy** (`safeRoads`): vehicles drive round places the
   enemy holds. If there is no such road, squads get off before him and walk.
+- **No drive past the enemy** (`shutRoads`): if every road to an attack leads
+  past another place the enemy holds, tanks, APCs and gun cars do not drive on.
+  They gather before it or get another job.
 - **Escorts** (`convoyEscorts`): an armed vehicle drives ahead of a supply
   truck, and convoys keep away from where others were attacked.
 - **Mines** (`clearMines`): vehicles stop short of enemy mines that have been
@@ -283,9 +297,16 @@ Without a setting:
   pickup and gets in when the helicopter is there.
 - Enemy cars with a machine gun count as light armour: groups with anti-tank
   weapons are sent against them first.
+- A place under attack counts as held by the enemy, also while nobody has seen
+  who holds it. Vehicles on their way elsewhere drive round it and set nobody
+  down in front of it.
+- Scouts end their job and fall back when bullets pass close by them, also when
+  the shooter is far away.
 - Squads that take a place hold it for 3 minutes (worn ones for 7) from its
   capture on, not from when each of them walks in. The last ones are free for
   the next attack sooner.
+- Tanks and APCs that attack in twos stay closer together: no more than 80 m
+  ahead of each other in a turn.
 - With several generals only one thinks at a time. The others wait for him, 3
   seconds at most.
 - A squad in a fight counts its ammunition every second cycle, so it may ask
@@ -298,10 +319,6 @@ Known limits:
 - The objects a side may build (`fortifyMaxObjects`) are shared out when its
   general starts. If he holds more places than they last for, the last ones get
   none. They stay without, unless they are lost and taken back.
-- With a headless client a truck may leave nearly empty when a man of the squad
-  is not aboard yet.
-- A way round one enemy place may lead through another one: only places near
-  the straight line are looked at (`safeRoads`).
 
 ## Using it in Eden (modules)
 
