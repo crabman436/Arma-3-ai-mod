@@ -12,7 +12,10 @@
  *   a waypoint to the side keeps groups from one base off one line.
  *   State "GO":
  *     INF          : to its line of departure, then seek and destroy at a
- *                    walk (speed LIMITED), COMBAT, in line; in a large town
+ *                    walk (speed LIMITED), in line, AWARE as long as nobody
+ *                    is there and in COMBAT with an enemy near
+ *                    (AIC_fnc_attackPace; setting "steadyAssaults" off:
+ *                    COMBAT all the way); in a large town
  *                    on the nearest block nobody has cleared yet
  *                    (AIC_fnc_assaultBlock). A flanking team
  *                    uses its flanking point as line of departure.
@@ -150,7 +153,7 @@ private _fnc_wp = {
     private _wp = _group addWaypoint [_p, 0];
     _wp setWaypointType _wpType;
     _wp setWaypointBehaviour _beh;
-    _wp setWaypointCombatMode (["YELLOW", "RED"] select (_wpType isEqualTo "SAD"));
+    _wp setWaypointCombatMode (["YELLOW", "RED"] select (_beh isEqualTo "COMBAT"));
     _wp setWaypointSpeed _speed;
     _wp setWaypointFormation _form;
     _wp setWaypointCompletionRadius _done;
@@ -292,9 +295,11 @@ if (count _via >= 2 || {(_leader distance2D _target) > (_radius + 200)}) then {
 };
 // a large town: the nearest block not cleared yet, then the next one
 // (AIC_fnc_sweepBlocks)
+// (setting "steadyAssaults": infantry walks in AWARE, AIC_fnc_attackPace)
+private _inBeh = ["COMBAT", "AWARE"] select (_isInf && {([[side _group] call AIC_fnc_getCommander, "steadyAssaults"] call AIC_fnc_getSetting) isEqualTo true});
 private _block = if (_isInf) then {[_assault, _group, _record] call AIC_fnc_assaultBlock} else {[]};
 if (_block isNotEqualTo []) exitWith {
-    private _wpB = [_block, "SAD", "COMBAT", "LIMITED", "LINE", 30] call _fnc_wp;
+    private _wpB = [_block, "SAD", _inBeh, "LIMITED", "LINE", 30] call _fnc_wp;
     [_group, "setCurrentWaypoint", ([_first, _wpB] select (_first isEqualTo []))] call AIC_fnc_do;
     true
 };
@@ -303,9 +308,9 @@ if (_block isNotEqualTo []) exitWith {
 // (soft-skinned MOTOR groups hold outside built-up cores to avoid ambush)
 private _nearFrac = if (_type == "MOTOR" && {_assault getOrDefault ["urban", false]}) then {0.65} else {0.45};
 private _deepFrac = if (_type == "MOTOR" && {_assault getOrDefault ["urban", false]}) then {0.55} else {0.1};
-private _wpS = [[_radius * _nearFrac, 40] call _lanePos, "SAD", "COMBAT", "LIMITED", ["WEDGE", "LINE"] select _isInf, (_radius * 0.2) max 30] call _fnc_wp;
+private _wpS = [[_radius * _nearFrac, 40] call _lanePos, "SAD", _inBeh, "LIMITED", ["WEDGE", "LINE"] select _isInf, (_radius * 0.2) max 30] call _fnc_wp;
 private _deep = [_radius * _deepFrac, 40] call _lanePos;
-[_deep, "SAD", "COMBAT", "LIMITED", ["WEDGE", "LINE"] select _isInf, (_radius * 0.15) max 25] call _fnc_wp;
+[_deep, "SAD", _inBeh, "LIMITED", ["WEDGE", "LINE"] select _isInf, (_radius * 0.15) max 25] call _fnc_wp;
 [_group, "setCurrentWaypoint", ([_first, _wpS] select (_first isEqualTo []))] call AIC_fnc_do;
 [_deep] call _fnc_turns;
 

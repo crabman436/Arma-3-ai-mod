@@ -46,7 +46,8 @@
  *                          "reconGroup" cleared; the group goes back to
  *                          AWARE / YELLOW. A group under fire since the job
  *                          began (record "lastHit": Hit / FiredNear /
- *                          UnitKilled, not a mere sighting) ends the job the
+ *                          UnitKilled, or "lastPassed": bullets pass close
+ *                          by; not a mere sighting) ends the job the
  *                          same way (the contact is the intel) and falls
  *                          back to its rally point (AIC_fnc_rallyPoint,
  *                          forced RETREAT, away from the nearest enemy).
@@ -145,6 +146,7 @@ if !(_enemies isEqualType []) then { _enemies = []; };
 private _defRadius = [_cmd, "objectiveRadius"] call AIC_fnc_getSetting;
 private _useQRF = ([_cmd, "useQRF"] call AIC_fnc_getSetting) isEqualTo true
     && {([_cmd, "manageGarrisons"] call AIC_fnc_getSetting) isEqualTo true};
+private _steady = ([_cmd, "steadyAssaults"] call AIC_fnc_getSetting) isEqualTo true;
 private _manStatics = ([_cmd, "garrisonManStatics"] call AIC_fnc_getSetting) isEqualTo true;
 private _holdPath = ([_cmd, "garrisonHoldPath"] call AIC_fnc_getSetting) isEqualTo true;
 private _threats = _cmd getOrDefault ["threats", []];
@@ -395,10 +397,11 @@ private _consolidate = [];
             [_group, _side, _taskPos, (time - (_arrive max (_rec getOrDefault ["reconLook", -1]))) max 4] call AIC_fnc_scanGround;
             _rec set ["reconLook", time];
         };
-        // under fire (Hit / FiredNear / UnitKilled, record "lastHit"), not
+        // under fire (Hit / FiredNear / UnitKilled, record "lastHit"; bullets close by from any distance, "lastPassed"), not
         // merely in sight of the enemy: seeing it is the scout's job
         private _hit = _rec getOrDefault ["lastHit", -1e6];
         if !(_hit isEqualType 0) then {_hit = -1e6};
+        _hit = _hit max (_rec getOrDefault ["lastPassed", -1e6]);
         private _seen = _objRec getOrDefault ["reconSeen", -1e6];
         if !(_seen isEqualType 0) then {_seen = -1e6};
         // the way there may take long on foot: the limit grows with it
@@ -759,13 +762,18 @@ private _consolidate = [];
     // the behaviour the current waypoint asks for ("" with none left)
     private _wpBeh = if ((currentWaypoint _group) < count _wps) then {waypointBehaviour [_group, currentWaypoint _group]} else {""};
 
+    // on its way into an attack: in COMBAT or not is AIC_fnc_attackPace's business
+    private _paced = _steady && {_type isEqualTo "INF"} && {_task in ["ATTACK", "REINFORCE", "SUPPORT"]} && {(waypointType [_group, currentWaypoint _group]) isEqualTo "SAD"};
+
     // Lingering combat: the fight is over (nothing for 120 s, no enemy known
     // within 700 m) but the engine keeps the group in COMBAT behaviour,
     // crawling towards a waypoint that asks for AWARE or SAFE. Back to the
-    // pace of its order, at most once per AIC_CALM_REPEAT s (a SAD waypoint
-    // asks for COMBAT itself and is left alone)
+    // pace of its order, at most once per AIC_CALM_REPEAT s (a vehicle's SAD
+    // waypoint asks for COMBAT itself and is left alone; a squad on its way into
+    // an attack is AIC_fnc_attackPace's: it may be in COMBAT on purpose)
     if (!_recent && {behaviour _leader == "COMBAT"}
         && {_wpBeh in ["CARELESS", "SAFE", "AWARE", "STEALTH"]}
+        && {!_paced}
         && {(time - (_rec getOrDefault ["calmTime", -1e6])) > AIC_CALM_REPEAT}
         && {(call _fnc_enemyDist) >= 700}) then {
         _rec set ["calmTime", time];
@@ -845,8 +853,8 @@ private _consolidate = [];
     };
     if (!_far) then { continue };
 
-    // (a SAD waypoint keeps the group in COMBAT on purpose: sweeping is not being stuck)
-    if (_recent || {(call _fnc_enemyDist) < 400} || {behaviour _leader == "COMBAT" && {_wpBeh == "COMBAT"}}) then {
+    // (a SAD waypoint, or AIC_fnc_attackPace on one, keeps the group in COMBAT on purpose: sweeping is not being stuck)
+    if (_recent || {(call _fnc_enemyDist) < 400} || {behaviour _leader == "COMBAT" && {_paced || {_wpBeh == "COMBAT"}}}) then {
         _rec set ["lastMoveTime", time];
         continue;
     };

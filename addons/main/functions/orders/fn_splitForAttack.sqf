@@ -36,11 +36,12 @@ params [
 
 if (!isServer || {count _rec == 0} || {count _target < 2}) exitWith {false};
 
-// not in the middle of a fight
+// not in the middle of a fight, nor once it is on its way in from its start line
 private _leader = [_group, false] call AIC_fnc_groupLeader;
 if (isNull _leader) exitWith {false};
 private _engaged = _rec getOrDefault ["lastEngaged", -1e6];
-if ((_engaged isEqualType 0 && {(time - _engaged) < 60}) || {(behaviour _leader) isEqualTo "COMBAT"}) exitWith {false};
+if ((_engaged isEqualType 0 && {(time - _engaged) < 60}) || {(behaviour _leader) isEqualTo "COMBAT"}
+    || {(waypointType [_group, currentWaypoint _group]) isEqualTo "SAD"}) exitWith {false};
 
 // clearly stronger than what is known there
 private _threats = _cmd getOrDefault ["threats", []];

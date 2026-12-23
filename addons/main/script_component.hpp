@@ -49,6 +49,16 @@
 // group the engine left in COMBAT behaviour after its fight (monitorOrders)
 #define AIC_STUCK_REISSUES 3
 #define AIC_CALM_REPEAT 120
+// pace of an attacking squad (AIC_fnc_attackPace, looked at every PERIOD s): in COMBAT with an enemy seen
+// in the last FRESH s within NEAR m of it or of its goal, and for the first GUESS s closer than EDGE m to
+// the edge of a place the enemy owns (once in AGAIN s); AWARE again after CALM s without shot or sight
+#define AIC_PACE_PERIOD 5
+#define AIC_PACE_NEAR 350
+#define AIC_PACE_FRESH 120
+#define AIC_PACE_CALM 60
+#define AIC_PACE_EDGE 100
+#define AIC_PACE_GUESS 180
+#define AIC_PACE_AGAIN 900
 
 // re-issue tolerances: an objective-less order counts as the same job when
 // the current taskPos is within this distance of the new position.

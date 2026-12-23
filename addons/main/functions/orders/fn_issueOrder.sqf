@@ -841,6 +841,11 @@ if (_task isEqualTo "IDLE") then {
     // a new order starts building occupation over (AIC_fnc_monitorGarrison)
     _record set ["garrisonToken", -1];
     _record set ["garrisonDone", false];
+    // attacking infantry: steady while nobody is there, in COMBAT when somebody is
+    if (_ok && {_type isEqualTo "INF"} && {_task in ["ATTACK", "REINFORCE", "SUPPORT"]}
+        && {([_cmd, "steadyAssaults"] call AIC_fnc_getSetting) isEqualTo true}) then {
+        [_cmd, _group, _record, _group getVariable ["AIC_orderToken", 0]] spawn AIC_fnc_attackPace;
+    };
 };
 _record set ["lastPos", getPosATL _leader];
 _record set ["lastMoveTime", time];

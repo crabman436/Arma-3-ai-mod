@@ -4,7 +4,8 @@
  *   Orders a group to attack an area. Clears existing waypoints, then
  *   adds a type-aware MOVE approach waypoint short of the target and a
  *   SEEK AND DESTROY waypoint at the target.
- *     INF          : approach 250 m out, WEDGE, AWARE -> SAD COMBAT/RED
+ *     INF          : approach 250 m out, WEDGE, AWARE -> SAD AWARE/YELLOW
+ *                    (COMBAT/RED with an enemy near: AIC_fnc_attackPace)
  *     MOTOR        : road-snapped approach 450 m out (stand-off; the crew
  *                    fights from its vehicles, it does not dismount),
  *                    COLUMN, AWARE, NORMAL -> SAD COMBAT/RED
@@ -132,8 +133,9 @@ if (_type == "INF") then {
 };
 private _wpS = _group addWaypoint [_sadPos, 0];
 _wpS setWaypointType "SAD";
-_wpS setWaypointBehaviour "COMBAT";
-_wpS setWaypointCombatMode "RED";
+private _steady = _type == "INF" && {([[side _group] call AIC_fnc_getCommander, "steadyAssaults"] call AIC_fnc_getSetting) isEqualTo true};
+_wpS setWaypointBehaviour (["COMBAT", "AWARE"] select _steady);
+_wpS setWaypointCombatMode (["RED", "YELLOW"] select _steady);
 _wpS setWaypointSpeed (switch (true) do {
     case (_isAir): {"FULL"};
     case (_type in ["MECH", "ARMOR"]): {"LIMITED"};
