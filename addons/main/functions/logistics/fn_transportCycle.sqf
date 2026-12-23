@@ -36,14 +36,9 @@
               fallback (AIC_PICKUP_LAST_MEN s when no more than a quarter
               are missing: a full truck does not stand in the open for one
               man) -> with at least half aboard the stragglers become a
-              new group and the ride goes on, otherwise it is aborted. The
-              stragglers' group gets its record at once
-              (AIC_fnc_newGroupRecord, event handlers, "groups"), with the
-              squad's "home", no ride for AIC_RIDE_ABORT_COOLDOWN
-              s ("rideAbortTime"), and the squad's final order on foot. The
-              two share the squad's "initialSize" and "power" and are teams
-              of one squad ("teamId", "rejoin") until AIC_fnc_teamCycle puts
-              them together again (setting "dynamicSquads").
+              new group and the ride goes on (AIC_fnc_leaveBehind: the
+              squad's final order on foot, no ride for
+              AIC_RIDE_ABORT_COOLDOWN s), otherwise it is aborted.
             - A transport past its LOAD waypoint with troops still outside is
               sent back to it, so it never leaves without them.
             - Cargo under fire with nobody aboard and the vehicle not near, or
@@ -1022,65 +1017,14 @@ private _fnc_boardFallback = {
             } else {
                 private _fbAge = time - (_rec getOrDefault ["getInFallbackTime", time]);
                 if (_fbAge > ([180, AIC_PICKUP_LAST_MEN] select ((_aboard * 4) >= (count _units * 3)))) exitWith {
-                    // (the split below takes men who are local: a squad on a headless client
-                    // comes home first, the ride is not called off for one man)
-                    if (!local _grp && { (_aboard * 2) >= count _units } && { _fbAge < 300 } && { !([_rec, 300] call AIC_fnc_callHome) }) exitWith {};
                     private _left = _units select { objectParent _x isNotEqualTo _veh };
-                    if (local _grp && { (_aboard * 2) >= count _units } && { (_left findIf { !local _x }) < 0 }) then {
-                        // most are aboard (and stragglers are local so joinSilent
-                        // runs synchronously): go without them, they become a group
+                    if ((_aboard * 2) >= count _units) then {
+                        // most are aboard: go without them, they become a group
                         // of their own and get new orders
-                        { [_x, "unassignVehicle"] call AIC_fnc_do; } forEach _left;
-                        [_left, "orderGetIn", false] call AIC_fnc_do;
-                        private _sGrp = createGroup [_side, true];
-                        if (!isNull _sGrp) then { _left joinSilent _sGrp; };
-                        if (isNull _sGrp || { ((units _sGrp) findIf { alive _x }) < 0 }) exitWith {
-                            if (!isNull _sGrp) then { deleteGroup _sGrp; };
-                            // no group can be made (group limit / empty): no split, the ride is called off
+                        if !([_cmd, _grp, _left, _tGroup] call AIC_fnc_leaveBehind) then {
+                            // no group can be made (group limit): no split, the ride is called off
                             [_grp, _rec, _veh, "stragglers could not be split off", true] call _fnc_abortRide;
                         };
-                        { _sGrp setVariable [_x, _grp getVariable [_x, false]]; } forEach ["AIC_noDynSim", "AIC_noCache", "AIC_keep", "AIC_noHC"];
-                        // a record at once, so the stragglers follow their
-                        // squad's order instead of idling home-less
-                        private _sRec = [_sGrp, _cmd] call AIC_fnc_newGroupRecord;
-                        _sRec set ["home", _rec getOrDefault ["home", ""]];
-                        _sRec set ["rideAbortTime", time];
-                        { if (_x in _rec) then { _sRec set [_x, _rec get _x]; }; } forEach ["morale", "leaderLost", "leaderLostTime", "brokenUntil", "brokenPos"];
-                        // two teams of one squad now, each with its share of the numbers
-                        // (as AIC_fnc_splitGroup; AIC_fnc_teamCycle puts them together again):
-                        // those left behind are not dead
-                        private _all = count _units;
-                        private _initial = (_rec getOrDefault ["initialSize", _all]) max _all;
-                        private _power = _rec getOrDefault ["power", 0];
-                        private _team = _rec getOrDefault ["teamId", 0];
-                        if (_team < 1 && { ([_cmd, "dynamicSquads"] call AIC_fnc_getSetting) isEqualTo true }) then {
-                            _team = (_cmd getOrDefault ["teamCounter", 0]) + 1;
-                            _cmd set ["teamCounter", _team];
-                        };
-                        {
-                            _x params ["_r", "_size"];
-                            _r set ["initialSize", (round (_initial * _size / _all)) max _size];
-                            _r set ["power", _power * _size / _all];
-                            _r set ["strength", _rec getOrDefault ["strength", 1]];
-                            _r set ["teamId", _team];
-                            _r set ["teamTime", time];
-                            if (_team > 0) then { _r set ["rejoin", true]; };
-                        } forEach [[_sRec, count _left], [_rec, _all - count _left]];
-                        _groupData set [hashValue _sGrp, _sRec];
-                        [_cmd, _sGrp] call AIC_fnc_attachGroupEHs;
-                        _cmd set ["groups", (_cmd getOrDefault ["groups", []]) + [_sGrp]];
-                        private _sFinal = _rec getOrDefault ["final", createHashMap];
-                        if !(_sFinal isEqualType createHashMap) then { _sFinal = createHashMap; };
-                        private _sTask = _sFinal getOrDefault ["task", "DEFEND"];
-                        if (!(_sTask isEqualType "") || { _sTask in ["", "TRANSPORT", "TRANSPORTED", "IDLE"] }) then { _sTask = "DEFEND"; };
-                        private _sPos = _sFinal getOrDefault ["pos", []];
-                        if !([_sPos] call _fnc_validPos) then { _sPos = []; };
-                        private _sObj = _sFinal getOrDefault ["objective", ""];
-                        if !(_sObj isEqualType "") then { _sObj = ""; };
-                        [_cmd, _sGrp, _sTask, _sPos, _sObj, true] call AIC_fnc_issueOrder;
-                        ["%1: %2 leaves without %3 of group %4 (%5 aboard)", [
-                            _side, groupId _tGroup, count _left, groupId _grp, _aboard
-                        ]] call AIC_fnc_log;
                     } else {
                         [_grp, _rec, _veh, format ["only %1/%2 boarded", _aboard, count _units], true] call _fnc_abortRide;
                     };
