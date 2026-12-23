@@ -158,6 +158,7 @@ change needs: `python tests/choose-tests.py`.
 
 | Test | Min | What it is about |
 |---|---|---|
+| t_fort_unseen | ? | a place digs in while a player looks on (AIC_fnc_fortifyCycle): what he could see waits, after five minutes only what is near him does, and nothing is dropped for it |
 | t_fortify | 1.0 | AIC_fnc_fortifyCycle / fortifyPlan: the held airfield base and a town dig in; placement rules, manning, service point, reuse by the next owner |
 | t_para_flow | 7.3 | a whole paradrop ride: findTransport picks the transport plane at the held airfield, the squad walks to it and boards, the plane flies to the drop zone, the stick jumps, the squad lands and takes its order, the plane lands ... |
 | t_heli_ride | 7.5 | a whole helicopter ride: a squad near the airbase ordered to defend a town 4 km away gets the base's transport helicopter (issueOrder -> findTransport -> orderTransport), boards, flies, is set down short of the town, takes ... |

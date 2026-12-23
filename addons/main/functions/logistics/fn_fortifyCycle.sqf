@@ -27,7 +27,10 @@
         Nothing is put where somebody stands
         or a vehicle drives past, nor on a parking place given to a vehicle:
         that item goes to the end of the plan, and after AIC_FORT_TRIES cycles
-        with nothing else left to do it is dropped. A place the side loses has its plan dropped;
+        with nothing else left to do it is dropped. What a player could see
+        appear (AIC_fnc_unseen) waits too, for AIC_FORT_UNSEEN s from the first
+        pass at the place (record "fort" key "since"); after that no player
+        may be within AIC_FORT_SIGHT m of it. A place the side loses has its plan dropped;
         retaken, it is planned again and what still stands is reused. Before an item is made, what stands there is
         reused: a static weapon of any class within 3 m or an object of the
         same class within 1.2 m counts as built. An empty static weapon another side's
@@ -90,6 +93,7 @@ private _count = 0;
 private _dangers = ((_cmd getOrDefault ["knownEnemies", []]) + (_cmd getOrDefault ["threats", []]))
     select { _x isEqualType createHashMap && { (_x getOrDefault ["pos", []]) isEqualType [] } && { count (_x get "pos") >= 2 } };
 private _made = 0;
+private _players = ((allPlayers - entities "HeadlessClient_F") + (missionNamespace getVariable ["AIC_watchers", []])) select { alive _x };
 private _step = [AIC_FORT_PER_CYCLE, AIC_READY_STEP] select _start;
 
 // nobody stands or drives where this is to be put, and no vehicle is to park there (`_parked`)
@@ -228,23 +232,37 @@ _order sort false;
     private _share = (_obj getOrDefault ["fortShare", [0, 1e9]]) select 1;
     private _places = _obj getOrDefault ["parkPlaces", []];
     private _parked = ((keys (_obj getOrDefault ["parkClaims", createHashMap])) apply { (_places param [_x, [[]]]) select 0 }) select { _x isNotEqualTo [] };
+    // (nothing appears before the eyes of a player: it waits a while for him to look or go elsewhere)
+    private _long = !_start && { (time - (_fort getOrDefault ["since", time, true])) > AIC_FORT_UNSEEN };
+    private _waits = false;
+    private _look = 0; // how far the plan has been looked through this time
+    private _fnc_hidden = {
+        params ["_p", "_cls"];
+        [[_p], [2, 5] select (_cls isEqualTo AIC_FORT_TOWER)] call AIC_fnc_unseen
+            || { _long && { (_players findIf { (_x distance2D _p) < AIC_FORT_SIGHT }) < 0 } }
+    };
     while { (_fort get "next") < (count _items) && { _made < _step } && { _count < _max } && { count _objects < _share } } do {
-        // the next one with nobody in the way comes first, at the start one that nobody sees
-        // either (the camo net is no hurry: the last one)
+        // the next one with nobody in the way and that nobody sees comes first (the camo net is
+        // no hurry: the last one)
         private _next = _fort get "next";
-        private _j = _next;
-        if (_start) then { _j = _next max (_fort getOrDefault ["look", 0]); };
+        private _again = _look > 0;
+        private _j = _next max (if (_start) then { _fort getOrDefault ["look", 0] } else { _look });
         while {
             _j < count _items && {
                 (_items select _j) params ["", "_cls", "_p"];
                 if (_p isEqualTo "PARK") then { _start || { _next < (count _items) - 1 } } else {
-                    !([_p, _cls] call _fnc_free) || { _start && { !([[_p], [2, 5] select (_cls isEqualTo AIC_FORT_TOWER)] call AIC_fnc_unseen) } }
+                    !([_p, _cls] call _fnc_free) || {
+                        private _seen = !([_p, _cls] call _fnc_hidden);
+                        if (_seen && { !_long }) then { _waits = true; };
+                        _seen
+                    }
                 }
             }
         } do { _j = _j + 1; };
-        if (_start) then { _fort set ["look", _j + 1]; };
+        if (_start) then { _fort set ["look", _j + 1]; } else { _look = _j + 1; };
         if (_j >= count _items) exitWith {
-            if (_start) exitWith {};
+            // (a try is a cycle that finds nothing to do, but not one in which a player looks on)
+            if (_start || { _again } || { _waits }) exitWith {};
             private _tries = (_fort getOrDefault ["tries", 0]) + 1;
             _fort set ["tries", _tries];
             if (_tries < AIC_FORT_TRIES) exitWith {};
