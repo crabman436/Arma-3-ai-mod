@@ -4,13 +4,15 @@
  *   A squad on foot on a long march keeps clear of the places the enemy is
  *   known to hold (setting "walkRound"; vehicles: AIC_fnc_safeRoads). Its next
  *   waypoint gets another one before it, beside the place in the way
- *   (AIC_fnc_footWay). Asked once for every order, and again when a place has
- *   become known since; if there is no way round, it goes straight on.
+ *   (AIC_fnc_footWay). Asked once for every leg of an order (the way to the
+ *   assembly area, the way on from there), and again when the places known have
+ *   changed since; if there is no way round, it goes on as it was.
  *   Called by AIC_fnc_monitorOrders for squads on the march (ATTACK, REINFORCE,
  *   DEFEND, RTB) that are not in contact: feints, patrols, scouts, lookouts and
  *   ambushes belong near the enemy, and a retreat finds its own way
  *   (AIC_fnc_orderRetreat).
- *   Record key "walkRound": [order token, the places asked about, the point or []].
+ *   Record key "walkRound": [order token, the places asked about, the point or [],
+ *   the goal asked about].
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -33,9 +35,8 @@ params [["_cmd", createHashMap, [createHashMap]], ["_group", grpNull, [grpNull]]
 if (!isServer || {isNull _group} || {_places isEqualTo []}) exitWith {false};
 private _token = _group getVariable ["AIC_orderToken", 0];
 private _entry = _rec getOrDefault ["walkRound", []];
-if (_entry isEqualTo [] || {(_entry select 0) isNotEqualTo _token}) then {_entry = [_token, [], []]};
-_entry params ["", "_asked", "_point"];
-if ((_places findIf {!((_x select 0) in _asked)}) < 0) exitWith {false};
+if (_entry isEqualTo [] || {(_entry select 0) isNotEqualTo _token}) then {_entry = [_token, [], [], []]};
+_entry params ["", "_asked", "_point", "_goal"];
 
 private _leader = [_group, false] call AIC_fnc_groupLeader;
 private _i = currentWaypoint _group;
@@ -43,8 +44,10 @@ if (isNull _leader || {_i >= count waypoints _group}) exitWith {false};
 // (the point of the last answer is no goal: the way is looked at anew from here)
 private _old = _point isNotEqualTo [] && {((waypointPosition [_group, _i]) distance2D _point) < 5} && {_i + 1 < count waypoints _group};
 private _to = waypointPosition [_group, _i + parseNumber _old];
+private _known = _places apply {_x select 0};
+if (_asked isEqualTo _known && {_goal isEqualTo (_to select [0, 2])}) exitWith {false};
 private _from = getPosATL _leader;
-_rec set ["walkRound", [_token, _places apply {_x select 0}, _point]];
+_rec set ["walkRound", [_token, _known, _point, _to select [0, 2]]];
 
 private _others = if (count _target < 2) then {_places} else {_places select {((_x select 0) distance2D _target) > 1}};
 ([_cmd, _from, _to, "", [_others]] call AIC_fnc_footWay) params ["_answer", "_via", "_m"];
@@ -53,7 +56,15 @@ if (_answer isEqualTo "NONE") exitWith {
     ["%1: group %2 finds no way round the enemy between %3 and %4, it goes on", [_side, groupId _group, mapGridPosition _from, mapGridPosition _to]] call AIC_fnc_log;
     false
 };
-if (_answer isEqualTo "DIRECT") exitWith {false};
+if (_answer isEqualTo "DIRECT") exitWith {
+    // nothing in the way any more: the old point has had its day
+    if (_old) then {
+        deleteWaypoint [_group, _i];
+        [_group, "setCurrentWaypoint", [_group, _i]] call AIC_fnc_do;
+        (_rec get "walkRound") set [2, []];
+    };
+    _old
+};
 
 private _next = [_group, _i + parseNumber _old];
 private _like = [waypointBehaviour _next, waypointCombatMode _next, waypointSpeed _next, waypointFormation _next];

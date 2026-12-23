@@ -64,6 +64,25 @@ private _stage = _st getPos [400, _st getDir _s1];
 private _near = [_on, _s1, _stage, ""] call AIC_fnc_footWay;
 [_id, (_own select 0) isEqualTo "DIRECT" && { (_near select 0) isEqualTo "DIRECT" }, format ["the held place is the target: %1; an assembly area 200 m before it: %2", _own select 0, _near select 0]] call AIC_T_check;
 
+// an order with two legs (assembly area, then on from there): the first is clear, the second leads past a held place;
+// when that place is free again and another one is held, far away, the point goes
+private _pair = [west, [3000, 0] call AIC_T_at, 2] call AIC_T_squad;
+private _legs = [[3000, 300], [3000, 2000]] apply { _pair addWaypoint [_x call AIC_T_at, 0] };
+private _before = count waypoints _pair;
+private _by = [[[3060, 1200] call AIC_T_at, 500]];
+private _far = [[[3000, -3000] call AIC_T_at, 500]];
+private _r2 = createHashMap;
+private _said = [];
+{
+    _x params ["_leg", "_list"];
+    if (_leg isNotEqualTo []) then { _pair setCurrentWaypoint _leg };
+    sleep 0.5;
+    _said pushBack [[_on, _pair, _r2, _list] call AIC_fnc_walkRound, count waypoints _pair - _before];
+} forEach [[_legs select 0, _by], [_legs select 1, _by], [[], _by], [[], _far]];
+[_id, _said isEqualTo [[false, 0], [true, 1], [false, 1], [true, 0]], format ["two legs: the first is clear, the second goes round, asked once, and the point goes when the place is free: %1", _said]] call AIC_T_check;
+{ deleteVehicle _x } forEach (units _pair);
+deleteGroup _pair;
+
 // --- 2. what it costs: 45 orders, twelve held places
 private _twelve = [];
 for "_i" from 0 to 11 do { _twelve pushBack [_z vectorAdd [-3000 + 550 * _i, 500 * (_i % 3), 0], 500] };

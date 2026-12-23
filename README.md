@@ -2191,8 +2191,9 @@ enemy is known to hold: it goes round, 300 m from the edge of it, by one point
 beside it. It turns off on the way too, when it becomes known only then that the
 place is held. The way round may be twice as long as the straight one, and 1500 m
 longer at most; if there is none, the squad goes straight on. A town nobody has
-reported as held is not avoided, and neither is the target itself. Feints,
-patrols, scouts, lookouts and ambushes go where they are sent.
+reported as held is not avoided, unless the own side is about to attack it. The
+target itself is never avoided. Feints, patrols, scouts, lookouts and ambushes go
+where they are sent.
 
 **Quick-reaction forces** (`useQRF`, with `manageGarrisons`). Every base the
 general holds with at least two (`qrfMinVehicleGroups`) motorised or mechanised
