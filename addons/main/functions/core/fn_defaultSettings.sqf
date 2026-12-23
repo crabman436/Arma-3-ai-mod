@@ -133,6 +133,9 @@ createHashMapFromArray [
     ["useRecon", true],
     // what a group sees reaches the commander late and roughly (AIC_fnc_gatherIntel)
     ["lateReports", true],
+    // known anti-air is remembered, and shelled or attacked before aircraft go
+    // in where it stands (AIC_fnc_airDefenceCycle)
+    ["airDefenceFirst", true],
     ["useMorale", true],
     ["orderDelay", 1.0],
     ["nightAssaults", true],

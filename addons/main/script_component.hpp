@@ -541,6 +541,26 @@
 #define AIC_AMMO_OUT 0.15
 #define AIC_AMMO_REACH 250
 #define AIC_AMMO_SQUAD 0.25
+
+// ---------------------------------------------------------------- air defences first
+// (AIC_fnc_airDefenceCycle) s a known anti-air vehicle / shoulder launcher is
+// remembered after it was last seen; s a site stays wanted after it kept an
+// aircraft away, m from what we attack within which it is wanted anyway;
+// position error (m) up to which the guns fire; missions before the ground
+// forces take over, s between two; rounds a gun at a vehicle / at men; s after
+// the last shell men with launchers keep their heads down; m from the ground
+// forces within which they attack a site
+#define AIC_AA_MEMORY 900
+#define AIC_AA_MEMORY_MEN 300
+#define AIC_AA_WANTED 300
+#define AIC_AA_FRONT 2500
+#define AIC_AA_AIM 75
+#define AIC_AA_STRIKES 3
+#define AIC_AA_AGAIN 90
+#define AIC_AA_ROUNDS 6
+#define AIC_AA_ROUNDS_MEN 4
+#define AIC_AA_QUIET 120
+#define AIC_AA_HUNT 3000
 // late and rough reports (AIC_fnc_gatherIntel): s until a sighting reaches the
 // commander (at once within HQ m of him), how far off its position is at most,
 // how rough the first estimate of its strength, what an old report still weighs

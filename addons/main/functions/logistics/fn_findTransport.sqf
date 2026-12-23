@@ -164,21 +164,17 @@ if (_fresh) then {
     private _planeBlocked = false;
     if (_useAir && { _heliWeather }) then {
         {
-            if (_x isEqualType createHashMap) then {
-                private _aa = _x getOrDefault ["aaLevel", 0];
-                private _stamp = _x getOrDefault ["lastSeen", _x getOrDefault ["newestSeen", -1e6]];
-                private _p = _x getOrDefault ["pos", []];
-                if (_aa isEqualType 0 && { _aa >= 1 } && { _stamp isEqualType 0 } && { (time - _stamp) <= 120 } && { _p isEqualType [] } && { count _p >= 2 }) then {
-                    private _dDest = _p distance2D _dest;
-                    private _dCargo = _p distance2D _cargoPos;
-                    if (_aa >= 2) then {
-                        if (_dDest <= 2200 || { _dCargo <= 2200 }) then { _heliBlocked = true; };
-                        if (_dDest <= 1400) then { _planeBlocked = true; };
-                    };
-                    if (_dDest <= 1100 || { _dCargo <= 1100 }) then { _heliAaWarn = true; };
-                };
+            _x params ["_p", "_aa", "_site"];
+            private _dDest = _p distance2D _dest;
+            private _near = _dDest min (_p distance2D _cargoPos);
+            if (_aa >= 2) then {
+                if (_near <= 2200) then { _heliBlocked = true; };
+                if (_dDest <= 1400) then { _planeBlocked = true; };
             };
-        } forEach ((_cmd getOrDefault ["threats", []]) + (_cmd getOrDefault ["knownEnemies", []]));
+            if (_near <= 1100) then { _heliAaWarn = true; };
+            // a ride that would go by air: the guns clear the way for the next one
+            if (_preferHeli && { _near <= ([1100, 2200] select (_aa >= 2)) }) then { _site set ["wanted", time]; };
+        } forEach ([_cmd] call AIC_fnc_airDefences);
     };
     _queued = [_cmd] call AIC_fnc_queuedGroups;
     if !(_queued isEqualType createHashMap) then { _queued = createHashMap; };

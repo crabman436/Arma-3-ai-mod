@@ -138,6 +138,8 @@ class CfgFunctions
             class tasksAir {};
             class airReveal {};
             class airDefence {};
+            class airDefences {};
+            class airDefenceCycle {};
             class airfields {};
             class heldAirfield {};
             class rearmCycle {};
