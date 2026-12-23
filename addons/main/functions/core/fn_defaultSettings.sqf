@@ -134,6 +134,8 @@ createHashMapFromArray [
     // column, armour first; empty trucks go home together (AIC_fnc_loadingPlace,
     // AIC_fnc_joinColumn, AIC_fnc_columnWatch)
     ["orderOfMarch", true],
+    // vehicles drive round the places the enemy holds, or squads get off before them (AIC_fnc_safeRoads)
+    ["safeRoads", true],
     ["useVehicleParks", true],
     ["spreadParking", true],
     // vehicles stuck on small things back off or are set beside them (AIC_fnc_freeVehicles)

@@ -205,7 +205,11 @@ private _escorts = ([_cmd, "convoyEscorts"] call AIC_fnc_getSetting) isEqualTo t
     if (_escorts && {_enemies isNotEqualTo [] || {_attacked isNotEqualTo []}}) then {
         private _dangers = +_enemies;
         {_dangers pushBackUnique _x} forEach ([_cmd] call AIC_fnc_dangerSpot);
-        ([_cmd, _mainPos, _pos, _dangers] call AIC_fnc_safeRoute) params ["_state", "_points", "_m"];
+        // (round the places the enemy holds as well, if there is such a road)
+        private _places = if (([_cmd, "safeRoads"] call AIC_fnc_getSetting) isEqualTo true) then {[_cmd, _mainPos, _pos] call AIC_fnc_roadDangers} else {[]};
+        private _answer = [_cmd, _mainPos, _pos, _dangers + _places] call AIC_fnc_safeRoute;
+        if ((_answer select 0) isEqualTo "NONE" && {_places isNotEqualTo []}) then {_answer = [_cmd, _mainPos, _pos, _dangers] call AIC_fnc_safeRoute};
+        _answer params ["_state", "_points", "_m"];
         if (_state isEqualTo "WAIT") then {continue};
         if (_state in ["DIRECT", "VIA"]) then {
             _via = _points;

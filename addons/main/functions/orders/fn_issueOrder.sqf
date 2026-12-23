@@ -788,6 +788,8 @@ if (_type in ["INF", "MOTOR", "MECH", "ARMOR"] && {_task isNotEqualTo "IDLE"}) t
     if (_march && {_task == "ATTACK"} && {_type != "INF"} && {_objective isNotEqualTo ""} && {_marchDest isNotEqualTo _pos}) then {
         [_cmd, _group, _marchDest, _objective] call AIC_fnc_joinColumn;
     };
+    // round the places the enemy holds (not on the way out of a fight)
+    if (_march && {_type != "INF"} && {_task != "RETREAT"}) then {[_cmd, _group, _marchDest] call AIC_fnc_safeRoads};
 };
 
 // Static/arty groups return false from movement orders but still hold the
