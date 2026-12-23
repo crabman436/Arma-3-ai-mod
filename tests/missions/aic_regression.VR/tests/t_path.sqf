@@ -58,6 +58,16 @@ waitUntil { sleep 1; (call _fnc_held) isEqualTo [] || { time - _t > 45 } };
 [_id, (call _fnc_held) isEqualTo [] && { call _fnc_pathOn }, format ["an enemy in sight gives the pathfinding back (after %1 s)", round (time - _t)]] call AIC_T_check;
 { deleteVehicle _x; } forEach units _e;
 
+// a held man who joins another squad gets his pathfinding back with its next order
+call _fnc_calm;
+private _man = (call _fnc_held) param [0, objNull];
+private _g2 = [west, _pos getPos [90, 180], 2] call AIC_T_squad;
+[_man] joinSilent _g2;
+sleep 0.5;
+private _off = !isNull _man && { !(_man checkAIFeature "PATH") };
+[_g2] call AIC_fnc_clearWaypoints;
+[_id, _off && { (group _man) isEqualTo _g2 } && { _man checkAIFeature "PATH" }, "a held man who joined another squad can walk after its next order"] call AIC_T_check;
+
 // a new order frees everybody
 call _fnc_calm;
 private _before = count (call _fnc_held);

@@ -3,7 +3,8 @@
  * Description:
  *   The free truck best suited for an errand (server; AIC_fnc_errandStart):
  *   a group that is only a transport, idle or in garrison, its driver and
- *   nobody else aboard. Without a cargo asked for, trucks that carry none
+ *   nobody else aboard, no enemies known near it (it would turn back at
+ *   once, AIC_fnc_errandState). Without a cargo asked for, trucks that carry none
  *   come first and a supply truck is only taken when the side has another
  *   with the same cargo; of those the nearest.
  *
@@ -21,6 +22,8 @@
  * Example:
  *   private _found = [_cmd, _pos, 3000, "ammo"] call AIC_fnc_errandTruck;
  */
+
+#include "\z\aic\addons\main\script_component.hpp"
 
 params [["_cmd", createHashMap, [createHashMap]], ["_pos", [], [[]]], ["_dist", 3000, [0]], ["_cargo", "", [""]], ["_seats", 0, [0]]];
 
@@ -41,6 +44,7 @@ private _kinds = createHashMap;
         || {((crew _v) findIf {isPlayer _x || {(group _x) isNotEqualTo _g}}) >= 0}
         || {_seats > 0 && {(_v emptyPositions "cargo") < _seats}}) then {continue};
     if (_cargo isNotEqualTo "" && {!(_cargo in _roles) || {([getRepairCargo _v, getFuelCargo _v, getAmmoCargo _v] select (["repair", "fuel", "ammo"] find _cargo)) < 0.2}}) then {continue};
+    if (([_cmd, getPosATL _v, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []) then {continue};
     _trucks pushBack [_x, _v, _roles];
 } forEach (values (_cmd getOrDefault ["groupData", createHashMap]));
 
