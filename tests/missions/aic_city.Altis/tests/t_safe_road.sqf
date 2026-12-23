@@ -104,7 +104,7 @@ private _sides = [["DetourTarget", _nPos, 400, independent] call _fnc_place];
 {
     private _out = _x;
     { _sides pushBack ([format ["DetourSide%1_%2", _out, _x], _nPos getPos [_out + 200, (_hq getDir _nPos) + _x], 250, independent] call _fnc_place) } forEach [90, -90];
-} forEach AIC_ROUTE_OUT;
+} forEach (AIC_ROUTE_OUT select [0, 2]); // (the way farthest out is open)
 private _added = [];
 private _beyond = 0;
 private _through = [];
