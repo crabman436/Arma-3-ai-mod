@@ -56,6 +56,8 @@ while {_rest > 0 && {alive _gun} && {alive gunner _gun} && {(_gun getVariable ["
     if (([_mag, "HE"] call AIC_fnc_artilleryMagScore) >= 0 && {
         ((_aim nearEntities [["CAManBase", "LandVehicle"], 150]) findIf {alive _x && {(side group effectiveCommander _x) isEqualTo _side}}) >= 0
     }) exitWith {};
+    // (the assault there has gone in: AIC_fnc_supportCycle, setting "firePlan")
+    if (([_mag, "HE"] call AIC_fnc_artilleryMagScore) >= 0 && {[_cmd, _aim] call AIC_fnc_fireLifted}) exitWith {};
     _tries = _tries + 1;
     _last = time;
     [_gun, "doArtilleryFire", [_aim, _mag, _rest]] call AIC_fnc_do;

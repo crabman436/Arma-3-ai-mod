@@ -173,6 +173,8 @@ class CfgFunctions
             class onRunway {};
             class flyingWeather {};
             class fireMission {};
+            class firePlan {};
+            class fireLifted {};
             class finishMission {};
             class tasksAir {};
             class airReveal {};

@@ -162,10 +162,13 @@ private _fired = (_now - (_cmd getOrDefault ["lastAirDefenceFire", -1e6])) < 60;
         if (_guns isEqualTo []) then {continue};
         (_guns select 0) params ["_gun", "_mags"];
         private _eta = _gun getArtilleryETA [_pos, _mags select 0];
+        private _rec = _groupData getOrDefault [hashValue _x, createHashMap];
+        private _lastHE = _rec getOrDefault ["lastHE", -1e6];
         if ([_cmd, _x, _pos, _rounds, "HE", false, 0, ((_site get "err") max 15) min 60] call AIC_fnc_fireMission) exitWith {
             _fired = true;
             _cmd set ["lastAirDefenceFire", _now];
             _cmd set ["lastArtyTime", _lastArty];
+            _rec set ["lastHE", _lastHE];
             _site set ["strikes", _strikes + 1];
             _site set ["struck", _now];
             // shells on their heads: they shoot at nothing for a while
