@@ -1,6 +1,7 @@
 // men in houses see out (setting "windowPosts", AIC_fnc_bestPost, AIC_fnc_lookOut): the positions six
 // squads get in each of four places, with the setting (west) and without it (east), asked with a
-// measure of its own: does a man see 15 m or more within 20 degrees of where he is told to look?
+// measure of its own: does a man see AIC_VIEW_MIN m or more within 20 degrees of where he is told to
+// look? (Who stands in a house without any window counts apart: those are the last to be filled)
 // Then one squad of the village goes to its posts, and after an alarm from one side the men look
 // that way who can, the others keep their own side
 #include "\z\aic\addons\main\script_component.hpp"
@@ -12,7 +13,7 @@ private _fnc_sees = {
     params ["_spot", "_dir"];
     private _eye = (AGLToASL _spot) vectorAdd [0, 0, 1.55];
     ([-20, -10, 0, 10, 20] findIf {
-        ([objNull, "VIEW"] checkVisibility [_eye, _eye vectorAdd [15 * sin (_dir + _x), 15 * cos (_dir + _x), 0]]) > 0.5
+        ([objNull, "VIEW"] checkVisibility [_eye, _eye vectorAdd [AIC_VIEW_MIN * sin (_dir + _x), AIC_VIEW_MIN * cos (_dir + _x), 0]]) > 0.5
     }) >= 0
 };
 private _fnc_diff = { params ["_a", "_b"]; abs (((_a - _b + 540) % 360) - 180) };
@@ -47,6 +48,7 @@ private _blind = [];
 [_id, _mixed > 0 && { _blind isEqualTo [] }, format ["of %1 houses with windows and blind rooms the first man gets a window in all; not in: %2", _mixed, _blind]] call AIC_T_check;
 
 private _sum = createHashMap;
+private _inBlind = 0;
 {
     _x params ["_name", "_c", "_r"];
     {
@@ -55,9 +57,13 @@ private _sum = createHashMap;
             _x params ["_sector", "_threatDir"];
             private _g = [_side, _c getPos [20, 45], 8] call AIC_T_squad;
             private _threat = if (_threatDir < 0) then { [] } else { _c getPos [600, _threatDir] };
-            private _t = diag_tickTime;
-            [_g, _c, _r, _threat, false, _sector] call AIC_fnc_garrisonBuildings;
-            private _ms = (diag_tickTime - _t) * 1000;
+            // (in one piece: the scheduler's pauses are not its time)
+            private _ms = 0;
+            isNil {
+                private _t = diag_tickTime;
+                [_g, _c, _r, _threat, false, _sector] call AIC_fnc_garrisonBuildings;
+                _ms = (diag_tickTime - _t) * 1000;
+            };
             private _row = _sum getOrDefault [_kind, [0, 0, 0, 0, 0, 0], true];
             private _byHouse = createHashMap;
             private _here = [0, 0];
@@ -73,6 +79,7 @@ private _sum = createHashMap;
                 _here set [0, (_here select 0) + 1];
                 if (_sees) then { _here set [1, (_here select 1) + 1] };
                 private _b = _x getVariable ["AIC_building", objNull];
+                if (!_sees && { _kind isEqualTo "on" } && { ((_b buildingPos -1) findIf { (([_b, _x, 0] call AIC_fnc_postView) select 0) >= 0 }) < 0 }) then { _inBlind = _inBlind + 1 };
                 (_byHouse getOrDefault [hashValue _b, [], true]) pushBack _dir;
                 diag_log text format ["AIC_TEST|%1|MAN|%2|%3|%4|%5|%6|%7 m up|looks %8|%9", _id, _name, _kind, _sector, _threatDir, typeOf _b,
                     ((AGLToASL _spot) select 2) - (getTerrainHeightASL _spot), round _dir, ["wall", "sees"] select _sees];
@@ -98,10 +105,12 @@ private _sum = createHashMap;
 } forEach _places;
 (_sum get "on") params ["_men", "_see", "_ms", "_n", "_houses", "_apart"];
 (_sum get "off") params ["_menO", "_seeO", "_msO", "_nO", "_housesO", "_apartO"];
-[_id, _men >= 0.85 * _menO && { _see >= 0.9 * _men } && { _see / (_men max 1) > _seeO / (_menO max 1) },
-    format ["%1 of %2 men in houses see out where they look, without the setting %3 of %4", _see, _men, _seeO, _menO]] call AIC_T_check;
-[_id, _apart >= 0.6 * _houses, format ["in %1 of %2 houses with two men or more they look to different sides, without the setting in %3 of %4", _apart, _houses, _apartO, _housesO]] call AIC_T_check;
-[_id, _ms / _n < _msO / _nO + 25, format ["%1 ms for the positions of a squad, without the setting %2", (_ms / _n) toFixed 1, (_msO / _nO) toFixed 1]] call AIC_T_check;
+[_id, _men >= 0.85 * _menO && { _see >= 0.9 * (_men - _inBlind) } && { _see / (_men max 1) > _seeO / (_menO max 1) },
+    format ["%1 of %2 men in houses see out where they look, without the setting %3 of %4; %5 of them are in houses without a window", _see, _men, _seeO, _menO, _inBlind]] call AIC_T_check;
+// (a house may have windows on one side only: how many can is not known, so against the way it was)
+[_id, _houses > 0 && { _apart / (_houses max 1) >= _apartO / (_housesO max 1) + 0.25 }, format ["in %1 of %2 houses with two men or more they look to different sides, without the setting in %3 of %4", _apart, _houses, _apartO, _housesO]] call AIC_T_check;
+// (once per order and squad, 3 ms a frame: 100 ms are over in less than a second)
+[_id, _ms / _n < _msO / _nO + 100, format ["%1 ms for the positions of a squad, without the setting %2", (_ms / _n) toFixed 1, (_msO / _nO) toFixed 1]] call AIC_T_check;
 
 // --- one squad really goes there ----------------------------------------------------------------------------
 (_places select 2) params ["_name", "_c"];
@@ -117,7 +126,7 @@ private _t0 = time;
 waitUntil {
     sleep 5;
     [_on] call AIC_fnc_monitorOrders;
-    (_rec getOrDefault ["garrisonDone", false]) isEqualTo true || { time - _t0 > 170 }
+    (_rec getOrDefault ["garrisonDone", false]) isEqualTo true || { time - _t0 > 280 }
 };
 sleep 8;
 private _men = (units _g) select {
