@@ -107,7 +107,7 @@
  *   by the usual rules once it is dark (assault "nightHold" is true while it
  *   waits). It drops the hold when a waiting group comes under fire (going
  *   once 0.5 power is ready or after AIC_ASSAULT_WAIT s under fire via
- *   "underFireSince") or the staff advises attack_now for this assault, and
+ *   "underFireSince") or goes early on the staff's advice (below), and
  *   in any case once it has existed for AIC_ASSAULT_MAX_TOTAL +
  *   AIC_NIGHT_WAIT_MAX s.
  *   Jev advice (commander "advice", AIC_fnc_jevAdvisor; "jevWeight" 0 =
@@ -123,7 +123,11 @@
  *   AIC_ADVICE_ABORT_COOLDOWN s) and "advice" "abort" holds the id for
  *   AIC_fnc_report. attack_now p > AIC_ADVICE_YES with confidence >=
  *   AIC_ADVICE_SURE advances the staging assault the staff was asked about
- *   ("advice" "_assault") as soon as any member is at the assembly area.
+ *   ("advice" "_assault"): it does not wait for the rest, the scout, the night
+ *   or the guns once AIC_ADVICE_READY of its power is at the assembly area and,
+ *   with "attackStrengthCheck", those are strong enough for what is known of the
+ *   enemy (as below). Never the first squad alone, and attacks of an operation
+ *   still start together (AIC_fnc_hHour).
  *   Phased assault (realism F): when an assault with infantry goes GO, its
  *   groups on ATTACK get roles (assault "roles": hashValue group -> role,
  *   read by AIC_fnc_orderAssault, which also writes the group record's
@@ -906,14 +910,23 @@ private _started = 0;
         };
 
         private _advGo = _attackNow && {_id isEqualTo _adviceAssault};
-        // the staff says attack now: the first groups in place go without
-        // waiting for the rest
-        private _early = _advGo && {_ready > 0} && {!_underFire};
+        // what the force has to be worth: enough for what is known of the enemy by
+        // now (and half of what the planner asked for, however little is known; not the
+        // help for a place of ours: AIC_fnc_helpCycle says what that needs)
+        private _needAll = if (_checkStrength) then {
+            (_obj getOrDefault ["attackNeed", 0]) max ([0, AIC_ASSAULT_LEAST * (_obj getOrDefault ["attackAsk", 0])] select (_waitRest && {!((_assault getOrDefault ["help", false]) isEqualTo true)} && {!_oursYet}))
+        } else {0};
+        // the staff says attack now: those in place go without waiting for the
+        // rest. Not one squad ahead of all others: half of the force, and by
+        // itself strong enough
+        private _early = _advGo && {_ready > 0} && {_infOk} && {!_underFire}
+            && {_ready >= (AIC_ADVICE_READY * _power)}
+            && {_effReady >= (AIC_ASSAULT_ENOUGH * _needAll)};
         private _maxStageOver = (time - (_assault get "time")) > (AIC_ASSAULT_MAX_TOTAL + AIC_NIGHT_WAIT_MAX);
         // a town is taken in the dark: wait for the night when it is close
         // (not with squads that see nothing then)
         private _nightWait = _nightAssaults && {(_assault getOrDefault ["urban", false]) isEqualTo true}
-            && {!_advGo} && {!_underFire}
+            && {!_early} && {!_underFire}
             && {!_maxStageOver}
             && {
                 if (_toNight < 0) then {_toNight = [] call AIC_fnc_timeToNight};
@@ -1067,11 +1080,7 @@ private _started = 0;
         // the assembly area for AIC_ASSAULT_WAIT s: it is called off and
         // everybody turns round (above, next cycle)
         private _tooWeak = false;
-        private _need = if (_checkStrength && {!_early} && {!_maxStageOver} && {!_nightWait}) then {
-            // (and half of what the planner asked for, however little is known by now; not
-            // the help for a place of ours: AIC_fnc_helpCycle says what that needs)
-            (_obj getOrDefault ["attackNeed", 0]) max ([0, AIC_ASSAULT_LEAST * (_obj getOrDefault ["attackAsk", 0])] select (_waitRest && {!((_assault getOrDefault ["help", false]) isEqualTo true)} && {!_oursYet}))
-        } else {0};
+        private _need = [_needAll, 0] select (_maxStageOver || {_nightWait});
         if (_need > 0) then {
             private _allEnough = _effAll >= (AIC_ASSAULT_ENOUGH * _need);
             private _least = _effReady >= (AIC_ASSAULT_LEAST * _need);
@@ -1117,7 +1126,7 @@ private _started = 0;
         };
         // the attacks of an operation start together, and when the helicopters are there
         private _hourWait = false;
-        if (_goNow && {_joint} && {!_goFire} && {!_early} && {!_maxStageOver}) then {
+        if (_goNow && {_joint} && {!_goFire} && {!_maxStageOver}) then {
             private _lead = if (_artyReady && {!_prepFresh}) then {AIC_PREP_FIRE_DELAY + 10} else {0};
             {
                 private _tr = _groupData getOrDefault [hashValue (_x getOrDefault ["transport", grpNull]), createHashMap];

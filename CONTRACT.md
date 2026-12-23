@@ -174,6 +174,9 @@ User-tunable values are settings, not constants.
 | `AIC_ADVICE_YES`, `AIC_ADVICE_NO` | 0.6, 0.4 | Jev noul answers count as yes / no from these probabilities (allocateForces, assaultCycle, supportCycle) |
 | `AIC_ADVICE_SURE` | 0.4 | confidence needed before advice holds or aborts an attack (allocateForces, assaultCycle) |
 | `AIC_ADVICE_RISKY` | 2.5 | risk score from which no new attack starts (allocateForces) |
+| `AIC_ADVICE_READY` | 0.5 | share of an assault's power at its assembly area before `attack_now` lets it go without the rest (assaultCycle) |
+| `AIC_ADVICE_HOLD_FREE` | 600 | s the planner decides without the staff after a hold of `"jevHoldMax"` s (allocateForces) |
+| `AIC_ADVICE_BREAK_LOSS` | 0.15 | share of its force an assault must have lost, or be `AIC_ASSAULT_STALL` s in its stage, before `break_off` is asked (jevAdvisor) |
 | `AIC_ADVICE_ABORT_COOLDOWN` | 300 | s after an advised abort before the next one (assaultCycle, allocateForces); the objective itself waits `AIC_ASSAULT_FAIL_COOLDOWN` (900 s), as after any failed assault |
 | `AIC_LOSS_WINDOW`, `AIC_LOSS_LOG_MAX` | 600, 400 | casualty log: window (s) reported to Jev, most entries kept (attachGroupEHs, jevState) |
 | `AIC_STOCK_LOADS`, `AIC_STOCK_MEN`, `AIC_STOCK_START`, `AIC_STOCK_MAIN`, `AIC_STOCK_ARRIVE` | 10, 24, 0.7, 4, 0.5 | baseStock, convoyCycle: truck fillings of each thing and men a base can hold; share it starts with; main base that many times as much; share that reaches the main base from outside per hour |
@@ -1062,7 +1065,7 @@ Globals (inside `AIC_ns`): `"jev"` → HashMap `{"available"(bool), "reason"(str
   - `risk` (score: 0 "Safe", 1 "Acceptable", 2 "Risky", 3 "Reckless"): "How risky is the current plan given 'enemy_est', 'threats_ca', 'at', 'cas_ready', 'cap_ready', and assault 'urban'/'aa'?"
   - `prep_fires` (noul; only included when `AIC_fnc_artyGuns` confirms an in-range HE battery): "Should artillery deliver HE preparatory fires on the main objective before the assault steps off? Check 'arty_ready' and assault 'urban'/'aa' first."
   - `intel_stale` (noul): "Is the enemy picture an unconfirmed estimate too stale or thin to commit forces on? Weigh 'scouts' out/ordered and per-objective 'recon' age (9999 never) and 'scout'."
-  - (as built) `break_off` is left out of a batch while the described assault holds for the night (`"night_hold"`) without a loss of its own.
+  - (as built) `break_off` is left out of a batch while the described assault has lost less than `AIC_ADVICE_BREAK_LOSS` of its force and is less than `AIC_ASSAULT_STALL` s in its stage, or holds for the night (`"night_hold"`) without a loss of its own.
   Stores `cmd "adviceTime"` (`diag_tickTime`) when answers are consumed (deletes it when cleared/empty). Logs one line per answered batch when `AIC_ns "debug"`.
 
 ### Where the advice is used (all blended with `jevWeight`, 0 = ignore, 1 = follow fully)
@@ -1070,7 +1073,7 @@ Globals (inside `AIC_ns`): `"jev"` → HashMap `{"available"(bool), "reason"(str
 - `determineStance`: if `advice.posture` exists, `value` is shifted: offensive → ×(1 + 0.5·w·conf), defensive → ×(1 − 0.5·w·conf), balanced → pulled toward 1.15. Existing hysteresis stays.
 - `scoreObjectives`: the `main_effort` objective gets `score × (1 + w·conf)`.
 - `allocateForces`: `commit_reserve` true (p>0.5) lowers the effective `reserveRatio` by `w·(p−0.5)·2 × 0.75` (never below 0.05); `attack_now` false (p<0.4) or `intel_stale` true (p>0.6) or `risk ≥ 2.5` with conf ≥ 0.4 → no NEW attack assignments this cycle (existing ones continue); the reason is stored in `cmd "advice" "hold_reason"` for the report.
-- `assaultCycle` (staged assaults): `break_off` p>0.6 with conf ≥ 0.4 → the current assault is aborted the way a failed assault already is (groups retreat/regroup), with a 300 s cooldown before Jev may abort again; `attack_now` true (p>0.6) lets the staging stage advance early.
+- `assaultCycle` (staged assaults): `break_off` p>0.6 with conf ≥ 0.4 → the current assault is aborted the way a failed assault already is (groups retreat/regroup), with a 300 s cooldown before Jev may abort again; `attack_now` true (p>0.6) lets the staging stage advance early, once `AIC_ADVICE_READY` of the force is in place and strong enough by the planner's own check (`"attackNeed"`).
 - `supportCycle`: `prep_fires` p>0.6 → a fire mission on the main-effort objective before the assault launches (respects cooldown and danger-close).
 - `report`: when advice changes the decision (hold/abort/commit), the HQ message says so ("HQ: attack on X postponed — intel too old").
 
@@ -1084,6 +1087,7 @@ Globals (inside `AIC_ns`): `"jev"` → HashMap `{"available"(bool), "reason"(str
 | `jevInterval` | 0 (= loopInterval) | — |
 | `jevModel` | "jev-latest" | — |
 | `jevMaxPerMinute` | 30 | — |
+| `jevHoldMax` | 900 | — |
 
 ### Implementation notes (advisor and hooks, as built)
 
@@ -1096,6 +1100,7 @@ Commander keys added by the advisor and its hooks:
 | `"lastAdviceAsked"` | number (`diag_tickTime`) | jevAdvisor |
 | `"adviceAssault"` | assault (objective) id described in the last batch, `""` if none | jevAdvisor |
 | `"adviceLast"` | HashMap `{"posture","stance","main_effort","main_effort_attacked","held","reserve_committed","aborted"}`: what became of the previous advice, reported back in the state as `"prev_advice"` | jevAdvisor |
+| `"adviceHoldSince"`, `"adviceHoldOver"` | number (`time` the first attack of this hold was held back); true while the hold is over and the planner decides without it (`"jevHoldMax"`) | allocateForces |
 | `"adviceAbortTime"`, `"adviceAbort"` | number; `[time, objective id]` of the last assault called off on advice | assaultCycle |
 | `"lossLog"` | array of `[time, kind, hashValue group, objective]`, kind `"U"` (unit killed), `"G"` (group wiped out), `"V"` (vehicle destroyed, hash `""`); objective = the id the group was attacking (task ATTACK, or TRANSPORTED with a final ATTACK), else `""`. Appended by the UnitKilled / Empty / MPKilled handlers of `attachGroupEHs` (at most `AIC_LOSS_LOG_MAX`, oldest dropped), trimmed to `AIC_LOSS_WINDOW` s by `jevState`; every writer **replaces** the array (never `pushBack` / `deleteRange` in place), since the scheduled cycle may be iterating it | groups / jev |
 
@@ -1114,8 +1119,12 @@ Behaviour details that go beyond the section above:
 - `break_off` only aborts the assault the batch described (`"_assault"`),
   which `jevState` picks as the GO assault, else the one with most member
   power. Riding members get DEFEND home as their `"final"` order.
-- `attack_now` advances a staging assault only once at least one member is at
-  the assembly area (`_ready > 0`).
+- `attack_now` advances a staging assault only once `AIC_ADVICE_READY` of its
+  power is at the assembly area and, with `"attackStrengthCheck"`, those are
+  worth `AIC_ASSAULT_ENOUGH` of what is needed there. It saves the wait for the
+  rest, the scout, the night and the guns, not the common hour of an operation.
+- a hold lasts `"jevHoldMax"` s at most, then the planner decides without the
+  staff for `AIC_ADVICE_HOLD_FREE` s.
 - `prep_fires` fires only while the main effort's assault is in state
   `"STAGE"` (without a `main_effort` answer: the single staging assault); with
   no fresh cluster within 600 m of the objective a 2-round mission is fired on

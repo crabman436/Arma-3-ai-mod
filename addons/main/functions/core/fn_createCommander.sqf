@@ -106,6 +106,7 @@ _settings set ["jevWeight", ((_settings get "jevWeight") max 0) min 1];
 _settings set ["jevMinConfidence", ((_settings get "jevMinConfidence") max 0) min 1];
 _settings set ["jevInterval", (_settings get "jevInterval") max 0];
 _settings set ["jevMaxPerMinute", (round (_settings get "jevMaxPerMinute")) max 1];
+_settings set ["jevHoldMax", (_settings get "jevHoldMax") max 0];
 _settings set ["airliftDistance", (_settings get "airliftDistance") max 0];
 _settings set ["cacheDistance", (_settings get "cacheDistance") max 0];
 _settings set ["orderDelay", (_settings get "orderDelay") max 0];

@@ -248,6 +248,10 @@
  *     within AIC_RECON_MAX_AGE is not held (the scout's report is the
  *     fresh intel). When an attack was held back,
  *     "advice" "hold_reason" / "hold_target" are set for AIC_fnc_report.
+ *     A hold ends: "jevHoldMax" s after the first attack was held back
+ *     (commander "adviceHoldSince"; 0 = never) the advice does not count for
+ *     AIC_ADVICE_HOLD_FREE s, the planner's own checks alone decide. Then, or
+ *     once the staff no longer says hold, a new count begins.
  *   - an objective whose assault AIC_fnc_assaultCycle called off on advice
  *     (commander "adviceAbort" [time, id]) gets no new attack for
  *     AIC_ADVICE_ABORT_COOLDOWN s.
@@ -455,6 +459,22 @@ if (_jevWeight > 0 && {count _advice > 0}) then {
             "the plan is too risky"
         };
         default {""};
+    };
+};
+// a hold has an end: advice that says no every time would keep the army
+// standing for the whole battle. The planner's own checks decide for a while
+private _holdMax = [_cmd, "jevHoldMax"] call AIC_fnc_getSetting;
+private _heldFor = _now - (_cmd getOrDefault ["adviceHoldSince", _now]);
+if (_holdReason == "" || {_holdMax > 0 && {_heldFor > (_holdMax + AIC_ADVICE_HOLD_FREE)}}) then {
+    _cmd deleteAt "adviceHoldSince";
+    _cmd deleteAt "adviceHoldOver";
+} else {
+    if (_holdMax > 0 && {_heldFor > _holdMax}) then {
+        _holdReason = "";
+        if !("adviceHoldOver" in _cmd) then {
+            _cmd set ["adviceHoldOver", true];
+            ["%1 plan: the staff has advised against new attacks for %2 min, the general decides without it for now", [_side, round (_heldFor / 60)]] call AIC_fnc_log;
+        };
     };
 };
 // an assault the staff called off (AIC_fnc_assaultCycle) is not restarted within the cooldown
@@ -1771,6 +1791,7 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
 if (_heldTarget != "") then {
     _advice set ["hold_reason", _holdReason];
     _advice set ["hold_target", _heldTarget];
+    if !("adviceHoldSince" in _cmd) then {_cmd set ["adviceHoldSince", _now]};
     if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
         ["%1 plan: new attack on %2 held back, %3", [_side, _heldTarget, _holdReason]] call AIC_fnc_log;
     };

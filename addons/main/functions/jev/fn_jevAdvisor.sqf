@@ -30,9 +30,11 @@
            attack_now, break_off, commit_reserve, prep_fires, intel_stale
            (nouls), risk (score 0..3) and, with at least two candidate
            objectives, main_effort (choice over the best five objective ids).
-           break_off is not asked while the described assault waits at its
-           assembly area for the night ("night_hold") without a loss: a
-           deliberate hold is no stalled stage. commit_reserve is about the
+           break_off is only asked about an assault that has lost
+           AIC_ADVICE_BREAK_LOSS of its force or has been in its stage for
+           AIC_ASSAULT_STALL s, and never while it waits at its assembly
+           area for the night ("night_hold") without a loss: an attack that
+           goes to plan is not called off. commit_reserve is about the
            assault's own RESERVE groups (state "assault" "roles" /
            "reserve"), intel_stale weighs the scouts already out (state
            "scouts", objective "recon" / "scout").
@@ -303,14 +305,17 @@ if (_assaultState isEqualTo "none") then {
         if (!_prepOk) then {
             _questions deleteAt "prep_fires";
         };
-        // a deliberate night hold without a loss is no failing attack: do not ask
-        // whether to call it off (assaultCycle aborts on break_off only)
-        if ((_assaultState getOrDefault ["night_hold", false]) isEqualTo true) then {
-            private _lost = _assaultState getOrDefault ["lost", createHashMap];
-            if !(_lost isEqualType createHashMap) then { _lost = createHashMap; };
-            if (((_lost getOrDefault ["u", 0]) + (_lost getOrDefault ["g", 0])) == 0) then {
-                _questions deleteAt "break_off";
-            };
+        // an attack with few losses that is on time, or a deliberate night hold
+        // without any, is no failing attack: do not ask whether to call it off
+        // (assaultCycle aborts on break_off only)
+        private _lost = _assaultState getOrDefault ["lost", createHashMap];
+        if !(_lost isEqualType createHashMap) then { _lost = createHashMap; };
+        private _dead = _lost getOrDefault ["u", 0];
+        private _noLoss = (_dead + (_lost getOrDefault ["g", 0])) == 0;
+        private _bled = _dead > 0 && { _dead >= (AIC_ADVICE_BREAK_LOSS * (_dead + (_assaultState getOrDefault ["attackers", 0]))) };
+        private _late = (_assaultState getOrDefault ["in_stage", 0]) >= AIC_ASSAULT_STALL;
+        if ((!_bled && { !_late }) || { _noLoss && { (_assaultState getOrDefault ["night_hold", false]) isEqualTo true } }) then {
+            _questions deleteAt "break_off";
         };
     };
 };

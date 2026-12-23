@@ -2287,7 +2287,7 @@ The questions, with the rubric each answer is judged by:
 |---|---|---|
 | `posture` | choice | Which posture should the commander adopt now? (`offensive` / `balanced` / `defensive`) |
 | `attack_now` | yes/no | Given the odds, intel freshness, daylight and reserves, should the planned main attack be launched or continued now rather than waiting? |
-| `break_off` | yes/no | Is the current attack failing badly enough that a competent commander would call it off and regroup? (not asked while the assault waits for the night without a loss) |
+| `break_off` | yes/no | Is the current attack failing badly enough that a competent commander would call it off and regroup? (only asked once it has lost 15 % of its force or made no progress for 15 minutes, and not while it waits for the night without a loss) |
 | `commit_reserve` | yes/no | Should the current assault commit its reserve now (the reserve groups held back at its assembly area)? |
 | `main_effort` | choice | Which objective should be the main effort? (over the five best-scored objectives; only asked with at least two candidates) |
 | `risk` | score 0..3 | How risky is the current plan for this force? (Safe, Acceptable, Risky, Reckless) |
@@ -2315,14 +2315,18 @@ fully) and only answers with confidence of at least `jevMinConfidence` count
   least 2.5 with confidence 0.4 means no *new* attack is started that cycle.
   Attacks already under way continue, and scouts still go out. When the
   reason is old intel, scouts go to any objective whatever its priority, and
-  a place scouted within the last 15 minutes is not held.
+  a place scouted within the last 15 minutes is not held. A hold ends after 15
+  minutes (`jevHoldMax`): then the general decides by his own checks alone for 10
+  minutes, whatever the staff says.
 - **Break off** (p > 0.6, confidence ≥ 0.4): the assault the staff was asked
   about is called off the way a failed one ends: its groups regroup at their
   home garrison (home more than 1.5 km away: at the nearest place their side
   holds, if that is less than half as far), the objective is left alone for 300 s, and no second abort
   happens within those 300 s (the place is then left alone for the usual
   failed-assault cooldown too). `attack_now` above 0.6 lets a staging assault
-  go as soon as the first group is at the assembly area.
+  go without waiting for its last groups, the scout, the night or the guns, once
+  half of the force is at the assembly area and strong enough for the enemy known
+  there.
 - **Preparatory fires** (p > 0.6): while the main effort's assault is still
   forming up, the artillery shells its defenders (or the objective centre
   when no fresh contact is known there), with the usual cooldown and
@@ -2383,6 +2387,7 @@ server that did not have BattlEye turned off, the extension loads.
 | `jevInterval` | 0 | Seconds between batches of questions (0 = every commander cycle, `loopInterval`) |
 | `jevModel` | `jev-latest` | Model name sent to the API |
 | `jevMaxPerMinute` | 30 | Rate guard: requests per minute on the whole server, all commanders together |
+| `jevHoldMax` | 900 | Seconds the advice can hold back new attacks; then the general decides without it for 10 minutes (0 = no limit) |
 
 ### Public API for mission makers
 

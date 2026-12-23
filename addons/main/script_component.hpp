@@ -968,6 +968,14 @@
 // s after an assault was called off on advice before advice may abort again,
 // and before the planner may attack that objective again (assaultCycle, allocateForces)
 #define AIC_ADVICE_ABORT_COOLDOWN 300
+// share of an assault's power that must be at the assembly area before "attack
+// now" lets it go without the rest (assaultCycle)
+#define AIC_ADVICE_READY 0.5
+// s the planner decides without the staff after a hold of "jevHoldMax" s (allocateForces)
+#define AIC_ADVICE_HOLD_FREE 600
+// share of its force an assault must have lost (or be AIC_ASSAULT_STALL s in its
+// stage) before the staff is asked whether to call it off (jevAdvisor)
+#define AIC_ADVICE_BREAK_LOSS 0.15
 // casualty log kept for the Jev state: window (s) reported, and the most
 // entries the handlers keep (attachGroupEHs, jevState)
 #define AIC_LOSS_WINDOW 600

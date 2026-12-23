@@ -90,6 +90,23 @@ _now = [[["MECH", 7, 0, 0], ["MOTOR", 3, 0, 0], ["INF", 8, 3000, 1.5], ["INF", 8
 _now = [[["INF", 8, 0, 0], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5]]] call _fnc_case;
 [_id, _now isEqualTo "STAGE", format ["one of four squads is there, the others need ten minutes: it does not go alone (%1)", call _fnc_why]] call AIC_T_check;
 
+// --- the staff says "attack now" (AIC_fnc_jevAdvisor): half of the force, strong enough by itself, not one squad alone
+_set set ["jevWeight", 0.6];
+_c set ["advice", createHashMapFromArray [["_assault", _tid], ["attack_now", createHashMapFromArray [["type", "noul"], ["value", 0.95], ["confidence", 0.9]]]]];
+private _alone = [["INF", 8, 0, 0], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5]];
+private _half = [["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5]];
+_now = [_alone, 10] call _fnc_case;
+[_id, _now isEqualTo "STAGE", format ["the staff says attack now with one of four squads there: it does not go alone (%1)", call _fnc_why]] call AIC_T_check;
+_now = [_half, 10] call _fnc_case;
+[_id, _now isEqualTo "GO", format ["two of four are there: they go on the staff's advice, 10 s after the first arrival (%1)", call _fnc_why]] call AIC_T_check;
+_town set ["attackNeed", 60];
+_now = [_half, 10] call _fnc_case;
+[_id, _now isEqualTo "STAGE", format ["60 needed, 16 there: no advice sends them in (%1)", call _fnc_why]] call AIC_T_check;
+_town set ["attackNeed", 5];
+_c deleteAt "advice";
+_now = [_half, 10] call _fnc_case;
+[_id, _now isEqualTo "STAGE", format ["the same two of four without advice: they wait (%1)", call _fnc_why]] call AIC_T_check;
+
 // --- rides ------------------------------------------------------------------------------------------------
 private _fnc_rider = { params ["_phase", "_age", ["_speed", 0]]; [["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 2500, _speed, [_phase, _age]]] };
 _now = [["PICKUP", AIC_ASSAULT_COMING + 100] call _fnc_rider] call _fnc_case;

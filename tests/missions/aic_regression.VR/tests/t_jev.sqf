@@ -186,6 +186,26 @@ private _last = _c getOrDefault ["adviceLast", createHashMap];
 [_id, (_last getOrDefault ["posture", ""]) isEqualTo "defensive" && { (_last getOrDefault ["stance", ""]) isEqualTo "DEFENSIVE" } && { (_last getOrDefault ["held", ""]) isNotEqualTo "" },
     "jevAdvisor records adviceLast summary for next state"] call AIC_T_check;
 
+// a hold ends: after "jevHoldMax" s the planner decides without the staff, later the staff counts again
+private _fnc_held = {
+    params ["_since"];
+    _c set ["advice", createHashMapFromArray [["attack_now", createHashMapFromArray [["type", "noul"], ["value", 0.1], ["confidence", 0.9]]]]];
+    if (_since < 0) then { _c deleteAt "adviceHoldSince"; } else { _c set ["adviceHoldSince", time - _since]; };
+    _c deleteAt "adviceHoldOver";
+    [_c] call AIC_fnc_allocateForces;
+    [(_c get "advice") getOrDefault ["hold_target", ""], "adviceHoldOver" in _c, _c getOrDefault ["adviceHoldSince", -1e6]]
+};
+private _holdNew = [-1] call _fnc_held;
+private _holdLong = [901] call _fnc_held;
+private _holdAgain = [900 + AIC_ADVICE_HOLD_FREE + 1] call _fnc_held;
+(_c get "settings") set ["jevHoldMax", 0];
+private _holdEver = [5000] call _fnc_held;
+(_c get "settings") set ["jevHoldMax", 900];
+[_id, (_holdNew select 0) isEqualTo "TargetBase" && { (time - (_holdNew select 2)) < 5 }, format ["a hold starts its clock with the first attack held back (%1)", _holdNew]] call AIC_T_check;
+[_id, (_holdLong select 0) isEqualTo "" && { _holdLong select 1 }, format ["after 900 s the staff's no does not count (%1)", _holdLong]] call AIC_T_check;
+[_id, (_holdAgain select 0) isEqualTo "TargetBase" && { (time - (_holdAgain select 2)) < 5 }, format ["%1 s later it counts again, with a new clock (%2)", AIC_ADVICE_HOLD_FREE, _holdAgain]] call AIC_T_check;
+[_id, (_holdEver select 0) isEqualTo "TargetBase", format ["jevHoldMax 0: no end (%1)", _holdEver]] call AIC_T_check;
+
 // break_off hook in assaultCycle
 private _wg = (units ((_c get "groups") select 0));
 private _grpW = group (_wg select 0);

@@ -259,6 +259,8 @@ createHashMapFromArray [
     ["jevInterval", 0],
     ["jevModel", "jev-latest"],
     ["jevMaxPerMinute", 30],
+    // s after which the general attacks again although the staff keeps saying no (0 = never)
+    ["jevHoldMax", 900],
 
     // --- realism (CONTRACT.md, "Realism extension")
     ["useRecon", true],
