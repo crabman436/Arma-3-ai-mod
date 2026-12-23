@@ -91,6 +91,22 @@ private _apc = [];
             { (_got select (parseNumber _on)) pushBack ([_x select 1, _x select 2] call _fnc_free) } forEach ([_c, _x select 1, _obj] call AIC_fnc_garrisonVehicles);
         } forEach _groups;
     } forEach [false, true];
+    // a threat on the side of an approach where nobody can shoot far: the first one still stands on that side
+    private _slots = ([_obj] call AIC_fnc_garrisonLayout) get "slots";
+    private _i = _slots findIf { (_x select 3) isEqualTo "APPROACH" };
+    if (_i >= 0) then {
+        private _slot = _slots select _i;
+        private _kept = [_slot select 7, _slot select 8];
+        _slot set [7, 20];
+        _slot set [8, []];
+        _obj set ["vehPosts", createHashMap];
+        private _dir = _slot select 4;
+        private _post = ([_c, (_groups select 0) select 1, _obj, _p getPos [900, _dir]] call AIC_fnc_garrisonVehicles) param [0, [objNull, _p, 0]];
+        private _off = abs ((((_p getDir (_post select 1)) - _dir + 540) % 360) - 180);
+        [_id, _off <= 80, format ["%1: threat from %2 deg, its approach is shut in: the post is %3 deg off that side", _obj get "name", round _dir, round _off]] call AIC_T_check;
+        _slot set [7, _kept select 0];
+        _slot set [8, _kept select 1];
+    };
     if (_apc isEqualTo []) then { _apc = [_groups select 0, _obj] };
     _obj set ["vehPosts", createHashMap];
 } forEach _villages;

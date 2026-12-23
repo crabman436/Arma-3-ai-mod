@@ -12,7 +12,9 @@
  *   threat known, on its side. One beside the road goes before one on it.
  *   With the setting "fieldOfFire" it stands at the clearer place of its
  *   post (layout), a post with more room to shoot goes first, and one with
- *   less than AIC_FIRE_MIN m of it comes after the next kind of post.
+ *   less than AIC_FIRE_MIN m of it comes after the next kind of post. When
+ *   that happens on the side of a known threat, the posts on the other
+ *   sides wait as long: he does not leave that side for a better view.
  *   When all are taken it stands on a road near the centre.
  *     The reserve of a town (one in AIC_RESERVE_EVERY groups, record
  *   "townReserve") and anti-air vehicles take the posts nearest the middle.
@@ -150,6 +152,11 @@ private _open = ([_cmd, "fieldOfFire"] call AIC_fnc_getSetting) isEqualTo true;
 private _fnc_pick = {
     params ["_v", ["_side", false]];
     private _best = [];
+    private _shut = _open && {_hasThreat} && {!_middle} && {(_slots findIf {
+        _x params ["", "", "", "_kind", "_b", "", "", ["_field", AIC_FIRE_FAR], ["_clear", []]];
+        _kind isEqualTo "APPROACH" && {(if (_clear isEqualTo []) then {_field} else {_clear select 1}) < AIC_FIRE_MIN}
+        && {([_b, _facing] call _fnc_angDiff) <= AIC_VEHPOST_SIDE}
+    }) >= 0};
     private _bestCost = 1e9;
     {
         _x params ["_slotId", "_p", "", "_kind", "_b", "_dist", "_onRoad", ["_field", AIC_FIRE_FAR], ["_clear", []]];
@@ -165,7 +172,7 @@ private _fnc_pick = {
             1000 * (_kinds find _kind) + (_v distance2D _p) / 10 + (if (_hasThreat) then {[_b, _facing] call _fnc_angDiff} else {0})
         };
         _cost = _cost + ([0, 100] select _onRoad) + ([0, 10000] select _other);
-        if (_open && {!_middle}) then {_cost = _cost + (AIC_FIRE_FAR - _field) / 2 + ([0, 1100] select (_field < AIC_FIRE_MIN))};
+        if (_open && {!_middle}) then {_cost = _cost + (AIC_FIRE_FAR - _field) / 2 + ([0, 1100] select (_field < AIC_FIRE_MIN || {_shut && {([_b, _facing] call _fnc_angDiff) > AIC_VEHPOST_SIDE}}))};
         if (_cost < _bestCost) then {_bestCost = _cost; _best = +_x; _best set [1, _p]};
     } forEach _slots;
     _best
