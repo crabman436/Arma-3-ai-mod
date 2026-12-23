@@ -39,7 +39,7 @@ private _spot2 = getPosATL leader _other;
 _watch = [_c, _other, _objId, _spot2, _spot2 getPos [80, 0], 90, false] spawn AIC_fnc_ambushWatch;
 _t = time;
 waitUntil { sleep 1; combatMode _other == "GREEN" || { time - _t > 20 } };
-_rec2 set ["lastEngaged", time + 1];
+_rec2 set ["lastHit", time + 1]; // (shot at: a sighting alone starts no fight)
 _t = time;
 waitUntil { sleep 1; scriptDone _watch || { time - _t > 60 } };
 [_id, (_rec2 getOrDefault ["task", ""]) isEqualTo "DEFEND" && { (_rec2 getOrDefault ["objective", ""]) isEqualTo _objId } && { (waypoints _other) isNotEqualTo [] }, format ["after the fight one in command goes home to defend (%1)", _rec2 getOrDefault ["task", ""]]] call AIC_T_check;
