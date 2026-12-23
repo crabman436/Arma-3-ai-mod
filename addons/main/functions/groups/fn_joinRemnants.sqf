@@ -29,7 +29,8 @@
 params [["_cmd", createHashMap, [createHashMap]], ["_rec", createHashMap, [createHashMap]]];
 
 private _group = _rec getOrDefault ["group", grpNull];
-private _spot = (_rec getOrDefault ["recover", createHashMap]) getOrDefault ["spot", []];
+private _rc = _rec getOrDefault ["recover", createHashMap];
+private _spot = _rc getOrDefault ["spot", []];
 private _full = _rec getOrDefault ["initialSize", 0];
 private _size = [_rec] call AIC_fnc_squadSize;
 if (!isServer || { isNull _group } || { count _spot < 2 } || { _size < 1 } || { _size > _full / 2 }) exitWith { false };
@@ -50,11 +51,11 @@ private _best = createHashMap;
 private _most = 0;
 {
     private _g = _x getOrDefault ["group", grpNull];
-    private _rc = _x getOrDefault ["recover", createHashMap];
-    if (isNull _g || { _g isEqualTo _group } || { count _rc == 0 } || { (_rc getOrDefault ["phase", ""]) isNotEqualTo "WAIT" }
+    private _his = _x getOrDefault ["recover", createHashMap];
+    if (isNull _g || { _g isEqualTo _group } || { count _his == 0 } || { (_his getOrDefault ["phase", ""]) isNotEqualTo "WAIT" }
         || { (_x getOrDefault ["type", ""]) isNotEqualTo "INF" } || { (_x getOrDefault ["task", ""]) isNotEqualTo "DEFEND" }
         || { !([_x] call _fnc_free) }) then { continue };
-    private _s = _rc getOrDefault ["spot", []];
+    private _s = _his getOrDefault ["spot", []];
     if (count _s < 2 || { (_s distance2D _spot) > 50 }) then { continue };
     private _l = [_g, false] call AIC_fnc_groupLeader;
     if (isNull _l || { (_l distance2D _leader) > AIC_RECOVER_ARRIVE } || { (groupOwner _g) isNotEqualTo (groupOwner _group) }
@@ -80,6 +81,14 @@ if (_group getVariable ["AIC_marching", false]) then { [_group, false] call AIC_
 [_men, "joinSilent", _to] call AIC_fnc_do;
 [_men, "doFollow", [_to, false] call AIC_fnc_groupLeader] call AIC_fnc_do;
 _best set ["joinedAt", time];
+// (what holds for the newcomers holds for the squad: until when they are out of the fight, and the assault
+// they broke in. AIC_fnc_backToFight looks at it afresh)
+private _rcTo = _best get "recover";
+if ("from" in _rcTo && { ([_cmd, "backInTheFight"] call AIC_fnc_getSetting) isEqualTo true }) then {
+    { (_rcTo get "from") pushBackUnique _x } forEach (_rc getOrDefault ["from", []]);
+    _best set ["brokenUntil", (_best getOrDefault ["brokenUntil", -1]) max (_rec getOrDefault ["brokenUntil", -1])];
+    { _rcTo deleteAt _x } forEach ["fit", "fitSince", "fitLate"];
+};
 _best set ["initialSize", (_best getOrDefault ["initialSize", 0]) max _full];
 _best set ["morale", (_best getOrDefault ["morale", 1]) min (_rec getOrDefault ["morale", 1])];
 // positions again, so that the newcomers get one as well

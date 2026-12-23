@@ -203,7 +203,8 @@ private _fnc_state = {
 // (the same squads as AIC_fnc_allocateForces counts: not who is broken, on the run or gone back
 // for new men. Nobody can send them, and one of them would keep a new reserve from forming)
 private _fnc_reserveCount = {
-    {_x isEqualType createHashMap && {(_x getOrDefault ["opReserve", false]) isEqualTo true} && {count (_x getOrDefault ["recover", createHashMap]) == 0}
+    {_x isEqualType createHashMap && {(_x getOrDefault ["opReserve", false]) isEqualTo true}
+        && {private _way = _x getOrDefault ["recover", createHashMap]; count _way == 0 || {"fit" in _way}}
         && {(_x getOrDefault ["brokenUntil", -1]) <= time} && {(_x getOrDefault ["task", ""]) isNotEqualTo "RETREAT"}} count (values _groupData)
 };
 

@@ -283,6 +283,9 @@ The men and the general:
 - **Falling back together** (`fallBackTogether`): beaten squads gather at one
   spot while their neighbours cover them, and what is left of them becomes one
   squad.
+- **Back in the fight** (`backInTheFight`): a beaten squad that is fit again at
+  that spot is used from there, and if the town has fallen meanwhile it goes
+  there instead of home.
 - **A collecting point for the wounded** (`woundedPoint`): the wounded are
   carried to one place behind the fight, and one truck fetches several of them.
 - **A command post** (`commandPost`): the headquarters is a tent with a radio
@@ -556,6 +559,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `recoverBroken` | true | A broken group falls back to a rally spot about a kilometre from the threat, gathers for two minutes, and is picked up and taken home to the nearest base (see "Morale, rally points and reaction times") |
 | `crewsGoHome` | true | A crew that has lost its vehicle (pilots, drivers, tank crews of up to four men) goes home like a broken group and takes no part in attacks until it has a vehicle again (needs `useMorale` and `recoverBroken`). Off: it fights on as infantry |
 | `fallBackTogether` | true | Squads that break in the same fight gather at one spot and what is left of them becomes one squad there (both need `recoverBroken`); their neighbours cover them with fire while they leave (see "Morale, rally points and reaction times"); off: each falls back alone |
+| `backInTheFight` | true | A beaten squad that has at least three quarters of its men (four or more) at the rally spot, mostly because others have joined it, need not go home: the general may use it from there. If the place it fell back from is ours by now it goes there. Nobody waits for a vehicle when the edge of the base is less than 800 m away (needs `recoverBroken`; see "Morale, rally points and reaction times") |
 | `teamsGoHome` | true | Men sent out from their squad (an ambush, lookouts) who have had enough go back to it (see "Morale, rally points and reaction times"); off: they fall back about a kilometre on their own |
 | `replaceLosses` | true | A group back at a base after a recovery gets its dead replaced by new men of its original classes, as long as the base has men in store (`limitedSupplies`) |
 | `replaceLossesPerHour` | 24 | Most men a base replaces in an hour |
@@ -1860,6 +1864,17 @@ squads becomes one when the smaller has lost half of its men or more. That squad
 rides home in one lift and is filled up there: as one squad, so the men it was
 short of when the two joined stay lost. Groups with `AIC_noSplit` are left as they are.
 
+**Back in the fight** (`backInTheFight`). A squad at the rally spot does not always
+have to go home. Has the town it fell back from fallen meanwhile, and nobody attacks
+it, then half a squad goes there to its other half and is one squad with it again,
+and a squad that is fit goes there too. Fit means three quarters of its men and at
+least four, which is often so once others have joined it. If the town still holds
+out, a fit squad stays at the spot for up to ten minutes and the general may send
+it somewhere, but not into the attack it was beaten in while that goes on. None of
+this happens in the first ten minutes after a squad broke. Who does go home sets
+off on foot when the edge of the base is less than 800 m away, instead of waiting for
+a vehicle.
+
 **Back to the squad** (`teamsGoHome`). Three or four men on an ambush or as
 lookouts have had enough after losing one or two, while the squad they come from
 is in good order a few hundred metres behind them. They go back to it then, and
@@ -2634,6 +2649,7 @@ from the RPT:
   `t_crew_vehicle` (they man an empty vehicle at the base before a squad gives men for it),
   `t_held_driver` (the driver of a parked vehicle can walk when he has got out, and gets in again),
   `t_fall_back` (squads beaten in the same fight fall back together),
+  `t_back_in_fight` (squads that are fit again, or whose town has fallen, do not go home),
   `t_teams_home` (men sent out from their squad who have had enough go back to it),
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
   (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), an assault

@@ -20,7 +20,8 @@
  *       AIC_fnc_garrisonCycle while settings "useQRF" and "manageGarrisons"
  *       are on), unless param 2 is true: AIC_fnc_allocateForces takes the
  *       QRF only for DEFEND targets near its base and filters it itself.
- *     - no broken group on its way home (record "recover"), none that is out of
+ *     - no broken group on its way home (record "recover", unless it is fit
+ *       again: "fit", AIC_fnc_backToFight), none that is out of
  *       ammunition, no help that gathers outside a place that is fought over
  *       (record "helpFor", AIC_fnc_helpCycle)
  *   Groups without a record are ignored.
@@ -91,7 +92,9 @@ private _result = [];
             };
             private _qrf = _skipQRF && {(_record getOrDefault ["role", ""]) isEqualTo "QRF"};
             // a broken group on its way home (AIC_fnc_recoverCycle) is nobody's
-            private _recovering = count (_record getOrDefault ["recover", createHashMap]) > 0
+            // (unless it is fit again and waits for an order: AIC_fnc_backToFight)
+            private _recover = _record getOrDefault ["recover", createHashMap];
+            private _recovering = (count _recover > 0 && {!("fit" in _recover)})
                 // nor is one that has hardly a round left (AIC_fnc_squadAmmoCycle)
                 || {(_record getOrDefault ["ammo", 1]) < AIC_AMMO_OUT}
                 // nor help that gathers outside a place that is fought over (AIC_fnc_helpCycle)

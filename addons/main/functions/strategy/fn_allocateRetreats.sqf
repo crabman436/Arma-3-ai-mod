@@ -14,7 +14,8 @@
         A squad in the houses of a place of its side that is attacked stays
         there until the way out is free (AIC_fnc_holdOut).
         Men sent out from their squad who may go back to it
-        (AIC_fnc_teamGoesHome) keep their order.
+        (AIC_fnc_teamGoesHome) keep their order, and so does half a squad on its
+        way to its other half (AIC_fnc_backToFight, record "backTo").
         Mutates _plan and _handled in place.
 
     Parameters:
@@ -104,14 +105,19 @@ private _fnc_assign = {
     if (_task == "SUPPORT") then { continue };
     // owned by the transport system
     if (_task in _logisticsTasks) then { _handled set [_hv, true]; continue };
-    // owned by the recovery system (AIC_fnc_recoverCycle)
+    // owned by the recovery system (AIC_fnc_recoverCycle), unless it is fit again (AIC_fnc_backToFight)
     private _recover = _rec getOrDefault ["recover", createHashMap];
-    if (_recover isEqualType createHashMap && { count _recover > 0 }) then { _handled set [_hv, true]; continue };
+    if (_recover isEqualType createHashMap && { count _recover > 0 } && { !("fit" in _recover) }) then { _handled set [_hv, true]; continue };
     private _strength = _rec getOrDefault ["strength", 1];
     if !(_strength isEqualType 0) then { _strength = 1; };
 
     // men sent out from their squad go back to it, few as they are
     if (_strength <= _retreatThreshold && { [_cmd, _rec] call AIC_fnc_teamGoesHome }) then { _handled set [_hv, true]; continue };
+    // nor is half a squad stopped on its way to its other half (AIC_fnc_backToFight)
+    (_rec getOrDefault ["backTo", ["", -1e6]]) params ["_backTo", "_backTime"];
+    if (_strength <= _retreatThreshold && { _task == "DEFEND" } && { _backTo != "" } && { (time - _backTime) < AIC_TEAM_LIFETIME }
+        && { (_rec getOrDefault ["objective", ""]) isEqualTo _backTo }
+        && { (([_cmd, _backTo] call AIC_fnc_getObjective) getOrDefault ["owner", sideUnknown]) isEqualTo (_cmd getOrDefault ["side", sideUnknown]) }) then { _handled set [_hv, true]; continue };
     // in the houses of its own place it leaves only when the way out is free
     // (asked by AIC_fnc_updateGroups for one that broke)
     private _holds = "holdOut" in _rec;

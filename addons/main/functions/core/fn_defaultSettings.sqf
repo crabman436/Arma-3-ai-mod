@@ -336,6 +336,10 @@ createHashMapFromArray [
     // their neighbours, and small remnants become one squad there (AIC_fnc_rallySpot,
     // AIC_fnc_coverRetreat, AIC_fnc_joinRemnants)
     ["fallBackTogether", true],
+    // a broken squad that is fit again at the rally spot is used from there, one whose place has
+    // fallen meanwhile goes to its other half there, and nobody waits for a ride over the last
+    // 800 m to the edge of the base (AIC_fnc_backToFight, AIC_fnc_recoverCycle; needs "recoverBroken")
+    ["backInTheFight", true],
     // men sent out from their squad (ambush, lookouts) who have had enough go back to it
     // instead of falling back on their own (AIC_fnc_teamGoesHome)
     ["teamsGoHome", true],

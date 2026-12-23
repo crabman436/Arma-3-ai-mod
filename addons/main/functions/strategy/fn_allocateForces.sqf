@@ -816,7 +816,8 @@ private _hasReconPool = false;
     private _home = _rec getOrDefault ["home", ""];
     if !(_home isEqualType "") then {_home = ""};
     // settled in (or heading to) a garrison the garrison system manages
-    private _garrisoned = _manageGarrisons && {_home != ""} && {_home in _garrisons}
+    // (not one that is fit again at its rally spot: AIC_fnc_backToFight)
+    private _garrisoned = _manageGarrisons && {_home != ""} && {_home in _garrisons} && {!("recover" in _rec)}
         && {_task in ["DEFEND", "PATROL", "IDLE"]};
     private _taskPos = _rec getOrDefault ["taskPos", []];
     if !(_taskPos isEqualType []) then {_taskPos = []};
@@ -865,6 +866,13 @@ private _hasReconPool = false;
     // (attacks it has no safe road to, AIC_fnc_safeRoads. The reserve is sent
     // to one of them: it stays behind, free for something else)
     private _shut = [_cmd, _rec] call AIC_fnc_roadShut;
+    // (nor to the assault it broke in, as long as that one goes on: AIC_fnc_backToFight)
+    {
+        _x params ["_id", "_assault"];
+        private _live = _liveAssaults getOrDefault [_id, createHashMap];
+        // ("was": its keys before the force chose another assembly area, AIC_fnc_assaultCycle)
+        if (_assault isNotEqualTo "" && {_assault in ([_live getOrDefault ["key", ""]] + (_live getOrDefault ["was", []]))}) then {_shut pushBackUnique _id};
+    } forEach (((_rec getOrDefault ["recover", createHashMap]) getOrDefault ["from", []]) + (_rec getOrDefault ["brokeIn", []]));
     if (_opTo in _shut) then {_rec deleteAt "opReserve"};
 
     private _info = createHashMapFromArray [
@@ -1753,7 +1761,8 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
         // the place where it waits, say, a ride there, or men stored as data. Else a second one
         // would form. Not who has gone back for new men, is broken or on the run: nobody can send them)
         {
-            if (_y isEqualType createHashMap && {(_y getOrDefault ["opReserve", false]) isEqualTo true} && {count (_y getOrDefault ["recover", createHashMap]) == 0}
+            if (_y isEqualType createHashMap && {(_y getOrDefault ["opReserve", false]) isEqualTo true}
+                && {private _way = _y getOrDefault ["recover", createHashMap]; count _way == 0 || {"fit" in _way}}
                 && {(_y getOrDefault ["brokenUntil", -1]) <= time} && {(_y getOrDefault ["task", ""]) isNotEqualTo "RETREAT"}
                 && {((units (_y getOrDefault ["group", grpNull])) findIf {alive _x}) >= 0 || {(_y getOrDefault ["cache", []]) isNotEqualTo []}}) then {_held = _held + ((_y getOrDefault ["power", 0]) max 0)};
         } forEach _groupData;

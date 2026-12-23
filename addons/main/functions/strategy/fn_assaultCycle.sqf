@@ -924,6 +924,8 @@ private _started = 0;
                 _assault set ["stageMoves", AIC_STAGE_MOVES];
             } else {
                 _new set ["stageMoves", _moves + 1];
+                // (the same assault for who broke in it: AIC_fnc_allocateForces)
+                _new set ["was", (_assault getOrDefault ["was", []]) + [_assault getOrDefault ["key", ""]]];
                 {if (_x in _assault) then {_new set [_x, _assault get _x]}} forEach ["time", "weakSince", "hReady"];
                 ["%1: the enemy is at the assembly area for '%2', the force assembles elsewhere", [_side, _id]] call AIC_fnc_log;
                 {
