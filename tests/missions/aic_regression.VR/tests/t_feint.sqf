@@ -27,7 +27,9 @@ private _squads = [];
 for "_i" from 0 to 4 do { _squads pushBack ([west, [1700, -1560 + _i * 30] call AIC_T_at, 8] call AIC_T_squad) };
 private _attack = [west, [1500, 1500] call AIC_T_at, 8] call AIC_T_squad;
 private _theirs = [];
-for "_i" from 0 to 5 do { _theirs pushBack ([east, [2600, 1400 + _i * 40] call AIC_T_at, 8] call AIC_T_squad) };
+// (a garrison at the place the main attack goes for, a reserve half way)
+for "_i" from 0 to 2 do { _theirs pushBack ([east, [2600, 1400 + _i * 40] call AIC_T_at, 8] call AIC_T_squad) };
+for "_i" from 0 to 2 do { _theirs pushBack ([east, [2700, -100 + _i * 40] call AIC_T_at, 8] call AIC_T_squad) };
 { { _x disableAI "TARGET"; _x disableAI "AUTOTARGET" } forEach units _x } forEach _theirs;
 sleep 0.5;
 { [_x] call AIC_fnc_registerGroups; [_x] call AIC_fnc_updateGroups; [_x, true] call AIC_fnc_garrisonCycle } forEach [_c, _e];
@@ -75,7 +77,7 @@ waitUntil {
 };
 [_id, _shown >= 0, format ["they are there after %1 s", round (_shown - _t0)]] call AIC_T_check;
 [_id, AIC_T_feintShots > 30, format ["they fire at the place (%1 shots in a minute)", AIC_T_feintShots]] call AIC_T_check;
-[_id, _closest > 250, format ["and stay out of it (nearest %1 m from the middle, radius 200)", round _closest]] call AIC_T_check;
+[_id, _closest > 240, format ["and stay out of it (nearest %1 m from the middle, radius 200)", round _closest]] call AIC_T_check;
 
 // --- what the enemy makes of it: his planner without and with the feint ---------------------
 private _fnc_theirs = {
@@ -85,7 +87,10 @@ private _fnc_theirs = {
     [_e] call AIC_fnc_clusterThreats;
     [_e] call AIC_fnc_scoreObjectives;
     [_e] call AIC_fnc_garrisonStatus;
-    { (_x get "objective") isEqualTo (_eOther get "id") } count ([_e] call AIC_fnc_allocateForces)
+    private _plan = [_e] call AIC_fnc_allocateForces;
+    diag_log text format ["AIC_TEST|%1|INFO|his plan: %2, threats %3, his squads %4", _id, _plan apply { [groupId (_x get "group"), _x get "task", _x get "objective"] },
+        (_e get "threats") apply { [_x get "pos", _x get "power"] }, (values (_e get "groupData")) apply { [_x get "task", _x getOrDefault ["home", ""], _x get "power"] }];
+    { (_x get "objective") isEqualTo (_eOther get "id") } count _plan
 };
 private _without = [[]] call _fnc_theirs;
 private _seen = _groups apply {

@@ -76,7 +76,7 @@ if (count _feint > 0) exitWith {
     private _radius = _obj getOrDefault ["radius", 300];
     private _friends = _groups select {
         private _l = [_x] call AIC_fnc_groupLeader;
-        !isNull _l && {(_l distance2D ((_x call _fnc_rec) get "taskPos")) < 100 || {(_l distance2D _pos) < _radius + AIC_FEINT_STANDOFF}}
+        !isNull _l && {(_l distance2D ((_x call _fnc_rec) get "taskPos")) < 60}
     };
     if (_friends isEqualTo []) exitWith {_feint};
     if (!_show) then {
@@ -104,7 +104,7 @@ if (count _feint > 0) exitWith {
     {
         private _g = _x;
         private _l = [_g] call AIC_fnc_groupLeader;
-        private _edge = _pos getPos [_radius * 0.7, _pos getDir _l];
+        private _edge = _pos getPos [_radius * 0.9, _pos getDir _l];
         private _points = _seen select [0, 6];
         if (_points isEqualTo []) then {
             _points = ((nearestObjects [_edge, ["House"], 120, true]) select [0, 8]) apply {getPosATL _x};
@@ -197,7 +197,7 @@ private _men = [];
     private _walks = (_rec get "type") isEqualTo "INF";
     private _dir = (_pos getDir _l) + ([0, 30] select _forEachIndex);
     private _out = _radius + AIC_FEINT_STANDOFF;
-    private _spot = [_pos getPos [_out, _dir], 120, "2*hills + trees - houses - 10*sea", [5, 0] select _walks, _pos] call AIC_fnc_bestPlace;
+    private _spot = [_pos getPos [_out, _dir], 60, "2*hills + trees - houses - 10*sea", [5, 0] select _walks, _pos] call AIC_fnc_bestPlace;
     if (_spot isEqualTo []) then {_spot = _pos getPos [_out, _dir]; _spot set [2, 0]};
     if (surfaceIsWater _spot) then {_spot = getPosATL _l};
     [_g] call AIC_fnc_clearWaypoints;
@@ -206,7 +206,7 @@ private _men = [];
     [_g, "setSpeedMode", "FULL"] call AIC_fnc_do;
     private _wp = _g addWaypoint [_spot, 0];
     _wp setWaypointType "MOVE";
-    _wp setWaypointCompletionRadius 40;
+    _wp setWaypointCompletionRadius 30;
     [_g, "setCurrentWaypoint", _wp] call AIC_fnc_do;
     {_rec set _x} forEach [
         ["task", "FEINT"], ["taskPos", _spot], ["taskTime", _now], ["objective", _target get "id"],
