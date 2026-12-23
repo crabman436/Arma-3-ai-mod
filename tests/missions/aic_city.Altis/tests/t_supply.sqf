@@ -155,7 +155,8 @@ waitUntil {
         } forEach (_trucks select { (((_x select 1) call _fnc_rec) getOrDefault ["task", ""]) isEqualTo "SUPPLY" });
     };
     _atOnce = _atOnce max ({ (((_x select 1) call _fnc_rec) getOrDefault ["supplyTarget", objNull]) isEqualTo (_heli select 0) } count _trucks);
-    { if (!(_forEachIndex in _doneAt) && { [_x select 0] call _fnc_full }) then { _doneAt set [_forEachIndex, round (time - _t)] } } forEach [_heli, _plane, _dry];
+    // (the engine itself may fill up the dry one from a truck beside it, to less than full: it drives again)
+    { if (!(_forEachIndex in _doneAt) && { [_x select 0] call _fnc_full || { _forEachIndex == 2 && { fuel (_x select 0) > 0.5 } } }) then { _doneAt set [_forEachIndex, round (time - _t)] } } forEach [_heli, _plane, _dry];
     count _doneAt == 3 || { time - _t > 900 }
 };
 {
