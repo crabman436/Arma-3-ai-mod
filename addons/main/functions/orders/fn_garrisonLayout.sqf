@@ -34,6 +34,8 @@
  *       order: the middle first, then each time the block farthest from
  *       those before it (the outer fifth later), so the first n blocks cover the place evenly for
  *       any n. Empty with fewer than AIC_BLOCKS_MIN such cells.
+ *     - "roads": the joined pieces of road the posts are looked for along,
+ *       [road, position, direction, width], no bridges or footpaths.
  *     - "slots": the posts for vehicles (AIC_fnc_garrisonVehicles), each
  *       where the roads reach: [id, position, facing, kind, bearing and
  *       distance from the centre, whether it is on a road]; with
@@ -57,8 +59,8 @@
  *
  * Returns:
  *   HASHMAP - "radius", "builtR", "ringR", "large", "houses", "approaches",
- *             "outposts", "town", "blocks", "slots" (empty map for a record
- *             without position)
+ *             "outposts", "town", "blocks", "roads", "slots" (empty map for a
+ *             record without position)
  *
  * Example:
  *   private _layout = [_objRec] call AIC_fnc_garrisonLayout;
@@ -302,6 +304,7 @@ private _core = [];
 _layout = createHashMapFromArray [
     ["radius", _r],
     ["slots", _slots],
+    ["roads", _roads],
     ["town", _n >= AIC_TOWN_DENSITY * pi * (_builtR / 1000) ^ 2],
     ["blocks", _blocks],
     ["builtR", _builtR],

@@ -31,6 +31,7 @@ private _places = [["Air base", [_af select 0, _af select 1, 0], 500, "BASE"]];
 private _all = [[], []];
 private _blind = [0, 0];
 private _villages = [];
+private _moved = [0, 0]; // clearer places at the approaches, on the outposts
 {
     _x params ["_name", "_p", "_r", "_kind"];
     private _obj = [_c, _p, _name, _r, 5, _kind] call AIC_fnc_addObjective;
@@ -58,6 +59,8 @@ private _villages = [];
         _lines pushBack format ["%1 %2/%3 -> %4/%5", _slot, _field, _a, if (_clear isEqualTo []) then { "same" } else { format ["%1 m off %2", round ((_clear select 0) distance2D _at), _clear select 1] }, _b];
         if (_clear isNotEqualTo []) then {
             private _q = _clear select 0;
+            private _k = parseNumber ((_x select 3) isEqualTo "OUTPOST");
+            _moved set [_k, (_moved select _k) + 1];
             if (isOnRoad _q || { surfaceIsWater _q } || { (_q distance2D _at) > 0.6 * (_layout get "ringR") + 60 } || { ((_q nearRoads 70) findIf { !((getRoadInfo _x) select 2) }) < 0 && { _layout get "large" } }) then { _bad pushBack _slot };
             if ((_posts findIf { (_x select 0) isNotEqualTo _slot && { ((if ((_x select 8) isEqualTo []) then { _x select 1 } else { (_x select 8) select 0 }) distance2D _q) < 43 } }) >= 0) then { _bad pushBack format ["%1 beside another", _slot] };
         };
@@ -70,6 +73,7 @@ private _villages = [];
 } forEach _places;
 _all params ["_was", "_now"];
 [_id, count _was >= 20 && { ([_now] call _fnc_mean) >= ([_was] call _fnc_mean) + 2 }, format ["%1 posts: %2 of 13 directions free before, %3 now", count _was, ([_was] call _fnc_mean) toFixed 1, ([_now] call _fnc_mean) toFixed 1]] call AIC_T_check;
+[_id, (_moved select 0) > 0, format ["clearer places found: %1 at the approaches, %2 on the outposts", _moved select 0, _moved select 1]] call AIC_T_check;
 // (not each of them has a better place near by)
 [_id, (_blind select 1) <= 0.5 * (_blind select 0), format ["posts that see next to nothing: %1 before, %2 now", _blind select 0, _blind select 1]] call AIC_T_check;
 
