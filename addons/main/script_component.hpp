@@ -381,6 +381,9 @@
 // one opens (up to three: straight in and 70 degrees to either side)
 #define AIC_ASSAULT_FRONT 140
 #define AIC_ASSAULT_AXIS_LANES 3
+// no approach further round the objective than this (degrees), seen from where the
+// attackers come from
+#define AIC_ASSAULT_SIDE_MAX 120
 // the assault starts with this share of its power in place, this many s after
 // the first group arrived, or after the maximum wait in any case
 #define AIC_ASSAULT_READY 0.7

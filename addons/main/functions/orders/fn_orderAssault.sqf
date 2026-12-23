@@ -4,9 +4,10 @@
  *   Orders one ground group as part of an assault (AIC_fnc_assaultFor). Every
  *   group gets a place of its own, so the assault comes in on a broad front
  *   and not as a crowd on one line: AIC_ASSAULT_AXIS_LANES lanes side by side
- *   on an approach, then a second approach 70 degrees to one side, a third to
- *   the other, then further rows behind (records "assaultLane", "assaultAxis",
- *   "assaultRow").
+ *   on an approach, then a second approach to one side, a third to the other
+ *   (assault "axes", 70 degrees off; a side that cannot be used: behind the
+ *   others on the first one), then further rows behind (records "assaultLane",
+ *   "assaultAxis", "assaultRow").
  *   State "STAGE": move to its place near the assembly area and hold, vehicles
  *   120 m behind the infantry (record "staged", "stagePos"). On a long march
  *   a waypoint to the side keeps groups from one base off one line.
@@ -108,7 +109,13 @@ private _row = _record get "assaultRow";
 // its approach, if that does not end in the water
 private _stage = _assault get "stage";
 private _stageDist = if (_stage isEqualTo []) then {0} else {_target distance2D _stage};
-private _dir = (_assault get "dir") + ([0, 70, -70] select (_record get "assaultAxis"));
+private _axes = _assault getOrDefault ["axes", [0, 70, -70]];
+private _axis = _record get "assaultAxis";
+private _dir = (_assault get "dir") + (_axes select _axis);
+if ((_axes select _axis) == 0) then {
+    private _here = [0, 1, 2] select {(_axes select _x) == 0};
+    _row = _row * (count _here) + (_here find _axis);
+};
 if (_stage isNotEqualTo [] && {surfaceIsWater (_target getPos [_stageDist, _dir])}) then {_dir = _assault get "dir"};
 
 [_group] call AIC_fnc_clearWaypoints;

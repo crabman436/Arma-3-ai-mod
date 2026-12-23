@@ -53,4 +53,21 @@ private _d3 = (_gd get hashValue _sq3) getOrDefault ["dropPos", _between];
 [_c, _sq3, "IDLE", [], "", true] call AIC_fnc_issueOrder;
 private _stage = ([_c, _sq3, _town, _obj get "id"] call AIC_fnc_assaultFor) getOrDefault ["stage", []];
 [_id, _stage isNotEqualTo [] && { (_stage distance2D _between) >= 150 + 250 }, format ["the assembly area is %1 m from the other enemy place (400 or more; %2)", if (_stage isEqualTo []) then { "-" } else { round (_stage distance2D _between) }, _stage apply { round _x }]] call AIC_T_check;
+// and none of nine squads that attack together gathers in front of it, or behind the town: they
+// keep apart all the same
+private _a = (_c get "assaults") getOrDefault [_obj get "id", createHashMap];
+private _nine = [];
+for "_i" from 1 to 9 do { _nine pushBack ([west, _base getPos [200, 180 + _i * 10], 1] call AIC_T_squad); };
+private _spots = _nine apply {
+    private _r = createHashMap;
+    [_x, _town, 150, "INF", [], _a, _r] call AIC_fnc_orderAssault;
+    _r getOrDefault ["stagePos", []]
+};
+private _near = selectMin (_spots apply { _x distance2D _between });
+private _behind = { (_x select 1) > (_town select 1) + 500 } count _spots;
+private _apart = 1e6;
+{ private _p = _x; private _n = _forEachIndex; { if (_forEachIndex > _n) then { _apart = _apart min (_x distance2D _p) } } forEach _spots } forEach _spots;
+[_id, _near >= ((_stage distance2D _between) min 650) - 150 && { _behind == 0 } && { _apart >= 60 },
+    format ["nine squads gather %1 m or more from the other enemy place, %2 of them behind the town, %3 m or more apart (approaches %4)", round _near, _behind, round _apart, _a getOrDefault ["axes", []]]] call AIC_T_check;
+{ { deleteVehicle _x } forEach units _x } forEach _nine;
 { [_c, _x, "IDLE", [], "", true] call AIC_fnc_issueOrder; } forEach [_sq3, _truck select 1];
