@@ -631,15 +631,18 @@ private _fnc_costs = {
     private _costs = _infos apply {[_x, _target, _urbanWait] call _fnc_cost};
     if (!_whole || {(_target get "task") != "ATTACK"}) exitWith {_costs};
     private _own = +_costs;
+    // (only teams of one squad are compared, not every team with every group)
+    private _rows = createHashMap; // team id -> indices into _infos
+    {if ((_x get "team") > 0) then {(_rows getOrDefault [_x get "team", [], true]) pushBack _forEachIndex}} forEach _infos;
     {
-        private _info = _x;
-        if ((_info get "team") > 0) then {
-            private _i = _forEachIndex;
+        private _same = _y;
+        {
+            private _i = _x;
             {
-                if (_forEachIndex != _i && {[_info, _x] call _fnc_together}) then {_costs set [_i, (_costs select _i) min (_own select _forEachIndex)]};
-            } forEach _infos;
-        };
-    } forEach _infos;
+                if (_x != _i && {[_infos select _i, _infos select _x] call _fnc_together}) then {_costs set [_i, (_costs select _i) min (_own select _x)]};
+            } forEach _same;
+        } forEach _same;
+    } forEach _rows;
     _costs
 };
 
@@ -876,7 +879,7 @@ private _fnc_postsLast = {
             private _row = _order select _i;
             private _info = _infos select (_row select (count _row - 1));
             private _to = _i + 1;
-            if ((_info get "team") > 0) then {
+            if ((_info get "team") > 0 && {count (_byTeam getOrDefault [_info get "team", []]) > 1}) then {
                 for "_j" from _i + 1 to count _order - 1 do {
                     _row = _order select _j;
                     if ([_info, _infos select (_row select (count _row - 1))] call _fnc_together) then {
