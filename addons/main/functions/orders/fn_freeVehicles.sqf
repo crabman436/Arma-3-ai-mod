@@ -12,7 +12,8 @@
  *   AIC_JAM_FAR m, free to move) and has not got
  *   AIC_JAM_MOVE m further for AIC_JAM_TIME s (some rock to and fro in
  *   front of it). A truck on a supply job whose driver has given up its way
- *   short of the place counts too. Not: in combat, engaged in
+ *   short of the place counts too, and the leader's vehicle of a group that
+ *   AIC_fnc_monitorOrders has found stuck. Not: in combat, engaged in
  *   the last minute, with a player aboard, towed or towing, settled near its
  *   post (AIC_fnc_monitorVehiclePosts left it where it stopped), stopped
  *   behind its squad (AIC_fnc_followWatch), or waiting
@@ -32,7 +33,8 @@
  *   driver's plan is not known here.
  *   Vehicle variable "AIC_jam" = [position, since, steps, where the first
  *   step was taken]; the steps start afresh once it is AIC_JAM_CLEAR m away
- *   from there.
+ *   from there. A contact, or a driver without a plan for a while, does not
+ *   make them start afresh.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -59,12 +61,22 @@ private _fnc_aim = {
     private _d = driver _v;
     if (local _d) exitWith {
         if ((stopped _d) || {!(_d checkAIFeature "MOVE")} || {!(_d checkAIFeature "PATH")}) exitWith {[]};
+        // (it has arrived and holds: a MOVE ends up to its completion radius short of
+        // the place, the HOLD behind it keeps the vehicle there)
+        private _cur = currentWaypoint _grp;
+        if (_cur < count (waypoints _grp) && {(waypointType [_grp, _cur]) isEqualTo "HOLD"}
+            && {((waypointPosition [_grp, _cur]) distance2D _v) < (waypointCompletionRadius [_grp, _cur]) + AIC_JAM_FAR}) exitWith {[]};
         (expectedDestination _d) params ["_p", "_mode"];
         if (_mode in ["DoNotPlan", "DoNotPlanFormation"]) exitWith {
-            // (no plan at all: only a truck on a supply job still has to go somewhere)
+            // (no plan at all: only a truck on a supply job still has to go somewhere, and the
+            // vehicle of a group AIC_fnc_monitorOrders has found standing short of its goal)
             private _to = _rec getOrDefault ["taskPos", []];
             private _near = (_rec getOrDefault ["errand", createHashMap]) getOrDefault ["radius", AIC_SUPPLY_REACH];
-            if ((_rec getOrDefault ["task", ""]) isEqualTo "SUPPLY" && {count _to >= 2} && {(_to distance2D _v) > _near + AIC_JAM_FAR}) then {
+            if (count _to >= 2 && {
+                if ((_rec getOrDefault ["task", ""]) isEqualTo "SUPPLY") then {(_to distance2D _v) > _near + AIC_JAM_FAR} else {
+                    (_rec getOrDefault ["stuckCount", 0]) > 0 && {_v isEqualTo (vehicle (leader _grp))} && {(_to distance2D _v) > AIC_JAM_POSTED}
+                }
+            }) then {
                 [_to select 0, _to select 1, 0]
             } else {[]}
         };
@@ -96,7 +108,11 @@ private _seen = [];
             || {((crew _v) findIf {isPlayer _x}) >= 0} || {_v getVariable ["AIC_followHeld", false]} || {!isNil {_v getVariable "AIC_mineHeld"}}
             || {(_v getVariable ["AIC_vehPosted", false]) && {(_v distance2D ((_v getVariable ["AIC_vehPost", [_v]]) select 0)) < AIC_JAM_POSTED}}) then {[]} else {[_v, _grp, _rec] call _fnc_aim};
         if (_aim isEqualTo [] || {(_aim distance2D _v) < AIC_JAM_FAR}) then {
-            _v setVariable ["AIC_jam", nil];
+            // a contact, or a driver without a plan for a moment: the steps taken
+            // here still count, the time starts afresh
+            private _old = _v getVariable ["AIC_jam", []];
+            _v setVariable ["AIC_jam", if (_aim isEqualTo [] && {_old isNotEqualTo []} && {(_old select 2) > 0} && {((_old select 3) distance2D _v) < AIC_JAM_CLEAR}
+                && {!(_v getVariable ["AIC_vehPosted", false])}) then {[getPosATL _v, time, _old select 2, _old select 3]} else {nil}];
             continue;
         };
         private _pos = getPosATL _v;
@@ -136,13 +152,15 @@ private _seen = [];
             private _size = ((boundingBoxReal _v) select 2) * 0.4 max 4;
             private _spot = [];
             private _road = objNull;
+            // (a piece of road on a bridge: height 0 is under it)
+            private _fnc_bridge = {(getRoadInfo _this) param [8, false]};
             private _fnc_road = {
                 // (the same piece of road again leads into the same dead end)
                 private _best = AIC_JAM_ROAD;
                 private _least = 10 + 15 * ((_step - 5) max 0);
                 {
                     private _d = _x distance2D _v;
-                    if (_d < _best && {_d > _least} && {((getPosATL _x) nearEntities [["LandVehicle", "Man"], 10]) isEqualTo []}) then {_best = _d; _road = _x};
+                    if (_d < _best && {_d > _least} && {!(_x call _fnc_bridge)} && {((getPosATL _x) nearEntities [["LandVehicle", "Man"], 10]) isEqualTo []}) then {_best = _d; _road = _x};
                 } forEach (_v nearRoads AIC_JAM_ROAD);
                 if (!isNull _road) then {_spot = getPosATL _road; _spot set [2, 0]};
             };
@@ -154,6 +172,7 @@ private _seen = [];
                     _p = [_p select 0, _p select 1, 0];
                     if (!surfaceIsWater _p && {(_p isFlatEmpty [_size, -1, 0.4, _size, 0, false, _v]) isNotEqualTo []}
                         && {(nearestTerrainObjects [_p, [], _size + 1, false, true]) isEqualTo []}
+                        && {((_p nearRoads 20) findIf {_x call _fnc_bridge}) < 0}
                         && {((nearestObjects [_p, [], _size + 1]) findIf {_x isNotEqualTo _v && {!(_x isKindOf "Logic")} && {(sizeOf typeOf _x) > 0}
                             && {((boundingBoxReal _x) select 1 select 2) > 0.1}}) < 0}) exitWith {_spot = _p};
                 } forEach [0, 30, -30, 60, -60, 90, -90, 135, -135, 180];

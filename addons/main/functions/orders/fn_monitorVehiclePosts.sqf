@@ -264,7 +264,7 @@ private _giveUp = [];
         _moving = _moving + 1;
         continue;
     };
-    if (_there || {_stopped && {_retried} && {_age > 90} && {!_inPark || {_moves >= 2} || {_age > 200}}} || {_age > AIC_VEHPOST_TIMEOUT && {_d < 300 || {_spd < 2} || {_age > (AIC_VEHPOST_TIMEOUT * 2)}}}) then {
+    if (_there || {_stopped && {_retried} && {_age > 90} && {_stillFor > 50} && {!_inPark || {_moves >= 2} || {_age > 200}}} || {_age > AIC_VEHPOST_TIMEOUT && {_d < 300 || {_spd < 2} || {_age > (AIC_VEHPOST_TIMEOUT * 2)}}}) then {
         // the leader's vehicle holds by its waypoint; the others' crews are
         // stopped (doStop takes men) and the driver's movement switched off,
         // so the vehicle neither circles round the spot its move ended at

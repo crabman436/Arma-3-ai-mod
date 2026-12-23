@@ -225,6 +225,7 @@ User-tunable values are settings, not constants.
 | `AIC_MINE_LOOK`, `AIC_MINE_SPOTS`, `AIC_MINE_HOLD`, `AIC_MINE_WAIT` | 45, 12, 110, 300 | mineCycle, mineHold: m the men of a vehicle that ran onto a mine look around; mined places at a time; m vehicles stop short; s at most |
 | `AIC_CLEAR_MEN`, `AIC_CLEAR_RANGE`, `AIC_CLEAR_THREAT`, `AIC_CLEAR_TEAMS`, `AIC_CLEAR_AGAIN`, `AIC_CLEAR_STAND`, `AIC_CLEAR_TIME`, `AIC_CLEAR_SLOW`, `AIC_CLEAR_SEE` | 3, 1000, 400, 2, 180, 40, 10, 3, 25 | mineCycle, clearMines: men a team; m to the squad; m without a known enemy; teams at a time; s until the next try; m the others stay short; s for a mine; times that without an engineer; m round him in which he finds the next one |
 | `AIC_PREP_FIRE_ROUNDS` | 6 | supportCycle: rounds a gun fires before an assault |
+| `AIC_RECOVER_WALK` | 0.6 | recoverCycle: s a squad waits for a ride home per m of the way, `AIC_RECOVER_TIMEOUT` s at most |
 
 ## Commander state (HashMap)
 

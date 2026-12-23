@@ -1269,7 +1269,8 @@ back to a **rally spot**: the nearest held place behind it if one is within
 gathers for two minutes, the men in whatever cover is around. Then the
 commander sends a vehicle for it, a helicopter or a car or truck from the
 nearest base, any distance, and the squad rides home to that base; with no
-vehicle free it asks again every two minutes and walks after half an hour.
+vehicle free it asks again every two minutes and walks once it has waited as long
+as the walk takes (half an hour at most).
 Back at the base its dead are **replaced** (`replaceLosses`): new men of the
 classes it was registered with join it, up to its original size, at most
 `replaceLossesPerHour` men per base an hour, no more than the base has in store

@@ -26,6 +26,8 @@ private _inVillage = [[1500, 0], 2] call _fnc_squads;
 private _inRear = [[-1500, 0], 5] call _fnc_squads;
 private _inBase = [[0, 3000], 1] call _fnc_squads;
 private _inSide = [[2100, 700], 1] call _fnc_squads;
+private _rider = [west, [-600, 500] call AIC_T_at, 4] call AIC_T_squad;
+private _flier = [west, [-600, 900] call AIC_T_at, 4] call AIC_T_squad;
 sleep 0.5;
 [_c] call AIC_fnc_registerGroups;
 [_c] call AIC_fnc_updateGroups;
@@ -61,6 +63,19 @@ private _fnc_hopeless = { [[[[1700, 0], _power * 4], [[0, 3200], 200]]] call _fn
 call _fnc_hopeless;
 [_c] call AIC_fnc_frontPostures;
 [_id, (_village call _fnc_posture) == "HOLD", format ["4 to 1: not given up at the first sight (%1)", _village call _fnc_posture]] call AIC_T_check;
+// (two more are on a ride to the village, one of them in the air)
+private _rRec = _rider call _fnc_rec;
+private _fRec = _flier call _fnc_rec;
+{
+    private _r = _x;
+    { _r set _x; } forEach [
+        ["task", "TRANSPORTED"], ["objective", _village get "id"], ["taskPos", _village get "pos"], ["home", _village get "id"],
+        ["final", createHashMapFromArray [["task", "DEFEND"], ["pos", _village get "pos"], ["objective", _village get "id"]]]
+    ];
+} forEach [_rRec, _fRec];
+private _bird = createVehicle ["B_Heli_Transport_01_F", [-600, 900] call AIC_T_at, [], 0, "FLY"];
+private _birdG = createVehicleCrew _bird;
+{ _x moveInCargo _bird } forEach units _flier;
 _village set ["giveSince", time - 200];
 _base set ["giveSince", time - 200];
 call _fnc_hopeless;
@@ -77,6 +92,14 @@ private _smoke = 0;
 private _t = time;
 waitUntil { sleep 0.5; _smoke = count ((_village get "pos") nearObjects ["SmokeShell", 250]); _smoke > 0 || { time - _t > 15 } };
 [_id, _smoke > 0, format ["they pull back under smoke (%1)", _smoke]] call AIC_T_check;
+
+private _goes = (_fRec getOrDefault ["final", createHashMap]) getOrDefault ["objective", ""];
+[_id, (_fRec get "task") isEqualTo "TRANSPORTED" && { _goes isNotEqualTo "" } && { _goes isNotEqualTo (_village get "id") } && { (_fRec get "home") isEqualTo _goes }, format ["who is on the way there in the air goes on to '%1' after the ride", _goes]] call AIC_T_check;
+_goes = _rRec getOrDefault ["objective", ""];
+[_id, (_rRec get "task") isEqualTo "DEFEND" && { _goes isNotEqualTo "" } && { _goes isNotEqualTo (_village get "id") } && { (_rRec get "home") isEqualTo _goes }, format ["who still waits for his ride there goes to '%1' instead", _goes]] call AIC_T_check;
+{ deleteVehicle _x; } forEach (units _rider + units _flier + units _birdG + [_bird]);
+sleep 0.5;
+[_c] call AIC_fnc_updateGroups;
 
 // --- nobody is sent back there for now ----------------------------------------------------
 [_c] call AIC_fnc_garrisonCycle;

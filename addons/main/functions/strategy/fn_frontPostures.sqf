@@ -260,6 +260,21 @@ private _pulled = 0;
     private _n = 0;
     {
         _x params ["_g", "_rec", "_p", "", "_task", "_on"];
+        // on a ride there: in the air he is set down as planned, then on to the new
+        // place; any other ride ends at once (as in AIC_fnc_assaultCycle)
+        if ((_rec getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" && {_on isEqualTo _id} && {_task in ["DEFEND", "REINFORCE"]}) then {
+            private _inAir = (_rec getOrDefault ["paraStarted", false]) isEqualTo true || {(_rec getOrDefault ["ropeBusy", false]) isEqualTo true}
+                || {(((_cmd getOrDefault ["airlifts", createHashMap]) getOrDefault [_rec getOrDefault ["airlift", ""], createHashMap]) getOrDefault ["phase", "LOAD"]) isNotEqualTo "LOAD"}
+                || {((units _g) findIf {private _v = objectParent _x; alive _x && {!isNull _v} && {_v isKindOf "Air"} && {!([_v] call AIC_fnc_isLanded)}}) >= 0};
+            if (_inAir) then {
+                _rec set ["final", createHashMapFromArray [["task", "DEFEND"], ["pos", +_toPos], ["objective", _toId]]];
+                {_rec set _x} forEach [["taskPos", +_toPos], ["objective", _toId]];
+            } else {
+                [_cmd, _g, "DEFEND", _toPos, _toId, true] call AIC_fnc_issueOrder;
+            };
+            {_rec set _x} forEach [["home", _toId], ["homeTime", _now]];
+            continue;
+        };
         // (also those counter-attacking in the town, AIC_fnc_townDefence)
         private _fights = ((_rec getOrDefault ["townJob", []]) param [1, ""]) isEqualTo _id;
         private _there = _fights || {(_rec getOrDefault ["home", ""]) isEqualTo _id} || {_on isEqualTo _id};
