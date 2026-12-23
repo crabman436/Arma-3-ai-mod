@@ -261,7 +261,9 @@ if (([_cmd, "woundedCare"] call AIC_fnc_getSetting) isEqualTo true && { !isClass
 _group addEventHandler ["EnemyDetected", {
     params ["_group", ["_new", objNull]];
     if ([_new] call AIC_fnc_scoutDrone) exitWith {};
-    if (!dynamicSimulationEnabled _group && { (time - (_group getVariable ["AIC_seenAt", -1e6])) < AIC_EH_THROTTLE }) exitWith {};
+    // (on the march one seen far away must not hide the next one close by)
+    if (!dynamicSimulationEnabled _group && { (time - (_group getVariable ["AIC_seenAt", -1e6])) < AIC_EH_THROTTLE }
+        && { !(_group getVariable ["AIC_marching", false]) || { !([_group] call AIC_fnc_marchContact) } }) exitWith {};
     _group setVariable ["AIC_seenAt", time];
     ["engaged", [_group, false]] call AIC_fnc_groupEvent;
 }];

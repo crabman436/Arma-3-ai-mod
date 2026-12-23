@@ -153,3 +153,22 @@ while { time - _t0 < 10 && { (_d getVariable ["AIC_closeAt", -1]) < 0 } } do {
 };
 [_id, (_d getVariable ["AIC_closeAt", -1]) >= 0, format ["a shot from 35 m is noted right after a hit from far away (after %1 s)", round (time - _t0)]] call AIC_T_check;
 { deleteVehicle _x; } forEach (units _near);
+
+// and an enemy seen close by is contact although another one was seen far away a moment ago
+private _recD = (_on get "groupData") getOrDefault [hashValue _d, createHashMap];
+_recD set ["task", "DEFEND"];
+{ _d setVariable [_x, nil]; } forEach ["AIC_closeAt", "AIC_lossAt", "AIC_hitAt"];
+sleep 1;
+[_d, true] call AIC_fnc_setMarch;
+private _marches = _d getVariable ["AIC_marching", false];
+_d setVariable ["AIC_seenAt", time];
+private _next2 = [independent, _p vectorAdd [0, 120, 0], 1] call AIC_T_squad;
+[leader _next2] call _fnc_calm;
+_t0 = time;
+while { time - _t0 < 45 && { _d getVariable ["AIC_marching", false] } } do {
+    // (as if the far one had been seen just now, again and again. No reveal: they have to see him themselves)
+    _d setVariable ["AIC_seenAt", time];
+    sleep 0.5;
+};
+[_id, _marches && { !(_d getVariable ["AIC_marching", false]) }, format ["an enemy seen 120 m off ends the march right after one was seen far away (on the march before: %1, after %2 s)", _marches, round (time - _t0)]] call AIC_T_check;
+{ deleteVehicle _x; } forEach (units _next2);
