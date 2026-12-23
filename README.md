@@ -837,7 +837,7 @@ With `supplyPoints` off the trucks drive to every vehicle; with
 ### Recovering disabled vehicles
 
 With `vehicleRecovery` on, a ground vehicle that can't move any more, or whose
-crew is dead or gone, is brought home once it is safe: no contact for two
+crew is dead, is brought home once it is safe: no contact for two
 minutes and no enemies known within 400 m. A tower drives out to it, takes it on
 two ropes and tows it to a parking place at the nearest base, at walking to
 cycling pace. Recovery vehicles (Bobcat) go first, then repair trucks, then

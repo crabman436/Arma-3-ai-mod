@@ -5,7 +5,7 @@
  *   into service (server only, setting "vehicleRecovery"). Every vehicle a
  *   commanded group ever crewed is remembered (commander key "motorPool":
  *   vehicle hash -> [vehicle, last time it had a crew]). Disabled is one that
- *   is not burnt out and cannot move, or that nobody mans any more. Once per
+ *   is not burnt out and cannot move, or whose crew is dead. Once per
  *   commander cycle:
  *     1. Tows under way (tower group: task "TOW", record key "tow", HashMap
  *        "veh", "base", "dest", "dir", "phase", "since", "start", "tries",
@@ -151,9 +151,12 @@ private _fnc_men = {
 // --- the motor pool ---------------------------------------------------------------------------
 private _pool = _cmd getOrDefault ["motorPool", createHashMap];
 _cmd set ["motorPool", _pool];
+private _owned = createHashMap; // vehicles with a living crewman, wherever he is now
 {
     {
         private _v = objectParent _x;
+        private _own = _x getVariable ["AIC_ownVehicle", objNull];
+        if (alive _x && {!isNull _own}) then {_owned set [hashValue _own, true]};
         if (alive _x && {!isNull _v} && {alive _v} && {_v isKindOf "LandVehicle"} && {!(_v isKindOf "StaticWeapon")} && {(_v getCargoIndex _x) < 0}) then {
             _pool set [hashValue _v, [_v, _now]];
             _x setVariable ["AIC_ownVehicle", _v];
@@ -389,7 +392,8 @@ private _candidates = [];
     private _p = getPosATL _v;
     [_v] call _fnc_men params ["_in", "_out"];
     private _nobody = _in isEqualTo [] && {_out isEqualTo []};
-    if (canMove _v && {!(_nobody && {(_now - _seen) > 180})}) then {continue};
+    // (a squad that left its truck behind to fight on foot comes back for it)
+    if (canMove _v && {!(_nobody && {(_now - _seen) > 180} && {!(_x in _owned)})}) then {continue};
     // only out of fuel: the fuel truck
     if ((fuel _v) < 0.02 && {(damage _v) < 0.3} && {!_nobody} && {[_cmd, _p, ["fuel"]] call AIC_fnc_supplyTruckNear}) then {continue};
     private _crewG = if (_in isNotEqualTo []) then {group (_in select 0)} else {if (_out isEqualTo []) then {grpNull} else {group (_out select 0)}};
