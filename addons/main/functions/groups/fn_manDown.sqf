@@ -24,7 +24,8 @@ _u setUnconscious true;
 _u setCaptive true;
 private _g = group _u;
 if (isServer) then {
-    ["UnitDown", [_g, _u]] call AIC_fnc_groupEvent;
+    // (in one frame: two men can go down at once, and the list must not lose one)
+    isNil {["UnitDown", [_g, _u]] call AIC_fnc_groupEvent; true};
 } else {
     ["UnitDown", [_g, _u] + (_g getVariable ["AIC_hc", []])] remoteExecCall ["AIC_fnc_groupEvent", 2];
 };

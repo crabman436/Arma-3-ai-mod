@@ -33,6 +33,8 @@ _entry set ["treatAt", time];
 _h setVariable ["AIC_helping", true];
 private _from = getPosATL _h;
 private _pathOff = _h getVariable ["AIC_pathOff", false];
+private _token = (group _h) getVariable ["AIC_orderToken", 0];
+private _same = {((group _h) getVariable ["AIC_orderToken", 0]) isEqualTo _token};
 if (_pathOff) then {[_h, "enableAI", "PATH"] call AIC_fnc_do};
 private _able = {alive _h && {alive _u} && {(_h getVariable ["AIC_down", -1]) < 0} && {isNull objectParent _h}};
 
@@ -71,11 +73,12 @@ if (_state isNotEqualTo "UP") then {
     _entry set ["tryAt", time];
 };
 if (!alive _h || {(_h getVariable ["AIC_down", -1]) >= 0}) exitWith {_h setVariable ["AIC_helping", nil]};
-if (_pathOff) then {
-    // back to the post he was put at
+if (_pathOff && {call _same}) then {
+    // back to the post he was put at, unless his squad gets another order
     [_h, "doMove", _from] call AIC_fnc_do;
     _t = time;
-    waitUntil {sleep 1; !alive _h || {(_h distance _from) < 2} || {(time - _t) > 40}};
+    waitUntil {sleep 1; !alive _h || {!(call _same)} || {(_h distance _from) < 2} || {(time - _t) > 40}};
+    if !(call _same) exitWith {[_h, "doFollow", leader _h] call AIC_fnc_do};
     if (_h getVariable ["AIC_pathOff", false]) then {[_h, "disableAI", "PATH"] call AIC_fnc_do};
 } else {
     [_h, "doFollow", leader _h] call AIC_fnc_do;

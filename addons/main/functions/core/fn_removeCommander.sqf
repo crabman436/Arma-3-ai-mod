@@ -102,6 +102,7 @@ _cmd set ["airlifts", createHashMap];
             _x setVariable ["AIC_hc", nil, true];
         };
         _x setVariable ["AIC_suppress", nil];
+        _x setVariable ["AIC_wounds", nil, true];
         [_x, false] call AIC_fnc_setMarch;
         // cached men come back (AIC_fnc_uncacheGroup)
         [_cmd, _x] call AIC_fnc_uncacheGroup;
@@ -117,6 +118,13 @@ private _woken = 0;
         _woken = _woken + 1;
     };
 } forEach _toWake;
+
+// the wounded: back to a squad near by, or nobody looks after them any more
+{
+    private _u = _x getOrDefault ["unit", objNull];
+    if (alive _u && { !((_x getOrDefault ["state", ""]) in ["UP", "GONE"]) } && { !([_cmd, _x, 0.25] call AIC_fnc_manUp) }) then { _u setDamage 1; };
+} forEach (_cmd getOrDefault ["wounded", []]);
+_cmd set ["wounded", []];
 
 // release groups
 private _released = count (_cmd getOrDefault ["groups", []]);
