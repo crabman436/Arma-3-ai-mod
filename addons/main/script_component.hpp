@@ -572,6 +572,25 @@
 #define AIC_CONVOY_DANGER 500
 #define AIC_CONVOY_UNLOAD 45
 #define AIC_CONVOY_TIMEOUT 1500
+// supply routes round dangers (AIC_fnc_safeRoute): points OUT m beside one, not more than
+// LONGER times the direct way, WAIT s for an answer of the engine, KEEP s it holds
+#define AIC_ROUTE_OUT [1000, 1800, 2800]
+#define AIC_ROUTE_LONGER 2.5
+#define AIC_ROUTE_WAIT 20
+#define AIC_ROUTE_KEEP 900
+// the armed vehicle that goes with it (AIC_fnc_escortFor, AIC_fnc_escortWatch): a group of
+// STRENGTH or more; speeds set every PERIOD s, GAP m ahead of the truck at SPEED km/h; in a
+// fight it stays until QUIET s after the last shot, FIGHT s at most
+#define AIC_ESCORT_STRENGTH 0.7
+#define AIC_ESCORT_PERIOD 4
+#define AIC_ESCORT_GAP 50
+#define AIC_ESCORT_SPEED 50
+#define AIC_ESCORT_QUIET 45
+#define AIC_ESCORT_PASS 90
+#define AIC_ESCORT_FIGHT 240
+// a place where a convoy was attacked is remembered for TIME s, NEAR m around count as the same
+#define AIC_DANGER_TIME 2700
+#define AIC_DANGER_NEAR 400
 // badly wounded men (AIC_fnc_manHit, AIC_fnc_woundedCycle): share of the hits that
 // would kill, damage that always kills, s in which the rest of the burst does
 // nothing, s until they die (untreated; bandaged), m for a helper, s his squad was

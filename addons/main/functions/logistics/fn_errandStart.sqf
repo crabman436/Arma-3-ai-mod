@@ -4,7 +4,8 @@
  *   Sends a truck on an errand (server): task "SUPPLY" and the record key
  *   "errand", a HashMap with "kind", "pos", "radius" (it is there within
  *   that distance), "since" and what the caller adds. The truck stops on the
- *   road nearest to the place. The caller follows it up with
+ *   road nearest to the place; with a key "via" (positions) it drives past
+ *   these first. The caller follows it up with
  *   AIC_fnc_errandState and ends it with AIC_fnc_errandEnd;
  *   AIC_fnc_supplyCycle leaves it alone.
  *   Kinds: "CONVOY" (AIC_fnc_convoyCycle), "EVAC" (AIC_fnc_woundedCycle),
@@ -41,13 +42,19 @@ if ((leader _grp) isNotEqualTo (driver _truck)) then {[_grp, "selectLeader", (dr
 [_grp, "setSpeedMode", "NORMAL"] call AIC_fnc_do;
 private _road = [_pos, _radius * 0.8] call AIC_fnc_roadPos;
 private _to = [_road select 0, _road select 1, 0];
+private _errand = createHashMapFromArray [["kind", _kind], ["pos", [_pos select 0, _pos select 1, 0]], ["radius", _radius], ["since", time]];
+{_errand set _x} forEach _more;
+private _first = [];
+{
+    private _w = _grp addWaypoint [_x, 0];
+    _w setWaypointType "MOVE";
+    _w setWaypointCompletionRadius 60;
+    if (_first isEqualTo []) then {_first = _w};
+} forEach (_errand getOrDefault ["via", []]);
 private _wp = _grp addWaypoint [_to, 0];
 _wp setWaypointType "MOVE";
 _wp setWaypointCompletionRadius 20;
-[_grp, "setCurrentWaypoint", _wp] call AIC_fnc_do;
-
-private _errand = createHashMapFromArray [["kind", _kind], ["pos", [_pos select 0, _pos select 1, 0]], ["radius", _radius], ["since", time]];
-{_errand set _x} forEach _more;
+[_grp, "setCurrentWaypoint", [_first, _wp] select (_first isEqualTo [])] call AIC_fnc_do;
 {_rec set _x} forEach [
     ["task", "SUPPLY"], ["taskPos", _to], ["taskTime", time], ["objective", ""],
     ["lastPos", getPosATL _truck], ["lastMoveTime", time], ["garrisonToken", -1], ["garrisonDone", false],

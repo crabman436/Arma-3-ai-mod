@@ -200,6 +200,10 @@ class CfgFunctions
             class supplyCycle {};
             class baseStock {};
             class convoyCycle {};
+            class escortFor {};
+            class escortWatch {};
+            class dangerSpot {};
+            class safeRoute {};
             class squadAmmo {};
             class squadAmmoCycle {};
             class errandTruck {};

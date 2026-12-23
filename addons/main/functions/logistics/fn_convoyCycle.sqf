@@ -16,9 +16,14 @@
  *     3. New ones: a base with less than AIC_CONVOY_LOW of something gets a
  *        convoy when none is on its way: a free truck of the main base
  *        (AIC_fnc_errandTruck) takes up to AIC_CONVOY_LOAD of what the base
- *        can hold of each thing it lacks. A way with enemies near
- *        it is not driven: the road is cut, and that base has to make do.
- *        One new convoy per cycle.
+ *        can hold of each thing it lacks. Past enemies or places where a
+ *        convoy was attacked (AIC_fnc_dangerSpot) it takes another road when
+ *        there is one (AIC_fnc_safeRoute, setting "convoyEscorts"). Without
+ *        one, a way with enemies near it is not driven: the road is cut, and
+ *        that base has to make do.
+ *        One new convoy per cycle. An armed vehicle of the main base goes
+ *        with it if one can be spared (AIC_fnc_escortFor); without one it
+ *        is not sent past a place where convoys were attacked.
  *   The commander key "shortOf" (base id -> [things]) keeps what is all but
  *   gone, for AIC_fnc_report.
  *
@@ -84,16 +89,28 @@ if (_hours > 0) then {
     } forEach _things;
 };
 
-// is the way clear? (every 300 m of the line, the roads run near it)
-private _fnc_wayClear = {
+// enemies near the way (every 300 m of the line, the roads run near it)
+private _fnc_enemiesNear = {
     params ["_a", "_b"];
     private _d = _a distance2D _b;
     private _dir = _a getDir _b;
-    private _clear = true;
+    private _near = [];
     for "_s" from 0 to _d step 300 do {
-        if (([_cmd, _a getPos [_s, _dir], AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []) exitWith {_clear = false};
+        private _p = [_cmd, _a getPos [_s, _dir], AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat;
+        if (_p isNotEqualTo []) then {_near pushBackUnique _p};
     };
-    _clear
+    _near
+};
+
+// places near it where a convoy was attacked (distance of the place to the line)
+private _fnc_attackedBefore = {
+    params ["_a", "_b"];
+    private _d = (_a distance2D _b) max 1;
+    private _dir = _a getDir _b;
+    ([_cmd] call AIC_fnc_dangerSpot) select {
+        private _along = ((_a distance2D _x) * cos ((_a getDir _x) - _dir)) max 0 min _d;
+        (_x distance2D (_a getPos [_along, _dir])) < AIC_CONVOY_DANGER
+    }
 };
 
 // ---------------------------------------------------------------------------
@@ -105,8 +122,10 @@ private _coming = createHashMap;
 private _sent = _cmd getOrDefault ["convoys", createHashMap];
 private _convoys = createHashMap;
 private _fnc_lost = {
-    params ["_to", "_why"];
+    params ["_to", "_why", ["_at", []]];
     ["%1: the convoy to '%2' is lost: %3", [_side, _to, _why]] call AIC_fnc_log;
+    // (the next ones keep away from there)
+    if (count _at >= 2) then {[_cmd, _at] call AIC_fnc_dangerSpot};
     _cmd set ["convoyLost", [_now, _to]];
 };
 {
@@ -119,7 +138,7 @@ private _fnc_lost = {
     ([_cmd, _rec] call AIC_fnc_errandState) params ["_state", "_detail"];
     if (_state isEqualTo "LOST") then {
         _rec deleteAt "errand";
-        [_c get "to", _detail] call _fnc_lost;
+        [_c get "to", _detail, if (_detail isEqualTo "destroyed") then {_rec getOrDefault ["lastPos", []]} else {[]}] call _fnc_lost;
         if ((_rec getOrDefault ["task", ""]) isEqualTo "SUPPLY") then {[_rec, true] call AIC_fnc_setIdle};
         continue;
     };
@@ -142,7 +161,7 @@ private _fnc_lost = {
 {
     _y params ["_to", "_truck"];
     // (not one that is no longer commanded, with a player in it for example)
-    if (!alive _truck || {((crew _truck) findIf {alive _x}) < 0}) then {[_to, "destroyed with its crew"] call _fnc_lost};
+    if (!alive _truck || {((crew _truck) findIf {alive _x}) < 0}) then {[_to, "destroyed with its crew", if (isNull _truck) then {[]} else {getPosATL _truck}] call _fnc_lost};
 } forEach _sent;
 _cmd set ["convoys", _convoys];
 
@@ -173,14 +192,40 @@ _wanting sort true;
 if (isNull _truck) exitWith {_running};
 
 private _cut = _cmd getOrDefault ["roadsCut", createHashMap];
+private _escorts = ([_cmd, "convoyEscorts"] call AIC_fnc_getSetting) isEqualTo true;
 {
     _x params ["", "", "_id", "_lack"];
     private _base = [_cmd, _id] call AIC_fnc_getObjective;
     private _pos = _base get "pos";
-    if !([_mainPos, _pos] call _fnc_wayClear) then {
+    private _enemies = [_mainPos, _pos] call _fnc_enemiesNear;
+    private _attacked = if (_escorts) then {[_mainPos, _pos] call _fnc_attackedBefore} else {[]};
+    // another road that does not come near any of them
+    private _via = [];
+    private _long = 0;
+    if (_escorts && {_enemies isNotEqualTo [] || {_attacked isNotEqualTo []}}) then {
+        private _dangers = +_enemies;
+        {_dangers pushBackUnique _x} forEach ([_cmd] call AIC_fnc_dangerSpot);
+        ([_cmd, _mainPos, _pos, _dangers] call AIC_fnc_safeRoute) params ["_state", "_points", "_m"];
+        if (_state isEqualTo "WAIT") then {continue};
+        if (_state in ["DIRECT", "VIA"]) then {
+            _via = _points;
+            _long = _m;
+            _enemies = [];
+            _attacked = [];
+        };
+    };
+    if (_enemies isNotEqualTo []) then {
         if ((_now - (_cut getOrDefault [_id, -1e6])) > 600) then {
             _cut set [_id, _now];
             ["%1: no convoy to '%2', enemies near the road", [_side, _id]] call AIC_fnc_log;
+        };
+        continue;
+    };
+    // past a place where convoys were attacked only with an escort
+    if (_attacked isNotEqualTo [] && {isNull ([_cmd, _rec, _main, true] call AIC_fnc_escortFor)}) then {
+        if ((_now - (_cut getOrDefault [_id, -1e6])) > 600) then {
+            _cut set [_id, _now];
+            ["%1: no convoy to '%2', convoys were attacked on that road and no escort can be spared", [_side, _id]] call AIC_fnc_log;
         };
         continue;
     };
@@ -191,13 +236,18 @@ private _cut = _cmd getOrDefault ["roadsCut", createHashMap];
         if (_got > 0) then {_load set [_x, _got]};
     } forEach _lack;
     if (count _load == 0) then {continue};
-    if !([_cmd, _rec, "CONVOY", _pos, (_base getOrDefault ["radius", 300]) max 150, [["to", _id], ["from", _mainId], ["load", _load]]] call AIC_fnc_errandStart) then {
+    if !([_cmd, _rec, "CONVOY", _pos, (_base getOrDefault ["radius", 300]) max 150, [["to", _id], ["from", _mainId], ["load", _load], ["via", _via], ["extra", (_long / 8 - AIC_CONVOY_TIMEOUT * 0.6) max 0]]] call AIC_fnc_errandStart) then {
         {[_cmd, _main, _x, -_y] call AIC_fnc_baseStock} forEach _load;
         break;
     };
     _convoys set [hashValue (_rec get "group"), [_id, _truck]];
     _running = _running + 1;
-    ["%1: a convoy (%2) leaves '%3' for '%4' with %5", [_side, typeOf _truck, _mainId, _id, (keys _load) apply {format ["%1 %2", round (_load get _x), _x]}]] call AIC_fnc_log;
+    private _escort = [_cmd, _rec, _main] call AIC_fnc_escortFor;
+    ["%1: a convoy (%2%6) leaves '%3' for '%4'%7 with %5", [
+        _side, typeOf _truck, _mainId, _id, (keys _load) apply {format ["%1 %2", round (_load get _x), _x]},
+        if (isNull _escort) then {""} else {format [", escort %1", groupId _escort]},
+        if (_via isEqualTo []) then {""} else {format [" by way of %1", mapGridPosition (_via select 0)]}
+    ]] call AIC_fnc_log;
     break;
 } forEach _wanting;
 _cmd set ["roadsCut", _cut];
