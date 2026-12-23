@@ -334,6 +334,7 @@ createHashMapFromArray [
     // the wounded of a fight are carried to one place behind it, where a truck takes several
     // at once (AIC_fnc_woundedPoint)
     ["woundedPoint", true],
+    ["woundedSearch", true],
     // a broken squad that is surrounded and out of ammunition gives up; prisoners are
     // driven to a base or freed (AIC_fnc_surrenderCycle)
     ["surrender", true],

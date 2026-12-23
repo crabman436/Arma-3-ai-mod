@@ -1094,6 +1094,17 @@
 #define AIC_WOUND_CALM 20
 #define AIC_WOUND_CARRY 60
 #define AIC_WOUND_CARRY_TIME 40
+// a helper from farther away (AIC_fnc_woundedSearch): m from another squad, m from his own whatever it does, s he has lain
+// there, s that squad was not hit, m round him and round the middle of the way without a known enemy, men it needs, m a medic
+// is worth, tries for one man
+#define AIC_WOUND_FAR 400
+#define AIC_WOUND_FAR_OWN 250
+#define AIC_WOUND_FAR_AFTER 45
+#define AIC_WOUND_FAR_CALM 45
+#define AIC_WOUND_FAR_DANGER 150
+#define AIC_WOUND_FAR_MEN 4
+#define AIC_WOUND_FAR_MEDIC 200
+#define AIC_WOUND_FAR_TRIES 3
 // trucks for them: m away, m round the truck, s to load
 #define AIC_EVAC_RANGE 5000
 #define AIC_EVAC_REACH 100

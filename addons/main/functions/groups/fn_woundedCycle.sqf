@@ -11,7 +11,8 @@
  *     ABOARD - in a truck on the way to a base.
  *   1. A medic within AIC_WOUND_HELP m gets him on his feet, else anybody
  *      of his side stops the bleeding; own squad first, not while the
- *      helper's squad was hit in the last AIC_WOUND_CALM s.
+ *      helper's squad was hit in the last AIC_WOUND_CALM s. A bleeding man
+ *      with nobody that near: AIC_fnc_woundedSearch (setting "woundedSearch").
  *   2. Those left lying are fetched: a truck (AIC_fnc_errandStart, kind
  *      "EVAC") drives there when no enemy is known near by, takes all it
  *      has room for and brings them to a base. With setting "woundedPoint"
@@ -170,6 +171,7 @@ if (_on && {(_list findIf {(_x get "state") in ["BLEED", "STABLE"]}) >= 0}) then
     } forEach _records;
 };
 private _waiting = [];
+private _alone = [];
 {
     private _e = _x;
     private _u = _e get "unit";
@@ -274,8 +276,11 @@ private _waiting = [];
         [_cmd, _e, _best select 0, _best select 1] spawn AIC_fnc_treatMan;
         continue;
     };
+    // (somebody near him who has just tried it tries again)
+    if (_state isEqualTo "BLEED" && {(_helpers findIf {((_x select 0) distance2D _u) < AIC_WOUND_HELP}) < 0}) then {_alone pushBack _e};
     if (_i < 0 && {_state isEqualTo "STABLE" || {(_now - (_e get "since")) > 120}}) then {_waiting pushBack _e};
 } forEach _list;
+[_cmd, _alone] call AIC_fnc_woundedSearch;
 
 // ---------------------------------------------------------------------------
 // one more truck for those left lying

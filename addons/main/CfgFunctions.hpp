@@ -52,6 +52,7 @@ class CfgFunctions
             class woundedCycle {};
             class truckGivenUp {};
             class woundedPoint {};
+            class woundedSearch {};
             class manSurrender {};
             class surrenderCycle {};
             class inHouses {};

@@ -539,6 +539,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `surrender` | true | A broken squad that is surrounded by a much stronger enemy and out of ammunition gives up. The prisoners are driven to one of the enemy's bases, or freed when their own side gets to them (see "The wounded, ammunition and prisoners"). Off: nobody gives up |
 | `woundedCare` | true | Many hits that would kill a man leave him badly wounded instead. A medic gets him on his feet; without one he is bandaged, carried to the road and fetched by a truck (see "The wounded, ammunition and prisoners"). Off, or with ACE medical loaded: such a hit kills |
 | `woundedPoint` | true | Needs `woundedCare`. The wounded of a fight are carried to one place behind it (up to 600 m), where one truck takes several of them. Off: they are carried to the nearest road and a truck comes for each place where one lies |
+| `woundedSearch` | true | Needs `woundedCare`. A badly wounded man with nobody near him gets a helper from farther away: from his own squad up to 250 m, from one that holds, patrols or waits up to 400 m, when no enemy is known near by. Off: only men within 100 m look after him |
 | `squadAmmo` | true | Squads run low on ammunition: they fill up at a base or supply point, or a truck brings it. Without any they are not sent to attack (see "The wounded, ammunition and prisoners"). Off: nobody looks at their ammunition |
 | `suppressiveFire` | true | The groups on overwatch fire on the defenders while an assault goes in, instead of waiting for a target to show (see "Fire support with the assault") |
 | `useSmoke` | true | The guns lay a smoke screen on the near edge of the objective as an assault goes in, and in front of a squad that breaks (needs `useArtillery` and a battery with smoke rounds) |
@@ -1885,6 +1886,11 @@ seconds:
 - **anybody else** stops the bleeding and carries him to a road close by, or a
   little away from the enemy, but cannot do more.
 
+When nobody is that near, one man comes from farther away (`woundedSearch`), a medic
+if there is one: from the wounded man's own squad up to 250 m, or up to 400 m from
+a squad that holds a place, patrols or waits. That squad must have been left alone for
+45 seconds, and no enemy may be known within 150 m of the wounded man or of the way.
+
 Those left lying are fetched by a truck from within 5 km, once no enemy is known
 near them. The wounded near each other share a **collecting point**
 (`woundedPoint`): 120 m behind the assembly area of their attack, or in cover away
@@ -2580,8 +2586,10 @@ from the RPT:
   (`t_first_plan`), feints (`t_feint`), the postures of the front
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
   fought over (`t_contested`), late reports
-  (`t_reports`), what a mission maker is told about his mistakes (`t_notes`), wounded men (`t_wounded`,
-  `t_wounded_edges`) and their collecting point (`t_wounded_point`), ammunition (`t_ammo`), supply trucks with ACE3 (`t_truck_cargo`), surrender
+  (`t_reports`), what a mission maker is told about his mistakes (`t_notes`),
+  wounded men (`t_wounded`, `t_wounded_edges`), helpers from farther away
+  (`t_wounded_search`) and their collecting point (`t_wounded_point`),
+  ammunition (`t_ammo`), supply trucks with ACE3 (`t_truck_cargo`), surrender
   (`t_surrender`), air defences (`t_airdefence`), guns that move and answer
   (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), whom the trucks serve first (`t_rides_first`), help for a place under attack before everything else (`t_rides_help`), trucks that drive ahead and pick up squads on the march (`t_rides_ahead`), a truck that stands near the front in calm times (`t_front_truck`), supply convoys (`t_convoy`), depots (`t_depots`), planes
   against a parked vehicle (`t_cas_vehicle`), vehicles that wait for their turn in

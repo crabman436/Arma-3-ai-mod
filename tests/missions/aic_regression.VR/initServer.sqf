@@ -43,6 +43,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_wounded.sqf",
     "tests\t_wounded_edges.sqf",
     "tests\t_wounded_point.sqf",
+    "tests\t_wounded_search.sqf",
     "tests\t_ammo.sqf",
     "tests\t_truck_cargo.sqf",
     "tests\t_airdefence.sqf",
