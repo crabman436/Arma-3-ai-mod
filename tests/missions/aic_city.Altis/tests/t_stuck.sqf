@@ -24,10 +24,17 @@ private _fnc_truck = {
 };
 if (_lights isNotEqualTo []) then {
     {
-        private _l = _lights select floor (_x * ((count _lights) - 1));
-        // (the light just in front of the bumper, the aim beyond it)
+        // (the light just in front of the bumper, the aim beyond it, nothing else in the way)
+        private _i = floor (_x * ((count _lights) - 1));
+        while { _i < count _lights && {
+            private _l = _lights select _i;
+            private _p = _l getPos [6.5, (_l getDir _to) + 180];
+            ((nearestObjects [_p, [], 9]) findIf { _x isNotEqualTo _l && { ((boundingBoxReal _x) select 1 select 2) > 0.1 } && { !(_x isKindOf "Logic") } }) >= 0
+        } } do { _i = _i + 1 };
+        if (_i >= count _lights) then { continue };
+        private _l = _lights select _i;
         private _dir = _l getDir _to;
-        [_l getPos [6.2, _dir + 180], _dir] call _fnc_truck;
+        [_l getPos [6.5, _dir + 180], _dir] call _fnc_truck;
     } forEach [0.2, 0.5, 0.8];
 };
 // lights put in front of one on the grass
@@ -37,7 +44,7 @@ private _dir = _p getDir _to;
 private _v = [_p, _dir] call _fnc_truck;
 private _made = [-1.2, 0, 1.2] apply {
     private _o = createVehicle ["Land_NavigLight", [0, 0, 0], [], 0, "CAN_COLLIDE"];
-    _o setPosATL ((_p getPos [6.2, _dir]) getPos [_x, _dir + 90]);
+    _o setPosATL ((_p getPos [6.5, _dir]) getPos [_x, _dir + 90]);
     _o
 };
 sleep 2;

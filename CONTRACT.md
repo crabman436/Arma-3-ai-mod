@@ -85,7 +85,7 @@ User-tunable values are settings, not constants.
 | Macro | Value | Used by |
 |---|---|---|
 | `AIC_HOSTILE_FRIEND` | 0.6 | hostility test `getFriend < X` (gatherIntel, dynSimCycle, updateObjectives, scoreObjectives, allocateForces, attachGroupEHs); friendly `>= X` in fireMission |
-| `AIC_JAM_TIME`, `AIC_JAM_MOVE`, `AIC_JAM_FAR`, `AIC_JAM_PLAYER`, `AIC_JAM_SHIFT`, `AIC_JAM_CLEAR` | 25, 3, 15, 200, 25, 40 | freeVehicles: stuck after so long without so many metres while so far from the aim; not moved by hand with a player within that distance; how far at most; the steps start afresh that far away |
+| `AIC_JAM_TIME`, `AIC_JAM_MOVE`, `AIC_JAM_FAR`, `AIC_JAM_PLAYER`, `AIC_JAM_SHIFT`, `AIC_JAM_CLEAR` | 25, 10, 15, 200, 25, 40 | freeVehicles: stuck after so long without so many metres while so far from the aim; not moved by hand with a player within that distance; how far at most; the steps start afresh that far away |
 | `AIC_STUCK_TIMEOUT` | 180 | monitorOrders stuck detection, transportCycle stuck transport |
 | `AIC_MOVE_THRESHOLD` | 20 | `"lastPos"` / `"lastMoveTime"` bookkeeping (monitorOrders, transportCycle) |
 | `AIC_STUCK_REISSUES`, `AIC_CALM_REPEAT` | 3, 120 | monitorOrders: re-issues without movement (record `"stuckCount"`) after which a stuck group is released (IDLE); least s between two resets of a group left in COMBAT behaviour after its fight (record `"calmTime"`) |

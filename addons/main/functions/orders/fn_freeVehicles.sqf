@@ -10,7 +10,8 @@
  *   never sets out.
  *   Stuck: an AI driver who is under way (a planned move of more than
  *   AIC_JAM_FAR m, free to move) and has not got
- *   AIC_JAM_MOVE m further for AIC_JAM_TIME s. Not: in combat, engaged in
+ *   AIC_JAM_MOVE m further for AIC_JAM_TIME s (some rock to and fro in
+ *   front of it). Not: in combat, engaged in
  *   the last minute, with a player aboard, towed or towing, or waiting
  *   behind another vehicle that is under way (a column, a crossing).
  *   What is done, one step per cycle:
@@ -77,7 +78,7 @@ private _seen = [];
         if (!alive _x || {isPlayer _x} || {!(_v isKindOf "LandVehicle")}) then {continue};
         private _aim = if (_busy || {!canMove _v} || {(fuel _v) <= 0} || {!simulationEnabled _v}
             || {!isNull (attachedTo _v)} || {!isNull (ropeAttachedTo _v)} || {(ropeAttachedObjects _v) isNotEqualTo []}
-            || {(abs (speed _v)) > 3} || {((crew _v) findIf {isPlayer _x}) >= 0}) then {[]} else {[_v, _grp] call _fnc_aim};
+            || {((crew _v) findIf {isPlayer _x}) >= 0}) then {[]} else {[_v, _grp] call _fnc_aim};
         if (_aim isEqualTo [] || {(_aim distance2D _v) < AIC_JAM_FAR}) then {
             _v setVariable ["AIC_jam", nil];
             continue;
