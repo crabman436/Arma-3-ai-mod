@@ -157,7 +157,10 @@ if (_list isEqualTo []) exitWith {0};
 private _helpers = [];
 if (_on && {(_list findIf {(_x get "state") in ["BLEED", "STABLE"]}) >= 0}) then {
     {
-        if (!((_x getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH"]) || {(_now - (_x getOrDefault ["lastHit", -1e6])) < AIC_WOUND_CALM}
+        private _type = _x getOrDefault ["type", ""];
+        // (a tank with a squad in its group: more men than its crews)
+        if (!(_type in ["INF", "MOTOR", "MECH"] || {_type isEqualTo "ARMOR" && {({alive _x} count (units (_x get "group"))) > AIC_CREW_MEN * ((count (_x getOrDefault ["ownVehicles", []])) max 1)}})
+            || {(_now - (_x getOrDefault ["lastHit", -1e6])) < AIC_WOUND_CALM}
             || {(_x getOrDefault ["cache", []]) isNotEqualTo []} || {(_x getOrDefault ["task", ""]) in ["TRANSPORTED", "RETREAT"]}) then {continue};
         private _l = [_x get "group", false] call AIC_fnc_groupLeader;
         if ((_list findIf {(_x get "state") in ["BLEED", "STABLE"] && {((_x get "unit") distance2D _l) < 2 * AIC_WOUND_HELP}}) < 0) then {continue};

@@ -61,7 +61,10 @@ private _squads = [];
 {
     private _rec = _x;
     private _g = _rec getOrDefault ["group", grpNull];
-    if (isNull _g || {!((_rec getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH"])} || {(_now - (_rec getOrDefault ["lastHit", -1e6])) < AIC_WOUND_FAR_CALM}
+    private _type = _rec getOrDefault ["type", ""];
+    // (a tank with a squad in its group: more men than its crews)
+    if (isNull _g || {!(_type in ["INF", "MOTOR", "MECH"] || {_type isEqualTo "ARMOR" && {({alive _x} count (units _g)) > AIC_CREW_MEN * ((count (_rec getOrDefault ["ownVehicles", []])) max 1)}})}
+        || {(_now - (_rec getOrDefault ["lastHit", -1e6])) < AIC_WOUND_FAR_CALM}
         || {(_rec getOrDefault ["cache", []]) isNotEqualTo []} || {(_rec getOrDefault ["task", ""]) in ["TRANSPORTED", "RETREAT"]}
         || {(_rec getOrDefault ["task", ""]) isEqualTo "ATTACK" && {!((_rec getOrDefault ["staged", false]) isEqualTo true)}}
         || {_g getVariable ["AIC_hold", false]} || {_g getVariable ["AIC_resettle", false]}) then {continue};
