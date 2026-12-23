@@ -156,8 +156,11 @@ private _pulled = 0;
     {
         private _oid = _x get "id";
         private _p = _x get "pos";
+        // (away from the enemy: not nearer to it, and not past it)
+        private _angle = abs (((_pos getDir _p) - (_pos getDir _mid) + 540) % 360 - 180);
         if (_oid isEqualTo _id || {(_x getOrDefault ["owner", sideUnknown]) isNotEqualTo _side} || {(_x getOrDefault ["givenUntil", -1]) > _now}
-            || {(_x getOrDefault ["posture", ""]) isEqualTo "HOLD"} || {(_p distance2D _mid) < ((_pos distance2D _mid) + 200)}) then {continue};
+            || {(_x getOrDefault ["posture", ""]) isEqualTo "HOLD"} || {(_p distance2D _mid) < ((_pos distance2D _mid) + 200)}
+            || {_angle < 75 && {(_pos distance2D _mid) > 50}}) then {continue};
         private _dist = _p distance2D _pos;
         if (_dist < _bestD) then {_bestD = _dist; _to = _x};
     } forEach _objectives;
