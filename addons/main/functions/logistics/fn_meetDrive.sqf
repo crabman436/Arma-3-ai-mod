@@ -6,6 +6,8 @@
  *   (AIC_fnc_meetPlace), on a road near by. A squad that goes round a place the enemy holds
  *   (AIC_fnc_walkRound) is met on its way to the point beside it. With enemies known near the place where
  *   they would meet, or in or beside a place the enemy holds (AIC_ROAD_OFF m): where the squad is now.
+ *   A road so near to such a place is left alone: then it is the place itself, or a road very near to it
+ *   (AIC_fnc_errandStart).
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -42,9 +44,12 @@ if (_stop) then {
     private _round = _via isNotEqualTo [] && {((waypointPosition [_group, currentWaypoint _group]) distance2D _via) < 5};
     // (not in front of the assembly area: with less than that to go nobody is picked up)
     _p = if (_round) then {[_v, _leader, _via] call AIC_fnc_meetPlace} else {[_v, _leader, _to, [_cmd, "transportMinDistance"] call AIC_fnc_getSetting] call AIC_fnc_meetPlace};
-    if (surfaceIsWater _p || {([_cmd, _p, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []}
-        || {(([_cmd, AIC_ROAD_OFF] call AIC_fnc_enemyPlaces) findIf {(_p distance2D (_x select 0)) < (_x select 1)}) >= 0}) then {_p = _at};
-    _p = [_p, AIC_MEET_REACH * 2] call AIC_fnc_roadPos;
+    private _places = [_cmd, AIC_ROAD_OFF] call AIC_fnc_enemyPlaces;
+    private _fnc_beside = {params ["_q"]; (_places findIf {(_q distance2D (_x select 0)) < (_x select 1)}) >= 0};
+    if (surfaceIsWater _p || {([_cmd, _p, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []} || {[_p] call _fnc_beside}) then {_p = _at};
+    // (the nearest road may lead right along such a place)
+    private _road = [_p, AIC_MEET_REACH * 2] call AIC_fnc_roadPos;
+    if !([_road] call _fnc_beside) then {_p = _road};
 };
 private _more = [["squads", _squads], ["to", +_to], ["steered", time], ["lastD", _v distance2D _leader], ["began", (_tRec getOrDefault ["errand", createHashMap]) getOrDefault ["began", time]]];
 if !([_cmd, _tRec, "MEET", _p, AIC_MEET_REACH, _more] call AIC_fnc_errandStart) exitWith {false};

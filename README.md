@@ -2138,8 +2138,9 @@ are cleared.
 
 **Who has an order sets off at once** (`walkFirst`). A squad whose lorry is more than
 300 m away does not stand and wait for it: it marches towards the assembly area, and
-the lorry drives to the point where the two meet, never into or close to a place the enemy
-holds: a squad that walks round one is met on its way round. Only when it is within 300 m does the
+the lorry drives to the point where the two meet. If that would be in a place the enemy
+holds or right beside one, it drives to where the squad is now, and a squad that walks
+round such a place is met on its way round. Only when it is within 300 m does the
 squad halt and get in; a second squad next to it that goes to the same place rides
 along. With an enemy known near by nobody gets in: the lorry stops, the squad marches on,
 and after three minutes the lorry drives home. No lorry comes when the squad is there sooner on
@@ -2759,7 +2760,7 @@ from the RPT:
   ammunition (`t_ammo`, before an attack `t_ammo_attack`), supply trucks with
   ACE3 (`t_truck_cargo`), surrender
   (`t_surrender`), air defences (`t_airdefence`), guns that move and answer
-  (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), whom the trucks serve first (`t_rides_first`), help for a place under attack before everything else (`t_rides_help`), trucks that drive ahead and pick up squads on the march (`t_rides_ahead`), squads that set off on foot at once while their truck comes after them (`t_walk_first`), a truck that stands near the front in calm times (`t_front_truck`), supply convoys (`t_convoy`), depots (`t_depots`), planes
+  (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), whom the trucks serve first (`t_rides_first`), help for a place under attack before everything else (`t_rides_help`), trucks that drive ahead and pick up squads on the march (`t_rides_ahead`), squads that set off on foot at once while their truck comes after them (`t_walk_first`) and the road where they meet (`t_meet_road`), a truck that stands near the front in calm times (`t_front_truck`), supply convoys (`t_convoy`), depots (`t_depots`), planes
   against a parked vehicle (`t_cas_vehicle`), vehicles that wait for their turn in
   a column (`t_column_turn`), a helicopter that cannot land
   (`t_f20_lz_home`), a squad joined into another (`t_emptied`), vehicles that
