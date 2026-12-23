@@ -1988,7 +1988,8 @@ empty, the enemies seen within 300 m are three times as strong and stand on all
 sides, and no other squad of its side is that near. The men put their weapons
 down and wait. A truck of the enemy commander fetches them, and at one of his
 bases they are gone for good. Men of their own side who get within 60 m while no
-captor is near free them. Prisoners no truck has come for after 20 minutes are
+captor is near free them; they join that squad, or are one of their own again when
+only a player is there and their side has a general. Prisoners no truck has come for after 20 minutes are
 taken off the map when no player is near. A squad with a player in it, or with
 `AIC_hold` (see "Using it in Eden"), never surrenders.
 
@@ -2662,7 +2663,7 @@ from the RPT:
   (`t_wounded_search`) and their collecting point (`t_wounded_point`),
   ammunition (`t_ammo`, before an attack `t_ammo_attack`), supply trucks with
   ACE3 (`t_truck_cargo`), surrender
-  (`t_surrender`), air defences (`t_airdefence`), guns that move and answer
+  (`t_surrender`, `t_prisoners_left`), air defences (`t_airdefence`), guns that move and answer
   (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), whom the trucks serve first (`t_rides_first`), help for a place under attack before everything else (`t_rides_help`), trucks that drive ahead and pick up squads on the march (`t_rides_ahead`), a truck that stands near the front in calm times (`t_front_truck`), supply convoys (`t_convoy`), depots (`t_depots`), planes
   against a parked vehicle (`t_cas_vehicle`), vehicles that wait for their turn in
   a column (`t_column_turn`), a helicopter that cannot land

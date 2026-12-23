@@ -10,7 +10,9 @@
         the motor pools of the bases (AIC_fnc_parkSlot: "heliPads" deleted,
         "parkSlots" / "heliSlots" and their "...Claims" keys removed) go too,
         and so do scout drones in the air (AIC_fnc_droneEnd). The depots
-        (AIC_fnc_depotCycle) go with the last commander.
+        (AIC_fnc_depotCycle) go with the last commander. His prisoners
+        (AIC_fnc_surrenderCycle) are handed to another commander, their own
+        if they have one; with none left they are free.
 
     Parameters:
         0: SIDE - side whose commander is removed
@@ -143,6 +145,29 @@ private _woken = 0;
     if (alive _u && { !((_x getOrDefault ["state", ""]) in ["UP", "GONE"]) } && { !([_cmd, _x, 0.25] call AIC_fnc_manUp) }) then { _u setDamage 1; };
 } forEach (_cmd getOrDefault ["wounded", []]);
 _cmd set ["wounded", []];
+
+// his prisoners: another commander looks after them (their own first), or they are free
+private _prisoners = _cmd getOrDefault ["prisoners", []];
+_cmd set ["prisoners", []];
+private _others = (values _commanders) select {(_x getOrDefault ["side", _side]) isNotEqualTo _side};
+{
+    private _entry = _x;
+    private _pow = _entry getOrDefault ["group", grpNull];
+    if (isNull _pow) then {continue};
+    private _own = _others findIf {(_x get "side") isEqualTo (_entry getOrDefault ["side", sideUnknown])};
+    if (_others isNotEqualTo []) then {
+        private _heir = _others select (_own max 0);
+        isNil {_heir set ["prisoners", (_heir getOrDefault ["prisoners", []]) + [_entry]]; true};
+    } else {
+        {
+            _x setVariable ["AIC_prisoner", nil];
+            if (!isNull objectParent _x) then {[_x, "moveOut"] call AIC_fnc_do};
+            [_x, "surrender", false] call AIC_fnc_do;
+        } forEach ((units _pow) select {alive _x});
+        _pow setVariable ["AIC_exclude", false, true];
+        _pow setVariable ["AIC_prisoners", nil];
+    };
+} forEach _prisoners;
 
 // release groups
 private _released = count (_cmd getOrDefault ["groups", []]);
