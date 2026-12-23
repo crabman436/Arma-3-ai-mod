@@ -241,8 +241,8 @@ createHashMapFromArray [
     ["splitPassengers", true],
     ["dynamicSquads", true],
     // teams of a squad that was split for an attack are one squad again soon after the place is taken
-    // (AIC_fnc_teamCycle, needs "dynamicSquads"), and the next attack goes to full squads before weak
-    // ones and never to one team without the other near by (AIC_fnc_allocateForces); off: a team
+    // (AIC_fnc_teamCycle, needs "dynamicSquads"), and the next attack goes to full squads before those
+    // that have become small, and not to one team without the other near by (AIC_fnc_allocateForces); off: a team
     // counts as any squad, and they merge minutes later
     ["wholeSquads", true],
     ["useSupplyTrucks", true],

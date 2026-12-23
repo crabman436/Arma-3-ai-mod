@@ -91,11 +91,13 @@
  *      (or ordered there) are also strongly preferred when re-staffing it,
  *      so orders do not thrash.
  *      Setting "wholeSquads": for an attack a squad on foot of AIC_HALF_SQUAD men
- *      or fewer that is not on it yet costs AIC_HALF_SQUAD_COST times as much, so
- *      full squads go and weak ones stay. Teams of one squad ("teamId",
- *      AIC_fnc_splitGroup) that are both free and within AIC_TEAM_TOGETHER m
- *      count as the squad they are, and when one is taken the other goes too.
- *      A team whose other half is dead, away or busy is never kept waiting.
+ *      or fewer that was bigger once (split or losses) and is not on it yet costs
+ *      AIC_HALF_SQUAD_COST times as much, so full squads go and weak ones stay.
+ *      Teams of one squad ("teamId", AIC_fnc_splitGroup) that are both free and
+ *      within AIC_TEAM_TOGETHER m count as the squad they are, and when one is
+ *      taken, for an attack or the operation's reserve, the other goes too. When
+ *      their garrison can spare only one of them, both stay. A team whose other
+ *      half is dead, away or busy is not kept waiting.
  *   5. Reserve: reserveRatio of pool power (x0.75 OFFENSIVE, x1.5 DEFENSIVE,
  *      max 0.6) DEFENDs HQ or the most threatened own objective. Formed when
  *      the pool has >= 3 groups (>= 1 in DEFENSIVE). Infantry/motorised and
@@ -596,6 +598,31 @@ private _fnc_together = {
     (_a get "team") > 0 && {(_a get "team") == (_b get "team")} && {((_a get "pos") distance2D (_b get "pos")) < AIC_TEAM_TOGETHER}
 };
 
+// the other teams of its squad near by that have nothing to do in this plan yet
+private _byTeam = createHashMap; // team id -> array of info hashmaps
+private _fnc_mates = {
+    params ["_info"];
+    (_byTeam getOrDefault [_info get "team", []]) select {
+        (_x get "hv") != (_info get "hv") && {!((_x get "hv") in _handled)} && {[_info, _x] call _fnc_together}
+    }
+};
+
+// an attack takes both teams of a squad from a garrison or none: can it spare all of them?
+private _fnc_pairSpared = {
+    params ["_info", "_target"];
+    if ((_target get "task") != "ATTACK") exitWith {true};
+    private _mates = [_info] call _fnc_mates;
+    if (_mates isEqualTo []) exitWith {true};
+    private _home = [_info, _target] call _fnc_surplusHome;
+    if (_home == "") exitWith {true};
+    private _need = _info get "rawPower";
+    {
+        // (one that cannot go anyway keeps nobody waiting)
+        if (!(_x get "shaky") && {!(_x get "hold")} && {!((_target get "id") in (_x get "shut"))} && {([_x, _target] call _fnc_surplusHome) == _home}) then {_need = _need + (_x get "rawPower")};
+    } forEach _mates;
+    ([_home] call _fnc_homeSpare) >= _need
+};
+
 // what these groups cost for the target; teams that stand together cost the same for an
 // attack, what the cheaper one does, so that they come one after the other
 private _fnc_costs = {
@@ -966,6 +993,7 @@ private _hasReconPool = false;
         ["shut", _shut],
         ["team", if (_whole && {_type isEqualTo "INF"}) then {_rec getOrDefault ["teamId", 0]} else {0}],
         ["men", if (_whole && {_type isEqualTo "INF"}) then {[_rec] call AIC_fnc_squadSize} else {0}],
+        ["shrunk", "lastSplit" in _rec || {(_rec getOrDefault ["initialSize", 0]) > AIC_HALF_SQUAD}],
         ["opReserve", (_rec getOrDefault ["opReserve", false]) isEqualTo true],
         ["qrfBase", _qrfBase],
         ["qrfPos", _qrfPos],
@@ -985,17 +1013,16 @@ private _hasReconPool = false;
 private _poolPower = 0;
 {_poolPower = _poolPower + (_x get "power")} forEach _pool;
 
-// a weak squad ("half", setting "wholeSquads"): few men on foot, those of its other teams near by counted
+// a weak squad ("half", setting "wholeSquads"): few men on foot, those of its other teams near by
+// counted, and more of them once
 if (_whole) then {
     {
-        private _info = _x;
-        private _men = _info get "men";
-        if (_men > 0 && {(_info get "team") > 0}) then {
-            {
-                if (_x isNotEqualTo _info && {[_info, _x] call _fnc_together}) then {_men = _men + (_x get "men")};
-            } forEach _pool;
-        };
-        _info set ["half", (_info get "men") > 0 && {_men <= AIC_HALF_SQUAD}];
+        if ((_x get "team") > 0) then {(_byTeam getOrDefault [_x get "team", [], true]) pushBack _x};
+    } forEach _pool;
+    {
+        private _men = _x get "men";
+        {_men = _men + (_x get "men")} forEach ([_x] call _fnc_mates);
+        _x set ["half", (_x get "men") > 0 && {_men <= AIC_HALF_SQUAD} && {_x get "shrunk"}];
     } forEach _pool;
 };
 
@@ -1590,7 +1617,7 @@ private _fnc_release = {
         [_target] call _fnc_sendScout;
     };
 
-    private _cands = (call _fnc_remaining) select {[_x, _target] call _fnc_mayLeave};
+    private _cands = (call _fnc_remaining) select {[_x, _target] call _fnc_mayLeave && {[_x, _target] call _fnc_pairSpared}};
     // a shaken group joins no attack it is not already on
     if (_task == "ATTACK") then {
         _cands = _cands select {!(_x get "shaky") || {[_x, _target] call _fnc_onTarget} || {[_x, _target] call _fnc_onTargetQ}};
@@ -1686,7 +1713,7 @@ private _fnc_release = {
             private _best = _list select ((_order select _i) select 2);
             _i = _i + 1;
             if ((_best get "hv") in _handled) then {continue};
-            if !([_best, _target] call _fnc_mayLeave) then {continue};
+            if (!([_best, _target] call _fnc_mayLeave) || {!([_best, _target] call _fnc_pairSpared)}) then {continue};
             // a reservation made here is undone if the attack cannot be staffed
             private _resHome = [_best, _target] call _fnc_surplusHome;
             if !([_best, _target] call _fnc_takeFromGarrison) then {
@@ -1811,7 +1838,7 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
         private _target = _x;
         private _limit = if ((_target get "id") == _mainId) then {1e9} else {(_target get "required") * ([AIC_ATTACK_MASS, AIC_OP_SUPPORT_MASS] select (_mi >= 0))};
         private _order = [];
-        private _cands = (call _fnc_remaining) select {!(_x get "shaky") && {[_x, _target] call _fnc_mayLeave}};
+        private _cands = (call _fnc_remaining) select {!(_x get "shaky") && {[_x, _target] call _fnc_mayLeave} && {[_x, _target] call _fnc_pairSpared}};
         // (those already on it first: they are not swapped for others)
         // (the reserve goes in all at once, before the others)
         private _costs = [_cands, _target] call _fnc_costs;
@@ -1829,7 +1856,7 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
             private _raw = _info get "rawPower";
             // (only what still fits in the attack force; the reserve was kept out of it)
             if (!_res && {(_out + _raw) > (_force * 1.05)}) then {continue};
-            if !([_info, _target] call _fnc_mayLeave) then {continue};
+            if (!([_info, _target] call _fnc_mayLeave) || {!([_info, _target] call _fnc_pairSpared)}) then {continue};
             if !([_info, _target] call _fnc_takeFromGarrison) then {continue};
             private _eff = (_info get "power") * ([_info get "type", "ATTACK", _target get "urban"] call _fnc_suit);
             _target set ["committed", (_target get "committed") + _eff];
@@ -1872,19 +1899,38 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
         } forEach _rest;
         _order sort true;
         [_order, _rest, _wait, true] call _fnc_postsLast;
+        private _able = _order apply {(_rest select (_x select 1)) get "hv"};
         private _picked = 0;
         {
             if (_held >= _holdBack || {_picked >= _perCycle}) exitWith {};
             private _info = _rest select (_x select 1);
-            private _raw = _info get "rawPower";
+            if ((_info get "hv") in _handled) then {continue};
+            // (the teams of one squad that stand together all join or none: with the mark on one of
+            // them they could not merge any more, setting "wholeSquads")
+            private _squad = [_info] + (([_info] call _fnc_mates) select {!(_x get "opReserve")});
+            if ((_squad findIf {!((_x get "hv") in _able)}) >= 0) then {continue};
+            private _raw = 0;
+            {_raw = _raw + (_x get "rawPower")} forEach _squad;
             if ((_held + _raw) > (_holdBack * 1.25)) then {continue};
             // (its garrison has to be able to spare it, also the reserve's own place)
-            if !(([_cmd, _info get "group"] call AIC_fnc_canLeaveGarrison) isEqualTo true) then {continue};
-            [_info get "group", "DEFEND", _wait get "pos", _wait get "id"] call _fnc_assign;
-            private _rec = _groupData get (_info get "hv");
-            _rec set ["opReserve", true];
+            private _asked = []; // ["released" of its home, hv] let go for this
+            private _spared = true;
+            {
+                private _rel = (_garrisons getOrDefault [_x get "home", createHashMap]) getOrDefault ["released", createHashMap];
+                private _was = (_x get "hv") in _rel;
+                if !(([_cmd, _x get "group"] call AIC_fnc_canLeaveGarrison) isEqualTo true) exitWith {_spared = false};
+                if (!_was) then {_asked pushBack [_rel, _x get "hv"]};
+            } forEach _squad;
+            if (!_spared) then {
+                {(_x select 0) deleteAt (_x select 1)} forEach _asked;
+                continue;
+            };
+            {
+                [_x get "group", "DEFEND", _wait get "pos", _wait get "id"] call _fnc_assign;
+                (_groupData get (_x get "hv")) set ["opReserve", true];
+            } forEach _squad;
             _held = _held + _raw;
-            _picked = _picked + 1;
+            _picked = _picked + count _squad;
         } forEach _order;
         if (_picked > 0) then {
             ["%1 plan: %2 groups form the reserve at '%3', %4 of %5 power", [_side, _picked, _wait get "id", round _held, round _holdBack]] call AIC_fnc_log;

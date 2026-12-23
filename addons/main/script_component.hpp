@@ -795,7 +795,7 @@
 // s teams stay apart before they may merge, so a flank can develop
 #define AIC_TEAM_MIN_APART 240
 // setting "wholeSquads": s after the capture of a place until the teams in it may merge; a squad
-// of this many men or fewer is a weak one for a new attack and costs this much more; m between
+// of this many men or fewer, once bigger, is a weak one for a new attack and costs this much more; m between
 // teams that count as one squad
 #define AIC_TEAM_TAKEN_APART 30
 #define AIC_HALF_SQUAD 5
