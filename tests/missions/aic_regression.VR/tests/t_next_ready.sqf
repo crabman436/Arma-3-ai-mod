@@ -62,10 +62,12 @@ private _first = count (call _fnc_reserve);
 [_id, ((call _fnc_op) getOrDefault ["main", ""]) == _mid && { _attackers isNotEqualTo [] } && { _first > 0 } && { !("next" in (call _fnc_op)) },
     format ["setup: %1 squads attack the first town, %2 are the reserve", count _attackers, _first]] call AIC_T_check;
 if (_attackers isEqualTo []) exitWith {};
-{ { _x setPosATL ((_main get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _x); } forEach _attackers;
+// (the assault is planned while they are still outside: who is in there already gets none)
 _c set ["assaults", createHashMap];
 private _a = [_c, _attackers select 0, _main get "pos", _mid] call AIC_fnc_assaultFor;
+if !(_mid in (_c get "assaults")) exitWith { [_id, false, "setup: an assault on the first town"] call AIC_T_check };
 { _a set _x } forEach [["state", "GO"], ["goTime", time], ["contactTime", time]];
+{ { _x setPosATL ((_main get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _x); } forEach _attackers;
 
 _set set ["keepPressure", false];
 [_c] call AIC_fnc_operationCycle;

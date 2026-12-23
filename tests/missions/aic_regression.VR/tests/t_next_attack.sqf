@@ -53,9 +53,9 @@ private _left = [_fresh, _worn] apply { round ((_x getOrDefault ["consolidateUnt
 private _fnc_lateAt = { (_late get "task") isEqualTo "DEFEND" && { (_late get "objective") isEqualTo _this } };
 [_id, (_base get "id") call _fnc_lateAt && { !("consolidateUntil" in _late) } && { (_squads select 4) in ([_c] call AIC_fnc_availableGroups) },
     format ["one still at the base 2.9 km away is not sent into the town, it is free (%1 '%2')", _late get "task", _late get "objective"]] call AIC_T_check;
-// (1.2 km from the town, 1.7 km from the base)
+// (1.2 km from the town, more than 2 km from the base and from the headquarters in the middle of the map)
 private _fnc_move = { params ["_to"]; { _x setPosATL (_to vectorAdd [random 10, random 10, 0]) } forEach (units (_squads select 4)) };
-[[-900, 700] call AIC_T_at] call _fnc_move;
+[[-900, 2300] call AIC_T_at] call _fnc_move;
 call _fnc_attacks;
 [_c] call AIC_fnc_monitorOrders;
 [_id, _tid call _fnc_lateAt && { !("consolidateUntil" in _late) } && { (_squads select 4) in ([_c] call AIC_fnc_availableGroups) },
@@ -140,7 +140,8 @@ private _fnc_relief = {
     _c set ["knownEnemies", _enemies apply { createHashMapFromArray [["pos", _x], ["lastSeen", time], ["type", "INF"], ["power", 4], ["group", grpNull]] }];
     [_c] call AIC_fnc_garrisonStatus;
     [_c] call AIC_fnc_secureCycle;
-    ((_worn getOrDefault ["recover", createHashMap]) getOrDefault ["base", ""]) isEqualTo (_base get "id")
+    // (the nearest one, here the headquarters)
+    (([_c, (_worn getOrDefault ["recover", createHashMap]) getOrDefault ["base", ""]] call AIC_fnc_getObjective) getOrDefault ["isBase", false]) isEqualTo true
 };
 [_id, !([time, time, []] call _fnc_relief), "a squad there is under fire: nobody is relieved"] call AIC_T_check;
 [_id, !([-1e6, time, [_pos vectorAdd [100, 0, 0]]] call _fnc_relief), "an enemy is seen in the town: nobody is relieved"] call AIC_T_check;

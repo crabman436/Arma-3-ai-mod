@@ -112,7 +112,8 @@ private _millId = _mill get "id";
 private _fnc_won = {
     params ["_supports", "_assaults", "_holder", ["_there", true]];
     [""] call _fnc_state;
-    if (!_there) then { { (_x call _fnc_rec) deleteAt "opReserve" } forEach _reserve };
+    // (nor one of the others, whom the planner has put into the reserve meanwhile)
+    if (!_there) then { { (_x call _fnc_rec) deleteAt "opReserve" } forEach _squads };
     _c set ["stance", "OFFENSIVE"];
     _c set ["assaults", _assaults];
     _c deleteAt "operationPause";
