@@ -3,6 +3,8 @@
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "F12";
+// (it sets arrival times in the past; below 0 they would mean "not there yet")
+waitUntil { sleep 0.5; time > AIC_SUPPLY_WORK_TIME + 10 };
 private _c = [west, [["useSupplyTrucks", true], ["manageGarrisons", false], ["jevEnabled", false]]] call AIC_T_cmd;
 
 private _hPos = [0, 0] call AIC_T_at;

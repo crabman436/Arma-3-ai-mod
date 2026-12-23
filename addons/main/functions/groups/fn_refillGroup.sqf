@@ -7,6 +7,7 @@
  *   class) are made beside the leader, up to its "initialSize", with the
  *   group's average skill and the commander's unit handlers
  *   (AIC_fnc_attachGroupEHs). A base gives at most
+ *   the men it has in store (AIC_fnc_baseStock, "men") and
  *   "replaceLossesPerHour" men an hour (commander key "refills": base id
  *   -> times), only while the side holds it and no threat cluster or
  *   known contact is within AIC_THREAT_RADIUS of it. Nothing for a group
@@ -69,6 +70,12 @@ if (_budget <= 0) exitWith {
     0
 };
 private _n = _missing min _budget;
+// and the men it has in store (AIC_fnc_baseStock)
+_n = _n min (floor ([_cmd, _base, "men", 0] call AIC_fnc_baseStock));
+if (_n <= 0) exitWith {
+    ["refill: base '%1' has no men in store for group %2", [_baseId, groupId _group]] call AIC_fnc_log;
+    0
+};
 
 // the classes: the roster the group was registered with, else the leader's
 private _roster = _rec getOrDefault ["roster", []];
@@ -213,6 +220,7 @@ if (_toBoard isNotEqualTo []) then {
 };
 _refills set [_baseId, _log];
 if (_made > 0) then {
+    [_cmd, _base, "men", _made] call AIC_fnc_baseStock;
     ["refill: %1 men join group %2 at '%3' (%4 of %5 this hour)", [_made, groupId _group, _baseId, count _log, _perHour]] call AIC_fnc_log;
 };
 _made

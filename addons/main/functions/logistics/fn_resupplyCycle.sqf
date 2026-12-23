@@ -192,6 +192,22 @@ private _awayFrom = createHashMap;
     if ((_job get "veh") isNotEqualTo _v) then {_job set ["veh", _v]; _job set ["vehAt", _now]; continue};
     if ((_now - (_job get "vehAt")) < AIC_SUPPLY_WORK_TIME) then {continue};
     private _todo = ([_v, true] call AIC_fnc_vehicleNeeds) arrayIntersect _roles;
+    // at a base it comes out of the store, a quarter filling each, then out of
+    // the truck (AIC_fnc_baseStock); what neither has is not done
+    private _base = [_cmd, (_job get "point") param [4, ""]] call AIC_fnc_getObjective;
+    if (_kind isNotEqualTo "STATION" && {(_base getOrDefault ["isBase", false]) isEqualTo true}) then {
+        _todo = _todo select {
+            private _ok = ([_cmd, _base, _x, 0.25] call AIC_fnc_baseStock) > 0.05;
+            if (!_ok && {_kind isEqualTo "TRUCK"}) then {
+                private _i = ["repair", "fuel", "ammo"] find _x;
+                private _has = [getRepairCargo _src, getFuelCargo _src, getAmmoCargo _src] select _i;
+                _ok = _has > 0.05;
+                if (_ok) then {[_src, ["setRepairCargo", "setFuelCargo", "setAmmoCargo"] select _i, (_has - 0.25) max 0] call AIC_fnc_do};
+            };
+            _ok
+        };
+        if (_todo isEqualTo []) then {[_rec, "nothing left in store"] call _fnc_back; continue};
+    };
     [_v, _todo] call AIC_fnc_serviceVehicle;
     _job set ["veh", objNull];
     _served = _served + 1;
