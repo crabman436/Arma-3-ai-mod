@@ -126,7 +126,7 @@ private _cbKept = [AIC_PREP_FIRE_ROUNDS] call _fnc_answer;
 private _cbMany = [32] call _fnc_answer;
 [_id, _cbKept == 0 && { _cbMany == AIC_GUN_ANSWER_ROUNDS }, format ["the enemy's guns are answered with 32 shells left (%1 fired), not with the last %2 (%3 fired)", _cbMany, AIC_PREP_FIRE_ROUNDS, _cbKept]] call AIC_T_check;
 
-// the enemy's air defence: no shells left for it, so it is a job for the squads
+// the enemy's air defence waits for the assault's fire; squads go for it only when no gun has a shell at all
 private _gd = _c get "groupData";
 private _aa = [east, _else, 1] call AIC_T_squad;
 { _x disableAI "ALL"; _x allowDamage false } forEach units _aa;
@@ -144,11 +144,12 @@ private _fnc_sky = {
 };
 private _skyKept = [AIC_PREP_FIRE_ROUNDS] call _fnc_sky;
 private _skyMany = [32] call _fnc_sky;
+private _skyNone = [0] call _fnc_sky;
 _set set ["useAir", false];
 { _gd deleteAt _x } forEach ["resHeli", "resInf"];
 _c set ["knownEnemies", []];
-[_id, _skyKept isEqualTo [0, true] && { _skyMany isEqualTo [AIC_AA_ROUNDS, false] },
-    format ["an anti-air vehicle: with the last %1 no fire, squads go for it (%2); with 32 the gun fires (%3)", AIC_PREP_FIRE_ROUNDS, _skyKept, _skyMany]] call AIC_T_check;
+[_id, _skyKept isEqualTo [0, false] && { _skyMany isEqualTo [AIC_AA_ROUNDS, false] } && { _skyNone isEqualTo [0, true] },
+    format ["an anti-air vehicle: with the last %1 it waits (%2), with 32 the gun fires (%3), with none it is a job for squads (%4)", AIC_PREP_FIRE_ROUNDS, _skyKept, _skyMany, _skyNone]] call AIC_T_check;
 
 // two guns, one of them nearly empty: the other one has shells to spare
 (["B_Mortar_01_F", [20, -1000] call AIC_T_at] call AIC_T_veh) params ["_gun2", "_group2"];
@@ -159,8 +160,8 @@ sleep 1;
 _guns pushBack _gun2;
 private _two = [[1, 30], _else] call _fnc_shoot;
 private _low = [[AIC_PREP_FIRE_ROUNDS, AIC_PREP_FIRE_ROUNDS], _else] call _fnc_shoot;
-[_id, count ([_battery, false, "HE"] call AIC_fnc_artyGuns) == 2 && { _two > 0 } && { _low == 0 },
-    format ["two guns with 1 and 30 shells fire (%1), with %2 each they keep silent (%3)", _two, AIC_PREP_FIRE_ROUNDS, _low]] call AIC_T_check;
+[_id, count ([_battery, false, "HE"] call AIC_fnc_artyGuns) == 2 && { _two == 10 } && { _low == 0 },
+    format ["two guns with 1 and 30 shells are told to fire five each (%1), with %2 each they keep silent (%3)", _two, AIC_PREP_FIRE_ROUNDS, _low]] call AIC_T_check;
 [_id, _wrong isEqualTo [], format ["the guns had the shells they were given each time (wanted and had: %1)", _wrong]] call AIC_T_check;
 
 _cmds set ["doArtilleryFire", _fireOrig];

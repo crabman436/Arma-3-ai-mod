@@ -15,8 +15,10 @@
  *        seen just now, vehicles first. Men with launchers keep their heads
  *        down meanwhile: aircraft may pass for AIC_AA_QUIET s after the last
  *        shell ("quietUntil"). A vehicle has to be destroyed. A battery
- *        that is down to the shells for the assault that is forming up does
- *        not fire at it, as if it did not reach it (AIC_fnc_gunReserve).
+ *        that is down to the shells for the assault that is forming up
+ *        waits until that fire has come (AIC_fnc_gunReserve). It still counts
+ *        as one that reaches the site: nobody is sent there on foot whom its
+ *        shells would meet a few minutes later.
  *     4. A vehicle no gun reaches, or still there after AIC_AA_STRIKES
  *        missions, is a job for the ground forces when some are within
  *        AIC_AA_HUNT m (record "hunt", AIC_fnc_buildTargets).
@@ -148,7 +150,7 @@ private _fired = (_now - (_cmd getOrDefault ["lastAirDefenceFire", -1e6])) < 60;
     private _reach = [];
     if (_strikes < AIC_AA_STRIKES) then {
         // (all guns, also those still busy: worth waiting for)
-        {if (([_cmd, _x] call AIC_fnc_gunReserve) < _rounds) then {continue}; if (_x getVariable ["AIC_gunsMoving", false] || {([_x, false, "HE", _pos] call AIC_fnc_artyGuns) isNotEqualTo []}) then {_reach pushBack _x}} forEach _batteries;
+        {if (_x getVariable ["AIC_gunsMoving", false] || {([_x, false, "HE", _pos] call AIC_fnc_artyGuns) isNotEqualTo []}) then {_reach pushBack _x}} forEach _batteries;
     };
     _site set ["hunt", _level >= 2 && {_reach isEqualTo []} && {
         ((values _groupData) findIf {
@@ -161,7 +163,7 @@ private _fired = (_now - (_cmd getOrDefault ["lastAirDefenceFire", -1e6])) < 60;
     if (_fired || {!_aim} || {(_now - (_site get "struck")) < AIC_AA_AGAIN} || {(_site get "quietUntil") > _now}) then {continue};
     {
         private _guns = [_x, true, "HE", _pos] call AIC_fnc_artyGuns;
-        if (_guns isEqualTo []) then {continue};
+        if (_guns isEqualTo [] || {([_cmd, _x] call AIC_fnc_gunReserve) < _rounds}) then {continue};
         (_guns select 0) params ["_gun", "_mags"];
         private _eta = _gun getArtilleryETA [_pos, _mags select 0];
         private _rec = _groupData getOrDefault [hashValue _x, createHashMap];
