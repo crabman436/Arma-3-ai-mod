@@ -35,7 +35,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_Side";
                 displayName = "Side";
-                tooltip = "Side this AI general commands. All AI groups of that side come under its control.";
+                tooltip = "Side this AI general commands: all its AI groups, except groups with a player in them and groups with variable AIC_exclude = true. A side has one general: the settings of a second module for the same side are ignored.";
                 typeName = "NUMBER";
                 defaultValue = "1";
                 class Values
@@ -49,7 +49,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_Aggression";
                 displayName = "Aggression";
-                tooltip = "0..1 - biases the general toward attacking (1) or defending (0).";
+                tooltip = "0..1. At 0 the general keeps two thirds of his ground forces back and soon turns to defence. At 1 he keeps one third back, attacks sooner, and also without the usual two to one advantage.";
                 typeName = "NUMBER";
                 defaultValue = "0.5";
             };
@@ -57,7 +57,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_LoopInterval";
                 displayName = "Think interval (s)";
-                tooltip = "Seconds between commander decision cycles (minimum 5).";
+                tooltip = "Seconds between two decisions of the general (minimum 5). Less makes him react faster and costs more server time.";
                 typeName = "NUMBER";
                 defaultValue = "30";
             };
@@ -65,7 +65,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_ReplanOnContact";
                 displayName = "Replan on contact";
-                tooltip = "When a group meets the enemy, or is shot down to its retreat threshold, the general thinks again within seconds instead of waiting for the next think interval (by default never sooner than 10 s after its last cycle ended; setting replanMinInterval, at least 5).";
+                tooltip = "When a group meets the enemy or is shot down to the strength at which it retreats, the general thinks again within seconds. Off: he waits for the next think interval.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -73,15 +73,15 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_UseArtillery";
                 displayName = "Use artillery";
-                tooltip = "Allow the general to call fire missions with its artillery groups.";
+                tooltip = "Let the general fire his artillery and mortars: high explosive, smoke for assaults, flares at night. Off: they get no fire orders.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
             class UseAir: Checkbox
             {
                 property = "AIC_ModuleCommander_UseAir";
-                displayName = "Use air (CAS)";
-                tooltip = "Allow the general to task helicopters and planes against threats.";
+                displayName = "Use aircraft";
+                tooltip = "Let the general use helicopters and planes: air strikes, rides for infantry, paradrops and airlifts. Off: they get none of these jobs, infantry still rides in trucks and APCs.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -89,7 +89,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_AutoObjectives";
                 displayName = "Auto objectives";
-                tooltip = "Add nearby towns, villages and airports from the map as objectives.";
+                tooltip = "Add the towns, villages and airports nearest to the general's HQ as objectives (at most 12). Off: he fights only for objective modules, aic_obj markers and his bases.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -97,7 +97,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_DebugMarkers";
                 displayName = "Debug markers";
-                tooltip = "Draw the general's view (objectives, threats, orders) on the map.";
+                tooltip = "For testing: draw what the general knows and orders (objectives, threats, groups) on the map. Every player sees it, the enemy too.";
                 typeName = "BOOL";
                 defaultValue = "false";
             };
@@ -105,7 +105,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_ReportToPlayers";
                 displayName = "Report to players";
-                tooltip = "Send short HQ situation reports to players of the commanded side.";
+                tooltip = "Send short HQ reports in side chat to the players of this side: attacks, places won and lost, fire missions. Off: no messages.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -113,7 +113,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_ManageDynSim";
                 displayName = "Manage dynamic simulation";
-                tooltip = "Park idle garrisons with dynamic simulation (frozen while no player is near) and wake them when the general needs them or enemies come close. Lets the general run very large armies without lag. Groups with variable AIC_noDynSim = true are never touched.";
+                tooltip = "Freeze settled groups with dynamic simulation while no player and no enemy is near, and wake them when they are needed, so very large armies run without lag. Off: every group is simulated all the time. Groups with variable AIC_noDynSim = true are never touched.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -121,7 +121,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_ManageGarrisons";
                 displayName = "Manage garrisons";
-                tooltip = "Distribute groups between owned objectives and bases: bases hold a reserve that refills towns whose garrison was sent elsewhere.";
+                tooltip = "Every town and base the side holds keeps a garrison, and bases refill towns whose troops were sent elsewhere. Off: one reserve defends the HQ, the other groups attack or patrol, and there are no quick-reaction forces.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -129,7 +129,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_UseTransport";
                 displayName = "Use transport";
-                tooltip = "Infantry ordered far away get a ride in an idle truck, APC or helicopter.";
+                tooltip = "Infantry ordered more than 1200 m away gets a ride in a free truck, APC, helicopter or plane. Off: it walks.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -137,7 +137,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_UseParadrop";
                 displayName = "Paradrops";
-                tooltip = "Transport planes (and VTOLs) standing at a held airfield fly squads on long trips to a drop zone short of the target, where they jump by parachute (a parachute is provided). Needs air units.";
+                tooltip = "Transport planes and VTOLs standing at a held airfield fly squads on long trips and drop them by parachute (provided) short of the target. Needs Use transport and Use aircraft. Off: no paradrops.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -145,7 +145,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_UseHeadlessClients";
                 displayName = "Headless clients";
-                tooltip = "Hand infantry and ground vehicle groups to connected headless clients, so their AI runs on other CPU cores. The commander keeps planning on the server. Without headless clients nothing changes.";
+                tooltip = "Hand infantry and ground vehicle groups to connected headless clients, so their AI runs on other CPU cores. The general stays on the server. Off: all groups stay on the server. Makes no difference without headless clients.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -153,7 +153,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_ManageCleanup";
                 displayName = "Manage cleanup";
-                tooltip = "Delete empty groups, and bodies and wrecks of this side once they have been dead for 300 s with no player within 500 m (max 20 per cycle). Objects and groups with variable AIC_keep = true are never deleted.";
+                tooltip = "Delete empty groups, and bodies and wrecks of this side once they have been dead for 300 s with no player within 500 m. Objects and groups with variable AIC_keep = true are kept. Off: everything stays, for example because another script cleans up.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -161,7 +161,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_SplitPassengers";
                 displayName = "Split passengers from crews";
-                tooltip = "Squads placed in the same group as a truck or helicopter crew get their own group, so they can be flown in and fight as a unit while the vehicle leaves. Groups with variable AIC_noSplit = true are left alone.";
+                tooltip = "A squad placed in the same group as a truck or helicopter crew becomes a group of its own, so it can be flown in and fight as a unit while the vehicle leaves. Off: crew and squad stay one group. Groups with variable AIC_noSplit = true are left alone.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -169,7 +169,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_DynamicSquads";
                 displayName = "Dynamic squads";
-                tooltip = "Squads too big for one vehicle split into teams that each get a ride and regroup after landing. Big squads split into two fireteams near an attack, one flanking. Teams and remnants merge again.";
+                tooltip = "A squad too big for one vehicle splits into teams that each get a ride, and a big squad splits into two teams near its target, one going round the flank. Teams join up again. Off: squads always stay whole, and one that fits no vehicle walks.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -177,7 +177,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_StagedAssaults";
                 displayName = "Staged assaults";
-                tooltip = "Ground attacks on an objective gather in an assembly area first and come in on a broad front, infantry leading into towns while vehicles give fire support from outside.";
+                tooltip = "Groups attacking an objective first gather in an assembly area and then go in together on a broad front, with vehicles and a machine-gun team firing in support. Off: each group attacks on its own as soon as it gets there.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -185,7 +185,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_SpreadGroups";
                 displayName = "Spread groups";
-                tooltip = "Infantry groups that bunch up within 70 m are walked apart, unless they are in contact or taking up positions.";
+                tooltip = "Three or more infantry groups within 70 m of each other are walked apart, unless they are in contact or taking up positions. Off: they are left as they are.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -193,7 +193,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_UseVehicleParks";
                 displayName = "Vehicle parks at bases";
-                tooltip = "Idle vehicles at bases wait in a laid-out motor pool with engines off, helicopters in a helicopter park.";
+                tooltip = "Vehicles that are not on guard are parked with their engines off, helicopters in a helicopter park. Off: armed vehicles at a base stand at its approaches like those of a town.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -201,7 +201,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_UseSupplyTrucks";
                 displayName = "Use supply trucks";
-                tooltip = "Repair, fuel and ammo trucks are sent to vehicles that need them and refill at base.";
+                tooltip = "Repair, fuel and ammo trucks drive to vehicles that cannot come to them, and to aircraft. Off: the trucks stay at their base and only serve vehicles that drive to them.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -209,7 +209,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_GarrisonManStatics";
                 displayName = "Garrisons man static weapons";
-                tooltip = "Up to half of an infantry garrison mans empty static weapons in its area (mortars excluded).";
+                tooltip = "Up to half of an infantry garrison mans empty static weapons near it (not mortars). Off: the guns stay empty.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -217,7 +217,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_FortifyObjectives";
                 displayName = "Dig in at held places";
-                tooltip = "Once a base, airfield or town has been held for a while with no enemy near, its garrison builds roadblocks on the roads in, sandbagged MG/AT nests on the perimeter, AA and a watchtower at bases and airfields, and a refuel / rearm / repair point by the vehicle park. New guns are manned by the garrison.";
+                tooltip = "A base, airfield or town held for two minutes with no enemy near is fortified: roadblocks, machine-gun and AT nests; bases and airfields also get AA, a watchtower and a repair, fuel and ammo point. Off: nothing is built.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -225,7 +225,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_UseJev";
                 displayName = "Use Jev decision model";
-                tooltip = "Ask the Jev decision model for judgment calls (needs the aic_jev extension and a TypeSafe API key). Without them the general uses its scripted heuristics alone.";
+                tooltip = "Ask the Jev decision model for judgment calls (needs the aic_jev extension and a TypeSafe API key). Off, or without them: the general decides by his own rules alone.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -241,7 +241,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_UseMorale";
                 displayName = "Morale";
-                tooltip = "Groups have morale: losses and a fallen leader shake them, rest in a held town restores it. Shaky groups are not sent on new attacks, broken groups fall back to a rally point and stay out of the fight for 10 minutes.";
+                tooltip = "Losses and a fallen leader shake a group, rest in a held place restores it. Shaken groups are not sent on new attacks, broken ones fall back and stay out of the fight for 10 minutes. Off: groups fight on until they are down to 30 % strength, then retreat.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -249,7 +249,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_UseRecon";
                 displayName = "Reconnaissance";
-                tooltip = "Before attacking an important objective it has no fresh intel on, the general sends a small group to watch it from a distance first.";
+                tooltip = "Before attacking an important place nobody has looked at lately, the general sends a small group to watch it. Off: he attacks on what he knows.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -257,7 +257,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleCommander_UseQRF";
                 displayName = "Quick-reaction forces";
-                tooltip = "Each held base keeps its best motorised or mechanised group ready as a quick-reaction force. It answers attacks on our positions within 5 km and returns to its base once the threat is gone.";
+                tooltip = "Each base with at least two motorised or mechanised groups keeps the best one ready for attacks on held places within 5 km; it returns when the threat is gone. Needs Manage garrisons. Off: these groups are ordinary garrison troops.";
                 typeName = "BOOL";
                 defaultValue = "true";
             };
@@ -301,7 +301,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleObjective_Name";
                 displayName = "Name";
-                tooltip = "Objective name used in reports and markers. Empty = automatic.";
+                tooltip = "Name used in reports and markers. Empty = Objective 1, 2 and so on.";
                 typeName = "STRING";
                 defaultValue = "''";
             };
@@ -309,7 +309,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleObjective_Radius";
                 displayName = "Radius (m)";
-                tooltip = "Capture / control radius around the module position.";
+                tooltip = "A side holds the place while it has more than twice as many men as all others within this distance of the module; taking it needs at least three. 0 = the general's default (300 m).";
                 typeName = "NUMBER";
                 defaultValue = "300";
             };
@@ -317,7 +317,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleObjective_Priority";
                 displayName = "Priority";
-                tooltip = "Strategic value. 1 = village, 2 = city, 3 = capital. Higher values attract more forces.";
+                tooltip = "How much the place is worth: 1 = village, 2 = city, 3 = capital. A higher value draws more forces; from 2 on it is scouted before an attack.";
                 typeName = "NUMBER";
                 defaultValue = "2";
             };
@@ -325,7 +325,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleObjective_Garrison";
                 displayName = "Garrison power";
-                tooltip = "Desired garrison power while the objective is held (about 1 per infantry soldier, 6 per APC, 10 per tank). 0 = automatic from priority.";
+                tooltip = "Strength the general keeps here while he holds the place: about 1 per soldier, 3 per armed car, 6 per APC, 10 per tank. 0 = automatic: 8 x priority, twice 8 for a base. Enemies near by raise it.";
                 typeName = "NUMBER";
                 defaultValue = "0";
             };
@@ -333,7 +333,7 @@ class CfgVehicles
             {
                 property = "AIC_ModuleObjective_IsBase";
                 displayName = "Base / staging area";
-                tooltip = "Base or staging area: only a small guard stays, every other group here is a reserve the general can send anywhere.";
+                tooltip = "A base of the side that holds it: a small guard stays, all other groups here are a reserve the general sends where they are needed. Off: an ordinary objective with a garrison.";
                 typeName = "BOOL";
                 defaultValue = "false";
             };
