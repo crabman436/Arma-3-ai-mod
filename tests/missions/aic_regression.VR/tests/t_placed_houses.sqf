@@ -7,7 +7,7 @@ private _at = [2000, -2000] call AIC_T_at;
 [_id, ([_at, 400] call AIC_fnc_placedHouses) isEqualTo [], "no house there"] call AIC_T_check;
 private _empty = [createHashMapFromArray [["pos", _at], ["radius", 400]]] call AIC_fnc_garrisonLayout;
 
-// sixteen houses in four rows, 60 m apart, 260 m east of the middle and nearer
+// sixteen houses in four rows round the middle, 60 m apart, the farthest 127 m from it
 private _houses = [];
 for "_i" from 0 to 15 do {
     private _p = _at vectorAdd [-90 + 60 * (_i % 4), -90 + 60 * floor (_i / 4), 0];
