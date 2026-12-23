@@ -1,6 +1,6 @@
 // the operation's reserve when things do not go to plan (AIC_fnc_operationCycle,
 // AIC_fnc_allocateForces): sent in while the stance is BALANCED, needed at home while it is
-// DEFENSIVE, its waiting place lost; and men of the operation are never stored as data
+// DEFENSIVE, its waiting place attacked or lost; and men of the operation are never stored as data
 private _id = "OPRESERVE";
 private _basePos = [-2500, 0] call AIC_T_at;
 private _c = [west, [
@@ -85,6 +85,26 @@ _c set ["threatRev", (_c getOrDefault ["threatRev", 0]) + 1];
 // (REINFORCE: a DEFEND target farther off)
 _n = [[_c] call AIC_fnc_allocateForces, ["DEFEND", "REINFORCE"], _mill] call _fnc_sent;
 [_id, _n > 0, format ["DEFENSIVE: %1 of 3 reserve squads help the place that is attacked", _n]] call AIC_T_check;
+
+// --- the place where it waits is attacked: it stays and fights, and is not sent away ----------
+[""] call _fnc_state;
+_c set ["stance", "OFFENSIVE"];
+{ (_x call _fnc_rec) set ["taskTime", time - 1000] } forEach _reserve;
+{ _village set _x } forEach [["owner", sideUnknown], ["prevOwner", west], ["estPower", 10]];
+{ { _x setPosATL ((_town get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _x) } forEach _attackers;
+_c set ["assaults", createHashMapFromArray [[_tid, createHashMapFromArray [["id", _tid], ["key", "t"], ["pos", _town get "pos"], ["stage", []], ["state", "GO"], ["time", time], ["goTime", time], ["contactTime", time]]]]];
+(_c get "settings") set ["keepPressure", false];
+[_c] call AIC_fnc_scoreObjectives;
+[_c] call AIC_fnc_operationCycle;
+private _op = _c get "operation";
+_n = [[_c] call AIC_fnc_allocateForces, ["DEFEND", "REINFORCE"], _village] call _fnc_sent;
+[_id, (_op get "place") == _vid && { (_op get "reserveTo") == "" } && { _n == 3 }, format ["its place is attacked: %1 of 3 squads defend it ('%2'), it is not sent to '%3'", _n, _op get "place", _op get "reserveTo"]] call AIC_T_check;
+_village set ["owner", west];
+[_c] call AIC_fnc_operationCycle;
+[_id, (_op get "reserveTo") == _tid, format ["it held: the reserve goes where it goes well ('%1')", _op get "reserveTo"]] call AIC_T_check;
+(_c get "settings") set ["keepPressure", true];
+_c set ["assaults", createHashMap];
+{ { _x setPosATL (_basePos vectorAdd [random 40, random 40, 0]) } forEach (units _x) } forEach _attackers;
 
 // --- the place where it waits is lost --------------------------------------------------------
 [""] call _fnc_state;

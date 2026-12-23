@@ -643,7 +643,7 @@ reserve for it, adds fresh squads, and sends a scout. The reserve goes into the
 first town after all when nothing moves there for four minutes, or when it
 costs too much, also when his men have been thrown out again. Only when they are
 out and three quarters of the losses that end the operation have been reached does
-it stay back. While a base of his is in enemy hands he names no next aim: retaking
+it stay back. A reserve whose own town is attacked defends it first. While a base of his is in enemy hands he names no next aim: retaking
 the base comes first. When the town falls, those who took it hold it. The fresh force
 sets out together as soon as it is strong enough, after four minutes at the
 latest. A squad still more than 1000 m from the town when it falls goes to the

@@ -469,7 +469,9 @@ private _opGather = _op getOrDefault ["gather", -1];
 // (nothing planned and no pause: nothing to keep to)
 private _opGate = _useOps && {count _op > 0 || {time < (_cmd getOrDefault ["operationPause", -1])}};
 private _opPlace = [_cmd, _op getOrDefault ["place", ""]] call AIC_fnc_getObjective;
-if (count _opPlace > 0 && {(_opPlace getOrDefault ["owner", sideUnknown]) isNotEqualTo _side}) then {_opPlace = createHashMap};
+// (fought over is not lost: the reserve defends it)
+if (count _opPlace > 0 && {(_opPlace getOrDefault ["owner", sideUnknown]) isNotEqualTo _side}
+    && {(_opPlace getOrDefault ["owner", sideUnknown]) isNotEqualTo sideUnknown || {(_opPlace getOrDefault ["prevOwner", sideUnknown]) isNotEqualTo _side}}) then {_opPlace = createHashMap};
 
 private _plan = [];
 private _handled = createHashMap; // hashValue group -> true

@@ -11,7 +11,8 @@
  *                   AIC_OP_SUPPORT_RANGE of the main attack; as many are
  *                   staffed as the planner has attacks to give)
  *     "place"     - held objective nearest to the main attack ("" = none):
- *                   the reserve waits there
+ *                   the reserve waits there. While that place is fought over
+ *                   it stays and is not sent in; lost: the next one
  *     "start"     - time it was planned
  *     "men"       - objective id -> men sent into that attack so far
  *     "reserveTo" - attack the reserve goes to ("" = still held back)
@@ -134,6 +135,12 @@ private _fnc_open = {
     (_side getFriend _owner) < AIC_HOSTILE_FRIEND
 };
 
+// a place of ours the enemy fights us for (nobody's now, ours before)
+private _fnc_fought = {
+    params ["_id"];
+    private _obj = _byId getOrDefault [_id, createHashMap];
+    count _obj > 0 && {(_obj getOrDefault ["owner", sideUnknown]) isEqualTo sideUnknown} && {(_obj getOrDefault ["prevOwner", sideUnknown]) isEqualTo _side}
+};
 // a base of ours that was lost and can be attacked: that comes first
 private _fnc_baseLost = {
     params ["_without"];
@@ -353,8 +360,10 @@ if (count _op > 0) then {
         false
     };
 
-    // the place where the reserve waits was lost
-    if (!_done && {(_op get "reserveTo") isEqualTo ""} && {!([_op get "place"] call _fnc_ours)}) then {
+    // the place where the reserve waits was lost (not while it is fought over:
+    // the reserve does not walk out of a town the enemy attacks)
+    private _fought = !_done && {[_op get "place"] call _fnc_fought};
+    if (!_done && {!_fought} && {(_op get "reserveTo") isEqualTo ""} && {!([_op get "place"] call _fnc_ours)}) then {
         _op set ["place", [(_byId get (_op get "main")) get "pos"] call _fnc_waitAt];
     };
 
@@ -398,7 +407,7 @@ if (count _op > 0) then {
     // the reserve goes where it goes well. (One kept for the next aim may come
     // late: as long as somebody is in the place it is never too late for it)
     private _kept = !_done && {(_op getOrDefault ["next", ""]) isNotEqualTo ""};
-    if (!_done && {(_op get "reserveTo") isEqualTo ""}
+    if (!_done && {!_fought} && {(_op get "reserveTo") isEqualTo ""}
         && {_lossShare < (_lossLimit * 0.75) || {_kept && {([_op get "main"] call _fnc_state) select 2}}}
         && {(time - (_op getOrDefault ["reserveSent", -1e6])) > AIC_OP_RESERVE_WAIT}) then {
         _main = _op get "main";
