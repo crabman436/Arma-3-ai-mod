@@ -8,7 +8,7 @@
  *   AIC_APRON_OUT m from the aircraft, whatever its orders are by then. When
  *   its work is done (record "supplyLeave") it first drives straight on, to the
  *   point "supplyExit". Under fire nothing holds it. Then its speed is as
- *   it was.
+ *   it was: no limit, or the one of a column, march or post it belongs to by now.
  *   Vehicle variables: "AIC_apronId" (the newest of these scripts goes on),
  *   "AIC_apronKmh" (the limit set here).
  *
@@ -45,9 +45,15 @@ private _fnc_limit = {
         if (_kmh < 0) exitWith {};
         _kmh = -1;
         _truck setVariable ["AIC_apronKmh", nil];
-        if ((["AIC_columnSpeed", "AIC_followSpeed", "AIC_vehSlow"] findIf {!isNil {_truck getVariable _x}}) < 0) then {
-            [_truck, "limitSpeed", (2 * getNumber (configOf _truck >> "maxSpeed")) max 200] call AIC_fnc_do;
+        // (the others send theirs only when it changes)
+        private _kept = switch (true) do {
+            case ((_truck getVariable ["AIC_followSpeed", 0]) > 0): {_truck getVariable "AIC_followSpeed"};
+            case ((_truck getVariable ["AIC_columnSpeed", 0]) > 0): {_truck getVariable "AIC_columnSpeed"};
+            case (_truck getVariable ["AIC_vehSlow", false]): {AIC_VEHPOST_SLOW_KMH};
+            case (_truck getVariable ["AIC_marchSpeed", false]): {AIC_CONVOY_SPEED};
+            default {(2 * getNumber (configOf _truck >> "maxSpeed")) max 200};
         };
+        [_truck, "limitSpeed", _kept] call AIC_fnc_do;
     };
     if (_new == _kmh && {(time - _sent) < 3}) exitWith {};
     _kmh = _new;
