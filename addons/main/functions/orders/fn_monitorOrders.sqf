@@ -292,6 +292,8 @@ _state resize 0;
             if (_why isNotEqualTo "" && {([_cmd, _leaderPos] call AIC_fnc_nearestBase) isNotEqualTo ""}) then {
                 ["%1: %2 (%3) breaks off and flies home, %4", [_side, groupId _group, typeOf _air, _why]] call AIC_fnc_log;
                 _goHome pushBack _group;
+                // (one that hovers would be given its strike again below)
+                continue;
             };
         };
     };

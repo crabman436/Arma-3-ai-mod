@@ -20,14 +20,14 @@ private _r = _gd get (hashValue _g);
 
 // on a strike since a minute ago, in this state: what the next look makes of it
 private _fnc_look = {
-    params ["_damage", "_fuel", "_ammo"];
+    params ["_damage", "_fuel", "_ammo", ["_ago", 60]];
     { deleteWaypoint _x } forEachReversed (waypoints _g);
     _heli setDamage _damage;
     _heli setFuel _fuel;
     _heli setVehicleAmmo _ammo;
     private _wp = _g addWaypoint [_target, 0];
     _wp setWaypointType "MOVE";
-    { _r set _x } forEach [["task", "SUPPORT"], ["taskPos", _target], ["taskTime", time - 60], ["lastMoveTime", time], ["objective", ""], ["landTries", 0]];
+    { _r set _x } forEach [["task", "SUPPORT"], ["taskPos", _target], ["taskTime", time - _ago], ["lastPos", getPosATL _heli], ["lastMoveTime", [time, time - _ago] select (_ago > 60)], ["objective", ""], ["landTries", 0]];
     [_c] call AIC_fnc_monitorOrders;
     private _to = _r getOrDefault ["taskPos", []];
     [_r getOrDefault ["task", ""], if (count _to < 2) then { -1 } else { round (_to distance2D _home) }]
@@ -43,6 +43,6 @@ _fit = [0.1, 1, 1] call _fnc_look;
     _x params ["_name", "_state"];
     private _is = _state call _fnc_look;
     [_id, (_is select 0) isEqualTo "RTB" && { (_is select 1) >= 0 } && { (_is select 1) < 500 }, format ["on: %1: %2, m from the base", _name, _is]] call AIC_T_check;
-} forEach [["hit (0.4)", [0.4, 1, 1]], ["no ammunition", [0, 1, 0]], ["fuel 0.2", [0, 0.2, 1]]];
+} forEach [["hit (0.4)", [0.4, 1, 1]], ["hit, and it has hovered for 300 s", [0.4, 1, 1, 300]], ["no ammunition", [0, 1, 0]], ["fuel 0.2", [0, 0.2, 1]]];
 
 { deleteVehicle _x } forEach ((units _g) + [_heli]);
