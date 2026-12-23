@@ -90,10 +90,11 @@ private _fnc_tasks = {
 };
 // the defenders: [men on foot of infantry on DEFEND, of them with a place, of
 // them there, vehicles on DEFEND, of them with a post, of them there,
-// infantry leaders with another one within 15 m, infantry groups]
+// infantry leaders with another one within 15 m, infantry groups, of these
+// with all positions taken, on the way to them, still far from their post]
 private _fnc_defence = {
     params ["_c"];
-    private _r = [0, 0, 0, 0, 0, 0, 0, 0];
+    private _r = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     private _leaders = [];
     {
         private _rec = _y;
@@ -101,8 +102,13 @@ private _fnc_defence = {
         private _g = _rec getOrDefault ["group", grpNull];
         if (isNull _g) then { continue };
         if ((_rec getOrDefault ["type", ""]) isEqualTo "INF") then {
+            private _given = (_rec getOrDefault ["garrisonToken", -1]) isEqualTo (_g getVariable ["AIC_orderToken", 0]);
+            private _done = _given && { (_rec getOrDefault ["garrisonDone", false]) isEqualTo true };
+            private _state = if (_done) then { 8 } else { [10, 9] select _given };
+            _r set [_state, (_r select _state) + 1];
+            // men stored as data stand where they were stored: in place only if the squad was
             private _stored = count (_rec getOrDefault ["cache", []]);
-            { _r set [_x, (_r select _x) + _stored]; } forEach [0, 1, 2];
+            { _r set [_x, (_r select _x) + _stored]; } forEach ([[0], [0, 1, 2]] select _done);
             _r set [7, (_r select 7) + 1];
             _leaders pushBack leader _g;
             {
@@ -197,8 +203,9 @@ waitUntil {
         private _all = (_def select 0) + (_def select 3);
         private _there = [(_def select 2) + (_def select 5), _all] call _fnc_pct;
         _placed pushBack [_t, _there];
-        diag_log text format ["AIC_TEST|SOAKSTAT|%1 min|guer|%2 pct in position: men %3 of %4 there (%5 have a place), vehicles %6 of %7 there (%8 have a post); %9 of %10 squads within 15 m of another; %11 men, fps %12|%13", _min,
-            _there, _def select 2, _def select 0, _def select 1, _def select 5, _def select 3, _def select 4, _def select 6, _def select 7, [independent] call _fnc_men, round diag_fps, [_ci] call _fnc_tasks];
+        diag_log text format ["AIC_TEST|SOAKSTAT|%1 min|guer|%2 pct in position: men %3 of %4 there (%5 have a place), vehicles %6 of %7 there (%8 have a post); %9 of %10 squads within 15 m of another; squads %14 in place, %15 taking places, %16 without; %11 men, fps %12|%13", _min,
+            _there, _def select 2, _def select 0, _def select 1, _def select 5, _def select 3, _def select 4, _def select 6, _def select 7, [independent] call _fnc_men, round diag_fps, [_ci] call _fnc_tasks,
+            _def select 8, _def select 9, _def select 10];
 
         if (_min in [2, 5, 10, 20, 30, 45]) then {
             [format ["west_out_pct_%1min", _min], [_out, count _land] call _fnc_pct] call _fnc_result;
