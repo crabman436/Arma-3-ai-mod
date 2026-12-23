@@ -155,7 +155,7 @@ User-tunable values are settings, not constants.
 | `AIC_HOT_LZ_RADIUS` | 300 | transportCycle: a helicopter more than 600 m out moves an LZ with a threat this close |
 | `AIC_AIR_AVOID_RADIUS` | 700 | flightPath: distance transport helicopters keep from known hostile spots |
 | `AIC_AIR_PLACE_KEEP`, `AIC_AIR_PLACE_NEAR`, `AIC_AIR_PLACE_GAIN`, `AIC_AIR_PICKUP_KEEP` | 300, 2500, 100, 700 | flightPath, airPickup (`"safeFlights"`): m from the edge of a place the enemy holds; places this near the way get detours beside them; m a detour that is not clear must gain; no helicopter to a squad with a known enemy this near, or in a place of ours he is this near to |
-| `AIC_HELI_START`, `AIC_HELI_NO_START`, `AIC_HELI_WALK` | 90, 90, 400 | transportCycle: s after which a helicopter still on its pad is started again; s more until the ride is called off, if the squad is farther away than this (m) |
+| `AIC_HELI_START`, `AIC_HELI_NO_START`, `AIC_HELI_WALK` | 90, 90, 400 | transportCycle: s after which a helicopter still on its pad gets its order once more; s more until the ride is called off, if the squad is farther away than this (m) |
 | `AIC_GARRISON_PER_BUILDING`, `AIC_SENTRY_RANGE`, `AIC_ALARM_TIME`, `AIC_ALARM_REPEAT` | 2, 700, 300, 60 | garrisonBuildings, sentryWatch, alarmPos, garrisonCycle |
 | `AIC_TRADE_GAIN`, `AIC_TRADE_ROUNDS`, `AIC_TRADE_NEAR` | 40, 6, 400 | tradeBlocks: m two squads have to save together for a swap; times round at most; how far (m) outside the radius of the place a squad may be |
 | `AIC_POST_LOOK`, `AIC_POST_WATCH_MAX` | 0.5, 600 | postWatch: how often (s) men on their way to their positions are looked at, and for how long at most |
@@ -728,7 +728,7 @@ is parked again.
 | `"planesWait"` | true | a plane on the ground without a job is held there (`AIC_fnc_rearmCycle`, group variable `"AIC_parked"`) until `AIC_fnc_clearWaypoints` starts its next order |
 | `"useVehicleParks"` | true | vehicles that are not on guard are parked |
 | `"orderOfMarch"` | false | the squads of an attack get on at one place, its vehicles drive there in a column (`AIC_fnc_loadingPlace`, `AIC_fnc_joinColumn`, `AIC_fnc_columnWatch`) |
-| `"safeFlights"` | true | transport helicopters fly round the town under attack too (`AIC_fnc_flightPath`), no pickup in the enemy's sight (`AIC_fnc_airPickup`, logistics: `[commander, pos] call` → BOOL, true: a helicopter may come), one that stays on its pad is started again (`AIC_fnc_transportCycle`) |
+| `"safeFlights"` | true | transport helicopters fly round the town under attack too (`AIC_fnc_flightPath`), no pickup in the enemy's sight (`AIC_fnc_airPickup`, logistics: `[commander, pos] call` → BOOL, true: a helicopter may come), one that stays on its pad gets its order once more (`AIC_fnc_transportCycle`) |
 | `"gunshipsWithAssault"` | true | aircraft strike at an assault's place first, at the strongest enemy clear of our own men, and helicopters are kept for it from the preparatory fire until `AIC_CAS_ASSAULT_WAIT` s after the start (`AIC_fnc_assaultsToSupport`, `AIC_fnc_supportCycle`) |
 | `"gunshipsKeepAway"` | true | attack helicopters take position and turn away on the side with the least danger from other enemy places, vehicles and static weapons (`AIC_fnc_gunshipPosition`), and fly round those places (`AIC_fnc_flightPath` with towns) |
 | `"safeRoads"` | true | vehicles drive round the places the enemy holds, or squads get off before them (`AIC_fnc_safeRoads`) |
