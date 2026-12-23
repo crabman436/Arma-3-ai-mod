@@ -212,6 +212,9 @@
 #define AIC_VEHPOST_APART 40
 #define AIC_VEHPOST_ROAD 60
 #define AIC_CORE_POSTS_MAX 8
+// field of fire of a vehicle's post (fieldOfFire): m looked at, and the least it should have
+#define AIC_FIRE_FAR 200
+#define AIC_FIRE_MIN 40
 // a vehicle changes to its other post (garrisonStandTo) once the threat has been on that
 // side for SETTLE s, once in PAUSE s at most; a post covers this many degrees either way
 #define AIC_VEHPOST_SETTLE 90

@@ -154,6 +154,7 @@ class CfgFunctions
             class bestPost {};
             class lookOut {};
             class garrisonLayout {};
+            class fieldOfFire {};
             class garrisonPost {};
             class garrisonVehicles {};
             class monitorVehiclePosts {};

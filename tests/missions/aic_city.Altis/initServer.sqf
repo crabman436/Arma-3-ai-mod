@@ -7,6 +7,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_role_posts.sqf",
     "tests\t_defence.sqf",
     "tests\t_vehicle_posts.sqf",
+    "tests\t_field_of_fire.sqf",
     "tests\t_sweep.sqf",
     "tests\t_tanks.sqf",
     "tests\t_pace.sqf",

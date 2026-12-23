@@ -10,6 +10,9 @@
  *   other post: beside a road coming in, else on an outpost, else in a
  *   street, else in the middle; of these the nearest to it and, with a
  *   threat known, on its side. One beside the road goes before one on it.
+ *   With the setting "fieldOfFire" it stands at the clearer place of its
+ *   post (layout), a post with more room to shoot goes first, and one with
+ *   less than AIC_FIRE_MIN m of it comes after the next kind of post.
  *   When all are taken it stands on a road near the centre.
  *     The reserve of a town (one in AIC_RESERVE_EVERY groups, record
  *   "townReserve") and anti-air vehicles take the posts nearest the middle.
@@ -143,12 +146,14 @@ private _taken = [];
 private _apart = AIC_VEHPOST_APART min (_ringR * 0.4);
 private _slots = _layout getOrDefault ["slots", []];
 private _kinds = ["APPROACH", "OUTPOST", "STREET", "CORE"];
+private _open = ([_cmd, "fieldOfFire"] call AIC_fnc_getSetting) isEqualTo true;
 private _fnc_pick = {
     params ["_v", ["_side", false]];
     private _best = [];
     private _bestCost = 1e9;
     {
-        _x params ["_slotId", "_p", "", "_kind", "_b", "_dist", "_onRoad"];
+        _x params ["_slotId", "_p", "", "_kind", "_b", "_dist", "_onRoad", ["_field", AIC_FIRE_FAR], ["_clear", []]];
+        if (_open && {_clear isNotEqualTo []}) then {_p = _clear select 0; _field = _clear select 1; _onRoad = false};
         private _claim = _claims getOrDefault [_slotId, []];
         private _other = _claim isNotEqualTo [] && {!(_claim select 2) || {(_claim select 0) isNotEqualTo _v}};
         if (_other && {_side || {!(_claim select 2)}}) then {continue};
@@ -160,7 +165,8 @@ private _fnc_pick = {
             1000 * (_kinds find _kind) + (_v distance2D _p) / 10 + (if (_hasThreat) then {[_b, _facing] call _fnc_angDiff} else {0})
         };
         _cost = _cost + ([0, 100] select _onRoad) + ([0, 10000] select _other);
-        if (_cost < _bestCost) then {_bestCost = _cost; _best = _x};
+        if (_open && {!_middle}) then {_cost = _cost + (AIC_FIRE_FAR - _field) / 2 + ([0, 1100] select (_field < AIC_FIRE_MIN))};
+        if (_cost < _bestCost) then {_bestCost = _cost; _best = +_x; _best set [1, _p]};
     } forEach _slots;
     _best
 };

@@ -77,6 +77,8 @@ createHashMapFromArray [
     // (AIC_fnc_garrisonStandTo, AIC_fnc_garrisonCycle); off: new posts for
     // all whenever the nearest threat is on another side
     ["vehiclePostsFixed", true],
+    // vehicles on guard stand where they can shoot, not behind a house or a hedge
+    ["fieldOfFire", true],
     // squads in a town fall back block by block under heavy pressure, and
     // the reserve counter-attacks lost blocks (AIC_fnc_townDefence); off: a
     // squad holds its block until its strength is down to "retreatThreshold"
