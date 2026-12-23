@@ -17,6 +17,18 @@ private _hq = +(_c get "hq");
 private _base = [_c, AIC_BASE_ID] call AIC_fnc_getObjective;
 [_c, _base, "fuel", 0] call AIC_fnc_baseStock;
 (_base get "stock") set ["men", 7];
+// two stacks of ammunition stand there (AIC_fnc_depotCycle)
+private _slots = [40, 44] apply { [[(_hq select 0) + _x, _hq select 1, 0], 0] };
+private _boxes = _slots apply {
+    private _o = createVehicle [AIC_DEPOT_AMMO select 0, _x select 0, [], 0, "CAN_COLLIDE"];
+    _o setPosATL (_x select 0);
+    _o
+};
+private _depot = [_base] call AIC_fnc_depotAt;
+_depot set ["spots", createHashMapFromArray [["ammo", _slots]]];
+(_depot get "stacks") set ["ammo", +_boxes];
+(_depot get "shown") set ["ammo", 2];
+private _ammo = [_c, _base, "ammo", 0] call AIC_fnc_baseStock;
 // a sandbag wall dug in there, and the main base is lost: "hq" is in the town meanwhile
 private _wall = createVehicle ["Land_BagFence_Long_F", [900, 60] call AIC_T_at, [], 0, "CAN_COLLIDE"];
 _wall setVariable ["AIC_fortSide", west, true];
@@ -45,8 +57,10 @@ _man setVariable ["AIC_down", time, true];
 _man setUnconscious true;
 { _x set ["group", grpNull]; } forEach (values (_c get "groupData"));
 (_town get "fort") set ["objects", [objNull]];
+(_depot get "stacks") set ["ammo", [objNull, objNull]];
 private _first = [];
 isNil { _first = [] call AIC_fnc_afterLoad; };
+private _seen = +((_depot get "stacks") get "ammo");
 // (a cycle that was saved half way goes on in the second between the two steps)
 [_c] call AIC_fnc_registerGroups;
 isNil { _again = [true] call AIC_fnc_afterLoad; };
@@ -67,6 +81,10 @@ private _place = [_new, _tid] call AIC_fnc_getObjective;
 private _nb = [_new, AIC_BASE_ID] call AIC_fnc_getObjective;
 [_id, ((_nb getOrDefault ["pos", [0, 0, 0]]) distance2D _hq) < 1 && { (_nb get "owner") isEqualTo east } && { ((_new get "hq") distance2D (_town get "pos")) < 1 } && { (_place get "owner") isEqualTo west },
     format ["the main base is where it was, and still lost (%1)", _nb getOrDefault ["owner", "missing"]]] call AIC_T_check;
+private _there = [_nb] call AIC_fnc_depotAt;
+[_id, _seen isEqualTo _boxes && { (((_there get "stacks") getOrDefault ["ammo", []]) select { alive _x }) isEqualTo _boxes }, format ["the stacks of the store are found again and still stand there (%1)", _seen]] call AIC_T_check;
+private _left = [_new, _nb, "ammo", 0] call AIC_fnc_baseStock;
+[_id, _ammo > 0 && { _left == _ammo }, format ["nothing of it is written off (%1 before, %2 now)", _ammo, _left]] call AIC_T_check;
 private _men = (([_new, AIC_BASE_ID] call AIC_fnc_getObjective) getOrDefault ["stock", createHashMap]) getOrDefault ["men", -1];
 [_id, _men == 7 && { ([_new, "aggression"] call AIC_fnc_getSetting) == 0.77 },
     format ["stock (%1) and settings are kept", _men]] call AIC_T_check;
@@ -81,4 +99,4 @@ waitUntil { sleep 0.5; scriptDone _loop || { time - _t > 20 } };
 if (!scriptDone _loop) then { terminate _loop; };
 
 [west] call AIC_fnc_removeCommander;
-{ deleteVehicle _x; } forEach ([_wall] + (units _a) + (units _b));
+{ deleteVehicle _x; } forEach ([_wall] + _boxes + (units _a) + (units _b));
