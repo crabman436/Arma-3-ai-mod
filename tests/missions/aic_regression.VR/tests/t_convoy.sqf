@@ -126,6 +126,19 @@ sleep 2;
 [_c] call AIC_fnc_convoyCycle;
 [_id, _sent && { count (_g3 call _fnc_rec) == 0 } && { ((_c getOrDefault ["convoyLost", []]) param [1, ""]) == _fid }, format ["a truck destroyed with its crew: the convoy is reported lost (%1)", _c getOrDefault ["convoyLost", []]]] call AIC_T_check;
 
+// --- a truck that somebody else commands now is not lost ---------------------------------------------------------
+(call _fnc_truck) params ["_t6", "_g6"];
+(_front get "stock") set ["fuel", 0];
+[_c] call AIC_fnc_convoyCycle;
+_sent = count (_g6 call _fnc_errand) > 0;
+_c deleteAt "convoyLost";
+_g6 setVariable ["AIC_exclude", true, true];
+[_c] call AIC_fnc_registerGroups;
+(_front get "stock") set ["fuel", 10];
+[_c] call AIC_fnc_convoyCycle;
+[_id, _sent && { count (_g6 call _fnc_rec) == 0 } && { !("convoyLost" in _c) }, format ["a truck taken out of command on its way is not reported as destroyed (%1)", _c getOrDefault ["convoyLost", []]]] call AIC_T_check;
+{ deleteVehicle _x } forEach ((units _g6) + [_t6]);
+
 // --- the main base falls while a convoy is under way ---------------------------------------------------------
 (call _fnc_truck) params ["_t4", "_g4"];
 (_front get "stock") set ["fuel", 0];

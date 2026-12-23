@@ -101,7 +101,7 @@ private _fnc_wayClear = {
 // ---------------------------------------------------------------------------
 private _running = 0;
 private _coming = createHashMap;
-// group hash -> where it goes: a truck that dies with its crew leaves no record behind
+// group hash -> [where it goes, truck]: a truck that dies with its crew leaves no record behind
 private _sent = _cmd getOrDefault ["convoys", createHashMap];
 private _convoys = createHashMap;
 private _fnc_lost = {
@@ -133,13 +133,17 @@ private _fnc_lost = {
     };
     _running = _running + 1;
     _coming set [_c get "to", true];
-    if (_state isEqualTo "GO" || {_detail < AIC_CONVOY_UNLOAD}) then {_convoys set [_key, _c get "to"]; continue};
+    if (_state isEqualTo "GO" || {_detail < AIC_CONVOY_UNLOAD}) then {_convoys set [_key, [_c get "to", objectParent ([_rec get "group", false] call AIC_fnc_groupLeader)]]; continue};
     {[_cmd, _to, _x, -_y] call AIC_fnc_baseStock} forEach (_c get "load");
     private _load = _c get "load";
     ["%1: a convoy reached '%2' with %3", [_side, _c get "to", (keys _load) apply {format ["%1 %2", round (_load get _x), _x]}]] call AIC_fnc_log;
     [_cmd, _rec, _c get "from"] call AIC_fnc_errandEnd;
 } forEach _records;
-{[_y, "destroyed with its crew"] call _fnc_lost} forEach _sent;
+{
+    _y params ["_to", "_truck"];
+    // (not one that is no longer commanded, with a player in it for example)
+    if (!alive _truck || {((crew _truck) findIf {alive _x}) < 0}) then {[_to, "destroyed with its crew"] call _fnc_lost};
+} forEach _sent;
 _cmd set ["convoys", _convoys];
 
 // ---------------------------------------------------------------------------
@@ -191,7 +195,7 @@ private _cut = _cmd getOrDefault ["roadsCut", createHashMap];
         {[_cmd, _main, _x, -_y] call AIC_fnc_baseStock} forEach _load;
         break;
     };
-    _convoys set [hashValue (_rec get "group"), _id];
+    _convoys set [hashValue (_rec get "group"), [_id, _truck]];
     _running = _running + 1;
     ["%1: a convoy (%2) leaves '%3' for '%4' with %5", [_side, typeOf _truck, _mainId, _id, (keys _load) apply {format ["%1 %2", round (_load get _x), _x]}]] call AIC_fnc_log;
     break;
