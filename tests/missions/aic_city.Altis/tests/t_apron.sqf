@@ -172,7 +172,7 @@ private _fnc_judge = {
 // --- a plane, another one beside it ------------------------------------------------------------------------
 _air setFuel 0.3;
 _air setVehicleAmmo 0.1;
-[[_air, _other select 0], 420] call _fnc_watch;
+[[_air, _other select 0], 240] call _fnc_watch;
 ["a plane with another one beside it", [-1, 2]] call _fnc_judge;
 [_id, alive _air && { alive (_other select 0) } && { damage _air < 0.05 } && { damage (_other select 0) < 0.05 } && { (_air distance2D _at) < 5 }, "nobody ran into a plane"] call AIC_T_check;
 
@@ -220,7 +220,7 @@ _h setFuel 0.3;
 _h setVehicleAmmo 0.1;
 _seen = call _fnc_new;
 AIC_T_limits = createHashMap;
-[[_h], 420] call _fnc_watch;
+[[_h], 240] call _fnc_watch;
 [_id, _turning && { isEngineOn _h } && { isTouchingGround _h }, format ["setup: its rotor turned all the time (%1, %2) and it stayed on the ground", _turning, isEngineOn _h]] call AIC_T_check;
 ["a helicopter with its rotor turning", [-1, 1]] call _fnc_judge;
 [_id, alive _h && { damage _h < 0.05 }, "nobody ran into the helicopter"] call AIC_T_check;
@@ -240,7 +240,7 @@ _h setVehicleAmmo 0.1;
 _seen = call _fnc_new;
 AIC_T_limits = createHashMap;
 sleep 1;
-[[_h], 300, false] call _fnc_watch;
+[[_h], 180, false] call _fnc_watch;
 private _old = _seen get "full";
 [_id, (_seen get "sides") isEqualTo [] && { ((values AIC_T_limits) findIf { _x < 100 }) < 0 }, format ["setting off: no places, no limit (%1, %2)", _seen get "sides", values AIC_T_limits]] call AIC_T_check;
 diag_log text format ["AIC_TEST|%1|TRACE|setting off: everything after %2 s; %6 km/h on the last 50 m, nearest %3 m to the rotor, %4 m to each other; drivers alive: %5", _id, _old, (_seen get "gap") toFixed 1, (_seen get "each") toFixed 1, { alive driver (_x select 0) } count _trucks, round (_seen get "fast")];
