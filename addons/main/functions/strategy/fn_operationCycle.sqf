@@ -200,8 +200,11 @@ private _fnc_state = {
     [_progress, _lost, _cleared > 0 || {_in >= 4}]
 };
 
+// (the same squads as AIC_fnc_allocateForces counts: not who is broken, on the run or gone back
+// for new men. Nobody can send them, and one of them would keep a new reserve from forming)
 private _fnc_reserveCount = {
-    {_x isEqualType createHashMap && {(_x getOrDefault ["opReserve", false]) isEqualTo true}} count (values _groupData)
+    {_x isEqualType createHashMap && {(_x getOrDefault ["opReserve", false]) isEqualTo true} && {count (_x getOrDefault ["recover", createHashMap]) == 0}
+        && {(_x getOrDefault ["brokenUntil", -1]) <= time} && {(_x getOrDefault ["task", ""]) isNotEqualTo "RETREAT"}} count (values _groupData)
 };
 
 // setting "frontTownsFirst": this place lies behind another one the enemy holds,
