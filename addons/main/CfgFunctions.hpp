@@ -224,6 +224,7 @@ class CfgFunctions
             class tasksAir {};
             class gunshipPosition {};
             class assaultsToSupport {};
+            class nearestOwn {};
             class airReveal {};
             class airDefence {};
             class airDefences {};

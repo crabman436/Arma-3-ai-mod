@@ -23,8 +23,8 @@ _obj set ["owner", east];
 private _oid = _obj get "id";
 
 private _fnc_contact = {
-    params ["_p", "_power"];
-    createHashMapFromArray [["pos", _p], ["group", grpNull], ["type", "INF"], ["power", _power], ["lastSeen", time], ["err", 5], ["known", []]]
+    params ["_p", "_power", ["_err", 5], ["_men", []]];
+    createHashMapFromArray [["pos", _p], ["group", grpNull], ["type", "INF"], ["power", _power], ["lastSeen", time], ["err", _err], ["known", _men]]
 };
 // one support cycle with the gunship free: where is it sent ("" = nowhere)
 private _fnc_sent = {
@@ -75,6 +75,12 @@ private _kept = [[_beside] call _fnc_sent] call _fnc_name;
 private _later = [[_beside] call _fnc_sent] call _fnc_name;
 [_id, _kept isEqualTo "stays" && { _later isEqualTo "elsewhere" }, format ["all enemies there beside our men: at first it '%1', after %2 s it goes '%3'", _kept, AIC_CAS_ASSAULT_WAIT, _later]] call AIC_T_check;
 
+// the place he was reported at is off by so much: the margin grows with it
+[10] call _fnc_go;
+private _mid = _town getPos [180, 20];
+private _errs = [5, 140] apply { ([[[[_near, 4], [_mid, 3, _x]]]] call _fnc_sent) isNotEqualTo [] };
+[_id, _errs isEqualTo [true, false], format ["one %1 m from our men, known to 5 m and to 140 m: flown %2", round (_mid distance2D (leader _squad)), _errs]] call AIC_T_check;
+
 // before it goes in: from the call for the preparatory fire on, not while the squads still gather
 private _a = (_c get "assaults") get _oid;
 _a set ["state", "STAGE"];
@@ -89,6 +95,30 @@ private _prep = [[_both] call _fnc_sent] call _fnc_name;
 private _ours = [_c, _other getPos [100, 0], "GunOurs", 200, 1, "MARKER"] call AIC_fnc_addObjective;
 _ours set ["owner", west];
 private _help = [[_beside] call _fnc_sent] call _fnc_name;
-[_id, _help isEqualTo "elsewhere", format ["the enemy elsewhere stands at one of our places: '%1'", _help]] call AIC_T_check;
+{ _ours set _x } forEach [["owner", sideUnknown], ["prevOwner", west]];
+private _fought = [[_beside] call _fnc_sent] call _fnc_name;
+_ours set ["prevOwner", east];
+private _theirs = [[_beside] call _fnc_sent] call _fnc_name;
+[_id, [_help, _fought, _theirs] isEqualTo ["elsewhere", "elsewhere", "stays"], format ["the enemy elsewhere stands at a place of ours '%1', at one fought over that was ours '%2', that was theirs '%3'", _help, _fought, _theirs]] call AIC_T_check;
+_ours set ["prevOwner", sideUnknown];
+
+// our men go in while the gunship is on its way: it breaks off
+private _foes = [east, _far, 3] call AIC_T_squad;
+{ _x disableAI "ALL"; _x allowDamage false } forEach units _foes;
+{ _x allowDamage false } forEach units _squad;
+_heli setPosATL ((_far getPos [1300, 180]) vectorAdd [0, 0, 100]);
+_heli engineOn true;
+_heli setVelocityModelSpace [0, 30, 0];
+[10] call _fnc_go;
+private _sent = [[[_far, 3, 5, units _foes]]];
+_sent = [_sent] call _fnc_sent;
+private _sad = ((waypoints _hg) findIf { (waypointType _x) isEqualTo "SAD" });
+sleep 5;
+private _before = currentWaypoint _hg;
+{ _x setPosATL (_far getPos [60, 180 + 10 * _forEachIndex]) } forEach units _squad;
+private _t = time;
+waitUntil { sleep 0.5; currentWaypoint _hg > _sad || { time - _t > 12 } };
+[_id, _sent isNotEqualTo [] && { _sad >= 0 } && { _before <= _sad } && { currentWaypoint _hg > _sad } && { time - _t < 8 },
+    format ["our men come within 60 m of them: waypoint %1 of the attack %2 before, %3 after %4 s", _before, _sad, currentWaypoint _hg, round (time - _t)]] call AIC_T_check;
 _c set ["assaults", createHashMap];
 [_hg] call AIC_fnc_clearWaypoints;

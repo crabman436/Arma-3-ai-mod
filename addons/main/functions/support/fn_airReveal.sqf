@@ -16,6 +16,11 @@
         as fresh as for the tasking (120 s, "CAP" 45 s). The same time after
         the first of these reveals it ends: from then on the crew relies on its
         own eyes, so a sighting cannot keep itself alive through the aircraft.
+        At an assault (_around below 400, helicopters) our own men walk towards
+        the enemy meanwhile: every 3 s near the target, to the end of the
+        attack, the enemies with own troops within AIC_CAS_BREAK_OFF m are
+        neither shown nor targeted, and with nobody else left there the
+        pilot breaks off and flies on to the next waypoint.
         During "CAS" the known vehicles there that stand with a cold engine are
         marked for the pilots every 10 s: AI pilots use guided missiles only on
         a vehicle that shows up warm (setVehicleTIPars; it cools down again by
@@ -34,7 +39,8 @@
         2: ARRAY   - target position
         3: STRING  - sortie mode: "CAS" or "CAP"
         4: NUMBER  - index of the attack waypoint
-        5: NUMBER  - (optional) "CAS": m round the target, default 400
+        5: NUMBER  - (optional) "CAS": m round the target, default 400; less: a
+                     strike at an assault, broken off when own troops come near
 
     Returns:
         SCRIPT - handle of the watch, scriptNull if there is nothing to do
@@ -64,6 +70,12 @@ if (count _cmd == 0 || { isNull _group } || { count _target < 2 }) exitWith { sc
     private _key = hashValue _group;
     private _since = ((_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [_key, createHashMap]) getOrDefault ["taskTime", -1];
     private _until = -1;
+    private _side = _cmd getOrDefault ["side", sideUnknown];
+    private _atAssault = !_isCap && { _around < 400 };
+    private _nextLook = 0;
+    private _tooNear = [];
+    private _breakOff = false;
+    private _begun = false;
     while { true } do {
         sleep 1;
         if (isNull _group) exitWith {};
@@ -74,7 +86,7 @@ if (count _cmd == 0 || { isNull _group } || { count _target < 2 }) exitWith { sc
             || { (_rec getOrDefault ["taskTime", -1]) isNotEqualTo _since }
             || { currentWaypoint _group > _attackWp }
             || { (time - _since) > 600 }
-            || { _until >= 0 && { time > _until } }
+            || { !_atAssault && { _until >= 0 } && { time > _until } }
         ) exitWith {};
         private _veh = objectParent ([_group] call AIC_fnc_groupLeader);
         if (isNull _veh || { !alive _veh }) then { continue };
@@ -96,6 +108,30 @@ if (count _cmd == 0 || { isNull _group } || { count _target < 2 }) exitWith { sc
                 };
             };
         };
+        if (_atAssault && { time >= _nextLook } && { (_veh distance2D _target) < (_range max 1850) }) then {
+            _nextLook = time + 3;
+            private _there = [];
+            {
+                private _p = _x getOrDefault ["pos", []];
+                if (count _p >= 2 && { (_p distance2D _target) < _around } && { (_x getOrDefault ["airborne", false]) isNotEqualTo true }
+                    && { (time - (_x getOrDefault ["lastSeen", -1e6])) <= _maxAge }) then { _there append ((_x getOrDefault ["known", []]) select { alive _x }) };
+            } forEach (_cmd getOrDefault ["knownEnemies", []]);
+            // (where they really are: the pilot sees both)
+            _tooNear = _there select { ([_side, getPosATL _x, AIC_CAS_BREAK_OFF] call AIC_fnc_nearestOwn) < 1e6 };
+            _breakOff = if (_there isEqualTo []) then { ([_side, _target, AIC_CAS_BREAK_OFF] call AIC_fnc_nearestOwn) < 1e6 } else { count _tooNear == count _there };
+            private _drop = (units _group) select { alive _x && { _breakOff || { (assignedTarget _x) in _tooNear } } };
+            { [_x, "doTarget", objNull] call AIC_fnc_do; } forEach _drop;
+            if (!_begun && { currentWaypoint _group == _attackWp }) then {
+                _begun = true;
+                private _own = [_side, _target, 1000] call AIC_fnc_nearestOwn;
+                ["airReveal: %1 begins its attack at %2, own troops %3 m from there", [groupId _group, mapGridPosition _target, if (_own > 1000) then { "over 1000" } else { round _own }]] call AIC_fnc_log;
+            };
+        };
+        if (_breakOff) exitWith {
+            [_group, "setCurrentWaypoint", [_group, _attackWp + 1]] call AIC_fnc_do;
+            ["airReveal: %1 breaks off at %2, own troops are too near", [groupId _group, mapGridPosition _target]] call AIC_fnc_log;
+        };
+        if (_until >= 0 && { time > _until }) then { continue };
         private _show = [];
         private _prey = objNull;
         private _preyPower = -1;
@@ -120,7 +156,7 @@ if (count _cmd == 0 || { isNull _group } || { count _target < 2 }) exitWith { sc
                 } forEach (_x getOrDefault ["known", []]);
             };
             private _new = (_x getOrDefault ["known", []]) select {
-                alive _x && { (_veh distance _x) < _range } && { (_group knowsAbout _x) < 1.5 }
+                alive _x && { !(_x in _tooNear) } && { (_veh distance _x) < _range } && { (_group knowsAbout _x) < 1.5 }
             };
             if (_new isEqualTo []) then { continue };
             _show append _new;
