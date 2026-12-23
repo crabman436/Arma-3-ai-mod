@@ -334,7 +334,7 @@ createHashMapFromArray [
     // change position after every mission (AIC_fnc_moveGuns, AIC_fnc_counterBattery)
     ["gunsMove", true],
     // at once, and not only after the smoke for the assault they have prepared (AIC_fnc_moveGuns)
-    ["gunsLeaveAtOnce", true],
+    ["gunsLeaveAtOnce", false],
     // the last shells are kept for the fire before an assault that is forming up (AIC_fnc_gunReserve)
     ["gunsKeepReserve", true],
     // a team from a place near the enemy lies in wait at the road he would come

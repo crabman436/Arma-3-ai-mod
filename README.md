@@ -551,7 +551,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `airDefenceFirst` | true | The commander remembers known anti-air weapons. One that keeps his aircraft away, or stands near his next target, is shelled first (or attacked on the ground); helicopters and planes go in when it is destroyed or held down (see "Enemy air defences and guns"). Off: aircraft only stay away from anti-air weapons seen in the last few minutes |
 | `gunsMove` | true | Guns that fire are located within a minute and shelled by the enemy's guns, so batteries change position after every fire mission with high explosive (not after smoke or flares, and not while no enemy has guns): vehicles drive on, mortar crews carry their mortar (see "Enemy air defences and guns"). A battery answers the enemy's guns only when no assault waits for its fire or its smoke. Off: this commander's guns stay where they are and do not answer the enemy's |
 | `gunsKeepReserve` | true | While an assault is forming up, the guns that reach its place keep their last six rounds of high explosive each for the fire before it; only enemies near a place of ours get those too. Off: they fire at whatever is seen until nothing is left |
-| `gunsLeaveAtOnce` | true | Needs `gunsMove`. A battery that has fired before an assault changes position at once; the smoke for the assault comes from another battery, with a single one later or not at all. Off: it waits for the smoke where it fired from |
+| `gunsLeaveAtOnce` | false | Needs `gunsMove`. A battery that has fired before an assault changes position at once; the smoke for the assault comes from another battery, with a single one later or not at all. Off: it waits for the smoke where it fired from |
 | `ambushes` | true | A place near the enemy (a place he holds, or where he was seen in the last ten minutes) with three or more squads sends half a squad out to lie in wait at the road the enemy would come by (see "Ambushes, feints and early withdrawals"). Off: nobody goes out, and no mines are laid |
 | `feints` | true | While the main attack of an operation is on its way, one or two squads that can be spared show themselves at another enemy place, fire at it and do not go in, so the enemy's reserve goes the wrong way (needs `operations`) |
 | `plannedWithdrawal` | true | An army on the defensive leaves an outlying place in time, before a much stronger enemy is there. The strongest squad covers the others and follows (never from a base; needs `frontPostures`). Off: a place is given up only when it cannot be held any more |
@@ -2383,13 +2383,15 @@ position after such a mission, as long as an enemy has guns to answer with (not
 after smoke or flares): vehicles drive about 400 m, crews carry their mortar
 120 m and set it up again. They stay close to their first position, and a battery that has
 begun a smoke screen finishes it first. A battery that fired before an assault
-leaves at once too (`gunsLeaveAtOnce`), and another one lays the smoke for the
-assault. A side with a single battery gets that smoke later, from the new
+stays for the assault's smoke, up to 40 seconds after its last shell has landed,
+and may be hit there by the enemy's guns. With `gunsLeaveAtOnce` on (it is off
+by default) it leaves at once too, and another one lays the smoke for the
+assault. A side with a single battery then gets that smoke later, from the new
 position, and now and then not at all: more than 75 seconds after the assault
 went in it is no use any more. An assault that is ready while its only battery
 is being carried calls for its fire all the same and waits for it, a minute and
-a half at most if no shell has been fired by then. `gunsLeaveAtOnce` off: the battery stays up to 40 seconds longer
-for the smoke, and is what the enemy's guns hit. The enemy answers the guns
+a half at most if no shell has been fired by then, and no assault goes in before
+the last shell of its fire is down. The enemy answers the guns
 that fired last, and nobody after two minutes. Both settings are per commander: with
 `gunsMove` off, his guns neither move nor answer.
 
