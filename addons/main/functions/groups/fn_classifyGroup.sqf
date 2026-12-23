@@ -118,11 +118,8 @@ private _scores = createHashMap;
     // Is any alive member of this group a real crew member (not cargo, not FFV)?
     private _crewIdx = if (_vUnits isEqualTo []) then { -1 } else {
         (fullCrew [_veh, "", false]) findIf {
-            _x params ["_crewUnit", "_role", "", "", ["_isPersonTurret", false]];
-            _role != "cargo"
-            && {!_isPersonTurret}
             // a member that counts (alive; known, with a known-objects list)
-            && {_crewUnit in _vUnits}
+            (_x select 0) in _vUnits && {[_veh, _x] call AIC_fnc_crewSeat}
         }
     };
 

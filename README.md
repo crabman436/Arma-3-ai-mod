@@ -2980,6 +2980,7 @@ from the RPT:
   `t_crew_lost` (pilots and drivers without their vehicle go home instead of attacking on foot),
   `t_crew_vehicle` (they man an empty vehicle at the base before a squad gives men for it),
   `t_held_driver` (the driver of a parked vehicle can walk when he has got out, and gets in again),
+  `t_crew_seats` (which seats are the crew's: a dead commander is replaced, and a squad never gets his seat),
   `t_fall_back` (squads beaten in the same fight fall back together),
   `t_teams_home` (men sent out from their squad who have had enough go back to it),
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations

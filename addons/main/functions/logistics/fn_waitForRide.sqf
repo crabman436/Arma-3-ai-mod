@@ -106,7 +106,7 @@ private _waiting = if (_longFirst) then {count (([_cmd] call AIC_fnc_helpWanted)
         _v = if (isNull _l) then {objNull} else {objectParent _l};
     };
     if (isNull _v || {!alive _v} || {!canMove _v}) then {continue};
-    if (({(_x select 1) isEqualTo "cargo" || {(_x select 4) isEqualTo true}} count (fullCrew [_v, "", true])) >= _men) then {_vehicles = _vehicles + 1};
+    if (({!([_v, _x] call AIC_fnc_crewSeat)} count (fullCrew [_v, "", true])) >= _men) then {_vehicles = _vehicles + 1};
 } forEach _groupData;
 if (!_later && {_waiting >= _vehicles}) exitWith {
     _rec deleteAt "rideWait";

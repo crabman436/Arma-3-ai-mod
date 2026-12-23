@@ -74,10 +74,8 @@ if (_groups isEqualTo []) then { _groups = groups _side; };
         private _veh = _x;
         private _transportClass = (_veh isKindOf "Air") || {([_veh] call AIC_fnc_vehicleWeapons) isEqualTo []};
         {
-            _x params ["_unit", "_role", "", "", ["_isFFV", false]];
-            // (the commander's seat of some tanks and APCs, and the gunner's of the BTR-K, are marked as seats to fire from too)
-            if (!isNull _unit && {alive _unit} && {(group _unit) isEqualTo _grp}
-                && {_unit in [driver _veh, gunner _veh, commander _veh] || {(toLowerANSI _role) in ["driver", "gunner", "commander"]} || {_role != "cargo" && {!_isFFV}}}) then {
+            private _unit = _x select 0;
+            if (!isNull _unit && {alive _unit} && {(group _unit) isEqualTo _grp} && {[_veh, _x] call AIC_fnc_crewSeat}) then {
                 if (_transportClass) then {
                     _crew pushBackUnique _unit;
                 } else {
