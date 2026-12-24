@@ -121,6 +121,7 @@ private _fnc_won = {
     _town set ["owner", west];
     _mill set ["owner", east];
     { (_c get "operation") set _x } forEach [["supports", _supports], ["next", _millId]];
+    { (_x call _fnc_rec) set ["readyFor", [_millId, time - 60]] } forEach _reserve;
     [_c] call AIC_fnc_scoreObjectives;
     [_c] call AIC_fnc_operationCycle;
     private _o = _c get "operation";
@@ -128,6 +129,8 @@ private _fnc_won = {
 };
 private _won = [[], createHashMap, sideUnknown] call _fnc_won;
 [_id, _won isEqualTo [_millId, _vid, "", 3], format ["the main attack is won while its place is attacked: it stays (main attack, place, sent to, squads: %1)", _won]] call AIC_T_check;
+_n = { "readyFor" in (_x call _fnc_rec) } count _reserve;
+[_id, _n == 0, format ["it is not ready for the next attack any more: that order takes its whole time later (%1 of 3 still are)", _n]] call AIC_T_check;
 private _plan = [_c] call AIC_fnc_allocateForces;
 _n = [_plan, ["ATTACK"], _mill] call _fnc_sent;
 [_id, _n == 0, format ["%1 of 3 squads leave for the next attack, %2 are told to defend the place", _n, [_plan, ["DEFEND", "REINFORCE"], _village] call _fnc_sent]] call AIC_T_check;
@@ -138,6 +141,8 @@ _won = [[_millId], _under, sideUnknown] call _fnc_won;
 [_id, _won isEqualTo [_millId, _vid, "", 3], format ["the same when a supporting attack becomes the main one (%1)", _won]] call AIC_T_check;
 _won = [[], createHashMap, west] call _fnc_won;
 [_id, (_won select 0) == _millId && { (_won select 2) == _millId }, format ["with its place quiet it goes along at once (%1)", _won]] call AIC_T_check;
+_n = { private _k = (_x call _fnc_rec) getOrDefault ["readyFor", ["", time]]; (_k select 0) == _millId && { time - (_k select 1) >= 60 } } count _reserve;
+[_id, _n == 3, format ["the minute it has known that counts for %1 of 3 squads", _n]] call AIC_T_check;
 _town set ["owner", east];
 _mill set ["owner", west];
 _c set ["assaults", createHashMap];
