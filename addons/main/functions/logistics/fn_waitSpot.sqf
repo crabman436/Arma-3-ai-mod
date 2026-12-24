@@ -28,15 +28,7 @@ params [["_cmd", createHashMap, [createHashMap]], ["_centre", [], [[]]], ["_back
 
 if (count _centre < 2) exitWith {[]};
 private _places = [_cmd, 0] call AIC_fnc_enemyPlaces;
-private _eyes = [];
-{
-    _x params ["_p", "_r"];
-    if ((_p distance2D _centre) > AIC_ROAD_SEEN + _r) then {continue};
-    // (from a roof in the middle, and from the ground at the edge)
-    private _edge = _p getPos [0.8 * _r, _p getDir _centre];
-    _eyes pushBack (AGLToASL [_p select 0, _p select 1, 8]);
-    _eyes pushBack (AGLToASL [_edge select 0, _edge select 1, 2]);
-} forEach _places;
+private _eyes = [_cmd, _centre, AIC_ROAD_SEEN] call AIC_fnc_placeEyes;
 
 private _tries = [];
 for "_i" from 0 to 6 do {
