@@ -528,6 +528,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `hHour` | true | The attacks of an operation start together, the supporting ones shortly before the main one, and squads that come by helicopter land when their assault starts (see "Attacks that start together"). Off: each assault starts when its own force is there |
 | `helpTogether` | true | Squads sent to help a place that falls before they are there gather outside with the others and retake it together, or turn round when they are too few (see "Bases and garrisons"; needs `stagedAssaults`). Off: a squad that rides there gets off at the lost place by itself |
 | `knowEnemyBases` | true | The commander knows where the enemy's main base is when the mission marks it on the map (`aic_base_<side>`), not who is in it. Lookouts, ambushes and guns face it from the start and vehicles keep clear of it (see "Bases and garrisons"). Off: he learns where the enemy is only from sightings and objectives |
+| `secondLine` | true | When a place is lost the next one on the enemy's way gets squads from the bases and the rear at once, as many as the lost garrison had, for 20 minutes (see "Bases and garrisons"). Off: each place asks for itself, for the enemies seen near it |
 | `frontTownsFirst` | true | A town that lies behind another one the enemy holds does not become the main attack before that one, also when it scores better or a squad is on its way there already. It can be a supporting attack at the same time |
 | `keepPressure` | true | The next attack is prepared while the first town is being cleared and leaves as one force when it falls. After a success without heavy losses it follows after a minute at most, and worn squads rest longer in the place they took (see "Attacks"). Off: the reserve goes in as soon as an attack goes well, and the whole army pauses for five minutes after it |
 | `nightAssaults` | true | Staged assaults on towns wait for the night when it is less than 30 minutes away and at least half of the attackers have night vision |
@@ -873,6 +874,19 @@ attack objective stays and DEFENDs it. A group whose attack or reinforcement
 is called off goes back to DEFEND its home (or the town it was reinforcing).
 Groups sent to reinforce a threatened town count as incoming for it, so the
 garrison system doesn't send extra donors to the same threat.
+
+**When a place is lost** the next one on the enemy's way gets squads from the rear at once
+(`secondLine`). For 20 minutes it wants as many men as the lost garrison had when its fight began, on top of its own
+guard, whatever is known of the enemy: whoever has beaten that garrison is at least as strong. When a scout
+has looked at the lost place since, it wants no more than the enemy he found there. The next
+one is the nearest place you hold within 5 km of the lost one, or the nearest where the
+enemy already shows up in force. The squads come from the bases, which keep their guard, and from
+places farther back; the towns beside the lost one keep theirs, and a group on a post of its own
+stays there. Those who are there already
+hold it instead of leaving for a counter-attack. A counter-attack that is under way goes on. When there
+is none because the general is too weak, the RPT says so once. If the next place is a base,
+nobody is sent: it has its guard and its squads.
+
 Help **comes together** (`helpTogether`). When the place falls before its help is
 there, nobody goes on to it squad by squad: with half of what an attack on it needs
 all of them, riding or on foot, gather at one assembly area and retake it as one
@@ -2409,6 +2423,7 @@ from the RPT:
   before an assault and in front of a held place (`t_fire_plan`),
   two attacks and a helicopter that arrive together (`t_h_hour`),
   help on its way to a place that falls (`t_help`),
+  squads from the rear for the next place after a loss (`t_second_line`),
   an armed car in a base (`t_hunt`),
   an alarm that comes before the attack (`t_early_alarm`) and the help that
   sets out with it (`t_alarm_help`),
