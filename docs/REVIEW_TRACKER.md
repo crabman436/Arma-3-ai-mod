@@ -3008,6 +3008,7 @@ Three more things that keep a helper from getting there came up on the way, each
 | 2026-12-24 | Claude (Opus 5.6) | Created → OPEN | Not repaired. |
 | 2026-12-24 | Claude (Opus 5.6) | Three causes repaired, still OPEN | `t_medic_way`: 3 of 5 rows red before, all green after. |
 | 2026-12-24 | Claude (Opus 5.6) | OPEN → IN_REVIEW | The way of a medic recorded in a battle shows the cause. `t_medic_way`, "one who knelt at his post gets up and runs": red before (2.9 m/s), green after (5.1 m/s). |
+| 2026-12-24 | Claude (Opus 5.6) | Update | The next battle showed the long way round. `t_medic_way`, "one who has to go a long way round is not called back while he gets on": red before (too late after 89 s), green after (there after 180 s). |
 
 <a id="f41"></a>
 ### F41 · P2 · A base with an empty store still refuels whoever stands at its service point
