@@ -1801,6 +1801,10 @@
 #define AIC_SETTLE_JOIN 120
 #define AIC_SETTLE_KEEP 0.7
 #define AIC_SETTLE_REST 420
+// AIC_fnc_settleArmour: his first armed vehicle seen this near a place just taken is logged (m); a vehicle that
+// stays longer than AIC_SETTLE_TIME, because he is near, is marked for so many s at a time
+#define AIC_SETTLE_ARMOUR_SEEN 1000
+#define AIC_SETTLE_ARMOUR_HOLD 120
 // least men of one side on a place for it to change hands (2:1 as well)
 #define AIC_CAPTURE_MIN 3
 
