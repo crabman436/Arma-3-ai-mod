@@ -10,6 +10,8 @@ private _c = [west, [
     ["useRecon", false], ["jevEnabled", false], ["aggression", 1], ["orderDelay", 0], ["useHeadlessClients", false], ["useArtillery", false], ["blockAssaults", false],
     ["nightAssaults", false], ["cacheDistance", 0], ["fortifyObjectives", false], ["manageDynSim", false], ["ridesForAttack", false], ["walkFirst", false]
 ]] call AIC_T_cmd;
+// ("reserveRatio" is 0 from the first check on: without "manageGarrisons" the general keeps a share of everybody back,
+// the cheapest first, and here that is the APC and one squad, whole or not. The log line before it shows that)
 private _set = _c get "settings";
 private _fnc_obj = {
     params ["_name", "_at", "_owner"];
@@ -44,15 +46,17 @@ _c set ["stance", "OFFENSIVE"];
 
 private _fnc_waits = { _rec deleteAt "repairLook"; [_c, _rec] call AIC_fnc_repairFirst };
 private _fnc_new = { { _rec deleteAt _x } forEach ["repairWait", "repairLook"] };
-private _fnc_plan = { // -> [the APC attacks, squads that do]
+private _fnc_plan = { // -> [the APC attacks, squads that do, what the APC gets]
     { _c deleteAt _x } forEach ["operation", "operationPause"];
     _c set ["assaults", createHashMap];
     _rec deleteAt "repairLook";
     { (_gd getOrDefault [hashValue _x, createHashMap]) deleteAt "opReserve" } forEach ([_apcG] + _squads);
     [_c] call AIC_fnc_scoreObjectives;
     [_c] call AIC_fnc_operationCycle;
-    private _go = ([_c] call AIC_fnc_allocateForces) select { (_x get "task") == "ATTACK" && { (_x get "objective") == _tid } };
-    [(_go findIf { (_x get "group") isEqualTo _apcG }) >= 0, { (_x get "group") in _squads } count _go]
+    private _all = [_c] call AIC_fnc_allocateForces;
+    private _go = _all select { (_x get "task") == "ATTACK" && { (_x get "objective") == _tid } };
+    private _its = (_all select { (_x get "group") isEqualTo _apcG }) apply { format ["%1 %2", _x get "task", _x get "objective"] };
+    [(_go findIf { (_x get "group") isEqualTo _apcG }) >= 0, { (_x get "group") in _squads } count _go, _its joinString ", "]
 };
 private _fnc_ride = { // is it found as a ride for the first squad
     { _rec deleteAt _x } forEach ["repairLook", "rideFailTime"];
@@ -62,6 +66,9 @@ private _fnc_ride = { // is it found as a ride for the first squad
 
 // --- whole, then damaged ------------------------------------------------------------------------
 private _plan = call _fnc_plan;
+diag_log text format ["AIC_TEST|%1|INFO|whole, with the usual reserve (%2): %3", _id, _set get "reserveRatio", _plan];
+_set set ["reserveRatio", 0];
+_plan = call _fnc_plan;
 [_id, (_plan select 0) && { (_plan select 1) >= 2 } && { call _fnc_ride } && { !("repairWait" in _rec) }, format ["whole it joins the attack (%1) and is a ride for a squad", _plan]] call AIC_T_check;
 _apc setDamage 0.5;
 sleep 1;
