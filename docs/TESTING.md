@@ -75,6 +75,10 @@ A test of more than a minute needs a reason in its first comment. If it needs
 headless clients or another mod, it says so in a line of its own under that
 comment: `// needs: HC=1` or `// needs: MODS=@ace`. Every test is named in the
 README, and `python tests/choose-tests.py --table` writes `tests/README.md` anew.
+Every test has its time in `tests/minutes.tsv` (`python tests/loop.py --only
+t_new --measure`): one without a time counts as three minutes, and the quick and
+the merge level leave it out. That is how an old fault got past a test that finds
+it in 24 seconds. `tests/lint-sqf.py` insists on the time.
 
 ## Does the loop still find anything?
 

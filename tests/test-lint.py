@@ -70,6 +70,7 @@ EDITS = [
     ("addons/main/script_component.hpp", None, "\n#define AIC_SEED_UNUSED 1\n", "unused macro `AIC_SEED_UNUSED`"),
     ("README.md", None, "\n[nowhere](docs/NO_SUCH_FILE.md)\n", "link to `docs/NO_SUCH_FILE.md`"),
     ("tests/missions/aic_regression.VR/tests/t_seed_not_listed.sqf", None, "// nobody runs this\n", "t_seed_not_listed"),
+    ("tests/missions/aic_regression.VR/tests/t_seed_not_listed.sqf", None, None, "t_seed_not_listed.sqf: no time in tests/minutes.tsv"),
 ]
 
 

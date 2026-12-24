@@ -21,7 +21,7 @@ private _foe = leader ([east, _pos getPos [90, 0], 1] call AIC_T_squad);
     _x disableAI "PATH";
     _x disableAI "WEAPONAIM";
     _x setDir 0;
-    _x doWatch _foe;
+    _x doWatch (_pos getPos [300, 0]);
     _x setVariable ["AIC_sentry", true];
 } forEach _men;
 _foe allowDamage false;
@@ -35,15 +35,18 @@ waitUntil { sleep 0.5; ([2] call _fnc_know) > _t || { time - _t > 30 } };
 private _seen = [2] call _fnc_know;
 [_id, _seen > 0 && { call _fnc_watch }, format ["setup: they see him after %1 s and that is an alarm", (_seen - _t) toFixed 1]] call AIC_T_check;
 
-// four containers round him
-private _at = getPosATL _foe;
+// behind their backs, with four containers round him
+private _at = _pos getPos [150, 180];
 private _walls = [0, 90, 180, 270] apply {
     private _w = createVehicle ["Land_Cargo20_grey_F", _at getPos [4, _x], [], 0, "CAN_COLLIDE"];
     _w setDir _x;
     _w enableSimulation false;
     _w
 };
-sleep 1;
+_foe setPosATL _at;
+// (what they have just seen counts for a moment longer)
+_t = time;
+waitUntil { sleep 0.5; time - ([2] call _fnc_know) > 1.5 || { time - _t > 20 } };
 // (the alarm was about him, a moment ago)
 _obj set ["alarmHeard", [_foe]];
 _obj set ["sentryTime", time];
@@ -56,10 +59,10 @@ private _listed = (_men findIf { _foe in (_x targets [false, AIC_SENTRY_RANGE, [
 // his bullets fly past their heads
 for "_i" from 1 to 6 do {
     {
-        private _from = (eyePos _x) vectorAdd [0.6, 25, 0.2];
+        private _from = (eyePos _x) vectorAdd [0.6, -25, 0.2];
         private _b = createVehicle ["B_65x39_Caseless", ASLToAGL _from, [], 0, "CAN_COLLIDE"];
         _b setPosASL _from;
-        _b setVelocity [0, -750, 0];
+        _b setVelocity [0, 750, 0];
         _b setShotParents [_foe, _foe];
     } forEach _men;
     sleep 0.3;
