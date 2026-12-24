@@ -108,11 +108,12 @@ if (_room < _full) then {
         _in
     };
     private _deep = [_pos] call _fnc_deep;
+    private _edge = !([_pos] call AIC_fnc_offMap); // (nothing outside of the map for a spot on it)
     private _hot = ([_cmd, _pos, AIC_STAGE_CLEAR] call AIC_fnc_nearestThreat) isNotEqualTo [];
     private _fnc_try = {
         params ["_p"];
         private _r = [_p] call _fnc_room;
-        if (_r <= _room || {surfaceIsWater _p} || {_place isNotEqualTo [] && {(_p distance2D _place) < _least}}
+        if (_r <= _room || {surfaceIsWater _p} || {_edge && {[_p] call AIC_fnc_offMap}} || {_place isNotEqualTo [] && {(_p distance2D _place) < _least}}
             || {(_ahead findIf {(_from distance2D _p) >= (_from distance2D _x)}) >= 0}
             || {([_p] call _fnc_deep) > _deep}
             || {!_hot && {([_cmd, _p, AIC_STAGE_CLEAR] call AIC_fnc_nearestThreat) isNotEqualTo []}}) exitWith {};
