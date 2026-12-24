@@ -133,6 +133,8 @@ private _fnc_serviceable = {
     params ["_v"];
     // (it is towed home: AIC_fnc_towCycle)
     if (!isNull (_v getVariable ["AIC_towBy", grpNull]) || {(time - (_v getVariable ["AIC_towWanted", -1e6])) < 120}) exitWith {false};
+    // (nor is it safe there for a repair truck when it is not for a tower)
+    if ((time - (_v getVariable ["AIC_towDanger", -1e6])) < AIC_TOW_CALM) exitWith {false};
     _v isKindOf "LandVehicle" || {_v isKindOf "Helicopter" && {isTouchingGround _v}}
     || {_pointsOn && {_v isKindOf "Plane"} && {isTouchingGround _v} && {(abs (speed _v)) < 1}}
 };
@@ -336,7 +338,7 @@ private _taken = [];
     private _reason = switch (true) do {
         case (isNull _truck): {"truck lost"};
         case (_todo isEqualTo []): {"nothing left to do"};
-        case (isNil {_truck getVariable "AIC_mineHeld"} && {(time - (_rec getOrDefault ["taskTime", time])) > AIC_SUPPLY_TIMEOUT}): {"not reached in time"};
+        case (isNil {_truck getVariable "AIC_mineHeld"} && {(time - (_rec getOrDefault ["taskTime", time])) > AIC_SUPPLY_TIMEOUT + (_rec getOrDefault ["supplyExtra", 0])}): {"not reached in time"};
         // still a vehicle the truck may serve: a player took it over, or a
         // helicopter left the ground (AIC_fnc_isLanded: a low hover counts)
         case (isPlayer (effectiveCommander _target)): {"a player commands the vehicle"};
@@ -381,8 +383,9 @@ private _taken = [];
             private _i = _rec getOrDefault ["supplyWp", 0];
             _rec set ["taskPos", [_p select 0, _p select 1, 0]];
             [_grp, _i] setWaypointPosition [_p, 0];
-            // also restarts a waypoint the truck had already finished
-            [_grp, "setCurrentWaypoint", [_grp, _i]] call AIC_fnc_do;
+            // also restarts a waypoint the truck had already finished (not past the point of a way round the enemy
+            // that is still ahead: AIC_fnc_safeRoads)
+            [_grp, "setCurrentWaypoint", [_grp, _i min (currentWaypoint _grp)]] call AIC_fnc_do;
         };
         // the engine sends fuel, ammunition and repair trucks by itself to a
         // vehicle that has run out and keeps them there, whatever their
@@ -405,7 +408,7 @@ private _taken = [];
             ["%1: supply truck %2 (%3) serviced %4 on its way: %5", [_side, groupId _grp, typeOf _truck, typeOf _dry, _wants]] call AIC_fnc_log;
             // (to an aircraft it has more than one: the one it was driving to)
             private _i = _rec getOrDefault ["supplyWp", 0];
-            if (_apron) then {_i = ((currentWaypoint _grp) max _i) min ((count (waypoints _grp)) - 1)};
+            _i = if (_apron) then {((currentWaypoint _grp) max _i) min ((count (waypoints _grp)) - 1)} else {_i min (currentWaypoint _grp)};
             [_grp, "setCurrentWaypoint", [_grp, _i]] call AIC_fnc_do;
         };
         continue;
@@ -605,6 +608,7 @@ private _safe = createHashMap;
     _rec set ["vehPosts", false];
     _rec set ["supplyTarget", _best];
     _rec set ["supplyWp", _wpIdx];
+    _rec deleteAt "supplyExtra";
     _rec set ["supplyArrive", -1];
     if (_apron) then {[_rec, _truck, _best] spawn AIC_fnc_apronWatch};
     [_cmd, _grp, _p, [], "supplyWp"] call AIC_fnc_safeRoads;

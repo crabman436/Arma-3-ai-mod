@@ -167,6 +167,28 @@ private _iU = _tRec get "wpUnload";
     format ["the truck picks up, drives past the point and lets them out (%1)", (waypoints _tGrp) apply { waypointType _x }]] call AIC_T_check;
 [_id, ((_squad call _fnc_rec) get "rideLimit") >= _limit && { ((_hRec get "errand") getOrDefault ["via", []]) isNotEqualTo [] }, format ["the ride may take longer (%1 s, before %2 s), the errand knows the way back", (_squad call _fnc_rec) get "rideLimit", _limit]] call AIC_T_check;
 
+// --- a truck that is to tow a broken car home from there goes round it as well (AIC_fnc_towCycle)
+(["B_MRAP_01_F", [_target, 100] call AIC_fnc_roadPos] call AIC_T_veh) params ["_broken", "_bGrp"];
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+[_c] call AIC_fnc_towCycle;
+{ if ("wheel" in (toLowerANSI _x)) then { _broken setHitPointDamage [_x, 1] } } forEach ((getAllHitPointsDamage _broken) param [0, []]);
+_broken setHitPointDamage ["HitEngine", 0.95];
+sleep 1;
+private _wRec = _tGrp2 call _fnc_rec;
+[_wRec, true] call AIC_fnc_setIdle;
+[_c] call AIC_fnc_towCycle;
+private _tows = "tow" in _wRec;
+_t = time;
+waitUntil { sleep 0.5; (_c getOrDefault ["roadsAsked", []]) isEqualTo [] || { time - _t > 200 } };
+if (_tows) then {
+    [_id, (_wRec call _fnc_via) isNotEqualTo [], format ["a truck that goes to tow a car home is led round it as well (after %1 s: %2)", round (time - _t), _wRec call _fnc_via]] call AIC_T_check;
+} else { [_id, format ["no truck goes for the broken car (%1 m away, can move: %2)", round (_truck2 distance2D _broken), canMove _broken]] call AIC_T_skip };
+[_wRec, true] call AIC_fnc_setIdle;
+{ deleteVehicle _x } forEach ((units _bGrp) + [_broken]);
+[_c] call AIC_fnc_towCycle;
+
 // --- the enemy all round another place
 _mid set ["owner", west];
 private _far = [[12502, 14337, 0], 200] call AIC_fnc_roadPos;
