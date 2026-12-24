@@ -3038,6 +3038,7 @@ In all the recorded battles of the day seven such trips: two reached the man, on
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created → IN_REVIEW | `t_fortify` red before, green after. |
 
+<a id="f42"></a>
 ### F42 · P2 · Vehicles drive past the enemy for a quarter of an hour when the game gave no answer to one road question
 
 | Field | Value |
