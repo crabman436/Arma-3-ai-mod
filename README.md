@@ -1281,7 +1281,9 @@ from 350 m away every man goes straight to his own position:
   with trees when there is no building. Sentries watch outward, and when one
   recognises an enemy the town's **alarm** goes: every group of the place
   wakes and is told about the sighting, the garrison stands to, and the
-  defenders face that side until a threat cluster is known.
+  defenders face that side until a threat cluster is known. It goes again
+  every minute only while somebody still sees him: an enemy they only
+  remember, or a vehicle with nobody alive in it, is no alarm.
 - The rest spreads over the sector's buildings. Buildings are ranked by
   distance less height and size, so towers, office blocks and houses with a
   roof come first; two men per ordinary house, up to four in a big building,

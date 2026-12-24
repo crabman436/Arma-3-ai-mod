@@ -62,7 +62,7 @@ private _fnc_run = {
     };
     [_rang, _dug]
 };
-private _fnc_forget = { { _obj deleteAt _x } forEach ((keys _obj) select { _x in ["alarmTime", "alarmPos", "alarmTargets", "alertTime", "sentryTime", "sentryHeard"] }) };
+private _fnc_forget = { { _obj deleteAt _x } forEach ((keys _obj) select { _x in ["alarmTime", "alarmPos", "alarmTargets", "alertTime", "sentryTime", "alarmHeard"] }) };
 
 // --- in view ------------------------------------------------------------------------------------------------
 _foe setPosATL _here;
