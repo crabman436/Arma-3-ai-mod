@@ -60,7 +60,15 @@
         AIC_FORT_SERVICE_RADIUS m of a built service point, on the ground
         (also an abandoned one, nobody aboard), is refuelled,
         rearmed and repaired by 0.25 per cycle, for what that point has
-        (fuel, ammunition, repair item).
+        (fuel, ammunition, repair item). At a base it comes out of the store
+        (AIC_fnc_baseStock, setting "limitedSupplies"): a quarter of a filling
+        for a whole tank, a whole repair or a rearmed vehicle, as in
+        AIC_fnc_resupplyCycle; what the store does not have is not given, and
+        nobody is sent to the point for it (key "serviceHas").
+        Ammunition from a store only for a vehicle that is short of it
+        (AIC_fnc_vehicleNeeds with top up: less than nine tenths left, or less
+        than AIC_SUPPLY_AMMO_LOW within AIC_TOPUP_PAUSE s of the last time), so
+        one that keeps firing beside the point does not empty it.
 
         Parks. A vehicle of the side standing on a place of its base's park
         (within 4 m, nobody on foot within 6 m, its crew aboard, no player within
@@ -379,17 +387,26 @@ if (_start) exitWith { _made };
                 if (_item isNotEqualTo []) then { _has set [_item select 4, true]; };
             };
         } forEach ((_fort getOrDefault ["objects", []]) select { !isNull _x && { (_x distance2D _sp) < 20 } });
-        // (AIC_fnc_supplyPoints sends vehicles that need something here)
-        _fort set ["serviceHas", keys _has];
+        private _store = (_obj getOrDefault ["isBase", false]) isEqualTo true && { ([_cmd, "limitedSupplies"] call AIC_fnc_getSetting) isEqualTo true };
+        // (AIC_fnc_supplyPoints sends vehicles that need something here: not for what the store has run out of)
+        _fort set ["serviceHas", (keys _has) select { !_store || { ([_cmd, _obj, toLowerANSI _x, 0] call AIC_fnc_baseStock) >= 0.25 } }];
         if (count _has > 0) then {
+            // true when it can be given: a base has it in store (a place without a store always has it)
+            private _fnc_give = {
+                params ["_what", "_share"];
+                private _n = 0.25 * _share;
+                !_store || { ([_cmd, _obj, _what, _n] call AIC_fnc_baseStock) > 0.5 * _n }
+            };
             {
                 private _v = _x;
                 if (alive _v && { (abs (speed _v)) < 1 } && { isTouchingGround _v } && { !(_v isKindOf "StaticWeapon") }
                     && { (crew _v) isEqualTo [] || { (side (group (effectiveCommander _v))) isEqualTo _side } }) then {
-                    if ("FUEL" in _has && { (fuel _v) < 1 }) then { [_v, "setFuel", (((fuel _v) + 0.25) min 1)] call AIC_fnc_do; };
-                    if ("REPAIR" in _has && { (damage _v) > 0 }) then { _v setDamage (((damage _v) - 0.25) max 0); };
+                    if ("FUEL" in _has && { (fuel _v) < 1 } && { ["fuel", 0.25 min (1 - (fuel _v))] call _fnc_give }) then { [_v, "setFuel", (((fuel _v) + 0.25) min 1)] call AIC_fnc_do; };
+                    if ("REPAIR" in _has && { (damage _v) > 0 } && { ["repair", 0.25 min (damage _v)] call _fnc_give }) then { _v setDamage (((damage _v) - 0.25) max 0); };
                     if ("AMMO" in _has) then {
-                        [_v] call AIC_fnc_rearmVehicle;
+                        if (!_store) exitWith { [_v] call AIC_fnc_rearmVehicle; };
+                        // (it is noted when: AIC_TOPUP_PAUSE)
+                        if ("ammo" in ([_v, true] call AIC_fnc_vehicleNeeds) && { ["ammo", 1] call _fnc_give }) then { [_v, ["ammo"]] call AIC_fnc_serviceVehicle; };
                     };
                 };
             } forEach (_sp nearEntities [["LandVehicle", "Air"], AIC_FORT_SERVICE_RADIUS]);
