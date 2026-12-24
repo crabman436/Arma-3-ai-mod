@@ -187,9 +187,12 @@ private _script = {
                 private _p = _y getOrDefault ["dropPos", []];
                 if ((_y getOrDefault ["task", ""]) isEqualTo "TRANSPORT" && {(_y getOrDefault ["group", grpNull]) isNotEqualTo _g} && {count _p >= 2}) then {_taken pushBack _p};
             } forEach (_cmd getOrDefault ["groupData", createHashMap]);
-            private _spot = [_cmd, _way select {(_x distance2D _from) >= (AIC_ROAD_LEAST max _past)}, typeOf (_d get "veh"), _taken,
+            private _ask = [_cmd, _way select {(_x distance2D _from) >= (AIC_ROAD_LEAST max _past)}, typeOf (_d get "veh"), _taken,
                 [[_to, (_r + AIC_ROAD_AFOOT) max ((_stop distance2D _to) + AIC_ROAD_MORE)], [_d get "goal", AIC_ROAD_WALK]],
-                _walk] call AIC_fnc_getOffSpot;
+                _walk];
+            private _spot = _ask call AIC_fnc_getOffSpot;
+            // (all of them taken: rather a hidden spot beside another truck than one in the open)
+            if (_spot isEqualTo [] && {_taken isNotEqualTo []}) then {_ask set [3, []]; _spot = _ask call AIC_fnc_getOffSpot};
             if (_spot isNotEqualTo []) then {_stop = _spot};
             // (told in the log: from there they walk straight on, close past him)
             if (_walk isNotEqualTo [] && {((([_cmd, _stop] + _walk) call AIC_fnc_footWay) select 0) isEqualTo "NONE"}) then {_noWay pushBack mapGridPosition _stop};
