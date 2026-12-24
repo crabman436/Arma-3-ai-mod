@@ -90,7 +90,9 @@ private _fnc_go = {
         ["defendPost", []], ["defendPostR", 0], ["vehPosts", false], ["inPark", false]
     ];
     private _job = _rec getOrDefault ["resupply", createHashMap, true];
-    {_job set _x} forEach [["point", _point], ["since", _now], ["at", -1], ["veh", objNull]];
+    {_job set _x} forEach [["point", _point], ["since", _now], ["at", -1], ["veh", objNull], ["extra", 0]];
+    // (round the places the enemy holds)
+    [_cmd, _g, _bay] call AIC_fnc_safeRoads;
 };
 
 // a job another order put an end to
@@ -137,14 +139,15 @@ private _fnc_calm = {
 };
 private _busy = [];     // stops in use, one entry per group
 private _fnc_pick = {
-    params ["_from", "_needs"];
+    params ["_from", "_needs", "_rec"];
     private _best = [];
     private _bestD = AIC_RESUPPLY_RADIUS;
     {
         private _p = _x;
         private _d = (_p select 0) distance2D _from;
         if (_d >= _bestD || {((_p select 1) arrayIntersect _needs) isEqualTo []}) then {continue};
-        if (({(_x distance2D (_p select 0)) < 5} count _busy) >= AIC_RESUPPLY_QUEUE || {!([_p select 0] call _fnc_calm)}) then {continue};
+        if (({(_x distance2D (_p select 0)) < 5} count _busy) >= AIC_RESUPPLY_QUEUE || {!([_p select 0] call _fnc_calm)}
+            || {[_cmd, _rec, _p select 0] call AIC_fnc_roadClosed}) then {continue};
         _bestD = _d;
         _best = _p;
     } forEach _points;
@@ -170,7 +173,7 @@ private _awayFrom = createHashMap;
         case (_vehs isEqualTo []): {"no vehicle left"};
         case ((_now - (_rec getOrDefault ["lastEngaged", -1e6])) < 30): {"in contact"};
         case !([_bay] call _fnc_calm): {"enemies near the point"};
-        case ((_now - (_job get "since")) > AIC_RESUPPLY_TIMEOUT): {"it takes too long"};
+        case ((_now - (_job get "since")) > AIC_RESUPPLY_TIMEOUT + (_job getOrDefault ["extra", 0])): {"it takes too long"};
         case (_kind isEqualTo "TRUCK" && {!alive _src || {(_src distance2D _bay) > 60}}): {format ["the truck is gone (%1 m)", round (_src distance2D _bay)]};
         case (_kind isEqualTo "STATION" && {!alive _src}): {"the pump is gone"};
         default {""};
@@ -186,7 +189,7 @@ private _awayFrom = createHashMap;
         if (count _here < count _vehs && {(_now - (_job get "at")) < 120}) then {continue};
         private _left = [];
         {{_left pushBackUnique _x} forEach ([_x] call AIC_fnc_vehicleNeeds)} forEach (_vehs select {canMove _x});
-        private _more = [_bay, _left - _roles] call _fnc_pick;
+        private _more = [_bay, _left - _roles, _rec] call _fnc_pick;
         if (_more isEqualTo []) then {[_rec, "served"] call _fnc_back} else {[_rec, _more] call _fnc_go};
         continue;
     };
@@ -248,7 +251,7 @@ private _new = 0;
     if (_objId isNotEqualTo "" && {!_isBase} && {(_awayFrom getOrDefault [_objId, 0]) > 0}) then {continue};
     private _lp = getPosATL (_vehs select 0);
     if !([_lp] call _fnc_calm) then {continue};
-    private _point = [_lp, _needs] call _fnc_pick;
+    private _point = [_lp, _needs, _rec] call _fnc_pick;
     if (_point isEqualTo []) then {_rec set ["resupplyTry", _now - AIC_RESUPPLY_PAUSE + 60]; continue};
     _rec set ["resupply", createHashMapFromArray [["back", [_rec get "task", +(_rec getOrDefault ["taskPos", []]), _objId]]]];
     [_rec, _point] call _fnc_go;

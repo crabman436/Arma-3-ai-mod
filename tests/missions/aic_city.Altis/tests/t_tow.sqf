@@ -1,6 +1,7 @@
 // disabled vehicles are towed to the base, repaired and used again (AIC_fnc_towCycle):
 // a car with its crew by a truck, a tank without a crew by the recovery vehicle;
-// a squad at the base gives the tank a new crew. Not while enemies are near
+// a squad at the base gives the tank a new crew. Not while enemies are near or were there a moment
+// ago, not from the edge of a place the enemy holds, and not when the crew has just died
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "TOW";
 private _c = [west, []] call AIC_T_cmd;
@@ -74,8 +75,26 @@ private _near = [_c, getPosATL _car, AIC_SUPPLY_DANGER_RADIUS] call AIC_fnc_near
 if (_near isNotEqualTo []) then {
     [_c] call AIC_fnc_towCycle;
     [_id, (_towers findIf { "tow" in ((_x select 1) call _fnc_rec) }) < 0, "with enemies near them nobody goes out"] call AIC_T_check;
+    _c set ["threats", []];
+    [_c] call AIC_fnc_towCycle;
+    [_id, ([_c, getPosATL _car, AIC_SUPPLY_DANGER_RADIUS] call AIC_fnc_nearestThreat) isEqualTo [] && { (_towers findIf { "tow" in ((_x select 1) call _fnc_rec) }) < 0 },
+        format ["nor the moment nobody is known there any more (%1 s of quiet wanted)", AIC_TOW_CALM]] call AIC_T_check;
 } else { [_id, "no threat could be set up"] call AIC_T_skip; };
 _c set ["threats", []];
+{ _x setVariable ["AIC_towDanger", time - AIC_TOW_CALM - 1] } forEach [_car, _tank];
+// nor to the edge of a place the enemy holds
+private _posts = [_car, _tank] apply {
+    private _o = [_c, _x getPos [250, _af getDir _x], format ["Post%1", round (_x distance2D _af)], 100, 1, "MARKER"] call AIC_fnc_addObjective;
+    _o set ["owner", east];
+    _o
+};
+[_c] call AIC_fnc_towCycle;
+[_id, (_towers findIf { "tow" in ((_x select 1) call _fnc_rec) }) < 0, format ["nor to the edge of a place the enemy holds (%1 m from it)", [_car, _tank] apply { private _v = _x; round (selectMin (_posts apply { ((_x get "pos") distance2D _v) - (_x get "radius") })) }]] call AIC_T_check;
+[_c] call AIC_fnc_supplyCycle;
+private _served = (_towers + _down) select { ((_x select 1) call _fnc_rec) getOrDefault ["task", ""] isEqualTo "SUPPLY" };
+[_id, _served isEqualTo [] && { ([_car, _tank] findIf { (time - (_x getVariable ["AIC_towDanger", -1e6])) > 5 }) < 0 }, format ["and no repair truck goes there instead (%1 sent)", count _served]] call AIC_T_check;
+{ _x set ["owner", sideUnknown] } forEach _posts;
+{ _x setVariable ["AIC_towDanger", time - AIC_TOW_CALM - 1] } forEach [_car, _tank];
 // nor while an assault of ours goes in close by
 // (midway between the two: from the airfield's edge the car, which stands on the nearest road, was too
 // far off for the rule, and only the tank was left where it is)
@@ -87,6 +106,19 @@ _c set ["assaults", createHashMapFromArray [[_fight get "id", createHashMapFromA
 [_id, (_towers findIf { "tow" in ((_x select 1) call _fnc_rec) }) < 0, format ["nor while an assault goes in close by (%1 m from them, the rule says %2 m)", [_car, _tank] apply { round (_x distance2D _between) }, AIC_TOW_FIGHT]] call AIC_T_check;
 _c set ["assaults", createHashMap];
 
+// the crew of the tank has died this moment: the truck goes for the car, nobody for the tank yet
+{ if ((_y select 0) isEqualTo _tank) then { _y set [1, time] } } forEach (_c get "motorPool");
+call _fnc_cycle;
+[_id, (_towers apply { "tow" in ((_x select 1) call _fnc_rec) }) isEqualTo [false, true], format ["a crew that has just died: nobody goes for its tank, the truck goes for the car (recovery vehicle, truck: %1)", _towers apply { "tow" in ((_x select 1) call _fnc_rec) }]] call AIC_T_check;
+{ if ((_y select 0) isEqualTo _tank) then { _y set [1, time - 200] } } forEach (_c get "motorPool");
+// (the recovery vehicle has something else to do: the tank does not wait for the truck, which could not take it)
+private _crv = ((_towers select 0) select 1) call _fnc_rec;
+private _does = _crv getOrDefault ["task", ""];
+_crv set ["task", "PATROL"];
+_tank setVariable ["AIC_towWanted", nil];
+[_c] call AIC_fnc_towCycle;
+_crv set ["task", _does];
+[_id, isNil { _tank getVariable "AIC_towWanted" } && { !("tow" in _crv) }, "a truck tows and no recovery vehicle is free: the tank is not kept for a tower, a repair truck may come"] call AIC_T_check;
 call _fnc_cycle;
 private _job = (((_towers select 0) select 1) call _fnc_rec) getOrDefault ["tow", createHashMap];
 private _job2 = (((_towers select 1) select 1) call _fnc_rec) getOrDefault ["tow", createHashMap];

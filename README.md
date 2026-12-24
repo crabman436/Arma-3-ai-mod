@@ -2627,9 +2627,9 @@ nobody is within 40 m). There is nothing to take out of them by hand.
 ### Recovering disabled vehicles
 
 With `vehicleRecovery` on, a ground vehicle that can't move any more, or whose
-crew is dead, is brought home once it is safe: no contact for two
-minutes, no enemies known within 400 m and no attack of its side going in
-within 1200 m. A tower drives out to it, takes it on
+crew is dead, is brought home once it is safe: no contact and no enemies
+known within 400 m for two minutes, no place the enemy holds beside it or
+looking at it, and no attack of its side going in within 1200 m. A tower drives out to it, takes it on
 two ropes and tows it to a parking place at the nearest base, at walking to
 cycling pace. Recovery vehicles (Bobcat) go first, then repair trucks, then
 empty transport trucks. A truck can tow cars and APCs; a tank needs a tracked
@@ -2640,7 +2640,7 @@ a crew that has lost its own vehicle and waits at that base takes it over
 minutes at most. Without such a crew the largest squad at the base gives up to
 three men, as long as five stay in the squad. Aircraft are not towed, but one of
 the side's own that stands empty at a base goes to pilots who have lost theirs. When enemies turn up on the way, the vehicle is left and
-fetched later. Without a tower that can do it, a repair truck comes to the
+fetched later; on the way home only when they are ahead or the tower is shot at. Without a tower that can do it, a repair truck comes to the
 vehicle instead. Burnt-out wrecks and vehicles that were empty from the start
 are left alone, so are vehicles with a player in them and one a player drove last,
 as long as it can move and that player lives (after a respawn it is free again). One
