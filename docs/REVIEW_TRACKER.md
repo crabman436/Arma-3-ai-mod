@@ -74,6 +74,7 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F29](#f29) | BUG | P2 | A sentry gives the same alarm again and again for a man who has long gone |
 | [F30](#f30) | BUG | P2 | The first rides of an attack all go to one drop point, in reach of the mortars |
 | [F31](#f31) | BUG | P2 | Nobody else is sent to an attack while its first squads still ride |
+| [F34](#f34) | BUG | P2 | What AIC puts down can stand in a parked vehicle: the crew dies at once, the vehicle is thrown |
 | [R06](#r06) | INVESTIGATION | P2 | Three men died in an APC while it was being freed |
 
 ## Status and completion rules
@@ -2542,6 +2543,53 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 |---|---|---|---|
 | 2026-12-23 | Claude (Opus 5.6) | Created → OPEN | Repair written, in the draft #205, not run. |
 
+<a id="f34"></a>
+
+### F34 · P2 · What AIC puts down can stand in a parked vehicle: the crew dies at once, the vehicle is thrown
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | IN_PROGRESS |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-24 |
+| Confidence | What two hulls in each other do is measured in the game; that AIC puts them there is read in the source, and the times of one battle fit it |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `4313e99f5` (draft [#205](https://github.com/crabman436/Arma-3-ai-mod/pull/205)) |
+| Work branch / PR | `claude/room-for-bodies` / — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | R06 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** when two hulls are set into each other by script, the engine throws them apart. The men aboard die in the same second, with no killer and a damage of the vehicle of 0.00 to 0.03, and the vehicle can fly far or blow up, at once or ten seconds later.
+
+**Evidence, measured** (three probes on flat ground, 2026-12-23, 375 vehicles). Two trucks nose to tail, middles 6 to 9 m apart: thrown or pressed apart in 7 of 8 tries, each time with every man dead; 10 m: one crew of two; 11 m: nothing. A fuel or repair container made in front of a truck, up to 7 m (fuel) and 6 m (repair) from its middle, or up to 4 m from the middle of an APC: every crew dead at once, most of the vehicles destroyed, some 100 to 200 m in the air. A supply crate 4.5 to 5.5 m from a truck's middle: the truck thrown, the crew alive. **Without any effect:** crashes at 45 and 72 km/h into an APC, a truck, a wreck and a wall, also with frames of 50, 100 and 185 ms; a tripod gun, a sandbag wall, a barrier or a camouflage net put beside, under or over a vehicle; men set into it; dead or living men driven over; a truck and an APC pushed backwards against a wall as `AIC_fnc_freeVehicles` does it.
+
+**Read in the source:** `AIC_fnc_fortifyCycle` kept 2 m from the hull of a parked vehicle, measured to the middle of the piece, also for a container half of which is longer than that. `AIC_fnc_monitorVehiclePosts` puts a vehicle straight into its parking place when no other vehicle's middle is within 6 m, `AIC_fnc_towCycle` does so at the end of a tow with 5 m, and moves the towing vehicle aside without asking; `AIC_fnc_depotCycle` keeps 4 m to the middle of a vehicle. A towing vehicle that is wedged in was turned where it stood, one step before it was moved out.
+
+**Seen in a battle:** Kavala, 20:53:49: an APC parked in the west base blew up with its crew in the second in which that base was dug in. No other case is tied to one of these places.
+
+**Suggested change:** one question before anything is put down, `AIC_fnc_hullRoom`: do the two hulls stay apart? The piece, the vehicle or the crate waits until there is room.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_bodies` passes, and with the four callers as they were it fails.
+- [ ] `t_depots`, `t_fortify`, `t_parking`, `t_tow` and `t_tow_ends` pass.
+- [ ] A long battle in which no crew of a parked vehicle dies in the second its base is dug in.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-24 | Claude (Opus 5.6) | Created → IN_PROGRESS | Found while looking into R06. Repair and test written, not run: no game server at the time. |
+
 <a id="r06"></a>
 
 ### R06 · P2 · Three men died in an APC while it was being freed
@@ -2562,7 +2610,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Fix commit / PR | — |
 | Verified on / by | — / — |
 | Verified commit / environment / evidence | — / — / — |
-| Related records | F28 (the same second, not the cause) |
+| Related records | F28 (the same second, not the cause), F34 |
 
 - [ ] Implementation or resolution landed and is linked.
 - [ ] Acceptance checks passed and verification evidence is linked.
@@ -2587,6 +2635,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 |---|---|---|---|
 | 2026-12-23 | Claude (Opus 5.6) | Created → NEEDS_REPRO | Found while looking into F28. |
 | 2026-12-23 | Claude (Opus 5.6) | A second case | Kavala, 22:07:21: all 11 men in a truck died at once, at -12 km/h, damage of the truck 0.00, no killer; ten seconds later the truck blew up and killed seven more. It had driven forwards at 42 km/h shortly before and was not being freed, so the push by script does not explain this case. An APC stood about 7 m away. Seven long battles were searched for men who died like this in a vehicle with damage below 0.2: four of these vehicles were moving, all four backwards (-7, -12, -54 and -60 km/h), and only the APC of this record had been pushed by script. A collision is a guess, and one common cause is not shown. The test missions are to name the vehicles close by. |
+| 2026-12-24 | Claude (Opus 5.6) | Part of it explained, still NEEDS_REPRO | Hulls set into each other by script kill the crew like this (F34, with what was measured). That explains vehicles that stood parked. It does not explain the APC of this record nor the trucks that were driving: in the 15 seconds before, no line of the log has the mod moving anything within 50 m of them (putting a vehicle straight in its parking place writes no line). A collision, the guess of the row above, did nothing in more than 100 tries at 45 and 72 km/h, neither did pushing an APC back against a wall on flat ground. `t_probe_crew` is to repeat the very place in Kavala; it has not run. The battle mission now follows a vehicle in which men die like this for 12 seconds. |
 
 ## Adding future findings
 

@@ -83,7 +83,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_regression.VR
 
-157 tests, 335 min.
+158 tests, 338 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -195,6 +195,7 @@ change needs: `python tests/choose-tests.py`.
 | t_hold_vehicles | ? | a group told to stay ("AIC_hold") with a vehicle: a truck gives no rides and runs no errands, a tank does not drive to a supply point but is served where it stands |
 | t_stored | 0.3 | squads stored while nobody is near (AIC_fnc_cacheGroup: only the leader stands there) are still whole squads: their men hold the place, are not replaced as dead, get ammunition, keep their vehicle, their trade and their ... |
 | t_fort_late | ? | a place that got nothing when the objects were shared out at the start (AIC_fnc_fortShares) is dug in once it matters (AIC_fnc_fortifyCycle): the town in front of it falls, or somebody is ordered to defend it |
+| t_bodies | ? | F34: two hulls that are put into each other are thrown apart by the engine and the crews die at once, at no damage to the vehicle |
 | t_fort_unseen | ? | a place digs in while a player looks on (AIC_fnc_fortifyCycle, AIC_fnc_unseen): nothing appears before his eyes |
 | t_assault | 10.9 | an assault from plan to capture with the real commander loop: a west commander with five squads takes an east-held place (one squad dug in) |
 | t_armour_pairs | 5.2 | armour in twos (setting "armourPairs", AIC_fnc_armourPair, AIC_fnc_followWatch): two tanks of an assault stay together and near the place only one of them moves at a time, on the way to overwatch and behind a squad; and a ... |

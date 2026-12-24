@@ -142,6 +142,7 @@ private _laid = false;
                 _x params ["_p", "_dir"];
                 if (!isNull (_stacks select _forEachIndex) || {(_p nearEntities [["CAManBase", "LandVehicle", "Air"], 4]) isNotEqualTo []}
                     // (nor where one that was pushed stands now)
+                    || {!([[1, 1], _p, _dir] call AIC_fnc_hullRoom)}
                     || {((flatten (values (_depot get "stacks"))) findIf {!isNull _x && {(_x distance2D _p) < 2.5}}) >= 0} || {!([_p] call _fnc_unseen)}) then {continue};
                 private _o = createVehicle [_classes select (_forEachIndex % count _classes), _p, [], 0, "CAN_COLLIDE"];
                 if (isNull _o) exitWith {};

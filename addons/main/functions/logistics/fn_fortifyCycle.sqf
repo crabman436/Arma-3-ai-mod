@@ -131,6 +131,8 @@ private _fnc_free = {
             }
         }
     }) < 0 }
+    // (a fuel or repair container is long: 2 m from the hull of a parked vehicle it still stood in it, and the crew died)
+    && { !(_cls in (AIC_FORT_FUEL + AIC_FORT_REPAIR)) || { [[AIC_FORT_LONG, AIC_FORT_LONG], _p, 0] call AIC_fnc_hullRoom } }
 };
 
 private _fnc_valid = { params ["_p"]; _p isEqualType [] && { count _p >= 2 } };
@@ -434,6 +436,7 @@ if (_start) exitWith { _made };
                 // (its hull would swing over the men who sit beside it: AIC_fnc_crewWatch)
                 && { (_v getVariable ["AIC_restCrew", []]) isEqualTo [] } && { ((getPosATL _v) nearEntities [["CAManBase"], 6]) isEqualTo [] }
                 && { (side (group (effectiveCommander _v))) isEqualTo _side || { (crew _v) isEqualTo [] } }
+                && { [_v, getPosATL _v, _pDir] call AIC_fnc_hullRoom }
                 && { allPlayers isEqualTo [] || { ((allPlayers - entities "HeadlessClient_F") findIf { (_x distance _v) < AIC_FORT_PLAYER_NEAR }) < 0 } }) then {
                 // (on its owner, in this order: a parked vehicle may belong to a headless client's group)
                 private _vPos = getPosATL _v;

@@ -219,6 +219,8 @@
 // gets there holds where it stands after this (s); the men riding in a
 // posted vehicle take positions within this (m) of the leader's post
 #define AIC_VEHPOST_NEAR 15
+// free ground (m) kept between two hulls when a vehicle or a crate is put down (AIC_fnc_hullRoom)
+#define AIC_HULL_ROOM 0.3
 #define AIC_VEHPOST_TIMEOUT 240
 #define AIC_VEHPOST_INF_RADIUS 70
 // s: a man told to get out at a vehicle post who is still aboard after this rides along as crew
@@ -1868,6 +1870,8 @@
 #define AIC_FORT_BARRIER "Land_CncBarrier_stripes_F"
 #define AIC_FORT_FUEL ["B_Slingload_01_Fuel_F", "Land_Pod_Heli_Transport_04_fuel_F", "Land_FuelStation_Feed_F"]
 #define AIC_FORT_AMMO ["Box_NATO_AmmoVeh_F", "Box_East_AmmoVeh_F", "Box_IND_AmmoVeh_F"]
+// half the length (m) of the fuel and repair containers
+#define AIC_FORT_LONG 3.1
 #define AIC_FORT_REPAIR ["B_Slingload_01_Repair_F", "Land_Pod_Heli_Transport_04_repair_F", "Land_ToolTrolley_02_F"]
 
 // ---------------------------------------------------------------- assaults

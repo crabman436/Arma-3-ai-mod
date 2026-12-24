@@ -420,8 +420,11 @@ private _fnc_toWorkshop = {
                     private _free = _road findEmptyPosition [0, 40, typeOf _tower];
                     if (_free isNotEqualTo [] && {!surfaceIsWater _free}) then {
                         ["%1: %2 (%3) is stuck at %4, back on the road %5 m away", [_side, groupId _g, typeOf _tower, mapGridPosition _tower, round (_free distance2D _tower)]] call AIC_fnc_log;
-                        _tower setDir (_free getDir _v);
-                        _tower setVehiclePosition [_free, [], 0, "NONE"];
+                        // (in one go: turned where it is wedged in, it would stand in what is beside it)
+                        isNil {
+                            _tower setDir (_free getDir _v);
+                            _tower setVehiclePosition [_free, [], 0, "NONE"];
+                        };
                         _job deleteAt "look";
                     };
                 };
@@ -470,13 +473,18 @@ private _fnc_toWorkshop = {
             if ((_tower distance2D _dest) < 40) exitWith {
                 [_tower, _v] call _fnc_unhitch;
                 // straight into its place, unless somebody would see it jump
-                if (!([_dest, AIC_FORT_PLAYER_NEAR] call _fnc_player) && {((_dest nearEntities [["LandVehicle", "Air"], 5]) - [_v, _tower]) isEqualTo []}) then {
+                // (in one go, as `_fnc_hitch`: the tower goes out of its way towards where the vehicle still is)
+                if (!([_dest, AIC_FORT_PLAYER_NEAR] call _fnc_player)) then {isNil {
+                    private _to = _job get "dir";
+                    if (!([_v, _dest, _to, [_tower]] call AIC_fnc_hullRoom)) exitWith {};
                     private _off = _tower distance2D _dest;
-                    if (_off < 14) then {_tower setPosATL ((getPosATL _tower) getPos [16 - _off, _dest getDir _tower])};
-                    _v setDir (_job get "dir");
+                    private _aside = (getPosATL _tower) getPos [16 - _off, _dest getDir _tower];
+                    if (_off < 14 && {[_tower, _aside, getDir _tower, [_v]] call AIC_fnc_hullRoom}) then {_tower setPosATL _aside};
+                    if (!([_v, _dest, _to] call AIC_fnc_hullRoom)) exitWith {};
+                    _v setDir _to;
                     _v setPosATL [_dest select 0, _dest select 1, 0.2];
                     _v setVectorUp (surfaceNormal _dest);
-                };
+                }};
                 ["%1: %2 is back at '%3', towed %4 m in %5 s", [_side, typeOf _v, _base getOrDefault ["name", ""], round (_job get "way"), round (_now - (_job get "start"))]] call AIC_fnc_log;
                 // (its crew waits aboard until it is repaired. By name, "kept": should the vehicle or the base be
                 // lost while they are outside, they are under command again all the same. Not "men", those told
