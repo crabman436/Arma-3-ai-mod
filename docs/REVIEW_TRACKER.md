@@ -2615,11 +2615,11 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 - [ ] Implementation or resolution landed and is linked.
 - [ ] Acceptance checks passed and verification evidence is linked.
 
-**Problem / impact:** every attack was called off 30 minutes after its first squad came near the place (`AIC_ASSAULT_ABORT`), whether it was a single house or a town of 49 blocks, and whether it was winning or not.
+**Problem / impact:** every attack that had not taken its place by then was called off 30 minutes after its first squad came near (`AIC_ASSAULT_ABORT`), whether it was a single house or a town of 49 blocks, and whether it was winning or not.
 
-**Evidence:** a battle in Kavala on 2026-12-23, about 1,200 men, state `39e0719a1`: at 22:45:12, after 1808 s, the attack on the town was called off with 614 of 756 men left against 273 of 447, six minutes after its first block was clear.
+**Evidence:** a battle in Kavala on 2026-12-23, about 1,200 men, state `39e0719a1`: at 22:45:12, after 1808 s, the attack on the town was called off six minutes after its first block was clear. The two sides as a whole had 614 of 756 men left against 273 of 447.
 
-**Suggested change:** the attack is looked at every 15 minutes, by what its general can know. From 30 minutes on it goes on for another 15 only with more blocks clear than ever before, or with somebody of its own inside the place and at most 70 % as many enemies seen there as in the 15 minutes before (less if it has lost strength itself). After 45 minutes it is over in any case, in a town 40 s later for each block. Written as `claude/attack-goes-on` with the test `t_goes_on`; not run. The 70 %, the 45 minutes and the 40 s are guesses: nothing in the logs so far says how many enemies were seen at a place over time. The log has a new line with these numbers at each look from 30 minutes on.
+**Suggested change:** the attack is looked at every 15 minutes, by what its general can know. From 30 minutes on it goes on for another 15 only with more blocks clear than ever before, or with somebody of its own inside the place and the enemy strength seen there at one time at most 70 % of what it was in the 15 minutes before (less if it has lost strength itself); aircraft and helicopters do not count. After 45 minutes it is over in any case, in a town 40 s later for each block. Written as `claude/attack-goes-on` with the test `t_goes_on`; not run. The 70 %, the 45 minutes and the 40 s are guesses: nothing in the logs so far says how much of the enemy was seen at a place over time. The log has a new line with these numbers at each look from 30 minutes on.
 
 **Acceptance checks for closure:**
 
