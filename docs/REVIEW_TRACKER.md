@@ -2869,17 +2869,17 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | OPEN |
+| Status | IN_REVIEW |
 | Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
 | Last updated | 2026-12-24 |
-| Confidence | Seen in two battles, the cause not looked into |
-| Owner / claim token | Unassigned / — |
+| Confidence | Confirmed: read from a recorded battle, rebuilt as a saved situation, repaired and seen in two battles |
+| Owner / claim token | Claude (Opus 5.6) / `claude/quiet-battle` |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | `894f0010b` |
-| Work branch / PR | — / — |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
+| Work branch / PR | `claude/quiet-battle` / @PR@ |
+| Fixed on / by | 2026-12-24 / Claude (Opus 5.6) |
+| Fix commit / PR | @PR@ |
 | Verified on / by | — / — |
 | Verified commit / environment / evidence | — / — / — |
 | Related records | F35, F36 |
@@ -2891,17 +2891,20 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 
 **Evidence:** `aic_play.Stratis` on 2026-12-24 with F35 and F36 repaired: at minute 6 West has 27 men and East 13, at minute 25 24 and 8. The operation against Agia Marina ended at minute 10 ("stalled"), the next main attack was an empty hamlet 2.6 km away, and nobody attacked Agia Marina.
 
-**Suggested change:** look at what the attack is thought to need after the scout's report (`AIC_fnc_buildTargets`, `AIC_fnc_checkAttackFeasibility`), at the squads the base keeps while an enemy is within 1500 m of it, and at the choice of the next aim (`AIC_fnc_operationCycle`).
+**Cause:** when the scout had reported, the squads of the main attack were free for anything again. The attack needed 12 power, two free squads made 9, and the strongest squad stood at the base as its guard. So the free ones went to an empty hamlet and an empty camp one after the other, the main attack never had its men, ended as "stalled" after ten minutes and was left alone for a quarter of an hour.
+
+**Repair:** only for an army of up to `AIC_SMALL_ARMY` power (about five squads) that would have enough with everybody, and whose known enemy is less than half as strong: while its main attack lacks men nobody is sent anywhere else (`AIC_fnc_allocateForces`). After `AIC_OP_SHORT_WAIT` s its bases give their guard as well (`AIC_fnc_garrisonStatus`), unless an enemy who counts is near one (`AIC_BASE_GIVES_THREAT`). A `garrison` the mission maker has set stays. Larger armies plan as before.
 
 **Acceptance checks for closure:**
 
-- [ ] In `aic_play.Stratis` the side that is clearly stronger after the first fight attacks the other one's place.
+- [x] In `aic_play.Stratis` the side that is clearly stronger after the first fight attacks the other one's place.
 
 **Activity and decision history** — append entries.
 
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created → OPEN | Not repaired. |
+| 2026-12-24 | Claude (Opus 5.6) | OPEN → IN_REVIEW | `t_sit_main_short`: three rows red before, green after. `aic_play.Stratis` twice for 20 minutes: both times the west attacked Agia Marina (minute 10 and minute 12), in the first one it had cleared 2 of 14 blocks at the end, in neither was the place taken by then. |
 
 <a id="f39"></a>
 

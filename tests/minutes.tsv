@@ -146,7 +146,6 @@ t_settle_in	0.7
 t_shut_road	0.5
 t_sit_main_scout	0.1
 t_sit_small_start	0.1
-t_sit_take_base	0.0
 t_small_army	0.0
 t_soak	4.1
 t_spare_troops	0.1
