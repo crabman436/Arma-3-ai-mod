@@ -48,7 +48,7 @@ change needs: `python tests/choose-tests.py`.
 | t_front_truck | ? | in calm times a truck stands near the front (AIC_fnc_frontTrucks): one of two, at the place with the most squads, and the main base keeps the other; it drives there, parks and is the one a squad there gets; when the place is ... |
 | t_set_down | ? | squads set down for an attack go on towards it, not back after the vehicle that brought them (AIC_fnc_transportCycle, AIC_fnc_orderAssault): two in trucks that drive home, one with an APC, half a squad on a tank, all for the ... |
 | t_drop_behind | ? | trucks set squads down behind the assembly area, not at the edge of the place that is attacked (setting "dropBehind", AIC_fnc_dropBehind) |
-| t_drops_apart | 1.5 | vehicles set squads down apart from each other, out of view of the town where the ground allows it, and not where shells have just killed men (setting "dropsApart", AIC_fnc_dropApart, AIC_fnc_dropShort) |
+| t_drops_apart | ? | vehicles set squads down apart from each other, and not where shells have just killed men (setting "dropsApart", AIC_fnc_dropApart, AIC_fnc_dropShort) |
 | t_column | 6.0 | order of march (AIC_fnc_loadingPlace, AIC_fnc_joinColumn, AIC_fnc_columnWatch): six squads with a vehicle each and two tanks leave the airfield for Stavros, 2.3 km away |
 | t_safe_road | 4.8 | roads round the places the enemy holds (setting "safeRoads", AIC_fnc_safeRoads): a truck with a squad, an armed car and a truck for the wounded go from the airfield to a place 2 to 4 km away |
 | t_shut_road | 0.5 | no road to an attack but past other places the enemy holds (setting "shutRoads", AIC_fnc_safeRoads): the map of the battle in which five gun cars were lost that way |
@@ -238,12 +238,12 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_scenarios.Stratis
 
-9 tests, 48 min.
+10 tests, 52 min.
 
 | Test | Min | What it is about |
 |---|---|---|
 | t_fortify | 1.0 | AIC_fnc_fortifyCycle / fortifyPlan: the held airfield base and a town dig in; placement rules, manning, service point, reuse by the next owner |
-| t_vtol_flow | 18 | a V-44 stays where it has landed (F27): three paradrop rides of one plane in a row, each told to land 8 s after the jump with its last move order still open; then a Y-32 with such an order |
+| t_vtol_flow | ? | a V-44 stays where it has landed (F27): three paradrop rides of one plane, one after the other, each with its squad aboard at the start |
 | t_para_flow | 7.3 | a whole paradrop ride: findTransport picks the transport plane at the held airfield, the squad walks to it and boards, the plane flies to the drop zone, the stick jumps, the squad lands and takes its order, the plane lands ... |
 | t_heli_ride | 7.5 | a whole helicopter ride: a squad near the airbase ordered to defend a town 4 km away gets the base's transport helicopter (issueOrder -> findTransport -> orderTransport), boards, flies, is set down short of the town, takes ... |
 | t_heli_twice | 10.2 | a transport helicopter flies two rides in a row: it carries a squad to a town, flies home, lands at the base; a second squad at the base gets it next and it takes off again with them aboard (owner's report: after its first ... |
