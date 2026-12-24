@@ -7,7 +7,8 @@
  *       (AIC_fnc_parkPlaces, handed out by AIC_fnc_parkVehicles).
  *     - FORT: the service point of a fortified place (AIC_fnc_fortifyCycle,
  *       fort keys "service" and "serviceHas"); it serves what stands there
- *       by itself.
+ *       by itself. At a base only what its store still has (setting
+ *       "limitedSupplies", AIC_fnc_baseStock).
  *     - STATION: a fuel station of the map in a place the side holds
  *       (objective key "fuelStations": looked for once).
  *
@@ -55,6 +56,9 @@ private _points = [];
     private _fort = _obj getOrDefault ["fort", createHashMap];
     private _sp = _fort getOrDefault ["service", []];
     private _has = _fort getOrDefault ["serviceHas", []];
+    // (nobody drives there for what is used up. What happens to stand at the point still gets
+    // a little for nothing: AIC_fnc_fortifyCycle does not ask the store)
+    if ((_obj getOrDefault ["isBase", false]) isEqualTo true) then {_has = _has select {([_cmd, _obj, toLowerANSI _x, 0] call AIC_fnc_baseStock) > 0.05}};
     if (_has isNotEqualTo [] && {_sp isEqualType []} && {count _sp >= 2}) then {
         _points pushBack [[_sp select 0, _sp select 1, 0], _has apply {toLowerANSI _x}, objNull, "FORT", _id];
     };
