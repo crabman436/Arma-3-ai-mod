@@ -88,6 +88,18 @@ class Results(unittest.TestCase):
     def test_a_cut_log_is_not_ok(self):
         self.assertFalse(aic_results.parse(log("t_a", done=False), ["t_a"]).ok)
 
+    def test_a_display_in_one_of_the_games_vehicles_is_no_script_error(self):
+        lines = ["Error in expression <(ammo1+ammo2)>", "  Error position: <ammo1+ammo2)>", "  Error Undefined variable in expression: ammo1"]
+        model, ours = "unable to compile MFD condition '(ammo1+ammo2)'", "Error in expression <_a + _b>"
+
+        def errors(*said):
+            return aic_results.parse(log("t_a", extra="\n".join(f"10:00:30 {l}" for l in said))).errors
+
+        self.assertEqual(errors(*lines, model), [])
+        self.assertEqual(len(errors(*lines)), 1)
+        self.assertEqual(len(errors(*lines, model, ours)), 1)  # (one right after it still counts)
+        self.assertEqual(len(errors(ours, *lines[1:], model)), 1)
+
     def test_a_missing_test_is_not_ok(self):
         result = aic_results.parse(log("t_a"), ["t_a", "t_b"])
         self.assertEqual(result.missing, ["t_b"])
@@ -128,6 +140,16 @@ class Loop(unittest.TestCase):
         self.assertEqual(outcome.code(), 1)
         self.assertIn("t_b: FAIL a row of t_b", outcome.summary())
         self.assertIn("NOT OK", outcome.summary())
+
+    def test_first_fail_stops_after_the_mission_with_the_failure(self):
+        steps = [loop.Step(m, [made(t, m)]) for m, t in (("m.VR", "t_a"), ("n.VR", "t_b"), ("o.VR", "t_c"))]
+        todo = loop.Plan(steps=steps)
+        with mock.patch.dict(sys.modules, {"server": stand_in(self.server_says(fail="t_b"))}), mock.patch.object(loop, "checks_to_run", lambda: []), \
+                contextlib.redirect_stdout(io.StringIO()):
+            outcome = loop.execute("merge", todo, True, first_fail=True)
+        self.assertEqual([s.mission for s, _ in outcome.results], ["m.VR", "n.VR"])
+        self.assertEqual([n for n, _ in outcome.not_run], ["t_c"])
+        self.assertEqual(outcome.code(), 1)
 
     def test_a_failed_check_is_1(self):
         self.assertEqual(self.run_loop(self.server_says(), checks=[("lint", "FAIL")]).code(), 1)
@@ -255,6 +277,11 @@ class Planning(unittest.TestCase):
         self.assertTrue(all(t.mission == s.mission for s in todo.steps for t in s.tests))
         self.assertEqual(missions[0], "m.VR")
 
+    def test_merge_begins_with_the_change(self):
+        todo, names = self.names("merge")
+        self.assertEqual(len(names), len(set(names)))
+        self.assertLess(names.index("t_near"), names.index("t_far"))
+
     def test_merge(self):
         todo, names = self.names("merge")
         for name in ("t_near", "t_far", "t_long", "t_small", "t_part", "t_changed"):
@@ -370,15 +397,16 @@ class Proving(unittest.TestCase):
         left = list(answers)
 
         def fake(copy, level, *options):
-            code, checks, tests = left.pop(0)
+            code, checks, tests, *could_not = left.pop(0)
             rows = [{"test": t, "status": "FAIL"} for t in tests]
             result = {"checks": rows, "missing": [], "alarms": [], "errors": [], "stopped": "", "done": True}
-            return code, {"seconds": 5, "checks": [{"name": c, "status": "FAIL"} for c in checks], "results": [{"tests": tests, "result": result}] if tests else []}
+            return code, {"seconds": 5, "checks": [{"name": c, "status": "FAIL"} for c in checks], "results": [{"tests": tests, "result": result}] if tests else [], "could_not": could_not}
 
         with (
             mock.patch.object(prove, "loop", fake),
             mock.patch.object(prove, "apply", lambda *_: ""),
             mock.patch.object(prove, "reset", lambda *_: None),
+            mock.patch.object(prove, "stop_server", lambda *_: None),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             done = prove.catch(pathlib.Path("."), pathlib.Path("x.patch"))
@@ -393,6 +421,9 @@ class Proving(unittest.TestCase):
         # a test that is red without the bug catches nothing
         self.assertEqual(self.catch((1, [], ["t_a"]), (1, [], ["t_a"]), (0, [], [])), ("missed", "-"))
         self.assertEqual(self.catch((2, [], []))[0], "not tested")
+        # the run without the bug was cut short: that proves nothing, except for a check without the game
+        self.assertEqual(self.catch((1, [], ["t_a"]), (1, [], [], "no memory"))[0], "not tested")
+        self.assertEqual(self.catch((1, ["lint"], ["t_a"]), (1, [], [], "no memory")), ("quick", "lint (check)"))
 
     def test_the_same_script_error_at_another_time_and_in_another_group(self):
         def doc(time, tests):

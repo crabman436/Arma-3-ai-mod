@@ -32,6 +32,17 @@ ERROR = re.compile(
     r"|Error Not enough elements|Warning Message:|Preprocessor failed"
 )
 NOT_OURS = "it is dependent on downloadable content that has been deleted"
+# the game's own vehicles: a display in one of them asks for a variable the engine does not know. It comes once,
+# when a server loads the model for the first time, and looks like a script error but for its last line
+MODEL = re.compile(r"unable to compile MFD condition '(.*)'")
+
+
+def of_a_model(block: list[str]) -> int:
+    """How many lines of a script error's block are the game's own fault in a model (0: it is a real error)."""
+    for i, line in enumerate(block):
+        if (m := MODEL.search(line)) and f"Error in expression <{m[1]}>" in block[0]:
+            return i + 1
+    return 0
 
 
 @dataclasses.dataclass
@@ -139,6 +150,9 @@ def parse(text: str, asked: list[str] | None = None) -> Result:
                     if LINE.match(more) or not more.strip():
                         break
                     block.append(more.strip())
+                if model := of_a_model(block):
+                    skip_until = i + model
+                    continue
                 skip_until = i + len(block)
                 out.errors.append("\n".join(block))
             continue

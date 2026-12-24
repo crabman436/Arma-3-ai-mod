@@ -248,8 +248,16 @@ CFG
         done
     fi
     # (the engine writes the "downloadable content that has been deleted" line at
-    # every dedicated-server start, with or without the mod: not an error of ours)
-    ERR=$(for F in "${RPTS[@]}"; do sed "/Warning Message: You cannot play\/edit this mission; it is dependent on downloadable content that has been deleted/s/.*//" "$F" | grep -a -n -A6 "Error in expression\|Error position\|Error Undefined\|Error Generic\|Error Type\|Error Missing\|Error Zero divisor\|Error Invalid number\|Error Foreign\|Error Local variable\|Error Reserved variable\|Error Bad vehicle type\|Error Not enough elements\|Warning Message:\|Preprocessor failed" | sed "s|^|$(basename "$F"): |" || true; done)
+    # every dedicated-server start, with or without the mod: not an error of ours;
+    # nor is a display of one of the game's own vehicles, "unable to compile MFD condition",
+    # with the three lines before it, as in tests/aic_results.py)
+    ERR=$(for F in "${RPTS[@]}"; do LC_ALL=C awk -v Q="'" '
+        { if (match($0, "unable to compile MFD condition " Q)) {
+            x = substr($0, RSTART + RLENGTH); sub(Q "[^" Q "]*$", "", x)
+            if (index(l3, "Error in expression <" x ">")) { l3 = ""; l2 = ""; l1 = ""; $0 = "" } }
+          if (NR > 3) print l3
+          l3 = l2; l2 = l1; l1 = $0 }
+        END { if (NR > 2) print l3; if (NR > 1) print l2; if (NR > 0) print l1 }' "$F" | sed "/Warning Message: You cannot play\/edit this mission; it is dependent on downloadable content that has been deleted/s/.*//" | grep -a -n -A6 "Error in expression\|Error position\|Error Undefined\|Error Generic\|Error Type\|Error Missing\|Error Zero divisor\|Error Invalid number\|Error Foreign\|Error Local variable\|Error Reserved variable\|Error Bad vehicle type\|Error Not enough elements\|Warning Message:\|Preprocessor failed" | sed "s|^|$(basename "$F"): |" || true; done)
     if [ -n "$ERR" ]; then printf '%s\n' "$ERR" | head -120 || true; if [ "$STATUS" -eq 0 ]; then STATUS=1; fi; else echo "none"; fi
     FAILS=$(grep -ac "AIC_TEST|.*|FAIL|" "$R" || true)
     # (the battle watcher, common/watch.sqf, has ended a battle: a run that was cut short is no pass)

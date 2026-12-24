@@ -154,23 +154,35 @@ def catch(copy: pathlib.Path, patch: pathlib.Path) -> dict:
         why = apply(copy, patch)
         if why:
             return {"level": "does not apply", "by": why.split("\n")[0], "seconds": 0}
-        code, doc = loop(copy, level)
+        code, doc = loop(copy, level, *(["--first-fail"] if level == "merge" else []))
         total += doc.get("seconds", 0)
         if code == 2:
             return {"level": "not tested", "by": "; ".join(doc.get("could_not", []))[:200], "seconds": total}
         if code != 1:
             continue
         with_bug = faults(doc)
-        found = set(with_bug)
-        in_game = sorted(set().union(*with_bug.values())) if with_bug else []
         reset(copy)
-        if in_game:
-            code, clean = loop(copy, level, "--only", ",".join(in_game))
-            if code == 2:
-                return {"level": "not tested", "by": "no run without the bug to compare with", "seconds": total}
-            found -= set(faults(clean))
+        # what a check without the game says needs no second run: main() has seen it pass without a bug
+        found = {f for f in with_bug if f[1] == "check"}
+        # a failed row first: the rest (script errors, never ran, cut short) often only follows from it
+        rows = {f for f in with_bug if f[1] == "FAIL"}
+        unsure = ""
+        for kind in filter(None, (rows, set(with_bug) - rows - found)):
+            tests = sorted(set().union(*(with_bug[f] for f in kind)))
+            # (a new server, as the run with the bug had: what comes only once must be able to come again)
+            stop_server(copy)
+            code, clean = loop(copy, level, "--only", ",".join(tests))
+            if code == 2 or clean.get("could_not"):
+                unsure = "no complete run without the bug to compare with"
+                continue
+            sure = kind - set(faults(clean))
+            found |= sure
+            if sure:
+                break
         if found:
             return {"level": level, "by": show(found), "seconds": doc.get("seconds", 0)}
+        if unsure:
+            return {"level": "not tested", "by": unsure, "seconds": total}
         print(f"{patch.stem}: what failed in {level} fails without the bug too")
     return {"level": "missed", "by": "-", "seconds": total}
 

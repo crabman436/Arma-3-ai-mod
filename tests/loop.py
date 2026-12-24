@@ -10,6 +10,7 @@
     python tests/loop.py --no-game        # the checks only, for a PC without Arma (GitHub)
     python tests/loop.py --json out.json  # the result for another program
     python tests/loop.py --measure        # also writes the times of the tests into tests/minutes.tsv
+    python tests/loop.py merge --first-fail  # stops at the first mission with a failure
 
 The checks (tests/lint-sqf.py, hemtt check, tests/check-missions.py) run at the
 same time, the tests beside them on the server that stays on (tests/server.py;
@@ -241,7 +242,10 @@ def plan(level: str, tests: list, ranked: list, planning: bool, mod_changed: boo
         picked = [t for t in picked if t not in battle]
     else:
         battle = []
-    for mission, chosen in group(tests, picked, ranked):
+    # (merge begins with what is about the change: a fault shows after minutes, not at the end)
+    about = {id(t) for score, t, _ in ranked if score >= QUICK_LEAST} if level == "merge" else set()
+    first, then = [t for t in picked if id(t) in about], [t for t in picked if id(t) not in about]
+    for mission, chosen in group(tests, first, ranked) + group(tests, then, ranked):
         short = [t for t in chosen if t.name not in LONG_SOAKS]
         if short:
             out.steps.append(Step(mission, short))
@@ -432,7 +436,7 @@ class Outcome:
         )
 
 
-def execute(level: str, todo: Plan, game: bool) -> Outcome:
+def execute(level: str, todo: Plan, game: bool, first_fail: bool = False) -> Outcome:
     start = time.monotonic()
     out = Outcome(level, not_run=list(todo.not_run), notes=list(todo.notes), cannot=list(todo.refused))
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
@@ -454,6 +458,9 @@ def execute(level: str, todo: Plan, game: bool) -> Outcome:
                 continue
             out.results.append((step, result))
             print(result.report(), flush=True)
+            if first_fail and Outcome(level, results=[(step, result)]).failures():
+                out.not_run += [(n, "--first-fail: something had failed") for s in steps[i + 1 :] for n in s.names]
+                break
         out.checks = [f.result() for f in pending]
     out.seconds = time.monotonic() - start
     return out
@@ -517,6 +524,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--base", help="compare with this commit")
     p.add_argument("--json", metavar="F", help="write the result to this file")
     p.add_argument("--no-game", action="store_true", help="the checks only")
+    p.add_argument("--first-fail", action="store_true", help="stop at the first mission with a failure")
     p.add_argument("--measure", action="store_true", help="write the times into tests/minutes.tsv")
     a = p.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
@@ -539,7 +547,7 @@ def main(argv: list[str] | None = None) -> int:
             }
             pathlib.Path(a.json).write_text(json.dumps(doc, indent=1), encoding="utf-8")
         return 2 if todo.refused else 0
-    outcome = execute(a.level, todo, not a.no_game)
+    outcome = execute(a.level, todo, not a.no_game, a.first_fail)
     if a.measure:
         outcome.notes.append(measure(outcome))
     print(outcome.summary())
