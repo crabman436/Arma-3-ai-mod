@@ -192,6 +192,7 @@ change needs: `python tests/choose-tests.py`.
 | t_i05_loadout | 0.0 | I05: per-vehicle loadout cache invalidation and refresh across same-class vehicles |
 | t_other_mods | ? | Vehicles, guns and ammunition are told apart by their config, not by the names the game's own classes have: the answers for the game's own ones first, then for other mods if they are loaded |
 | t_setidle | 0.0 | AIC_fnc_setIdle clears task-scoped recovery and recon fields alongside standard task state |
+| t_mines_end | ? | the engineer of an ambush (AIC_fnc_layMines) lays no more mines and comes along when his squad gets another order, leaves command, or opens fire |
 | t_letgo | 0.7 | a group that leaves command while a script of its own leads it is let go (AIC_fnc_letGo), and an order is given in one frame (AIC_fnc_issueOrder) |
 | t_module | ? | the Eden modules, the way a mission maker starts the mod (AIC_fnc_moduleCommander, AIC_fnc_moduleObjective, AIC_fnc_moduleAttr): every attribute reaches its setting, the defaults in Eden are those of the mod, a synchronised ... |
 | t_qrf | ? | who is the quick-reaction force of a base, and how long (AIC_fnc_garrisonQrf, settings "useQRF", "qrfMinVehicleGroups", "qrfKeepTime") |
