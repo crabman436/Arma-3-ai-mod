@@ -59,7 +59,7 @@
  *   any reserve.
  *   The operation ends when
  *     "taken"   - the main objective is ours,
- *     "losses"  - the share of its men lost passes AIC_OP_LOSS_LOW (aggression
+ *     "losses"  - the share of its men lost (dead, badly wounded, prisoners) passes AIC_OP_LOSS_LOW (aggression
  *                 0) to AIC_OP_LOSS_HIGH (1), with AIC_OP_LOSS_MEN or more
  *                 sent: its assaults are called off (assault "callOff",
  *                 AIC_fnc_assaultCycle),
@@ -179,11 +179,13 @@ private _fnc_baseLost = {
     }) >= 0
 };
 
+// a man (_x) lost to the operation: dead, badly wounded (one back on his feet counts again) or a prisoner, as in AIC_fnc_feintCycle
+private _fnc_isLost = {!alive _x || {(_x getVariable ["AIC_down", -1]) >= 0} || {_x getVariable ["AIC_prisoner", false]}};
 // how an attack goes: [progress 0..1, share of its men lost, somebody is in]
 private _fnc_state = {
     params ["_id"];
     private _men = (_op get "men") getOrDefault [_id, []];
-    private _lost = if (_men isEqualTo []) then {0} else {({!alive _x || {_x getVariable ["AIC_prisoner", false]}} count _men) / (count _men)};
+    private _lost = if (_men isEqualTo []) then {0} else {(_fnc_isLost count _men) / (count _men)};
     private _obj = _byId getOrDefault [_id, createHashMap];
     if (count _obj == 0) exitWith {[0, _lost, false]};
     if ([_id] call _fnc_ours) exitWith {[1, _lost, true]};
@@ -193,9 +195,9 @@ private _fnc_state = {
     private _cleared = count (_assault getOrDefault ["cleared", []]);
     private _pos = _obj get "pos";
     private _radius = _obj getOrDefault ["radius", 300];
-    private _alive = _men select {alive _x};
-    private _in = {(_x distance2D _pos) < _radius} count _alive;
-    private _share = if (_alive isEqualTo []) then {0} else {_in / (count _alive)};
+    private _fit = _men select {!(call _fnc_isLost)};
+    private _in = {(_x distance2D _pos) < _radius} count _fit;
+    private _share = if (_fit isEqualTo []) then {0} else {_in / (count _fit)};
     private _progress = if (_blocks > 0) then {(_cleared / _blocks) max (_share * 0.3)} else {_share * 0.7};
     [_progress, _lost, _cleared > 0 || {_in >= 4}]
 };
@@ -347,7 +349,7 @@ if (count _op > 0) then {
     private _dead = 0;
     {
         _sent = _sent + count _y;
-        _dead = _dead + ({!alive _x || {_x getVariable ["AIC_prisoner", false]}} count _y);
+        _dead = _dead + (_fnc_isLost count _y);
     } forEach _men;
     private _lossShare = if (_sent < AIC_OP_LOSS_MEN) then {0} else {_dead / _sent};
     _op set ["lossShare", _lossShare];

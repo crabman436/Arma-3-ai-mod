@@ -13,7 +13,9 @@
  *        garrison. While it runs AIC_fnc_allocateForces leaves the group
  *        alone.
  *     2. Fall back. A squad that was hit in the last minute and faces
- *        AIC_FALLBACK_RATIO times the strength of the defenders around it
+ *        AIC_FALLBACK_RATIO times the strength of the defenders around it,
+ *        every enemy squad of which a man was seen taken for a whole one
+ *        (AIC_ALARM_SQUAD, as AIC_fnc_buildTargets does for the help),
  *        (or is down to AIC_FALLBACK_STRENGTH and still outmatched) gives
  *        its block up and takes one behind it (AIC_fnc_takeNextBlock): away
  *        from the enemy, not farther out, free of enemies. One man covers it with smoke. The
@@ -54,7 +56,7 @@ private _lost = _cmd getOrDefault ["lostBlocks", createHashMap];
 _cmd set ["lostBlocks", _lost];
 private _claims = _cmd getOrDefault ["blockClaims", createHashMap];
 
-// the enemies on the ground seen lately: [position, power]
+// the enemies on the ground seen lately: [position, power of those seen, power with every squad taken for a whole one]
 private _enemies = [];
 {
     if !(_x isEqualType createHashMap) then {continue};
@@ -62,15 +64,15 @@ private _enemies = [];
     private _pw = _x getOrDefault ["power", 0];
     if (count _p >= 2 && {_pw > 0} && {(_now - (_x getOrDefault ["lastSeen", -1e6])) < AIC_EST_FRESH}
         && {!((_x getOrDefault ["type", ""]) in ["HELI", "PLANE", "NAVAL"])}) then {
-        _enemies pushBack [[_p select 0, _p select 1, 0], _pw];
+        _enemies pushBack [[_p select 0, _p select 1, 0], _pw, [_pw, _pw max AIC_ALARM_SQUAD] select ((_x getOrDefault ["type", ""]) isEqualTo "INF")];
     };
 } forEach (_cmd getOrDefault ["knownEnemies", []]);
 if (_enemies isEqualTo [] && {count _lost == 0}) exitWith {0};
 
 private _fnc_enemyAt = {
-    params ["_p", "_r"];
+    params ["_p", "_r", ["_of", 1]]; // 1: those seen, 2: whole squads
     private _sum = 0;
-    {if (((_x select 0) distance2D _p) < _r) then {_sum = _sum + (_x select 1)}} forEach _enemies;
+    {if (((_x select 0) distance2D _p) < _r) then {_sum = _sum + (_x select _of)}} forEach _enemies;
     _sum
 };
 
@@ -192,14 +194,15 @@ private _reached = createHashMap;
         private _i = _blocks findIf {(_x select 0) isEqualTo _bid};
         if (_i < 0) then {continue};
         if (((_blocks select _i) select 2) < 0.3 * _builtR) then {continue};
-        private _e = [_lp, 200] call _fnc_enemyAt;
+        // (between houses he sees one or two of the eight who shoot at him)
+        private _e = [_lp, 200, 2] call _fnc_enemyAt;
         private _o = ([_lp, 130] call _fnc_ownAt) max 0.1;
         if !(_e >= AIC_FALLBACK_RATIO * _o || {_e > _o && {(_rec getOrDefault ["strength", 1]) <= AIC_FALLBACK_STRENGTH}}) then {continue};
         private _to = [_cmd, _g, _rec, _obj, _enemies] call AIC_fnc_takeNextBlock;
         if (_to isEqualTo "") then {continue};
         _orders = _orders + 1;
-        ["%1: group %2 (%3 pct) falls back from block %4 of '%5' to %6, %7 against %8", [
-            _side, groupId _g, round (100 * (_rec getOrDefault ["strength", 1])), _bid, _objId, _to, _o toFixed 1, _e toFixed 1
+        ["%1: group %2 (%3 pct) falls back from block %4 of '%5' to %6, %7 against %8 (seen %9)", [
+            _side, groupId _g, round (100 * (_rec getOrDefault ["strength", 1])), _bid, _objId, _to, _o toFixed 1, _e toFixed 1, ([_lp, 200] call _fnc_enemyAt) toFixed 1
         ]] call AIC_fnc_log;
     } forEach _garrison;
 

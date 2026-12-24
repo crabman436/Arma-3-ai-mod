@@ -162,3 +162,32 @@ private _took = (_squads + [_late]) select { ((_gd get hashValue _x) getOrDefaul
 private _twice = _took select { ((_gd get hashValue _x) getOrDefault ["townJob", []]) isNotEqualTo [] || { ((_gd get hashValue _x) get "task") isNotEqualTo "DEFEND" } };
 private _others = (_squads + _vGroups + [_late]) select { (((_gd get hashValue _x) getOrDefault ["townJob", [""]]) select 0) isEqualTo (_yb select 0) };
 [_id, !((_xb select 0) in _lostMap) && { _took isNotEqualTo [] } && { _twice isEqualTo [] } && { count _others == 1 }, format ["%1 squad(s) take the empty block, %2 of them get a second order, %3 counter-attack the other", count _took, count _twice, count _others]] call AIC_T_check;
+
+// --- one man seen of an enemy squad in the street: a whole squad holds, one at half strength is outmatched and falls back ----
+{ _lostMap deleteAt _x } forEach (keys _lostMap);
+private _all = _squads + _vGroups + [_late];
+private _lone = (_squads - _sq) select 0;
+private _lr = _gd get hashValue _lone;
+private _at = [];
+{
+    private _p = _x select 1;
+    if ((_x select 2) > 0.5 * _builtR && { (_all findIf { _x isNotEqualTo _lone && { ((leader _x) distance2D _p) < 150 } }) < 0 }) exitWith { _at = _x };
+} forEach _blocks;
+if (_at isEqualTo []) then {
+    [_id, "no outer block without other squads near it"] call AIC_T_skip;
+} else {
+    { _x setPosATL [((_at select 1) select 0) + random 3, ((_at select 1) select 1) + random 3, 0] } forEach units _lone;
+    sleep 1;
+    _c set ["knownEnemies", [createHashMapFromArray [["pos", (_at select 1) getPos [90, _pos getDir (_at select 1)]], ["power", 1.2], ["lastSeen", time], ["type", "INF"]]]];
+    private _stays = [];
+    {
+        _x params ["_strength", "_power"];
+        {
+            _lr set _x;
+        } forEach [["defendBlock", _at select 0], ["defendPost", +(_at select 1)], ["task", "DEFEND"], ["objective", _objId], ["lastHit", time], ["lastEngaged", time], ["fallbackTime", -1e6], ["strength", _strength], ["power", _power]];
+        { _lr deleteAt _x } forEach ["townJob", "holdOut"];
+        [_c] call AIC_fnc_townDefence;
+        _stays pushBack ((_lr get "defendBlock") isEqualTo (_at select 0));
+    } forEach [[1, 10], [0.5, 5]];
+    [_id, _stays isEqualTo [true, false], format ["one man of an enemy squad is seen 90 m away: a whole squad keeps its block (%1), one at half strength gives it up (%2)", _stays select 0, !(_stays select 1)]] call AIC_T_check;
+};
