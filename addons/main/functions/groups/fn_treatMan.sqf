@@ -18,7 +18,8 @@
  *   three times as long in any case. One who
  *   comes from farther away (AIC_fnc_woundedSearch) runs (AIC_fnc_postRun), has
  *   half a second for every metre instead of the 60 s, and turns round when his squad drives off
- *   or falls back. One who is off duty (AIC_fnc_lifeWatch) need not walk any more. A new order calls everybody back to his leader: he goes on,
+ *   or falls back. One who is off duty (AIC_fnc_lifeWatch) need not walk any more, and one who kneels at
+ *   his post gets up (crouched he runs 2.9 m/s, not 5) until he is back there. A new order calls everybody back to his leader: he goes on,
  *   unless it takes his squad away from here and the man is of another one.
  *   How such a trip ended stands in the log and in the entry key "tripEnd":
  *   "reached him", "called back", "too late", "helper lost" (dead or down
@@ -59,6 +60,7 @@ private _task = {((_cmd getOrDefault ["groupData", createHashMap]) getOrDefault 
 private _far = (_h distance2D _u) > AIC_WOUND_HELP;
 private _limit = 60 max ((_h distance2D _u) * 0.5);
 if ((_h getVariable ["AIC_lifePost", []]) isNotEqualTo []) then {[_h, "batch", [["setCombatBehaviour", "AWARE"], ["forceWalk", false]]] call AIC_fnc_do};
+[_h, "setUnitPos", "AUTO"] call AIC_fnc_do;
 if (_far) then {[_h, true] call AIC_fnc_postRun};
 private _way = _h distance2D _u;
 private _near = _way;
@@ -164,6 +166,7 @@ if (_pathOff && {call _same}) then {
     private _limit = 40 max ((_h distance2D _from) / 2);
     waitUntil {sleep 1; !alive _h || {!(call _same)} || {(_h distance _from) < 2} || {(time - _t) > _limit}};
     if !(call _same) exitWith {[_h, "doFollow", leader _h] call AIC_fnc_do};
+    [_h, "setUnitPos", _h getVariable ["AIC_garrisonStance", "UP"]] call AIC_fnc_do;
     if (_h getVariable ["AIC_pathOff", false]) then {[_h, "disableAI", "PATH"] call AIC_fnc_do};
 } else {
     [_h, "doFollow", leader _h] call AIC_fnc_do;
