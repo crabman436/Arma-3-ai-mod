@@ -208,3 +208,31 @@ _changed = [];
 } forEach (keys _guns);
 // (the probes of the demining drones are no guns, nor is the master arm switch CUP hangs on its helicopters)
 [_id, count _guns >= 50 && { (_changed findIf { !("prob" in _x) && { !("mastersafe" in _x) } }) < 0 }, format ["of %1 weapons on %2 vehicles these are no guns any more: %3", count _guns, count _own, _changed]] call AIC_T_check;
+
+// ---- armed or not, for every vehicle of the game's own armies: the turrets as they were looked at before (without
+// those that are called seats to fire from) against the crew's turrets (AIC_fnc_crewTurrets)
+private _newly = [];
+private _lost = [];
+private _bare = [];
+_asked = 0;
+{
+    private _cfg = _x;
+    private _class = configName _cfg;
+    if ((["LandVehicle", "Air", "Ship"] findIf { _class isKindOf _x }) < 0 || { _class isKindOf "ParachuteBase" }) then { continue };
+    private _v = createVehicle [_class, [-900, -900] call AIC_T_at, [], 0, "CAN_COLLIDE"];
+    if (isNull _v) then { continue };
+    _asked = _asked + 1;
+    private _now = [_v] call AIC_fnc_vehicleWeapons;
+    private _before = [];
+    { _before append ((_v weaponsTurret _x) select { [_x] call AIC_fnc_isRealWeapon }); } forEach ([[-1]] + allTurrets [_v, false]);
+    deleteVehicle _v;
+    if (_before isEqualTo [] && { _now isNotEqualTo [] }) then { _newly pushBack [_class, _now]; };
+    if ((_before - _now) isNotEqualTo []) then { _lost pushBack [_class, _before - _now]; };
+    // (what the editor lists among the fighting vehicles)
+    private _list = toLowerANSI getText (_cfg >> "editorSubcategory");
+    if (_now isEqualTo [] && { (["tank", "apc", "_aa", "artillery"] findIf { _x in _list }) >= 0 }) then { _bare pushBack _class; };
+} forEach _own;
+[_id, _asked >= 200 && { _lost isEqualTo [] } && { _newly isNotEqualTo [] } && { (_newly findIf { !("apc_tracked_02_cannon" in (toLowerANSI (_x select 0))) }) < 0 },
+    format ["of %1 vehicles only the BTR-K counts as armed that did not before (%2), and none has lost a gun: %3", _asked, _newly, _lost]] call AIC_T_check;
+// (the scout version of the Nyx has none)
+[_id, (_bare findIf { !("lt_01_scout" in (toLowerANSI _x)) }) < 0, format ["every tank, APC, anti-aircraft vehicle and gun carriage has a gun, but for %1", _bare]] call AIC_T_check;

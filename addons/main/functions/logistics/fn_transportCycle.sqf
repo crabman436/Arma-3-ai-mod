@@ -428,10 +428,7 @@ private _fnc_boardFallback = {
     // seats somebody is already walking to (assigned, not yet in): the
     // squads of this ride and whoever else is assigned as cargo
     private _walkingCargo = 0;
-    // (and that of a commander on his way back from a rest beside it, AIC_fnc_crewOut)
-    private _takenTurrets = ((_veh getVariable ["AIC_restCrew", []]) select {
-        alive (_x select 0) && { _x param [3, false] } && { ((_x select 0) getVariable ["AIC_rest", objNull]) isEqualTo _veh }
-    }) apply { _x select 2 };
+    private _takenTurrets = [];
     private _walking = [];
     { _walking pushBackUnique _x; } forEach _units;
     { if (_x isEqualType grpNull && { !isNull _x }) then { { _walking pushBackUnique _x; } forEach (units _x); }; } forEach (_veh getVariable ["AIC_loadCargo", []]);
@@ -450,6 +447,7 @@ private _fnc_boardFallback = {
     } forEach _walking;
     {
         _x params ["_unit", "_role", "_cIdx", "_path", ["_isFFV", false]];
+        if ([_veh, _x] call AIC_fnc_crewSeat) then { continue };
         // a turret seat somebody is already walking to is not free
         private _taken = _isFFV isEqualTo true && { (_takenTurrets findIf { _x isEqualTo _path }) >= 0 };
         if (isNull _unit && { !_taken }) then {
@@ -846,6 +844,28 @@ private _fnc_boardFallback = {
                         };
                     };
                 } forEach (_tRec getOrDefault ["riders", []]);
+                // (men who get in by a waypoint take any seat, also that of a dead commander: AIC_fnc_crewSeat. It stays
+                // free for a new one, they change to seats for passengers; a driver is needed and stays. Not in the air: a
+                // helicopter lifts off with the last man in, and one who found no seat again would fall)
+                private _riding = [_grp] + (_tRec getOrDefault ["riders", []]);
+                private _emptySeats = if (_veh isKindOf "Air" && { !([_veh] call AIC_fnc_isLanded) }) then { [] } else { (fullCrew [_veh, "", true]) select {
+                    _x params ["_man", "_role", "_cIdx", "_path"];
+                    isNull _man && { !([_veh, _x] call AIC_fnc_crewSeat) }
+                    && { if (_role == "cargo") then { _cIdx >= 0 && { !(_veh lockedCargo _cIdx) } } else { _path isNotEqualTo [] && { !(_veh lockedTurret _path) } } }
+                } };
+                {
+                    _x params ["_man", "_role"];
+                    if (_emptySeats isEqualTo []) then { break };
+                    if (!alive _man || { isPlayer _man } || { _role == "driver" } || { !((group _man) in _riding) } || { !([_veh, _x] call AIC_fnc_crewSeat) }) then { continue };
+                    (_emptySeats deleteAt 0) params ["", "_to", "_cIdx", "_path"];
+                    private _ops = if (_to == "cargo") then {
+                        [["assignAsCargoIndex", [_veh, _cIdx]], ["moveInCargo", [_veh, _cIdx]]]
+                    } else {
+                        [["assignAsTurret", [_veh, _path]], ["moveInTurret", [_veh, _path]]]
+                    };
+                    [_man, "batch", [["unassignVehicle"], ["moveOut"]] + _ops] call AIC_fnc_do;
+                    ["%1: a man of group %2 leaves the %3's seat of %4 to the crew", [_side, groupId (group _man), _role, typeOf _veh]] call AIC_fnc_log;
+                } forEach (fullCrew [_veh, "", false]);
                 private _pad = _tRec getOrDefault ["pickupLz", objNull];
                 if (_pad isEqualType objNull && { !isNull _pad }) then { deleteVehicle _pad; };
                 _tRec set ["pickupLz", objNull];

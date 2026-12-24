@@ -32,6 +32,8 @@ class CfgFunctions
             class registerGroups {};
             class classifyGroup {};
             class driverOf {};
+            class crewSeat {};
+            class crewTurrets {};
             class vehicleOf {};
             class newGroupRecord {};
             class refillGroup {};
