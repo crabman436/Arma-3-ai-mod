@@ -9,6 +9,8 @@
 private _id = "DROPBEHIND";
 private _place = [14039, 18730, 0];
 private _c = [west, [["useAir", false], ["useArtillery", false], ["useAirlift", false], ["useTransport", false], ["dynamicSquads", false], ["cacheDistance", 0], ["manageDynSim", false],
+    // (the limits below are for the usual spot; "dropsApart" has a test of its own)
+    ["dropsApart", false],
     ["jevEnabled", false], ["useMorale", false], ["orderDelay", 0], ["useRecon", false], ["nightAssaults", false], ["manageGarrisons", false],
     ["transportWaves", false], ["useHeadlessClients", false], ["helpTogether", true]]] call AIC_T_cmd;
 private _set = _c get "settings";

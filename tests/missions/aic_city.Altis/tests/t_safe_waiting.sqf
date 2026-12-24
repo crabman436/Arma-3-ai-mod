@@ -16,7 +16,7 @@ independent setFriend [west, 0];
 west setFriend [independent, 0];
 private _hq = [14566, 16654, 0];
 private _c = [west, [["safeRoads", true], ["shutRoads", true], ["safeWaiting", true], ["useAir", false], ["useArtillery", false], ["useAirlift", false], ["useTransport", false], ["dynamicSquads", false], ["cacheDistance", 0],
-    ["manageDynSim", false], ["useRecon", false], ["fortifyObjectives", false], ["useQRF", false], ["manageGarrisons", false], ["orderDelay", 0], ["operations", false]]] call AIC_T_cmd;
+    ["manageDynSim", false], ["useRecon", false], ["fortifyObjectives", false], ["useQRF", false], ["manageGarrisons", false], ["orderDelay", 0], ["operations", false], ["dropsApart", false]]] call AIC_T_cmd;
 private _gd = _c get "groupData";
 private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };
 private _fnc_place = {
