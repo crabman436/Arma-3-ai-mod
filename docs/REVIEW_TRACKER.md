@@ -16,7 +16,7 @@ Each record's metadata below is authoritative for its current status and owner. 
 
 **2026-12-23 update:** Steps 1–19 of the [plan](plans/2026-12-22-large-battles.md) have landed (I08–I10). Added F21–F23 and R05. Steps 20–29 are planned in [more realism](plans/2026-12-23-more-realism.md).
 
-**2026-12-23 update:** Steps 20–29 are built (I11), and so are steps 30–36 of [an army that moves together](plans/2026-12-23-moving-together.md) (I12). Of steps 37–44 in the same plan six are built (I13). Added F24–F26, found on the way. F27 was found in the last test runs of the day and is open. F28 and R06 come from a battle in Kavala run after the landing; F28 is repaired.
+**2026-12-23 update:** Steps 20–29 are built (I11), and so are steps 30–36 of [an army that moves together](plans/2026-12-23-moving-together.md) (I12). Of steps 37–44 in the same plan six are built (I13). Added F24–F26, found on the way. F27 was found in the last test runs of the day and is open. F28 to F31 and R06 come from the battles run after the landing; F28 is repaired, the others are open.
 
 ## Index
 
@@ -70,6 +70,9 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F26](#f26) | BUG | P2 | Stored squads are counted as if only their leader were alive |
 | [F27](#f27) | BUG | P2 | A V-44 can take off again right after landing at its airfield |
 | [F28](#f28) | BUG | P2 | A fuel or ammunition stack that was only pushed is blown up at its own base |
+| [F29](#f29) | BUG | P2 | A sentry gives the same alarm again and again for a man who has long gone |
+| [F30](#f30) | BUG | P2 | The first rides of an attack all go to one drop point, in reach of the mortars |
+| [F31](#f31) | BUG | P2 | Nobody else is sent to an attack while its first squads still ride |
 | [R06](#r06) | INVESTIGATION | P2 | Three men died in an APC while it was being freed |
 
 ## Status and completion rules
@@ -1470,6 +1473,7 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 |---|---|---|---|
 | 2026-12-23 | Claude (Opus 5.6) | Created → IN_REVIEW | Built one branch each and put together on the first landing. Tests: see the table. |
 | 2026-12-23 | Claude (Opus 5.6) | IN_REVIEW → FIXED | Landed; this text is the last request of the landing. Last run of each test on this landing or a step of it: 136 of the 170 test files ran, 1727 checks passed, 4 failed (`t_ambush`, `t_field_of_fire`, `t_para_flow`); 30 more did not run again (named in #194), their last run was with the first landing of the day: 345 passed, 7 failed (`t_base_life`, `t_escort`, `t_lookout`). Some of the runs on this tree had settings on that are off by default, or taken out (`cleanupWeapons`), in what landed: `fieldOfFire`, `launcherPosts` in held-driver2, plus-city, new-vr-1, new-city-1; `cleanupWeapons`, `holdHouses` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2; `postsLookFar` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2, plus-slices, rest-hc, new-vr-3, new-city-2; `gunsLeaveAtOnce` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2, plus-slices, rest-hc, new-vr-3, new-city-2, fires-alarm. They were not repeated for it. Red, and in no table: `t_para_flow` in new-fort: 11 passed, 1 failed (a V-44 took off again by itself right after it had landed at its airfield, and flew straight on; nobody called it back for 15 minutes. The gap behind it is older than this landing: F27, open). |
+| 2026-12-23 | Claude (Opus 5.6) | Checked after the landing | Run landed-check on `7d784c2b`, the last merge of the landing (Arma 3 2.22 dedicated server, VR, no other mods): nine tests, 86 checks passed, 1 failed, no script errors. The red one, in `t_first_plan`, is a fault of the test: it ran as the first test, 7 s after the start, and puts a time 185 s into the past, which was below 0 there. In new-vr-1 the same check passed at 6 minutes, and neither the test nor `fn_assaultCycle.sqf` has changed since. The repair of the test is in the draft #205. |
 
 <a id="i15"></a>
 
@@ -2269,7 +2273,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | [`c7c3424f1`](https://github.com/crabman436/Arma-3-ai-mod/commit/c7c3424f1); older code: [`e7b1d3ab`](https://github.com/crabman436/Arma-3-ai-mod/commit/e7b1d3ab) |
-| Work branch / PR | — |
+| Work branch / PR | `claude/stop-before-landing` / [#210](https://github.com/crabman436/Arma-3-ai-mod/pull/210) (draft, not run) |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
 | Verified on / by | — / — |
@@ -2296,7 +2300,9 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 
 **Not explained:** with this landing the plane reaches the drop zone about 1.3 s later (82, 81 and 82 s after boarding instead of 80, 81 and 80 s). In our test the order to land then comes just before the end of the last leg instead of just after it. No change that delays the plane was found.
 
-**Suggested change:** end the open order when the order to land is given, or give the order to land only when the last leg has been flown.
+**Measured with the open order (run n9-openmove, the same commands on Stratis, one landing each):** nothing done: in the air again 16.5 s after the landing. Held on the ground from the touch-down: the same, 16.5 s. Told to move to where it stood: 16.7 s. Told to stop (`doStop`) before the order to land: it stayed down for the 40 s it was watched, and was in the air 15 s after a new waypoint.
+
+**Suggested change:** end the open order with `doStop` before the order to land is given ([#210](https://github.com/crabman436/Arma-3-ai-mod/pull/210), one line in `fn_landAtAirfield.sqf`).
 
 **Acceptance checks for closure:**
 
@@ -2308,6 +2314,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-23 | Claude (Opus 5.6) | Created → OPEN | One red check in `t_para_flow`. The change lands with this known limit, because the gap is older; the repair waits for the next round. |
+| 2026-12-23 | Claude (Opus 5.6) | Cure measured, repair written | [#210](https://github.com/crabman436/Arma-3-ai-mod/pull/210), draft on top of #205. Before it is merged: a ride with the order to land about 8 s after the jump, three times, down every time; then `t_para_flow` and `t_airlift`. |
 
 <a id="f28"></a>
 
@@ -2326,7 +2333,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Last assessed code | [`7d784c2b`](https://github.com/crabman436/Arma-3-ai-mod/commit/7d784c2b) |
 | Work branch / PR | `claude/pushed-stacks-now` / [#209](https://github.com/crabman436/Arma-3-ai-mod/pull/209) (landed) |
 | Fixed on / by | 2026-12-23 / Claude (Opus 5.6) |
-| Fix commit / PR | [#209](https://github.com/crabman436/Arma-3-ai-mod/pull/209) |
+| Fix commit / PR | `64c5f2c9`, `b8c50d2c` / [#209](https://github.com/crabman436/Arma-3-ai-mod/pull/209) |
 | Verified on / by | — / — |
 | Verified commit / environment / evidence | — / — / — |
 | Related records | I14 (depots, [#192](https://github.com/crabman436/Arma-3-ai-mod/pull/192)), R06 |
@@ -2342,7 +2349,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 
 **Acceptance checks for closure:**
 
-- [ ] `t_depots` passes, with its new checks for a stack that was pushed and one that was carried away. The result of the run before the landing is in the text of [#209](https://github.com/crabman436/Arma-3-ai-mod/pull/209).
+- [x] `t_depots` passes, with its new checks for a stack that was pushed and one that was carried away: 21 passed, 0 failed (run stacks-now on `b8c50d2c`). The fault was not repeated with the old code in this test.
 - [ ] A large battle without a line "stacks of … destroyed" at a base that is not under attack.
 
 **Activity and decision history** — append entries.
@@ -2350,6 +2357,132 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-23 | Claude (Opus 5.6) | Created → FIXED | Landed on its own after the second landing of the day, because the fault came with it and the setting is on by default. No battle has run with the repair. |
+
+<a id="f29"></a>
+
+### F29 · P2 · A sentry gives the same alarm again and again for a man who has long gone
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | OPEN |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Repeated alarms read in the log; the line that lets them through read in the source; what follows from them is partly supposed |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`7d784c2b`](https://github.com/crabman436/Arma-3-ai-mod/commit/7d784c2b) |
+| Work branch / PR | — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F25 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** a sentry who remembers an enemy "spots" him again every 65 to 80 seconds, long after the man has gone. The squads of the place are told each time, a squad that searches houses takes it for contact and breaks off, and the general is asked to plan again. Likely, not proven: it also counts as contact for the squads that should dig in, which wait for 60 s without one (`AIC_FORT_CALM`).
+
+**Evidence:** `fn_sentryWatch.sqf` (line 63) reads the rows of `AIC_fnc_hostileTargets` but not their last value, the time the man was last seen. In a 45-minute battle on Altis on 2026-12-23 (a trial state of the next version, with the same `fn_sentryWatch.sqf`) one squad at Athira reported the same machine gunner at the same metre eight times from 19:04 on. No fit enemy was nearer to the middle of the town than about 735 m then. The squad that searched broke off 15 times before it had looked at a house, and nobody began to dig in within 30 minutes. How often it happens, counted as "same kind of man at the same metre": 35 of 82 sentry alarms in that battle, 25 of 57, 20 of 43 and 14 of 25 in three others. That is an upper limit: a man who really lies still counts too.
+
+**Suggested change:** the record of the place remembers for whom and where the last alarm was. The same man within 25 m of that spot is no new alarm, unless the sentry has seen him within the last 30 s. First alarms stay as they are. For squads on a headless client the reported targets need the same look (`fn_hcLoop.sqf`).
+
+**Acceptance checks for closure:**
+
+- [ ] A sentry sees a man, the man is moved 1 km away: exactly one alarm in three minutes, and a second one when he comes back.
+- [ ] In a long battle the squads that took a town begin to dig in within five minutes.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → OPEN | Not built yet. |
+
+<a id="f30"></a>
+
+### F30 · P2 · The first rides of an attack all go to one drop point, in reach of the mortars
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | OPEN |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Drop points and deaths read in the log of one battle; that the shells killed the men is likely, not proven |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`7d784c2b`](https://github.com/crabman436/Arma-3-ai-mod/commit/7d784c2b) |
+| Work branch / PR | — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F31 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** squads that ride to the same assembly area are set down at the same spot. Once the enemy's mortars have found it, one salvo hits several squads, and the next trucks still go there.
+
+**Evidence:** a battle in Kavala on 2026-12-23 (113 against 102 groups, the code of the second landing). Seven of the first 13 rides had exactly the same drop point, about 1000 m from the middle of the town, the other six lay within 170 m of it. The first shells fell on that square before five minutes were over, and more squads were still set down there. At 18:48:43 a mortar was given six shells on it, and around their arrival about 40 men died there within 15 seconds. The log names a rifleman as the shooter for most of them; time, spacing and distance fit the mortar.
+
+**Suggested change:** drop points at least 60 m apart, none near a place where artillery has just killed men of ours, and a truck on its way to such a place stops short. Written as `claude/drops-apart` (setting `dropsApart`, off until it has run); it is in the draft [#205](https://github.com/crabman436/Arma-3-ai-mod/pull/205) and has not run.
+
+**Acceptance checks for closure:**
+
+- [ ] A test with several rides to one assembly area: no two drop points within 60 m.
+- [ ] A battle in Kavala in which no single salvo hits more than one squad at a drop point.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → OPEN | Repair written, in the draft #205, not run. |
+
+<a id="f31"></a>
+
+### F31 · P2 · Nobody else is sent to an attack while its first squads still ride
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | OPEN |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Seen in two battles, the cause read in the source |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`7d784c2b`](https://github.com/crabman436/Arma-3-ai-mod/commit/7d784c2b) |
+| Work branch / PR | — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F30 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** at the start of a large battle the general sends the first squads by vehicle and then nobody for minutes, although most of the army stands in its base.
+
+**Evidence:** Kavala on 2026-12-23, the code of the second landing: after the first 12 squads no other was sent for 4 minutes 22 seconds, with more than 80 of 113 squads in the base; then 32 went within a minute. The evening before, with an earlier state, it was 3 minutes 28 seconds. The step that lets the rest of the attack force join takes only targets with a squad on its own feet: in `fn_allocateForces.sqf` a target counts as an attack under way when it has "members", and squads that ride or wait for their ride are only counted as "riders".
+
+**Suggested change:** squads that ride count there too; the size of the attack force and the reserve stay as they are. Written as `claude/keep-sending` with the test `t_keep_sending`; it is in the draft [#205](https://github.com/crabman436/Arma-3-ai-mod/pull/205) and has not run.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_keep_sending` passes.
+- [ ] In a battle in Kavala the next squads are sent within a minute of the first.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → OPEN | Repair written, in the draft #205, not run. |
 
 <a id="r06"></a>
 
@@ -2398,4 +2531,4 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F29, I16, or R07 as of 2026-12-23), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F32, I16, or R07 as of 2026-12-23), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
