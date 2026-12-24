@@ -1265,7 +1265,7 @@ from 350 m away every man goes straight to his own position:
   then gets a **post** of its own on its sector: most squads in the **belt** a
   little over halfway out, every fourth squad in the **core** as the reserve. A
   squad takes its positions within 80–150 m of its post. A village is still
-  one area.
+  one area. Houses you have put there in the editor count like those of the map.
 - Up to half of the group mans empty, armed static weapons in the area. During an
   attack another man takes over a gun whose gunner is dead or gone (`keepGunsManned`),
   and when it is quiet too (`keepPosts`). A gun at which two men were hit within five
@@ -3133,7 +3133,7 @@ from the RPT:
   Jev client/advisor (`t_jev`), the Jev extension itself (`t_jev_ext`), how much Jev is told in a battle of 90
   groups a side (`t_jev_size`), `t_paradrop`, `t_replan`,
   `t_under_fire` (bullets that pass close by are noticed, and are no hit), `t_hc`, `t_path`,
-  `t_cache`, `t_assault`, tanks in twos (`t_armour_pairs`), `t_posts`, `t_recover`, `t_lz`, `t_air_ways`, where gunships attack from (`t_gunship_ways`), what they do in an assault (`t_gunship_assault`), `t_support`,
+  `t_cache`, `t_assault`, tanks in twos (`t_armour_pairs`), `t_posts`, a town built in the editor (`t_placed_houses`), `t_recover`, `t_lz`, `t_air_ways`, where gunships attack from (`t_gunship_ways`), what they do in an assault (`t_gunship_assault`), `t_support`,
   `t_i05_loadout` (per-vehicle loadout/AA cache invalidation and refresh, no anti-air vehicle without anti-air missiles),
   `t_other_mods` (guns, shells and vehicles told apart by their config, and which vehicles are armed; also those of RHS and CUP if they are loaded),
   `t_setidle`, `t_fires` (one battery per HE mission, vehicles' covering fire),

@@ -58,6 +58,7 @@ private _tick = diag_tickTime;
 private _layout = [_obj] call AIC_fnc_garrisonLayout;
 private _reach = (if (_isBase) then {_r max 150} else {(_layout getOrDefault ["builtR", _r]) max 60}) min AIC_PARK_REACH;
 private _houses = nearestTerrainObjects [_c, ["HOUSE", "BUILDING", "HOSPITAL", "FUELSTATION", "CHURCH"], _reach, false, true];
+_houses append ([_c, _reach] call AIC_fnc_placedHouses);
 private _roads = (_c nearRoads _reach) select {
     private _i = getRoadInfo _x;
     (_i select 0) in ["MAIN ROAD", "ROAD", "TRACK"] && {!(_i select 8)}
@@ -171,7 +172,7 @@ if (_isBase || {_sites isEqualTo []}) then {
             } forEach [-4.25, 4.25, -12.75, 12.75];
             if (count _places < 3) then {continue};
             // a park belongs to something: a building or a road near by
-            private _by = parseNumber (_near isNotEqualTo []) + parseNumber ((nearestTerrainObjects [_m, ["HOUSE", "BUILDING"], 60, false, true]) isNotEqualTo []);
+            private _by = parseNumber (_near isNotEqualTo []) + parseNumber ((_houses findIf {(_x distance2D _m) < 60}) >= 0 || {(nearestTerrainObjects [_m, ["HOUSE", "BUILDING"], 60, false, true]) isNotEqualTo []});
             _sites pushBack [_m, _places, "ROW", 20 * _by];
         };
     };
