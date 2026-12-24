@@ -67,6 +67,10 @@ _wp setWaypointCompletionRadius 20;
     ["supplyTarget", objNull], ["supplyWp", _wp select 1], ["supplyArrive", -1], ["errand", _errand]
 ];
 _rec deleteAt "parkTry";
+// (to notice one that is lost: AIC_fnc_errandPause)
+if (_kind in ["EVAC", "AHEAD", "MEET"]) then {
+    (_cmd getOrDefault ["errandsOut", createHashMap, true]) set [hashValue _grp, [_kind, (_errand getOrDefault ["squads", []]) param [0, _errand get "pos"], _truck, _grp]];
+};
 private _via = _errand getOrDefault ["via", []];
 if (_via isEqualTo []) then {
     [_cmd, _grp, _to, [], "supplyWp"] call AIC_fnc_safeRoads;
