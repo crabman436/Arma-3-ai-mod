@@ -48,7 +48,7 @@ change needs: `python tests/choose-tests.py`.
 | t_front_truck | ? | in calm times a truck stands near the front (AIC_fnc_frontTrucks): one of two, at the place with the most squads, and the main base keeps the other; it drives there, parks and is the one a squad there gets; when the place is ... |
 | t_set_down | ? | squads set down for an attack go on towards it, not back after the vehicle that brought them (AIC_fnc_transportCycle, AIC_fnc_orderAssault): two in trucks that drive home, one with an APC, half a squad on a tank, all for the ... |
 | t_drop_behind | ? | trucks set squads down behind the assembly area, not at the edge of the place that is attacked (setting "dropBehind", AIC_fnc_dropBehind) |
-| t_drops_apart | ? | vehicles set squads down apart from each other, and not where shells have just killed men (setting "dropsApart", AIC_fnc_dropApart, AIC_fnc_dropShort) |
+| t_drops_apart | 1.5 | vehicles set squads down apart from each other, out of view of the town where the ground allows it, and not where shells have just killed men (setting "dropsApart", AIC_fnc_dropApart, AIC_fnc_dropShort) |
 | t_column | 6.0 | order of march (AIC_fnc_loadingPlace, AIC_fnc_joinColumn, AIC_fnc_columnWatch): six squads with a vehicle each and two tanks leave the airfield for Stavros, 2.3 km away |
 | t_safe_road | 4.8 | roads round the places the enemy holds (setting "safeRoads", AIC_fnc_safeRoads): a truck with a squad, an armed car and a truck for the wounded go from the airfield to a place 2 to 4 km away |
 | t_shut_road | 0.5 | no road to an attack but past other places the enemy holds (setting "shutRoads", AIC_fnc_safeRoads): the map of the battle in which five gun cars were lost that way |

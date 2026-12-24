@@ -2,7 +2,8 @@
 // AIC_fnc_dropApart, AIC_fnc_dropShort). Five trucks from the same side to one assembly area in front of Athira:
 // setting off, some get the same drop, on, none is within 60 m of another. Then real shells of an enemy mortar kill
 // men at the drop of a truck that is on its way: it stops short, the squad gets off there, and a new ride does not
-// go there either. What happens when there is no free spot at all, and when the shells are three minutes old
+// go there either. One in view of the town goes behind the next rise. What happens when there is no free spot at all,
+// and when the shells are three minutes old
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "DROPSAPART";
 private _place = [14039, 18730, 0];
@@ -69,6 +70,28 @@ private _new = call _fnc_drops;
     format ["all behind the assembly area (%1 m from the middle of the town): %2 m, %3 m from the assembly area", round (_stage distance2D _place), _new apply { round (_x distance2D _place) }, _new apply { round (_x distance2D _stage) }]] call AIC_T_check;
 private _ways = _new apply { round (([[getPosATL ((_rides select 0) select 0)], _x, "car"] call AIC_T_roadWay) select 0) };
 [_id, (_ways findIf { _x >= 1e9 }) < 0, format ["there is a way to each of them (%1 m)", _ways]] call AIC_T_check;
+// a spot 850 m from the middle that the town sees, with a road within 300 m that it does not see (the terrain only)
+private _fnc_sees = {
+    params ["_p"];
+    private _top = AGLToASL [_p select 0, _p select 1, 2.5];
+    private _edge = _place getPos [240, _place getDir _p];
+    !terrainIntersectASL [_top, AGLToASL [_place select 0, _place select 1, 8]] || { !terrainIntersectASL [_top, AGLToASL [_edge select 0, _edge select 1, 2]] }
+};
+private _open = [];
+private _hidden = 0;
+for "_b" from 0 to 345 step 15 do {
+    private _p = _place getPos [850, _b];
+    if (_open isEqualTo [] && { !surfaceIsWater _p } && { [_p] call _fnc_sees }) then {
+        _hidden = { (_x distance2D _place) >= 850 && { !((getRoadInfo _x) param [2, false]) } && { !([getPosATL _x] call _fnc_sees) } } count (_p nearRoads 280);
+        if (_hidden > 0) then { _open = [_p select 0, _p select 1, 0] };
+    };
+};
+if (_open isEqualTo []) then { [_id, "no spot in the town's view with a hidden road near it"] call AIC_T_skip } else {
+    _c set ["drops", []];
+    private _q = [_c, (_rides select 0) select 1, _open, _place, 850, _oid] call AIC_fnc_dropApart;
+    [_id, !([_q] call _fnc_sees) && { (_q distance2D _place) >= 849 } && { (_q distance2D _open) <= AIC_DROP_SEARCH + 40 },
+        format ["a drop the town looks at: the truck stops out of its view (seen: %1), %2 m from there, %3 m from the middle; %4 pieces of road were hidden", [_q] call _fnc_sees, round (_q distance2D _open), round (_q distance2D _place), _hidden]] call AIC_T_check;
+};
 // a vehicle that stands at one of them, of nobody's
 _c set ["drops", []];
 private _parked = createVehicle ["C_Van_01_transport_F", _new select 0, [], 0, "NONE"];
@@ -150,10 +173,14 @@ private _any = [_c, _g, _drop, _place, _stage distance2D _place, _oid] call AIC_
 [_id, count _any == 3 && { !surfaceIsWater _any } && { (_any distance2D _drop) <= AIC_DROP_SEARCH + 50 }, format ["no free spot anywhere: it still gets one, %1 m from the usual one", round (_any distance2D _drop)]] call AIC_T_check;
 _c set ["drops", []];
 { ((_x select 1) call _fnc_rec) deleteAt "dropPos"; deleteVehicle (_x select 0) } forEach _rides;
-_c set ["shelled", (_c get "shelled") apply { [_x select 0, time - AIC_SHELLED_TIME - 1] }];
+private _old3 = (_c get "shelled") apply { [_x select 0, time - AIC_SHELLED_TIME - 1] };
+_c set ["shelled", []];
 sleep 1;
-private _late = [_c, _g, _drop, _place, _stage distance2D _place, _oid] call AIC_fnc_dropApart;
-[_id, (_late distance2D _drop) < 1, format ["three minutes after the shells: the usual drop again (%1 m from it)", round (_late distance2D _drop)]] call AIC_T_check;
+private _fnc_late = { _c set ["drops", []]; [_c, _g, _drop, _place, _stage distance2D _place, _oid] call AIC_fnc_dropApart };
+private _none = call _fnc_late;
+_c set ["shelled", _old3];
+private _late = call _fnc_late;
+[_id, _old3 isNotEqualTo [] && { (_late distance2D _none) < 1 }, format ["three minutes after the shells: the same drop as without any (%1 m apart; %2 m from the first one)", round (_late distance2D _none), round (_late distance2D _drop)]] call AIC_T_check;
 
 { { deleteVehicle _x } forEach (units (_x select 1) + units (_x select 2)) } forEach _rides;
 { deleteVehicle _x } forEach (_men + [_gunner, _mortar]);

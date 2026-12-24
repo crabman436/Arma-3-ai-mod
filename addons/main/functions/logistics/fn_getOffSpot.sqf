@@ -18,7 +18,7 @@
  *   1: ARRAY   - points of the road, the one nearest to the enemy first
  *                (AIC_fnc_safeRoute)
  *   2: STRING  - class of the truck
- *   3: ARRAY   - (optional) spots that are taken: 40 m from each, default []
+ *   3: ARRAY   - (optional) spots that are taken: AIC_DROP_APART m from each, default []
  *   4: ARRAY   - (optional) limits of the walk: [[position, m], ...], not
  *                farther than that from any of them, default []
  *   5: ARRAY   - (optional) where the squad walks from there: what
@@ -53,7 +53,8 @@ private _fnc_shot = {
 private _fnc_free = {
     params ["_q"];
     private _free = _q findEmptyPosition [0, 15, _type];
-    if (_free isEqualTo [] || {surfaceIsWater _free} || {((surfaceNormal _free) select 2) < 0.94}) exitWith {[]};
+    if (_free isEqualTo [] || {surfaceIsWater _free} || {((surfaceNormal _free) select 2) < 0.94}
+        || {(_taken findIf {(_x distance2D _free) < AIC_DROP_APART}) >= 0}) exitWith {[]};
     [_free select 0, _free select 1, 0]
 };
 private _found = [];
@@ -71,7 +72,7 @@ private _last = [];
     {
         private _q = _p getPos [_x select 0, _dir + (_x select 1)];
         _q set [2, 0];
-        if (surfaceIsWater _q || {(_taken findIf {(_x distance2D _q) < 40}) >= 0} || {(_limits findIf {((_x select 0) distance2D _q) > (_x select 1)}) >= 0}) then {continue};
+        if (surfaceIsWater _q || {(_limits findIf {((_x select 0) distance2D _q) > (_x select 1)}) >= 0}) then {continue};
         if (_open || {[_q] call _fnc_shot}) then {
             private _m = selectMin (_places apply {((_x select 0) distance2D _q) - (_x select 1)});
             if (_m >= AIC_ROAD_OFF) then {_rest pushBack [-_m, count _rest, _q]};
