@@ -383,6 +383,31 @@ for "_i" from 1 to 2 do { [_c] call AIC_fnc_assaultCycle };
 _town set ["attackNeed", 5];
 [_id, _set2 && { call _fnc_stay } && { !("hHour" in _main) } && { !("hHour" in _support) }, format ["both had their hour, the main attack is too weak after all: the supporting one gets no hour of its own (both waited for it before: %1; now %2)", _set2, call _fnc_both]] call AIC_T_check;
 
+// (the hour of the supporting one has come, and in the same cycle the main one is found too weak. Once with each of
+// the two as the main attack: which of them the commander comes to first in his list of attacks is chance)
+private _op = _c get "operation";
+private _inTurn = [_town, _side] apply {
+    private _mainObj = _x;
+    _op set ["main", _tid];
+    _op set ["supports", [_sid]];
+    [[0, 1000, 1000, 1000], [0, 0]] call _fnc_two;
+    { [_x, _town, 0] call _fnc_at } forEach [1, 2, 3];
+    _op set ["main", _mainObj get "id"];
+    _op set ["supports", [_tid, _sid] - [_mainObj get "id"]];
+    {
+        _x params ["_as", "_obj"];
+        _as set ["hReady", time - AIC_HHOUR_WAIT - 100];
+        _as set ["hHour", time + ([-1, AIC_HHOUR_SUPPORT - 1] select (_obj isEqualTo _mainObj))];
+    } forEach [[_main, _town], [_support, _side]];
+    _mainObj set ["attackNeed", 100];
+    [_c] call AIC_fnc_assaultCycle;
+    _mainObj set ["attackNeed", 5];
+    [call _fnc_stay, [_main getOrDefault ["state", "-"], _support getOrDefault ["state", "-"]]]
+};
+_op set ["main", _tid];
+_op set ["supports", [_sid]];
+[_id, (_inTurn findIf { !(_x select 0) }) < 0, format ["the hour of the supporting attack has come, but the main one is found too weak in that moment: it does not go in alone, whichever of the two is the main one (%1)", _inTurn]] call AIC_T_check;
+
 // (three minutes away: a supporting attack waits for squads on foot AIC_ASSAULT_MAX_WAIT s at most)
 [[0, 0, 0, 0], [0, 400, 400, 400]] call _fnc_two;
 [_main, AIC_HHOUR_WAIT_MAIN + 60] call _fnc_again;
