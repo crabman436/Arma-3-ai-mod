@@ -532,9 +532,6 @@ Without a setting:
   that is off by default for now: while mortars are being carried the assault
   does not wait until their last shells are down, and its men may be 150 m from
   the target by then. (Read in the code, not seen in the game.)
-- A group with `AIC_hold` joins no attack, but it does not stay where you
-  placed it: it may patrol or be sent to help close by (see "Keeping groups
-  out"). A repair is written, but it is not in this version.
 - Do not count on riflemen to stop a vehicle. The game marks the rounds of
   rifles and light machine guns in 5.56 and 6.5 mm for use against men only, so
   a squad with nothing else may let even a lorry drive by. Launchers and guns
