@@ -214,7 +214,8 @@ private _op = [_vid, [_farId]] call _fnc_op;
 [_id, (_op getOrDefault ["main", ""]) isEqualTo _farId, format ["the village is taken, the attack under way is the main attack now ('%1')", _op getOrDefault ["main", ""]]] call AIC_T_check;
 _op = [_vid, []] call _fnc_op;
 private _pause = (_c getOrDefault ["operationPause", -1]) - time;
-[_id, count _op == 0 && { _pause <= AIC_OP_PAUSE_PRESS }, format ["nothing else under way: a pause of %1 s", round _pause]] call AIC_T_check;
+// (+ 1: "time + 60" is rounded in the game's numbers, the difference can come out a hair above 60)
+[_id, count _op == 0 && { _pause < AIC_OP_PAUSE_PRESS + 1 }, format ["nothing else under way: a pause of %1 s", round _pause]] call AIC_T_check;
 _set set ["keepPressure", false];
 _op = [_vid, [_farId]] call _fnc_op;
 _pause = (_c getOrDefault ["operationPause", -1]) - time;
