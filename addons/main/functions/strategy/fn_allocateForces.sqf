@@ -1627,6 +1627,7 @@ private _walks = 0;
 private _attacksStaffed = 0;
 private _staffedAttackTargets = [];
 private _riddenTo = []; // attacks all of whose groups are still on a ride, or wait for it
+private _forMain = 0; // power the operation's main attack wants while it waits for its scout
 // running attacks (members or queued wave on it, riders, a live assault, or
 // >300 s bucket-held groups) keep their slots: a new attack scored above them
 // may not take one first and exceed _attackCap
@@ -1759,6 +1760,13 @@ private _fnc_release = {
         if (_isObjAttack && {!_queuedOn} && {
             if (_walkIn) then {_walks >= _walkCap} else {(_attacksStaffed + count _runningLeft) >= _attackCap}
         }) then {continue};
+        // a small army: the squads the main attack will need are not sent off to
+        // another place in the minutes its scout is out
+        if (_forMain > 0 && {_isObjAttack} && {!_queuedOn} && {!_walkIn}
+            && {([_target, call _fnc_remaining] call _fnc_freePower) < (_forMain + _required)}) then {
+            ["%1 plan: the attack on '%2' waits, its squads are for '%3' until the scout there reports", [_side, _tid, _opMain]] call AIC_fnc_log;
+            continue;
+        };
         // reconnaissance first: a new attack on an important objective nobody
         // has looked at lately waits for a scout (none to spare: it goes
         // ahead). Before the Jev hold and the feasibility test: scouting is
@@ -1768,6 +1776,7 @@ private _fnc_release = {
         if (_isObjAttack && {!_queuedOn} && {!_walkIn} && {[_target] call _fnc_needsRecon}) then {
             private _reconStep = [_target] call _fnc_sendScout;
             if (_reconStep != "" && {!([_target] call _fnc_marchNow)}) then {
+                if (_tid == _opMain && {(_now - (_op getOrDefault ["start", _now])) < AIC_MAIN_SCOUT_WAIT}) then {_forMain = _required};
                 if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
                     ["%1 plan: attack on %2 waits for a recon (%3)", [_side, _target get "name", _reconStep]] call AIC_fnc_log;
                 };

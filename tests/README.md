@@ -91,7 +91,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_regression.VR
 
-161 tests, 347 min.
+162 tests, 350 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -173,6 +173,7 @@ change needs: `python tests/choose-tests.py`.
 | t_need_note | ? | what the strength an attack needs is made of, for the log (AIC_fnc_needNote, objective "needFrom"): enemies seen in the place, near it, older sightings, men farther out who belong to the same group, what is remembered and ... |
 | t_spare_troops | ? | what no place needs joins the attacks (setting "spareTroopsAttack", AIC_fnc_allocateForces): 24 squads in a base that wants two |
 | t_small_army | ? | an army too small to guard every place it holds (setting "garrisonsFitArmy", AIC_fnc_garrisonStatus): three squads with a base and two places, one of them inside the base |
+| t_main_squads | ? | the squads of the main attack are not sent off to a supporting attack while a scout looks at its place (AIC_fnc_allocateForces, AIC_MAIN_SCOUT_WAIT): two squads and a car, the car scouts the main place |
 | t_hunt | 1.6 | somebody goes after an intruder (setting "huntIntruders", AIC_fnc_huntCycle / huntWatch): one enemy gun car drives into a base of ours |
 | t_early_alarm | ? | the alarm comes early (setting "earlyAlarm") |
 | t_sentry_news | ? | a sentry reports what he sees, not what he remembers (AIC_fnc_sentryWatch): an enemy in view of a town rings the alarm, and again a minute later while he stays |

@@ -124,6 +124,7 @@ User-tunable values are settings, not constants.
 | `AIC_FRONT_COMING`, `AIC_FRONT_COVER` | 2500, 180 | frontPostures, planned withdrawal: enemies within that many m count as coming; s the rear guard stays |
 | `AIC_FRONT_ATTACK`, `AIC_FRONT_RANGE` | 2.5, 3000 | frontPostures: attacked on local strength with this many times what is known there, counted within that distance (anti-air crews do not count) |
 | `AIC_OP_BEHIND` | 600 | operationCycle, `"frontTownsFirst"`: a place is behind another one when that lies within this (m) of the straight line to it from the nearest place of ours |
+| `AIC_MAIN_SCOUT_WAIT` | 300 | allocateForces: so long after an operation began (s) the power its main attack wants is not sent to another attack while a scout looks at the main one |
 | `AIC_OP_SUPPORT_RANGE`, `AIC_OP_SUPPORT_MASS`, `AIC_OP_RESERVE_SHARE`, `AIC_OP_RESERVE_WAIT` | 5000, 1.3, 0.2, 900 | operationCycle, allocateForces: supporting attacks within this of the main one; a supporting attack gets this times what it needs; share of the attack force held back; longest wait of the reserve after contact |
 | `AIC_OP_LOSS_LOW`, `AIC_OP_LOSS_HIGH`, `AIC_OP_LOSS_MEN` | 0.3, 0.5, 24 | operationCycle: share of its men lost (dead, badly wounded, prisoners) at which an operation is called off, at aggression 0 and 1, once this many were sent |
 | `AIC_OP_PAUSE_PRESS`, `AIC_OP_PRESS_LOSS` | 60, 0.75 | operationCycle, `"keepPressure"`: pause after a success instead of `AIC_OP_PAUSE_WON` while the losses are below this share of the limit |

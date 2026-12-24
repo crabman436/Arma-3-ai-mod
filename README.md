@@ -3234,7 +3234,8 @@ from the RPT:
   squads from the rear for the next place after a loss (`t_second_line`),
   the scout before a counter-attack (`t_careful_counter`), what the log says about the strength an attack needs (`t_need_note`),
   how much of the army stays back from the attacks (`t_spare_troops`),
-  an army too small to guard every place it holds (`t_small_army`),
+  an army too small to guard every place it holds (`t_small_army`), squads that
+  wait for the scout of their main attack (`t_main_squads`),
   an armed car in a base (`t_hunt`),
   an alarm that comes before the attack (`t_early_alarm`), for what the sentries see and not for what they
   remember (`t_sentry_news`), and the help that
