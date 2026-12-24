@@ -30,12 +30,15 @@ import shutil
 import stat
 import subprocess
 import sys
+import time
 
 TESTS = pathlib.Path(__file__).resolve().parent
 REPO = TESTS.parent
 PATCHES = TESTS / "old-bugs"
 README = PATCHES / "README.md"
 COPY = REPO / ".hemttout" / "prove" / "copy"
+RETRIES = 2  # more tries for a bug that could not be tested, after RETRY_S s each
+RETRY_S = 90
 HEADS = ("ID", "Player saw", "Repaired in", "Invented", "Files")
 
 
@@ -261,12 +264,18 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         for patch in patches:
             print(f"\n######## {patch.stem}", flush=True)
-            results[patch.stem] = catch(COPY, patch)
-            done = results[patch.stem]
+            done = catch(COPY, patch)
+            for _ in range(RETRIES):
+                if done["level"] != "not tested":
+                    break
+                # (most often another program needs the memory just now)
+                print(f"{patch.stem}: could not be tested ({done['by']}), again in {RETRY_S} s", flush=True)
+                stop_server(COPY)
+                time.sleep(RETRY_S)
+                done = catch(COPY, patch)
+            results[patch.stem] = done
             print(f"== {patch.stem}: {done['level']}, {done['seconds']:.0f} s: {done['by']}", flush=True)
             write_readme(results)
-            if done["level"] == "not tested":
-                break
     finally:
         if not a.no_game:
             stop_server(COPY)
