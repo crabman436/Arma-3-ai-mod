@@ -21,7 +21,7 @@
  *   stay ("AIC_hold"), nor a man on his way to his post; never with an enemy
  *   seen in the last AIC_EST_FRESH s within AIC_WOUND_FAR_DANGER m of the
  *   wounded or of the middle of the way; AIC_WOUND_FAR_TRIES times for one man at most (entry keys "searchAt",
- *   "searches").
+ *   "searches"). How each way ended: entry key "tripEnd" (AIC_fnc_treatMan).
  *
  * Parameters:
  *   0: HASHMAP - commander
