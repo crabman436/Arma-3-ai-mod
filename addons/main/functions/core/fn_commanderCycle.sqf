@@ -83,6 +83,8 @@ private _fnc_piece = {
 // 1-2. own forces
 [_cmd] call AIC_fnc_registerGroups; if (_prof) then { ["registerGroups"] call _fnc_prof; };
 [_cmd] call AIC_fnc_updateGroups; if (_prof) then { ["updateGroups"] call _fnc_prof; };
+// who was told to hold stays at its post
+[_cmd] call AIC_fnc_holdPosts; if (_prof) then { ["holdPosts"] call _fnc_prof; };
 
 // 2a. orders of earlier plans that fell due during the sleep (after the
 // group refresh: dead and broken groups are dropped from the queue)

@@ -54,6 +54,9 @@ private _order = [];
     if (!(_tp isEqualType []) || {count _tp < 2} || {(_tp distance2D _c) > _reach}) then {continue};
     private _leader = [_grp] call AIC_fnc_groupLeader;
     if (isNull _leader || {(_leader distance2D _c) > (_reach * 1.5)}) then {continue};
+    // (told to hold, group variable "AIC_hold": only a gun at its post)
+    private _hold = _x getOrDefault ["holdPost", []];
+    if (_hold isNotEqualTo [] && {(_hold distance2D _static) > AIC_HOLD_RADIUS}) then {continue};
     private _at = {alive _x && {alive (_x getVariable ["AIC_gunnerOf", objNull])}} count units _grp;
     _order pushBack [parseNumber ((_x getOrDefault ["cache", []]) isNotEqualTo []), [0, _at] select _even, _forEachIndex];
 } forEach _records;
