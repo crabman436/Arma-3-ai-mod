@@ -576,7 +576,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `garrisonLifeRange` | 1500 | `garrisonLife` and `baseLife` are only for places with a player within this many metres (0: for all places) |
 | `baseLife` | false | Off for now, until its last fault is repaired (the commanders of some tanks and APCs stay in their seats). On: where it is quiet, the crews of parked armed vehicles sit beside them while the gunner keeps watch, and man them at an alarm or an order. Repairs are done by men kneeling beside the vehicle and take longer the worse the damage is. Only with a player within `garrisonLifeRange`; for the crews also with `useVehicleParks` and `spreadParking` on |
 | `secureCaptured` | true | After a capture two squads search the buildings, those where the enemy was seen first. The defence faces the way he went, and worn-out squads are relieved by a fresh one from a base and go back for new men |
-| `convoyEscorts` | false | Off for now (see the known limits under "What is new"). Needs `limitedSupplies`. An armed vehicle of the main base drives ahead of a supply convoy. In an ambush it stays and fights while the truck turns round. For the next 45 minutes convoys take another road past that place, or go there only with an escort when there is none |
+| `convoyEscorts` | false | Off for now (see the known limits under "What is new"). Needs `limitedSupplies`. An armed vehicle of the main base drives ahead of a supply convoy. In an ambush it stays and fights while the truck turns round. For the next 45 minutes convoys whose road leads past that place take another one, or go there only with an escort when there is none |
 | `useMorale` | true | Groups have morale: losses and a fallen leader shake them, shaky groups get no new attacks, broken groups fall back to a rally point (see "Morale, rally points and reaction times") |
 | `orderDelay` | 1.0 | Multiplier on the time planned orders take to reach the groups; 0 = at once (the old behaviour) |
 | `commandPost` | true | The headquarters is a real place at the general's main base: a tent, a radio mast, a generator and two men. While it is destroyed or taken, orders and reports take at least twice as long (see "The command post"). Off: there is no such place, and nothing to lose |
@@ -1633,7 +1633,8 @@ shaken.
 
 **Supply convoys** (`limitedSupplies`). A base that runs short of something gets
 it from the main base, one truck at a time. The truck does not take a road with
-enemies known near it. With `convoyEscorts` (off for now, see the known limits under "What is new") convoys are safer:
+enemies known near it. What counts is the road it really drives, also where that
+bends far away from the straight line. With `convoyEscorts` (off for now, see the known limits under "What is new") convoys are safer:
 
 - An armed vehicle drives about 50 m ahead of the truck: a motorised or
   mechanised group of the main base at 70 % strength or more, not its
@@ -1756,7 +1757,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `freeStuckVehicles` | true | A vehicle stuck on something small (a runway light, a bollard) backs off; if that does not help and no player is within 200 m, it is set on clear ground beside it, at last on the nearest road |
 | `spreadParking` | true | Parked vehicles are spread over the place on small sites (by buildings, along streets, in short rows) instead of standing in one motor pool |
 | `spreadGroups` | true | Infantry groups that bunch up are spread out |
-| `limitedSupplies` | true | Every base has a store of fuel, ammunition, spare parts and replacements. Supplies from outside reach only the main base; trucks take them on to the others, not along a road with enemies near it (off: bases never run out) |
+| `limitedSupplies` | true | Every base has a store of fuel, ammunition, spare parts and replacements. Supplies from outside reach only the main base; trucks take them on to the others, not along a road with enemies near it. What counts is the road that is driven, not the straight line between the bases (off: bases never run out) |
 | `supplyDepots` | true | Stacks beside the supply spots of a base show how much ammunition, fuel and spare parts it has in store. They can be blown up, and who takes the base gets the rest (needs `limitedSupplies` and the supply spots, so `useVehicleParks` and `spreadParking`). Off: nothing to be seen, and each side has a store of its own at a base, 70 % full when it takes it |
 | `useSupplyTrucks` | true | Repair, fuel and ammo trucks are sent to vehicles that need them (off: they only serve vehicles that come to them, see `supplyPoints`) |
 | `carefulTrucks` | true | Supply trucks at an aircraft: one place each, 15 km/h on the last 50 m, clear of wings, rotor and nose, and they wait for their turn (off: all drive at full speed to the nearer side of it) |
