@@ -89,24 +89,3 @@ _hRec set ["airStart", time - 100];
 [_c] call AIC_fnc_transportCycle;
 private _task = _sRec getOrDefault ["task", ""];
 [_id, _ok && {!_early} && {_started} && {_task isNotEqualTo "TRANSPORTED"}, format ["a helicopter that stays on its pad is started again after 90 s (%1, at once: %2) and called off 90 s later (the squad: %3)", _started, _early, _task]] call AIC_T_check;
-
-// measured, not checked: a pilot waits on his pad for men who are ordered into his helicopter far away (what
-// AIC_fnc_rideGetIn has cured). Does he take off by himself, and if not, does the second start get him into the air?
-(driver _air) enableAI "MOVE";
-private _fnc_up = {
-    params ["_max"];
-    private _t1 = time;
-    waitUntil {sleep 1; ((getPosATL _air) select 2) > 10 || {time - _t1 > _max}};
-    if (((getPosATL _air) select 2) > 10) then {round (time - _t1)} else {-1}
-};
-_ok = [_c, _heli select 1, _sq, _goal, "ATTACK", _goal, ""] call AIC_fnc_orderTransport;
-{_x assignAsCargo _air} forEach units _sq;
-(units _sq) orderGetIn true;
-private _alone = [60] call _fnc_up;
-private _again = -1;
-if (_alone < 0) then {
-    _sRec set ["phaseTime", time - 100];
-    [_c] call AIC_fnc_transportCycle;
-    _again = [60] call _fnc_up;
-};
-diag_log text format ["AIC_TEST|%1|RESULT|men ordered in 900 m away (ordered: %2, still a ride: %3, started again: %4)|in the air by itself after %5 s, after the second start after %6 s (-1: not in 60 s)", _id, _ok, (_sRec getOrDefault ["task", ""]) isEqualTo "TRANSPORTED", "airStart" in _hRec, _alone, _again];

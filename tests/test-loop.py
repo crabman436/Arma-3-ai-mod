@@ -260,7 +260,7 @@ class Planning(unittest.TestCase):
         many = [made(f"t_{i}", minutes=0.1) for i in range(20)]
         got = loop.pick_quick(many, [(1.0, t, []) for t in many], False, True)
         self.assertLessEqual(sum(map(loop.seconds_of, got)), loop.QUICK_GAME_S)
-        self.assertEqual(len(got), 5)
+        self.assertEqual(len(got), 7)
 
     def test_situations_when_the_planning_changed(self):
         self.assertIn("t_sit_one", self.names("quick", planning=True)[1])

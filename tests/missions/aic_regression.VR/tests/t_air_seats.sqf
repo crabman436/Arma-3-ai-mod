@@ -1,4 +1,4 @@
-// a helicopter lifts off with the last man in, a few seconds before the cycle sees it. A man in a seat of the crew
+// AIC_fnc_transportCycle: a helicopter lifts off with the last man in, a few seconds before the cycle sees it. A man in a seat of the crew
 // (the gun of a dead door gunner) changes over to one for passengers on the ground, and never in the air: he would
 // be put out, and fall if he found no other seat
 #include "\z\aic\addons\main\script_component.hpp"
