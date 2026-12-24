@@ -69,8 +69,23 @@ while { time - _t0 < _dur && { !(_watch get "stopped") } } do {
             private _at = getPosATL leader _g;
             private _to = _y getOrDefault ["taskPos", []];
             private _row = _still getOrDefault [_key, [_at, time, 0, ""], true];
-            // (it stands: less than 15 m in this time, on foot, no enemy near, more than 100 m to go)
-            private _goes = _to isNotEqualTo [] && { (_to distance2D _at) > 100 } && { !(_task in ["IDLE", "TRANSPORT"]) };
+            // (it stands: less than 15 m in this time, no enemy near, more than 100 m to go. Who defends has got there
+            // when he is in the ground round his post, or in the place if it has no posts: AIC_fnc_monitorOrders. A parked
+            // vehicle stands where AIC_fnc_parkVehicles put it)
+            private _reach = 100;
+            if (_task isEqualTo "DEFEND") then {
+                private _obj = _y getOrDefault ["objective", ""];
+                private _post = _y getOrDefault ["defendPost", []];
+                if (count _post >= 2 && { (_y getOrDefault ["defendSectorObj", ""]) isEqualTo _obj }) then {
+                    _to = _post;
+                    _reach = 100 max ((_y getOrDefault ["defendPostR", 0]) + 25);
+                } else {
+                    private _places = (_c getOrDefault ["objectives", []]) select { (_x getOrDefault ["id", ""]) isEqualTo _obj };
+                    if (_places isNotEqualTo []) then { _reach = 100 max (((_places select 0) getOrDefault ["radius", 100]) min 200) };
+                };
+                if ((_y getOrDefault ["inPark", false]) isEqualTo true) then { _to = [] };
+            };
+            private _goes = _to isNotEqualTo [] && { (_to distance2D _at) > _reach } && { !(_task in ["IDLE", "TRANSPORT"]) };
             if (!_goes || { (_at distance2D (_row select 0)) > 15 } || { (behaviour leader _g) isEqualTo "COMBAT" }) then {
                 _row set [0, _at];
                 _row set [1, time];

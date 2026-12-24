@@ -380,6 +380,11 @@ AIC_T_sitBuild = {
             _u
         };
         if (_leader >= 0 && { _leader < count _units }) then { _g selectLeader (_units select _leader) };
+        // (men at a place's guns, as AIC_fnc_manGun has them: the squad stays infantry and can be sent away)
+        private _atGuns = _units select { (objectParent _x) isKindOf "StaticWeapon" };
+        if (count _atGuns < count _units) then {
+            { _x setVariable ["AIC_gunnerOf", objectParent _x]; (objectParent _x) setVariable ["AIC_gunner", _x] } forEach _atGuns;
+        };
         { _x disableAI "ALL"; _x enableSimulationGlobal false; } forEach _units;
         _groups set [format ["%1 %2", _sideName, _id], _g];
         _names set [hashValue _g, format ["%1 %2", _sideName, _id]];
@@ -427,6 +432,15 @@ AIC_T_sitBuild = {
             };
             { _rec set [_x select 0, [_x select 1, _x select 0, _groups] call AIC_T_sitDec] } forEach _record;
         } forEach ([_sd, "groups", []] call AIC_T_sitGet);
+        // the command post whose staff is in the records (its tent and mast are not rebuilt), else a second staff
+        // would be told off; without one the first cycle sets the post up, as in a battle that starts
+        {
+            if ((_y getOrDefault ["task", ""]) isEqualTo "STAFF") then {
+                private _g = _y get "group";
+                _c set ["commandPost", createHashMapFromArray [["base", _y getOrDefault ["objective", ""]], ["pos", +(_y get "taskPos")],
+                    ["staff", _g], ["staffMen", units _g], ["vital", []], ["objects", []]]];
+            };
+        } forEach _gd;
         private _contacts = ([_sd, "enemies", []] call AIC_T_sitGet) apply {
             private _k = createHashMap;
             { _k set [_x select 0, [_x select 1, _x select 0, _groups] call AIC_T_sitDec] } forEach _x;

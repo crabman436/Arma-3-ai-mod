@@ -132,7 +132,7 @@ def stem(path: str) -> str:
 def parse(text: str, asked: list[str] | None = None) -> Result:
     """Reads a log. asked: the tests that should have run (their names); those that did not stand in .missing."""
     out = Result()
-    lines = text.replace("\r\n", "\n").split("\n")
+    lines = re.sub(r"\r+\n", "\n", text).split("\n")
     test, since, now = "", 0, 0
 
     def close() -> None:
@@ -189,7 +189,7 @@ def main() -> int:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     bad = 0
     for name in sys.argv[1:]:
-        result = parse(pathlib.Path(name).read_text(encoding="utf-8", errors="replace"))
+        result = parse(pathlib.Path(name).read_bytes().decode("utf-8", "replace"))
         print(f"== {name}\n{result.report()}")
         bad |= not result.ok
     return int(bad)

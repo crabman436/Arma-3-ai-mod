@@ -735,7 +735,7 @@ def _wait(number: int, present: list[str], wanted: list[str], log: pathlib.Path,
             (STATE / "touched").touch()
             touched = now
     text = _read_log(log, offset)
-    (STATE / "last.rpt").write_text(text, "utf-8")
+    (STATE / "last.rpt").write_text(text, "utf-8", newline="")
     (STATE / "touched").touch()
     # what ran before the order was taken (the start of a mission that is loaded again) has no tests in it
     result = aic_results.parse(_short_paths(text), present)
