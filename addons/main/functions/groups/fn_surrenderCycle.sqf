@@ -192,10 +192,13 @@ private _gave = 0;
         private _broken = (_rec getOrDefault ["brokenUntil", -1]) > _now || {(_rec getOrDefault ["strength", 1]) <= AIC_SURRENDER_LEFT};
         if (!_broken || {_enemies isEqualTo []}) exitWith {};
         private _men = (units _g) select {alive _x};
-        if (_men isEqualTo [] || {(_men findIf {isPlayer _x || {!isNull objectParent _x}}) >= 0}) exitWith {};
-        private _empty = if (_ammoOn) then {([_g] call AIC_fnc_squadAmmo) < AIC_AMMO_OUT} else {
+        // the last ones in a lost place, after a long quiet (AIC_fnc_holdOut)
+        private _over = ((_rec getOrDefault ["holdOut", createHashMap]) getOrDefault ["giveUp", false]) isEqualTo true;
+        // (nobody gives up in a vehicle; those last ones leave their static guns for it)
+        if (_men isEqualTo [] || {(_men findIf {isPlayer _x || {!isNull objectParent _x && {!_over || {!((objectParent _x) isKindOf "StaticWeapon")}}}}) >= 0}) exitWith {};
+        private _empty = _over || {if (_ammoOn) then {([_g] call AIC_fnc_squadAmmo) < AIC_AMMO_OUT} else {
             (_men findIf {private _u = _x; (_u ammo (primaryWeapon _u)) > 0 || {((magazines _u) findIf {_x in (compatibleMagazines [primaryWeapon _u, "this"])}) >= 0}}) < 0
-        };
+        }};
         if (!_empty) exitWith {};
         private _pos = getPosATL ([_g, false] call AIC_fnc_groupLeader);
         // the enemies round it: how strong, and is there a way out
@@ -209,18 +212,18 @@ private _gave = 0;
             _dirs pushBack (_pos getDir _p);
             _bySide set [str _s, (_bySide getOrDefault [str _s, 0]) + _pw];
         } forEach _enemies;
-        if (_sum < AIC_SURRENDER_ODDS * ((_rec getOrDefault ["power", 1]) max 0.5) || {count _dirs < 2}) exitWith {};
+        if (_dirs isEqualTo [] || {!_over && {_sum < AIC_SURRENDER_ODDS * ((_rec getOrDefault ["power", 1]) max 0.5) || {count _dirs < 2}}}) exitWith {};
         _dirs sort true;
         private _gap = 360 - (_dirs select -1) + (_dirs select 0);
         for "_i" from 1 to (count _dirs - 1) do {_gap = _gap max ((_dirs select _i) - (_dirs select (_i - 1)))};
-        if (_gap > AIC_SURRENDER_GAP) exitWith {};
-        if ((_records findIf {
+        if (!_over && {_gap > AIC_SURRENDER_GAP}) exitWith {};
+        if (!_over && {(_records findIf {
             private _o = _x get "group";
             _o isNotEqualTo _g && {(_x getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH", "ARMOR"]} && {
                 private _l = [_o, false] call AIC_fnc_groupLeader;
                 !isNull _l && {(_l distance2D _pos) < AIC_SURRENDER_RANGE}
             }
-        }) >= 0) exitWith {};
+        }) >= 0}) exitWith {};
         _done = false;
         // (disarmed and moved into a group of their own in one go: that takes men who are local)
         private _home = [_rec, 180] call AIC_fnc_callHome;
@@ -238,6 +241,7 @@ private _gave = 0;
         private _name = groupId _g; // (the group is gone once its men have left it)
         {
             _x setVariable ["AIC_prisoner", true];
+            if (!isNull objectParent _x) then {[_x, "moveOut"] call AIC_fnc_do};
             [_x, "surrender", true] call AIC_fnc_do;
         } forEach _men;
         [_g] call AIC_fnc_clearWaypoints;
@@ -254,7 +258,9 @@ private _gave = 0;
         ];
         isNil {_holder set ["prisoners", (_holder getOrDefault ["prisoners", []]) + [_prisoners]]; true};
         _gave = _gave + 1;
-        ["%1: %2 surrenders to %3 at %4: %5 men left, no ammunition, enemies all round", [_side, _name, _captor, mapGridPosition _pos, count _men]] call AIC_fnc_log;
+        ["%1: %2 surrenders to %3 at %4: %5 men left, %6", [
+            _side, _name, _captor, mapGridPosition _pos, count _men, ["no ammunition, enemies all round", "the place is lost and nobody comes"] select _over
+        ]] call AIC_fnc_log;
     };
     if (_done) then {_rec deleteAt "giveUpSince"};
 } forEach _records;

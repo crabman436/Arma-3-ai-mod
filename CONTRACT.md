@@ -329,6 +329,7 @@ when, repeated only after `AIC_REPORT_HOLD_REPEAT` s, and `"reserves"`),
 | `"maxAutoObjectives"` | 12 | cap for auto-generated objectives (nearest to HQ) |
 | `"excludePlayerGroups"` | true | never command groups that contain players |
 | `"crewsGoHome"` | true | crews without their vehicle go home and stay out of the attacks until they have one again (`AIC_fnc_updateGroups`; needs `"useMorale"`, `"recoverBroken"`) |
+| `"holdHouses"` | true | a squad in the houses of its own place stands more losses and leaves only when the way out is free (`AIC_fnc_inHouses`, `AIC_fnc_holdOut`) |
 | `"fallBackTogether"` | true | squads that break in the same fight share a rally spot, are covered by their neighbours and become one squad there (`AIC_fnc_rallySpot`, `AIC_fnc_coverRetreat`, `AIC_fnc_joinRemnants`) |
 | `"tradeBlocks"` | true | squads sent into a large town trade their blocks when that saves way (`AIC_fnc_tradeBlocks`) |
 | `"steadyMarch"` | true | squads on foot end a march for real contact only (`AIC_fnc_marchContact`) and take it up again afterwards; off: any contact ends it |
@@ -1457,6 +1458,16 @@ A place whose built-up area is wider than `AIC_POST_LARGE` (200 m) is held in po
 - `AIC_fnc_garrisonBlock`: skips `"lostBlocks"`; record `"takeBlock"` (block id, used once) names the block to take.
 - `AIC_fnc_garrisonVehicles`: record `"townReserve"` (bool): one in `AIC_RESERVE_EVERY` 4 vehicle groups of a place with blocks takes the street post nearest the middle.
 - Test: `aic_city.Altis` `t_defence`.
+
+# Men in houses hold on 2026-12-23 (as built)
+
+- Setting `"holdHouses"` (true). Constants `AIC_HOLDOUT_*` (`script_component.hpp`).
+- `AIC_fnc_inHouses` (groups) — `[commander, group, record] call` → BOOL. INF on DEFEND at a place that is owned, or contested with `"prevOwner"` the own side; at least `AIC_HOLDOUT_POSTS` 0.5 of the living men within `AIC_HOLDOUT_AT_POST` 5 m of their `"AIC_buildingPos"` or on a static weapon, or it was so within `AIC_HOLDOUT_MOVE` 120 s (record `"housedAt"`). Never with a player in it or `"AIC_hold"`.
+- `AIC_fnc_updateGroups`: in houses the morale target takes 0.05 instead of 0.1 for each tenth lost, nothing for being under fire, and gets `AIC_HOLDOUT_MORALE` 0.1; `allowFleeing` 0. A squad that breaks, and every record with `"holdOut"` each cycle, goes through `AIC_fnc_holdOut` first; only when that says false does it get its RETREAT.
+- `AIC_fnc_holdOut` (groups) — `[commander, group, record] call` → BOOL (true: it stays). Record `"holdOut"` = {`"objective"`, `"since"`, `"quietSince"`, `"ammo"`, `"giveUp"`}; while it is there `"brokenUntil"` is kept `AIC_HOLDOUT_BROKEN` 90 s ahead. Also asked by `AIC_fnc_allocateRetreats` for a squad at `"retreatThreshold"`. Leaves: not hit for 30 s, no enemy on the ground (seen within `AIC_EST_FRESH` s) within `AIC_HOLDOUT_CLEAR` 200 m or within `AIC_HOLDOUT_WAY` 300 m of the first kilometre to its rally spot, no aircraft within `AIC_HOLDOUT_AIR` 2500 m; in the dark half of it, aircraft ignored. Over: place owned and nobody attacks. Lost place and `AIC_HOLDOUT_QUIET` 600 s without a shot: leaves in the dark, `"giveUp"` by day (`AIC_fnc_surrenderCycle` then asks neither for empty rifles nor for odds, and takes them off their static guns).
+- Records with `"holdOut"` are left alone by `AIC_fnc_allocateForces`, `AIC_fnc_availableGroups`, `AIC_fnc_garrisonCycle` (homes, donors), `AIC_fnc_townDefence` (fall back) and, in a place with blocks, `AIC_fnc_frontPostures`.
+- `AIC_fnc_takeNextBlock` (orders) — `[commander, group, record, objective, enemies [[position, power], ...]] call` → block id or `""`. Taken out of `AIC_fnc_townDefence` step 2: choice of the block, `"lostBlocks"`, `"fallbackTime"`, smoke, the DEFEND order.
+- Test: `aic_city.Altis` `t_hold_houses`.
 
 # Town assaults 2026-12-22 (as built, I08 step 6)
 

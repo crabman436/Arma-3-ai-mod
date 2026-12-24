@@ -79,6 +79,9 @@ createHashMapFromArray [
     // the reserve counter-attacks lost blocks (AIC_fnc_townDefence); off: a
     // squad holds its block until its strength is down to "retreatThreshold"
     ["defenceInDepth", true],
+    // a squad in the houses of its own place stands more losses, and when it breaks it
+    // takes the next block or stays until the way out is free (AIC_fnc_holdOut)
+    ["holdHouses", true],
     // squads sent into a large town trade their blocks when that saves way
     // (AIC_fnc_tradeBlocks); off: first come, first served
     ["tradeBlocks", true],

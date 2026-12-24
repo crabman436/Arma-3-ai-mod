@@ -49,6 +49,8 @@ class CfgFunctions
             class woundedPoint {};
             class manSurrender {};
             class surrenderCycle {};
+            class inHouses {};
+            class holdOut {};
             class availableGroups {};
             class attachGroupEHs {};
             class groupEngaged {};
@@ -179,6 +181,7 @@ class CfgFunctions
             class marchContact {};
             class splitForAttack {};
             class townDefence {};
+            class takeNextBlock {};
             class tradeBlocks {};
             class orderRecon {};
             class rallyPoint {};

@@ -11,6 +11,8 @@
         sent on a RETREAT to where it stands: ground groups DEFEND their own
         position (objective "", kept from cycle to cycle), aircraft are only
         marked handled.
+        A squad in the houses of a place of its side that is attacked stays
+        there until the way out is free (AIC_fnc_holdOut).
         Mutates _plan and _handled in place.
 
     Parameters:
@@ -56,6 +58,7 @@ params [
 if (count _cmd == 0) exitWith { _plan };
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
+private _useMorale = ([_cmd, "useMorale"] call AIC_fnc_getSetting) isEqualTo true;
 private _quietCache = createHashMap;
 private _fnc_quietOwn = {
     params ["_o"];
@@ -102,6 +105,13 @@ private _fnc_assign = {
     if (_recover isEqualType createHashMap && { count _recover > 0 }) then { _handled set [_hv, true]; continue };
     private _strength = _rec getOrDefault ["strength", 1];
     if !(_strength isEqualType 0) then { _strength = 1; };
+
+    // in the houses of its own place it leaves only when the way out is free
+    // (asked by AIC_fnc_updateGroups for one that broke)
+    private _holds = "holdOut" in _rec;
+    if ((_holds || { _task == "DEFEND" && { _strength <= _retreatThreshold } }) && {
+        (_holds && { _useMorale }) || { [_cmd, _grp, _rec] call AIC_fnc_holdOut }
+    }) then { _handled set [_hv, true]; continue };
 
     if (_strength <= _retreatThreshold || { _task == "RETREAT" }) then {
         private _lpos = getPosATL _leader;

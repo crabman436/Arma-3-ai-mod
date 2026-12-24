@@ -241,8 +241,9 @@ private _sentHome = 0;
 {
     _x params ["_grp", "_rec"];
     private _task = _rec getOrDefault ["task", "IDLE"];
-    // a broken group gathering and being taken home (AIC_fnc_recoverCycle) is sent nowhere
-    if (_task in _settleTasks && { count (_rec getOrDefault ["recover", createHashMap]) == 0 }) then {
+    // a broken group gathering and being taken home (AIC_fnc_recoverCycle) is sent nowhere,
+    // nor is one that holds out in its houses (AIC_fnc_holdOut)
+    if (_task in _settleTasks && { count (_rec getOrDefault ["recover", createHashMap]) == 0 } && { !("holdOut" in _rec) }) then {
         private _home = _rec getOrDefault ["home", ""];
         if !(_home isEqualType "") then { _home = ""; };
         private _leader = [_grp] call AIC_fnc_groupLeader;
@@ -429,8 +430,8 @@ if (_maxMoves > 0 && { _deficits isNotEqualTo [] }) then {
         && { !((hashValue _grp) in _queued) }
         && { (_rec getOrDefault ["task", "IDLE"]) in _settleTasks }
         && { (_rec getOrDefault ["strength", 1]) > _threshold }
-        // a broken group gathering or on its way home (AIC_fnc_recoverCycle)
-        && { count (_rec getOrDefault ["recover", createHashMap]) == 0 }
+        // a broken group gathering or on its way home (AIC_fnc_recoverCycle), or holding out
+        && { count (_rec getOrDefault ["recover", createHashMap]) == 0 && { !("holdOut" in _rec) } }
         // transfer cooldown: a group that changed home recently stays put
         && { (time - (_rec getOrDefault ["homeTime", -1e6])) >= _COOLDOWN }
         // settled: a home-less group or one physically at its home
