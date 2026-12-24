@@ -161,6 +161,7 @@ private _manStatics = ([_cmd, "garrisonManStatics"] call AIC_fnc_getSetting) isE
 private _holdPath = ([_cmd, "garrisonHoldPath"] call AIC_fnc_getSetting) isEqualTo true;
 private _early = ([_cmd, "earlyAlarm"] call AIC_fnc_getSetting) isEqualTo true;
 private _postsLook = ([_cmd, "postsLookFar"] call AIC_fnc_getSetting) isEqualTo true;
+private _mayChoose = true; // who looks out: one squad a call (a frame) chooses, AIC_fnc_bestEyes
 private _threats = _cmd getOrDefault ["threats", []];
 if !(_threats isEqualType []) then { _threats = []; };
 
@@ -614,7 +615,8 @@ _state resize 0;
         private _for = (time - (_rec getOrDefault ["watchAt", -1e6])) min AIC_WATCH_LOOK;
         _rec set ["watchAt", time];
         // (at their posts those who see farthest look, not whoever has the glasses behind his wall)
-        private _eyes = if (_task == "PATROL") then {[]} else {[_group, _rec] call AIC_fnc_bestEyes};
+        private _eyes = if (_task == "PATROL") then {[]} else {[_group, _rec, _mayChoose] call AIC_fnc_bestEyes};
+        if (((_rec getOrDefault ["bestEyes", [-1]]) select 0) isEqualTo time) then {_mayChoose = false};
         if (([_cmd, _group, _objRec, [], _for, ["men of group %1 at their posts", "a patrol of group %1"] select (_task == "PATROL"), 0, _eyes] call AIC_fnc_watchReport) select 0) then {
             _alarmMemo deleteAt _objId;
         };

@@ -14,9 +14,13 @@
  * Parameters:
  *   0: GROUP   - the squad
  *   1: HASHMAP - its record
+ *   2: BOOL    - (optional) choose now if need be, default true; false: only
+ *                a choice made before counts (one takes a while, and
+ *                AIC_fnc_monitorOrders lets one squad a frame choose)
  *
  * Returns:
- *   ARRAY - the men, the one who sees most first; [] when none sees that far
+ *   ARRAY - the men, the one who sees most first; [] when none sees that far,
+ *           or nobody has been chosen yet
  *
  * Example:
  *   private _eyes = [_group, _rec] call AIC_fnc_bestEyes;
@@ -24,10 +28,11 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_group", grpNull, [grpNull]], ["_rec", createHashMap, [createHashMap]]];
+params [["_group", grpNull, [grpNull]], ["_rec", createHashMap, [createHashMap]], ["_choose", true, [true]]];
 
 private _men = (units _group) select {
     alive _x && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x} && {(vectorMagnitude velocity _x) < 0.5}
+    && {isNil {_x getVariable "AIC_lifePost"}} // (off duty he sits by the house)
 };
 if (!isServer || {_men isEqualTo []}) exitWith {[]};
 
@@ -35,6 +40,7 @@ if (!isServer || {_men isEqualTo []}) exitWith {[]};
 if ((time - _at) < AIC_EYES_AGAIN && {(_kept findIf {!((_x select 0) in _men) || {((getPosASL (_x select 0)) distance (_x select 1)) > 3}}) < 0}) exitWith {
     _kept apply {_x select 0}
 };
+if (!_choose) exitWith {[]};
 
 private _mid = getPosATL (_men select 0);
 private _points = [];

@@ -26,8 +26,9 @@
                     look finds more
         4: ARRAY  - (optional) which men of the group look (a lookout on a roof,
                     AIC_fnc_bestEyes): all of them, one pair of glasses in the
-                    group is enough. [] = one man, the one with the glasses,
-                    and so it is when none of these is fit any more
+                    group is enough. Each enemy squad still gets one look,
+                    that of the man who sees it best. [] = one man, the one
+                    with the glasses, also when none of these is fit any more
 
     Returns:
         ARRAY - who was made out in this look (objects)
