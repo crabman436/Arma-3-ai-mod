@@ -84,6 +84,13 @@ _c deleteAt "opening";
 private _go = { (_x get "task") == "ATTACK" && { (_x get "objective") == _bestId } } count _plan0;
 private _kept = { ((_x call _fnc_rec) getOrDefault ["opReserve", false]) isEqualTo true } count _squads;
 [_id, _go > AIC_MASS_PER_CYCLE + 5 && { _kept > 0 }, format ["and the opening plan sends %1 of %2 squads there at once, %3 in reserve", _go, count _squads, _kept]] call AIC_T_check;
+// (the planner called both empty a cycle ago, and now the town turns out to be held)
+call _fnc_blank;
+{ _x set ["walkIn", true] } forEach [_village, _town];
+_town set ["owner", east];
+[_c] call AIC_fnc_scoreObjectives;
+_op = [_c] call AIC_fnc_operationCycle;
+[_id, (_op getOrDefault ["main", ""]) isEqualTo _tid, format ["both were thought empty and the town turns out to be held: the operation goes for the town (%1)", _op getOrDefault ["main", "none"]]] call AIC_T_check;
 // (as it was)
 call _fnc_blank;
 { _town set _x } forEach [["owner", east], ["ownerTime", time], ["reconTime", time], ["reconContacts", 0], ["estPower", 5]];

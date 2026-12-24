@@ -252,11 +252,12 @@ private _fnc_aims = {
     private _seenThere = (_cmd getOrDefault ["objThreats", []]) param [2, createHashMap];
     private _fnc_walkIn = {
         params ["_obj"];
-        if ("walkIn" in _obj) exitWith {(_obj get "walkIn") isEqualTo true};
-        (_obj getOrDefault ["owner", sideUnknown]) isEqualTo sideUnknown
-            && {(_obj getOrDefault ["priority", 1]) < AIC_RECON_MIN_PRIORITY}
+        // (what the planner said is a cycle old: an enemy may have shown himself there since)
+        private _empty = (_obj getOrDefault ["owner", sideUnknown]) isEqualTo sideUnknown
             && {(_obj getOrDefault ["estPower", 0]) <= 0}
-            && {((_seenThere getOrDefault [_obj get "id", []]) param [2, 0]) <= 0}
+            && {((_seenThere getOrDefault [_obj get "id", []]) param [2, 0]) <= 0};
+        if ("walkIn" in _obj) exitWith {_empty && {(_obj get "walkIn") isEqualTo true}};
+        _empty && {(_obj getOrDefault ["priority", 1]) < AIC_RECON_MIN_PRIORITY}
     };
     private _can = _objectives select {(_x get "id") isNotEqualTo _without && {[_x] call _fnc_open} && {!([_x] call _fnc_cooling)}};
     // (nothing but such places, as always when a battle starts and nobody has seen the enemy yet:
