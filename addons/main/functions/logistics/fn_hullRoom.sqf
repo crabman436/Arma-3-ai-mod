@@ -40,7 +40,8 @@ private _fnc_box = {
 };
 ([_what, _pos, _dir] call _fnc_box) params ["_m", "", "_w", "_l"];
 private _isVehicle = _what isEqualType objNull;
-private _kinds = ["LandVehicle", "Air"] + (if (_isVehicle) then {["ReammoBox_F"]} else {[]});
+// (what a base and its depot put up, by name: not all of it is an ammunition box to the engine)
+private _kinds = ["LandVehicle", "Air"] + (if (_isVehicle) then {["ReammoBox_F"] + AIC_DEPOT_FUEL + AIC_DEPOT_REPAIR + AIC_FORT_FUEL + AIC_FORT_REPAIR} else {[]});
 private _near = (nearestObjects [_pos, _kinds, _w + _l + 14, true]) - _but;
 if (_isVehicle) then {_near = _near - [_what]};
 (_near findIf {

@@ -405,8 +405,11 @@ private _fnc_toWorkshop = {
                     private _free = _road findEmptyPosition [0, 40, typeOf _tower];
                     if (_free isNotEqualTo [] && {!surfaceIsWater _free}) then {
                         ["%1: %2 (%3) is stuck at %4, back on the road %5 m away", [_side, groupId _g, typeOf _tower, mapGridPosition _tower, round (_free distance2D _tower)]] call AIC_fnc_log;
-                        _tower setDir (_free getDir _v);
-                        _tower setVehiclePosition [_free, [], 0, "NONE"];
+                        // (in one go: turned where it is wedged in, it would stand in what is beside it)
+                        isNil {
+                            _tower setDir (_free getDir _v);
+                            _tower setVehiclePosition [_free, [], 0, "NONE"];
+                        };
                         _job deleteAt "look";
                     };
                 };

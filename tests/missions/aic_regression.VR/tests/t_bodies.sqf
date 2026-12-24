@@ -1,4 +1,4 @@
-// R06: two hulls that are put into each other are thrown apart by the engine and the crews die at once, at no damage to the vehicle.
+// F34: two hulls that are put into each other are thrown apart by the engine and the crews die at once, at no damage to the vehicle.
 // So nothing AIC puts down may stand in a vehicle (AIC_fnc_hullRoom): a fuel container of a base that is dug in
 // (AIC_fnc_fortifyCycle), a truck put straight into its parking place (AIC_fnc_monitorVehiclePosts), a stack of a
 // depot (AIC_fnc_depotCycle). Each waits until there is room, and is put down then

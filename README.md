@@ -1518,9 +1518,11 @@ garrison digs in (`fortifyObjectives`), six objects every 45 s:
 Nothing is put on water, roads, runways or taxiways, steep ground, or within
 4 m of buildings, walls, trees, rocks or other objects, nor on the places
 where vehicles park. Where somebody stands or a vehicle drives past, a piece
-waits until the ground is free. So does a crate of a depot, and a truck that is
-to be put straight into its parking place: two hulls set into each other are
-thrown apart by the engine, and the crews die. What a player could see appear is built last:
+waits until the ground is free; if something stands there for good, the place is
+done without it after about eight minutes. A crate of a depot waits too, and so
+does a truck that is to be put straight into its parking place: two hulls set
+into each other are thrown apart by the engine, and the crews die. What a player
+could see appear is built last:
 it waits for five minutes, then until he is 40 m away. The guns are the
 side's own faction's static weapons from the loaded config (modded factions
 too), with the vanilla guns as fallback. A new gun is manned at once by the
