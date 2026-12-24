@@ -395,8 +395,10 @@ class Proving(unittest.TestCase):
     def catch(self, *answers):
         """prove.catch with loop.py answering these (exit code, failed checks, failed tests) one after another."""
         left = list(answers)
+        self.options = []
 
         def fake(copy, level, *options):
+            self.options.append(options)
             code, checks, tests, *could_not = left.pop(0)
             rows = [{"test": t, "status": "FAIL"} for t in tests]
             result = {"checks": rows, "missing": [], "alarms": [], "errors": [], "stopped": "", "done": True}
@@ -421,6 +423,10 @@ class Proving(unittest.TestCase):
         # a test that is red without the bug catches nothing
         self.assertEqual(self.catch((1, [], ["t_a"]), (1, [], ["t_a"]), (0, [], [])), ("missed", "-"))
         self.assertEqual(self.catch((2, [], []))[0], "not tested")
+        # merge stopped at a test that is red anyway: it goes on without it
+        self.assertEqual(self.catch((0, [], []), (1, [], ["t_a"]), (1, [], ["t_a"]), (1, [], ["t_b"]), (0, [], [])), ("merge", "t_b (FAIL)"))
+        self.assertEqual(self.options[3], ("--first-fail", "--skip", "t_a"))
+        self.assertEqual(self.catch((0, [], []), (1, [], ["t_a"]), (1, [], ["t_a"]), (0, [], [])), ("missed", "-"))
         # the run without the bug was cut short: that proves nothing, except for a check without the game
         self.assertEqual(self.catch((1, [], ["t_a"]), (1, [], [], "no memory"))[0], "not tested")
         self.assertEqual(self.catch((1, ["lint"], ["t_a"]), (1, [], [], "no memory")), ("quick", "lint (check)"))

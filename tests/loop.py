@@ -496,7 +496,7 @@ def measure(outcome: Outcome) -> str:
     return f"--measure: {len(times)} times written to tests/minutes.tsv"
 
 
-def make_plan(level: str, base: str | None, only: list[str] | None) -> tuple[Plan, str, list[str]]:
+def make_plan(level: str, base: str | None, only: list[str] | None, skip: list[str] | None = None) -> tuple[Plan, str, list[str]]:
     notes = []
     try:
         base, files = choose.changed_files(base)
@@ -505,13 +505,14 @@ def make_plan(level: str, base: str | None, only: list[str] | None) -> tuple[Pla
             raise
         notes.append(f"no default branch to compare with ({e}): only what is not committed yet")
         base, files = choose.changed_files("HEAD")
-    tests = choose.load_tests()
+    tests = [t for t in choose.load_tests() if t.name not in (skip or [])]
     mod = choose.Mod()
     ranked, other, functions = choose.choose(files, base, tests, mod)
     mod_changed = any(f.startswith("addons/") for f in files)
     planning = choose.planning(functions, mod) or bool({choose.SETTINGS, choose.CONSTANTS} & set(files))
     todo = plan(level, tests, ranked, planning, mod_changed, only)
     todo.notes += notes
+    todo.not_run += [(n, "--skip") for n in skip or []]
     head = f"{len(files)} files changed since {base[:9]}, {len(functions)} functions of the mod concerned"
     return todo, head, files
 
@@ -521,6 +522,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("level", nargs="?", choices=LEVELS, default="quick")
     p.add_argument("--dry-run", action="store_true", help="say what would run")
     p.add_argument("--only", help="these tests only, comma between them")
+    p.add_argument("--skip", help="not these tests, comma between them")
     p.add_argument("--base", help="compare with this commit")
     p.add_argument("--json", metavar="F", help="write the result to this file")
     p.add_argument("--no-game", action="store_true", help="the checks only")
@@ -529,9 +531,9 @@ def main(argv: list[str] | None = None) -> int:
     a = p.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    only = [n.strip() for n in a.only.split(",") if n.strip()] if a.only else None
+    only, skip = ([n.strip() for n in names.split(",") if n.strip()] if names else None for names in (a.only, a.skip))
     try:
-        todo, head, files = make_plan(a.level, a.base, only)
+        todo, head, files = make_plan(a.level, a.base, only, skip)
     except SystemExit as e:  # (git says no)
         print(e)
         return 2

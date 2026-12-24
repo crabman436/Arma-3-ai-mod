@@ -146,44 +146,55 @@ def show(found) -> str:
     return "; ".join(f"{name if len(name) <= 80 else name[:77] + '...'} ({kind})" for name, kind in sorted(found))
 
 
-def catch(copy: pathlib.Path, patch: pathlib.Path) -> dict:
-    """{"level", "by", "seconds"}: who caught the bug of this patch; level "missed" or "not tested"."""
+def catch(copy: pathlib.Path, patch: pathlib.Path, red: set[str] | None = None) -> dict:
+    """{"level", "by", "seconds"}: who caught the bug of this patch; level "missed" or "not tested".
+
+    red: tests found to fail without any bug too; they are left out, and new ones are added.
+    """
+    red = set() if red is None else red
     total = 0.0
-    for level in ("quick", "merge"):
-        reset(copy)
-        why = apply(copy, patch)
-        if why:
-            return {"level": "does not apply", "by": why.split("\n")[0], "seconds": 0}
-        code, doc = loop(copy, level, *(["--first-fail"] if level == "merge" else []))
-        total += doc.get("seconds", 0)
-        if code == 2:
-            return {"level": "not tested", "by": "; ".join(doc.get("could_not", []))[:200], "seconds": total}
-        if code != 1:
-            continue
-        with_bug = faults(doc)
-        reset(copy)
-        # what a check without the game says needs no second run: main() has seen it pass without a bug
-        found = {f for f in with_bug if f[1] == "check"}
-        # a failed row first: the rest (script errors, never ran, cut short) often only follows from it
-        rows = {f for f in with_bug if f[1] == "FAIL"}
-        unsure = ""
-        for kind in filter(None, (rows, set(with_bug) - rows - found)):
-            tests = sorted(set().union(*(with_bug[f] for f in kind)))
-            # (a new server, as the run with the bug had: what comes only once must be able to come again)
-            stop_server(copy)
-            code, clean = loop(copy, level, "--only", ",".join(tests))
-            if code == 2 or clean.get("could_not"):
-                unsure = "no complete run without the bug to compare with"
-                continue
-            sure = kind - set(faults(clean))
-            found |= sure
-            if sure:
+    for level, stop in (("quick", False), ("merge", True)):
+        while True:
+            reset(copy)
+            why = apply(copy, patch)
+            if why:
+                return {"level": "does not apply", "by": why.split("\n")[0], "seconds": 0}
+            code, doc = loop(copy, level, *(["--first-fail"] if stop else []), *(["--skip", ",".join(sorted(red))] if red else []))
+            total += doc.get("seconds", 0)
+            if code == 2:
+                return {"level": "not tested", "by": "; ".join(doc.get("could_not", []))[:200], "seconds": total}
+            if code != 1:
                 break
-        if found:
-            return {"level": level, "by": show(found), "seconds": doc.get("seconds", 0)}
-        if unsure:
-            return {"level": "not tested", "by": unsure, "seconds": total}
-        print(f"{patch.stem}: what failed in {level} fails without the bug too")
+            with_bug = faults(doc)
+            reset(copy)
+            # what a check without the game says needs no second run: main() has seen it pass without a bug
+            found = {f for f in with_bug if f[1] == "check"}
+            # a failed row first: the rest (script errors, never ran, cut short) often only follows from it
+            rows = {f for f in with_bug if f[1] == "FAIL"}
+            unsure = ""
+            for kind in filter(None, (rows, set(with_bug) - rows - found)):
+                tests = sorted(set().union(*(with_bug[f] for f in kind)))
+                # (a new server, as the run with the bug had: what comes only once must be able to come again)
+                stop_server(copy)
+                code, clean = loop(copy, level, "--only", ",".join(tests))
+                if code == 2 or clean.get("could_not"):
+                    unsure = "no complete run without the bug to compare with"
+                    continue
+                sure = kind - set(faults(clean))
+                found |= sure
+                if sure:
+                    break
+            if found:
+                return {"level": level, "by": show(found), "seconds": doc.get("seconds", 0)}
+            if unsure:
+                return {"level": "not tested", "by": unsure, "seconds": total}
+            print(f"{patch.stem}: what failed in {level} fails without the bug too: {show(with_bug)}", flush=True)
+            if not stop:
+                break
+            # (it stopped there: on with the tests that come after it)
+            new = {name for name, _ in rows} - red
+            red |= new
+            stop = bool(new)
     return {"level": "missed", "by": "-", "seconds": total}
 
 
@@ -274,9 +285,10 @@ def main(argv: list[str] | None = None) -> int:
         if code != 0:
             print("the checks do not pass without a bug, nothing to prove: " + "; ".join(doc.get("failures", []) + doc.get("could_not", [])))
             return 2
+        red: set[str] = set()
         for patch in patches:
             print(f"\n######## {patch.stem}", flush=True)
-            done = catch(COPY, patch)
+            done = catch(COPY, patch, red)
             for _ in range(RETRIES):
                 if done["level"] != "not tested":
                     break
@@ -284,7 +296,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{patch.stem}: could not be tested ({done['by']}), again in {RETRY_S} s", flush=True)
                 stop_server(COPY)
                 time.sleep(RETRY_S)
-                done = catch(COPY, patch)
+                done = catch(COPY, patch, red)
             results[patch.stem] = done
             print(f"== {patch.stem}: {done['level']}, {done['seconds']:.0f} s: {done['by']}", flush=True)
             write_readme(results)
@@ -297,6 +309,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{name:32} {done['level']:12} {done['seconds']:5.0f} s  {done['by'][:100]}")
     caught = sum(d["level"] in ("quick", "merge") for d in results.values())
     print(f"caught {caught} of {len(results)}")
+    if red:
+        print(f"red without any bug, to be repaired: {', '.join(sorted(red))}")
     if len(results) < len(patches) or any(d["level"] == "not tested" for d in results.values()):
         return 2
     return 0 if caught * 10 >= len(results) * 8 and all(d["level"] != "does not apply" for d in results.values()) else 1
