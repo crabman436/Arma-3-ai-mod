@@ -65,6 +65,8 @@ private _team = _entry getOrDefault ["group", grpNull];
 [_id, !isNull _team && { count units _team <= 6 } && { _eng in units _team } && { ((_team call _fnc_rec) getOrDefault ["task", ""]) isEqualTo "AMBUSH" },
     format ["%1 men go, the engineer with them", count units _team]] call AIC_T_check;
 [_id, ({ ((_x call _fnc_rec) getOrDefault ["task", ""]) isEqualTo "DEFEND" } count _squads) == 3, "the rest stays at home"] call AIC_T_check;
+private _out = (_team call _fnc_rec) getOrDefault ["sentOut", []];
+[_id, (_out param [0, 0]) > 0 && { (_out select 0) isEqualTo ((_team call _fnc_rec) get "teamId") } && { (_out param [1, ""]) isEqualTo _objId }, format ["the commander knows them as men of that squad (%1)", _out]] call AIC_T_check;
 private _manned = call _fnc_manned;
 [_id, _manned == 3, format ["the men at the guns stay there, no squad got a new order (%1 of 3)", _manned]] call AIC_T_check;
 { _x params ["_gun", "_man"]; moveOut _man; _man setVariable ["AIC_gunnerOf", nil]; deleteVehicle _gun } forEach _guns;
