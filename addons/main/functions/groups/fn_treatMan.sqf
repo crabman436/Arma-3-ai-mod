@@ -18,6 +18,9 @@
  *   half a second for every metre, and turns round when his squad drives off
  *   or falls back. A new order calls everybody back to his leader: he goes on,
  *   unless it takes his squad away from here and the man is of another one.
+ *   How such a trip ended stands in the log and in the entry key "tripEnd":
+ *   "reached him", "called back", "too late", "helper lost" (dead or down
+ *   himself) or "he died first".
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -54,6 +57,8 @@ private _task = {((_cmd getOrDefault ["groupData", createHashMap]) getOrDefault 
 private _far = (_h distance2D _u) > AIC_WOUND_HELP;
 private _limit = 60 max ((_h distance2D _u) * 0.5);
 if (_far) then {[_h, true] call AIC_fnc_postRun};
+private _way = _h distance2D _u;
+private _squad = groupId (group _h);
 [_h, "doMove", getPosATL _u] call AIC_fnc_do;
 private _t = time;
 private _order = _token;
@@ -72,7 +77,21 @@ waitUntil {
     };
     _off || {!(call _able)} || {(_h distance _u) < 3} || {(time - _t) > _limit} || {_far && {(call _task) in ["TRANSPORTED", "RETREAT"]}}
 };
-if (_far) then {[_h, false] call AIC_fnc_postRun};
+if (_far) then {
+    [_h, false] call AIC_fnc_postRun;
+    private _end = call {
+        if (!alive _h || {(_h getVariable ["AIC_down", -1]) >= 0}) exitWith {"helper lost"};
+        if (!alive _u) exitWith {"he died first"};
+        if (call _able && {(_h distance _u) < 3.5}) exitWith {"reached him"};
+        if (_off || {!isNull objectParent _h} || {(call _task) in ["TRANSPORTED", "RETREAT"]}) exitWith {"called back"};
+        "too late"
+    };
+    _entry set ["tripEnd", _end];
+    ["%1: the way of %2 of %3 to a wounded man of %4: %5 after %6 s, %7 of %8 m left", [
+        _cmd getOrDefault ["side", sideUnknown], ["a man", "the medic"] select _medic, _squad, _entry getOrDefault ["squad", ""],
+        _end, round (time - _t), round (_h distance2D _u), round _way
+    ]] call AIC_fnc_log;
+};
 _entry set ["treatAt", time];
 private _state = _was;
 if (call _able && {(_h distance _u) < 3.5}) then {
