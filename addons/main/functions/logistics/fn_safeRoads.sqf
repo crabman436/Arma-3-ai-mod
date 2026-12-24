@@ -5,7 +5,9 @@
  *   setting "safeRoads"). Called right after a longer drive was ordered: rides
  *   (AIC_fnc_orderTransport), vehicles on their way to an attack or a place
  *   to defend and home (AIC_fnc_issueOrder), trucks on an errand or with
- *   supplies (AIC_fnc_errandStart, AIC_fnc_supplyCycle).
+ *   supplies (AIC_fnc_errandStart, AIC_fnc_supplyCycle), towers there and back
+ *   (AIC_fnc_towCycle), vehicles on their way to a supply point
+ *   (AIC_fnc_resupplyCycle).
  *   Nothing happens when no such place may lie on the road
  *   (AIC_fnc_roadDangers); the way round keeps clear of all the others he
  *   holds as well. Else the drive goes on a list (commander key
@@ -149,6 +151,8 @@ private _script = {
             _errand set ["via", [_via]];
             _errand set ["extra", (_errand getOrDefault ["extra", 0]) max (_m / 8 - AIC_CONVOY_TIMEOUT * 0.6)];
         };
+        // (so has a supply truck: AIC_fnc_supplyCycle)
+        if (_key isEqualTo "supplyWp" && {count _errand == 0}) then {_rec set ["supplyExtra", (_m / 8 - AIC_SUPPLY_TIMEOUT * 0.6) max 0]};
     };
     // the squad gets off there: true when it does
     private _stops = [];

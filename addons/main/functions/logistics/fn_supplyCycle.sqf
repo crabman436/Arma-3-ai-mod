@@ -133,6 +133,8 @@ private _fnc_serviceable = {
     params ["_v"];
     // (it is towed home: AIC_fnc_towCycle)
     if (!isNull (_v getVariable ["AIC_towBy", grpNull]) || {(time - (_v getVariable ["AIC_towWanted", -1e6])) < 120}) exitWith {false};
+    // (nor is it safe there for a repair truck when it is not for a tower)
+    if ((time - (_v getVariable ["AIC_towDanger", -1e6])) < AIC_TOW_CALM) exitWith {false};
     _v isKindOf "LandVehicle" || {_v isKindOf "Helicopter" && {isTouchingGround _v}}
     || {_pointsOn && {_v isKindOf "Plane"} && {isTouchingGround _v} && {(abs (speed _v)) < 1}}
 };
@@ -336,7 +338,7 @@ private _taken = [];
     private _reason = switch (true) do {
         case (isNull _truck): {"truck lost"};
         case (_todo isEqualTo []): {"nothing left to do"};
-        case (isNil {_truck getVariable "AIC_mineHeld"} && {(time - (_rec getOrDefault ["taskTime", time])) > AIC_SUPPLY_TIMEOUT}): {"not reached in time"};
+        case (isNil {_truck getVariable "AIC_mineHeld"} && {(time - (_rec getOrDefault ["taskTime", time])) > AIC_SUPPLY_TIMEOUT + (_rec getOrDefault ["supplyExtra", 0])}): {"not reached in time"};
         // still a vehicle the truck may serve: a player took it over, or a
         // helicopter left the ground (AIC_fnc_isLanded: a low hover counts)
         case (isPlayer (effectiveCommander _target)): {"a player commands the vehicle"};
@@ -606,6 +608,7 @@ private _safe = createHashMap;
     _rec set ["vehPosts", false];
     _rec set ["supplyTarget", _best];
     _rec set ["supplyWp", _wpIdx];
+    _rec deleteAt "supplyExtra";
     _rec set ["supplyArrive", -1];
     if (_apron) then {[_rec, _truck, _best] spawn AIC_fnc_apronWatch};
     [_cmd, _grp, _p, [], "supplyWp"] call AIC_fnc_safeRoads;

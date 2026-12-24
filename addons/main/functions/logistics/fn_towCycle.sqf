@@ -52,7 +52,8 @@
  *        contact for AIC_TOW_CALM s (its crew has been gone as long), no
  *        enemies have been known near it for as long (vehicle variable
  *        "AIC_towDanger": when they last were, or when a tow to it was
- *        broken off for them), it does not lie at or in view of a place the
+ *        broken off for them; AIC_fnc_supplyCycle sends no truck there
+ *        either), it does not lie at or in view of a place the
  *        enemy holds (AIC_ROAD_OFF m from the edge, AIC_fnc_placeSees), and no
  *        assault of ours is going in within AIC_TOW_FIGHT m of it. A
  *        vehicle above AIC_TOW_HEAVY kg needs a tower above AIC_TOW_TRACTOR
@@ -458,6 +459,7 @@ private _fnc_toWorkshop = {
             // (the way there is not held against the way home)
             if !("roped" in _job) then {_job set ["roped", true]; _job set ["tries", 0]};
             [_g, _job get "dest", AIC_TOW_SPEED, 15] call _fnc_drive;
+            [_cmd, _g, _job get "dest"] call AIC_fnc_safeRoads;
             ["%1: %2 (%3) tows %4 to '%5', %6 m, %7 m by road", [
                 _side, groupId _g, typeOf _tower, typeOf _v, _base getOrDefault ["name", ""], round (_tower distance2D (_job get "dest")), round ((_job getOrDefault ["route", []]) param [0, 0])
             ]] call AIC_fnc_log;
@@ -728,7 +730,7 @@ private _candidates = [];
     if (_v isKindOf "Air") then {continue};
     // (a crew that is dead tells nobody when it was hit: from when it was last seen aboard)
     if ((_now - (_v getVariable ["AIC_towDanger", -1e6])) < AIC_TOW_CALM || {_nobody && {(_now - _seen) < AIC_TOW_CALM}}) then {continue};
-    if ((_held findIf {(_p distance2D (_x select 0)) < (_x select 1)}) >= 0 || {[_cmd, _p] call AIC_fnc_placeSees}) then {continue};
+    if ((_held findIf {(_p distance2D (_x select 0)) < (_x select 1)}) >= 0 || {[_cmd, _p] call AIC_fnc_placeSees}) then {_v setVariable ["AIC_towDanger", _now]; continue};
     _candidates pushBack [_v, _crewG, _baseId, _in + _out];
 } forEach _pool;
 if (_candidates isEqualTo []) exitWith {_back};
@@ -776,7 +778,7 @@ private _away = (_records select {"tow" in _x}) apply {getMass (objectParent ([_
         // (it could not get to this one a while ago)
         (_tr getOrDefault ["towFailed", [objNull, -1e6]]) params ["_fv", "_ft"];
         if (_fv isEqualTo _v && {(_now - _ft) < AIC_TOW_RETRY}) then {continue};
-        if ((_t distance2D _v) > AIC_TOW_RADIUS || {_heavy && {_mass < AIC_TOW_TRACTOR}} || {(getMass _v) > 7 * _mass}) then {continue};
+        if ((_t distance2D _v) > AIC_TOW_RADIUS || {[_cmd, _tr, getPosATL _v] call AIC_fnc_roadClosed} || {_heavy && {_mass < AIC_TOW_TRACTOR}} || {(getMass _v) > 7 * _mass}) then {continue};
         private _c = (_t distance2D _v) + _rank + ([0, 1500] select (!_heavy && {_mass > AIC_TOW_TRACTOR} && {(getMass _v) < 12000}));
         if (_c < _bestV) then {_bestV = _c; _best = _forEachIndex};
     } forEach _free;
@@ -830,6 +832,8 @@ private _away = (_records select {"tow" in _x}) apply {getMass (objectParent ([_
     _rec deleteAt "parkTry";
     if (_plain && {!([_cmd] call AIC_fnc_spareTruck)}) then {_free = _free select {!(_x select 4)}};
     _v setVariable ["AIC_towBy", _g];
+    // (round the places the enemy holds)
+    [_cmd, _g, getPosATL _v] call AIC_fnc_safeRoads;
     if (!isNull _crewG) then {
         [_cmd, _crewG, false] call AIC_fnc_setGroupSim;
         // (a stored crew, AIC_fnc_cacheGroup, is only back now)

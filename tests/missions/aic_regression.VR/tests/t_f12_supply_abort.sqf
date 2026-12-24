@@ -80,11 +80,19 @@ if ((_tRec getOrDefault ["supplyTarget", objNull]) isNotEqualTo _car || { _i < 0
     private _via = _tg addWaypoint [[150, 150] call AIC_T_at, 0, _i];
     _tRec set ["supplyWp", _i + 1];
     _tg setCurrentWaypoint _via;
+    // (a longer way takes longer than the time for the straight one)
+    _tRec set ["supplyExtra", 300];
+    _tRec set ["taskTime", time - AIC_SUPPLY_TIMEOUT - 60];
     _car setPosATL (_carPos vectorAdd [60, 0, 0]);
     sleep 0.5;
     [_c] call AIC_fnc_supplyCycle;
     private _end = waypointPosition [_tg, _i + 1];
     [_id, (currentWaypoint _tg) == _i && { (_end distance2D _car) < 40 }, format ["the target moves 60 m: the truck still goes round first (waypoint %1, the point of the way round is %2), then to the new place (%3 m from the car)", currentWaypoint _tg, _i, round (_end distance2D _car)]] call AIC_T_check;
+    private _still = _tRec getOrDefault ["task", ""];
+    _tRec deleteAt "supplyExtra";
+    [_c] call AIC_fnc_supplyCycle;
+    [_id, _still isEqualTo "SUPPLY" && { (_tRec getOrDefault ["supplyWp", _i + 1]) != _i + 1 || { (_tRec getOrDefault ["task", ""]) isNotEqualTo "SUPPLY" } },
+        format ["it has more time on a longer way (%1), and gives up without that (%2)", _still, _tRec getOrDefault ["task", ""]]] call AIC_T_check;
 };
 { _tRec set _x } forEach [["task", "IDLE"], ["taskPos", []], ["supplyTarget", objNull]];
 

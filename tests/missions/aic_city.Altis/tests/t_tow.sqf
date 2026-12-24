@@ -90,7 +90,11 @@ private _posts = [_car, _tank] apply {
 };
 [_c] call AIC_fnc_towCycle;
 [_id, (_towers findIf { "tow" in ((_x select 1) call _fnc_rec) }) < 0, format ["nor to the edge of a place the enemy holds (%1 m from it)", [_car, _tank] apply { private _v = _x; round (selectMin (_posts apply { ((_x get "pos") distance2D _v) - (_x get "radius") })) }]] call AIC_T_check;
+[_c] call AIC_fnc_supplyCycle;
+private _served = (_towers + _down) select { ((_x select 1) call _fnc_rec) getOrDefault ["task", ""] isEqualTo "SUPPLY" };
+[_id, _served isEqualTo [] && { ([_car, _tank] findIf { (time - (_x getVariable ["AIC_towDanger", -1e6])) > 5 }) < 0 }, format ["and no repair truck goes there instead (%1 sent)", count _served]] call AIC_T_check;
 { _x set ["owner", sideUnknown] } forEach _posts;
+{ _x setVariable ["AIC_towDanger", time - AIC_TOW_CALM - 1] } forEach [_car, _tank];
 // nor while an assault of ours goes in close by
 // (midway between the two: from the airfield's edge the car, which stands on the nearest road, was too
 // far off for the rule, and only the tank was left where it is)
