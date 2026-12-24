@@ -2486,7 +2486,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 
 **Evidence:** a battle in Kavala on 2026-12-23 (113 against 102 groups, the code of the second landing). Seven of the first 13 rides had exactly the same drop point, about 1000 m from the middle of the town, the other six lay within 170 m of it. The first shells fell on that square before five minutes were over, and more squads were still set down there. At 18:48:43 a mortar was given six shells on it, and around their arrival about 40 men died there within 15 seconds. The log names a rifleman as the shooter for most of them; time, spacing and distance fit the mortar.
 
-**Suggested change:** drop points at least 60 m apart, none near a place where artillery has just killed men of ours, and a truck on its way to such a place stops short. Written as `claude/drops-apart` (setting `dropsApart`, off until it has run); it is in the draft [#205](https://github.com/crabman436/Arma-3-ai-mod/pull/205) and has not run.
+**Suggested change:** drop points at least 60 m apart, none near a place where artillery has just killed men of ours, and a truck on its way to such a place stops short. Written as `claude/drops-apart` (setting `dropsApart`), in the draft [#205](https://github.com/crabman436/Arma-3-ai-mod/pull/205).
 
 **Acceptance checks for closure:**
 
@@ -2498,6 +2498,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-23 | Claude (Opus 5.6) | Created → OPEN | Repair written, in the draft #205, not run. |
+| 2026-12-23 | Claude (Opus 5.6) | Setting `dropsApart` on by default | A battle in Kavala, 1,200 men, 46 minutes, setting on (`39e0719a1`), 36 rides. Ordered drop points within 60 m of each other inside 5 minutes: 1 pair (59.7 m; neither squad got off there). Squads that really got off: 0 pairs. Without the setting, 31 minutes, 29 rides: 50 and 12. Men killed within about 100 m of a drop point: 7 (18 at most, ten of them in a helicopter shot down) against 50. The price: about 90 m more to walk per ride. One battle each, other things had changed in between. It goes off again if the next battle shows two real drops within 60 m inside 5 minutes, or more than 10 men killed at drop points in 30 minutes. |
 
 <a id="f31"></a>
 

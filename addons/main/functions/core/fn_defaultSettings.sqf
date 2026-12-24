@@ -201,7 +201,7 @@ createHashMapFromArray [
     ["dropBehind", true],
     // vehicles set squads down apart from each other, out of the enemy's view if they can, and not where
     // shells have just killed men of ours: one on its way there stops short (AIC_fnc_dropApart, AIC_fnc_dropShort)
-    ["dropsApart", false],
+    ["dropsApart", true],
     // the enemy's main base is known from the map, not who is in it: lookouts, ambushes and guns look that
     // way from the start, and nobody drives past it (AIC_fnc_enemyBases)
     ["knowEnemyBases", true],
