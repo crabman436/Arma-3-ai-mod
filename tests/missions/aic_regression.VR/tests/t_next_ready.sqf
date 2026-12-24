@@ -291,8 +291,9 @@ private _fnc_wait = { // s the order for this squad takes, told of the operation
 private _one = _heard select 0;
 private _w = _one call _fnc_whole;
 private _waits3 = [[_one, 60, _next] call _fnc_wait, [_one, 200, _next] call _fnc_wait, [_one, 60, _village] call _fnc_wait, [_stay select 0, 60, _next] call _fnc_wait];
-[_id, abs ((_waits3 select 0) - (_w - 60)) < 1 && { (_waits3 select 1) == 0 } && { abs ((_waits3 select 2) - _w) < 1 } && { abs ((_waits3 select 3) - ((_stay select 0) call _fnc_whole)) < 1 },
-    format ["told a minute ago: the rest of its %1 s, told long ago: at once; another place and a squad of the garrison: all of it (%2)", round _w, _waits3 apply { round _x }]] call AIC_T_check;
+[_id, abs ((_waits3 select 0) - (_w - 60)) < 1 && { (_waits3 select 1) == 0 } && { abs ((_waits3 select 2) - _w) < 1 } && { abs ((_waits3 select 3) - ((_stay select 0) call _fnc_whole)) < 1 }
+    && { (_stay call _fnc_power) >= _wants } && { ((_stay select [1]) call _fnc_power) < _wants },
+    format ["told a minute ago: the rest of its %1 s, told long ago: at once; another place and a squad of the garrison: all of it (%2); the garrison is as big as the town wants (%3 of %4 power, %5 squads)", round _w, _waits3 apply { round _x }, _stay call _fnc_power, _wants, count _stay]] call AIC_T_check;
 _c set ["orderQueue", []];
 _c deleteAt "orderQueueIndex";
 // what is left of those who had the town is no attack on it
