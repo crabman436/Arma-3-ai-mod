@@ -2483,8 +2483,10 @@ three men, as long as five stay in the squad. Aircraft are not towed, but one of
 the side's own that stands empty at a base goes to pilots who have lost theirs. When enemies turn up on the way, the vehicle is left and
 fetched later. Without a tower that can do it, a repair truck comes to the
 vehicle instead. Burnt-out wrecks and vehicles that were empty from the start
-are left alone, so are vehicles with a player in them. At most three tows run at
-once.
+are left alone, so are vehicles with a player in them and one a player drove last,
+as long as it can move and that player lives (after a respawn it is free again). One
+that had to be fetched goes to a crew that needs one once it is repaired. At most
+three tows run at once.
 
 ## The men and their headquarters
 
