@@ -38,6 +38,10 @@ private _classes = [
         if (abs (_x select 0) < 0.3) then { _out = _v modelToWorldWorld [_x select 0, (_x select 1) - 3, _x select 2]; };
         (lineIntersectsSurfaces [_out, _w, objNull, objNull, true, -1, "GEOM", "NONE"]) findIf { (_x select 2) isEqualTo _v } >= 0
     };
+    // (the fixed points of ACE3 are for the vanilla model, which this is)
+    if (_cls isEqualTo "O_Heli_Light_02_unarmed_F") then {
+        [_id, (_o findIf { abs (abs (_x select 0) - 1.41) > 0.01 || { abs ((_x select 1) - 1.38) > 0.01 } }) < 0, format ["%1 keeps its fixed points (%2)", _cls, _o]] call AIC_T_check;
+    };
     if (_want) then {
         [_id, count _o >= 2 && { _inside isEqualTo [] }, format ["%1: %2 rope points %3 (%4 inside the airframe)", _cls, count _o, _o apply { _x apply { (round (_x * 100)) / 100 } }, count _inside]] call AIC_T_check;
     } else {
@@ -45,6 +49,19 @@ private _classes = [
     };
     deleteVehicle _v;
 } forEach _classes;
+
+// a helicopter of a mod built on a vanilla class, with a hull of its own: not the points of the vanilla one
+{
+    _x params ["_cls", "_not"];
+    if (!isClass (configFile >> "CfgVehicles" >> _cls)) then { [_id, format ["%1 not loaded", _cls]] call AIC_T_skip; continue };
+    private _v = createVehicle [_cls, _base vectorAdd [_forEachIndex * 60, 200, 200], [], 0, "FLY"];
+    _v allowDamage false;
+    _v enableSimulation false;
+    sleep 0.2;
+    private _o = [_v] call AIC_fnc_ropeOrigins;
+    [_id, count _o >= 2 && { (_o findIf { (_x distance _not) < 0.05 }) < 0 }, format ["%1: rope points of its own (%2)", _cls, _o]] call AIC_T_check;
+    deleteVehicle _v;
+} forEach [["RHS_Mi8mt_vvs", [1.41, 1.38, 0]], ["RHS_CH_47F", [0.94, -4.82, -1.16]]];
 
 // ------------------------------------------------ the rope pose
 private _anims = ["ACE_FastRoping", "LadderRifleStatic", "LadderCivilStatic"] select { isClass (configFile >> "CfgMovesMaleSdr" >> "States" >> _x) };
