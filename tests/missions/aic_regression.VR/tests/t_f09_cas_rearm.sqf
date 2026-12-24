@@ -83,8 +83,9 @@ private _sup2 = [_c] call AIC_fnc_supportCycle;
 // turnaround completes -> plane becomes IDLE and is available for CAS again
 [_plane, "land", "NONE"] call AIC_fnc_do;
 [_plane, "engineOn", false] call AIC_fnc_do;
-// (put down out of the air with its gear up: it would blow up on the spot)
-_plane allowDamage false;
+// (put down out of the air with its gear up: it would blow up on the spot. The blow goes through to the pilot, who
+// is not covered by the plane: dead in his seat, and nothing after this can work)
+{ _x allowDamage false } forEach ([_plane] + crew _plane);
 _plane setPosATL _afPos;
 _plane setVelocity [0, 0, 0];
 private _fnc_down = {
@@ -97,7 +98,7 @@ private _fnc_down = {
     };
 };
 call _fnc_down;
-[_id, alive _plane && { isTouchingGround _plane }, format ["setup: the plane is down in one piece (alive %1, touching %2, speed %3)", alive _plane, isTouchingGround _plane, round (speed _plane)]] call AIC_T_check;
+[_id, alive _plane && { isTouchingGround _plane } && { alive (driver _plane) }, format ["setup: the plane is down in one piece with its pilot (alive %1, pilot %2, touching %3, speed %4)", alive _plane, alive (driver _plane), isTouchingGround _plane, round (speed _plane)]] call AIC_T_check;
 // (a negative "turnaround" means none under way: not before the mission is that old)
 waitUntil { sleep 0.5; time > AIC_TURNAROUND_TIME + 6 };
 // (its crew may have rolled it off meanwhile)
