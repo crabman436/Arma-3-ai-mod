@@ -541,9 +541,9 @@ Without a setting:
   of 7.62 mm and more are used against vehicles too. (Read in the game's
   config; it fits our ambush test, where a team let a lorry pass in four of
   seven runs.)
-- Our dedicated test server crashed twice and hung once in big battles with
-  about 500 men and more (last on 23 December 2026, 08:52), each time in the
-  game's own memory management. The cause is not known; see R05 in
+- Our dedicated test server crashed three times and hung once in about 14 hours
+  of big battles with 500 to 1,200 men (last on 23 December 2026, 21:19), each
+  time in the game's own memory management. The cause is not known; see R05 in
   `docs/REVIEW_TRACKER.md`.
 - Saving and loading a singleplayer game has not been tested. The general may
   lose track of his squads after loading.
