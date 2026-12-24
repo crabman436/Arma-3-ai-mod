@@ -652,7 +652,9 @@ when he lets go (`leaveZeusMen`).
 AIC commands groups that are local to the server or to a connected headless
 client, and hands ground groups to headless clients itself (see "Headless
 clients"). Groups local to a player's machine (for example spawned by a Zeus
-curator) are left alone.
+curator) are left alone. In single player and on a server you host yourself, what a
+Zeus places is on the server, so the general commands it; set `AIC_exclude` on a
+group to keep it for yourself.
 
 ## Using it from script
 
@@ -3222,7 +3224,9 @@ from the RPT:
   launcher who goes where he sees the APC (`t_launcher_posts`),
   groups that leave command (`t_letgo`), the engineer of an ambush whose squad gets another order (`t_mines_end`),
   sandbags and guns that do not appear before a player's eyes (`t_fort_unseen`),
-  the Eden modules as a mission maker sets them (`t_module`),
+  the Eden modules as a mission maker sets them (`t_module`), one for each side,
+  run twice, switched off and beside a player (`t_module_sides`), what the players
+  are told (`t_messages`), the commander's view on the map (`t_debug_markers`),
   which group is a base's quick-reaction force and how long (`t_qrf`),
   squads in one heap that spread out (`t_spread`),
   what is taken away after a fight and what is not (`t_cleanup`),
@@ -3301,7 +3305,9 @@ from the RPT:
 - `tests/missions/aic_play.Stratis` (not in the default run): the small battle of
   a first try, 27 men against 24, set up in the editor with nothing but the
   modules. Both commanders give orders, the place between them is taken, the
-  armies meet and somebody attacks (`t_play`, give it `SOAK=2400`).
+  armies meet and somebody attacks (`t_play`, give it `SOAK=2400`). Nobody dies and
+  nothing is wrecked by what the mod puts up; guns stand upright where they were
+  planned and are manned (`t_nothing_blows_up`, also in `aic_city.Altis`; run it alone).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
   Tanoa's main airport to the farthest airfield, delivered with their orders,
   and the plane turned around (`t_airlift`).

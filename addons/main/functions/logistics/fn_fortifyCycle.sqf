@@ -31,7 +31,11 @@
         Nothing is put where somebody stands
         or a vehicle drives past, nor on a parking place given to a vehicle:
         that item goes to the end of the plan, and after AIC_FORT_TRIES cycles
-        with nothing else left to do it is dropped. What a player could see
+        with nothing else left to do it is dropped. An item that would stand
+        in something is not put up at all (AIC_fnc_hullRoom): a gun or a
+        container in anything solid, such as a house, a rock or the sandbags
+        of the plan of a place next to it, and sandbags, a tower or a barrier
+        in a gun or a container. The engine would throw it. What a player could see
         appear (AIC_fnc_unseen) waits too, for AIC_FORT_UNSEEN s from the first
         pass at the place (record "fort" key "since"); after that no player
         may be within AIC_FORT_SIGHT m of it, however long he stays (and a
@@ -326,12 +330,14 @@ _order sort false;
         // (guns: any gun within 3 m; props: the same class right on the spot)
         // (2D: a tall object's centre stands well above the ground point)
         private _reach = [1.2, 3] select (_kind isEqualTo "STATIC");
+        // (a gun that is taken away for ours is still in the world this frame: its spot needs no looking at)
+        private _replaced = false;
         private _here = (nearestObjects [_pos, [[_cls], ["StaticWeapon"]] select (_kind isEqualTo "STATIC"), _reach + 4]) select { alive _x && { (_x distance2D _pos) < _reach } };
         if (_kind isEqualTo "STATIC") then {
             // an empty gun another commander dug in here is replaced by our own
             {
                 private _s = _x getVariable ["AIC_fortSide", sideUnknown];
-                if (_s isNotEqualTo sideUnknown && { _s isNotEqualTo _side } && { (crew _x) isEqualTo [] }) then { deleteVehicle _x; };
+                if (_s isNotEqualTo sideUnknown && { _s isNotEqualTo _side } && { (crew _x) isEqualTo [] }) then { deleteVehicle _x; _replaced = true; };
             } forEach _here;
             _here = _here select { !isNull _x && { alive _x } && { (_x getVariable ["AIC_fortSide", _side]) isEqualTo _side || { (crew _x) isNotEqualTo [] } } };
         };
@@ -352,11 +358,21 @@ _order sort false;
             continue;
         };
 
-        private _o = createVehicle [_cls, _pos, [], 0, "CAN_COLLIDE"];
+        private _o = objNull;
+        // (in one frame: what does not fit is gone again before the engine pushes anything)
+        isNil {
+            _o = createVehicle [_cls, _pos, [], 0, "CAN_COLLIDE"];
+            if (isNull _o) exitWith {};
+            _o setDir _dir;
+            _o setPosATL [_pos select 0, _pos select 1, 0];
+            if (_kind isNotEqualTo "STATIC") then { _o setVectorUp (surfaceNormal _pos); };
+            // (the camo net is meant to go over what stands there)
+            if (_kind isNotEqualTo "NET" && { !_replaced } && { !([_o, getPosATL _o, _dir, [], ["GUNS", "SOLID"] select (_kind in ["STATIC", "SERVICE"])] call AIC_fnc_hullRoom) }) then {
+                deleteVehicle _o;
+                ["%1: '%2' is dug in without a %3 at %4, no room for it", [_side, _obj getOrDefault ["name", ""], _cls, mapGridPosition _pos]] call AIC_fnc_log;
+            };
+        };
         if (isNull _o) then { continue };
-        _o setDir _dir;
-        _o setPosATL [_pos select 0, _pos select 1, 0];
-        if (_kind isNotEqualTo "STATIC") then { _o setVectorUp (surfaceNormal _pos); };
         _o setVariable ["AIC_fortSide", _side, true];
         _objects pushBack _o;
         _made = _made + 1;

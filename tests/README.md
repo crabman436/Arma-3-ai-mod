@@ -27,7 +27,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_city.Altis
 
-49 tests, 224 min.
+50 tests, 226 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -80,18 +80,20 @@ change needs: `python tests/choose-tests.py`.
 | t_ready | 5.0 | what a side holds when its commander starts (setting "readyFromStart", AIC_fnc_readyStart): a base and a town are dug in, mined and watched within two minutes, with the commander's own loop; a village with an enemy 900 m away ... |
 | t_stored_town | ? | a quiet village whose squads are all stored (AIC_fnc_cacheGroup: only their leaders stand there) still lays ambushes and sends out lookouts, with the engineer of a stored squad, and the men who come back find their squad ... |
 | t_pickup | 3.7 | two transport helicopters on a base with a helipad between them and a truck fetch squads some hundred metres away: each has to come to its pickup (the helicopters not down on the pad or beside each other) and take its squad ... |
+| t_nothing_blows_up | ? | Two commanders as at the start of a battle, one with a base at the main air field, one with a base in Kavala, with vehicles standing about |
 
 ## aic_play.Stratis
 
-1 test, 3 min.
+2 tests, 6 min.
 
 | Test | Min | What it is about |
 |---|---|---|
 | t_play | ? | play: the small battle as a player starts it, set up with the modules of the editor only |
+| t_nothing_blows_up | ? | The small battle as a player starts it: in the first 90 s nobody dies and nothing is wrecked by what the mod puts up itself (a gun set up inside a house blew up 5 s after the start and killed its gunner), every gun stands ... |
 
 ## aic_regression.VR
 
-162 tests, 350 min.
+165 tests, 359 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -236,6 +238,9 @@ change needs: `python tests/choose-tests.py`.
 | t_letgo | 0.7 | a group that leaves command while a script of its own leads it is let go (AIC_fnc_letGo), and an order is given in one frame (AIC_fnc_issueOrder) |
 | t_mines_end | ? | the engineer of an ambush lays its mines one after the other (AIC_fnc_layMines), a minute or more |
 | t_module | ? | the Eden modules, the way a mission maker starts the mod (AIC_fnc_moduleCommander, AIC_fnc_moduleObjective, AIC_fnc_moduleAttr): every attribute reaches its setting, the defaults in Eden are those of the mod, a synchronised ... |
+| t_module_sides | ? | the Eden modules where a player sees it (runner HC=1: the headless client takes over a soldier, as in t_player): each value of the Side field, a module that runs twice, one side switched off, and after the real module ... |
+| t_debug_markers | ? | the commander's view on the map (setting "debugMarkers", AIC_fnc_updateDebugMarkers): what stands there is what he has in his records, what is over goes, and nothing stays behind |
+| t_messages | ? | what the players of his side are told (AIC_fnc_report; runner HC=1): the headless client takes over a soldier, as in t_player |
 | t_qrf | ? | who is the quick-reaction force of a base, and how long (AIC_fnc_garrisonQrf, settings "useQRF", "qrfMinVehicleGroups", "qrfKeepTime") |
 | t_spread | ? | squads that bunch up spread out (AIC_fnc_spreadCycle, setting "spreadGroups") |
 | t_cleanup | ? | what AIC_fnc_cleanupCycle takes away and what not: "cleanupDelay", "cleanupMaxPerCycle", "manageCleanup", the variable "AIC_keep" |

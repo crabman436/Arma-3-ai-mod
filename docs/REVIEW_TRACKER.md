@@ -77,6 +77,8 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F34](#f34) | BUG | P2 | What AIC puts down can stand in a parked vehicle: the crew dies at once, the vehicle is thrown |
 | [F35](#f35) | BUG | P1 | A small army never attacks: every place wants its full garrison |
 | [F36](#f36) | BUG | P2 | A small army sends the squads of its main attack to another place while the scout is out |
+| [F37](#f37) | BUG | P1 | A gun is set up inside a house, blows up and kills its gunner |
+| [F38](#f38) | BUG | P2 | A small army that has beaten the other one does not go and take its base |
 | [R06](#r06) | INVESTIGATION | P2 | Three men died in an APC while it was being freed |
 | [F32](#f32) | BUG | P2 | An attack that is winning is called off after 30 minutes |
 | [F33](#f33) | BUG | P3 | A supporting attack can go in although the main one was just found too weak |
@@ -2811,6 +2813,90 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created → IN_PROGRESS | Repair and test written. |
 
+<a id="f37"></a>
+
+### F37 · P1 · A gun is set up inside a house, blows up and kills its gunner
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | IN_PROGRESS |
+| Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
+| Last updated | 2026-12-24 |
+| Confidence | Seen in five battles, the cause measured in a probe |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `894f0010b` |
+| Work branch / PR | `claude/playable` / — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F34, R06 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** five seconds after the start of the small battle an anti-tank gun of the mod in Agia Marina blew up with its gunner. The place of a gun was checked by its distance to the middle of a house (4 m); the walls of a large house reach farther than that. The engine throws what is set into something solid.
+
+**Evidence:** `aic_play.Stratis`, 2026-12-24, published state and newest tree: `O_static_AT_F` made 4.3 m from the middle of `Land_i_House_Small_03_V1_F`, walls 1.4 and 1.6 m from the gun, wrecked 4.8 s after the start. In the same runs an anti-aircraft gun was tipped over. On open ground a sandbag set into a manned gun threw it 141 m, a gun in a patrol tower killed its gunner, a container on a sandbag flew 7.5 m.
+
+**Suggested change:** `AIC_fnc_hullRoom` can also look for anything solid in and above a place ("SOLID") and for guns and containers ("GUNS"). A gun, a tower and the service point are planned only where there is room, and what does not fit when it is put down is left out. The place of the command post (`fn_postPlace.sqf`) is still checked by the distance to the middle only.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_nothing_blows_up` in `aic_play.Stratis` is red on the old code and green.
+- [ ] `t_fortify`, `t_depots`, `t_fort_late`, `t_fort_unseen`, `t_take_over`, `t_stored` and `t_f02_park` pass.
+- [ ] A base that changes hands still gets a fuel and a repair point when there is room: in one run the new owner went without five items.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-24 | Claude (Opus 5.6) | Created → IN_PROGRESS | Repair and test written, red on the old code (7 rows), green once. |
+
+<a id="f38"></a>
+
+### F38 · P2 · A small army that has beaten the other one does not go and take its base
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | OPEN |
+| Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
+| Last updated | 2026-12-24 |
+| Confidence | Seen in two battles, the cause not looked into |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `894f0010b` |
+| Work branch / PR | `claude/playable` / — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F35, F36 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** the fight of the first seven minutes decides the small battle. After that the winner guards its places and sends one squad to empty hamlets, although the enemy's main place is held by a handful of men. For a player the battle goes quiet.
+
+**Evidence:** `aic_play.Stratis` on 2026-12-24 with F35 and F36 repaired: at minute 6 West has 27 men and East 13, at minute 25 24 and 8. The operation against Agia Marina ended at minute 10 ("stalled"), the next main attack was an empty hamlet 2.6 km away, and nobody attacked Agia Marina.
+
+**Suggested change:** look at what the attack is thought to need after the scout's report (`AIC_fnc_buildTargets`, `AIC_fnc_checkAttackFeasibility`), at the squads the base keeps while an enemy is within 1500 m of it, and at the choice of the next aim (`AIC_fnc_operationCycle`).
+
+**Acceptance checks for closure:**
+
+- [ ] In `aic_play.Stratis` the side that is clearly stronger after the first fight attacks the other one's place.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-24 | Claude (Opus 5.6) | Created → OPEN | Not repaired. |
+
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F37, I17, or R07 as of 2026-12-24), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F39, I17, or R07 as of 2026-12-24), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.

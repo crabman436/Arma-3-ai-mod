@@ -49,5 +49,6 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_ambush_lorries.sqf",
     "tests\t_ready.sqf",
     "tests\t_stored_town.sqf",
-    "tests\t_pickup.sqf"
+    "tests\t_pickup.sqf",
+    "tests\t_nothing_blows_up.sqf"
 ]] call AIC_T_run;
