@@ -4,10 +4,10 @@ Repaired in: 67f58148f
 Invented: no
 Files: addons/main/functions/logistics/fn_fortifyCycle.sqf
 
-diff --git b/addons/main/functions/logistics/fn_fortifyCycle.sqf a/addons/main/functions/logistics/fn_fortifyCycle.sqf
+diff --git a/addons/main/functions/logistics/fn_fortifyCycle.sqf b/addons/main/functions/logistics/fn_fortifyCycle.sqf
 index 9a4b612fe..56acbc289 100644
---- b/addons/main/functions/logistics/fn_fortifyCycle.sqf
-+++ a/addons/main/functions/logistics/fn_fortifyCycle.sqf
+--- a/addons/main/functions/logistics/fn_fortifyCycle.sqf
++++ b/addons/main/functions/logistics/fn_fortifyCycle.sqf
 @@ -68,9 +68,7 @@
          (AIC_fnc_baseStock, setting "limitedSupplies"): a quarter of a filling
          for a whole tank, a whole repair or a rearmed vehicle, as in
