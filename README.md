@@ -834,7 +834,7 @@ This is too late for what he does when he starts, such as `readyFromStart`.
 | `useRecon` | true | Reconnaissance | Before attacking an important objective with stale intel, send a small group to watch it first |
 | `scoutDrones` | true |  | A man who carries a small drone in his backpack (a UAV operator with a Darter) sends it up before the main attack to look at the place, and in front of a place of yours that expects an attack. It comes back after ten minutes, or when his squad boards or falls back. Soldiers may shoot it down. Two at a time for each side; a side whose men carry none sends none |
 | `marchWhileScouting` | true |  | The force sets out for a place far away while the scout still looks at it, and waits for his report at its assembly area (needs `useRecon` and `stagedAssaults`). Off: it stays at home until he has reported |
-| `carefulWalkIns` | true |  | A squad sent to walk into a place thought empty gets off its ride 450 m short of it and stops when somebody holds it. The attack on it is then planned against a garrison (see "Attacks"); while the main attack is somewhere else the squad comes back. No squad goes on foot to an empty place behind places the enemy is known to hold when there is no way round them, and none follows alone where the last one broke or died on the way, until a scout has looked or 15 minutes have passed (no scout is sent for that to a place with priority below 2, so a small village can stay empty that long). Off: the ride goes on to the place, and the attack is sized for the few men seen there |
+| `carefulWalkIns` | true |  | A squad sent to walk into a place thought empty gets off its ride 450 m short of it and stops when somebody holds it. The attack on it is then planned against a garrison (see "Attacks"); while the main attack is somewhere else the squad comes back. No squad goes on foot to an empty place behind places the enemy is known to hold when there is no way round them, none sets out past another place that nobody has looked at yet, and none follows alone where the last one broke or died on the way, until a scout has looked or 15 minutes have passed (no scout is sent for that to a place with priority below 2, so a small village can stay empty that long). Off: the ride goes on to the place, and the attack is sized for the few men seen there |
 | `carefulCounters` | true |  | A place you have just lost is thought to be held by at least as many as its garrison had, less with time, until a scout has looked at it. A scout goes there before the counter-attack, also to a village (see "Bases and garrisons"). Off: the counter-attack is sized for the few enemies seen there |
 | `frontTownsFirst` | true |  | A town that lies behind another one the enemy holds does not become the main attack before that one, also when it scores better or a squad is on its way there already. It can be a supporting attack at the same time |
 | `knowEnemyBases` | true |  | The commander knows where the enemy's main base is when the mission marks it on the map (`aic_base_<side>`), not who is in it. Lookouts, ambushes and guns face it from the start and vehicles keep clear of it (see "Bases and garrisons"). Off: he learns where the enemy is only from sightings and objectives |
@@ -1639,8 +1639,9 @@ somebody holds the place after all, the squad stops, and the attack is planned
 against a squad and a half at least, however few men it has seen
 (`carefulWalkIns`). While the main attack is somewhere else the squad comes back
 instead, and the place waits for its turn. Important places (priority 2 or
-more) are scouted first. When there is nothing else to attack, the main force goes
-to the best of these places.
+more) are scouted first. Nobody sets out past such a place before a squad has seen
+who is in it, for fifteen minutes at most: the nearer one is walked into first. When
+there is nothing else to attack, the main force goes to the best of these places.
 
 When most of the free groups are more than 1.5 km from a place that has to be
 scouted, they march while the scout looks (`marchWhileScouting`). They wait for

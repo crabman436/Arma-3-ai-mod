@@ -83,7 +83,8 @@
  *      below its required power, down to even strength at aggression 1
  *      (target "requiredMin").
  *      Walk-ins (target "walkIn"; no squad on foot goes to one that lies behind
- *      places the enemy holds, AIC_fnc_footWay): a place nobody holds and nobody was seen
+ *      places the enemy holds, AIC_fnc_footWay, and none sets out past another one
+ *      that nobody has looked at): a place nobody holds and nobody was seen
  *      at (of AIC_RECON_MIN_PRIORITY or more: looked at lately) gets one
  *      squad (AIC_WALKIN_FORCE), without recon, assembly area or attack
  *      slot, one per AIC_WALKIN_PER attack force at once.
@@ -801,7 +802,38 @@ private _fnc_homeSpare = {
 // is one again: it would go to and fro without end. So one that is walking round
 // these very places (AIC_fnc_walkRound) keeps its way, and where one found none on
 // its way nobody is sent round for AIC_EST_HALF_LIFE s, unless other places are held
-// by then (objective "walkShut" = [time, places]). One with nothing in its way may go
+// by then (objective "walkShut" = [time, places]). One with nothing in its way may go.
+// And nobody sets out past a place thought empty that nobody has looked at yet: the squad
+// that walks in there sees who holds it. (A lorry with a squad for the next place drove
+// through such a town, and it was held.) A place holds others up for AIC_EST_HALF_LIFE s
+// at most (objective "unseenSince"), and only where the way there passes within
+// AIC_UNSEEN_STANDOFF m of its edge
+private _unseen = []; // [[id, middle, how far from it a way has to stay]], filled when the first walk-in needs it
+private _fnc_pastUnseen = {
+    params ["_from", "_target"];
+    if (_unseen isEqualTo []) then {
+        private _list = [];
+        {
+            if (!(_x getOrDefault ["walkIn", false]) || {(_x getOrDefault ["cooldown", false]) isEqualTo true}) then {continue};
+            private _obj = [_cmd, _x get "id"] call AIC_fnc_getObjective;
+            if (count _obj == 0 || {(_now - ([_obj] call _fnc_lookedAt)) <= AIC_RECON_MAX_AGE}
+                || {(_now - (_obj getOrDefault ["unseenSince", _now, true])) > AIC_EST_HALF_LIFE}) then {continue};
+            _list pushBack [_x get "id", _x get "pos", (_x get "radius") + AIC_UNSEEN_STANDOFF];
+        } forEach _targets;
+        _unseen pushBack _list;
+    };
+    private _to = _target get "pos";
+    private _length = (_from distance2D _to) max 1;
+    private _dx = ((_to select 0) - (_from select 0)) / _length;
+    private _dy = ((_to select 1) - (_from select 1)) / _length;
+    ((_unseen select 0) findIf {
+        _x params ["_id", "_p", "_off"];
+        private _ax = (_p select 0) - (_from select 0);
+        private _ay = (_p select 1) - (_from select 1);
+        private _along = _ax * _dx + _ay * _dy;
+        _id != (_target get "id") && {_along > 0} && {_along < _length} && {abs (_ax * _dy - _ay * _dx) < _off}
+    }) >= 0
+};
 private _careful = ([_cmd, "carefulWalkIns"] call AIC_fnc_getSetting) isEqualTo true;
 private _walkRound = ([_cmd, "walkRound"] call AIC_fnc_getSetting) isEqualTo true;
 private _footWays = createHashMap;
@@ -818,6 +850,7 @@ private _fnc_walkShut = {
     ((_groupData getOrDefault [_info get "hv", createHashMap]) getOrDefault ["walkRound", []]) params [["_token", -1], "", ["_point", []], "", ["_past", []]];
     if (_onWay && {_walkRound} && {_point isNotEqualTo []} && {_past isEqualTo _held}
         && {_token isEqualTo ((_info get "group") getVariable ["AIC_orderToken", 0])}) exitWith {false};
+    if (!_onWay && {[_info get "pos", _target] call _fnc_pastUnseen}) exitWith {true};
     private _obj = [_cmd, _target get "id"] call AIC_fnc_getObjective;
     (_obj getOrDefault ["walkShut", []]) params [["_shutAt", -1e6], ["_shutBy", []]];
     private _triedNow = !_onWay && {(_now - _shutAt) < AIC_EST_HALF_LIFE} && {_shutBy isEqualTo _held};

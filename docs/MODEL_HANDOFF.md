@@ -760,7 +760,7 @@ Notes of the readers of this day. None has a record in the tracker, and most wer
 
 **Seeing and fighting**
 
-- "Nobody seen" counts as "empty", and scouts are never sent to places of priority 1.
+- "Nobody seen" counts as "empty", and scouts are never sent to places of priority 1: the squad that is to walk in looks for them. In three battles those sent to the two nearest towns found the enemy there every time, after 4 to 8 minutes; five of the six squads came back with all their men, one lost five of eight while it waited in front of the town for its lorry. A scout first would cost the same time and one more squad, so that stays.
 - The search by men at their posts stops for 300 s after an alarm, and until the whole squad is in place.
 - Lookouts and ambush teams choose their place for an eye 1 m above the ground and by the terrain only. Nobody makes sure that one of them has field glasses.
 - Smoke is asked for when the assault starts and is gone before contact; later the mortars have none left.
