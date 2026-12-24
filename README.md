@@ -834,6 +834,7 @@ This is too late for what he does when he starts, such as `readyFromStart`.
 | `tanksWithInfantry` | true |  | In towns half of the tanks and APCs go in close behind a squad, the others fire from outside. Armour without infantry stays outside until more infantry comes or the place seems empty (off: vehicles go in by themselves) |
 | `armourPairs` | true |  | Tanks and APCs that attack a place stay together in twos: they stand side by side on overwatch or go in behind the same squad, and near the place one covers while the other moves. Tanks carry squads only when nothing else can come (off: each goes by itself, and a tank with seats is one ride among others) |
 | `dynamicSquads` | true | Dynamic squads | Squads split into teams to fit vehicles and to flank attacks, then merge again (off: squads stay whole) |
+| `wholeSquads` | true |  | The teams of a squad that was split for an attack are one squad again soon after the town has fallen, once they are out of the fight. Full squads go to the next attack before those that have shrunk to five men or fewer, and a team does not go without the other one if that is near and free. Off: teams count as whole squads and find together some minutes later |
 | `useRecon` | true | Reconnaissance | Before attacking an important objective with stale intel, send a small group to watch it first |
 | `scoutDrones` | true |  | A man who carries a small drone in his backpack (a UAV operator with a Darter) sends it up before the main attack to look at the place, and in front of a place of yours that expects an attack. It comes back after ten minutes, or when his squad boards or falls back. Soldiers may shoot it down. Two at a time for each side; a side whose men carry none sends none |
 | `marchWhileScouting` | true |  | The force sets out for a place far away while the scout still looks at it, and waits for his report at its assembly area (needs `useRecon` and `stagedAssaults`). Off: it stays at home until he has reported |
@@ -842,7 +843,7 @@ This is too late for what he does when he starts, such as `readyFromStart`.
 | `frontTownsFirst` | true |  | A town that lies behind another one the enemy holds does not become the main attack before that one, also when it scores better or a squad is on its way there already. It can be a supporting attack at the same time |
 | `knowEnemyBases` | true |  | The commander knows where the enemy's main base is when the mission marks it on the map (`aic_base_<side>`), not who is in it. Lookouts, ambushes and guns face it from the start and vehicles keep clear of it (see "Bases and garrisons"). Off: he learns where the enemy is only from sightings and objectives |
 | `keepPressure` | true |  | The next attack is prepared while the first town is being cleared and leaves as one force when it falls. After a success without heavy losses it follows after a minute at most, and worn squads rest longer in the place they took (see "Attacks"). Off: the reserve goes in as soon as an attack goes well, and the whole army pauses for five minutes after it |
-| `briefWhileHolding` | true |  | The squads that hold a town they have just taken hear in those 3 minutes what comes next, and set out when they are over. Its garrison is chosen first and stays; nobody is told while the enemy attacks the town. Off: the delay of their order (`orderDelay`) begins only when the 3 minutes are over |
+| `briefWhileHolding` | true |  | The squads that hold a town they have just taken hear in those 3 minutes what comes next, and set out when they are over. Its garrison is chosen first and stays; once that is in the town, a fresh squad still outside need not walk in first and is free at once. Nobody is told while the enemy attacks the town. Off: the delay of their order (`orderDelay`) begins only when the 3 minutes are over |
 | `feints` | true |  | While the main attack of an operation is on its way, one or two squads that can be spared show themselves at another enemy place, fire at it and do not go in. That is meant to send the enemy's reserve the wrong way; it has not been shown yet that it does (needs `operations`) |
 | `pursuit` | true |  | When a place is taken and the enemy is seen leaving it, up to three groups of armed vehicles, if together they are strong enough, go after him, 1.5 km and seven minutes at most |
 | `secureCaptured` | true |  | After a capture two squads search the buildings, those where the enemy was seen first. The defence faces the way he went, and worn-out squads are relieved by a fresh one from a base and go back for new men |
@@ -1708,7 +1709,8 @@ vehicles go in at a walk too. The squads that take a place hold it for 3
 minutes (worn ones for 7, `keepPressure`) before the planner may send them on.
 Meanwhile the general picks those who stay as the garrison, as many as the town
 wants, and tells the others of the next operation (`briefWhileHolding`), so that
-they set out when the time is over. While the enemy attacks the town, or an
+they set out when the time is over. Fresh squads still outside a town that has
+its garrison may go on at once. While the enemy attacks the town, or an
 alarm there is less than 2 minutes old, nobody is told of anything else and all
 of them hold on, up to 7 minutes after they took it. An attack is a force seen
 near the town at least half as strong as its garrison, not the few men who were
@@ -2151,7 +2153,8 @@ minutes for the others, unless it comes under fire, and the vehicle leaves
 straight away. Squads of eight or more also split into two fireteams about
 600 m from an attack target, when they are not in a fight and are clearly
 stronger than what is known there: one team goes straight in, the other swings
-around a flank. Teams merge again when they meet, and a group shot down to two
+around a flank. Teams merge again when they meet, in a town just
+taken as soon as they are out of the fight (`wholeSquads`), and a group shot down to two
 men joins a nearby group with room. Set `AIC_noSplit` on a group, as above, to
 keep it out of all this.
 
@@ -2985,7 +2988,8 @@ from the RPT:
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
   (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), an assault
   that waits for those who are nearly there (`t_wait_rest`),
-  from one town to the next (`t_next_attack`, `t_next_ready`), the towns in front before those
+  from one town to the next (`t_next_attack`, `t_next_ready`) with whole squads
+  (`t_whole_squads`), the towns in front before those
   behind them (`t_front_towns`), what
   follows an attack (`t_after_attack`), the plan a battle starts with
   (`t_first_plan`), feints (`t_feint`), the postures of the front
