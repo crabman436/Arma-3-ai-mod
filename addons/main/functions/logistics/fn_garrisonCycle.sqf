@@ -59,9 +59,9 @@
              stripped first, then largest surplus, then role match (ARMOR/MECH
              vs enemy armor or open terrain, INF for urban), then distance.
           4. Groups at their home with task IDLE get DEFEND there, or PATROL
-             when the home already has more defenders than patrols (three times
-             as many from 8 groups on; not QRF,
-             transport-only, AA, threatened, or shaken).
+             when enough groups hold it already (setting "garrisonPatrols",
+             AIC_fnc_mayPatrol; not QRF, transport-only, AA, threatened, or
+             shaken, nor infantry while only vehicles hold the place).
           5 & 6. Stand-to (including awake calm INF sector shifts) and night
              sentries (delegated to AIC_fnc_garrisonStandTo).
 
@@ -545,8 +545,9 @@ if (_maxMoves > 0 && { _deficits isNotEqualTo [] }) then {
 };
 
 // ------------------------------------------------------------ 4. idle at home
-// per home: [defenders, patrols, car groups, those of them on patrol] already there
+// per home: [defenders, patrols, car groups, those of them on patrol, infantry among the defenders] already there
 private _mix = createHashMap;
+private _oldPatrols = ([_cmd, "garrisonPatrols"] call AIC_fnc_getSetting) <= 0;
 private _postsFixed = ([_cmd, "vehiclePostsFixed"] call AIC_fnc_getSetting) isEqualTo true
     && { ([_cmd, "garrisonVehiclePosts"] call AIC_fnc_getSetting) isEqualTo true };
 {
@@ -559,8 +560,9 @@ private _postsFixed = ([_cmd, "vehiclePostsFixed"] call AIC_fnc_getSetting) isEq
         && { (_rec getOrDefault ["objective", ""]) isEqualTo _home }
         && { !((_rec getOrDefault ["transportOnly", false]) isEqualTo true) }
     ) then {
-        private _m = _mix getOrDefault [_home, [0, 0, 0, 0]];
+        private _m = _mix getOrDefault [_home, [0, 0, 0, 0, 0]];
         if (_task isEqualTo "DEFEND") then { _m set [0, (_m select 0) + 1]; } else { _m set [1, (_m select 1) + 1]; };
+        if (_task isEqualTo "DEFEND" && { (_rec getOrDefault ["type", ""]) isEqualTo "INF" }) then { _m set [4, (_m select 4) + 1]; };
         if ((_rec getOrDefault ["type", ""]) isEqualTo "MOTOR") then {
             _m set [2, (_m select 2) + 1];
             if (_task isEqualTo "PATROL") then { _m set [3, (_m select 3) + 1]; };
@@ -581,12 +583,14 @@ private _fnc_idle = {
         && { [_grp, _objById get _home] call _fnc_atObjective }
     ) then {
         private _homeObj = _objById get _home;
-        private _m = _mix getOrDefault [_home, [0, 0, 0, 0]];
+        private _m = _mix getOrDefault [_home, [0, 0, 0, 0, 0]];
         private _car = (_rec getOrDefault ["type", ""]) isEqualTo "MOTOR";
+        private _foot = (_rec getOrDefault ["type", ""]) isEqualTo "INF";
         // transport-only crews (trucks) wait at home for rides instead of
         // patrolling, and nobody starts a patrol into a coming attack
-        // (one patrol per defender at first, one per three in a big garrison)
-        private _patrol = (_m select 0) > (_m select 1) * ([1, 3] select ((_m select 0) + (_m select 1) >= 8))
+        // (setting "garrisonPatrols"; posts and guns are for infantry: one squad of it at least holds the place)
+        private _patrol = ([_cmd, _m select 0, _m select 1] call AIC_fnc_mayPatrol)
+            && { !_foot || { _oldPatrols } || { (_m select 4) > 0 } }
             // infantry and armed cars patrol, tanks and APCs stand ready
             && { (_rec getOrDefault ["type", ""]) in ["INF", "MOTOR"] }
             && { !((_rec getOrDefault ["antiAir", false]) isEqualTo true) }
@@ -602,7 +606,11 @@ private _fnc_idle = {
                 || { !(([_homeObj] call AIC_fnc_garrisonLayout) getOrDefault ["large", false]) } };
         private _task = if (_patrol) then { "PATROL" } else { "DEFEND" };
         if ([_cmd, _grp, _task, _homeObj get "pos", _home] call AIC_fnc_issueOrder) then {
-            if (_task isEqualTo "DEFEND") then { _m set [0, (_m select 0) + 1]; } else { _m set [1, (_m select 1) + 1]; };
+            // (a truck crew does not hold the place, as in the count above)
+            if (_task isEqualTo "DEFEND") then {
+                if (_oldPatrols || { !((_rec getOrDefault ["transportOnly", false]) isEqualTo true) }) then { _m set [0, (_m select 0) + 1]; };
+            } else { _m set [1, (_m select 1) + 1]; };
+            if (_foot && { _task isEqualTo "DEFEND" }) then { _m set [4, (_m select 4) + 1]; };
             if (_car) then {
                 _m set [2, (_m select 2) + 1];
                 if (_patrol) then { _m set [3, (_m select 3) + 1]; };
@@ -611,16 +619,33 @@ private _fnc_idle = {
         };
     };
 };
+// first those who never patrol, then infantry, then cars: else the last ones of a place may be tanks, all others hold it
+// by then, and nobody patrols (setting "garrisonPatrols"; with the old rule in any order)
+private _deal = _entries;
+if (!_oldPatrols) then {
+    private _fnc_rank = {
+        params ["", "_r"];
+        private _t = _r getOrDefault ["type", ""];
+        if (!(_t in ["INF", "MOTOR"]) || { (_r getOrDefault ["antiAir", false]) isEqualTo true } || { [_r] call _fnc_isQrf }) exitWith { 0 };
+        [2, 1] select (_t isEqualTo "INF")
+    };
+    private _ranks = _entries apply { _x call _fnc_rank };
+    _deal = [];
+    {
+        private _n = _x;
+        { if ((_ranks select _forEachIndex) == _n) then { _deal pushBack _x; }; } forEach _entries;
+    } forEach [0, 1, 2];
+};
 // (in the opening nearly every group gets its order here: as many in one go as fit into "openingSlice", one
 // at least, with a frame between them. All of a large army in one frame would stop the server for a second or more)
 private _slice = if (canSuspend && { (_cmd getOrDefault ["opening", false]) isEqualTo true }) then { [_cmd, "openingSlice"] call AIC_fnc_getSetting } else { 0 };
 if (_slice > 0) then {
     private _i = 0;
-    while { _i < count _entries } do {
+    while { _i < count _deal } do {
         isNil {
             private _end = diag_tickTime + _slice;
-            while { _i < count _entries } do {
-                (_entries select _i) call _fnc_idle;
+            while { _i < count _deal } do {
+                (_deal select _i) call _fnc_idle;
                 _i = _i + 1;
                 if (diag_tickTime >= _end) then { break };
             };
@@ -628,7 +653,7 @@ if (_slice > 0) then {
         sleep 0.001;
     };
 } else {
-    { _x call _fnc_idle; } forEach _entries;
+    { _x call _fnc_idle; } forEach _deal;
 };
 
 // ------------------------------------------------------------ 4a. the posts before the patrols

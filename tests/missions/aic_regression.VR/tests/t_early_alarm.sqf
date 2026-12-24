@@ -2,7 +2,7 @@
 // two scouts who stand 900 m from the town are no reason to wake anybody; a truck with a squad that stops
 // there is (AIC_fnc_watchReport). The team reports it without a shot, only that town is alarmed, the general knows
 // at once and the patrol goes to its posts. One alarm for minutes, none for an enemy in a place of his own.
-// A patrol in the town reports the same. (900 m: more than 700 m from every post of the town, where a sentry
+// A patrol in the town reports the same, the men at their posts only with setting "postsLookFar". (900 m: more than 700 m from every post of the town, where a sentry
 // raises the alarm in any case.)
 #include "\z\aic\addons\main\script_component.hpp"
 
@@ -120,3 +120,27 @@ _rang = [150, _fnc_step] call _fnc_rings;
 { (_x call _fnc_rec) deleteAt "watchAt" } forEach [_patrol, _post];
 _set set ["earlyAlarm", false];
 [_id, !([40, _fnc_step] call _fnc_rings), "with the setting off nobody looks that far"] call AIC_T_check;
+
+// --- the men at their posts, nobody else is there (setting "postsLookFar") ----------------------------------
+_set set ["earlyAlarm", true];
+{ deleteVehicle _x } forEach units _patrol;
+(units _post select 1) addWeapon "Binocular";
+sleep 1;
+[_c] call AIC_fnc_updateGroups;
+private _postRec = _post call _fnc_rec;
+_t = time;
+waitUntil { sleep 1; call _fnc_step; (_postRec getOrDefault ["garrisonDone", false]) isEqualTo true || { time - _t > 200 } };
+[_id, (_postRec getOrDefault ["garrisonDone", false]) isEqualTo true && { (_postRec get "task") == "DEFEND" }, format ["setup: the other squad is at its posts after %1 s", round (time - _t)]] call AIC_T_check;
+{
+    _x params ["_on", "_max", "_text"];
+    _set set ["postsLookFar", _on];
+    { _post forgetTarget _x } forEach [_truck, _truck2];
+    { _town deleteAt _x } forEach ["alarmTime", "alertTime", "watchTold"];
+    _postRec deleteAt "watchAt";
+    _t = time;
+    _rang = [_max, _fnc_step] call _fnc_rings;
+    [_id, _rang isEqualTo _on, format [_text, round (time - _t)]] call AIC_T_check;
+} forEach [
+    [false, 60, "the men at their posts do not search that far by default (%1 s)"],
+    [true, 200, "with ""postsLookFar"" they make the trucks out too, after %1 s"]
+];

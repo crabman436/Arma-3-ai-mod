@@ -174,4 +174,6 @@ TYPESAFE_API_KEY=... cargo test --test live_api -- --ignored --nocapture
 - `src/key.rs` — key lookup order
 - `src/jev.rs` — request completion and response → callback payload
 - `src/http.rs` — HTTPS POST with timeout and retry
+- `tests/no_network.rs` — `ask` with a dead network: a stand-in proxy on this
+  machine refuses or swallows every request (no key, nothing leaves the machine)
 - `tests/live_api.rs` — ignored integration test

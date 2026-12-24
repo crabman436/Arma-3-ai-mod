@@ -143,6 +143,12 @@ _wRec set ["strength", _strength];
 _weak set ["estPower", 8];
 _strong set ["estPower", 60];
 _c set ["stance", "DEFENSIVE"];
+// (nobody near it but anti-air crews, which the planner sends to no attack)
+{ _x set ["antiAir", true] } forEach (values _gd);
+[_c] call AIC_fnc_frontPostures;
+private _onlyAa = _weak call _fnc_posture;
+{ _x set ["antiAir", false] } forEach (values _gd);
+[_id, _onlyAa == "", format ["weak place with nothing but anti-air crews near it: '%1'", _onlyAa]] call AIC_T_check;
 [_c] call AIC_fnc_frontPostures;
 [_id, (_weak call _fnc_posture) == "ATTACK" && { (_strong call _fnc_posture) == "" }, format ["weak place near the reserves: '%1', strong one far away: '%2'", _weak call _fnc_posture, _strong call _fnc_posture]] call AIC_T_check;
 [_c] call AIC_fnc_clusterThreats;

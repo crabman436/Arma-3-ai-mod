@@ -94,9 +94,13 @@
  *
  * Parameters:
  *   0: HASHMAP - commander
+ *   1: NUMBER  - (optional) stop at this diag_tickTime and go on in the next
+ *                call, default 0: all in one go (AIC_fnc_runSteps)
+ *   2: ARRAY   - (optional) where it stopped, filled and emptied by this
+ *                function: hand over the same array until it is empty
  *
  * Returns:
- *   NUMBER - total own power ("ownPower")
+ *   NUMBER - total own power ("ownPower"), as far as it got
  *
  * Example:
  *   [_commander] call AIC_fnc_updateGroups;
@@ -104,30 +108,32 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_commander", createHashMap, [createHashMap]]];
+params [["_commander", createHashMap, [createHashMap]], ["_end", 0, [0]], ["_state", [], [[]]]];
 
 if (!isServer) exitWith {0};
 if (count _commander == 0) exitWith {0};
 
-private _groups = _commander getOrDefault ["groups", []];
+// (where the call before stopped)
+_state params [["_from", 0], ["_groups", _commander getOrDefault ["groups", []]], ["_totalPower", 0], ["_recentLosses", createHashMap], ["_ownZones", []],
+    ["_friendlyGrid", createHashMap], ["_breaks", []], ["_goHome", []], ["_vehRealCrew", createHashMap],
+    ["_useMorale", ([_commander, "useMorale"] call AIC_fnc_getSetting) isEqualTo true]];
+_state resize 0;
 private _groupData = _commander getOrDefault ["groupData", createHashMap];
 if (!(_groupData isEqualType createHashMap)) then {
     _groupData = createHashMap;
     _commander set ["groupData", _groupData];
 };
 
-private _totalPower = 0;
 private _retreatThreshold = [_commander, "retreatThreshold"] call AIC_fnc_getSetting;
 
 // --- morale inputs, once per call
-private _useMorale = ([_commander, "useMorale"] call AIC_fnc_getSetting) isEqualTo true;
 // strength at or below which a calm group at a held place is reorganised
 private _reorgBar = [_retreatThreshold, _retreatThreshold max AIC_MORALE_SHAKY] select _useMorale;
-private _recentLosses = createHashMap;   // hashValue group -> men killed within AIC_LOSS_WINDOW
-private _ownZones = [];                  // [pos, radius] of the objectives the side holds
-private _friendlyGrid = createHashMap;   // [gx, gy] (400 m) -> [[grpKey, power], ...]
-private _breaks = [];                    // [group, record] that broke this cycle
-private _goHome = [];                    // [group, record] sent back to their squad instead
+// _recentLosses: hashValue group -> men killed within AIC_LOSS_WINDOW
+// _ownZones: [pos, radius] of the objectives the side holds
+// _friendlyGrid: [gx, gy] (400 m) -> [[grpKey, power], ...]
+// _breaks: [group, record] that broke this cycle
+// _goHome: [group, record] sent back to their squad instead
 private _recover = ([_commander, "recoverBroken"] call AIC_fnc_getSetting) isEqualTo true;
 private _crewsHome = _recover && {([_commander, "crewsGoHome"] call AIC_fnc_getSetting) isEqualTo true};
 if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
@@ -142,7 +148,6 @@ private _fnc_setFleeing = {
     [_grp, "allowFleeing", _value] call AIC_fnc_do;
     _record set ["fleeing", _stamp];
 };
-private _vehRealCrew = createHashMap;
 private _fnc_isRealCrew = {
     params ["_u", "_v"];
     if (isNull _v) exitWith { false };
@@ -158,7 +163,7 @@ private _fnc_isRealCrew = {
     };
     _u in _crew
 };
-if (_useMorale) then {
+if (_useMorale && {_from == 0}) then {
     {
         if (_x isEqualType [] && {count _x >= 3} && {(_x select 1) isEqualTo "U"} && {(time - (_x select 0)) < AIC_LOSS_WINDOW}) then {
             private _h = _x select 2;
@@ -198,6 +203,10 @@ if (_useMorale) then {
 };
 
 {
+    if (_end > 0 && {_forEachIndex > 0} && {diag_tickTime > _end}) then {
+        _state append [_from + _forEachIndex, _groups, _totalPower, _recentLosses, _ownZones, _friendlyGrid, _breaks, _goHome, _vehRealCrew, _useMorale];
+        break
+    };
     private _grp = _x;
     if (!isNull _grp) then {
         private _key = hashValue _grp;
@@ -657,7 +666,8 @@ if (_useMorale) then {
             };
         };
     };
-} forEach _groups;
+} forEach (if (_from > 0) then {_groups select [_from, count _groups]} else {_groups});
+if (_state isNotEqualTo []) exitWith {_totalPower};
 
 // --- broken groups fall back to their rally point (after the loop: issueOrder
 // may wake groups and change records); with "recoverBroken" infantry falls back

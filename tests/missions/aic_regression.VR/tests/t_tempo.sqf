@@ -93,6 +93,7 @@ if (count _a == 0) exitWith {};
 sleep 1;
 [_c] call AIC_fnc_assaultCycle;
 [_id, (_a get "state") isEqualTo "STAGE" && { (_a getOrDefault ["stagingReason", ""]) isEqualTo "too weak" }, format ["alone it does not go in (%1, '%2', %3 needed)", _a get "state", _a getOrDefault ["stagingReason", ""], _village getOrDefault ["attackNeed", 0]]] call AIC_T_check;
+[_id, "needSaid" in _a, "and the log says what the need is made of"] call AIC_T_check;
 {
     [_c, _x, "ATTACK", _vPos, _vid] call AIC_fnc_issueOrder;
     [_x, (_x call _fnc_rec) getOrDefault ["stagePos", _a get "stage"]] call _fnc_put;
@@ -178,6 +179,25 @@ _a = [_farId] call _fnc_assault;
 _a set ["firstArrive", time - _scoutWait - 1];
 [_c] call _fnc_scouts;
 [_id, (_a getOrDefault ["state", ""]) isEqualTo "GO", format ["not for ever (%1)", _a getOrDefault ["state", "-"]]] call AIC_T_check;
+// (a base just lost: the wait of its counter-attack is over, AIC_fnc_allocateForces)
+call _fnc_unseen;
+{ _sr set _x } forEach [["task", "RECON"], ["objective", _farId], ["taskTime", time]];
+{
+    [_c, _x, "ATTACK", _far get "pos", _farId, true] call AIC_fnc_issueOrder;
+    [_x, (_x call _fnc_rec) getOrDefault ["stagePos", _basePos]] call _fnc_put;
+} forEach _march;
+sleep 1;
+private _source = _far getOrDefault ["source", ""];
+private _lostAt = time - 60;
+{ _far set _x } forEach [["source", "BASE"], ["lostTime", _lostAt], ["scoutWait", [_lostAt, time + 60]]];
+[_c] call AIC_fnc_assaultCycle;
+_a = [_farId] call _fnc_assault;
+private _still = _a getOrDefault ["stagingReason", ""];
+_far set ["scoutWait", [_lostAt, time - 1]];
+[_c] call AIC_fnc_assaultCycle;
+[_id, _still isEqualTo "scouts" && { (_a getOrDefault ["state", ""]) isEqualTo "GO" }, format ["a lost base: they wait for the scout ('%1') only until its time is up (%2)", _still, _a getOrDefault ["state", "-"]]] call AIC_T_check;
+_far set ["source", _source];
+{ _far deleteAt _x } forEach ["lostTime", "scoutWait"];
 
 // --- after a success ------------------------------------------------------------------------------
 private _fnc_op = {

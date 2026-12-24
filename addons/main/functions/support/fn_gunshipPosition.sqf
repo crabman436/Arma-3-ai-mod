@@ -12,8 +12,11 @@
  *   and machine guns bring helicopters down as well. A long way round counts a
  *   little, so does the side the last attack on this target came from; more than 90
  *   degrees count much: what is behind the enemy nobody has seen, it only looks
- *   safe, and from there the fire goes towards our own men. It turns away
- *   outwards from there, never across the front of the enemy.
+ *   safe, and from there the fire goes towards our own men. A position with own or
+ *   allied men in the line of fire up to AIC_CAS_BEHIND m behind the target is
+ *   taken only when all have some; then the one where they are farthest off (the
+ *   strike is not called off for it: AIC_CAS_DANGER_CLOSE decides that). It
+ *   turns away outwards from there, never across the front of the enemy.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -54,6 +57,31 @@ private _fnc_danger = {
     _sum
 };
 
+// own men round the target, one point for those within 50 m of each other: [m from it, bearing from it]
+private _side = _cmd getOrDefault ["side", sideUnknown];
+private _points = [];
+{
+    private _man = if (_x isKindOf "CAManBase") then {_x} else {effectiveCommander _x};
+    if (!alive _man) then {continue};
+    private _s = side group _man;
+    if (_s isEqualTo _side || {_s in [west, east, independent] && {(_side getFriend _s) >= AIC_HOSTILE_FRIEND}}) then {
+        _points pushBackUnique [50 * round ((getPosATL _x select 0) / 50), 50 * round ((getPosATL _x select 1) / 50), 0];
+    };
+} forEach ([_target select 0, _target select 1, 0] nearEntities [["CAManBase", "LandVehicle"], AIC_CAS_BEHIND]);
+private _own = _points apply {[_x distance2D _target, _target getDir _x]};
+// m behind the target the first of them stand in the line of fire from a bearing, 1e6: nobody
+private _fnc_behind = {
+    params ["_bearing"];
+    private _least = 1e6;
+    {
+        _x params ["_m", "_dir"];
+        private _off = _dir - _bearing - 180;
+        private _along = _m * cos _off;
+        if (_along > 0 && {abs (_m * sin _off) < AIC_CAS_BEHIND_WIDE + 0.2 * _along}) then {_least = _least min _m};
+    } forEach _own;
+    _least
+};
+
 private _direct = _target getDir _from;
 private _best = _direct;
 private _bestCost = 1e9;
@@ -65,6 +93,8 @@ for "_i" from 0 to (2 * floor (AIC_CAS_ROUND / 20)) do {
         + 0.5 * ([_target getPos [AIC_CAS_PAST, _bearing + 180]] call _fnc_danger)
         + 0.5 * abs _turn + 2.5 * (((abs _turn) - 90) max 0);
     if (_last >= 0 && {(abs (((_bearing - _last + 540) % 360) - 180)) < 40}) then {_cost = _cost + AIC_CAS_SAME_SIDE};
+    private _behind = [_bearing] call _fnc_behind;
+    if (_behind < 1e6) then {_cost = _cost + 1e5 + 100 * ((AIC_CAS_BEHIND - _behind) max 0)};
     if (_cost < _bestCost) then {_bestCost = _cost; _best = _bearing};
 };
 

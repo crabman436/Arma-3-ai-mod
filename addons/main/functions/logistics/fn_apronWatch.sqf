@@ -100,11 +100,7 @@ while {alive _truck && {(_truck getVariable ["AIC_apronId", 0]) == _id}} do {
     };
     sleep ([1, 3] select (_toStop > 250 && {_toAir > 250}));
 };
-waitUntil {
-    if (!alive _truck || {(_truck getVariable ["AIC_apronId", 0]) != _id} || {_kmh < 0} || {call _fnc_driven}) exitWith {true};
-    sleep 5;
-    false
-};
+while {alive _truck && {(_truck getVariable ["AIC_apronId", 0]) == _id} && {_kmh >= 0} && {!(call _fnc_driven)}} do {sleep 5};
 if (alive _truck && {(_truck getVariable ["AIC_apronId", 0]) == _id}) then {
     [-1] call _fnc_limit;
     _truck setVariable ["AIC_apronAt", nil];

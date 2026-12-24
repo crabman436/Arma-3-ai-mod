@@ -394,7 +394,8 @@ if (_isPlane) then {
     _pickupLz = createVehicle ["Land_HelipadEmpty_F", _pickupPos, [], 0, "CAN_COLLIDE"];
 } else {
     _pickupPos = [_cPos, 80] call AIC_fnc_roadPos;
-    if (surfaceIsWater _pickupPos) then { _pickupPos = _cPos; };
+    // (that road may be in view of a place the enemy holds when the squad is not: setting "hiddenPickup")
+    if (surfaceIsWater _pickupPos || { [_cmd, _pickupPos] call AIC_fnc_placeSees }) then { _pickupPos = _cPos; };
     // an attack that has not begun: at the loading place, with the others
     private _assault = (_cmd getOrDefault ["assaults", createHashMap]) getOrDefault [_objective, createHashMap];
     if (_finalTask isEqualTo "ATTACK" && { ([_cmd, "orderOfMarch"] call AIC_fnc_getSetting) isEqualTo true }

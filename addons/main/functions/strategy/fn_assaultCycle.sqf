@@ -25,7 +25,9 @@
  *   assault's power is in place or the fire has lasted AIC_ASSAULT_WAIT s
  *   (assault "underFireSince"). With artillery of its own (setting
  *   "useArtillery", at least one ARTY group with an alive gunner, canFire,
- *   HE ammo and range to the objective) the commander's "prepTarget" is set
+ *   HE ammo and range to the objective, or one whose guns are being carried to
+ *   the next position, group "AIC_gunsCarried", when some had the range before,
+ *   assault "artyCould") the commander's "prepTarget" is set
  *   once AIC_PREP_FIRE_READY of the power is at the assembly area (assault
  *   "prepTime"), strong enough and not waiting for its rest, and the GO waits until AIC_PREP_FIRE_DELAY s after that
  *   fire (called then if it was not yet, or is older than
@@ -66,7 +68,8 @@
  *   two others go in, and not in support by fire if another one can do that.
  *   Scouts (setting "marchWhileScouting"): while a RECON order for the
  *   objective runs it waits, until AIC_ASSAULT_SCOUT_WAIT s after the first
- *   arrival; an assembly area with the enemy within AIC_STAGE_CLEAR m that
+ *   arrival (for a base just lost no longer than its objective key
+ *   "scoutWait" says, AIC_fnc_allocateForces); an assembly area with the enemy within AIC_STAGE_CLEAR m that
  *   nobody has reached is moved (assault "stageMoves").
  *   Every member is then ordered in through AIC_fnc_issueOrder with force.
  *   "GO": the vehicles on overwatch go in when the infantry has swept the
@@ -225,6 +228,9 @@ private _records = (values _groupData) select {
 
 // artillery of our own that can prepare an objective (alive gunner, canFire, HE ammo)
 private _artyGuns = [];
+// (a battery being carried to its next position has nobody at its guns, but
+// stands again in about a minute: AIC_fnc_moveGuns)
+private _artyCarried = false;
 if (_useArtillery) then {
     private _seenVehs = [];
     {
@@ -237,6 +243,9 @@ if (_useArtillery) then {
                     _artyGuns pushBack _x;
                 };
             } forEach ([_x get "group", false, "HE"] call AIC_fnc_artyGuns);
+            if (!_artyCarried) then {
+                _artyCarried = (((_x get "group") getVariable ["AIC_gunsCarried", []]) findIf {alive _x && {([_x, "HE"] call AIC_fnc_gunRounds) > 0}}) >= 0;
+            };
         };
     } forEach _records;
 };
@@ -857,6 +866,7 @@ private _started = 0;
         // AIC_STUCK_TIMEOUT s); orders still queued are on their way too
         private _progressing = _pending isNotEqualTo [];
         private _ways = []; // [s until it is there, rides, waited for whatever the s say]
+        private _away = []; // (not in place, for the log)
         {
             private _p = _x getOrDefault ["power", 0];
             if !(_p isEqualType 0) then {_p = 0};
@@ -884,6 +894,7 @@ private _started = 0;
                 private _hit = _x getOrDefault ["lastHit", -1e6];
                 if (_hit isEqualType 0 && {(time - _hit) < 30} && {(_x getOrDefault ["task", ""]) isEqualTo "ATTACK"}) then {_underFire = true};
             } else {
+                _away pushBack _x;
                 private _moved = _x getOrDefault ["lastMoveTime", -1e6];
                 if (_moved isEqualType 0 && {(time - _moved) < AIC_STUCK_TIMEOUT}) then {_progressing = true};
                 if (_waitRest && {!isNull _gl}) then {
@@ -948,6 +959,29 @@ private _started = 0;
         private _needAll = if (_checkStrength) then {
             (_obj getOrDefault ["attackNeed", 0]) max ([0, AIC_ASSAULT_LEAST * (_obj getOrDefault ["attackAsk", 0])] select (_waitRest && {!((_assault getOrDefault ["help", false]) isEqualTo true)} && {!_oursYet}))
         } else {0};
+        // for the log: who is not in place yet, and what that is made of (AIC_fnc_needNote)
+        private _fnc_sayNeed = {
+            params ["_what"];
+            _assault set ["needSaid", time];
+            if (_away isNotEqualTo []) then {
+                private _names = _away apply {
+                    // (without "staged" its "stagePos" may be that of an earlier attack)
+                    private _to = _x getOrDefault ["stagePos", []];
+                    private _has = (_x getOrDefault ["staged", false]) isEqualTo true && {_to isEqualType []} && {count _to >= 2};
+                    private _l = [_x get "group"] call AIC_fnc_groupLeader;
+                    format ["%1 (%2, %3 m from %4)", groupId (_x get "group"), _x getOrDefault ["task", ""],
+                        if (isNull _l) then {-1} else {round (_l distance2D (if (_has) then {_to} else {_assault get "pos"}))},
+                        ["the middle", "its place"] select _has]
+                };
+                // (a long line is cut off in the log)
+                for "_i" from 0 to (count _names - 1) step 10 do {
+                    ["%1: '%2' %3, not in place: %4", [_side, _id, _what, (_names select [_i, 10]) joinString ", "]] call AIC_fnc_log;
+                };
+            };
+            private _made = [_cmd, _obj] call AIC_fnc_needNote;
+            if (_made isEqualTo "") exitWith {};
+            ["%1: '%2' %3: %4%5", [_side, _id, _what, _made, ["", format ["; %1 as part of what was asked for", round _needAll]] select (_needAll > (_obj getOrDefault ["attackNeed", 0]))]] call AIC_fnc_log;
+        };
         // the staff says attack now: those in place go without waiting for the
         // rest. Not one squad ahead of all others: half of the force, and by
         // itself strong enough
@@ -977,7 +1011,12 @@ private _started = 0;
         // the scout has not reported yet: nobody goes in blind, for
         // AIC_ASSAULT_SCOUT_WAIT s from the first arrival (not under fire)
         private _scoutOut = _id in _scouted && {!_underFire} && {!_early} && {!_maxStageOver}
-            && {_first < 0 || {(time - _first) < AIC_ASSAULT_SCOUT_WAIT}};
+            && {_first < 0 || {(time - _first) < AIC_ASSAULT_SCOUT_WAIT}}
+            // (a base just lost: the wait of its counter-attack is over, AIC_fnc_allocateForces)
+            && {
+                private _until = _obj getOrDefault ["scoutWait", []];
+                _until isEqualTo [] || {(_until select 0) isNotEqualTo (_obj getOrDefault ["lostTime", -1])} || {time < (_until select 1)}
+            };
         // preparatory fire (own artillery only, setting "useArtillery"): once
         // AIC_PREP_FIRE_READY of the force is at the assembly area, strong enough
         // and not waiting for its rest (below, where that is known), the guns take
@@ -997,6 +1036,12 @@ private _started = 0;
                     }
                 }) >= 0
             }) >= 0
+        };
+        // (its guns are being carried just now: they count if some reached this place before)
+        if (_artyReady) then {
+            _assault set ["artyCould", true];
+        } else {
+            if (_artyCarried) then {_artyReady = (_assault getOrDefault ["artyCould", false]) isEqualTo true} else {_assault deleteAt "artyCould"};
         };
         private _prepTime = _assault getOrDefault ["prepTime", -1];
         if !(_prepTime isEqualType 0) then {_prepTime = -1};
@@ -1133,6 +1178,7 @@ private _started = 0;
                     ["%1: assault on '%2' is not strong enough yet: %3 in place, %4 with those on their way, %5 needed", [
                         _side, _id, round _effReady, round _effAll, round _need
                     ]] call AIC_fnc_log;
+                    ["too weak"] call _fnc_sayNeed;
                 };
                 private _long = (time - _since) > ([AIC_ASSAULT_WEAK_WAIT, AIC_WAVE_STAGE_WAIT] select _allEnough);
                 private _fireLong = _underFire && {(time - (_assault get "underFireSince")) > AIC_ASSAULT_WAIT};
@@ -1190,13 +1236,15 @@ private _started = 0;
         // the guns get their time first (not under fire, not on the staff's go,
         // and never past the absolute stage ceiling)
         private _prepWait = false;
-        if (_goNow && {_artyReady} && {!_underFire} && {!_early} && {!_maxStageOver}) then {
-            if (!_prepFresh) then {call _fnc_prepFire};
+        (_cmd getOrDefault ["prepFired", [[0, 0, 0], -1e6, 0]]) params ["_firedAt", "_shot", "_lands"];
+        private _fired = _prepTime >= 0 && {_shot >= _prepTime} && {(_firedAt distance2D (_assault get "pos")) < 50};
+        // (shells in the air are waited for whatever has become of the guns: carried away, hit, out of shells)
+        if (_goNow && {_artyReady || _fired} && {!_underFire} && {!_early} && {!_maxStageOver}) then {
+            if (_artyReady && {!_prepFresh}) then {call _fnc_prepFire; _fired = false};
             if (_prepTime >= 0) then {
                 private _until = _prepTime + AIC_PREP_FIRE_DELAY;
                 // (once it has been fired, until it has landed)
-                (_cmd getOrDefault ["prepFired", [[0, 0, 0], -1e6, 0]]) params ["_firedAt", "_shot", "_lands"];
-                if (_shot >= _prepTime && {(_firedAt distance2D (_assault get "pos")) < 50}) then {_until = (_shot + _lands + 5) min (_until + 60)};
+                if (_fired) then {_until = (_shot + _lands + 5) min (_until + 60)};
                 if (time < _until) then {_goNow = false; _prepWait = true};
             };
         };
@@ -1245,6 +1293,7 @@ private _started = 0;
             ["%1: assault on '%2' starts, %3 groups, %4 of %5 power in place%6", [
                 _side, _id, count _members, round _ready, round _power, _note
             ]] call AIC_fnc_log;
+            [format ["start with %1", round _effReady]] call _fnc_sayNeed;
             {
                 [_cmd, _x get "group", "ATTACK", _assault get "pos", _id, true] call AIC_fnc_issueOrder;
             } forEach _attacking;
@@ -1253,6 +1302,11 @@ private _started = 0;
         // an assault planned straight in GO (AIC_fnc_assaultFor found no
         // assembly spot) gets its roles on its first cycle, and its groups
         // the orders that go with them
+        if !("needSaid" in _assault) then {
+            _assault set ["needSaid", time];
+            private _made = [_cmd, _obj] call AIC_fnc_needNote;
+            if (_made isNotEqualTo "") then {["%1: '%2' start at once: %3", [_side, _id, _made]] call AIC_fnc_log};
+        };
         if (_hasInf && {!("roles" in _assault)} && {!("rolesTried" in _assault)}
             && {(_attacking findIf {(_x getOrDefault ["type", ""]) isEqualTo "INF"}) >= 0}) then {
             _assault set ["rolesTried", true];

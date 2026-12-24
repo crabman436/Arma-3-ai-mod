@@ -7,8 +7,9 @@
  *   key "posture":
  *     "ATTACK" - held by an enemy; the groups of ours within
  *                AIC_FRONT_RANGE that hold no threatened place are
- *                AIC_FRONT_ATTACK times as strong as what is known there,
- *                and somebody has looked at it within AIC_RECON_MAX_AGE s.
+ *                AIC_FRONT_ATTACK times as strong as what is known there
+ *                (without anti-air crews, which never attack), and somebody
+ *                has looked at it within AIC_RECON_MAX_AGE s.
  *                AIC_fnc_buildTargets makes it a target also when the
  *                stance is DEFENSIVE.
  *     "HOLD"   - ours, and the enemies seen there in the last
@@ -27,6 +28,8 @@
  *                AIC_fnc_garrisonCycle, AIC_fnc_buildTargets). Taking it
  *                back is an attack like any other.
  *     ""       - nothing special.
+ *   The reserve that waits behind a place (AIC_fnc_nearReserve) counts for
+ *   GIVE and the planned withdrawal, not for HOLD: that is what it goes in for.
  *   Planned withdrawal (setting "plannedWithdrawal"): while the stance is
  *   DEFENSIVE a place that is no base is given up the same way before the
  *   enemy is there: for AIC_FRONT_GIVE_TIME s the enemies between it and
@@ -152,6 +155,17 @@ private _theirs = (_objectives + ([_cmd] call AIC_fnc_enemyBases)) select {
 };
 private _hopeless = [];
 private _pressed = createHashMap; // id -> enemies there
+// the reserve close behind the place in front (AIC_fnc_nearReserve): [id, power]
+private _behind = ["", 0];
+private _wait = _cmd getOrDefault ["nearReserve", createHashMap];
+if (count (_wait getOrDefault ["pos", []]) >= 2) then {
+    private _sum = 0;
+    {
+        _x params ["", "_rec", "_p", "_pw"];
+        if ((_rec getOrDefault ["opReserve", false]) isEqualTo true && {(_p distance2D (_wait get "pos")) < 2 * AIC_NEAR_SAME}) then {_sum = _sum + _pw};
+    } forEach _own;
+    _behind = [_wait getOrDefault ["place", ""], _sum];
+};
 {
     private _obj = _x;
     private _id = _obj get "id";
@@ -185,6 +199,7 @@ private _pressed = createHashMap; // id -> enemies there
                 if ((_p distance2D _pos) < _reach || {_to isEqualTo _id && {_task in ["DEFEND", "REINFORCE"]}}) then {_def = _def + _pw};
             } forEach _own;
         };
+        if (_def > 0 && {_id isEqualTo (_behind select 0)}) then {_def = _def + (_behind select 1)};
         if (_def <= 0 || {_coming < _giveRatio * _def}) then {_obj deleteAt "leaveSince"; continue};
         private _since = _obj getOrDefault ["leaveSince", _now, true];
         if (_now - _since >= AIC_FRONT_GIVE_TIME) then {_hopeless pushBack [_obj, _coming, _def, true]};
@@ -203,6 +218,7 @@ private _pressed = createHashMap; // id -> enemies there
         };
     } forEach _own;
     if (_e > _d) then {_obj set ["posture", "HOLD"]};
+    if (_id isEqualTo (_behind select 0)) then {_d = _d + (_behind select 1)};
     if ((_obj getOrDefault ["givenUntil", -1]) > _now) then {_obj set ["posture", "GIVE"]; continue};
     if ((_obj getOrDefault ["isBase", false]) isEqualTo true || {!_hurt} || {_e < _giveRatio * (_d max 0.1)}) then {_obj deleteAt "giveSince"; continue};
     private _since = _obj getOrDefault ["giveSince", _now, true];
@@ -322,7 +338,9 @@ private _pulled = 0;
     {
         _x params ["", "_rec", "_p", "_pw", "_task"];
         if ((_p distance2D _pos) < AIC_FRONT_RANGE && {_task in ["DEFEND", "PATROL", "IDLE", "ATTACK"]}
-            && {!((_rec getOrDefault ["home", ""]) in _pressed)}) then {_mine = _mine + _pw};
+            && {!((_rec getOrDefault ["home", ""]) in _pressed)}
+            // (the planner sends them to no attack: AIC_fnc_availableGroups)
+            && {!((_rec getOrDefault ["antiAir", false]) isEqualTo true)}) then {_mine = _mine + _pw};
     } forEach _own;
     if (_mine >= AIC_ATTACK_MIN_FORCE && {_mine >= AIC_FRONT_ATTACK * _known}) then {_obj set ["posture", "ATTACK"]};
 } forEach _objectives;

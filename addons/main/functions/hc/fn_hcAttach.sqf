@@ -27,7 +27,7 @@
         AIC_fnc_marchContact asked here, where the squad's knowledge is.
         Every event carries [group, argument, record key, side] (group
         variable "AIC_hc"): an emptied group may be deleted by the engine
-        before the message arrives. Guarded by local (not public) variables
+        before the message arrives. "UnitKilled" and "UnitDown" add false and who shot. Guarded by local (not public) variables
         "AIC_hcEH" on the group and the units, so a group that comes back
         keeps one set.
 
@@ -145,10 +145,10 @@ _group addEventHandler ["EnemyDetected", {
     ["engaged", [_g, false] + _hc + [_contact]] remoteExecCall ["AIC_fnc_groupEvent", 2];
 }];
 _group addEventHandler ["UnitKilled", {
-    params ["_g", "_u"];
+    params ["_g", "_u", ["_killer", objNull], ["_instigator", objNull]];
     private _hc = _g getVariable ["AIC_hc", []];
     if (_hc isEqualTo []) exitWith {};
-    ["UnitKilled", [_g, _u] + _hc] remoteExecCall ["AIC_fnc_groupEvent", 2];
+    ["UnitKilled", [_g, _u] + _hc + [false, [_instigator, _killer] select (isNull _instigator)]] remoteExecCall ["AIC_fnc_groupEvent", 2];
 }];
 _group addEventHandler ["Empty", {
     params ["_g"];

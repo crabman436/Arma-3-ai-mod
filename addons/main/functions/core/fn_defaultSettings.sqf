@@ -23,6 +23,8 @@ createHashMapFromArray [
     ["loopInterval", 30],
     // s: so much of the first cycle's orders in one go, then a frame for everybody else (0: all in one frame)
     ["openingSlice", 0.05],
+    // s of its own a cycle has in each frame, apart from the 3 ms all scripts share (0: none, it shares them)
+    ["cycleSlice", 0],
     ["aggression", 0.5],
     ["retreatThreshold", 0.3],
     ["reserveRatio", 0.2],
@@ -64,11 +66,17 @@ createHashMapFromArray [
     ["manageGarrisons", true],
     ["garrisonPerPriority", 8],
     ["garrisonMovesPerCycle", 2],
+    // so many squads hold a place for each one that patrols round it, the first patrol goes out from three
+    // squads on (AIC_fnc_mayPatrol); 0: one patrol for each squad that holds it, from eight squads on one for three
+    ["garrisonPatrols", 3],
     ["garrisonManStatics", true],
     // in a place that stands to, a static weapon whose gunner is dead or gone gets another man, and the
     // men for the guns come from different squads (AIC_fnc_manGuns); off: it stays empty until a squad
     // takes up its positions anew
     ["keepGunsManned", true],
+    // after two men hit at the same static weapon within five minutes nobody is sent to it for so many
+    // seconds, unless the one who shot them is known to be out or the attack is over (AIC_fnc_deadlyGun); 0: off
+    ["gunLossPause", 300],
     // a place that gives squads away gives those without posts first (AIC_fnc_postsHeld), a patrol comes in
     // when fewer squads hold the place than patrol round it, a squad that turned round for an attack keeps
     // its new posts, and a gun without a man gets one when it is quiet too; off: distance and kind decide
@@ -84,6 +92,10 @@ createHashMapFromArray [
     // the enemy's guns, all others are free for the next attack from the first minute and take no posts
     // (AIC_fnc_settleIn); off: everybody who took it takes posts there for three minutes, then most leave
     ["settleIn", true],
+    // one IFV or tank of those that took a place stays with its garrison for 15 minutes, two if three or more are
+    // there (AIC_fnc_settleArmour, needs settleIn). Off: in the one long battle looked at two stayed anyway, and it takes
+    // them from the reserve of the next attack
+    ["settleArmour", false],
     // every vehicle of a garrison gets a post of its own at the approaches
     // of the place (AIC_fnc_garrisonVehicles); off: the group holds one
     // road spot on the threatened side
@@ -102,7 +114,7 @@ createHashMapFromArray [
     ["defenceInDepth", true],
     // a squad in the houses of its own place stands more losses, and when it breaks it
     // takes the next block or stays until the way out is free (AIC_fnc_holdOut)
-    ["holdHouses", true],
+    ["holdHouses", false],
     // squads sent into a large town trade their blocks when that saves way
     // (AIC_fnc_tradeBlocks); off: first come, first served
     ["tradeBlocks", true],
@@ -168,6 +180,9 @@ createHashMapFromArray [
     // a squad that gets a truck sets off at once on foot and is picked up on the march, instead of
     // standing until the truck is there or one is free (AIC_fnc_sendAfter)
     ["walkFirst", true],
+    // nobody waits for a vehicle or gets in where a place the enemy is known to hold looks on: the
+    // squad goes on foot until it is out of its sight and is picked up there (AIC_fnc_placeSees)
+    ["hiddenPickup", true],
     // those who would be at the assembly area long before the others set out later, own vehicles
     // above all, and vehicles wait there out of sight of the place (AIC_fnc_setOutLater);
     // off until it has been compared in whole battles
@@ -189,6 +204,10 @@ createHashMapFromArray [
     // as the lost garrison had (AIC_fnc_garrisonStatus, AIC_fnc_garrisonCycle); off: each place asks
     // for itself, for the enemies seen near it
     ["secondLine", true],
+    // up to four squads that quiet places can spare wait about 1200 m behind the place in front and go
+    // in at once when it will not hold; the reserve of an operation also helps places near the one it
+    // waits at (AIC_fnc_nearReserve, AIC_fnc_allocateForces). Off until battles have shown what it is worth
+    ["nearReserve", false],
     // a place that was lost is thought to be held by at least what its garrison had, until a scout
     // has looked at it, and one is sent before the counter-attack (AIC_fnc_lostTo,
     // AIC_fnc_allocateForces); off: the counter-attack is sized for the few enemies seen there
@@ -205,6 +224,13 @@ createHashMapFromArray [
     // garrison, and set out when the time is over (AIC_fnc_briefHolders, AIC_fnc_queueOrder);
     // off: the delay of their order begins only then
     ["briefWhileHolding", true],
+    // on, with briefWhileHolding: a fresh squad still outside a place just taken goes on at once when those
+    // inside are the garrison it wants (AIC_fnc_briefHolders); off: it walks in first and holds it too,
+    // unless settleIn has named the garrison
+    ["passTheTown", false],
+    // on: what no place needs joins the attacks, the share kept back from them is measured by what the
+    // places held want as garrison (AIC_fnc_allocateForces); off: it is a fixed share of the army
+    ["spareTroopsAttack", false],
     // the towns in front are attacked before those behind them (AIC_fnc_operationCycle)
     ["frontTownsFirst", true],
     // a feint at another place while the main attack forms up (AIC_fnc_feintCycle)
@@ -245,6 +271,8 @@ createHashMapFromArray [
     // vehicles stuck on small things back off or are set beside them (AIC_fnc_freeVehicles)
     ["freeStuckVehicles", true],
     ["supplyPoints", true],
+    // a vehicle that is to be repaired and can be joins no new attack before (AIC_fnc_repairFirst)
+    ["repairBeforeAttack", true],
     // a plane on the ground without a job stays parked (AIC_fnc_rearmCycle)
     ["planesWait", true],
     ["vehicleRecovery", true],
@@ -310,8 +338,6 @@ createHashMapFromArray [
     ["cleanupDelay", 300],
     ["cleanupPlayerDistance", 500],
     ["cleanupMaxPerCycle", 20],
-    // what a man dropped as he died goes with his body
-    ["cleanupWeapons", true],
 
     // --- Jev decision model (CONTRACT.md, "Jev extension")
     ["jevEnabled", true],
@@ -334,7 +360,7 @@ createHashMapFromArray [
     // change position after every mission (AIC_fnc_moveGuns, AIC_fnc_counterBattery)
     ["gunsMove", true],
     // at once, and not only after the smoke for the assault they have prepared (AIC_fnc_moveGuns)
-    ["gunsLeaveAtOnce", true],
+    ["gunsLeaveAtOnce", false],
     // the last shells are kept for the fire before an assault that is forming up (AIC_fnc_gunReserve)
     ["gunsKeepReserve", true],
     // a team from a place near the enemy lies in wait at the road he would come
@@ -347,6 +373,9 @@ createHashMapFromArray [
     // or gathers near the place, and help is asked for with the alarm (AIC_fnc_watchReport, AIC_fnc_buildTargets);
     // off: only sentries and lookouts raise the alarm, and help is sent for what is seen within 700 m of the place
     ["earlyAlarm", true],
+    // with "earlyAlarm": the men at their posts, too, search the ground with field glasses, up to 1300 m, every 40 s;
+    // off for now: with many garrisons it costs the server time, and they hardly found anybody that way
+    ["postsLookFar", false],
     // a man with a small drone in his backpack sends it up: over the place of the main attack before
     // the assault, and in front of a place that expects an attack (AIC_fnc_droneCycle)
     ["scoutDrones", true],
@@ -362,8 +391,9 @@ createHashMapFromArray [
     ["blackout", true],
     ["handFlares", true],
     ["useQRF", true],
-    // a base keeps a quick-reaction force only while this many motorised /
-    // mechanised groups are at home there: a lone APC joins the attacks instead
+    // a base keeps a quick-reaction force only while this many motorised, mechanised
+    // or tank groups are at home there: a lone APC joins the attacks instead. The
+    // force itself is never a tank
     ["qrfMinVehicleGroups", 2],
     // and it keeps the job for this long (s) once it has it, also when some of them leave (0 = not)
     ["qrfKeepTime", 600],

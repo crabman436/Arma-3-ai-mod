@@ -52,31 +52,38 @@ if (_range < 50) exitWith { [] };
 private _eye = eyePos _man;
 private _from = getPosATL _man;
 private _look = if (_towards isEqualTo []) then { -1 } else { _from getDir _towards };
-// nobody hostile in reach: nothing to sort out. (Every squad at its posts looks out, most of them
-// far from any enemy, and what stands around them are hundreds of their own)
-private _foes = [];
-{
-    if ((_side getFriend _x) < AIC_HOSTILE_FRIEND) then { { _foes append units _x } forEach (groups _x) };
-} forEach [west, east, independent];
-if ((_foes inAreaArray [_from, _range + 50, _range + 50]) isEqualTo []) exitWith { [] };
-// the enemy squads there: hash -> who of them is in reach (false: not an enemy, so that
-// friend or foe is asked once for a group and not for each of its men)
+// whoever is hostile, wherever he is: gathered once for all the groups that look out within the same half second
+// (every squad at its posts looks out, and that list is the same for all of them)
+private _lists = AIC_ns getOrDefault ["scanFoes", createHashMap, true];
+(_lists getOrDefault [_side, [-1, []]]) params ["_when", "_foes"];
+if (_when < 0 || { abs (time - _when) > 0.5 }) then {
+    _foes = [];
+    {
+        if ((_side getFriend _x) < AIC_HOSTILE_FRIEND) then { { _foes append units _x } forEach (groups _x) };
+    } forEach [west, east, independent];
+    _lists set [_side, [time, _foes]];
+};
+// the enemy squads in reach: hash -> who of them is there, on foot, or the vehicle he is in. Only the enemy's
+// men are gone through: around a squad in a town stand hundreds of its own
 private _squads = createHashMap;
+private _seen = createHashMap; // vehicles looked at
 {
     if (!alive _x) then { continue };
-    private _g = group effectiveCommander _x;
-    if (isNull _g) then { continue };
-    private _h = hashValue _g;
-    if !(_h in _squads) then {
-        private _s = side _g;
-        _squads set [_h, [false, []] select (_s in [west, east, independent] && { (_side getFriend _s) < AIC_HOSTILE_FRIEND })];
+    private _t = vehicle _x;
+    if (_t isNotEqualTo _x) then {
+        if ((hashValue _t) in _seen) then { continue };
+        _seen set [hashValue _t, true];
+        if (!alive _t || { !(_t isKindOf "LandVehicle" || { _t isKindOf "Ship" }) }) then { continue };
     };
-    private _list = _squads get _h;
-    if (_list isEqualType []) then { _list pushBack _x };
-} forEach (_from nearEntities [["CAManBase", "LandVehicle", "Ship"], _range]);
+    if ((_t distance2D _from) > _range) then { continue };
+    private _g = group effectiveCommander _t;
+    if (isNull _g || { (_side getFriend (side _g)) >= AIC_HOSTILE_FRIEND } || { !((side _g) in [west, east, independent]) }) then { continue };
+    (_squads getOrDefault [hashValue _g, [], true]) pushBack _t;
+} forEach (_foes inAreaArray [_from, _range + 50, _range + 50]);
+if (count _squads == 0) exitWith { [] };
 
 private _found = [];
-private _left = (keys _squads) select { (_squads get _x) isEqualType [] };
+private _left = keys _squads;
 private _looks = 0;
 while { _looks < AIC_SCAN_LOOKS && { _left isNotEqualTo [] } } do {
     // one look for each squad, in no fixed order: those behind a hill must not take all the looks

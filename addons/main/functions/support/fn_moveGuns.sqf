@@ -7,7 +7,7 @@
  *   been begun ("smokeRequests"), AIC_GUN_STAY s at most. With setting
  *   "gunsLeaveAtOnce" off also after the fire before an assault ("prepFired")
  *   for the assault's smoke, until AIC_GUN_SMOKE_WAIT s after the last round
- *   has landed; on, another battery lays it, or this one from its new
+ *   has landed (without smoke rounds on board only until then); on, another battery lays it, or this one from its new
  *   position. It takes no other
  *   mission than smoke then (AIC_fnc_artyGuns). Vehicles drive AIC_GUN_DRIVE m to another
  *   flat spot; a mortar or gun on the ground is taken down, carried
@@ -16,7 +16,8 @@
  *   within AIC_GUN_AREA m of the first position, not nearer to a known
  *   enemy than that one, and no enemy is known within 500 m of it. The guns
  *   are busy (gun variable "AIC_gunBusy") until they stand again. Group
- *   variables "AIC_gunsMoving", "AIC_gunHome" (first position).
+ *   variables "AIC_gunsMoving", "AIC_gunHome" (first position), "AIC_gunsCarried"
+ *   (the guns that are taken down: AIC_fnc_assaultCycle waits for them).
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -52,6 +53,8 @@ sleep 1;
 // its smoke then, not when the guns stand again (setting "gunsLeaveAtOnce" off: who
 // waits here is what the enemy's guns answer)
 private _prep = _cmd getOrDefault ["prepFired", []];
+// (rocket launchers have no smoke to lay: they wait for no screen, only until their last round is down)
+private _smokes = ([_group, false, "SMOKE"] call AIC_fnc_artyGuns) isNotEqualTo [];
 if (!(([_cmd, "gunsLeaveAtOnce"] call AIC_fnc_getSetting) isEqualTo true) && {count _prep >= 3} && {(abs (_begun - (_prep select 1))) < 5} && {([_cmd, "useSmoke"] call AIC_fnc_getSetting) isEqualTo true}) then {
     _prep params ["_prepAt", "_shot", "_lands"];
     private _fnc_smokeDue = {
@@ -61,12 +64,13 @@ if (!(([_cmd, "gunsLeaveAtOnce"] call AIC_fnc_getSetting) isEqualTo true) && {co
             ((_cmd getOrDefault ["smokeRequests", []]) findIf {(_x param [2, ""]) isEqualTo (_a getOrDefault ["id", "-"]) && {!((_x param [3, false]) isEqualTo true)}}) >= 0
         }
     };
-    waitUntil {sleep 1; time > (_shot + _lands + AIC_GUN_SMOKE_WAIT) || {!(call _fnc_smokeDue)}};
-    waitUntil {sleep 1; time > (_cmd getOrDefault ["lastSmokeTime", -1]) + 20};
+    private _wait = [0, AIC_GUN_SMOKE_WAIT] select _smokes;
+    waitUntil {sleep 1; time > (_shot + _lands + _wait) || {!(call _fnc_smokeDue)}};
+    waitUntil {sleep 1; !_smokes || {time > (_cmd getOrDefault ["lastSmokeTime", -1]) + 20}};
 };
 // half a smoke screen hides nobody: the battery lays the rest of it first
 private _fnc_screen = {((_cmd getOrDefault ["smokeRequests", []]) findIf {_x isEqualType [] && {(_x param [3, false]) isEqualTo true}}) >= 0};
-if (call _fnc_screen) then {
+if (_smokes && {call _fnc_screen}) then {
     private _stay = time + AIC_GUN_STAY;
     waitUntil {sleep 2; time > _stay || {!(call _fnc_screen)}};
     waitUntil {sleep 1; time > (_cmd getOrDefault ["lastSmokeTime", -1]) + 20};
@@ -120,6 +124,7 @@ private _limit = _began + 60 + _far * ([1, 0.4] select _onWheels);
 
 // ---------------------------------------------------------------- taken down
 private _packs = [];
+_group setVariable ["AIC_gunsCarried", _carry];
 {
     private _gun = _x;
     private _man = gunner _gun;
@@ -191,5 +196,6 @@ if (_packs isNotEqualTo []) then {sleep 8};
 {_x setVariable ["AIC_gunBusy", -1]} forEach _all;
 if (isNull _group) exitWith {};
 _group setVariable ["AIC_gunsMoving", nil];
+_group setVariable ["AIC_gunsCarried", nil];
 private _l = [_group] call AIC_fnc_groupLeader;
 ["%1: %2 changed position after its fire mission, %3 m in %4 s", [_cmd getOrDefault ["side", sideUnknown], groupId _group, round (_from distance2D _l), round (time - _began)]] call AIC_fnc_log;

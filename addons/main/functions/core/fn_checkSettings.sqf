@@ -42,13 +42,13 @@ if (_given isEqualType []) then {
 private _ranges = createHashMapFromArray [
     ["aggression", [0, 1]], ["retreatThreshold", [0, 1]], ["reserveRatio", [0, 1]],
     ["jevWeight", [0, 1]], ["jevMinConfidence", [0, 1]],
-    ["loopInterval", [5]], ["replanMinInterval", [5]], ["objectiveRadius", [25]],
+    ["loopInterval", [5]], ["cycleSlice", [0, 0.05]], ["replanMinInterval", [5]], ["objectiveRadius", [25]],
     ["artyCooldown", [0]], ["airCooldown", [0]], ["dynSimWakeRange", [50]], ["dynSimDistance", [0]],
     ["garrisonPerPriority", [0]], ["transportMinDistance", [0]], ["heliTransportDistance", [0]],
     ["paradropDistance", [1000]], ["transportSearchRadius", [0]], ["cleanupDelay", [0]],
     ["cleanupPlayerDistance", [0]], ["jevInterval", [0]], ["jevHoldMax", [0]], ["airliftDistance", [0]],
-    ["cacheDistance", [0]], ["orderDelay", [0]],
-    ["maxAutoObjectives", [0, -1, true]], ["garrisonMovesPerCycle", [0, -1, true]],
+    ["cacheDistance", [0]], ["orderDelay", [0]], ["gunLossPause", [0]],
+    ["maxAutoObjectives", [0, -1, true]], ["garrisonMovesPerCycle", [0, -1, true]], ["garrisonPatrols", [0, -1]],
     ["fortifyMaxObjects", [0, -1, true]], ["cleanupMaxPerCycle", [0, -1, true]],
     ["jevMaxPerMinute", [1, -1, true]], ["qrfMinVehicleGroups", [1, -1, true]],
     ["replaceLossesPerHour", [0, -1, true]]

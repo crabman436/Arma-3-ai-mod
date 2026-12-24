@@ -104,4 +104,40 @@ _rp set ["garrisonToken", (_squads select _p) getVariable ["AIC_orderToken", 0]]
 _rp set ["garrisonToken", -1];
 _n = [_c] call AIC_fnc_tradeBlocks;
 [_id, _n > 0 && { (_rp get "defendBlock") isNotEqualTo _bq }, format ["free to trade again: %1 squads do", _n]] call AIC_T_check;
+
+// --- one order a call: the same squads on the same blocks as in one go (all in one frame: nobody walks meanwhile)
+private _fnc_again = { // the blocks as they were handed out first
+    { (_recs select _forEachIndex) set ["takeBlock", _old select _forEachIndex]; [_c, _x, "DEFEND", _town get "pos", _town get "id", true] call AIC_fnc_issueOrder; } forEach _squads;
+};
+private _whole = [];
+private _cut = [];
+private _pieces = 0;
+private _state = [];
+private _sum = 0;
+isNil {
+    call _fnc_again;
+    _n = [_c] call AIC_fnc_tradeBlocks;
+    _whole = call _fnc_blocks;
+    call _fnc_again;
+    while { _pieces < 100 } do {
+        _pieces = _pieces + 1;
+        _sum = _sum + ([_c, 0.001, _state] call AIC_fnc_tradeBlocks); // (a time long past: stop as soon as you can)
+        if (_state isEqualTo []) then { break };
+    };
+    _cut = call _fnc_blocks;
+};
+[_id, _n > 1 && { _pieces == _n } && { _sum == _n } && { _cut isEqualTo _whole }, format ["in %1 pieces %2 squads get another block, in one go %3, the same ones", _pieces, _sum, _n]] call AIC_T_check;
+
+// --- a squad with another order before its turn comes is left alone
+private _busy = grpNull;
+isNil {
+    call _fnc_again;
+    [_c, 0.001, _state] call AIC_fnc_tradeBlocks;
+    if (_state isNotEqualTo []) then {
+        _busy = (_state select -1) select 0;
+        [_c, _busy, "RETREAT", _pos getPos [900, 0], "", true] call AIC_fnc_issueOrder;
+        [_c, 0, _state] call AIC_fnc_tradeBlocks;
+    };
+};
+[_id, !isNull _busy && { _state isEqualTo [] } && { ((_gd get hashValue _busy) get "task") isEqualTo "RETREAT" }, "a squad that got another order meanwhile keeps it"] call AIC_T_check;
 call AIC_T_cleanup;

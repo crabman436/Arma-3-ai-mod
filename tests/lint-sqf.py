@@ -36,6 +36,7 @@ Checks:
 
 from __future__ import annotations
 
+import functools
 import pathlib
 import re
 import shutil
@@ -60,7 +61,8 @@ MAGIC_LOCALS = {
 }
 
 
-def lex_sqf(text: str, rel: str) -> tuple[str, str, list[str]]:
+@functools.lru_cache(maxsize=None)
+def _lex(text: str, rel: str) -> tuple[str, str, list[str]]:
     """Scan SQF text checking balanced comments, strings, and brackets.
 
     Returns:
@@ -202,6 +204,12 @@ def lex_sqf(text: str, rel: str) -> tuple[str, str, list[str]]:
         errors.append(f"{rel}:{top_line}:{top_col}: unclosed '{top_ch}'")
 
     return "".join(code_chars), "".join(nc_chars), errors
+
+
+def lex_sqf(text: str, rel: str) -> tuple[str, str, list[str]]:
+    """_lex, once for each file however many checks read it. The list of errors is the caller's own."""
+    code_only, no_comments, errors = _lex(text, rel)
+    return code_only, no_comments, list(errors)
 
 
 def extract_sqf_strings(s: str) -> list[tuple[int, int, str]]:
@@ -567,12 +575,12 @@ def find_unprivated_locals(code_only: str, no_comments: str) -> dict[str, int]:
     for i, ch in enumerate(code_only):
         if ch == "{":
             before = code_only[:i].rstrip()
-            is_isolated = bool(re.search(r"\bspawn$", before))
+            is_isolated = bool(re.search(r"\bspawn$", before[-20:]))
             if not is_isolated and before.endswith(","):
                 ob = _find_enclosing_open_bracket(code_only, i)
                 if ob is not None and re.search(
                     r"\b(?:addEventHandler|addMissionEventHandler|addMPEventHandler)$",
-                    code_only[:ob].rstrip(),
+                    code_only[:ob].rstrip()[-40:],
                 ):
                     is_isolated = True
             idx = len(blocks)
@@ -1573,7 +1581,7 @@ def check_sqf_files(
 
         # 3) 0 = prefix
         for m in re.finditer(r"(?:^|[;{\n]|\b(?:then|else|do)\b)[ \t]*0[ \t]*=(?!=)", code_only):
-            ln = code_only.count("\n", 0, m.start()) + 1
+            ln = code_only.count("\n", 0, m.end()) + 1
             errors.append(f"{rel}:{ln}: forbidden `0 = ` assignment prefix")
 
         # 4) Unprivated locals (scope-aware)
@@ -1761,7 +1769,7 @@ def check_sqf_files(
                     ob = _find_enclosing_open_bracket(code_only, s)
                     if ob is not None and re.search(
                         r"\b(?:addEventHandler|addMissionEventHandler|addMPEventHandler)$",
-                        code_only[:ob].rstrip(),
+                        code_only[:ob].rstrip()[-40:],
                         re.IGNORECASE,
                     ):
                         is_eh = True

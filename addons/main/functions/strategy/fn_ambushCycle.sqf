@@ -7,8 +7,9 @@
  *   sends a team out to lie in wait at the road they would come by
  *   (AIC_fnc_wayIn, AIC_fnc_orderAmbush). It comes from the squads at home
  *   there when these are AIC_AMBUSH_SQUADS or more: half of the smallest one
- *   (AIC_fnc_spareMen, AIC_fnc_splitGroup), the others stay at their posts and
- *   static guns; or all of it when it is small and mans none. With an engineer
+ *   (AIC_fnc_spareMen, AIC_fnc_splitGroup), with one man in it who takes on a
+ *   lorry by himself (AIC_fnc_stopsCars) - but the last one there with a
+ *   launcher stays at home -, the others stay at their posts and static guns; or all of it when it is small and mans none. With an engineer
  *   among the men there the road is mined, once for each place. Stored squads
  *   (AIC_fnc_cacheGroup) count as well, and are brought back to go. The nearest
  *   to the enemy come first, one team a cycle, AIC_AMBUSH_MAX in all, and a
@@ -66,6 +67,8 @@ private _home = createHashMap;
 
 private _teams = ([_cmd, "dynamicSquads"] call AIC_fnc_getSetting) isEqualTo true;
 private _fnc_trained = {_x getUnitTrait "engineer" || {_x getUnitTrait "explosiveSpecialist"}};
+// (one against vehicles, with a rocket for it)
+private _fnc_tube = {([_x] call AIC_fnc_rocketsLeft) > 0 && {([group _x, [_x]] call AIC_fnc_airDefence) == 0}};
 private _now = time;
 private _order = [];
 {
@@ -156,17 +159,32 @@ _order sort true;
         } forEach (units _engSquad);
     };
     if (_part > 0) then {
-        // an engineer, then every second man (machine gunners and launchers in both halves), sentries last;
-        // the others stay at their posts and guns
+        // an engineer, one man who takes on a lorry by himself (AIC_fnc_stopsCars, the best of them), then every
+        // second man, the medic and sentries last; the others stay at their posts and guns
         private _men = [_team, true] call AIC_fnc_spareMen;
+        // the last launcher of the place is as good as the medic: a town without one can do nothing about a
+        // tank (stored squads do not count, their men are not there yet)
+        private _tubes = [];
+        {
+            _tubes append ((units (_x getOrDefault ["group", grpNull])) select {alive _x && {(_x getVariable ["AIC_down", -1]) < 0} && _fnc_tube});
+        } forEach (_home get _id);
+        private _covered = (_tubes - _men) isNotEqualTo [];
         private _first = if (_mined) then {-1} else {_men findIf _fnc_trained};
+        private _gunner = -1;
+        private _most = if (_first < 0) then {0} else {[_men select _first] call AIC_fnc_stopsCars};
         private _pick = [];
         {
-            _pick pushBack [parseNumber (_forEachIndex != _first), parseNumber (_x getVariable ["AIC_sentry", false]), _forEachIndex % 2, _forEachIndex];
+            private _stays = _x getVariable ["AIC_sentry", false] || {!_covered && {_tubes isEqualTo [_x]}};
+            private _how = if (_stays) then {0} else {[_x] call AIC_fnc_stopsCars};
+            if (_how > _most) then {_most = _how; _gunner = _forEachIndex};
+        } forEach _men;
+        {
+            private _last = parseNumber (_x getVariable ["AIC_sentry", false]) + parseNumber (_x getUnitTrait "medic") + parseNumber (!_covered && {_x in _tubes});
+            _pick pushBack [parseNumber (_forEachIndex != _first), parseNumber (_forEachIndex != _gunner), _last, _forEachIndex % 2, _forEachIndex];
         } forEach _men;
         _pick sort true;
         _team = if (count _pick < AIC_AMBUSH_MIN) then {grpNull} else {
-            ([_cmd, _team, 2, (_pick select [0, _part]) apply {_men select (_x select 3)}, true] call AIC_fnc_splitGroup) param [0, grpNull]
+            ([_cmd, _team, 2, (_pick select [0, _part]) apply {_men select (_x select 4)}, true] call AIC_fnc_splitGroup) param [0, grpNull]
         };
     };
     if (isNull _team) then {

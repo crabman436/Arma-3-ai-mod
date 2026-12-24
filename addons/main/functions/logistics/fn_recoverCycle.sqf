@@ -304,15 +304,20 @@ if (!_on) exitWith {
             if (_toEdge) then { _wayHome = (_wayHome - 1.5 * (_base getOrDefault ["radius", 300])) max 0 };
             private _useTransport = ([_cmd, "useTransport"] call AIC_fnc_getSetting) isEqualTo true;
             private _minRide = ([_cmd, "transportMinDistance"] call AIC_fnc_getSetting) min 800;
-            if (!_useTransport || { _wayHome <= _minRide }) then {
+            // (nobody waits for a vehicle in view of a place the enemy holds)
+            private _seen = [_cmd, getPosATL _leader] call AIC_fnc_placeSees;
+            if (!_useTransport || { _wayHome <= _minRide } || { _seen }) then {
                 _rec set ["home", _baseId];
                 _rec set ["homeTime", time];
                 [_cmd, _grp, "DEFEND", _basePos, _baseId, true] call AIC_fnc_issueOrder;
+                // (its last ride was shot up, or an enemy is near: issueOrder did not look for one. Once out of view it
+                // is asked about all the same, AIC_fnc_ridesAhead)
+                if (_seen && { _useTransport } && { _wayHome > _minRide } && { (_rec getOrDefault ["task", ""]) isNotEqualTo "TRANSPORTED" }) then { _rec set ["hiddenFirst", true] };
                 ["WALK"] call _fnc_leaves;
                 _changes = _changes + 1;
                 ["recover: %1 group %2 is %3 m from '%4', marches directly%5", [
                     _side, groupId _grp, round (_leader distance2D _basePos), _baseId,
-                    [" (transport disabled)", ""] select _useTransport
+                    if (!_useTransport) then { " (transport disabled)" } else { ["", " (in view of a place the enemy holds)"] select _seen }
                 ]] call AIC_fnc_log;
                 continue;
             };

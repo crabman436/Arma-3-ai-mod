@@ -44,6 +44,8 @@ if ((leader _grp) isNotEqualTo _drv) then {[_grp, "selectLeader", _drv] call AIC
 [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
 [_grp, "setSpeedMode", "NORMAL"] call AIC_fnc_do;
 private _road = [_pos, _radius * 0.8] call AIC_fnc_roadPos;
+// (a meeting place out of the enemy's view, but the road beside it is not: setting "hiddenPickup")
+if (_kind isEqualTo "MEET" && {[_cmd, _road] call AIC_fnc_placeSees}) then {_road = _pos};
 private _to = [_road select 0, _road select 1, 0];
 private _errand = createHashMapFromArray [["kind", _kind], ["pos", [_pos select 0, _pos select 1, 0]], ["radius", _radius], ["since", time]];
 {_errand set _x} forEach _more;

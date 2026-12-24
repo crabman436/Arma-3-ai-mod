@@ -47,9 +47,15 @@ _c set ["smokeRequests", [[[+_to], time, "T"]]];
 _c set ["smokeRequests", []];
 private _shot = [_c] call AIC_fnc_counterBattery;
 [_id, _shot && { (_c get "lastArtyTime") == -500 }, format ["the answer does not use up the guns' turn (%1, last fire %2)", _shot, _c get "lastArtyTime"]] call AIC_T_check;
+// (the guns change position after it. Their script has to have begun before the battery is made free for the next check,
+// and is still at it after that: one run went on at once and asked for fire while the mortar was being carried)
+private _moves = time;
+waitUntil { _mortarG getVariable ["AIC_gunsMoving", false] || { time - _moves > 5 } };
+private _begun = _mortarG getVariable ["AIC_gunsMoving", false];
 _c set ["gunReports", call _reports];
 call _free;
 [_id, !([_c] call AIC_fnc_counterBattery), "and there is no second one right after it"] call AIC_T_check;
+if (_begun) then { _mortarG setVariable ["AIC_gunsMoving", true] };
 _c deleteAt "gunReports";
 
 // (the guns stay from here on, the gunship too until it is its turn)
@@ -222,6 +228,22 @@ private _stay = !isNull (gunner _mortar);
 _c set ["assaults", createHashMap];
 waitUntil { sleep 1; isNull (gunner _mortar) || { time - _t > 60 } };
 [_id, _stay && { isNull (gunner _mortar) }, format ["setting off: the battery stays until the assault it fired for has gone in, then it moves (%1, %2 s)", _stay, round (time - _t)]] call AIC_T_check;
+// (a rocket launcher has no smoke to lay: it stays until its last round is down, not for the assault's smoke)
+(["B_MBT_01_mlrs_F", [400, -1000] call AIC_T_at] call AIC_T_veh) params ["_mlrs", "_mlrsG"];
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+_c set ["assaults", createHashMapFromArray [["T", createHashMapFromArray [["id", "T"], ["pos", +_objPos], ["state", "STAGE"], ["roles", createHashMap]]]]];
+_c set ["prepFired", [+_objPos, time, 15]];
+_t = time;
+[_c, _mlrsG, [_mlrs], 0] spawn AIC_fnc_moveGuns;
+// (busy until it stands at its new place: from when it sets off)
+waitUntil { sleep 0.5; (_mlrs getVariable ["AIC_gunBusy", -1]) > time || { time - _t > 70 } };
+private _off = time - _t;
+[_id, ([_mlrs, "HE"] call AIC_fnc_gunRounds) > 0 && { ([_mlrsG, false, "SMOKE"] call AIC_fnc_artyGuns) isEqualTo [] } && { _off >= 15 } && { _off < 30 },
+    format ["a rocket launcher without smoke leaves %1 s after it fired, its last round is down after 15 s", round _off]] call AIC_T_check;
+_c set ["assaults", createHashMap];
+{ deleteVehicle _x } forEach ((crew _mlrs) + [_mlrs]);
 _setG set ["gunsLeaveAtOnce", true];
 
 // ---------------------------------------------------------------- a damaged gunship

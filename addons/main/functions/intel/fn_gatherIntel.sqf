@@ -62,9 +62,14 @@
 
     Parameters:
         0: HASHMAP - commander
+        1: NUMBER  - (optional) stop asking the leaders at this diag_tickTime
+                     and go on in the next call, default 0: all in one go
+                     (AIC_fnc_runSteps)
+        2: ARRAY   - (optional) where it stopped, filled and emptied by this
+                     function: hand over the same array until it is empty
 
     Returns:
-        ARRAY - the "knownEnemies" contact records
+        ARRAY - the "knownEnemies" contact records ([] when it stopped before the end)
 
     Example:
         [_cmd] call AIC_fnc_gatherIntel;
@@ -73,14 +78,16 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_cmd", createHashMap, [createHashMap]]];
+params [["_cmd", createHashMap, [createHashMap]], ["_end", 0, [0]], ["_state", [], [[]]]];
 
 if (count _cmd == 0) exitWith { [] };
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
 if !(_side in [west, east, independent, civilian]) exitWith { [] };
 
-private _now = time;
+// (where the call before stopped)
+_state params [["_from", 0], ["_now", time], ["_observers", []], ["_reconJobs", createHashMap], ["_best", createHashMap], ["_observed", createHashMap]];
+_state resize 0;
 private _forgetAfter = 300;
 private _late = ([_cmd, "lateReports"] call AIC_fnc_getSetting) isEqualTo true;
 private _hqPos = _cmd getOrDefault ["hq", []];
@@ -108,16 +115,18 @@ private _fnc_reported = {
 private _hcKnown = [] call AIC_fnc_hcKnown;
 
 // ------------------------------------------------------------ own observers
-private _observers = ((_cmd getOrDefault ["groups", []]) select { !isNull _x && { alive leader _x } }) apply {
-    [_x, leader _x]
-};
-{
-    private _man = _y getOrDefault ["man", objNull];
-    private _pilot = driver (_y getOrDefault ["veh", objNull]);
-    if (alive _man && { alive _pilot } && { !captive _man } && { (_man getVariable ["AIC_down", -1]) < 0 }) then {
-        _observers pushBack [group _man, leader (group _pilot)];
+if (_from == 0) then {
+    _observers = ((_cmd getOrDefault ["groups", []]) select { !isNull _x && { alive leader _x } }) apply {
+        [_x, leader _x]
     };
-} forEach (_cmd getOrDefault ["drones", createHashMap]);
+    {
+        private _man = _y getOrDefault ["man", objNull];
+        private _pilot = driver (_y getOrDefault ["veh", objNull]);
+        if (alive _man && { alive _pilot } && { !captive _man } && { (_man getVariable ["AIC_down", -1]) < 0 }) then {
+            _observers pushBack [group _man, leader (group _pilot)];
+        };
+    } forEach (_cmd getOrDefault ["drones", createHashMap]);
+};
 
 // ------------------------------------------------------------ previous contacts by group hash
 private _previous = createHashMap;
@@ -131,9 +140,8 @@ private _seen = createHashMap; // hashValue -> true for groups detected this cyc
 
 // ------------------------------------------------------------ own groups on reconnaissance
 // hashValue own group -> [objective record, HashMap hashValue enemy group -> true, job start]
-private _reconJobs = createHashMap;
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
-if (_groupData isEqualType createHashMap) then {
+if (_from == 0 && { _groupData isEqualType createHashMap }) then {
     {
         if (_y isEqualType createHashMap && { (_y getOrDefault ["task", ""]) isEqualTo "RECON" }) then {
             private _objId = _y getOrDefault ["objective", ""];
@@ -151,9 +159,12 @@ if (_groupData isEqualType createHashMap) then {
 if (_observers isNotEqualTo []) then {
     // hashValue enemy group -> [minErr, bestPos, group, maxSeen, object at bestPos, when it was seen,
     //     last cycle's "posObj", its sighting now [err, pos, seen] or []]
-    private _best = createHashMap;
-    private _observed = createHashMap; // hashValue enemy group -> objects of it some observer knows
+    // (_observed: hashValue enemy group -> objects of it some observer knows)
     {
+        if (_end > 0 && { _forEachIndex > 0 } && { diag_tickTime > _end }) then {
+            _state append [_from + _forEachIndex, _now, _observers, _reconJobs, _best, _observed];
+            break
+        };
         _x params ["_ownGroup", "_ownLeader"];
         private _ownKey = hashValue _ownGroup;
         private _isRecon = _ownKey in _reconJobs;
@@ -255,7 +266,8 @@ if (_observers isNotEqualTo []) then {
                 _cur set [7, [_err, [_tPos select 0, _tPos select 1, 0], _seenAt]];
             };
         } forEach _rows;
-    } forEach _observers;
+    } forEach (if (_from > 0) then { _observers select [_from, count _observers] } else { _observers });
+    if (_state isNotEqualTo []) exitWith {};
 
     {
         _y params ["_err", "_bestPos", "_eg", "_lastSeen", "_posObj", "_posSeen", "", "_again", ["_seenFrom", 0]];
@@ -366,6 +378,8 @@ if (_observers isNotEqualTo []) then {
         _seen set [_x, true];
     } forEach _best;
 };
+
+if (_state isNotEqualTo []) exitWith { [] };
 
 // ------------------------------------------------------------ reconnaissance confirms the estimate
 // merge confirmed enemy group keys per objective so two scouts confirming the

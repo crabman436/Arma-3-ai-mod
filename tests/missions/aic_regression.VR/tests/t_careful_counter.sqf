@@ -4,6 +4,7 @@
 // with too little, and the log says so; then the operation goes for another place at once instead of waiting for it.
 // A scout who came back with the first enemies he saw tells only who is there at least: half of the garrison
 // still counts. Off: the squads leave for the three men seen there at once
+// A lost base: no scout when an enemy was seen in it a short time ago, and no long wait for one
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "CAREFULCOUNTER";
@@ -56,6 +57,41 @@ private _fnc_plan = { // -> [squads that attack the town, scouts to it]
 [60, -1, 0] call _fnc_lost;
 private _first = call _fnc_plan;
 [_id, _first isEqualTo [0, 1], format ["a village lost a minute ago: a scout goes first, nobody attacks yet (%1)", _first]] call AIC_T_check;
+// (a base: 10 thought to be there, which these squads can take)
+private _from = _town getOrDefault ["source", ""];
+private _fnc_sighting = { // [s ago, m from the middle of the town, in the air]
+    params ["_ago", "_m", "_air"];
+    _c set ["knownEnemies", [createHashMapFromArray [["pos", (_town get "pos") vectorAdd [_m, 0, 0]], ["lastSeen", time - _ago], ["type", "INF"], ["power", 3], ["strength", 3], ["airborne", _air], ["group", grpNull]]]];
+};
+private _fnc_again = { // a new loss a minute ago
+    [60, -1, 0] call _fnc_lost;
+    _town set ["guardMost", 10];
+    _town deleteAt "scoutWait";
+};
+call _fnc_again;
+[60, 50, false] call _fnc_sighting;
+private _seenVillage = call _fnc_plan;
+[_id, _seenVillage isEqualTo [0, 1], format ["a village, an enemy seen in it a minute ago: a scout goes first all the same (%1)", _seenVillage]] call AIC_T_check;
+_town set ["source", "BASE"];
+private _seenBase = [[60, 50, false], [AIC_LOST_BASE_SEEN + 60, 50, false], [60, 600, false], [60, 50, true]] apply { call _fnc_again; _x call _fnc_sighting; call _fnc_plan };
+(_seenBase select 0) params ["_goes", "_scouts"];
+[_id, _goes >= 2 && { _scouts == 0 }, format ["a base, an enemy seen in it a minute ago: the attack is made without a scout (%1)", _seenBase select 0]] call AIC_T_check;
+[_id, (_seenBase select [1, 3]) isEqualTo [[0, 1], [0, 1], [0, 1]], format ["seen longer ago, 600 m from it, or only a helicopter: a scout goes first (%1)", _seenBase select [1, 3]]] call AIC_T_check;
+call _fnc_again;
+_town set ["guardMost", 30];
+[60, 50, false] call _fnc_sighting;
+private _weakBase = call _fnc_plan;
+[_id, _weakBase isEqualTo [0, 1], format ["an enemy seen in it, but too few for the 29 thought to be there: a scout looks all the same (%1)", _weakBase]] call AIC_T_check;
+_c set ["knownEnemies", []];
+call _fnc_again;
+private _wait1 = call _fnc_plan;
+private _until = (_town getOrDefault ["scoutWait", []]) param [1, -1];
+[_id, _wait1 isEqualTo [0, 1] && { _until > time } && { _until <= time + AIC_LOST_BASE_WAIT }, format ["nobody seen in it: it waits for the scout, %1 s at most (%2)", round (_until - time), _wait1]] call AIC_T_check;
+_town set ["scoutWait", [_town get "lostTime", time - 1]];
+private _wait2 = call _fnc_plan;
+[_id, (_wait2 select 0) >= 2 && { (_wait2 select 1) == 0 }, format ["then the attack is made (%1)", _wait2]] call AIC_T_check;
+_town set ["source", _from];
+_town deleteAt "scoutWait";
 [60, 5, 1] call _fnc_lost;
 _town set ["estPower", 6];
 private _then = call _fnc_plan;

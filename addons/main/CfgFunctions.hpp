@@ -10,11 +10,13 @@ class CfgFunctions
             class preInit { preInit = 1; };
             class createCommander {};
             class removeCommander {};
+            class afterLoad {};
             class getCommander {};
             class getSetting {};
             class defaultSettings {};
             class commanderLoop {};
             class commanderCycle {};
+            class runSteps {};
             class requestReplan {};
             class log {};
             class moduleCommander {};
@@ -57,6 +59,7 @@ class CfgFunctions
             class surrenderCycle {};
             class inHouses {};
             class manRole {};
+            class stopsCars {};
             class holdOut {};
             class availableGroups {};
             class attachGroupEHs {};
@@ -90,6 +93,7 @@ class CfgFunctions
             class getObjective {};
             class nearestThreat {};
             class enemyPlaces {};
+            class inEnemyPlace {};
             class enemyBases {};
             class updateObjectives {};
         };
@@ -113,6 +117,7 @@ class CfgFunctions
             class frontPostures {};
             class scoreObjectives {};
             class settleIn {};
+            class settleArmour {};
             class allocateForces {};
             class assaultFor {};
             class assaultBlock {};
@@ -122,7 +127,9 @@ class CfgFunctions
             class assaultCycle {};
             class hHour {};
             class helpCycle {};
+            class nearReserve {};
             class lostTo {};
+            class needNote {};
             class checkAttackFeasibility {};
             class effectiveEnemyPower {};
             class allocateRetreats {};
@@ -134,6 +141,8 @@ class CfgFunctions
         {
             file = "\z\aic\addons\main\functions\orders";
             class issueOrder {};
+            class holdPost {};
+            class holdPosts {};
             class wayIn {};
             class orderAmbush {};
             class putInPlace {};
@@ -168,6 +177,8 @@ class CfgFunctions
             class lookOut {};
             class garrisonLayout {};
             class fieldOfFire {};
+            class clearPosts {};
+            class vehicleSpot {};
             class garrisonPost {};
             class garrisonVehicles {};
             class monitorVehiclePosts {};
@@ -280,7 +291,9 @@ class CfgFunctions
             class garrisonStandTo {};
             class manGun {};
             class manGuns {};
+            class deadlyGun {};
             class postsHeld {};
+            class mayPatrol {};
             class garrisonCycle {};
             class garrisonLife {};
             class placeCalm {};
@@ -300,6 +313,7 @@ class CfgFunctions
             class supplyPoints {};
             class supplyTruckNear {};
             class resupplyCycle {};
+            class repairFirst {};
             class towCycle {};
             class nearestBase {};
             class needCycle {};
@@ -317,11 +331,16 @@ class CfgFunctions
             class escortWatch {};
             class dangerSpot {};
             class safeRoute {};
+            class enginePath {};
+            class roadLine {};
             class roadDangers {};
             class roadShut {};
             class roadClosed {};
             class roadHolds {};
             class waitSpot {};
+            class getOffSpot {};
+            class placeEyes {};
+            class placeSees {};
             class safeRoads {};
             class squadAmmo {};
             class squadAmmoCycle {};

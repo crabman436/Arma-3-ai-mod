@@ -399,6 +399,9 @@ private _fnc_gather = {
         // together with those who are still in there
         if (_gathers) then {
             _obj set ["attackNeed", (_need - _in / AIC_ASSAULT_ENOUGH) max 0];
+            // (what it is made of, for the log: AIC_fnc_needNote)
+            private _factor = _goRatio * ([1, 1.25] select ((_obj getOrDefault ["urban", false]) isEqualTo true));
+            _obj set ["needFrom", ["help", _need / _factor, (_seen getOrDefault [_id, []]) param [2, 0], _obj getOrDefault ["estPower", 0], _factor, _in / AIC_ASSAULT_ENOUGH]];
             _obj set ["attackFull", 0];
         };
         // the planner counts a squad as help at 1.2, an assault at 0.8, in a town at 1.3

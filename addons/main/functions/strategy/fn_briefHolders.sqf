@@ -17,8 +17,9 @@
  *   2. The others are told of the operation: record "briefed" = [number of the
  *      operation, time, objective id of the place]. AIC_fnc_queueOrder counts
  *      the delay of an attack of that operation from then on.
- *   3. One of the others that is still outside the place, and is not worn, need not
- *      walk in first if those in there are the garrison it wants: record key
+ *   3. With setting "passTheTown" one of the others that is still outside the
+ *      place, and is not worn, need not walk in first if those in there are
+ *      the garrison it wants: record key
  *      "passes" (objective id), AIC_fnc_availableGroups gives it to anybody, also
  *      when it has walked in before its new order is due (AIC_fnc_monitorOrders).
  *      Not one team of a squad while another one is in the place or walks in
@@ -107,6 +108,7 @@ if (count _places == 0) exitWith {0};
 private _groupData = _cmd get "groupData";
 private _garrisons = _cmd getOrDefault ["garrisons", createHashMap];
 private _manage = ([_cmd, "manageGarrisons"] call AIC_fnc_getSetting) isEqualTo true;
+private _pass = ([_cmd, "passTheTown"] call AIC_fnc_getSetting) isEqualTo true;
 private _whole = ([_cmd, "wholeSquads"] call AIC_fnc_getSetting) isEqualTo true;
 private _his = [_cmd, 0] call AIC_fnc_enemyPlaces;
 // his men on the ground seen lately, out of his own places: [position, power]
@@ -176,7 +178,7 @@ private _told = 0;
         private _rec = _groupData get (_x select 4);
         if ((_rec get "task") isNotEqualTo "ATTACK" && {(_x select 3) <= _radius}) then {_inside = _inside + (_rec getOrDefault ["power", 0])};
     } forEach _squads;
-    private _guarded = _manage && {_inside >= _wants};
+    private _guarded = _pass && {_manage} && {_inside >= _wants};
     // (teams of one squad: [team id, ...], setting "wholeSquads")
     private _teams = if (_whole) then {(_squads apply {(_groupData get (_x select 4)) getOrDefault ["teamId", 0]}) select {_x > 0}} else {[]};
     {

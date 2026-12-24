@@ -116,7 +116,8 @@ if (count _places == 0 && {!(_cmd getOrDefault ["settling", false])}) exitWith {
 _cmd set ["settling", count _places > 0]; // (once more after the last one, to clear the marks)
 {
     private _rec = _y;
-    if !(_rec isEqualType createHashMap) then {continue};
+    // (vehicles that stay with the garrison: AIC_fnc_settleArmour)
+    if (!(_rec isEqualType createHashMap) || {"settlesArmour" in _rec}) then {continue};
     private _task = _rec getOrDefault ["task", ""];
     private _id = _rec getOrDefault ["objective", ""];
     if (_id isEqualTo "" && {_task isEqualTo "IDLE"}) then {_id = _rec getOrDefault ["home", ""]};

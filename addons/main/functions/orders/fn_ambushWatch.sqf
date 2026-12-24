@@ -146,7 +146,8 @@ if (_fire && {call _fnc_ours}) then {
     _entry set ["since", time];
     [_group, "setCombatMode", "RED"] call AIC_fnc_do;
     [_group, "setBehaviourStrong", "COMBAT"] call AIC_fnc_do;
-    {[_x, "setUnitPos", "MIDDLE"] call AIC_fnc_do} forEach (call _fnc_alive);
+    // (nobody goes on laying mines in front of him: AIC_fnc_layMines)
+    {_x setVariable ["AIC_laying", nil]; [_x, "setUnitPos", "MIDDLE"] call AIC_fnc_do} forEach (call _fnc_alive);
     ["%1: ambush of %2 at %3 opens fire (%4)", [_side, groupId _group, mapGridPosition _road, _entry getOrDefault ["target", "shot at"]]] call AIC_fnc_log;
     private _t0 = time;
     private _seen = time;
@@ -164,7 +165,7 @@ if (_fire && {call _fnc_ours}) then {
 // ---------------------------------------------------------------- home
 private _ambushes = _cmd getOrDefault ["ambushes", createHashMap];
 if ((_ambushes getOrDefault [_objId, createHashMap]) isEqualTo _entry) then {_ambushes deleteAt _objId};
-{_x setVariable ["AIC_ambushPos", nil]} forEach (units _group);
+{_x setVariable ["AIC_ambushPos", nil]; _x setVariable ["AIC_laying", nil]} forEach (units _group);
 private _obj = [_cmd, _objId] call AIC_fnc_getObjective;
 if (count _obj > 0) then {_obj set ["ambushAt", time]};
 isNil {
