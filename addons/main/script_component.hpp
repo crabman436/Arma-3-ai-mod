@@ -628,6 +628,13 @@
 #define AIC_SCAN_DARK 120
 #define AIC_SCAN_NVG 500
 #define AIC_SCAN_LOOKS 12
+// who of a squad at its posts looks out (AIC_fnc_bestEyes): MEN at most, those who see most of the points NEAR and
+// FAR m away in DIRS directions; chosen again after AGAIN s
+#define AIC_EYES_MEN 3
+#define AIC_EYES_DIRS 24
+#define AIC_EYES_NEAR 600
+#define AIC_EYES_FAR 900
+#define AIC_EYES_AGAIN 600
 // scout drones (AIC_fnc_droneCycle, AIC_fnc_droneWatch, AIC_fnc_droneEnd): MAX of a side in the air, sent up at most
 // RANGE m from the place by a man with no enemy known within CLEAR m, his squad not hit for CALM s; for a place
 // of ours enemies seen in the last FRESH s within FRONT m count, it looks AHEAD m outside at most; HEIGHT m up

@@ -613,7 +613,9 @@ _state resize 0;
         && {(time - (_rec getOrDefault ["watchAt", -1e6])) >= AIC_WATCH_LOOK} && {(time - (_objRec getOrDefault ["alarmTime", -1e6])) > AIC_ALARM_TIME}) then {
         private _for = (time - (_rec getOrDefault ["watchAt", -1e6])) min AIC_WATCH_LOOK;
         _rec set ["watchAt", time];
-        if (([_cmd, _group, _objRec, [], _for, ["men of group %1 at their posts", "a patrol of group %1"] select (_task == "PATROL")] call AIC_fnc_watchReport) select 0) then {
+        // (at their posts those who see farthest look, not whoever has the glasses behind his wall)
+        private _eyes = if (_task == "PATROL") then {[]} else {[_group, _rec] call AIC_fnc_bestEyes};
+        if (([_cmd, _group, _objRec, [], _for, ["men of group %1 at their posts", "a patrol of group %1"] select (_task == "PATROL"), 0, _eyes] call AIC_fnc_watchReport) select 0) then {
             _alarmMemo deleteAt _objId;
         };
     };

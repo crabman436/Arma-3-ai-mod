@@ -33,11 +33,31 @@ private _walk = [_e, 1.5] call _fnc_looks;
 [_id, _walk >= 20 && { _walk <= 90 }, format ["a squad walking 700 m away is made out in %1 of 200 looks of 4 s", _walk]] call AIC_T_check;
 [_id, _still < _walk, format ["one that stands still less often (%1)", _still]] call AIC_T_check;
 [_id, ([_back, 1.5] call _fnc_looks) == 0, "nobody behind them"] call AIC_T_check;
-// the man who is to look is named: one without glasses sees nobody that far away, the one with them does;
-// a man of another group is nobody's lookout, then any of them may look
-{ (units _w select 2) removeWeapon _x } forEach ([binocular (units _w select 2)] - [""]);
-private _named = [[units _w select 2], [units _w select 1], [leader _back]] apply { [_e, 1.5, _x] call _fnc_looks };
-[_id, (_named select 0) == 0 && { (_named select 1) >= 20 } && { (_named select 2) >= 20 }, format ["the man who looks can be named: without field glasses %1, with them %2, not one of the group %3 of 200 looks", _named select 0, _named select 1, _named select 2]] call AIC_T_check;
+// the man with the glasses stands behind a wall: those of the squad who see that way look instead (AIC_fnc_bestEyes);
+// a man of another group is nobody's lookout, then it is the man with the glasses again
+private _behind = units _w select 1;
+{ { _x removeWeapon binocular _x } forEach ([_x] select { (binocular _x) isNotEqualTo "" }) } forEach (units _w - [_behind]);
+private _was = getPosATL _behind;
+_behind setPosATL (_spot getPos [40, 90]);
+private _wall = createVehicle ["Land_Cargo20_military_green_F", _spot getPos [42.5, 87], [], 0, "CAN_COLLIDE"];
+_wall setDir 0;
+_wall setPosATL ((getPosATL _behind) vectorAdd [0, 4.5, 0]);
+sleep 1;
+private _rec = createHashMap;
+private _t = diag_tickTime;
+private _eyes = [];
+isNil { _eyes = [_w, _rec] call AIC_fnc_bestEyes };
+private _ms = (diag_tickTime - _t) * 1000;
+private _kept = [_w, _rec] call AIC_fnc_bestEyes;
+private _clear = [_behind, "VIEW", leader _e] checkVisibility [eyePos _behind, eyePos leader _e];
+private _named = [[], _eyes, [leader _back]] apply { [_e, 1.5, _x] call _fnc_looks };
+[_id, _eyes isNotEqualTo [] && { !((_eyes select 0) isEqualTo _behind) } && { _kept isEqualTo _eyes }, format ["behind a wall (view %1) stands the man with the glasses: %2 of the others look, chosen in %3 ms and kept", _clear toFixed 2, count (_eyes - [_behind]), _ms toFixed 1]] call AIC_T_check;
+[_id, _clear < 0.1 && { (_named select 0) == 0 } && { (_named select 1) >= 20 } && { (_named select 2) == 0 }, format ["they make out the squad 700 m away in %2 of 200 looks, he alone in %1, with a stranger named in %3", _named select 0, _named select 1, _named select 2]] call AIC_T_check;
+_rec set ["bestEyes", [time, [[_behind, [0, 0, 0]]]]];
+[_id, !(_behind in (([_w, _rec] call AIC_fnc_bestEyes) select [0, 1])), "who has left his post is chosen anew"] call AIC_T_check;
+deleteVehicle _wall;
+_behind setPosATL _was;
+sleep 1;
 
 // a car with its crew, and nobody at all (what a look costs then, with a garrison around them)
 private _car = createVehicle ["O_MRAP_02_F", _spot getPos [700, 10], [], 0, "NONE"];

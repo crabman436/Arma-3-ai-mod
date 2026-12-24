@@ -31,8 +31,8 @@
  *   5: STRING  - (optional) who it is, for the log ("%1" = the group)
  *   6: NUMBER  - (optional) lookouts: how far (m) from the middle of the place
  *                they are; 0 (default) = no lookouts
- *   7: ARRAY   - (optional) which men of the group may be the one who looks
- *                through field glasses, [] (default) = any of them
+ *   7: ARRAY   - (optional) which men of the group look through field
+ *                glasses, [] (default) = the one who has them
  *
  * Returns:
  *   ARRAY - [alarm raised (BOOL), distance (m) to the nearest enemy on the

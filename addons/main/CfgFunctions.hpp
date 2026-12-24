@@ -94,6 +94,7 @@ class CfgFunctions
             class clusterThreats {};
             class collectObjectives {};
             class addObjective {};
+            class bestEyes {};
             class getObjective {};
             class nearestThreat {};
             class enemyPlaces {};
