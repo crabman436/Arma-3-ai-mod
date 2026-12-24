@@ -276,6 +276,9 @@ _set set ["wholeSquads", false];
     format ["the town has its garrison: who is still outside is free at once, who is in it is not; nobody when it wants more, when he is worn, with the setting off (%1), or when its garrison is outside too (%2)", _free5, _away]] call AIC_T_check;
 { _x setPosATL ((_main get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _passer);
 [_c] call AIC_fnc_briefHolders;
+// (they were put down anew above: other squads are the nearest ones now, and those are the garrison)
+_heard = call _fnc_heard;
+_stay = _holders - _heard;
 private _fnc_wait = { // s the order for this squad takes, told of the operation that long ago
     params ["_g", "_ago", "_to"];
     ((_g call _fnc_rec) getOrDefault ["briefed", [0, 0]]) set [1, time - _ago];
