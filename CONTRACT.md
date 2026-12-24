@@ -117,7 +117,7 @@ User-tunable values are settings, not constants.
 | `AIC_ASSAULT_SIDE_MAX` | 120 | assaultFor: degrees round the objective an approach may lie at most, seen from where the attackers come from |
 | `AIC_CROWD_GROUPS`, `AIC_CROWD_RADIUS`, `AIC_CROWD_SPREAD`, `AIC_CROWD_COOLDOWN` | 3, 70, 150, 120 | spreadCycle |
 | `AIC_ATTACKS_OFFENSIVE`, `AIC_ATTACKS_BALANCED`, `AIC_ATTACK_RATIO`, `AIC_ATTACK_MIN_FORCE` | 3, 2, 2, 8 | allocateForces: attacks at once, attack sizing |
-| `AIC_KEEP_SHARE_LOW`, `AIC_KEEP_SHARE_HIGH` | 0.67, 0.33 | allocateForces: share of the manoeuvre power kept back at aggression 0 and 1; the rest is the attack force |
+| `AIC_KEEP_SHARE_LOW`, `AIC_KEEP_SHARE_HIGH` | 0.67, 0.33 | allocateForces: share of the manoeuvre power kept back at aggression 0 and 1; the rest is the attack force. garrisonStatus (`"garrisonsFitArmy"`): the most all garrisons together want without a threat |
 | `AIC_SPARE_CAUTION`, `AIC_SPARE_LEAST_LOW`, `AIC_SPARE_LEAST_HIGH`, `AIC_SPARE_MEMORY` | 2, 0.8, 0.5, 180 | allocateForces, `"spareTroopsAttack"`: not more than (the first less the aggression) x the garrisons the places want is kept back, at least the second (aggression 0) to the third (1) x the share above; a place wants the most of the last so many s (commander key `"wantsMost"`: objective id -> `[power, time]`, also of a place that is fought over) |
 | `AIC_ATTACK_FORCE_PER`, `AIC_ATTACKS_MAX` | 100, 6 | allocateForces: one attack at once per this much attack force, at most this many |
 | `AIC_FRONT_GIVE_LOW`, `AIC_FRONT_GIVE_HIGH`, `AIC_FRONT_GIVE_TIME`, `AIC_FRONT_GIVEN_TIME` | 3, 5, 90, 900 | frontPostures: a place is given up when the enemies there are this many times as strong as its defenders (aggression 0, 1) for that long; no defenders for it for that long |
@@ -776,6 +776,7 @@ is parked again.
 | `"dynSimDistance"` | 0 | if > 0, `"Group" setDynamicSimulationDistance` is set to this at commander start |
 | `"manageGarrisons"` | true | the garrison system distributes groups between owned objectives and bases |
 | `"garrisonPerPriority"` | 8 | desired garrison power per point of objective priority |
+| `"garrisonsFitArmy"` | true | the garrisons without a threat together want no more than the share of the ground power that is kept back (`AIC_KEEP_SHARE_LOW` / `_HIGH`); beyond it places go without, bases first, then by priority (`AIC_fnc_garrisonStatus`) |
 | `"garrisonMovesPerCycle"` | 2 | max garrison transfers ordered per cycle |
 | `"garrisonPatrols"` | 3 | squads that hold a place for each one that patrols round it, the first patrol from three squads on; 0 = one patrol for each squad that holds it, from eight squads on one for three (`AIC_fnc_mayPatrol`; `garrisonCycle` for idle squads, `garrisonStandTo` when patrols go out again) |
 | `"keepGunsManned"` | true | a static weapon of a place that stands to which has lost its man gets another one, and the squad with the fewest men at guns gives him (`AIC_fnc_manGuns`, `AIC_fnc_manGun`) |
@@ -949,7 +950,7 @@ New objective sources:
     - INF with task DEFEND: its building occupation is done (`"garrisonDone"` with a valid `"garrisonToken"`, see `AIC_fnc_monitorGarrison`), or the task is older than 1100 s and so is `"garrisonTime"` (nobody was sent back to his position since), so units never freeze halfway to their building positions.
     - no wake condition applies, and no hostile unit is within the wake radius (the same hostile grid), so a group is never parked only to be woken by the same enemy next cycle.
 - `AIC_fnc_garrisonStatus` — `[commander] call` → HashMap: objective id → HashMap `{"desired","present","surplus","groups","threat","incoming","released","secondLine","lostAt"}`, for objectives owned by own side (`BASE_HQ` only while held).
-  - `desired` = `garrison` if > 0, otherwise `priority * garrisonPerPriority` (`2 * garrisonPerPriority` for bases, whatever their priority). Add 50 % of the power of threat clusters within 1500 m.
+  - `desired` = `garrison` if > 0, otherwise `priority * garrisonPerPriority` (`2 * garrisonPerPriority` for bases, whatever their priority). With `"garrisonsFitArmy"` all of them together no more than the army can spare (0 for the places beyond that). Add 50 % of the power of threat clusters within 1500 m.
   - `present` = summed power of groups whose `"home"` == id, task in DEFEND/PATROL/IDLE, and leader within `radius * 1.5`. Transport-only crews and a base's QRF (record `"role"` `"QRF"`, `useQRF`) count 0: the QRF is an extra on top of the guard.
   - `surplus` = `present - desired`.
   - `"threat"`: summed power of threat clusters within 1500 m.

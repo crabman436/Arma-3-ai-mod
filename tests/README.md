@@ -81,9 +81,17 @@ change needs: `python tests/choose-tests.py`.
 | t_stored_town | ? | a quiet village whose squads are all stored (AIC_fnc_cacheGroup: only their leaders stand there) still lays ambushes and sends out lookouts, with the engineer of a stored squad, and the men who come back find their squad ... |
 | t_pickup | 3.7 | two transport helicopters on a base with a helipad between them and a truck fetch squads some hundred metres away: each has to come to its pickup (the helicopters not down on the pad or beside each other) and take its squad ... |
 
+## aic_play.Stratis
+
+1 test, 3 min.
+
+| Test | Min | What it is about |
+|---|---|---|
+| t_play | ? | play: the small battle as a player starts it, set up with the modules of the editor only |
+
 ## aic_regression.VR
 
-160 tests, 344 min.
+161 tests, 347 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -164,6 +172,7 @@ change needs: `python tests/choose-tests.py`.
 | t_careful_counter | ? | the counter-attack after a loss (setting "carefulCounters", AIC_fnc_lostTo, AIC_fnc_allocateForces): the lost place is thought to be held by what its garrison had, less with time, until a scout has reported from there |
 | t_need_note | ? | what the strength an attack needs is made of, for the log (AIC_fnc_needNote, objective "needFrom"): enemies seen in the place, near it, older sightings, men farther out who belong to the same group, what is remembered and ... |
 | t_spare_troops | ? | what no place needs joins the attacks (setting "spareTroopsAttack", AIC_fnc_allocateForces): 24 squads in a base that wants two |
+| t_small_army | ? | an army too small to guard every place it holds (setting "garrisonsFitArmy", AIC_fnc_garrisonStatus): three squads with a base and two places, one of them inside the base |
 | t_hunt | 1.6 | somebody goes after an intruder (setting "huntIntruders", AIC_fnc_huntCycle / huntWatch): one enemy gun car drives into a base of ours |
 | t_early_alarm | ? | the alarm comes early (setting "earlyAlarm") |
 | t_sentry_news | ? | a sentry reports what he sees, not what he remembers (AIC_fnc_sentryWatch): an enemy in view of a town rings the alarm, and again a minute later while he stays |

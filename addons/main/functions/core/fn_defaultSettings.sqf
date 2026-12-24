@@ -67,6 +67,8 @@ createHashMapFromArray [
     // --- logistics: garrisons
     ["manageGarrisons", true],
     ["garrisonPerPriority", 8],
+    // an army too small to guard every place guards the most important ones only (AIC_fnc_garrisonStatus)
+    ["garrisonsFitArmy", true],
     ["garrisonMovesPerCycle", 2],
     // so many squads hold a place for each one that patrols round it, the first patrol goes out from three
     // squads on (AIC_fnc_mayPatrol); 0: one patrol for each squad that holds it, from eight squads on one for three

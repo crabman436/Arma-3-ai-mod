@@ -785,6 +785,7 @@ This is too late for what he does when he starts, such as `readyFromStart`.
 |---|---|---|---|
 | `manageGarrisons` | true | Manage garrisons | Distribute groups between owned objectives and bases (off: a reserve defends HQ, see `reserveRatio`, the others attack or patrol) |
 | `garrisonPerPriority` | 8 |  | Desired garrison power per point of objective priority (a base's guard is twice this) |
+| `garrisonsFitArmy` | true |  | On: an army too small to guard every place it holds guards its base and the most important ones only, and the other squads can attack. Off: every place asks for its full garrison, and a small army may never attack |
 | `garrisonMovesPerCycle` | 2 |  | Maximum garrison transfers ordered per cycle |
 | `garrisonManStatics` | true | Garrisons man static weapons | Infantry garrisons man empty static weapons in their area |
 | `keepGunsManned` | true |  | Needs `garrisonManStatics`. In a place under attack a static weapon whose gunner is dead, or whose squad has left, gets another man within 100 m after about 20 s, and the men for the guns come from different squads. A mortar without a crew gets two men of a squad within 400 m after three minutes when no enemy is known within 500 m, and that twice at most (needs `dynamicSquads`). Off: it stays empty until a squad takes up its positions anew |
@@ -1199,6 +1200,13 @@ Each garrisoned objective has a **desired** garrison power:
   wants a squad, a city two and a capital three,
 - a base wants two squads, `2 × garrisonPerPriority`,
 - plus half the power of enemy threat clusters within 1500 m.
+
+An army of a few squads cannot do that and attack as well. When its places want
+more than the share of the army that stays back anyway (see "Attacks"), only the
+most important ones get a garrison: first those with a `Garrison` attribute, then
+bases, then by priority, until that share is used up (`garrisonsFitArmy`). Two places
+that lie inside each other are guarded by the same squads. A place where an enemy
+shows up still gets help.
 
 Everything above the desired power is **surplus**. Surplus is what the general
 can send elsewhere.
@@ -1635,7 +1643,7 @@ How an attack is planned, prepared and carried out, and what follows a capture.
 The general divides his army. A share stays back as garrison and reserve: about
 a third of the ground forces at `aggression` 1, half at 0.5, two thirds at 0.
 The rest is the **attack force**. Garrisons never drop below what their place
-needs, so a small army may keep more. With `spareTroopsAttack` (off by default) a
+needs; a small army guards fewer places instead (see "Bases and garrisons"). With `spareTroopsAttack` (off by default) a
 large army with few places keeps less: as much as those places want at
 `aggression` 1, one and a half times that at 0.5, but at least half of the shares
 above, at low `aggression` four fifths. The squads that nobody needs in a town go
@@ -3226,6 +3234,7 @@ from the RPT:
   squads from the rear for the next place after a loss (`t_second_line`),
   the scout before a counter-attack (`t_careful_counter`), what the log says about the strength an attack needs (`t_need_note`),
   how much of the army stays back from the attacks (`t_spare_troops`),
+  an army too small to guard every place it holds (`t_small_army`),
   an armed car in a base (`t_hunt`),
   an alarm that comes before the attack (`t_early_alarm`), for what the sentries see and not for what they
   remember (`t_sentry_news`), and the help that
@@ -3288,6 +3297,10 @@ from the RPT:
   squads that wait close behind the front (`t_near_reserve`) and
   vehicles that come to the squads they pick up (`t_pickup`), out of the
   enemy's sight (`t_pickup_view`).
+- `tests/missions/aic_play.Stratis` (not in the default run): the small battle of
+  a first try, 27 men against 24, set up in the editor with nothing but the
+  modules. Both commanders give orders, the place between them is taken, the
+  armies meet and somebody attacks (`t_play`, give it `SOAK=2400`).
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
   Tanoa's main airport to the farthest airfield, delivered with their orders,
   and the plane turned around (`t_airlift`).
