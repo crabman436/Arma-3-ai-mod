@@ -197,6 +197,9 @@ createHashMapFromArray [
     // the assembly area is not moved nearer to it for the sake of cover; off: on the side the vehicle
     // comes from, which can be the edge of the place (AIC_fnc_dropBehind, AIC_fnc_assaultFor)
     ["dropBehind", true],
+    // vehicles set squads down apart from each other, and not where shells have just killed men of
+    // ours: one on its way there stops short (AIC_fnc_dropApart, AIC_fnc_dropShort)
+    ["dropsApart", false],
     // the enemy's main base is known from the map, not who is in it: lookouts, ambushes and guns look that
     // way from the start, and nobody drives past it (AIC_fnc_enemyBases)
     ["knowEnemyBases", true],

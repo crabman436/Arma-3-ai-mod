@@ -68,6 +68,8 @@
             250 m, same rule as above; never more than 40 % of the trip),
             road-snapped. From an assembly area: behind it, as seen from the
             place that is attacked (setting "dropBehind", AIC_fnc_dropBehind).
+            With setting "dropsApart" apart from other drops and from places
+            that were just shelled (AIC_fnc_dropApart).
           - All: on the side they come from, or up to 90 degrees round when
             that is within AIC_PLACE_KEEP_OFF m of another place the enemy
             holds (AIC_fnc_enemyPlaces). A ground vehicle also drives round
@@ -575,6 +577,11 @@ if (_isPlane) then {
     _dropPos = _p;
 }; };
 _dropPos = [_dropPos select 0, _dropPos select 1, 0];
+if (!_isPlane && { !_isHeli }) then {
+    // apart from the other rides' drops (and no nearer to the place than its assembly area, or than it was)
+    private _staged = _finalTask isEqualTo "ATTACK" && { (_dest distance2D _finalPos) >= 300 };
+    _dropPos = [_cmd, _tGroup, _dropPos, [_dest, _finalPos] select _staged, [-1, _dest distance2D _finalPos] select _staged, _objective] call AIC_fnc_dropApart;
+};
 
 // ---------------------------------------------------------------- orders
 [_cmd, _tGroup, false] call AIC_fnc_setGroupSim;
