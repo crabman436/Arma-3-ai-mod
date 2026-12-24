@@ -2823,6 +2823,9 @@ shot at. If no truck comes in time, the squad goes in as the reserve, behind the
 others, as long as two others go in; in a smaller attack it goes along with what
 it has.
 
+After such a truck was lost or had to turn back, no other one is sent to that
+place (within 250 m) for ten minutes, and an attack does not wait for one.
+
 **Prisoners** (`surrender`). A squad on foot gives up when all of this has been
 so for 45 seconds: it is broken or down to 40 % of its men, its rifles are nearly
 empty, the enemies seen within 300 m are three times as strong and stand on all
