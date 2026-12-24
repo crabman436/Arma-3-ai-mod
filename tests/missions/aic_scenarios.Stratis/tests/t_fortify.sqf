@@ -108,9 +108,12 @@ if (_sp isNotEqualTo []) then {
     private _fnc_left = { _things apply { [_c, _base, _x, 0] call AIC_fnc_baseStock } };
     { [_c, _base, _x, 1000] call AIC_fnc_baseStock } forEach _things;
     private _empty = call _fnc_left;
+    // (the game's own tank beside it fills a car up within seconds: F41)
+    _c set ["fortifyTime", -1e6];
+    [_c] call AIC_fnc_fortifyCycle;
     _car setFuel 0.2;
     _car setDamage 0.5;
-    sleep 1;
+    sleep 10;
     for "_i" from 1 to 4 do { _c set ["fortifyTime", -1e6]; [_c] call AIC_fnc_fortifyCycle; };
     [_id, _empty isEqualTo [0, 0, 0] && { (fuel _car) < 0.25 } && { (damage _car) > 0.45 }, format ["an empty store (%1) gives nothing: fuel %2, damage %3", _empty, (fuel _car) toFixed 2, (damage _car) toFixed 2]] call AIC_T_check;
     // (and nobody is sent to it)
