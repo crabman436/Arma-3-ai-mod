@@ -478,12 +478,6 @@ Without a setting:
   way. Measured in a trial with 1200 men, one look costs the server about 1.5
   ms for each squad while the enemy is far off, and about 4 ms when he is
   within reach.
-- A V-44 can take off again by itself right after it has dropped a squad and
-  landed at its airfield, and then flies straight on for up to 15 minutes. Seen
-  in three of eight such flights. It is told to land while its last move order
-  is still open, and carries that one out after the landing. The version before
-  this one has the same gap, but there we have not seen the plane take off. The
-  repair waits for the next round.
 - The search for a clearer place for vehicles on guard is off by default
   (`fieldOfFire`). In the test the places it chose saw farther along some
   lines, but not in more directions: of 13 directions across the front 4.9 were
@@ -3203,7 +3197,8 @@ from the RPT:
   garrison men who stop at their positions (`t_arrive`),
   and a two-commander `t_soak` for `SOAK` seconds.
 - `tests/missions/aic_scenarios.Stratis`: airfield/village fortifications
-  (`t_fortify`), full paradrop sortie (`t_para_flow`), helicopter rides and
+  (`t_fortify`), full paradrop sortie (`t_para_flow`), a V-44 that stays
+  where it has landed (`t_vtol_flow`), helicopter rides and
   refuelling (`t_heli_ride`, `t_heli_twice`, `t_heli_riders`), eight landings at
   once (`t_landings`), and helicopter insertions (`t_ropes`, `t_fastrope`,
   `t_hot_lz`), driven with 20 s cycles.
