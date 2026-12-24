@@ -1716,7 +1716,13 @@ arrival); after an hour it goes in any case, with whoever is there. An
 assault that goes straight in (no assembly area found) runs the same clocks
 from the moment it was planned. The clocks of a running assault (reserve, escalation, abort) start
 when its first assault group comes within 300 m of the objective's edge, at
-the latest 15 minutes after it went in. A failed or called-off assault cancels
+the latest 15 minutes after it went in. Its time is up after 30 minutes on that
+clock, but not while it is getting somewhere. It goes on for another 15 minutes
+if in the last 15 its squads have reported more blocks of the town clear than
+ever before. It also goes on if it has somebody inside the place who sees at most
+70 % of the enemies seen there in the 15 minutes before (less, if it has lost
+strength itself). After 45 minutes it ends in any case, in a town 40 seconds later
+for each block (a large one with 49 blocks after about 78 minutes). A failed or called-off assault cancels
 the attack orders still waiting for that objective, and HQ says so ("Assault
 on X stalled - pulling back to rally and reorganize", "... called off - the attackers are
 shaken"); the place is then left alone for a while.
@@ -3176,7 +3182,7 @@ from the RPT:
   (`t_whole_squads`), the towns in front before those
   behind them (`t_front_towns`), what
   follows an attack (`t_after_attack`), the plan a battle starts with
-  (`t_first_plan`) and the squads that follow while the first ones still ride (`t_keep_sending`), feints (`t_feint`) that stay where they are (`t_feint_stays`), the postures of the front
+  (`t_first_plan`), an assault that goes on past its time while it is getting somewhere (`t_goes_on`) and the squads that follow while the first ones still ride (`t_keep_sending`), feints (`t_feint`) that stay where they are (`t_feint_stays`), the postures of the front
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
   fought over (`t_contested`), late reports
   (`t_reports`), what a mission maker is told about his mistakes (`t_notes`), squads whose records a loaded game has lost (`t_after_load`),

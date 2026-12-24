@@ -1430,6 +1430,13 @@
 // objective is left alone for the cooldown (objective key "failedUntil")
 #define AIC_ASSAULT_STALL 900
 #define AIC_ASSAULT_ABORT 1800
+// (not while it is getting somewhere: a block more clear than before in the last
+// AIC_ASSAULT_STALL s, or at most this share of the enemy seen there as in the
+// stretch before. At the latest after this long, and so much longer for each
+// block of a town)
+#define AIC_ASSAULT_FEWER 0.7
+#define AIC_ASSAULT_LAST 2700
+#define AIC_ASSAULT_BLOCK 40
 #define AIC_ASSAULT_FAIL_COOLDOWN 900
 // the attackers of an assault that was called off regroup at the nearest place
 // their side holds if their home is farther away than this (m) and that place
