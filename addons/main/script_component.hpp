@@ -811,6 +811,9 @@
 #define AIC_SUPPLY_REACH 30
 #define AIC_SUPPLY_WORK_TIME 20
 #define AIC_SUPPLY_RADIUS 3000
+// transportRepair, transportFuel or transportAmmo of a supply truck, at least (AIC_fnc_supplyRoles;
+// the least a truck of the game, RHS, CUP or 3CB has is 3000, left-overs in other vehicles are 100)
+#define AIC_SUPPLY_LEAST 1000
 #define AIC_SUPPLY_TIMEOUT 600
 #define AIC_SUPPLY_JOBS_PER_CYCLE 4
 // vehicles that drive to a supply point (AIC_fnc_resupplyCycle): points within
