@@ -75,6 +75,8 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F30](#f30) | BUG | P2 | The first rides of an attack all go to one drop point, in reach of the mortars |
 | [F31](#f31) | BUG | P2 | Nobody else is sent to an attack while its first squads still ride |
 | [F34](#f34) | BUG | P2 | What AIC puts down can stand in a parked vehicle: the crew dies at once, the vehicle is thrown |
+| [F35](#f35) | BUG | P1 | A small army never attacks: every place wants its full garrison |
+| [F36](#f36) | BUG | P2 | A small army sends the squads of its main attack to another place while the scout is out |
 | [R06](#r06) | INVESTIGATION | P2 | Three men died in an APC while it was being freed |
 | [F32](#f32) | BUG | P2 | An attack that is winning is called off after 30 minutes |
 | [F33](#f33) | BUG | P3 | A supporting attack can go in although the main one was just found too weak |
@@ -2724,6 +2726,91 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 |---|---|---|---|
 | 2026-12-23 | Claude (Opus 5.6) | Created → OPEN | Repair written, for the round after #205, not run. |
 
+<a id="f35"></a>
+
+### F35 · P1 · A small army never attacks: every place wants its full garrison
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | IN_PROGRESS |
+| Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
+| Last updated | 2026-12-24 |
+| Confidence | Seen in two battles, the published state and the newest one |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `894f0010b` |
+| Work branch / PR | `claude/playable` / — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | — |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** with a few squads a side both generals give no order at all, for as long as the battle runs. Every place wants a fixed garrison (16 power for a base, 8 per point of priority), a mission with automatic objectives has a base and two or three places on the same spot, and together they want more than the whole army. No place has a squad to spare, so nobody may leave.
+
+**Evidence:** the small Stratis battle `aic_play.Stratis` (three squads a side, both sides OFFENSIVE) on 2026-12-24, on `894f0010b` and on the tree of the second round: 18 planning cycles a side in nine minutes, "0 assignments" in each of them.
+
+**Suggested change:** the garrisons without a threat take no more than the share of the army that is kept back from attacks anyway: a garrison the mission maker set, then bases, then by priority; a place inside another one that has its garrison gets none; the last share counts in whole squads (setting `garrisonsFitArmy`).
+
+**Acceptance checks for closure:**
+
+- [ ] `t_small_army` passes.
+- [ ] In `aic_play.Stratis` both sides leave their bases in the first minutes, a place changes hands and the sides fight (`t_play`).
+- [ ] The garrison tests (`t_second_line`, `t_spare_troops`, `t_f03_f04_surplus`, `t_patrol_share`) pass.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-24 | Claude (Opus 5.6) | Created → IN_PROGRESS | Repair and test written. |
+
+<a id="f36"></a>
+
+### F36 · P2 · A small army sends the squads of its main attack to another place while the scout is out
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | IN_PROGRESS |
+| Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
+| Last updated | 2026-12-24 |
+| Confidence | Seen in one battle, the cause read in the source |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `894f0010b` |
+| Work branch / PR | `claude/playable` / — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F33, F35 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** the main attack of an operation waits until a scout has looked at its place. In the same cycle the supporting attacks were staffed with all squads that were free. When the scout reported, nobody was left for the main attack; ten minutes later the operation gave it up ("nobody can be spared").
+
+**Evidence:** `aic_play.Stratis` on 2026-12-24 with F35 repaired: in the first cycle the car scouts Agia Marina, and both free squads set out for a hamlet 2.6 km away in the other direction, one of them as a second scout.
+
+**Suggested change:** while the scout of the main attack is out, and for 300 s after the operation began at most, another attack only gets squads when enough is left for the main one (`AIC_MAIN_SCOUT_WAIT`). A large army does not notice it.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_main_squads` passes.
+- [ ] `t_operation`, `t_next_attack`, `t_first_plan` and `t_op_reserve` pass.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-24 | Claude (Opus 5.6) | Created → IN_PROGRESS | Repair and test written. |
+
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F35, I17, or R07 as of 2026-12-24), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F37, I17, or R07 as of 2026-12-24), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.

@@ -11,8 +11,10 @@ private _c = [west, [
     ["useRecon", false], ["jevEnabled", false], ["aggression", 0.5], ["orderDelay", 0], ["useHeadlessClients", false], ["operations", false]
 ]] call AIC_T_cmd;
 private _set = _c get "settings";
-private _base = [_c, _basePos, "SmallBase", 300, 1, "MARKER"] call AIC_fnc_addObjective;
-{ _base set _x } forEach [["owner", west], ["isBase", true]];
+private _base = [_c, "BASE_HQ"] call AIC_fnc_getObjective;
+if (count _base == 0) exitWith { [_id, false, "setup: the commander has a main base"] call AIC_T_check };
+{ _base set _x } forEach [["owner", west], ["pos", _basePos], ["radius", 300]];
+_c set ["hq", _basePos];
 private _inside = [_c, _basePos vectorAdd [60, 0, 0], "SmallInside", 300, 2, "MARKER"] call AIC_fnc_addObjective;
 private _far = [_c, _farPos, "SmallFar", 200, 2, "MARKER"] call AIC_fnc_addObjective;
 { _x set ["owner", west] } forEach [_inside, _far];
@@ -69,6 +71,6 @@ _c set ["threats", [createHashMapFromArray [["pos", _farPos vectorAdd [500, 0, 0
 _c set ["threats", []];
 
 // an army that is large enough guards everything as before
-_set set ["garrisonPerPriority", 2];
+_set set ["garrisonPerPriority", 1];
 ([true] call _fnc_plan) params ["_large"];
-[_id, _large isEqualTo [4, 4, 4], format ["an army large enough guards every place: %1", _large]] call AIC_T_check;
+[_id, _large isEqualTo [2, 2, 2], format ["an army large enough guards every place: %1", _large]] call AIC_T_check;
