@@ -173,6 +173,8 @@ class CfgFunctions
             class lookOut {};
             class garrisonLayout {};
             class fieldOfFire {};
+            class clearPosts {};
+            class vehicleSpot {};
             class garrisonPost {};
             class garrisonVehicles {};
             class monitorVehiclePosts {};

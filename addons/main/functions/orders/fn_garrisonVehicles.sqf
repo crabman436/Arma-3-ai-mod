@@ -12,7 +12,7 @@
  *   threat known, on its side. One beside the road goes before one on it.
  *   With the setting "fieldOfFire" it stands at the clearer place of its
  *   post (layout), a post with more room to shoot goes first, and one with
- *   less than AIC_FIRE_MIN m of it comes after the next kind of post. When
+ *   less than AIC_FIRE_MIN free directions after the next kind of post. When
  *   that happens on the side of a known threat, the posts on the other
  *   sides wait as long: he does not leave that side for a better view.
  *   When all are taken it stands on a road near the centre.
@@ -149,18 +149,20 @@ private _apart = AIC_VEHPOST_APART min (_ringR * 0.4);
 private _slots = _layout getOrDefault ["slots", []];
 private _kinds = ["APPROACH", "OUTPOST", "STREET", "CORE"];
 private _open = ([_cmd, "fieldOfFire"] call AIC_fnc_getSetting) isEqualTo true;
+if (_open) then {[_layout, _c] call AIC_fnc_clearPosts};
 private _fnc_pick = {
     params ["_v", ["_side", false]];
     private _best = [];
     private _shut = _open && {_hasThreat} && {!_middle} && {(_slots findIf {
-        _x params ["", "", "", "_kind", "_b", "", "", ["_field", AIC_FIRE_FAR], ["_clear", []]];
+        _x params ["", "", "", "_kind", "_b", "", "", ["_field", AIC_FIRE_LINES], ["_clear", []]];
+        if (_clear isNotEqualTo []) then {_b = _c getDir (_clear select 0)};
         _kind isEqualTo "APPROACH" && {(if (_clear isEqualTo []) then {_field} else {_clear select 1}) < AIC_FIRE_MIN}
         && {([_b, _facing] call _fnc_angDiff) <= AIC_VEHPOST_SIDE}
     }) >= 0};
     private _bestCost = 1e9;
     {
-        _x params ["_slotId", "_p", "", "_kind", "_b", "_dist", "_onRoad", ["_field", AIC_FIRE_FAR], ["_clear", []]];
-        if (_open && {_clear isNotEqualTo []}) then {_p = _clear select 0; _field = _clear select 1; _onRoad = false};
+        _x params ["_slotId", "_p", "", "_kind", "_b", "_dist", "_onRoad", ["_field", AIC_FIRE_LINES], ["_clear", []]];
+        if (_open && {_clear isNotEqualTo []}) then {_p = _clear select 0; _field = _clear select 1; _onRoad = false; _b = _c getDir _p; _dist = _c distance2D _p};
         private _claim = _claims getOrDefault [_slotId, []];
         private _other = _claim isNotEqualTo [] && {!(_claim select 2) || {(_claim select 0) isNotEqualTo _v}};
         if (_other && {_side || {!(_claim select 2)}}) then {continue};
@@ -172,7 +174,7 @@ private _fnc_pick = {
             1000 * (_kinds find _kind) + (_v distance2D _p) / 10 + (if (_hasThreat) then {[_b, _facing] call _fnc_angDiff} else {0})
         };
         _cost = _cost + ([0, 100] select _onRoad) + ([0, 10000] select _other);
-        if (_open && {!_middle}) then {_cost = _cost + (AIC_FIRE_FAR - _field) / 2 + ([0, 1100] select (_field < AIC_FIRE_MIN || {_shut && {([_b, _facing] call _fnc_angDiff) > AIC_VEHPOST_SIDE}}))};
+        if (_open && {!_middle}) then {_cost = _cost + 100 * (1 - _field / AIC_FIRE_LINES) + ([0, 1100] select (_field < AIC_FIRE_MIN || {_shut && {([_b, _facing] call _fnc_angDiff) > AIC_VEHPOST_SIDE}}))};
         if (_cost < _bestCost) then {_bestCost = _cost; _best = +_x; _best set [1, _p]};
     } forEach _slots;
     _best
