@@ -3,7 +3,8 @@
  * Description:
  *   A man goes down badly wounded (where he is local, scheduled;
  *   AIC_fnc_manHit): unconscious, a captive to the engine so that nobody
- *   shoots at him any more, and reported to the server as "UnitDown"
+ *   shoots at him any more, damaged at least half (the hit itself was not let
+ *   through, and a man without damage could not be healed by anybody), and reported to the server as "UnitDown"
  *   (AIC_fnc_groupEvent), which takes him out of his squad and hands him to
  *   AIC_fnc_woundedCycle.
  *
@@ -20,6 +21,7 @@
 params [["_u", objNull, [objNull]]];
 
 if (!alive _u) exitWith {};
+if ((damage _u) < 0.5) then {_u setDamage 0.5};
 _u setUnconscious true;
 _u setCaptive true;
 private _g = group _u;

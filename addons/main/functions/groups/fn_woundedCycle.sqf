@@ -9,6 +9,8 @@
  *     STABLE - bandaged, but only a medic, a truck or a base can help him.
  *              After AIC_WOUND_WAIT s without one he dies.
  *     ABOARD - in a truck on the way to a base.
+ *   One whom somebody else heals (a player, Zeus, a script: his damage goes
+ *   down, entry key "hurt" is the highest seen) gets up at once.
  *   1. A medic within AIC_WOUND_HELP m gets him on his feet, else anybody
  *      of his side stops the bleeding; own squad first, not while the
  *      helper's squad was hit in the last AIC_WOUND_CALM s. A bleeding man
@@ -202,6 +204,13 @@ private _alone = [];
             _queue pushBack _u;
             _cmd set ["deadQueue", _queue];
         };
+        continue;
+    };
+    // somebody who does not ask us has healed him (nothing here lowers the damage of a man who stays down)
+    private _hurt = (damage _u) max (_e getOrDefault ["hurt", 0]);
+    _e set ["hurt", _hurt];
+    if (_state in ["BLEED", "STABLE"] && {(damage _u) < _hurt - 0.01} && {[_cmd, _e, damage _u, grpNull, true] call AIC_fnc_manUp}) then {
+        ["%1: a wounded man of %2 was treated by somebody else at %3, he is up again", [_side, _e get "squad", mapGridPosition _u]] call AIC_fnc_log;
         continue;
     };
     if (_state isEqualTo "TREAT") then {
