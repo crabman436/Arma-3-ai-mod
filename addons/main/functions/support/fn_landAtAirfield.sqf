@@ -12,8 +12,9 @@
         if within 30 m (otherwise deletes the old pad and creates a new
         Land_HelipadEmpty_F saved under "pickupLz"), and issues
         landAt [_pad, _mode] with airport-id fallback (via AIC_fnc_do when
-        remote). Non-VTOLs, omitted/empty records, and missing airport configs
-        fall back directly to landAt _fId (deleting any stale "pickupLz" pad on
+        remote). A VTOL in the air has its pilot's open move order ended first
+        (doStop), else it takes off again for it. Non-VTOLs, omitted/empty
+        records, and missing airport configs fall back directly to landAt _fId (deleting any stale "pickupLz" pad on
         _rec without touching "lz"). Keeps the Land_HelipadEmpty_F path for
         Arma 3 2.18+ compatibility.
 
@@ -103,6 +104,9 @@ if ((getNumber (configOf _veh >> "vtol")) > 0 && { count _rec > 0 }) then {
             _pad = createVehicle ["Land_HelipadEmpty_F", [_spot select 0, _spot select 1, 0], [], 0, "CAN_COLLIDE"];
             _rec set ["pickupLz", _pad];
         };
+        // (a move order that is still open, to a waypoint that is gone by now, outlives the landing: the pilot
+        // starts again for it. AIC_fnc_clearWaypoints lets him go for the next order)
+        if (!isTouchingGround _veh) then { [driver _veh, "doStop"] call AIC_fnc_do; };
         if (local _veh) then {
             if (_veh landAt [_pad, _mode]) then {
                 _usedPad = true;
