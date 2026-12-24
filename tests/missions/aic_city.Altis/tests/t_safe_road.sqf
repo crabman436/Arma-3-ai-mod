@@ -219,8 +219,9 @@ waitUntil {
         [_c] call AIC_fnc_freeVehicles;
         [_c] call AIC_fnc_monitorOrders;
     };
+    // (on the way there only: the place in the middle is ours by now, and the truck may drive home through it)
     {
-        _near set [_forEachIndex, (_near select _forEachIndex) min (_x distance2D _place)];
+        if ((_there select _forEachIndex) < 0) then { _near set [_forEachIndex, (_near select _forEachIndex) min (_x distance2D _place)] };
     } forEach [_truck, _car, _help];
     if ((_there select 0) < 0 && { ((units _squad) findIf { alive _x && { !isNull objectParent _x } }) < 0 } && { ((leader _squad) distance2D _drop) < 300 }) then { _there set [0, round (time - _t)] };
     if ((_there select 1) < 0 && { (_car distance2D _target) < 350 }) then { _there set [1, round (time - _t)] };
