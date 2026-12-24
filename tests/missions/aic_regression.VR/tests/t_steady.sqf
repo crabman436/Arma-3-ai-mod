@@ -3,6 +3,8 @@
 // 1000 m to a place they are to hold:
 //   A  a machine gun team 350 m beside the way, setting on: marches through;
 //   B  the same, setting off: ends the march at the first contact and creeps;
+//      (A and B are told of the team at the same moment: left to themselves one of them may notice
+//      nobody for minutes under fire, and then the setting has nothing to decide)
 //   C  the team is 120 m beside the way and near from the start (AIC_MARCH_CONTACT, 250 m), setting on:
 //      ends the march at once (the men take cover), and marches on when the enemy is gone.
 // At the end A loses a man: that fire is aimed too well, the march ends.
@@ -53,6 +55,7 @@ _lanes params ["_a", "_b", "_cc"];
 private _t0 = time;
 private _next = 0;
 private _log = 0;
+private _told = -1;
 while { time - _t0 < 270 && { (_a get "at") < 0 || { (_cc get "again") < 0 } } } do {
     sleep 0.5;
     {
@@ -70,6 +73,15 @@ while { time - _t0 < 270 && { (_a get "at") < 0 || { (_cc get "again") < 0 } } }
         if (_m && { (_x get "gone") >= 0 } && { (_x get "again") < 0 }) then { _x set ["again", time]; };
         if (time >= _log) then { (_x get "log") pushBack format ["%1%2%3", round _w, ["", "m"] select _m, (behaviour _l) select [0, 1]]; };
     } forEach _lanes;
+    // A and B know him now, and the engine's EnemyDetected has told of him (as the handler in AIC_fnc_attachGroupEHs does)
+    if (_told < 0 && { time - _t0 > 20 }) then {
+        _told = time;
+        {
+            private _g = _x get "g";
+            { _g reveal [_x, 4]; } forEach (units (_x get "e"));
+            ["engaged", [_g, false]] call AIC_fnc_groupEvent;
+        } forEach [_a, _b];
+    };
     // C: 20 s after the fight began the enemy is gone
     if ((_cc get "ended") >= 0 && { (_cc get "gone") < 0 } && { time - (_cc get "ended") > 20 }) then {
         _cc set ["gone", time];
@@ -89,7 +101,7 @@ while { time - _t0 < 270 && { (_a get "at") < 0 || { (_cc get "again") < 0 } } }
 
 [_id, (_a get "shots") > 3 && { (_b get "shots") > 3 } && { (_cc get "shots") > 3 }, format ["all three were shot at (%1 bullets close by)", _lanes apply { _x get "shots" }]] call AIC_T_check;
 [_id, (_a get "at") >= 0 && { (_a get "ended") < 0 }, format ["A: fire from 350 m, marches on: 550 m after %1 s", round (_a get "at")]] call AIC_T_check;
-[_id, (_b get "ended") >= 0 && { (_b get "way") < 0.8 * (_a get "way") || { (_b get "at") > 1.2 * (_a get "at") } }, format ["B: setting off, the march ends and the squad comes less far (%1 m)", round (_b get "way")]] call AIC_T_check;
+[_id, (_b get "ended") >= 0 && { (_b get "way") < 0.8 * (_a get "way") || { (_b get "at") > 1.2 * (_a get "at") } }, format ["B: setting off, the march ends and the squad comes less far (%1 m; march ended after %2 s, both told of the enemy after %3 s)", round (_b get "way"), round ((_b get "ended") - _t0), round (_told - _t0)]] call AIC_T_check;
 private _late = (_cc get "ended") - (_cc get "shotAt");
 // (AIC_fnc_monitorOrders looks every 5 s here: two looks)
 [_id, (_cc get "ended") >= 0 && { _late < 10 }, format ["C: enemy 120 m off, the march ends %1 s after the first bullet", _late toFixed 1]] call AIC_T_check;
