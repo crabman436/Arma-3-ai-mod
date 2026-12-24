@@ -48,6 +48,9 @@ minutes without work. `python tests/server.py stop` ends it at once, for example
 before you play. When memory gets short the server stops, the loop waits up to
 five minutes for it and goes on with the tests that were cut short.
 
+Tests with a line `// needs:` go through `tests/run-arma-tests.sh`: always on port 2402,
+only while no other Arma server runs on the PC, and without the memory limit.
+
 Several working copies can test at the same time, each with its own `AIC_PORT`
 (at least 100 apart). Leave about 1 GB more free than a server needs when it
 starts: it grows while it runs.
@@ -102,7 +105,7 @@ as the better guess for a bug nobody has seen yet.
 
 ## What a result is worth
 
-- **A run that was cut short, or a test that never ran, is not a pass.** The
+- **A run that was cut short, or a test that never ran or printed no result, is not a pass.** The
   tools say so. Do not write "tested" for it.
 - Do not loosen a check to make it green. If the test is wrong, say what is wrong
   with it and show it with the log.

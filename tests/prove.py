@@ -54,7 +54,9 @@ def patch_files(path: pathlib.Path) -> list[str]:
 
 
 def git(where: pathlib.Path, *args: str, data: bytes | None = None, check: bool = True) -> subprocess.CompletedProcess:
-    run = subprocess.run(["git", "-C", str(where), *args], input=data, capture_output=True)
+    # (in a git hook the environment names the repository it runs for, and that goes before -C)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    run = subprocess.run(["git", "-C", str(where), *args], input=data, capture_output=True, env=env)
     if check and run.returncode:
         raise SystemExit("git " + " ".join(args) + ": " + run.stderr.decode("utf-8", "replace").strip())
     return run
@@ -127,6 +129,8 @@ def faults(doc: dict) -> dict[tuple[str, str], set[str]]:
         for c in r["checks"]:
             if c["status"] == "FAIL":
                 add(c["test"], "FAIL", [c["test"]])
+        for name in r.get("silent", []):
+            add(name, "without a result", [name])
         if r["stopped"] == "memory":
             continue
         for name in r["missing"]:

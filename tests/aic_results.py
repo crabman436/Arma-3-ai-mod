@@ -62,13 +62,14 @@ class Result:
     done: bool = False  # the run came to its end
     stopped: str = ""  # why it was cut short, if somebody knows: "memory", "timeout", "server ended"
     missing: list[str] = dataclasses.field(default_factory=list)  # asked for, never ran
+    silent: list[str] = dataclasses.field(default_factory=list)  # ran to their end without a row: nothing was checked
 
     def of(self, status: str) -> list[Check]:
         return [c for c in self.checks if c.status == status]
 
     @property
     def ok(self) -> bool:
-        return self.done and not (self.stopped or self.of("FAIL") or self.alarms or self.errors or self.missing)
+        return self.done and not (self.stopped or self.of("FAIL") or self.alarms or self.errors or self.missing or self.silent)
 
     def failed_tests(self) -> list[str]:
         return list(dict.fromkeys(c.test for c in self.of("FAIL")))
@@ -80,6 +81,7 @@ class Result:
         self.alarms += other.alarms
         self.errors += other.errors
         self.missing += other.missing
+        self.silent += other.silent
         self.done = self.done and other.done
         self.stopped = self.stopped or other.stopped
 
@@ -94,6 +96,7 @@ class Result:
         """Takes in the run of what this one did not get to (again: cut_short)."""
         self.checks = [c for c in self.checks if c.test not in again]
         self.seconds = {t: s for t, s in self.seconds.items() if t not in again}
+        self.silent = [t for t in self.silent if t not in again]
         self.done, self.stopped, self.missing = True, "", []
         self.add(rest)
 
@@ -111,6 +114,8 @@ class Result:
             out.append(f"skipped {c.test}: {c.text}"[:width])
         if self.missing:
             out.append("never ran: " + ", ".join(self.missing))
+        if self.silent:
+            out.append("without a result: " + ", ".join(self.silent))
         if self.stopped:
             out.append(f"cut short: {self.stopped}")
         elif not self.done:
@@ -158,7 +163,9 @@ def parse(text: str, asked: list[str] | None = None) -> Result:
             continue
         now = int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3])
         part = m[4].split("|")
-        if part[0] == "RUN":
+        if part[0] == "START":
+            out.done = False  # (another mission in the same log: it has to come to its end as well)
+        elif part[0] == "RUN":
             close()
             test, since = stem(part[1]), now
             out.seconds.setdefault(test, 0)
@@ -177,6 +184,9 @@ def parse(text: str, asked: list[str] | None = None) -> Result:
         close()
     if asked:
         out.missing = [t for t in map(stem, asked) if t not in out.seconds]
+    said = {c.test for c in out.checks}
+    ended = list(out.seconds) if out.done else list(out.seconds)[:-1]
+    out.silent = [t for t in ended if t not in said]
     return out
 
 

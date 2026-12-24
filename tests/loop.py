@@ -388,6 +388,8 @@ class Outcome:
             out += [f"{c.test}: FAIL {c.text}"[:400] for c in r.of("FAIL")]
             out += [f"{step.mission}: ALARM {a}"[:400] for a in r.alarms]
             out += [f"{step.mission}: SCRIPT ERROR " + e.replace("\n", "\n      ")[:600] for e in r.errors[:5]]
+            if r.silent:
+                out.append(f"{step.mission}: without a result: {', '.join(r.silent)}")
             if r.stopped != "memory":
                 if r.missing:
                     out.append(f"{step.mission}: never ran: {', '.join(r.missing)}")
@@ -461,6 +463,8 @@ def execute(level: str, todo: Plan, game: bool, first_fail: bool = False) -> Out
                     break
                 continue
             out.results.append((step, result))
+            if result.stopped == "memory":
+                out.not_run += [(n, "not enough memory") for n in result.cut_short(step.names)]
             print(result.report(), flush=True)
             if first_fail and Outcome(level, results=[(step, result)]).failures():
                 out.not_run += [(n, "--first-fail: something had failed") for s in steps[i + 1 :] for n in s.names]

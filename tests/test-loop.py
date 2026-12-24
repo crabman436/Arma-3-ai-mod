@@ -88,6 +88,10 @@ class Results(unittest.TestCase):
     def test_a_cut_log_is_not_ok(self):
         self.assertFalse(aic_results.parse(log("t_a", done=False), ["t_a"]).ok)
 
+    def test_a_log_cut_in_its_second_mission_is_not_ok(self):
+        self.assertTrue(aic_results.parse(log("t_a") + "\n" + log("t_b")).ok)
+        self.assertFalse(aic_results.parse(log("t_a") + "\n" + log("t_b", done=False)).ok)
+
     def test_a_display_in_one_of_the_games_vehicles_is_no_script_error(self):
         lines = ["Error in expression <(ammo1+ammo2)>", "  Error position: <ammo1+ammo2)>", "  Error Undefined variable in expression: ammo1"]
         model, ours = "unable to compile MFD condition '(ammo1+ammo2)'", "Error in expression <_a + _b>"
@@ -104,6 +108,17 @@ class Results(unittest.TestCase):
         result = aic_results.parse(log("t_a"), ["t_a", "t_b"])
         self.assertEqual(result.missing, ["t_b"])
         self.assertFalse(result.ok)
+
+    def test_a_test_that_says_nothing_is_not_ok(self):
+        silent = log("t_a", "t_b", "t_c").replace("10:00:09 AIC_TEST|X|PASS|a row of t_b\n", "")
+        r = aic_results.parse(silent, ["t_a", "t_b", "t_c"])
+        self.assertFalse(r.ok)
+        self.assertEqual((r.silent, r.missing), (["t_b"], []))
+        self.assertIn("t_b", r.report())
+        # (one that says why it checks nothing has said something; the one a cut run stopped in is cut short, not silent)
+        self.assertTrue(aic_results.parse(log("t_a").replace("|PASS|", "|SKIP|"), ["t_a"]).ok)
+        cut = aic_results.parse("10:00:00 AIC_TEST|RUN|tests\\t_a.sqf", ["t_a"])
+        self.assertEqual((cut.silent, cut.ok), ([], False))
 
     def test_fail_alarm_and_script_error_are_not_ok(self):
         self.assertFalse(aic_results.parse(log("t_a", fail="t_a")).ok)
@@ -171,7 +186,16 @@ class Loop(unittest.TestCase):
             result.stopped = "memory"
             return result
 
-        self.assertEqual(self.run_loop(out_of_memory).code(), 2)
+        outcome = self.run_loop(out_of_memory)
+        self.assertEqual(outcome.code(), 2)
+        self.assertIn("t_b", [n for n, _ in outcome.not_run])
+        self.assertIn("not enough memory: ", outcome.summary())
+
+    def test_a_test_that_says_nothing_is_1_and_named(self):
+        silent = lambda mission, tests: aic_results.parse(log(*tests).replace("AIC_TEST|X|PASS|a row of t_b", "something else"), tests)
+        outcome = self.run_loop(silent)
+        self.assertEqual(outcome.code(), 1)
+        self.assertIn("without a result: t_b", outcome.summary())
 
     def test_what_memory_cut_short_runs_again(self):
         asked = []
@@ -402,6 +426,20 @@ class Proving(unittest.TestCase):
             self.assertEqual((copy / "a.sqf").read_bytes().split(), [b"one", b"two"])
             prove.remove(copy)
             self.assertFalse(copy.exists())
+
+    def test_a_copy_made_in_a_git_hook_leaves_the_repository_alone(self):
+        # (git tells its hooks where the repository is, and every git they call would work on that one)
+        with tempfile.TemporaryDirectory() as tmp:
+            source, copy = pathlib.Path(tmp) / "source", pathlib.Path(tmp) / "copy"
+            source.mkdir()
+            prove.git(source, "init", "-q")
+            (source / "a.sqf").write_bytes(b"one\n")
+            with mock.patch.dict(prove.os.environ, {"GIT_DIR": (source / ".git").as_posix(), "GIT_WORK_TREE": source.as_posix()}):
+                prove.make_copy(source, copy)
+            self.assertTrue((copy / ".git").is_dir())
+            self.assertNotEqual(prove.git(source, "rev-parse", "--verify", "-q", "HEAD", check=False).returncode, 0)
+            prove.remove(copy)
+            prove.remove(source)
 
     def catch(self, *answers):
         """prove.catch with loop.py answering these (exit code, failed checks, failed tests) one after another."""
