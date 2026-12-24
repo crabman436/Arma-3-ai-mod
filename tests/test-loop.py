@@ -285,8 +285,19 @@ class Choosing(unittest.TestCase):
         ranked, _, functions = choose.choose(["addons/main/functions/strategy/fn_allocateForces.sqf"], None, self.tests, self.mod)
         self.assertTrue(ranked)
         self.assertTrue(choose.planning(functions, self.mod))
-        _, _, functions = choose.choose(["addons/main/functions/logistics/fn_supplyCycle.sqf"], None, self.tests, self.mod)
+        _, _, functions = choose.choose(["addons/main/functions/ui/fn_report.sqf"], None, self.tests, self.mod)
         self.assertFalse(choose.planning(functions, self.mod))
+
+    def test_what_the_replayed_cycle_calls_is_planning(self):
+        # (the garrison rule lies in another folder: F35 once slipped through the quick level)
+        self.assertTrue(choose.planning(["AIC_fnc_garrisonStatus"], self.mod))
+        self.assertLess(len(choose.replayed(self.mod)), len(self.mod.path) * 0.6)
+
+    def test_the_situations_take_no_room_from_other_tests(self):
+        near = [made(f"t_{i}", minutes=0.15) for i in range(3)]
+        sits = [made(f"t_sit_{i}", loop.SIT_MISSION, minutes=0.3) for i in range(5)]
+        got = loop.pick_quick(near + sits, [(2.0, t, []) for t in near], True, True)
+        self.assertEqual({t.name for t in got}, {t.name for t in near + sits})
 
     def test_a_changed_mission_file_counts_for_its_tests(self):
         mission = self.tests[0].mission

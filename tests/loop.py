@@ -163,6 +163,8 @@ def pick_quick(tests: list, ranked: list, planning: bool, mod_changed: bool) -> 
         got += [t for t in tests if t.mission == SIT_MISSION and t not in got and here(t)]
 
     def cost(chosen: list) -> float:
+        # (the situations take a few seconds in all, and nothing is left out for them)
+        chosen = [t for t in chosen if t.mission != SIT_MISSION]
         return sum(seconds_of(t) for t in chosen) + SWITCH_S * max(0, len({t.mission for t in chosen}) - 1)
 
     for least in (QUICK_LEAST, 0.0):
@@ -467,7 +469,8 @@ def make_plan(level: str, base: str | None, only: list[str] | None) -> tuple[Pla
     mod = choose.Mod()
     ranked, other, functions = choose.choose(files, base, tests, mod)
     mod_changed = any(f.startswith("addons/") for f in files)
-    todo = plan(level, tests, ranked, choose.planning(functions, mod), mod_changed, only)
+    planning = choose.planning(functions, mod) or bool({choose.SETTINGS, choose.CONSTANTS} & set(files))
+    todo = plan(level, tests, ranked, planning, mod_changed, only)
     todo.notes += notes
     head = f"{len(files)} files changed since {base[:9]}, {len(functions)} functions of the mod concerned"
     return todo, head, files

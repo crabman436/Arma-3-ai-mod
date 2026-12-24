@@ -52,10 +52,13 @@ WHOLE = ("t_assault", "t_support", "t_soak", "t_close")
 LONG_RUN = 45.0  # min for a test nobody has timed in a battle mission
 UNKNOWN = 3.0  # min for any other one nobody has timed
 # missions whose tests take a few seconds each, timed or not
-QUICK_MISSIONS = {"aic_situations.Stratis": 0.2}
-# the folders and functions of the general's planning
+QUICK_MISSIONS = {"aic_situations.Stratis": 0.06}
+# the general's planning: these folders and functions, and whatever the replayed planning cycle of the saved
+# situations (AIC_T_sitCycle) calls, down to PLANNING_DEPTH calls below its own steps
 PLANNING_DIRS = ("strategy", "intel")
-PLANNING_FUNCTIONS = ("AIC_fnc_commanderCycle",)
+PLANNING_FUNCTIONS = ("AIC_fnc_commanderCycle", "AIC_fnc_defaultSettings")
+PLANNING_CYCLE = REPO / "tests" / "missions" / "common" / "situation.sqf"
+PLANNING_DEPTH = 2
 
 
 def read(path: pathlib.Path) -> str:
@@ -187,9 +190,24 @@ def changed_files(base: str | None = None) -> tuple[str, list[str]]:
     return base, list(dict.fromkeys(f for f in files if f))
 
 
+def replayed(mod: Mod) -> set[str]:
+    """The functions the saved situations run through (tests/missions/common/situation.sqf, AIC_T_sitCycle)."""
+    if not PLANNING_CYCLE.is_file():
+        return set()
+    found = re.search(r"^AIC_T_sitCycle = \{\n(.*?)^\};", read(PLANNING_CYCLE), re.S | re.M)
+    seen = set(re.findall(r"AIC_fnc_\w+", code_of(found.group(1)))) & set(mod.path) if found else set()
+    new = set(seen)
+    for _ in range(PLANNING_DEPTH):
+        new = {g for f in new for g in mod.calls.get(f, ()) if g in mod.path} - seen
+        seen |= new
+    return seen
+
+
 def planning(functions: list[str], mod: Mod) -> bool:
     """Whether one of these functions belongs to the general's planning."""
-    return any(f in PLANNING_FUNCTIONS or (f in mod.path and mod.path[f].parent.name in PLANNING_DIRS) for f in functions)
+    if any(f in PLANNING_FUNCTIONS or (f in mod.path and mod.path[f].parent.name in PLANNING_DIRS) for f in functions):
+        return True
+    return bool(set(functions) & replayed(mod))
 
 
 def rarity(sets: list[set[str]]) -> dict[str, float]:
