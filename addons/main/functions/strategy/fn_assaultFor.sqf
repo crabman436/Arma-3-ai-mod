@@ -114,7 +114,9 @@ private _stageDist = (_radius * 0.5) + AIC_ASSAULT_STAGE;
 
 private _urban = _obj getOrDefault ["urban", -1];
 if !(_urban isEqualType true) then {
-    _urban = (count (nearestTerrainObjects [_pos, ["HOUSE", "BUILDING", "CHURCH", "CHAPEL"], (_radius min 300) max 50, false, true])) >= 12;
+    private _within = (_radius min 300) max 50;
+    private _n = count (nearestTerrainObjects [_pos, ["HOUSE", "BUILDING", "CHURCH", "CHAPEL"], _within, false, true]);
+    _urban = _n >= 12 || {(_n + count ([_pos, _within] call AIC_fnc_placedHouses)) >= 12};
     // terrain never changes: kept on the objective, as AIC_fnc_allocateForces does
     if (count _obj > 0) then {_obj set ["urban", _urban]};
 };

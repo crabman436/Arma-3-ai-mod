@@ -83,7 +83,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_regression.VR
 
-152 tests, 320 min.
+153 tests, 323 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -196,6 +196,7 @@ change needs: `python tests/choose-tests.py`.
 | t_assault | 10.9 | an assault from plan to capture with the real commander loop: a west commander with five squads takes an east-held place (one squad dug in) |
 | t_armour_pairs | 5.2 | armour in twos (setting "armourPairs", AIC_fnc_armourPair, AIC_fnc_followWatch): two tanks of an assault stay together and near the place only one of them moves at a time, on the way to overwatch and behind a squad; and a ... |
 | t_posts | 1.1 | layered garrisons (AIC_fnc_garrisonLayout / garrisonPost / garrisonVehicles / monitorVehiclePosts): a small place is one area; a large one is held in a belt and a core, every infantry group at a post of its own; every vehicle ... |
+| t_placed_houses | ? | a town the mission maker has built on open ground is a town (AIC_fnc_placedHouses): built-up area, blocks, and an attack that reckons with houses |
 | t_post_run | ? | men on their way to their positions run there also in a fight (AIC_fnc_postRun, setting "runToPosts"): two squads in COMBAT, four men of each sent to a position 120 m away, with the setting on (west) and off (east) |
 | t_launcher_posts | ? | an anti-tank man of a garrison goes where he can see the enemy's vehicle (setting "launcherPosts", AIC_fnc_launcherPosts): a real squad in a house on open ground, a wall of containers in front of it, an armed APC 120 m behind ... |
 | t_trade | 0.1 | squads sent into a large town do not walk past each other: 14 squads that stand all over a town get the order to hold it (the town is made up: 25 blocks of 130 m, there is no house on this map) |

@@ -119,7 +119,8 @@ private _fnc_threatAndArmorAt = {
 private _fnc_isUrban = {
     params ["_p", "_r"];
     private _searchR = ((_r min 300) max 50);
-    count (nearestTerrainObjects [_p, ["HOUSE", "BUILDING", "CHURCH", "CHAPEL"], _searchR, false, true]) >= 12
+    private _n = count (nearestTerrainObjects [_p, ["HOUSE", "BUILDING", "CHURCH", "CHAPEL"], _searchR, false, true]);
+    _n >= 12 || { (_n + count ([_p, _searchR] call AIC_fnc_placedHouses)) >= 12 }
 };
 
 private _fnc_newTarget = {
