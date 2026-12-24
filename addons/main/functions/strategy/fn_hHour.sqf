@@ -10,7 +10,10 @@
  *   (state STAGE and not ready themselves): for the main attack
  *   AIC_HHOUR_WAIT s, for supporting attacks with somebody at their assembly
  *   area AIC_HHOUR_WAIT_MAIN s, both from the time it could have gone in for
- *   the first time (assault "hReady"). So no attack waits for good. Has one
+ *   the first time (assault "hReady"). One that waits for its rest (setting
+ *   "waitForRest", assault "restUntil") is waited for longer: the main attack
+ *   until that wait is over, a supporting one AIC_HHOUR_WAIT s. So no attack
+ *   waits for good. Has one
  *   of them gone in already (it came under fire), nobody waits. A supporting
  *   attack that comes in a column counts as there if the column will be within
  *   that time (assault "columnsDue", AIC_fnc_columnWatch): all of it arrives at
@@ -64,7 +67,9 @@ private _ready = _others select {(_now - (_x getOrDefault ["hSeen", -1e6])) < _f
 private _late = _others select {(_now - (_x getOrDefault ["hSeen", -1e6])) >= _fresh};
 private _waited = _now - (_assault get "hReady");
 private _wait = !_gone && {(_late findIf {
-    if ((_x get "id") isEqualTo _main) then {_waited < AIC_HHOUR_WAIT} else {_waited < AIC_HHOUR_WAIT_MAIN && {
+    // (it has somebody in place and waits for those who are nearly there, AIC_fnc_assaultCycle)
+    private _rests = _now < (_x getOrDefault ["restUntil", -1]);
+    if ((_x get "id") isEqualTo _main) then {_waited < AIC_HHOUR_WAIT || {_rests}} else {(_waited < AIC_HHOUR_WAIT_MAIN || {_rests && {_waited < AIC_HHOUR_WAIT}}) && {
         (_x getOrDefault ["firstArrive", -1]) >= 0
         || {((values (_x getOrDefault ["columnsDue", createHashMap])) findIf {_x - _now < AIC_HHOUR_WAIT_MAIN - _waited && {_now - _x < AIC_HHOUR_DISMOUNT}}) >= 0}
     }}
