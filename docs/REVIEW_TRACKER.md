@@ -2906,6 +2906,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | 2026-12-24 | Claude (Opus 5.6) | Created → OPEN | Not repaired. |
 | 2026-12-24 | Claude (Opus 5.6) | OPEN → IN_REVIEW | `t_sit_main_short`: three rows red before, green after. `aic_play.Stratis` twice for 20 minutes: both times the west attacked Agia Marina (minute 10 and minute 12), in the first one it had cleared 2 of 14 blocks at the end, in neither was the place taken by then. |
 | 2026-12-24 | Claude (Opus 5.6) | Repair completed | In a third battle the watcher stopped after 11 minutes: no attack for 462 s with 27 men against 16. The base had given its guard and taken it back 30 s later, because enemies who fought a kilometre away at the place in front of it counted as near (1500 m). Now only those within 800 m do. `t_sit_main_short` has a row for it: red before, green after. |
+| 2026-12-24 | Claude (Opus 5.6) | Repair completed | Fourth battle: the attack set out after five minutes with two squads, one was shot down on the way (four men to one), and the other waited in front of the town for men who never came, because an attack under way was not asked whether it has enough. Now it is, as long as it gathers. `t_sit_main_short`: "two minutes later the base sends its squad after it", red before, green after. |
 
 <a id="f39"></a>
 
