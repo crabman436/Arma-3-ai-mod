@@ -1279,7 +1279,8 @@
 // badly wounded men (AIC_fnc_manHit, AIC_fnc_woundedCycle): share of the hits that
 // would kill, damage that always kills, s in which the rest of the burst does
 // nothing, s until they die (untreated; bandaged), m for a helper, s his squad was
-// not hit, m and s they are carried, s without coming nearer after which a helper who is late gives up
+// not hit, m and s they are carried, s after which a helper who is late
+// gives up when he has come no nearer and is no such m (step) from where he was
 #define AIC_WOUND_SHARE 0.6
 #define AIC_WOUND_FATAL 3
 #define AIC_WOUND_GRACE 3

@@ -2989,11 +2989,13 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 
 In all the recorded battles of the day seven such trips: two reached the man, one was called back, four came too late, all four after 29 to 44 m. The time limit allows half a second for every metre.
 
-**Cause:** a garrison man who stands outside a building is told to kneel at his post, and nobody told him to get up again when he was called: he ran the whole way crouched, at 2.9 m/s instead of 5. And his time limit, half a second for every metre, counts the way as the crow flies. Recorded in `aic_play.Stratis`, every 3 s: 227 m to go, he starts away from the man, round something, has gone 302 m after 114 s and is called back 7 m short of him. In the two battles above nobody recorded the way, but it fits: 146 s crouched are 420 m, on a way that brought him 44 m nearer.
+**Cause:** a garrison man who stands outside a building is told to kneel at his post, and nobody told him to get up again when he was called: he ran the whole way crouched, at 2.9 m/s instead of 5. And his time limit, half a second for every metre, counts the way as the crow flies. Recorded in `aic_play.Stratis`, every 3 s: 227 m to go, he starts away from the man, round something, has gone 302 m after 114 s and is called back 7 m short of him.
+
+The other half showed in the next recorded battle, with that repaired: 209 m to go, he runs upright (3.2 m/s, he is worn out), round a built-up area. For the last 45 s of the 105 the way leads away from the man, so he "comes no nearer" and is called back after 335 m of way, 153 m from him. Sent again 15 s later he is there in 31 s. This looks like the two battles above (44 m nearer after 146 s); nobody recorded the way there.
 
 Three more things that keep a helper from getting there came up on the way, each shown by `t_medic_way`: a man off duty kept walking his round (1.4 m/s); one who is slow, but comes nearer all the time, was called back; and a calm garrison was held at its posts, the one who helps with it.
 
-**Repair:** he gets up for the way and kneels again when he is back (`AIC_fnc_treatMan`); the round of those off duty leaves him alone (`AIC_fnc_lifeWatch`); he may go on as long as he has come nearer within the last `AIC_WOUND_STALL` s, up to three times the limit; a calm garrison does not hold him (`AIC_fnc_monitorGarrison`).
+**Repair:** he gets up for the way and kneels again when he is back (`AIC_fnc_treatMan`); the round of those off duty leaves him alone (`AIC_fnc_lifeWatch`); he may go on as long as he has come nearer or got `AIC_WOUND_STEP` m on within the last `AIC_WOUND_STALL` s, up to three times the limit; a calm garrison does not hold him (`AIC_fnc_monitorGarrison`).
 
 **Acceptance checks for closure:**
 
