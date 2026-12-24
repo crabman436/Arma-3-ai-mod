@@ -76,6 +76,8 @@ sleep 1;
 _set set ["attackStrengthCheck", false];
 [_c] call AIC_fnc_assaultCycle;
 private _a = (_c get "assaults") getOrDefault [_tid, createHashMap];
+// (as the first test of a run the mission is younger than that wait, and a time below 0 means "nobody there yet")
+waitUntil { sleep 0.5; time > AIC_ASSAULT_WAIT + 6 };
 _a set ["firstArrive", time - AIC_ASSAULT_WAIT - 5];
 [_c] call AIC_fnc_assaultCycle;
 [_id, (_a getOrDefault ["state", ""]) isEqualTo "STAGE", format ["setting off: six squads in place wait for the twenty on the road (%1, '%2')", _a getOrDefault ["state", "-"], _a getOrDefault ["stagingReason", ""]]] call AIC_T_check;
