@@ -14,7 +14,11 @@ for a function that it calls, that its first comment names, whose setting it
 switches, whose states it looks at, or (less) that calls the changed one; what
 half of all tests use says little. For a changed line in script_component.hpp
 or fn_defaultSettings.sqf the functions that use the constant or read the
-setting count as changed. A changed test is always taken.
+setting count as changed. A changed test is always taken, and so is a test
+whose data changed (a file under tests/ that it names). A changed file of a
+mission counts for its tests, a changed helper in missions/common for the tests
+that use what it defines, a changed config of the mod for the tests that name
+what stands in the changed lines. tests/loop.py takes its tests from here.
 
 Tried on the commits so far that changed code and a test together: from the
 code alone it had that test among its first five in two of three cases and in
@@ -47,6 +51,11 @@ EXTRA = ("aic_stress.Altis", "aic_battle.Altis")
 WHOLE = ("t_assault", "t_support", "t_soak", "t_close")
 LONG_RUN = 45.0  # min for a test nobody has timed in a battle mission
 UNKNOWN = 3.0  # min for any other one nobody has timed
+# missions whose tests take a few seconds each, timed or not
+QUICK_MISSIONS = {"aic_situations.Stratis": 0.2}
+# the folders and functions of the general's planning
+PLANNING_DIRS = ("strategy", "intel")
+PLANNING_FUNCTIONS = ("AIC_fnc_commanderCycle",)
 
 
 def read(path: pathlib.Path) -> str:
@@ -92,11 +101,21 @@ class Test:
             self.named |= {"AIC_fnc_" + w for w in re.findall(r"[a-z]\w+", more)}
         self.words = words(code) | words(self.header)
         self.constants = set(re.findall(r"\bAIC_[A-Z][A-Z0-9_]+\b", code))
+        self.helpers = set(re.findall(r"\bAIC_T_\w+", code))
+        self.idents = set(re.findall(r"\bAIC_(?!fnc_|T_)\w+", code))
+        self.text = text
         self.minutes = MIN.get(self.name)
+        # "// needs: HC=1" or "// needs: MODS=@ace": only tests/run-arma-tests.sh can do that. With "(part)"
+        # behind it only some rows need it, and the rest runs anywhere
+        need = re.search(r"(?m)^//[ \t]*needs:[ \t]*(.+?)[ \t]*$", text)
+        self.needs = need[1].replace("(part)", "").strip() if need else ""
+        self.needs_part = bool(need and "(part)" in need[1])
 
     def cost(self) -> float:
         if self.minutes is not None:
             return self.minutes
+        if self.mission in QUICK_MISSIONS:
+            return QUICK_MISSIONS[self.mission]
         return LONG_RUN if self.mission == "aic_battle.Altis" else UNKNOWN
 
     def covers(self) -> str:
@@ -114,7 +133,8 @@ def load_minutes() -> dict[str, float]:
 def load_tests() -> list[Test]:
     out = []
     for mission in sorted(p for p in MISSIONS.iterdir() if (p / "tests").is_dir()):
-        order = re.findall(r'"tests\\(t_\w+)\.sqf"', code_of(read(mission / "initServer.sqf")))
+        init = mission / "initServer.sqf"
+        order = re.findall(r'"tests\\(t_\w+)\.sqf"', code_of(read(init))) if init.exists() else []
         files = {p.stem: p for p in (mission / "tests").glob("t_*.sqf")}
         for name in order + sorted(set(files) - set(order)):
             if name in files:
@@ -159,6 +179,19 @@ def changed_lines(base: str | None, path: str) -> str:
     return "\n".join(line[1:] for line in git("diff", "-U0", base, "--", path).split("\n") if re.match(r"[+-](?![+-])", line))
 
 
+def changed_files(base: str | None = None) -> tuple[str, list[str]]:
+    """The commit the branch and the working copy are compared with, and the files that differ, new ones too."""
+    base = git("merge-base", "HEAD", base or default_branch()).strip()
+    files = git("diff", "--name-only", "--no-renames", base).split("\n")
+    files += git("ls-files", "--others", "--exclude-standard").split("\n")
+    return base, list(dict.fromkeys(f for f in files if f))
+
+
+def planning(functions: list[str], mod: Mod) -> bool:
+    """Whether one of these functions belongs to the general's planning."""
+    return any(f in PLANNING_FUNCTIONS or (f in mod.path and mod.path[f].parent.name in PLANNING_DIRS) for f in functions)
+
+
 def rarity(sets: list[set[str]]) -> dict[str, float]:
     """How much a name says: 1 for a name in one set only, near 0 for one in half of them."""
     count = collections.Counter(x for s in sets for x in s)
@@ -171,10 +204,15 @@ def choose(files: list[str], base: str | None, tests: list[Test], mod: Mod):
     functions: dict[str, float] = {}
     names: set[str] = set()  # constants and settings that changed
     other = []
-    taken = {}
+    taken: dict[tuple[str, str], str] = {}  # (mission, test) -> why it is taken in any case
+    missions: dict[str, str] = {}  # mission whose files changed -> which
+    helpers: set[str] = set()  # AIC_T_... that a changed helper defines
+    idents: set[str] = set()  # AIC_... in the changed lines of a config
     for file in files:
         file = file.replace("\\", "/")
-        stem = pathlib.PurePosixPath(file).stem
+        path = pathlib.PurePosixPath(file)
+        stem = path.stem
+        in_mission = re.match(r"tests/missions/([^/]+)/(.+)$", file)
         if file == CONSTANTS or file == SETTINGS:
             text = changed_lines(base, file)
             if not text:
@@ -190,24 +228,51 @@ def choose(files: list[str], base: str | None, tests: list[Test], mod: Mod):
                     functions.setdefault(f, 0.6)
         elif "AIC_fnc_" + stem[3:] in mod.code and file.startswith("addons/"):
             functions["AIC_fnc_" + stem[3:]] = 1.0
-        elif "/tests/t_" in file:
-            taken[stem] = "the test itself changed"
+        elif in_mission and in_mission[2].startswith("tests/t_"):
+            taken[(in_mission[1], stem)] = "the test itself changed"
         elif file.startswith("addons/") and not file.endswith("CfgFunctions.hpp"):
+            text = changed_lines(base, file) or (read(REPO / file) if (REPO / file).is_file() else "")
+            for f in calls(text) & set(mod.code):
+                functions.setdefault(f, 1.0)
+            idents |= set(re.findall(r"\bAIC_(?!fnc_)\w+", text))
             other.append(file)
-        elif file.endswith("common/harness.sqf") or file.endswith("run-arma-tests.sh"):
+        elif in_mission and in_mission[1] == "common":
+            text = read(REPO / file) if (REPO / file).is_file() else ""
+            helpers |= set(re.findall(r"\b(AIC_T_\w+)\s*=(?!=)", text))
+            if file.endswith("common/harness.sqf"):
+                other.append(file + " (every test uses it)")
+        elif in_mission:
+            missions[in_mission[1]] = path.name
+        elif file.startswith("tests/") and path.suffix == ".sqf":
+            for t in tests:
+                if re.search(rf"\b{re.escape(stem)}\b", t.text):
+                    taken[(t.mission, t.name)] = f"its data changed: {path.name}"
+        elif file.endswith("run-arma-tests.sh"):
             other.append(file + " (every test uses it)")
 
     call_worth = rarity([t.calls | t.named for t in tests])
     word_worth = rarity([t.words for t in tests])
     code_worth = rarity(list(mod.words.values()))
+    helper_worth = rarity([t.helpers for t in tests])
+    ident_worth = rarity([t.idents for t in tests])
     out = []
     for t in tests:
         best = 0.0
         total = 0.0
         why = []
-        if t.name in taken:
+        mine = taken.get((t.mission, t.name))
+        if mine:
             total, best = 100.0, 100.0
-            why.append(taken[t.name])
+            why.append(mine)
+        if t.mission in missions:
+            total, best = total + 1.0, max(best, 1.0)
+            why.append(f"its mission changed: {missions[t.mission]}")
+        for worth, shared_names in ((helper_worth, helpers & t.helpers), (ident_worth, idents & t.idents)):
+            for n in shared_names:
+                score = 2 * worth.get(n, 0)
+                total, best = total + score, max(best, score)
+                if score > 0.5:
+                    why.append(f"uses {n}")
         for f, weight in functions.items():
             score = 0.0
             short = f[8:]
@@ -280,13 +345,19 @@ def measure(paths: list[str]) -> None:
             test = name[1] if m[4] == "RUN" and name else None
             start = now
             checked = False
-    known = dict(MIN)
-    known.update({t: statistics.median(v) for t, v in times.items()})
+    rows = save_minutes({t: statistics.median(v) for t, v in times.items()})
+    print(f"{len(times)} tests timed, {rows} in {MINUTES.name}")
+
+
+def save_minutes(times: dict[str, float]) -> int:
+    """Puts these times (min) into tests/minutes.tsv, keeps the others; returns how many it holds then."""
+    known = load_minutes()
+    known.update(times)
     names = {t.name for t in load_tests()}
     rows = [f"{t}\t{known[t]:.1f}" for t in sorted(known) if t in names]
     text = "# test, minutes it takes in the middle (tests/choose-tests.py --measure)\n" + "\n".join(rows) + "\n"
     MINUTES.write_text(text, encoding="utf-8", newline="\n")
-    print(f"{len(times)} tests timed, {len(rows)} in {MINUTES.name}")
+    return len(rows)
 
 
 def table(tests: list[Test]) -> None:
@@ -342,9 +413,7 @@ def main() -> int:
     base = a.base
     files = a.files
     if not files:
-        base = git("merge-base", "HEAD", base or default_branch()).strip()
-        files = git("diff", "--name-only", base).split("\n")
-        files = [f for f in files if f]
+        base, files = changed_files(base)
     if not files:
         print("nothing changed")
         return 0

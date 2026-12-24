@@ -1,6 +1,7 @@
 // what the players of his side are told (AIC_fnc_report; runner HC=1): the headless client takes over a
 // soldier, as in t_player. A message has room for AIC_REPORT_PARTS items and the rest waits its turn: the
 // texts are read there. That a sent one stands in the chat is not seen here
+// needs: HC=1
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "MESSAGES";

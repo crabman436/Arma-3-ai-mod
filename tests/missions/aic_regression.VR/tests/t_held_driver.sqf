@@ -4,6 +4,7 @@
 // again where the vehicle still drives; the vehicles stay where they are meanwhile. Back at the wheel he is held
 // again (AIC_fnc_monitorVehiclePosts). The same with a crew on a
 // headless client (runner HC=1)
+// needs: HC=1 (part)
 private _id = "HELDDRIVER";
 private _c = [west, [["useHeadlessClients", false], ["manageDynSim", false]]] call AIC_T_cmd;
 // each: vehicle, group, driver, how he gets out, where the vehicle stands, where he got out, how far he has come, after s

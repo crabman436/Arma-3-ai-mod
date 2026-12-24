@@ -19,7 +19,7 @@ something failed. 2: it could not test (no game, not enough memory).
 | Level | When | What runs | Time |
 |---|---|---|---|
 | quick | after every change | lint, `hemtt check`, check of the test missions, the tests for the changed files, the saved battle situations if the general's planning changed | @QUICK@ |
-| merge | once before a merge | the same, every test of up to a minute, more tests for the changed files, the small battle for 5 minutes with the watcher | @MERGE@ |
+| merge | once before a merge | the same, every test of up to 40 s, more tests for the changed files, the small battle for 5 minutes with the watcher | @MERGE@ |
 | full | overnight, before a release | everything: long tests, whole battles, tests with headless clients | hours |
 
 - `--dry-run` shows what would run and how long it takes, `--only t_army,t_qrf`

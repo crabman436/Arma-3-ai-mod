@@ -1,0 +1,19 @@
+ID: TIME
+Player saw: After its first air strike the general sends no aircraft again for three hours.
+Repaired in: (none)
+Invented: yes
+Files: addons/main/functions/support/fn_supportCycle.sqf
+
+diff --git a/addons/main/functions/support/fn_supportCycle.sqf b/addons/main/functions/support/fn_supportCycle.sqf
+index 44ecb02..56ec3a6 100644
+--- a/addons/main/functions/support/fn_supportCycle.sqf
++++ b/addons/main/functions/support/fn_supportCycle.sqf
+@@ -1153,7 +1153,7 @@ if (_useAir && {_flyWeather}) then {
+ 
+     // a new ground sortie waits for airCooldown; an aircraft already up goes
+     // straight on; urgent CAP scrambles use a 30 s "lastCapTime" floor
+-    private _cooldownOver = (_now - (_cmd getOrDefault ["lastAirTime", -1e6])) >= _airCooldown;
++    private _cooldownOver = (_now - (_cmd getOrDefault ["lastAirTime", -1e6])) >= _airCooldown * 60;
+     private _capCooldownOver = (_now - (_cmd getOrDefault ["lastCapTime", -1e6])) >= (_airCooldown min 30);
+     private _side = _cmd getOrDefault ["side", sideUnknown];
+     private _heldAirfields = -1;

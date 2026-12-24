@@ -2,6 +2,7 @@
 // long move is back on the march there; a new order in between is respected.
 // One that had stopped for contact stays stopped until its new owner has it, and
 // marches on with the pace of its order, not in the COMBAT of its fight
+// needs: HC=1
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "F16";
 if ((missionNamespace getVariable ["AIC_T_HC", 0]) < 1) exitWith { [_id, "no headless client in this run (HC=0)"] call AIC_T_skip; };

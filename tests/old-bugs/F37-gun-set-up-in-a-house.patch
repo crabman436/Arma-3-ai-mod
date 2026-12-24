@@ -1,0 +1,234 @@
+ID: F37
+Player saw: A gun is set up inside a house, blows up and kills its gunner.
+Repaired in: 7ffbb4a34
+Invented: no
+Files: addons/main/functions/logistics/fn_depotCycle.sqf, addons/main/functions/logistics/fn_fortifyCycle.sqf, addons/main/functions/logistics/fn_fortifyPlan.sqf, addons/main/functions/logistics/fn_hullRoom.sqf
+
+diff --git a/addons/main/functions/logistics/fn_depotCycle.sqf b/addons/main/functions/logistics/fn_depotCycle.sqf
+index 88502ce..55bb754 100644
+--- a/addons/main/functions/logistics/fn_depotCycle.sqf
++++ b/addons/main/functions/logistics/fn_depotCycle.sqf
+@@ -141,8 +141,8 @@ private _laid = false;
+                 if (_up >= _want || {_made >= AIC_DEPOT_PER_CYCLE}) exitWith {};
+                 _x params ["_p", "_dir"];
+                 if (!isNull (_stacks select _forEachIndex) || {(_p nearEntities [["CAManBase", "LandVehicle", "Air"], 4]) isNotEqualTo []}
+-                    // (nor where one that was pushed stands now, or something has been put up since: a gun, sandbags)
+-                    || {!([[1, 1], _p, _dir, [], "SOLID"] call AIC_fnc_hullRoom)}
++                    // (nor where one that was pushed stands now)
++                    || {!([[1, 1], _p, _dir] call AIC_fnc_hullRoom)}
+                     || {((flatten (values (_depot get "stacks"))) findIf {!isNull _x && {(_x distance2D _p) < 2.5}}) >= 0} || {!([_p] call _fnc_unseen)}) then {continue};
+                 private _o = createVehicle [_classes select (_forEachIndex % count _classes), _p, [], 0, "CAN_COLLIDE"];
+                 if (isNull _o) exitWith {};
+diff --git a/addons/main/functions/logistics/fn_fortifyCycle.sqf b/addons/main/functions/logistics/fn_fortifyCycle.sqf
+index 56acbc2..deac14a 100644
+--- a/addons/main/functions/logistics/fn_fortifyCycle.sqf
++++ b/addons/main/functions/logistics/fn_fortifyCycle.sqf
+@@ -31,11 +31,7 @@
+         Nothing is put where somebody stands
+         or a vehicle drives past, nor on a parking place given to a vehicle:
+         that item goes to the end of the plan, and after AIC_FORT_TRIES cycles
+-        with nothing else left to do it is dropped. An item that would stand
+-        in something is not put up at all (AIC_fnc_hullRoom): a gun or a
+-        container in anything solid, such as a house, a rock or the sandbags
+-        of the plan of a place next to it, and sandbags, a tower or a barrier
+-        in a gun or a container. The engine would throw it. What a player could see
++        with nothing else left to do it is dropped. What a player could see
+         appear (AIC_fnc_unseen) waits too, for AIC_FORT_UNSEEN s from the first
+         pass at the place (record "fort" key "since"); after that no player
+         may be within AIC_FORT_SIGHT m of it, however long he stays (and a
+@@ -330,14 +326,12 @@ _order sort false;
+         // (guns: any gun within 3 m; props: the same class right on the spot)
+         // (2D: a tall object's centre stands well above the ground point)
+         private _reach = [1.2, 3] select (_kind isEqualTo "STATIC");
+-        // (a gun that is taken away for ours is still in the world this frame: its spot needs no looking at)
+-        private _replaced = false;
+         private _here = (nearestObjects [_pos, [[_cls], ["StaticWeapon"]] select (_kind isEqualTo "STATIC"), _reach + 4]) select { alive _x && { (_x distance2D _pos) < _reach } };
+         if (_kind isEqualTo "STATIC") then {
+             // an empty gun another commander dug in here is replaced by our own
+             {
+                 private _s = _x getVariable ["AIC_fortSide", sideUnknown];
+-                if (_s isNotEqualTo sideUnknown && { _s isNotEqualTo _side } && { (crew _x) isEqualTo [] }) then { deleteVehicle _x; _replaced = true; };
++                if (_s isNotEqualTo sideUnknown && { _s isNotEqualTo _side } && { (crew _x) isEqualTo [] }) then { deleteVehicle _x; };
+             } forEach _here;
+             _here = _here select { !isNull _x && { alive _x } && { (_x getVariable ["AIC_fortSide", _side]) isEqualTo _side || { (crew _x) isNotEqualTo [] } } };
+         };
+@@ -358,21 +352,11 @@ _order sort false;
+             continue;
+         };
+ 
+-        private _o = objNull;
+-        // (in one frame: what does not fit is gone again before the engine pushes anything)
+-        isNil {
+-            _o = createVehicle [_cls, _pos, [], 0, "CAN_COLLIDE"];
+-            if (isNull _o) exitWith {};
+-            _o setDir _dir;
+-            _o setPosATL [_pos select 0, _pos select 1, 0];
+-            if (_kind isNotEqualTo "STATIC") then { _o setVectorUp (surfaceNormal _pos); };
+-            // (the camo net is meant to go over what stands there)
+-            if (_kind isNotEqualTo "NET" && { !_replaced } && { !([_o, getPosATL _o, _dir, [], ["GUNS", "SOLID"] select (_kind in ["STATIC", "SERVICE"])] call AIC_fnc_hullRoom) }) then {
+-                deleteVehicle _o;
+-                ["%1: '%2' is dug in without a %3 at %4, no room for it", [_side, _obj getOrDefault ["name", ""], _cls, mapGridPosition _pos]] call AIC_fnc_log;
+-            };
+-        };
++        private _o = createVehicle [_cls, _pos, [], 0, "CAN_COLLIDE"];
+         if (isNull _o) then { continue };
++        _o setDir _dir;
++        _o setPosATL [_pos select 0, _pos select 1, 0];
++        if (_kind isNotEqualTo "STATIC") then { _o setVectorUp (surfaceNormal _pos); };
+         _o setVariable ["AIC_fortSide", _side, true];
+         _objects pushBack _o;
+         _made = _made + 1;
+diff --git a/addons/main/functions/logistics/fn_fortifyPlan.sqf b/addons/main/functions/logistics/fn_fortifyPlan.sqf
+index 923eb6c..24119c1 100644
+--- a/addons/main/functions/logistics/fn_fortifyPlan.sqf
++++ b/addons/main/functions/logistics/fn_fortifyPlan.sqf
+@@ -21,9 +21,7 @@
+         garrison mans guns in). Every 15 degrees a spot is tried (and 10 /
+         20 m in or out); a spot is good when it is dry, not on a road or a
+         runway / taxiway (AIC_fnc_onRunway), free of buildings, walls, fences,
+-        trees and rocks within 4 m, nothing solid on or over the spot itself
+-        (AIC_fnc_hullRoom: the middle of a large house is far from its walls),
+-        flat (isFlatEmpty gradient 0.3), with no
++        trees and rocks within 4 m, flat (isFlatEmpty gradient 0.3), with no
+         static or prop within 4 m, 3 m off the ends of every vehicle that
+         stands there, off the parking places and supply stops of the place
+         (AIC_fnc_parkPlaces, worked out now for a base) and the posts of the
+@@ -104,11 +102,10 @@ private _terrain = ["BUILDING", "HOUSE", "CHURCH", "CHAPEL", "FUELSTATION", "HOS
+     "VIEW-TOWER", "LIGHTHOUSE", "WALL", "FENCE", "TREE", "ROCK", "ROCKS", "POWER LINES", "TRANSMITTER", "POWERSOLAR", "POWERWIND"];
+ // (what an AIC commander dug in there does not count: the same plan reuses it)
+ // each: position, m to keep from it at least
+-private _around = nearestObjects [_c, ["AllVehicles", "Static", "Thing"], _ring + 180, true];
+-private _dug = _around select { (_x getVariable ["AIC_fortSide", sideUnknown]) isNotEqualTo sideUnknown };
+-private _standing = ((_around - _dug) select {
++private _standing = ((nearestObjects [_c, ["AllVehicles", "Static", "Thing"], _ring + 180, true]) select {
+     !(_x isKindOf "CAManBase")
+     && { !(_x isKindOf "Air" && { !isTouchingGround _x }) }
++    && { (_x getVariable ["AIC_fortSide", sideUnknown]) isEqualTo sideUnknown }
+ }) apply {
+     private _room = 0;
+     if (_x isKindOf "LandVehicle") then {
+@@ -152,9 +149,6 @@ private _fnc_spot = {
+     && { (_heliPos findIf { (_x distance2D _p) < AIC_HELI_ROOM }) < 0 }
+     && { (nearestTerrainObjects [_p, _terrain, _clear, false, true]) isEqualTo [] }
+     && { ((ATLToASL _p) isFlatEmpty [-1, -1, 0.3, 3, 0, false, objNull]) isNotEqualTo [] }
+-    // the walls of a big house or rock reach farther than `_clear` from its middle (the wider room for
+-    // the long containers of the service point)
+-    && { private _half = ((_clear * 0.3) max 1.5) min AIC_FORT_LONG; [[_half, _half], _p, 0, _dug, "SOLID"] call AIC_fnc_hullRoom }
+ };
+ 
+ // ---------------------------------------------------------------- threat direction
+@@ -356,8 +350,7 @@ if (_nService > 0) then {
+                     _x params ["_d", "_b"];
+                     private _t = _p getPos [_d, _dir + _side + _b];
+                     _t = [_t select 0, _t select 1, 0];
+-                    if ([_t] call _fnc_propOk && { (_taken findIf { (_x distance2D _t) < 5 }) < 0 }
+-                        && { [[AIC_FORT_LONG, AIC_FORT_LONG], _t, 0, _dug, "SOLID"] call AIC_fnc_hullRoom }) exitWith { _q = _t; };
++                    if ([_t] call _fnc_propOk && { (_taken findIf { (_x distance2D _t) < 5 }) < 0 }) exitWith { _q = _t; };
+                 } forEach [[8, 0], [8, 45 * _sg], [8, -45 * _sg], [12, 0], [12, 90 * _sg], [12, -90 * _sg], [8, 180]];
+             };
+             if (_i >= 0 && { _q isNotEqualTo [] }) then { _taken pushBack _q; ["SERVICE", _list select _i, _q, _dir, _k] call _fnc_add; };
+diff --git a/addons/main/functions/logistics/fn_hullRoom.sqf b/addons/main/functions/logistics/fn_hullRoom.sqf
+index 9ad203e..2d9c1f7 100644
+--- a/addons/main/functions/logistics/fn_hullRoom.sqf
++++ b/addons/main/functions/logistics/fn_hullRoom.sqf
+@@ -7,11 +7,7 @@
+  *   hulls that are put into each other apart: the crews die at once, at no
+  *   damage to the vehicle, and it may land far away or blow up. Two trucks nose
+  *   to tail do so with their middles 9 m apart, so how far the middles are from
+- *   each other says too little.
+- *   What is put down by the mod itself (argument 4) is held to more: a gun is a
+- *   hull too (a sandbag set into one threw it 140 m), and a gun or a container
+- *   may not stand in a house, a wall, a rock or a sandbag either (a gun set up
+- *   inside a house blew up and killed its gunner).
++ *   each other says too little. Tripod guns, sandbags and barriers do nothing.
+  *
+  * Parameters:
+  *   0: OBJECT or ARRAY - the vehicle; for a thing that is still to be made
+@@ -19,15 +15,9 @@
+  *   1: ARRAY  - where its middle is to be (2D or 3D)
+  *   2: NUMBER - bearing it is to have
+  *   3: ARRAY  - (optional) objects that do not count, default []
+- *   4: STRING - (optional) "" (default): as above, guns do not count.
+- *      "GUNS" (for what does not move, such as sandbags): guns, boxes and
+- *      containers count as well, and only hulls that overlap.
+- *      "SOLID" (for guns and containers): guns, boxes and containers count, and
+- *      nothing with a geometry may be inside the rectangle or above it.
+  *
+  * Returns:
+- *   BOOL - true = every other hull is AIC_HULL_ROOM m away or more ("GUNS": none
+- *          overlaps), and with "SOLID" the place is empty
++ *   BOOL - true = every other hull is AIC_HULL_ROOM m away or more
+  *
+  * Example:
+  *   if ([_vehicle, _slot, _dir] call AIC_fnc_hullRoom) then {_vehicle setPosATL _slot};
+@@ -35,7 +25,7 @@
+ 
+ #include "\z\aic\addons\main\script_component.hpp"
+ 
+-params [["_what", objNull, [objNull, []]], ["_pos", [], [[]]], ["_dir", 0, [0]], ["_but", [], [[]]], ["_also", "", [""]]];
++params [["_what", objNull, [objNull, []]], ["_pos", [], [[]]], ["_dir", 0, [0]], ["_but", [], [[]]]];
+ 
+ if (count _pos < 2 || {_what isEqualType objNull && {isNull _what}}) exitWith {false};
+ _pos = [_pos select 0, _pos select 1, 0];
+@@ -51,56 +41,18 @@ private _fnc_box = {
+ ([_what, _pos, _dir] call _fnc_box) params ["_m", "", "_w", "_l"];
+ private _isVehicle = _what isEqualType objNull;
+ // (what a base and its depot put up, by name: not all of it is an ammunition box to the engine)
+-private _kinds = ["LandVehicle", "Air"] + (if (_isVehicle || {_also isNotEqualTo ""}) then {["ReammoBox_F"] + AIC_DEPOT_FUEL + AIC_DEPOT_REPAIR + AIC_FORT_FUEL + AIC_FORT_REPAIR} else {[]});
+-private _room = [AIC_HULL_ROOM, 0] select (_also isEqualTo "GUNS");
++private _kinds = ["LandVehicle", "Air"] + (if (_isVehicle) then {["ReammoBox_F"] + AIC_DEPOT_FUEL + AIC_DEPOT_REPAIR + AIC_FORT_FUEL + AIC_FORT_REPAIR} else {[]});
+ private _near = (nearestObjects [_pos, _kinds, _w + _l + 14, true]) - _but;
+ if (_isVehicle) then {_near = _near - [_what]};
+-private _clear = (_near findIf {
+-    (_also isNotEqualTo "" || {!(_x isKindOf "StaticWeapon")}) && {!(_x isKindOf "Air") || {isTouchingGround _x}} && {isNull (attachedTo _x)} && {
++(_near findIf {
++    !(_x isKindOf "StaticWeapon") && {!(_x isKindOf "Air") || {isTouchingGround _x}} && {isNull (attachedTo _x)} && {
+         ([_x, getPosATL _x, getDir _x] call _fnc_box) params ["_m2", "_d2", "_w2", "_l2"];
+         private _dx = (_m2 select 0) - (_m select 0);
+         private _dy = (_m2 select 1) - (_m select 1);
+         // (two rectangles are clear of each other when they are so seen along a side of one of them)
+         ([_dir, _dir + 90, _d2, _d2 + 90] findIf {
+-            (abs (_dx * sin _x + _dy * cos _x)) >= _room
++            (abs (_dx * sin _x + _dy * cos _x)) >= AIC_HULL_ROOM
+                 + _l * abs (cos (_x - _dir)) + _w * abs (sin (_x - _dir)) + _l2 * abs (cos (_x - _d2)) + _w2 * abs (sin (_x - _d2))
+         }) < 0
+     }
+-}) < 0;
+-if (!_clear || {_also isNotEqualTo "SOLID"}) exitWith {_clear};
+-
+-// lines through the rectangle, near the ground and at a man's hip, and from above (a roof; inside a
+-// house no wall may be within reach)
+-private _skip = if (_isVehicle) then {_what} else {objNull};
+-// a point of the rectangle (across, along), so high above the ground under it
+-private _fnc_at = {
+-    params ["_a", "_b", "_up"];
+-    private _px = (_m select 0) + _a * cos _dir + _b * sin _dir;
+-    private _py = (_m select 1) - _a * sin _dir + _b * cos _dir;
+-    [_px, _py, (getTerrainHeightASL [_px, _py]) + _up]
+-};
+-private _fnc_hit = {
+-    params ["_from", "_to"];
+-    ((lineIntersectsSurfaces [_from, _to, _skip, objNull, true, 8, "GEOM", "NONE"]) findIf {
+-        private _o = _x select 2;
+-        !isNull _o && {!(_o isKindOf "CAManBase")} && {!(_o in _but)}
+-    }) >= 0
+-};
+-// (no two lines more than 0.6 m apart: a sandbag is no wider)
+-private _fnc_steps = {
+-    private _n = ceil (_this / 0.3);
+-    private _list = [];
+-    for "_i" from 0 to _n do {_list pushBack (_this * (2 * _i / (_n max 1) - 1))};
+-    _list
+-};
+-private _lines = [];
+-{
+-    private _up = _x;
+-    {_lines pushBack [[_x, -_l, _up], [_x, _l, _up]]} forEach (_w call _fnc_steps);
+-    {_lines pushBack [[-_w, _x, _up], [_w, _x, _up]]} forEach (_l call _fnc_steps);
+-} forEach [0.3, 0.9];
+-{
+-    private _a = _x;
+-    {_lines pushBack [[_a, _x, 12], [_a, _x, 0.2]]} forEach [-_l, 0, _l];
+-} forEach [-_w, 0, _w];
+-(_lines findIf {[(_x select 0) call _fnc_at, (_x select 1) call _fnc_at] call _fnc_hit}) < 0
++}) < 0

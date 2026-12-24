@@ -3146,6 +3146,13 @@ mod.cpp
 
 ### Regression tests and static checks
 
+**Every change is tested the same way, with one command**
+([docs/TESTING.md](docs/TESTING.md)): `python tests/loop.py` after every change,
+`python tests/loop.py merge` before a merge, `python tests/loop.py full`
+overnight or before a release. It runs the static checks and, on a test server
+that stays on, the tests the change needs. The rest of this section says what
+the checks and tests are.
+
 Static checks (`python3 tests/lint-sqf.py`, also run in CI via
 `.github/workflows/sqf-and-hemtt.yml`) validate balanced delimiters/quotes,
 1:1 `CfgFunctions.hpp` registration, `private` scoping, headers, `AIC_fnc_do`
@@ -3157,12 +3164,15 @@ section, and
 `python3 tests/check-missions.py` lets HEMTT parse the scripts, `mission.sqm` and
 `description.ext` of the test missions as well.
 
-`python tests/choose-tests.py --base <branch>` names the tests a change needs,
-the most telling first, within 30 minutes (`--minutes`); `tests/README.md` is
+`tests/choose-tests.py` is what `tests/loop.py` takes its tests from. By itself
+(`--base <branch>`) it names the tests a change needs, the most telling first,
+within 30 minutes (`--minutes`); `tests/README.md` is
 the table of all tests with their minutes and what they cover (written by
 `--table`, not by hand).
 
-`tests/run-arma-tests.sh` (Git Bash on Windows) runs `hemtt check` and
+`tests/run-arma-tests.sh` (Git Bash on Windows) is the ordinary run with a new
+server for every mission; the loop uses it for tests with headless clients or
+other mods. It runs `hemtt check` and
 `hemtt build`, starts a local dedicated server (`arma3server_x64.exe -autoInit`)
 for each mission in `MISSIONS` (default: `aic_regression.VR`,
 `aic_scenarios.Stratis`, `aic_city.Altis`, and `aic_airlift.Tanoa`), and reports

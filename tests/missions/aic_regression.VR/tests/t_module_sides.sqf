@@ -1,6 +1,7 @@
 // the Eden modules where a player sees it (runner HC=1: the headless client takes over a soldier, as in
 // t_player): each value of the Side field, a module that runs twice, one side switched off, and after the
 // real module function a player's own group gets no orders and HQ reports go to his side only
+// needs: HC=1 (part)
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "MODSIDE";

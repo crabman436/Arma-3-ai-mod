@@ -3,6 +3,7 @@
 // 1. fire from 350 m: the squad marches on
 // 2. a shot from 35 m, from a man nobody takes for an enemy (captive: no sighting helps): the march ends at once
 // 3. a shot from close by just after a hit from far away is not swallowed
+// needs: HC=1
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "HCFIRE";
