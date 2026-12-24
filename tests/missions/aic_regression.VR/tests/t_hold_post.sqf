@@ -75,6 +75,15 @@ private _car = objectParent leader _truck;
 
 // --- it fell back and goes home to its post -------------------------------------------------------------
 private _r = _hold call _fnc_rec;
+// (told to stay when the town was its home already: nobody waits there for it)
+private _fnc_coming = { (([_c] call AIC_fnc_garrisonStatus) getOrDefault [_tid, createHashMap]) getOrDefault ["incoming", -1] };
+_r set ["home", _tid];
+private _kept = call _fnc_coming;
+_hold setVariable ["AIC_hold", nil];
+private _comes = call _fnc_coming;
+_hold setVariable ["AIC_hold", true];
+_r set ["home", ""];
+[_id, _kept >= 0 && { (_comes - _kept) > 0.5 }, format ["at its post it does not count as on its way to the town that was its home (%1 power is coming), without the mark it does (%2)", _kept, _comes]] call AIC_T_check;
 { _x setPosATL (_townPos getPos [700 + random 8, 180]) } forEach units _hold;
 private _fnc_away = {
     { _r set _x } forEach [["task", "DEFEND"], ["objective", _tid], ["taskPos", _townPos], ["home", _tid], ["outpost", []], ["taskTime", time], ["morale", 1], ["strength", 1], ["brokenUntil", -1]];

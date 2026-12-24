@@ -39,7 +39,8 @@
             still on their way (DEFEND / PATROL / IDLE outside the radius,
             TRANSPORTED with a ride ending at this objective) or away on a
             ride (TRANSPORT / RTB vehicle groups). Not one that waits because
-            every road there leads past the enemy (AIC_fnc_roadHolds). Not the base's
+            every road there leads past the enemy (AIC_fnc_roadHolds), nor one told
+            to stay that stands at its post ("AIC_hold", AIC_fnc_holdPost). Not the base's
             quick-reaction force out on a job: it is no part of the guard
             (above); it still counts at the place it reinforces, see below.
             Also the power of groups
@@ -258,6 +259,11 @@ private _guards = createHashMap; // objective id -> HashMap hashValue group -> [
             private _near = (_where distance2D (_obj get "pos")) <= (_radius * 1.5);
             // (nobody can say when it gets there: others may be sent)
             if (!_near && { ((_rec getOrDefault ["roadHold", []]) param [0, -1]) isEqualTo (_grp getVariable ["AIC_orderToken", 0]) }) then { _power = 0; };
+            // (told to stay, and it stands at its post: it is not on its way anywhere)
+            if (!_near && { !([_grp] call AIC_fnc_mayTake) } && {
+                private _post = _grp getVariable ["AIC_holdPos", []];
+                count _post >= 2 && { (_where distance2D _post) <= AIC_OUTPOST_RANGE }
+            }) then { _power = 0; };
 
             // (after an intruder in the place itself, AIC_fnc_huntCycle: still there)
             if (_task in ["DEFEND", "PATROL", "IDLE", "SEARCH"] || { _task isEqualTo "PURSUE" && { (_rec getOrDefault ["hunt", ""]) isEqualTo _home } }) then {
