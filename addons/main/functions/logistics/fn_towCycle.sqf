@@ -41,7 +41,11 @@
  *        An empty vehicle of the pool that stands at a base goes through the
  *        workshop as well, an aircraft only if pilots wait there and no
  *        player is near it. Vehicles the mission maker placed empty are not
- *        in the pool and stay as they are.
+ *        in the pool and stay as they are. One that a player drove last,
+ *        or had driven by a man of their own squad (vehicle variable
+ *        "AIC_playerUsed": the player, until a crew of ours has it again),
+ *        is kept for them while they live and play: it is only fetched when
+ *        it cannot move.
  *     3. New tows, at most AIC_TOW_JOBS at once: the vehicle has had no
  *        contact for AIC_TOW_CALM s, no enemies are known near it, and no
  *        assault of ours is going in within AIC_TOW_FIGHT m of it. A
@@ -292,6 +296,7 @@ private _pilots = false; // do any wait for an aircraft
             // (no drones, no parachutes, nobody who shoots from a seat in the cabin)
             if (_air && {unitIsUAV _v || {_v isKindOf "ParachuteBase"} || {(_v unitTurret _x) isNotEqualTo [-1] && {(((fullCrew [_v, "", false]) select {!([_v, _x] call AIC_fnc_crewSeat)}) apply {_x select 0}) find _x >= 0}}}) then {continue};
             _pool set [hashValue _v, [_v, _now]];
+            if (((crew _v) findIf {isPlayer _x}) < 0) then {_v setVariable ["AIC_playerUsed", nil]};
             _x setVariable ["AIC_ownVehicle", _v];
             if (_rec getOrDefault ["crewMen", false]) then {_rec set ["crewAir", _air]};
         };
@@ -305,6 +310,11 @@ private _pilots = false; // do any wait for an aircraft
     } forEach (_x getOrDefault ["cache", []]);
 } forEach _records;
 {if (!alive ((_pool get _x) select 0)) then {_pool deleteAt _x}} forEach (keys _pool);
+// (whoever leaves a vehicle to fight on foot wants to find it there again)
+{
+    private _v = objectParent _x;
+    if (!isNull _v && {(hashValue _v) in _pool} && {isNull (driver _v) || {isPlayer (driver _v)} || {(group (driver _v)) isEqualTo (group _x)}}) then {_v setVariable ["AIC_playerUsed", _x]};
+} forEach (allPlayers - entities "HeadlessClient_F");
 
 private _towers = _records select {"tow" in _x};
 // a tower whose crew is dead has no record any more
@@ -669,6 +679,9 @@ private _candidates = [];
     private _p = getPosATL _v;
     [_v] call _fnc_men params ["_in", "_out"];
     private _nobody = _in isEqualTo [] && {_out isEqualTo []};
+    // (whose player has left the game, his body may go on under our command)
+    private _his = _v getVariable ["AIC_playerUsed", objNull];
+    if (_nobody && {canMove _v} && {alive _his} && {isPlayer _his || {!((hashValue (group _his)) in _groupData)}}) then {continue};
     // (an aircraft is not towed: only one that stands empty at a base, for pilots who wait)
     if (_v isKindOf "Air" && {!_nobody || {!_pilots} || {(_now - _seen) <= 180} || {_x in _owned} || {!([_v] call AIC_fnc_isLanded)} || {[_p, 50] call _fnc_player}}) then {continue};
     // (a squad that left its truck behind to fight on foot comes back for it)
