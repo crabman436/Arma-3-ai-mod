@@ -2181,7 +2181,7 @@ class Mission
 			{
 				position[]={2806,1.915,5911};
 			};
-			title="7. A guard that stays";
+			title="7. A guard that joins no attack";
 			description="This group has one line in the init field of its leader: (group this) setVariable [""AIC_hold"", true, true]; The general commands it, but it joins no attack. It may still patrol round this place or go to help close by.";
 			id=101;
 		};
