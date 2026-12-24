@@ -81,14 +81,14 @@ private _fnc_seen = {
     (_eyes findIf {!terrainIntersectASL [_top, _x]}) >= 0
 };
 
-// 1 = far enough from all of them, less = the share of the distance that is there; a quarter more out of his view
-private _full = [1.25, 1] select (_eyes isEqualTo []);
+// 1 = far enough from all of them, less = the share of the distance that is there; 2 = far enough and out of his view
+private _full = [2, 1] select (_eyes isEqualTo []);
 private _fnc_room = {
     params ["_p"];
     private _r = 1;
     {_r = _r min ((_x distance2D _p) / AIC_DROP_APART)} forEach _taken;
     {_r = _r min ((_x distance2D _p) / AIC_SHELL_OFF)} forEach _shelled;
-    if (_full > 1 && {!([_p] call _fnc_seen)}) then {_r = _r + 0.25};
+    if (_r >= 1 && {_full > 1} && {!([_p] call _fnc_seen)}) then {_r = _full};
     _r
 };
 private _was = [_pos] call _fnc_room;
