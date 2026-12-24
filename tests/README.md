@@ -83,7 +83,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_regression.VR
 
-151 tests, 317 min.
+152 tests, 320 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -205,6 +205,7 @@ change needs: `python tests/choose-tests.py`.
 | t_gunship_ways | ? | where a gunship fights from (AIC_fnc_gunshipPosition, setting "gunshipsKeepAway"): three enemy places as near to each other as those over which gunships were shot down in battles on Altis, the target in one of them |
 | t_gunship_assault | ? | attack helicopters work for the assault that goes in (setting "gunshipsWithAssault", AIC_fnc_assaultsToSupport): in six battles they flew to a stronger enemy some km away while the squads went in, or stayed at the base |
 | t_waves | 0.1 | attack waves by the transport there is (AIC_fnc_waitForRide): the only truck is out, two squads 3.4 km from their objective are ordered to attack |
+| t_map_edge | ? | a place at the edge of the map: nothing is looked for outside of it (AIC_fnc_offMap) |
 | t_rides_first | ? | the trucks are for the attack (setting "ridesForAttack"): a truck on its way home takes the next squad (AIC_fnc_findTransport), the squad with the longest way rides first and one with a short way sets out later ... |
 | t_rides_help | ? | help for a place of ours under attack comes before everything else (AIC_fnc_helpWanted, setting "ridesForAttack"): from the alarm on no truck goes on an errand and one comes forward to the squad next to that place, a squad ... |
 | t_f20_lz_home | 0.1 | F20: a helicopter that cannot land at its drop LZ. The first two times the LZ moves, each time away from every LZ that did not work; the third time it brings everybody aboard home instead of hanging there for good |
