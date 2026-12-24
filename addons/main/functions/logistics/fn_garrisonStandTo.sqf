@@ -7,7 +7,8 @@
         alert, patrols switch to DEFEND, parked armed vehicles take their
         posts, and awake calm INF DEFEND groups whose assigned
         sector faces away (> 110 deg off) shift to cover an unguarded threatened
-        sector (rate-limited by "standToTime" > 180 s). When calm again,
+        sector (rate-limited by "standToTime" > 180 s; one with a man at a
+        gun only when no other can, setting "keepPosts"). When calm again,
         stood-to groups resume their prior task ("standToFrom": the one they
         had when they first stood to; a patrol moved to another side during
         the alert still goes back on patrol), a patrol only while enough other
@@ -238,6 +239,20 @@ private _fnc_side = {
                                 _os isEqualType 0 && { _os >= 0 } && { ([_threatDir, _os] call _fnc_angDiff) <= 75 }
                             }
                         }) >= 0;
+                        // (setting "keepPosts": a new order takes its men off the guns. Another squad of the place goes round,
+                        // or a patrol that is called in now)
+                        if (!_covered && { _keepPosts } && { ([_rec] call AIC_fnc_postsHeld) == 2 }) then {
+                            _covered = (_entries findIf {
+                                _x params ["_og", "_or"];
+                                _og isNotEqualTo _grp
+                                && { (_or getOrDefault ["type", ""]) isEqualTo "INF" }
+                                && { (_or getOrDefault ["task", ""]) in ["DEFEND", "PATROL"] }
+                                && { (_or getOrDefault ["objective", ""]) isEqualTo _home }
+                                && { (_or getOrDefault ["home", ""]) isEqualTo _home }
+                                && { ([_or] call AIC_fnc_postsHeld) < 2 }
+                                && { [_og] call AIC_fnc_mayTake }
+                            }) >= 0;
+                        };
                         if (!_covered) then {
                             private _oldSec = _defSec;
                             _rec set ["standToTime", time];
