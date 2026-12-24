@@ -311,6 +311,7 @@ class CfgFunctions
             class dismountCarrier {};
             class parkSlot {};
             class parkPlaces {};
+            class blocksDoor {};
             class parkVehicles {};
             class vehicleNeeds {};
             class mortarNeeds {};
