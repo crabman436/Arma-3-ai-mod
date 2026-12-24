@@ -60,6 +60,10 @@ _c deleteAt "opening";
 [_id, (_first select 0) > (_later select 0) && { (_first select 1) > 0 }, format ["the opening plan sends %1 squads to the town at once and keeps %2 in reserve, a later one %3", _first select 0, _first select 1, _later select 0]] call AIC_T_check;
 
 // ---------------------------------------------------------------- enough in place
+// (as the first test of a run the mission is younger than the wait it counts back below, and a time below 0 means
+// "nobody there yet". Before the orders: a squad that is ordered here from the base has a way point half-way, and
+// one that is put into its place and then waits for a minute walks back to that)
+waitUntil { sleep 0.5; time > AIC_ASSAULT_WAIT + 6 };
 { (_x call _fnc_rec) deleteAt "opReserve" } forEach _squads;
 _c set ["assaults", createHashMap];
 private _there = _squads select [0, 6];
@@ -76,14 +80,20 @@ sleep 1;
 _set set ["attackStrengthCheck", false];
 [_c] call AIC_fnc_assaultCycle;
 private _a = (_c get "assaults") getOrDefault [_tid, createHashMap];
-// (as the first test of a run the mission is younger than that wait, and a time below 0 means "nobody there yet")
-waitUntil { sleep 0.5; time > AIC_ASSAULT_WAIT + 6 };
+// who is in place as the assault counts it, and what for the row
+private _fnc_near = { _there select { private _at = (_x call _fnc_rec) getOrDefault ["stagePos", []]; count _at >= 2 && { ((leader _x) distance2D _at) < 120 } } };
+private _fnc_state = {
+    private _sum = { private _p = 0; { _p = _p + ((_x call _fnc_rec) getOrDefault ["power", 0]) } forEach _this; _p };
+    private _sent = _squads select { private _r = _x call _fnc_rec; (_r getOrDefault ["objective", ""]) isEqualTo _tid && { (_r getOrDefault ["task", ""]) in ["ATTACK", "TRANSPORTED"] } };
+    private _near = call _fnc_near;
+    format ["%1, '%2', %3 of the six within 120 m of their places, %4 of %5 power there", _a getOrDefault ["state", "-"], _a getOrDefault ["stagingReason", ""], count _near, _near call _sum, _sent call _sum]
+};
 _a set ["firstArrive", time - AIC_ASSAULT_WAIT - 5];
 [_c] call AIC_fnc_assaultCycle;
-[_id, (_a getOrDefault ["state", ""]) isEqualTo "STAGE", format ["setting off: six squads in place wait for the twenty on the road (%1, '%2')", _a getOrDefault ["state", "-"], _a getOrDefault ["stagingReason", ""]]] call AIC_T_check;
+[_id, (_a getOrDefault ["state", ""]) isEqualTo "STAGE" && { count (call _fnc_near) == 6 }, format ["setting off: six squads in place wait for the twenty on the road (%1)", call _fnc_state]] call AIC_T_check;
 _set set ["attackStrengthCheck", true];
 [_c] call AIC_fnc_assaultCycle;
-[_id, (_a getOrDefault ["state", ""]) isEqualTo "STAGE", format ["on: enough for what is known there, but six of twenty-six do not go in while the others are coming (%1, '%2')", _a getOrDefault ["state", "-"], _a getOrDefault ["stagingReason", ""]]] call AIC_T_check;
+[_id, (_a getOrDefault ["state", ""]) isEqualTo "STAGE" && { count (call _fnc_near) == 6 }, format ["on: enough for what is known there, but six of twenty-six do not go in while the others are coming (%1)", call _fnc_state]] call AIC_T_check;
 // (six of twelve)
 {
     private _r = _x call _fnc_rec;
@@ -91,4 +101,4 @@ _set set ["attackStrengthCheck", true];
     _r deleteAt "final";
 } forEach (_squads select [12, 14]);
 [_c] call AIC_fnc_assaultCycle;
-[_id, (_a getOrDefault ["state", ""]) isEqualTo "GO", format ["on: they are enough for this place and go in (%1, %2 wanted)", _a getOrDefault ["state", "-"], _town getOrDefault ["attackFull", "-"]]] call AIC_T_check;
+[_id, (_a getOrDefault ["state", ""]) isEqualTo "GO", format ["on: six of twelve are enough for this place and go in (%1, %2 wanted)", call _fnc_state, _town getOrDefault ["attackFull", "-"]]] call AIC_T_check;
