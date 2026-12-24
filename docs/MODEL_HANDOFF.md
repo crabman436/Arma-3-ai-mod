@@ -763,6 +763,25 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
   - Nobody has looked at any of this from a player's screen yet.
 - **Concrete next step:** the new way of testing (`docs/TESTING.md`, comes with the next pull request), then F38 with a saved situation.
 
+### 2026-12-24 — Claude (Opus 5.6), a faster way to test
+
+- **Authorized scope:** the maintainer asked for a way of testing that is faster than long runs in the game, and for that to be the standard in this repository. No new features.
+- **Start → result:** `dd9a2da53` → @PR@.
+- **Work completed:** `docs/TESTING.md` and one command, `python tests/loop.py`, with the levels quick, merge and full. A test server that stays on between runs (`tests/server.py`). Saved battle situations (`aic_situations.Stratis`) that ask the general for its orders in seconds. A watcher (`tests/missions/common/watch.sqf`) that ends a battle at the first sign of trouble. Fifteen old bugs that are put back in to see whether the loop finds them (`tests/prove.py`). Eleven long tests take 68 minutes together, not 112. New rules of `tests/lint-sqf.py`: every test has a time, and the README's table of settings has the defaults of the code.
+- **What a mission notices without a change:** a base whose store is empty refuels nobody any more (F41). Nothing else in the mod changed.
+- **Tests run** (local Windows 11 PC, Arma 3 2.22 dedicated server, no other mods):
+  - `python tests/loop.py merge` on this tree: @MERGERUN@
+  - `python tests/prove.py`: 15 of 15 old bugs caught, 12 by quick and 3 by merge. The first round caught 10; the other five got a short test, a measured time or a lint rule. The 15 were not run in one go but in several runs of the day, on slightly different commits of this branch.
+  - The eleven shortened tests were run once each after the change, all green but for one row of `t_lookout` (below). Five of them were shown to go red with their feature switched off: `t_tow`, `t_lookout`, `t_secure`, `t_life`, `t_parking`. The other six were not: `t_ambush`, `t_heli_twice`, `t_para_flow`, `t_stuck`, `t_city`, `t_blocks`.
+- **Status transitions:** F40 created → OPEN. F41 created → FIXED.
+- **Not tested / open:**
+  - F38, F40 and F42 are worked on in branches of their own.
+  - `t_lookout`, "sees ... of the ground on his side (the edge of town ...)", is red now and then (0.50 against 0.54, and 0.38 on 2026-12-23). Either the choice of the place is poor or the check too strict; nobody has looked.
+  - Once, on a ride of 2.5 km, a helicopter became immobile while it set its squad down ("transport lost (vehicle immobile)"). The repeat was green.
+  - The times of `t_hc_two`, `t_hc_third`, `t_next_town`, `t_stress` and `t_supply_battle` in `tests/minutes.tsv` are guesses.
+  - Tests with headless clients, with other mods and most of `aic_city.Altis` belong to the full level, which has not run as a whole.
+- **Concrete next step:** merge the repair of F38 (`claude/quiet-battle`), then F42 and F40 (`claude/no-road-answer`).
+
 ### 2026-12-23 — Known and open, by reading or from logs
 
 Notes of the readers of this day. None has a record in the tracker, and most were seen once or only read in the code. Look at the place again before you repair one.

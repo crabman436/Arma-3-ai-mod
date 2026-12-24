@@ -260,7 +260,7 @@ class Planning(unittest.TestCase):
         many = [made(f"t_{i}", minutes=0.1) for i in range(20)]
         got = loop.pick_quick(many, [(1.0, t, []) for t in many], False, True)
         self.assertLessEqual(sum(map(loop.seconds_of, got)), loop.QUICK_GAME_S)
-        self.assertEqual(len(got), 5)
+        self.assertEqual(len(got), 7)
 
     def test_situations_when_the_planning_changed(self):
         self.assertIn("t_sit_one", self.names("quick", planning=True)[1])
@@ -417,14 +417,19 @@ class Proving(unittest.TestCase):
 
     def test_who_caught_it(self):
         self.assertEqual(self.catch((1, ["lint"], [])), ("quick", "lint (check)"))
-        self.assertEqual(self.catch((1, [], ["t_a"]), (0, [], [])), ("quick", "t_a (FAIL)"))
-        self.assertEqual(self.catch((0, [], []), (1, [], ["t_b"]), (0, [], [])), ("merge", "t_b (FAIL)"))
+        self.assertEqual(self.catch((1, [], ["t_a"]), (0, [], []), (1, [], ["t_a"])), ("quick", "t_a (FAIL)"))
+        self.assertEqual(self.catch((0, [], []), (1, [], ["t_b"]), (0, [], []), (1, [], ["t_b"])), ("merge", "t_b (FAIL)"))
         self.assertEqual(self.catch((0, [], []), (0, [], [])), ("missed", "-"))
         # a test that is red without the bug catches nothing
         self.assertEqual(self.catch((1, [], ["t_a"]), (1, [], ["t_a"]), (0, [], [])), ("missed", "-"))
         self.assertEqual(self.catch((2, [], []))[0], "not tested")
+        # one that is red with the bug the first time only was red by chance
+        self.assertEqual(self.catch((1, [], ["t_a"]), (0, [], []), (0, [], []), (0, [], [])), ("missed", "-"))
+        self.assertEqual(self.catch((0, [], []), (1, [], ["t_a"]), (0, [], []), (0, [], []), (1, [], ["t_b"]), (0, [], []), (1, [], ["t_b"])), ("merge", "t_b (FAIL)"))
+        self.assertEqual(self.options[4], ("--first-fail", "--skip", "t_a"))
+        self.assertEqual(self.catch((1, [], ["t_a"]), (0, [], []), (1, [], [], "no memory"))[0], "not tested")
         # merge stopped at a test that is red anyway: it goes on without it
-        self.assertEqual(self.catch((0, [], []), (1, [], ["t_a"]), (1, [], ["t_a"]), (1, [], ["t_b"]), (0, [], [])), ("merge", "t_b (FAIL)"))
+        self.assertEqual(self.catch((0, [], []), (1, [], ["t_a"]), (1, [], ["t_a"]), (1, [], ["t_b"]), (0, [], []), (1, [], ["t_b"])), ("merge", "t_b (FAIL)"))
         self.assertEqual(self.options[3], ("--first-fail", "--skip", "t_a"))
         self.assertEqual(self.catch((0, [], []), (1, [], ["t_a"]), (1, [], ["t_a"]), (0, [], [])), ("missed", "-"))
         # the run without the bug was cut short: that proves nothing, except for a check without the game

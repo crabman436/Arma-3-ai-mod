@@ -74,8 +74,8 @@ if (isNull _team) exitWith {};
 [_id, !(_team in ([_c] call AIC_fnc_availableGroups)) && { !([_c, _team, "ATTACK", _from, "", false] call AIC_fnc_issueOrder) }, "the planner leaves the team alone"] call AIC_T_check;
 private _road = _entry get "road";
 private _t0 = time;
-// (the walk takes three to four minutes: its first 60 m and its last 90)
-[_id, [_team, _entry get "spot", 90, 60, 120] call AIC_T_shortcut, "they set out for it"] call AIC_T_check;
+// (the walk takes three to four minutes: its first 40 m and its last 40)
+[_id, [_team, _entry get "spot", 40, 40, 120] call AIC_T_shortcut, "they set out for it"] call AIC_T_check;
 waitUntil { sleep 2; (_entry get "state") != "GO" || { time - _t0 > 600 } };
 [_id, (_entry get "state") == "WAIT", format ["in place after %1 s, %2 m from the road", round (time - _t0), round ((leader _team) distance2D _road)]] call AIC_T_check;
 private _fields = [];

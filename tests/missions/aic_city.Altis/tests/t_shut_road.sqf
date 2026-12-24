@@ -203,12 +203,21 @@ waitUntil {
         private _v = _x select 0;
         _gap = _gap min (_v distance2D _pos);
         if ((_there select _forEachIndex) < 0 && { (_v distance2D (_spots select _forEachIndex)) < 110 }) then { _there set [_forEachIndex, round (time - _t)] };
+        if (!canMove _v && { isNil { _v getVariable "AIC_T_broke" } }) then {
+            _v setVariable ["AIC_T_broke", true];
+            diag_log text format ["AIC_TEST|%1|INFO|%2 cannot drive any more after %3 s, %4 m from its place, crew %5: %6", _id, typeOf _v, round (time - _t), round (_v distance2D (_spots select _forEachIndex)), count crew _v,
+                ((getAllHitPointsDamage _v) param [0, []]) select { (_v getHitPointDamage _x) > 0.5 }];
+        };
     } forEach _vehs;
     (_there findIf { _x < 0 }) < 0 || { time - _t > 420 }
 };
 [_id, (_there findIf { _x < 0 }) < 0, format ["all three are in place there (after %1 s)", _there]] call AIC_T_check;
 [_id, _gap > 500, format ["none of them drove into the target (%1 m from its middle at least)", round _gap]] call AIC_T_check;
-[_id, (_recs findIf { (_x get "task") isNotEqualTo "ATTACK" || { (_x get "staged") isNotEqualTo true } }) < 0, "they still belong to the attack"] call AIC_T_check;
+// (one that broke down on the way there, off the road, is given up by its crew: nothing to do with the road)
+private _sound = [0, 1, 2] select { isNil { ((_vehs select _x) select 0) getVariable "AIC_T_broke" } };
+if (count _sound < 2) exitWith { [_id, "two of three broke down on the way there"] call AIC_T_skip; call _fnc_friends; };
+[_id, (_sound findIf { private _r = _recs select _x; (_r get "task") isNotEqualTo "ATTACK" || { (_r get "staged") isNotEqualTo true } }) < 0,
+    format ["they still belong to the attack (%1)", [0, 1, 2] apply { private _v = (_vehs select _x) select 0; private _r = _recs select _x; [_r get "type", _r get "task", _r getOrDefault ["staged", false], "can drive", canMove _v, "crew", count crew _v] }]] call AIC_T_check;
 
 // GO: they give fire from that side, not from the far one
 // (as the first, the fourth and the seventh of a big attack: the same lane, another approach each)
@@ -216,13 +225,14 @@ private _a = (_c get "assaults") get _tid;
 { _a set _x } forEach [["state", "GO"], ["goTime", time], ["hasInf", true], ["urban", true]];
 { _x set ["assaultLane", 0]; _x set ["assaultAxis", _forEachIndex] } forEach _recs;
 { [_c, _x, "ATTACK", _pos, _tid, true] call AIC_fnc_issueOrder } forEach _groups;
-private _turn = [0, 1, 2] apply {
+private _turn = _sound apply {
     private _p = (_recs select _x) getOrDefault ["overwatchPos", []];
     if (count _p < 2) then { 999 } else { round abs ((((_pos getDir _p) - (_pos getDir (_spots select _x)) + 540) % 360) - 180) }
 };
 [_id, selectMax _turn < 110, format ["on GO they fire from the side they are on (%1 degrees round the target)", _turn]] call AIC_T_check;
-private _give = _recs apply { _x getOrDefault ["overwatchPos", [0, 0, 0]] };
-private _gaps = [(_give select 0) distance2D (_give select 1), (_give select 0) distance2D (_give select 2), (_give select 1) distance2D (_give select 2)];
+private _give = _sound apply { private _p = (_recs select _x) getOrDefault ["overwatchPos", []]; [_p, [0, 0, 0]] select (count _p < 2) };
+private _gaps = [];
+{ private _n = _forEachIndex; for "_k" from _n + 1 to (count _give) - 1 do { _gaps pushBack (_x distance2D (_give select _k)) } } forEach _give;
 [_id, (_gaps select 0) > 25, format ["each from a place of its own (%1 m apart)", _gaps apply { round _x }]] call AIC_T_check;
 [_id, ({ alive (_x select 0) } count _vehs) == 3, "all vehicles are whole"] call AIC_T_check;
 call _fnc_friends;

@@ -79,8 +79,8 @@ private _seesTown = (_pos getPos [_r, _foeDir]) call _fnc_sees;
 [_id, ([_c] call AIC_fnc_lookoutCycle) == 1, "one team for each place"] call AIC_T_check;
 private _fnc_cycle = { [_c] call AIC_fnc_updateGroups; [_c] call AIC_fnc_monitorOrders; [_c] call AIC_fnc_teamCycle; };
 private _t = time;
-// (650 to 900 m to walk: the first 60 and the last 120)
-[_id, [_g, _spot, 120, 60, 120] call AIC_T_shortcut, "they set out for it"] call AIC_T_check;
+// (650 to 900 m to walk: the first 40 and the last 40)
+[_id, [_g, _spot, 40, 40, 120] call AIC_T_shortcut, "they set out for it"] call AIC_T_check;
 waitUntil { sleep 5; call _fnc_cycle; ((units _g) findIf { alive _x && { (_x distance2D _spot) > 25 || { (stance _x) != "PRONE" } } }) < 0 || { time - _t > 700 } };
 [_id, ((units _g) findIf { (_x distance2D _spot) > 25 || { (stance _x) != "PRONE" } }) < 0, format ["in place and lying down after %1 s (%2)", round (time - _t), (units _g) apply { [round (_x distance2D _spot), stance _x] }]] call AIC_T_check;
 // (as if they had been out for longer than a team stays a team)
@@ -91,7 +91,7 @@ AIC_T_lookFired = 0;
 
 // a squad comes from the enemy's place, walking
 private _dir = _pos getDir _spot;
-private _foe = [east, _spot getPos [750, _dir], 6] call AIC_T_squad;
+private _foe = [east, _spot getPos [450, _dir], 6] call AIC_T_squad;
 _foe setBehaviour "SAFE";
 _foe setCombatMode "BLUE";
 _foe setSpeedMode "LIMITED";
@@ -105,7 +105,7 @@ private _toSpot = (leader _foe) distance2D _spot;
 [_id, AIC_T_lookFired == 0, format ["without a shot (%1)", AIC_T_lookFired]] call AIC_T_check;
 // (they stay while he is far; most of the rest of his way he need not walk)
 [_id, ((_gd getOrDefault [hashValue _g, createHashMap]) getOrDefault ["task", ""]) isEqualTo "LOOKOUT" || { _toSpot < 200 }, format ["they stay out there while he is %1 m away", round _toSpot]] call AIC_T_check;
-if (_toSpot > 260) then { [_foe, _spot getPos [230, _spot getDir leader _foe]] call AIC_T_put };
+if (_toSpot > 230) then { [_foe, _spot getPos [200, _spot getDir leader _foe]] call AIC_T_put };
 _t = time;
 waitUntil { sleep 3; ((_gd getOrDefault [hashValue _g, createHashMap]) getOrDefault ["task", ""]) != "LOOKOUT" || { time - _t > 420 } };
 [_id, ((_rec getOrDefault ["task", ""]) isEqualTo "DEFEND"), format ["home when he is close (%1 m, %2 s later, task %3)", round ((leader _foe) distance2D _spot), round (time - _t), _rec getOrDefault ["task", ""]]] call AIC_T_check;

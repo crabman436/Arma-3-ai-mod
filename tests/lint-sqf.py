@@ -2107,6 +2107,34 @@ def check_tests_in_readme(repo: pathlib.Path) -> list[str]:
     ]
 
 
+def check_settings_in_readme(repo: pathlib.Path, default_settings: dict[str, str]) -> list[str]:
+    """The README's table and the code name the same defaults. The tests switch on what they test, so none of them
+    sees a setting whose default was changed by accident."""
+    told: dict[str, str] = {}
+    for name, value in re.findall(r"^\|\s*`(\w+)`\s*\|\s*([^|]*?)\s*\|", (repo / "README.md").read_text(encoding="utf-8"), re.M):
+        if name in default_settings:
+            told.setdefault(name, value)
+    out = []
+    for name, value in default_settings.items():
+        if name not in told:
+            out.append(f"README.md: the setting `{name}` is missing in the table of settings")
+        elif re.sub(r"[`\"' ]", "", told[name]) != re.sub(r"[`\"' ]", "", value):
+            out.append(f"README.md: the default of `{name}` is {told[name]} there, but {value} in fn_defaultSettings.sqf")
+    return out
+
+
+def check_tests_have_a_time(repo: pathlib.Path) -> list[str]:
+    """A test without a time counts as a long one: quick and merge would leave it out without a word."""
+    rows = (repo / "tests" / "minutes.tsv").read_text(encoding="utf-8").splitlines()
+    timed = {row.split("\t")[0] for row in rows if re.match(r"t_\w+\t\d", row)}
+    return [
+        f"{path.relative_to(repo).as_posix()}: no time in tests/minutes.tsv, so quick and merge leave it out "
+        "(python tests/loop.py --only <test> --measure, or a line with a good guess)"
+        for path in sorted(repo.glob("tests/missions/*/tests/t_*.sqf"))
+        if path.stem not in timed
+    ]
+
+
 def check_situation_cycle(repo: pathlib.Path) -> list[str]:
     """The saved battle situations plan with the steps of AIC_fnc_commanderCycle, in the same order."""
     here = "tests/missions/common/situation.sqf"
@@ -2197,6 +2225,8 @@ def main() -> int:
     errors.extend(check_mission_wiring(REPO))
     errors.extend(check_markdown_links(REPO))
     errors.extend(check_tests_in_readme(REPO))
+    errors.extend(check_tests_have_a_time(REPO))
+    errors.extend(check_settings_in_readme(REPO, default_settings))
     errors.extend(check_stays_lists(REPO))
     errors.extend(check_situation_cycle(REPO))
     bash_errs, bash_warns = check_bash_syntax(REPO)

@@ -81,6 +81,7 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F38](#f38) | BUG | P2 | A small army that has beaten the other one does not go and take its base |
 | [F39](#f39) | BUG | P2 | The squad next to a village under attack marches off to the main attack |
 | [F40](#f40) | BUG | P2 | The medic sent to a wounded man far away gets 40 m in two and a half minutes |
+| [F41](#f41) | BUG | P2 | A base with an empty store still refuels whoever stands at its service point |
 | [R06](#r06) | INVESTIGATION | P2 | Three men died in an APC while it was being freed |
 | [F32](#f32) | BUG | P2 | An attack that is winning is called off after 30 minutes |
 | [F33](#f33) | BUG | P3 | A supporting attack can go in although the main one was just found too weak |
@@ -2997,6 +2998,48 @@ In all the recorded battles of the day seven such trips: two reached the man, on
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created → OPEN | Not repaired. |
 
+<a id="f41"></a>
+### F41 · P2 · A base with an empty store still refuels whoever stands at its service point
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | IN_REVIEW |
+| Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
+| Last updated | 2026-12-24 |
+| Confidence | Confirmed by a test, red before and green after the repair |
+| Owner / claim token | Claude (Opus 5.6) / `claude/loop` |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `dd9a2da53` |
+| Work branch / PR | `claude/loop` / @PR@ |
+| Fixed on / by | 2026-12-24 / Claude (Opus 5.6) |
+| Fix commit / PR | @PR@ |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | — |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** with `limitedSupplies` (on by default) a base gives what its store holds. The fuel tank of a dug-in service point kept the game's own filling, and the game refuels whatever stands next to it. A base cut off from its supplies never ran out of fuel.
+
+**Evidence:** `t_fortify`, row "an empty store ([0,0,0]) gives nothing": fuel 0.30 instead of 0.20 in every run of the day, on the merged code too.
+
+**Repair:** `AIC_fnc_fortifyCycle` takes the game's own filling out of what stands at the service point of a base with a store, as `AIC_fnc_depotCycle` does for its stacks. A place without a store gives as before.
+
+**Acceptance checks for closure:**
+
+- [x] The row in `t_fortify` is green (2026-12-24, 22 passed, watched for ten seconds).
+- [ ] A long battle in which a base runs out of fuel.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-24 | Claude (Opus 5.6) | Created → IN_REVIEW | `t_fortify` red before. After the repair the row was still red (fuel 0.30); the test, which filled the car up before the mod had looked at the point, was changed and has to run again. |
+| 2026-12-24 | Claude (Opus 5.6) | Update | The changed `t_fortify` is green: 22 passed, 0 failed. |
+
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F41, I17, or R07 as of 2026-12-24), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F42, I17, or R07 as of 2026-12-24), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.

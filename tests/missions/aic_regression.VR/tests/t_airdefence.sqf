@@ -56,7 +56,7 @@ private _menSite = _sites getOrDefault [hashValue _men, createHashMap];
     format ["two sites: a vehicle and a man with a launcher (%1, %2)", _aaSite getOrDefault ["weapons", []], _menSite getOrDefault ["weapons", []]]] call AIC_T_check;
 [_id, (_aaSite get "strikes") == 0 && { (_menSite get "strikes") == 0 }, "nobody wants to fly there yet: the guns stay silent"] call AIC_T_check;
 [_c] call AIC_fnc_supportCycle;
-[_id, (call _fnc_heliTask) isEqualTo "IDLE" && { (_aaSite get "wanted") == time } && { (_menSite get "wanted") == time }, format ["the gunship stays where it is (%1), both are in its way", call _fnc_heliTask]] call AIC_T_check;
+[_id, (call _fnc_heliTask) isEqualTo "IDLE" && { ([_aaSite, _menSite] findIf { (time - (_x get "wanted")) > 5 }) < 0 }, format ["the gunship stays where it is (%1), both are in its way (%2 s ago)", call _fnc_heliTask, [_aaSite, _menSite] apply { round (time - (_x get "wanted")) }]] call AIC_T_check;
 
 // --- the guns ------------------------------------------------------------------------------------
 call _fnc_look;

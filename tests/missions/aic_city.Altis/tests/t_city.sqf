@@ -102,7 +102,15 @@ private _onStreet = { private _p = _x select 0; isOnRoad _p && { (_appr findIf {
 [_id, _onStreet == 0, format ["%1/5 vehicle posts off the road, %2 on a street away from an approach", _offRoad, _onStreet]] call AIC_T_check;
 
 // --- the garrison takes its positions (the cycle every 5 s, up to 6 min)
+// (each squad walks the first 30 m and the last 150 of its way; the men still go to their positions by themselves)
 private _t0 = time;
+private _far = _squads select { private _p = (_gd get hashValue _x) getOrDefault ["defendPost", []]; count _p >= 2 && { ((leader _x) distance2D _p) > 180 } };
+private _walk = _far apply {
+    [_x, (_gd get hashValue _x) get "defendPost"] spawn { params ["_g", "_p"]; _g setVariable ["AIC_T_went", [_g, _p, 150, 30, 90] call AIC_T_shortcut] };
+};
+waitUntil { sleep 5; [_c] call AIC_fnc_monitorOrders; (_walk findIf { !scriptDone _x }) < 0 };
+private _went = { _x getVariable ["AIC_T_went", false] } count _far;
+[_id, _went >= (count _far) - 1, format ["%1 of the %2 squads with a long way set out for their posts by themselves", _went, count _far]] call AIC_T_check;
 private _fnc_allDone = { ((_recs + _vRecs) findIf { !((_x getOrDefault ["garrisonDone", false]) isEqualTo true) }) < 0 };
 // (one group or the other never gets there: enough of them, and no new one for a minute, will do, once the
 // vehicles that are looked at below had their time too)

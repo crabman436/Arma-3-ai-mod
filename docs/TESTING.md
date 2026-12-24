@@ -18,7 +18,7 @@ something failed. 2: it could not test (no game, not enough memory).
 
 | Level | When | What runs | Time |
 |---|---|---|---|
-| quick | after every change | lint, `hemtt check`, check of the test missions, the tests for the changed files, the saved battle situations if the change touches the general's planning | under a minute as a rule, two when the changed tests are longer |
+| quick | after every change | lint, `hemtt check`, check of the test missions, the tests for the changed files, the saved battle situations if the change touches the general's planning | a minute or two, a little more when the changed tests are longer |
 | merge | once before a merge | the same, every test of up to 40 s, more tests for the changed files, the small battle for 5 minutes with the watcher | @MERGE@ |
 | full | overnight, before a release | everything: long tests, whole battles, tests with headless clients | hours |
 
@@ -75,14 +75,24 @@ A test of more than a minute needs a reason in its first comment. If it needs
 headless clients or another mod, it says so in a line of its own under that
 comment: `// needs: HC=1` or `// needs: MODS=@ace`. Every test is named in the
 README, and `python tests/choose-tests.py --table` writes `tests/README.md` anew.
+Every test has its time in `tests/minutes.tsv` (`python tests/loop.py --only
+t_new --measure`): one without a time counts as three minutes, and the quick and
+the merge level leave it out. That is how an old fault got past a test that finds
+it in 24 seconds. `tests/lint-sqf.py` insists on the time.
 
 ## Does the loop still find anything?
 
 `python tests/prove.py` puts old, repaired bugs back in, one at a time, and notes
-which level catches each one: [tests/old-bugs](../tests/old-bugs/README.md). Run it
+which level catches each one: [tests/old-bugs](../tests/old-bugs/README.md). A bug
+counts as caught when a test is red twice with it and green without it. Run it
 after a change to the loop, to the choice of tests or to the harness. When a
 player or a battle finds a bug that quick and merge had missed, add its patch
 there together with the test that would have caught it.
+
+On 2026-12-24 the first round caught 10 of 15. The five others got a short test, a
+measured time or a rule of `tests/lint-sqf.py`, and since then all 15 are caught, 12
+of them by the quick level. So take the 15 as "none of these comes back", and the 10
+as the better guess for a bug nobody has seen yet.
 
 ## What a result is worth
 
@@ -90,6 +100,10 @@ there together with the test that would have caught it.
   tools say so. Do not write "tested" for it.
 - Do not loosen a check to make it green. If the test is wrong, say what is wrong
   with it and show it with the log.
+- A test that is red now and then teaches everybody to look away: repair it at
+  once. The usual reasons are two times compared for being exactly equal
+  (`time == x`: give it a few seconds), a measurement that goes on after the
+  event it was for, and a wait with a fixed length.
 - A new rule in the mod can make an old test ask for the wrong thing. Then the
   test changes in the same pull request as the rule, with the reason.
 - Name in the pull request what did not run. Someone has to know it.
