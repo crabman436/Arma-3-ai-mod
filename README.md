@@ -3255,7 +3255,7 @@ from the RPT:
   wait for the scout of their main attack (`t_main_squads`),
   an armed car in a base (`t_hunt`),
   an alarm that comes before the attack (`t_early_alarm`), for what the sentries see and not for what they
-  remember (`t_sentry_news`), and the help that
+  remember (`t_sentry_news`; one who shoots unseen: `t_hidden_shooter`), and the help that
   sets out with it (`t_alarm_help`),
   guns that stay manned (`t_keep_guns`), a mortar that gets another crew (`t_mortar_crew`), a place that keeps its posts when it
   sends squads away (`t_keep_posts`),

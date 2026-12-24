@@ -93,7 +93,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_regression.VR
 
-168 tests, 262 min.
+169 tests, 262 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -179,6 +179,7 @@ change needs: `python tests/choose-tests.py`.
 | t_hunt | 1.5 | somebody goes after an intruder (setting "huntIntruders", AIC_fnc_huntCycle / huntWatch): one enemy gun car drives into a base of ours |
 | t_early_alarm | 3.1 | the alarm comes early (setting "earlyAlarm") |
 | t_sentry_news | 9.0 | a sentry reports what he sees, not what he remembers (AIC_fnc_sentryWatch): an enemy in view of a town rings the alarm, and again a minute later while he stays |
+| t_hidden_shooter | 0.4 | AIC_fnc_sentryWatch: an enemy the sentries have seen, and who is out of their sight since the last alarm, is no news |
 | t_alarm_help | 0.1 | what an alarm is answered with (setting "earlyAlarm", AIC_fnc_buildTargets): four squads gather 980 m from a village, one man of each has been seen |
 | t_keep_guns | 4.6 | the guns of a place under attack stay manned (setting "keepGunsManned", AIC_fnc_manGuns / AIC_fnc_manGun): two squads hold a town with two machine guns, the first one mans both |
 | t_mortar_crew | ? | a mortar whose crew is dead gets another one (AIC_fnc_manMortars): two men of the squad near by, then the one of them who is left |
