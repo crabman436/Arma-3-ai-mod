@@ -2107,6 +2107,22 @@ def check_tests_in_readme(repo: pathlib.Path) -> list[str]:
     ]
 
 
+def check_settings_in_readme(repo: pathlib.Path, default_settings: dict[str, str]) -> list[str]:
+    """The README's table and the code name the same defaults. The tests switch on what they test, so none of them
+    sees a setting whose default was changed by accident."""
+    told: dict[str, str] = {}
+    for name, value in re.findall(r"^\|\s*`(\w+)`\s*\|\s*([^|]*?)\s*\|", (repo / "README.md").read_text(encoding="utf-8"), re.M):
+        if name in default_settings:
+            told.setdefault(name, value)
+    out = []
+    for name, value in default_settings.items():
+        if name not in told:
+            out.append(f"README.md: the setting `{name}` is missing in the table of settings")
+        elif re.sub(r"[`\"' ]", "", told[name]) != re.sub(r"[`\"' ]", "", value):
+            out.append(f"README.md: the default of `{name}` is {told[name]} there, but {value} in fn_defaultSettings.sqf")
+    return out
+
+
 def check_tests_have_a_time(repo: pathlib.Path) -> list[str]:
     """A test without a time counts as a long one: quick and merge would leave it out without a word."""
     rows = (repo / "tests" / "minutes.tsv").read_text(encoding="utf-8").splitlines()
@@ -2210,6 +2226,7 @@ def main() -> int:
     errors.extend(check_markdown_links(REPO))
     errors.extend(check_tests_in_readme(REPO))
     errors.extend(check_tests_have_a_time(REPO))
+    errors.extend(check_settings_in_readme(REPO, default_settings))
     errors.extend(check_stays_lists(REPO))
     errors.extend(check_situation_cycle(REPO))
     bash_errs, bash_warns = check_bash_syntax(REPO)

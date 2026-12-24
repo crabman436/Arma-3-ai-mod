@@ -65,6 +65,7 @@ EDITS = [
     ("addons/main/functions/core/fn_getSetting.sqf", "    Returns:", "    Gives:", "header missing `Returns` section"),
     ("addons/main/functions/core/fn_getCommander.sqf", "        0: SIDE - side", "        0: SIDE\n        1: SIDE - side", "the header describes 2"),
     ("addons/main/functions/core/fn_defaultSettings.sqf", None, "\nprivate _open = [1, 2;\n", "unclosed '['"),
+    ("addons/main/functions/core/fn_defaultSettings.sqf", '["dropsApart", true]', '["dropsApart", false]', "the default of `dropsApart` is true there, but false"),
     ("addons/main/config.cpp", "class AIC_fnc_hcReport {", "class AIC_fnc_getCommander {}; class AIC_fnc_hcReport {", "`AIC_fnc_getCommander` is never called"),
     (".hemtt/project.toml", "minor = 0", "minor = 7", "Version mismatch"),
     ("addons/main/script_component.hpp", None, "\n#define AIC_SEED_UNUSED 1\n", "unused macro `AIC_SEED_UNUSED`"),
