@@ -27,8 +27,9 @@
  *     ABOARD - in the truck; at a base they are gone for good.
  *   A prisoner whom a player has tied up with ACE's cable ties (ACE's unit
  *   variable "ace_captives_isHandcuffed") is that player's: no truck takes
- *   him, nobody leads him away and his own side does not free him. Once the
- *   ties are off he is an ordinary prisoner again.
+ *   him, nobody leads him away and his own side does not free him. ACE
+ *   takes "captive" from him together with the ties: the next cycle after
+ *   that makes him an ordinary prisoner again.
  *   Commander keys "surrendered" (own men who gave up) and
  *   "prisonersTaken" are counted for AIC_fnc_report.
  *
@@ -105,6 +106,12 @@ private _waiting = [];
     private _p = _x;
     private _men = _p call _fnc_men;
     if (_men isEqualTo []) then {continue};
+    // (cut loose by a player: ACE knows nothing of our captives)
+    {
+        if (captive _x) then {continue};
+        [_x, "setCaptive", true] call AIC_fnc_do;
+        if (isNull objectParent _x) then {[_x, "playMoveNow", "AmovPercMstpSsurWnonDnon"] call AIC_fnc_do};
+    } forEach _men;
     private _first = _men select 0;
     private _captor = _p get "captor";
     private _atBase = _captor isEqualTo _side && {(_bases findIf {((_x get "pos") distance2D _first) < ((_x getOrDefault ["radius", 300]) max 150)}) >= 0};
@@ -135,15 +142,20 @@ private _waiting = [];
         // their own people are there
         private _near = (_first nearEntities ["CAManBase", AIC_PRISONER_FREE]) select {alive _x && {!captive _x} && {(_x getVariable ["AIC_down", -1]) < 0}};
         private _theirs = _p get "side";
-        private _friends = _near select {(side group _x) isEqualTo _theirs};
+        private _friends = _near select {(side group _x) isEqualTo _theirs && {(group _x) isNotEqualTo (_p get "group")}};
         if (_friends isNotEqualTo [] && {(_near findIf {(side group _x) isEqualTo _captor}) < 0}) exitWith {
             // (a player is not given men he did not ask for, while there is somebody else to lead them)
             private _friend = _friends findIf {!((group _x) getVariable ["AIC_exclude", false]) && {((units group _x) findIf {isPlayer _x}) < 0}};
             private _to = group (_friends select (_friend max 0));
             if (_friend < 0 && {count ([_theirs] call AIC_fnc_getCommander) > 0}) then {
                 _to = _p get "group";
-                _to setVariable ["AIC_exclude", false, true];
-                _to setVariable ["AIC_prisoners", nil];
+                if (((units _to) findIf {alive _x && {_x call _fnc_tied}}) >= 0) then {
+                    // (it stays the group of those who are still tied)
+                    _to = createGroup [_theirs, true];
+                } else {
+                    _to setVariable ["AIC_exclude", false, true];
+                    _to setVariable ["AIC_prisoners", nil];
+                };
             };
             {
                 _x setVariable ["AIC_prisoner", nil];

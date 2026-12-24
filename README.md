@@ -2830,7 +2830,8 @@ empty, the enemies seen within 300 m are three times as strong and stand on all
 sides, and no other squad of its side is that near. The men put their weapons
 down and wait. A truck of the enemy commander fetches them, and at one of his
 bases they are gone for good. One you have tied up with ACE's cable ties is yours: no
-truck takes him away and nobody frees him. Men of their own side who get within 60 m while no
+truck takes him away and nobody frees him. Cut loose, he is a prisoner like the others
+again within half a minute. Men of their own side who get within 60 m while no
 captor is near free them; they join that squad, or are one of their own again when
 only a player is there and their side has a general. Prisoners no truck has come for after 20 minutes are
 taken off the map when no player is near. A squad with a player in it, or with
