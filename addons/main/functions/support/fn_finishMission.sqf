@@ -61,6 +61,7 @@ while {_rest > 0 && {alive _gun} && {alive gunner _gun} && {(_gun getVariable ["
     _tries = _tries + 1;
     _last = time;
     [_gun, "doArtilleryFire", [_aim, _mag, _rest]] call AIC_fnc_do;
+    (gunner _gun) setVariable ["AIC_shelling", time + AIC_SHELLED_TIME];
     _gun setVariable ["AIC_gunBusy", (_gun getVariable ["AIC_gunBusy", -1]) max (time + 15 + 4 * _rest)];
     ["finishMission (%1): %2 has reloaded, %3 of %4 rounds are still to come", [_side, typeOf _gun, _rest, _rounds]] call AIC_fnc_log;
     private _prep = _cmd getOrDefault ["prepFired", []];
