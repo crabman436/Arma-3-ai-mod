@@ -4,7 +4,7 @@
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "UNDERFIRE";
-private _c = [west, [["jevEnabled", false], ["useHeadlessClients", false], ["manageGarrisons", false], ["dynamicSimulation", false]]] call AIC_T_cmd;
+private _c = [west, [["jevEnabled", false], ["useHeadlessClients", false], ["manageGarrisons", false], ["manageDynSim", false]]] call AIC_T_cmd;
 private _far = 250; // m: "FiredNear" ends at 69 m
 // three squads far apart: shot at by the enemy, only seen by him, shot past by its own side
 private _own = [[-1500, 0], [0, 0], [1500, 0]] apply { [west, _x call AIC_T_at, 3] call AIC_T_squad };

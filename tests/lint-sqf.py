@@ -1605,6 +1605,7 @@ def check_sqf_files(
                         errors.append(f"{rel}:1: function header missing `{kw}` section")
             errors.extend(check_header_parameters(rel, text, code_only))
             errors.extend(check_group_flags(rel, nc))
+            errors.extend(check_player_distance(rel, nc))
 
         # 6) AIC_fnc_do commands and literal "batch" op arrays vs cmdTable
         for m in re.finditer(r"\]\s*call\s+AIC_fnc_do\b", code_only):
@@ -1983,6 +1984,15 @@ def check_group_flags(rel: str, nc: str) -> list[str]:
             ln = nc.count("\n", 0, m.start()) + 1
             errors.append(f"{rel}:{ln}: copies group flags, but not {', '.join(missing)}")
     return errors
+
+
+def check_player_distance(rel: str, nc: str) -> list[str]:
+    # allPlayers holds the headless clients as well: a logic that stands where the mission maker put it
+    return [
+        f"{rel}:{ln}: a headless client counts as a player near by: (allPlayers - entities \"HeadlessClient_F\")"
+        for ln, line in enumerate(nc.split("\n"), 1)
+        if re.search(r"\ballPlayers\s+findIf\b.*\bdistance", line)
+    ]
 
 
 def check_tests_in_readme(repo: pathlib.Path) -> list[str]:

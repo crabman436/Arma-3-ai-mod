@@ -104,7 +104,17 @@ private _fnc_up = { params ["_h", "_z"]; (getPosATL _h) vectorAdd [0, 0, _z] };
 [_houses select 2, [_houses select 2, 22] call _fnc_up, true] call AIC_fnc_postReach;
 [_id, ([_houses select 2] call AIC_fnc_postReach) > 22 && { abs (([_house] call AIC_fnc_postReach) - 19) < 0.1 }, "until somebody gets up there in one of that kind; the house where a man failed stays closed"] call AIC_T_check;
 _t = time;
-waitUntil { sleep 1; [_climber, _climber getVariable ["AIC_garrisonHalt", [0, 0, 0]]] call _fnc_off < 3 || { time - _t > 90 } };
+private _way = [];
+waitUntil {
+    sleep 1;
+    // (what he does meanwhile, for a run in which he does not get there)
+    if ((time - _t) >= 6 * count _way) then {
+        private _p = _climber getVariable ["AIC_garrisonPos", [0, 0, 0]];
+        _way pushBack format ["%1 s: %2 m up, %3 m from the place %4 m up, given up %5, ready %6, %7, %8 km/h, %9 m from the house", round (time - _t), ((getPosATL _climber) select 2) toFixed 1, ([_climber, _p] call _fnc_off) toFixed 1, (_p select 2) toFixed 1, _climber getVariable ["AIC_garrisonMoves", 0], unitReady _climber, behaviour _climber, round abs speed _climber, round (_climber distance2D _house)];
+    };
+    [_climber, _climber getVariable ["AIC_garrisonHalt", [0, 0, 0]]] call _fnc_off < 3 || { time - _t > 90 }
+};
+{ diag_log text format ["AIC_TEST|ARRIVE|TRACE|%1", _x]; } forEach _way;
 [_id, ([_climber, _climber getVariable ["AIC_garrisonHalt", [0, 0, 0]]] call _fnc_off) < 3, format ["he stands at it %1 s later (%2 m up)", round (time - _t), ((getPosATL _climber) select 2) toFixed 1]] call AIC_T_check;
 AIC_ns deleteAt "postReach";
 { deleteVehicle _x; } forEach _houses;

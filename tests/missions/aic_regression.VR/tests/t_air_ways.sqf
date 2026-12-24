@@ -4,7 +4,7 @@
 // (AIC_fnc_transportCycle). The three places and the flight are the ones of a battle on Altis in
 // which a helicopter was shot down over the town it flew to
 private _id = "AIRWAYS";
-private _c = [west, [["safeFlights", true], ["useParadrop", false], ["useAirlift", false], ["useFastRope", false], ["heliTransportDistance", 1000], ["transportMinDistance", 1000], ["manageGarrisons", false]]] call AIC_T_cmd;
+private _c = [west, [["safeFlights", true], ["useHeadlessClients", false], ["useParadrop", false], ["useAirlift", false], ["useFastRope", false], ["heliTransportDistance", 1000], ["transportMinDistance", 1000], ["manageGarrisons", false]]] call AIC_T_cmd;
 private _gd = _c get "groupData";
 private _set = _c get "settings";
 private _town = [-1000, -1000] call AIC_T_at;
@@ -35,7 +35,7 @@ private _t0 = diag_tickTime;
 private _via = [_c, _from, _to, false, true] call AIC_fnc_flightPath;
 private _ms = (diag_tickTime - _t0) * 1000;
 private _new = [[_from, _via, _to] call _fnc_way] call _fnc_dists;
-[_id, (_straight select 0) < 400, format ["setup: the straight way leads over the town (m from the three places: %1; the detour without the setting: %2)", _straight, _before]] call AIC_T_check;
+[_id, (_straight select 1) < 495, format ["setup: the straight way leads too near the place in the north-east (m from the three places: %1, 495 or more is asked there; the detour without the setting: %2)", _straight, _before]] call AIC_T_check;
 // (the LZ is 707 m from the middle of the town: 0.8 of that, the others their radius and 300 m)
 [_id, _via isNotEqualTo [] && {(_new select 0) >= 560} && {(_new select 1) >= 495} && {(_new select 2) >= 495}, format ["the way to an LZ behind the town keeps clear of all three places (%1 m; 560, 495, 495 or more), %2 ms", _new, round _ms]] call AIC_T_check;
 private _home = [[_to, [_c, _to, _from, false, true] call AIC_fnc_flightPath, _from] call _fnc_way] call _fnc_dists;
@@ -68,15 +68,18 @@ private _got = [[0, 1e6, true], [600, 1e6, true], [900, 1e6, true], [0, 850, tru
 [_id, _got isEqualTo ["helicopter", "truck", "helicopter", "truck", "helicopter", "helicopter"],
     format ["who comes: nobody near, enemy 600 m, 900 m, enemy 650 m before our place, 1000 m, setting off: %1", _got]] call AIC_T_check;
 
-// a helicopter that does not take off (no fuel left after the order)
+// a helicopter that does not take off: its pilot stays where he is
 _set set ["safeFlights", true];
 {_c set [_x, []]} forEach ["threats", "knownEnemies"];
 _c deleteAt "transportPool";
 private _hRec = _gd get hashValue (_heli select 1);
 private _sRec = _gd get hashValue _sq;
-(_heli select 0) setFuel 0;
 private _ok = [_c, _heli select 1, _sq, _goal, "ATTACK", _goal, ""] call AIC_fnc_orderTransport;
+// (not by an empty tank: then it cannot move at all, and the ride is called off for that at once)
+private _air = _heli select 0;
+(driver _air) disableAI "MOVE";
 sleep 1;
+[_id, _ok && {canMove _air} && {(fuel _air) > 0.5} && {(_sRec getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"} && {[_air] call AIC_fnc_isLanded}, format ["setup: the ride is on (%1, the squad: %2), the helicopter could fly and stands on its pad (fuel %3)", _ok, _sRec getOrDefault ["task", ""], (fuel _air) toFixed 2]] call AIC_T_check;
 [_c] call AIC_fnc_transportCycle;
 private _early = "airStart" in _hRec;
 _sRec set ["phaseTime", time - 100];
@@ -86,3 +89,24 @@ _hRec set ["airStart", time - 100];
 [_c] call AIC_fnc_transportCycle;
 private _task = _sRec getOrDefault ["task", ""];
 [_id, _ok && {!_early} && {_started} && {_task isNotEqualTo "TRANSPORTED"}, format ["a helicopter that stays on its pad is started again after 90 s (%1, at once: %2) and called off 90 s later (the squad: %3)", _started, _early, _task]] call AIC_T_check;
+
+// measured, not checked: a pilot waits on his pad for men who are ordered into his helicopter far away (what
+// AIC_fnc_rideGetIn has cured). Does he take off by himself, and if not, does the second start get him into the air?
+(driver _air) enableAI "MOVE";
+private _fnc_up = {
+    params ["_max"];
+    private _t1 = time;
+    waitUntil {sleep 1; ((getPosATL _air) select 2) > 10 || {time - _t1 > _max}};
+    if (((getPosATL _air) select 2) > 10) then {round (time - _t1)} else {-1}
+};
+_ok = [_c, _heli select 1, _sq, _goal, "ATTACK", _goal, ""] call AIC_fnc_orderTransport;
+{_x assignAsCargo _air} forEach units _sq;
+(units _sq) orderGetIn true;
+private _alone = [60] call _fnc_up;
+private _again = -1;
+if (_alone < 0) then {
+    _sRec set ["phaseTime", time - 100];
+    [_c] call AIC_fnc_transportCycle;
+    _again = [60] call _fnc_up;
+};
+diag_log text format ["AIC_TEST|%1|RESULT|men ordered in 900 m away (ordered: %2, still a ride: %3, started again: %4)|in the air by itself after %5 s, after the second start after %6 s (-1: not in 60 s)", _id, _ok, (_sRec getOrDefault ["task", ""]) isEqualTo "TRANSPORTED", "airStart" in _hRec, _alone, _again];

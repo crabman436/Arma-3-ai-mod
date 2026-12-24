@@ -3,7 +3,8 @@
  * Description:
  *   Checks whether a magazine class holds lethal combat ammunition. Returns
  *   false for empty names or magazines whose lowercase class name contains
- *   smoke, flare, chaff, or laserbatteries. Otherwise resolves
+ *   smoke, flare, chaff, or laserbatteries, or whose ammunition hurts nobody
+ *   (AIC_fnc_magKind "SMOKE", "ILLUM" or "NONE"). Otherwise resolves
  *   CfgMagazines >> _mag >> "ammo" and checks CfgAmmo for hit > 0 or
  *   indirectHit > 0, following submunitionAmmo (string or array of strings,
  *   skipping empty/non-string entries) up to depth 2. With optional
@@ -31,7 +32,10 @@ private _cache = AIC_ns getOrDefault [["combatMagClasses", "combatMagGroundClass
 if (_mag in _cache) exitWith { _cache get _mag };
 private _cmWords = ["smoke", "flare", "chaff", "laserbatteries"];
 private _mLow = toLowerANSI _mag;
-if ((_cmWords findIf { (_mLow find _x) >= 0 }) >= 0) exitWith { _cache set [_mag, false]; false };
+if ((_cmWords findIf { (_mLow find _x) >= 0 }) >= 0 || { ([_mag] call AIC_fnc_magKind) in ["SMOKE", "ILLUM", "NONE"] }) exitWith {
+    _cache set [_mag, false];
+    false
+};
 
 private _ammo = getText (configFile >> "CfgMagazines" >> _mag >> "ammo");
 if (_ammo isEqualTo "") exitWith { _cache set [_mag, false]; false };

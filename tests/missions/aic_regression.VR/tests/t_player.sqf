@@ -1,7 +1,8 @@
 // real players (runner HC=N): the headless client takes over a soldier
 // (selectPlayer), the server then sees a player in him. F01: no CAS on top of
 // him; F10: a marching squad he joins is released; F11: his group is not
-// split; F12: a helicopter he flies is no longer served by a supply truck
+// split; F12: a helicopter he flies is no longer served by a supply truck; and
+// a squad whose player has gone is left alone for a while (he may be back)
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "PLAYER";
@@ -128,4 +129,23 @@ sleep 1;
 [_c, [_sq]] call AIC_fnc_splitPassengers;
 sleep 0.5;
 [_id, count units _sq < _was - 1, format ["F11: without him it is (%1 men left with the truck)", count units _sq]] call AIC_T_check;
+
+// ---------------------------------------------------------------- his squad is still his while he waits for his respawn
+private _his = [west, [1500, -1500] call AIC_T_at, 4] call AIC_T_squad;
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+private _was2 = (hashValue _his) in _gd;
+private _chief = leader _his;
+_ok = [_chief] call _fnc_take;
+[_c] call AIC_fnc_registerGroups;
+[_id, _was2 && { _ok } && { !((hashValue _his) in _gd) }, "a squad a player takes over is released"] call AIC_T_check;
+[_chief] call _fnc_back;
+_his setGroupOwner 2;
+_t = time;
+waitUntil { sleep 0.2; local _his || { time - _t > 20 } };
+[_c] call AIC_fnc_registerGroups;
+[_id, local _his && { !isPlayer _chief } && { !((hashValue _his) in _gd) }, "right after he has gone nobody takes it"] call AIC_T_check;
+_his setVariable ["AIC_playerAt", time - 121 - (getMissionConfigValue ["respawnDelay", 0])];
+[_c] call AIC_fnc_registerGroups;
+[_id, (hashValue _his) in _gd, "two minutes later the general commands it"] call AIC_T_check;
 [_id, ([] call AIC_fnc_hcOwners) isNotEqualTo [], "the client is a headless client again"] call AIC_T_check;

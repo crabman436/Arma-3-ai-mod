@@ -3,8 +3,8 @@
 // 1000 m to a place they are to hold:
 //   A  a machine gun team 350 m beside the way, setting on: marches through;
 //   B  the same, setting off: ends the march at the first contact and creeps;
-//   C  the team is 120 m beside the way, setting on: ends the march at once (the men
-//      take cover), and marches on when the enemy is gone.
+//   C  the team is 120 m beside the way and near from the start (AIC_MARCH_CONTACT, 250 m), setting on:
+//      ends the march at once (the men take cover), and marches on when the enemy is gone.
 // At the end A loses a man: that fire is aimed too well, the march ends.
 // Nobody dies before that. Then what counts as contact. About 5 1/2 minutes.
 private _id = "STEADY";
@@ -14,7 +14,7 @@ private _off = [east, [["cacheDistance", 0], ["fortifyObjectives", false], ["use
 
 private _lanes = [];
 {
-    _x params ["_name", "_c", "_dx", "_beside"];
+    _x params ["_name", "_c", "_dx", "_beside", "_ahead"];
     private _from = [_dx, -900] call AIC_T_at;
     private _to = _from vectorAdd [0, 1000, 0];
     _to = [_to select 0, _to select 1, 0];
@@ -23,7 +23,7 @@ private _lanes = [];
     _obj set ["owner", _side];
     private _g = [_side, _from, 8] call AIC_T_squad;
     private _e = createGroup [independent, true];
-    { _e createUnit [_x, _from vectorAdd [_beside, 300 + 6 * _forEachIndex, 0], [], 0, "NONE"]; } forEach ["I_Soldier_AR_F", "I_Soldier_AR_F", "I_Soldier_M_F"];
+    { _e createUnit [_x, _from vectorAdd [_beside, _ahead + 6 * _forEachIndex, 0], [], 0, "NONE"]; } forEach ["I_Soldier_AR_F", "I_Soldier_AR_F", "I_Soldier_M_F"];
     { _x disableAI "PATH"; _x setDir 270; _x allowDamage false; _x addMagazines [(primaryWeaponMagazine _x) select 0, 6]; } forEach (units _e);
     _e setCombatMode "RED";
     private _lane = createHashMapFromArray [
@@ -41,7 +41,7 @@ private _lanes = [];
         }];
     } forEach (units _g);
     _lanes pushBack _lane;
-} forEach [["A", _on, -2200, 350], ["B", _off, 0, 350], ["C", _on, 2200, 120]];
+} forEach [["A", _on, -2200, 350, 300], ["B", _off, 0, 350, 300], ["C", _on, 2200, 120, 150]];
 sleep 1;
 { [_x] call AIC_fnc_registerGroups; [_x] call AIC_fnc_updateGroups; } forEach [_on, _off];
 {
@@ -91,7 +91,8 @@ while { time - _t0 < 270 && { (_a get "at") < 0 || { (_cc get "again") < 0 } } }
 [_id, (_a get "at") >= 0 && { (_a get "ended") < 0 }, format ["A: fire from 350 m, marches on: 550 m after %1 s", round (_a get "at")]] call AIC_T_check;
 [_id, (_b get "ended") >= 0 && { (_b get "way") < 0.8 * (_a get "way") || { (_b get "at") > 1.2 * (_a get "at") } }, format ["B: setting off, the march ends and the squad comes less far (%1 m)", round (_b get "way")]] call AIC_T_check;
 private _late = (_cc get "ended") - (_cc get "shotAt");
-[_id, (_cc get "ended") >= 0 && { _late < 6 }, format ["C: enemy 120 m off, the march ends %1 s after the first bullet", _late toFixed 1]] call AIC_T_check;
+// (AIC_fnc_monitorOrders looks every 5 s here: two looks)
+[_id, (_cc get "ended") >= 0 && { _late < 10 }, format ["C: enemy 120 m off, the march ends %1 s after the first bullet", _late toFixed 1]] call AIC_T_check;
 private _wait = (_cc get "again") - (_cc get "gone");
 [_id, (_cc get "again") >= 0 && { _wait < 60 }, format ["C: the enemy is gone, the squad marches on after %1 s", round _wait]] call AIC_T_check;
 
@@ -105,7 +106,7 @@ sleep 2;
 [_id, !(_g getVariable ["AIC_marching", false]) && { (leader _g) checkAIFeature "AUTOCOMBAT" }, "A: a man killed, the march ends at once"] call AIC_T_check;
 
 // --- what is contact and what is not, for a squad that only looks north
-private _p = [6000, 0] call AIC_T_at;
+private _p = [3400, -3400] call AIC_T_at;
 private _d = [west, _p, 4] call AIC_T_squad;
 _d setCombatMode "BLUE";
 _d setFormDir 0;
@@ -153,3 +154,51 @@ while { time - _t0 < 10 && { (_d getVariable ["AIC_closeAt", -1]) < 0 } } do {
 };
 [_id, (_d getVariable ["AIC_closeAt", -1]) >= 0, format ["a shot from 35 m is noted right after a hit from far away (after %1 s)", round (time - _t0)]] call AIC_T_check;
 { deleteVehicle _x; } forEach (units _near);
+
+// and an enemy seen close by is contact although another one was seen far away a moment ago: a man of
+// his own, on the march, looks north and sees one 120 m off. When the engine tells of him (EnemyDetected;
+// this handler comes after the mod's own) and he is real contact, the march has to be over at once.
+// No reveal, the man has to see him himself. Three tries; without any such event nothing is judged
+private _w = [west, [-3400, -3400] call AIC_T_at, 1] call AIC_T_squad;
+private _lone = leader _w;
+_w setCombatMode "BLUE";
+_w setFormDir 0;
+_lone setDir 0;
+_lone disableAI "PATH";
+_lone allowDamage false;
+sleep 1;
+[_on] call AIC_fnc_registerGroups;
+private _recW = (_on get "groupData") getOrDefault [hashValue _w, createHashMap];
+_recW set ["task", "DEFEND"];
+AIC_T_seenW = [];
+_w addEventHandler ["EnemyDetected", {
+    params ["_g"];
+    AIC_T_seenW pushBack [[_g] call AIC_fnc_marchContact, _g getVariable ["AIC_marching", false]];
+}];
+private _marches = true;
+for "_try" from 1 to 3 do {
+    if ((AIC_T_seenW findIf { _x select 0 }) >= 0) then { break };
+    { _w setVariable [_x, nil]; } forEach ["AIC_closeAt", "AIC_lossAt", "AIC_hitAt"];
+    [_w, true] call AIC_fnc_setMarch;
+    _marches = _marches && { _w getVariable ["AIC_marching", false] };
+    // (as if one far away had been seen just now, again and again)
+    _w setVariable ["AIC_seenAt", time];
+    private _one = [independent, (getPosATL _lone) vectorAdd [0, 120, 0], 1] call AIC_T_squad;
+    _one setCombatMode "BLUE";
+    { _x disableAI "ALL"; _x allowDamage false; } forEach (units _one);
+    _t0 = time;
+    while { time - _t0 < 20 && { (AIC_T_seenW findIf { _x select 0 }) < 0 } } do {
+        _w setVariable ["AIC_seenAt", time];
+        sleep 0.5;
+    };
+    { deleteVehicle _x; } forEach (units _one);
+    sleep 1;
+};
+private _real = AIC_T_seenW select { _x select 0 };
+if (_real isEqualTo []) then {
+    [_id, format ["he did not see one 120 m off by himself in three tries, nothing to judge (events [contact, still on the march]: %1)", AIC_T_seenW]] call AIC_T_skip;
+} else {
+    [_id, _marches && { (_real findIf { _x select 1 }) < 0 }, format ["an enemy seen 120 m off ends the march right after one was seen far away (events [contact, still on the march]: %1)", AIC_T_seenW]] call AIC_T_check;
+};
+AIC_T_seenW = nil;
+{ deleteVehicle _x; } forEach (units _w);

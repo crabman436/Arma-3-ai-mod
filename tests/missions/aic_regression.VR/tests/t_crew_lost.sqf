@@ -2,7 +2,8 @@
 // gunship and the driver of a truck fall back instead of attacking on foot, and stay out of the
 // plans; a crew at the base stays there until the base falls. Not meant: a squad whose car is gone,
 // also with three men left; a crew that rests beside its car; one that is towed along
-// with its APC. But one that waits for its APC at the base is no infantry either
+// with its APC. But one that waits for its APC at the base is no infantry either.
+// And an APC whose commander and driver died in their seats gets new ones at the base, in these seats
 private _id = "CREWLOST";
 private _basePos = [-2500, 0] call AIC_T_at;
 private _m = createMarker ["aic_base_west", _basePos];
@@ -129,6 +130,15 @@ for "_i" from 1 to 4 do { _pilots createUnit ["B_Soldier_F", getPosATL leader _p
 [_c] call AIC_fnc_updateGroups;
 [_id, !(_pilots call _fnc_lost), format ["with four more men they are a squad (%1 men)", count units _pilots]] call AIC_T_check;
 
+// --- setting "crewsGoHome" off: a driver without his truck is treated like everybody else
+private _on = (_crews select 1) call _fnc_lost;
+(_c get "settings") set ["crewsGoHome", false];
+[_c] call AIC_fnc_updateGroups;
+private _off = (_crews select 1) call _fnc_lost;
+(_c get "settings") set ["crewsGoHome", true];
+[_c] call AIC_fnc_updateGroups;
+[_id, _on && { !_off } && { (_crews select 1) call _fnc_lost }, format ["the setting switches it off and on (%1, off %2)", _on, _off]] call AIC_T_check;
+
 // --- a new vehicle: a crew again
 private _truck2 = createVehicle ["B_Truck_01_transport_F", _basePos getPos [60, 90], [], 0, "NONE"];
 private _driver = leader (_crews select 2);
@@ -143,3 +153,24 @@ private _kmh = round speed _truck2;
 _truck2 setVelocity [0, 0, 0];
 _new = [_c, _crews select 2, _base getOrDefault ["id", ""]] call AIC_fnc_refillGroup;
 [_id, _new > 0, format ["and gets new men again (%1; %2 there, full with %3, it drove at %4 km/h)", _new, count units (_crews select 2), _r getOrDefault ["initialSize", 0], _kmh]] call AIC_T_check;
+
+// --- an APC at the base, its commander and driver dead in their seats
+(["B_APC_Wheeled_01_cannon_F", _basePos getPos [80, 270]] call AIC_T_veh) params ["_apc", "_apcMen"];
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+private _seat = (fullCrew [_apc, "", false]) select { (_x select 0) isEqualTo (commander _apc) };
+private _path = (_seat param [0, []]) param [3, []];
+private _full = count units _apcMen;
+private _dead = [commander _apc, driver _apc];
+{ _x setDamage 1 } forEach _dead;
+// (the engine may take a while to name another leader)
+_apcMen selectLeader (gunner _apc);
+private _since = time;
+waitUntil { sleep 1; alive (leader _apcMen) || { time - _since > 10 } };
+[_c] call AIC_fnc_updateGroups;
+_new = [_c, _apcMen, _base getOrDefault ["id", ""]] call AIC_fnc_refillGroup;
+_since = time;
+waitUntil { sleep 1; ({ alive _x } count (crew _apc)) >= _full || { time - _since > 40 } };
+[_id, _full == 3 && { _new == 2 } && { alive (driver _apc) } && { _path isNotEqualTo [] } && { alive (_apc turretUnit _path) },
+    format ["an APC whose commander and driver were killed has new ones in their seats after %1 s (%4 new men; the commander's seat was %2; now %3)", round (time - _since), _seat apply { _x select [1, 4] }, (fullCrew [_apc, "", false]) apply { _x select [1, 4] }, _new]] call AIC_T_check;

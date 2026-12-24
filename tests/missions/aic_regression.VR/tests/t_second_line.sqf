@@ -70,6 +70,7 @@ private _fnc_of = { params ["_o", "_key"]; (([_c] call AIC_fnc_garrisonStatus) g
 [_a, "present"] call _fnc_of;
 [[_a get "pos", 40] call _fnc_threat] call _fnc_threats;
 { deleteVehicle _x } forEach (units (_ofA select 0));
+sleep 0.5; // (until then they may still count as alive)
 [_c] call AIC_fnc_updateGroups;
 private _left = [_a, "present"] call _fnc_of;
 [] call _fnc_threats; // (nobody seen there for a while)
@@ -117,6 +118,7 @@ private _r = _gone call _fnc_rec;
 // --- the planner in the same situation: nobody gets a second order, the base is not emptied -----
 // (nobody is on his way to A any more)
 { deleteVehicle _x } forEach (units _gone);
+sleep 0.5;
 [_c] call AIC_fnc_updateGroups;
 _c set ["stance", "OFFENSIVE"];
 _a set ["estPower", 60];
@@ -150,13 +152,16 @@ _line = call _fnc_line;
 _l set ["isBase", false];
 // (a scout has looked at A since: no more than he found; before the loss it does not count)
 private _fnc_scouted = {
-    params ["_at", "_est"];
-    { _a set _x } forEach [["reconTime", _at], ["reconContacts", 2], ["estPower", _est]];
+    params ["_at", "_est", ["_watched", true]];
+    { _a set _x } forEach [["reconTime", _at], ["reconContacts", 2], ["reconWatched", _watched], ["estPower", _est]];
     [(call _fnc_line) select 0, [_l, "surplus"] call _fnc_of]
 };
 private _looks = [[_a get "lostTime", 60] call _fnc_scouted, [_a get "lostTime", 5] call _fnc_scouted, [_a get "lostTime", 0] call _fnc_scouted, [(_a get "lostTime") - 1, 0] call _fnc_scouted];
 [_id, (_looks apply { _x select 0 }) isEqualTo [_much, 5, 0, _much] && { ((_looks select 2) select 1) > 7 } && { ((_looks select 0) select 1) < 0 },
     format ["a scout found 60, 5 or nobody at A, or was there before it was lost: L wants %1 more and can spare %2", _looks apply { _x select 0 }, _looks apply { _x select 1 }]] call AIC_T_check;
+private _least = ([_a get "lostTime", 5, false] call _fnc_scouted) select 0;
+[_id, _least == round (AIC_LOST_TO_SEEN * _most), format ["he left with the first 5 he saw: half of the garrison still counts (%1)", _least]] call AIC_T_check;
+[(_a get "lostTime") - 1, 0] call _fnc_scouted;
 _line = call _fnc_line;
 _a set ["lostTime", time - AIC_LOST_LATELY - 1];
 [_id, _line isEqualTo [_much, 0, 0, 0] && { (call _fnc_line) isEqualTo [0, 0, 0, 0] } && { ([_l, "surplus"] call _fnc_of) > 7 },
@@ -173,6 +178,7 @@ sleep 1;
 [_m, "present"] call _fnc_of;
 private _all = _m getOrDefault ["guardMost", 0];
 { deleteVehicle _x } forEach (units (_ofM deleteAt 3));
+sleep 0.5;
 [_c] call AIC_fnc_updateGroups;
 [] call _fnc_threats;
 private _there = [_m, "present"] call _fnc_of;

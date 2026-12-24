@@ -10,8 +10,9 @@
  *     artilleryScanner = 1                   -> ARTY
  *     StaticWeapon                           -> STATIC
  *     Wheeled_APC_F / Tracked_APC            -> MECH
- *     Tank (APC subcategory or >= 6 seats)   -> MECH
- *     Tank                                   -> ARMOR
+ *     Tank the editor lists with the tanks   -> ARMOR
+ *     Tank (APC / IFV subcategory or >= 6 seats) -> MECH
+ *     other Tank                             -> ARMOR
  *     anything else                          -> MOTOR
  *
  * Parameters:
@@ -45,8 +46,12 @@ private _type = call {
     if (_veh isKindOf "StaticWeapon") exitWith {"STATIC"};
     if (_veh isKindOf "Wheeled_APC_F" || {_veh isKindOf "Tracked_APC"}) exitWith {"MECH"};
     if (_veh isKindOf "Tank") exitWith {
+        // (the editor's own list or one of another mod: "rhs_EdSubcat_ifv", "CUP_EdSubCat_APC_...";
+        // a tank with seats behind, like the Slammer, is still a tank)
+        private _list = toLowerANSI getText (_cfg >> "editorSubcategory");
+        if ("tank" in _list) exitWith {"ARMOR"};
         ["ARMOR", "MECH"] select (
-            getText (_cfg >> "editorSubcategory") == "EdSubcat_APCs"
+            "_apc" in _list || {"_ifv" in _list}
             || {getNumber (_cfg >> "transportSoldier") >= 6}
         )
     };

@@ -11,7 +11,8 @@
  *     ABOARD - in a truck on the way to a base.
  *   1. A medic within AIC_WOUND_HELP m gets him on his feet, else anybody
  *      of his side stops the bleeding; own squad first, not while the
- *      helper's squad was hit in the last AIC_WOUND_CALM s.
+ *      helper's squad was hit in the last AIC_WOUND_CALM s. A bleeding man
+ *      with nobody that near: AIC_fnc_woundedSearch (setting "woundedSearch").
  *   2. Those left lying are fetched: a truck (AIC_fnc_errandStart, kind
  *      "EVAC") drives there when no enemy is known near by, takes all it
  *      has room for and brings them to a base. With setting "woundedPoint"
@@ -27,6 +28,10 @@
  *      fetched who have less than AIC_RIDES_DYING s to live.
  *   3. At a base he goes back to his squad if it is there, else he counts as
  *      a man in store (AIC_fnc_baseStock) and comes back as a replacement.
+ *   What became of each stands in the commander key "woundedLog", the last
+ *   AIC_NEED_LOG_MAX: [squad, time he went down, time it was over, "up" /
+ *   "store" / "bled" (untreated) / "waited" (bandaged, nobody fetched him) /
+ *   "killed"].
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -140,6 +145,10 @@ private _fetching = [];
     [_cmd, _x] call AIC_fnc_errandEnd;
 } forEach _records;
 if (_list isEqualTo []) exitWith {0};
+// (kept for "woundedLog": "since" starts again with every state)
+{
+    if !("downAt" in _x) then {_x set ["downAt", _x get "since"]; _x set ["squad", groupId (_x get "group")]};
+} forEach _list;
 
 // ---------------------------------------------------------------------------
 // each man
@@ -148,7 +157,10 @@ if (_list isEqualTo []) exitWith {0};
 private _helpers = [];
 if (_on && {(_list findIf {(_x get "state") in ["BLEED", "STABLE"]}) >= 0}) then {
     {
-        if (!((_x getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH"]) || {(_now - (_x getOrDefault ["lastHit", -1e6])) < AIC_WOUND_CALM}
+        private _type = _x getOrDefault ["type", ""];
+        // (a tank with a squad in its group: more men than its crews)
+        if (!(_type in ["INF", "MOTOR", "MECH"] || {_type isEqualTo "ARMOR" && {({alive _x} count (units (_x get "group"))) > AIC_CREW_MEN * ((count (_x getOrDefault ["ownVehicles", []])) max 1)}})
+            || {(_now - (_x getOrDefault ["lastHit", -1e6])) < AIC_WOUND_CALM}
             || {(_x getOrDefault ["cache", []]) isNotEqualTo []} || {(_x getOrDefault ["task", ""]) in ["TRANSPORTED", "RETREAT"]}) then {continue};
         private _l = [_x get "group", false] call AIC_fnc_groupLeader;
         if ((_list findIf {(_x get "state") in ["BLEED", "STABLE"] && {((_x get "unit") distance2D _l) < 2 * AIC_WOUND_HELP}}) < 0) then {continue};
@@ -162,6 +174,7 @@ if (_on && {(_list findIf {(_x get "state") in ["BLEED", "STABLE"]}) >= 0}) then
     } forEach _records;
 };
 private _waiting = [];
+private _alone = [];
 {
     private _e = _x;
     private _u = _e get "unit";
@@ -215,11 +228,21 @@ private _waiting = [];
         [_cmd, _base, "men", -1] call AIC_fnc_baseStock;
         _cmd set ["broughtBack", (_cmd getOrDefault ["broughtBack", 0]) + 1];
         _e set ["state", "GONE"];
+        _e set ["end", "store"];
         deleteVehicle _u;
         continue;
     };
     if ((_now - (_e get "since")) > ([AIC_WOUND_BLEED, AIC_WOUND_WAIT] select (_state isEqualTo "STABLE"))) then {
         _u setDamage 1;
+        _e set ["end", ["bled", "waited"] select (_state isEqualTo "STABLE")];
+        private _far = selectMin ([1e9] + (_records apply {
+            private _l = [_x get "group", false] call AIC_fnc_groupLeader;
+            if (isNull _l || {!isNull objectParent _l}) then {1e9} else {_l distance2D _u}
+        }));
+        private _enemy = [_cmd, _pos, 1000] call AIC_fnc_nearestThreat;
+        ["%1: a wounded man of %2 dies at %3, %4 for %5 s; nearest squad on foot %6 m away, nearest known enemy %7", [_side, _e get "squad", mapGridPosition _pos,
+            ["untreated", "bandaged, but nobody fetched him,"] select (_state isEqualTo "STABLE"), round (_now - (_e get "since")), round _far,
+            if (_enemy isEqualTo []) then {"more than 1000 m"} else {format ["%1 m", round (_enemy distance2D _pos)]}]] call AIC_fnc_log;
         continue;
     };
     // where the wounded near him are brought together
@@ -256,8 +279,11 @@ private _waiting = [];
         [_cmd, _e, _best select 0, _best select 1] spawn AIC_fnc_treatMan;
         continue;
     };
+    // (somebody near him who has just tried it tries again)
+    if (_state isEqualTo "BLEED" && {(_helpers findIf {((_x select 0) distance2D _u) < AIC_WOUND_HELP}) < 0}) then {_alone pushBack _e};
     if (_i < 0 && {_state isEqualTo "STABLE" || {(_now - (_e get "since")) > 120}}) then {_waiting pushBack _e};
 } forEach _list;
+[_cmd, _alone] call AIC_fnc_woundedSearch;
 
 // ---------------------------------------------------------------------------
 // one more truck for those left lying
@@ -300,5 +326,13 @@ if (_bases isNotEqualTo []) then {
 };
 
 // (men go down while this runs: only what is finished is taken out, at once)
-isNil {_cmd set ["wounded", (_cmd getOrDefault ["wounded", []]) select {!((_x get "state") in ["UP", "GONE"])}]};
+isNil {
+    private _log = _cmd getOrDefault ["woundedLog", [], true];
+    _cmd set ["wounded", (_cmd getOrDefault ["wounded", []]) select {
+        private _over = (_x get "state") in ["UP", "GONE"];
+        if (_over) then {_log pushBack [_x getOrDefault ["squad", ""], _x getOrDefault ["downAt", _x get "since"], _now, _x getOrDefault ["end", ["killed", "up"] select ((_x get "state") isEqualTo "UP")]]};
+        !_over
+    }];
+    if (count _log > AIC_NEED_LOG_MAX) then {_log deleteRange [0, (count _log) - AIC_NEED_LOG_MAX]};
+};
 count (_cmd get "wounded")

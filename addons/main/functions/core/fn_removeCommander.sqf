@@ -70,7 +70,7 @@ private _toWake = (_cmd getOrDefault ["groups", []]) select { _x isEqualType grp
 {
     _toWake pushBackUnique (_x getOrDefault ["group", grpNull]);
     _x set ["parked", false];
-    [_x, _x getOrDefault ["group", grpNull]] call AIC_fnc_letGo;
+    [_x, _x getOrDefault ["group", grpNull], true] call AIC_fnc_letGo;
     _x set ["task", "IDLE"];
     _x set ["rideId", -1];
 

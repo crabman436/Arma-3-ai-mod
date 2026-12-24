@@ -7,11 +7,13 @@
         with AIC_fnc_jevToJSON and hands it to the "aic_jev" extension,
         which posts it on a worker thread; the answers come back through
         AIC_fnc_jevCallback and are read with [tag] call AIC_fnc_jevAnswers.
-        A pending record {"tag","time","assault"} is kept in AIC_ns "jev"
-        "pending" under the request id (a number; passed to the extension
-        as a string). Returns -1 without side effects when Jev is
-        unavailable (AIC_fnc_jevInit is called lazily, re-probing at most
-        every AIC_JEV_REPROBE s), when the tag or questions are empty, or
+        A pending record {"tag","time","assault","asks"} is kept in AIC_ns
+        "jev" "pending" under the request id (a number; passed to the
+        extension as a string). "asks" is what may come back: question id ->
+        [type, the keys of a choice or the highest level of a score]
+        (AIC_fnc_jevCallback takes nothing else). Returns -1 without side effects when Jev is
+        unavailable (AIC_fnc_jevInit is called lazily, re-probing after
+        "retry" s), when the tag or questions are empty, or
         when the rate guard trips: at most "jevMaxPerMinute" requests per
         minute on the server, whatever the number of commanders.
         Pending requests older than AIC_JEV_PENDING_TIMEOUT s (the
@@ -23,9 +25,9 @@
         marks Jev unavailable immediately (both codes in "reason"). Backoff:
         every failure (unsent, unanswered, or failed in AIC_fnc_jevCallback)
         adds to "failStreak", a success resets it; after AIC_JEV_FAIL_STREAK
-        failures in a row Jev is marked unavailable ("reason", "probeTime"),
-        so the re-probe retries once per AIC_JEV_REPROBE s instead of every
-        cycle. Stats ("asked", "failed", "failStreak", "tokens" - an
+        failures in a row Jev is marked unavailable for longer and longer
+        ("reason", "probeTime", "retry": AIC_fnc_jevFailed), instead of a
+        failed request every cycle. Stats ("asked", "failed", "failStreak", "tokens" - an
         estimate of a quarter of the body's characters) live in AIC_ns
         "jev" "stats". Failures are logged at most once per
         AIC_JEV_LOG_THROTTLE s.
@@ -69,7 +71,7 @@ if (!(_jev isEqualType createHashMap) || { count _jev == 0 }) then {
 // --- availability: probe lazily, and again now and then while unavailable
 // (a key may be set at runtime, the extension may have been loaded late)
 if !(_jev getOrDefault ["available", false]) then {
-    if (diag_tickTime - (_jev getOrDefault ["probeTime", -1e6]) >= AIC_JEV_REPROBE) then {
+    if (diag_tickTime - (_jev getOrDefault ["probeTime", -1e6]) >= (_jev getOrDefault ["retry", AIC_JEV_REPROBE])) then {
         [] call AIC_fnc_jevInit;
     };
 };
@@ -93,22 +95,6 @@ private _logFailure = {
         [_msg, _args] call AIC_fnc_log;
     };
 };
-// a failed request: counted, and after AIC_JEV_FAIL_STREAK in a row Jev is
-// marked unavailable until the next re-probe (same rule in AIC_fnc_jevCallback;
-// the streak is only reset by a success, so after a re-probe one more failure
-// backs off again)
-private _fnc_failed = {
-    params ["_why"];
-    _stats set ["failed", (_stats getOrDefault ["failed", 0]) + 1];
-    private _streak = (_stats getOrDefault ["failStreak", 0]) + 1;
-    _stats set ["failStreak", _streak];
-    if (_streak >= AIC_JEV_FAIL_STREAK && { (_jev getOrDefault ["available", false]) isEqualTo true }) then {
-        _jev set ["available", false];
-        _jev set ["reason", format ["%1 failed requests in a row, last: %2", _streak, _why]];
-        _jev set ["probeTime", diag_tickTime];
-        ["Jev unavailable: %1", [_jev get "reason"]] call AIC_fnc_log;
-    };
-};
 
 private _maxPerMinute = ([createHashMap, "jevMaxPerMinute"] call AIC_fnc_getSetting) max 1;
 private _timedOutLogs = [];
@@ -124,7 +110,7 @@ isNil {
         if (!isNil "_rec" && { _timeoutNow - (_rec getOrDefault ["time", _timeoutNow]) > AIC_JEV_PENDING_TIMEOUT }) then {
             private _deleted = _pending deleteAt _x;
             if (!isNil "_deleted") then {
-                [format ["no answer within %1 s", AIC_JEV_PENDING_TIMEOUT]] call _fnc_failed;
+                [format ["no answer within %1 s", AIC_JEV_PENDING_TIMEOUT]] call AIC_fnc_jevFailed;
                 _timedOutLogs pushBack [_x, _deleted getOrDefault ["tag", "?"]];
             };
         };
@@ -164,6 +150,20 @@ if (_state isEqualType createHashMap) then {
     if !(_assaultId isEqualType "") then { _assaultId = ""; };
 };
 
+// what may come back (AIC_fnc_jevCallback): the ids asked, their type, and
+// the keys of a choice or the highest level of a score
+private _asks = createHashMap;
+{
+    if !(_y isEqualType createHashMap) then { continue };
+    private _type = _y getOrDefault ["type", ""];
+    private _criteria = _y getOrDefault ["criteria", 0];
+    _asks set [_x, [_type, switch (true) do {
+        case (_type isEqualTo "choice" && { _criteria isEqualType createHashMap }): { keys _criteria };
+        case (_type isEqualTo "score" && { _criteria isEqualType [] }): { (count _criteria) - 1 };
+        default { [] };
+    }]];
+} forEach _questions;
+
 // --- send critical section: re-check availability & rate guard, allocate id,
 // insert pending record BEFORE callExtension, and update counters atomically
 private _sentId = -1;
@@ -190,7 +190,8 @@ isNil {
     _pending set [_id, createHashMapFromArray [
         ["tag", _tag],
         ["time", _now],
-        ["assault", _assaultId]
+        ["assault", _assaultId],
+        ["asks", _asks]
     ]];
 
     // the array form returns [result, extension return code, engine error code]
@@ -208,13 +209,14 @@ isNil {
     if (_errCode != 0 || { _retCode != 0 } || { _text isNotEqualTo "queued" }) exitWith {
         _pending deleteAt _id;
         private _why = format ["'ask' answered '%1' (callExtension error %2, extension return code %3)", _text, _errCode, _retCode];
-        [_why] call _fnc_failed;
+        [_why] call AIC_fnc_jevFailed;
         if (_errCode != 0 || { _retCode != 0 } || { _text isEqualTo "error:nokey" }) then {
-            // the extension went away, refused the call, or has no API key: re-probe after AIC_JEV_REPROBE s
+            // the extension went away, refused the call, or has no API key: re-probe later
             private _wasAvailable = (_jev getOrDefault ["available", false]) isEqualTo true;
             _jev set ["available", false];
             _jev set ["reason", _why];
             _jev set ["probeTime", diag_tickTime];
+            _jev set ["retry", AIC_JEV_REPROBE];
             if (_wasAvailable) then {
                 _becameUnavail = true;
                 _becameUnavailWhy = _why;

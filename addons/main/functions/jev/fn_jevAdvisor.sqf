@@ -9,7 +9,7 @@
            unavailable (no extension / key, AIC_ns "jev" "available"), the
            commander's "advice" is cleared and nothing is asked: every hook
            then runs its scripted heuristics unchanged. While unavailable,
-           AIC_fnc_jevInit re-probes at most every AIC_JEV_REPROBE s, so a
+           AIC_fnc_jevInit re-probes every "retry" s, so a
            key set later ("setKey") or a late-loaded extension is picked up.
         2. Before the old advice is replaced, what the general did with it
            is kept in "adviceLast" (posture advised and stance taken, main
@@ -30,9 +30,11 @@
            attack_now, break_off, commit_reserve, prep_fires, intel_stale
            (nouls), risk (score 0..3) and, with at least two candidate
            objectives, main_effort (choice over the best five objective ids).
-           break_off is not asked while the described assault waits at its
-           assembly area for the night ("night_hold") without a loss: a
-           deliberate hold is no stalled stage. commit_reserve is about the
+           break_off is only asked about an assault that has lost
+           AIC_ADVICE_BREAK_LOSS of its force or has been in its stage for
+           AIC_ASSAULT_STALL s, and never while it waits at its assembly
+           area for the night ("night_hold") without a loss: an attack that
+           goes to plan is not called off. commit_reserve is about the
            assault's own RESERVE groups (state "assault" "roles" /
            "reserve"), intel_stale weighs the scouts already out (state
            "scouts", objective "recon" / "scout").
@@ -74,12 +76,23 @@ if (!(_jev isEqualType createHashMap) || { count _jev == 0 }) then {
     if (!isNil "AIC_fnc_jevInit") then { call AIC_fnc_jevInit; };
     _jev = AIC_ns getOrDefault ["jev", createHashMap];
 };
-// while unavailable, re-probe at most every AIC_JEV_REPROBE s, so a key set
+// a savegame loaded after the game was started again: the clock began anew, times
+// kept from before lie in the future and what was asked is never answered
+if (_jev isEqualType createHashMap) then {
+    if (diag_tickTime < (_jev getOrDefault ["clock", 0])) then {
+        { _jev deleteAt _x; } forEach ["failLogTime", "askTimes", "probeTime", "retry"];
+        { _jev set _x; } forEach [["available", false], ["pending", createHashMap], ["answered", createHashMap], ["nextId", 1 + floor diag_tickTime]];
+    };
+    _jev set ["clock", diag_tickTime];
+};
+if ((_cmd getOrDefault ["lastAdviceAsked", -1e6]) > diag_tickTime) then { _cmd deleteAt "lastAdviceAsked"; };
+
+// while unavailable, re-probe every "retry" s, so a key set
 // later (setKey) or a late-loaded extension is picked up
 if (
     _jev isEqualType createHashMap
     && { !((_jev getOrDefault ["available", false]) isEqualTo true) }
-    && { diag_tickTime - (_jev getOrDefault ["probeTime", -1e6]) >= AIC_JEV_REPROBE }
+    && { diag_tickTime - (_jev getOrDefault ["probeTime", -1e6]) >= (_jev getOrDefault ["retry", AIC_JEV_REPROBE]) }
     && { !isNil "AIC_fnc_jevInit" }
 ) then {
     call AIC_fnc_jevInit;
@@ -224,17 +237,17 @@ if !(_tpl isEqualType createHashMap && { count _tpl > 0 }) then {
     _tpl = createHashMapFromArray [
         ["posture", createHashMapFromArray [
             ["type", "choice"],
-            ["instructions", "Which posture should the commander adopt now? Weigh 'baseline_stance', 'enemy_est', 'threats_ca', 'at', 'cas_ready', 'cap_ready', and 'opp_trend'."],
+            ["instructions", "Which posture should the commander adopt now? Weigh 'odds', 'baseline_stance', 'opp_trend', 'operation', 'supplies', 'threats_ca', 'at', 'cas_ready' and 'cap_ready'."],
             ["criteria", createHashMapFromArray [
-                ["offensive", "Seize initiative, press attacks, accept risk: clear superiority over 'enemy_est', fresh picture, intact reserve, combined-arms match ('at' vs 'threats_ca.arm', 'cas_ready'/'cap_ready' vs AA/air)"],
+                ["offensive", "Seize initiative, press attacks, accept risk: 'odds' superior, fresh picture, intact reserve, 'supplies' not low, combined-arms match ('at' vs 'threats_ca.arm', 'cas_ready'/'cap_ready' vs AA/air)"],
                 ["balanced", "Economy of force: hold key terrain, attack locally where odds and combined arms favour us"],
                 ["defensive", "Consolidate & reorganize, dig in, counter-attack only weak probes: outmatched vs 'enemy_est', bleeding, blind, or uncountered 'threats_ca' armor/air"]
             ]]
         ]],
         ["attack_now", [
-            "Given odds vs 'enemy_est', 'threats_ca', 'at', 'cas_ready', 'cap_ready', assault 'urban'/'aa', intel freshness, daylight, reserves, and 'opp_trend', should the planned main attack step off or continue now?",
-            "Attack now: attackers outweigh defenders, AT/air cover matches 'threats_ca', picture is fresh, delaying lets enemy reinforce",
-            "Wait: force still gathering, too weak vs 'enemy_est'/'urban', lacking AT or AA-safe air support, blind, or battered"
+            "Given 'assault' ('odds', 'in_place', 'staging_reason', 'urban', 'aa') or, without one, the overall 'odds', and 'operation', 'threats_ca', 'at', 'cas_ready', 'cap_ready', intel freshness, daylight and 'opp_trend', should the planned main attack step off or continue now?",
+            "Attack now: 'odds' superior, most of the force in place, AT/air cover matches 'threats_ca', picture is fresh, delaying lets enemy reinforce",
+            "Wait: force still gathering, 'odds' even or inferior, heavy losses in 'operation', lacking AT or AA-safe air support, blind, or battered"
         ] call _fnc_noul],
         ["break_off", [
             "Has the current attack reached its culminating point (losses, stalled stage, enemy reinforcement, heavy 'urban'/'aa' resistance) so a competent commander should disengage and regroup?",
@@ -303,14 +316,17 @@ if (_assaultState isEqualTo "none") then {
         if (!_prepOk) then {
             _questions deleteAt "prep_fires";
         };
-        // a deliberate night hold without a loss is no failing attack: do not ask
-        // whether to call it off (assaultCycle aborts on break_off only)
-        if ((_assaultState getOrDefault ["night_hold", false]) isEqualTo true) then {
-            private _lost = _assaultState getOrDefault ["lost", createHashMap];
-            if !(_lost isEqualType createHashMap) then { _lost = createHashMap; };
-            if (((_lost getOrDefault ["u", 0]) + (_lost getOrDefault ["g", 0])) == 0) then {
-                _questions deleteAt "break_off";
-            };
+        // an attack with few losses that is on time, or a deliberate night hold
+        // without any, is no failing attack: do not ask whether to call it off
+        // (assaultCycle aborts on break_off only)
+        private _lost = _assaultState getOrDefault ["lost", createHashMap];
+        if !(_lost isEqualType createHashMap) then { _lost = createHashMap; };
+        private _dead = _lost getOrDefault ["u", 0];
+        private _noLoss = (_dead + (_lost getOrDefault ["g", 0])) == 0;
+        private _bled = _dead > 0 && { _dead >= (AIC_ADVICE_BREAK_LOSS * (_dead + (_assaultState getOrDefault ["attackers", 0]))) };
+        private _late = (_assaultState getOrDefault ["in_stage", 0]) >= AIC_ASSAULT_STALL;
+        if ((!_bled && { !_late }) || { _noLoss && { (_assaultState getOrDefault ["night_hold", false]) isEqualTo true } }) then {
+            _questions deleteAt "break_off";
         };
     };
 };
@@ -327,14 +343,28 @@ private _cands = (_state getOrDefault ["objs", []]) select {
 _cands = _cands select [0, 5];
 if (count _cands >= 2) then {
     private _criteria = createHashMap;
+    private _operation = _state getOrDefault ["operation", "none"];
+    if !(_operation isEqualType createHashMap) then { _operation = createHashMap; };
+    private _opMain = _operation getOrDefault ["main", ""];
+    private _opSupports = _operation getOrDefault ["supports", []];
+    private _opNext = _operation getOrDefault ["next", ""];
     {
         private _uTxt = ["", ", urban"] select ((_x getOrDefault ["urban", false]) isEqualTo true);
         private _rAge = _x getOrDefault ["recon", 9999];
         private _rTxt = if (_rAge >= 9999) then { "never" } else { format ["%1s", _rAge] };
-        _criteria set [_x get "id", format ["%1: held by %2, priority %3%9, recon %10, %4 km from HQ bearing %5, enemy power %6 nearby, our power %7 there and %8 on the way",
+        private _id = _x get "id";
+        private _oTxt = switch (true) do {
+            case (_opMain isEqualTo _id): { ", main attack of the operation" };
+            case (_id in _opSupports): { ", supporting attack of the operation" };
+            case (_opNext isEqualTo _id): { ", attacked next" };
+            default { "" };
+        };
+        if ("front" in _x) then { _oTxt = _oTxt + ", front order: " + (_x get "front"); };
+        if ("second_line" in _x) then { _oTxt = _oTxt + ", next place behind one we lost"; };
+        _criteria set [_id, format ["%1: held by %2, priority %3%9, recon %10, %4 km from HQ bearing %5, enemy power %6 nearby, our power %7 there and %8 on the way%11",
             _x getOrDefault ["name", _x get "id"], _x getOrDefault ["own", "none"], _x getOrDefault ["pri", 1],
             _x getOrDefault ["km", 0], _x getOrDefault ["brg", 0], _x getOrDefault ["enemy", 0],
-            _x getOrDefault ["ours", 0], _x getOrDefault ["coming", 0], _uTxt, _rTxt]];
+            _x getOrDefault ["ours", 0], _x getOrDefault ["coming", 0], _uTxt, _rTxt, _oTxt]];
     } forEach _cands;
     _questions set ["main_effort", createHashMapFromArray [
         ["type", "choice"],

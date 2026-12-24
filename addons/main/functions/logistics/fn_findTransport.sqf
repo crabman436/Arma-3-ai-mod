@@ -214,7 +214,7 @@ if (_fresh) then {
         if (!(_grp isEqualType grpNull) || { isNull _grp } || { _grp isEqualTo _cargo }) then { continue };
 
         private _type = _rec getOrDefault ["type", ""];
-        if !(_type in ["MOTOR", "MECH", "HELI", "PLANE"]) then { continue };
+        if !(_type in ["MOTOR", "MECH", "ARMOR", "HELI", "PLANE"]) then { continue };
         if (_type == "HELI" && { !_useAir || { !_heliWeather } || { _heliBlocked } }) then { continue };
         if (_type == "PLANE" && { !_usePara || { _planeBlocked } || { (_rec getOrDefault ["airfield", -1]) >= 0 } }) then { continue };
         if ((hashValue _grp) in _queued) then { continue };
@@ -271,6 +271,9 @@ if (_fresh) then {
             // (an aircraft needs fuel for the trip and back: AIC_RIDE_MIN_FUEL_AIR)
             if (!alive _veh || { !canMove _veh } || { fuel _veh < ([AIC_RIDE_MIN_FUEL, AIC_RIDE_MIN_FUEL_AIR] select (_veh isKindOf "Air")) } || { (locked _veh) == 2 }) then { continue };
             if (_veh isKindOf "Ship") then { continue };
+            // (in a group of tanks only a tank with seats behind: last choice, see "armourPairs")
+            private _tank = _veh isKindOf "Tank" && { "tank" in (toLowerANSI (getText (configOf _veh >> "editorSubcategory"))) };
+            if (_type isEqualTo "ARMOR" && { !_tank }) then { continue };
             // nobody drives off with a player aboard
             if (((crew _veh) findIf { isPlayer _x }) >= 0) then { continue };
             private _isPlane = _veh isKindOf "Plane";
@@ -307,7 +310,6 @@ if (_fresh) then {
             };
             if (_isPlane) then { _arm = _arm + 1; };
             private _key = _tier * 1e7 + _d * _aaPenalty * (1 + 0.6 * _arm) * ([1.25, 1] select _atBase);
-            private _tank = _veh isKindOf "Tank" && { "tank" in (toLowerANSI (getText (configOf _veh >> "editorSubcategory"))) };
             _entries pushBack [_key, _grp, _veh, [_veh, _grp, _cargo] call AIC_fnc_freeSeats, _veh isEqualTo _leaderVeh, _transportOnly, _tank];
         } forEach _vehicles;
     } forEach _groupData;

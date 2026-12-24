@@ -5,8 +5,8 @@
  *   mission reports itself to every hostile commander who has guns
  *   (AIC_fnc_fireMission, commander key "gunReports"): after AIC_GUN_LOCATE s
  *   he knows its position to AIC_GUN_LOCATE_OFF m, and a battery of his that
- *   reaches it answers, one mission per cycle and AIC_GUN_ANSWER s. A report
- *   older than AIC_GUN_REPORT_MAX s is dropped: they are long gone. He does
+ *   reaches it answers, one mission per cycle and AIC_GUN_ANSWER s, at the guns
+ *   that fired last. A report older than AIC_GUN_REPORT_MAX s is dropped: they are long gone. He does
  *   not answer while an assault waits for its preparatory fire or its smoke.
  *
  * Parameters:
@@ -49,6 +49,9 @@ private _batteries = [];
 if (_batteries isEqualTo []) exitWith {false};
 
 private _answered = false;
+// (the newest first: the others have had the most time to leave)
+private _newest = +_reports;
+reverse _newest;
 {
     _x params ["_pos", "_since"];
     if ((_now - _since) < AIC_GUN_LOCATE) then {continue};
@@ -61,12 +64,13 @@ private _answered = false;
         };
     } forEach _batteries;
     if (_answered) exitWith {
-        _reports deleteAt _forEachIndex;
+        // (counted in the copy: a new report may have come in at the end meanwhile)
+        _reports deleteAt ((count _newest) - 1 - _forEachIndex);
         _cmd set ["lastAnswer", _now];
         // (it does not use up the guns' turn at the enemy's troops)
         _cmd set ["lastArtyTime", _lastArty];
         ["%1: counter-battery fire at %2, %3 s after they fired", [_cmd getOrDefault ["side", sideUnknown], mapGridPosition _pos, round (_now - _since)]] call AIC_fnc_log;
     };
-} forEach _reports;
+} forEach _newest;
 
 _answered

@@ -51,6 +51,7 @@ if (_held < 4) exitWith {};
 private _seats = _tanks apply { (_x select 0) call _fnc_seats };
 private _was = _tanks apply { private _r = (_x select 1) call _fnc_rec; [_r get "type", (_r get "power") toFixed 1, _r getOrDefault ["transportOnly", false]] };
 private _places = _tanks apply { getPosATL (_x select 0) };
+private _free = _tanks apply { _x call AIC_fnc_freeSeats };
 
 // somebody watches each of them: the men have to walk and to get in by themselves
 private _eyes = _tanks apply {
@@ -84,6 +85,8 @@ private _sit = { "sit" in (toLowerANSI (animationState (_x select 0))) } count _
 [_c] call AIC_fnc_updateGroups;
 private _now = _tanks apply { private _r = (_x select 1) call _fnc_rec; [_r get "type", (_r get "power") toFixed 1, _r getOrDefault ["transportOnly", false]] };
 [_id, _now isEqualTo _was, format ["the side counts them as before (%1, was %2)", _now, _was]] call AIC_T_check;
+private _freeNow = _tanks apply { _x call AIC_fnc_freeSeats };
+[_id, _freeNow isEqualTo _free, format ["their seats are not offered to a squad (free %1, were %2)", _freeNow, _free]] call AIC_T_check;
 sleep 10;
 [_id, (_off findIf { !isNull objectParent (_x select 0) }) < 0, "and nobody is sent back in for no reason"] call AIC_T_check;
 // (the rows are lined up now and then: not a vehicle its crew sits beside)
@@ -146,9 +149,20 @@ isNil {
 };
 private _rideAt = time;
 [_id, _given && { _outside > 0 } && { _after }, format ["a ride given while %1 of the crew are still outside is not called off at once (given %2, on %3)", _outside, _given, _after]] call AIC_T_check;
-waitUntil { sleep 1; if (round (time - _rideAt) % 10 == 0) then { [_c] call AIC_fnc_transportCycle }; ({ (objectParent _x) isEqualTo _apc } count (units _squad)) == 4 || { time - _rideAt > 150 } };
-[_id, ({ (objectParent _x) isEqualTo _apc } count (units _squad)) == 4 && { (_ag call _fnc_out) == 0 } && { call _state },
-    format ["the squad is aboard after %1 s, the crew too (%2 outside)", round (time - _rideAt), _ag call _fnc_out]] call AIC_T_check;
+// (the squad may be in before the last of the crew: the vehicle waits for both)
+private _stood = getPosATL _apc;
+private _drove = 0;
+private _squadIn = -1;
+waitUntil {
+    sleep 1;
+    if (round (time - _rideAt) % 10 == 0) then { [_c] call AIC_fnc_transportCycle };
+    if ((_ag call _fnc_out) > 0) then { _drove = _drove max (_apc distance2D _stood) };
+    if (_squadIn < 0 && { ({ (objectParent _x) isEqualTo _apc } count (units _squad)) == 4 }) then { _squadIn = round (time - _rideAt) };
+    (_squadIn >= 0 && { (_ag call _fnc_out) == 0 }) || { time - _rideAt > 150 }
+};
+[_id, _squadIn >= 0 && { (_ag call _fnc_out) == 0 } && { call _state },
+    format ["the squad is aboard after %1 s, the crew after %2 s (%3 outside)", _squadIn, round (time - _rideAt), _ag call _fnc_out]] call AIC_T_check;
+[_id, _drove < 3, format ["it does not drive off while men of its crew are outside (%1 m)", _drove toFixed 1]] call AIC_T_check;
 { _apc deleteVehicleCrew _x } forEach ((crew _apc) select { (group _x) isEqualTo _squad });
 { deleteVehicle _x } forEach units _squad;
 

@@ -30,6 +30,8 @@
         Smoke, flare, chaff and laserbatteries magazines are excluded from
         missing-magazine restoration (matching AIC_fnc_supplyCycle), while
         existing partial magazines of any kind still trigger setVehicleAmmo 1.
+        A mortar (static weapon of the artillery kind) gets its smoke and
+        flare shells back too: they are what it fires, not its own protection.
 
     Parameters:
         0: OBJECT - vehicle to rearm
@@ -99,17 +101,6 @@ private _fnc_isStockWeapons = {
     // non-empty slot array (even all "") means pylon-capable aircraft; never
     // run setVehicleAmmoDef 1 or stripped pylons would respawn
     if (_rawPylons isNotEqualTo []) exitWith { false };
-    private _realCache = AIC_ns getOrDefault ["realWeaponClasses", createHashMap];
-    AIC_ns set ["realWeaponClasses", _realCache];
-    private _ignored = ["horn", "smoke", "flare", "searchlight", "laserdesignator", "fakeweapon", "fake_weapon"];
-    private _fnc_realWep = {
-        params ["_wep"];
-        if !(_wep in _realCache) then {
-            private _wl = toLowerANSI _wep;
-            _realCache set [_wep, (_ignored findIf { (_wl find _x) >= 0 }) < 0];
-        };
-        _realCache get _wep
-    };
     private _pathCache = AIC_ns getOrDefault ["turretPathsClasses", createHashMap];
     if !(_vType in _pathCache) then {
         _pathCache set [_vType, [[-1]] + (allTurrets [_veh, false])];
@@ -118,8 +109,8 @@ private _fnc_isStockWeapons = {
     private _paths = _pathCache get _vType;
     (_paths findIf {
         private _path = _x;
-        private _defWeps = ((getArray (([_vCfg, _path] call _fnc_turretCfg) >> "weapons")) select { [_x] call _fnc_realWep }) apply { toLowerANSI _x };
-        private _liveWeps = ((_veh weaponsTurret _path) select { [_x] call _fnc_realWep }) apply { toLowerANSI _x };
+        private _defWeps = ((getArray (([_vCfg, _path] call _fnc_turretCfg) >> "weapons")) select { [_x] call AIC_fnc_isRealWeapon }) apply { toLowerANSI _x };
+        private _liveWeps = ((_veh weaponsTurret _path) select { [_x] call AIC_fnc_isRealWeapon }) apply { toLowerANSI _x };
         _defWeps sort true;
         _liveWeps sort true;
         _defWeps isNotEqualTo _liveWeps
@@ -184,6 +175,12 @@ if (_armedTurrets isNotEqualTo [] && { !_hasPylons } && { call _fnc_isStockWeapo
             }
         }) >= 0) exitWith { _hasMissing = true; };
     } forEach _armedTurrets;
+    if (!_hasMissing && { _veh isKindOf "StaticWeapon" } && { getNumber (_vCfg >> "artilleryScanner") == 1 }) then {
+        private _has = _allMags apply { toLowerANSI (_x select 0) };
+        {
+            { if !((toLowerANSI _x) in _has) then { _hasMissing = true } } forEach (getArray (([_vCfg, _x select 0] call _fnc_turretCfg) >> "magazines"));
+        } forEach _armedTurrets;
+    };
     if (_hasMissing) then {
         [_veh, "setVehicleAmmoDef", 1] call AIC_fnc_do;
     } else {

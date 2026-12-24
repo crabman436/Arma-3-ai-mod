@@ -58,7 +58,8 @@ if (_on) exitWith {
             private _v = objectParent _x;
             if (isNull _v) then {
                 _x setVariable ["AIC_driveOff", nil];
-                [_x, "enableAI", "MOVE"] call AIC_fnc_do;
+                // (on foot he has kept his vehicle's speed of 0 too: AIC_fnc_attachGroupEHs, should its handler have missed him)
+                [_x, "batch", [["enableAI", "MOVE"], ["forceSpeed", -1]]] call AIC_fnc_do;
             } else {
                 [_v, _group] call AIC_fnc_releaseVehicle;
             };

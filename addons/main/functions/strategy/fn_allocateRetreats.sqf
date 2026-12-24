@@ -69,7 +69,9 @@ private _fnc_quietOwn = {
     private _p = _o getOrDefault ["pos", []];
     private _r = _o getOrDefault ["radius", 300];
     if !(_r isEqualType 0) then { _r = 300; };
+    // (not one that is being given up: the enemy who comes there is stronger than its garrison)
     private _q = (_o getOrDefault ["owner", sideUnknown]) isEqualTo _side
+        && { (_o getOrDefault ["givenUntil", -1]) <= time }
         && { _p isEqualType [] } && { count _p >= 2 }
         && { (_threatCentres findIf { (_x distance2D _p) < (_r + AIC_OBJ_THREAT_RANGE) }) < 0 };
     if (_oid isEqualType "" && { _oid != "" }) then { _quietCache set [_oid, _q]; };

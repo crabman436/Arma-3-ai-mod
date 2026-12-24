@@ -21,6 +21,8 @@
 
 createHashMapFromArray [
     ["loopInterval", 30],
+    // s: so much of the first cycle's orders in one go, then a frame for everybody else (0: all in one frame)
+    ["openingSlice", 0.05],
     ["aggression", 0.5],
     ["retreatThreshold", 0.3],
     ["reserveRatio", 0.2],
@@ -30,6 +32,8 @@ createHashMapFromArray [
     ["objectiveRadius", 300],
     ["maxAutoObjectives", 12],
     ["excludePlayerGroups", true],
+    // s a squad is left alone after its player was last seen in it: he may be waiting for his respawn
+    ["playerSquadWait", 120],
     // groups handed to connected headless clients (AIC_fnc_hcBalance)
     ["useHeadlessClients", true],
     // garrison men at their spots without pathfinding until engaged (AIC_fnc_garrisonPath)
@@ -75,13 +79,15 @@ createHashMapFromArray [
     // (AIC_fnc_garrisonStandTo, AIC_fnc_garrisonCycle); off: new posts for
     // all whenever the nearest threat is on another side
     ["vehiclePostsFixed", true],
+    // vehicles on guard stand where they can shoot, not behind a house or a hedge
+    ["fieldOfFire", false],
     // squads in a town fall back block by block under heavy pressure, and
     // the reserve counter-attacks lost blocks (AIC_fnc_townDefence); off: a
     // squad holds its block until its strength is down to "retreatThreshold"
     ["defenceInDepth", true],
     // a squad in the houses of its own place stands more losses, and when it breaks it
     // takes the next block or stays until the way out is free (AIC_fnc_holdOut)
-    ["holdHouses", true],
+    ["holdHouses", false],
     // squads sent into a large town trade their blocks when that saves way
     // (AIC_fnc_tradeBlocks); off: first come, first served
     ["tradeBlocks", true],
@@ -91,6 +97,15 @@ createHashMapFromArray [
     // a man on his way to his position runs there also in a fight, instead of going from
     // cover to cover (AIC_fnc_postRun)
     ["runToPosts", true],
+    // men in houses take positions from which they see out, each looks out of his own side
+    // of the house (AIC_fnc_bestPost, AIC_fnc_lookOut)
+    ["windowPosts", true],
+    // riflemen man the static weapons, a marksman or a rifleman stands sentry, machine gunners and
+    // men with launchers get the places towards the enemy, the medic stays inside (AIC_fnc_manRole)
+    ["rolePosts", true],
+    // an anti-tank man of a garrison goes to a window from which he can see the enemy's
+    // vehicle, and to another one after his shot (AIC_fnc_launcherPosts)
+    ["launcherPosts", false],
     // assaults take a large town block by block (AIC_fnc_sweepBlocks); off:
     // every group sweeps its own lane from the edge to the middle
     ["blockAssaults", true],
@@ -148,6 +163,10 @@ createHashMapFromArray [
     // as the lost garrison had (AIC_fnc_garrisonStatus, AIC_fnc_garrisonCycle); off: each place asks
     // for itself, for the enemies seen near it
     ["secondLine", true],
+    // a place that was lost is thought to be held by at least what its garrison had, until a scout
+    // has looked at it, and one is sent before the counter-attack (AIC_fnc_lostTo,
+    // AIC_fnc_allocateForces); off: the counter-attack is sized for the few enemies seen there
+    ["carefulCounters", true],
     // the force marches to its assembly area while the scout looks at the place,
     // and does not go in before he has reported (AIC_fnc_allocateForces,
     // AIC_fnc_assaultCycle); off: it stays at home until he is there
@@ -156,6 +175,10 @@ createHashMapFromArray [
     // worn ones rest in the place they took (AIC_fnc_operationCycle,
     // AIC_fnc_monitorOrders); off: the whole army stops for AIC_OP_PAUSE_WON s
     ["keepPressure", true],
+    // those who hold a place they have just taken hear of the next operation meanwhile, except its
+    // garrison, and set out when the time is over (AIC_fnc_briefHolders, AIC_fnc_queueOrder);
+    // off: the delay of their order begins only then
+    ["briefWhileHolding", true],
     // the towns in front are attacked before those behind them (AIC_fnc_operationCycle)
     ["frontTownsFirst", true],
     // a feint at another place while the main attack forms up (AIC_fnc_feintCycle)
@@ -208,6 +231,8 @@ createHashMapFromArray [
     ["splitPassengers", true],
     ["dynamicSquads", true],
     ["useSupplyTrucks", true],
+    // ammunition trucks drive to mortars that run out of high explosive or smoke (AIC_fnc_mortarNeeds)
+    ["supplyMortars", true],
     // bases have a store of fuel, ammunition, spare parts and men; convoys fill it
     // up from the main base (AIC_fnc_baseStock, AIC_fnc_convoyCycle)
     ["limitedSupplies", true],
@@ -224,6 +249,12 @@ createHashMapFromArray [
     // helicopters fly round every place the enemy holds, the one under attack too, and do not
     // pick up in his sight (AIC_fnc_flightPath, AIC_fnc_airPickup)
     ["safeFlights", true],
+    // attack helicopters fight from a side away from the enemy's other places and vehicles, fly
+    // round them on the way and turn away outwards (AIC_fnc_gunshipPosition)
+    ["gunshipsKeepAway", true],
+    // aircraft strike for the assault that goes in first, at enemies clear of our men, and
+    // helicopters do not fly off to another place meanwhile (AIC_fnc_assaultsToSupport)
+    ["gunshipsWithAssault", true],
     ["useFastRope", true],
     ["fastRopeUseAce", true],
     ["useParadrop", true],
@@ -247,6 +278,8 @@ createHashMapFromArray [
     ["jevInterval", 0],
     ["jevModel", "jev-latest"],
     ["jevMaxPerMinute", 30],
+    // s after which the general attacks again although the staff keeps saying no (0 = never)
+    ["jevHoldMax", 900],
 
     // --- realism (CONTRACT.md, "Realism extension")
     ["useRecon", true],
@@ -258,6 +291,9 @@ createHashMapFromArray [
     // guns that fired are located and shelled by the enemy's guns, so they
     // change position after every mission (AIC_fnc_moveGuns, AIC_fnc_counterBattery)
     ["gunsMove", true],
+    // at once, and not only after the smoke for the assault they have prepared (AIC_fnc_moveGuns).
+    // Off: with nobody at the guns that assault no longer waits until the last shells are down
+    ["gunsLeaveAtOnce", false],
     // a team from a place near the enemy lies in wait at the road he would come
     // by, an engineer among them mines it (AIC_fnc_ambushCycle)
     ["ambushes", true],
@@ -268,6 +304,9 @@ createHashMapFromArray [
     // or gathers near the place, and help is asked for with the alarm (AIC_fnc_watchReport, AIC_fnc_buildTargets);
     // off: only sentries and lookouts raise the alarm, and help is sent for what is seen within 700 m of the place
     ["earlyAlarm", true],
+    // with "earlyAlarm": the men at their posts, too, search the ground with field glasses, up to 1300 m, every 40 s;
+    // off for now: with many garrisons it costs the server time, and they hardly found anybody that way
+    ["postsLookFar", false],
     // a man with a small drone in his backpack sends it up: over the place of the main attack before
     // the assault, and in front of a place that expects an attack (AIC_fnc_droneCycle)
     ["scoutDrones", true],
@@ -310,10 +349,14 @@ createHashMapFromArray [
     // the wounded of a fight are carried to one place behind it, where a truck takes several
     // at once (AIC_fnc_woundedPoint)
     ["woundedPoint", true],
+    ["woundedSearch", true],
     // a broken squad that is surrounded and out of ammunition gives up; prisoners are
     // driven to a base or freed (AIC_fnc_surrenderCycle)
     ["surrender", true],
     ["squadAmmo", true],
+    // ... also at the assembly area of an attack, which waits for the truck within limits, and in
+    // a place just taken; who goes in with little left goes last (AIC_fnc_assaultCycle)
+    ["ammoBeforeAttack", true],
     // the groups on overwatch fire on the defenders while the assault goes in
     // (AIC_fnc_suppressFor); the guns lay smoke on the near edge of the
     // objective as it starts and light a night fight for men without night

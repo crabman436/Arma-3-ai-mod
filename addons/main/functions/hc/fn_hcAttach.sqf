@@ -136,9 +136,13 @@ _group addEventHandler ["EnemyDetected", {
     if ([_new] call AIC_fnc_scoutDrone) exitWith {};
     private _hc = _g getVariable ["AIC_hc", []];
     if (_hc isEqualTo []) exitWith {};
-    if ((time - (_g getVariable ["AIC_hcSeenAt", -1e6])) < AIC_EH_THROTTLE) exitWith {};
+    // (on the march, its men's automatic combat mode is off then, one seen far away must not hide the next one close by)
+    private _calm = (time - (_g getVariable ["AIC_hcSeenAt", -1e6])) < AIC_EH_THROTTLE;
+    if (_calm && { (leader _g) checkAIFeature "AUTOCOMBAT" }) exitWith {};
+    private _contact = [_g] call AIC_fnc_marchContact;
+    if (_calm && { !_contact }) exitWith {};
     _g setVariable ["AIC_hcSeenAt", time];
-    ["engaged", [_g, false] + _hc + [[_g] call AIC_fnc_marchContact]] remoteExecCall ["AIC_fnc_groupEvent", 2];
+    ["engaged", [_g, false] + _hc + [_contact]] remoteExecCall ["AIC_fnc_groupEvent", 2];
 }];
 _group addEventHandler ["UnitKilled", {
     params ["_g", "_u"];

@@ -43,8 +43,7 @@ sleep 2;
 [_c] call AIC_fnc_registerGroups;
 [_c] call AIC_fnc_updateGroups;
 private _recs = _groups apply { _x call _fnc_rec };
-// (this tank has seats for a squad behind: the mod counts it as MECH)
-[_id, (_recs apply { _x getOrDefault ["type", ""] }) isEqualTo ["MOTOR", "MECH", "MECH"], format ["a gun car, an APC and a tank under command (%1)", _recs apply { _x getOrDefault ["type", ""] }]] call AIC_T_check;
+[_id, (_recs apply { _x getOrDefault ["type", ""] }) isEqualTo ["MOTOR", "MECH", "ARMOR"], format ["a gun car, an APC and a tank under command (%1)", _recs apply { _x getOrDefault ["type", ""] }]] call AIC_T_check;
 
 private _fnc_grid = { if (count _this < 2) then { "nowhere" } else { mapGridPosition _this } };
 // everybody attacks, with the assembly area at a place of the test's choice; the roads are looked at

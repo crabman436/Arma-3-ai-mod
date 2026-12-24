@@ -79,8 +79,10 @@ private _none = [[_c] call AIC_fnc_lookoutCycle, [_c] call AIC_fnc_ambushCycle];
 [_c] call AIC_fnc_lookoutCycle;
 private _g = (_c getOrDefault ["lookouts", createHashMap]) getOrDefault [_objId, grpNull];
 private _spot = (_gd getOrDefault [hashValue _g, createHashMap]) getOrDefault ["taskPos", _town];
-[_id, !isNull _g && { ((_town getDir _spot) call _fnc_off) < 70 }, format ["lookouts go out on that side at once (%1 m, bearing %2)", round (_spot distance2D _town), round (_town getDir _spot)]] call AIC_T_check;
+// (55 degrees at most, and the best ground within 200 m of there: another 15)
+[_id, !isNull _g && { ((_town getDir _spot) call _fnc_off) < 75 }, format ["lookouts go out on that side at once (%1 m, bearing %2)", round (_spot distance2D _town), round (_town getDir _spot)]] call AIC_T_check;
 [_c] call AIC_fnc_ambushCycle;
+sleep 1; // (the watch has its own script: its entry is there a moment later)
 private _entry = (_c getOrDefault ["ambushes", createHashMap]) getOrDefault [_objId, createHashMap];
 private _road = _entry getOrDefault ["road", _town];
 [_id, count _entry > 0 && { ((_town getDir _road) call _fnc_off) < 90 }, format ["and an ambush at a road from there (%1 m, bearing %2)", round (_road distance2D _town), round (_town getDir _road)]] call AIC_T_check;

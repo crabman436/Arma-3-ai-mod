@@ -24,6 +24,7 @@ private _rawLastError = _jev getOrDefault ["lastError", []];
 private _savedLastError = if (_rawLastError isEqualType [] || { _rawLastError isEqualType createHashMap }) then { [_rawLastError] call AIC_T_deepCopy } else { _rawLastError };
 private _hasFailLogTime = "failLogTime" in _jev;
 private _savedFailLogTime = _jev getOrDefault ["failLogTime", -1e6];
+private _savedRetry = _jev getOrDefault ["retry", -1];
 private _hasLastEnemyPow = "lastEnemyPow_WEST" in _jev;
 private _rawLastEnemyPow = _jev getOrDefault ["lastEnemyPow_WEST", []];
 private _savedLastEnemyPow = if (_rawLastEnemyPow isEqualType [] || { _rawLastEnemyPow isEqualType createHashMap }) then { [_rawLastEnemyPow] call AIC_T_deepCopy } else { _rawLastEnemyPow };
@@ -112,12 +113,71 @@ private _ansAfterStale = ["test_jev_tag", 60] call AIC_fnc_jevAnswers;
 [_id, !_cbStale && { !(9004 in _pending) } && { (_stats getOrDefault ["answered", -1]) == 1 } && { ((_ansAfterStale get "posture") get "value") isEqualTo "defensive" } && { (_ansAfterStale getOrDefault ["_assault", ""]) isEqualTo "OBJ_1" },
     "jevCallback ignores stale out-of-order response with older _asked timestamp"] call AIC_T_check;
 
+// what comes back is not trusted: only what was asked, of its type and in range
+_pending set [9005, createHashMapFromArray [
+    ["tag", "test_jev_untrusted"], ["time", diag_tickTime - 1], ["assault", ""],
+    ["asks", createHashMapFromArray [
+        ["posture", ["choice", ["offensive", "balanced", "defensive"]]],
+        ["main_effort", ["choice", ["OBJ_1", "OBJ_2"]]],
+        ["risk", ["score", 3]],
+        ["attack_now", ["noul", []]],
+        ["break_off", ["noul", []]]
+    ]]
+]];
+["aic_jev", "answer", str ["9005", true, [
+    ["posture", "choice", "surrender", 0.9, []],
+    ["main_effort", "choice", "OBJ_2", 7, []],
+    ["risk", "score", 40, 0.9, []],
+    ["attack_now", "choice", "yes", 0.9, []],
+    ["break_off", "noul", 0.9, 0.8, []],
+    ["hold_target", "choice", "OBJ_1", 1, []],
+    ["commit", "noul", 1, 1, []]
+]]] call AIC_fnc_jevCallback;
+private _sure = ((["test_jev_untrusted", 60] call AIC_fnc_jevAnswers) getOrDefault ["main_effort", createHashMap]) getOrDefault ["confidence", -1];
+[_id, _sure == 1, format ["a confidence of 7 counts as 1 (%1)", _sure]] call AIC_T_check;
+private _kept = (keys (["test_jev_untrusted", 60] call AIC_fnc_jevAnswers)) select { (_x select [0, 1]) isNotEqualTo "_" };
+_kept sort true;
+[_id, _kept isEqualTo ["break_off", "main_effort"],
+    format ["jevCallback keeps only answers that fit what was asked (%1)", _kept]] call AIC_T_check;
+
+// an answer far too long is not parsed, and its request is over
+_pending set [9006, createHashMapFromArray [["tag", "test_jev_untrusted"], ["time", diag_tickTime], ["assault", ""]]];
+private _block = "0123456789abcdef";
+while { count _block <= AIC_JEV_DATA_MAX } do { _block = _block + _block; };
+private _cbLong = ["aic_jev", "answer", "[""9006"",true,[[""posture"",""choice"",""" + _block + """,1,[]]]]"] call AIC_fnc_jevCallback;
+[_id, !_cbLong && { !(9006 in _pending) }, format ["jevCallback does not read an answer of %1 characters", count _block]] call AIC_T_check;
+(_jev get "answered") deleteAt "test_jev_untrusted";
+
 // failure streak trips availability
 _stats set ["failStreak", AIC_JEV_FAIL_STREAK - 1];
 _pending set [9002, createHashMapFromArray [["tag", "test_jev_tag"], ["time", diag_tickTime], ["assault", ""]]];
 private _cbFail = ["aic_jev", "answer", str ["9002", false, "HTTP 503"]] call AIC_fnc_jevCallback;
 [_id, !_cbFail && { !(_jev getOrDefault ["available", true]) } && { (_jev getOrDefault ["lastError", []]) param [3, ""] isEqualTo "HTTP 503" },
     "jevCallback marks Jev unavailable after AIC_JEV_FAIL_STREAK failures"] call AIC_T_check;
+
+// the longer it fails, the rarer it is asked; an answer ends that
+private _waits = [];
+_stats set ["failStreak", AIC_JEV_FAIL_STREAK - 1];
+for "_i" from 1 to 6 do {
+    _jev set ["available", true];
+    ["HTTP 503"] call AIC_fnc_jevFailed;
+    _waits pushBack (_jev getOrDefault ["retry", -1]);
+};
+[_id, _waits isEqualTo [60, 120, 240, 480, 900, 900], format ["the pauses between two tries grow (%1)", _waits]] call AIC_T_check;
+_jev set ["available", true];
+_pending set [9007, createHashMapFromArray [["tag", "test_jev_untrusted"], ["time", diag_tickTime], ["assault", ""]]];
+["aic_jev", "answer", str ["9007", true, [["risk", "score", 1, 0.9, []]]]] call AIC_fnc_jevCallback;
+[_id, !("retry" in _jev) && { (_stats get "failStreak") == 0 }, "an answer ends the pauses"] call AIC_T_check;
+(_jev get "answered") deleteAt "test_jev_untrusted";
+
+// a refused key: no second try right after, and nothing the service wrote is kept
+_pending set [9008, createHashMapFromArray [["tag", "test_jev_untrusted"], ["time", diag_tickTime], ["assault", ""]]];
+["aic_jev", "answer", str ["9008", false, "HTTP 401: invalid key abc-not-a-key"]] call AIC_fnc_jevCallback;
+private _kept401 = str [_jev get "lastError", _jev get "reason"];
+[_id, !(_jev get "available") && { (_jev getOrDefault ["retry", -1]) == 60 } && { (_kept401 find "401") >= 0 } && { (_kept401 find "abc-not-a-key") < 0 },
+    format ["a refused key stops the questions at once, its text is not kept (%1)", _kept401]] call AIC_T_check;
+_stats set ["failStreak", 0];
+_jev deleteAt "retry";
 
 // ---------------------------------------------------------------- jevState & jevAdvisor hooks
 private _c = [west, [
@@ -186,6 +246,36 @@ private _last = _c getOrDefault ["adviceLast", createHashMap];
 [_id, (_last getOrDefault ["posture", ""]) isEqualTo "defensive" && { (_last getOrDefault ["stance", ""]) isEqualTo "DEFENSIVE" } && { (_last getOrDefault ["held", ""]) isNotEqualTo "" },
     "jevAdvisor records adviceLast summary for next state"] call AIC_T_check;
 
+// a hold ends: after "jevHoldMax" s the planner decides without the staff, later the staff counts again
+private _fnc_held = {
+    params ["_since"];
+    _c set ["advice", createHashMapFromArray [["attack_now", createHashMapFromArray [["type", "noul"], ["value", 0.1], ["confidence", 0.9]]]]];
+    if (_since < 0) then { _c deleteAt "adviceHoldSince"; } else { _c set ["adviceHoldSince", time - _since]; };
+    _c deleteAt "adviceHoldOver";
+    [_c] call AIC_fnc_allocateForces;
+    [(_c get "advice") getOrDefault ["hold_target", ""], "adviceHoldOver" in _c, _c getOrDefault ["adviceHoldSince", -1e6]]
+};
+private _holdNew = [-1] call _fnc_held;
+private _holdLong = [901] call _fnc_held;
+private _holdAgain = [900 + AIC_ADVICE_HOLD_FREE + 1] call _fnc_held;
+(_c get "settings") set ["jevHoldMax", 0];
+private _holdEver = [5000] call _fnc_held;
+(_c get "settings") set ["jevHoldMax", 900];
+[_id, (_holdNew select 0) isEqualTo "TargetBase" && { (time - (_holdNew select 2)) < 5 }, format ["a hold starts its clock with the first attack held back (%1)", _holdNew]] call AIC_T_check;
+[_id, (_holdLong select 0) isEqualTo "" && { _holdLong select 1 }, format ["after 900 s the staff's no does not count (%1)", _holdLong]] call AIC_T_check;
+[_id, (_holdAgain select 0) isEqualTo "TargetBase" && { (time - (_holdAgain select 2)) < 5 }, format ["%1 s later it counts again, with a new clock (%2)", AIC_ADVICE_HOLD_FREE, _holdAgain]] call AIC_T_check;
+[_id, (_holdEver select 0) isEqualTo "TargetBase", format ["jevHoldMax 0: no end (%1)", _holdEver]] call AIC_T_check;
+
+// a savegame in a new session: the clock began anew, nothing from before counts (nothing is asked here)
+_c set ["lastAdviceAsked", diag_tickTime];
+(_c get "settings") set ["jevInterval", 1e5];
+_pending set [9009, createHashMapFromArray [["tag", "advisor_WEST"], ["time", diag_tickTime + 5000], ["assault", ""]]];
+_jev set ["askTimes", [diag_tickTime + 5000]];
+_jev set ["clock", diag_tickTime + 5000];
+[_c] call AIC_fnc_jevAdvisor;
+[_id, count (_jev get "pending") == 0 && { count (_jev get "answered") == 0 } && { !("askTimes" in _jev) } && { (_jev get "clock") <= diag_tickTime },
+    format ["a clock that began anew: what was asked before is dropped (%1 open)", count (_jev get "pending")]] call AIC_T_check;
+
 // break_off hook in assaultCycle
 private _wg = (units ((_c get "groups") select 0));
 private _grpW = group (_wg select 0);
@@ -203,6 +293,7 @@ _c deleteAt "adviceAbortTime";
 _jev set ["available", _savedAvailable];
 _jev set ["reason", _savedReason];
 _jev set ["probeTime", _savedProbe];
+if (_savedRetry < 0) then { _jev deleteAt "retry"; } else { _jev set ["retry", _savedRetry]; };
 _jev set ["nextId", _savedNext];
 _jev set ["pending", _savedPending];
 _jev set ["answered", _savedAnswered];

@@ -42,8 +42,10 @@
  *                          The objective's "reconTime" is set to now,
  *                          "reconContacts" to the number of known contacts
  *                          seen within its radius + AIC_RECON_CONFIRM_RANGE
- *                          since "reconStart" (for AIC_fnc_report), and its
- *                          "reconGroup" cleared; the group goes back to
+ *                          since "reconStart" (for AIC_fnc_report),
+ *                          "reconWatched" to whether it stayed for the whole
+ *                          AIC_RECON_DWELL (else there are at least these),
+ *                          and its "reconGroup" cleared; the group goes back to
  *                          AWARE / YELLOW. A group under fire since the job
  *                          began (record "lastHit": Hit / FiredNear /
  *                          UnitKilled, or "lastPassed": bullets pass close
@@ -151,6 +153,7 @@ private _steady = ([_cmd, "steadyAssaults"] call AIC_fnc_getSetting) isEqualTo t
 private _manStatics = ([_cmd, "garrisonManStatics"] call AIC_fnc_getSetting) isEqualTo true;
 private _holdPath = ([_cmd, "garrisonHoldPath"] call AIC_fnc_getSetting) isEqualTo true;
 private _early = ([_cmd, "earlyAlarm"] call AIC_fnc_getSetting) isEqualTo true;
+private _postsLook = ([_cmd, "postsLookFar"] call AIC_fnc_getSetting) isEqualTo true;
 private _threats = _cmd getOrDefault ["threats", []];
 if !(_threats isEqualType []) then { _threats = []; };
 
@@ -513,6 +516,8 @@ private _consolidate = [];
                     _objRec set ["reconTime", time];
                     // (driven off before his report: a look that proves nothing, -1 as for a scout who was lost)
                     _objRec set ["reconContacts", [_found, -1] select (_found == 0 && {_owed})];
+                    // (else he left with the first ones he saw, or was shot at: there are at least these)
+                    _objRec set ["reconWatched", _outcome isEqualTo "watched"];
                 } else {
                     private _fails = _objRec getOrDefault ["reconFails", 0];
                     if !(_fails isEqualType 0) then {_fails = 0};
@@ -572,8 +577,9 @@ private _consolidate = [];
             _defSector,
             _holdPath
         ] call AIC_fnc_monitorGarrison;
-        // the sentries raise the alarm
-        if (_inPlace && {[_cmd, _group, _rec] call AIC_fnc_sentryWatch}) then {
+        // the sentries raise the alarm (also while the man with the launcher changes his place, AIC_fnc_launcherPosts)
+        private _watching = _inPlace || {((units _group) findIf {!isNull (_x getVariable ["AIC_tankPost", objNull])}) >= 0};
+        if (_watching && {[_cmd, _group, _rec] call AIC_fnc_sentryWatch}) then {
             private _alarmId = if (_objId isNotEqualTo "") then {_objId} else {_rec getOrDefault ["home", ""]};
             if (_alarmId isEqualType "" && {_alarmId isNotEqualTo ""}) then {_alarmMemo deleteAt _alarmId};
         };
@@ -590,9 +596,9 @@ private _consolidate = [];
         };
     };
 
-    // --- a patrol, and the men at their posts as long as it is quiet, look out
-    // for an enemy who gathers farther off than the sentries see
-    if (_early && {_task == "PATROL" || {_task == "DEFEND" && {_type == "INF"} && {(_rec getOrDefault ["garrisonDone", false]) isEqualTo true}}}
+    // --- a patrol, and with setting "postsLookFar" the men at their posts as long as it
+    // is quiet, look out for an enemy who gathers farther off than the sentries see
+    if (_early && {_task == "PATROL" || {_postsLook && {_task == "DEFEND"} && {_type == "INF"} && {(_rec getOrDefault ["garrisonDone", false]) isEqualTo true}}}
         && {_type in ["INF", "MOTOR", "MECH", "ARMOR"]} && {(_objRec getOrDefault ["owner", sideUnknown]) isEqualTo _side}
         && {(time - (_rec getOrDefault ["watchAt", -1e6])) >= AIC_WATCH_LOOK} && {(time - (_objRec getOrDefault ["alarmTime", -1e6])) > AIC_ALARM_TIME}) then {
         private _for = (time - (_rec getOrDefault ["watchAt", -1e6])) min AIC_WATCH_LOOK;

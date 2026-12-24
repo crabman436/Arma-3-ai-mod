@@ -3,12 +3,13 @@
  * Description:
  *   The real weapons of a vehicle: every weapon on the driver / pilot
  *   turret [-1] and the other (non-FFV) turrets, without horns, smoke
- *   launchers, countermeasure flares, searchlights, laser designators and
- *   fake weapons. The one ignore list used by every subsystem that asks
+ *   launchers, countermeasure flares, searchlights, laser designators, fake
+ *   weapons and others that hurt nobody (AIC_fnc_isRealWeapon). The one
+ *   answer for every subsystem that asks
  *   "is this vehicle armed?" (AIC_fnc_groupPower, AIC_fnc_findTransport,
  *   AIC_fnc_supportCycle), so they always agree. Static turret paths per
- *   class (AIC_ns "turretPathsClasses") and ignore-word checks per weapon
- *   class (AIC_ns "realWeaponClasses") are cached globally; each vehicle's
+ *   class (AIC_ns "turretPathsClasses") and the answer per weapon class
+ *   (AIC_ns "realWeaponClasses") are cached globally; each vehicle's
  *   current loadout is tracked against its live weapons/pylons signature in
  *   vehicle variable "AIC_weaponCache" so dynamic pylons or scripted
  *   turret weapon changes refresh automatically.
@@ -58,22 +59,10 @@ if (
     || { count _vCache < 4 }
     || { (_vCache select 0) isNotEqualTo _sig }
 ) then {
-    private _realCache = AIC_ns get "realWeaponClasses";
-    if (isNil "_realCache") then {
-        _realCache = createHashMap;
-        AIC_ns set ["realWeaponClasses", _realCache];
-    };
-    private _ignored = ["horn", "smoke", "flare", "searchlight", "laserdesignator", "fakeweapon", "fake_weapon"];
     private _turrets = [];
     {
         private _path = _x;
-        private _real = (_rawWeapons select _forEachIndex) select {
-            if !(_x in _realCache) then {
-                private _w = toLowerANSI _x;
-                _realCache set [_x, (_ignored findIf { (_w find _x) >= 0 }) < 0];
-            };
-            _realCache get _x
-        };
+        private _real = (_rawWeapons select _forEachIndex) select { [_x] call AIC_fnc_isRealWeapon };
         if (_real isNotEqualTo []) then { _turrets pushBack [_path, _real]; };
     } forEach _paths;
     _vCache = [_sig, _turrets, -1, -1];

@@ -3,7 +3,8 @@
  * Description:
  *   A man of a garrison who cannot get to his position gets another one: the
  *   highest free one in the same building that can be reached
- *   (AIC_fnc_postReach learns from him), else in one of the buildings around
+ *   (AIC_fnc_postReach learns from him; a man with a side to watch gets the
+ *   best one for that, AIC_fnc_bestPost), else in one of the buildings around
  *   it, AIC_POST_MOVES times at most. After that, or when there is none, he
  *   stays where he is when that is near the building, else he goes to its
  *   wall. A man without a building (perimeter, a sentry in the open) keeps
@@ -38,8 +39,15 @@ if (_moves <= AIC_POST_MOVES) then {
         private _free = ([_x] call AIC_fnc_freePositions) - [_old];
         if (_free isEqualTo []) then {continue};
         private _best = _free select 0;
-        {if ((_x select 2) > (_best select 2)) then {_best = _x}} forEach _free;
-        [_man, _x, _best, "UP"] call AIC_fnc_takePost;
+        private _watch = _man getVariable ["AIC_garrisonWatch", -1];
+        if (_watch >= 0) then {
+            ([_x, _free, _watch] call AIC_fnc_bestPost) params ["_pos", "_dir"];
+            _best = _pos;
+            _watch = _dir;
+        } else {
+            {if ((_x select 2) > (_best select 2)) then {_best = _x}} forEach _free;
+        };
+        [_man, _x, _best, "UP", _watch] call AIC_fnc_takePost;
         _found = true;
         break;
     } forEach _houses;

@@ -77,7 +77,7 @@ private _told = 0;
                 && { (behaviour _x) isNotEqualTo "COMBAT" }
             };
             if (_watchMen isNotEqualTo []) then {
-                [_watchMen, "doWatch", _where] call AIC_fnc_do;
+                [_watchMen, _where] call AIC_fnc_lookOut;
             };
             _told = _told + 1;
         };

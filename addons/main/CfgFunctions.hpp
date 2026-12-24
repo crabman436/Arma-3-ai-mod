@@ -20,6 +20,10 @@ class CfgFunctions
             class moduleCommander {};
             class moduleObjective {};
             class moduleAttr {};
+            class note {};
+            class checkSettings {};
+            class checkMission {};
+            class setSetting {};
         };
 
         class groups
@@ -48,9 +52,11 @@ class CfgFunctions
             class woundedCycle {};
             class truckGivenUp {};
             class woundedPoint {};
+            class woundedSearch {};
             class manSurrender {};
             class surrenderCycle {};
             class inHouses {};
+            class manRole {};
             class holdOut {};
             class availableGroups {};
             class attachGroupEHs {};
@@ -63,6 +69,8 @@ class CfgFunctions
             class scoutDrone {};
             class hasCombatAmmo {};
             class isCombatMag {};
+            class magKind {};
+            class isRealWeapon {};
             class groupLeader {};
             class squadSize {};
         };
@@ -91,6 +99,7 @@ class CfgFunctions
             file = "\z\aic\addons\main\functions\strategy";
             class determineStance {};
             class operationCycle {};
+            class briefHolders {};
             class pursuitCycle {};
             class huntCycle {};
             class fleeingEnemies {};
@@ -112,6 +121,7 @@ class CfgFunctions
             class assaultCycle {};
             class hHour {};
             class helpCycle {};
+            class lostTo {};
             class checkAttackFeasibility {};
             class effectiveEnemyPower {};
             class allocateRetreats {};
@@ -147,7 +157,15 @@ class CfgFunctions
             class freePositions {};
             class takePost {};
             class nextPost {};
+            class postViews {};
+            class postView {};
+            class bestPost {};
+            class launcherPosts {};
+            class launcherWatch {};
+            class rocketsLeft {};
+            class lookOut {};
             class garrisonLayout {};
+            class fieldOfFire {};
             class garrisonPost {};
             class garrisonVehicles {};
             class monitorVehiclePosts {};
@@ -204,6 +222,9 @@ class CfgFunctions
             class fireLifted {};
             class finishMission {};
             class tasksAir {};
+            class gunshipPosition {};
+            class assaultsToSupport {};
+            class nearestOwn {};
             class airReveal {};
             class airDefence {};
             class airDefences {};
@@ -263,13 +284,16 @@ class CfgFunctions
             class parkPlaces {};
             class parkVehicles {};
             class vehicleNeeds {};
+            class mortarNeeds {};
             class serviceVehicle {};
             class supplyPoints {};
             class supplyTruckNear {};
             class resupplyCycle {};
             class towCycle {};
             class nearestBase {};
+            class needCycle {};
             class supplyRoles {};
+            class truckCargo {};
             class supplyCycle {};
             class baseStock {};
             class depotAt {};
@@ -337,6 +361,7 @@ class CfgFunctions
             class jevInit {};
             class jevToJSON {};
             class jevAsk {};
+            class jevFailed {};
             class jevCallback {};
             class jevAnswers {};
             class jevState {};

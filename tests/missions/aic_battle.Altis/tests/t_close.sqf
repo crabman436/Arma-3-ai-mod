@@ -141,6 +141,8 @@ removeMissionEventHandler ["EntityKilled", _killLog];
 {
     private _c = _x;
     [format ["ammo_left_%1", _c get "side"], [_c] call _fnc_ammo] call _fnc_result;
+    [format ["needs_%1", _c get "side"], [_c] call AIC_T_needsText] call _fnc_result;
+    [format ["wounded_%1", _c get "side"], [_c] call AIC_T_woundedText] call _fnc_result;
     [format ["counts_%1", _c get "side"], (["surrendered", "prisonersTaken"] apply { format ["%1 %2", _x, _c getOrDefault [_x, 0]] })] call _fnc_result;
 } forEach _cmds;
 private _sum = 0;
@@ -157,4 +159,6 @@ private _sum = 0;
 // (what the running loop measures is mostly waiting: the cost of every step, in one frame)
 [_id, _cmds] call AIC_T_cycleCost;
 AIC_ns set ["profile", false];
+// (it took them 846 to 1381 s so far: a run shorter than half an hour says nothing about it)
+if (_firstTaken < 0 && { _dur < 1800 }) exitWith { [_id, format ["no place taken yet, the battle lasted only %1 s", round (time - _tStart)]] call AIC_T_skip };
 [_id, _firstTaken >= 0, format ["the attackers take a place (the first after %1 s)", round _firstTaken]] call AIC_T_check;

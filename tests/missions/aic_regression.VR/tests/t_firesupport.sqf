@@ -47,15 +47,23 @@ _c set ["smokeRequests", [[[+_to], time, "T"]]];
 _c set ["smokeRequests", []];
 private _shot = [_c] call AIC_fnc_counterBattery;
 [_id, _shot && { (_c get "lastArtyTime") == -500 }, format ["the answer does not use up the guns' turn (%1, last fire %2)", _shot, _c get "lastArtyTime"]] call AIC_T_check;
+// (the guns change position after it. Their script has to have begun before the battery is made free for the next check,
+// and is still at it after that: one run went on at once and asked for fire while the mortar was being carried)
+private _moves = time;
+waitUntil { _mortarG getVariable ["AIC_gunsMoving", false] || { time - _moves > 5 } };
+private _begun = _mortarG getVariable ["AIC_gunsMoving", false];
 _c set ["gunReports", call _reports];
 call _free;
 [_id, !([_c] call AIC_fnc_counterBattery), "and there is no second one right after it"] call AIC_T_check;
+if (_begun) then { _mortarG setVariable ["AIC_gunsMoving", true] };
 _c deleteAt "gunReports";
 
 // (the guns stay from here on, the gunship too until it is its turn)
 { (_x get "settings") set ["gunsMove", false]; } forEach [_c, _e];
 _set2 set ["useAir", false];
-waitUntil { sleep 1; ([_mortar] call AIC_fnc_gunRounds) >= 0 && { !(_mortarG getVariable ["AIC_gunsMoving", false]) } };
+private _free0 = time;
+waitUntil { sleep 1; (([_mortar] call AIC_fnc_gunRounds) >= 0 && { !(_mortarG getVariable ["AIC_gunsMoving", false]) }) || { time - _free0 > 300 } };
+[_id, ([_mortar] call AIC_fnc_gunRounds) >= 0 && { !(_mortarG getVariable ["AIC_gunsMoving", false]) }, format ["setup: the mortar stands ready after %1 s", round (time - _free0)]] call AIC_T_check;
 sleep 25;
 
 // ---------------------------------------------------------------- our own men on their way there
@@ -176,13 +184,51 @@ call _free;
 sleep 25;
 _c set ["assaults", createHashMapFromArray [["T", createHashMapFromArray [["id", "T"], ["pos", +_objPos], ["state", "STAGE"], ["roles", createHashMap]]]]];
 _c set ["prepFired", [+_objPos, time, 8]];
+// (setting "gunsLeaveAtOnce": they do not, and the smoke comes from their new position)
+private _setG = _c get "settings";
+_setG set ["gunsLeaveAtOnce", true];
+_t = time;
+[_c, _mortarG, [_mortar], 0] spawn AIC_fnc_moveGuns;
+// (the new script has its first turn after this one: before that the battery still counts as free)
+waitUntil { _mortarG getVariable ["AIC_gunsMoving", false] || { time - _t > 5 } };
+private _a = (_c get "assaults") get "T";
+_a set ["state", "GO"];
+_a set ["goTime", time];
+_c set ["lastSmokeTime", -1e6];
+_mRec set ["taskPos", []];
+_c set ["smokeRequests", [[[+_p1], time, "T"]]];
+[_c] call AIC_fnc_supportCycle;
+private _held = (_mRec getOrDefault ["taskPos", []]) isEqualTo [] && { count (_c getOrDefault ["smokeRequests", []]) == 1 };
+waitUntil { sleep 1; isNull (gunner _mortar) || { time - _t > 40 } };
+private _left = round (time - _t);
+[_id, _held && { isNull (gunner _mortar) } && { _left <= 20 }, format ["the battery leaves at once (%1 s), the smoke is asked of it and waits (%2)", _left, _held]] call AIC_T_check;
+// (as in a battle: the shells have to land first, so the assault goes in and asks for its smoke about
+// 40 s after the guns were packed; the request is good for AIC_SMOKE_LATE s, a cycle comes every 30 s)
+_c set ["smokeRequests", []];
+waitUntil { sleep 1; time - _t >= 40 };
+private _asked = time;
+_a set ["goTime", _asked];
+_c set ["smokeRequests", [[[+_p1], _asked, "T"]]];
+waitUntil {
+    [_c] call AIC_fnc_supportCycle;
+    if ((_mRec getOrDefault ["taskPos", []]) isEqualTo [] && { (_c getOrDefault ["smokeRequests", []]) isNotEqualTo [] }) then { sleep 30; time - _asked > 600 } else { true }
+};
+_aim = _mRec getOrDefault ["taskPos", []];
+[_id, _aim isNotEqualTo [] && { (_aim distance2D _p1) < 100 }, format ["the only battery lays it from its new position, %1 s after it was asked for (%2)", round (time - _asked), _aim]] call AIC_T_check;
+_c set ["smokeRequests", []];
+sleep 40;
+call _free;
+_a set ["state", "STAGE"];
+_c set ["prepFired", [+_objPos, time, 8]];
+_setG set ["gunsLeaveAtOnce", false];
 _t = time;
 [_c, _mortarG, [_mortar], 0] spawn AIC_fnc_moveGuns;
 sleep 10;
 private _stay = !isNull (gunner _mortar);
 _c set ["assaults", createHashMap];
 waitUntil { sleep 1; isNull (gunner _mortar) || { time - _t > 60 } };
-[_id, _stay && { isNull (gunner _mortar) }, format ["the battery stays until the assault it fired for has gone in, then it moves (%1, %2 s)", _stay, round (time - _t)]] call AIC_T_check;
+[_id, _stay && { isNull (gunner _mortar) }, format ["setting off: the battery stays until the assault it fired for has gone in, then it moves (%1, %2 s)", _stay, round (time - _t)]] call AIC_T_check;
+_setG set ["gunsLeaveAtOnce", true];
 
 // ---------------------------------------------------------------- a damaged gunship
 _mRec set ["type", "INF"];

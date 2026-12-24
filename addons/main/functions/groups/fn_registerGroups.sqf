@@ -7,6 +7,10 @@
  *     - is not null and has at least one alive unit,
  *     - has a non-player leader,
  *     - contains no players at all if setting "excludePlayerGroups" is true,
+ *     - has had no such player for "playerSquadWait" s (at least 30 s more
+ *       than the mission's respawnDelay, group variable "AIC_playerAt"): a
+ *       player who is dead and waits for his respawn finds his squad where
+ *       he left it, not split, stored or on its way to an attack,
  *     - is not flagged with group variable "AIC_exclude" = true,
  *     - is not the crew of a drone on a player's terminal,
  *     - is local to the server or to a connected headless client (groups
@@ -40,6 +44,8 @@
  * Example:
  *   [_commander] call AIC_fnc_registerGroups;
  */
+
+#include "\z\aic\addons\main\script_component.hpp"
 
 params [["_commander", createHashMap, [createHashMap]]];
 
@@ -77,7 +83,20 @@ private _fnc_ownRecord = {
     private _r = _groupData getOrDefault [hashValue _g, createHashMap];
     if (_r isEqualType createHashMap && {(_r getOrDefault ["group", grpNull]) isEqualTo _g}) then {_r} else {createHashMap}
 };
-private _unregistered = (groups _side) select { count ([_x] call _fnc_ownRecord) == 0 };
+private _wait = [_commander, "playerSquadWait"] call AIC_fnc_getSetting;
+if (_wait > 0) then {
+    private _respawn = getMissionConfigValue ["respawnDelay", 0];
+    if (_respawn isEqualType 0) then {_wait = _wait max ((_respawn + 30) min AIC_PLAYER_WAIT_MAX)};
+    {
+        // (the dead one is still a player until he is back)
+        if (isPlayer (leader _x) || {_excludePlayers && {((units _x) findIf {isPlayer _x}) >= 0}}) then {_x setVariable ["AIC_playerAt", time]};
+    } forEach (groups _side);
+};
+private _fnc_waits = {
+    params ["_g"];
+    (time - (_g getVariable ["AIC_playerAt", -1e6])) < _wait
+};
+private _unregistered = (groups _side) select { count ([_x] call _fnc_ownRecord) == 0 && { !([_x] call _fnc_waits) } };
 if (_unregistered isNotEqualTo []) then { [_commander, _unregistered] call AIC_fnc_splitPassengers; };
 
 // --- Collect currently eligible groups -----------------------------------
@@ -93,6 +112,7 @@ private _eligible = (groups _side) select {
         && {!([leader _grp] call _fnc_playersDrone)}
         && {!isPlayer (leader _grp)}
         && {!_excludePlayers || {(_alive findIf {isPlayer _x}) < 0}}
+        && {!([_grp] call _fnc_waits)}
         // the server's or a headless client's (AIC_fnc_do reaches both)
         // (or of one that has just gone: until the engine has given them to the server they are nobody's)
         && {local _grp || {(groupOwner _grp) in _hcs} || {(_grp getVariable ["AIC_hc", []]) isNotEqualTo [] && {!((groupOwner _grp) in _people)}}}
@@ -210,7 +230,7 @@ private _staleKeys = (keys _groupData) select {!(_x in _newData)};
             [_oldRec] call AIC_fnc_deleteHelipads;
         };
         // a script of its own that leads it (an ambush, armour behind a squad) ends
-        [_oldRec, _oldGrp] call AIC_fnc_letGo;
+        [_oldRec, _oldGrp, true] call AIC_fnc_letGo;
         // all killed at one blow: the dead are still in the group, "Empty" comes too late for the record
         if (!isNull _oldGrp && {(units _oldGrp) isNotEqualTo []} && {((units _oldGrp) findIf {alive _x}) < 0}
             && {!((_oldRec getOrDefault ["removed", false]) isEqualTo true)} && {!((_oldRec getOrDefault ["merged", false]) isEqualTo true)}) then {

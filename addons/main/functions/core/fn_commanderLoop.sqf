@@ -7,9 +7,10 @@
         remaining part of "loopInterval" (read every iteration so changes
         apply live). Must be spawned.
 
-        The first cycle runs in three pieces, each in one go (unscheduled,
-        three long frames at the start of the mission, a few short ones
-        between them, AIC_fnc_commanderCycle):
+        The first cycle runs in pieces, each in one go (unscheduled, a few
+        long frames at the start of the mission, short ones between them),
+        its orders in slices of "openingSlice" s (AIC_fnc_commanderCycle,
+        AIC_fnc_garrisonCycle):
         scheduled scripts get about 3 ms per frame,
         which stretched it to 15-28 s for a hundred groups while the whole
         army stood idle. It is the "opening" (commander key, only during
@@ -62,6 +63,10 @@ private _side = _cmd getOrDefault ["side", sideUnknown];
 // let the mission finish initialising before the first think step
 waitUntil { time > 0 };
 sleep 1;
+
+// what the mission maker should know: the map now, the troops once scripts have made theirs
+[_cmd] call AIC_fnc_checkMission;
+private _troopsAt = time + AIC_CHECK_GROUPS;
 
 // what the ground says about each place, for the first cycle: it is kept for good, and shared (each
 // in one piece, so that the other commander, who asks for the same places, finds it done)
@@ -127,6 +132,10 @@ while { (_cmd getOrDefault ["enabled", false]) isEqualTo true } do {
     };
     if ((AIC_ns getOrDefault ["thinking", sideUnknown]) isEqualTo _side) then { AIC_ns deleteAt "thinking"; };
     _cycle = _cycle + 1;
+    if (_troopsAt >= 0 && { time >= _troopsAt }) then {
+        _troopsAt = -1;
+        [_cmd, true] call AIC_fnc_checkMission;
+    };
     private _cycleEnd = time;
 
     private _elapsed = diag_tickTime - _start;

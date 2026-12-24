@@ -73,7 +73,11 @@ waitUntil {
     sleep 5;
     [_c] call AIC_fnc_updateGroups;
     [_c] call AIC_fnc_towCycle;
-    time - _t > 180 || { ([0, 1, 2] findIf { !([_new select _x, _crews select _x] call _fnc_manned) }) < 0 }
+    // (each man walks by himself, the last one of a crew may be half a minute behind its driver)
+    time - _t > 180 || { ([0, 1, 2] findIf {
+        private _v = _new select _x;
+        !([_v, _crews select _x] call _fnc_manned) || { (units (_crews select _x)) findIf { alive _x && { (objectParent _x) isNotEqualTo _v } } >= 0 }
+    }) < 0 }
 };
 sleep 5;
 [_c] call AIC_fnc_updateGroups;

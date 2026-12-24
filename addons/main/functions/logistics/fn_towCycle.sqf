@@ -80,7 +80,7 @@ private _tows = _cmd getOrDefault ["tows", createHashMap, true];
 
 private _fnc_player = {
     params ["_p", "_r"];
-    (allPlayers findIf {(_x distance2D _p) < _r}) >= 0
+    ((allPlayers - entities "HeadlessClient_F") findIf {(_x distance2D _p) < _r}) >= 0
 };
 private _fnc_unhitch = {
     params ["_tower", "_v"];
@@ -555,6 +555,8 @@ private _back = 0;
     };
     if (_in isNotEqualTo []) then {
         if (!isNull (driver _v) && {alive (driver _v)}) exitWith {_w set ["gone", true]};
+        // (its driver is still on his way to it: nobody else gets his seat)
+        if ((_now - (_w get "asked")) < 120 && {((_w getOrDefault ["men", []]) findIf {alive _x && {isNull objectParent _x} && {(assignedDriver _v) isEqualTo _x}}) >= 0}) exitWith {};
         if (local (_in select 0)) then {(_in select 0) enableAI "PATH"};
         [_in select 0, "assignAsDriver", _v] call AIC_fnc_do;
         [[_in select 0], "orderGetIn", true] call AIC_fnc_do;

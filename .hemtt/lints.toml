@@ -1,0 +1,17 @@
+# HEMTT can follow variables through a function, but only says so with `hemtt check --pedantic`. Here they are on, as
+# warnings; tests/check-missions.py reads them and fails on those that count (it knows the few false alarms).
+[sqf.undefined]
+enabled = true
+severity = "Warning"
+
+[sqf.unused]
+enabled = true
+severity = "Warning"
+
+[sqf.shadowed]
+enabled = true
+severity = "Warning"
+
+[sqf.not_private]
+enabled = true
+severity = "Warning"

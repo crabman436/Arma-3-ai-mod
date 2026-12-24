@@ -403,7 +403,8 @@ if (_curTask isNotEqualTo "TRANSPORTED") then {
             private _rideOk = _task in ["ATTACK", "REINFORCE", "DEFEND"] && { _far } && { !_walks }
                 && { ([_cmd, "useTransport"] call AIC_fnc_getSetting) isEqualTo true }
                 && { (time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN }
-                && { (_cRec getOrDefault ["type", ""]) in ["MOTOR", "MECH", "HELI"] }
+                // (ARMOR: a squad the mission maker has put into a tank with seats rides on in it)
+                && { (_cRec getOrDefault ["type", ""]) in ["MOTOR", "MECH", "ARMOR", "HELI"] }
                 && { (_cRec getOrDefault ["task", "IDLE"]) in ["IDLE", "DEFEND", "PATROL"] }
                 // a base's quick-reaction force and anti-air vehicles give no rides (as AIC_fnc_findTransport)
                 && { (_cRec getOrDefault ["role", ""]) isNotEqualTo "QRF" }

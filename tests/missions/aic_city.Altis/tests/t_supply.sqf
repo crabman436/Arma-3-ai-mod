@@ -230,13 +230,23 @@ waitUntil {
 } forEach [_plane, _idle];
 // and goes when it gets a job
 [_c, _idle select 1, _af getPos [3000, 0], "CAS"] call AIC_fnc_tasksAir;
+// (the trucks drive home meanwhile. In the air for 10 s: then it has taken off)
 _t = time;
-waitUntil { sleep 5; !isTouchingGround (_idle select 0) || { !alive (_idle select 0) } || { time - _t > 300 } };
-sleep 10;
-[_id, alive (_idle select 0) && { !isTouchingGround (_idle select 0) }, format ["with a job it takes off (%1 s, %2 m up)", round (time - _t), round ((getPosATL (_idle select 0)) select 2)]] call AIC_T_check;
-_t = time;
-waitUntil { sleep 5; call _fnc_cycle; (call _fnc_there) == 3 || { time - _t > 600 } };
-[_id, (call _fnc_there) == 3, format ["%1 of 3 trucks are back at their spots after %2 s", call _fnc_there, round (time - _t)]] call AIC_T_check;
+private _upSince = -1;
+private _upAfter = -1;
+private _backAfter = -1;
+waitUntil {
+    sleep 5;
+    call _fnc_cycle;
+    if (_backAfter < 0 && { (call _fnc_there) == 3 }) then { _backAfter = time - _t };
+    if (alive (_idle select 0) && { !isTouchingGround (_idle select 0) }) then {
+        if (_upSince < 0) then { _upSince = time };
+        if (_upAfter < 0 && { time - _upSince >= 10 }) then { _upAfter = time - _t };
+    } else { _upSince = -1 };
+    ((_upAfter >= 0 || { !alive (_idle select 0) } || { time - _t > 310 }) && { _backAfter >= 0 }) || { time - _t > 600 }
+};
+[_id, alive (_idle select 0) && { _upAfter >= 0 } && { _upAfter <= 315 }, format ["with a job it takes off (%1 s, %2 m up)", round _upAfter, round ((getPosATL (_idle select 0)) select 2)]] call AIC_T_check;
+[_id, _backAfter >= 0, format ["3 of 3 trucks are back at their spots after %1 s (%2 there now)", round _backAfter, call _fnc_there]] call AIC_T_check;
 
 // --- off -------------------------------------------------------------------------------------
 (_c get "settings") set ["supplyPoints", false];

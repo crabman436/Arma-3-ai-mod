@@ -118,12 +118,9 @@ private _up = { lifeState _x == "INCAPACITATED" && { isNull objectParent _x } &&
 [_id, _in == 6 && { _up == 6 }, format ["%1 men ride in trucks unconscious, are taken out ([pose, awake] %2), %3 are treated", _in, _lay, _up]] call AIC_T_check;
 { deleteVehicle _x } forEach _vans;
 sleep 4;
-// (long before the second look)
 private _early = _six apply { getPosATL _x };
 { _x doMove ((getPosATL _x) getPos [60, 180]) } forEach _six;
 _s = time;
 private _fnc_gone = { _six apply { round (_x distance2D (_early select (_six find _x))) } };
-sleep 3.5;
-private _first = [] call _fnc_gone;
 waitUntil { sleep 1; (([] call _fnc_gone) findIf { _x < 25 }) < 0 || { time - _s > 60 } };
-[_id, (_six findIf { !(_x in units _squad) }) < 0 && { (([] call _fnc_gone) findIf { _x < 25 }) < 0 }, format ["they get up as well and walk %1 m in %2 s (%3 before anybody looks at them again; %4)", [] call _fnc_gone, round (time - _s), _first, _six apply { animationState _x }]] call AIC_T_check;
+[_id, (_six findIf { !(_x in units _squad) }) < 0 && { (([] call _fnc_gone) findIf { _x < 25 }) < 0 }, format ["they get up as well and walk %1 m in %2 s (%3)", [] call _fnc_gone, round (time - _s), _six apply { animationState _x }]] call AIC_T_check;

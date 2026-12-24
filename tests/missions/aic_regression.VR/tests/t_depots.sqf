@@ -36,7 +36,8 @@ _front set ["parkPlaces", _spots + _cars];
 private _things = ["ammo", "fuel", "repair"];
 private _fnc_all = { (nearestObjects [_pos, [], 300]) select { alive _x && { (_x getVariable ["AIC_depot", ""]) isNotEqualTo "" } } };
 private _fnc_count = { private _all = call _fnc_all; _things apply { private _w = _x; { (_x getVariable ["AIC_depot", ""]) isEqualTo _w } count _all } };
-private _fnc_settle = { params ["_cmd"]; for "_i" from 1 to 8 do { [_cmd] call AIC_fnc_depotCycle } };
+// (and a moment for the engine: what was deleted may be found until the next frame)
+private _fnc_settle = { params ["_cmd"]; for "_i" from 1 to 8 do { [_cmd] call AIC_fnc_depotCycle }; sleep 0.2 };
 private _fnc_store = { params ["_n", ["_what", _things]]; { ((_front get "depot") get "stock") set [_x, _n] } forEach _what; };
 private _fnc_has = { params ["_cmd", "_o", "_w"]; [_cmd, _o, _w, 0] call AIC_fnc_baseStock };
 

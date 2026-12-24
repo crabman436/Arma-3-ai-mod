@@ -39,7 +39,12 @@ private _spot2 = getPosATL leader _other;
 _watch = [_c, _other, _objId, _spot2, _spot2 getPos [80, 0], 90, false] spawn AIC_fnc_ambushWatch;
 _t = time;
 waitUntil { sleep 1; combatMode _other == "GREEN" || { time - _t > 20 } };
-_rec2 set ["lastHit", time + 1]; // (shot at: a sighting alone starts no fight)
+// (shot at, a sighting alone starts no fight: until its watcher has seen it, he looks every 2 s and a
+// hit counts for 6)
+_t = time;
+private _fnc_state = { ((_c getOrDefault ["ambushes", createHashMap]) getOrDefault [_objId, createHashMap]) getOrDefault ["state", ""] };
+waitUntil { _rec2 set ["lastHit", time]; sleep 1; (call _fnc_state) isEqualTo "FIRE" || { scriptDone _watch } || { time - _t > 30 } };
+[_id, (call _fnc_state) isEqualTo "FIRE", format ["shot at, it opens fire (%1 after %2 s)", call _fnc_state, round (time - _t)]] call AIC_T_check;
 _t = time;
 waitUntil { sleep 1; scriptDone _watch || { time - _t > 60 } };
 [_id, (_rec2 getOrDefault ["task", ""]) isEqualTo "DEFEND" && { (_rec2 getOrDefault ["objective", ""]) isEqualTo _objId } && { (waypoints _other) isNotEqualTo [] }, format ["after the fight one in command goes home to defend (%1)", _rec2 getOrDefault ["task", ""]]] call AIC_T_check;
@@ -49,6 +54,26 @@ _tank setVariable ["AIC_follow", [_other, _place, _gd get hashValue _tank]];
 _tank setVariable ["AIC_exclude", true, true];
 [_c] call AIC_fnc_registerGroups;
 [_id, isNil { _tank getVariable "AIC_follow" }, "one that follows a squad follows no more"] call AIC_T_check;
+
+// --- men on their way to their posts belong to whoever leads the squad now
+private _post = [west, [180, 0] call AIC_T_at, 3] call AIC_T_squad;
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+private _pRec = _gd get (hashValue _post);
+_pRec set ["task", "DEFEND"];
+private _walker = (units _post) select 2;
+_walker setVariable ["AIC_garrisonPos", (getPosATL _walker) getPos [300, 90]];
+_walker setVariable ["AIC_garrisonStance", "MIDDLE"];
+_walker setUnitPos "MIDDLE";
+private _pw = [_post] spawn AIC_fnc_postWatch;
+sleep 3;
+private _ran = !scriptDone _pw;
+_post setVariable ["AIC_exclude", true, true];
+[_c] call AIC_fnc_registerGroups;
+_t = time;
+waitUntil { sleep 0.5; scriptDone _pw || { time - _t > 15 } };
+[_id, _ran && { scriptDone _pw } && { isNil { _walker getVariable "AIC_garrisonPos" } } && { (toUpperANSI (unitPos _walker)) isEqualTo "MIDDLE" } && { (_pRec get "task") isEqualTo "IDLE" },
+    format ["nobody sends a man of a squad that has left command to his post any more, and without a player he keeps his stance (%1 s, %2)", round (time - _t), unitPos _walker]] call AIC_T_check;
 
 // --- one frame for each order
 private _groups = [];

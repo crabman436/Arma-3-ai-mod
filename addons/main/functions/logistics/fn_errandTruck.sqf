@@ -49,7 +49,7 @@ private _kinds = createHashMap;
         || {((crew _v) findIf {isPlayer _x || {(group _x) isNotEqualTo _g}}) >= 0}
         || {_seats > 0 && {(_v emptyPositions "cargo") < _seats}}
         || {!_spare && {_roles isEqualTo []}}) then {continue};
-    if (_cargo isNotEqualTo "" && {!(_cargo in _roles) || {([getRepairCargo _v, getFuelCargo _v, getAmmoCargo _v] select (["repair", "fuel", "ammo"] find _cargo)) < 0.2}}) then {continue};
+    if (_cargo isNotEqualTo "" && {!(_cargo in _roles) || {(([_v] call AIC_fnc_truckCargo) select (["repair", "fuel", "ammo"] find _cargo)) < 0.2}}) then {continue};
     if (([_cmd, getPosATL _v, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []) then {continue};
     _trucks pushBack [_x, _v, _roles];
 } forEach (values (_cmd getOrDefault ["groupData", createHashMap]));

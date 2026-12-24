@@ -88,7 +88,8 @@ sleep 1;
 
 // --- six of eight dead: the next block
 private _block = _r1 get "defendBlock";
-private _old = +(_r1 get "defendPost");
+// (the new block lies 60 m farther from the enemy than the leader stands, AIC_fnc_takeNextBlock, not than the old block)
+private _old = getPosATL leader _g1;
 [_g1, 2] call _fnc_losses;
 sleep 1;
 [[_near], [_r1], 0] call _fnc_look;
@@ -143,7 +144,9 @@ _set set ["holdHouses", true];
 ([_outer select 0] call _fnc_squad) params ["_g6", "_r6"];
 private _near6 = [(_outer select 0) call _out] call _fnc_contact;
 // (one of the last two of the first squad mans a gun)
-private _gun = createVehicle ["B_HMG_01_high_F", ((_outer select 4) select 1) getPos [12, 0], [], 0, "NONE"];
+private _gunAt = (_outer select 4) select 1;
+private _open = _gunAt findEmptyPosition [5, 50, "B_HMG_01_high_F"];
+private _gun = createVehicle ["B_HMG_01_high_F", if (_open isEqualTo []) then { _gunAt getPos [12, 0] } else { _open }, [], 0, "NONE"];
 private _gunner = (units _g5) select 1;
 _gunner setVariable ["AIC_buildingPos", nil];
 _gunner setVariable ["AIC_gunnerOf", _gun];

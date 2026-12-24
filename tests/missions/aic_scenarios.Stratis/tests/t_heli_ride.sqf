@@ -2,7 +2,8 @@
 // 4 km away gets the base's transport helicopter (issueOrder -> findTransport
 // -> orderTransport), boards, flies, is set down short of the town, takes its
 // order there; the helicopter flies home, its RTB ends at the base and it is
-// refuelled there, free again (transportCycle / monitorOrders driven here)
+// refuelled there, free again (transportCycle / monitorOrders driven here).
+// With "safeFlights" on, as in play: the way and the place to get in are chosen by it
 private _id = "HELIRIDE";
 private _cls = "B_Heli_Transport_01_F";
 private _fields = call AIC_fnc_airfields;
@@ -34,7 +35,7 @@ private _spos = [_hpos getPos [200, 270], 0, 150, 6, 0, 0.2, 0, [], [_hpos, _hpo
 private _sq = [west, [_spos select 0, _spos select 1, 0], 8] call AIC_T_squad;
 sleep 3;
 
-private _c = [west, [["useParadrop", false], ["useAirlift", false], ["fortifyObjectives", false], ["cacheDistance", 0], ["heliTransportDistance", 2000]]] call AIC_T_cmd;
+private _c = [west, [["useParadrop", false], ["useAirlift", false], ["fortifyObjectives", false], ["cacheDistance", 0], ["heliTransportDistance", 2000], ["safeFlights", true]]] call AIC_T_cmd;
 private _obj = [_c, _tgt, "RideTown", 150, 1, "MARKER"] call AIC_fnc_addObjective;
 [_c] call AIC_fnc_registerGroups;
 [_c] call AIC_fnc_updateGroups;
