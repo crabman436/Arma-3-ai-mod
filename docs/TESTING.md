@@ -18,7 +18,7 @@ something failed. 2: it could not test (no game, not enough memory).
 
 | Level | When | What runs | Time |
 |---|---|---|---|
-| quick | after every change | lint, `hemtt check`, check of the test missions, the tests for the changed files, the saved battle situations if the general's planning changed | @QUICK@ |
+| quick | after every change | lint, `hemtt check`, check of the test missions, the tests for the changed files, the saved battle situations if the change touches the general's planning | under a minute as a rule, two when the changed tests are longer |
 | merge | once before a merge | the same, every test of up to 40 s, more tests for the changed files, the small battle for 5 minutes with the watcher | @MERGE@ |
 | full | overnight, before a release | everything: long tests, whole battles, tests with headless clients | hours |
 
@@ -42,9 +42,15 @@ Windows with Git Bash, Python 3.12, [HEMTT](https://hemtt.dev) in the version of
 | `AIC_KEEP_FREE_GB` | memory that has to stay free; below it the test server is not started, or stopped | 3 |
 | `AIC_SERVER_ARGS` | more start options for the test server | none |
 
-The test server takes about @MEMORY@ of memory. It stays on between runs, which
-is what makes the quick level quick, and ends by itself after 30 minutes without
-work. `python tests/server.py stop` ends it at once, for example before you play.
+The test server takes 2.6 to 3.8 GB of memory, most on Altis. It stays on between
+runs, which is what makes the quick level quick, and ends by itself after 30
+minutes without work. `python tests/server.py stop` ends it at once, for example
+before you play. When memory gets short the server stops, the loop waits up to
+five minutes for it and goes on with the tests that were cut short.
+
+Several working copies can test at the same time, each with its own `AIC_PORT`
+(at least 100 apart). Leave about 1 GB more free than a server needs when it
+starts: it grows while it runs.
 
 ## Which test for which change
 
