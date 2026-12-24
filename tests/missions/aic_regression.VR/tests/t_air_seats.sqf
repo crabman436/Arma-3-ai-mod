@@ -39,6 +39,9 @@ sleep 1;
             _heli setPosATL ((getPosATL _heli) vectorAdd [0, 0, 80]);
             _heli setVelocity [0, 0, 3];
         };
+        // (the game says "touching the ground" for a moment longer)
+        _t = time;
+        waitUntil { !isTouchingGround _heli || { time - _t > 3 } };
     };
     private _was = call _fnc_seat;
     [_c] call AIC_fnc_transportCycle;
