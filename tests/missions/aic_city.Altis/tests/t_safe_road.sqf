@@ -250,6 +250,10 @@ private _sRec2 = _squad2 call _fnc_rec;
 (_c get "settings") set ["transportMinDistance", 600];
 // (on its way home it takes nobody, and it would walk for that reason alone)
 [_tRec2, true] call AIC_fnc_setIdle;
+// (nor does it take a truck that has driven too far by now, while the others were waited for: beside the squad again)
+private _beside = [getPosATL leader _squad2, 150] call AIC_fnc_roadPos;
+_truck2 setVehiclePosition [_beside, [], 0, "NONE"];
+sleep 2;
 private _tasks = [_tRec2, _sRec2] apply { _x getOrDefault ["task", ""] };
 [_c, _squad2, "DEFEND", _far, _own2 get "id", true] call AIC_fnc_issueOrder;
 [_id, (_sRec2 getOrDefault ["task", ""]) isEqualTo "DEFEND" && { "roadWalk" in _sRec2 }, format ["the same order again: it walks the rest, %1 m (%2, before %3)", round ((leader _squad2) distance2D _far), _sRec2 getOrDefault ["task", ""], _tasks]] call AIC_T_check;

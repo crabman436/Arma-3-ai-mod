@@ -103,7 +103,7 @@ t_module_sides	0.1
 t_mortar_ammo	1.9
 t_next_attack	0.0
 t_next_ready	0.1
-t_no_answer	1.5
+t_no_answer	1.4
 t_notes	0.0
 t_nothing_blows_up	1.6
 t_op_reserve	0.1

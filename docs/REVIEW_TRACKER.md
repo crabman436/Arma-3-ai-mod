@@ -3047,7 +3047,7 @@ In all the recorded battles of the day seven such trips: two reached the man, on
 | Status | IN_REVIEW |
 | Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
 | Last updated | 2026-12-24 |
-| Confidence | Seen once in the log of a test; the repair is not confirmed yet |
+| Confidence | Seen once in the log of a test; the repair is confirmed by a test, red before and green after it |
 | Owner / claim token | Claude (Opus 5.6) / `claude/no-road-answer` |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
@@ -3070,7 +3070,7 @@ In all the recorded battles of the day seven such trips: two reached the man, on
 
 **Acceptance checks for closure:**
 
-- [ ] `t_no_answer` is red before the repair and green after it.
+- [x] `t_no_answer` is red before the repair (3 of 7) and green after it (7 of 7).
 - [ ] `t_shut_road` and `t_safe_road` are green.
 
 **Activity and decision history** — append entries.
