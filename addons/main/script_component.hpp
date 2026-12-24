@@ -95,6 +95,8 @@
 // ---------------------------------------------------------------- layered garrisons (garrisonLayout / garrisonPost / garrisonVehicles)
 // a place with fewer houses than this is built up to its whole radius
 #define AIC_LAYOUT_MIN_HOUSES 6
+// a building put there by the mission is a house with this many places for men in it (AIC_fnc_placedHouses)
+#define AIC_PLACED_ROOMS 2
 // m: a built-up area wider than this is held in posts spread over it
 #define AIC_POST_LARGE 200
 // posts of the main belt and of the core, as a share of the built-up radius

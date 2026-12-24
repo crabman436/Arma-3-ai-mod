@@ -74,7 +74,9 @@ _ideal = [_ideal select 0, _ideal select 1, 0];
 
 private _post = [];
 // onto the houses: the one nearest the ideal spot, the leader beside it
-private _near = nearestTerrainObjects [_ideal, ["HOUSE", "BUILDING"], (_builtR * 0.35) min 200, true, true];
+private _within = (_builtR * 0.35) min 200;
+private _near = nearestTerrainObjects [_ideal, ["HOUSE", "BUILDING"], _within, true, true];
+if (_near isEqualTo []) then {_near = [_ideal, _within] call AIC_fnc_placedHouses};
 if (_near isNotEqualTo []) then {
     private _h = getPosATL (_near select 0);
     _post = _h getPos [6, _h getDir _c];
