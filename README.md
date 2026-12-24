@@ -3261,11 +3261,6 @@ from the RPT:
   `t_next_town` (`SOAK=840`) begins where that battle takes its first town and
   says for every group why it does not attack the next one. `t_slices` compares
   the first orders of 90 groups given in one frame and in slices.
-  `t_supply_battle` (`SOAK=1000`) is about supply: 15 squads and 12 vehicles a
-  side that start short of ammunition and fuel, some damaged, two unable to
-  move, with a fuel, a repair and an ammunition truck at each base. It says who
-  drove to a supply point, who had a truck or a tower sent, how long that took,
-  and who never got what he needed and why.
 
 `HC=N` also starts N headless clients on the same PC (every mission has three
 slots), and `ONLY=<text>` runs only the test files whose name contains it. The
@@ -3279,7 +3274,6 @@ MISSIONS=aic_scenarios.Stratis tests/run-arma-tests.sh
 MISSIONS=aic_stress.Altis SOAK=600 GROUPS_PER_SIDE=80 tests/run-arma-tests.sh
 MISSIONS=aic_battle.Altis SOAK=2700 ONLY=t_battle tests/run-arma-tests.sh
 MISSIONS=aic_battle.Altis SOAK=2700 ONLY=t_close tests/run-arma-tests.sh
-MISSIONS=aic_battle.Altis SOAK=1000 ONLY=t_supply_battle tests/run-arma-tests.sh
 HC=2 MISSIONS=aic_stress.Altis tests/run-arma-tests.sh
 ```
 
