@@ -1729,7 +1729,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `shutRoads` | true | Needs `safeRoads`. If every road to an attack leads past another place the enemy holds, tanks, APCs and gun cars do not drive past him: they assemble where the road is still safe, or the commander uses them for something else (off: they drive on) |
 | `walkRound` | true | Squads on foot on a long march go round the places the enemy is known to hold (off: they walk straight past them) |
 | `safeAssembly` | true | Needs `stagedAssaults`. An attack gathers on a side of its target that can be reached without coming past other places the enemy holds or through the target, and squads on foot go round the target on their way there (`walkRound`) (off: only the assembly area itself keeps away from them) |
-| `safeWaiting` | true | Needs `safeRoads`. If every road leads past the enemy, errands and drives home wait until one is open, and armed vehicles wait out of sight of his places (off: they drive on) |
+| `safeWaiting` | true | Needs `safeRoads`. If every road leads past the enemy, errands and drives home wait until one is open, and armed vehicles wait and squads get off where he does not see their truck, or 700 m from the edge of the place (off: they drive on, squads get off on the road 300 m from its edge) |
 | `frontPostures` | true | Each part of the front decides for itself: attack where it is strong although the army as a whole defends, hold where the enemy is stronger, pull back from a place that cannot be held (never from a base) |
 | `operations` | true | The commander fights one operation at a time: a main attack, supporting attacks near it and a reserve, called off when losses get too high (off: the best targets are picked afresh every cycle; no feints, no attack prepared ahead as `keepPressure` does, and attacks do not wait for each other as with `hHour`) |
 | `blockAssaults` | true | Assaults take a large town block by block instead of sweeping it from the edge to the middle (see "Phased assaults, reserves and quick-reaction forces") |
@@ -2070,7 +2070,7 @@ a squad that holds a place, patrols or waits. That squad must have been left alo
 45 seconds, and no enemy may be known within 150 m of the wounded man or of the way.
 
 Those left lying are fetched by a truck from within 5 km, once no enemy is known
-near them. The wounded near each other share a **collecting point**
+near them, but not in a town the enemy holds nor within 300 m of its edge. The wounded near each other share a **collecting point**
 (`woundedPoint`): 120 m behind the assembly area of their attack, or in cover away
 from the enemy, where a truck can come while the fight goes on. A squad with four
 or more men left spares one of them at a time to carry the wounded there, 600 m at
@@ -2280,7 +2280,10 @@ has fallen, after a quarter of an hour at the latest; a vehicle on its way home 
 a quiet place stays where it stood until a road is open or enemies come near, and an
 armed one that was driving home may be used for something else. Armed vehicles that assemble
 before the target do it where neither the target nor another place of the enemy can
-see them, if there is such a spot within 300 m. And roads stay 600 m away from the
+see them, if there is such a spot within 300 m. Squads that get off before the enemy do
+it beside their road where the ground hides the truck, or 700 m from the edge of the town:
+trucks that stopped 300 m from it in the open were shot. If that is more than 1400 m from the
+town they attack, the truck takes the best place within that distance. And roads stay 600 m away from the
 edge of his main base instead of 300: vehicles that passed it closer were lost in
 test battles. (Not if the mission has made an objective of that base: then it counts
 like any other place.)

@@ -23,8 +23,10 @@
  *     ["WAIT", [], 0]     - ask again later,
  *     ["DIRECT", [], m]   - the direct way does not pass any of them,
  *     ["VIA", [pos], m]   - drive past that position,
- *     ["NONE", [pos], m]  - there is no such way; the direct one (m long) is
- *                           safe as far as that position (none: [])
+ *     ["NONE", [pos, ...], m] - there is no such way; the direct one (m long)
+ *                           is safe as far as the first position (none: []);
+ *                           the others are the road back from there, for
+ *                           AIC_ROAD_BACK m
  *
  * Example:
  *   ([_cmd, _from, _to, _dangers] call AIC_fnc_safeRoute) params ["_state", "_via", "_length"];
@@ -108,7 +110,19 @@ _cmd set ["routeJob", [_cmd, _from, _to, +_dangers, _routes, _key] spawn {
         private _m = _direct call _fnc_length;
         private _hit = _direct call _fnc_danger;
         if (_hit < 0) exitWith {_answer = ["DIRECT", [], _m]};
-        _answer = ["NONE", [[_before], []] select (_before isEqualTo []), _m];
+        private _back = [];
+        if (_before isNotEqualTo []) then {
+            private _far = 0;
+            private _last = _before;
+            for "_i" from (_direct findIf {[_x select 0, _x select 1, 0] isEqualTo _before}) to 0 step -1 do {
+                private _p = [(_direct select _i) select 0, (_direct select _i) select 1, 0];
+                _far = _far + (_p distance2D _last);
+                if (_far > AIC_ROAD_BACK) exitWith {};
+                _back pushBack _p;
+                _last = _p;
+            };
+        };
+        _answer = ["NONE", _back, _m];
         (_dangers select _hit) params ["_spot", "_keep"];
         private _dir = _from getDir _to;
         {
@@ -129,6 +143,6 @@ _cmd set ["routeJob", [_cmd, _from, _to, +_dangers, _routes, _key] spawn {
     };
     _routes set [_key, _answer + [time]];
     ["%1: road from %2 to %3: %4 %5", [_cmd getOrDefault ["side", sideUnknown], mapGridPosition _from, mapGridPosition _to,
-        _answer select 0, (_answer select 1) apply {mapGridPosition _x}]] call AIC_fnc_log;
+        _answer select 0, ((_answer select 1) select [0, 1]) apply {mapGridPosition _x}]] call AIC_fnc_log;
 }];
 ["WAIT", [], 0]
