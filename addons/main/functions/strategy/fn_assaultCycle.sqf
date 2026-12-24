@@ -1488,6 +1488,8 @@ private _started = 0;
             };
         };
     };
-} forEach (keys _assaults);
+// (the main attack of the operation first: if it is too weak after all in the very cycle in which the hour of a
+// supporting one has come, that one stays. The order of the keys is chance)
+} forEach (([_opMain] select {_x in _assaults}) + ((keys _assaults) - [_opMain]));
 
 _started
