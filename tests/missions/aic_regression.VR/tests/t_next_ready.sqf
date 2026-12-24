@@ -276,6 +276,9 @@ _set set ["wholeSquads", false];
     format ["the town has its garrison: who is still outside is free at once, who is in it is not; nobody when it wants more, when he is worn, with the setting off (%1), or when its garrison is outside too (%2)", _free5, _away]] call AIC_T_check;
 { _x setPosATL ((_main get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _passer);
 [_c] call AIC_fnc_briefHolders;
+// (they were put down anew above: other squads are the nearest ones now, and those are the garrison)
+_heard = call _fnc_heard;
+_stay = _holders - _heard;
 private _fnc_wait = { // s the order for this squad takes, told of the operation that long ago
     params ["_g", "_ago", "_to"];
     ((_g call _fnc_rec) getOrDefault ["briefed", [0, 0]]) set [1, time - _ago];
@@ -288,8 +291,9 @@ private _fnc_wait = { // s the order for this squad takes, told of the operation
 private _one = _heard select 0;
 private _w = _one call _fnc_whole;
 private _waits3 = [[_one, 60, _next] call _fnc_wait, [_one, 200, _next] call _fnc_wait, [_one, 60, _village] call _fnc_wait, [_stay select 0, 60, _next] call _fnc_wait];
-[_id, abs ((_waits3 select 0) - (_w - 60)) < 1 && { (_waits3 select 1) == 0 } && { abs ((_waits3 select 2) - _w) < 1 } && { abs ((_waits3 select 3) - ((_stay select 0) call _fnc_whole)) < 1 },
-    format ["told a minute ago: the rest of its %1 s, told long ago: at once; another place and a squad of the garrison: all of it (%2)", round _w, _waits3 apply { round _x }]] call AIC_T_check;
+[_id, abs ((_waits3 select 0) - (_w - 60)) < 1 && { (_waits3 select 1) == 0 } && { abs ((_waits3 select 2) - _w) < 1 } && { abs ((_waits3 select 3) - ((_stay select 0) call _fnc_whole)) < 1 }
+    && { (_stay call _fnc_power) >= _wants } && { ((_stay select [1]) call _fnc_power) < _wants },
+    format ["told a minute ago: the rest of its %1 s, told long ago: at once; another place and a squad of the garrison: all of it (%2); the garrison is as big as the town wants (%3 of %4 power, %5 squads)", round _w, _waits3 apply { round _x }, _stay call _fnc_power, _wants, count _stay]] call AIC_T_check;
 _c set ["orderQueue", []];
 _c deleteAt "orderQueueIndex";
 // what is left of those who had the town is no attack on it
