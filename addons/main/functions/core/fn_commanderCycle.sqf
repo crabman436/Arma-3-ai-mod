@@ -81,7 +81,7 @@ private _opening = canSuspend && { (_cmd getOrDefault ["opening", false]) isEqua
 private _slice = if (_opening) then { [_cmd, "openingSlice"] call AIC_fnc_getSetting } else { 0 };
 private _own = if (canSuspend && { !_opening }) then { ([_cmd, "cycleSlice"] call AIC_fnc_getSetting) min AIC_CYCLE_SLICE_MAX } else { 0 };
 private _todo = [];
-// (the steps that can stop half-way and go on in the next frame: when, and where they were. With "cycleSlice", and monitorOrders in the opening)
+// (the steps that can stop half-way and go on in the next frame: when, and where they were. With "cycleSlice", and tradeBlocks and monitorOrders in the opening)
 private _end = 0;
 private _state = [];
 private _infPlan = [];
@@ -224,7 +224,24 @@ private _garrisons = ["garrisonCycle", { [_cmd] call AIC_fnc_garrisonCycle }];
 // (in the opening it cuts its own orders into slices)
 if (_opening && { _slice > 0 }) then { call (_garrisons select 1); if (_prof) then { ["garrisonCycle"] call _fnc_prof; }; } else { [_garrisons] call _fnc_steps; };
 
-[ // --- the fourth: everything else
+// one of these steps in the opening, in slices of "openingSlice" like the orders
+private _fnc_sliced = {
+    params ["_name", "_code"];
+    // (never more slices than groups)
+    for "_i" from 0 to (count (_cmd getOrDefault ["groupData", createHashMap])) do {
+        isNil {
+            _end = diag_tickTime + _slice;
+            call _code;
+        };
+        sleep 0.001;
+        if (_state isEqualTo []) then { break };
+    };
+    _end = 0;
+    _state resize 0;
+    if (_prof) then { [_name] call _fnc_prof; };
+};
+
+private _rest = [ // --- the fourth: everything else
 // guns of a place under attack that lost their man
 ["manGuns", { [_cmd] call AIC_fnc_manGuns }],
 // where it is quiet, half of the garrison is off duty
@@ -266,11 +283,17 @@ if (_opening && { _slice > 0 }) then { call (_garrisons select 1); if (_prof) th
 ["lookoutCycle", { [_cmd] call AIC_fnc_lookoutCycle }],
 // scout drones over the place of the main attack and in front of threatened places
 ["droneCycle", { [_cmd] call AIC_fnc_droneCycle }],
-["feintCycle", { [_cmd] call AIC_fnc_feintCycle }],
-
+["feintCycle", { [_cmd] call AIC_fnc_feintCycle }]
+];
 // squads sent into a town in this cycle: who is nearer to whose block?
-["tradeBlocks", { [_cmd] call AIC_fnc_tradeBlocks }]
-] call _fnc_steps;
+private _trade = ["tradeBlocks", { [_cmd, _end, _state] call AIC_fnc_tradeBlocks }];
+if (_opening && { _slice > 0 }) then {
+    // (in the opening nearly every squad of a town gets a second order here)
+    _rest call _fnc_steps;
+    _trade call _fnc_sliced;
+} else {
+    (_rest + [_trade]) call _fnc_steps;
+};
 
 private _follow = [ // --- the fifth: what follows up on orders
 // 10. follow up on running orders
@@ -280,18 +303,7 @@ private _follow = [ // --- the fifth: what follows up on orders
 if (_opening && { _slice > 0 }) then {
     // (every squad of the garrisons gets its places in the houses now: in slices, like the orders)
     [_follow select 0] call _fnc_steps;
-    // (never more slices than groups)
-    for "_i" from 0 to (count (_cmd getOrDefault ["groupData", createHashMap])) do {
-        isNil {
-            _end = diag_tickTime + _slice;
-            call ((_follow select 1) select 1);
-        };
-        sleep 0.001;
-        if (_state isEqualTo []) then { break };
-    };
-    _end = 0;
-    _state resize 0;
-    if (_prof) then { ["monitorOrders"] call _fnc_prof; };
+    (_follow select 1) call _fnc_sliced;
 } else {
     _follow call _fnc_steps;
 };
