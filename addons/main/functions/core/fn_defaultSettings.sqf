@@ -102,7 +102,7 @@ createHashMapFromArray [
     ["defenceInDepth", true],
     // a squad in the houses of its own place stands more losses, and when it breaks it
     // takes the next block or stays until the way out is free (AIC_fnc_holdOut)
-    ["holdHouses", true],
+    ["holdHouses", false],
     // squads sent into a large town trade their blocks when that saves way
     // (AIC_fnc_tradeBlocks); off: first come, first served
     ["tradeBlocks", true],
@@ -310,8 +310,6 @@ createHashMapFromArray [
     ["cleanupDelay", 300],
     ["cleanupPlayerDistance", 500],
     ["cleanupMaxPerCycle", 20],
-    // what a man dropped as he died goes with his body
-    ["cleanupWeapons", true],
 
     // --- Jev decision model (CONTRACT.md, "Jev extension")
     ["jevEnabled", true],
@@ -333,8 +331,9 @@ createHashMapFromArray [
     // guns that fired are located and shelled by the enemy's guns, so they
     // change position after every mission (AIC_fnc_moveGuns, AIC_fnc_counterBattery)
     ["gunsMove", true],
-    // at once, and not only after the smoke for the assault they have prepared (AIC_fnc_moveGuns)
-    ["gunsLeaveAtOnce", true],
+    // at once, and not only after the smoke for the assault they have prepared (AIC_fnc_moveGuns).
+    // Off: with nobody at the guns that assault no longer waits until the last shells are down
+    ["gunsLeaveAtOnce", false],
     // the last shells are kept for the fire before an assault that is forming up (AIC_fnc_gunReserve)
     ["gunsKeepReserve", true],
     // a team from a place near the enemy lies in wait at the road he would come
@@ -347,6 +346,9 @@ createHashMapFromArray [
     // or gathers near the place, and help is asked for with the alarm (AIC_fnc_watchReport, AIC_fnc_buildTargets);
     // off: only sentries and lookouts raise the alarm, and help is sent for what is seen within 700 m of the place
     ["earlyAlarm", true],
+    // with "earlyAlarm": the men at their posts, too, search the ground with field glasses, up to 1300 m, every 40 s;
+    // off for now: with many garrisons it costs the server time, and they hardly found anybody that way
+    ["postsLookFar", false],
     // a man with a small drone in his backpack sends it up: over the place of the main attack before
     // the assault, and in front of a place that expects an attack (AIC_fnc_droneCycle)
     ["scoutDrones", true],
