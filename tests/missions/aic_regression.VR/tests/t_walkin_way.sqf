@@ -1,6 +1,7 @@
 // a place thought empty behind places the enemy holds ("carefulWalkIns"): no squad goes there
 // alone when no way on foot leads round them (AIC_fnc_footWay), one already on its way comes back,
-// and nobody follows a squad that broke or died on the way (AIC_fnc_walkInLost)
+// and nobody follows a squad that broke or died on the way (AIC_fnc_walkInLost). Of two places thought
+// empty, one behind the other, the nearer one is walked into first
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "WALKINWAY";
@@ -53,6 +54,37 @@ call _fnc_home;
 
 private _sent = call _fnc_sent;
 [_id, count _sent == 1 && { (_village getOrDefault ["walkIn", false]) isEqualTo true }, format ["nothing in the way: the empty village gets one squad (%1)", count _sent]] call AIC_T_check;
+
+// --- another place thought empty on the way there --------------------------------------------------
+private _nearer = ["WwNearer", [-300, 200], 200, 1, sideUnknown] call _fnc_obj;
+private _fnc_both = { // -> squads that are to go to the nearer one, to the village behind it
+    call _fnc_home;
+    private _v = count (call _fnc_sent);
+    [{ (_x get "task") == "ATTACK" && { (_x get "objective") == (_nearer get "id") } } count (_c getOrDefault ["plan", []]), _v]
+};
+private _both = call _fnc_both;
+[_id, _both isEqualTo [1, 0], format ["nobody has looked at the nearer place yet: a squad goes there, none past it (%1)", _both]] call AIC_T_check;
+_set set ["carefulWalkIns", false];
+_both = call _fnc_both;
+_set set ["carefulWalkIns", true];
+[_id, _both isEqualTo [1, 1], format ["setting off: a squad to each (%1)", _both]] call AIC_T_check;
+_nearer set ["ownerTime", time];
+_both = call _fnc_both;
+[_id, _both isEqualTo [1, 1], format ["somebody has looked, there is nobody: a squad to each (%1)", _both]] call AIC_T_check;
+_nearer deleteAt "ownerTime";
+_nearer set ["unseenSince", time - AIC_EST_HALF_LIFE - 1];
+_both = call _fnc_both;
+[_id, _both isEqualTo [1, 1], format ["a quarter of an hour later nobody has come near it: the village waits no longer (%1)", _both]] call AIC_T_check;
+_nearer deleteAt "unseenSince";
+_nearer set ["pos", [-300, 1200] call AIC_T_at];
+_both = call _fnc_both;
+[_id, _both isEqualTo [1, 1], format ["it lies well beside the way: a squad to each (%1)", _both]] call AIC_T_check;
+{ (_x select 0) set ["pos", (_x select 1) call AIC_T_at]; (_x select 0) deleteAt "unseenSince" } forEach [[_nearer, [1500, 300]], [_village, [1500, -300]]];
+_both = call _fnc_both;
+[_id, (_both select 0) + (_both select 1) >= 1, format ["two places side by side do not wait for each other (%1)", _both]] call AIC_T_check;
+_village set ["pos", +_vPos];
+_nearer set ["failedUntil", time + 9999];
+call _fnc_home;
 
 // --- five places in a row across the way, all held; nobody is to attack them here ------------------
 private _wall = [-2000, -1000, 0, 1000, 2000] apply { [format ["WwWall%1", _x], [-500, _x], 300, 1, east] call _fnc_obj };
