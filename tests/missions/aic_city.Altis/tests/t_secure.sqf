@@ -107,8 +107,18 @@ _c set ["garrisons", createHashMapFromArray [[_objId, createHashMapFromArray [["
 sleep 1;
 [_c] call AIC_fnc_secureCycle;
 [_id, ((_rec getOrDefault ["recover", createHashMap]) getOrDefault ["base", ""]) isEqualTo _baseId, "once it is there, the worn-out squad goes back"] call AIC_T_check;
-// (1.5 km to walk: the first 60 m and the last 380)
-[_id, [_worn, _basePos, 380, 60, 240] call AIC_T_shortcut, "it sets out"] call AIC_T_check;
+// (the order home is the commander's, and it may come a minute late: its cycles run until the squad is on its way)
+private _from = getPosATL leader _worn;
+_t = time;
+waitUntil {
+    sleep 5;
+    [_c] call AIC_fnc_updateGroups;
+    [_c] call AIC_fnc_recoverCycle;
+    [_c] call AIC_fnc_monitorOrders;
+    ((leader _worn) distance2D _from) >= 40 || { time - _t > 240 }
+};
+// (1.5 km to walk: the first 60 m and the last 170, of which it walks into the base's 150)
+[_id, [_worn, _basePos, 170, 20, 90] call AIC_T_shortcut, "it sets out"] call AIC_T_check;
 _t = time;
 waitUntil {
     sleep 10;

@@ -29,7 +29,7 @@ if (_ppos isEqualTo []) then {
 };
 private _plane = createVehicle [_cls, _ppos, [], 0, "NONE"];
 private _pg = createVehicleCrew _plane;
-private _sq = [west, _ppos getPos [150, 90], 8] call AIC_T_squad;
+private _sq = [west, _ppos getPos [60, 90], 8] call AIC_T_squad;
 sleep 2;
 
 private _c = [west, [["useParadrop", true], ["paradropDistance", 2000], ["fortifyObjectives", false]]] call AIC_T_cmd;

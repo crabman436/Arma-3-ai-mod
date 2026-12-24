@@ -35,7 +35,9 @@
             While the main attack of a small army lacks men (operation
             "baseGives", AIC_fnc_allocateForces) nothing is kept back for that:
             nor does a base want a guard, unless an enemy who counts is near
-            (AIC_BASE_GIVES_THREAT). A "garrison" override stays.
+            (AIC_BASE_GIVES_THREAT; within AIC_BASE_GIVES_NEAR m: one who fights
+            at the place in front of it would keep everybody at home, and the
+            battle stands still). A "garrison" override stays.
           - "present": summed power of groups whose record "home" is this
             objective, whose task is DEFEND / PATROL / IDLE and whose leader
             (for a PATROL: its patrol centre, "taskPos") is within
@@ -146,15 +148,19 @@ private _wishes = []; // [rank, -priority, turn, id, power wanted without a thre
 
             private _threat = 0;
             private _threatDist = 1e6;
+            private _close = 0;
             {
                 private _d = (_x getOrDefault ["pos", [0, 0, 0]]) distance2D _pos;
                 if (_d <= AIC_THREAT_RADIUS) then {
                     _threatDist = _threatDist min _d;
                     private _p = _x getOrDefault ["power", 0];
-                    if (_p isEqualType 0) then { _threat = _threat + _p; };
+                    if (_p isEqualType 0) then {
+                        _threat = _threat + _p;
+                        if (_d <= AIC_BASE_GIVES_NEAR) then { _close = _close + _p };
+                    };
                 };
             } forEach _threats;
-            private _gives = _baseGives && { _isBase } && { _override <= 0 } && { _threat < AIC_BASE_GIVES_THREAT * _desired };
+            private _gives = _baseGives && { _isBase } && { _override <= 0 } && { _close < AIC_BASE_GIVES_THREAT * _desired };
             if (_gives) then { _desired = 0; _gave = true };
             private _guard = _desired;
             if (!_gives) then { _desired = _desired + 0.5 * _threat };

@@ -2,35 +2,13 @@ ID: F36
 Player saw: A small army sends the squads of its main attack to another place while the scout is still out.
 Repaired in: b60dd9310
 Invented: no
-Files: addons/main/functions/strategy/fn_allocateForces.sqf, addons/main/script_component.hpp
+Files: addons/main/functions/strategy/fn_allocateForces.sqf
 
 diff --git a/addons/main/functions/strategy/fn_allocateForces.sqf b/addons/main/functions/strategy/fn_allocateForces.sqf
-index 8c05687..fe03334 100644
+index ee61bf764..1dced9ff6 100644
 --- a/addons/main/functions/strategy/fn_allocateForces.sqf
 +++ b/addons/main/functions/strategy/fn_allocateForces.sqf
-@@ -1627,7 +1627,6 @@ private _walks = 0;
- private _attacksStaffed = 0;
- private _staffedAttackTargets = [];
- private _riddenTo = []; // attacks all of whose groups are still on a ride, or wait for it
--private _forMain = 0; // power the operation's main attack wants while it waits for its scout
- // running attacks (members or queued wave on it, riders, a live assault, or
- // >300 s bucket-held groups) keep their slots: a new attack scored above them
- // may not take one first and exceed _attackCap
-@@ -1760,13 +1759,6 @@ private _fnc_release = {
-         if (_isObjAttack && {!_queuedOn} && {
-             if (_walkIn) then {_walks >= _walkCap} else {(_attacksStaffed + count _runningLeft) >= _attackCap}
-         }) then {continue};
--        // a small army: the squads the main attack will need are not sent off to
--        // another place in the minutes its scout is out
--        if (_forMain > 0 && {_isObjAttack} && {!_queuedOn} && {!_walkIn}
--            && {([_target, call _fnc_remaining] call _fnc_freePower) < (_forMain + _required)}) then {
--            ["%1 plan: the attack on '%2' waits, its squads are for '%3' until the scout there reports", [_side, _tid, _opMain]] call AIC_fnc_log;
--            continue;
--        };
-         // reconnaissance first: a new attack on an important objective nobody
-         // has looked at lately waits for a scout (none to spare: it goes
-         // ahead). Before the Jev hold and the feasibility test: scouting is
-@@ -1776,7 +1768,6 @@ private _fnc_release = {
+@@ -1818,7 +1818,6 @@ private _fnc_release = {
          if (_isObjAttack && {!_queuedOn} && {!_walkIn} && {[_target] call _fnc_needsRecon}) then {
              private _reconStep = [_target] call _fnc_sendScout;
              if (_reconStep != "" && {!([_target] call _fnc_marchNow)}) then {
@@ -38,17 +16,3 @@ index 8c05687..fe03334 100644
                  if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
                      ["%1 plan: attack on %2 waits for a recon (%3)", [_side, _target get "name", _reconStep]] call AIC_fnc_log;
                  };
-diff --git a/addons/main/script_component.hpp b/addons/main/script_component.hpp
-index 3960c52..b86295f 100644
---- a/addons/main/script_component.hpp
-+++ b/addons/main/script_component.hpp
-@@ -393,9 +393,6 @@
- // main one, the share of the attack force held back as reserve and when it
- // goes in at the latest (s after contact)
- #define AIC_OP_SUPPORT_RANGE 5000
--// while a scout looks at the main attack's place, its squads are not sent off to a supporting
--// attack, for so long after the operation began (s, AIC_fnc_allocateForces)
--#define AIC_MAIN_SCOUT_WAIT 300
- // a place is behind another one the enemy holds when that lies within this (m) of
- // the straight line to it (setting "frontTownsFirst")
- #define AIC_OP_BEHIND 600

@@ -10,6 +10,7 @@ This repository uses a shared Markdown tracker to coordinate review findings and
 - [CONTRACT.md](CONTRACT.md) — interfaces and state contracts.
 - [docs/CODE_BEST_PRACTICES.md](docs/CODE_BEST_PRACTICES.md) — SQF conventions and validation expectations.
 - [docs/TESTING.md](docs/TESTING.md) — how every change is tested. This is the standard way; do not invent another one.
+- [docs/sqf/sqf_commands_reference.md](docs/sqf/sqf_commands_reference.md) — every Arma 3 scripting command with syntax, parameter types, return value, locality, version and description ([short version](docs/sqf/sqf_commands_compact.md), one line per command). Check a command here instead of relying on memory. The files are large: read the primer (the first 40 lines) once, then look commands up, for example ``grep -i -A8 '^### `setPos`' docs/sqf/sqf_commands_reference.md``.
 
 ## Testing
 

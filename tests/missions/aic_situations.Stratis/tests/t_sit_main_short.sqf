@@ -1,7 +1,8 @@
 // the small battle after the first fight ("play_won"), the main attack of the stronger side short of men (F38): its
 // scout has reported, two small squads are free, the strongest one guards the base. Nobody is sent to an empty place
 // meanwhile, and after AIC_OP_SHORT_WAIT s the base gives its squad and the attack goes. Not while an enemy who
-// counts is near the base, and a place's own "garrison" stays whatever the attack lacks
+// counts is near the base, and a place's own "garrison" stays whatever the attack lacks. The same for an attack that
+// is under way and has lost a squad on the way
 call compile preprocessFileLineNumbers "situation.sqf";
 private _id = "SITSHORT";
 private _main = "MODULE_Agia Marina";
@@ -46,6 +47,24 @@ for "_i" from 1 to 3 do { [_c] call AIC_T_sitCycle; sleep 0.2 };
 _sent = ([_sit] call _fnc_sent) select { (_x select 4) isEqualTo "Agia Marina" };
 [_id, (_sent findIf { (_x select 1) isEqualTo "Alpha 1-4" }) >= 0, format ["two minutes later the base gives its squad and the attack goes (%1)", _sent call _fnc_text]] call AIC_T_check;
 
+// the attack is under way, one of its two squads was shot down before the assembly area: the other one waited there
+// for men who never came, while the full squad stood at the base
+call AIC_T_cleanup;
+(call _fnc_build) params ["_sit3", "_c3"];
+[_c3] call AIC_T_sitCycle;
+private _g3 = grpNull;
+{ if (groupId (_y get "group") isEqualTo "Alpha 1-3") then { _g3 = _y get "group" } } forEach (_c3 get "groupData");
+[_c3, _g3, "ATTACK", ([_c3, _main] call AIC_fnc_getObjective) get "pos", _main, true] call AIC_fnc_queueOrder;
+[_c3] call AIC_T_sitCycle;
+private _under = (_c3 getOrDefault ["assaults", createHashMap]) getOrDefault [_main, createHashMap];
+_sent = ([_sit3] call _fnc_sent) select { (_x select 4) isEqualTo "Agia Marina" };
+[_id, (_under getOrDefault ["state", ""]) isEqualTo "STAGE" && { (_sent findIf { (_x select 1) isEqualTo "Alpha 1-3" }) >= 0 } && { (_sent findIf { (_x select 1) isEqualTo "Alpha 1-4" }) < 0 },
+    format ["setup: an attack is under way with too few, the full squad is at the base (%1)", _sent call _fnc_text]] call AIC_T_check;
+if ("shortSince" in (_c3 get "operation")) then { (_c3 get "operation") set ["shortSince", time - 121] };
+for "_i" from 1 to 3 do { [_c3] call AIC_T_sitCycle; sleep 0.2 };
+_sent = ([_sit3] call _fnc_sent) select { (_x select 4) isEqualTo "Agia Marina" };
+[_id, (_sent findIf { (_x select 1) isEqualTo "Alpha 1-4" }) >= 0, format ["two minutes later the base sends its squad after it (%1)", _sent call _fnc_text]] call AIC_T_check;
+
 // the same with an enemy squad near the base
 call AIC_T_cleanup;
 (call _fnc_build) params ["_sit2", "_c2"];
@@ -56,6 +75,10 @@ private _hq = _c2 get "hq";
 _c2 set ["threats", (_c2 getOrDefault ["threats", []]) + [createHashMapFromArray [["pos", [(_hq select 0) + 600, _hq select 1, 0]], ["power", 8], ["count", 8], ["type", "INF"], ["members", []]]]];
 private _want = (([_c2] call AIC_fnc_garrisonStatus) get "BASE_HQ") get "desired";
 [_id, _want >= 8, format ["an enemy squad 600 m from the base: it keeps its guard (wants %1)", _want]] call AIC_T_check;
+// (as in the battle that stood still for eight minutes: he fought a kilometre away, at the place in front of the base)
+_c2 set ["threats", [createHashMapFromArray [["pos", [(_hq select 0) + 1000, _hq select 1, 0]], ["power", 7], ["count", 7], ["type", "INF"], ["members", []]]]];
+_want = (([_c2] call AIC_fnc_garrisonStatus) get "BASE_HQ") get "desired";
+[_id, _want <= 0, format ["the same squad 1000 m from it: it gives its men (wants %1)", _want]] call AIC_T_check;
 _c2 set ["threats", []];
 _want = (([_c2] call AIC_fnc_garrisonStatus) get "BASE_HQ") get "desired";
 [_id, _want <= 0, format ["nobody near it: it keeps none back (wants %1)", _want]] call AIC_T_check;

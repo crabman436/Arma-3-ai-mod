@@ -2895,7 +2895,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 
 **Cause:** when the scout had reported, the squads of the main attack were free for anything again. The attack needed 12 power, two free squads made 9, and the strongest squad stood at the base as its guard. So the free ones went to an empty hamlet and an empty camp one after the other, the main attack never had its men, ended as "stalled" after ten minutes and was left alone for a quarter of an hour.
 
-**Repair:** only for an army of up to `AIC_SMALL_ARMY` power (about five squads) that would have enough with everybody, and whose known enemy is less than half as strong: while its main attack lacks men nobody is sent anywhere else (`AIC_fnc_allocateForces`). After `AIC_OP_SHORT_WAIT` s its bases give their guard as well (`AIC_fnc_garrisonStatus`), unless an enemy who counts is near one (`AIC_BASE_GIVES_THREAT`). A `garrison` the mission maker has set stays. Larger armies plan as before.
+**Repair:** only for an army of up to `AIC_SMALL_ARMY` power (about five squads) that would have enough with everybody, and whose known enemy is less than half as strong: while its main attack lacks men nobody is sent anywhere else (`AIC_fnc_allocateForces`). After `AIC_OP_SHORT_WAIT` s its bases give their guard as well (`AIC_fnc_garrisonStatus`), unless an enemy who counts is within `AIC_BASE_GIVES_NEAR` m of one (`AIC_BASE_GIVES_THREAT`). A `garrison` the mission maker has set stays. Larger armies plan as before.
 
 **Acceptance checks for closure:**
 
@@ -2907,6 +2907,8 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created → OPEN | Not repaired. |
 | 2026-12-24 | Claude (Opus 5.6) | OPEN → IN_REVIEW | `t_sit_main_short`: three rows red before, green after. `aic_play.Stratis` twice for 20 minutes: both times the west attacked Agia Marina (minute 10 and minute 12), in the first one it had cleared 2 of 14 blocks at the end, in neither was the place taken by then. |
+| 2026-12-24 | Claude (Opus 5.6) | Repair completed | In a third battle the watcher stopped after 11 minutes: no attack for 462 s with 27 men against 16. The base had given its guard and taken it back 30 s later, because enemies who fought a kilometre away at the place in front of it counted as near (1500 m). Now only those within 800 m do. `t_sit_main_short` has a row for it: red before, green after. |
+| 2026-12-24 | Claude (Opus 5.6) | Repair completed | Fourth battle: the attack set out after five minutes with two squads, one was shot down on the way (four men to one), and the other waited in front of the town for men who never came, because an attack under way was not asked whether it has enough. Now it is, as long as it gathers. `t_sit_main_short`: "two minutes later the base sends its squad after it", red before, green after. |
 
 <a id="f39"></a>
 
@@ -3036,14 +3038,15 @@ In all the recorded battles of the day seven such trips: two reached the man, on
 
 **Acceptance checks for closure:**
 
-- [x] The row in `t_fortify` is green.
+- [x] The row in `t_fortify` is green (2026-12-24, 22 passed, watched for ten seconds).
 - [ ] A long battle in which a base runs out of fuel.
 
 **Activity and decision history** — append entries.
 
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
-| 2026-12-24 | Claude (Opus 5.6) | Created → IN_REVIEW | `t_fortify` red before, green after. |
+| 2026-12-24 | Claude (Opus 5.6) | Created → IN_REVIEW | `t_fortify` red before. After the repair the row was still red (fuel 0.30); the test, which filled the car up before the mod had looked at the point, was changed and has to run again. |
+| 2026-12-24 | Claude (Opus 5.6) | Update | The changed `t_fortify` is green: 22 passed, 0 failed. |
 
 <a id="f42"></a>
 ### F42 · P2 · Vehicles drive past the enemy for a quarter of an hour when the game gave no answer to one road question
@@ -3078,7 +3081,7 @@ In all the recorded battles of the day seven such trips: two reached the man, on
 **Acceptance checks for closure:**
 
 - [x] `t_no_answer` is red before the repair (3 of 7) and green after it (7 of 7).
-- [ ] `t_shut_road` and `t_safe_road` are green.
+- [x] `t_shut_road` and `t_safe_road` are green (2026-12-24: 37 passed, 0 failed).
 
 **Activity and decision history** — append entries.
 

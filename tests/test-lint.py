@@ -65,11 +65,13 @@ EDITS = [
     ("addons/main/functions/core/fn_getSetting.sqf", "    Returns:", "    Gives:", "header missing `Returns` section"),
     ("addons/main/functions/core/fn_getCommander.sqf", "        0: SIDE - side", "        0: SIDE\n        1: SIDE - side", "the header describes 2"),
     ("addons/main/functions/core/fn_defaultSettings.sqf", None, "\nprivate _open = [1, 2;\n", "unclosed '['"),
+    ("addons/main/functions/core/fn_defaultSettings.sqf", '["dropsApart", true]', '["dropsApart", false]', "the default of `dropsApart` is true there, but false"),
     ("addons/main/config.cpp", "class AIC_fnc_hcReport {", "class AIC_fnc_getCommander {}; class AIC_fnc_hcReport {", "`AIC_fnc_getCommander` is never called"),
     (".hemtt/project.toml", "minor = 0", "minor = 7", "Version mismatch"),
     ("addons/main/script_component.hpp", None, "\n#define AIC_SEED_UNUSED 1\n", "unused macro `AIC_SEED_UNUSED`"),
     ("README.md", None, "\n[nowhere](docs/NO_SUCH_FILE.md)\n", "link to `docs/NO_SUCH_FILE.md`"),
     ("tests/missions/aic_regression.VR/tests/t_seed_not_listed.sqf", None, "// nobody runs this\n", "t_seed_not_listed"),
+    ("tests/missions/aic_regression.VR/tests/t_seed_not_listed.sqf", None, None, "t_seed_not_listed.sqf: no time in tests/minutes.tsv"),
 ]
 
 

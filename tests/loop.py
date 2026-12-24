@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The one command that tests the mod.
 
-    python tests/loop.py                  # quick: the checks and about 30 s of game time, under a minute
+    python tests/loop.py                  # quick: the checks and about 45 s of game time, a minute or two
     python tests/loop.py merge            # about 20 min: every short test, the changed code's tests, the small battle
     python tests/loop.py full             # every test, the long battles too
     python tests/loop.py --dry-run        # what would run and how long it takes
@@ -47,7 +47,7 @@ REPO = TESTS.parent
 LOGS = REPO / ".hemttout" / "loop"
 
 LEVELS = ("quick", "merge", "full")
-QUICK_GAME_S = 30  # game time of the quick level, s
+QUICK_GAME_S = 45  # game time of the quick level, s
 SWITCH_S = 3  # what another mission costs, s
 QUICK_LEAST = 0.35  # score (choose-tests) from which a test is about the change
 QUICK_NAMED = 0.8  # score from which a test left out is worth naming

@@ -12,10 +12,14 @@ private _base = [_c, _af, "Air base", 500, 5, "BASE", true, 0] call AIC_fnc_addO
 _base set ["owner", west];
 private _baseId = _base get "id";
 private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };
+// (the time in the workshop is not what this is about: the same function with 20 s for it; without it the test waits as
+// long as the mod does)
+private _fnc_tow = ["\z\aic\addons\main\functions\logistics\fn_towCycle.sqf", format ["(_now - (_w get ""since"")) < %1) then", AIC_TOW_WORKSHOP], "(_now - (_w get ""since"")) < 20) then"] call AIC_T_quickFnc;
+if (_fnc_tow isEqualTo {}) then { _fnc_tow = AIC_fnc_towCycle; };
 private _fnc_cycle = {
     [_c] call AIC_fnc_registerGroups;
     [_c] call AIC_fnc_updateGroups;
-    [_c] call AIC_fnc_towCycle;
+    [_c] call _fnc_tow;
     [_c] call AIC_fnc_resupplyCycle;
     [_c] call AIC_fnc_supplyCycle;
     [_c] call AIC_fnc_monitorOrders;
@@ -55,7 +59,7 @@ sleep 2;
 [_c] call AIC_fnc_updateGroups;
 { (_x call _fnc_rec) set ["home", _baseId]; } forEach (((_towers + _down) apply { _x select 1 }) + [_squad]);
 [_c, _squad, "DEFEND", _af, _baseId, true] call AIC_fnc_issueOrder;
-[_c] call AIC_fnc_towCycle;
+[_c] call _fnc_tow;
 (_down select 0) params ["_car", "_carG"];
 (_down select 1) params ["_tank", "_tankG"];
 [_id, count (_c getOrDefault ["motorPool", createHashMap]) == 4 && { ((_towers + _down) findIf { "tow" in ((_x select 1) call _fnc_rec) }) < 0 }, format ["%1 vehicles in the motor pool, nobody tows anything yet", count (_c getOrDefault ["motorPool", createHashMap])]] call AIC_T_check;
@@ -73,10 +77,10 @@ sleep 1;
 _c set ["threats", [_car, _tank] apply { createHashMapFromArray [["pos", _x getPos [200, 0]], ["power", 8], ["count", 6], ["radius", 20], ["contacts", []], ["lastSeen", time]] }];
 private _near = [_c, getPosATL _car, AIC_SUPPLY_DANGER_RADIUS] call AIC_fnc_nearestThreat;
 if (_near isNotEqualTo []) then {
-    [_c] call AIC_fnc_towCycle;
+    [_c] call _fnc_tow;
     [_id, (_towers findIf { "tow" in ((_x select 1) call _fnc_rec) }) < 0, "with enemies near them nobody goes out"] call AIC_T_check;
     _c set ["threats", []];
-    [_c] call AIC_fnc_towCycle;
+    [_c] call _fnc_tow;
     [_id, ([_c, getPosATL _car, AIC_SUPPLY_DANGER_RADIUS] call AIC_fnc_nearestThreat) isEqualTo [] && { (_towers findIf { "tow" in ((_x select 1) call _fnc_rec) }) < 0 },
         format ["nor the moment nobody is known there any more (%1 s of quiet wanted)", AIC_TOW_CALM]] call AIC_T_check;
 } else { [_id, "no threat could be set up"] call AIC_T_skip; };
@@ -88,7 +92,7 @@ private _posts = [_car, _tank] apply {
     _o set ["owner", east];
     _o
 };
-[_c] call AIC_fnc_towCycle;
+[_c] call _fnc_tow;
 [_id, (_towers findIf { "tow" in ((_x select 1) call _fnc_rec) }) < 0, format ["nor to the edge of a place the enemy holds (%1 m from it)", [_car, _tank] apply { private _v = _x; round (selectMin (_posts apply { ((_x get "pos") distance2D _v) - (_x get "radius") })) }]] call AIC_T_check;
 [_c] call AIC_fnc_supplyCycle;
 private _served = (_towers + _down) select { ((_x select 1) call _fnc_rec) getOrDefault ["task", ""] isEqualTo "SUPPLY" };
@@ -102,7 +106,7 @@ private _between = ((getPosATL _car) vectorAdd (getPosATL _tank)) vectorMultiply
 _between = [_between select 0, _between select 1, 0];
 private _fight = [_c, _between, "Fight", 100, 1, "MARKER"] call AIC_fnc_addObjective;
 _c set ["assaults", createHashMapFromArray [[_fight get "id", createHashMapFromArray [["state", "GO"]]]]];
-[_c] call AIC_fnc_towCycle;
+[_c] call _fnc_tow;
 [_id, (_towers findIf { "tow" in ((_x select 1) call _fnc_rec) }) < 0, format ["nor while an assault goes in close by (%1 m from them, the rule says %2 m)", [_car, _tank] apply { round (_x distance2D _between) }, AIC_TOW_FIGHT]] call AIC_T_check;
 _c set ["assaults", createHashMap];
 
@@ -116,7 +120,7 @@ private _crv = ((_towers select 0) select 1) call _fnc_rec;
 private _does = _crv getOrDefault ["task", ""];
 _crv set ["task", "PATROL"];
 _tank setVariable ["AIC_towWanted", nil];
-[_c] call AIC_fnc_towCycle;
+[_c] call _fnc_tow;
 _crv set ["task", _does];
 [_id, isNil { _tank getVariable "AIC_towWanted" } && { !("tow" in _crv) }, "a truck tows and no recovery vehicle is free: the tank is not kept for a tower, a repair truck may come"] call AIC_T_check;
 call _fnc_cycle;
@@ -131,9 +135,26 @@ private _was = [getPosATL _car, getPosATL _tank];
 private _ropes = [false, false];
 private _home = createHashMap;
 private _ready = createHashMap;
+// (the empty drive out is not the point either: once a tower has gone 40 m by itself it is put 160 m short of its
+// vehicle, on a road, and drives the rest; the way home on the ropes is driven whole)
+private _from = _towers apply { getPosATL (_x select 0) };
+private _put = [];
 waitUntil {
     sleep 5;
     call _fnc_cycle;
+    {
+        _x params ["_tv", "_tg"];
+        private _j = (_tg call _fnc_rec) getOrDefault ["tow", createHashMap];
+        private _v = _j getOrDefault ["veh", objNull];
+        if (!(_forEachIndex in _put) && { !isNull _v } && { (_j getOrDefault ["phase", ""]) isEqualTo "GO" } && { (_tv distance2D (_from select _forEachIndex)) > 40 } && { (_tv distance2D _v) > 220 }) then {
+            private _r = [_v getPos [160, _v getDir _tv], 100] call AIC_fnc_roadPos;
+            if (isOnRoad _r && { (_r distance2D _v) > 60 } && { (_r distance2D _v) < 260 }) then {
+                _tv setDir (_r getDir _v);
+                _tv setVehiclePosition [_r, [], 0, "NONE"];
+                _put pushBack _forEachIndex;
+            };
+        };
+    } forEach _towers;
     {
         private _v = _x;
         if (!isNull (getTowParent _v)) then { _ropes set [_forEachIndex, true] };
@@ -167,6 +188,7 @@ waitUntil {
 } forEach [_car, _tank];
 [_id, ({ alive _x } count (units _squad)) in [6, 7], format ["the squad gave men for the tank, %1 stay", { alive _x } count (units _squad)]] call AIC_T_check;
 [_id, (_towers findIf { !alive (_x select 0) || { damage (_x select 0) > 0.3 } || { !isNull ((ropes (_x select 0)) param [0, objNull]) } }) < 0, "the towers are whole and free of ropes"] call AIC_T_check;
+diag_log text format ["AIC_TEST|%1|INFO|towers put near their vehicle after they had set out: %2 of %3", _id, count _put, count _towers];
 sleep 5;
 call _fnc_cycle;
 private _r = (group (driver _tank)) call _fnc_rec;
