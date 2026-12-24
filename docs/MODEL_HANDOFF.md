@@ -696,3 +696,17 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
 - **Not tested / open:** %OPEN2%.
 - **Claims:** I14 (`claude/large-battles`).
 - **Concrete next step:** %NEXT2%.
+
+### %DATE3% — Claude (Opus 5.6), the third round of 23 December
+
+- **Authorized scope:** the maintainer asked on 2026-12-23 for more fixes and realism; merge decisions left to this contributor.
+- **Start → result:** the first landing of the day, together with the second → `%TOP3%`. State: %STATE3%.
+- **Work completed:** 46 changes; what was wrong, pull request, setting, test and result of each are in I15.
+- **What a mission notices without a change** (README, "What is new"):
+  - New settings, on by default: `carefulCounters`, `windowPosts`, `rolePosts`, `openingSlice`, `jevHoldMax`, `gunshipsKeepAway`, `supplyMortars`, `woundedSearch`, `playerSquadWait`, `briefWhileHolding`, `gunshipsWithAssault`, `ammoBeforeAttack`. Off by default: `gunsLeaveAtOnce`, `fieldOfFire`, `launcherPosts`.
+  - Without a new setting: a crew that lost men in their seats gets new ones into these seats (no setting); only answers to what was asked count (no setting); supply trucks work with ACE3 (no setting); vehicles, shells and guns of other mods are known by what they do (no setting); no fire before an assault that cannot start yet (`firePlan`); the staff (Jev) is told about the operation (no setting); mistakes in a mission are named (no setting); a headless client is no player who looks on (no setting); nobody falls back to a place that is being given up (no setting); the reserve is not formed twice (no setting); a squad on the march notices the enemy close by at once (`steadyMarch`); crews rest with their commander (`baseLife`).
+- **Tests run:** see the table in I15. All together: %SUITE3%.
+- **Status transitions:** I15 created → IN_REVIEW.
+- **Not tested / open:** %OPEN3%.
+- **Claims:** I15 (`claude/large-battles`).
+- **Concrete next step:** %NEXT3%.
