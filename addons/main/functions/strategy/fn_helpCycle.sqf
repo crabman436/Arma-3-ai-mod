@@ -27,7 +27,10 @@
  *       for the usual help.
  *       As long as the place is fought over the group has the record key
  *       "helpFor" (the place): the planner counts it as help on its way there
- *       and gives it nothing else to do (AIC_fnc_availableGroups).
+ *       and gives it nothing else to do (AIC_fnc_availableGroups). So has
+ *       everybody else with the order to attack it: a man his truck left
+ *       behind (AIC_fnc_leaveBehind), the teams of a squad that was split for
+ *       its rides (AIC_fnc_splitForRide).
  *     - A vehicle group with no road there but past another place the enemy
  *       holds (AIC_fnc_safeRoads, setting "shutRoads") does not gather in either
  *       case: it would give that order back. It keeps the one it has.
@@ -398,7 +401,14 @@ private _fnc_gather = {
                 _side, _id, _men, round _left, round (_in + _coming), round (AIC_ASSAULT_ENOUGH * _need)
             ]] call AIC_fnc_log;
         };
-        private _gathers = _id in (_cmd getOrDefault ["assaults", createHashMap]);
+        private _now = (_cmd getOrDefault ["assaults", createHashMap]) getOrDefault [_id, createHashMap];
+        private _gathers = count _now > 0;
+        // (records made since, also by these orders, are not in `_records`)
+        if ((_now getOrDefault ["help", false]) isEqualTo true && {!((_now getOrDefault ["callOff", false]) isEqualTo true)}) then {
+            {
+                if (_x isEqualType createHashMap && {([_x] call _fnc_job) isEqualTo ["ATTACK", _id]} && {!([_x] call _fnc_kept)}) then {_x set ["helpFor", _id]};
+            } forEach (values _groupData);
+        };
         // together with those who are still in there
         if (_gathers) then {
             _obj set ["attackNeed", (_need - _in / AIC_ASSAULT_ENOUGH) max 0];

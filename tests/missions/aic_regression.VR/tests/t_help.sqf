@@ -185,6 +185,21 @@ _n = [_c] call AIC_fnc_helpCycle;
 private _free = [_c] call AIC_fnc_availableGroups;
 [_id, _n == 1 && { (_far call _fnc_job) isEqualTo ["ATTACK", _fid] } && { !(_far in _free) } && { (_near call _fnc_job) isEqualTo ["REINFORCE", _fid] } && { _near in _free },
     format ["one that will fall in a minute: the squad 1500 m away gathers outside (%1), the one that is nearly there goes in (%2)", _far call _fnc_job, _near call _fnc_job]] call AIC_T_check;
+// two men their truck has left behind on the way there have the order of their squad and no more
+// (AIC_fnc_leaveBehind; the teams of a squad that is split for its rides are the same)
+private _lost = [west, [200, -2700] call AIC_T_at, 2] call AIC_T_squad;
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+[_c, _lost, "ATTACK", _fought get "pos", _fid, true] call AIC_fnc_issueOrder;
+_free = _lost in ([_c] call AIC_fnc_availableGroups);
+_fought set ["holders", [[time - 100, 12]]];
+[_c] call AIC_fnc_helpCycle;
+[_id, _free && { ((_lost call _fnc_rec) getOrDefault ["helpFor", ""]) isEqualTo _fid } && { !(_lost in ([_c] call AIC_fnc_availableGroups)) } && { (_lost call _fnc_job) isEqualTo ["ATTACK", _fid] },
+    format ["two men left behind by their truck wait with their squad, the planner does not send them in (free before %1, %2)", _free, _lost call _fnc_job]] call AIC_T_check;
+{ deleteVehicle _x } forEach units _lost;
+sleep 0.5;
+[_c] call AIC_fnc_updateGroups;
 // too weak, called off: that is no failed attack on a place of ours
 private _fnc_again = {
     [_c, _far, "REINFORCE", _fought get "pos", _fid, true] call AIC_fnc_issueOrder;
@@ -351,6 +366,13 @@ _village set ["reconTime", time + 1];
 [_id, !((_a getOrDefault ["callOff", false]) isEqualTo true) && { _need >= AIC_WALKIN_GARRISON } && { (_village get "attackNeed") < _need },
     format ["three wait for what a garrison takes (%1), once a scout has looked for what is there (%2)", _need, _village get "attackNeed"]] call AIC_T_check;
 _village deleteAt "reconTime";
+// (nobody gathers without "stagedAssaults": then the setting changes nothing here either)
+(_c get "settings") set ["stagedAssaults", false];
+[_village] call _fnc_plan;
+private _loose = _village get "attackNeed";
+(_c get "settings") set ["stagedAssaults", true];
+[_village] call _fnc_plan;
+[_id, _loose < AIC_WALKIN_GARRISON && { (_village get "attackNeed") >= AIC_WALKIN_GARRISON }, format ["no garrison is assumed there when assaults do not gather (%1), one is when they do (%2)", _loose, _village get "attackNeed"]] call AIC_T_check;
 
 // beside an operation
 { _aim set _x } forEach [["owner", east], ["prevOwner", west], ["score", 50], ["ownerTime", time]];

@@ -1361,8 +1361,10 @@ With many places the objects are shared out: a quarter of `fortifyMaxObjects`
 is kept for places taken later. Bases, airfields and then the places nearest to
 the enemy get all of theirs from the first half of the rest, the others share
 what is left, down to one gun behind sandbags each (400 objects are enough for
-two bases, a town at the front and 40 more places). A place that gets nothing
-then stays without, unless it is lost and taken back. Mines wait until no vehicle
+two bases, a town at the front and 40 more places). A place that got nothing is
+dug in later when it matters: the towns in front of it are lost, or it gets a
+garrison it did not have. That is done one place after the other and comes out
+of that quarter, as long as there are objects left. Mines wait until no vehicle
 of yours is still to come along that road.
 
 Vehicle parks are laid out 7 m side by side with rows 13 m apart, off roads
@@ -2395,6 +2397,7 @@ from the RPT:
   (`t_hc_steps`, needs `HC=1`),
   the command post (`t_command_post`),
   what a stored squad counts for (`t_stored`),
+  a place that is dug in only when it matters (`t_fort_late`),
   garrison men who stop at their positions (`t_arrive`),
   and a two-commander `t_soak` for `SOAK` seconds.
 - `tests/missions/aic_scenarios.Stratis`: airfield/village fortifications
