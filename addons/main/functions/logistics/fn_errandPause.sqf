@@ -27,6 +27,8 @@ params [["_cmd", createHashMap, [createHashMap]], ["_kind", "", [""]], ["_pos", 
 
 private _out = _cmd getOrDefault ["errandsOut", createHashMap];
 {
+    // (the call below may have seen to it already)
+    if !(_x in _out) then {continue};
     (_out get _x) params ["_k", "_to", "_truck", "_grp"];
     private _errand = ((_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [_x, createHashMap]) getOrDefault ["errand", createHashMap];
     // (not one that has another order now, or a player in it)

@@ -127,6 +127,7 @@ private _sent = [false, true] apply {
 };
 [_id, !_before && { _sent isEqualTo ["", "EVAC"] }, format ["the truck that went for a wounded man is lost with its crew: no other one goes there (paused before: %1; sent with the note of it and without: %2)", _before, _sent]] call AIC_T_check;
 [_c, _tg call _fnc_rec] call AIC_fnc_errandEnd;
+([_d] call _fnc_entry) set ["state", "BLEED"];
 
 // --- nobody there ----------------------------------------------------------------------------------------
 _d setPosATL ([2000, 600] call AIC_T_at);

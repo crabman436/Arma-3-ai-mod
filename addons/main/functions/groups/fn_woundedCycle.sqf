@@ -145,7 +145,7 @@ private _fetching = [];
             private _u = _x get "unit";
             (_x get "state") in ["BLEED", "STABLE"] && {alive _u} && {(_u distance2D _truck) < AIC_POINT_NEXT}
             && {(_fetching findIf {(_x distance2D _u) < AIC_EVAC_REACH}) < 0} && {([_u] call _fnc_base) < 0}
-            && {[getPosATL _u] call _fnc_safe}
+            && {[getPosATL _u] call _fnc_safe} && {!([_cmd, "EVAC", getPosATL _u] call AIC_fnc_errandPause)}
         }
     } else {-1};
     if (_next >= 0) then {
