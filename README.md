@@ -3179,7 +3179,8 @@ from the RPT:
   the scout before a counter-attack (`t_careful_counter`), what the log says about the strength an attack needs (`t_need_note`),
   how much of the army stays back from the attacks (`t_spare_troops`),
   an armed car in a base (`t_hunt`),
-  an alarm that comes before the attack (`t_early_alarm`) and the help that
+  an alarm that comes before the attack (`t_early_alarm`), for what the sentries see and not for what they
+  remember (`t_sentry_news`), and the help that
   sets out with it (`t_alarm_help`),
   guns that stay manned (`t_keep_guns`), a place that keeps its posts when it
   sends squads away (`t_keep_posts`),
