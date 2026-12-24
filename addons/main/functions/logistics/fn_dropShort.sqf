@@ -57,7 +57,9 @@ if (_stop isEqualTo []) then {_stop = [_cmd, _group, _drop, _place, _least, _id]
 if ((_stop distance2D _drop) < 20) exitWith {false};
 
 [_group, _i] setWaypointPosition [_stop, 0];
-if ((currentWaypoint _group) == _i) then {[_group, "setCurrentWaypoint", [_group, _i]] call AIC_fnc_do};
+// (a point of a way round comes first, unless that lies among the shells itself)
+private _via = waypointPosition [_group, currentWaypoint _group];
+if ((currentWaypoint _group) == _i || {(_near findIf {((_x select 1) distance2D _via) < AIC_SHELL_OFF}) >= 0}) then {[_group, "setCurrentWaypoint", [_group, _i]] call AIC_fnc_do};
 {_rec set [_x, +_stop]} forEach ["dropPos", "taskPos"];
 {
     _x set ["dropPos", +_stop];

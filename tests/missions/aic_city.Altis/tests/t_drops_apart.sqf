@@ -44,6 +44,7 @@ private _fnc_order = {
     private _ok = [_c, _g, _sq, _stage, "ATTACK", _place, _oid] call AIC_fnc_orderTransport;
     // (aboard and on the way)
     (_sq call _fnc_rec) set ["transportPhase", "RIDE"];
+    _g setCurrentWaypoint [_g, ((_g call _fnc_rec) getOrDefault ["wpLoad", 0]) + 1];
     _ok
 };
 private _fnc_drops = { _rides apply { ((_x select 1) call _fnc_rec) getOrDefault ["dropPos", [0, 0, 0]] } };
@@ -117,6 +118,18 @@ private _all = (call _fnc_drops) apply { _x call _fnc_off };
 [_rides select 1] call _fnc_order;
 private _again = (call _fnc_drops) select 1;
 [_id, (_again call _fnc_off) >= AIC_SHELL_OFF, format ["a new ride does not go there either: %1 m from the shells", _again call _fnc_off]] call AIC_T_check;
+// (shells near where a truck stands are no reason to drive past those at its drop)
+private _real = _c get "shelled";
+private _rec2 = ((_rides select 2) select 1) call _fnc_rec;
+private _here2 = getPosATL ((_rides select 2) select 0);
+private _drop2 = _rec2 getOrDefault ["dropPos", _drop];
+_c set ["shelled", [[_drop2, time], [_here2 getPos [170, _drop2 getDir _here2], time]]];
+_rec2 deleteAt "shellLook";
+private _moved = [_c, _rec2, (_rides select 2) select 0] call AIC_fnc_dropShort;
+private _stop2 = _rec2 getOrDefault ["dropPos", _drop];
+[_id, _moved && { (_stop2 distance2D _here2) < (_drop2 distance2D _here2) } && { (_stop2 distance2D _drop2) >= AIC_SHELL_OFF },
+    format ["shells behind another truck as well as at its drop: it stops short of the drop too (%1), %2 m from where it stands (the drop %3 m)", _moved, round (_stop2 distance2D _here2), round (_drop2 distance2D _here2)]] call AIC_T_check;
+_c set ["shelled", _real];
 // (it really drives there and lets them off)
 private _t0 = time;
 private _next = 0;

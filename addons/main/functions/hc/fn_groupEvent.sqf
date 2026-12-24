@@ -142,7 +142,8 @@ if (_kind in ["UnitKilled", "UnitDown"]) exitWith {
     // by a shell: for a while no squad gets off near there (AIC_fnc_dropApart)
     private _piece = if (_shooter isKindOf "CAManBase") then { objectParent _shooter } else { _shooter };
     private _shell = (!isNull _piece && { getNumber (configOf _piece >> "artilleryScanner") == 1 })
-        || { !isNull _shooter && { time < (_shooter getVariable ["AIC_shelling", -1]) } };
+        // (on foot by now; not with his rifle)
+        || { !isNull _shooter && { time < (_shooter getVariable ["AIC_shelling", -1]) } && { (_shooter distance2D _unit) > 300 } };
     if (_shell && { ["dropsApart"] call _fnc_flag }) then {
         private _at = getPosATL _unit;
         _at = [_at select 0, _at select 1, 0];

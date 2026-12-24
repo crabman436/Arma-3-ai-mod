@@ -75,6 +75,8 @@ private _fnc_room = {
 private _was = [_pos] call _fnc_room;
 private _best = [_pos, []] select _short;
 private _room = [_was, 0] select _short;
+// (of the shelled places those behind the stop, not one behind the vehicle or somewhere else)
+private _ahead = if (_short) then {_shelled select {(_x distance2D _pos) < AIC_DROP_SEARCH + AIC_SHELL_OFF && {(_x distance2D _from) > (_pos distance2D _from)}}} else {[]};
 
 if (_room < 1) then {
     if (_least < 0 && {_place isNotEqualTo []}) then {_least = _pos distance2D _place};
@@ -92,7 +94,7 @@ if (_room < 1) then {
         params ["_p"];
         private _r = [_p] call _fnc_room;
         if (_r <= _room || {surfaceIsWater _p} || {_place isNotEqualTo [] && {(_p distance2D _place) < _least}}
-            || {_short && {(_shelled findIf {(_from distance2D _p) >= (_from distance2D _x)}) >= 0}}
+            || {(_ahead findIf {(_from distance2D _p) >= (_from distance2D _x)}) >= 0}
             || {([_p] call _fnc_deep) > _deep}
             || {!_hot && {([_cmd, _p, AIC_STAGE_CLEAR] call AIC_fnc_nearestThreat) isNotEqualTo []}}) exitWith {};
         _best = _p;
