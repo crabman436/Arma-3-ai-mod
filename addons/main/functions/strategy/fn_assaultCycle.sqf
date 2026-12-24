@@ -956,7 +956,7 @@ private _started = 0;
                 _new set ["stageMoves", _moves + 1];
                 // (the same assault for who broke in it: AIC_fnc_allocateForces)
                 _new set ["was", (_assault getOrDefault ["was", []]) + [_assault getOrDefault ["key", ""]]];
-                {if (_x in _assault) then {_new set [_x, _assault get _x]}} forEach ["time", "weakSince", "hReady", "help", "fell"]; // (help for a lost place stays that: AIC_fnc_helpCycle)
+                {if (_x in _assault) then {_new set [_x, _assault get _x]}} forEach ["time", "weakSince", "shortSince", "hReady", "help", "fell"]; // (help for a lost place stays that: AIC_fnc_helpCycle)
                 ["%1: the enemy is at the assembly area for '%2', the force assembles elsewhere", [_side, _id]] call AIC_fnc_log;
                 {
                     [_cmd, _x get "group", "ATTACK", _assault get "pos", _id, true] call AIC_fnc_issueOrder;
@@ -1194,6 +1194,7 @@ private _started = 0;
         if (_need > 0) then {
             private _allEnough = _effAll >= (AIC_ASSAULT_ENOUGH * _need);
             private _least = _effReady >= (AIC_ASSAULT_LEAST * _need);
+            if (_effReady >= (AIC_ASSAULT_ENOUGH * _need)) then {_assault deleteAt "shortSince"};
             if (_allEnough && {!_goNow || {_effReady >= (AIC_ASSAULT_ENOUGH * _need)}}) then {
                 _assault set ["weakSince", -1];
             } else {
@@ -1201,11 +1202,16 @@ private _started = 0;
                 if (_since < 0) then {
                     _since = time;
                     _assault set ["weakSince", time];
-                    ["%1: assault on '%2' is not strong enough yet: %3 in place, %4 with those on their way, %5 needed", [
-                        _side, _id, round _effReady, round _effAll, round _need
-                    ]] call AIC_fnc_log;
-                    ["too weak"] call _fnc_sayNeed;
+                    if !("shortSince" in _assault) then {
+                        ["%1: assault on '%2' is not strong enough yet: %3 in place, %4 with those on their way, %5 needed", [
+                            _side, _id, round _effReady, round _effAll, round _need
+                        ]] call AIC_fnc_log;
+                        ["too weak"] call _fnc_sayNeed;
+                    };
                 };
+                // (enough all together, too little in place: that time goes on when one more squad sets out and
+                // is waited for, or each one the planner sends would start it anew)
+                if (_allEnough) then {_since = _assault getOrDefault ["shortSince", _since, true]};
                 private _long = (time - _since) > ([AIC_ASSAULT_WEAK_WAIT, AIC_WAVE_STAGE_WAIT] select _allEnough);
                 private _fireLong = _underFire && {(time - (_assault get "underFireSince")) > AIC_ASSAULT_WAIT};
                 // (enough all together, but shot at, or the rest does not get there:

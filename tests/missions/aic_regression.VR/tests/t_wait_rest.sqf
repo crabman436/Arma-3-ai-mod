@@ -162,6 +162,26 @@ _a set ["firstArrive", time - AIC_ASSAULT_MAX_WAIT - 60];
 _set set ["hHour", false];
 [_id, (_a get "state") isEqualTo "STAGE" && { (_a getOrDefault ["footLag", 0]) > AIC_ASSAULT_MAX_WAIT }, format ["a car is there and a squad sits in its helicopter: the clock stands still for the three on foot (%1 s; %2)", round (_a getOrDefault ["footLag", 0]), call _fnc_why]] call AIC_T_check;
 
+// --- enough with those on their way, too little in place: the time for that is not started anew by each squad that sets out ---
+_town set ["attackNeed", 30];
+private _rest = [["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 1000, 0], ["INF", 8, 1000, 0]];
+_now = [_rest] call _fnc_case;
+private _short0 = _a getOrDefault ["shortSince", -1];
+private _wait0 = call _fnc_why;
+sleep 2;
+// (one of them comes nearer: it is waited for, and the clock of "too weak" is over)
+private _far = (leader (_groups select 3)) distance2D ((_recs select 3) getOrDefault ["stagePos", _tPos]);
+(_recs select 3) set ["stageWay", [_a get "key", time - 90, _far + 450, time - 30, _far + 150]];
+[_c] call AIC_fnc_assaultCycle;
+private _weakOver = (_a getOrDefault ["weakSince", -1]) < 0;
+(_recs select 3) set ["stageWay", [_a get "key", time - 90, 100, time - 30, 100]];
+[_c] call AIC_fnc_assaultCycle;
+[_id, _now isEqualTo "STAGE" && { _short0 >= 0 } && { _weakOver } && { (_a getOrDefault ["shortSince", -1]) == _short0 }, format ["24 of 40 are there and 30 are needed: they wait (%1); another one comes and stops again: the time goes on (since %2, %3)", _wait0, _short0, _a getOrDefault ["shortSince", -1]]] call AIC_T_check;
+_a set ["shortSince", time - AIC_WAVE_STAGE_WAIT - 5];
+[_c] call AIC_fnc_assaultCycle;
+[_id, (_a get "state") isEqualTo "GO", format ["%1 s of that: they go in with those who are there (%2)", AIC_WAVE_STAGE_WAIT + 5, call _fnc_why]] call AIC_T_check;
+_town set ["attackNeed", 5];
+
 // --- one squad of five shot at does not send in the others, two do --------------------------------------------
 private _shot = [["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5]];
 _now = [_shot, 10] call _fnc_case;
