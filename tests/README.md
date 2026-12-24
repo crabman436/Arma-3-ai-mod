@@ -243,6 +243,7 @@ change needs: `python tests/choose-tests.py`.
 | Test | Min | What it is about |
 |---|---|---|
 | t_fortify | 1.0 | AIC_fnc_fortifyCycle / fortifyPlan: the held airfield base and a town dig in; placement rules, manning, service point, reuse by the next owner |
+| t_vtol_flow | 18 | a V-44 stays where it has landed (F27): three paradrop rides of one plane in a row, each told to land 8 s after the jump with its last move order still open; then a Y-32 with such an order |
 | t_para_flow | 7.3 | a whole paradrop ride: findTransport picks the transport plane at the held airfield, the squad walks to it and boards, the plane flies to the drop zone, the stick jumps, the squad lands and takes its order, the plane lands ... |
 | t_heli_ride | 7.5 | a whole helicopter ride: a squad near the airbase ordered to defend a town 4 km away gets the base's transport helicopter (issueOrder -> findTransport -> orderTransport), boards, flies, is set down short of the town, takes ... |
 | t_heli_twice | 10.2 | a transport helicopter flies two rides in a row: it carries a squad to a town, flies home, lands at the base; a second squad at the base gets it next and it takes off again with them aboard (owner's report: after its first ... |
