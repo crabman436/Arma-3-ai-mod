@@ -40,6 +40,7 @@ Windows with Git Bash, Python 3.12, [HEMTT](https://hemtt.dev) in the version of
 | `ARMA` | the game folder | looked up in Steam's library folders |
 | `AIC_PORT` | port of the test server | 2422 |
 | `AIC_KEEP_FREE_GB` | memory that has to stay free; below it the test server is not started, or stopped | 3 |
+| `AIC_SERVER_ARGS` | more start options for the test server | none |
 
 The test server takes about @MEMORY@ of memory. It stays on between runs, which
 is what makes the quick level quick, and ends by itself after 30 minutes without

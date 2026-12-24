@@ -33,6 +33,8 @@ Checks:
  28. Code that copies group flags (`AIC_noDynSim`, `AIC_noCache`, `AIC_keep`, `AIC_noHC`, `AIC_hold`) to a group made from another one copies all of them.
  29. Every `tests/missions/*/tests/t_*.sqf` is named in the README.
  44. A function that goes through the groups and gives orders asks `AIC_fnc_mayTake` (a group told to stay, `AIC_hold`), or stands in STAYS_ASKED with the reason why not. So does everybody in PICKS_SOMEBODY. Only READS_HOLD reads `AIC_hold` itself.
+ 45. `AIC_T_sitCycle` (tests/missions/common/situation.sqf) plans with the same steps as `fn_commanderCycle.sqf`, in the
+     same order.
 """
 
 from __future__ import annotations
@@ -2105,6 +2107,32 @@ def check_tests_in_readme(repo: pathlib.Path) -> list[str]:
     ]
 
 
+def check_situation_cycle(repo: pathlib.Path) -> list[str]:
+    """The saved battle situations plan with the steps of AIC_fnc_commanderCycle, in the same order."""
+    here = "tests/missions/common/situation.sqf"
+    copy = repo / here
+    if not copy.is_file():
+        return []
+    # (looks for enemies, asks outside, hands groups away: a situation has what was recorded)
+    left_out = {"gatherIntel", "jevAdvisor", "hcBalance"}
+
+    def steps(path: pathlib.Path, start: str, call: str) -> list[str]:
+        text = lex_sqf(path.read_text("utf-8-sig"), str(path))[0]
+        text = text[text.index(start):]
+        found = re.findall(call, text)
+        return [f for f in found[:found.index("allocateForces") + 1] if f not in left_out]
+
+    try:
+        mod = steps(repo / "addons/main/functions/core/fn_commanderCycle.sqf", "AIC_fnc_registerGroups", r"\[_cmd[^\]]*\] call AIC_fnc_(\w+)")
+        ours = steps(copy, "AIC_T_sitCycle = {", r"\[_c\b[^\]]*\] call AIC_fnc_(\w+)")
+    except (ValueError, OSError) as problem:
+        return [f"{here}: check 45 cannot find the planning steps ({problem})"]
+    mod = ["registerGroups"] + mod if mod[:1] != ["registerGroups"] else mod
+    if mod == ours:
+        return []
+    return [f"{here}: check 45: AIC_T_sitCycle plans with other steps than fn_commanderCycle.sqf: there {mod}, here {ours}"]
+
+
 def check_markdown_links(repo: pathlib.Path) -> list[str]:
     errors: list[str] = []
 
@@ -2170,6 +2198,7 @@ def main() -> int:
     errors.extend(check_markdown_links(REPO))
     errors.extend(check_tests_in_readme(REPO))
     errors.extend(check_stays_lists(REPO))
+    errors.extend(check_situation_cycle(REPO))
     bash_errs, bash_warns = check_bash_syntax(REPO)
     errors.extend(bash_errs)
     warnings.extend(bash_warns)

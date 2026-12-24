@@ -27,6 +27,8 @@ for "_i" from 0 to 11 do {
     private _from = if (_i in [5, 6, 7]) then { _village get "pos" } else { _basePos };
     _squads pushBack ([west, _from vectorAdd [(_i % 6) * 40 - 100, floor (_i / 6) * 40, 0], 8] call AIC_T_squad);
 };
+// (they are moved about several times a second here, and the engine takes that for a hard fall: one or two of eight died)
+{ { _x allowDamage false } forEach (units _x) } forEach _squads;
 sleep 0.5;
 [_c] call AIC_fnc_registerGroups;
 [_c] call AIC_fnc_updateGroups;
@@ -58,10 +60,12 @@ private _fnc_state = {
     { _town set _x } forEach [["ownerTime", time], ["reconTime", time], ["estPower", 4]];
     _c set ["threats", []];
 };
-// (4 m apart: at random places some stood in one another, and twice two of the eight were dead a moment later)
-private _fnc_home = {
-    { private _row = _forEachIndex; { _x setPosATL (_basePos vectorAdd [4 * _forEachIndex - 14, -40 - 5 * _row, 0]) } forEach (units _x) } forEach _attackers;
+// (in rows, 4 m apart: at random places some stood in one another)
+private _fnc_rows = {
+    params ["_at"];
+    { private _row = _forEachIndex; { _x setPosATL (_at vectorAdd [4 * _forEachIndex - 14, 5 * _row - 10, 0]) } forEach (units _x) } forEach _attackers;
 };
+private _fnc_home = { [_basePos vectorAdd [0, -50, 0]] call _fnc_rows };
 private _fnc_sent = {
     params ["_plan", "_tasks", "_obj"];
     { private _g = _x; (_plan findIf { (_x get "group") isEqualTo _g && { (_x get "task") in _tasks } && { (_x get "objective") == (_obj get "id") } }) >= 0 } count _reserve
@@ -96,7 +100,7 @@ _n = [[_c] call AIC_fnc_allocateForces, ["DEFEND", "REINFORCE"], _mill] call _fn
 _c set ["stance", "OFFENSIVE"];
 { (_x call _fnc_rec) set ["taskTime", time - 1000] } forEach _reserve;
 { _village set _x } forEach [["owner", sideUnknown], ["prevOwner", west], ["estPower", 10]];
-{ { _x setPosATL ((_town get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _x) } forEach _attackers;
+[_town get "pos"] call _fnc_rows;
 _c set ["assaults", createHashMapFromArray [[_tid, createHashMapFromArray [["id", _tid], ["key", "t"], ["pos", _town get "pos"], ["stage", []], ["state", "GO"], ["time", time], ["goTime", time], ["contactTime", time]]]]];
 (_c get "settings") set ["keepPressure", false];
 [_c] call AIC_fnc_scoreObjectives;
@@ -223,7 +227,7 @@ _won = [[], createHashMap, west] call _fnc_won;
 // --- it was sent in and has joined, only one squad still has the mark: a new one can form when that one is of no use ---
 _town set ["owner", east];
 _c deleteAt "operationPause";
-{ { _x setPosATL ((_town get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _x) } forEach _attackers;
+[_town get "pos"] call _fnc_rows;
 private _fnc_after = { // where the reserve goes after the next cycle, with this one squad: [broken until, task, record "recover"]
     params [["_until", -1], ["_task", "DEFEND"], ["_recover", createHashMap]];
     [_tid] call _fnc_state;
@@ -246,7 +250,7 @@ private _to4 = [[], [time + 600], [-1, "RETREAT"], [-1, "IDLE", createHashMapFro
 [_tid] call _fnc_state;
 _c set ["stance", "OFFENSIVE"];
 [_attackers, "ATTACK", _mill] call _fnc_give;
-{ { _x setPosATL ((_mill get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _x) } forEach _attackers;
+[_mill get "pos"] call _fnc_rows;
 _op = _c get "operation";
 _op set ["supports", [_millId]];
 _op set ["men", createHashMapFromArray [[_millId, (_op get "men") get _tid]]];

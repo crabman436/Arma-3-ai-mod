@@ -3,7 +3,8 @@
 // switched on (feints, reserves, ambushes, mines, medics, ammunition, air defences, moving
 // guns, prisoners ...). t_battle has the size, but its armies start 11.7 km apart and hardly meet.
 // Rows every 60 s, "AIC_TEST|CLOSE|RESULT|<name>|<value>" at the end; what each part did stands in
-// the log lines of the mod. Give it time (SOAK=2700).
+// the log lines of the mod. Give it time (SOAK=2700). The watcher (common/watch.sqf) ends it at the
+// first sign of trouble, so a short run is worth something too.
 private _id = "CLOSE";
 private _tFile = time;
 private _dur = missionNamespace getVariable ["AIC_T_SOAK", 2700];
@@ -83,6 +84,8 @@ private _tStart = time;
 private _cw = [west, createHashMapFromArray [["aggression", 0.8], ["autoObjectives", false], ["jevEnabled", false]]] call AIC_fnc_createCommander;
 private _ci = [independent, createHashMapFromArray [["aggression", 0.3], ["autoObjectives", false], ["jevEnabled", false]]] call AIC_fnc_createCommander;
 private _cmds = [_cw, _ci];
+call compile preprocessFileLineNumbers "watch.sqf";
+private _watch = [_cmds] call AIC_T_watch;
 private _fnc_tasks = {
     params ["_c"];
     private _n = createHashMap;
@@ -127,8 +130,9 @@ waitUntil {
         if (_next % 300 == 0) then { diag_log text format ["AIC_TEST|SOAKSTAT|%1 min|ammunition left, west: %2|guer: %3", round (_next / 60), [_cw] call _fnc_ammo, [_ci] call _fnc_ammo] };
         _next = _next + 60;
     };
-    (time - _tFile) > _dur
+    (time - _tFile) > _dur || { _watch get "stopped" }
 };
+_watch call AIC_T_watchStop;
 
 // --- the numbers --------------------------------------------------------------------------------------
 removeMissionEventHandler ["EntityKilled", _killLog];
@@ -160,5 +164,5 @@ private _sum = 0;
 [_id, _cmds] call AIC_T_cycleCost;
 AIC_ns set ["profile", false];
 // (it took them 846 to 1381 s so far: a run shorter than half an hour says nothing about it)
-if (_firstTaken < 0 && { _dur < 1800 }) exitWith { [_id, format ["no place taken yet, the battle lasted only %1 s", round (time - _tStart)]] call AIC_T_skip };
+if (_firstTaken < 0 && { _dur < 1800 || { _watch get "stopped" } }) exitWith { [_id, format ["no place taken yet, the battle lasted only %1 s", round (time - _tStart)]] call AIC_T_skip };
 [_id, _firstTaken >= 0, format ["the attackers take a place (the first after %1 s)", round _firstTaken]] call AIC_T_check;

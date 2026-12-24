@@ -1,8 +1,14 @@
 // play: the small battle as a player starts it, set up with the modules of the editor only. Both commanders run, every
 // squad gets orders, the empty place between them is taken, the two armies meet and somebody goes on to attack.
-// Rows every 60 s, "AIC_TEST|PLAY|RESULT|<name>|<value>" at the end. Give it time (SOAK=2400).
+// Rows every 60 s, "AIC_TEST|PLAY|RESULT|<name>|<value>" at the end. The whole battle: SOAK=2400.
+// The watcher (common/watch.sqf) runs beside it and ends it at the first sign of trouble, or when a side has
+// nobody left. Five minutes (SOAK=300) are a useful check: green means that the modules start both
+// commanders, nothing blows up by itself in the first minute, every group gets something to do, the empty
+// place between them is taken (it falls after 150 to 230 s), somebody attacks, men die in the fight, both
+// commanders plan all the time and the server keeps its frames. It says nothing about what happens later:
+// that needs the long run (an army that goes quiet is noticed after 11 minutes or so, F38).
 private _id = "PLAY";
-private _dur = (missionNamespace getVariable ["AIC_T_SOAK", 2400]) max 600;
+private _dur = (missionNamespace getVariable ["AIC_T_SOAK", 2400]) max 300;
 private _t0 = time;
 private _fnc_result = {
     params ["_name", "_value"];
@@ -16,6 +22,8 @@ private _cmds = [west, east] apply { [_x] call AIC_fnc_getCommander };
 [_id, (_cmds findIf { count _x == 0 }) < 0, format ["the modules started both commanders (after %1 s)", round (time - _t0)]] call AIC_T_check;
 if ((_cmds findIf { count _x == 0 }) >= 0) exitWith { removeMissionEventHandler ["EntityKilled", _killLog] };
 
+call compile preprocessFileLineNumbers "watch.sqf";
+private _watch = [_cmds] call AIC_T_watch;
 private _fnc_men = { params ["_s"]; { alive _x && { side group _x isEqualTo _s } } count allUnits };
 private _fnc_owners = {
     ((_cmds select 0) get "objectives") apply { [_x get "name", _x getOrDefault ["owner", sideUnknown]] }
@@ -35,8 +43,8 @@ private _was = createHashMapFromArray (call _fnc_owners);
 private _lateCycle = 0;
 private _next = 60;
 private _attacks = createHashMap;
-private _fps = [];
-while { time - _t0 < _dur } do {
+private _fps = [diag_fps];
+while { time - _t0 < _dur && { !(_watch get "stopped") } } do {
     sleep 5;
     private _t = time - _t0;
     _fps pushBack diag_fps;
@@ -89,6 +97,7 @@ while { time - _t0 < _dur } do {
     };
 };
 
+_watch call AIC_T_watchStop;
 removeMissionEventHandler ["EntityKilled", _killLog];
 private _end = [west, east] apply { [_x] call _fnc_men };
 ["taken", _taken] call _fnc_result;

@@ -252,10 +252,13 @@ CFG
     ERR=$(for F in "${RPTS[@]}"; do sed "/Warning Message: You cannot play\/edit this mission; it is dependent on downloadable content that has been deleted/s/.*//" "$F" | grep -a -n -A6 "Error in expression\|Error position\|Error Undefined\|Error Generic\|Error Type\|Error Missing\|Error Zero divisor\|Error Invalid number\|Error Foreign\|Error Local variable\|Error Reserved variable\|Error Bad vehicle type\|Error Not enough elements\|Warning Message:\|Preprocessor failed" | sed "s|^|$(basename "$F"): |" || true; done)
     if [ -n "$ERR" ]; then printf '%s\n' "$ERR" | head -120 || true; if [ "$STATUS" -eq 0 ]; then STATUS=1; fi; else echo "none"; fi
     FAILS=$(grep -ac "AIC_TEST|.*|FAIL|" "$R" || true)
+    # (the battle watcher, common/watch.sqf, has ended a battle: a run that was cut short is no pass)
+    ALARMS=$(grep -ac "AIC_TEST|WATCH|ALARM|" "$R" || true)
+    if [ "$ALARMS" -gt 0 ]; then echo "== the battle watcher rang"; grep -a "AIC_TEST|WATCH|ALARM|" "$R" || true; fi
     DONE=$(grep -ac "AIC_TEST|DONE" "$R" || true)
     RUNS=$(grep -ac "AIC_TEST|RUN|" "$R" || true)
     TOTAL_RUNS=$((TOTAL_RUNS + RUNS))
-    if [ "$DONE" -lt 1 ] || [ "$FAILS" -gt 0 ]; then
+    if [ "$DONE" -lt 1 ] || [ "$FAILS" -gt 0 ] || [ "$ALARMS" -gt 0 ]; then
         if [ "$STATUS" -eq 0 ]; then STATUS=1; fi
     fi
 done

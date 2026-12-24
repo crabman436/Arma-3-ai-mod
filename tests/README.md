@@ -93,7 +93,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_regression.VR
 
-166 tests, 299 min.
+167 tests, 302 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -262,6 +262,7 @@ change needs: `python tests/choose-tests.py`.
 | t_asks_again | ? | a new order that comes in while one of the scripts that lead single men sleeps: AIC_fnc_lifeWatch (men off duty sit down) and AIC_fnc_searchHouses (a team goes from room to room) ask again before they give the next command |
 | t_rally_intel | 0.4 | where a broken group falls back to (AIC_fnc_rallyPoint / rallySpot): to its own HQ, also when that is threatened or it stands in it, not through the enemy to a held place beyond him; a recon's crew is not marked as passengers ... |
 | t_zeus_men | ? | a man a Zeus controls himself (setting "leaveZeusMen", AIC_fnc_zeusMen): his squad gets no orders until he lets go, and nothing appears before his eyes |
+| t_watch | ? | the battle watcher (common/watch.sqf): for every kind a small case in which it must speak and one close to it in which it must not |
 | t_soak | 4.1 | soak: two live commanders with bases, objectives and mixed forces fight for AIC_T_SOAK s (default 240); the runner greps the RPT for script errors |
 
 ## aic_scenarios.Stratis
@@ -281,6 +282,16 @@ change needs: `python tests/choose-tests.py`.
 | t_fastrope | 4.7 | a whole fast-rope insertion: a squad at the airbase is flown into Agia Marina by a Ghost Hawk and fast-ropes down into a street (orderTransport with "ROPE"); the helicopter hovers (never lands there), the men come down the ... |
 | t_hot_lz | 4.4 | a fast landing under fire: a squad ordered to ATTACK a place held by a real enemy squad (known to the commander) is flown in by a Ghost Hawk; the ride is HOT on its own (orderTransport picks it), the helicopter comes in low ... |
 | t_boats | ? | boats (type "NAVAL"): whatever the order, at a place on land they get water near it and nothing else (AIC_fnc_waterPos), and they do go there |
+
+## aic_situations.Stratis
+
+3 tests, 1 min.
+
+| Test | Min | What it is about |
+|---|---|---|
+| t_sit_small_start | ? | situation "play_start" (tests/situations): the small battle of aic_play.Stratis before the first cycle, three squads a side (F35) |
+| t_sit_main_scout | ? | the small battle when the scout of the main attack goes out (F36): the squads stay for the main attack, none is sent to another place of the operation meanwhile |
+| t_sit_take_base | ? | situation "play_won" (tests/situations): the small battle after the first fight, one side clearly stronger (F38, OPEN): the stronger side should go for the other one's place |
 
 ## aic_stress.Altis
 
