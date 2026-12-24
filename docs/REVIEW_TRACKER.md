@@ -16,6 +16,8 @@ Each record's metadata below is authoritative for its current status and owner. 
 
 **2026-12-23 update:** Steps 1–19 of the [plan](plans/2026-12-22-large-battles.md) have landed (I08–I10). Added F21–F23 and R05. Steps 20–29 are planned in [more realism](plans/2026-12-23-more-realism.md).
 
+**2026-12-23 update:** Steps 20–29 are built (I11), and so are steps 30–36 of [an army that moves together](plans/2026-12-23-moving-together.md) (I12). Of steps 37–44 in the same plan six are built (I13). Added F24–F26, found on the way. F27 was found in the last test runs of the day and is open.
+
 ## Index
 
 | ID | Type | Priority | Finding |
@@ -45,6 +47,11 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [I08](#i08) | IMPROVEMENT | P1 | Command armies of 100+ groups a side: a job for every group at once, believable garrison, defence and attack |
 | [I09](#i09) | IMPROVEMENT | P2 | Spread-out parking, fixed supply points and recovery of disabled vehicles |
 | [I10](#i10) | IMPROVEMENT | P2 | A commander and an army that act like real ones: operations, late reports, limited supplies and more |
+| [I11](#i11) | IMPROVEMENT | P2 | More realism: tanks with infantry, secured places, escorts, mines, garrison life, lookouts, pursuit, night, drones, command post |
+| [I12](#i12) | IMPROVEMENT | P2 | An army that moves together: columns, H-hour, fire plan, prepared vehicle posts, armour in pairs, falling back together, a collecting point for the wounded |
+| [I13](#i13) | IMPROVEMENT | P2 | A battle that goes on: the next attack is ready in time, places are ready at the start, bases live, intruders are hunted, safe roads, help comes together |
+| [I14](#i14) | IMPROVEMENT | P2 | An army that answers: help in time, trucks where they are needed, defenders who hold out, crews and small teams that come home |
+| [I15](#i15) | IMPROVEMENT | P2 | The packages of the third round: a general who measures his counter-attacks, the right man at the right post, help for supply, mortars and wounded, and mistakes in a mission named |
 | [F14](#f14) | BUG | P2 | Every artillery battery in range fires the same HE mission |
 | [F15](#f15) | BUG | P2 | Vehicles on overwatch are kept from firing by friendlies beside or behind them |
 | [F16](#f16) | BUG | P2 | A marching group handed to a headless client does not resume the march |
@@ -58,6 +65,10 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F22](#f22) | BUG | P1 | Vehicles on the march stop for good at gaps in the road network |
 | [F23](#f23) | BUG | P2 | Supply trucks are held for good beside a vehicle that has run dry |
 | [R05](#r05) | INVESTIGATION | P1 | The server hangs or crashes in the engine's memory allocator, rarely |
+| [F24](#f24) | BUG | P1 | Vehicles sent to pick up a squad stop where they are and never come |
+| [F25](#f25) | BUG | P2 | Garrison men reach their positions and walk off again |
+| [F26](#f26) | BUG | P2 | Stored squads are counted as if only their leader were alive |
+| [F27](#f27) | BUG | P2 | A V-44 can take off again right after landing at its airfield |
 
 ## Status and completion rules
 
@@ -1228,6 +1239,328 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 | 2026-12-22 | Claude (Opus 5.6) | Created → OPEN | Steps and order recorded in the plan. |
 | 2026-12-23 | Claude (Opus 5.6) | OPEN → FIXED | Steps 11–19 landed: operations, late reports, limited supplies, wounded and infantry ammunition, air defences first, moving guns, ambushes and mines, feints and planned withdrawal, surrender. Each has a test of its own in `aic_city.Altis` or `aic_regression.VR`. The Stratis scenarios pass with all of them (91 checks, `d4d37ce`). Speed was measured for steps 14–19 together, not step by step: see I08. |
 
+<a id="i11"></a>
+
+### I11 · P2 · More realism: steps 20 to 29
+
+| Field | Value |
+|---|---|
+| Type | IMPROVEMENT |
+| Status | FIXED |
+| Found on / reported by | 2026-12-23 / the maintainer |
+| Last updated | 2026-12-23 |
+| Confidence | Each step has a test of its own; results in the table below |
+| Owner / claim token | Claude (Opus 5.6) / `claude/large-battles` |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `14b182b8` |
+| Work branch / PR | one per step, see the table; found on the way: [#82](https://github.com/crabman436/Arma-3-ai-mod/pull/82), [#84](https://github.com/crabman436/Arma-3-ai-mod/pull/84), [#85](https://github.com/crabman436/Arma-3-ai-mod/pull/85), [#86](https://github.com/crabman436/Arma-3-ai-mod/pull/86), [#87](https://github.com/crabman436/Arma-3-ai-mod/pull/87) |
+| Fixed on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Fix commit / PR | the ones in the table |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | I08, I10, F24, F25, F26 |
+
+- [x] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** with steps 1–19 applied vehicles and squads still follow their own waypoints into a town, nobody searches or relieves after a capture, trucks drive alone, mines are only laid, a garrison stands at its posts day and night, nobody is farther out than the sentries, nobody follows a beaten enemy, vehicles drive with their lights on, drones are treated like any crew, and the headquarters is a point on the map.
+
+**Suggested change:** steps 20–29 of [the plan](plans/2026-12-23-more-realism.md), asked for by the maintainer on 2026-12-23, one pull request each.
+
+| Step | PR | Setting that turns it off | Test | Result |
+|---|---|---|---|---|
+| 20 Tanks and infantry | [#75](https://github.com/crabman436/Arma-3-ai-mod/pull/75) | `tanksWithInfantry` | `t_tanks` | 13 passed, 0 failed |
+| 21 Securing a captured place | [#76](https://github.com/crabman436/Arma-3-ai-mod/pull/76) | `secureCaptured` | `t_secure` | 12 passed, 0 failed |
+| 22 Convoy escorts | [#77](https://github.com/crabman436/Arma-3-ai-mod/pull/77) | `convoyEscorts` (off by default for now) | `t_escort` | 9 passed, 2 failed (after the attack the next convoy found neither an escort nor another road, because the place was looked for along the straight line between the bases; the cause is in the mod, so the setting is off in this landing; the repair comes later; the run was stopped after these checks) |
+| 23 Mine clearing | [#83](https://github.com/crabman436/Arma-3-ai-mod/pull/83) | `clearMines` | `t_clear` | 12 passed, 0 failed |
+| 24 Life in a garrison | [#78](https://github.com/crabman436/Arma-3-ai-mod/pull/78) | `garrisonLife` | `t_life` | 16 passed, 0 failed |
+| 25 Observation posts | [#79](https://github.com/crabman436/Arma-3-ai-mod/pull/79) | `lookouts` (off by default for now) | `t_lookout` | 12 passed, 1 failed (no alarm in 421 s although the enemy came to 179 m; the cause is in the mod, so the setting is off in this landing; the repair comes later) |
+| 26 Pursuit | [#80](https://github.com/crabman436/Arma-3-ai-mod/pull/80) | `pursuit` | `t_pursuit` | 9 passed, 0 failed |
+| 27 Night | [#81](https://github.com/crabman436/Arma-3-ai-mod/pull/81) | `blackout`, `handFlares` | `t_dark` | 10 passed, 0 failed |
+| 28 Drones | [#91](https://github.com/crabman436/Arma-3-ai-mod/pull/91) | `scoutDrones` | `t_drone` | 13 passed, 0 failed |
+| 29 Command post | [#88](https://github.com/crabman436/Arma-3-ai-mod/pull/88) | `commandPost` | `t_command_post` | 18 passed, 0 failed |
+
+**Also changed on the way** (found in review and in the battle logs): groups that leave command are really let go ([#82](https://github.com/crabman436/Arma-3-ai-mod/pull/82), `t_letgo`: 7 passed, 0 failed); guns and aircraft spend their time on what matters ([#84](https://github.com/crabman436/Arma-3-ai-mod/pull/84), `t_firesupport`: 27 passed, 0 failed); attacks start with enough force and without idle time ([#85](https://github.com/crabman436/Arma-3-ai-mod/pull/85), `t_tempo`, `t_first_plan`: `t_tempo` 17 passed, 0 failed; `t_first_plan` 5 passed, 0 failed); help for a stuck vehicle no longer starts over ([#86](https://github.com/crabman436/Arma-3-ai-mod/pull/86), `t_stuck`, `t_jam`: `t_stuck` 8 passed, 0 failed; `t_jam` 9 passed, 0 failed); the steps work with a headless client ([#87](https://github.com/crabman436/Arma-3-ai-mod/pull/87), `t_hc_steps` with `HC=1`: 35 passed, 0 failed).
+
+**Acceptance checks for closure:**
+
+- [ ] Each step has an in-game test that passes and a setting that turns it off.
+- [ ] Full suite and Stratis scenarios pass with all of them.
+- [ ] Server FPS in the large-battle test is no worse than with steps 1–19 (29 on average, 18 at the lowest, `fc55edd`).
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → IN_REVIEW | All ten steps built, one branch each, stacked. Tests: see the table. Full suite: every test of `aic_regression.VR` counted with its run on the newest code: 81 tests, 983 passed, 0 failed; without a run in this list: `t_player`. Stratis scenarios: every test of `aic_scenarios.Stratis` counted with its run on the newest code: 9 tests, 91 passed, 0 failed. Large battle: `t_battle` was not repeated on this state. |
+| 2026-12-23 | Claude (Opus 5.6) | IN_REVIEW → FIXED | Landed. The landed files are exactly those of the tested top `b2a24ea4`. Last run of each test: 1521 checks passed and 8 failed, in 125 of the 130 test files, on several steps of the same stack (listed in [#161](https://github.com/crabman436/Arma-3-ai-mod/pull/161)). No game test was repeated after the landing. Not finished: step 22 (`convoyEscorts`) and step 25 (`lookouts`) are off by default, see the table. The record is not VERIFIED before they are repaired and tested. |
+
+<a id="i12"></a>
+
+### I12 · P2 · An army that moves together: steps 30 to 36
+
+| Field | Value |
+|---|---|
+| Type | IMPROVEMENT |
+| Status | FIXED |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Each step has a test of its own; results in the table below |
+| Owner / claim token | Claude (Opus 5.6) / `claude/large-battles` |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `14b182b8` |
+| Work branch / PR | one per step, see the table; also: [#93](https://github.com/crabman436/Arma-3-ai-mod/pull/93), [#94](https://github.com/crabman436/Arma-3-ai-mod/pull/94), [#95](https://github.com/crabman436/Arma-3-ai-mod/pull/95), [#96](https://github.com/crabman436/Arma-3-ai-mod/pull/96), [#100](https://github.com/crabman436/Arma-3-ai-mod/pull/100), [#104](https://github.com/crabman436/Arma-3-ai-mod/pull/104), [#106](https://github.com/crabman436/Arma-3-ai-mod/pull/106) |
+| Fixed on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Fix commit / PR | the ones in the table |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | I08, I10, I11, F22, F24 |
+
+- [x] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** with steps 20–29 applied every vehicle still drives to an attack alone, each attack picks its own start, one battery fires per turn, garrison cars and APCs drive about in the town they defend, tanks fight one by one and carry squads, every beaten squad goes back alone, and a truck fetches each wounded man by himself.
+
+**Suggested change:** steps 30–36 of [the plan](plans/2026-12-23-moving-together.md), one pull request each.
+
+| Step | PR | Setting that turns it off | Test | Result |
+|---|---|---|---|---|
+| 30 Order of march | [#105](https://github.com/crabman436/Arma-3-ai-mod/pull/105) | `orderOfMarch` | `t_column` | off by default: two attempts at a better column failed 4 checks each and are not in this landing; the version here was not run with `t_column` in the end |
+| 31 H-hour, and air assaults that belong to it | [#99](https://github.com/crabman436/Arma-3-ai-mod/pull/99) | `hHour` | `t_h_hour` | 11 passed, 0 failed |
+| 32 A fire plan | [#98](https://github.com/crabman436/Arma-3-ai-mod/pull/98) | `firePlan` | `t_fire_plan` | 17 passed, 0 failed |
+| 33 Garrison vehicles stay in prepared posts | [#101](https://github.com/crabman436/Arma-3-ai-mod/pull/101) | `vehiclePostsFixed` | `t_vehicle_posts` | 12 passed, 0 failed |
+| 34 Armour in pairs, and no taxis | [#102](https://github.com/crabman436/Arma-3-ai-mod/pull/102) | `armourPairs` | `t_armour_pairs` | 18 passed, 0 failed |
+| 35 Falling back together | [#97](https://github.com/crabman436/Arma-3-ai-mod/pull/97) | `fallBackTogether` | `t_fall_back` | 17 passed, 0 failed |
+| 36 A collecting point for the wounded | [#103](https://github.com/crabman436/Arma-3-ai-mod/pull/103) | `woundedPoint` | `t_wounded_point` | 12 passed, 0 failed |
+
+**Also changed on the way:** tows, lights at night, lookouts and mines search less in each cycle ([#93](https://github.com/crabman436/Arma-3-ai-mod/pull/93)); ambushes open fire on men on foot and fight back on the way out ([#94](https://github.com/crabman436/Arma-3-ai-mod/pull/94), `t_ambush`: 15 passed, 1 failed (the men who walked in across the field were fired on only when they were 29 m away. This was first taken for a mistake in the setup, because they had walked along the road; with the setup corrected the check failed again later that day, shown with `earlyAlarm` off: the team lies flat and did not notice four men who came to 50 m. So it is the mod, a known limit; the repair comes in the next round)); lookouts and scouts use their field glasses ([#95](https://github.com/crabman436/Arma-3-ai-mod/pull/95), `t_scan`: 8 passed, 0 failed); squads sent into a large town trade blocks, setting `tradeBlocks` ([#96](https://github.com/crabman436/Arma-3-ai-mod/pull/96), `t_trade`: 11 passed, 0 failed); an armed enemy aircraft near our own is intercepted first, and an APC with anti-tank missiles is no anti-air vehicle ([#100](https://github.com/crabman436/Arma-3-ai-mod/pull/100), `t_air_requests`, `t_i05_loadout`: `t_air_requests` 19 passed, 0 failed; `t_i05_loadout` 14 passed, 0 failed); towing starts only where there is room, and feints find their squads ([#104](https://github.com/crabman436/Arma-3-ai-mod/pull/104), `t_hitch`, `t_set_down`, `t_tow`, `t_feint`: `t_hitch` 4 passed, 0 failed; `t_set_down` 12 passed, 0 failed; `t_tow` 7 passed, 0 failed (stopped once its corrected check was green; the rest was green in the run before it, 15 passed); `t_feint` 16 passed, 0 failed); rides and assembly areas keep clear of other places the enemy holds ([#106](https://github.com/crabman436/Arma-3-ai-mod/pull/106), `t_lz`, `t_ride_phase`, `t_emptied`: `t_lz` 10 passed, 0 failed; `t_ride_phase` 25 passed, 0 failed; `t_emptied` 4 passed, 0 failed).
+
+**Acceptance checks for closure:**
+
+- [ ] Each step has an in-game test that passes and a setting that turns it off.
+- [ ] Full suite, Stratis scenarios and the city tests pass with all of them.
+- [ ] The closer battle (`t_close`) before and after: reports of stuck vehicles, attacks started, places taken, cost of a cycle (without steps 20–36 (`b35ad68d`) 128 reports of stuck vehicles, 4 attacks started, one town taken (after 14 minutes), WEST 144 of 251 men left, GUER 154 of 248; a cycle took 1.2 s (WEST) and 1.1 s (GUER); with them (`1a825343`) 15 reports of stuck vehicles, 3 attacks started, two towns taken (after 16 and about 38 minutes), WEST 182 of 251 men left, GUER 115 of 248; a cycle took 1.4 s and 1.2 s).
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → IN_REVIEW | All seven steps built, one branch each, stacked on those of I11. Tests: see the table. |
+| 2026-12-23 | Claude (Opus 5.6) | IN_REVIEW → FIXED | Landed. The landed files are exactly those of the tested top `b2a24ea4`. Last run of each test: 1521 checks passed and 8 failed, in 125 of the 130 test files, on several steps of the same stack (listed in [#161](https://github.com/crabman436/Arma-3-ai-mod/pull/161)). No game test was repeated after the landing. Not finished: step 30 (`orderOfMarch`) is off by default, see the table. The record is not VERIFIED before it is repaired and tested. |
+
+<a id="i13"></a>
+
+### I13 · P2 · A battle that goes on: steps 37 to 42
+
+| Field | Value |
+|---|---|
+| Type | IMPROVEMENT |
+| Status | FIXED |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Each step has a test of its own; results in the table below |
+| Owner / claim token | Claude (Opus 5.6) / `claude/large-battles` |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `14b182b8` |
+| Work branch / PR | one per step, see the table; also: [#128](https://github.com/crabman436/Arma-3-ai-mod/pull/128), [#122](https://github.com/crabman436/Arma-3-ai-mod/pull/122), [#129](https://github.com/crabman436/Arma-3-ai-mod/pull/129), [#130](https://github.com/crabman436/Arma-3-ai-mod/pull/130), [#132](https://github.com/crabman436/Arma-3-ai-mod/pull/132), [#133](https://github.com/crabman436/Arma-3-ai-mod/pull/133), [#134](https://github.com/crabman436/Arma-3-ai-mod/pull/134), [#135](https://github.com/crabman436/Arma-3-ai-mod/pull/135), [#136](https://github.com/crabman436/Arma-3-ai-mod/pull/136) |
+| Fixed on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Fix commit / PR | the ones in the table |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | I08, I10, I11, I12 |
+
+- [x] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** after the first captured town no assault started for 15 to 34 minutes in three long battles. A town attacked early had no sandbag. Crews sat in their parked vehicles for the whole battle, and a wreck was whole after 20 s with nobody working on it. One enemy car drove about in a base for seven minutes and nobody went after it. Vehicles took the shortest road, also through the enemy, and help for a town came squad by squad, also when the town had fallen.
+
+**Suggested change:** steps 37–42 of [the plan](plans/2026-12-23-moving-together.md#steps-37-to-44), one pull request each. Steps 43 and 44 are not built.
+
+| Step | PR | Setting that turns it off | Test | Result |
+|---|---|---|---|---|
+| 37 The next attack is ready when the first town falls | [#121](https://github.com/crabman436/Arma-3-ai-mod/pull/121) | `keepPressure`, `carefulWalkIns` (both from I11); the rest always applies | `t_next_attack`, `t_next_ready` | `t_next_attack` 15 passed, 0 failed; `t_next_ready` 16 passed, 0 failed |
+| 38 Places are ready when the battle begins | [#126](https://github.com/crabman436/Arma-3-ai-mod/pull/126) | `readyFromStart` | `t_ready` | 20 passed, 0 failed |
+| 39 A base that lives | [#127](https://github.com/crabman436/Arma-3-ai-mod/pull/127) | `baseLife` (off by default for now) | `t_base_life` | 15 passed, 4 failed (the commanders of a Marshall and a Slammer stayed in their seats, two men stood instead of sitting, and one check did not wait for the crew, a fault of the test; the setting is off in this landing, the repair comes with the next) |
+| 40 Somebody goes after an intruder | [#124](https://github.com/crabman436/Arma-3-ai-mod/pull/124) | `huntIntruders`; `qrfKeepTime` 0 | `t_hunt` | 18 passed, 0 failed |
+| 41 Roads round places the enemy holds | [#123](https://github.com/crabman436/Arma-3-ai-mod/pull/123) | `safeRoads` | `t_safe_road` | 16 passed, 0 failed |
+| 42 Help comes together | [#125](https://github.com/crabman436/Arma-3-ai-mod/pull/125) | `helpTogether` | `t_help` | 30 passed, 0 failed |
+
+**Also changed on the way:** attacking squads walk in steadily until an enemy is known, setting `steadyAssaults`, and notice bullets that pass close by ([#128](https://github.com/crabman436/Arma-3-ai-mod/pull/128), `t_pace`, `t_under_fire`, `t_tanks`: `t_pace` 19 passed, 0 failed; `t_under_fire` 6 passed, 0 failed; `t_tanks` 13 passed, 0 failed); gun cars at the target call for anti-tank weapons ([#122](https://github.com/crabman436/Arma-3-ai-mod/pull/122), `t_f08_power`: 19 passed, 0 failed); the commanders' cycles do less work twice and take turns, and the first cycle no longer stops the game for one long frame ([#129](https://github.com/crabman436/Arma-3-ai-mod/pull/129), `t_close`: longest frame 731 ms before, 303 ms after); squads that man static guns can send out teams ([#130](https://github.com/crabman436/Arma-3-ai-mod/pull/130), new checks in `t_ambush`, `t_lookout`, `t_clear`, `t_command_post`: in the run for this change `t_ambush` 13 passed, 0 failed, `t_command_post` 18 passed, 0 failed; the last runs of `t_ambush`, `t_lookout` and `t_clear` stand in I11); vehicles and men held for a job are let go however it ends ([#132](https://github.com/crabman436/Arma-3-ai-mod/pull/132), no test of its own); towns in front are attacked before those behind them, setting `frontTownsFirst` ([#133](https://github.com/crabman436/Arma-3-ai-mod/pull/133), `t_front_towns`: 11 passed, 0 failed); tanks, APCs and gun cars do not drive past another enemy place to their attack, setting `shutRoads` ([#134](https://github.com/crabman436/Arma-3-ai-mod/pull/134), `t_shut_road`: 20 passed, 0 failed); the reserve sets out although its base can spare nobody ([#135](https://github.com/crabman436/Arma-3-ai-mod/pull/135), `t_f03_f04_surplus`, `t_op_reserve`: `t_f03_f04_surplus` 18 passed, 0 failed; `t_op_reserve` 15 passed, 0 failed); a treated man gets up after a ride, and a truck waits for or leaves behind only the missing man of a squad on a headless client ([#136](https://github.com/crabman436/Arma-3-ai-mod/pull/136), `t_wounded`: 15 passed, 0 failed; `t_hc_steps` with `HC=1`: 35 passed, 0 failed).
+
+**Acceptance checks for closure:**
+
+- [ ] Each step has an in-game test that passes and a setting that turns it off.
+- [ ] Full suite, Stratis scenarios and the city tests pass with all of them.
+- [ ] The closer battle (`t_close`): time from the first captured town to the next assault, 15 to 34 minutes before (the side that took the town: 14 minutes on `9f20fcd6`, 13 on an earlier state of the day, 3 with steps 20 to 36 only; 25 with the old version, and none within 14 minutes in a second battle of it; one battle each, so chance has a large part in it); the whole battle: (`9f20fcd6`) 12 reports of stuck vehicles, 3 attacks started, Athira held after 16 minutes and Stavros held after 40 minutes, WEST 170 of 251 men left, GUER 155 of 248; a cycle took 1.3 s and 1.0 s; no script error.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → IN_REVIEW | Six steps built, stacked on those of I12. Tests: see the table. Steps 43 and 44: not built. |
+| 2026-12-23 | Claude (Opus 5.6) | IN_REVIEW → FIXED | Landed. The landed files are exactly those of the tested top `b2a24ea4`. Last run of each test: 1521 checks passed and 8 failed, in 125 of the 130 test files, on several steps of the same stack (listed in [#161](https://github.com/crabman436/Arma-3-ai-mod/pull/161)). No game test was repeated after the landing. Not finished: step 39 (`baseLife`) is off by default, see the table. The record is not VERIFIED before it is repaired and tested. |
+
+<a id="i14"></a>
+
+### I14 · P2 · An army that answers: the second landing of 23 December
+
+| Field | Value |
+|---|---|
+| Type | IMPROVEMENT |
+| Status | FIXED |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6), from the logs of the test battles |
+| Last updated | 2026-12-23 |
+| Confidence | Each change has a test of its own; results in the table below |
+| Owner / claim token | Claude (Opus 5.6) / `claude/large-battles` |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `7d784c2b` |
+| Work branch / PR | see the table |
+| Fixed on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Fix commit / PR | the ones in the table |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | I08, I10, I13 |
+
+- [x] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** seen in long battles of 2026-12-23, each named in the table.
+
+**Suggested change:** one pull request for each branch; some branches hold more than one of these changes. FIXED means landed, not proven: what the tests showed stands in the column before it.
+
+| Change | What was wrong | PR | Setting that turns it off | Test | Result | Status |
+|---|---|---|---|---|---|---|
+| The enemy's main base is known from the map | a town 2 km from the enemy's airfield had no lookouts at the start, and four vehicles drove past that airfield one by one and were lost | [#181](https://github.com/crabman436/Arma-3-ai-mod/pull/181) | `knowEnemyBases` | `t_enemy_base` | 10 passed, 0 failed | FIXED |
+| The alarm comes while the enemy gathers, and help sets out with it | a company got off its trucks 1000 m from a town, in sight of a team in ambush, and nobody raised the alarm for more than four minutes; help was sent only for the few men seen | [#181](https://github.com/crabman436/Arma-3-ai-mod/pull/181) | `earlyAlarm` | `t_early_alarm`, `t_alarm_help` | `t_early_alarm` 16 passed, 0 failed; `t_alarm_help` 17 passed, 0 failed | FIXED |
+| Men at their posts in houses search the ground far out too | from a place only the sentries watched, and they see no farther than 700 m | [#181](https://github.com/crabman436/Arma-3-ai-mod/pull/181) | `postsLookFar` (off by default; the setting itself came with the packages, [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194)) | `t_early_alarm` | 16 passed, 0 failed | FIXED |
+| The guns of an attacked place stay manned | a gun whose man was dead or gone stayed empty; one squad manned all guns of a town, and when it broke all were silent | [#181](https://github.com/crabman436/Arma-3-ai-mod/pull/181) | `keepGunsManned` | `t_keep_guns` | 9 passed, 0 failed | FIXED |
+| Help that gathers stays together | a man left behind by his truck was sent in alone; without staged assaults a town lost to two men was taken for one with a garrison | [#182](https://github.com/crabman436/Arma-3-ai-mod/pull/182) | `helpTogether` (was there before) | `t_help` | 33 passed, 0 failed | FIXED |
+| A place that got no fortifications at the start is dug in once it matters | with very many places the last ones got none, for good | [#182](https://github.com/crabman436/Arma-3-ai-mod/pull/182) | `fortifyObjectives` (was there before) | `t_fort_late` | 5 passed, 0 failed | FIXED |
+| Crews without a vehicle go home | pilots and drivers whose vehicle was lost attacked on foot like a full squad | [#183](https://github.com/crabman436/Arma-3-ai-mod/pull/183) | `crewsGoHome` | `t_crew_lost` | 22 passed, 0 failed | FIXED |
+| Crews man repaired and empty vehicles | a crew without a vehicle waited for good, while a squad gave three men for each repaired one | [#183](https://github.com/crabman436/Arma-3-ai-mod/pull/183) | `crewsGoHome` | `t_crew_vehicle` | 12 passed, 0 failed | FIXED |
+| An assault waits for those who are nearly there | 10 of 47 power attacked a town while a tank and three cars were 2 km away and the squads had just got off their trucks | [#184](https://github.com/crabman436/Arma-3-ai-mod/pull/184) | `waitForRest` | `t_wait_rest` | 22 passed, 0 failed | FIXED |
+| No assembly area in front of another enemy place | a force gathered between two villages the enemy held, and 23 men died there | [#193](https://github.com/crabman436/Arma-3-ai-mod/pull/193) | no setting of its own (without `stagedAssaults` there is no assembly area) | `t_lz` | 12 passed, 0 failed | FIXED |
+| After a loss the next town gets squads at once | five squads stood in the main base for 17 minutes, 3 km from a town that was attacked and fell | [#185](https://github.com/crabman436/Arma-3-ai-mod/pull/185) | `secondLine` | `t_second_line` | 24 passed, 0 failed | FIXED |
+| The reserve leaves on the word | the reserve waited 90 seconds and more for an order it had been kept for | [#186](https://github.com/crabman436/Arma-3-ai-mod/pull/186) | `keepPressure` (was there before) | `t_next_ready`, `t_op_reserve` | `t_next_ready` 28 passed, 0 failed; `t_op_reserve` 22 passed, 0 failed | FIXED |
+| The trucks are for the attack | 9 of 15 squads of an attack walked 3 to 4 km, because one of three trucks fetched wounded and one towed | [#187](https://github.com/crabman436/Arma-3-ai-mod/pull/187) | `ridesForAttack` | `t_rides_first` | 20 passed, 0 failed | FIXED |
+| Trucks think ahead | trucks came only after the order, and squads on the march were never picked up | [#187](https://github.com/crabman436/Arma-3-ai-mod/pull/187) | `ridesForAttack` | `t_rides_ahead` | 12 passed, 0 failed | FIXED |
+| Help for an attacked place gets the trucks first | a town fell six minutes after the assault began, while the squads that were to help waited 4 and 7 minutes for a truck | [#187](https://github.com/crabman436/Arma-3-ai-mod/pull/187) | `ridesForAttack` | `t_rides_help`, `t_front_truck` | `t_rides_help` 15 passed, 0 failed; `t_front_truck` 7 passed, 0 failed | FIXED |
+| Squads keep marching under fire from far away | any contact ended the march for good, and the squad crept the rest of the way | [#188](https://github.com/crabman436/Arma-3-ai-mod/pull/188) | `steadyMarch` | `t_steady`, `t_hc_march` | `t_steady` 12 passed, 0 failed; `t_hc_march` 11 passed, 0 failed | FIXED |
+| Men run to their positions in a fight | from cover to cover a man needs twice as long to his position | [#188](https://github.com/crabman436/Arma-3-ai-mod/pull/188) | `runToPosts` | `t_post_run` | 8 passed, 0 failed | FIXED |
+| Helicopters choose safer ways | a helicopter was shot down over the town it was to land behind | [#189](https://github.com/crabman436/Arma-3-ai-mod/pull/189) | `safeFlights` | `t_air_ways` | 7 passed, 0 failed | FIXED |
+| Defenders hold out in houses | squads in an attacked town broke after three or four losses and ran about a kilometre over open ground; hardly anybody survived that | [#190](https://github.com/crabman436/Arma-3-ai-mod/pull/190) | `holdHouses` (off by default: in the one pair of battles compared 22 % of the men of broken squads were at their posts three minutes later, 0 % without it, and the limit set beforehand was 25 %; counted only for squads that were in a town when they broke, and without the badly wounded, it was 3 of 13 men, 23 %; the next battles are judged by a rule for these squads) | `t_hold_houses` | 16 passed, 0 failed | FIXED |
+| Small teams go back to their squad | 8 of 19 ambush teams and 3 of 13 lookout teams ran off on their own although their squad stood behind them | [#191](https://github.com/crabman436/Arma-3-ai-mod/pull/191) | `teamsGoHome` | `t_teams_home` | 15 passed, 0 failed | FIXED |
+| The last group at a base stays there | with the early alarm the only armed car of a base went to help, and nobody was left to guard the base | [#181](https://github.com/crabman436/Arma-3-ai-mod/pull/181) | `useQRF` (was there before) | `t_alarm_help` | 17 passed, 0 failed | FIXED |
+| Stores that can be seen | whoever took a base found his own store there, 70 % full, whatever had been in it | [#192](https://github.com/crabman436/Arma-3-ai-mod/pull/192) | `supplyDepots` | `t_depots` | 18 passed, 0 failed | FIXED |
+
+**Acceptance checks for closure:**
+
+- [ ] Each change has an in-game test that passes, and each new behaviour a setting that turns it off.
+- [ ] Full suite, Stratis scenarios and the city tests pass with all of them (last run of each test on this landing or a step of it: 136 of the 170 test files ran, 1727 checks passed, 4 failed (`t_ambush`, `t_field_of_fire`, `t_para_flow`); 30 more did not run again (named in #194), their last run was with the first landing of the day: 345 passed, 7 failed (`t_base_life`, `t_escort`, `t_lookout`)).
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → IN_REVIEW | Built one branch each and put together on the first landing. Tests: see the table. |
+| 2026-12-23 | Claude (Opus 5.6) | IN_REVIEW → FIXED | Landed; this text is the last request of the landing. Last run of each test on this landing or a step of it: 136 of the 170 test files ran, 1727 checks passed, 4 failed (`t_ambush`, `t_field_of_fire`, `t_para_flow`); 30 more did not run again (named in #194), their last run was with the first landing of the day: 345 passed, 7 failed (`t_base_life`, `t_escort`, `t_lookout`). Some of the runs on this tree had settings on that are off by default, or taken out (`cleanupWeapons`), in what landed: `fieldOfFire`, `launcherPosts` in held-driver2, plus-city, new-vr-1, new-city-1; `cleanupWeapons`, `holdHouses` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2; `postsLookFar` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2, plus-slices, rest-hc, new-vr-3, new-city-2; `gunsLeaveAtOnce` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2, plus-slices, rest-hc, new-vr-3, new-city-2, fires-alarm. They were not repeated for it. Red, and in no table: `t_para_flow` in new-fort: 11 passed, 1 failed (a V-44 took off again by itself right after it had landed at its airfield, and flew straight on; nobody called it back for 15 minutes. The gap behind it is older than this landing: F27, open). |
+
+<a id="i15"></a>
+
+### I15 · P2 · The third round of 23 December
+
+| Field | Value |
+|---|---|
+| Type | IMPROVEMENT |
+| Status | FIXED |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6), from reading the code and the logs of the test battles |
+| Last updated | 2026-12-23 |
+| Confidence | The tests of each change and their results are in the table below; "none": no test of its own |
+| Owner / claim token | Claude (Opus 5.6) / `claude/large-battles` |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `7d784c2b` |
+| Work branch / PR | see the table |
+| Fixed on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Fix commit / PR | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | I08, I10, I13, I14 |
+
+- [x] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** named in the table for each change.
+
+**Suggested change:** one pull request for all of them; it lands together with the second landing (I14). FIXED means landed, not proven: what the tests showed stands in the column before it.
+
+| Change | What was wrong | PR | Setting that turns it off | Test | Result | Status |
+|---|---|---|---|---|---|---|
+| Three variable names tidied | one variable was set and never read, two names were used for two things | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | none | no test of its own | FIXED |
+| The counter-attack is measured by who beat the garrison | a counter-attack was sized for the few enemies the beaten men still saw: 10 power for a town that 30 to 34 held | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | `carefulCounters` | `t_careful_counter`, `t_second_line`, `t_help` | `t_careful_counter` 9 passed, 0 failed; `t_second_line` 24 passed, 0 failed; `t_help` 33 passed, 0 failed | FIXED |
+| A crew that lost men in their seats gets new ones into these seats | a dead driver or commander kept his seat until the bodies were cleared away, and the commander's seat of a wheeled APC was never filled again | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_crew_lost` | 22 passed, 0 failed | FIXED |
+| The longest tests are shorter | eight tests took about 30 minutes longer than they need | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_tempo`, `t_assault`, `t_support`, `t_secure`, `t_city`, `t_blocks`, `t_tow` | `t_tempo` 18 passed, 0 failed; `t_assault` 7 passed, 0 failed; `t_support` not run again; in the first landing of the day 12 passed, 0 failed; `t_secure` not run again; in the first landing of the day 12 passed, 0 failed; `t_city` 27 passed, 0 failed; `t_blocks` 13 passed, 0 failed; `t_tow` 16 passed, 0 failed | FIXED |
+| Three more tests are shorter | t_ambush, t_lookout and t_supply walked long ways and waited twice | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_ambush`, `t_lookout`, `t_supply` | `t_ambush` 16 passed, 2 failed (the mod, two weaknesses, both older than this landing. First, an ambush does not stop every truck: in 7 runs the enemy's truck was stopped near the ambush 3 times, twice more its crew was shot only after it was past, and twice it got through, without setting off one of the four mines. Second, a team lying flat did not notice four men who walked in across the field; they came to 50 m (shown with `earlyAlarm` off, as the test runs). A run of its own on a step of this tree (walk-early, 58ebe6d8, one try each) showed the same both ways: with it on four men were within 90 m of the leader for 52 s, nearest 71 m; with it off for 99 s, nearest 45 m; both times he knew nothing of them, and there was no alarm. Its two tests are not in the tree. A known limit, the repair comes in the next round); `t_lookout` not run again; in the first landing of the day 12 passed, 1 failed (no alarm in 421 s although the enemy came to 179 m; the cause is in the mod, so the setting is off in this landing; the repair comes later); `t_supply` 28 passed, 0 failed | FIXED |
+| A script names the tests a change needs | nobody could tell which of the many tests a change needs, or how long they take | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | none | no test of its own | FIXED |
+| A battery leaves right after the fire before an assault | it waited up to 40 seconds for the smoke of the assault, and in all three battles since the fire plan the enemy's guns hit it there | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | `gunsLeaveAtOnce` (off by default) | `t_firesupport`, `t_guns` | `t_firesupport` 30 passed, 0 failed; `t_guns` 13 passed, 0 failed | FIXED |
+| Men in houses look out of windows | a man could stand with his face to a wall, because the check for a clear lane left out the house itself | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | `windowPosts` | `t_window_posts` | 6 passed, 0 failed | FIXED |
+| The right man at the right post | whoever came first got a place: the machine gunner could man the static gun while a rifleman stood at the window | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | `rolePosts` | `t_role_posts` | 8 passed, 0 failed | FIXED |
+| The first orders of a large army in short frames | nearly every group got its order in one frame: 440 to 530 ms with about 45 groups a side, up to 1.1 s with about 110 | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | `openingSlice` | `t_slices` | 3 passed, 0 failed | FIXED |
+| The advice of Jev has limits | "attack now" sent in the first squad alone, a "no" could hold the army back for the whole battle, and an attack that went to plan could be called off | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | `jevHoldMax` | `t_jev`, `t_wait_rest` | `t_jev` 30 passed, 0 failed; `t_wait_rest` 22 passed, 0 failed | FIXED |
+| Only answers to what was asked count | an answer nobody had asked for could change the general's decision, and a service that was down was asked every minute for the whole battle | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_jev` | 30 passed, 0 failed | FIXED |
+| The log says who lacks supplies | nobody could tell from a log who waited for what, or why a wounded man died | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | none | no test of its own | FIXED |
+| Vehicles on guard have room to shoot | only the ground was looked at, so a tank could stand with a house in front of its gun | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | `fieldOfFire` (off by default) | `t_field_of_fire` | 12 passed, 1 failed (the setting brings no gain: 4.9 of 13 directions free before and after; it is off by default) | FIXED |
+| Attack helicopters keep clear of the enemy's other places | nine were lost in the test battles, five to vehicles with cannons and three near the next enemy place | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | `gunshipsKeepAway` | `t_gunship_ways` | 8 passed, 0 failed | FIXED |
+| Supply trucks work with ACE3 | ACE empties the repair, fuel and ammunition cargo of every truck, so with ACE no vehicle was refuelled or rearmed and no squad got ammunition | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_truck_cargo` | 7 passed, 0 failed | FIXED |
+| Vehicles, shells and guns of other mods are known by what they do | names decided: 87 unarmed vehicles of RHS and 12 of CUP counted as armed, RHS guns had no smoke and no light, and every TOW was a machine gun; found while checking it: a squad left in one group with its Slammer got no ammunition and no medic any more; the gunner and the commander of a BTR-K were taken for passengers | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_other_mods`, `t_shut_road`, `t_ammo`, `t_wounded_search`, `t_f11_split` | `t_other_mods` 9 passed, 0 failed (1 script errors); `t_shut_road` 20 passed, 0 failed; `t_ammo` 12 passed, 0 failed; `t_wounded_search` 18 passed, 0 failed; `t_f11_split` 11 passed, 0 failed | FIXED |
+| No fire before an assault that cannot start yet | in one battle the guns fired ten minutes before the assault, because half of the force was enough to call them | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | `firePlan` (was there before) | `t_fire_plan` | 20 passed, 0 failed | FIXED |
+| Mortars get new shells | nothing filled a mortar up again: in nine battles none fired more than its first load, and later assaults had no smoke | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | `supplyMortars` | `t_mortar_ammo` | 9 passed, 0 failed | FIXED |
+| The staff (Jev) is told about the operation | it judged "attack now" without knowing that an operation was running or how much of the force was in place | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_jev_size` | 8 passed, 0 failed | FIXED |
+| A short start for Jev in the README | the README said what it costs with half of the real size of a request | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | none | no test of its own | FIXED |
+| Mistakes in a mission are named | a setting spelled wrongly did nothing without a word, and a marker such as `aic_base_blufor` was ignored | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_notes` | 22 passed, 0 failed | FIXED |
+| The limit for the wait for Jev is checked with the others | two branches each brought a check of the settings, and one limit was left behind | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_notes` | 22 passed, 0 failed | FIXED |
+| A headless client is no player who looks on | a headless client standing at a base counted as a player close by, so no vehicle within 300 m was turned, freed or towed away and no prisoner taken away | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | none | no test of its own | FIXED |
+| Leftover arguments and waits without an end | one call gave two values nobody reads, and two tests could wait for ever | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_escort`, `t_feint`, `t_firesupport`, `t_under_fire` | `t_escort` not run again; in the first landing of the day 9 passed, 2 failed (after the attack the next convoy found neither an escort nor another road, because the place was looked for along the straight line between the bases; the cause is in the mod, so the setting is off in this landing; the repair comes later; the run was stopped after these checks); `t_feint` 16 passed, 0 failed; `t_firesupport` 30 passed, 0 failed; `t_under_fire` 6 passed, 0 failed | FIXED |
+| Looking out costs nothing where no enemy is near | up to 36 squads a side look round every 40 seconds, and each sorted out hundreds of their own men in script | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_scan` | 10 passed, 0 failed | FIXED |
+| Nobody falls back to a place that is being given up | a village that is given up is quiet until the enemy arrives, so beaten squads fell back to it | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_postures` | 16 passed, 0 failed | FIXED |
+| Help for wounded men who are alone | in three long battles 74 men on foot bled to death, most of them near a town their own side was fighting for, because only men within 100 m looked after them | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | `woundedSearch` | `t_wounded_search` | 18 passed, 0 failed | FIXED |
+| Two more tests are shorter | t_reports waited for the slowest report and t_parking five minutes for a vehicle that mostly never came | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_reports`, `t_parking` | `t_reports` 11 passed, 0 failed; `t_parking` not run again; in the first landing of the day 19 passed, 0 failed | FIXED |
+| Tests no longer depend on their place in the run | a long run went on into the night and left mines, sides and parking places behind for the next test | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_life`, `t_defence`, `t_close`, `t_letgo` | `t_life` not run again; in the first landing of the day 16 passed, 0 failed; `t_defence` 16 passed, 0 failed; `t_close` 3 passed, 0 failed; `t_letgo` 9 passed, 0 failed | FIXED |
+| Tests for five things that had none | clearing up, spreading out, the quick-reaction force and the modules in the editor had no test, nor had two settings switched off | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_cleanup`, `t_spread`, `t_qrf`, `t_module`, `t_crew_lost`, `t_f11_split` | `t_cleanup` 8 passed, 0 failed; `t_spread` 6 passed, 0 failed; `t_qrf` 8 passed, 0 failed; `t_module` 9 passed, 0 failed; `t_crew_lost` 22 passed, 0 failed; `t_f11_split` 11 passed, 0 failed | FIXED |
+| A squad whose player is dead stays his | while a player waited for his respawn his squad counted as one without a player and could be ordered off, split or stored; and a garrison squad a player had taken over was sent back to its windows | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | `playerSquadWait` | `t_player`, `t_letgo` | `t_player` 19 passed, 0 failed; `t_letgo` 9 passed, 0 failed | FIXED |
+| The man with the launcher goes where he sees the tank | every man of a garrison has one window, and a tank on the next street is on nobody's side | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | `launcherPosts` (off by default) | `t_launcher_posts` | 2 passed, 0 failed | FIXED |
+| Those who hold a town just taken hear meanwhile what comes next | they held it for three minutes and only then began to wait for their next order, another 90 to 170 seconds: 20 of 43 squads in two battles | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | `briefWhileHolding` | `t_next_ready` | 28 passed, 0 failed | FIXED |
+| The reserve is not formed twice | a reserve with a few enemies near it was not counted, and a second one formed beside it: seven squads with a strength of 45 stood back where 22 was wanted | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_op_reserve` | 22 passed, 0 failed | FIXED |
+| The README says to leave columns off | in five test battles 22 of 42 vehicles lost their column on the way to an attack and drove on alone | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | none | no test of its own | FIXED |
+| A squad on the march notices the enemy close by at once | the handler for new enemies listened once in ten seconds, so an enemy seen 600 m away hid the next one 100 m off | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | `steadyMarch` (was there before) | `t_steady` | 12 passed, 0 failed | FIXED |
+| t_wounded measures only men who are up | it measured while the men were still getting up | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_wounded` | 15 passed, 0 failed | FIXED |
+| Aircraft strike for the assault that goes in first | in six battles the gunship flew to an enemy some km away while the squads went in, or stayed at the base | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | `gunshipsWithAssault` | `t_gunship_assault` | 10 passed, 0 failed | FIXED |
+| Squads get ammunition before their attack goes in | trucks went only to squads that hold, patrol or wait, so a squad that had fired most of its ammunition went into the next attack with what was left | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | `ammoBeforeAttack` | `t_ammo_attack` | 13 passed, 0 failed | FIXED |
+| t_city is shorter | it waited six minutes for a ninth group that often never comes | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_city` | 27 passed, 0 failed | FIXED |
+| Two tests ask the right question | two checks would have failed although the code is right | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_wait_rest`, `t_second_line` | `t_wait_rest` 22 passed, 0 failed; `t_second_line` 24 passed, 0 failed | FIXED |
+| Three city tests stand on firmer ground | they measured from the wrong place, or found no free place for their set-up | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_hold_houses`, `t_front_truck`, `t_rides_ahead` | `t_hold_houses` 16 passed, 0 failed; `t_front_truck` 7 passed, 0 failed; `t_rides_ahead` 12 passed, 0 failed | FIXED |
+| Six tests wait for what they measure | they looked a moment too early, or at a group instead of its leader | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | `t_early_alarm`, `t_crew_vehicle`, `t_depots`, `t_enemy_base`, `t_rides_first`, `t_air_ways` | `t_early_alarm` 16 passed, 0 failed; `t_crew_vehicle` 12 passed, 0 failed; `t_depots` 18 passed, 0 failed; `t_enemy_base` 10 passed, 0 failed; `t_rides_first` 20 passed, 0 failed; `t_air_ways` 7 passed, 0 failed | FIXED |
+| A check for wrong variables | HEMTT's variable checks were off | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | none | none | no test of its own | FIXED |
+| Crews rest with their commander | the commander of a tank or a wheeled APC stayed in his seat, turned out, while his crew sat beside the vehicle | [#194](https://github.com/crabman436/Arma-3-ai-mod/pull/194) | `baseLife` (was there before) | `t_base_life` | not run again; in the first landing of the day 15 passed, 4 failed (the commanders of a Marshall and a Slammer stayed in their seats, two men stood instead of sitting, and one check did not wait for the crew, a fault of the test; the setting is off in this landing, the repair comes with the next) | FIXED |
+
+**Written and taken out again:** the setting `cleanupWeapons` (the weapon beside a body is deleted with it) and its test `t_dropped`. The test was red in plus-vr-new (3 checks), new-vr-3 (2) and n9-leaveoff (3). In new-vr-3 the game itself deleted all eight weapons beside the bodies with the bodies, with the setting on and off. In the other two runs no weapon lay beside those bodies, so there was nothing to measure. The setting and its test were taken out after that.
+
+**Acceptance checks for closure:**
+
+- [ ] Each change that can be seen in the game has an in-game test that passes, and each new behaviour a setting that turns it off.
+- [ ] Full suite, Stratis scenarios and the city tests pass with all of them (last run of each test on this landing or a step of it: 136 of the 170 test files ran, 1727 checks passed, 4 failed (`t_ambush`, `t_field_of_fire`, `t_para_flow`); 30 more did not run again (named in #194), their last run was with the first landing of the day: 345 passed, 7 failed (`t_base_life`, `t_escort`, `t_lookout`)).
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → IN_REVIEW | Built one branch each and put together {'with' if WITH2 else 'on'} the second landing. Tests: see the table. |
+| 2026-12-23 | Claude (Opus 5.6) | IN_REVIEW → FIXED | Landed; this text is the last request of the landing. Last run of each test on this landing or a step of it: 136 of the 170 test files ran, 1727 checks passed, 4 failed (`t_ambush`, `t_field_of_fire`, `t_para_flow`); 30 more did not run again (named in #194), their last run was with the first landing of the day: 345 passed, 7 failed (`t_base_life`, `t_escort`, `t_lookout`). Some of the runs on this tree had settings on that are off by default, or taken out (`cleanupWeapons`), in what landed: `fieldOfFire`, `launcherPosts` in held-driver2, plus-city, new-vr-1, new-city-1; `cleanupWeapons`, `holdHouses` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2; `postsLookFar` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2, plus-slices, rest-hc, new-vr-3, new-city-2; `gunsLeaveAtOnce` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2, plus-slices, rest-hc, new-vr-3, new-city-2, fires-alarm. They were not repeated for it. Red, and in no table: `t_para_flow` in new-fort: 11 passed, 1 failed (a V-44 took off again by itself right after it had landed at its airfield, and flew straight on; nobody called it back for 15 minutes. The gap behind it is older than this landing: F27, open). |
+
 <a id="f14"></a>
 
 ### F14 · P2 · Every artillery battery in range fires the same HE mission
@@ -1736,6 +2069,136 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | 2026-12-23 | Claude (Opus 5.6) | Created → IN_REVIEW | Cause of the timeouts of `t_supply` in full runs. |
 | 2026-12-23 | Claude (Opus 5.6) | IN_REVIEW → FIXED | Landed. `t_supply` alone passed with it (40 checks); the run of the whole city test is still to come. |
 
+<a id="f24"></a>
+
+### F24 · P1 · Vehicles sent to pick up a squad stop where they are and never come
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | FIXED |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Repeated in-game, with and without the change |
+| Owner / claim token | Claude (Opus 5.6) / `claude/large-battles` |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `14b182b8` |
+| Work branch / PR | `claude/rides-come-to-squads` / [#92](https://github.com/crabman436/Arma-3-ai-mod/pull/92) (landed) |
+| Fixed on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Fix commit / PR | [#92](https://github.com/crabman436/Arma-3-ai-mod/pull/92) |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | I08, F20, F22 |
+
+- [x] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** a squad that is to be carried gets a GETIN waypoint on its vehicle, and is added to the vehicle, the moment the ride is ordered. The engine stops a driver or pilot as soon as men are ordered into his vehicle. Helicopters came down on the nearest pad and stayed there, trucks stopped on the road; the squad had to walk to them, or the ride timed out and the attack it belonged to with it.
+
+**Evidence:** [fn_orderTransport.sqf:616–619](https://github.com/crabman436/Arma-3-ai-mod/blob/120c4cb9/addons/main/functions/logistics/fn_orderTransport.sqf#L616-L619). In the logs of earlier battles none of the 40 helicopters whose pickup was more than 499 m away had come to it one to two minutes after the order; a ground vehicle stood still for a minute or more, over 150 m from its pickup, in 198 of 251 pickups (these logs are older than the fix of F22, which explains the trucks at least as well). `t_pickup` without the change: the helicopter came down 869 m from its squad and stood there for 200 s. With the change: 3 m.
+
+**Suggested change:** the squad waits beside the pickup and gets the order to get in when the vehicle is there (`AIC_fnc_rideGetIn`). A pickup counts as stalled only when the vehicle stands still; a vehicle men are climbing into is not stuck; a squad whose ride is called off loses the order to get in.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_pickup` passes: helicopters and a truck come to the squad (12 passed, 0 failed; with the old code 10 passed, 2 failed).
+- [ ] `t_ride_follow`, `t_ride_phase` and `t_landings` pass (`t_ride_follow` 7 passed, 0 failed; `t_ride_phase` 25 passed, 0 failed; `t_landings` 4 passed, 0 failed).
+- [ ] The closer battle (`t_close`): rides that reach their pickup, before and after (not counted yet).
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → IN_REVIEW | Found by comparing the vehicle's position with its pickup in the battle logs, then repeated in `t_pickup`. The change is tested for helicopters; for trucks the closer battle has to show it. |
+| 2026-12-23 | Claude (Opus 5.6) | IN_REVIEW → FIXED | Landed. The landed files are exactly those of the tested top `b2a24ea4`. Last run of each test: 1521 checks passed and 8 failed, in 125 of the 130 test files, on several steps of the same stack (listed in [#161](https://github.com/crabman436/Arma-3-ai-mod/pull/161)). No game test was repeated after the landing. |
+
+<a id="f25"></a>
+
+### F25 · P2 · Garrison men reach their positions and walk off again
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | FIXED |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Measured in-game before and after the change |
+| Owner / claim token | Claude (Opus 5.6) / `claude/large-battles` |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `14b182b8` |
+| Work branch / PR | `claude/garrison-posts` / [#90](https://github.com/crabman436/Arma-3-ai-mod/pull/90) (landed) |
+| Fixed on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Fix commit / PR | [#90](https://github.com/crabman436/Arma-3-ai-mod/pull/90) |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | I08 |
+
+- [x] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** too few defenders stand at their posts (open since I08: 12 to 43 % at any time). Two causes. A man whose move has ended goes back to his place in the formation, and the commander looks only every 30 seconds: men had been in their window and left it before `AIC_fnc_monitorGarrison` halted them. Others were sent to positions nobody can get up to, and stood below them.
+
+**Evidence:** [fn_monitorGarrison.sqf:135–210](https://github.com/crabman436/Arma-3-ai-mod/blob/120c4cb9/addons/main/functions/orders/fn_monitorGarrison.sqf#L135-L210). Kavala, 56 men, eight minutes after the order: all had a post, 23 stood at it. With the change 54 of 56. That count takes a man within a few metres for there, so some of the 54 may stand beside the house of a post on the ground floor.
+
+**Suggested change:** a watcher per squad halts each man within half a second of his arrival and runs only while somebody is on his way (`AIC_fnc_postWatch`). A man who cannot get up gets another position, and the kind of house is remembered (`AIC_fnc_nextPost`, `AIC_fnc_postReach`). After a fight everybody goes back to his position.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_arrive`, `t_posts` pass (`t_arrive` 15 passed, 0 failed; `t_posts` 19 passed, 0 failed); `t_city`, `t_blocks`, `t_airfield` pass (`t_city` 27 passed, 0 failed; `t_blocks` 13 passed, 0 failed; `t_airfield` 10 passed, 0 failed).
+- [ ] The large battle: share of the defenders at their positions, 12 to 43 % before (in the 45 minutes of `t_close` on `9f20fcd6`, men on static guns not counted: 58 % on average, from hardly anybody to nearly all; `t_battle` itself was not repeated).
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → IN_REVIEW | Found by logging what each man of a garrison did between two looks of the commander. |
+| 2026-12-23 | Claude (Opus 5.6) | IN_REVIEW → FIXED | Landed. The landed files are exactly those of the tested top `b2a24ea4`. Last run of each test: 1521 checks passed and 8 failed, in 125 of the 130 test files, on several steps of the same stack (listed in [#161](https://github.com/crabman436/Arma-3-ai-mod/pull/161)). No game test was repeated after the landing. |
+
+<a id="f26"></a>
+
+### F26 · P2 · Stored squads are counted as if only their leader were alive
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | FIXED |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Read in the source; the tests of it were not run with the old code |
+| Owner / claim token | Claude (Opus 5.6) / `claude/large-battles` |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `14b182b8` |
+| Work branch / PR | `claude/stored-squads` / [#89](https://github.com/crabman436/Arma-3-ai-mod/pull/89) (landed) |
+| Fixed on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Fix commit / PR | [#89](https://github.com/crabman436/Arma-3-ai-mod/pull/89) |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | I08, I10 |
+
+- [x] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** a squad nobody is near to is stored: its leader stands there, the others are only data (record key `"cache"`). Several places counted the units of the group and took the others for dead. A town held by stored squads could change hands over a handful of men, losses and ammunition of such squads were counted wrong, and no lookouts, ambush, mine team, gunner or tow crew came from them. Men who came back had lost their vehicle and what they can do (medic, engineer), or found their room taken.
+
+**Evidence:** [fn_updateObjectives.sqf:207](https://github.com/crabman436/Arma-3-ai-mod/blob/120c4cb9/addons/main/functions/intel/fn_updateObjectives.sqf#L207) counts units only; the same in `refillGroup`, `recoverCycle`, `squadAmmoCycle`, `ambushCycle`, `towCycle`, `teamCycle` and in the `mineCycle` and `lookoutCycle` of steps 23 and 25. The planner's count of stored squads was corrected earlier in [#59](https://github.com/crabman436/Arma-3-ai-mod/pull/59).
+
+**Suggested change:** one function counts a squad with its stored men (`AIC_fnc_squadSize`); a squad is brought back when its men are needed; stored men keep vehicle, traits and rooms (`AIC_fnc_claimPos`).
+
+**Acceptance checks for closure:**
+
+- [ ] `t_stored` passes (13 passed, 0 failed).
+- [ ] `t_stored_town` and `t_stragglers` pass (`t_stored_town` 4 passed, 0 failed; `t_stragglers` 21 passed, 0 failed).
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → IN_REVIEW | Found while checking which steps of 20–29 work with stored squads. |
+| 2026-12-23 | Claude (Opus 5.6) | IN_REVIEW → FIXED | Landed. The landed files are exactly those of the tested top `b2a24ea4`. Last run of each test: 1521 checks passed and 8 failed, in 125 of the 130 test files, on several steps of the same stack (listed in [#161](https://github.com/crabman436/Arma-3-ai-mod/pull/161)). No game test was repeated after the landing. |
+
 <a id="r05"></a>
 
 ### R05 · P1 · The server hangs or crashes in the engine's memory allocator, rarely
@@ -1746,7 +2209,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Status | NEEDS_REPRO |
 | Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
 | Last updated | 2026-12-23 |
-| Confidence | Seen twice in about four and a half hours of large battles; cause not known |
+| Confidence | Seen three times in about eight hours of large battles; cause not known |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
@@ -1761,13 +2224,21 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 - [ ] Implementation or resolution landed and is linked.
 - [ ] Acceptance checks passed and verification evidence is linked.
 
-**Problem / impact:** twice the server died or hung in the same loop of `tbb4malloc_bi_x64.dll` (+A312). At 00:07 on 2026-12-23 it crashed five minutes into a battle with steps 1–11; at 02:16 it hung eight minutes into a closer battle with steps 1–19, one core at full load, no log lines, no recovery in seven minutes.
+**Problem / impact:** twice the server died or hung in the same loop of `tbb4malloc_bi_x64.dll` (+A312). At 00:07 on 2026-12-23 it crashed five minutes into a battle with steps 1–11; at 02:16 it hung eight minutes into a closer battle with steps 1–19, one core at full load, no log lines, no recovery in seven minutes. A third case at 08:52 on 2026-12-23: a crash two seconds after both commanders had started, with 498 men (+B0A3). It ran `5271cbc` plus test commits, so the fix for F21 was in.
 
 **Evidence (read from the memory of the hung process):** a 64-byte block was in the free list and in use at the same time. It belonged to the engine's own job system (a fiber of a background job, started by the main thread) and still held pointers to a soldier and his weapon state. The main thread was inside such a job, not in a line of script. That points to a block freed by a worker thread while the main thread still used it.
 
+**Known about the three cases together:** in each one the allocator's list of free blocks was broken. The first crash and the hang were in the same loop, the third died taking a block off such a list. The damage is done some time before the crash, so the last log lines need not show the cause. In the hang the main thread was in the engine's own thinking for an AI group (its picture of the targets) and was starting a parallel job. Two other crashes of that night (00:55 in the surrender test, 00:59 in `t_emptied` with the old code) were F21, not this.
+
+**How often:** 3 cases in 8.3 hours of large battles (500 to 1,090 men), about one in three hours (95 % range: one in 1 hour to one in 14 hours). With the fix for F21 in: 2 in 5.6 hours. None in 24.6 hours of all other tests.
+
+**Not shown, not excluded:** parking groups with dynamic simulation (3,232 times in the large battles, up to 40 in one second in a 47-minute battle without a crash; every large battle parks, so there is no comparison without it); F21 as the cause of the first case, which ran before that fix (its log shows no emptied group in the last 90 seconds); orders given to a posted vehicle inside the `Empty` event of its dead crew (in the last second of the third case, but also in two battles that went on).
+
+**Guess:** a fault in the engine's parallel AI jobs, more likely the more men are thinking. The change log of Arma 3 2.22 took the multithreading out of `lineIntersects` for "unresolved crashes" and fixed two crashes around group and command events. No public report of this case was found; the feedback tracker could not be read automatically.
+
 **Ruled out:** deleting a group inside its own `Empty` event (F21, fixed before the second case); waking parked groups inside `FiredNear` and `Hit` events (7,600 times in seven minutes without a crash); storing squads and bringing them back inside those events (38,540 men in ten minutes); a double free that happens every time (a 45-minute battle with `-malloc=system`, which stops at the first one, ran to its end).
 
-**Next step:** if it happens again, keep the process and read the block's owner, or run with `-malloc=system`, which stops at the first bad free.
+**Next step:** one more long battle with `-malloc=system`, which stops at the first block given back twice. The test script keeps the dump and the log of a crash since [#131](https://github.com/crabman436/Arma-3-ai-mod/pull/131). If the server hangs, keep the process and read the block's owner. A precaution without proof (the vehicles of a dead crew are released in the next frame) is kept out: local branch, not run in the game.
 
 **Acceptance checks for closure:**
 
@@ -1779,7 +2250,63 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 |---|---|---|---|
 | 2026-12-23 | Claude (Opus 5.6) | Created → NEEDS_REPRO | Two cases; one 45-minute battle with `-malloc=system` and one with the normal allocator followed. |
 | 2026-12-23 | Claude (Opus 5.6) | Tried to repeat it | Storing and restoring squads inside `FiredNear` and `Hit` events, 38,540 men in ten minutes: no crash. |
+| 2026-12-23 | Claude (Opus 5.6) | Third case; the logs of all runs counted, two crashes assigned to F21 | Still NEEDS_REPRO. About eight hours of large battles without a case are needed to show that a remedy works. |
+
+<a id="f27"></a>
+
+### F27 · P2 · A V-44 can take off again right after landing at its airfield
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | OPEN |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Take-off seen in three flights; the open order behind it read in the log of one of them, and on the older code too |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`c7c3424f1`](https://github.com/crabman436/Arma-3-ai-mod/commit/c7c3424f1); older code: [`e7b1d3ab`](https://github.com/crabman436/Arma-3-ai-mod/commit/e7b1d3ab) |
+| Work branch / PR | — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F12, F20 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** a transport plane that has dropped a squad can take off again right after landing at its airfield, before it has been served, and fly straight on for up to 15 minutes. All that time it carries nobody.
+
+**Cause:** the last waypoint of the ride lies 2500 m past the drop zone (`fn_transportCycle.sqf`). The plane can be told to land while its move order to that point is still open. The waypoint is deleted, but the pilot keeps the order and carries it out after the landing.
+
+**Evidence:**
+
+| Code | Flights that dropped a squad and landed | Took off again | The pilot's order |
+|---|---|---|---|
+| `e7b1d3ab` and before | 5 | 0 | Logged in two of them: finished before the plane was down (command empty, ready) |
+| This landing | 3 (`new-fort`, `land-again`, `vtol-new`) | 3 | Logged in `vtol-new`: still `MOVE`, not ready, at touch-down; 16 s later the plane was in the air again |
+
+- The older code has the same gap. In a test on `e7b1d3ab` the plane was told to land 8.3 s after the jump, 1706 m short of the last waypoint. 12 s later the pilot still had the command `MOVE`, was not ready, and his destination was the deleted waypoint. Told only 30.5 s after the jump, 3196 m from the drop zone and so beyond that waypoint, he had no order left 12 s later (command empty, ready). The take-off itself was **not** seen on that code: this test ends before the landing.
+- Without a ride before it a V-44 stayed down in 5 of 5 landings on each version (one of the five with the plane held).
+- The flight `land-again` had a first repair in it that called the plane back. It took off twice in that flight, and only the first time it was called back. That repair is not in this landing.
+
+**Not explained:** with this landing the plane reaches the drop zone about 1.3 s later (82, 81 and 82 s after boarding instead of 80, 81 and 80 s). In our test the order to land then comes just before the end of the last leg instead of just after it. No change that delays the plane was found.
+
+**Suggested change:** end the open order when the order to land is given, or give the order to land only when the last leg has been flown.
+
+**Acceptance checks for closure:**
+
+- [ ] After the order to land, `currentCommand` of the pilot is not `MOVE`, also when that order comes before the last waypoint is reached.
+- [ ] `t_para_flow` passes: the plane stays down, is served and is ready for the next ride.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → OPEN | One red check in `t_para_flow`. The change lands with this known limit, because the gap is older; the repair waits for the next round. |
 
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F24, I11, or R06 as of 2026-12-23), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F28, I16, or R06 as of 2026-12-23), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.

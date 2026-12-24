@@ -14,19 +14,20 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_battle.Altis
 
-5 tests, 156 min, not in the default run.
+6 tests, 201 min, not in the default run.
 
 | Test | Min | What it is about |
 |---|---|---|
 | t_targets | 0.8 | targets: two ways to ask what a squad leader knows about the enemy, in the armies of the battle test |
 | t_battle | 31.5 | battle: a whole army attacks a town held by another army. 113 BLUFOR groups at the main airfield, 102 independent groups in Kavala, 11.7 km apart (the size and mix of a real mission; vanilla units, no fixed-wing aircraft) |
 | t_close | 33.4 | close: a battle in which everything meets. 46 BLUFOR groups at the main airfield attack four places 2 to 4 km away that 41 independent groups hold, both with every part of the commander switched on (feints, reserves ... |
+| t_supply_battle | ? | supply in a battle: 15 squads, 12 vehicles and a transport helicopter a side, a fuel, a repair and an ammunition truck at each base |
 | t_next_town | ? | next town: what the attacker does once he has his first town |
 | t_slices | ? | slices: the opening of a large army gives its orders in several short frames (setting "openingSlice") |
 
 ## aic_city.Altis
 
-47 tests, 218 min.
+48 tests, 220 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -130,7 +131,7 @@ change needs: `python tests/choose-tests.py`.
 | t_scan | 0.2 | field glasses (AIC_fnc_scanGround): lookouts and scouts make out a squad on the move long before the engine's men would notice it; not behind them, less often when it lies still, and by night only near without night vision |
 | t_own_time | ? | a cycle with time of its own in each frame (setting "cycleSlice", AIC_fnc_runSteps): the steps that can stop half-way come to the same result in pieces, and with 60 busy scripts beside it the cycle is over within 3 s |
 | t_convoy | 2.2 | limited supplies (AIC_fnc_baseStock, AIC_fnc_convoyCycle): a base that runs low gets a convoy from the main base, not along a road with enemies near it; trucks and replacements draw on the store; what a lost truck carried is lost |
-| t_depots | ? | depots (AIC_fnc_depotCycle): stacks beside the supply spots show what a base has in store; they come and go with it, out of sight; one that is blown up takes its share with it; a convoy makes them grow; whoever takes the base ... |
+| t_depots | ? | depots (AIC_fnc_depotCycle): stacks beside the supply spots show what a base has in store; they come and go with it, out of sight; one that was only pushed still counts, its neighbours stand and it is put back when no vehicle ... |
 | t_column_turn | 1.1 | who waits for whom in a column (AIC_fnc_columnWatch): an assault that has its hour does not wait for a truck that still loads, and no further columns are made for it; a vehicle that waited behind another one drives on when ... |
 | t_wounded | 4.3 | badly wounded men (AIC_fnc_manHit, AIC_fnc_woundedCycle): one who is down leaves the squad, a medic gets him up again, without a medic he is bandaged, carried away from the enemy and fetched by a truck, but not out of a town ... |
 | t_wounded_edges | 0.2 | wounded men and prisoners whom something came between: their squad leaves command, the driver of their truck is killed, their squad gets a new order, they were on the march; the nearest man is busy with mines |
@@ -157,7 +158,7 @@ change needs: `python tests/choose-tests.py`.
 | t_hunt | 1.6 | somebody goes after an intruder (setting "huntIntruders", AIC_fnc_huntCycle / huntWatch): one enemy gun car drives into a base of ours |
 | t_early_alarm | ? | the alarm comes early (setting "earlyAlarm") |
 | t_alarm_help | ? | what an alarm is answered with (setting "earlyAlarm", AIC_fnc_buildTargets): four squads gather 980 m from a village, one man of each has been seen |
-| t_keep_guns | ? | the guns of a place under attack stay manned (setting "keepGunsManned", AIC_fnc_manGuns / AIC_fnc_manGun): two squads hold a town with two machine guns, the first one mans both. Two gunners shot at the same gun: nobody goes there until the man who shot them is dead (setting "gunLossPause", AIC_fnc_deadlyGun) |
+| t_keep_guns | ? | the guns of a place under attack stay manned (setting "keepGunsManned", AIC_fnc_manGuns / AIC_fnc_manGun): two squads hold a town with two machine guns, the first one mans both |
 | t_keep_posts | ? | a place that gives squads away keeps its posts (setting "keepPosts"): a village in alarm asks for help, six squads stand in the base, the three with posts nearer to the village than the three patrols |
 | t_hold_post | ? | groups told to hold (group variable "AIC_hold", AIC_fnc_holdPosts, AIC_fnc_holdPost): ten minutes of a commander with everything on that gives orders |
 | t_take_over | ? | a town just taken (setting "takeOver"): the garrison mans the two machine guns the enemy left behind, not the one in which an enemy still sits, and digs in once nobody has seen an enemy near it for two minutes |
