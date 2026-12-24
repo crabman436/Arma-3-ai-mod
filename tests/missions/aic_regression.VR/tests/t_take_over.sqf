@@ -139,6 +139,10 @@ private _made = [[false, 180], [true, 60], [true, 180, 300, 20], [true, 180], [t
 [_id, (_made select 2) == 0, format ["on: so does a fight 20 s ago (%1 objects)", _made select 2]] call AIC_T_check;
 [_id, (_made select 3) > 0, format ["on: one seen 3 minutes ago does not (%1 objects)", _made select 3]] call AIC_T_check;
 [_id, (_made select 4) > 0, format ["on: nor does a squad that saw somebody far off 20 s ago and was not shot at (%1 objects)", _made select 4]] call AIC_T_check;
+// (twelve things are all there is to put up here, and they stand now: from the beginning, but for the guns taken over)
+{ if (!(_x in [_one, _two])) then { deleteVehicle _x } } forEach ((_obj get "fort") get "objects");
+_obj deleteAt "fort";
+sleep 1;
 private _far = [true, 10, 600] call _fnc_dig;
 [_id, _far > 0, format ["on: nor does one seen just now 600 m away (%1 objects)", _far]] call AIC_T_check;
 // (the whole plan: the guns it has taken over are not cleared away)

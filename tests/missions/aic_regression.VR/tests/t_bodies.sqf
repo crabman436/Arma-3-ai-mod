@@ -20,9 +20,14 @@ private _fnc_truck = {
     _v setPosATL [_p select 0, _p select 1, 0.1];
     private _g = [west, _p getPos [30, 90], 4] call AIC_T_squad;
     { if (_forEachIndex == 0) then { _x moveInDriver _v } else { _x moveInCargo _v }; _x disableAI "MOVE" } forEach (units _g);
+    _g setVariable ["AIC_T_men", units _g];
     [_v, _g]
 };
-private _fnc_men = { { alive _x } count (units _this) };
+// (the men themselves, not who is in the squad: a commander gives passengers a squad of their own)
+private _fnc_all = { _this getVariable ["AIC_T_men", []] };
+private _fnc_men = { { alive _x } count (_this call _fnc_all) };
+// (from where its wheels stood: `distance` from a vehicle to a place is measured from its middle, 2 m up)
+private _fnc_moved = { params ["_v", "_from"]; (getPosATL _v) distance _from };
 private _fnc_box = { (boundingBoxReal [_this, "Geometry"]) params ["_lo", "_hi"]; [_lo select 0, _hi select 0, _lo select 1, _hi select 1] };
 
 // --- how much room is enough --------------------------------------------------------------------------
@@ -47,7 +52,7 @@ private _atTank = [_other, (getPosATL _tank) getPos [6, 0], 0] call AIC_fnc_hull
 _stands setDamage 1;
 sleep 0.5;
 [_id, _atGun && { !_atTank } && { !([_other, (getPosATL _stands) getPos [8, 0], 0] call AIC_fnc_hullRoom) }, "a tripod gun does not count, a container and a wreck do"] call AIC_T_check;
-{ deleteVehicle _x } forEach ((units _standsMen) + (units _otherMen) + [_stands, _other, _tank, _gun]);
+{ deleteVehicle _x } forEach ((_standsMen call _fnc_all) + (_otherMen call _fnc_all) + [_stands, _other, _tank, _gun]);
 
 // --- a base is dug in: the fuel container's place is 2.2 m before a truck's nose, its long side towards it; the
 // repair container's is 10 m from the truck's middle, as near as the plan puts one to a parking place -------------
@@ -73,9 +78,9 @@ private _was = getPosATL _truck;
 private _made = call _fnc_dig;
 private _repair = (nearestObjects [_spot2, [AIC_FORT_REPAIR select 0], 3]) isNotEqualTo [];
 sleep 3;
-[_id, _made == 1 && { _repair } && { (_men call _fnc_men) == 4 } && { alive _truck } && { (_truck distance _was) < 1 },
-    format ["a truck stands with its nose 2.2 m from where the fuel container is to go, the repair container's place is 10 m from its middle: %1 made (repair: %2), %3 of 4 men alive, the truck %4 m off", _made, _repair, _men call _fnc_men, (_truck distance _was) toFixed 1]] call AIC_T_check;
-{ deleteVehicle _x } forEach ((units _men) + [_truck]);
+[_id, _made == 1 && { _repair } && { (_men call _fnc_men) == 4 } && { alive _truck } && { ([_truck, _was] call _fnc_moved) < 1 },
+    format ["a truck stands with its nose 2.2 m from where the fuel container is to go, the repair container's place is 10 m from its middle: %1 made (repair: %2), %3 of 4 men alive, the truck %4 m off", _made, _repair, _men call _fnc_men, ([_truck, _was] call _fnc_moved) toFixed 1]] call AIC_T_check;
+{ deleteVehicle _x } forEach ((_men call _fnc_all) + [_truck]);
 sleep 0.5;
 [_id, (call _fnc_dig) == 2, "the fuel container is there once the truck has left"] call AIC_T_check;
 _c set ["objectives", []];
@@ -92,14 +97,14 @@ _parks setVariable ["AIC_vehPost", [_at, 0]];
 _was = getPosATL _ahead;
 [_c, _parksMen, _rec] call AIC_fnc_monitorVehiclePosts;
 sleep 3;
-[_id, (_parksMen call _fnc_men) == 4 && { (_aheadMen call _fnc_men) == 4 } && { (_ahead distance _was) < 1 } && { (_parks distance2D _at) > 15 },
-    format ["another truck 8 m before its place: it stays %1 m off for now, %2 and %3 of 4 men alive, the other one moved %4 m", round (_parks distance2D _at), _parksMen call _fnc_men, _aheadMen call _fnc_men, (_ahead distance _was) toFixed 1]] call AIC_T_check;
-{ deleteVehicle _x } forEach ((units _aheadMen) + [_ahead]);
+[_id, (_parksMen call _fnc_men) == 4 && { (_aheadMen call _fnc_men) == 4 } && { ([_ahead, _was] call _fnc_moved) < 1 } && { (_parks distance2D _at) > 15 },
+    format ["another truck 8 m before its place: it stays %1 m off for now, %2 and %3 of 4 men alive, the other one moved %4 m", round (_parks distance2D _at), _parksMen call _fnc_men, _aheadMen call _fnc_men, ([_ahead, _was] call _fnc_moved) toFixed 1]] call AIC_T_check;
+{ deleteVehicle _x } forEach ((_aheadMen call _fnc_all) + [_ahead]);
 sleep 0.5;
 [_c, _parksMen, _rec] call AIC_fnc_monitorVehiclePosts;
 sleep 1;
 [_id, (_parks distance2D _at) < 1 && { (abs ((((getDir _parks) + 180) % 360) - 180)) < 3 } && { (_parksMen call _fnc_men) == 4 }, format ["put straight once that one is gone: %1 m from its place, bearing %2", (_parks distance2D _at) toFixed 1, round (getDir _parks)]] call AIC_T_check;
-{ deleteVehicle _x } forEach ((units _parksMen) + [_parks]);
+{ deleteVehicle _x } forEach ((_parksMen call _fnc_all) + [_parks]);
 
 // --- a stack of a depot, 5 m before a truck's middle ------------------------------------------------------
 _at = [3500, 3000] call AIC_T_at;
@@ -117,8 +122,8 @@ private _fnc_stacks = { [_c] call AIC_fnc_depotCycle; { !isNull _x && { alive _x
 private _up = call _fnc_stacks;
 private _high = 0;
 for "_i" from 1 to 30 do { sleep 0.1; _high = _high max ((getPosATL _waits) select 2) };
-[_id, _up == 0 && { _high < 1.5 } && { (_waits distance _was) < 1 } && { (_waitsMen call _fnc_men) == 4 }, format ["a stack that is to stand 5 m before a truck's middle: %1 made, the truck %2 m high at most, %3 m off", _up, _high toFixed 1, (_waits distance _was) toFixed 1]] call AIC_T_check;
-{ deleteVehicle _x } forEach ((units _waitsMen) + [_waits]);
+[_id, _up == 0 && { _high < 1.5 } && { ([_waits, _was] call _fnc_moved) < 1 } && { (_waitsMen call _fnc_men) == 4 }, format ["a stack that is to stand 5 m before a truck's middle: %1 made, the truck %2 m high at most, %3 m off", _up, _high toFixed 1, ([_waits, _was] call _fnc_moved) toFixed 1]] call AIC_T_check;
+{ deleteVehicle _x } forEach ((_waitsMen call _fnc_all) + [_waits]);
 sleep 0.5;
 [_id, (call _fnc_stacks) == 1, "it is there once the truck has left"] call AIC_T_check;
 
