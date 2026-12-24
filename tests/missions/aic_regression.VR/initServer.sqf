@@ -75,6 +75,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_hold_post.sqf",
     "tests\t_take_over.sqf",
     "tests\t_settle_in.sqf",
+    "tests\t_patrol_share.sqf",
     "tests\t_postures.sqf",
     "tests\t_contested.sqf",
     "tests\t_command_post.sqf",
