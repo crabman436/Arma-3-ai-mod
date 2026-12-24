@@ -310,6 +310,9 @@ if (!_on) exitWith {
                 _rec set ["home", _baseId];
                 _rec set ["homeTime", time];
                 [_cmd, _grp, "DEFEND", _basePos, _baseId, true] call AIC_fnc_issueOrder;
+                // (its last ride was shot up, or an enemy is near: issueOrder did not look for one. Once out of view it
+                // is asked about all the same, AIC_fnc_ridesAhead)
+                if (_seen && { _useTransport } && { _wayHome > _minRide } && { (_rec getOrDefault ["task", ""]) isNotEqualTo "TRANSPORTED" }) then { _rec set ["hiddenFirst", true] };
                 ["WALK"] call _fnc_leaves;
                 _changes = _changes + 1;
                 ["recover: %1 group %2 is %3 m from '%4', marches directly%5", [
