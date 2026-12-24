@@ -34,6 +34,8 @@ createHashMapFromArray [
     ["objectiveRadius", 300],
     ["maxAutoObjectives", 12],
     ["excludePlayerGroups", true],
+    // a squad in which a Zeus controls a man himself counts as one with a player (AIC_fnc_zeusMen)
+    ["leaveZeusMen", true],
     // s a squad is left alone after its player was last seen in it: he may be waiting for his respawn
     ["playerSquadWait", 120],
     // groups handed to connected headless clients (AIC_fnc_hcBalance)

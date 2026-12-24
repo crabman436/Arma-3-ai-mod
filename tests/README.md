@@ -83,7 +83,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_regression.VR
 
-153 tests, 323 min.
+154 tests, 326 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -239,6 +239,7 @@ change needs: `python tests/choose-tests.py`.
 | t_teams_home | ? | men sent out from their squad (ambush, lookouts) who have had enough go back to it (setting "teamsGoHome", AIC_fnc_teamGoesHome): a team of four 500 m outside a place of ours loses two men |
 | t_asks_again | ? | a new order that comes in while one of the scripts that lead single men sleeps: AIC_fnc_lifeWatch (men off duty sit down) and AIC_fnc_searchHouses (a team goes from room to room) ask again before they give the next command |
 | t_rally_intel | 0.3 | where a broken group falls back to (AIC_fnc_rallyPoint / rallySpot): to its own HQ, also when that is threatened or it stands in it, not through the enemy to a held place beyond him; a recon's crew is not marked as passengers ... |
+| t_zeus_men | ? | a man a Zeus controls himself (setting "leaveZeusMen", AIC_fnc_zeusMen): his squad gets no orders until he lets go, and nothing appears before his eyes |
 | t_soak | 4.1 | soak: two live commanders with bases, objectives and mixed forces fight for AIC_T_SOAK s (default 240); the runner greps the RPT for script errors |
 
 ## aic_scenarios.Stratis

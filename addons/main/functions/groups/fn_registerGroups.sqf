@@ -7,6 +7,8 @@
  *     - is not null and has at least one alive unit,
  *     - has a non-player leader,
  *     - contains no players at all if setting "excludePlayerGroups" is true,
+ *       (setting "leaveZeusMen": a man a Zeus controls himself counts as a
+ *       player in both, AIC_fnc_zeusMen),
  *     - has had no such player for "playerSquadWait" s (at least 30 s more
  *       than the mission's respawnDelay, group variable "AIC_playerAt"): a
  *       player who is dead and waits for his respawn finds his squad where
@@ -96,7 +98,14 @@ private _fnc_waits = {
     params ["_g"];
     (time - (_g getVariable ["AIC_playerAt", -1e6])) < _wait
 };
-private _unregistered = (groups _side) select { count ([_x] call _fnc_ownRecord) == 0 && { !([_x] call _fnc_waits) } };
+private _zeus = if (([_commander, "leaveZeusMen"] call AIC_fnc_getSetting) isEqualTo true) then {call AIC_fnc_zeusMen} else {[]};
+private _fnc_zeusHas = {
+    params ["_g"];
+    _zeus isNotEqualTo [] && {
+        (leader _g) in _zeus || {_excludePlayers && {((units _g) findIf {_x in _zeus}) >= 0}}
+    }
+};
+private _unregistered = (groups _side) select { count ([_x] call _fnc_ownRecord) == 0 && { !([_x] call _fnc_zeusHas) } && { !([_x] call _fnc_waits) } };
 if (_unregistered isNotEqualTo []) then { [_commander, _unregistered] call AIC_fnc_splitPassengers; };
 
 // --- Collect currently eligible groups -----------------------------------
@@ -111,6 +120,7 @@ private _eligible = (groups _side) select {
         && {!(_grp getVariable ["AIC_exclude", false])}
         && {!([leader _grp] call _fnc_playersDrone)}
         && {!isPlayer (leader _grp)}
+        && {!([_grp] call _fnc_zeusHas)}
         && {!_excludePlayers || {(_alive findIf {isPlayer _x}) < 0}}
         && {!([_grp] call _fnc_waits)}
         // the server's or a headless client's (AIC_fnc_do reaches both)
