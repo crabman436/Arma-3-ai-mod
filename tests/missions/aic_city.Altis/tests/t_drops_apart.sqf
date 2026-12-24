@@ -83,9 +83,19 @@ private _drop = +((_g call _fnc_rec) get "dropPos");
 { _x setPosATL (_drop getPos [2 + _forEachIndex, 45 * _forEachIndex]) } forEach _men;
 private _mortar = createVehicle ["O_Mortar_01_F", _place getPos [900, _stage getDir _place], [], 0, "NONE"];
 private _gunner = (createGroup [east, true]) createUnit ["O_Soldier_F", getPosATL _mortar, [], 5, "NONE"];
-_gunner disableAI "ALL";
 _gunner moveInGunner _mortar;
 sleep 1;
+// (a real fire mission, at a field on the other side of the town: with it the gun's man is known as the one who
+// shells, also when he has left the gun before they land, as he does in a battle)
+private _ec = [east, [["useAir", false], ["dynamicSquads", false], ["manageDynSim", false], ["jevEnabled", false], ["useHeadlessClients", false], ["gunsMove", false]]] call AIC_T_cmd;
+[_ec] call AIC_fnc_registerGroups;
+[_ec] call AIC_fnc_updateGroups;
+private _fired = [_ec, group _gunner, _mortar getPos [700, _stage getDir _place], 1, "HE", true] call AIC_fnc_fireMission;
+sleep 1;
+moveOut _gunner;
+_gunner disableAI "ALL";
+sleep 1;
+[_id, _fired && { isNull objectParent _gunner }, format ["setup: the mortar has a fire mission (%1), its man has left it (%2)", _fired, isNull objectParent _gunner]] call AIC_T_check;
 {
     private _shell = createVehicle ["Sh_82mm_AMOS", (_drop getPos [3, _x]) vectorAdd [0, 0, 60], [], 0, "CAN_COLLIDE"];
     _shell setShotParents [_mortar, _gunner];
@@ -134,4 +144,5 @@ private _late = [_c, _g, _drop, _place, _stage distance2D _place, _oid] call AIC
 
 { { deleteVehicle _x } forEach (units (_x select 1) + units (_x select 2)) } forEach _rides;
 { deleteVehicle _x } forEach (_men + [_gunner, _mortar]);
+[east] call AIC_fnc_removeCommander;
 [west] call AIC_fnc_removeCommander;

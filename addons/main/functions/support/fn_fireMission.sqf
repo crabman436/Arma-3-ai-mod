@@ -178,6 +178,8 @@ private _usedMag = "";
     if (_chosen isEqualTo "") then { continue };
 
     [_veh, "doArtilleryFire", [_aim, _chosen, _rounds]] call AIC_fnc_do;
+    // (he may have left the gun when they land, and is on foot then: AIC_fnc_groupEvent)
+    (gunner _veh) setVariable ["AIC_shelling", time + AIC_SHELLED_TIME];
     _fired = _fired + 1;
     _firing pushBack _veh;
     _usedMag = _chosen;
