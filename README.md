@@ -2856,6 +2856,8 @@ from the RPT:
   squads that keep marching under fire from far away (`t_steady`),
   squads on foot that go round a held place (`t_walk_round`),
   men who run to their positions in a fight (`t_post_run`),
+  men who run to their positions in a fight (`t_post_run`), the man with the
+  launcher who goes where he sees the APC (`t_launcher_posts`),
   groups that leave command (`t_letgo`),
   the engineer of an ambush whose squad gets another order (`t_mines_end`),
   sandbags and guns that do not appear before a player's eyes (`t_fort_unseen`),
@@ -2899,8 +2901,7 @@ from the RPT:
   (`t_city`, `t_airfield`, `t_blocks`), their vehicles staying in their posts
   (`t_vehicle_posts`) where they have room to shoot (`t_field_of_fire`), men in
   houses who see out and stand where they are of use (`t_window_posts`,
-  `t_role_posts`), the man with the launcher who goes where he sees the APC
-  (`t_launcher_posts`), a town attacked and defended block by
+  `t_role_posts`), a town attacked and defended block by
   block (`t_sweep`, `t_defence`), squads that hold out in their houses
   (`t_hold_houses`), ambushes and mines (`t_ambush`), six lorries that do not get through
   (`t_ambush_lorries`),
