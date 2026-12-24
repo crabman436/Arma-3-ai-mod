@@ -10,7 +10,7 @@ t_airdefence	0.1
 t_airfield	2.4
 t_airlift	10.5
 t_alarm_help	0.1
-t_ambush	11.8
+t_ambush	9.4
 t_ambush_lorries	3.0
 t_ammo	1.6
 t_ammo_attack	2.2
@@ -24,14 +24,14 @@ t_assault	6.9
 t_back_in_fight	3.0
 t_base_life	3.0
 t_battle	31.5
-t_blocks	6.3
+t_blocks	4.8
 t_boats	3.0
 t_bodies	0.3
 t_broken_ride	0.1
 t_cache	0.1
 t_careful_counter	0.1
 t_cas_vehicle	1.8
-t_city	6.6
+t_city	4.8
 t_cleanup	0.1
 t_clear	4.3
 t_close	33.4
@@ -50,7 +50,7 @@ t_defence	2.3
 t_depots	2.1
 t_drone	2.6
 t_drop_behind	3.0
-t_drops_apart	3.0
+t_drops_apart	1.8
 t_early_alarm	3.1
 t_emptied	0.1
 t_enemy_base	0.1
@@ -100,7 +100,7 @@ t_hc_two	3.0
 t_held_driver	3.0
 t_heli_ride	7.5
 t_heli_riders	4.7
-t_heli_twice	10.2
+t_heli_twice	8.7
 t_help	4.6
 t_help_moves	3.0
 t_hidden_shooter	0.4
@@ -123,8 +123,8 @@ t_keep_sending	3.0
 t_landings	8.6
 t_launcher_posts	3.0
 t_letgo	0.7
-t_life	10.0
-t_lookout	13.9
+t_life	4.4
+t_lookout	7.7
 t_lz	0.1
 t_main_squads	0.1
 t_map_edge	3.0
@@ -150,9 +150,9 @@ t_other_mods	0.1
 t_out_cold	3.0
 t_own_time	3.0
 t_pace	5.4
-t_para_flow	7.3
+t_para_flow	5.5
 t_paradrop	2.3
-t_parking	7.5
+t_parking	3.0
 t_path	0.6
 t_patrol_share	0.1
 t_pickup	2.3
@@ -187,7 +187,7 @@ t_safe_road	4.8
 t_safe_waiting	3.0
 t_scan	0.2
 t_second_line	0.1
-t_secure	12.6
+t_secure	7.9
 t_sentry_news	9.0
 t_set_down	5.3
 t_setidle	0.0
@@ -207,7 +207,7 @@ t_stored	0.3
 t_stored_town	4.2
 t_stragglers	0.1
 t_stress	11.0
-t_stuck	6.9
+t_stuck	5.1
 t_supply	17.8
 t_supply_battle	17.5
 t_support	7.4
@@ -220,7 +220,7 @@ t_targets	0.8
 t_teams_home	0.3
 t_tempo	0.2
 t_tied	3.0
-t_tow	19.0
+t_tow	7.1
 t_tow_ends	3.0
 t_trade	0.1
 t_truck_cargo	0.0

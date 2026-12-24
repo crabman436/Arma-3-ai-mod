@@ -86,7 +86,20 @@ _gap = 1e6;
 [_id, _gap > 14, format ["the two nearest vehicle posts are %1 m apart", round _gap]] call AIC_T_check;
 
 // --- into position
+// (each squad walks the first 30 m and the last 150 of its way: more than the 110 m looked at below)
 private _t0 = time;
+private _far = [];
+private _walk = [];
+{
+    private _p = _posts select _forEachIndex;
+    if (count _p >= 2 && { ((leader _x) distance2D _p) > 180 }) then {
+        _far pushBack _x;
+        _walk pushBack ([_x, _p] spawn { params ["_g", "_p"]; _g setVariable ["AIC_T_went", [_g, _p, 150, 30, 90] call AIC_T_shortcut] });
+    };
+} forEach _squads;
+waitUntil { sleep 5; [_c] call AIC_fnc_monitorOrders; (_walk findIf { !scriptDone _x }) < 0 };
+private _went = { _x getVariable ["AIC_T_went", false] } count _far;
+[_id, _went >= (count _far) - 2, format ["%1 of the %2 squads with a long way set out by themselves", _went, count _far]] call AIC_T_check;
 private _fnc_done = { { (_x getOrDefault ["garrisonDone", false]) isEqualTo true } count _recs };
 private _fnc_atPost = { { alive _x && { (_x distance2D ((_x getVariable ["AIC_vehPost", [[0, 0, 0]]]) select 0)) < 25 } } count _have };
 private _half = -1;
