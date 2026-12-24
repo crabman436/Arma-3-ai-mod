@@ -80,6 +80,7 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F37](#f37) | BUG | P1 | A gun is set up inside a house, blows up and kills its gunner |
 | [F38](#f38) | BUG | P2 | A small army that has beaten the other one does not go and take its base |
 | [F39](#f39) | BUG | P2 | The squad next to a village under attack marches off to the main attack |
+| [F40](#f40) | BUG | P2 | The medic sent to a wounded man far away gets 40 m in two and a half minutes |
 | [R06](#r06) | INVESTIGATION | P2 | Three men died in an APC while it was being freed |
 | [F32](#f32) | BUG | P2 | An attack that is winning is called off after 30 minutes |
 | [F33](#f33) | BUG | P3 | A supporting attack can go in although the main one was just found too weak |
@@ -2946,6 +2947,51 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created → FIXED | `t_army` red before (lead-dbg-4), green after the repair (lead-dbg-5): `Bravo 2-1` goes to the village. |
 
+<a id="f40"></a>
+### F40 · P2 · The medic sent to a wounded man far away gets 40 m in two and a half minutes
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | OPEN |
+| Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
+| Last updated | 2026-12-24 |
+| Confidence | Seen in two battles, the cause not looked into |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `dd9a2da53` |
+| Work branch / PR | — / — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | — |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** a man lies wounded away from his squad, the medic of a squad that defends a place nearby sets out for him (`AIC_fnc_woundedSearch`, `AIC_fnc_treatMan`), hardly gets on and gives up when his time is over. He tries again, with the same end, until the man dies.
+
+**Evidence:** `aic_play.Stratis` on 2026-12-24, two battles:
+
+- 290 m to go: "too late after 146 s, 246 of 290 m left", then 260 of 289 after 145 s and 247 of 288 after 145 s. The man died untreated after 624 s, the nearest known enemy 448 m away.
+- 326 m to go: "too late after 164 s, 285 of 326 m left".
+
+In all the recorded battles of the day seven such trips: two reached the man, one was called back, four came too late, all four after 29 to 44 m. The time limit allows half a second for every metre.
+
+**Suggested change:** first a short test: a squad in place at a post, a wounded man 290 m off, where the medic is every 10 s and what orders he gets meanwhile. Suspects, none of them checked: the squad's own posts call him back every planning cycle (`AIC_fnc_monitorGarrison`), or he does not run because of the squad's behaviour (`AIC_fnc_postRun`).
+
+**Acceptance checks for closure:**
+
+- [ ] The medic of a squad in place reaches a man 290 m away on open ground within the time limit.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-24 | Claude (Opus 5.6) | Created → OPEN | Not repaired. |
+
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F40, I17, or R07 as of 2026-12-24), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F41, I17, or R07 as of 2026-12-24), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
