@@ -2464,12 +2464,15 @@ after smoke or flares): vehicles drive about 400 m, crews carry their mortar
 120 m and set it up again. They stay close to their first position, and a battery that has
 begun a smoke screen finishes it first. A battery that fired before an assault
 stays for the assault's smoke, up to 40 seconds after its last shell has landed,
-and may be hit there by the enemy's guns. With `gunsLeaveAtOnce` on (it is off
+and may be hit there by the enemy's guns. Rocket launchers and other guns without
+smoke rounds leave as soon as their last round has landed. With `gunsLeaveAtOnce` on (it is off
 by default) it leaves at once too, and another one lays the smoke for the
 assault. A side with a single battery then gets that smoke later, from the new
 position, and now and then not at all: more than 75 seconds after the assault
-went in it is no use any more. And while all its mortars are being carried, the
-assault may start before their last shells are down. The enemy answers the guns
+went in it is no use any more. An assault that is ready while its only battery
+is being carried calls for its fire all the same and waits for it, a minute and
+a half at most if no shell has been fired by then, and no assault goes in before
+the last shell of its fire is down. The enemy answers the guns
 that fired last, and nobody after two minutes. Both settings are per commander: with
 `gunsMove` off, his guns neither move nor answer.
 

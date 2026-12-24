@@ -207,37 +207,92 @@ _townObj set ["attackNeed", 1000];
 private _weak = call _fnc_cycle;
 [_id, _weak isEqualTo ["STAGE", false] && { (_a getOrDefault ["weakSince", -1]) >= 0 }, format ["all there, but too weak for the place: no fire yet %1", _weak]] call AIC_T_check;
 _townObj set ["attackNeed", 0];
+// the guns are being carried to another position just then (AIC_fnc_moveGuns: nobody sits at them):
+// the assault calls for its fire and waits, it does not go in without
+{
+    _x params ["_gun", "_g"];
+    _g setVariable ["AIC_gunsMoving", true];
+    _g setVariable ["AIC_gunsCarried", [_gun]];
+    { unassignVehicle _x; moveOut _x } forEach units _g;
+} forEach _guns;
+sleep 1;
+private _none = (_batteries findIf { ([_x, false, "HE"] call AIC_fnc_artyGuns) isNotEqualTo [] }) < 0;
+private _carried = call _fnc_cycle;
+[_id, _none && { _carried isEqualTo ["STAGE", true] }, format ["all there while the guns are being carried (nobody at them: %1): it calls for the fire and waits %2", _none, _carried]] call AIC_T_check;
+{
+    _x params ["_gun", "_g"];
+    private _man = (units _g) select 0;
+    _man assignAsGunner _gun;
+    _man moveInGunner _gun;
+    _g setVariable ["AIC_gunsMoving", nil];
+    _g setVariable ["AIC_gunsCarried", nil];
+} forEach _guns;
 // an enemy with guns hears them: they change position after it. With the setting as it comes the crews stay at the
 // guns until the last shell is down, and the assault waits for that
 private _e = [east, [["useArtillery", true], ["gunsMove", true], ["jevEnabled", false], ["useAir", false], ["useTransport", false], ["useHeadlessClients", false]]] call AIC_T_cmd;
 (_e get "groupData") set ["AIC_T_guns", createHashMapFromArray [["type", "ARTY"], ["group", grpNull]]];
 { _set set [_x, true] } forEach ["gunsMove", "useSmoke"];
-AIC_T_left = [];
-_guns spawn {
-    waitUntil { sleep 0.5; isNil "AIC_T_left" || { (_this findIf { isNull (gunner (_x select 0)) }) >= 0 } };
-    if (!isNil "AIC_T_left") then { AIC_T_left pushBack time };
+// the assault from here until it has gone in: [when it went in, first crew off its gun, last shell down, shells down
+// after it went in, shells on the place, mortars they came from]
+private _fnc_goesIn = {
+    AIC_T_left = [];
+    AIC_T_shells = [];
+    _guns spawn {
+        waitUntil { sleep 0.5; isNil "AIC_T_left" || { (_this findIf { isNull (gunner (_x select 0)) }) >= 0 } };
+        if (!isNil "AIC_T_left") then { AIC_T_left pushBack time };
+    };
+    private _t0 = time;
+    private _goAt = -1;
+    waitUntil {
+        sleep 5;
+        [_c] call AIC_fnc_updateGroups;
+        [_c] call AIC_fnc_assaultCycle;
+        [_c] call AIC_fnc_supportCycle;
+        if (_goAt < 0 && { (_a getOrDefault ["state", ""]) isEqualTo "GO" }) then { _goAt = _a getOrDefault ["goTime", time] };
+        time - _t0 > 200 || { _goAt >= 0 && { time - _goAt > 45 } }
+    };
+    private _fell = AIC_T_shells select { (_x select 3) >= 0 && { ((_x select 2) distance2D _town) < 300 } };
+    private _gunsUsed = _fell apply { _x select 0 };
+    _gunsUsed = _gunsUsed arrayIntersect _gunsUsed;
+    private _last = 0;
+    { _last = _last max (_x select 3) } forEach _fell;
+    waitUntil { sleep 1; AIC_T_left isNotEqualTo [] || { time - _t0 > 300 } };
+    private _firstOut = if (AIC_T_left isEqualTo []) then { -1 } else { selectMin AIC_T_left };
+    AIC_T_left = nil;
+    [_goAt, _firstOut, _last, { (_x select 3) > _goAt + 1 } count _fell, count _fell, count _gunsUsed]
 };
-private _t0 = time;
-private _goAt = -1;
-waitUntil {
-    sleep 5;
-    [_c] call AIC_fnc_updateGroups;
-    [_c] call AIC_fnc_assaultCycle;
-    [_c] call AIC_fnc_supportCycle;
-    if (_goAt < 0 && { (_a getOrDefault ["state", ""]) isEqualTo "GO" }) then { _goAt = _a getOrDefault ["goTime", time] };
-    time - _t0 > 200 || { _goAt >= 0 && { time - _goAt > 45 } }
-};
-private _fell = AIC_T_shells select { (_x select 3) >= 0 && { ((_x select 2) distance2D _town) < 300 } };
-private _gunsUsed = _fell apply { _x select 0 };
-_gunsUsed = _gunsUsed arrayIntersect _gunsUsed;
-private _late = { (_x select 3) > _goAt + 1 } count _fell;
-private _last = 0;
-{ _last = _last max (_x select 3) } forEach _fell;
-[_id, count _gunsUsed == 4 && { count _fell >= 20 }, format ["%1 shells of %2 mortars fell on the place (%3 fired)", count _fell, count _gunsUsed, count AIC_T_shells]] call AIC_T_check;
-[_id, _goAt >= 0 && { _late == 0 }, format ["the assault went in %1 s after the call, %2 s after the last shell, %3 fell later", round (_goAt - (_a getOrDefault ["prepTime", _t0])), round (_goAt - _last), _late]] call AIC_T_check;
-waitUntil { sleep 1; AIC_T_left isNotEqualTo [] || { time - _t0 > 300 } };
-private _firstOut = if (AIC_T_left isEqualTo []) then { -1 } else { selectMin AIC_T_left };
+(call _fnc_goesIn) params ["_goAt", "_firstOut", "_last", "_late", "_n", "_used"];
+[_id, _used == 4 && { _n >= 20 }, format ["%1 shells of %2 mortars fell on the place (%3 fired)", _n, _used, count AIC_T_shells]] call AIC_T_check;
+[_id, _goAt >= 0 && { _late == 0 }, format ["the assault went in %1 s after the call, %2 s after the last shell, %3 fell later", round (_goAt - (_a getOrDefault ["prepTime", _goAt])), round (_goAt - _last), _late]] call AIC_T_check;
 [_id, _last > 0 && { _firstOut >= _last }, format ["the first crew leaves its gun %1 s after the last shell came down (gunsLeaveAtOnce %2)", if (_firstOut < 0) then { "?" } else { round (_firstOut - _last) }, [_c, "gunsLeaveAtOnce"] call AIC_fnc_getSetting]] call AIC_T_check;
-AIC_T_left = nil;
+
+// the same with gunsLeaveAtOnce: all batteries are on the move while their shells are still in the air, and the assault
+// waits for those all the same
+private _t0 = time;
+waitUntil { sleep 1; time - _t0 > 240 || { (_guns findIf { isNull (gunner (_x select 0)) || { (_x select 1) getVariable ["AIC_gunsMoving", false] } }) < 0 } };
+[_id, time - _t0 <= 240, format ["setup: all four stand ready again after %1 s", round (time - _t0)]] call AIC_T_check;
+_set set ["gunsLeaveAtOnce", true];
+{ _c deleteAt _x } forEach ["prepTarget", "prepFired"];
+_c set ["smokeRequests", []];
+_c set ["lastArtyTime", -1e6];
+call _fnc_reset;
+(_c get "assaults") deleteAt _tid;
+private _fnc_back = {
+    {
+        private _sp = (_gd get hashValue _x) getOrDefault ["stagePos", _stage];
+        { _x setPosATL (_sp vectorAdd [random 8, random 8, 0]) } forEach units _x;
+    } forEach _squads;
+};
+// (back before the order too: a squad that is inside the place by now attacks at once, without gathering)
+call _fnc_back;
+sleep 1;
+{ [_c, _x, "ATTACK", _town, _tid, true] call AIC_fnc_issueOrder } forEach _squads;
+_a = (_c get "assaults") getOrDefault [_tid, createHashMap];
+call _fnc_back;
+[_id, (_a getOrDefault ["state", ""]) isEqualTo "STAGE", "setup: a second assault gathers"] call AIC_T_check;
+(call _fnc_goesIn) params ["_goAt2", "_firstOut2", "_last2", "_late2", "_n2"];
+[_id, _n2 >= 20 && { _firstOut2 > 0 } && { _firstOut2 < _last2 }, format ["setting on: the first crew is off its gun %1 s before the last of %2 shells is down", round (_last2 - _firstOut2), _n2]] call AIC_T_check;
+[_id, _goAt2 >= 0 && { _late2 == 0 }, format ["and the assault still goes in after the last one (%1 s after it, %2 fell later)", round (_goAt2 - _last2), _late2]] call AIC_T_check;
+_set set ["gunsLeaveAtOnce", false];
 AIC_T_fired = nil;
 AIC_T_shells = nil;
