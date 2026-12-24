@@ -1432,7 +1432,8 @@ farthest off. That is where it is sent; the pilot does not always stay there.
 While an assault goes in, aircraft strike for it first
 (`gunshipsWithAssault`): there a helicopter picks the strongest enemy with none of
 your own men within 200 m. If they come nearer meanwhile, it leaves alone every enemy
-with one of them within 120 m, and breaks off when no other is left. From the preparatory
+with one of them within 160 m (200 m once it has fired unguided rockets), and breaks off
+when no other is left. From the preparatory
 fire until 3 minutes after the start helicopters do not fly off to another place, unless
 one of your own is under attack. If you want none of this, switch the setting off: then
 they keep away from every group of enemies with your own men near it. The crew is told everything the general knows about
