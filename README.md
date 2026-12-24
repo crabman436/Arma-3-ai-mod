@@ -1528,7 +1528,8 @@ garrison digs in (`fortifyObjectives`), six objects every 45 s:
 Nothing is put on water, roads, runways or taxiways, steep ground, or within
 4 m of buildings, walls, trees, rocks or other objects, nor on the places
 where vehicles park. Where somebody stands or a vehicle drives past, a piece
-waits until the ground is free. The guns are the
+waits until the ground is free. What a player could see appear is built last:
+it waits for five minutes, then until he is 40 m away. The guns are the
 side's own faction's static weapons from the loaded config (modded factions
 too), with the vanilla guns as fallback. A new gun is manned at once by the
 garrison (`garrisonManStatics`, at most half a squad on guns). Vehicles of
@@ -2824,6 +2825,7 @@ from the RPT:
   men who run to their positions in a fight (`t_post_run`),
   groups that leave command (`t_letgo`),
   the engineer of an ambush whose squad gets another order (`t_mines_end`),
+  sandbags and guns that do not appear before a player's eyes (`t_fort_unseen`),
   the Eden modules as a mission maker sets them (`t_module`),
   which group is a base's quick-reaction force and how long (`t_qrf`),
   squads in one heap that spread out (`t_spread`),

@@ -1707,6 +1707,10 @@
 // stands wherever something is still to be put, the plan ends without it
 #define AIC_FORT_PASS 40
 #define AIC_FORT_TRIES 10
+// what a player could see being put there waits for UNSEEN s from the first pass at the place; then it
+// is enough that no player is within SIGHT m of the spot
+#define AIC_FORT_UNSEEN 300
+#define AIC_FORT_SIGHT 40
 // m around a service point within which standing vehicles are serviced
 #define AIC_FORT_SERVICE_RADIUS 25
 // no park vehicle is turned while a player is this close (m)
