@@ -1,6 +1,7 @@
 // the guns of a place under attack stay manned (setting "keepGunsManned", AIC_fnc_manGuns / AIC_fnc_manGun):
 // two squads hold a town with two machine guns, the first one mans both. A third gun gets a man of the
-// other squad. When the first squad is ordered away the other one takes its guns over; a gunner who is shot is
+// other squad. An enemy comes up behind both squads: the one without a gun turns round, not the first one, whose
+// guns a new order would empty (AIC_fnc_garrisonStandTo). When the first squad is ordered away the other one takes its guns over; a gunner who is shot is
 // replaced. Not when it is quiet, and not with the setting off. When a second one is shot at the same gun nobody
 // goes there (setting "gunLossPause", AIC_fnc_deadlyGun) until the man who shot them is dead. A gunner who goes
 // down on his way is replaced, and a squad that is held ("AIC_hold") gives nobody to a gun far from its men.
@@ -55,6 +56,24 @@ private _fnc_wait = {
     };
     if (call _fnc_all) then { round (time - _t0) } else { -1 }
 };
+
+// --- an enemy behind both: who turns round (setting "keepPosts") ---------------------------------------------
+private _entries = [_first, _second] apply { [_x, _x call _fnc_rec] };
+private _sec = (_first call _fnc_rec) getOrDefault ["defendSector", -1];
+{ (_x select 1) set ["defendSector", _sec]; (_x select 1) set ["defendSectorObj", _oid] } forEach _entries;
+private _fnc_orders = { [_first, _second] apply { _x getVariable ["AIC_orderToken", 0] } };
+private _was = call _fnc_orders;
+_c set ["threats", [createHashMapFromArray [["pos", _pos getPos [600, _sec + 180]], ["power", 8], ["count", 6], ["radius", 20], ["contacts", []]]]];
+private _status = [_c] call AIC_fnc_garrisonStatus;
+[_c, _entries, _status, createHashMapFromArray [[_oid, _obj]], createHashMap, west, ["INF", "MOTOR", "MECH", "ARMOR"], false] call AIC_fnc_garrisonStandTo;
+private _now = call _fnc_orders;
+[_id, _sec >= 0 && { (_now select 1) isNotEqualTo (_was select 1) }, format ["an enemy behind both squads: the one without a gun turns round (sector %1 -> %2)", round _sec,
+    round ((_second call _fnc_rec) getOrDefault ["defendSector", -1])]] call AIC_T_check;
+[_id, (_now select 0) isEqualTo (_was select 0) && { (_first call _fnc_by) == 2 }, format ["and the one at the guns gets no new order (%1 of 2 manned)", _first call _fnc_by]] call AIC_T_check;
+_c set ["threats", []];
+{ _obj deleteAt _x } forEach ["alertTime", "threatSide"];
+{ private _r = _x select 1; { _r deleteAt _x } forEach ["standTo", "standToFrom", "standToTime"] } forEach _entries;
+[_second] call _fnc_settle;
 
 // --- a new gun: the squad that has nobody at a gun ----------------------------------------------------------
 _guns pushBack createVehicle ["B_HMG_01_high_F", _pos getPos [30, 90], [], 0, "CAN_COLLIDE"];
