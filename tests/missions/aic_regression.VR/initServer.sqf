@@ -42,6 +42,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_arrive_together.sqf",
     "tests\t_reports.sqf",
     "tests\t_notes.sqf",
+    "tests\t_after_load.sqf",
     "tests\t_scan.sqf",
     "tests\t_convoy.sqf",
     "tests\t_depots.sqf",
