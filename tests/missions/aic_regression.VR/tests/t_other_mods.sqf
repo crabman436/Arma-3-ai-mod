@@ -128,6 +128,25 @@ private _fnc_arms = {
 } forEach ("getNumber (_x >> 'scope') == 2 && { (configName _x) isKindOf 'Air' } && { !((configName _x) isKindOf 'ParachuteBase') }" configClasses _cfgV);
 [_id, _wrong isEqualTo [] && { _asked >= 10 }, format ["%1 armed aircraft count as armed; none of their weapons does: %2", _asked, _wrong]] call AIC_T_check;
 
+// ---- supply trucks: by what they carry, and a left-over of it in the config of an APC makes no truck of it
+_wrong = [];
+_asked = 0;
+{
+    _x params ["_class", "_want"];
+    if !(["CfgVehicles", _class] call _fnc_has) then { continue };
+    private _v = createVehicle [_class, [-600, -900 + 40 * _asked] call AIC_T_at, [], 0, "NONE"];
+    _asked = _asked + 1;
+    private _is = [_v] call AIC_fnc_supplyRoles;
+    if (_is isNotEqualTo _want) then { _wrong pushBack [_class, _is]; };
+    deleteVehicle _v;
+} forEach [
+    ["B_Truck_01_ammo_F", ["ammo"]], ["B_Truck_01_fuel_F", ["fuel"]], ["B_Truck_01_Repair_F", ["repair"]], ["B_APC_Tracked_01_CRV_F", ["repair", "fuel", "ammo"]],
+    ["B_G_Offroad_01_repair_F", ["repair"]], ["B_Truck_01_transport_F", []], ["B_APC_Wheeled_01_cannon_F", []],
+    ["CUP_B_LAV25_USMC", []], ["CUP_B_LAV25M240_USMC", []], ["CUP_B_nM1038_Repair_USA_DES", ["repair"]], ["CUP_B_MTVR_Ammo_BAF_DES", ["ammo"]], ["CUP_I_Van_ammo_ION", ["ammo"]],
+    ["rhs_gaz66_ammo_msv", ["ammo"]], ["RHS_Ural_Fuel_MSV_01", ["fuel"]]
+];
+[_id, _wrong isEqualTo [] && { _asked >= 7 }, format ["what %1 vehicles supply others with; wrong: %2", _asked, _wrong]] call AIC_T_check;
+
 private _fnc_armament = {
     params ["_class"];
     private _v = createVehicle [_class, [-600, -600 + 40 * _asked] call AIC_T_at, [], 0, "NONE"];
