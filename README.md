@@ -536,6 +536,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `qrfMinVehicleGroups` | 2 | A base keeps its quick-reaction force only while at least this many motorised / mechanised groups are at home there; a lone APC or armed car joins the attacks instead |
 | `qrfKeepTime` | 600 | Seconds a group stays the quick-reaction force of its base once it is chosen, also when fewer than `qrfMinVehicleGroups` are left there (0: it loses the job at once) |
 | `recoverBroken` | true | A broken group falls back to a rally spot about a kilometre from the threat, gathers for two minutes, and is picked up and taken home to the nearest base (see "Morale, rally points and reaction times") |
+| `crewsGoHome` | true | A crew that has lost its vehicle (pilots, drivers, tank crews of up to four men) goes home like a broken group and takes no part in attacks until it has a vehicle again (needs `useMorale` and `recoverBroken`). Off: it fights on as infantry |
 | `fallBackTogether` | true | Squads that break in the same fight gather at one spot and what is left of them becomes one squad there (both need `recoverBroken`); their neighbours cover them with fire while they leave (see "Morale, rally points and reaction times"); off: each falls back alone |
 | `replaceLosses` | true | A group back at a base after a recovery gets its dead replaced by new men of its original classes, as long as the base has men in store (`limitedSupplies`) |
 | `replaceLossesPerHour` | 24 | Most men a base replaces in an hour |
@@ -1422,8 +1423,11 @@ cycling pace. Recovery vehicles (Bobcat) go first, then repair trucks, then
 empty transport trucks. A truck can tow cars and APCs; a tank needs a tracked
 recovery vehicle. The crew rides along. Two minutes after it is home the vehicle
 is repaired, refuelled and rearmed and gets orders again. If its crew is lost,
-the largest squad at that base gives up to three men for a new one, as long as
-five stay in the squad. When enemies turn up on the way, the vehicle is left and
+a crew that has lost its own vehicle and waits at that base takes it over
+(tank crews a tank, anybody a truck); one on its way there is waited for, ten
+minutes at most. Without such a crew the largest squad at the base gives up to
+three men, as long as five stay in the squad. Aircraft are not towed, but one of
+the side's own that stands empty at a base goes to pilots who have lost theirs. When enemies turn up on the way, the vehicle is left and
 fetched later. Without a tower that can do it, a repair truck comes to the
 vehicle instead. Burnt-out wrecks and vehicles that were empty from the start
 are left alone, so are vehicles with a player in them. At most three tows run at
@@ -2366,6 +2370,8 @@ from the RPT:
   client plays a soldier: F01, F10, F11 and F12 with a real player; both need `HC=1`), `t_enemy_power`,
   `t_air_requests` (one fighter per aircraft, gunships before ground targets), `t_ride_phase`, `t_broken_ride`,
   `t_recover_base` (a base that falls with squads on their way to it),
+  `t_crew_lost` (pilots and drivers without their vehicle go home instead of attacking on foot),
+  `t_crew_vehicle` (they man an empty vehicle at the base before a squad gives men for it),
   `t_fall_back` (squads beaten in the same fight fall back together),
   `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
   (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`),
