@@ -59,6 +59,8 @@ SIT_MISSION = "aic_situations.Stratis"
 # harness ends every test after 120 s more than that, 20 min at least)
 LONG_SOAKS = {"t_battle": 2700, "t_close": 2700, "t_play": 2400, "t_next_town": 840, "t_stress": 600, "t_supply_battle": 1000}
 CHECK_SECONDS = 10
+MEMORY_TRIES = 3  # so often what a lack of memory cut short runs again, each time after at most MEMORY_WAIT_S s
+MEMORY_WAIT_S = 300
 
 
 def checks_to_run() -> list[tuple[str, list[str]]]:
@@ -327,6 +329,37 @@ def run_step(step: Step) -> tuple[aic_results.Result | None, str]:
     return result, ""
 
 
+def wait_for_memory(mission: str) -> bool:
+    """Waits until a server for this mission fits in again."""
+    server = importlib.import_module("server")
+    end = time.monotonic() + MEMORY_WAIT_S
+    while min(server.free_gb()) - server.need_gb(mission) < server.keep_free():
+        if time.monotonic() > end:
+            return False
+        time.sleep(5)
+    return True
+
+
+def run_patiently(step: Step) -> tuple[aic_results.Result | None, str]:
+    """run_step; what a lack of memory cut short runs once more when there is enough again."""
+    result, why = run_step(step)
+    for _ in range(MEMORY_TRIES):
+        short = result.stopped == "memory" if result else why.startswith("NoMemory")
+        again = result.cut_short(step.names) if result else step.names
+        if step.how != "server" or not short or not again:
+            break
+        print(f"   memory got short: {len(again)} tests wait for it, {MEMORY_WAIT_S // 60} min at most", flush=True)
+        stop_server()
+        if not wait_for_memory(step.mission):
+            break
+        rest, said = run_step(dataclasses.replace(step, tests=[t for t in step.tests if t.name in again]))
+        if result is None:
+            result, why = rest, said
+        elif rest is not None:
+            result.go_on(rest, again)
+    return result, why
+
+
 @dataclasses.dataclass
 class Outcome:
     level: str
@@ -410,7 +443,7 @@ def execute(level: str, todo: Plan, game: bool) -> Outcome:
             out.not_run += [(n, "--no-game") for s in todo.steps for n in s.names]
         for i, step in enumerate(steps):
             print(f"-- {step.mission}: {', '.join(step.names[:8])}{' ...' if len(step.names) > 8 else ''}", flush=True)
-            result, why = run_step(step)
+            result, why = run_patiently(step)
             if result is None:
                 out.cannot.append(f"the game part did not run for {step.mission}: {why}")
                 # (no game, no memory or a server that is busy: the next mission would fare the same)

@@ -100,13 +100,15 @@ class Results(unittest.TestCase):
 
 
 class Loop(unittest.TestCase):
-    def run_loop(self, answer, steps=None, checks=(), only_refused=(), game=True):
+    def run_loop(self, answer, steps=None, checks=(), only_refused=(), game=True, memory_again=False):
         todo = loop.Plan(steps=steps if steps is not None else [loop.Step("m.VR", [made("t_a"), made("t_b")])], refused=list(only_refused))
         runs = dict(checks)
         with (
             mock.patch.dict(sys.modules, {"server": stand_in(answer)}),
             mock.patch.object(loop, "checks_to_run", lambda: [(n, []) for n in runs]),
             mock.patch.object(loop, "run_check", lambda n, _: loop.CheckRun(n, runs[n], 0, ["a line"])),
+            mock.patch.object(loop, "stop_server"),
+            mock.patch.object(loop, "wait_for_memory", return_value=memory_again),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             outcome = loop.execute("quick", todo, game)
@@ -148,6 +150,25 @@ class Loop(unittest.TestCase):
             return result
 
         self.assertEqual(self.run_loop(out_of_memory).code(), 2)
+
+    def test_what_memory_cut_short_runs_again(self):
+        asked = []
+
+        def once_short(mission, tests):
+            asked.append(list(tests))
+            if len(asked) == 1:
+                raise NoMemory("too little")
+            # (the second try ends in the middle of t_b)
+            result = aic_results.parse(log(*tests[:2], done=len(asked) > 2, fail="t_b" if len(asked) == 2 else ""), tests)
+            result.stopped = "memory" if len(asked) == 2 else ""
+            return result
+
+        steps = [loop.Step("m.VR", [made("t_a"), made("t_b"), made("t_c")])]
+        outcome = self.run_loop(once_short, steps=steps, memory_again=True)
+        self.assertEqual(asked, [["t_a", "t_b", "t_c"], ["t_a", "t_b", "t_c"], ["t_b", "t_c"]])
+        self.assertEqual(outcome.code(), 0, outcome.summary())
+        self.assertEqual(sorted(outcome.results[0][1].seconds), ["t_a", "t_b", "t_c"])
+        self.assertEqual(sorted(c.test for c in outcome.results[0][1].checks), ["t_a", "t_b", "t_c"])
 
     def test_no_game_and_no_memory_are_2_and_say_what_did_not_run(self):
         for error in (NoGame, NoMemory):

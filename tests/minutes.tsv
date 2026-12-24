@@ -105,6 +105,7 @@ t_paradrop	2.3
 t_parking	7.5
 t_path	0.6
 t_pickup	2.3
+t_play	5.0
 t_player	0.2
 t_post_run	1.1
 t_posts	1.0
@@ -129,6 +130,9 @@ t_secure	12.6
 t_set_down	5.3
 t_setidle	0.0
 t_shut_road	0.5
+t_sit_main_scout	0.1
+t_sit_small_start	0.1
+t_sit_take_base	0.0
 t_soak	4.1
 t_spread	0.3
 t_steady	5.2

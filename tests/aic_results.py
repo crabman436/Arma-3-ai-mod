@@ -72,6 +72,20 @@ class Result:
         self.done = self.done and other.done
         self.stopped = self.stopped or other.stopped
 
+    def cut_short(self, asked: list[str]) -> list[str]:
+        """Of the tests asked for: the one that was running when the run was cut short, and those after it."""
+        if self.done:
+            return []
+        last = list(self.seconds)[-1:]
+        return [t for t in asked if t in last or t not in self.seconds]
+
+    def go_on(self, rest: Result, again: list[str]) -> None:
+        """Takes in the run of what this one did not get to (again: cut_short)."""
+        self.checks = [c for c in self.checks if c.test not in again]
+        self.seconds = {t: s for t, s in self.seconds.items() if t not in again}
+        self.done, self.stopped, self.missing = True, "", []
+        self.add(rest)
+
     def report(self, width: int = 400) -> str:
         out = []
         for c in self.of("FAIL"):
