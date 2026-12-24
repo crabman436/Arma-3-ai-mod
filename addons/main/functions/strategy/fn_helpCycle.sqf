@@ -181,7 +181,7 @@ private _fnc_redirect = {
         // (it waits for no hour: AIC_fnc_airHold)
         _tRec set ["airGone", time];
         // (should that attack be called off: AIC_fnc_airBack)
-        if (_task isEqualTo "ATTACK") then {_tRec set ["airAttack", true]};
+        if (_task isEqualTo "ATTACK") then {_tRec set ["airAttack", true]} else {_tRec deleteAt "airAttack"};
         if (_rides isEqualTo []) then {
             _rides = _records select {(_x getOrDefault ["task", ""]) isEqualTo "TRANSPORT"};
             _helis = (_rides apply {_x getOrDefault ["transportVeh", objNull]}) select {_x isKindOf "Helicopter"};

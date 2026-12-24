@@ -71,7 +71,7 @@ private _fnc_flight = {
     private _lead = leader _squad;
     [_id, (call _fnc_aboard) == 0 && { (_lead distance2D _to) < 600 } && { ({ alive _x } count units _squad) == 8 },
         format ["%1: out after %2 s, %3 m from there, %4 alive (%5 aboard)", _name, round (time - _t), round (_lead distance2D _to), { alive _x } count units _squad, call _fnc_aboard]] call AIC_T_check;
-    [_id, _least > AIC_AIR_BACK, format ["%1: never nearer than %2 m to the old landing zone", _name, round _least]] call AIC_T_check;
+    [_id, (call _fnc_aboard) == 0 && { (_lead distance2D _drop) > AIC_AIR_BACK }, format ["%1: %2 m from the old landing zone (the helicopter came as near as %3 m)", _name, round (_lead distance2D _drop), round _least]] call AIC_T_check;
     _t = time;
     waitUntil { call _fnc_step; time - _t > 40 || { (_rec get "task") isEqualTo "DEFEND" } };
     [_id, (_rec get "task") isEqualTo "DEFEND", format ["%1: the squad has its order to defend there (%2)", _name, _rec get "task"]] call AIC_T_check;

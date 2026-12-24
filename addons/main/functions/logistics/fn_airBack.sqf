@@ -18,7 +18,8 @@
  *   leaves the way there too, whatever let it go, and sets them down at that place,
  *   or at the pickup when that is as near to it or the place will not do: the
  *   landing zone is moved there (AIC_fnc_transportRelocateLz, leg "home"), the
- *   ride stays in RIDE. It flies on for the same reasons as above.
+ *   ride stays in RIDE. It flies on for the same reasons as above. (Known limit:
+ *   no open ground at that place, and it lands at the pickup, enemies there or not.)
  *   Only when there has been no hour for AIC_AIR_BACK_WAIT s: the attacks of an
  *   operation may get a new one at once.
  *
