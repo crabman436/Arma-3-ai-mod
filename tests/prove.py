@@ -10,7 +10,7 @@ The working copy (with what is not committed yet) is copied to
 differs from it. "quick" runs on the copy, then "merge" if quick passed. A bug
 counts as caught when something fails that does not fail without it: the
 checks have to pass on the clean copy before the first patch, and in-game
-tests that failed are run once more without the bug. The server of the copy
+tests that failed are run once more without the bug (they must pass) and with it (they must fail again). The server of the copy
 uses the same port as yours: stop yours first ("python tests/server.py stop").
 
 A patch is a unified diff with a few lines before it: "ID:", "Player saw:",
@@ -181,6 +181,17 @@ def catch(copy: pathlib.Path, patch: pathlib.Path, red: set[str] | None = None) 
                     unsure = "no complete run without the bug to compare with"
                     continue
                 sure = kind - set(faults(clean))
+                if sure:
+                    # and a second time with the bug: what is red once by chance (a busy computer) was not its doing
+                    tests = sorted(set().union(*(with_bug[f] for f in sure)))
+                    apply(copy, patch)
+                    stop_server(copy)
+                    code, again = loop(copy, level, "--only", ",".join(tests))
+                    reset(copy)
+                    if code == 2 or again.get("could_not"):
+                        unsure = "no complete second run with the bug"
+                        continue
+                    sure &= set(faults(again))
                 found |= sure
                 if sure:
                     break
@@ -188,7 +199,7 @@ def catch(copy: pathlib.Path, patch: pathlib.Path, red: set[str] | None = None) 
                 return {"level": level, "by": show(found), "seconds": doc.get("seconds", 0)}
             if unsure:
                 return {"level": "not tested", "by": unsure, "seconds": total}
-            print(f"{patch.stem}: what failed in {level} fails without the bug too: {show(with_bug)}", flush=True)
+            print(f"{patch.stem}: what failed in {level} fails without the bug too, or only once with it: {show(with_bug)}", flush=True)
             if not stop:
                 break
             # (it stopped there: on with the tests that come after it)
