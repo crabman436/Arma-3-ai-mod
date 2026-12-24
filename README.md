@@ -1712,8 +1712,8 @@ can be there in time. Whoever does not come nearer is not. The wait is over afte
 eight minutes, or after twenty while less than half are there and more are
 coming. These times start with the first squad on foot: an armed car is often
 there ten minutes before the squads that march, and the attack would go in
-without them. They start with the car if no squad gets there within twenty
-minutes. Shots at the assembly area end the wait as described above, if they
+without them. They start at the latest twenty minutes after the car, and at
+once when no squad can be there by then. Shots at the assembly area end the wait as described above, if they
 hit at least a quarter of the force that is there. One squad of many under
 fire fights back where it stands and does not send in the others.
 

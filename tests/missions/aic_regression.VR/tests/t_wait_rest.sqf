@@ -153,6 +153,15 @@ private _stays = (_a get "state") isEqualTo "STAGE";
 _now = [_cars apply { private _g = +_x; if ((_g select 2) > 0) then { _g set [3, 0] }; _g }, AIC_ASSAULT_MAX_WAIT + 60] call _fnc_case;
 [_id, _now isEqualTo "GO", format ["none of the squads comes nearer: the vehicles do not wait for them (%1)", call _fnc_why]] call AIC_T_check;
 
+// (nor does it run for a squad that waits in its helicopter at home, which counts as in place)
+_now = [[["MOTOR", 3, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 500, 3], ["INF", 8, 600, 3], ["INF", 8, 700, 3]], 10] call _fnc_case;
+_set set ["hHour", true];
+{ (_recs select 1) set _x } forEach [["airAssault", _a get "key"], ["task", "TRANSPORTED"], ["final", createHashMapFromArray [["task", "ATTACK"], ["pos", +_tPos], ["objective", _tid]]]];
+_a set ["firstArrive", time - AIC_ASSAULT_MAX_WAIT - 60];
+[_c] call AIC_fnc_assaultCycle;
+_set set ["hHour", false];
+[_id, (_a get "state") isEqualTo "STAGE" && { (_a getOrDefault ["footLag", 0]) > AIC_ASSAULT_MAX_WAIT }, format ["a car is there and a squad sits in its helicopter: the clock stands still for the three on foot (%1 s; %2)", round (_a getOrDefault ["footLag", 0]), call _fnc_why]] call AIC_T_check;
+
 // --- one squad of five shot at does not send in the others, two do --------------------------------------------
 private _shot = [["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5]];
 _now = [_shot, 10] call _fnc_case;
@@ -225,6 +234,24 @@ private _near = [["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 350, 1.5]];
 _now = [_near] call _fnc_case;
 _old = [_near, AIC_ASSAULT_MAX_WAIT + 5] call _fnc_case;
 [_id, _now isEqualTo "STAGE" && { _old isEqualTo "GO" }, format ["the third squad is three minutes away: waited for (%1), but not longer than %2 s after the first arrival (%3)", _now, AIC_ASSAULT_MAX_WAIT, _old]] call AIC_T_check;
+
+// --- the vehicles have waited 20 minutes for the squads: from now on the usual times run --------------------------
+// (only late enough in the mission: the first arrival would lie before its start)
+if (time > AIC_WAVE_STAGE_WAIT + 300) then {
+    // minute 20 and minute 21, the first squad three minutes away
+    _now = [_cars, AIC_WAVE_STAGE_WAIT - 10] call _fnc_case;
+    private _still = _a getOrDefault ["footLag", 0];
+    _a set ["firstArrive", time - AIC_WAVE_STAGE_WAIT - 60];
+    [_c] call AIC_fnc_assaultCycle;
+    [_id, _now isEqualTo "STAGE" && { (_a get "state") isEqualTo "STAGE" } && { (_a getOrDefault ["footLag", 0]) == _still }, format ["21 minutes after the car, squads 3 minutes away: they are waited for, but the clock runs again (stood still for %1 s, then %2 s; %3)", round _still, round (_a getOrDefault ["footLag", 0]), call _fnc_why]] call AIC_T_check;
+    // (nobody comes any nearer, and the three minutes for that are over as well)
+    { private _r = _recs select _x; _r set ["stageWay", [_a get "key", time - 90, 100, time - 30, 100]] } forEach [2, 3, 4];
+    _a set ["firstArrive", time - AIC_WAVE_STAGE_WAIT - AIC_ASSAULT_WAIT - 20];
+    [_c] call AIC_fnc_assaultCycle;
+    [_id, (_a get "state") isEqualTo "GO", format ["24 minutes after it and nobody comes: the vehicles go (%1)", call _fnc_why]] call AIC_T_check;
+} else {
+    diag_log text format ["AIC_TEST|%1|INFO|not looked at: what vehicles do that waited 20 minutes for the squads (%2 s into the mission, it takes %3)", _id, round time, AIC_WAVE_STAGE_WAIT + 300];
+};
 
 // --- the attacks of an operation start together, also when one of them waits for its rest (AIC_fnc_hHour) ----
 // (AIC_T_cmd has the setting off)

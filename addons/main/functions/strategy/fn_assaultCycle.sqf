@@ -27,7 +27,8 @@
  *   (assault "underFireSince"). With "waitForRest" the first three of these
  *   times do not run while only vehicles are at the assembly area and a squad
  *   (INF) is to come, AIC_WAVE_STAGE_WAIT s from the first arrival at most
- *   (assault "footLag": s they stood still). With artillery of its own (setting
+ *   (assault "footLag": s they stood still; the times run from there on, with a
+ *   squad in place or not). With artillery of its own (setting
  *   "useArtillery", at least one ARTY group with an alive gunner, canFire,
  *   HE ammo and range to the objective, or one whose guns are being carried to
  *   the next position, group "AIC_gunsCarried", when some had the range before,
@@ -863,6 +864,7 @@ private _started = 0;
         private _effAll = 0;
         private _effReady = 0;
         private _hitPower = 0; // (in place and shot at)
+        private _onFoot = false; // (a squad in place, not one that still sits in its helicopter)
         // squads that wait aboard their helicopters for the hour, fly in or have just landed
         private _key = _assault getOrDefault ["key", "-"];
         private _air = if (_hHour) then {_members select {(_x getOrDefault ["airAssault", ""]) isEqualTo _key}} else {[]};
@@ -892,6 +894,7 @@ private _started = 0;
                 _ready = _ready + _p;
                 _effReady = _effReady + _eff;
                 if (_mIsInf) then { _infReady = _infReady + _p; };
+                if (_mIsInf && {(_x getOrDefault ["task", ""]) isEqualTo "ATTACK"}) then {_onFoot = true};
                 // under fire (record "lastHit": Hit / FiredNear / UnitKilled),
                 // not merely in sight of the defenders
                 // (nor a squad that still waits in its helicopter)
@@ -964,9 +967,9 @@ private _started = 0;
 
         // the waits below run from the first squad on foot (setting "waitForRest"): an armed car is there ten
         // minutes before the squads that march, and every limit would be over before they come. So the clock
-        // stands still (assault "footLag", s) while only vehicles are in place and a squad will be there,
+        // stands still (assault "footLag", s) while only vehicles are in place, or squads aboard their helicopters, and a squad will be there,
         // AIC_WAVE_STAGE_WAIT s after the first arrival at the latest
-        if (_first >= 0 && {_waitRest} && {_infReady <= 0} && {(time - _first) < AIC_WAVE_STAGE_WAIT} && {
+        if (_first >= 0 && {_waitRest} && {!_onFoot} && {(time - _first) < AIC_WAVE_STAGE_WAIT} && {
             (_pending findIf {(_x getOrDefault ["type", ""]) isEqualTo "INF"}) >= 0
             || {(_ways findIf {
                 _x params ["_eta", "", "_sure", "_foot"];
