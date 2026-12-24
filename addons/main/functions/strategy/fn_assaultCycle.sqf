@@ -21,12 +21,12 @@
  *   still queued; but never later than AIC_ASSAULT_MAX_TOTAL +
  *   AIC_NIGHT_WAIT_MAX s after it was planned, whoever is in place), or
  *   when groups with AIC_ASSAULT_FIRE_SHARE of the power in place come under
- *   fire (record "lastHit" younger than
+ *   fire, and as long as half that share is (record "lastHit" younger than
  *   30 s: Hit / FiredNear / UnitKilled, not a mere sighting) once half the
  *   assault's power is in place or the fire has lasted AIC_ASSAULT_WAIT s
  *   (assault "underFireSince"). With "waitForRest" the first three of these
  *   times do not run while only vehicles are at the assembly area and a squad
- *   (INF) will be there within AIC_WAVE_STAGE_WAIT s of the first arrival
+ *   (INF) is to come, AIC_WAVE_STAGE_WAIT s from the first arrival at most
  *   (assault "footLag": s they stood still). With artillery of its own (setting
  *   "useArtillery", at least one ARTY group with an alive gunner, canFire,
  *   HE ammo and range to the objective, or one whose guns are being carried to
@@ -926,8 +926,11 @@ private _started = 0;
             };
         } forEach _pending;
         // the force is under fire when a good part of those in place is shot at: of 47 groups there is always
-        // one, and it would send in a third of them
-        private _underFire = _hitPower > 0 && {_hitPower >= AIC_ASSAULT_FIRE_SHARE * _ready};
+        // one, and it would send in a third of them. Then it stays so while half that share is: squads are hit
+        // in turns, and the time under fire must not start anew with each of them
+        private _underFire = _hitPower > 0 && {
+            _hitPower >= AIC_ASSAULT_FIRE_SHARE * _ready * ([1, 0.5] select ((_assault getOrDefault ["underFireSince", -1]) >= 0))
+        };
         private _infOk = !_hasInf || { _infTotal <= 0 }
             || { _infReady >= ([0.01, 0.5 * _infTotal] select ((_assault getOrDefault ["urban", false]) isEqualTo true)) };
 
@@ -961,9 +964,9 @@ private _started = 0;
 
         // the waits below run from the first squad on foot (setting "waitForRest"): an armed car is there ten
         // minutes before the squads that march, and every limit would be over before they come. So the clock
-        // stands still (assault "footLag", s) while only vehicles are in place and a squad will be there
-        // within AIC_WAVE_STAGE_WAIT s of the first arrival
-        if (_first >= 0 && {_waitRest} && {_infReady <= 0} && {
+        // stands still (assault "footLag", s) while only vehicles are in place and a squad will be there,
+        // AIC_WAVE_STAGE_WAIT s after the first arrival at the latest
+        if (_first >= 0 && {_waitRest} && {_infReady <= 0} && {(time - _first) < AIC_WAVE_STAGE_WAIT} && {
             (_pending findIf {(_x getOrDefault ["type", ""]) isEqualTo "INF"}) >= 0
             || {(_ways findIf {
                 _x params ["_eta", "", "_sure", "_foot"];

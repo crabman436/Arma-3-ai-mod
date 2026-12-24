@@ -491,7 +491,8 @@
 #define AIC_ASSAULT_COMING_SAMPLE 60
 #define AIC_ASSAULT_FEW 0.34
 // the force at the assembly area is under fire when groups with this share of the
-// power in place were shot at in the last 30 s, not when one squad of many was
+// power in place were shot at in the last 30 s, not when one squad of many was;
+// it stays so while half this share is
 #define AIC_ASSAULT_FIRE_SHARE 0.25
 // strong enough to go in: this share of the strength the commander wants
 // against what is known there by now (objective "attackNeed") is in place; shot

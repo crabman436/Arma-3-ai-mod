@@ -164,6 +164,17 @@ _stays = _now isEqualTo "STAGE" && { (_a get "state") isEqualTo "STAGE" };
 [_c] call AIC_fnc_assaultCycle;
 [_id, _stays && { (_a get "state") isEqualTo "GO" }, format ["40 of 72 are there, one squad is shot at: the force waits for its rest (%1); two are: it goes (%2)", _one, call _fnc_why]] call AIC_T_check;
 
+// (more squads arrive while the same one is shot at: the time under fire goes on)
+_now = [[["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 0, 0]] + ([1, 2, 3, 4, 5, 6] apply { ["INF", 8, 1000, 1.5] }), 10] call _fnc_case;
+(_recs select 0) set ["lastHit", time];
+[_c] call AIC_fnc_assaultCycle;
+private _began = _a getOrDefault ["underFireSince", -1];
+{ [_x, (_recs select _x) getOrDefault ["stagePos", _tPos]] call _fnc_put } forEach [3, 4];
+sleep 2;
+(_recs select 0) set ["lastHit", time];
+[_c] call AIC_fnc_assaultCycle;
+[_id, _began >= 0 && { (_a getOrDefault ["underFireSince", -1]) == _began }, format ["one of three squads is shot at, then one of five: under fire since the same moment (%1, %2; %3)", _began, _a getOrDefault ["underFireSince", -1], call _fnc_why]] call AIC_T_check;
+
 // --- rides ------------------------------------------------------------------------------------------------
 private _fnc_rider = { params ["_phase", "_age", ["_speed", 0]]; [["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 2500, _speed, [_phase, _age]]] };
 _now = [["PICKUP", AIC_ASSAULT_COMING + 100] call _fnc_rider] call _fnc_case;
