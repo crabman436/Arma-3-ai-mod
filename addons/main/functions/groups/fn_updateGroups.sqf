@@ -149,8 +149,7 @@ private _fnc_isRealCrew = {
     if (isNil "_crew") then {
         _crew = [];
         {
-            _x params ["_cu", "_role", "", "", ["_isFFV", false]];
-            if (!isNull _cu && { _role != "cargo" } && { !_isFFV }) then { _crew pushBack _cu; };
+            if (!isNull (_x select 0) && { [_v, _x] call AIC_fnc_crewSeat }) then { _crew pushBack (_x select 0); };
         } forEach (fullCrew [_v, "", false]);
         _vehRealCrew set [_vk, _crew];
     };

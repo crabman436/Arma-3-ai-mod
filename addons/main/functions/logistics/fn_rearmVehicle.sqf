@@ -101,12 +101,7 @@ private _fnc_isStockWeapons = {
     // non-empty slot array (even all "") means pylon-capable aircraft; never
     // run setVehicleAmmoDef 1 or stripped pylons would respawn
     if (_rawPylons isNotEqualTo []) exitWith { false };
-    private _pathCache = AIC_ns getOrDefault ["turretPathsClasses", createHashMap];
-    if !(_vType in _pathCache) then {
-        _pathCache set [_vType, [[-1]] + (allTurrets [_veh, false])];
-        AIC_ns set ["turretPathsClasses", _pathCache];
-    };
-    private _paths = _pathCache get _vType;
+    private _paths = [_veh] call AIC_fnc_crewTurrets;
     (_paths findIf {
         private _path = _x;
         private _defWeps = ((getArray (([_vCfg, _path] call _fnc_turretCfg) >> "weapons")) select { [_x] call AIC_fnc_isRealWeapon }) apply { toLowerANSI _x };

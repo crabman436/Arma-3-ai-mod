@@ -64,8 +64,6 @@ private _resting = []; // vehicles with crew of this group beside them (AIC_fnc_
         if (!isNull _own && {alive _own} && {!_filter || {_own in _known}}) then {
             _vehicles pushBackUnique _own;
             _resting pushBackUnique _own;
-            // (a commander in a seat to fire from counts like a passenger below: outside as well)
-            if (((_own getVariable ["AIC_restCrew", []]) findIf {(_x select 0) isEqualTo _unit && {_x param [3, false]}}) >= 0) then {_power = _power + 1 - (damage _unit)};
             continue;
         };
         _power = _power + (1 - (damage _unit));
@@ -100,9 +98,9 @@ _powerWeights params ["_armedValue", "_unarmedValue"];
     private _ourCrew = [];
     private _passengers = 0;
     {
-        _x params ["_crewUnit", "_role", "", "", ["_isPersonTurret", false]];
+        private _crewUnit = _x select 0;
         if (alive _crewUnit && {group _crewUnit isEqualTo _group}) then {
-            if (_role == "cargo" || {_isPersonTurret}) then {
+            if !([_veh, _x] call AIC_fnc_crewSeat) then {
                 // troops inside a vehicle nobody saw get out are unknown
                 if (_filter && {!(_crewUnit in _known)}) then {continue};
                 _passengers = _passengers + (1 - (damage _crewUnit));

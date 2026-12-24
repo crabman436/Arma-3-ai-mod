@@ -108,6 +108,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_broken_ride.sqf",
     "tests\t_recover_base.sqf",
     "tests\t_crew_lost.sqf",
+    "tests\t_crew_seats.sqf",
     "tests\t_crew_vehicle.sqf",
     "tests\t_held_driver.sqf",
     "tests\t_fall_back.sqf",

@@ -167,12 +167,10 @@ if (_type in ["MOTOR", "MECH", "ARMOR"]) then {
             };
         } forEach _alive;
         {
-            _x params ["_u", "_role", "", "_turretPath", ["_isPersonTurret", false]];
-            private _is = toLowerANSI _role;
-            // (the commander of a wheeled APC sits in a seat that fullCrew calls one to fire from, like a passenger's)
+            _x params ["_u", "_role", "", "_turretPath"];
             if (
-                _is in ["commander", "turret"]
-                && { !_isPersonTurret || { _is isEqualTo "commander" } }
+                (toLowerANSI _role) in ["commander", "turret"]
+                && { [_veh, _x] call AIC_fnc_crewSeat }
                 && { !alive _u }
                 && { _turretPath isEqualType [] }
                 && { !(_turretPath in _claimedPaths) }
