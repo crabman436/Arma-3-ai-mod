@@ -201,6 +201,8 @@ if (_fresh) then {
             // a ride that would go by air: the guns clear the way for the next one
             if (_preferHeli && { _near <= ([1100, 2200] select (_aa >= 2)) }) then { _site set ["wanted", time]; };
         } forEach ([_cmd] call AIC_fnc_airDefences);
+        // (no helicopter comes down in the enemy's sight)
+        if (!_heliBlocked) then { _heliBlocked = !([_cmd, _cargoPos] call AIC_fnc_airPickup); };
     };
     _queued = [_cmd] call AIC_fnc_queuedGroups;
     if !(_queued isEqualType createHashMap) then { _queued = createHashMap; };

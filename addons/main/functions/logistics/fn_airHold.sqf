@@ -67,7 +67,10 @@ if (
     || {count _stage < 2} || {count _drop < 2} || {(_drop distance2D _stage) > AIC_AIR_STAGE}
 ) exitWith {["the assault does not wait for it"] call _fnc_go};
 
-private _flight = (_veh distance2D _drop) / AIC_AIR_SPEED + AIC_AIR_LAND;
+// (the detour of AIC_fnc_flightPath takes its time too)
+private _via = _tRec getOrDefault ["airVia", []];
+private _way = if (_via isEqualTo []) then { _veh distance2D _drop } else { (_veh distance2D _via) + (_via distance2D _drop) };
+private _flight = _way / AIC_AIR_SPEED + AIC_AIR_LAND;
 _tRec set ["airFlight", _flight];
 if !("airSince" in _tRec) then {
     _tRec set ["airSince", time];

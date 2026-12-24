@@ -605,6 +605,7 @@ if (_isHeli) then {
 // a plane waits where it stands until everybody is aboard
 private _wpLoad = [_tGroup, -1];
 private _wpUnload = [_tGroup, -1];
+private _airVia = []; // the detour of a helicopter
 if (!_isPlane) then {
     _wpLoad = _tGroup addWaypoint [_pickupPos, 0];
     _wpLoad setWaypointType "LOAD";
@@ -627,7 +628,8 @@ if (!_isPlane) then {
 
     // around what is known to be hostile on the way
     if (_isHeli) then {
-        private _via = [_cmd, _pickupPos, _dropPos, _isPlane] call AIC_fnc_flightPath;
+        _airVia = [_cmd, _pickupPos, _dropPos, _isPlane, ([_cmd, "safeFlights"] call AIC_fnc_getSetting) isEqualTo true] call AIC_fnc_flightPath;
+        private _via = _airVia;
         if (_via isNotEqualTo []) then {
             private _wpVia = _tGroup addWaypoint [_via, 0];
             _wpVia setWaypointType "MOVE";
@@ -697,7 +699,8 @@ _tRec set ["paradrop", _isPlane];
 _tRec set ["paraLanding", false];
 _tRec deleteAt "ropeBusy";
 _tRec deleteAt "ropeTime";
-{ _tRec deleteAt _x; } forEach ["airSince", "airFlight", "airGone", "airCheck"];
+{ _tRec deleteAt _x; } forEach ["airSince", "airFlight", "airGone", "airCheck", "airStart"];
+_tRec set ["airVia", _airVia];
 _tRec set ["dzRunIn", +_runIn];
 _tRec set ["lastPos", getPosATL _tLeader];
 _tRec set ["lastMoveTime", time];
@@ -798,11 +801,12 @@ if (_finalTask isEqualTo "ATTACK" && { _objective isNotEqualTo "" }) then { [_cm
 // (round the places the enemy holds)
 if (!_isHeli && { !_isPlane }) then { [_cmd, _tGroup, _dropPos, _pickupPos, "wpUnload"] call AIC_fnc_safeRoads; };
 
-["%1: %2 (%3) picks up group %4 (%5 units) at %6, drop %7 (%8 m from target, %11), then %9 obj '%10'; it was %12", [
+["%1: %2 (%3) picks up group %4 (%5 units) at %6, drop %7 (%8 m from %13, %11), then %9 obj '%10'; it was %12", [
     _side, groupId _tGroup, typeOf _veh, groupId _cGroup, _cargoCount,
     _pickupPos apply { round _x }, _dropPos apply { round _x },
     round (_dropPos distance2D _dest), _finalTask, _objective,
-    if (_isHeli) then { toLowerANSI _insert + ([" landing", ""] select (_insert isEqualTo "ROPE")) } else { "ground" }, _was
+    if (_isHeli) then { toLowerANSI _insert + ([" landing", ""] select (_insert isEqualTo "ROPE")) } else { "ground" }, _was,
+    ["target", "the assembly area"] select ((_dest distance2D _finalPos) > 50)
 ]] call AIC_fnc_log;
 
 true

@@ -946,6 +946,28 @@ private _fnc_boardFallback = {
                 _tRec set ["rideFailTime", time];
                 _finals pushBack [_grp, _rec, "pickup called off, vehicle stuck", true];
             };
+            // a net under what AIC_fnc_rideGetIn cured (a pilot waits on his pad for men who
+            // have been ordered in): a helicopter still there is started once more, and called
+            // off while the squad is far away. The log says what state it was in. A squad near
+            // by walks up to it and gets in there (the fallback below)
+            private _onPad = _isHeli && { !_isRider } && { _aboard == 0 } && { _phaseAge > AIC_HELI_START } && { (_vPos distance2D _pickupPos) > 300 }
+                && { [_veh] call AIC_fnc_isLanded } && { ([_cmd, "safeFlights"] call AIC_fnc_getSetting) isEqualTo true };
+            if (_onPad && { !("airStart" in _tRec) }) then {
+                _tRec set ["airStart", time];
+                private _pilot = driver _veh;
+                private _state = [if (alive _pilot) then { "in" } else { "none" }, isEngineOn _veh, (fuel _veh) toFixed 2, (damage _veh) toFixed 2, _pilot checkAIFeature "MOVE", behaviour _pilot];
+                [_veh, "land", "NONE"] call AIC_fnc_do;
+                [_veh, "engineOn", true] call AIC_fnc_do;
+                if ((_tRec getOrDefault ["wpLoad", -1]) >= 0) then { [_tGroup, "setCurrentWaypoint", [_tGroup, _tRec get "wpLoad"]] call AIC_fnc_do; };
+                if (!isNull _pilot) then { [_pilot, "doMove", _pickupPos] call AIC_fnc_do; };
+                (["%1: %2 has not taken off for group %3 after %4 s, started again (pilot %5, engine %6, fuel %7, damage %8, moves %9, %10)",
+                    [_side, groupId _tGroup, groupId _grp, round _phaseAge] + _state]) call AIC_fnc_log;
+            };
+            if (_onPad && { (time - (_tRec get "airStart")) > AIC_HELI_NO_START } && { _dVeh > AIC_HELI_WALK }) exitWith {
+                [_veh, _grp] call _fnc_pruneLoadCargo;
+                _tRec set ["rideFailTime", time];
+                _finals pushBack [_grp, _rec, "pickup called off, the helicopter does not take off", true];
+            };
             // a transport never leaves without its troops
             private _iLoad = _tRec getOrDefault ["wpLoad", -1];
             if (_iLoad isEqualType 0 && { _iLoad >= 0 } && { (currentWaypoint _tGroup) > _iLoad }) then {
