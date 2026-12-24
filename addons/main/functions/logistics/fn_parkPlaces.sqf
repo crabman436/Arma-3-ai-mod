@@ -18,7 +18,8 @@
  *   A town has HOUSE and STREET sites, as many as it has houses for; a
  *   village one to a few. The sites are taken so that each is as far as
  *   possible from those before it. Nothing on a road, a runway or taxiway,
- *   steep or wet ground, in a wall or a tree, or within 20 m of a helipad.
+ *   steep or wet ground, in a wall or a tree, within 20 m of a helipad, or
+ *   in front of a door or the gate of a hangar (AIC_fnc_blocksDoor).
  *
  * Parameters:
  *   0: HASHMAP - objective record ("pos", "radius", "isBase")
@@ -127,7 +128,7 @@ for "_i" from 0 to ((count _houses) - 1) step _step do {
         _p = [_p select 0, _p select 1, 0];
         private _near = _p nearRoads AIC_PARK_ROAD;
         if (_near isEqualTo []) then {continue};
-        if ([_p] call _fnc_groundOk && {[_p, _hd + _along] call _fnc_clear} && {[_p] call _fnc_wayIn}) exitWith {
+        if ([_p] call _fnc_groundOk && {[_p, _hd + _along] call _fnc_clear} && {[_p] call _fnc_wayIn} && {!([_p, _hd + _along] call AIC_fnc_blocksDoor)}) exitWith {
             // nose towards the road, as far as the wall lets it
             private _rd = _p getDir (_near select 0);
             private _dir = _hd + _along;
@@ -148,7 +149,7 @@ if (!_isBase) then {
         {
             private _p = _m getPos [_w / 2 + 2, _dir + _x];
             _p = [_p select 0, _p select 1, 0];
-            if ([_p] call _fnc_groundOk && {[_p, _dir] call _fnc_clear} && {[_p] call _fnc_wayIn}) exitWith {
+            if ([_p] call _fnc_groundOk && {[_p, _dir] call _fnc_clear} && {[_p] call _fnc_wayIn} && {!([_p, _dir] call AIC_fnc_blocksDoor)}) exitWith {
                 _sites pushBack [_p, [[_p, [_dir, _dir + 180] select (_x < 0)]], "STREET", 0];
             };
         } forEach [90, -90];
@@ -168,7 +169,7 @@ if (_isBase || {_sites isEqualTo []}) then {
             {
                 private _p = _m getPos [_x, _face + 90];
                 _p = [_p select 0, _p select 1, 0];
-                if ([_p] call _fnc_groundOk && {(_p isFlatEmpty [3, -1, 0.3, 4, 0, false]) isNotEqualTo []} && {[_p, _face] call _fnc_clear}) then {_places pushBack [_p, (_face + 360) % 360]};
+                if ([_p] call _fnc_groundOk && {(_p isFlatEmpty [3, -1, 0.3, 4, 0, false]) isNotEqualTo []} && {[_p, _face] call _fnc_clear} && {!([_p, _face] call AIC_fnc_blocksDoor)}) then {_places pushBack [_p, (_face + 360) % 360]};
             } forEach [-4.25, 4.25, -12.75, 12.75];
             if (count _places < 3) then {continue};
             // a park belongs to something: a building or a road near by

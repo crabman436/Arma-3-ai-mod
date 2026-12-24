@@ -1340,7 +1340,8 @@ place on small sites read from the map (`spreadParking`): at an air base or
 another base in short rows of three or four near a building or a road and beside
 the buildings, armour, trucks and light vehicles in rows of their own; in a town
 beside the houses and on the verge of the streets; in a village one or two next
-to a house. Nothing parks on a road or a runway. Groups keep away from each
+to a house. Nothing parks on a road or a runway, in front of a door or before
+the gate of a hangar. Groups keep away from each
 other, the vehicles of one group stand together. With `spreadParking` off, a
 base has one motor pool instead: rows of places on open, flat ground.
 Helicopters use the helipads of the base, then invisible ones on open ground.
