@@ -487,6 +487,8 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `garrisonVehiclePosts` | true | Every vehicle of a garrison stands at a post of its own at the approaches of the place, mechanised squads dismount beside their APC (see "Bases and garrisons"); off: a vehicle group holds one road spot on the threatened side |
 | `vehiclePostsFixed` | true | Needs `garrisonVehiclePosts`. Those vehicles take their posts once and stay: each has one other post, and goes there only when the threat has stayed on another side of the place for a minute and a half; in a large place three in four cars hold posts instead of patrolling. Off: all of them get new posts whenever the nearest threat is on another side |
 | `defenceInDepth` | true | Squads in a large town fall back block by block under heavy pressure and the reserve can counter-attack lost blocks (see "Bases and garrisons"); off: a squad holds its block until its strength is down to `retreatThreshold` |
+| `runToPosts` | true | Men on their way to their positions run there also in a fight, unless an enemy is within 60 m; off: they go from cover to cover, which takes twice as long |
+| `steadyMarch` | true | Squads on a long way keep marching when they are only seen or shot at from far away, and march on after a fight; off: any contact ends the march for good |
 | `tradeBlocks` | true | Squads sent into a large town trade their blocks before they set out when that saves way (see "Bases and garrisons"); off: first come, first served |
 | `cacheDistance` | 2500 | Needs `manageDynSim`. Parked squads this far (m) from every player and enemy are stored as data, their men come back at 0.75 x this distance; 0 = off (see "Unit caching") |
 | `useHeadlessClients` | true | Hand ground groups to connected headless clients, so their AI runs on other CPU cores (see "Headless clients") |
@@ -701,6 +703,9 @@ from 350 m away every man goes straight to his own position:
   squads do not stack up. Before they set out, squads trade blocks when that
   saves way (`tradeBlocks`), so they do not walk past each other. A squad takes
   its positions within 80 m of the middle of its block.
+- When the enemy is there while the men are still on their way to their windows
+  and roofs, they **run** there (`runToPosts`) instead of creeping from cover to
+  cover, unless he is within 60 m of them.
 - A **large place with few houses** (an airfield: more than 200 m from its
   middle to the edge) is
   held in layers. The commander reads the place once: how far out the houses
@@ -1074,6 +1079,10 @@ kilometres, and vehicles stay on the roads in column with their lead vehicle
 held back so the rest keep up. The march ends 400 m from the target, at the
 assembly area, or as soon as the group is engaged or knows of enemies within
 500 m, and everything goes back to normal.
+A squad on foot is steadier than that (`steadyMarch`): being seen, or shot at
+from far away, does not stop it. It ends its march for an enemy within 250 m (an
+armed vehicle: 500 m) or when it loses a man, and then at once, so that the men
+take cover. When there has been no such contact for 40 s it marches on.
 
 Positions come from the engine's own terrain scoring: landing zones on open
 flat ground, assembly areas in woods and folds, flanking points through cover,
@@ -2423,8 +2432,9 @@ from the RPT:
   `t_cache`, `t_assault`, tanks in twos (`t_armour_pairs`), `t_posts`, `t_recover`, `t_lz`, `t_support`,
   `t_i05_loadout` (per-vehicle loadout/AA cache invalidation and refresh, no anti-air vehicle without anti-air missiles),
   `t_setidle`, `t_fires` (one battery per HE mission, vehicles' covering fire),
-  `t_hc_march` (march resumed after a handover), `t_player` (the headless
-  client plays a soldier: F01, F10, F11 and F12 with a real player; both need `HC=1`), `t_enemy_power`,
+  `t_hc_march` (march resumed after a handover), `t_hc_fire` (fire at a
+  marching squad on a client), `t_player` (the headless
+  client plays a soldier: F01, F10, F11 and F12 with a real player; all three need `HC=1`), `t_enemy_power`,
   `t_air_requests` (one fighter per aircraft, gunships before ground targets), `t_ride_phase`, `t_broken_ride`,
   `t_recover_base` (a base that falls with squads on their way to it),
   `t_crew_lost` (pilots and drivers without their vehicle go home instead of attacking on foot),
@@ -2448,6 +2458,8 @@ from the RPT:
   (`t_f20_lz_home`), a squad joined into another (`t_emptied`), vehicles that
   keep each other waiting (`t_jam`),
   squads that trade blocks of a town to save way (`t_trade`),
+  squads that keep marching under fire from far away (`t_steady`),
+  men who run to their positions in a fight (`t_post_run`),
   groups that leave command (`t_letgo`),
   what guns and aircraft spend their time on (`t_firesupport`), all batteries
   before an assault and in front of a held place (`t_fire_plan`),

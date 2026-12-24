@@ -143,6 +143,11 @@
 // this long at most (AIC_fnc_postWatch)
 #define AIC_POST_LOOK 0.5
 #define AIC_POST_WATCH_MAX 600
+// in a fight a man runs to his position unless an enemy seen in the last OLD s is within FAR m;
+// NEAR m when he runs already (AIC_fnc_postRun)
+#define AIC_POST_RUN_NEAR 60
+#define AIC_POST_RUN_FAR 90
+#define AIC_POST_RUN_OLD 60
 // who stands below his position for this long (s), or has stopped near it for
 // this long, cannot get to it; he gets another one this many times at most, in a building this near (m). Failures
 // below this height (m) say nothing about the building (AIC_fnc_nextPost)
@@ -675,6 +680,12 @@
 // on roads in column); it ends this close to the target (m)
 #define AIC_MARCH_RANGE 600
 #define AIC_MARCH_END 400
+// a squad on foot ends it for an enemy this near (m; an armed vehicle), or for a man lost in the last
+// LOSS s, not for fire from further away; HALT s without such contact and it marches on (AIC_fnc_marchContact)
+#define AIC_MARCH_CONTACT 250
+#define AIC_MARCH_CONTACT_VEH 500
+#define AIC_MARCH_LOSS 30
+#define AIC_MARCH_HALT 40
 // column spacing (m) and the lead vehicle's speed limit (km/h) of a convoy
 #define AIC_CONVOY_SEPARATION 35
 #define AIC_CONVOY_SPEED 70

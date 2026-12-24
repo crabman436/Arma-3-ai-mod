@@ -33,5 +33,6 @@ if (((units _group) findIf {_x getVariable ["AIC_helping", false]}) >= 0) exitWi
 // (as before a hand-over; AIC_fnc_registerGroups puts the rest right once it is here)
 [_group, false] call AIC_fnc_setMarch;
 [_group, true] call AIC_fnc_garrisonPath;
+{[_x, false] call AIC_fnc_postRun} forEach (units _group);
 _group setGroupOwner 2;
 false
