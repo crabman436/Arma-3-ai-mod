@@ -70,6 +70,15 @@ _set set ["huntIntruders", false];
 _n = [_c] call AIC_fnc_huntCycle;
 [_id, _n == 0, format ["with the setting off nobody goes (%1)", _n]] call AIC_T_check;
 _set set ["huntIntruders", true];
+// the one who was seen is dead, of the others of his group nobody knows
+private _fallen = _foe createUnit ["O_Soldier_F", [120, 60] call AIC_T_at, [], 0, "NONE"];
+_fallen setDamage 1;
+[3, "INF"] call _fnc_known;
+((_c get "knownEnemies") select 0) set ["known", [_fallen]];
+_obj set ["alarmTargets", [_fallen]];
+_n = [_c] call AIC_fnc_huntCycle;
+[_id, _n == 0, format ["who was seen is dead: nobody leaves his post for him (%1)", _n]] call AIC_T_check;
+_obj set ["alarmTargets", [_car]];
 
 // --- the report is still on its way to the general: who raised the alarm knows of him all the same --------
 _c set ["knownEnemies", []];

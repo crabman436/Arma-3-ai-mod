@@ -60,6 +60,9 @@ private _known = [];
     private _g = _x getOrDefault ["group", grpNull];
     private _type = _x getOrDefault ["type", ""];
     if (count _p < 2 || {isNull _g} || {_type in ["HELI", "PLANE", "NAVAL"]} || {(_now - (_x getOrDefault ["lastSeen", -1e6])) > AIC_HUNT_FRESH}) then {continue};
+    // (nobody is left of those who were seen: the report outlives them, and there is nobody to go after)
+    private _met = _x getOrDefault ["known", []];
+    if (_met isNotEqualTo [] && {((units _g) findIf {alive _x && {!captive _x} && {_x in _met || {(vehicle _x) in _met}}}) < 0}) then {continue};
     _known pushBack [_p, _type, [_type, _x getOrDefault ["power", 0]] call _fnc_weight, _g];
 } forEach (_cmd getOrDefault ["knownEnemies", []]);
 
@@ -92,7 +95,7 @@ private _sent = 0;
         private _all = +_known;
         private _have = _all apply {_x select 3};
         {
-            if (isNull _x || {!alive _x} || {captive _x} || {_x isKindOf "Air"}) then {continue};
+            if (isNull _x || {!alive _x} || {captive _x} || {_x isKindOf "Air"} || {((crew _x) findIf {alive _x}) < 0}) then {continue};
             private _g = group effectiveCommander _x;
             if (isNull _g || {_g in _have}) then {continue};
             _have pushBack _g;
