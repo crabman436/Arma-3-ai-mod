@@ -365,7 +365,7 @@ when, repeated only after `AIC_REPORT_HOLD_REPEAT` s, and `"reserves"`),
 | Key | Default | Meaning |
 |---|---|---|
 | `"loopInterval"` | 30 | seconds between commander cycles |
-| `"openingSlice"` | 0.05 | s of orders given in one unscheduled go in the first cycle (`"opening"`), one order at least, then `sleep 0.001`: the plan's orders (`AIC_fnc_commanderCycle`) and step 4 of `AIC_fnc_garrisonCycle`, which then runs scheduled; 0: each of the two in one go |
+| `"openingSlice"` | 0.05 | s of orders given in one unscheduled go in the first cycle (`"opening"`), one order at least, then `sleep 0.001`: the plan's orders and the groups of `AIC_fnc_monitorOrders` (`AIC_fnc_commanderCycle`) and step 4 of `AIC_fnc_garrisonCycle`, which then runs scheduled; 0: each of the three in one go |
 | `"cycleSlice"` | 0 | s of its own a cycle after the opening has in each frame, at most `AIC_CYCLE_SLICE_MAX`: its steps run unscheduled, in the same sequence, from an "EachFrame" handler (`AIC_fnc_runSteps`); 0: they run in the time all scheduled scripts share |
 | `"aggression"` | 0.5 | 0..1, biases stance toward attack |
 | `"retreatThreshold"` | 0.3 | group strength below which it retreats to its rally point (`AIC_fnc_rallyPoint`: the nearest held place behind it, else HQ; aircraft to HQ) |

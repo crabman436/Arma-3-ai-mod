@@ -81,7 +81,7 @@ private _opening = canSuspend && { (_cmd getOrDefault ["opening", false]) isEqua
 private _slice = if (_opening) then { [_cmd, "openingSlice"] call AIC_fnc_getSetting } else { 0 };
 private _own = if (canSuspend && { !_opening }) then { ([_cmd, "cycleSlice"] call AIC_fnc_getSetting) min AIC_CYCLE_SLICE_MAX } else { 0 };
 private _todo = [];
-// (the steps that can stop half-way and go on in the next frame: when, and where they were. Only with "cycleSlice")
+// (the steps that can stop half-way and go on in the next frame: when, and where they were. With "cycleSlice", and monitorOrders in the opening)
 private _end = 0;
 private _state = [];
 private _infPlan = [];
@@ -272,10 +272,30 @@ if (_opening && { _slice > 0 }) then { call (_garrisons select 1); if (_prof) th
 ["tradeBlocks", { [_cmd] call AIC_fnc_tradeBlocks }]
 ] call _fnc_steps;
 
-[ // --- the fifth: what follows up on orders
+private _follow = [ // --- the fifth: what follows up on orders
 // 10. follow up on running orders
 ["freeVehicles", { [_cmd] call AIC_fnc_freeVehicles }],
-["monitorOrders", { [_cmd, _end, _state] call AIC_fnc_monitorOrders }],
+["monitorOrders", { [_cmd, _end, _state] call AIC_fnc_monitorOrders }]
+];
+if (_opening && { _slice > 0 }) then {
+    // (every squad of the garrisons gets its places in the houses now: in slices, like the orders)
+    [_follow select 0] call _fnc_steps;
+    // (never more slices than groups)
+    for "_i" from 0 to (count (_cmd getOrDefault ["groupData", createHashMap])) do {
+        isNil {
+            _end = diag_tickTime + _slice;
+            call ((_follow select 1) select 1);
+        };
+        sleep 0.001;
+        if (_state isEqualTo []) then { break };
+    };
+    _end = 0;
+    _state resize 0;
+    if (_prof) then { ["monitorOrders"] call _fnc_prof; };
+} else {
+    _follow call _fnc_steps;
+};
+[
 ["launcherPosts", { [_cmd] call AIC_fnc_launcherPosts }],
 ["assaultCycle", { [_cmd] call AIC_fnc_assaultCycle }],
 
