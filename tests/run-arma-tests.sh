@@ -74,12 +74,45 @@ STATUS=0
 TOTAL_RUNS=0
 PID=""
 HPIDS=""
+# Ends process $1 (a number of Git Bash), but only if Windows says that it is a game of this run: arma3server_x64.exe with
+# this run's profile folder and port in its command line. A number may belong to another program by now. PowerShell
+# holds the process open while it looks, so that its number cannot go to another one in between. Anything else, or
+# no answer: nothing is ended, and the log says so. Returns 0 when the process is ended or gone, 1 when it was left alone
+end_game() {
+    local WP_ SAID_="" TRY_
+    WP_="$(cat "/proc/$1/winpid" 2>/dev/null || true)"
+    if [ -z "$WP_" ]; then echo "== process $1 is gone already, nothing ended"; return 0; fi
+    for TRY_ in 1 2; do
+        SAID_="$(AIC_END_PID="$WP_" AIC_END_DIR="$(W "$PROFILE")" AIC_END_PORT="-port=2402" powershell.exe -NoProfile -NonInteractive -Command '
+            $h = Get-Process -Id $env:AIC_END_PID -ErrorAction SilentlyContinue
+            if (-not $h) { "gone already, nothing ended"; exit }
+            try { $null = $h.Handle } catch { "cannot be opened, left alone"; exit }
+            $p = Get-CimInstance Win32_Process -Filter "ProcessId=$($env:AIC_END_PID)" -ErrorAction SilentlyContinue
+            if (-not $p -or -not $p.CommandLine) { "its command line cannot be read, left alone"; exit }
+            $dir = $env:AIC_END_DIR -and $p.CommandLine.IndexOf($env:AIC_END_DIR, [StringComparison]::OrdinalIgnoreCase) -ge 0
+            $port = ($p.CommandLine + " ") -match ([regex]::Escape($env:AIC_END_PORT) + "[\s\x22]")
+            if ($p.Name -ne "arma3server_x64.exe" -or -not $dir -or -not $port) { "$($p.Name) is not a game of this run (folder $dir, port $port), left alone"; exit }
+            try { $h.Kill(); $null = $h.WaitForExit(10000); "ended" } catch { "could not be ended, left alone" }
+        ' 2>/dev/null | tr -d '\r' | head -1 || true)"
+        if [ -n "$SAID_" ]; then break; fi
+    done
+    echo "== process $1 (Windows $WP_): ${SAID_:-no answer, left alone}"
+    case "$SAID_" in ended|gone*) return 0 ;; *) return 1 ;; esac
+}
+# ends headless client process $1 and forgets its number once it is ended or gone
+end_client() {
+    local P_ LEFT_=""
+    end_game "$1" || return 1
+    wait "$1" 2>/dev/null || true
+    for P_ in $HPIDS; do
+        if [ "$P_" != "$1" ]; then LEFT_="${LEFT_:+$LEFT_ }$P_"; fi
+    done
+    HPIDS="$LEFT_"
+}
 cleanup_procs() {
     for P in $HPIDS $PID; do
         [ -z "$P" ] && continue
-        WPID="$(cat "/proc/$P/winpid" 2>/dev/null || true)"
-        if [ -n "$WPID" ]; then taskkill //F //PID "$WPID" >/dev/null 2>&1 || true; fi
-        kill "$P" 2>/dev/null || true
+        end_game "$P" || true
     done
     HPIDS=""
     PID=""
@@ -154,16 +187,8 @@ CFG
                 done
                 echo "== headless client $i (try $TRY): ${HSTATE:-timed out}"
                 if [ "$HSTATE" = in ]; then break; fi
-                WP="$(cat "/proc/$HP/winpid" 2>/dev/null || true)"
-                if [ -n "$WP" ]; then taskkill //F //PID "$WP" >/dev/null 2>&1 || true; fi
-                kill "$HP" 2>/dev/null || true
-                wait "$HP" 2>/dev/null || true
+                end_client "$HP" || true
                 sleep 1
-                _NEW_HPIDS=""
-                for _P in $HPIDS; do
-                    if [ "$_P" != "$HP" ]; then _NEW_HPIDS="${_NEW_HPIDS:+$_NEW_HPIDS }$_P"; fi
-                done
-                HPIDS="$_NEW_HPIDS"
             done
             if [ "$HSTATE" != in ]; then
                 echo "headless client $i failed to join mission (state: ${HSTATE:-timed out})" >&2
