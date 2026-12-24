@@ -1357,6 +1357,11 @@
 // guns that fired are located, m that position is off at most, s between two
 // answers, rounds a gun, s after which a report is worth nothing
 #define AIC_GUN_DRIVE 400
+// a mortar whose crew is dead (AIC_fnc_manMortars): s it stands empty first (its crew was hit where it stands),
+// m to the squad that gives another one, m round it in which no enemy is known
+#define AIC_MORTAR_EMPTY 180
+#define AIC_MORTAR_NEAR 400
+#define AIC_MORTAR_CALM 500
 #define AIC_GUN_WALK 120
 #define AIC_GUN_AREA 300
 #define AIC_GUN_STAY 75

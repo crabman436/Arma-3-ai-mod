@@ -318,7 +318,8 @@ In a held place:
   guns face it from the start and vehicles keep clear of it. Nobody attacks it
   because of that.
 - **Guns stay manned** (`keepGunsManned`): when the man at a gun of an attacked
-  place is dead or gone, another one takes it over after about 20 seconds.
+  place is dead or gone, another one takes it over after about 20 seconds. A
+  mortar whose crew is dead gets two men of a squad near by after three minutes.
 - **Defenders hold out in houses** (`holdHouses`): a squad in the houses of its
   own place stands more losses. When it has had enough it takes the next block
   or stays inside until the way out is free, instead of running over the
@@ -786,7 +787,7 @@ This is too late for what he does when he starts, such as `readyFromStart`.
 | `garrisonPerPriority` | 8 |  | Desired garrison power per point of objective priority (a base's guard is twice this) |
 | `garrisonMovesPerCycle` | 2 |  | Maximum garrison transfers ordered per cycle |
 | `garrisonManStatics` | true | Garrisons man static weapons | Infantry garrisons man empty static weapons in their area |
-| `keepGunsManned` | true |  | Needs `garrisonManStatics`. In a place under attack a static weapon whose gunner is dead, or whose squad has left, gets another man within 100 m after about 20 s, and the men for the guns come from different squads. Off: it stays empty until a squad takes up its positions anew |
+| `keepGunsManned` | true |  | Needs `garrisonManStatics`. In a place under attack a static weapon whose gunner is dead, or whose squad has left, gets another man within 100 m after about 20 s, and the men for the guns come from different squads. A mortar without a crew gets two men of a squad within 400 m after three minutes when no enemy is known within 500 m, and that twice at most (needs `dynamicSquads`). Off: it stays empty until a squad takes up its positions anew |
 | `windowPosts` | true |  | Men in houses take positions from which they see out, and each looks out of his own side of the house; off: the highest positions, everybody faces the same way, a wall or not |
 | `rolePosts` | true |  | In a garrison riflemen man the static weapons, a marksman or a rifleman stands sentry, machine gunners and men with launchers get the places towards the enemy, the medic stays inside; off: everybody as he comes |
 | `launcherPosts` | false |  | Off for now (see the known limits under "What is new"). An anti-tank man of a garrison goes to a window from which he sees the enemy's vehicle, fires, and takes another one for the next rocket; off: he fires only at what passes his own window |
@@ -3209,7 +3210,7 @@ from the RPT:
   an alarm that comes before the attack (`t_early_alarm`), for what the sentries see and not for what they
   remember (`t_sentry_news`), and the help that
   sets out with it (`t_alarm_help`),
-  guns that stay manned (`t_keep_guns`), a place that keeps its posts when it
+  guns that stay manned (`t_keep_guns`), a mortar that gets another crew (`t_mortar_crew`), a place that keeps its posts when it
   sends squads away (`t_keep_posts`),
   the guns left behind in a town just taken get men and it is dug in soon (`t_take_over`),
   who stays in a town just taken and who goes on at once (`t_settle_in`),
@@ -3376,7 +3377,7 @@ and for a second and a half at most. Each cycle runs these steps in order:
 | 7c | Town defence | `townDefence` | Squads in a town fall back block by block and counter-attack lost blocks (if `defenceInDepth`) |
 | 7d | Help | `helpCycle` | Groups on their way to a place that has fallen or will not hold gather and go in together (if `helpTogether`) |
 | 8 | Plan + orders | `garrisonCycle` (homes only), `allocateForces`, `queueOrder`, `drainOrders` | Assigns homes first, plans assignments (ATTACK, DEFEND, PATROL, RETREAT, RECON, ...), queues delayed orders (`orderDelay`, infantry first), and issues due orders through `issueOrder` |
-| 9 | Garrisons & logistics | `garrisonCycle`, `manGuns`, `garrisonLife`, `baseLife`, `transportCycle`, `ridesAhead`, `frontTrucks`, `secureCycle`, `recoverCycle`, `airliftCycle`, `towCycle`, `resupplyCycle`, `woundedCycle`, `surrenderCycle`, `squadAmmoCycle`, `convoyCycle`, `supplyCycle`, `depotCycle`, `needCycle`, `readyStart` (first cycle only), `fortifyCycle`, `ambushCycle`, `mineCycle`, `lookoutCycle`, `droneCycle`, `feintCycle` | Garrison refills and stand-to; men off duty where it is quiet, crews beside their parked vehicles; vehicle/helicopter transport rides; places just taken searched and worn-out squads relieved; broken-group rally/recovery/refills; inter-airfield plane airlifts; disabled vehicles towed home; vehicles that run low sent to a supply point; the wounded treated and fetched, prisoners taken, squads filled up with ammunition; convoys between bases (if `limitedSupplies`); repair/fuel/ammo supply trucks; objective fortifications/service points; ambush teams, mines laid and cleared, lookouts, scout drones and feints |
+| 9 | Garrisons & logistics | `garrisonCycle`, `manGuns`, `manMortars`, `garrisonLife`, `baseLife`, `transportCycle`, `ridesAhead`, `frontTrucks`, `secureCycle`, `recoverCycle`, `airliftCycle`, `towCycle`, `resupplyCycle`, `woundedCycle`, `surrenderCycle`, `squadAmmoCycle`, `convoyCycle`, `supplyCycle`, `depotCycle`, `needCycle`, `readyStart` (first cycle only), `fortifyCycle`, `ambushCycle`, `mineCycle`, `lookoutCycle`, `droneCycle`, `feintCycle` | Garrison refills and stand-to; men off duty where it is quiet, crews beside their parked vehicles; vehicle/helicopter transport rides; places just taken searched and worn-out squads relieved; broken-group rally/recovery/refills; inter-airfield plane airlifts; disabled vehicles towed home; vehicles that run low sent to a supply point; the wounded treated and fetched, prisoners taken, squads filled up with ammunition; convoys between bases (if `limitedSupplies`); repair/fuel/ammo supply trucks; objective fortifications/service points; ambush teams, mines laid and cleared, lookouts, scout drones and feints |
 | 9a | Short ways | `tradeBlocks` | Squads just sent into a large town trade their blocks when that saves way (if `tradeBlocks`) |
 | 10 | Follow-up | `freeVehicles`, `monitorOrders` (`setIdle`), `launcherPosts`, `assaultCycle` | Stuck vehicles freed, finished tasks reset to IDLE (`AIC_fnc_setIdle`), stuck groups re-issued, garrisons placed, and staged assaults started/escalated/called off |
 | 10a | Squads | `teamCycle`, `spreadCycle` | Teams of one squad and remnants merge again, bunched-up infantry spreads out (if `dynamicSquads` / `spreadGroups`) |
