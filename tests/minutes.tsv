@@ -97,6 +97,7 @@ t_life	10.0
 t_lookout	13.9
 t_lz	0.1
 t_main_squads	0.1
+t_medic_way	2.4
 t_messages	0.1
 t_module	0.0
 t_module_sides	0.1

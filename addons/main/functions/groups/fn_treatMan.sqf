@@ -13,10 +13,12 @@
  *   to the side when something is in the way. When the point is given up
  *   meanwhile (the enemy is near it) he goes on to another one; without one,
  *   or when his squad drives off or falls back, he puts the man down.
- *   He gives up when he is hit himself, or cannot get there in 60 s. One who
+ *   He gives up when he is hit himself, or is not there in 60 s and has come no
+ *   nearer for AIC_WOUND_STALL s (the way round a fence may be long), after
+ *   three times as long in any case. One who
  *   comes from farther away (AIC_fnc_woundedSearch) runs (AIC_fnc_postRun), has
- *   half a second for every metre, and turns round when his squad drives off
- *   or falls back. A new order calls everybody back to his leader: he goes on,
+ *   half a second for every metre instead of the 60 s, and turns round when his squad drives off
+ *   or falls back. One who is off duty (AIC_fnc_lifeWatch) need not walk any more. A new order calls everybody back to his leader: he goes on,
  *   unless it takes his squad away from here and the man is of another one.
  *   How such a trip ended stands in the log and in the entry key "tripEnd":
  *   "reached him", "called back", "too late", "helper lost" (dead or down
@@ -56,8 +58,11 @@ private _able = {alive _h && {alive _u} && {(_h getVariable ["AIC_down", -1]) < 
 private _task = {((_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue (group _h), createHashMap]) getOrDefault ["task", ""]};
 private _far = (_h distance2D _u) > AIC_WOUND_HELP;
 private _limit = 60 max ((_h distance2D _u) * 0.5);
+if ((_h getVariable ["AIC_lifePost", []]) isNotEqualTo []) then {[_h, "batch", [["setCombatBehaviour", "AWARE"], ["forceWalk", false]]] call AIC_fnc_do};
 if (_far) then {[_h, true] call AIC_fnc_postRun};
 private _way = _h distance2D _u;
+private _near = _way;
+private _nearAt = time;
 private _squad = groupId (group _h);
 [_h, "doMove", getPosATL _u] call AIC_fnc_do;
 private _t = time;
@@ -75,7 +80,8 @@ waitUntil {
             };
         } else {_off = true};
     };
-    _off || {!(call _able)} || {(_h distance _u) < 3} || {(time - _t) > _limit} || {_far && {(call _task) in ["TRANSPORTED", "RETREAT"]}}
+    if ((_h distance2D _u) < _near - 3) then {_near = _h distance2D _u; _nearAt = time};
+    _off || {!(call _able)} || {(_h distance _u) < 3} || {(time - _t) > _limit && {(time - _nearAt) > AIC_WOUND_STALL || {(time - _t) > 3 * _limit}}} || {_far && {(call _task) in ["TRANSPORTED", "RETREAT"]}}
 };
 if (_far) then {
     [_h, false] call AIC_fnc_postRun;

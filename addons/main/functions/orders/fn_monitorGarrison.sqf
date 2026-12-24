@@ -80,7 +80,7 @@ if (_valid && {(_rec getOrDefault ["garrisonDone", false]) isEqualTo true}) exit
     // (AIC_fnc_garrisonPath; whoever moved keeps his pathfinding)
     if (_holdPath && {(time - (_rec getOrDefault ["lastEngaged", -1e6])) > AIC_PATH_CALM}) then {
         private _back = (units _group) select {
-            alive _x && {!(_x getVariable ["AIC_pathOff", false])}
+            alive _x && {!(_x getVariable ["AIC_pathOff", false])} && {!(_x getVariable ["AIC_helping", false])}
             && {private _s = _x getVariable ["AIC_garrisonSpot", []]; _s isNotEqualTo [] && {((ASLToAGL getPosASL _x) distance _s) < 3}}
         };
         if (_back isNotEqualTo []) then {[_group, false, _back] call AIC_fnc_garrisonPath};

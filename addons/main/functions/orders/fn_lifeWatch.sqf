@@ -116,6 +116,12 @@ while {(call _fnc_on) && {(time - _start) < AIC_LIFE_SHIFT} && {(call _fnc_mine)
         _all = _all - _gone;
         _going = _going select {!((_x select 0) in _gone)};
     };
+    // called to a wounded man (AIC_fnc_treatMan): he neither sits down nor walks his round
+    private _helps = _all select {_x getVariable ["AIC_helping", false]};
+    if (_helps isNotEqualTo []) then {
+        _pair = _pair - _helps;
+        _going = _going select {!((_x select 0) in _helps)};
+    };
     // sit down once there
     {
         _x params ["_man", "_p", "_until"];

@@ -3218,7 +3218,7 @@ from the RPT:
   fought over (`t_contested`), late reports
   (`t_reports`), what a mission maker is told about his mistakes (`t_notes`), squads whose records a loaded game has lost (`t_after_load`),
   wounded men (`t_wounded`, `t_wounded_edges`, `t_player_treats`), helpers from farther away
-  (`t_wounded_search`) and their collecting point (`t_wounded_point`), men who lie unconscious for another mod (`t_out_cold`),
+  (`t_wounded_search`), what kept a medic from getting there (`t_medic_way`) and their collecting point (`t_wounded_point`), men who lie unconscious for another mod (`t_out_cold`),
   ammunition (`t_ammo`, before an attack `t_ammo_attack`), vehicles that are
   repaired before the next attack (`t_repair_first`), supply trucks with
   ACE3 (`t_truck_cargo`), surrender

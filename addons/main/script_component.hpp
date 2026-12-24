@@ -1278,7 +1278,7 @@
 // badly wounded men (AIC_fnc_manHit, AIC_fnc_woundedCycle): share of the hits that
 // would kill, damage that always kills, s in which the rest of the burst does
 // nothing, s until they die (untreated; bandaged), m for a helper, s his squad was
-// not hit, m and s they are carried
+// not hit, m and s they are carried, s without coming nearer after which a helper who is late gives up
 #define AIC_WOUND_SHARE 0.6
 #define AIC_WOUND_FATAL 3
 #define AIC_WOUND_GRACE 3
@@ -1288,6 +1288,7 @@
 #define AIC_WOUND_CALM 20
 #define AIC_WOUND_CARRY 60
 #define AIC_WOUND_CARRY_TIME 40
+#define AIC_WOUND_STALL 20
 // a helper from farther away (AIC_fnc_woundedSearch): m from another squad, m from his own whatever it does, s he has lain
 // there, s that squad was not hit, m round him and round the middle of the way without a known enemy, men it needs, m a medic
 // is worth, tries for one man
