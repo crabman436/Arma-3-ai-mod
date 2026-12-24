@@ -79,6 +79,7 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F36](#f36) | BUG | P2 | A small army sends the squads of its main attack to another place while the scout is out |
 | [F37](#f37) | BUG | P1 | A gun is set up inside a house, blows up and kills its gunner |
 | [F38](#f38) | BUG | P2 | A small army that has beaten the other one does not go and take its base |
+| [F39](#f39) | BUG | P2 | The squad next to a village under attack marches off to the main attack |
 | [R06](#r06) | INVESTIGATION | P2 | Three men died in an APC while it was being freed |
 | [F32](#f32) | BUG | P2 | An attack that is winning is called off after 30 minutes |
 | [F33](#f33) | BUG | P3 | A supporting attack can go in although the main one was just found too weak |
@@ -2735,7 +2736,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_PROGRESS |
+| Status | FIXED |
 | Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
 | Last updated | 2026-12-24 |
 | Confidence | Seen in two battles, the published state and the newest one |
@@ -2743,14 +2744,14 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | `894f0010b` |
-| Work branch / PR | `claude/playable` / — |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
+| Work branch / PR | `claude/playable` / [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215) |
+| Fixed on / by | 2026-12-24 / Claude (Opus 5.6) |
+| Fix commit / PR | `ae2f3325b` / [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215) |
 | Verified on / by | — / — |
 | Verified commit / environment / evidence | — / — / — |
 | Related records | — |
 
-- [ ] Implementation or resolution landed and is linked.
+- [x] Implementation or resolution landed and is linked.
 - [ ] Acceptance checks passed and verification evidence is linked.
 
 **Problem / impact:** with a few squads a side both generals give no order at all, for as long as the battle runs. Every place wants a fixed garrison (16 power for a base, 8 per point of priority), a mission with automatic objectives has a base and two or three places on the same spot, and together they want more than the whole army. No place has a squad to spare, so nobody may leave.
@@ -2770,6 +2771,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created → IN_PROGRESS | Repair and test written. |
+| 2026-12-24 | Claude (Opus 5.6) | IN_PROGRESS → FIXED | Repair `ae2f3325b`, test `t_small_army` 6 of 6. In `aic_play.Stratis` both sides leave their bases in the first minutes, a place changes hands and the sides fight. A repair is FIXED here, not VERIFIED: the runs were made by the one who wrote it. |
 
 <a id="f36"></a>
 
@@ -2778,7 +2780,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_PROGRESS |
+| Status | FIXED |
 | Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
 | Last updated | 2026-12-24 |
 | Confidence | Seen in one battle, the cause read in the source |
@@ -2786,14 +2788,14 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | `894f0010b` |
-| Work branch / PR | `claude/playable` / — |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
+| Work branch / PR | `claude/playable` / [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215) |
+| Fixed on / by | 2026-12-24 / Claude (Opus 5.6) |
+| Fix commit / PR | `b60dd9310` / [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215) |
 | Verified on / by | — / — |
 | Verified commit / environment / evidence | — / — / — |
 | Related records | F33, F35 |
 
-- [ ] Implementation or resolution landed and is linked.
+- [x] Implementation or resolution landed and is linked.
 - [ ] Acceptance checks passed and verification evidence is linked.
 
 **Problem / impact:** the main attack of an operation waits until a scout has looked at its place. In the same cycle the supporting attacks were staffed with all squads that were free. When the scout reported, nobody was left for the main attack; ten minutes later the operation gave it up ("nobody can be spared").
@@ -2812,6 +2814,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created → IN_PROGRESS | Repair and test written. |
+| 2026-12-24 | Claude (Opus 5.6) | IN_PROGRESS → FIXED | Repair `b60dd9310`, test `t_main_squads` 5 of 5. |
 
 <a id="f37"></a>
 
@@ -2820,7 +2823,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_PROGRESS |
+| Status | FIXED |
 | Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
 | Last updated | 2026-12-24 |
 | Confidence | Seen in five battles, the cause measured in a probe |
@@ -2828,14 +2831,14 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | `894f0010b` |
-| Work branch / PR | `claude/playable` / — |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
+| Work branch / PR | `claude/playable` / [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215) |
+| Fixed on / by | 2026-12-24 / Claude (Opus 5.6) |
+| Fix commit / PR | `7ffbb4a34` / [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215) |
 | Verified on / by | — / — |
 | Verified commit / environment / evidence | — / — / — |
 | Related records | F34, R06 |
 
-- [ ] Implementation or resolution landed and is linked.
+- [x] Implementation or resolution landed and is linked.
 - [ ] Acceptance checks passed and verification evidence is linked.
 
 **Problem / impact:** five seconds after the start of the small battle an anti-tank gun of the mod in Agia Marina blew up with its gunner. The place of a gun was checked by its distance to the middle of a house (4 m); the walls of a large house reach farther than that. The engine throws what is set into something solid.
@@ -2855,6 +2858,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created → IN_PROGRESS | Repair and test written, red on the old code (7 rows), green once. |
+| 2026-12-24 | Claude (Opus 5.6) | IN_PROGRESS → FIXED | Repair `7ffbb4a34`. `t_nothing_blows_up` in `aic_play.Stratis` red on the old code (7 rows), 12 of 12 with the repair. Still open: the place of the command post (`fn_postPlace.sqf`) is checked by the distance to the middle of a house only. |
 
 <a id="f38"></a>
 
@@ -2871,7 +2875,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | `894f0010b` |
-| Work branch / PR | `claude/playable` / — |
+| Work branch / PR | — / — |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
 | Verified on / by | — / — |
@@ -2897,6 +2901,50 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created → OPEN | Not repaired. |
 
+<a id="f39"></a>
+
+### F39 · P2 · The squad next to a village under attack marches off to the main attack
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | FIXED |
+| Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
+| Last updated | 2026-12-24 |
+| Confidence | Seen in a test, the plan read from the log |
+| Owner / claim token | Claude (Opus 5.6) / `claude/playable` |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `a52f7f07a` |
+| Work branch / PR | `claude/playable` / [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215) |
+| Fixed on / by | 2026-12-24 / Claude (Opus 5.6) |
+| Fix commit / PR | [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215) |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F38 |
+
+- [x] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** a squad on a small post of its own (record key `"outpost"`) stands 500 m from a village the enemy attacks. The general sends it to the main attack 3.9 km away, and four squads from almost 4 km away to the village.
+
+**Evidence:** `t_army`, row "the enemy is at a village 500 m off", red in every run of 2026-12-24. The plan in the log: `Bravo 2-1` ATTACK `ArmyTown`, `Alpha 1-1`, `1-2`, `2-2` and `4-3` REINFORCE the village from 3.9 km.
+
+**Cause:** targets get their squads in the order of their score, and an attack can come before a place that needs help. `_fnc_outpostOk` (`AIC_fnc_allocateForces`) let such a squad join any attack.
+
+**Repair:** it joins an attack only while no place within `AIC_THREAT_RADIUS` of its post still needs somebody.
+
+**Acceptance checks for closure:**
+
+- [x] The row in `t_army` is green.
+- [ ] A long battle with squads on posts of their own.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-24 | Claude (Opus 5.6) | Created → FIXED | `t_army` red before (lead-dbg-4), green after the repair (lead-dbg-5): `Bravo 2-1` goes to the village. |
+
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F39, I17, or R07 as of 2026-12-24), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F40, I17, or R07 as of 2026-12-24), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.

@@ -12,7 +12,7 @@
 
 private _id = "KEEPPOSTS";
 private _c = [west, [
-    ["keepPosts", true], ["earlyAlarm", true], ["manageGarrisons", true], ["garrisonPerPriority", 4], ["garrisonMovesPerCycle", 0], ["aggression", 0.5], ["useAir", false],
+    ["keepPosts", true], ["keepGunsManned", true], ["earlyAlarm", true], ["manageGarrisons", true], ["garrisonPerPriority", 4], ["garrisonMovesPerCycle", 0], ["aggression", 0.5], ["useAir", false],
     ["useTransport", false], ["useQRF", false], ["useMorale", false], ["useRecon", false], ["jevEnabled", false], ["orderDelay", 0], ["useHeadlessClients", false],
     ["useArtillery", false], ["dynamicSquads", false], ["cacheDistance", 0], ["manageDynSim", false], ["fortifyObjectives", false], ["replanOnContact", false]
 ]] call AIC_T_cmd;

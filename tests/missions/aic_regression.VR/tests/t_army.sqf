@@ -15,7 +15,8 @@ _base set ["owner", west];
 _base set ["isBase", true];
 private _town = [_c, _townPos, "ArmyTown", 300, 5, "MARKER"] call AIC_fnc_addObjective;
 _town set ["owner", east];
-private _empties = [[-1000, 2500], [0, 2500], [1000, 2500]] apply {
+// (in three directions: nobody sets out past a place thought empty before somebody has looked at it, t_walkin_way)
+private _empties = [[-3000, 3000], [-1000, 3000], [500, 2400]] apply {
     private _o = [_c, _x call AIC_T_at, format ["Empty%1", _x select 0], 200, 1, "MARKER"] call AIC_fnc_addObjective;
     _o set ["owner", sideUnknown];
     _o

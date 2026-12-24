@@ -249,9 +249,10 @@
  *         objective "BASE_HQ" (or the owned base the HQ moved to), so the
  *         garrison system adopts them;
  *       - a group left at the post the mission maker placed it on (record
- *         "outpost", AIC_fnc_garrisonCycle) is taken for attacks on
- *         objectives, and for DEFEND / REINFORCE targets within
- *         AIC_THREAT_RADIUS of that post (neither with "AIC_hold");
+ *         "outpost", AIC_fnc_garrisonCycle) is taken for DEFEND /
+ *         REINFORCE targets within AIC_THREAT_RADIUS of that post, and
+ *         for attacks on objectives while none of those still needs
+ *         anybody (neither with "AIC_hold");
  *       - a group with variable "AIC_hold" true joins no attack or recon
  *         and is not moved to another garrison. With garrisons off it
  *         defends where it stands and gets no other job.
@@ -716,12 +717,20 @@ private _fnc_isHome = {
 };
 
 // a group on the post it was placed on defends only close by; it joins an
-// attack on an objective like any other. Told to hold it does neither
+// attack on an objective like any other, but not while a place close by still
+// needs help: that would have to come from squads much farther away. Told to
+// hold it does neither
 private _fnc_outpostOk = {
     params ["_info", "_target"];
     if (_info get "hold") exitWith {false};
-    if ((_target get "task") == "ATTACK") exitWith {(_target get "kind") == "OBJ"};
-    ((_info get "outpost") distance2D (_target get "pos")) < AIC_THREAT_RADIUS
+    private _post = _info get "outpost";
+    if ((_target get "task") == "ATTACK") exitWith {
+        (_target get "kind") == "OBJ" && {(_targets findIf {
+            (_x get "task") == "DEFEND" && {(_x get "threat") > 0} && {(_x get "committed") < (_x get "required")}
+                && {(_post distance2D (_x get "pos")) < AIC_THREAT_RADIUS}
+        }) < 0}
+    };
+    (_post distance2D (_target get "pos")) < AIC_THREAT_RADIUS
 };
 
 // a quick-reaction force answers DEFEND targets near its base, nothing else
