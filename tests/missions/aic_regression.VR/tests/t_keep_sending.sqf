@@ -1,5 +1,6 @@
 // the squads of the first plan all ride: the next plan sends more all the same (AIC_fnc_allocateForces, 7b).
-// Not to a place whose attack has failed meanwhile, and squads lost on the way do not keep the place under attack
+// Not to a place whose attack has failed meanwhile. Squads lost on the way do not keep the place under attack, and riders
+// to a supporting attack do not draw off the squads that gather for the main one
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "KEEPSENDING";
@@ -23,17 +24,17 @@ sleep 1;
 private _gd = _c get "groupData";
 _c set ["stance", "OFFENSIVE"];
 
-// the squads that a plan newly sends to the town, with so much of the enemy known there
+// the squads that a plan newly sends to a place, with so much of the enemy known in the town
 private _first = [];
 private _fnc_new = {
-    params [["_est", 5]];
+    params [["_est", 5], ["_to", _tid]];
     { (_gd getOrDefault [hashValue _x, createHashMap]) deleteAt "opReserve" } forEach _squads;
     { _town set _x } forEach [["ownerTime", time], ["reconTime", time], ["reconContacts", 0], ["estPower", _est]];
     // (what the base can spare, reckoned afresh as in every cycle)
     [_c, true] call AIC_fnc_garrisonCycle;
     [_c] call AIC_fnc_scoreObjectives;
     private _plan = [_c] call AIC_fnc_allocateForces;
-    (_plan select { (_x get "task") == "ATTACK" && { (_x get "objective") == _tid } && { !((_x get "group") in _first) } }) apply { _x get "group" }
+    (_plan select { (_x get "task") == "ATTACK" && { (_x get "objective") == _to } && { !((_x get "group") in _first) } }) apply { _x get "group" }
 };
 private _fnc_all = {
     params ["_task"];
@@ -61,8 +62,29 @@ private _failed = count (call _fnc_new);
 _town deleteAt "failedUntil";
 [_id, _failed == 0, format ["the attack failed while they rode: nobody is sent after them (%1)", _failed]] call AIC_T_check;
 
-// far too strong for a new attack: only one that is under way would get more
+// as strong as the town may be for an attack that is under way to get more: those who are left are too few for a new one
+private _est = 300;
+private _more = 0;
+while { _est > 10 && { _more == 0 } } do { _est = _est - 10; _more = count ([_est] call _fnc_new); };
+private _keys = _first apply { hashValue _x };
 { { deleteVehicle _x } forEach units _x } forEach _first;
 sleep 0.5;
-private _lost = count ([5000] call _fnc_new);
-[_id, _lost == 0, format ["the squads are lost on the way: the town does not count as under attack any more (%1 sent)", _lost]] call AIC_T_check;
+private _lost = count ([_est] call _fnc_new);
+[_id, _more > 0 && { _lost == 0 }, format ["%1 of the enemy in the town: %2 more squads while the first ones ride, %3 once those are lost on the way", _est, _more, _lost]] call AIC_T_check;
+
+// the main attack gathers and is too weak yet, six squads ride to a supporting one: enough for it
+{ _gd deleteAt _x } forEach _keys;
+private _vPos = [2500, 1500] call AIC_T_at;
+private _village = [_c, _vPos, "KsVillage", 200, 1, "MARKER"] call AIC_fnc_addObjective;
+{ _village set _x } forEach [["owner", east], ["urban", false], ["ownerTime", time], ["reconTime", time], ["reconContacts", 0], ["estPower", 2]];
+private _vid = _village get "id";
+_op = _c get "operation";
+{ _op set _x } forEach [["supports", [_vid]], ["gather", time]];
+_first = (_squads select { ((units _x) findIf { alive _x }) >= 0 }) select [0, 6];
+{
+    private _r = _gd get hashValue _x;
+    { _r set _x } forEach [["task", "TRANSPORTED"], ["objective", _vid], ["taskPos", +_vPos], ["taskTime", time],
+        ["final", createHashMapFromArray [["task", "ATTACK"], ["pos", +_vPos], ["objective", _vid]]]];
+} forEach _first;
+private _drawn = count ([5000, _vid] call _fnc_new);
+[_id, "gather" in _op && { _drawn == 0 }, format ["the main attack still gathers: the riders to the supporting one draw nobody after them (%1)", _drawn]] call AIC_T_check;

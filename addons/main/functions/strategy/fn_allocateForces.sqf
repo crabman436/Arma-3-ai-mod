@@ -1954,7 +1954,9 @@ private _fnc_release = {
 // draws breath after an operation. In BALANCED only the operation's reserve
 // goes, once it is sent in (AIC_fnc_operationCycle, "reserveTo")
 if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_opTo != ""}}} && {_attackForce > 0} && {_holdReason == ""} && {!_opGate || {count _op > 0}}) then {
-    // (nobody waits until the first of them gets off)
+    // (nobody waits until the first of them gets off. But riders to a supporting
+    // attack do not make that the main effort while the main one still gathers)
+    if (_opMain != "" && {((_staffedAttackTargets + _riddenTo) findIf {(_x get "id") == _opMain}) < 0}) then {_riddenTo = []};
     private _attacks = (_staffedAttackTargets + _riddenTo) select {(_x get "kind") == "OBJ" && {!(_x getOrDefault ["walkIn", false])}};
     if (_attacks isEqualTo []) exitWith {};
     // all power attacking or on its way there
