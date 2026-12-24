@@ -336,6 +336,22 @@ Known limits:
 - That an anti-tank man of a garrison walks to a window from which he sees a tank
   (`launcherPosts`) is written, not seen working in the game yet, and off by
   default. The test found no street that suits it.
+- A broken squad that defends a town falls back as before: `holdHouses` (it
+  stays in its houses instead) is off by default. It works in its test, but in
+  the one pair of battles we compared, 22 % of the men of broken squads were at
+  their posts three minutes later (without it none), and the limit set
+  beforehand was 25 %. Counted only for squads that were in a town when they
+  broke, and without the badly wounded, it was 3 of 13 men, 23 %. The next
+  battles are judged by a rule for these squads.
+- A feint can come too near: in both battles we compared it lost one car and its
+  crew, in one of them because the car drove up to the edge of the town. Whether
+  feints draw the enemy's reserve away has not been shown yet.
+- The alarm still comes mostly from the sentries, up to 700 m away. Teams in
+  ambush and patrols report an enemy who gathers farther out. The men at their
+  posts in houses do not search with field glasses by default (`postsLookFar` is
+  off): with many garrisons it would cost the server too much time (calculated,
+  not measured yet), and in 43 minutes of the last test battle they raised one
+  alarm that way.
 - Lookouts are off by default (`lookouts`). In the test the team goes out and
   lies down in the right place, but it did not notice a squad walking towards
   it, even at 180 m.
@@ -352,6 +368,15 @@ Known limits:
   ACE, not tried in the game.)
 - While a player is dead and waits for his respawn, his squad counts as one
   without a player: the general may give it orders.
+- The mod does not see the main gun of the BTR-K, nor that of some vehicles of
+  other mods (seen with the BMP-2 of RHS and the T-55 of CUP). They fight by
+  themselves. But supply trucks bring them no ammunition, they get no orders to
+  give covering fire, the general counts them a little too weak, and a squad
+  placed in the same group as one of them becomes a group of its own. (What
+  follows from the unseen gun is read in the code, not tried in the game.)
+- A V-44 can take off again by itself soon after it has landed at an airfield
+  at the end of a ride, and then flies straight on for up to 15 minutes. This
+  happened in two of our test runs of a whole ride.
 
 ## Using it in Eden (modules)
 
@@ -505,7 +530,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `garrisonVehiclePosts` | true | Every vehicle of a garrison stands at a post of its own at the approaches of the place, mechanised squads dismount beside their APC (see "Bases and garrisons"); off: a vehicle group holds one road spot on the threatened side |
 | `vehiclePostsFixed` | true | Needs `garrisonVehiclePosts`. Those vehicles take their posts once and stay: each has one other post, and goes there only when the threat has stayed on another side of the place for a minute and a half; in a large place three in four cars hold posts instead of patrolling. Off: all of them get new posts whenever the nearest threat is on another side |
 | `fieldOfFire` | false | Off for now (see the known limits under "What is new"). Needs `garrisonVehiclePosts`. At its post a vehicle stands where it can shoot: the spot near by with the longest view to its front, not one behind a house or a hedge. A post that sees less than 40 m is used last |
-| `holdHouses` | true | A squad in the houses of its own place stands more losses than one in the open. When it breaks it takes the next block of the town, or stays in its houses until the way out is free (see "Morale, rally points and reaction times"); off: it runs like every other |
+| `holdHouses` | false | Off for now (see the known limits under "What is new"). A squad in the houses of its own place stands more losses than one in the open. When it breaks it takes the next block of the town, or stays in its houses until the way out is free (see "Morale, rally points and reaction times"); off: it runs like every other |
 | `defenceInDepth` | true | Squads in a large town fall back block by block under heavy pressure and the reserve can counter-attack lost blocks (see "Bases and garrisons"); off: a squad holds its block until its strength is down to `retreatThreshold` |
 | `runToPosts` | true | Men on their way to their positions run there also in a fight, unless an enemy is within 60 m; off: they go from cover to cover, which takes twice as long |
 | `windowPosts` | true | Men in houses take positions from which they see out, and each looks out of his own side of the house; off: the highest positions, everybody faces the same way, a wall or not |
@@ -527,7 +552,8 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `pursuit` | true | When a place is taken and the enemy is seen leaving it, up to three groups of armed vehicles, if together they are strong enough, go after him, 1.5 km and seven minutes at most |
 | `huntIntruders` | true | A weak enemy inside a place of ours that has raised its alarm, an armed car for example, is hunted: an armed vehicle and a team with launchers go after him from two sides while the others stay at their posts (off: everybody stays at his post) |
 | `clearMines` | true | Enemy mines on a road or in a place of yours, once they are seen or a vehicle has run onto one: vehicles stop short of them (five minutes at most) and a squad's engineer clears them. Mines that a side knows of when its commander starts are left alone |
-| `earlyAlarm` | true | Whoever watches reports an enemy force that comes towards a place or gathers near it: teams in ambush, patrols and the men at their posts too, not only sentries and lookouts, and help sets out with the alarm (see "Bases and garrisons"). Off: only these two raise the alarm, and help is sent for the enemies seen within 700 m of the place |
+| `earlyAlarm` | true | Whoever watches reports an enemy force that comes towards a place or gathers near it: teams in ambush and patrols too (with `postsLookFar` the men at their posts as well), not only sentries and lookouts, and help sets out with the alarm (see "Bases and garrisons"). Off: only these two raise the alarm, and help is sent for the enemies seen within 700 m of the place |
+| `postsLookFar` | false | Off for now (see the known limits under "What is new"). With `earlyAlarm`: the men at their posts in houses search the ground with field glasses too, up to 1300 m, every 40 s |
 | `lookouts` | false | Off for now (see the known limits under "What is new"). Three men of a garrison near the enemy lie outside the place where they see most of the ground on his side, raise the alarm when he comes and run home when he gets close |
 | `scoutDrones` | true | A man who carries a small drone in his backpack (a UAV operator with a Darter) sends it up before the main attack to look at the place, and in front of a place of yours that expects an attack. It comes back after ten minutes, or when his squad boards or falls back. Soldiers may shoot it down. Two at a time for each side; a side whose men carry none sends none |
 | `garrisonLife` | true | Where it is quiet, half of each garrison squad is off duty: men sit together beside their building, a pair walks the streets, then they change over. At an alarm everybody runs to his post |
@@ -541,7 +567,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `lateReports` | true | What a squad sees reaches the commander 15 to 75 seconds later, with a rough position and strength; a squad that is wiped out first has told nobody, and old reports fade (off: he knows at once and exactly) |
 | `airDefenceFirst` | true | The commander remembers known anti-air weapons. One that keeps his aircraft away, or stands near his next target, is shelled first (or attacked on the ground); helicopters and planes go in when it is destroyed or held down (see "Enemy air defences and guns"). Off: aircraft only stay away from anti-air weapons seen in the last few minutes |
 | `gunsMove` | true | Guns that fire are located within a minute and shelled by the enemy's guns, so batteries change position after every fire mission with high explosive (not after smoke or flares, and not while no enemy has guns): vehicles drive on, mortar crews carry their mortar (see "Enemy air defences and guns"). A battery answers the enemy's guns only when no assault waits for its fire or its smoke. Off: this commander's guns stay where they are and do not answer the enemy's |
-| `gunsLeaveAtOnce` | true | Needs `gunsMove`. A battery that has fired before an assault changes position at once; the smoke for the assault comes from another battery, with a single one later or not at all. Off: it waits for the smoke where it fired from |
+| `gunsLeaveAtOnce` | false | Needs `gunsMove`. A battery that has fired before an assault changes position at once; the smoke for the assault comes from another battery, with a single one later or not at all. While mortars are being carried the assault does not wait for their last shells to land. Off: the battery waits for the smoke where it fired from |
 | `ambushes` | true | A place near the enemy (a place he holds, or where he was seen in the last ten minutes) with three or more squads sends half a squad out to lie in wait at the road the enemy would come by (see "Ambushes, feints and early withdrawals"). Off: nobody goes out, and no mines are laid |
 | `feints` | true | While the main attack of an operation is on its way, one or two squads that can be spared show themselves at another enemy place, fire at it and do not go in, so the enemy's reserve goes the wrong way (needs `operations`) |
 | `plannedWithdrawal` | true | An army on the defensive leaves an outlying place in time, before a much stronger enemy is there. The strongest squad covers the others and follows (never from a base; needs `frontPostures`). Off: a place is given up only when it cannot be held any more |
@@ -881,9 +907,10 @@ unknown. No attack is planned because of it: for that the place has to be an
 objective.
 
 **Who raises the alarm** (`earlyAlarm`). An attack begins a kilometre away, where the
-enemy gets off his trucks and gathers. A team in ambush, the patrols and the men at
-their posts look out for that as well: every 40 s, with field glasses as far as 1300 m
-where nothing is in the way. An enemy vehicle, or four men together, that comes towards the place
+enemy gets off his trucks and gathers. Teams in ambush and patrols look out for that
+as well: every 40 s, with field glasses as far as 1300 m where nothing is in the way.
+The men at their posts in houses do the same only with `postsLookFar`, which is off for
+now (see the known limits under "What is new"). An enemy vehicle, or four men together, that comes towards the place
 or stops within 1000 m of its edge raises the alarm of that place, without a shot.
 One or two scouts do not, nor does an enemy who stands in a place of his own. The
 general gets this report at once. The alarm goes to this place only, at most every four minutes,
@@ -1294,9 +1321,9 @@ How a transport helicopter puts its squad down depends on where it is going:
   closer), and round the other places the enemy holds. No helicopter comes for
   a squad with a known enemy within 700 m, or in a place of ours with the enemy
   within 700 m of its edge; a truck may still come, or the squad walks. A
-  helicopter that has not left its pad 90 s after its order is started again,
-  and after another 90 s the ride is called off if the squad is still far from
-  it.
+  helicopter that has not left its pad 90 s after its order gets the order once
+  more (in our one try that did not get it off the ground), and after another
+  90 s the ride is called off if the squad is still far from it.
 - **Fast rope** (`useFastRope`), when there is no open, flat ground to land on
   near where the squad should be (a town, a forest, a held town to reinforce)
   and no known threat within 350 m of the spot. The helicopter flies to a spot
@@ -1339,7 +1366,7 @@ pick), or fast-rope any units out of a hovering helicopter:
 CAS picks its targets like a pilot would: planes go for armour, gunships for
 infantry and light vehicles, and nothing flies into a cluster with an anti-air
 vehicle in it. Helicopters also stay away from clusters where a shoulder-fired
-launcher was seen. No strike goes in with your own troops within 200 m of the
+launcher was seen. No strike is sent with your own troops within 200 m of the
 target. A plane flies an attack run from 2.5 km out through the target. A
 helicopter does not fly over it but fights from a position 850 m short of it.
 Both come in straight from where they are, or up to 40 degrees to one side if
@@ -1349,10 +1376,12 @@ degrees (`gunshipsKeepAway`): it looks for the side away from the enemy's other 
 and from vehicles and static weapons seen lately, flies round those places on the
 way there and back, turns away outwards, and does not come twice running from
 the same side. While an assault goes in, aircraft strike for it first
-(`gunshipsWithAssault`): there a helicopter picks the strongest enemy that stands clear of
-your own men and breaks off when they come within 120 m of him meanwhile, and from the preparatory fire until 3 minutes after the start
-helicopters do not fly off to another place, unless one of your own is under
-attack. The crew is told everything the general knows about
+(`gunshipsWithAssault`): there a helicopter picks the strongest enemy with none of
+your own men within 200 m. If they come nearer meanwhile, it leaves alone every enemy
+with one of them within 120 m, and breaks off when no other is left. From the preparatory
+fire until 3 minutes after the start helicopters do not fly off to another place, unless
+one of your own is under attack. If you want none of this, switch the setting off: then
+they keep away from every group of enemies with your own men near it. The crew is told everything the general knows about
 the target and pointed at the most valuable vehicle there. An aircraft already
 up with ammunition left goes straight on to the next target instead of waiting
 for the cooldown. Crews on CAS are raised to the `casSkill` setting.
@@ -1695,8 +1724,7 @@ event happens. Each commanded group gets them once
 `AIC_fnc_cleanupCycle` runs after `monitorOrders` and deletes bodies and
 wrecks of the commander's side that have been dead longer than
 `cleanupDelay`, with no player within `cleanupPlayerDistance`, at most
-`cleanupMaxPerCycle` per cycle. The weapon a man dropped as he died goes with
-his body.
+`cleanupMaxPerCycle` per cycle.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -1704,10 +1732,13 @@ his body.
 | `cleanupDelay` | 300 | Seconds a body or wreck must have been dead before it is deleted |
 | `cleanupPlayerDistance` | 500 | Nothing is deleted while a player is within this many metres |
 | `cleanupMaxPerCycle` | 20 | Maximum bodies and wrecks deleted per commander cycle |
-| `cleanupWeapons` | true | The weapons a man dropped as he died are deleted together with his body. Off: they stay on the ground |
 
-The commander module has a `ManageCleanup` checkbox. To keep a body, wreck,
-dropped weapon or group (a set piece, an intel item on a corpse), set `AIC_keep`:
+The commander module has a `ManageCleanup` checkbox. To keep a body, wreck or
+group (a set piece, an intel item on a corpse), set `AIC_keep`. For a weapon
+that lies beside a body, set it on the body: a marked body is never deleted, but
+when a body goes, Arma itself deletes the weapon beside it too, even a marked one
+(seen in one test run). That the weapon beside a marked body stays has not been
+tested:
 
 ```sqf
 _wreck setVariable ["AIC_keep", true];
@@ -1748,7 +1779,10 @@ known enemy is within 0.75 x `cacheDistance`, or anything wakes the group
 hostile aircraft every 5 s between the cycles, so a helicopter cannot fly in
 on a half-empty town. A squad on a headless client is taken back to the
 server first. Vehicles, crews, patrols and groups with a player are never
-cached. To keep a group out of it:
+cached, nor is a squad in which a man other than the leader has a variable name in
+Eden: a mission that asks `alive officer1` would take him for dead. Men your
+script only gave an event handler or an action are not recognised. To keep such a
+group out of it:
 
 ```sqf
 _group setVariable ["AIC_noCache", true];
@@ -1830,7 +1864,7 @@ returns to attack duty. Only infantry and ground vehicle groups that can
 break have their fleeing set; aircraft, guns and transport crews keep the
 mission maker's setting.
 
-**In the houses** (`holdHouses`). A squad that has at least half of its men at
+**In the houses** (`holdHouses`, off by default for now). A squad that has at least half of its men at
 their posts in the houses, or on the guns, of a place its side holds stands
 more: losses count half, being shot at does not count, and it gets 0.1 for the
 walls. So a squad of eight gives in at about five dead, one in the open at
@@ -2285,11 +2319,13 @@ position after such a mission, as long as an enemy has guns to answer with (not
 after smoke or flares): vehicles drive about 400 m, crews carry their mortar
 120 m and set it up again. They stay close to their first position, and a battery that has
 begun a smoke screen finishes it first. A battery that fired before an assault
-leaves at once too (`gunsLeaveAtOnce`), and another one lays the smoke for the
-assault. A side with a single battery gets that smoke later, from the new
+stays for the assault's smoke, up to 40 seconds after its last shell has landed,
+and may be hit there by the enemy's guns. With `gunsLeaveAtOnce` on (it is off
+by default) it leaves at once too, and another one lays the smoke for the
+assault. A side with a single battery then gets that smoke later, from the new
 position, and now and then not at all: more than 75 seconds after the assault
-went in it is no use any more. Off: the battery stays up to 40 seconds longer
-for the smoke, and is what the enemy's guns hit. The enemy answers the guns
+went in it is no use any more. And while all its mortars are being carried, the
+assault may start before their last shells are down. The enemy answers the guns
 that fired last, and nobody after two minutes. Both settings are per commander: with
 `gunsMove` off, his guns neither move nor answer.
 
@@ -2690,7 +2726,6 @@ from the RPT:
   (`t_hc_steps`, needs `HC=1`),
   the command post (`t_command_post`),
   what a stored squad counts for (`t_stored`),
-  dropped weapons that go with the body (`t_dropped`),
   a place that is dug in only when it matters (`t_fort_late`),
   garrison men who stop at their positions (`t_arrive`),
   and a two-commander `t_soak` for `SOAK` seconds.

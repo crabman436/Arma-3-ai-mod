@@ -4,8 +4,8 @@
  *   One look over the ground by a group that watches for a place of ours, and
  *   the alarm of that place (AIC_fnc_raiseAlarm) when the enemy comes:
  *   lookouts (AIC_fnc_lookoutWatch) and, with setting "earlyAlarm", a team in
- *   ambush (AIC_fnc_ambushWatch), a patrol in the place and the men at their
- *   posts there (AIC_fnc_monitorOrders). Nobody shoots because of it.
+ *   ambush (AIC_fnc_ambushWatch), a patrol in the place and, with setting
+ *   "postsLookFar", the men at their posts there (AIC_fnc_monitorOrders). Nobody shoots because of it.
  *     What is worth an alarm ("earlyAlarm"): a force, that is a vehicle with
  *   a crew or AIC_WATCH_FORCE men of one group together, which moves towards the
  *   place, or stands within AIC_WATCH_NEAR m of its edge (it unloads or

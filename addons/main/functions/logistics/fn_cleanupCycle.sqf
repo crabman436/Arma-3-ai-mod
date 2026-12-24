@@ -17,9 +17,7 @@
             from the queue and left alone),
           - (wrecks) no living unit is still inside.
         Bodies still inside a vehicle are removed with deleteVehicleCrew,
-        dead crew of a wreck is removed together with the wreck. What a man
-        dropped as he died lies beside him in an object of its own; it goes
-        with his body (setting "cleanupWeapons"), unless it has "AIC_keep". At most
+        dead crew of a wreck is removed together with the wreck. At most
         "cleanupMaxPerCycle" objects are deleted per cycle. Because the
         queue is in kill order, the scan stops at the first entry that is
         still too fresh. Null or revived entries are dropped from the queue.
@@ -52,7 +50,6 @@ if !(([_cmd, "manageCleanup"] call AIC_fnc_getSetting) isEqualTo true) exitWith 
 private _delay = [_cmd, "cleanupDelay"] call AIC_fnc_getSetting;
 private _playerDist = [_cmd, "cleanupPlayerDistance"] call AIC_fnc_getSetting;
 private _maxPerCycle = [_cmd, "cleanupMaxPerCycle"] call AIC_fnc_getSetting;
-private _weapons = ([_cmd, "cleanupWeapons"] call AIC_fnc_getSetting) isEqualTo true;
 
 private _queue = _cmd getOrDefault ["deadQueue", []];
 if !(_queue isEqualType []) then {
@@ -102,14 +99,12 @@ if (_queue isNotEqualTo [] && { _maxPerCycle > 0 }) then {
         if ((_players findIf { (_x distance _obj) < _playerDist }) > -1) then { continue };
 
         if (_obj isKindOf "CAManBase") then {
-            private _dropped = if (_weapons) then { getCorpseWeaponholders _obj } else { [] };
             private _parent = objectParent _obj;
             if (!isNull _parent) then {
                 _parent deleteVehicleCrew _obj;
             } else {
                 deleteVehicle _obj;
             };
-            { if (!isNull _x && { !(_x getVariable ["AIC_keep", false]) }) then { deleteVehicle _x; }; } forEach _dropped;
         } else {
             // a wreck someone still sits in (alive) is left for later
             if (((crew _obj) findIf { alive _x }) > -1) then { continue };

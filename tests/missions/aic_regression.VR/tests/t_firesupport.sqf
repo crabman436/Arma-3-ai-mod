@@ -47,9 +47,15 @@ _c set ["smokeRequests", [[[+_to], time, "T"]]];
 _c set ["smokeRequests", []];
 private _shot = [_c] call AIC_fnc_counterBattery;
 [_id, _shot && { (_c get "lastArtyTime") == -500 }, format ["the answer does not use up the guns' turn (%1, last fire %2)", _shot, _c get "lastArtyTime"]] call AIC_T_check;
+// (the guns change position after it. Their script has to have begun before the battery is made free for the next check,
+// and is still at it after that: one run went on at once and asked for fire while the mortar was being carried)
+private _moves = time;
+waitUntil { _mortarG getVariable ["AIC_gunsMoving", false] || { time - _moves > 5 } };
+private _begun = _mortarG getVariable ["AIC_gunsMoving", false];
 _c set ["gunReports", call _reports];
 call _free;
 [_id, !([_c] call AIC_fnc_counterBattery), "and there is no second one right after it"] call AIC_T_check;
+if (_begun) then { _mortarG setVariable ["AIC_gunsMoving", true] };
 _c deleteAt "gunReports";
 
 // (the guns stay from here on, the gunship too until it is its turn)
