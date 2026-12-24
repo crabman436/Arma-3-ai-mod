@@ -97,6 +97,19 @@ _rang = [120] call _fnc_rings;
 [_id, _rang && { ((_town getOrDefault ["alarmPos", [0, 0, 0]]) distance2D _truck2) < 200 }, "but some minutes later it is told too"] call AIC_T_check;
 _town set ["alarmTime", time - AIC_WATCH_AGAIN - 5];
 [_id, !([25] call _fnc_rings), "the same two again: no"] call AIC_T_check;
+// a sentry has rung: about the same enemy the team keeps quiet, about one on the other side of the town it does not
+private _fnc_sentry = { { _town set _x } forEach [["watchTold", createHashMap], ["watchAlarm", -1e6], ["alarmTime", time - 2], ["alarmPos", _this]] };
+private _south = _pos getPos [300, 180];
+_where call _fnc_sentry;
+[_id, !([25] call _fnc_rings), "a sentry has just reported them: no second alarm"] call AIC_T_check;
+_south call _fnc_sentry;
+_t = time;
+_rang = [60] call _fnc_rings;
+[_id, _rang && { ((_town getOrDefault ["alarmPos", [0, 0, 0]]) distance2D _where) < 250 }, format ["he has reported a man on the other side of the town: the team reports the trucks all the same, after %1 s", round (time - _t)]] call AIC_T_check;
+_south call _fnc_sentry;
+{ _town set [_x, time - AIC_ALARM_REPEAT - 1] } forEach ["alarmTime", "watchAlarm"];
+_rang = [60] call _fnc_rings;
+[_id, _rang && { ((_town getOrDefault ["alarmPos", [0, 0, 0]]) distance2D _where) < 250 }, "also when the alarm about the other side was their own, a minute ago"] call AIC_T_check;
 // he is at home there
 private _theirs = ["EaTheirs", _where, east] call _fnc_obj;
 _town set ["watchTold", createHashMap];
@@ -116,6 +129,11 @@ private _fnc_step = { if (time >= _next) then { _next = time + 5; [_c] call AIC_
 _t = time;
 _rang = [150, _fnc_step] call _fnc_rings;
 [_id, _rang, format ["a patrol in the town makes them out too, after %1 s", round (time - _t)]] call AIC_T_check;
+_south call _fnc_sentry;
+(_patrol call _fnc_rec) deleteAt "watchAt";
+_t = time;
+_rang = [60, _fnc_step] call _fnc_rings;
+[_id, _rang && { ((_town getOrDefault ["alarmPos", [0, 0, 0]]) distance2D _where) < 250 }, format ["and reports them under a sentry's alarm from the other side, after %1 s", round (time - _t)]] call AIC_T_check;
 { _town deleteAt _x } forEach ["alarmTime", "alertTime", "watchTold"];
 { (_x call _fnc_rec) deleteAt "watchAt" } forEach [_patrol, _post];
 _set set ["earlyAlarm", false];

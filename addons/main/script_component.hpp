@@ -615,11 +615,13 @@
 #define AIC_LOOKOUT_SEES 1300
 #define AIC_LOOKOUT_CLOSE 170
 // whoever watches for a place reports the enemy (AIC_fnc_watchReport): a force that stands within NEAR m of its
-// edge or comes towards it, a vehicle or FORCE men; the next alarm of that place AGAIN s later, the same group again
+// edge or comes towards it, a vehicle or FORCE men; the next alarm of that place AGAIN s later (sooner
+// for an enemy more than SIDE m from the one it was about), the same group again
 // after SAME s or once it is CLOSER m nearer; squads in the place look round every LOOK s
 #define AIC_WATCH_NEAR 1000
 #define AIC_WATCH_FORCE 4
 #define AIC_WATCH_AGAIN 240
+#define AIC_WATCH_SIDE 400
 #define AIC_WATCH_SAME 900
 #define AIC_WATCH_CLOSER 300
 #define AIC_WATCH_LOOK 40

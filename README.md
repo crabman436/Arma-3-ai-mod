@@ -1403,7 +1403,8 @@ The men at their posts in houses do the same only with `postsLookFar`, which is 
 now (see the known limits under "What is new"). An enemy vehicle, or four men together, that comes towards the place
 or stops within 1000 m of its edge raises the alarm of that place, without a shot.
 One or two scouts do not, nor does an enemy who stands in a place of his own. The
-general gets this report at once. The alarm goes to this place only, at most every four minutes,
+general gets this report at once. The alarm goes to this place only, at most every four minutes
+(sooner for an enemy on another side of it, more than 400 m from the one before),
 and for the same squad again after a quarter of an hour, or when it has come 300 m nearer.
 
 Help sets out with the alarm, too, not when the first houses are lost. Of a squad 900 m
