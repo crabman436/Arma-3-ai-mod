@@ -95,7 +95,8 @@ private _aboard = {
     { (objectParent _x) isEqualTo _ride } count units _squad
 };
 waitUntil { sleep 3; call _aboard >= _seats || { time - _t > 150 } };
-// (who got into the commander's seat has changed over by now: AIC_fnc_transportCycle)
+// (who got into the commander's seat changes over in the cycle that finds everybody aboard)
+[_west] call AIC_fnc_transportCycle;
 sleep 1;
 private _in = (fullCrew [_ride, "", false]) select { (group (_x select 0)) isEqualTo _squad };
 private _bad = _in select { [_ride, _x] call AIC_fnc_crewSeat };

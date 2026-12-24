@@ -845,13 +845,14 @@ private _fnc_boardFallback = {
                     };
                 } forEach (_tRec getOrDefault ["riders", []]);
                 // (men who get in by a waypoint take any seat, also that of a dead commander: AIC_fnc_crewSeat. It stays
-                // free for a new one, they change to seats for passengers; a driver is needed and stays)
+                // free for a new one, they change to seats for passengers; a driver is needed and stays. Not in the air: a
+                // helicopter lifts off with the last man in, and one who found no seat again would fall)
                 private _riding = [_grp] + (_tRec getOrDefault ["riders", []]);
-                private _emptySeats = (fullCrew [_veh, "", true]) select {
+                private _emptySeats = if (_veh isKindOf "Air" && { !([_veh] call AIC_fnc_isLanded) }) then { [] } else { (fullCrew [_veh, "", true]) select {
                     _x params ["_man", "_role", "_cIdx", "_path"];
                     isNull _man && { !([_veh, _x] call AIC_fnc_crewSeat) }
                     && { if (_role == "cargo") then { _cIdx >= 0 && { !(_veh lockedCargo _cIdx) } } else { _path isNotEqualTo [] && { !(_veh lockedTurret _path) } } }
-                };
+                } };
                 {
                     _x params ["_man", "_role"];
                     if (_emptySeats isEqualTo []) then { break };
