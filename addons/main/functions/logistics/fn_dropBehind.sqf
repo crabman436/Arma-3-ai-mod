@@ -55,9 +55,10 @@ private _fnc_deep = {
     _in
 };
 private _deep = [_stage] call _fnc_deep;
+private _edge = !([_stage] call AIC_fnc_offMap); // (it lies farther out than the assembly area: not outside of the map)
 private _fnc_ok = {
     params ["_p"];
-    !surfaceIsWater _p && {(_p distance2D _place) > _far} && {([_p] call _fnc_deep) <= _deep}
+    !surfaceIsWater _p && {!_edge || {!([_p] call AIC_fnc_offMap)}} && {(_p distance2D _place) > _far} && {([_p] call _fnc_deep) <= _deep}
     && {([_cmd, _p, AIC_STAGE_CLEAR] call AIC_fnc_nearestThreat) isEqualTo []}
 };
 
