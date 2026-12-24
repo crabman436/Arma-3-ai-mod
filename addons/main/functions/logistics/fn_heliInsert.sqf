@@ -489,8 +489,9 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
             };
         };
         // the hour it took off for is taken back: round, and wait at the pickup again
+        // (the whole attack is called off: round, and out at the pickup, still in RIDE)
         if (!_roping && { [_cmd, _tRec, _veh] call AIC_fnc_airBack }) then {
-            _boarded = false;
+            _boarded = (_cRec getOrDefault ["transportPhase", ""]) isEqualTo "RIDE";
             _low = false;
             _landTime = -1e6;
             _landHoldUntil = -1e6;

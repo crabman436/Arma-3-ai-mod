@@ -23,7 +23,8 @@
  *   "airSince", "airFlight" (s the flight and the landing take) and "airGone"
  *   (time it was let go; not held again on this ride), "airHour" when it was let
  *   go for the hour: should that be taken back on the way, it turns round
- *   (AIC_fnc_airBack) and waits here again. Enemies, fuel and other squads count
+ *   (AIC_fnc_airBack) and waits here again. "airAttack": it left with squads for
+ *   an attack (the same function brings them home when that is called off). Enemies, fuel and other squads count
  *   only once it is back at the pickup.
  *
  * Parameters:
@@ -55,6 +56,8 @@ private _drop = _tRec getOrDefault ["dropPos", []];
 private _fnc_go = {
     params ["_why"];
     _tRec set ["airGone", time];
+    // (on its way to an attack: AIC_fnc_airBack)
+    if ("airSince" in _tRec || {(_final getOrDefault ["task", ""]) isEqualTo "ATTACK"}) then {_tRec set ["airAttack", true]};
     _veh setVariable ["AIC_airHold", false, true];
     if ("airSince" in _tRec) then {
         ["%1: %2 takes off for '%3' after %4 s at the pickup, %5", [

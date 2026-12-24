@@ -13,6 +13,11 @@
  *     - an enemy is known within AIC_PICKUP_DANGER_RADIUS m of the pickup,
  *     - it has flown round enemies already and the straight way back leads past them,
  *     - it is low on fuel (AIC_RIDE_MIN_FUEL_AIR).
+ *   Is the whole attack called off (AIC_fnc_assaultCycle has given its squads
+ *   "final" DEFEND, at a place nearer to the pickup than to the landing zone), it
+ *   turns round too, whatever let it go, and sets them down at the pickup: the
+ *   landing zone is moved there (AIC_fnc_transportRelocateLz, leg "home"), the
+ *   ride stays in RIDE. It flies on for the same reasons as above.
  *   Only when there has been no hour for AIC_AIR_BACK_WAIT s: the attacks of an
  *   operation may get a new one at once.
  *
@@ -22,7 +27,8 @@
  *   2: OBJECT  - the helicopter
  *
  * Returns:
- *   BOOL - true: it has just turned round
+ *   BOOL - true: it has just turned round (the squads are in PICKUP again, or
+ *          still in RIDE when they are brought home)
  *
  * Example:
  *   if ([_cmd, _tRec, _veh] call AIC_fnc_airBack) then {_boarded = false; continue};
@@ -32,7 +38,7 @@
 
 params [["_cmd", createHashMap, [createHashMap]], ["_tRec", createHashMap, [createHashMap]], ["_veh", objNull, [objNull]]];
 
-if (!isServer || {isNull _veh} || {!("airHour" in _tRec)} || {!("airGone" in _tRec)}) exitWith {false};
+if (!isServer || {isNull _veh} || {!("airGone" in _tRec)} || {!("airHour" in _tRec) && {!("airAttack" in _tRec)}}) exitWith {false};
 
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 private _tGroup = _tRec getOrDefault ["group", grpNull];
@@ -42,22 +48,40 @@ private _final = _rec getOrDefault ["final", createHashMap];
 private _assault = (_cmd getOrDefault ["assaults", createHashMap]) getOrDefault [_final getOrDefault ["objective", ""], createHashMap];
 private _stage = _assault getOrDefault ["stage", []];
 private _drop = _tRec getOrDefault ["dropPos", []];
+private _pickup = _tRec getOrDefault ["pickupPos", []];
+
+// the squads that ride with it, the first one first
+private _recs = [];
+private _riders = [];
+{if (_x isEqualType grpNull && {!isNull _x}) then {_riders pushBackUnique _x}} forEach ([_cargo] + (_tRec getOrDefault ["riders", []]));
+{
+    private _r = _groupData getOrDefault [hashValue _x, createHashMap];
+    if ((_r getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" && {(_r getOrDefault ["transport", grpNull]) isEqualTo _tGroup}
+        && {(_r getOrDefault ["transportPhase", ""]) isEqualTo "RIDE"}) then {_recs pushBack _r};
+} forEach _riders;
+// the attack is called off: none of them has anything to do there any more
+private _home = "airAttack" in _tRec && {count _pickup >= 2} && {count _drop >= 2} && {_recs isNotEqualTo []} && {(_recs findIf {
+    private _f = _x getOrDefault ["final", createHashMap];
+    private _p = _f getOrDefault ["pos", []];
+    (_f getOrDefault ["task", ""]) isNotEqualTo "DEFEND" || {count _p < 2} || {(_p distance2D _pickup) >= (_p distance2D _drop)}
+}) < 0};
+if (!_home && {!("airHour" in _tRec)}) exitWith {false};
 
 // (the same question as in AIC_fnc_airHold: what would not wait there does not turn round here)
-if (
+if (!_home && {
     "hHour" in _assault || {(_assault getOrDefault ["state", ""]) isNotEqualTo "STAGE"} || {(_final getOrDefault ["task", ""]) isNotEqualTo "ATTACK"}
     || {!(([_cmd, "hHour"] call AIC_fnc_getSetting) isEqualTo true)}
     || {count _stage < 2} || {count _drop < 2} || {(_drop distance2D _stage) > AIC_AIR_STAGE}
-) exitWith {
+}) exitWith {
     _tRec deleteAt "airOff";
     false
 };
 if !("airOff" in _tRec) then {_tRec set ["airOff", time]};
-if ((time - (_tRec get "airOff")) < AIC_AIR_BACK_WAIT) exitWith {false};
+if (!_home && {(time - (_tRec get "airOff")) < AIC_AIR_BACK_WAIT}) exitWith {false};
 _tRec deleteAt "airOff";
 _tRec deleteAt "airHour";
+if (_home) then {_tRec deleteAt "airAttack"};
 
-private _pickup = _tRec getOrDefault ["pickupPos", []];
 private _iLoad = _tRec getOrDefault ["wpLoad", -1];
 private _vPos = getPosATL _veh;
 private _why = switch (true) do {
@@ -72,13 +96,37 @@ private _why = switch (true) do {
 };
 private _fnc_say = {
     params ["_what"];
-    ["%1: the hour of the assault on '%2' is off, %3 %4 (%5 m from its landing zone)", [
-        _cmd getOrDefault ["side", sideUnknown], _assault getOrDefault ["id", ""], groupId _tGroup, _what, round (_vPos distance2D _drop)
+    ["%1: %2 is off, %3 %4 (%5 m from its landing zone)", [
+        _cmd getOrDefault ["side", sideUnknown], if (_home) then {"the attack"} else {format ["the hour of the assault on '%1'", _assault getOrDefault ["id", ""]]}, groupId _tGroup, _what, round (_vPos distance2D _drop)
     ]] call AIC_fnc_log;
 };
 if (_why isNotEqualTo "") exitWith {
     [format ["flies on: %1", _why]] call _fnc_say;
     false
+};
+
+// home with them: the pickup is the landing zone now
+if (_home) exitWith {
+    private _rides = (values _groupData) select {_x isEqualType createHashMap && {(_x getOrDefault ["task", ""]) isEqualTo "TRANSPORT"}};
+    private _helis = (_rides apply {_x getOrDefault ["transportVeh", objNull]}) select {!isNull _x && {_x isKindOf "Helicopter"}};
+    if !([_cmd, _recs select 0, _tRec, _tGroup, _veh, "home", _helis, _rides, _groupData, _pickup] call AIC_fnc_transportRelocateLz) exitWith {
+        ["flies on: no landing zone at the pickup"] call _fnc_say;
+        false
+    };
+    {
+        _x set ["insert", "LAND"];
+        _x set ["phaseTime", time];
+        _x set ["nearDropTime", -1];
+        _x set ["landOrderTime", -1];
+    } forEach _recs;
+    // (straight there, not round the detour first)
+    private _i = _tRec getOrDefault ["wpUnload", -1];
+    if (_i >= 0 && {_i < count waypoints _tGroup}) then {
+        [_tGroup, _i] setWaypointType "TR UNLOAD";
+        [_tGroup, "setCurrentWaypoint", [_tGroup, _i]] call AIC_fnc_do;
+    };
+    ["brings its squads home"] call _fnc_say;
+    true
 };
 
 // the ride is at its pickup again, everybody aboard
