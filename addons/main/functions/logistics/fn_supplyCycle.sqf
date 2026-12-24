@@ -68,7 +68,13 @@ params [["_cmd", createHashMap, [createHashMap]]];
 
 if (!isServer) exitWith {0};
 if (count _cmd == 0) exitWith {0};
-if !(([_cmd, "useSupplyTrucks"] call AIC_fnc_getSetting) isEqualTo true) exitWith {0};
+if !(([_cmd, "useSupplyTrucks"] call AIC_fnc_getSetting) isEqualTo true) exitWith {
+    // switched off while a truck was on its way: nobody else would end its job (an errand has its own cycle)
+    {
+        if (_x isEqualType createHashMap && {(_x getOrDefault ["task", ""]) isEqualTo "SUPPLY"} && {count (_x getOrDefault ["errand", createHashMap]) == 0}) then {[_x, true] call AIC_fnc_setIdle};
+    } forEach (values (_cmd getOrDefault ["groupData", createHashMap]));
+    0
+};
 
 if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
 
