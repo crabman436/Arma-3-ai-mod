@@ -19,7 +19,9 @@
  *     WAIT   - they stand there. A truck of the captor (AIC_fnc_errandStart,
  *              kind "PRISONERS") fetches them once no enemy of his is known
  *              near by. Men of their own side within AIC_PRISONER_FREE m,
- *              and no captor, free them: they join that squad.
+ *              and no captor, free them: they join that squad. If it is a
+ *              player's, or one with "AIC_exclude", and their side has a
+ *              commander, they are a squad of their own again (his).
  *              After AIC_PRISONER_WAIT s without a truck they are led away
  *              on foot: taken off the map when no player is near.
  *     ABOARD - in the truck; at a base they are gone for good.
@@ -125,14 +127,21 @@ private _waiting = [];
         // their own people are there
         private _near = (_first nearEntities ["CAManBase", AIC_PRISONER_FREE]) select {alive _x && {!captive _x} && {(_x getVariable ["AIC_down", -1]) < 0}};
         private _theirs = _p get "side";
-        private _friend = _near findIf {(side group _x) isEqualTo _theirs};
-        if (_friend >= 0 && {(_near findIf {(side group _x) isEqualTo _captor}) < 0}) exitWith {
-            private _to = group (_near select _friend);
+        private _friends = _near select {(side group _x) isEqualTo _theirs};
+        if (_friends isNotEqualTo [] && {(_near findIf {(side group _x) isEqualTo _captor}) < 0}) exitWith {
+            // (a player is not given men he did not ask for, while there is somebody else to lead them)
+            private _friend = _friends findIf {!((group _x) getVariable ["AIC_exclude", false]) && {((units group _x) findIf {isPlayer _x}) < 0}};
+            private _to = group (_friends select (_friend max 0));
+            if (_friend < 0 && {count ([_theirs] call AIC_fnc_getCommander) > 0}) then {
+                _to = _p get "group";
+                _to setVariable ["AIC_exclude", false, true];
+                _to setVariable ["AIC_prisoners", nil];
+            };
             {
                 _x setVariable ["AIC_prisoner", nil];
                 [_x, "surrender", false] call AIC_fnc_do;
             } forEach _men;
-            [_men, "joinSilent", _to] call AIC_fnc_do;
+            if (_to isNotEqualTo (_p get "group")) then {[_men, "joinSilent", _to] call AIC_fnc_do};
             [_men, "doFollow", leader _to] call AIC_fnc_do;
             _p set ["state", "FREE"];
             ["%1: %2 prisoners are freed at %3", [_theirs, count _men, mapGridPosition _first]] call AIC_fnc_log;
