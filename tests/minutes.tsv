@@ -140,10 +140,11 @@ t_safe_road	4.8
 t_scan	0.2
 t_second_line	0.1
 t_secure	12.6
+t_sentry_news	9.0
 t_set_down	5.3
 t_setidle	0.0
 t_settle_in	0.7
-t_shut_road	0.5
+t_shut_road	5.0
 t_sit_main_scout	0.1
 t_sit_small_start	0.1
 t_sit_take_base	0.0

@@ -27,7 +27,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_city.Altis
 
-50 tests, 236 min.
+50 tests, 241 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -51,7 +51,7 @@ change needs: `python tests/choose-tests.py`.
 | t_drops_apart | ? | vehicles set squads down apart from each other, and not where shells have just killed men (setting "dropsApart", AIC_fnc_dropApart, AIC_fnc_dropShort) |
 | t_column | 6.0 | order of march (AIC_fnc_loadingPlace, AIC_fnc_joinColumn, AIC_fnc_columnWatch): six squads with a vehicle each and two tanks leave the airfield for Stavros, 2.3 km away |
 | t_safe_road | 4.8 | roads round the places the enemy holds (setting "safeRoads", AIC_fnc_safeRoads): a truck with a squad, an armed car and a truck for the wounded go from the airfield to a place 2 to 4 km away |
-| t_shut_road | 0.5 | no road to an attack but past other places the enemy holds (setting "shutRoads", AIC_fnc_safeRoads): the map of the battle in which five gun cars were lost that way |
+| t_shut_road | 5.0 | no road to an attack but past other places the enemy holds (setting "shutRoads", AIC_fnc_safeRoads): the map of the battle in which five gun cars were lost that way |
 | t_safe_waiting | ? | no road but past places the enemy holds, for drives that can wait (setting "safeWaiting", AIC_fnc_safeRoads): the map of t_shut_road, where every road from the airfield to a spot behind Stavros and Lakka leads past one of them |
 | t_near_reserve | ? | a reserve close behind the front (setting "nearReserve", AIC_fnc_nearReserve), with the towns of a battle in which Athira fell while 16 squads stood in a place 4.7 km away: 20 squads hold Athira, Lakka, Stavros and Neochori ... |
 | t_pickup_view | ? | nobody is picked up where a place the enemy holds looks on (setting "hiddenPickup", AIC_fnc_placeSees) |
@@ -93,7 +93,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_regression.VR
 
-167 tests, 256 min.
+167 tests, 262 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -178,7 +178,7 @@ change needs: `python tests/choose-tests.py`.
 | t_main_squads | 0.1 | the squads of the main attack are not sent off to a supporting attack while a scout looks at its place (AIC_fnc_allocateForces, AIC_MAIN_SCOUT_WAIT): two squads and a car, the car scouts the main place |
 | t_hunt | 1.5 | somebody goes after an intruder (setting "huntIntruders", AIC_fnc_huntCycle / huntWatch): one enemy gun car drives into a base of ours |
 | t_early_alarm | 3.1 | the alarm comes early (setting "earlyAlarm") |
-| t_sentry_news | ? | a sentry reports what he sees, not what he remembers (AIC_fnc_sentryWatch): an enemy in view of a town rings the alarm, and again a minute later while he stays |
+| t_sentry_news | 9.0 | a sentry reports what he sees, not what he remembers (AIC_fnc_sentryWatch): an enemy in view of a town rings the alarm, and again a minute later while he stays |
 | t_alarm_help | 0.1 | what an alarm is answered with (setting "earlyAlarm", AIC_fnc_buildTargets): four squads gather 980 m from a village, one man of each has been seen |
 | t_keep_guns | 4.6 | the guns of a place under attack stay manned (setting "keepGunsManned", AIC_fnc_manGuns / AIC_fnc_manGun): two squads hold a town with two machine guns, the first one mans both |
 | t_mortar_crew | ? | a mortar whose crew is dead gets another one (AIC_fnc_manMortars): two men of the squad near by, then the one of them who is left |
