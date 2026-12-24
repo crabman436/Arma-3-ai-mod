@@ -3311,6 +3311,7 @@ from the RPT:
   (`t_drops_apart`), an attack that sets out in a
   column (`t_column`), roads round the enemy (`t_safe_road`), attacks with
   no safe road (`t_shut_road`), drives that wait for one (`t_safe_waiting`),
+  a question for a road that the game leaves open (`t_no_answer`),
   squads that wait close behind the front (`t_near_reserve`) and
   vehicles that come to the squads they pick up (`t_pickup`), out of the
   enemy's sight (`t_pickup_view`).

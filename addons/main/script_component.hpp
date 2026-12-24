@@ -1217,11 +1217,14 @@
 #define AIC_CONVOY_UNLOAD 45
 #define AIC_CONVOY_TIMEOUT 1500
 // supply routes round dangers (AIC_fnc_safeRoute): points OUT m beside one, not more than
-// LONGER times the direct way, WAIT s for an answer of the engine, KEEP s it holds
+// LONGER times the direct way, WAIT s for an answer of the engine, KEEP s it holds; no answer to the
+// question for the direct way: asked TRIES times, and again after AGAIN s
 #define AIC_ROUTE_OUT [1000, 1800, 2800]
 #define AIC_ROUTE_LONGER 2.5
 #define AIC_ROUTE_WAIT 20
 #define AIC_ROUTE_KEEP 900
+#define AIC_ROUTE_TRIES 3
+#define AIC_ROUTE_AGAIN 60
 // roads round the places the enemy holds (AIC_fnc_safeRoads, AIC_fnc_roadDangers), for drives of
 // LEAST m or more: OFF m from the edge of a place, places within a way BENT times the straight
 // line; drives that start and end within SAME m share an answer, for which WAIT s are given; one

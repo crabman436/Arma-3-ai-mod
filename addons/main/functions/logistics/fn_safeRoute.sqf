@@ -10,7 +10,8 @@
  *   time (AIC_ROUTE_OUT). The shortest of a pair that keeps its distance
  *   from every danger and is not more than AIC_ROUTE_LONGER times as
  *   long as the direct one is taken. The answer is kept for AIC_ROUTE_KEEP s
- *   (commander key "routes"); other dangers are another question.
+ *   (commander key "routes"); other dangers are another question. No answer
+ *   from the engine at all (length 0) is kept for AIC_ROUTE_AGAIN s only.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -77,7 +78,7 @@ _cmd set ["routeJob", [_cmd, _from, _to, +_dangers, _routes, _key, _road] spawn 
         _hit
     };
     private _answer = ["NONE", [], 0];
-    if (_direct isEqualTo []) then {_direct = [_from, _to] call AIC_fnc_enginePath};
+    if (_direct isEqualTo []) then {_direct = [_from, _to, AIC_ROUTE_TRIES] call AIC_fnc_enginePath};
     if (_direct isNotEqualTo []) then {
         private _m = _direct call _fnc_length;
         private _hit = _direct call _fnc_danger;
@@ -113,7 +114,8 @@ _cmd set ["routeJob", [_cmd, _from, _to, +_dangers, _routes, _key, _road] spawn 
             if ((_answer select 0) isEqualTo "VIA") exitWith {};
         } forEach AIC_ROUTE_OUT;
     };
-    _routes set [_key, _answer + [time]];
+    // (no answer from the engine, length 0, is not kept: vehicles drive straight past the enemy on it)
+    _routes set [_key, _answer + [[time - AIC_ROUTE_KEEP + AIC_ROUTE_AGAIN, time] select ((_answer select 2) > 0)]];
     ["%1: road from %2 to %3: %4 %5", [_cmd getOrDefault ["side", sideUnknown], mapGridPosition _from, mapGridPosition _to,
         _answer select 0, ((_answer select 1) select [0, 1]) apply {mapGridPosition _x}]] call AIC_fnc_log;
 }];
