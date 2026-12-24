@@ -149,6 +149,7 @@ private _useQRF = ([_cmd, "useQRF"] call AIC_fnc_getSetting) isEqualTo true
 private _steady = ([_cmd, "steadyAssaults"] call AIC_fnc_getSetting) isEqualTo true;
 private _manStatics = ([_cmd, "garrisonManStatics"] call AIC_fnc_getSetting) isEqualTo true;
 private _holdPath = ([_cmd, "garrisonHoldPath"] call AIC_fnc_getSetting) isEqualTo true;
+private _early = ([_cmd, "earlyAlarm"] call AIC_fnc_getSetting) isEqualTo true;
 private _threats = _cmd getOrDefault ["threats", []];
 if !(_threats isEqualType []) then { _threats = []; };
 
@@ -554,6 +555,18 @@ private _consolidate = [];
         if (_vInPlace && {(_rec getOrDefault ["vehInfPlaced", false]) isEqualTo true} && {[_cmd, _group, _rec] call AIC_fnc_sentryWatch}) then {
             private _alarmId = if (_objId isNotEqualTo "") then {_objId} else {_rec getOrDefault ["home", ""]};
             if (_alarmId isEqualType "" && {_alarmId isNotEqualTo ""}) then {_alarmMemo deleteAt _alarmId};
+        };
+    };
+
+    // --- a patrol, and the men at their posts as long as it is quiet, look out
+    // for an enemy who gathers farther off than the sentries see
+    if (_early && {_task == "PATROL" || {_task == "DEFEND" && {_type == "INF"} && {(_rec getOrDefault ["garrisonDone", false]) isEqualTo true}}}
+        && {_type in ["INF", "MOTOR", "MECH", "ARMOR"]} && {(_objRec getOrDefault ["owner", sideUnknown]) isEqualTo _side}
+        && {(time - (_rec getOrDefault ["watchAt", -1e6])) >= AIC_WATCH_LOOK} && {(time - (_objRec getOrDefault ["alarmTime", -1e6])) > AIC_ALARM_TIME}) then {
+        private _for = (time - (_rec getOrDefault ["watchAt", -1e6])) min AIC_WATCH_LOOK;
+        _rec set ["watchAt", time];
+        if (([_cmd, _group, _objRec, [], _for, ["men of group %1 at their posts", "a patrol of group %1"] select (_task == "PATROL")] call AIC_fnc_watchReport) select 0) then {
+            _alarmMemo deleteAt _objId;
         };
     };
 

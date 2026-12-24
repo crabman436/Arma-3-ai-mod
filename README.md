@@ -502,6 +502,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `pursuit` | true | When a place is taken and the enemy is seen leaving it, up to three groups of armed vehicles, if together they are strong enough, go after him, 1.5 km and seven minutes at most |
 | `huntIntruders` | true | A weak enemy inside a place of ours that has raised its alarm, an armed car for example, is hunted: an armed vehicle and a team with launchers go after him from two sides while the others stay at their posts (off: everybody stays at his post) |
 | `clearMines` | true | Enemy mines on a road or in a place of yours, once they are seen or a vehicle has run onto one: vehicles stop short of them (five minutes at most) and a squad's engineer clears them. Mines that a side knows of when its commander starts are left alone |
+| `earlyAlarm` | true | Whoever watches reports an enemy force that comes towards a place or gathers near it: teams in ambush, patrols and the men at their posts too, not only sentries and lookouts, and help sets out with the alarm (see "Bases and garrisons"). Off: only these two raise the alarm, and help is sent for the enemies seen within 700 m of the place |
 | `lookouts` | false | Off for now (see the known limits under "What is new"). Three men of a garrison near the enemy lie outside the place where they see most of the ground on his side, raise the alarm when he comes and run home when he gets close |
 | `scoutDrones` | true | A man who carries a small drone in his backpack (a UAV operator with a Darter) sends it up before the main attack to look at the place, and in front of a place of yours that expects an attack. It comes back after ten minutes, or when his squad boards or falls back. Soldiers may shoot it down. Two at a time for each side; a side whose men carry none sends none |
 | `garrisonLife` | true | Where it is quiet, half of each garrison squad is off duty: men sit together beside their building, a pair walks the streets, then they change over. At an alarm everybody runs to his post |
@@ -525,6 +526,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `attackStrengthCheck` | true | Needs `stagedAssaults`. An assault leaves its assembly area only with enough for what is known of the enemy by then. It waits for more, and turns round when none comes (see "Assaults"). Off: it goes in with whoever is there |
 | `hHour` | true | The attacks of an operation start together, the supporting ones shortly before the main one, and squads that come by helicopter land when their assault starts (see "Attacks that start together"). Off: each assault starts when its own force is there |
 | `helpTogether` | true | Squads sent to help a place that falls before they are there gather outside with the others and retake it together, or turn round when they are too few (see "Bases and garrisons"; needs `stagedAssaults`). Off: a squad that rides there gets off at the lost place by itself |
+| `knowEnemyBases` | true | The commander knows where the enemy's main base is when the mission marks it on the map (`aic_base_<side>`), not who is in it. Lookouts, ambushes and guns face it from the start and vehicles keep clear of it (see "Bases and garrisons"). Off: he learns where the enemy is only from sightings and objectives |
 | `frontTownsFirst` | true | A town that lies behind another one the enemy holds does not become the main attack before that one, also when it scores better or a squad is on its way there already. It can be a supporting attack at the same time |
 | `keepPressure` | true | The next attack is prepared while the first town is being cleared and leaves as one force when it falls. After a success without heavy losses it follows after a minute at most, and worn squads rest longer in the place they took (see "Attacks"). Off: the reserve goes in as soon as an attack goes well, and the whole army pauses for five minutes after it |
 | `nightAssaults` | true | Staged assaults on towns wait for the night when it is less than 30 minutes away and at least half of the attackers have night vision |
@@ -704,7 +706,8 @@ from 350 m away every man goes straight to his own position:
   little over halfway out, every fourth squad in the **core** as the reserve. A
   squad takes its positions within 80–150 m of its post. A village is still
   one area.
-- Up to half of the group mans empty, armed static weapons in the area.
+- Up to half of the group mans empty, armed static weapons in the area. During an
+  attack another man takes over a gun whose gunner is dead or gone (`keepGunsManned`).
   Mortars are left alone.
 - A squad of four or more posts one **sentry**, seven or more two, in the
   highest position of the buildings at the edge of its ground on its sector
@@ -810,6 +813,33 @@ that crouches or lies still. When the enemy comes towards the place they raise i
 alarm, well before the sentries see him. They run home when they are shot at or he
 is within 170 m, else they come back after 40 minutes. At most five teams are out
 at once, and a place sends the next one ten minutes later.
+
+**The enemy's main base** (`knowEnemyBases`). A staff knows from the map where the
+enemy has his main base, though not who is there. So lookouts, ambushes and guns
+face it from the first minute instead of waiting until somebody has been seen, a
+town near it digs in on that side, and nobody drives past it, lands beside it or
+gathers in front of it when there is another way. Only a base with a base marker of
+the mission counts (`aic_base_<side>`), and only the main one, the HQ of the other
+commander. An HQ the commander chose himself from where his groups stand stays
+unknown. No attack is planned because of it: for that the place has to be an
+objective.
+
+**Who raises the alarm** (`earlyAlarm`). An attack begins a kilometre away, where the
+enemy gets off his trucks and gathers. A team in ambush, the patrols and the men at
+their posts look out for that as well: every 40 s, with field glasses as far as 1300 m
+where nothing is in the way. An enemy vehicle, or four men together, that comes towards the place
+or stops within 1000 m of its edge raises the alarm of that place, without a shot.
+One or two scouts do not, nor does an enemy who stands in a place of his own. The
+general gets this report at once. The alarm goes to this place only, at most every four minutes,
+and for the same squad again after a quarter of an hour, or when it has come 300 m nearer.
+
+Help sets out with the alarm, too, not when the first houses are lost. Of a squad 900 m
+away a man or two are seen, so the general takes every squad seen there for a whole one, and a
+truck nobody has got off yet for a squad that is still aboard. If that is more than the
+garrison can meet, the place asks for help, and he sends what is missing from the places
+near by that can spare it, for as long as those squads are still seen there. For a single
+squad nobody comes, nor for enemies who stand in a place of their own, nor for the last ones
+inside a town that has just been taken.
 
 When a threat cluster comes within 800 m of a garrisoned objective's edge, the
 garrison **stands to**. Its patrols come in and take positions facing the
@@ -1449,6 +1479,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `garrisonPerPriority` | 8 | Desired garrison power per point of objective priority (a base's guard is twice this) |
 | `garrisonMovesPerCycle` | 2 | Maximum garrison transfers ordered per cycle |
 | `garrisonManStatics` | true | Infantry garrisons man empty static weapons in their area |
+| `keepGunsManned` | true | In a place under attack a static weapon whose gunner is dead, or whose squad has left, gets another man within 100 m after about 20 s, and the men for the guns come from different squads. Off: it stays empty until a squad takes up its positions anew |
 | `dynamicSquads` | true | Squads split into teams to fit vehicles and to flank attacks, then merge again (off: squads stay whole) |
 | `stagedAssaults` | true | Ground attacks on objectives gather in an assembly area first and come in on a broad front (off: each group attacks as it arrives; `suppressiveFire`, `nightAssaults`, `attackStrengthCheck`, `hHour` and `marchWhileScouting` then do nothing) |
 | `transportWaves` | true | A squad with more than 3 km to its attack waits for a vehicle to come back when that is faster than walking |
@@ -1910,7 +1941,9 @@ was seen (at once if the enemy took it) it drives back to its base and is the
 QRF again. A QRF
 that breaks, retreats or gets a new home loses the role, and the base picks a
 new one. If only the base's other vehicle groups leave, it keeps the job for
-ten minutes (`qrfKeepTime`).
+ten minutes (`qrfKeepTime`). While a place within its reach asks for help with an
+alarm (`earlyAlarm`), a base with only one such group sends that one. A QRF never
+leaves its base when no other squad is there to guard it.
 
 #### Fire support with the assault
 
@@ -2355,6 +2388,9 @@ from the RPT:
   two attacks and a helicopter that arrive together (`t_h_hour`),
   help on its way to a place that falls (`t_help`),
   an armed car in a base (`t_hunt`),
+  an alarm that comes before the attack (`t_early_alarm`) and the help that
+  sets out with it (`t_alarm_help`),
+  guns that stay manned (`t_keep_guns`),
   garrisons, the wounded, prisoners and towing with squads on a headless client
   (`t_hc_steps`, needs `HC=1`),
   the command post (`t_command_post`),
@@ -2378,6 +2414,7 @@ from the RPT:
   life in a quiet garrison (`t_life`),
   crews beside their parked vehicles and men at a repair (`t_base_life`),
   lookouts (`t_lookout`),
+  the enemy's main base known from the map (`t_enemy_base`),
   vehicles after an enemy who leaves (`t_pursuit`),
   blackout and hand flares at night (`t_dark`),
   enemy mines on a road (`t_clear`),

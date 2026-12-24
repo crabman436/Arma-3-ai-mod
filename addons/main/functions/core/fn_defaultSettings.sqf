@@ -61,6 +61,10 @@ createHashMapFromArray [
     ["garrisonPerPriority", 8],
     ["garrisonMovesPerCycle", 2],
     ["garrisonManStatics", true],
+    // in a place that stands to, a static weapon whose gunner is dead or gone gets another man, and the
+    // men for the guns come from different squads (AIC_fnc_manGuns); off: it stays empty until a squad
+    // takes up its positions anew
+    ["keepGunsManned", true],
     // every vehicle of a garrison gets a post of its own at the approaches
     // of the place (AIC_fnc_garrisonVehicles); off: the group holds one
     // road spot on the threatened side
@@ -124,6 +128,9 @@ createHashMapFromArray [
     // help that would be too late for a place, or finds it lost, gathers outside and goes in
     // together; off: every group goes on by itself (AIC_fnc_helpCycle)
     ["helpTogether", true],
+    // the enemy's main base is known from the map, not who is in it: lookouts, ambushes and guns look that
+    // way from the start, and nobody drives past it (AIC_fnc_enemyBases)
+    ["knowEnemyBases", true],
     // the force marches to its assembly area while the scout looks at the place,
     // and does not go in before he has reported (AIC_fnc_allocateForces,
     // AIC_fnc_assaultCycle); off: it stays at home until he is there
@@ -227,6 +234,10 @@ createHashMapFromArray [
     // a few men on high ground outside a place near the enemy raise the alarm early (AIC_fnc_lookoutCycle);
     // off for now: lying flat they notice a squad that walks towards them too late
     ["lookouts", false],
+    // teams in ambush, patrols and the men at their posts report an enemy force too, lookouts also one that unloads
+    // or gathers near the place, and help is asked for with the alarm (AIC_fnc_watchReport, AIC_fnc_buildTargets);
+    // off: only sentries and lookouts raise the alarm, and help is sent for what is seen within 700 m of the place
+    ["earlyAlarm", true],
     // a man with a small drone in his backpack sends it up: over the place of the main attack before
     // the assault, and in front of a place that expects an attack (AIC_fnc_droneCycle)
     ["scoutDrones", true],

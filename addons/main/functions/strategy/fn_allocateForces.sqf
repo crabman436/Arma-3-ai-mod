@@ -133,7 +133,9 @@
  *      slot, no more than its "attackNeed", nothing in 7b, and nobody new
  *      while the next attack gathers. A place that is fought over and will
  *      not hold (target "helpNeed") gets all that retaking it takes if it
- *      can be spared.
+ *      can be spared. A place in alarm gets what the enemy seen there will be
+ *      with all his men (target "alarmNeed", AIC_fnc_buildTargets) if 0.6 of it
+ *      can be had, its own garrison counted, else the usual help.
  *      7b. Garrisons on, OFFENSIVE: the rest of the attack force joins the
  *      staffed attacks, AIC_MASS_PER_CYCLE new groups a cycle
  *      (AIC_MASS_OPENING in the opening plan): up to
@@ -621,7 +623,8 @@ private _fnc_outpostOk = {
 };
 
 // a quick-reaction force answers DEFEND targets near its base, nothing else
-// (and stays at its own threatened base when it has no other guard)
+// (and stays at its own base when nobody else guards it: no squad, no reserve of an
+// operation, which counts nothing in "present")
 private _fnc_qrfOk = {
     params ["_info", "_target"];
     if ((_target get "task") != "DEFEND") exitWith {false};
@@ -629,9 +632,10 @@ private _fnc_qrfOk = {
     private _base = _info get "qrfBase";
     if ((_target get "id") == _base) exitWith {true};
     private _gEntry = _garrisons getOrDefault [_base, createHashMap];
-    if ((_gEntry getOrDefault ["present", 0]) <= 0
+    if (count _gEntry > 0 && {(_gEntry getOrDefault ["present", 0]) <= 0}
         && {(_gEntry getOrDefault ["threat", 0]) > 0
-            || {(_targets findIf {(_x get "task") == "DEFEND" && {(_x get "id") == _base}}) >= 0}}) exitWith {false};
+            || {(_targets findIf {(_x get "task") == "DEFEND" && {(_x get "id") == _base}}) >= 0}
+            || {((_gEntry getOrDefault ["groups", []]) findIf {((_groupData getOrDefault [hashValue _x, createHashMap]) getOrDefault ["opReserve", false]) isEqualTo true}) < 0}}) exitWith {false};
     true
 };
 
@@ -1498,6 +1502,18 @@ private _fnc_release = {
             ]] call AIC_fnc_log;
             _required = _helpNeed;
         };
+    };
+    // a place in alarm: help sets out for the squads that gather there, not for the few men
+    // seen so far ("alarmNeed", AIC_fnc_buildTargets), or for those if there is not enough
+    private _alarmNeed = if (_task == "DEFEND" && {!(call _fnc_gathers)}) then {_target getOrDefault ["alarmNeed", 0]} else {0};
+    if (_alarmNeed > (_required max _committed)) then {
+        _target set ["required", _alarmNeed];
+        private _enough = [
+            _target, _cands, _holding, _garrisons, _releasedPower,
+            _manageGarrisons, _hqObjId, _fnc_suit
+        ] call AIC_fnc_checkAttackFeasibility;
+        _target set ["required", _required];
+        if (_enough) then {_required = _alarmNeed};
     };
 
     // greedy fill: the candidates are sorted by cost once per target. Cost

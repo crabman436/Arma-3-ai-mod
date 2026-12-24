@@ -10,6 +10,14 @@
         A place nobody holds and nobody was seen at is a walk-in for one
         squad ("walkIn"), unless there is no other objective to attack: then
         the best of them is attacked like any other, with the main force.
+        A place of ours in alarm (setting "earlyAlarm"): what gathers there
+        counts too, however far out it is, and a squad of which a man or two
+        have been seen counts as a squad, a truck more than there are squads as
+        one that is still aboard. Is that more than its garrison has, the place
+        asks for help (objective "helpAsked": when; target "alarmNeed": how much;
+        AIC_fnc_allocateForces, AIC_fnc_garrisonQrf). It goes on asking after the
+        alarm (AIC_ALARM_TIME) as long as they are still seen there. In a place
+        taken less than AIC_SECURE_TIME ago those inside it do not count.
 
     Parameters:
         0: HASHMAP - commander
@@ -58,6 +66,39 @@ private _goRatio = _minRatio min (AIC_ATTACK_RATIO * 0.75 / AIC_ASSAULT_ENOUGH);
 if (_stance != "OFFENSIVE") then { _minRatio = AIC_ATTACK_RATIO; };
 private _careful = ([_cmd, "carefulWalkIns"] call AIC_fnc_getSetting) isEqualTo true;
 private _together = ([_cmd, "helpTogether"] call AIC_fnc_getSetting) isEqualTo true;
+private _early = ([_cmd, "earlyAlarm"] call AIC_fnc_getSetting) isEqualTo true;
+
+// an alarm at a place of ours: [power of the enemies seen near it or near where the alarm
+// says they are, the same with every squad taken for a whole one, contacts]. Who stands in a
+// place of his own is at home there (as in AIC_fnc_watchReport), and the last ones inside a
+// place that we have just taken are no attack on it
+private _theirs = if (_early) then { [_cmd, 50] call AIC_fnc_enemyPlaces } else { [] };
+private _fnc_alarmed = {
+    params ["_p", "_r", "_at", "_inner"];
+    private _seen = 0;
+    private _likely = 0;
+    private _n = 0;
+    private _aboard = 0;
+    {
+        if (!(_x isEqualType createHashMap) || {(_x getOrDefault ["airborne", false]) isEqualTo true} || {(_x getOrDefault ["type", ""]) in ["HELI", "PLANE", "NAVAL"]}
+            || {(_now - (_x getOrDefault ["lastSeen", -1e6])) > AIC_ALARM_TIME}) then {continue};
+        private _ep = _x getOrDefault ["pos", []];
+        if (count _ep < 2 || {(_ep distance2D _p) < _inner} || {(_ep distance2D _p) > _r && {(_ep distance2D _at) > AIC_ALARM_NEAR}}
+            || {(_theirs findIf {(_ep distance2D (_x select 0)) < (_x select 1)}) >= 0}) then {continue};
+        private _pw = _x getOrDefault ["power", 0];
+        _seen = _seen + _pw;
+        _n = _n + 1;
+        if ((_x getOrDefault ["type", ""]) isEqualTo "INF") then {
+            _likely = _likely + (_pw max AIC_ALARM_SQUAD);
+            _aboard = _aboard - 1;
+        } else {
+            _likely = _likely + _pw;
+            // (a car or truck without a gun: who gets off it is a contact of his own)
+            if ((_x getOrDefault ["type", ""]) isEqualTo "MOTOR" && {_pw < 2}) then {_aboard = _aboard + 1};
+        };
+    } forEach (_cmd getOrDefault ["knownEnemies", []]);
+    [_seen, _likely + AIC_ALARM_SQUAD * (_aboard max 0), _n]
+};
 
 private _fnc_threatAndArmorAt = {
     params ["_p", "_r"];
@@ -150,6 +191,26 @@ if (_hqThreat > 0 && { _hqOwned }) then {
             _armor = _aSum;
         };
     };
+    private _alarmNeed = 0;
+    if (_early && { _owner isEqualTo _side }) then {
+        private _at = [_cmd, _id] call AIC_fnc_alarmPos;
+        // (he still gathers there: squads that were reported are not reported again for AIC_WATCH_SAME s)
+        if (_at isEqualTo [] && { (_now - (_obj getOrDefault ["helpAsked", -1e6])) < AIC_ALARM_TIME }) then { _at = _obj getOrDefault ["alarmPos", []]; };
+        if (count _at < 2) exitWith {};
+        private _inner = [0, _radius] select ((_now - (_obj getOrDefault ["takenTime", -1e6])) < AIC_SECURE_TIME);
+        ([_opos, _tRange, _at, _inner] call _fnc_alarmed) params ["_seen", "_likely", "_n"];
+        _threat = _threat max _seen;
+        // (garrisons off: whoever is there counts as "committed" in the plan)
+        private _there = ((_cmd getOrDefault ["garrisons", createHashMap]) getOrDefault [_id, createHashMap]) getOrDefault ["present", 0];
+        private _want = AIC_ALARM_WANT * _likely;
+        if (_want <= _there || { (_obj getOrDefault ["givenUntil", -1]) > _now }) exitWith {};
+        _alarmNeed = _want;
+        // (one line for each alarm)
+        if ((_now - (_obj getOrDefault ["helpAsked", -1e6])) > AIC_ALARM_TIME) then {
+            ["%1: '%2' asks for help: %3 enemy groups seen, %4 power wanted, %5 there", [_side, _name, _n, round _want, round _there]] call AIC_fnc_log;
+        };
+        _obj set ["helpAsked", _now];
+    };
     _threatAtObj set [_id, _threat];
     // the slowly decaying enemy estimate: contacts that expired are not forgotten
     private _est = _obj getOrDefault ["estPower", 0];
@@ -165,6 +226,7 @@ if (_hqThreat > 0 && { _hqOwned }) then {
                 _id, _name, _opos, _radius, "DEFEND", (_known * 1.2) max 3,
                 _score, "OBJ", _known, false, _armor
             ] call _fnc_newTarget);
+            (_targets select (count _targets - 1)) set ["alarmNeed", _alarmNeed];
             // (it will not hold: what retaking it takes, AIC_fnc_helpCycle)
             if (_contestedOwn && { _together }) then { (_targets select (count _targets - 1)) set ["helpNeed", _obj getOrDefault ["helpNeed", 0]]; };
         };

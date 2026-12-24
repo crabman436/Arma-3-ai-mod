@@ -146,7 +146,7 @@ private _own = [];
 // the places we hold
 // ---------------------------------------------------------------------------
 private _planned = ([_cmd, "plannedWithdrawal"] call AIC_fnc_getSetting) isEqualTo true && {(_cmd getOrDefault ["stance", ""]) isEqualTo "DEFENSIVE"};
-private _theirs = _objectives select {
+private _theirs = (_objectives + ([_cmd] call AIC_fnc_enemyBases)) select {
     private _o = _x getOrDefault ["owner", sideUnknown];
     _o in [west, east, independent] && {_o isNotEqualTo _side} && {(_side getFriend _o) < AIC_HOSTILE_FRIEND}
 };
