@@ -1253,7 +1253,8 @@ private _started = 0;
         if ("hHour" in _assault && {_tooWeak || {_nightWait} || {_scoutOut}}) then {
             {
                 private _a = _assaults getOrDefault [_x, createHashMap];
-                if ((_a getOrDefault ["state", ""]) isEqualTo "STAGE") then {_a deleteAt "hHour"};
+                // (and wait for each other again as long as the first time)
+                if ((_a getOrDefault ["state", ""]) isEqualTo "STAGE") then {_a deleteAt "hHour"; _a deleteAt "hReady"};
             } forEach ([_id] + ([[], _opIds] select (_id isEqualTo _opMain)));
             _assault deleteAt "hSeen";
             ["%1: the hour of the assault on '%2' is off, it has to wait (%3)", [

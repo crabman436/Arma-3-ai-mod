@@ -368,6 +368,15 @@ private _fnc_stay = { (_main getOrDefault ["state", "-"]) isEqualTo "STAGE" && {
 private _gap = (_main getOrDefault ["hHour", -1e6]) - (_support getOrDefault ["hHour", 1e6]);
 [_id, round _gap == AIC_HHOUR_SUPPORT, format ["they are there: both get their hour, the supporting one %1 s before the main one (%2)", round _gap, call _fnc_both]] call AIC_T_check;
 
+// (the main attack turns out too weak: its hour is off, and the supporting one waits for it again)
+[[0, 0, 0, 0], [0, 0]] call _fnc_two;
+private _set2 = "hHour" in _main && { "hHour" in _support };
+{ _x set ["hReady", time - AIC_HHOUR_WAIT - 100] } forEach [_main, _support];
+_town set ["attackNeed", 100];
+for "_i" from 1 to 2 do { [_c] call AIC_fnc_assaultCycle };
+_town set ["attackNeed", 5];
+[_id, _set2 && { call _fnc_stay } && { !("hHour" in _main) } && { !("hHour" in _support) }, format ["both had their hour, the main attack is too weak after all: the supporting one gets no hour of its own (%1)", call _fnc_both]] call AIC_T_check;
+
 // (three minutes away: a supporting attack waits for squads on foot AIC_ASSAULT_MAX_WAIT s at most)
 [[0, 0, 0, 0], [0, 400, 400, 400]] call _fnc_two;
 [_main, AIC_HHOUR_WAIT_MAIN + 60] call _fnc_again;
