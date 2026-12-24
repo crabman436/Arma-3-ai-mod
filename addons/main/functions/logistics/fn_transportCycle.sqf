@@ -428,10 +428,7 @@ private _fnc_boardFallback = {
     // seats somebody is already walking to (assigned, not yet in): the
     // squads of this ride and whoever else is assigned as cargo
     private _walkingCargo = 0;
-    // (and that of a commander on his way back from a rest beside it, AIC_fnc_crewOut)
-    private _takenTurrets = ((_veh getVariable ["AIC_restCrew", []]) select {
-        alive (_x select 0) && { _x param [3, false] } && { ((_x select 0) getVariable ["AIC_rest", objNull]) isEqualTo _veh }
-    }) apply { _x select 2 };
+    private _takenTurrets = [];
     private _walking = [];
     { _walking pushBackUnique _x; } forEach _units;
     { if (_x isEqualType grpNull && { !isNull _x }) then { { _walking pushBackUnique _x; } forEach (units _x); }; } forEach (_veh getVariable ["AIC_loadCargo", []]);
@@ -450,6 +447,7 @@ private _fnc_boardFallback = {
     } forEach _walking;
     {
         _x params ["_unit", "_role", "_cIdx", "_path", ["_isFFV", false]];
+        if ([_veh, _x] call AIC_fnc_crewSeat) then { continue };
         // a turret seat somebody is already walking to is not free
         private _taken = _isFFV isEqualTo true && { (_takenTurrets findIf { _x isEqualTo _path }) >= 0 };
         if (isNull _unit && { !_taken }) then {
@@ -1160,6 +1158,9 @@ private _fnc_boardFallback = {
         };
         continue;
     };
+
+    // shells have just killed men where it is going: it stops short of that
+    if (!_isHeli && { [_cmd, _tRec, _veh] call AIC_fnc_dropShort }) then { continue };
 
     private _nearR = if (_isHeli) then { 250 } else { 200 };
     private _dDrop = _vPos distance2D _dropPos;

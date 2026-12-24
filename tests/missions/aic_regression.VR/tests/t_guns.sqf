@@ -90,6 +90,16 @@ waitUntil { sleep 0.5; time - _t1 > 150 || { isObjectHidden _mortar } || { !(_mo
 private _n = _rounds - ([_mortar] call AIC_fnc_gunRounds);
 [_id, _smoke && { _n == AIC_SMOKE_ROUNDS } && { isObjectHidden _mortar }, format ["it lays the screen to the end and goes then (%1 of %2 rounds, taken down after %3 s)", _n, AIC_SMOKE_ROUNDS, round (time - _t1)]] call AIC_T_check;
 
+// --- told to hold ------------------------------------------------------------------------------
+_t0 = time;
+waitUntil { sleep 1; time - _t0 > 400 || { !(_spgG getVariable ["AIC_gunsMoving", false]) } };
+_spg setVariable ["AIC_gunBusy", -1];
+_spgG setVariable ["AIC_hold", true];
+private _heldFires = [_c, _spgG, [600, 1800] call AIC_T_at, 1] call AIC_fnc_fireMission;
+sleep 2;
+[_id, _heldFires && { !(_spgG getVariable ["AIC_gunsMoving", false]) }, "a battery with AIC_hold fires and stays where it was placed"] call AIC_T_check;
+_spgG setVariable ["AIC_hold", nil];
+
 // --- off -------------------------------------------------------------------------------------
 _t0 = time;
 { (_x get "settings") set ["gunsMove", false]; _x deleteAt "gunReports" } forEach [_c, _e];

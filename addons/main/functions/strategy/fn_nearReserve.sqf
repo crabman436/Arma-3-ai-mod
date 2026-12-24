@@ -271,7 +271,7 @@ private _cands = [];
         || {(_x getOrDefault ["transportOnly", false]) isEqualTo true} || {(_x getOrDefault ["teamId", 0]) > 0} || {(_x getOrDefault ["townJob", []]) isNotEqualTo []}
         || {count (_x getOrDefault ["recover", createHashMap]) > 0} || {(_x getOrDefault ["brokenUntil", -1]) > _now} || {"holdOut" in _x} || {"readyFor" in _x} || {"helpFor" in _x}
         || {count (_x getOrDefault ["errand", createHashMap]) > 0} || {(_x getOrDefault ["strength", 1]) < 0.7}
-        || {_g getVariable ["AIC_hold", false]} || {_g getVariable ["AIC_exclude", false]}) then {continue};
+        || {!([_g] call AIC_fnc_mayTake)}) then {continue};
     private _d = ([_g] call AIC_fnc_groupLeader) distance2D _pos;
     if (_d < AIC_NEAR_DRAW) then {_cands pushBack [_d, _forEachIndex]};
 } forEach _records;

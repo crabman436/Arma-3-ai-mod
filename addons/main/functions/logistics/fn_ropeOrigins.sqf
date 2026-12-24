@@ -4,7 +4,8 @@
     Description:
         Where fast ropes hang from a helicopter: model-space points just
         outside its cargo doors (or its rear ramp). Known vanilla airframes
-        use fixed points (the same spots ACE3 uses); any other helicopter
+        use fixed points (the same spots ACE3 uses), and only with the vanilla
+        model (mods build other helicopters on these classes); any other helicopter
         gets points from its cargo get-in memory points ("memoryPointsGetInCargo",
         a little inside and above them, one per side; a door on one side only
         is mirrored to the other). Every point is then checked on the
@@ -38,7 +39,7 @@ if (_cls in _cache) exitWith { +(_cache get _cls) };
 private _cfg = configOf _veh;
 private _seats = getNumber (_cfg >> "transportSoldier");
 // (cargo seats, or FFV / bench seats, which are turrets: a squad rides in either)
-if (_seats < 1 && { (fullCrew [_veh, "cargo", true]) isEqualTo [] } && { ((fullCrew [_veh, "turret", true]) findIf { (_x param [4, false]) isEqualTo true }) < 0 }) exitWith {
+if (_seats < 1 && { ((fullCrew [_veh, "", true]) findIf { !([_veh, _x] call AIC_fnc_crewSeat) }) < 0 }) exitWith {
     _cache set [_cls, []];
     AIC_ns set ["ropeOriginCache", _cache];
     []
@@ -55,9 +56,17 @@ private _known = [
 ];
 private _pts = [];
 private _trusted = false;
+private _fnc_model = { // as a path without the leading backslash and the ending
+    params ["_c"];
+    private _m = toLowerANSI (getText (_c >> "model"));
+    if ((_m select [0, 1]) isEqualTo "\") then { _m = _m select [1]; };
+    if ((_m select [(count _m - 4) max 0]) isEqualTo ".p3d") then { _m = _m select [0, count _m - 4]; };
+    _m
+};
+private _model = [_cfg] call _fnc_model;
 {
     _x params ["_base", "_p"];
-    if (_veh isKindOf _base) exitWith { _pts = +_p; _trusted = true; };
+    if (_veh isKindOf _base && { ([configFile >> "CfgVehicles" >> _base] call _fnc_model) isEqualTo _model }) exitWith { _pts = +_p; _trusted = true; };
 } forEach _known;
 
 if (_pts isEqualTo []) then {

@@ -628,6 +628,13 @@
 #define AIC_SCAN_DARK 120
 #define AIC_SCAN_NVG 500
 #define AIC_SCAN_LOOKS 12
+// who of a squad at its posts looks out (AIC_fnc_bestEyes): MEN at most, those who see most of the points NEAR and
+// FAR m away in DIRS directions; chosen again after AGAIN s
+#define AIC_EYES_MEN 3
+#define AIC_EYES_DIRS 24
+#define AIC_EYES_NEAR 600
+#define AIC_EYES_FAR 900
+#define AIC_EYES_AGAIN 600
 // scout drones (AIC_fnc_droneCycle, AIC_fnc_droneWatch, AIC_fnc_droneEnd): MAX of a side in the air, sent up at most
 // RANGE m from the place by a man with no enemy known within CLEAR m, his squad not hit for CALM s; for a place
 // of ours enemies seen in the last FRESH s within FRONT m count, it looks AHEAD m outside at most; HEIGHT m up
@@ -866,6 +873,9 @@
 #define AIC_SUPPLY_REACH 30
 #define AIC_SUPPLY_WORK_TIME 20
 #define AIC_SUPPLY_RADIUS 3000
+// transportRepair, transportFuel or transportAmmo of a supply truck, at least (AIC_fnc_supplyRoles;
+// the least a truck of the game, RHS, CUP or 3CB has is 3000, left-overs in other vehicles are 100)
+#define AIC_SUPPLY_LEAST 1000
 #define AIC_SUPPLY_TIMEOUT 600
 #define AIC_SUPPLY_JOBS_PER_CYCLE 4
 // trucks at an aircraft (AIC_fnc_apronStop, AIC_fnc_apronWatch): FAR km/h at most from COME m before
@@ -1017,6 +1027,13 @@
 #define AIC_DROP_OFFSET_GROUND_THREAT 400
 // degrees off straight behind an assembly area at which a vehicle still sets a squad down (setting "dropBehind")
 #define AIC_DROP_SIDE 60
+// setting "dropsApart": m between two drops of ground vehicles, m round the usual one in which another is looked
+// for, s for which a drop counts after it was ordered; m from a place where shells killed men of ours, s it counts
+#define AIC_DROP_APART 60
+#define AIC_DROP_SEARCH 300
+#define AIC_DROP_MEMORY 300
+#define AIC_SHELL_OFF 150
+#define AIC_SHELLED_TIME 180
 // squads are set down and assemble this far (m) from the edge of any other place the enemy holds, if they can
 #define AIC_PLACE_KEEP_OFF 500
 // setting "safeAssembly" (AIC_fnc_assaultFor): m of a way round the enemy's places that count one point against a side
@@ -1282,6 +1299,10 @@
 #define AIC_AMMO_CHECK 45
 // m/s as the crow flies: when a truck will be with squads that go on or attack soon
 #define AIC_AMMO_DRIVE 8
+// a truck on an errand was lost or turned back (AIC_fnc_errandPause): for so long (s) no other of that kind goes to
+// a place within so many m of where it was going
+#define AIC_ERRAND_PAUSE 600
+#define AIC_ERRAND_PAUSE_NEAR 250
 // surrender (AIC_fnc_surrenderCycle): share of its men left that counts as broken, m
 // and s for the enemies round it, how many times as strong, widest way out (degrees),
 // s it lasts; prisoners: s until they are led away, m for their own side to free them
@@ -1470,8 +1491,11 @@
 // m: a group left where the mission maker placed it (record "outpost") is at
 // its post within this distance (garrisonCycle, allocateForces)
 #define AIC_OUTPOST_RANGE 150
-// m: the men of a squad told to hold (group variable "AIC_hold") take positions within this of its post
+// a group told to stay ("AIC_hold", holdPost). m: its men take their places this close to
+// the post; no enemy known this close before it goes back there; s it waits at a base for new men
 #define AIC_HOLD_RADIUS 40
+#define AIC_HOLD_CLEAR 500
+#define AIC_HOLD_REFIT 600
 // cycles a garrison deficit must last before a transfer is ordered
 // (objective key "deficitCycles", garrisonCycle)
 #define AIC_DEFICIT_CYCLES 2

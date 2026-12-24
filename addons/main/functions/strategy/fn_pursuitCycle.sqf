@@ -65,7 +65,7 @@ private _sent = 0;
             || {(_x getOrDefault ["outpost", []]) isNotEqualTo []} || {_x getOrDefault ["opReserve", false]}
             || {(_x getOrDefault ["role", ""]) isEqualTo "QRF"} || {(_x getOrDefault ["strength", 1]) < AIC_PURSUE_STRENGTH}
             || {(_x getOrDefault ["brokenUntil", -1]) > _now} || {count (_x getOrDefault ["recover", createHashMap]) > 0}
-            || {_g getVariable ["AIC_hold", false]} || {((units _g) findIf {isPlayer _x}) >= 0}) then {continue};
+            || {!([_g] call AIC_fnc_mayTake)} || {((units _g) findIf {isPlayer _x}) >= 0}) then {continue};
         private _v = vehicle _l;
         if (_v isEqualTo _l || {!canMove _v} || {(fuel _v) < 0.3} || {([_v, true] call AIC_fnc_vehicleWeapons) isEqualTo []}) then {continue};
         _order pushBack [_l distance2D (_fleeing select 0 get "pos"), _forEachIndex, _g, _x getOrDefault ["power", 0]];

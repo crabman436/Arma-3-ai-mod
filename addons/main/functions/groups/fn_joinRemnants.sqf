@@ -39,7 +39,7 @@ if (((units _group) findIf { isPlayer _x || { alive _x && { !isNull objectParent
 private _fnc_free = {
     params ["_r"];
     !((_r get "group") getVariable ["AIC_noSplit", false])
-    && { !((_r get "group") getVariable ["AIC_hold", false]) } // (it goes back to its post)
+    && { [_r get "group"] call AIC_fnc_mayTake } // (told to stay: its last men go back to their post)
     && { !("crewLost" in _r) } // (a crew without its vehicle is no squad)
     && { !([_r] call AIC_fnc_ownerMoves) }
     && { (time - (_r getOrDefault ["lastEngaged", -1e6])) > 60 }

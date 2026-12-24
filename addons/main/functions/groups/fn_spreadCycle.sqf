@@ -58,7 +58,7 @@ private _list = [];
         && {count (_rec getOrDefault ["stagePos", []]) >= 2}
         && {(_leader distance2D (_rec get "stagePos")) < 150}) then {continue};
     if (dynamicSimulationEnabled _grp) then {continue};
-    if (((units _grp) findIf {isPlayer _x}) >= 0) then {continue};
+    if (((units _grp) findIf {isPlayer _x}) >= 0 || {!([_grp] call AIC_fnc_mayTake)}) then {continue};
     private _engaged = _rec getOrDefault ["lastEngaged", -1e6];
     if (_engaged isEqualType 0 && {(time - _engaged) < 60}) then {continue};
     // building positions are handed out: this order's garrison is under way

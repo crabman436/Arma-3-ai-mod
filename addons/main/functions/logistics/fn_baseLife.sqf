@@ -38,7 +38,7 @@ private _sent = 0;
         || {(_now - (_rec getOrDefault ["lastEngaged", -1e6])) < AIC_LIFE_CALM}
         || {(_now - (_rec getOrDefault ["lifeTime", -1e6])) < AIC_LIFE_PAUSE}) then {continue};
     private _g = _rec getOrDefault ["group", grpNull];
-    if (isNull _g || {!isNull (_g getVariable ["AIC_life", scriptNull])} || {_g getVariable ["AIC_hold", false]}
+    if (isNull _g || {!isNull (_g getVariable ["AIC_life", scriptNull])} || {!([_g] call AIC_fnc_mayTake)}
         || {(_rec getOrDefault ["garrisonToken", -1]) isNotEqualTo (_g getVariable ["AIC_orderToken", 0])}) then {continue};
     private _l = [_g, false] call AIC_fnc_groupLeader;
     if (isNull _l || {!simulationEnabled _l} || {(behaviour _l) isEqualTo "COMBAT"} || {!([_cmd, getPosATL _l] call AIC_fnc_lifeSeen)}) then {continue};

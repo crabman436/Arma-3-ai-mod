@@ -34,6 +34,8 @@ class CfgFunctions
             class registerGroups {};
             class classifyGroup {};
             class driverOf {};
+            class crewSeat {};
+            class crewTurrets {};
             class vehicleOf {};
             class newGroupRecord {};
             class refillGroup {};
@@ -45,7 +47,9 @@ class CfgFunctions
             class spreadCycle {};
             class groupPower {};
             class updateGroups {};
+            class holdPost {};
             class joinRemnants {};
+            class mayTake {};
             class manHit {};
             class manDown {};
             class manUp {};
@@ -90,6 +94,7 @@ class CfgFunctions
             class clusterThreats {};
             class collectObjectives {};
             class addObjective {};
+            class bestEyes {};
             class getObjective {};
             class nearestThreat {};
             class enemyPlaces {};
@@ -141,8 +146,6 @@ class CfgFunctions
         {
             file = "\z\aic\addons\main\functions\orders";
             class issueOrder {};
-            class holdPost {};
-            class holdPosts {};
             class wayIn {};
             class orderAmbush {};
             class putInPlace {};
@@ -348,6 +351,7 @@ class CfgFunctions
             class errandStart {};
             class errandState {};
             class errandEnd {};
+            class errandPause {};
             class rearmVehicle {};
             class splitForRide {};
             class paradrop {};
@@ -382,6 +386,8 @@ class CfgFunctions
             class columnWatch {};
             class orderTransport {};
             class dropBehind {};
+            class dropApart {};
+            class dropShort {};
             class joinRide {};
             class airHold {};
             class airBack {};

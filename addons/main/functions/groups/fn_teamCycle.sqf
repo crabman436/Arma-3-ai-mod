@@ -25,7 +25,7 @@
  *   (from at least 4, so sniper and AT pairs are left alone) joins the
  *   nearest infantry group with room (AIC_SQUAD_MAX_SIZE) within
  *   AIC_REMNANT_JOIN_RADIUS.
- *   Groups flagged "AIC_exclude" / "AIC_noSplit" / "AIC_hold" and groups with anybody in a
+ *   Groups flagged "AIC_exclude" / "AIC_noSplit" and groups with anybody in a
  *   vehicle never take part (a team may have men at static weapons), nor do
  *   parked groups with a remnant, nor groups on their way to a headless client or
  *   back (AIC_fnc_ownerMoves). A group left empty is deleted by its "Empty"
@@ -101,7 +101,6 @@ private _fnc_free = {
         && {!(_brokenUntil isEqualType 0 && {_brokenUntil > time})}
         && {!(_grp getVariable ["AIC_exclude", false])}
         && {!(_grp getVariable ["AIC_noSplit", false])}
-        && {!(_grp getVariable ["AIC_hold", false])}
         && {!(_engaged isEqualType 0) || {(time - _engaged) > 60}}
         && {((units _grp) findIf {isPlayer _x || {alive _x && {!isNull objectParent _x} && {!((objectParent _x) isKindOf "StaticWeapon")}}}) < 0};
     _freeMap set [_gKey, _res];
@@ -329,7 +328,7 @@ private _remnantPool = [];
 {
     private _grp = _x get "group";
     private _key = hashValue _grp;
-    if (!(_key in _used) && { !dynamicSimulationEnabled _grp } && { ((units _grp) findIf { alive _x && { !isNull objectParent _x } }) < 0 } && { [_x] call _fnc_free }) then {
+    if (!(_key in _used) && { !dynamicSimulationEnabled _grp } && { ((units _grp) findIf { alive _x && { !isNull objectParent _x } }) < 0 } && { [_grp] call AIC_fnc_mayTake } && { [_x] call _fnc_free }) then {
         private _sz = _sizes get _key;
         private _gLdr = [_grp, false] call AIC_fnc_groupLeader;
         if (_sz < AIC_SQUAD_MAX_SIZE && { !isNull _gLdr }) then {

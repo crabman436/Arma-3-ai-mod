@@ -95,8 +95,6 @@ private _fnc_steps = {
 // 1-2. own forces
 ["registerGroups", { [_cmd] call AIC_fnc_registerGroups }],
 ["updateGroups", { [_cmd, _end, _state] call AIC_fnc_updateGroups }],
-// who was told to hold stays at its post
-["holdPosts", { [_cmd] call AIC_fnc_holdPosts }],
 
 // 2a. orders of earlier plans that fell due during the sleep (after the
 // group refresh: dead and broken groups are dropped from the queue)

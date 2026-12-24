@@ -128,6 +128,25 @@ private _fnc_arms = {
 } forEach ("getNumber (_x >> 'scope') == 2 && { (configName _x) isKindOf 'Air' } && { !((configName _x) isKindOf 'ParachuteBase') }" configClasses _cfgV);
 [_id, _wrong isEqualTo [] && { _asked >= 10 }, format ["%1 armed aircraft count as armed; none of their weapons does: %2", _asked, _wrong]] call AIC_T_check;
 
+// ---- supply trucks: by what they carry, and a left-over of it in the config of an APC makes no truck of it
+_wrong = [];
+_asked = 0;
+{
+    _x params ["_class", "_want"];
+    if !(["CfgVehicles", _class] call _fnc_has) then { continue };
+    private _v = createVehicle [_class, [-600, -900 + 40 * _asked] call AIC_T_at, [], 0, "NONE"];
+    _asked = _asked + 1;
+    private _is = [_v] call AIC_fnc_supplyRoles;
+    if (_is isNotEqualTo _want) then { _wrong pushBack [_class, _is]; };
+    deleteVehicle _v;
+} forEach [
+    ["B_Truck_01_ammo_F", ["ammo"]], ["B_Truck_01_fuel_F", ["fuel"]], ["B_Truck_01_Repair_F", ["repair"]], ["B_APC_Tracked_01_CRV_F", ["repair", "fuel", "ammo"]],
+    ["B_G_Offroad_01_repair_F", ["repair"]], ["B_Truck_01_transport_F", []], ["B_APC_Wheeled_01_cannon_F", []],
+    ["CUP_B_LAV25_USMC", []], ["CUP_B_LAV25M240_USMC", []], ["CUP_B_nM1038_Repair_USA_DES", ["repair"]], ["CUP_B_MTVR_Ammo_BAF_DES", ["ammo"]], ["CUP_I_Van_ammo_ION", ["ammo"]],
+    ["rhs_gaz66_ammo_msv", ["ammo"]], ["RHS_Ural_Fuel_MSV_01", ["fuel"]]
+];
+[_id, _wrong isEqualTo [] && { _asked >= 7 }, format ["what %1 vehicles supply others with; wrong: %2", _asked, _wrong]] call AIC_T_check;
+
 private _fnc_armament = {
     params ["_class"];
     private _v = createVehicle [_class, [-600, -600 + 40 * _asked] call AIC_T_at, [], 0, "NONE"];
@@ -189,3 +208,38 @@ _changed = [];
 } forEach (keys _guns);
 // (the probes of the demining drones are no guns, nor is the master arm switch CUP hangs on its helicopters)
 [_id, count _guns >= 50 && { (_changed findIf { !("prob" in _x) && { !("mastersafe" in _x) } }) < 0 }, format ["of %1 weapons on %2 vehicles these are no guns any more: %3", count _guns, count _own, _changed]] call AIC_T_check;
+
+// ---- armed or not, for every vehicle of the game's own armies: the turrets as they were looked at before (without
+// those that are called seats to fire from) against the crew's turrets (AIC_fnc_crewTurrets).
+// (CUP and 3CB Factions put vehicles of their own into the game's factions: a BMP that is armed now, an unarmed M113
+// for the wounded. They must not lose a gun either; what else is said is about the game's own ones)
+private _newly = [];
+private _theirs = [];
+private _lost = [];
+private _bare = [];
+_asked = 0;
+{
+    private _cfg = _x;
+    private _class = configName _cfg;
+    if ((["LandVehicle", "Air", "Ship"] findIf { _class isKindOf _x }) < 0 || { _class isKindOf "ParachuteBase" }) then { continue };
+    private _v = createVehicle [_class, [-900, -900] call AIC_T_at, [], 0, "CAN_COLLIDE"];
+    if (isNull _v) then { continue };
+    _asked = _asked + 1;
+    private _now = [_v] call AIC_fnc_vehicleWeapons;
+    private _before = [];
+    { _before append ((_v weaponsTurret _x) select { [_x] call AIC_fnc_isRealWeapon }); } forEach ([[-1]] + allTurrets [_v, false]);
+    deleteVehicle _v;
+    private _isGame = ((configSourceAddonList _cfg) findIf { ((toLowerANSI _x) find "a3_") == 0 }) >= 0;
+    if (_before isEqualTo [] && { _now isNotEqualTo [] }) then {
+        if (_isGame) then { _newly pushBack [_class, _now] } else { _theirs pushBack _class };
+    };
+    if ((_before - _now) isNotEqualTo []) then { _lost pushBack [_class, _before - _now]; };
+    // (what the editor lists among the fighting vehicles)
+    private _list = toLowerANSI getText (_cfg >> "editorSubcategory");
+    if (_isGame && { _now isEqualTo [] } && { (["tank", "apc", "_aa", "artillery"] findIf { _x in _list }) >= 0 }) then { _bare pushBack _class; };
+} forEach _own;
+[_id, _asked >= 200 && { _lost isEqualTo [] } && { _newly isNotEqualTo [] } && { (_newly findIf { !("apc_tracked_02_cannon" in (toLowerANSI (_x select 0))) }) < 0 },
+    format ["of %1 vehicles only the BTR-K counts as armed that did not before (%2), and none has lost a gun: %3", _asked, _newly, _lost]] call AIC_T_check;
+if (_theirs isNotEqualTo []) then { diag_log text format ["AIC_TEST|%1|INFO|vehicles of other mods that count as armed now: %2", _id, _theirs] };
+// (the scout version of the Nyx has none)
+[_id, (_bare findIf { !("lt_01_scout" in (toLowerANSI _x)) }) < 0, format ["every tank, APC, anti-aircraft vehicle and gun carriage has a gun, but for %1", _bare]] call AIC_T_check;

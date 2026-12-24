@@ -21,7 +21,7 @@
  *   stay ("AIC_hold"), nor a man on his way to his post; never with an enemy
  *   seen in the last AIC_EST_FRESH s within AIC_WOUND_FAR_DANGER m of the
  *   wounded or of the middle of the way; AIC_WOUND_FAR_TRIES times for one man at most (entry keys "searchAt",
- *   "searches").
+ *   "searches"). How each way ended: entry key "tripEnd" (AIC_fnc_treatMan).
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -67,7 +67,7 @@ private _squads = [];
         || {(_now - (_rec getOrDefault ["lastHit", -1e6])) < AIC_WOUND_FAR_CALM}
         || {(_rec getOrDefault ["cache", []]) isNotEqualTo []} || {(_rec getOrDefault ["task", ""]) in ["TRANSPORTED", "RETREAT"]}
         || {(_rec getOrDefault ["task", ""]) isEqualTo "ATTACK" && {!((_rec getOrDefault ["staged", false]) isEqualTo true)}}
-        || {_g getVariable ["AIC_hold", false]} || {_g getVariable ["AIC_resettle", false]}) then {continue};
+        || {!([_g] call AIC_fnc_mayTake)} || {_g getVariable ["AIC_resettle", false]}) then {continue};
     private _l = [_g, false] call AIC_fnc_groupLeader;
     if (isNull _l || {(_todo findIf {((_x get "unit") distance2D _l) < AIC_WOUND_FAR + 100}) < 0}) then {continue};
     private _able = (units _g) select {alive _x && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x}};

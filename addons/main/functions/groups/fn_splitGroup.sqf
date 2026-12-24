@@ -142,7 +142,9 @@ private _new = [];
         if (_allLocal) then { deleteGroup _grp; };
         continue;
     };
-    {_grp setVariable [_x, _group getVariable [_x, false]]} forEach ["AIC_noDynSim", "AIC_noCache", "AIC_keep", "AIC_noHC"];
+    {_grp setVariable [_x, _group getVariable [_x, false]]} forEach ["AIC_noDynSim", "AIC_noCache", "AIC_keep", "AIC_noHC", "AIC_hold"];
+    private _holdPos = _group getVariable ["AIC_holdPos", []];
+    if (_holdPos isNotEqualTo []) then {_grp setVariable ["AIC_holdPos", +_holdPos]};
 
     if (_teamId < 0) then {
         _teamId = (_cmd getOrDefault ["teamCounter", 0]) + 1;

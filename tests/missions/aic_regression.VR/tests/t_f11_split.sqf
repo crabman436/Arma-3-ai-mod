@@ -1,4 +1,4 @@
-// F11: groups split off by AIC_fnc_splitPassengers keep AIC_noDynSim / AIC_keep
+// F11: groups split off by AIC_fnc_splitPassengers keep AIC_noDynSim / AIC_keep / AIC_hold
 private _id = "F11";
 private _c = [east] call AIC_T_cmd;
 
@@ -11,6 +11,7 @@ for "_i" from 1 to 6 do {
 };
 _g setVariable ["AIC_noDynSim", true];
 _g setVariable ["AIC_keep", true];
+_g setVariable ["AIC_hold", true];
 
 // path 2: one group driving two unarmed trucks (and one man on foot)
 private _v1 = ["O_Truck_02_transport_F", [900, -300] call AIC_T_at] call AIC_T_veh;
@@ -20,6 +21,7 @@ private _g2 = _v1 select 1;
 _g2 createUnit ["O_Soldier_F", getPosATL (_v1 select 0), [], 5, "NONE"];
 _g2 setVariable ["AIC_noDynSim", true];
 _g2 setVariable ["AIC_keep", true];
+_g2 setVariable ["AIC_hold", true];
 sleep 1;
 [_id, ({ (_truck getCargoIndex _x) >= 0 } count units _g) == 6, "setup: 6 passengers in the truck"] call AIC_T_check;
 
@@ -28,8 +30,8 @@ private _created = [_c, [_g, _g2]] call AIC_fnc_splitPassengers;
 private _new = allGroups - _before;
 [_id, count _new >= 2, format ["two groups split off (passengers, second truck): %1", count _new]] call AIC_T_check;
 {
-    [_id, (_x getVariable ["AIC_noDynSim", false]) && { _x getVariable ["AIC_keep", false] },
-        format ["new group %1 (%2 men) inherits AIC_noDynSim and AIC_keep", groupId _x, count units _x]] call AIC_T_check;
+    [_id, (_x getVariable ["AIC_noDynSim", false]) && { _x getVariable ["AIC_keep", false] } && { _x getVariable ["AIC_hold", false] },
+        format ["new group %1 (%2 men) inherits AIC_noDynSim, AIC_keep and AIC_hold", groupId _x, count units _x]] call AIC_T_check;
 } forEach _new;
 
 // without the flags the new groups have none; groups that opted out of

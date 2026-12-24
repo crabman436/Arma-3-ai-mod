@@ -710,3 +710,72 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
 - **Not tested / open:** with failures in their last run: `t_ambush`, `t_field_of_fire`, `t_para_flow`; not run with either landing of the day: `t_battle`, `t_column`, `t_next_town`, `t_targets`; off by default until repaired or shown to work: `lookouts`, `convoyEscorts`, `baseLife`, `orderOfMarch`, `fieldOfFire`, `launcherPosts`, `holdHouses`, `postsLookFar`, `gunsLeaveAtOnce`; saved games were not tried in the game, nor any battle with other mods: the run of today with ACE3, RHS and CUP loaded (n8-mods1, five short tests, on db869c1d4 and not on this tree) had 34 checks passed and 1 failed, a wrong list in the test; human players. Some of the runs on this tree had settings on that are off by default, or taken out (`cleanupWeapons`), in what landed: `fieldOfFire`, `launcherPosts` in held-driver2, plus-city, new-vr-1, new-city-1; `cleanupWeapons`, `holdHouses` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2; `postsLookFar` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2, plus-slices, rest-hc, new-vr-3, new-city-2; `gunsLeaveAtOnce` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2, plus-slices, rest-hc, new-vr-3, new-city-2, fires-alarm. They were not repeated for it. Red, and in no table: `t_para_flow` in new-fort: 11 passed, 1 failed (a V-44 took off again by itself right after it had landed at its airfield, and flew straight on; nobody called it back for 15 minutes. The gap behind it is older than this landing: F27, open).
 - **Claims:** I15 (`claude/large-battles`).
 - **Concrete next step:** repair and test what is off by default (`lookouts`, `convoyEscorts`, `baseLife`, `orderOfMarch`, `fieldOfFire`, `launcherPosts`, `holdHouses`, `postsLookFar`, `gunsLeaveAtOnce`), then one long battle with everything on; its numbers go into I08.
+
+### 2026-12-23 — Claude (Opus 5.6), drafts for the next round
+
+12 draft pull requests were open when this was written. They pass the checks on GitHub (lint and build), but none of them has run in the game. Do not merge one before its tests have run. The state on GitHub counts, not this table.
+
+| Pull request | What it changes | Branch | Tests to run | In the game |
+|---|---|---|---|---|
+| [#195](https://github.com/crabman436/Arma-3-ai-mod/pull/195) | Squads split for an attack are whole again for the next one | `claude/whole-squads` | `t_whole_squads` (new), `t_next_ready`, `t_next_attack` | not run |
+| [#198](https://github.com/crabman436/Arma-3-ai-mod/pull/198) | The guns of the BTR-K, BMP, T-55 and others are seen | `claude/armed-vehicles` | `t_crew_seats` (new), `t_f11_split`, `t_other_mods` | not run |
+| [#199](https://github.com/crabman436/Arma-3-ai-mod/pull/199) | An APC with a leftover of ammunition cargo is no supply truck | `claude/leftover-cargo` | `t_other_mods` | not run |
+| [#200](https://github.com/crabman436/Arma-3-ai-mod/pull/200) | A vehicle a player parked is not taken away | `claude/players-vehicle` | `t_crew_vehicle` | not run |
+| [#201](https://github.com/crabman436/Arma-3-ai-mod/pull/201) | Nobody drives to a base for what it has used up | `claude/empty-store` | `t_depots` | not run |
+| [#202](https://github.com/crabman436/Arma-3-ai-mod/pull/202) | Rope points at the doors of helicopters that mods build on a class of the game | `claude/rope-models` | `t_ropes` | not run |
+| [#203](https://github.com/crabman436/Arma-3-ai-mod/pull/203) | A supply truck gives up its job when `useSupplyTrucks` is switched off | `claude/supply-off` | `t_f12_supply_abort` | not run |
+| [#204](https://github.com/crabman436/Arma-3-ai-mod/pull/204) | The log says how a trip to a wounded man ended | `claude/wounded-trips` | `t_wounded_search` | not run |
+| [#205](https://github.com/crabman436/Arma-3-ai-mod/pull/205) | 64 changes of the next round in one place | `claude/next-round` | 53 tests, listed by package in the request | not run |
+| [#207](https://github.com/crabman436/Arma-3-ai-mod/pull/207) | Tests: boats, waiting planes, debug markers, messages, and settings switched off | `claude/tests-later` | its own new tests on VR and Stratis; `t_messages` and `t_player` need `HC=1`. A red one is taken out before the merge | not run |
+| [#208](https://github.com/crabman436/Arma-3-ai-mod/pull/208) | Helicopters turn round when the hour of their assault is taken back | `claude/helis-turn-back` | on top of #205: `t_air_back`, `t_h_hour` | not run |
+| [#210](https://github.com/crabman436/Arma-3-ai-mod/pull/210) | A V-44 that has landed no longer takes off for its last ride's order (F27) | `claude/stop-before-landing` | on top of #205: a ride with an early order to land, three times; `t_para_flow`, `t_airlift` | not run; the cure was measured in a probe |
+
+- **#205 already contains the changes of #195 and #200.** Do not merge it and one of them without looking at both. The switch `passTheTown` for a part of #195 is only in #205.
+- **What every draft still needs:** a green run of the tests in its row, then a merge into the newest default branch. #195 and #205 also need a battle: the time of the planning step with `wholeSquads` on and off, and whether towns are lost again within minutes because the squads outside had already gone.
+- **First runs of the next round, in this order:** the battle `kavala-size` on `claude/next-round`, alone on the PC (on 2026-12-23 another battle ran beside it), then the VR tests of that branch, then the other runs named in #205.
+- **Men lost between drop-off and attack: the number that stood here was wrong.** It said 42 of 70 in the last 45-minute battle of that state on Altis (third-battle); it is 0 of 70. The script had read only one of two log lines when an attack has many squads. In the battle before (pair4-on) it is 26 of 105, and none of the 26 was on the way to the attack that was carried out: all were sent to Neochori, where no attack ever started. Another count, from the lines about deaths, stands: 47 men of both sides died in the open, more than 800 m from every town, against 38 in the battle before.
+- **Also for the next round:** the repair for F29 (alarms that repeat themselves) is not written. That for F27 is #210, those for F30 and F31 are in #205; none of the three has run.
+- **R06** (three men died in an APC while it was being freed) needs a log line first.
+- **After the second landing** one repair went in alone: [#209](https://github.com/crabman436/Arma-3-ai-mod/pull/209) (F28). #205 has the same change. `t_depots` 21 passed, 0 failed; no battle has run with it.
+- **The landed state, checked under its own commit:** Run landed-check on `7d784c2b`, the last merge of the landing (Arma 3 2.22 dedicated server, VR, no other mods): nine tests, 86 checks passed, 1 failed, no script errors. The red one, in `t_first_plan`, is a fault of the test: it ran as the first test, 7 s after the start, and puts a time 185 s into the past, which was below 0 there. In new-vr-1 the same check passed at 6 minutes, and neither the test nor `fn_assaultCycle.sqf` has changed since. The repair of the test is in the draft #205.
+- **`t_supply_battle`:** the README no longer names this test, because its file has not landed. The file is in #205; the text in the README comes back with it.
+
+### 2026-12-23 — Known and open, by reading or from logs
+
+Notes of the readers of this day. None has a record in the tracker, and most were seen once or only read in the code. Look at the place again before you repair one.
+
+**Vehicles and supply**
+
+- No tow at Kavala brought its vehicle home, and only one of five did in the last 45-minute battle; most ended because enemies were near.
+- A tow drives off after 20 s without looking whether the crew is aboard.
+- A lost truck is forgotten for the rides that fetch a squad or bring wounded back. Only the ammunition errand is repaired.
+- A driver who comes back to a vehicle that is being held is not held again.
+- A base without a service point cannot repair vehicles unless it has a repair truck.
+- A vehicle that waits for repair gives no rides, and its whole group waits with it.
+- A mortar whose crew is dead stays empty.
+- If a commander is removed in the middle of a job at an aircraft, the limit on that aircraft ends only after 660 s.
+- With a player in the base, everything within 50 m of the player or in line of sight waits before it is made ready at the start. Units have to exist when the commander starts, and with more than about 45 places the last ones get nothing.
+- `baseLife` (off) works only near a player; unarmed trucks stay manned, there is no dressing station, and columns with resting crews are untested.
+- `dropsApart` (only in #205): a truck already within 150 m of the shells drives on, helicopters and the stops before an enemy place do not ask for shelled places, and nobody has measured whether 60 m between drops is enough.
+
+**Seeing and fighting**
+
+- "Nobody seen" counts as "empty", and scouts are never sent to places of priority 1.
+- The search by men at their posts stops for 300 s after an alarm, and until the whole squad is in place.
+- Lookouts and ambush teams choose their place for an eye 1 m above the ground and by the terrain only. Nobody makes sure that one of them has field glasses.
+- Smoke is asked for when the assault starts and is gone before contact; later the mortars have none left.
+- The order to fall back counts only known enemies, so it often comes too late or never.
+- The machine-gun squad reaches its place too late in an attack.
+- The losses of an operation count dead men and prisoners, not the badly wounded.
+- With exactly enough spare men for an ambush, the last launcher of a place goes along too. The mines of an ambush were missed in 4 of 7 runs.
+- When an assault is called off altogether, helicopters already in the air fly on (#208 only covers an hour that is taken back).
+- Two towns in alarm count the same enemies.
+- Most enemy squads are in nobody's view: in the last battle 18 % of those 600 to 1000 m away could be seen by anybody, and the commander knew of 6 %.
+
+**Orders**
+
+- Squads stand still although they get new orders: in the last battle three squads for 2795 s together, one of them 842 s with four new orders. Their leader was under the command STOP all the time. The log does not show that this is the cause; a test for it is written and has not run.
+
+**Headless clients**
+
+- A client that joins late, or drops out in the middle of a ride, has never been tried.

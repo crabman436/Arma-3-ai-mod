@@ -151,7 +151,8 @@
  *      with all his men (target "alarmNeed", AIC_fnc_buildTargets) if 0.6 of it
  *      can be had, its own garrison counted, else the usual help.
  *      7b. Garrisons on, OFFENSIVE: the rest of the attack force joins the
- *      staffed attacks, AIC_MASS_PER_CYCLE new groups a cycle
+ *      staffed attacks, also one whose groups all still ride or wait for
+ *      their ride, AIC_MASS_PER_CYCLE new groups a cycle
  *      (AIC_MASS_OPENING in the opening plan): up to
  *      AIC_ATTACK_MASS times the required power each, the main effort (the
  *      attack that requires the most) without limit. Garrisons still keep
@@ -249,10 +250,10 @@
  *       - a group left at the post the mission maker placed it on (record
  *         "outpost", AIC_fnc_garrisonCycle) is taken for attacks on
  *         objectives, and for DEFEND / REINFORCE targets within
- *         AIC_THREAT_RADIUS of that post;
- *       - a group with variable "AIC_hold" true stays at its post
- *         (AIC_fnc_holdPosts): it counts for the defence of its home when
- *         it stands there, and gets no other job.
+ *         AIC_THREAT_RADIUS of that post (neither with "AIC_hold");
+ *       - a group with variable "AIC_hold" true joins no attack or recon
+ *         and is not moved to another garrison. With garrisons off it
+ *         defends where it stands and gets no other job.
  *
  *   Jev advice (commander "advice", AIC_fnc_jevAdvisor; "jevWeight" 0 = off):
  *   - commit_reserve p > 0.5: when reserveRatio > 0 it is multiplied by
@@ -714,10 +715,11 @@ private _fnc_isHome = {
 };
 
 // a group on the post it was placed on defends only close by; it joins an
-// attack on an objective like any other, unless it was told to hold
+// attack on an objective like any other. Told to hold it does neither
 private _fnc_outpostOk = {
     params ["_info", "_target"];
-    if ((_target get "task") == "ATTACK") exitWith {(_target get "kind") == "OBJ" && {!(_info get "hold")}};
+    if (_info get "hold") exitWith {false};
+    if ((_target get "task") == "ATTACK") exitWith {(_target get "kind") == "OBJ"};
     ((_info get "outpost") distance2D (_target get "pos")) < AIC_THREAT_RADIUS
 };
 
@@ -837,12 +839,9 @@ private _fnc_mayLeave = {
     if ([_info, _target] call _fnc_walkShut) exitWith {false};
     // (every road there leads past the enemy, AIC_fnc_safeRoads)
     if ((_target get "task") == "ATTACK" && {(_target get "id") in (_info get "shut")}) exitWith {false};
-    // (group variable "AIC_hold": it defends its home only when its post is there)
-    if (_info get "hold") exitWith {
-        (_target get "task") == "DEFEND" && {[_info, _target] call _fnc_isHome}
-        && {((_info get "pos") distance2D (_target get "pos")) <= (_target get "radius") * 1.5}
-    };
     if (_info get "opReserve") exitWith {[_info, _target] call _fnc_opReserveOk};
+    // (group variable "AIC_hold": nothing but its own garrison)
+    if (_info get "hold") exitWith {(_target get "task") != "ATTACK" && {[_info, _target] call _fnc_isHome}};
     if ((_info get "qrfBase") != "") exitWith {[_info, _target] call _fnc_qrfOk};
     if ((_info get "outpost") isNotEqualTo []) exitWith {[_info, _target] call _fnc_outpostOk};
     private _home = [_info, _target] call _fnc_surplusHome;
@@ -918,6 +917,7 @@ private _fnc_postsLast = {
 // commit-time check: asks AIC_fnc_canLeaveGarrison (reserves the surplus)
 private _fnc_takeFromGarrison = {
     params ["_info", "_target"];
+    if (_info get "hold") exitWith {(_target get "task") != "ATTACK" && {[_info, _target] call _fnc_isHome}};
     if (_info get "opReserve") exitWith {[_info, _target] call _fnc_opReserveOk};
     if ((_info get "qrfBase") != "") exitWith {[_info, _target] call _fnc_qrfOk};
     if ((_info get "outpost") isNotEqualTo []) exitWith {[_info, _target] call _fnc_outpostOk};
@@ -1101,6 +1101,15 @@ private _hasReconPool = false;
         ["qObj", _qObj],
         ["qPos", _qPos]
     ];
+    // told to hold, and no garrison system that keeps it there: it defends where
+    // it stands, no reserve, patrol or reinforcement
+    if (!_manageGarrisons && {_info get "hold"}) then {
+        private _keeps = _task isEqualTo "DEFEND" && {_recObj isEqualTo ""} && {count _taskPos >= 2};
+        private _post = [_cmd, _grp, _rec] call AIC_fnc_holdPost;
+        if (_post isEqualTo []) then {_post = [_info get "pos", _taskPos] select _keeps};
+        [_grp, "DEFEND", _post, ""] call _fnc_assign;
+        continue;
+    };
     _pool pushBack _info;
     private _bucket = _poolByObj get _recObj;
     if (isNil "_bucket") then {
@@ -1495,7 +1504,7 @@ if (_formReserve) then {
     private _guard = 0;
     while {_reservePower < _reserveNeed && {_guard < 200}} do {
         _guard = _guard + 1;
-        private _cands = (call _fnc_remaining) select {!(_x get "hold")};
+        private _cands = call _fnc_remaining;
         if (_cands isEqualTo []) exitWith {};
         // never put the very last free group into the reserve outside DEFENSIVE
         if (_stance != "DEFENSIVE" && {count _cands <= 1} && {_reservePower > 0}) exitWith {};
@@ -1583,6 +1592,7 @@ private _walkCap = (1 + floor (_attackForce / AIC_WALKIN_PER)) min AIC_WALKINS_M
 private _walks = 0;
 private _attacksStaffed = 0;
 private _staffedAttackTargets = [];
+private _riddenTo = []; // attacks all of whose groups are still on a ride, or wait for it
 // running attacks (members or queued wave on it, riders, a live assault, or
 // >300 s bucket-held groups) keep their slots: a new attack scored above them
 // may not take one first and exceed _attackCap
@@ -1931,6 +1941,9 @@ private _fnc_release = {
             if (_walkIn) then {_walks = _walks + 1} else {if (!_beside) then {_attacksStaffed = _attacksStaffed + 1}};
         };
         if (_task == "ATTACK" && {!_beside} && {(_target get "members") isNotEqualTo []}) then {_staffedAttackTargets pushBack _target};
+        // (not one that failed or was called off while they rode, nor a place the operation does not go for)
+        if (_isObjAttack && {!_beside} && {(_target get "members") isEqualTo []} && {!((_target getOrDefault ["cooldown", false]) isEqualTo true)}
+            && {_abortedId == "" || {_tid != _abortedId}} && {!_opGate || {_tid in _opIds}}) then {_riddenTo pushBack _target};
         // the force of the next attack is on its way
         if (_opGather >= 0 && {_isObjAttack} && {_tid == _opMain}) then {
             _opGather = -1;
@@ -1949,7 +1962,10 @@ private _fnc_release = {
 // draws breath after an operation. In BALANCED only the operation's reserve
 // goes, once it is sent in (AIC_fnc_operationCycle, "reserveTo")
 if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_opTo != ""}}} && {_attackForce > 0} && {_holdReason == ""} && {!_opGate || {count _op > 0}}) then {
-    private _attacks = _staffedAttackTargets select {(_x get "kind") == "OBJ" && {!(_x getOrDefault ["walkIn", false])}};
+    // (nobody waits until the first of them gets off. But riders to a supporting
+    // attack do not make that the main effort while the main one still gathers)
+    if (_opMain != "" && {((_staffedAttackTargets + _riddenTo) findIf {(_x get "id") == _opMain}) < 0}) then {_riddenTo = []};
+    private _attacks = (_staffedAttackTargets + _riddenTo) select {(_x get "kind") == "OBJ" && {!(_x getOrDefault ["walkIn", false])}};
     if (_attacks isEqualTo []) exitWith {};
     // all power attacking or on its way there
     private _out = 0;
@@ -2150,8 +2166,6 @@ private _ownIds = _ownObjectives apply {_x get "id"};
     private _info = _x;
     private _grp = _info get "group";
     private _gpos = _info get "pos";
-    // (told to hold: AIC_fnc_holdPosts)
-    if (_info get "hold") then {continue};
 
     // OFFENSIVE: pile onto the nearest staffed attack
     if (_stance == "OFFENSIVE" && {_staffedAttackTargets isNotEqualTo []} && {!(_info get "shaky")} && {(_info get "qrfBase") == ""}) then {

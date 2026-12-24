@@ -43,7 +43,7 @@ params [
 
 if (count _cmd == 0 || { isNull _group }) exitWith { false };
 
-if ((_group getVariable ["AIC_hold", false]) isEqualTo true) exitWith { false };
+if (!([_group] call AIC_fnc_mayTake)) exitWith { false };
 
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 if !(_groupData isEqualType createHashMap) exitWith { true };

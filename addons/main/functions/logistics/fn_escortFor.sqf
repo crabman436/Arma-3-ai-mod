@@ -43,7 +43,7 @@ private _order = [];
         || {!((_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND", "PATROL"])} || {(_x getOrDefault ["role", ""]) isNotEqualTo ""}
         || {(_x getOrDefault ["opReserve", false]) isEqualTo true} || {(_x getOrDefault ["antiAir", false]) isEqualTo true}
         || {count (_x getOrDefault ["recover", createHashMap]) > 0} || {(_x getOrDefault ["strength", 1]) < AIC_ESCORT_STRENGTH}
-        || {_g getVariable ["AIC_hold", false]} || {(hashValue _g) in _queued}) then {continue};
+        || {!([_g] call AIC_fnc_mayTake)} || {(hashValue _g) in _queued}) then {continue};
     private _l = [_g, false] call AIC_fnc_groupLeader;
     if (isNull _l || {(_l distance2D _basePos) > _reach} || {((units _g) findIf {isPlayer _x}) >= 0}) then {continue};
     private _vehs = [];

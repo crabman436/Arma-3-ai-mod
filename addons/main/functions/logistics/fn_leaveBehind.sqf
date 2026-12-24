@@ -52,7 +52,9 @@ private _fnc_team = {
     _numbers params ["_all", "_initial", "_power"];
     private _n = {alive _x} count (units _new);
     _new deleteGroupWhenEmpty true;
-    {_new setVariable [_x, _group getVariable [_x, false]]} forEach ["AIC_noDynSim", "AIC_noCache", "AIC_keep", "AIC_noHC"];
+    {_new setVariable [_x, _group getVariable [_x, false]]} forEach ["AIC_noDynSim", "AIC_noCache", "AIC_keep", "AIC_noHC", "AIC_hold"];
+    private _holdPos = _group getVariable ["AIC_holdPos", []];
+    if (_holdPos isNotEqualTo []) then {_new setVariable ["AIC_holdPos", +_holdPos]};
     private _r = [_new, _cmd] call AIC_fnc_newGroupRecord;
     _r set ["home", _rec getOrDefault ["home", ""]];
     _r set ["rideAbortTime", time];

@@ -130,7 +130,7 @@ private _all = 0;
         if (_g in _groups || {(_rec getOrDefault ["objective", ""]) isNotEqualTo _id} || {!((_rec getOrDefault ["task", ""]) in ["ATTACK", "DEFEND", "PATROL"])}
             || {_x in _queued} || {(_rec getOrDefault ["opReserve", false]) isEqualTo true} || {(_rec getOrDefault ["role", ""]) isNotEqualTo ""}
             || {(_rec getOrDefault ["helpFor", ""]) isNotEqualTo ""} || {(_rec getOrDefault ["townJob", []]) isNotEqualTo []} || {count (_rec getOrDefault ["recover", createHashMap]) > 0}
-            || {(_rec getOrDefault ["brokenUntil", -1]) > _now} || {((units _g) findIf {isPlayer _x}) >= 0}) then {continue};
+            || {(_rec getOrDefault ["brokenUntil", -1]) > _now} || {((units _g) findIf {isPlayer _x}) >= 0} || {!([_g] call AIC_fnc_mayTake)}) then {continue};
         private _d = (_g call _fnc_vehicle) distance2D _pos;
         if (_d < _radius * 1.5) then {_order pushBack [parseNumber ((_rec get "type") isEqualTo "ARMOR"), _d, _x]};
     } forEach _armour;

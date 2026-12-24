@@ -192,6 +192,7 @@ private _fnc_side = {
         || { !(_type in _donorTypes) }
         || { (_rec getOrDefault ["transportOnly", false]) isEqualTo true }
         || { (_rec getOrDefault ["objective", ""]) isNotEqualTo _home }
+        || { !([_grp] call AIC_fnc_mayTake) }
     ) then { continue };
 
     private _homeObj = _objById get _home;
