@@ -23,6 +23,8 @@
  *                and go on in the next call, default 0: all in one go. Who
  *                gets which block is settled in the first call; a squad that
  *                has another order by the time its turn comes is left alone
+ *                (the other one of the swap still moves: one block may stay
+ *                empty until the garrisons are looked at in the next cycle)
  *   2: ARRAY   - (optional) the orders still to give then, filled and emptied
  *                by this function: hand over the same array until it is empty
  *
