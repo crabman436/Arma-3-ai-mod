@@ -20,6 +20,9 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # fixed, as HEMTT is in the other workflow: a new Rust brings new lints, which would fail changes that have
+  # nothing to do with them. The version the binaries in dist/ were built with (THIRD_PARTY_NOTICES.txt names it)
+  RUST_VERSION: "1.100.1"
 
 jobs:
   dist:
@@ -28,6 +31,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - run: python3 extension/aic_jev/check_dist.py
       # (the licences of the packages in the binaries: new package or version, new notices)
       - run: python3 extension/aic_jev/notices.py
@@ -40,11 +45,14 @@ jobs:
       run:
         working-directory: extension/aic_jev
     steps:
+      # (the token does not stay behind for the build scripts of the packages)
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       # (a commit of master: those of the stable branch are garbage-collected some day)
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
-          toolchain: stable
+          toolchain: ${{ env.RUST_VERSION }}
           targets: x86_64-pc-windows-msvc
           components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -91,10 +99,19 @@ jobs:
           apt-get install -y --no-install-recommends ca-certificates curl build-essential pkg-config git
       - name: Install Rust
         working-directory: /
+        env:
+          RUSTUP_VERSION: "1.29.4"
+          RUSTUP_SHA256: dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13
         run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --target x86_64-unknown-linux-gnu -c clippy
+          curl --proto '=https' --tlsv1.2 -sSf -o rustup-init "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/x86_64-unknown-linux-gnu/rustup-init"
+          echo "$RUSTUP_SHA256  rustup-init" | sha256sum -c -
+          chmod +x rustup-init
+          ./rustup-init -y --profile minimal --default-toolchain "$RUST_VERSION" --target x86_64-unknown-linux-gnu -c clippy
+          rm rustup-init
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: extension/aic_jev

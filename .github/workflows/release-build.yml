@@ -1,0 +1,39 @@
+name: release-build
+
+# Builds the signed zip of a release and leaves it as an artifact of this run. It publishes nothing: docs/RELEASE.md
+# says what to do with it. Only by hand, because each run makes a new key (one build for each version).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Signed zip
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: arma-actions/hemtt@a0570ddd80d2b7be9c0f052494c0f700b42668dd # v1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          version: v1.24.0 # the one of sqf-and-hemtt.yml
+      - name: The extension in dist/ belongs to its sources
+        run: |
+          python3 extension/aic_jev/check_dist.py
+          python3 extension/aic_jev/notices.py
+      - name: HEMTT release
+        run: hemtt release
+      - name: Is the zip a complete, signed mod?
+        run: python3 tests/check-release.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aic-release
+          path: |
+            releases/*.zip
+            !releases/*-latest.zip
+          if-no-files-found: error
