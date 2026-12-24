@@ -622,7 +622,14 @@ To keep a group out of the general's hands, put this in the leader's init:
 A drone on a player's UAV terminal is left alone without that.
 
 To let the general command a group but keep it where you placed it (a
-checkpoint, a tower), use this instead. It defends there and joins no attack:
+checkpoint, a tower), use this instead. It defends there, its men within 40 m, joins
+no attack, and nobody is taken from it for another job. Inside a place its side holds
+it counts as part of the garrison, but stays where it is. A truck
+marked like this gives no rides, runs no errands and tows nothing; a tank does not
+move, nor drive to a supply point: the supply truck comes to it. Aircraft are not
+meant: they fly support and carry squads as before (one that is to stay on the ground
+gets `AIC_exclude`, above). A squad that breaks falls back like any other. It returns to its
+post when it is fit again and no enemy is within 500 m of it:
 
 ```sqf
 (group this) setVariable ["AIC_hold", true, true];
@@ -3137,13 +3144,13 @@ from the RPT:
   `t_held_driver` (the driver of a parked vehicle can walk when he has got out, and gets in again),
   `t_fall_back` (squads beaten in the same fight fall back together), `t_back_in_fight` (squads that are fit again, or whose town has fallen, do not go home),
   `t_teams_home` (men sent out from their squad who have had enough go back to it), `t_asks_again` (men off duty and men who search a house go along when their squad gets a new order),
-  `t_rally_intel`, field glasses (`t_scan`), a cycle with time of its own (`t_own_time`), the opening (`t_opening`), a large army (`t_army`), operations
+  `t_rally_intel`, field glasses (`t_scan`), a cycle with time of its own (`t_own_time`), the opening (`t_opening`), a large army (`t_army`), squads told to hold (`t_hold_post`, `t_hold_block`), operations
   (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), an empty
   place behind places the enemy holds (`t_walkin_way`), the side an attack
   assembles on when other places of the enemy are near (`t_safe_assembly`), an assault
   that waits for those who are nearly there (`t_wait_rest`), whose groups set out so
   that all arrive together (`t_arrive_together`), the truck that comes after a squad
-  on the march (`t_meet_truck`),
+  on the march (`t_meet_truck`), trucks and tanks told to stay where they are (`t_hold_vehicles`),
   from one town to the next (`t_next_attack`, `t_next_ready`) with whole squads
   (`t_whole_squads`), the towns in front before those
   behind them (`t_front_towns`), what

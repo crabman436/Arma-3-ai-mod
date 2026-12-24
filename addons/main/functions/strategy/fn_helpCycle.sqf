@@ -50,7 +50,9 @@
  *   does on foot (AIC_fnc_monitorOrders). The reserve of the operation (record
  *   "opReserve") is no help: it stays the reserve, and rides to the place where
  *   it waits now (operation "place", AIC_fnc_operationCycle). Either goes to
- *   the nearest place we hold if that one is lost.
+ *   the nearest place we hold if that one is lost. A group told to stay
+ *   (AIC_fnc_mayTake) is no help either; riding there it goes to the nearest
+ *   place we hold.
  *   Runs after AIC_fnc_updateObjectives and before AIC_fnc_allocateForces.
  *
  * Parameters:
@@ -232,10 +234,11 @@ private _fnc_order = {
     if ((_rec getOrDefault ["task", ""]) isEqualTo "TRANSPORTED") exitWith {_this call _fnc_redirect};
     [_cmd, _rec get "group", _task, _pos, _id, true] call AIC_fnc_issueOrder;
 };
-// neither the quick-reaction force of a base nor the reserve of the operation is help
+// neither the quick-reaction force of a base nor the reserve of the operation is help, nor is a group told to stay
 private _fnc_kept = {
     params ["_rec"];
     (_rec getOrDefault ["role", ""]) isEqualTo "QRF" || {(_rec getOrDefault ["opReserve", false]) isEqualTo true}
+        || {!([_rec get "group"] call AIC_fnc_mayTake)}
 };
 // has no road there but past another place the enemy holds: ordered to gather it would
 // give the order back, and get the next one from the planner (AIC_fnc_safeRoads). On a
@@ -272,7 +275,12 @@ private _fnc_keptBack = {
     params ["_recs"];
     private _wait = (_cmd getOrDefault ["operation", createHashMap]) getOrDefault ["place", ""];
     {
-        [[_x], [[_wait], [_x getOrDefault ["qrfBase", ""], _wait]] select ((_x getOrDefault ["role", ""]) isEqualTo "QRF")] call _fnc_back;
+        private _own = switch (true) do {
+            case ((_x getOrDefault ["role", ""]) isEqualTo "QRF"): {[_x getOrDefault ["qrfBase", ""], _wait]};
+            case ((_x getOrDefault ["opReserve", false]) isEqualTo true): {[_wait]};
+            default {[]};
+        };
+        [[_x], _own] call _fnc_back;
     } forEach (_recs select {(_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"});
 };
 // the assault they gather for ends (AIC_fnc_assaultCycle, no cooldown: "held")

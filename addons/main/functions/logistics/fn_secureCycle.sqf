@@ -158,7 +158,7 @@ private _status = _cmd getOrDefault ["garrisons", createHashMap];
             (_x getOrDefault ["type", ""]) isEqualTo "INF"
             && {(_x getOrDefault ["strength", 1]) < AIC_RELIEF_STRENGTH} && {(_x getOrDefault ["settles", -1]) <= _now}
             && {!((_x getOrDefault ["transportOnly", false]) isEqualTo true)}
-            && {!((_x get "group") getVariable ["AIC_hold", false])}
+            && {[_x get "group"] call AIC_fnc_mayTake}
         };
         if (_worn isEqualTo []) exitWith {};
         private _base = [_cmd, _pos] call AIC_fnc_nearestBase;

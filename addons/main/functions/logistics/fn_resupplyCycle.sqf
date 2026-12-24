@@ -113,6 +113,7 @@ private _sent = 0;
     if !((_rec getOrDefault ["transportOnly", false]) isEqualTo true && {(_rec getOrDefault ["task", ""]) isEqualTo "IDLE"}
         && {(_rec getOrDefault ["type", ""]) isEqualTo "MOTOR"}) then {continue};
     private _g = _rec get "group";
+    if (!([_g] call AIC_fnc_mayTake)) then {continue};
     private _l = [_g, false] call AIC_fnc_groupLeader;
     private _v = objectParent _l;
     if (isNull _v || {!canMove _v} || {((crew _v) findIf {isPlayer _x || {(group _x) isNotEqualTo _g}}) >= 0}) then {continue};
@@ -232,6 +233,8 @@ private _new = 0;
         || {(_rec getOrDefault ["townJob", []]) isNotEqualTo []}
         || {count (_rec getOrDefault ["recover", createHashMap]) > 0}) then {continue};
     private _g = _rec get "group";
+    // (told to stay where it was placed: the truck comes to it, AIC_fnc_supplyCycle)
+    if (!([_g] call AIC_fnc_mayTake)) then {continue};
     private _vehs = [_g] call _fnc_vehicles;
     if (_vehs isEqualTo [] || {(_vehs findIf {!canMove _x || {(fuel _x) < 0.04} || {!alive ([_x] call AIC_fnc_driverOf)}}) >= 0}
         || {((units _g) findIf {isPlayer _x}) >= 0}) then {continue};

@@ -85,7 +85,7 @@ _order sort true;
     {
         private _g = _x getOrDefault ["group", grpNull];
         private _l = [_g] call AIC_fnc_groupLeader;
-        if (isNull _l || {(_l distance2D _pos) > _radius + 200} || {_g getVariable ["AIC_hold", false]} || {_g getVariable ["AIC_exclude", false]}
+        if (isNull _l || {(_l distance2D _pos) > _radius + 200} || {!([_g] call AIC_fnc_mayTake)}
             || {_g getVariable ["AIC_noSplit", false]} || {(_x getOrDefault ["outpost", []]) isNotEqualTo []} || {_x getOrDefault ["opReserve", false]}
             || {(_x getOrDefault ["role", ""]) isEqualTo "QRF"} || {(_x getOrDefault ["brokenUntil", -1]) > _now} || {(_x getOrDefault ["teamId", 0]) > 0}
             || {count (_x getOrDefault ["recover", createHashMap]) > 0}

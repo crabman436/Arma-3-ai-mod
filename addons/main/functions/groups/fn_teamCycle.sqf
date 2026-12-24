@@ -328,7 +328,7 @@ private _remnantPool = [];
 {
     private _grp = _x get "group";
     private _key = hashValue _grp;
-    if (!(_key in _used) && { !dynamicSimulationEnabled _grp } && { ((units _grp) findIf { alive _x && { !isNull objectParent _x } }) < 0 } && { [_x] call _fnc_free }) then {
+    if (!(_key in _used) && { !dynamicSimulationEnabled _grp } && { ((units _grp) findIf { alive _x && { !isNull objectParent _x } }) < 0 } && { [_grp] call AIC_fnc_mayTake } && { [_x] call _fnc_free }) then {
         private _sz = _sizes get _key;
         private _gLdr = [_grp, false] call AIC_fnc_groupLeader;
         if (_sz < AIC_SQUAD_MAX_SIZE && { !isNull _gLdr }) then {

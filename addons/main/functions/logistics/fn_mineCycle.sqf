@@ -98,7 +98,7 @@ private _squads = (values (_cmd getOrDefault ["groupData", createHashMap])) sele
     && {(_x getOrDefault ["outpost", []]) isEqualTo []} && {(_x getOrDefault ["teamId", 0]) <= 0}
     && {!(_x getOrDefault ["opReserve", false])} && {count (_x getOrDefault ["recover", createHashMap]) == 0}
     && {(_x getOrDefault ["role", ""]) isNotEqualTo "QRF"} && {(_x getOrDefault ["brokenUntil", -1]) <= _now} && {(_now - (_x getOrDefault ["lastEngaged", -1e6])) >= 90}
-    && {private _g = _x getOrDefault ["group", grpNull]; !isNull _g && {!(_g getVariable ["AIC_hold", false])} && {!(_g getVariable ["AIC_exclude", false])}}
+    && {private _g = _x getOrDefault ["group", grpNull]; !isNull _g && {[_g] call AIC_fnc_mayTake}}
 };
 // (a place nobody can get to does not keep the others waiting)
 private _spot = createHashMap;

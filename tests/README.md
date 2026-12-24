@@ -82,7 +82,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_regression.VR
 
-144 tests, 296 min.
+146 tests, 302 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -99,7 +99,7 @@ change needs: `python tests/choose-tests.py`.
 | t_f10_march | 0.0 | F10: a group released while marching gets automatic combat and free driving back; the march leaves the pace of a column alone |
 | t_steady | ? | a squad on a long way keeps marching when somebody shoots at it from far away (AIC_fnc_marchContact, setting "steadyMarch") |
 | t_walk_round | ? | squads on foot go round the places the enemy is known to hold (AIC_fnc_footWay, AIC_fnc_walkRound, setting "walkRound") |
-| t_f11_split | 0.1 | F11: groups split off by AIC_fnc_splitPassengers keep AIC_noDynSim / AIC_keep |
+| t_f11_split | 0.1 | F11: groups split off by AIC_fnc_splitPassengers keep AIC_noDynSim / AIC_keep / AIC_hold |
 | t_f12_supply_abort | 0.1 | F12: active supply job aborts on helicopter takeoff or player takeover, while grounded eligible helicopters still receive service |
 | t_mortar_ammo | ? | mortars get new shells (setting "supplyMortars"): in the battles none ever fired more than its first load, 32 of high explosive and 8 of smoke |
 | t_f13_markers | 0.0 | F13: late markers found by name and place, not by coverage; updates idempotent |
@@ -111,6 +111,8 @@ change needs: `python tests/choose-tests.py`.
 | t_under_fire | 0.2 | A squad that is shot at from far away notices it before anybody is hit: bullets that pass close by (unit handler "Suppressed", AIC_fnc_attachGroupEHs) stamp "lastPassed" |
 | t_opening | 0.1 | the opening: the first cycle of a live commander gives its plan at once (no "orderDelay"), and between two cycles an order goes out when it is due, not when the next cycle starts (AIC_fnc_commanderLoop) |
 | t_army | 0.1 | a large army (AIC_fnc_allocateForces): most of it goes to the attacks, the main effort takes the most, a place nobody holds gets one squad, and groups placed far from a base are used unless they are told to hold ("AIC_hold") |
+| t_hold_post | ? | squads told to hold ("AIC_hold") stay where the mission maker put them (AIC_fnc_garrisonCycle): near a town of ours but outside it, also one that comes after the first cycle, and a truck |
+| t_hold_block | ? | a roadblock on the edge of a town of ours: a squad, a tank, a truck and a manned gun, all told to stay ("AIC_hold"), left alone for five minutes with the commander at work and an attack going on beside it: nothing moves away ... |
 | t_operation | 0.1 | operations (AIC_fnc_operationCycle): one plan that lasts, a main attack, supports close to it, a reserve held back and sent where it goes well, called off when losses are too high |
 | t_op_reserve | 0.1 | the operation's reserve when things do not go to plan (AIC_fnc_operationCycle, AIC_fnc_allocateForces): sent in while the stance is BALANCED, needed at home while it is DEFENSIVE, its waiting place attacked, lost or given up ... |
 | t_after_attack | 0.1 | what an attack leaves behind: nobody attacks a town that is ours by now, and beaten attackers regroup at the next place we hold, not at a home far behind |
@@ -160,7 +162,6 @@ change needs: `python tests/choose-tests.py`.
 | t_alarm_help | ? | what an alarm is answered with (setting "earlyAlarm", AIC_fnc_buildTargets): four squads gather 980 m from a village, one man of each has been seen |
 | t_keep_guns | ? | the guns of a place under attack stay manned (setting "keepGunsManned", AIC_fnc_manGuns / AIC_fnc_manGun): two squads hold a town with two machine guns, the first one mans both |
 | t_keep_posts | ? | a place that gives squads away keeps its posts (setting "keepPosts"): a village in alarm asks for help, six squads stand in the base, the three with posts nearer to the village than the three patrols |
-| t_hold_post | ? | groups told to hold (group variable "AIC_hold", AIC_fnc_holdPosts, AIC_fnc_holdPost): ten minutes of a commander with everything on that gives orders |
 | t_take_over | ? | a town just taken (setting "takeOver"): the garrison mans the two machine guns the enemy left behind, not the one in which an enemy still sits, and digs in once nobody has seen an enemy near it for two minutes |
 | t_settle_in | ? | a town just taken (setting "settleIn"): its garrison is named at once, three whole squads of the eight in it, the worn one first |
 | t_patrol_share | ? | how many squads of a place patrol (setting "garrisonPatrols"): towns of two, three, four and eight squads |
@@ -183,6 +184,7 @@ change needs: `python tests/choose-tests.py`.
 | t_player | 0.0 | real players (runner HC=N): the headless client takes over a soldier (selectPlayer), the server then sees a player in him |
 | t_path | 0.6 | garrison pathfinding (AIC_fnc_garrisonPath): men at their spot hold it without pathfinding, the leader keeps his; an engagement gives it back to all of them, calm holds them again, a real enemy in sight gives it back through ... |
 | t_cache | 0.1 | unit caching (AIC_fnc_cacheCycle / cacheGroup / uncacheGroup): a parked squad far from everybody is stored (the leader stays, damage off), keeps its power, comes back whole where it stood when an enemy comes near, and an ... |
+| t_hold_vehicles | ? | a group told to stay ("AIC_hold") with a vehicle: a truck gives no rides and runs no errands, a tank does not drive to a supply point but is served where it stands |
 | t_stored | 0.3 | squads stored while nobody is near (AIC_fnc_cacheGroup: only the leader stands there) are still whole squads: their men hold the place, are not replaced as dead, get ammunition, keep their vehicle, their trade and their ... |
 | t_fort_late | ? | a place that got nothing when the objects were shared out at the start (AIC_fnc_fortShares) is dug in once it matters (AIC_fnc_fortifyCycle): the town in front of it falls, or somebody is ordered to defend it |
 | t_fort_unseen | ? | a place digs in while a player looks on (AIC_fnc_fortifyCycle, AIC_fnc_unseen): nothing appears before his eyes |

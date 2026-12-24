@@ -230,6 +230,9 @@ if !([_pos] call _fnc_validPos) then {
     };
 };
 _pos = [_pos select 0, _pos select 1, 0];
+// told to stay where the mission maker placed it: it defends there, whatever place it belongs to
+private _keep = if (_task isEqualTo "DEFEND") then {[_cmd, _group, _record] call AIC_fnc_holdPost} else {[]};
+if (_keep isNotEqualTo []) then {_pos = +_keep};
 
 // an assault's infantry is carried to its assembly area (or GO line of
 // departure), not into the objective itself
@@ -418,6 +421,7 @@ if (_curTask isNotEqualTo "TRANSPORTED") then {
                 && { (_cRec getOrDefault ["task", "IDLE"]) in ["IDLE", "DEFEND", "PATROL"] }
                 // a base's quick-reaction force and anti-air vehicles give no rides (as AIC_fnc_findTransport)
                 && { (_cRec getOrDefault ["role", ""]) isNotEqualTo "QRF" }
+                && { [_cGrp] call AIC_fnc_mayTake }
                 && { !((_cRec getOrDefault ["antiAir", false]) isEqualTo true) }
                 && { !_useMorale || { !(_cBroken isEqualType 0) } || { _cBroken <= time } }
                 && { _cTransportOnly || { (((_garrisons getOrDefault [_cHome, createHashMap]) getOrDefault ["threat", 0]) max 0) <= 0 } }
@@ -607,7 +611,7 @@ private _ok = switch (_task) do {
         private _post = [];
         private _postR = 0;
         // a large town: a block of its own (AIC_fnc_garrisonBlock)
-        private _block = if (_type == "INF" && {_objective isNotEqualTo ""} && {count _objRec > 0}) then {
+        private _block = if (_keep isEqualTo [] && {_type == "INF"} && {_objective isNotEqualTo ""} && {count _objRec > 0}) then {
             [_cmd, _group, _objRec, _threatPos] call AIC_fnc_garrisonBlock
         } else {[]};
         if (_block isNotEqualTo []) then {
@@ -615,7 +619,17 @@ private _ok = switch (_task) do {
             _postR = _block select 1;
             _sector = _block select 2;
         };
-        if (_block isEqualTo [] && {_type == "INF"} && {_objective isNotEqualTo ""} && {count _objRec > 0}) then {
+        // (told to stay: its own post, no sector, block, parking place or road spot)
+        if (_keep isNotEqualTo []) then {
+            _post = +_keep;
+            _postR = AIC_HOLD_RADIUS;
+            _record deleteAt "defendBlock";
+            _record set ["defendSector", -1];
+            _record set ["defendSectorObj", _objective];
+            private _sectors = _objRec getOrDefault ["sectors", createHashMap];
+            if (_sectors isEqualType createHashMap) then {_sectors deleteAt (hashValue _group)};
+        };
+        if (_keep isEqualTo [] && {_block isEqualTo []} && {_type == "INF"} && {_objective isNotEqualTo ""} && {count _objRec > 0}) then {
             _record deleteAt "defendBlock";
             _sector = _record getOrDefault ["defendSector", -1];
             private _band = _record getOrDefault ["defendBand", ""];
@@ -694,7 +708,7 @@ private _ok = switch (_task) do {
         // fighting vehicles take posts in the streets); trucks always, on the
         // side away from a threat
         private _parked = if (
-            !_antiAir && {_type in ["MOTOR", "MECH", "ARMOR"]} && {count _objRec > 0}
+            _keep isEqualTo [] && {!_antiAir} && {_type in ["MOTOR", "MECH", "ARMOR"]} && {count _objRec > 0}
             && {_rear || {
                 _threatPos isEqualTo [] && {(_objRec getOrDefault ["isBase", false]) isEqualTo true}
                 && {!(([_objRec] call AIC_fnc_garrisonLayout) getOrDefault ["town", false])}
@@ -707,7 +721,7 @@ private _ok = switch (_task) do {
         _record set ["inPark", _parked isNotEqualTo []];
         // or in the one motor pool of a base (setting "spreadParking" off, no room)
         private _park = if (
-            _parked isEqualTo [] && !_antiAir && {_threatPos isEqualTo []} && {_type in ["MOTOR", "MECH", "ARMOR"]}
+            _keep isEqualTo [] && {_parked isEqualTo []} && {!_antiAir} && {_threatPos isEqualTo []} && {_type in ["MOTOR", "MECH", "ARMOR"]}
             && {_rear || {count _objRec == 0} || {!(([_objRec] call AIC_fnc_garrisonLayout) getOrDefault ["town", false])}}
         ) then {
             [_cmd, _group, _objRec] call AIC_fnc_parkSlot
@@ -718,7 +732,7 @@ private _ok = switch (_task) do {
         // anti-air near the middle (AIC_fnc_garrisonVehicles); trucks stay in the rear
         private _vehPosts = _parked;
         if (
-            _parked isEqualTo [] && {_park isEqualTo []} && {!_rear || {_antiAir}} && {_type in ["MOTOR", "MECH", "ARMOR"]}
+            _keep isEqualTo [] && {_parked isEqualTo []} && {_park isEqualTo []} && {!_rear || {_antiAir}} && {_type in ["MOTOR", "MECH", "ARMOR"]}
             && {_objective isNotEqualTo ""} && {count _objRec > 0}
             && {([_cmd, "garrisonVehiclePosts"] call AIC_fnc_getSetting) isEqualTo true}
         ) then {

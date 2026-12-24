@@ -80,7 +80,7 @@ private _sent = 0;
     if (isNull _g || {!local _g} || {(_rec getOrDefault ["type", ""]) isNotEqualTo "INF"} || {(_rec getOrDefault ["task", ""]) isNotEqualTo "DEFEND"}
         || {(_rec getOrDefault ["garrisonToken", -1]) isNotEqualTo (_g getVariable ["AIC_orderToken", 0])}
         || {(_rec getOrDefault ["parked", false]) isEqualTo true} || {(_rec getOrDefault ["cache", []]) isNotEqualTo []}
-        || {_g getVariable ["AIC_hold", false]}) then {continue};
+        || {!([_g] call AIC_fnc_mayTake)}) then {continue};
     private _leader = [_g, false] call AIC_fnc_groupLeader;
     if (isNull _leader || {(_targets findIf {((_x select 1) distance2D _leader) < AIC_TUBE_FAR + 200}) < 0}) then {continue};
     private _men = (units _g) select {alive _x};
