@@ -1,6 +1,6 @@
 // badly wounded men (AIC_fnc_manHit, AIC_fnc_woundedCycle): one who is down leaves the squad, a
 // medic gets him up again, without a medic he is bandaged, carried away from the enemy and fetched
-// by a truck, but not out of a town the enemy holds; untreated he dies. One who rode in a truck while he was down gets up as well
+// by a truck, but not out of a town the enemy holds, nor where the last truck was lost with its crew; untreated he dies. One who rode in a truck while he was down gets up as well
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "WOUNDED";
@@ -98,10 +98,38 @@ private _store = [_c, _hq, "men", 0] call AIC_fnc_baseStock;
 _s = [{ isNull _b || { !alive _b } }, 240] call _fnc_until;
 [_id, isNull _b && { (_c getOrDefault ["broughtBack", 0]) == 1 } && { ([_c, _hq, "men", 0] call AIC_fnc_baseStock) >= _store }, format ["and at the base after %1 s, one more man in store", _s]] call AIC_T_check;
 
-// --- nobody there ----------------------------------------------------------------------------------------
+// --- a truck that goes for wounded is lost with its crew: no other one goes there for a while (AIC_fnc_errandPause) ---
 private _d = _men select 2;
 [_d, 1.5, true] call _fnc_hit;
 sleep 2;
+private _there = getPosATL _d;
+(["B_Truck_01_transport_F", _hqPos vectorAdd [60, 30, 0]] call AIC_T_veh) params ["_truck2", "_tg2"];
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+[_c, _tg2 call _fnc_rec, "EVAC", _there, 60] call AIC_fnc_errandStart;
+[_c, _tg2 call _fnc_rec] call AIC_fnc_errandEnd;
+[_c, "EVAC", _there] call AIC_fnc_errandPause;
+[_c, _tg2 call _fnc_rec, "EVAC", _there, 60] call AIC_fnc_errandStart;
+private _before = [_c, "EVAC", _there] call AIC_fnc_errandPause;
+{ deleteVehicle _x } forEach (crew _truck2);
+deleteVehicle _truck2;
+sleep 1;
+([_d] call _fnc_entry) set ["state", "STABLE"];
+([_d] call _fnc_entry) set ["since", time - AIC_POINT_WAIT - 10];
+private _sent = [false, true] apply {
+    // (the second time without the note of it)
+    if (_x) then { _c deleteAt "errandPauses" };
+    [_tg call _fnc_rec, true] call AIC_fnc_setIdle;
+    [_c] call AIC_fnc_updateGroups;
+    [_c] call AIC_fnc_woundedCycle;
+    ((_tg call _fnc_rec) getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""]
+};
+[_id, !_before && { _sent isEqualTo ["", "EVAC"] }, format ["the truck that went for a wounded man is lost with its crew: no other one goes there (paused before: %1; sent with the note of it and without: %2)", _before, _sent]] call AIC_T_check;
+[_c, _tg call _fnc_rec] call AIC_fnc_errandEnd;
+([_d] call _fnc_entry) set ["state", "BLEED"];
+
+// --- nobody there ----------------------------------------------------------------------------------------
 _d setPosATL ([2000, 600] call AIC_T_at);
 ([_d] call _fnc_entry) set ["since", time - AIC_WOUND_BLEED - 1];
 [_c] call AIC_fnc_woundedCycle;

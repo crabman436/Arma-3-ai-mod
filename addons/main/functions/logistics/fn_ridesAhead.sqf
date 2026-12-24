@@ -53,6 +53,7 @@ private _min = [_cmd, "transportMinDistance"] call AIC_fnc_getSetting;
 
 // ---------------------------------------------------------------- trucks that wait with a squad
 private _posted = []; // where they are, or drive to
+[_cmd] call AIC_fnc_errandPause;
 {
     private _errand = _x getOrDefault ["errand", createHashMap];
     if ((_errand getOrDefault ["kind", ""]) isNotEqualTo "AHEAD") then {continue};
@@ -94,6 +95,8 @@ private _fnc_pickUp = {
     private _l = [_g, false] call AIC_fnc_groupLeader;
     private _pos = _rec get "taskPos";
     private _dest = _rec getOrDefault [["taskPos", "stagePos"] select ((_rec getOrDefault ["staged", false]) isEqualTo true), _pos];
+    // (the one that came for it was lost here)
+    if ([_cmd, "MEET", getPosATL _l] call AIC_fnc_errandPause) exitWith {};
     private _by = [_cmd, _g, _pos, _rec getOrDefault ["objective", ""]] call AIC_fnc_meetTruck;
     if (isNull _by) then {_by = [_cmd, _g, _pos, {alive _x} count (units _g)] call AIC_fnc_findTransport};
     if (isNull _by) exitWith {};
@@ -205,7 +208,7 @@ private _trucks = [];
     _k = _trucks findIf {((_x select 1) distance2D _p) < AIC_AHEAD_NEAR};
     if (_k >= 0) then {_trucks deleteAt _k; continue};
     if (_trucks isEqualTo []) then {break};
-    if (([_cmd, _p, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo [] || {[_cmd, _p] call AIC_fnc_placeSees}) then {continue};
+    if (([_cmd, _p, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo [] || {[_cmd, _p] call AIC_fnc_placeSees} || {[_cmd, "AHEAD", _p] call AIC_fnc_errandPause}) then {continue};
     private _order = [];
     {if !([_cmd, _x select 0, _p] call AIC_fnc_roadClosed) then {_order pushBack [(_x select 1) distance2D _p, _forEachIndex]}} forEach _trucks;
     if (_order isEqualTo []) then {continue};

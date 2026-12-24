@@ -97,6 +97,7 @@ private _care = _on && {!isClass (configFile >> "CfgPatches" >> "ace_medical")};
 // trucks under way to wounded
 // ---------------------------------------------------------------------------
 private _fetching = [];
+[_cmd] call AIC_fnc_errandPause;
 {
     private _errand = _x getOrDefault ["errand", createHashMap];
     if ((_errand getOrDefault ["kind", ""]) isNotEqualTo "EVAC") then {continue};
@@ -144,7 +145,7 @@ private _fetching = [];
             private _u = _x get "unit";
             (_x get "state") in ["BLEED", "STABLE"] && {alive _u} && {(_u distance2D _truck) < AIC_POINT_NEXT}
             && {(_fetching findIf {(_x distance2D _u) < AIC_EVAC_REACH}) < 0} && {([_u] call _fnc_base) < 0}
-            && {[getPosATL _u] call _fnc_safe}
+            && {[getPosATL _u] call _fnc_safe} && {!([_cmd, "EVAC", getPosATL _u] call AIC_fnc_errandPause)}
         }
     } else {-1};
     if (_next >= 0) then {
@@ -336,7 +337,8 @@ if (_bases isNotEqualTo []) then {
     private _none = 0;
     {
         _x params ["_pos", "_n", "_dying"];
-        if !([_pos] call _fnc_safe) then {continue};
+        // (nor to where the last one was lost)
+        if (!([_pos] call _fnc_safe) || {[_cmd, "EVAC", _pos] call AIC_fnc_errandPause}) then {continue};
         private _found = [_cmd, _pos, AIC_EVAC_RANGE, "", _n, _dying] call AIC_fnc_errandTruck;
         if (_found isEqualTo [] && {_n > 1}) then {_found = [_cmd, _pos, AIC_EVAC_RANGE, "", 1, _dying] call AIC_fnc_errandTruck};
         _found params [["_rec", createHashMap], ["_truck", objNull]];

@@ -25,6 +25,7 @@ private _via = if ("at" in _errand) then {+(_errand getOrDefault ["via", []])} e
 reverse _via;
 _rec deleteAt "errand";
 private _grp = _rec getOrDefault ["group", grpNull];
+(_cmd getOrDefault ["errandsOut", createHashMap]) deleteAt (hashValue _grp);
 private _l = [_grp, false] call AIC_fnc_groupLeader;
 if (!isServer || {isNull _l}) exitWith {false};
 if ((([_cmd, _baseId] call AIC_fnc_getObjective) getOrDefault ["owner", sideUnknown]) isNotEqualTo (_cmd getOrDefault ["side", sideUnknown])) then {_baseId = [_cmd, getPosATL _l] call AIC_fnc_nearestBase};
