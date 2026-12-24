@@ -156,7 +156,7 @@ private _sumInf = 0;
     if (_sum >= AIC_ASSAULT_READY * _all && {_sumInf >= 0.5 * _allInf}) then {break};
 } forEach _list;
 private _first = _assault getOrDefault ["firstArrive", -1];
-if (_first >= 0) then {_hour = _hour min ((_first + AIC_ASSAULT_MAX_WAIT - time) max 0)};
+if (_first >= 0) then {_hour = _hour min ((_first + (_assault getOrDefault ["footLag", 0]) + AIC_ASSAULT_MAX_WAIT - time) max 0)};
 
 private _left = _hour - _own - AIC_TOGETHER_SPARE;
 if (_left <= ([AIC_WAVE_RETRY, 0] select _waits)) exitWith {[format ["%1 s to go, enough of the others are there in %2 s", round _own, round _hour]] call _fnc_go};
