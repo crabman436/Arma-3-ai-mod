@@ -21,7 +21,9 @@
  *        there is one (AIC_fnc_safeRoute, setting "convoyEscorts"). Without
  *        one, a way with enemies near it is not driven: the road is cut, and
  *        that base has to make do.
- *        One new convoy per cycle. An armed vehicle of the main base goes
+ *        One new convoy per cycle, to the base that lacks most; with
+ *        "supplyDepots" on first to one where most is all but gone, such as
+ *        a base just taken. An armed vehicle of the main base goes
  *        with it if one can be spared (AIC_fnc_escortFor); without one it
  *        is not sent past a place where convoys were attacked.
  *   The commander key "shortOf" (base id -> [things]) keeps what is all but
@@ -170,6 +172,7 @@ _cmd set ["convoys", _convoys];
 // ---------------------------------------------------------------------------
 private _short = createHashMap;
 private _wanting = [];
+private _depots = ([_cmd, "supplyDepots"] call AIC_fnc_getSetting) isEqualTo true;
 {
     private _base = _x;
     private _id = _base get "id";
@@ -181,7 +184,10 @@ private _wanting = [];
         if (_has < 0.1 * _cap) then {_short set [_id, (_short getOrDefault [_id, []]) + [_x]]};
         if (_has < AIC_CONVOY_LOW * _cap) then {_lack pushBack _x};
     } forEach _things;
-    if (!_isMain && {_lack isNotEqualTo []} && {!(_id in _coming)}) then {_wanting pushBack [-(count _lack), (_base get "pos") distance2D _mainPos, _id, _lack]};
+    if (!_isMain && {_lack isNotEqualTo []} && {!(_id in _coming)}) then {
+        private _empty = if (_depots) then {count (_short getOrDefault [_id, []])} else {0};
+        _wanting pushBack [-_empty, -(count _lack), (_base get "pos") distance2D _mainPos, _id, _lack];
+    };
 } forEach _bases;
 _cmd set ["shortOf", _short];
 if (_wanting isEqualTo []) exitWith {_running};
@@ -194,7 +200,7 @@ if (isNull _truck) exitWith {_running};
 private _cut = _cmd getOrDefault ["roadsCut", createHashMap];
 private _escorts = ([_cmd, "convoyEscorts"] call AIC_fnc_getSetting) isEqualTo true;
 {
-    _x params ["", "", "_id", "_lack"];
+    _x params ["", "", "", "_id", "_lack"];
     private _base = [_cmd, _id] call AIC_fnc_getObjective;
     private _pos = _base get "pos";
     private _enemies = [_mainPos, _pos] call _fnc_enemiesNear;

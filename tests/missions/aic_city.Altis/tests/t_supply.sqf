@@ -1,6 +1,7 @@
 // supply points (AIC_fnc_supplyPoints, AIC_fnc_resupplyCycle, AIC_fnc_supplyCycle) at the
 // main air base: the trucks go to spots of their own, vehicles that run low drive to
-// them and back, aircraft and a vehicle without fuel get the trucks sent
+// them and back, aircraft and a vehicle without fuel get the trucks sent; the stacks that show a
+// full store (AIC_fnc_depotCycle) stand there meanwhile and are in nobody's way
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "SUPPLY";
 private _c = [west, []] call AIC_T_cmd;
@@ -19,6 +20,48 @@ private _ammo = (_spots select (_roles find "ammo")) select 0;
 private _gap = selectMin (((_places select { (_x select 2) isNotEqualTo "ammo" }) apply { (_x select 0) distance2D _ammo }));
 [_id, _gap >= 60, format ["nothing is parked nearer to the ammunition than %1 m", round _gap]] call AIC_T_check;
 [_id, (_spots findIf { private _d = (_x select 0) distance2D (_x select 5); _d < 5 || { _d > 40 } }) < 0, format ["the stops are %1 m from the trucks", _spots apply { round ((_x select 0) distance2D (_x select 5)) }]] call AIC_T_check;
+
+// --- the depot, full, before anybody drives --------------------------------------------
+private _fnc_free = {
+    // which of these stacks stand on a road or a runway, or where one of the places needs room
+    params ["_at", "_list"];
+    _at select {
+        private _p = _x;
+        isOnRoad _p || { [_p] call AIC_fnc_onRunway } || {
+            (_list findIf {
+                _x params ["_q", "_dir"];
+                private _d = _q distance2D _p;
+                private _a = (_q getDir _p) - _dir;
+                (abs (_d * sin _a)) < 3.5 && { _d * cos _a > -6 } && { _d * cos _a < 18 }
+            }) >= 0
+        }
+    }
+};
+{ (_c get "settings") set [_x, true] } forEach ["limitedSupplies", "supplyDepots"];
+{ [_c, _base, _x, -1000] call AIC_fnc_baseStock } forEach ["ammo", "fuel", "repair"];
+for "_i" from 1 to 8 do { [_c] call AIC_fnc_depotCycle };
+(_c get "settings") set ["limitedSupplies", false];
+sleep 2;
+private _stacks = (nearestObjects [_af, [], 700]) select { (_x getVariable ["AIC_depot", ""]) isNotEqualTo "" };
+private _in = ["ammo", "fuel", "repair"] apply { private _w = _x; { (_x getVariable "AIC_depot") isEqualTo _w } count _stacks };
+private _wrong = [_stacks apply { getPosATL _x }, _places] call _fnc_free;
+[_id, (selectMin _in) >= 3 && { (selectMax _in) <= 5 } && { _wrong isEqualTo [] }, format ["a full store shows as %1 stacks of ammunition, fuel and spare parts, %2 of them on a road, a runway or where vehicles park and drive out", _in, count _wrong]] call AIC_T_check;
+[_id, (_stacks findIf { !alive _x || { ((vectorUp _x) select 2) < 0.95 } }) < 0, format ["they stand upright (%1)", _stacks apply { ((vectorUp _x) select 2) toFixed 2 }]] call AIC_T_check;
+// bases of other sizes: the four nearest towns and villages
+private _towns = (nearestLocations [_af, ["NameCityCapital", "NameCity", "NameVillage"], 9000]) select [0, 4];
+{
+    private _p = locationPosition _x;
+    private _r = [200, 350] select (_forEachIndex % 2);
+    private _rec = createHashMapFromArray [["name", text _x], ["pos", [_p select 0, _p select 1, 0]], ["radius", _r], ["isBase", true]];
+    private _all = [_rec] call AIC_fnc_parkPlaces;
+    private _t0 = diag_tickTime;
+    private _map = [_rec] call AIC_fnc_depotSpots;
+    private _ms = round ((diag_tickTime - _t0) * 1000);
+    private _pos = [];
+    { { _pos pushBack (_x select 0) } forEach _y } forEach _map;
+    private _bad = [_pos, _all] call _fnc_free;
+    [_id, _bad isEqualTo [] && { count _pos <= 15 }, format ["a base at %1 (%2 m): %3 supply spots, room for %4 stacks, none in the way (%5), worked out in %6 ms", text _x, _r, { (_x select 4) isEqualTo "SUPPLY" } count _all, (keys _map) apply { [_x, count (_map get _x)] }, _bad, _ms]] call AIC_T_check;
+} forEach _towns;
 
 private _start = (selectBestPlaces [_af, 450, "meadow - houses - 10*sea", 40, 14]) apply { _x select 0 };
 private _n = 0;
