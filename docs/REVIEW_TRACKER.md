@@ -3025,14 +3025,15 @@ In all the recorded battles of the day seven such trips: two reached the man, on
 
 **Acceptance checks for closure:**
 
-- [x] The row in `t_fortify` is green.
+- [x] The row in `t_fortify` is green (2026-12-24, 22 passed, watched for ten seconds).
 - [ ] A long battle in which a base runs out of fuel.
 
 **Activity and decision history** — append entries.
 
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
-| 2026-12-24 | Claude (Opus 5.6) | Created → IN_REVIEW | `t_fortify` red before, green after. |
+| 2026-12-24 | Claude (Opus 5.6) | Created → IN_REVIEW | `t_fortify` red before. After the repair the row was still red (fuel 0.30); the test, which filled the car up before the mod had looked at the point, was changed and has to run again. |
+| 2026-12-24 | Claude (Opus 5.6) | Update | The changed `t_fortify` is green: 22 passed, 0 failed. |
 
 ## Adding future findings
 
