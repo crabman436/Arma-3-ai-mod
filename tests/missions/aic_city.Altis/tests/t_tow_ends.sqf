@@ -165,12 +165,30 @@ private _men = (units _carG2) select { alive _x };
     format ["the car is destroyed there: its crew is under command again (%1) and can move", _carG2 call _fnc_task]] call AIC_T_check;
 { deleteVehicle _x } forEach (units _carG2) + [_car2];
 
-// --- enemies near the tower on its way home: behind it, then ahead of it ----------------------------
+// --- a crew that is still on its way back to its car: the ropes wait for it, but not for ever ---------
 ([110] call _fnc_car) params ["_car4", "_carG4"];
 _car2 = _car4;
 _carG2 = _carG4;
-_on = [_car2] call _fnc_hitched;
+{ moveOut _x } forEach (crew _car2);
+{ private _p = _car2 getPos [60 + 3 * _forEachIndex, 90]; _x setPosATL [_p select 0, _p select 1, 0] } forEach (units _carG2);
+(_towerG call _fnc_rec) deleteAt "towFailed";
+[_c, _towerG, "DEFEND", _af, _base get "id", true] call AIC_fnc_issueOrder;
+_tower setVehiclePosition [(getPosATL _car2) getPos [15, 0], [], 0, "NONE"];
+sleep 1;
+call _fnc_cycle;
 _job = (_towerG call _fnc_rec) getOrDefault ["tow", createHashMap];
+_job set ["tries", 3];
+private _roped = [AIC_TOW_HITCH_TIME + 5, AIC_TOW_BOARD + 5] apply {
+    _job set ["phase", "HITCH"];
+    _job set ["since", time - _x];
+    call _fnc_cycle;
+    (getTowParent _car2) isEqualTo _tower
+};
+[_id, _roped isEqualTo [false, true], format ["the crew of the car is 60 m away: the ropes are not on after %1 s, but after %2 s (%3)", AIC_TOW_HITCH_TIME + 5, AIC_TOW_BOARD + 5, _roped]] call AIC_T_check;
+[_id, (_job getOrDefault ["tries", -1]) == 0, format ["the tries it took to get there do not count on the way home (%1)", _job getOrDefault ["tries", -1]]] call AIC_T_check;
+
+// --- enemies near the tower on its way home: behind it, then ahead of it ----------------------------
+_on = _roped select 1;
 private _to = _job getOrDefault ["dest", _af];
 [_id, _on && { (_job getOrDefault ["phase", ""]) isEqualTo "HOME" }, format ["setup: the car is on the ropes, on its way home (%1, %2 m to go)", _job getOrDefault ["phase", "-"], round (_tower distance2D _to)]] call AIC_T_check;
 private _tows = [[300, 180], [300, 0]] apply {
@@ -183,6 +201,7 @@ private _tows = [[300, 180], [300, 0]] apply {
 [] call _fnc_threat;
 [_id, _tows isEqualTo [[true, true], [true, false]], format ["enemies 300 m behind the tower: it drives on; 300 m ahead of it: it lets the car go (known, still towing: %1)", _tows]] call AIC_T_check;
 _car2 setVariable ["AIC_towDanger", nil];
+{ _x moveInAny _car2 } forEach (units _carG2);
 
 // --- the tower's crew is shot with a car on the ropes --------------------------------------------
 _on = [_car2] call _fnc_hitched;

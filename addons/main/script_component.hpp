@@ -920,6 +920,8 @@
 #define AIC_TOW_NEAR 35
 #define AIC_TOW_CALM 120
 #define AIC_TOW_HITCH_TIME 20
+// s its crew has to get aboard (measured once: 35 m in 17 to 19 s)
+#define AIC_TOW_BOARD 60
 #define AIC_TOW_SPEED 25
 #define AIC_TOW_LOAD 0.5
 #define AIC_TOW_HEAVY 35000

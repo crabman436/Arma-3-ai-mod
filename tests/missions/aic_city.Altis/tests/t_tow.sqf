@@ -107,6 +107,14 @@ _c set ["assaults", createHashMap];
 call _fnc_cycle;
 [_id, (_towers apply { "tow" in ((_x select 1) call _fnc_rec) }) isEqualTo [false, true], format ["a crew that has just died: nobody goes for its tank, the truck goes for the car (recovery vehicle, truck: %1)", _towers apply { "tow" in ((_x select 1) call _fnc_rec) }]] call AIC_T_check;
 { if ((_y select 0) isEqualTo _tank) then { _y set [1, time - 200] } } forEach (_c get "motorPool");
+// (the recovery vehicle has something else to do: the tank does not wait for the truck, which could not take it)
+private _crv = ((_towers select 0) select 1) call _fnc_rec;
+private _does = _crv getOrDefault ["task", ""];
+_crv set ["task", "PATROL"];
+_tank setVariable ["AIC_towWanted", nil];
+[_c] call AIC_fnc_towCycle;
+_crv set ["task", _does];
+[_id, isNil { _tank getVariable "AIC_towWanted" } && { !("tow" in _crv) }, "a truck tows and no recovery vehicle is free: the tank is not kept for a tower, a repair truck may come"] call AIC_T_check;
 call _fnc_cycle;
 private _job = (((_towers select 0) select 1) call _fnc_rec) getOrDefault ["tow", createHashMap];
 private _job2 = (((_towers select 1) select 1) call _fnc_rec) getOrDefault ["tow", createHashMap];

@@ -9,12 +9,13 @@
  *   commander cycle:
  *     1. Tows under way (tower group: task "TOW", record key "tow", HashMap
  *        "veh", "base", "dest", "dir", "phase", "since", "start", "tries",
- *        "way", "route"; vehicle variable "AIC_towBy": the tower's group). The crew
+ *        "way", "route", "roped"; vehicle variable "AIC_towBy": the tower's group). The crew
  *        rides along: its group has the task "TOW" too, and a crew that is
  *        part of a bigger group gets a group of its own (group variables
  *        "AIC_towCrew" and "AIC_exclude" until the vehicle is repaired):
  *          GO     the tower drives to the vehicle; there within AIC_TOW_NEAR.
- *          HITCH  bailed-out crew climbs back in, after AIC_TOW_HITCH_TIME s
+ *          HITCH  bailed-out crew climbs back in (waited for AIC_TOW_BOARD s
+ *                 at most), after AIC_TOW_HITCH_TIME s
  *                 the tower faces its way home (calculatePath, job key
  *                 "route": [m by road, first heading]; the road may begin
  *                 away from the base) and the vehicle is put behind it on
@@ -26,7 +27,7 @@
  *                 waits up to 3 minutes.
  *          HOME   to a free parking place at the base, slowly. After a rope
  *                 that broke or a tower that hangs it is hitched again, 4
- *                 times.
+ *                 times (counted anew from the first time on the ropes).
  *        Contact at the tower or the vehicle lets the vehicle go where it is;
  *        on the way HOME only enemies ahead of the tower, or shots at it.
  *     2. The workshop (commander key "workshop"): a vehicle that is home, or
@@ -431,7 +432,9 @@ private _fnc_toWorkshop = {
             // (a wreck of the fight in the way, or men behind the tower: a little further on)
             private _men = ((getPosATL _tower) getPos [12, (getDir _tower) + 180]) nearEntities [["CAManBase", "LandVehicle", "Air"], 7];
             if ((_men - [_v, _tower]) isNotEqualTo [] && {_age < 240}) exitWith {};
-            [_v] call _fnc_men params ["_in"];
+            [_v] call _fnc_men params ["_in", "_out"];
+            // (who is told to get in may still be running)
+            if (_age < AIC_TOW_BOARD && {(_out findIf {(lifeState _x) isNotEqualTo "INCAPACITATED"}) >= 0}) exitWith {};
             {_x disableAI "PATH"} forEach (_in select {local _x});
             _v allowCrewInImmobile true;
             if (dynamicSimulationEnabled _v) then {_v enableDynamicSimulation false};
@@ -452,6 +455,8 @@ private _fnc_toWorkshop = {
             _job set ["phase", "HOME"];
             _job set ["since", _now];
             _job deleteAt "look";
+            // (the way there is not held against the way home)
+            if !("roped" in _job) then {_job set ["roped", true]; _job set ["tries", 0]};
             [_g, _job get "dest", AIC_TOW_SPEED, 15] call _fnc_drive;
             ["%1: %2 (%3) tows %4 to '%5', %6 m, %7 m by road", [
                 _side, groupId _g, typeOf _tower, typeOf _v, _base getOrDefault ["name", ""], round (_tower distance2D (_job get "dest")), round ((_job getOrDefault ["route", []]) param [0, 0])
@@ -759,6 +764,8 @@ private _free = [];
     _free pushBack [_x, _t, getMass _t, _rank, _transport && {_roles isEqualTo []}];
 } forEach _records;
 
+// weights of the towers under way
+private _away = (_records select {"tow" in _x}) apply {getMass (objectParent ([_x get "group", false] call AIC_fnc_groupLeader))};
 {
     _x params ["_v", "_crewG", "_baseId", "_aboard"];
     private _heavy = (getMass _v) > AIC_TOW_HEAVY;
@@ -773,8 +780,9 @@ private _free = [];
         private _c = (_t distance2D _v) + _rank + ([0, 1500] select (!_heavy && {_mass > AIC_TOW_TRACTOR} && {(getMass _v) < 12000}));
         if (_c < _bestV) then {_bestV = _c; _best = _forEachIndex};
     } forEach _free;
-    // (while it waits for its tower no repair truck is sent: AIC_fnc_supplyCycle)
-    if (_best >= 0 || {_jobs > 0}) then {_v setVariable ["AIC_towWanted", _now]};
+    // (while it waits for its tower no repair truck is sent: AIC_fnc_supplyCycle. Not for one that is under way
+    // and could not take it)
+    if (_best >= 0 || {(_away findIf {_x >= ([0, AIC_TOW_TRACTOR] select _heavy) && {(getMass _v) <= 7 * _x}}) >= 0}) then {_v setVariable ["AIC_towWanted", _now]};
     if (_best < 0 || {_jobs >= AIC_TOW_JOBS}) then {continue};
     if (!isNull _crewG && {!local _crewG}) then {
         private _cr = _groupData getOrDefault [hashValue _crewG, createHashMap];
@@ -840,6 +848,7 @@ private _free = [];
         };
     };
     _jobs = _jobs + 1;
+    _away pushBack (getMass _t);
     ["%1: %2 (%3) goes for %4 (%5), %6 m away, to bring it to '%7'", [
         _side, groupId _g, typeOf _t, typeOf _v, if (isNull _crewG) then {"no crew"} else {format ["crew of %1", count _aboard]}, round (_t distance2D _v), _base getOrDefault ["name", ""]
     ]] call AIC_fnc_log;
