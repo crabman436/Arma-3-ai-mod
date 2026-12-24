@@ -2,7 +2,10 @@
  * Name: AIC_fnc_layMines
  * Description:
  *   An engineer lays AIC_MINES anti-tank mines on a road, one after the
- *   other, staggered over its width (scheduled). They are known to his side,
+ *   other, each in a strip of its own across the whole width (10 m at most;
+ *   scheduled). Such a mine goes off only under a vehicle of 7 t or more,
+ *   not beside it: with all of them near the middle a lorry that kept to
+ *   its side drove past them. They are known to his side,
  *   and AIC_fnc_mineWatch opens the way when vehicles of ours come along.
  *   Commander key "minefields": list of HashMaps "pos", "objective",
  *   "mines" [[position, object], ...], "open". A field from the start of the
@@ -36,8 +39,12 @@ params ["_cmd", "_objId", "_road", "_dir", "_man", ["_atOnce", false]];
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _field = createHashMapFromArray [["pos", _road], ["objective", _objId], ["mines", []], ["open", false]];
 private _spots = [];
+private _width = 5 max ((getRoadInfo (roadAt _road)) param [1, 7]) min 10;
+private _half = ceil (AIC_MINES / 2);
 for "_i" from 0 to (AIC_MINES - 1) do {
-    private _p = (_road getPos [(_i - (AIC_MINES - 1) / 2) * 7, _dir]) getPos [1.4, _dir + ([90, -90] select (_i % 2))];
+    // strip 0, 2, 1, 3 from the left edge, each mine in the middle of its own
+    private _strip = if (_i < _half) then {2 * _i} else {2 * (_i - _half) + 1};
+    private _p = (_road getPos [(_i - (AIC_MINES - 1) / 2) * 7, _dir]) getPos [((_strip + 0.5) / AIC_MINES - 0.5) * _width, _dir + 90];
     _p set [2, 0];
     _spots pushBack _p;
 };
@@ -64,7 +71,8 @@ if (_atOnce) exitWith {
 private _g = group _man;
 private _token = _g getVariable ["AIC_orderToken", 0];
 private _fnc_same = {alive _man && {(group _man) isEqualTo _g} && {(_g getVariable ["AIC_orderToken", 0]) isEqualTo _token}};
-private _fnc_on = {call _fnc_same && {_man getVariable ["AIC_laying", false]}};
+// (nor for a commander that has been switched off: nobody looks after the mines then, AIC_fnc_mineWatch)
+private _fnc_on = {call _fnc_same && {_man getVariable ["AIC_laying", false]} && {(_cmd getOrDefault ["enabled", true]) isEqualTo true}};
 _man setVariable ["AIC_laying", true];
 [_man, "setUnitPos", "AUTO"] call AIC_fnc_do;
 {

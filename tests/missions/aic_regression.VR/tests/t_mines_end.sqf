@@ -55,5 +55,18 @@ private _gone = round ((leader _g1) distance2D ((_all select 0) select 3));
 [_id, alive _m2 && { ([_g2, _m2] call _fnc_gap) < 30 }, format ["let go he comes back to his leader (%1 m)", [_g2, _m2] call _fnc_gap]] call AIC_T_check;
 private _to = _at3 getPos [9, 90];
 [_id, alive _m3 && { (_m3 distance2D _to) < 6 }, format ["in a fight he goes to his place in the ambush (%1 m from it, %2 m from the road)", round (_m3 distance2D _to), round (_m3 distance2D _road3)]] call AIC_T_check;
+
+// a commander that is switched off opens no road any more: its mines go with it, and come back with it
+private _own = ((_c get "minefields") apply { count (_x get "mines") });
+private _lie = { count (allMines select { mineActive _x }) };
+private _before = call _lie;
+_c set ["enabled", false];
+sleep 4;
+private _off = call _lie;
+_c set ["enabled", true];
+[_c] call AIC_fnc_ambushCycle;
+sleep 4;
+private _on = call _lie;
+[_id, _before >= 3 && { _off == 0 } && { _on == _before }, format ["switched off the commander takes up its mines, switched on again it lays them (%1 lay there, %2, %3; fields %4)", _before, _off, _on, _own]] call AIC_T_check;
 _c set ["minefields", []];
 { deleteVehicle _x } forEach allMines;
