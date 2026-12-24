@@ -451,16 +451,37 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
         if ([_cmd, _group, _task, _pos, _objective] call AIC_fnc_airliftFor) exitWith { _task = "TRANSPORTED"; };
         // a helicopter ride another squad is just boarding near by, going the same way (AIC_fnc_joinRide)
         if ([_cmd, _group, _task, _pos, _objective] call AIC_fnc_joinRide) exitWith { _task = "TRANSPORTED"; };
-        private _tGrp = [_cmd, _group, _pos] call AIC_fnc_findTransport;
+        // (a vehicle that help for a place under attack could use is for that help, not for a squad that
+        // moves to another place; one that a squad with a much longer way to its attack waits for is not for one
+        // with a short way; and help does not wait for one that comes from too far away)
+        private _yields = false;
+        private _first = ([_cmd, "ridesForAttack"] call AIC_fnc_getSetting) isEqualTo true;
+        private _helps = _first && {_task in ["REINFORCE", "DEFEND"]} && {[_cmd, _objective] call AIC_fnc_placeAttacked};
+        private _others = _first && {!_force} && {!_helps};
+        private _fnc_ride = {
+            private _g = [_cmd, _group, _pos] call AIC_fnc_findTransport;
+            if (isNull _g || {!_others && {!_helps}}) exitWith {_g};
+            private _v = _g getVariable ["AIC_transportVehicle", objNull];
+            private _left = _leader distance2D _pos;
+            private _his = if (_helps) then {[_v, _leader, _left] call AIC_fnc_rideFaster} else {
+                (_task != "ATTACK" || {(([_cmd, _group, "", _v] call AIC_fnc_longerWay) select 0) < AIC_RIDES_LONGER * _left})
+                    && {((([_cmd, _v] call AIC_fnc_helpWanted) select 0) findIf {(_x select 1) isNotEqualTo _key}) < 0}
+            };
+            if (_his) exitWith {_g};
+            _g setVariable ["AIC_transportVehicle", nil];
+            _yields = true;
+            grpNull
+        };
+        private _tGrp = call _fnc_ride;
         // too big for any one vehicle: teams, if each gets a vehicle of its own
-        if (isNull _tGrp && {[_cmd, _group, _pos, _task, _objective] call AIC_fnc_splitForRide}) then {
-            _tGrp = [_cmd, _group, _pos] call AIC_fnc_findTransport;
+        if (isNull _tGrp && {!_yields} && {[_cmd, _group, _pos, _task, _objective] call AIC_fnc_splitForRide}) then {
+            _tGrp = call _fnc_ride;
         };
         if (!isNil "_tGrp" && {_tGrp isEqualType grpNull} && {!isNull _tGrp}) then {
             private _r = [_cmd, _tGrp, _group, _rideDest, _task, _pos, _objective] call AIC_fnc_orderTransport;
             if (!isNil "_r" && {_r isEqualTo true}) then { _task = "TRANSPORTED"; };
         } else {
-            _noRide = true;
+            _noRide = !_yields;
         };
     };
 };

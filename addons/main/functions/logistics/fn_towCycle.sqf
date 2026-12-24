@@ -696,6 +696,8 @@ private _order = [];
 _order sort true;
 _candidates = _order apply {_candidates select (_x select 1)};
 
+// (while an attack needs the trucks only a repair truck tows, after a while one of the others at a time)
+private _spare = [_cmd] call AIC_fnc_spareTruck;
 private _free = [];
 {
     if !((_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND"] && {!("resupply" in _x)}) then {continue};
@@ -705,17 +707,17 @@ private _free = [];
     if (isNull _t || {!(_t isKindOf "LandVehicle")} || {!local _t} || {!canMove _t} || {(fuel _t) < 0.2} || {!alive (driver _t)} || {(group (driver _t)) isNotEqualTo _g}) then {continue};
     private _roles = [_t] call AIC_fnc_supplyRoles;
     private _transport = (_x getOrDefault ["transportOnly", false]) isEqualTo true;
-    if (!_transport && {!("repair" in _roles)}) then {continue};
+    if (!_transport && {!("repair" in _roles)} || {_transport && {!_spare} && {_roles isEqualTo []}}) then {continue};
     // (it would be called back at once, step 1)
     if (([_cmd, getPosATL _t, AIC_SUPPLY_DANGER_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo []) then {continue};
     if (((crew _t) findIf {isPlayer _x || {(group _x) isNotEqualTo _g}}) >= 0) then {continue};
     private _rank = switch (true) do {
         case (_t isKindOf "Tank"): {0};
-        case (_roles isEqualTo []): {600};
+        case (_roles isEqualTo []): {600 + ([0, AIC_FRONT_FAR] select ("frontHome" in _x))};
         case ("repair" in _roles): {300};
         default {1500};
     };
-    _free pushBack [_x, _t, getMass _t, _rank];
+    _free pushBack [_x, _t, getMass _t, _rank, _transport && {_roles isEqualTo []}];
 } forEach _records;
 
 {
@@ -742,7 +744,7 @@ private _free = [];
     };
     // (left behind by a crew of a headless client, it still belongs to that machine)
     if (isNull _crewG && {!local _v}) then {_v setOwner 2; continue};
-    (_free deleteAt _best) params ["_rec", "_t"];
+    (_free deleteAt _best) params ["_rec", "_t", "", "", "_plain"];
     private _g = _rec get "group";
     private _base = [_cmd, _baseId] call AIC_fnc_getObjective;
     // a free place at the base, the nearest to its repair truck
@@ -779,6 +781,7 @@ private _free = [];
         ["garrisonToken", -1], ["garrisonDone", false], ["defendPost", []], ["defendPostR", 0], ["vehPosts", false], ["inPark", false]
     ];
     _rec deleteAt "parkTry";
+    if (_plain && {!([_cmd] call AIC_fnc_spareTruck)}) then {_free = _free select {!(_x select 4)}};
     _v setVariable ["AIC_towBy", _g];
     if (!isNull _crewG) then {
         [_cmd, _crewG, false] call AIC_fnc_setGroupSim;

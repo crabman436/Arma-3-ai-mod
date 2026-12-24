@@ -23,6 +23,8 @@
  *      and goes on to others lying within AIC_POINT_NEXT m as long as it has
  *      room, three places at most.
  *      Men nobody carries are fetched where they lie after AIC_POINT_WAIT s.
+ *      While an attack needs the trucks (AIC_fnc_spareTruck) only those are
+ *      fetched who have less than AIC_RIDES_DYING s to live.
  *   3. At a base he goes back to his squad if it is there, else he counts as
  *      a man in store (AIC_fnc_baseStock) and comes back as a replacement.
  *
@@ -261,32 +263,37 @@ private _waiting = [];
 // one more truck for those left lying
 // ---------------------------------------------------------------------------
 if (_bases isNotEqualTo []) then {
-    private _places = []; // [position, men]
+    private _places = []; // [position, men, somebody there has not long to live]
+    private _fnc_dying = {([AIC_WOUND_BLEED, AIC_WOUND_WAIT] select ((_x get "state") isEqualTo "STABLE")) - (_now - (_x get "since")) < AIC_RIDES_DYING};
     {
         // (at a point: enough of them, or the first one has waited long enough)
         private _pos = _x get "pos";
         private _fnc_here = {((_x get "unit") distance2D _pos) < (AIC_EVAC_REACH * 0.5)};
         private _n = {call _fnc_here} count _waiting;
         if (_n == 0) then {_x deleteAt "first"; continue};
-        if (_n >= AIC_POINT_MEN || {(_now - (_x getOrDefault ["first", _now, true])) >= AIC_POINT_WAIT}) then {_places pushBack [_pos, _n]};
+        if (_n >= AIC_POINT_MEN || {(_now - (_x getOrDefault ["first", _now, true])) >= AIC_POINT_WAIT}) then {
+            _places pushBack [_pos, _n, (_waiting findIf {call _fnc_here && _fnc_dying}) >= 0];
+        };
         _waiting = _waiting select {!(call _fnc_here)};
     } forEach _points;
     {
-        if (!_usePoint || {(_now - (_x get "since")) > AIC_POINT_WAIT}) then {_places pushBack [getPosATL (_x get "unit"), 1]};
+        if (!_usePoint || {(_now - (_x get "since")) > AIC_POINT_WAIT}) then {_places pushBack [getPosATL (_x get "unit"), 1, call _fnc_dying]};
     } forEach _waiting;
     private _open = _places select {
         private _p = _x select 0;
         (_fetching findIf {(_x distance2D _p) < AIC_EVAC_REACH}) < 0
     };
+    // (those first for whom an attack does not keep the trucks: AIC_fnc_spareTruck)
+    _open = (_open select {_x select 2}) + (_open select {!(_x select 2)});
     {
-        _x params ["_pos", "_n"];
+        _x params ["_pos", "_n", "_dying"];
         if (([_cmd, _pos, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []) then {continue};
-        private _found = [_cmd, _pos, AIC_EVAC_RANGE, "", _n] call AIC_fnc_errandTruck;
-        if (_found isEqualTo [] && {_n > 1}) then {_found = [_cmd, _pos, AIC_EVAC_RANGE, "", 1] call AIC_fnc_errandTruck};
+        private _found = [_cmd, _pos, AIC_EVAC_RANGE, "", _n, _dying] call AIC_fnc_errandTruck;
+        if (_found isEqualTo [] && {_n > 1}) then {_found = [_cmd, _pos, AIC_EVAC_RANGE, "", 1, _dying] call AIC_fnc_errandTruck};
         _found params [["_rec", createHashMap], ["_truck", objNull]];
         if (isNull _truck) exitWith {};
         if ([_cmd, _rec, "EVAC", _pos, 60] call AIC_fnc_errandStart) then {
-            ["%1: %2 fetches the wounded at %3, %4 m away", [_side, typeOf _truck, mapGridPosition _pos, round (_truck distance2D _pos)]] call AIC_fnc_log;
+            ["%1: %2 fetches the wounded at %3, %4 m away%5", [_side, typeOf _truck, mapGridPosition _pos, round (_truck distance2D _pos), ["", ", one would die"] select _dying]] call AIC_fnc_log;
         };
         break;
     } forEach _open;

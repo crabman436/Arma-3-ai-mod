@@ -248,7 +248,8 @@ private _sentHome = 0;
         private _leader = [_grp] call AIC_fnc_groupLeader;
         if (isNull _leader || { !alive _leader }) then { continue };
         private _leaderPos = getPosATL _leader;
-        // trucks and other transport-only crews live at a base, never in a town
+        // trucks and other transport-only crews live at a base, not in a town (but for
+        // one or two near the front: AIC_fnc_frontTrucks)
         private _depot = (_rec getOrDefault ["transportOnly", false]) isEqualTo true;
         private _ownVehs = _rec getOrDefault ["ownVehicles", []];
         private _supplyTruck = _depot && {
@@ -309,6 +310,8 @@ private _sentHome = 0;
                 _home = [_cmd, _leaderPos] call AIC_fnc_nearestBase;
                 if (_home isEqualTo "") then { _home = _hqId; };
             };
+            private _front = _rec getOrDefault ["frontHome", ""];
+            if (_front in _homeIds) then { _home = _front; };
         } else {
             if (_home isEqualTo "") then {
                 _home = [_leaderPos] call _fnc_nearestHome;

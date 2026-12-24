@@ -17,7 +17,13 @@
  *       a ride or on the way home (one squad per vehicle, the others walk);
  *     - it has waited less than AIC_WAVE_WAIT_PER_KM s per km of the way.
  *       (On foot a km takes about 250 s, in a vehicle about 80 s.)
- *   Record "rideWait": [time it began to wait, time it last asked]; an entry
+ *   With setting "ridesForAttack" only squads with a longer way are "before"
+ *   it, and those that help a place under attack (AIC_fnc_helpWanted). And a squad that has less than half of the way of another one to the
+ *   same objective (AIC_RIDES_LONGER) sets out later, not to stand there alone:
+ *   as soon as the other one, who rides, will not need longer than it does on
+ *   foot, after AIC_RIDES_LATER s at the latest.
+ *   Record "rideWait": [time it began to wait, time it last asked, m to go,
+ *   objective, true if it only sets out later and wants no vehicle]; an entry
  *   not asked again for a while no longer counts.
  *
  * Parameters:
@@ -49,7 +55,14 @@ if (!isServer || {count _rec == 0} || {isNull _leader} || {_objective isEqualTo 
 if !(([_cmd, "transportWaves"] call AIC_fnc_getSetting) isEqualTo true && {([_cmd, "useTransport"] call AIC_fnc_getSetting) isEqualTo true}) exitWith {false};
 if !((_rec getOrDefault ["task", "IDLE"]) in ["IDLE", "DEFEND", "PATROL"]) exitWith {false};
 private _way = _leader distance2D _pos;
-if (_way < AIC_WAVE_DISTANCE) exitWith {false};
+private _longFirst = ([_cmd, "ridesForAttack"] call AIC_fnc_getSetting) isEqualTo true;
+// would it be there before the one with the longest way, who rides?
+private _later = false;
+if (_longFirst) then {
+    ([_cmd, _group, _objective] call AIC_fnc_longerWay) params ["_far", "_takes"];
+    _later = _far >= AIC_RIDES_LONGER * _way && {_takes > AIC_RIDES_WALK * _way / 1000};
+};
+if (_way < AIC_WAVE_DISTANCE && {!_later}) exitWith {false};
 
 private _fnc_waiting = {
     params ["_r"];
@@ -57,7 +70,7 @@ private _fnc_waiting = {
     _w isEqualType [] && {count _w >= 2} && {(time - (_w select 1)) < (3 * AIC_WAVE_RETRY + 30)}
 };
 private _since = if ([_rec] call _fnc_waiting) then {(_rec get "rideWait") select 0} else {time};
-if ((time - _since) > (AIC_WAVE_WAIT_PER_KM * _way / 1000)) exitWith {
+if ((time - _since) > ([AIC_WAVE_WAIT_PER_KM * _way / 1000, AIC_RIDES_LATER] select _later)) exitWith {
     _rec deleteAt "rideWait";
     false
 };
@@ -66,14 +79,19 @@ if ((time - _since) > (AIC_WAVE_WAIT_PER_KM * _way / 1000)) exitWith {
 private _men = {alive _x} count (units _group);
 private _useAir = ([_cmd, "useAir"] call AIC_fnc_getSetting) isEqualTo true && {[true] call AIC_fnc_flyingWeather};
 private _vehicles = 0;
-private _waiting = 0;
+// (squads that help a place under attack get theirs first)
+private _waiting = if (_longFirst) then {count (([_cmd] call AIC_fnc_helpWanted) select 0)} else {0};
 {
     if !(_y isEqualType createHashMap) then {continue};
     private _g = _y getOrDefault ["group", grpNull];
     if (isNull _g || {_g isEqualTo _group}) then {continue};
     private _type = _y getOrDefault ["type", ""];
     if (_type isEqualTo "INF") then {
-        if ([_y] call _fnc_waiting) then {_waiting = _waiting + 1};
+        if ([_y] call _fnc_waiting) then {
+            (_y get "rideWait") params ["_from", "", ["_m", 1e9], "", ["_walks", false]];
+            if (_walks) then {continue};
+            if (!_longFirst || {_m > _way} || {_m == _way && {_from < _since}}) then {_waiting = _waiting + 1};
+        };
         continue;
     };
     if !((_y getOrDefault ["task", ""]) in ["TRANSPORT", "RTB"] && {_type in ["MOTOR", "MECH"] || {_type isEqualTo "HELI" && {_useAir}}}) then {continue};
@@ -89,17 +107,22 @@ private _waiting = 0;
     if (isNull _v || {!alive _v} || {!canMove _v}) then {continue};
     if (({(_x select 1) isEqualTo "cargo" || {(_x select 4) isEqualTo true}} count (fullCrew [_v, "", true])) >= _men) then {_vehicles = _vehicles + 1};
 } forEach _groupData;
-if (_waiting >= _vehicles) exitWith {
+if (!_later && {_waiting >= _vehicles}) exitWith {
     _rec deleteAt "rideWait";
     false
 };
 
 if !([_rec] call _fnc_waiting) then {
+    if (_later) exitWith {
+        ["%1: group %2 has only %3 m to '%4' and sets out later (%5 s at most), to be there with those who come from far", [
+            _cmd getOrDefault ["side", sideUnknown], groupId _group, round _way, _objective, AIC_RIDES_LATER
+        ]] call AIC_fnc_log;
+    };
     ["%1: group %2 waits for a ride to '%3' (%4 m; %5 vehicles out, %6 squads waiting before it)", [
         _cmd getOrDefault ["side", sideUnknown], groupId _group, _objective, round _way, _vehicles, _waiting
     ]] call AIC_fnc_log;
 };
-_rec set ["rideWait", [_since, time]];
+_rec set ["rideWait", [_since, time, _way, _objective, _later]];
 private _queue = _cmd getOrDefault ["orderQueue", []];
 if !(_queue isEqualType []) then {_queue = []};
 private _stamp = _rec getOrDefault ["taskTime", -1];

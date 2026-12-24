@@ -209,6 +209,8 @@ private _fnc_planeHome = {
     if ((_rec getOrDefault ["transportOnly", false]) isEqualTo true || { (_rec getOrDefault ["type", ""]) isEqualTo "HELI" }) then {
         private _base = [_cmd, _tPos] call AIC_fnc_nearestBase;
         if (_base isNotEqualTo "") then { _homeId = _base; };
+        // (or at its place near the front: AIC_fnc_frontTrucks)
+        if ("frontHome" in _rec) then { _homeId = _rec get "frontHome"; };
     };
     // a home the side no longer holds is no home (the HQ follows the bases)
     if (((([_cmd, _homeId] call AIC_fnc_getObjective) getOrDefault ["owner", sideUnknown])) isNotEqualTo _side) then { _homeId = ""; };

@@ -7,7 +7,10 @@
         Candidates are own groups (records in "groupData") of type MOTOR,
         MECH, HELI or PLANE where:
           - the task is IDLE, DEFEND or PATROL, and it is not a base's
-            quick-reaction force (record "role" "QRF");
+            quick-reaction force (record "role" "QRF"). With setting
+            "ridesForAttack" also a truck on its way home (task RTB,
+            transport-only, on the ground) with nobody but its crew aboard,
+            and one that waits with the squads (AIC_fnc_ridesAhead);
           - it is not anti-air (record "antiAir"), not excluded
             ("AIC_exclude"), and contains no players;
           - with setting "useMorale", the crew is not broken (record
@@ -77,7 +80,7 @@
         {"cargo" (hashValue), "dest", "time", "entries"}; the later calls of
         the same order (same cargo group and destination, within a few
         seconds) only pick from that list, skipping vehicles that were taken
-        meanwhile (task no longer IDLE / DEFEND / PATROL, dead, immobile).
+        meanwhile (not free any more, dead, immobile).
         The chosen vehicle is remembered on the transport group in the local
         group variable "AIC_transportVehicle" for AIC_fnc_orderTransport.
 
@@ -132,6 +135,24 @@ private _useMorale = ([_cmd, "useMorale"] call AIC_fnc_getSetting) isEqualTo tru
 if !(_garrisons isEqualType createHashMap) then { _garrisons = createHashMap; };
 
 private _trip = _cargoPos distance2D _dest;
+
+// free for a ride. A truck that drives home empty turns round for the next squad
+private _turnRound = ([_cmd, "ridesForAttack"] call AIC_fnc_getSetting) isEqualTo true;
+private _fnc_free = {
+    params ["_r"];
+    private _task = _r getOrDefault ["task", "IDLE"];
+    _task in ["IDLE", "DEFEND", "PATROL"] || {
+        _task isEqualTo "SUPPLY" && { ((_r getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""]) isEqualTo "AHEAD" }
+    } || {
+        _turnRound && { _task isEqualTo "RTB" } && { (_r getOrDefault ["transportOnly", false]) isEqualTo true }
+        && { (_r getOrDefault ["type", ""]) in ["MOTOR", "MECH"] } && { !("recover" in _r) } && {
+            // (not with wounded or stragglers aboard any of its trucks)
+            private _g = _r get "group";
+            private _vs = ((units _g) apply { objectParent _x }) - [objNull];
+            _vs isNotEqualTo [] && { (_vs findIf { ((crew _x) findIf { (group _x) isNotEqualTo _g }) >= 0 }) < 0 }
+        }
+    }
+};
 
 // groups with an order waiting in the queue (realism D) are spoken for;
 // asked only when the pool is built (a cached pool already left them out)
@@ -195,7 +216,7 @@ if (_fresh) then {
         if (_type == "HELI" && { !_useAir || { !_heliWeather } || { _heliBlocked } }) then { continue };
         if (_type == "PLANE" && { !_usePara || { _planeBlocked } || { (_rec getOrDefault ["airfield", -1]) >= 0 } }) then { continue };
         if ((hashValue _grp) in _queued) then { continue };
-        if !((_rec getOrDefault ["task", "IDLE"]) in ["IDLE", "DEFEND", "PATROL"]) then { continue };
+        if !([_rec] call _fnc_free) then { continue };
         if (_grp getVariable ["AIC_exclude", false]) then { continue };
         if ((_rec getOrDefault ["antiAir", false]) isEqualTo true) then { continue };
         // got stuck or never came on its last ride (AIC_fnc_transportCycle)
@@ -241,7 +262,7 @@ if (_fresh) then {
         if (_vehicles isEqualTo []) then { continue };
 
         // prefer base vehicles over the ones of a town garrison
-        private _atBase = (_homeObj getOrDefault ["isBase", false]) isEqualTo true;
+        private _atBase = (_homeObj getOrDefault ["isBase", false]) isEqualTo true || { "frontHome" in _rec };
         private _leaderVeh = [leader _grp] call AIC_fnc_vehicleOf;
         {
             private _veh = _x;
@@ -347,7 +368,7 @@ if (!_tanks) then { _tanks = !(([_cmd, "armourPairs"] call AIC_fnc_getSetting) i
     if (_free < _cargoCount || { isNull _grp } || { _grp in _exclude } || { (hashValue _grp) in _queued }) then { continue };
     // still free (an earlier pick of this order may have taken it since the pool was built)
     private _rec = _groupData getOrDefault [hashValue _grp, createHashMap];
-    if (count _rec == 0 || { !((_rec getOrDefault ["task", "IDLE"]) in ["IDLE", "DEFEND", "PATROL"]) }) then { continue };
+    if (count _rec == 0 || { !([_rec] call _fnc_free) }) then { continue };
     if (!alive _veh || { !canMove _veh }) then { continue };
     // a broken crew stays where it rallied, transport-only crews too
     // (AIC_fnc_orderTransport enforces AIC_fnc_canLeaveGarrison only for non-transportOnly crews)

@@ -92,7 +92,9 @@ if ((time - (_tRec getOrDefault ["airCheck", -1e6])) < 5) exitWith {true};
 _tRec set ["airCheck", time];
 if ((time - (_rec getOrDefault ["lastHit", -1e6])) < 30 || {([_cmd, getPosATL _veh, AIC_PICKUP_DANGER_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo []}) exitWith {["the enemy is near"] call _fnc_go};
 if ((fuel _veh) < AIC_RIDE_MIN_FUEL_AIR) exitWith {["low on fuel"] call _fnc_go};
-if (((values _groupData) findIf {_x isEqualType createHashMap && {(time - ((_x getOrDefault ["rideWait", []]) param [1, -1e6])) < (3 * AIC_WAVE_RETRY + 30)}}) >= 0) exitWith {
+// (not for a squad that only sets out later, on foot: AIC_fnc_waitForRide)
+if (((values _groupData) findIf {_x isEqualType createHashMap && {(time - ((_x getOrDefault ["rideWait", []]) param [1, -1e6])) < (3 * AIC_WAVE_RETRY + 30)}
+    && {!((_x get "rideWait") param [4, false])}}) >= 0) exitWith {
     ["others wait for a ride"] call _fnc_go
 };
 true

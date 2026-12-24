@@ -630,6 +630,37 @@
 #define AIC_WAVE_WAIT_PER_KM 100
 #define AIC_WAVE_RETRY 20
 #define AIC_WAVE_STAGE_WAIT 1200
+// the trucks are for the attack (setting "ridesForAttack"): no errands for this
+// long (s) per operation at most (AIC_fnc_spareTruck) but for a wounded man with
+// less than DYING s left; one with LONGER times the way of another squad rides
+// before it, and that one sets out later, LATER s at most, so that both are there at
+// about the same time: a ride is reckoned with BOARD s and PER_KM s per km, the walk
+// with WALK s per km
+#define AIC_RIDES_HOLD 600
+#define AIC_RIDES_DYING 600
+#define AIC_RIDES_LONGER 2
+#define AIC_RIDES_LATER 240
+#define AIC_RIDES_BOARD 150
+#define AIC_RIDES_PER_KM 80
+#define AIC_RIDES_WALK 250
+// trucks think ahead (AIC_fnc_ridesAhead): m a squad must have left to be picked up on the march or to
+// get a truck beforehand; a truck this near (m) to a squad is there for it already; one from
+// farther than FAR m, or with fewer SEATS, is not sent; it stops within REACH m and waits WAIT s
+#define AIC_AHEAD_LEFT 2000
+#define AIC_AHEAD_NEAR 400
+#define AIC_AHEAD_FAR 6000
+#define AIC_AHEAD_SEATS 4
+#define AIC_AHEAD_REACH 120
+#define AIC_AHEAD_WAIT 300
+// a place of ours is attacked: so many trucks come forward to the squads next to it, no farther than
+// HELP m from it, the same truck again after AGAIN s
+#define AIC_AHEAD_TRUCKS 2
+#define AIC_AHEAD_HELP 5000
+#define AIC_AHEAD_AGAIN 900
+// trucks that stand near the front in calm times, with four or more (AIC_fnc_frontTrucks); for an
+// errand one of them counts as FAR m farther away
+#define AIC_FRONT_TRUCKS 2
+#define AIC_FRONT_FAR 3000
 
 // ---------------------------------------------------------------- crowds
 // this many infantry groups with their leaders this close (m) are a crowd:
