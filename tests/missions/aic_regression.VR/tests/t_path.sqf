@@ -41,6 +41,16 @@ if (_held isEqualTo []) exitWith {};
 [_c] call AIC_fnc_monitorOrders;
 [_id, (call _fnc_held) isEqualTo [], "nobody is held again while the fight is recent"] call AIC_T_check;
 
+// calm again with "garrisonHoldPath" off: nobody is held (three steps of 3 s; with it on, below, it takes two)
+(_c get "settings") set ["garrisonHoldPath", false];
+for "_i" from 1 to 3 do {
+    _rec set ["lastEngaged", time - 1000];
+    [_c] call AIC_fnc_monitorOrders;
+    sleep 3;
+};
+[_id, (call _fnc_held) isEqualTo [] && { call _fnc_pathOn }, "with ""garrisonHoldPath"" off nobody is held"] call AIC_T_check;
+(_c get "settings") set ["garrisonHoldPath", true];
+
 // calm again: the men still at their spot are held again
 call _fnc_calm;
 private _again = call _fnc_held;

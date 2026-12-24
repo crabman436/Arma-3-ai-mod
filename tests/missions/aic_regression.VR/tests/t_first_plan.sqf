@@ -5,6 +5,9 @@
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "FIRSTPLAN";
+// (the first arrival is put into the past below: a time before the mission start means "nobody there yet",
+// and then the assault waits for that reason, whatever it is that is checked)
+waitUntil { sleep 1; time > AIC_ASSAULT_WAIT + 10 };
 private _basePos = [-2500, 0] call AIC_T_at;
 private _c = [west, [
     ["manageGarrisons", true], ["garrisonPerPriority", 1], ["useAir", false], ["useTransport", false], ["useQRF", false], ["useMorale", false],

@@ -76,7 +76,12 @@ private _known = 0;
 private _smoke = { "SmokeShell" in magazines _x } count units _hit;
 _hr set ["lastHit", time];
 _hr set ["lastEngaged", time];
+// (with "defenceInDepth" off it stays where it is)
+(_c get "settings") set ["defenceInDepth", false];
 private _n = [_c] call AIC_fnc_townDefence;
+[_id, _n == 0 && { (_hr get "defendBlock") isEqualTo _block }, format ["with ""defenceInDepth"" off nobody falls back (%1 orders)", _n]] call AIC_T_check;
+(_c get "settings") set ["defenceInDepth", true];
+_n = [_c] call AIC_fnc_townDefence;
 private _new = _hr get "defendBlock";
 private _newPost = _hr get "defendPost";
 [_id, _n > 0 && { _new isNotEqualTo _block } && { (_newPost distance2D _pos) <= _far + 30 }, format ["outmatched it takes block %1, %2 m from the centre instead of %3 m", _new, round (_newPost distance2D _pos), round _far]] call AIC_T_check;

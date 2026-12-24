@@ -74,6 +74,11 @@ private _vehs = [];
 } forEach _cls;
 sleep 3;
 [_c] call AIC_fnc_registerGroups;
+// (with "spreadParking" off no place is given out; the orders below ask with it on)
+(_c get "settings") set ["spreadParking", false];
+private _none = [_c, _groups select 0, _base] call AIC_fnc_parkVehicles;
+[_id, _none isEqualTo [], format ["with ""spreadParking"" off a vehicle gets no parking place (%1)", _none]] call AIC_T_check;
+(_c get "settings") set ["spreadParking", true];
 { (_gd get hashValue _x) set ["home", _baseId]; [_c, _x, "DEFEND", _af, _baseId, true] call AIC_fnc_issueOrder; } forEach _groups;
 private _spots = _vehs apply { (_x getVariable ["AIC_vehPost", [[]]]) select 0 };
 [_id, ({ (_x param [0, []]) isNotEqualTo [] } count _spots) == count _vehs && { ({ ((_gd get hashValue _x) getOrDefault ["inPark", false]) } count _groups) == count _groups }, format ["%1 of %2 vehicles have a parking place", { (_x param [0, []]) isNotEqualTo [] } count _spots, count _vehs]] call AIC_T_check;
@@ -113,7 +118,8 @@ sleep 1;
 [_id, (((_vehs select 0) getVariable ["AIC_vehPost", [[0, 0, 0]]]) select 0) distance2D _was < 1, "back again it has the same place"] call AIC_T_check;
 { { deleteVehicleCrew _x; deleteVehicle _x } forEach [_x] } forEach (_vehs + [_new select 0]);
 
-// --- trucks in a town and in a village -------------------------------------------------
+// --- trucks in a town and in a village, both at once --------------------------------------
+private _both = [];
 {
     _x params ["_name", "_near", "_kinds", "_radius", "_n"];
     private _p = locationPosition ((nearestLocations [_near, _kinds, 4000]) select 0);
@@ -135,16 +141,36 @@ sleep 1;
     sleep 2;
     [_c] call AIC_fnc_registerGroups;
     { private _r = _gd get hashValue (_x select 1); _r set ["transportOnly", true]; [_c, _x select 1, "DEFEND", _p, _obj get "id", true] call AIC_fnc_issueOrder; } forEach _trucks;
-    private _t1 = time;
-    waitUntil { sleep 5; [_c] call AIC_fnc_monitorOrders; ({ ((_gd get hashValue (_x select 1)) getOrDefault ["garrisonDone", false]) isEqualTo true } count _trucks) == 3 || { time - _t1 > 330 } };
-    private _in = { private _v = _x select 0; alive _v && { (_v distance2D ((_v getVariable ["AIC_vehPost", [[0, 0, 0]]]) select 0)) < 20 } } count _trucks;
-    [_id, _in >= 2, format ["%1: %2 of 3 vehicles parked after %3 s, the two nearest %4 m apart (%5)", _name, _in, round (time - _t1), round ([_trucks apply { getPosATL (_x select 0) }] call _fnc_near), (_trucks apply {
+    _both pushBack [_name, _trucks];
+} forEach [
+    ["Kavala", [3600, 13100, 0], ["NameCityCapital", "NameCity"], 500, 15],
+    ["Village", [16584, 16104, 0], ["NameVillage"], 200, 3]
+];
+// (over when two of three are in, and at their posts, at each and no new one for a minute: one now and then does not get there)
+private _t1 = time;
+private _fnc_in = { params ["_trucks"]; { ((_gd get hashValue (_x select 1)) getOrDefault ["garrisonDone", false]) isEqualTo true } count _trucks };
+private _fnc_at = { params ["_trucks"]; { private _v = _x select 0; alive _v && { (_v distance2D ((_v getVariable ["AIC_vehPost", [[0, 0, 0]]]) select 0)) < 20 } } count _trucks };
+private _lastN = 0;
+private _lastAt = time;
+private _doneAt = [-1, -1];
+waitUntil {
+    sleep 5;
+    [_c] call AIC_fnc_monitorOrders;
+    private _n = _both apply { [_x select 1] call _fnc_in };
+    { if (_x == 3 && { (_doneAt select _forEachIndex) < 0 }) then { _doneAt set [_forEachIndex, time - _t1] } } forEach _n;
+    if ((_n select 0) + (_n select 1) != _lastN) then { _lastN = (_n select 0) + (_n select 1); _lastAt = time };
+    private _at = selectMin (_both apply { [_x select 1] call _fnc_at });
+    selectMin _n == 3 || { selectMin _n >= 2 && { _at >= 2 } && { time - _lastAt > 60 } } || { time - _t1 > 330 }
+};
+{
+    _x params ["_name", "_trucks"];
+    private _after = _doneAt select _forEachIndex;
+    if (_after < 0) then { _after = time - _t1 };
+    private _in = [_trucks] call _fnc_at;
+    [_id, _in >= 2, format ["%1: %2 of 3 vehicles parked after %3 s, the two nearest %4 m apart (%5)", _name, _in, round _after, round ([_trucks apply { getPosATL (_x select 0) }] call _fnc_near), (_trucks apply {
         private _v = _x select 0;
         (_v getVariable ["AIC_vehPost", [[0, 0, 0], 0]]) params ["_at"];
         format ["%1 m off, %2 at %3 to %4", round (_v distance2D _at), typeOf _v, mapGridPosition _v, mapGridPosition _at]
     }) joinString "; "]] call AIC_T_check;
     { deleteVehicleCrew (_x select 0); deleteVehicle (_x select 0) } forEach _trucks;
-} forEach [
-    ["Kavala", [3600, 13100, 0], ["NameCityCapital", "NameCity"], 500, 15],
-    ["Village", [16584, 16104, 0], ["NameVillage"], 200, 3]
-];
+} forEach _both;

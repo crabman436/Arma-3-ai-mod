@@ -1,6 +1,7 @@
 // squads set down for an attack go on towards it, not back after the vehicle that brought them
 // (AIC_fnc_transportCycle, AIC_fnc_orderAssault): two in trucks that drive home, one with an APC,
-// half a squad on a tank, all for the same assault
+// half a squad on a tank, all for the same assault. It looks on until two minutes after the assault has
+// begun: the same must hold when everybody is told to go in
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "SETDOWN";
 private _place = [14039, 18730, 0];
@@ -44,6 +45,9 @@ private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };
 
 // [set down at (s), where, m from the place then, farthest m from the place later, m after 150 s]
 private _down = _rides apply { [-1, [], 0, 0, -1] };
+// [m from the place when the assault began (or he got out, if that was later), farthest m since]
+private _in = _rides apply { [-1, 0] };
+private _go = -1;
 private _t = time;
 private _cycle = -100;
 private _log = -100;
@@ -57,6 +61,7 @@ waitUntil {
         [_c] call AIC_fnc_monitorOrders;
         [_c] call AIC_fnc_assaultCycle;
     };
+    if (_go < 0 && { (((_c getOrDefault ["assaults", createHashMap]) getOrDefault [_objId, createHashMap]) getOrDefault ["state", ""]) isEqualTo "GO" }) then { _go = time - _t };
     private _say = time - _log > 15;
     if (_say) then { _log = time };
     {
@@ -71,6 +76,11 @@ waitUntil {
             _d set [3, (_d select 3) max (_l distance2D _place)];
             if (time - _t > (_d select 0) + 150) then { _d set [4, _l distance2D _place] };
         };
+        if (_go >= 0 && { (_d select 0) >= 0 } && { alive _l }) then {
+            private _i = _in select _forEachIndex;
+            if ((_i select 0) < 0) then { _i set [0, _l distance2D _place] };
+            _i set [1, (_i select 1) max (_l distance2D _place)];
+        };
         if (_say) then {
             diag_log text format ["AIC_TEST|%1|INFO|t=%2 squad %3 %4 %5: at %6, %7 m from the place, %8 m from where it got out, vehicle %9 m from it at %10 km/h (%11), wp %12 of %13 %14 at %15, goes to %16, belongs to %17, stage %18, lane %19", _id, round (time - _t), _forEachIndex + 1,
                 _rec getOrDefault ["task", ""], _rec getOrDefault ["transportPhase", ""], (getPosATL _l) apply { round _x }, round (_l distance2D _place),
@@ -80,7 +90,8 @@ waitUntil {
                 [_rec getOrDefault ["assaultLane", "-"], _rec getOrDefault ["assaultAxis", "-"], _rec getOrDefault ["assaultRow", "-"]]];
         };
     } forEach _rides;
-    (_down findIf { (_x select 4) < 0 }) < 0 || { time - _t > 420 }
+    private _all = (_down findIf { (_x select 4) < 0 }) < 0;
+    (_all && { _go >= 0 } && { time - _t > _go + 120 }) || { !_all && { time - _t > 420 } } || { _go < 0 && { time - _t > 780 } } || { time - _t > 900 }
 };
 {
     _x params ["_when", "_where", "_dist", "_far", "_end"];
@@ -88,4 +99,9 @@ waitUntil {
     [_id, _when >= 0, format ["squad %1 is set down (after %2 s, %3 m from the place)", _n, round _when, round _dist]] call AIC_T_check;
     if (_when < 0) then { continue };
     [_id, _far < _dist + 200, format ["squad %1 does not go back (%2 m from the place at most, %3 m at the end)", _n, round _far, round _end]] call AIC_T_check;
+    if (_go < 0) then { continue };
+    (_in select _forEachIndex) params ["_from", "_most"];
+    [_id, _from >= 0 && { _most < _from + 200 }, format ["squad %1 does not go back when the assault begins either (after %2 s, %3 m from the place then, %4 m at most)", _n, round _go, round _from, round _most]] call AIC_T_check;
 } forEach _down;
+// (when it begins is not what this test is about: said, so that nobody takes the checks before it for more than they are)
+if (_go < 0) then { [_id, "the assault did not begin within the time of this test: what the squads do then was not seen"] call AIC_T_skip; };

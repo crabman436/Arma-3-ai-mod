@@ -3226,10 +3226,12 @@ from the RPT:
   sandbags and guns that do not appear before a player's eyes (`t_fort_unseen`),
   the Eden modules as a mission maker sets them (`t_module`), one for each side,
   run twice, switched off and beside a player (`t_module_sides`), what the players
-  are told (`t_messages`), the commander's view on the map (`t_debug_markers`),
+  are told, and that nothing is lost or said twice (`t_messages`, needs `HC=1`),
   which group is a base's quick-reaction force and how long (`t_qrf`),
   squads in one heap that spread out (`t_spread`),
   what is taken away after a fight and what is not (`t_cleanup`),
+  planes on the ground without a job (`t_planes_wait`),
+  the commander's view on the map (`t_debug_markers`),
   what guns and aircraft spend their time on (`t_firesupport`), all batteries
   before an assault and in front of a held place (`t_fire_plan`), the last shells kept for an assault (`t_gun_reserve`),
   two attacks and a helicopter that arrive together (`t_h_hour`), one that turns round when
@@ -3264,8 +3266,8 @@ from the RPT:
   (`t_fortify`), full paradrop sortie (`t_para_flow`), a V-44 that stays
   where it has landed (`t_vtol_flow`), helicopter rides and
   refuelling (`t_heli_ride`, `t_heli_twice`, `t_heli_riders`), eight landings at
-  once (`t_landings`), and helicopter insertions (`t_ropes`, `t_fastrope`,
-  `t_hot_lz`), driven with 20 s cycles.
+  once (`t_landings`), helicopter insertions (`t_ropes`, `t_fastrope`,
+  `t_hot_lz`), and boats on every order (`t_boats`), driven with 20 s cycles.
 - `tests/missions/aic_city.Altis`: large-town and airfield layered garrisons
   (`t_city`, `t_airfield`, `t_blocks`), their vehicles staying in their posts
   (`t_vehicle_posts`) where they have room to shoot (`t_field_of_fire`), men in
