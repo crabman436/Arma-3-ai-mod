@@ -773,12 +773,13 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
   - `python tests/loop.py merge` on this tree: @MERGERUN@
   - `python tests/prove.py`: 15 of 15 old bugs caught, 12 by quick and 3 by merge. The first round caught 10; the other five got a short test, a measured time or a lint rule. The 15 were not run in one go but in several runs of the day, on slightly different commits of this branch.
   - The eleven shortened tests were run once each after the change, all green but for one row of `t_lookout` (below). Five of them were shown to go red with their feature switched off: `t_tow`, `t_lookout`, `t_secure`, `t_life`, `t_parking`. The other six were not: `t_ambush`, `t_heli_twice`, `t_para_flow`, `t_stuck`, `t_city`, `t_blocks`.
-- **Status transitions:** F40 created → OPEN. F41 created → FIXED.
+- **Status transitions:** F40, F43 and F44 created → OPEN. F41 created → FIXED.
 - **Not tested / open:**
   - F38, F40 and F42 are worked on in branches of their own.
   - `t_lookout`, "sees ... of the ground on his side (the edge of town ...)", is red now and then (0.50 against 0.54, and 0.38 on 2026-12-23). Either the choice of the place is poor or the check too strict; nobody has looked.
   - Once, on a ride of 2.5 km, a helicopter became immobile while it set its squad down ("transport lost (vehicle immobile)"). The repeat was green.
-  - The times of `t_hc_two`, `t_hc_third`, `t_next_town`, `t_stress` and `t_supply_battle` in `tests/minutes.tsv` are guesses.
+  - About a dozen tests in `tests/minutes.tsv` still have a guess (3.0 minutes), and so have `t_next_town`, `t_stress` and `t_supply_battle`.
+  - Of the 55 tests without a measured time 41 got one, and seven of those were red. Four were faults of the tests and are repaired (`t_walk_round`, `t_air_off`, `t_settle_armour`, `t_held_driver`). `t_launcher_posts` (F43), `t_near_reserve` (F44) and `t_field_of_fire` (two rows, as on 2026-12-23) are about settings that are off by default. Quick and merge leave the first two out (`// open:`, docs/TESTING.md).
   - Tests with headless clients, with other mods and most of `aic_city.Altis` belong to the full level, which has not run as a whole.
 - **Concrete next step:** merge the repair of F38 (`claude/quiet-battle`), then F42 and F40 (`claude/no-road-answer`).
 
