@@ -1757,7 +1757,8 @@ minutes. If the hour is taken back while they are on the way (the assault has be
 too weak, night falls), they turn round with everybody aboard and wait at the pickup
 for the next one. Only a helicopter within 1 km of its landing zone flies on, and one whose
 pickup or way back is no longer safe or that is low on fuel. When the assault is called off
-altogether, they fly back in the same way and set their squads down at the pickup.
+altogether, they turn away in the same way and set their squads down at the place these
+are to go back to, or at the pickup.
 
 #### The assault goes in
 

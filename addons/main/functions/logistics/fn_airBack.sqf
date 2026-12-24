@@ -14,8 +14,9 @@
  *     - it has flown round enemies already and the straight way back leads past them,
  *     - it is low on fuel (AIC_RIDE_MIN_FUEL_AIR).
  *   Is the whole attack called off (AIC_fnc_assaultCycle has given its squads
- *   "final" DEFEND, at a place nearer to the pickup than to the landing zone), it
- *   turns round too, whatever let it go, and sets them down at the pickup: the
+ *   "final" DEFEND at a place more than AIC_AIR_BACK m from the landing zone), it
+ *   leaves the way there too, whatever let it go, and sets them down at that place,
+ *   or at the pickup when that is as near to it or the place will not do: the
  *   landing zone is moved there (AIC_fnc_transportRelocateLz, leg "home"), the
  *   ride stays in RIDE. It flies on for the same reasons as above.
  *   Only when there has been no hour for AIC_AIR_BACK_WAIT s: the attacks of an
@@ -63,7 +64,7 @@ private _riders = [];
 private _home = "airAttack" in _tRec && {count _pickup >= 2} && {count _drop >= 2} && {_recs isNotEqualTo []} && {(_recs findIf {
     private _f = _x getOrDefault ["final", createHashMap];
     private _p = _f getOrDefault ["pos", []];
-    (_f getOrDefault ["task", ""]) isNotEqualTo "DEFEND" || {count _p < 2} || {(_p distance2D _pickup) >= (_p distance2D _drop)}
+    (_f getOrDefault ["task", ""]) isNotEqualTo "DEFEND" || {count _p < 2} || {(_p distance2D _drop) <= AIC_AIR_BACK}
 }) < 0};
 if (!_home && {!("airHour" in _tRec)}) exitWith {false};
 
@@ -84,14 +85,20 @@ if (_home) then {_tRec deleteAt "airAttack"};
 
 private _iLoad = _tRec getOrDefault ["wpLoad", -1];
 private _vPos = getPosATL _veh;
+private _fnc_past = {([_cmd, _vPos, _this, false, ([_cmd, "safeFlights"] call AIC_fnc_getSetting) isEqualTo true] call AIC_fnc_flightPath) isNotEqualTo []};
+private _fnc_enemyAt = {([_cmd, _this, AIC_PICKUP_DANGER_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo []};
+// (squads to bring home: to the place they go to, if that is not at the pickup)
+private _place = if (_home) then {((_recs select 0) get "final") get "pos"} else {_pickup};
+private _spots = if (_home && {(_place distance2D _pickup) > AIC_AIR_BACK} && {!(_place call _fnc_enemyAt)} && {!(_place call _fnc_past)}) then {[_place]} else {[]};
 private _why = switch (true) do {
     case (count _pickup < 2 || {_iLoad < 0} || {_iLoad >= count waypoints _tGroup}): {"no way back"};
     case ((_vPos distance2D _drop) < AIC_AIR_BACK): {"nearly there"};
     case ((fuel _veh) < AIC_RIDE_MIN_FUEL_AIR): {"low on fuel"};
-    case (([_cmd, _pickup, AIC_PICKUP_DANGER_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo []): {"the enemy is at the pickup"};
+    case (_spots isNotEqualTo []): {""};
+    case (_pickup call _fnc_enemyAt): {"the enemy is at the pickup"};
     // (the waypoint after the detour is the drop)
     case ((_tRec getOrDefault ["airVia", []]) isNotEqualTo [] && {(currentWaypoint _tGroup) >= (_tRec getOrDefault ["wpUnload", 1e6])}
-        && {([_cmd, _vPos, _pickup, false, ([_cmd, "safeFlights"] call AIC_fnc_getSetting) isEqualTo true] call AIC_fnc_flightPath) isNotEqualTo []}): {"the way back leads past the enemy"};
+        && {_pickup call _fnc_past}): {"the way back leads past the enemy"};
     default {""};
 };
 private _fnc_say = {
@@ -105,11 +112,17 @@ if (_why isNotEqualTo "") exitWith {
     false
 };
 
-// home with them: the pickup is the landing zone now
+// home with them: the landing zone is there now
 if (_home) exitWith {
     private _rides = (values _groupData) select {_x isEqualType createHashMap && {(_x getOrDefault ["task", ""]) isEqualTo "TRANSPORT"}};
     private _helis = (_rides apply {_x getOrDefault ["transportVeh", objNull]}) select {!isNull _x && {_x isKindOf "Helicopter"}};
-    if !([_cmd, _recs select 0, _tRec, _tGroup, _veh, "home", _helis, _rides, _groupData, _pickup] call AIC_fnc_transportRelocateLz) exitWith {
+    private _moved = false;
+    {
+        _moved = [_cmd, _recs select 0, _tRec, _tGroup, _veh, "home", _helis, _rides, _groupData, _x] call AIC_fnc_transportRelocateLz;
+        // (the very spot means that it found no open ground: good enough where it took off, not in a town)
+        if (_moved && {((_tRec get "dropPos") distance2D _x) >= 20}) then {break};
+    } forEach (_spots + [_pickup]);
+    if (!_moved) exitWith {
         ["flies on: no landing zone at the pickup"] call _fnc_say;
         false
     };
@@ -123,9 +136,10 @@ if (_home) exitWith {
     private _i = _tRec getOrDefault ["wpUnload", -1];
     if (_i >= 0 && {_i < count waypoints _tGroup}) then {
         [_tGroup, _i] setWaypointType "TR UNLOAD";
+        [_tGroup, _i] setWaypointCompletionRadius 30;
         [_tGroup, "setCurrentWaypoint", [_tGroup, _i]] call AIC_fnc_do;
     };
-    ["brings its squads home"] call _fnc_say;
+    [format ["sets its squads down %1 m from its pickup", round ((_tRec get "dropPos") distance2D _pickup)]] call _fnc_say;
     true
 };
 
