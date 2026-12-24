@@ -157,13 +157,20 @@ private _others = (values _commanders) select {(_x getOrDefault ["side", _side])
         private _heir = _others select (_own max 0);
         isNil {_heir set ["prisoners", (_heir getOrDefault ["prisoners", []]) + [_entry]]; true};
     } else {
+        // (whom a player has tied up with ACE's cable ties stays his prisoner, without a rifle)
+        private _tied = (units _pow) select {alive _x && {_x getVariable ["ace_captives_isHandcuffed", false]}};
+        private _free = (units _pow) select {alive _x && {!(_x in _tied)}};
         {
             _x setVariable ["AIC_prisoner", nil];
             if (!isNull objectParent _x) then {[_x, "moveOut"] call AIC_fnc_do};
             [_x, "surrender", false] call AIC_fnc_do;
-        } forEach ((units _pow) select {alive _x});
-        _pow setVariable ["AIC_exclude", false, true];
-        _pow setVariable ["AIC_prisoners", nil];
+        } forEach _free;
+        if (_tied isEqualTo []) then {
+            _pow setVariable ["AIC_exclude", false, true];
+            _pow setVariable ["AIC_prisoners", nil];
+        } else {
+            if (_free isNotEqualTo []) then {[_free, "joinSilent", createGroup [side _pow, true]] call AIC_fnc_do};
+        };
     };
 } forEach _prisoners;
 

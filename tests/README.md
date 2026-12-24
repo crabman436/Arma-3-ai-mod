@@ -83,7 +83,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_regression.VR
 
-150 tests, 314 min.
+153 tests, 323 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -142,6 +142,7 @@ change needs: `python tests/choose-tests.py`.
 | t_player_treats | ? | a badly wounded man (AIC_fnc_manDown) healed by somebody the commander does not know, a player or Zeus: he gets up and goes back to his squad, or is a group of his own when none is near (AIC_fnc_woundedCycle) |
 | t_wounded_point | 5.5 | the collecting point for the wounded (setting "woundedPoint", AIC_fnc_woundedPoint, AIC_fnc_woundedCycle, AIC_fnc_treatMan): three wounded men of two squads in an attack are carried to one place behind the assembly area and ... |
 | t_wounded_search | ? | a badly wounded man with nobody near him (AIC_fnc_woundedSearch): a medic comes from a squad 260 m away, one man at a time; not with the setting off, an enemy near him, a place of the enemy on the way or that squad under fire |
+| t_out_cold | ? | men who lie unconscious without our own wounded care having put them there (ACE medical, revive scripts): they lead nobody, count for nothing and are given no job until they wake up |
 | t_ammo | 1.5 | ammunition of squads (AIC_fnc_squadAmmo, AIC_fnc_squadAmmoCycle): a squad that has fired most of it counts for less, is not sent to attack without any, and gets it from the base or by truck |
 | t_ammo_attack | ? | a squad with little ammunition before an attack (setting "ammoBeforeAttack"): a truck comes to the assembly area and the assault waits for it, but never longer than for its last squads, not in a joint start, not once the guns ... |
 | t_repair_first | ? | a damaged vehicle before the next attack (setting "repairBeforeAttack", AIC_fnc_repairFirst): an APC in a place we hold, half broken, with a service point at the base: the plan leaves it out and the squads go without it, and ... |
@@ -163,6 +164,7 @@ change needs: `python tests/choose-tests.py`.
 | t_spare_troops | ? | what no place needs joins the attacks (setting "spareTroopsAttack", AIC_fnc_allocateForces): 24 squads in a base that wants two |
 | t_hunt | 1.6 | somebody goes after an intruder (setting "huntIntruders", AIC_fnc_huntCycle / huntWatch): one enemy gun car drives into a base of ours |
 | t_early_alarm | ? | the alarm comes early (setting "earlyAlarm") |
+| t_sentry_news | ? | a sentry reports what he sees, not what he remembers (AIC_fnc_sentryWatch): an enemy in view of a town rings the alarm, and again a minute later while he stays |
 | t_alarm_help | ? | what an alarm is answered with (setting "earlyAlarm", AIC_fnc_buildTargets): four squads gather 980 m from a village, one man of each has been seen |
 | t_keep_guns | ? | the guns of a place under attack stay manned (setting "keepGunsManned", AIC_fnc_manGuns / AIC_fnc_manGun): two squads hold a town with two machine guns, the first one mans both |
 | t_keep_posts | ? | a place that gives squads away keeps its posts (setting "keepPosts"): a village in alarm asks for help, six squads stand in the base, the three with posts nearer to the village than the three patrols |
@@ -179,6 +181,7 @@ change needs: `python tests/choose-tests.py`.
 | t_feint_stays | ? | a feint shows itself and stays where it is (AIC_fnc_feintCycle): a car with a machine gun and a squad fire at the place from their distance, at an enemy who fires back, and neither goes for him |
 | t_surrender | 3.8 | surrender (AIC_fnc_surrenderCycle): a broken squad gives up only when it is surrounded by a much stronger enemy and its rifles are empty; nobody shoots the prisoners; the captor's truck brings them to his base, or their own ... |
 | t_prisoners_left | ? | prisoners whose captor's commander is removed (AIC_fnc_removeCommander): another commander has them, with none left they are free |
+| t_tied | ? | prisoners a player has tied up with ACE's cable ties are his: the general neither takes them off the map nor lets their own side free them (AIC_fnc_surrenderCycle, AIC_fnc_removeCommander) |
 | t_hc | 0.0 | headless clients (runner HC=N): a commanded squad is handed to a headless client, the commander's commands reach it (AIC_fnc_do), its events come back (AIC_fnc_hcAttach -> AIC_fnc_groupEvent) and so does what it sees ... |
 | t_hc_march | 0.1 | F16 (runner HC=N): a group handed to a headless client in the middle of a long move is back on the march there; a new order in between is respected |
 | t_hc_fire | ? | steadyMarch with a squad on a headless client (runner HC=1): the client's event handlers are the only ones that hear the shots, its squad the only one that knows the enemy 1. fire from 350 m: the squad marches on 2. a shot ... |
