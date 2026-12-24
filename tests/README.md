@@ -192,7 +192,6 @@ change needs: `python tests/choose-tests.py`.
 | t_fall_back | 1.1 | squads that are beaten in the same fight fall back together: two of three squads side by side break |
 | t_teams_home | 0.3 | men sent out from their squad (ambush, lookouts) who have had enough go back to it (setting "teamsGoHome", AIC_fnc_teamGoesHome): a team of four 500 m outside a place of ours loses two men |
 | t_rally_intel | 0.4 | where a broken group falls back to (AIC_fnc_rallyPoint / rallySpot): to its own HQ, also when that is threatened or it stands in it, not through the enemy to a held place beyond him; a recon's crew is not marked as passengers ... |
-| t_dropped | 1.6 | dropped weapons: a dead man's rifle lies beside him in an object of its own |
 | t_soak | 4.1 | soak: two live commanders with bases, objectives and mixed forces fight for AIC_T_SOAK s (default 240); the runner greps the RPT for script errors |
 
 ## aic_scenarios.Stratis
