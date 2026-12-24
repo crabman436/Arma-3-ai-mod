@@ -46,7 +46,9 @@ private _gates = _hangars apply {
     private _half = (((_hi select 0) - (_lo select 0)) max ((_hi select 1) - (_lo select 1))) / 2;
     { private _q = (getPosWorld _h) getPos [_half + 8, (getDir _h) + _x]; [_q, (getDir _h) + _x] call AIC_fnc_blocksDoor } count [0, 90, 180, 270]
 };
-[_id, _hangars isEqualTo [] || { selectMin _gates >= 1 && { selectMax _gates <= 3 } }, format ["sides of the %1 hangars (%2) that count as a gate: %3", count _hangars, _hangars apply { typeOf _x }, _gates]] call AIC_T_check;
+if (_hangars isEqualTo []) then { [_id, "no hangar at the air base: the gates are not looked at"] call AIC_T_skip } else {
+    [_id, selectMin _gates >= 1 && { selectMax _gates <= 3 }, format ["sides of the %1 hangars (%2) that count as a gate: %3", count _hangars, _hangars apply { typeOf _x }, _gates]] call AIC_T_check;
+};
 private _doorsAt = [_af, 450] call _fnc_doors;
 private _fnc_blocked = {
     // places whose outline (3.4 x 8 m) comes nearer than 1.5 m to a door

@@ -24,7 +24,7 @@
 params [["_pos", [], [[]]], ["_dir", 0, [0]]];
 
 if (count _pos < 2) exitWith {false};
-(nearestTerrainObjects [_pos, ["HOUSE", "BUILDING", "HOSPITAL", "FUELSTATION", "CHURCH", "CHAPEL"], 75, false, true]) findIf {
+((nearestTerrainObjects [_pos, ["HOUSE", "BUILDING", "HOSPITAL", "FUELSTATION", "CHURCH", "CHAPEL"], 75, false, true]) + ([_pos, 75] call AIC_fnc_placedHouses)) findIf {
     private _b = _x;
     // (a terminal or a big hangar reaches far from its middle)
     (boundingBoxReal [_b, "Geometry"]) params ["_lo", "_hi"];
