@@ -95,6 +95,9 @@ private _aboard = {
     { (objectParent _x) isEqualTo _ride } count units _squad
 };
 waitUntil { sleep 3; call _aboard >= _seats || { time - _t > 150 } };
+// (who got into the commander's seat changes over in the cycle that finds everybody aboard)
+[_west] call AIC_fnc_transportCycle;
+sleep 1;
 private _in = (fullCrew [_ride, "", false]) select { (group (_x select 0)) isEqualTo _squad };
 private _bad = _in select { [_ride, _x] call AIC_fnc_crewSeat };
 [_id, count _in == _seats && { _bad isEqualTo [] } && { isNull (commander _ride) }, format ["%1 of %2 men are aboard after %3 s, in the commander's seat or another of the crew: %4", count _in, _seats, round (time - _t), _bad apply { _x select [1, 4] }]] call AIC_T_check;
