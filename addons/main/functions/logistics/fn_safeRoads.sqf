@@ -153,6 +153,8 @@ private _script = {
         };
         // (so has a supply truck: AIC_fnc_supplyCycle)
         if (_key isEqualTo "supplyWp" && {count _errand == 0}) then {_rec set ["supplyExtra", (_m / 8 - AIC_SUPPLY_TIMEOUT * 0.6) max 0]};
+        // (and a vehicle that goes to a supply point: AIC_fnc_resupplyCycle)
+        if ((_rec getOrDefault ["task", ""]) isEqualTo "RESUPPLY" && {"resupply" in _rec}) then {(_rec get "resupply") set ["extra", (_m / 8 - AIC_RESUPPLY_TIMEOUT * 0.6) max 0]};
     };
     // the squad gets off there: true when it does
     private _stops = [];

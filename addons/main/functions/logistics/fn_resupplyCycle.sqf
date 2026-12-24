@@ -90,7 +90,7 @@ private _fnc_go = {
         ["defendPost", []], ["defendPostR", 0], ["vehPosts", false], ["inPark", false]
     ];
     private _job = _rec getOrDefault ["resupply", createHashMap, true];
-    {_job set _x} forEach [["point", _point], ["since", _now], ["at", -1], ["veh", objNull]];
+    {_job set _x} forEach [["point", _point], ["since", _now], ["at", -1], ["veh", objNull], ["extra", 0]];
     // (round the places the enemy holds)
     [_cmd, _g, _bay] call AIC_fnc_safeRoads;
 };
@@ -173,7 +173,7 @@ private _awayFrom = createHashMap;
         case (_vehs isEqualTo []): {"no vehicle left"};
         case ((_now - (_rec getOrDefault ["lastEngaged", -1e6])) < 30): {"in contact"};
         case !([_bay] call _fnc_calm): {"enemies near the point"};
-        case ((_now - (_job get "since")) > AIC_RESUPPLY_TIMEOUT): {"it takes too long"};
+        case ((_now - (_job get "since")) > AIC_RESUPPLY_TIMEOUT + (_job getOrDefault ["extra", 0])): {"it takes too long"};
         case (_kind isEqualTo "TRUCK" && {!alive _src || {(_src distance2D _bay) > 60}}): {format ["the truck is gone (%1 m)", round (_src distance2D _bay)]};
         case (_kind isEqualTo "STATION" && {!alive _src}): {"the pump is gone"};
         default {""};

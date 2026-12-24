@@ -426,6 +426,7 @@ private _fnc_toWorkshop = {
                     };
                 };
                 [_g, _v getPos [8, random 360], 1000, 10] call _fnc_drive;
+                [_cmd, _g, getPosATL _v] call AIC_fnc_safeRoads;
             };
         };
         case "HITCH": {
@@ -498,6 +499,7 @@ private _fnc_toWorkshop = {
             if ((_tower distance2D _v) > AIC_TOW_NEAR) then {
                 _job set ["phase", "GO"];
                 [_g, _v getPos [8, random 360], 1000, 10] call _fnc_drive;
+                [_cmd, _g, getPosATL _v] call AIC_fnc_safeRoads;
             } else {
                 // a few metres on by itself, then the ropes again
                 _job set ["phase", "HITCH"];
