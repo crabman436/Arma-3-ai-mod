@@ -434,6 +434,9 @@ where it stands when you set the variable, so set it where the group is to stay:
 (group this) setVariable ["AIC_hold", true, true];
 ```
 
+When it takes up its positions its men also man the static weapons on its ground. Later a
+man of it is sent to an empty one only when he is within 40 m of it.
+
 Groups led by a player are never commanded. With `excludePlayerGroups`
 (default true), groups that contain any player are left alone too. A squad whose
 player is dead, or has left the game, stays his for `playerSquadWait` seconds (120;
@@ -814,7 +817,8 @@ from 350 m away every man goes straight to his own position:
   one area.
 - Up to half of the group mans empty, armed static weapons in the area. During an
   attack another man takes over a gun whose gunner is dead or gone (`keepGunsManned`),
-  and when it is quiet too (`keepPosts`). In a town just taken the guns the enemy
+  and when it is quiet too (`keepPosts`). A gun at which two men were hit within five
+  minutes is left alone for five (`gunLossPause`). In a town just taken the guns the enemy
   left behind are manned as well (`takeOver`).
   Who stays in a town just taken is settled at once (`settleIn`): two to four squads
   of those in it, the worn ones first. The others take no posts there and are free
@@ -1745,6 +1749,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `garrisonPatrols` | 3 | How many squads hold a place for each one that patrols round it. A place with three to seven squads has one patrol, one with eight has two; with fewer than three all stay in. 0: every second squad patrols, from eight squads on one in four. Tried in no battle yet |
 | `garrisonManStatics` | true | Infantry garrisons man empty static weapons in their area |
 | `keepGunsManned` | true | In a place under attack a static weapon whose gunner is dead, or whose squad has left, gets another man within 100 m after about 20 s, and the men for the guns come from different squads. Off: it stays empty until a squad takes up its positions anew |
+| `gunLossPause` | 300 | Seconds nobody is sent to a static weapon after two men were killed or badly wounded at it within five minutes. It ends early when the one who shot them is known to be out of the fight or far away, or when the attack is over. 0: the next man goes after about 20 s, however many have died there. Tried in no battle yet |
 | `keepPosts` | true | A place that sends squads away sends those without posts first and those who man its static weapons last. When only patrols are left, one comes in and takes over the posts. After an alarm patrols go out again only while at least as many squads hold the place. A squad that turned round for an attack keeps its new posts afterwards when half of its men are at them. An empty static weapon gets a man when it is quiet too, after about half a minute; one that two men could not reach is left alone for ten minutes. Off: distance and kind of squad decide who goes, and the posts of those who left stay empty |
 | `takeOver` | true | In a place just taken the garrison mans the static weapons the enemy left behind, and digs in as soon as nobody there is in a fight and no enemy has been seen within about 300 m of it for two minutes. Off: his guns stand empty until they are cleared away, and digging in waits until the last enemy seen near the place is forgotten, five minutes |
 | `settleIn` | true | The garrison of a place just taken is named at once: two to four whole squads of those already in it, by its size and by whether the enemy holds another place within 2.5 km. They stay until it is dug in, 15 minutes at most, and take the posts and the guns. All others are free for the next attack from the first minute, and those on foot take no posts, unless the enemy attacks the place. Vehicles are not counted for this garrison (`settleArmour`): they hold a post at the roads until they are needed. Needs `manageGarrisons`. Off: everybody who took it takes posts there for three minutes, then most of them leave |

@@ -10,6 +10,7 @@
  *
  * Parameters:
  *   0: OBJECT - the man
+ *   1: OBJECT - (optional) who shot him, default objNull (not known)
  *
  * Returns:
  *   Nothing
@@ -18,7 +19,7 @@
  *   [_unit] spawn AIC_fnc_manDown;
  */
 
-params [["_u", objNull, [objNull]]];
+params [["_u", objNull, [objNull]], ["_shooter", objNull, [objNull]]];
 
 if (!alive _u) exitWith {};
 if ((damage _u) < 0.5) then {_u setDamage 0.5};
@@ -27,7 +28,7 @@ _u setCaptive true;
 private _g = group _u;
 if (isServer) then {
     // (in one frame: two men can go down at once, and the list must not lose one)
-    isNil {["UnitDown", [_g, _u]] call AIC_fnc_groupEvent; true};
+    isNil {["UnitDown", [_g, _u, "", sideUnknown, false, _shooter]] call AIC_fnc_groupEvent; true};
 } else {
-    ["UnitDown", [_g, _u] + (_g getVariable ["AIC_hc", []])] remoteExecCall ["AIC_fnc_groupEvent", 2];
+    ["UnitDown", [_g, _u] + (_g getVariable ["AIC_hc", ["", sideUnknown]]) + [false, _shooter]] remoteExecCall ["AIC_fnc_groupEvent", 2];
 };

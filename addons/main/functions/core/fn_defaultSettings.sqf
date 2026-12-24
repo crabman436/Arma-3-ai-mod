@@ -74,6 +74,9 @@ createHashMapFromArray [
     // men for the guns come from different squads (AIC_fnc_manGuns); off: it stays empty until a squad
     // takes up its positions anew
     ["keepGunsManned", true],
+    // after two men hit at the same static weapon within five minutes nobody is sent to it for so many
+    // seconds, unless the one who shot them is known to be out or the attack is over (AIC_fnc_deadlyGun); 0: off
+    ["gunLossPause", 300],
     // a place that gives squads away gives those without posts first (AIC_fnc_postsHeld), a patrol comes in
     // when fewer squads hold the place than patrol round it, a squad that turned round for an attack keeps
     // its new posts, and a gun without a man gets one when it is quiet too; off: distance and kind decide

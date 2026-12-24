@@ -156,7 +156,7 @@ change needs: `python tests/choose-tests.py`.
 | t_hunt | 1.6 | somebody goes after an intruder (setting "huntIntruders", AIC_fnc_huntCycle / huntWatch): one enemy gun car drives into a base of ours |
 | t_early_alarm | ? | the alarm comes early (setting "earlyAlarm") |
 | t_alarm_help | ? | what an alarm is answered with (setting "earlyAlarm", AIC_fnc_buildTargets): four squads gather 980 m from a village, one man of each has been seen |
-| t_keep_guns | ? | the guns of a place under attack stay manned (setting "keepGunsManned", AIC_fnc_manGuns / AIC_fnc_manGun): two squads hold a town with two machine guns, the first one mans both |
+| t_keep_guns | ? | the guns of a place under attack stay manned (setting "keepGunsManned", AIC_fnc_manGuns / AIC_fnc_manGun): two squads hold a town with two machine guns, the first one mans both. Two gunners shot at the same gun: nobody goes there until the man who shot them is dead (setting "gunLossPause", AIC_fnc_deadlyGun) |
 | t_keep_posts | ? | a place that gives squads away keeps its posts (setting "keepPosts"): a village in alarm asks for help, six squads stand in the base, the three with posts nearer to the village than the three patrols |
 | t_hold_post | ? | groups told to hold (group variable "AIC_hold", AIC_fnc_holdPosts, AIC_fnc_holdPost): ten minutes of a commander with everything on that gives orders |
 | t_take_over | ? | a town just taken (setting "takeOver"): the garrison mans the two machine guns the enemy left behind, not the one in which an enemy still sits, and digs in once nobody has seen an enemy near it for two minutes |

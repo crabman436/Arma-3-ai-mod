@@ -12,6 +12,8 @@
  *   a man from anywhere in the place. A squad that left took its gunners with it. When
  *   AIC_GUN_TRIES men in a row have not got there it is left alone for AIC_GUN_REST s
  *   (object variable "AIC_gunTries": [men sent, when]).
+ *   A gun at which two men were hit within a few minutes is left alone for a while
+ *   (AIC_fnc_deadlyGun, setting "gunLossPause").
  *   In a place taken from the enemy (setting "takeOver") the guns he left behind count
  *   too, quiet or not: whoever is sent to one makes it ours ("AIC_fortSide"), and
  *   AIC_fnc_fortifyCycle builds on it instead of clearing it away.
@@ -49,10 +51,12 @@ private _sent = 0;
             // (his gunner lives, but has given up or lies wounded somewhere)
             || {_take && {_owner isEqualTo _side} && {(side group _man) isNotEqualTo _side}}};
         private _since = _x getVariable ["AIC_emptyAt", -1];
+        // (asked every cycle: it notes whether the one who shot has been seen)
+        private _deadly = [_cmd, _x] call AIC_fnc_deadlyGun;
         if (alive gunner _x) then {_x setVariable ["AIC_gunTries", nil]};
         (_x getVariable ["AIC_gunTries", [0, -1e6]]) params ["_tries", "_tried"];
         if (!_empty) then {if (_since >= 0) then {_x setVariable ["AIC_emptyAt", nil]}} else {if (_since < 0) then {_x setVariable ["AIC_emptyAt", time]}};
-        _empty && {_since >= 0} && {(time - _since) >= ([AIC_GUN_WAIT, AIC_GUN_QUIET] select _quiet)}
+        _empty && {!_deadly} && {_since >= 0} && {(time - _since) >= ([AIC_GUN_WAIT, AIC_GUN_QUIET] select _quiet)}
             && {!_quiet || {_tries < AIC_GUN_TRIES} || {(time - _tried) >= AIC_GUN_REST}}
             && {(locked _x) != 2}
             && {if ((_x getVariable ["AIC_fortSide", _side]) isEqualTo _side) then {!_quiet || _keep || {_take && {_x getVariable ["AIC_takenOver", false]}}} else {_take && {_owner isEqualTo _side}}}
