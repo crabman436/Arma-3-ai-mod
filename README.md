@@ -484,9 +484,12 @@ Without a setting:
   give covering fire, the general counts them a little too weak, and a squad
   placed in the same group as one of them becomes a group of its own. (What
   follows from the unseen gun is read in the code, not tried in the game.)
-- A V-44 can take off again by itself soon after it has landed at an airfield
-  at the end of a ride, and then flies straight on for up to 15 minutes. This
-  happened in two of our test runs of a whole ride.
+- A V-44 can take off again by itself right after it has dropped a squad and
+  landed at its airfield, and then flies straight on for up to 15 minutes. Seen
+  in three of eight such flights. It is told to land while its last move order
+  is still open, and carries that one out after the landing. The version before
+  this one has the same gap, but there we have not seen the plane take off. The
+  repair waits for the next round.
 - The search for a clearer place for vehicles on guard is off by default
   (`fieldOfFire`). In the test the places it chose saw farther along some
   lines, but not in more directions: of 13 directions across the front 4.9 were

@@ -16,7 +16,7 @@ Each record's metadata below is authoritative for its current status and owner. 
 
 **2026-12-23 update:** Steps 1–19 of the [plan](plans/2026-12-22-large-battles.md) have landed (I08–I10). Added F21–F23 and R05. Steps 20–29 are planned in [more realism](plans/2026-12-23-more-realism.md).
 
-**2026-12-23 update:** Steps 20–29 are built (I11), and so are steps 30–36 of [an army that moves together](plans/2026-12-23-moving-together.md) (I12). Of steps 37–44 in the same plan six are built (I13). Added F24–F26, found on the way.
+**2026-12-23 update:** Steps 20–29 are built (I11), and so are steps 30–36 of [an army that moves together](plans/2026-12-23-moving-together.md) (I12). Of steps 37–44 in the same plan six are built (I13). Added F24–F26, found on the way. F27 was found in the last test runs of the day and is open.
 
 ## Index
 
@@ -68,6 +68,7 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F24](#f24) | BUG | P1 | Vehicles sent to pick up a squad stop where they are and never come |
 | [F25](#f25) | BUG | P2 | Garrison men reach their positions and walk off again |
 | [F26](#f26) | BUG | P2 | Stored squads are counted as if only their leader were alive |
+| [F27](#f27) | BUG | P2 | A V-44 can take off again right after landing at its airfield |
 
 ## Status and completion rules
 
@@ -2251,6 +2252,61 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | 2026-12-23 | Claude (Opus 5.6) | Tried to repeat it | Storing and restoring squads inside `FiredNear` and `Hit` events, 38,540 men in ten minutes: no crash. |
 | 2026-12-23 | Claude (Opus 5.6) | Third case; the logs of all runs counted, two crashes assigned to F21 | Still NEEDS_REPRO. About eight hours of large battles without a case are needed to show that a remedy works. |
 
+<a id="f27"></a>
+
+### F27 · P2 · A V-44 can take off again right after landing at its airfield
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | OPEN |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Take-off seen in three flights; the open order behind it read in the log of one of them, and on the older code too |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`c7c3424f1`](https://github.com/crabman436/Arma-3-ai-mod/commit/c7c3424f1); older code: [`e7b1d3ab`](https://github.com/crabman436/Arma-3-ai-mod/commit/e7b1d3ab) |
+| Work branch / PR | — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F12, F20 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** a transport plane that has dropped a squad can take off again right after landing at its airfield, before it has been served, and fly straight on for up to 15 minutes. All that time it carries nobody.
+
+**Cause:** the last waypoint of the ride lies 2500 m past the drop zone (`fn_transportCycle.sqf`). The plane can be told to land while its move order to that point is still open. The waypoint is deleted, but the pilot keeps the order and carries it out after the landing.
+
+**Evidence:**
+
+| Code | Flights that dropped a squad and landed | Took off again | The pilot's order |
+|---|---|---|---|
+| `e7b1d3ab` and before | 5 | 0 | Logged in two of them: finished before the plane was down (command empty, ready) |
+| This landing | 3 (`new-fort`, `land-again`, `vtol-new`) | 3 | Logged in `vtol-new`: still `MOVE`, not ready, at touch-down; 16 s later the plane was in the air again |
+
+- The older code has the same gap. In a test on `e7b1d3ab` the plane was told to land 8.3 s after the jump, 1706 m short of the last waypoint. 12 s later the pilot still had the command `MOVE`, was not ready, and his destination was the deleted waypoint. Told only 30.5 s after the jump, 3196 m from the drop zone and so beyond that waypoint, he had no order left 12 s later (command empty, ready). The take-off itself was **not** seen on that code: this test ends before the landing.
+- Without a ride before it a V-44 stayed down in 5 of 5 landings on each version (one of the five with the plane held).
+- The flight `land-again` had a first repair in it that called the plane back. It took off twice in that flight, and only the first time it was called back. That repair is not in this landing.
+
+**Not explained:** with this landing the plane reaches the drop zone about 1.3 s later (82, 81 and 82 s after boarding instead of 80, 81 and 80 s). In our test the order to land then comes just before the end of the last leg instead of just after it. No change that delays the plane was found.
+
+**Suggested change:** end the open order when the order to land is given, or give the order to land only when the last leg has been flown.
+
+**Acceptance checks for closure:**
+
+- [ ] After the order to land, `currentCommand` of the pilot is not `MOVE`, also when that order comes before the last waypoint is reached.
+- [ ] `t_para_flow` passes: the plane stays down, is served and is ready for the next ride.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → OPEN | One red check in `t_para_flow`. The change lands with this known limit, because the gap is older; the repair waits for the next round. |
+
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F27, I14, or R06 as of 2026-12-23), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F28, I16, or R06 as of 2026-12-23), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.

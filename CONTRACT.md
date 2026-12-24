@@ -783,7 +783,7 @@ is parked again.
 | `"fortifyRoadblocks"` | true | the plan has roadblocks |
 | `"fortifyServicePoints"` | true | the plan has a service point at bases and airfields |
 | `"fortifyMaxObjects"` | 400 | most objects one commander builds; clamped to >= 0 |
-| `"readyFromStart"` | true | what the side holds when its commander starts is dug in, mined and watched at once (`AIC_fnc_readyStart`) |
+| `"readyFromStart"` | true | what the side holds when its commander starts is dug in, mined and watched within `AIC_READY_TIME` s, where no enemy is within `AIC_READY_ENEMY` m (`AIC_fnc_readyStart`) |
 | `"garrisonVehiclePosts"` | true | every vehicle of a garrison has a post of its own at the approaches (`AIC_fnc_garrisonVehicles`); off: a vehicle group holds one road spot on the threatened side |
 | `"vehiclePostsFixed"` | true | needs `"garrisonVehiclePosts"`: a vehicle keeps its post and has one other for a threat that stays on another side (`AIC_fnc_garrisonVehicles`, `AIC_fnc_garrisonStandTo`) |
 | `"defenceInDepth"` | true | squads in a town fall back block by block, the reserve retakes lost blocks (`AIC_fnc_townDefence`) |
