@@ -1017,6 +1017,13 @@
 #define AIC_DROP_OFFSET_GROUND_THREAT 400
 // degrees off straight behind an assembly area at which a vehicle still sets a squad down (setting "dropBehind")
 #define AIC_DROP_SIDE 60
+// setting "dropsApart": m between two drops of ground vehicles, m round the usual one in which another is looked
+// for, s for which a drop counts after it was ordered; m from a place where shells killed men of ours, s it counts
+#define AIC_DROP_APART 60
+#define AIC_DROP_SEARCH 300
+#define AIC_DROP_MEMORY 300
+#define AIC_SHELL_OFF 150
+#define AIC_SHELLED_TIME 180
 // squads are set down and assemble this far (m) from the edge of any other place the enemy holds, if they can
 #define AIC_PLACE_KEEP_OFF 500
 // setting "safeAssembly" (AIC_fnc_assaultFor): m of a way round the enemy's places that count one point against a side

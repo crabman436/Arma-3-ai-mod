@@ -18,6 +18,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_front_truck.sqf",
     "tests\t_set_down.sqf",
     "tests\t_drop_behind.sqf",
+    "tests\t_drops_apart.sqf",
     "tests\t_column.sqf",
     "tests\t_safe_road.sqf",
     "tests\t_shut_road.sqf",

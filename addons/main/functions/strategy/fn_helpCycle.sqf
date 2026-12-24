@@ -212,6 +212,8 @@ private _fnc_redirect = {
         if (!surfaceIsWater _road && {(_road distance2D _pos) >= _nearest}) then {_p = _road};
     };
     _p = [_p select 0, _p select 1, 0];
+    // (apart from the others that come to help)
+    _p = [_cmd, _tGrp, _p, [_dest, _pos] select (_task isEqualTo "ATTACK"), [-1, (_dest distance2D _pos) min (_p distance2D _pos)] select (_task isEqualTo "ATTACK"), _id] call AIC_fnc_dropApart;
     private _limit = 2 * _way / 8 + 240;
     {
         if ((_x getOrDefault ["transport", grpNull]) isEqualTo _tGrp) then {
