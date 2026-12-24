@@ -33,6 +33,9 @@ private _fnc_pair = {
     [_c] call AIC_fnc_registerGroups;
     [_c] call AIC_fnc_updateGroups;
     private _t = ([_c, _g, 2, (units _g) select [4, 4], true] call AIC_fnc_splitGroup) param [0, grpNull];
+    // (for about a second the engine does not know the owner of a new group, 0: until then AIC_fnc_teamCycle leaves it alone)
+    private _until = time + 10;
+    waitUntil { sleep 0.2; (groupOwner _t) != 0 || { time > _until } };
     [_g, _t]
 };
 private _fnc_ready = { // both as they are a minute after the capture, their teams apart since a moment ago

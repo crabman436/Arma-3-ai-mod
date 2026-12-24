@@ -68,7 +68,9 @@ _c deleteAt "opening";
 // opening plan sends a dozen squads, and the next dozens wait for the staff to write their orders)
 private _fnc_blank = {
     {
-        _x deleteAt "walkIn";
+        private _o = _x;
+        // (nor that it was thought empty: held after all, it would be asked for a whole garrison, AIC_fnc_buildTargets)
+        { _o deleteAt _x } forEach ["walkIn", "thoughtEmpty", "walkInContact"];
         { _x params ["_o", "_k", "_v"]; _o set [_k, _v] } forEach [[_x, "owner", sideUnknown], [_x, "estPower", 0], [_x, "ownerTime", -1e6], [_x, "reconTime", -1e6]];
     } forEach [_village, _town];
     { (_x call _fnc_rec) deleteAt "opReserve" } forEach _squads;
