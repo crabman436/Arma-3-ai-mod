@@ -831,7 +831,8 @@ private _fnc_pastUnseen = {
         private _ax = (_p select 0) - (_from select 0);
         private _ay = (_p select 1) - (_from select 1);
         private _along = _ax * _dx + _ay * _dy;
-        _id != (_target get "id") && {_along > 0} && {_along < _length} && {abs (_ax * _dy - _ay * _dx) < _off}
+        // (only the nearer one of two holds the other up, or two side by side would wait for each other)
+        _id != (_target get "id") && {_along > 0} && {(_from distance2D _p) < _length} && {abs (_ax * _dy - _ay * _dx) < _off}
     }) >= 0
 };
 private _careful = ([_cmd, "carefulWalkIns"] call AIC_fnc_getSetting) isEqualTo true;

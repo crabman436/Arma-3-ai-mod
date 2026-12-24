@@ -79,6 +79,10 @@ _nearer deleteAt "unseenSince";
 _nearer set ["pos", [-300, 1200] call AIC_T_at];
 _both = call _fnc_both;
 [_id, _both isEqualTo [1, 1], format ["it lies well beside the way: a squad to each (%1)", _both]] call AIC_T_check;
+{ (_x select 0) set ["pos", (_x select 1) call AIC_T_at]; (_x select 0) deleteAt "unseenSince" } forEach [[_nearer, [1500, 300]], [_village, [1500, -300]]];
+_both = call _fnc_both;
+[_id, (_both select 0) + (_both select 1) >= 1, format ["two places side by side do not wait for each other (%1)", _both]] call AIC_T_check;
+_village set ["pos", +_vPos];
 _nearer set ["failedUntil", time + 9999];
 call _fnc_home;
 
