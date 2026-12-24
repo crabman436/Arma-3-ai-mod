@@ -2135,6 +2135,21 @@ def check_tests_have_a_time(repo: pathlib.Path) -> list[str]:
     ]
 
 
+def check_open_tests(repo: pathlib.Path) -> list[str]:
+    """A test that quick and merge leave out ("// open: F44") names an entry of the tracker that is still open."""
+    tracker = (repo / "docs" / "REVIEW_TRACKER.md").read_text(encoding="utf-8")
+    status = dict(re.findall(r"^### (F\d+) ·.*?^\| Status \| (\w+) \|", tracker, re.M | re.S))
+    out = []
+    for path in sorted(repo.glob("tests/missions/*/tests/t_*.sqf")):
+        known = re.search(r"(?m)^//[ \t]*open:[ \t]*(\S*)", path.read_text(encoding="utf-8"))
+        if known and status.get(known[1]) not in ("OPEN", "IN_PROGRESS", "NEEDS_REPRO"):
+            out.append(
+                f"{path.relative_to(repo).as_posix()}: `// open: {known[1]}`, but docs/REVIEW_TRACKER.md has "
+                f"{'no such entry' if known[1] not in status else 'it as ' + status[known[1]]}: take the line out, so that quick and merge run the test"
+            )
+    return out
+
+
 def check_situation_cycle(repo: pathlib.Path) -> list[str]:
     """The saved battle situations plan with the steps of AIC_fnc_commanderCycle, in the same order."""
     here = "tests/missions/common/situation.sqf"
@@ -2227,6 +2242,7 @@ def main() -> int:
     errors.extend(check_tests_in_readme(REPO))
     errors.extend(check_tests_have_a_time(REPO))
     errors.extend(check_settings_in_readme(REPO, default_settings))
+    errors.extend(check_open_tests(REPO))
     errors.extend(check_stays_lists(REPO))
     errors.extend(check_situation_cycle(REPO))
     bash_errs, bash_warns = check_bash_syntax(REPO)

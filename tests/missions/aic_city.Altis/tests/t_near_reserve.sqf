@@ -4,6 +4,7 @@
 // when another place is in front, are the reserve of an operation once there is one, and go home when it is switched
 // off. The reserve of an operation helps a place near the one it waits at. Nobody walks far here: who is chosen, where
 // they are sent and what the planner does with them. Not tested: more than two squads, a reserve on trucks
+// open: F44
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "NEARRESERVE";
 private _c = [west, [["nearReserve", false], ["manageGarrisons", true], ["garrisonPerPriority", 8], ["useAir", false], ["useArtillery", false], ["useTransport", false], ["useQRF", false],

@@ -82,6 +82,8 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F39](#f39) | BUG | P2 | The squad next to a village under attack marches off to the main attack |
 | [F40](#f40) | BUG | P2 | The medic sent to a wounded man far away gets 40 m in two and a half minutes |
 | [F41](#f41) | BUG | P2 | A base with an empty store still refuels whoever stands at its service point |
+| [F43](#f43) | BUG | P3 | The man with the launcher fires twice from one window (`launcherPosts`, off by default) |
+| [F44](#f44) | BUG | P3 | The reserve behind the front does not help the place next to it (`nearReserve`, off by default) |
 | [R06](#r06) | INVESTIGATION | P2 | Three men died in an APC while it was being freed |
 | [F32](#f32) | BUG | P2 | An attack that is winning is called off after 30 minutes |
 | [F33](#f33) | BUG | P3 | A supporting attack can go in although the main one was just found too weak |
@@ -3040,6 +3042,84 @@ In all the recorded battles of the day seven such trips: two reached the man, on
 | 2026-12-24 | Claude (Opus 5.6) | Created → IN_REVIEW | `t_fortify` red before. After the repair the row was still red (fuel 0.30); the test, which filled the car up before the mod had looked at the point, was changed and has to run again. |
 | 2026-12-24 | Claude (Opus 5.6) | Update | The changed `t_fortify` is green: 22 passed, 0 failed. |
 
+<a id="f43"></a>
+### F43 · P3 · The man with the launcher fires twice from one window (`launcherPosts`, off by default)
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | OPEN |
+| Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
+| Last updated | 2026-12-24 |
+| Confidence | Seen in a test, the log shows how |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `44f24adc9` |
+| Work branch / PR | — / — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | — |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** with the setting `launcherPosts` on, the anti-tank man of a garrison is to fire once from a place and then go to another one (`AIC_fnc_launcherPosts`). He fires his second rocket from the first place, which the vehicle's crew knows by then. The setting is off by default, so nobody meets this who has not switched it on.
+
+**Evidence:** `t_launcher_posts`, 2026-12-24 10:13, 9 of 10 rows green: first rocket at 10:15:06, second one at 10:15:12 from the same spot (0 m), without a job of the mod in between. `AIC_fnc_launcherWatch` ends with the first shot, tells him to kneel and leaves him his target; from there he still sees the vehicle, and the game lets him fire. The cycle that would send him somewhere else had found no free place.
+
+**Open question:** whether a man with no second place is to hold his fire at all. Decide that before the setting is switched on by default.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_launcher_posts` is green: the second rocket comes from another place, or not at all while there is none.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-24 | Claude (Opus 5.6) | Created as OPEN | See the evidence above. |
+
+<a id="f44"></a>
+### F44 · P3 · The reserve behind the front does not help the place next to it (`nearReserve`, off by default)
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | OPEN |
+| Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
+| Last updated | 2026-12-24 |
+| Confidence | Red in every run of the test; the cause is not known |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `44f24adc9` |
+| Work branch / PR | — / — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | — |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** with the setting `nearReserve` on, the reserve of an operation is also to help a place near the one it waits at, when that place will not hold (`AIC_fnc_allocateForces`, `_fnc_opReserveOk`). In the test it stays where it is. The setting is off by default, so nobody meets this who has not switched it on.
+
+**Evidence:** `t_near_reserve`, 2026-12-24, 20 of 21 rows green, three times: "the reserve at Lakka helps Stavros next to it (0 of 2, off: 0)". Just as red on the commit that brought the setting in (`4b4e0b325`), so it is no later change. The planner's targets in that moment: Stavros and Neochori both want 180 power against 150, and get two and four squads, all of them from their own garrisons; the two of the reserve are free and may go there. Which rule ends the choice after six squads is not known yet.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_near_reserve` is green.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-24 | Claude (Opus 5.6) | Created as OPEN | See the evidence above. |
+
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F42, I17, or R07 as of 2026-12-24), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F45, I17, or R07 as of 2026-12-24), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.

@@ -54,6 +54,8 @@ waitUntil {
     } forEach _cars;
     if (time - _t >= _said) then {
         _said = _said + 4;
+        // (the game drops the order of a man who is still climbing out)
+        { if ((_x select 7) < 0 && { (currentCommand (_x select 2)) in ["", "STOP"] }) then { (_x select 2) doMove ((_x select 0) getPos [32, 180]) } } forEach _cars;
         diag_log text format ["AIC_TEST|%1|TRACE|walk %2 s: %3", _id, round (time - _t), _cars apply {
             private _man = _x select 2;
             format ["%1 %2 m, '%3', %4 km/h, %5 m from where he is to go (%6), leader %7", _x select 3, (_man distance2D (_x select 5)) toFixed 0, currentCommand _man, round (speed _man),
