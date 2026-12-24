@@ -100,7 +100,13 @@ private _fnc_ring = {
 };
 private _fnc_rings = {
     params ["_what"];
+    private _began = time;
     (call _fnc_ring) params ["_eyes", "_bell"];
+    // (an alarm before anybody has seen him again is one for the memory)
+    private _mem = selectMax ((units _g) apply { (_x targetKnowledge _foe) select 2 });
+    if (_eyes < 0 && { _bell >= 0 } && { _mem > 0 } && { _mem <= _began }) exitWith {
+        [_id, false, format ["%1: the alarm comes after %2 s, but nobody has seen him since %3 s before", _what, _bell toFixed 1, (_began - _mem) toFixed 1]] call AIC_T_check;
+    };
     if (_eyes < 0) exitWith { [_id, format ["%1: no sentry has seen him in 120 s (alarm after %2 s, -1 = none), what the mod makes of it is not checked", _what, _bell toFixed 1]] call AIC_T_skip };
     [_id, _bell >= 0 && { _bell - _eyes <= 12 }, format ["%1: a sentry sees him after %2 s, the alarm comes after %3 s (-1 = not)", _what, _eyes toFixed 1, _bell toFixed 1]] call AIC_T_check;
 };
@@ -123,7 +129,7 @@ if (_first < 0) then {
 private _last = time;
 private _kept = 0;
 _r = [280, { if (_foe call _fnc_listed) then { _kept = time - _last }; false }] call _fnc_run;
-if (_kept < 130) then {
+if (_kept < 140 && { ({ _x > 65 } count (_r select 0)) == 0 }) then {
     [_id, format ["he is gone: the game forgot him after %1 s, nobody could ring for a memory (alarms after %2 s)", round _kept, _r select 0]] call AIC_T_skip;
 } else {
     [_id, ({ _x > 65 } count (_r select 0)) == 0, format ["he is gone and in their list for %1 s: nobody rings for a memory (alarms after %2 s)", round _kept, _r select 0]] call AIC_T_check;
@@ -143,7 +149,7 @@ sleep 100;
 call _fnc_forget;
 private _known = _foe call _fnc_listed;
 _r = [20] call _fnc_run;
-if (!_known) then {
+if (!_known && { (_r select 0) isEqualTo [] }) then {
     [_id, "the sentries have forgotten him after 100 s: squads that bring a memory along are not checked"] call AIC_T_skip;
 } else {
     [_id, (_r select 0) isEqualTo [], format ["the place has had no alarm yet, they remember him from 100 s ago: nobody rings (%1)", _r select 0]] call AIC_T_check;
@@ -153,25 +159,28 @@ _foe setPosATL (_pos getPos [2500, 180]);
 call _fnc_open;
 
 // --- four at once: an alarm names three ---------------------------------------------------------------------
-// (nobody is a sentry until all four are seen)
+// (nobody is a sentry until all four are seen, and lately: what is older than AIC_SENTRY_FRESH is no news)
 { _x setVariable ["AIC_sentry", false] } forEach _sentries;
 private _four = [0, 1, 2, 3] apply { leader ([east, _pos getPos [230 + 5 * _x, -6 + 4 * _x], 1] call AIC_T_squad) };
 { _x allowDamage false; _x disableAI "ALL" } forEach _four;
-[120, { (_four findIf { (_x call _fnc_seen) <= 0 }) < 0 }] call _fnc_run;
-private _met = { (_x call _fnc_seen) > 0 } count _four;
+[120, { (_four findIf { (_x call _fnc_seen) <= time - 30 }) < 0 }] call _fnc_run;
+private _met = { (_x call _fnc_seen) > time - 30 } count _four;
 call _fnc_forget;
 { _x setVariable ["AIC_sentry", true] } forEach _sentries;
 [15, { "alarmTime" in _obj }] call _fnc_run;
 private _named = +(_obj getOrDefault ["alarmTargets", []]);
 { [_x, [-60, -40, 40, 60] select _forEachIndex] call _fnc_hide } forEach _four;
 private _fourth = (_four - _named) param [0, objNull];
-if (count _named != 3 || { _met < 4 } || { isNull _fourth }) then {
-    [_id, format ["four in view: the first alarm named %1, the sentries saw %2 of 4: the fourth is not checked", count _named, _met]] call AIC_T_skip;
+if (_met < 4) then {
+    [_id, format ["four in view: the sentries saw %1 of 4 (the alarm named %2): not checked", _met, count _named]] call AIC_T_skip;
 } else {
+    [_id, count _named == 3, format ["four in view: the first alarm names three (%1)", count _named]] call AIC_T_check;
+};
+if (_met >= 4 && { count _named == 3 } && { !isNull _fourth }) then {
     _last = time;
     _kept = 0;
     _r = [150, { if (_fourth call _fnc_listed) then { _kept = time - _last }; false }] call _fnc_run;
-    if (_kept < 75) then {
+    if (_kept < 75 && { count (_r select 0) <= 1 }) then {
         [_id, format ["four in view, three named, all gone: the game forgot the fourth after %1 s, he is not checked (alarms after %2 s)", round _kept, _r select 0]] call AIC_T_skip;
     } else {
         [_id, count (_r select 0) == 1 && { (_obj getOrDefault ["alarmTargets", []]) isEqualTo [_fourth] }, format ["four in view, three named, all gone, the fourth in their list for %1 s: one more alarm, for him alone (alarms after %2 s, the last named %3)",
@@ -190,12 +199,14 @@ _r = [40, { "alarmTime" in _obj }] call _fnc_run;
 [_id, (_r select 0) isNotEqualTo [], format ["a gun car in view rings (%1 s)", _r select 0]] call AIC_T_check;
 { _x allowDamage true; _x setDamage 1 } forEach units _crew;
 sleep 2;
-private _asked = false;
-_r = [100, { if (_car call _fnc_listed) then { _asked = true }; false }] call _fnc_run;
-if (!_asked) then {
-    [_id, format ["its crew is dead: the game does not list the car any more, nobody could ring for it (%1)", _r select 0]] call AIC_T_skip;
+// (the next alarm may come AIC_ALARM_REPEAT after the last one: only a car that is listed longer than that shows something)
+_last = time;
+_kept = 0;
+_r = [100, { if (_car call _fnc_listed) then { _kept = time - _last }; false }] call _fnc_run;
+if (_kept < 70 && { (_r select 0) isEqualTo [] }) then {
+    [_id, format ["its crew is dead: the game lists the car for %1 s only, nobody could ring for it", round _kept]] call AIC_T_skip;
 } else {
-    [_id, (_r select 0) isEqualTo [] && { ((crew _car) findIf { alive _x }) < 0 }, format ["its crew is dead, it still stands there and in their list: nobody rings (%1)", _r select 0]] call AIC_T_check;
+    [_id, (_r select 0) isEqualTo [] && { ((crew _car) findIf { alive _x }) < 0 }, format ["its crew is dead, it still stands there and in their list for %2 s: nobody rings (%1)", _r select 0, round _kept]] call AIC_T_check;
 };
 deleteVehicle _car;
 { deleteVehicle _x } forEach ((_obj getOrDefault ["fort", createHashMap]) getOrDefault ["objects", []]);
