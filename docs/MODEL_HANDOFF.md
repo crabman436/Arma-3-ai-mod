@@ -713,6 +713,8 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
 
 ### 2026-12-23 — Claude (Opus 5.6), drafts for the next round
 
+**Update of 2026-12-24: none of these drafts is open any more.** #198 to #204 and #210 were merged; #205, #207 and #208 landed with [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215); #195 was closed, #205 has its changes and more. The rest of this section is history.
+
 12 draft pull requests were open when this was written. They pass the checks on GitHub (lint and build), but none of them has run in the game. Do not merge one before its tests have run. The state on GitHub counts, not this table.
 
 | Pull request | What it changes | Branch | Tests to run | In the game |
@@ -739,6 +741,27 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
 - **After the second landing** one repair went in alone: [#209](https://github.com/crabman436/Arma-3-ai-mod/pull/209) (F28). #205 has the same change. `t_depots` 21 passed, 0 failed; no battle has run with it.
 - **The landed state, checked under its own commit:** Run landed-check on `7d784c2b`, the last merge of the landing (Arma 3 2.22 dedicated server, VR, no other mods): nine tests, 86 checks passed, 1 failed, no script errors. The red one, in `t_first_plan`, is a fault of the test: it ran as the first test, 7 s after the start, and puts a time 185 s into the past, which was below 0 there. In new-vr-1 the same check passed at 6 minutes, and neither the test nor `fn_assaultCycle.sqf` has changed since. The repair of the test is in the draft #205.
 - **`t_supply_battle`:** the README no longer names this test, because its file has not landed. The file is in #205; the text in the README comes back with it.
+
+### 2026-12-24 — Claude (Opus 5.6), ready for a first test play
+
+- **Authorized scope:** the maintainer asked for no new features: repair what is broken, so that the mod can be played for a test, then join everything that was waiting and merge it.
+- **Start → result:** `894f0010b` → [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215).
+- **Work completed:** #205, #207 and #208 joined into one tree. New: F35 (a small army never attacked), F36 (the squads of its main attack were sent away), F37 (a gun set up inside a house blew up), F39 (the squad next to a village under attack marched off to the main attack). New test mission `aic_play.Stratis`: the small battle as a player sets it up, with the modules of the editor only.
+- **What a mission notices without a change:** `garrisonsFitArmy` (new, on): an army too small to guard every place guards the most important ones and attacks with the rest. The settings of #205 and #208 are in the README, "What is new".
+- **Tests run** (local Windows 11 PC, Arma 3 2.22 dedicated server, no other mods):
+  - `aic_regression.VR`, 21 tests (lead-vr-4): 266 passed, 4 failed. The four rows were faults of the tests `t_bodies` (its first run ever, see F34) and `t_take_over`; both are green since.
+  - `t_op_reserve` lost a man now and then: men who are moved about several times a second take harm as if they had fallen. It is green five times of five now.
+  - With one headless client, `t_player`, `t_player_treats`, `t_messages`, `t_module_sides` (lead-hc-1): 69 passed, 1 failed, a fault of `t_player`: it had forgotten the two minutes in which nobody takes the squad a player was in (`playerSquadWait`).
+  - `aic_play.Stratis`, `t_nothing_blows_up`: 12 passed, 0 failed (join-boom-1). 27 planner tests before #207 was joined (lead-vr-3): 389 passed, 7 failed. The seven rows were looked into one by one: one was a fault of the mod (F39), six were faults of the tests (message of `f221913cd`). All seven are green since (lead-dbg-4, lead-dbg-5, lead-vr-4).
+- **Status transitions:** F35, F36, F37, F39 created → FIXED. F38 created → OPEN.
+- **Not tested / open:**
+  - F38: after the first fight the small battle goes quiet, the winner does not take the other one's base.
+  - Kavala with CUP, RHS and 3CB loaded has not run on this tree; five VR tests with these mods had 30 checks passed and 2 failed (a wrong list in a test, the empty store below).
+  - `t_hc*` (squads run by headless clients) and most of `aic_city.Altis` did not run on this tree.
+  - A store that is empty still gives a little fuel (`t_fortify`, 21 of 22; older than this change).
+  - The place of the command post (`fn_postPlace.sqf`) is checked by the distance to the middle of a house only.
+  - Nobody has looked at any of this from a player's screen yet.
+- **Concrete next step:** the new way of testing (`docs/TESTING.md`, comes with the next pull request), then F38 with a saved situation.
 
 ### 2026-12-23 — Known and open, by reading or from logs
 

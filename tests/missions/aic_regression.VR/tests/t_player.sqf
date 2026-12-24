@@ -118,6 +118,8 @@ private _ai = (units _sq) - [_new];
 [_id, count waypoints _sq <= _wps && { !((hashValue _sq) in _gd) }, "F10: it gets no more orders"] call AIC_T_check;
 // (a mission maker who wants such squads commanded: only the squads a player leads are left alone then)
 (_c get "settings") set ["excludePlayerGroups", false];
+// (a player was seen in it a second ago, as the setting was still on: that keeps it free for "playerSquadWait" s)
+_sq setVariable ["AIC_playerAt", nil];
 [_c] call AIC_fnc_registerGroups;
 private _in = (hashValue _sq) in _gd;
 (_c get "settings") set ["excludePlayerGroups", true];
