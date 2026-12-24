@@ -2215,7 +2215,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Status | NEEDS_REPRO |
 | Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
 | Last updated | 2026-12-23 |
-| Confidence | Seen three times in about eight hours of large battles; cause not known |
+| Confidence | Seen four times in at most 14 hours of large battles; cause not known |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
@@ -2232,11 +2232,15 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 
 **Problem / impact:** twice the server died or hung in the same loop of `tbb4malloc_bi_x64.dll` (+A312). At 00:07 on 2026-12-23 it crashed five minutes into a battle with steps 1–11; at 02:16 it hung eight minutes into a closer battle with steps 1–19, one core at full load, no log lines, no recovery in seven minutes. A third case at 08:52 on 2026-12-23: a crash two seconds after both commanders had started, with 498 men (+B0A3). It ran `5271cbc` plus test commits, so the fix for F21 was in.
 
-**Evidence (read from the memory of the hung process):** a 64-byte block was in the free list and in use at the same time. It belonged to the engine's own job system (a fiber of a background job, started by the main thread) and still held pointers to a soldier and his weapon state. The main thread was inside such a job, not in a line of script. That points to a block freed by a worker thread while the main thread still used it.
+**Fourth case, 2026-12-23 at 21:19:24:** a crash 12.5 minutes into a battle of about 1,200 men in Kavala, alone on the PC, with the normal allocator (+B0A3, the address of the third case). It ran `39e0719a1`, the state being prepared for the next version plus a test. No script error. The dump and the log are kept on the test PC.
 
-**Known about the three cases together:** in each one the allocator's list of free blocks was broken. The first crash and the hang were in the same loop, the third died taking a block off such a list. The damage is done some time before the crash, so the last log lines need not show the cause. In the hang the main thread was in the engine's own thinking for an AI group (its picture of the targets) and was starting a parallel job. Two other crashes of that night (00:55 in the surrender test, 00:59 in `t_emptied` with the old code) were F21, not this.
+**What its dump shows:** a freed block of 128 bytes had been written to, or freed twice, some time before. A worker thread of the engine's path search ran into it when it asked for memory. No line of script was running on that thread. The main thread was in the engine's thinking for an AI group and had just started a path search, much as in the hang at 02:16. Who damaged the block is not known.
 
-**How often:** 3 cases in 8.3 hours of large battles (500 to 1,090 men), about one in three hours (95 % range: one in 1 hour to one in 14 hours). With the fix for F21 in: 2 in 5.6 hours. None in 24.6 hours of all other tests.
+**Evidence (read from the memory of the hung process at 02:16):** a 64-byte block was in the free list and in use at the same time. It belonged to the engine's own job system (a fiber of a background job, started by the main thread) and still held pointers to a soldier and his weapon state. The main thread was inside such a job, not in a line of script. That points to a block freed by a worker thread while the main thread still used it.
+
+**Known about the first three cases together:** in each one the allocator's list of free blocks was broken. The first crash and the hang were in the same loop, the third died taking a block off such a list. The damage is done some time before the crash, so the last log lines need not show the cause. In the hang the main thread was in the engine's own thinking for an AI group (its picture of the targets) and was starting a parallel job. Two other crashes of that night (00:55 in the surrender test, 00:59 in `t_emptied` with the old code) were F21, not this.
+
+**How often:** 4 cases in at most 14 hours of large battles (500 to 1,200 men), about one in three and a half hours. Between the third and the fourth lay about 5 hours of large battles without one. In the count of that morning there was none in 24.6 hours of all other tests.
 
 **Not shown, not excluded:** parking groups with dynamic simulation (3,232 times in the large battles, up to 40 in one second in a 47-minute battle without a crash; every large battle parks, so there is no comparison without it); F21 as the cause of the first case, which ran before that fix (its log shows no emptied group in the last 90 seconds); orders given to a posted vehicle inside the `Empty` event of its dead crew (in the last second of the third case, but also in two battles that went on).
 
@@ -2257,6 +2261,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | 2026-12-23 | Claude (Opus 5.6) | Created → NEEDS_REPRO | Two cases; one 45-minute battle with `-malloc=system` and one with the normal allocator followed. |
 | 2026-12-23 | Claude (Opus 5.6) | Tried to repeat it | Storing and restoring squads inside `FiredNear` and `Hit` events, 38,540 men in ten minutes: no crash. |
 | 2026-12-23 | Claude (Opus 5.6) | Third case; the logs of all runs counted, two crashes assigned to F21 | Still NEEDS_REPRO. About eight hours of large battles without a case are needed to show that a remedy works. |
+| 2026-12-23 | Claude (Opus 5.6) | Fourth case (21:19:24, `39e0719a1`), its dump read, the hours counted again | Still NEEDS_REPRO. The same battle is to run again with `-malloc=system`. Published and next version are to be compared over about the same hours of large battles before the next version lands. |
 
 <a id="f27"></a>
 
