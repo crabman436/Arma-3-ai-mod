@@ -142,7 +142,8 @@ private _waiting = [];
         // their own people are there
         private _near = (_first nearEntities ["CAManBase", AIC_PRISONER_FREE]) select {alive _x && {!captive _x} && {(_x getVariable ["AIC_down", -1]) < 0}};
         private _theirs = _p get "side";
-        private _friends = _near select {(side group _x) isEqualTo _theirs && {(group _x) isNotEqualTo (_p get "group")}};
+        private _friends = _near select {(side group _x) isEqualTo _theirs && {(group _x) isNotEqualTo (_p get "group")}
+            && {!((group _x) getVariable ["AIC_prisoners", false])}}; // (nor prisoners just cut loose beside them)
         if (_friends isNotEqualTo [] && {(_near findIf {(side group _x) isEqualTo _captor}) < 0}) exitWith {
             // (a player is not given men he did not ask for, while there is somebody else to lead them)
             private _friend = _friends findIf {!((group _x) getVariable ["AIC_exclude", false]) && {((units group _x) findIf {isPlayer _x}) < 0}};

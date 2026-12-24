@@ -12,6 +12,7 @@ private _fnc_prisoners = {
     params ["_at", "_n"];
     private _g = [west, _at call AIC_T_at, _n] call AIC_T_squad;
     _g setVariable ["AIC_exclude", true, true];
+    _g setVariable ["AIC_prisoners", true];
     { [_x, true] call AIC_fnc_manSurrender; } forEach (units _g);
     _c set ["prisoners", (_c getOrDefault ["prisoners", []]) + [createHashMapFromArray [
         ["group", _g], ["side", west], ["captor", east], ["pos", getPosATL leader _g], ["since", time], ["state", "WAIT"]]]];
@@ -50,6 +51,18 @@ _both call _fnc_loose;
 [_c] call AIC_fnc_surrenderCycle;
 sleep 1;
 [_id, _both call _fnc_caught && { ((_c get "prisoners") findIf { (_x get "group") isEqualTo _alone }) >= 0 }, "cut loose with nobody near: captive again, without a weapon, on the list"] call AIC_T_check;
+// two squads side by side, the later one is cut loose: no friends who free the first
+private _beside = [[-2500, -400], 2] call _fnc_prisoners;
+private _beside2 = [[-2490, -400], 2] call _fnc_prisoners;
+(units _beside2) call _fnc_tie;
+[_c] call AIC_fnc_surrenderCycle;
+(units _beside2) call _fnc_loose;
+[_c] call AIC_fnc_surrenderCycle;
+sleep 1;
+private _four = units _beside + units _beside2;
+[_id, count _four == 4 && { _four call _fnc_caught }, "a squad of prisoners cut loose beside another one frees nobody"] call AIC_T_check;
+{ deleteVehicle _x } forEach _four;
+{ deleteGroup _x } forEach [_beside, _beside2];
 // one of two is tied, and a squad nobody commands comes by: the other one is free in a group of his own
 private _own = [west, [["autoObjectives", false], ["jevEnabled", false], ["useHeadlessClients", false]]] call AIC_T_cmd;
 [_both select 0] call _fnc_tie;
