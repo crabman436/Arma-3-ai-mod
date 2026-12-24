@@ -798,9 +798,11 @@ is parked again.
 | `"replaceLosses"` | true | a group that was taken home or relieved gets its dead replaced at a base (`AIC_fnc_refillGroup`; needs `"recoverBroken"`) |
 | `"replaceLossesPerHour"` | 24 | most men a base replaces in an hour; clamped to >= 0 |
 | `"woundedCare"` | true | hits that would kill leave many men badly wounded, medics and trucks look after them (`AIC_fnc_manHit`, `AIC_fnc_woundedCycle`); not with ACE medical loaded |
+| `"woundedSearch"` | true | needs `"woundedCare"`: a bleeding man nobody near can help gets one helper from farther away (`AIC_fnc_woundedSearch`); off: only men within `AIC_WOUND_HELP` m |
 | `"woundedPoint"` | true | needs `"woundedCare"`: the wounded of a fight are carried to one place behind it (`AIC_fnc_woundedPoint`) |
 | `"surrender"` | true | a broken squad that is surrounded and out of ammunition gives up (`AIC_fnc_surrenderCycle`) |
 | `"squadAmmo"` | true | squads run low on rifle ammunition and are filled up at a base, a supply point or by a truck (`AIC_fnc_squadAmmoCycle`) |
+| `"ammoBeforeAttack"` | true | needs `"squadAmmo"`: trucks also go to squads below `AIC_AMMO_LOW` at the assembly area and below `AIC_AMMO_TOPUP` in a place just taken, and an assault waits for one that is early enough (`squadAmmoCycle`, `assaultCycle`); off: only to squads that hold, patrol or are idle |
 | `"useQRF"` | true | needs `"manageGarrisons"`: each held base keeps a vehicle group ready for attacks near by (`AIC_fnc_garrisonQrf`) |
 | `"qrfMinVehicleGroups"` | 2 | a base keeps one only while that many motorised / mechanised groups are at home there; clamped to >= 1 |
 | `"qrfKeepTime"` | 600 | s, how long a group stays the quick-reaction force once it is chosen, also with fewer groups left; 0: it loses the job at once |
