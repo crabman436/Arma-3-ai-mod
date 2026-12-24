@@ -160,7 +160,33 @@ AIC_T_standstillText = {
 // who died where and of what, for the long battles: one line per man and vehicle,
 // AIC_TEST|KILL|<s>|<side>|<class>|<grid>|<vehicle he sat in, or "on foot">|<by whom>|<m>
 // ("by itself": a crash, a fall, a burning vehicle, or a mine without an owner)
+// and for each aircraft who shot it down, from where, whether its commander knew of him and since when:
+// AIC_TEST|AIRLOSS|<s>|<side>|<class>|<group, its task>|<where, m up>|<by whom, where, m>|<what its commander knew of him>|<the last hit>
 AIC_T_killLog = {
+    // (since when each commander knows each enemy group; what he has forgotten begins anew)
+    AIC_T_knownSince = createHashMap;
+    0 spawn {
+        while { AIC_T_knownSince isEqualType createHashMap } do {
+            {
+                private _was = AIC_T_knownSince getOrDefault [_x, createHashMap];
+                private _is = createHashMap;
+                {
+                    private _k = hashValue (_x getOrDefault ["group", grpNull]);
+                    _is set [_k, _was getOrDefault [_k, time]];
+                } forEach (_y getOrDefault ["knownEnemies", []]);
+                AIC_T_knownSince set [_x, _is];
+            } forEach (AIC_ns getOrDefault ["commanders", createHashMap]);
+            sleep 5;
+        };
+    };
+    {
+        if (_x isKindOf "Air") then {
+            _x addEventHandler ["Hit", {
+                params ["_v", "_source", "", "_by"];
+                _v setVariable ["AIC_T_hit", [time, if (isNull _by) then {_source} else {_by}]];
+            }];
+        };
+    } forEach vehicles;
     addMissionEventHandler ["EntityKilled", {
         params ["_dead", "_killer", "_by"];
         private _man = _dead isKindOf "CAManBase";
@@ -178,6 +204,39 @@ AIC_T_killLog = {
             },
             if (_self) then {"by itself"} else {format ["%1 %2", side group _src, typeOf vehicle _src]},
             if (_self) then {0} else {round (_src distance _dead)}];
+        if !(_dead isKindOf "Air") exitWith {};
+        private _side = _dead getVariable ["AIC_side", sideUnknown];
+        private _cmd = [_side] call AIC_fnc_getCommander;
+        private _grp = group (driver _dead);
+        (_dead getVariable ["AIC_T_hit", [-1, objNull]]) params ["_hitTime", "_hitBy"];
+        // (nobody killed it: whoever hit it last)
+        if (_self) then {_src = _hitBy};
+        private _knew = "";
+        if (!isNull _src) then {
+            private _them = group _src;
+            private _i = (_cmd getOrDefault ["knownEnemies", []]) findIf {(_x getOrDefault ["group", grpNull]) isEqualTo _them};
+            _knew = if (_i < 0) then {"not known"} else {
+                private _c = (_cmd get "knownEnemies") select _i;
+                format ["known for %1 s, last seen %2 s ago, reckoned %3 m from where he is",
+                    round (time - ((AIC_T_knownSince getOrDefault [_side, createHashMap]) getOrDefault [hashValue _them, time])),
+                    round (time - (_c getOrDefault ["lastSeen", time])), round ((_c getOrDefault ["pos", [0, 0, 0]]) distance2D _src)]
+            };
+        };
+        private _fnc_at = {
+            params ["_o"];
+            private _p = getPosATL _o;
+            [round (_p select 0), round (_p select 1)]
+        };
+        private _fnc_who = {
+            params ["_o"];
+            if (isNull _o) exitWith {"nobody"};
+            format ["%1 %2 %3 at %4", side group _o, groupId group _o, typeOf vehicle _o, [_o] call _fnc_at]
+        };
+        diag_log text format ["AIC_TEST|AIRLOSS|%1|%2|%3|%4, %5|%6, %7 m up|%8|%9|%10", round (time - (_thisArgs select 0)), _side, typeOf _dead,
+            groupId _grp, ((_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _grp, createHashMap]) getOrDefault ["task", "-"],
+            [_dead] call _fnc_at, round ((getPosATL _dead) select 2),
+            if (_self) then {"by itself"} else {format ["%1, %2 m", [_src] call _fnc_who, round (_src distance _dead)]}, _knew,
+            if (_hitTime < 0) then {"never hit"} else {format ["last hit %1 s ago by %2", round (time - _hitTime), [_hitBy] call _fnc_who]}];
     }, [time]];
 };
 
