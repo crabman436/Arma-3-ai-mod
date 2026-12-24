@@ -70,7 +70,7 @@ private _fnc_give = {
     if !(_out isEqualType createHashMap) then {_out = createHashMap};
     private _records = _cmd getOrDefault ["groupData", createHashMap];
     {
-        if (_end > 0 && {_forEachIndex > 0} && {diag_tickTime >= _end}) then {
+        if (_end > 0 && {_forEachIndex > 0} && {diag_tickTime > _end}) then {
             _state append (_list select [_forEachIndex, count _list]);
             break
         };

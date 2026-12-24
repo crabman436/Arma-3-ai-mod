@@ -90,6 +90,21 @@ private _own = [_t2, _t3] call _fnc_differ;
     count (_c getOrDefault ["stepTimes", createHashMap]), _quiet select 0, (_quiet select 3) toFixed 2, round (1000 * (_quiet select 1)), _quiet select 2]] call AIC_T_check;
 [_id, _own <= _chance + 5, format ["a cycle of its own changes the order of %1 of 60 squads, the one before without it %2", _own, _chance]] call AIC_T_check;
 
+// --- the runner by itself: a step that stops half-way beside one that knows nothing of it, then a commander who goes
+private _calls = [0, 0, 0];
+AIC_T_calls = _calls;
+[_c, [
+    ["half", { AIC_T_calls set [0, (AIC_T_calls select 0) + 1]; _state resize 0; if ((AIC_T_calls select 0) < 3) then { _state pushBack 1 } }],
+    ["other", { AIC_T_calls set [1, (AIC_T_calls select 1) + 1] }]
+], 0.005, [], {}] call AIC_fnc_runSteps;
+[_id, _calls isEqualTo [3, 1, 0], format ["a step that stops twice runs three times, its neighbour once: %1", _calls]] call AIC_T_check;
+[_c, [
+    ["gone", { _cmd set ["enabled", false]; _state resize 0; _state pushBack 1 }],
+    ["after", { AIC_T_calls set [2, (AIC_T_calls select 2) + 1] }]
+], 0.005, [], {}] call AIC_fnc_runSteps;
+_c set ["enabled", true];
+[_id, (_calls select 2) == 0, "a commander who is removed half-way: the later steps do not run, the caller comes back"] call AIC_T_check;
+
 // --- 60 scripts that want 1 ms in every frame
 AIC_T_busy = true;
 private _busy = [];

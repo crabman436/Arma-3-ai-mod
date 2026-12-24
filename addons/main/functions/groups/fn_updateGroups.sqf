@@ -115,7 +115,8 @@ if (count _commander == 0) exitWith {0};
 
 // (where the call before stopped)
 _state params [["_from", 0], ["_groups", _commander getOrDefault ["groups", []]], ["_totalPower", 0], ["_recentLosses", createHashMap], ["_ownZones", []],
-    ["_friendlyGrid", createHashMap], ["_breaks", []], ["_goHome", []], ["_vehRealCrew", createHashMap]];
+    ["_friendlyGrid", createHashMap], ["_breaks", []], ["_goHome", []], ["_vehRealCrew", createHashMap],
+    ["_useMorale", ([_commander, "useMorale"] call AIC_fnc_getSetting) isEqualTo true]];
 _state resize 0;
 private _groupData = _commander getOrDefault ["groupData", createHashMap];
 if (!(_groupData isEqualType createHashMap)) then {
@@ -126,7 +127,6 @@ if (!(_groupData isEqualType createHashMap)) then {
 private _retreatThreshold = [_commander, "retreatThreshold"] call AIC_fnc_getSetting;
 
 // --- morale inputs, once per call
-private _useMorale = ([_commander, "useMorale"] call AIC_fnc_getSetting) isEqualTo true;
 // strength at or below which a calm group at a held place is reorganised
 private _reorgBar = [_retreatThreshold, _retreatThreshold max AIC_MORALE_SHAKY] select _useMorale;
 // _recentLosses: hashValue group -> men killed within AIC_LOSS_WINDOW
@@ -203,8 +203,8 @@ if (_useMorale && {_from == 0}) then {
 };
 
 {
-    if (_end > 0 && {_forEachIndex > 0} && {diag_tickTime >= _end}) then {
-        _state append [_from + _forEachIndex, _groups, _totalPower, _recentLosses, _ownZones, _friendlyGrid, _breaks, _goHome, _vehRealCrew];
+    if (_end > 0 && {_forEachIndex > 0} && {diag_tickTime > _end}) then {
+        _state append [_from + _forEachIndex, _groups, _totalPower, _recentLosses, _ownZones, _friendlyGrid, _breaks, _goHome, _vehRealCrew, _useMorale];
         break
     };
     private _grp = _x;

@@ -14,6 +14,8 @@
  *   done; a commander removed meanwhile stops there. No step may sleep or wait. Nothing runs while the game is paused.
  *   When the handler is gone (another script has removed all of them) the rest
  *   runs in the caller, as without the setting.
+ *   (After days of running the clock moves in steps longer than a slice: a step
+ *   stops when it is past _end, not at it.)
  *   Commander key "cycleFrames": [frames, longest of them in s (work of the
  *   steps alone), its last step, s from the first step to the last, whether
  *   the caller had to finish it] of the cycle before, "stepTimes": HashMap step -> s of its longest piece then.

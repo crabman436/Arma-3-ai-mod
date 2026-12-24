@@ -190,7 +190,7 @@ _state params [["_from", 0], ["_keys", keys _groupData], ["_changes", 0], ["_cal
 _state resize 0;
 
 {
-    if (_end > 0 && {_forEachIndex > 0} && {diag_tickTime >= _end}) then {
+    if (_end > 0 && {_forEachIndex > 0} && {diag_tickTime > _end}) then {
         _state append [_from + _forEachIndex, _keys, _changes, _calmed, _reissue, _abandon, _giveUp, _attackSplits, _goHome, _fallBack, _qrfHome, _consolidate];
         break
     };

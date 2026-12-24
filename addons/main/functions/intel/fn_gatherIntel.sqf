@@ -161,7 +161,7 @@ if (_observers isNotEqualTo []) then {
     //     last cycle's "posObj", its sighting now [err, pos, seen] or []]
     // (_observed: hashValue enemy group -> objects of it some observer knows)
     {
-        if (_end > 0 && { _forEachIndex > 0 } && { diag_tickTime >= _end }) then {
+        if (_end > 0 && { _forEachIndex > 0 } && { diag_tickTime > _end }) then {
             _state append [_from + _forEachIndex, _now, _observers, _reconJobs, _best, _observed];
             break
         };

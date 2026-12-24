@@ -204,7 +204,7 @@ if (_opening && { _slice > 0 }) then {
         private _from = _state param [0, 0];
         _state resize 0;
         {
-            if (_end > 0 && { _forEachIndex > 0 } && { diag_tickTime >= _end }) then { _state pushBack (_from + _forEachIndex); break };
+            if (_end > 0 && { _forEachIndex > 0 } && { diag_tickTime > _end }) then { _state pushBack (_from + _forEachIndex); break };
             [_x] call _fnc_order;
         } forEach (_infPlan select [_from, count _infPlan]);
     }]] call _fnc_steps;
