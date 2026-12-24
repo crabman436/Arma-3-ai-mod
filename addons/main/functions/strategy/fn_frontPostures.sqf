@@ -7,8 +7,9 @@
  *   key "posture":
  *     "ATTACK" - held by an enemy; the groups of ours within
  *                AIC_FRONT_RANGE that hold no threatened place are
- *                AIC_FRONT_ATTACK times as strong as what is known there,
- *                and somebody has looked at it within AIC_RECON_MAX_AGE s.
+ *                AIC_FRONT_ATTACK times as strong as what is known there
+ *                (without anti-air crews, which never attack), and somebody
+ *                has looked at it within AIC_RECON_MAX_AGE s.
  *                AIC_fnc_buildTargets makes it a target also when the
  *                stance is DEFENSIVE.
  *     "HOLD"   - ours, and the enemies seen there in the last
@@ -322,7 +323,9 @@ private _pulled = 0;
     {
         _x params ["", "_rec", "_p", "_pw", "_task"];
         if ((_p distance2D _pos) < AIC_FRONT_RANGE && {_task in ["DEFEND", "PATROL", "IDLE", "ATTACK"]}
-            && {!((_rec getOrDefault ["home", ""]) in _pressed)}) then {_mine = _mine + _pw};
+            && {!((_rec getOrDefault ["home", ""]) in _pressed)}
+            // (the planner sends them to no attack: AIC_fnc_availableGroups)
+            && {!((_rec getOrDefault ["antiAir", false]) isEqualTo true)}) then {_mine = _mine + _pw};
     } forEach _own;
     if (_mine >= AIC_ATTACK_MIN_FORCE && {_mine >= AIC_FRONT_ATTACK * _known}) then {_obj set ["posture", "ATTACK"]};
 } forEach _objectives;
