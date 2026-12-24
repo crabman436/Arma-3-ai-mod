@@ -48,6 +48,7 @@
  *   less than half of it while more are coming, and only with
  *   AIC_ASSAULT_ENOUGH of the objective's "attackNeed" (with "waitForRest" at
  *   least of AIC_ASSAULT_LEAST x "attackAsk") in place, under fire
+ *   or with a helicopter of its own in the air
  *   AIC_ASSAULT_LEAST if the rest is on its way; too weak for AIC_ASSAULT_WEAK_WAIT s (assault
  *   "weakSince"; AIC_WAVE_STAGE_WAIT s while enough are on their way) it is
  *   called off ("callOffWhy", "failReason" "strong"). With "callOffWhy"
@@ -1218,9 +1219,14 @@ private _started = 0;
                 if (_allEnough) then {_since = _assault getOrDefault ["shortSince", _since, true]};
                 private _long = (time - _since) > ([AIC_ASSAULT_WEAK_WAIT, AIC_WAVE_STAGE_WAIT] select _allEnough);
                 private _fireLong = _underFire && {(time - (_assault get "underFireSince")) > AIC_ASSAULT_WAIT};
+                // (squads that have taken off for its hour would land there alone)
+                private _flying = (_air findIf {
+                    (_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" && {(_x getOrDefault ["transportPhase", ""]) isEqualTo "RIDE"}
+                    && {"airGone" in (_groupData getOrDefault [hashValue (_x getOrDefault ["transport", grpNull]), createHashMap])}
+                }) >= 0;
                 // (enough all together, but shot at, or the rest does not get there:
                 // with those who are there)
-                if (_goNow && {!(_allEnough && {_least} && {_underFire || {_long}})}) then {
+                if (_goNow && {!(_allEnough && {_least} && {_underFire || {_long} || {_flying}})}) then {
                     _goNow = false;
                     _tooWeak = true;
                 };

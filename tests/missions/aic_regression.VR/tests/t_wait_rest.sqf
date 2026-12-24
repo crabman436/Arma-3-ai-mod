@@ -182,6 +182,27 @@ _a set ["shortSince", time - AIC_WAVE_STAGE_WAIT - 5];
 [_id, (_a get "state") isEqualTo "GO", format ["%1 s of that: they go in with those who are there (%2)", AIC_WAVE_STAGE_WAIT + 5, call _fnc_why]] call AIC_T_check;
 _town set ["attackNeed", 5];
 
+// --- a helicopter in the air: the hour stands with half of what is needed (pair4-on, Lakka: called off, and it flew on alone) ---
+_town set ["attackNeed", 30];
+_set set ["hHour", true];
+private _tr = _recs select 8;
+private _fnc_air = {
+    params ["_gone"];
+    [[["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 1000, 0], ["INF", 8, 1000, 0]], 10] call _fnc_case;
+    { (_recs select 2) set _x } forEach [["airAssault", _a get "key"], ["task", "TRANSPORTED"], ["transportPhase", "RIDE"], ["transport", _groups select 8], ["final", createHashMapFromArray [["task", "ATTACK"], ["pos", +_tPos], ["objective", _tid]]]];
+    if (_gone) then { _tr set ["airGone", time - 10] } else { _tr deleteAt "airGone" };
+    _a set ["hHour", time + 60];
+    [_c] call AIC_fnc_assaultCycle;
+    "hHour" in _a
+};
+private _stands = [true] call _fnc_air;
+private _off = !([false] call _fnc_air);
+(_recs select 2) deleteAt "transport";
+_tr deleteAt "airGone";
+_set set ["hHour", false];
+_town set ["attackNeed", 5];
+[_id, _stands && { _off }, format ["24 in place, 30 needed, more on the way: the hour stands with a helicopter in the air (%1) and is called off without (%2)", _stands, _off]] call AIC_T_check;
+
 // --- one squad of five shot at does not send in the others, two do --------------------------------------------
 private _shot = [["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5]];
 _now = [_shot, 10] call _fnc_case;
