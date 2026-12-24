@@ -181,7 +181,13 @@ private _script = {
                 private _all = _stage isNotEqualTo [] && {([_cmd, "safeAssembly"] call AIC_fnc_getSetting) isEqualTo true};
                 _walk = [[_stage, _d get "goal"] select (_stage isEqualTo []), "", [[_cmd, AIC_FOOT_OFF, [_id, ""] select _all] call AIC_fnc_enemyPlaces]];
             };
-            private _spot = [_cmd, _way select {(_x distance2D _from) >= (AIC_ROAD_LEAST max _past)}, typeOf (_d get "veh"), _stops,
+            // (where the rides of earlier answers set theirs down, too: the same road gives the same spot)
+            private _taken = _stops + (((_cmd getOrDefault ["drops", []]) select {(time - (_x select 1)) < AIC_DROP_MEMORY && {(_x select 2) isNotEqualTo _g}}) apply {_x select 0});
+            {
+                private _p = _y getOrDefault ["dropPos", []];
+                if ((_y getOrDefault ["task", ""]) isEqualTo "TRANSPORT" && {(_y getOrDefault ["group", grpNull]) isNotEqualTo _g} && {count _p >= 2}) then {_taken pushBack _p};
+            } forEach (_cmd getOrDefault ["groupData", createHashMap]);
+            private _spot = [_cmd, _way select {(_x distance2D _from) >= (AIC_ROAD_LEAST max _past)}, typeOf (_d get "veh"), _taken,
                 [[_to, (_r + AIC_ROAD_AFOOT) max ((_stop distance2D _to) + AIC_ROAD_MORE)], [_d get "goal", AIC_ROAD_WALK]],
                 _walk] call AIC_fnc_getOffSpot;
             if (_spot isNotEqualTo []) then {_stop = _spot};
@@ -189,6 +195,10 @@ private _script = {
             if (_walk isNotEqualTo [] && {((([_cmd, _stop] + _walk) call AIC_fnc_footWay) select 0) isEqualTo "NONE"}) then {_noWay pushBack mapGridPosition _stop};
         };
         _stops pushBack +_stop;
+        // (it takes the place of the drop chosen before: AIC_fnc_dropApart)
+        if (([_cmd, "dropsApart"] call AIC_fnc_getSetting) isEqualTo true) then {
+            _cmd set ["drops", ((_cmd getOrDefault ["drops", []]) select {(_x select 2) isNotEqualTo _g}) + [[+_stop, time, _g]]];
+        };
         [_g, _rec get "wpUnload"] setWaypointPosition [_stop, 0];
         {_rec set [_x, +_stop]} forEach ["dropPos", "taskPos"];
         {

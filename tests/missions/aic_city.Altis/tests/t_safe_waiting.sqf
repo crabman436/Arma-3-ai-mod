@@ -227,6 +227,24 @@ if (_open0 isNotEqualTo [] && { _hidden isNotEqualTo [] }) then {
     [_id, (_by select 1) isEqualTo [], format ["no place of his that sees it is within %4 m (%1, seen from %2; with the setting off: seen from %3)", _gaps select 1, _by select 1, _by select 0, AIC_ROAD_SHOT]] call AIC_T_check;
     [_id, (_gaps select 1 select 0) > AIC_ROAD_OFF - 20 && { (_open0 distance2D _hidden) <= AIC_ROAD_BACK + AIC_ROAD_POINT + 20 } && { (_hidden distance2D _behind) <= AIC_ROAD_WALK } && { (_hidden nearRoads (AIC_ROAD_POINT + 20)) isNotEqualTo [] },
         format ["that spot lies back beside the road, %1 m from the other one, with %2 m to walk", round (_open0 distance2D _hidden), round (_hidden distance2D _behind)]] call AIC_T_check;
+    // a second truck, asked for while the first is under way: the same road, but not the same spot; with drops kept
+    // apart the commander knows both
+    private _more = [west, _hq getPos [60, 120], 4] call AIC_T_squad;
+    [_c] call AIC_fnc_registerGroups;
+    [_c] call AIC_fnc_updateGroups;
+    private _mRec = _more call _fnc_rec;
+    private _was = [_t2 get "task", _t2 getOrDefault ["dropPos", []]];
+    (_c get "settings") set ["dropsApart", true];
+    [_c, _truckGrp, _more, _behind, "DEFEND", _behind, _quiet get "id"] call AIC_fnc_orderTransport;
+    call _fnc_asked;
+    (_c get "settings") set ["dropsApart", false];
+    private _also = if ("roadWalk" in _mRec) then { +(_mRec getOrDefault ["dropPos", []]) } else { [] };
+    private _apart = if (_also isEqualTo []) then { -1 } else { _also distance2D _hidden };
+    [_id, (_was select 0) isEqualTo "TRANSPORT" && { _apart >= AIC_DROP_APART - 1 } && { _apart < 600 }, format ["a second truck a little later stops at a place of its own: %1 m from the first one's (that one: %2)", round _apart, _was]] call AIC_T_check;
+    private _noted = ((_c getOrDefault ["drops", []]) select { (_x select 2) isEqualTo _truckGrp }) apply { _x select 0 };
+    [_id, count _noted == 1 && { ((_noted select 0) distance2D _also) < 1 }, format ["and the commander knows that place (%1)", _noted]] call AIC_T_check;
+    [_t1, true] call AIC_fnc_setIdle;
+    [_mRec, true] call AIC_fnc_setIdle;
     // (the walk is limited: nearer than that spot there is none he cannot hit, so it is the one farthest from him)
     private _back = [];
     for "_i" from 0 to 24 do { _back pushBack (_open0 getPos [50 * _i, _open0 getDir _hidden]) };
