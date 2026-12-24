@@ -44,6 +44,7 @@ private _t0 = time;
 private _nextCycle = 0;
 private _tBoard = -1; private _tRope = -1; private _tDown = -1; private _tGone = -1;
 private _maxRopes = 0; private _minAlt = 1e6; private _hoverH = -1; private _driverHeld = false; private _downAt = [];
+private _byAce = false; // (noted while the ropes are out: the marks of a ride go when it is over)
 private _touched = []; // [man, metres from the spot where he first stood on the ground]
 waitUntil {
     sleep 0.5;
@@ -62,6 +63,7 @@ waitUntil {
         _driverHeld = !((driver _heli) checkAIFeature "MOVE");
     };
     _maxRopes = _maxRopes max (count ropes _heli);
+    if ((_cRec getOrDefault ["ropeAce", false]) isEqualTo true) then { _byAce = true; };
     // where each man came down: the first time he stands on the ground (off
     // the rope, out of the cabin), before he walks off to his order
     if (_tRope >= 0 && { _tDown < 0 }) then {
@@ -95,7 +97,7 @@ private _men = (units _sq) select { alive _x };
 [_id, _tRope >= 0 && { _driverHeld || { _ace } }, format ["it held a hover over the spot and the ropes went down (%1 s, %2 m up, pilot held %3)", round _tRope, _hoverH, _driverHeld]] call AIC_T_check;
 [_id, _minAlt > 3, format ["it never set down there (lowest %1 m above the ground near the spot)", round _minAlt]] call AIC_T_check;
 if (_ace) then {
-    [_id, (_cRec getOrDefault ["ropeAce", false]) isEqualTo true, "ACE3 fast rope did it"] call AIC_T_check;
+    [_id, _byAce, "ACE3 fast rope did it"] call AIC_T_check;
 } else {
     [_id, _maxRopes >= 2, format ["%1 ropes hung from it", _maxRopes]] call AIC_T_check;
 };

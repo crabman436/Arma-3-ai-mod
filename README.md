@@ -526,9 +526,9 @@ Without a setting:
   of 7.62 mm and more are used against vehicles too. (Read in the game's
   config; it fits our ambush test, where a team let a lorry pass in four of
   seven runs.)
-- Our dedicated test server crashed twice and hung once in big battles with
-  about 500 men and more (last on 23 December 2026, 08:52), each time in the
-  game's own memory management. The cause is not known; see R05 in
+- Our dedicated test server crashed three times and hung once in about 14 hours
+  of big battles with 500 to 1,200 men (last on 23 December 2026, 21:19), each
+  time in the game's own memory management. The cause is not known; see R05 in
   `docs/REVIEW_TRACKER.md`.
 - Saving and loading a singleplayer game has not been tested. The general may
   lose track of his squads after loading.
@@ -2623,9 +2623,9 @@ the side's own that stands empty at a base goes to pilots who have lost theirs. 
 fetched later. Without a tower that can do it, a repair truck comes to the
 vehicle instead. Burnt-out wrecks and vehicles that were empty from the start
 are left alone, so are vehicles with a player in them and one a player drove last,
-as long as it can move and that player lives. One that had to be fetched goes to a
-crew that needs one once it is repaired. At most three tows run at
-once.
+as long as it can move and that player lives (after a respawn it is free again). One
+that had to be fetched goes to a crew that needs one once it is repaired. At most
+three tows run at once.
 
 ## The men and their headquarters
 
