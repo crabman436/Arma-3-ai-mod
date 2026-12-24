@@ -77,7 +77,7 @@ private _byRole = ([_cmd, "rolePosts"] call AIC_fnc_getSetting) isEqualTo true;
     private _grp = _rec get "group";
     private _leader = [_grp] call AIC_fnc_groupLeader;
     private _cache = _rec getOrDefault ["cache", []];
-    private _near = if ((_grp getVariable ["AIC_hold", false]) isEqualTo true) then {_far min AIC_GUN_POST} else {_far};
+    private _near = if ([_grp] call AIC_fnc_mayTake) then {_far} else {_far min AIC_GUN_POST};
     if (_cache isNotEqualTo []) then {
         // (somebody near enough who is no sentry and does not face the enemy)
         if ((_cache findIf {((_x select 2) distance2D _static) <= _near && {!(["AIC_sentry", true] in (_x select 8))} && {!((_x select 2) call _fnc_faces)}}) < 0) then {continue};
