@@ -4,7 +4,8 @@
  *   A mortar whose crew is dead gets another one (settings "keepGunsManned" and "useArtillery"; for a crew out
  *   of a squad also "dynamicSquads"). Commander key "mortars" remembers every mortar of his batteries and who
  *   mans it: [gun, group, empty since (-1 = manned), crews sent]. One is taken over when nobody has sat in it
- *   for AIC_MORTAR_EMPTY s and no enemy is known within AIC_MORTAR_CALM m of it: by what is left of the crew
+ *   for AIC_MORTAR_EMPTY s, no enemy is known within AIC_MORTAR_CALM m of it and it is not in a place he holds
+ *   (AIC_fnc_inEnemyPlace): by what is left of the crew
  *   itself, else by AIC_POST_STAFF men of the largest squad within AIC_MORTAR_NEAR m that is not fighting
  *   (AIC_fnc_splitGroup). They walk there as a battery that changes position does (group variable
  *   "AIC_gunsMoving": type "ARTY", no other orders) and are a battery from then on. Who has not got there in
@@ -53,9 +54,10 @@ private _new = grpNull;
     if (_since < 0) then {_note set [2, _now]; continue};
     if ((_now - _since) < AIC_MORTAR_EMPTY || {_sent >= AIC_GUN_TRIES}) then {continue};
     private _pos = getPosATL _gun;
-    if (([_cmd, _pos, AIC_MORTAR_CALM] call AIC_fnc_nearestThreat) isNotEqualTo []) then {continue};
+    if (([_cmd, _pos, AIC_MORTAR_CALM] call AIC_fnc_nearestThreat) isNotEqualTo [] || {[_cmd, _pos] call AIC_fnc_inEnemyPlace}) then {continue};
 
     private _team = grpNull;
+    private _from = []; // what the squad does whose men they are
     if (_left isNotEqualTo [] && {count _left <= AIC_CREW_MEN} && {(_rec getOrDefault ["type", ""]) isEqualTo "INF"} && {(_rec getOrDefault ["task", ""]) in ["DEFEND", "PATROL", "IDLE"]}
         && {((leader _crew) distance2D _pos) < AIC_MORTAR_NEAR} && {[_crew] call AIC_fnc_mayTake} && {(_left findIf {isPlayer _x || {!isNull objectParent _x}}) < 0}) then {
         _team = _crew;
@@ -77,6 +79,7 @@ private _new = grpNull;
         // (a squad on a headless client cannot be split there: next cycle)
         if (count _best == 0 || {!([_best] call AIC_fnc_callHome)}) exitWith {};
         private _squad = _best get "group";
+        _from = [_best get "task", +(_best getOrDefault ["taskPos", []]), _best getOrDefault ["objective", ""]];
         private _men = [];
         {
             _men pushBack [parseNumber (([_x] call AIC_fnc_manRole) in ["LAUNCHER", "MG", "MEDIC"]), _x distance2D _gun, _forEachIndex, _x];
@@ -97,8 +100,8 @@ private _new = grpNull;
     ];
     _team setVariable ["AIC_gunsMoving", true];
     ["%1: %2 (%3 men) take over the mortar at %4, empty for %5 s", [_side, groupId _team, count units _team, _pos apply {round _x}, round (_now - _since)]] call AIC_fnc_log;
-    [_cmd, _team, _gun] spawn {
-        params ["_cmd", "_team", "_gun"];
+    [_cmd, _team, _gun, _from] spawn {
+        params ["_cmd", "_team", "_gun", "_from"];
         private _hash = hashValue _team;
         private _fnc_ours = {!isNull _team && {_hash in (_cmd getOrDefault ["groupData", createHashMap])}};
         [_cmd, _team, false] call AIC_fnc_setGroupSim;
@@ -125,7 +128,15 @@ private _new = grpNull;
             [_man, "batch", [["assignAsGunner", _gun], ["moveInGunner", _gun]]] call AIC_fnc_do;
             sleep 5;
         };
-        if (!isNull _team) then {_team setVariable ["AIC_gunsMoving", nil]};
+        if (isNull _team) exitWith {};
+        _team setVariable ["AIC_gunsMoving", nil];
+        // (nobody got there: back to their squad, AIC_fnc_teamCycle)
+        if (_from isNotEqualTo [] && {call _fnc_ours} && {((units _team) findIf {alive _x}) >= 0} && {(group gunner _gun) isNotEqualTo _team}) then {
+            private _r = (_cmd get "groupData") get _hash;
+            _r set ["type", "INF"];
+            _from params ["_task", "_at", "_objId"];
+            if (count _at >= 2 && {_task isNotEqualTo "IDLE"} && {[_cmd, _team, _task, _at, _objId, true] call AIC_fnc_issueOrder}) then {_r set ["rejoin", true]};
+        };
     };
     break;
 } forEach _notes;
