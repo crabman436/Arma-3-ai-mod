@@ -812,7 +812,7 @@ This is too late for what he does when he starts, such as `readyFromStart`.
 | `garrisonPatrols` | 3 |  | How many squads hold a place for each one that patrols round it. A place with three to seven squads has one patrol, one with eight has two; with fewer than three all stay in. 0: every second squad patrols, from eight squads on one in four. Tried in no battle yet |
 | `gunLossPause` | 300 |  | Seconds nobody is sent to a static weapon after two men were killed or badly wounded at it within five minutes. It ends early when the one who shot them is known to be out of the fight or far away, or when the attack is over. 0: the next man goes after about 20 s, however many have died there. Tried in no battle yet |
 | `keepPosts` | true |  | A place that sends squads away sends those without posts first and those who man its static weapons last. When only patrols are left, one comes in and takes over the posts. After an alarm patrols go out again only while at least as many squads hold the place. A squad that turned round for an attack keeps its new posts afterwards when half of its men are at them. An empty static weapon gets a man when it is quiet too, after about half a minute; one that two men could not reach is left alone for ten minutes. Off: distance and kind of squad decide who goes, and the posts of those who left stay empty |
-| `takeOver` | true |  | In a place just taken the garrison mans the static weapons the enemy left behind, and digs in as soon as nobody there is in a fight and no enemy has been seen within about 300 m of it for two minutes. Off: his guns stand empty until they are cleared away, and digging in waits until the last enemy seen near the place is forgotten, five minutes |
+| `takeOver` | true |  | In a place just taken the garrison mans the static weapons the enemy left behind, and digs in as soon as nobody there is shot at and no enemy has been seen within about 300 m of it for two minutes. Off: his guns stand empty until they are cleared away, and digging in waits until the last enemy seen near the place is forgotten, five minutes |
 | `settleIn` | true |  | The garrison of a place just taken is named at once: two to four whole squads of those already in it, by its size and by whether the enemy holds another place within 2.5 km. They stay until it is dug in, 15 minutes at most, and take the posts and the guns. All others are free for the next attack from the first minute, and those on foot take no posts, unless the enemy attacks the place. Vehicles are not counted for this garrison (`settleArmour`): they hold a post at the roads until they are needed. Needs `manageGarrisons`. Off: everybody who took it takes posts there for three minutes, then most of them leave |
 | `settleArmour` | false |  | One IFV or tank of those that took a place stays with its garrison for 15 minutes, two if three or more are there, longer (30 minutes at most) while the enemy is near. Nothing is fetched for it, and the only one a side has goes on with the attack. Needs `settleIn`. Off: all of them may leave at once |
 
@@ -1281,7 +1281,9 @@ from 350 m away every man goes straight to his own position:
   with trees when there is no building. Sentries watch outward, and when one
   recognises an enemy the town's **alarm** goes: every group of the place
   wakes and is told about the sighting, the garrison stands to, and the
-  defenders face that side until a threat cluster is known.
+  defenders face that side until a threat cluster is known. It goes again
+  every minute only while somebody still sees him: an enemy they only
+  remember, or a vehicle with nobody alive in it, is no alarm.
 - The rest spreads over the sector's buildings. Buildings are ranked by
   distance less height and size, so towers, office blocks and houses with a
   roof come first; two men per ordinary house, up to four in a big building,
@@ -3179,7 +3181,8 @@ from the RPT:
   the scout before a counter-attack (`t_careful_counter`), what the log says about the strength an attack needs (`t_need_note`),
   how much of the army stays back from the attacks (`t_spare_troops`),
   an armed car in a base (`t_hunt`),
-  an alarm that comes before the attack (`t_early_alarm`) and the help that
+  an alarm that comes before the attack (`t_early_alarm`), for what the sentries see and not for what they
+  remember (`t_sentry_news`), and the help that
   sets out with it (`t_alarm_help`),
   guns that stay manned (`t_keep_guns`), a place that keeps its posts when it
   sends squads away (`t_keep_posts`),

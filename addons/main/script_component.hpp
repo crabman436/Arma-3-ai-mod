@@ -337,6 +337,8 @@
 #define AIC_SENTRY_RANGE 700
 #define AIC_ALARM_TIME 300
 #define AIC_ALARM_REPEAT 60
+// an enemy a sentry saw longer ago (s) is a memory, not an alarm (more than AIC_ALARM_REPEAT and a cycle)
+#define AIC_SENTRY_FRESH 90
 // what an alarm is answered with (AIC_fnc_buildTargets): a squad of which one man has been seen counts as
 // SQUAD power, also one that far (m) from where the alarm says the enemy is, and that many times
 // all of it is wanted at the place
@@ -1797,7 +1799,7 @@
 // no known enemy within the place's radius plus this (m)
 #define AIC_FORT_SAFE 600
 // (setting "takeOver": only one within the radius plus NEAR m, seen in the last FRESH s; and no squad
-// there in a fight in the last CALM s)
+// there shot at in the last CALM s)
 #define AIC_FORT_NEAR 300
 #define AIC_FORT_FRESH 120
 #define AIC_FORT_CALM 60
