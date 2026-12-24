@@ -42,6 +42,11 @@
  *
  * Parameters:
  *   0: HASHMAP - commander
+ *   1: NUMBER  - (optional) stop at this diag_tickTime (one order at least)
+ *                and go on in the next call, default 0: all in one go
+ *                (AIC_fnc_runSteps)
+ *   2: ARRAY   - (optional) the orders still to give then, filled and emptied
+ *                by this function: hand over the same array until it is empty
  *
  * Returns:
  *   NUMBER - number of orders issued
@@ -52,10 +57,40 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_cmd", createHashMap, [createHashMap]]];
+params [["_cmd", createHashMap, [createHashMap]], ["_end", 0, [0]], ["_state", [], [[]]]];
 
 if (!isServer) exitWith {0};
 if (count _cmd == 0) exitWith {0};
+
+// gives the orders of _this ([group, task, position, objective, force]) in this sequence
+private _fnc_give = {
+    private _list = _this;
+    private _issued = 0;
+    private _out = _cmd getOrDefault ["ordersOut", createHashMap];
+    if !(_out isEqualType createHashMap) then {_out = createHashMap};
+    private _records = _cmd getOrDefault ["groupData", createHashMap];
+    {
+        if (_end > 0 && {_forEachIndex > 0} && {diag_tickTime >= _end}) then {
+            _state append (_list select [_forEachIndex, count _list]);
+            break
+        };
+        _x params ["_group", "_task", "_pos", "_objective", "_force"];
+        if ([_cmd, _group, _task, _pos, _objective, _force] call AIC_fnc_issueOrder) then {
+            _issued = _issued + 1;
+            // (a squad that waits for a ride has its order back in the queue: AIC_fnc_waitForRide)
+            if (_task isEqualTo "ATTACK" && {_objective isNotEqualTo ""}
+                && {!("rideWait" in (_records getOrDefault [hashValue _group, createHashMap]))}) then {_out set [_objective, time]};
+        };
+    } forEach _list;
+    if (count _out > 0) then {_cmd set ["ordersOut", _out]};
+    _issued
+};
+// (what the call before left)
+if (_state isNotEqualTo []) exitWith {
+    private _rest = _state select [0, count _state];
+    _state resize 0;
+    _rest call _fnc_give
+};
 
 private _queue = _cmd getOrDefault ["orderQueue", []];
 if (!(_queue isEqualType []) || {_queue isEqualTo []}) exitWith {0};
@@ -147,19 +182,7 @@ _cmd deleteAt "orderQueueIndex";
 if (_due isEqualTo []) exitWith {0};
 
 _due sort true;
-private _issued = 0;
-private _out = _cmd getOrDefault ["ordersOut", createHashMap];
-if !(_out isEqualType createHashMap) then {_out = createHashMap};
-{
-    (_queue select (_x select 4)) params ["", "_group", "_task", "_pos", "_objective", "_force"];
-    if ([_cmd, _group, _task, _pos, _objective, _force] call AIC_fnc_issueOrder) then {
-        _issued = _issued + 1;
-        // (a squad that waits for a ride has its order back in the queue: AIC_fnc_waitForRide)
-        if (_task isEqualTo "ATTACK" && {_objective isNotEqualTo ""}
-            && {!("rideWait" in (_groupData getOrDefault [hashValue _group, createHashMap]))}) then {_out set [_objective, time]};
-    };
-} forEach _due;
-if (count _out > 0) then {_cmd set ["ordersOut", _out]};
+private _issued = (_due apply {(_queue select (_x select 4)) select [1, 5]}) call _fnc_give;
 
 if (_issued > 0 && {!isNil "AIC_ns"} && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
     ["drainOrders: %1 %2 queued order(s) issued, %3 still queued", [_cmd getOrDefault ["side", sideUnknown], _issued, count _keep]] call AIC_fnc_log;

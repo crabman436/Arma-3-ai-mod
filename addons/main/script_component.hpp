@@ -1035,6 +1035,10 @@
 #define AIC_REPLAN_FRESH_CONTACT 60
 // s a commander waits at most while another one's cycle runs (commanderLoop: they take turns)
 #define AIC_TURN_WAIT 3
+// setting "cycleSlice": s a frame at most, whatever is set, and after so many s without a call of the
+// handler for each frame the rest of the cycle runs without it (AIC_fnc_runSteps)
+#define AIC_CYCLE_SLICE_MAX 0.05
+#define AIC_STEPS_LOST 5
 // s of real time at most for the layouts of the places before the first cycle
 #define AIC_OPENING_GROUND 1.5
 // what a mission maker is told (AIC_fnc_checkMission): the troops are looked at this long (s) after the
