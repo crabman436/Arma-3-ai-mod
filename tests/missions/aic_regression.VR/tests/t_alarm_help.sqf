@@ -4,7 +4,8 @@
 // for an enemy who is at home there, not with the setting off. Two trucks count as two squads until somebody gets
 // off. The help goes on after the alarm while the enemy is still seen there. In a place just taken the last ones inside
 // it are no attack. While the village asks, a base with only one armed car makes it the quick-reaction force, and it goes,
-// but not when nobody else would be left in the base.
+// but not when nobody else would be left in the base. Two villages in alarm because of the same squads: only the one
+// they are nearer to asks for help against them, each for its own when there are two forces.
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "ALHELP";
@@ -162,3 +163,23 @@ call _fnc_plan;
 _then = call _fnc_qrf;
 _p = call _fnc_plan;
 [_id, _then && { "helpAsked" in _village } && { _p isEqualTo [] }, format ["the village asks again, but the car is alone in the base now: it stays (%1)", _p apply { [typeOf vehicle leader (_x select 0), _x select 1] }]] call AIC_T_check;
+
+// --- two villages in alarm ----------------------------------------------------------------------------------------
+private _other = ["AhOther", _where getPos [1150, 90], west] call _fnc_obj;
+private _between = _where getPos [500, 90];
+// [where the four squads are, the alarm of the village, the alarm of the other one] -> who asks
+private _fnc_ask = {
+    params ["_at", "_vAlarm", "_oAlarm"];
+    [_enemies apply { [_x, "INF", 1, (_at select (_enemies find _x)) getPos [40, 90 * (_enemies find _x)]] }] call _fnc_know;
+    _village set ["alarmPos", +_vAlarm];
+    _other deleteAt "helpAsked";
+    { _other set _x } forEach [["alarmTime", time], ["alarmPos", +_oAlarm]];
+    call _fnc_plan;
+    ["helpAsked" in _village, "helpAsked" in _other]
+};
+private _asks = [[_where, _where, _where, _where], _where, _where] call _fnc_ask;
+[_id, _asks isEqualTo [true, false], format ["both report the same four squads: the village they are nearer to asks for help, the other one does not (%1)", _asks]] call AIC_T_check;
+_asks = [[_between, _between, _between, _between], _between, _between] call _fnc_ask;
+[_id, _asks isEqualTo [false, true], format ["they are nearer to the other one now: it asks, and only it (%1)", _asks]] call AIC_T_check;
+_asks = [[_where, _where, _between, _between], _where, _between] call _fnc_ask;
+[_id, _asks isEqualTo [true, true], format ["two squads in front of each: both ask (%1)", _asks]] call AIC_T_check;
