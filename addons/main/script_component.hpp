@@ -1724,6 +1724,10 @@
 #define AIC_AIR_LAND 45
 #define AIC_AIR_LATE 40
 #define AIC_AIR_STAGE 600
+// that hour is taken back on the way (AIC_fnc_airBack): it turns round when there has been none for
+// so many s, but flies on when it is so many m from its landing zone or less
+#define AIC_AIR_BACK_WAIT 3
+#define AIC_AIR_BACK 1000
 // help comes together (setting "helpTogether", AIC_fnc_helpCycle): share of what an
 // assault on the fallen place needs that the help must have to retake it, s
 // over which the number of men in a place fought over is compared, s before a

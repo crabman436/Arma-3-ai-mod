@@ -21,7 +21,11 @@
  *   The squads' records get "airAssault" (the assault's "key"): they count as
  *   in place for it (AIC_fnc_assaultCycle). The transport record has
  *   "airSince", "airFlight" (s the flight and the landing take) and "airGone"
- *   (time it was let go; never held again on this ride).
+ *   (time it was let go; not held again on this ride), "airHour" when it was let
+ *   go for the hour: should that be taken back on the way, it turns round
+ *   (AIC_fnc_airBack) and waits here again. "airAttack": it left with squads for
+ *   an attack (the same function brings them home when that is called off). Enemies, fuel and other squads count
+ *   only once it is back at the pickup.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -52,6 +56,8 @@ private _drop = _tRec getOrDefault ["dropPos", []];
 private _fnc_go = {
     params ["_why"];
     _tRec set ["airGone", time];
+    // (on its way to an attack: AIC_fnc_airBack)
+    if ("airSince" in _tRec || {(_final getOrDefault ["task", ""]) isEqualTo "ATTACK"}) then {_tRec set ["airAttack", true]};
     _veh setVariable ["AIC_airHold", false, true];
     if ("airSince" in _tRec) then {
         ["%1: %2 takes off for '%3' after %4 s at the pickup, %5", [
@@ -87,9 +93,13 @@ if !("airSince" in _tRec) then {
 
 if ("hHour" in _assault) exitWith {
     if (time < (_assault get "hHour") - AIC_AIR_EARLY - _flight) exitWith {true};
+    _tRec set ["airHour", true];
     [format ["%1 s before the assault, %2 s to fly", round ((_assault get "hHour") - time), round _flight]] call _fnc_go
 };
 if ((time - (_tRec get "airSince")) > AIC_AIR_HOLD_MAX) exitWith {["no hour was set"] call _fnc_go};
+// (on its way back to the pickup: it looks round once it is there)
+private _pickup = _tRec getOrDefault ["pickupPos", []];
+if (count _pickup >= 2 && {(_veh distance2D _pickup) > AIC_PICKUP_LAND}) exitWith {true};
 // (the rest every few seconds)
 if ((time - (_tRec getOrDefault ["airCheck", -1e6])) < 5) exitWith {true};
 _tRec set ["airCheck", time];
