@@ -1636,7 +1636,8 @@ private _walks = 0;
 private _attacksStaffed = 0;
 private _staffedAttackTargets = [];
 private _riddenTo = []; // attacks all of whose groups are still on a ride, or wait for it
-private _forMain = 0; // power the operation's main attack wants while it waits for its scout
+private _forMain = 0; // power the operation's main attack wants while it waits for its scout, or for men
+private _mainShort = false; // for men
 // running attacks (members or queued wave on it, riders, a live assault, or
 // >300 s bucket-held groups) keep their slots: a new attack scored above them
 // may not take one first and exceed _attackCap
@@ -1770,10 +1771,13 @@ private _fnc_release = {
             if (_walkIn) then {_walks >= _walkCap} else {(_attacksStaffed + count _runningLeft) >= _attackCap}
         }) then {continue};
         // a small army: the squads the main attack will need are not sent off to
-        // another place in the minutes its scout is out
-        if (_forMain > 0 && {_isObjAttack} && {!_queuedOn} && {!_walkIn}
+        // another place in the minutes its scout is out, nor while it has too few
+        // (then none walks into an empty place either)
+        if (_forMain > 0 && {_isObjAttack} && {!_queuedOn} && {!_walkIn || {_mainShort}}
             && {([_target, call _fnc_remaining] call _fnc_freePower) < (_forMain + _required)}) then {
-            ["%1 plan: the attack on '%2' waits, its squads are for '%3' until the scout there reports", [_side, _tid, _opMain]] call AIC_fnc_log;
+            if (!_mainShort) then {
+                ["%1 plan: the attack on '%2' waits, its squads are for '%3' until the scout there reports", [_side, _tid, _opMain]] call AIC_fnc_log;
+            };
             continue;
         };
         // reconnaissance first: a new attack on an important objective nobody
@@ -1853,8 +1857,37 @@ private _fnc_release = {
         ] call AIC_fnc_checkAttackFeasibility;
     };
 
+    if (_isObjAttack && {_tid == _opMain} && {_feasible}) then {_op deleteAt "shortSince"};
     if (!_feasible) then {
         if (!_holding) then {[_target, [_target, _cands] call _fnc_freePower] call _fnc_tooWeak};
+        // a small army whose main attack has too few, but would have enough with everybody: nobody is
+        // sent anywhere else (one by one they were gone, and it never had its men), and after a while
+        // the bases give theirs (AIC_fnc_garrisonStatus). Not while the enemy known is half as strong as we are
+        if (!_holding && {_isObjAttack} && {!_walkIn} && {_tid == _opMain} && {_ownPower <= AIC_SMALL_ARMY} && {_stance != "DEFENSIVE"}) then {
+            private _all = 0;
+            {
+                if (_x isEqualType createHashMap && {(_x getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH", "ARMOR"]}
+                    && {!((_x getOrDefault ["transportOnly", false]) isEqualTo true)} && {(_x getOrDefault ["brokenUntil", -1]) <= _now}
+                    && {count (_x getOrDefault ["recover", createHashMap]) == 0}) then {_all = _all + (_x getOrDefault ["power", 0])};
+            } forEach (values _groupData);
+            private _known = 0;
+            {_known = _known + (_x getOrDefault ["power", 0])} forEach _threats;
+            if (_all >= _required && {_known < 0.5 * _all}) then {
+                _forMain = _required;
+                _mainShort = true;
+                if !("shortSince" in _op) then {
+                    _op set ["shortSince", _now];
+                    ["%1 plan: the attack on '%2' lacks men (%3 of %4 power free), nobody is sent anywhere else", [
+                        _side, _tid, round ([_target, _cands] call _fnc_freePower), round _required
+                    ]] call AIC_fnc_log;
+                };
+                private _since = _op get "shortSince";
+                if ((_now - _since) >= AIC_OP_SHORT_WAIT && {!("baseGives" in _op)}) then {
+                    _op set ["baseGives", true];
+                    ["%1 plan: the attack on '%2' still lacks men, the base gives its guard for it", [_side, _tid]] call AIC_fnc_log;
+                };
+            };
+        };
         // release the members of an attack that cannot be supported
         if (_task == "ATTACK") then {[_target, false] call _fnc_release};
         // stable defenders stay on an unholdable defend (they are there already)

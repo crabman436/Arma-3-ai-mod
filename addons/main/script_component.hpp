@@ -396,6 +396,12 @@
 // while a scout looks at the main attack's place, its squads are not sent off to a supporting
 // attack, for so long after the operation began (s, AIC_fnc_allocateForces)
 #define AIC_MAIN_SCOUT_WAIT 300
+// an army of no more than this power (about five squads) keeps its squads together for the main attack as long as that
+// has too few; after SHORT_WAIT s of that its bases give their guard as well, unless the enemy known near one has this
+// share of its guard's power or more (operation "shortSince", "baseGives", AIC_fnc_allocateForces)
+#define AIC_SMALL_ARMY 60
+#define AIC_OP_SHORT_WAIT 120
+#define AIC_BASE_GIVES_THREAT 0.25
 // a place is behind another one the enemy holds when that lies within this (m) of
 // the straight line to it (setting "frontTownsFirst")
 #define AIC_OP_BEHIND 600

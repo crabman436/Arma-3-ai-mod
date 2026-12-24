@@ -291,7 +291,7 @@ change needs: `python tests/choose-tests.py`.
 |---|---|---|
 | t_sit_small_start | 0.1 | situation "play_start" (tests/situations): the small battle of aic_play.Stratis before the first cycle, three squads a side (F35) |
 | t_sit_main_scout | 0.1 | the small battle when the scout of the main attack goes out (F36): the squads stay for the main attack, none is sent to another place of the operation meanwhile |
-| t_sit_take_base | 0.0 | situation "play_won" (tests/situations): the small battle after the first fight, one side clearly stronger (F38, OPEN): the stronger side should go for the other one's place |
+| t_sit_main_short | ? | the small battle after the first fight ("play_won"), the main attack of the stronger side short of men (F38): its scout has reported, two small squads are free, the strongest one guards the base |
 
 ## aic_stress.Altis
 

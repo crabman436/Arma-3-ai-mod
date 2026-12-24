@@ -3322,9 +3322,9 @@ from the RPT:
   planned and are manned (`t_nothing_blows_up`, also in `aic_city.Altis`; run it alone).
 - `tests/missions/aic_situations.Stratis`: moments of real battles, built up again
   in seconds, and what the generals order then: the first cycle of a small battle
-  (`t_sit_small_start`), its scout on the way to the main attack (`t_sit_main_scout`),
-  and one side clearly stronger after the first fight (`t_sit_take_base`, skipped
-  while F38 is open). The recordings are in `tests/situations`.
+  (`t_sit_small_start`), its scout on the way to the main attack (`t_sit_main_scout`)
+  and its main attack short of men after the first fight (`t_sit_main_short`). The
+  recordings are in `tests/situations`.
 - The battle watcher (`tests/missions/common/watch.sqf`) ends a test battle at the
   first sign of trouble and says what it saw; `t_watch` in `aic_regression.VR` checks it.
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
