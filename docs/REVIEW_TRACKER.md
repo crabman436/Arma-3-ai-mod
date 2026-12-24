@@ -50,6 +50,7 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [I11](#i11) | IMPROVEMENT | P2 | More realism: tanks with infantry, secured places, escorts, mines, garrison life, lookouts, pursuit, night, drones, command post |
 | [I12](#i12) | IMPROVEMENT | P2 | An army that moves together: columns, H-hour, fire plan, prepared vehicle posts, armour in pairs, falling back together, a collecting point for the wounded |
 | [I13](#i13) | IMPROVEMENT | P2 | A battle that goes on: the next attack is ready in time, places are ready at the start, bases live, intruders are hunted, safe roads, help comes together |
+| [I14](#i14) | IMPROVEMENT | P2 | An army that answers: help in time, trucks where they are needed, defenders who hold out, crews and small teams that come home |
 | [F14](#f14) | BUG | P2 | Every artillery battery in range fires the same HE mission |
 | [F15](#f15) | BUG | P2 | Vehicles on overwatch are kept from firing by friendlies beside or behind them |
 | [F16](#f16) | BUG | P2 | A marching group handed to a headless client does not resume the march |
@@ -1399,6 +1400,71 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 |---|---|---|---|
 | 2026-12-23 | Claude (Opus 5.6) | Created → IN_REVIEW | Six steps built, stacked on those of I12. Tests: see the table. Steps 43 and 44: not built. |
 | 2026-12-23 | Claude (Opus 5.6) | IN_REVIEW → FIXED | Landed. The landed files are exactly those of the tested top `b2a24ea4`. Last run of each test: 1521 checks passed and 8 failed, in 125 of the 130 test files, on several steps of the same stack (listed in [#161](https://github.com/crabman436/Arma-3-ai-mod/pull/161)). No game test was repeated after the landing. Not finished: step 39 (`baseLife`) is off by default, see the table. The record is not VERIFIED before it is repaired and tested. |
+
+<a id="i14"></a>
+
+### I14 · P2 · An army that answers: the second landing of 23 December
+
+| Field | Value |
+|---|---|
+| Type | IMPROVEMENT |
+| Status | IN_REVIEW |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6), from the logs of the test battles |
+| Last updated | %DATE2% |
+| Confidence | Each change has a test of its own; results in the table below |
+| Owner / claim token | Claude (Opus 5.6) / `claude/large-battles` |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `%TOP2%` |
+| Work branch / PR | see the table |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | I08, I10, I13 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** seen in long battles of 2026-12-23, each named in the table.
+
+**Suggested change:** one pull request for each branch; some branches hold more than one of these changes. A row is FIXED only when its change has landed; one that does not land stays IN_REVIEW.
+
+| Change | What was wrong | PR | Setting that turns it off | Test | Result | Status |
+|---|---|---|---|---|---|---|
+| The enemy's main base is known from the map | a town 2 km from the enemy's airfield had no lookouts at the start, and four vehicles drove past that airfield one by one and were lost | [%PR2-BASES%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-BASES%) | `knowEnemyBases` | `t_enemy_base` | %R2-BASES% | IN_REVIEW |
+| The alarm comes while the enemy gathers, and help sets out with it | a company got off its trucks 1000 m from a town, in sight of a team in ambush, and nobody raised the alarm for more than four minutes; help was sent only for the few men seen | [%PR2-ALARM%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-ALARM%) | `earlyAlarm` | `t_early_alarm`, `t_alarm_help` | %R2-ALARM% | IN_REVIEW |
+| Men at their posts in houses search the ground far out too | from a place only the sentries watched, and they see no farther than 700 m | [%PR2-POSTS%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-POSTS%) | `postsLookFar` (off by default; the setting itself came with the packages, [%PR2-PK%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-PK%)) | `t_early_alarm` | %R2-POSTS% | IN_REVIEW |
+| The guns of an attacked place stay manned | a gun whose man was dead or gone stayed empty; one squad manned all guns of a town, and when it broke all were silent | [%PR2-GUNS%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-GUNS%) | `keepGunsManned` | `t_keep_guns` | %R2-GUNS% | IN_REVIEW |
+| Help that gathers stays together | a man left behind by his truck was sent in alone; without staged assaults a town lost to two men was taken for one with a garrison | [%PR2-HELP%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-HELP%) | `helpTogether` (was there before) | `t_help` | %R2-HELP% | IN_REVIEW |
+| A place that got no fortifications at the start is dug in once it matters | with very many places the last ones got none, for good | [%PR2-LATE%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-LATE%) | `fortifyObjectives` (was there before) | `t_fort_late` | %R2-LATE% | IN_REVIEW |
+| Crews without a vehicle go home | pilots and drivers whose vehicle was lost attacked on foot like a full squad | [%PR2-CREWS%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-CREWS%) | `crewsGoHome` | `t_crew_lost` | %R2-CREWS% | IN_REVIEW |
+| Crews man repaired and empty vehicles | a crew without a vehicle waited for good, while a squad gave three men for each repaired one | [%PR2-CREWVEH%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-CREWVEH%) | `crewsGoHome` | `t_crew_vehicle` | %R2-CREWVEH% | IN_REVIEW |
+| An assault waits for those who are nearly there | 10 of 47 power attacked a town while a tank and three cars were 2 km away and the squads had just got off their trucks | [%PR2-REST%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-REST%) | `waitForRest` | `t_wait_rest` | %R2-REST% | IN_REVIEW |
+| No assembly area in front of another enemy place | a force gathered between two villages the enemy held, and 23 men died there | [%PR2-STAGE%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-STAGE%) | no setting of its own (without `stagedAssaults` there is no assembly area) | `t_lz` | %R2-STAGE% | IN_REVIEW |
+| After a loss the next town gets squads at once | five squads stood in the main base for 17 minutes, 3 km from a town that was attacked and fell | [%PR2-SECOND%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-SECOND%) | `secondLine` | `t_second_line` | %R2-SECOND% | IN_REVIEW |
+| The reserve leaves on the word | the reserve waited 90 seconds and more for an order it had been kept for | [%PR2-READY%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-READY%) | `keepPressure` (was there before) | `t_next_ready`, `t_op_reserve` | %R2-READY% | IN_REVIEW |
+| The trucks are for the attack | 9 of 15 squads of an attack walked 3 to 4 km, because one of three trucks fetched wounded and one towed | [%PR2-TRUCKS%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-TRUCKS%) | `ridesForAttack` | `t_rides_first` | %R2-TRUCKS% | IN_REVIEW |
+| Trucks think ahead | trucks came only after the order, and squads on the march were never picked up | [%PR2-AHEAD%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-AHEAD%) | `ridesForAttack` | `t_rides_ahead` | %R2-AHEAD% | IN_REVIEW |
+| Help for an attacked place gets the trucks first | a town fell six minutes after the assault began, while the squads that were to help waited 4 and 7 minutes for a truck | [%PR2-HELPRIDE%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-HELPRIDE%) | `ridesForAttack` | `t_rides_help`, `t_front_truck` | %R2-HELPRIDE% | IN_REVIEW |
+| Squads keep marching under fire from far away | any contact ended the march for good, and the squad crept the rest of the way | [%PR2-MARCH%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-MARCH%) | `steadyMarch` | `t_steady`, `t_hc_march` | %R2-MARCH% | IN_REVIEW |
+| Men run to their positions in a fight | from cover to cover a man needs twice as long to his position | [%PR2-RUN%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-RUN%) | `runToPosts` | `t_post_run` | %R2-RUN% | IN_REVIEW |
+| Helicopters choose safer ways | a helicopter was shot down over the town it was to land behind | [%PR2-AIR%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-AIR%) | `safeFlights` | `t_air_ways` | %R2-AIR% | IN_REVIEW |
+| Defenders hold out in houses | squads in an attacked town broke after three or four losses and ran about a kilometre over open ground; hardly anybody survived that | [%PR2-HOUSES%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-HOUSES%) | `holdHouses` (off by default) | `t_hold_houses` | %R2-HOUSES% | IN_REVIEW |
+| Small teams go back to their squad | 8 of 19 ambush teams and 3 of 13 lookout teams ran off on their own although their squad stood behind them | [%PR2-TEAMS%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-TEAMS%) | `teamsGoHome` | `t_teams_home` | %R2-TEAMS% | IN_REVIEW |
+| The last group at a base stays there | with the early alarm the only armed car of a base went to help, and nobody was left to guard the base | [%PR2-GUARD%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-GUARD%) | `useQRF` (was there before) | `t_alarm_help` | %R2-GUARD% | IN_REVIEW |
+| Stores that can be seen | whoever took a base found his own store there, 70 % full, whatever had been in it | [%PR2-DEPOTS%](https://github.com/crabman436/Arma-3-ai-mod/pull/%PR2-DEPOTS%) | `supplyDepots` | `t_depots` | %R2-DEPOTS% | IN_REVIEW |
+
+**Acceptance checks for closure:**
+
+- [ ] Each change has an in-game test that passes, and each new behaviour a setting that turns it off.
+- [ ] Full suite, Stratis scenarios and the city tests pass with all of them (%SUITE2%).
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| %DATE2% | Claude (Opus 5.6) | Created → IN_REVIEW | Built one branch each and put together on the first landing. Tests: see the table. |
 
 <a id="f14"></a>
 

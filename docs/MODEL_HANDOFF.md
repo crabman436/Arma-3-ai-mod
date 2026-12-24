@@ -682,3 +682,17 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
 - **Not tested / open:** R05 (the engine died or hung in its memory allocator three times in about eight hours of large battles; cause not known); human players and other mods; the columns (`orderOfMarch`, off); not run on this state: `t_column`, `t_battle`, `t_targets` (measurements) and `t_next_town`; with failures in their last run: `t_escort`, `t_lookout`, `t_base_life`, `t_ambush`.
 - **Claims:** I08, I11, I12, I13, F24–F26 (`claude/large-battles`).
 - **Concrete next step:** one `t_battle` with everything merged; its numbers go into I08 and I11. Then step 43, and 44 if that battle shows the need.
+
+### %DATE2% — Claude (Opus 5.6), the second landing of 23 December
+
+- **Authorized scope:** the maintainer asked on 2026-12-23 for more fixes and realism; merge decisions left to this contributor.
+- **Start → result:** the first landing of the day → `%TOP2%`. State: %STATE2%.
+- **Work completed:** 22 changes; what was wrong, pull request, setting, test and result of each are in I14.
+- **What a mission notices without a change** (README, "What is new"):
+  - New settings, on by default: `knowEnemyBases`, `earlyAlarm`, `keepGunsManned`, `crewsGoHome`, `waitForRest`, `secondLine`, `ridesForAttack`, `steadyMarch`, `runToPosts`, `safeFlights`, `teamsGoHome`, `supplyDepots`. Off by default: `postsLookFar`, `holdHouses`.
+  - Without a new setting: help that gathers stays together (`helpTogether`); a place that got no fortifications at the start is dug in once it matters (`fortifyObjectives`); no assembly area in front of another enemy place (belongs to `stagedAssaults`); the reserve leaves on the word (`keepPressure`); the last group at a base stays there (`useQRF`).
+- **Tests run:** one test per change, see I14. All together: %SUITE2%.
+- **Status transitions:** I14 created → IN_REVIEW.
+- **Not tested / open:** %OPEN2%.
+- **Claims:** I14 (`claude/large-battles`).
+- **Concrete next step:** %NEXT2%.
