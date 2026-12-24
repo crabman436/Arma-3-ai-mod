@@ -2,6 +2,7 @@
 t_after_attack	0.0
 t_after_load	0.1
 t_air_requests	0.0
+t_air_seats	0.1
 t_air_ways	0.1
 t_airdefence	0.1
 t_airfield	2.4
