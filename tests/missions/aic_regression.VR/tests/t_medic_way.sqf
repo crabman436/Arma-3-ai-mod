@@ -22,7 +22,8 @@ private _sides = [[0, 0], [0, -600]] apply {
     private _at = _x call AIC_T_at;
     private _g = [west, _at, 4] call AIC_T_squad;
     private _m = _g createUnit ["B_medic_F", _at getPos [6, 90], [], 0, "NONE"];
-    [_g, _m, [west, _at getPos [166, 90], 1] call AIC_T_squad]
+    // (the man himself: once he lies there he is in a group of the wounded)
+    [_g, _m, leader ([west, _at getPos [166, 90], 1] call AIC_T_squad)]
 };
 sleep 1;
 [_c] call AIC_fnc_registerGroups;
@@ -30,11 +31,11 @@ sleep 1;
 private _gd = _c get "groupData";
 { private _g = _x select 0; [_c, _g, "DEFEND", getPosATL leader _g, _place get "id", true] call AIC_fnc_issueOrder } forEach _sides;
 [_c] call AIC_fnc_woundedCycle;
-{ (leader (_x select 2)) call _fnc_down } forEach _sides;
+{ (_x select 2) call _fnc_down } forEach _sides;
 sleep 2;
 [_c] call AIC_fnc_updateGroups;
 private _fnc_entry = { private _u = _this; ((_c getOrDefault ["wounded", []]) select { (_x get "unit") isEqualTo _u }) param [0, createHashMap] };
-private _entries = _sides apply { (leader (_x select 2)) call _fnc_entry };
+private _entries = _sides apply { (_x select 2) call _fnc_entry };
 [_id, (_entries findIf { (_x getOrDefault ["state", ""]) isNotEqualTo "BLEED" }) < 0, format ["setup: two men lie wounded (%1)", _entries apply { _x getOrDefault ["state", "-"] }]] call AIC_T_check;
 
 // 1. the first medic walks a round with another man; 2. the second one is slow (this test makes him walk)
@@ -45,7 +46,7 @@ private _t = time;
 waitUntil { sleep 1; (vectorMagnitude velocity _m1) > 0.5 || { time - _t > 20 } };
 [_id, isForcedWalk _m1 && { !isNull _script } && { (vectorMagnitude velocity _m1) > 0.5 }, format ["setup: the first medic is on his round, at a walk (%1 m/s)", (vectorMagnitude velocity _m1) toFixed 1]] call AIC_T_check;
 private _m2 = _sides select 1 select 1;
-private _ways = [_m1, _m2] apply { _x distance2D (leader (_sides select ([_m1, _m2] find _x) select 2)) };
+private _ways = _sides apply { (_x select 1) distance2D (_x select 2) };
 { [_c, _entries select _forEachIndex, _x, true] spawn AIC_fnc_treatMan } forEach [_m1, _m2];
 sleep 0.5;
 _m2 forceWalk true;
