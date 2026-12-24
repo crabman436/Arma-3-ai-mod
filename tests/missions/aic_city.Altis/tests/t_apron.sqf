@@ -287,5 +287,33 @@ if (_old < 0) then { [_id, "setting off: the helicopter did not get everything, 
     [_id, _careful >= 0 && { _careful <= _old + 90 }, format ["the careful way takes %1 s, the old one %2 s", _careful, _old]] call AIC_T_check;
 };
 
+// --- the commander is removed while one of them is beside the helicopter ----------------------------------------------
+(_c get "settings") set ["carefulTrucks", true];
+{
+    _x params ["_v", "_g"];
+    [(_g call _fnc_rec), true] call AIC_fnc_setIdle;
+    private _p = _spots select _forEachIndex;
+    _v setVehiclePosition [_p, [], 0, "NONE"];
+    _v setDir (_p getDir _at);
+} forEach _trucks;
+_h setFuel 0.3;
+_h setVehicleAmmo 0.1;
+AIC_T_limits = createHashMap;
+sleep 1;
+private _slowOnes = [];
+_t = time;
+waitUntil {
+    sleep 0.5;
+    if ((round (time - _t)) % 10 == 0) then { [_c] call AIC_fnc_updateGroups; [_c] call AIC_fnc_supplyCycle };
+    _slowOnes = (_trucks apply { _x select 0 }) select { (AIC_T_limits getOrDefault [hashValue _x, -1]) == AIC_APRON_KMH };
+    _slowOnes isNotEqualTo [] || { time - _t > 150 }
+};
+if (_slowOnes isEqualTo []) then { [_id, "no truck at the helicopter when the commander is to go"] call AIC_T_skip } else {
+    [west] call AIC_fnc_removeCommander;
+    _t = time;
+    waitUntil { sleep 1; (_slowOnes findIf { (AIC_T_limits getOrDefault [hashValue _x, 0]) < 100 }) < 0 || { time - _t > AIC_APRON_END + 20 } };
+    [_id, time - _t <= AIC_APRON_END + 20, format ["the commander is removed: the limit beside the helicopter is lifted %1 s later", round (time - _t)]] call AIC_T_check;
+};
+
 _cmds set ["limitSpeed", _realLimit];
 AIC_T_limits = nil;
