@@ -66,7 +66,8 @@
  *   two others go in, and not in support by fire if another one can do that.
  *   Scouts (setting "marchWhileScouting"): while a RECON order for the
  *   objective runs it waits, until AIC_ASSAULT_SCOUT_WAIT s after the first
- *   arrival; an assembly area with the enemy within AIC_STAGE_CLEAR m that
+ *   arrival (for a base just lost no longer than its objective key
+ *   "scoutWait" says, AIC_fnc_allocateForces); an assembly area with the enemy within AIC_STAGE_CLEAR m that
  *   nobody has reached is moved (assault "stageMoves").
  *   Every member is then ordered in through AIC_fnc_issueOrder with force.
  *   "GO": the vehicles on overwatch go in when the infantry has swept the
@@ -977,7 +978,12 @@ private _started = 0;
         // the scout has not reported yet: nobody goes in blind, for
         // AIC_ASSAULT_SCOUT_WAIT s from the first arrival (not under fire)
         private _scoutOut = _id in _scouted && {!_underFire} && {!_early} && {!_maxStageOver}
-            && {_first < 0 || {(time - _first) < AIC_ASSAULT_SCOUT_WAIT}};
+            && {_first < 0 || {(time - _first) < AIC_ASSAULT_SCOUT_WAIT}}
+            // (a base just lost: the wait of its counter-attack is over, AIC_fnc_allocateForces)
+            && {
+                private _until = _obj getOrDefault ["scoutWait", []];
+                _until isEqualTo [] || {(_until select 0) isNotEqualTo (_obj getOrDefault ["lostTime", -1])} || {time < (_until select 1)}
+            };
         // preparatory fire (own artillery only, setting "useArtillery"): once
         // AIC_PREP_FIRE_READY of the force is at the assembly area, strong enough
         // and not waiting for its rest (below, where that is known), the guns take

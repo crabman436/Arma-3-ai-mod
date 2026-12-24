@@ -194,7 +194,10 @@
  *   "reconFailTime" from AIC_fnc_monitorOrders) needs no recon for
  *   AIC_RECON_MAX_AGE / 2 s after the last timeout: the attack goes ahead
  *   unscouted (the Jev hold "intel too old" still holds it), and it is tried
- *   again at most once per such window.
+ *   again at most once per such window. A base just lost (setting
+ *   "carefulCounters") waits for no scout when an enemy was seen in it within
+ *   AIC_LOST_BASE_SEEN s, else at most AIC_LOST_BASE_WAIT s (objective "scoutWait");
+ *   with too little power for what is assumed in it a scout goes all the same.
  *
  *   Morale (setting "useMorale"): a group whose record "morale" is below
  *   AIC_MORALE_SHAKY joins no attack it is not already on.
@@ -1210,9 +1213,10 @@ private _fnc_lookedAt = {
 };
 
 // does a new attack on this target wait for a recon first? (under the Jev
-// hold "intel too old" any objective does, whatever its priority)
+// hold "intel too old" any objective does, whatever its priority). _look: would a scout be
+// of use, though the attack does not wait for him (a base just lost)?
 private _fnc_needsRecon = {
-    params ["_target"];
+    params ["_target", ["_look", false]];
     if (!_useRecon || {(_target get "id") == ""}) exitWith {false};
     private _obj = [_cmd, _target get "id"] call AIC_fnc_getObjective;
     if (count _obj == 0) exitWith {false};
@@ -1223,6 +1227,24 @@ private _fnc_needsRecon = {
     private _lostAt = _obj getOrDefault ["lostTime", -1e6];
     private _justLost = (_now - _lostAt) < AIC_LOST_TO_TIME && {(_obj getOrDefault ["reconTime", -1e6]) < _lostAt}
         && {([_cmd, "carefulCounters"] call AIC_fnc_getSetting) isEqualTo true};
+    // (a base cannot wait: an enemy seen in it lately is report enough, and nobody waits long for a scout)
+    private _baseWait = [];
+    private _seenThere = false;
+    if (_justLost && {(_obj getOrDefault ["source", ""]) isEqualTo "BASE" || {(_obj getOrDefault ["isBase", false]) isEqualTo true}}) then {
+        _baseWait = _obj getOrDefault ["scoutWait", []];
+        if ((_baseWait param [0, -1]) isNotEqualTo _lostAt) then {_baseWait = [_lostAt, _now + AIC_LOST_BASE_WAIT]};
+        private _bPos = _obj getOrDefault ["pos", []];
+        private _bR = _obj getOrDefault ["radius", 300];
+        if !(_bR isEqualType 0) then {_bR = 300};
+        _seenThere = count _bPos >= 2 && {(_enemies findIf {
+            private _seen = _x getOrDefault ["lastSeen", -1e6];
+            _seen isEqualType 0 && {(_now - _seen) <= AIC_LOST_BASE_SEEN} && {!((_x getOrDefault ["airborne", false]) isEqualTo true)}
+                && {((_x get "pos") distance2D _bPos) <= _bR}
+        }) >= 0};
+        if (_seenThere) then {_baseWait set [1, (_baseWait select 1) min _now]};
+        _obj set ["scoutWait", _baseWait];
+    };
+    if (!_look && {_baseWait isNotEqualTo []} && {_now >= (_baseWait select 1)} && {_seenThere || {_holdReason != _intelHoldText}}) exitWith {false};
     if (_priority < AIC_RECON_MIN_PRIORITY && {!_justLost} && {_holdReason != _intelHoldText}) exitWith {false};
     // no scout got there AIC_RECON_MAX_FAILS times (AIC_fnc_monitorOrders):
     // not scouted again for AIC_RECON_MAX_AGE / 2 s after the last timeout
@@ -1667,6 +1689,11 @@ private _fnc_release = {
                 };
                 continue;
             };
+        };
+        // (too weak for what is assumed in a lost base: a scout looks all the same, nobody waits for him)
+        if (_isObjAttack && {!_queuedOn} && {!_walkIn} && {!(_tid in _reconBusy)}
+            && {([_target, call _fnc_remaining] call _fnc_freePower) < _required} && {[_target, true] call _fnc_needsRecon}) then {
+            [_target] call _fnc_sendScout;
         };
         // Jev advice: no new attack while the staff says hold. "Intel too
         // old" means "scout first": an objective looked at within
