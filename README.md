@@ -1606,6 +1606,14 @@ never carry troops. A crew that bailed out of a repaired vehicle gets back in.
 With `supplyPoints` off the trucks drive to every vehicle; with
 `useSupplyTrucks` off they go nowhere.
 
+**Repair comes before the next attack** (`repairBeforeAttack`). An armed vehicle with more
+than 30 % damage that holds, patrols or waits joins no new attack, takes no squad there
+and does not scout until it is repaired. This holds only while the repair can really be had
+(a supply point or a free repair truck in reach, no enemy known within 400 m, the place it is
+at not under attack) and for ten minutes at most. It still defends. An attack that is too
+weak without it waits or goes for another place, as it does without a squad whose morale is
+shaken.
+
 **Supply convoys** (`limitedSupplies`). A base that runs short of something gets
 it from the main base, one truck at a time. The truck does not take a road with
 enemies known near it. With `convoyEscorts` (off for now, see the known limits under "What is new") convoys are safer:
@@ -1736,6 +1744,7 @@ attack. The rest of the army stays parked and costs nothing.
 | `vehicleRecovery` | true | Disabled vehicles are towed to a base once it is safe, repaired there and used again |
 | `supplyMortars` | true | Ammunition trucks drive to manned mortars that are low on high explosive or out of smoke shells; inside a held base they are filled up from its store, not while they fire or change position (off, or with `useSupplyTrucks` off: a mortar only has its first load) |
 | `supplyPoints` | true | Supply trucks have fixed spots at their base; ground vehicles that run low drive to them, and to fuel stations and service points, instead of waiting for a truck (the spots need `useVehicleParks` and `spreadParking`) |
+| `repairBeforeAttack` | true | An armed vehicle that needs a repair and can get one is not sent into a new attack before, nor used as a ride, for ten minutes at most (off: it goes along damaged) |
 | `planesWait` | true | A plane on the ground without a job stays parked until it gets one (off: its AI pilot starts up and taxies off by himself, and may wreck it) |
 | `useTransport` | true | Infantry ordered far away get a vehicle ride (off: they walk; no paradrops or airlifts either) |
 | `splitPassengers` | true | Passengers placed in the same group as a helicopter or truck crew get a squad of their own (group variable `AIC_noSplit` opts a group out) |
@@ -2813,7 +2822,8 @@ from the RPT:
   (`t_reports`), what a mission maker is told about his mistakes (`t_notes`),
   wounded men (`t_wounded`, `t_wounded_edges`), helpers from farther away
   (`t_wounded_search`) and their collecting point (`t_wounded_point`),
-  ammunition (`t_ammo`, before an attack `t_ammo_attack`), supply trucks with
+  ammunition (`t_ammo`, before an attack `t_ammo_attack`), vehicles that are
+  repaired before the next attack (`t_repair_first`), supply trucks with
   ACE3 (`t_truck_cargo`), surrender
   (`t_surrender`), air defences (`t_airdefence`), guns that move and answer
   (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), whom the trucks serve first (`t_rides_first`), help for a place under attack before everything else (`t_rides_help`), trucks that drive ahead and pick up squads on the march (`t_rides_ahead`), squads that set off on foot at once while their truck comes after them (`t_walk_first`) and the road where they meet (`t_meet_road`), a truck that stands near the front in calm times (`t_front_truck`), supply convoys (`t_convoy`), depots (`t_depots`), planes

@@ -163,7 +163,8 @@
  *      until its assault starts others follow in waves ("wave") of
  *      AIC_NEXT_WAVE of it, or all AIC_NEXT_GATHER s.
  *   7. Leftovers: in OFFENSIVE they join the nearest staffed ATTACK target
- *      (not a shaky group, see morale below); otherwise they PATROL the
+ *      (not a shaky group, see morale below, nor one that waits for a repair,
+ *      which counts as shaky here: AIC_fnc_repairFirst); otherwise they PATROL the
  *      nearest own objective (sticky), or HQ.
  *
  *   Reconnaissance (setting "useRecon"): before a NEW attack (no member, no
@@ -1038,7 +1039,8 @@ private _hasReconPool = false;
         _qObj = _q select 4;
     };
 
-    private _shaky = _useMorale && {_morale < AIC_MORALE_SHAKY};
+    // (nor one that has a vehicle to be repaired first: AIC_fnc_repairFirst)
+    private _shaky = (_useMorale && {_morale < AIC_MORALE_SHAKY}) || {_qTask isNotEqualTo "ATTACK" && {[_cmd, _rec] call AIC_fnc_repairFirst}};
     private _antiArmor = _rec getOrDefault ["antiArmor", 0];
     if (!(_antiArmor isEqualType 0) || {_antiArmor < 0}) then {_antiArmor = 0};
     if (_type in ["MOTOR", "INF"] && {!_shaky} && {_task in ["IDLE", "PATROL", "DEFEND"]}) then {

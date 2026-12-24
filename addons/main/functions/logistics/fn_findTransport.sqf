@@ -11,6 +11,8 @@
             "ridesForAttack" also a truck on its way home (task RTB,
             transport-only, on the ground) with nobody but its crew aboard,
             and one that waits with the squads (AIC_fnc_ridesAhead);
+          - it does not wait for a repair (AIC_fnc_repairFirst; an unarmed
+            truck never does);
           - it is not anti-air (record "antiAir"), not excluded
             ("AIC_exclude") nor told to hold its post ("AIC_hold"), and
             contains no players;
@@ -225,6 +227,8 @@ if (_fresh) then {
         if ((_rec getOrDefault ["antiAir", false]) isEqualTo true) then { continue };
         // got stuck or never came on its last ride (AIC_fnc_transportCycle)
         if ((time - (_rec getOrDefault ["rideFailTime", -1e6])) < AIC_RIDE_ABORT_COOLDOWN) then { continue };
+        // to be repaired first
+        if ([_cmd, _rec] call AIC_fnc_repairFirst) then { continue };
         // a base's quick-reaction force (AIC_fnc_garrisonCycle) is no taxi
         if ((_rec getOrDefault ["role", ""]) isEqualTo "QRF") then { continue };
         // a threatened garrison keeps its vehicles, a town being fought over

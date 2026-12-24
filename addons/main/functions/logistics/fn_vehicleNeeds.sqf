@@ -2,7 +2,7 @@
  * Name: AIC_fnc_vehicleNeeds
  * Description:
  *   What a vehicle needs from the supply trucks and points: "repair" with
- *   damage above 0.3 or unable to move, "fuel" below 0.25, "ammo" when an
+ *   damage above AIC_REPAIR_NEED or unable to move, "fuel" below 0.25, "ammo" when an
  *   armed turret is empty or the weighted share of its magazines (or of its
  *   combat pylons) is below AIC_SUPPLY_AMMO_LOW. Only the magazines of the
  *   turrets with real weapons count (AIC_fnc_vehicleWeapons; smoke, flares
@@ -68,7 +68,7 @@ private _fnc_liveDefMags = {
     (_defMagsCache get _defKey) select { (toLowerANSI _x) in _liveCompat }
 };
 private _needs = [];
-if ((damage _v) > ([0.3, 0.05] select ("repair" call _fnc_top)) || {!canMove _v}) then {_needs pushBack "repair";};
+if ((damage _v) > ([AIC_REPAIR_NEED, 0.05] select ("repair" call _fnc_top)) || {!canMove _v}) then {_needs pushBack "repair";};
 if ((fuel _v) < ([0.25, 0.9] select ("fuel" call _fnc_top))) then {_needs pushBack "fuel";};
 // live per-vehicle turrets with real weapons (I05: reflects loadout/pylon changes)
 private _armedTurrets = [_v, false, true] call AIC_fnc_vehicleWeapons;
