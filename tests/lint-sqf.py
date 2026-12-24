@@ -2014,6 +2014,7 @@ STAYS_ASKED = {
     "groupEvent": "the wounded leave their squad where they lie",
     "tradeBlocks": "only squads with a block of a town, one told to stay has none",
     "takeNextBlock": "only squads with a block of a town, one told to stay has none",
+    "removeCommander": "prisoners set free leave those a player has tied up",
     "splitForRide": "a group that has got its order, on the way to its ride",
     "assaultCycle": "the squads of an attack, one told to stay is in none",
     "updateGroups": "a group that breaks falls back, AIC_fnc_holdPost brings it back",

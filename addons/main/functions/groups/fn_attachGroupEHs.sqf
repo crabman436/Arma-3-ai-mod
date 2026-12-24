@@ -55,8 +55,8 @@
           (both by calling this function again with the object as 3rd
           parameter)
         Unit event handlers (every unit, guarded by "AIC_ehAttached" on the
-        unit): "HandleDamage" (AIC_fnc_manHit; works only in groups with the
-        public variable "AIC_wounds": setting "woundedCare", no ACE medical),
+        unit): "HandleDamage" (AIC_fnc_manHit; not with ACE medical, and works
+        only in groups with the public variable "AIC_wounds": setting "woundedCare"),
         "Hit" and "FiredNear" (both with a hostile shooter only: a
         fall, a collision or rotor wash is no enemy fire) call
         AIC_fnc_groupEngaged with the under-fire flag ("lastHit"), so a
@@ -176,7 +176,10 @@ private _fnc_attachUnit = {
     if (_unit getVariable ["AIC_ehAttached", false]) exitWith {};
     _unit setVariable ["AIC_ehAttached", true];
     // badly wounded instead of dead (does nothing without the group's "AIC_wounds")
-    _unit addEventHandler ["HandleDamage", { _this call AIC_fnc_manHit }];
+    // (ACE medical works out every hit itself: nothing of ours in between)
+    if (!isClass (configFile >> "CfgPatches" >> "ace_medical")) then {
+        _unit addEventHandler ["HandleDamage", { _this call AIC_fnc_manHit }];
+    };
 
     // shared by Hit and FiredNear: wake a parked group the instant it is engaged
     _unit addEventHandler ["Hit", {

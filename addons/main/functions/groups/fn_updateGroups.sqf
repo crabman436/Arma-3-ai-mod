@@ -235,7 +235,7 @@ if (_useMorale && {_from == 0}) then {
             }) < 0;
             private _power = 0;
             if (_onFoot) then {
-                {_power = _power + 1 - (damage _x)} forEach _alive;
+                {if ((lifeState _x) isNotEqualTo "INCAPACITATED") then {_power = _power + 1 - (damage _x)}} forEach _alive;
             } else {
                 _power = [_grp] call AIC_fnc_groupPower;
             };

@@ -2793,8 +2793,10 @@ fetched where they lie, after three minutes. At a base a man returns to his squa
 joins the replacements the base has in store (`limitedSupplies`). A wounded man
 nobody gets to dies after 10 minutes, a bandaged one after 30. One whom a player or
 Zeus heals gets up within a few seconds and goes back to his squad. Players and
-men in vehicles are hit as usual. With ACE medical loaded all this is off. (Read in the
-code, not tried in the game with ACE yet.)
+men in vehicles are hit as usual. With ACE medical loaded all this is off: ACE
+decides who falls and who gets up. A man who lies unconscious counts for nothing
+until he wakes up, and a leader who does is replaced by the next man. (Not tried in
+the game with ACE yet.)
 
 **Ammunition** (`squadAmmo`). What a man carries when his squad comes under
 command is his full load. After every contact the general looks at what is left:
@@ -2823,7 +2825,9 @@ so for 45 seconds: it is broken or down to 40 % of its men, its rifles are nearl
 empty, the enemies seen within 300 m are three times as strong and stand on all
 sides, and no other squad of its side is that near. The men put their weapons
 down and wait. A truck of the enemy commander fetches them, and at one of his
-bases they are gone for good. Men of their own side who get within 60 m while no
+bases they are gone for good. One you have tied up with ACE's cable ties is yours: no
+truck takes him away and nobody frees him. Cut loose, he is a prisoner like the others
+again within half a minute. Men of their own side who get within 60 m while no
 captor is near free them; they join that squad, or are one of their own again when
 only a player is there and their side has a general. Prisoners no truck has come for after 20 minutes are
 taken off the map when no player is near. A squad with a player in it, or with
@@ -3153,11 +3157,11 @@ from the RPT:
   fought over (`t_contested`), late reports
   (`t_reports`), what a mission maker is told about his mistakes (`t_notes`), squads whose records a loaded game has lost (`t_after_load`),
   wounded men (`t_wounded`, `t_wounded_edges`, `t_player_treats`), helpers from farther away
-  (`t_wounded_search`) and their collecting point (`t_wounded_point`),
+  (`t_wounded_search`) and their collecting point (`t_wounded_point`), men who lie unconscious for another mod (`t_out_cold`),
   ammunition (`t_ammo`, before an attack `t_ammo_attack`), vehicles that are
   repaired before the next attack (`t_repair_first`), supply trucks with
   ACE3 (`t_truck_cargo`), surrender
-  (`t_surrender`, `t_prisoners_left`), air defences (`t_airdefence`), guns that move and answer
+  (`t_surrender`, `t_prisoners_left`), prisoners a player has tied up with ACE (`t_tied`), air defences (`t_airdefence`), guns that move and answer
   (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), whom the trucks serve first (`t_rides_first`), help for a place under attack before everything else (`t_rides_help`), trucks that drive ahead and pick up squads on the march (`t_rides_ahead`), squads that set off on foot at once while their truck comes after them (`t_walk_first`) and the road where they meet (`t_meet_road`), a truck that stands near the front in calm times (`t_front_truck`), supply convoys (`t_convoy`), depots (`t_depots`), planes
   against a parked vehicle (`t_cas_vehicle`), vehicles that wait for their turn in
   a column (`t_column_turn`), a helicopter that cannot land

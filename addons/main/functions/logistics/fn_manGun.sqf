@@ -88,7 +88,7 @@ private _byRole = ([_cmd, "rolePosts"] call AIC_fnc_getSetting) isEqualTo true;
     if (({alive (_x getVariable ["AIC_gunnerOf", objNull])} count _all) >= floor ((count _all) / 2)) then {continue};
     private _free = _all select {
         isNull objectParent _x && {!isPlayer _x} && {_x isNotEqualTo _leader}
-        && {(_x distance2D _static) <= _near} && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x}
+        && {(_x distance2D _static) <= _near} && {(_x getVariable ["AIC_down", -1]) < 0} && {(lifeState _x) isNotEqualTo "INCAPACITATED"} && {!captive _x}
         && {!(_x getVariable ["AIC_sentry", false])} && {!alive (_x getVariable ["AIC_gunnerOf", objNull])}
         && {!_quiet || {isNil {_x getVariable "AIC_lifePost"} && {!(_x getVariable ["AIC_helping", false])}}}
         && {(_x getVariable ["AIC_garrisonSpot", []]) isEqualTo [] || {!(_x call _fnc_faces)}}
