@@ -82,6 +82,7 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F39](#f39) | BUG | P2 | The squad next to a village under attack marches off to the main attack |
 | [F40](#f40) | BUG | P2 | The medic sent to a wounded man far away gets 40 m in two and a half minutes |
 | [F41](#f41) | BUG | P2 | A base with an empty store still refuels whoever stands at its service point |
+| [F42](#f42) | BUG | P2 | Vehicles drive past the enemy for a quarter of an hour when the game gave no answer to one road question |
 | [R06](#r06) | INVESTIGATION | P2 | Three men died in an APC while it was being freed |
 | [F32](#f32) | BUG | P2 | An attack that is winning is called off after 30 minutes |
 | [F33](#f33) | BUG | P3 | A supporting attack can go in although the main one was just found too weak |
@@ -3037,6 +3038,46 @@ In all the recorded battles of the day seven such trips: two reached the man, on
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created → IN_REVIEW | `t_fortify` red before, green after. |
 
+### F42 · P2 · Vehicles drive past the enemy for a quarter of an hour when the game gave no answer to one road question
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | IN_REVIEW |
+| Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
+| Last updated | 2026-12-24 |
+| Confidence | Seen once in the log of a test; the repair is not confirmed yet |
+| Owner / claim token | Claude (Opus 5.6) / `claude/no-road-answer` |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `dd9a2da53` |
+| Work branch / PR | `claude/no-road-answer` / @PR@ |
+| Fixed on / by | 2026-12-24 / Claude (Opus 5.6) |
+| Fix commit / PR | @PR@ |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | — |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** the mod asks the game for a road (`calculatePath`) before armed vehicles, rides and trucks set out past places the enemy holds. Now and then the game gives no way at all to a question it answers the next time. `AIC_fnc_safeRoute` kept that as an answer for `AIC_ROUTE_KEEP` (900 s), and `AIC_fnc_safeRoads` lets a vehicle drive on when there is no answer: straight past the enemy, and so does everybody who asks for the same road in that time.
+
+**Evidence:** `t_shut_road` on a clean tree, 2026-12-24 08:14: the first question, 3 s after the start, came back within a second as `road from 145166 to 117147: NONE []`; the gun car kept its order ("on all the same") and 7 rows were red. In none of seven recorded battles.
+
+**Repair:** the question for the direct way is asked up to `AIC_ROUTE_TRIES` (3) times (`AIC_fnc_enginePath`, third argument), and a missing answer is kept for `AIC_ROUTE_AGAIN` (60) s only. Why the game does not answer is not known.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_no_answer` is red before the repair and green after it.
+- [ ] `t_shut_road` and `t_safe_road` are green.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-24 | Claude (Opus 5.6) | Created → IN_REVIEW | See the evidence above. |
+
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F42, I17, or R07 as of 2026-12-24), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F43, I17, or R07 as of 2026-12-24), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
