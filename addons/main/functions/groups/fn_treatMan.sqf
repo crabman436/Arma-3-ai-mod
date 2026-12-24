@@ -13,9 +13,10 @@
  *   to the side when something is in the way. When the point is given up
  *   meanwhile (the enemy is near it) he goes on to another one; without one,
  *   or when his squad drives off or falls back, he puts the man down.
- *   He gives up when he is hit himself, or is not there in 60 s and has come no
- *   nearer for AIC_WOUND_STALL s (the way round a fence may be long), after
- *   three times as long in any case. One who
+ *   He gives up when he is hit himself, or is not there in 60 s and has not got
+ *   on for AIC_WOUND_STALL s (no nearer, and no AIC_WOUND_STEP m from where he
+ *   was: the way round a built-up area leads away from the man for a while),
+ *   after three times as long in any case. One who
  *   comes from farther away (AIC_fnc_woundedSearch) runs (AIC_fnc_postRun), has
  *   half a second for every metre instead of the 60 s, and turns round when his squad drives off
  *   or falls back. One who is off duty (AIC_fnc_lifeWatch) need not walk any more, and one who kneels at
@@ -65,6 +66,7 @@ if (_far) then {[_h, true] call AIC_fnc_postRun};
 private _way = _h distance2D _u;
 private _near = _way;
 private _nearAt = time;
+private _mark = getPosATL _h;
 private _squad = groupId (group _h);
 [_h, "doMove", getPosATL _u] call AIC_fnc_do;
 private _t = time;
@@ -83,6 +85,7 @@ waitUntil {
         } else {_off = true};
     };
     if ((_h distance2D _u) < _near - 3) then {_near = _h distance2D _u; _nearAt = time};
+    if ((_h distance2D _mark) > AIC_WOUND_STEP) then {_mark = getPosATL _h; _nearAt = time};
     _off || {!(call _able)} || {(_h distance _u) < 3} || {(time - _t) > _limit && {(time - _nearAt) > AIC_WOUND_STALL || {(time - _t) > 3 * _limit}}} || {_far && {(call _task) in ["TRANSPORTED", "RETREAT"]}}
 };
 if (_far) then {

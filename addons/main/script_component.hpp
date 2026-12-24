@@ -1290,6 +1290,7 @@
 #define AIC_WOUND_CARRY 60
 #define AIC_WOUND_CARRY_TIME 40
 #define AIC_WOUND_STALL 20
+#define AIC_WOUND_STEP 15
 // a helper from farther away (AIC_fnc_woundedSearch): m from another squad, m from his own whatever it does, s he has lain
 // there, s that squad was not hit, m round him and round the middle of the way without a known enemy, men it needs, m a medic
 // is worth, tries for one man
