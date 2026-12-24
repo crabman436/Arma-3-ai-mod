@@ -34,9 +34,14 @@ private _fnc_plan = {
     private _start = _target vectorAdd [_from select 0, _from select 1, 0];
     { _x setPosATL (_start vectorAdd [2 * _forEachIndex, 0, 0]) } forEach units _squad;
     (_c getOrDefault ["assaults", createHashMap]) deleteAt _oid;
-    private _t0 = diag_tickTime;
-    private _a = [_c, _squad, _target, _oid] call AIC_fnc_assaultFor;
-    private _ms = 1000 * (diag_tickTime - _t0);
+    // (in one piece: a script of its own gets 3 ms a frame, and the clock would count the frames in between)
+    private _a = createHashMap;
+    private _ms = 0;
+    isNil {
+        private _t0 = diag_tickTime;
+        _a = [_c, _squad, _target, _oid] call AIC_fnc_assaultFor;
+        _ms = 1000 * (diag_tickTime - _t0);
+    };
     private _stage = _a getOrDefault ["stage", []];
     if (_stage isEqualTo []) exitWith { [[], 0, "none", _ms, 0, []] };
     private _start2 = getPosATL leader _squad;

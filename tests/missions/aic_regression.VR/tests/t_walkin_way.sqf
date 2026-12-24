@@ -96,8 +96,11 @@ _sent = call _fnc_sent;
 [_id, _sent isEqualTo [_first], format ["the squad on its way keeps the order (%1 sent)", count _sent]] call AIC_T_check;
 [east, _wall] call _fnc_hold;
 _sent = call _fnc_sent;
-private _next = ((_c getOrDefault ["plan", []]) select { (_x get "group") isEqualTo _first }) apply { _x get "task" };
-[_id, _sent isEqualTo [] && { _next isEqualTo ["DEFEND"] }, format ["the gap closes: it comes back (%1 sent, its next task %2)", count _sent, _next]] call AIC_T_check;
+// (home, or to the attack on the town, which takes every squad that is free: what counts is that it gets
+// another order, without one it would walk on)
+private _next = ((_c getOrDefault ["plan", []]) select { (_x get "group") isEqualTo _first }) apply { [_x get "task", _x get "objective"] };
+[_id, _sent isEqualTo [] && { count _next == 1 } && { ((_next select 0) select 1) in [_base get "id", _town get "id"] },
+    format ["the gap closes: it does not walk on to the village (%1 sent, its next order %2)", count _sent, _next]] call AIC_T_check;
 [_id, count ((_village getOrDefault ["walkShut", [0, []]]) select 1) >= 5, "the commander remembers that it found no way past these places"] call AIC_T_check;
 // one that walks round these very places keeps its way, also where a new answer would be none
 private _list = ([_c, AIC_FOOT_OFF] call AIC_fnc_enemyPlaces) apply { _x select 0 };
