@@ -49,7 +49,7 @@ private _fnc_send = {
     private _list = _this;
     private _sent = 0;
     {
-        if (_end > 0 && {_forEachIndex > 0} && {diag_tickTime >= _end}) then {
+        if (_end > 0 && {_forEachIndex > 0} && {diag_tickTime > _end}) then {
             _state append (_list select [_forEachIndex, count _list]);
             break
         };
