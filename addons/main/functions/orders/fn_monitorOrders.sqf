@@ -1009,6 +1009,8 @@ if (_state isNotEqualTo []) exitWith {_changes};
     private _base = [_cmd, getPosATL _goLdr] call AIC_fnc_nearestBase;
     private _slot = [_cmd, _x, [_cmd, _base] call AIC_fnc_getObjective, true] call AIC_fnc_parkSlot;
     [_cmd, _x, "RTB", _slot, _base, true] call AIC_fnc_issueOrder;
+    // (a gunner or pilot keeps the target of his strike until somebody takes it back: AIC_fnc_tasksAir, AIC_fnc_airReveal)
+    {[_x, "doTarget", objNull] call AIC_fnc_do} forEach (units _x);
     _changes = _changes + 1;
 } forEach _goHome;
 
