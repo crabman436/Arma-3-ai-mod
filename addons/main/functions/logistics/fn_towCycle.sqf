@@ -27,7 +27,8 @@
  *          HOME   to a free parking place at the base, slowly. After a rope
  *                 that broke or a tower that hangs it is hitched again, 4
  *                 times.
- *        Contact at the tower or the vehicle lets the vehicle go where it is.
+ *        Contact at the tower or the vehicle lets the vehicle go where it is;
+ *        on the way HOME only enemies ahead of the tower, or shots at it.
  *     2. The workshop (commander key "workshop"): a vehicle that is home, or
  *        was disabled at a base where no repair truck can come, is repaired,
  *        refuelled and rearmed after AIC_TOW_WORKSHOP s. One without a crew
@@ -47,7 +48,11 @@
  *        is kept for them while they live and play: it is only fetched when
  *        it cannot move.
  *     3. New tows, at most AIC_TOW_JOBS at once: the vehicle has had no
- *        contact for AIC_TOW_CALM s, no enemies are known near it, and no
+ *        contact for AIC_TOW_CALM s (its crew has been gone as long), no
+ *        enemies have been known near it for as long (vehicle variable
+ *        "AIC_towDanger": when they last were, or when a tow to it was
+ *        broken off for them), it does not lie at or in view of a place the
+ *        enemy holds (AIC_ROAD_OFF m from the edge, AIC_fnc_placeSees), and no
  *        assault of ours is going in within AIC_TOW_FIGHT m of it. A
  *        vehicle above AIC_TOW_HEAVY kg needs a tower above AIC_TOW_TRACTOR
  *        (tracked recovery vehicle). Recovery vehicles go first, then repair
@@ -136,6 +141,8 @@ private _fnc_end = {
     [_job, _home] call _fnc_letGo;
     // (not the same one again at once)
     if (_why in ["the ropes do not hold", "it does not get on", "it takes too long"]) then {_rec set ["towFailed", [_job get "veh", _now]]};
+    // (nor any other tower before it is quiet there)
+    if (_why in ["enemies near the tower", "enemies near the vehicle"] && {!isNull (_job get "veh")}) then {(_job get "veh") setVariable ["AIC_towDanger", _now]};
     _rec deleteAt "tow";
     ["%1: %2 stops towing: %3", [_side, groupId _g, _why]] call AIC_fnc_log;
     if ((_rec getOrDefault ["task", ""]) isEqualTo "TOW") then {
@@ -353,6 +360,12 @@ private _fnc_toWorkshop = {
     private _tower = objectParent ([_g, false] call AIC_fnc_groupLeader);
     private _v = _job get "veh";
     private _base = [_cmd, _job get "base"] call AIC_fnc_getObjective;
+    // (on its way home it drives away from those behind it: only who is nearer to the base stops it, or shots)
+    private _fnc_danger = {
+        private _p = [_cmd, getPosATL _tower, AIC_SUPPLY_DANGER_RADIUS] call AIC_fnc_nearestThreat;
+        _p isNotEqualTo [] && {(_job get "phase") isNotEqualTo "HOME" || {(_now - (_rec getOrDefault ["lastHit", -1e6])) < 30}
+            || {(_p distance2D (_job get "dest")) < (_tower distance2D (_job get "dest"))}}
+    };
     private _why = switch (true) do {
         case ((_rec getOrDefault ["task", ""]) isNotEqualTo "TOW"): {"another order"};
         case (isNull _tower || {!alive _tower} || {!canMove _tower}): {"the tower is lost"};
@@ -360,7 +373,7 @@ private _fnc_toWorkshop = {
         case ((_base getOrDefault ["owner", sideUnknown]) isNotEqualTo _side): {"the base is lost"};
         case (((crew _v) findIf {isPlayer _x}) >= 0): {"a player is in the vehicle"};
         case ((_now - (_job get "start")) > (AIC_TOW_TIMEOUT + ((_job get "way") max (0.5 * (((_job getOrDefault ["route", []]) param [0, 0])))))): {"it takes too long"};
-        case (([_cmd, getPosATL _tower, AIC_SUPPLY_DANGER_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo []): {"enemies near the tower"};
+        case (call _fnc_danger): {"enemies near the tower"};
         case ((_job get "phase") isNotEqualTo "HOME" && {([_cmd, getPosATL _v, AIC_SUPPLY_DANGER_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo []}): {"enemies near the vehicle"};
         default {""};
     };
@@ -673,6 +686,8 @@ private _fights = [];
         if (count _fp >= 2) then {_fights pushBack _fp};
     };
 } forEach (_cmd getOrDefault ["assaults", createHashMap]);
+// (whoever fetches a vehicle from the edge of a place the enemy holds comes home without it)
+private _held = [_cmd, AIC_ROAD_OFF] call AIC_fnc_enemyPlaces;
 private _candidates = [];
 {
     _y params ["_v", "_seen"];
@@ -693,8 +708,10 @@ private _candidates = [];
     if ((fuel _v) < 0.02 && {(damage _v) < 0.3} && {!_nobody} && {[_cmd, _p, ["fuel"]] call AIC_fnc_supplyTruckNear}) then {continue};
     private _crewG = if (_in isNotEqualTo []) then {group (_in select 0)} else {if (_out isEqualTo []) then {grpNull} else {group (_out select 0)}};
     private _crewRec = if (isNull _crewG) then {createHashMap} else {_groupData getOrDefault [hashValue _crewG, createHashMap]};
+    private _danger = ([_cmd, _p, AIC_SUPPLY_DANGER_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo [];
+    if (_danger) then {_v setVariable ["AIC_towDanger", _now]};
     if ((_now - (_crewRec getOrDefault ["lastEngaged", -1e6])) < AIC_TOW_CALM) then {continue};
-    if (([_cmd, _p, AIC_SUPPLY_DANGER_RADIUS] call AIC_fnc_nearestThreat) isNotEqualTo [] || {(_fights findIf {(_x distance2D _p) < AIC_TOW_FIGHT}) >= 0}) then {continue};
+    if (_danger || {(_fights findIf {(_x distance2D _p) < AIC_TOW_FIGHT}) >= 0}) then {continue};
     private _baseId = [_cmd, _p] call AIC_fnc_nearestBase;
     if (_baseId isEqualTo "") then {continue};
     private _base = [_cmd, _baseId] call AIC_fnc_getObjective;
@@ -704,6 +721,9 @@ private _candidates = [];
         continue;
     };
     if (_v isKindOf "Air") then {continue};
+    // (a crew that is dead tells nobody when it was hit: from when it was last seen aboard)
+    if ((_now - (_v getVariable ["AIC_towDanger", -1e6])) < AIC_TOW_CALM || {_nobody && {(_now - _seen) < AIC_TOW_CALM}}) then {continue};
+    if ((_held findIf {(_p distance2D (_x select 0)) < (_x select 1)}) >= 0 || {[_cmd, _p] call AIC_fnc_placeSees}) then {continue};
     _candidates pushBack [_v, _crewG, _baseId, _in + _out];
 } forEach _pool;
 if (_candidates isEqualTo []) exitWith {_back};
