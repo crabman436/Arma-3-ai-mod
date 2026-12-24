@@ -75,6 +75,8 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F30](#f30) | BUG | P2 | The first rides of an attack all go to one drop point, in reach of the mortars |
 | [F31](#f31) | BUG | P2 | Nobody else is sent to an attack while its first squads still ride |
 | [R06](#r06) | INVESTIGATION | P2 | Three men died in an APC while it was being freed |
+| [F32](#f32) | BUG | P2 | An attack that is winning is called off after 30 minutes |
+| [F33](#f33) | BUG | P3 | A supporting attack can go in although the main one was just found too weak |
 
 ## Status and completion rules
 
@@ -2456,6 +2458,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-23 | Claude (Opus 5.6) | Created → OPEN | Not built yet. |
+| 2026-12-23 | Claude (Opus 5.6) | Repair written, stays OPEN | `claude/fresh-sightings`, in the draft [#205](https://github.com/crabman436/Arma-3-ai-mod/pull/205), test `t_sentry_news`. An alarm needs a sighting newer than the last alarm of the place, or somebody no alarm has named yet. Not yet shown in the game: the test moves the man 2.5 km away, and there the engine itself forgets him, so its green row about the memory proves little. |
 
 <a id="f30"></a>
 
@@ -2587,6 +2590,90 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | 2026-12-23 | Claude (Opus 5.6) | Created → NEEDS_REPRO | Found while looking into F28. |
 | 2026-12-23 | Claude (Opus 5.6) | A second case | Kavala, 22:07:21: all 11 men in a truck died at once, at -12 km/h, damage of the truck 0.00, no killer; ten seconds later the truck blew up and killed seven more. It had driven forwards at 42 km/h shortly before and was not being freed, so the push by script does not explain this case. An APC stood about 7 m away. Seven long battles were searched for men who died like this in a vehicle with damage below 0.2: four of these vehicles were moving, all four backwards (-7, -12, -54 and -60 km/h), and only the APC of this record had been pushed by script. A collision is a guess, and one common cause is not shown. The test missions are to name the vehicles close by. |
 
+<a id="f32"></a>
+
+### F32 · P2 · An attack that is winning is called off after 30 minutes
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | OPEN |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Seen in one battle, the cause read in the source |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `4313e99f5` (draft [#205](https://github.com/crabman436/Arma-3-ai-mod/pull/205)) |
+| Work branch / PR | — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F33 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** every attack was called off 30 minutes after its first squad came near the place (`AIC_ASSAULT_ABORT`), whether it was a single house or a town of 49 blocks, and whether it was winning or not.
+
+**Evidence:** a battle in Kavala on 2026-12-23, about 1,200 men, state `39e0719a1`: at 22:45:12, after 1808 s, the attack on the town was called off with 614 of 756 men left against 273 of 447, six minutes after its first block was clear.
+
+**Suggested change:** the attack is looked at every 15 minutes, by what its general can know. From 30 minutes on it goes on for another 15 only with more blocks clear than ever before, or with somebody of its own inside the place and at most 70 % as many enemies seen there as in the 15 minutes before (less if it has lost strength itself). After 45 minutes it is over in any case, in a town 40 s later for each block. Written as `claude/attack-goes-on` with the test `t_goes_on`; not run. The 70 %, the 45 minutes and the 40 s are guesses: nothing in the logs so far says how many enemies were seen at a place over time. The log has a new line with these numbers at each look from 30 minutes on.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_goes_on` passes.
+- [ ] In a battle for a large town an attack that still takes blocks is not called off at 30 minutes, and one that stands still is.
+- [ ] The three limits are checked against the new log line of at least two battles.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → OPEN | Repair written, for the round after #205, not run. |
+
+<a id="f33"></a>
+
+### F33 · P3 · A supporting attack can go in although the main one was just found too weak
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | OPEN |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Read in the source; not seen in a battle |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `4313e99f5` (draft [#205](https://github.com/crabman436/Arma-3-ai-mod/pull/205)) |
+| Work branch / PR | — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F32 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** a supporting attack starts 45 s before the main one. If the main one turns out too weak in that very cycle, both should wait. But the attacks were gone through in the order of a hash map's keys, so by chance the supporting one had already gone in, alone.
+
+**Evidence:** `fn_assaultCycle.sqf`: the loop over all attacks goes through `keys _assaults`, and the order of those is chance.
+
+**Suggested change:** the main attack of the operation is looked at first in each cycle. In the 45 s after that a supporting attack can still be left alone: it is on its way in. Written as `claude/main-first`, with a new row in `t_wait_rest` that takes each of two attacks as the main one; not run.
+
+**Acceptance checks for closure:**
+
+- [ ] The new row of `t_wait_rest` passes.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → OPEN | Repair written, for the round after #205, not run. |
+
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F32, I17, or R07 as of 2026-12-23), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F34, I17, or R07 as of 2026-12-23), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
