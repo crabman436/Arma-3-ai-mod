@@ -268,7 +268,8 @@ In an attack:
   and the main force sets out while a scout still looks.
 - **Nobody goes in too early** (`waitForRest`): an assault also waits for
   squads on foot and vehicles that will be there within five minutes, and goes
-  in with at least half of the force the general planned for it.
+  in with at least half of the force the general planned for it. Vehicles that
+  are there first wait for the squads that march.
 - **Ammunition before the attack** (`ammoBeforeAttack`): a squad with little
   left is filled up at the assembly area before its attack goes in. If no truck
   can come in time, it goes in behind the others.
@@ -1709,7 +1710,12 @@ the wait may last, and so is a squad on foot or a vehicle that will be there
 within five minutes, judged by how much nearer it came in the last minute or two. With less than a third of the force in place everybody is waited for who
 can be there in time. Whoever does not come nearer is not. The wait is over after
 eight minutes, or after twenty while less than half are there and more are
-coming. Shots at the assembly area end it as described above.
+coming. These times start with the first squad on foot: an armed car is often
+there ten minutes before the squads that march, and the attack would go in
+without them. They start with the car if no squad gets there within twenty
+minutes. Shots at the assembly area end the wait as described above, if they
+hit at least a quarter of the force that is there. One squad of many under
+fire fights back where it stands and does not send in the others.
 
 These times are for an assault that is **strong enough**
 (`attackStrengthCheck`). It leaves the assembly area only with 85 % of what is

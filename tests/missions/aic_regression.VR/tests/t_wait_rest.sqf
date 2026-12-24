@@ -136,6 +136,34 @@ _c deleteAt "advice";
 _now = [_half, 10] call _fnc_case;
 [_id, _now isEqualTo "STAGE", format ["the same two of four without advice: they wait (%1)", call _fnc_why]] call AIC_T_check;
 
+// --- vehicles wait for the squads that march (third battle: a car first, ten minutes later the first squad on
+// foot, and the attack went in with 23 of 60 while six squads were 141 to 602 m away) ------------------------
+waitUntil { sleep 1; time > AIC_ASSAULT_MAX_WAIT + 90 };
+private _cars = [["MECH", 7, 0, 0], ["MOTOR", 3, 0, 0], ["INF", 8, 500, 3], ["INF", 8, 600, 3], ["INF", 8, 700, 3]];
+_now = [_cars, AIC_ASSAULT_MAX_WAIT + 60] call _fnc_case;
+[_id, _now isEqualTo "STAGE" && { (_a getOrDefault ["footLag", 0]) > AIC_ASSAULT_MAX_WAIT }, format ["two vehicles are there for %1 s, three squads on foot 500 to 700 m away: they wait for them (%2, clock stood still for %3 s)", AIC_ASSAULT_MAX_WAIT + 60, call _fnc_why, round (_a getOrDefault ["footLag", 0])]] call AIC_T_check;
+// (the first squad gets there: from now on the usual times run)
+[2, (_recs select 2) getOrDefault ["stagePos", _tPos]] call _fnc_put;
+[_c] call AIC_fnc_assaultCycle;
+private _with = call _fnc_why;
+private _stays = (_a get "state") isEqualTo "STAGE";
+{ [_x, (_recs select _x) getOrDefault ["stagePos", _tPos]] call _fnc_put } forEach [3, 4];
+[_c] call AIC_fnc_assaultCycle;
+[_id, _stays && { (_a get "state") isEqualTo "GO" }, format ["one squad is there: they wait for the other two (%1); all are there: they go (%2)", _with, call _fnc_why]] call AIC_T_check;
+_now = [_cars apply { private _g = +_x; if ((_g select 2) > 0) then { _g set [3, 0] }; _g }, AIC_ASSAULT_MAX_WAIT + 60] call _fnc_case;
+[_id, _now isEqualTo "GO", format ["none of the squads comes nearer: the vehicles do not wait for them (%1)", call _fnc_why]] call AIC_T_check;
+
+// --- one squad of five shot at does not send in the others, two do --------------------------------------------
+private _shot = [["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5], ["INF", 8, 1000, 1.5]];
+_now = [_shot, 10] call _fnc_case;
+(_recs select 0) set ["lastHit", time];
+[_c] call AIC_fnc_assaultCycle;
+private _one = call _fnc_why;
+_stays = _now isEqualTo "STAGE" && { (_a get "state") isEqualTo "STAGE" };
+(_recs select 1) set ["lastHit", time];
+[_c] call AIC_fnc_assaultCycle;
+[_id, _stays && { (_a get "state") isEqualTo "GO" }, format ["40 of 72 are there, one squad is shot at: the force waits for its rest (%1); two are: it goes (%2)", _one, call _fnc_why]] call AIC_T_check;
+
 // --- rides ------------------------------------------------------------------------------------------------
 private _fnc_rider = { params ["_phase", "_age", ["_speed", 0]]; [["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 2500, _speed, [_phase, _age]]] };
 _now = [["PICKUP", AIC_ASSAULT_COMING + 100] call _fnc_rider] call _fnc_case;
