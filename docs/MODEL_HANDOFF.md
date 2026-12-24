@@ -710,3 +710,23 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
 - **Not tested / open:** with failures in their last run: `t_ambush`, `t_field_of_fire`, `t_para_flow`; not run with either landing of the day: `t_battle`, `t_column`, `t_next_town`, `t_targets`; off by default until repaired or shown to work: `lookouts`, `convoyEscorts`, `baseLife`, `orderOfMarch`, `fieldOfFire`, `launcherPosts`, `holdHouses`, `postsLookFar`, `gunsLeaveAtOnce`; saved games were not tried in the game, nor any battle with other mods: the run of today with ACE3, RHS and CUP loaded (n8-mods1, five short tests, on db869c1d4 and not on this tree) had 34 checks passed and 1 failed, a wrong list in the test; human players. Some of the runs on this tree had settings on that are off by default, or taken out (`cleanupWeapons`), in what landed: `fieldOfFire`, `launcherPosts` in held-driver2, plus-city, new-vr-1, new-city-1; `cleanupWeapons`, `holdHouses` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2; `postsLookFar` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2, plus-slices, rest-hc, new-vr-3, new-city-2; `gunsLeaveAtOnce` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2, plus-slices, rest-hc, new-vr-3, new-city-2, fires-alarm. They were not repeated for it. Red, and in no table: `t_para_flow` in new-fort: 11 passed, 1 failed (a V-44 took off again by itself right after it had landed at its airfield, and flew straight on; nobody called it back for 15 minutes. The gap behind it is older than this landing: F27, open).
 - **Claims:** I15 (`claude/large-battles`).
 - **Concrete next step:** repair and test what is off by default (`lookouts`, `convoyEscorts`, `baseLife`, `orderOfMarch`, `fieldOfFire`, `launcherPosts`, `holdHouses`, `postsLookFar`, `gunsLeaveAtOnce`), then one long battle with everything on; its numbers go into I08.
+
+### 2026-12-23 — Claude (Opus 5.6), drafts for the next round
+
+9 draft pull requests were open when this was written. They pass the checks on GitHub (lint and build), but none of them has run in the game. Do not merge one before its tests have run. The state on GitHub counts, not this table.
+
+| Pull request | What it changes | Branch | Tests to run | In the game |
+|---|---|---|---|---|
+| [#195](https://github.com/crabman436/Arma-3-ai-mod/pull/195) | Squads split for an attack are whole again for the next one | `claude/whole-squads` | `t_whole_squads` (new), `t_next_ready`, `t_next_attack` | not run |
+| [#198](https://github.com/crabman436/Arma-3-ai-mod/pull/198) | The guns of the BTR-K, BMP, T-55 and others are seen | `claude/armed-vehicles` | `t_crew_seats` (new), `t_f11_split`, `t_other_mods` | not run |
+| [#199](https://github.com/crabman436/Arma-3-ai-mod/pull/199) | An APC with a leftover of ammunition cargo is no supply truck | `claude/leftover-cargo` | `t_other_mods` | not run |
+| [#200](https://github.com/crabman436/Arma-3-ai-mod/pull/200) | A vehicle a player parked is not taken away | `claude/players-vehicle` | `t_crew_vehicle` | not run |
+| [#201](https://github.com/crabman436/Arma-3-ai-mod/pull/201) | Nobody drives to a base for what it has used up | `claude/empty-store` | `t_depots` | not run |
+| [#202](https://github.com/crabman436/Arma-3-ai-mod/pull/202) | Rope points at the doors of helicopters that mods build on a class of the game | `claude/rope-models` | `t_ropes` | not run |
+| [#203](https://github.com/crabman436/Arma-3-ai-mod/pull/203) | A supply truck gives up its job when `useSupplyTrucks` is switched off | `claude/supply-off` | `t_f12_supply_abort` | not run |
+| [#204](https://github.com/crabman436/Arma-3-ai-mod/pull/204) | The log says how a trip to a wounded man ended | `claude/wounded-trips` | `t_wounded_search` | not run |
+| [#205](https://github.com/crabman436/Arma-3-ai-mod/pull/205) | 62 changes of the next round in one place | `claude/next-round` | 53 tests, listed by package in the request | not run |
+
+- **#205 already contains the changes of #195 and #200.** Do not merge it and one of them without looking at both. The switch `passTheTown` for a part of #195 is only in #205.
+- **Also for the next round:** the repair for F27 (a V-44 takes off again after landing).
+- **`t_supply_battle`:** the README no longer names this test, because its file has not landed. The file is in #205; the text in the README comes back with it.
