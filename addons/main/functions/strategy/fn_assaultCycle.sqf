@@ -96,8 +96,9 @@
  *   go in. AIC_ASSAULT_ABORT s after GO it is called off, unless it is
  *   getting somewhere: it is looked at every AIC_ASSAULT_STALL s (assault
  *   "look"), and goes on for one more such stretch when in the last one it
- *   had more blocks clear than ever before, or when fewer of the enemy were
- *   seen there than in the one before while it kept its strength; at most
+ *   had more blocks clear than ever before, or when it has somebody inside
+ *   and fewer of the enemy were seen there than in the one before while it
+ *   kept its strength; at most
  *   AIC_ASSAULT_LAST s and AIC_ASSAULT_BLOCK s for each block of a town.
  *   Called off, its groups regroup like an advised abort (below). Every abort (failed, shaken, advised)
  *   sets the objective's "failedUntil" AIC_ASSAULT_FAIL_COOLDOWN s ahead (no
@@ -582,43 +583,47 @@ private _fnc_regroupDest = {
 // is its time up (AIC_ASSAULT_ABORT s on the GO clock)? Not while it is getting somewhere. Every AIC_ASSAULT_STALL s
 // the last stretch is held against the ones before, by what he can know: the blocks his squads report clear, the
 // enemy seen at the place and his own men. It is the most of each stretch that counts: contacts come and go, and a
-// block that is clear may be lost again. Nobody seen at all is no sign that they get fewer. Assault "look":
+// block that is clear may be lost again. Fewer of the enemy count only with somebody of ours inside the place (else
+// nobody is there to see them), and nobody seen at all says nothing. Assault "look":
 // [stretch, most blocks clear before it, in it, most enemy power seen in the one before (-1: none yet), in it, own power at its start]
 private _fnc_timeUp = {
     params ["_assault", "_obj", "_members", "_goAge"];
-    private _blocks = count (_assault getOrDefault ["blocks", []]);
-    if (_goAge > AIC_ASSAULT_LAST + AIC_ASSAULT_BLOCK * _blocks) exitWith {true};
+    private _radius = _obj getOrDefault ["radius", 300];
+    private _clear = count (_assault getOrDefault ["cleared", []]);
     private _own = 0;
     {_own = _own + (_x getOrDefault ["power", 0])} forEach _members;
-    private _range = (_obj getOrDefault ["radius", 300]) + AIC_OBJ_THREAT_RANGE;
     private _seen = 0;
     {
         if (_x isEqualType createHashMap && {(time - (_x getOrDefault ["lastSeen", -1e6])) <= AIC_EST_FRESH}
-            && {((_x getOrDefault ["pos", [-1e6, -1e6]]) distance2D (_assault get "pos")) <= _range}
+            && {((_x getOrDefault ["pos", [-1e6, -1e6]]) distance2D (_assault get "pos")) <= _radius + AIC_OBJ_THREAT_RANGE}
             && {!((_x getOrDefault ["type", ""]) in ["HELI", "PLANE"])}) then {_seen = _seen + (_x getOrDefault ["power", 0])};
     } forEach (_cmd getOrDefault ["knownEnemies", []]);
     private _n = floor (_goAge / AIC_ASSAULT_STALL);
-    private _look = _assault getOrDefault ["look", []];
-    // (the clock starts anew with the first group near the place)
-    if (_look isEqualTo [] || {_n < (_look select 0)}) exitWith {
-        _assault set ["look", [_n, 0, count (_assault getOrDefault ["cleared", []]), -1, _seen, _own]];
-        _goAge > AIC_ASSAULT_ABORT
+    if !("look" in _assault) exitWith {
+        _assault set ["look", [_n, 0, _clear, -1, _seen, _own]];
+        _goAge >= AIC_ASSAULT_ABORT
     };
-    _look params ["_stretch", "_hadBefore", "_had", "_seenBefore", "_most", "_ownWas"];
-    _had = _had max (count (_assault getOrDefault ["cleared", []]));
-    if (_n == _stretch) exitWith {
-        _look set [2, _had];
-        _look set [4, _most max _seen];
+    private _blocks = count (_assault getOrDefault ["blocks", []]);
+    private _over = _goAge > AIC_ASSAULT_LAST + AIC_ASSAULT_BLOCK * _blocks;
+    (_assault get "look") params ["_stretch", "_hadBefore", "_had", "_seenBefore", "_most", "_ownWas"];
+    _had = _had max _clear;
+    if (_n <= _stretch && {!_over}) exitWith {
+        _assault set ["look", [_stretch, _hadBefore, _had, _seenBefore, _most max _seen, _ownWas]];
         false
     };
-    _assault set ["look", [_n, _hadBefore max _had, count (_assault getOrDefault ["cleared", []]), _most, _seen, _own]];
-    if (_goAge <= AIC_ASSAULT_ABORT) exitWith {false};
-    private _fewer = _seenBefore > 0 && {_most > 0} && {_most <= AIC_ASSAULT_FEWER * _seenBefore * ((_own / (_ownWas max 0.1)) min 1)};
-    if (_had <= _hadBefore && {!_fewer}) exitWith {true};
-    ["%1: assault on '%2' goes on after %3 s: %4 of %5 blocks clear at best (%6 before), %7 of the enemy seen there (%8 before), %9 of our own (%10)", [
-        _side, _assault getOrDefault ["id", ""], round _goAge, _had, _blocks, _hadBefore, _most toFixed 1, (_seenBefore max 0) toFixed 1, round _own, round _ownWas
+    _assault set ["look", [_n, _hadBefore max _had, _clear, _most, _seen, _own]];
+    if (_goAge < AIC_ASSAULT_ABORT) exitWith {false};
+    private _in = (_members findIf {
+        private _l = [_x get "group"] call AIC_fnc_groupLeader;
+        !isNull _l && {(_l distance2D (_assault get "pos")) < _radius}
+    }) >= 0;
+    private _fewer = _in && {_seenBefore > 0} && {_most > 0} && {_most <= AIC_ASSAULT_FEWER * _seenBefore * ((_own / (_ownWas max 0.1)) min 1)};
+    private _ends = _over || {_had <= _hadBefore && {!_fewer}};
+    ["%1: assault on '%2' after %3 s: %4 of %5 blocks clear at best (%6 before), %7 of the enemy seen there (%8 before), %9 of our own (%10 before), somebody inside %11: it %12", [
+        _side, _assault getOrDefault ["id", ""], round _goAge, _had, _blocks, _hadBefore, _most toFixed 1, (_seenBefore max 0) toFixed 1, round _own, round _ownWas,
+        _in, [["goes on", "gets nowhere"] select _ends, "has had its time"] select _over
     ]] call AIC_fnc_log;
-    false
+    _ends
 };
 
 // ATTACK orders for an objective still in the order queue are dropped when
@@ -1417,6 +1422,8 @@ private _started = 0;
         }) >= 0}) then {
             _assault set ["contactTime", time];
             _goAge = 0;
+            // (what was seen on the way there is not held against what is seen now)
+            _assault deleteAt "look";
         };
         // support by fire that fires: the groups on overwatch suppress the
         // defenders while the infantry goes in (AIC_fnc_suppressFor)

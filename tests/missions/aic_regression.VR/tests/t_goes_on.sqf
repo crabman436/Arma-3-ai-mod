@@ -1,6 +1,6 @@
 // an assault whose time is up goes on while it is getting somewhere (AIC_fnc_assaultCycle, assault "look"): one more
-// block clear than ever before, or fewer of the enemy seen there while it kept its own strength. One that stands still
-// ends as before, and none runs for ever
+// block clear than ever before, or fewer of the enemy seen there by somebody inside while it kept its own strength. One
+// that stands still ends as before, and none runs for ever
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "GOESON";
@@ -15,7 +15,7 @@ _town set ["owner", east];
 _town set ["urban", false];
 private _tid = _town get "id";
 private _tPos = _town get "pos";
-// (nobody moves: with the first squad near the town the clock would start anew)
+// (nobody moves: with the first assault squad near the town the clock starts anew)
 private _squads = [];
 for "_i" from 0 to 3 do { _squads pushBack ([west, [300, _i * 40] call AIC_T_at, 4] call AIC_T_squad) };
 { { _x disableAI "MOVE" } forEach units _x } forEach _squads;
@@ -26,10 +26,13 @@ private _gd = _c get "groupData";
 private _blocks = [];
 for "_i" from 0 to 11 do { _blocks pushBack [format ["go%1", _i], _tPos vectorAdd [(_i % 4) * 60 - 90, floor (_i / 4) * 60 - 60, 0]] };
 
-// an assault of four squads; each look: [s since it went in, enemy power seen at the town, blocks clear, power of each squad].
+// an assault of four squads, one of them inside the town and there to cover the others. Each look: [s since it went in,
+// enemy power seen at the town, blocks clear, power of each squad, role of the squad inside].
 // Returns the s at which it was called off, -1 when it is still under way
+private _inner = _squads select 3;
 private _fnc_run = {
-    params ["_looks", ["_large", false]];
+    params ["_looks", ["_large", false], ["_inside", true]];
+    { _x setPosATL ((if (_inside) then { _tPos } else { [300, 120] call AIC_T_at }) vectorAdd [_forEachIndex * 3, 30, 0]) } forEach units _inner;
     _c set ["assaults", createHashMap];
     { _town deleteAt _x } forEach ["failedUntil", "failReason", "attackBoost"];
     {
@@ -40,7 +43,8 @@ private _fnc_run = {
     { _a set _x } forEach [["state", "GO"], ["urban", false], ["hasInf", true], ["rolesTried", true], ["blocks", [[], +_blocks] select _large]];
     private _ended = -1;
     {
-        _x params ["_age", "_seen", ["_clear", 0], ["_power", 8]];
+        _x params ["_age", "_seen", ["_clear", 0], ["_power", 8], ["_role", "SBF"]];
+        _a set ["roles", createHashMapFromArray [[hashValue _inner, _role]]];
         _c set ["knownEnemies", [[], [createHashMapFromArray [
             ["pos", _tPos vectorAdd [0, 500, 0]], ["power", _seen], ["lastSeen", time], ["type", "INF"], ["airborne", false], ["group", grpNull]
         ]]] select (_seen > 0)];
@@ -69,6 +73,10 @@ _r = [[[10, 20], [500, 20, 1], [_half, 20, 1], [1500, 20, 0], [1600, 20, 1], [_u
 
 _r = [[[10, 20], [500, 20], [_half, 10], [1500, 10], [_up, 10], [2400, 10]]] call _fnc_run;
 [_id, _r == -1, format ["half as many of the enemy seen there as in the first quarter of an hour, all of our own still there: it goes on (%1)", _r]] call AIC_T_check;
+_r = [[[10, 20], [500, 20], [_half, 10], [1500, 10], [_up, 10]], false, false] call _fnc_run;
+[_id, _r == _up, format ["the same, but nobody of ours is inside to see them: called off (%1)", _r]] call AIC_T_check;
+_r = [[[10, 40, 0, 8, "ASSAULT"], [500, 20], [_half, 20], [1500, 20], [_up, 20]]] call _fnc_run;
+[_id, _r == _up, format ["twice as many were seen, but before the first of the assault got there: called off (%1)", _r]] call AIC_T_check;
 _r = [[[10, 20], [500, 20], [_half, 10], [1500, 10], [_up, 10, 0, 4]]] call _fnc_run;
 [_id, _r == _up, format ["half of our own are gone too: called off (%1)", _r]] call AIC_T_check;
 _r = [[[10, 20], [500, 20], [_half, 20], [1500, 5], [_up, 5]]] call _fnc_run;

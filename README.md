@@ -1702,10 +1702,10 @@ when its first assault group comes within 300 m of the objective's edge, at
 the latest 15 minutes after it went in. Its time is up after 30 minutes on that
 clock, but not while it is getting somewhere. It goes on for another 15 minutes
 if in the last 15 its squads have reported more blocks of the town clear than
-ever before, or if a good deal fewer of the enemy were seen there than in the 15
-minutes before, by more than the share of its own strength it has lost. After 45
-minutes it ends in any case, in a town 40 seconds later for each block (a large
-one with 49 blocks after about 78 minutes). A failed or called-off assault cancels
+ever before. It also goes on if it has somebody inside the place who sees at most
+70 % of the enemies seen there in the 15 minutes before (less, if it has lost
+strength itself). After 45 minutes it ends in any case, in a town 40 seconds later
+for each block (a large one with 49 blocks after about 78 minutes). A failed or called-off assault cancels
 the attack orders still waiting for that objective, and HQ says so ("Assault
 on X stalled - pulling back to rally and reorganize", "... called off - the attackers are
 shaken"); the place is then left alone for a while.
