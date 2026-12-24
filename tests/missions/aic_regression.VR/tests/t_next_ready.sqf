@@ -253,6 +253,8 @@ private _fnc_free = { // the two on their way in: free for another job?
     _walkers apply { _x in _p }
 };
 private _was1 = _pr getOrDefault ["strength", 1];
+private _without = [_set getOrDefault ["passTheTown", false], call _fnc_free];
+_set set ["passTheTown", true];
 private _free5 = [call _fnc_free, [1000] call _fnc_free, [_wants, AIC_CONSOLIDATE_WORN_AT - 0.05] call _fnc_free, [_wants, 1, false] call _fnc_free, call _fnc_free];
 _pr set ["strength", _was1];
 // (the same squads defend it, but from 300 m outside: nobody guards it yet)
@@ -260,6 +262,7 @@ private _fnc_guards = { { { _x setPosATL (_this vectorAdd [random 20, random 20,
 ((_main get "pos") vectorAdd [(_main get "radius") + 300, 0, 0]) call _fnc_guards;
 private _away = call _fnc_free;
 (_main get "pos") call _fnc_guards;
+[_id, _without isEqualTo [false, [false, false]], format ["with passTheTown as it comes nobody goes on before he has walked in (%1)", _without]] call AIC_T_check;
 // (the other one on its way in is the other half of its squad: they become one first, setting "wholeSquads")
 _set set ["wholeSquads", true];
 { (_x call _fnc_rec) set ["teamId", 902] } forEach _walkers;

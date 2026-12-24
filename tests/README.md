@@ -26,7 +26,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_city.Altis
 
-46 tests, 214 min.
+47 tests, 218 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -34,7 +34,6 @@ change needs: `python tests/choose-tests.py`.
 | t_blocks | 6.3 | a big garrison of a town: 24 squads and 14 vehicles hold Kavala, a third of them "the HQ" whose circle lies inside the town |
 | t_window_posts | ? | men in houses see out (setting "windowPosts", AIC_fnc_bestPost, AIC_fnc_lookOut): the positions six squads get in each of four places, with the setting (west) and without it (east), asked with a measure of its own: does a man ... |
 | t_role_posts | ? | who gets which place in a garrison (setting "rolePosts", AIC_fnc_manRole): a real squad of eight with two machine guns to man, the threat in the east |
-| t_launcher_posts | ? | an anti-tank man of a garrison goes where he can see the enemy's vehicle (setting "launcherPosts", AIC_fnc_launcherPosts): a real squad in the houses of Kavala, an armed APC on a street none of its launchers can see, though ... |
 | t_defence | 1.8 | the fight for a town block by block (AIC_fnc_townDefence): twelve squads and four car pairs hold Kavala; a strong force breaks into one outer block |
 | t_vehicle_posts | ? | garrison vehicles stay in their posts (setting "vehiclePostsFixed"): five cars and three Gorgons in Kavala, the commander's garrison steps every 28 s, an attack from the east that for a moment seems to come from the south |
 | t_field_of_fire | ? | posts of vehicles with room to shoot (setting "fieldOfFire"): the posts at the approaches and on the outposts of a city, two villages and the air base, as they were and with the clearer place near by; what three vehicles of ... |
@@ -74,13 +73,14 @@ change needs: `python tests/choose-tests.py`.
 | t_stragglers | 0.1 | men left behind by a ride (AIC_fnc_transportCycle): boarding has stalled for three minutes |
 | t_tow_ends | 0.5 | a tow that ends early (AIC_fnc_towCycle): the crew is under command again, whether it sat in the vehicle or stood beside it, also when the tower's crew is dead; the tower is as fast as before after another order and with a ... |
 | t_ambush | 11.5 | ambushes and mines (AIC_fnc_ambushCycle, AIC_fnc_ambushWatch, AIC_fnc_layMines, AIC_fnc_mineWatch): three squads hold a village with the enemy 3 km away |
+| t_ambush_lorries | ? | what an ambush is there for (AIC_fnc_ambushCycle, AIC_fnc_ambushWatch, AIC_fnc_layMines, AIC_fnc_stopsCars): the enemy's lorry with men aboard does not get through, and the team comes away |
 | t_ready | 5.0 | what a side holds when its commander starts (setting "readyFromStart", AIC_fnc_readyStart): a base and a town are dug in, mined and watched within two minutes, with the commander's own loop; a village with an enemy 900 m away ... |
 | t_stored_town | ? | a quiet village whose squads are all stored (AIC_fnc_cacheGroup: only their leaders stand there) still lays ambushes and sends out lookouts, with the engineer of a stored squad, and the men who come back find their squad ... |
 | t_pickup | 3.7 | two transport helicopters on a base with a helipad between them and a truck fetch squads some hundred metres away: each has to come to its pickup (the helicopters not down on the pad or beside each other) and take its squad ... |
 
 ## aic_regression.VR
 
-130 tests, 254 min.
+144 tests, 296 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -125,19 +125,20 @@ change needs: `python tests/choose-tests.py`.
 | t_arrive_together | ? | all who attack a place get to its assembly area at about the same time (setting "arriveTogether", AIC_fnc_setOutLater): in the battle final-long the attackers' own vehicles stood there 14 minutes before the first assault ... |
 | t_reports | 4.0 | late and rough reports (AIC_fnc_gatherIntel, setting "lateReports"): the commander hears of an enemy some time after a squad has seen him, roughly; never when the squad died first; at once from the squad at the HQ; old ... |
 | t_notes | ? | what a mission maker is told when something in his mission is wrong (AIC_fnc_checkSettings, AIC_fnc_checkMission, AIC_fnc_setSetting): the right name is in the note, the right value counts |
-| t_own_time | ? | a cycle with time of its own in each frame (setting "cycleSlice", AIC_fnc_runSteps): the steps that can stop half-way come to the same result in pieces, and with 60 busy scripts beside it the cycle is over within 3 s |
+| t_after_load | ? | after a saved game was loaded (AIC_fnc_afterLoad) |
 | t_scan | 0.2 | field glasses (AIC_fnc_scanGround): lookouts and scouts make out a squad on the move long before the engine's men would notice it; not behind them, less often when it lies still, and by night only near without night vision |
+| t_own_time | ? | a cycle with time of its own in each frame (setting "cycleSlice", AIC_fnc_runSteps): the steps that can stop half-way come to the same result in pieces, and with 60 busy scripts beside it the cycle is over within 3 s |
 | t_convoy | 2.2 | limited supplies (AIC_fnc_baseStock, AIC_fnc_convoyCycle): a base that runs low gets a convoy from the main base, not along a road with enemies near it; trucks and replacements draw on the store; what a lost truck carried is lost |
 | t_depots | ? | depots (AIC_fnc_depotCycle): stacks beside the supply spots show what a base has in store; they come and go with it, out of sight; one that is blown up takes its share with it; a convoy makes them grow; whoever takes the base ... |
 | t_column_turn | 1.1 | who waits for whom in a column (AIC_fnc_columnWatch): an assault that has its hour does not wait for a truck that still loads, and no further columns are made for it; a vehicle that waited behind another one drives on when ... |
-| t_wounded | 4.3 | badly wounded men (AIC_fnc_manHit, AIC_fnc_woundedCycle): one who is down leaves the squad, a medic gets him up again, without a medic he is bandaged, carried away from the enemy and fetched by a truck; untreated he dies |
+| t_wounded | 4.3 | badly wounded men (AIC_fnc_manHit, AIC_fnc_woundedCycle): one who is down leaves the squad, a medic gets him up again, without a medic he is bandaged, carried away from the enemy and fetched by a truck, but not out of a town ... |
 | t_wounded_edges | 0.2 | wounded men and prisoners whom something came between: their squad leaves command, the driver of their truck is killed, their squad gets a new order, they were on the march; the nearest man is busy with mines |
-| t_player_treats | 0.6 | a badly wounded man healed by somebody the commander does not know (a player, Zeus): he gets up and goes back to his squad, with no squad near into a group of his own; one nobody heals stays down. It also says whether the engine's own "HealSoldier" works on a man who is unconscious |
+| t_player_treats | ? | a badly wounded man (AIC_fnc_manDown) healed by somebody the commander does not know, a player or Zeus: he gets up and goes back to his squad, or is a group of his own when none is near (AIC_fnc_woundedCycle) |
 | t_wounded_point | 5.5 | the collecting point for the wounded (setting "woundedPoint", AIC_fnc_woundedPoint, AIC_fnc_woundedCycle, AIC_fnc_treatMan): three wounded men of two squads in an attack are carried to one place behind the assembly area and ... |
 | t_wounded_search | ? | a badly wounded man with nobody near him (AIC_fnc_woundedSearch): a medic comes from a squad 260 m away, one man at a time; not with the setting off, an enemy near him, a place of the enemy on the way or that squad under fire |
 | t_ammo | 1.5 | ammunition of squads (AIC_fnc_squadAmmo, AIC_fnc_squadAmmoCycle): a squad that has fired most of it counts for less, is not sent to attack without any, and gets it from the base or by truck |
 | t_ammo_attack | ? | a squad with little ammunition before an attack (setting "ammoBeforeAttack"): a truck comes to the assembly area and the assault waits for it, but never longer than for its last squads, not in a joint start, not once the guns ... |
-| t_repair_first | ? | a damaged vehicle before the next attack (setting "repairBeforeAttack", AIC_fnc_repairFirst): an APC that can be repaired is left out of the plan and is no ride, the squads go without it; not when nobody can repair it, when its place is attacked, ... |
+| t_repair_first | ? | a damaged vehicle before the next attack (setting "repairBeforeAttack", AIC_fnc_repairFirst): an APC in a place we hold, half broken, with a service point at the base: the plan leaves it out and the squads go without it, and ... |
 | t_truck_cargo | ? | what supply trucks have left when ACE3 has taken the game's cargo out of them (AIC_fnc_truckCargo) |
 | t_airdefence | 0.1 | air defences first (AIC_fnc_airDefenceCycle, AIC_fnc_airDefences): the commander remembers an anti-air vehicle and men with launchers; the gunship is kept away and the mortar fires on them, the vehicle first; past the men it ... |
 | t_guns | 2.4 | guns that move (AIC_fnc_moveGuns, AIC_fnc_counterBattery): a mortar and a self-propelled gun change position once their rounds are away and can fire again from there; the enemy's guns locate the place they fired from and shell it |
@@ -150,27 +151,31 @@ change needs: `python tests/choose-tests.py`.
 | t_help_moves | ? | help that gathers to retake a place (AIC_fnc_helpCycle) and finds the enemy at its assembly area gathers elsewhere (AIC_fnc_assaultCycle, setting "marchWhileScouting") |
 | t_second_line | ? | the next place after a loss (setting "secondLine", AIC_fnc_garrisonStatus, AIC_fnc_garrisonCycle), with the distances of a battle on Altis in which five squads stood in the main base, 3 km from Lakka, while it was attacked ... |
 | t_careful_counter | ? | the counter-attack after a loss (setting "carefulCounters", AIC_fnc_lostTo, AIC_fnc_allocateForces): the lost place is thought to be held by what its garrison had, less with time, until a scout has reported from there |
-| t_need_note | ? | what the strength an attack needs is made of, for the log (AIC_fnc_needNote): seen in the place, near it, older, farther out, remembered, assumed; the parts add up to what the need was worked out from |
+| t_need_note | ? | what the strength an attack needs is made of, for the log (AIC_fnc_needNote, objective "needFrom"): enemies seen in the place, near it, older sightings, men farther out who belong to the same group, what is remembered and ... |
+| t_spare_troops | ? | what no place needs joins the attacks (setting "spareTroopsAttack", AIC_fnc_allocateForces): 24 squads in a base that wants two |
 | t_hunt | 1.6 | somebody goes after an intruder (setting "huntIntruders", AIC_fnc_huntCycle / huntWatch): one enemy gun car drives into a base of ours |
-| t_hold_post | ? | groups told to hold (group variable "AIC_hold", AIC_fnc_holdPosts, AIC_fnc_holdPost) stay at their posts for ten minutes, near a base and far from one, while others attack and the base is attacked |
 | t_early_alarm | ? | the alarm comes early (setting "earlyAlarm") |
 | t_alarm_help | ? | what an alarm is answered with (setting "earlyAlarm", AIC_fnc_buildTargets): four squads gather 980 m from a village, one man of each has been seen |
 | t_keep_guns | ? | the guns of a place under attack stay manned (setting "keepGunsManned", AIC_fnc_manGuns / AIC_fnc_manGun): two squads hold a town with two machine guns, the first one mans both |
 | t_keep_posts | ? | a place that gives squads away keeps its posts (setting "keepPosts"): a village in alarm asks for help, six squads stand in the base, the three with posts nearer to the village than the three patrols |
+| t_hold_post | ? | groups told to hold (group variable "AIC_hold", AIC_fnc_holdPosts, AIC_fnc_holdPost): ten minutes of a commander with everything on that gives orders |
 | t_take_over | ? | a town just taken (setting "takeOver"): the garrison mans the two machine guns the enemy left behind, not the one in which an enemy still sits, and digs in once nobody has seen an enemy near it for two minutes |
 | t_settle_in | ? | a town just taken (setting "settleIn"): its garrison is named at once, three whole squads of the eight in it, the worn one first |
-| t_patrol_share | ? | how many squads of a place patrol (setting "garrisonPatrols"): towns of two, three, four and eight squads, one with three cars and a squad and one with two tanks and two squads, by the number 3, 7 and 0, and who goes out again after an alarm |
+| t_patrol_share | ? | how many squads of a place patrol (setting "garrisonPatrols"): towns of two, three, four and eight squads |
+| t_settle_armour | ? | a town just taken keeps armour of its own (setting "settleArmour"): of three IFVs and a tank in it two IFVs stay with the garrison, the others are free for the next attack |
 | t_postures | 0.1 | the postures of the front (AIC_fnc_frontPostures): a village that cannot be held is given up under smoke, a base never is, a pressed garrison holds, a weak enemy place is attacked although the army defends |
 | t_contested | 0.0 | a town of ours that is being fought over (contested: no owner, so no entry in the garrisons) keeps its garrison and its vehicles: another place that is short of men gets them from a quiet one |
 | t_command_post | 1.1 | the headquarters as a place (setting "commandPost", AIC_fnc_commandPost): it stands from the start with two men of the garrison, without it orders and reports are slow, and a new one is set up after a while, elsewhere when ... |
 | t_arrive | 4.9 | men sent to garrison positions stay there from the moment they arrive, also when no commander cycle looks for a minute (AIC_fnc_postWatch), and go back to them after a fight |
 | t_withdrawal | 1.4 | a planned withdrawal (AIC_fnc_frontPostures, setting "plannedWithdrawal"): an army on the defensive leaves an outlying village before a much stronger enemy is there, a rear guard stays and follows; not while it attacks, never ... |
 | t_feint | 2.5 | a feint (AIC_fnc_feintCycle): while the main attack is on its way two squads show themselves at another enemy place, fire at it and do not go in; the enemy's planner sends men there; it ends with the operation, with losses ... |
+| t_feint_stays | ? | a feint shows itself and stays where it is (AIC_fnc_feintCycle): a car with a machine gun and a squad fire at the place from their distance, at an enemy who fires back, and neither goes for him |
 | t_surrender | 3.8 | surrender (AIC_fnc_surrenderCycle): a broken squad gives up only when it is surrounded by a much stronger enemy and its rifles are empty; nobody shoots the prisoners; the captor's truck brings them to his base, or their own ... |
-| t_prisoners_left | 0.3 | prisoners whose captor goes (AIC_fnc_removeCommander): another commander has them, with none left they are free; freed by a squad that nobody commands (as by a player) they are a squad of their own again, not part of his (AIC_fnc_surrenderCycle) |
+| t_prisoners_left | ? | prisoners whose captor's commander is removed (AIC_fnc_removeCommander): another commander has them, with none left they are free |
 | t_hc | 0.0 | headless clients (runner HC=N): a commanded squad is handed to a headless client, the commander's commands reach it (AIC_fnc_do), its events come back (AIC_fnc_hcAttach -> AIC_fnc_groupEvent) and so does what it sees ... |
 | t_hc_march | 0.1 | F16 (runner HC=N): a group handed to a headless client in the middle of a long move is back on the march there; a new order in between is respected |
 | t_hc_fire | ? | steadyMarch with a squad on a headless client (runner HC=1): the client's event handlers are the only ones that hear the shots, its squad the only one that knows the enemy 1. fire from 350 m: the squad marches on 2. a shot ... |
+| t_hc_two | ? | two headless clients (runner HC=2): how the squads are shared out, nobody goes to and fro, what a client gets that comes late, and what becomes of squads, orders and posted men when one client drops out (it is really kicked) |
 | t_hc_steps | 7.9 | steps 11 to 27 with a headless client (runner HC=1): 0 |
 | t_hc_third | ? | squads that change to a headless client while something else happens to them (runner HC=1): 1. a squad with a truck behind it (setting "walkFirst") and a car whose way round the enemy is still looked for stay on the server ... |
 | t_player | 0.0 | real players (runner HC=N): the headless client takes over a soldier (selectPlayer), the server then sees a player in him |
@@ -178,10 +183,12 @@ change needs: `python tests/choose-tests.py`.
 | t_cache | 0.1 | unit caching (AIC_fnc_cacheCycle / cacheGroup / uncacheGroup): a parked squad far from everybody is stored (the leader stays, damage off), keeps its power, comes back whole where it stood when an enemy comes near, and an ... |
 | t_stored | 0.3 | squads stored while nobody is near (AIC_fnc_cacheGroup: only the leader stands there) are still whole squads: their men hold the place, are not replaced as dead, get ammunition, keep their vehicle, their trade and their ... |
 | t_fort_late | ? | a place that got nothing when the objects were shared out at the start (AIC_fnc_fortShares) is dug in once it matters (AIC_fnc_fortifyCycle): the town in front of it falls, or somebody is ordered to defend it |
+| t_fort_unseen | ? | a place digs in while a player looks on (AIC_fnc_fortifyCycle, AIC_fnc_unseen): nothing appears before his eyes |
 | t_assault | 10.9 | an assault from plan to capture with the real commander loop: a west commander with five squads takes an east-held place (one squad dug in) |
 | t_armour_pairs | 5.2 | armour in twos (setting "armourPairs", AIC_fnc_armourPair, AIC_fnc_followWatch): two tanks of an assault stay together and near the place only one of them moves at a time, on the way to overwatch and behind a squad; and a ... |
 | t_posts | 1.1 | layered garrisons (AIC_fnc_garrisonLayout / garrisonPost / garrisonVehicles / monitorVehiclePosts): a small place is one area; a large one is held in a belt and a core, every infantry group at a post of its own; every vehicle ... |
 | t_post_run | ? | men on their way to their positions run there also in a fight (AIC_fnc_postRun, setting "runToPosts"): two squads in COMBAT, four men of each sent to a position 120 m away, with the setting on (west) and off (east) |
+| t_launcher_posts | ? | an anti-tank man of a garrison goes where he can see the enemy's vehicle (setting "launcherPosts", AIC_fnc_launcherPosts): a real squad in a house on open ground, a wall of containers in front of it, an armed APC 120 m behind ... |
 | t_trade | 0.1 | squads sent into a large town do not walk past each other: 14 squads that stand all over a town get the order to hold it (the town is made up: 25 blocks of 130 m, there is no house on this map) |
 | t_recover | 0.1 | recovery of broken groups (AIC_fnc_rallySpot / recoverCycle / refillGroup): a squad that breaks falls back to a spot a kilometre from the threat, gathers there, is picked up by a truck from the base and taken home, and its ... |
 | t_lz | 0.1 | landing zones of two helicopter rides stay apart (AIC_fnc_orderTransport): two squads 40 m apart ordered to the same town get two helicopters (the second does not fit on the first), and the second ride's pickup and drop LZs ... |
@@ -199,8 +206,8 @@ change needs: `python tests/choose-tests.py`.
 | t_i05_loadout | 0.0 | I05: per-vehicle loadout cache invalidation and refresh across same-class vehicles |
 | t_other_mods | ? | Vehicles, guns and ammunition are told apart by their config, not by the names the game's own classes have: the answers for the game's own ones first, then for other mods if they are loaded |
 | t_setidle | 0.0 | AIC_fnc_setIdle clears task-scoped recovery and recon fields alongside standard task state |
-| t_mines_end | ? | the engineer of an ambush (AIC_fnc_layMines) lays no more mines and comes along when his squad gets another order, leaves command, or opens fire |
 | t_letgo | 0.7 | a group that leaves command while a script of its own leads it is let go (AIC_fnc_letGo), and an order is given in one frame (AIC_fnc_issueOrder) |
+| t_mines_end | ? | the engineer of an ambush lays its mines one after the other (AIC_fnc_layMines), a minute or more |
 | t_module | ? | the Eden modules, the way a mission maker starts the mod (AIC_fnc_moduleCommander, AIC_fnc_moduleObjective, AIC_fnc_moduleAttr): every attribute reaches its setting, the defaults in Eden are those of the mod, a synchronised ... |
 | t_qrf | ? | who is the quick-reaction force of a base, and how long (AIC_fnc_garrisonQrf, settings "useQRF", "qrfMinVehicleGroups", "qrfKeepTime") |
 | t_spread | ? | squads that bunch up spread out (AIC_fnc_spreadCycle, setting "spreadGroups") |
@@ -220,8 +227,6 @@ change needs: `python tests/choose-tests.py`.
 | t_teams_home | ? | men sent out from their squad (ambush, lookouts) who have had enough go back to it (setting "teamsGoHome", AIC_fnc_teamGoesHome): a team of four 500 m outside a place of ours loses two men |
 | t_asks_again | ? | a new order that comes in while one of the scripts that lead single men sleeps: AIC_fnc_lifeWatch (men off duty sit down) and AIC_fnc_searchHouses (a team goes from room to room) ask again before they give the next command |
 | t_rally_intel | 0.3 | where a broken group falls back to (AIC_fnc_rallyPoint / rallySpot): to its own HQ, also when that is threatened or it stands in it, not through the enemy to a held place beyond him; a recon's crew is not marked as passengers ... |
-| t_fort_unseen | ? | a place digs in while a player looks on (AIC_fnc_fortifyCycle): what he could see waits, after five minutes only what is near him does, and nothing is dropped for it |
-| t_dropped | ? | dropped weapons: a dead man's rifle lies beside him in an object of its own |
 | t_soak | 4.1 | soak: two live commanders with bases, objectives and mixed forces fight for AIC_T_SOAK s (default 240); the runner greps the RPT for script errors |
 
 ## aic_scenarios.Stratis

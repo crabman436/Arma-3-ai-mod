@@ -218,6 +218,9 @@ createHashMapFromArray [
     // garrison, and set out when the time is over (AIC_fnc_briefHolders, AIC_fnc_queueOrder);
     // off: the delay of their order begins only then
     ["briefWhileHolding", true],
+    // on, with briefWhileHolding: a fresh squad still outside a place just taken goes on at once when those
+    // inside are the garrison it wants (AIC_fnc_briefHolders); off: it walks in first and holds it too
+    ["passTheTown", false],
     // on: what no place needs joins the attacks, the share kept back from them is measured by what the
     // places held want as garrison (AIC_fnc_allocateForces); off: it is a fixed share of the army
     ["spareTroopsAttack", false],
