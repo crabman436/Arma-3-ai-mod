@@ -374,6 +374,9 @@ Known limits:
   give covering fire, the general counts them a little too weak, and a squad
   placed in the same group as one of them becomes a group of its own. (What
   follows from the unseen gun is read in the code, not tried in the game.)
+- A V-44 can take off again by itself soon after it has landed at an airfield
+  at the end of a ride, and then flies straight on for up to 15 minutes. This
+  happened in two of our test runs of a whole ride.
 
 ## Using it in Eden (modules)
 
