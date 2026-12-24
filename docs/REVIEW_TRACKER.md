@@ -2893,7 +2893,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 
 **Cause:** when the scout had reported, the squads of the main attack were free for anything again. The attack needed 12 power, two free squads made 9, and the strongest squad stood at the base as its guard. So the free ones went to an empty hamlet and an empty camp one after the other, the main attack never had its men, ended as "stalled" after ten minutes and was left alone for a quarter of an hour.
 
-**Repair:** only for an army of up to `AIC_SMALL_ARMY` power (about five squads) that would have enough with everybody, and whose known enemy is less than half as strong: while its main attack lacks men nobody is sent anywhere else (`AIC_fnc_allocateForces`). After `AIC_OP_SHORT_WAIT` s its bases give their guard as well (`AIC_fnc_garrisonStatus`), unless an enemy who counts is near one (`AIC_BASE_GIVES_THREAT`). A `garrison` the mission maker has set stays. Larger armies plan as before.
+**Repair:** only for an army of up to `AIC_SMALL_ARMY` power (about five squads) that would have enough with everybody, and whose known enemy is less than half as strong: while its main attack lacks men nobody is sent anywhere else (`AIC_fnc_allocateForces`). After `AIC_OP_SHORT_WAIT` s its bases give their guard as well (`AIC_fnc_garrisonStatus`), unless an enemy who counts is within `AIC_BASE_GIVES_NEAR` m of one (`AIC_BASE_GIVES_THREAT`). A `garrison` the mission maker has set stays. Larger armies plan as before.
 
 **Acceptance checks for closure:**
 
@@ -2905,6 +2905,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created → OPEN | Not repaired. |
 | 2026-12-24 | Claude (Opus 5.6) | OPEN → IN_REVIEW | `t_sit_main_short`: three rows red before, green after. `aic_play.Stratis` twice for 20 minutes: both times the west attacked Agia Marina (minute 10 and minute 12), in the first one it had cleared 2 of 14 blocks at the end, in neither was the place taken by then. |
+| 2026-12-24 | Claude (Opus 5.6) | Repair completed | In a third battle the watcher stopped after 11 minutes: no attack for 462 s with 27 men against 16. The base had given its guard and taken it back 30 s later, because enemies who fought a kilometre away at the place in front of it counted as near (1500 m). Now only those within 800 m do. `t_sit_main_short` has a row for it: red before, green after. |
 
 <a id="f39"></a>
 
