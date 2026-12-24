@@ -6,12 +6,14 @@
         extraction of step 2a from AIC_fnc_garrisonCycle). Keeps existing QRF
         roles while valid, clears invalid ones (or all when "useQRF" is off),
         and assigns each held base with at least "qrfMinVehicleGroups" fit
-        MOTOR / MECH groups its strongest ready vehicle group (record
-        "qrfSince": since when). For "qrfKeepTime" s it keeps the role also
-        when fewer of them are left there. While a place within its reach
-        (AIC_QRF_RANGE) asks for help (objective "helpAsked", younger than
-        AIC_ALARM_TIME) one such group is enough. A hunt at its own base
-        (AIC_fnc_huntCycle, record "hunt") is part of its job.
+        MOTOR / MECH / ARMOR groups its strongest ready MOTOR / MECH group
+        (record "qrfSince": since when). Tanks count, they defend the base
+        meanwhile, but are never the QRF themselves. For "qrfKeepTime" s it
+        keeps the role also when fewer of them are left there. While a place
+        within its reach (AIC_QRF_RANGE) asks for help (objective
+        "helpAsked", younger than AIC_ALARM_TIME) one such group is enough.
+        A hunt at its own base (AIC_fnc_huntCycle, record "hunt") is part of
+        its job.
 
     Parameters:
         0: HASHMAP - commander
@@ -70,8 +72,8 @@ private _fnc_atObjective = {
 };
 
 // a base keeps a QRF only while it has at least "qrfMinVehicleGroups"
-// motorised / mechanised groups of its own there (a lone APC is not held
-// back from the attacks for it)
+// motorised / mechanised / tank groups of its own there (a lone APC is not
+// held back from the attacks for it)
 private _qrfMin = round (([_cmd, "qrfMinVehicleGroups"] call AIC_fnc_getSetting) max 1);
 // (a place near by asks for help, AIC_fnc_buildTargets: then the only one goes too)
 private _asking = _homes select { (time - (_x getOrDefault ["helpAsked", -1e6])) < AIC_ALARM_TIME };
@@ -97,7 +99,8 @@ private _bestVehByBase = createHashMap;
     if (_role isEqualTo "QRF") then { _qrfEntries pushBack _x; };
     private _home = _rec getOrDefault ["home", ""];
     if !(_home in _baseSet) then { continue };
-    if !((_rec getOrDefault ["type", ""]) in ["MOTOR", "MECH"]) then { continue };
+    private _type = _rec getOrDefault ["type", ""];
+    if !(_type in ["MOTOR", "MECH", "ARMOR"]) then { continue };
     private _task = _rec getOrDefault ["task", "IDLE"];
     if (!(_task in ["IDLE", "DEFEND", "PATROL", "REINFORCE"]) && { !([_rec, _home] call _fnc_hunts) }) then { continue };
     if ((_rec getOrDefault ["transportOnly", false]) isEqualTo true) then { continue };
@@ -114,7 +117,8 @@ private _bestVehByBase = createHashMap;
         || { [_grp, _objById get _home] call _fnc_atObjective };
     if (!_atBase) then { continue };
     _vehCounts set [_home, (_vehCounts getOrDefault [_home, 0]) + 1];
-    if (_useQRF && { _role isNotEqualTo "QRF" } && { _task in _settleTasks } && { !((hashValue _grp) in _queued) }) then {
+    // (a tank counts, but stays for the attacks and the defence of the base)
+    if (_useQRF && { _type isNotEqualTo "ARMOR" } && { _role isNotEqualTo "QRF" } && { _task in _settleTasks } && { !((hashValue _grp) in _queued) }) then {
         private _power = _rec getOrDefault ["power", 0];
         if !(_power isEqualType 0) then { _power = 0; };
         private _curBest = _bestVehByBase getOrDefault [_home, [-1, []]];

@@ -366,8 +366,9 @@ createHashMapFromArray [
     ["blackout", true],
     ["handFlares", true],
     ["useQRF", true],
-    // a base keeps a quick-reaction force only while this many motorised /
-    // mechanised groups are at home there: a lone APC joins the attacks instead
+    // a base keeps a quick-reaction force only while this many motorised, mechanised
+    // or tank groups are at home there: a lone APC joins the attacks instead. The
+    // force itself is never a tank
     ["qrfMinVehicleGroups", 2],
     // and it keeps the job for this long (s) once it has it, also when some of them leave (0 = not)
     ["qrfKeepTime", 600],
