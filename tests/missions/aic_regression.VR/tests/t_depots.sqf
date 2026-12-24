@@ -43,6 +43,22 @@ private _fnc_store = { params ["_n", ["_what", _things]]; { ((_front get "depot"
 private _has = 0;
 private _fnc_has = { params ["_cmd", "_o", "_w"]; [_cmd, _o, _w, 0] call AIC_fnc_baseStock };
 
+// --- nobody drives to a base for what it has not got ------------------------------------------
+// (a service point as a fortified place has one, with its own name for the ammunition)
+(_c get "settings") set ["supplyPoints", true];
+_front set ["fort", createHashMapFromArray [["service", _pos vectorAdd [0, -60, 0]], ["serviceHas", ["fuel", "Ammo", "repair"]]]];
+private _fnc_offers = { private _p = ([_c] call AIC_fnc_supplyPoints) select { (_x select 3) isEqualTo "FORT" }; if (_p isEqualTo []) then { [] } else { (_p select 0) select 1 } };
+private _all3 = call _fnc_offers;
+{ [_c, _front, _x, 1000] call AIC_fnc_baseStock } forEach ["fuel", "ammo"];
+private _one = call _fnc_offers;
+(_c get "settings") set ["limitedSupplies", false];
+private _free3 = call _fnc_offers;
+[_id, _all3 isEqualTo ["fuel", "ammo", "repair"] && { _one isEqualTo ["repair"] } && { _free3 isEqualTo _all3 }, format ["the service point of a base offers %1, with fuel and ammunition used up %2, without limited supplies %3", _all3, _one, _free3]] call AIC_T_check;
+{ _x params ["_k", "_v"]; (_c get "settings") set [_k, _v] } forEach [["limitedSupplies", true], ["supplyPoints", false]];
+_front deleteAt "fort";
+_front deleteAt "stock";
+([_front] call AIC_fnc_depotAt) set ["stock", createHashMap];
+
 // --- as many as the store is worth -----------------------------------------------------------
 private _first = [_c] call AIC_fnc_depotCycle;
 [_c] call _fnc_settle;

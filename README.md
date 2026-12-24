@@ -2417,6 +2417,8 @@ than 25 % fuel, or most magazines empty. How it gets it depends on what it is:
   the order they had. Only one group at a time leaves a town or village for
   this, and no point with enemies known within 400 m is used. Service points
   (see above) and the map's fuel stations in places the side holds count too.
+  A base is not driven to for something its store has run out of (`limitedSupplies`);
+  what stands beside its service point is still served there, step by step.
 - **The trucks come to aircraft on the ground**, to vehicles that can't move or
   have no fuel, and to vehicles with no supply point in reach. Several trucks
   come to an aircraft at once when they carry different things. They stop
