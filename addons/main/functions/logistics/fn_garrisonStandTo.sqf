@@ -8,7 +8,8 @@
         posts, and awake calm INF DEFEND groups whose assigned
         sector faces away (> 110 deg off) shift to cover an unguarded threatened
         sector (rate-limited by "standToTime" > 180 s; one with a man at a
-        gun only when no other can, setting "keepPosts"). When calm again,
+        gun only when no other can, setting "keepPosts": the side may stay
+        covered from 75 to 110 deg off then). When calm again,
         stood-to groups resume their prior task ("standToFrom": the one they
         had when they first stood to; a patrol moved to another side during
         the alert still goes back on patrol), a patrol only while enough other
@@ -249,6 +250,9 @@ private _fnc_side = {
                                 && { (_or getOrDefault ["task", ""]) in ["DEFEND", "PATROL"] }
                                 && { (_or getOrDefault ["objective", ""]) isEqualTo _home }
                                 && { (_or getOrDefault ["home", ""]) isEqualTo _home }
+                                // (one on DEFEND turns round only from a sector here)
+                                && { (_or get "task") isEqualTo "PATROL" || { (_or getOrDefault ["defendSectorObj", ""]) isEqualTo _home && { (_or getOrDefault ["defendSector", -1]) >= 0 } } }
+                                && { !((hashValue _og) in _queued) }
                                 && { ([_or] call AIC_fnc_postsHeld) < 2 }
                                 && { [_og] call AIC_fnc_mayTake }
                             }) >= 0;
