@@ -123,20 +123,22 @@ if (isNull _near) then {
 };
 
 // --- digging in ---------------------------------------------------------------------------------------------
-// (the town is 100 m in radius) an enemy so far away, seen so many s ago -> objects made
+// (the town is 100 m in radius) an enemy so far away, seen so many s ago; the squad was shot at, and saw somebody -> objects made
 private _fnc_dig = {
-    params ["_on", "_ago", ["_m", 300], ["_fight", 1e6]];
-    _rec set ["lastEngaged", time - _fight];
+    params ["_on", "_ago", ["_m", 300], ["_fight", 1e6], ["_saw", 1e6]];
+    _rec set ["lastHit", time - _fight];
+    _rec set ["lastEngaged", time - (_fight min _saw)];
     _set set ["takeOver", _on];
     [_pos getPos [_m, 90], _ago] call _fnc_known;
     _c set ["fortifyTime", -1e6];
     [_c] call AIC_fnc_fortifyCycle
 };
-private _made = [[false, 180], [true, 60], [true, 180, 300, 20], [true, 180]] apply { _x call _fnc_dig };
+private _made = [[false, 180], [true, 60], [true, 180, 300, 20], [true, 180], [true, 180, 300, 1e6, 20]] apply { _x call _fnc_dig };
 [_id, (_made select 0) == 0, format ["off: an enemy seen 3 minutes ago keeps it from digging in (%1 objects)", _made select 0]] call AIC_T_check;
 [_id, (_made select 1) == 0, format ["on: so does one seen a minute ago (%1 objects)", _made select 1]] call AIC_T_check;
 [_id, (_made select 2) == 0, format ["on: so does a fight 20 s ago (%1 objects)", _made select 2]] call AIC_T_check;
 [_id, (_made select 3) > 0, format ["on: one seen 3 minutes ago does not (%1 objects)", _made select 3]] call AIC_T_check;
+[_id, (_made select 4) > 0, format ["on: nor does a squad that saw somebody far off 20 s ago and was not shot at (%1 objects)", _made select 4]] call AIC_T_check;
 private _far = [true, 10, 600] call _fnc_dig;
 [_id, _far > 0, format ["on: nor does one seen just now 600 m away (%1 objects)", _far]] call AIC_T_check;
 // (the whole plan: the guns it has taken over are not cleared away)
