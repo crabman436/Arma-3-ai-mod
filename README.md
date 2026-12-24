@@ -1413,7 +1413,8 @@ truck nobody has got off yet for a squad that is still aboard. If that is more t
 garrison can meet, the place asks for help, and he sends what is missing from the places
 near by that can spare it, for as long as those squads are still seen there. For a single
 squad nobody comes, nor for enemies who stand in a place of their own, nor for the last ones
-inside a town that has just been taken.
+inside a town that has just been taken. When two places report the same squads, only the one
+they are nearer to asks for help against them.
 
 When a threat cluster comes within 800 m of a garrisoned objective's edge, the
 garrison **stands to**. Its patrols come in and take positions facing the

@@ -769,7 +769,6 @@ Notes of the readers of this day. None has a record in the tracker, and most wer
 - The losses of an operation count dead men and prisoners, not the badly wounded.
 - With exactly enough spare men for an ambush, the last launcher of a place goes along too. The mines of an ambush were missed in 4 of 7 runs.
 - When an assault is called off altogether, helicopters already in the air fly on (#208 only covers an hour that is taken back).
-- Two towns in alarm count the same enemies.
 - Most enemy squads are in nobody's view: in the last battle 18 % of those 600 to 1000 m away could be seen by anybody, and the commander knew of 6 %.
 
 **Orders**
