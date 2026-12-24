@@ -828,7 +828,7 @@ is parked again.
 | `"frontTownsFirst"` | true | an operation goes for the places in front before those behind another place the enemy holds, and an attack on a place whose holder is not known counts as under way only once it has gone in (`AIC_fnc_operationCycle`) |
 | `"keepPressure"` | true | the next aim is chosen and the reserve kept for it while the main attack goes well; after a success the next attack follows as one force with fresh troops, the worn ones rest |
 | `"briefWhileHolding"` | true | those who hold the place just taken, except its garrison, are told of the next operation meanwhile (`AIC_fnc_briefHolders`) |
-| `"passTheTown"` | false | needs `"briefWhileHolding"` and `"manageGarrisons"`: a fresh squad still outside a place just taken goes on at once when those inside are the garrison it wants (record `"passes"`, `AIC_fnc_briefHolders`) |
+| `"passTheTown"` | false | needs `"briefWhileHolding"` and `"manageGarrisons"`: a fresh squad still outside a place just taken goes on at once when those inside are the garrison it wants (record `"passes"`, `AIC_fnc_briefHolders`); with `"settleIn"` the others are free on their way in without it (record `"rests"`) |
 | `"spareTroopsAttack"` | false | what no place held wants as garrison joins the attacks: the share kept back is measured by the garrisons (`AIC_fnc_allocateForces`) |
 | `"stagedAssaults"` | true | ground attacks on objectives gather in an assembly area first and come in on a broad front |
 | `"spreadGroups"` | true | infantry groups that bunch up are spread out |
