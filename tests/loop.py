@@ -198,6 +198,13 @@ def group(tests: list, picked: list, ranked: list) -> list[tuple[str, list]]:
 
 def plan(level: str, tests: list, ranked: list, planning: bool, mod_changed: bool, only: list[str] | None = None) -> Plan:
     out = Plan()
+    every = tests
+    if not only and level != "full":
+        # (a whole battle is for full, or --only: also when the change is in the battle's own file)
+        tests = [t for t in tests if t.name not in LONG_SOAKS]
+        out.not_run += [(t.name, "a changed test, but a whole battle: full, or --only") for score, t, _ in ranked
+                        if score >= 100 and t.name in LONG_SOAKS and not (level == "merge" and (t.mission, t.name) == BATTLE)]
+        ranked = [r for r in ranked if r[1].name not in LONG_SOAKS]
     if only:
         wanted = [t for t in tests if t.name in only]
         out.refused = [f"{n}: no test of this name" for n in only if n not in {t.name for t in wanted}]
@@ -224,7 +231,7 @@ def plan(level: str, tests: list, ranked: list, planning: bool, mod_changed: boo
     battle = [t for t in picked if (t.mission, t.name) == BATTLE]
     if level == "merge":
         if not only:
-            battle = [t for t in tests if (t.mission, t.name) == BATTLE]
+            battle = [t for t in every if (t.mission, t.name) == BATTLE]
             if not battle:
                 out.notes.append(f"there is no {BATTLE[0]} {BATTLE[1]}: no battle")
         picked = [t for t in picked if t not in battle]

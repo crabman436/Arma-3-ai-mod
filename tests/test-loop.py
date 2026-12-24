@@ -248,6 +248,19 @@ class Planning(unittest.TestCase):
         runner = [s for s in todo.steps if s.how == "runner"]
         self.assertEqual([(s.needs, s.names) for s in runner], [("HC=1", ["t_hc", "t_part"])])
 
+    def test_a_whole_battle_is_for_full_also_when_its_file_changed(self):
+        battles = [t for t in self.tests if t.name in ("t_battle", "t_play")]
+        self.ranked = [(100.0, t, []) for t in battles] + self.ranked
+        todo, names = self.names("quick")
+        self.assertFalse({"t_battle", "t_play"} & set(names))
+        self.assertLessEqual({"t_battle", "t_play"}, {n for n, _ in todo.not_run})
+        todo, names = self.names("merge")
+        self.assertNotIn("t_battle", names)
+        self.assertEqual((names.count("t_play"), todo.steps[-1].soak), (1, loop.BATTLE_SOAK))
+        self.assertIn("t_battle", {n for n, _ in todo.not_run})
+        todo, names = self.names("quick", only=["t_battle"])
+        self.assertEqual((names, todo.steps[0].soak), (["t_battle"], loop.LONG_SOAKS["t_battle"]))
+
     def test_only(self):
         todo, names = self.names("quick", only=["t_long", "t_nothing"])
         self.assertEqual(names, ["t_long"])
