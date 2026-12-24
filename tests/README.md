@@ -52,6 +52,7 @@ change needs: `python tests/choose-tests.py`.
 | t_safe_road | 4.8 | roads round the places the enemy holds (setting "safeRoads", AIC_fnc_safeRoads): a truck with a squad, an armed car and a truck for the wounded go from the airfield to a place 2 to 4 km away |
 | t_shut_road | 0.5 | no road to an attack but past other places the enemy holds (setting "shutRoads", AIC_fnc_safeRoads): the map of the battle in which five gun cars were lost that way |
 | t_safe_waiting | ? | no road but past places the enemy holds, for drives that can wait (setting "safeWaiting", AIC_fnc_safeRoads): the map of t_shut_road, where every road from the airfield to a spot behind Stavros and Lakka leads past one of them |
+| t_near_reserve | ? | a reserve close behind the front (setting "nearReserve", AIC_fnc_nearReserve), with the towns of a battle in which Athira fell while 16 squads stood in a place 4.7 km away: 20 squads hold Athira, Lakka, Stavros and Neochori ... |
 | t_secure | 12.6 | a place just taken (setting "secureCaptured", AIC_fnc_secureCycle): its buildings are searched, the defence faces the way the enemy went, a worn-out squad is relieved |
 | t_escort | ? | an armed vehicle goes with a supply convoy (setting "convoyEscorts", AIC_fnc_escortFor / escortWatch): it drives ahead, and in an ambush it fights while the truck turns round |
 | t_life | ? | a quiet garrison (setting "garrisonLife", AIC_fnc_garrisonLife / lifeWatch): half of the squad off duty, a pair in the streets, everybody back at his post at an alarm |
@@ -219,6 +220,7 @@ change needs: `python tests/choose-tests.py`.
 | t_asks_again | ? | a new order that comes in while one of the scripts that lead single men sleeps: AIC_fnc_lifeWatch (men off duty sit down) and AIC_fnc_searchHouses (a team goes from room to room) ask again before they give the next command |
 | t_rally_intel | 0.3 | where a broken group falls back to (AIC_fnc_rallyPoint / rallySpot): to its own HQ, also when that is threatened or it stands in it, not through the enemy to a held place beyond him; a recon's crew is not marked as passengers ... |
 | t_fort_unseen | ? | a place digs in while a player looks on (AIC_fnc_fortifyCycle): what he could see waits, after five minutes only what is near him does, and nothing is dropped for it |
+| t_dropped | ? | dropped weapons: a dead man's rifle lies beside him in an object of its own |
 | t_soak | 4.1 | soak: two live commanders with bases, objectives and mixed forces fight for AIC_T_SOAK s (default 240); the runner greps the RPT for script errors |
 
 ## aic_scenarios.Stratis

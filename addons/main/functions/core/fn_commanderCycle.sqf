@@ -133,6 +133,8 @@ private _fnc_piece = {
 // 8. plan and orders. Garrison homes first (homes only, no orders), so the
 // planner sees which groups hold a garrison even on the very first cycle
 [_cmd, true] call AIC_fnc_garrisonCycle; if (_prof) then { ["garrisonHomes"] call _fnc_prof; };
+// squads that wait close behind the front, and go in when the place there will not hold
+[_cmd] call AIC_fnc_nearReserve; if (_prof) then { ["nearReserve"] call _fnc_prof; };
 private _plan = [_cmd] call AIC_fnc_allocateForces;
 if (isNil "_plan" || { !(_plan isEqualType []) }) then {
     _plan = _cmd getOrDefault ["plan", []];

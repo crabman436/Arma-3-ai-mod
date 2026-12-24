@@ -1453,6 +1453,20 @@
 #define AIC_SECOND_LINE_RANGE 5000
 #define AIC_SECOND_LINE_SEEN 0.5
 #define AIC_GUARD_REST 900
+// the reserve behind the front (setting "nearReserve", AIC_fnc_nearReserve): one squad for every GROUPS groups of
+// the side, MOST at most, none below LEAST groups; about DIST m behind the place in front, a road within ROAD m;
+// taken from places within DRAW m, one every EVERY s and none for AGAIN s after it went in; another place has to
+// be in front for FRONT s before it moves; an order to within SAME m of the waiting place is one to wait there
+#define AIC_NEAR_GROUPS 10
+#define AIC_NEAR_MOST 4
+#define AIC_NEAR_LEAST 20
+#define AIC_NEAR_DIST 1200
+#define AIC_NEAR_ROAD 200
+#define AIC_NEAR_DRAW 6000
+#define AIC_NEAR_EVERY 60
+#define AIC_NEAR_AGAIN 600
+#define AIC_NEAR_FRONT 300
+#define AIC_NEAR_SAME 100
 // s after a loss for which the place is thought to be held by whoever took it (AIC_fnc_lostTo)
 #define AIC_LOST_TO_TIME 2700
 // share of that which still counts when a scout went back with the first enemies he saw: there are at

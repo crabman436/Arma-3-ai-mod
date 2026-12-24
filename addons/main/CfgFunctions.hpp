@@ -126,6 +126,7 @@ class CfgFunctions
             class assaultCycle {};
             class hHour {};
             class helpCycle {};
+            class nearReserve {};
             class lostTo {};
             class needNote {};
             class checkAttackFeasibility {};

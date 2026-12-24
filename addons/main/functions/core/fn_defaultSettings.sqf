@@ -196,6 +196,10 @@ createHashMapFromArray [
     // as the lost garrison had (AIC_fnc_garrisonStatus, AIC_fnc_garrisonCycle); off: each place asks
     // for itself, for the enemies seen near it
     ["secondLine", true],
+    // up to four squads that quiet places can spare wait about 1200 m behind the place in front and go
+    // in at once when it will not hold; the reserve of an operation also helps places near the one it
+    // waits at (AIC_fnc_nearReserve, AIC_fnc_allocateForces). Off until battles have shown what it is worth
+    ["nearReserve", false],
     // a place that was lost is thought to be held by at least what its garrison had, until a scout
     // has looked at it, and one is sent before the counter-attack (AIC_fnc_lostTo,
     // AIC_fnc_allocateForces); off: the counter-attack is sized for the few enemies seen there
