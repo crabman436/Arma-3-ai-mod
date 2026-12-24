@@ -1,6 +1,7 @@
 // depots (AIC_fnc_depotCycle): stacks beside the supply spots show what a base has in store; they
-// come and go with it, out of sight; one that is blown up takes its share with it; a convoy makes
-// them grow; whoever takes the base has the same store
+// come and go with it, out of sight; one that was only pushed still counts, its neighbours stand and it
+// is put back when no vehicle is near; one that was carried away or blown up takes its share with it;
+// a convoy makes them grow; whoever takes the base has the same store
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "DEPOTS";
@@ -39,6 +40,7 @@ private _fnc_count = { private _all = call _fnc_all; _things apply { private _w 
 // (and a moment for the engine: what was deleted may be found until the next frame)
 private _fnc_settle = { params ["_cmd"]; for "_i" from 1 to 8 do { [_cmd] call AIC_fnc_depotCycle }; sleep 0.2 };
 private _fnc_store = { params ["_n", ["_what", _things]]; { ((_front get "depot") get "stock") set [_x, _n] } forEach _what; };
+private _has = 0;
 private _fnc_has = { params ["_cmd", "_o", "_w"]; [_cmd, _o, _w, 0] call AIC_fnc_baseStock };
 
 // --- as many as the store is worth -----------------------------------------------------------
@@ -102,6 +104,45 @@ private _far = (call _fnc_count) select 1;
 AIC_watchers = nil;
 deleteVehicle _man;
 
+// --- pushed, and carried away ---------------------------------------------------------------------------
+// (a truck that backs too far: the fuel stack behind it stands 4 m nearer to the truck's place now)
+private _tanks = (call _fnc_all) select { (_x getVariable "AIC_depot") isEqualTo "fuel" };
+private _truckAt = (_spots select 1) select 0;
+_tanks = [_tanks, [], { _x distance2D _truckAt }, "ASCEND"] call BIS_fnc_sortBy;
+private _pushed = _tanks select 0;
+private _places = _tanks apply { getPosATL _x };
+private _fnc_move = {
+    params ["_o", "_to"];
+    _o setPosATL [_to select 0, _to select 1, 0.05];
+    sleep 1;
+    [_c] call _fnc_settle;
+    // (a burning one would take a moment to set off the next)
+    sleep 5;
+    [_c] call _fnc_settle;
+};
+private _car = createVehicle ["B_MRAP_01_F", _truckAt vectorAdd [6, -1, 0], [], 0, "CAN_COLLIDE"];
+private _from = getPosATL _pushed;
+[_pushed, _from getPos [4, _from getDir _truckAt]] call _fnc_move;
+private _moved = _pushed distance2D _from;
+private _stand = { alive _x } count _tanks;
+_has = [_c, _front, "fuel"] call _fnc_has;
+[_id, count _tanks == 5 && { _moved > 2.5 } && { _moved < AIC_DEPOT_AWAY } && { _stand == 5 } && { _has == 10 } && { ((call _fnc_count) select 1) == 5 }, format ["a fuel stack pushed %1 m, a car beside it: %2 of %3 stand, %4 of 10 fillings in store, %5 stacks in all", _moved toFixed 1, _stand, count _tanks, _has toFixed 1, (call _fnc_count) select 1]] call AIC_T_check;
+deleteVehicle _car;
+sleep 0.5;
+[_c] call _fnc_settle;
+sleep 1;
+_tanks = (call _fnc_all) select { (_x getVariable "AIC_depot") isEqualTo "fuel" };
+private _back = { private _p = _x; (_tanks findIf { (_x distance2D _p) < 1 }) >= 0 } count _places;
+_has = [_c, _front, "fuel"] call _fnc_has;
+[_id, count _tanks == 5 && { _back == 5 } && { _has == 10 }, format ["the car has gone: %1 stacks, %2 of 5 places taken again, %3 of 10 fillings in store", count _tanks, _back, _has toFixed 1]] call AIC_T_check;
+_pushed = _tanks select 0;
+[_pushed, _from getPos [60, 0]] call _fnc_move;
+_stand = { alive _x } count (_tanks - [_pushed]);
+_has = [_c, _front, "fuel"] call _fnc_has;
+[_id, _stand == 4 && { !alive _pushed } && { abs (_has - 8) < 0.1 } && { ((call _fnc_count) select 1) == 4 }, format ["carried 60 m away it is lost and cleared away (%1): %2 of the other 4 stand, %3 fillings left", !alive _pushed, _stand, _has toFixed 1]] call AIC_T_check;
+[10, ["fuel"]] call _fnc_store;
+[_c] call _fnc_settle;
+
 // --- blown up -----------------------------------------------------------------------------------------
 [10, ["ammo"]] call _fnc_store;
 [_c] call _fnc_settle;
@@ -114,15 +155,16 @@ private _stood = _ammo apply { getPosATL _x };
     triggerAmmo _charge;
 } forEach [_ammo select 0, _fuel select 0];
 sleep 5;
-// (one that is thrown away counts as lost)
-private _left = { alive _x && { (_x distance2D (_stood select (_ammo find _x))) < 2 } } count _ammo;
+// (one that is thrown far away counts as lost)
+private _left = { alive _x && { (_x distance2D (_stood select (_ammo find _x))) <= AIC_DEPOT_AWAY } } count _ammo;
 [_c] call AIC_fnc_depotCycle;
-private _has = [_c, _front, "ammo"] call _fnc_has;
+_has = [_c, _front, "ammo"] call _fnc_has;
 [_id, count _ammo == 5 && { _left < 5 } && { abs (_has - 2 * _left) < 0.1 }, format ["a charge beside the ammunition: %1 of %2 stacks left, %3 of 10 fillings in store", _left, count _ammo, _has toFixed 1]] call AIC_T_check;
 [_id, count _fuel == 5 && { !alive (_fuel select 0) } && { ([_c, _front, "fuel"] call _fnc_has) < 9 }, format ["one beside the fuel: %1 of %2 stacks left, %3 fillings", { alive _x } count _fuel, count _fuel, ([_c, _front, "fuel"] call _fnc_has) toFixed 1]] call AIC_T_check;
 [_c] call _fnc_settle;
 [_id, ((call _fnc_count) select 0) == _left && { ({ !isNull _x && { !alive _x } } count _ammo) == 0 }, format ["they do not come back by themselves (%1), what is left of the others is cleared away", (call _fnc_count) select 0]] call AIC_T_check;
-{ if (alive _x) then { _x setDamage 1 } } forEach _ammo;
+// (those of now: one that was only pushed has been replaced)
+{ if ((_x getVariable "AIC_depot") isEqualTo "ammo") then { _x setDamage 1 } } forEach (call _fnc_all);
 sleep 1;
 [_c] call AIC_fnc_depotCycle;
 [_id, ([_c, _front, "ammo"] call _fnc_has) == 0, format ["the last one gone: %1 in store", [_c, _front, "ammo"] call _fnc_has]] call AIC_T_check;

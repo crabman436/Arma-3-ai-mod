@@ -384,7 +384,8 @@ private _script = {
             };
         } forEach _with;
         _cmd set ["roadsAsked", (_cmd getOrDefault ["roadsAsked", []]) select {!(_x get "answered")}];
-        private _places = ((_cmd getOrDefault ["objectives", []]) select {private _p = _x getOrDefault ["pos", []]; (_inWay findIf {(_x select 0) isEqualTo _p}) >= 0}) apply {_x getOrDefault ["name", _x get "id"]};
+        private _places = (((_cmd getOrDefault ["objectives", []]) + ([_cmd] call AIC_fnc_enemyBases)) select {private _p = _x getOrDefault ["pos", []]; (_inWay findIf {(_x select 0) isEqualTo _p}) >= 0}) apply {_x getOrDefault ["name", _x get "id"]};
+        _places = _places arrayIntersect _places;
         if (_round isNotEqualTo []) then {["%1: %2 round the enemy (%3) by way of %4, %5 m", [_side, _round, _places, mapGridPosition (_points select 0), round _m]] call AIC_fnc_log};
         if (_off isNotEqualTo []) then {["%1: every road leads past the enemy (%2): the squads of %3 get off before it at %4%5", [_side, _places, _off, (_stops apply {mapGridPosition _x}) joinString ", ",
             if (_noWay isEqualTo []) then {""} else {format [" (no way round on foot from %1)", _noWay joinString ", "]}]] call AIC_fnc_log};
