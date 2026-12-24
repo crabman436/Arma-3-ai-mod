@@ -120,7 +120,8 @@ COMBAT.
 
 - **The mod:** crews who run back to their vehicles and men off duty who run to their
   posts are sent like that (`orders/fn_crewBack.sqf`, `orders/fn_lifeWatch.sqf`).
-  For men sent to positions while a fight is on it is open.
+  So are men on their way to their positions in a fight, unless an enemy is close
+  (`runToPosts`, `orders/fn_postRun.sqf`).
 
 ### Why COMBAT is slow
 
@@ -149,8 +150,9 @@ beside the way. Nobody could be hurt, so this shows time, not losses. Measured, 
 The last row costs something too: about twice as many bullets passed close by.
 
 - **The mod:** AUTOCOMBAT is off on a long march (`orders/fn_setMarch.sqf`). A
-  contact ends the march. That a squad goes on marching when the enemy is far away
-  is open.
+  squad on foot ends its march only for an enemy within 250 m (an armed vehicle: 500 m)
+  or when it loses a man, and marches on 40 s later (`steadyMarch`,
+  `orders/fn_marchContact.sqf`). What that costs in men is not measured yet.
 
 ## Attack
 
@@ -225,6 +227,40 @@ Measured:
 
 - **The mod:** open. Six ways to call the men back were measured, none of them helps.
 
+### Where the attackers are lost
+
+Three battles of 30 to 45 minutes with real squads: all 192 dead of the attacking side,
+crews included. The log gives the place to 100 m only. A place counts as under attack
+until it falls, for 15 minutes at most. Measured:
+
+| Where | Dead |
+|---|---|
+| on foot, less than 300 m from the middle of a place under attack | 0 |
+| on foot, 300 to 800 m from it | 36, 29 of them in one battle |
+| in trucks, cars and tanks | 35, 22 of them by launchers |
+| on foot at a feint | 32 |
+| in helicopters | 20 |
+| in their own base | 11 |
+| on foot at an assembly area, before the attack | 9 |
+| on foot anywhere else | 49 |
+
+So most are not lost on the last few hundred metres. Between the start of the attack and
+the capture, the first town cost 1, 0 and 7 men on foot, and once the crew of an APC (3).
+
+- **Waiting near another enemy place is dear.** An assembly area between two enemy
+  villages, 363 and 387 m from their edges, cost 23 men in one battle.
+- **So is being seen.** Two feints 200 m from the edge of a village cost 11 and 13 men. One
+  machine gun shot eight of them each time, in 50 and in 90 s.
+- Static guns, gun cars and APCs killed 161 men on foot in five battles, both sides: 144
+  from up to 450 m, 16 from 450 to 600 m, one from farther away. Fewer men stand that far
+  off, so this is no hit rate.
+- **The mod:** the squads of an attack gather clear of the other places the enemy holds;
+  whether that saves men is not measured yet. A feint still
+  goes to 200 m from the edge; `feints` turns it off.
+- **Mission makers** (our conclusion, not measured): let squads wait and get off their
+  trucks 600 m or more from every enemy place with a machine gun, not only from the one
+  they attack.
+
 ## Defence
 
 ### How long it takes until a town is manned
@@ -271,7 +307,9 @@ times in the four battles, three of them by mortar.
 The engine knows only fleeing: a group flees when its losses pass a share set by its
 leader's courage or by `allowFleeing`, to friends or to a safe spot within 600 m. The
 group as a whole flees, not single men (source). Squads that give up, gather and come
-back are the mod's own (`useMorale`, `fallBackTogether`).
+back are the mod's own (`useMorale`, `fallBackTogether`). With `holdHouses`, off by
+default for now, a squad in the houses of its own place holds on longer
+(`groups/fn_holdOut.sqf`).
 
 ### Men in windows
 
@@ -388,7 +426,9 @@ then. Another one needed about 400 s for 3.8 km to two squads, and almost three 
 minutes until both were aboard (measured, two trucks, one battle). The squads wait all that
 time.
 
-- **The mod:** open. Mission makers: put trucks where the squads are.
+- **The mod:** in calm times one truck, two of four or more, stands near the front, and
+  the squads that help an attacked place are picked up first (`ridesForAttack`,
+  `logistics/fn_frontTrucks.sqf`). Mission makers: put trucks where the squads are.
 
 ## Several machines
 
