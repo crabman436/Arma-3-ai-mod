@@ -13,6 +13,7 @@ class CfgFunctions
             class afterLoad {};
             class getCommander {};
             class getSetting {};
+            class offMap {};
             class defaultSettings {};
             class commanderLoop {};
             class commanderCycle {};

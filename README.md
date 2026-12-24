@@ -3170,7 +3170,7 @@ from the RPT:
   repaired before the next attack (`t_repair_first`), supply trucks with
   ACE3 (`t_truck_cargo`), surrender
   (`t_surrender`, `t_prisoners_left`), prisoners a player has tied up with ACE (`t_tied`), air defences (`t_airdefence`), guns that move and answer
-  (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), whom the trucks serve first (`t_rides_first`), help for a place under attack before everything else (`t_rides_help`), trucks that drive ahead and pick up squads on the march (`t_rides_ahead`), squads that set off on foot at once while their truck comes after them (`t_walk_first`) and the road where they meet (`t_meet_road`), a truck that stands near the front in calm times (`t_front_truck`), supply convoys (`t_convoy`), depots (`t_depots`), planes
+  (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), places at the edge of the map (`t_map_edge`), whom the trucks serve first (`t_rides_first`), help for a place under attack before everything else (`t_rides_help`), trucks that drive ahead and pick up squads on the march (`t_rides_ahead`), squads that set off on foot at once while their truck comes after them (`t_walk_first`) and the road where they meet (`t_meet_road`), a truck that stands near the front in calm times (`t_front_truck`), supply convoys (`t_convoy`), depots (`t_depots`), planes
   against a parked vehicle (`t_cas_vehicle`), vehicles that wait for their turn in
   a column (`t_column_turn`), a helicopter that cannot land
   (`t_f20_lz_home`), a squad joined into another (`t_emptied`), vehicles that

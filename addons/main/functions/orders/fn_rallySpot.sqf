@@ -103,8 +103,10 @@ private _dir = if (_from isNotEqualTo []) then {
 };
 
 private _spot = [];
+private _edge = !([_lPos] call AIC_fnc_offMap); // (a squad on the map does not leave it)
 {
     private _ideal = _lPos getPos [AIC_RALLY_SPOT_DIST, _dir + _x];
+    if (_edge && {[_ideal] call AIC_fnc_offMap}) then {continue};
     _ideal = [_ideal select 0, _ideal select 1, 0];
     private _p = [_ideal, 300, "forest + 2*trees + hills - 3*houses - 10*sea"] call AIC_fnc_bestPlace;
     if (_p isEqualTo [] && {!surfaceIsWater _ideal}) then {_p = _ideal};
@@ -117,7 +119,7 @@ if (_spot isEqualTo []) then {
     // nothing clear: the ideal point, or the nearest dry point short of it
     {
         private _q = _lPos getPos [AIC_RALLY_SPOT_DIST * _x, _dir];
-        if (!surfaceIsWater _q) exitWith {_spot = [_q select 0, _q select 1, 0]};
+        if (!surfaceIsWater _q && {!_edge || {!([_q] call AIC_fnc_offMap)}}) exitWith {_spot = [_q select 0, _q select 1, 0]};
     } forEach [1, 0.7, 0.4];
     if (_spot isEqualTo []) then {_spot = _lPos};
 };
