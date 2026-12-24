@@ -8,7 +8,7 @@
  *   sequence they are given: as many in a frame as fit into so many s, one at
  *   least. What a step took the time before tells whether it still fits. A step
  *   that can stop half-way (AIC_fnc_updateGroups, AIC_fnc_gatherIntel,
- *   AIC_fnc_drainOrders, AIC_fnc_monitorOrders, the orders of the plan) does
+ *   AIC_fnc_drainOrders, AIC_fnc_tradeBlocks, AIC_fnc_monitorOrders, the orders of the plan) does
  *   so at _end, leaves where it was in _state and is called again in the next
  *   frame; every other one runs in one piece, however long it is. The caller waits until all are
  *   done; a commander removed meanwhile stops there. No step may sleep or wait. Nothing runs while the game is paused.

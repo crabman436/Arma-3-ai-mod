@@ -19,9 +19,15 @@
  *
  * Parameters:
  *   0: HASHMAP - commander
+ *   1: NUMBER  - (optional) stop at this diag_tickTime (one order at least)
+ *                and go on in the next call, default 0: all in one go. Who
+ *                gets which block is settled in the first call; a squad that
+ *                has another order by the time its turn comes is left alone
+ *   2: ARRAY   - (optional) the orders still to give then, filled and emptied
+ *                by this function: hand over the same array until it is empty
  *
  * Returns:
- *   NUMBER - squads that got another block
+ *   NUMBER - squads that got another block (in this call)
  *
  * Example:
  *   [_cmd] call AIC_fnc_tradeBlocks;
@@ -29,9 +35,34 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_cmd", createHashMap, [createHashMap]]];
+params [["_cmd", createHashMap, [createHashMap]], ["_end", 0, [0]], ["_state", [], [[]]]];
 
+// (what the call before left)
+private _todo = _state select [0, count _state];
+_state resize 0;
 if (!isServer || {count _cmd == 0}) exitWith {0};
+
+// sends squads to their new blocks: [group, record, block, position and id of the place, order it had]
+private _fnc_send = {
+    private _list = _this;
+    private _sent = 0;
+    {
+        if (_end > 0 && {_forEachIndex > 0} && {diag_tickTime >= _end}) then {
+            _state append (_list select [_forEachIndex, count _list]);
+            break
+        };
+        _x params ["_group", "_rec", "_block", "_pos", "_id", "_token"];
+        if (isNull _group || {(_group getVariable ["AIC_orderToken", 0]) isNotEqualTo _token}) then {continue};
+        _rec set ["takeBlock", _block];
+        [_cmd, _group, "DEFEND", _pos, _id, true] call AIC_fnc_issueOrder;
+        // (used by the order; not left behind for a later one)
+        _rec deleteAt "takeBlock";
+        _sent = _sent + 1;
+    } forEach _list;
+    _sent
+};
+if (_todo isNotEqualTo []) exitWith {_todo call _fnc_send};
+
 if !(([_cmd, "tradeBlocks"] call AIC_fnc_getSetting) isEqualTo true) exitWith {0};
 
 // objective id -> squads on their way: [group, record, where it is, block id, post]
@@ -53,7 +84,6 @@ private _byObj = createHashMap;
     (_byObj getOrDefault [_id, [], true]) pushBack [_group, _rec, getPosATL _leader, _block, _post];
 } forEach (_cmd getOrDefault ["groupData", createHashMap]);
 
-private _changed = 0;
 {
     private _obj = [_cmd, _x] call AIC_fnc_getObjective;
     private _pos = _obj getOrDefault ["pos", []];
@@ -95,18 +125,14 @@ private _changed = 0;
         _after = _after + (_way select _i select _k);
         if (_k == _i) then {continue};
         _x params ["_group", "_rec"];
-        _rec set ["takeBlock", _squads select _k select 3];
-        [_cmd, _group, "DEFEND", _pos, _obj get "id", true] call AIC_fnc_issueOrder;
-        // (used by the order; not left behind for a later one)
-        _rec deleteAt "takeBlock";
+        _todo pushBack [_group, _rec, _squads select _k select 3, _pos, _obj get "id", _group getVariable ["AIC_orderToken", 0]];
         _moved = _moved + 1;
     } forEach _squads;
     if (_moved > 0) then {
-        _changed = _changed + _moved;
         ["%1: %2 of %3 squads on their way in '%4' trade blocks, %5 m to walk on average instead of %6", [
             _cmd getOrDefault ["side", sideUnknown], _moved, _n, _obj get "id", round (_after / _n), round (_before / _n)
         ]] call AIC_fnc_log;
     };
 } forEach _byObj;
 
-_changed
+_todo call _fnc_send
