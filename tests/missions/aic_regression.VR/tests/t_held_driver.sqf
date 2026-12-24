@@ -1,7 +1,8 @@
 // a vehicle on its post or in its parking place is held (AIC_fnc_holdVehicle: the driver's movement off, speed 0).
 // Both stay with the driver when he gets out: he stood beside it for good, whatever he was told. Four such vehicles:
 // their drivers are told to get out, are thrown out, get out because the wheels are gone. Each walks, and gets in
-// again where the vehicle still drives; the vehicles stay where they are meanwhile. The same with a crew on a
+// again where the vehicle still drives; the vehicles stay where they are meanwhile. Back at the wheel he is held
+// again (AIC_fnc_monitorVehiclePosts). The same with a crew on a
 // headless client (runner HC=1)
 private _id = "HELDDRIVER";
 private _c = [west, [["useHeadlessClients", false], ["manageDynSim", false]]] call AIC_T_cmd;
@@ -74,6 +75,21 @@ waitUntil { sleep 0.5; (_whole findIf { (driver (_x select 0)) isNotEqualTo (_x 
 [_id, (_whole findIf { (driver (_x select 0)) isNotEqualTo (_x select 2) }) < 0, format ["and gets in again (%1 after %2 s)", _whole apply { [_x select 3, (driver (_x select 0)) isEqualTo (_x select 2)] }, round (time - _t)]] call AIC_T_check;
 private _moved = _cars apply { round ((_x select 0) distance2D (_x select 4)) };
 [_id, (selectMax _moved) < 4, format ["the vehicles have stayed where they were (%1 m)", _moved]] call AIC_T_check;
+// parked at a post: the next look at it holds the man who is back at the wheel
+private _free = _whole select { !((_x select 2) getVariable ["AIC_driveOff", false]) };
+{
+    _x params ["_v", "_g"];
+    private _rec = (_c get "groupData") getOrDefault [hashValue _g, createHashMap];
+    _v setVariable ["AIC_vehPost", [getPosATL _v, getDir _v]];
+    _v setVariable ["AIC_parkTidy", true];
+    { _rec set _x } forEach [["garrisonToken", _g getVariable ["AIC_orderToken", 0]], ["garrisonDone", true], ["inPark", true], ["lastEngaged", -1e6]];
+    [_c, _g, _rec] call AIC_fnc_monitorVehiclePosts;
+    _v setVariable ["AIC_vehPost", nil];
+    _v setVariable ["AIC_parkTidy", nil];
+} forEach _whole;
+sleep 1;
+[_id, count _free == count _whole && { (_whole findIf { !((_x select 2) getVariable ["AIC_driveOff", false]) || { (_x select 2) checkAIFeature "MOVE" } }) < 0 },
+    format ["back at the wheel they were free to drive (%1 of %2), and are held again", count _free, count _whole]] call AIC_T_check;
 // with an order they drive off
 { [_x select 0, _x select 1, true] call AIC_fnc_releaseVehicle; { _x doFollow (leader _x) } forEach (units (_x select 1)); (_x select 1) move ((_x select 0) getPos [150, 0]) } forEach _whole;
 _t = time;

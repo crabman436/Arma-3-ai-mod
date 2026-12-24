@@ -130,6 +130,14 @@ if (!(_group getVariable ["AIC_vehPostsDeployed", true])) exitWith {
     false
 };
 
+// held, and so is whoever sits at the wheel now: the speed of 0 belongs to the man, not to the vehicle, and one
+// who has been out and is back again drives off with the next order (or by himself, to refuel somebody)
+private _fnc_held = {
+    private _d = driver _this;
+    (_this getVariable ["AIC_vehHeld", false])
+    && {isNull _d || {!alive _d} || {isPlayer _d} || {(group _d) isNotEqualTo _group} || {_d getVariable ["AIC_driveOff", false]}}
+};
+
 // --- done: follow the threat round --------------------------------------------------------
 if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
     private _calm = (time - (_rec getOrDefault ["lastEngaged", -1e6])) > AIC_PATH_CALM;
@@ -137,7 +145,7 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
     // is sent back once the group is calm, the watcher with it
     if (_calm) then {
         private _back = _vehicles select {
-            _x isNotEqualTo _leaderVeh && {!(_x getVariable ["AIC_vehHeld", false])}
+            _x isNotEqualTo _leaderVeh && {!(_x call _fnc_held)}
             && {(_x distance2D ((_x getVariable "AIC_vehPost") select 0)) > (3 * AIC_VEHPOST_HOLD)}
         };
         if (_back isNotEqualTo []) then {
@@ -158,7 +166,7 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
             [_group, _token, _threatPos, _watchId] spawn AIC_fnc_vehiclePostWatch;
         };
         private _reHold = _vehicles select {
-            _x isNotEqualTo _leaderVeh && {!(_x getVariable ["AIC_vehHeld", false])}
+            _x isNotEqualTo _leaderVeh && {!(_x call _fnc_held)}
             && {(_x distance2D ((_x getVariable "AIC_vehPost") select 0)) <= (3 * AIC_VEHPOST_HOLD)}
         };
         {
@@ -186,7 +194,7 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
     };
     // the leader's parked vehicle (let go by an engagement, or never held):
     // held where it belongs, sent back from further off
-    if (_parked && {_leaderVeh in _vehicles} && {!(_leaderVeh getVariable ["AIC_vehHeld", false])} && {(abs (speed _leaderVeh)) < 0.5}) then {
+    if (_parked && {_leaderVeh in _vehicles} && {!(_leaderVeh call _fnc_held)} && {(abs (speed _leaderVeh)) < 0.5}) then {
         private _p = (_leaderVeh getVariable "AIC_vehPost") select 0;
         if ((_leaderVeh distance2D _p) <= (2 * AIC_VEHPOST_NEAR)) then {
             [_leaderVeh, _group] call AIC_fnc_holdVehicle;
