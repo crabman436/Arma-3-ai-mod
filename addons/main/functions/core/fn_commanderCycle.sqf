@@ -242,6 +242,8 @@ private _fnc_sliced = {
 private _rest = [ // --- the fourth: everything else
 // guns of a place under attack that lost their man
 ["manGuns", { [_cmd] call AIC_fnc_manGuns }],
+// so do mortars, wherever they stand
+["manMortars", { [_cmd] call AIC_fnc_manMortars }],
 // where it is quiet, half of the garrison is off duty
 ["garrisonLife", { [_cmd] call AIC_fnc_garrisonLife }],
 // crews of parked vehicles rest beside them
