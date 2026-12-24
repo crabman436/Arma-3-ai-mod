@@ -52,6 +52,7 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [I13](#i13) | IMPROVEMENT | P2 | A battle that goes on: the next attack is ready in time, places are ready at the start, bases live, intruders are hunted, safe roads, help comes together |
 | [I14](#i14) | IMPROVEMENT | P2 | An army that answers: help in time, trucks where they are needed, defenders who hold out, crews and small teams that come home |
 | [I15](#i15) | IMPROVEMENT | P2 | The packages of the third round: a general who measures his counter-attacks, the right man at the right post, help for supply, mortars and wounded, and mistakes in a mission named |
+| [I16](#i16) | IMPROVEMENT | P2 | Seven repairs of the evening of 23 December |
 | [F14](#f14) | BUG | P2 | Every artillery battery in range fires the same HE mission |
 | [F15](#f15) | BUG | P2 | Vehicles on overwatch are kept from firing by friendlies beside or behind them |
 | [F16](#f16) | BUG | P2 | A marching group handed to a headless client does not resume the march |
@@ -1564,8 +1565,59 @@ The nearest own base marker becomes HQ, but the explicit BASE_<marker-name> obje
 
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
-| 2026-12-23 | Claude (Opus 5.6) | Created → IN_REVIEW | Built one branch each and put together {'with' if WITH2 else 'on'} the second landing. Tests: see the table. |
+| 2026-12-23 | Claude (Opus 5.6) | Created → IN_REVIEW | Built one branch each and put together on the second landing. Tests: see the table. |
 | 2026-12-23 | Claude (Opus 5.6) | IN_REVIEW → FIXED | Landed; this text is the last request of the landing. Last run of each test on this landing or a step of it: 136 of the 170 test files ran, 1727 checks passed, 4 failed (`t_ambush`, `t_field_of_fire`, `t_para_flow`); 30 more did not run again (named in #194), their last run was with the first landing of the day: 345 passed, 7 failed (`t_base_life`, `t_escort`, `t_lookout`). Some of the runs on this tree had settings on that are off by default, or taken out (`cleanupWeapons`), in what landed: `fieldOfFire`, `launcherPosts` in held-driver2, plus-city, new-vr-1, new-city-1; `cleanupWeapons`, `holdHouses` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2; `postsLookFar` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2, plus-slices, rest-hc, new-vr-3, new-city-2; `gunsLeaveAtOnce` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2, plus-slices, rest-hc, new-vr-3, new-city-2, fires-alarm. They were not repeated for it. Red, and in no table: `t_para_flow` in new-fort: 11 passed, 1 failed (a V-44 took off again by itself right after it had landed at its airfield, and flew straight on; nobody called it back for 15 minutes. The gap behind it is older than this landing: F27, open). |
+
+<a id="i16"></a>
+### I16 · P2 · Seven repairs of the evening of 23 December
+
+| Field | Value |
+|---|---|
+| Type | IMPROVEMENT |
+| Status | FIXED |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6), from reading the code |
+| Last updated | 2026-12-23 |
+| Confidence | The tests of each change and their results are in the table below |
+| Owner / claim token | Claude (Opus 5.6) / `claude/next-round` |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`646b01d7`](https://github.com/crabman436/Arma-3-ai-mod/commit/646b01d7) |
+| Work branch / PR | see the table |
+| Fixed on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Fix commit / PR | see the table |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | I15 |
+
+- [x] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** named in the table for each change.
+
+**Suggested change:** one pull request each. All seven were joined and tested together before the first one landed.
+
+| Change | What was wrong | PR | Setting that turns it off | Test | Result | Status |
+|---|---|---|---|---|---|---|
+| A supply truck gives up its job when supply is switched off | with `useSupplyTrucks` switched off in a running game, a truck on its way kept its job for good and was used for nothing any more | [#203](https://github.com/crabman436/Arma-3-ai-mod/pull/203) | none | `t_f12_supply_abort` | 6 passed, 0 failed, 1 left out (needs a real player) | FIXED |
+| A base offers only what it still has | with limited supplies on, tanks drove to an empty base, got nothing and came again five minutes later | [#201](https://github.com/crabman436/Arma-3-ai-mod/pull/201) | none | `t_depots` | 22 passed, 0 failed | FIXED |
+| A small leftover of cargo makes no supply truck | the LAV-25 of CUP was taken for an ammunition truck and parked at the supply spot | [#199](https://github.com/crabman436/Arma-3-ai-mod/pull/199) | none | `t_other_mods` | 12 passed, 0 failed without mods; the check on supply vehicles also with CBA, ACE, RHS and CUP | FIXED |
+| The log says how a trip to a wounded man ended | nobody could tell whether the helper reached him; log lines only | [#204](https://github.com/crabman436/Arma-3-ai-mod/pull/204) | none | `t_wounded_search` | 20 passed, 0 failed | FIXED |
+| The main gun of the BTR-K and of about 130 vehicles of RHS and CUP is seen | its gunner's seat has the same mark as a passenger's seat, so the gun was never looked at; and a passenger could be put into a dead commander's seat | [#198](https://github.com/crabman436/Arma-3-ai-mod/pull/198) | none | `t_crew_seats`, `t_f11_split`, `t_other_mods` | `t_crew_seats` 20 passed, 0 failed; `t_f11_split` 11 passed, 0 failed; `t_other_mods` 12 passed, 0 failed. The seat repair was not repeated with mods loaded, and is not shown for men of a headless client | FIXED |
+| Rope points fit helicopters of other mods | a helicopter of a mod built on a class of the game got the rope points of the game's hull | [#202](https://github.com/crabman436/Arma-3-ai-mod/pull/202) | none | `t_ropes`, `t_fastrope` | green without mods (`t_ropes` 15 and `t_fastrope` 11 passed, 0 failed); `t_ropes` 17 passed, 0 failed with RHS. With ACE `t_fastrope` had one red that is a fault of the test | FIXED |
+| A vehicle a player got out of stays his | it was towed off or given to another crew after three minutes | [#200](https://github.com/crabman436/Arma-3-ai-mod/pull/200) | none | `t_crew_vehicle` | 14 passed, 0 failed; the player is played by a man of the AI | FIXED |
+
+**Known and not part of this:** `t_other_mods` with RHS loaded has one red: the atomic shell of an RHS gun counts as an ordinary one. The version before these repairs does the same.
+
+**Acceptance checks for closure:**
+
+- [x] Each change has an in-game test that passes.
+- [ ] The seat repair of #198 passes with mods loaded and with a headless client.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → FIXED | Landed one by one after the runs of the joined state. |
 
 <a id="f14"></a>
 
@@ -2533,7 +2585,8 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-23 | Claude (Opus 5.6) | Created → NEEDS_REPRO | Found while looking into F28. |
+| 2026-12-23 | Claude (Opus 5.6) | A second case | Kavala, 22:07:21: all 11 men in a truck died at once, at -12 km/h, damage of the truck 0.00, no killer; ten seconds later the truck blew up and killed seven more. It had driven forwards at 42 km/h shortly before and was not being freed, so the push by script does not explain this case. An APC stood about 7 m away. Seven long battles were searched for men who died like this in a vehicle with damage below 0.2: four of these vehicles were moving, all four backwards (-7, -12, -54 and -60 km/h), and only the APC of this record had been pushed by script. A collision is a guess, and one common cause is not shown. The test missions are to name the vehicles close by. |
 
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F32, I16, or R07 as of 2026-12-23), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F32, I17, or R07 as of 2026-12-23), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
