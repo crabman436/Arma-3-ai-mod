@@ -30,6 +30,10 @@
  *   enemy, and a lost base is never put off. And an attack on a place whose
  *   holder nobody knows (a squad that was to walk in, say) is under way only
  *   once it has gone in.
+ *   A place where nobody was seen gets no operation, one squad walks in; but
+ *   with nothing else to attack (every battle starts like that) the best one is
+ *   the main attack, as in AIC_fnc_buildTargets, and the opening plan sends the
+ *   whole force there at once.
  *   Reserve: goes in where it goes well (a group inside the place or a block
  *   cleared, with few losses in that attack), else to the main attack
  *   AIC_OP_RESERVE_WAIT s after its first contact; not once losses near the
@@ -250,18 +254,22 @@ private _fnc_aims = {
     private _seenThere = (_cmd getOrDefault ["objThreats", []]) param [2, createHashMap];
     private _fnc_walkIn = {
         params ["_obj"];
-        if ("walkIn" in _obj) exitWith {(_obj get "walkIn") isEqualTo true};
-        (_obj getOrDefault ["owner", sideUnknown]) isEqualTo sideUnknown
-            && {(_obj getOrDefault ["priority", 1]) < AIC_RECON_MIN_PRIORITY}
+        // (what the planner said is a cycle old: an enemy may have shown himself there since)
+        private _empty = (_obj getOrDefault ["owner", sideUnknown]) isEqualTo sideUnknown
             && {(_obj getOrDefault ["estPower", 0]) <= 0}
-            && {((_seenThere getOrDefault [_obj get "id", []]) param [2, 0]) <= 0}
+            && {((_seenThere getOrDefault [_obj get "id", []]) param [2, 0]) <= 0};
+        if ("walkIn" in _obj) exitWith {_empty && {(_obj get "walkIn") isEqualTo true}};
+        _empty && {(_obj getOrDefault ["priority", 1]) < AIC_RECON_MIN_PRIORITY}
     };
-    private _open = _objectives select {
-        (_x get "id") isNotEqualTo _without
-        && {[_x] call _fnc_open} && {!([_x] call _fnc_cooling)} && {(_x getOrDefault ["opSkipUntil", -1]) < time}
+    private _can = _objectives select {(_x get "id") isNotEqualTo _without && {[_x] call _fnc_open} && {!([_x] call _fnc_cooling)}};
+    // (nothing but such places, as always when a battle starts and nobody has seen the enemy yet:
+    // the best one gets the main force, AIC_fnc_buildTargets, so it is what the operation goes for)
+    private _allEmpty = _without isEqualTo "" && {(_can findIf {!([_x] call _fnc_walkIn) || {(_x get "id") in _assaults}}) < 0};
+    private _open = _can select {
+        (_x getOrDefault ["opSkipUntil", -1]) < time
         && {(_x getOrDefault ["score", 0]) > 0}
         // (nobody there: a squad walks in, that takes no operation)
-        && {!([_x] call _fnc_walkIn) || {(_x get "id") in _assaults}}
+        && {_allEmpty || {!([_x] call _fnc_walkIn)} || {(_x get "id") in _assaults}}
     };
     // an assault already under way is part of it, the best one its main attack.
     // (Not the retaking of a village just lost, assault "help", AIC_fnc_helpCycle:
@@ -281,6 +289,7 @@ private _fnc_aims = {
         _order pushBack [[_x, _underWay] call _fnc_rank, _x getOrDefault ["score", 0], _forEachIndex, parseNumber _underWay];
     } forEach _open;
     _order sort false;
+    if (_allEmpty && {count _order > 1}) then {_order resize 1};
     _order apply {[_x select 3, _x select 1, _open select (_x select 2)]}
 };
 
