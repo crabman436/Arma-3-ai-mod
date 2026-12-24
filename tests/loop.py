@@ -55,8 +55,9 @@ MERGE_MINUTES = 5.0  # min more for the changed code's longer tests
 BATTLE = ("aic_play.Stratis", "t_play")
 BATTLE_SOAK = 300
 SIT_MISSION = "aic_situations.Stratis"
-# the battle missions read AIC_T_SOAK as a length: what a run of that test is expected to take (s)
-LONG_SOAKS = {"t_battle": 2700, "t_close": 2700, "t_play": 2400, "t_next_town": 900, "t_stress": 700, "t_supply_battle": 1000}
+# tests that read AIC_T_SOAK as their length, and the length they need (s): each runs by itself with it (the
+# harness ends every test after 120 s more than that, 20 min at least)
+LONG_SOAKS = {"t_battle": 2700, "t_close": 2700, "t_play": 2400, "t_next_town": 840, "t_stress": 600, "t_supply_battle": 1000}
 CHECK_SECONDS = 10
 
 
@@ -124,11 +125,11 @@ class Step:
 
     def seconds(self) -> float:
         if self.soak is not None:
-            return max(seconds_of(t) if t.name != BATTLE[1] else self.soak + 10 for t in self.tests)
+            return self.soak + 60.0
         return sum(seconds_of(t) for t in self.tests)
 
     def timeout(self) -> int:
-        return int(120 + 1.6 * max(self.seconds(), sum(LONG_SOAKS.get(n, 0) for n in self.names)))
+        return int(180 + 1.6 * self.seconds())
 
 
 @dataclasses.dataclass
@@ -181,7 +182,7 @@ def pick_merge(tests: list, ranked: list) -> list:
     got += [t for score, t, _ in ranked if score >= 100 and here(t) and t not in got]
     left = MERGE_MINUTES
     for score, t, _ in ranked:
-        if score >= QUICK_LEAST and t not in got and here(t) and t.cost() <= left and (t.mission, t.name) != BATTLE:
+        if score >= QUICK_LEAST and t not in got and here(t) and t.cost() <= left and t.name not in LONG_SOAKS:
             got.append(t)
             left -= t.cost()
     return got
@@ -230,7 +231,10 @@ def plan(level: str, tests: list, ranked: list, planning: bool, mod_changed: boo
     else:
         battle = []
     for mission, chosen in group(tests, picked, ranked):
-        out.steps.append(Step(mission, chosen))
+        short = [t for t in chosen if t.name not in LONG_SOAKS]
+        if short:
+            out.steps.append(Step(mission, short))
+        out.steps += [Step(mission, [t], soak=LONG_SOAKS[t.name]) for t in chosen if t.name in LONG_SOAKS]
     if battle:
         out.steps.append(Step(BATTLE[0], battle, soak=BATTLE_SOAK, fresh=True))
 

@@ -236,6 +236,8 @@ def choose(files: list[str], base: str | None, tests: list[Test], mod: Mod):
                 functions.setdefault(f, 1.0)
             idents |= set(re.findall(r"\bAIC_(?!fnc_)\w+", text))
             other.append(file)
+        elif file.endswith("common/loop.sqf"):
+            other.append(file + " (the server's side of tests/loop.py: any test tries it)")
         elif in_mission and in_mission[1] == "common":
             text = read(REPO / file) if (REPO / file).is_file() else ""
             helpers |= set(re.findall(r"\b(AIC_T_\w+)\s*=(?!=)", text))
