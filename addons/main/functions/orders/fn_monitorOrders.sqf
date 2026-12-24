@@ -611,7 +611,8 @@ _state resize 0;
     // is quiet, look out for an enemy who gathers farther off than the sentries see
     if (_early && {_task == "PATROL" || {_postsLook && {_task == "DEFEND"} && {_type == "INF"} && {(_rec getOrDefault ["garrisonDone", false]) isEqualTo true}}}
         && {_type in ["INF", "MOTOR", "MECH", "ARMOR"]} && {(_objRec getOrDefault ["owner", sideUnknown]) isEqualTo _side}
-        && {(time - (_rec getOrDefault ["watchAt", -1e6])) >= AIC_WATCH_LOOK} && {(time - (_objRec getOrDefault ["alarmTime", -1e6])) > AIC_ALARM_TIME}) then {
+        && {(time - (_rec getOrDefault ["watchAt", -1e6])) >= AIC_WATCH_LOOK} && {if (_task == "PATROL") then {(time - (_rec getOrDefault ["lastHit", -1e6])) >= AIC_WATCH_LOOK} else {(time - (_objRec getOrDefault ["alarmTime", -1e6])) > AIC_ALARM_TIME}}) then {
+        // (a patrol looks on under an alarm: the next enemy may come from the other side; not while it is shot at)
         private _for = (time - (_rec getOrDefault ["watchAt", -1e6])) min AIC_WATCH_LOOK;
         _rec set ["watchAt", time];
         // (at their posts those who see farthest look, not whoever has the glasses behind his wall)
