@@ -31,7 +31,11 @@
  *                          AIC_HELI_LAND_ATTEMPTS failed returns it lands
  *                          where it is, land "LAND", instead of flying the
  *                          RTB loop again; reset once it is on the ground).
- *     SUPPORT            : after 10 min (air sorties end in a loiter).
+ *     SUPPORT            : after 10 min (air sorties end in a loiter). With
+ *                          setting "gunshipsGoHome" an armed helicopter that
+ *                          AIC_fnc_supportCycle would not send any more (damage
+ *                          above 0.3, no ammunition, fuel below 0.25) breaks
+ *                          off at once and gets RTB like an idle one.
  *     RECON              : the group has watched from its overwatch point
  *                          (record "reconPos", within AIC_RECON_ARRIVE m;
  *                          "reconArrive" = time it got there) for
@@ -161,6 +165,7 @@ private _manStatics = ([_cmd, "garrisonManStatics"] call AIC_fnc_getSetting) isE
 private _holdPath = ([_cmd, "garrisonHoldPath"] call AIC_fnc_getSetting) isEqualTo true;
 private _early = ([_cmd, "earlyAlarm"] call AIC_fnc_getSetting) isEqualTo true;
 private _postsLook = ([_cmd, "postsLookFar"] call AIC_fnc_getSetting) isEqualTo true;
+private _hitHome = ([_cmd, "gunshipsGoHome"] call AIC_fnc_getSetting) isEqualTo true;
 private _mayChoose = true; // who looks out: one squad a call (a frame) chooses, AIC_fnc_bestEyes
 private _threats = _cmd getOrDefault ["threats", []];
 if !(_threats isEqualType []) then { _threats = []; };
@@ -271,6 +276,26 @@ _state resize 0;
         _rec set ["lastPos", _leaderPos];
         _rec set ["lastMoveTime", time];
         continue
+    };
+
+    // a gunship that is badly hit, empty or low on fuel is of no more use there: home, to be seen to
+    if (_hitHome && {_task == "SUPPORT"} && {_type == "HELI"}) then {
+        private _air = objectParent _leader;
+        if (!isNull _air && {alive _air} && {canMove _air} && {_air isKindOf "Helicopter"} && {!isTouchingGround _air} && {((crew _air) findIf {isPlayer _x}) < 0}) then {
+            private _why = switch (true) do {
+                case ((damage _air) > 0.3): {"hit"};
+                case ((fuel _air) < 0.25): {"low on fuel"};
+                case (([_air] call AIC_fnc_vehicleArmament) > 0 && {!([_air] call AIC_fnc_hasCombatAmmo)}): {"out of ammunition"};
+                default {""};
+            };
+            // (without a base there is nobody to see to it)
+            if (_why isNotEqualTo "" && {([_cmd, _leaderPos] call AIC_fnc_nearestBase) isNotEqualTo ""}) then {
+                ["%1: %2 (%3) breaks off and flies home, %4", [_side, groupId _group, typeOf _air, _why]] call AIC_fnc_log;
+                _goHome pushBack _group;
+                // (one that hovers would be given its strike again below)
+                continue;
+            };
+        };
     };
 
     // a helicopter with nothing to do goes to a base, it does not hang in the air
@@ -984,6 +1009,8 @@ if (_state isNotEqualTo []) exitWith {_changes};
     private _base = [_cmd, getPosATL _goLdr] call AIC_fnc_nearestBase;
     private _slot = [_cmd, _x, [_cmd, _base] call AIC_fnc_getObjective, true] call AIC_fnc_parkSlot;
     [_cmd, _x, "RTB", _slot, _base, true] call AIC_fnc_issueOrder;
+    // (a gunner or pilot keeps the target of his strike until somebody takes it back: AIC_fnc_tasksAir, AIC_fnc_airReveal)
+    {[_x, "doTarget", objNull] call AIC_fnc_do} forEach (units _x);
     _changes = _changes + 1;
 } forEach _goHome;
 
