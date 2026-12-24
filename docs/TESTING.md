@@ -79,7 +79,8 @@ README, and `python tests/choose-tests.py --table` writes `tests/README.md` anew
 ## Does the loop still find anything?
 
 `python tests/prove.py` puts old, repaired bugs back in, one at a time, and notes
-which level catches each one: [tests/old-bugs](../tests/old-bugs/README.md). Run it
+which level catches each one: [tests/old-bugs](../tests/old-bugs/README.md). A bug
+counts as caught when a test is red twice with it and green without it. Run it
 after a change to the loop, to the choice of tests or to the harness. When a
 player or a battle finds a bug that quick and merge had missed, add its patch
 there together with the test that would have caught it.
@@ -90,6 +91,10 @@ there together with the test that would have caught it.
   tools say so. Do not write "tested" for it.
 - Do not loosen a check to make it green. If the test is wrong, say what is wrong
   with it and show it with the log.
+- A test that is red now and then teaches everybody to look away: repair it at
+  once. The usual reasons are two times compared for being exactly equal
+  (`time == x`: give it a few seconds), a measurement that goes on after the
+  event it was for, and a wait with a fixed length.
 - A new rule in the mod can make an old test ask for the wrong thing. Then the
   test changes in the same pull request as the rule, with the reason.
 - Name in the pull request what did not run. Someone has to know it.

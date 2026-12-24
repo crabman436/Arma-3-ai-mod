@@ -1,0 +1,3514 @@
+# Arma 3 SQF Scripting Commands Reference
+
+> **Source**: Bohemia Interactive Community Wiki — [Category:Scripting_Commands_by_Functionality](https://community.bistudio.com/wiki/Category:Scripting_Commands_by_Functionality) (via daily-synced [a3ref/data](https://github.com/a3ref/data) mirror; wiki data updated `2026-12-23T19:36:52Z`).
+> **Coverage**: All **2657** Arma 3 SQF scripting commands across **88** functionality groups (including deprecated, broken, and special-branch commands, clearly tagged).
+
+## SQF Language Primer (Read First)
+
+- **Case Sensitivity**: Command names and variable names are **case-insensitive** in SQF (wiki camelCase shown by convention). Strings inside `==` are case-insensitive; use `isEqualTo` for case-sensitive and type-strict comparison.
+- **Command Forms & Precedence** (highest → lowest):
+  1. **Parentheses / grouping**: `( ... )`, array literals `[a, b]`, code blocks `{ ... }`
+  2. **Nullary commands** (0 args): `player`, `time`, `diag_fps`
+  3. **Unary commands** (right arg only): `alive unit`, `!cond`, `count arr`, `getPos obj`
+  4. **Binary commands** (left & right args), highest first; the same level goes left to right:
+     `#` (array index), then `^`, then `*` `/` `%` `mod` `atan2`, then `+` `-` `min` `max`, then `else`, then **every named binary command** (`select`, `setPos`, `distance`, `in`, ... and `:`), then comparisons (`==` `!=` `<` `>` `<=` `>=` `>>`), then `&&` / `and`, then `||` / `or`.
+     - `a + b select 0` parses as `(a + b) select 0`; write `a + (b select 0)` if that is meant.
+     - `2 + 3 * 4` is 14. `_a distance _b < 50` parses as `(_a distance _b) < 50`.
+     - **Unary binds tighter than any binary**: `!a && b` parses as `(!a) && b`, and `sleep 10 + random 20` as `(sleep 10) + random 20`.
+  5. **Assignment & statements**: Terminate statements with `;`. The last expression before `}` / EOF is the implicit return value (no `return` keyword).
+- **Variables & Scopes**:
+  - **Local variables** start with `_` (e.g., `_pos`). Always declare with `private _var = ...;` to avoid leaking/overwriting outer scopes.
+  - **Global variables** have no `_` prefix and live in `missionNamespace` (unless accessed via `uiNamespace`, `profileNamespace`, `parsingNamespace`, or `localNamespace`).
+  - **Magic variables**: `_this` (arguments passed to script/function/event handler), `_x` (current element in `forEach` / `apply` / `select` / `findIf`), `_forEachIndex` (index in `forEach`), `_fnc_scriptName`, `_fnc_scriptNameParent`, `_thisScript`, `_thisEvent`, `_thisEventHandler`.
+- **Core Data Types**: `Any`, `Array`, `Boolean`, `Code`, `Config`, `Control`, `DiaryRecord`, `Display`, `EdenEntity`, `EditorObject`, `Group`, `HashMap`, `HashMapObject`, `Location`, `Namespace`, `Nothing`, `Number`, `Object`, `Script`, `Side`, `String`, `StructuredText`, `Task`, `TeamMember`, `Void` (uninitialized / `nil`).
+- **Execution Models**:
+  - **Unscheduled** (`call`, event handlers, triggers, UI handlers, `onEachFrame`): runs atomically in a single frame; **cannot** use `sleep` / `uiSleep` / `waitUntil`.
+  - **Scheduled** (`spawn`, `execVM`): yields across frames under a 3 ms per-frame scheduler budget; supports `sleep`, `uiSleep`, `waitUntil`.
+- **Control Flow Quick Note**:
+  - `if (cond) then { ... } else { ... };` — `else` can be omitted; `then` takes code only, never plain values: `private _v = if (cond) then { 1 } else { 2 };`, or with both in an array: `if (cond) then [{ 1 }, { 2 }]`.
+  - `switch (val) do { case x: { ... }; default { ... }; };` — no fall-through needed (unlike C), **do not** use `break` inside `case`.
+  - Loops: `for "_i" from 0 to 10 step 1 do { ... };`, `{ ... } forEach _arr;`, `while { cond } do { ... };`, `private _res = _arr apply { ... };`, `private _filtered = _arr select { ... };`.
+- **Comments**: `// line comment` and `/* block comment */`. Strings use double quotes `"..."` (escape quotes as `""`) or single quotes `'...'`.
+- **Locality Notation** (critical in multiplayer):
+  - `AL` = Argument must be **Local** to executing machine | `AG` = Argument can be **Global** (any machine)
+  - `EL` = Effect is **Local** only to executing machine | `EG` = Effect is **Global** (broadcast to all machines)
+  - `SE` = **Server Execution** only (must run on server)
+- **Status / Branch Tags**:
+  - `[DEPRECATED -> x]` = avoid; prefer replacement `x`
+  - `[BROKEN]` = broken or non-functional in current Arma 3
+  - `[diag]` / `[prof]` / `[dev]` = only available in Diagnostic / Profiling / Dev builds
+- **Cross-references**: Commands belonging to multiple groups show their full entry in their **primary group** and list `(see *<Group>*)` in secondary groups to avoid duplication.
+- **Note on Entry Format**:
+  - `### name` (with optional `(op: sym)`) followed by [locality | A3 version | status/branch]
+  - One or more syntax lines: ` syntax -> ReturnType (params) `
+  - Description from the BI Community Wiki.
+
+## Command Groups (88)
+- [AI Behaviour](#ai-behaviour) (22)
+- [Animations](#animations) (28)
+- [Arrays](#arrays) (36)
+- [Artillery](#artillery) (8)
+- [Briefing](#briefing) (62)
+- [Broken Commands](#broken-commands) (33)
+- [Camera Control](#camera-control) (67)
+- [Config](#config) (28)
+- [Containers](#containers) (48)
+- [Conversations](#conversations) (8)
+- [Curator](#curator) (44)
+- [Custom Panels](#custom-panels) (8)
+- [Custom Radio and Chat](#custom-radio-and-chat) (8)
+- [Diagnostic](#diagnostic) (49)
+- [Difficulty](#difficulty) (11)
+- [DLC](#dlc) (11)
+- [Dynamic Simulation](#dynamic-simulation) (12)
+- [Eden Editor](#eden-editor) (56)
+- [Environment](#environment) (66)
+- [Event Handlers](#event-handlers) (47)
+- [Flags](#flags) (11)
+- [Game 2 Editor](#game-2-editor) (57)
+- [Groups](#groups) (50)
+- [GUI Control](#gui-control) (129)
+- [GUI Control - Controls Table](#gui-control---controls-table) (19)
+- [GUI Control - Event Handlers](#gui-control---event-handlers) (9)
+- [GUI Control - HTML](#gui-control---html) (22)
+- [GUI Control - ListBox](#gui-control---listbox) (40)
+- [GUI Control - ListNBox](#gui-control---listnbox) (38)
+- [GUI Control - Map](#gui-control---map) (23)
+- [GUI Control - Menu](#gui-control---menu) (27)
+- [GUI Control - Object](#gui-control---object) (9)
+- [GUI Control - Positioning](#gui-control---positioning) (28)
+- [GUI Control - Tree View](#gui-control---tree-view) (37)
+- [HashMap](#hashmap) (19)
+- [High Command](#high-command) (27)
+- [Interaction](#interaction) (67)
+- [Leaderboards](#leaderboards) (9)
+- [Lights](#lights) (30)
+- [Localization](#localization) (5)
+- [Locations](#locations) (31)
+- [Map](#map) (14)
+- [Markers](#markers) (49)
+- [Math](#math) (40)
+- [Math - Geometry](#math---geometry) (24)
+- [Math - Vectors](#math---vectors) (28)
+- [Mines](#mines) (10)
+- [Mission Information](#mission-information) (40)
+- [Mods and Addons](#mods-and-addons) (11)
+- [Multiplayer](#multiplayer) (78)
+- [Namespaces](#namespaces) (16)
+- [Object Detection](#object-detection) (41)
+- [Object Manipulation](#object-manipulation) (260)
+- [Particles](#particles) (8)
+- [Performance Profiling](#performance-profiling) (9)
+- [PhysX](#physx) (22)
+- [Pilot Camera](#pilot-camera) (10)
+- [Positions](#positions) (52)
+- [Program Flow](#program-flow) (49)
+- [Radio and Chat](#radio-and-chat) (41)
+- [Remote Control](#remote-control) (21)
+- [Render Time Scope](#render-time-scope) (18)
+- [Roads and Airports](#roads-and-airports) (10)
+- [Ropes and Sling Loading](#ropes-and-sling-loading) (22)
+- [RTD](#rtd) (39)
+- [Sensors](#sensors) (19)
+- [Sides](#sides) (36)
+- [Sounds](#sounds) (62)
+- [Stamina System](#stamina-system) (21)
+- [Strings](#strings) (43)
+- [Strings - Regular Expression](#strings---regular-expression) (3)
+- [Structured Text](#structured-text) (11)
+- [System](#system) (84)
+- [Team Switch](#team-switch) (8)
+- [Teams](#teams) (22)
+- [Time](#time) (15)
+- [Triggers](#triggers) (33)
+- [Turrets](#turrets) (34)
+- [Unit Control](#unit-control) (80)
+- [Unit Identity](#unit-identity) (20)
+- [Unit Inventory](#unit-inventory) (126)
+- [Variables](#variables) (62)
+- [Vehicle in Vehicle Transport](#vehicle-in-vehicle-transport) (6)
+- [Vehicle Inventory](#vehicle-inventory) (38)
+- [Vehicle Loadouts](#vehicle-loadouts) (10)
+- [Waypoints](#waypoints) (63)
+- [Weapon Pool](#weapon-pool) (14)
+- [Weapons](#weapons) (53)
+
+---
+
+## AI Behaviour
+
+- **behaviour** [AG | A3 0.50]: `behaviour unit` -> `String` — Returns the behaviour of the individual unit, this is why it only accepts Object as the argument. For Arma 3 behaviour explanation see Arma_3_AI_Behavior
+- **checkAIFeature** [A3 0.50]: `checkAIFeature feature` -> `Boolean` ; `unit checkAIFeature feature` -> `Boolean` [since arma3 1.96] — Checks if the given AI feature is currently enabled.
+- **combatBehaviour** [AG | A3 2.04]: `combatBehaviour unitOrGroup` -> `String` — Returns combat behaviour of unit or group. To set unit or group behaviour see setCombatBehaviour. The behaviour is one of:
+- **combatMode** — *(see Groups)*
+- **disableAI** [AL EG | A3 0.50]: `unit disableAI feature` -> `Nothing` — Disables parts of the AI behaviour to get a better control over the actions of a unit...
+- **enableAI** [AL EG | A3 0.50]: `unit enableAI skilltype` -> `Nothing` — Enables parts of the AI behavior that was disabled by disableAI. IMPORTANT: When player switches and leaves behind AI unit, you need to enable "TeamSwitch" AI...
+- **enableAIFeature** [A3 0.50]: `feature enableAIFeature enable` -> `Nothing` ; `unit enableAIFeature [feature, enable]` -> `Nothing` [since arma3 1.96] — Enables/disables given AI feature.
+- **expectedDestination** — *(see Unit Control)*
+- **getUnitState** [AL | A3 2.18]: `getUnitState unit` -> `String` — Returns current state of the given AI unit.
+- **isAISteeringComponentEnabled** [AL | A3 2.18]: `isAISteeringComponentEnabled vehicle` -> `Boolean` — Returns whether the AI steering component feature is enabled for the specified vehicle.
+- **isUsingAISteeringComponent** [A3 2.18]: `isUsingAISteeringComponent` -> `Boolean` — Returns whether the AI steering component setting is enabled globally.
+- **setBehaviour** — *(see Groups)*
+- **setBehaviourStrong** — *(see Groups)*
+- **setCombatBehaviour** [AL EG | A3 2.04]: `unit setCombatBehaviour behaviour` -> `Nothing` ; `group setCombatBehaviour behaviour` -> `Nothing` — Sets an individual unit entity behaviour (main syntax) or a group entity behaviour (alternative syntax)...
+- **setCombatMode** — *(see Groups)*
+- **setSkill** [AL EG | A3 0.50]: `unit setSkill skill` -> `Nothing` ; `unit setSkill [skillName, value]` -> `Nothing` [since arma1 1.00] — Sets the skill level of given unit. The value of a sub-skill is interpolated into a range defined in CfgAISkill.
+- **setUnitAbility** [A3 0.50]: `unit setUnitAbility value` -> `Nothing` — Sets skill of given unit. Unlike setSkill, setUnitAbility can set values > 1. Even though the skill command will correctly return set value, the actual unit...
+- **setUnitCombatMode** [A3 2.02]: `unit setUnitCombatMode mode` -> `Nothing` — Sets **unit's** combat mode (engagement rules). For AI group combat mode see setCombatMode. See Combat Modes for more information on combat modes.
+- **skill** [A3 0.50]: `skill unit` -> `Number` ; `unit skill skillName` -> `Number` [since arma1 1.00] — Returns current skill of a unit, in range between 0 to 1, 1 being the highest level of skill...
+- **skillFinal** [A3 1.08]: `unit skillFinal skillName` -> `Number` — Returns final, recalculated sub skill value of given unit. (with regard to AI Level coefficient (Difficulty settings)).
+- **unitCombatMode** [A3 2.02]: `unitCombatMode unit` -> `String` — Gets individual unit's combat mode. For more information see setUnitCombatMode.
+- **useAISteeringComponent** [AL EG | A3 1.60]: `useAISteeringComponent enabled` -> `Nothing` ; `vehicle useAISteeringComponent enabled` -> `Nothing` [since arma3 2.18] — Enable the new [AI driving](https://forums.bistudio.com/topic/191515-ai-driving-feedback-topic/), used to test the old and new AI driving...
+
+## Animations
+
+- **animate** [AG EG | A3 0.50]: `object animate [animationName, phase, speed]` -> `Nothing` — Activates given object animation. Animation is defined in CfgModels animations class...
+- **animateBay** [AG EL | A3 1.70]: `vehicle animateBay [bay, animphase, instant]` -> `Nothing` — Forces animation of bay to given state, -1 for reset to engine handling, can cause weapon inoperative, because weapon is released when bay state == 1...
+- **animateDoor** [AG EG | A3 0.50]: `object animateDoor [doorname, phase, instant]` -> `Nothing` — Animates a door on a vehicle. Animation is defined in config file in CfgVehicles -> AnimationSources. Wanted animation phase is set with phase param...
+- **animatePylon** [A3 1.70]: `vehicle animatePylon [pylon, animphase, instant]` -> `Nothing` — Force animation of pylon to given state, -1 for reset to engine handling, can cause weapon inoperative, because weapon is released when pylon state == 1.
+- **animateSource** [AG EG | A3 1.58]: `object animateSource [source, phase, speed]` -> `Nothing` — Process an animation of the object. If animate uses class name from CfgModels *Animations*, animateSource uses name defined by the *source* property...
+- **animationNames** [A3 1.58]: `animationNames object` -> `Array<String>` — Returns Array of Strings where elements are the names of model animations, which should theoretically be available for use with animate command...
+- **animationPhase** [AG | A3 0.50]: `object animationPhase animationName` -> `Number` — Returns the phase of the given animation on the given object. Animation can be scripted (animate, animateSource, animateDoor) or engine driven...
+- **animationSourcePhase** [A3 1.58]: `object animationSourcePhase source` -> `Number` — Returns current animation phase of given source. Similar to animationPhase or doorPhase but designed to complement animateSource...
+- **animationState** [AG | A3 0.50]: `animationState unitName` -> `String` — Returns the name of a unit's current primary animation. Seems to be forced to lower case in Arma 3...
+- **doorPhase** [A3 0.50]: `object doorPhase door` -> `Number` — Return animation phase of door on vehicle.
+- **elevatePeriscope** — *(see Object Manipulation)*
+- **gestureState** [AG | A3 2.06]: `gestureState unitName` -> `String` — Returns the name of a unit's current gesture. Seems to be forced to lower case in Arma 3...
+- **getAnimAimPrecision** [A3 1.54]: `getAnimAimPrecision unit` -> `Number` — Returns aim precision for current animation
+- **getAnimSpeedCoef** [A3 1.54]: `getAnimSpeedCoef unit` -> `Number` — Get coefficient for animation speed.
+- **getUnitMovesInfo** [AG | A3 2.18]: `getUnitMovesInfo unit` -> `Array` ; `unit getUnitMovesInfo index` -> `Anything` — Returns various information about the unit moves (primary animation) and gestures (masked animation) NOTE: Up until Arma 3 v2.20 this command only worked for a...
+- **moveTime** [A3 0.50]: `moveTime soldier` -> `Number` — Returns the current time of the most important RTM animation currently being played on the soldier.
+- **periscopeElevation** — *(see Object Manipulation)*
+- **playAction** — *(see Unit Control)*
+- **playActionNow** [AL EG | A3 0.50]: `soldier playActionNow action` -> `Nothing` — When used on a person, a smooth transition to the given action will be initiated, but all previous playAction are discarded...
+- **playGesture** [A3 0.50]: `soldier playGesture moveName` -> `Nothing` — When used on a person,a smooth transition to the given move will be initiated. **Command doesn't seem to be functional** NOTE: **Arma 3:** Use switchGesture...
+- **playMove** [AL EG | A3 0.50]: `unitName playMove moveName` -> `Nothing` — When used on a person, smooth transition to given move will be done. The difference between playMove and playMoveNow is that playMove adds another move to the...
+- **playMoveNow** [AL EG | A3 0.50]: `soldier playMoveNow moveName` -> `Nothing` — When used on a person,a smooth transition to the given move will be initiated, but all previous playMove are discarded...
+- **setAnimSpeedCoef** [AG EL | A3 1.54]: `unit setAnimSpeedCoef coef` -> `Nothing` — Sets a coefficient for animation speed (0.5 will play animations half the speed, 2 twice the speed). Doesn't affect upper body animations (reloading, etc.)
+- **setFaceAnimation** [A3 0.50 | BROKEN]: `unit setFaceAnimation blink` -> `Nothing` — Sets facial animation phase (eye blinking). NOTE: This command is not functional in Arma 3.
+- **switchAction** — *(see Unit Control)*
+- **switchGesture** [AL EG | A3 0.50]: `soldier switchGesture moveName` -> `Nothing` ; `soldier switchGesture [moveName, time, blendFactor, resetAim]` -> `Nothing` [since arma3 2.18] — When used on a person,the given move is started immediately (without transition)...
+- **switchMove** [AL EG | A3 0.50]: `person switchMove moveName` -> `Nothing` ; `person switchMove [moveName, time, blendFactor, resetAim]` -> `Nothing` [since arma3 2.18] — Immediately applies given animation to the unit. For a smooth transition from the current animation (by connecting animations successively, e.g `CurrentAnim ->...
+- **useAudioTimeForMoves** [A3 0.50]: `soldier useAudioTimeForMoves toggle` -> `Nothing` — Switch between elapsed game time and audio time being used as animation timer. Used for audio/animation synchronization.
+
+## Arrays
+
+- **-** (op: `-`) — *(see Math)*
+- **+** (op: `+`) — *(see Math)*
+- **append** [A3 1.40]: `array1 append array2` -> `Nothing` — Appends array2 to the back of array1 modifying array1. See insert for an "appendUnique" equivalent...
+- **apply** [A3 1.56]: `array apply code` -> `Array<Anything>` ; `hashmap apply code` -> `Array<Anything>` [since arma3 2.04] — Applies the given code to each element of the given data structure and collects the results in an array.
+- **arrayIntersect** [A3 1.48]: `array1 arrayIntersect array2` -> `Array<Anything>` — Intersects two arrays returning an array of unique common elements, avoiding nil values...
+- **count** [A3 0.50]: `count value` -> `Number` ; `condition count array` -> `Number` — Can be used to count: - The number of elements in an array (returns the already internally known array size) - The number of elements in an array matching the...
+- **createHashMapFromArray** — *(see HashMap)*
+- **deleteAt** [A3 1.32]: `array deleteAt index` -> `Anything | Nothing` ; `hashMap deleteAt key` -> `Anything` [since arma3 2.02] ; `array deleteAt indexes` -> `Array<Anything>` [since arma3 2.18] — Removes array element at the given index and returns removed element (modifies the original array, just like resize or set)...
+- **deleteRange** [A3 1.32]: `array deleteRange [from, count]` -> `Nothing` — Removes a range of array elements from the given array. Modifies the original array, just like resize or set.
+- **find** — *(see Strings)*
+- **findAny** [A3 2.10]: `searchIn findAny toFind` -> `Number` — Returns the zero-based index of the first element in array A that also exists in array B. If no common elements exist it returns -1...
+- **findIf** [A3 1.82]: `array findIf code` -> `Number` — Searches for an element within array for which the code evaluates to true. Returns the zero-based index on success or -1 if not found...
+- **flatten** [A3 2.02]: `flatten array` -> `Array<Anything>` — Flattens an array.
+- **forEach** — *(see Program Flow)*
+- **forEachReversed** — *(see Program Flow)*
+- **in** — *(see Strings)*
+- **insert** — *(see HashMap)*
+- **isArray** — *(see Config)*
+- **isEqualTypeAll** — *(see Variables)*
+- **isEqualTypeArray** — *(see Variables)*
+- **param** — *(see Variables)*
+- **params** — *(see Variables)*
+- **parseSimpleArray** — *(see Strings)*
+- **pushBack** [A3 1.26]: `array pushBack element` -> `Number` — Insert an element to the back of the given array. This command modifies the original array. (see also: pushBackUnique)
+- **pushBackUnique** [A3 1.56]: `array pushBackUnique element` -> `Number` — Adds element to the back of the given array but only if it is unique to the array. The index of the added element is returned upon success, otherwise -1...
+- **resize** [A3 0.50]: `array resize count` -> `Nothing` ; `array resize [count, fill]` -> `Nothing` [since arma3 2.10] — Changes the size of the given array. The command does not return new array, it resizes the source array to the desired number of elements...
+- **reverse** [A3 1.24]: `reverse array` -> `Nothing` ; `reverse string` -> `String` [since arma3 2.02] — Reverses given array by reference (modifies the original array, just like resize). The alternative syntax can be used to reverse a ANSI string...
+- **select** [A3 0.50]: `array select index` -> `Anything` ; `array select boolean` -> `Anything` ; `config select index` -> `Config` [since arma1 1.00] ; `string select [start, length]` -> `String` [since arma3 1.28] ; `array select [start, count]` -> `Array` [since arma3 1.32] ; `array select expression` -> `Array` [since arma3 1.56] — Selects an element from an array, config entry from Config or substring from a string or a range from an array.
+- **selectMax** [A3 1.66]: `selectMax array` -> `Number` — Returns the array element with maximum numerical value. Engine solution to BIS_fnc_greatestNum and BIS_fnc_findExtreme...
+- **selectMin** [A3 1.66]: `selectMin array` -> `Number` — Returns the array element with minimum numerical value. Engine solution to BIS_fnc_lowestNum and BIS_fnc_findExtreme...
+- **selectRandom** [A3 1.56]: `selectRandom array` -> `Anything` — Returns a random element from the given array. Engine solution to BIS_fnc_selectRandom
+- **selectRandomWeighted** [A3 1.76]: `selectRandomWeighted valuesAndWeights` -> `Anything` ; `values selectRandomWeighted weights` -> `Anything` — Returns a random element from the given array according to assigned weights. Engine solution to BIS_fnc_selectRandomWeighted...
+- **set** [A3 0.50]: `array set [index, value]` -> `Nothing` ; `hashMap set [key, value, insertOnly]` -> `Boolean` [since arma3 2.02] — Changes the element at the given zero-based index of the array. NOTE: If the index is out of bounds, the array will resize to incorporate the index as its last...
+- **sort** [A3 1.44]: `array sort order` -> `Nothing` — Attempts to sort given array either in ascending (true) or descending (false) order. IMPORTANT: This will **modify** the original array!
+- **toArray** [A3 0.50]: `toArray string` -> `Array<Number>` ; `toArray hashMap` -> `Array` [since arma3 2.04] ; `hashMap toArray splitArrays` -> `Array` [since arma3 2.04] — Converts the supplied String into an Array of Numbers. The numbers in the created array are the decimal [Unicode](https://en.wikipedia.org/wiki/Unicode)...
+- **toString** — *(see Strings)*
+
+## Artillery
+
+- **commandArtilleryFire** [AL | A3 0.50]: `unit commandArtilleryFire [position, type, rounds]` -> `Nothing` — Orders an artillery unit to fire a burst on the given position (via the radio).
+- **doArtilleryFire** [AL | A3 0.50]: `unit doArtilleryFire [position, type, rounds]` -> `Nothing` — Orders an artillery unit to fire a burst on the given position (silently).
+- **enableEngineArtillery** [EL | A3 0.50]: `enableEngineArtillery enabled` -> `Nothing` — Enable/disable the artillery engine. This allows the user to use the artillery computer on mortar/artillery, and for AI to use it for indirect fire.
+- **getArtilleryAmmo** [AG | A3 0.50]: `getArtilleryAmmo artilleryList` -> `Array<String>` — Get list of all available magazines of artillery units on the list. Command returns only unique magazine types and doesn't contain any information about which...
+- **getArtilleryComputerSettings** [A3 0.50]: `getArtilleryComputerSettings` -> `Array` — Returns settings from current vehicle weapon manned by player.
+- **getArtilleryETA** [AG | A3 0.56]: `unit getArtilleryETA [targetPosition, magazineType]` -> `Number` — Returns ETA to the target in seconds for given artillery unit based on target position and used magazine, -1 if target can't be hit.
+- **inRangeOfArtillery** [AG | A3 0.50]: `pos inRangeOfArtillery [units, magazineType]` -> `Boolean` — Returns true if all given units are able to fire at given position with given magazineType.
+- **shownArtilleryComputer** [A3 0.50]: `shownArtilleryComputer` -> `Boolean` — Checks whether the player has the artillery computer currently open.
+
+## Briefing
+
+- **allDiaryRecords** [AG EL | A3 2.10]: `person allDiaryRecords subject` -> `Array` — Returns array with all Diary Records for the given subject available to the given person...
+- **allDiarySubjects** [AG EL | A3 2.04]: `allDiarySubjects person` -> `Array` — Returns array with all Diary subjects available to the given person. See Diary for the explanation on the available subjects and their structure.
+- **briefingName** [A3 1.12]: `briefingName` -> `String` — Returns the name of the current briefing/scenario name.
+- **cancelSimpleTaskDestination** [A3 0.50]: `cancelSimpleTaskDestination task` -> `Nothing` — Cancels a simple task destination.
+- **createDiaryLink** [A3 0.50]: `createDiaryLink [subject, record, text]` -> `String` — Creates a link to the given diary entry.
+- **createDiaryRecord** [AL EL | A3 0.50]: `player createDiaryRecord [subject, textInfo, task, taskState, showTitle]` -> `Diary Record` — Creates a Diary entry. Supported tags and their parameters: | Tag | Options | Example | |---|---|---| | img | - *image*: String - path to image...
+- **createDiarySubject** [AL EL | A3 0.50]: `player createDiarySubject [subject, displayName, picture]` -> `Number` — Creates a new subject in the Diary.
+- **createSimpleTask** [AG EL | A3 0.50]: `unit createSimpleTask [name, parentTask]` -> `Task` — Creates a new Task and adds it to the Diary. NOTE: **Arma 3:** Using the **Arma 3: Task Framework** instead is recommended NOTE: When task is added as a child...
+- **createTask** [A3 0.50]: `teamMember createTask [[type, parentTask], priority, name1, value1, ...]` -> `Task` — Create a new AI task (subtask of parentTask). Type is name of registered task type.
+- **currentTask** [A3 0.50]: `currentTask person` -> `Task` — Return current task of given person.
+- **currentTasks** [A3 0.50]: `currentTasks teamMember` -> `Array<Task>` — Returns array with all uncompleted tasks for the given agent. getVariable could be used on Task to get the following special local variables from the task: -...
+- **debriefingText** [A3 0.50]: `debriefingText end` -> `String` — Returns debriefing text of provided end.
+- **diaryRecordNull** [A3 2.00]: `diaryRecordNull` -> `Diary Record` — A non-existent Diary Record. To compare non-existent objects use isNull or isEqualTo: `diaryRecordNull == diaryRecordNull; // false isNull diaryRecordNull; //...
+- **diarySubjectExists** [AL | A3 0.50]: `player diarySubjectExists name` -> `Boolean` — Checks whether given subject is present in the Diary of given player.
+- **disableDebriefingStats** — *(see Broken Commands)*
+- **enableDebriefingStats** [A3 1.00]: `enableDebriefingStats [left, top, width, height]` -> `Nothing` — Enable debriefing score table.
+- **getDebriefingText** [A3 2.06]: `getDebriefingText end` -> `Array<String>` — A getter for setDebriefingText.
+- **objStatus** [A3 0.50]: `objectivenumber objStatus status` -> `Nothing` — Sets the status of an objective that was defined in briefing.html. Status may be one of: - "ACTIVE" - "FAILED" - "DONE" - "HIDDEN" To refer to an objective that...
+- **onBriefingGroup** [A3 0.50]: `onBriefingGroup soundName` -> `Nothing` — Select a sound declared in the Description.ext of the mission to be played the first time the Group tab is selected in the briefing.
+- **onBriefingNotes** — *(see Sounds)*
+- **onBriefingPlan** — *(see Event Handlers)*
+- **onBriefingTeamSwitch** [A3 0.50]: `onBriefingTeamSwitch soundName` -> `Nothing` — Select a sound defined in the CfgSounds of the mission to be played the first time the TeamSwitch tab is selected in the briefing.
+- **priority** [A3 0.50]: `priority task` -> `Number` — Return the priority of the task.
+- **processDiaryLink** [A3 0.50]: `processDiaryLink link` -> `Nothing` — Opens the Diary screen on the subject/record specified by link. To get a valid link format, use createDiaryLink.
+- **registeredTasks** [A3 0.50]: `registeredTasks teamMember` -> `Array<String>` — Returns array with all registered task types for the given agent. The values are the names set in `CfgTasks` classes `name` property and are the same names used...
+- **registerTask** [A3 0.50]: `teamMember registerTask entryName` -> `Boolean` — Registers a new task type. Parameters are defined in the given config class (subclass of `CfgTasks`)
+- **removeDiaryRecord** [EL | A3 1.96]: `unit removeDiaryRecord [subject, diaryRecord]` -> `Nothing` — Remove a log record.
+- **removeDiarySubject** [EL | A3 1.96]: `player removeDiarySubject diaryPage` -> `Nothing` — Removes a page and all its subjects from the Diary.
+- **removeSimpleTask** [A3 0.50]: `person removeSimpleTask task` -> `Nothing` — Remove a simple task from the list of simple tasks. NOTE: If the Task to be removed is a child to some parent task and at the same time the parent to some child...
+- **selectDiarySubject** [AL EL | A3 0.50]: `player selectDiarySubject subject` -> `Boolean` — Selects a subject page in the diary. The subject page is selected but the command does not open the map by default, which could be opened with openMap if...
+- **sendTask** [A3 0.50]: `sender sendTask [receiver,taskType,priority,name1,value1,name2,value2,...]` -> `Task` — Create a new AI task (subtask of parentTask). Type is name of registered task type.
+- **sendTaskResult** [A3 0.50]: `task sendTaskResult [state,result,sentence]` -> `Nothing` — Send a result of the task to the task sender.
+- **setCurrentTask** [A3 0.50]: `object setCurrentTask task` -> `Nothing` — Set the task as a current task of the person.
+- **setDebriefingText** [A3 0.50]: `endType setDebriefingText [title, description]` -> `Nothing` ; `endType setDebriefingText [title, description, subtitle, picture, background]` -> `Nothing` [since arma3 2.06] — Sets debriefing title, text, subtitle, picture and background for a mission ending...
+- **setDiaryRecordText** [A3 1.96]: `unit setDiaryRecordText [[subject, diaryRecord], [title, text, icon]]` -> `Nothing` — Set text of a log record.
+- **setDiarySubjectPicture** [AG EL | A3 2.04]: `unit setDiarySubjectPicture [subject, picture]` -> `Nothing` — Sets a picture to be displayed on the right of the Diary subject. The picture can also be set during custom Diary subject creation, but this command also allows...
+- **setSimpleTaskAlwaysVisible** [EL | A3 1.58]: `taskID setSimpleTaskAlwaysVisible state` -> `Nothing` — Sets task's visibility.
+- **setSimpleTaskCustomData** [A3 1.58]: `task setSimpleTaskCustomData [iconPath, tooltip, description]` -> `Nothing` — Set custom data for the task. Tooltip will be drawn in task list on the right side. Description will be drawn in task description panel on the bottom.
+- **setSimpleTaskDescription** [A3 0.50]: `task setSimpleTaskDescription [description, descriptionShort, descriptionHUD]` -> `Nothing` — Attach descriptions to the simple task.
+- **setSimpleTaskDestination** [A3 0.50]: `task setSimpleTaskDestination pos` -> `Nothing` — Attach a destination to the simple task. Overrides setSimpleTaskTarget
+- **setSimpleTaskTarget** [A3 0.50]: `task setSimpleTaskTarget [target, precisePosition]` -> `Nothing` — Attach a target to the simple task. Overrides setSimpleTaskDestination.
+- **setSimpleTaskType** [A3 1.58]: `task setSimpleTaskType taskType` -> `Nothing` — Attach type to the simple task. See Default Task Types.
+- **setTaskMarkerOffset** [A3 1.58]: `obj setTaskMarkerOffset position` -> `Nothing` — Sets the task marker position in model space.
+- **setTaskResult** [A3 0.50]: `task setTaskResult [state,result]` -> `Nothing` — Set a result of the task.
+- **setTaskState** [A3 0.50]: `task setTaskState state` -> `Nothing` — Set the state of a given task.
+- **simpleTasks** [A3 0.50]: `simpleTasks unit` -> `Array<Task>` — Return all simple tasks assigned to given unit.
+- **taskAlwaysVisible** [A3 1.58]: `taskAlwaysVisible task` -> `Boolean` — Returns true if the task is flagged to be always visible or false if not.
+- **taskChildren** [A3 0.50]: `taskChildren task` -> `Array<Task>` — Return the child tasks of the specified task.
+- **taskCompleted** [A3 0.50]: `taskCompleted task` -> `Boolean` — Return if task is completed. (state Succeeded, Failed or Canceled)
+- **taskCustomData** [A3 1.58]: `taskCustomData task` -> `Array<String>` — Returns custom data attached to the local task or an empty array if there are no custom data attached.
+- **taskDescription** [A3 0.50]: `taskDescription task` -> `Array` — Returns the sub-parts of the task description.
+- **taskDestination** [A3 0.50]: `taskDestination task` -> `Position` — Returns the position of the task (as specified by destination parameter in config).
+- **taskHint** [EL | A3 0.50]: `taskHint [text, color, icon]` -> `Nothing` — Shows info about new, changed or failed task. The text can contain several lines. `\n` is used to set a line return...
+- **taskMarkerOffset** [A3 1.58]: `taskMarkerOffset unit` -> `Array` — Returns model space position for the task marker
+- **taskName** [A3 2.04]: `taskName task` -> `String` — Returns the name of the given task.
+- **taskNull** [A3 0.50]: `taskNull` -> `Task` — A non-existing Task. To compare non-existent tasks use isNull or isEqualTo: `taskNull == taskNull; // false isNull taskNull; // true taskNull isEqualTo ta...`
+- **taskParent** [A3 0.50]: `taskParent task` -> `Task` — Returns the parent task of the specified task.
+- **taskResult** [A3 0.50]: `taskResult task` -> `Array` — Send a result of the task to the task sender.
+- **taskState** [A3 0.50]: `taskState task` -> `String` — Returns the current state of a task.
+- **taskType** [A3 1.58]: `taskType task` -> `String` — Returns the type of the given task. A new task returns "Default" for the type.
+- **type** — *(see Locations)*
+- **unregisterTask** [A3 0.50]: `teamMember unregisterTask name` -> `Boolean` — Unregisters a task type from given agent. The task type is the name given in `CfgTasks` classes in `name` property. Also available from registeredTasks array.
+
+## Broken Commands
+
+- **addPublicVariableEventHandler** [AG EL | A3 0.50 | BROKEN -> remoteExec, remoteExecCall]: `varName addPublicVariableEventHandler code` -> `Nothing` ; `varName addPublicVariableEventHandler [target, code]` -> `Nothing` [since arma3 1.46] — NOTE: This command is deprecated since Arma 3 v1.52 and the introduction of remoteExec and remoteExecCall...
+- **allSites** [A3 0.50 | BROKEN]: `allSites` -> `Array<Object>` — Return all sites in map. WARNING: This command is considered deprecated and is no longer supported
+- **camPrepareBank** [A3 0.50 | BROKEN]: `camera camPrepareBank bank` -> `Nothing` — Prepares the camera bank angle. WARNING: This command is **non-functional**!
+- **camPrepareDir** [A3 0.50 | BROKEN]: `camera camPrepareDir direction` -> `Nothing` — Prepares the camera heading. WARNING: This command is **non-functional**!
+- **camPrepareDive** [A3 0.50 | BROKEN]: `camera camPrepareDive dive` -> `Nothing` — Prepares the camera dive angle. WARNING: This command is **non-functional**!
+- **camPrepareFovRange** [A3 0.50 | BROKEN]: `camera camPrepareFovRange [minFovRange, maxFovRange]` -> `Nothing` — Prepares the camera field of view range for auto zooming. WARNING: This command is **non-functional**!
+- **camSetBank** [A3 0.50 | BROKEN]: `camera camSetBank bank` -> `Nothing` — Sets camera bank angle. Does not commit changes. WARNING: This command is **non-functional**!
+- **camSetDive** [A3 0.50 | BROKEN]: `camera camSetDive dive` -> `Nothing` — Sets camera dive angle. Does not commit changes. WARNING: This command is **non-functional**!
+- **camSetFovRange** [AL EL | A3 0.50 | BROKEN]: `camera camSetFovRange [minFovRange, maxFovRange]` -> `Nothing` — Set the zoom level (**F**ield **O**f **V**iew) start and end values for automatical zooming...
+- **createSite** [A3 0.50 | BROKEN]: `type createSite pos` -> `Object` — Create a new site. WARNING: This command is considered deprecated and is no longer supported
+- **createTarget** [A3 0.50 | BROKEN]: `obj createTarget [type, position, typeAccuracy, posAccuracy]` -> `Target` — Create a target.
+- **debugFSM** [A3 0.50 | BROKEN]: `FSMhandle debugFSM true` -> `Nothing` — Dump (something about FSM) to debugging output. This command is (assumed to be) non-functional in the retail version. WARNING: Non functional in retail
+- **debugLog** [A3 0.50 | BROKEN]: `debugLog anything` -> `Nothing` — Dump argument type and value to debugging output. WARNING: This command is non-functional in the retail version. Use diag_log instead.
+- **deleteSite** [A3 0.50 | BROKEN]: `deleteSite site` -> `Nothing` — Removes the site. WARNING: This command is considered deprecated and is no longer supported
+- **deleteTarget** [A3 0.50 | BROKEN]: `deleteTarget target` -> `Nothing` — Delete a target.
+- **disableDebriefingStats** [A3 1.00 | BROKEN]: `disableDebriefingStats` -> `Nothing` — Disable debriefing score table. WARNING: This command is broken.
+- **echo** — *(see Diagnostic)*
+- **findCover** [A3 0.50 | BROKEN]: `object findCover [position, hidePosition, maxDist, minDist, visibilityPosition, ignoreObject]` -> `Object` — Returns the object around where the unit finds cover. The minDist, visibilityPosition and ignoreObject parameters are optional...
+- **getPersonUsedDLCs** [AG | A3 1.36 | BROKEN]: `getPersonUsedDLCs unit` -> `Array<Number>` — Returns a list of all DLCs objects the unit is currently using. For example if a unit is inside a vehicle from DLC, it will return the code of that DLC.
+- **halt** — *(see Program Flow)*
+- **menuShortcutText** — *(see GUI Control - Menu)*
+- **moveTarget** [A3 0.50 | BROKEN]: `target moveTarget [position, typeAccuracy, posAccuracy]` -> `Boolean` — Change information about a target.
+- **setFaceAnimation** — *(see Animations)*
+- **setHideBehind** [A3 0.50 | BROKEN]: `object setHideBehind [objectWhereHide, hidePosition]` -> `Nothing` — Sets the data for hiding. objectWhereHide can be taken using findCover. hidePosition can be taken using getHideFrom. Command is not functional in Arma 2...
+- **setPlayable** [A3 0.50 | BROKEN]: `setPlayable unitName` -> `Nothing` — Create a multiplayer role for the unit. The roles created this way are used for Join In Progress and Team Switch.
+- **setPosASL2** [A3 0.50 | BROKEN]: `obj setPosASL2 pos` -> `Nothing` — Sets the object position. The pos array uses the PositionASL format. The version of the command does not offset based on object center...
+- **setSystemOfUnits** — *(see System)*
+- **setVehicleId** — *(see Object Manipulation)*
+- **showWarrant** — *(see Interaction)*
+- **simulSetHumidity** — *(see Environment)*
+- **textLog** [A3 0.50 | BROKEN]: `textLog anything` -> `Nothing` — Dump argument value to debugging output. WARNING: This command is non-functional in the retail version
+- **textLogFormat** [A3 0.50 | BROKEN]: `textLogFormat [format, arg1, arg2, argN]` -> `Nothing` — Debugging output. WARNING: This command is non-functional in the retail version
+- **unlockAchievement** [A3 0.50 | BROKEN]: `unlockAchievement name` -> `Boolean` — Unlocks the given achievement. The achievements are listed in CfgAchievements, however none of the currently listed achievements is used in Arma 3, hence the...
+
+## Camera Control
+
+- **addCamShake** [EL | A3 0.50]: `addCamShake [power, duration, frequency]` -> `Nothing` — Creates the camera shaking effect, like when you are near an explosion
+- **allCameras** [A3 2.18]: `allCameras` -> `Array<Array>` — Return a list of all existing cameras.
+- **apertureParams** [AL | A3 2.04]: `apertureParams` -> `Array` — Returns current aperture parameters.
+- **camCommand** [AL EL | A3 0.50]: `camera camCommand command` -> `Nothing` — Executes a command on the given *camera / actor* object. Known commands: | All cameras | "Camera" | "Seagull" | "CamCurator" | |---|---|---|---| | - `"manual...
+- **camCommit** [AL EL | A3 0.50]: `camera camCommit time` -> `Nothing` — Smoothly conduct the changes that were assigned to a camera within the given time. If the time is set to zero, the changes are done immediately...
+- **camCommitPrepared** [AL EL | A3 0.50]: `camera camCommitPrepared time` -> `Nothing` — Smoothly conducts the changes that were assigned to a camera within the given time. If the time is set to zero, the changes are done immediately...
+- **camCommitted** [A3 0.50]: `camCommitted camera` -> `Boolean` — Checks if the conduction of the last camCommit call already finished.
+- **camConstuctionSetParams** [A3 0.50]: `camera camConstuctionSetParams [position, radius, maxAboveLand]` -> `Nothing` — Sets construction camera parameters. To work with "camconstruct" object. IMPORTANT: Beware: camCon**stu**ctionSetParams [sic].
+- **camCreate** [EL | A3 0.50]: `type camCreate position` -> `Object` — Create a camera or a seagull object on the given position. The creation happens immediately and doesn't wait for camCommit...
+- **camDestroy** [AL EL | A3 0.50]: `camDestroy object` -> `Nothing` — Destroys camera object created with camCreate. This command doesn't need camCommit...
+- **cameraEffect** [AL EL | A3 0.50]: `camera cameraEffect [effectName, effectPosition, r2tName]` -> `Nothing` — Sets the given effect on the given camera. If you want to switch the screen directly to the first-person, aiming, third-person or group view of an object, use...
+- **cameraEffectEnableHUD** [A3 0.50]: `cameraEffectEnableHUD enable` -> `Nothing` — Enable / disable showing of in-game UI during currently active camera effect. By default the HUD is off, which will make results of drawIcon3D invisible, for...
+- **cameraInterest** [A3 0.50]: `cameraInterest entity` -> `Number` — Return camera interest for given entity, as set by setCameraInterest, or as autodetected.
+- **cameraOn** [A3 0.50]: `cameraOn` -> `Object` — Returns the vehicle to which the camera is attached. If you need the person, see focusOn.
+- **cameraView** [A3 0.50]: `cameraView` -> `String` — Returns mode of active camera view.
+- **camPreload** [A3 0.50]: `camera camPreload timeout` -> `Nothing` — Preloads the scene for the prepared camera with given timeout after which preloading is aborted. Max timeout is 30 seconds...
+- **camPreloaded** [A3 0.50]: `camPreloaded camera` -> `Boolean` — Checks whether the camera has finished preloading.
+- **camPrepareBank** — *(see Broken Commands)*
+- **camPrepareDir** — *(see Broken Commands)*
+- **camPrepareDive** — *(see Broken Commands)*
+- **camPrepareFocus** [A3 0.50]: `camera camPrepareFocus [distance, blur]` -> `Nothing` — focusRange is . Prepares the camera focus blur. **[-1,1]** will reset default values (auto focusing), **[-1,-1]** will disable postprocessing (all is focused)...
+- **camPrepareFov** [A3 0.50]: `camera camPrepareFov fieldOfView` -> `Nothing` — Prepares the camera field of view (zoom). The default zoom level is 0.75, 0.01 is the nearest and 2 the furthest zoom value...
+- **camPrepareFovRange** — *(see Broken Commands)*
+- **camPreparePos** [A3 0.50]: `camera camPreparePos position` -> `Nothing` — Prepares the camera position. Needs the call of camCommitPrepared to be conducted.
+- **camPrepareRelPos** [A3 0.50]: `camera camPrepareRelPos position` -> `Nothing` — Prepares the camera position relative to the current position of the currect target (see camPrepareTarget). Needs the call of camCommitPrepared to be conducted.
+- **camPrepareTarget** [A3 0.50]: `camera camPrepareTarget position` -> `Nothing` ; `camera camPrepareTarget target` -> `Nothing` — Prepares the camera target to a position or to a target. Needs the call of camCommitPrepared to be conducted.
+- **camSetBank** — *(see Broken Commands)*
+- **camSetDir** [AL EL | A3 0.50]: `camera camSetDir azimuth` -> `Nothing` ; `camera camSetDir direction` -> `Nothing` [since arma3 0.50] — Sets the orientation of the given camera in the direction of the given vector. Needs camCommit...
+- **camSetDive** — *(see Broken Commands)*
+- **camSetFocus** [A3 0.50]: `camera camSetFocus focusRange` -> `Nothing` — Sets camera focus range. It does not automatically commit changes (see camCommit). Use [-1, -1] to disable focus completely.
+- **camSetFov** [AL EL | A3 0.50]: `camera camSetFov level` -> `Nothing` — Set the zoom level (**F**ield **O**f **V**iew) of the given camera. The zoom level is from *`0.01`* for the nearest and *`8.5`* for the furthest zoom value...
+- **camSetFovRange** — *(see Broken Commands)*
+- **camSetPos** [AL EL | A3 0.50]: `camera camSetPos position` -> `Nothing` — Sets the position of the given camera or seagull (see camCreate). It is worth mentioning that camera position can also be set with setPos, in which case it...
+- **camSetRelPos** [AL EL | A3 0.50]: `camera camSetRelPos position` -> `Nothing` — Sets the position of the given camera relative to its target, set with camSetTarget. Needs a call to camCommit to be conducted...
+- **camSetTarget** [AL EL | A3 0.50]: `camera camSetTarget target` -> `Nothing` ; `camera camSetTarget position` -> `Nothing` — Set the target object or position where the given camera should point at. Needs the call of camCommit to be conducted. To reset the target use objNull.
+- **camTarget** [A3 0.50]: `camTarget camera` -> `Object` — Returns camera's target.
+- **camUseNVG** [A3 0.50]: `camUseNVG set` -> `Nothing` — Set / clear using of night vision during cutscenes. This command only works with camCreate created camera that is currently the main camera for the player (see...
+- **directionStabilizationEnabled** [A3 2.06]: `vehicle directionStabilizationEnabled turretPath` -> `Boolean` — Get state of direction stabilization. This command returns true if the current optic mode of the selected turret has direction stabilization configured in...
+- **enableCamShake** [EL | A3 0.50]: `enableCamShake value` -> `Nothing` — Allows camera shake effects via addCamShake. If set to false, then a currently active shake effect will stop immediately...
+- **enableDirectionStabilization** [A3 2.06]: `vehicle enableDirectionStabilization [enabled, turretPath]` -> `Nothing` — Enables / disables direction stabilization of turrets. This command only has an effect if the current optic mode of the selected turret has...
+- **enableEndDialog** [EL | A3 0.50]: `enableEndDialog` -> `Nothing` — Enables the execution of a custom camera sequence after the players death, coded in onPlayerKilled.sqs.
+- **enableGunStabilization** [A3 2.22]: `vehicle enableGunStabilization [mode, turretPath]` -> `Number` — Enables/disables turret gun stabilisation.
+- **focusOn** [A3 2.16]: `focusOn` -> `Object` — Returns the person the camera is focused on. If you need the vehicle, see cameraOn.
+- **lockCameraTo** [AL | A3 1.26]: `vehicle lockCameraTo [target, turretPath]` -> `Nothing` ; `vehicle lockCameraTo [target, turretPath, temporary]` -> `Nothing` [since arma3 2.08] — Lock/Unlock stabilized camera to target. Works only on turrets which have optic mode selected with direction stabilization enabled...
+- **lockedCameraTo** [AL | A3 2.08]: `vehicle lockedCameraTo turretPath` -> `Nothing | Object | PositionASL` — Return the turret lock target. NOTE: The command is local to the **turret**, not the vehicle.
+- **positionCameraToWorld** [A3 0.50]: `positionCameraToWorld cameraPos` -> `PositionAGL` — Get the world coordinate space (AGL) from a camera-relative position.
+- **ppEffectAdjust** [EL | A3 0.50]: `effect ppEffectAdjust settings` -> `Nothing` — Set post process effect parameters. NOTE: The two syntaxes differ in what format of the params they accept...
+- **ppEffectCommit** [A3 0.50]: `effect ppEffectCommit commit` -> `Nothing` ; `handle ppEffectCommit commit` -> `Nothing` ; `handles ppEffectCommit commit` -> `Nothing` — Commit post process effect in given time.
+- **ppEffectCommitted** [A3 0.50]: `ppEffectCommitted effect` -> `Boolean` ; `ppEffectCommitted handle` -> `Boolean` — Check whether given post process effect is committed.
+- **ppEffectCreate** [A3 0.50]: `ppEffectCreate [name, priority]` -> `Number` ; `ppEffectCreate [[name1, priority1], ...]` -> `Array<Number> | Nothing` — Creates Post Process Effects specified by effect name and priority. Supported effects: - "RadialBlur" - "ChromAberration" - "WetDistortion" - "ColorCorrections"...
+- **ppEffectDestroy** [A3 0.50]: `ppEffectDestroy effect` -> `Nothing` ; `ppEffectDestroy effects` -> `Nothing` — Destroy Post Process Effects given by handle or array of handles.
+- **ppEffectEnable** [A3 0.50]: `effect ppEffectEnable enable` -> `Nothing` ; `effect ppEffectEnable enable` -> `Nothing` ; `effectArray ppEffectEnable enable` -> `Nothing` — Enable / disable Post Process Effects IMPORTANT: If effect fails to get enabled (can check it with ppEffectEnabled) try adding a little sleep in front of it.
+- **ppEffectEnabled** [A3 1.56]: `ppEffectEnabled effect` -> `Boolean` ; `ppEffectEnabled effect` -> `Boolean` [since arma3 2.04] — Checks whether given post process effect is enabled
+- **ppEffectForceInNVG** [EL | A3 0.50]: `ppHandle ppEffectForceInNVG force` -> `Nothing` — Forces use of Post Process Effects in NVG.
+- **preloadCamera** [A3 0.50]: `preloadCamera position` -> `Boolean` — Preload all textures and models around given Position to avoid visual artifacts after camera is moved. Should be used before any abrupt camera change/cut...
+- **resetCamShake** [EL | A3 0.50]: `resetCamShake` -> `Nothing` — Stops any ongoing camera shake effects. Does not prevent new effects from being created. To disallow new effects altogether, enableCamShake should be used.
+- **setAperture** [EL | A3 0.50]: `setAperture aperture` -> `Nothing` — Sets custom eye accommodation camera aperture. NOTE: If HDR is enabled, when setAperture `value` is used it also forces setApertureNew to the following values:...
+- **setApertureNew** [EL | A3 0.50]: `setApertureNew [minimum, standard, maximum, luminance]` -> `Nothing` ; `setApertureNew [reset]` -> `Nothing` — Sets custom camera aperture when HDR is enabled. Provided values should be set such as *minimum* &lte; *standard* &lte; *maximum*...
+- **setCameraInterest** [A3 0.50]: `entity setCameraInterest interest` -> `Nothing` — Set camera interest for given entity. Camera interest is by default 0. Any unit which is speaking has its camera interest raised to 50...
+- **setCamShakeDefParams** [EL | A3 0.50]: `setCamShakeDefParams [power, duration, frequency, minSpeed, minMass, caliberCoefHit, vehicleCoef]` -> `Nothing` — Sets camera shake default parameters.
+- **setCamShakeParams** [EL | A3 0.50]: `setCamShakeParams [posCoef, vertCoef, horzCoef, bankCoef, interpolation]` -> `Nothing` — Sets camera shake parameters. Will not have any effect until shake is started via addCamShake.
+- **setCamUseTI** [A3 0.50]: `state setCamUseTI modeIndex` -> `Nothing` — Sets thermal vision mode for currently used camera. This command only works with camCreate created camera that is currently the main camera for the player (see...
+- **setDefaultCamera** [A3 1.10]: `setDefaultCamera [position, direction]` -> `Nothing` — Sets the position and direction for the camera used after camera is set on no object (log out view when leaving MP game for example)
+- **setHorizonParallaxCoef** [A3 0.50]: `setHorizonParallaxCoef coef` -> `Nothing` — Sets coef used to shift horizon position based on camera height (use 0 to disable shifting).
+- **setPiPEffect** [A3 0.50]: `name setPiPEffect [effect, optionalParam1, optionalParam2, ...]` -> `Nothing` — Sets Render Target's visual effect (Picture-in-Picture). | Mode | Description | Parameters | |---|---|---| | 0 | Normal | [0] | | 1 | Night Vision | [1] | | 2 |...
+- **showCinemaBorder** [A3 0.50]: `showCinemaBorder show` -> `Nothing` — Forces drawing of cinema borders when using custom camera camCreate. This is normally used in cutscenes to indicate player has no control.
+- **switchCamera** [A3 0.50]: `target switchCamera mode` -> `Nothing` ; `switchCamera target` -> `Nothing` [since arma3 1.66] — Switch camera to given vehicle / camera. Mode is one of: - **"INTERNAL"**: 1st person - **"GUNNER"**: optics / sights - **"EXTERNAL"**: 3rd person (inaccessible...
+
+## Config
+
+- **a / b** (op: `/`) — *(see Math)*
+- **campaignConfigFile** [A3 0.50]: `campaignConfigFile` -> `Config` — Returns root of campaign description.ext entries hierarchy.
+- **config greater greater name** (op: `>>`) [A3 0.50]: `config >> name` -> `Config` — Returns config entry with given name (alias of a / b, slightly faster but with lower precedence)
+- **configClasses** [A3 1.24]: `condition configClasses config` -> `Array<Config>` ; `configClasses [config, depth, includeInherited, allSubclasses, classNames]` -> `Array<Config | String>` [since arma3 2.22] — Returns an array of config entries which meet criteria in condition code. Command iterates through all available config sub classes of the given config class...
+- **configFile** [A3 0.50]: `configFile` -> `Config` — Return root of config entries hierarchy.
+- **configHierarchy** [A3 1.48]: `configHierarchy config` -> `Array<Config>` ; `configHierarchy [config, classesOnly, includeBases, reversedOrder, configNames]` -> `Array<Config | String>` [since arma3 2.22] — Returns hierarchy of the given config class. Just like with inheritsFrom, only complete config classes are supported (before Arma 3 v2.14)...
+- **configName** [A3 0.50]: `configName config` -> `String` — Returns name of config entry.
+- **configNull** — *(see Variables)*
+- **configOf** [AG | A3 2.00]: `configOf object` -> `Config` — Returns config path of the provided object.
+- **configProperties** [A3 1.36]: `configProperties [config, condition, inherit]` -> `Array<Config>` — Returns an array of config entries that meet the criteria in the condition code. The command iterates through available classes and config properties for given...
+- **configSourceAddonList** — *(see Mods and Addons)*
+- **count** — *(see Arrays)*
+- **diag_exportConfig** — *(see Diagnostic)*
+- **diag_mergeConfigFile** — *(see Diagnostic)*
+- **getArray** [A3 0.50]: `getArray config` -> `Array<Anything>` — Extract array from config entry.
+- **getMissionConfig** [A3 1.56]: `getMissionConfig attribute` -> `Config` — Returns Config entry for the given scenario attribute from the 1st tier. The attribute can be config class or config property...
+- **getMissionConfigValue** [A3 1.56]: `getMissionConfigValue attribute` -> `Number | String | Boolean | Array` ; `getMissionConfigValue [attribute, defaultValue]` -> `Number | String | Boolean | Array` — Returns value of the given scenario attribute from the 1st tier. Since only config properties have values, the attribute should be config property...
+- **getNumber** [A3 0.50]: `getNumber config` -> `Number` — Extract number from config entry.
+- **getText** [A3 0.50]: `getText config` -> `String` — Extracts localized text from config entry, if entry is subject to localization, otherwise returns text value...
+- **getTextRaw** [A3 2.02]: `getTextRaw config` -> `String` — Returns raw text from config entry. If entry is subject to localization, the translation key is returned. To obtain the localized text, see getText.
+- **inheritsFrom** [A3 0.50]: `inheritsFrom config` -> `Config` — Returns base entry of config entry.
+- **isArray** [A3 0.50]: `isArray config` -> `Boolean` — Check if config entry represents array.
+- **isClass** [A3 0.50]: `isClass config` -> `Boolean` — Check if config entry represents config class.
+- **isNumber** [A3 0.50]: `isNumber config` -> `Boolean` — Check if config entry represents number.
+- **isText** [A3 0.50]: `isText config` -> `Boolean` — Checks if config entry represents a text value.
+- **loadConfig** [A3 2.10]: `loadConfig path` -> `Config` — Loads the given file as a Config, allowing easy processing of the config file contents using commands such as configClasses, configProperties, >>, etc...
+- **missionConfigFile** [A3 0.50]: `missionConfigFile` -> `Config` — Return root of mission Description.ext entries hierarchy. IMPORTANT: Since the introduction of the Eden Editor, scenario attributes can be configured in the...
+- **select** — *(see Arrays)*
+
+## Containers
+
+- **addBackpack** [AL EG | A3 0.50]: `unit addBackpack backpackClassName` -> `Nothing` — Adds a backpack for a unit. If a unit already has a backpack, the old backpack will be placed on the ground under the unit...
+- **addBackpackCargo** [AG EL | A3 0.50]: `vehicle addBackpackCargo [backpackClassName, count]` -> `Nothing` — Add backpack(s) to the cargo space of vehicle. Classname list of available backpacks is here...
+- **addBackpackCargoGlobal** [AG EG | A3 0.50]: `vehicle addBackpackCargoGlobal [packClassName, count]` -> `Nothing` — Add backpack(s) to the cargo space of vehicle. NOTE: Classname list of available backpacks: - Arma 2:OA backpacks - Arma 3 backpacks - objects starting with...
+- **addItemToBackpack** [AG EG | A3 1.04]: `unit addItemToBackpack item` -> `Nothing` — Create new item and store it to soldier's backpack. The item can also be a weapon or a magazine.
+- **addMagazineCargo** [AG EL | A3 0.50]: `vehicleName addMagazineCargo [magazineName, count]` -> `Nothing` — Add magazines to the cargo space of vehicles, which can be taken out by infantry units...
+- **addMagazineCargoGlobal** [AG EG | A3 0.50]: `vehicleName addMagazineCargoGlobal [magazineName, count]` -> `Nothing` — Add magazines to the cargo space of vehicles, which can be taken out by infantry units. MP Synchronized
+- **addWeaponCargo** [AG EL | A3 0.50]: `vehicleName addWeaponCargo [weaponName, count]` -> `Nothing` — Add weapons to the cargo space of vehicles, which can be taken out by infantry units. Ignores available cargo space...
+- **addWeaponCargoGlobal** [AG EG | A3 0.50]: `vehicleName addWeaponCargoGlobal [weaponName, count]` -> `Nothing` — Add weapons to the cargo space of vehicles, which can be taken out by infantry units.
+- **backpack** [A3 0.50]: `backpack unit` -> `String` — Returns a class of a backpack.
+- **backpackCargo** [A3 0.50]: `backpackCargo box` -> `Array<String>` — Get array with backpacks from ammo box (or any general weapon holder container).
+- **backpackContainer** [A3 1.04]: `backpackContainer unit` -> `Object` — Returns a cargo container of a unit's backpack.
+- **backpackItems** [A3 0.50]: `backpackItems unit` -> `Array<String>` — Get array with all items (of any kind, even weapons) in backpack of the given unit.
+- **backpackMagazines** [A3 0.50]: `backpackMagazines unit` -> `Array<String>` — Get array with all magazines from backpack of the given unit.
+- **backpackSpaceFor** [A3 0.50]: `backpack backpackSpaceFor weaponName` -> `Array` — Returns how much space is in backpack for given weapon or magazine
+- **canAddItemToBackpack** [A3 1.04]: `unit canAddItemToBackpack item` -> `Boolean` ; `unit canAddItemToBackpack [item, count, ignoreSoldierMaxLoad]` -> `Boolean` [since arma3 1.56] — Checks if given object can be stored into soldier's backpack. IMPORTANT: Avoid passing an empty string `""` to this command as it will create a warning dialog:...
+- **clearAllItemsFromBackpack** [A3 0.50]: `clearAllItemsFromBackpack unit` -> `Nothing` — Removes all items from backpack of a unit.
+- **clearBackpackCargo** [A3 0.50]: `clearBackpackCargo box` -> `Nothing` — Removes all backpacks from ammo box (or any general weapon holder container).
+- **clearBackpackCargoGlobal** [AG EG | A3 0.50]: `clearBackpackCargoGlobal unit` -> `Nothing` — Removes all backpacks from the vehicle cargo space; MP-synchronised.
+- **clearItemCargo** [A3 0.50]: `clearItemCargo box` -> `Nothing` — Removes all items from ammo box (or any general weapon holder container).
+- **clearItemCargoGlobal** [AG EG | A3 0.50]: `clearItemCargoGlobal box` -> `Nothing` — Removes all items from ammo box (or any general weapon holder container). It also removes vests and uniforms.
+- **clearMagazineCargo** [AG EL | A3 0.50]: `clearMagazineCargo vehicleName` -> `Nothing` — Remove all magazines from the given vehicle's magazine cargo space.
+- **clearMagazineCargoGlobal** [AG EG | A3 0.50]: `clearMagazineCargoGlobal object` -> `Nothing` — Removes all magazines from the vehicle cargo space. MP synchronized.
+- **clearWeaponCargo** [AG EL | A3 0.50]: `clearWeaponCargo vehicleName` -> `Nothing` — Remove all weapons from the given vehicle's weapon cargo space.
+- **clearWeaponCargoGlobal** [AG EG | A3 0.50]: `clearWeaponCargoGlobal unit` -> `Nothing` — Removes all weapons from the vehicle cargo space. MP synchronized.
+- **everyBackpack** [A3 1.04]: `everyBackpack box` -> `Array<Object>` — Returns array of backpacks stored in given crate or vehicle. Used for accessing backpack content of a backpack on ground.
+- **firstBackpack** [A3 0.50]: `firstBackpack box` -> `Object` — Returns the first stored backpack.
+- **forceAddUniform** [AG EG | A3 1.22]: `unit forceAddUniform type` -> `Nothing` — Create a new uniform and hard link it into slot (without any restrictions).
+- **getBackpackCargo** [A3 0.50]: `getBackpackCargo object` -> `Array` — Returns all backpack types and count from the cargo space.
+- **getMagazineCargo** — *(see Vehicle Inventory)*
+- **getWeaponCargo** — *(see Vehicle Inventory)*
+- **loadBackpack** [A3 0.50]: `loadBackpack unit` -> `Number` — Returns current percentage of mass from items stored in a backpack relative to the maximum capacity of the backpack...
+- **magazineCargo** — *(see Vehicle Inventory)*
+- **removeAllItemsWithMagazines** — *(see Unit Inventory)*
+- **removeBackpack** [AL EG | A3 0.50]: `removeBackpack unit` -> `Nothing` — Removes unit's backpack
+- **removeItemFromBackpack** [AG EG | A3 1.04]: `unit removeItemFromBackpack item` -> `Nothing` — Removes item from soldier's backpack.
+- **removeItemFromUniform** [AG EG | A3 1.04]: `unit removeItemFromUniform item` -> `Nothing` — Removes item from soldier's uniform. Can be used with magazines and weapons too.
+- **removeItemFromVest** [AG EG | A3 1.04]: `unit removeItemFromVest item` -> `Nothing` — Removes item from soldier's vest.
+- **removeUniform** [AG EG | A3 0.50]: `removeUniform unit` -> `Nothing` — Removes uniform from unit.
+- **removeVest** [AG EG | A3 0.50]: `removeVest unit` -> `Nothing` — Removes vest from unit.
+- **uniform** [AG | A3 0.50]: `uniform unit` -> `String` — Returns name of uniform.
+- **uniformContainer** [A3 1.04]: `uniformContainer unit` -> `Object` — Returns a cargo container of a unit's uniform.
+- **uniformMagazines** [A3 0.50]: `uniformMagazines unit` -> `Array<String>` — Get array with all magazines from uniform of the given unit.
+- **unitBackpack** [A3 0.50]: `unitBackpack unit` -> `Object` — Returns unit's backpack
+- **vest** [AG | A3 0.50]: `vest unit` -> `String` — nameof vest.
+- **vestContainer** [A3 1.04]: `vestContainer unit` -> `Object` — Returns a cargo container of a unit's vest.
+- **weaponAccessoriesCargo** — *(see Vehicle Inventory)*
+- **weaponCargo** — *(see Vehicle Inventory)*
+- **weaponsItemsCargo** [A3 1.22]: `weaponsItemsCargo vehicle` -> `Array<Array>` ; `weaponsItemsCargo [vehicle, extended]` -> `Array<Array>` [since arma3 2.14] — Returns an array with subarrays contains class names and also names of connected items of all the vehicle's cargo weapons in weaponsItems format...
+
+## Conversations
+
+- **kbAddDatabase** [A3 0.50]: `person kbAddDatabase fileName` -> `Boolean` — Register knowledge base database to given person. See Conversations for more details. IMPORTANT: This command is no longer available in Arma 2 and Arma 3.
+- **kbAddDatabaseTargets** [A3 0.50]: `person kbAddDatabaseTargets fileName` -> `Boolean` — Register target list knowledge base database to given person. See Conversations for more details...
+- **kbAddTopic** [AL EL | A3 0.50]: `person kbAddTopic [topicName, conversationFile, fsmFile, eventHandler]` -> `Nothing` — Register conversation topic to given person. See Conversations for more details. NOTE: Only the speaker(s) need to have the topic added.
+- **kbHasTopic** [AL | A3 0.50]: `person kbHasTopic topicName` -> `Boolean` — Check if conversation topic was registered to given person. See Conversations for more details.
+- **kbReact** [AG EL | A3 0.50]: `person kbReact [receiver, topicName, sentenceID, argumentArray1, argumentArray2, ...]` -> `Nothing` — Pass a non-verbal communication to the receiver. This command does **as if** the sentence was said and triggers the reaction scripts (AI FSM or player's...
+- **kbRemoveTopic** [A3 0.50]: `person kbRemoveTopic topicName` -> `Nothing` — Unregister conversation topic from given person. See Conversations for more details.
+- **kbTell** [AL EG | A3 0.50]: `person kbTell [receiver, topicName, sentenceClass, argumentArray1, argumentArray2, ..., forceRadio]` -> `Nothing` — Make the person tell to the receiver the sentence. See Conversations for more details.
+- **kbWasSaid** [AG | A3 0.50]: `person kbWasSaid [receiver, topic, sentenceID, maxAge]` -> `Boolean` — Check if given item was said by person to someone. See Conversations for more details.
+
+## Curator
+
+- **addCuratorAddons** [SE | A3 1.16]: `curatorObj addCuratorAddons addons` -> `Nothing` — Allow curator use of given addon.
+- **addCuratorCameraArea** [SE | A3 1.16]: `curatorObj addCuratorCameraArea [cameraAreaID, position, radius]` -> `Nothing` — Adds or changes curator camera area (depends on if ID is already used).
+- **addCuratorEditableObjects** [SE | A3 1.16]: `curatorObj addCuratorEditableObjects [objects, addCrew]` -> `Nothing` — Register objects which can be edited by a curator.
+- **addCuratorEditingArea** [SE | A3 1.16]: `curatorObj addCuratorEditingArea [editAreaID, position, radius]` -> `Nothing` — Adds or changes curator edit area (depends on if ID is already used).
+- **addCuratorPoints** [SE | A3 1.16]: `curatorObj addCuratorPoints points` -> `Nothing` — Adds or removes curator points.
+- **addCuratorSelected** [A3 2.14]: `addCuratorSelected items` -> `Nothing` — Add items to the selected curator items.
+- **allCurators** [A3 1.16]: `allCurators` -> `Array<Object>` — Returns list of all curator logic units, not the units assigned to the logic.
+- **allowCuratorLogicIgnoreAreas** [SE | A3 1.16]: `curatorObj allowCuratorLogicIgnoreAreas allow` -> `Nothing` — Allows curator placing and working with modules outside of edit areas.
+- **assignCurator** [SE | A3 1.16]: `player assignCurator curatorObj` -> `Nothing` — Assign player as curator. Two players cannot act as one curator.
+- **curatorAddons** [A3 1.16]: `curatorAddons curatorObj` -> `Array<String>` — Returns list of addons allowed to given curator. The addon names are not guaranteed to be all lower case
+- **curatorCamera** [A3 1.16]: `curatorCamera` -> `Object` — Returns curator camera object.
+- **curatorCameraArea** [A3 1.16]: `curatorCameraArea curatorObj` -> `Array` — Returns all curator camera areas.
+- **curatorCameraAreaCeiling** [A3 1.16]: `curatorCameraAreaCeiling curatorObj` -> `Number` — Returns ceiling height for curator camera.
+- **curatorCoef** [A3 1.16]: `curatorObj curatorCoef action` -> `Number` — Returns current coeficient setting.
+- **curatorEditableObjects** [AG | A3 1.16]: `curatorEditableObjects curatorObj` -> `Array<Object>` — Returns all editable objects which belong to a curator.
+- **curatorEditingArea** [A3 1.16]: `curatorEditingArea curator` -> `Array<Array>` — Returns all curator editing areas.
+- **curatorEditingAreaType** [A3 1.16]: `curatorEditingAreaType curator` -> `Boolean` — Returns type of edit areas assigned to curator (blacklist/whitelist).
+- **curatorMouseOver** [AL | A3 1.16]: `curatorMouseOver` -> `Array` — Returns Curator Editable Object under curator mouse pointer.
+- **curatorPoints** [A3 1.16]: `curatorPoints curatorObj` -> `Number` — Returns number of points that curator have.
+- **curatorRegisteredObjects** [A3 1.16]: `curatorRegisteredObjects curator` -> `Array<Object>` — Returns array with all objects that has curator registered and their settings.
+- **curatorSelected** [A3 1.16]: `curatorSelected` -> `Array` — Returns list of all curator selected items.
+- **curatorSelectionPreset** [A3 2.14]: `curatorSelectionPreset numkey` -> `Array<Object>` — Returns list of all objects stored in the given selection preset.
+- **curatorWaypointCost** [A3 1.16]: `curatorWaypointCost curatorObj` -> `Number` — Return current price for placing waypoints (curator specific).
+- **getAssignedCuratorLogic** [AG | A3 1.16]: `getAssignedCuratorLogic player` -> `Object` — Returns curator logic to which given player has access.
+- **getAssignedCuratorUnit** [A3 1.16]: `getAssignedCuratorUnit curatorObj` -> `Object` — Returns unit assigned to curator logic.
+- **loadCuratorSelectionPreset** [A3 2.14]: `loadCuratorSelectionPreset numkey` -> `Nothing` — Load the given selection preset to the current selection of the curator.
+- **objectCurators** [A3 1.16]: `objectCurators obj` -> `Array<Object>` — Returns array with all curators which can edit given object.
+- **openCuratorInterface** [EL | A3 1.16]: `openCuratorInterface` -> `Nothing` — Force opens curator interface.
+- **removeAllCuratorAddons** [SE | A3 1.16]: `removeAllCuratorAddons curatorObj` -> `Nothing` — Restrict access to all addons for given curator.
+- **removeAllCuratorCameraAreas** [SE | A3 1.16]: `removeAllCuratorCameraAreas curatorObj` -> `Nothing` — Delete all curator camera areas.
+- **removeAllCuratorEditingAreas** [SE | A3 1.16]: `removeAllCuratorEditingAreas curatorObj` -> `Nothing` — Delete all curator edit areas.
+- **removeCuratorAddons** [SE | A3 1.16]: `curatorObj removeCuratorAddons addons` -> `Nothing` — Restrict curator use of given addons.
+- **removeCuratorCameraArea** [SE | A3 1.16]: `curatorObj removeCuratorCameraArea cameraAreaID` -> `Nothing` — Removes curator camera area.
+- **removeCuratorEditableObjects** [SE | A3 1.16]: `curatorObj removeCuratorEditableObjects [objects, removeCrew]` -> `Nothing` — Unregister objects which can be edited by a curator.
+- **removeCuratorEditingArea** [SE | A3 1.16]: `curatorObj removeCuratorEditingArea editAreaID` -> `Nothing` — Removes editing area for given curator.
+- **setCuratorCameraAreaCeiling** [SE | A3 1.16]: `curatorObj setCuratorCameraAreaCeiling height` -> `Nothing` — Sets maximal (ATL) height to which curator camera can move.
+- **setCuratorCoef** [SE | A3 1.16]: `curatorObj setCuratorCoef [action, coef]` -> `Nothing` — Sets coef for some action (coef have to be bigger than -1 000 000, anything lower is considered as disabled action).
+- **setCuratorEditingAreaType** [SE | A3 1.16]: `curatorObj setCuratorEditingAreaType bool` -> `Nothing` — Set whether curator can edit in all editing areas (true) or outside of them (false).
+- **setCuratorSelected** [A3 2.14]: `setCuratorSelected items` -> `Nothing` — Clear and set the curator selected items. Leave the items array empty to clear curator selection.
+- **setCuratorSelectionPreset** [A3 2.14]: `numkey setCuratorSelectionPreset objects` -> `Nothing` — Set the list of objects in the given selection preset. Only Object is supported in selection presets, unlike curatorSelected which also returns the selected...
+- **setCuratorWaypointCost** [SE | A3 1.16]: `curatorObj setCuratorWaypointCost cost` -> `Nothing` — Sets cost of waypoints (used for placing, editing and deleting).
+- **showCuratorCompass** [A3 1.16]: `showCuratorCompass bool` -> `Nothing` — Hides or shows compass in curator interface.
+- **shownCuratorCompass** [A3 1.16]: `shownCuratorCompass` -> `Boolean` — Returns true if compass is shown.
+- **unassignCurator** [SE | A3 1.16]: `unassignCurator curatorObj` -> `Nothing` — Unassign curator (will destroy both sides of connection).
+
+## Custom Panels
+
+- **enableInfoPanelComponent** [A3 1.72]: `unit enableInfoPanelComponent [panelID, componentClassOrType, enable]` -> `Boolean` ; `[unit, turretPath] enableInfoPanelComponent [panelID, componentClassOrType, enable]` -> `Boolean` — Controls availability of component to given object info panel.
+- **infoPanel** [A3 1.72]: `infoPanel infoPanelId` -> `Array` — Returns information about what is currently displayed on given player's info panel.
+- **infoPanelComponentEnabled** [A3 1.72]: `unit infoPanelComponentEnabled [panelID, componentClassOrType]` -> `Boolean` ; `[unit, turretPath] infoPanelComponentEnabled [panelID, componentClassOrType]` -> `Boolean` — Controls availability of component to given object info panel.
+- **infoPanelComponents** [A3 1.72]: `unit infoPanelComponents panelID` -> `Array` ; `[unit, turretPath] infoPanelComponents panelID` -> `Array` — Returns array of all components available to given object info panel.
+- **infoPanels** [A3 1.72]: `infoPanels unit` -> `Array` ; `infoPanels [unit, turretPath]` -> `Array` — Returns array all info panels configured for given object or object and turret path.
+- **setInfoPanel** [A3 1.72]: `setInfoPanel [infoPanelId, componentClassOrType]` -> `Boolean` — Opens given component or first component of given component type on specified info panel.
+- **shownUAVFeed** — *(see Remote Control)*
+- **showUAVFeed** — *(see Remote Control)*
+
+## Custom Radio and Chat
+
+- **customChat** — *(see Radio and Chat)*
+- **customRadio** — *(see Radio and Chat)*
+- **radioChannelAdd** — *(see Radio and Chat)*
+- **radioChannelCreate** — *(see Radio and Chat)*
+- **radioChannelInfo** — *(see Radio and Chat)*
+- **radioChannelRemove** — *(see Radio and Chat)*
+- **radioChannelSetCallSign** — *(see Radio and Chat)*
+- **radioChannelSetLabel** — *(see Radio and Chat)*
+
+## Diagnostic
+
+- **diag_activeMissionFSMs** [A3 1.44]: `diag_activeMissionFSMs` -> `Array` — Returns array with active Mission FSMs. To see number of all scripts currently in the scheduler use diag_activeScripts.
+- **diag_activeScripts** [A3 1.64]: `diag_activeScripts` -> `Array` — Returns 4 element array with numbers of currently running scripts
+- **diag_activeSQFScripts** [A3 1.44]: `diag_activeSQFScripts` -> `Array<Array>` — Returns information about active SQF scripts. To see number of all scripts currently in the scheduler use diag_activeScripts.
+- **diag_activeSQSScripts** [A3 1.44]: `diag_activeSQSScripts` -> `Array` — Returns array with active SQSs. To see number of all scripts currently in the scheduler use diag_activeScripts.
+- **diag_allMissionEventHandlers** [EL | A3 2.00]: `diag_allMissionEventHandlers` -> `Array<String | Number>` — Returns an array with all mission event handlers.
+- **diag_captureFrame** [A3 1.00 | diag/prof]: `diag_captureFrame frame` -> `Nothing` — This command starts counting frames from the moment it is executed and when the count reaches the number passed as param, the current frame is captured and...
+- **diag_captureFrameToFile** [A3 1.16 | diag/prof]: `diag_captureFrameToFile frame` -> `Nothing` — This command starts counting frames from the moment it is executed and when the count reaches the number passed as param, the current frame is captured and...
+- **diag_captureSlowFrame** [A3 1.00 | diag/prof]: `diag_captureSlowFrame [section, threshold, frameSkip, toFile, continuousCounter]` -> `Nothing` — Opens "capture frame" dialog if current frame exceeds set threshold in seconds. One can indicate to either capture duration of a specific profiling selection or...
+- **diag_codePerformance** [A3 1.58]: `diag_codePerformance [code, arguments, cycles, ignoreTimeLimit]` -> `Array` — Attempts to run given code with given arguments given number of cycles in unscheduled environment and returns average time it took to run the code as well as...
+- **diag_deltaTime** [A3 1.96]: `diag_deltaTime` -> `Number` — Returns the duration of the previous frame in seconds
+- **diag_drawMode** [A3 1.86 | diag]: `diag_drawMode type` -> `Nothing` — Activates a debug visualisation.
+- **diag_dumpCalltraceToLog** [A3 2.00 | diag]: `diag_dumpCalltraceToLog` -> `Nothing` — Dumps current callstack/calltrace to RPT.
+- **diag_dumpScriptAssembly** [A3 1.00 | diag]: `diag_dumpScriptAssembly code` -> `Nothing` — Dump script assembly.
+- **diag_dumpTerrainSynth** [A3 2.04]: `diag_dumpTerrainSynth` -> `Array<Number>` — Returns OutsideTerrain's current world's values.
+- **diag_dynamicSimulationEnd** [EL | A3 1.68 | diag]: `diag_dynamicSimulationEnd file` -> `Nothing` — Ends dynamic simulation data gathering and writes collected data into given (txt) file. The file is saved in the Arma 3 installation folder...
+- **diag_dynamicSimulationStart** — *(see Dynamic Simulation)*
+- **diag_enable** [A3 1.00 | diag]: `mode diag_enable state` -> `Nothing` — Toggles various diagnostics.
+- **diag_enabled** [A3 1.00 | diag]: `diag_enabled mode` -> `Boolean` — Checks whether specific diagnostic mode is activated.
+- **diag_exportConfig** [A3 2.02 | diag]: `diag_exportConfig [path, config]` -> `Nothing` — Exports given config into file of given path.
+- **diag_exportTerrainSVG** [A3 2.02 | diag]: `diag_exportTerrainSVG [filePath, drawLocationNames, drawGrid, drawCountlines, drawTreeObjects, drawMountainHeightpoints, simpleRoads]` -> `Nothing` — Like the old TOPOGRAPHY cheat code, exports terrain, but in modern SVG format instead of the proprietary EMF format.
+- **diag_fps** [A3 0.50]: `diag_fps` -> `Number` — Returns average framerate calculated over last 16 frames.
+- **diag_fpsMin** [A3 0.50]: `diag_fpsMin` -> `Number` — Returns minimal framerate. Calculated from the longest frame over last 16 frames.
+- **diag_frameNo** [A3 0.50]: `diag_frameNo` -> `Number` — Returns number of frame currently displayed.
+- **diag_getTerrainGrid** [A3 2.04 | DEPRECATED -> getTerrainInfo | diag]: `diag_getTerrainGrid` -> `Number` — Returns terrain cell size (size of each grid cell in the Heightmap). CAUTION: This information is **obsolete** as of Arma 3 v2.10...
+- **diag_getTerrainHeight** [A3 2.04 | DEPRECATED -> getTerrainHeight | diag]: `diag_getTerrainHeight positionWorld` -> `Number` — Returns terrain height at the specified location. NOTE: Unlike getTerrainHeightASL which returns the exact position's height, this commands returns the apex of...
+- **diag_getTerrainSegmentOffset** [A3 2.04 | diag]: `diag_getTerrainSegmentOffset worldPos` -> `Position2D` — Returns the terrain segment. It is basically the same as: `_worldPos params ["_x", "_y"]; [floor (_x / diag_getTerrainGrid), floor (_y /...`
+- **diag_lightNewLoad** — *(see Lights)*
+- **diag_list** [A3 1.00 | diag]: `diag_list mode` -> `Array<String>` — Returns an array of all diagnostic modes available in the game.
+- **diag_log** [A3 0.50]: `diag_log output` -> `Nothing` — Dumps the argument's value to the report file. Each call creates a new line in the file.
+- **diag_mergeConfigFile** [A3 1.00 | diag]: `diag_mergeConfigFile [path, userdir]` -> `Nothing` — Updates config without restarting. Attributes and classes can not be deleted unless `delete` is used...
+- **diag_recordTurretLimits** [A3 1.64 | diag]: `diag_recordTurretLimits section` -> `Nothing` — Start recording tool for creating turret aiming limits.
+- **diag_resetAnims** [A3 2.16 | diag]: `diag_resetAnims` -> `Nothing` — Resets the animations system cache, so that animation makers can test their animations without restarting the game...
+- **diag_resetShapes** [A3 1.70 | diag]: `diag_resetShapes` -> `Nothing` — Reload models on-the-fly without the need of restarting the game. Changes applied by **diag_resetShapes** are applied to all new entities so restart of mission...
+- **diag_scope** [A3 2.02]: `diag_scope` -> `Number` — Returns script scope depth. When script is directly executed by the engine or a new script is added to the scheduler, the scope depth is 0...
+- **diag_setLightNew** — *(see Lights)*
+- **diag_setTerrainHeight** [A3 2.06 | DEPRECATED -> setTerrainHeight | diag]: `position diag_setTerrainHeight height` -> `Nothing` — Changes the terrain height of the cell in which given position lies. This command is only available with Arma 3: Diagnostics Exe...
+- **diag_SQFCDebugDump** [A3 2.18 | diag]: `diag_SQFCDebugDump [sourcePath, targetPath]` -> `Code` — Dumps the bytecode as Arma 3 sees it, in a diff friendly way. Useful for testing custom SQFC compilers.
+- **diag_stacktrace** [A3 2.06]: `diag_stacktrace` -> `Array<Array>` — Returns an array containing the function name, line number, scope name and all local variables in form of a hashmap.
+- **diag_testScriptSimpleVM** [A3 2.16 | diag/prof]: `diag_testScriptSimpleVM code` -> `Array` — Outputs the provided SQF code's end code.
+- **diag_tickTime** [A3 0.50]: `diag_tickTime` -> `Number` — Real time in seconds spent from the start of the game. On Windows the command uses...
+- **diag_toggle** [A3 1.00 | diag]: `diag_toggle mode` -> `Nothing` — Toggles various diagnostics.
+- **echo** [A3 0.50 | BROKEN]: `echo text` -> `Nothing` — Sends any text into the debugger console or the logfile. This command is only **present in internal version** not in the retail version. Use diag_log instead!
+- **enableDiagLegend** [A3 1.12]: `enableDiagLegend enable` -> `Nothing` — Enable or disable the legend for diagnostics. **Internal dev only!**
+- **exportJIPMessages** [A3 1.56]: `exportJIPMessages fileName` -> `Nothing` — Creates a log file containing an overview on all JIP (network) messages currently in the JIP queue. The file is created in the same directory as .rpt file...
+- **isFilePatchingEnabled** — *(see System)*
+- **logEntities** [A3 1.18]: `logEntities` -> `Nothing` — Creates a log file containing the list of all game entities in scene. The file is created in the same directory as .rpt file...
+- **logNetwork** — *(see Multiplayer)*
+- **logNetworkTerminate** — *(see Multiplayer)*
+- **setCustomMissionData** [A3 1.00]: `setCustomMissionData data` -> `Nothing` — Defines custom mission text that is sent to Arma 3: Analytics.
+
+## Difficulty
+
+- **cadetMode** [A3 0.50]: `cadetMode` -> `Boolean` — **Prior to Arma 3** it returns if the player is currently playing in cadet or veteran mode.
+- **difficulty** [A3 0.56]: `difficulty` -> `Number` — Returns high-level selected difficulty mode.
+- **difficultyEnabled** [A3 0.50]: `difficultyEnabled flagName` -> `Boolean` — Checks specific difficulty settings of the current user. Difficulty flag names can be found in the ArmA profile file under class Difficulties/xxx/Flags (xxx...
+- **difficultyEnabledRTD** — *(see RTD)*
+- **difficultyOption** [A3 1.58]: `difficultyOption optionName` -> `Number` ; `difficultyOption array` -> `Array<Array>` [since arma3 2.14] — Checks specific difficulty settings of the current user. Difficulty flag names can be found in the `CfgDifficultyPresets` config class or in ArmA profile file...
+- **disableMapIndicators** [EL | A3 1.82]: `disableMapIndicators [disableFriendly, disableEnemy, disableMines, disablePing]` -> `Nothing` — Command allows suppressing visualization of FRIENDLY, ENEMY, MINES and/or PING map indicators from difficulty setting EXTENDED MAP CONTENT.
+- **forceCadetDifficulty** [A3 2.02]: `forceCadetDifficulty [showCadetHints, showCadetWP]` -> `Array<Boolean>` — Forces `showCadetHints` and `showCadetWP` global Cadet Arma 3 difficulty, returns previous settings.
+- **hintCadet** — *(see Interaction)*
+- **isInstructorFigureEnabled** [A3 1.04]: `isInstructorFigureEnabled` -> `Boolean` — Returns the status of INSTRUCTOR FIGURE setting in UI (OPTIONS >> GAME >> GENERAL >> INSTRUCTOR FIGURE).
+- **isTutHintsEnabled** [A3 0.50]: `isTutHintsEnabled` -> `Boolean` — Returns the status of TUTORIAL HINTS setting in UI (OPTIONS >> GAME >> GENERAL >> TUTORIAL HINTS).
+- **missionDifficulty** [A3 1.62]: `missionDifficulty` -> `Number` — Return difficulty that has been forced for this mission, returns -1 if difficulty is not forced and it is used one from player's options.
+
+## DLC
+
+- **getAssetDLCInfo** [A3 2.00]: `getAssetDLCInfo asset` -> `Array` ; `getAssetDLCInfo [class, config]` -> `Array` — Returns DLC information about given object or model. The alt syntax quieries config and finds config defined model.
+- **getDLCAssetsUsage** [A3 1.16]: `getDLCAssetsUsage` -> `Array<Array>` — Returns an array of the DLC usage times.
+- **getDLCAssetsUsageByName** [A3 1.16]: `getDLCAssetsUsageByName assetName` -> `Array` — Returns an array with the session and global time the asset has been used.
+- **getDLCs** [A3 1.16]: `getDLCs filter` -> `Array<Number>` — Returns array of app IDs of DLCs.
+- **getDLCUsageTime** [A3 1.00]: `getDLCUsageTime appId` -> `Number` — Returns total time the assets of the given DLC have been used. See Arma 3 DLCs & Expansions for a list of DLCs and ids.
+- **getMissionDLCs** — *(see Mission Information)*
+- **getObjectDLC** [AG | A3 1.36]: `getObjectDLC obj` -> `Number | Nothing` — Returns appID of the DLC the object belongs to or nil if object is vanilla.
+- **getPersonUsedDLCs** — *(see Broken Commands)*
+- **getTotalDLCUsageTime** [A3 1.16]: `getTotalDLCUsageTime` -> `Number` — Returns total DLC usage time in this game session
+- **isDLCAvailable** [A3 1.00]: `isDLCAvailable appId` -> `Boolean` — Returns true if the DLC (CDLC included) is marked as available on Steam. Official and Creator DLC appIds can be found on Arma 3: DLCs & Expansions and Arma 3:...
+- **openDLCPage** [A3 1.62]: `openDLCPage dlcID` -> `Boolean` — Opens a Steam page of the app with given appId. Only works for known appId (game + linked DLCs)
+
+## Dynamic Simulation
+
+- **canTriggerDynamicSimulation** [A3 1.68]: `canTriggerDynamicSimulation unit` -> `Boolean` — A getter for triggerDynamicSimulation. IMPORTANT: This command returns always true for vehicles.
+- **diag_dynamicSimulationEnd** — *(see Diagnostic)*
+- **diag_dynamicSimulationStart** [EL | A3 1.68 | diag]: `diag_dynamicSimulationStart` -> `Nothing` — Starts gathering Arma 3: Dynamic Simulation diagnostic data.
+- **dynamicSimulationDistance** [A3 1.68]: `dynamicSimulationDistance category` -> `Number` — A getter for setDynamicSimulationDistance.
+- **dynamicSimulationDistanceCoef** [A3 1.68]: `dynamicSimulationDistanceCoef class` -> `Number` — A getter for setDynamicSimulationDistanceCoef
+- **dynamicSimulationEnabled** [A3 1.68]: `dynamicSimulationEnabled object` -> `Boolean` — A getter for enableDynamicSimulation.
+- **dynamicSimulationSystemEnabled** [SE | A3 1.68]: `dynamicSimulationSystemEnabled` -> `Boolean` — A getter for enableDynamicSimulationSystem
+- **enableDynamicSimulation** [AG EL SE | A3 1.68]: `target enableDynamicSimulation enable` -> `Nothing` — Enables or disables Arma 3: Dynamic Simulation for an object or group. IMPORTANT: Dynamic simulation for AI units operates on Groups: `_unit...
+- **enableDynamicSimulationSystem** [EG SE | A3 1.68]: `enableDynamicSimulationSystem enable` -> `Nothing` — Enables or disables the whole Arma 3: Dynamic Simulation system
+- **setDynamicSimulationDistance** [A3 1.68]: `category setDynamicSimulationDistance distance` -> `Nothing` — Sets activation distance of Arma 3: Dynamic Simulation for given category.
+- **setDynamicSimulationDistanceCoef** [A3 1.68]: `class setDynamicSimulationDistanceCoef multiplier` -> `Nothing` — Sets activation distance multiplier of Arma 3: Dynamic Simulation for the given class
+- **triggerDynamicSimulation** [A3 1.68]: `unit triggerDynamicSimulation trigger` -> `Nothing` — Controls the ability of given unit to activate entities with disabled Arma 3: Dynamic Simulation...
+
+## Eden Editor
+
+- **add3DENConnection** [A3 1.56]: `add3DENConnection [type, from, to]` -> `Nothing` — Connect entities together. Be aware to select the correct type of Eden Entities for the connection type.
+- **add3DENEventHandler** [A3 1.56]: `add3DENEventHandler [type, code]` -> `Number` — Adds an Eden Editor Event Handler.
+- **add3DENLayer** [A3 1.56]: `parentLayerID add3DENLayer name` -> `Number` — Adds an editing layer in Eden Editor.
+- **all3DENEntities** [A3 1.56]: `all3DENEntities` -> `Array` — Returns an array of all currently placed Eden Editor entities. NOTE: This information is only available in Eden Editor...
+- **clear3DENAttribute** [A3 1.56]: `entity clear3DENAttribute attribute` -> `Boolean` — Clears the value of the given entity's attribute in Eden Editor. An attribute is identified by its `property` (`data` when it is engine-drive attribute) value...
+- **clear3DENInventory** [A3 1.56]: `clear3DENInventory entities` -> `Nothing` — Deletes inventory from mission.sqm of given units. Effect is not immediately visible, only when previewing the inventory resets to default.
+- **collect3DENHistory** [A3 1.56]: `collect3DENHistory code` -> `Nothing` ; `[text, tooltip, icon] collect3DENHistory code` -> `Nothing` [since arma3 2.06] — Execute a block of code in which all Eden Editor operations will be recorded as one history step...
+- **create3DENComposition** [A3 1.56]: `create3DENComposition [configPath, position]` -> `Array<Eden Entity>` — Create new Composition. To create individual entities, use create3DENEntity.
+- **create3DENEntity** [A3 1.56]: `create3DENEntity [mode, class, position, isEmpty]` -> `Eden Entity | Eden ID` ; `group create3DENEntity [mode, class, position]` -> `Eden Entity | Eden ID` — Create new Eden Entity. Used for creating individual entities; to create a composition (e.g., infantry squad), use create3DENComposition and to create a layer...
+- **current3DENOperation** [A3 1.56]: `current3DENOperation` -> `String` — Returns the currently performed editing operation in Eden Editor.
+- **delete3DENEntities** [A3 1.56]: `delete3DENEntities entities` -> `Nothing` — Delete given entities in Eden Editor.
+- **do3DENAction** [A3 1.56]: `do3DENAction action` -> `Nothing` ; `do3DENAction [action, argument]` -> `Nothing` [since arma3 2.22] — Performs given Eden Editor action. WARNING: Prior to Arma 3 v2.12 it was possible to use this command outside of Eden Editor...
+- **edit3DENMissionAttributes** [A3 1.56]: `edit3DENMissionAttributes section` -> `Nothing` — Open a window with scenario attribute in given section.
+- **get3DENActionState** [A3 1.56]: `get3DENActionState action` -> `Number` — Returns state of given Eden Editor action.
+- **get3DENAttribute** [A3 1.56]: `entity get3DENAttribute attribute` -> `Array<Anything>` — Returns the value of the given entity's attribute in Eden Editor. An attribute is identified by its `property` (`data` when it is engine-drive attribute) value...
+- **get3DENAttributes** [A3 2.18]: `entity get3DENAttributes category` -> `Array` — Retrieve all attributes and their values of the specified (optional) category.
+- **get3DENCamera** [A3 1.56]: `get3DENCamera` -> `Object` — Returns the camera Object used by the Eden Editor.
+- **get3DENConnections** [A3 1.56]: `get3DENConnections entity` -> `Array<Array>` — Returns all connections currently present on an entity.
+- **get3DENEntity** [A3 1.56]: `get3DENEntity ID` -> `Eden Entity | Number` — Returns Eden Entity based on its Eden ID.
+- **get3DENEntityID** [A3 1.56]: `get3DENEntityID entity` -> `Number` — Returns unique index of an Eden Entity. This number remains the same even after saving and loading the scenario...
+- **get3DENGrid** [A3 1.56]: `get3DENGrid type` -> `Number` — Returns the grid increment for the given transformation type.
+- **get3DENIconsVisible** [A3 1.56]: `get3DENIconsVisible` -> `Array<Boolean>` — Gets visibility state of Eden Editor icons.
+- **get3DENLayer** [A3 2.18]: `get3DENLayer edenEntity` -> `Number` — Returns the provided entity's layer ID.
+- **get3DENLayerEntities** [A3 1.56]: `get3DENLayerEntities layerID` -> `Array<Eden Entity>` — Return all entities and sub-layer in Eden Entity layer. In order to get all layer entities during a scenario use getMissionLayerEntities.
+- **get3DENLinesVisible** [A3 1.56]: `get3DENLinesVisible` -> `Array` — Get visibility state of Eden Editor lines.
+- **get3DENMissionAttribute** [A3 1.56]: `section get3DENMissionAttribute class` -> `Anything` — Return value of scenario attribute. For a list of all available mission attributes see Mission Attributes...
+- **get3DENMissionAttributes** [A3 2.18]: `section get3DENMissionAttributes category` -> `Array` — Retrieve all attributes and their values from the specified section/category (category is optional).
+- **get3DENMouseOver** [A3 1.56]: `get3DENMouseOver` -> `Array` — Returns the Eden Entity the mouse is hovering over in Eden Editor.
+- **get3DENParent** [A3 2.18]: `get3DENParent entity` -> `Object | Array | Number` — Obtains the provided entity's parent.
+- **get3DENSelected** [A3 1.56]: `get3DENSelected type` -> `Array<Eden Entity>` — Returns an array of all selected Eden Editor Entities of the given type. If a wrong type is provided, `[[], [], [], [], [], []]` is returned and an error...
+- **getMissionLayerEntities** [SE | A3 1.56]: `getMissionLayerEntities layerName` -> `Array` — Returns all entities within the specific Eden Editor layer and its sub-layers. To be used when the scenario is running, not in the editor workspace...
+- **ignore3DENHistory** [A3 2.18]: `ignore3DENHistory code` -> `Nothing` — Ignores all history steps created by executing the given code.
+- **is3DEN** [A3 1.56]: `is3DEN` -> `Boolean` — Returns true if the Eden Editor is currently being used.
+- **is3DENMultiplayer** [A3 1.56]: `is3DENMultiplayer` -> `Boolean` — Returns true if the Eden Editor is in multiplayer mode.
+- **is3DENPreview** [A3 2.00]: `is3DENPreview` -> `Boolean` — Returns true if the Eden Editor is currently in mission preview mode, single player or multiplayer. (see also is3DEN, is3DENMultiplayer)
+- **load3DENScenario** [A3 2.18]: `load3DENScenario scenarioOrWorld` -> `Boolean` — Load the provided scenario or an empty scenario in the provided world.
+- **move3DENCamera** [A3 1.56]: `move3DENCamera [position, useOffset]` -> `Nothing` — Moves the Eden Editor camera.
+- **remove3DENConnection** [A3 1.56]: `remove3DENConnection [type, from, to]` -> `Nothing` — Removes connection between entities.
+- **remove3DENEventHandler** [A3 1.56]: `remove3DENEventHandler [type,id]` -> `Nothing` — Removes Eden Editor event handler of given type and ID. See the list of all Eden Editor Event Handlers.
+- **remove3DENLayer** [A3 1.56]: `remove3DENLayer layerID` -> `Boolean` — Remove Eden Editor editing layer. NOTE: delete3DENEntities seems to be more reliable.
+- **removeAll3DENEventHandlers** [A3 1.56]: `removeAll3DENEventHandlers type` -> `Nothing` — Removes all Eden Editor event handlers of given type. See the list of all Eden Editor Event Handlers.
+- **save3DENInventory** [A3 1.56]: `save3DENInventory entities` -> `Nothing` — Saves the current state of entities' inventory to the Mission.sqm.
+- **save3DENPreferences** [A3 2.18]: `save3DENPreferences` -> `Boolean` — Saves current 3DEN preferences into .3den.Arma3Profile file.
+- **set3DENAttachedCursorEntity** [A3 2.18]: `set3DENAttachedCursorEntity entityHashMap` -> `Nothing` — Attach an entity to the Eden Editor cursor.
+- **set3DENAttribute** [A3 1.56]: `entity set3DENAttribute [class, value]` -> `Boolean` — Sets one of entity attributes. For the list of all attributes with their properties see Setting Attributes...
+- **set3DENAttributes** [A3 1.56]: `set3DENAttributes [[entities1, class1, value1], [entities2, class2, value2], ...]` -> `Boolean` — Set entity attributes. An attribute is identified by its `property` (`data` when it is engine-drive attribute) value in config...
+- **set3DENGrid** [A3 1.56]: `set3DENGrid [type, value]` -> `Nothing` — Sets the grid increment for the given transformation type.
+- **set3DENIconsVisible** [A3 1.56]: `set3DENIconsVisible [showMap, showScene]` -> `Nothing` — Toggle visibility of Eden Editor icons.
+- **set3DENLayer** [A3 1.56]: `entity set3DENLayer layerID` -> `Boolean` — Set layer for Eden Entity.
+- **set3DENLinesVisible** [A3 1.56]: `set3DENLinesVisible [showMap, showScene]` -> `Nothing` — Toggle visibility of Eden Editor lines.
+- **set3DENLogicType** [A3 1.70]: `objects set3DENLogicType classname` -> `Nothing` — Sets the new type of Logic object(s). For other objects use set3DENObjectType.
+- **set3DENMissionAttribute** [A3 1.56]: `section set3DENMissionAttribute [class, value]` -> `Nothing` — Set scenario attribute. An attribute is identified by its `property` (`data` when it is engine-drive attribute) value in config...
+- **set3DENMissionAttributes** [A3 1.56]: `set3DENMissionAttributes [[section1, class1, value1], ...]` -> `Nothing` — Set scenario attributes. An attribute is identified by its `property` (`data` when it is an engine-driven attribute) value in config...
+- **set3DENModelsVisible** [A3 1.56]: `set3DENModelsVisible [map, scene]` -> `Nothing` — Enables or disables trigger area visibility.
+- **set3DENObjectType** [A3 1.56]: `objects set3DENObjectType classname` -> `Nothing` — Sets the classname of one or more given Eden Editor objects. For Logic objects use set3DENLogicType.
+- **set3DENSelected** [A3 1.56]: `set3DENSelected entities` -> `Nothing` — Changes selection in Eden Editor to what is inside entities array. WARNING: This command will trigger the 3DEN event handler **"OnSelectionChange"**...
+
+## Environment
+
+- **ambientTemperature** [A3 2.06]: `ambientTemperature` -> `Array<Number>` — Returns ambient temperature on the current terrain in Celsius in format: [airTemperature, blackSurfaceTemperature, whiteSurfaceTemperature]
+- **date** [EL | A3 0.50]: `date` -> `Date` — Return the actual in-mission date and time.
+- **dateToNumber** [A3 0.50]: `dateToNumber date` -> `Number` — Convert a date to a float number, based on Jan 1st 00:00:00 = 0 and Dec 31st 23:59:59 = 1...
+- **dayTime** [A3 0.50]: `dayTime` -> `Number` — Returns the current in-game time in hours. For a formatted version of time, see BIS_fnc_timeToString.
+- **enableEnvironment** [EL | A3 0.50]: `enableEnvironment enable` -> `Nothing` ; `enableEnvironment [ambientLife, ambientSound, windyCoef]` -> `Nothing` [since arma3 1.68] — Enable/disable environmental effects: ambient life and/or ambient sound. NOTE: This command has to be executed after mission start: be sure to use e.g `sleep...
+- **enableTraffic** [A3 0.50]: `enableTraffic enable` -> `Nothing` — Enable ambient traffic. NOTE: This command does nothing in Arma 3.
+- **environmentEnabled** [A3 1.68]: `environmentEnabled` -> `Array` — Returns status of enableEnvironment command
+- **fog** [A3 0.50]: `fog` -> `Number` — A getter for setFog. Returns the current value of the fog in range 0..1.
+- **fogForecast** [A3 0.50]: `fogForecast` -> `Number` — Returns the forecast fog value. A value of 0 means no fog, 1 means maximum fog.
+- **fogParams** [A3 1.00]: `fogParams` -> `Array` — A getter for setFog (Alt Syntax). Returns extended params for the fog
+- **forceWeatherChange** [SE | A3 1.16]: `forceWeatherChange` -> `Nothing` — Forcibly applies previously set weather settings. Skips smooth transitions. This might cause lag...
+- **getObjectViewDistance** — *(see System)*
+- **getShadowDistance** — *(see System)*
+- **getTerrainGrid** — *(see System)*
+- **getTIParameters** [A3 2.10]: `getTIParameters` -> `HashMap` — Returns all Thermal Imaging parameters. | Parameter | Default Value | Description | |---|---|---| | `OutputRangeStart` | 0.1 | Thermal output minimal value | |...
+- **gusts** [A3 0.50]: `gusts` -> `Number` — Return the current gusts value.
+- **humidity** [A3 0.50]: `humidity` -> `Number` — Returns the current humidity value. 0 is no humidity and 1 is 100% humidity. Humidity value quickly changes from 0 to 1 when rain starts, then slowly changes...
+- **initAmbientLife** [EL | A3 0.50]: `initAmbientLife` -> `Nothing` — Initialises the ambient life on local client from `CfgWorlds >> worldName >> AmbientA3`. Has no effect on dedicated server or headless client.
+- **lightnings** [A3 0.50]: `lightnings` -> `Number` — Return the current lightnings value.
+- **moonIntensity** [A3 0.50]: `moonIntensity` -> `Number` — Returns the intensity of the moon's brightness in range 0..1.
+- **moonPhase** [A3 1.58]: `moonPhase date` -> `Number` — Returns the phase of the in-game Moon on the given date. According to this command, the fullest Moon in Arma 3 at midnight is on `setDate [4804, 7, 13, 0, 0];`...
+- **nextWeatherChange** [A3 0.50]: `nextWeatherChange` -> `Number` — Return the remaining time (in seconds) over which the current weather change will occur...
+- **numberToDate** [A3 0.50]: `numberToDate [year, time]` -> `Date` — Convert float number to a date.
+- **overcast** [A3 0.50]: `overcast` -> `Number` — Return the current overcast level. Zero is clear skies, one is maximum cloud cover.
+- **overcastForecast** [A3 0.50]: `overcastForecast` -> `Number` — Return the overcast forecast.
+- **rain** [A3 0.50]: `rain` -> `Number` — Returns the current value of rain density.
+- **rainbow** [A3 0.50]: `rainbow` -> `Number` — Returns the current rainbow intensity.
+- **rainParams** [A3 2.08]: `rainParams` -> `Array` — Returns currently set RainParticles params, custom or default.
+- **setDate** — *(see Mission Information)*
+- **setFog** [EG SE | A3 0.50]: `time setFog fog` -> `Nothing` ; `time setFog [fogValue, fogDecay, fogBase]` -> `Nothing` [since arma3 0.50] — Smoothly change the fog over given time (in seconds). See also fogParams. NOTE: This command is MP synchronised, if executed on server, the changes will...
+- **setGusts** [EL | A3 0.50]: `time setGusts value` -> `Nothing` — Changes the gusts value smoothly during the given time (in seconds). A time of zero means there will be an immediate change.
+- **setHumidity** [EL | A3 2.08]: `setHumidity humidity` -> `Nothing` — Sets surface humidity. Affects how footsteps sound (dry / wet). humidity is increasing when raining and decreasing when not raining...
+- **setLightnings** [A3 0.50]: `time setLightnings value` -> `Nothing` — Changes the lightnings value smoothly during the given time (in seconds). A time of zero means there will be an immediate change...
+- **setLocalWindParams** [A3 0.50]: `setLocalWindParams [strength, diameter]` -> `Nothing` — Sets parameters for helicopter rotor wash. It affects the visual effect of a rotor's downwash, such as blown particles, vegetation wind effect and area size.
+- **setObjectViewDistance** — *(see System)*
+- **setOvercast** [EL | A3 0.50]: `time setOvercast overcast` -> `Nothing` — Set overcast to given value smoothly during given time (in seconds). Zero time means immediate change...
+- **setRain** [EG SE | A3 0.50]: `time setRain rain` -> `Nothing` ; `setRain rainParams` -> `Nothing` [EL, since arma3 2.08] ; `setRain config` -> `Nothing` [EL, since arma3 2.08] — Sets rain density smoothly over the given transition time. A transition time of zero means an immediate change...
+- **setRainbow** [EL | A3 0.50]: `time setRainbow value` -> `Nothing` — Changes the rainbow value smoothly during the given time (in seconds). A time of zero means there will be an immediate change.
+- **setShadowDistance** — *(see System)*
+- **setSimulWeatherLayers** [A3 1.00]: `setSimulWeatherLayers layers` -> `Nothing` — Sets number of simul weather layers, affects quality of simul weather clouds.
+- **setTerrainGrid** — *(see System)*
+- **setTimeMultiplier** — *(see Time)*
+- **setTIParameter** [A3 2.10]: `setTIParameter [paramName, newValue]` -> `Nothing` — Sets the provided Thermal Imaging parameter's value. IMPORTANT: The settings are **not** saved in savegame and must be reapplied after loading.
+- **setTrafficDensity** [A3 0.50]: `setTrafficDensity [density, xMin, xMax, zMin, zMax]` -> `Nothing` — Set the density of ambient cars in a rectangle (in cars per kilometer). NOTE: This command does nothing in Arma 3.
+- **setTrafficDistance** [A3 0.50]: `setTrafficDistance distance` -> `Nothing` — Set maximum ambient traffic draw distance (in 2D). NOTE: This command does nothing in Arma 3.
+- **setTrafficGap** [A3 0.50]: `setTrafficGap [gap, xMin, xMax, zMin, zMax]` -> `Nothing` — Set the average gap between ambient cars in a rectangle (in meters). NOTE: This command does nothing in Arma 3.
+- **setTrafficSpeed** [A3 0.50]: `setTrafficSpeed [speed, xMin, xMax, zMin, zMax]` -> `Nothing` — Set ambient traffic speed in a rectangle (in kilometers per hour). NOTE: This command does nothing in Arma 3.
+- **setViewDistance** — *(see System)*
+- **setWaves** [EL | A3 0.50]: `time setWaves value` -> `Nothing` — Changes the waves value smoothly during the given time (in seconds). A time of zero means there will be an immediate change...
+- **setWind** [EG | A3 0.50]: `setWind [x, y, forced]` -> `Nothing` — Set current or permanent wind vector. IMPORTANT: The effect is global only if it is executed on the server...
+- **setWindDir** [EG SE | A3 0.50]: `time setWindDir value` -> `Nothing` ; `setWindDir direction` -> `Nothing` — Changes the wind direction smoothly.
+- **setWindForce** [A3 0.50]: `time setWindForce wind` -> `Nothing` — Set max. wind overall wind changes in time. A time of zero means there will be an immediate change...
+- **setWindStr** [A3 0.50]: `time setWindStr value` -> `Nothing` — Changes the wind strength smoothly during the given time (in seconds). A time of zero means there will be an immediate change.
+- **simulCloudDensity** [A3 1.00]: `simulCloudDensity pos` -> `Number | Nothing | Boolean` — Returns density of clouds at given position.
+- **simulCloudOcclusion** [A3 1.00]: `simulCloudOcclusion [pos1, pos2]` -> `Number | Nothing | Boolean` — Returns clouds occlusion between two given points.
+- **simulInClouds** [A3 1.00]: `simulInClouds pos` -> `Boolean | Nothing` — Returns if given position is in clouds.
+- **simulSetHumidity** [A3 0.50 | BROKEN]: `simulSetHumidity humidity` -> `Nothing` — Sets simul cloud cover. This command does not affect overcast value. This command was not implemented up until Arma 3 v2.18
+- **simulWeatherSync** [A3 0.50]: `simulWeatherSync` -> `Nothing` — Synchronizes Simul Weather with Arma weather, generates all keyframes.
+- **skipTime** — *(see Time)*
+- **sunOrMoon** [A3 0.50]: `sunOrMoon` -> `Number` — | Time | sunOrMoon | |---|---| | 12:00 | 1 | | (...) | 1 | | 18:39 | 0.911201 | | 18:42 | 0.576303 | | 18:45 | 0.240862 | | 18:48 | 0 | | (...) | 0 | | 06:00 |...
+- **timeMultiplier** — *(see Time)*
+- **viewDistance** — *(see System)*
+- **waves** [A3 0.50]: `waves` -> `Number` — Return waves value.
+- **wind** [A3 0.50]: `wind` -> `Vector3D` — Returns the current wind vector (in m/s).
+- **windDir** [A3 0.50]: `windDir` -> `Number` — Returns the current wind azimuth.
+- **windStr** [A3 0.50]: `windStr` -> `Number` — Returns the current wind strength.
+
+## Event Handlers
+
+- **add3DENEventHandler** — *(see Eden Editor)*
+- **addEventHandler** [AG EL | A3 0.50]: `target addEventHandler [type, code]` -> `Number` — Adds an Event Handler to the given object. - As many Event Handlers of any type can be added - existing Event Handlers do not get overwritten - Use...
+- **addMissionEventHandler** [EL | A3 0.50]: `addMissionEventHandler [event, expression, arguments]` -> `Number` — Adds event handler attached to the current mission and returns event handler handle...
+- **addMPEventHandler** — *(see Multiplayer)*
+- **addMusicEventHandler** [EL | A3 0.50]: `addMusicEventHandler [type, function]` -> `Number` — Adds playMusic event handler. Returns id of the handler or -1 when failed. Like addMissionEventHandler, the music event handler is attached to the mission...
+- **addPublicVariableEventHandler** — *(see Broken Commands)*
+- **addUserActionEventHandler** [EL | A3 2.06]: `addUserActionEventHandler [keyName, event, expression]` -> `Number` — Adds a user action event handler to the current mission and returns its event handler index.
+- **ctrlAddEventHandler** — *(see GUI Control - Event Handlers)*
+- **ctrlRemoveAllEventHandlers** — *(see GUI Control - Event Handlers)*
+- **ctrlRemoveEventHandler** — *(see GUI Control - Event Handlers)*
+- **ctrlSetEventHandler** — *(see GUI Control - Event Handlers)*
+- **diag_allMissionEventHandlers** — *(see Diagnostic)*
+- **displayAddEventHandler** — *(see GUI Control - Event Handlers)*
+- **displayRemoveAllEventHandlers** — *(see GUI Control - Event Handlers)*
+- **displayRemoveEventHandler** — *(see GUI Control - Event Handlers)*
+- **displaySetEventHandler** — *(see GUI Control - Event Handlers)*
+- **editorSetEventHandler** — *(see Game 2 Editor)*
+- **getEventHandlerInfo** [A3 2.10]: `oper getEventHandlerInfo [type, id]` -> `Array` ; `getEventHandlerInfo [type, id]` -> `Array` — Queries given event handler's information.
+- **inGameUISetEventHandler** — *(see GUI Control - Event Handlers)*
+- **onBriefingGroup** — *(see Briefing)*
+- **onBriefingNotes** — *(see Sounds)*
+- **onBriefingPlan** [A3 0.50]: `onBriefingPlan soundName` -> `Nothing` — Select a sound declared in the Description.ext of the mission to be played the first time the Plan tab is selected in the briefing.
+- **onBriefingTeamSwitch** — *(see Briefing)*
+- **onCommandModeChanged** [A3 0.50]: `onCommandModeChanged code` -> `Nothing` — Defines code performed when hc command mode changes either because of (Left Ctrl + Space) shortcut or hcShowBar scripting command...
+- **onEachFrame** [A3 0.50]: `onEachFrame statement` -> `Nothing` — Runs given statement every frame in an unscheduled environment. NOTE: **Arma 3:** In order to keep compatibility between official and community content: - Since...
+- **onGroupIconClick** — *(see High Command)*
+- **onGroupIconOverEnter** — *(see High Command)*
+- **onGroupIconOverLeave** — *(see High Command)*
+- **onHCGroupSelectionChanged** — *(see High Command)*
+- **onMapSingleClick** — *(see Map)*
+- **onPlayerConnected** — *(see Multiplayer)*
+- **onPlayerDisconnected** — *(see Multiplayer)*
+- **onPreloadFinished** [A3 0.50]: `onPreloadFinished command` -> `Nothing` — Defines an action performed after the preload screen finished. Preload event occurs after briefing screen on mission start...
+- **onPreloadStarted** [A3 0.50]: `onPreloadStarted command` -> `Nothing` — Defines an action performed just before the preload screen started. Preload event occurs after briefing screen on mission start...
+- **onTeamSwitch** — *(see Team Switch)*
+- **remove3DENEventHandler** — *(see Eden Editor)*
+- **removeAll3DENEventHandlers** — *(see Eden Editor)*
+- **removeAllEventHandlers** [EL | A3 0.50]: `target removeAllEventHandlers handlerType` -> `Nothing` — Removes all event handlers of given type that were added by addEventHandler **and** resets event handler's creation index to 0.
+- **removeAllMissionEventHandlers** [EL | A3 0.50]: `removeAllMissionEventHandlers type` -> `Nothing` — Removes all mission event handlers of the given type which were added by addMissionEventHandler...
+- **removeAllMusicEventHandlers** [A3 0.50]: `removeAllMusicEventHandlers type` -> `Nothing` — Removes all music track event handlers of given type.
+- **removeAllUserActionEventHandlers** [EL | A3 2.06]: `removeAllUserActionEventHandlers [keyName, eventType]` -> `Nothing` — Removes all UserAction event handlers of the given type which were added by addUserActionEventHandler...
+- **removeEventHandler** [A3 0.50]: `target removeEventHandler [type, index]` -> `Nothing` — Removes a given Event Handler that was added with addEventHandler.
+- **removeMissionEventHandler** [EL | A3 0.50]: `removeMissionEventHandler [type, index]` -> `Nothing` — Removes mission event handler added by addMissionEventHandler.
+- **removeMPEventHandler** — *(see Multiplayer)*
+- **removeMusicEventHandler** [A3 0.50]: `removeMusicEventHandler [type, id]` -> `Nothing` — Removes specified music track event handler. See Arma 3: Event Handlers - Music Event Handlers.
+- **removeUserActionEventHandler** [EL | A3 2.06]: `removeUserActionEventHandler [keyName, event, index]` -> `Nothing` — Removes a UserAction event handler. For a list of available UserAction event handlers, see: Arma 3: Mission Event Handlers.
+- **setMusicEventHandler** [A3 1.02 | DEPRECATED -> addMusicEventHandler]: `setMusicEventHandler [type, function]` -> `Nothing` — Sets given music track event handler. Will overwrite other music event handlers. CAUTION: This information is **obsolete**...
+
+## Flags
+
+- **flag** [AG | A3 0.50]: `flag unit` -> `Object` — Returns the original flag pole of the flag the unit is carrying.
+- **flagAnimationPhase** [AG | A3 1.68]: `flagAnimationPhase flag` -> `Number` — Returns flag position on the flag pole.
+- **flagOwner** [AG EG | A3 0.50]: `flagOwner flag` -> `Object` — Returns the global owner of a flag. A getter for setFlagOwner. Note that owner of a flag is Object rather than Number, as how it is usually with other owner...
+- **flagSide** [AG EL | A3 1.54]: `flagSide flag` -> `Side` — Returns Side of the local instance of the flag. A getter for setFlagSide.
+- **flagTexture** [AG EL | A3 1.54]: `flagTexture flagCarrier` -> `String` — Returns texture of the local instance of the flag. A getter for setFlagTexture. It will not return flag textures applied using forceFlagTexture, use...
+- **forceFlagTexture** [AG EG | A3 1.70]: `object forceFlagTexture texture` -> `Nothing` — Forces a flag texture onto a flag carrier (unit, vehicle or flag pole). No flag holder is required. If `""` is used as texture, the texture is removed...
+- **getForcedFlagTexture** [A3 1.70]: `getForcedFlagTexture object` -> `String` — A getter for forceFlagTexture. Forced texture is different from your normal flag texture, which can be retrieved with flagTexture
+- **setFlagAnimationPhase** [AG EL | A3 1.68]: `flag setFlagAnimationPhase phase` -> `Nothing` — Sets flag position on the flag pole. To animate flag use BIS_fnc_animateFlag.
+- **setFlagOwner** [AG EG | A3 0.50]: `flag setFlagOwner owner` -> `Nothing` — Sets flag owner. When owner is set to objNull or any object other than a unit of class man or logic, flag is returned to the flagpole...
+- **setFlagSide** [AL EG | A3 0.50]: `flag setFlagSide side` -> `Nothing` — Sets flag Side. A flag may be taken by any unit that is enemy to the side that owns the flag...
+- **setFlagTexture** [AL EG | A3 0.50]: `flag setFlagTexture texture` -> `Nothing` — Sets flag texture.
+
+## Game 2 Editor
+
+- **addEditorObject** [A3 0.50]: `map addEditorObject [type,[name1,value1,...],subtype class]` -> `String` — Add an object to the editor and assign arguments. Create script is,called with _new equal to true...
+- **addMenu** [A3 0.50]: `map addMenu [text, priority]` -> `Number` — Adds a new menu button. Priority is optional. NOTE: Some Old Editor Command
+- **addMenuItem** [A3 0.50]: `map addMenuItem [menu or index,text,command,priority]` -> `Number` — Creates a new menu item. Menu can be "file" or "view",index is index,as returned from addMenu command...
+- **allow3DMode** [A3 0.50]: `map allow3DMode bool` -> `Nothing` — Allow/dissallow 3D mode., NOTE: Some Old Editor Command
+- **allowFileOperations** [A3 0.50]: `map allowFileOperations bool` -> `Nothing` — Allow/dissallow file ops (load/save etc). NOTE: Some Old Editor Command
+- **clearOverlay** [A3 0.50]: `clearOverlay map` -> `Nothing` — Clear the current overlay. NOTE: Some Old Editor Command
+- **closeOverlay** [A3 0.50]: `closeOverlay map` -> `Nothing` — Closes the current overlay without committing. NOTE: Some Old Editor Command
+- **collapseObjectTree** [A3 0.50]: `collapseObjectTree map` -> `Nothing` — Collapse the object tree. NOTE: Some Old Editor Command
+- **commitOverlay** [A3 0.50]: `commitOverlay map` -> `Nothing` — Commit the current overlay. NOTE: Some Old Editor Command
+- **createMenu** [A3 0.50]: `map createMenu index` -> `Nothing` — Creates a previously added menu. NOTE: Some Old Editor Command
+- **deleteEditorObject** [A3 0.50]: `map deleteEditorObject object` -> `Anything` — Delete the editor object. Requires all editor object links to be removed prior. NOTE: Some Old Editor Command
+- **drawLink** [A3 0.50]: `map drawLink [from,to,param type,line type,color]` -> `Nothing` — The editor will draw a line between the two specified editor objects. Line type can be LINE or ARROW. NOTE: Some Old Editor Command
+- **editObject** [A3 0.50]: `map editObject object` -> `Anything` — Show the edit object dialog for the given object. NOTE: Some Old Editor Command
+- **editorSetEventHandler** [A3 0.50]: `map editorSetEventHandler [handler name, function]` -> `Nothing` — Sets given event handler of given editor. NOTE: Some Old Editor Command
+- **evalObjectArgument** [A3 0.50]: `map evalObjectArgument [object, argument]` -> `Anything` — Return argument in mission editor of a given object. NOTE: Some Old Editor Command
+- **execEditorScript** [A3 0.50]: `map execEditorScript [object,script]` -> `Anything` — Execute an editor script for the specified object. NOTE: Some Old Editor Command
+- **findEditorObject** [A3 0.50]: `map findEditorObject value` -> `String` — Return object that matches the provided reference. NOTE: Some Old Editor Command
+- **fromEditor** [A3 0.50]: `fromEditor teamMember` -> `Boolean` — Return if given team was inserted directly from mission editor. NOTE: Some Old Editor Command
+- **getEditorCamera** [A3 0.50]: `getEditorCamera map` -> `Object` — Fetches a reference to the mission editor camera. NOTE: Some Old Editor Command
+- **getEditorMode** [A3 0.50]: `getEditorMode map` -> `String` — Returns the current mode of the editor. NOTE: Some Old Editor Command
+- **getEditorObjectScope** [A3 0.50]: `map getEditorObjectScope object` -> `String` — Returns the editor object scope of the specified editor object. NOTE: Some Old Editor Command
+- **getObjectArgument** [A3 0.50]: `map getObjectArgument [object, argument]` -> `String` — Return name of object argument in mission editor. NOTE: Some Old Editor Command
+- **getObjectChildren** [A3 0.50]: `map getObjectChildren object` -> `Array` — Return a list of all the children of the specified object. NOTE: Some Old Editor Command
+- **getObjectProxy** [A3 0.50]: `map getObjectProxy object` -> `Object` — Return the proxy object associated with the given editor object. NOTE: Some Old Editor Command
+- **importAllGroups** [A3 0.50]: `importAllGroups map` -> `Nothing` — Imports all groups into the RTE. NOTE: Some Old Editor Command
+- **insertEditorObject** [A3 0.50]: `map insertEditorObject [type,value,[name1,value1,...],subtype class]` -> `String` — Insert an object to the editor and assign arguments. Create script is,not called. Returns the ID of the new EditorObject. Subtype class is,optional...
+- **isRealTime** [A3 0.50]: `isRealTime map` -> `Boolean` — Returns true if the mission editor is operating in real time mode. NOTE: Some Old Editor Command
+- **isShowing3DIcons** [A3 0.50]: `isShowing3DIcons map` -> `Boolean` — Returns true if the editor is set to draw 3D icons. NOTE: Some Old Editor Command
+- **listObjects** [A3 0.50]: `map listObjects type` -> `Array` — Return the list of all objects of given type. NOTE: Some Old Editor Command
+- **loadOverlay** [A3 0.50]: `map loadOverlay config` -> `Nothing` — Creates the load overlay dialog for the specified type of overlay. NOTE: Some Old Editor Command
+- **lookAtPos** [A3 0.50]: `map lookAtPos position` -> `Nothing` — Point the camera and center the map on the position. NOTE: Some Old Editor Command
+- **moveObjectToEnd** [A3 0.50]: `map moveObjectToEnd object` -> `Nothing` — Shifts an editor object to the end of the objects array. This means,that the object will be drawn last (after all other objects). NOTE: Some Old Editor Command
+- **newOverlay** [A3 0.50]: `map newOverlay config` -> `Nothing` — Creates the new overlay dialog for the specified type of overlay. NOTE: Some Old Editor Command
+- **nextMenuItemIndex** [A3 0.50]: `nextMenuItemIndex map` -> `Number` — Returns the next available menu item index. NOTE: Some Old Editor Command
+- **nMenuItems** [A3 0.50]: `map nMenuItems menuName` -> `Number` ; `map nMenuItems index` -> `Number` — Returns the total number of user-added menu items belonging to the given menu. NOTE: Some Old Editor Command
+- **onDoubleClick** [A3 0.50]: `map onDoubleClick command` -> `Nothing` — Defines an action performed when the user double clicks on the map. Command receives:,_pos array position,_units array selected units,_shift,_alt bool key state...
+- **onShowNewObject** [A3 0.50]: `map onShowNewObject command` -> `Anything` — Defines an action performed when the user right clicks on the map and,selects New Object. Set to empty for default behavior...
+- **removeDrawIcon** [A3 0.50]: `map removeDrawIcon [object, string identifier]` -> `Nothing` — Removes an icon for an editor object. NOTE: Some Old Editor Command
+- **removeDrawLinks** [A3 0.50]: `map removeDrawLinks [from,param type]` -> `Nothing` — Remove all drawn links for the given editor object for the given editor,object type. Pass an empty string as param type to remove all draw,links for an object...
+- **removeMenuItem** [A3 0.50]: `map removeMenuItem index` -> `Nothing` — Removes a previously added menu item. NOTE: Some Old Editor Command
+- **restartEditorCamera** [A3 0.50]: `restartEditorCamera map` -> `Nothing` — Restarts the mission editor camera (if it was deleted by a script,for example). NOTE: Some Old Editor Command
+- **saveOverlay** [A3 0.50]: `saveOverlay map` -> `Nothing` — Save the current overlay. NOTE: Some Old Editor Command
+- **selectedEditorObjects** [A3 0.50]: `selectedEditorObjects map` -> `Array<Object>` — Returns a list of currently selected editor objects. NOTE: Some Old Editor Command
+- **selectEditorObject** [A3 0.50]: `map selectEditorObject object` -> `Anything` — Select an editor object. Does not un-select previously selected objects. NOTE: Some Old Editor Command
+- **setDrawIcon** [A3 0.50]: `map setDrawIcon [object,texture,color,offset,width,height,maintain size?,angle,string identifier,shadow,is3D,draw line?,priority]` -> `Nothing` — Set the icon to be shown in 2D editor for the specified editor object. If maintain size is false,icon will not scale depending on the scale,of the map...
+- **setEditorMode** [A3 0.50]: `map setEditorMode mode` -> `Nothing` — Sets map mode to MAP,3D or PREVIEW. NOTE: Some Old Editor Command
+- **setEditorObjectScope** [A3 0.50]: `map setEditorObjectScope [objects, editorType, condition, scope, subordinatesAlso]` -> `Nothing` — This command defines the level of access a user has to editor objects. "objects" is an array of either Editor Objects (eg ["_unit_0"]) or actual Game Objects...
+- **setFromEditor** [A3 0.50]: `teamMember setFromEditor fromEditor` -> `Nothing` — Set if given team member was inserted directly from editor.
+- **setObjectArguments** [A3 0.50]: `map setObjectArguments [object,[name1,value1,...]]` -> `Anything` — Set object arguments in mission editor. NOTE: Some Old Editor Command
+- **setObjectProxy** [A3 0.50]: `map setObjectProxy [object, proxy]` -> `Nothing` — Set the proxy object associated with the given editor object. NOTE: Some Old Editor Command
+- **setVisibleIfTreeCollapsed** [A3 0.50]: `map setVisibleIfTreeCollapsed [object, visible]` -> `Nothing` — Sets whether or not the object is visible even if the tree is collapsed. NOTE: Some Old Editor Command
+- **show3DIcons** [A3 0.50]: `map show3DIcons bool` -> `Nothing` — Toggle the drawing of 3D icons. NOTE: Some Old Editor Command
+- **showLegend** [A3 0.50]: `map showLegend bool` -> `Nothing` — Show/hide map legend. NOTE: Some Old Editor Command
+- **showNewEditorObject** [A3 0.50]: `map showNewEditorObject [type,class,side,position]` -> `Anything` — Show the add editor object dialog,type is editor object type,class is,class definition to automatically select,side filters by a certain,side,pos is position to...
+- **updateDrawIcon** [A3 0.50]: `map updateDrawIcon [object,string identifier,color,offset,width,height,maintain size?,angle,shadow]` -> `Nothing` — Updates the icon to be shown in 2D editor for the specified editor,object. If maintain size is false,icon will not scale depending on the,scale of the map...
+- **updateMenuItem** [A3 0.50]: `map updateMenuItem [menu item index, text, command]` -> `Nothing` — Sets the text and command for the menu item. Index is index returned by addMenuItem command. Command is optional. NOTE: Some Old Editor Command
+- **updateObjectTree** [A3 0.50]: `updateObjectTree map` -> `Nothing` — Update the editor object tree. NOTE: Some Old Editor Command
+
+## Groups
+
+- **allGroups** [A3 0.50]: `allGroups` -> `Array<Group>` — Return a list of all groups created on the following sides east, west, resistance/independent and civilian only. Does not contain groups of sideLogic.
+- **allowFleeing** — *(see Object Manipulation)*
+- **assignedGroup** [A3 2.12]: `assignedGroup vehicle` -> `Group` — Returns Group to which the given vehicle was added last with addVehicle. To update assignedGroup to the current group, run addVehicle to the current group...
+- **assignedVehicles** [A3 2.12]: `assignedVehicles group` -> `Array<Object>` — Returns all vehicles added to the given Group with addVehicle.
+- **assignTeam** [AG EG | A3 0.50]: `unit assignTeam team` -> `Nothing` — | Team | Value | |---|---| | White | "MAIN" | | Red | "RED" | | Green | "GREEN" | | Blue | "BLUE" | | Yellow | "YELLOW" | Assigns the unit (in case of a...
+- **attackEnabled** [AG | A3 0.50]: `attackEnabled name` -> `Boolean` — Return whether a group's leader can issue attack commands to soldiers under his command.
+- **combatBehaviour** — *(see AI Behaviour)*
+- **combatMode** [AG | A3 0.50]: `combatMode group` -> `String` — Returns the combat mode of the given AI group. See setCombatMode for more information about combat modes.
+- **commandMove** [AL EG | A3 0.50]: `unitName commandMove position` -> `Nothing` — Order the given unit(s) to move to the given location (via the radio). Exactly the same as doMove, except this command displays a radio message...
+- **commandStop** [AG EG | A3 0.50]: `commandStop target` -> `Nothing` — Order the given unit(s) to stop via radio. A stop command will never finish, the unit(s) will never be ready.
+- **commandTarget** [AL EG | A3 0.50]: `unit commandTarget target` -> `Nothing` — Order the given unit(s) to target the given target (via the radio). Command given to the player, puts a red square with words Target and Distance on player's...
+- **createGroup** [EG | A3 0.50]: `createGroup side` -> `Group` ; `createGroup [side, deleteWhenEmpty]` -> `Group` [since arma3 1.68] — Creates a new Group for the given Side. Using this command if the group limit is reached will return grpNull...
+- **deleteGroup** [AL EG | A3 0.50]: `deleteGroup group` -> `Nothing` — Destroys the given group - the group must be empty and local to the machine executing this command...
+- **deleteGroupWhenEmpty** [AL EG | A3 1.68]: `group deleteGroupWhenEmpty delete` -> `Nothing` — Marks given group for auto-deletion when group is empty. true will mark the group for auto-deletion once empty, false will simply unmark the group that was...
+- **dissolveTeam** [AL | A3 0.50]: `dissolveTeam teamColor` -> `Nothing` — Dissolves the given team. All members become members of the main team.
+- **enableAttack** [AL EG | A3 0.50]: `group enableAttack enable` -> `Nothing` — Set if leader can issue attack commands to the soldiers in his group.
+- **forgetTarget** — *(see Unit Control)*
+- **formation** [AG | A3 0.50]: `formation target` -> `String` — Returns the current formation of a group.
+- **formationDirection** [AL | A3 0.50]: `formationDirection unitName` -> `Number` — Return the direction in degrees of the 'unit' watching in formation.
+- **formationMembers** [A3 0.50]: `formationMembers person` -> `Array<Object>` — Return list of units (drivers) in the formation.
+- **formationTask** [A3 0.50]: `formationTask unit` -> `String` — Return the current task of the unit in the formation.
+- **group** [AG | A3 0.50]: `group object` -> `Group` — Returns the group a unit is assigned to.
+- **groupFromNetId** [A3 0.50]: `groupFromNetId id` -> `Group` — Get group from the provided unique ID. For objects, use objectFromNetId.
+- **groupId** [AG | A3 0.50]: `groupId group` -> `String` ; `groupId unit` -> `Number` [since arma3 2.12] — Returns a group's name or a unit's group ID number.
+- **groups** [A3 2.12]: `groups side` -> `Array<Group>` — Returns an array with all groups of given side.
+- **grpNull** [A3 0.50]: `grpNull` -> `Group` — A non-existing Group. To compare non-existent groups use isNull or isEqualTo: `grpNull == grpNull; // false isNull grpNull; // true grpNull isEqualTo grpNul...`
+- **inAreaArrayIndexes** — *(see Triggers)*
+- **isFormationLeader** [A3 0.50]: `isFormationLeader unit` -> `Boolean` — Returns true if the specified unit is subgroup leader.
+- **isGroupDeletedWhenEmpty** [A3 1.68]: `isGroupDeletedWhenEmpty group` -> `Boolean` — Checks if the given group marked for auto-deletion when empty. See deleteGroupWhenEmpty...
+- **join** [AG EG | A3 0.50]: `unitArray join group` -> `Nothing` — | Maximum number of<br>units per group | | |---|---| | Operation Flashpoint | 12 | | Later titles | 10000+ | Joins units into a given Group...
+- **joinAs** [AG EG | A3 0.50]: `unit joinAs [group, id]` -> `Nothing` — Joins the unit to the given group, if position id is available, this one is used.
+- **joinAsSilent** [AG EG | A3 0.50]: `unit joinAsSilent [group, id]` -> `Nothing` — Joins the unit to the given group, if position id is available, this one is used. Avoid any radio communication related to joining.
+- **joinSilent** [AG EG | A3 0.50]: `unitArray joinSilent group` -> `Nothing` — Join all units in the array to given group silently (without radio message). To have a group member leave a group, join him with the grpNull group (e.g...
+- **leader** [AG | A3 0.50]: `leader unitOrGroup` -> `Object | Team Member` — Returns the group leader for the given **unit** or **group**. For dead units, objNull is returned.
+- **leaveVehicle** — *(see Unit Control)*
+- **onBriefingGroup** — *(see Briefing)*
+- **resetSubgroupDirection** [A3 0.50]: `resetSubgroupDirection unit` -> `Nothing` — Sets formation direction of a group relative to current direction of the group leader...
+- **selectLeader** [AL EG | A3 0.50]: `group selectLeader unitName` -> `Nothing` — Select the group's leader. Group locality can be checked with local command and group ownership with groupOwner command...
+- **setBehaviour** [AL EG | A3 0.50]: `groupOrUnit setBehaviour behaviour` -> `Nothing` — Sets individual unit behaviour **on every unit in a group**. IMPORTANT: This command doesn't set AI Group behaviour, see setCombatBehaviour or...
+- **setBehaviourStrong** [AL EG | A3 1.92]: `groupName setBehaviourStrong behaviour` -> `Nothing` — Sets individual unit behaviour on every unit in a group and additionally tries to force this behaviour to the unit's group...
+- **setCombatBehaviour** — *(see AI Behaviour)*
+- **setCombatMode** [AL EG | A3 0.50]: `group setCombatMode mode` -> `Nothing` — Sets AI group combat mode (engagement rules). For individual unit's combat mode see setUnitCombatMode. See Combat Modes for more information on combat modes.
+- **setFormation** [AL EG | A3 0.50]: `group setFormation formation` -> `Nothing` — Set group formation.
+- **setFormDir** [AL EG | A3 0.50]: `group setFormDir heading` -> `Nothing` — Sets group formation heading. Accepted heading range is 0 to 360. Formation is facing this direction unless enemy is seen...
+- **setGroupId** [AG EL | A3 0.50]: `group setGroupId [nameFormat, nameParam1, nameParam2, ...]` -> `Nothing` — Sets the group radio callsign, how it will be displayed in radio chat. Two groups on the same side **cannot** have the same callsign (possible on different...
+- **setGroupIdGlobal** [AG EG | A3 1.48]: `group setGroupIdGlobal [format, keyword1, keyword2, ...]` -> `Nothing` — A global equivalent of setGroupId.
+- **setSpeedMode** [AL EG | A3 0.50]: `groupName setSpeedMode mode` -> `Nothing` — Sets group speed mode. If unit is passed as param, unit's group is used.
+- **speedMode** [A3 0.50]: `speedMode groupName` -> `String` — Returns speed mode of the group.
+- **unassignTeam** [AL | A3 0.50]: `unassignTeam vehicleName` -> `Nothing` — Unassigns the unit (in the case of a vehicle its commander unit) from his team. This is equal to unit assignTeam "MAIN".
+- **units** [A3 0.50]: `units type` -> `Array<Object>` — Returns an array with all the units in the group or unit's group, or all units belonging to a certain side.
+
+## GUI Control
+
+- **activeTitleEffectParams** [A3 2.10]: `activeTitleEffectParams layer` -> `Array` — Returns type, effect, speed and map visibility of the given active title effect (see allActiveTitleEffects)
+- **allActiveTitleEffects** [A3 1.98]: `allActiveTitleEffects` -> `Array<Number>` — Returns a list of all layers that have currently active title effect. Numbers equal to or greater than 0 represent cut layers, where as -1 represents title...
+- **allControls** [A3 1.38]: `allControls display` -> `Array<Control>` ; `allControls controlsGroup` -> `Array<Control>` [since arma3 2.04] — Returns a list of all controls in the provided display or controls group, including "sub"-controls from other CT_CONTROLS_GROUPs.
+- **allCutLayers** [A3 1.58]: `allCutLayers` -> `Array<String>` — Returns all named layers used by cutRsc, cutText, cutObj or cutFadeOut. The layer normally would be added on the first use of any of the aforementioned...
+- **allDisplays** [A3 1.38]: `allDisplays` -> `Array<Display>` — Returns a list of all opened GUI displays. NOTE: Other displays could be accessed via uiNamespace variable which is updated every time a display is opened or...
+- **buttonAction** [AL | A3 0.50]: `buttonAction idc` -> `String` ; `buttonAction control` -> `String` — Returns the action assigned to a control of the currently active user dialog. Can be used for buttons and active texts...
+- **buttonSetAction** [AL EL | A3 0.50 | DEPRECATED -> ctrlAddEventHandler]: `buttonSetAction [idc, action]` -> `Nothing` ; `control buttonSetAction action` -> `Nothing` — CAUTION: This information is **obsolete**. Reason: Use ctrlAddEventHandler instead. Set the action of a control of the currently active user dialog...
+- **cbChecked** [A3 1.12]: `cbChecked control` -> `Boolean` — Returns the current state of a CT_CHECKBOX control.
+- **cbSetChecked** [A3 1.12]: `control cbSetChecked state` -> `Nothing` — Sets the current state of a CT_CHECKBOX control. Use `"CheckedChanged"` control event handler with it.
+- **closeDialog** [AL EL | A3 0.50]: `closeDialog exitcode` -> `Nothing` — Closes the currently active dialog with exit code. It does not instantly close the dialog but does it on next simulation cycle...
+- **closeDisplay** [A3 0.50]: `display closeDisplay exitCode` -> `Nothing` — Closes given display with exit code. It does not instantly close the display but does it on next simulation cycle...
+- **controlNull** [A3 0.50]: `controlNull` -> `Control` — A non-existing Control. To compare non-existent objects use isNull or isEqualTo (see examples).
+- **controlsGroupCtrl** [A3 1.42]: `ctrlgrp controlsGroupCtrl idc` -> `Control` — Returns a child control with specified idc from a controls group
+- **createDialog** [EL | A3 0.50]: `createDialog dialogName` -> `Boolean` ; `createDialog [dialogName, forceOnTop]` -> `Display` [since arma3 2.08] — Creates a dialog which is defined either in the mission's description.ext, in the campaign's description.ext or in the global resource.cpp...
+- **createDisplay** [A3 0.50]: `parent createDisplay resourceName` -> `Display | Nothing` — Creates child display of given display and loads from "resourceName". The notable difference between createDisplay and createDialog is that with createDisplay...
+- **createGearDialog** [A3 0.50]: `createGearDialog [unit, resource]` -> `Nothing` — Opens gear dialog for given unit. NOTE: action command can also be used: `player action ["Gear", player];`
+- **createMissionDisplay** [A3 0.50]: `display createMissionDisplay missionRootDirectoryString` -> `Display` ; `display createMissionDisplay [missionRootDirectoryString, cfgMissionsClass]` -> `Display` — Create single missions display as a child of given display. The mission dialog will be set to the directory given as an argument "root".
+- **createMPCampaignDisplay** [AL EL | A3 1.62]: `display createMPCampaignDisplay class` -> `Nothing` — Create a MP campaign display. The class name must be a mission collection declared in the configs; for example, `configFile >> "CfgMissions" >> "MPMissions" >>...
+- **ctrlActivate** [A3 0.50]: `ctrlActivate control` -> `Nothing` ; `control ctrlActivate full` -> `Nothing` [since arma3 2.18] — Launches action attached to given (button based) control. Command ignores control disabled state. (Example 2)...
+- **ctrlAt** [A3 2.12]: `display ctrlAt [x, y]` -> `Control` — Returns the control at the specified coordinates.
+- **ctrlAutoScrollDelay** [A3 0.50]: `ctrlAutoScrollDelay control` -> `Number` — Returns number of seconds auto-scroll will wait before scroll and/or rewind. -2 if scrollbar not present...
+- **ctrlAutoScrollRewind** [A3 0.50]: `ctrlAutoScrollRewind control` -> `Boolean` — Returns true if auto-scroll should move back to start after it reaches the end. Autorscroll is available for CT_LISTBOX and CT_CONTROLS_GROUP types of controls...
+- **ctrlAutoScrollSpeed** [A3 0.50]: `ctrlAutoScrollSpeed control` -> `Number` — Returns number of seconds to auto-scroll one line. -1 if auto-scroll is disabled. -2 if scrollbar not present...
+- **ctrlBackgroundColor** [A3 2.06]: `ctrlBackgroundColor control` -> `Color` — Returns control's background color.
+- **ctrlChecked** [A3 0.50]: `ctrlChecked control` -> `Boolean` ; `control ctrlChecked index` -> `Boolean` [since arma3 1.72] — Returns the current state of given CT_CHECKBOXES control. Since Arma 3 v1.72 it is possible to query multiple checkboxes by providing checkbox index...
+- **ctrlClassName** [A3 1.26]: `ctrlClassName control` -> `String` — Returns the class name of a Control as it is defined in config. If you need config class of a game created Display, it is stored on display itself: `_className...
+- **ctrlCommit** [A3 0.50]: `control ctrlCommit time` -> `Nothing` — Commits control animation to last specified duration. IMPORTANT: The duration of the animation is not guaranteed to be exactly the same as the given time.
+- **ctrlCommitted** [A3 0.50]: `ctrlCommitted controlName` -> `Boolean` — Check if the control animation is finished.
+- **ctrlCreate** [A3 1.26]: `display ctrlCreate [class, idc, controlsGroup]` -> `Control` — Creates a new control in the given display. The control class could be an existing class from the main config or a custom class defined in the mission config...
+- **ctrlDelete** [A3 1.26]: `ctrlDelete control` -> `Boolean` — Deletes given control. The control has to be created either by script with ctrlCreate or to have `deletable` property in config set to 1...
+- **ctrlEnable** [AL EL | A3 0.50]: `ctrlEnable [idc, enable]` -> `Nothing` ; `controlName ctrlEnable enable` -> `Nothing` — Enables or disables a control of the currently active user dialog. Disabled controls cannot be clicked onto...
+- **ctrlEnabled** [AL | A3 0.50]: `ctrlEnabled idc` -> `Boolean` ; `ctrlEnabled controlName` -> `Boolean` — Returns if a control on the currently active user dialog is enabled. Disabled controls cannot be focused...
+- **ctrlFade** [A3 0.50]: `ctrlFade controlName` -> `Number` — Returns the current fade factor of control. NOTE: Despite having `fade = 1;` inside a control's config, this command **will** report a fade of 0...
+- **ctrlFontHeight** [A3 2.02]: `ctrlFontHeight control` -> `Number` — Returns control's font size, usually `sizeEx` value (see ctrlSetFontHeight).
+- **ctrlForegroundColor** [A3 2.06]: `ctrlForegroundColor control` -> `Color` — Returns control's foreground color.
+- **ctrlGetProperty** [AL EL | A3 2.24 | dev]: `control ctrlGetProperty property` -> `Anything` ; `control ctrlGetProperty properties` -> `HashMap` — Returns one or multiple given properties of given control.
+- **ctrlIDC** [A3 0.50]: `ctrlIDC control` -> `Number` — Returns control IDC.
+- **ctrlIDD** [A3 0.50]: `ctrlIDD display` -> `Number` — Returns display IDD.
+- **ctrlParent** [A3 0.50]: `ctrlParent control` -> `Display` — Returns the parent Display of the given control. For parent Controls group see ctrlParentControlsGroup.
+- **ctrlParentControlsGroup** [A3 1.58]: `ctrlParentControlsGroup ctrl` -> `Control` — Returns the parent control of a given child control. If the control is not part of a CT_CONTROLS_GROUP control then controlNull is returned...
+- **ctrlScrollValues** [A3 2.00]: `ctrlScrollValues control` -> `Array` — Returns scroll values for current scrollbars in range 0...1 (-1 if not applicable) for the following controls: - CT_CONTROLS_TABLE - CT_CONTROLS_GROUP - CT_TREE...
+- **ctrlSetActiveColor** [A3 0.50]: `control ctrlSetActiveColor color` -> `Nothing` — Sets text color of given control when it is selected.
+- **ctrlSetAngle** [AL EL | A3 1.62]: `control ctrlSetAngle [angle, centerX, centerY, now]` -> `Nothing` — Sets the rotation of a control set as `ST_PICTURE`. Rotation will be done within the control boundaries, so if the X and Y are given off center, the picture may...
+- **ctrlSetAutoScrollDelay** [A3 0.50]: `control ctrlSetAutoScrollDelay delay` -> `Nothing` — Sets number of second before auto-scroll starts/rewinds. Setter for ctrlAutoScrollDelay...
+- **ctrlSetAutoScrollRewind** [A3 0.50]: `control ctrlSetAutoScrollRewind set` -> `Nothing` — Defines if scroll should rewind when auto-scroll reach end. Setter for ctrlAutoScrollRewind...
+- **ctrlSetAutoScrollSpeed** [A3 0.50]: `control ctrlSetAutoScrollSpeed speed` -> `Nothing` — Sets number of second required to scroll to next line. If speed < 0, auto-scroll is disabled. Setter for ctrlAutoScrollSpeed...
+- **ctrlSetBackgroundColor** [A3 0.50]: `control ctrlSetBackgroundColor color` -> `Nothing` — Sets background color of given control. Only affects: - CT_COMBO - CT_STATIC - CT_STRUCTURED_TEXT - CT_MAP - CT_MAP_MAIN - Arma 3 v2.02 CT_BUTTON - Arma 3 v2.02...
+- **ctrlSetChecked** [A3 0.50]: `control ctrlSetChecked checked` -> `Nothing` ; `control ctrlSetChecked [index, checked]` -> `Nothing` [since arma3 1.72] — Sets checked state of a CT_CHECKBOXES control.
+- **ctrlSetDisabledColor** [A3 1.00]: `ctrl ctrlSetDisabledColor color` -> `Nothing` — Sets the colorDisabled attribute of a control.
+- **ctrlSetFade** [A3 0.50]: `controlName ctrlSetFade fade` -> `Nothing` — Sets wanted transparency for control animation. Requires ctrlCommit to commit changes. To hide or show a control instantly, use ctrlShow...
+- **ctrlSetFocus** [A3 0.50]: `ctrlSetFocus control` -> `Nothing` — Sets the input focus on given control. IMPORTANT: - ctrlSetFocus seems to only work on controls that accept any input from keyboard or mouse...
+- **ctrlSetFont** [A3 0.50]: `control ctrlSetFont fontName` -> `Nothing` — Sets the font for given control (see available fonts)
+- **ctrlSetFontHeight** — *(see GUI Control - HTML)*
+- **ctrlSetFontHeightSecondary** [EL | A3 1.62]: `ctrl ctrlSetFontHeightSecondary value` -> `Nothing` — Sets the font size of the secondary text of given control.
+- **ctrlSetFontSecondary** [EL | A3 1.62]: `ctrl ctrlSetFontSecondary fontClass` -> `Nothing` — Sets the font size of the secondary text of given control.
+- **ctrlSetForegroundColor** [A3 0.50]: `control ctrlSetForegroundColor color` -> `Nothing` — Sets foreground color of the given control. NOTE: Also try ctrlSetTextColor, if this command doesn't have the desired effect.
+- **ctrlSetProperty** [AL EL | A3 2.24 | dev]: `control ctrlSetProperty property` -> `Nothing` ; `control ctrlSetProperty properties` -> `Nothing` — Sets one or multiple given properties of given control.
+- **ctrlSetScrollValues** [A3 2.00]: `control ctrlSetScrollValues [vScrollValue, hScrollValue]` -> `Nothing` — Sets scroll values for current scrollbars in range 0..1 for the following controls: - CT_CONTROLS_TABLE - CT_CONTROLS_GROUP - CT_TREE - CT_LISTBOX - CT_COMBO -...
+- **ctrlSetShadow** [A3 2.10]: `control ctrlSetShadow shadow` -> `Nothing` — Sets 'shadow' property of the control: - 0 - no shadow - 1 - shadow - 2 - outline
+- **ctrlSetStructuredText** [A3 0.50]: `control ctrlSetStructuredText structuredText` -> `Nothing` — Set the Structured Text which will be displayed in structured text control.
+- **ctrlSetText** [AL EL | A3 0.50]: `ctrlSetText [idc, text]` -> `Nothing` ; `control ctrlSetText text` -> `Nothing` — Sets the text of a control of the currently active user dialog or display. This command can be used for static texts, buttons, edit lines and active texts as...
+- **ctrlSetTextColor** [A3 0.50]: `control ctrlSetTextColor color` -> `Nothing` — Sets text color of given control. As of Arma 3 v1.40 this command can also be used to change fill-color of a CT_PROGRESS control...
+- **ctrlSetTextColorSecondary** [A3 0.50]: `control ctrlSetTextColorSecondary color` -> `Nothing` — Sets the secondary text color of a text control.
+- **ctrlSetTextSecondary** [A3 0.50]: `control ctrlSetTextSecondary text` -> `Nothing` — Sets the secondary text of a text control.
+- **ctrlSetTextSelection** [A3 2.00]: `control ctrlSetTextSelection [start, length]` -> `Nothing` — Selects `length` characters of edit control from the `start` position and places cursor at the end of selection...
+- **ctrlSetTooltip** [A3 0.50]: `control ctrlSetTooltip text` -> `Nothing` — Sets tooltip text of given control. NOTE: If control supports URL property, like `RscActiveText` for example, and the URL is set, tooltip text displayed on...
+- **ctrlSetTooltipColorBox** [A3 0.50]: `control ctrlSetTooltipColorBox color` -> `Nothing` — Sets tooltip border color of given control.
+- **ctrlSetTooltipColorShade** [A3 0.50]: `control ctrlSetTooltipColorShade color` -> `Nothing` — Sets tooltip background color of given control.
+- **ctrlSetTooltipColorText** [A3 0.50]: `display ctrlSetTooltipColorText color` -> `Nothing` — Sets tooltip text color of given control.
+- **ctrlSetTooltipMaxWidth** [A3 2.06]: `ctrl ctrlSetTooltipMaxWidth width` -> `Number` — Set maximum width of a control's tooltip.
+- **ctrlSetURL** [A3 2.02]: `control ctrlSetURL URL` -> `Nothing` — Sets URL property of the given control subject to `allowedHTMLLoadURIs[]` whitelisting in CfgCommands config...
+- **ctrlSetURLOverlayMode** [A3 2.10]: `control ctrlSetURLOverlayMode mode` -> `Nothing` — Sets how to handle opening of URL, default browser or Steam overlay. Possible values: - 0 - default browser - 1 - Steam overlay if enabled, otherwise default...
+- **ctrlShadow** [A3 2.10]: `ctrlShadow control` -> `Number` — Returns 'shadow' property of the control (see ctrlSetShadow).
+- **ctrlShow** [AL EL | A3 0.50]: `ctrlShow [idc, show]` -> `Nothing` ; `control ctrlShow show` -> `Nothing` — Shows or hides a control, or group of controls together with all the controls inside that group of controls...
+- **ctrlShown** [A3 0.50]: `ctrlShown controlName` -> `Boolean` — Returns whether given control is shown.
+- **ctrlStyle** [AL | A3 2.02]: `ctrlStyle control` -> `Number` — Returns the provided control's style. See Arma: GUI Configuration - Control Styles.
+- **ctrlText** [A3 0.50]: `ctrlText idc` -> `String` ; `ctrlText controlName` -> `String` — Returns the text of a control of the currently active user dialog. This command can be used on static texts, buttons, edit lines and active texts as well as for...
+- **ctrlTextColor** [A3 2.02]: `ctrlTextColor control` -> `Color` — Returns control's text color
+- **ctrlTextHeight** [A3 0.50]: `ctrlTextHeight control` -> `Number` — Returns the text control's height. Supported control types: - CT_STATIC - CT_STRUCTURED_TEXT - CT_EDIT - Arma 3 v2.06 CT_XKEYDESC - Arma 3 v2.06 CT_XBUTTON -...
+- **ctrlTextSecondary** [A3 0.50]: `ctrlTextSecondary control` -> `String` — Returns the secondary text of a text control.
+- **ctrlTextSelection** [A3 2.00]: `ctrlTextSelection control` -> `Array` — Returns edit control text selection in format [start, length, selectedText]. NOTE: *length* can be negative if text selection is made from right to left...
+- **ctrlTextWidth** [A3 1.78]: `ctrlTextWidth control` -> `Number` — Returns the width of the control text including left and right margins (0.008 each)...
+- **ctrlTooltip** [A3 2.02]: `ctrlTooltip control` -> `String` — Returns the tooltip property of a button control. Getter for ctrlSetTooltip.
+- **ctrlType** [A3 0.50]: `ctrlType control` -> `Number` — Returns number representing the type of control, which is also defined by *type* property in config. For more information see Arma: GUI Configuration
+- **ctrlURL** [A3 2.02]: `ctrlURL control` -> `String` — Returns the URL property of a button control. Getter for ctrlSetURL.
+- **ctrlURLOverlayMode** [A3 2.10]: `ctrlURLOverlayMode control` -> `Number` — Returns the URL overlay mode 0, 1, 2 (see ctrlSetURLOverlayMode) or -1 if something went wrong.
+- **ctrlVisible** [AL | A3 0.50]: `ctrlVisible idc` -> `Boolean` — Returns if a control of the currently active user dialog is shown or not. Read Arma: GUI Configuration for more information about user dialogs and controls.
+- **ctrlWebBrowserAction** [AL EL | A3 2.20]: `control ctrlWebBrowserAction [Action, ...]` -> `Nothing` — Executes an action on a WebBrowser control. The type of parameters depends on the action type...
+- **cutFadeOut** [A3 0.50]: `layer cutFadeOut duration` -> `Nothing` ; `layerName cutFadeOut duration` -> `Number` [since arma3 1.58] — Terminates the effect in the given layer by fading it out according to the given duration. If named layer is used and it doesn't exist, it will be allocated...
+- **cutObj** [EL | A3 0.50]: `cutObj [class, type, speed, showInMap, drawOverHUD]` -> `Nothing` ; `layer cutObj [class, type, speed, showInMap, drawOverHUD]` -> `Nothing` ; `layerName cutObj [class, type, speed, showInMap, drawOverHUD]` -> `Number` [since arma3 1.58] — Displays an object defined in the global config in `CfgTitles`. NOTE: **Arma 3:** For greater efficiency and ease of modability, it is recommended to use named...
+- **cutRsc** [EL | A3 0.50]: `cutRsc [class, effect, speed, showInMap, drawOverHUD]` -> `Nothing` ; `layer cutRsc [class, effect, speed, showInMap, drawOverHUD]` -> `Nothing | Number` — Display a resource defined in RscTitles of the mission's Description.ext, the campaign's description.ext or the global config...
+- **cutText** [EL | A3 0.50]: `cutText [text, type, speed, showInMap, isStructuredText, drawOverHUD]` -> `Nothing` ; `layer cutText [text, type, speed, showInMap, isStructuredText, drawOverHUD]` -> `Nothing | Number` [since arma3 1.58] — Displays a text message in the center of the screen. The text can be displayed on multiple lines by using "\n" new line characters: `cutText...
+- **dialog** [A3 0.50]: `dialog` -> `Boolean` — Tests whether any user dialog is open.
+- **disableSerialization** — *(see Namespaces)*
+- **displayChild** [A3 2.06]: `displayChild display` -> `Display` — Returns child display of the given display.
+- **displayCtrl** [A3 0.50]: `display displayCtrl idc` -> `Control` ; `displayCtrl idc` -> `Control` [since arma3 2.06] — Return child control with specified idc.
+- **displayNull** [A3 0.50]: `displayNull` -> `Display` — A non-existing Display. To compare non-existent displays use isNull or isEqualTo: `displayNull == displayNull; // false isNull displayNull; // true displayNull...
+- **displayParent** [A3 1.58]: `displayParent display` -> `Display` — Returns parent display of the given display.
+- **displayUniqueName** [A3 2.12]: `displayUniqueName display` -> `String` — Get the provided display's UI On Texture unique name. NOTE: See findDisplay to get a Display by its unique name.
+- **displayUpdate** [A3 2.12]: `displayUpdate display` -> `Nothing` — Set the provided display to update its UI On Texture render.
+- **findDisplay** [A3 0.50]: `findDisplay idd` -> `Display` ; `findDisplay displayName` -> `Display` [since arma3 2.12] — Finds a display by its IDD which can either be defined in missionConfigFile (description.ext) or configFile (config.cpp) or by its UI On Texture's unique name...
+- **focusedCtrl** [A3 2.04]: `focusedCtrl display` -> `Control` — Returns display's focused control.
+- **gearIDCAmmoCount** — *(see Unit Inventory)*
+- **gearSlotAmmoCount** — *(see Unit Inventory)*
+- **gearSlotData** — *(see Unit Inventory)*
+- **getTextWidth** [A3 1.98]: `text getTextWidth [font, size]` -> `Number` — Returns estimated width of the text based on font type and size. Similar to ctrlTextWidth but does not require a control and can be used to estimate text width...
+- **getUserMFDText** [A3 1.78]: `getUserMFDText vehicle` -> `Array<String>` — Returns array of user text variables used in MFD.
+- **htmlLoad** [A3 0.50]: `control htmlLoad filename` -> `Nothing` — Load HTML from file or URI using given control. File path is relative to current mission dir or an absolute path (with drive letter etc.)...
+- **image** — *(see Strings)*
+- **isSteamOverlayEnabled** [A3 2.10]: `isSteamOverlayEnabled` -> `Boolean` — Returns true if Steam overlay is enabled, otherwise false.
+- **isUIContext** [A3 1.76]: `isUIContext` -> `Boolean` — Returns true if the script originated from some UI control event, for example from "onButtonDown" EH. Exists within parent scope and immediate child scopes.
+- **lbTooltip** [A3 2.06]: `lbTooltip [idc, index]` -> `String` ; `control lbTooltip index` -> `String` — Returns tooltip for ListBox, ComboBox and Toolbox
+- **preloadTitleObj** [A3 0.50]: `preloadTitleObj [name, type, speed, showInMap]` -> `Boolean` — Preloads data for the given resource object.
+- **preloadTitleRsc** [A3 0.50]: `preloadTitleRsc [name, type, speed, showInMap]` -> `Boolean` — Resource title - preload data. The resource can be defined in the Description.ext file.
+- **progressPosition** [A3 0.50]: `progressPosition control` -> `Number` — Returns the current position in the progress bar.
+- **progressSetPosition** [A3 0.50]: `control progressSetPosition progress` -> `Nothing` — Sets progress position of a progress bar.
+- **setUserMFDText** [A3 1.78]: `vehicle setUserMFDText [index, value]` -> `Nothing` — Stored user text value in MFD, limit is 50, user0...user49
+- **sliderPosition** [A3 0.50]: `sliderPosition idc` -> `Number` ; `sliderPosition control` -> `Number` — Returns current thumb position of CT_SLIDER or CT_XSLIDER with given idc of topmost user dialog.
+- **sliderRange** [A3 0.50]: `sliderRange idc` -> `Array` ; `sliderRange control` -> `Array` — Returns limits of CT_SLIDER or CT_XSLIDER.
+- **sliderSetPosition** [A3 0.50]: `sliderSetPosition [idc, pos]` -> `Nothing` ; `control sliderSetPosition pos` -> `Nothing` — Sets current thumb position of CT_SLIDER or CT_XSLIDER.
+- **sliderSetRange** [A3 0.50]: `sliderSetRange [idc, min, max]` -> `Nothing` ; `control sliderSetRange [min, max]` -> `Nothing` — Sets limits of CT_SLIDER or CT_XSLIDER.
+- **sliderSetSpeed** [A3 0.50]: `sliderSetSpeed [idc, line, page, step]` -> `Nothing` ; `control sliderSetSpeed [line, page, step]` -> `Nothing` — Sets slider line step and page step delta amount as well as optional step amount of CT_SLIDER or CT_XSLIDER with given idc of topmost user dialog...
+- **sliderSpeed** [A3 0.50]: `sliderSpeed idc` -> `Array` ; `sliderSpeed control` -> `Array` — Returns slider step value for line and page movement of CT_SLIDER or CT_XSLIDER.
+- **titleCut** [A3 0.50 | DEPRECATED -> cutText]: `titleCut [text, type, speed]` -> `Nothing` — Displays text on screen. CAUTION: This information is **obsolete**. Reason: cutText should be used instead.
+- **titleFadeOut** [A3 0.50]: `titleFadeOut duration` -> `Nothing` — Terminate the title effect and set duration of the fade out phase to the given time. Same as cutFadeOut but for the title layer.
+- **titleObj** [A3 0.50]: `titleObj [class, type, speed, showInMap]` -> `Nothing` — Shows object defined in global config in CfgTitles
+- **titleRsc** [EL | A3 0.50]: `titleRsc [text, type, speed, showInMap]` -> `Nothing` — Displays a resource defined in RscTitles. Also see cutRsc, with these two commands you can show two different resources at once...
+- **titleText** [EL | A3 0.50]: `titleText [text, type, speed, showInMap, isStructuredText]` -> `Nothing` — Displays text across the screen. If used along with cutText two different texts (in different type styles) can be shown at once...
+- **uiNamespace** — *(see Namespaces)*
+
+## GUI Control - Controls Table
+
+- **ctAddHeader** [AL EL | A3 1.70]: `ctAddHeader control` -> `Array` — Adds a header line of controls according to the HeaderTemplate class. Note that rows and headers are indexed separately.
+- **ctAddRow** [AL EL | A3 1.70]: `ctAddRow control` -> `Array` — Adds one row of controls according to the RowTemplate class. It returns an array containing row index and array of created controls in a format [<rowIndex>...
+- **ctClear** [AL EL | A3 1.70]: `ctClear ctrl` -> `Nothing` — Removes all the lines from the RscControlsTable. Returns Nothing.
+- **ctCurSel** [AL EL | A3 1.70]: `ctCurSel ctrl` -> `Number` — Returns index of the selected row. Will take only rows, but not headers into account.
+- **ctData** [AL EL | A3 1.70]: `ctrl ctData row` -> `String` — Returns metadata associated with a particular row of a CT_CONTROLS_TABLE control.
+- **ctFindHeaderRows** [AL EL | A3 1.70]: `ctrl ctFindHeaderRows index` -> `Array<Number>` — Gets array of indices of rows under this header.
+- **ctFindRowHeader** [AL EL | A3 1.70]: `ctrl ctFindRowHeader rowIndex` -> `Number` — Gets index of the closest header above this row.
+- **ctHeaderControls** [AL EL | A3 1.70]: `ctrl ctHeaderControls index` -> `Array<Control>` — Returns array of controls on the header with the given index.
+- **ctHeaderCount** [AL EL | A3 1.70]: `ctHeaderCount ctrl` -> `Number` — Returns number of headers (rows not included) in the RscControlsTable.
+- **ctRemoveHeaders** [AL EL | A3 1.70]: `ctrl ctRemoveHeaders indices` -> `Nothing` — Takes array of header indices as a parameter and removes headers with those indices. Indices of remaining headers will be recomputed.
+- **ctRemoveRows** [AL EL | A3 1.70]: `ctrl ctRemoveRows [index1, index2, ...]` -> `Nothing` — Takes array of row indices as a parameter and removes rows with those indices. Indices of remaining rows will be recomputed.
+- **ctRowControls** [AL EL | A3 1.70]: `control ctRowControls index` -> `Array<Control>` — Returns array of controls on the row with the given index.
+- **ctRowCount** [AL EL | A3 1.70]: `ctRowCount control` -> `Number` — Returns number of rows (headers not included) in the RscControlsTable.
+- **ctSetCurSel** [AL EL | A3 1.70]: `control ctSetCurSel index` -> `Nothing` — Selects the line with the given index. Will take only rows, but not headers into account. -1 deselects all. Returns Nothing.
+- **ctSetData** [AL EL | A3 1.70]: `ctrl ctSetData [index, data]` -> `Nothing` — Associates metadata (string) with the row determined by the index. Returns Nothing.
+- **ctSetHeaderTemplate** [AL EL | A3 1.70]: `control ctSetHeaderTemplate config` -> `Nothing` — Takes config path to the new header template. Clears the whole RscControlsTable and sets the new header template.
+- **ctSetRowTemplate** [AL EL | A3 1.70]: `control ctSetRowTemplate config` -> `Nothing` — Takes config path to the new row template. Clears the whole RscControlsTable and sets the new row template (Deleting all rows and headers is easier to implement...
+- **ctSetValue** [A3 1.70]: `control ctSetValue [index, value]` -> `Nothing` — Associates metadata (number) with the row determined by the index. Returns Nothing.
+- **ctValue** [A3 1.70]: `control ctValue index` -> `Number` — Returns metadata (number) associated with a particular row of RscControlsTable.
+
+## GUI Control - Event Handlers
+
+- **ctrlAddEventHandler** [A3 0.50]: `control ctrlAddEventHandler [handler, function]` -> `Number` — Add an event handler to the given control. IMPORTANT: - Control event handlers are processed in reversed order, i.e. last added: first, first added: last...
+- **ctrlRemoveAllEventHandlers** [A3 0.50]: `control ctrlRemoveAllEventHandlers handlerName` -> `Nothing` — Remove all event handlers from the given control.
+- **ctrlRemoveEventHandler** [A3 0.50]: `control ctrlRemoveEventHandler [type, id]` -> `Nothing` — Remove a given event handler from the given control.
+- **ctrlSetEventHandler** [A3 0.50 | DEPRECATED -> ctrlAddEventHandler]: `controlName ctrlSetEventHandler [handlerName, function]` -> `Nothing` — CAUTION: This information is **obsolete** as of Arma 2 v1.00. Reason: Use ctrlAddEventHandler instead as it can stack event handlers...
+- **displayAddEventHandler** [A3 0.50]: `display displayAddEventHandler [eventName, code]` -> `Number` — Adds an event handler to the given display. See User Interface Event Handlers for the full list of event names...
+- **displayRemoveAllEventHandlers** [A3 0.50]: `display displayRemoveAllEventHandlers eventName` -> `Nothing` — Remove all event handlers from the given display.
+- **displayRemoveEventHandler** [A3 0.50]: `display displayRemoveEventHandler [handlerType, id]` -> `Nothing` — Remove a given event handler from the given display.
+- **displaySetEventHandler** [A3 0.50]: `display displaySetEventHandler [handlerName, function]` -> `Nothing` — Sets given event handler of given display. The return code of the provided function should indicate whether this event was handled correctly...
+- **inGameUISetEventHandler** [EL | A3 0.50]: `inGameUISetEventHandler [handlerName, code]` -> `Nothing` — Sets given event handler of in-game UI. If EH function returns true, performed action is overridden...
+
+## GUI Control - HTML
+
+- **ctrlHTMLLoaded** [A3 0.50]: `ctrlHTMLLoaded control` -> `Boolean` — Returns true when HTML content was successfully loaded.
+- **ctrlSetFontH1** [A3 0.50]: `controlName ctrlSetFontH1 fontName` -> `Nothing` — Sets H1 font of given HTML control.
+- **ctrlSetFontH1B** [A3 0.50]: `controlName ctrlSetFontH1B fontName` -> `Nothing` — Sets H1 bold font of given HTML control.
+- **ctrlSetFontH2** [A3 0.50]: `controlName ctrlSetFontH2 fontName` -> `Nothing` — Sets H2 font of given HTML control
+- **ctrlSetFontH2B** [A3 0.50]: `controlName ctrlSetFontH2B fontName` -> `Nothing` — Sets H2 bold font of given HTML control.
+- **ctrlSetFontH3** [A3 0.50]: `controlName ctrlSetFontH3 fontName` -> `Nothing` — Sets H3 font of given HTML control.
+- **ctrlSetFontH3B** [A3 0.50]: `controlName ctrlSetFontH3B fontName` -> `Nothing` — Sets H3 bold font of given HTML control.
+- **ctrlSetFontH4** [A3 0.50]: `controlName ctrlSetFontH4 fontName` -> `Nothing` — Sets H4 font of given HTML control.
+- **ctrlSetFontH4B** [A3 0.50]: `controlName ctrlSetFontH4B fontName` -> `Nothing` — Sets H4 bold font of given HTML control.
+- **ctrlSetFontH5** [A3 0.50]: `controlName ctrlSetFontH5 fontName` -> `Nothing` — Sets H5 font of given HTML control.
+- **ctrlSetFontH5B** [A3 0.50]: `controlName ctrlSetFontH5B fontName` -> `Nothing` — Sets H5 bold font of given HTML control.
+- **ctrlSetFontH6** [A3 0.50]: `controlName ctrlSetFontH6 fontName` -> `Nothing` — Sets H6 font of given HTML control.
+- **ctrlSetFontH6B** [A3 0.50]: `controlName ctrlSetFontH6B fontName` -> `Nothing` — Sets H6 bold font of given HTML control.
+- **ctrlSetFontHeight** [A3 0.50]: `control ctrlSetFontHeight size` -> `Nothing` — Sets the `sizeEx` property for most controls as follows: - `CT_MAP` - "sizeExNames" - `CT_HTML` - "P" >> "sizeEx" - Other - "sizeEx" - Arma 3 v2.02...
+- **ctrlSetFontHeightH1** [A3 0.50]: `controlName ctrlSetFontHeightH1 height` -> `Nothing` — Sets H1 font size of given HTML control.
+- **ctrlSetFontHeightH2** [A3 0.50]: `controlName ctrlSetFontHeightH2 height` -> `Nothing` — Sets H2 font size of given HTML control.
+- **ctrlSetFontHeightH3** [A3 0.50]: `controlName ctrlSetFontHeightH3 height` -> `Nothing` — Sets H3 font size of given HTML control.
+- **ctrlSetFontHeightH4** [A3 0.50]: `controlName ctrlSetFontHeightH4 height` -> `Nothing` — Sets H4 font size of given HTML control.
+- **ctrlSetFontHeightH5** [A3 0.50]: `controlName ctrlSetFontHeightH5 height` -> `Nothing` — Sets H5 font size of given HTML control.
+- **ctrlSetFontHeightH6** [A3 0.50]: `controlName ctrlSetFontHeightH6 height` -> `Nothing` — Sets H6 font size of given HTML control.
+- **ctrlSetFontP** [A3 0.50]: `control ctrlSetFontP fontOrSize` -> `Nothing` — Sets P font of given HTML control or its size.
+- **ctrlSetFontPB** [A3 0.50]: `controlName ctrlSetFontPB fontName` -> `Nothing` — Sets P bold font of given HTML control.
+
+## GUI Control - ListBox
+
+- **ctrlAutoScrollDelay** — *(see GUI Control)*
+- **ctrlAutoScrollRewind** — *(see GUI Control)*
+- **ctrlAutoScrollSpeed** — *(see GUI Control)*
+- **lbAdd** [AL EL | A3 0.50]: `lbAdd [idc, text]` -> `Number` ; `control lbAdd text` -> `Number` — Adds an item with the given text to the CT_LISTBOX or CT_COMBO or CT_TOOLBOX. NOTE: If using `RscToolBox` as template with ctrlCreate, clear it first with...
+- **lbClear** [AL EL | A3 0.50]: `lbClear idc` -> `Nothing` ; `lbClear control` -> `Nothing` — Clear all items from a CT_LISTBOX or CT_COMBO control.
+- **lbColor** [AL EL | A3 0.50]: `lbColor [idc, index]` -> `Color` ; `control lbColor index` -> `Color` — Returns the text color of the item with the given index of the CT_LISTBOX or CT_COMBO with IDC of the topmost user dialog.
+- **lbColorRight** [AL EL | A3 0.50]: `lbColorRight [idc, index]` -> `Color` ; `control lbColorRight index` -> `Color` — Returns the text color of the item (right) with the given index of the listbox or combobox with id idc of the topmost user dialog.
+- **lbCurSel** [A3 0.50]: `lbCurSel idc` -> `Number` ; `lbCurSel control` -> `Number` — Returns the index of the selected item of the CT_LISTBOX, CT_LISTNBOX, CT_COMBO or CT_TOOLBOX. For CT_LISTBOX with multi selection enabled use lbSelection.
+- **lbData** [AL EL | A3 0.50]: `lbData [idc, index]` -> `String` ; `control lbData index` -> `String` — Returns the data set in given index of the CT_LISTBOX or CT_COMBO.
+- **lbDelete** [AL EL | A3 0.50]: `lbDelete [idc, index]` -> `Nothing` ; `control lbDelete index` -> `Nothing` — Removes the item with the given index from the CT_LISTBOX, CT_COMBO or CT_TOOLBOX.
+- **lbIsSelected** [A3 0.50]: `control lbIsSelected index` -> `Boolean` — Checks whether or not given row of the given listbox is selected.
+- **lbPicture** [A3 0.50]: `lbPicture [idc, index]` -> `String` ; `control lbPicture index` -> `String` — Returns the picture name of the item with the given index of the listbox or combobox with id idc of the topmost user dialog.
+- **lbPictureRight** [A3 0.50]: `lbPictureRight [idc, index]` -> `String` ; `control lbPictureRight index` -> `String` — Returns the right picture name of the item with the given index of the listbox or combobox with id idc of the topmost user dialog.
+- **lbSelection** [A3 0.50]: `lbSelection control` -> `Array<Number>` — Returns Array of selected rows indices in the given listbox. If listbox is of style LB_MULTI (multi-selection) the array will contain multiple elements...
+- **lbSetColor** [AL EL | A3 0.50]: `lbSetColor [idc, index, color]` -> `Nothing` ; `control lbSetColor [index, color]` -> `Nothing` — Sets the color of the item (left) with the given index of the listbox or combobox with id idc of the topmost user Dialog to color.
+- **lbSetColorRight** [AL EL | A3 0.50]: `lbSetColorRight [idc, index, color]` -> `Nothing` ; `control lbSetColorRight [index, color]` -> `Nothing` — Sets the color of the item (right) with the given index of the listbox or combobox with id idc of the topmost user dialog to color.
+- **lbSetCurSel** [A3 0.50]: `lbSetCurSel [idc, index]` -> `Nothing` ; `control lbSetCurSel index` -> `Nothing` — Selects the item with the given index in the listbox, listnbox, combobox, xcombobox, xlistbox IMPORTANT: **The following only applies to the Alternative Syntax...
+- **lbSetData** [A3 0.50]: `lbSetData [idc, index, data]` -> `Nothing` ; `control lbSetData [index, data]` -> `Nothing` — Sets the additional text (invisible) in the item with the given index of the listbox or combobox with id idc of the topmost user dialog to the given data...
+- **lbSetPicture** [AL EL | A3 0.50]: `lbSetPicture [idc, index, path]` -> `Nothing` ; `control lbSetPicture [index, path]` -> `Nothing` — Sets the left picture in the row with given index of CT_LISTBOX or CT_COMBO. The picture is searched for in the mission directory, the dtaExt subdirectory of...
+- **lbSetPictureColor** [A3 1.22]: `lbSetPictureColor [idc, index, color]` -> `Nothing` ; `control lbSetPictureColor [index, color]` -> `Nothing` — Sets the color of item's picture (left) with the given index of the listbox with id idc of the topmost user dialog to the given color. Color is in Color (RGBA)...
+- **lbSetPictureColorDisabled** [A3 1.20]: `lbSetPictureColorDisabled [idc, index, color]` -> `Nothing` ; `control lbSetPictureColorDisabled [index, color]` -> `Nothing` — Sets the disabled color of item's picture (left) with the given index of the listbox with id idc of the topmost user dialog to the given color...
+- **lbSetPictureColorSelected** [A3 1.20]: `lbSetPictureColorSelected [idc, index, color]` -> `Nothing` ; `control lbSetPictureColorSelected [index, color]` -> `Nothing` — Sets the selected color of item's picture (left) with the given index of the listbox with id idc of the topmost user dialog to the given color...
+- **lbSetPictureRight** [AL EL | A3 0.50]: `lbSetPictureRight [idc, index, path]` -> `Nothing` ; `control lbSetPictureRight [index, path]` -> `Nothing` — Sets the second (right aligned) picture in the item with the given index of the listbox or combobox with id idc of the topmost user dialog...
+- **lbSetPictureRightColor** [A3 1.22]: `control lbSetPictureRightColor [index, color]` -> `Nothing` — Sets the color of the second (right aligned) picture of the item with the given index of the listbox to the given color...
+- **lbSetPictureRightColorDisabled** [A3 1.20]: `control lbSetPictureRightColorDisabled [index, color]` -> `Nothing` — Sets the disabled color of second (right aligned) picture of the item with the given index of the listbox to the given color...
+- **lbSetPictureRightColorSelected** [A3 1.20]: `control lbSetPictureRightColorSelected [index, color]` -> `Nothing` — Sets the selected color of the second (right aligned) picture of the item with the given index of the listbox with id idc of the topmost user dialog to the...
+- **lbSetSelectColor** [A3 1.46]: `lbSetSelectColor [idc, index, color]` -> `Nothing` ; `control lbSetSelectColor [index, color]` -> `Nothing` — Sets the select color of the item with the given index of the listbox or combobox with id idc of the topmost user dialog to color.
+- **lbSetSelectColorRight** [A3 1.46]: `lbSetSelectColorRight [idc, index, color]` -> `Nothing` ; `control lbSetSelectColorRight [index, color]` -> `Nothing` — Sets the select color of the of the secondary text (right aligned) of the item with the given index of the listbox or combobox with id idc of the topmost user...
+- **lbSetSelected** [A3 0.50]: `control lbSetSelected [index, selected, forceEH]` -> `Nothing` — Sets the selection state of the given row of the given listbox of style LB_MULTI...
+- **lbSetText** [AL EL | A3 0.50]: `lbSetText [idc, index, name]` -> `Nothing` ; `control lbSetText [index, name]` -> `Nothing` — Sets the text on the left side of the item with the given index of the listbox or combobox with id idc of the topmost user dialog.
+- **lbSetTextRight** [A3 0.50]: `control lbSetTextRight [row, name]` -> `Nothing` — Sets the text on the right side of the item with the given row index of the listbox or combobox with id idc of the topmost user dialog.
+- **lbSetTooltip** [A3 0.58]: `lbSetTooltip [idc, index, tooltip]` -> `Nothing` ; `control lbSetTooltip [index, tooltip]` -> `Nothing` — Sets tooltip for item with given index of the listbox or combobox with id idc of the topmost user dialog to the given data.
+- **lbSetValue** [A3 0.50]: `lbSetValue [idc, index, value]` -> `Nothing` ; `control lbSetValue [index, value]` -> `Nothing` — Sets the additional value in the row with the given index of a CT_LISTBOX or CT_COMBO control.
+- **lbSize** [AL EL | A3 0.50]: `lbSize idc` -> `Number` ; `lbSize control` -> `Number` — Returns the number of items in a CT_LISTBOX or CT_COMBO control. For CT_TOOLBOX size see lnbSize.
+- **lbSort** [A3 0.50]: `lbSort control` -> `Nothing` ; `lbSort [control, sortOrder]` -> `Nothing` [since arma3 1.18] ; `lbSort idc` -> `Nothing` [since arma3 1.68] ; `lbSort [idc, sortOrder]` -> `Nothing` [since arma3 1.68] — Sorts listbox entries alphabetically ascending by their lbText.
+- **lbSortBy** [A3 2.06]: `controlOrIDC lbSortBy [sortByType, reversedOrder, caseSensitive, useTextRight, unicodeOff]` -> `Nothing` — Sorts given ListBox by either lbText, lbValue or lbData in normal or reversed order, using case-sensitive or case-insensitive comparison...
+- **lbSortByValue** [A3 0.50]: `lbSortByValue control` -> `Nothing` ; `lbSortByValue idc` -> `Nothing` [since arma3 1.68] — Sorts the ListBox entries by lbValue. The entries are sorted in ascending order. Also note that this command will mix up the entries randomly if multiple...
+- **lbText** [AL EL | A3 0.50]: `lbText [idc, index]` -> `String` ; `control lbText index` -> `String` — Returns the shown text of the item with the given index of the CT_LISTBOX or CT_COMBO.
+- **lbTextRight** [AL EL | A3 0.50]: `lbTextRight [idc, index]` -> `String` ; `control lbTextRight index` -> `String` — Returns the shown right text in the item with the given index of the listbox or combobox with id idc of the topmost user dialog.
+- **lbValue** [AL EL | A3 0.50]: `lbValue [idc, index]` -> `Number` ; `control lbValue index` -> `Number` — Returns the additional integer value of the item with the given index of the CT_LISTBOX or CT_COMBO.
+
+## GUI Control - ListNBox
+
+- **ctrlAutoScrollDelay** — *(see GUI Control)*
+- **ctrlAutoScrollRewind** — *(see GUI Control)*
+- **ctrlAutoScrollSpeed** — *(see GUI Control)*
+- **lnbAddArray** [AL EL | A3 0.50]: `lnbAddArray [ctrl, arrayOfTextAndValues]` -> `Number` — Adds list of rows of strings.
+- **lnbAddColumn** [AL EL | A3 0.50]: `control lnbAddColumn position` -> `Number | Nothing` ; `lnbAddColumn [controlOrIdc, position]` -> `Number | Nothing` — Adds a column at given position.
+- **lnbAddRow** [AL EL | A3 0.50]: `lnbAddRow [ctrl, data]` -> `Number` ; `ctrl lnbAddRow data` -> `Number` — Adds a row of strings.
+- **lnbClear** [A3 0.50]: `lnbClear idc` -> `Nothing` ; `lnbClear ctrl` -> `Nothing` — Clears all items in the given listbox or combobox.
+- **lnbColor** [A3 0.50]: `lnbColor [idc, [row, column]]` -> `Color` ; `control lnbColor [row, column]` -> `Color` — Returns the text color of the item with the given position of the 2D listbox. The color is returned in Color (RGBA).
+- **lnbColorRight** [A3 1.00]: `lnbColorRight [idc, [row, column]]` -> `Color` ; `ctrl lnbColorRight [row, column]` -> `Color` — Returns the right color of given row.
+- **lnbCurSelRow** [A3 0.50]: `lnbCurSelRow idc` -> `Number` ; `lnbCurSelRow ctrl` -> `Number` — Returns the index of the selected row id 2D listbox.
+- **lnbData** [AL EL | A3 0.50]: `lnbData [idc, [row, column]]` -> `String` ; `ctrl lnbData [row, column]` -> `String` — Returns the additional text (invisible) in an item with the given position of the 2D listbox.
+- **lnbDeleteColumn** [AL EL | A3 0.50]: `lnbDeleteColumn [idc, index]` -> `Nothing` ; `ctrl lnbDeleteColumn index` -> `Nothing` — Removes column with given index from ListNBox control.
+- **lnbDeleteRow** [A3 0.50]: `_ctrl lnbDeleteRow row` -> `Nothing` ; `lnbDeleteRow [idc, row]` -> `Nothing` — Removes row with the given index from the given listbox or combobox.
+- **lnbGetColumnsPosition** [AL EL | A3 0.50]: `lnbGetColumnsPosition _ctrl` -> `Array<Number>` ; `lnbGetColumnsPosition idc` -> `Array<Number>` — Returns relative screen X of ListNBox control columns position [0.1,0.3,0.6...]. Use lnbSetColumnsPos to set positions.
+- **lnbPicture** [AL EL | A3 0.50]: `lnbPicture [idc, [row, column]]` -> `String` ; `control lnbPicture [row, column]` -> `String` — Returns the picture name or path of the item with the given position of the 2D listbox.
+- **lnbPictureRight** [A3 1.00]: `lnbPictureRight [idc, [row, column]]` -> `String` ; `ctrl lnbPictureRight [row, column]` -> `String` — Returns the right picture of given row. The *column* parameter does not matter.
+- **lnbSetColor** [AL EL | A3 0.50]: `lnbSetColor [idc, [row, column], color]` -> `Nothing` ; `ctrl lnbSetColor [[row, column], color]` -> `Nothing` — Sets the color of the item with the given position of the 2D listbox. Color is in Color (RGBA).
+- **lnbSetColorRight** [A3 1.00]: `lnbSetColorRight [idc, [row, column], color]` -> `Nothing` ; `ctrl lnbSetColorRight [[row, column], color]` -> `Nothing` — Sets the right color.
+- **lnbSetColumnsPos** [A3 0.50]: `lnbSetColumnsPos [idc, positions]` -> `Nothing` ; `ctrl lnbSetColumnsPos positions` -> `Nothing` — Sets relative screen X for ListNBox control columns positions. Setter for lnbGetColumnsPosition.
+- **lnbSetCurSelRow** [A3 0.50]: `lnbSetCurSelRow [idc, index]` -> `Nothing` ; `ctrl lnbSetCurSelRow index` -> `Nothing` — Selects the row with the given index of the 2D listbox.
+- **lnbSetData** [A3 0.50]: `lnbSetData [idc, [row, column], data]` -> `Nothing` ; `ctrl lnbSetData [[row, column], data]` -> `Nothing` — Sets the additional text (invisible) on the item with the given position of the 2D listbox.
+- **lnbSetPicture** [A3 0.50]: `lnbSetPicture [idc, [row, column], picturePathOrName]` -> `Nothing` ; `ctrl lnbSetPicture [[row, column], picturePathOrName]` -> `Nothing` — Sets the picture in the item with the given position of the 2D listbox.The picture is searched in the mission, directory, the dtaExt subdirectory of the...
+- **lnbSetPictureColor** [A3 1.42]: `lnbSetPictureColor [idc, [row, column], colour]` -> `Nothing` ; `ctrl lnbSetPictureColor [[row, column], colour]` -> `Nothing` — Sets the cell picture's colour.
+- **lnbSetPictureColorRight** [A3 1.00]: `lnbSetPictureColorRight [idc, [row, column], color]` -> `Nothing` ; `ctrl lnbSetPictureColorRight [[row, column], color]` -> `Nothing` — Sets color of the right picture in a CT_LISTNBOX.
+- **lnbSetPictureColorSelected** [A3 1.00]: `lnbSetPictureColorSelected [idc, [row, column], colour]` -> `Nothing` ; `ctrl lnbSetPictureColorSelected [[row, column], colour]` -> `Nothing` — Sets the cell picture's colour on cell selection.
+- **lnbSetPictureColorSelectedRight** [A3 1.00]: `lnbSetPictureColorSelectedRight [idc, [row, column], color]` -> `Nothing` ; `ctrl lnbSetPictureColorSelectedRight [[row, column], color]` -> `Nothing` — Sets the color of the right picture when it is selected.
+- **lnbSetPictureRight** [A3 1.00]: `lnbSetPictureRight [idc, [row, column], path]` -> `Nothing` ; `ctrl lnbSetPictureRight [[row, column], path]` -> `Nothing` — Sets the cell's right-picture. The picture is set to the end of the **row**, the *column* parameter does not matter...
+- **lnbSetText** [AL EL | A3 0.50]: `lnbSetText [idc, [row, column], data]` -> `Nothing` ; `ctrl lnbSetText [[row, column], data]` -> `Nothing` — Sets the text in the item with the given position of the 2D listbox.
+- **lnbSetTextRight** [A3 1.00]: `lnbSetTextRight [idc, [row, column], text]` -> `Nothing` ; `ctrl lnbSetTextRight [[row, column], text]` -> `Nothing` — Sets cell's right-aligned text. Does not replace cell's text.
+- **lnbSetTooltip** [A3 1.94]: `lnbSetTooltip [idc, [row, column], text]` -> `Nothing` ; `ctrl lnbSetTooltip [[row, column], text]` -> `Nothing` — Sets tooltip on the item with the given row and column of CT_LISTNBOX. IMPORTANT: By default, tooltips are added for all columns no matter what column index is...
+- **lnbSetValue** [A3 0.50]: `lnbSetValue [idc, [row, column], value]` -> `Nothing` ; `control lnbSetValue [[row, column], value]` -> `Nothing` — Sets the additional **integer** value in the item with the position index of the 2D listbox.
+- **lnbSize** [A3 0.50]: `lnbSize controlOrIDC` -> `Array` — Returns size of CT_LISTNBOX. This command supports CT_TOOLBOX control since Arma 3 v2.06. For CT_COMBO or CT_LISTBOX see lbSize.
+- **lnbSort** [A3 1.08]: `lnbSort [idc, column, reversed]` -> `Nothing` ; `control lnbSort [column, reversed]` -> `Nothing` — Sorts given multicolumn listbox by lnbText in given column in ascending or descending order...
+- **lnbSortBy** [A3 2.06]: `[controlOrIDC, column] lnbSortBy [sortByType, reversedOrder, caseSensitive, useTextRight, unicodeOff]` -> `Nothing` — Sorts given multi-column ListNBox in the given column by either lnbText, lnbValue or lnbData in normal or reversed order, using case-sensitive or...
+- **lnbSortByValue** [A3 1.08]: `lnbSortByValue [idc, column, reversed]` -> `Nothing` ; `control lnbSortByValue [column, reversed]` -> `Nothing` — Sorts given multicolumn listbox by lnbValue in given column in ascending or descending order.
+- **lnbText** [AL EL | A3 0.50]: `control lnbText [row, column]` -> `String` ; `lnbText [idc, [row, column]]` -> `String` — Returns the shown text in the item with the given position of the given 2D listbox.
+- **lnbTextRight** [A3 1.00]: `lnbTextRight [idc, [row, column]]` -> `String` ; `ctrl lnbTextRight [row, column]` -> `String` — Returns CT_LISTNBOX's right aligned cell text.
+- **lnbValue** [A3 0.50]: `lnbValue [idc, [row, column]]` -> `Number` ; `ctrl lnbValue [row, column]` -> `Number` — Returns the additional integer value in the item with the given position of the 2D listbox.
+
+## GUI Control - Map
+
+- **ctrlMapAnimAdd** [AL EL | A3 0.50]: `map ctrlMapAnimAdd [time, zoom, position]` -> `Nothing` — Adds the next frame to the map animation.
+- **ctrlMapAnimClear** [AL EL | A3 0.50]: `ctrlMapAnimClear controlName` -> `Nothing` — Clears the map animation.
+- **ctrlMapAnimCommit** [AL EL | A3 0.50]: `ctrlMapAnimCommit mapControl` -> `Nothing` — Plays the map animation.
+- **ctrlMapAnimDone** [AL EL | A3 0.50]: `ctrlMapAnimDone controlName` -> `Boolean` — Checks whether the map animation has finished.
+- **ctrlMapCursor** [A3 0.50]: `control ctrlMapCursor [defaultCursor, newCursor]` -> `Nothing` — Changes the default cursor that appears when interacting with a map control to a custom one. Use an empty string to restore the default cursor...
+- **ctrlMapDir** [A3 2.14]: `ctrlMapDir ctrl` -> `Number` — Returns the current orientation angle of the map control in degrees.
+- **ctrlMapMouseOver** [A3 0.50]: `ctrlMapMouseOver control` -> `Array` — Returns description of map sign mouse cursor is over. Works with in-game map as well as 2D editor map in edit mode.
+- **ctrlMapPosition** [A3 2.08]: `ctrlMapPosition map` -> `Array` — A getter for ctrlMapSetPosition. Returns map position in format [x, y, w, h]. If map is inside a Controls Group, the x and y position is relative to the...
+- **ctrlMapScale** [A3 0.50]: `ctrlMapScale ctrl` -> `Number` — Returns the current scale of given map control.
+- **ctrlMapScreenToWorld** [A3 0.50]: `control ctrlMapScreenToWorld [x, y]` -> `Position2D` — Converts map screen coordinates into world coordinates. Unlike posScreenToWorld, this command returns world position is format [x, y], otherwise it is identical...
+- **ctrlMapSetPosition** [A3 2.06]: `map ctrlMapSetPosition [x, y, w, h]` -> `Nothing` — Sets position and size of the given map control and recalculates control center. The effect is immediate and no ctrlCommit is necessary, unlike with...
+- **ctrlMapWorldToScreen** [A3 0.50]: `control ctrlMapWorldToScreen position` -> `Position2D` — Converts world coordinates into map screen coordinates. This command is identical to posWorldToScreen.
+- **drawArrow** [A3 0.50]: `map drawArrow [from, to, color]` -> `Nothing` — Draws a single line arrow on the map. As this command needs to be called every frame, it is preferable using the onDraw UI Event Handler...
+- **drawEllipse** [A3 0.50]: `map drawEllipse [centre, a, b, angle, color, fill, alignWithMap]` -> `Nothing` — Draws an ellipse on the map. Just like with marker or trigger area, negative *a* and *b* will result in hexagon.
+- **drawIcon** [EL | A3 0.50]: `map drawIcon [texture, color, position, width, height, angle, text, shadow, textSize, font, align]` -> `Nothing` — Draws an icon on the map. As this command needs to be called every frame, it is preferable using the onDraw UI Event Handler...
+- **drawLine** [A3 0.50]: `map drawLine [from, to, color, width]` -> `Nothing` — Draw a line on the map. Can decrease framerate!
+- **drawLocation** [A3 0.50]: `control drawLocation location` -> `Nothing` — Used to draw locations in 2D Editor.
+- **drawPolygon** [A3 1.58]: `map drawPolygon [polygon, color]` -> `Nothing` — Draws given polygon on the given map control with given color. The polygon must consist of at least 3 points...
+- **drawRectangle** [A3 0.50]: `map drawRectangle [centre, halfWidth, halfHeight, angle, color, fill, alignWithMap]` -> `Nothing` — Draws a rectangle on the map.
+- **drawTriangle** [A3 1.76]: `map drawTriangle [vertices, color, fill]` -> `Nothing` — Draws one to multiple triangles on the map. NOTE: When `fill` param is absent or is an empty string "", the triangle is drawn with lines of the color set in...
+- **drawXPolygon** [A3 2.20]: `map drawXPolygon [n, centre, a, b, angle, color, fill, alignWithMap]` -> `Nothing` — Draws an N sided polygon on the map.
+- **mapCenterOnCamera** [A3 0.50]: `mainmap mapCenterOnCamera enable` -> `Nothing` ; `mapCenterOnCamera minimap` -> `PositionASL` [since arma3 1.48] — The main syntax enables/disables continuous centering of the main map type control on the camera position. Needs to be executed once...
+- **posWorldToScreen** [A3 0.50]: `map posWorldToScreen position` -> `Position2D` — Converts world coordinates into map screen coordinates. This command is identical to ctrlMapWorldToScreen.
+
+## GUI Control - Menu
+
+- **menuAction** [A3 1.56]: `menuAction [idc, path]` -> `String` ; `control menuAction path` -> `String` — Returns action stored in item on given path in CT_MENU_STRIP control.
+- **menuAdd** [A3 1.56]: `menuAdd [idc, path, text]` -> `Number` ; `control menuAdd [path, text]` -> `Number` — Adds new submenu entry into item on given path.
+- **menuChecked** [A3 1.56]: `menuChecked [idc, path]` -> `Boolean` ; `control menuChecked path` -> `Boolean` — Returns if item on given path is checked or not.
+- **menuClear** [A3 1.56]: `menuClear idc` -> `Nothing` ; `menuClear control` -> `Nothing` — Removes all entries from given menu strip.
+- **menuCollapse** [A3 1.56]: `menuCollapse [idc, path]` -> `Nothing` ; `control menuCollapse path` -> `Nothing` — Collapses item on given path and all its children.
+- **menuData** [A3 1.56]: `menuData [idc, path]` -> `String` ; `control menuData path` -> `String` — Returns data stored in menu entry on given path.
+- **menuDelete** [A3 1.56]: `menuDelete [idc,path]` -> `Nothing` ; `control menuDelete path` -> `Nothing` — Deletes menu entry on given path.
+- **menuEnable** [A3 1.56]: `menuEnable [idc, path, enable]` -> `Nothing` ; `control menuEnable [path, enable]` -> `Nothing` ; `control menuEnable path` -> `Nothing` — Enables or disables menu entry on given path.
+- **menuEnabled** [A3 1.56]: `menuEnabled [idc, path]` -> `Boolean` ; `control menuEnabled path` -> `Boolean` — Returns if menu entry on given path is enabled or not.
+- **menuExpand** [A3 1.56]: `menuExpand [idc, path]` -> `Nothing` ; `control menuExpand path` -> `Nothing` — Expands given menu entry on given path and all its parents so entry is visible.
+- **menuHover** [A3 1.56]: `menuHover idc` -> `Array` ; `menuHover control` -> `Array` — Returns path to menu entry mouse is currently hovering over.
+- **menuPicture** [A3 1.56]: `menuPicture [idc, path]` -> `String` ; `control menuPicture path` -> `String` — Returns picture set into item on given path.
+- **menuSetAction** [A3 1.56]: `menuSetAction [idc, path, action]` -> `Nothing` ; `control menuSetAction [path, action]` -> `Nothing` — Sets new action into menu entry on given path.
+- **menuSetCheck** [A3 1.56]: `menuSetCheck [idc, path, checked]` -> `Nothing` ; `control menuSetCheck [path, checked]` -> `Nothing` — Sets item on given path to be checked or not. By default menu strip entries are not checkable...
+- **menuSetData** [A3 1.56]: `menuSetData [idc, path, data]` -> `Nothing` ; `control menuSetData [path, data]` -> `Nothing` — Sets data into menu entry on given path.
+- **menuSetPicture** [A3 1.56]: `menuSetPicture [idc, path, picture]` -> `Nothing` ; `control menuSetPicture [path, picture]` -> `Nothing` — Sets new picture into menu entry on given path. The picture will be replaced by a tick if the entry was set to checkable with menuSetCheck.
+- **menuSetShortcut** [A3 2.02]: `menuSetShortcut [idc, path, shortcut]` -> `Nothing` ; `control menuSetShortcut [path, shortcut]` -> `Nothing` — Sets shortcut of given menu strip entry.
+- **menuSetText** [A3 2.02]: `menuSetText [idc, path, text]` -> `Nothing` ; `control menuSetText [path, text]` -> `Nothing` — Sets text of given menu strip entry.
+- **menuSetURL** [A3 2.02]: `menuSetURL [idc, path, link]` -> `Nothing` ; `control menuSetURL [path, link]` -> `Nothing` — Sets weblink (URL) of given menu strip entry, subject to `allowedHTMLLoadURIs[]` whitelisting in CfgCommands config.
+- **menuSetValue** [A3 1.56]: `menuSetValue [idc, path, value]` -> `Nothing` ; `control menuSetValue [path, value]` -> `Nothing` — Sets new value into menu entry on given path.
+- **menuShortcut** [A3 1.56]: `menuShortcut [idc, path]` -> `Number` ; `control menuShortcut path` -> `Number` — Returns shortcut related to menu entry on given path in form of a bitflag. To get the shortcut text use menuShortcutText.
+- **menuShortcutText** [A3 1.56 | BROKEN]: `menuShortcutText [idc, path]` -> `String` ; `control menuShortcutText path` -> `String` — Returns a string containing shortcut text for menu item on the given path.
+- **menuSize** [A3 1.56]: `menuSize [idc, path]` -> `Number` ; `control menuSize path` -> `Number` — Returns how many sub entries is in item on given path.
+- **menuSort** [A3 1.56]: `menuSort [idc, path, sortOrder]` -> `Nothing` ; `control menuSort [path, sortOrder]` -> `Nothing` — Sorts subentries of item on given path by their text.
+- **menuText** [A3 1.56]: `menuText [idc, path]` -> `String` ; `control menuText path` -> `String` — Returns current text set in menu entry on given path.
+- **menuURL** [A3 1.56]: `menuURL [idc, path]` -> `String` ; `control menuURL path` -> `String` — Returns current URL set in entry on given path.
+- **menuValue** [A3 1.56]: `menuValue [idc, path]` -> `Number` ; `control menuValue path` -> `Number` — Returns current value set in menu entry on given path.
+
+## GUI Control - Object
+
+- **ctrlAnimateModel** [A3 1.84]: `control ctrlAnimateModel [source, phase, speed]` -> `Nothing` — Process an animation of 3D Arma: GUI Configuration. Command uses name defined by source property and works similar like animateSource command.
+- **ctrlAnimationPhaseModel** [A3 1.84]: `control ctrlAnimationPhaseModel source` -> `Number` — Returns current animation phase of given source. Similar to animationSourcePhase.
+- **ctrlModel** [A3 1.32]: `ctrlModel control` -> `String` — Returns model used in 3D-Dialog.
+- **ctrlModelDirAndUp** [A3 1.32]: `ctrlModelDirAndUp control` -> `Array<Vector3D>` — Returns vectorDir and vectorUp of the model used in 3D-Dialogs. Returns [[],[]] if control is null.
+- **ctrlModelScale** [A3 1.32]: `ctrlModelScale control` -> `Number` — Returns 3D control model scale.
+- **ctrlModelVectorSide** [A3 2.18]: `ctrlModelVectorSide control` -> `Vector3D` — Get the provided control model's vectorSide in 3D-Dialogs.
+- **ctrlSetModel** [A3 1.32]: `control ctrlSetModel model` -> `Nothing` — Sets model for 3D-Dialogs (see Arma 3: createSimpleObject/objects for a p3d models' list).
+- **ctrlSetModelDirAndUp** [A3 1.32]: `control ctrlSetModelDirAndUp dirAndUp` -> `Nothing` — Sets orientation of 3D control model. It is similar to setVectorDirAndUp command for an object.
+- **ctrlSetModelScale** [A3 1.32]: `control ctrlSetModelScale scale` -> `Nothing` — Sets 3D control model scale
+
+## GUI Control - Positioning
+
+- **ctrlAngle** [A3 1.52]: `ctrlAngle control` -> `Array` — Gets rotation info of a control set as `ST_PICTURE`. Supported control types: - CT_STATIC - Arma 3 v2.10 CT_ACTIVETEXT
+- **ctrlModelScale** — *(see GUI Control - Object)*
+- **ctrlMousePosition** [A3 2.00]: `ctrlMousePosition control` -> `Position2D` — Returns position of the mouse on the screen relative to UI Control in UI coordinates. Also works within CT_CONTROLS_GROUPs...
+- **ctrlPosition** [A3 0.50]: `ctrlPosition controlName` -> `Array<Number>` — Returns the current position of 2D control as `[x, y, w, h]` array. For 3D control it returns relative `[x, z, y]`...
+- **ctrlScale** [A3 0.50]: `ctrlScale control` -> `Number` — Returns the current scale of the control.
+- **ctrlSetModelScale** — *(see GUI Control - Object)*
+- **ctrlSetMousePosition** [A3 2.02]: `control ctrlSetMousePosition [x, y]` -> `Nothing` — Similar to setMousePosition but relative to the given control.
+- **ctrlSetPixelPrecision** [A3 1.82]: `control ctrlSetPixelPrecision mode` -> `Nothing` — Switches mode of pixel precision (rounding) in a given control interface.
+- **ctrlSetPosition** [A3 0.50]: `controlName ctrlSetPosition [x, y]` -> `Nothing` ; `controlName ctrlSetPosition [x, y, w, h]` -> `Nothing` ; `controlName ctrlSetPosition [x, z, y]` -> `Nothing` — Sets wanted position and size for 2D control animation. Width and height are optional. ctrlCommit is required to complete the operation...
+- **ctrlSetPositionH** [A3 1.92]: `control ctrlSetPositionH h` -> `Nothing` — Sets the height of a 2D control. ctrlCommit is required to complete the operation.
+- **ctrlSetPositionW** [A3 1.92]: `control ctrlSetPositionW w` -> `Nothing` — Sets the width of a 2D control. ctrlCommit is required to complete the operation.
+- **ctrlSetPositionX** [A3 1.92]: `control ctrlSetPositionX x` -> `Nothing` — Sets horizontal position (x) of the 2D control. ctrlCommit is required to complete the operation.
+- **ctrlSetPositionY** [A3 1.92]: `control ctrlSetPositionY y` -> `Nothing` — Sets vertical position (y) of a 2D control. ctrlCommit is required to complete the operation.
+- **ctrlSetScale** [A3 0.50]: `control ctrlSetScale scale` -> `Nothing` — Sets scale of a control. Top left corner remains same. This command requires ctrlCommit.
+- **getMousePosition** [A3 1.54]: `getMousePosition` -> `Position2D` — Returns mouse position in UI coordinates.
+- **getResolution** — *(see System)*
+- **pixelGrid** [A3 1.60]: `pixelGrid` -> `Number` — Returns grid size based on screen resolution, UI size and configs: uiScaleFactor, uiScaleMaxGrids.
+- **pixelGridBase** [A3 1.62]: `pixelGridBase` -> `Number` — Returns grid size based on screen resolution.
+- **pixelGridNoUIScale** [A3 1.62]: `pixelGridNoUIScale` -> `Number` — Returns grid size based on screen resolution and configs: `uiScaleFactor`, `uiScaleMaxGrids`...
+- **pixelH** [A3 1.60]: `pixelH` -> `Number` — Returns the height of one pixel for current resolution.
+- **pixelW** [A3 1.60]: `pixelW` -> `Number` — Returns width of one pixel for current resolution.
+- **safeZoneH** [A3 0.50]: `safeZoneH` -> `Number` — Returns the height of the screen in screen measurement units. Taken from top left corner of the default viewport (0,0) of the screen and going in the same...
+- **safeZoneW** [A3 0.50]: `safeZoneW` -> `Number` — Returns the width of the screen in screen measurement units. Taken from top left corner of the default viewport (0,0) of the screen and going in the same...
+- **safeZoneWAbs** [A3 0.50]: `safeZoneWAbs` -> `Number` — Returns absolute safeZoneW including all monitors.
+- **safeZoneX** [A3 0.50]: `safeZoneX` -> `Number` — Returns the X of the left border of the screen, which is also a distance in screen measurement units from top left corner of the default viewport (0,0) of the...
+- **safeZoneXAbs** [A3 0.50]: `safeZoneXAbs` -> `Number` — Returns absolute safeZoneX including all monitors.
+- **safeZoneY** [A3 0.50]: `safeZoneY` -> `Number` — Returns the Y of the top border of the screen, which is also a distance in screen measurement units from top left corner of the default viewport (0,0) of the...
+- **setMousePosition** [A3 0.50]: `setMousePosition [x, y]` -> `Nothing` — Moves mouse pointer to specified position on the screen. **x** and **y** could be any number, but will be clipped so mouse never leaves the screen area.
+
+## GUI Control - Tree View
+
+- **tvAdd** [A3 0.74]: `tvAdd [idc, pathParent, text]` -> `Number` ; `control tvAdd [pathParent, text]` -> `Number` — Adds an item with given text to Tree View control. The position on Tree View where to add the item and the actual path to this item once added are different...
+- **tvClear** [AL EL | A3 0.74]: `tvClear idc` -> `Nothing` ; `tvClear control` -> `Nothing` — Removes all items from Tree View with given idc.
+- **tvCollapse** [AL EL | A3 0.74]: `tvCollapse [idc, path]` -> `Nothing` ; `control tvCollapse path` -> `Nothing` — Collapses tree item pointed to by the path. IDC means id of parent Tree View.
+- **tvCollapseAll** [AL EL | A3 0.74]: `tvCollapseAll idc` -> `Nothing` ; `tvCollapseAll control` -> `Nothing` — Collapses all tree items for the given Tree View.
+- **tvCount** [AL EL | A3 0.74]: `tvCount [idc, path]` -> `Number` ; `ctrl tvCount path` -> `Number` — Returns children count on given path. IDC means id of parent Tree View.
+- **tvCurSel** [AL EL | A3 0.74]: `tvCurSel idc` -> `Tree View Path` ; `tvCurSel control` -> `Tree View Path` — Returns path to currently selected item. IDC means id of parent Tree View.
+- **tvData** [A3 0.74]: `tvData [idc, path]` -> `String` ; `control tvData path` -> `String` — Returns string data from item on given path. IDC means id of parent CT_TREE.
+- **tvDelete** [AL EL | A3 0.74]: `tvDelete [idc, path]` -> `Nothing` ; `control tvDelete path` -> `Nothing` — Removes an item with given Tree View Path from Tree View. IMPORTANT: The paths of other items on the same branch after delete operation are updated accordingly...
+- **tvExpand** [AL EL | A3 0.74]: `tvExpand [idc, path]` -> `Nothing` ; `control tvExpand path` -> `Nothing` — Expands tree item pointed to by the path. IDC means id of parent Tree View.
+- **tvExpandAll** [AL EL | A3 0.74]: `tvExpandAll idc` -> `Nothing` ; `tvExpandAll control` -> `Nothing` — Expands all tree items for the given Tree View.
+- **tvIsSelected** [A3 2.02]: `control tvIsSelected path` -> `Boolean` — Returns true if given treeview item is selected.
+- **tvPicture** [AL EL | A3 0.74]: `tvPicture [idc, path]` -> `String` ; `ctrl tvPicture path` -> `String` — Returns name of picture from item pointed to by path. IDC means id of parent Tree View.
+- **tvPictureRight** [A3 1.00]: `tvPictureRight [idc, path]` -> `String` ; `ctrl tvPictureRight path` -> `String` — Returns the right picture of a CT_TREE on given path.
+- **tvSelection** [A3 2.02]: `tvSelection control` -> `Tree View Path` — Returns array of paths to selected items.
+- **tvSetColor** [A3 0.74]: `control tvSetColor [path, color]` -> `Nothing` — Sets text color on given Tree View Item
+- **tvSetCurSel** [A3 0.74]: `tvSetCurSel [idc, path]` -> `Nothing` ; `control tvSetCurSel path` -> `Nothing` — Sets cursor to given item on given path. IDC means id of parent Tree View. To deselect all items use [-1] for the path param (*available since Arma 3 v1.56*)
+- **tvSetData** [AL EL | A3 0.74]: `tvSetData [idc, path, data]` -> `Nothing` ; `ctrl tvSetData [path, data]` -> `Nothing` — Sets string data to item on given path. IDC means id of parent Tree View.
+- **tvSetPicture** [A3 0.74]: `tvSetPicture [idc, path, name]` -> `Nothing` ; `control tvSetPicture [path, name]` -> `Nothing` — Sets picture to item selected by path. IDC means id of parent Tree View. Name is picture name. The picture is searched in the mission directory...
+- **tvSetPictureColor** [AL EL | A3 0.74]: `tvSetPictureColor [idc, path, color]` -> `Nothing` ; `ctrl tvSetPictureColor [path, color]` -> `Nothing` — Sets the colour of the picture (set via tvSetPicture) under the specified tree view path.
+- **tvSetPictureColorDisabled** [A3 1.62]: `control tvSetPictureColorDisabled [path, color]` -> `Nothing` — Sets the color of left picture of a tree item defined by path when that item is disabled.
+- **tvSetPictureColorSelected** [A3 1.62]: `control tvSetPictureColorSelected [path, color]` -> `Nothing` — Sets the color of the left picture of a tree item defined by path when item is selected
+- **tvSetPictureRight** [A3 1.62]: `tvSetPictureRight [idc, path, name]` -> `Nothing` ; `control tvSetPictureRight [path, name]` -> `Nothing` — Sets right picture on the tree view item defined by path.
+- **tvSetPictureRightColor** [A3 1.62]: `tvSetPictureRightColor [idc, path, color]` -> `Nothing` ; `control tvSetPictureRightColor [path, color]` -> `Nothing` — Sets color of the right picture on the tree view item defined by path
+- **tvSetPictureRightColorDisabled** [A3 1.62]: `control tvSetPictureRightColorDisabled [path, color]` -> `Nothing` — Sets the color of the right picture of a tree item defined by path when item is disabled
+- **tvSetPictureRightColorSelected** [A3 1.62]: `control tvSetPictureRightColorSelected [path, color]` -> `Nothing` — Sets the color of the right picture of a tree item defined by path when item is selected
+- **tvSetSelectColor** [A3 1.00]: `ctrl tvSetSelectColor [path, color]` -> `Nothing` — Sets the select color of given path.
+- **tvSetSelected** [A3 2.02]: `control tvSetSelected [path, selected]` -> `Nothing` — Sets the selection state of given treeview item in multi-select control.
+- **tvSetText** [A3 1.56]: `tvSetText [idc, path, text]` -> `Nothing` ; `control tvSetText [path, text]` -> `Nothing` — Sets string text to item on given path. IDC means id of parent Tree View.
+- **tvSetTooltip** [AL EL | A3 0.74]: `tvSetTooltip [idc, path, text]` -> `Nothing` ; `ctrl tvSetTooltip [path, text]` -> `Nothing` — Sets the tooltip text associated with the specified tree view path.
+- **tvSetValue** [AL EL | A3 0.74]: `tvSetValue [idc, path, val]` -> `Nothing` ; `ctrl tvSetValue [path, val]` -> `Nothing` — Sets scalar data to item on given path. IDC means id of parent Tree View. If the given value is not integer, it will be converted to integer
+- **tvSort** [A3 0.74]: `control tvSort [path, reversed]` -> `Nothing` ; `tvSort [idc, path, reversed]` -> `Nothing` — Sorts all children of given path. Text of Tree View entries is used for sorting.
+- **tvSortAll** [A3 2.02]: `control tvSortAll [path, reversed]` -> `Nothing` — Sorts all children, including trees deriving from given path. Text of Tree View entries is used for sorting.
+- **tvSortByValue** [A3 0.74]: `control tvSortByValue [path, ascending]` -> `Nothing` ; `tvSortByValue [idc, path, ascending]` -> `Nothing` — Sorts all children of given path. Value of Tree View entries is used for sorting. tvSetValue can be used to set the value for a given path.
+- **tvSortByValueAll** [A3 2.02]: `control tvSortByValueAll [path, reversed]` -> `Nothing` — Sorts all children, including trees deriving from given path. Value of Tree View entries is used for sorting.
+- **tvText** [A3 0.74]: `tvText [idc, path]` -> `String` ; `control tvText path` -> `String` — Returns shown text in the item on given path. IDC means id of parent Tree View.
+- **tvTooltip** [AL EL | A3 0.74]: `tvTooltip [idc, path]` -> `String` ; `ctrl tvTooltip path` -> `String` — Gets the tooltip text associated with the specified tree view path.
+- **tvValue** [AL EL | A3 0.74]: `tvValue [idc, path]` -> `Number` ; `ctrl tvValue path` -> `Number` — Returns numeric value set for given tree view path.
+
+## HashMap
+
+- **+** (op: `+`) — *(see Math)*
+- **apply** — *(see Arrays)*
+- **count** — *(see Arrays)*
+- **createHashMap** [A3 2.02]: `createHashMap` -> `HashMap` — Creates a new empty HashMap.
+- **createHashMapFromArray** [A3 2.02]: `createHashMapFromArray [[key1, value1], [key2, value2], ...]` -> `HashMap` ; `keys createHashMapFromArray values` -> `HashMap` [since arma3 2.04] — Creates a new HashMap and initializes it from a key-value pair array
+- **createHashMapObject** [A3 2.14]: `createHashMapObject [classDefinition, constructorArguments]` -> `HashMap` — Create a HashMap with an [Object-Oriented Programming](https://en.wikipedia.org/wiki/Object-oriented_programming) behaviour...
+- **deleteAt** — *(see Arrays)*
+- **forEach** — *(see Program Flow)*
+- **get** [A3 2.02]: `hashMap get key` -> `Anything | Nothing` — Retrieves a value out of a HashMap after looking it up by its key.
+- **getOrDefault** [A3 2.02]: `hashMap getOrDefault [key, defaultValue, setDefault]` -> `Anything` — Retrieves a value out of a HashMap after looking it up by its key. When the HashMap doesn't contain the key, the default value is returned
+- **getOrDefaultCall** [A3 2.12]: `hashMap getOrDefaultCall [key, code, set]` -> `Anything` — Retrieves a value from the HashMap for the given 'key', executes given 'code' if key was not found and returns result...
+- **hashValue** [A3 2.06]: `hashValue value` -> `String` — Processes provided *value*'s hash, and encodes it using [Base64](https://en.wikipedia.org/wiki/Base64)...
+- **in** — *(see Strings)*
+- **insert** [A3 2.02]: `array insert [index, valuesToInsert, onlyIfUnique]` -> `Nothing` ; `string insert [index, substring]` -> `String` ; `hashMap insert [[key1, value1], [key2, value2], ...]` -> `Nothing` [since arma3 2.04] ; `hashMap insert [splitArray, [keysAndValues]]` -> `Nothing` [since arma3 2.04] — Inserts multiple values into Array/String/HashMap. The String variant also supports forceUnicode...
+- **keys** [A3 2.02]: `keys hashMap` -> `Array<Anything>` — Retrieves a list of all keys in a HashMap.
+- **merge** [A3 2.02]: `hashMap1 merge hashMap2` -> `Nothing` ; `hashMap1 merge [hashMap2, overwriteExisting]` -> `Nothing` — Merges two HashMaps.
+- **set** — *(see Arrays)*
+- **toArray** — *(see Arrays)*
+- **values** [A3 2.04]: `values hashmap` -> `Array` — Returns all values stored in the given HashMap. The order of the returned Array corresponds to the order of the Array returned by the keys command.
+
+## High Command
+
+- **addGroupIcon** [AG EL | A3 0.50]: `group addGroupIcon [iconClass, offset]` -> `Number` — Adds icon to a group leader. Returns icon ID, Control icons visibility with setGroupIconsVisible...
+- **clearGroupIcons** [A3 0.50]: `clearGroupIcons group` -> `Nothing` — Removes all icons from group.
+- **getGroupIcon** [AG | A3 0.50]: `group getGroupIcon id` -> `Array` — Get group icon properties. Since Arma 3 v2.22 command also returns 3d offsets.
+- **getGroupIconParams** [A3 0.50]: `getGroupIconParams group` -> `Array` — Returns group icons params used for command bar drawing such as color, text, scale, visibility, waypoint visibility, waypoint color.
+- **getGroupIcons** [AG | A3 0.50]: `getGroupIcons group` -> `Array` — Returns all group icons. Since Arma 3 v2.22 command also returns 3d offsets.
+- **groupIconSelectable** [A3 0.50]: `groupIconSelectable` -> `Boolean` — Returns whether or not group icons raise onGroupIconClick, onGroupIconOverEnter and onGroupIconOverLeave events.
+- **groupIconsVisible** [A3 0.50]: `groupIconsVisible` -> `Array` — Returns array with group icons visibility. A getter for setGroupIconsVisible
+- **hcAllGroups** [A3 0.50]: `hcAllGroups unit` -> `Array<Group>` — Returns selected groups in high command.
+- **hcGroupParams** [A3 0.50]: `unit hcGroupParams group` -> `Array` — Returns parameters describing group in high command bar. Return value is array in format [groupName, teamName] or [] if error...
+- **hcLeader** [A3 0.50]: `hcLeader group` -> `Object` — Returns group's high command commander.
+- **hcRemoveAllGroups** [A3 0.50]: `hcRemoveAllGroups unit` -> `Nothing` — Remove all groups from unit's high command bar.
+- **hcRemoveGroup** [A3 0.50]: `unit hcRemoveGroup group` -> `Nothing` — Removes group from unit's high command bar.
+- **hcSelected** [A3 0.50]: `hcSelected unit` -> `Array<Group>` — Returns selected groups in high command.
+- **hcSelectGroup** [A3 0.50]: `unit hcSelectGroup array` -> `Nothing` — Select given group in high command bar.
+- **hcSetGroup** [A3 0.50]: `unit hcSetGroup [group, groupName, team]` -> `Nothing` — Add group to unit's high command bar. NOTE: The previous HC leader should be removed before adding the new one (see **Example 3**).
+- **hcShowBar** [A3 0.50]: `hcShowBar bool` -> `Nothing` — Shows or hides high command bar. There must be some groups under HC command to show HC bar...
+- **hcShownBar** [A3 0.50]: `hcShownBar` -> `Boolean` — Return whether the High Command bar is shown/active.
+- **onCommandModeChanged** — *(see Event Handlers)*
+- **onGroupIconClick** [A3 0.50]: `onGroupIconClick command` -> `Nothing` — Defines an action performed when player clicked on group marker (3D or in a map). The code executed once...
+- **onGroupIconOverEnter** [A3 0.50]: `onGroupIconOverEnter command` -> `Nothing` — Defines an action performed when player moves pointer over group marker (3D or in a map). The code will execute continuously while pointer is over icon...
+- **onGroupIconOverLeave** [A3 0.50]: `onGroupIconOverLeave command` -> `Nothing` — Defines an action performed when pointer, previously positioned over icon, is moved away from it (3D or in a map). The code is executed once...
+- **onHCGroupSelectionChanged** [A3 0.50]: `onHCGroupSelectionChanged code` -> `Nothing` — Defines an action performed when high command group selection has been changed. Command receives 2 variables: - _group: Group - last selected/deselected group -...
+- **removeGroupIcon** [A3 0.50]: `group removeGroupIcon iconID` -> `Nothing` — Remove icon with given ID from group.
+- **setGroupIcon** [A3 0.50]: `group setGroupIcon [id, icon, offset]` -> `Nothing` — Sets group icon properties. Since Arma 3 v2.22 the offset can be set separately for 2d and 3d.
+- **setGroupIconParams** [AG EL | A3 0.50]: `group setGroupIconParams properties` -> `Nothing` — Set group icons parameters.
+- **setGroupIconsSelectable** [A3 0.50]: `setGroupIconsSelectable selectable` -> `Nothing` — Sets if group icons raise onGroupIconClick, onGroupIconOverEnter and onGroupIconOverLeave events.
+- **setGroupIconsVisible** [EL | A3 0.50]: `setGroupIconsVisible [showOnMap, showOnHUD]` -> `Nothing` — Sets if group icons added with addGroupIcon are visible on map and in the HUD.
+
+## Interaction
+
+- **action** [EG | A3 0.50]: `unit action actionArray` -> `Nothing` ; `action actionArray` -> `Nothing` [since arma3 2.10] — Make a unit perform an action. See Category:Actions for action names and syntaxes...
+- **actionIDs** [AG EL | A3 1.64]: `actionIDs entity` -> `Array<Number>` — Lists the user actions currently on an entity, so they can be inspected with actionParams, changed with setUserActionText or removed with removeAction without...
+- **actionKeys** [A3 0.50]: `actionKeys userAction` -> `Array<Number>` ; `actionKeys [userAction]` -> `Array<String>` [since arma3 2.08] — Returns Array containing dikCodes of keys, buttons and combos assigned to the given user action...
+- **actionKeysEx** [A3 2.10]: `actionKeysEx userAction` -> `Array<Array>` — Gives a broken down version of actionKeys return. Returns an Array containing the breakdowns of the dikCodes of keys, buttons and combos assigned to the given...
+- **actionKeysImages** [A3 0.50]: `actionKeysImages userAction` -> `Structured Text` ; `actionKeysImages [userAction, maxKeys]` -> `Structured Text` — Returns a list of button images or names assigned to the given user action. A maximum of *maxKeys* keys is listed...
+- **actionKeysNames** [A3 0.50]: `actionKeysNames userAction` -> `String` ; `actionKeysNames [userAction, maxKeys, inputDevicePriority]` -> `String` — Returns a list of button names assigned to the given user action. Action names can be found in config class `ControllerSchemes` or user action names.
+- **actionKeysNamesArray** [A3 0.50]: `actionKeysNamesArray userAction` -> `Array<String>` ; `actionKeysNamesArray [userAction, maxKeys, inputDevicePriority]` -> `Array<String>` — Returns a list of button names assigned to the given user action. You can find the action names in config class ControllerSchemes or user action names.
+- **actionName** [A3 0.50]: `actionName action` -> `String` — Returns localized name of action.
+- **actionNow** [EG | A3 2.18]: `unit actionNow actionArray` -> `Nothing` — Make a unit perform an action immediately (without any animation/pre-processing). See the action command for more information.
+- **actionParams** [A3 1.64]: `entity actionParams id` -> `Array` — Returns Array with params for given user action id (similar to addAction param array).
+- **addAction** [AG EL | A3 0.50]: `object addAction [title, script, arguments, priority, showWindow, hideOnUse, shortcut, condition, radius, unconscious, selection, memoryPoint]` -> `Number` — Adds an entry to the action menu of an object. The action can only be activated when in proximity to the object **and** looking at it...
+- **commandingMenu** [A3 0.50]: `commandingMenu` -> `String` — Returns the name of the topmost commanding menu or "" if the menu is closed. For action menu visibility check see isActionMenuVisible...
+- **disableUserInput** [EL | A3 0.50]: `disableUserInput state` -> `Nothing` — Disables or enables the keyboard and mouse input. Usually used during cutscenes. WARNING: Be careful and responsible with the usage of this command...
+- **drawIcon3D** [EL | A3 0.50]: `drawIcon3D [texture, color, position, width, height, angle, text, shadow, textSize, font, textAlign, drawSideArrows, offsetX, offsetY]` -> `Nothing` ; `drawIcon3D icon` -> `Nothing` [since arma3 2.22] — Draws an icon at the given position in the game world. This command has to be executed every frame...
+- **drawLaser** [EL | A3 2.08]: `drawLaser [position, direction, beamColor, dotColor, dotSize, beamThickness, beamMaxLength, isIR]` -> `Nothing` — Draws a laserbeam and a lightpoint at the impact location of the laser. This command has to be executed every frame - see Arma 3: Mission Event Handlers -...
+- **drawLine3D** [EL | A3 0.50]: `drawLine3D [start, end, color, width]` -> `Nothing` — Draws a line of a given colour between two 3D positions in the current frame. To be used mostly in a "Draw3D" mission event handler.
+- **forcedMap** — *(see Map)*
+- **forceMap** — *(see Map)*
+- **getUserMFDValue** [A3 1.70]: `getUserMFDValue vehicle` -> `Array<Number>` — Returns array of user text variables used in MFD.
+- **groupSelectedUnits** [A3 0.50]: `groupSelectedUnits unit` -> `Array<Object>` — Returns selected units in source group for normal commanding mode (individual units). For the High Command equivalent, see hcSelected.
+- **groupSelectUnit** [A3 0.50]: `player groupSelectUnit [unit, select]` -> `Nothing` — Selects a unit from player's group. If player is the leader, the effect of this command is similar to player pressing <kbd>F1</kbd>, <kbd>F2</kbd>...
+- **hiddenActions** [A3 2.22]: `hiddenActions filter` -> `Array` — IMPORTANT: This command is a work in progress and can evolve until release on stable branch. Getter for hideActions, see also shownAction.
+- **hideActions** [A3 2.22]: `hideActions [mode, actions]` -> `Nothing` — IMPORTANT: This command is a work in progress and can evolve until release on stable branch...
+- **hint** [EL | A3 0.50]: `hint message` -> `Nothing` — Outputs a hint message to the right of the screen (left of the screen in Operation Flashpoint) with a sound (except in Armed Assault)...
+- **hintC** [EL | A3 0.50]: `hintC message` -> `Nothing` ; `title hintC message` -> `Nothing` — Displays a very basic message dialog in the center of the screen. Player control is taken away until "Continue" is pressed...
+- **hintCadet** [EL | A3 0.50]: `hintCadet text` -> `Nothing` — Shows a text hint only when in cadetMode. The text can contain several lines. \n is used to indicate the end of a line.
+- **hintSilent** [EL | A3 0.50]: `hintSilent text` -> `Nothing` — Same as hint, but without a sound.
+- **HUDMovementLevels** [A3 0.50]: `HUDMovementLevels` -> `Array` — Returns movement borders for HUD
+- **inGameUISetEventHandler** — *(see GUI Control - Event Handlers)*
+- **inputAction** [A3 0.50]: `inputAction name` -> `Number` — Return the state of input devices mapped to given input action. For Arma 3 inputActions and its bindings see: inputAction/actions...
+- **inputController** [A3 2.08]: `inputController input` -> `Number` — Returns the state of controller inputs. The controller is a standard XBOX controller which is selected with Windows XBOX controller scheme...
+- **inputMouse** [A3 2.08]: `inputMouse button` -> `Number` ; `inputMouse combocode` -> `Boolean` — Returns the state of mouse button action, alone or in combination with key presses...
+- **isActionMenuVisible** [A3 1.96]: `isActionMenuVisible` -> `Boolean` — Returns true if scroll menu is visible.
+- **openGPS** [A3 2.04]: `openGPS open` -> `Boolean` — Opens or closes minimap if player has `"ItemGPS"` linked in inventory and `"MinimapDisplayComponent"` is not disabled with enableInfoPanelComponent...
+- **openMap** — *(see Map)*
+- **removeAction** [AG EL | A3 0.50]: `unit removeAction actionID` -> `Nothing` — Removes user added action with given ID. This only removes actions added with the addAction command. You cannot remove default game actions, such as reload.
+- **removeAllActions** [AG EL | A3 0.50]: `removeAllActions obj` -> `Nothing` — Removes all unit's user added actions. NOTE: This command's syntax was `unit removeAllActions number` from Arma 3 v0.50 to v1.06...
+- **setCompassDeclination** [EL | A3 2.18]: `setCompassDeclination angleRad` -> `Nothing` — Sets the [declination angle](https://en.wikipedia.org/wiki/Magnetic_declination) of player's compass, which is the difference between magnetic north and true...
+- **setCompassOscillation** [EL | A3 0.50]: `setCompassOscillation [angle, frequencyMin, frequencyMax]` -> `Nothing` — This command sets random heading on the player's compass (both in map and in 3D view) with given frequency, which is also randomised.
+- **setHUDMovementLevels** [A3 0.50]: `setHUDMovementLevels [minSpeed, maxSpeed, minAlt, maxAlt, minDir, maxDir, targetOrPosition]` -> `Nothing` — Set min/max movement borders displayed in HUD gauges. Use -1 to skip some value.
+- **setRadioMsg** — *(see Triggers)*
+- **setUserActionText** [AG EL | A3 0.50]: `object setUserActionText [actionIndex, textMenu, textWindowBackground, textWindowForeground]` -> `Nothing` — Changes user added action (see addAction) menu item text.
+- **setUserMFDValue** [A3 1.70]: `vehicle setUserMFDValue [index, value]` -> `Nothing` — When MFD is using user controllers, this command can set values on them. For example, MFD config for Blackfoot has an entry `// .....
+- **showCommandingMenu** [A3 0.50]: `showCommandingMenu name` -> `Nothing` — Create the commanding menu described by the given config class or menu name. When the name is empty, the current menu is hidden...
+- **showCompass** [A3 0.50]: `showCompass show` -> `Nothing` — Shows or hides the compass on the map screen, if enabled for the mission and you possess the item. (default true)
+- **showGPS** [A3 0.50]: `showGPS show` -> `Nothing` — Shows or hides the GPS receiver on the map screen, if enabled for the mission and you possess the item. (default false)...
+- **showHUD** [EL | A3 0.50]: `showHUD enable` -> `Nothing` ; `showHUD [scriptedHUD, info, radar, compass, direction, menu, group, cursors, panels, kills, showIcon3D]` -> `Nothing` — Enable / disable showing of HUD. Defines visibility of weapon crosshair and any informational tags that appear when pointing the weapon at an object as well as...
+- **shownAction** [A3 2.22]: `shownAction` -> `Number` — Get the internal enum of the displayed action (or 0 if none are displayed). Action enums: 1. GetInCommander 1. GetInDriver 1. GetInPilot 1. GetInGunner 1...
+- **shownCompass** [A3 0.50]: `shownCompass` -> `Boolean` — Checks if client has Compass enabled in description.ext (*showCompass* param) or force enabled with showCompass command.
+- **shownGPS** [A3 0.50]: `shownGPS` -> `Boolean` — Checks if client has GPS receiver enabled in description.ext (*showGPS* param) or force enabled with showGPS command.
+- **shownHUD** [A3 1.52]: `shownHUD` -> `Array` — Returns array of Booleans corresponding to the visibility of various HUD elements (see extended showHUD).
+- **shownPad** [A3 0.50]: `shownPad` -> `Boolean` — Checks if client has Notepad enabled.
+- **shownRadio** [A3 0.50]: `shownRadio` -> `Boolean` — Check if player has Radio enabled. NOTE: This command exists in Arma 3 but doesn't do much
+- **shownScoretable** [A3 1.60]: `shownScoretable` -> `Number` — Returns the state of the score table set with showScoretable command.
+- **shownWarrant** [A3 0.50]: `shownWarrant` -> `Boolean` — Check if player has ID card enabled. Obsolete command.
+- **shownWatch** [A3 0.50]: `shownWatch` -> `Boolean` — Checks if client has Watch enabled in description.ext (*showWatch* param) or force enabled with showWatch command.
+- **showPad** [A3 0.50]: `showPad show` -> `Nothing` — Shows or hides the notebook on the map screen, if enabled for the mission. (default true). It is no longer relevant to Arma 2.
+- **showRadio** [A3 0.50]: `showRadio show` -> `Nothing` — Shows or hides the radio on the map screen, if enabled for the mission and you possess the item. (default true). NOTE: This command does nothing in Arma 3.
+- **showScoretable** [A3 1.60]: `showScoretable force` -> `Nothing` — Forces the score table to be shown, hidden or reset to default functionality. Forcing score table will make it show even in SP...
+- **showWarrant** [A3 0.50 | BROKEN]: `showWarrant show` -> `Nothing` — Enable ID card. WARNING: Obsolete command.
+- **showWatch** [A3 0.50]: `showWatch show` -> `Nothing` — Shows or hides the watch on the map screen, if enabled for the mission and you possess the item. (default true)
+- **userInputDisabled** [A3 1.60]: `userInputDisabled` -> `Boolean` — Returns whether or not user input is disabled. IMPORTANT: The disabled input system internally *counts* how many times `disableUserInput true` has been called -...
+- **visibleCompass** [A3 1.22]: `visibleCompass` -> `Boolean` — Checks if the player has compass opened and visible. Keep in mind that the GPS minimap in Arma 3 also shows the direction.
+- **visibleGPS** [A3 1.22]: `visibleGPS` -> `Boolean` — Checks if the player has GPS receiver (minimap) opened and visible.
+- **visibleMap** — *(see Map)*
+- **visibleScoretable** [A3 1.64]: `visibleScoretable` -> `Boolean` — Checks whether the score table is visible.
+- **visibleWatch** [A3 1.22]: `visibleWatch` -> `Boolean` — Checks if the player has watch opened and visible. Keep in mind that the GPS minimap in Arma 3 also shows the time.
+
+## Leaderboards
+
+- **leaderboardDeInit** [A3 1.56]: `leaderboardDeInit boardName` -> `Boolean` — Deletes internal class for the leaderboard with given name. Returns true if the board has been found and deinitialized.
+- **leaderboardGetRows** [A3 1.56]: `leaderboardGetRows boardName` -> `Array<Array>` — Returns values for the given leaderboard; this can be called after the one of the row request function has been called and successfully finished!
+- **leaderboardInit** [A3 1.56]: `leaderboardInit boardName` -> `Boolean` — Initialize the leaderboard structure for board with given name. Returns true if board is already initialized.
+- **leaderboardRequestRowsFriends** [A3 1.42]: `leaderboardRequestRowsFriends boardName` -> `Boolean` — Requests given leaderboard to download friends rows from the given leaderboard
+- **leaderboardRequestRowsGlobal** [A3 1.56]: `leaderboardRequestRowsGlobal [leaderboard, offset, rows]` -> `Boolean` — Requests given leaderboard to download values from global table.
+- **leaderboardRequestRowsGlobalAroundUser** [A3 1.56]: `leaderboardRequestRowsGlobalAroundUser [leaderboard, offset, rows]` -> `Boolean` — Requests given leaderboard to download values around the user position in the table.
+- **leaderboardsRequestUploadScore** [A3 1.42]: `leaderboardsRequestUploadScore [boardName, score, details]` -> `Boolean` — Starts async. operation to upload score to board with given name, value always overwrite the current value in the board...
+- **leaderboardsRequestUploadScoreKeepBest** [A3 1.42]: `leaderboardsRequestUploadScoreKeepBest [boardName, score, details]` -> `Boolean` — Starts async. operation to upload score to board with given name, value is only stored to board if it is better than one already in the board...
+- **leaderboardState** [A3 1.42]: `leaderboardState boardname` -> `Number` — Returns the state of the board with the given name.
+
+## Lights
+
+- **apertureParams** — *(see Camera Control)*
+- **diag_lightNewLoad** [A3 1.82]: `diag_lightNewLoad path` -> `Nothing` — Allows loading of lighting config during the gameplay (effectively changing the current scene lighting). Filename path can be either absolute or relative...
+- **diag_setLightNew** [A3 1.82]: `diag_setLightNew config` -> `Nothing` — Overrides currently used scene lighting. The operand is config that is placed as a string (not file)...
+- **drawLaser** — *(see Interaction)*
+- **enableGunLights** [AL EG | A3 0.50]: `target enableGunLights mode` -> `Nothing` — Toggles the target group's gun lights. disableAI "LIGHTS" will disable the use of gun lights...
+- **getLighting** [A3 2.00]: `getLighting` -> `Array` — Gets general environment's light settings.
+- **getLightingAt** [A3 2.00]: `getLightingAt obj` -> `Array` — Gets provided object's lighting information. NOTE: The command will use local player's night vision state to determine whether to include IR lights in the...
+- **isCollisionLightOn** [AG | A3 1.32]: `isCollisionLightOn vehicle` -> `Boolean` — Returns true if vehicle collision lights are on otherwise false.
+- **isIRLaserOn** [A3 0.50]: `unit isIRLaserOn weapon` -> `Boolean` — Returns true if there is a linked and enabled IR on the given weapon.
+- **isLightOn** [AG | A3 1.32]: `isLightOn vehicle` -> `Boolean` ; `isLightOn [vehicle, turret]` -> `Boolean` [since arma3 1.94] — Returns true if vehicle headlights are on otherwise false.
+- **lightAttachObject** [AG EL | A3 0.50]: `light lightAttachObject [object, position]` -> `Nothing` — Attach light to given object at given position on object.
+- **lightDetachObject** [A3 0.50]: `lightDetachObject light` -> `Nothing` — Detach light from object.
+- **lightIsOn** [A3 0.50]: `lightIsOn lamppost` -> `String` — Check if lampost is on (shining). NOTE: A lamp state is **local** to each client (see switchLight)...
+- **setAperture** — *(see Camera Control)*
+- **setApertureNew** — *(see Camera Control)*
+- **setCollisionLight** [AL EG | A3 1.32]: `vehicle setCollisionLight set` -> `Nothing` — Switches collision lights of a vehicle on/off.
+- **setLightAmbient** [AL EL | A3 0.50]: `light setLightAmbient color` -> `Nothing` — Set ambient color of light. This includes surfaces that **face away** from the light, unlike setLightColor.
+- **setLightAttenuation** [AL EL | A3 0.50]: `light setLightAttenuation [start, constant, linear, quadratic, hardlimitstart, hardlimitend]` -> `Nothing` — Sets attenuation of light. Standard method of attenuation (1 / (constant + linear*dist + quadratic*dist*dist))...
+- **setLightBrightness** [AL EL | A3 0.50]: `light setLightBrightness brightness` -> `Nothing` — Set brightness of light. Does nothing for light reflector, for light point the formula is setLightIntensity ((brightness * 50) ^ 2) NOTE: This command is...
+- **setLightColor** [AL EL | A3 0.50]: `light setLightColor [r, g, b]` -> `Nothing` — Set diffuse color of light. Illuminates surfaces that are facing the light.
+- **setLightConePars** [AL EL | A3 2.06]: `lightReflector setLightConePars [outerAngle, innerAngle, fadeCoef]` -> `Nothing` — Sets the `#lightreflector`'s cone params.
+- **setLightDayLight** [AL EL | A3 0.50]: `light setLightDayLight bool` -> `Nothing` — Sets if light can be used during the day.
+- **setLightFlareMaxDistance** [AL EL | A3 0.50]: `light setLightFlareMaxDistance distance` -> `Nothing` — Sets max distance where the flare is visible.
+- **setLightFlareSize** [AL EL | A3 0.50]: `light setLightFlareSize size` -> `Nothing` — Sets relative size of the flare for the light.
+- **setLightIntensity** [AL EL | A3 0.50]: `light setLightIntensity value` -> `Nothing` — Sets intensity of light directly. setLightBrightness uses setLightIntensity internally, therefore avoid using setLightBrightness alltogether to avoid confusion...
+- **setLightIR** [AL EL | A3 2.06]: `light setLightIR value` -> `Nothing` — Sets lightpoint in infrared range.
+- **setLightUseFlare** [AL EL | A3 0.50]: `light setLightUseFlare bool` -> `Nothing` — Sets if light has flare.
+- **setLightVolumeShape** [AL EL | A3 2.06]: `lightReflector setLightVolumeShape [shapePath, scale]` -> `Nothing` — Sets the `#lightreflector`'s volume shape. An empty shape will switch the light off.
+- **setPilotLight** [AL EG | A3 1.32]: `vehicle setPilotLight set` -> `Nothing` — Switches headlights of a vehicle on/off. Note that the vehicle has to be local, for global variant use Arma 3: Actions "LightOn"/"LightOff"
+- **switchLight** [EL | A3 0.50]: `lamp switchLight mode` -> `Nothing` — Controls whether a lamp is lit or not. NOTE: This command was originally designed to only work with `CfgNonAIVehicles` class `"StreetLamp"` only...
+
+## Localization
+
+- **diag_localized** — *(see Strings)*
+- **getTextRaw** — *(see Config)*
+- **isLocalized** — *(see Strings)*
+- **localize** — *(see Strings)*
+- **WFSideText** — *(see Sides)*
+
+## Locations
+
+- **attachObject** — *(see Object Manipulation)*
+- **className** [A3 0.50]: `className location` -> `String` — Returns short name of location. For config class name, see configName
+- **createLocation** [EL | A3 0.50]: `createLocation [className, position, sizeX, sizeY]` -> `Location` ; `createLocation [location]` -> `Location` [since arma3 2.10] — Creates a location of the specified class and dimensions at the specified position...
+- **deleteLocation** [A3 0.50]: `deleteLocation location` -> `Nothing` — Deletes scripted location.
+- **direction** — *(see Object Manipulation)*
+- **drawLocation** — *(see GUI Control - Map)*
+- **importance** [A3 0.50]: `importance location` -> `Number` — Returns a location's importance value.
+- **in** — *(see Strings)*
+- **inArea** — *(see Triggers)*
+- **inAreaArray** — *(see Triggers)*
+- **inAreaArrayIndexes** — *(see Triggers)*
+- **locationNull** [A3 0.50]: `locationNull` -> `Location` — A non-existing Location. To compare non-existent locations use isNull or isEqualTo: `locationNull == locationNull; // false isNull locationNull; // true...
+- **locationPosition** [A3 0.50]: `locationPosition location` -> `PositionAGL` — Returns the position of a location. If the location is attached to an object, that object's position is returned.
+- **name** — *(see Unit Identity)*
+- **nearestLocation** [A3 0.50]: `nearestLocation [position, locationType, maxDistance]` -> `Location` — Return the closest location of specified class to a given position. Checked range is unlimited (i.e. covers the whole map)...
+- **nearestLocations** [A3 0.50]: `nearestLocations [centre, locationTypes, radius, sortPosition]` -> `Array<Location>` — Returns an array of locations of chosen type(s) within the given radius of the given position, sorted from nearest to farthest...
+- **nearestLocationWithDubbing** [A3 0.50]: `nearestLocationWithDubbing position` -> `Location` — Find the nearest location having a non-empty speech. NOTE: **Arma 3:** No locations are dubbed in Arma 3.
+- **rectangular** [A3 0.50]: `rectangular location` -> `Boolean` — Checks if a location is rectangular (returns true) or elliptical (returns false).
+- **setDirection** [A3 0.50]: `location setDirection direction` -> `Nothing` — Sets the orientation of a location. The location's area and map icon (if its type uses an icon) will be rotated to this orientation.
+- **setImportance** [A3 0.50]: `location setImportance value` -> `Nothing` — Sets the importance value of location.
+- **setName** — *(see Unit Identity)*
+- **setPosition** [A3 0.50]: `location setPosition pos` -> `Nothing` — Sets the position of a location.
+- **setRectangular** [A3 0.50]: `location setRectangular set` -> `Nothing` — Set the shape of a location to be either rectangular or elliptical. Locations default shape is elliptical.
+- **setSide** — *(see Sides)*
+- **setSize** [A3 0.50]: `location setSize [x,y]` -> `Nothing` — Sets the size (radius) of a location. The width is 2 * x, the height is 2 * y.
+- **setSpeech** [A3 1.12]: `location setSpeech speech` -> `Nothing` — Add speech to location.
+- **setText** [A3 0.50]: `location setText text` -> `Nothing` — Sets the text associated with a location. This text will be displayed on the game map at the location's position.
+- **setType** [A3 0.50]: `location setType name` -> `Nothing` — Changes a location to the specified class. Location classes are defined in CfgLocationTypes.
+- **size** [A3 0.50]: `size location` -> `Array` — Returns a location's size.
+- **text** [A3 0.50]: `text string` -> `Structured Text` ; `text location` -> `String` — Creates a structured text containing the given plain text if argument is String. Use setAttributes to set additional attributes on the text...
+- **type** [A3 0.50]: `type location` -> `String` ; `type task` -> `String` — Returns a string of a Location's class name or Task's name (same as taskName).
+
+## Map
+
+- **forcedMap** [A3 1.62]: `forcedMap` -> `Array` — Returns if map was forced by using forceMap command or openMap command with force option
+- **forceMap** [EL | A3 0.50]: `forceMap show` -> `Nothing` — Opens non-interactive main map in background that overrides user screen. To force open interactive map use openMap command...
+- **getElevationOffset** [A3 0.50]: `getElevationOffset` -> `Number` — Returns the map elevation offset from [map]/config.cpp. Returns 0 if there is no elevationOffset defined in the config of the current world.
+- **getObjectID** [A3 2.10]: `getObjectID object` -> `String` — Returns Visitor ID of the given object. Visitor IDs of static map objects can change if map is in development and updated with new static objects.
+- **mapAnimAdd** [EL | A3 0.50]: `mapAnimAdd [time, zoom, position]` -> `Nothing` — Add next frame to map animation.
+- **mapAnimClear** [AL EL | A3 0.50]: `mapAnimClear` -> `Nothing` — Clear map animation.
+- **mapAnimCommit** [AL EL | A3 0.50]: `mapAnimCommit` -> `Nothing` — Play map animation.
+- **mapAnimDone** [AL EL | A3 0.50]: `mapAnimDone` -> `Boolean` — Check if map animation is finished.
+- **mapGridPosition** — *(see Positions)*
+- **onMapSingleClick** [A3 0.50]: `onMapSingleClick command` -> `Nothing` ; `params onMapSingleClick command` -> `Nothing` — Defines the action performed when user clicks in map by executing command string...
+- **openMap** [EL | A3 0.50]: `openMap show` -> `Boolean` ; `openMap [show, forced]` -> `Boolean` — Opens or closes in-game map. WARNING: If `forced` param is set to true and map is set to open, when the map is opened it cannot be closed manually and the user...
+- **showMap** [A3 0.50]: `showMap show` -> `Nothing` — Enable Map (default true). NOTE: In Arma 2 and later this command no longer works, the map now being an inventory item ("ItemMap" class name)...
+- **shownMap** [A3 0.50]: `shownMap` -> `Boolean` — Checks if client has Map enabled in description.ext (*showMap* param) or force enabled with showMap command.
+- **visibleMap** [A3 0.50]: `visibleMap` -> `Boolean` — Return true if the main map is shown (active). In Arma 3 it also returns true if the respawn screen map is visible.
+
+## Markers
+
+- **allMapMarkers** [A3 0.50]: `allMapMarkers` -> `Array<String>` — Returns all map marker names, including user-placed markers. NOTE: - Arma 3 v1.58 User-defined markers have the following name format: `_USER_DEFINED...
+- **createMarker** [EG | A3 0.50]: `createMarker [name, position, channel, creator]` -> `String` — Creates a new map marker at the given position. The marker will be created for every connected player as well as all JIP players...
+- **createMarkerLocal** [EL | A3 0.50]: `createMarkerLocal [name, position, channel, creator]` -> `String` — Creates a local marker at the given position - the marker only exists on the machine that created it...
+- **deleteMarker** [EG | A3 0.50]: `deleteMarker name` -> `Nothing` — Destroys the given marker.
+- **deleteMarkerLocal** [EL | A3 0.50]: `deleteMarkerLocal markerName` -> `Nothing` — Destroys the given marker.
+- **getMarkerColor** [A3 0.50]: `getMarkerColor markerName` -> `String` — Returns marker color for given marker. NOTE: This command is identical to markerColor.
+- **getMarkerPos** [EL | A3 0.50]: `getMarkerPos markerName` -> `PositionAGL` ; `getMarkerPos [markerName, preserveElevation]` -> `PositionAGL` [since arma3 1.94] — Returns marker position.
+- **getMarkerSize** [AG | A3 0.50]: `getMarkerSize markerName` -> `Array` — Returns the size of the given marker. A getter for setMarkerSize and an alias of markerSize.
+- **getMarkerType** [AG | A3 0.50]: `getMarkerType markerName` -> `String` — Gets type of marker. See CfgMarkers for a list of standard markers.
+- **getPlayerID** — *(see Multiplayer)*
+- **inArea** — *(see Triggers)*
+- **inAreaArray** — *(see Triggers)*
+- **inAreaArrayIndexes** — *(see Triggers)*
+- **markerAlpha** [AG | A3 0.50]: `markerAlpha markerName` -> `Number` — Gets the marker alpha. See setMarkerAlpha.
+- **markerBrush** [A3 0.50]: `markerBrush name` -> `String` — Gets the marker brush. See setMarkerBrush.
+- **markerChannel** [A3 2.02]: `markerChannel marker` -> `Number` — Returns the channel to which a marker belongs.
+- **markerColor** [A3 0.50]: `markerColor markerName` -> `String` — Returns colour of the given marker. See also setMarkerColor/Local.
+- **markerDir** [AG | A3 0.50]: `markerDir markerName` -> `Number` — Get marker direction.
+- **markerDrawPriority** [A3 2.14]: `markerDrawPriority markerName` -> `Number` — Returns marker draw priority.
+- **markerPolyline** [A3 2.02]: `markerPolyline marker` -> `Array<Number>` — Returns a polyline marker's path data.
+- **markerPos** [A3 0.50]: `markerPos markerName` -> `PositionAGL` ; `markerPos [markerName, preserveElevation]` -> `PositionAGL` [since arma3 1.94] — Returns marker position. See also setMarkerPos.
+- **markerShadow** [A3 2.04]: `markerShadow marker` -> `Boolean` — Returns if the marker is drawn with shadow enabled.
+- **markerShape** [AG | A3 0.50]: `markerShape name` -> `String` — Returns the shape of given marker. markerShape#Example_2 NOTE: This command can be used as a fast way to check if a marker exists. See Example 2.
+- **markerSize** [AG | A3 0.50]: `markerSize markerName` -> `Array` — Returns marker size. This command is identical to getMarkerSize.
+- **markerText** [AG | A3 0.50]: `markerText markerName` -> `String` — Get marker text.
+- **markerType** [AG | A3 0.50]: `markerType markerName` -> `String` — Gets type of marker. See CfgMarkers for a list of standard markers.
+- **setMarkerAlpha** [EG | A3 0.50]: `marker setMarkerAlpha alpha` -> `Nothing` — Sets the marker alpha. This is a modifier to the existing markerColor and will be applied on top of the marker color alpha...
+- **setMarkerAlphaLocal** [EL | A3 0.50]: `marker setMarkerAlphaLocal alpha` -> `Nothing` — Sets the marker alpha. See setMarkerAlpha.
+- **setMarkerBrush** [EG | A3 0.50]: `markerName setMarkerBrush brush` -> `Nothing` — Selects the fill texture for the marker ("RECTANGLE" or "ELLIPSE"). Brush is the name of the subclass in `CfgMarkerBrushes`...
+- **setMarkerBrushLocal** [EL | A3 0.50]: `markerName setMarkerBrushLocal brush` -> `Nothing` — Selects the fill texture for the marker ("RECTANGLE" or "ELLIPSE"). Brush is the name of the subclass in CfgMarkerBrushes...
+- **setMarkerColor** [EG | A3 0.50]: `markerName setMarkerColor colour` -> `Nothing` — Set marker's colour. Arma 3's marker colour names and their corresponding RGBA values can be found here: Arma 3: CfgMarkerColors...
+- **setMarkerColorLocal** [AG EL | A3 0.50]: `markerName setMarkerColorLocal colour` -> `Nothing` — Set marker's colour. Arma 3's marker colour names and their corresponding RGBA values can be found here: Arma 3: CfgMarkerColors.
+- **setMarkerDir** [EG | A3 0.50]: `markerName setMarkerDir angle` -> `Nothing` — Sets the orientation of the marker. Angle is in degrees. NOTE: **Multiplayer optimisation:** Global marker commands always broadcast the *entire* marker state...
+- **setMarkerDirLocal** [EL | A3 0.50]: `markerName setMarkerDirLocal angle` -> `Nothing` — Sets the orientation of the marker.
+- **setMarkerDrawPriority** [EL | A3 2.14]: `markerName setMarkerDrawPriority priority` -> `Nothing` — Sets marker draw priority. Higher priority markers are drawn on top. Default priority is 0...
+- **setMarkerPolyline** [EG | A3 2.02]: `marker setMarkerPolyline path` -> `Nothing` — Sets a polyline marker's path. NOTE: **Multiplayer optimisation:** Global marker commands always broadcast the *entire* marker state over the network...
+- **setMarkerPolylineLocal** [EL | A3 2.02]: `marker setMarkerPolylineLocal path` -> `Nothing` — Sets a polyline marker's path. Works only on the computer that executes this command.
+- **setMarkerPos** [EG | A3 0.50]: `markerName setMarkerPos position` -> `Nothing` — Moves the marker. If position is given in 3D format, `z` coordinate is stored with the marker and will be used when marker is passed to commands like...
+- **setMarkerPosLocal** [EL | A3 0.50]: `markerName setMarkerPosLocal position` -> `Nothing` — Moves the marker. If position is given in 3D format, `z` coordinate is stored with the marker and will be used when marker is passed to commands like...
+- **setMarkerShadow** [EG | A3 2.04]: `marker setMarkerShadow shadowState` -> `Nothing` — Sets the shadow property of given marker.
+- **setMarkerShadowLocal** [EL | A3 2.04]: `marker setMarkerShadowLocal shadowState` -> `Nothing` — Sets the shadow property of given marker.
+- **setMarkerShape** [EG | A3 0.50]: `markerName setMarkerShape shape` -> `Nothing` — Selects shape (actual type) of the marker. Non-existing marker shape defaults to "RECTANGLE".
+- **setMarkerShapeLocal** [EL | A3 0.50]: `markerName setMarkerShapeLocal shape` -> `Nothing` — Selects shape (actual type) of the local marker. Non-existing marker shape defaults to "RECTANGLE".
+- **setMarkerSize** [EG | A3 0.50]: `markerName setMarkerSize [a-axis, b-axis]` -> `Nothing` — Sets the marker's size. NOTE: **Multiplayer optimisation:** Global marker commands always broadcast the *entire* marker state over the network...
+- **setMarkerSizeLocal** [EL | A3 0.50]: `markerName setMarkerSizeLocal [axisA, axisB]` -> `Nothing` — Set marker size.
+- **setMarkerText** [EG | A3 0.50]: `markerName setMarkerText text` -> `Nothing` — Sets the text label of an existing marker. NOTE: **Multiplayer optimisation:** Global marker commands always broadcast the *entire* marker state over the...
+- **setMarkerTextLocal** [EL | A3 0.50]: `markerName setMarkerTextLocal text` -> `Nothing` — Sets the text label of an existing marker.
+- **setMarkerType** [EG | A3 0.50]: `markerName setMarkerType type` -> `Nothing` — Sets marker type. Marker type is a class name from CfgMarkers. NOTE: **Multiplayer optimisation:** Global marker commands always broadcast the *entire* marker...
+- **setMarkerTypeLocal** [EL | A3 0.50]: `markerName setMarkerTypeLocal type` -> `Nothing` — Sets marker type locally. Marker type is a class name in CfgMarkers.
+
+## Math
+
+- **-** (op: `-`) [A3 0.50]: `numberA - numberB` -> `Number` ; `- numberA` -> `Number` ; `arrayA - arrayB` -> `Array<Anything>` — Subtracts numbers or arrays from each another, negates a number. For arrays also see deleteAt and deleteRange...
+- **! a** (op: `!`) — *(see Variables)*
+- **+** (op: `+`) [A3 0.50]: `numberA + numberB` -> `Number` ; `+ number` -> `Number` ; `arrayA + arrayB` -> `Array<Anything>` ; `stringA + stringB` -> `String` ; `+ array` -> `Array<Anything>` ; `+ hashMap` -> `HashMap` [since arma3 2.04] — Add two Numbers, concatenate two Arrays or two Strings, or create a copy of an Array or HashMap...
+- **a != b** (op: `!=`) — *(see Variables)*
+- **a % b** (op: `%`) [A3 0.50]: `a % b` -> `Number` — Remainder of *a* divided by *b*.
+- **a && b** (op: `&&`) — *(see Variables)*
+- **a * b** (op: `*`) [A3 0.50]: `a * b` -> `Number` — Returns the value of *a* multiplied by *b*.
+- **a / b** (op: `/`) [A3 0.50]: `a / b` -> `Number` ; `config / name` -> `Config` [since arma1 1.00] — Returns the quotient of two numbers. If the divisor is 0 a *Division by zero* error is shown but the script does not stop and the result of such division is...
+- **a ^ b** (op: `^`) [A3 0.50]: `a ^ b` -> `Number` — *a* raised to the power of *b*
+- **a == b** (op: `==`) [A3 0.50]: `a == b` -> `Boolean` — Check if *a* is equal to *b*. String comparison is case-**in**sensitive - use isEqualTo if case sensitivity is needed...
+- **a greater b** (op: `>`) [A3 0.50]: `a > b` -> `Boolean` — Returns true if **a** is greater than **b**, else returns false.
+- **a greater= b** (op: `>=`) [A3 0.50]: `a >= b` -> `Boolean` — Returns if *a* is greater than or equal to *b*.
+- **a less b** (op: `<`) [A3 0.50]: `a < b` -> `Boolean` — Returns if *a* is lesser than *b*.
+- **a less= b** (op: `<=`) [A3 0.50]: `a <= b` -> `Boolean` — Returns true if **a** is less than or equal to **b**, else returns false.
+- **a or b** (op: `||`) [A3 0.50]: `a || b` -> `Boolean` ; `a || b` -> `Boolean` [since arma2oa 1.62] — Returns true if one or both conditions are true. In case of the alternative syntax, [lazy...
+- **abs** [A3 0.50]: `abs x` -> `Number` — Returns absolute (positive) value of a real number.
+- **and** — *(see Variables)*
+- **bezierInterpolation** [A3 1.92]: `progress bezierInterpolation positions` -> `Position3D` — Gets interpolated value based on [Bézier curve](https://en.wikipedia.org/wiki/Bézier_curve) with given control points (progress value is 0...1 for a curve that...
+- **ceil** [A3 0.50]: `ceil x` -> `Number` — The ceil value of x.
+- **decayGraphValues** [A3 1.92]: `decayGraphValues [lowerBoundValues, graphValues, coef]` -> `Array<Number>` — Multiplies graph values by the given coefficient. The corresponding lower bound value is used instead if the product is smaller than the bound.
+- **exp** [A3 0.50]: `exp x` -> `Number` — Exponential function with the base [e](https://en.wikipedia.org/wiki/E_(mathematical_constant)). Equal to `e^x`.
+- **false** [A3 0.50]: `false` -> `Boolean` — Always false.
+- **finite** [A3 0.50]: `finite number` -> `Boolean` — Returns true if the provided number is finite (not infinite and a valid number). NOTE: - Maximum finite Number : 3.40282e+38 - Minimum finite Number :...
+- **floor** [A3 0.50]: `floor num` -> `Number` — Returns the next **lowest** integer in relation to the provided number.
+- **getGraphValues** [A3 1.92]: `getGraphValues [[graphMinX, graphMaxX, graphMinY, graphMaxY, valueCount, randomOffset], x1, y1, x2, y2, ...]` -> `Array<Array<Number>>` — Generate graph y - coordinates of all input values within specific x and y range.
+- **linearConversion** [A3 0.50]: `linearConversion [minFrom, maxFrom, value, minTo, maxTo, clip]` -> `Number` — Converts given value from given "from" range to wanted "to" range. If clipping is set to true, the resulting value is guaranteed to be within "to" range no...
+- **ln** [A3 0.50]: `ln x` -> `Number` — Returns the natural logarithm of x.
+- **log** [A3 0.50]: `log x` -> `Number` — Base-10 logarithm of x.
+- **matrixMultiply** [A3 1.92]: `matrix1 matrixMultiply matrix2` -> `Array<Array<Number>>` — Returns resulting matrix from the [multiplication](https://en.wikipedia.org/wiki/Matrix_multiplication) of two matrices...
+- **matrixTranspose** [A3 1.92]: `matrixTranspose matrix` -> `Array<Array<Number>>` — Returns [transposed](https://en.wikipedia.org/wiki/Transpose) version of the given matrix. The matrix is an Array of rows...
+- **max** [A3 0.50]: `a max b` -> `Number` — The greater value of a and b.
+- **min** [A3 0.50]: `a min b` -> `Number` — The smaller of a and b.
+- **mod** [A3 0.50]: `a mod b` -> `Number` — Remainder of a divided by b.
+- **not** [A3 0.50]: `not a` -> `Boolean` — not a is exactly the same as ! a.
+- **or** [A3 0.50]: `a or b` -> `Boolean` ; `a or b` -> `Boolean` [since arma2oa 1.62] — Returns true if one or both conditions are true. In case of the alternative syntax, [lazy...
+- **random** [A3 0.50]: `random x` -> `Number` ; `random [min, mid, max]` -> `Number` [since arma3 1.56] ; `seed random x` -> `Number` [since arma3 1.68] ; `seed random [x, y]` -> `Number` [since arma3 1.68] — | | | |---|---| | | | | | | |---|---| | Syntax 1 | generates a random floating point value | | Syntax 2 | generates a [Gaussian...
+- **round** [A3 0.50]: `round value` -> `Number` — Rounds the provided value to the closest integer.
+- **sqrt** [A3 0.50]: `sqrt x` -> `Number` — Returns square root of x.
+- **toFixed** [A3 1.66]: `number toFixed decimals` -> `String` ; `toFixed decimals` -> `Nothing` [since arma3 1.72] — Converts a number into a string, keeping the specified number of decimals. If the desired number of decimals is higher than the actual number, nulls are added...
+- **true** [A3 0.50]: `true` -> `Boolean` — Always true
+
+## Math - Geometry
+
+- **acos** [A3 0.50]: `acos x` -> `Number` — ArcCosine of a number, result in Degrees
+- **asin** [A3 0.50]: `asin x` -> `Number` — Arcsine of a number, result in Degrees.
+- **atan** [A3 0.50]: `atan x` -> `Number` — Returns the **arcus tangens**.
+- **atan2** [A3 0.50]: `y atan2 x` -> `Number` — ArcTangent of *y/x*. Used to determine the angle of a vector *[y,x]*. Result in Degrees between -180 and 180...
+- **atg** [A3 0.50]: `atg x` -> `Number` — Returns the **arcus tangens**.
+- **checkVisibility** [A3 1.56]: `[ignore, LOD, ignore2] checkVisibility [beg, end]` -> `Number` — | Affected by | Not affected by | |---|---| | - terrain grid<br>- obstacles<br>- particles<br> (with `blockAIVisibility = 1`) | - daylight<br>- distance<br>-...
+- **cos** [A3 0.50]: `cos x` -> `Number` — Cosine of a number, argument in degrees.
+- **deg** [A3 0.50]: `deg value` -> `Number` — Converts given value in radians to degrees. 1 degree equals 0.01745 radians or pi / 180. NOTE: `2 * pi ≙ 360° → 1 rad = 2 * pi / 360°`
+- **distance** [AG | A3 0.50]: `param1 distance param2` -> `Number` ; `location1 distance location2` -> `Number` ; `a distance b` -> `Number` [since arma3 2.18] — Returns a distance in meters between Objects, Positions or Locations. IMPORTANT: If positions are supplied as arguments, the coordinates are treated as...
+- **distance2D** [AG | A3 1.50]: `from distance2D to` -> `Number` — Returns a 2D distance (distance projected to X,Y plane) in meters between Objects and/or Positions.
+- **distanceSqr** [A3 0.50]: `var1 distanceSqr var2` -> `Number` ; `location1 distanceSqr location2` -> `Number` ; `a distanceSqr b` -> `Number` [since arma3 2.18] — Computes the [squared distance](https://en.wikipedia.org/wiki/Euclidean_distance#Squared_Euclidean_distance) between two objects or positions...
+- **intersect** [AG | A3 0.50]: `[object, lodName] intersect [begPos, endPos]` -> `Array` — Finds named selections in object which are in specified LOD, intersected by given section of a line. Return value is in the form of [selection, distance]...
+- **lineIntersects** [AG | A3 0.50]: `lineIntersects [begPos, endPos, objIgnore1, objIgnore2]` -> `Boolean` ; `lineIntersects [[element1, element2, ...]]` -> `Array<Boolean>` [since arma3 2.20] — Checks for object intersection with a virtual line between two positions. Since Arma 3 v2.20, there is an alternative syntax that does multiple checks in...
+- **lineIntersectsObjs** [AG | A3 1.10]: `lineIntersectsObjs [begPos, endPos, ignoreObj1, ignoreObj2, sortByDistance, flags]` -> `Array<Object>` ; `lineIntersectsObjs [[element1, element2, ...]]` -> `Array<Array<Object>>` [since arma3 2.20] — Returns a list of objects intersected by the line from *begPos* to *endPos*. Since Arma 3 v2.20, there is an alternative syntax that does multiple checks in...
+- **lineIntersectsSurfaces** [AG | A3 1.50]: `lineIntersectsSurfaces [begPosASL, endPosASL, ignoreObj1, ignoreObj2, sortMode, maxResults, LOD1, LOD2, returnUnique]` -> `Array<Array>` ; `lineIntersectsSurfaces [[element1, element2, ...]]` -> `Array<Array>` [since arma3 2.20] — Returns a list of intersections with surfaces and ground from *begPosASL* to *endPosASL*. Doesn't return intersection with sea surface...
+- **lineIntersectsWith** [AG | A3 0.50]: `lineIntersectsWith [begPos, endPos, objIgnore1, objIgnore2, sortByDistance]` -> `Array<Object>` ; `lineIntersectsWith [[element1, element2, ...]]` -> `Array<Array<Object>>` [since arma3 2.20] — Returns objects intersecting with the virtual line from *begPos* to *endPos*. By default, the resulting array of intersecting objects is unsorted (see...
+- **pi** [A3 0.50]: `pi` -> `Number` — pi (180 degrees converted to Radians).
+- **rad** [A3 0.50]: `rad value` -> `Number` — Converts given value in degrees to radians. 1 radian equals 180 degrees divided by pi.
+- **sin** [A3 0.50]: `sin x` -> `Number` — Sine of x.
+- **tan** [A3 0.50]: `tan x` -> `Number` — Tangent of x, argument in Degrees.
+- **terrainIntersect** [A3 0.50]: `terrainIntersect [start, end]` -> `Boolean` — Checks for intersection of terrain between two AGL positions. Returns true if intersects with terrain. For ASL variant see terrainIntersectASL.
+- **terrainIntersectASL** [A3 0.50]: `terrainIntersectASL [start, end]` -> `Boolean` — Checks for intersection of terrain between two ASL positions. Returns true if intersects with terrain. For AGL variant, see terrainIntersect.
+- **terrainIntersectAtASL** [A3 1.68]: `terrainIntersectAtASL [start, end]` -> `PositionASL` — Checks for intersection of terrain between two ASL positions. Same as terrainIntersectASL but returns the intersection ASL position.
+- **tg** [A3 0.50]: `tg x` -> `Number` — Identical to tan
+
+## Math - Vectors
+
+- **matrixMultiply** — *(see Math)*
+- **matrixTranspose** — *(see Math)*
+- **setVectorDir** [AL EG | A3 0.50]: `object setVectorDir vectorDir` -> `Nothing` — Set object's direction vector. Up vector will remain unchanged.
+- **setVectorDirAndUp** [AL EG | A3 0.50]: `vehicle setVectorDirAndUp [vectorDir, vectorUp]` -> `Nothing` — Sets orientation of an object. The command takes 2 vector arrays, one for vectorDir and one for vectorUp...
+- **setVectorUp** [AL EG | A3 0.50]: `object setVectorUp vectorUp` -> `Nothing` — Set object's up vector. Direction of the object remain unchanged. Default object's vectorUp is [0,0,1].
+- **vectorAdd** [A3 1.22]: `vector1 vectorAdd vector2` -> `Array<Number>` — Adds two arrays of numbers. Replaces BIS_fnc_vectorAdd. NOTE: **Since Arma 3 v2.14:** Since Arma 3 v2.14 any count of numbers is valid, if one array is larger...
+- **vectorCos** [A3 1.22]: `vector1 vectorCos vector2` -> `Number` — Cosine of angle between two 3D or 2D vectors.
+- **vectorCrossProduct** [A3 1.22]: `vector1 vectorCrossProduct vector2` -> `Vector3D` — Cross product of two 3D vectors. In layman's terms, if you have a polygon (surface) defined by 3 points, you can find a normal to it (just like terrain...
+- **vectorDiff** [A3 1.22]: `vector1 vectorDiff vector2` -> `Array<Number>` — Subtracts one 3D vector from another. (vector1 - vector2) NOTE: **Since Arma 3 v2.14:** Since Arma 3 v2.14 any count of numbers is valid, if one array is larger...
+- **vectorDir** [AG | A3 0.50]: `vectorDir object` -> `Vector3D` — Returns an object's direction vector in world space. IMPORTANT: The vector is **not necessarily normalized**...
+- **vectorDirVisual** [AG | A3 1.32]: `vectorDirVisual object` -> `Vector3D` — Returns an object's direction vector in world space and render time scope. IMPORTANT: The vector is **not necessarily normalized**...
+- **vectorDistance** [A3 1.22]: `point1 vectorDistance point2` -> `Number` — Returns [Euclidean distance](https://en.wikipedia.org/wiki/Euclidean_distance) between two points.
+- **vectorDistanceSqr** [A3 1.22]: `vector1 vectorDistanceSqr vector2` -> `Number` — Squared distance between two 3D vectors.
+- **vectorDotProduct** [A3 1.22]: `vector1 vectorDotProduct vector2` -> `Number` — Dot product of two 3D vectors. NOTE: **Since Arma 3 v2.14:** Since Arma 3 v2.14 any count of numbers is valid, but both arrays must be same length...
+- **vectorFromTo** [A3 1.26]: `vector1 vectorFromTo vector2` -> `Vector3D` — Unit vector, equal to direction from vector1 to vector2. In other words this command produces normalised vector between given 2 points...
+- **vectorLinearConversion** [A3 1.92]: `vectorLinearConversion [rangeFrom, rangeTo, rangeValue, vectorFrom, vectorTo, clip]` -> `Vector3D` — Interpolates vector between the given *vectorFrom* and *vectorTo* value according to the given range value.
+- **vectorMagnitude** [A3 1.22]: `vectorMagnitude vector` -> `Number` — Magnitude of a 3D vector. NOTE: **Since Arma 3 v2.14:** Since Arma 3 v2.14 any count of numbers is valid...
+- **vectorMagnitudeSqr** [A3 1.22]: `vectorMagnitudeSqr vector` -> `Number` — Squared magnitude of a 3D vector. NOTE: **Since Arma 3 v2.14:** Since Arma 3 v2.14 any count of numbers is valid...
+- **vectorModelToWorld** [A3 1.72]: `object vectorModelToWorld modelDir` -> `Vector3D` — Converts vector direction from model to world space. IMPORTANT: For scaled objects, the resulting vector's magnitude will also be multiplied by the object...
+- **vectorModelToWorldVisual** [A3 1.72]: `object vectorModelToWorldVisual modelDir` -> `Vector3D` — Converts vector from model to world space in render time scope. IMPORTANT: For scaled objects, the resulting vector's magnitude will also be multiplied by the...
+- **vectorMultiply** [A3 1.22]: `numArray vectorMultiply multiplier` -> `Array<Number>` — Multiplies an array of numbers by a scalar or another array of numbers. NOTE: **Since Arma 3 v2.14:** Since Arma 3 v2.14 any count of numbers is valid, if one...
+- **vectorNormalized** [A3 1.26]: `vectorNormalized vector` -> `Vector3D` — Returns normalised vector (unit vector, vectorMagnitude == 1) of given vector. If given vector is 0 result is a 0 vector as well...
+- **vectorSide** [AG | A3 2.14]: `vectorSide object` -> `Vector3D` — Returns an object's side vector in world space. IMPORTANT: The vector is **not necessarily normalized**...
+- **vectorSideVisual** [AG | A3 2.14]: `vectorSideVisual object` -> `Vector3D` — Returns an object's side vector in world space and render time scope. IMPORTANT: The vector is **not necessarily normalized**...
+- **vectorUp** [AG | A3 0.50]: `vectorUp object` -> `Vector3D` — Returns an object's up vector in world space. IMPORTANT: The vector is **not necessarily normalized**...
+- **vectorUpVisual** [AG | A3 1.32]: `vectorUpVisual object` -> `Vector3D` — Returns an object's up vector in world space and render time scope. IMPORTANT: The vector is **not necessarily normalized**...
+- **vectorWorldToModel** [A3 1.72]: `object vectorWorldToModel worldDir` -> `Vector3D` — Converts vector direction from world to model space. IMPORTANT: For scaled objects, the resulting vector's magnitude will be divided by the object scale.
+- **vectorWorldToModelVisual** [A3 1.72]: `object vectorWorldToModelVisual worldDir` -> `Vector3D` — Converts vector direction from world to model space in render time scope. IMPORTANT: For scaled objects, the resulting vector's magnitude will be divided by the...
+
+## Mines
+
+- **addOwnedMine** [AG EL | A3 1.62]: `unit addOwnedMine mine` -> `Nothing` — Sets ownership of a remotely detonatable mine to a unit. If the unit is a player, an action that allows the player to detonate the mine is added to the action...
+- **allMines** [A3 1.24]: `allMines` -> `Array<Object>` — Returns an array of all mines in the mission
+- **createMine** [A3 0.50]: `createMine [type, position, markers, placement]` -> `Object` — Creates a mine of the given type. If the *markers* array only contains one marker name, it is ignored and the *position* parameter is used instead...
+- **detectedMines** [A3 1.24]: `detectedMines side` -> `Array<Object>` — Returns an array of all mines detected by a given side
+- **getAllOwnedMines** [A3 1.62]: `getAllOwnedMines unit` -> `Array<Object>` — Gets all mine objects this unit has ownership over.
+- **mineActive** [AG | A3 0.50]: `mineActive obj` -> `Boolean` — Checks if the given mine is active.
+- **mineDetectedBy** [A3 1.24]: `mine mineDetectedBy side` -> `Boolean` — Returns true if mine has been detected by a given side
+- **removeAllOwnedMines** [A3 1.62]: `removeAllOwnedMines unit` -> `Nothing` — Removes ownership of all owned mines/explosive devices of the given unit
+- **removeOwnedMine** [A3 1.62]: `unit removeOwnedMine mine` -> `Nothing` — Removes ownership over a remotely detonatable mine from the unit.
+- **revealMine** [A3 0.50]: `side revealMine mine` -> `Nothing` — Sets given mine as known to the side. (Knowledge about a mine is always shared across all units in a side.)
+
+## Mission Information
+
+- **activateKey** [A3 0.50]: `activateKey keyname` -> `Nothing` — Activates the given keyname for the current user profile. The keys are used to unlock missions or campaigns...
+- **dayTime** — *(see Environment)*
+- **deActivateKey** [A3 0.50]: `deActivateKey keyname` -> `Nothing` — Deactivates the given keyname for the current user profile. The keys are used to unlock missions or campaigns...
+- **enableEndDialog** — *(see Camera Control)*
+- **enableSaving** [A3 0.50]: `enableSaving enable` -> `Nothing` ; `enableSaving [enable, save]` -> `Nothing` — Enable / disable saving of the game with an optional autosave.
+- **endMission** [AL EL | A3 0.50]: `endMission endType` -> `Nothing` — Finish the mission. **Mission saves are deleted**. Use failMission if they should not be...
+- **estimatedEndServerTime** — *(see Time)*
+- **estimatedTimeLeft** — *(see Time)*
+- **failMission** [A3 0.50]: `failMission endtype` -> `Nothing` — Finish the mission. If the server is set to run persistent mission, failMission will not end the mission when last player gets kicked to the lobby...
+- **forceEnd** [EL | A3 0.50]: `forceEnd` -> `Nothing` — Forces mission ending (set with endMission) even if a camera effect or any another condition delays the endMission (mostly in Operation Flashpoint).
+- **getMissionConfig** — *(see Config)*
+- **getMissionConfigValue** — *(see Config)*
+- **getMissionDLCs** [A3 1.62]: `getMissionDLCs` -> `Array<String>` — Returns list of DLCs that are used in the mission. IMPORTANT: The list is created from units listed in mission.sqm and does **not** detect units later created...
+- **getMissionLayerEntities** — *(see Eden Editor)*
+- **getMissionLayers** [A3 1.56]: `getMissionLayers` -> `Array<String>` — Returns a list of all layers created in Eden Editor. Designed to be used during a scenario. Default layers (BLUFOR, OPFOR...) are not returned.
+- **getMissionPath** — *(see System)*
+- **isKeyActive** [A3 0.50]: `isKeyActive keyName` -> `Boolean` — Checks whether the given key is active in the current user profile. See keys, keysLimit and doneKeys in the description.ext file of the missions.
+- **isSaving** [A3 2.08]: `isSaving` -> `Boolean` — Returns the status of autosave request, made when saveGame command is executed. When request is made, the command immediately returns true...
+- **isSteamMission** [A3 0.74]: `isSteamMission` -> `Boolean` — Returns true if the current mission is a Steam Workshop mission.
+- **loadGame** [A3 0.50]: `loadGame` -> `Nothing` — Loads game from the last autosave made with saveGame. If no autosave exists, restarts the mission...
+- **loadStatus** — *(see Weapon Pool)*
+- **markAsFinishedOnSteam** [A3 0.74]: `markAsFinishedOnSteam` -> `Boolean` — Marks current mission as finished on Steam. Returns true if Steam query is successfully started or false otherwise.
+- **missionDifficulty** — *(see Difficulty)*
+- **missionEnd** [A3 2.06]: `missionEnd` -> `Array` — Returns mission end type and how it was ended or an empty array [] is mission was not ended.
+- **missionName** [A3 0.50]: `missionName` -> `String` — Return currently loaded mission file (path to mission.pbo, relative to game exe).
+- **missionNameSource** [A3 2.02]: `missionNameSource` -> `String` — Return workshop-compatible currently loaded mission file (path to mission.pbo, relative to game exe)...
+- **missionStart** [A3 0.50]: `missionStart` -> `Array<Number>` — Returns date and time when mission started. Because this command returns the time of the actual start of the mission, it might not be available in *pre-init* or...
+- **missionVersion** [A3 1.56]: `missionVersion` -> `Number` — Returns the version of the current mission. - Mission from the 2D Editor: 12 - Mission from the Eden Editor: 15 and higher (for example current version for Eden...
+- **saveGame** [A3 0.50]: `saveGame` -> `Nothing` — Autosaves the game (used for Retry). The saving is not started immediately, the request for autosave is made instead...
+- **saveStatus** — *(see Weapon Pool)*
+- **savingEnabled** [A3 0.50]: `savingEnabled` -> `Boolean` — Check if saving the game is enabled. NOTE: **Arma 3:** If saving is disabled by Eden Editor mission attribute, this command will still return true.
+- **selectBestPlaces** [A3 0.50]: `selectBestPlaces [position, radius, expression, precision, sourcesCount]` -> `Array<Array>` — Find the places with the maximum value of *expression* in the given area. Places can be on water. Results are sorted by value...
+- **serverTime** — *(see Time)*
+- **setDate** [EL | A3 0.50]: `setDate date` -> `Nothing` — Sets mission date and time. Players joining after mission start will get the current server date including the year...
+- **setTimeMultiplier** — *(see Time)*
+- **time** — *(see Time)*
+- **timeMultiplier** — *(see Time)*
+- **uiTime** — *(see Time)*
+- **worldName** [A3 0.50]: `worldName` -> `String` — Return the name of the currently loaded world.
+- **worldSize** [A3 1.48]: `worldSize` -> `Number` — Returns the engine calculated size (terrain side length) of the current world in meters. In Arma, terrains are always square...
+
+## Mods and Addons
+
+- **activateAddons** [A3 0.50]: `activateAddons addonsList` -> `Nothing` — Activates the listed addons.
+- **activatedAddons** [A3 1.14]: `activatedAddons` -> `Array<String>` — Returns a list of all activated addons.
+- **addonFiles** [A3 2.00]: `addonFiles [prefix, fileExtension]` -> `Array<String>` — Returns a list of files present in the addon. NOTE: Querying protected `.ebo` addons will return an empty array `[]`.
+- **allAddonsInfo** [A3 2.00]: `allAddonsInfo` -> `Array<Array>` — Returns the list of all loaded addons.
+- **configSourceAddonList** [A3 1.58]: `configSourceAddonList config` -> `Array<String>` — Returns an array of addons (CfgPatches) in which the given config class is defined.
+- **configSourceMod** [A3 1.38]: `configSourceMod config` -> `String` — Returns modDir of the mod that given config class was loaded from.
+- **configSourceModList** [A3 1.40]: `configSourceModList config` -> `Array<String>` — Returns an array of mods (CfgMods) in which the given config class is defined.
+- **getLoadedModsInfo** [A3 2.00]: `getLoadedModsInfo` -> `Array<Array>` — Returns information about all loaded modifications. NOTE: The first 7 values are equal to what is printed in RPT on game startup in the `======== mods =======`...
+- **modParams** [A3 1.62]: `modParams [modClass, options]` -> `Array` — Returns list of mod parameters according to given options, values are in same order as the given options.
+- **unitAddons** [A3 1.00]: `unitAddons className` -> `Array<String>` — Returns list with addons the unit belongs to.
+- **verifySignature** [A3 0.50]: `verifySignature filename` -> `Boolean` — Check if file is signed by any key present in game keys folders. On clients, it does not check against the keys accepted by server.
+
+## Multiplayer
+
+- **addMPEventHandler** [AG EG | A3 0.50]: `object addMPEventHandler [type, expression]` -> `Number` — Adds a multiplayer event handler (EH) to the given object and returns EH handle. See Event Handlers...
+- **addPlayerScores** — *(see Object Manipulation)*
+- **addPublicVariableEventHandler** — *(see Broken Commands)*
+- **addScore** [AG EG SE | A3 0.50]: `unit addScore score` -> `Nothing` — Adds a number to the score of a unit. Negative values will remove from the score.
+- **addScoreSide** — *(see Sides)*
+- **admin** [SE | A3 1.70]: `admin ownerID` -> `Number` — This is dedicated server command, which queries the admin state of any client on the network by their client (owner) id...
+- **allPlayers** [A3 1.48]: `allPlayers` -> `Array<Object>` — Returns a list of all units controlled by connected clients. This includes: - Normal human players (including dead players) - Virtual Entities (see *Systems* →...
+- **allUsers** [SE | A3 2.06]: `allUsers` -> `Array<String>` — Returns a list of player ids of all the users on an MP server. NOTE: This also lists Headless Clients.
+- **clientOwner** [A3 1.56]: `clientOwner` -> `Number` — Returns the machine network ID of the client executing the command.
+- **didJIP** [A3 1.50]: `didJIP` -> `Boolean` — Checks if the current client Joined In Progress.
+- **didJIPOwner** [SE | A3 1.50]: `didJIPOwner object` -> `Boolean` — Checks if the current owner of supplied Object Joined In Progress. Returns false on clients.
+- **disableRemoteSensors** [EL | A3 1.52]: `disableRemoteSensors state` -> `Nothing` — This command will halt raycasting calculations (on the local machine only) for all groups which don't contain *any* local entities...
+- **estimatedEndServerTime** — *(see Time)*
+- **estimatedTimeLeft** — *(see Time)*
+- **exportJIPMessages** — *(see Diagnostic)*
+- **forceRespawn** [AL EG | A3 1.04]: `forceRespawn unit` -> `Nothing` — Forces the unit to respawn. The effect is as if the player pressed the RESPAWN button in the game pause menu; the unit is killed but there is no "X was killed"...
+- **getClientState** [A3 1.08]: `getClientState` -> `String` — Returns client state in network game. Works on both, client and dedicated server...
+- **getClientStateNumber** [A3 1.56]: `getClientStateNumber` -> `Number` — Returns client state in network game. Works on both, client and dedicated server...
+- **getPlayerID** [A3 2.02]: `getPlayerID unit` -> `String` — Returns user DirectPlay ID, which can be used with getUserInfo, and is found in allMapMarkers results and in some mission event handlers such as...
+- **getPlayerScores** [A3 1.56]: `getPlayerScores unitName` -> `Array` — Returns the unit's table of scores (infantry kills, soft vehicle kills, armor kills, air kills, deaths, total score) **in multiplayer** or an empty array in...
+- **getPlayerUID** [AG | A3 0.50]: `getPlayerUID unit` -> `String` — Return a UniqueID of the given unit (player). NOTE: **Arma 3:** The returned string is the player's steamID64: `private _steamProfileUrl =...
+- **getRespawnVehicleInfo** [AG | A3 2.18]: `getRespawnVehicleInfo vehicle` -> `Array` ; `vehicle getRespawnVehicleInfo index` -> `Anything` — Returns various properties for the respawning vehicle (see Vehicle Respawn). All properties are synched over the network and should be the same on every client...
+- **getServerInfo** [SE | A3 2.20]: `getServerInfo` -> `HashMap` — Get the current server instance's settings from server config. NOTE: Player-hosted (non-dedicated) servers have fewer entries as they do not use a server config...
+- **getUserInfo** [SE | A3 2.06]: `getUserInfo playerID` -> `Array` ; `playerID getUserInfo infoIndex` -> `Anything` [since arma3 2.18] — Returns extended information about given server user.
+- **getVariable** — *(see Variables)*
+- **groupFromNetId** — *(see Groups)*
+- **groupOwner** [AG SE | A3 1.40]: `groupOwner group` -> `Number` — Returns the machine network ID of the client to which the group is local. This command only works when called from the server...
+- **hasInterface** [A3 0.50]: `hasInterface` -> `Boolean` — Returns true if the computer has an interface (a real player). False for a dedicated server or for a headless client.
+- **hostMission** [A3 0.50]: `hostMission [configEntry, activeDisplay]` -> `Nothing` — Host the multiplayer mission defined in the config class and opens the lobby with the scenario loaded. Must be called in UI action from a dialog.
+- **isDedicated** [A3 0.50]: `isDedicated` -> `Boolean` — Returns true if the machine executing the command is a dedicated multiplayer server. Returns false in single player.
+- **isMultiplayer** [A3 0.50]: `isMultiplayer` -> `Boolean` — Return true if multiPlayer.
+- **isMultiplayerSolo** [A3 1.66]: `isMultiplayerSolo` -> `Boolean` — Returns true when playing a game in **solo multiplayer** (for example Apex coop campaign PLAY SOLO option).
+- **isPlayer** [AG | A3 0.50]: `isPlayer unit` -> `Boolean` ; `isPlayer [person]` -> `Boolean` [since arma3 2.06] — Checks if given person is a player. Returns true for headless clients as well. NOTE: Prior to Arma 3 v2.02, in some cases the identity of certain player units...
+- **isRemoteExecuted** [A3 1.66]: `isRemoteExecuted` -> `Boolean` — Returns true if the code context is being remote executed by remoteExec or remoteExecCall. In SP always returns false...
+- **isRemoteExecutedJIP** [A3 1.68]: `isRemoteExecutedJIP` -> `Boolean` — Returns true if the code context is being remote executed from the JIP queue by remoteExec or remoteExecCall (when JIP param was set)...
+- **isServer** [A3 0.50]: `isServer` -> `Boolean` — Returns true if the machine executing the command is the server in a multiplayer game or is running single player...
+- **local** [AG | A3 0.50]: `local object` -> `Boolean` ; `local variable = value` -> `Nothing` [since arma2 1.00] — Check if given unit is local on the computer in multiplayer games - see Multiplayer Scripting - Locality...
+- **localNamespace** — *(see Namespaces)*
+- **logNetwork** [A3 1.56]: `logNetwork [logFile, filter]` -> `Number` — Registers new log file recording a network traffic and returns handle of the log. The log file is saved inside the Arma 3 root folder...
+- **logNetworkTerminate** [A3 1.56]: `logNetworkTerminate handle` -> `Nothing` — Terminates a network log file started with logNetwork with the given handle
+- **netId** [A3 0.50]: `netId objOrGroup` -> `String` — Get the unique ID of an object or a group.
+- **objectFromNetId** [A3 0.50]: `objectFromNetId id` -> `Object` — Get object with given unique ID. For groups, use groupFromNetId.
+- **onPlayerConnected** [SE | A3 0.50]: `onPlayerConnected code` -> `Nothing` — This command will execute the provided code on the server whenever a player connects to a multiplayer session...
+- **onPlayerDisconnected** [SE | A3 0.50]: `onPlayerDisconnected code` -> `Nothing` — This command will execute attached code whenever a player is leaving an MP session. The code will receive a number of special variables:
+- **owner** [AG SE | A3 0.50]: `owner object` -> `Number` — On server machine, returns the machine network ID of the client to which the object is local. Otherwise returns 0...
+- **playableSlotsNumber** [A3 1.06]: `playableSlotsNumber side` -> `Number` — Returns the number of available slots in mission per side (both empty and taken). In singleplayer mission, it returns number of playable units per side.
+- **playableUnits** [A3 0.50]: `playableUnits` -> `Array<Object>` — Returns a list of playable units in a multiplayer game (occupied by both AI or players), created on the following sides east/opfor, west/blufor...
+- **playerRespawnTime** [A3 0.50]: `playerRespawnTime` -> `Number` — Return the player's remaining time before respawn, or -1 if it is not available (such as when the player is alive).
+- **playersNumber** [A3 0.50]: `playersNumber side` -> `Number` — Returns count of occupied role selection slots for given side. Players who claimed a slot in the lobby but did not start the mission are counted as well...
+- **publicVariable** [AL EG | A3 0.50]: `publicVariable varName` -> `Nothing` — Reliably broadcasts missionNamespace variable and its **current** value to all computers (server/client)...
+- **publicVariableClient** [A3 0.50]: `clientID publicVariableClient varName` -> `Nothing` — Send the variable value to the client computer - same limitations regarding variable type as publicVariable...
+- **publicVariableServer** [A3 0.50]: `publicVariableServer varName` -> `Nothing` — Send the variable value to the server - same limitations regarding variable type as publicVariable...
+- **remoteExec** [A3 1.50]: `params remoteExec [order, targets, JIP]` -> `Nothing | String` ; `remoteExec [functionName, targets, JIP]` -> `Nothing | String` — Asks the server to execute the given function or script command on the given target machine(s)...
+- **remoteExecCall** [A3 1.50]: `see remoteExec` -> `see remoteExec` — Unscheduled version of remoteExec. The only difference between remoteExec and remoteExecCall is that remoteExecCall will run **functions** in unscheduled...
+- **remoteExecutedJIPID** [A3 2.18]: `remoteExecutedJIPID` -> `String` — Returns JIP ID of the persistent call generated from JIP queue for the joining player (see remoteExec).
+- **remoteExecutedOwner** [A3 1.70]: `remoteExecutedOwner` -> `Number` — Returns the machine network ID of the client that initiated Remote Execution. IMPORTANT: Running this command - in a Single Player environment - outside of a...
+- **removeAllMPEventHandlers** [AG EG | A3 0.50]: `objectName removeAllMPEventHandlers event` -> `Nothing` — Removes all MP event handlers of the given type which were added by addMPEventHandler...
+- **removeMPEventHandler** [AG EG | A3 0.50]: `unitName removeMPEventHandler [event, index]` -> `Nothing` — Removes MP event handler added by addMPEventHandler.
+- **removeSwitchableUnit** — *(see Team Switch)*
+- **respawnVehicle** [AL EG | A3 0.50]: `vehicle respawnVehicle [respawnDelay, respawnCount, deleteOldWreck, respawnOnServer, respawnFlying, respawnUnit, respawnMode, respawnSide, useRespawnMarkerDir]` -> `Nothing` — Sets vehicle as respawnable in MP game (see Vehicle Respawn). The vehicle will be spawned at the locality and coordinates it was prior to destruction...
+- **roleDescription** — *(see Object Manipulation)*
+- **score** [A3 0.50]: `score unit` -> `Number` — Returns the person's score in MP.
+- **scoreSide** [A3 0.50]: `scoreSide side` -> `Number` — Returns score for the given side. MP Only.
+- **selectPlayer** — *(see Object Manipulation)*
+- **sendAUMessage** [A3 0.50]: `sendAUMessage [clientList, command]` -> `Nothing` — Send the command to the list of clients.
+- **sendUDPMessage** [A3 0.50]: `sendUDPMessage [ip, port, message]` -> `Boolean` — Send message to given address using UDP protocol. Returns false if the message has not been delivered WARNING: Disabled in retail version (see the talk page for...
+- **serverCommand** [A3 0.50]: `serverCommand command` -> `Boolean` ; `password serverCommand command` -> `Boolean` [SE, since arma3 1.40] — Executes the given server command. Requires you to be **logged-in** admin as client to execute on a client, or provide the **serverCommandPassword** with the...
+- **serverCommandAvailable** [A3 0.50]: `serverCommandAvailable command` -> `Boolean` — Returns true if given serverCommand is available on current machine, false if not...
+- **serverCommandExecutable** [A3 1.34]: `serverCommandExecutable command` -> `Boolean` — Returns true if the serverCommand can be performed on the machine and in this exact environment, otherwise false...
+- **serverName** [A3 1.48]: `serverName` -> `String` — Returns name of the hosting server in MP, "" in SP.
+- **serverNamespace** — *(see Namespaces)*
+- **serverTime** — *(see Time)*
+- **setGroupOwner** [SE | A3 1.40]: `group setGroupOwner clientID` -> `Boolean` — Changes the ownership of a group (and all its units) to a given client. The group leader must not be a player...
+- **setOwner** [AG SE | A3 0.50]: `object setOwner clientID` -> `Boolean` — From server machine, change the ownership of an object to a given client. Using command in an unintended way will log a message to .rpt file...
+- **setPlayable** — *(see Broken Commands)*
+- **setPlayerRespawnTime** [EL | A3 0.50]: `setPlayerRespawnTime interval` -> `Nothing` — Sets the time interval (in seconds) that the player must wait before respawn, for the next respawn only. It resets to mission default on mission start...
+- **setVariable** — *(see Variables)*
+- **switchableUnits** [EL | A3 0.50]: `switchableUnits` -> `Array<Object>` — Returns a list of playable units available for switching to - Command is relative to the client on which it is executed and will only show playable units for...
+
+## Namespaces
+
+- **allVariables** [A3 1.38]: `allVariables namespace` -> `Array<String>` — Returns a list of all variables from the desired namespace.
+- **currentNamespace** [A3 1.48]: `currentNamespace` -> `Namespace` — Returns the current global namespace the script runs in. NOTE: Since Arma 3 v2.00, Namespaces can be compared with == and != operators in addition to isEqualTo.
+- **disableSerialization** [A3 0.50]: `disableSerialization` -> `Nothing` — Disable saving of script containing this command. After this, the script can work with data types which do not support serialization (UI types)...
+- **getVariable** — *(see Variables)*
+- **isMissionProfileNamespaceLoaded** [A3 2.10]: `isMissionProfileNamespaceLoaded` -> `Boolean` — The missionProfileNamespace variables are loaded at the start of a mission, before 'init.sqf' is executed...
+- **localNamespace** [A3 2.00]: `localNamespace` -> `Namespace` — Returns local Namespace attached to the mission. Has the same lifetime as missionNamespace but variables **cannot be broadcasted** out of or into this namespace...
+- **missionNamespace** [A3 0.50]: `missionNamespace` -> `Namespace` — Returns the global namespace attached to mission.
+- **missionProfileNamespace** [A3 2.10]: `missionProfileNamespace` -> `Namespace` — This namespace has the same lifetime as profileNamespace but is also connected to the mission it is saved from...
+- **parsingNamespace** [A3 0.50]: `parsingNamespace` -> `Namespace` — Returns the global namespace attached to config parser.
+- **profileNamespace** [A3 0.50]: `profileNamespace` -> `Namespace` — Returns the global namespace attached to the active user profile. Use setVariable and getVariable to save and load data to and from this Namespace...
+- **saveMissionProfileNamespace** [EL | A3 2.10]: `saveMissionProfileNamespace` -> `Boolean` — missionProfileNamespace provides long-term storage solution for mission variables...
+- **saveProfileNamespace** [A3 0.50]: `saveProfileNamespace` -> `Nothing` — Saves all variables stored in profileNamespace to the active Profile. NOTE: This command should be used when it is likely that the game will not be closed the...
+- **serverNamespace** [SE | A3 2.06]: `serverNamespace` -> `Namespace | Nothing` — Returns server's namespace. This namespace is only available on the server for the server's uptime duration (same as uiNamespace)...
+- **setVariable** — *(see Variables)*
+- **uiNamespace** [A3 0.50]: `uiNamespace` -> `Namespace` — Returns the global namespace attached to user interface.
+- **with** — *(see Program Flow)*
+
+## Object Detection
+
+- **agents** — *(see Teams)*
+- **allCurators** — *(see Curator)*
+- **allDead** [A3 0.50]: `allDead` -> `Array<Object>` — Return a list of all dead units including agents and destroyed vehicles. Dead units may be in vehicles.
+- **allDeadMen** [A3 0.50]: `allDeadMen` -> `Array<Object>` — Return a list of dead units including agents. Dead unit might be inside vehicle.
+- **allGroups** — *(see Groups)*
+- **allMissionObjects** [A3 0.50]: `allMissionObjects type` -> `Array<Object>` — Returns all objects of the given type that are currently present in the mission. In some cases, the entities and allObjects commands are much faster...
+- **allObjects** [A3 2.10]: `objectType allObjects objectCollection` -> `Array<Object>` ; `objectType allObjects objectCollection` -> `Array<Object>` [since arma3 2.12] — Returns array of requested objects as fast as the engine allows it. The objects can be requested by object type and simulation kind...
+- **allPlayers** — *(see Multiplayer)*
+- **allSimpleObjects** [A3 1.68]: `allSimpleObjects classes` -> `Array<Object>` — Returns array of all simple objects that belong to the listed class names. If the array of types is empty [], all simple objects are returned including those...
+- **allUnits** [A3 0.50]: `allUnits` -> `Array<Object>` — Returns a list of all units, **except agents, dead units or units waiting for respawn**, outside and inside vehicles that were created on the following sides...
+- **allUnitsUAV** — *(see Remote Control)*
+- **allUsers** — *(see Multiplayer)*
+- **countEnemy** — *(see Sides)*
+- **countSide** — *(see Sides)*
+- **countType** [AG | A3 0.50]: `type countType objects` -> `Number` — Count how many objects in the array are of given type. This command also works with parent classes like "Air", "Tank", and "Car"...
+- **cursorObject** [A3 1.56]: `cursorObject` -> `Object` — Returns the object under cursor. This command is quite different from cursorTarget as it is more precise in determining the boundaries of the pointed at object...
+- **cursorTarget** [A3 0.50]: `cursorTarget` -> `Object` — Returns the target pointed at by the player (usually with cross-hairs). The target has to be known to the player to some degree (knowsAbout > 0)...
+- **entities** [A3 0.50]: `entities type` -> `Array<Object>` ; `entities [typesInclude, typesExclude, includeCrews, excludeDead]` -> `Array` [since arma3 1.66] — Returns a list of all alive and dead entities of the given type or deriving from the given type. Units in vehicles are ignored with the primary syntax...
+- **findNearestEnemy** [A3 0.50]: `object findNearestEnemy position` -> `Object` — Finds the nearest enemy to the specified position. Returns a null object if the object's group does not know about any enemies...
+- **getCursorObjectParams** [A3 1.70]: `getCursorObjectParams` -> `Array` — Returns object and named selections under cursor and distance to object's surface (to the point cursor points at)...
+- **getUserInfo** — *(see Multiplayer)*
+- **ignoreTarget** [AG | A3 2.18]: `group ignoreTarget target` -> `Nothing` ; `group ignoreTarget [target, isIgnored]` -> `Nothing` — Sets a target to be ignored by this Group. It will not appear in nearTargets and the group will not notice its presence...
+- **nearEntities** [AG | A3 0.50]: `position nearEntities radius` -> `Array<Object>` ; `position nearEntities [type, radius]` -> `Array<Object>` ; `area nearEntities [types, matchExactType, aliveOnly, includeCrew]` -> `Array<Object>` [since arma3 2.18] — Finds entities inside a sphere with the given radius. If the alternative syntax is used, only entities of given types or subtypes are listed...
+- **nearestBuilding** [A3 0.50]: `nearestBuilding position` -> `Object` — Finds the nearest building to a given object or position. A "building" is defined as an object that is of class "House" and contains a path LOD.
+- **nearestMines** [A3 2.10]: `nearestMines [position, types, radius, sort, 2Dmode]` -> `Array` — Returns a list of nearest mines of the given types to the given position or object, within the specified distance...
+- **nearestObject** [A3 0.50]: `nearestObject [position, type]` -> `Object` ; `nearestObject position` -> `Object` ; `position nearestObject typeOrId` -> `Object` ; `position nearestObject id` -> `Object` — Returns the nearest object of given type (or inherited classes) to given position within a sphere. Hardcoded radius is 50 meters...
+- **nearestObjects** [A3 0.50]: `nearestObjects [position, types, radius, 2Dmode]` -> `Array<Object>` — Returns a list of nearest objects of the given types to the given position or object, within the specified distance...
+- **nearestTerrainObjects** [A3 1.54]: `nearestTerrainObjects [position, types, radius, sort, 2Dmode]` -> `Array<Object>` — Returns a list of nearest terrain objects of the given types to the given position or object, within the specified distance...
+- **nearObjects** [A3 0.50]: `position nearObjects radius` -> `Array<Object>` ; `position nearObjects [typeName, radius]` -> `Array<Object>` — Find objects (Units, Vehicles, Dead, Map Objects) in a sphere with given radius. The first object in the returned array is *not* necessarily the closest one...
+- **nearObjectsReady** [A3 0.50]: `position nearObjectsReady radius` -> `Boolean` — Check whether all data are loaded to nearObjects will return in reasonable time.
+- **nearRoads** — *(see Roads and Airports)*
+- **nearSupplies** [A3 0.50]: `origin nearSupplies radius` -> `Array<Object>` ; `origin nearSupplies [typeName, radius]` -> `Array<Object>` — Find supplies (weapon holders, ammo crates, fuel feeds, other units) in the sphere with given radius.
+- **nearTargets** [A3 0.50]: `unit nearTargets range` -> `Array<Array>` — Returns a list of targets within the defined range. "Targets" are not restricted to enemy units.
+- **playableUnits** — *(see Multiplayer)*
+- **switchableUnits** — *(see Multiplayer)*
+- **targetKnowledge** [A3 1.50]: `unit targetKnowledge target` -> `Array` — Returns unit's knowledge about target.
+- **targets** [AG | A3 1.70]: `unitOrGroup targets [enemyOnly, maxDistance, sides, maxAge, alternateCenter]` -> `Array<Object>` — Retrieves list of given unit targets matching specified filter. If the filter is not specified, all targets are returned...
+- **targetsQuery** [A3 0.50]: `enquirer targetsQuery [targetIgnore, targetSide, targetType, targetPosition, targetMaxAge]` -> `Array<Array>` — Returns sorted array of targets, **known** to the enquirer (including own troops), where the accuracy coefficient reflects how close the result matches the...
+- **units** — *(see Groups)*
+- **unitsBelowHeight** [AG | A3 0.50]: `units unitsBelowHeight height` -> `Array<Object>` ; `group unitsBelowHeight height` -> `Array<Object>` — Returns units in group/array below given Above Terrain Level (ATL) altitude. NOTE: an object's ATL altitude can be found with `_altitude = (getPosATL _obj)...
+- **vehicles** [EL | A3 0.50]: `vehicles` -> `Array<Object>` — Returns an array of all vehicles available to current client. This command returns both empty and crewed vehicles but not soldiers...
+
+## Object Manipulation
+
+- **addPlayerScores** [SE | A3 1.62]: `unit addPlayerScores values` -> `Nothing` — MP server only: Adds player score. | | | | | | | |---|---|---|---|---|---| | Kill Type | infantry | soft | armor | air | killed | | Score Points | 1 | 2 | 3 | 5...
+- **addRating** [AL EG | A3 0.50]: `unitName addRating rating` -> `Nothing` — Add a number to the rating of a unit - negative values can be used to reduce the rating...
+- **addToRemainsCollector** [AG EG | A3 1.32]: `addToRemainsCollector remains` -> `Nothing` — Adds an array of vehicles/units to disposal manager for automatic wreck/body removal...
+- **addVehicle** [AL | A3 0.50]: `groupName addVehicle vehicleName` -> `Nothing` — Adds a specified vehicle for use by a specified AI led group. NOTE: See AI Group Vehicle Management for more information.
+- **aimedAtTarget** [A3 0.50]: `vehicle aimedAtTarget [target, weapon]` -> `Number` — Returns how good a vehicle's weapon is aimed at the target.
+- **airplaneThrottle** [A3 1.70]: `airplaneThrottle airplane` -> `Number` — Returns throttle position. Works only on player's vehicle.
+- **AISFinishHeal** [A3 0.50]: `AISFinishHeal [unit, healer, healerCanHeal]` -> `Nothing` — Alternative Injury Simulation (AIS) end state. Used to tell engine that script side healing is done when using "HandleHeal" event handler.
+- **alive** [AG | A3 0.50]: `alive object` -> `Boolean` — Check if given vehicle/person/building is alive (i.e. not dead or destroyed).
+- **allLODs** [A3 2.06]: `allLODs objectOrModel` -> `Array` — Returns the list of object or model LODs.
+- **allowCrewInImmobile** [AL EG | A3 0.50]: `vehicle allowCrewInImmobile allow` -> `Nothing` ; `vehicle allowCrewInImmobile [brokenWheels, upsideDown]` -> `Nothing` [since arma3 2.10] — If true, units will remain in a vehicle with broken tracks/wheels; they will still eject if the vehicle is drowning, about to explode or upside down for a...
+- **allowDamage** [AL EG | A3 0.50]: `entity allowDamage allow` -> `Nothing` — Enables / disables an entity's ability to receive damage. This command does not prevent the entity from taking scripted damage from commands such as setDamage...
+- **allowDammage** [AL EG | A3 0.50]: `object allowDammage allow` -> `Nothing` — Allow or prevent an object being damaged (or injured, or killed). The command does not prevent object from taking scripted damage such as setDamage or setHit.
+- **allowedService** [AG | A3 2.12]: `allowedService vehicle` -> `Number` — Returns which types of repair/refuel/rearm service are allowed. The two available types are manual, where the action is displayed to the user, and auto, where...
+- **allowFleeing** [AL EG | A3 0.50]: `unitOrGroup allowFleeing cowardice` -> `Nothing` — Sets the cowardice level (the lack of courage or bravery) of a group or unit. Notes: - Fleeing only affects AI led groups...
+- **allowGetIn** [AG EG | A3 0.50]: `unitArray allowGetIn allow` -> `Nothing` — Set if the units given in the list are allowed to enter vehicles. NOTE: See AI Group Vehicle Management for more information.
+- **allowService** [AL EG | A3 2.12]: `vehicle allowService type` -> `Nothing` — Sets which type of repair/refuel/rearm service is allowed. The two available types are manual, where the action is displayed to the user, and auto, where the...
+- **angularVelocity** [AG | A3 2.18]: `angularVelocity obj` -> `Vector3D` — Gets the angular velocity of the object in world space as a 3D vector. The units are in Rad/s (radians per second) and rotations are clockwise.
+- **angularVelocityModelSpace** [AG | A3 2.18]: `angularVelocityModelSpace obj` -> `Vector3D` — Gets the angular velocity of the object in model space as a 3D vector. The units are in Rad/s (radians per second) and rotations are clockwise.
+- **assignedCargo** — *(see Unit Control)*
+- **assignedCommander** — *(see Unit Control)*
+- **assignedDriver** — *(see Unit Control)*
+- **assignedGunner** — *(see Unit Control)*
+- **assignedTarget** [AL | A3 0.50]: `assignedTarget vehicleName` -> `Object` — Returns the target assigned to an unit or the vehicle's effectiveCommander. The target can be assigned by the group/vehicle/formation leader (as player via...
+- **assignedTeam** [AG | A3 0.50]: `assignedTeam unitName` -> `String` — Returns the team the unit belongs to.
+- **assignedVehicle** [AL | A3 0.50]: `assignedVehicle unit` -> `Object` — Returns the vehicle to which a unit is assigned, usually with *assignAsXXX* command. If no vehicle is assigned objNull is returned...
+- **assignedVehicleRole** [AG | A3 0.50]: `assignedVehicleRole unitName` -> `Array` — Returns the role a unit is assigned to within its assigned vehicle. NOTE: See AI Group Vehicle Management for more information.
+- **attachedObject** [A3 0.50]: `attachedObject location` -> `Object` — Returns the object a location is attached to. If the location is unattached, then objNull is returned.
+- **attachedObjects** [A3 1.14]: `attachedObjects obj` -> `Array<Object>` — Returns a list of objects attached to the given object.
+- **attachedTo** [AG | A3 1.14]: `attachedTo obj` -> `Object` — Returns object the given object is attached to or objNull if the given object is not attached to anything.
+- **attachObject** [A3 0.50]: `location attachObject object` -> `Nothing` — Attaches a location to the specified object. To detach a location, attach it to objNull.
+- **attachTo** [AG EG | A3 0.50]: `object1 attachTo [object2, offset, memPoint, followBoneRotation]` -> `Nothing` — Attaches an object to another object. - The offset is applied to the object center unless a memory point is provided, in which case the offset will be applied...
+- **boundingBox** [A3 0.50]: `boundingBox object` -> `PositionRelative` ; `clippingType boundingBox object` -> `PositionRelative` [since arma3 1.92] — Returns a bounding box of given object in model coordinate space, adjusted according to destruction/animation of an object...
+- **boundingBoxReal** [AG | A3 0.50]: `boundingBoxReal object` -> `PositionRelative` ; `clippingType boundingBoxReal object` -> `PositionRelative` [since arma3 1.92] ; `boundingBoxReal [object, LOD]` -> `PositionRelative` [since arma3 2.14] — Returns a raw bounding box of given object in model coordinates space. This command is similar to boundingBox but gives more precise measurements...
+- **boundingCenter** [A3 0.50]: `boundingCenter object` -> `PositionRelative` — Returns the position of the original (loaded) center of an object in model coordinates...
+- **buildingExit** [A3 0.50]: `building buildingExit index` -> `Position` — Returns the given indexed exit in a building. The returned value is in Position.
+- **calculatePath** [A3 1.94]: `calculatePath [type, behaviour, from, to]` -> `Object` — Spawns an agent that will execute an AI path calculation and fire the `"PathCalculated"` event handler...
+- **canMove** [AG | A3 0.50]: `canMove vehicle` -> `Boolean` — Returns if the given vehicle is still able to move. - This command does not check for the amount of fuel the vehicle has, except for helicopters and airplanes...
+- **canStand** [AG | A3 0.50]: `canStand unit` -> `Boolean` — Returns if the given soldier is able to stand up. It only checks for the unit's legs and not its alive/dead status - it can return true for a dead unit...
+- **canUnloadInCombat** [A3 0.50]: `canUnloadInCombat vehicle` -> `Boolean` — Returns config value of `unloadInCombat` for a vehicle. Alternatively see getUnloadInCombat
+- **captive** [AG | A3 0.50]: `captive object` -> `Boolean` — Returns the captive state of the given unit (set with setCaptive). A captive unit will not be attacked by its enemies...
+- **captiveNum** [AG | A3 0.50]: `captiveNum unit` -> `Number` — Checks whether the unit is a captive. If the unit is a vehicle, its commander is checked instead...
+- **collisionDisabledWith** [AG | A3 2.08]: `collisionDisabledWith obj` -> `Array` — Returns the object, given object has collision disabled with and whether or not returned object has also collision disabled with given object.
+- **combatPace** [AL | A3 2.22]: `soldier combatPace [enable, duration]` -> `String` — Sets or gets the combat pace for the local player. If the right-hand array is empty, the command will simply return the current combat pace mode without making...
+- **commander** [AG | A3 0.50]: `commander vehicle` -> `Object` — In Operation Flashpoint it returns the commander of a vehicle. Since Armed Assault it returns the primary observer...
+- **createAgent** [EG | A3 0.50]: `createAgent [type, position, markers, placement, special]` -> `Object` — Creates an agent of the given type. An agent does not have a group or leader or the standard soldier FSM associated with it - for instance, an enemy soldier...
+- **createSimpleObject** [EG | A3 1.58]: `createSimpleObject [shapeName, positionWorld, local]` -> `Object` ; `createSimpleObject [className, positionASL, local]` -> `Object` — Create object with given shape defined as path to .p3d model. Supported LODs include Geometry, Fire Geometry, Roadway, View Geometry and ShadowVolume...
+- **createUnit** [AL EG | A3 0.50]: `group createUnit [type, position, markers, placement, special]` -> `Object` ; `type createUnit [position, group, init, skill, rank]` -> `Nothing` — Create a unit of the provided CfgVehicles class. WARNING: The unit will not be created if the passed group does not exist (a.k.a grpNull); this can happen if...
+- **createVehicle** [EG | A3 0.50]: `type createVehicle position` -> `Object` ; `createVehicle [type, position, markers, placement, special]` -> `Object` — Creates an empty object of given classname type. See Arma 3: Assets / Arma 3: createVehicle/vehicles, or Category:CfgVehicles for earlier games...
+- **createVehicleCrew** [AG EG | A3 0.76]: `createVehicleCrew vehicle` -> `Group` ; `group createVehicleCrew vehicle` -> `Group` [since arma3 2.14] ; `side createVehicleCrew vehicle` -> `Group` [since arma3 2.14] — Creates vehicle crew corresponding to the provided vehicle's faction. If the vehicle is already occupied, the command will only create missing crew in the...
+- **createVehicleLocal** [EL | A3 0.50]: `type createVehicleLocal position` -> `Object` ; `createVehicleLocal [type, position, markers, placement, special]` -> `Object` [since arma3 2.14] — Creates an object of the given type. The Created object is not transferred through network in MP games. netId of such vehicle in multiplayer will be "0:0"...
+- **crew** [AG | A3 0.50]: `crew vehicleName` -> `Array<Object>` — Returns the crew (both dead and alive) of the given vehicle.
+- **currentPilot** [A3 1.96]: `currentPilot vehicle` -> `Object` — Returns the person piloting the vehicle. If co-pilot is piloting, co-pilot is returned. If you need current pilot of a UAV or UGV, see UAVControl command.
+- **damage** [AG | A3 0.50]: `damage object` -> `Number` — Return the damage value of an object.
+- **deleteCollection** [A3 0.50]: `deleteCollection object` -> `Nothing` — Delete a collection. As example, used with a soldier, it'll hide the ingame model. *When targetting Arma 2 1.06 or newer, use hideObject instead...
+- **deleteStatus** [EG | A3 0.50]: `deleteStatus statusName` -> `Boolean` — Deletes a status created with saveStatus from the campaign's progress file.
+- **deleteVehicle** [AG EG | A3 0.50]: `deleteVehicle object` -> `Nothing` ; `deleteVehicle objects` -> `Nothing` [since arma3 2.18] — Deletes an object. Only objects inserted in the mission editor and objects created during the game's progress can be deleted by this command...
+- **deleteVehicleCrew** [AG EG | A3 1.32]: `vehicle deleteVehicleCrew unit` -> `Nothing` ; `deleteVehicleCrew vehicle` -> `Nothing` [since arma3 2.06] — Deletes a member of or the whole crew of a vehicle. Human players cannot be deleted...
+- **detach** [AG EG | A3 0.50]: `detach object` -> `Nothing` — Detaches previously attached with attachTo object.
+- **diag_remainsCollector** [A3 2.18]: `diag_remainsCollector option` -> `Array` — Returns current settings for the remains collector and the list of monitored units if any.
+- **direction** [AG | A3 0.50]: `direction object` -> `Number` — Returns the direction an object or a location is facing (differs from getDir in that this also works with locations).
+- **disableCollisionWith** [AL EG | A3 0.50]: `vehicle1 disableCollisionWith vehicle2` -> `Nothing` — Disable collision between provided objects. The collision is always disabled for both objects in the arguments...
+- **driver** [AG | A3 0.50]: `driver vehicle` -> `Object` — Returns the driver of a vehicle.
+- **elevatePeriscope** [A3 2.00]: `vehicle elevatePeriscope [turret, elevation, speed, blockUserInput]` -> `Nothing` — Elevates periscope of a vehicle. Vehicles in Arma 3 which are compatible with this tech are Strider, remote laser designators, the robot arm on Eddie, etc...
+- **emptyPositions** [A3 0.50]: `vehicle emptyPositions position` -> `Number` ; `vehicle emptyPositions [position, ignoreLocked]` -> `Number` [since arma3 2.22] — Returns the number of given empty positions in the vehicle. NOTE: To return the actual units in the vehicle use fullCrew...
+- **enableCollisionWith** [AL EG | A3 0.50]: `vehicle1 enableCollisionWith vehicle2` -> `Nothing` — Cancels the effects of disableCollisionWith. The collision is always enabled for both objects in the arguments, i.e...
+- **enableCopilot** [AG EL | A3 0.50]: `vehicle enableCopilot enable` -> `Nothing` — Enables copilot actions, toggles availability of the actions related to copilots, such as taking over controls, suspending controls, etc...
+- **enableFreeLook** [A3 2.22]: `enableFreeLook enable` -> `Boolean` — Enables or disables the freelook toggle (2x Alt)
+- **enableMimics** [A3 1.22]: `unit enableMimics enabled` -> `Nothing` — Enables/disables mimics on a given unit.
+- **enableSimulation** [AG EL | A3 0.50]: `entity enableSimulation state` -> `Nothing` — Enables / disables simulation for the given entity, e.g its animation and physics; it will still be able to take damage and report enemies...
+- **enableSimulationGlobal** [AG EG SE | A3 1.12]: `entity enableSimulationGlobal enable` -> `Nothing` — Enable or disable simulation for given entity, globally. Has the same effect as enableSimulation when used in singleplayer.
+- **engineOn** [AL EG | A3 0.50]: `vehicle engineOn state` -> `Nothing` — Activates and deactivates the engine of a vehicle.
+- **equipmentDisabled** [AG | A3 2.12]: `equipmentDisabled vehicle` -> `Array` — Returns current state for NVG and TI equipment availability.
+- **eyeDirection** [AG | A3 0.50]: `eyeDirection unit` -> `Vector3D` — Returns the direction object is watching (eyes, or a vehicle's primary observer).
+- **faction** [AG | A3 0.50]: `faction unitName` -> `String` — Gets unit faction. Factions were introduced in Arma 2 and are defined under *CfgFactionClasses*...
+- **fleeing** [AG | A3 0.50]: `fleeing unit` -> `Boolean` — Checks if a unit is fleeing. Notes: - Fleeing only affects AI led groups. - Only the group as a whole can flee (or not)...
+- **flyInHeight** [AL EG | A3 0.50]: `aircraft flyInHeight altitude` -> `Nothing` ; `aircraft flyInHeight [altitude, forced]` -> `Nothing` [since arma3 2.14] — Sets the flying altitude for aircraft relatively to the ground surface. Avoid too low altitudes, as helicopters and planes won't evade trees and obstacles on...
+- **flyInHeightASL** [A3 1.62]: `aircraft flyInHeightASL [standardAltitude, combatAltitude, stealthAltitude]` -> `Nothing` — Sets the minimal ASL height. Final height is `flyInHeight max flyInHeightASL` - the higher altitude has priority.
+- **forceHitPointsDamageSync** [AL EG | A3 2.18]: `forceHitPointsDamageSync entity` -> `Boolean` — Synchronises hitpoints values and total damage across current network clients as well as JIP...
+- **forceSpeed** [A3 0.50]: `object forceSpeed speed` -> `Nothing` — Force the speed limit on given object (object will never attempt to move faster than given by forceSpeed). Use negative value to return to default behaviour...
+- **freeLook** [A3 0.50]: `freeLook` -> `Boolean` — Returns if freelook is active on the current machine's controlled character.
+- **fuel** [AG | A3 0.50]: `fuel vehicle` -> `Number` — Checks how much fuel is left in the gas tank of a vehicle.
+- **fullCrew** [AG | A3 1.34]: `fullCrew vehicle` -> `Array` ; `fullCrew [vehicle, type, includeEmpty]` -> `Array` — Returns an array with all crew inside given vehicle, with or without empty seats...
+- **getAimDirectionAndUp** [AG | A3 2.22]: `getAimDirectionAndUp [soldier, isRenderScope]` -> `Array` — Returns the aim direction and up vectors of a soldier in model space. It returns where the weapon aim is wanted from the eyePos, not the actual weapon...
+- **getAllHitPointsDamage** [AG | A3 1.50]: `getAllHitPointsDamage entity` -> `Array` — Get provided object's hit points damage.
+- **getAllUnitTraits** [A3 2.00]: `getAllUnitTraits unit` -> `Array<Array>` — Returns unit traits (native or set by setUnitTrait).
+- **getAnimationsQueue** [AG | A3 2.22]: `getAnimationsQueue entity` -> `Array` — Returns the primary and secondary animations queue of the entity. The primary queue contains the full motion path from current animation (animationState) to a...
+- **getAttackTarget** [A3 2.00]: `getAttackTarget unit` -> `Object` — Returns the target given unit is engaging.
+- **getBleedingRemaining** [A3 0.50]: `getBleedingRemaining unit` -> `Number` — Returns how many seconds injured unit will continue leaving blood trail. If unit damage is < 0.1, the return value is 0 and unit doesn't leave any blood trail...
+- **getBoneNames** [A3 2.18]: `getBoneNames object` -> `Array<String>` — Returns an array of bone names and their parents.
+- **getBurningValue** [A3 0.50]: `getBurningValue unit` -> `Number` — Returns how much the unit is exposed to fire damage.
+- **getCameraViewDirection** [AG | A3 1.58]: `getCameraViewDirection unit` -> `Vector3D` — Returns the direction unit is looking in render time scope. While for AI the origin for the view direction vector can be taken from `eyePos unit`, for human...
+- **getCargoIndex** [AG | A3 1.26]: `vehicle getCargoIndex unit` -> `Number` — Returns index of the unit in cargo. -1 if not in cargo.
+- **getCorpse** — *(see Unit Inventory)*
+- **getCorpseWeaponholders** — *(see Unit Inventory)*
+- **getCruiseControl** — *(see Unit Control)*
+- **getDammage** [A3 0.50]: `getDammage object` -> `Number` — Returns the object damage.
+- **getDescription** [A3 0.50]: `getDescription unit` -> `Array<String>` — Returns the string representation of unit as an four slots array.
+- **getDir** [AG | A3 0.50]: `getDir object` -> `Number` ; `pos1 getDir pos2` -> `Number` [since arma3 1.56] — Returns the object heading in the range 0..360. NOTE: **Arma 3:** The alternative syntax gets heading from one object or position to another object or position...
+- **getDirVisual** [AG | A3 1.32]: `getDirVisual object` -> `Number` ; `pos1 getDirVisual pos2` -> `Number` [since arma3 2.12] — Returns object's heading in the range from 0 to 360 in render time scope. NOTE: **Arma 3:** The alternative syntax gets heading from one object or position to...
+- **getDiverState** [A3 1.96]: `getDiverState unit` -> `Boolean` — Returns true when object is in diver state - e.g when the unit would put diving goggles on...
+- **getEntityInfo** [A3 2.18]: `getEntityInfo entity` -> `Array` ; `entity getEntityInfo index` -> `Anything` — Returns various properties for the given entity. Most properties should be checked where entity is local
+- **getForcedSpeed** [A3 2.12]: `getForcedSpeed entity` -> `Number` — Returns forced speed set with forceSpeed or -1 if not set.
+- **getFuelConsumptionCoef** [AG | A3 2.16]: `getFuelConsumptionCoef vehicle` -> `Number` — Returns the fuel consumption coefficient, which is a multiplier of the fuel consumption rate in config.
+- **getHideFrom** [A3 0.50]: `object getHideFrom enemy` -> `PositionATL` — Returns the Position where object believes the enemy to be. If there is no direct line of sight between the object and the enemy, this position is extrapolated...
+- **getHit** [AG | A3 1.32]: `vehicle getHit selection` -> `Number` — Returns selection damage. Same as getHitPointDamage, only the argument is selection part instead of hit point...
+- **getHitIndex** [AG | A3 1.50]: `vehicle getHitIndex hitPartIndex` -> `Number` — Return current level of damage for a specific Hit Point (specified by its hit part index). All hit points can be obtained with getAllHitPointsDamage command...
+- **getHitPointDamage** [AG | A3 0.50]: `vehicle getHitPointDamage hitPointName` -> `Number` — Return current level of damage in range 0..1 for a specific Hit Point (specified by its config class)...
+- **getLightInfo** [A3 2.22]: `getLightInfo light` -> `Array` ; `light getLightInfo index` -> `Anything` — Returns various properties for the given `#lightpoint` or `#lightreflector`. ConePars and VolumeShapePars are exclusive properties of `#lightreflector` only.
+- **getModelInfo** [A3 1.50]: `getModelInfo object` -> `Array` — Returns object's model info. Model path is suitable for use with createSimpleObject command.
+- **getObjectFOV** [A3 1.96]: `getObjectFOV object` -> `Number` — Returns Field of View of the given object in radians. Static objects return default value, which is 1. FOV of objNull is 0...
+- **getObjectMaterials** [AG | A3 1.38]: `getObjectMaterials obj` -> `Array<String>` ; `obj getObjectMaterials sels` -> `Array<String>` [since arma3 2.20] — Gets all custom materials associated with the object.
+- **getObjectScale** [A3 2.02]: `getObjectScale object` -> `Number` — Returns the render scale of an object relative to the original model.
+- **getObjectTextures** [AG | A3 1.38]: `getObjectTextures obj` -> `Array<String>` ; `obj getObjectTextures sels` -> `Array<String>` [since arma3 2.20] — Gets all custom textures (hiddenSelectionsTextures) associated with the object. IMPORTANT: Prior to Arma 3 v2.20 it will return an empty Array when executed on...
+- **getObjectType** [A3 1.50]: `getObjectType object` -> `Number` — Returns object type as a number: - 1 - Primary - Normal object placed in Visitor, part of landscape - 2 - Network - Road placed in Visitor, part of landscape -...
+- **getOpticsMode** [A3 2.10]: `unit getOpticsMode slot` -> `String` — Returns the class name of the current optic mode of the current weapon.
+- **getOxygenRemaining** [A3 0.50]: `getOxygenRemaining unit` -> `Number` — Returns amount of remaining oxygen.
+- **getPlateNumber** [A3 1.82]: `getPlateNumber vehicle` -> `String` — Get the license plates from any vehicle which has plates configured.
+- **getPosASLVisual** [AG | A3 1.32]: `getPosASLVisual object` -> `PositionASL` — Returns an object's rendered ASL position (z value above sea level) in render time scope.
+- **getPosATLVisual** [AG | A3 1.32]: `getPosATLVisual object` -> `PositionATL` — Returns an object's rendered ATL position (z value above ground) in render time scope.
+- **getPosVisual** [AG | A3 1.32]: `getPosVisual object` -> `PositionAGLS` — Returns an object's AGLS position in render time scope. Alias of visiblePosition. IMPORTANT: This command must **not** be used for actual 3D calculations...
+- **getPosWorldVisual** [AG | A3 1.96]: `getPosWorldVisual object` -> `PositionASL` — Returns the provided object's, model centre position in render version in PositionASL, rather than transformed boundingCenter or LandContact vertices.
+- **getRelDir** [AG | A3 1.56]: `object getRelDir position` -> `Number` — Returns direction, which is relative to object's current direction, from given object to another object or position in the range from 0 to 360, the equivalent...
+- **getSelectionBones** [A3 2.18]: `object getSelectionBones [selectionName, LOD]` -> `Array<String>` — Returns an array of bone names to which the specified selection is attached. IMPORTANT: This command is relatively slow because it searches in all vertices of...
+- **getShotInfo** [A3 2.18]: `getShotInfo shot` -> `Array` ; `shot getShotInfo index` -> `Anything` — Returns various properties for the given shot.
+- **getSpeed** [AG | A3 0.50]: `object getSpeed speedMode` -> `Number` — Get the speed for the given speed mode. SpeedMode can be: - "AUTO" - "SLOW" - "NORMAL" - "FAST"
+- **getSuppression** [AL | A3 1.42]: `getSuppression unit` -> `Number` — Get the suppression value for the given unit. NOTE: Suppression is not calculated for player entities and is always 0, unless it is set with setSuppression...
+- **getUnitFreefallInfo** [AL | A3 2.10]: `getUnitFreefallInfo unit` -> `Array` — Returns a unit's freefall information.
+- **getUnitTrait** [AG | A3 1.58]: `unit getUnitTrait skillName` -> `Boolean | Number | Nothing` — Gets the current value of a trait of the given unit. NOTE: For the default values see setUnitTrait.
+- **getUnloadInCombat** [A3 2.12]: `getUnloadInCombat vehicle` -> `Array` — A getter for setUnloadInCombat. To return global config value see canUnloadInCombat
+- **getVehicleTIPars** [A3 2.00]: `getVehicleTIPars vehicle` -> `Array` — Returns TI parameters of a vehicle.
+- **getWaterFillPercentage** [AL | A3 2.16]: `getWaterFillPercentage obj` -> `Number` — Get an object's water filling.
+- **getWaterLeakiness** [AG | A3 2.16]: `getWaterLeakiness obj` -> `Number` — Get an object's water intake ratio when immersed.
+- **gunner** [AG | A3 0.50]: `gunner vehicle` -> `Object` — Returns the gunner of a vehicle.
+- **handsHit** [AG | A3 0.50]: `handsHit unitName` -> `Number` — Checks if a soldier's hands are hit, which results in inaccurate aiming.
+- **hideBody** [AL EG | A3 0.50]: `hideBody unit` -> `Nothing` — Hides dead body of the given unit. After a short delay, the body slowly sinks into the ground...
+- **hideObject** [AG EL | A3 0.50]: `hideObject object` -> `Nothing` ; `object hideObject hidden` -> `Nothing` — Hide entity. Can be used on soldiers and vehicles, also on static objects.
+- **hideObjectGlobal** [AG EG SE | A3 1.12]: `hideObjectGlobal object` -> `Nothing` ; `object hideObjectGlobal hidden` -> `Nothing` — This command is designed for MP. Hides object on all connected clients as well as JIP. Can be used on static objects...
+- **hideSelection** [AL EG | A3 1.58]: `object hideSelection [selection, hidden]` -> `Nothing` — Hides or shows the simple object's provided selection.
+- **incapacitatedState** [A3 1.00]: `incapacitatedState person` -> `String` — Returns the incapacitated sub-state of the given unit, when the lifeState of the unit is "INCAPACITATED".
+- **inflame** [AG EG | A3 0.50]: `fireplace inflame burn` -> `Nothing` — Sets the state of a fireplace.
+- **inflamed** [AG | A3 0.50]: `inflamed fireplace` -> `Boolean` — Checks if fireplace is inflamed (burning) or not. To check if a unit is receiving damage from fire, use isBurning command.
+- **insideBuilding** [A3 2.12]: `insideBuilding man` -> `Number` — Returns how much a man is inside a building. The value is the same as normally returned by weapons/ammo sound controller "interior"...
+- **isAbleToBreathe** [A3 0.50]: `isAbleToBreathe unit` -> `Boolean` — If unit is diving and doesn't have a rebreather, it returns false. Diving means the unit's head is underwater...
+- **isAllowedCrewInImmobile** [AG | A3 2.08]: `isAllowedCrewInImmobile vehicle` -> `Boolean` — Whether or not units can be in a vehicle with broken tracks/wheels.
+- **isAutoHoverOn** [A3 0.50]: `isAutoHoverOn vehicle` -> `Boolean` — Return true if vehicle has enabled auto hover. (always returns false if the vehicle can't set auto hover)
+- **isBleeding** [A3 0.50]: `isBleeding unit` -> `Boolean` — Returns whether the unit is bleeding.
+- **isBurning** [A3 0.50]: `isBurning unit` -> `Boolean` — Returns whether the unit is burning. This returns true only if unit is damaged by nearby fire, it does **not** check whether a fireplace is burning, use...
+- **isCopilotEnabled** [AG | A3 0.50]: `isCopilotEnabled vehicle` -> `Boolean` — Returns true if copilots actions are enabled.
+- **isDamageAllowed** [AG EL | A3 1.70]: `isDamageAllowed object` -> `Boolean` — A getter for allowDamage command. The command indicates if damage is allowed at current locality, hence local effect of the command...
+- **isEngineOn** [AG | A3 0.50]: `isEngineOn vehicle` -> `Boolean` — Returns true if engine is on, false if it is off.
+- **isFlashlightOn** [A3 0.50]: `unit isFlashlightOn weapon` -> `Boolean` — Returns true if there is a linked and enabled flashlight on a given weapon.
+- **isHidden** [AG | A3 0.50]: `isHidden person` -> `Boolean` — Returns whether a person is hidden (reached the hiding position). IMPORTANT: Not to be confused with isObjectHidden, which is returning object visibility set...
+- **isInRemainsCollector** [AG | A3 1.32]: `isInRemainsCollector remain` -> `Boolean` — Checks if unit or vehicle is queued for disposal after death.
+- **isKindOf** [A3 0.50]: `object isKindOf typeName` -> `Boolean` ; `class1 isKindOf class2` -> `Boolean` ; `class1 isKindOf [class2, targetConfig]` -> `Boolean` [since arma3 1.48] — Checks whether the given object or type is (a subtype) of the given type. While Syntax 1 and Syntax 2 only support **CfgVehicles**, Arma 2 v1.00**CfgAmmo** and...
+- **isMarkedForCollection** [AG | A3 0.50]: `isMarkedForCollection object` -> `Boolean` — Checks whether the object is marked for weapons collection.
+- **isObjectHidden** [AG EL | A3 1.48]: `isObjectHidden object` -> `Boolean` — Checks visibility of a given object on the local machine.
+- **isSimpleObject** [A3 1.68]: `isSimpleObject object` -> `Boolean` — Returns true if given object is simple object
+- **isTouchingGround** [AG | A3 0.50]: `isTouchingGround object` -> `Boolean` — Returns true if object is touching the ground.
+- **isTurnedOut** [A3 1.42]: `isTurnedOut unit` -> `Boolean` — Returns true if given unit is turned out, otherwise false. The output changes to true after unit finished turning out, however will change to false almost...
+- **isWalking** [AG | A3 0.50]: `isWalking unitName` -> `Boolean` — Returns true if walk is **toggled** (default <kbd>W</kbd> + <kbd>S</kbd> in Arma 3)...
+- **knowsAbout** [AL | A3 0.50]: `who knowsAbout target` -> `Number` — Checks if a group or a side knows about target. - Enemy knowledge is instantly shared among the group units - Units in the same group always perfectly know...
+- **lifeState** [AG | A3 0.50]: `lifeState unit` -> `String` — Returns the life state of the given unit. NOTE: **Arma 3:** In Arma 3, lifeState seems to change to "INJURED" when `damage aliveUnit >= 0.1` (0.1 seeming to be...
+- **limitSpeed** — *(see Unit Control)*
+- **lock** [AL EG | A3 0.50]: `vehicleName lock locked` -> `Nothing` ; `vehicleName lock lockstate` -> `Nothing` [since arma3 0.50] — Lock vehicle (disable mounting / dismounting) for player. This command will remove user get in/get out actions but will not stop player getting into or out of...
+- **lockCargo** [AL EG | A3 0.50]: `vehicle lockCargo lock` -> `Nothing` ; `vehicle lockCargo [index, lock]` -> `Nothing` — Lock all cargo positions of a vehicle or lock by index. This command will remove user "get in" action (not get out) but will also stop player getting into...
+- **lockDriver** [AL EG | A3 0.50]: `vehicle lockDriver lock` -> `Nothing` — Lock the driver position of the vehicle. This command must be executed where vehicle is local...
+- **locked** [AG | A3 0.50]: `locked vehicle` -> `Number | Boolean` — Check if vehicle is locked. If it is locked, Persons cannot mount / dismount without order.
+- **lockedCargo** [A3 0.50]: `vehicle lockedCargo cargoIndex` -> `Boolean` — Check whether cargo position of the vehicle is locked.
+- **lockedDriver** [A3 0.50]: `lockedDriver vehicle` -> `Boolean` — Check whether driver position of the vehicle turret is locked.
+- **modelToWorldVisual** [A3 1.32]: `object modelToWorldVisual modelPos` -> `PositionAGL` — Converts position from object model space to world space in render time scope. For ASL version see modelToWorldVisualWorld...
+- **modelToWorldVisualWorld** [AG | A3 1.70]: `obj modelToWorldVisualWorld modelPos` -> `PositionASL` — Converts position from object model space to world space in render time scope. For the PositionAGL version see modelToWorldVisual...
+- **morale** [A3 0.50]: `morale unit` -> `Number` — Get the provided unit's current morale level.
+- **namedProperties** [A3 2.00]: `namedProperties object` -> `Array<Array<String>>` ; `object namedProperties [LOD]` -> `HashMap` [since arma3 2.14] — Returns a list of named properties on Geometry LOD.
+- **nameSound** [A3 1.02]: `nameSound person` -> `String` — Returns the nameSound of a person.
+- **needService** [A3 2.12]: `needService vehicle` -> `Array` — Returns array with how much vehicle needs repairing, refueling and rearming.
+- **objectParent** [A3 1.50]: `objectParent object` -> `Object` — Returns the parent of an object if said object is a proxy. IMPORTANT: Use objectParent instead of vehicle to get a soldier's vehicle...
+- **periscopeElevation** [A3 2.00]: `vehicle periscopeElevation turretPath` -> `Array` — Returns current periscope elevation value, see also elevatePeriscope.
+- **player** [A3 0.50]: `player` -> `Object` — A person object controlled by user. In Intros and Outros this isn't set by default and must be assigned.
+- **playerTargetLock** [A3 2.18]: `playerTargetLock` -> `Array` — Get the local player's current locked target (with weapons that can lock on).
+- **precision** [A3 0.50]: `precision entity` -> `Number` — Return the movement precision of the given entity, how is the entity able to be precise when moving to given target...
+- **preloadObject** [A3 0.50]: `distance preloadObject object` -> `Boolean` — Preloads all textures, materials and proxies needed to render given object. Works with objects and classnames - note that classnames require an object instance...
+- **rating** [AG | A3 0.50]: `rating unitName` -> `Number` — Check unit rating. Rating is increased for killing enemies, decreased for killing friendlies (see Rating Values)...
+- **removeFromRemainsCollector** [AG EG | A3 1.32]: `removeFromRemainsCollector remains` -> `Nothing` — Removes vehicles/units from the garbage collector, so they do not get deleted automatically; added earlier with addToRemainsCollector.
+- **reveal** [AG EL | A3 0.50]: `toWhom reveal target` -> `Nothing` ; `toWhom reveal [target, accuracy]` -> `Nothing` [since arma2oa 1.60] — Reveals a target to a group. If *toWhom* is a unit, unit's group is considered. If *toWhom* is a vehicle, vehicle commander's group is considered...
+- **roleDescription** [A3 1.48]: `roleDescription unit` -> `String` — Returns unit description set in the editor and visible on role selection screen in multiplayer.
+- **scudState** [A3 0.50]: `scudState scudName` -> `Number` — Return the current state of given Scud launcher.
+- **selectionNames** [A3 1.58]: `selectionNames object` -> `Array<String>` ; `object selectionNames LOD` -> `Array<String>` [since arma3 2.00] — Returns the list of model selections. When using default syntax, the named selections are returned from the first LOD only (LOD index 0)...
+- **selectionPosition** [AG | A3 0.50]: `object selectionPosition selectionName` -> `PositionRelative` ; `object selectionPosition [selectionName, LOD, returnMode]` -> `PositionRelative` [since arma3 1.50] ; `selectionPosition [object, selectionName, LODIndex, isVisual, returnMode]` -> `PositionRelative` [since arma3 2.06] — Returns selection position in model space pertaining to the current animation in render time scope...
+- **selectionVectorDirAndUp** [AG | A3 2.06]: `object selectionVectorDirAndUp [selectionName, LOD]` -> `Array` — Searches for selection in the object model's LOD level, and returns the Direction and Up vectors in model space.
+- **selectNoPlayer** [A3 0.50]: `selectNoPlayer` -> `Nothing` — Switches player to no unit, makes player return objNull.
+- **selectPlayer** [AL EG | A3 0.50]: `selectPlayer unitName` -> `Nothing` — Move player into given unit. Some usage advices: - Avoid using selectPlayer on editor-placed units in multiplayer, as it may, on occasion, lead to some...
+- **setAirplaneThrottle** [AL | A3 1.70]: `airplane setAirplaneThrottle value` -> `Nothing` — Sets a wanted throttle position - works only on player's vehicle.
+- **setAngularVelocity** [AL EG | A3 2.18]: `obj setAngularVelocity vector` -> `Nothing` — Sets the angular velocity of the object in world space as a 3D vector. The units are in Rad/s and rotations are clockwise...
+- **setAngularVelocityModelSpace** [AL EG | A3 2.18]: `obj setAngularVelocityModelSpace vector` -> `Nothing` — Sets the angular velocity of the object in model space as a 3D vector. The units are in Rad/s and rotations are clockwise...
+- **setBleedingRemaining** [A3 0.50]: `unit setBleedingRemaining time` -> `Nothing` — Sets for how many seconds injured unit leaves blood trail. The unit damage must be >= 0.1 for this command to have an effect, otherwise, the...
+- **setCaptive** [AL EG | A3 0.50]: `unitName setCaptive status` -> `Nothing` ; `unitName setCaptive statusNumber` -> `Nothing` [since arma2 1.00] — Mark a unit as captive. If unit is a vehicle, commander is marked. A captive unit: - is seen as belonging to the civilian Side - will not be fired upon - will...
+- **setConvoySeparation** [A3 1.68]: `vehicle setConvoySeparation distance` -> `Nothing` — Sets the distance to keep to the vehicle which is **in front**. - This command has to be applied to all vehicles in a convoy in order to have a separation of...
+- **setCruiseControl** — *(see Unit Control)*
+- **setDamage** [AG EG | A3 0.50]: `object setDamage damage` -> `Nothing` ; `object setDamage [damage, useEffects, killer, instigator, allowResurrection, shot]` -> `Nothing` [since arma3 1.68] — | Event Handler | Triggered | |---|---| | `Hit` | ✗ | | `HandleDamage` | ✗ | | `Killed` | ✓ | | `MPKilled` | ✓ | Sets the damage (or lack thereof) of an...
+- **setDammage** [AG EG | A3 0.50]: `object setDammage damage` -> `Nothing` — Entirely identical to setDamage that was introduced to fix a typographical error in the command's name. NOTE: See setDamage for this command's documentation.
+- **setDir** [AL EG | A3 0.50]: `object setDir heading` -> `Nothing` — Sets object heading. Angles are measured in degrees clockwise from north; the regular range goes from 0 to 360 (0° = N, 90° = E, 180° = S, 270° = W)...
+- **setDriveOnPath** [A3 1.68]: `vehicleName setDriveOnPath points` -> `Nothing` — Sets the path to follow for AI driver. Note that unitReady will return true even if AI is still driving through the points...
+- **setFeatureType** [AG EL | A3 1.68]: `object setFeatureType type` -> `Boolean` — Enable/disable object as a feature/landmark. Possible feature types: - 0 - Feature disabled - 1 - Object is always visible within object view distance - 2 -...
+- **setFlagOwner** — *(see Flags)*
+- **setFuel** [AL EG | A3 0.50]: `vehicle setFuel amount` -> `Nothing` — Sets fuel level.
+- **setFuelConsumptionCoef** [AL EG | A3 2.16]: `vehicle setFuelConsumptionCoef coef` -> `Nothing` — Sets the fuel consumption coefficient, which is a multiplier of the fuel consumption rate in config. It doesn't affect fuel leakage or refueling.
+- **setHit** [AL EG | A3 0.50]: `object setHit [part, damage, useEffects, killer, instigator, breakRotor]` -> `Nothing` — | Event Handler | Triggered | |---|---| | `Hit` | ✗ | | `HandleDamage` | ✗ | | `Killed` | ✓ | | `MPKilled` | ✓ | Set damage on a part of an object...
+- **setHitIndex** [AL EG | A3 1.50]: `vehicle setHitIndex [hitPartIndex, damage, useEffects, killer, instigator, breakRotor]` -> `Nothing` — Sets the current level of damage for a specific Hit Point. All hit points can be obtained with getAllHitPointsDamage command.
+- **setHitPointDamage** [AL EG | A3 0.50]: `vehicle setHitPointDamage [hitPointName, damage, useEffects, killer, instigator, breakRotor]` -> `Nothing` — | Event Handler | Triggered | |---|---| | `Hit` | ✗ | | `HandleDamage` | ✗ | | `Killed` | ✓ | | `MPKilled` | ✓ | Set the current level of damage for a specific...
+- **setMimic** [AG EL | A3 0.50]: `person setMimic mimic` -> `Nothing` — Sets person's facial expression. To set it back to default, use "". NOTE: **Arma 3:** Prior to Arma 3 v2.01.146630 Mimics must be written in all lower case...
+- **setMissileTarget** [A3 1.92]: `munition setMissileTarget target` -> `Boolean` ; `munition setMissileTarget [target, force]` -> `Boolean` [since arma3 2.18] — Sets a guided missile target. Does not work for all types of missiles. If the target is dead, it is ignored...
+- **setMissileTargetPos** [A3 1.92]: `munition setMissileTargetPos position` -> `Nothing` — Sets a guided munition target position. The munition must have `manualControl` config entry to use this command...
+- **setObjectMaterial** [AG EL | A3 0.50]: `obj setObjectMaterial [selectionNumber, material]` -> `Nothing` — Sets material of object selection. The selection number is defined through the hiddenselection[] = {} array in the vehicle's config (starting with 0).
+- **setObjectMaterialGlobal** [AG EG | A3 1.54]: `obj setObjectMaterialGlobal [selection, material]` -> `Nothing` — Set the material of the given selection on all computers in a network session.
+- **setObjectScale** [AL EG | A3 2.02]: `object setObjectScale scale` -> `Nothing` — Scales an attached object or a Simple Object's model - see Example 3 for various configurations' examples.
+- **setObjectTexture** [AG EL | A3 0.50]: `object setObjectTexture [selection, texture]` -> `Nothing` — Applies given texture to object's selection. See also Procedural Textures and Retexturing with setObjectTexture...
+- **setObjectTextureGlobal** [AG EG | A3 1.06]: `object setObjectTextureGlobal [selection, texture]` -> `Nothing` — Set the texture of the given selection on all computers in a network session. NOTE: - Not all objects can be textured this way...
+- **setOpticsMode** [A3 2.10]: `unit setOpticsMode mode` -> `Nothing` — Sets the optic mode of the current weapon to the given class name or the index.
+- **setOxygenRemaining** [A3 0.50]: `unit setOxygenRemaining value` -> `Nothing` — Sets oxygen remaining. It has no effect when soldier is not diving.
+- **setPlateNumber** [AL EG | A3 1.82]: `vehicle setPlateNumber string` -> `Nothing` — Change the license plates on any vehicle which has plates configured. Max 15 characters are allowed!
+- **setRandomLip** [AG EL | A3 0.50]: `unit setRandomLip bool` -> `Nothing` — Enables/Disables random lip. When enabled, the unit continuously moves its lips as if it is talking.
+- **setSuppression** [AL | A3 1.42]: `unit setSuppression value` -> `Nothing` — Sets the given suppression value for the given unit.
+- **setTargetAge** [A3 0.50]: `object setTargetAge age` -> `Nothing` — Sets how the target is known to the other centers. They behave like the target was seen age seconds ago.
+- **setUnconscious** [AL EG | A3 0.50]: `unit setUnconscious set` -> `Nothing` — In Arma 2 and since Arma 3 v1.64, this command sets unit into incapacitated state...
+- **setUnitFreefallHeight** [AL EG | A3 2.10]: `unit setUnitFreefallHeight minHeight` -> `Nothing` — Sets minimum freefall height AGL per unit, at which the unit assumes HALO pose. Engine default is 100m. Use -1 to reset the height to default.
+- **setUnitRecoilCoefficient** [A3 0.50]: `unitName setUnitRecoilCoefficient coefficient` -> `Nothing` — Proportionaly increase/decrease unit's recoil. Drives muzzle up with every shot when supplied positive number and down when negative. 0 cancels recoil.
+- **setUnitTrait** [AL EG | A3 1.58]: `unit setUnitTrait [skillName, value, isCustom]` -> `Nothing` — Enables or disables a trait or alters a trait of the given unit. Unit traits consist of unit abilities, which are Booleans and modifiers, which are Numbers...
+- **setVehicleArmor** [AL EG | A3 0.50]: `vehicleName setVehicleArmor value` -> `Nothing` — Sets the armor (or health for men) state of the vehicle (a value from 0 to 1). Works like setDamage, but the other way around: 1 is full health - see Example 2.
+- **setVehicleId** [A3 0.50 | BROKEN]: `vehicleName setVehicleId id` -> `Nothing` — Sets ID to vehicle. By this ID vehicle is referenced by triggers and waypoints. WARNING: This command is **not** to be used.
+- **setVehicleLock** [AL EG | A3 0.50]: `vehicleName setVehicleLock lockState` -> `Nothing` — Sets vehicle lock. Possible values: - "UNLOCKED" - "DEFAULT" - "LOCKED" - "LOCKEDPLAYER"
+- **setVehiclePosition** — *(see Positions)*
+- **setVehicleTIPars** [AG EL | A3 0.50]: `vehicle setVehicleTIPars [engine, wheels, weapon]` -> `Nothing` — Sets the "heat" state of different vehicle parts for Thermal Imaging detection. This allows simulation of heated up parts of a vehicle without it actually...
+- **setVehicleVarName** [AG EL | A3 0.50]: `object setVehicleVarName name` -> `Nothing` — Sets string representation of an object to a custom string. When a vehicle is created and named in the editor, the name becomes both the variable containing the...
+- **setVelocity** [AL EG | A3 0.50]: `object setVelocity vector` -> `Nothing` — Sets velocity vector of an object in m/s. IMPORTANT: Since Arma 3 v2.06 each velocity component is limited to the range +-5000 m/s.
+- **setVelocityModelSpace** [AL EG | A3 1.68]: `vehicle setVelocityModelSpace velocity` -> `Nothing` — Sets the velocity (i.e. speed) vector of the given vehicle relative to its model...
+- **setVelocityTransformation** [AL EG | A3 0.50]: `object setVelocityTransformation [fromPosASL, toPosASL, fromVelocity, toVelocity, fromVectorDir, toVectorDir, fromVectorUp, toVectorUp, interval, customCenter]` -> `Nothing` — Interpolates and applies PositionASL, velocity, vectorDir and vectorUp to the given object based on the interval value...
+- **setWaterFillPercentage** [AL EL | A3 2.16]: `obj setWaterFillPercentage level` -> `Nothing` — Set an object's water filling.
+- **setWaterLeakiness** [AL EG | A3 2.16]: `obj setWaterLeakiness leakiness` -> `Nothing` — Set an object's water intake ratio when immersed.
+- **simulationEnabled** [AG | A3 0.50]: `simulationEnabled entity` -> `Boolean` — Check if the entity has enabled simulation. IMPORTANT: The entity could be local or remote but the result returned by this command will be for the entity...
+- **sizeOf** [A3 0.50]: `sizeOf classname` -> `Number` — Returns the diameter of bounding sphere of the object of given classname in meters...
+- **speed** [A3 0.50]: `speed object` -> `Number` — Object speed (in km/h). Returns relative speed of given object along Y axis. An equivalent to: `3.6 * (velocityModelSpace _obj select 1)`
+- **squadParams** [AG | A3 1.18]: `squadParams unit` -> `Array` — Returns data about squad of given unit loaded from squad.xml as well as the unit itself. NOTE: This command returns an empty array in single player.
+- **synchronizedObjects** [AL | A3 0.50]: `synchronizedObjects unit` -> `Array<Object>` — Return the list of objects synchronized with the given unit. NOTE: synchronizedObjects only works on triggers and entities with AI (logics, soldiers/players, or...
+- **synchronizeObjectsAdd** [AG EG | A3 0.50]: `unit synchronizeObjectsAdd objects` -> `Nothing` — Add given objects to the unit's list of synchronized objects.
+- **synchronizeObjectsRemove** [AG EG | A3 0.50]: `unit synchronizeObjectsRemove objects` -> `Nothing` — Removes given objects from the unit's list of synchronized objects.
+- **targetsAggregate** [A3 0.50]: `[speaker, side, classname, position, timeMax] targetsAggregate candidates` -> `Array` — Aggregate candidates.
+- **triggerAmmo** [AL | A3 1.92]: `triggerAmmo munition` -> `Nothing` ; `triggerAmmo [munition, timeLeft, distanceLeft]` -> `Nothing` [since arma3 2.22] — Triggers a munition such as shells, bullets, missiles, rockets, mines and bombs (*shotSubmunition/shotShell/shotBullet/shotMissile/shotRocket*) as if it did...
+- **typeOf** [A3 0.50]: `typeOf target` -> `String` — Returns the class name of given target.
+- **unassignVehicle** [AL EG | A3 0.50]: `unassignVehicle unitName` -> `Nothing` — Unassigns individual unit from a vehicle, usually previously assigned with *assignAsXXX* command, i.e removes assignedVehicleRole of the unit...
+- **underwater** [A3 0.50]: `underwater object` -> `Boolean` — Returns whether the object is fully underwater. NOTE: This command works well with Arma 3 mini-submarines, which was most likely the primary design goal.
+- **unitAimPosition** [AG | A3 1.64]: `unitAimPosition unit` -> `PositionAGL` — Returns the position on the unit other units can aim at. Same as aimPos only returns position in PositionAGL format and has render scope alternative...
+- **unitAimPositionVisual** [AG | A3 1.64]: `unitAimPositionVisual unit` -> `PositionAGL` — Returns the position on the unit other units can aim at in render scope. See also aimPos, unitAimPosition.
+- **unitRecoilCoefficient** [A3 0.50]: `unitRecoilCoefficient soldier` -> `Number` — Returns recoil coefficient of a soldier.
+- **vehicle** [AG | A3 0.50]: `vehicle unitName` -> `Object` — Vehicle in which given unit is mounted. If none, unit is returned. Alternatively, use objectParent IMPORTANT: While vehicle may return the vehicle the unit is...
+- **vehicleMoveInfo** [A3 1.98]: `vehicleMoveInfo vehicle` -> `Array` — Returns current vehicle move/turn info (a getter for sendSimpleCommand) in format [moveInfo, turnInfo]...
+- **vehicleVarName** [AG | A3 0.50]: `vehicleVarName object` -> `String` — Returns the variable name that contains a primary editor reference to this object...
+- **velocity** [A3 0.50]: `velocity object` -> `Vector3D` — Returns the velocity of the object as vector in m/s.
+- **velocityModelSpace** [A3 0.50]: `velocityModelSpace vehicle` -> `Vector3D` — Returns the velocity (speed vector) of the vehicle as an array with format [x, y, z] in metre per second. Vector is in model space.
+- **waterDamaged** [AG | A3 2.14]: `waterDamaged object` -> `Boolean` — Checks if the engine was water damaged. When a vehicle is Drowned, the engine gets water damaged and might need full repair either with setDamage or...
+- **weaponLowered** [A3 0.50]: `weaponLowered unit` -> `Boolean` — Returns true if given soldier's weapon is lowered. IMPORTANT: This command will **always** return false if player is sprinting, even without a weapon...
+
+## Particles
+
+- **drop** [AG EL | A3 0.50]: `drop parameters` -> `Nothing | Object` — Creates a particle effect. This command is used to create smoke, fire and similar effects...
+- **particlesQuality** [EL | A3 0.50]: `particlesQuality` -> `Number` — Returns current user settings for particles quality (configure->video->general->particles). 0-low, 1-normal, 2-high
+- **setDropInterval** [AG EL | A3 0.50]: `particleSource setDropInterval interval` -> `Nothing` — Set interval of emitting particles from particle source. In Arma 3 hardcoded limit of how many particles can exist at the same time is...
+- **setParticleCircle** [AG EL | A3 0.50]: `particleSource setParticleCircle [circleRadius, circleVelocity, ignoreSurfaces]` -> `Nothing` — Updates particle source, creates particles in circle with given radius. Velocity is transformed and added to total velocity...
+- **setParticleClass** [AG EL | A3 0.50]: `source setParticleClass className` -> `Nothing` — Sets particle source parameters using existing particle config from `CfgCloudlets` class...
+- **setParticleFire** [AG EL | A3 1.08]: `source setParticleFire [coreIntensity, coreDistance, damageTime]` -> `Nothing` — Set fire parameters to particle effect. Note: You need to create emitter at first. Basic parameters of particle effect must be defined too...
+- **setParticleParams** [AG EL | A3 0.50]: `particleSource setParticleParams array` -> `Nothing` — Set parameters to particle source. Array is in format ParticleArray. Since Arma 3 version 1.11.114706 you can use this command to overwrite many values set by...
+- **setParticleRandom** [AG EL | A3 0.50]: `particleSource setParticleRandom [lifeTime, position, moveVelocity, rotationVelocity, size, color, directionPeriod, directionIntensity, angle, bounceOnSurface]` -> `Nothing` — Sets randomization of particle source parameters. Correspondence between CfgCloudlets class param names and command array of params: `particleSource...
+
+## Performance Profiling
+
+- **diag_captureFrame** — *(see Diagnostic)*
+- **diag_captureFrameToFile** — *(see Diagnostic)*
+- **diag_captureSlowFrame** — *(see Diagnostic)*
+- **diag_codePerformance** — *(see Diagnostic)*
+- **diag_fps** — *(see Diagnostic)*
+- **diag_fpsMin** — *(see Diagnostic)*
+- **diag_frameNo** — *(see Diagnostic)*
+- **diag_scope** — *(see Diagnostic)*
+- **diag_testScriptSimpleVM** — *(see Diagnostic)*
+
+## PhysX
+
+- **addForce** [AG EG | A3 1.72]: `object addForce [force, position, setUnconscious]` -> `Nothing` — Applies given force for one frame (essentially an impulse) to unit or given PhysX object at given position...
+- **addTorque** [AG EG | A3 1.72]: `object addTorque torque` -> `Nothing` — Applies torque (rotation momentum) to the center of mass of the given object. Torque force is defined as vector [x, y, z] applied in world space...
+- **attachChild** [AL EG | A3 2.22]: `[parent, child] attachChild [jointType, localFrameParent, localFrameChild, miscFlags, jointDescription]` -> `Nothing` — Attaches a child object to a parent, similar to attachTo but instead of a rigid/forced attachment its using a PhysX joint...
+- **awake** [AG EL | A3 2.08]: `object awake awake` -> `Nothing` — Wakes up sleeping PhysX object or puts a PhysX object to sleep. In 2.10 this command can be used on corpses of type `Man` and has no effect on alive units...
+- **brakesDisabled** [AG | A3 2.08]: `brakesDisabled transport` -> `Boolean` — Returns the status of autobrake (see disableBrakes).
+- **childAttached** [AL | A3 2.22]: `childAttached parent` -> `Object` — Get the child that has been attached via attachChild
+- **detachChild** [AL EG | A3 2.22]: `detachChild parent` -> `Nothing | Object` — Detaches previously attached with attachChild object.
+- **disableBrakes** [AL EG | A3 2.08]: `transport disableBrakes disable` -> `Nothing` — Disables autobrake, which is engaged when vehicle is stationary and stops wheels from rotating freely when vehicle is pushed.
+- **getCenterOfMass** [AG | A3 1.12]: `getCenterOfMass object` -> `PositionRelative` — Returns center of mass of an object.
+- **getMass** [AG | A3 1.12]: `getMass object` -> `Number` — Returns mass of a PhysX object.
+- **getPhysicsCollisionFlag** [AG | A3 2.18]: `getPhysicsCollisionFlag object` -> `Array<Boolean>` — Returns the currently set physics collision flags.
+- **getTowParent** [AL | A3 2.12]: `getTowParent towedVehicle` -> `Object` — Get the vehicle towing the provided one.
+- **isAwake** [AG | A3 2.08]: `isAwake object` -> `Boolean` — Returns resting state of a PhysX (EPE) object. Some EPE objects are deliberately put to sleep by the engine to save resources...
+- **parentAttached** [AL | A3 2.22]: `parentAttached child` -> `Object` — Get the parent of a attachChild attached child.
+- **setCenterOfMass** [AL EG | A3 1.02]: `myObject setCenterOfMass [centerOfMass, time]` -> `Nothing` ; `myObject setCenterOfMass centerOfMass` -> `Nothing` — Changes the center of mass of an object smoothly during the given time (in seconds). A time of zero (or using the alternative syntax) means an immediate change.
+- **setJointDriveAngularVelocity** [AL EL | A3 2.22]: `joint setJointDriveAngularVelocity velocity` -> `Nothing` — Requires that a swing+twist or SLERP "drive" has been configured in attachChild. Sets the joints target angular velocity (orientation relative to the joint's...
+- **setJointDriveLinearVelocity** [AL EL | A3 2.22]: `joint setJointDriveLinearVelocity velocity` -> `Nothing` — Requires that a linear "drive" has been configured in attachChild. Sets the joints target velocity (orientation relative to the joint's own orientation)...
+- **setJointDriveOrientation** [AL EL | A3 2.22]: `joint setJointDriveOrientation [angle, axis]` -> `Nothing` ; `joint setJointDriveOrientation [vectorDir, vectorUp]` -> `Nothing` — Requires that a swing+twist or SLERP "drive" has been configured in attachChild. Sets the joints target orientation (relative to the joint's own orientation)...
+- **setJointDrivePosition** [AL EL | A3 2.22]: `joint setJointDrivePosition pos` -> `Nothing` — Requires that a linear "drive" has been configured in attachChild. Sets the joints target position (relative to the joint's own position)...
+- **setMass** [AL EG | A3 1.02]: `myObject setMass mass` -> `Nothing` ; `myObject setMass [mass, time]` -> `Nothing` — Changes the mass of a PhysX object. When using the alternative syntax the mass change is gradual during the given time. A time of zero means immediate change...
+- **setPhysicsCollisionFlag** [AG EL | A3 2.18]: `object setPhysicsCollisionFlag value` -> `Nothing` — Sets physics collision flags for PhysX and geometry LODs. Roadway LOD interactions remain...
+- **setTowParent** [AL EG | A3 2.06]: `towedVehicle setTowParent towingVehicle` -> `Nothing` — | Simulation | Towable | Can Tow | |---|---|---| | CarX | ✓ | ✓ | | TankX | ✗ | ✓ | | AirplaneX | ✗ | ✗ | | BoatX | ✗ | ✗ | Allows a vehicle to be towed by...
+
+## Pilot Camera
+
+- **getPilotCameraDirection** [AL | A3 1.64]: `getPilotCameraDirection object` -> `Vector3D` — Returns model space vector of the object airplane or helicopter pilotCamera .
+- **getPilotCameraOpticsMode** [AL | A3 2.14]: `getPilotCameraOpticsMode object` -> `Number` — Returns the optics mode index (zoom) for the pilotCamera
+- **getPilotCameraPosition** [AG | A3 1.64]: `getPilotCameraPosition object` -> `PositionRelative` — Returns model space coordinates of the object airplane or helicopter pilotCamera.
+- **getPilotCameraRotation** [AL | A3 1.64]: `getPilotCameraRotation object` -> `Array<Number>` — Returns rotation (relative to the centered camera position) of the object airplane or helicopter pilotCamera .
+- **getPilotCameraTarget** [AL | A3 1.64]: `getPilotCameraTarget object` -> `Array` — Returns the target of the object airplane or helicopter pilotCamera tracking. Returns `[false, [0,0,0], objNull]` if camera is not in a tracking mode or if...
+- **hasPilotCamera** [AG | A3 1.64]: `hasPilotCamera object` -> `Boolean` — Returns true if the object airplane or helicopter has a pilotCamera.
+- **setPilotCameraDirection** [AL | A3 1.64]: `object setPilotCameraDirection vector3D` -> `Nothing` — Sets the direction of airplane's or helicopter's pilotCamera.
+- **setPilotCameraOpticsMode** [AL | A3 2.14]: `object setPilotCameraOpticsMode index` -> `Nothing` — Sets the optics mode index (zoom) for the pilotCamera
+- **setPilotCameraRotation** [AL | A3 1.64]: `object setPilotCameraRotation rotation` -> `Nothing` — Sets rotation (relative to the centered camera position) of the object airplane or helicopter pilotCamera .
+- **setPilotCameraTarget** [AL | A3 1.64]: `object setPilotCameraTarget target` -> `Boolean` — Sets an area or target to be tracked by the object airplane or helicopter pilotCamera...
+
+## Positions
+
+- **AGLToASL** [A3 1.50]: `AGLToASL posAGL` -> `PositionASL` — Converts position from PositionAGL to PositionASL.
+- **aimPos** [AG | A3 0.50]: `aimPos unit` -> `PositionASL` — Returns the position of the object other units can aim to.
+- **ASLToAGL** [A3 1.50]: `ASLToAGL posASL` -> `PositionAGL` — Converts position from PositionASL to PositionAGL
+- **ASLToATL** [A3 0.50]: `ASLToATL pos` -> `PositionATL` — Converts a position from PositionASL to PositionATL
+- **ATLToASL** [A3 0.50]: `ATLToASL pos` -> `PositionASL` — Converts a position from PositionATL to PositionASL
+- **buildingPos** [AG | A3 0.50]: `building buildingPos index` -> `PositionAGL` — Returns position of a given indexed position in a building.
+- **eyePos** [AG | A3 0.50]: `eyePos object` -> `PositionASL` — Returns the object's eyes / main turret position.
+- **findEmptyPosition** [A3 0.50]: `center findEmptyPosition [areaRadius, maxDistance, vehicleType]` -> `Position3D` — Searches for an empty area around the specified position, starting from the *center* looking for an empty *areaRadius* and looks as far away as *areaRadius* +...
+- **findEmptyPositionReady** [A3 0.50]: `center findEmptyPositionReady [radius, maxDistance]` -> `Boolean` — Preloads area to be used with findEmptyPosition command and returns true when area is ready...
+- **formationPosition** [A3 0.50]: `formationPosition unit` -> `Position` — Return position of unit in the formation.
+- **getPos** [AG | A3 0.50]: `getPos object` -> `PositionAGLS` ; `getPos location` -> `PositionAGL` ; `origin getPos [distance, heading]` -> `PositionAGLS` [since arma3 1.56] — Returns object or location position. If the argument is an object, the return value is in PositionAGLS...
+- **getPosASL** [AG | A3 0.50]: `getPosASL object` -> `PositionASL` — Returns the object position height above sea level.
+- **getPosASLW** [AG | A3 0.50]: `getPosASLW obj` -> `PositionASLW` — Returns the object position height above water surface (waves and pond objects included).
+- **getPosATL** [AG | A3 0.50]: `getPosATL object` -> `PositionATL` — Returns the position of an object relative to the terrain.
+- **getPosWorld** [AG | A3 1.32]: `getPosWorld object` -> `PositionASL` — Returns the provided object's model centre position ([0,0,0]) in PositionASL, rather than the transformed boundingCenter or LandContact vertices.
+- **getRelPos** [AG | A3 1.56]: `object getRelPos [distance, direction]` -> `PositionAGL` ; `obj1 getRelPos obj2` -> `PositionRelative` [since arma3 2.14] — Returns position that is given distance and relative direction away from original object...
+- **getTerrainHeight** [A3 2.10]: `getTerrainHeight positionWorld` -> `Number` — Returns terrain height at the specified location. NOTE: Unlike getTerrainHeightASL which returns the exact position's height, this command returns the height at...
+- **getTerrainHeightASL** [A3 0.50]: `getTerrainHeightASL position` -> `Number` — Returns the terrain height above the sea for the given position.
+- **getTerrainInfo** [A3 2.10]: `getTerrainInfo` -> `Array` — Returns the terrain heightmap information, as well as sea level offset (due to tides, if available).
+- **inArea** — *(see Triggers)*
+- **inAreaArray** — *(see Triggers)*
+- **inAreaArrayIndexes** — *(see Triggers)*
+- **inPolygon** [A3 1.54]: `position inPolygon polygon` -> `Boolean` — Checks whether position is inside given polygon. The polygon is only checked in 2 dimensions, i.e. the value of Z is ignored.
+- **isFlatEmpty** [A3 0.50]: `position isFlatEmpty [minDistance, mode, maxGradient, maxGradientRadius, overLandOrWater, shoreLine, ignoreObject]` -> `PositionASL | Array` — Checks given position against given filter params. Filter includes checks for: - If there are any objects closer than given distance from given position (in 2D)...
+- **mapGridPosition** [A3 0.50]: `mapGridPosition param` -> `String` — Returns the map grid position of an object or position. The format is determined by the Grid format specified in the CfgWorlds for the current world...
+- **modelToWorld** [AG | A3 0.50]: `model modelToWorld position` -> `PositionAGL` — Translates relative position from object model space to world space in PositionAGL format...
+- **modelToWorldWorld** [AG | A3 1.70]: `obj modelToWorldWorld modelPos` -> `PositionASL` — Converts position from object model space to world space in PositionASL format from the object's centre position...
+- **position** [A3 0.50]: `position object` -> `PositionAGLS` ; `position location` -> `PositionAGL` — Returns position of an object (alias of getPos) or location (alias of locationPosition)...
+- **positionCameraToWorld** — *(see Camera Control)*
+- **posScreenToWorld** [A3 0.50]: `map posScreenToWorld [x, y]` -> `Position3D` — Converts map screen coordinates into world coordinates. Unlike ctrlMapScreenToWorld, this command returns world position is format [x, y, 0], otherwise it is...
+- **posWorldToScreen** — *(see GUI Control - Map)*
+- **screenToWorld** [A3 0.50]: `screenToWorld screen` -> `PositionAGL` ; `camera screenToWorld position` -> `PositionAGL` [since arma3 2.18] — Returns the position on landscape (PositionAGL) corresponding to the given point on screen (in UI coordinates)...
+- **screenToWorldDirection** [A3 2.18]: `screenToWorldDirection screen` -> `Vector3D` ; `camera screenToWorldDirection position` -> `Vector3D` — Returns the 3D vector in world corresponding to the given point on the screen (in UI coordinates), as if the vector was aiming from the camera to the screen...
+- **setPos** [AG EG | A3 0.50]: `object setPos pos` -> `Nothing` — Sets object position to PositionAGLS (over surface). The Z value is used to calculate the nearest surface below the provided position...
+- **setPosASL** [AG EG | A3 0.50]: `object setPosASL pos` -> `Nothing` — Sets the object position above sea level. Given position must be in PositionASL format.
+- **setPosASL2** — *(see Broken Commands)*
+- **setPosASLW** [AG EG | A3 0.50]: `obj setPosASLW pos` -> `Nothing` — Sets the object position above sea surface. The pos array uses the PositionASLW format.
+- **setPosATL** [AG EG | A3 0.50]: `object setPosATL pos` -> `Nothing` — Sets the position of an object relative to the terrain.
+- **setPosWorld** [AG EG | A3 1.32]: `object setPosWorld position` -> `Nothing` — Sets position of an object based on the model's centre position (see getPosWorld).
+- **setTerrainHeight** [EG SE | A3 2.10]: `setTerrainHeight [positionAndAltitudeArray, adjustObjects]` -> `Nothing` — Set the current terrain's altitude on provided location(s). IMPORTANT: - Heightmap changes: - are internally converted (rounded) to heightmap coordinates - are...
+- **setVehiclePosition** [AG EG | A3 0.50]: `object setVehiclePosition [position, markers, placement, special]` -> `Boolean` — Moves the object to a given position (same as createVehicle placement algorithm)...
+- **surfaceIsWater** [A3 0.50]: `surfaceIsWater position` -> `Boolean` — Returns whether there is water at given position. In Arma 3, it also detects pond objects, but only if they are loaded in memory (normally only true if the...
+- **surfaceNormal** [A3 0.50]: `surfaceNormal position` -> `Vector3D` — Returns terrain's [surface normal](https://en.wikipedia.org/wiki/Normal_(geometry)) on given position.
+- **surfaceTexture** [A3 2.00]: `surfaceTexture [x, y, useLayerMask]` -> `String` — Same as surfaceType, but returns texture path to ground texture as string. NOTE: The texture returned is of the ground, even if there is a road at that...
+- **surfaceType** [A3 0.50]: `surfaceType [x, y, z or useLayerMask]` -> `String` — Returns what surface type is at the given position. For surface texture see surfaceTexture command...
+- **unitAimPosition** — *(see Object Manipulation)*
+- **unitsBelowHeight** — *(see Object Detection)*
+- **visiblePosition** [A3 0.50]: `visiblePosition object` -> `PositionAGLS` — Returns an object's rendered position (z value above surface underneath) in render time scope. Same as getPosVisual...
+- **visiblePositionASL** [A3 0.50]: `visiblePositionASL object` -> `PositionASL` — Returns an object's rendered ASL position (z value above sea level) in render time scope.
+- **worldToModel** [A3 0.50]: `model worldToModel position` -> `PositionRelative` — Converts position from world space to object model space. IMPORTANT: For scaled objects, the relative position will be divided by the object scale.
+- **worldToModelVisual** [A3 1.32]: `object worldToModelVisual worldPosition` -> `PositionRelative` — Converts position from world space to object model space in render time scope. IMPORTANT: For scaled objects, the relative position will be divided by the...
+- **worldToScreen** [A3 0.50]: `worldToScreen position` -> `Array` ; `camera worldToScreen position` -> `Array` [since arma3 2.18] — Converts position in world space into screen (UI) space. If a specified position is not within the current screen view, an empty array is returned...
+
+## Program Flow
+
+- **a : b** (op: `:`) [A3 0.50]: `a : b` -> `Nothing` — See switch
+- **assert** [A3 0.50]: `assert condition` -> `Boolean` — Tests a condition and if the condition is false, displays error on screen (if -showscripterrors enabled) and logs error into .rpt file...
+- **break** [A3 2.02]: `break` -> `Nothing` — Skips all loop iterations (for, forEach, while, findIf etc).
+- **breakOut** [A3 0.50]: `breakOut name` -> `Nothing` ; `value breakOut name` -> `Anything` [since arma3 1.48] — Breaks out of the scope with given **name**. - An unknown scopeName name will cause the script error `Generic error in expression` - If multiple scopes with the...
+- **breakTo** [A3 0.50]: `breakTo name` -> `Nothing` — Breaks block to scope named *name*. Scope name can be assigned using the scopeName command.
+- **breakWith** [A3 2.02]: `breakWith return` -> `Anything` — Skips all loop iterations and immediately returns the given value.
+- **call** [A3 0.50]: `call code` -> `Anything` ; `args call code` -> `Anything` ; `hashMapObj call [methodName, arguments]` -> `Anything` [since arma3 2.14] — Adds given set of compiled instructions to the current stack and waits for it to finish and return, provides an option to pass arguments to the executed Code...
+- **canSuspend** [A3 1.58]: `canSuspend` -> `Boolean` — Returns true if sleep, uiSleep or waitUntil commands can be used in the current scope...
+- **case** [A3 0.50]: `case b` -> `Switch Type` — This command is used as a keyword inside a switch structure to define a value case...
+- **catch** [A3 0.50]: `tryBlock catch code` -> `Anything` — Processes code when an exception is thrown in a try block. The exception caught can be found in the *_exception* variable.
+- **continue** [A3 2.02]: `continue` -> `Nothing` — Skips current loop iteration and continues with the next one.
+- **continueWith** [A3 2.02]: `continueWith return` -> `Anything` ; `scriptHandle continueWith code` -> `Nothing` [since arma3 2.22] ; `scriptHandle continueWith [code, args]` -> `Nothing` [since arma3 2.22] — Skips the current loop iteration, continues with the next one and returns the given value.
+- **default** [A3 0.50]: `default a` -> `Nothing` — Defines a Switch Type default case - does **not** need a colon to define its block. See switch for more information.
+- **do** [A3 0.50]: `construct do code` -> `Anything` — Executes *code*. Used as part of a construct, such as while, with, for and switch...
+- **else** [A3 0.50]: `thenCode else elseCode` -> `Array` — Executes else code when if condition returns false.
+- **exec** [A3 0.50]: `argument exec script` -> `Nothing` — Execute a script using (the deprecated but still available) SQS Syntax. SQF Syntax (and execVM) is the most recent scripting language...
+- **execFSM** [A3 0.50]: `arguments execFSM fsmFilePath` -> `Number` ; `execFSM fsmFilePath` -> `Number` ; `arguments execFSM [fsmFilePath, allowTermination]` -> `Number` [since arma3 2.18] ; `execFSM [fsmFilePath, allowTermination]` -> `Number` [since arma3 2.18] — Execute scripted FSM and return the FSM handle or 0 when failed. The FSM file is first searched in the mission folder, then in the campaign scripts folder and...
+- **execVM** [AG EL | A3 0.50]: `arguments execVM filename` -> `Script Handle` ; `execVM filename` -> `Script Handle` — Compiles and adds an SQF script to the scheduler queue and returns script handle (see also Example 4)...
+- **exit** [A3 0.50]: `exit` -> `Nothing` — Stops the execution of a SQS script. It is ignored in SQF Scripts.
+- **exitWith** [A3 0.50]: `ifType exitWith code` -> `Anything` — Exits the **current** code scope. Often used for exiting do, for, count, forEach or the whole script...
+- **fileExists** [A3 2.02]: `fileExists path` -> `Boolean` — Checks if file on given path exists. Uses same path resolve code as loadFile. NOTE: Absolute paths are not supported, such as those generated using...
+- **for** [A3 0.50]: `for arguments` -> `For Type` ; `for [init, condition, codeToExecute]` -> `For Type` — This operator creates a For Type which is used in the for-constructs. WARNING: The alternative syntax `for _array do _code` is slower than the first syntax...
+- **forEach** [A3 0.50]: `code forEach array` -> `Anything` ; `code forEach hashMap` -> `Anything` [since arma3 2.02] — Executes the given command(s) on every item of an Array or a HashMap. NOTE: **Arma 2:** Since Arma 2, the variable _x is always private to the forEach block so...
+- **forEachMember** [A3 0.50]: `command forEachMember team` -> `Nothing` — Executes the given command recursively for both teams and agents that are members of the given team. For teams only use forEachMemberTeam...
+- **forEachMemberAgent** [A3 0.50]: `command forEachMemberAgent team` -> `Nothing` — Executes the given command recursively for each agent that is a member of the given team. For just teams use forEachMemberTeam...
+- **forEachMemberTeam** [A3 0.50]: `command forEachMemberTeam team` -> `Nothing` — Executes the given command recursively for each team that is a member of the given team. For just agents use forEachMemberAgent...
+- **forEachReversed** [A3 2.14]: `code forEachReversed array` -> `Anything` — Executes the given command(s) on every item of an Array in reversed order, compared to forEach.
+- **from** [A3 0.50]: `for from b` -> `For Type` — Continue sequence of for construct. It sets the start value of the index variable.
+- **goto** [A3 0.50]: `goto label` -> `Nothing` — Break script flow and go to given label (defined by **#** - **NOT** to be confused with SQF's hash sign!) WARNING: This command only works in SQS Syntax...
+- **halt** [A3 0.50 | BROKEN]: `halt` -> `Boolean` — This command was meant to break the script into debugger, however currently **it does not do anything** except displaying and logging the following error:...
+- **if** [A3 0.50]: `if condition` -> `If Type` — This operator creates a If Type which is used in the if-construct as described here.
+- **isUIContext** — *(see GUI Control)*
+- **loadFile** [A3 0.50]: `loadFile fileName` -> `String` — Returns the content of given files. If you plan to compile said string, be aware that the file should not contain comments or compile will throw an error...
+- **scopeName** [A3 0.50]: `scopeName name` -> `Nothing` — Defines name of current scope. Name is visible in debugger, and name is also used as reference in some commands like breakOut and breakTo...
+- **scriptDone** [A3 0.50]: `scriptDone handle` -> `Boolean` — Check if a script is finished running using the Script Handle returned by execVM or spawn.
+- **scriptName** [A3 0.50]: `scriptName name` -> `Nothing` — Assign a user friendly name to the VM script this command is executed from. IMPORTANT: Once a name is assigned, it cannot be changed.
+- **sleep** [A3 0.50]: `sleep delay` -> `Nothing` — Suspends code execution for given time in seconds. The sleep precision is given by a framerate, the delay given is the minimal delay expected...
+- **spawn** [A3 0.50]: `arguments spawn code` -> `Script Handle` ; `spawn code` -> `Script Handle` [since arma3 2.22] ; `spawn name` -> `Script Handle` [since arma3 2.22] — Adds given set of compiled instructions to the scheduler. Exactly when the code will be executed is unknown, it depends on how busy is the engine and how filled...
+- **step** [A3 0.50]: `for step stepSize` -> `For Type` — Optional step value. A countdown can be made with a negative value. If not set, the default step is 1.
+- **switch** [A3 0.50]: `switch value` -> `Switch Type` — Checks if the given parameter matches any case. If so, the code block of that case will be executed...
+- **terminate** [A3 0.50]: `terminate scriptHandle` -> `Nothing` ; `terminate FSMHandle` -> `Nothing` [since arma3 2.18] ; `scriptHandle terminate result` -> `Nothing` [since arma3 2.22] — Terminates (aborts) spawned or execVMed script. IMPORTANT: The given script will not terminate immediately upon terminate command execution, it will do so the...
+- **then** [A3 0.50]: `ifType then thenCode` -> `Anything` — Links an If Type with Code to be executed if said If Type's condition is true; otherwise, "else" code is executed if provided...
+- **throw** [A3 0.50]: `throw exception` -> `Nothing` ; `ifType throw exception` -> `Nothing` [since arma3 1.54] — Throws an exception. The exception is processed by first catch block. This command will terminate further execution of the code...
+- **to** [A3 0.50]: `forType to b` -> `For Type` — Continue sequence of for construct. It sets the end value of the index variable.
+- **try** [A3 0.50]: `try code` -> `Exception handling` ; `args try code` -> `Exception handling` [since arma3 1.54] — Defines a try-catch structure. This sets up an exception handling block. Any thrown exception in a try block is caught in a catch block...
+- **uiSleep** [A3 0.50]: `uiSleep delay` -> `Nothing` — Suspend execution of script for given uiTime. uiSleep is a sleep method to delay script execution where script time/simulation time is stopped...
+- **waitUntil** [A3 0.50]: `waitUntil condition` -> `Anything` ; `waitUntil [condition, timeout, interval]` -> `Anything` [since arma3 2.22] ; `waitUntil scriptHandle` -> `Anything` [since arma3 2.22] ; `waitUntil [scriptHandle, timeout]` -> `Anything` [since arma3 2.22] — Suspends execution of scheduled script until the given condition satisfied. - This command will loop and call the code inside `{}` **mostly every frame**...
+- **while** [A3 0.50]: `while condition` -> `While Type` — Repeats Code while the given condition is true. A part of while-do construct. IMPORTANT: - A while loop does not have any suspension, meaning that if used in...
+- **with** [A3 0.50]: `with namespace` -> `With Type` — Creates a With Type that is used inside a do construct in order to execute code inside a given namespace...
+
+## Radio and Chat
+
+- **channelEnabled** [A3 1.42]: `channelEnabled channelID` -> `Array` — Returns Array of Booleans in format [enabledChat, enabledVoN] for the given channel...
+- **clearRadio** [EL | A3 0.50]: `clearRadio` -> `Nothing` — Clean up the content of radio protocol history.
+- **commandChat** [AG EL | A3 0.50]: `unit commandChat chatText` -> `Nothing` ; `[side, identity] commandChat chatText` -> `Nothing` — Types text to the command radio channel. The text will be visible only on the PC where command was executed...
+- **commandRadio** [AG EL | A3 0.50]: `unit commandRadio radioName` -> `Nothing` ; `[side, identity] commandRadio radioName` -> `Nothing` — Sends the audio message to the command radio channel. The message is defined in CfgRadio in the description.ext file or config radio protocol...
+- **conversationDisabled** [A3 2.06]: `conversationDisabled unit` -> `Boolean` — A getter for disableConversation.
+- **currentChannel** [A3 1.42]: `currentChannel` -> `Number` — Returns currently selected user chat channel on the UI (selected with <kbd><</kbd> and <kbd>></kbd> in multiplayer)...
+- **customChat** [AG EL | A3 0.50]: `unit customChat [customChannelID, message]` -> `Nothing` — Sends the chat message to the custom radio channel. The radio channel needs to be created on the server before hand, with radioChannelCreate command...
+- **customRadio** [AG EL | A3 0.50]: `unit customRadio [customChannelID, message]` -> `Nothing` — Sends the message to the custom radio channel. The message is defined in the description.ext file or radio protocol...
+- **directSay** [AG EL | A3 0.50]: `unit directSay radioName` -> `Nothing` — Sends given audio message to the direct channel. Command operates just like xxxxRadio commands, but the sound is played over direct channel and is independent...
+- **disableConversation** [A3 0.50]: `unitName disableConversation disable` -> `Nothing` — In theory disables the ability to talk to other people. In actuality, if true is given, the command increases unit's kbTell *IsSpeaking* status by 1, thus...
+- **enableChannel** [EL | A3 1.42]: `channelID enableChannel enable` -> `Nothing` ; `channelID enableChannel [chat, VoN, enableMapMarkers, enableMapDrawing]` -> `Nothing` [since arma3 1.60] — Enables/disables UI functionality which is responsible for sending text or voice chat to the given chat channel...
+- **enableRadio** [EL | A3 0.50]: `enableRadio state` -> `Nothing` — Enable and disable radio messages to be heard and shown in the left lower corner of the screen - the order-giving unit can still be heard direct-talking when in...
+- **enableSentences** [EL | A3 0.50]: `enableSentences enable` -> `Nothing` — Enables radio transmissions to be heard and seen on screen. It does not affect KBTell conversations.
+- **getPlayerChannel** [AG | A3 1.42]: `getPlayerChannel player` -> `Number` — Returns channel number for given player, **provided that player is SPEAKING**, otherwise -1. Having mic on is not enough, player has to make a sound...
+- **getPlayerVoNVolume** [AG | A3 2.00]: `getPlayerVoNVolume unit` -> `Number` — Gets provided player's Voice over Network (VoN) volume.
+- **getSubtitleOptions** [A3 1.94]: `getSubtitleOptions` -> `Array<Boolean>` — Returns subtitles settings.
+- **globalChat** [AG EL | A3 0.50]: `unit globalChat chatText` -> `Nothing` — Types text to the global radio channel. The text will be visible only on the PC where command was executed...
+- **globalRadio** [AG EL | A3 0.50]: `unit globalRadio radioName` -> `Nothing` — Sends the audio message to the global radio channel. The message is defined in CfgRadio in the description.ext file or config radio protocol...
+- **groupChat** [AG EL | A3 0.50]: `unit groupChat chatText` -> `Nothing` — Types text to the group radio channel. The text will be visible only on the PC where command was executed...
+- **groupRadio** [AG EL | A3 0.50]: `unit groupRadio radioName` -> `Nothing` — Sends the audio message to the group radio channel. The message is defined in CfgRadio in the description.ext file or config radio protocol...
+- **radioChannelAdd** [EG | A3 0.50]: `customChannelID radioChannelAdd units` -> `Nothing` — Add the units to the custom channel.
+- **radioChannelCreate** [AG EG SE | A3 0.50]: `radioChannelCreate [color, label, callSign, units, sentenceType]` -> `Number` — Create a custom radio channel with the given color, label, call sign and registered characters...
+- **radioChannelInfo** [A3 2.00]: `radioChannelInfo customChannelID` -> `Array` ; `radioChannelInfo option` -> `Array<Array>` [since arma3 2.22] — Obtains custom radio channel's details. if 'customChannelID' is invalid, the return is either the first custom radio channel (customChannelID < firstCCChannel)...
+- **radioChannelRemove** [A3 0.50]: `customChannelID radioChannelRemove units` -> `Nothing` — Remove the units from the custom radio channel.
+- **radioChannelSetCallSign** [AG EG | A3 0.50]: `customChannelID radioChannelSetCallSign callSign` -> `Nothing` — Set the custom radio chat channel's callsign / VoN callsign.
+- **radioChannelSetLabel** [A3 0.50]: `customChannelID radioChannelSetLabel label` -> `Nothing` — Set the custom radio channel's label.
+- **radioEnabled** [A3 2.06]: `radioEnabled` -> `Boolean` — A getter for enableRadio.
+- **sentencesEnabled** [A3 2.06]: `sentencesEnabled` -> `Boolean` — A getter for enableSentences.
+- **setCurrentChannel** [EL | A3 1.42]: `setCurrentChannel channelID` -> `Boolean` — Sets given channel as current chat channel. Scripted way of selecting desired channel on the UI...
+- **setPlayerVoNVolume** [AG EL | A3 2.00]: `unit setPlayerVoNVolume volume` -> `Nothing` — Sets provided player's Voice over Network (VoN) volume.
+- **showChat** [EL | A3 0.50]: `showChat bool` -> `Nothing` — Shows/hides the whole chat window.
+- **shownChat** [A3 1.36]: `shownChat` -> `Boolean` — Returns true if chat window is enabled. Chat window can be disabled with showChat command.
+- **shownRadio** — *(see Interaction)*
+- **shownSubtitles** [A3 2.06]: `shownSubtitles` -> `Boolean` — A getter for showSubtitles.
+- **showRadio** — *(see Interaction)*
+- **showSubtitles** [EL | A3 0.50]: `showSubtitles enable` -> `Boolean` — Enables / disables showing of subtitles in a chat. Only scripted/engine chatter is affected, player manual chat is unaffected. Returns the previous state.
+- **sideChat** [AG EL | A3 0.50]: `unit sideChat chatText` -> `Nothing` ; `[side, identity] sideChat chatText` -> `Nothing` — Types text to the side radio channel by the specified unit. Use clearRadio to clear chat history IMPORTANT: The unit must have an assigned radio item (such as...
+- **sideRadio** [AG EL | A3 0.50]: `unit sideRadio radioName` -> `Nothing` ; `[side, identity] sideRadio radioName` -> `Nothing` — Sends the audio message to the side radio channel. The message is defined in CfgRadio in the description.ext file or config radio protocol...
+- **systemChat** [EL | A3 0.50]: `systemChat text` -> `Nothing` — Types text to the system radio channel. The text will be visible only on the PC where command was executed...
+- **vehicleChat** [AG EL | A3 0.50]: `vehicle vehicleChat chatText` -> `Nothing` — Types text to the vehicle radio channel. The text will be visible only on the PC where command was executed...
+- **vehicleRadio** [AG EL | A3 0.50]: `unit vehicleRadio radioName` -> `Nothing` — Sends the audio message to the vehicle radio channel. The message is defined in CfgRadio in the description.ext file or config radio protocol...
+
+## Remote Control
+
+- **allUnitsUAV** [A3 0.76]: `allUnitsUAV` -> `Array<Object>` — Return a list of all UAV vehicles.
+- **cameraOn** — *(see Camera Control)*
+- **connectTerminalToUAV** [AG EG | A3 0.76]: `person connectTerminalToUAV uav` -> `Boolean` — Connect person with UAV terminal to UAV unit. UAV Terminal item needs to be assigned to GPS slot...
+- **disableUAVConnectability** [EL | A3 1.24]: `object disableUAVConnectability [uav, checkAllItems]` -> `Nothing` — Disables unit's AV terminal(s) connecting to UAV.
+- **enableUAVConnectability** [EL | A3 1.24]: `object enableUAVConnectability [uav, checkAllItems]` -> `Nothing` — Enables unit's AV terminal(s) connecting to UAV.
+- **enableUAVWaypoints** — *(see Waypoints)*
+- **focusOn** — *(see Camera Control)*
+- **getConnectedUAV** [AL | A3 0.76]: `getConnectedUAV person` -> `Object` — Returns UAV/UGV vehicle if person has connection to some UAV. To return the AI unit which player controls, see getConnectedUAVUnit.
+- **getConnectedUAVUnit** [AL | A3 2.08]: `getConnectedUAVUnit person` -> `Object` — Returns UAV/UGV AI unit, which player is controlling. To return UAV vehicle, see getConnectedUAV
+- **isAutonomous** [AG | A3 1.16]: `isAutonomous uav` -> `Boolean` — Returns whether the UAV is in autonomous mode or not.
+- **isRemoteControlling** [AL | A3 2.14]: `isRemoteControlling person` -> `Boolean` — Returns true if the given player is remote-controlling a unit. IMPORTANT: See also Remote Control Tutorial.
+- **isUAVConnectable** [A3 1.24]: `object isUAVConnectable [uav, checkAllItems]` -> `Boolean` — Returns true if UAV is connectable by AV terminal(s).
+- **isUAVConnected** [AG EL | A3 0.76]: `isUAVConnected uav` -> `Boolean` — Returns true if UAV is connected to some terminal. Terminal connection is handled locally, therefore the result of this command will be returned only for the...
+- **remoteControl** [AL EG | A3 0.50]: `who remoteControl whom` -> `Nothing` — Switches on remote control of the unit. The command was Global argument prior to Arma 3 v2.14). For more info see Remote Control Tutorial...
+- **remoteControlled** [AL | A3 2.14]: `remoteControlled unitOrPlayer` -> `Object` — Returns the player controlling the given unit if the argument is the unit, or the unit controlled by the player if the argument is the player...
+- **setAutonomous** [AG EL | A3 1.16]: `uav setAutonomous bool` -> `Boolean` — Sets UAV autonomous mode.
+- **shownUAVFeed** [A3 1.16]: `shownUAVFeed` -> `Boolean` — Returns true if video feed transmitted from UAV is shown. A getter for showUAVFeed.
+- **showUAVFeed** [A3 1.16]: `showUAVFeed show` -> `Boolean` — Shows/hides video feed transmitted from UAV in its custom info panel.
+- **UAVControl** [AG | A3 1.00]: `UAVControl uav` -> `Array` ; `UAVControl [uav, option]` -> `Array<Object>` [since arma3 2.22] — Returns array with current operator of UAV and his vehicle role in UAV. If nobody is controlling the UAV, the command tries to find if player has terminal...
+- **unitIsUAV** [A3 1.64]: `unitIsUAV object` -> `Boolean` — Returns whether or not the given transport object is a drone (UAV, UGV), regardless of if it has a crew or if it is empty, corresponding to the `isUAV`...
+- **waypointsEnabledUAV** — *(see Waypoints)*
+
+## Render Time Scope
+
+- **getAimDirectionAndUp** — *(see Object Manipulation)*
+- **getDirVisual** — *(see Object Manipulation)*
+- **getPosASLVisual** — *(see Object Manipulation)*
+- **getPosATLVisual** — *(see Object Manipulation)*
+- **getPosVisual** — *(see Object Manipulation)*
+- **getPosWorldVisual** — *(see Object Manipulation)*
+- **modelToWorldVisual** — *(see Object Manipulation)*
+- **modelToWorldVisualWorld** — *(see Object Manipulation)*
+- **selectionPosition** — *(see Object Manipulation)*
+- **unitAimPositionVisual** — *(see Object Manipulation)*
+- **vectorDirVisual** — *(see Math - Vectors)*
+- **vectorModelToWorldVisual** — *(see Math - Vectors)*
+- **vectorSideVisual** — *(see Math - Vectors)*
+- **vectorUpVisual** — *(see Math - Vectors)*
+- **vectorWorldToModelVisual** — *(see Math - Vectors)*
+- **visiblePosition** — *(see Positions)*
+- **visiblePositionASL** — *(see Positions)*
+- **worldToModelVisual** — *(see Positions)*
+
+## Roads and Airports
+
+- **airportSide** — *(see Sides)*
+- **allAirports** [A3 1.76]: `allAirports` -> `Array` — Returns all map airports, both static and dynamic.
+- **assignToAirport** [A3 0.50]: `plane assignToAirport id` -> `Nothing` ; `plane assignToAirport target` -> `Nothing` [since arma3 1.68] — Assigns a plane to an airport ID or object.
+- **getRoadInfo** [A3 2.00]: `getRoadInfo road` -> `Array` — Returns road piece information. NOTE: - Bridges are special case. Only large bridges are part of Road Net. Small pedestrian bridges are not recognized as roads...
+- **isOnRoad** [AG | A3 0.50]: `isOnRoad position` -> `Boolean` — Checks if given position is inside road segment. Same as roadAt, only return is boolean instead of road object.
+- **landAt** — *(see Unit Control)*
+- **nearRoads** [A3 0.50]: `pos nearRoads radius` -> `Array<Object>` — Find the road segments within the circle of given radius.
+- **roadAt** [AG | A3 1.58]: `roadAt position` -> `Object` — Returns a road segment containing given position, objNull otherwise. Same as isOnRoad only returns the actual road object instead of boolean.
+- **roadsConnectedTo** [A3 0.50]: `roadsConnectedTo roadSegment` -> `Array<Object>` ; `roadsConnectedTo [roadSegment, extended]` -> `Array<Object>` [since arma3 2.00] — Find the road segments connected to the given road segment. IMPORTANT: - Pedestrian roads such as `"TRAIL"`s are missing connection information by design...
+- **setAirportSide** [A3 0.50]: `id setAirportSide side` -> `Nothing` ; `target setAirportSide side` -> `Nothing` [since arma3 1.68] — Set owning side of the airport. ID is the number to identify which airport on the island you want to check.
+
+## Ropes and Sling Loading
+
+- **canSlingLoad** [A3 1.34]: `heli canSlingLoad cargo` -> `Boolean` ; `typeOfHeli canSlingLoad typeOfCargo` -> `Boolean` [since arma3 2.12] — Returns true if setSlingLoad is possible.
+- **enableRopeAttach** [AL EG | A3 1.34]: `entity enableRopeAttach enable` -> `Nothing` — Enables or disables the ability to be attached to a rope end for the given entity.
+- **getSlingLoad** [A3 1.34]: `getSlingLoad vehicle` -> `Object` — Return object which is sling loaded by vehicle
+- **getTowParent** — *(see PhysX)*
+- **ropeAttachedObjects** [A3 1.34]: `ropeAttachedObjects ropesOwner` -> `Array<Object>` — Returns an array of all entities that are attached to the transport with ropes. This command is the opposite of ropeAttachedTo.
+- **ropeAttachedTo** [A3 1.34]: `ropeAttachedTo cargo` -> `Object` — Returns the owner of the first rope - the transport to which other entities are attached with ropes. This command is the opposite of ropeAttachedObjects...
+- **ropeAttachEnabled** [A3 1.34]: `ropeAttachEnabled entity` -> `Boolean` — Returns true if entity can be attached to a rope end.
+- **ropeAttachTo** [A3 1.34]: `[entity, toPoint, ropeEndDownVector] ropeAttachTo rope` -> `Nothing` ; `entity ropeAttachTo rope` -> `Nothing` [since arma3 2.10] — Attaches entity to the rope end with optional offset. For detach operation use ropeDetach.
+- **ropeCreate** [EG | A3 1.34]: `ropeCreate [fromObject, fromPoint, toObject, toPoint, length, ropeStart, ropeEnd, ropeType, nSegments]` -> `Object` ; `ropeCreate [fromObject, fromPoint, length, ropeStart, ropeEnd, ropeType, nSegments]` -> `Object` — Creates a PhysX rope with given params. Since Arma 3 v2.14 the optional arguments can be skipped by setting them to nil...
+- **ropeCut** [A3 1.34]: `ropeCut [rope, length]` -> `Nothing` — Cuts the given rope to the specified length. If some entity was attached to the end of the rope, it will be detached...
+- **ropeDestroy** [A3 1.34]: `ropeDestroy rope` -> `Nothing` — Destroys the given rope. If the rope is attached to a vehicle, it will be detached and then destroyed.
+- **ropeDetach** [A3 1.34]: `attachedObject ropeDetach rope` -> `Nothing` — Detaches attached object from rope (i.e. detaches rope end from attached to it entity). See ropeAttachTo for attach operation.
+- **ropeEndPosition** [A3 1.34]: `ropeEndPosition rope` -> `Array` — Returns start and end positions for the given rope. If command fails, empty array `[]` is returned.
+- **ropeLength** [A3 1.34]: `ropeLength rope` -> `Number` — Return rope length in meters (set by ropeCreate, ropeCut, ropeUnwind). NOTE: Returned rope length will remain the same, even if the rope is stretched.
+- **ropes** [A3 1.34]: `ropes ropesOwner` -> `Array<Object>` — Returns all ropes attached to a ropes owner transport vehicle.
+- **ropesAttachedTo** [A3 2.10]: `ropesAttachedTo cargo` -> `Array<Object>` — Returns the owners of all ropes attached to the cargo - the transports to which other entities are attached with ropes.
+- **ropeSegments** [A3 2.04]: `ropeSegments rope` -> `Array<Object>` — Returns provided rope's segments. Arma 3 v2.12 use objectParent to return the rope parent from a rope segment.
+- **ropeUnwind** [AL EG | A3 1.34]: `ropeUnwind [rope, speed, length, relative]` -> `Nothing` — Increases or decreases the rope length by the given amount. Use relative parameter for changing rope length +/- from current length...
+- **ropeUnwound** [A3 1.34]: `ropeUnwound rope` -> `Boolean` — Returns false if rope length changing animation is in progress. Returns true if animation is done.
+- **setSlingLoad** [A3 1.34]: `heli setSlingLoad cargo` -> `Boolean` — Creates a sling loading from a helicopter to an entity if possible. To unload cargo, pass objNull as second param...
+- **setTowParent** — *(see PhysX)*
+- **slingLoadAssistantShown** [A3 1.34]: `slingLoadAssistantShown` -> `Boolean` — Returns true if Sling Load Assistant is open.
+
+## RTD
+
+- **addForceGeneratorRTD** [A3 1.34]: `addForceGeneratorRTD parameters` -> `Number` — Adds force generator to world. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be...
+- **airDensityCurveRTD** [A3 1.34]: `airDensityCurveRTD` -> `Array<Array>` — Returns array with air density data. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be...
+- **airDensityRTD** [A3 1.34]: `airDensityRTD altitude` -> `Number` — Returns air density in given altitude. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to...
+- **clearForcesRTD** [A3 1.34]: `clearForcesRTD` -> `Nothing` — Removes all force generators from world. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to...
+- **collectiveRTD** [A3 1.34]: `collectiveRTD helicopterRTD` -> `Number` — Returns the current position of a helicopter's collective pitch control. - 0: fully lowered - 1: fully raised NOTE: **Advanced Helicopter Flight Model:** For...
+- **difficultyEnabledRTD** [A3 1.34]: `difficultyEnabledRTD` -> `Boolean` — Returns true if Advanced Flight Model is enabled. Forcing of rotorlib simulation could be done with mission param forceRotorLibSimulation.
+- **enableAutoStartUpRTD** [A3 1.34]: `helicopterRTD enableAutoStartUpRTD enable` -> `Nothing` — Toggle availability of the automated helicopter start-up and shutdown sequences. NOTE: **Advanced Helicopter Flight Model:** For this command to have any...
+- **enableAutoTrimRTD** [A3 1.34]: `helicopterRTD enableAutoTrimRTD enable` -> `Boolean` — Toggle auto-trim for RTD helicopters. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be...
+- **enableStressDamage** [AL EL | A3 1.34]: `enableStressDamage state` -> `Nothing` — Toggles stress damage in Advanced Flight Model, which otherwise could be manually toggles in game setting: `Options > Game > Helicopter Flight Model > Advanced...
+- **enginesIsOnRTD** [A3 1.34]: `enginesIsOnRTD RTD_helicopter` -> `Array<Boolean>` — Returns which engines are producing some work. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM)...
+- **enginesPowerRTD** [A3 1.34]: `enginesPowerRTD RTD_helicopter` -> `Array<Number>` — Returns power produced by engines in Watts. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has...
+- **enginesRpmRTD** [A3 1.34]: `enginesRpmRTD RTD_helicopter` -> `Array<Number>` — Returns all engines RPM. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be enabled...
+- **enginesTorqueRTD** [A3 1.34]: `enginesTorqueRTD RTD_helicopter` -> `Array<Number>` — Torque produced by engines in **N·m** (Newton × meter). NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight...
+- **forceAtPositionRTD** [A3 1.34]: `forceAtPositionRTD position` -> `Array` — Adds force generator to world. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be...
+- **forceGeneratorRTD** [A3 1.34]: `forceGeneratorRTD index` -> `Array` — Adds force generator to world. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be...
+- **getEngineTargetRPMRTD** [A3 1.34]: `getEngineTargetRPMRTD helicopter` -> `Array<Number>` — Returns RPM of all engines. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be enabled...
+- **getRotorBrakeRTD** [A3 1.34]: `getRotorBrakeRTD helicopter` -> `Number` — Returns the state of the rotor brake. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be...
+- **getTrimOffsetRTD** [A3 1.34]: `getTrimOffsetRTD RTD_helicopter` -> `Array` — Returns controls trim offset. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be...
+- **getWingsOrientationRTD** [A3 1.34]: `getWingsOrientationRTD RTD_helicopter` -> `Number` — Returns orientation of horizontal stabilizers. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM)...
+- **getWingsPositionRTD** [A3 1.34]: `getWingsPositionRTD RTD_helicopter` -> `Number` — Returns position of stabilizers. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be...
+- **isAutoStartUpEnabledRTD** [A3 1.34]: `isAutoStartUpEnabledRTD helicopter` -> `Boolean` — Returns state of automatic start up action. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has...
+- **isAutoTrimOnRTD** [A3 1.34]: `isAutoTrimOnRTD helicopter` -> `Boolean` — Returns state of auto trim functionality. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has...
+- **isObjectRTD** [A3 1.34]: `isObjectRTD helicopter` -> `Boolean` — Returns true if RTD model is loaded. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be...
+- **isStressDamageEnabled** [AL EL | A3 1.34]: `isStressDamageEnabled` -> `Boolean` — Returns true if stress damage is enabled in the game settings. A getter for enableStressDamage...
+- **numberOfEnginesRTD** [A3 1.34]: `numberOfEnginesRTD helicopterRTD` -> `Number` — Returns the number of engines a helicopter has. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM)...
+- **rotorsForcesRTD** [A3 1.34]: `rotorsForcesRTD helicopter` -> `Array<Array<Number>>` — Returns force produced by rotors. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be...
+- **rotorsRpmRTD** [A3 1.34]: `rotorsRpmRTD RTD_helicopter` -> `Array<Number>` — Returns rotors RPM. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be enabled...
+- **setActualCollectiveRTD** [A3 1.34]: `helicopterRTD setActualCollectiveRTD value` -> `Nothing` — Sets the collective pitch control to a specific position, regardless of input devices (until those are changed)...
+- **setBrakesRTD** [A3 1.34]: `helicopterRTD setBrakesRTD [value, wheelIndex]` -> `Nothing` — Enable landing gear wheel brakes for a helicopter. - value 0: brakes off - value 1: brakes on - index 1: left wheels - index 2: right wheels - index 3: both...
+- **setCustomWeightRTD** [A3 1.34]: `helicopterRTD setCustomWeightRTD weight` -> `Nothing` — Add virtual custom weight to a helicopter's center of gravity. This can be used to simulate added internal payload for specific scenarios, and affects the...
+- **setEngineRpmRTD** [A3 1.34]: `helicopter setEngineRpmRTD [rpm, engineIndex]` -> `Nothing` — Sets the RPM of given engines. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be...
+- **setForceGeneratorRTD** [A3 1.34]: `value setForceGeneratorRTD arr` -> `Nothing` — NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be enabled...
+- **setRotorBrakeRTD** [A3 1.34]: `helicopterRTD setRotorBrakeRTD enable` -> `Nothing` — Toggles a helicopter's rotor brake. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be...
+- **setWantedRPMRTD** [A3 1.34]: `helicopterRTD setWantedRPMRTD [value, time, engineIndex]` -> `Nothing` — Tell the helicopter engine RPMs to reach the given value within a period of time...
+- **setWingForceScaleRTD** [A3 1.34]: `helicopterRTD setWingForceScaleRTD [leftHorizontal, rightHorizontal, vertical]` -> `Nothing` — Set effectivity of wings. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be enabled...
+- **stopEngineRTD** [A3 1.34]: `stopEngineRTD heli` -> `Nothing` — Instant engines stop. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be enabled...
+- **weightRTD** [A3 1.34]: `weightRTD helicopter` -> `Array` — NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be enabled...
+- **windRTD** [A3 1.34]: `windRTD` -> `Array` — Returns wind strength and direction. NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be...
+- **wingsForcesRTD** [A3 1.34]: `wingsForcesRTD RTD_helicopter` -> `Array` — NOTE: **Advanced Helicopter Flight Model:** For this command to have any effect, the Advanced Flight Model (AFM) has to be enabled...
+
+## Sensors
+
+- **confirmSensorTarget** [A3 1.70]: `vehicle confirmSensorTarget [side, isConfirmed]` -> `Nothing` — Sets for which Side the entity becomes a "confirmed hostile" target - a target that becomes highlighted red on the sensors display.
+- **enableVehicleSensor** [AG EL | A3 1.72]: `vehicle enableVehicleSensor [componentName, enabled]` -> `Nothing` — Enable/disable given sensor
+- **getRemoteSensorsDisabled** [A3 1.52]: `getRemoteSensorsDisabled` -> `Boolean` — Get status of disabled raycasts for remote entities. See disableRemoteSensors for detailed description.
+- **getSensorTargets** [AL | A3 2.06]: `getSensorTargets vehicle` -> `Array<Array>` — Returns vehicle sensors' potential targets.
+- **getSensorThreats** [AL | A3 2.06]: `getSensorThreats vehicle` -> `Array<Array>` — Returns vehicle sensors' threats.
+- **isSensorTargetConfirmed** [A3 1.72]: `unit isSensorTargetConfirmed side` -> `Boolean` — Returns if given unit is confirmed target for given side.
+- **isVehicleRadarOn** [A3 1.72]: `isVehicleRadarOn vehicle` -> `Boolean` — Returns true if vehicle has active sensors on.
+- **isVehicleSensorEnabled** [A3 1.72]: `vehicle isVehicleSensorEnabled componentName` -> `Array` — Returns class name (to identify list based on component name) and info if given sensor is enabled.
+- **listRemoteTargets** [A3 1.72]: `listRemoteTargets side` -> `Array<Array>` — Return list of datalink targets and time for which they will be/were known.
+- **listVehicleSensors** [A3 1.72]: `listVehicleSensors vehicle` -> `Array<Array<String>>` — Returns an array of the sensors in the given vehicle's config (configFile >> "CfgVehicles" >> *vehicle* >> "Components" >> "SensorsManagerComponent" >>...
+- **reportRemoteTarget** [AL | A3 1.70]: `side reportRemoteTarget [target, time]` -> `Nothing` — Shares the target vehicle via datalink to the Side center for a given time.
+- **setTargetSize** [AG EL | A3 2.22]: `vehicle setTargetSize [visualTargetSize, irTargetSize, radarTargetSize]` -> `Array` — Sets target size (see `irTargetSize` and others from vehicle config) override on vehicle...
+- **setVehicleRadar** [A3 1.70]: `vehicle setVehicleRadar rule` -> `Nothing` — Sets the AI rule of Radar usage (Emission Control). Automatic means Radar switched on only when in Combat...
+- **setVehicleReceiveRemoteTargets** [A3 1.70]: `vehicle setVehicleReceiveRemoteTargets bool` -> `Nothing` — Sets that the vehicle will be able to receive targets acquired by someone else via datalink from the Side center.
+- **setVehicleReportOwnPosition** [A3 1.70]: `vehicle setVehicleReportOwnPosition report` -> `Nothing` — Sets that the vehicle will share its own position via datalink to the Side center.
+- **setVehicleReportRemoteTargets** [A3 1.70]: `vehicle setVehicleReportRemoteTargets bool` -> `Nothing` — Sets that the vehicle will share targets that were acquired by its own sensors via datalink to the Side center.
+- **vehicleReceiveRemoteTargets** [A3 1.70]: `vehicleReceiveRemoteTargets vehicle` -> `Boolean` — Gets whether the vehicle can acquire targets via datalink from the Side center.
+- **vehicleReportOwnPosition** [A3 1.70]: `vehicleReportOwnPosition vehicle` -> `Boolean` — Gets whether the vehicle shares its own position via datalink with the Side center.
+- **vehicleReportRemoteTargets** [A3 1.70]: `vehicleReportRemoteTargets vehicle` -> `Boolean` — Gets whether the vehicle shares acquired targets via datalink with the Side center.
+
+## Sides
+
+- **addScoreSide** [AG EG SE | A3 1.12]: `side addScoreSide value` -> `Nothing` — Adds side score. This is shown in the MP score tab as the total score. **MP only**.
+- **airportSide** [A3 0.50]: `airportSide id` -> `Side` ; `airportSide target` -> `Side` [since arma3 1.68] — Gets the side of an airport, set by setAirportSide. Default side is sideUnknown. NOTE: See Arma: Airport IDs for a list of airport ids.
+- **allSites** — *(see Broken Commands)*
+- **blufor** [A3 0.50]: `blufor` -> `Side` — Pre-defined variable for the blufor side.
+- **captive** — *(see Object Manipulation)*
+- **captiveNum** — *(see Object Manipulation)*
+- **civilian** [A3 0.50]: `civilian` -> `Side` — Pre-defined variable for the civilian side. When used in a format statement (`hint format ["%1", civilian]`), the string returned is `"CIV"`.
+- **countEnemy** [AG | A3 0.50]: `unit countEnemy others` -> `Number` — Count how many units in the array are considered enemy to the given unit.
+- **countFriendly** [AG | A3 0.50]: `unit countFriendly others` -> `Number` — Count how many units in the array are considered friendly to the given unit.
+- **countSide** [AG | A3 0.50]: `side countSide array` -> `Number` — Returns how many units in the given array belong to given side.
+- **countUnknown** [AG | A3 0.50]: `unit countUnknown others` -> `Number` — Count how many units in the array are unknown to the given unit.
+- **createCenter** [EG | A3 0.50]: `createCenter side` -> `Side` — Instanciate a Side center. A Side center is required to be able to create groups of this side...
+- **createSite** — *(see Broken Commands)*
+- **deleteCenter** [EG | A3 0.50]: `deleteCenter side` -> `Nothing` — In a nutshell, this command removes gaming Side (see createCenter). If a side has >0 Groups it cannot be deleted...
+- **east** [A3 0.50]: `east` -> `Side` — Pre-defined variable for the eastern side.
+- **faction** — *(see Object Manipulation)*
+- **getFriend** [AG | A3 0.50]: `side1 getFriend side2` -> `Number` — Returns if sides are friendly or hostile. For a value smaller than 0.6 it results in being enemy, otherwise it is friendly. See also Side Relations.
+- **independent** [A3 0.50]: `independent` -> `Side` — Pre-defined variable for the independent side.
+- **knowsAbout** — *(see Object Manipulation)*
+- **opfor** [A3 0.50]: `opfor` -> `Side` — Pre-defined variable for the opfor side.
+- **playerSide** [A3 0.50]: `playerSide` -> `Side` — Returns the player's side. This is valid even when the player controlled person is dead (a difference from side player)...
+- **resistance** [A3 0.50]: `resistance` -> `Side` — Pre-defined variable for the resistance side.
+- **scoreSide** — *(see Multiplayer)*
+- **setAirportSide** — *(see Roads and Airports)*
+- **setCaptive** — *(see Object Manipulation)*
+- **setFriend** [EG SE | A3 0.50]: `side1 setFriend [side2, value]` -> `Nothing` — Sets how friendly a side is with another. The friendliness is set for one side, not for the other. See also Side Relations...
+- **setSide** [A3 0.50]: `location setSide side` -> `Nothing` — Sets a location's side. The default side is Unknown. IMPORTANT: To change a *unit*'s side, see Notes.
+- **side** [AG | A3 0.50]: `side target` -> `Side` — Returns the side of a unit, vehicle, object or location. - side of a renegade soldier is sideEnemy - side of an empty vehicle is civilian - side of a crewed...
+- **sideAmbientLife** [A3 1.58]: `sideAmbientLife` -> `Side` — Returns side of ambient life, for example ambient life placed in Eden Editor.
+- **sideEmpty** [A3 1.58]: `sideEmpty` -> `Side` — Returns empty side, for example static buildings in Eden Editor.
+- **sideEnemy** [A3 0.50]: `sideEnemy` -> `Side` — The enemy side which is used for renegades. Units of this side are hostile to everyone...
+- **sideFriendly** [A3 0.50]: `sideFriendly` -> `Side` — The Friendly side - friendly to all, see Side Relations.
+- **sideLogic** [A3 0.50]: `sideLogic` -> `Side` — The Logic side. Side of Game Logics and Modules.
+- **sideUnknown** [A3 0.50]: `sideUnknown` -> `Side` — The unknown side. Used when the side of a unit is unknown, e.g. for spotted targets with insufficient information.
+- **west** [A3 0.50]: `west` -> `Side` — West (BLUFOR) side.
+- **WFSideText** [A3 0.50]: `WFSideText value` -> `String` — Returns the unlocalized text value of a side or an object's/group's side. | | | | | | | | | | | | |---|---|---|---|---|---|---|---|---|---|---| | Side |...
+
+## Sounds
+
+- **addMusicEventHandler** — *(see Event Handlers)*
+- **allEnv3DSoundSources** [A3 2.08]: `allEnv3DSoundSources` -> `Array<Object>` — Returns all environmental 3D sound sources (Objects) like trees and houses in camera vicinity.
+- **commandChat** — *(see Radio and Chat)*
+- **commandRadio** — *(see Radio and Chat)*
+- **createSoundSource** [AG EG | A3 0.50]: `createSoundSource [type, position, markers, placement]` -> `Object` — Creates a sound source of the given type (type is the name of the subclass of CfgVehicles which is pointing to the sound defined in CfgSFX)...
+- **createSoundSourceLocal** [AG EL | A3 2.18]: `see createSoundSource` -> `see createSoundSource` — Same as createSoundSource but with local effect - the created sound is not transferred to other clients.
+- **customRadio** — *(see Radio and Chat)*
+- **directSay** — *(see Radio and Chat)*
+- **enableAudioFeature** [AG EL | A3 1.64]: `enableAudioFeature [feature, enable]` -> `Boolean` ; `object enableAudioFeature [feature, enable]` -> `Boolean` [since arma3 2.14] — Get the state of **or** enable/disable an audio feature. Available features are `"lowpass"` and `"building_interior"`...
+- **enableEnvironment** — *(see Environment)*
+- **enableRadio** — *(see Radio and Chat)*
+- **enableSentences** — *(see Radio and Chat)*
+- **environmentEnabled** — *(see Environment)*
+- **environmentVolume** [A3 2.04]: `environmentVolume` -> `Number` — Returns the current environment volume (set by fadeEnvironment)
+- **fadeEnvironment** [EL | A3 2.04]: `time fadeEnvironment volume` -> `Nothing` — Changes the master environment volume smoothly within the given time and is different from enableEnvironment global mute option. The default volume is 1...
+- **fadeMusic** [EL | A3 0.50]: `time fadeMusic volume` -> `Nothing` — Changes the current music volume to the given value smoothly within the given time...
+- **fadeRadio** [EL | A3 0.50]: `time fadeRadio volume` -> `Nothing` — Changes the radio volume smoothly within the given time. NOTE: The player's in-game setting is not changed by this command: `Final Volume = Client Setting *...
+- **fadeSound** [EL | A3 0.50]: `time fadeSound volume` -> `Nothing` — Changes the sound volume smoothly within the given time. NOTE: The player's in-game setting is not changed by this command: `Final Volume = Client Setting *...
+- **fadeSpeech** [EL | A3 0.50]: `time fadeSpeech volume` -> `Nothing` — Changes the master speech volume smoothly within the given time. The default volume is 1.0...
+- **getAllEnv3DSoundControllers** [A3 2.08]: `getAllEnv3DSoundControllers object` -> `Array<Array>` — Returns an array containing the names and values of environmental 3D sound controllers, variables that can be used in simple expressions when configuring...
+- **getAllEnvSoundControllers** [A3 1.64]: `getAllEnvSoundControllers position` -> `Array<Array>` — Returns an array containing the names and values of environmental 2D sound controllers, variables that can be used in simple expressions when configuring...
+- **getAllSoundControllers** [A3 1.64]: `getAllSoundControllers vehicle` -> `Array<Array>` — Returns an array containing names and values of the sound controllers that can be used in simple expressions when configuring sounds.
+- **getAudioOptionVolumes** [A3 1.94]: `getAudioOptionVolumes` -> `Array` — Returns profile audio volumes.
+- **getCustomSoundController** [A3 1.86]: `getCustomSoundController [vehicle, controller]` -> `Number` — Returns current value set to the controller (see setCustomSoundController).
+- **getCustomSoundControllerCount** [A3 1.86]: `getCustomSoundControllerCount vehicle` -> `Number` — Returns current number of custom sound controllers supported by the engine for the given vehicle (currently 32)
+- **getEnv3DSoundController** [A3 2.08]: `object getEnv3DSoundController controller` -> `Number` — Returns value of the specified 3D controller, see getAllEnv3DSoundControllers.
+- **getEnvSoundController** [A3 1.64]: `position getEnvSoundController controller` -> `Number` — Returns value of the specified controller, see getAllEnvSoundControllers
+- **getMusicPlayedTime** [A3 1.78]: `getMusicPlayedTime` -> `Number` — Returns elapsed time in seconds for currently playing music track.
+- **getSoundController** [A3 1.64]: `vehicle getSoundController controller` -> `Number` — Returns value of the given sound controller.
+- **getSoundControllerResult** [A3 1.64]: `vehicle getSoundControllerResult config` -> `Number` — Returns the calculated value of simple expression defined in config. Config could be any config entry, even mission config entry...
+- **globalRadio** — *(see Radio and Chat)*
+- **groupRadio** — *(see Radio and Chat)*
+- **musicVolume** [A3 0.50]: `musicVolume` -> `Number` — Returns the current music volume (set by fadeMusic)
+- **onBriefingGroup** — *(see Briefing)*
+- **onBriefingNotes** [A3 0.50]: `onBriefingNotes soundName` -> `Nothing` — Select a sound declared in the Description.ext of the mission to be played the first time the Notes tab is selected in the briefing.
+- **onBriefingPlan** — *(see Event Handlers)*
+- **onBriefingTeamSwitch** — *(see Briefing)*
+- **pitch** — *(see Unit Identity)*
+- **playMusic** [EL | A3 0.50]: `playMusic musicName` -> `Nothing` ; `playMusic [musicName, start]` -> `Nothing` — Plays music defined in Description.ext's CfgMusic or config.cpp. If the *musicName* could not be found a message is logged into the .rpt file: `Music...
+- **playSound** [EL | A3 0.50]: `playSound soundName` -> `Object` ; `playSound [soundName, isSpeech, offset]` -> `Object` — Plays a sound from CfgSounds. Sound can be defined in missionConfigFile, configFile or campaignConfigFile.
+- **playSound3D** [AG EG | A3 0.50]: `playSound3D [filename, soundSource, isInside, soundPosition, volume, soundPitch, distance, offset, local, loop]` -> `Number` — Plays positional sound with given *filename* on every computer on network. To stop the sound use stopSound
+- **playSoundUI** [EL | A3 2.10]: `playSoundUI [sound, volume, soundPitch, isEffect, offset, loop]` -> `Number` — Plays given CfgSounds sound or a sound file given by file path through a dedicated UI sound channel unaffected by the global mixer volumes...
+- **preloadSound** [A3 0.50]: `preloadSound soundName` -> `Boolean` — Makes sure that a sound can start playing without any delay once it is needed. Command works in Arma 3 but might not be implemented in earlier Arma...
+- **radioVolume** [A3 0.50]: `radioVolume` -> `Number` — Returns the current radio volume (set by fadeRadio).
+- **removeAllMusicEventHandlers** — *(see Event Handlers)*
+- **removeMusicEventHandler** — *(see Event Handlers)*
+- **say** [AG EL | A3 0.50]: `from say sound` -> `Nothing` — Make unit say given sound. The sound is defined in CfgSounds. If the unit is a person, it will also perform the corresponding lipsync effect provided an...
+- **say2D** [AG EL | A3 0.50]: `from say2D sound` -> `Nothing` — Plays given sound in 2D.
+- **say3D** [AG EL | A3 0.50]: `from say3D sound` -> `Object` — Lets an object say given sound in 3D space. This allows broadcasting of positional music or sound from a source, without having to script a fade sound or music...
+- **setCustomSoundController** [A3 1.86]: `setCustomSoundController [vehicle, controller, value]` -> `Boolean` — Sets value of the specified custom sound controller to be used in simple expressions in config...
+- **setMusicEffect** [A3 0.50]: `trigger setMusicEffect track` -> `Nothing` ; `waypoint setMusicEffect track` -> `Nothing` — Defines a music track played on activation. If another track is playing already, this will stop it and start the new track...
+- **setMusicEventHandler** — *(see Event Handlers)*
+- **setPitch** — *(see Unit Identity)*
+- **setSoundEffect** [A3 0.50]: `trigger setSoundEffect [sound, voice, soundEnv, soundDet]` -> `Nothing` ; `waypoint setSoundEffect [sound, voice]` -> `Nothing` — Defines the different sound effects for a trigger or a waypoint. To stop any sound, deactivate the trigger (might take up to 0.5 seconds to stop) or delete the...
+- **setSpeaker** — *(see Unit Identity)*
+- **sideRadio** — *(see Radio and Chat)*
+- **soundParams** [A3 2.12]: `soundParams sound` -> `Array | Array<Number>` — Returns various params for the given sound. The sound has to be playing otherwise command returns empty array []...
+- **soundVolume** [A3 0.50]: `soundVolume` -> `Number` — Returns the current sound volume (set by fadeSound).
+- **speaker** — *(see Unit Identity)*
+- **speechVolume** [A3 2.04]: `speechVolume` -> `Number` — Returns the current speech volume (set by fadeSpeech)
+- **stopSound** [EL | A3 2.12]: `stopSound sound` -> `Nothing` — Terminates the given sound. If sound object provided, such as say3D and there is .lip file playback attached, this playback will also terminate.
+- **vehicleRadio** — *(see Radio and Chat)*
+
+## Stamina System
+
+- **allowSprint** [AL EL | A3 1.54]: `unit allowSprint state` -> `Nothing` — Force player to run/jog if set to false.
+- **enableAimPrecision** [A3 1.62]: `unit enableAimPrecision enable` -> `Nothing` — Set whether animation's aim precision affects weapon sway.
+- **enableFatigue** [AL EG | A3 0.50]: `unit enableFatigue enable` -> `Nothing` — Enables/Disables the person's fatigue.
+- **enableStamina** [AL EG | A3 1.54]: `unit enableStamina enabled` -> `Nothing` — Enable/disable stamina system
+- **forceWalk** [AL | A3 0.50]: `unit forceWalk value` -> `Nothing` — Forces unit to walk even if run or sprint is selected.
+- **getAimingCoef** [A3 1.62]: `getAimingCoef unit` -> `Number` — Get current aiming coefficient (higher ~ less precise, default is 1)
+- **getAnimAimPrecision** — *(see Animations)*
+- **getAnimSpeedCoef** — *(see Animations)*
+- **getCustomAimCoef** [AG | A3 1.54]: `getCustomAimCoef unit` -> `Number` — Returns aimPrecision from animation state with custom value that will directly affects weapon sway size and speed.
+- **getFatigue** [AG | A3 0.50]: `getFatigue unit` -> `Number` — Returns fatigue of given unit.
+- **getStamina** [A3 1.54]: `getStamina unit` -> `Number` — Get current stamina (~ seconds until depletion)
+- **getWeaponSway** [A3 1.62]: `getWeaponSway unit` -> `Number` — Returns current size of weapon sway of a given unit, in radians. This command may still return a value greater 0 even if sway was effectively set to 0 with...
+- **isAimPrecisionEnabled** [A3 1.54]: `isAimPrecisionEnabled unit` -> `Boolean` — Returns true if procedural aiming precision affects weapon sway.
+- **isForcedWalk** [A3 0.50]: `isForcedWalk unitName` -> `Boolean` — Returns true if player is forced to walk with forceWalk.
+- **isSprintAllowed** [AL | A3 1.54]: `isSprintAllowed unit` -> `Boolean` — Returns true if player is allowed to sprint
+- **isStaminaEnabled** [AG | A3 1.54]: `isStaminaEnabled unit` -> `Boolean` — Check if stamina depletion is enabled.
+- **setAnimSpeedCoef** — *(see Animations)*
+- **setCustomAimCoef** [AL EL | A3 1.54]: `unit setCustomAimCoef coef` -> `Nothing` — Set custom aim precision coefficient for weapon sway
+- **setFatigue** [AG EL | A3 0.50]: `unit setFatigue value` -> `Nothing` — Sets the person's fatigue, from 0 to 1.
+- **setStamina** [AL EL | A3 1.54]: `unit setStamina stamina` -> `Nothing` — Set units' stamina (seconds until depletion)
+- **setStaminaScheme** [A3 1.54]: `setStaminaScheme scheme` -> `Nothing` — Sets the scheme used for the Stamina system.
+
+## Strings
+
+- **+** (op: `+`) — *(see Math)*
+- **comment** [A3 0.50]: `comment text` -> `Nothing` — Defines a comment. See SQF Syntax - Comments to learn more about comments. WARNING: This command is evaluated during execution, and as such is infinitely slower...
+- **compile** [A3 0.50]: `compile expression` -> `Code` — Compiles String expression into Code.
+- **compileFinal** [A3 0.56]: `compileFinal expression` -> `Code | HashMap` — Compiles an expression / takes an existing HashMap and makes it final, preventing it from being modified or overwritten (by = assignation, publicVariable, set...
+- **composeText** [A3 0.50]: `composeText arguments` -> `Structured Text` — Creates a Structured Text by joining the given structured or plain text arguments.
+- **copyFromClipboard** — *(see System)*
+- **copyToClipboard** — *(see System)*
+- **count** — *(see Arrays)*
+- **diag_localized** [A3 2.04]: `diag_localized stringtable` -> `Array<String>` — Returns array with all localized keys from the given stringtable or the array of all stringtables names if empty string `""` is given...
+- **endl** [A3 1.70]: `endl` -> `String` — Creates a string containing a line break, similar to lineBreak for text. The name is inspired by c++ std::endl (**end** **l**ine)...
+- **find** [A3 0.50]: `array find element` -> `Number` ; `string find substring` -> `Number` [since arma3 1.28] ; `string find [substring, indexStart]` -> `Number` [since arma3 2.02] — Searches for an array element within an array or an ANSI string within an ANSI string. NOTE: **Arma 3:** If Unicode support is desired, see forceUnicode...
+- **forceUnicode** [A3 2.02]: `forceUnicode mode` -> `Anything` — List of the commands that work with forceUnicode - copyFromClipboard - copyToClipboard - count - find - in - insert - reverse - select - splitString - trim -...
+- **format** [A3 0.50]: `format [formatString, var1, var2, ...]` -> `String` — Composes a string containing other variables or other variable types. Converts any variable type to a string...
+- **formatText** [A3 0.50]: `formatText [format, argument1, argument2, ...]` -> `Structured Text` — Creates a Structured Text similar to format command.
+- **fromJSON** [A3 2.18]: `fromJSON jsonValue` -> `HashMap | Array | Number | String | Boolean | Nothing` — Obtain the game value from the provided [JSON](https://en.wikipedia.org/wiki/JSON)-formatted string.
+- **getTextWidth** — *(see GUI Control)*
+- **hint** — *(see Interaction)*
+- **hintC** — *(see Interaction)*
+- **hintSilent** — *(see Interaction)*
+- **image** [A3 0.50]: `image filename` -> `Structured Text` — Creates a structured text containing the given image. Use setAttributes to set additional attributes on the image.
+- **in** [A3 0.50]: `value in array` -> `Boolean` ; `unit in vehicle` -> `Boolean` ; `position in location` -> `Boolean` [since arma3 0.50] ; `needle in haystack` -> `Boolean` [since arma3 1.96] ; `key in hashMap` -> `Boolean` [since arma3 2.02] — Checks whether value is in array, unit is in vehicle, position is inside location or ANSI string is part of other ANSI string...
+- **insert** — *(see HashMap)*
+- **isLocalized** [A3 0.50]: `isLocalized stringName` -> `Boolean` — Checks whether given *stringName* is localized.
+- **joinString** [A3 1.50]: `array joinString separator` -> `String` — Joins *array* into String with provided *separator*. Array can be of mixed types, all elements will be converted to String prior to joining, but the fastest...
+- **lineBreak** [A3 0.50]: `lineBreak` -> `Structured Text` — Creates a structured text containing a line break.
+- **localize** [A3 0.50]: `localize stringName` -> `String` — Used to internationalise text messages. The provided translation key is looked up in Stringtable.xml (or Stringtable.csv).
+- **parseNumber** [A3 0.50]: `parseNumber value` -> `Number` — Parses the string, interpreting its content as a floating point number. IMPORTANT: This command does **not** work with strings representing hexadecimal numbers...
+- **parseSimpleArray** [A3 1.68]: `parseSimpleArray stringArray` -> `Array` — Converts given, formatted as simple array, String into a valid Array. Simple array is array consisting of Numbers, Strings, Booleans and Arrays of all of the...
+- **parseText** [A3 0.50]: `parseText text` -> `Structured Text` — Creates a structured text by parsing the given XML description. Do not use parseText when displaying a localized text from Stringtable.xml...
+- **select** — *(see Arrays)*
+- **setAttributes** [A3 0.50]: `text setAttributes [name1, value1, name2, value2, ...]` -> `Structured Text` — Returns a Structured Text created from the given structured text and sets attributes to the given values...
+- **splitString** [A3 1.50]: `str splitString delimiters` -> `Array<String>` — Splits the provided **ANSI** string into an array of tokens according to given delimiters. NOTE: For Unicode support, see forceUnicode.
+- **str** [A3 0.50]: `str value` -> `String` — Converts any value into a string, depending on its type. If an Object has a vehicleVarName, it is returned (see Example 4).
+- **text** — *(see Locations)*
+- **toArray** — *(see Arrays)*
+- **toFixed** — *(see Math)*
+- **toJSON** [A3 2.18]: `toJSON data` -> `String` — Converts data to [JSON](https://en.wikipedia.org/wiki/JSON).
+- **toLower** [A3 0.50]: `toLower string` -> `String` — Converts the supplied Unicode string to all lowercase characters. If the string doesn't have characters with codes > 255, use toLowerANSI.
+- **toLowerANSI** [A3 1.96]: `toLowerANSI string` -> `String` — Converts the supplied string to all lower case characters fast (could be 3× faster than toLower)...
+- **toString** [A3 0.50]: `toString array` -> `String` ; `toString code` -> `String` [since arma3 2.02] — Converts the supplied Array of Numbers into a String through [Unicode](https://en.wikipedia.org/wiki/Unicode) characters representation conversion, or provided...
+- **toUpper** [A3 0.50]: `toUpper string` -> `String` — Converts the supplied Unicode string to all uppercase characters. If the string doesn't have characters with codes > 255, use toUpperANSI.
+- **toUpperANSI** [A3 1.96]: `toUpperANSI string` -> `String` — Converts the supplied string to all upper case characters fast (could be 3x faster than toUpper)...
+- **trim** [A3 2.02]: `trim stringValue` -> `String` ; `string trim [chars, where]` -> `String` — Trims a string.
+
+## Strings - Regular Expression
+
+- **regexFind** [A3 2.06]: `haystack regexFind [pattern, startOffset]` -> `Array<Array<Array>>` — Searches in a string with a regular expression. NOTE: See Arma 3: Regular Expressions.
+- **regexMatch** [A3 2.06]: `haystack regexMatch pattern` -> `Boolean` — Returns whether the *haystack* matches the *pattern*.
+- **regexReplace** [A3 2.06]: `haystack regexReplace [pattern, replaceString]` -> `String` — Searches given *haystack* with given *pattern* and replaces all matches with given *replaceString*.
+
+## Structured Text
+
+- **composeText** — *(see Strings)*
+- **ctrlSetStructuredText** — *(see GUI Control)*
+- **formatText** — *(see Strings)*
+- **hint** — *(see Interaction)*
+- **hintC** — *(see Interaction)*
+- **hintSilent** — *(see Interaction)*
+- **image** — *(see Strings)*
+- **lineBreak** — *(see Strings)*
+- **parseText** — *(see Strings)*
+- **setAttributes** — *(see Strings)*
+- **text** — *(see Locations)*
+
+## System
+
+- **addLiveStats** [A3 0.50]: `unit addLiveStats score` -> `Nothing` — Adds score to the Xbox Live Statistics score for the given unit (or the commander unit of the given vehicle).
+- **allExtensions** [A3 2.18]: `allExtensions` -> `Array<HashMap>` — Returns information about all loaded Extensions
+- **armoryPoints** [A3 0.50]: `armoryPoints` -> `Number` — Returns, stored in [USERNAME].ArmaXProfile, value of *armoryPoints* entry. If the entry doesn't exist, it returns 0.
+- **benchmark** [A3 0.50]: `benchmark` -> `Number` — Returns the value of "3D Performance" in OFP Preferences (flashpoint.cfg). This can be used to estimate the computer performance to adapt CPU and GPU demanding...
+- **buldozer_enableRoadDiag** [A3 1.26]: `buldozer_enableRoadDiag enable` -> `Nothing` — Enables road diagnostics in buldozer.
+- **buldozer_isEnabledRoadDiag** [A3 1.26]: `buldozer_isEnabledRoadDiag` -> `Boolean` — Returns if road diagnostics are enabled in buldozer.
+- **buldozer_loadNewRoads** [A3 0.50]: `buldozer_loadNewRoads path` -> `Boolean` — Generates new roads. Working only in buldozer.
+- **buldozer_reloadOperMap** [A3 0.50]: `buldozer_reloadOperMap` -> `Nothing` — Reload oper map visible in costMap diag tool. Working only in buldozer.
+- **calculatePlayerVisibilityByFriendly** [A3 1.84]: `calculatePlayerVisibilityByFriendly calculate` -> `Nothing` — Sets if friendly units will calculate player's visibility or not. Default value is false.
+- **callExtension** [A3 0.50]: `extension callExtension function` -> `String` ; `extension callExtension [function, arguments]` -> `Array` [since arma3 1.68] — Calls custom .dll also known as Extension. The name of the extension is the name of the extension .dll without ".dll" part (or without "_x64.dll" part on 64-bit...
+- **cheatsEnabled** [A3 0.50]: `cheatsEnabled` -> `Boolean` — Checks whether cheats are enabled (whether the designers' version is running).
+- **compileScript** [A3 2.02]: `compileScript [path, final, prefixHeader]` -> `Code` — This command is an alias for `compile(Final) (prefixHeader + preprocessFileLineNumbers path)`. See description of preprocessFileLineNumbers for more details...
+- **completedFSM** [A3 0.50]: `completedFSM fsmHandle` -> `Boolean` — Checks whether the given FSM is completed. The FSM handle is the number returned by the execFSM command.
+- **connectToServer** [A3 2.00]: `connectToServer [ip, port, password]` -> `Nothing` — Connects the client to the provided server. NOTE: - only works on the Main Menu. - must be executed from UI context, such as *onButtonDown* or similar events...
+- **copyFromClipboard** [A3 0.50]: `copyFromClipboard` -> `String` — Return ANSI content of the (text) clipboard. If Unicode support is desired, see forceUnicode.
+- **copyToClipboard** [SE | A3 0.50]: `copyToClipboard text` -> `Nothing` — Copies ANSI text string to the clipboard. If Unicode support is desired, see forceUnicode.
+- **currentNamespace** — *(see Namespaces)*
+- **distributionRegion** [A3 0.50]: `distributionRegion` -> `Number` — Returns the numerical index for the distribution region of this copy of Armed Assault. 1. USA 1. Rest of the world
+- **enableCaustics** [A3 0.50]: `enableCaustics bool` -> `Nothing` — Enable/disable caustics drawing.
+- **enableSatNormalOnDetail** [A3 1.00]: `enableSatNormalOnDetail state` -> `Nothing` — Enables/Disables satellite normal map or detail maps.
+- **endLoadingScreen** [EL | A3 0.50]: `endLoadingScreen` -> `Nothing` — Finishes loading screen started by startLoadingScreen. NOTE: **Arma 3:** - Use BIS_fnc_endLoadingScreen to prevent potential usage conflicts...
+- **exportLandscapeXYZ** [A3 0.50]: `exportLandscapeXYZ filename` -> `Nothing` — Exports landscape as XYZ file. WARNING: Not available in Retail Version!
+- **finishMissionInit** [A3 0.50]: `finishMissionInit` -> `Nothing` — Finish world initialisation before mission is launched.
+- **freeExtension** [A3 2.12]: `freeExtension extension` -> `Boolean | Nothing` — Unloads given extension loaded previously with callExtension so that extension developer could rapidly tweak developed extension without restarting the game...
+- **getCalculatePlayerVisibilityByFriendly** [A3 1.84]: `getCalculatePlayerVisibilityByFriendly` -> `Boolean` — Returns true if visibility of player by friendly units is calculated.
+- **getFieldManualStartPage** [A3 1.18]: `getFieldManualStartPage display` -> `Array` — Returns array of the starting topic and hint the given field manual should display.
+- **getMissionOptions** [A3 2.18]: `getMissionOptions` -> `HashMap` — Returns various mission options
+- **getMissionPath** [A3 1.96]: `getMissionPath filename` -> `String` — Returns mission root plus the filename in a form of filepath to be used with commands requiring absolute path such as playSound3D, drawIcon3D...
+- **getObjectViewDistance** [A3 1.48]: `getObjectViewDistance` -> `Array` — Gets the values of rendering distances of objects and shadows.
+- **getPiPViewDistance** [EL | A3 2.08]: `getPiPViewDistance` -> `Number` — Get the set PiP (Picture-in-Picture) view distance (that can be set by setPiPViewDistance).
+- **getResolution** [A3 0.50]: `getResolution` -> `Array` — Returns an array containing all information about current client screen resolution. NOTE: **Arma 3:** **Render resolution** is not returned by this command...
+- **getShadowDistance** [A3 1.00]: `getShadowDistance` -> `Number` — Gets the shadows rendering distance.
+- **getStatValue** [A3 1.18]: `getStatValue name` -> `Number` — Returns value of the given stat. A list of possible StatNames can be found here: Arma 3: Stat Names
+- **getSteamFriendsServers** [A3 2.00]: `getSteamFriendsServers` -> `Array<Array<String>>` — Returns servers information of Steam friends currently playing the game.
+- **getTerrainGrid** [A3 1.60]: `getTerrainGrid` -> `Number` — A getter for setTerrainGrid, returns the current terrain grid.
+- **getTextureInfo** [A3 2.06]: `getTextureInfo texture` -> `Array` ; `getTextureInfo [texture, sizeH]` -> `Array` [since arma3 2.22] — Return texture information - resolution in pixels (mipmap level 0) and average colour. Multiply the pixel values by pixelW and pixelH to get screen coordinates.
+- **getVideoOptions** [A3 2.12]: `getVideoOptions` -> `HashMap` — Obtain the current system's video settings.
+- **isAutotest** [A3 1.24]: `isAutotest` -> `Boolean` — Returns true if game was started with autotest parameter
+- **isFilePatchingEnabled** [A3 1.56]: `isFilePatchingEnabled` -> `Boolean` — Returns true if file patching is enabled otherwise false
+- **isGameFocused** [A3 1.96]: `isGameFocused` -> `Boolean` — Returns the state of game focus changed by pressing <kbd>Alt</kbd> + <kbd>↹ Tab</kbd> or similar action.
+- **isGamePaused** [A3 1.96]: `isGamePaused` -> `Boolean` — Returns the state of game simulation. Simulation can get paused by pressing <kbd>Alt</kbd> + <kbd>↹ Tab</kbd> or a system dialog opening (e.g...
+- **isPiPEnabled** [A3 0.50]: `isPiPEnabled` -> `Boolean` — Returns whether Picture-In-Picture video option (Render to Texture) is enabled or not.
+- **isStreamFriendlyUIEnabled** [A3 0.70]: `isStreamFriendlyUIEnabled` -> `Boolean` — Returns the status of STREAM FRIENDLY UI setting in UI (OPTIONS >> GAME >> GENERAL >> STREAM FRIENDLY UI).
+- **keyImage** [A3 0.50]: `keyImage dikCode` -> `Structured Text` — Returns a structured text, containing an image or name (if no image is found) of the button, on the keyboard, mouse or joystick, with the given code.
+- **keyName** [A3 0.50]: `keyName dikCode` -> `String` — Returns the name of a button with extra quotation marks (on the keyboard, mouse or joystick) with the given code.
+- **language** [A3 0.50]: `language` -> `String` — Returns current game language.
+- **libraryCredits** [A3 0.50]: `libraryCredits` -> `Array` — Returns the credits for the libraries used by the game.
+- **libraryDisclaimers** [A3 0.50]: `libraryDisclaimers` -> `Array` — Returns the library disclaimers.
+- **openSteamApp** [A3 1.78]: `openSteamApp appID` -> `Boolean` — Opens a Steam application, returns false if it was not possible to run the application.
+- **openYoutubeVideo** [A3 1.22]: `openYoutubeVideo youTubeUrl` -> `Boolean` — Opens Steam overlay with given YT video. Video URL is the end part of the YT URL, starting with **watch?v=...**...
+- **playMission** [A3 0.50]: `playMission [campaign, mission, skipBriefing]` -> `Nothing` — The mission is launched (from the main menu).
+- **playScriptedMission** [A3 0.50]: `playScriptedMission [world, expression, config, ignoreChildWindow]` -> `Nothing` — Load the given world, launch an empty mission, and execute the given expression. If provided, *config* can reference to the config entry, replacing...
+- **preprocessFile** [A3 0.50]: `preprocessFile fileName` -> `String` — Reads and processes the content of the specified file. Preprocessor is C-like, supports comments using `//` or `/*` and `*/` and PreProcessor Commands...
+- **preprocessFileLineNumbers** [A3 0.50]: `preprocessFileLineNumbers fileName` -> `String` — Returns the preprocessed content of the given file. The preprocessor is C-like, it supports comments using /* */ and PreProcessor Commands...
+- **productVersion** [A3 0.50]: `productVersion` -> `Array` — Returns the product's friendly name, identifier, version and build number. NOTE: **Arma 3:** The command has been upgraded to also returns branch identifier...
+- **profileName** [A3 0.50]: `profileName` -> `String` — Returns currently chosen user profile name. For Steam profile name see profileNameSteam.
+- **profileNameSteam** [A3 1.46]: `profileNameSteam` -> `String` — Returns name of the current Steam profile. For currently chosen user profile name see profileName
+- **progressLoadingScreen** [EL | A3 0.50]: `progressLoadingScreen progress` -> `Nothing` — If loading screen is shown, sets progress bar to the given value (interval is from 0 to 1])...
+- **requiredVersion** [A3 0.50]: `requiredVersion version` -> `Boolean` — Check if version of application is available. If the current version is older than the required one, a warning message is shown and false is returned...
+- **reversedMouseY** [A3 0.50]: `reversedMouseY` -> `Boolean` — Returns true if mouse vertical axe is inverted.
+- **runInitScript** [EL | A3 0.50]: `runInitScript` -> `Nothing` — Fades in mission screen and re-executes init.sqf and init.sqs scripts. In Eden Editor the code inside the "Init" mission attribute is executed.
+- **saveJoysticks** [A3 0.50]: `saveJoysticks` -> `Nothing` — Saves joysticks key mappings into the joysticks.cfg file. Engine add these joysticks to the Joystick Scheme mapping dialog in options controls section.
+- **screenshot** [A3 1.60]: `screenshot filename` -> `Boolean` — | Post-Process Effect | Active in<br>screenshot | |---|---| | ColorInversion | ✗ | | FilmGrain | ✗ | | ColorCorrections | ✗ | | DynamicBlur | ✓ | |...
+- **setArmoryPoints** [A3 0.50]: `setArmoryPoints points` -> `Nothing` — Stores passed number into [USERNAME].ArmaXProfile file, where it assigns it as a value to *armoryPoints* entry. If entry doesn't exist, it is created.
+- **setDetailMapBlendPars** [EL | A3 1.02]: `setDetailMapBlendPars [fullDetail, noDetail]` -> `Nothing` — Sets the detail texture map blend pars. Allows for smooth transition between detailed and undetailed terrain texture at distance...
+- **setFSMVariable** [A3 0.50]: `handle setFSMVariable [name, value]` -> `Nothing` — Set variable to given value in the variable space of given FSM. The FSM handle is the number returned by the execFSM command.
+- **setHorizonParallaxCoef** — *(see Camera Control)*
+- **setMissionOptions** [EL | A3 2.18]: `setMissionOptions options` -> `Nothing` — Sets various mission options. The options are automatically reset between missions and are saved/restored with the save system...
+- **setObjectViewDistance** [EL | A3 0.50]: `setObjectViewDistance objectDistance` -> `Nothing` ; `setObjectViewDistance [objectDistance, shadowDistance]` -> `Nothing` — Sets the rendering distance of objects and shadows.
+- **setPiPViewDistance** [EL | A3 2.08]: `setPiPViewDistance distance` -> `Nothing` — Set the PiP (Picture-in-Picture) view distance. This has no impact if PiP is disabled (see isPiPEnabled).
+- **setShadowDistance** [EL | A3 0.50]: `setShadowDistance value` -> `Nothing` — Sets the shadows rendering distance.
+- **setStatValue** [A3 1.18]: `setStatValue [name, value]` -> `Boolean` — Sets a value to a given stat. A list of possible StatNames can be found here: Arma 3: Stat Names Its important to note that most Stats are restricted to scripts...
+- **setSystemOfUnits** [EL | A3 0.50 | BROKEN]: `setSystemOfUnits value` -> `Nothing` — Set system of units. This will only impact gauges from advanced flight model. IMPORTANT: This command is buggy: any value other than 0 (metric) will display...
+- **setTerrainGrid** [EL | A3 0.50]: `setTerrainGrid grid` -> `Nothing` — Sets the desired terrain resolution in meters.
+- **setViewDistance** [EL | A3 0.50]: `setViewDistance distance` -> `Nothing` — Set rendering distance. Setting view distance to <= 0 resets the value to the client's options (set in `Options → Video → General → Visibility → Overall`)...
+- **squadParams** — *(see Object Manipulation)*
+- **startLoadingScreen** [A3 0.50]: `startLoadingScreen [text, resource]` -> `Nothing` — Shows loading screen with the given text, using the given resource. While loading screen is shown, simulation and scene drawing is disabled, user control is...
+- **steamGameRecordingEvent** [A3 2.20]: `steamGameRecordingEvent parameters` -> `String` — Triggers a [Steam Timeline](https://partner.steamgames.com/doc/features/timeline) event within the [Game...
+- **supportInfo** [A3 0.50]: `supportInfo mask` -> `Array<String>` — Creates a list of supported operators and type. Each field of array has the format: "x:name" Where x can be: - 't' - type - 'n' - nullar operator - 'u' - unary...
+- **systemOfUnits** [A3 0.50]: `systemOfUnits` -> `Number` — Returns the currently selected system of units. - 0: Metric - 1: Mixed (ground vehicles use Metric / air vehicles use Imperial) - 2: Imperial
+- **unlockAchievement** — *(see Broken Commands)*
+- **useAIOperMapObstructionTest** [A3 1.64 | diag]: `useAIOperMapObstructionTest state` -> `Nothing` — Toggle secondary obstruction test on road paths.
+- **viewDistance** [A3 0.50]: `viewDistance` -> `Number` — Returns the rendering distance.
+- **webRequest** [A3 2.24 | dev]: `webRequest request` -> `Script Handle` — Create a web request returning an SQF promise, allowing communication with web servers in game. NOTE: See WebAPI for a full tutorial.
+
+## Team Switch
+
+- **addSwitchableUnit** [A3 0.50]: `addSwitchableUnit unit` -> `Nothing` — Adds a unit to the list of units available for Team Switch. Units marked as playable in editor are automatically switchable...
+- **enableTeamSwitch** [A3 0.50]: `enableTeamSwitch enable` -> `Nothing` — Enable / disable Team Switch. The default setting is enabled.
+- **onBriefingTeamSwitch** — *(see Briefing)*
+- **onTeamSwitch** [A3 0.50 | DEPRECATED]: `onTeamSwitch commandset` -> `Nothing` — Defines an action performed when the team switch is finished. Commandset receives the following special variables: *_from* object previous unit, *_to* object...
+- **removeSwitchableUnit** [A3 0.50]: `removeSwitchableUnit unitName` -> `Nothing` — Remove a unit from the list of units available for Team Switch.
+- **switchableUnits** — *(see Multiplayer)*
+- **teamSwitch** [A3 0.50]: `teamSwitch` -> `Nothing` — Invoke the Team Switch dialog (force it even when conditions are not met). There has to be at least one playable unit for team switch to work, and for this...
+- **teamSwitchEnabled** [A3 0.50]: `teamSwitchEnabled` -> `Boolean` — Check if Team Switch is currently enabled. Team Switch is enabled by default.
+
+## Teams
+
+- **addResources** [AG EL | A3 0.50]: `teamMember addResources [resource1, resource2, ...]` -> `Nothing` — Adds resources to a team member.
+- **addTeamMember** [AL EL | A3 0.50]: `team addTeamMember member` -> `Nothing` — Add given member to given team. Effect is local, unless both member and team are local to PC on which command is executed, then effect is global...
+- **agent** [A3 0.50]: `agent teamMember` -> `Object` — Return a person for a given agent.
+- **agents** [A3 0.50]: `agents` -> `Array<Team Member>` — Return a list of agents in the current mission.
+- **createTask** — *(see Briefing)*
+- **createTeam** [A3 0.50]: `createTeam [type, name]` -> `Team Member` — Creates a Team and names it.
+- **currentTasks** — *(see Briefing)*
+- **deleteResources** [AG EL | A3 0.50]: `teamMember deleteResources resources` -> `Nothing` — Delete (unregister) resources of the team member. Resources are deleted in the order they were added. Case insensitive.
+- **deleteTeam** [A3 0.50]: `deleteTeam team` -> `Nothing` — Destroy given team.
+- **isAgent** [A3 0.50]: `isAgent teamMember` -> `Boolean` — Check if team member is an agent.
+- **members** [A3 0.50]: `members team` -> `Array` — Return a list of members in given team.
+- **registeredTasks** — *(see Briefing)*
+- **registerTask** — *(see Briefing)*
+- **removeTeamMember** [AL EL | A3 0.50]: `team removeTeamMember member` -> `Nothing` — Remove given member from given team. Effect is local, unless both member and team are local to PC on which command is executed, then effect is global.
+- **resources** [AG EL | A3 0.50]: `resources member` -> `Array` — Returns the resources of a team member. Results are local to the PC on which command was executed.
+- **sendTask** — *(see Briefing)*
+- **setLeader** [AL EL | A3 0.50]: `team setLeader leader` -> `Nothing` — IMPORTANT: To set a Group leader, see selectLeader. Set the leader of the given Team...
+- **teamMember** [A3 0.50]: `teamMember person` -> `Team Member` — Return an agent for given person.
+- **teamMemberNull** [A3 0.50]: `teamMemberNull` -> `Team Member` — A non-existent Team Member. To compare non-existent team members use isNull or isEqualTo: `teamMemberNull == teamMemberNull; // false isNull teamMemberNull; //...
+- **teamName** [A3 0.50]: `teamName team` -> `String` — Return a name of given team.
+- **teams** [A3 0.50]: `teams` -> `Array<Team Member>` — Return a list of teams in the current mission.
+- **teamType** [A3 0.50]: `teamType team` -> `String` — Returns a type of given team.
+
+## Time
+
+- **accTime** [A3 0.50]: `accTime` -> `Number` — Returns the current simulation acceleration factor.
+- **dayTime** — *(see Environment)*
+- **diag_deltaTime** — *(see Diagnostic)*
+- **diag_tickTime** — *(see Diagnostic)*
+- **estimatedEndServerTime** [A3 0.50]: `estimatedEndServerTime` -> `Number` — Estimated end of MP game in seconds converted to serverTime.
+- **estimatedTimeLeft** [EG SE | A3 0.50]: `estimatedTimeLeft seconds` -> `Nothing` — Sets the estimated time left in the game that is shown in the "Game in progress" screen or in the master browser...
+- **serverTime** [EG | A3 0.50]: `serverTime` -> `Number` — Returns the time since latest server (re)start in seconds. IMPORTANT: The time returned is different to the time returned by time and diag_tickTime commands on...
+- **setAccTime** [A3 0.50]: `setAccTime accFactor` -> `Nothing` — Set simulation acceleration coefficient. May also be used to slow time in cutscenes.
+- **setTimeMultiplier** [EG SE | A3 1.26]: `setTimeMultiplier value` -> `Nothing` — Sets a time multiplier for in-game time. The command range is capped at 0.1 - 120 to avoid performance problems.
+- **skipTime** [SE | A3 0.50]: `skipTime duration` -> `Nothing` — Jumps the specified number of hours forward or backward. The time of day and tides are adjusted, but no changes are made to any units...
+- **systemTime** [A3 2.00]: `systemTime` -> `Array<Number>` — Returns system time.
+- **systemTimeUTC** [A3 2.00]: `systemTimeUTC` -> `Array` — Returns systemTime according to **U**niversal **T**ime **C**oordinated time scale.
+- **time** [A3 0.50]: `time` -> `Number` — Returns time elapsed since mission started (in seconds). The value is different on each client. If you need unified time, use serverTime...
+- **timeMultiplier** [A3 1.26]: `timeMultiplier` -> `Number` — Returns the value set with setTimeMultiplier.
+- **uiTime** [A3 2.20]: `uiTime` -> `Number` — Returns UI time elapsed since mission started (in seconds). Unlike time the uiTime does not stop when game is paused.
+
+## Triggers
+
+- **createTrigger** [A3 0.50]: `createTrigger [type, position, makeGlobal]` -> `Object` — Creates a trigger of the given type and at the given position. The type must be a class name in *CfgNonAIVehicles* or *CfgVehicles* with `simulation =...
+- **inArea** [A3 1.58]: `position inArea area` -> `Boolean` ; `position inArea [center, a, b, angle, isRectangle, c, usePosWorld]` -> `Boolean` — Checks whether given position or object is inside given area. Use inAreaArray to check multiple positions/objects within area...
+- **inAreaArray** [A3 1.66]: `positions inAreaArray area` -> `Array<Object | Position>` ; `positions inAreaArray [centre, a, b, angle, isRectangle, c, usePosWorld]` -> `Array<Object | Position>` ; `positions inAreaArray [pos1, pos2, pos3,...]` -> `Array<Object | Position>` [since arma3 2.20] — Returns given list of Objects and/or Positions that are in the given area, area defined by a trigger, marker, location or array...
+- **inAreaArrayIndexes** [A3 2.14]: `positions inAreaArrayIndexes area` -> `Array<Number>` ; `positions inAreaArrayIndexes [centre, a, b, angle, isRectangle, c, usePosWorld]` -> `Array<Number>` ; `positions inAreaArrayIndexes [pos1, pos2, pos3,...]` -> `Array<Number>` — Returns indices of positions that are within the provided area. IMPORTANT: Unlike inAreaArray, all positions sent to this command are treated as PositionASL but...
+- **list** [AG EL | A3 0.50]: `list trigger` -> `Nothing | Array<Object>` — List of units that would activate given Trigger. It returns nothing before the simulation started, i.e. in (undelayed) init.sqf files...
+- **setEffectCondition** [A3 0.50]: `trigger setEffectCondition statement` -> `Nothing` ; `waypoint setEffectCondition statement` -> `Nothing` — The statement is executed when the trigger or waypoint is activated and the effects are launched depending on the result...
+- **setMusicEffect** — *(see Sounds)*
+- **setRadioMsg** [EL | A3 0.50]: `index setRadioMsg text` -> `Nothing` — Sets radio trigger menu title text (0 -> 0 -> map radio). Use "NULL" to disable radio slot. Use "" to restore default title...
+- **setSoundEffect** — *(see Sounds)*
+- **setTitleEffect** [A3 0.50]: `triggerOrWaypoint setTitleEffect [type, effect, text]` -> `Nothing` — Defines the title effect to show on activation via [Type, Effect, Text] where 'Type' The title effect does not disappear on deactivation, this should be done...
+- **setTriggerActivation** [AG EL | A3 0.50]: `trigger setTriggerActivation [by, type, repeating, persistent]` -> `Nothing` — Defines the trigger activation type. See ArmA:Mission Editor - Triggers for a thorough overview of triggers and its fields for activation, effects, etc.
+- **setTriggerArea** [AG EL | A3 0.50]: `trigger setTriggerArea [a, b, angle, isRectangle, c]` -> `Nothing` — Defines the area monitored by the given trigger. The area could be either rectangular or elliptical...
+- **setTriggerInterval** [AG EL | A3 1.98]: `trigger setTriggerInterval interval` -> `Nothing` — Sets the interval in seconds for trigger condition check. NOTE: Triggers are configured to check condition approx. every 0.5 second by default...
+- **setTriggerStatements** [AG EL | A3 0.50]: `trigger setTriggerStatements [condition, activation, deactivation]` -> `Nothing` — Defines trigger condition, activation and deactivation statements. Trigger condition has to return Boolean...
+- **setTriggerText** [AG EL | A3 0.50]: `trigger setTriggerText text` -> `Nothing` — Sets the text label attached to the trigger object. This is used for example as a radio slot label for radio activated triggers.
+- **setTriggerTimeout** [AG EL | A3 0.50]: `trigger setTriggerTimeout [min, mid, max, interruptable]` -> `Nothing` — Defines the time between condition satisfaction and trigger activation (randomly from min to max, with an average value mid)...
+- **setTriggerType** [AG EL | A3 0.50]: `trigger setTriggerType action` -> `Nothing` — Sets the type of action processed by the trigger after activation (no action, a waypoints switch or an end of mission): - `"NONE"` - `"EAST G"` - Guarded by...
+- **synchronizedTriggers** [A3 0.50]: `synchronizedTriggers waypoint` -> `Array<Object>` — Returns the list of triggers synchronized with a given waypoint.
+- **synchronizedWaypoints** — *(see Waypoints)*
+- **synchronizeTrigger** [A3 0.50]: `trigger synchronizeTrigger waypoints` -> `Nothing` — Synchronizes the trigger with zero or more waypoints.
+- **synchronizeWaypoint** — *(see Waypoints)*
+- **triggerActivated** [AG | A3 0.50]: `triggerActivated trigger` -> `Boolean` — Returns true if the trigger has been activated.
+- **triggerActivation** [AG | A3 0.50]: `triggerActivation trigger` -> `Array` — Returns trigger activation. IMPORTANT: The trigger could be local or remote but the result returned by this command will be for the trigger activation set up...
+- **triggerArea** [AG | A3 0.50]: `triggerArea trigger` -> `Array` — Returns currently monitored trigger area. Since Arma 3 v1.60, the command returns 3rd dimension for the monitored area...
+- **triggerAttachedVehicle** [AG | A3 0.50]: `triggerAttachedVehicle trigger` -> `Object` — Returns vehicle attached to the trigger (for example using triggerAttachVehicle)...
+- **triggerAttachObject** [A3 0.50]: `triggerName triggerAttachObject objectId` -> `Nothing` — Assigns a static object to the trigger. The activation source is changed to "STATIC".
+- **triggerAttachVehicle** [AG EL | A3 0.50]: `triggerName triggerAttachVehicle objects` -> `Nothing` — Specifies the entity which will activate the selected trigger. - If **[]** is given, the trigger is decoupled from the assigned vehicle (example 2)...
+- **triggerInterval** [AG | A3 1.98]: `triggerInterval trigger` -> `Number` — Returns trigger condition check frequency in seconds. IMPORTANT: The trigger could be local or remote but the result returned by this command will be for the...
+- **triggerStatements** [AG | A3 0.50]: `triggerStatements trigger` -> `Array` — Returns trigger statements.
+- **triggerText** [AG | A3 0.50]: `triggerText trigger` -> `String` — Returns trigger text.
+- **triggerTimeout** [AG | A3 0.50]: `triggerTimeout trigger` -> `Array` — Returns trigger timeout. IMPORTANT: The trigger could be local or remote but the result returned by this command will be for the trigger timeout set up locally...
+- **triggerTimeoutCurrent** [AG | A3 1.08]: `triggerTimeoutCurrent trigger` -> `Number` — Returns current timeout of the given trigger or -1 if countdown is not in progress...
+- **triggerType** [AG | A3 0.50]: `triggerType trigger` -> `String` — Returns the trigger type. IMPORTANT: The trigger could be local or remote but the result returned by this command will be for the trigger type set up locally on...
+
+## Turrets
+
+- **addMagazinesTurret** [AL EG | A3 2.20]: `vehicle addMagazinesTurret [magazineName, turretPath, quantity]` -> `Nothing` — Adds given number of a magazine to the given turret. Use turret path `[-1]` for driver's turret.
+- **addMagazineTurret** [AL EG | A3 0.50]: `vehicle addMagazineTurret [magazineName, turretPath, ammoCount]` -> `Nothing` — Adds a magazine to the turret. Use turret path `[-1]` for driver's turret. IMPORTANT: Invalid combinations may be created by using this command, for example by...
+- **addWeaponTurret** [AL EG | A3 1.32]: `vehicle addWeaponTurret [weaponName, turretPath]` -> `Nothing` — Adds a weapon to the turret. Use turret path [-1] for driver's turret.
+- **allTurrets** [A3 1.34]: `allTurrets vehicle` -> `Array<Turret Path>` ; `allTurrets [vehicle, includeFFV]` -> `Array<Turret Path>` — Returns array of available turret paths from vehicle object. NOTE: - to look up turrets from config, use BIS_fnc_allTurrets - to get config from turret path...
+- **assignAsTurret** [A3 0.50]: `unit assignAsTurret [vehicle, turretPath]` -> `Nothing` — Assigns the soldier to turret. NOTE: See AI Group Vehicle Management for more information.
+- **currentMagazineDetailTurret** [A3 1.12]: `vehicle currentMagazineDetailTurret turretPath` -> `String` — Returns the class name of currently used magazine on specified turret. Use turret path [-1] for driver's turret...
+- **currentMagazineTurret** [A3 1.12]: `vehicle currentMagazineTurret turretPath` -> `String` — Returns the name of the type of the currently using magazine on specified turret. Use turret path [-1] for driver's turret...
+- **currentWeaponTurret** [A3 1.12]: `vehicle currentWeaponTurret turretPath` -> `String` — Returns the name of the currently selected weapon on specified turret. Use turret path [-1] for driver's turret.
+- **directionStabilizationEnabled** — *(see Camera Control)*
+- **enableDirectionStabilization** — *(see Camera Control)*
+- **enableGunStabilization** — *(see Camera Control)*
+- **enablePersonTurret** [A3 1.34]: `vehicle enablePersonTurret [turretPath, enable]` -> `Nothing` — Enables or disables firing from a vehicle cargo position. To get the turret path use assignedVehicleRole or getCargoIndex command.
+- **getTurretLimits** [AG | A3 2.12]: `vehicle getTurretLimits turret` -> `Array` — Returns the rotation and elevation limits for the given turret.
+- **getTurretOpticsMode** [AL | A3 2.10]: `getTurretOpticsMode obj` -> `Number` ; `obj getTurretOpticsMode turretPath` -> `Number` — Get the current optics mode of the optics in the turret occupied by the specified unit...
+- **loadMagazine** — *(see Weapons)*
+- **lockedTurret** [A3 0.50]: `vehicle lockedTurret turretPath` -> `Boolean` — Check whether gunner position of the vehicle turret is locked.
+- **lockTurret** [AL EG | A3 0.50]: `vehicle lockTurret [turretPath, lock]` -> `Nothing` — Lock the gunner position of the vehicle turret. This command will remove user "get in" action (not "get out") but will also stop player getting into vehicle via...
+- **magazinesAllTurrets** [AG | A3 1.52]: `magazinesAllTurrets vehicle` -> `Array<Array>` ; `magazinesAllTurrets [vehicle, excludePersonTurrets]` -> `Array<Array>` [since arma3 2.08] — Returns all magazines (including empty) from all vehicle turrets (including driver turret [-1]) and their ammo counts...
+- **magazinesTurret** [AG | A3 0.50]: `vehicle magazinesTurret turretPath` -> `Array<String>` ; `vehicle magazinesTurret [turretPath, includeEmpty]` -> `Array<String>` [since arma3 2.02] — Returns all magazines of given turret. Use turret path [-1] for driver's turret. Alternatively, use magazinesAllTurrets...
+- **magazineTurretAmmo** [A3 1.34]: `vehicle magazineTurretAmmo [magazineClass, turretPath]` -> `Number` — Returns ammo count of given magazine from given turret (see setMagazineTurretAmmo for more info)
+- **moveInTurret** [AL EG | A3 0.50]: `unitName moveInTurret [vehicle, turretPath]` -> `Nothing` — Moves the soldier into the vehicle's turret. (Immediately, without animation). NOTE: See AI Group Vehicle Management for more information...
+- **removeAllMagazinesTurret** [AL EG | A3 2.20]: `vehicle removeAllMagazinesTurret turretPath` -> `Nothing` — Removes all magazines from the given turret or from all turrets. Use turret path [-1] for driver's turret or [] for all turrets.
+- **removeMagazinesTurret** [AL EG | A3 0.50]: `vehicle removeMagazinesTurret [magazineName, turretPath]` -> `Nothing` — Removes all magazines of the given type from given vehicle. Use turret path [-1] for driver's turret.
+- **removeMagazineTurret** [AL EG | A3 0.50]: `vehicle removeMagazineTurret [magazineName, turretPath]` -> `Nothing` — Removes the magazine from the turret. Use turret path [-1] for driver's turret. Note: you may create invalid combinations by using this function...
+- **removeWeaponTurret** [AL EG | A3 1.32]: `vehicle removeWeaponTurret [weaponName, turretPath]` -> `Nothing` — Removes weapon from the turret. Use turret path [-1] for driver's turret.
+- **selectWeaponTurret** [A3 1.12]: `vehicle selectWeaponTurret [weapon, turretPath, muzzle, firemode]` -> `Nothing` — Selects the given weapon on the specified turret. Use turret path [-1] for the driver's turret.
+- **setMagazineTurretAmmo** [A3 1.34]: `vehicle setMagazineTurretAmmo [magazineClass, ammoCount, turretPath]` -> `Nothing` — Sets ammo count to given amount for given turret magazine. NOTE: Arma 3 v2.18 The magazine is first checked if it is loaded into the turret weapon, if not, the...
+- **setTurretLimits** [AL EG | A3 2.12]: `vehicle setTurretLimits [turret, minTurn, maxTurn, minElev, maxElev, soft]` -> `Nothing` ; `vehicle setTurretLimits [turret]` -> `Nothing` — Sets the rotation and elevation limits for the given turret. The limits are relative to model orientation of the turret...
+- **setTurretOpticsMode** [AL EL | A3 2.10]: `obj setTurretOpticsMode mode` -> `Nothing` ; `obj setTurretOpticsMode [turretPath, opticModeIndex]` -> `Nothing` — Set the current optics mode of the optics in the turret occupied by the specified unit...
+- **turretLocal** [AG | A3 1.32]: `vehicle turretLocal turretPath` -> `Boolean` — Checks if a turret is local.
+- **turretOwner** [AG SE | A3 1.38]: `vehicle turretOwner turretPath` -> `Number` — Returns id of the turret's owner. Returns 0 on non-server and SP.
+- **turretUnit** [A3 0.50]: `vehicle turretUnit turretPath` -> `Object` — Returns the unit in the vehicle turret. To find turret path of known unit, see unitTurret.
+- **unitTurret** [A3 2.00]: `vehicle unitTurret gunner` -> `Turret Path` — Returns the turret path the given vehicle's gunner is in. To get the turret's unit see turretUnit.
+- **weaponsTurret** [AG | A3 0.50]: `vehicle weaponsTurret turretPath` -> `Array<String>` — Returns all weapons of a given turret. Use turret path [-1] for driver's turret.
+
+## Unit Control
+
+- **allowGetIn** — *(see Object Manipulation)*
+- **assignAsCargo** [AG EG | A3 0.50]: `unitName assignAsCargo vehicleName` -> `Nothing` — Assign a unit as cargo of a vehicle. Used together with orderGetIn to order a unit to get in as cargo into a specific vehicle...
+- **assignAsCargoIndex** [A3 0.50]: `character assignAsCargoIndex [vehicle, index]` -> `Nothing` — Assigns the character to a specific cargo / passenger index of the given vehicle. NOTE: See AI Group Vehicle Management for more information.
+- **assignAsCommander** [AG EG | A3 0.50]: `unitName assignAsCommander vehicleName` -> `Nothing` — Assign a unit as commander of a vehicle. Used together with orderGetIn to order subordinate units to get in as commander of a specific vehicle...
+- **assignAsDriver** [AG EG | A3 0.50]: `unitName assignAsDriver vehicleName` -> `Nothing` — Assign a unit as driver of a vehicle. Used together with orderGetIn to order subordinate units to get in as driver of a specific vehicle...
+- **assignAsGunner** [AG EG | A3 0.50]: `unitName assignAsGunner vehicleName` -> `Nothing` — Assign a unit as gunner of a vehicle. Used together with orderGetIn to order subordinate units to get in as gunner of a specific vehicle...
+- **assignedCargo** [A3 0.50]: `assignedCargo vehicle` -> `Array<Object>` — Returns the list of soldiers assigned to the given vehicle as a cargo.
+- **assignedCommander** [A3 0.50]: `assignedCommander vehicle` -> `Object` — Returns the soldier assigned to the given vehicle as a commander.
+- **assignedDriver** [A3 0.50]: `assignedDriver vehicle` -> `Object` — Returns the soldier assigned to the given vehicle as a driver.
+- **assignedGunner** [A3 0.50]: `assignedGunner vehicle` -> `Object` — Returns the soldier assigned to the given vehicle as a gunner.
+- **attackEnabled** — *(see Groups)*
+- **commandFire** [AL EL | A3 0.50]: `unit commandFire target` -> `Nothing` — Order the given unit to fire on the given target (via the radio). If the target is objNull, the unit is ordered to fire on its current target (set with doTarget...
+- **commandFollow** [AL | A3 0.50]: `unit commandFollow unitLead` -> `Nothing` — Order the given unit(s) to follow another from his own group (via radio). It can also be used to resume unit formation after e.g doStop.
+- **commandFSM** [A3 0.50]: `unitName commandFSM [fsmFile, position, target]` -> `Nothing` — Orders a unit to process command defined by FSM file (via the radio).
+- **commandGetOut** [AL EG | A3 0.50]: `commandGetOut unit(s)` -> `Nothing` — Orders one or multiple units to get out from the vehicle (via the radio). Same as doGetOut with latter being silent...
+- **commandSuppressiveFire** [AL EG | A3 1.60]: `unit commandSuppressiveFire target` -> `Nothing` — Orders the given unit or a group of units to suppress the given position or target (with radio messages, see doSuppressiveFire if you do not want messages)...
+- **commandWatch** [AL EG | A3 0.50]: `units commandWatch target` -> `Nothing` — Orders the unit(s) to watch the given position or target (via the radio). Use objNull as the target to order a unit to stop watching a position/target.
+- **currentCommand** [A3 0.50]: `currentCommand vehicleName` -> `String` — Return the current command type (empty string when no command) for the commander of given vehicle (or for a given soldier).
+- **doFire** [AL EG | A3 0.50]: `unit doFire target` -> `Nothing` — Order the given unit(s) to fire on the given target (without radio messages). The target is set with doTarget or commandTarget...
+- **doFollow** [AL EG | A3 0.50]: `unit doFollow unitLead` -> `Nothing` — Order the given unit(s) to follow another from his own group as his formation leader (without radio messages)...
+- **doFSM** [A3 0.50]: `unit doFSM [fsmName, position, target]` -> `Nothing` — Orders a unit to process command defined by FSM file (silently). Unlike with execFSM where *_this* is passed to the FSM, the following parameters are passed...
+- **doGetOut** [AL EG | A3 0.50]: `doGetOut units` -> `Nothing` — Orders one or multiple units to get out from the vehicle (silently). Same as commandGetOut with latter being shown via radio chat...
+- **doMove** [AL EG | A3 0.50]: `unit(s) doMove position` -> `Nothing` — Order the given unit(s) to move to the given position (without radio messages). Upon reaching its destination, if it is the group leader it will order the group...
+- **doStop** [AG EG | A3 0.50]: `doStop unit(s)` -> `Nothing` — Order the given unit(s) to stop (without radio messages). The units stopped in this way will leave the groups formation...
+- **doSuppressiveFire** [AL EG | A3 1.60]: `unit doSuppressiveFire target` -> `Nothing` — Orders the given unit or a group of units to suppress the given position or target (without radio messages, see commandSuppressiveFire is you need messages)...
+- **doTarget** [AL EG | A3 0.50]: `unit doTarget target` -> `Nothing` — Order the given unit(s) to target the given target (without radio messages). Targeting can be stopped by `_unit doWatch objNull;` or `_unit commandWatch...
+- **doWatch** [AL EG | A3 0.50]: `unit(s) doWatch position` -> `Nothing` ; `unit(s) doWatch target` -> `Nothing` — Order the given unit(s) to watch the given position or target (without radio messages)...
+- **effectiveCommander** [A3 0.50]: `effectiveCommander vehicle` -> `Object` — Returns the effective commander of the vehicle. Effective commander is the player whom driver AI will listen to...
+- **emptyPositions** — *(see Object Manipulation)*
+- **enableAttack** — *(see Groups)*
+- **expectedDestination** [AL | A3 0.50]: `expectedDestination person` -> `Array` — Return expected destination of unit as an array.
+- **fire** [AL EG | A3 0.50]: `unit fire muzzle` -> `Nothing` ; `unit fire [muzzle, mode, magazine]` -> `Nothing` — Forces a unit to fire the given weapon. NOTE: Just like with forceWeaponFire it is possible to pass remote unit as argument, but this could be unreliable...
+- **fireAtTarget** [A3 0.50]: `sourceVehicle fireAtTarget [targetVehicle, weaponMuzzleName]` -> `Boolean` — Remotely forces a unit to fire the given weapon. See also BIS_fnc_fire.
+- **forceFollowRoad** [A3 1.64]: `vehicle forceFollowRoad state` -> `Nothing` — Forces the vehicle to stay on road.
+- **forceWeaponFire** [AL EG | A3 0.50]: `unit forceWeaponFire [muzzle, firemode]` -> `Nothing` — The unit will be forced to fire weapon from the given muzzle. The weapon will not fire if firemode passed as parameter is not supported by the given muzzle...
+- **forgetTarget** [AL EG | A3 1.70]: `group forgetTarget target` -> `Nothing` — Resets the info a group has about a target, forcing knowsAbout value to 0.
+- **formationLeader** [A3 0.50]: `formationLeader unitName` -> `Object` — Return leader of the formation.
+- **formLeader** [AG | A3 0.50]: `formLeader unitName` -> `Object` — Returns the formation leader of a given unit. This is often the same as the group leader, but not always, for example in cases when a unit is ordered to follow...
+- **getCruiseControl** [AL EL | A3 2.06]: `getCruiseControl vehicle` -> `Array` — Returns cruise control settings set with setCruiseControl command.
+- **getLeaning** [AG | A3 2.18]: `getLeaning unit` -> `Number` — Returns the leaning factor of the given unit.
+- **glanceAt** [A3 0.50]: `unit(s) glanceAt position` -> `Nothing` — Control what the unit(s) is/are glancing at (target or Position). If target is used, it will get revealed fully...
+- **in** — *(see Strings)*
+- **land** [AL EG | A3 0.50]: `helicopter land mode` -> `Nothing` — Forces a helicopter landing. If there is a helipad nearby, the helicopter will attempt to land on it. VTOL he other hand will just land somewhere...
+- **landAt** [AL EG | A3 0.50]: `plane landAt ID` -> `Nothing` ; `plane landAt airportObject` -> `Nothing` [since arma3 1.68] ; `heli landAt [position, mode, waitTime, putOnSurface]` -> `Boolean` [since arma3 2.18] ; `landAt heli` -> `Array` [since arma3 2.20] — Order an AI airplane to land at a given airport. **ID** is the number to identify which map airport you want the airplane to land at...
+- **landResult** [A3 0.50]: `landResult helicopter` -> `String` — Return the result of helicopter landing position searching (performed after the land command).
+- **leaveVehicle** [AL EL | A3 0.50]: `group leaveVehicle vehicle` -> `Nothing` — Ceases the using of the vehicle by a group and unassigns vehicle from the group. If the argument is a single unit, the vehicle will be unassigned from unit's...
+- **limitSpeed** [A3 0.50]: `objectName limitSpeed speed` -> `Nothing` — Limit the speed of an AI-driven vehicle or AI person to given value. It has continuous effect and AI will not break through the speed limitation until one is...
+- **lookAt** [A3 0.50]: `unit(s) lookAt position` -> `Nothing` — Control what the unit(s) is/are looking at (target or Position). If target is used, it will get revealed fully.
+- **move** [AL EG | A3 0.50]: `group move position` -> `Nothing` — Let group move to given position. Active waypoints will be ignored when command is used.
+- **moveInAny** [AG EG | A3 1.18]: `unit moveInAny vehicle` -> `Boolean` ; `unit moveInAny [vehicle, positions, ignoreLocked]` -> `Boolean` [since arma3 2.22] — Moves unit to the first available seat in the specified vehicle. The order of priorities is the same order used in squad command when you order subordinates to...
+- **moveInCargo** [AL EG | A3 0.50]: `unit moveInCargo vehicle` -> `Nothing` ; `unit moveInCargo [vehicle, cargoIndex, canReassign]` -> `Nothing` — Moves a unit into a vehicle cargo position (immediately and without animation). NOTE: See AI Group Vehicle Management for more information...
+- **moveInCommander** [AL EG | A3 0.50]: `unitName moveInCommander vehicle` -> `Nothing` — Move soldier into vehicle commander position (Immediate, no animation). IMPORTANT: If the unit is already in a vehicle, nothing will happen...
+- **moveInDriver** [AL EG | A3 0.50]: `unit moveInDriver vehicle` -> `Nothing` — Moves soldier into vehicle driver position (immediate, no animation). NOTE: See AI Group Vehicle Management for more information...
+- **moveInGunner** [AL EG | A3 0.50]: `unitName moveInGunner vehicle` -> `Nothing` — Move the unit into vehicle gunner position (immediate, no animation). NOTE: See AI Group Vehicle Management for more information...
+- **moveOut** [AG EG | A3 0.50]: `moveOut soldier` -> `Nothing` ; `soldier moveOut vehicle` -> `Nothing` [since arma3 2.06] — Moves the soldier out of the vehicle. Notes: - Works for both AI and player entities - AI unit gets back in - unless is under player command or combined with...
+- **moveTo** [AL EG | A3 0.50]: `unit moveTo position` -> `Nothing` — Low level command to person to move to given position. It is good to check first if AI pilot unit state is COMPLETED moveToCompleted first as this command will...
+- **moveToCompleted** [A3 0.50]: `moveToCompleted person` -> `Boolean` — Check if latest low level moveTo command is finished. Returns true if given AI pilot unit state == COMPLETED
+- **moveToFailed** [A3 0.50]: `moveToFailed unit` -> `Boolean` — Check if latest low level moveTo command failed.
+- **orderGetIn** [AL EG | A3 0.50]: `unitArray orderGetIn order` -> `Nothing` — Force all units in the array to get in or out of their assigned vehicles. Units must be assigned to a vehicle before this command will do anything...
+- **playAction** [AL EG | A3 0.50]: `soldier playAction action` -> `Nothing` — When used on a person, a smooth transition to the given action will be initiated. For Arma 3 actions see: playAction/actions.
+- **pose** [AG | A3 2.08]: `pose unit` -> `String` — Returns the pose of the given unit.
+- **sendSimpleCommand** [A3 0.50]: `vehicleName sendSimpleCommand command` -> `Nothing` — Sends a simple command to the vehicle's driver / gunner (air vehicles ignore it). See also vehicleMoveInfo...
+- **setCruiseControl** [AL EL | A3 2.06]: `vehicle setCruiseControl [speed, autoThrust]` -> `Nothing` — Limits or sets **local player-controlled** vehicle's speed through cruise control...
+- **setDestination** [AL EG | A3 0.50]: `object setDestination [position, planningMode, forceReplan]` -> `Nothing` — Set the destination for path planning of the pilot. Possible values for planningMode are: - "DoNotPlan" - used when not moving - "DoNotPlanFormation" - used in...
+- **setEffectiveCommander** [AG EL | A3 1.96]: `vehicle setEffectiveCommander person` -> `Nothing` — Sets effectiveCommander of the given vehicle. Effective commander is the person who commands the vehicle, i.e. gives commands to the driver...
+- **setFormationTask** [A3 0.50]: `unit setFormationTask task` -> `Nothing` — Set the current task of the formation member. NOTE: This command is not available in Arma 2.
+- **setUnitPos** [AL EG | A3 0.50]: `unit setUnitPos mode` -> `Nothing` — Set unit position rules. This command will not change the stance of the human player, even though it will change the output of unitPos command...
+- **setUnitPosWeak** [AL EG | A3 0.50]: `unit setUnitPosWeak mode` -> `Nothing` — Set unit position rules. This command is the lowest level of priority for setting unit position and to be used in scripted FSM's. Priorities are: 1...
+- **setUnloadInCombat** [AL EG | A3 1.36]: `vehicle setUnloadInCombat [allowCargo, allowTurrets]` -> `Nothing` — Sets whether or not cargo or turret units *should* get out of vehicle when in combat. If **true**, vehicle will stop and units will dismount...
+- **stance** [AG | A3 0.50]: `stance unit` -> `String` — Returns the stance of the given unit.
+- **stop** [AL EG | A3 0.50]: `unitName stop toggle` -> `Nothing` — Stop an AI unit from turning or moving, preventing it to follow a watched object or engage an enemy properly - although if properly aligned, the unit -will-...
+- **stopped** [A3 0.50]: `stopped unitName` -> `Boolean` — Check if unit is stopped by stop command.
+- **suppressFor** [A3 0.50]: `unit suppressFor duration` -> `Nothing` — Force suppressive fire from the unit.
+- **swimInDepth** [A3 0.50]: `unit swimInDepth value` -> `Nothing` — Sets the target depth level for swimming soldier. Depth should be a negative number.
+- **switchAction** [A3 0.50]: `soldier switchAction action` -> `Nothing` — When used on a person, the given action is started immediately (there is no transition)...
+- **unassignVehicle** — *(see Object Manipulation)*
+- **unitPos** [AG | A3 0.50]: `unitPos unit` -> `String` — Return the unit position rules. The return value is always "Auto" unless the unit has gotten a setUnitPos command...
+- **unitReady** [A3 0.50]: `unitReady unitName` -> `Boolean` — Check if the unit is ready. Unit is busy when it is given some command like move, until the command is finished.
+- **vehicleMoveInfo** — *(see Object Manipulation)*
+- **weaponDirection** — *(see Weapons)*
+
+## Unit Identity
+
+- **deleteIdentity** [EL | A3 0.50]: `deleteIdentity identityName` -> `Boolean` — Deletes an identity created with saveIdentity from the campaign's progress file.
+- **face** [A3 1.02]: `face person` -> `String` — Returns the face class of a person as it is written in 'CfgFaces'.
+- **hasCustomFace** [AG | A3 2.18]: `hasCustomFace person` -> `Boolean` — Get whether or not a player has an available custom face file. NOTE: To check if this custom face is currently being used, use face (returns "Custom" in that...
+- **loadIdentity** [A3 0.50]: `unit loadIdentity name` -> `Boolean` — Loads person's identity from Objects.sav file in campaign directory (from entry name).
+- **lockIdentity** [A3 1.56]: `lockIdentity unit` -> `Boolean` — Locks the identity of a person. This will disable default identity.
+- **name** [A3 0.50]: `name object` -> `String` ; `name location` -> `String` [since arma1 1.08] ; `name namespace` -> `String` [since arma3 2.18] ; `name scriptHandle` -> `String` [since arma3 2.22] — When argument is Object, the command returns the name given to a unit using the setIdentity instruction or selected randomly by the game engine if setIdentity...
+- **pitch** [A3 1.02]: `pitch person` -> `Number` — Returns the pitch of a persons voice.
+- **rank** [AG | A3 0.50]: `rank unit` -> `String` — Returns the rank of the given unit.
+- **rankId** [AG | A3 0.50]: `rankId unit` -> `Number` — Return the rank of the given unit for comparison. Value may be: - **0** - Private - **1** - Corporal - **2** - Sergeant - **3** - Lieutenant - **4** - Captain -...
+- **saveIdentity** [A3 0.50]: `unit saveIdentity name` -> `Boolean` — Saves units's identity to Objects.sav file in campaign directory as entry name.
+- **setFace** [AG EL | A3 0.50]: `person setFace face` -> `Nothing` — Set person's face. For a list of available faces, check CfgIdentities Category or `CfgFaces` config...
+- **setIdentity** [AG EL | A3 0.50]: `person setIdentity identity` -> `Nothing` — Sets identity of a person. The identities could be defined in a custom config in Description.ext or in the main config...
+- **setMimic** — *(see Object Manipulation)*
+- **setName** [AG EL | A3 0.50]: `thing setName name` -> `Nothing` ; `unit setName [name, firstName, lastName]` -> `Nothing` [since arma3 1.02] — Sets the name of a location or a person (person only in single player).
+- **setNameSound** [AG EL | A3 1.02]: `person setNameSound name` -> `Nothing` — Sets the nameSound of a person. By default, when giving orders, the units are addressed by their number...
+- **setPitch** [AG EL | A3 1.02]: `person setPitch pitch` -> `Nothing` — Sets the pitch of a persons voice.
+- **setRank** [AL EG | A3 0.50]: `unitName setRank rank` -> `Nothing` — Sets rank of given unit. NOTE: **Arma 3:** Before Arma 3 v1.68 and in previous titles, this command was Global argument Local effect.
+- **setSpeaker** [AG EL | A3 1.02]: `person setSpeaker speaker` -> `Nothing` — Sets the speaker of a person.
+- **setUnitRank** [AG EG | A3 0.50]: `unitName setUnitRank rank` -> `Nothing` — Sets rank of given unit. Possible rank values, and the associated rating that is **set** (not added, the value replaces previous rating) with it: | Ranks | |...
+- **speaker** [A3 1.02]: `speaker unit` -> `String` — Returns the speaker class name of a unit.
+
+## Unit Inventory
+
+- **addBackpackGlobal** [AG EG | A3 1.32]: `unit addBackpackGlobal backpack` -> `Nothing` — Adds a backpack to a unit - global variant of addBackpack. WARNING: The backpack added with this command will be created on the PC local to the unit you are...
+- **addBinocularItem** [AL EG | A3 2.02]: `unit addBinocularItem item` -> `Nothing` — Adds weapon item, including magazine, directly to the binocular weapon. This is used for infantry weapons.
+- **addGoggles** [A3 0.50]: `unit addGoggles type` -> `Nothing` — Create a new item and try to link it into goggles (glasses) slot. NOTE: This command does **not** add NVGs, which are hmd slot items (see linkItem instead)...
+- **addHandgunItem** [AL EG | A3 0.50]: `unit addHandgunItem item` -> `Nothing` — Adds weapon item, including magazine, directly to the handgunWeapon. This is used for infantry weapons.
+- **addHeadgear** [AG EG | A3 0.50]: `unit addHeadgear item` -> `Nothing` — Creates a headgear item and tries to link it to headgear slot. If slot is occupied with another item, the item in the slot will be replaced.
+- **addItem** [AG EG | A3 0.50]: `unit addItem item` -> `Nothing` — Creates new item and tries to add it into inventory. Inventory must have enough space to accomodate new item or command will fail.The item can also be a weapon...
+- **addItemToUniform** [AG EG | A3 1.04]: `unit addItemToUniform item` -> `Nothing` — Create new item and store it to soldier's uniform. The item can also be a weapon or a magazine.
+- **addItemToVest** [AG EG | A3 1.04]: `unit addItemToVest item` -> `Nothing` — Create new item and store it to soldier's vest. The item can also be a weapon or a magazine.
+- **addMagazine** [A3 0.50]: `unitName addMagazine magazineName` -> `Nothing` ; `unitName addMagazine [magazineName, ammoCount]` -> `Nothing` [since arma2oa 1.62] — Adds a magazine to a person. Infantry units can only carry a specific number of magazines, once the magazine slots are filled (or uniform/vest/bagpack are full...
+- **addMagazineGlobal** [AG EG | A3 0.76]: `unit addMagazineGlobal magazineName` -> `Nothing` — Adds magazine to a unit regardless of locality. This command can also be used to add magazine to a vehicle, like a static gun, for example.
+- **addMagazines** [AG EG | A3 0.50]: `unit addMagazines [magazineName, count]` -> `Nothing` — Adds multiple magazines to the unit. For cargo containers use addMagazineCargoGlobal command. NOTE: This command is meant to be used on human units...
+- **addPrimaryWeaponItem** [AL EG | A3 0.50]: `unit addPrimaryWeaponItem item` -> `Nothing | Boolean` — Adds weapon item, including magazine, directly to the primaryWeapon. This is used for infantry weapons.
+- **addSecondaryWeaponItem** [AL EG | A3 0.50]: `unit addSecondaryWeaponItem item` -> `Nothing` — Adds weapon item, including magazine, directly to the secondaryWeapon. This is used for infantry weapons.
+- **addUniform** [AG EG | A3 0.50]: `unit addUniform type` -> `Nothing` — Create a new uniform and try to link it into uniform slot (given uniform has to be supported by allowedUniforms list of target soldier)...
+- **addVest** [AG EG | A3 0.50]: `unit addVest type` -> `Nothing` — Create a new vest and try to link it into vest slot.
+- **addWeapon** [AL EG | A3 0.50]: `object addWeapon weapon` -> `Nothing` ; `object addWeapon [weapon, autoselect]` -> `Nothing` [since arma3 2.20] — Add a weapon to a unit. For a global version of this command see addWeaponGlobal...
+- **addWeaponGlobal** — *(see Vehicle Inventory)*
+- **addWeaponItem** [AL EG | A3 1.38]: `unit addWeaponItem [weaponName, itemName, instant]` -> `Nothing` ; `unit addWeaponItem [weaponName, [itemName, ammoCount, muzzleName], instant]` -> `Nothing` — Adds a weapon item to the specified weapon. The item can be weapon magazine, in which case the amount of ammo and target muzzle could also be specified...
+- **ammo** [AG | A3 0.50]: `unit ammo muzzle` -> `Number` — Check how many rounds are left in the currently loaded magazine in the given muzzle...
+- **assignedItems** [A3 0.50]: `assignedItems unit` -> `Array<String>` ; `assignedItems [unit, allItems, includeBinocs]` -> `Array<String>` [since arma3 2.14] — Get array with assigned items. The resulting Array order is not guaranteed. To check availability of a particular slot item use getSlotItemName...
+- **assignItem** [AG EG | A3 0.50]: `unit assignItem item` -> `Nothing` — Assigns existing item from inventory (uniform, vest, backpack) to a correct slot. If the slot is occupied by another item, it gets replaced. See also linkItem.
+- **backpackMagazines** — *(see Containers)*
+- **backpacks** [AG | A3 2.14]: `backpacks unit` -> `Array<String>` — Returns an array of all backpack names a unit has in its inventory, excluding the one it carries on the back.
+- **binocular** [A3 1.12]: `binocular unit` -> `String` — Returns class name of currently used binocular weapon.
+- **binocularItems** [AG | A3 2.02]: `binocularItems unit` -> `Array` — Returns array with all items assigned to the binocular weapon except magazines. Use binocularMagazine command for the latter...
+- **binocularMagazine** [AG | A3 2.02]: `binocularMagazine unit` -> `Array<String>` — Collects all loaded magazines from all binocular muzzles and returns them in Array, otherwise it returns []. This command is used for infantry weapons only.
+- **canAdd** [A3 0.70]: `object canAdd item` -> `Boolean` ; `object canAdd [item, count, ignoreSoldierMaxLoad]` -> `Boolean` [since arma3 1.56] ; `weapon canAdd item` -> `Boolean` [since arma3 2.10] ; `weapon canAdd [attachment, slot]` -> `Boolean` [since arma3 2.10] ; `weapon canAdd [magazine, muzzle]` -> `Boolean` [since arma3 2.10] — Checks if given object can be stored in inventory of given object or any inventory container (uniform, vest, backpack) of given unit...
+- **canAddItemToUniform** [A3 1.04]: `unit canAddItemToUniform item` -> `Boolean` ; `unit canAddItemToUniform [item, count, ignoreSoldierMaxLoad]` -> `Boolean` [since arma3 1.56] — Checks if given object can be stored into soldier's uniform. IMPORTANT: Avoid passing an empty string `""` to this command as it will create a warning dialog:...
+- **canAddItemToVest** [A3 1.04]: `unit canAddItemToVest item` -> `Boolean` ; `unit canAddItemToVest [item, count, ignoreSoldierMaxLoad]` -> `Boolean` [since arma3 1.56] — Checks if given object can be stored into soldier's vest. IMPORTANT: Avoid passing an empty string `""` to this command as it will create a warning dialog:...
+- **currentMagazine** [A3 0.50]: `currentMagazine vehicle` -> `String` — Returns class name of currently loaded vehicle's / unit's magazine.
+- **currentMagazineDetail** [A3 0.50]: `currentMagazineDetail object` -> `String` — Returns description of vehicle's currently loaded magazine, its ammo count (current/default) and its id.
+- **currentThrowable** — *(see Weapons)*
+- **currentWeapon** — *(see Weapons)*
+- **forceAddUniform** — *(see Containers)*
+- **gearIDCAmmoCount** [A3 0.50]: `gearIDCAmmoCount idc` -> `Number` — Returns ammo count of assigned magazine.
+- **gearSlotAmmoCount** [A3 0.50]: `gearSlotAmmoCount control` -> `Number` — Returns ammo count of assigned magazine.
+- **gearSlotData** [A3 0.50]: `gearSlotData control` -> `String` — Returns gear slot item name.
+- **getContainerMaxLoad** [A3 1.62]: `getContainerMaxLoad containerClass` -> `Number` — Returns max load value of given uniform, vest or backpack container. For other types of containers, use maxLoad command
+- **getCorpse** [A3 2.12]: `getCorpse weaponholder` -> `Object` — Returns the corpse associated with given weaponholder. When unit is killed and had a weapon, the weapon is placed inside "WeaponHolderSimulated" and dropped...
+- **getCorpseWeaponholders** [A3 2.18]: `getCorpseWeaponholders corpse` -> `Array<Object>` — Returns primary and secondary weapon holders of a dead unit. If a unit had weapons at the moment of death, primary weapon is dropped into primary weaponholder...
+- **getSlotItemName** [A3 2.14]: `unit getSlotItemName slot` -> `String` — Returns the name of assigned item in given slot or the empty string.
+- **getUnitLoadout** [A3 1.58]: `getUnitLoadout unit` -> `Unit Loadout Array` ; `getUnitLoadout [unit, fullMagazines]` -> `Unit Loadout Array` ; `getUnitLoadout name` -> `Unit Loadout Array` ; `getUnitLoadout config` -> `Unit Loadout Array` — Returns a **Unit Loadout Array** with all assigned items, weapons, containers and their stored items...
+- **goggles** [AG | A3 0.50]: `goggles unit` -> `String` — Returns name of currently used goggles (for NVGoggles use hmd).
+- **handgunItems** [AG | A3 0.50]: `handgunItems unit` -> `Array` — Returns array with all items assigned to the handgunWeapon except magazines. Use handgunMagazine command for the latter...
+- **handgunMagazine** [AG | A3 0.70]: `handgunMagazine unit` -> `Array<String>` — Collects all loaded magazines from all handgunWeapon muzzles and returns them in Array, otherwise it returns []. This command is used for infantry weapons only.
+- **handgunWeapon** [AG | A3 0.50]: `handgunWeapon unit` -> `String` — Returns the name of a unit's handgun (an empty string if there is none).
+- **hasWeapon** — *(see Weapons)*
+- **headgear** [AG | A3 0.50]: `headgear unit` -> `String` — Returns headgear of unit.
+- **hmd** [AG | A3 1.12]: `hmd unit` -> `String` — Returns class name of currently used Head Mounted Display. Returns an empty string if the slot is empty...
+- **isSwitchingWeapon** [AG | A3 2.20]: `isSwitchingWeapon unit` -> `Boolean` — Returns wether or not the unit is in the process of switching weapon.
+- **isThrowable** — *(see Weapons)*
+- **isUniformAllowed** [AG | A3 1.22]: `unit isUniformAllowed type` -> `Boolean` — Check whether given uniform can be dressed by target soldier.
+- **items** [AG | A3 0.50]: `items unit` -> `Array<String>` — Returns an array of names of all unit's stored items, including weapons but excluding magazines (see itemsWithMagazines) and assignedItems.
+- **itemsWithMagazines** [AG | A3 1.04]: `itemsWithMagazines unit` -> `Array<String>` — Returns combined array including all unit's stored items and all unit's stored magazines and all unit's **stored** weapons...
+- **linkItem** [AG EG | A3 0.50]: `unit linkItem item` -> `Nothing` — Create and assign item to the correct slot. If there is an item in the targeted slot, it gets replaced. See also assignItem.
+- **load** [A3 0.50]: `load unit` -> `Number` — Returns the percentage of fullness of a unit's cargo. Output is usually in range 0..1, but can be higher after using certain scripting commands (like...
+- **loadAbs** [A3 0.50]: `loadAbs unit` -> `Number` — Returns current sum of mass from items stored in all unit's containers, linked items and weapons.
+- **loadUniform** [A3 0.50]: `loadUniform unit` -> `Number` — Returns current percentage of mass from items stored in a uniform relative to the maximum capacity of the uniform...
+- **loadVest** [A3 0.50]: `loadVest unit` -> `Number` — Returns current percentage of mass from items stored in a vest relative to the maximum capacity of the vest...
+- **lockedInventory** [A3 2.00]: `lockedInventory vehicle` -> `Boolean` — Get a vehicle's inventory lock state. Can also be used on a unit's backback (see lockInventory).
+- **lockInventory** [AG EL | A3 2.00]: `vehicle lockInventory lock` -> `Nothing` — Lock or unlock a vehicle's inventory access. This command can also lock backpack a unit is wearing to prevent access by a third party...
+- **magazines** [A3 0.50]: `magazines vehicle` -> `Array<String>` ; `magazines [vehicle, includeEmpty]` -> `Array<String>` [since arma3 2.00] — Returns array of type names of all vehicle's magazines. When applied to a unit, the command behaves differently and will omit magazines already loaded into...
+- **magazinesAmmo** [A3 0.76]: `magazinesAmmo vehicle` -> `Array<Array>` ; `magazinesAmmo [vehicle, includeEmpty]` -> `Array<Array>` [since arma3 2.00] — Returns all vehicle's magazines and their ammo count (also works on supply boxes)...
+- **magazinesAmmoFull** [A3 0.76]: `magazinesAmmoFull entity` -> `Array<Array>` ; `magazinesAmmoFull [vehicle, includeEmpty]` -> `Array<Array>` [since arma3 2.00] — Returns array of arrays of all unit's or vehicle's magazines with extended information about them. The magazines returned are for primary gunner...
+- **magazinesDetail** [A3 0.50]: `magazinesDetail vehicle` -> `Array<String>` ; `magazinesDetail [vehicle, includeEmpty, includeLoaded]` -> `Array<String>` [since arma3 2.00] — Returns an array of strings with description of all vehicle's magazines, their ammo count (current/default) and their ids for the primary gunner...
+- **magazinesDetailBackpack** [A3 1.04]: `magazinesDetailBackpack unit` -> `Array<String>` ; `magazinesDetailBackpack [unit, includeEmpty, includeLoaded]` -> `Array<String>` [since arma3 2.00] — Returns an array with the type names of all the unit's backpack magazines.
+- **magazinesDetailUniform** [A3 1.04]: `magazinesDetailUniform unit` -> `Array<String>` ; `magazinesDetailUniform [unit, includeEmpty, includeLoaded]` -> `Array<String>` [since arma3 2.00] — Returns an array with the type names of all the unit's uniform magazines.
+- **magazinesDetailVest** [A3 1.04]: `magazinesDetailVest unit` -> `Array<String>` ; `magazinesDetailVest [unit, includeEmpty, includeLoaded]` -> `Array<String>` [since arma3 2.00] — Returns an array with the type names of all the unit's vest magazines.
+- **maxLoad** [A3 2.08]: `maxLoad container` -> `Number` — Returns maximum load limit for a unit, uniform/vest/backpack containers, vehicle cargo, supply boxes and weapon holders.
+- **primaryWeapon** [AG | A3 0.50]: `primaryWeapon unit` -> `String` — Returns name of unit's primary weapon. This command will also return a weapon class name if the weapon is not used by the player, for example, it is on the...
+- **primaryWeaponItems** [AG | A3 0.50]: `primaryWeaponItems unit` -> `Array` — Returns array with all items assigned to the primaryWeapon except magazines. Use primaryWeaponMagazine command for the latter...
+- **primaryWeaponMagazine** [A3 0.70]: `primaryWeaponMagazine unit` -> `Array<String>` — Collects all loaded magazines from all primaryWeapon muzzles and returns them in Array, otherwise it returns []. This command is used for infantry weapons only.
+- **removeAllAssignedItems** [AL EG | A3 0.50]: `removeAllAssignedItems unit` -> `Nothing` ; `removeAllAssignedItems [unit, allItems, includeBinocs]` -> `Nothing` [since arma3 2.14] — Unassigns and deletes all linked items from inventory. The commands operates on assignedItems array, which does not include goggles or headgear but includes...
+- **removeAllBinocularItems** [AL EG | A3 2.02]: `removeAllBinocularItems unit` -> `Nothing` — Removes all items from binocular weapon, except magazine.
+- **removeAllContainers** [A3 0.50]: `removeAllContainers unit` -> `Nothing` — Removes all containers (vest, uniform, backpack) from the provided unit.
+- **removeAllHandgunItems** [AL EG | A3 0.70]: `removeAllHandgunItems unit` -> `Nothing` — Removes all items from handgunWeapon, except magazine.
+- **removeAllItems** [AL EG | A3 0.50]: `removeAllItems unit` -> `Nothing` — Removes all special items from the unit.
+- **removeAllItemsWithMagazines** [A3 1.04]: `removeAllItemsWithMagazines unit` -> `Nothing` — Removes all itemsWithMagazines from the uniform, vest and backpack. Command essentially clears all unit's containers.
+- **removeAllMagazines** [AL EG | A3 2.20]: `removeAllMagazines unit` -> `Nothing` — Removes all magazines from the unit.
+- **removeAllPrimaryWeaponItems** [AL EG | A3 0.70]: `removeAllPrimaryWeaponItems unit` -> `Nothing` — Removes all items from primaryWeapon, except magazine.
+- **removeAllSecondaryWeaponItems** [AL EG | A3 2.02]: `removeAllSecondaryWeaponItems unit` -> `Nothing` — Removes all items from secondaryWeapon, except magazine.
+- **removeAllWeapons** [AL EG | A3 0.50]: `removeAllWeapons unit` -> `Nothing` — Removes all weapons and magazines from the given unit. Does not remove items like map, compass, radio (see removeWeapon for this)...
+- **removeBackpackGlobal** [AG EG | A3 1.32]: `removeBackpackGlobal unit` -> `Nothing` — Removes backpack from a unit. (even non-local)
+- **removeBinocularItem** [AL EG | A3 2.02]: `unit removeBinocularItem item` -> `Nothing` — Removes given weapon item, including magazine, from the binocular weapon.
+- **removeGoggles** [AG EG | A3 0.50]: `removeGoggles unit` -> `Nothing` — Removes goggles from unit (diver goggles for example). This command does not remove NVGoggles. Use unassignItem and removeItem or just unlinkItem for latter.
+- **removeHandgunItem** [AL EG | A3 0.70]: `unit removeHandgunItem item` -> `Nothing` — Removes given weapon item, including magazine, from the handgunWeapon
+- **removeHeadgear** [AG EG | A3 0.50]: `removeHeadgear unit` -> `Nothing` — Removes headgear from a unit. If unit has no headgear command quietly fails.
+- **removeItem** [AG EG | A3 0.50]: `unit removeItem item` -> `Nothing` — Removes item from the inventory. The removal order by containers is uniform → vest → backpack.
+- **removeItems** [AG EG | A3 0.50]: `unit removeItems item` -> `Nothing` — Removes all items with given class name from the inventory.
+- **removeMagazine** [AL | A3 0.50]: `unitName removeMagazine magazineName` -> `Nothing` — Remove magazine from the unit or static weapon.
+- **removeMagazineGlobal** [AG EG | A3 0.76]: `unit removeMagazineGlobal magazineName` -> `Nothing` — Removes the magazine from the unit.
+- **removeMagazines** [AL EG | A3 0.50]: `unitName removeMagazines magazineName` -> `Nothing` — Removes all magazines of given type from the unit. If magazine class does not exist, nothing happens, not even .rpt message, unlike with addMagazine command.
+- **removePrimaryWeaponItem** [AL EG | A3 0.70]: `unit removePrimaryWeaponItem item` -> `Nothing` — Removes given weapon item, including magazine, from the primaryWeapon.
+- **removeSecondaryWeaponItem** [AL EG | A3 1.38]: `unit removeSecondaryWeaponItem item` -> `Nothing` — Removes given weapon item, including magazine, from the secondaryWeapon.
+- **removeUniform** — *(see Containers)*
+- **removeVest** — *(see Containers)*
+- **removeWeapon** [AL EG | A3 0.50]: `unit removeWeapon weapon` -> `Nothing` ; `object removeWeapon [weapon, autoselect]` -> `Nothing` [since arma3 2.20] — Remove weapon from a unit. The unit must be local to the computer where command is executed. For a global version of this command, see removeWeaponGlobal...
+- **removeWeaponGlobal** [AG EG | A3 0.76]: `unit removeWeaponGlobal weapon` -> `Nothing` ; `object removeWeaponGlobal [weapon, autoselect]` -> `Nothing` [since arma3 2.20] — Remove a weapon from a unit. An attempt to remove a weapon, which is not in unit's possession, is simply ignored.
+- **removeWeaponItem** [AL EG | A3 2.22]: `unit removeWeaponItem [muzzle, magazine]` -> `Nothing` — Removes magazine from the specified muzzle. It is possible to remove magazine directly from 'Throw' muzzle provided it is configured with `keepInInventory =...
+- **secondaryWeapon** [A3 0.50]: `secondaryWeapon unit` -> `String` — Returns the name of a unit's secondary weapon (launcher). To detect the weapon which is **currently** being used by the unit use currentWeapon.
+- **secondaryWeaponItems** [A3 0.50]: `secondaryWeaponItems unit` -> `Array<String>` — Returns array with all items assigned to the secondaryWeapon except magazines. Use secondaryWeaponMagazine command for the latter...
+- **secondaryWeaponMagazine** [A3 0.70]: `secondaryWeaponMagazine unit` -> `Array<String>` — Collects all loaded magazines from all secondaryWeapon muzzles and returns them in Array, otherwise it returns []...
+- **selectThrowable** — *(see Weapons)*
+- **setAmmo** [AL EG | A3 0.50]: `unit setAmmo [weaponOrMuzzle, count]` -> `Nothing` — Sets custom ammo count in the currently loaded magazine of the specified weapon or muzzle.
+- **setMaxLoad** [SE | A3 2.08]: `container setMaxLoad maxLoadValue` -> `Nothing` — Sets maximum load limit for a uniform/vest/backpack containers, vehicle cargo, supply boxes and weapon holders...
+- **setUnitLoadout** [AG EG | A3 1.58]: `unit setUnitLoadout loadout` -> `Nothing` ; `unit setUnitLoadout [loadout, fullMagazines]` -> `Nothing` ; `unit setUnitLoadout name` -> `Nothing` ; `unit setUnitLoadout config` -> `Nothing` — Creates a loadout from given inventory structure and applies it to a unit. When String for class name is supplied, the command will search `CfgVehicles` for the...
+- **setVehicleAmmoDef** [AL EG | A3 0.50]: `unit setVehicleAmmoDef value` -> `Nothing` — Sets how much ammunition (compared to the configuration of magazines defined in the vehicle's class) the vehicle has...
+- **soldierMagazines** [A3 0.50]: `soldierMagazines unit` -> `Array<String>` — Get array with all magazines of the given unit.
+- **someAmmo** [A3 0.50]: `someAmmo unitName` -> `Boolean` — Check if unit has some ammo.
+- **throwables** — *(see Weapons)*
+- **unassignItem** [AG EG | A3 0.50]: `unit unassignItem item` -> `Nothing` — Unassigns existing item and tries to put it into inventory. If there is no space in inventory the item simply disappears. See also unlinkItem.
+- **uniform** — *(see Containers)*
+- **uniformContainer** — *(see Containers)*
+- **uniformItems** [A3 0.50]: `uniformItems unit` -> `Array<String>` — Get array with all items (of any kind, even weapons) from uniform.
+- **uniformMagazines** — *(see Containers)*
+- **uniqueUnitItems** [AG | A3 2.06]: `uniqueUnitItems unit` -> `HashMap` ; `uniqueUnitItems [unit, weaponsItems, uniformItems, vestItems, backpackItems, assignedItems]` -> `HashMap` — Returns hashmap of all items in units inventory as [classname, count] pairs. NOTE: - *weaponItems*, *uniformItems*, *vestItems*, *backpackItems* arguments use...
+- **unlinkItem** [AG EG | A3 1.00]: `unit unlinkItem item` -> `Nothing` — Unassign and delete existing item from its assigned slot. Nothing happens if the item does not exist or is not assigned. See also unassignItem.
+- **vest** — *(see Containers)*
+- **vestContainer** — *(see Containers)*
+- **vestItems** [A3 0.50]: `vestItems unit` -> `Array<String>` — Get array with all items (of any kind, even weapons) from vest.
+- **vestMagazines** [A3 0.50]: `vestMagazines unit` -> `Array<String>` — Get array with all magazines from vest of the given unit.
+- **weaponAccessories** [A3 0.50]: `unit weaponAccessories weapon` -> `Array` — Get array with all items linked to a given weapon. IMPORTANT: This command does not return loaded magazines, see weaponsItems
+- **weaponAccessoriesCargo** — *(see Vehicle Inventory)*
+- **weaponCargo** — *(see Vehicle Inventory)*
+- **weapons** [A3 0.50]: `weapons unit` -> `Array<String>` — Returns array of names of all unit's weapons.
+- **weaponsItems** [A3 0.76]: `weaponsItems vehicle` -> `Array<Array>` ; `weaponsItems [vehicle, extended]` -> `Array<Array>` [since arma3 2.14] — Returns an array with subarrays contains class names and also names of connected items of all the vehicle's weapons...
+
+## Variables
+
+- **! a** (op: `!`) [A3 0.50]: `! a` -> `Boolean` — Returns the negation of a Boolean expression. This means `true` becomes `false` and vice versa.
+- **a != b** (op: `!=`) [A3 0.50]: `a != b` -> `Boolean` — Returns whether one value is **not** equal to another. String comparison is case-**in**sensitive (e.g `"STRINGtext" != "stringTEXT" // returns false - strings...
+- **a && b** (op: `&&`) [A3 0.50]: `booleanA && booleanB` -> `Boolean` ; `boolean && code` -> `Boolean` [since arma2oa 1.62] — Returns true only if both conditions are true. In case of the alternative syntax, [lazy...
+- **a = b** (op: `=`) [A3 0.50]: `variable = value` -> `Nothing` — Assigns the result of expression on the right to the variable on the left. Technically this is not a command and it is not listed in supportInfo; this is more...
+- **a == b** (op: `==`) — *(see Math)*
+- **a greater b** (op: `>`) — *(see Math)*
+- **a greater= b** (op: `>=`) — *(see Math)*
+- **a hash b** (op: `#`) [A3 1.82]: `array # index` -> `Anything` — Selects an element from an Array, same as select command for arrays, but has higher precedence...
+- **a less b** (op: `<`) — *(see Math)*
+- **a less= b** (op: `<=`) — *(see Math)*
+- **a or b** (op: `||`) — *(see Math)*
+- **addPublicVariableEventHandler** — *(see Broken Commands)*
+- **allVariables** — *(see Namespaces)*
+- **and** [A3 0.50]: `a and b` -> `Boolean` ; `a and b` -> `Boolean` [since arma2oa 1.62] — Returns true only if both conditions are true. In case of the alternative syntax, [lazy...
+- **configNull** [A3 1.56]: `configNull` -> `Config` — A non-existing Config. IMPORTANT: Unlike other null values (objNull, grpNull, etc), configNull returns true when compared to itself...
+- **diaryRecordNull** — *(see Briefing)*
+- **displayNull** — *(see GUI Control)*
+- **false** — *(see Math)*
+- **getFSMVariable** [A3 0.50]: `FSMhandle getFSMVariable name` -> `Anything` ; `FSMhandle getFSMVariable [name, defaultValue]` -> `Anything` [since arma3 1.68] — Return the value of variable in the variable space of given FSM. The FSM handle is the number returned by the execFSM command.
+- **getVariable** [AG | A3 0.50]: `varspace getVariable name` -> `Anything | Nothing` ; `varspace getVariable [name, defaultValue]` -> `Anything` — Returns the value of variable in the variable space assigned to various data types...
+- **import** [A3 2.18]: `import variableName` -> `Nothing` — Imports one or multiple local variables from the parent scope, and defines them as private variables in the current scope. It can bypass privateAll...
+- **isEqualRef** [A3 2.12]: `val1 isEqualRef val2` -> `Boolean` — Compares two values by reference, returns true if equal.
+- **isEqualTo** [A3 1.16]: `val1 isEqualTo val2` -> `Boolean` — Performs strict comparison between var1 and var2 and returns true if equal, otherwise false...
+- **isEqualType** [A3 1.54]: `val1 isEqualType val2` -> `Boolean` — Compares two values' types. A much faster alternative to `typeName a == typeName b`.
+- **isEqualTypeAll** [A3 1.54]: `arr isEqualTypeAll val` -> `Boolean` — Compares types of all elements of an array to the type of a single value. Since Arma 3 v2.09.149634 no additional check is needed to make sure the first...
+- **isEqualTypeAny** [A3 1.54]: `val isEqualTypeAny types` -> `Boolean` — Compares type of given value to every type in the given array and if match is found, true is returned.
+- **isEqualTypeArray** [A3 1.54]: `arr1 isEqualTypeArray arr2` -> `Boolean` — Compares types of all elements of one array to types of all elements of another array...
+- **isEqualTypeParams** [A3 1.54]: `input isEqualTypeParams template` -> `Boolean` — Compares types of all elements of input array to types of all elements of template array...
+- **isFinal** [A3 2.00]: `isFinal variable` -> `Boolean` — Checks if Code or a variable was compiled final with compileFinal.
+- **isMissionProfileNamespaceLoaded** — *(see Namespaces)*
+- **isNil** [A3 0.50]: `isNil variableName` -> `Boolean` ; `isNil code` -> `Boolean` ; `namespace isNil variableName` -> `Boolean` [since arma3 2.18] — Tests whether a variable is nil or undefined from its identifier, or whether the given expression evaluates to nil or Nothing...
+- **isNotEqualRef** [A3 2.12]: `val1 isNotEqualRef val2` -> `Boolean` — Compares two values by reference, returns true if not equal.
+- **isNotEqualTo** [A3 2.02]: `val1 isNotEqualTo val2` -> `Boolean` — Performs strict comparison between var1 and var2 and returns false if equal, otherwise true.
+- **isNull** [AG | A3 0.50]: `isNull entity` -> `Boolean` — Checks whether the tested item is null. Which null type the item has to be equal to depends on the type of game entity tested: | | | | | | | | | | | |...
+- **localNamespace** — *(see Namespaces)*
+- **locationNull** — *(see Locations)*
+- **missionNamespace** — *(see Namespaces)*
+- **missionProfileNamespace** — *(see Namespaces)*
+- **netObjNull** [A3 1.00]: `netObjNull` -> `NetObject` — A non-existent NetObject. To compare non-existent objects use isNull or isEqualTo: `netObjNull == netObjNull; // false netObjNull != netObjNull; // true isNull...
+- **nil** [A3 0.50]: `nil` -> `Nothing` — Nil value. This value can be used to undefine existing variables.
+- **not** — *(see Math)*
+- **objNull** [A3 0.50]: `objNull` -> `Object` — A non-existent Object. To compare non-existent objects use isNull or isEqualTo: `objNull == objNull; // false objNull != objNull; // true isNull objNull; //...
+- **or** — *(see Math)*
+- **param** [A3 1.48]: `param [index, defaultValue, expectedDataTypes, expectedArrayCount]` -> `Anything` ; `argument param [index, defaultValue, expectedDataTypes, expectedArrayCount]` -> `Anything` — Extracts a single value with given index from input argument, similar to BIS_fnc_param...
+- **params** [A3 1.48]: `params [element1, element2, ...]` -> `Boolean` ; `argument params [element1, element2, ...]` -> `Boolean` — Parses input argument into array of private variables. When used without argument, as shown in main syntax, internal variable _this, which is usually available...
+- **parsingNamespace** — *(see Namespaces)*
+- **private** [A3 0.50]: `private variableName` -> `Nothing` ; `private variableNameList` -> `Nothing` ; `private _identifier = value` -> `Nothing` [since arma3 1.54] — Sets a variable to the innermost scope. See also param and params. WARNING: - private variables **must** start with an underscore: `private _myVar1 = "myVar";`...
+- **privateAll** [A3 2.18]: `privateAll` -> `Nothing` — Disables the implicit inheritance of local variables, as defined in the parent scope...
+- **profileNamespace** — *(see Namespaces)*
+- **publicVariable** — *(see Multiplayer)*
+- **publicVariableClient** — *(see Multiplayer)*
+- **publicVariableServer** — *(see Multiplayer)*
+- **saveMissionProfileNamespace** — *(see Namespaces)*
+- **saveProfileNamespace** — *(see Namespaces)*
+- **saveVar** [A3 0.50]: `saveVar varname` -> `Nothing` — Save variable value into the campaign space. This variable is available to all following missions in the campaign.
+- **scriptNull** [A3 1.32]: `scriptNull` -> `Script Handle` — A non-existing or completed Script Handle. To compare non-existent scripts use isNull or isEqualTo: `scriptNull == scriptNull; // ERROR! == cannot be used with...
+- **serverNamespace** — *(see Namespaces)*
+- **setVariable** [AG EL | A3 0.50]: `varspace setVariable [name, value, public]` -> `Nothing` — Set variable to given value in the variable space of given element. Can be used to broadcast variables over the network...
+- **taskNull** — *(see Briefing)*
+- **true** — *(see Math)*
+- **typeName** [A3 0.50]: `typeName anything` -> `String` — Returns the Data Type of an expression. The type is returned as on of the following all-uppercase strings: - "ARRAY" - "BOOL" - "CODE" - "CONFIG" - "CONTROL" -...
+- **uiNamespace** — *(see Namespaces)*
+
+## Vehicle in Vehicle Transport
+
+- **canVehicleCargo** [A3 1.62]: `vehicle canVehicleCargo cargo` -> `Array<Boolean>` — Returns bool array if it is possible to load cargo inside vehicle and if possible to load cargo into empty vehicle
+- **enableVehicleCargo** [A3 1.62]: `vehicle enableVehicleCargo enable` -> `Nothing` — Enable/disable option to transport other vehicles (if configured) or be transported.
+- **getVehicleCargo** [AG EG | A3 1.62]: `getVehicleCargo storingVehicle` -> `Array<Object>` — Get a list of vehicles loaded as cargo inside this vehicle. The returned array is in the order the cargo vehicles were added to containing vehicle.
+- **isVehicleCargo** [A3 1.62]: `isVehicleCargo cargo` -> `Object` — Despite a misleading name, returns the vehicle that is transporting given vehicle in cargo. If the given vehicle is not in vehicle cargo, objNull is returned.
+- **setVehicleCargo** [EG | A3 1.62]: `vehicle setVehicleCargo cargo` -> `Boolean` — Load cargo vehicle inside vehicle if possible, returns bool based on whether the vehicle was able to be loaded...
+- **vehicleCargoEnabled** [A3 1.62]: `vehicleCargoEnabled vehicle` -> `Boolean` — Check if the vehicle has enabled transporting other vehicles or not.
+
+## Vehicle Inventory
+
+- **addItemCargo** [AL EL | A3 0.50]: `box addItemCargo [item, count]` -> `Nothing` — Creates new items and stores them in given container. Works with items, weapons, magazines, equipment and glasses but not backpacks...
+- **addItemCargoGlobal** [AG EG | A3 0.50]: `box addItemCargoGlobal [item, count]` -> `Nothing` — Global variant of addItemCargo.
+- **addMagazineAmmoCargo** [AG EG | A3 1.32]: `cargospace addMagazineAmmoCargo [magazine, quantity, ammocount]` -> `Nothing` — Adds magazines with specified ammo count to the cargo space of a vehicle or a container.
+- **addWeapon** — *(see Unit Inventory)*
+- **addWeaponGlobal** [AG EG | A3 0.76]: `object addWeaponGlobal weapon` -> `Nothing` ; `object addWeaponGlobal [weapon, autoselect]` -> `Nothing` [since arma3 2.20] — Add a weapon to a unit. Infantry units can only carry weapons in their respective slots (primary, secondary and handgun), the addWeaponGlobal command will...
+- **addWeaponWithAttachmentsCargo** [AG EL | A3 1.94]: `container addWeaponWithAttachmentsCargo [weaponConfiguration, weaponsCount]` -> `Nothing` — Adds a weapon into the cargo space of a vehicle / box with given attachments / magazines. Ignores available cargo space...
+- **addWeaponWithAttachmentsCargoGlobal** [AG EG | A3 1.94]: `container addWeaponWithAttachmentsCargoGlobal [weaponConfiguration, weaponsCount]` -> `Nothing` — Adds a weapon into the cargo space of a vehicle / box with given attachments / magazines. Ignores available cargo space...
+- **currentMagazine** — *(see Unit Inventory)*
+- **currentMagazineDetail** — *(see Unit Inventory)*
+- **everyContainer** [A3 1.22]: `everyContainer object` -> `Array<Array>` — Returns array of all containers (uniforms, vests, backpacks) stored in given crate or vehicle...
+- **getAmmoCargo** [AG | A3 0.56]: `getAmmoCargo vehicle` -> `Number` — Returns the amount (1 is full) of ammo resources in the cargo space of a rearm vehicle.
+- **getFuelCargo** [AG | A3 0.56]: `getFuelCargo vehicle` -> `Number` — Returns the fuel amount (1 is full) in the cargo space of a refueling vehicle. NOTE: Since Arma 3 v1.96 the return value for vehicles that are not configured to...
+- **getItemCargo** [AG | A3 0.50]: `getItemCargo box` -> `Array` — Returns all items names and count from ammo box (or any general weapon holder container).
+- **getMagazineCargo** [AG | A3 0.50]: `getMagazineCargo object` -> `Array` — Returns all magazines types and count from the cargo space
+- **getRepairCargo** [AG | A3 0.56]: `getRepairCargo vehicle` -> `Number` — Returns the amount (1 is full) of repair resources in the cargo space of a repair vehicle...
+- **getWeaponCargo** [AG | A3 0.50]: `getWeaponCargo object` -> `Array` — Returns all weapons types and count from the cargo space
+- **itemCargo** [AG | A3 0.50]: `itemCargo object` -> `Array<String>` — Get array with items from ammo box (or any general weapon holder container).
+- **magazineCargo** [A3 0.50]: `magazineCargo object` -> `Array<String>` — Get array with magazines from ammo box (or any general weapon holder container).
+- **magazines** — *(see Unit Inventory)*
+- **magazinesAmmo** — *(see Unit Inventory)*
+- **magazinesAmmoCargo** [A3 1.22]: `magazinesAmmoCargo vehicle` -> `Array<Array>` — Returns an array of subarrays with the type names and ammo left of all the vehicle's cargo or container magazines.
+- **magazinesAmmoFull** — *(see Unit Inventory)*
+- **magazinesDetail** — *(see Unit Inventory)*
+- **removeWeapon** — *(see Unit Inventory)*
+- **removeWeaponAttachmentCargo** [A3 1.22]: `object removeWeaponAttachmentCargo [weaponID,creatorID,attachment]` -> `Nothing` — Remove attachment linked to a weapon from the vehicle cargo space. WARNING: This is unofficial documentation...
+- **removeWeaponCargo** [A3 1.22]: `object removeWeaponCargo [weaponID,creatorID]` -> `Nothing` — Remove weapon from the vehicle cargo space. WARNING: This is unofficial documentation. All Information here is as it exists in the Engine...
+- **removeWeaponGlobal** — *(see Unit Inventory)*
+- **setAmmo** — *(see Unit Inventory)*
+- **setAmmoCargo** [AL EG | A3 0.50]: `vehicleName setAmmoCargo ammoCargo` -> `Nothing` — Set amount of ammo resources in cargo space of a rearm vehicle. Ammo resource is used to resupply vehicles that take ammo...
+- **setFuelCargo** [AL EG | A3 0.50]: `vehicle setFuelCargo amount` -> `Nothing` — Sets fuel amount in cargo space of refuel vehicles. Note that the carrying capacity of each side's refuel trucks differ.
+- **setRepairCargo** [AL EG | A3 0.50]: `vehicleName setRepairCargo amount` -> `Nothing` — Set amount of repair resources in cargo space of repair vehicle. Amount 1 is full cargo.
+- **setVehicleAmmo** [AL EG | A3 0.50]: `vehicleName setVehicleAmmo value` -> `Nothing` — Sets how much ammunition (compared to a full state defined by the vehicle type) the vehicle has. Note that the ammo will be added only to local turrets...
+- **setVehicleAmmoDef** — *(see Unit Inventory)*
+- **weaponAccessoriesCargo** [A3 1.22]: `container weaponAccessoriesCargo [weaponId, creatorId]` -> `Array` — Returns array with all items assigned to the given weapon in given cargo container. WARNING: This is unofficial documentation...
+- **weaponCargo** [A3 0.50]: `weaponCargo box` -> `Array<String>` — Get array with weapons from ammo box (or any general weapon holder container).
+- **weapons** — *(see Unit Inventory)*
+- **weaponsItems** — *(see Unit Inventory)*
+- **weaponsItemsCargo** — *(see Containers)*
+
+## Vehicle Loadouts
+
+- **ammoOnPylon** [A3 1.70]: `vehicle ammoOnPylon pylon` -> `Number | Boolean` — Returns ammo count on given pylon (or false on failure).
+- **animateBay** — *(see Animations)*
+- **animatePylon** — *(see Animations)*
+- **getAllPylonsInfo** [A3 2.02]: `getAllPylonsInfo vehicle` -> `Array<Array>` — Return an array with the vehicle's all pylons info. Note that the podObject can only be used for very few operations. It is not a real Entity...
+- **getCompatiblePylonMagazines** [A3 1.72]: `vehicle getCompatiblePylonMagazines pylon` -> `Array<String> | Array<Array<String>>` — Get array of compatible pylon magazines
+- **getPylonMagazines** [A3 1.70]: `getPylonMagazines vehicle` -> `Array<String>` — Return array of magazines on pylons.
+- **pylonAction** [AL EL | A3 2.22]: `pylonAction [vehicle, pylon, actionPath, arguments]` -> `Anything` — Executes an action on a specific pylon. MP effect and locality depend on the specific action...
+- **setAmmoOnPylon** [A3 1.70]: `vehicle setAmmoOnPylon [pylon, ammocount]` -> `Nothing` — Set count of ammo in magazine on pylon (supports pylon name since Arma 3 v1.94)
+- **setPylonLoadout** [AL EL | A3 1.70]: `vehicle setPylonLoadout [pylon, magazine, forced, turret]` -> `Boolean` — Adds/overrides loadout to a vehicle pylon. `TransportPylonsComponent` in vehicle config and `pylonWeapon` in the magazine config are required to run...
+- **setPylonsPriority** [A3 1.70]: `vehicle setPylonsPriority priorities` -> `Nothing` — Overrides default pylons priorities.
+
+## Waypoints
+
+- **addWaypoint** [AG EG | A3 0.50]: `groupName addWaypoint [center, radius, index, name]` -> `Waypoint` — Adds (or inserts when index is given) a new waypoint to a group. The waypoint is placed randomly within a circle with the given center and radius...
+- **copyWaypoints** [A3 0.50]: `groupTo copyWaypoints groupFrom` -> `Nothing` — Copy the chain of waypoints from source to target group. The target group will start to process waypoints from the first one.
+- **createGuardedPoint** [A3 0.50]: `createGuardedPoint [side, position, objectMapID, vehicle]` -> `Nothing` — Adds a point guarded by the given side (scripted way of adding equivalent of "GUARDED BY" trigger in Editor)...
+- **currentWaypoint** [A3 0.50]: `currentWaypoint groupName` -> `Number` — Returns the *index* of the current waypoint (**not** the waypoint in Waypoint Array format)...
+- **customWaypointPosition** [A3 1.92]: `customWaypointPosition` -> `Position` — Returns player's custom waypoint (<kbd>⇧ Shift</kbd> + Left Mouse Button) position.
+- **deleteWaypoint** [AG EG | A3 0.50]: `deleteWaypoint [group, index]` -> `Nothing` — Removes the specified waypoint. NOTE: - When a waypoint is deleted, all other group waypoints are immediately re-indexed...
+- **enableUAVWaypoints** [A3 1.40]: `uav enableUAVWaypoints enable` -> `Nothing` — Enables/disables the option for player to set waypoints for UAV in AV terminal.
+- **getWPPos** [AG | A3 0.50]: `getWPPos [groupOrUnit, index]` -> `Position3D` — Returns the position of a selected waypoint of a given group. Waypoints include only those which were placed in the mission editor.
+- **lockWP** [AL EL | A3 0.50]: `groupName lockWP lock` -> `Nothing` — Disable switching to next waypoint (current waypoint will never complete while lockwp is used). Sometimes used during cut-scenes.
+- **setCurrentWaypoint** [AL | A3 0.50]: `groupName setCurrentWaypoint waypoint` -> `Nothing` — Sets the currently active waypoint for a group.
+- **setMusicEffect** — *(see Sounds)*
+- **setSoundEffect** — *(see Sounds)*
+- **setTitleEffect** — *(see Triggers)*
+- **setWaypointBehaviour** [EG SE | A3 0.50]: `waypoint setWaypointBehaviour mode` -> `Nothing` — Switches the unit behaviour when the waypoint becomes active. See the AIBehaviour page for details of the effect of this command on AI units.
+- **setWaypointCombatMode** [A3 0.50]: `waypoint setWaypointCombatMode mode` -> `Nothing` — Changes a group's combat mode when the waypoint becomes active.
+- **setWaypointCompletionRadius** [A3 0.50]: `waypoint setWaypointCompletionRadius radius` -> `Nothing` — The completion radius allows units to call the waypoint completed once they are inside of the given circle...
+- **setWaypointDescription** [A3 0.50]: `waypoint setWaypointDescription text` -> `Nothing` — Sets the description shown in the HUD while the waypoint is active.
+- **setWaypointForceBehaviour** [A3 1.58]: `waypoint setWaypointForceBehaviour state` -> `Nothing` — Forces the behavior of waypoint, disables AUTOCOMBAT.
+- **setWaypointFormation** [EG SE | A3 0.50]: `waypoint setWaypointFormation formation` -> `Nothing` — Switches the group formation when the waypoint becomes active.
+- **setWaypointHousePosition** [A3 0.50]: `waypoint setWaypointHousePosition pos` -> `Nothing` — For waypoints attached to a house, this defines the target buildingPos index.
+- **setWaypointLoiterAltitude** [A3 2.00]: `waypoint setWaypointLoiterAltitude loiterAltitude` -> `Nothing` — Assigns loiter altitude to the provided waypoint.
+- **setWaypointLoiterRadius** [A3 1.00]: `waypoint setWaypointLoiterRadius radius` -> `Nothing` — Assignes loiter radius to waypoint
+- **setWaypointLoiterType** [A3 1.00]: `waypoint setWaypointLoiterType type` -> `Nothing` — Sets the waypoint loiter type.
+- **setWaypointName** [A3 0.50]: `waypoint setWaypointName name` -> `Nothing` — Changes the waypoint name.
+- **setWaypointPosition** [A3 0.50]: `waypoint setWaypointPosition [center, radius]` -> `Nothing` — Attempts to move given waypoint to a random position inside a circle with the given center and radius...
+- **setWaypointScript** [A3 0.50]: `waypoint setWaypointScript command` -> `Nothing` — Attaches a script to a scripted waypoint. In early versions of Arma, command consisted of a script name and additional script arguments and the script had to...
+- **setWaypointSpeed** [EG SE | A3 0.50]: `waypoint setWaypointSpeed mode` -> `Nothing` — Switches the group speed mode when the waypoint becomes active.
+- **setWaypointStatements** [A3 0.50]: `waypoint setWaypointStatements [condition, statement]` -> `Nothing` — The waypoint is done only when the condition is fulfilled. When the waypoint is done, the statement expression is executed...
+- **setWaypointTimeout** [A3 0.50]: `waypoint setWaypointTimeout [min, mid, max]` -> `Nothing` — Defines the time between condition satisfaction and waypoint finish (randomly from min to max, with an average value mid).
+- **setWaypointType** [A3 0.50]: `waypoint setWaypointType type` -> `Nothing` — Sets the waypoint type of given waypoint. More details at Waypoints.
+- **setWaypointVisible** [EG | A3 0.50]: `waypoint setWaypointVisible visible` -> `Nothing` — Sets the visibility of the given waypoint in 3D HUD view (for map visibility see showWaypoint).
+- **setWPPos** [A3 0.50]: `waypoint setWPPos pos` -> `Nothing` — Sets waypoint position. NOTE: This command is identical to `setWaypointPosition [pos, -1]` (see setWaypointPosition description for more information).
+- **showWaypoint** [A3 0.50]: `waypoint showWaypoint show` -> `Nothing` — Defines how waypoints are shown to the player in map view. For 3D HUD visibility see setWaypointVisible.
+- **showWaypoints** [A3 1.00]: `showWaypoints enabled` -> `Nothing` — Shows/Hides task HUD markers and waypoints that will fade out in time. Dependable on difficulty settings.
+- **synchronizedWaypoints** [A3 0.50]: `synchronizedWaypoints obj` -> `Array<Waypoint>` — Returns the list of waypoints synchronized with a given trigger or waypoint.
+- **synchronizeTrigger** — *(see Triggers)*
+- **synchronizeWaypoint** [A3 0.50]: `triggerOrWaypoint synchronizeWaypoint waypoints` -> `Nothing` — Synchronizes the trigger or the waypoint with an array of waypoints.
+- **waypointAttachedObject** [A3 0.50]: `waypointAttachedObject waypoint` -> `Object` — Gets the object attached to the waypoint.
+- **waypointAttachedVehicle** [A3 0.50]: `waypointAttachedVehicle waypoint` -> `Object` — Gets the vehicle attached to the waypoint. A vehicle can be attached to a waypoint by - creating the waypoint on top of the vehicle in the 2D Editor - using...
+- **waypointAttachObject** [A3 0.50]: `waypoint waypointAttachObject objectID` -> `Nothing` ; `waypoint waypointAttachObject object` -> `Nothing` — Attaches a static object via its numeric ID to the given waypoint. Not to be confused with synchronizeWaypoint! IMPORTANT: - The main syntax doesn't work in...
+- **waypointAttachVehicle** [A3 0.50]: `waypoint waypointAttachVehicle vehicleName` -> `Nothing` — Attaches the Waypoint to the provided vehicle Object. IMPORTANT: Use this command to associate a transport with `"GETIN"` waypoint, other types of waypoints...
+- **waypointBehaviour** [A3 0.50]: `waypointBehaviour waypoint` -> `String` — Gets the waypoint behavior.
+- **waypointCombatMode** [A3 0.50]: `waypointCombatMode waypoint` -> `String` — Gets the waypoint's combat mode setting.
+- **waypointCompletionRadius** [A3 0.50]: `waypointCompletionRadius waypoint` -> `Number` — Gets the radius around the waypoint where the waypoint is completed.
+- **waypointDescription** [A3 0.50]: `waypointDescription waypoint` -> `String` — Gets the waypoint description.
+- **waypointForceBehaviour** [A3 1.58]: `waypointForceBehaviour waypoint` -> `Boolean` — Returns true if the waypoint behavior is forced.
+- **waypointFormation** [A3 0.50]: `waypointFormation waypoint` -> `String` — Gets the waypoint formation.
+- **waypointHousePosition** [A3 0.50]: `waypointHousePosition waypoint` -> `Number` — Returns buildingPos index assigned to the waypoint.
+- **waypointLoiterAltitude** [A3 2.00]: `waypointLoiterAltitude waypoint` -> `Number` — Gets the waypoint loiter altitude.
+- **waypointLoiterRadius** [A3 1.00]: `waypointLoiterRadius waypoint` -> `Number` — Gets the waypoint's loiter radius.
+- **waypointLoiterType** [A3 1.00]: `waypointLoiterType waypoint` -> `String` — Gets the waypoint loiter type. Waypoint uses format Waypoint.
+- **waypointName** [A3 0.50]: `waypointName waypoint` -> `String` — Gets the waypoint name.
+- **waypointPosition** [A3 0.50]: `waypointPosition [groupOrUnit, index]` -> `PositionAGL` — Get provided waypoint's position.
+- **waypoints** [AG | A3 0.50]: `waypoints groupName` -> `Array<Waypoint>` — Returns an array of waypoints for the specified unit/group.
+- **waypointScript** [A3 0.50]: `waypointScript waypoint` -> `String` — Gets the waypoint script.
+- **waypointsEnabledUAV** [A3 1.40]: `waypointsEnabledUAV uav` -> `Boolean` — Checks if the UAV has waypoints enabled.
+- **waypointShow** [A3 0.50]: `waypointShow waypoint` -> `String` — A getter for showWaypoint command.
+- **waypointSpeed** [A3 0.50]: `waypointSpeed waypoint` -> `String` — Gets the waypoint speed.
+- **waypointStatements** [A3 0.50]: `waypointStatements waypoint` -> `Array` — Gets the waypoint statements.
+- **waypointTimeout** [A3 0.50]: `waypointTimeout waypoint` -> `Array` — Gets the waypoint timeout values.
+- **waypointTimeoutCurrent** [A3 1.08]: `waypointTimeoutCurrent group` -> `Number` — Gets the current timeout for currentWaypoint of a group or -1 if countdown is not in progress.
+- **waypointType** [A3 0.50]: `waypointType waypoint` -> `String` — Gets the waypoint type. NOTE: See Waypoints - Waypoint Types for more information.
+- **waypointVisible** [A3 0.50]: `waypointVisible waypoint` -> `Boolean` — A getter for setWaypointVisible command. WARNING: Returns **0** (Number) instead of Booleanfor an invalid waypoint.
+
+## Weapon Pool
+
+- **addItemPool** [A3 1.04]: `addItemPool [itemName, count]` -> `Nothing` — Adds count items of type name into the weapon pool (used in the campaign to transfer items to the next mission)
+- **addMagazinePool** [A3 0.50]: `addMagazinePool [magazineName, count]` -> `Nothing` — Adds magazines to the magazine pool, of which the player may choose in the following mission. Available in campaigns only.
+- **addWeaponPool** [A3 0.50]: `addWeaponPool [weaponName, count]` -> `Nothing` — Add weapons to the weapon pool, of which the player may choose in the following mission. Available in campaigns only.
+- **clearItemPool** [A3 1.00]: `clearItemPool` -> `Nothing` — Removes all items from the weapon pool (used in campaigns to transfer items to the next mission).
+- **clearMagazinePool** [A3 0.50]: `clearMagazinePool` -> `Nothing` — Removes all magazines from the magazine pool, of which the player may choose in the following missions. Available in campaigns only.
+- **clearWeaponPool** [A3 0.50]: `clearWeaponPool` -> `Nothing` — Remove all weapons from the weapon pool, of which the player may choose in the following missions. Available in campaigns only.
+- **fillWeaponsFromPool** [A3 0.50]: `fillWeaponsFromPool unit` -> `Nothing` — Adds magazines from the campaign pool to the given unit, depending on his weapons. Available in campaigns only.
+- **loadStatus** [A3 0.50]: `object loadStatus entryName` -> `Boolean` — Loads object's properties from Objects.sav file in campaign directory (from entry name).
+- **pickWeaponPool** [A3 0.50]: `pickWeaponPool object` -> `Nothing` — Transfers weapons and magazines from cargo of object into the weapon pool. This is used in the campaign to transfer weapons into the next mission.
+- **putWeaponPool** [A3 0.50]: `putWeaponPool object` -> `Nothing` — Transfers weapons and magazines from weapon pool into cargo of given object. Used in campaign to transfer weapons into next mission.
+- **queryItemsPool** [A3 1.12]: `queryItemsPool name` -> `Number` — Returns the number of items of type in the weapon pool (used in campaigns to transfer weapons to the next mission).
+- **queryMagazinePool** [A3 0.50]: `queryMagazinePool name` -> `Number` — Return number of magazines of type name in magazine pool (used in campaign to transfer magazines into next mission).
+- **queryWeaponPool** [A3 0.50]: `queryWeaponPool name` -> `Number` — Return number of weapons of type name in weapon pool (used in campaign to transfer weapons into next mission).
+- **saveStatus** [A3 0.50]: `object saveStatus name` -> `Boolean` — Saves object's properties to Objects.sav file in campaign directory as entry name.
+
+## Weapons
+
+- **aimedAtTarget** — *(see Object Manipulation)*
+- **canDeployWeapon** [AL | A3 2.06]: `canDeployWeapon unit` -> `Boolean` — Returns true if a unit's weapon can be deployed.
+- **canFire** [AG | A3 0.50]: `canFire unitName` -> `Boolean` — Returns true if the given vehicle is still able to fire. For the command to return true, vehicle must be alive, have weapon operator and the weapon cannot be...
+- **compatibleItems** [A3 2.10]: `compatibleItems weapon` -> `Array<String>` ; `compatibleItems [weapon, slot]` -> `Array<String>` — Returns all items (attachments) that can be mounted on the given weapon.
+- **compatibleMagazines** [A3 2.10]: `compatibleMagazines weaponOrAmmo` -> `Array<String>` ; `compatibleMagazines [weapon, muzzle]` -> `Array<String>` — Returns all magazines that can be loaded in the given weapon or all magazines containing the provided ammo...
+- **compatibleWeapons** [A3 2.22]: `compatibleWeapons name` -> `Array<Array>` — Returns all compatible weapons for given weapon item, weapon magazine or weapon slot.
+- **currentMuzzle** [A3 0.50]: `currentMuzzle unit` -> `String` — Returns a unit's current weapon muzzle. Does not work on vehicles.
+- **currentThrowable** [A3 1.48]: `currentThrowable unit` -> `Array` — Returns currently selected throwable (and the muzzle it is loaded into), which will be launched if the user presses <kbd>G</kbd>.
+- **currentVisionMode** [AG | A3 0.50]: `currentVisionMode entity` -> `Number` ; `currentVisionMode [entity]` -> `Array` [since arma3 2.08] ; `vehicle currentVisionMode turretPath` -> `Array` [since arma3 2.08] ; `unit currentVisionMode weapon` -> `Array` [since arma3 2.08] — Returns current vision mode of unit's weapon. Vision mode could be one of: - 0 - normal vision - 1 - night vision - 2 - thermal vision Alternative syntaxes...
+- **currentWeapon** [A3 0.50]: `currentWeapon vehicle` -> `String` — Return the name of the currently selected weapon (on the primary turret for vehicles).
+- **currentWeaponMode** [A3 0.50]: `currentWeaponMode gunner` -> `String` — Returns current weapon mode of unit's weapon. WARNING: This command will return 0 Number if given object is a vehicle instead of a person...
+- **currentZeroing** [AL | A3 0.50]: `currentZeroing object` -> `Number` ; `object currentZeroing [weaponClass, muzzleClass]` -> `Array` [since arma3 2.04] — Returns current zeroing.
+- **disableNVGEquipment** [AG EG | A3 1.52]: `vehicle disableNVGEquipment state` -> `Nothing` — Enables or disables transport NV (Night Vision). To disable TI (Thermal Imaging) use disableTIEquipment.
+- **disableTIEquipment** [AG EG | A3 0.50]: `vehicle disableTIEquipment state` -> `Nothing` — Disables TI (Thermal Imaging) equipment for given vehicle. NOTE: In older versions of Arma this command would also disable NV (Night Vision), but since Arma 3...
+- **enableGunLights** — *(see Lights)*
+- **enableIRLasers** [AL EG | A3 0.50]: `unitOrGroup enableIRLasers value` -> `Nothing` — Allows the AI to use IR lasers. Units should be in "Combat" behaviour.
+- **enableReload** [AG EL | A3 0.50]: `object enableReload enable` -> `Nothing` — Enable / disable auto-reload (including AI) when magazine is empty. Default - enabled.
+- **enableWeaponDisassembly** [AG EG | A3 1.68]: `enableWeaponDisassembly enable` -> `Nothing` ; `entity enableWeaponDisassembly enable` -> `Nothing` — Enables or disables disassembly of static weapons. Could be applied to local player, to another unit or to static weapon directly.
+- **fire** — *(see Unit Control)*
+- **fireAtTarget** — *(see Unit Control)*
+- **forceWeaponFire** — *(see Unit Control)*
+- **getShotParents** [A3 1.62]: `getShotParents projectile` -> `Array` — Returns shot information for the given projectile. If shot was fired by a soldier on foot or in FFV position in vehicle, the soldier is returned for the...
+- **getWeaponSway** — *(see Stamina System)*
+- **hasWeapon** [AG | A3 0.50]: `unitName hasWeapon weaponName` -> `Boolean` — Checks if a unit has the given weapon in hands or on back/in holster. Weapons inside unit containers such as vest and backpack are not counted.
+- **isFlashlightOn** — *(see Object Manipulation)*
+- **isLaserOn** [AL EG | A3 1.78]: `isLaserOn entity` -> `Boolean` ; `vehicle isLaserOn turret` -> `Boolean` [since arma3 2.12] — Returns true if the vehicle has its laser turned on. Not to be confused with isIRLaserOn which is for units. Main syntax is for primary gunner turret.
+- **isManualFire** [AG | A3 0.50]: `isManualFire vehicleName` -> `Boolean` — Returns true if manual fire is on. Manual fire could either be selected in vehicle action menu (if available) or with action "ManualFire" and...
+- **isThrowable** [A3 2.18]: `isThrowable magazine` -> `Boolean` — Returns true if the given magazine is a throwable.
+- **isWeaponDeployed** [AG | A3 1.42]: `isWeaponDeployed unit` -> `Boolean` ; `isWeaponDeployed [unit, onGround]` -> `Boolean` [since arma3 2.06] — Returns true if weapon is currently deployed.
+- **isWeaponRested** [AL | A3 1.42]: `isWeaponRested unit` -> `Boolean` — Returns true if weapon is currently rested.
+- **laserTarget** [AG | A3 0.50]: `laserTarget entity` -> `Object` ; `vehicle laserTarget turret` -> `Object` [since arma3 2.12] — Returns the laser target object created by given unit (vehicle or soldier) when using a laser targeting device...
+- **loadMagazine** [A3 0.50]: `transport loadMagazine [turretPath, weaponName, magazineName]` -> `Nothing` — Initiates the loading action on given weapon of the turret of a transport. So the new magazine is not available instantly, yet according to the reloadTime...
+- **missileState** [A3 2.18]: `missileState munition` -> `Array` — Get the provided *guided* missile's engine, target lock and flight profile states.
+- **missileTarget** [A3 1.92]: `missileTarget munition` -> `Object` — Returns a guided missile's target.
+- **missileTargetPos** [A3 1.92]: `missileTargetPos munition` -> `PositionASL` — Returns a guided missile's target position.
+- **needReload** [A3 0.50]: `needReload entity` -> `Number` ; `entity needReload muzzle` -> `Number` [since arma3 2.22] — Returns how much vehicle wants to reload its weapons.
+- **reload** [A3 0.50]: `reload unitName` -> `Nothing` ; `unit reload [muzzle, magazine]` -> `Boolean` [since arma3 2.08] — Main syntax: Reload first found muzzle that needs reloading (with some inconsistencies)...
+- **reloadEnabled** [A3 0.50]: `reloadEnabled unitName` -> `Boolean` — A getter for enableReload. The value returned is wether or not auto-reload is enabled for current client only.
+- **selectThrowable** [A3 2.18]: `unit selectThrowable throwable` -> `Boolean` — Selects current throwable, which will be launched if the user presses <kbd>G</kbd>.
+- **selectWeapon** [AL EG | A3 0.50]: `unitName selectWeapon muzzleName` -> `Nothing` ; `unit selectWeapon [weapon, muzzle, firemode]` -> `Boolean | Nothing` [since arma3 2.08] — Selects the given weapon. NOTE: Passing empty string will not deselect current weapon...
+- **setMissileTarget** — *(see Object Manipulation)*
+- **setMissileTargetPos** — *(see Object Manipulation)*
+- **setShotParents** [AG EG SE | A3 1.66]: `projectile setShotParents [vehicle, instigator]` -> `Nothing` — Sets vehicle and instigator pair for the given projectile.
+- **setWeaponReloadingTime** [AL EL | A3 0.50]: `vehicle setWeaponReloadingTime [gunner, muzzleName, reloadTime]` -> `Boolean` — Sets reloading **phase** on the given weapon's current ammo round. IMPORTANT: This command does **not** change a weapon's (e.g soldier's rifle) *magazine*...
+- **setWeaponZeroing** [A3 2.04]: `object setWeaponZeroing [weaponClass, muzzleClass, zeroingIndex]` -> `Boolean` — Sets zeroing of given weapon and muzzle for given unit or vehicle.
+- **throwables** [A3 2.18]: `throwables unit` -> `Array<Array>` ; `throwables [unit, includeEmpty]` -> `Array<Array>` [since arma3 2.22] — Returns all throwables in unit inventory in currentThrowable format.
+- **weaponDirection** [AG | A3 0.50]: `vehicleName weaponDirection weaponName` -> `Vector3D` — Returns the direction that the vehicle weapon is aiming in. For addons the weapon name must be an entry in CfgWeapons...
+- **weaponDisassemblyEnabled** [AG | A3 2.14]: `weaponDisassemblyEnabled entity` -> `Boolean` — Returns if weapon disassembly is enabled. As disassembly can be enabled/disabled on both player and weapon, it might be necessary to check both...
+- **weaponInertia** [A3 1.48]: `weaponInertia unit` -> `Array` — Returns current rate of how much the weapon view is distorted because of quick aiming.
+- **weaponLowered** — *(see Object Manipulation)*
+- **weaponReloadingTime** [A3 2.06]: `vehicle weaponReloadingTime [gunner, muzzleName]` -> `Number` — Returns current ammo round reloading phase. For a magazine reloading phase see weaponState command.
+- **weaponsInfo** [A3 2.10]: `unit weaponsInfo [weaponOrMuzzle, onlyLoaded]` -> `Array<Array>` — Returns entity's weapons information including weapon index and firemode.
+- **weaponState** [A3 0.50]: `weaponState unit` -> `Array` ; `weaponState [vehicle, turretPath, weapon, muzzle, firemode]` -> `Array` ; `unit weaponState weaponOrMuzzle` -> `Array` [since arma3 2.06] — Returns the given or currently selected weapon state for unit or vehicle. With Syntax 2, if no optional arguments are present, currently selected weapon is...
