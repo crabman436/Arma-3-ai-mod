@@ -683,30 +683,30 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
 - **Claims:** I08, I11, I12, I13, F24–F26 (`claude/large-battles`).
 - **Concrete next step:** one `t_battle` with everything merged; its numbers go into I08 and I11. Then step 43, and 44 if that battle shows the need.
 
-### %DATE2% — Claude (Opus 5.6), the second landing of 23 December
+### 2026-12-23 — Claude (Opus 5.6), the second landing of 23 December
 
 - **Authorized scope:** the maintainer asked on 2026-12-23 for more fixes and realism; merge decisions left to this contributor.
-- **Start → result:** the first landing of the day → `%TOP2%`. State: %STATE2%.
+- **Start → result:** the first landing of the day → `7d784c2b`. State: landed on 2026-12-23, pull requests #181 to #194.
 - **Work completed:** 22 changes; what was wrong, pull request, setting, test and result of each are in I14.
 - **What a mission notices without a change** (README, "What is new"):
   - New settings, on by default: `knowEnemyBases`, `earlyAlarm`, `keepGunsManned`, `crewsGoHome`, `waitForRest`, `secondLine`, `ridesForAttack`, `steadyMarch`, `runToPosts`, `safeFlights`, `teamsGoHome`, `supplyDepots`. Off by default: `postsLookFar`, `holdHouses`.
   - Without a new setting: help that gathers stays together (`helpTogether`); a place that got no fortifications at the start is dug in once it matters (`fortifyObjectives`); no assembly area in front of another enemy place (belongs to `stagedAssaults`); the reserve leaves on the word (`keepPressure`); the last group at a base stays there (`useQRF`).
-- **Tests run:** one test per change, see I14. All together: %SUITE2%.
-- **Status transitions:** I14 created → IN_REVIEW.
-- **Not tested / open:** %OPEN2%.
+- **Tests run:** one test per change, see I14. All together: last run of each test on this landing or a step of it: 136 of the 170 test files ran, 1727 checks passed, 4 failed (`t_ambush`, `t_field_of_fire`, `t_para_flow`); 30 more did not run again (named in #194), their last run was with the first landing of the day: 345 passed, 7 failed (`t_base_life`, `t_escort`, `t_lookout`).
+- **Status transitions:** I14 created → IN_REVIEW → FIXED.
+- **Not tested / open:** with failures in their last run: `t_ambush`, `t_field_of_fire`, `t_para_flow`; not run with either landing of the day: `t_battle`, `t_column`, `t_next_town`, `t_targets`; off by default until repaired or shown to work: `lookouts`, `convoyEscorts`, `baseLife`, `orderOfMarch`, `fieldOfFire`, `launcherPosts`, `holdHouses`, `postsLookFar`, `gunsLeaveAtOnce`; saved games were not tried in the game, nor any battle with other mods: the run of today with ACE3, RHS and CUP loaded (n8-mods1, five short tests, on db869c1d4 and not on this tree) had 34 checks passed and 1 failed, a wrong list in the test; human players. Some of the runs on this tree had settings on that are off by default, or taken out (`cleanupWeapons`), in what landed: `fieldOfFire`, `launcherPosts` in held-driver2, plus-city, new-vr-1, new-city-1; `cleanupWeapons`, `holdHouses` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2; `postsLookFar` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2, plus-slices, rest-hc, new-vr-3, new-city-2; `gunsLeaveAtOnce` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2, plus-slices, rest-hc, new-vr-3, new-city-2, fires-alarm. They were not repeated for it. Red, and in no table: `t_para_flow` in new-fort: 11 passed, 1 failed (a V-44 took off again by itself right after it had landed at its airfield, and flew straight on; nobody called it back for 15 minutes. The gap behind it is older than this landing: F27, open).
 - **Claims:** I14 (`claude/large-battles`).
-- **Concrete next step:** %NEXT2%.
+- **Concrete next step:** repair and test what is off by default (`lookouts`, `convoyEscorts`, `baseLife`, `orderOfMarch`, `fieldOfFire`, `launcherPosts`, `holdHouses`, `postsLookFar`, `gunsLeaveAtOnce`), then one long battle with everything on; its numbers go into I08.
 
-### %DATE3% — Claude (Opus 5.6), the third round of 23 December
+### 2026-12-23 — Claude (Opus 5.6), the third round of 23 December
 
 - **Authorized scope:** the maintainer asked on 2026-12-23 for more fixes and realism; merge decisions left to this contributor.
-- **Start → result:** the first landing of the day, together with the second → `%TOP3%`. State: %STATE3%.
+- **Start → result:** the first landing of the day, together with the second → `7d784c2b`. State: landed on 2026-12-23, pull requests #181 to #194.
 - **Work completed:** 46 changes; what was wrong, pull request, setting, test and result of each are in I15.
 - **What a mission notices without a change** (README, "What is new"):
   - New settings, on by default: `carefulCounters`, `windowPosts`, `rolePosts`, `openingSlice`, `jevHoldMax`, `gunshipsKeepAway`, `supplyMortars`, `woundedSearch`, `playerSquadWait`, `briefWhileHolding`, `gunshipsWithAssault`, `ammoBeforeAttack`. Off by default: `gunsLeaveAtOnce`, `fieldOfFire`, `launcherPosts`.
   - Without a new setting: a crew that lost men in their seats gets new ones into these seats (no setting); only answers to what was asked count (no setting); supply trucks work with ACE3 (no setting); vehicles, shells and guns of other mods are known by what they do (no setting); no fire before an assault that cannot start yet (`firePlan`); the staff (Jev) is told about the operation (no setting); mistakes in a mission are named (no setting); a headless client is no player who looks on (no setting); nobody falls back to a place that is being given up (no setting); the reserve is not formed twice (no setting); a squad on the march notices the enemy close by at once (`steadyMarch`); crews rest with their commander (`baseLife`).
-- **Tests run:** see the table in I15. All together: %SUITE3%.
-- **Status transitions:** I15 created → IN_REVIEW.
-- **Not tested / open:** %OPEN3%.
+- **Tests run:** see the table in I15. All together: last run of each test on this landing or a step of it: 136 of the 170 test files ran, 1727 checks passed, 4 failed (`t_ambush`, `t_field_of_fire`, `t_para_flow`); 30 more did not run again (named in #194), their last run was with the first landing of the day: 345 passed, 7 failed (`t_base_life`, `t_escort`, `t_lookout`).
+- **Status transitions:** I15 created → IN_REVIEW → FIXED.
+- **Not tested / open:** with failures in their last run: `t_ambush`, `t_field_of_fire`, `t_para_flow`; not run with either landing of the day: `t_battle`, `t_column`, `t_next_town`, `t_targets`; off by default until repaired or shown to work: `lookouts`, `convoyEscorts`, `baseLife`, `orderOfMarch`, `fieldOfFire`, `launcherPosts`, `holdHouses`, `postsLookFar`, `gunsLeaveAtOnce`; saved games were not tried in the game, nor any battle with other mods: the run of today with ACE3, RHS and CUP loaded (n8-mods1, five short tests, on db869c1d4 and not on this tree) had 34 checks passed and 1 failed, a wrong list in the test; human players. Some of the runs on this tree had settings on that are off by default, or taken out (`cleanupWeapons`), in what landed: `fieldOfFire`, `launcherPosts` in held-driver2, plus-city, new-vr-1, new-city-1; `cleanupWeapons`, `holdHouses` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2; `postsLookFar` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2, plus-slices, rest-hc, new-vr-3, new-city-2; `gunsLeaveAtOnce` in held-driver2, plus-city, new-vr-1, new-city-1, plus-vr-new, pair4-on, new-vr-2, plus-slices, rest-hc, new-vr-3, new-city-2, fires-alarm. They were not repeated for it. Red, and in no table: `t_para_flow` in new-fort: 11 passed, 1 failed (a V-44 took off again by itself right after it had landed at its airfield, and flew straight on; nobody called it back for 15 minutes. The gap behind it is older than this landing: F27, open).
 - **Claims:** I15 (`claude/large-battles`).
-- **Concrete next step:** %NEXT3%.
+- **Concrete next step:** repair and test what is off by default (`lookouts`, `convoyEscorts`, `baseLife`, `orderOfMarch`, `fieldOfFire`, `launcherPosts`, `holdHouses`, `postsLookFar`, `gunsLeaveAtOnce`), then one long battle with everything on; its numbers go into I08.
