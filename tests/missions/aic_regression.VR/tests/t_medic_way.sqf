@@ -1,9 +1,10 @@
-// the way to a wounded man far off (AIC_fnc_treatMan). Four things that kept a medic from getting there:
+// the way to a wounded man far off (AIC_fnc_treatMan). Five things that kept a medic from getting there:
 // 1. he was off duty (AIC_fnc_lifeWatch): the round through the streets went on giving him its next stretch, at a walk
 // 2. half a second for every metre as the crow flies: he was called back although he came nearer all the time
 // 3. his garrison calmed down: whoever is at his post has nowhere to walk (AIC_fnc_monitorGarrison), also one who has
 //    just been called
 // 4. at his post he had been told to kneel, and he ran the whole way crouched (2.9 m/s)
+// 5. the way led round a built-up area, for a minute away from the man: he was called back in the middle of it
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "MEDICWAY";
 private _c = [west, [
@@ -19,7 +20,7 @@ private _fnc_down = {
     private _r = [_this, "head", 1.5, objNull, "", -1, objNull, "", true, 0] call AIC_fnc_manHit;
     if (isNil "_r") then { _this setDamage 1 };
 };
-private _sides = [[0, 0], [0, -600], [0, 600]] apply {
+private _sides = [[0, 0], [0, -600], [0, 600], [0, 1200]] apply {
     private _at = _x call AIC_T_at;
     private _g = [west, _at, 4] call AIC_T_squad;
     private _m = _g createUnit ["B_medic_F", _at getPos [6, 90], [], 0, "NONE"];
@@ -37,7 +38,7 @@ sleep 2;
 [_c] call AIC_fnc_updateGroups;
 private _fnc_entry = { private _u = _this; ((_c getOrDefault ["wounded", []]) select { (_x get "unit") isEqualTo _u }) param [0, createHashMap] };
 private _entries = _sides apply { (_x select 2) call _fnc_entry };
-[_id, (_entries findIf { (_x getOrDefault ["state", ""]) isNotEqualTo "BLEED" }) < 0, format ["setup: three men lie wounded (%1)", _entries apply { _x getOrDefault ["state", "-"] }]] call AIC_T_check;
+[_id, (_entries findIf { (_x getOrDefault ["state", ""]) isNotEqualTo "BLEED" }) < 0, format ["setup: four men lie wounded (%1)", _entries apply { _x getOrDefault ["state", "-"] }]] call AIC_T_check;
 
 // 1. the first medic walks a round with another man; 2. the second one is slow (this test makes him walk)
 (_sides select 0) params ["_g1", "_m1"];
@@ -54,20 +55,29 @@ private _spot = getPosATL _m3;
 { _m3 setVariable _x } forEach [["AIC_garrisonSpot", _spot], ["AIC_garrisonStance", "MIDDLE"]];
 _m3 setUnitPos "MIDDLE";
 [_sides select 2 select 0, false, [_m3]] call AIC_fnc_garrisonPath;
+// 5. the fourth one goes a long way round (this test sends him the other way first, until after his time limit)
+private _m4 = _sides select 3 select 1;
+private _round = AIC_WOUND_STALL + (60 max ((_ways select 3) * 0.5));
 sleep 2;
-{ [_c, _entries select _forEachIndex, _x, true] spawn AIC_fnc_treatMan } forEach [_m1, _m2, _m3];
+{ [_c, _entries select _forEachIndex, _x, true] spawn AIC_fnc_treatMan } forEach [_m1, _m2, _m3, _m4];
 sleep 0.5;
 _m2 forceWalk true;
+_m4 forceWalk true;
+_m4 doMove (_m4 getPos [250, 270]);
 _t = time;
 private _fast = 0;
 private _run = 0;
-private _after = [-1, -1, -1];
+private _after = [-1, -1, -1, -1];
 waitUntil {
     sleep 1;
     _fast = _fast max (vectorMagnitude velocity _m1);
     if ((_after select 2) < 0) then { _run = _run max (vectorMagnitude velocity _m3) };
     { if ((_after select _forEachIndex) < 0 && { "tripEnd" in _x }) then { _after set [_forEachIndex, round (time - _t)] } } forEach _entries;
-    (_after findIf { _x < 0 }) < 0 || { time - _t > 200 }
+    if (isForcedWalk _m4 && { time - _t > _round }) then {
+        _m4 forceWalk false;
+        _m4 doMove (getPosATL (_sides select 3 select 2));
+    };
+    (_after findIf { _x < 0 }) < 0 || { time - _t > 240 }
 };
 _m2 forceWalk false;
 private _ends = _entries apply { _x getOrDefault ["tripEnd", "nothing"] };
@@ -75,6 +85,7 @@ private _ends = _entries apply { _x getOrDefault ["tripEnd", "nothing"] };
 [_id, (_ends select 1) isEqualTo "reached him" && { (_after select 1) > (_ways select 1) * 0.5 }, format ["one who is slow, but comes nearer, is not called back: %1 after %2 s of %3 m", _ends select 1, _after select 1, round (_ways select 1)]] call AIC_T_check;
 terminate _script;
 [_id, (_ends select 2) isEqualTo "reached him" && { _run > 3.5 }, format ["one who knelt at his post gets up and runs: %1 after %2 s of %3 m, %4 m/s", _ends select 2, _after select 2, round (_ways select 2), _run toFixed 1]] call AIC_T_check;
+[_id, (_ends select 3) isEqualTo "reached him" && { (_after select 3) > _round }, format ["one who has to go a long way round is not called back while he gets on: %1 after %2 s, away from the man for the first %3 s", _ends select 3, _after select 3, round _round]] call AIC_T_check;
 _t = time;
 waitUntil { sleep 1; !(_m3 getVariable ["AIC_helping", false]) || { time - _t > 90 } };
 sleep 1;

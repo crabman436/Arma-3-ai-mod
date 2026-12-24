@@ -94,7 +94,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_regression.VR
 
-170 tests, 201 min.
+170 tests, 202 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -154,7 +154,7 @@ change needs: `python tests/choose-tests.py`.
 | t_player_treats | 0.4 | a badly wounded man (AIC_fnc_manDown) healed by somebody the commander does not know, a player or Zeus: he gets up and goes back to his squad, or is a group of his own when none is near (AIC_fnc_woundedCycle) |
 | t_wounded_point | 5.5 | the collecting point for the wounded (setting "woundedPoint", AIC_fnc_woundedPoint, AIC_fnc_woundedCycle, AIC_fnc_treatMan): three wounded men of two squads in an attack are carried to one place behind the assembly area and ... |
 | t_wounded_search | 4.0 | a badly wounded man with nobody near him (AIC_fnc_woundedSearch): a medic comes from a squad 260 m away, one man at a time; not with the setting off, an enemy near him, a place of the enemy on the way or that squad under fire |
-| t_medic_way | 2.4 | the way to a wounded man far off (AIC_fnc_treatMan) |
+| t_medic_way | 2.8 | the way to a wounded man far off (AIC_fnc_treatMan) |
 | t_out_cold | 0.0 | men who lie unconscious without our own wounded care having put them there (ACE medical, revive scripts): they lead nobody, count for nothing and are given no job until they wake up |
 | t_ammo | 1.6 | ammunition of squads (AIC_fnc_squadAmmo, AIC_fnc_squadAmmoCycle): a squad that has fired most of it counts for less, is not sent to attack without any, and gets it from the base or by truck |
 | t_ammo_attack | 2.2 | a squad with little ammunition before an attack (setting "ammoBeforeAttack"): a truck comes to the assembly area and the assault waits for it, but never longer than for its last squads, not in a joint start, not once the guns ... |
