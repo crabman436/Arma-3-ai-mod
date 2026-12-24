@@ -82,7 +82,7 @@ private _fnc_flight = {
 
 [_squads select 0, 600, [], "back to the pickup"] call _fnc_flight;
 // farther out, with a place of ours not far from its way: the squad is sent there (AIC_REGROUP_FAR)
-private _middle = [_c, [-100, 500] call AIC_T_at, "OffMiddle", 100, 1, "MARKER"] call AIC_fnc_addObjective;
+private _middle = [_c, [-300, 500] call AIC_T_at, "OffMiddle", 100, 1, "MARKER"] call AIC_fnc_addObjective;
 _middle set ["owner", west];
 // (a place whose assault was called off is left alone for a while)
 { _obj deleteAt _x } forEach ["failedUntil", "failReason"];
