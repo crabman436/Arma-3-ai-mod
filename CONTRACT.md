@@ -117,6 +117,7 @@ User-tunable values are settings, not constants.
 | `AIC_CROWD_GROUPS`, `AIC_CROWD_RADIUS`, `AIC_CROWD_SPREAD`, `AIC_CROWD_COOLDOWN` | 3, 70, 150, 120 | spreadCycle |
 | `AIC_ATTACKS_OFFENSIVE`, `AIC_ATTACKS_BALANCED`, `AIC_ATTACK_RATIO`, `AIC_ATTACK_MIN_FORCE` | 3, 2, 2, 8 | allocateForces: attacks at once, attack sizing |
 | `AIC_KEEP_SHARE_LOW`, `AIC_KEEP_SHARE_HIGH` | 0.67, 0.33 | allocateForces: share of the manoeuvre power kept back at aggression 0 and 1; the rest is the attack force |
+| `AIC_SPARE_CAUTION`, `AIC_SPARE_LEAST_LOW`, `AIC_SPARE_LEAST_HIGH`, `AIC_SPARE_MEMORY` | 2, 0.8, 0.5, 180 | allocateForces, `"spareTroopsAttack"`: not more than (the first less the aggression) x the garrisons the places want is kept back, at least the second (aggression 0) to the third (1) x the share above; a place wants the most of the last so many s (commander key `"wantsMost"`: objective id -> `[power, time]`, also of a place that is fought over) |
 | `AIC_ATTACK_FORCE_PER`, `AIC_ATTACKS_MAX` | 100, 6 | allocateForces: one attack at once per this much attack force, at most this many |
 | `AIC_FRONT_GIVE_LOW`, `AIC_FRONT_GIVE_HIGH`, `AIC_FRONT_GIVE_TIME`, `AIC_FRONT_GIVEN_TIME` | 3, 5, 90, 900 | frontPostures: a place is given up when the enemies there are this many times as strong as its defenders (aggression 0, 1) for that long; no defenders for it for that long |
 | `AIC_FRONT_COMING`, `AIC_FRONT_COVER` | 2500, 180 | frontPostures, planned withdrawal: enemies within that many m count as coming; s the rear guard stays |
@@ -821,6 +822,7 @@ is parked again.
 | `"frontTownsFirst"` | true | an operation goes for the places in front before those behind another place the enemy holds, and an attack on a place whose holder is not known counts as under way only once it has gone in (`AIC_fnc_operationCycle`) |
 | `"keepPressure"` | true | the next aim is chosen and the reserve kept for it while the main attack goes well; after a success the next attack follows as one force with fresh troops, the worn ones rest |
 | `"briefWhileHolding"` | true | those who hold the place just taken, except its garrison, are told of the next operation meanwhile (`AIC_fnc_briefHolders`) |
+| `"spareTroopsAttack"` | false | what no place held wants as garrison joins the attacks: the share kept back is measured by the garrisons (`AIC_fnc_allocateForces`) |
 | `"stagedAssaults"` | true | ground attacks on objectives gather in an assembly area first and come in on a broad front |
 | `"spreadGroups"` | true | infantry groups that bunch up are spread out |
 | `"useTransport"` | true | infantry going far get a vehicle ride |

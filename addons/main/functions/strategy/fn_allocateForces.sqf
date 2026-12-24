@@ -71,7 +71,12 @@
  *      bases, assaults under way); a target with groups riding there or a
  *      queued wave counts toward the cap and keeps its slot. The attack
  *      force (pool and riding power, less the share kept back:
- *      AIC_KEEP_SHARE_LOW at aggression 0 to AIC_KEEP_SHARE_HIGH at 1; with
+ *      AIC_KEEP_SHARE_LOW at aggression 0 to AIC_KEEP_SHARE_HIGH at 1, with
+ *      setting "spareTroopsAttack" not more than AIC_SPARE_CAUTION less the
+ *      aggression x what the places held or fought over want as garrison (the
+ *      most "desired" of the last AIC_SPARE_MEMORY s, commander "wantsMost":
+ *      objective id -> [power, time]), but AIC_SPARE_LEAST_LOW (aggression 0)
+ *      to AIC_SPARE_LEAST_HIGH (1) of that share at least; with
  *      garrisons off the reserve's share) raises the cap to one attack per
  *      AIC_ATTACK_FORCE_PER power, at
  *      most AIC_ATTACKS_MAX. At OFFENSIVE a new attack is also launched
@@ -1546,7 +1551,31 @@ if (_stance != "DEFENSIVE") then {
     private _keep = if (_manageGarrisons) then {
         AIC_KEEP_SHARE_LOW + (AIC_KEEP_SHARE_HIGH - AIC_KEEP_SHARE_LOW) * _aggression
     } else {_ratio};
-    _attackForce = (_poolPower + _riding) * (1 - _keep);
+    private _kept = (_poolPower + _riding) * _keep;
+    // (what no place wants as garrison need not stand about; more is kept where the enemy
+    // threatens a place: it wants more then)
+    if (_manageGarrisons && {([_cmd, "spareTroopsAttack"] call AIC_fnc_getSetting) isEqualTo true}) then {
+        // (the most of the last minutes: who has left does not come back when the enemy shows up again)
+        private _most = _cmd getOrDefault ["wantsMost", createHashMap, true];
+        {
+            if !(_y isEqualType createHashMap) then {continue};
+            private _want = (_y getOrDefault ["desired", 0]) max 0;
+            (_most getOrDefault [_x, [0, -1e6]]) params ["_high", "_at"];
+            private _given = (([_cmd, _x] call AIC_fnc_getObjective) getOrDefault ["givenUntil", -1]) > time;
+            if (_given || {_want >= _high} || {(time - _at) > AIC_SPARE_MEMORY}) then {_most set [_x, [_want, time]]};
+        } forEach _garrisons;
+        private _wanted = 0;
+        {
+            // (a place that is fought over has no owner and no garrison entry: it wants what it wanted)
+            private _obj = [_cmd, _x] call AIC_fnc_getObjective;
+            if (_x in _garrisons || {
+                (_obj getOrDefault ["owner", sideUnknown]) isEqualTo sideUnknown && {(_obj getOrDefault ["prevOwner", sideUnknown]) isEqualTo _side} && {(_obj getOrDefault ["givenUntil", -1]) <= time}
+            }) then {_wanted = _wanted + ((_most get _x) select 0)} else {_most deleteAt _x};
+        } forEach (keys _most);
+        private _least = AIC_SPARE_LEAST_LOW + (AIC_SPARE_LEAST_HIGH - AIC_SPARE_LEAST_LOW) * _aggression;
+        _kept = (_kept * _least) max (_kept min (_wanted * (AIC_SPARE_CAUTION - _aggression)));
+    };
+    _attackForce = _poolPower + _riding - _kept;
     _attackCap = _attackCap max ((floor (_attackForce / AIC_ATTACK_FORCE_PER)) min AIC_ATTACKS_MAX);
 };
 // places nobody holds do not use up an attack: a squad each (target "walkIn")

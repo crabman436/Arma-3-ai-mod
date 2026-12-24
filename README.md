@@ -606,6 +606,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 | `frontTownsFirst` | true | A town that lies behind another one the enemy holds does not become the main attack before that one, also when it scores better or a squad is on its way there already. It can be a supporting attack at the same time |
 | `keepPressure` | true | The next attack is prepared while the first town is being cleared and leaves as one force when it falls. After a success without heavy losses it follows after a minute at most, and worn squads rest longer in the place they took (see "Attacks"). Off: the reserve goes in as soon as an attack goes well, and the whole army pauses for five minutes after it |
 | `briefWhileHolding` | true | The squads that hold a town they have just taken hear in those 3 minutes what comes next, and set out when they are over. Its garrison is chosen first and stays; once that is in the town, a fresh squad still outside need not walk in first and is free at once. Nobody is told while the enemy attacks the town. Off: the delay of their order (`orderDelay`) begins only when the 3 minutes are over |
+| `spareTroopsAttack` | false | On: troops that no place needs as its garrison join the attacks instead of waiting in a town (see "Attacks"). Off: a fixed share of the army stays back, whatever the places need |
 | `nightAssaults` | true | Staged assaults on towns wait for the night when it is less than 30 minutes away and at least half of the attackers have night vision |
 | `blackout` | true | At night vehicles near the enemy drive without lights |
 | `handFlares` | true | At night a squad in a fight that is mostly without night vision sends up flares over the enemy, six for a night |
@@ -1038,7 +1039,13 @@ HQ) and join its garrison there.
 The general divides his army. A share stays back as garrison and reserve: about
 a third of the ground forces at `aggression` 1, half at 0.5, two thirds at 0.
 The rest is the **attack force**. Garrisons never drop below what their place
-needs, so a small army may keep more.
+needs, so a small army may keep more. With `spareTroopsAttack` (off by default) a
+large army with few places keeps less: as much as those places want at
+`aggression` 1, one and a half times that at 0.5, but at least half of the shares
+above, at low `aggression` four fifths. The squads that nobody needs in a town go
+along with the attack then. When the enemy comes near a place it wants more, and
+more stays back, also when he is in it already and for three minutes after he
+was last seen.
 
 He concentrates it: at most three attacks on objectives at once in the
 OFFENSIVE posture, two in BALANCED, or one per 100 power of attack force if that
@@ -2888,6 +2895,7 @@ from the RPT:
   squads from the rear for the next place after a loss (`t_second_line`),
   the scout before a counter-attack (`t_careful_counter`),
   what the log says about the strength an attack needs (`t_need_note`),
+  how much of the army stays back from the attacks (`t_spare_troops`),
   an armed car in a base (`t_hunt`),
   groups told to hold that stay at their posts (`t_hold_post`),
   an alarm that comes before the attack (`t_early_alarm`) and the help that

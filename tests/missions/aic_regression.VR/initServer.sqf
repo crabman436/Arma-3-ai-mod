@@ -68,6 +68,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_second_line.sqf",
     "tests\t_careful_counter.sqf",
     "tests\t_need_note.sqf",
+    "tests\t_spare_troops.sqf",
     "tests\t_hunt.sqf",
     "tests\t_early_alarm.sqf",
     "tests\t_alarm_help.sqf",
