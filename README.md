@@ -530,6 +530,7 @@ change them live through `(_cmd get "settings") set [key, value]`.
 |---|---|---|
 | `loopInterval` | 30 | Seconds between commander cycles (minimum 5) |
 | `openingSlice` | 0.05 | Seconds of a commander's first orders in one frame. With a large army all of them in one frame would stop the server for a moment. 0: all in one frame |
+| `cycleSlice` | 0 | Seconds of its own a commander's cycle has in each frame (at most 0.05; try 0.005). All scripts of a mission share 3 ms a frame, so in a fight of a hundred groups a general can take many seconds to think. With this he takes his own time and is done sooner; the frames in which he thinks get longer by it, some by the longest step. 0: he shares the 3 ms |
 | `replanOnContact` | true | A group that meets the enemy, or is shot down to `retreatThreshold`, makes the commander run its next cycle early (see "Reacting between cycles") |
 | `replanMinInterval` | 10 | Least seconds between the end of one cycle and an early cycle (minimum 5) |
 | `aggression` | 0.5 | 0..1, biases the stance toward attacking |
@@ -2847,7 +2848,7 @@ from the RPT:
   `t_back_in_fight` (squads that are fit again, or whose town has fallen, do not go home),
   `t_teams_home` (men sent out from their squad who have had enough go back to it),
   `t_asks_again` (men off duty and men who search a house go along when their squad gets a new order),
-  `t_rally_intel`, field glasses (`t_scan`), the opening (`t_opening`), a large army (`t_army`), operations
+  `t_rally_intel`, field glasses (`t_scan`), a cycle with time of its own (`t_own_time`), the opening (`t_opening`), a large army (`t_army`), operations
   (`t_operation`, `t_op_reserve`), attacks that keep moving (`t_tempo`), an empty
   place behind places the enemy holds (`t_walkin_way`), the side an attack
   assembles on when other places of the enemy are near (`t_safe_assembly`), an assault

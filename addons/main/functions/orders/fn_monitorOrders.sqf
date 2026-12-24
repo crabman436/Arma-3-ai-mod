@@ -124,6 +124,11 @@
  *
  * Parameters:
  *   0: HASHMAP - commander
+ *   1: NUMBER  - (optional) stop at this diag_tickTime (one group at least)
+ *                and go on in the next call, default 0: all in one go
+ *                (AIC_fnc_runSteps)
+ *   2: ARRAY   - (optional) where it stopped, filled and emptied by this
+ *                function: hand over the same array until it is empty
  *
  * Returns:
  *   NUMBER - number of orders that were completed or re-issued
@@ -134,13 +139,13 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_cmd", createHashMap, [createHashMap]]];
+params [["_cmd", createHashMap, [createHashMap]], ["_end", 0, [0]], ["_state", [], [[]]]];
 
 if (!isServer) exitWith {0};
 if (count _cmd == 0) exitWith {0};
 
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
-if (!(_groupData isEqualType createHashMap) || {count _groupData == 0}) exitWith {0};
+if (!(_groupData isEqualType createHashMap) || {count _groupData == 0}) exitWith {_state resize 0; 0};
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _enemies = _cmd getOrDefault ["knownEnemies", []];
@@ -180,19 +185,17 @@ private _fnc_alarmPos = {
     _res
 };
 
-private _changes = 0;
-private _calmed = 0;
-private _reissue = [];
-private _abandon = [];
-private _giveUp = [];
-private _attackSplits = [];
-private _goHome = [];
-private _fallBack = [];
-private _qrfHome = [];
-private _consolidate = [];
+// (where the call before stopped; _keys: the groups, in the sequence of their records)
+_state params [["_from", 0], ["_keys", keys _groupData], ["_changes", 0], ["_calmed", 0], ["_reissue", []], ["_abandon", []], ["_giveUp", []],
+    ["_attackSplits", []], ["_goHome", []], ["_fallBack", []], ["_qrfHome", []], ["_consolidate", []]];
+_state resize 0;
 
 {
-    private _rec = _y;
+    if (_end > 0 && {_forEachIndex > 0} && {diag_tickTime > _end}) then {
+        _state append [_from + _forEachIndex, _keys, _changes, _calmed, _reissue, _abandon, _giveUp, _attackSplits, _goHome, _fallBack, _qrfHome, _consolidate];
+        break
+    };
+    private _rec = _groupData getOrDefault [_x, createHashMap];
     if !(_rec isEqualType createHashMap) then { continue };
     private _group = _rec getOrDefault ["group", grpNull];
     if (isNull _group) then { continue };
@@ -951,7 +954,8 @@ private _consolidate = [];
         continue;
     };
     _reissue pushBack [_group, _task, +_taskPos, _objId, _rec, true];
-} forEach _groupData;
+} forEach (if (_from > 0) then {_keys select [_from, count _keys]} else {_keys});
+if (_state isNotEqualTo []) exitWith {_changes};
 
 {
     _x params ["_group", "_cPos", "_cObjId"];

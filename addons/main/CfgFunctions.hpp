@@ -16,6 +16,7 @@ class CfgFunctions
             class defaultSettings {};
             class commanderLoop {};
             class commanderCycle {};
+            class runSteps {};
             class requestReplan {};
             class log {};
             class moduleCommander {};

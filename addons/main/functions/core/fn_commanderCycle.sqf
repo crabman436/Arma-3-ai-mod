@@ -45,6 +45,8 @@
         [_cmd] call AIC_fnc_commanderCycle;
 */
 
+#include "\z\aic\addons\main\script_component.hpp"
+
 params [["_cmd", createHashMap, [createHashMap]]];
 
 if (!isServer) exitWith {};
@@ -68,98 +70,109 @@ if (_prof) then {
     };
 };
 
-// pieces, one after the other: in the opening (AIC_fnc_commanderLoop) each runs in one go, with a
-// few frames between them (what the orders started runs there); in every later cycle they just follow each other
+// the steps below, one after the other, always in this sequence:
+//  - in the opening (AIC_fnc_commanderLoop) in a few pieces, each in one go, with a few frames between them (what the
+//    orders started runs there)
+//  - with setting "cycleSlice" they are only collected here (_todo) and run at the end, so many in each frame as fit
+//    into so many s: time of the commander's own, that no other script shares (AIC_fnc_runSteps)
+//  - else they just follow each other, in the 3 ms a frame that all scripts share
 private _opening = canSuspend && { (_cmd getOrDefault ["opening", false]) isEqualTo true };
 // (s of orders given in one go in the opening: with a large army all of them together would stop the server for seconds)
 private _slice = if (_opening) then { [_cmd, "openingSlice"] call AIC_fnc_getSetting } else { 0 };
+private _own = if (canSuspend && { !_opening }) then { ([_cmd, "cycleSlice"] call AIC_fnc_getSetting) min AIC_CYCLE_SLICE_MAX } else { 0 };
+private _todo = [];
+// (the steps that can stop half-way and go on in the next frame: when, and where they were. Only with "cycleSlice")
+private _end = 0;
+private _state = [];
 private _infPlan = [];
-private _fnc_piece = {
-    params ["_piece"];
-    if (_opening) then { isNil _piece; sleep 0.001; } else { call _piece; };
+private _fnc_steps = {
+    if (_own > 0) exitWith { _todo append _this; };
+    private _all = { { _x params ["_name", "_code"]; call _code; if (_prof) then { [_name] call _fnc_prof; }; } forEach _this; };
+    if (_opening) then { private _list = _this; isNil { _list call _all; }; sleep 0.001; } else { _this call _all; };
 };
 
-[{ // --- the first piece: the picture and the plan
+[ // --- the first piece: the picture and the plan
 // 1-2. own forces
-[_cmd] call AIC_fnc_registerGroups; if (_prof) then { ["registerGroups"] call _fnc_prof; };
-[_cmd] call AIC_fnc_updateGroups; if (_prof) then { ["updateGroups"] call _fnc_prof; };
+["registerGroups", { [_cmd] call AIC_fnc_registerGroups }],
+["updateGroups", { [_cmd, _end, _state] call AIC_fnc_updateGroups }],
 // who was told to hold stays at its post
-[_cmd] call AIC_fnc_holdPosts; if (_prof) then { ["holdPosts"] call _fnc_prof; };
+["holdPosts", { [_cmd] call AIC_fnc_holdPosts }],
 
 // 2a. orders of earlier plans that fell due during the sleep (after the
 // group refresh: dead and broken groups are dropped from the queue)
-[_cmd] call AIC_fnc_drainOrders; if (_prof) then { ["drainOrders"] call _fnc_prof; };
+["drainOrders", { [_cmd, _end, _state] call AIC_fnc_drainOrders }],
 // 2b. ground groups to connected headless clients (after updateGroups &
 // drainOrders so transportOnly and newly drained RECON groups stay server-local)
-[_cmd] call AIC_fnc_hcBalance; if (_prof) then { ["hcBalance"] call _fnc_prof; };
+["hcBalance", { [_cmd] call AIC_fnc_hcBalance }],
 
 // 3-5. picture of the battlefield
-[_cmd] call AIC_fnc_gatherIntel; if (_prof) then { ["gatherIntel"] call _fnc_prof; };
-[_cmd] call AIC_fnc_clusterThreats; if (_prof) then { ["clusterThreats"] call _fnc_prof; };
-[_cmd] call AIC_fnc_airDefenceCycle; if (_prof) then { ["airDefenceCycle"] call _fnc_prof; };
-[_cmd, true] call AIC_fnc_unitPicture; if (_prof) then { ["unitPicture"] call _fnc_prof; };
-[_cmd] call AIC_fnc_updateObjectives; if (_prof) then { ["updateObjectives"] call _fnc_prof; };
+["gatherIntel", { [_cmd, _end, _state] call AIC_fnc_gatherIntel }],
+["clusterThreats", { [_cmd] call AIC_fnc_clusterThreats }],
+["airDefenceCycle", { [_cmd] call AIC_fnc_airDefenceCycle }],
+["unitPicture", { [_cmd, true] call AIC_fnc_unitPicture }],
+["updateObjectives", { [_cmd] call AIC_fnc_updateObjectives }],
 // a place just taken: who stays there is settled before anybody plans with the others
-[_cmd] call AIC_fnc_settleIn; if (_prof) then { ["settleIn"] call _fnc_prof; };
-[_cmd] call AIC_fnc_settleArmour; if (_prof) then { ["settleArmour"] call _fnc_prof; };
+["settleIn", { [_cmd] call AIC_fnc_settleIn }],
+["settleArmour", { [_cmd] call AIC_fnc_settleArmour }],
 // the headquarters: is it still there?
-[_cmd] call AIC_fnc_commandPost; if (_prof) then { ["commandPost"] call _fnc_prof; };
+["commandPost", { [_cmd] call AIC_fnc_commandPost }],
 
 // 6. the staff officer first: last cycle's Jev answers become "advice" so the
 // stance, the scores and the planner all act on the same batch; the next batch
 // of questions goes out (answers arrive asynchronously, consumed next cycle)
-[_cmd] call AIC_fnc_jevAdvisor; if (_prof) then { ["jevAdvisor"] call _fnc_prof; };
+["jevAdvisor", { [_cmd] call AIC_fnc_jevAdvisor }],
 
 // 6-7. strategy
-[_cmd] call AIC_fnc_determineStance; if (_prof) then { ["determineStance"] call _fnc_prof; };
-[_cmd] call AIC_fnc_scoreObjectives; if (_prof) then { ["scoreObjectives"] call _fnc_prof; };
+["determineStance", { [_cmd] call AIC_fnc_determineStance }],
+["scoreObjectives", { [_cmd] call AIC_fnc_scoreObjectives }],
 
 // each part of the front: attack, hold or pull back
-[_cmd] call AIC_fnc_frontPostures; if (_prof) then { ["frontPostures"] call _fnc_prof; };
+["frontPostures", { [_cmd] call AIC_fnc_frontPostures }],
 
 // one operation at a time: main attack, supporting attacks, reserve
-[_cmd] call AIC_fnc_operationCycle; if (_prof) then { ["operationCycle"] call _fnc_prof; };
+["operationCycle", { [_cmd] call AIC_fnc_operationCycle }],
 // a place just taken: vehicles go after the enemy who leaves it (before the planner uses them)
-[_cmd] call AIC_fnc_pursuitCycle; if (_prof) then { ["pursuitCycle"] call _fnc_prof; };
+["pursuitCycle", { [_cmd] call AIC_fnc_pursuitCycle }],
 // a weak enemy inside a place that has raised its alarm: two groups go after him, the others stay
-[_cmd] call AIC_fnc_huntCycle; if (_prof) then { ["huntCycle"] call _fnc_prof; };
+["huntCycle", { [_cmd] call AIC_fnc_huntCycle }],
 
 // the fight for a town, block by block: before the planner, which leaves its counter-attacks alone
-[_cmd] call AIC_fnc_townDefence; if (_prof) then { ["townDefence"] call _fnc_prof; };
+["townDefence", { [_cmd] call AIC_fnc_townDefence }],
 
 // help on its way to a place that falls or will not hold: together (before the planner)
-[_cmd] call AIC_fnc_helpCycle; if (_prof) then { ["helpCycle"] call _fnc_prof; };
+["helpCycle", { [_cmd] call AIC_fnc_helpCycle }],
 
 // 8. plan and orders. Garrison homes first (homes only, no orders), so the
 // planner sees which groups hold a garrison even on the very first cycle
-[_cmd, true] call AIC_fnc_garrisonCycle; if (_prof) then { ["garrisonHomes"] call _fnc_prof; };
+["garrisonHomes", { [_cmd, true] call AIC_fnc_garrisonCycle }],
 // squads that wait close behind the front, and go in when the place there will not hold
-[_cmd] call AIC_fnc_nearReserve; if (_prof) then { ["nearReserve"] call _fnc_prof; };
-private _plan = [_cmd] call AIC_fnc_allocateForces;
-if (isNil "_plan" || { !(_plan isEqualType []) }) then {
-    _plan = _cmd getOrDefault ["plan", []];
-};
-if (_prof) then { ["allocateForces"] call _fnc_prof; };
-_cmd set ["lastPlanTime", time];
-
-// Infantry first: vehicles look cheap to the planner and are staffed first, so
-// in plan order an APC would be gone before the squad next to it asks for a ride
-private _planData = _cmd get "groupData";
-if (isNil "_planData" || { !(typeName _planData isEqualTo "HASHMAP") }) then { _planData = createHashMap; };
-private _otherPlan = [];
-{
-    if !(typeName _x isEqualTo "HASHMAP") then { continue };
-    private _g = _x getOrDefault ["group", grpNull];
-    if (isNull _g) then { continue };
-    private _rec = _planData get (hashValue _g);
-    if (!isNil "_rec" && { typeName _rec isEqualTo "HASHMAP" } && { (_rec getOrDefault ["type", ""]) isEqualTo "INF" }) then {
-        _infPlan pushBack _x;
-    } else {
-        _otherPlan pushBack _x;
+["nearReserve", { [_cmd] call AIC_fnc_nearReserve }],
+["allocateForces", {
+    private _plan = [_cmd] call AIC_fnc_allocateForces;
+    if (isNil "_plan" || { !(_plan isEqualType []) }) then {
+        _plan = _cmd getOrDefault ["plan", []];
     };
-} forEach _plan;
-_infPlan append _otherPlan;
-}] call _fnc_piece;
+    _cmd set ["lastPlanTime", time];
+
+    // Infantry first: vehicles look cheap to the planner and are staffed first, so
+    // in plan order an APC would be gone before the squad next to it asks for a ride
+    private _planData = _cmd get "groupData";
+    if (isNil "_planData" || { !(typeName _planData isEqualTo "HASHMAP") }) then { _planData = createHashMap; };
+    private _otherPlan = [];
+    {
+        if !(typeName _x isEqualTo "HASHMAP") then { continue };
+        private _g = _x getOrDefault ["group", grpNull];
+        if (isNull _g) then { continue };
+        private _rec = _planData get (hashValue _g);
+        if (!isNil "_rec" && { typeName _rec isEqualTo "HASHMAP" } && { (_rec getOrDefault ["type", ""]) isEqualTo "INF" }) then {
+            _infPlan pushBack _x;
+        } else {
+            _otherPlan pushBack _x;
+        };
+    } forEach _plan;
+    _infPlan append _otherPlan;
+}]
+] call _fnc_steps;
 
 // --- the second: the orders of the plan
 private _fnc_order = {
@@ -192,106 +205,120 @@ if (_opening && { _slice > 0 }) then {
         sleep 0.001;
     };
 } else {
-    [{ { [_x] call _fnc_order; } forEach _infPlan; }] call _fnc_piece;
+    [["queue", {
+        private _from = _state param [0, 0];
+        _state resize 0;
+        {
+            if (_end > 0 && { _forEachIndex > 0 } && { diag_tickTime > _end }) then { _state pushBack (_from + _forEachIndex); break };
+            [_x] call _fnc_order;
+        } forEach (_infPlan select [_from, count _infPlan]);
+    }]] call _fnc_steps;
 };
-[_cmd] call AIC_fnc_drainOrders; if (_prof) then { ["queue+drain"] call _fnc_prof; };
+// (outside a piece in the opening: one frame for each order)
+private _drain = ["queue+drain", { [_cmd, _end, _state] call AIC_fnc_drainOrders }];
+if (_opening) then { call (_drain select 1); if (_prof) then { ["queue+drain"] call _fnc_prof; }; } else { [_drain] call _fnc_steps; };
 
 // --- the third: the garrisons
 // 9. logistics: garrisons between owned objectives / bases, then transports
-private _fnc_garrisons = { [_cmd] call AIC_fnc_garrisonCycle; if (_prof) then { ["garrisonCycle"] call _fnc_prof; }; };
+private _garrisons = ["garrisonCycle", { [_cmd] call AIC_fnc_garrisonCycle }];
 // (in the opening it cuts its own orders into slices)
-if (_opening && { _slice > 0 }) then { call _fnc_garrisons; } else { [_fnc_garrisons] call _fnc_piece; };
+if (_opening && { _slice > 0 }) then { call (_garrisons select 1); if (_prof) then { ["garrisonCycle"] call _fnc_prof; }; } else { [_garrisons] call _fnc_steps; };
 
-[{ // --- the fourth: everything else
+[ // --- the fourth: everything else
 // guns of a place under attack that lost their man
-[_cmd] call AIC_fnc_manGuns; if (_prof) then { ["manGuns"] call _fnc_prof; };
+["manGuns", { [_cmd] call AIC_fnc_manGuns }],
 // where it is quiet, half of the garrison is off duty
-[_cmd] call AIC_fnc_garrisonLife; if (_prof) then { ["garrisonLife"] call _fnc_prof; };
+["garrisonLife", { [_cmd] call AIC_fnc_garrisonLife }],
 // crews of parked vehicles rest beside them
-[_cmd] call AIC_fnc_baseLife; if (_prof) then { ["baseLife"] call _fnc_prof; };
-[_cmd] call AIC_fnc_transportCycle; if (_prof) then { ["transportCycle"] call _fnc_prof; };
+["baseLife", { [_cmd] call AIC_fnc_baseLife }],
+["transportCycle", { [_cmd] call AIC_fnc_transportCycle }],
 // free trucks go to the squads that attack next, and pick up those on the march
-[_cmd] call AIC_fnc_ridesAhead; if (_prof) then { ["ridesAhead"] call _fnc_prof; };
+["ridesAhead", { [_cmd] call AIC_fnc_ridesAhead }],
 // in calm times one of them belongs to a place near the front
-[_cmd] call AIC_fnc_frontTrucks; if (_prof) then { ["frontTrucks"] call _fnc_prof; };
+["frontTrucks", { [_cmd] call AIC_fnc_frontTrucks }],
 // a place just taken: searched, faced the right way, worn-out squads relieved
-[_cmd] call AIC_fnc_secureCycle; if (_prof) then { ["secureCycle"] call _fnc_prof; };
-[_cmd] call AIC_fnc_recoverCycle; if (_prof) then { ["recoverCycle"] call _fnc_prof; };
-[_cmd] call AIC_fnc_airliftCycle; if (_prof) then { ["airliftCycle"] call _fnc_prof; };
-[_cmd] call AIC_fnc_towCycle; if (_prof) then { ["towCycle"] call _fnc_prof; };
-[_cmd] call AIC_fnc_resupplyCycle; if (_prof) then { ["resupplyCycle"] call _fnc_prof; };
-[_cmd] call AIC_fnc_woundedCycle; if (_prof) then { ["woundedCycle"] call _fnc_prof; };
-[_cmd] call AIC_fnc_surrenderCycle; if (_prof) then { ["surrenderCycle"] call _fnc_prof; };
-[_cmd] call AIC_fnc_squadAmmoCycle; if (_prof) then { ["squadAmmoCycle"] call _fnc_prof; };
-[_cmd] call AIC_fnc_convoyCycle; if (_prof) then { ["convoyCycle"] call _fnc_prof; };
-[_cmd] call AIC_fnc_supplyCycle; if (_prof) then { ["supplyCycle"] call _fnc_prof; };
+["secureCycle", { [_cmd] call AIC_fnc_secureCycle }],
+["recoverCycle", { [_cmd] call AIC_fnc_recoverCycle }],
+["airliftCycle", { [_cmd] call AIC_fnc_airliftCycle }],
+["towCycle", { [_cmd] call AIC_fnc_towCycle }],
+["resupplyCycle", { [_cmd] call AIC_fnc_resupplyCycle }],
+["woundedCycle", { [_cmd] call AIC_fnc_woundedCycle }],
+["surrenderCycle", { [_cmd] call AIC_fnc_surrenderCycle }],
+["squadAmmoCycle", { [_cmd] call AIC_fnc_squadAmmoCycle }],
+["convoyCycle", { [_cmd] call AIC_fnc_convoyCycle }],
+["supplyCycle", { [_cmd] call AIC_fnc_supplyCycle }],
 // what the bases have in store, for everybody to see
-[_cmd] call AIC_fnc_depotCycle; if (_prof) then { ["depotCycle"] call _fnc_prof; };
+["depotCycle", { [_cmd] call AIC_fnc_depotCycle }],
 // who is short of what, for the log
-[_cmd] call AIC_fnc_needCycle; if (_prof) then { ["needCycle"] call _fnc_prof; };
+["needCycle", { [_cmd] call AIC_fnc_needCycle }],
 // (what the side holds when its commander starts is ready at once)
-if ((_cmd getOrDefault ["opening", false]) isEqualTo true) then {
-    [_cmd] call AIC_fnc_readyStart;
-    _cmd deleteAt "unitPicture"; // (it moves squads: look afresh)
-};
-[_cmd] call AIC_fnc_fortifyCycle; if (_prof) then { ["fortifyCycle"] call _fnc_prof; };
-[_cmd] call AIC_fnc_ambushCycle; if (_prof) then { ["ambushCycle"] call _fnc_prof; };
+["readyStart", {
+    if ((_cmd getOrDefault ["opening", false]) isEqualTo true) then {
+        [_cmd] call AIC_fnc_readyStart;
+        _cmd deleteAt "unitPicture"; // (it moves squads: look afresh)
+    };
+}],
+["fortifyCycle", { [_cmd] call AIC_fnc_fortifyCycle }],
+["ambushCycle", { [_cmd] call AIC_fnc_ambushCycle }],
 // enemy mines on our roads: vehicles stop short, engineers clear them
-[_cmd] call AIC_fnc_mineCycle; if (_prof) then { ["mineCycle"] call _fnc_prof; };
+["mineCycle", { [_cmd] call AIC_fnc_mineCycle }],
 // lookouts on high ground outside the places near the enemy
-[_cmd] call AIC_fnc_lookoutCycle; if (_prof) then { ["lookoutCycle"] call _fnc_prof; };
+["lookoutCycle", { [_cmd] call AIC_fnc_lookoutCycle }],
 // scout drones over the place of the main attack and in front of threatened places
-[_cmd] call AIC_fnc_droneCycle; if (_prof) then { ["droneCycle"] call _fnc_prof; };
-[_cmd] call AIC_fnc_feintCycle; if (_prof) then { ["feintCycle"] call _fnc_prof; };
+["droneCycle", { [_cmd] call AIC_fnc_droneCycle }],
+["feintCycle", { [_cmd] call AIC_fnc_feintCycle }],
 
 // squads sent into a town in this cycle: who is nearer to whose block?
-[_cmd] call AIC_fnc_tradeBlocks; if (_prof) then { ["tradeBlocks"] call _fnc_prof; };
-}] call _fnc_piece;
+["tradeBlocks", { [_cmd] call AIC_fnc_tradeBlocks }]
+] call _fnc_steps;
 
-[{ // --- the fifth: what follows up on orders
+[ // --- the fifth: what follows up on orders
 // 10. follow up on running orders
-[_cmd] call AIC_fnc_freeVehicles; if (_prof) then { ["freeVehicles"] call _fnc_prof; };
-[_cmd] call AIC_fnc_monitorOrders; if (_prof) then { ["monitorOrders"] call _fnc_prof; };
-[_cmd] call AIC_fnc_launcherPosts; if (_prof) then { ["launcherPosts"] call _fnc_prof; };
-[_cmd] call AIC_fnc_assaultCycle; if (_prof) then { ["assaultCycle"] call _fnc_prof; };
+["freeVehicles", { [_cmd] call AIC_fnc_freeVehicles }],
+["monitorOrders", { [_cmd, _end, _state] call AIC_fnc_monitorOrders }],
+["launcherPosts", { [_cmd] call AIC_fnc_launcherPosts }],
+["assaultCycle", { [_cmd] call AIC_fnc_assaultCycle }],
 
 // 10a. split squads back together, remnants into groups with room
-[_cmd] call AIC_fnc_teamCycle; if (_prof) then { ["teamCycle"] call _fnc_prof; };
-[_cmd] call AIC_fnc_spreadCycle; if (_prof) then { ["spreadCycle"] call _fnc_prof; };
+["teamCycle", { [_cmd] call AIC_fnc_teamCycle }],
+["spreadCycle", { [_cmd] call AIC_fnc_spreadCycle }],
 
 // 10b. garbage: old bodies / wrecks queued by the Killed handlers
-[_cmd] call AIC_fnc_cleanupCycle; if (_prof) then { ["cleanupCycle"] call _fnc_prof; };
+["cleanupCycle", { [_cmd] call AIC_fnc_cleanupCycle }],
 
 // 11. park idle garrisons / wake groups that are needed or threatened
-[_cmd] call AIC_fnc_dynSimCycle; if (_prof) then { ["dynSimCycle"] call _fnc_prof; };
+["dynSimCycle", { [_cmd] call AIC_fnc_dynSimCycle }],
 // 11a. far from everybody: parked squads stored as data (AIC_fnc_cacheCycle)
-[_cmd] call AIC_fnc_cacheCycle; if (_prof) then { ["cacheCycle"] call _fnc_prof; };
-_cmd deleteAt "unitPicture";
+["cacheCycle", { [_cmd] call AIC_fnc_cacheCycle; _cmd deleteAt "unitPicture"; }],
 
 // 12. fire support / CAS
-[_cmd] call AIC_fnc_counterBattery; if (_prof) then { ["counterBattery"] call _fnc_prof; };
-[_cmd] call AIC_fnc_supportCycle; if (_prof) then { ["supportCycle"] call _fnc_prof; };
+["counterBattery", { [_cmd] call AIC_fnc_counterBattery }],
+["supportCycle", { [_cmd] call AIC_fnc_supportCycle }],
 // at night: no lights near the enemy, flares for squads that cannot see
-[_cmd] call AIC_fnc_nightCycle; if (_prof) then { ["nightCycle"] call _fnc_prof; };
+["nightCycle", { [_cmd] call AIC_fnc_nightCycle }],
 // 12a. planes out of ammunition or fuel land at a held airfield to rearm
-[_cmd] call AIC_fnc_rearmCycle; if (_prof) then { ["rearmCycle"] call _fnc_prof; };
+["rearmCycle", { [_cmd] call AIC_fnc_rearmCycle }],
 
 // 13. presentation
-if (([_cmd, "debugMarkers"] call AIC_fnc_getSetting) isEqualTo true) then {
-    [_cmd] call AIC_fnc_updateDebugMarkers;
-} else {
-    private _markers = _cmd getOrDefault ["markers", []];
-    if (count _markers > 0) then {
-        { deleteMarker _x; } forEach _markers;
-        _cmd set ["markers", []];
+["debug+report", {
+    if (([_cmd, "debugMarkers"] call AIC_fnc_getSetting) isEqualTo true) then {
+        [_cmd] call AIC_fnc_updateDebugMarkers;
+    } else {
+        private _markers = _cmd getOrDefault ["markers", []];
+        if (count _markers > 0) then {
+            { deleteMarker _x; } forEach _markers;
+            _cmd set ["markers", []];
+        };
+        _cmd deleteAt "markerMap";
+        _cmd deleteAt "markerState";
     };
-    _cmd deleteAt "markerMap";
-    _cmd deleteAt "markerState";
-};
 
-[_cmd] call AIC_fnc_report;
-if (_prof) then { ["debug+report"] call _fnc_prof; };
-}] call _fnc_piece;
+    [_cmd] call AIC_fnc_report;
+}]
+] call _fnc_steps;
+
+// (all of them, with setting "cycleSlice")
+if (_own > 0) then { _profSteps = [_cmd, _todo, _own, _infPlan, _fnc_order] call AIC_fnc_runSteps; };
 
 if (_prof) then {
     private _stats = _cmd get "profile";

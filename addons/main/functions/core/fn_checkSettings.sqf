@@ -42,7 +42,7 @@ if (_given isEqualType []) then {
 private _ranges = createHashMapFromArray [
     ["aggression", [0, 1]], ["retreatThreshold", [0, 1]], ["reserveRatio", [0, 1]],
     ["jevWeight", [0, 1]], ["jevMinConfidence", [0, 1]],
-    ["loopInterval", [5]], ["replanMinInterval", [5]], ["objectiveRadius", [25]],
+    ["loopInterval", [5]], ["cycleSlice", [0, 0.05]], ["replanMinInterval", [5]], ["objectiveRadius", [25]],
     ["artyCooldown", [0]], ["airCooldown", [0]], ["dynSimWakeRange", [50]], ["dynSimDistance", [0]],
     ["garrisonPerPriority", [0]], ["transportMinDistance", [0]], ["heliTransportDistance", [0]],
     ["paradropDistance", [1000]], ["transportSearchRadius", [0]], ["cleanupDelay", [0]],
