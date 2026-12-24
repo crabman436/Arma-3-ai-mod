@@ -2467,9 +2467,9 @@ its own and of friendly sides, are left alone.
 **Feints** (`feints`, with `operations`). Once men are on their way to the main
 attack of an operation, one or two squads that can be spared, up to a third of
 the waiting reserve among them, show themselves at another enemy place nobody
-attacks, 1.2 to 8 km from it. They stay 200 m from its edge, fire at it and do
-not go in. After seven minutes, with a quarter of their men lost, or when a real
-attack goes there, they go home. While the main attack is ready and waits for its
+attacks, 1.5 to 8 km from it. They stay 400 m from its edge, fire at it and do
+not go in. After seven minutes, with a quarter of their men lost (the badly
+wounded count too), or when a real attack goes there, they go home. While the main attack is ready and waits for its
 hour (`hHour`) they stay longer. One feint per operation.
 
 **Early withdrawals** (`plannedWithdrawal`, with `frontPostures`). In the
@@ -2807,7 +2807,7 @@ from the RPT:
   (`t_whole_squads`), the towns in front before those
   behind them (`t_front_towns`), what
   follows an attack (`t_after_attack`), the plan a battle starts with
-  (`t_first_plan`), feints (`t_feint`), the postures of the front
+  (`t_first_plan`), feints (`t_feint`) that stay where they are (`t_feint_stays`), the postures of the front
   (`t_postures`) and early withdrawals (`t_withdrawal`), a town that is being
   fought over (`t_contested`), late reports
   (`t_reports`), what a mission maker is told about his mistakes (`t_notes`),
