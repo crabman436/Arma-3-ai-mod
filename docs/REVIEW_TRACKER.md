@@ -2985,7 +2985,13 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 
 In all the recorded battles of the day seven such trips: two reached the man, one was called back, four came too late, all four after 29 to 44 m. The time limit allows half a second for every metre.
 
-**Suggested change:** first a short test: a squad in place at a post, a wounded man 290 m off, where the medic is every 10 s and what orders he gets meanwhile. Suspects, none of them checked: the squad's own posts call him back every planning cycle (`AIC_fnc_monitorGarrison`), or he does not run because of the squad's behaviour (`AIC_fnc_postRun`).
+**Causes found so far**, each shown by `t_medic_way` (red before, green after), none of them proven to be what happened in those two battles:
+
+- A man off duty who is called to a wounded one kept walking his round (1.4 m/s): "too late after 81 s of 161 m". Now he runs, 164 m in 39 s, and the round leaves him alone (`AIC_fnc_lifeWatch`).
+- The time limit called back a medic who was slow but came nearer all the time. Now he may go on as long as he gets nearer within `AIC_WOUND_STALL` s, up to three times the limit (`AIC_fnc_treatMan`).
+- A calm garrison is held at its posts (`AIC_fnc_monitorGarrison`), and so was the one who helps.
+
+**Ruled out for the two battles:** the ground on the way, sleeping squads (dynamic simulation), men off duty. Why the medic stopped after 29 to 44 m there is not known yet.
 
 **Acceptance checks for closure:**
 
@@ -2996,6 +3002,7 @@ In all the recorded battles of the day seven such trips: two reached the man, on
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created → OPEN | Not repaired. |
+| 2026-12-24 | Claude (Opus 5.6) | Three causes repaired, still OPEN | `t_medic_way`: 3 of 5 rows red before, all green after. The battles have to show whether it was one of these. |
 
 <a id="f41"></a>
 ### F41 · P2 · A base with an empty store still refuels whoever stands at its service point
