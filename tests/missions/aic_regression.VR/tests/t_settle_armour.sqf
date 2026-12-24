@@ -43,7 +43,8 @@ private _fnc_fallen = {
         { _r set _x } forEach [["task", "ATTACK"], ["objective", _tid], ["taskPos", +_pos], ["taskTime", time - 1000], ["home", _base get "id"], ["garrisonDone", false]];
     } forEach (_squads + _armour);
 };
-private _fnc_cycle = { [_c] call AIC_fnc_settleIn; [_c] call AIC_fnc_settleArmour };
+// (two cycles never have the same time in a game, and what the first one marked would count for the second)
+private _fnc_cycle = { private _was = time; waitUntil { time > _was }; [_c] call AIC_fnc_settleIn; [_c] call AIC_fnc_settleArmour };
 private _fnc_stay = { _armour select { !isNull _x && { "settlesArmour" in (_x call _fnc_rec) } && { ((_x call _fnc_rec) getOrDefault ["settles", -1]) > time } } };
 [_id, (_armour findIf { !(((_x call _fnc_rec) getOrDefault ["type", ""]) in ["MECH", "ARMOR"]) }) < 0, format ["the mod knows them as armour: %1", _armour apply { (_x call _fnc_rec) getOrDefault ["type", ""] }]] call AIC_T_check;
 

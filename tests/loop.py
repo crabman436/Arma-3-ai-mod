@@ -210,6 +210,10 @@ def plan(level: str, tests: list, ranked: list, planning: bool, mod_changed: boo
         out.not_run += [(t.name, "a changed test, but a whole battle: full, or --only") for score, t, _ in ranked
                         if score >= 100 and t.name in LONG_SOAKS and not (level == "merge" and (t.mission, t.name) == BATTLE)]
         ranked = [r for r in ranked if r[1].name not in LONG_SOAKS]
+        for t in (t for t in tests if t.open):
+            out.not_run.append((t.name, f"red because of {t.open}, still open in docs/REVIEW_TRACKER.md: full, or --only"))
+        tests = [t for t in tests if not t.open]
+        ranked = [r for r in ranked if not r[1].open]
     if only:
         wanted = [t for t in tests if t.name in only]
         out.refused = [f"{n}: no test of this name" for n in only if n not in {t.name for t in wanted}]

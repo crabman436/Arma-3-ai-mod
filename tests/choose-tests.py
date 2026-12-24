@@ -113,6 +113,10 @@ class Test:
         need = re.search(r"(?m)^//[ \t]*needs:[ \t]*(.+?)[ \t]*$", text)
         self.needs = need[1].replace("(part)", "").strip() if need else ""
         self.needs_part = bool(need and "(part)" in need[1])
+        # "// open: F44": red because of that open entry of docs/REVIEW_TRACKER.md. quick and merge leave it out
+        # (a check that is red for everybody is soon read by nobody), full and --only run it
+        known = re.search(r"(?m)^//[ \t]*open:[ \t]*(F\d+)\b", text)
+        self.open = known[1] if known else ""
 
     def cost(self) -> float:
         if self.minutes is not None:

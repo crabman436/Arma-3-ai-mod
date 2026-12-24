@@ -84,6 +84,7 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F41](#f41) | BUG | P2 | A base with an empty store still refuels whoever stands at its service point |
 | [F42](#f42) | BUG | P2 | Vehicles drive past the enemy for a quarter of an hour when the game gave no answer to one road question |
 | [F43](#f43) | BUG | P3 | The man with the launcher fires twice from one window (`launcherPosts`, off by default) |
+| [F44](#f44) | BUG | P3 | The reserve behind the front does not help the place next to it (`nearReserve`, off by default) |
 | [R06](#r06) | INVESTIGATION | P2 | Three men died in an APC while it was being freed |
 | [F32](#f32) | BUG | P2 | An attack that is winning is called off after 30 minutes |
 | [F33](#f33) | BUG | P3 | A supporting attack can go in although the main one was just found too weak |
@@ -3129,6 +3130,44 @@ Three more things that keep a helper from getting there came up on the way, each
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created as OPEN | See the evidence above. |
 
+<a id="f44"></a>
+### F44 · P3 · The reserve behind the front does not help the place next to it (`nearReserve`, off by default)
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | OPEN |
+| Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
+| Last updated | 2026-12-24 |
+| Confidence | Red in every run of the test; the cause is not known |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `44f24adc9` |
+| Work branch / PR | — / — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | — |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** with the setting `nearReserve` on, the reserve of an operation is also to help a place near the one it waits at, when that place will not hold (`AIC_fnc_allocateForces`, `_fnc_opReserveOk`). In the test it stays where it is. The setting is off by default, so nobody meets this who has not switched it on.
+
+**Evidence:** `t_near_reserve`, 2026-12-24, 20 of 21 rows green, three times: "the reserve at Lakka helps Stavros next to it (0 of 2, off: 0)". Just as red on the commit that brought the setting in (`4b4e0b325`), so it is no later change. The planner's targets in that moment: Stavros and Neochori both want 180 power against 150, and get two and four squads, all of them from their own garrisons; the two of the reserve are free and may go there. Which rule ends the choice after six squads is not known yet.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_near_reserve` is green.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-24 | Claude (Opus 5.6) | Created as OPEN | See the evidence above. |
+
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F44, I17, or R07 as of 2026-12-24), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F45, I17, or R07 as of 2026-12-24), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.

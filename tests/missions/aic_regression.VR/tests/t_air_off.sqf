@@ -10,6 +10,9 @@ private _c = [west, [
 ]] call AIC_T_cmd;
 private _base = [_c, [-2100, 0] call AIC_T_at, "OffBase", 150, 1, "MARKER"] call AIC_fnc_addObjective;
 _base set ["owner", west];
+// (their headquarters is there too, not in the middle of the map: that would be the nearest place to go back to)
+_c set ["hq", +(_base get "pos")];
+([_c, "BASE_HQ"] call AIC_fnc_getObjective) set ["pos", +(_base get "pos")];
 private _obj = [_c, [2000, 0] call AIC_T_at, "OffTown", 200, 1, "MARKER"] call AIC_fnc_addObjective;
 _obj set ["owner", east];
 _obj set ["urban", false];
@@ -79,6 +82,8 @@ private _fnc_flight = {
 
 [_squads select 0, 600, [], "back to the pickup"] call _fnc_flight;
 // farther out, with a place of ours not far from its way: the squad is sent there (AIC_REGROUP_FAR)
-private _middle = [_c, [-100, 500] call AIC_T_at, "OffMiddle", 100, 1, "MARKER"] call AIC_fnc_addObjective;
+private _middle = [_c, [-300, 500] call AIC_T_at, "OffMiddle", 100, 1, "MARKER"] call AIC_fnc_addObjective;
 _middle set ["owner", west];
+// (a place whose assault was called off is left alone for a while)
+{ _obj deleteAt _x } forEach ["failedUntil", "failReason"];
 [_squads select 1, 1600, _middle get "pos", "to the place in the middle"] call _fnc_flight;

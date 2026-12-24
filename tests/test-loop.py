@@ -75,9 +75,9 @@ def raising(error):
     return answer
 
 
-def made(name: str, mission: str = "m.VR", minutes: float | None = 0.1, needs: str = "", part: bool = False, calls: set = frozenset()):
+def made(name: str, mission: str = "m.VR", minutes: float | None = 0.1, needs: str = "", part: bool = False, calls: set = frozenset(), known: str = ""):
     return types.SimpleNamespace(
-        name=name, mission=mission, minutes=minutes, needs=needs, needs_part=part, calls=calls, cost=lambda: 3.0 if minutes is None else minutes
+        name=name, mission=mission, minutes=minutes, needs=needs, needs_part=part, calls=calls, open=known, cost=lambda: 3.0 if minutes is None else minutes
     )
 
 
@@ -256,6 +256,15 @@ class Planning(unittest.TestCase):
         self.assertIn(("t_hc", "needs HC=1: not run here"), todo.not_run)
         self.assertIn("t_long", [n for n, _ in todo.not_run])
 
+    def test_a_test_with_an_open_finding(self):
+        next(t for t in self.tests if t.name == "t_changed").open = "F44"
+        for level in ("quick", "merge"):
+            todo, names = self.names(level)
+            self.assertNotIn("t_changed", names)
+            self.assertIn("F44", dict(todo.not_run)["t_changed"])
+        self.assertIn("t_changed", self.names("full")[1])
+        self.assertIn("t_changed", self.names("quick", only=["t_changed"])[1])
+
     def test_quick_budget(self):
         many = [made(f"t_{i}", minutes=0.1) for i in range(20)]
         got = loop.pick_quick(many, [(1.0, t, []) for t in many], False, True)
@@ -360,6 +369,8 @@ class Choosing(unittest.TestCase):
                 path.write_text(text, encoding="utf-8")
                 t = choose.Test(path, True)
                 self.assertEqual((t.needs, t.needs_part), expected)
+            path.write_text("// about x\n// open: F44\n", encoding="utf-8")
+            self.assertEqual(choose.Test(path, True).open, "F44")
 
 
 class Proving(unittest.TestCase):
