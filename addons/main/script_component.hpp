@@ -1470,8 +1470,6 @@
 // m: a group left where the mission maker placed it (record "outpost") is at
 // its post within this distance (garrisonCycle, allocateForces)
 #define AIC_OUTPOST_RANGE 150
-// m: the men of a squad told to hold (group variable "AIC_hold") take positions within this of its post
-#define AIC_HOLD_RADIUS 40
 // cycles a garrison deficit must last before a transfer is ordered
 // (objective key "deficitCycles", garrisonCycle)
 #define AIC_DEFICIT_CYCLES 2

@@ -622,11 +622,7 @@ To keep a group out of the general's hands, put this in the leader's init:
 A drone on a player's UAV terminal is left alone without that.
 
 To let the general command a group but keep it where you placed it (a
-checkpoint, a tower), use this instead. It defends there: no patrol, no attack, no
-help for a neighbour, no rides for other squads. It counts for the defence of the
-base or town it stands in, falls back only when it is broken or badly weakened, or
-is a crew that has lost its vehicle, and returns when it is fit again. Its place is
-where it stands when you set the variable, so set it where the group is to stay:
+checkpoint, a tower), use this instead. It defends there and joins no attack:
 
 ```sqf
 (group this) setVariable ["AIC_hold", true, true];
@@ -3184,7 +3180,7 @@ from the RPT:
   squads from the rear for the next place after a loss (`t_second_line`),
   the scout before a counter-attack (`t_careful_counter`), what the log says about the strength an attack needs (`t_need_note`),
   how much of the army stays back from the attacks (`t_spare_troops`),
-  an armed car in a base (`t_hunt`), groups told to hold that stay at their posts (`t_hold_post`),
+  an armed car in a base (`t_hunt`),
   an alarm that comes before the attack (`t_early_alarm`) and the help that
   sets out with it (`t_alarm_help`),
   guns that stay manned (`t_keep_guns`), a place that keeps its posts when it

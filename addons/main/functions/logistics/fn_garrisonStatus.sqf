@@ -256,11 +256,8 @@ private _guards = createHashMap; // objective id -> HashMap hashValue group -> [
                 getPosATL _ldr
             };
             private _near = (_where distance2D (_obj get "pos")) <= (_radius * 1.5);
-            // (nobody can say when it gets there: others may be sent. One told to hold stays at its post, AIC_fnc_holdPosts: never)
-            if (!_near && {
-                (_task isEqualTo "DEFEND" && { (_rec getOrDefault ["holdPost", []]) isNotEqualTo [] })
-                || { ((_rec getOrDefault ["roadHold", []]) param [0, -1]) isEqualTo (_grp getVariable ["AIC_orderToken", 0]) }
-            }) then { _power = 0; };
+            // (nobody can say when it gets there: others may be sent)
+            if (!_near && { ((_rec getOrDefault ["roadHold", []]) param [0, -1]) isEqualTo (_grp getVariable ["AIC_orderToken", 0]) }) then { _power = 0; };
 
             // (after an intruder in the place itself, AIC_fnc_huntCycle: still there)
             if (_task in ["DEFEND", "PATROL", "IDLE", "SEARCH"] || { _task isEqualTo "PURSUE" && { (_rec getOrDefault ["hunt", ""]) isEqualTo _home } }) then {

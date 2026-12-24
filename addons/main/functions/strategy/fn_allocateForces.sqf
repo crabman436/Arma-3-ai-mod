@@ -250,9 +250,8 @@
  *         "outpost", AIC_fnc_garrisonCycle) is taken for attacks on
  *         objectives, and for DEFEND / REINFORCE targets within
  *         AIC_THREAT_RADIUS of that post;
- *       - a group with variable "AIC_hold" true stays at its post
- *         (AIC_fnc_holdPosts): it counts for the defence of its home when
- *         it stands there, and gets no other job.
+ *       - a group with variable "AIC_hold" true joins no attack or recon
+ *         and is not moved to another garrison.
  *
  *   Jev advice (commander "advice", AIC_fnc_jevAdvisor; "jevWeight" 0 = off):
  *   - commit_reserve p > 0.5: when reserveRatio > 0 it is multiplied by
@@ -837,12 +836,9 @@ private _fnc_mayLeave = {
     if ([_info, _target] call _fnc_walkShut) exitWith {false};
     // (every road there leads past the enemy, AIC_fnc_safeRoads)
     if ((_target get "task") == "ATTACK" && {(_target get "id") in (_info get "shut")}) exitWith {false};
-    // (group variable "AIC_hold": it defends its home only when its post is there)
-    if (_info get "hold") exitWith {
-        (_target get "task") == "DEFEND" && {[_info, _target] call _fnc_isHome}
-        && {((_info get "pos") distance2D (_target get "pos")) <= (_target get "radius") * 1.5}
-    };
     if (_info get "opReserve") exitWith {[_info, _target] call _fnc_opReserveOk};
+    // (group variable "AIC_hold")
+    if ((_info get "hold") && {(_target get "task") == "ATTACK"}) exitWith {false};
     if ((_info get "qrfBase") != "") exitWith {[_info, _target] call _fnc_qrfOk};
     if ((_info get "outpost") isNotEqualTo []) exitWith {[_info, _target] call _fnc_outpostOk};
     private _home = [_info, _target] call _fnc_surplusHome;
@@ -1495,7 +1491,7 @@ if (_formReserve) then {
     private _guard = 0;
     while {_reservePower < _reserveNeed && {_guard < 200}} do {
         _guard = _guard + 1;
-        private _cands = (call _fnc_remaining) select {!(_x get "hold")};
+        private _cands = call _fnc_remaining;
         if (_cands isEqualTo []) exitWith {};
         // never put the very last free group into the reserve outside DEFENSIVE
         if (_stance != "DEFENSIVE" && {count _cands <= 1} && {_reservePower > 0}) exitWith {};
@@ -2150,8 +2146,6 @@ private _ownIds = _ownObjectives apply {_x get "id"};
     private _info = _x;
     private _grp = _info get "group";
     private _gpos = _info get "pos";
-    // (told to hold: AIC_fnc_holdPosts)
-    if (_info get "hold") then {continue};
 
     // OFFENSIVE: pile onto the nearest staffed attack
     if (_stance == "OFFENSIVE" && {_staffedAttackTargets isNotEqualTo []} && {!(_info get "shaky")} && {(_info get "qrfBase") == ""}) then {
