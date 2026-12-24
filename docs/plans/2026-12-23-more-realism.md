@@ -2,6 +2,8 @@
 
 Owner: Claude (Opus 5.6). The maintainer asked on 2026-12-23 for twelve more hours of fixes and more realistic behaviour. It follows [steps 1 to 19](2026-12-22-large-battles.md). Same rules: one branch and pull request per step, a setting that turns it off, an in-game test, no slower in the large battle, existing mission settings keep working.
 
+**State (2026-12-23):** all ten steps have landed, see I11 in the [tracker](../REVIEW_TRACKER.md#i11). Steps 30 to 44 are in [an army that moves together](2026-12-23-moving-together.md).
+
 What is missing today was checked in the source with steps 1 to 19 applied.
 
 | Step | What | Missing today |

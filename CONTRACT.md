@@ -783,7 +783,45 @@ is parked again.
 | `"fortifyRoadblocks"` | true | the plan has roadblocks |
 | `"fortifyServicePoints"` | true | the plan has a service point at bases and airfields |
 | `"fortifyMaxObjects"` | 400 | most objects one commander builds; clamped to >= 0 |
-| `"readyFromStart"` | true | what the side holds when its commander starts is dug in, mined and watched at once (`AIC_fnc_readyStart`) |
+| `"readyFromStart"` | true | what the side holds when its commander starts is dug in, mined and watched within `AIC_READY_TIME` s, where no enemy is within `AIC_READY_ENEMY` m (`AIC_fnc_readyStart`) |
+| `"garrisonVehiclePosts"` | true | every vehicle of a garrison has a post of its own at the approaches (`AIC_fnc_garrisonVehicles`); off: a vehicle group holds one road spot on the threatened side |
+| `"vehiclePostsFixed"` | true | needs `"garrisonVehiclePosts"`: a vehicle keeps its post and has one other for a threat that stays on another side (`AIC_fnc_garrisonVehicles`, `AIC_fnc_garrisonStandTo`) |
+| `"defenceInDepth"` | true | squads in a town fall back block by block, the reserve retakes lost blocks (`AIC_fnc_townDefence`) |
+| `"blockAssaults"` | true | an assault takes a large town block by block (`AIC_fnc_assaultFor`; needs `"stagedAssaults"`) |
+| `"suppressiveFire"` | true | groups on overwatch fire on the defenders while an assault goes in (`AIC_fnc_suppressFor`; needs `"stagedAssaults"`) |
+| `"nightAssaults"` | true | an assault on a town waits for the night when it is near and half of the attackers have night vision (`AIC_fnc_assaultCycle`; needs `"stagedAssaults"`) |
+| `"useRecon"` | true | before an attack on a place with old intel a small group looks first (`AIC_fnc_allocateForces`) |
+| `"lateReports"` | true | a sighting reaches the commander 15 to 75 s later and is rough (`AIC_fnc_gatherIntel`) |
+| `"orderDelay"` | 1.0 | multiplier on the time planned orders take to reach the groups, 0 = at once (`AIC_fnc_queueOrder`); clamped to >= 0 |
+| `"useMorale"` | true | losses, fire and a fallen leader shake a group, and a broken one falls back (`AIC_fnc_updateGroups`) |
+| `"recoverBroken"` | true | a broken group falls back to a rally spot about a kilometre away and is taken home from there (`AIC_fnc_recoverCycle`) |
+| `"replaceLosses"` | true | a group that was taken home or relieved gets its dead replaced at a base (`AIC_fnc_refillGroup`; needs `"recoverBroken"`) |
+| `"replaceLossesPerHour"` | 24 | most men a base replaces in an hour; clamped to >= 0 |
+| `"woundedCare"` | true | hits that would kill leave many men badly wounded, medics and trucks look after them (`AIC_fnc_manHit`, `AIC_fnc_woundedCycle`); not with ACE medical loaded |
+| `"woundedSearch"` | true | needs `"woundedCare"`: a bleeding man nobody near can help gets one helper from farther away (`AIC_fnc_woundedSearch`); off: only men within `AIC_WOUND_HELP` m |
+| `"woundedPoint"` | true | needs `"woundedCare"`: the wounded of a fight are carried to one place behind it (`AIC_fnc_woundedPoint`) |
+| `"surrender"` | true | a broken squad that is surrounded and out of ammunition gives up (`AIC_fnc_surrenderCycle`) |
+| `"squadAmmo"` | true | squads run low on rifle ammunition and are filled up at a base, a supply point or by a truck (`AIC_fnc_squadAmmoCycle`) |
+| `"ammoBeforeAttack"` | true | needs `"squadAmmo"`: trucks also go to squads below `AIC_AMMO_LOW` at the assembly area and below `AIC_AMMO_TOPUP` in a place just taken, and an assault waits for one that is early enough (`squadAmmoCycle`, `assaultCycle`); off: only to squads that hold, patrol or are idle |
+| `"useQRF"` | true | needs `"manageGarrisons"`: each held base keeps a vehicle group ready for attacks near by (`AIC_fnc_garrisonQrf`) |
+| `"qrfMinVehicleGroups"` | 2 | a base keeps one only while that many motorised / mechanised groups are at home there; clamped to >= 1 |
+| `"qrfKeepTime"` | 600 | s, how long a group stays the quick-reaction force once it is chosen, also with fewer groups left; 0: it loses the job at once |
+| `"transportWaves"` | true | a squad with more than 3 km to its attack waits for a vehicle to come back when that is faster than walking (`AIC_fnc_waitForRide`; needs `"useTransport"`) |
+| `"limitedSupplies"` | true | every base has a store, convoys fill it up from the main base (`AIC_fnc_baseStock`, `AIC_fnc_convoyCycle`); off: bases never run out |
+| `"heliHotLanding"` | true | transport helicopters land fast near the enemy (`AIC_fnc_heliInsert`) |
+| `"useFastRope"` | true | squads go down ropes where a helicopter cannot land (`AIC_fnc_orderTransport`, `AIC_fnc_fastRope`) |
+| `"fastRopeUseAce"` | true | ACE3's fast rope is used when ACE is loaded and supports the helicopter (`AIC_fnc_fastRope`) |
+| `"useAirlift"` | true | squads fly between two held airfields on long trips or over water (`AIC_fnc_airliftFor`; needs `"useAir"`) |
+| `"airliftDistance"` | 6000 | m, longer trips go by plane, shorter ones only over water; clamped to >= 0 |
+| `"airDefenceFirst"` | true | known anti-air weapons are remembered, those in the way are shelled or attacked before aircraft go in (`AIC_fnc_airDefenceCycle`) |
+| `"gunsMove"` | true | guns that fire are located and shelled, batteries change position after a fire mission (`AIC_fnc_counterBattery`, `AIC_fnc_moveGuns`; needs `"useArtillery"`) |
+| `"useSmoke"` | true | the guns lay smoke for an assault and for a squad that breaks (`AIC_fnc_supportCycle`; needs `"useArtillery"`) |
+| `"useIllumination"` | true | at night the guns light up the objective of an assault and the enemy at a place under attack (`AIC_fnc_supportCycle`; needs `"useArtillery"`) |
+| `"ambushes"` | true | a place near the enemy sends half a squad out to lie in wait at the road he would come by (`AIC_fnc_ambushCycle`) |
+| `"layMines"` | true | needs `"ambushes"`: an engineer of that garrison mines the road (`AIC_fnc_ambushCycle`) |
+
+The `"jev..."` settings have a table of their own ("Settings (defaults in
+`AIC_fnc_defaultSettings`) and module attributes").
 
 ## New / extended record keys
 
