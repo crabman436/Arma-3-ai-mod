@@ -158,11 +158,16 @@ if (_went) then { (_tr get "errand") set ["since", time - AIC_CONVOY_TIMEOUT - 1
 _now = call _fnc_look;
 [_id, _went && { _now isEqualTo "GO" } && { (call _errand) isEqualTo "" } && { (call _fnc_paused) == 1 }, format ["it turns back: no other one leaves for them, they go in (%1)", call _fnc_why]] call AIC_T_check;
 [2, 0.3] call _fnc_case;
+// (each attack gets an assembly area of its own, often farther from the last one than the pause reaches: the pause
+// is put where this one gathers. How far it reaches is looked at below)
+private _fnc_here = { { _x set [1, getPosATL (leader (_groups select 0))] } forEach (_c getOrDefault ["errandPauses", []]) };
+call _fnc_here;
 _now = call _fnc_look;
 private _still = _now isEqualTo "GO" && { (call _errand) isEqualTo "" };
 private _why = call _fnc_why;
 { _x set [2, time - 1] } forEach (_c getOrDefault ["errandPauses", []]);
 [2, 0.3] call _fnc_case;
+call _fnc_here;
 _now = call _fnc_look;
 [_id, _still && { _now isEqualTo "STAGE" } && { (call _errand) isEqualTo "AMMO" }, format ["nor for the next attack from there (%1); when the ten minutes are over one goes again (%2)", _why, call _fnc_why]] call AIC_T_check;
 
