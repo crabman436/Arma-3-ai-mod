@@ -4,6 +4,7 @@
 // with the setting off; on, he fires, and the next time from another place. Who may not fire does not stand in the
 // vehicle's view for longer than AIC_TUBE_AIM s. (The scene is built so that the case comes about: when it does not,
 // that is a failure, nothing is left out)
+// open: F43
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "TUBES";

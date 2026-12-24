@@ -80,6 +80,12 @@ t_new --measure`): one without a time counts as three minutes, and the quick and
 the merge level leave it out. That is how an old fault got past a test that finds
 it in 24 seconds. `tests/lint-sqf.py` insists on the time.
 
+A test that is red because of a fault nobody has repaired yet gets the line `// open:
+F44` with its entry in [REVIEW_TRACKER.md](REVIEW_TRACKER.md). Quick and merge
+leave it out and say so; `full` and `--only` run it. Take the line out with the
+repair: the lint insists on that once the entry is closed. It is for faults with an
+entry, not for a test that is red now and then.
+
 ## Does the loop still find anything?
 
 `python tests/prove.py` puts old, repaired bugs back in, one at a time, and notes
