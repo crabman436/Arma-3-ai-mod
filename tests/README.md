@@ -83,7 +83,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_regression.VR
 
-157 tests, 335 min.
+159 tests, 341 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -156,6 +156,8 @@ change needs: `python tests/choose-tests.py`.
 | t_fire_plan | 2.1 | the fire plan (setting "firePlan": AIC_fnc_supportCycle, AIC_fnc_firePlan, AIC_fnc_fireLifted): all batteries before an assault, no fire on the place once it goes in, a turn per battery, planned targets in front of our ... |
 | t_gun_reserve | ? | the last shells are kept for the assault that is forming up (setting "gunsKeepReserve", AIC_fnc_gunReserve): in a long battle the only gun had fired them at chance targets, and the assault went in without any |
 | t_h_hour | 4.7 | attacks that start together (setting "hHour": AIC_fnc_hHour, AIC_fnc_airHold): the supporting attack waits for the main one and goes in shortly before it, a helicopter squad waits aboard and is set down when its assault ... |
+| t_air_back | ? | the hour of an assault is taken back while its helicopter is on the way (AIC_fnc_airBack, setting "hHour"): it turns round with everybody aboard and waits at the pickup, flies again at the next hour, and flies on when it is ... |
+| t_air_off | ? | an assault is called off altogether while a helicopter is on its way to it (AIC_fnc_assaultCycle, AIC_fnc_airBack): it sets its squad down where it took off, or at the place of ours the squad is to go to, not alone at the ... |
 | t_help | 4.6 | help comes together (setting "helpTogether", AIC_fnc_helpCycle): two trucks, a helicopter and a squad on foot are on their way to a place of ours when it falls: nobody gets off near it, all of them gather and go in as one assault |
 | t_help_moves | ? | help that gathers to retake a place (AIC_fnc_helpCycle) and finds the enemy at its assembly area gathers elsewhere (AIC_fnc_assaultCycle, setting "marchWhileScouting") |
 | t_second_line | ? | the next place after a loss (setting "secondLine", AIC_fnc_garrisonStatus, AIC_fnc_garrisonCycle), with the distances of a battle on Altis in which five squads stood in the main base, 3 km from Lakka, while it was attacked ... |

@@ -1783,7 +1783,12 @@ Squads that go to an assault by helicopter wait aboard at the pickup until the
 hour is set, and all helicopters take off so that the squads are on the ground
 half a minute before it. The helicopters do not wait when an enemy comes
 near, when other squads need them to come back for them, or for more than 20
-minutes.
+minutes. If the hour is taken back while they are on the way (the assault has become
+too weak, night falls), they turn round with everybody aboard and wait at the pickup
+for the next one. Only a helicopter within 1 km of its landing zone flies on, and one whose
+pickup or way back is no longer safe or that is low on fuel. When the assault is called off
+altogether, they turn away in the same way and set their squads down at the place these
+are to go back to, or at the pickup.
 
 #### The assault goes in
 
@@ -3209,7 +3214,8 @@ from the RPT:
   what is taken away after a fight and what is not (`t_cleanup`),
   what guns and aircraft spend their time on (`t_firesupport`), all batteries
   before an assault and in front of a held place (`t_fire_plan`), the last shells kept for an assault (`t_gun_reserve`),
-  two attacks and a helicopter that arrive together (`t_h_hour`),
+  two attacks and a helicopter that arrive together (`t_h_hour`), one that turns round when
+  the hour is taken back (`t_air_back`) or the whole attack is called off (`t_air_off`),
   help on its way to a place that falls (`t_help`), also when it has to gather elsewhere (`t_help_moves`),
   squads from the rear for the next place after a loss (`t_second_line`),
   the scout before a counter-attack (`t_careful_counter`), what the log says about the strength an attack needs (`t_need_note`),

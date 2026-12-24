@@ -395,6 +395,7 @@ class CfgFunctions
             class dropShort {};
             class joinRide {};
             class airHold {};
+            class airBack {};
             class airPickup {};
             class rideGetIn {};
             class leaveBehind {};

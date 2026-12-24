@@ -46,7 +46,8 @@
         the landing order comes from AIC_HOT_LAND_DIST m out.
         Everybody aboard (every pickup, hot or not): the squads go from
         PICKUP to RIDE and the helicopter leaves at once (an air assault at
-        its hour: AIC_fnc_airHold), usually before
+        its hour: AIC_fnc_airHold; it comes back when that is
+        taken back on the way: AIC_fnc_airBack), usually before
         AIC_fnc_transportCycle sees it: landing order cancelled, engine on,
         on to the waypoint after the LOAD, and its "lastPos" /
         "lastMoveTime" start afresh (the time on the pad does not count as
@@ -386,7 +387,8 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
             };
             // everybody aboard: an air assault waits for its hour, on the ground
             if ([_cmd, _tRec, _veh] call AIC_fnc_airHold) then {
-                if (time >= _landHoldUntil && { (time - _landTime) > 30 } && { !([_veh] call AIC_fnc_isLanded) }) then {
+                // (one that has turned round is still on its way here)
+                if (time >= _landHoldUntil && { (time - _landTime) > 30 } && { (_vPos distance2D (["pickupPos", _vPos] call _fnc_pos)) < AIC_PICKUP_LAND } && { !([_veh] call AIC_fnc_isLanded) }) then {
                     [_tRec getOrDefault ["pickupLz", objNull], "GET IN"] call _fnc_landOn;
                 };
                 continue;
@@ -485,6 +487,17 @@ if (!isServer || { isNull _veh } || { count _cRec == 0 } || { count _tRec == 0 }
                     || { !((_tRec getOrDefault ["task", ""]) in ["TRANSPORT", "RTB"]) }
                 };
             };
+        };
+        // the hour it took off for is taken back: round, and wait at the pickup again
+        // (the whole attack is called off: round, and out at the pickup, still in RIDE)
+        if (!_roping && { [_cmd, _tRec, _veh] call AIC_fnc_airBack }) then {
+            _boarded = (_cRec getOrDefault ["transportPhase", ""]) isEqualTo "RIDE";
+            _low = false;
+            _landTime = -1e6;
+            _landHoldUntil = -1e6;
+            _probeQueue = [];
+            call _fnc_calm;
+            continue;
         };
         private _drop = ["dropPos", _vPos] call _fnc_pos;
         private _d = _vPos distance2D _drop;
