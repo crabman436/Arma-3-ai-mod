@@ -210,8 +210,11 @@ _changed = [];
 [_id, count _guns >= 50 && { (_changed findIf { !("prob" in _x) && { !("mastersafe" in _x) } }) < 0 }, format ["of %1 weapons on %2 vehicles these are no guns any more: %3", count _guns, count _own, _changed]] call AIC_T_check;
 
 // ---- armed or not, for every vehicle of the game's own armies: the turrets as they were looked at before (without
-// those that are called seats to fire from) against the crew's turrets (AIC_fnc_crewTurrets)
+// those that are called seats to fire from) against the crew's turrets (AIC_fnc_crewTurrets).
+// (CUP and 3CB Factions put vehicles of their own into the game's factions: a BMP that is armed now, an unarmed M113
+// for the wounded. They must not lose a gun either; what else is said is about the game's own ones)
 private _newly = [];
+private _theirs = [];
 private _lost = [];
 private _bare = [];
 _asked = 0;
@@ -226,13 +229,17 @@ _asked = 0;
     private _before = [];
     { _before append ((_v weaponsTurret _x) select { [_x] call AIC_fnc_isRealWeapon }); } forEach ([[-1]] + allTurrets [_v, false]);
     deleteVehicle _v;
-    if (_before isEqualTo [] && { _now isNotEqualTo [] }) then { _newly pushBack [_class, _now]; };
+    private _isGame = ((configSourceAddonList _cfg) findIf { ((toLowerANSI _x) find "a3_") == 0 }) >= 0;
+    if (_before isEqualTo [] && { _now isNotEqualTo [] }) then {
+        if (_isGame) then { _newly pushBack [_class, _now] } else { _theirs pushBack _class };
+    };
     if ((_before - _now) isNotEqualTo []) then { _lost pushBack [_class, _before - _now]; };
     // (what the editor lists among the fighting vehicles)
     private _list = toLowerANSI getText (_cfg >> "editorSubcategory");
-    if (_now isEqualTo [] && { (["tank", "apc", "_aa", "artillery"] findIf { _x in _list }) >= 0 }) then { _bare pushBack _class; };
+    if (_isGame && { _now isEqualTo [] } && { (["tank", "apc", "_aa", "artillery"] findIf { _x in _list }) >= 0 }) then { _bare pushBack _class; };
 } forEach _own;
 [_id, _asked >= 200 && { _lost isEqualTo [] } && { _newly isNotEqualTo [] } && { (_newly findIf { !("apc_tracked_02_cannon" in (toLowerANSI (_x select 0))) }) < 0 },
     format ["of %1 vehicles only the BTR-K counts as armed that did not before (%2), and none has lost a gun: %3", _asked, _newly, _lost]] call AIC_T_check;
+if (_theirs isNotEqualTo []) then { diag_log text format ["AIC_TEST|%1|INFO|vehicles of other mods that count as armed now: %2", _id, _theirs] };
 // (the scout version of the Nyx has none)
 [_id, (_bare findIf { !("lt_01_scout" in (toLowerANSI _x)) }) < 0, format ["every tank, APC, anti-aircraft vehicle and gun carriage has a gun, but for %1", _bare]] call AIC_T_check;
