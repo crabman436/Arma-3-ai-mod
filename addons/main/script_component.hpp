@@ -1282,6 +1282,10 @@
 #define AIC_AMMO_CHECK 45
 // m/s as the crow flies: when a truck will be with squads that go on or attack soon
 #define AIC_AMMO_DRIVE 8
+// a truck on an errand was lost or turned back (AIC_fnc_errandPause): for so long (s) no other of that kind goes to
+// a place within so many m of where it was going
+#define AIC_ERRAND_PAUSE 600
+#define AIC_ERRAND_PAUSE_NEAR 250
 // surrender (AIC_fnc_surrenderCycle): share of its men left that counts as broken, m
 // and s for the enemies round it, how many times as strong, widest way out (degrees),
 // s it lasts; prisoners: s until they are led away, m for their own side to free them

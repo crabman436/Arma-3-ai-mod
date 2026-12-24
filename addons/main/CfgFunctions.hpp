@@ -348,6 +348,7 @@ class CfgFunctions
             class errandStart {};
             class errandState {};
             class errandEnd {};
+            class errandPause {};
             class rearmVehicle {};
             class splitForRide {};
             class paradrop {};
