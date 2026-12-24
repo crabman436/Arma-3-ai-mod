@@ -1192,7 +1192,7 @@ private _started = 0;
         private _tooWeak = false;
         private _need = [_needAll, 0] select (_maxStageOver || {_nightWait});
         // (a night it had to wait for does not count)
-        if (_nightWait) then {_assault deleteAt "shortSince"};
+        if (_nightWait) then {_assault deleteAt "shortSince"; _assault set ["weakSince", -1]};
         // the first fire: not for a force that still waits for its rest or is not strong
         // enough yet, it would warn the defenders minutes before anybody comes
         if (_artyReady && {_prepTime < 0} && {!_joint} && {!_nightWait} && {!_scoutOut} && {!_underFire}
