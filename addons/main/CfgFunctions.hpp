@@ -33,6 +33,7 @@ class CfgFunctions
         {
             file = "\z\aic\addons\main\functions\groups";
             class registerGroups {};
+            class zeusMen {};
             class classifyGroup {};
             class driverOf {};
             class crewSeat {};

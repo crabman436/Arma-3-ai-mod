@@ -53,7 +53,9 @@ if (_leaves && {!isNull _group} && {((units _group) findIf {alive _x}) >= 0}) th
 if !((_rec getOrDefault ["task", ""]) in ["AMBUSH", "LOOKOUT", "STAFF", "PURSUE", "ESCORT", "SEARCH", "CLEAR"]) exitWith {_follows};
 _rec set ["task", "IDLE"];
 if (isNull _group) exitWith {true};
-private _men = (units _group) select {alive _x && {!isPlayer _x}};
+// (nor a man a Zeus controls himself)
+private _zeus = call AIC_fnc_zeusMen;
+private _men = (units _group) select {alive _x && {!isPlayer _x} && {!(_x in _zeus)}};
 if (_men isEqualTo []) exitWith {true};
 [_group, "setBehaviourStrong", "AWARE"] call AIC_fnc_do;
 [_group, "setCombatMode", "YELLOW"] call AIC_fnc_do;
