@@ -2588,7 +2588,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 
 **Acceptance checks for closure:**
 
-- [ ] `t_bodies` passes, and with the four callers as they were it fails.
+- [ ] `t_bodies` passes (it does since 2026-12-24), and with the four callers as they were it fails.
 - [ ] `t_depots`, `t_fortify`, `t_parking`, `t_tow` and `t_tow_ends` pass.
 - [ ] A long battle in which no crew of a parked vehicle dies in the second its base is dug in.
 
@@ -2597,6 +2597,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created → IN_PROGRESS | Found while looking into R06. Repair and test written, not run: no game server at the time. |
+| 2026-12-24 | Claude (Opus 5.6) | First run of `t_bodies` | Three rows were red and all three were faults of the test: it took passengers who got a squad of their own for dead men, and measured from the middle of the truck, 2.1 m up. Green since. A container made in the way and taken away in the same frame did a parked truck and its crew no harm (probe, five cases). Still open: the run with the four callers as they were, and the long battle. |
 
 <a id="r06"></a>
 
