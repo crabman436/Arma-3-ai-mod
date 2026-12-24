@@ -160,7 +160,7 @@ AIC_T_standstillText = {
 // who died where and of what, for the long battles: one line per man and vehicle,
 // AIC_TEST|KILL|<s>|<side>|<class>|<grid>|<vehicle he sat in, or "on foot">|<by whom>|<m>
 // ("by itself": a crash, a fall, a burning vehicle, or a mine without an owner)
-// and for each aircraft who shot it down, from where, whether its commander knew of him and since when:
+// and for each aircraft there at the start who shot it down, from where, whether its commander knew of him and since when:
 // AIC_TEST|AIRLOSS|<s>|<side>|<class>|<group, its task>|<where, m up>|<by whom, where, m>|<what its commander knew of him>|<the last hit>
 AIC_T_killLog = {
     // (since when each commander knows each enemy group; what he has forgotten begins anew)
@@ -183,7 +183,10 @@ AIC_T_killLog = {
         if (_x isKindOf "Air") then {
             _x addEventHandler ["Hit", {
                 params ["_v", "_source", "", "_by"];
-                _v setVariable ["AIC_T_hit", [time, if (isNull _by) then {_source} else {_by}]];
+                private _s = if (isNull _by) then {_source} else {_by};
+                // (the crash that follows is a hit too, by nobody or by itself)
+                if (isNull _s || {(vehicle _s) isEqualTo _v}) exitWith {};
+                _v setVariable ["AIC_T_hit", [time, _s, group (driver _v)]];
             }];
         };
     } forEach vehicles;
@@ -208,12 +211,15 @@ AIC_T_killLog = {
         private _side = _dead getVariable ["AIC_side", sideUnknown];
         private _cmd = [_side] call AIC_fnc_getCommander;
         private _grp = group (driver _dead);
-        (_dead getVariable ["AIC_T_hit", [-1, objNull]]) params ["_hitTime", "_hitBy"];
+        (_dead getVariable ["AIC_T_hit", [-1, objNull, grpNull]]) params ["_hitTime", "_hitBy", "_hitGrp"];
+        // (dead pilots may have left their group)
+        if (isNull _grp) then {_grp = _hitGrp};
         // (nobody killed it: whoever hit it last)
         if (_self) then {_src = _hitBy};
         private _knew = "";
         if (!isNull _src) then {
             private _them = group _src;
+            if (isNull _them) exitWith {_knew = "his group is gone"};
             private _i = (_cmd getOrDefault ["knownEnemies", []]) findIf {(_x getOrDefault ["group", grpNull]) isEqualTo _them};
             _knew = if (_i < 0) then {"not known"} else {
                 private _c = (_cmd get "knownEnemies") select _i;
