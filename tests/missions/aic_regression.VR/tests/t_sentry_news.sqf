@@ -99,6 +99,22 @@ if (_known < 0) then {
     [_id, (_r select 0) isEqualTo [], format ["the place has had no alarm yet, they remember him from 100 s ago: nobody rings (%1)", _r select 0]] call AIC_T_check;
 };
 
+// --- four at once: an alarm names three ---------------------------------------------------------------------
+call _fnc_forget;
+private _four = [0, 1, 2, 3] apply { leader ([east, _pos getPos [2500, 170 + 5 * _x], 1] call AIC_T_squad) };
+{ _x allowDamage false; _x disableAI "ALL"; _x setPosATL (_pos getPos [230 + 5 * _forEachIndex, -6 + 4 * _forEachIndex]) } forEach _four;
+_r = [60, { "alarmTime" in _obj }] call _fnc_run;
+private _named = count (_obj getOrDefault ["alarmHeard", []]);
+private _met = { private _m = _x; (_sentries findIf { ((_x targetKnowledge _m) select 2) > 0 }) >= 0 } count _four;
+{ _x setPosATL (_pos getPos [2500, 170 + 5 * _forEachIndex]) } forEach _four;
+private _r2 = [150] call _fnc_run;
+if (_named != 3 || { _met < 4 }) then {
+    [_id, format ["four in view: the first alarm named %1, the sentries saw %2 of 4: the fourth is not checked", _named, _met]] call AIC_T_skip;
+} else {
+    [_id, count (_r2 select 0) == 1 && { count (_obj getOrDefault ["alarmHeard", []]) == 4 }, format ["four in view, three named, all gone: one more alarm, for the fourth (%1 s), then none", _r2 select 0]] call AIC_T_check;
+};
+{ deleteVehicle _x } forEach _four;
+
 // --- a gun car, then its crew is dead -----------------------------------------------------------------------
 (["O_MRAP_02_hmg_F", _pos getPos [260, 355]] call AIC_T_veh) params ["_car", "_crew"];
 _car allowDamage false;
