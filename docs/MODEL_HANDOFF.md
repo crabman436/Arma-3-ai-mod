@@ -783,6 +783,21 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
   - Tests with headless clients, with other mods and most of `aic_city.Altis` belong to the full level, which has not run as a whole.
 - **Concrete next step:** merge the repair of F38 (`claude/quiet-battle`), then F42 and F40 (`claude/no-road-answer`).
 
+### 2026-12-24 — Claude (Opus 5.6), quiet battles, medics, roads
+
+- **Authorized scope:** repair what is known to be broken, no new features.
+- **Start → result:** the merge of the entry above → @PR2@.
+- **Work completed:**
+  - F38: a small battle no longer goes quiet after the first fight. When the main attack lacks men and nobody else can come, the base gives its guard (after two minutes; also for an attack that is under way and has lost a squad). Only while no known enemy is within 800 m of the base.
+  - F40: helpers get to a wounded man far away. They ran crouched, were sent on their round when off duty, were held at their posts, and were called back in the middle of a long way round.
+  - F42: when the game gives no answer to a road question, it is asked again, and a missing answer is kept for a minute and not for a quarter of an hour.
+- **What a mission notices without a change:** in small battles the base can stand without a guard while the main attack runs. `woundedCare`: more helpers arrive.
+- **Tests run** (local Windows 11 PC, Arma 3 2.22 dedicated server, no other mods):
+@RUNS2@
+- **Status transitions:** F38, F40, F42 → FIXED.
+- **Not tested / open:** whether small battles are decided within an evening: after 20 minutes the attacks have been fought, not the battle. No headless clients, no other mods. Nobody has looked at it from a player's screen yet.
+- **Concrete next step:** a test play in the small battle on Stratis, then Kavala.
+
 ### 2026-12-23 — Known and open, by reading or from logs
 
 Notes of the readers of this day. None has a record in the tracker, and most were seen once or only read in the code. Look at the place again before you repair one.
