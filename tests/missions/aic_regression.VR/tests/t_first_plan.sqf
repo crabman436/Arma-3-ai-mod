@@ -59,6 +59,37 @@ private _first = call _fnc_count;
 _c deleteAt "opening";
 [_id, (_first select 0) > (_later select 0) && { (_first select 1) > 0 }, format ["the opening plan sends %1 squads to the town at once and keeps %2 in reserve, a later one %3", _first select 0, _first select 1, _later select 0]] call AIC_T_check;
 
+// ---------------------------------------------------------------- nobody has seen the enemy yet
+// (every battle starts like that: no holder is known, all places look empty. The planner sends the main
+// force to the best one, AIC_fnc_buildTargets, so the operation has to go for it as well: without one the
+// opening plan sends a dozen squads, and the next dozens wait for the staff to write their orders)
+private _fnc_blank = {
+    {
+        _x deleteAt "walkIn";
+        { _x params ["_o", "_k", "_v"]; _o set [_k, _v] } forEach [[_x, "owner", sideUnknown], [_x, "estPower", 0], [_x, "ownerTime", -1e6], [_x, "reconTime", -1e6]];
+    } forEach [_village, _town];
+    { (_x call _fnc_rec) deleteAt "opReserve" } forEach _squads;
+    _c set ["operation", createHashMap];
+    _c set ["operationPause", -1];
+    _c set ["assaults", createHashMap];
+};
+call _fnc_blank;
+[_c] call AIC_fnc_scoreObjectives;
+private _bestId = ([_town, _village] select ((_village get "score") > (_town get "score"))) get "id";
+_op = [_c] call AIC_fnc_operationCycle;
+[_id, (_op getOrDefault ["main", ""]) isEqualTo _bestId && { (_op getOrDefault ["supports", ["-"]]) isEqualTo [] }, format ["nobody seen anywhere: the operation goes for the best place all the same (%1, supporting attacks %2)", _op getOrDefault ["main", "none"], _op getOrDefault ["supports", "none"]]] call AIC_T_check;
+_c set ["opening", true];
+private _plan0 = [_c] call AIC_fnc_allocateForces;
+_c deleteAt "opening";
+private _go = { (_x get "task") == "ATTACK" && { (_x get "objective") == _bestId } } count _plan0;
+private _kept = { ((_x call _fnc_rec) getOrDefault ["opReserve", false]) isEqualTo true } count _squads;
+[_id, _go > AIC_MASS_PER_CYCLE + 5 && { _kept > 0 }, format ["and the opening plan sends %1 of %2 squads there at once, %3 in reserve", _go, count _squads, _kept]] call AIC_T_check;
+// (as it was)
+call _fnc_blank;
+{ _town set _x } forEach [["owner", east], ["ownerTime", time], ["reconTime", time], ["reconContacts", 0], ["estPower", 5]];
+_village deleteAt "walkIn";
+call _fnc_count;
+
 // ---------------------------------------------------------------- enough in place
 { (_x call _fnc_rec) deleteAt "opReserve" } forEach _squads;
 _c set ["assaults", createHashMap];

@@ -2721,7 +2721,9 @@ towards the rally point.
 troops: about 30 s plus 10 s per km from the HQ for a move, 90 s plus 10 s per
 km for an attack or a recon, 20 s for a support job. Retreats, forced orders
 and orders to defend a group's own home go out at once, and so does the whole
-opening plan (a commander's first cycle: it was made before the battle). A
+opening plan (a commander's first cycle: it was made before the battle; up to
+48 groups set out for the main attack with it, a fifth of the force stays back
+as the reserve). A
 waiting order goes out when its time is up, also between two cycles. Until it
 arrives the group carries on with what it was doing. A waiting order is
 dropped when the group dies or breaks, when it gets a retreat, ride, recon or
