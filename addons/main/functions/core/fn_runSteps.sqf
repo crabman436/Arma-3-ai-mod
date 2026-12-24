@@ -15,8 +15,8 @@
  *   When the handler is gone (another script has removed all of them) the rest
  *   runs in the caller, as without the setting.
  *   Commander key "cycleFrames": [frames, longest of them in s (work of the
- *   steps alone), its last step, s from the first step to the last] of the
- *   cycle before, "stepTimes": HashMap step -> s of its longest piece then.
+ *   steps alone), its last step, s from the first step to the last, whether
+ *   the caller had to finish it] of the cycle before, "stepTimes": HashMap step -> s of its longest piece then.
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -76,13 +76,15 @@ private _fnc_frame = {
             break
         };
         _step = _step + 1;
+        // (after a piece of the cycle, as in the opening: the scripts its orders started have their turn)
+        if (_own > 0 && {_name in ["allocateForces", "queue+drain", "garrisonCycle", "tradeBlocks"]}) then {break};
     };
     private _all = diag_tickTime - _begin;
     _run set ["frames", (_run get "frames") + 1];
     if (_all > (_run get "longest")) then {_run set ["longest", _all]; _run set ["last", _name]};
     if ((_run get "next") >= count _steps) then {
         _cmd set ["stepTimes", _pieces];
-        _cmd set ["cycleFrames", [_run get "frames", _run get "longest", _run get "last", diag_tickTime - (_run get "start")]];
+        _cmd set ["cycleFrames", [_run get "frames", _run get "longest", _run get "last", diag_tickTime - (_run get "start"), _own <= 0]];
         _run set ["done", true];
     };
 };
@@ -100,7 +102,7 @@ private _eh = addMissionEventHandler ["EachFrame", {
 
 waitUntil {
     sleep 0.01;
-    (_run get "done") || {(diag_tickTime - (_run get "seen")) > AIC_STEPS_LOST}
+    (_run get "done") || {(abs (diag_tickTime - (_run get "seen"))) > AIC_STEPS_LOST} // (a loaded game counts from 0 again)
 };
 if !(_run get "done") then {
     removeMissionEventHandler ["EachFrame", _eh];

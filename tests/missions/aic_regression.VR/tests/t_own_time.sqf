@@ -86,7 +86,7 @@ private _t3 = call _fnc_tasks;
 private _quiet = _c getOrDefault ["cycleFrames", [0, 0, "", 0]];
 private _chance = [_t0, _t1] call _fnc_differ;
 private _own = [_t2, _t3] call _fnc_differ;
-[_id, (_quiet select 0) > 1 && { count (_c getOrDefault ["stepTimes", createHashMap]) >= 60 }, format ["with time of its own: %1 steps in %2 frames, %3 s; longest work in one frame %4 ms (last step %5)",
+[_id, (_quiet select 0) > 4 && { (_quiet param [4, true]) isEqualTo false } && { count (_c getOrDefault ["stepTimes", createHashMap]) >= 60 }, format ["with time of its own: %1 steps in %2 frames, %3 s; longest work in one frame %4 ms (last step %5)",
     count (_c getOrDefault ["stepTimes", createHashMap]), _quiet select 0, (_quiet select 3) toFixed 2, round (1000 * (_quiet select 1)), _quiet select 2]] call AIC_T_check;
 [_id, _own <= _chance + 5, format ["a cycle of its own changes the order of %1 of 60 squads, the one before without it %2", _own, _chance]] call AIC_T_check;
 
@@ -112,7 +112,7 @@ private _without = call _fnc_time;
 AIC_T_busy = false;
 diag_log text format ["AIC_TEST|OWNTIME|RESULT|60 busy scripts beside it: with time of its own %1 frames, %2 s for the steps, %3 s with the caller, longest work in one frame %4 ms (%5); without it %6 s",
     _work select 0, (_work select 3) toFixed 2, _with toFixed 2, round (1000 * (_work select 1)), _work select 2, _without toFixed 2];
-[_id, (_work select 3) < 3, format ["60 busy scripts beside it: the cycle's steps are over after %1 s (without the setting the cycle takes %2 s)", (_work select 3) toFixed 2, _without toFixed 2]] call AIC_T_check;
+[_id, (_work select 3) < 3 && { (_work param [4, true]) isEqualTo false }, format ["60 busy scripts beside it: the cycle's steps are over after %1 s (without the setting the cycle takes %2 s)", (_work select 3) toFixed 2, _without toFixed 2]] call AIC_T_check;
 [_id, (_work select 3) < _without, "sooner than without the setting"] call AIC_T_check;
 waitUntil { sleep 0.1; (_busy findIf { !scriptDone _x }) < 0 };
 _c deleteAt "knownEnemies";

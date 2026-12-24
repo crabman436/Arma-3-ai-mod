@@ -145,7 +145,7 @@ if (!isServer) exitWith {0};
 if (count _cmd == 0) exitWith {0};
 
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
-if (!(_groupData isEqualType createHashMap) || {count _groupData == 0}) exitWith {0};
+if (!(_groupData isEqualType createHashMap) || {count _groupData == 0}) exitWith {_state resize 0; 0};
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _enemies = _cmd getOrDefault ["knownEnemies", []];
