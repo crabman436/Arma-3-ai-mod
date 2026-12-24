@@ -12,8 +12,8 @@
         living men is inside its radius (somebody to do the work). With setting
         "takeOver" an enemy counts only within the radius + AIC_FORT_NEAR m and if
         he was seen in the last AIC_FORT_FRESH s (a contact is remembered for
-        five minutes), and nothing is built while a squad there is in a fight
-        (AIC_FORT_CALM s). Bases and
+        five minutes), and nothing is built while a squad there is shot
+        at (AIC_FORT_CALM s). Bases and
         airfields go first, then by priority. Its plan (AIC_fnc_fortifyPlan,
         record "fort": "side", "kind", "items", "next", "objects", "service",
         "done", "netPending") is
@@ -180,7 +180,7 @@ private _cands = _objectives select {
     && { (_dangers findIf { ((_x get "pos") distance2D _c) < (_r + _safe) }) < 0 }
     // (under fire nobody builds)
     && { !_take || { (_records findIf {
-            (time - (_x getOrDefault ["lastEngaged", -1e6])) < AIC_FORT_CALM && {
+            (time - (_x getOrDefault ["lastHit", -1e6])) < AIC_FORT_CALM && {
                 private _g = _x getOrDefault ["group", grpNull];
                 !isNull _g && { ((leader _g) distance2D _c) < _r }
             }

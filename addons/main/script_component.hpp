@@ -1799,7 +1799,7 @@
 // no known enemy within the place's radius plus this (m)
 #define AIC_FORT_SAFE 600
 // (setting "takeOver": only one within the radius plus NEAR m, seen in the last FRESH s; and no squad
-// there in a fight in the last CALM s)
+// there shot at in the last CALM s)
 #define AIC_FORT_NEAR 300
 #define AIC_FORT_FRESH 120
 #define AIC_FORT_CALM 60
