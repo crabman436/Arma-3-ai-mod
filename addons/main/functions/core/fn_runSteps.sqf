@@ -43,7 +43,7 @@ if (_steps isEqualTo []) exitWith {[]};
 private _run = createHashMapFromArray [
     ["next", 0], ["state", []], ["done", false], ["seen", diag_tickTime], ["start", diag_tickTime],
     ["times", _steps apply {[_x select 0, 0]}], ["pieces", createHashMap], ["known", _cmd getOrDefault ["stepTimes", createHashMap]],
-    ["frames", 0], ["longest", 0], ["last", ""]
+    ["frames", 0], ["longest", 0], ["last", ""], ["stopped", -1]
 ];
 
 // one frame of it, at most until _end (0: all that is left)
@@ -65,6 +65,8 @@ private _fnc_frame = {
         _name = _next;
         // (noted first: a step that ends with an error is not called for ever)
         _run set ["next", _step + 1];
+        // (what a step left that ended with an error is not for the next one)
+        if ((_run get "stopped") != _step) then {_state resize 0};
         call ((_steps select _step) select 1);
         _did = _did + 1;
         private _took = diag_tickTime - _t;
@@ -73,6 +75,7 @@ private _fnc_frame = {
         _pieces set [_name, (_pieces getOrDefault [_name, 0]) max _took];
         if (_state isNotEqualTo []) then {
             _run set ["next", _step];
+            _run set ["stopped", _step];
             break
         };
         _step = _step + 1;
