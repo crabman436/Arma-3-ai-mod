@@ -15,13 +15,13 @@ private _north = _spot getPos [2000, 0];
 // how many of 200 looks of 4 s find somebody of a squad (each time as if he were new); in one
 // piece, so that the speed they are given lasts
 private _fnc_looks = {
-    params ["_foe", ["_speed", 0]];
+    params ["_foe", ["_speed", 0], ["_who", []]];
     private _hits = 0;
     isNil {
         { _x setVelocity [0, -_speed, 0]; } forEach units _foe;
         for "_i" from 1 to 200 do {
             { _w forgetTarget _x; } forEach units _foe;
-            private _new = [_w, west, _north, 4] call AIC_fnc_scanGround;
+            private _new = [_w, west, _north, 4, _who] call AIC_fnc_scanGround;
             if ((_new findIf { (group _x) isEqualTo _foe }) >= 0) then { _hits = _hits + 1; };
         };
         { _x setVelocity [0, 0, 0]; } forEach units _foe;
@@ -33,6 +33,11 @@ private _walk = [_e, 1.5] call _fnc_looks;
 [_id, _walk >= 20 && { _walk <= 90 }, format ["a squad walking 700 m away is made out in %1 of 200 looks of 4 s", _walk]] call AIC_T_check;
 [_id, _still < _walk, format ["one that stands still less often (%1)", _still]] call AIC_T_check;
 [_id, ([_back, 1.5] call _fnc_looks) == 0, "nobody behind them"] call AIC_T_check;
+// the man who is to look is named: one without glasses sees nobody that far away, the one with them does;
+// a man of another group is nobody's lookout, then any of them may look
+{ (units _w select 2) removeWeapon _x } forEach ([binocular (units _w select 2)] - [""]);
+private _named = [[units _w select 2], [units _w select 1], [leader _back]] apply { [_e, 1.5, _x] call _fnc_looks };
+[_id, (_named select 0) == 0 && { (_named select 1) >= 20 } && { (_named select 2) >= 20 }, format ["the man who looks can be named: without field glasses %1, with them %2, not one of the group %3 of 200 looks", _named select 0, _named select 1, _named select 2]] call AIC_T_check;
 
 // a car with its crew, and nobody at all (what a look costs then, with a garrison around them)
 private _car = createVehicle ["O_MRAP_02_F", _spot getPos [700, 10], [], 0, "NONE"];

@@ -31,6 +31,8 @@
  *   5: STRING  - (optional) who it is, for the log ("%1" = the group)
  *   6: NUMBER  - (optional) lookouts: how far (m) from the middle of the place
  *                they are; 0 (default) = no lookouts
+ *   7: ARRAY   - (optional) which men of the group may be the one who looks
+ *                through field glasses, [] (default) = any of them
  *
  * Returns:
  *   ARRAY - [alarm raised (BOOL), distance (m) to the nearest enemy on the
@@ -49,7 +51,8 @@ params [
     ["_towards", [], [[]]],
     ["_for", 4, [0]],
     ["_who", "group %1", [""]],
-    ["_out", 0, [0]]
+    ["_out", 0, [0]],
+    ["_eyes", [], [[]]]
 ];
 
 private _pos = _obj getOrDefault ["pos", []];
@@ -69,7 +72,7 @@ private _rows = if (local _group) then {
 };
 if (_for > 0) then {
     // (not known to the men yet in this moment)
-    _rows append (([_group, _side, _towards, _for] call AIC_fnc_scanGround) apply {[getPosATL _x, "", side group effectiveCommander _x, 0, _x, 0]});
+    _rows append (([_group, _side, _towards, _for, _eyes] call AIC_fnc_scanGround) apply {[getPosATL _x, "", side group effectiveCommander _x, 0, _x, 0]});
 };
 if (_rows isEqualTo []) exitWith {[false, 1e6]};
 

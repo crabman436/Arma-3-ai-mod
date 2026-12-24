@@ -24,6 +24,9 @@
                     within 100 degrees of it to either side; [] = all round
         3: NUMBER - (optional) s since the last look, default 4: a longer
                     look finds more
+        4: ARRAY  - (optional) which men of the group may be the one who looks
+                    (a lookout on a roof). [] = any of them, and so it is
+                    when none of these is fit any more
 
     Returns:
         ARRAY - who was made out in this look (objects)
@@ -34,10 +37,12 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_group", grpNull, [grpNull]], ["_side", sideUnknown, [sideUnknown]], ["_towards", [], [[]]], ["_for", 4, [0]]];
+params [["_group", grpNull, [grpNull]], ["_side", sideUnknown, [sideUnknown]], ["_towards", [], [[]]], ["_for", 4, [0]], ["_who", [], [[]]]];
 
 private _men = (units _group) select { alive _x && { (_x getVariable ["AIC_down", -1]) < 0 } && { !captive _x } };
 if (_men isEqualTo []) exitWith { [] };
+private _named = _men arrayIntersect _who;
+if (_named isNotEqualTo []) then { _men = _named };
 // the man with the glasses, else whoever leads; in a vehicle its sights
 private _i = _men findIf { !isNull objectParent _x && { !((objectParent _x) isKindOf "StaticWeapon") } && { _x isNotEqualTo (driver objectParent _x) } };
 if (_i < 0) then { _i = _men findIf { (binocular _x) isNotEqualTo "" }; };
