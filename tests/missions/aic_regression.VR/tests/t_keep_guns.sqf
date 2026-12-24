@@ -65,7 +65,10 @@ private _fnc_orders = { [_first, _second] apply { _x getVariable ["AIC_orderToke
 private _was = call _fnc_orders;
 _c set ["threats", [createHashMapFromArray [["pos", _pos getPos [600, _sec + 180]], ["power", 8], ["count", 6], ["radius", 20], ["contacts", []]]]];
 private _status = [_c] call AIC_fnc_garrisonStatus;
+// (AIC_T_cmd has it off, and the other rows of this test are without it)
+_set set ["keepPosts", true];
 [_c, _entries, _status, createHashMapFromArray [[_oid, _obj]], createHashMap, west, ["INF", "MOTOR", "MECH", "ARMOR"], false] call AIC_fnc_garrisonStandTo;
+_set set ["keepPosts", false];
 private _now = call _fnc_orders;
 [_id, _sec >= 0 && { (_now select 1) isNotEqualTo (_was select 1) }, format ["an enemy behind both squads: the one without a gun turns round (sector %1 -> %2)", round _sec,
     round ((_second call _fnc_rec) getOrDefault ["defendSector", -1])]] call AIC_T_check;
