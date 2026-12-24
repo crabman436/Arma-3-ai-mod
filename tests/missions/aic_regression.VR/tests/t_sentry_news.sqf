@@ -67,9 +67,29 @@ private _fnc_forget = { { _obj deleteAt _x } forEach ((keys _obj) select { _x in
 // --- in view ------------------------------------------------------------------------------------------------
 _foe setPosATL _here;
 _foe setDir 180;
-private _r = [90] call _fnc_run;
-[_id, (_r select 0) isNotEqualTo [] && { ((_r select 0) select 0) <= 30 }, format ["he is in view: the alarm comes (%1 s)", _r select 0]] call AIC_T_check;
-[_id, count (_r select 0) >= 2, format ["he stays in view: again a minute later (%1 s)", _r select 0]] call AIC_T_check;
+// (how fast a man notices him is the game's: the alarm counts from the moment a sentry has seen him, two cycles of
+// _fnc_run at most, 12 s; the second one from the first)
+private _from = time;
+private _eyes = -1;
+private _fnc_seen = { selectMax (_sentries apply { (_x targetKnowledge _foe) select 2 }) };
+private _r = [120, {
+    if (_eyes < 0 && { call _fnc_seen > 0 }) then { _eyes = time - _from };
+    "alarmTime" in _obj || { _eyes >= 0 && { time - _from - _eyes > 14 } }
+}] call _fnc_run;
+private _first = _obj getOrDefault ["alarmTime", -1];
+if (_eyes < 0) then {
+    [_id, format ["he is in view: no sentry has seen him in %1 s (alarms: %2), what the mod makes of it is not checked", round (time - _from), _r select 0]] call AIC_T_skip;
+} else {
+    [_id, _first >= 0 && { _first - _from - _eyes <= 12 }, format ["he is in view: a sentry sees him after %1 s, the alarm comes after %2 s", _eyes toFixed 1, if (_first < 0) then { "-" } else { (_first - _from) toFixed 1 }]] call AIC_T_check;
+};
+if (_first < 0) then {
+    [_id, "he stays in view: no first alarm, the second one is not checked"] call AIC_T_skip;
+} else {
+    _r = [AIC_ALARM_REPEAT + 12 + 5, { (_obj getOrDefault ["alarmTime", -1]) > _first }] call _fnc_run;
+    private _gap = (_obj getOrDefault ["alarmTime", -1]) - _first;
+    [_id, _gap >= AIC_ALARM_REPEAT && { _gap <= AIC_ALARM_REPEAT + 12 + 5 }, format ["he stays in view: again %1 s after the first alarm (0 = not), a sentry saw him %2 s ago", _gap toFixed 1,
+        (time - (call _fnc_seen)) toFixed 1]] call AIC_T_check;
+};
 
 // --- gone ---------------------------------------------------------------------------------------------------
 // (seen until now: one more alarm for that is right)
