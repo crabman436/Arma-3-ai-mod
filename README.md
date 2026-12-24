@@ -494,6 +494,9 @@ Without a setting:
   that road runs far from the straight line between the two bases.
 - Squads in a town now fall back when one or two men of a stronger enemy are seen.
   Whether they lose fewer men that way is not known yet; it needs a long battle.
+- In a set-piece attack the machine-gun squad often reaches its place late: in one
+  battle after 301 s, when the town fell after 381 s. Few men die of it: in three
+  battles eight attackers on foot fell on the way into the first town.
 - Large towns do not yet take back a lost block in practice (`defenceInDepth`).
   It is built, and its own test passes. In the one battle where we logged it a
   town lost five blocks in its last minutes, and after each of them no squad
