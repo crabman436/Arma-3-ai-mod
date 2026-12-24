@@ -147,6 +147,7 @@ change needs: `python tests/choose-tests.py`.
 | t_help_moves | ? | help that gathers to retake a place (AIC_fnc_helpCycle) and finds the enemy at its assembly area gathers elsewhere (AIC_fnc_assaultCycle, setting "marchWhileScouting") |
 | t_second_line | ? | the next place after a loss (setting "secondLine", AIC_fnc_garrisonStatus, AIC_fnc_garrisonCycle), with the distances of a battle on Altis in which five squads stood in the main base, 3 km from Lakka, while it was attacked ... |
 | t_careful_counter | ? | the counter-attack after a loss (setting "carefulCounters", AIC_fnc_lostTo, AIC_fnc_allocateForces): the lost place is thought to be held by what its garrison had, less with time, until a scout has reported from there |
+| t_need_note | ? | what the strength an attack needs is made of, for the log (AIC_fnc_needNote): seen in the place, near it, older, farther out, remembered, assumed; the parts add up to what the need was worked out from |
 | t_hunt | 1.6 | somebody goes after an intruder (setting "huntIntruders", AIC_fnc_huntCycle / huntWatch): one enemy gun car drives into a base of ours |
 | t_hold_post | ? | groups told to hold (group variable "AIC_hold", AIC_fnc_holdPosts, AIC_fnc_holdPost) stay at their posts for ten minutes, near a base and far from one, while others attack and the base is attacked |
 | t_early_alarm | ? | the alarm comes early (setting "earlyAlarm") |

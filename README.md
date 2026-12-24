@@ -2852,6 +2852,7 @@ from the RPT:
   help on its way to a place that falls (`t_help`), also when it has to gather elsewhere (`t_help_moves`),
   squads from the rear for the next place after a loss (`t_second_line`),
   the scout before a counter-attack (`t_careful_counter`),
+  what the log says about the strength an attack needs (`t_need_note`),
   an armed car in a base (`t_hunt`),
   groups told to hold that stay at their posts (`t_hold_post`),
   an alarm that comes before the attack (`t_early_alarm`) and the help that
