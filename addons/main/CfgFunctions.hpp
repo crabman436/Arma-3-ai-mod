@@ -310,6 +310,7 @@ class CfgFunctions
             class parkSlot {};
             class parkPlaces {};
             class parkVehicles {};
+            class hullRoom {};
             class vehicleNeeds {};
             class mortarNeeds {};
             class serviceVehicle {};

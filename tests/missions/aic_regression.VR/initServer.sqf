@@ -106,6 +106,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_hold_vehicles.sqf",
     "tests\t_stored.sqf",
     "tests\t_fort_late.sqf",
+    "tests\t_bodies.sqf",
     "tests\t_fort_unseen.sqf",
     "tests\t_assault.sqf",
     "tests\t_armour_pairs.sqf",

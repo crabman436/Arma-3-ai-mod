@@ -179,9 +179,14 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
             if ((_v distance2D _p) > (2 * AIC_VEHPOST_NEAR) || {(abs (speed _v)) > 0.5} || {!isTouchingGround _v}) then {continue};
             if (((allPlayers - entities "HeadlessClient_F") findIf {(_x distance2D _p) < AIC_FORT_PLAYER_NEAR}) >= 0) then {continue};
             if (((_p nearEntities [["Man", "LandVehicle", "Air"], 6]) - [_v]) isNotEqualTo []) then {continue};
+            // (hulls, not middles: another truck 8 m off, nose to tail, would be thrown and its crew dead)
+            if (!([_v, _p, _dir] call AIC_fnc_hullRoom)) then {continue};
             _v setVariable ["AIC_parkTidy", true];
-            [_v, "setDir", _dir] call AIC_fnc_do;
-            [_v, "setPosATL", [_p select 0, _p select 1, 0.1]] call AIC_fnc_do;
+            // (in one go, not turned in its old place for a frame)
+            isNil {
+                [_v, "setDir", _dir] call AIC_fnc_do;
+                [_v, "setPosATL", [_p select 0, _p select 1, 0.1]] call AIC_fnc_do;
+            };
         } forEach _vehicles;
     };
     // the leader's parked vehicle (let go by an engagement, or never held):
