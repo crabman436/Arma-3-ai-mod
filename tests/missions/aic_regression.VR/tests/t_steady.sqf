@@ -8,7 +8,7 @@
 //   C  the team is 120 m beside the way and near from the start (AIC_MARCH_CONTACT, 250 m), setting on:
 //      ends the march at once (the men take cover), and marches on when the enemy is gone.
 // At the end A loses a man: that fire is aimed too well, the march ends.
-// Nobody dies before that. Then what counts as contact. About 5 1/2 minutes.
+// Nobody dies before that. Then what counts as contact. About 5 1/2 minutes, 7 at most.
 private _id = "STEADY";
 { independent setFriend [_x, 0]; _x setFriend [independent, 0]; } forEach [west, east];
 private _on = [west, [["cacheDistance", 0], ["fortifyObjectives", false], ["useQRF", false]]] call AIC_T_cmd;
@@ -56,7 +56,8 @@ private _t0 = time;
 private _next = 0;
 private _log = 0;
 private _told = -1;
-while { time - _t0 < 270 && { (_a get "at") < 0 || { (_cc get "again") < 0 } } } do {
+// (A needed 228 and 265 s for its way, before it was told of the team: time enough, or a slow march looks like one that ended)
+while { time - _t0 < 360 && { (_a get "at") < 0 || { (_cc get "again") < 0 } } } do {
     sleep 0.5;
     {
         private _g = _x get "g";
@@ -100,7 +101,9 @@ while { time - _t0 < 270 && { (_a get "at") < 0 || { (_cc get "again") < 0 } } }
 } forEach _lanes;
 
 [_id, (_a get "shots") > 3 && { (_b get "shots") > 3 } && { (_cc get "shots") > 3 }, format ["all three were shot at (%1 bullets close by)", _lanes apply { _x get "shots" }]] call AIC_T_check;
-[_id, (_a get "at") >= 0 && { (_a get "ended") < 0 }, format ["A: fire from 350 m, marches on: 550 m after %1 s", round (_a get "at")]] call AIC_T_check;
+// (one its leader was only told of is no contact at any distance, AIC_fnc_marchContact: the row says which of the two it was)
+private _saw = selectMax ((units (_a get "e")) apply { ((leader (_a get "g")) targetKnowledge _x) param [2, -1] });
+[_id, (_a get "at") >= 0 && { (_a get "ended") < 0 }, format ["A: fire from 350 m, marches on: 550 m after %1 s (its leader saw one of them %2)", round (_a get "at"), if (_saw > 0) then { format ["%1 s ago", round (time - _saw)] } else { "never" }]] call AIC_T_check;
 [_id, (_b get "ended") >= 0 && { (_b get "way") < 0.8 * (_a get "way") || { (_b get "at") > 1.2 * (_a get "at") } }, format ["B: setting off, the march ends and the squad comes less far (%1 m; march ended after %2 s, both told of the enemy after %3 s)", round (_b get "way"), round ((_b get "ended") - _t0), round (_told - _t0)]] call AIC_T_check;
 private _late = (_cc get "ended") - (_cc get "shotAt");
 // (AIC_fnc_monitorOrders looks every 5 s here: two looks)
