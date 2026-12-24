@@ -34,7 +34,8 @@ private _sq2 = [west, ([_spos select 0, _spos select 1, 0] getPos [40, 0]), 8] c
 private _sq3 = [west, ([_spos select 0, _spos select 1, 0] getPos [40, 180]), 8] call AIC_T_squad;
 sleep 3;
 
-private _c = [west, [["useParadrop", false], ["useAirlift", false], ["fortifyObjectives", false], ["cacheDistance", 0], ["heliTransportDistance", 2000]]] call AIC_T_cmd;
+// (no ropes: where the search for a landing spot finds none, the squad goes down a rope, and a ride by rope takes no second squad)
+private _c = [west, [["useParadrop", false], ["useAirlift", false], ["useFastRope", false], ["fortifyObjectives", false], ["cacheDistance", 0], ["heliTransportDistance", 2000]]] call AIC_T_cmd;
 private _obj = [_c, _tgt, "RiderTown", 150, 1, "MARKER"] call AIC_fnc_addObjective;
 [_c] call AIC_fnc_registerGroups;
 [_c] call AIC_fnc_updateGroups;
