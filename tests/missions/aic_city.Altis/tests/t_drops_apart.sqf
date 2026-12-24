@@ -82,7 +82,9 @@ private _hidden = 0;
 for "_b" from 0 to 345 step 15 do {
     private _p = _place getPos [850, _b];
     if (_open isEqualTo [] && { !surfaceIsWater _p } && { [_p] call _fnc_sees }) then {
-        _hidden = { (_x distance2D _place) >= 850 && { !((getRoadInfo _x) param [2, false]) } && { !([getPosATL _x] call _fnc_sees) } } count (_p nearRoads 280);
+        // (no footpath, no bridge, not beside a drop of the rides under way)
+        _hidden = { private _r = _x; private _i = getRoadInfo _r; (_r distance2D _place) >= 850 && { !(_i param [2, false]) && { !(_i param [8, false]) } }
+            && { ((values (_c get "groupData")) findIf { (_x getOrDefault ["task", ""]) isEqualTo "TRANSPORT" && { ((_x getOrDefault ["dropPos", [0, 0]]) distance2D _r) < AIC_DROP_APART } }) < 0 } && { !([getPosATL _x] call _fnc_sees) } } count (_p nearRoads 280);
         if (_hidden > 0) then { _open = [_p select 0, _p select 1, 0] };
     };
 };
