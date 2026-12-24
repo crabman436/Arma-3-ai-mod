@@ -1,5 +1,6 @@
 # test, minutes it takes in the middle (tests/choose-tests.py --measure)
 t_after_attack	0.0
+t_after_load	0.1
 t_air_requests	0.0
 t_air_ways	0.1
 t_airdefence	0.1
@@ -15,6 +16,7 @@ t_arrive	5.4
 t_assault	6.9
 t_battle	31.5
 t_blocks	6.3
+t_bodies	0.3
 t_broken_ride	0.1
 t_cache	0.1
 t_careful_counter	0.1
@@ -29,8 +31,10 @@ t_command_post	1.2
 t_contested	0.0
 t_convoy	2.0
 t_crew_lost	0.5
+t_crew_seats	1.2
 t_crew_vehicle	1.6
 t_dark	0.9
+t_debug_markers	0.1
 t_defence	2.3
 t_depots	2.1
 t_drone	2.6
@@ -60,6 +64,7 @@ t_fires	0.1
 t_firesupport	5.3
 t_first_plan	0.1
 t_fort_late	0.1
+t_fort_unseen	0.1
 t_fortify	1.0
 t_front_towns	0.0
 t_front_truck	4.3
@@ -85,16 +90,21 @@ t_jev	0.0
 t_jev_ext	0.0
 t_jev_size	0.1
 t_keep_guns	4.6
+t_keep_posts	2.1
 t_landings	8.6
 t_letgo	0.7
 t_life	10.0
 t_lookout	13.9
 t_lz	0.1
+t_main_squads	0.1
+t_messages	0.1
 t_module	0.0
+t_module_sides	0.1
 t_mortar_ammo	1.9
 t_next_attack	0.0
 t_next_ready	0.1
 t_notes	0.0
+t_nothing_blows_up	1.6
 t_op_reserve	0.1
 t_opening	0.1
 t_operation	0.1
@@ -104,9 +114,11 @@ t_para_flow	7.3
 t_paradrop	2.3
 t_parking	7.5
 t_path	0.6
+t_patrol_share	0.1
 t_pickup	2.3
 t_play	5.0
 t_player	0.2
+t_player_treats	0.4
 t_post_run	1.1
 t_posts	1.0
 t_postures	0.1
@@ -115,6 +127,7 @@ t_rally_intel	0.4
 t_ready	5.0
 t_recover	0.1
 t_recover_base	0.3
+t_repair_first	0.1
 t_replan	0.5
 t_reports	0.6
 t_ride_follow	4.3
@@ -129,11 +142,14 @@ t_second_line	0.1
 t_secure	12.6
 t_set_down	5.3
 t_setidle	0.0
+t_settle_in	0.7
 t_shut_road	0.5
 t_sit_main_scout	0.1
 t_sit_small_start	0.1
 t_sit_take_base	0.0
+t_small_army	0.0
 t_soak	4.1
+t_spare_troops	0.1
 t_spread	0.3
 t_steady	5.2
 t_stored	0.3
@@ -145,6 +161,7 @@ t_support	7.4
 t_support_first	0.8
 t_surrender	3.5
 t_sweep	0.6
+t_take_over	2.2
 t_tanks	7.5
 t_targets	0.8
 t_teams_home	0.3
@@ -156,7 +173,10 @@ t_truck_cargo	0.0
 t_under_fire	0.3
 t_vehicle_posts	4.2
 t_wait_rest	3.2
+t_walkin_way	0.3
+t_watch	1.8
 t_waves	0.1
+t_whole_squads	0.4
 t_withdrawal	1.4
 t_wounded	4.3
 t_wounded_edges	0.2
