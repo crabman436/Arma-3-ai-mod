@@ -133,6 +133,11 @@ for MISSION in $MISSIONS; do
     rm -rf "$ARMA/MPMissions/$MISSION"
     cp -r "$REPO/tests/missions/$MISSION" "$ARMA/MPMissions/"
     cp "$REPO/tests/missions/common/"*.sqf "$ARMA/MPMissions/$MISSION/"
+    # saved battle situations, which any mission may build up again (common/situation.sqf)
+    if ls "$REPO/tests/situations/"*.sqf >/dev/null 2>&1; then
+        mkdir -p "$ARMA/MPMissions/$MISSION/situations"
+        cp "$REPO/tests/situations/"*.sqf "$ARMA/MPMissions/$MISSION/situations/"
+    fi
     # soak length and (stress mission) groups per side for this run
     printf '\nAIC_T_SOAK = %s;\nAIC_T_GROUPS = %s;\nAIC_T_ROUNDS = %s;\nAIC_T_HC = %s;\nAIC_T_ONLY = "%s";\n' "$SOAK" "${GROUPS_PER_SIDE:-80}" "${ROUNDS:-1}" "$HC" "$ONLY_SQF" > "$ARMA/MPMissions/$MISSION/init.sqf"
     cat > "$STAGE/server-$MISSION.cfg" <<CFG

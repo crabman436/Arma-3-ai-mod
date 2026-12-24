@@ -9,6 +9,16 @@ This repository uses a shared Markdown tracker to coordinate review findings and
 - [docs/MODEL_HANDOFF.md](docs/MODEL_HANDOFF.md) — claims, concurrent work, lifecycle, evidence requirements, and handoff templates.
 - [CONTRACT.md](CONTRACT.md) — interfaces and state contracts.
 - [docs/CODE_BEST_PRACTICES.md](docs/CODE_BEST_PRACTICES.md) — SQF conventions and validation expectations.
+- [docs/TESTING.md](docs/TESTING.md) — how every change is tested. This is the standard way; do not invent another one.
+
+## Testing
+
+- After every change to the mod or its tests: `python tests/loop.py`. Work in small steps and keep it green.
+- Before a merge: `python tests/loop.py merge`. Put its last line and everything that did not run into the pull request.
+- Repairing a fault starts with a test that is red because of it. Prefer a saved situation or a short test over a battle; long battles (`python tests/loop.py full`) are the last check, not the way to look for faults.
+- No game on this machine: `python tests/loop.py --no-game`, and say plainly that nothing was tested in the game.
+- A run that was cut short or a test that never ran is not a pass. Never loosen a check to make it green.
+- Start and stop test servers only through these tools. They end only what they started.
 
 ## Scope and coordination
 
