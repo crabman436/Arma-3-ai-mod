@@ -280,6 +280,9 @@ createHashMapFromArray [
     ["repairBeforeAttack", true],
     // a plane on the ground without a job stays parked (AIC_fnc_rearmCycle)
     ["planesWait", true],
+    // a gunship that is badly hit, out of ammunition or low on fuel breaks off and goes
+    // home at once; off: it circles until ten minutes after its order (AIC_fnc_monitorOrders)
+    ["gunshipsGoHome", true],
     ["vehicleRecovery", true],
     // --- logistics: digging in at held places (AIC_fnc_fortifyCycle)
     ["fortifyObjectives", true],

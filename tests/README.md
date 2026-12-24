@@ -83,7 +83,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_regression.VR
 
-154 tests, 326 min.
+155 tests, 329 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -148,6 +148,7 @@ change needs: `python tests/choose-tests.py`.
 | t_repair_first | ? | a damaged vehicle before the next attack (setting "repairBeforeAttack", AIC_fnc_repairFirst): an APC in a place we hold, half broken, with a service point at the base: the plan leaves it out and the squads go without it, and ... |
 | t_truck_cargo | ? | what supply trucks have left when ACE3 has taken the game's cargo out of them (AIC_fnc_truckCargo) |
 | t_airdefence | 0.1 | air defences first (AIC_fnc_airDefenceCycle, AIC_fnc_airDefences): the commander remembers an anti-air vehicle and men with launchers; the gunship is kept away and the mortar fires on them, the vehicle first; past the men it ... |
+| t_hit_goes_home | ? | a gunship that is badly hit, out of ammunition or low on fuel breaks its strike off and flies to its base (setting "gunshipsGoHome", AIC_fnc_monitorOrders), where it is seen to; before, it went on and then circled until ten ... |
 | t_guns | 2.4 | guns that move (AIC_fnc_moveGuns, AIC_fnc_counterBattery): a mortar and a self-propelled gun change position once their rounds are away and can fire again from there; the enemy's guns locate the place they fired from and shell it |
 | t_support_first | 0.8 | what the guns do first (AIC_fnc_supportCycle, AIC_fnc_counterBattery, AIC_fnc_fireMission): an assault's preparation is more than two rounds and comes before a duel with the enemy's guns, each assault has its own smoke ... |
 | t_firesupport | 3.2 | what the guns and aircraft spend their time on (AIC_fnc_fireMission, counterBattery, supportCycle, heliService, quietAirfields) |

@@ -787,6 +787,7 @@ is parked again.
 | `"vehicleRecovery"` | true | disabled vehicles are towed to a base, repaired and used again (`AIC_fnc_towCycle`) |
 | `"supplyMortars"` | true | ammunition trucks are sent to manned mortars low on high explosive or without smoke (`AIC_fnc_mortarNeeds`, `AIC_fnc_supplyCycle`) |
 | `"supplyPoints"` | true | supply trucks have spots of their own at a base, ground vehicles that run low drive to supply points (`AIC_fnc_resupplyCycle`) |
+| `"gunshipsGoHome"` | true | an armed helicopter on SUPPORT with damage above 0.3, fuel below 0.25 or no combat ammunition gets RTB to its park at once (`AIC_fnc_monitorOrders`) |
 | `"repairBeforeAttack"` | true | a group with a vehicle that needs a repair and can get one joins no new attack and is no ride (`AIC_fnc_repairFirst`); false: it goes along damaged |
 | `"planesWait"` | true | a plane on the ground without a job is held there (`AIC_fnc_rearmCycle`, group variable `"AIC_parked"`) until `AIC_fnc_clearWaypoints` starts its next order |
 | `"useVehicleParks"` | true | vehicles that are not on guard are parked |

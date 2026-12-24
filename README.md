@@ -874,6 +874,7 @@ This is too late for what he does when he starts, such as `readyFromStart`.
 | `airCooldown` | 180 |  | Seconds between new CAS sorties (an aircraft already up goes straight on) |
 | `casSkill` | 0.8 |  | Air crews on CAS are raised to this skill where lower (-1 leaves them) |
 | `gunshipsKeepAway` | true |  | Attack helicopters fight from a side away from the enemy's other places and vehicles, fly round them and turn away outwards (off: straight in, at most 40 degrees to one side, only anti-air counts) |
+| `gunshipsGoHome` | true |  | A gunship that is badly hit, out of ammunition or low on fuel breaks off and flies to its base at once. Off: it goes on, then circles until ten minutes after its order |
 | `gunshipsWithAssault` | true |  | Aircraft strike at the place an assault goes in at before all other targets, and helicopters are kept for it at first (off: always at the strongest enemy known, wherever he is) |
 | `airDefenceFirst` | true |  | The commander remembers known anti-air weapons. One that keeps his aircraft away, or stands near his next target, is shelled first (or attacked on the ground); helicopters and planes go in when it is destroyed or held down (see "Enemy air defences and guns"). Off: aircraft only stay away from anti-air weapons seen in the last few minutes |
 | `planesWait` | true |  | A plane on the ground without a job stays parked until it gets one (off: its AI pilot starts up and taxies off by himself, and may wreck it) |
@@ -3174,7 +3175,7 @@ from the RPT:
   ammunition (`t_ammo`, before an attack `t_ammo_attack`), vehicles that are
   repaired before the next attack (`t_repair_first`), supply trucks with
   ACE3 (`t_truck_cargo`), surrender
-  (`t_surrender`, `t_prisoners_left`), prisoners a player has tied up with ACE (`t_tied`), air defences (`t_airdefence`), guns that move and answer
+  (`t_surrender`, `t_prisoners_left`), prisoners a player has tied up with ACE (`t_tied`), air defences (`t_airdefence`), a gunship that is hit and goes home (`t_hit_goes_home`), guns that move and answer
   (`t_guns`), what the guns do first (`t_support_first`), attack waves (`t_waves`), places at the edge of the map (`t_map_edge`), whom the trucks serve first (`t_rides_first`), help for a place under attack before everything else (`t_rides_help`), trucks that drive ahead and pick up squads on the march (`t_rides_ahead`), squads that set off on foot at once while their truck comes after them (`t_walk_first`) and the road where they meet (`t_meet_road`), a truck that stands near the front in calm times (`t_front_truck`), supply convoys (`t_convoy`), depots (`t_depots`), planes
   against a parked vehicle (`t_cas_vehicle`), vehicles that wait for their turn in
   a column (`t_column_turn`), a helicopter that cannot land
