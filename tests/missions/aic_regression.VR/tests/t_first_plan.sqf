@@ -83,4 +83,12 @@ _a set ["firstArrive", time - AIC_ASSAULT_WAIT - 5];
 [_id, (_a getOrDefault ["state", ""]) isEqualTo "STAGE", format ["setting off: six squads in place wait for the twenty on the road (%1, '%2')", _a getOrDefault ["state", "-"], _a getOrDefault ["stagingReason", ""]]] call AIC_T_check;
 _set set ["attackStrengthCheck", true];
 [_c] call AIC_fnc_assaultCycle;
+[_id, (_a getOrDefault ["state", ""]) isEqualTo "STAGE", format ["on: enough for what is known there, but six of twenty-six do not go in while the others are coming (%1, '%2')", _a getOrDefault ["state", "-"], _a getOrDefault ["stagingReason", ""]]] call AIC_T_check;
+// (six of twelve)
+{
+    private _r = _x call _fnc_rec;
+    { _r set _x } forEach [["task", "DEFEND"], ["objective", ""]];
+    _r deleteAt "final";
+} forEach (_squads select [12, 14]);
+[_c] call AIC_fnc_assaultCycle;
 [_id, (_a getOrDefault ["state", ""]) isEqualTo "GO", format ["on: they are enough for this place and go in (%1, %2 wanted)", _a getOrDefault ["state", "-"], _town getOrDefault ["attackFull", "-"]]] call AIC_T_check;

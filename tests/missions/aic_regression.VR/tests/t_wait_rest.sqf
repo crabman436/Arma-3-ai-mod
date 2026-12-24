@@ -248,6 +248,15 @@ _set set ["waitForRest", true];
 _now = [[["INF", 24, 0, 0], ["INF", 24, 0, 0], ["INF", 23, 0, 0], ["INF", 32, 400, 1.5], ["INF", 32, 600, 1.5]]] call _fnc_case;
 [_id, _now isEqualTo "GO", format ["71 of 135 are more than a full attack needs: they go, though the others are near (%1)", call _fnc_why]] call AIC_T_check;
 
+// (Kavala: 113 of 372 went in as enough for the place, on what was known of the 446 men there)
+_town set ["attackFull", 10];
+private _third = [["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 0, 0]];
+_now = [_third + ([1, 2, 3, 4, 5, 6] apply { ["INF", 8, 600, 3] })] call _fnc_case;
+_why = call _fnc_why;
+_was = [_third + ([1, 2, 3, 4, 5, 6] apply { ["INF", 8, 600, 0] })] call _fnc_case;
+[_id, _now isEqualTo "STAGE" && { _was isEqualTo "GO" }, format ["24 of 72 would be enough for what is known: they wait for those who are coming (%1), and go when nobody comes (%2)", _why, call _fnc_why]] call AIC_T_check;
+_town set ["attackFull", 40];
+
 // --- not without end -----------------------------------------------------------------------------------------
 waitUntil { sleep 1; time > AIC_ASSAULT_MAX_WAIT + 30 };
 private _near = [["INF", 8, 0, 0], ["INF", 8, 0, 0], ["INF", 8, 350, 1.5]];

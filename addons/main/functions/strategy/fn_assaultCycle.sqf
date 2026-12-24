@@ -44,7 +44,8 @@
  *   AIC_fnc_jevState.
  *   Strength (setting "attackStrengthCheck"): it goes with
  *   AIC_ASSAULT_SURE x the objective's "attackFull" in place, whoever is
- *   still on the road (a big force is under way for half an hour), and only with
+ *   still on the road (a big force is under way for half an hour), but not with
+ *   less than half of it while more are coming, and only with
  *   AIC_ASSAULT_ENOUGH of the objective's "attackNeed" (with "waitForRest" at
  *   least of AIC_ASSAULT_LEAST x "attackAsk") in place, under fire
  *   AIC_ASSAULT_LEAST if the rest is on its way; too weak for AIC_ASSAULT_WEAK_WAIT s (assault
@@ -1156,6 +1157,9 @@ private _started = 0;
                 ]] call AIC_fnc_log;
             };
         };
+        // (not with a third of the force while more are nearly there: what is known of the enemy in a large
+        // town is the smaller part of him)
+        if (_few && {_coming}) then {_enough = false};
         // (until then it may wait for its rest: the others of the operation wait with it, AIC_fnc_hHour)
         if (_waitRest && {_coming} && {_first >= 0}) then {
             _assault set ["restUntil", _clock + ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select _long)];
@@ -1317,7 +1321,7 @@ private _started = 0;
             [_assault, _attacking, _objRadius] call _fnc_assignRoles;
             if (_hasInf) then {[_assault, _objRadius] call _fnc_requestSmoke};
             private _note = switch (true) do {
-                case (_underFire): {format [" (under fire: %1 of those in place)", round _hitPower]};
+                case (_goFire): {format [" (under fire: %1 of those in place)", round _hitPower]};
                 case (_early && {_ready < (AIC_ASSAULT_READY * _power)}): {" (early, on the staff's advice)"};
                 case (_enough && {_ready < (AIC_ASSAULT_READY * _power)}): {" (enough for this place, the others follow)"};
                 default {""};

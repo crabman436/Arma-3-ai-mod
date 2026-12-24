@@ -1725,7 +1725,8 @@ waits, and the planner sends whoever can be spared. If there are still too few
 after ten minutes, counting those on their way, it turns round ("Assault on X
 put off - it is held too strongly for now"). A big force does not wait for its
 last lorry: with a quarter more in place than a full attack needs it goes in
-three minutes after its first group got there, and the others follow.
+three minutes after its first squad got there, and the others follow. With less
+than half of the force there it waits all the same while more are coming.
 
 **Arriving together** (`arriveTogether`, off for now). Cars and tanks need a third of
 the time a squad needs on foot. Sent off at the same moment they stand at the assembly
