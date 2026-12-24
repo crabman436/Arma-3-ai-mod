@@ -16,7 +16,7 @@ Each record's metadata below is authoritative for its current status and owner. 
 
 **2026-12-23 update:** Steps 1–19 of the [plan](plans/2026-12-22-large-battles.md) have landed (I08–I10). Added F21–F23 and R05. Steps 20–29 are planned in [more realism](plans/2026-12-23-more-realism.md).
 
-**2026-12-23 update:** Steps 20–29 are built (I11), and so are steps 30–36 of [an army that moves together](plans/2026-12-23-moving-together.md) (I12). Of steps 37–44 in the same plan six are built (I13). Added F24–F26, found on the way. F27 was found in the last test runs of the day and is open.
+**2026-12-23 update:** Steps 20–29 are built (I11), and so are steps 30–36 of [an army that moves together](plans/2026-12-23-moving-together.md) (I12). Of steps 37–44 in the same plan six are built (I13). Added F24–F26, found on the way. F27 was found in the last test runs of the day and is open. F28 and R06 come from a battle in Kavala run after the landing; F28 is repaired.
 
 ## Index
 
@@ -69,6 +69,8 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F25](#f25) | BUG | P2 | Garrison men reach their positions and walk off again |
 | [F26](#f26) | BUG | P2 | Stored squads are counted as if only their leader were alive |
 | [F27](#f27) | BUG | P2 | A V-44 can take off again right after landing at its airfield |
+| [F28](#f28) | BUG | P2 | A fuel or ammunition stack that was only pushed is blown up at its own base |
+| [R06](#r06) | INVESTIGATION | P2 | Three men died in an APC while it was being freed |
 
 ## Status and completion rules
 
@@ -2307,6 +2309,93 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 |---|---|---|---|
 | 2026-12-23 | Claude (Opus 5.6) | Created → OPEN | One red check in `t_para_flow`. The change lands with this known limit, because the gap is older; the repair waits for the next round. |
 
+<a id="f28"></a>
+
+### F28 · P2 · A fuel or ammunition stack that was only pushed is blown up at its own base
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | FIXED |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Seen twice in one battle; the line that does it read in the source |
+| Owner / claim token | Claude (Opus 5.6) / `claude/large-battles` |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`7d784c2b`](https://github.com/crabman436/Arma-3-ai-mod/commit/7d784c2b) |
+| Work branch / PR | `claude/pushed-stacks-now` / [#209](https://github.com/crabman436/Arma-3-ai-mod/pull/209) (landed) |
+| Fixed on / by | 2026-12-23 / Claude (Opus 5.6) |
+| Fix commit / PR | [#209](https://github.com/crabman436/Arma-3-ai-mod/pull/209) |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | I14 (depots, [#192](https://github.com/crabman436/Arma-3-ai-mod/pull/192)), R06 |
+
+- [x] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** the stacks that show what a base has in store (`supplyDepots`, on by default) were destroyed by the mod itself when something had moved them more than 2 m. A burning fuel tank can set off those beside it and hurts whoever stands there, and the side loses that share of its store. Nobody was seen to die from it.
+
+**Evidence:** a battle in Kavala on 2026-12-23 (113 against 102 groups, 30 minutes, the depot code of `7d784c2b`): at 18:44:16, 56 seconds after the start, "1 of 4 stacks of fuel at 'HQ' destroyed, 7.1 fillings lost, 21.2 left", and at 18:57:51 the same again with 6.4 fillings. That is the headquarters of the side that defends. `fn_depotCycle.sqf` called `setDamage 1` on every stack more than 2 m from its place, meant for one thrown there by an explosion. What had moved these two is not in the log; a vehicle that backed into them is likely.
+
+**Change:** a stack pushed up to 10 m (`AIC_DEPOT_AWAY`) still counts and is put back when no vehicle is within 8 m (`AIC_DEPOT_CLEAR`) and no player sees it. One farther away is lost and cleared away, without an explosion.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_depots` passes, with its new checks for a stack that was pushed and one that was carried away. The result of the run before the landing is in the text of [#209](https://github.com/crabman436/Arma-3-ai-mod/pull/209).
+- [ ] A large battle without a line "stacks of … destroyed" at a base that is not under attack.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → FIXED | Landed on its own after the second landing of the day, because the fault came with it and the setting is on by default. No battle has run with the repair. |
+
+<a id="r06"></a>
+
+### R06 · P2 · Three men died in an APC while it was being freed
+
+| Field | Value |
+|---|---|
+| Type | INVESTIGATION |
+| Status | NEEDS_REPRO |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Seen once; cause not known |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`7d784c2b`](https://github.com/crabman436/Arma-3-ai-mod/commit/7d784c2b) |
+| Work branch / PR | — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F28 (the same second, not the cause) |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** the whole crew of an APC that had got stuck died in the moment the mod made it back off. No enemy was near.
+
+**Evidence:** the battle in Kavala of F28, at 18:44:16: "I_APC_Wheeled_03_cannon_F of group Charlie 4-5 is stuck at [3818,13648,0], it backs off", and in the same second three `I_crew_F` died in that vehicle, at -7 km/h, damage of the vehicle 0.08, without a killer. Backing off is a push by script (`fn_freeVehicles.sqf`: `setVelocity`, 3 m/s backwards and 0.2 m/s up). It is the only such case among the 101 "is stuck" lines of that battle.
+
+**Not the cause:** the fuel stack that was destroyed in the same second (F28). Its place lies within about 300 m of the headquarters, and the APC was 632 m from there.
+
+**Not known:** whether the push killed them, what stood behind the APC, and whether something else happened in that second.
+
+**Next step:** let the test missions log what is within 10 m of a vehicle that backs off, and whether its crew is alive one second later; then repeat the place in Kavala.
+
+**Acceptance checks for closure:**
+
+- [ ] It is known what killed the crew.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → NEEDS_REPRO | Found while looking into F28. |
+
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F28, I16, or R06 as of 2026-12-23), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F29, I16, or R07 as of 2026-12-23), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
