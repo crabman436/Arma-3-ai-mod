@@ -151,7 +151,8 @@
  *      with all his men (target "alarmNeed", AIC_fnc_buildTargets) if 0.6 of it
  *      can be had, its own garrison counted, else the usual help.
  *      7b. Garrisons on, OFFENSIVE: the rest of the attack force joins the
- *      staffed attacks, AIC_MASS_PER_CYCLE new groups a cycle
+ *      staffed attacks, also one whose groups all still ride or wait for
+ *      their ride, AIC_MASS_PER_CYCLE new groups a cycle
  *      (AIC_MASS_OPENING in the opening plan): up to
  *      AIC_ATTACK_MASS times the required power each, the main effort (the
  *      attack that requires the most) without limit. Garrisons still keep
@@ -1591,6 +1592,7 @@ private _walkCap = (1 + floor (_attackForce / AIC_WALKIN_PER)) min AIC_WALKINS_M
 private _walks = 0;
 private _attacksStaffed = 0;
 private _staffedAttackTargets = [];
+private _riddenTo = []; // attacks all of whose groups are still on a ride, or wait for it
 // running attacks (members or queued wave on it, riders, a live assault, or
 // >300 s bucket-held groups) keep their slots: a new attack scored above them
 // may not take one first and exceed _attackCap
@@ -1939,6 +1941,9 @@ private _fnc_release = {
             if (_walkIn) then {_walks = _walks + 1} else {if (!_beside) then {_attacksStaffed = _attacksStaffed + 1}};
         };
         if (_task == "ATTACK" && {!_beside} && {(_target get "members") isNotEqualTo []}) then {_staffedAttackTargets pushBack _target};
+        // (not one that failed or was called off while they rode, nor a place the operation does not go for)
+        if (_isObjAttack && {!_beside} && {(_target get "members") isEqualTo []} && {!((_target getOrDefault ["cooldown", false]) isEqualTo true)}
+            && {_abortedId == "" || {_tid != _abortedId}} && {!_opGate || {_tid in _opIds}}) then {_riddenTo pushBack _target};
         // the force of the next attack is on its way
         if (_opGather >= 0 && {_isObjAttack} && {_tid == _opMain}) then {
             _opGather = -1;
@@ -1957,7 +1962,8 @@ private _fnc_release = {
 // draws breath after an operation. In BALANCED only the operation's reserve
 // goes, once it is sent in (AIC_fnc_operationCycle, "reserveTo")
 if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_opTo != ""}}} && {_attackForce > 0} && {_holdReason == ""} && {!_opGate || {count _op > 0}}) then {
-    private _attacks = _staffedAttackTargets select {(_x get "kind") == "OBJ" && {!(_x getOrDefault ["walkIn", false])}};
+    // (nobody waits until the first of them gets off)
+    private _attacks = (_staffedAttackTargets + _riddenTo) select {(_x get "kind") == "OBJ" && {!(_x getOrDefault ["walkIn", false])}};
     if (_attacks isEqualTo []) exitWith {};
     // all power attacking or on its way there
     private _out = 0;

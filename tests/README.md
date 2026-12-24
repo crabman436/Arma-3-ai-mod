@@ -82,7 +82,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_regression.VR
 
-146 tests, 302 min.
+147 tests, 305 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -124,6 +124,7 @@ change needs: `python tests/choose-tests.py`.
 | t_next_ready | 0.1 | the next attack is ready when the first town falls (setting "keepPressure"): while it goes well there the next aim is known and the reserve is kept for it, unless the attack gets stuck or becomes expensive, also when the ... |
 | t_whole_squads | ? | squads that split for an attack are whole again for the next one (setting "wholeSquads") |
 | t_first_plan | 0.1 | the plan a battle starts with, and an assault that does not wait for the last lorry: an empty village is no main attack in the first cycle either (AIC_fnc_operationCycle), the opening plan sends everybody at once ... |
+| t_keep_sending | ? | the squads of the first plan all ride: the next plan sends more all the same (AIC_fnc_allocateForces, 7b) |
 | t_wait_rest | ? | an assault waits at its assembly area for those who are nearly there, on foot and in vehicles, and not only for squads that ride (setting "waitForRest", AIC_fnc_assaultCycle) |
 | t_meet_truck | ? | a truck drives after a squad on the march (setting "walkFirst", AIC_fnc_sendAfter, AIC_fnc_meetCycle), the rules without the driving (that is t_walk_first): no truck comes when they would meet just before the end of the way ... |
 | t_arrive_together | ? | all who attack a place get to its assembly area at about the same time (setting "arriveTogether", AIC_fnc_setOutLater): in the battle final-long the attackers' own vehicles stood there 14 minutes before the first assault ... |
