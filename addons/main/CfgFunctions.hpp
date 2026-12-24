@@ -294,6 +294,7 @@ class CfgFunctions
             class garrisonStandTo {};
             class manGun {};
             class manGuns {};
+            class manMortars {};
             class deadlyGun {};
             class postsHeld {};
             class mayPatrol {};
