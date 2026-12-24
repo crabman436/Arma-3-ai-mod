@@ -56,6 +56,10 @@ private _hq = _c2 get "hq";
 _c2 set ["threats", (_c2 getOrDefault ["threats", []]) + [createHashMapFromArray [["pos", [(_hq select 0) + 600, _hq select 1, 0]], ["power", 8], ["count", 8], ["type", "INF"], ["members", []]]]];
 private _want = (([_c2] call AIC_fnc_garrisonStatus) get "BASE_HQ") get "desired";
 [_id, _want >= 8, format ["an enemy squad 600 m from the base: it keeps its guard (wants %1)", _want]] call AIC_T_check;
+// (as in the battle that stood still for eight minutes: he fought a kilometre away, at the place in front of the base)
+_c2 set ["threats", [createHashMapFromArray [["pos", [(_hq select 0) + 1000, _hq select 1, 0]], ["power", 7], ["count", 7], ["type", "INF"], ["members", []]]]];
+_want = (([_c2] call AIC_fnc_garrisonStatus) get "BASE_HQ") get "desired";
+[_id, _want <= 0, format ["the same squad 1000 m from it: it gives its men (wants %1)", _want]] call AIC_T_check;
 _c2 set ["threats", []];
 _want = (([_c2] call AIC_fnc_garrisonStatus) get "BASE_HQ") get "desired";
 [_id, _want <= 0, format ["nobody near it: it keeps none back (wants %1)", _want]] call AIC_T_check;
