@@ -381,8 +381,9 @@ private _taken = [];
             private _i = _rec getOrDefault ["supplyWp", 0];
             _rec set ["taskPos", [_p select 0, _p select 1, 0]];
             [_grp, _i] setWaypointPosition [_p, 0];
-            // also restarts a waypoint the truck had already finished
-            [_grp, "setCurrentWaypoint", [_grp, _i]] call AIC_fnc_do;
+            // also restarts a waypoint the truck had already finished (not past the point of a way round the enemy
+            // that is still ahead: AIC_fnc_safeRoads)
+            [_grp, "setCurrentWaypoint", [_grp, _i min (currentWaypoint _grp)]] call AIC_fnc_do;
         };
         // the engine sends fuel, ammunition and repair trucks by itself to a
         // vehicle that has run out and keeps them there, whatever their
@@ -405,7 +406,7 @@ private _taken = [];
             ["%1: supply truck %2 (%3) serviced %4 on its way: %5", [_side, groupId _grp, typeOf _truck, typeOf _dry, _wants]] call AIC_fnc_log;
             // (to an aircraft it has more than one: the one it was driving to)
             private _i = _rec getOrDefault ["supplyWp", 0];
-            if (_apron) then {_i = ((currentWaypoint _grp) max _i) min ((count (waypoints _grp)) - 1)};
+            _i = if (_apron) then {((currentWaypoint _grp) max _i) min ((count (waypoints _grp)) - 1)} else {_i min (currentWaypoint _grp)};
             [_grp, "setCurrentWaypoint", [_grp, _i]] call AIC_fnc_do;
         };
         continue;

@@ -65,6 +65,29 @@ private _sent = _tRec getOrDefault ["task", ""];
     format ["useSupplyTrucks switched off: the truck gives up its job (task %1, then %2)", _sent, _tRec getOrDefault ["task", ""]]] call AIC_T_check;
 (_c get "settings") set ["useSupplyTrucks", true];
 
+// a point of a way round the enemy is still ahead (AIC_fnc_safeRoads puts it before the truck's own), and the target moves
+_heli setDamage 0;
+private _carPos = [300, 0] call AIC_T_at;
+private _car = (["B_MRAP_01_F", _carPos] call AIC_T_veh) select 0;
+_car setDamage 0.5;
+sleep 0.5;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+{ _tRec set _x } forEach [["task", "IDLE"], ["taskPos", []], ["supplyTarget", objNull]];
+[_c] call AIC_fnc_supplyCycle;
+private _i = _tRec getOrDefault ["supplyWp", -1];
+if ((_tRec getOrDefault ["supplyTarget", objNull]) isNotEqualTo _car || { _i < 0 }) then { [_id, false, format ["setup: the truck goes for the car (%1, waypoint %2)", _tRec getOrDefault ["supplyTarget", objNull], _i]] call AIC_T_check } else {
+    private _via = _tg addWaypoint [[150, 150] call AIC_T_at, 0, _i];
+    _tRec set ["supplyWp", _i + 1];
+    _tg setCurrentWaypoint _via;
+    _car setPosATL (_carPos vectorAdd [60, 0, 0]);
+    sleep 0.5;
+    [_c] call AIC_fnc_supplyCycle;
+    private _end = waypointPosition [_tg, _i + 1];
+    [_id, (currentWaypoint _tg) == _i && { (_end distance2D _car) < 40 }, format ["the target moves 60 m: the truck still goes round first (waypoint %1, the point of the way round is %2), then to the new place (%3 m from the car)", currentWaypoint _tg, _i, round (_end distance2D _car)]] call AIC_T_check;
+};
+{ _tRec set _x } forEach [["task", "IDLE"], ["taskPos", []], ["supplyTarget", objNull]];
+
 // 5) player takeover (only testable when a local player exists)
 if (hasInterface && { !isNull player }) then {
     _heli setDamage 0.5;
