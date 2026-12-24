@@ -10,7 +10,9 @@
  *   when they go in), then further rows behind (records "assaultLane",
  *   "assaultAxis", "assaultRow").
  *   State "STAGE": move to its place near the assembly area and hold, vehicles
- *   120 m behind the infantry (record "staged", "stagePos"). On a long march
+ *   120 m behind the infantry (with setting "arriveTogether" up to
+ *   AIC_TOGETHER_BACK m further back, where the ground hides them from the
+ *   place) (record "staged", "stagePos"). On a long march
  *   a waypoint to the side keeps groups from one base off one line.
  *   State "GO":
  *     INF          : to its line of departure, then seek and destroy at a
@@ -189,7 +191,31 @@ if ((_assault get "state") isEqualTo "STAGE" || {_role isEqualTo "RESERVE"}) exi
     private _p = (_target getPos [_holdDist + _row * 150, _dir]) getPos [_lane * AIC_ASSAULT_FRONT, _dir + 90];
     if !(_isInf) then {
         _p = _p getPos [120, _dir];
+        private _from = _p;
         _p = [[_p select 0, _p select 1, 0], 100] call AIC_fnc_roadPos;
+        // (setting "arriveTogether") they wait where the ground hides them from the middle and
+        // the near edge of the place, else as far back as that is looked for
+        private _cmd = [side _group] call AIC_fnc_getCommander;
+        if (([_cmd, "arriveTogether"] call AIC_fnc_getSetting) isEqualTo true) then {
+            private _fnc_seen = {
+                params ["_q"];
+                private _eye = AGLToASL [_q select 0, _q select 1, 2.5];
+                ([0, _radius] findIf {
+                    private _e = _target getPos [_x, _dir];
+                    !(terrainIntersectASL [_eye, AGLToASL [_e select 0, _e select 1, 2]])
+                }) >= 0
+            };
+            private _places = [_cmd, AIC_PLACE_KEEP_OFF, _assault get "id"] call AIC_fnc_enemyPlaces;
+            for "_back" from 100 to AIC_TOGETHER_BACK step 100 do {
+                if !([_p] call _fnc_seen) then {break};
+                private _q = _from getPos [_back, _dir];
+                if (surfaceIsWater _q) then {break};
+                _q = [[_q select 0, _q select 1, 0], 100] call AIC_fnc_roadPos;
+                // (not in front of another place he holds)
+                if ((_places findIf {(_q distance2D (_x select 0)) < (_x select 1)}) >= 0) then {break};
+                _p = _q;
+            };
+        };
         // (both on the same piece of road)
         private _oSpot = _oRec getOrDefault ["stagePos", []];
         if (_second && {(_oRec getOrDefault ["staged", false]) isEqualTo true} && {count _oSpot >= 2} && {(_p distance2D _oSpot) < 30}) then {
@@ -198,13 +224,14 @@ if ((_assault get "state") isEqualTo "STAGE" || {_role isEqualTo "RESERVE"}) exi
     };
     // (a lane in the water: somewhere dry near it, else the assembly area itself)
     _p = [_p, [_stage, _target] select (_stage isEqualTo [])] call _fnc_dry;
-    // groups from one base do not march up one line: each goes its own way
+    // groups from one base do not march up one line: each goes its own way (but not through
+    // the target, for those who come from behind it: assault "keepOut", AIC_fnc_assaultFor)
     private _from = getPosATL _leader;
     private _way = _from distance2D _p;
     private _first = [];
     if (_way > 800) then {
         private _mid = (_from getPos [_way * 0.5, _from getDir _p]) getPos [(_lane * 200) + (random 100) - 50, (_from getDir _p) + 90];
-        if (!surfaceIsWater _mid) then {
+        if (!surfaceIsWater _mid && {(_mid distance2D _target) >= (_assault getOrDefault ["keepOut", 0])}) then {
             _first = [[_mid select 0, _mid select 1, 0], "MOVE", "AWARE", "NORMAL", _formation, 60] call _fnc_wp;
         };
     };

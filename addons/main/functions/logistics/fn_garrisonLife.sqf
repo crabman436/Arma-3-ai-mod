@@ -43,11 +43,11 @@ private _sent = 0;
     private _rec = _x;
     if (!(_rec isEqualType createHashMap) || {(_rec getOrDefault ["type", ""]) isNotEqualTo "INF"} || {(_rec getOrDefault ["task", ""]) isNotEqualTo "DEFEND"}
         || {!((_rec getOrDefault ["garrisonDone", false]) isEqualTo true)} || {(_rec getOrDefault ["townJob", []]) isNotEqualTo []}
-        || {count (_rec getOrDefault ["recover", createHashMap]) > 0}
+        || {count (_rec getOrDefault ["recover", createHashMap]) > 0} || {(_rec getOrDefault ["settles", -1]) > _now}
         || {(_now - (_rec getOrDefault ["lastEngaged", -1e6])) < AIC_LIFE_CALM}
         || {(_now - (_rec getOrDefault ["lifeTime", -1e6])) < AIC_LIFE_PAUSE}) then {continue};
     private _g = _rec getOrDefault ["group", grpNull];
-    if (isNull _g || {!isNull (_g getVariable ["AIC_life", scriptNull])} || {_g getVariable ["AIC_hold", false]}
+    if (isNull _g || {!isNull (_g getVariable ["AIC_life", scriptNull])} || {!([_g] call AIC_fnc_mayTake)}
         || {(_rec getOrDefault ["garrisonToken", -1]) isNotEqualTo (_g getVariable ["AIC_orderToken", 0])}) then {continue};
     private _l = [_g, false] call AIC_fnc_groupLeader;
     if (isNull _l || {!simulationEnabled _l}) then {continue};

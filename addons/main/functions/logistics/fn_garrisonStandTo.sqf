@@ -7,10 +7,13 @@
         alert, patrols switch to DEFEND, parked armed vehicles take their
         posts, and awake calm INF DEFEND groups whose assigned
         sector faces away (> 110 deg off) shift to cover an unguarded threatened
-        sector (rate-limited by "standToTime" > 180 s). When calm again,
+        sector (rate-limited by "standToTime" > 180 s; one with a man at a
+        gun only when no other can, setting "keepPosts": the side may stay
+        covered from 75 to 110 deg off then). When calm again,
         stood-to groups resume their prior task ("standToFrom": the one they
         had when they first stood to; a patrol moved to another side during
-        the alert still goes back on patrol). At night, settled awake INF
+        the alert still goes back on patrol), a patrol only while enough other
+        groups hold the place (setting "garrisonPatrols", AIC_fnc_mayPatrol). At night, settled awake INF
         garrisons post extra sentries.
         Armed vehicles stay in their posts (setting "vehiclePostsFixed") and
         only turn to the threat. One group of a place in a cycle changes to
@@ -89,6 +92,7 @@ private _fnc_angDiff = {
 
 // ------------------------------------------------------------ 5. stand-to
 private _standTo = 0;
+private _keepPosts = ([_cmd, "keepPosts"] call AIC_fnc_getSetting) isEqualTo true;
 private _threatByHome = createHashMap;
 private _fixed = ([_cmd, "vehiclePostsFixed"] call AIC_fnc_getSetting) isEqualTo true
     && { ([_cmd, "garrisonVehiclePosts"] call AIC_fnc_getSetting) isEqualTo true };
@@ -115,6 +119,31 @@ private _fnc_canChange = {
     ((([_obj] call AIC_fnc_garrisonLayout) getOrDefault ["slots", []]) findIf {
         (_x select 3) isNotEqualTo "CORE" && { !((_x select 0) in _claims) } && { (_x select 1) call _fnc_on }
     }) >= 0
+};
+// would as many squads hold the place as patrol round it when one of those who hold it goes out?
+private _fnc_enoughHold = {
+    params ["_at"];
+    private _tasks = (_entries select {
+        private _r = _x select 1;
+        (_r getOrDefault ["type", ""]) isEqualTo "INF" && { (_r getOrDefault ["home", ""]) isEqualTo _at } && { (_r getOrDefault ["objective", ""]) isEqualTo _at }
+    }) apply { (_x select 1) getOrDefault ["task", ""] };
+    (({ _x isEqualTo "DEFEND" } count _tasks) - 1) >= (({ _x isEqualTo "PATROL" } count _tasks) + 1)
+};
+// (setting "garrisonPatrols") do enough squads hold it without this one, and other infantry when it is infantry?
+private _oldPatrols = ([_cmd, "garrisonPatrols"] call AIC_fnc_getSetting) <= 0;
+private _fnc_mayGo = {
+    params ["_at", "_own", "_kind"];
+    if (_oldPatrols) exitWith { true };
+    if (_kind isEqualTo "INF" && { (_entries findIf {
+        private _r = _x select 1;
+        (_x select 0) isNotEqualTo _own && { (_r getOrDefault ["type", ""]) isEqualTo "INF" } && { (_r getOrDefault ["task", ""]) isEqualTo "DEFEND" }
+        && { (_r getOrDefault ["home", ""]) isEqualTo _at } && { (_r getOrDefault ["objective", ""]) isEqualTo _at }
+    }) < 0 }) exitWith { false };
+    private _tasks = (_entries select {
+        private _r = _x select 1;
+        !((_r getOrDefault ["transportOnly", false]) isEqualTo true) && { (_r getOrDefault ["home", ""]) isEqualTo _at } && { (_r getOrDefault ["objective", ""]) isEqualTo _at }
+    }) apply { (_x select 1) getOrDefault ["task", ""] };
+    [_cmd, ({ _x isEqualTo "DEFEND" } count _tasks) - 1, { _x isEqualTo "PATROL" } count _tasks] call AIC_fnc_mayPatrol
 };
 private _movers = createHashMap; // home -> [degrees off the threat, group, record]
 // the side of the place the threat has stayed on (-1: none, or it still moves about)
@@ -165,6 +194,7 @@ private _fnc_side = {
         || { !(_type in _donorTypes) }
         || { (_rec getOrDefault ["transportOnly", false]) isEqualTo true }
         || { (_rec getOrDefault ["objective", ""]) isNotEqualTo _home }
+        || { !([_grp] call AIC_fnc_mayTake) }
     ) then { continue };
 
     private _homeObj = _objById get _home;
@@ -210,6 +240,23 @@ private _fnc_side = {
                                 _os isEqualType 0 && { _os >= 0 } && { ([_threatDir, _os] call _fnc_angDiff) <= 75 }
                             }
                         }) >= 0;
+                        // (setting "keepPosts": a new order takes its men off the guns. Another squad of the place goes round,
+                        // or a patrol that is called in now)
+                        if (!_covered && { _keepPosts } && { ([_rec] call AIC_fnc_postsHeld) == 2 }) then {
+                            _covered = (_entries findIf {
+                                _x params ["_og", "_or"];
+                                _og isNotEqualTo _grp
+                                && { (_or getOrDefault ["type", ""]) isEqualTo "INF" }
+                                && { (_or getOrDefault ["task", ""]) in ["DEFEND", "PATROL"] }
+                                && { (_or getOrDefault ["objective", ""]) isEqualTo _home }
+                                && { (_or getOrDefault ["home", ""]) isEqualTo _home }
+                                // (one on DEFEND turns round only from a sector here)
+                                && { (_or get "task") isEqualTo "PATROL" || { (_or getOrDefault ["defendSectorObj", ""]) isEqualTo _home && { (_or getOrDefault ["defendSector", -1]) >= 0 } } }
+                                && { !((hashValue _og) in _queued) }
+                                && { ([_or] call AIC_fnc_postsHeld) < 2 }
+                                && { [_og] call AIC_fnc_mayTake }
+                            }) >= 0;
+                        };
                         if (!_covered) then {
                             private _oldSec = _defSec;
                             _rec set ["standToTime", time];
@@ -276,12 +323,14 @@ private _fnc_side = {
                 if (_task isEqualTo "DEFEND") then {
                     // patrols back out, vehicles/infantry back to their place; shaken patrols stay on DEFEND
                     if ((_rec getOrDefault ["standToFrom", "PATROL"]) isEqualTo "PATROL") then {
-                        if !([_rec] call _fnc_shaken) then {
+                        // (setting "keepPosts": not when more would patrol than hold the place, those who held it may have left)
+                        if (!([_rec] call _fnc_shaken) && { !_keepPosts || { _type isNotEqualTo "INF" } || { [_home] call _fnc_enoughHold } } && { [_home, _grp, _type] call _fnc_mayGo }) then {
                             [_cmd, _grp, "PATROL", _homePos, _home] call AIC_fnc_issueOrder;
                         };
                     } else {
-                        // (vehicles stay in the posts they took, unless they came out of their parking places)
-                        if (_type isEqualTo "INF" || { !_fixed } || { (_rec getOrDefault ["standToParked", false]) isEqualTo true }) then {
+                        // (vehicles stay in the posts they took, unless they came out of their parking places;
+                        // so does a squad with half of its men at posts, setting "keepPosts": a new order would empty its posts and guns again)
+                        if ((_type isEqualTo "INF" && { !_keepPosts || { ([_rec, true] call AIC_fnc_postsHeld) < 0.5 } }) || { _type isNotEqualTo "INF" && { !_fixed || { (_rec getOrDefault ["standToParked", false]) isEqualTo true } } }) then {
                             private _oldSec = _rec getOrDefault ["defendSector", -1];
                             if (_type isEqualTo "INF") then { _rec set ["defendSector", -1]; };
                             if !([_cmd, _grp, "DEFEND", _homePos, _home, true] call AIC_fnc_issueOrder) then {

@@ -11,8 +11,10 @@
             "ridesForAttack" also a truck on its way home (task RTB,
             transport-only, on the ground) with nobody but its crew aboard,
             and one that waits with the squads (AIC_fnc_ridesAhead);
+          - it does not wait for a repair (AIC_fnc_repairFirst; an unarmed
+            truck never does);
           - it is not anti-air (record "antiAir"), not excluded
-            ("AIC_exclude"), and contains no players;
+            ("AIC_exclude") nor (ground vehicles) told to stay ("AIC_hold"), and contains no players;
           - with setting "useMorale", the crew is not broken (record
             "brokenUntil" in the future), transport-only crews included;
           - not engaged in the last 60 s, and for anything but a transport-only
@@ -56,7 +58,8 @@
             walking is faster);
           - the group has no order waiting in the commander's "orderQueue"
             (AIC_fnc_queuedGroups): a group the planner already took for a
-            job is nobody's taxi.
+            job is nobody's taxi (but one that waits until it is time to attack the
+            same place takes them along: AIC_fnc_setOutLater).
         Preference: aircraft (HELI or PLANE) in tier 0 if the trip is longer
         than "heliTransportDistance" (and "useAir" and flying weather),
         otherwise ground vehicles in tier 0. Within a tier the cost is
@@ -173,7 +176,7 @@ private _entries = [];
 if (_fresh) then {
     _entries = _pool get "entries";
     // a group queued for another job since the pool was built is no taxi either
-    _queued = [_cmd] call AIC_fnc_queuedGroups;
+    _queued = [_cmd, _dest] call AIC_fnc_queuedGroups;
     if !(_queued isEqualType createHashMap) then { _queued = createHashMap; };
 } else {
     private _useAir = ([_cmd, "useAir"] call AIC_fnc_getSetting) isEqualTo true;
@@ -204,7 +207,7 @@ if (_fresh) then {
         // (no helicopter comes down in the enemy's sight)
         if (!_heliBlocked) then { _heliBlocked = !([_cmd, _cargoPos] call AIC_fnc_airPickup); };
     };
-    _queued = [_cmd] call AIC_fnc_queuedGroups;
+    _queued = [_cmd, _dest] call AIC_fnc_queuedGroups;
     if !(_queued isEqualType createHashMap) then { _queued = createHashMap; };
 
     {
@@ -219,10 +222,13 @@ if (_fresh) then {
         if (_type == "PLANE" && { !_usePara || { _planeBlocked } || { (_rec getOrDefault ["airfield", -1]) >= 0 } }) then { continue };
         if ((hashValue _grp) in _queued) then { continue };
         if !([_rec] call _fnc_free) then { continue };
-        if (_grp getVariable ["AIC_exclude", false]) then { continue };
+        // ("AIC_hold" is for squads, vehicles and guns: an aircraft with it flies)
+        if (_grp getVariable ["AIC_exclude", false] || { !(_type in ["HELI", "PLANE"]) && { !([_grp] call AIC_fnc_mayTake) } }) then { continue };
         if ((_rec getOrDefault ["antiAir", false]) isEqualTo true) then { continue };
         // got stuck or never came on its last ride (AIC_fnc_transportCycle)
         if ((time - (_rec getOrDefault ["rideFailTime", -1e6])) < AIC_RIDE_ABORT_COOLDOWN) then { continue };
+        // to be repaired first
+        if ([_cmd, _rec] call AIC_fnc_repairFirst) then { continue };
         // a base's quick-reaction force (AIC_fnc_garrisonCycle) is no taxi
         if ((_rec getOrDefault ["role", ""]) isEqualTo "QRF") then { continue };
         // a threatened garrison keeps its vehicles, a town being fought over

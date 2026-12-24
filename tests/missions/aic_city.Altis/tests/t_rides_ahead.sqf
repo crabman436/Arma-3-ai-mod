@@ -3,7 +3,8 @@
 // foot is picked up on the road when that is faster than walking, one that is almost there is not
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "RIDESAHEAD";
-private _c = [west, [["ridesForAttack", true], ["useParadrop", false], ["useAirlift", false], ["useAir", false], ["useHeadlessClients", false], ["manageDynSim", false],
+// (the squad halts as soon as the truck is ordered; with setting "walkFirst" only when it is near: t_walk_first)
+private _c = [west, [["walkFirst", false], ["ridesForAttack", true], ["useParadrop", false], ["useAirlift", false], ["useAir", false], ["useHeadlessClients", false], ["manageDynSim", false],
     ["cacheDistance", 0], ["transportMinDistance", 800], ["fortifyObjectives", false]]] call AIC_T_cmd;
 private _gd = _c get "groupData";
 private _fnc_rec = { _gd getOrDefault [hashValue _this, createHashMap] };
@@ -35,6 +36,10 @@ _c set ["operation", createHashMapFromArray [["n", 1], ["main", _held get "id"],
 [_c] call AIC_fnc_ridesAhead;
 [_id, (call _fnc_ahead) isEqualTo [], "a squad that is not in the plan gets no truck"] call AIC_T_check;
 _sr set ["opReserve", true];
+{ (_x select 1) setVariable ["AIC_hold", true]; } forEach _trucks;
+[_c] call AIC_fnc_ridesAhead;
+[_id, (call _fnc_ahead) isEqualTo [], "both trucks are told to stay where they are: none drives to it"] call AIC_T_check;
+{ (_x select 1) setVariable ["AIC_hold", nil]; } forEach _trucks;
 [_c] call AIC_fnc_ridesAhead;
 private _ahead = call _fnc_ahead;
 [_id, count _ahead == 1, format ["the next aim is known: one truck (%1) drives to the reserve squad, %2 m", count _ahead, if (_ahead isEqualTo []) then { -1 } else { round (((_ahead select 0) select 0) distance2D leader _squad) }]] call AIC_T_check;

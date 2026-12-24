@@ -178,6 +178,8 @@ private _usedMag = "";
     if (_chosen isEqualTo "") then { continue };
 
     [_veh, "doArtilleryFire", [_aim, _chosen, _rounds]] call AIC_fnc_do;
+    // (he may have left the gun when they land, and is on foot then: AIC_fnc_groupEvent)
+    if (_kind isEqualTo "HE") then { (gunner _veh) setVariable ["AIC_shelling", time + AIC_SHELLED_TIME]; };
     _fired = _fired + 1;
     _firing pushBack _veh;
     _usedMag = _chosen;
@@ -222,7 +224,8 @@ if (count _record > 0) then {
 
 // guns that fired are located by the enemy's (AIC_fnc_counterBattery), so they
 // go somewhere else (AIC_fnc_moveGuns). Not for a flare or a little smoke, and
-// not when the enemy has no guns
+// not when the enemy has no guns. A battery that is told to hold (group variable
+// "AIC_hold") stays where it was placed
 private _heard = false;
 {
     private _their = _y;
@@ -236,7 +239,7 @@ private _heard = false;
         _heard = true;
     };
 } forEach (AIC_ns getOrDefault ["commanders", createHashMap]);
-if (_heard && {([_cmd, "gunsMove"] call AIC_fnc_getSetting) isEqualTo true}) then {
+if (_heard && {([_cmd, "gunsMove"] call AIC_fnc_getSetting) isEqualTo true} && {[_group] call AIC_fnc_mayTake}) then {
     [_cmd, _group, _firing, _rounds] spawn AIC_fnc_moveGuns;
 };
 

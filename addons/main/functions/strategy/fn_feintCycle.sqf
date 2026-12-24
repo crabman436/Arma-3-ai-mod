@@ -12,15 +12,17 @@
  *   afterwards. The groups (task "FEINT") drive or walk to
  *   AIC_FEINT_STANDOFF m from the edge of the place, fire at known enemies
  *   and at the buildings on that side (AIC_fnc_suppressWatch), the guns may
- *   lay a little smoke there as before an attack. They do not go in: after
- *   AIC_FEINT_TIME s, with a quarter of the men lost, when the operation is
- *   over or a real attack goes there, they go home. While the main attack
- *   waits for its hour (AIC_fnc_hHour) they stay on, AIC_HHOUR_WAIT s at most,
- *   until it is in. Why there is none is logged once per operation and reason
- *   (operation key "feintWhy").
+ *   lay a little smoke there as before an attack. They do not go in, and who is
+ *   AIC_FEINT_CLOSER m nearer to the place than he should be is sent back: after
+ *   AIC_FEINT_TIME s, with a quarter of the men lost (dead, badly wounded or
+ *   taken prisoner), when the operation is over or a real attack goes there,
+ *   they go home. While the main attack waits for its hour (AIC_fnc_hHour) they
+ *   stay on, AIC_HHOUR_WAIT s at most, until it is in. Why there is none is
+ *   logged once per operation and reason (operation key "feintWhy").
  *   Commander key "feint" (HashMap, empty = none): "n" (operation), "target"
  *   (objective id), "groups", "men", "state" ("GO", "SHOW"), "since",
- *   "reserve" (the groups that came from the reserve).
+ *   "reserve" (the groups that came from the reserve), "there" (those that
+ *   have been at their place).
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -44,13 +46,25 @@ private _feint = _cmd getOrDefault ["feint", createHashMap];
 private _on = ([_cmd, "feints"] call AIC_fnc_getSetting) isEqualTo true;
 private _now = time;
 private _fnc_rec = {_groupData getOrDefault [hashValue _this, createHashMap]};
+// there, and there they stay (without the second waypoint a gun car goes for what it sees)
+private _fnc_to = {
+    params ["_g", "_spot"];
+    [_g, "setCombatMode", "YELLOW"] call AIC_fnc_do;
+    private _wp = _g addWaypoint [_spot, 0];
+    _wp setWaypointType "MOVE";
+    _wp setWaypointCompletionRadius 30;
+    [_g, "setCurrentWaypoint", _wp] call AIC_fnc_do;
+    _wp = _g addWaypoint [_spot, 0];
+    _wp setWaypointType "HOLD";
+    _wp setWaypointCompletionRadius 40;
+};
 
 // ---------------------------------------------------------------- the one under way
 if (count _feint > 0) exitWith {
     private _obj = [_cmd, _feint get "target"] call AIC_fnc_getObjective;
     private _groups = (_feint get "groups") select {!isNull _x && {((_x call _fnc_rec) getOrDefault ["task", ""]) isEqualTo "FEINT"}};
     private _men = _feint get "men";
-    private _lost = ({!alive _x} count _men) / ((count _men) max 1);
+    private _lost = ({!alive _x || {(_x getVariable ["AIC_down", -1]) >= 0} || {_x getVariable ["AIC_prisoner", false]}} count _men) / ((count _men) max 1);
     private _age = _now - (_feint get "since");
     private _show = (_feint get "state") isEqualTo "SHOW";
     // (the main attack is ready and waits for its hour, or has just gone in)
@@ -74,6 +88,8 @@ if (count _feint > 0) exitWith {
         private _reserve = if (count _op > 0 && {(_op get "n") == (_feint get "n")} && {(_op getOrDefault ["reserveTo", ""]) isEqualTo ""}) then {_feint getOrDefault ["reserve", []]} else {[]};
         {
             private _rec = _x call _fnc_rec;
+            // (they fired at will: whoever only waits now does not go after everybody he sees)
+            [_x, "setCombatMode", "YELLOW"] call AIC_fnc_do;
             if (_x in _reserve) then {
                 [_rec, true] call AIC_fnc_setIdle;
                 _rec set ["opReserve", true];
@@ -95,10 +111,21 @@ if (count _feint > 0) exitWith {
 
     private _pos = _obj get "pos";
     private _radius = _obj getOrDefault ["radius", 300];
+    private _there = _feint getOrDefault ["there", [], true];
+    {
+        private _l = [_x] call AIC_fnc_groupLeader;
+        private _spot = (_x call _fnc_rec) get "taskPos";
+        if (_x in _there && {!isNull _l} && {(_l distance2D _pos) < (_spot distance2D _pos) - AIC_FEINT_CLOSER}) then {
+            [_x] call AIC_fnc_clearWaypoints;
+            [_x, _spot] call _fnc_to;
+            ["%1: %2 is %3 m from '%4', nearer than a feint should be: back to its place", [_side, groupId _x, round (_l distance2D _pos), _feint get "target"]] call AIC_fnc_log;
+        };
+    } forEach _groups;
     private _friends = _groups select {
         private _l = [_x] call AIC_fnc_groupLeader;
         !isNull _l && {(_l distance2D ((_x call _fnc_rec) get "taskPos")) < 60}
     };
+    {_there pushBackUnique _x} forEach _friends;
     if (_friends isEqualTo []) exitWith {_feint};
     if (!_show) then {
         _feint set ["state", "SHOW"];
@@ -146,7 +173,8 @@ if (count _feint > 0) exitWith {
             private _p = _points select (_forEachIndex % count _points);
             _jobs pushBack [_x, (AGLToASL [_p select 0, _p select 1, 0]) vectorAdd [0, 0, 1.2]];
         } forEach _shooters;
-        [_g, "setCombatMode", "RED"] call AIC_fnc_do;
+        // (they fire at will, but RED would let them go after the enemy as well)
+        [_g, "setCombatMode", "YELLOW"] call AIC_fnc_do;
         _g setVariable ["AIC_suppress", [_jobs, _now + AIC_SUPPRESS_HOLD]];
         if !(_g getVariable ["AIC_suppressWatch", false]) then {
             _g setVariable ["AIC_suppressWatch", true];
@@ -196,7 +224,7 @@ private _held = 0; // groups in the reserve
         || {(_rec getOrDefault ["outpost", []]) isNotEqualTo []} || {(_rec getOrDefault ["brokenUntil", -1]) > _now} || {(_rec getOrDefault ["strength", 1]) < 0.7}
         || {(_rec getOrDefault ["ammo", 1]) < AIC_AMMO_LOW}) then {continue};
     private _g = _rec getOrDefault ["group", grpNull];
-    if (isNull _g || {_g getVariable ["AIC_hold", false]}) then {continue};
+    if (isNull _g || {!([_g] call AIC_fnc_mayTake)}) then {continue};
     private _l = [_g, true] call AIC_fnc_groupLeader;
     if (isNull _l) then {continue};
     private _walks = (_rec get "type") isEqualTo "INF";
@@ -247,12 +275,8 @@ private _men = [];
     [_g] call AIC_fnc_clearWaypoints;
     [_g, false] call AIC_fnc_setMarch; // (nobody else ends it while the task is FEINT)
     [_g, "setBehaviourStrong", "AWARE"] call AIC_fnc_do;
-    [_g, "setCombatMode", "YELLOW"] call AIC_fnc_do;
     [_g, "setSpeedMode", "FULL"] call AIC_fnc_do;
-    private _wp = _g addWaypoint [_spot, 0];
-    _wp setWaypointType "MOVE";
-    _wp setWaypointCompletionRadius 30;
-    [_g, "setCurrentWaypoint", _wp] call AIC_fnc_do;
+    [_g, _spot] call _fnc_to;
     {_rec set _x} forEach [
         ["task", "FEINT"], ["taskPos", _spot], ["taskTime", _now], ["objective", _target get "id"],
         ["lastPos", getPosATL _l], ["lastMoveTime", _now], ["vehPosts", false], ["inPark", false]

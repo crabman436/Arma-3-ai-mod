@@ -9,12 +9,15 @@
  *     STABLE - bandaged, but only a medic, a truck or a base can help him.
  *              After AIC_WOUND_WAIT s without one he dies.
  *     ABOARD - in a truck on the way to a base.
+ *   One whom somebody else heals (a player, Zeus, a script: his damage goes
+ *   down, entry key "hurt" is the highest seen) gets up at once.
  *   1. A medic within AIC_WOUND_HELP m gets him on his feet, else anybody
  *      of his side stops the bleeding; own squad first, not while the
  *      helper's squad was hit in the last AIC_WOUND_CALM s. A bleeding man
  *      with nobody that near: AIC_fnc_woundedSearch (setting "woundedSearch").
  *   2. Those left lying are fetched: a truck (AIC_fnc_errandStart, kind
- *      "EVAC") drives there when no enemy is known near by, takes all it
+ *      "EVAC") drives there when no enemy is known near by and it is no place
+ *      he holds (AIC_fnc_inEnemyPlace), takes all it
  *      has room for and brings them to a base. With setting "woundedPoint"
  *      the wounded near each other share a collecting point behind the fight
  *      (entry key "point", AIC_fnc_woundedPoint): men of the squads carry
@@ -69,9 +72,15 @@ private _fnc_base = {
 };
 // collecting points nobody has needed for a while, or with the enemy near, are given up
 private _usePoint = _on && {([_cmd, "woundedPoint"] call AIC_fnc_getSetting) isEqualTo true};
+// no place for a truck: an enemy known near it, or a town he holds. (Whom nobody has seen for a while is not
+// known any more: a truck drove into the middle of such a town for one man, and was shot)
+private _fnc_safe = {
+    params ["_p"];
+    ([_cmd, _p, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isEqualTo [] && {!([_cmd, _p, AIC_ROAD_OFF] call AIC_fnc_inEnemyPlace)}
+};
 private _points = if (_usePoint) then {
     (_cmd getOrDefault ["woundedPoints", []]) select {
-        (_now - (_x get "used")) < AIC_POINT_KEEP && {([_cmd, _x get "pos", AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isEqualTo []}
+        (_now - (_x get "used")) < AIC_POINT_KEEP && {[_x get "pos"] call _fnc_safe}
     }
 } else {[]};
 _cmd set ["woundedPoints", _points];
@@ -88,10 +97,15 @@ private _care = _on && {!isClass (configFile >> "CfgPatches" >> "ace_medical")};
 // trucks under way to wounded
 // ---------------------------------------------------------------------------
 private _fetching = [];
+[_cmd] call AIC_fnc_errandPause;
 {
     private _errand = _x getOrDefault ["errand", createHashMap];
     if ((_errand getOrDefault ["kind", ""]) isNotEqualTo "EVAC") then {continue};
     ([_cmd, _x] call AIC_fnc_errandState) params ["_state", "_detail"];
+    if (_state isEqualTo "GO" && {[_cmd, _errand get "pos", AIC_ROAD_OFF] call AIC_fnc_inEnemyPlace}) then {
+        _state = "BACK";
+        _detail = "the enemy holds the place";
+    };
     if (_state isEqualTo "LOST") then {
         _x deleteAt "errand";
         if ((_x getOrDefault ["task", ""]) isEqualTo "SUPPLY") then {[_x, true] call AIC_fnc_setIdle};
@@ -131,7 +145,7 @@ private _fetching = [];
             private _u = _x get "unit";
             (_x get "state") in ["BLEED", "STABLE"] && {alive _u} && {(_u distance2D _truck) < AIC_POINT_NEXT}
             && {(_fetching findIf {(_x distance2D _u) < AIC_EVAC_REACH}) < 0} && {([_u] call _fnc_base) < 0}
-            && {([_cmd, getPosATL _u, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isEqualTo []}
+            && {[getPosATL _u] call _fnc_safe} && {!([_cmd, "EVAC", getPosATL _u] call AIC_fnc_errandPause)}
         }
     } else {-1};
     if (_next >= 0) then {
@@ -165,9 +179,11 @@ if (_on && {(_list findIf {(_x get "state") in ["BLEED", "STABLE"]}) >= 0}) then
         private _l = [_x get "group", false] call AIC_fnc_groupLeader;
         if ((_list findIf {(_x get "state") in ["BLEED", "STABLE"] && {((_x get "unit") distance2D _l) < 2 * AIC_WOUND_HELP}}) < 0) then {continue};
         private _able = (units (_x get "group")) select {alive _x && {(_x getVariable ["AIC_down", -1]) < 0} && {!captive _x}};
-        private _bears = _usePoint && {count _able >= AIC_POINT_SQUAD} && {(_able findIf {_x getVariable ["AIC_bearer", false]}) < 0};
+        private _bears = _usePoint && {[_x get "group"] call AIC_fnc_mayTake} && {count _able >= AIC_POINT_SQUAD} && {(_able findIf {_x getVariable ["AIC_bearer", false]}) < 0};
+        // (the man who takes up mines goes on with that, the men who cover him may help: AIC_fnc_clearMines)
+        private _clears = if ((_x getOrDefault ["task", ""]) isEqualTo "CLEAR") then {_x getOrDefault ["clearMan", objNull]} else {objNull};
         {
-            if (isNull objectParent _x && {!isPlayer _x} && {_x isNotEqualTo _l || {_x getUnitTrait "medic"}} && {!(_x getVariable ["AIC_helping", false])}) then {
+            if (isNull objectParent _x && {!isPlayer _x} && {_x isNotEqualTo _l || {_x getUnitTrait "medic"}} && {_x isNotEqualTo _clears} && {!(_x getVariable ["AIC_helping", false])}) then {
                 _helpers pushBack [_x, _x getUnitTrait "medic", _bears];
             };
         } forEach _able;
@@ -189,6 +205,13 @@ private _alone = [];
             _queue pushBack _u;
             _cmd set ["deadQueue", _queue];
         };
+        continue;
+    };
+    // somebody who does not ask us has healed him (nothing here lowers the damage of a man who stays down)
+    private _hurt = (damage _u) max (_e getOrDefault ["hurt", 0]);
+    _e set ["hurt", _hurt];
+    if (_state in ["BLEED", "STABLE"] && {(damage _u) < _hurt - 0.01} && {[_cmd, _e, damage _u, grpNull, true] call AIC_fnc_manUp}) then {
+        ["%1: a wounded man of %2 was treated by somebody else at %3, he is up again", [_side, _e get "squad", mapGridPosition _u]] call AIC_fnc_log;
         continue;
     };
     if (_state isEqualTo "TREAT") then {
@@ -311,14 +334,21 @@ if (_bases isNotEqualTo []) then {
     };
     // (those first for whom an attack does not keep the trucks: AIC_fnc_spareTruck)
     _open = (_open select {_x select 2}) + (_open select {!(_x select 2)});
+    private _none = 0;
     {
         _x params ["_pos", "_n", "_dying"];
-        if (([_cmd, _pos, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []) then {continue};
+        // (nor to where the last one was lost)
+        if (!([_pos] call _fnc_safe) || {[_cmd, "EVAC", _pos] call AIC_fnc_errandPause}) then {continue};
         private _found = [_cmd, _pos, AIC_EVAC_RANGE, "", _n, _dying] call AIC_fnc_errandTruck;
         if (_found isEqualTo [] && {_n > 1}) then {_found = [_cmd, _pos, AIC_EVAC_RANGE, "", 1, _dying] call AIC_fnc_errandTruck};
         _found params [["_rec", createHashMap], ["_truck", objNull]];
-        if (isNull _truck) exitWith {};
-        if ([_cmd, _rec, "EVAC", _pos, 60] call AIC_fnc_errandStart) then {
+        // (perhaps only the road to these is closed)
+        if (isNull _truck) then {
+            _none = _none + 1;
+            if (_none > 2) then {break};
+            continue;
+        };
+        if ([_cmd, _rec, "EVAC", _pos, 60, [["urgent", _dying]]] call AIC_fnc_errandStart) then {
             ["%1: %2 fetches the wounded at %3, %4 m away%5", [_side, typeOf _truck, mapGridPosition _pos, round (_truck distance2D _pos), ["", ", one would die"] select _dying]] call AIC_fnc_log;
         };
         break;

@@ -92,3 +92,8 @@ private _atPost = { alive _x && { (_x distance2D ((_x getVariable ["AIC_vehPost"
 // a new order ends the posts
 [_c, _vg, "ATTACK", _lPos getPos [2500, 180], "", true] call AIC_fnc_issueOrder;
 [_id, ({ (_x getVariable ["AIC_vehPost", []]) isNotEqualTo [] } count _cars) == 0, "a new order clears the posts"] call AIC_T_check;
+// switched off: the same order, and they defend the place without posts of their own
+(_c get "settings") set ["garrisonVehiclePosts", false];
+[_c, _vg, "DEFEND", _lPos, _large get "id", true] call AIC_fnc_issueOrder;
+[_id, (_vr getOrDefault ["task", ""]) == "DEFEND" && { (_vr getOrDefault ["vehPosts", true]) isEqualTo false } && { ({ (_x getVariable ["AIC_vehPost", []]) isNotEqualTo [] } count _cars) == 0 }, "without ""garrisonVehiclePosts"" they defend it without posts"] call AIC_T_check;
+(_c get "settings") set ["garrisonVehiclePosts", true];

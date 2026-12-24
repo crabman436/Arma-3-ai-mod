@@ -60,6 +60,9 @@ private _known = [];
     private _g = _x getOrDefault ["group", grpNull];
     private _type = _x getOrDefault ["type", ""];
     if (count _p < 2 || {isNull _g} || {_type in ["HELI", "PLANE", "NAVAL"]} || {(_now - (_x getOrDefault ["lastSeen", -1e6])) > AIC_HUNT_FRESH}) then {continue};
+    // (nobody is left of those who were seen: the report outlives them, and there is nobody to go after)
+    private _met = _x getOrDefault ["known", []];
+    if (_met isNotEqualTo [] && {((units _g) findIf {alive _x && {!captive _x} && {_x in _met || {(vehicle _x) in _met}}}) < 0}) then {continue};
     _known pushBack [_p, _type, [_type, _x getOrDefault ["power", 0]] call _fnc_weight, _g];
 } forEach (_cmd getOrDefault ["knownEnemies", []]);
 
@@ -92,7 +95,7 @@ private _sent = 0;
         private _all = +_known;
         private _have = _all apply {_x select 3};
         {
-            if (isNull _x || {!alive _x} || {captive _x} || {_x isKindOf "Air"}) then {continue};
+            if (isNull _x || {!alive _x} || {captive _x} || {_x isKindOf "Air"} || {((crew _x) findIf {alive _x}) < 0}) then {continue};
             private _g = group effectiveCommander _x;
             if (isNull _g || {_g in _have}) then {continue};
             _have pushBack _g;
@@ -139,7 +142,7 @@ private _sent = 0;
         if ((_rec getOrDefault ["strength", 1]) < AIC_PURSUE_STRENGTH || {(_rec getOrDefault ["brokenUntil", -1]) > _now}
             || {count (_rec getOrDefault ["recover", createHashMap]) > 0} || {(_rec getOrDefault ["townJob", []]) isNotEqualTo []}
             || {(_rec getOrDefault ["outpost", []]) isNotEqualTo []} || {_rec getOrDefault ["opReserve", false]} || {(_rec getOrDefault ["helpFor", ""]) isNotEqualTo ""}
-            || {_g getVariable ["AIC_hold", false]} || {_g getVariable ["AIC_exclude", false]} || {_g getVariable ["AIC_marching", false]}
+            || {!([_g] call AIC_fnc_mayTake)} || {_g getVariable ["AIC_marching", false]}
             || {((units _g) findIf {isPlayer _x}) >= 0}) then {continue};
         private _d = _l distance2D _at;
         if (_kind in ["MOTOR", "MECH", "ARMOR"]) then {
@@ -155,7 +158,9 @@ private _sent = 0;
         // (one that is here comes before one on a headless client, and one that was asked for stays the one)
         _feet pushBack [
             _d - ([0, AIC_HUNT_FIRST] select (({alive _x} count units _g) <= AIC_HUNT_SMALL)) + ([AIC_HUNT_FIRST, 0] select (local _g))
-                - ([0, 5 * AIC_HUNT_FIRST] select (_g isEqualTo _asked)),
+                - ([0, 5 * AIC_HUNT_FIRST] select (_g isEqualTo _asked))
+                // (the garrison named for a place just taken last, AIC_fnc_settleIn)
+                + ([0, 5 * AIC_HUNT_FIRST] select ((_rec getOrDefault ["settles", -1]) > _now)),
             _forEachIndex, _g, _rec
         ];
     } forEach _records;

@@ -34,7 +34,9 @@ private _holds = false;
     if !(_y isEqualType createHashMap) then {continue};
     // (not one that only sets out later, on foot)
     if (!_waits && {(time - ((_y getOrDefault ["rideWait", []]) param [1, -1e6])) < (3 * AIC_WAVE_RETRY + 30)} && {!((_y get "rideWait") param [4, false])}) then {_waits = true};
-    if (!_holds && {(_y getOrDefault ["type", ""]) isEqualTo "INF"} && {(_y getOrDefault ["consolidateUntil", -1]) > time}) then {_holds = true};
+    // (it marches, and none was free for it)
+    if (!_waits && {([_y] call AIC_fnc_lacksRide) > 0}) then {_waits = true};
+    if (!_holds && {(_y getOrDefault ["type", ""]) isEqualTo "INF"} && {((_y getOrDefault ["consolidateUntil", -1]) max (_y getOrDefault ["rests", -1])) > time}) then {_holds = true};
     if (_waits && _holds) then {break};
 } forEach (_cmd getOrDefault ["groupData", createHashMap]);
 

@@ -9,7 +9,11 @@
         (record "owner"; "fortHeldSince" = when it was taken, kept here) for
         at least AIC_FORT_HOLD s, no known enemy contact or threat cluster is
         within its radius + AIC_FORT_SAFE m, and a group of the side with
-        living men is inside its radius (somebody to do the work). Bases and
+        living men is inside its radius (somebody to do the work). With setting
+        "takeOver" an enemy counts only within the radius + AIC_FORT_NEAR m and if
+        he was seen in the last AIC_FORT_FRESH s (a contact is remembered for
+        five minutes), and nothing is built while a squad there is shot
+        at (AIC_FORT_CALM s). Bases and
         airfields go first, then by priority. Its plan (AIC_fnc_fortifyPlan,
         record "fort": "side", "kind", "items", "next", "objects", "service",
         "done", "netPending") is
@@ -27,7 +31,15 @@
         Nothing is put where somebody stands
         or a vehicle drives past, nor on a parking place given to a vehicle:
         that item goes to the end of the plan, and after AIC_FORT_TRIES cycles
-        with nothing else left to do it is dropped. A place the side loses has its plan dropped;
+        with nothing else left to do it is dropped. An item that would stand
+        in something is not put up at all (AIC_fnc_hullRoom): a gun or a
+        container in anything solid, such as a house, a rock or the sandbags
+        of the plan of a place next to it, and sandbags, a tower or a barrier
+        in a gun or a container. The engine would throw it. What a player could see
+        appear (AIC_fnc_unseen) waits too, for AIC_FORT_UNSEEN s from the first
+        pass at the place (record "fort" key "since"); after that no player
+        may be within AIC_FORT_SIGHT m of it, however long he stays (and a
+        "fortLate" place keeps its turn meanwhile). A place the side loses has its plan dropped;
         retaken, it is planned again and what still stands is reused. Before an item is made, what stands there is
         reused: a static weapon of any class within 3 m or an object of the
         same class within 1.2 m counts as built. An empty static weapon another side's
@@ -52,7 +64,15 @@
         AIC_FORT_SERVICE_RADIUS m of a built service point, on the ground
         (also an abandoned one, nobody aboard), is refuelled,
         rearmed and repaired by 0.25 per cycle, for what that point has
-        (fuel, ammunition, repair item).
+        (fuel, ammunition, repair item). At a base it comes out of the store
+        (AIC_fnc_baseStock, setting "limitedSupplies"): a quarter of a filling
+        for a whole tank, a whole repair or a rearmed vehicle, as in
+        AIC_fnc_resupplyCycle; what the store does not have is not given, and
+        nobody is sent to the point for it (key "serviceHas").
+        Ammunition from a store only for a vehicle that is short of it
+        (AIC_fnc_vehicleNeeds with top up: less than nine tenths left, or less
+        than AIC_SUPPLY_AMMO_LOW within AIC_TOPUP_PAUSE s of the last time), so
+        one that keeps firing beside the point does not empty it.
 
         Parks. A vehicle of the side standing on a place of its base's park
         (within 4 m, nobody on foot within 6 m, its crew aboard, no player within
@@ -89,7 +109,14 @@ private _count = 0;
 { _count = _count + ({ alive _x } count ((_x getOrDefault ["fort", createHashMap]) getOrDefault ["objects", []])); } forEach ((_cmd getOrDefault ["objectives", []]) select { _x isEqualType createHashMap });
 private _dangers = ((_cmd getOrDefault ["knownEnemies", []]) + (_cmd getOrDefault ["threats", []]))
     select { _x isEqualType createHashMap && { (_x getOrDefault ["pos", []]) isEqualType [] } && { count (_x get "pos") >= 2 } };
+private _take = ([_cmd, "takeOver"] call AIC_fnc_getSetting) isEqualTo true;
+private _safe = [AIC_FORT_SAFE, AIC_FORT_NEAR] select _take;
+if (_take) then {
+    // (a cluster of contacts carries "newestSeen"; without either it counts)
+    _dangers = _dangers select { (time - (_x getOrDefault ["lastSeen", _x getOrDefault ["newestSeen", time]])) <= AIC_FORT_FRESH };
+};
 private _made = 0;
+private _players = ((allPlayers - entities "HeadlessClient_F") + (missionNamespace getVariable ["AIC_watchers", []])) select { alive _x };
 private _step = [AIC_FORT_PER_CYCLE, AIC_READY_STEP] select _start;
 
 // nobody stands or drives where this is to be put, and no vehicle is to park there (`_parked`)
@@ -108,6 +135,8 @@ private _fnc_free = {
             }
         }
     }) < 0 }
+    // (a fuel or repair container is long: 2 m from the hull of a parked vehicle it still stood in it, and the crew died)
+    && { !(_cls in (AIC_FORT_FUEL + AIC_FORT_REPAIR)) || { [[AIC_FORT_LONG, AIC_FORT_LONG], _p, 0] call AIC_fnc_hullRoom } }
 };
 
 private _fnc_valid = { params ["_p"]; _p isEqualType [] && { count _p >= 2 } };
@@ -154,7 +183,14 @@ private _cands = _objectives select {
         || { ((_o get "fort") getOrDefault ["side", sideUnknown]) isNotEqualTo _side }
         // the camo net that waited for the park, now that there is one
         || { ((_o get "fort") getOrDefault ["netPending", false]) && { (_o getOrDefault ["parkSlots", []]) isNotEqualTo [] } } }
-    && { (_dangers findIf { ((_x get "pos") distance2D _c) < (_r + AIC_FORT_SAFE) }) < 0 }
+    && { (_dangers findIf { ((_x get "pos") distance2D _c) < (_r + _safe) }) < 0 }
+    // (under fire nobody builds)
+    && { !_take || { (_records findIf {
+            (time - (_x getOrDefault ["lastHit", -1e6])) < AIC_FORT_CALM && {
+                private _g = _x getOrDefault ["group", grpNull];
+                !isNull _g && { ((leader _g) distance2D _c) < _r }
+            }
+        }) < 0 } }
     && { (_records findIf {
             private _g = _x getOrDefault ["group", grpNull];
             !isNull _g && { alive leader _g } && { ((leader _g) distance2D _c) < _r }
@@ -228,23 +264,37 @@ _order sort false;
     private _share = (_obj getOrDefault ["fortShare", [0, 1e9]]) select 1;
     private _places = _obj getOrDefault ["parkPlaces", []];
     private _parked = ((keys (_obj getOrDefault ["parkClaims", createHashMap])) apply { (_places param [_x, [[]]]) select 0 }) select { _x isNotEqualTo [] };
+    // (nothing appears before the eyes of a player: it waits a while for him to look or go elsewhere)
+    private _long = !_start && { (time - (_fort getOrDefault ["since", time, true])) > AIC_FORT_UNSEEN };
+    private _waits = false;
+    private _look = 0; // how far the plan has been looked through this time
+    private _fnc_hidden = {
+        params ["_p", "_cls"];
+        [[_p], [2, 5] select (_cls isEqualTo AIC_FORT_TOWER), _players] call AIC_fnc_unseen
+            || { _long && { (_players findIf { (_x distance2D _p) < AIC_FORT_SIGHT }) < 0 } }
+    };
     while { (_fort get "next") < (count _items) && { _made < _step } && { _count < _max } && { count _objects < _share } } do {
-        // the next one with nobody in the way comes first, at the start one that nobody sees
-        // either (the camo net is no hurry: the last one)
+        // the next one with nobody in the way and that nobody sees comes first (the camo net is
+        // no hurry: the last one)
         private _next = _fort get "next";
-        private _j = _next;
-        if (_start) then { _j = _next max (_fort getOrDefault ["look", 0]); };
+        private _again = _look > 0;
+        private _j = _next max (if (_start) then { _fort getOrDefault ["look", 0] } else { _look });
         while {
             _j < count _items && {
                 (_items select _j) params ["", "_cls", "_p"];
                 if (_p isEqualTo "PARK") then { _start || { _next < (count _items) - 1 } } else {
-                    !([_p, _cls] call _fnc_free) || { _start && { !([[_p], [2, 5] select (_cls isEqualTo AIC_FORT_TOWER)] call AIC_fnc_unseen) } }
+                    !([_p, _cls] call _fnc_free) || {
+                        private _seen = !([_p, _cls] call _fnc_hidden);
+                        if (_seen) then { _waits = true; };
+                        _seen
+                    }
                 }
             }
         } do { _j = _j + 1; };
-        if (_start) then { _fort set ["look", _j + 1]; };
+        if (_start) then { _fort set ["look", _j + 1]; } else { _look = _j + 1; };
         if (_j >= count _items) exitWith {
-            if (_start) exitWith {};
+            // (a try is a cycle that finds nothing to do, but not one in which a player looks on)
+            if (_start || { _again } || { _waits }) exitWith {};
             private _tries = (_fort getOrDefault ["tries", 0]) + 1;
             _fort set ["tries", _tries];
             if (_tries < AIC_FORT_TRIES) exitWith {};
@@ -280,12 +330,14 @@ _order sort false;
         // (guns: any gun within 3 m; props: the same class right on the spot)
         // (2D: a tall object's centre stands well above the ground point)
         private _reach = [1.2, 3] select (_kind isEqualTo "STATIC");
+        // (a gun that is taken away for ours is still in the world this frame: its spot needs no looking at)
+        private _replaced = false;
         private _here = (nearestObjects [_pos, [[_cls], ["StaticWeapon"]] select (_kind isEqualTo "STATIC"), _reach + 4]) select { alive _x && { (_x distance2D _pos) < _reach } };
         if (_kind isEqualTo "STATIC") then {
             // an empty gun another commander dug in here is replaced by our own
             {
                 private _s = _x getVariable ["AIC_fortSide", sideUnknown];
-                if (_s isNotEqualTo sideUnknown && { _s isNotEqualTo _side } && { (crew _x) isEqualTo [] }) then { deleteVehicle _x; };
+                if (_s isNotEqualTo sideUnknown && { _s isNotEqualTo _side } && { (crew _x) isEqualTo [] }) then { deleteVehicle _x; _replaced = true; };
             } forEach _here;
             _here = _here select { !isNull _x && { alive _x } && { (_x getVariable ["AIC_fortSide", _side]) isEqualTo _side || { (crew _x) isNotEqualTo [] } } };
         };
@@ -306,11 +358,21 @@ _order sort false;
             continue;
         };
 
-        private _o = createVehicle [_cls, _pos, [], 0, "CAN_COLLIDE"];
+        private _o = objNull;
+        // (in one frame: what does not fit is gone again before the engine pushes anything)
+        isNil {
+            _o = createVehicle [_cls, _pos, [], 0, "CAN_COLLIDE"];
+            if (isNull _o) exitWith {};
+            _o setDir _dir;
+            _o setPosATL [_pos select 0, _pos select 1, 0];
+            if (_kind isNotEqualTo "STATIC") then { _o setVectorUp (surfaceNormal _pos); };
+            // (the camo net is meant to go over what stands there)
+            if (_kind isNotEqualTo "NET" && { !_replaced } && { !([_o, getPosATL _o, _dir, [], ["GUNS", "SOLID"] select (_kind in ["STATIC", "SERVICE"])] call AIC_fnc_hullRoom) }) then {
+                deleteVehicle _o;
+                ["%1: '%2' is dug in without a %3 at %4, no room for it", [_side, _obj getOrDefault ["name", ""], _cls, mapGridPosition _pos]] call AIC_fnc_log;
+            };
+        };
         if (isNull _o) then { continue };
-        _o setDir _dir;
-        _o setPosATL [_pos select 0, _pos select 1, 0];
-        if (_kind isNotEqualTo "STATIC") then { _o setVectorUp (surfaceNormal _pos); };
         _o setVariable ["AIC_fortSide", _side, true];
         _objects pushBack _o;
         _made = _made + 1;
@@ -343,17 +405,26 @@ if (_start) exitWith { _made };
                 if (_item isNotEqualTo []) then { _has set [_item select 4, true]; };
             };
         } forEach ((_fort getOrDefault ["objects", []]) select { !isNull _x && { (_x distance2D _sp) < 20 } });
-        // (AIC_fnc_supplyPoints sends vehicles that need something here)
-        _fort set ["serviceHas", keys _has];
+        private _store = (_obj getOrDefault ["isBase", false]) isEqualTo true && { ([_cmd, "limitedSupplies"] call AIC_fnc_getSetting) isEqualTo true };
+        // (AIC_fnc_supplyPoints sends vehicles that need something here: not for what the store has run out of)
+        _fort set ["serviceHas", (keys _has) select { !_store || { ([_cmd, _obj, toLowerANSI _x, 0] call AIC_fnc_baseStock) >= 0.25 } }];
         if (count _has > 0) then {
+            // true when it can be given: a base has it in store (a place without a store always has it)
+            private _fnc_give = {
+                params ["_what", "_share"];
+                private _n = 0.25 * _share;
+                !_store || { ([_cmd, _obj, _what, _n] call AIC_fnc_baseStock) > 0.5 * _n }
+            };
             {
                 private _v = _x;
                 if (alive _v && { (abs (speed _v)) < 1 } && { isTouchingGround _v } && { !(_v isKindOf "StaticWeapon") }
                     && { (crew _v) isEqualTo [] || { (side (group (effectiveCommander _v))) isEqualTo _side } }) then {
-                    if ("FUEL" in _has && { (fuel _v) < 1 }) then { [_v, "setFuel", (((fuel _v) + 0.25) min 1)] call AIC_fnc_do; };
-                    if ("REPAIR" in _has && { (damage _v) > 0 }) then { _v setDamage (((damage _v) - 0.25) max 0); };
+                    if ("FUEL" in _has && { (fuel _v) < 1 } && { ["fuel", 0.25 min (1 - (fuel _v))] call _fnc_give }) then { [_v, "setFuel", (((fuel _v) + 0.25) min 1)] call AIC_fnc_do; };
+                    if ("REPAIR" in _has && { (damage _v) > 0 } && { ["repair", 0.25 min (damage _v)] call _fnc_give }) then { _v setDamage (((damage _v) - 0.25) max 0); };
                     if ("AMMO" in _has) then {
-                        [_v] call AIC_fnc_rearmVehicle;
+                        if (!_store) exitWith { [_v] call AIC_fnc_rearmVehicle; };
+                        // (it is noted when: AIC_TOPUP_PAUSE)
+                        if ("ammo" in ([_v, true] call AIC_fnc_vehicleNeeds) && { ["ammo", 1] call _fnc_give }) then { [_v, ["ammo"]] call AIC_fnc_serviceVehicle; };
                     };
                 };
             } forEach (_sp nearEntities [["LandVehicle", "Air"], AIC_FORT_SERVICE_RADIUS]);
@@ -381,6 +452,7 @@ if (_start) exitWith { _made };
                 // (its hull would swing over the men who sit beside it: AIC_fnc_crewWatch)
                 && { (_v getVariable ["AIC_restCrew", []]) isEqualTo [] } && { ((getPosATL _v) nearEntities [["CAManBase"], 6]) isEqualTo [] }
                 && { (side (group (effectiveCommander _v))) isEqualTo _side || { (crew _v) isEqualTo [] } }
+                && { [_v, getPosATL _v, _pDir] call AIC_fnc_hullRoom }
                 && { allPlayers isEqualTo [] || { ((allPlayers - entities "HeadlessClient_F") findIf { (_x distance _v) < AIC_FORT_PLAYER_NEAR }) < 0 } }) then {
                 // (on its owner, in this order: a parked vehicle may belong to a headless client's group)
                 private _vPos = getPosATL _v;

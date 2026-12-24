@@ -92,5 +92,38 @@ sleep 1;
 [_c] call AIC_fnc_registerGroups;
 { if (_forEachIndex > 1) then { _x setDamage 1; }; } forEach (units _g2);
 sleep 2;
+// (with "replaceLosses" off nobody comes, budget or not)
+(_c get "settings") set ["replaceLosses", false];
+private _nOff = [_c, _g2, _base get "id"] call AIC_fnc_refillGroup;
+[_id, _nOff == 0 && { ({ alive _x } count (units _g2)) == 2 }, format ["with ""replaceLosses"" off no man is replaced (%1 made, %2 alive)", _nOff, { alive _x } count (units _g2)]] call AIC_T_check;
+(_c get "settings") set ["replaceLosses", true];
 private _n2 = [_c, _g2, _base get "id"] call AIC_fnc_refillGroup;
 [_id, _n2 == 1 && { ({ alive _x } count (units _g2)) == 3 }, format ["the budget of 6 an hour leaves %1 man for the next squad (%2 alive)", _n2, { alive _x } count (units _g2)]] call AIC_T_check;
+
+// --- nobody joins: the reason is said once for each base, not every time it is asked
+private _fnc_why = { +((_c getOrDefault ["refillWhy", createHashMap]) getOrDefault [_base get "id", []]) };
+private _before = call _fnc_why;
+private _n3 = 0;
+for "_i" from 1 to 2 do { _n3 = _n3 + ([_c, _g2, _base get "id"] call AIC_fnc_refillGroup); };
+private _spent = call _fnc_why;
+_c set ["threats", [createHashMapFromArray [["pos", _basePos getPos [1200, 90]], ["power", 16], ["count", 12], ["contacts", []]]]];
+_n3 = _n3 + ([_c, _g2, _base get "id"] call AIC_fnc_refillGroup);
+private _near = call _fnc_why;
+_c set ["threats", []];
+[_id, _n3 == 0 && { _before isEqualTo [] } && { count _spent == 1 } && { count _near == 2 } && { "1500" in (_near select 1) },
+    format ["no men, and the reasons are noted once each (%1 joined; before %2, budget spent %3, enemy 1200 m off %4)", _n3, _before, _spent, _near]] call AIC_T_check;
+
+// --- with "recoverBroken" off the same break only sends the squad back
+(_c get "settings") set ["recoverBroken", false];
+private _g3 = [west, _front, 8] call AIC_T_squad;
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+private _rec3 = _gd get hashValue _g3;
+_c set ["threats", [createHashMapFromArray [["pos", _threat], ["power", 16], ["count", 12], ["contacts", []]]]];
+{ if (_forEachIndex > 2) then { _x setDamage 1; }; } forEach (units _g3);
+sleep 2;
+_c set ["lossLog", ((units _g3) select { !alive _x }) apply { [time, "U", hashValue _g3, ""] }];
+[_c] call AIC_fnc_updateGroups;
+[_id, (_rec3 getOrDefault ["task", ""]) == "RETREAT" && { !("recover" in _rec3) },
+    format ["with ""recoverBroken"" off it falls back without a recovery (task %1, morale %2)", _rec3 getOrDefault ["task", ""], (_rec3 getOrDefault ["morale", -1]) toFixed 2]] call AIC_T_check;

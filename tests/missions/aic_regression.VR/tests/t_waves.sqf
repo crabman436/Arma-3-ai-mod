@@ -5,7 +5,8 @@
 // that has waited long enough walks
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "WAVES";
-private _c = [west, [["useParadrop", false], ["useAirlift", false], ["transportMinDistance", 1000]]] call AIC_T_cmd;
+// (with setting "walkFirst" nobody waits: t_walk_first)
+private _c = [west, [["walkFirst", false], ["useParadrop", false], ["useAirlift", false], ["transportMinDistance", 1000]]] call AIC_T_cmd;
 private _gd = _c get "groupData";
 private _base = [0, -800] call AIC_T_at;
 private _town = [0, 2600] call AIC_T_at;

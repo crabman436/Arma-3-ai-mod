@@ -31,7 +31,11 @@
  *                          AIC_HELI_LAND_ATTEMPTS failed returns it lands
  *                          where it is, land "LAND", instead of flying the
  *                          RTB loop again; reset once it is on the ground).
- *     SUPPORT            : after 10 min (air sorties end in a loiter).
+ *     SUPPORT            : after 10 min (air sorties end in a loiter). With
+ *                          setting "gunshipsGoHome" an armed helicopter that
+ *                          AIC_fnc_supportCycle would not send any more (damage
+ *                          above 0.3, no ammunition, fuel below 0.25) breaks
+ *                          off at once and gets RTB like an idle one.
  *     RECON              : the group has watched from its overwatch point
  *                          (record "reconPos", within AIC_RECON_ARRIVE m;
  *                          "reconArrive" = time it got there) for
@@ -124,6 +128,11 @@
  *
  * Parameters:
  *   0: HASHMAP - commander
+ *   1: NUMBER  - (optional) stop at this diag_tickTime (one group at least)
+ *                and go on in the next call, default 0: all in one go
+ *                (AIC_fnc_runSteps)
+ *   2: ARRAY   - (optional) where it stopped, filled and emptied by this
+ *                function: hand over the same array until it is empty
  *
  * Returns:
  *   NUMBER - number of orders that were completed or re-issued
@@ -134,19 +143,21 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_cmd", createHashMap, [createHashMap]]];
+params [["_cmd", createHashMap, [createHashMap]], ["_end", 0, [0]], ["_state", [], [[]]]];
 
 if (!isServer) exitWith {0};
 if (count _cmd == 0) exitWith {0};
 
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
-if (!(_groupData isEqualType createHashMap) || {count _groupData == 0}) exitWith {0};
+if (!(_groupData isEqualType createHashMap) || {count _groupData == 0}) exitWith {_state resize 0; 0};
 
 private _side = _cmd getOrDefault ["side", sideUnknown];
 private _enemies = _cmd getOrDefault ["knownEnemies", []];
 if !(_enemies isEqualType []) then { _enemies = []; };
 private _defRadius = [_cmd, "objectiveRadius"] call AIC_fnc_getSetting;
 private _useSteady = ([_cmd, "steadyMarch"] call AIC_fnc_getSetting) isEqualTo true;
+// the places the enemy is known to hold, for squads on foot that march past one (AIC_fnc_walkRound)
+private _heldPlaces = if (([_cmd, "walkRound"] call AIC_fnc_getSetting) isEqualTo true) then {[_cmd, AIC_FOOT_OFF] call AIC_fnc_enemyPlaces} else {[]};
 private _useQRF = ([_cmd, "useQRF"] call AIC_fnc_getSetting) isEqualTo true
     && {([_cmd, "manageGarrisons"] call AIC_fnc_getSetting) isEqualTo true};
 private _steady = ([_cmd, "steadyAssaults"] call AIC_fnc_getSetting) isEqualTo true;
@@ -154,6 +165,8 @@ private _manStatics = ([_cmd, "garrisonManStatics"] call AIC_fnc_getSetting) isE
 private _holdPath = ([_cmd, "garrisonHoldPath"] call AIC_fnc_getSetting) isEqualTo true;
 private _early = ([_cmd, "earlyAlarm"] call AIC_fnc_getSetting) isEqualTo true;
 private _postsLook = ([_cmd, "postsLookFar"] call AIC_fnc_getSetting) isEqualTo true;
+private _hitHome = ([_cmd, "gunshipsGoHome"] call AIC_fnc_getSetting) isEqualTo true;
+private _mayChoose = true; // who looks out: one squad a call (a frame) chooses, AIC_fnc_bestEyes
 private _threats = _cmd getOrDefault ["threats", []];
 if !(_threats isEqualType []) then { _threats = []; };
 
@@ -178,19 +191,17 @@ private _fnc_alarmPos = {
     _res
 };
 
-private _changes = 0;
-private _calmed = 0;
-private _reissue = [];
-private _abandon = [];
-private _giveUp = [];
-private _attackSplits = [];
-private _goHome = [];
-private _fallBack = [];
-private _qrfHome = [];
-private _consolidate = [];
+// (where the call before stopped; _keys: the groups, in the sequence of their records)
+_state params [["_from", 0], ["_keys", keys _groupData], ["_changes", 0], ["_calmed", 0], ["_reissue", []], ["_abandon", []], ["_giveUp", []],
+    ["_attackSplits", []], ["_goHome", []], ["_fallBack", []], ["_qrfHome", []], ["_consolidate", []]];
+_state resize 0;
 
 {
-    private _rec = _y;
+    if (_end > 0 && {_forEachIndex > 0} && {diag_tickTime > _end}) then {
+        _state append [_from + _forEachIndex, _keys, _changes, _calmed, _reissue, _abandon, _giveUp, _attackSplits, _goHome, _fallBack, _qrfHome, _consolidate];
+        break
+    };
+    private _rec = _groupData getOrDefault [_x, createHashMap];
     if !(_rec isEqualType createHashMap) then { continue };
     private _group = _rec getOrDefault ["group", grpNull];
     if (isNull _group) then { continue };
@@ -265,6 +276,26 @@ private _consolidate = [];
         _rec set ["lastPos", _leaderPos];
         _rec set ["lastMoveTime", time];
         continue
+    };
+
+    // a gunship that is badly hit, empty or low on fuel is of no more use there: home, to be seen to
+    if (_hitHome && {_task == "SUPPORT"} && {_type == "HELI"}) then {
+        private _air = objectParent _leader;
+        if (!isNull _air && {alive _air} && {canMove _air} && {_air isKindOf "Helicopter"} && {!isTouchingGround _air} && {((crew _air) findIf {isPlayer _x}) < 0}) then {
+            private _why = switch (true) do {
+                case ((damage _air) > 0.3): {"hit"};
+                case ((fuel _air) < 0.25): {"low on fuel"};
+                case (([_air] call AIC_fnc_vehicleArmament) > 0 && {!([_air] call AIC_fnc_hasCombatAmmo)}): {"out of ammunition"};
+                default {""};
+            };
+            // (without a base there is nobody to see to it)
+            if (_why isNotEqualTo "" && {([_cmd, _leaderPos] call AIC_fnc_nearestBase) isNotEqualTo ""}) then {
+                ["%1: %2 (%3) breaks off and flies home, %4", [_side, groupId _group, typeOf _air, _why]] call AIC_fnc_log;
+                _goHome pushBack _group;
+                // (one that hovers would be given its strike again below)
+                continue;
+            };
+        };
     };
 
     // a helicopter with nothing to do goes to a base, it does not hang in the air
@@ -397,6 +428,10 @@ private _consolidate = [];
                     ["%1: group %2 marches on", [_side, groupId _group]] call AIC_fnc_log;
                 };
             };
+        };
+        if ((_heldPlaces isNotEqualTo [] || {((_rec getOrDefault ["walkRound", []]) param [2, []]) isNotEqualTo []}) && {!_close} && {!_contact} && {_type == "INF"} && {isNull objectParent _leader} && {_task in ["ATTACK", "REINFORCE", "DEFEND", "RTB"]}) then {
+            private _aim = [_cmd, _rec getOrDefault ["objective", ""]] call AIC_fnc_getObjective;
+            [_cmd, _group, _rec, _heldPlaces, _aim getOrDefault ["pos", []]] call AIC_fnc_walkRound;
         };
     };
 
@@ -562,7 +597,8 @@ private _consolidate = [];
     };
     // --- infantry DEFEND: occupy buildings once arrived (unscheduled, one
     // step per cycle; AIC_fnc_dynSimCycle parks the group only when done).
-    if (_task == "DEFEND" && {_type == "INF"}) then {
+    // (not one that only waits there for its next job, AIC_fnc_settleIn)
+    if (_task == "DEFEND" && {_type == "INF"} && {(_rec getOrDefault ["rests", -1]) <= time || {(_rec getOrDefault ["restsAt", ""]) isNotEqualTo _objId}}) then {
         private _threatPos = [_taskPos] call _fnc_nearestThreat;
         if (_threatPos isEqualTo []) then {_threatPos = [_objId] call _fnc_alarmPos};
         // a place just taken: he comes back the way he went (AIC_fnc_secureCycle)
@@ -600,10 +636,14 @@ private _consolidate = [];
     // is quiet, look out for an enemy who gathers farther off than the sentries see
     if (_early && {_task == "PATROL" || {_postsLook && {_task == "DEFEND"} && {_type == "INF"} && {(_rec getOrDefault ["garrisonDone", false]) isEqualTo true}}}
         && {_type in ["INF", "MOTOR", "MECH", "ARMOR"]} && {(_objRec getOrDefault ["owner", sideUnknown]) isEqualTo _side}
-        && {(time - (_rec getOrDefault ["watchAt", -1e6])) >= AIC_WATCH_LOOK} && {(time - (_objRec getOrDefault ["alarmTime", -1e6])) > AIC_ALARM_TIME}) then {
+        && {(time - (_rec getOrDefault ["watchAt", -1e6])) >= AIC_WATCH_LOOK} && {if (_task == "PATROL") then {(time - (_rec getOrDefault ["lastHit", -1e6])) >= AIC_WATCH_LOOK} else {(time - (_objRec getOrDefault ["alarmTime", -1e6])) > AIC_ALARM_TIME}}) then {
+        // (a patrol looks on under an alarm: the next enemy may come from the other side; not while it is shot at)
         private _for = (time - (_rec getOrDefault ["watchAt", -1e6])) min AIC_WATCH_LOOK;
         _rec set ["watchAt", time];
-        if (([_cmd, _group, _objRec, [], _for, ["men of group %1 at their posts", "a patrol of group %1"] select (_task == "PATROL")] call AIC_fnc_watchReport) select 0) then {
+        // (at their posts those who see farthest look, not whoever has the glasses behind his wall)
+        private _eyes = if (_task == "PATROL") then {[]} else {[_group, _rec, _mayChoose] call AIC_fnc_bestEyes};
+        if (((_rec getOrDefault ["bestEyes", [-1]]) select 0) isEqualTo time) then {_mayChoose = false};
+        if (([_cmd, _group, _objRec, [], _for, ["men of group %1 at their posts", "a patrol of group %1"] select (_task == "PATROL"), 0, _eyes] call AIC_fnc_watchReport) select 0) then {
             _alarmMemo deleteAt _objId;
         };
     };
@@ -732,7 +772,10 @@ private _consolidate = [];
             private _place = _near select 1;
             _consolidate pushBack [_group, _place getOrDefault ["pos", _taskPos], _place getOrDefault ["id", _objId]];
         };
-        if (_taken && {!_farOut}) then {
+        // (one that need not hold the place, AIC_fnc_briefHolders, AIC_fnc_settleIn, waits there for its next order, but stays free for it)
+        private _passes = _taken && {(_rec getOrDefault ["passes", ""]) isEqualTo _objId || {(_rec getOrDefault ["rests", -1]) > time && {(_rec getOrDefault ["restsAt", ""]) isEqualTo _objId}}};
+        if (_taken && {!_farOut} && {_passes}) then {_consolidate pushBack [_group, _objRec getOrDefault ["pos", _taskPos], _objId]};
+        if (_taken && {!_farOut} && {!_passes}) then {
             // (the worn ones longer, fresh troops go on: setting "keepPressure").
             // From the capture on, not from when the last of them walks in: he
             // comes minutes later and would miss the next attack that much longer
@@ -781,6 +824,8 @@ private _consolidate = [];
         continue;
     };
 
+    // (it waits for a road that does not lead past the enemy)
+    if ([_cmd, _rec] call AIC_fnc_roadHolds) then { continue };
     // --- stuck detection --------------------------------------------------------
     if (_type in ["STATIC", "ARTY", "PLANE"]) then { continue };
     // waiting in an assembly area or on overwatch (once there) is the order,
@@ -939,7 +984,8 @@ private _consolidate = [];
         continue;
     };
     _reissue pushBack [_group, _task, +_taskPos, _objId, _rec, true];
-} forEach _groupData;
+} forEach (if (_from > 0) then {_keys select [_from, count _keys]} else {_keys});
+if (_state isNotEqualTo []) exitWith {_changes};
 
 {
     _x params ["_group", "_cPos", "_cObjId"];
@@ -963,6 +1009,8 @@ private _consolidate = [];
     private _base = [_cmd, getPosATL _goLdr] call AIC_fnc_nearestBase;
     private _slot = [_cmd, _x, [_cmd, _base] call AIC_fnc_getObjective, true] call AIC_fnc_parkSlot;
     [_cmd, _x, "RTB", _slot, _base, true] call AIC_fnc_issueOrder;
+    // (a gunner or pilot keeps the target of his strike until somebody takes it back: AIC_fnc_tasksAir, AIC_fnc_airReveal)
+    {[_x, "doTarget", objNull] call AIC_fnc_do} forEach (units _x);
     _changes = _changes + 1;
 } forEach _goHome;
 

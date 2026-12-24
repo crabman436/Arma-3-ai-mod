@@ -53,6 +53,14 @@ _wb set ["owner", west];
 // --- roads and drops ------------------------------------------------------------------------------
 private _fnc_at = { { (_x select 0) distance2D _base < 1 } count ([_c, 500, _this] call AIC_fnc_enemyPlaces) };
 [_id, ("" call _fnc_at) == 1 && { ({ (_x select 0) distance2D _base < 1 } count ([_c, _rear, _town] call AIC_fnc_roadDangers)) == 1 }, "a place to keep out of, and a danger on the road from Neochori"] call AIC_T_check;
+// (roads keep farther away from a base than from other places: setting "safeWaiting")
+private _keeps = [true, false] apply {
+    (_c get "settings") set ["safeWaiting", _x];
+    private _k = ([_c, _rear, _town] call AIC_fnc_roadDangers) select { (_x select 0) distance2D _base < 1 };
+    if (_k isEqualTo []) then { 0 } else { round ((_k select 0) select 1) }
+};
+(_c get "settings") set ["safeWaiting", true];
+[_id, _keeps isEqualTo [600 + AIC_ROAD_OFF + AIC_ROAD_BASE, 600 + AIC_ROAD_OFF], format ["a road stays %1 m away from its middle, %2 m without safeWaiting", _keeps select 0, _keeps select 1]] call AIC_T_check;
 // an objective of the own list at the same spot
 private _same = [_c, _base getPos [200, 0], "Airfield", 400, 2, "MARKER"] call AIC_fnc_addObjective;
 private _sid = _same get "id";

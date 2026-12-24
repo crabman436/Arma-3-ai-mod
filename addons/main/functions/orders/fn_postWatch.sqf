@@ -82,7 +82,7 @@ while {_next > 0 && {time < _until}} do {
             };
             _walk params ["", "_near", "_when", "_over", "_stood", "_moved", "_off", "_again"];
             // down, a prisoner, busy with a wounded man, frozen (AIC_fnc_setGroupSim): not on his way
-            private _busy = (_x getVariable ["AIC_down", -1]) >= 0 || {captive _x} || {_x getVariable ["AIC_helping", false]} || {!simulationEnabled _x};
+            private _busy = (_x getVariable ["AIC_down", -1]) >= 0 || {captive _x} || {(lifeState _x) isEqualTo "INCAPACITATED"} || {_x getVariable ["AIC_helping", false]} || {!simulationEnabled _x};
             if (_d < _near - 0.1) then {_when = time; _walk set [1, _d]; _walk set [2, _when]};
             if ((_asl distance _stood) > 1) then {_moved = time; _walk set [4, _asl]; _walk set [5, _moved]};
             private _ready = !_new && {local _x} && {unitReady _x};

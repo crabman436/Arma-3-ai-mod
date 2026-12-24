@@ -11,7 +11,10 @@
  *     - record strength is above setting "retreatThreshold"
  *     - it does not hold a place it has just taken (record
  *       "consolidateUntil"), nor is it still on its way (task ATTACK) into
- *       one taken less than AIC_CONSOLIDATE s ago
+ *       one taken less than AIC_CONSOLIDATE s ago (unless the place has its
+ *       garrison and the group is still outside: record "passes"), nor is it one
+ *       of the garrison named for it (record "settles", AIC_fnc_settleIn; the others
+ *       there, "rests", are free, also on their way in)
  *     - record "transportOnly" is not true (unarmed vehicle crews are left
  *       to the transport system)
  *     - type filter: if a non-empty types array is given, only groups whose
@@ -20,7 +23,8 @@
  *       AIC_fnc_garrisonCycle while settings "useQRF" and "manageGarrisons"
  *       are on), unless param 2 is true: AIC_fnc_allocateForces takes the
  *       QRF only for DEFEND targets near its base and filters it itself.
- *     - no broken group on its way home (record "recover"), none that is out of
+ *     - no broken group on its way home (record "recover", unless it is fit
+ *       again: "fit", AIC_fnc_backToFight), none that is out of
  *       ammunition, no help that gathers outside a place that is fought over
  *       (record "helpFor", AIC_fnc_helpCycle)
  *   Groups without a record are ignored.
@@ -91,7 +95,9 @@ private _result = [];
             };
             private _qrf = _skipQRF && {(_record getOrDefault ["role", ""]) isEqualTo "QRF"};
             // a broken group on its way home (AIC_fnc_recoverCycle) is nobody's
-            private _recovering = count (_record getOrDefault ["recover", createHashMap]) > 0
+            // (unless it is fit again and waits for an order: AIC_fnc_backToFight)
+            private _recover = _record getOrDefault ["recover", createHashMap];
+            private _recovering = (count _recover > 0 && {!("fit" in _recover)})
                 // nor is one that has hardly a round left (AIC_fnc_squadAmmoCycle)
                 || {(_record getOrDefault ["ammo", 1]) < AIC_AMMO_OUT}
                 // nor help that gathers outside a place that is fought over (AIC_fnc_helpCycle)
@@ -100,12 +106,13 @@ private _result = [];
                 || {"holdOut" in _record};
             // just took a place (or is taking it this very cycle): it holds it first.
             // One still far out by then need not walk in before it gets another job,
-            // unless it is to be the garrison ("stays", AIC_fnc_briefHolders)
-            private _consolidating = (_record getOrDefault ["consolidateUntil", -1]) > time
-                || {_task isEqualTo "ATTACK" && {
+            // unless it is to be the garrison ("stays", AIC_fnc_briefHolders). One outside a place
+            // that has its garrison goes on at once ("passes", there too)
+            private _consolidating = (_record getOrDefault ["consolidateUntil", -1]) > time || {(_record getOrDefault ["settles", -1]) > time}
+                || {_task isEqualTo "ATTACK" && {(_record getOrDefault ["passes", ""]) isNotEqualTo (_record getOrDefault ["objective", ""])} && {(_record getOrDefault ["rests", -1]) <= time} && {
                     private _obj = [_commander, _record getOrDefault ["objective", ""]] call AIC_fnc_getObjective;
                     (_obj getOrDefault ["owner", sideUnknown]) isEqualTo (_commander getOrDefault ["side", sideUnknown])
-                        && {(time - (_obj getOrDefault ["takenTime", -1e6])) < ([AIC_CONSOLIDATE, AIC_CONSOLIDATE_WORN] select ("stays" in _record))}
+                        && {(time - (_obj getOrDefault ["takenTime", -1e6])) < ([AIC_CONSOLIDATE, AIC_CONSOLIDATE_WORN] select ((_record getOrDefault ["stays", ""]) isEqualTo (_record getOrDefault ["objective", ""])))}
                 }};
             if (_typeOk && {!_qrf} && {!_recovering} && {!_consolidating} && {!_transportOnly} && {!_antiAir} && {!_broken} && {!(_task in _excludedTasks)} && {_strength > _threshold}) then {
                 _result pushBack [_record getOrDefault ["power", 0], _forEachIndex];

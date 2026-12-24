@@ -6,7 +6,8 @@
         attack, a reinforcement or another garrison). Never for a broken
         group (setting "useMorale", record "brokenUntil" later than now: it
         stays where it rallied) or one the mission maker told to hold (group
-        variable "AIC_hold" true), nor while the enemy at its home is stronger
+        variable "AIC_hold" true) or one named as the garrison of a place just
+        taken (record "settles", AIC_fnc_settleIn), nor while the enemy at its home is stronger
         than the garrison (objective "posture" "HOLD", AIC_fnc_frontPostures)
         or its home is being fought over (contested: ours before, nobody's now).
         Otherwise true if:
@@ -42,7 +43,7 @@ params [
 
 if (count _cmd == 0 || { isNull _group }) exitWith { false };
 
-if ((_group getVariable ["AIC_hold", false]) isEqualTo true) exitWith { false };
+if (!([_group] call AIC_fnc_mayTake)) exitWith { false };
 
 private _groupData = _cmd getOrDefault ["groupData", createHashMap];
 if !(_groupData isEqualType createHashMap) exitWith { true };
@@ -50,6 +51,7 @@ if !(_groupData isEqualType createHashMap) exitWith { true };
 private _key = hashValue _group;
 private _rec = _groupData getOrDefault [_key, createHashMap];
 if (count _rec == 0) exitWith { true };
+if ((_rec getOrDefault ["settles", -1]) > time) exitWith { false };
 
 // a broken group (AIC_fnc_updateGroups) is in no state to go anywhere
 private _brokenUntil = _rec getOrDefault ["brokenUntil", -1];

@@ -1,6 +1,7 @@
 // the operation's reserve when things do not go to plan (AIC_fnc_operationCycle,
 // AIC_fnc_allocateForces): sent in while the stance is BALANCED, needed at home while it is
-// DEFENSIVE, its waiting place attacked, lost or given up; and men of the operation are never stored as data
+// DEFENSIVE, its waiting place attacked, lost or given up; and men of the operation are never stored as data. A
+// new one formed at its own place takes the patrol there first, not the squads with posts (setting "keepPosts")
 private _id = "OPRESERVE";
 private _basePos = [-2500, 0] call AIC_T_at;
 private _c = [west, [
@@ -26,6 +27,8 @@ for "_i" from 0 to 11 do {
     private _from = if (_i in [5, 6, 7]) then { _village get "pos" } else { _basePos };
     _squads pushBack ([west, _from vectorAdd [(_i % 6) * 40 - 100, floor (_i / 6) * 40, 0], 8] call AIC_T_squad);
 };
+// (they are moved about several times a second here, and the engine takes that for a hard fall: one or two of eight died)
+{ { _x allowDamage false } forEach (units _x) } forEach _squads;
 sleep 0.5;
 [_c] call AIC_fnc_registerGroups;
 [_c] call AIC_fnc_updateGroups;
@@ -57,6 +60,12 @@ private _fnc_state = {
     { _town set _x } forEach [["ownerTime", time], ["reconTime", time], ["estPower", 4]];
     _c set ["threats", []];
 };
+// (in rows, 4 m apart: at random places some stood in one another)
+private _fnc_rows = {
+    params ["_at"];
+    { private _row = _forEachIndex; { _x setPosATL (_at vectorAdd [4 * _forEachIndex - 14, 5 * _row - 10, 0]) } forEach (units _x) } forEach _attackers;
+};
+private _fnc_home = { [_basePos vectorAdd [0, -50, 0]] call _fnc_rows };
 private _fnc_sent = {
     params ["_plan", "_tasks", "_obj"];
     { private _g = _x; (_plan findIf { (_x get "group") isEqualTo _g && { (_x get "task") in _tasks } && { (_x get "objective") == (_obj get "id") } }) >= 0 } count _reserve
@@ -91,7 +100,7 @@ _n = [[_c] call AIC_fnc_allocateForces, ["DEFEND", "REINFORCE"], _mill] call _fn
 _c set ["stance", "OFFENSIVE"];
 { (_x call _fnc_rec) set ["taskTime", time - 1000] } forEach _reserve;
 { _village set _x } forEach [["owner", sideUnknown], ["prevOwner", west], ["estPower", 10]];
-{ { _x setPosATL ((_town get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _x) } forEach _attackers;
+[_town get "pos"] call _fnc_rows;
 _c set ["assaults", createHashMapFromArray [[_tid, createHashMapFromArray [["id", _tid], ["key", "t"], ["pos", _town get "pos"], ["stage", []], ["state", "GO"], ["time", time], ["goTime", time], ["contactTime", time]]]]];
 (_c get "settings") set ["keepPressure", false];
 [_c] call AIC_fnc_scoreObjectives;
@@ -104,7 +113,7 @@ _village set ["owner", west];
 [_id, (_op get "reserveTo") == _tid, format ["it held: the reserve goes where it goes well ('%1')", _op get "reserveTo"]] call AIC_T_check;
 (_c get "settings") set ["keepPressure", true];
 _c set ["assaults", createHashMap];
-{ { _x setPosATL (_basePos vectorAdd [random 40, random 40, 0]) } forEach (units _x) } forEach _attackers;
+call _fnc_home;
 
 // --- enemies near the place where it waits: that is its job then, and no second reserve forms
 [""] call _fnc_state;
@@ -138,6 +147,37 @@ private _back = call _fnc_new;
 private _gone = call _fnc_new;
 [_id, _quiet == 0 && { _busy == 0 } && { _gone > 0 }, format ["the reserve counts its squads also when they have enemies to look after: %1 new ones without, %2 with enemies near its place; %3 once there is no reserve", _quiet, _busy, _gone]] call AIC_T_check;
 [_id, _shaken > 0 && { _back == 0 }, format ["its squads are broken: others take their place (%1), none once they are back (%2)", _shaken, _back]] call AIC_T_check;
+// (two of the three squads at the village have posts, the third one patrols)
+private _marked = call _fnc_held;
+private _walker = _reserve select 2;
+// (a sixth squad for the attack: with the reserve kept back it cannot have more, so it takes none of the village.
+// The patrol is the farthest from the middle, and more than the 200 m up to which all count as equally
+// near: by the distance alone it would come last)
+private _sixth = (_squads select 8) call _fnc_rec;
+private _sixthWas = ["task", "objective", "taskPos", "taskTime"] apply { [_x, _sixth getOrDefault [_x, ""]] };
+[[_squads select 8], "ATTACK", _town] call _fnc_give;
+private _walkerWas = getPosATL leader _walker;
+{ _x setPosATL ((_village get "pos") vectorAdd [4 * _forEachIndex - 14, -260, 0]) } forEach units _walker;
+private _homes = _reserve apply { (_x call _fnc_rec) getOrDefault ["home", ""] };
+{ (_x call _fnc_rec) set ["home", _vid] } forEach _reserve;
+{ { _x setVariable ["AIC_garrisonSpot", getPosATL _x] } forEach units _x } forEach (_reserve - [_walker]);
+private _who = [false, true] apply {
+    (_c get "settings") set ["keepPosts", _x];
+    { (_x call _fnc_rec) deleteAt "opReserve" } forEach _squads;
+    [_reserve, "DEFEND", _village] call _fnc_give;
+    [[_walker], "PATROL", _village] call _fnc_give;
+    call _fnc_new;
+    private _in = (call _fnc_held) arrayIntersect _reserve;
+    [count _in, _walker in _in]
+};
+(_c get "settings") set ["keepPosts", false];
+[_id, (_who select 0) in [[1, false], [2, false]] && { (_who select 1) in [[1, true], [2, true]] }, format ["a reserve formed at its own place, squads of the village in it and whether the patrol is one of them: off %1, on %2", _who select 0, _who select 1]] call AIC_T_check;
+{ { _x setVariable ["AIC_garrisonSpot", nil] } forEach units _x; (_x call _fnc_rec) set ["home", _homes select _forEachIndex] } forEach _reserve;
+{ _x setPosATL (_walkerWas vectorAdd [4 * _forEachIndex, 0, 0]) } forEach units _walker;
+{ _sixth set _x } forEach _sixthWas;
+{ (_x call _fnc_rec) deleteAt "opReserve" } forEach _squads;
+{ (_x call _fnc_rec) set ["opReserve", true] } forEach _marked;
+[_reserve, "DEFEND", _village] call _fnc_give;
 _c set ["assaults", createHashMap];
 
 // --- its place is attacked in the moment the main attack is won: it does not leave either -------
@@ -187,7 +227,7 @@ _won = [[], createHashMap, west] call _fnc_won;
 // --- it was sent in and has joined, only one squad still has the mark: a new one can form when that one is of no use ---
 _town set ["owner", east];
 _c deleteAt "operationPause";
-{ { _x setPosATL ((_town get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _x) } forEach _attackers;
+[_town get "pos"] call _fnc_rows;
 private _fnc_after = { // where the reserve goes after the next cycle, with this one squad: [broken until, task, record "recover"]
     params [["_until", -1], ["_task", "DEFEND"], ["_recover", createHashMap]];
     [_tid] call _fnc_state;
@@ -210,7 +250,7 @@ private _to4 = [[], [time + 600], [-1, "RETREAT"], [-1, "IDLE", createHashMapFro
 [_tid] call _fnc_state;
 _c set ["stance", "OFFENSIVE"];
 [_attackers, "ATTACK", _mill] call _fnc_give;
-{ { _x setPosATL ((_mill get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _x) } forEach _attackers;
+[_mill get "pos"] call _fnc_rows;
 _op = _c get "operation";
 _op set ["supports", [_millId]];
 _op set ["men", createHashMapFromArray [[_millId, (_op get "men") get _tid]]];
@@ -223,7 +263,7 @@ _town set ["failedUntil", time + 600];
 _town deleteAt "failedUntil";
 _op = _c getOrDefault ["operation", createHashMap];
 [_id, (_op getOrDefault ["main", ""]) == _millId && { (_op getOrDefault ["reserveTo", _tid]) in ["", _millId] }, format ["it broke on its way into the main attack, that failed, and '%1' is the main one now: it is not tied to the old place ('%2')", _op getOrDefault ["main", ""], _op getOrDefault ["reserveTo", "-"]]] call AIC_T_check;
-{ { _x setPosATL (_basePos vectorAdd [random 40, random 40, 0]) } forEach (units _x) } forEach _attackers;
+call _fnc_home;
 _town set ["owner", east];
 _mill set ["owner", west];
 _c set ["assaults", createHashMap];

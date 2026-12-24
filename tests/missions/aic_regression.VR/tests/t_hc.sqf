@@ -28,6 +28,7 @@ _helper setVariable ["AIC_helping", true];
 private _home = [_rec, 60] call AIC_fnc_callHome;
 sleep 5;
 [_id, !_home && { !local _g }, "a squad with such a man is not called home from the client either"] call AIC_T_check;
+[_id, !([_rec] call AIC_fnc_ownerMoves), "and does not count as on its way"] call AIC_T_check;
 _helper setVariable ["AIC_helping", nil];
 
 // a car that waits at mines is held on the server, and that would count again once it is back there

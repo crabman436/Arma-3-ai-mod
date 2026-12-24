@@ -95,7 +95,7 @@ if (_groups isEqualTo []) then { _groups = groups _side; };
     if (isNull _new) then {continue};
     [_passengers, "joinSilent", _new] call AIC_fnc_do;
     // the new group inherits the mission's opt-outs (as AIC_fnc_splitGroup)
-    {_new setVariable [_x, _grp getVariable [_x, false]]} forEach ["AIC_noDynSim", "AIC_noCache", "AIC_keep", "AIC_noHC"];
+    {_new setVariable [_x, _grp getVariable [_x, false]]} forEach ["AIC_noDynSim", "AIC_noCache", "AIC_keep", "AIC_noHC", "AIC_hold"];
     _created pushBack _new;
 
     ["splitPassengers: %1 moved %2 passengers of group %3 (%4) into new group %5", [
@@ -137,7 +137,7 @@ if (_groups isEqualTo []) then { _groups = groups _side; };
         private _new = createGroup [_side, true];
         if (!isNull _new) then {
             [_vehCrew, "joinSilent", _new] call AIC_fnc_do;
-            {_new setVariable [_x, _grp getVariable [_x, false]]} forEach ["AIC_noDynSim", "AIC_noCache", "AIC_keep", "AIC_noHC"];
+            {_new setVariable [_x, _grp getVariable [_x, false]]} forEach ["AIC_noDynSim", "AIC_noCache", "AIC_keep", "AIC_noHC", "AIC_hold"];
             _created pushBack _new;
             _splitCount = _splitCount + 1;
         };

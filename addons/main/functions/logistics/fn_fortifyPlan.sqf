@@ -21,7 +21,9 @@
         garrison mans guns in). Every 15 degrees a spot is tried (and 10 /
         20 m in or out); a spot is good when it is dry, not on a road or a
         runway / taxiway (AIC_fnc_onRunway), free of buildings, walls, fences,
-        trees and rocks within 4 m, flat (isFlatEmpty gradient 0.3), with no
+        trees and rocks within 4 m, nothing solid on or over the spot itself
+        (AIC_fnc_hullRoom: the middle of a large house is far from its walls),
+        flat (isFlatEmpty gradient 0.3), with no
         static or prop within 4 m, 3 m off the ends of every vehicle that
         stands there, off the parking places and supply stops of the place
         (AIC_fnc_parkPlaces, worked out now for a base) and the posts of the
@@ -102,10 +104,11 @@ private _terrain = ["BUILDING", "HOUSE", "CHURCH", "CHAPEL", "FUELSTATION", "HOS
     "VIEW-TOWER", "LIGHTHOUSE", "WALL", "FENCE", "TREE", "ROCK", "ROCKS", "POWER LINES", "TRANSMITTER", "POWERSOLAR", "POWERWIND"];
 // (what an AIC commander dug in there does not count: the same plan reuses it)
 // each: position, m to keep from it at least
-private _standing = ((nearestObjects [_c, ["AllVehicles", "Static", "Thing"], _ring + 180, true]) select {
+private _around = nearestObjects [_c, ["AllVehicles", "Static", "Thing"], _ring + 180, true];
+private _dug = _around select { (_x getVariable ["AIC_fortSide", sideUnknown]) isNotEqualTo sideUnknown };
+private _standing = ((_around - _dug) select {
     !(_x isKindOf "CAManBase")
     && { !(_x isKindOf "Air" && { !isTouchingGround _x }) }
-    && { (_x getVariable ["AIC_fortSide", sideUnknown]) isEqualTo sideUnknown }
 }) apply {
     private _room = 0;
     if (_x isKindOf "LandVehicle") then {
@@ -149,6 +152,9 @@ private _fnc_spot = {
     && { (_heliPos findIf { (_x distance2D _p) < AIC_HELI_ROOM }) < 0 }
     && { (nearestTerrainObjects [_p, _terrain, _clear, false, true]) isEqualTo [] }
     && { ((ATLToASL _p) isFlatEmpty [-1, -1, 0.3, 3, 0, false, objNull]) isNotEqualTo [] }
+    // the walls of a big house or rock reach farther than `_clear` from its middle (the wider room for
+    // the long containers of the service point)
+    && { private _half = ((_clear * 0.3) max 1.5) min AIC_FORT_LONG; [[_half, _half], _p, 0, _dug, "SOLID"] call AIC_fnc_hullRoom }
 };
 
 // ---------------------------------------------------------------- threat direction
@@ -181,6 +187,8 @@ private _fnc_propOk = {
     !surfaceIsWater _p && { !([_p] call _fnc_onRunway) }
     && { (_parks findIf { ((_x select 0) distance2D _p) < (_x select 1) - 3 }) < 0 }
     && { (nearestTerrainObjects [_p, ["BUILDING", "HOUSE", "WALL", "FENCE", "ROCK", "ROCKS", "TREE"], 1.5, false, true]) isEqualTo [] }
+    // (nor in a building of the mission: something solid over it or in its place)
+    && { private _asl = AGLToASL [_p select 0, _p select 1, 0]; (lineIntersectsSurfaces [_asl vectorAdd [0, 0, 15], _asl vectorAdd [0, 0, 0.3], objNull, objNull, true, 1, "GEOM", "NONE"]) isEqualTo [] }
 };
 // a sandbag wall in front of a gun (long) and at its sides (short)
 private _fnc_sandbags = {
@@ -348,7 +356,8 @@ if (_nService > 0) then {
                     _x params ["_d", "_b"];
                     private _t = _p getPos [_d, _dir + _side + _b];
                     _t = [_t select 0, _t select 1, 0];
-                    if ([_t] call _fnc_propOk && { (_taken findIf { (_x distance2D _t) < 5 }) < 0 }) exitWith { _q = _t; };
+                    if ([_t] call _fnc_propOk && { (_taken findIf { (_x distance2D _t) < 5 }) < 0 }
+                        && { [[AIC_FORT_LONG, AIC_FORT_LONG], _t, 0, _dug, "SOLID"] call AIC_fnc_hullRoom }) exitWith { _q = _t; };
                 } forEach [[8, 0], [8, 45 * _sg], [8, -45 * _sg], [12, 0], [12, 90 * _sg], [12, -90 * _sg], [8, 180]];
             };
             if (_i >= 0 && { _q isNotEqualTo [] }) then { _taken pushBack _q; ["SERVICE", _list select _i, _q, _dir, _k] call _fnc_add; };

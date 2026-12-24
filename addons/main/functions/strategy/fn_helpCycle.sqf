@@ -42,14 +42,17 @@
  *   than AIC_HELP_LEAST of what it takes now, or the place is given up on
  *   purpose, it is called off.
  *   A ride goes on with a new destination, the squad stays aboard: a vehicle
- *   stops AIC_DROP_OFFSET_GROUND m short of the assembly area and asks for a road
+ *   stops AIC_DROP_OFFSET_GROUND m from the assembly area, behind it as seen from the place
+ *   (setting "dropBehind", AIC_fnc_dropBehind), and asks for a road
  *   round the enemy again (AIC_fnc_safeRoads), a helicopter gets a landing zone there (AIC_fnc_transportRelocateLz). One that is landing
  *   already, a plane and a vehicle on ropes under a helicopter keep theirs, only
  *   the order for afterwards changes. A quick-reaction force goes home as it
  *   does on foot (AIC_fnc_monitorOrders). The reserve of the operation (record
  *   "opReserve") is no help: it stays the reserve, and rides to the place where
  *   it waits now (operation "place", AIC_fnc_operationCycle). Either goes to
- *   the nearest place we hold if that one is lost.
+ *   the nearest place we hold if that one is lost. A group told to stay
+ *   (AIC_fnc_mayTake) is no help either; riding there it goes to the nearest
+ *   place we hold.
  *   Runs after AIC_fnc_updateObjectives and before AIC_fnc_allocateForces.
  *
  * Parameters:
@@ -147,28 +150,6 @@ private _fnc_powerOf = {
     _sum
 };
 
-// s until it can be there
-private _fnc_arrival = {
-    params ["_rec", "_pos"];
-    private _leader = [_rec get "group"] call AIC_fnc_groupLeader;
-    private _veh = _rec getOrDefault ["transportVeh", objNull];
-    private _drop = _rec getOrDefault ["dropPos", []];
-    if ((_rec getOrDefault ["task", ""]) isNotEqualTo "TRANSPORTED" || {isNull _veh} || {count _drop < 2}) exitWith {
-        private _d = _leader distance2D _pos;
-        if (isNull ([_leader] call AIC_fnc_vehicleOf)) then {_d / AIC_HELP_WALK} else {1.3 * _d / AIC_HELP_DRIVE}
-    };
-    private _air = _veh isKindOf "Air";
-    private _perM = [1.3 / AIC_HELP_DRIVE, 1 / AIC_AIR_SPEED] select _air;
-    private _from = getPosATL _veh;
-    private _s = [0, AIC_AIR_LAND] select _air;
-    if ((_rec getOrDefault ["transportPhase", ""]) isEqualTo "PICKUP") then {
-        private _at = _rec getOrDefault ["pickupPos", _from];
-        _s = _s + (_from distance2D _at) * _perM + AIC_HELP_BOARD;
-        _from = _at;
-    };
-    _s + (_from distance2D _drop) * _perM + (_drop distance2D _pos) / AIC_HELP_WALK
-};
-
 private _changed = 0;
 // --- the ride goes on to another place, with another order at its end ---------------
 private _rides = [];
@@ -199,6 +180,8 @@ private _fnc_redirect = {
     if (_heli) exitWith {
         // (it waits for no hour: AIC_fnc_airHold)
         _tRec set ["airGone", time];
+        // (should that attack be called off: AIC_fnc_airBack)
+        if (_task isEqualTo "ATTACK") then {_tRec set ["airAttack", true]} else {_tRec deleteAt "airAttack"};
         if (_rides isEqualTo []) then {
             _rides = _records select {(_x getOrDefault ["task", ""]) isEqualTo "TRANSPORT"};
             _helis = (_rides apply {_x getOrDefault ["transportVeh", objNull]}) select {_x isKindOf "Helicopter"};
@@ -219,12 +202,20 @@ private _fnc_redirect = {
     };
     // a vehicle: on a road short of it (and no nearer to the enemy, if it is past that point)
     private _way = _from distance2D _dest;
-    private _nearest = if (_task isEqualTo "ATTACK") then {(_dest distance2D _pos) - 50} else {-1};
-    private _p = _dest getPos [AIC_DROP_OFFSET_GROUND min (_way * 0.4), _dest getDir _from];
-    if (surfaceIsWater _p || {(_p distance2D _pos) < _nearest}) then {_p = _dest};
-    private _road = [[_p select 0, _p select 1, 0], 120] call AIC_fnc_roadPos;
-    if (!surfaceIsWater _road && {(_road distance2D _pos) >= _nearest}) then {_p = _road};
+    private _off = AIC_DROP_OFFSET_GROUND min (_way * 0.4);
+    private _p = _dest getPos [_off, _dest getDir _from];
+    // (an assembly area: behind it, not on the side towards the vehicle, which can be the edge of the place)
+    if (_task isEqualTo "ATTACK" && {([_cmd, "dropBehind"] call AIC_fnc_getSetting) isEqualTo true}) then {
+        _p = [_cmd, _dest, _pos, _from, _off, _id] call AIC_fnc_dropBehind;
+    } else {
+        private _nearest = if (_task isEqualTo "ATTACK") then {(_dest distance2D _pos) - 50} else {-1};
+        if (surfaceIsWater _p || {(_p distance2D _pos) < _nearest}) then {_p = _dest};
+        private _road = [[_p select 0, _p select 1, 0], 120] call AIC_fnc_roadPos;
+        if (!surfaceIsWater _road && {(_road distance2D _pos) >= _nearest}) then {_p = _road};
+    };
     _p = [_p select 0, _p select 1, 0];
+    // (apart from the others that come to help)
+    _p = [_cmd, _tGrp, _p, [_dest, _pos] select (_task isEqualTo "ATTACK"), [-1, (_dest distance2D _pos) min (_p distance2D _pos)] select (_task isEqualTo "ATTACK"), _id] call AIC_fnc_dropApart;
     private _limit = 2 * _way / 8 + 240;
     {
         if ((_x getOrDefault ["transport", grpNull]) isEqualTo _tGrp) then {
@@ -247,10 +238,11 @@ private _fnc_order = {
     if ((_rec getOrDefault ["task", ""]) isEqualTo "TRANSPORTED") exitWith {_this call _fnc_redirect};
     [_cmd, _rec get "group", _task, _pos, _id, true] call AIC_fnc_issueOrder;
 };
-// neither the quick-reaction force of a base nor the reserve of the operation is help
+// neither the quick-reaction force of a base nor the reserve of the operation is help, nor is a group told to stay
 private _fnc_kept = {
     params ["_rec"];
     (_rec getOrDefault ["role", ""]) isEqualTo "QRF" || {(_rec getOrDefault ["opReserve", false]) isEqualTo true}
+        || {!([_rec get "group"] call AIC_fnc_mayTake)}
 };
 // has no road there but past another place the enemy holds: ordered to gather it would
 // give the order back, and get the next one from the planner (AIC_fnc_safeRoads). On a
@@ -287,7 +279,12 @@ private _fnc_keptBack = {
     params ["_recs"];
     private _wait = (_cmd getOrDefault ["operation", createHashMap]) getOrDefault ["place", ""];
     {
-        [[_x], [[_wait], [_x getOrDefault ["qrfBase", ""], _wait]] select ((_x getOrDefault ["role", ""]) isEqualTo "QRF")] call _fnc_back;
+        private _own = switch (true) do {
+            case ((_x getOrDefault ["role", ""]) isEqualTo "QRF"): {[_x getOrDefault ["qrfBase", ""], _wait]};
+            case ((_x getOrDefault ["opReserve", false]) isEqualTo true): {[_wait]};
+            default {[]};
+        };
+        [[_x], _own] call _fnc_back;
     } forEach (_recs select {(_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED"});
 };
 // the assault they gather for ends (AIC_fnc_assaultCycle, no cooldown: "held")
@@ -368,7 +365,7 @@ private _fnc_gather = {
         // (whoever is nearer than the assembly area goes in)
         private _late = (_help select {
             _x params ["_d", "_rec"];
-            _d > _radius * 0.5 + AIC_ASSAULT_STAGE && {!([_rec] call _fnc_kept)} && {([_rec, _pos] call _fnc_arrival) > _left}
+            _d > _radius * 0.5 + AIC_ASSAULT_STAGE && {!([_rec] call _fnc_kept)} && {([_rec, _pos] call AIC_fnc_arrivalTime) > _left}
                 && {!([_rec, _id] call _fnc_shutOut)}
         }) apply {_x select 1};
         // enough for an assault, with the men in there and those who go in now?
@@ -414,6 +411,9 @@ private _fnc_gather = {
         // together with those who are still in there
         if (_gathers) then {
             _obj set ["attackNeed", (_need - _in / AIC_ASSAULT_ENOUGH) max 0];
+            // (what it is made of, for the log: AIC_fnc_needNote)
+            private _factor = _goRatio * ([1, 1.25] select ((_obj getOrDefault ["urban", false]) isEqualTo true));
+            _obj set ["needFrom", ["help", _need / _factor, (_seen getOrDefault [_id, []]) param [2, 0], _obj getOrDefault ["estPower", 0], _factor, _in / AIC_ASSAULT_ENOUGH]];
             _obj set ["attackFull", 0];
         };
         // the planner counts a squad as help at 1.2, an assault at 0.8, in a town at 1.3

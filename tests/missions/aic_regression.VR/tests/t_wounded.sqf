@@ -1,6 +1,6 @@
 // badly wounded men (AIC_fnc_manHit, AIC_fnc_woundedCycle): one who is down leaves the squad, a
 // medic gets him up again, without a medic he is bandaged, carried away from the enemy and fetched
-// by a truck; untreated he dies. One who rode in a truck while he was down gets up as well
+// by a truck, but not out of a town the enemy holds, nor where the last truck was lost with its crew; untreated he dies. One who rode in a truck while he was down gets up as well
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "WOUNDED";
@@ -75,6 +75,21 @@ _s = [{ (([_b] call _fnc_entry) getOrDefault ["state", ""]) isEqualTo "STABLE" }
 // --- fetched -----------------------------------------------------------------------------------------
 _c set ["knownEnemies", []];
 _c set ["threatGridTime", -1]; _c set ["threatRev", (_c getOrDefault ["threatRev", 0]) + 1];
+// (he lies 100 m from the edge of a town the enemy holds, where nobody has seen one lately)
+private _town = [_c, (getPosATL _b) getPos [300, 90], "Held", 200, 1, "MARKER"] call AIC_fnc_addObjective;
+_town set ["owner", east];
+[_c] call AIC_fnc_woundedCycle;
+[_id, alive _b && { isNull objectParent _b } && { count ((_tg call _fnc_rec) getOrDefault ["errand", createHashMap]) == 0 }, "nor into a town the enemy holds, though nobody is known there"] call AIC_T_check;
+private _out = [_c, getPosATL _b] call AIC_fnc_woundedPoint;
+[_id, _out isNotEqualTo [] && { (_out distance2D (_town get "pos")) >= 200 + AIC_ROAD_OFF }, format ["a collecting point for him would lie outside, %1 m from the edge of the town", if (_out isEqualTo []) then { -1 } else { round ((_out distance2D (_town get "pos")) - 200) }]] call AIC_T_check;
+_town set ["owner", west];
+[_c] call AIC_fnc_woundedCycle;
+private _went = ((_tg call _fnc_rec) getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""];
+_town set ["owner", east];
+[_c] call AIC_fnc_woundedCycle;
+[_id, _went isEqualTo "EVAC" && { !("errand" in (_tg call _fnc_rec)) }, format ["the enemy takes the town while it is on its way (%1): it turns back (%2)", _went, (_tg call _fnc_rec) getOrDefault ["task", ""]]] call AIC_T_check;
+_town set ["owner", west];
+[_tg call _fnc_rec, true] call AIC_fnc_setIdle;
 [_c] call AIC_fnc_woundedCycle;
 [_id, ((_tg call _fnc_rec) getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""] isEqualTo "EVAC", "then the truck sets out"] call AIC_T_check;
 _s = [{ (objectParent _b) isEqualTo _truck }, 240] call _fnc_until;
@@ -83,10 +98,38 @@ private _store = [_c, _hq, "men", 0] call AIC_fnc_baseStock;
 _s = [{ isNull _b || { !alive _b } }, 240] call _fnc_until;
 [_id, isNull _b && { (_c getOrDefault ["broughtBack", 0]) == 1 } && { ([_c, _hq, "men", 0] call AIC_fnc_baseStock) >= _store }, format ["and at the base after %1 s, one more man in store", _s]] call AIC_T_check;
 
-// --- nobody there ----------------------------------------------------------------------------------------
+// --- a truck that goes for wounded is lost with its crew: no other one goes there for a while (AIC_fnc_errandPause) ---
 private _d = _men select 2;
 [_d, 1.5, true] call _fnc_hit;
 sleep 2;
+private _there = getPosATL _d;
+(["B_Truck_01_transport_F", _hqPos vectorAdd [60, 30, 0]] call AIC_T_veh) params ["_truck2", "_tg2"];
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+[_c, _tg2 call _fnc_rec, "EVAC", _there, 60] call AIC_fnc_errandStart;
+[_c, _tg2 call _fnc_rec] call AIC_fnc_errandEnd;
+[_c, "EVAC", _there] call AIC_fnc_errandPause;
+[_c, _tg2 call _fnc_rec, "EVAC", _there, 60] call AIC_fnc_errandStart;
+private _before = [_c, "EVAC", _there] call AIC_fnc_errandPause;
+{ deleteVehicle _x } forEach (crew _truck2);
+deleteVehicle _truck2;
+sleep 1;
+([_d] call _fnc_entry) set ["state", "STABLE"];
+([_d] call _fnc_entry) set ["since", time - AIC_POINT_WAIT - 10];
+private _sent = [false, true] apply {
+    // (the second time without the note of it)
+    if (_x) then { _c deleteAt "errandPauses" };
+    [_tg call _fnc_rec, true] call AIC_fnc_setIdle;
+    [_c] call AIC_fnc_updateGroups;
+    [_c] call AIC_fnc_woundedCycle;
+    ((_tg call _fnc_rec) getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""]
+};
+[_id, !_before && { _sent isEqualTo ["", "EVAC"] }, format ["the truck that went for a wounded man is lost with its crew: no other one goes there (paused before: %1; sent with the note of it and without: %2)", _before, _sent]] call AIC_T_check;
+[_c, _tg call _fnc_rec] call AIC_fnc_errandEnd;
+([_d] call _fnc_entry) set ["state", "BLEED"];
+
+// --- nobody there ----------------------------------------------------------------------------------------
 _d setPosATL ([2000, 600] call AIC_T_at);
 ([_d] call _fnc_entry) set ["since", time - AIC_WOUND_BLEED - 1];
 [_c] call AIC_fnc_woundedCycle;

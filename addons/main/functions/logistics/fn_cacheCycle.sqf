@@ -102,7 +102,7 @@ private _fnc_add = {
     _c pushBack _p;
 };
 if (allPlayers isNotEqualTo []) then {
-    { [getPosATL _x] call _fnc_add; } forEach ((allPlayers - entities "HeadlessClient_F") select { alive _x });
+    { [getPosATL _x] call _fnc_add; } forEach (((allPlayers - entities "HeadlessClient_F") + (call AIC_fnc_zeusMen)) select { alive _x });
 };
 {
     if (_x in [west, east, independent, civilian] && { _x isNotEqualTo _side } && { (_side getFriend _x) < AIC_HOSTILE_FRIEND }) then {
@@ -259,7 +259,7 @@ if (_cached > 0 && { scriptDone (_cmd getOrDefault ["cacheWatch", scriptNull]) }
             private _dist = ([_cmd, "cacheDistance"] call AIC_fnc_getSetting) * AIC_CACHE_BACK;
             if (_dist <= 0) exitWith {};
             private _side = _cmd getOrDefault ["side", sideUnknown];
-            private _players = if (allPlayers isEqualTo []) then { [] } else { (allPlayers - entities "HeadlessClient_F") select { alive _x } };
+            private _players = if (allPlayers isEqualTo []) then { [] } else { ((allPlayers - entities "HeadlessClient_F") + (call AIC_fnc_zeusMen)) select { alive _x } };
             private _stillKeys = [];
             {
                 private _k = _x;

@@ -10,7 +10,8 @@
 
         A group moves when it is local to the server, of type INF, MOTOR,
         MECH or ARMOR, not "transportOnly", has no ride arranged (record
-        "transport" null), its task is none of TRANSPORT, TRANSPORTED,
+        "transport" null) and no truck that drives after it (record
+        "rideMeet"), waits for no answer of AIC_fnc_safeRoads, its task is none of TRANSPORT, TRANSPORTED,
         SUPPORT, SUPPLY, RTB, RECON, it does not drive in a column
         (AIC_fnc_columnWatch) or wait at mines (AIC_fnc_mineHold), and it
         has no "AIC_noHC" group variable. Air,
@@ -60,6 +61,8 @@ private _gd = _cmd get "groupData";
 if (isNil "_gd" || { !(typeName _gd isEqualTo "HASHMAP") }) exitWith { 0 };
 private _queued = [_cmd] call AIC_fnc_queuedGroups;
 if !(_queued isEqualType createHashMap) then { _queued = createHashMap; };
+// vehicles whose way round the enemy is still being looked for (AIC_fnc_safeRoads)
+private _asked = (_cmd getOrDefault ["roadsAsked", []]) apply { _x get "group" };
 private _candidates = (_cmd getOrDefault ["groups", []]) select {
     private _rec = _gd get (hashValue _x);
     local _x
@@ -110,6 +113,10 @@ private _candidates = (_cmd getOrDefault ["groups", []]) select {
         }
     }
     && { isNull (_rec getOrDefault ["transport", grpNull]) }
+    // a truck drives after it (AIC_fnc_sendAfter): it is to get in any moment. A vehicle that waits for its way round
+    // the enemy would be told while it changes its machine
+    && { !("rideMeet" in _rec) }
+    && { !(_x in _asked) }
     && { !((_rec getOrDefault ["task", ""]) in ["TRANSPORT", "TRANSPORTED", "SUPPORT", "SUPPLY", "RESUPPLY", "TOW", "RTB", "RECON", "AMBUSH", "FEINT", "COVER", "SEARCH", "ESCORT", "LOOKOUT", "STAFF", "PURSUE", "CLEAR"]) }
     && {
         private _qe = _queued getOrDefault [hashValue _x, []];
@@ -231,6 +238,8 @@ private _moved = 0;
     [_grp, true] call AIC_fnc_garrisonPath;
     // (their automatic combat mode would stay off for good; AIC_fnc_postWatch lets them run again there)
     {[_x, false] call AIC_fnc_postRun} forEach (units _grp);
+    // (their lights would be off again once they are back here, also by day)
+    [units _grp] call AIC_fnc_lightsBack;
     // replicate AIC_noDynSim once on handover so hcLoop sees it
     if (_grp getVariable ["AIC_noDynSim", false]) then {
         _grp setVariable ["AIC_noDynSim", true, true];

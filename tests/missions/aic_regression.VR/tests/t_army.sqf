@@ -15,7 +15,8 @@ _base set ["owner", west];
 _base set ["isBase", true];
 private _town = [_c, _townPos, "ArmyTown", 300, 5, "MARKER"] call AIC_fnc_addObjective;
 _town set ["owner", east];
-private _empties = [[-1000, 2500], [0, 2500], [1000, 2500]] apply {
+// (in three directions: nobody sets out past a place thought empty before somebody has looked at it, t_walkin_way)
+private _empties = [[-3000, 3000], [-1000, 3000], [500, 2400]] apply {
     private _o = [_c, _x call AIC_T_at, format ["Empty%1", _x select 0], 200, 1, "MARKER"] call AIC_fnc_addObjective;
     _o set ["owner", sideUnknown];
     _o
@@ -93,3 +94,35 @@ private _n1 = { (_x get "task") == "ATTACK" && { (_x get "objective") == _tid } 
 _plan = ["OFFENSIVE", _est] call _fnc_plan;
 private _n2 = { (_x get "task") == "ATTACK" && { (_x get "objective") == _tid } } count _plan;
 [_id, _n1 > 0 && { _n2 == 0 }, format ["against %1 of our %2 power: %3 squads attack at aggression 1, %4 at 0.5", round _est, round _all, _n1, _n2]] call AIC_T_check;
+
+// garrisons off: nobody looks after the one told to hold, it defends where it stands
+(_c get "settings") set ["manageGarrisons", false];
+(_c get "settings") set ["aggression", 1];
+private _holdPos = getPosATL leader _hold;
+private _fnc_heldJobs = {
+    params ["_stance"];
+    (([_stance, 60] call _fnc_plan) select { (_x get "group") isEqualTo _hold }) apply { [_x get "task", _x get "objective", ((_x get "pos") distance2D _holdPos) < 60] }
+};
+private _jobs = ["OFFENSIVE", "BALANCED", "DEFENSIVE"] apply { [_x] call _fnc_heldJobs };
+[_id, _jobs isEqualTo [[["DEFEND", "", true]], [["DEFEND", "", true]], [["DEFEND", "", true]]], format ["without garrisons the one with AIC_hold defends where it stands (%1)", _jobs]] call AIC_T_check;
+
+// with them again: the enemy at a village near both posts, only the one not told to hold goes there
+(_c get "settings") set ["manageGarrisons", true];
+{
+    private _r = _gd get hashValue _x;
+    private _at = getPosATL leader _x;
+    { _r set _x } forEach [["home", ""], ["outpost", [_at select 0, _at select 1, 0]], ["task", "DEFEND"], ["objective", ""], ["taskPos", _at], ["taskTime", time - 1000]];
+} forEach [_far, _hold];
+private _hamlet = [_c, _holdPos vectorAdd [-500, 0, 0], "ArmyHamlet", 150, 1, "MARKER"] call AIC_fnc_addObjective;
+_hamlet set ["owner", west];
+private _threats = _c get "threats";
+_c set ["threats", [createHashMapFromArray [["pos", _holdPos vectorAdd [-500, 250, 0]], ["power", 30], ["count", 5], ["vel", [0, 0, 0]], ["newestSeen", time], ["contacts", []]]]];
+_plan = ["BALANCED", 60] call _fnc_plan;
+private _helps = (_plan findIf { (_x get "group") isEqualTo _far && { (_x get "task") in ["DEFEND", "REINFORCE"] } && { (_x get "objective") isEqualTo (_hamlet get "id") } }) >= 0;
+[_id, _helps && { (_plan findIf { (_x get "group") isEqualTo _hold }) < 0 }, format ["the enemy is at a village 500 m off: the squad on the other post helps (%1), the one with AIC_hold stays", _helps]] call AIC_T_check;
+_c set ["threats", _threats];
+
+// its home is lost: it does not go and take it back
+{ (_gd get hashValue _hold) set _x } forEach [["home", _tid], ["outpost", []], ["task", "DEFEND"], ["objective", _tid]];
+_plan = ["OFFENSIVE", 60] call _fnc_plan;
+[_id, (_plan findIf { (_x get "group") isEqualTo _hold && { (_x get "task") == "ATTACK" } }) < 0, "its home is lost: the one with AIC_hold does not attack it"] call AIC_T_check;

@@ -11,7 +11,7 @@
  *   AIC_fnc_supplyCycle leaves it alone.
  *   Kinds: "CONVOY" (AIC_fnc_convoyCycle), "EVAC" (AIC_fnc_woundedCycle),
  *   "AMMO" (AIC_fnc_squadAmmoCycle), "PRISONERS" (AIC_fnc_surrenderCycle),
- *   "AHEAD" (AIC_fnc_ridesAhead).
+ *   "AHEAD" (AIC_fnc_ridesAhead), "MEET" (AIC_fnc_meetDrive).
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -44,6 +44,8 @@ if ((leader _grp) isNotEqualTo _drv) then {[_grp, "selectLeader", _drv] call AIC
 [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
 [_grp, "setSpeedMode", "NORMAL"] call AIC_fnc_do;
 private _road = [_pos, _radius * 0.8] call AIC_fnc_roadPos;
+// (a meeting place out of the enemy's view, but the road beside it is not: setting "hiddenPickup")
+if (_kind isEqualTo "MEET" && {[_cmd, _road] call AIC_fnc_placeSees}) then {_road = _pos};
 private _to = [_road select 0, _road select 1, 0];
 private _errand = createHashMapFromArray [["kind", _kind], ["pos", [_pos select 0, _pos select 1, 0]], ["radius", _radius], ["since", time]];
 {_errand set _x} forEach _more;
@@ -65,6 +67,10 @@ _wp setWaypointCompletionRadius 20;
     ["supplyTarget", objNull], ["supplyWp", _wp select 1], ["supplyArrive", -1], ["errand", _errand]
 ];
 _rec deleteAt "parkTry";
+// (to notice one that is lost: AIC_fnc_errandPause)
+if (_kind in ["EVAC", "AHEAD", "MEET"]) then {
+    (_cmd getOrDefault ["errandsOut", createHashMap, true]) set [hashValue _grp, [_kind, (_errand getOrDefault ["squads", []]) param [0, _errand get "pos"], _truck, _grp]];
+};
 private _via = _errand getOrDefault ["via", []];
 if (_via isEqualTo []) then {
     [_cmd, _grp, _to, [], "supplyWp"] call AIC_fnc_safeRoads;

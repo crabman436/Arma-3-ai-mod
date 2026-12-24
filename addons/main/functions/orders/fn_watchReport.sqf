@@ -12,8 +12,11 @@
  *   gathers there) and not in a place that is the enemy's. Fewer men are left to the sentries
  *   (AIC_fnc_sentryWatch). Lookouts also report anybody who comes towards
  *   the place or is nearer to it than they are, a single man too.
- *     Only that one place is alarmed, AIC_WATCH_AGAIN s after its last alarm
- *   at the earliest, and for the same enemy group again only after
+ *     Only that one place is alarmed. For AIC_WATCH_AGAIN s after an alarm,
+ *   whoever gave it, an enemy within AIC_WATCH_SIDE m of the one it was about
+ *   is no news; one on another side is, AIC_ALARM_REPEAT s after the last
+ *   alarm from here (objective key "watchAlarm") at the earliest.
+ *   For the same enemy group they give it again only after
  *   AIC_WATCH_SAME s or when it has come AIC_WATCH_CLOSER m nearer (objective
  *   key "watchTold": enemy group -> [time, distance to the place]). The
  *   commander gets this report at once (record "reports",
@@ -31,6 +34,8 @@
  *   5: STRING  - (optional) who it is, for the log ("%1" = the group)
  *   6: NUMBER  - (optional) lookouts: how far (m) from the middle of the place
  *                they are; 0 (default) = no lookouts
+ *   7: ARRAY   - (optional) which men of the group look through field
+ *                glasses, [] (default) = the one who has them
  *
  * Returns:
  *   ARRAY - [alarm raised (BOOL), distance (m) to the nearest enemy on the
@@ -49,7 +54,8 @@ params [
     ["_towards", [], [[]]],
     ["_for", 4, [0]],
     ["_who", "group %1", [""]],
-    ["_out", 0, [0]]
+    ["_out", 0, [0]],
+    ["_eyes", [], [[]]]
 ];
 
 private _pos = _obj getOrDefault ["pos", []];
@@ -69,7 +75,7 @@ private _rows = if (local _group) then {
 };
 if (_for > 0) then {
     // (not known to the men yet in this moment)
-    _rows append (([_group, _side, _towards, _for] call AIC_fnc_scanGround) apply {[getPosATL _x, "", side group effectiveCommander _x, 0, _x, 0]});
+    _rows append (([_group, _side, _towards, _for, _eyes] call AIC_fnc_scanGround) apply {[getPosATL _x, "", side group effectiveCommander _x, 0, _x, 0]});
 };
 if (_rows isEqualTo []) exitWith {[false, 1e6]};
 
@@ -104,21 +110,28 @@ private _data = [];  // [target, position, key]
         _found pushBack [_d, _i];
     };
 } forEach _rows;
+if ((time - (_obj getOrDefault ["alarmTime", -1e6])) <= ([AIC_ALARM_REPEAT, AIC_WATCH_AGAIN] select _early)) then {
+    // (a man seen in the north is no reason to keep quiet about a force in the south)
+    private _at = _obj getOrDefault ["alarmPos", []];
+    _found = if (!_early || {count _at < 2} || {(time - (_obj getOrDefault ["watchAlarm", -1e6])) <= AIC_ALARM_REPEAT}) then {[]} else {
+        _found select {(((_data select (_x select 1)) select 1) distance2D _at) > AIC_WATCH_SIDE}
+    };
+};
 if (_found isEqualTo []) exitWith {[false, _nearest]};
-if ((time - (_obj getOrDefault ["alarmTime", -1e6])) <= ([AIC_ALARM_REPEAT, AIC_WATCH_AGAIN] select _early)) exitWith {[false, _nearest]};
 
 private _told = _obj getOrDefault ["watchTold", createHashMap, true];
-private _isNew = (_found findIf {
+private _new = _found select {
     _x params ["_d", "_i"];
     (_told getOrDefault [(_data select _i) select 2, [-1e6, 1e6]]) params ["_at", "_was"];
     (time - _at) > AIC_WATCH_SAME || {_early && {_d < _was - AIC_WATCH_CLOSER}}
-}) >= 0;
-if (!_isNew) exitWith {[false, _nearest]};
+};
+if (_new isEqualTo []) exitWith {[false, _nearest]};
 
 {
     if ((time - ((_told get _x) select 0)) > AIC_WATCH_SAME) then {_told deleteAt _x};
 } forEach (keys _told);
-_found sort true;
+// (the alarm is for the nearest of those who are news)
+_new sort true;
 private _reports = ((_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _group, createHashMap]) getOrDefault ["reports", createHashMap, true];
 {
     _x params ["_d", "_i"];
@@ -126,9 +139,10 @@ private _reports = ((_cmd getOrDefault ["groupData", createHashMap]) getOrDefaul
     _told set [_key, [time, _d min ((_told getOrDefault [_key, [0, 1e6]]) select 1)]];
     if (_early) then {_reports set [hashValue group effectiveCommander _t, [time, time]]};
 } forEach _found;
-(_data select ((_found select 0) select 1)) params ["_first", "_where"];
+(_data select ((_new select 0) select 1)) params ["_first", "_where"];
+_obj set ["watchAlarm", time];
 [
-    _cmd, _group, _obj, _where, (_found select [0, 3]) apply {(_data select (_x select 1)) select 0},
-    format ["%1 see %2 %3 m out", format [_who, groupId _group], typeOf _first, round ((_found select 0) select 0)]
+    _cmd, _group, _obj, _where, (_new select [0, 3]) apply {(_data select (_x select 1)) select 0},
+    format ["%1 see %2 %3 m out", format [_who, groupId _group], typeOf _first, round ((_new select 0) select 0)]
 ] call AIC_fnc_raiseAlarm;
 [true, _nearest]

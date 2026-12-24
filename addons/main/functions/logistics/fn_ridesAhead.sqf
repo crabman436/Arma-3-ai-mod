@@ -9,7 +9,9 @@
  *      it is there sooner than on foot, with the way of the vehicle to it and the
  *      time to get in (AIC_fnc_rideFaster). Not in a fight. The same for squads from
  *      the rear on their way to the next place after a loss (AIC_fnc_garrisonStatus,
- *      "secondLine"), who walked because every truck was out. Before them all the squads
+ *      "secondLine"), who walked because every truck was out. With setting "walkFirst"
+ *      they do not stand until it is there (AIC_fnc_sendAfter); the trucks that drive after
+ *      a squad are followed up first of all (AIC_fnc_meetCycle). Before them all the squads
  *      that help a place of ours under attack (AIC_fnc_helpWanted), the one that can
  *      be there first; nobody else is picked up in a cycle in which one of them is.
  *   2. To the squads. As soon as it is known that squads will soon be sent on (the
@@ -39,15 +41,19 @@ params [["_cmd", createHashMap, [createHashMap]]];
 
 if (!isServer || {count _cmd == 0}) exitWith {0};
 private _side = _cmd getOrDefault ["side", sideUnknown];
+// trucks that drive after a squad already
+[_cmd] call AIC_fnc_meetCycle;
 private _records = (values (_cmd getOrDefault ["groupData", createHashMap])) select {_x isEqualType createHashMap && {!isNull (_x getOrDefault ["group", grpNull])}};
 private _on = ([_cmd, "ridesForAttack"] call AIC_fnc_getSetting) isEqualTo true && {([_cmd, "useTransport"] call AIC_fnc_getSetting) isEqualTo true};
 private _soon = _on && {[_cmd, true] call AIC_fnc_ridesWanted};
 private _for = (_cmd getOrDefault ["ridesNeed", [-1]]) select 0;
 ([_cmd] call AIC_fnc_helpWanted) params ["_helpers", "_places"];
 private _sent = 0;
+private _min = [_cmd, "transportMinDistance"] call AIC_fnc_getSetting;
 
 // ---------------------------------------------------------------- trucks that wait with a squad
 private _posted = []; // where they are, or drive to
+[_cmd] call AIC_fnc_errandPause;
 {
     private _errand = _x getOrDefault ["errand", createHashMap];
     if ((_errand getOrDefault ["kind", ""]) isNotEqualTo "AHEAD") then {continue};
@@ -81,15 +87,23 @@ private _fnc_onFoot = {
     private _l = [_r get "group", false] call AIC_fnc_groupLeader;
     !isNull _l && {isNull objectParent _l} && {(_r getOrDefault ["type", ""]) isEqualTo "INF"} && {(_r getOrDefault ["cache", []]) isEqualTo []}
 };
+// (nobody is picked up in view of a place the enemy holds: setting "hiddenPickup")
+private _fnc_inView = {[_cmd, getPosATL ([_this get "group", false] call AIC_fnc_groupLeader)] call AIC_fnc_placeSees};
 private _fnc_pickUp = {
     params ["_rec", "_left"];
     private _g = _rec get "group";
     private _l = [_g, false] call AIC_fnc_groupLeader;
     private _pos = _rec get "taskPos";
-    private _by = [_cmd, _g, _pos, {alive _x} count (units _g)] call AIC_fnc_findTransport;
+    private _dest = _rec getOrDefault [["taskPos", "stagePos"] select ((_rec getOrDefault ["staged", false]) isEqualTo true), _pos];
+    // (the one that came for it was lost here)
+    if ([_cmd, "MEET", getPosATL _l] call AIC_fnc_errandPause) exitWith {};
+    private _by = [_cmd, _g, _pos, _rec getOrDefault ["objective", ""]] call AIC_fnc_meetTruck;
+    if (isNull _by) then {_by = [_cmd, _g, _pos, {alive _x} count (units _g)] call AIC_fnc_findTransport};
     if (isNull _by) exitWith {};
     private _v = [[_by, false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
     if !([_v, _l, _left] call AIC_fnc_rideFaster) exitWith {};
+    // (it marches on until the truck is near)
+    if ([_cmd, _by, _g, _rec get "task", _pos, _rec getOrDefault ["objective", ""], _dest, true] call AIC_fnc_sendAfter) exitWith {if ("rideMeet" in _rec) then {_sent = _sent + 1}};
     private _way = _v distance2D _l;
     // (a ride that is refused is not tried again every cycle: each time the squad gets its order anew)
     _rec set ["aheadTried", time];
@@ -103,7 +117,7 @@ private _fnc_pickUp = {
     // (the search costs time, and when these find none the others hardly will)
     if (_sent >= 2 || {_forEachIndex > 3}) then {break};
     [(_cmd get "groupData") get (_x select 1), _x select 0] call _fnc_pickUp;
-} forEach _helpers;
+} forEach (_helpers select {!(((_cmd get "groupData") get (_x select 1)) call _fnc_inView)});
 private _waiting = (_records findIf {(time - ((_x getOrDefault ["rideWait", []]) param [1, -1e6])) < (3 * AIC_WAVE_RETRY + 30)
     && {!((_x get "rideWait") param [4, false])}}) >= 0; // (not one that only sets out later)
 // (no vehicle that is free now suits the help: the others may have it)
@@ -116,26 +130,31 @@ if (_sent == 0 && {!_waiting} && {!("gather" in (_cmd getOrDefault ["operation",
         (_r getOrDefault ["task", ""]) isEqualTo "DEFEND" && {(_r getOrDefault ["brokenUntil", -1]) <= time} && {!("recover" in _r)}
             && {((_garrisons getOrDefault [_r getOrDefault ["objective", ""], createHashMap]) getOrDefault ["secondLine", 0]) > 0}
     };
+    // (it had to get out of the enemy's view first, wherever it goes: setting "hiddenPickup")
+    private _fnc_later = {
+        params ["_r"];
+        "hiddenFirst" in _r && {(_r getOrDefault ["task", ""]) in ["ATTACK", "REINFORCE", "DEFEND"]} && {(_r getOrDefault ["brokenUntil", -1]) <= time}
+    };
     {
-        if (!((_x getOrDefault ["task", ""]) isEqualTo "ATTACK" && {(_x get "group") getVariable ["AIC_marching", false]} || {[_x] call _fnc_toLine}) || {!([_x] call _fnc_onFoot)}
+        if (!((_x getOrDefault ["task", ""]) isEqualTo "ATTACK" && {(_x get "group") getVariable ["AIC_marching", false]} || {[_x] call _fnc_toLine} || {[_x] call _fnc_later}) || {!([_x] call _fnc_onFoot)}
             || {(time - (_x getOrDefault ["lastEngaged", -1e6])) < 60} || {(time - (_x getOrDefault ["rideAbortTime", -1e6])) < AIC_RIDE_ABORT_COOLDOWN}
-            || {"roadWalk" in _x} || {(_x getOrDefault ["overwatch", false]) isEqualTo true} || {(time - (_x getOrDefault ["aheadTried", -1e6])) < AIC_RIDE_ABORT_COOLDOWN}) then {continue};
+            || {"roadWalk" in _x} || {"rideMeet" in _x} || {(_x getOrDefault ["overwatch", false]) isEqualTo true} || {(time - (_x getOrDefault ["aheadTried", -1e6])) < AIC_RIDE_ABORT_COOLDOWN}) then {continue};
         private _to = _x getOrDefault [["taskPos", "stagePos"] select ((_x getOrDefault ["staged", false]) isEqualTo true), []];
         if (!(_to isEqualType []) || {count _to < 2}) then {continue};
         private _left = ([_x get "group", false] call AIC_fnc_groupLeader) distance2D _to;
-        if (_left > AIC_AHEAD_LEFT) then {_march pushBack [_left, _forEachIndex]};
+        // (those who recover go home: after everybody else)
+        if (_left > ([AIC_AHEAD_LEFT, _min] select ([_x] call _fnc_later)) && {!(_x call _fnc_inView)}) then {_march pushBack [parseNumber !("recover" in _x), _left, _forEachIndex]};
     } forEach _records;
     _march sort false;
     {
         if (_sent >= 2 || {_forEachIndex > 3}) then {break};
-        [_records select (_x select 1), _x select 0] call _fnc_pickUp;
+        [_records select (_x select 2), _x select 1] call _fnc_pickUp;
     } forEach _march;
 };
 
 // ---------------------------------------------------------------- to the squads that go next
 private _op = _cmd getOrDefault ["operation", createHashMap];
 private _forHelp = _places isNotEqualTo [];
-private _min = [_cmd, "transportMinDistance"] call AIC_fnc_getSetting;
 private _squads = []; // [m, index, where, the place they go to]
 if (_forHelp) then {
     // an own place is attacked: the squads next to it are sent there soon
@@ -158,7 +177,7 @@ if (_forHelp) then {
     private _aimPos = ([_cmd, _aim] call AIC_fnc_getObjective) getOrDefault ["pos", []];
     if (count _aimPos < 2) exitWith {};
     {
-        if (!((_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND", "PATROL"]) || {!((_x getOrDefault ["opReserve", false]) isEqualTo true) && {(_x getOrDefault ["consolidateUntil", -1]) <= time}}
+        if (!((_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND", "PATROL"]) || {!((_x getOrDefault ["opReserve", false]) isEqualTo true) && {((_x getOrDefault ["consolidateUntil", -1]) max (_x getOrDefault ["rests", -1])) <= time}}
             || {!([_x] call _fnc_onFoot)}) then {continue};
         private _p = getPosATL ([_x get "group", false] call AIC_fnc_groupLeader);
         private _m = _p distance2D _aimPos;
@@ -173,7 +192,7 @@ private _trucks = [];
 {
     if (!((_x getOrDefault ["transportOnly", false]) isEqualTo true) || {!((_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND", "RTB"])} 
         || {[(_x getOrDefault ["aheadFor", -1]) isEqualTo _for, (time - (_x getOrDefault ["aheadHelp", -1e6])) < AIC_AHEAD_AGAIN] select _forHelp}
-        || {"recover" in _x} || {(_x getOrDefault ["role", ""]) isEqualTo "QRF"} || {(_x get "group") getVariable ["AIC_exclude", false]}) then {continue};
+        || {"recover" in _x} || {(_x getOrDefault ["role", ""]) isEqualTo "QRF"} || {!([_x get "group"] call AIC_fnc_mayTake)}) then {continue};
     private _g = _x get "group";
     private _v = [[_g, false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
     if (isNull _v || {!(_v isKindOf "LandVehicle")} || {!alive _v} || {!canMove _v} || {(fuel _v) < AIC_RIDE_MIN_FUEL} || {!alive (driver _v)}
@@ -189,9 +208,10 @@ private _trucks = [];
     _k = _trucks findIf {((_x select 1) distance2D _p) < AIC_AHEAD_NEAR};
     if (_k >= 0) then {_trucks deleteAt _k; continue};
     if (_trucks isEqualTo []) then {break};
-    if (([_cmd, _p, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []) then {continue};
+    if (([_cmd, _p, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo [] || {[_cmd, _p] call AIC_fnc_placeSees} || {[_cmd, "AHEAD", _p] call AIC_fnc_errandPause}) then {continue};
     private _order = [];
-    {_order pushBack [(_x select 1) distance2D _p, _forEachIndex]} forEach _trucks;
+    {if !([_cmd, _x select 0, _p] call AIC_fnc_roadClosed) then {_order pushBack [(_x select 1) distance2D _p, _forEachIndex]}} forEach _trucks;
+    if (_order isEqualTo []) then {continue};
     _order sort true;
     (_order select 0) params ["_way", "_n"];
     if (_way > AIC_AHEAD_FAR) then {continue};

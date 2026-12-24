@@ -23,6 +23,8 @@ createHashMapFromArray [
     ["loopInterval", 30],
     // s: so much of the first cycle's orders in one go, then a frame for everybody else (0: all in one frame)
     ["openingSlice", 0.05],
+    // s of its own a cycle has in each frame, apart from the 3 ms all scripts share (0: none, it shares them)
+    ["cycleSlice", 0],
     ["aggression", 0.5],
     ["retreatThreshold", 0.3],
     ["reserveRatio", 0.2],
@@ -32,6 +34,8 @@ createHashMapFromArray [
     ["objectiveRadius", 300],
     ["maxAutoObjectives", 12],
     ["excludePlayerGroups", true],
+    // a squad in which a Zeus controls a man himself counts as one with a player (AIC_fnc_zeusMen)
+    ["leaveZeusMen", true],
     // s a squad is left alone after its player was last seen in it: he may be waiting for his respawn
     ["playerSquadWait", 120],
     // groups handed to connected headless clients (AIC_fnc_hcBalance)
@@ -63,12 +67,39 @@ createHashMapFromArray [
     // --- logistics: garrisons
     ["manageGarrisons", true],
     ["garrisonPerPriority", 8],
+    // an army too small to guard every place guards the most important ones only (AIC_fnc_garrisonStatus)
+    ["garrisonsFitArmy", true],
     ["garrisonMovesPerCycle", 2],
+    // so many squads hold a place for each one that patrols round it, the first patrol goes out from three
+    // squads on (AIC_fnc_mayPatrol); 0: one patrol for each squad that holds it, from eight squads on one for three
+    ["garrisonPatrols", 3],
     ["garrisonManStatics", true],
     // in a place that stands to, a static weapon whose gunner is dead or gone gets another man, and the
     // men for the guns come from different squads (AIC_fnc_manGuns); off: it stays empty until a squad
     // takes up its positions anew
     ["keepGunsManned", true],
+    // after two men hit at the same static weapon within five minutes nobody is sent to it for so many
+    // seconds, unless the one who shot them is known to be out or the attack is over (AIC_fnc_deadlyGun); 0: off
+    ["gunLossPause", 300],
+    // a place that gives squads away gives those without posts first (AIC_fnc_postsHeld), a patrol comes in
+    // when fewer squads hold the place than patrol round it, a squad that turned round for an attack keeps
+    // its new posts, and a gun without a man gets one when it is quiet too; off: distance and kind decide
+    // who goes, and the posts of those who left stay empty
+    ["keepPosts", true],
+    // in a place just taken the garrison mans the static weapons the enemy left behind (AIC_fnc_manGuns) and
+    // digs in once it is not in a fight and no enemy close to it has been seen for two minutes
+    // (AIC_fnc_fortifyCycle); off: his guns stand
+    // empty until they are replaced, and digging in waits until the last enemy seen is forgotten (five minutes)
+    ["takeOver", true],
+    // the garrison of a place just taken is named at once: two to four whole squads of those already in it, by
+    // its size and by what stands near. They stay until it is dug in (15 minutes at most) and take the posts and
+    // the enemy's guns, all others are free for the next attack from the first minute and take no posts
+    // (AIC_fnc_settleIn); off: everybody who took it takes posts there for three minutes, then most leave
+    ["settleIn", true],
+    // one IFV or tank of those that took a place stays with its garrison for 15 minutes, two if three or more are
+    // there (AIC_fnc_settleArmour, needs settleIn). Off: in the one long battle looked at two stayed anyway, and it takes
+    // them from the reserve of the next attack
+    ["settleArmour", false],
     // every vehicle of a garrison gets a post of its own at the approaches
     // of the place (AIC_fnc_garrisonVehicles); off: the group holds one
     // road spot on the threatened side
@@ -150,12 +181,29 @@ createHashMapFromArray [
     // minutes, and goes with half of what the planner asked for at least (AIC_fnc_assaultCycle);
     // off: only rides are waited for
     ["waitForRest", true],
+    // a squad that gets a truck sets off at once on foot and is picked up on the march, instead of
+    // standing until the truck is there or one is free (AIC_fnc_sendAfter)
+    ["walkFirst", true],
+    // nobody waits for a vehicle or gets in where a place the enemy is known to hold looks on: the
+    // squad goes on foot until it is out of its sight and is picked up there (AIC_fnc_placeSees)
+    ["hiddenPickup", true],
+    // those who would be at the assembly area long before the others set out later, own vehicles
+    // above all, and vehicles wait there out of sight of the place (AIC_fnc_setOutLater);
+    // off until it has been compared in whole battles
+    ["arriveTogether", false],
     // the attacks of an operation start together, and squads that come by helicopter land
     // when their assault starts (AIC_fnc_hHour, AIC_fnc_airHold)
     ["hHour", true],
     // help that would be too late for a place, or finds it lost, gathers outside and goes in
     // together; off: every group goes on by itself (AIC_fnc_helpCycle)
     ["helpTogether", true],
+    // vehicles set squads down behind the assembly area as seen from the place that is attacked, and
+    // the assembly area is not moved nearer to it for the sake of cover; off: on the side the vehicle
+    // comes from, which can be the edge of the place (AIC_fnc_dropBehind, AIC_fnc_assaultFor)
+    ["dropBehind", true],
+    // vehicles set squads down apart from each other, out of the enemy's view if they can, and not where
+    // shells have just killed men of ours: one on its way there stops short (AIC_fnc_dropApart, AIC_fnc_dropShort)
+    ["dropsApart", true],
     // the enemy's main base is known from the map, not who is in it: lookouts, ambushes and guns look that
     // way from the start, and nobody drives past it (AIC_fnc_enemyBases)
     ["knowEnemyBases", true],
@@ -163,6 +211,10 @@ createHashMapFromArray [
     // as the lost garrison had (AIC_fnc_garrisonStatus, AIC_fnc_garrisonCycle); off: each place asks
     // for itself, for the enemies seen near it
     ["secondLine", true],
+    // up to four squads that quiet places can spare wait about 1200 m behind the place in front and go
+    // in at once when it will not hold; the reserve of an operation also helps places near the one it
+    // waits at (AIC_fnc_nearReserve, AIC_fnc_allocateForces). Off until battles have shown what it is worth
+    ["nearReserve", false],
     // a place that was lost is thought to be held by at least what its garrison had, until a scout
     // has looked at it, and one is sent before the counter-attack (AIC_fnc_lostTo,
     // AIC_fnc_allocateForces); off: the counter-attack is sized for the few enemies seen there
@@ -179,6 +231,13 @@ createHashMapFromArray [
     // garrison, and set out when the time is over (AIC_fnc_briefHolders, AIC_fnc_queueOrder);
     // off: the delay of their order begins only then
     ["briefWhileHolding", true],
+    // on, with briefWhileHolding: a fresh squad still outside a place just taken goes on at once when those
+    // inside are the garrison it wants (AIC_fnc_briefHolders); off: it walks in first and holds it too,
+    // unless settleIn has named the garrison
+    ["passTheTown", false],
+    // on: what no place needs joins the attacks, the share kept back from them is measured by what the
+    // places held want as garrison (AIC_fnc_allocateForces); off: it is a fixed share of the army
+    ["spareTroopsAttack", false],
     // the towns in front are attacked before those behind them (AIC_fnc_operationCycle)
     ["frontTownsFirst", true],
     // a feint at another place while the main attack forms up (AIC_fnc_feintCycle)
@@ -207,13 +266,25 @@ createHashMapFromArray [
     ["safeRoads", true],
     // tanks, APCs and gun cars do not drive past another enemy place to an attack when every road leads there (AIC_fnc_safeRoads)
     ["shutRoads", true],
+    // squads on foot go round the places the enemy is known to hold (AIC_fnc_walkRound)
+    ["walkRound", true],
+    // attacks assemble on a side that is reached without coming past other places the enemy holds (AIC_fnc_assaultFor)
+    ["safeAssembly", true],
+    // drives that can wait do when every road leads past the enemy, armed vehicles wait where none of
+    // his places can see them, and roads keep farther away from his main bases (AIC_fnc_safeRoads)
+    ["safeWaiting", true],
     ["useVehicleParks", true],
     ["spreadParking", true],
     // vehicles stuck on small things back off or are set beside them (AIC_fnc_freeVehicles)
     ["freeStuckVehicles", true],
     ["supplyPoints", true],
+    // a vehicle that is to be repaired and can be joins no new attack before (AIC_fnc_repairFirst)
+    ["repairBeforeAttack", true],
     // a plane on the ground without a job stays parked (AIC_fnc_rearmCycle)
     ["planesWait", true],
+    // a gunship that is badly hit, out of ammunition or low on fuel breaks off and goes
+    // home at once; off: it circles until ten minutes after its order (AIC_fnc_monitorOrders)
+    ["gunshipsGoHome", true],
     ["vehicleRecovery", true],
     // --- logistics: digging in at held places (AIC_fnc_fortifyCycle)
     ["fortifyObjectives", true],
@@ -230,7 +301,14 @@ createHashMapFromArray [
     ["useTransport", true],
     ["splitPassengers", true],
     ["dynamicSquads", true],
+    // teams of a squad that was split for an attack are one squad again soon after the place is taken
+    // (AIC_fnc_teamCycle, needs "dynamicSquads"), and the next attack goes to full squads before those
+    // that have become small, and not to one team without the other near by (AIC_fnc_allocateForces); off: a team
+    // counts as any squad, and they merge minutes later
+    ["wholeSquads", true],
     ["useSupplyTrucks", true],
+    // a place of its own for each truck beside an aircraft, slowly there and away (AIC_fnc_apronStop, AIC_fnc_apronWatch)
+    ["carefulTrucks", true],
     // ammunition trucks drive to mortars that run out of high explosive or smoke (AIC_fnc_mortarNeeds)
     ["supplyMortars", true],
     // bases have a store of fuel, ammunition, spare parts and men; convoys fill it
@@ -291,9 +369,10 @@ createHashMapFromArray [
     // guns that fired are located and shelled by the enemy's guns, so they
     // change position after every mission (AIC_fnc_moveGuns, AIC_fnc_counterBattery)
     ["gunsMove", true],
-    // at once, and not only after the smoke for the assault they have prepared (AIC_fnc_moveGuns).
-    // Off: with nobody at the guns that assault no longer waits until the last shells are down
+    // at once, and not only after the smoke for the assault they have prepared (AIC_fnc_moveGuns)
     ["gunsLeaveAtOnce", false],
+    // the last shells are kept for the fire before an assault that is forming up (AIC_fnc_gunReserve)
+    ["gunsKeepReserve", true],
     // a team from a place near the enemy lies in wait at the road he would come
     // by, an engineer among them mines it (AIC_fnc_ambushCycle)
     ["ambushes", true],
@@ -322,8 +401,9 @@ createHashMapFromArray [
     ["blackout", true],
     ["handFlares", true],
     ["useQRF", true],
-    // a base keeps a quick-reaction force only while this many motorised /
-    // mechanised groups are at home there: a lone APC joins the attacks instead
+    // a base keeps a quick-reaction force only while this many motorised, mechanised
+    // or tank groups are at home there: a lone APC joins the attacks instead. The
+    // force itself is never a tank
     ["qrfMinVehicleGroups", 2],
     // and it keeps the job for this long (s) once it has it, also when some of them leave (0 = not)
     ["qrfKeepTime", 600],
@@ -338,6 +418,10 @@ createHashMapFromArray [
     // their neighbours, and small remnants become one squad there (AIC_fnc_rallySpot,
     // AIC_fnc_coverRetreat, AIC_fnc_joinRemnants)
     ["fallBackTogether", true],
+    // a broken squad that is fit again at the rally spot is used from there, one whose place has
+    // fallen meanwhile goes to its other half there, and nobody waits for a ride over the last
+    // 800 m to the edge of the base (AIC_fnc_backToFight, AIC_fnc_recoverCycle; needs "recoverBroken")
+    ["backInTheFight", true],
     // men sent out from their squad (ambush, lookouts) who have had enough go back to it
     // instead of falling back on their own (AIC_fnc_teamGoesHome)
     ["teamsGoHome", true],

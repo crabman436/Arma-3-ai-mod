@@ -66,7 +66,10 @@
             the choice.
           - Ground vehicle: 200-400 m short (400 m if threatened, else
             250 m, same rule as above; never more than 40 % of the trip),
-            road-snapped.
+            road-snapped. From an assembly area: behind it, as seen from the
+            place that is attacked (setting "dropBehind", AIC_fnc_dropBehind).
+            With setting "dropsApart" apart from other drops and from places
+            that were just shelled (AIC_fnc_dropApart).
           - All: on the side they come from, or up to 90 degrees round when
             that is within AIC_PLACE_KEEP_OFF m of another place the enemy
             holds (AIC_fnc_enemyPlaces). A ground vehicle also drives round
@@ -393,7 +396,8 @@ if (_isPlane) then {
     _pickupLz = createVehicle ["Land_HelipadEmpty_F", _pickupPos, [], 0, "CAN_COLLIDE"];
 } else {
     _pickupPos = [_cPos, 80] call AIC_fnc_roadPos;
-    if (surfaceIsWater _pickupPos) then { _pickupPos = _cPos; };
+    // (that road may be in view of a place the enemy holds when the squad is not: setting "hiddenPickup")
+    if (surfaceIsWater _pickupPos || { [_cmd, _pickupPos] call AIC_fnc_placeSees }) then { _pickupPos = _cPos; };
     // an attack that has not begun: at the loading place, with the others
     private _assault = (_cmd getOrDefault ["assaults", createHashMap]) getOrDefault [_objective, createHashMap];
     if (_finalTask isEqualTo "ATTACK" && { ([_cmd, "orderOfMarch"] call AIC_fnc_getSetting) isEqualTo true }
@@ -554,6 +558,11 @@ if (_isPlane) then {
     };
 } else {
     private _short = ((if (_threatened) then { AIC_DROP_OFFSET_GROUND_THREAT } else { AIC_DROP_OFFSET_GROUND }) min (_trip * 0.4)) max 0;
+    // to an assembly area: behind it as seen from the place, not towards a pickup beside or beyond that
+    if (_finalTask isEqualTo "ATTACK" && { (_dest distance2D _finalPos) >= 300 }
+        && { ([_cmd, "dropBehind"] call AIC_fnc_getSetting) isEqualTo true }) exitWith {
+        _dropPos = [_cmd, _dest, _finalPos, _pickupPos, _short, _objective] call AIC_fnc_dropBehind;
+    };
     private _p = _dest getPos [_short, _dirBack];
     _p = [_p select 0, _p select 1, 0];
     private _r = [_p, 120] call AIC_fnc_roadPos;
@@ -568,6 +577,11 @@ if (_isPlane) then {
     _dropPos = _p;
 }; };
 _dropPos = [_dropPos select 0, _dropPos select 1, 0];
+if (!_isPlane && { !_isHeli }) then {
+    // apart from the other rides' drops (and no nearer to the place than its assembly area, or than it was)
+    private _staged = _finalTask isEqualTo "ATTACK" && { (_dest distance2D _finalPos) >= 300 };
+    _dropPos = [_cmd, _tGroup, _dropPos, [_dest, _finalPos] select _staged, [-1, _dest distance2D _finalPos] select _staged, _objective] call AIC_fnc_dropApart;
+};
 
 // ---------------------------------------------------------------- orders
 [_cmd, _tGroup, false] call AIC_fnc_setGroupSim;
@@ -699,7 +713,7 @@ _tRec set ["paradrop", _isPlane];
 _tRec set ["paraLanding", false];
 _tRec deleteAt "ropeBusy";
 _tRec deleteAt "ropeTime";
-{ _tRec deleteAt _x; } forEach ["airSince", "airFlight", "airGone", "airCheck", "airStart"];
+{ _tRec deleteAt _x; } forEach ["airSince", "airFlight", "airGone", "airCheck", "airStart", "airHour", "airOff", "airAttack"];
 _tRec set ["airVia", _airVia];
 _tRec set ["dzRunIn", +_runIn];
 _tRec set ["lastPos", getPosATL _tLeader];

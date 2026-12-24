@@ -30,6 +30,10 @@
  *   enemy, and a lost base is never put off. And an attack on a place whose
  *   holder nobody knows (a squad that was to walk in, say) is under way only
  *   once it has gone in.
+ *   A place where nobody was seen gets no operation, one squad walks in; but
+ *   with nothing else to attack (every battle starts like that) the best one is
+ *   the main attack, as in AIC_fnc_buildTargets, and the opening plan sends the
+ *   whole force there at once.
  *   Reserve: goes in where it goes well (a group inside the place or a block
  *   cleared, with few losses in that attack), else to the main attack
  *   AIC_OP_RESERVE_WAIT s after its first contact; not once losses near the
@@ -59,7 +63,7 @@
  *   any reserve.
  *   The operation ends when
  *     "taken"   - the main objective is ours,
- *     "losses"  - the share of its men lost passes AIC_OP_LOSS_LOW (aggression
+ *     "losses"  - the share of its men lost (dead, badly wounded, prisoners) passes AIC_OP_LOSS_LOW (aggression
  *                 0) to AIC_OP_LOSS_HIGH (1), with AIC_OP_LOSS_MEN or more
  *                 sent: its assaults are called off (assault "callOff",
  *                 AIC_fnc_assaultCycle),
@@ -179,11 +183,13 @@ private _fnc_baseLost = {
     }) >= 0
 };
 
+// a man (_x) lost to the operation: dead, badly wounded (one back on his feet counts again) or a prisoner, as in AIC_fnc_feintCycle
+private _fnc_isLost = {!alive _x || {(_x getVariable ["AIC_down", -1]) >= 0} || {_x getVariable ["AIC_prisoner", false]}};
 // how an attack goes: [progress 0..1, share of its men lost, somebody is in]
 private _fnc_state = {
     params ["_id"];
     private _men = (_op get "men") getOrDefault [_id, []];
-    private _lost = if (_men isEqualTo []) then {0} else {({!alive _x || {_x getVariable ["AIC_prisoner", false]}} count _men) / (count _men)};
+    private _lost = if (_men isEqualTo []) then {0} else {(_fnc_isLost count _men) / (count _men)};
     private _obj = _byId getOrDefault [_id, createHashMap];
     if (count _obj == 0) exitWith {[0, _lost, false]};
     if ([_id] call _fnc_ours) exitWith {[1, _lost, true]};
@@ -193,9 +199,9 @@ private _fnc_state = {
     private _cleared = count (_assault getOrDefault ["cleared", []]);
     private _pos = _obj get "pos";
     private _radius = _obj getOrDefault ["radius", 300];
-    private _alive = _men select {alive _x};
-    private _in = {(_x distance2D _pos) < _radius} count _alive;
-    private _share = if (_alive isEqualTo []) then {0} else {_in / (count _alive)};
+    private _fit = _men select {!(call _fnc_isLost)};
+    private _in = {(_x distance2D _pos) < _radius} count _fit;
+    private _share = if (_fit isEqualTo []) then {0} else {_in / (count _fit)};
     private _progress = if (_blocks > 0) then {(_cleared / _blocks) max (_share * 0.3)} else {_share * 0.7};
     [_progress, _lost, _cleared > 0 || {_in >= 4}]
 };
@@ -203,7 +209,8 @@ private _fnc_state = {
 // (the same squads as AIC_fnc_allocateForces counts: not who is broken, on the run or gone back
 // for new men. Nobody can send them, and one of them would keep a new reserve from forming)
 private _fnc_reserveCount = {
-    {_x isEqualType createHashMap && {(_x getOrDefault ["opReserve", false]) isEqualTo true} && {count (_x getOrDefault ["recover", createHashMap]) == 0}
+    {_x isEqualType createHashMap && {(_x getOrDefault ["opReserve", false]) isEqualTo true}
+        && {private _way = _x getOrDefault ["recover", createHashMap]; count _way == 0 || {"fit" in _way}}
         && {(_x getOrDefault ["brokenUntil", -1]) <= time} && {(_x getOrDefault ["task", ""]) isNotEqualTo "RETREAT"}} count (values _groupData)
 };
 
@@ -247,18 +254,22 @@ private _fnc_aims = {
     private _seenThere = (_cmd getOrDefault ["objThreats", []]) param [2, createHashMap];
     private _fnc_walkIn = {
         params ["_obj"];
-        if ("walkIn" in _obj) exitWith {(_obj get "walkIn") isEqualTo true};
-        (_obj getOrDefault ["owner", sideUnknown]) isEqualTo sideUnknown
-            && {(_obj getOrDefault ["priority", 1]) < AIC_RECON_MIN_PRIORITY}
+        // (what the planner said is a cycle old: an enemy may have shown himself there since)
+        private _empty = (_obj getOrDefault ["owner", sideUnknown]) isEqualTo sideUnknown
             && {(_obj getOrDefault ["estPower", 0]) <= 0}
-            && {((_seenThere getOrDefault [_obj get "id", []]) param [2, 0]) <= 0}
+            && {((_seenThere getOrDefault [_obj get "id", []]) param [2, 0]) <= 0};
+        if ("walkIn" in _obj) exitWith {_empty && {(_obj get "walkIn") isEqualTo true}};
+        _empty && {(_obj getOrDefault ["priority", 1]) < AIC_RECON_MIN_PRIORITY}
     };
-    private _open = _objectives select {
-        (_x get "id") isNotEqualTo _without
-        && {[_x] call _fnc_open} && {!([_x] call _fnc_cooling)} && {(_x getOrDefault ["opSkipUntil", -1]) < time}
+    private _can = _objectives select {(_x get "id") isNotEqualTo _without && {[_x] call _fnc_open} && {!([_x] call _fnc_cooling)}};
+    // (nothing but such places, as always when a battle starts and nobody has seen the enemy yet:
+    // the best one gets the main force, AIC_fnc_buildTargets, so it is what the operation goes for)
+    private _allEmpty = _without isEqualTo "" && {(_can findIf {!([_x] call _fnc_walkIn) || {(_x get "id") in _assaults}}) < 0};
+    private _open = _can select {
+        (_x getOrDefault ["opSkipUntil", -1]) < time
         && {(_x getOrDefault ["score", 0]) > 0}
         // (nobody there: a squad walks in, that takes no operation)
-        && {!([_x] call _fnc_walkIn) || {(_x get "id") in _assaults}}
+        && {_allEmpty || {!([_x] call _fnc_walkIn)} || {(_x get "id") in _assaults}}
     };
     // an assault already under way is part of it, the best one its main attack.
     // (Not the retaking of a village just lost, assault "help", AIC_fnc_helpCycle:
@@ -278,6 +289,7 @@ private _fnc_aims = {
         _order pushBack [[_x, _underWay] call _fnc_rank, _x getOrDefault ["score", 0], _forEachIndex, parseNumber _underWay];
     } forEach _open;
     _order sort false;
+    if (_allEmpty && {count _order > 1}) then {_order resize 1};
     _order apply {[_x select 3, _x select 1, _open select (_x select 2)]}
 };
 
@@ -346,7 +358,7 @@ if (count _op > 0) then {
     private _dead = 0;
     {
         _sent = _sent + count _y;
-        _dead = _dead + ({!alive _x || {_x getVariable ["AIC_prisoner", false]}} count _y);
+        _dead = _dead + (_fnc_isLost count _y);
     } forEach _men;
     private _lossShare = if (_sent < AIC_OP_LOSS_MEN) then {0} else {_dead / _sent};
     _op set ["lossShare", _lossShare];

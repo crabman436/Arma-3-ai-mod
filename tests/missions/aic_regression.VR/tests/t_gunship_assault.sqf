@@ -117,27 +117,62 @@ private _theirs = [[_beside] call _fnc_sent] call _fnc_name;
 [_id, [_help, _fought, _theirs] isEqualTo ["elsewhere", "elsewhere", "stays"], format ["the enemy elsewhere stands at a place of ours '%1', at one fought over that was ours '%2', that was theirs '%3'", _help, _fought, _theirs]] call AIC_T_check;
 _ours set ["prevOwner", sideUnknown];
 
-// our men go in while the gunship is on its way: it breaks off
+// our men go in while the gunship is on its way: with them within AIC_CAS_BREAK_OFF m of the enemy it breaks off, with
+// rockets already fired within AIC_CAS_BREAK_OFF_ROCKETS m
 private _foes = [east, _far, 3] call AIC_T_squad;
-{ _x disableAI "ALL"; _x allowDamage false } forEach units _foes;
+// (all three on one spot: it breaks off only when our men are near every one of them)
+{ _x disableAI "ALL"; _x allowDamage false; _x setPosATL (_far vectorAdd [_forEachIndex, 0, 0]) } forEach units _foes;
 { _x allowDamage false } forEach units _squad;
-// (so far out that it is still on its way to its position when they come: the attack cannot end by itself)
-_heli setDir 0;
-_heli setPosATL ((_far getPos [1700, 180]) vectorAdd [0, 0, 100]);
-_heli engineOn true;
-_heli setVelocityModelSpace [0, 30, 0];
-[10] call _fnc_go;
-private _sent = [[[_far, 3, 5, units _foes]]];
-_sent = [_sent] call _fnc_sent;
-private _sad = ((waypoints _hg) findIf { (waypointType _x) isEqualTo "SAD" });
-sleep 5;
-private _before = currentWaypoint _hg;
-[_id, _sent isNotEqualTo [] && { _sad >= 0 } && { _before <= _sad } && { !isTouchingGround _heli } && { !isNull objectParent (leader _hg) },
-    format ["setup: sent, in the air (%1 m up) and still on its way, waypoint %2, its attack is %3", round ((getPosATL _heli) select 2), _before, _sad]] call AIC_T_check;
-{ _x setPosATL (_far getPos [60, 180 + 10 * _forEachIndex]) } forEach units _squad;
-private _t = time;
-waitUntil { sleep 0.5; currentWaypoint _hg > _sad || { time - _t > 12 } };
-[_id, _sent isNotEqualTo [] && { _sad >= 0 } && { _before <= _sad } && { currentWaypoint _hg > _sad } && { time - _t < 8 },
-    format ["our men come within 60 m of them: waypoint %1 of the attack %2 before, %3 after %4 s", _before, _sad, currentWaypoint _hg, round (time - _t)]] call AIC_T_check;
+private _home = (units _squad) apply { getPosATL _x };
+private _sad = -1;
+private _fnc_walk = { // [m from the enemy our men come to, rockets fired] -> [setup is right, it has broken off, after s]
+    params ["_m", ["_rockets", false]];
+    { _x setPosATL (_home select _forEachIndex) } forEach units _squad;
+    // (so far out that it is still on its way to its position when they come: the attack cannot end by itself)
+    _heli setDir 0;
+    _heli setPosATL ((_far getPos [1700, 180]) vectorAdd [0, 0, 100]);
+    _heli engineOn true;
+    _heli setVelocityModelSpace [0, 30, 0];
+    [10] call _fnc_go;
+    private _sent = [[[_far, 3, 5, units _foes]]];
+    _sent = [_sent] call _fnc_sent;
+    _sad = ((waypoints _hg) findIf { (waypointType _x) isEqualTo "SAD" });
+    sleep 5;
+    private _before = currentWaypoint _hg;
+    private _ok = _sent isNotEqualTo [] && { _sad >= 0 } && { _before <= _sad } && { !isTouchingGround _heli } && { !isNull objectParent (leader _hg) };
+    if (_rockets) then { (_heli getVariable ["AIC_strike", []]) set [5, true] };
+    { _x setPosATL (_far getPos [_m, 180 + 5 * _forEachIndex]) } forEach units _squad;
+    private _t = time;
+    waitUntil { sleep 0.5; currentWaypoint _hg > _sad || { time - _t > 12 } };
+    [_ok, currentWaypoint _hg > _sad, round (time - _t)]
+};
+private _walks = [[60], [140], [180, true], [180]] apply { _x call _fnc_walk };
+[_id, (_walks findIf { !(_x select 0) }) < 0, format ["setup: each time sent, in the air and still on its way when our men come ([right, broken off, after s]: %1)", _walks]] call AIC_T_check;
+[_id, (_walks select [0, 2]) findIf { !(_x select 1) || { (_x select 2) >= 8 } } < 0, format ["our men come within 60 m and within 140 m of them: it breaks off (%1)", _walks select [0, 2]]] call AIC_T_check;
+[_id, !((_walks select 3) select 1) && { (_walks select 2) select 1 } && { ((_walks select 2) select 2) < 8 }, format ["within 180 m: it goes on (%1), but not once it has fired rockets (%2)", _walks select 3, _walks select 2]] call AIC_T_check;
+
+// every burst of the strike is noted, with the m from our men to the enemy it is meant for; nothing after its end
+// (it is still on its way, our men are 180 m from them)
+private _gun = (_heli weaponsTurret [0]) param [0, ""];
+_heli setVariable ["AIC_T_shots", 0];
+private _count = _heli addEventHandler ["Fired", { params ["_v", "_weapon"]; if (_weapon isEqualTo ((_v weaponsTurret [0]) param [0, ""])) then { _v setVariable ["AIC_T_shots", (_v getVariable "AIC_T_shots") + 1] } }];
+private _fnc_burst = { // -> shots of the gun
+    _heli setVariable ["AIC_T_shots", 0];
+    private _t = time;
+    waitUntil { [_heli, _gun, [0]] call BIS_fnc_fire; sleep 0.2; (_heli getVariable "AIC_T_shots") > 0 || { time - _t > 5 } };
+    _heli getVariable "AIC_T_shots"
+};
+private _t0 = time;
+private _shots = call _fnc_burst;
+private _strike = +((_heli getVariable ["AIC_strike", []]) select [3, 5]);
+_strike params [["_last", -1], ["_with", ""], "", "", ["_own", -1]];
+private _real = selectMin ((units _squad) apply { _x distance2D _far });
+[_id, _shots > 0 && { _last >= _t0 } && { _with isEqualTo _gun } && { abs (_own - _real) < 10 }, format ["%1 shots of '%2': noted '%3', our men %4 m from the enemy (really %5)", _shots, _gun, _with, round _own, round _real]] call AIC_T_check;
+_rec set ["task", "IDLE"];
+sleep 4;
+_last = (_heli getVariable ["AIC_strike", []]) param [3, -1];
+_shots = call _fnc_burst;
+[_id, _shots > 0 && { ((_heli getVariable ["AIC_strike", []]) param [3, -2]) == _last }, format ["the strike is over: %1 shots more, none is noted", _shots]] call AIC_T_check;
+_heli removeEventHandler ["Fired", _count];
 _c set ["assaults", createHashMap];
 [_hg] call AIC_fnc_clearWaypoints;

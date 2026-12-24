@@ -36,6 +36,12 @@ _known set ["pos", (getPosATL _car) getPos [900, 270]];
 _known set ["lastSeen", time];
 [_c] call AIC_fnc_nightCycle;
 [_id, !(_second checkAIFeature "LIGHTS") && { _first checkAIFeature "LIGHTS" }, format ["a new driver drives dark, the one before is free again (may use lights: %1, %2; the first is alive: %3)", _second checkAIFeature "LIGHTS", _first checkAIFeature "LIGHTS", alive _first]] call AIC_T_check;
+// before a change of owner he gets them back where he is (AIC_fnc_hcBalance, AIC_fnc_callHome), then he is told again
+[units _carG] call AIC_fnc_lightsBack;
+private _back = _second checkAIFeature "LIGHTS";
+_known set ["lastSeen", time];
+[_c] call AIC_fnc_nightCycle;
+[_id, _back && { !(_second checkAIFeature "LIGHTS") }, format ["let go for a hand-over he may use lights (%1), after the next look he drives dark again (may use lights: %2)", _back, _second checkAIFeature "LIGHTS"]] call AIC_T_check;
 _c set ["knownEnemies", []];
 [_c] call AIC_fnc_nightCycle;
 _t = time;

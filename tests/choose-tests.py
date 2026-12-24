@@ -267,16 +267,19 @@ def measure(paths: list[str]) -> None:
     for path in paths:
         test = None
         start = 0
+        checked = False  # (a test that found nothing to do here and was skipped says nothing about its time)
         for line in read(pathlib.Path(path)).split("\n"):
             m = re.match(r"\s*(\d+):(\d\d):(\d\d) AIC_TEST\|(RUN|SUMMARY)\|(.*)", line)
             if not m:
+                checked = checked or bool(re.search(r"AIC_TEST\|\w+\|(PASS|FAIL)\|", line))
                 continue
             now = int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3])
-            if test:
+            if test and checked:
                 times[test].append(((now - start) % 86400) / 60)
             name = re.search(r"(t_\w+)\.sqf", m[5])
             test = name[1] if m[4] == "RUN" and name else None
             start = now
+            checked = False
     known = dict(MIN)
     known.update({t: statistics.median(v) for t, v in times.items()})
     names = {t.name for t in load_tests()}

@@ -1181,6 +1181,9 @@ private _fnc_boardFallback = {
         continue;
     };
 
+    // shells have just killed men where it is going: it stops short of that
+    if (!_isHeli && { [_cmd, _tRec, _veh] call AIC_fnc_dropShort }) then { continue };
+
     private _nearR = if (_isHeli) then { 250 } else { 200 };
     private _dDrop = _vPos distance2D _dropPos;
     private _stopped = (abs (speed _veh)) < 3;

@@ -71,13 +71,20 @@
  *      bases, assaults under way); a target with groups riding there or a
  *      queued wave counts toward the cap and keeps its slot. The attack
  *      force (pool and riding power, less the share kept back:
- *      AIC_KEEP_SHARE_LOW at aggression 0 to AIC_KEEP_SHARE_HIGH at 1; with
+ *      AIC_KEEP_SHARE_LOW at aggression 0 to AIC_KEEP_SHARE_HIGH at 1, with
+ *      setting "spareTroopsAttack" not more than AIC_SPARE_CAUTION less the
+ *      aggression x what the places held or fought over want as garrison (the
+ *      most "desired" of the last AIC_SPARE_MEMORY s, commander "wantsMost":
+ *      objective id -> [power, time]), but AIC_SPARE_LEAST_LOW (aggression 0)
+ *      to AIC_SPARE_LEAST_HIGH (1) of that share at least; with
  *      garrisons off the reserve's share) raises the cap to one attack per
  *      AIC_ATTACK_FORCE_PER power, at
  *      most AIC_ATTACKS_MAX. At OFFENSIVE a new attack is also launched
  *      below its required power, down to even strength at aggression 1
  *      (target "requiredMin").
- *      Walk-ins (target "walkIn"): a place nobody holds and nobody was seen
+ *      Walk-ins (target "walkIn"; no squad on foot goes to one that lies behind
+ *      places the enemy holds, AIC_fnc_footWay, and none sets out past another one
+ *      that nobody has looked at): a place nobody holds and nobody was seen
  *      at (of AIC_RECON_MIN_PRIORITY or more: looked at lately) gets one
  *      squad (AIC_WALKIN_FORCE), without recon, assembly area or attack
  *      slot, one per AIC_WALKIN_PER attack force at once.
@@ -90,6 +97,14 @@
  *      order again, which keeps its due time). Groups already on a target
  *      (or ordered there) are also strongly preferred when re-staffing it,
  *      so orders do not thrash.
+ *      Setting "wholeSquads": for an attack a squad on foot of AIC_HALF_SQUAD men
+ *      or fewer that was bigger once (split or losses) and is not on it yet costs
+ *      AIC_HALF_SQUAD_COST times as much, so full squads go and weak ones stay.
+ *      Teams of one squad ("teamId", AIC_fnc_splitGroup) that are both free and
+ *      within AIC_TEAM_TOGETHER m count as the squad they are, and when one is
+ *      taken, for an attack or the operation's reserve, the other goes too. When
+ *      their garrison can spare only one of them, both stay. A team whose other
+ *      half is dead, away or busy is not kept waiting.
  *   5. Reserve: reserveRatio of pool power (x0.75 OFFENSIVE, x1.5 DEFENSIVE,
  *      max 0.6) DEFENDs HQ or the most threatened own objective. Formed when
  *      the pool has >= 3 groups (>= 1 in DEFENSIVE). Infantry/motorised and
@@ -137,7 +152,8 @@
  *      with all his men (target "alarmNeed", AIC_fnc_buildTargets) if 0.6 of it
  *      can be had, its own garrison counted, else the usual help.
  *      7b. Garrisons on, OFFENSIVE: the rest of the attack force joins the
- *      staffed attacks, AIC_MASS_PER_CYCLE new groups a cycle
+ *      staffed attacks, also one whose groups all still ride or wait for
+ *      their ride, AIC_MASS_PER_CYCLE new groups a cycle
  *      (AIC_MASS_OPENING in the opening plan): up to
  *      AIC_ATTACK_MASS times the required power each, the main effort (the
  *      attack that requires the most) without limit. Garrisons still keep
@@ -145,7 +161,9 @@
  *      main effort is its main attack and AIC_OP_RESERVE_SHARE of the attack
  *      force is held back: groups with record "opReserve" DEFEND the held
  *      place nearest to the main attack ("place"; not counted in its
- *      garrison), help only there, and join the attack "reserveTo" once the
+ *      garrison), help only there (setting "nearReserve": also another place
+ *      within AIC_QRF_RANGE m of it that will not hold, without the mark from
+ *      then on), and join the attack "reserveTo" once the
  *      operation names it. While the operation knows its next aim ("next",
  *      setting "keepPressure") the reserve grows to what that one needs (at
  *      most AIC_NEXT_SHARE of the attack force) and a scout looks at it. The
@@ -154,7 +172,8 @@
  *      until its assault starts others follow in waves ("wave") of
  *      AIC_NEXT_WAVE of it, or all AIC_NEXT_GATHER s.
  *   7. Leftovers: in OFFENSIVE they join the nearest staffed ATTACK target
- *      (not a shaky group, see morale below); otherwise they PATROL the
+ *      (not a shaky group, see morale below, nor one that waits for a repair,
+ *      which counts as shaky here: AIC_fnc_repairFirst); otherwise they PATROL the
  *      nearest own objective (sticky), or HQ.
  *
  *   Reconnaissance (setting "useRecon"): before a NEW attack (no member, no
@@ -185,7 +204,10 @@
  *   "reconFailTime" from AIC_fnc_monitorOrders) needs no recon for
  *   AIC_RECON_MAX_AGE / 2 s after the last timeout: the attack goes ahead
  *   unscouted (the Jev hold "intel too old" still holds it), and it is tried
- *   again at most once per such window.
+ *   again at most once per such window. A base just lost (setting
+ *   "carefulCounters") waits for no scout when an enemy was seen in it within
+ *   AIC_LOST_BASE_SEEN s, else at most AIC_LOST_BASE_WAIT s (objective "scoutWait");
+ *   with too little power for what is assumed in it a scout goes all the same.
  *
  *   Morale (setting "useMorale"): a group whose record "morale" is below
  *   AIC_MORALE_SHAKY joins no attack it is not already on.
@@ -227,11 +249,13 @@
  *         objective "BASE_HQ" (or the owned base the HQ moved to), so the
  *         garrison system adopts them;
  *       - a group left at the post the mission maker placed it on (record
- *         "outpost", AIC_fnc_garrisonCycle) is taken for attacks on
- *         objectives, and for DEFEND / REINFORCE targets within
- *         AIC_THREAT_RADIUS of that post;
+ *         "outpost", AIC_fnc_garrisonCycle) is taken for DEFEND /
+ *         REINFORCE targets within AIC_THREAT_RADIUS of that post, and
+ *         for attacks on objectives while none of those still needs
+ *         anybody (neither with "AIC_hold");
  *       - a group with variable "AIC_hold" true joins no attack or recon
- *         and is not moved to another garrison.
+ *         and is not moved to another garrison. With garrisons off it
+ *         defends where it stands and gets no other job.
  *
  *   Jev advice (commander "advice", AIC_fnc_jevAdvisor; "jevWeight" 0 = off):
  *   - commit_reserve p > 0.5: when reserveRatio > 0 it is multiplied by
@@ -327,6 +351,7 @@ private _useRecon = ([_cmd, "useRecon"] call AIC_fnc_getSetting) isEqualTo true;
 private _marchEarly = _useRecon && {([_cmd, "marchWhileScouting"] call AIC_fnc_getSetting) isEqualTo true}
     && {([_cmd, "stagedAssaults"] call AIC_fnc_getSetting) isEqualTo true};
 private _useMorale = ([_cmd, "useMorale"] call AIC_fnc_getSetting) isEqualTo true;
+private _keepPosts = ([_cmd, "keepPosts"] call AIC_fnc_getSetting) isEqualTo true;
 // quick-reaction forces exist only with the garrison system (AIC_fnc_garrisonCycle)
 private _useQRF = _manageGarrisons && {([_cmd, "useQRF"] call AIC_fnc_getSetting) isEqualTo true};
 
@@ -562,6 +587,9 @@ private _fnc_cost = {
     private _cost = (_effDist * (_travelMult getOrDefault [_type, 1])) / ((_suit * _suit) max 0.1);
     // continuity bonus: already working on this target, or ordered there
     if ([_info, _target] call _fnc_onTarget || {[_info, _target] call _fnc_onTargetQ}) then {_cost = _cost * 0.5};
+    // (what is left of a squad, or half of one, holds a place while whole squads attack)
+    if (_whole && {(_target get "task") == "ATTACK"} && {_info getOrDefault ["half", false]}
+        && {!([_info, _target] call _fnc_onTarget)} && {!([_info, _target] call _fnc_onTargetQ)}) then {_cost = _cost * AIC_HALF_SQUAD_COST};
     // a base's quick-reaction force answers first (only DEFEND targets reach here)
     if ((_info get "qrfBase") != "") then {_cost = _cost * 0.2};
     // a town is taken by infantry: vehicles wait until infantry joins and stay secondary
@@ -578,6 +606,59 @@ private _fnc_cost = {
         };
     };
     _cost
+};
+
+// two teams of one squad, near each other (setting "wholeSquads")
+private _fnc_together = {
+    params ["_a", "_b"];
+    (_a get "team") > 0 && {(_a get "team") == (_b get "team")} && {((_a get "pos") distance2D (_b get "pos")) < AIC_TEAM_TOGETHER}
+};
+
+// the other teams of its squad near by that have nothing to do in this plan yet
+private _byTeam = createHashMap; // team id -> array of info hashmaps
+private _fnc_mates = {
+    params ["_info"];
+    (_byTeam getOrDefault [_info get "team", []]) select {
+        (_x get "hv") != (_info get "hv") && {!((_x get "hv") in _handled)} && {[_info, _x] call _fnc_together}
+    }
+};
+
+// an attack takes both teams of a squad from a garrison or none: can it spare all of them?
+private _fnc_pairSpared = {
+    params ["_info", "_target"];
+    if ((_target get "task") != "ATTACK") exitWith {true};
+    private _mates = [_info] call _fnc_mates;
+    if (_mates isEqualTo []) exitWith {true};
+    private _home = [_info, _target] call _fnc_surplusHome;
+    if (_home == "") exitWith {true};
+    private _need = _info get "rawPower";
+    {
+        // (one that cannot go anyway keeps nobody waiting)
+        if (!(_x get "shaky") && {!(_x get "hold")} && {!((_target get "id") in (_x get "shut"))} && {!([_x, _target] call _fnc_walkShut)} && {([_x, _target] call _fnc_surplusHome) == _home}) then {_need = _need + (_x get "rawPower")};
+    } forEach _mates;
+    ([_home] call _fnc_homeSpare) >= _need
+};
+
+// what these groups cost for the target; teams that stand together cost the same for an
+// attack, what the cheaper one does, so that they come one after the other
+private _fnc_costs = {
+    params ["_infos", "_target", ["_urbanWait", false, [false]]];
+    private _costs = _infos apply {[_x, _target, _urbanWait] call _fnc_cost};
+    if (!_whole || {(_target get "task") != "ATTACK"}) exitWith {_costs};
+    private _own = +_costs;
+    // (only teams of one squad are compared, not every team with every group)
+    private _rows = createHashMap; // team id -> indices into _infos
+    {if ((_x get "team") > 0) then {(_rows getOrDefault [_x get "team", [], true]) pushBack _forEachIndex}} forEach _infos;
+    {
+        private _same = _y;
+        {
+            private _i = _x;
+            {
+                if (_x != _i && {[_infos select _i, _infos select _x] call _fnc_together}) then {_costs set [_i, (_costs select _i) min (_own select _x)]};
+            } forEach _same;
+        } forEach _same;
+    } forEach _rows;
+    _costs
 };
 
 // does the group's current record point at this target?
@@ -636,11 +717,20 @@ private _fnc_isHome = {
 };
 
 // a group on the post it was placed on defends only close by; it joins an
-// attack on an objective like any other, unless it was told to hold
+// attack on an objective like any other, but not while a place close by still
+// needs help: that would have to come from squads much farther away. Told to
+// hold it does neither
 private _fnc_outpostOk = {
     params ["_info", "_target"];
-    if ((_target get "task") == "ATTACK") exitWith {(_target get "kind") == "OBJ" && {!(_info get "hold")}};
-    ((_info get "outpost") distance2D (_target get "pos")) < AIC_THREAT_RADIUS
+    if (_info get "hold") exitWith {false};
+    private _post = _info get "outpost";
+    if ((_target get "task") == "ATTACK") exitWith {
+        (_target get "kind") == "OBJ" && {(_targets findIf {
+            (_x get "task") == "DEFEND" && {(_x get "threat") > 0} && {(_x get "committed") < (_x get "required")}
+                && {(_post distance2D (_x get "pos")) < AIC_THREAT_RADIUS}
+        }) < 0}
+    };
+    (_post distance2D (_target get "pos")) < AIC_THREAT_RADIUS
 };
 
 // a quick-reaction force answers DEFEND targets near its base, nothing else
@@ -661,13 +751,20 @@ private _fnc_qrfOk = {
 };
 
 // the operation's reserve: the attack it is sent to, and the place it waits at
+private _nearReserve = _manageGarrisons && {([_cmd, "nearReserve"] call AIC_fnc_getSetting) isEqualTo true};
 private _fnc_opReserveOk = {
     params ["_info", "_target"];
     private _id = _target get "id";
     if ((_target get "task") == "ATTACK") exitWith {_opTo != "" && {_id == _opTo}};
+    // (behind the front without an operation: AIC_fnc_nearReserve sends it in)
+    if (_nearReserve && {count _op == 0}) exitWith {false};
     // (on the defensive, or without a place to wait at: for every place of ours)
     if (_stance == "DEFENSIVE" || {count _opPlace == 0}) exitWith {true};
-    _id != "" && {_id == (_opPlace getOrDefault ["id", ""])}
+    if (_id != "" && {_id == (_opPlace getOrDefault ["id", ""])}) exitWith {true};
+    // (a place near by that will not hold)
+    if (!_nearReserve || {_id == ""} || {((_target get "pos") distance2D (_opPlace get "pos")) > AIC_QRF_RANGE}) exitWith {false};
+    private _obj = [_cmd, _id] call AIC_fnc_getObjective;
+    (_obj getOrDefault ["posture", ""]) == "HOLD" || {(_obj getOrDefault ["helpNeed", 0]) > 0}
 };
 
 // the home whose surplus a group draws on when it leaves for this target,
@@ -705,23 +802,165 @@ private _fnc_homeSpare = {
     _surplus - (_releasedPower getOrDefault [_home, 0])
 };
 
+// a squad alone does not go to a place thought empty when places the enemy holds
+// lie in front of it and no way leads round them (setting "carefulWalkIns"). One
+// already on its way there comes back when that turns out (below: "dropped by the
+// planner"). Squads that stand together share the answer. With setting "walkRound"
+// off they walk straight on, so a way round is none.
+// Asked anew from where a squad is on its way the answer may be none, at home there
+// is one again: it would go to and fro without end. So one that is walking round
+// these very places (AIC_fnc_walkRound) keeps its way, and where one found none on
+// its way nobody is sent round for AIC_EST_HALF_LIFE s, unless other places are held
+// by then (objective "walkShut" = [time, places]). One with nothing in its way may go.
+// And nobody sets out past a place thought empty that nobody has looked at yet: the squad
+// that walks in there sees who holds it. (A lorry with a squad for the next place drove
+// through such a town, and it was held.) A place holds others up for AIC_EST_HALF_LIFE s
+// at most (objective "unseenSince"), and only where the way there passes within
+// AIC_UNSEEN_STANDOFF m of its edge
+private _unseen = []; // [[id, middle, how far from it a way has to stay]], filled when the first walk-in needs it
+private _fnc_pastUnseen = {
+    params ["_from", "_target"];
+    if (_unseen isEqualTo []) then {
+        private _list = [];
+        {
+            if (!(_x getOrDefault ["walkIn", false]) || {(_x getOrDefault ["cooldown", false]) isEqualTo true}) then {continue};
+            private _obj = [_cmd, _x get "id"] call AIC_fnc_getObjective;
+            if (count _obj == 0 || {(_now - ([_obj] call _fnc_lookedAt)) <= AIC_RECON_MAX_AGE}
+                || {(_now - (_obj getOrDefault ["unseenSince", _now, true])) > AIC_EST_HALF_LIFE}) then {continue};
+            _list pushBack [_x get "id", _x get "pos", (_x get "radius") + AIC_UNSEEN_STANDOFF];
+        } forEach _targets;
+        _unseen pushBack _list;
+    };
+    private _to = _target get "pos";
+    private _length = (_from distance2D _to) max 1;
+    private _dx = ((_to select 0) - (_from select 0)) / _length;
+    private _dy = ((_to select 1) - (_from select 1)) / _length;
+    ((_unseen select 0) findIf {
+        _x params ["_id", "_p", "_off"];
+        private _ax = (_p select 0) - (_from select 0);
+        private _ay = (_p select 1) - (_from select 1);
+        private _along = _ax * _dx + _ay * _dy;
+        // (only the nearer one of two holds the other up, or two side by side would wait for each other)
+        _id != (_target get "id") && {_along > 0} && {(_from distance2D _p) < _length} && {abs (_ax * _dy - _ay * _dx) < _off}
+    }) >= 0
+};
+private _careful = ([_cmd, "carefulWalkIns"] call AIC_fnc_getSetting) isEqualTo true;
+private _walkRound = ([_cmd, "walkRound"] call AIC_fnc_getSetting) isEqualTo true;
+private _footWays = createHashMap;
+private _heldPlaces = []; // [AIC_fnc_enemyPlaces, their positions], asked for when the first walk-in needs it
+private _fnc_walkShut = {
+    params ["_info", "_target"];
+    if (!_careful || {!(_target getOrDefault ["walkIn", false])} || {(_info get "type") != "INF"}) exitWith {false};
+    if (_heldPlaces isEqualTo []) then {
+        private _places = [_cmd, AIC_FOOT_OFF] call AIC_fnc_enemyPlaces;
+        _heldPlaces append [_places, _places apply {_x select 0}];
+    };
+    private _held = _heldPlaces select 1;
+    private _onWay = (_info get "task") == "ATTACK" && {[_info, _target] call _fnc_onTarget};
+    ((_groupData getOrDefault [_info get "hv", createHashMap]) getOrDefault ["walkRound", []]) params [["_token", -1], "", ["_point", []], "", ["_past", []]];
+    if (_onWay && {_walkRound} && {_point isNotEqualTo []} && {_past isEqualTo _held}
+        && {_token isEqualTo ((_info get "group") getVariable ["AIC_orderToken", 0])}) exitWith {false};
+    if (!_onWay && {[_info get "pos", _target] call _fnc_pastUnseen}) exitWith {true};
+    private _obj = [_cmd, _target get "id"] call AIC_fnc_getObjective;
+    (_obj getOrDefault ["walkShut", []]) params [["_shutAt", -1e6], ["_shutBy", []]];
+    private _triedNow = !_onWay && {(_now - _shutAt) < AIC_EST_HALF_LIFE} && {_shutBy isEqualTo _held};
+    private _from = _info get "pos";
+    private _at = [_target get "id", round ((_from select 0) / AIC_WALKIN_CELL), round ((_from select 1) / AIC_WALKIN_CELL)];
+    private _way = _footWays getOrDefault [_at, ""];
+    if (_way isEqualTo "") then {
+        _way = ([_cmd, _from, _target get "pos", _target get "id", _heldPlaces] call AIC_fnc_footWay) select 0;
+        _footWays set [_at, _way];
+    };
+    private _shut = _way isEqualTo "NONE" || {_way isEqualTo "ROUND" && {!_walkRound || _triedNow}};
+    if (_shut && {_onWay} && {count _obj > 0}) then {_obj set ["walkShut", [_now, _held]]};
+    _shut
+};
+
 // side-effect free estimate of AIC_fnc_canLeaveGarrison (feasibility / candidate lists)
 private _fnc_mayLeave = {
     params ["_info", "_target"];
+    if ([_info, _target] call _fnc_walkShut) exitWith {false};
     // (every road there leads past the enemy, AIC_fnc_safeRoads)
     if ((_target get "task") == "ATTACK" && {(_target get "id") in (_info get "shut")}) exitWith {false};
     if (_info get "opReserve") exitWith {[_info, _target] call _fnc_opReserveOk};
-    // (group variable "AIC_hold")
-    if ((_info get "hold") && {(_target get "task") == "ATTACK"}) exitWith {false};
+    // (group variable "AIC_hold": nothing but its own garrison)
+    if (_info get "hold") exitWith {(_target get "task") != "ATTACK" && {[_info, _target] call _fnc_isHome}};
     if ((_info get "qrfBase") != "") exitWith {[_info, _target] call _fnc_qrfOk};
     if ((_info get "outpost") isNotEqualTo []) exitWith {[_info, _target] call _fnc_outpostOk};
     private _home = [_info, _target] call _fnc_surplusHome;
     _home == "" || {([_home] call _fnc_homeSpare) >= (_info get "rawPower")}
 };
 
+// setting "keepPosts": the squads of one place change places in an order made with _fnc_cost, so that
+// those without posts go first and those at its static weapons last (AIC_fnc_postsHeld). Which place gives how
+// many squads stays as it is, and so does who is on that target already; who has an order there in the
+// queue comes first. A squad still on its way to the place is not compared with those who hold it. With
+// _own also the squads of the target's own place (the reserve of an operation that waits there). Each row
+// of the order ends with the index into _infos; changed in place
+private _fnc_postsLast = {
+    params ["_order", "_infos", "_target", ["_own", false, [false]]];
+    if (!_keepPosts) exitWith {};
+    private _places = createHashMap; // home -> [middle, how far from it its squads can be]
+    private _byHome = createHashMap; // home, with launchers or without -> [rows of the order, [what they hold, turn, index]]
+    private _armor = (_target getOrDefault ["armorThreat", 0]) > 0;
+    {
+        // (the other half of the squad taken last stays in front)
+        if (_whole && {(_x select 0) == -1}) then {continue};
+        private _i = _x select (count _x - 1);
+        private _info = _infos select _i;
+        if ((_info get "type") != "INF") then {continue};
+        private _stays = _own && {_info get "garrisoned"} && {(_info get "home") == (_target get "id")};
+        if (!_stays && {[_info, _target] call _fnc_onTarget}) then {continue};
+        private _home = if (_stays) then {_info get "home"} else {[_info, _target] call _fnc_surplusHome};
+        if (_home == "") then {continue};
+        private _place = _places get _home;
+        if (isNil "_place") then {
+            private _obj = [_cmd, _home] call AIC_fnc_getObjective;
+            _place = [_obj getOrDefault ["pos", [0, 0, 0]], (_obj getOrDefault ["radius", 250]) + 200];
+            _places set [_home, _place];
+        };
+        if (((_info get "pos") distance2D (_place select 0)) > (_place select 1)) then {continue};
+        // (asked once in a plan)
+        if !("held" in _info) then {_info set ["held", [_groupData getOrDefault [_info get "hv", createHashMap]] call AIC_fnc_postsHeld]};
+        // (a full squad does not change places with half of one, setting "wholeSquads": that one goes last for an attack)
+        private _half = (_target getOrDefault ["task", ""]) == "ATTACK" && {_info getOrDefault ["half", false]};
+        private _e = _byHome getOrDefault [[_home, _armor && {(_info get "antiArmor") > 0}, _half], [[], []], true];
+        (_e select 0) pushBack _forEachIndex;
+        (_e select 1) pushBack [if (!_stays && {[_info, _target] call _fnc_onTargetQ}) then {-1} else {_info get "held"}, _forEachIndex, _i];
+    } forEach _order;
+    {
+        _y params ["_rows", "_squads"];
+        _squads sort true;
+        {
+            private _row = _order select _x;
+            _row set [count _row - 1, (_squads select _forEachIndex) select 2];
+        } forEach _rows;
+    } forEach _byHome;
+    // (setting "wholeSquads": the other half of a squad comes right behind it, wherever the change has put it)
+    if (_whole) then {
+        private _i = 0;
+        while {_i < count _order - 1} do {
+            private _row = _order select _i;
+            private _info = _infos select (_row select (count _row - 1));
+            private _to = _i + 1;
+            if ((_info get "team") > 0 && {count (_byTeam getOrDefault [_info get "team", []]) > 1}) then {
+                for "_j" from _i + 1 to count _order - 1 do {
+                    _row = _order select _j;
+                    if ([_info, _infos select (_row select (count _row - 1))] call _fnc_together) then {
+                        if (_j > _to) then {_order deleteAt _j; _order insert [_to, [_row]]};
+                        _to = _to + 1;
+                    };
+                };
+            };
+            _i = _to;
+        };
+    };
+};
+
 // commit-time check: asks AIC_fnc_canLeaveGarrison (reserves the surplus)
 private _fnc_takeFromGarrison = {
     params ["_info", "_target"];
+    if (_info get "hold") exitWith {(_target get "task") != "ATTACK" && {[_info, _target] call _fnc_isHome}};
     if (_info get "opReserve") exitWith {[_info, _target] call _fnc_opReserveOk};
     if ((_info get "qrfBase") != "") exitWith {[_info, _target] call _fnc_qrfOk};
     if ((_info get "outpost") isNotEqualTo []) exitWith {[_info, _target] call _fnc_outpostOk};
@@ -795,6 +1034,7 @@ private _fnc_waveWaits = {
 private _available = [_cmd, [], true] call AIC_fnc_availableGroups;
 if (isNil "_available" || {!(_available isEqualType [])}) then {_available = []};
 
+private _whole = ([_cmd, "wholeSquads"] call AIC_fnc_getSetting) isEqualTo true;
 private _pool = []; // array of info hashmaps
 private _poolByObj = createHashMap; // objective id -> array of info hashmaps
 private _hasReconPool = false;
@@ -816,7 +1056,8 @@ private _hasReconPool = false;
     private _home = _rec getOrDefault ["home", ""];
     if !(_home isEqualType "") then {_home = ""};
     // settled in (or heading to) a garrison the garrison system manages
-    private _garrisoned = _manageGarrisons && {_home != ""} && {_home in _garrisons}
+    // (not one that is fit again at its rally spot: AIC_fnc_backToFight)
+    private _garrisoned = _manageGarrisons && {_home != ""} && {_home in _garrisons} && {!("recover" in _rec)}
         && {_task in ["DEFEND", "PATROL", "IDLE"]};
     private _taskPos = _rec getOrDefault ["taskPos", []];
     if !(_taskPos isEqualType []) then {_taskPos = []};
@@ -855,7 +1096,8 @@ private _hasReconPool = false;
         _qObj = _q select 4;
     };
 
-    private _shaky = _useMorale && {_morale < AIC_MORALE_SHAKY};
+    // (nor one that has a vehicle to be repaired first: AIC_fnc_repairFirst)
+    private _shaky = (_useMorale && {_morale < AIC_MORALE_SHAKY}) || {_qTask isNotEqualTo "ATTACK" && {[_cmd, _rec] call AIC_fnc_repairFirst}};
     private _antiArmor = _rec getOrDefault ["antiArmor", 0];
     if (!(_antiArmor isEqualType 0) || {_antiArmor < 0}) then {_antiArmor = 0};
     if (_type in ["MOTOR", "INF"] && {!_shaky} && {_task in ["IDLE", "PATROL", "DEFEND"]}) then {
@@ -865,6 +1107,13 @@ private _hasReconPool = false;
     // (attacks it has no safe road to, AIC_fnc_safeRoads. The reserve is sent
     // to one of them: it stays behind, free for something else)
     private _shut = [_cmd, _rec] call AIC_fnc_roadShut;
+    // (nor to the assault it broke in, as long as that one goes on: AIC_fnc_backToFight)
+    {
+        _x params ["_id", "_assault"];
+        private _live = _liveAssaults getOrDefault [_id, createHashMap];
+        // ("was": its keys before the force chose another assembly area, AIC_fnc_assaultCycle)
+        if (_assault isNotEqualTo "" && {_assault in ([_live getOrDefault ["key", ""]] + (_live getOrDefault ["was", []]))}) then {_shut pushBackUnique _id};
+    } forEach (((_rec getOrDefault ["recover", createHashMap]) getOrDefault ["from", []]) + (_rec getOrDefault ["brokeIn", []]));
     if (_opTo in _shut) then {_rec deleteAt "opReserve"};
 
     private _info = createHashMapFromArray [
@@ -885,6 +1134,9 @@ private _hasReconPool = false;
         ["hold", (_grp getVariable ["AIC_hold", false]) isEqualTo true],
         ["shaky", _shaky],
         ["shut", _shut],
+        ["team", if (_whole && {_type isEqualTo "INF"}) then {_rec getOrDefault ["teamId", 0]} else {0}],
+        ["men", if (_whole && {_type isEqualTo "INF"}) then {[_rec] call AIC_fnc_squadSize} else {0}],
+        ["shrunk", "lastSplit" in _rec || {(_rec getOrDefault ["initialSize", 0]) > AIC_HALF_SQUAD}],
         ["opReserve", (_rec getOrDefault ["opReserve", false]) isEqualTo true],
         ["qrfBase", _qrfBase],
         ["qrfPos", _qrfPos],
@@ -892,6 +1144,15 @@ private _hasReconPool = false;
         ["qObj", _qObj],
         ["qPos", _qPos]
     ];
+    // told to hold, and no garrison system that keeps it there: it defends where
+    // it stands, no reserve, patrol or reinforcement
+    if (!_manageGarrisons && {_info get "hold"}) then {
+        private _keeps = _task isEqualTo "DEFEND" && {_recObj isEqualTo ""} && {count _taskPos >= 2};
+        private _post = [_cmd, _grp, _rec] call AIC_fnc_holdPost;
+        if (_post isEqualTo []) then {_post = [_info get "pos", _taskPos] select _keeps};
+        [_grp, "DEFEND", _post, ""] call _fnc_assign;
+        continue;
+    };
     _pool pushBack _info;
     private _bucket = _poolByObj get _recObj;
     if (isNil "_bucket") then {
@@ -903,6 +1164,19 @@ private _hasReconPool = false;
 
 private _poolPower = 0;
 {_poolPower = _poolPower + (_x get "power")} forEach _pool;
+
+// a weak squad ("half", setting "wholeSquads"): few men on foot, those of its other teams near by
+// counted, and more of them once
+if (_whole) then {
+    {
+        if ((_x get "team") > 0) then {(_byTeam getOrDefault [_x get "team", [], true]) pushBack _x};
+    } forEach _pool;
+    {
+        private _men = _x get "men";
+        {_men = _men + (_x get "men")} forEach ([_x] call _fnc_mates);
+        _x set ["half", (_x get "men") > 0 && {_men <= AIC_HALF_SQUAD} && {_x get "shrunk"}];
+    } forEach _pool;
+};
 
 private _fnc_remaining = {
     _pool select {!((_x get "hv") in _handled)}
@@ -1007,9 +1281,10 @@ private _fnc_lookedAt = {
 };
 
 // does a new attack on this target wait for a recon first? (under the Jev
-// hold "intel too old" any objective does, whatever its priority)
+// hold "intel too old" any objective does, whatever its priority). _look: would a scout be
+// of use, though the attack does not wait for him (a base just lost)?
 private _fnc_needsRecon = {
-    params ["_target"];
+    params ["_target", ["_look", false]];
     if (!_useRecon || {(_target get "id") == ""}) exitWith {false};
     private _obj = [_cmd, _target get "id"] call AIC_fnc_getObjective;
     if (count _obj == 0) exitWith {false};
@@ -1020,6 +1295,24 @@ private _fnc_needsRecon = {
     private _lostAt = _obj getOrDefault ["lostTime", -1e6];
     private _justLost = (_now - _lostAt) < AIC_LOST_TO_TIME && {(_obj getOrDefault ["reconTime", -1e6]) < _lostAt}
         && {([_cmd, "carefulCounters"] call AIC_fnc_getSetting) isEqualTo true};
+    // (a base cannot wait: an enemy seen in it lately is report enough, and nobody waits long for a scout)
+    private _baseWait = [];
+    private _seenThere = false;
+    if (_justLost && {(_obj getOrDefault ["source", ""]) isEqualTo "BASE" || {(_obj getOrDefault ["isBase", false]) isEqualTo true}}) then {
+        _baseWait = _obj getOrDefault ["scoutWait", []];
+        if ((_baseWait param [0, -1]) isNotEqualTo _lostAt) then {_baseWait = [_lostAt, _now + AIC_LOST_BASE_WAIT]};
+        private _bPos = _obj getOrDefault ["pos", []];
+        private _bR = _obj getOrDefault ["radius", 300];
+        if !(_bR isEqualType 0) then {_bR = 300};
+        _seenThere = count _bPos >= 2 && {(_enemies findIf {
+            private _seen = _x getOrDefault ["lastSeen", -1e6];
+            _seen isEqualType 0 && {(_now - _seen) <= AIC_LOST_BASE_SEEN} && {!((_x getOrDefault ["airborne", false]) isEqualTo true)}
+                && {((_x get "pos") distance2D _bPos) <= _bR}
+        }) >= 0};
+        if (_seenThere) then {_baseWait set [1, (_baseWait select 1) min _now]};
+        _obj set ["scoutWait", _baseWait];
+    };
+    if (!_look && {_baseWait isNotEqualTo []} && {_now >= (_baseWait select 1)} && {_seenThere || {_holdReason != _intelHoldText}}) exitWith {false};
     if (_priority < AIC_RECON_MIN_PRIORITY && {!_justLost} && {_holdReason != _intelHoldText}) exitWith {false};
     // no scout got there AIC_RECON_MAX_FAILS times (AIC_fnc_monitorOrders):
     // not scouted again for AIC_RECON_MAX_AGE / 2 s after the last timeout
@@ -1236,6 +1529,8 @@ if (_formReserve) then {
     };
     if (_ti < 0) then {continue};
     private _target = _targets select _ti;
+    // nobody goes on alone to a place thought empty when the way there has closed since
+    if ([_info, _target] call _fnc_walkShut) then {continue};
 
     private _eff = (_info get "power") * ([_info get "type", _target get "task", _target get "urban"] call _fnc_suit);
     _target set ["committed", (_target get "committed") + _eff];
@@ -1308,7 +1603,31 @@ if (_stance != "DEFENSIVE") then {
     private _keep = if (_manageGarrisons) then {
         AIC_KEEP_SHARE_LOW + (AIC_KEEP_SHARE_HIGH - AIC_KEEP_SHARE_LOW) * _aggression
     } else {_ratio};
-    _attackForce = (_poolPower + _riding) * (1 - _keep);
+    private _kept = (_poolPower + _riding) * _keep;
+    // (what no place wants as garrison need not stand about; more is kept where the enemy
+    // threatens a place: it wants more then)
+    if (_manageGarrisons && {([_cmd, "spareTroopsAttack"] call AIC_fnc_getSetting) isEqualTo true}) then {
+        // (the most of the last minutes: who has left does not come back when the enemy shows up again)
+        private _most = _cmd getOrDefault ["wantsMost", createHashMap, true];
+        {
+            if !(_y isEqualType createHashMap) then {continue};
+            private _want = (_y getOrDefault ["desired", 0]) max 0;
+            (_most getOrDefault [_x, [0, -1e6]]) params ["_high", "_at"];
+            private _given = (([_cmd, _x] call AIC_fnc_getObjective) getOrDefault ["givenUntil", -1]) > time;
+            if (_given || {_want >= _high} || {(time - _at) > AIC_SPARE_MEMORY}) then {_most set [_x, [_want, time]]};
+        } forEach _garrisons;
+        private _wanted = 0;
+        {
+            // (a place that is fought over has no owner and no garrison entry: it wants what it wanted)
+            private _obj = [_cmd, _x] call AIC_fnc_getObjective;
+            if (_x in _garrisons || {
+                (_obj getOrDefault ["owner", sideUnknown]) isEqualTo sideUnknown && {(_obj getOrDefault ["prevOwner", sideUnknown]) isEqualTo _side} && {(_obj getOrDefault ["givenUntil", -1]) <= time}
+            }) then {_wanted = _wanted + ((_most get _x) select 0)} else {_most deleteAt _x};
+        } forEach (keys _most);
+        private _least = AIC_SPARE_LEAST_LOW + (AIC_SPARE_LEAST_HIGH - AIC_SPARE_LEAST_LOW) * _aggression;
+        _kept = (_kept * _least) max (_kept min (_wanted * (AIC_SPARE_CAUTION - _aggression)));
+    };
+    _attackForce = _poolPower + _riding - _kept;
     _attackCap = _attackCap max ((floor (_attackForce / AIC_ATTACK_FORCE_PER)) min AIC_ATTACKS_MAX);
 };
 // places nobody holds do not use up an attack: a squad each (target "walkIn")
@@ -1316,6 +1635,8 @@ private _walkCap = (1 + floor (_attackForce / AIC_WALKIN_PER)) min AIC_WALKINS_M
 private _walks = 0;
 private _attacksStaffed = 0;
 private _staffedAttackTargets = [];
+private _riddenTo = []; // attacks all of whose groups are still on a ride, or wait for it
+private _forMain = 0; // power the operation's main attack wants while it waits for its scout
 // running attacks (members or queued wave on it, riders, a live assault, or
 // >300 s bucket-held groups) keep their slots: a new attack scored above them
 // may not take one first and exceed _attackCap
@@ -1448,6 +1769,13 @@ private _fnc_release = {
         if (_isObjAttack && {!_queuedOn} && {
             if (_walkIn) then {_walks >= _walkCap} else {(_attacksStaffed + count _runningLeft) >= _attackCap}
         }) then {continue};
+        // a small army: the squads the main attack will need are not sent off to
+        // another place in the minutes its scout is out
+        if (_forMain > 0 && {_isObjAttack} && {!_queuedOn} && {!_walkIn}
+            && {([_target, call _fnc_remaining] call _fnc_freePower) < (_forMain + _required)}) then {
+            ["%1 plan: the attack on '%2' waits, its squads are for '%3' until the scout there reports", [_side, _tid, _opMain]] call AIC_fnc_log;
+            continue;
+        };
         // reconnaissance first: a new attack on an important objective nobody
         // has looked at lately waits for a scout (none to spare: it goes
         // ahead). Before the Jev hold and the feasibility test: scouting is
@@ -1457,11 +1785,17 @@ private _fnc_release = {
         if (_isObjAttack && {!_queuedOn} && {!_walkIn} && {[_target] call _fnc_needsRecon}) then {
             private _reconStep = [_target] call _fnc_sendScout;
             if (_reconStep != "" && {!([_target] call _fnc_marchNow)}) then {
+                if (_tid == _opMain && {(_now - (_op getOrDefault ["start", _now])) < AIC_MAIN_SCOUT_WAIT}) then {_forMain = _required};
                 if (!isNil "AIC_ns" && { AIC_ns getOrDefault ["debug", false] isEqualTo true }) then {
                     ["%1 plan: attack on %2 waits for a recon (%3)", [_side, _target get "name", _reconStep]] call AIC_fnc_log;
                 };
                 continue;
             };
+        };
+        // (too weak for what is assumed in a lost base: a scout looks all the same, nobody waits for him)
+        if (_isObjAttack && {!_queuedOn} && {!_walkIn} && {!(_tid in _reconBusy)}
+            && {([_target, call _fnc_remaining] call _fnc_freePower) < _required} && {[_target, true] call _fnc_needsRecon}) then {
+            [_target] call _fnc_sendScout;
         };
         // Jev advice: no new attack while the staff says hold. "Intel too
         // old" means "scout first": an objective looked at within
@@ -1495,7 +1829,7 @@ private _fnc_release = {
         [_target] call _fnc_sendScout;
     };
 
-    private _cands = (call _fnc_remaining) select {[_x, _target] call _fnc_mayLeave};
+    private _cands = (call _fnc_remaining) select {[_x, _target] call _fnc_mayLeave && {[_x, _target] call _fnc_pairSpared}};
     // a shaken group joins no attack it is not already on
     if (_task == "ATTACK") then {
         _cands = _cands select {!(_x get "shaky") || {[_x, _target] call _fnc_onTarget} || {[_x, _target] call _fnc_onTargetQ}};
@@ -1576,16 +1910,22 @@ private _fnc_release = {
         private _fnc_sortCands = {
             _list = _cands select {!((_x get "hv") in _handled) && {!((_x get "hv") in _blocked)}};
             _order = [];
-            {_order pushBack [[_x, _target, _urbanWait] call _fnc_cost, _forEachIndex]} forEach _list;
+            private _costs = [_list, _target, _urbanWait] call _fnc_costs;
+            // (the other half of the squad taken last comes next)
+            {_order pushBack [[_costs select _forEachIndex, -1] select (_x call _fnc_mate), _x get "team", _forEachIndex]} forEach _list;
             _order sort true;
+            [_order, _list, _target] call _fnc_postsLast;
         };
+        // (the squad taken last for an attack; is this the other half of it?)
+        private _last = createHashMap;
+        private _fnc_mate = {count _last > 0 && {[_last, _this] call _fnc_together}};
         call _fnc_sortCands;
         private _i = 0;
-        while {(_target get "committed") < _required && {_i < count _order}} do {
-            private _best = _list select ((_order select _i) select 1);
+        while {_i < count _order && {(_target get "committed") < _required || {(_list select ((_order select _i) select 2)) call _fnc_mate}}} do {
+            private _best = _list select ((_order select _i) select 2);
             _i = _i + 1;
             if ((_best get "hv") in _handled) then {continue};
-            if !([_best, _target] call _fnc_mayLeave) then {continue};
+            if (!([_best, _target] call _fnc_mayLeave) || {!([_best, _target] call _fnc_pairSpared)}) then {continue};
             // a reservation made here is undone if the attack cannot be staffed
             private _resHome = [_best, _target] call _fnc_surplusHome;
             if !([_best, _target] call _fnc_takeFromGarrison) then {
@@ -1607,6 +1947,7 @@ private _fnc_release = {
             _target set ["antiArmor", _newAa];
             (_target get "members") pushBack [_best, _gTask, false, _eff];
             _handled set [_best get "hv", true];
+            if (_task == "ATTACK") then {_last = _best};
             private _resort = false;
             if (_urbanWait && {(_best get "type") == "INF"}) then {
                 _urbanWait = false;
@@ -1652,6 +1993,9 @@ private _fnc_release = {
             if (_walkIn) then {_walks = _walks + 1} else {if (!_beside) then {_attacksStaffed = _attacksStaffed + 1}};
         };
         if (_task == "ATTACK" && {!_beside} && {(_target get "members") isNotEqualTo []}) then {_staffedAttackTargets pushBack _target};
+        // (not one that failed or was called off while they rode, nor a place the operation does not go for)
+        if (_isObjAttack && {!_beside} && {(_target get "members") isEqualTo []} && {!((_target getOrDefault ["cooldown", false]) isEqualTo true)}
+            && {_abortedId == "" || {_tid != _abortedId}} && {!_opGate || {_tid in _opIds}}) then {_riddenTo pushBack _target};
         // the force of the next attack is on its way
         if (_opGather >= 0 && {_isObjAttack} && {_tid == _opMain}) then {
             _opGather = -1;
@@ -1670,7 +2014,10 @@ private _fnc_release = {
 // draws breath after an operation. In BALANCED only the operation's reserve
 // goes, once it is sent in (AIC_fnc_operationCycle, "reserveTo")
 if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_opTo != ""}}} && {_attackForce > 0} && {_holdReason == ""} && {!_opGate || {count _op > 0}}) then {
-    private _attacks = _staffedAttackTargets select {(_x get "kind") == "OBJ" && {!(_x getOrDefault ["walkIn", false])}};
+    // (nobody waits until the first of them gets off. But riders to a supporting
+    // attack do not make that the main effort while the main one still gathers)
+    if (_opMain != "" && {((_staffedAttackTargets + _riddenTo) findIf {(_x get "id") == _opMain}) < 0}) then {_riddenTo = []};
+    private _attacks = (_staffedAttackTargets + _riddenTo) select {(_x get "kind") == "OBJ" && {!(_x getOrDefault ["walkIn", false])}};
     if (_attacks isEqualTo []) exitWith {};
     // all power attacking or on its way there
     private _out = 0;
@@ -1709,21 +2056,25 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
         private _target = _x;
         private _limit = if ((_target get "id") == _mainId) then {1e9} else {(_target get "required") * ([AIC_ATTACK_MASS, AIC_OP_SUPPORT_MASS] select (_mi >= 0))};
         private _order = [];
-        private _cands = (call _fnc_remaining) select {!(_x get "shaky") && {[_x, _target] call _fnc_mayLeave}};
+        private _cands = (call _fnc_remaining) select {!(_x get "shaky") && {[_x, _target] call _fnc_mayLeave} && {[_x, _target] call _fnc_pairSpared}};
         // (those already on it first: they are not swapped for others)
         // (the reserve goes in all at once, before the others)
-        {_order pushBack [parseNumber !([_x, _target] call _fnc_onTarget), ([_x, _target] call _fnc_cost) - ([0, 1e9] select (_x get "opReserve")), _forEachIndex]} forEach _cands;
+        private _costs = [_cands, _target] call _fnc_costs;
+        {_order pushBack [parseNumber !([_x, _target] call _fnc_onTarget), (_costs select _forEachIndex) - ([0, 1e9] select (_x get "opReserve")), _forEachIndex]} forEach _cands;
         if ([_target, _cands] call _fnc_waveWaits) then {_order = _order select {(_x select 0) == 0 || {(_cands select (_x select 2)) get "opReserve"}}};
         _order sort true;
+        [_order, _cands, _target] call _fnc_postsLast;
+        private _last = createHashMap;
         {
             private _info = _cands select (_x select 2);
-            private _res = _info get "opReserve";
+            // (the other half of the squad that has just joined goes with it, like the reserve)
+            private _res = (_info get "opReserve") || {_stance == "OFFENSIVE" && {count _last > 0} && {[_last, _info] call _fnc_together}};
             // (the reserve comes after those already on it: go on until it had its turn)
             if (!_res && {_stance != "OFFENSIVE" || {_out >= _force} || {_new >= _perCycle} || {(_target get "committed") >= _limit}}) then {continue};
             private _raw = _info get "rawPower";
             // (only what still fits in the attack force; the reserve was kept out of it)
             if (!_res && {(_out + _raw) > (_force * 1.05)}) then {continue};
-            if !([_info, _target] call _fnc_mayLeave) then {continue};
+            if (!([_info, _target] call _fnc_mayLeave) || {!([_info, _target] call _fnc_pairSpared)}) then {continue};
             if !([_info, _target] call _fnc_takeFromGarrison) then {continue};
             private _eff = (_info get "power") * ([_info get "type", "ATTACK", _target get "urban"] call _fnc_suit);
             _target set ["committed", (_target get "committed") + _eff];
@@ -1731,6 +2082,7 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
             _handled set [_info get "hv", true];
             _out = _out + _raw;
             _new = _new + (_x select 0);
+            _last = _info;
             if (_res) then {
                 private _rec = _groupData get (_info get "hv");
                 _rec deleteAt "opReserve";
@@ -1753,7 +2105,8 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
         // the place where it waits, say, a ride there, or men stored as data. Else a second one
         // would form. Not who has gone back for new men, is broken or on the run: nobody can send them)
         {
-            if (_y isEqualType createHashMap && {(_y getOrDefault ["opReserve", false]) isEqualTo true} && {count (_y getOrDefault ["recover", createHashMap]) == 0}
+            if (_y isEqualType createHashMap && {(_y getOrDefault ["opReserve", false]) isEqualTo true}
+                && {private _way = _y getOrDefault ["recover", createHashMap]; count _way == 0 || {"fit" in _way}}
                 && {(_y getOrDefault ["brokenUntil", -1]) <= time} && {(_y getOrDefault ["task", ""]) isNotEqualTo "RETREAT"}
                 && {((units (_y getOrDefault ["group", grpNull])) findIf {alive _x}) >= 0 || {(_y getOrDefault ["cache", []]) isNotEqualTo []}}) then {_held = _held + ((_y getOrDefault ["power", 0]) max 0)};
         } forEach _groupData;
@@ -1764,19 +2117,39 @@ if (_manageGarrisons && {_stance == "OFFENSIVE" || {_stance == "BALANCED" && {_o
                 && {(_x get "task") in ["DEFEND", "PATROL", "IDLE"]}) then {_order pushBack [[_x, _wait] call _fnc_cost, _forEachIndex]};
         } forEach _rest;
         _order sort true;
+        [_order, _rest, _wait, true] call _fnc_postsLast;
+        private _able = _order apply {(_rest select (_x select 1)) get "hv"};
         private _picked = 0;
         {
             if (_held >= _holdBack || {_picked >= _perCycle}) exitWith {};
             private _info = _rest select (_x select 1);
-            private _raw = _info get "rawPower";
+            if ((_info get "hv") in _handled) then {continue};
+            // (the teams of one squad that stand together all join or none: with the mark on one of
+            // them they could not merge any more, setting "wholeSquads")
+            private _squad = [_info] + (([_info] call _fnc_mates) select {!(_x get "opReserve")});
+            if ((_squad findIf {!((_x get "hv") in _able)}) >= 0) then {continue};
+            private _raw = 0;
+            {_raw = _raw + (_x get "rawPower")} forEach _squad;
             if ((_held + _raw) > (_holdBack * 1.25)) then {continue};
             // (its garrison has to be able to spare it, also the reserve's own place)
-            if !(([_cmd, _info get "group"] call AIC_fnc_canLeaveGarrison) isEqualTo true) then {continue};
-            [_info get "group", "DEFEND", _wait get "pos", _wait get "id"] call _fnc_assign;
-            private _rec = _groupData get (_info get "hv");
-            _rec set ["opReserve", true];
+            private _asked = []; // ["released" of its home, hv] let go for this
+            private _spared = true;
+            {
+                private _rel = (_garrisons getOrDefault [_x get "home", createHashMap]) getOrDefault ["released", createHashMap];
+                private _was = (_x get "hv") in _rel;
+                if !(([_cmd, _x get "group"] call AIC_fnc_canLeaveGarrison) isEqualTo true) exitWith {_spared = false};
+                if (!_was) then {_asked pushBack [_rel, _x get "hv"]};
+            } forEach _squad;
+            if (!_spared) then {
+                {(_x select 0) deleteAt (_x select 1)} forEach _asked;
+                continue;
+            };
+            {
+                [_x get "group", "DEFEND", _wait get "pos", _wait get "id"] call _fnc_assign;
+                (_groupData get (_x get "hv")) set ["opReserve", true];
+            } forEach _squad;
             _held = _held + _raw;
-            _picked = _picked + 1;
+            _picked = _picked + count _squad;
         } forEach _order;
         if (_picked > 0) then {
             ["%1 plan: %2 groups form the reserve at '%3', %4 of %5 power", [_side, _picked, _wait get "id", round _held, round _holdBack]] call AIC_fnc_log;
@@ -1820,6 +2193,10 @@ if (_heldTarget != "") then {
             _emitPos = _info get "qPos";
         };
         [_info get "group", _gTask, _emitPos, _target get "id"] call _fnc_assign;
+        // (sent to help another place than the one it waits at: help like any other, AIC_fnc_helpCycle)
+        if (_nearReserve && {_gTask != "ATTACK"} && {_info get "opReserve"} && {count _op > 0} && {(_target get "id") != (_op getOrDefault ["place", ""])}) then {
+            (_groupData get (_info get "hv")) deleteAt "opReserve";
+        };
         if (_gTask == "ATTACK") then {
             if (_info get "opReserve") then {(_groupData get (_info get "hv")) deleteAt "opReserve"};
             if ("left" in _op && {(_target get "id") == _opMain} && {(_info get "task") != "ATTACK"} && {(_info get "qTask") != "ATTACK"}) then {_op set ["wave", _now]};

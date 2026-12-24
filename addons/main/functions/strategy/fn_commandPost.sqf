@@ -172,9 +172,9 @@ if (!_down && {count _post > 0} && {(_post getOrDefault ["vital", []]) isNotEqua
             if (!(_x isEqualType createHashMap) || {(_x getOrDefault ["type", ""]) isNotEqualTo "INF"} || {!((_x getOrDefault ["task", ""]) in ["DEFEND", "PATROL", "IDLE"])}) then {continue};
             private _g = _x getOrDefault ["group", grpNull];
             private _l = [_g] call AIC_fnc_groupLeader;
-            if (isNull _l || {(_l distance2D _pos) > 400} || {_g getVariable ["AIC_hold", false]} || {_g getVariable ["AIC_exclude", false]}
+            if (isNull _l || {(_l distance2D _pos) > 400} || {!([_g] call AIC_fnc_mayTake)}
                 || {_g getVariable ["AIC_noSplit", false]} || {(_x getOrDefault ["outpost", []]) isNotEqualTo []} || {(_x getOrDefault ["teamId", 0]) > 0}
-                || {(_x getOrDefault ["brokenUntil", -1]) > _now} || {count (_x getOrDefault ["recover", createHashMap]) > 0}
+                || {(_x getOrDefault ["opReserve", false]) isEqualTo true} || {(_x getOrDefault ["brokenUntil", -1]) > _now} || {count (_x getOrDefault ["recover", createHashMap]) > 0}
                 || {(_x getOrDefault ["cache", []]) isEqualTo [] && {count ([_g, true] call AIC_fnc_spareMen) < AIC_POST_STAFF}}) then {continue};
             private _n = [_x] call AIC_fnc_squadSize;
             if (_n >= _bestN) then {_bestN = _n; _best = _x};

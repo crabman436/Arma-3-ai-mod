@@ -92,6 +92,16 @@ call _fnc_plan;
 
 // --- losses ----------------------------------------------------------------------------------
 private _sent = _squads select { ((_x call _fnc_rec) getOrDefault ["task", ""]) == "ATTACK" };
+// (two of eight lie badly wounded: they are missing in its attacks, the operation goes on)
+private _down = [];
+{ _down append ((units _x) select [0, 2]) } forEach _sent;
+{ _x setVariable ["AIC_down", time] } forEach _down;
+call _fnc_plan;
+private _now = _c getOrDefault ["operation", createHashMap];
+private _all = 0;
+{ _all = _all + count _y } forEach (_now getOrDefault ["men", createHashMap]);
+[_id, _down isNotEqualTo [] && { round ((_now getOrDefault ["lossShare", 0]) * _all) == count _down }, format ["%1 of %2 men lie badly wounded: they count as lost (%3)", count _down, _all, (_now getOrDefault ["lossShare", 0]) toFixed 2]] call AIC_T_check;
+{ _x setVariable ["AIC_down", nil] } forEach _down;
 { { _x setDamage 1 } forEach ((units _x) select [0, 5]); } forEach _sent;
 sleep 1;
 [_c] call AIC_fnc_updateGroups;

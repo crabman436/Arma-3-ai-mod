@@ -74,7 +74,15 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F29](#f29) | BUG | P2 | A sentry gives the same alarm again and again for a man who has long gone |
 | [F30](#f30) | BUG | P2 | The first rides of an attack all go to one drop point, in reach of the mortars |
 | [F31](#f31) | BUG | P2 | Nobody else is sent to an attack while its first squads still ride |
+| [F34](#f34) | BUG | P2 | What AIC puts down can stand in a parked vehicle: the crew dies at once, the vehicle is thrown |
+| [F35](#f35) | BUG | P1 | A small army never attacks: every place wants its full garrison |
+| [F36](#f36) | BUG | P2 | A small army sends the squads of its main attack to another place while the scout is out |
+| [F37](#f37) | BUG | P1 | A gun is set up inside a house, blows up and kills its gunner |
+| [F38](#f38) | BUG | P2 | A small army that has beaten the other one does not go and take its base |
+| [F39](#f39) | BUG | P2 | The squad next to a village under attack marches off to the main attack |
 | [R06](#r06) | INVESTIGATION | P2 | Three men died in an APC while it was being freed |
+| [F32](#f32) | BUG | P2 | An attack that is winning is called off after 30 minutes |
+| [F33](#f33) | BUG | P3 | A supporting attack can go in although the main one was just found too weak |
 
 ## Status and completion rules
 
@@ -2456,6 +2464,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-23 | Claude (Opus 5.6) | Created → OPEN | Not built yet. |
+| 2026-12-23 | Claude (Opus 5.6) | Repair written, stays OPEN | `claude/fresh-sightings`, in the draft [#205](https://github.com/crabman436/Arma-3-ai-mod/pull/205), test `t_sentry_news`. An alarm needs a sighting newer than the last alarm of the place, or somebody no alarm has named yet. Not yet shown in the game: the test moves the man 2.5 km away, and there the engine itself forgets him, so its green row about the memory proves little. |
 
 <a id="f30"></a>
 
@@ -2486,7 +2495,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 
 **Evidence:** a battle in Kavala on 2026-12-23 (113 against 102 groups, the code of the second landing). Seven of the first 13 rides had exactly the same drop point, about 1000 m from the middle of the town, the other six lay within 170 m of it. The first shells fell on that square before five minutes were over, and more squads were still set down there. At 18:48:43 a mortar was given six shells on it, and around their arrival about 40 men died there within 15 seconds. The log names a rifleman as the shooter for most of them; time, spacing and distance fit the mortar.
 
-**Suggested change:** drop points at least 60 m apart, none near a place where artillery has just killed men of ours, and a truck on its way to such a place stops short. Written as `claude/drops-apart` (setting `dropsApart`, off until it has run); it is in the draft [#205](https://github.com/crabman436/Arma-3-ai-mod/pull/205) and has not run.
+**Suggested change:** drop points at least 60 m apart, none near a place where artillery has just killed men of ours, and a truck on its way to such a place stops short. Written as `claude/drops-apart` (setting `dropsApart`), in the draft [#205](https://github.com/crabman436/Arma-3-ai-mod/pull/205).
 
 **Acceptance checks for closure:**
 
@@ -2498,6 +2507,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-23 | Claude (Opus 5.6) | Created → OPEN | Repair written, in the draft #205, not run. |
+| 2026-12-23 | Claude (Opus 5.6) | Setting `dropsApart` on by default | A battle in Kavala, 1,200 men, 46 minutes, setting on (`39e0719a1`), 36 rides. Ordered drop points within 60 m of each other inside 5 minutes: 1 pair (59.7 m; neither squad got off there). Squads that really got off: 0 pairs. Without the setting, 31 minutes, 29 rides: 50 and 12. Men killed within about 100 m of a drop point: 7 (18 at most, ten of them in a helicopter shot down) against 50. The price: about 90 m more to walk per ride. One battle each, other things had changed in between. It goes off again if the next battle shows two real drops within 60 m inside 5 minutes, or more than 10 men killed at drop points in 30 minutes. |
 
 <a id="f31"></a>
 
@@ -2541,6 +2551,54 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 |---|---|---|---|
 | 2026-12-23 | Claude (Opus 5.6) | Created → OPEN | Repair written, in the draft #205, not run. |
 
+<a id="f34"></a>
+
+### F34 · P2 · What AIC puts down can stand in a parked vehicle: the crew dies at once, the vehicle is thrown
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | IN_PROGRESS |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-24 |
+| Confidence | What two hulls in each other do is measured in the game; that AIC puts them there is read in the source, and the times of one battle fit it |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `4313e99f5` (draft [#205](https://github.com/crabman436/Arma-3-ai-mod/pull/205)) |
+| Work branch / PR | `claude/room-for-bodies` / — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | R06 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** when two hulls are set into each other by script, the engine throws them apart. The men aboard die in the same second, with no killer and a damage of the vehicle of 0.00 to 0.03, and the vehicle can fly far or blow up, at once or ten seconds later.
+
+**Evidence, measured** (three probes on flat ground, 2026-12-23, 375 vehicles). Two trucks nose to tail, middles 6 to 9 m apart: thrown or pressed apart in 7 of 8 tries, each time with every man dead; 10 m: one crew of two; 11 m: nothing. A fuel or repair container made in front of a truck, up to 7 m (fuel) and 6 m (repair) from its middle, or up to 4 m from the middle of an APC: every crew dead at once, most of the vehicles destroyed, some 100 to 200 m in the air. A supply crate 4.5 to 5.5 m from a truck's middle: the truck thrown, the crew alive. **Without any effect:** crashes at 45 and 72 km/h into an APC, a truck, a wreck and a wall, also with frames of 50, 100 and 185 ms; a tripod gun, a sandbag wall, a barrier or a camouflage net put beside, under or over a vehicle; men set into it; dead or living men driven over; a truck and an APC pushed backwards against a wall as `AIC_fnc_freeVehicles` does it.
+
+**Read in the source:** `AIC_fnc_fortifyCycle` kept 2 m from the hull of a parked vehicle, measured to the middle of the piece, also for a container half of which is longer than that. `AIC_fnc_monitorVehiclePosts` puts a vehicle straight into its parking place when no other vehicle's middle is within 6 m, `AIC_fnc_towCycle` does so at the end of a tow with 5 m, and moves the towing vehicle aside without asking; `AIC_fnc_depotCycle` keeps 4 m to the middle of a vehicle. A towing vehicle that is wedged in was turned where it stood, one step before it was moved out.
+
+**Seen in a battle:** Kavala, 20:53:49: an APC parked in the west base blew up with its crew in the second in which that base was dug in. No other case is tied to one of these places.
+
+**Suggested change:** one question before anything is put down, `AIC_fnc_hullRoom`: do the two hulls stay apart? The piece, the vehicle or the crate waits until there is room.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_bodies` passes (it does since 2026-12-24), and with the four callers as they were it fails.
+- [ ] `t_depots`, `t_fortify`, `t_parking`, `t_tow` and `t_tow_ends` pass.
+- [ ] A long battle in which no crew of a parked vehicle dies in the second its base is dug in.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-24 | Claude (Opus 5.6) | Created → IN_PROGRESS | Found while looking into R06. Repair and test written, not run: no game server at the time. |
+| 2026-12-24 | Claude (Opus 5.6) | First run of `t_bodies` | Three rows were red and all three were faults of the test: it took passengers who got a squad of their own for dead men, and measured from the middle of the truck, 2.1 m up. Green since. A container made in the way and taken away in the same frame did a parked truck and its crew no harm (probe, five cases). Still open: the run with the four callers as they were, and the long battle. |
+
 <a id="r06"></a>
 
 ### R06 · P2 · Three men died in an APC while it was being freed
@@ -2561,7 +2619,7 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Fix commit / PR | — |
 | Verified on / by | — / — |
 | Verified commit / environment / evidence | — / — / — |
-| Related records | F28 (the same second, not the cause) |
+| Related records | F28 (the same second, not the cause), F34 |
 
 - [ ] Implementation or resolution landed and is linked.
 - [ ] Acceptance checks passed and verification evidence is linked.
@@ -2586,7 +2644,308 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 |---|---|---|---|
 | 2026-12-23 | Claude (Opus 5.6) | Created → NEEDS_REPRO | Found while looking into F28. |
 | 2026-12-23 | Claude (Opus 5.6) | A second case | Kavala, 22:07:21: all 11 men in a truck died at once, at -12 km/h, damage of the truck 0.00, no killer; ten seconds later the truck blew up and killed seven more. It had driven forwards at 42 km/h shortly before and was not being freed, so the push by script does not explain this case. An APC stood about 7 m away. Seven long battles were searched for men who died like this in a vehicle with damage below 0.2: four of these vehicles were moving, all four backwards (-7, -12, -54 and -60 km/h), and only the APC of this record had been pushed by script. A collision is a guess, and one common cause is not shown. The test missions are to name the vehicles close by. |
+| 2026-12-24 | Claude (Opus 5.6) | Part of it explained, still NEEDS_REPRO | Hulls set into each other by script kill the crew like this (F34, with what was measured). That explains vehicles that stood parked. It does not explain the APC of this record nor the trucks that were driving: in the 15 seconds before, no line of the log has the mod moving anything within 50 m of them (putting a vehicle straight in its parking place writes no line). A collision, the guess of the row above, did nothing in more than 100 tries at 45 and 72 km/h, neither did pushing an APC back against a wall on flat ground. `t_probe_crew` is to repeat the very place in Kavala; it has not run. The battle mission now follows a vehicle in which men die like this for 12 seconds. |
+
+<a id="f32"></a>
+
+### F32 · P2 · An attack that is winning is called off after 30 minutes
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | OPEN |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Seen in one battle, the cause read in the source |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `4313e99f5` (draft [#205](https://github.com/crabman436/Arma-3-ai-mod/pull/205)) |
+| Work branch / PR | — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F33 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** every attack that had not taken its place by then was called off 30 minutes after its first squad came near (`AIC_ASSAULT_ABORT`), whether it was a single house or a town of 49 blocks, and whether it was winning or not.
+
+**Evidence:** a battle in Kavala on 2026-12-23, about 1,200 men, state `39e0719a1`: at 22:45:12, after 1808 s, the attack on the town was called off six minutes after its first block was clear. The two sides as a whole had 614 of 756 men left against 273 of 447.
+
+**Suggested change:** the attack is looked at every 15 minutes, by what its general can know. From 30 minutes on it goes on for another 15 only with more blocks clear than ever before, or with somebody of its own inside the place and the enemy strength seen there at one time at most 70 % of what it was in the 15 minutes before (less if it has lost strength itself); aircraft and helicopters do not count. After 45 minutes it is over in any case, in a town 40 s later for each block. Written as `claude/attack-goes-on` with the test `t_goes_on`; not run. The 70 %, the 45 minutes and the 40 s are guesses: nothing in the logs so far says how much of the enemy was seen at a place over time. The log has a new line with these numbers at each look from 30 minutes on.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_goes_on` passes.
+- [ ] In a battle for a large town an attack that still takes blocks is not called off at 30 minutes, and one that stands still is.
+- [ ] The three limits are checked against the new log line of at least two battles.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → OPEN | Repair written, for the round after #205, not run. |
+
+<a id="f33"></a>
+
+### F33 · P3 · A supporting attack can go in although the main one was just found too weak
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | OPEN |
+| Found on / reported by | 2026-12-23 / Claude (Opus 5.6) |
+| Last updated | 2026-12-23 |
+| Confidence | Read in the source; not seen in a battle |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `4313e99f5` (draft [#205](https://github.com/crabman436/Arma-3-ai-mod/pull/205)) |
+| Work branch / PR | — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F32 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** a supporting attack starts 45 s before the main one. If the main one turns out too weak in that very cycle, both should wait. But the attacks were gone through in the order of a hash map's keys, so by chance the supporting one had already gone in, alone.
+
+**Evidence:** `fn_assaultCycle.sqf`: the loop over all attacks goes through `keys _assaults`, and the order of those is chance.
+
+**Suggested change:** the main attack of the operation is looked at first in each cycle. In the 45 s after that a supporting attack can still be left alone: it is on its way in. Written as `claude/main-first`, with a new row in `t_wait_rest` that takes each of two attacks as the main one; not run.
+
+**Acceptance checks for closure:**
+
+- [ ] The new row of `t_wait_rest` passes.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-23 | Claude (Opus 5.6) | Created → OPEN | Repair written, for the round after #205, not run. |
+
+<a id="f35"></a>
+
+### F35 · P1 · A small army never attacks: every place wants its full garrison
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | FIXED |
+| Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
+| Last updated | 2026-12-24 |
+| Confidence | Seen in two battles, the published state and the newest one |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `894f0010b` |
+| Work branch / PR | `claude/playable` / [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215) |
+| Fixed on / by | 2026-12-24 / Claude (Opus 5.6) |
+| Fix commit / PR | `ae2f3325b` / [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215) |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | — |
+
+- [x] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** with a few squads a side both generals give no order at all, for as long as the battle runs. Every place wants a fixed garrison (16 power for a base, 8 per point of priority), a mission with automatic objectives has a base and two or three places on the same spot, and together they want more than the whole army. No place has a squad to spare, so nobody may leave.
+
+**Evidence:** the small Stratis battle `aic_play.Stratis` (three squads a side, both sides OFFENSIVE) on 2026-12-24, on `894f0010b` and on the tree of the second round: 18 planning cycles a side in nine minutes, "0 assignments" in each of them.
+
+**Suggested change:** the garrisons without a threat take no more than the share of the army that is kept back from attacks anyway: a garrison the mission maker set, then bases, then by priority; a place inside another one that has its garrison gets none; the last share counts in whole squads (setting `garrisonsFitArmy`).
+
+**Acceptance checks for closure:**
+
+- [ ] `t_small_army` passes.
+- [ ] In `aic_play.Stratis` both sides leave their bases in the first minutes, a place changes hands and the sides fight (`t_play`).
+- [ ] The garrison tests (`t_second_line`, `t_spare_troops`, `t_f03_f04_surplus`, `t_patrol_share`) pass.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-24 | Claude (Opus 5.6) | Created → IN_PROGRESS | Repair and test written. |
+| 2026-12-24 | Claude (Opus 5.6) | IN_PROGRESS → FIXED | Repair `ae2f3325b`, test `t_small_army` 6 of 6. In `aic_play.Stratis` both sides leave their bases in the first minutes, a place changes hands and the sides fight. A repair is FIXED here, not VERIFIED: the runs were made by the one who wrote it. |
+
+<a id="f36"></a>
+
+### F36 · P2 · A small army sends the squads of its main attack to another place while the scout is out
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | FIXED |
+| Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
+| Last updated | 2026-12-24 |
+| Confidence | Seen in one battle, the cause read in the source |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `894f0010b` |
+| Work branch / PR | `claude/playable` / [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215) |
+| Fixed on / by | 2026-12-24 / Claude (Opus 5.6) |
+| Fix commit / PR | `b60dd9310` / [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215) |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F33, F35 |
+
+- [x] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** the main attack of an operation waits until a scout has looked at its place. In the same cycle the supporting attacks were staffed with all squads that were free. When the scout reported, nobody was left for the main attack; ten minutes later the operation gave it up ("nobody can be spared").
+
+**Evidence:** `aic_play.Stratis` on 2026-12-24 with F35 repaired: in the first cycle the car scouts Agia Marina, and both free squads set out for a hamlet 2.6 km away in the other direction, one of them as a second scout.
+
+**Suggested change:** while the scout of the main attack is out, and for 300 s after the operation began at most, another attack only gets squads when enough is left for the main one (`AIC_MAIN_SCOUT_WAIT`). A large army does not notice it.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_main_squads` passes.
+- [ ] `t_operation`, `t_next_attack`, `t_first_plan` and `t_op_reserve` pass.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-24 | Claude (Opus 5.6) | Created → IN_PROGRESS | Repair and test written. |
+| 2026-12-24 | Claude (Opus 5.6) | IN_PROGRESS → FIXED | Repair `b60dd9310`, test `t_main_squads` 5 of 5. |
+
+<a id="f37"></a>
+
+### F37 · P1 · A gun is set up inside a house, blows up and kills its gunner
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | FIXED |
+| Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
+| Last updated | 2026-12-24 |
+| Confidence | Seen in five battles, the cause measured in a probe |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `894f0010b` |
+| Work branch / PR | `claude/playable` / [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215) |
+| Fixed on / by | 2026-12-24 / Claude (Opus 5.6) |
+| Fix commit / PR | `7ffbb4a34` / [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215) |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F34, R06 |
+
+- [x] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** five seconds after the start of the small battle an anti-tank gun of the mod in Agia Marina blew up with its gunner. The place of a gun was checked by its distance to the middle of a house (4 m); the walls of a large house reach farther than that. The engine throws what is set into something solid.
+
+**Evidence:** `aic_play.Stratis`, 2026-12-24, published state and newest tree: `O_static_AT_F` made 4.3 m from the middle of `Land_i_House_Small_03_V1_F`, walls 1.4 and 1.6 m from the gun, wrecked 4.8 s after the start. In the same runs an anti-aircraft gun was tipped over. On open ground a sandbag set into a manned gun threw it 141 m, a gun in a patrol tower killed its gunner, a container on a sandbag flew 7.5 m.
+
+**Suggested change:** `AIC_fnc_hullRoom` can also look for anything solid in and above a place ("SOLID") and for guns and containers ("GUNS"). A gun, a tower and the service point are planned only where there is room, and what does not fit when it is put down is left out. The place of the command post (`fn_postPlace.sqf`) is still checked by the distance to the middle only.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_nothing_blows_up` in `aic_play.Stratis` is red on the old code and green.
+- [ ] `t_fortify`, `t_depots`, `t_fort_late`, `t_fort_unseen`, `t_take_over`, `t_stored` and `t_f02_park` pass.
+- [ ] A base that changes hands still gets a fuel and a repair point when there is room: in one run the new owner went without five items.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-24 | Claude (Opus 5.6) | Created → IN_PROGRESS | Repair and test written, red on the old code (7 rows), green once. |
+| 2026-12-24 | Claude (Opus 5.6) | IN_PROGRESS → FIXED | Repair `7ffbb4a34`. `t_nothing_blows_up` in `aic_play.Stratis` red on the old code (7 rows), 12 of 12 with the repair. Still open: the place of the command post (`fn_postPlace.sqf`) is checked by the distance to the middle of a house only. |
+
+<a id="f38"></a>
+
+### F38 · P2 · A small army that has beaten the other one does not go and take its base
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | OPEN |
+| Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
+| Last updated | 2026-12-24 |
+| Confidence | Seen in two battles, the cause not looked into |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `894f0010b` |
+| Work branch / PR | — / — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F35, F36 |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** the fight of the first seven minutes decides the small battle. After that the winner guards its places and sends one squad to empty hamlets, although the enemy's main place is held by a handful of men. For a player the battle goes quiet.
+
+**Evidence:** `aic_play.Stratis` on 2026-12-24 with F35 and F36 repaired: at minute 6 West has 27 men and East 13, at minute 25 24 and 8. The operation against Agia Marina ended at minute 10 ("stalled"), the next main attack was an empty hamlet 2.6 km away, and nobody attacked Agia Marina.
+
+**Suggested change:** look at what the attack is thought to need after the scout's report (`AIC_fnc_buildTargets`, `AIC_fnc_checkAttackFeasibility`), at the squads the base keeps while an enemy is within 1500 m of it, and at the choice of the next aim (`AIC_fnc_operationCycle`).
+
+**Acceptance checks for closure:**
+
+- [ ] In `aic_play.Stratis` the side that is clearly stronger after the first fight attacks the other one's place.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-24 | Claude (Opus 5.6) | Created → OPEN | Not repaired. |
+
+<a id="f39"></a>
+
+### F39 · P2 · The squad next to a village under attack marches off to the main attack
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | FIXED |
+| Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
+| Last updated | 2026-12-24 |
+| Confidence | Seen in a test, the plan read from the log |
+| Owner / claim token | Claude (Opus 5.6) / `claude/playable` |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `a52f7f07a` |
+| Work branch / PR | `claude/playable` / [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215) |
+| Fixed on / by | 2026-12-24 / Claude (Opus 5.6) |
+| Fix commit / PR | [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215) |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | F38 |
+
+- [x] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** a squad on a small post of its own (record key `"outpost"`) stands 500 m from a village the enemy attacks. The general sends it to the main attack 3.9 km away, and four squads from almost 4 km away to the village.
+
+**Evidence:** `t_army`, row "the enemy is at a village 500 m off", red in every run of 2026-12-24. The plan in the log: `Bravo 2-1` ATTACK `ArmyTown`, `Alpha 1-1`, `1-2`, `2-2` and `4-3` REINFORCE the village from 3.9 km.
+
+**Cause:** targets get their squads in the order of their score, and an attack can come before a place that needs help. `_fnc_outpostOk` (`AIC_fnc_allocateForces`) let such a squad join any attack.
+
+**Repair:** it joins an attack only while no place within `AIC_THREAT_RADIUS` of its post still needs somebody.
+
+**Acceptance checks for closure:**
+
+- [x] The row in `t_army` is green.
+- [ ] A long battle with squads on posts of their own.
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-24 | Claude (Opus 5.6) | Created → FIXED | `t_army` red before (lead-dbg-4), green after the repair (lead-dbg-5): `Bravo 2-1` goes to the village. |
 
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F32, I17, or R07 as of 2026-12-23), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F40, I17, or R07 as of 2026-12-24), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.

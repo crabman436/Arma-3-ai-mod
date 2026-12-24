@@ -89,9 +89,15 @@
  *       "airliftDistance" or over water between two held airfields puts the
  *       squad on a transport plane (AIC_fnc_airliftFor), several squads per
  *       plane.
- *     - An unforced ATTACK of an INF group that found no ride can wait for a
+ *     - With setting "walkFirst" the squad does not wait for a truck that is not
+ *       beside it: it sets off on foot and the truck drives after it
+ *       (AIC_fnc_sendAfter, AIC_fnc_meetCycle).
+ *     - Without that setting an unforced ATTACK of an INF group that found no ride can wait for a
  *       vehicle that is out (AIC_fnc_waitForRide): the order is queued again,
  *       the group keeps its current task and the function returns true.
+ *     - An unforced ATTACK of a group on foot or with its own vehicle that
+ *       would be there long before the others waits the same way
+ *       (AIC_fnc_setOutLater, setting "arriveTogether").
  *     - With nothing to wait for either a tank with seats takes it (setting
  *       "armourPairs"; otherwise tanks are among the first choices).
  *     - A squad that got off in front of an enemy place (AIC_fnc_safeRoads,
@@ -224,6 +230,9 @@ if !([_pos] call _fnc_validPos) then {
     };
 };
 _pos = [_pos select 0, _pos select 1, 0];
+// told to stay where the mission maker placed it: it defends there, whatever place it belongs to
+private _keep = if (_task isEqualTo "DEFEND") then {[_cmd, _group, _record] call AIC_fnc_holdPost} else {[]};
+if (_keep isNotEqualTo []) then {_pos = +_keep};
 
 // an assault's infantry is carried to its assembly area (or GO line of
 // departure), not into the objective itself
@@ -312,6 +321,10 @@ if (!_force && {_curTask == _task}) then {
     if (_same) then { _task = "" };
 };
 if (_task isEqualTo "") exitWith {false};
+
+// --- Too early: it would stand at the assembly area alone -----------------------
+// (it stays at its post, parked if it is, and the order is queued again)
+if (_task == "ATTACK" && {!_force} && {[_cmd, _group, _pos, _objective] call AIC_fnc_setOutLater}) exitWith {true};
 
 // --- Wake the group (parked by dynamic simulation) ----------------------------
 // (one that waits for a ride is asked again every AIC_WAVE_RETRY s: it stays
@@ -408,6 +421,7 @@ if (_curTask isNotEqualTo "TRANSPORTED") then {
                 && { (_cRec getOrDefault ["task", "IDLE"]) in ["IDLE", "DEFEND", "PATROL"] }
                 // a base's quick-reaction force and anti-air vehicles give no rides (as AIC_fnc_findTransport)
                 && { (_cRec getOrDefault ["role", ""]) isNotEqualTo "QRF" }
+                && { [_cGrp] call AIC_fnc_mayTake }
                 && { !((_cRec getOrDefault ["antiAir", false]) isEqualTo true) }
                 && { !_useMorale || { !(_cBroken isEqualType 0) } || { _cBroken <= time } }
                 && { _cTransportOnly || { (((_garrisons getOrDefault [_cHome, createHashMap]) getOrDefault ["threat", 0]) max 0) <= 0 } }
@@ -436,6 +450,10 @@ if (_curTask isNotEqualTo "TRANSPORTED") then {
 // (no new ride within 600 s of an aborted one: "rideAbortTime" is set by
 // AIC_fnc_transportCycle, so a failing vehicle cannot cause abort/re-ride loops)
 private _noRide = false; // it looked for one and there is none
+_record deleteAt "rideLack";
+private _told = "hiddenFirst" in _record;
+_record deleteAt "hiddenFirst";
+private _after = false; // it walks, and a truck drives after it if that is faster (AIC_fnc_sendAfter)
 if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask isNotEqualTo "TRANSPORTED"} && {!_walks}
     && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}
     && {([_cmd, "useTransport"] call AIC_fnc_getSetting) isEqualTo true}) then {
@@ -448,6 +466,16 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
         && {((getPosATL _leader) distance2D _pos) > _minDist}
         && {!(_engaged isEqualType 0) || {(time - _engaged) > 60}}
         && {([_cmd, getPosATL _leader, AIC_PICKUP_DANGER_RADIUS] call AIC_fnc_nearestThreat) isEqualTo []}) then {
+        // in view of a place the enemy holds nobody waits for a vehicle or gets in: on foot out of its
+        // sight first (setting "hiddenPickup"), then AIC_fnc_ridesAhead asks again
+        if ([_cmd, getPosATL _leader] call AIC_fnc_placeSees) exitWith {
+            _record set ["hiddenFirst", true];
+            if (!_told) then {
+                ["%1: group %2 sets off on foot to '%3' from %4, in view of a place the enemy holds: no vehicle comes there", [
+                    _cmd getOrDefault ["side", sideUnknown], groupId _group, _objective, mapGridPosition _leader
+                ]] call AIC_fnc_log;
+            };
+        };
         // far, or over the water, between two held airfields: by plane (AIC_fnc_airliftFor)
         if ([_cmd, _group, _task, _pos, _objective] call AIC_fnc_airliftFor) exitWith { _task = "TRANSPORTED"; };
         // a helicopter ride another squad is just boarding near by, going the same way (AIC_fnc_joinRide)
@@ -460,7 +488,10 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
         private _helps = _first && {_task in ["REINFORCE", "DEFEND"]} && {[_cmd, _objective] call AIC_fnc_placeAttacked};
         private _others = _first && {!_force} && {!_helps};
         private _fnc_ride = {
-            private _g = [_cmd, _group, _pos] call AIC_fnc_findTransport;
+            // (one that drives after it already, or after a squad beside it)
+            private _g = [_cmd, _group, _pos, _objective] call AIC_fnc_meetTruck;
+            if (!isNull _g) exitWith {_g};
+            _g = [_cmd, _group, _pos] call AIC_fnc_findTransport;
             if (isNull _g || {!_others && {!_helps}}) exitWith {_g};
             private _v = _g getVariable ["AIC_transportVehicle", objNull];
             private _left = _leader distance2D _pos;
@@ -479,6 +510,8 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
             _tGrp = call _fnc_ride;
         };
         if (!isNil "_tGrp" && {_tGrp isEqualType grpNull} && {!isNull _tGrp}) then {
+            _after = [_cmd, _tGrp, _group, _task, _pos, _objective, _rideDest] call AIC_fnc_sendAfter;
+            if (_after) exitWith {};
             private _r = [_cmd, _tGrp, _group, _rideDest, _task, _pos, _objective] call AIC_fnc_orderTransport;
             if (!isNil "_r" && {_r isEqualTo true}) then { _task = "TRANSPORTED"; };
         } else {
@@ -488,9 +521,12 @@ if (_type == "INF" && {_task in ["ATTACK", "REINFORCE", "DEFEND"]} && {_curTask 
 };
 // every vehicle is out: wait for one to come back when that is faster than
 // walking (its order is queued again)
-if (_task == "ATTACK" && {_type == "INF"} && {!_force} && {!_walks} && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}
+if (_task == "ATTACK" && {_type == "INF"} && {!_force} && {!_walks} && {!_after} && {!("hiddenFirst" in _record)} && {(time - _rideAbort) >= AIC_RIDE_ABORT_COOLDOWN}
     && {[_cmd, _group, _pos, _objective] call AIC_fnc_waitForRide}) exitWith {true};
 _record deleteAt "rideWait";
+// (a truck that drives after it for another order turns back: AIC_fnc_meetCycle)
+private _meet = _record getOrDefault ["rideMeet", []];
+if (_meet isNotEqualTo [] && {_task isNotEqualTo (_meet select 2) || {_objective isNotEqualTo (_meet select 4)} || {((_meet select 3) distance2D _pos) > AIC_ROAD_SAME}}) then {_record deleteAt "rideMeet"};
 // nothing else can come: a tank with room for them
 if (_noRide && {([_cmd, "armourPairs"] call AIC_fnc_getSetting) isEqualTo true}) then {
     private _tGrp = [_cmd, _group, _pos, -1, [], true] call AIC_fnc_findTransport;
@@ -575,7 +611,7 @@ private _ok = switch (_task) do {
         private _post = [];
         private _postR = 0;
         // a large town: a block of its own (AIC_fnc_garrisonBlock)
-        private _block = if (_type == "INF" && {_objective isNotEqualTo ""} && {count _objRec > 0}) then {
+        private _block = if (_keep isEqualTo [] && {_type == "INF"} && {_objective isNotEqualTo ""} && {count _objRec > 0}) then {
             [_cmd, _group, _objRec, _threatPos] call AIC_fnc_garrisonBlock
         } else {[]};
         if (_block isNotEqualTo []) then {
@@ -583,7 +619,17 @@ private _ok = switch (_task) do {
             _postR = _block select 1;
             _sector = _block select 2;
         };
-        if (_block isEqualTo [] && {_type == "INF"} && {_objective isNotEqualTo ""} && {count _objRec > 0}) then {
+        // (told to stay: its own post, no sector, block, parking place or road spot)
+        if (_keep isNotEqualTo []) then {
+            _post = +_keep;
+            _postR = AIC_HOLD_RADIUS;
+            _record deleteAt "defendBlock";
+            _record set ["defendSector", -1];
+            _record set ["defendSectorObj", _objective];
+            private _sectors = _objRec getOrDefault ["sectors", createHashMap];
+            if (_sectors isEqualType createHashMap) then {_sectors deleteAt (hashValue _group)};
+        };
+        if (_keep isEqualTo [] && {_block isEqualTo []} && {_type == "INF"} && {_objective isNotEqualTo ""} && {count _objRec > 0}) then {
             _record deleteAt "defendBlock";
             _sector = _record getOrDefault ["defendSector", -1];
             private _band = _record getOrDefault ["defendBand", ""];
@@ -662,7 +708,7 @@ private _ok = switch (_task) do {
         // fighting vehicles take posts in the streets); trucks always, on the
         // side away from a threat
         private _parked = if (
-            !_antiAir && {_type in ["MOTOR", "MECH", "ARMOR"]} && {count _objRec > 0}
+            _keep isEqualTo [] && {!_antiAir} && {_type in ["MOTOR", "MECH", "ARMOR"]} && {count _objRec > 0}
             && {_rear || {
                 _threatPos isEqualTo [] && {(_objRec getOrDefault ["isBase", false]) isEqualTo true}
                 && {!(([_objRec] call AIC_fnc_garrisonLayout) getOrDefault ["town", false])}
@@ -675,7 +721,7 @@ private _ok = switch (_task) do {
         _record set ["inPark", _parked isNotEqualTo []];
         // or in the one motor pool of a base (setting "spreadParking" off, no room)
         private _park = if (
-            _parked isEqualTo [] && !_antiAir && {_threatPos isEqualTo []} && {_type in ["MOTOR", "MECH", "ARMOR"]}
+            _keep isEqualTo [] && {_parked isEqualTo []} && {!_antiAir} && {_threatPos isEqualTo []} && {_type in ["MOTOR", "MECH", "ARMOR"]}
             && {_rear || {count _objRec == 0} || {!(([_objRec] call AIC_fnc_garrisonLayout) getOrDefault ["town", false])}}
         ) then {
             [_cmd, _group, _objRec] call AIC_fnc_parkSlot
@@ -686,7 +732,7 @@ private _ok = switch (_task) do {
         // anti-air near the middle (AIC_fnc_garrisonVehicles); trucks stay in the rear
         private _vehPosts = _parked;
         if (
-            _parked isEqualTo [] && {_park isEqualTo []} && {!_rear || {_antiAir}} && {_type in ["MOTOR", "MECH", "ARMOR"]}
+            _keep isEqualTo [] && {_parked isEqualTo []} && {_park isEqualTo []} && {!_rear || {_antiAir}} && {_type in ["MOTOR", "MECH", "ARMOR"]}
             && {_objective isNotEqualTo ""} && {count _objRec > 0}
             && {([_cmd, "garrisonVehiclePosts"] call AIC_fnc_getSetting) isEqualTo true}
         ) then {

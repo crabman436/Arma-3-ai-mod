@@ -45,3 +45,28 @@ _w = [[1]] call _fnc_who;
 (_recs select 1) set ["task", "ATTACK"];
 _w = [[0, 1]] call _fnc_who;
 [_id, !(1 in _w), format ["sent into an attack it is none any more (%1)", _w]] call AIC_T_check;
+
+// --- tanks count for the number, but are never the force (2, 3 and 4 are tanks) ---------------------
+(_recs select 1) set ["task", "IDLE"];
+private _tanks = [60, 100, 140] apply { (["B_MBT_01_cannon_F", _pos getPos [_x, 270]] call AIC_T_veh) select 1 };
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+[_c] call AIC_fnc_updateGroups;
+_crews append _tanks;
+_recs append (_tanks apply { _gd getOrDefault [hashValue _x, createHashMap] });
+{ _x set ["home", _bid]; _x set ["task", "IDLE"] } forEach _recs;
+private _apcPower = (_recs select 1) getOrDefault ["power", 0];
+[_id, ((_recs select [2, 3]) findIf { (_x getOrDefault ["type", ""]) isNotEqualTo "ARMOR" || { (_x getOrDefault ["power", 0]) <= _apcPower } || { (_x getOrDefault ["strength", 0]) < 0.7 } }) < 0
+    && { ((_recs select 1) getOrDefault ["type", ""]) isEqualTo "MECH" } && { (_recs findIf { "role" in _x }) < 0 },
+    format ["setup: the APC and three tanks, each stronger than it, nobody has the job (%1)", _recs apply { [_x getOrDefault ["type", ""], _x getOrDefault ["power", 0], _x getOrDefault ["role", ""]] }]] call AIC_T_check;
+_w = [[2, 3, 4]] call _fnc_who;
+[_id, _w isEqualTo [], format ["three tanks alone: none (%1)", _w]] call AIC_T_check;
+_w = [[1]] call _fnc_who;
+[_id, _w isEqualTo [], format ["the APC alone: none, as without tanks (%1)", _w]] call AIC_T_check;
+_w = [[1, 2, 3]] call _fnc_who;
+[_id, _w isEqualTo [1], format ["two tanks and the APC: it is the APC (%1)", _w]] call AIC_T_check;
+(_recs select 1) set ["qrfSince", time - 610];
+_w = [[1, 2]] call _fnc_who;
+[_id, _w isEqualTo [1], format ["ten minutes later it still is, one tank is left there (%1)", _w]] call AIC_T_check;
+_w = [[1]] call _fnc_who;
+[_id, _w isEqualTo [], format ["the last tank has left too: none (%1)", _w]] call AIC_T_check;

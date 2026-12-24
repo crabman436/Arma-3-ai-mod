@@ -59,7 +59,7 @@ private _searched = 0;
     _rooms = [];
     {if (_forEachIndex % _step == 0) then {_rooms pushBack (_x select 1)}} forEach _order;
 
-    private _men = (units _group) select {alive _x && {isNull objectParent _x} && {!captive _x} && {(_x getVariable ["AIC_down", -1]) < 0} && {!(_x getVariable ["AIC_helping", false])}};
+    private _men = (units _group) select {alive _x && {isNull objectParent _x} && {!captive _x} && {(_x getVariable ["AIC_down", -1]) < 0} && {(lifeState _x) isNotEqualTo "INCAPACITATED"} && {!(_x getVariable ["AIC_helping", false])}};
     if (count _men < 2) exitWith {};
     private _leader = leader _group;
     private _team = (_men - [_leader]) select [0, AIC_SEARCH_TEAM min ceil ((count _men) / 2)];
@@ -85,6 +85,8 @@ private _searched = 0;
     private _limit = AIC_SEARCH_WALK + ((_leader distance2D _house) * 0.6) + 8 * count _rooms;
     waitUntil {
         sleep 1.5;
+        // (a new order came in meanwhile: its men are not stopped or sent on any more)
+        if !(call _fnc_on) exitWith {true};
         {
             private _d = _x getVariable ["AIC_searchDir", -1];
             if (_d >= 0 && {alive _x} && {(time - _t) > 5} && {_x call _fnc_ready}) then {

@@ -77,7 +77,9 @@
  *                    resets it to 0): 0.6 while broken on the first leg
  *                    of its retreat (task RETREAT, within
  *                    AIC_RETREAT_FIRST_LEG of "brokenPos"), so it runs
- *                    but still reaches its rally point; 0.3 while broken
+ *                    but still reaches its rally point (once past the
+ *                    leg's length its next waypoint is made current, else
+ *                    it would walk back to the leg's end); 0.3 while broken
  *                    after that or below AIC_MORALE_SHAKY; else 0. A group
  *                    breaks only when its morale crosses the line (it must
  *                    recover above AIC_MORALE_BREAK before it can break
@@ -92,9 +94,13 @@
  *
  * Parameters:
  *   0: HASHMAP - commander
+ *   1: NUMBER  - (optional) stop at this diag_tickTime and go on in the next
+ *                call, default 0: all in one go (AIC_fnc_runSteps)
+ *   2: ARRAY   - (optional) where it stopped, filled and emptied by this
+ *                function: hand over the same array until it is empty
  *
  * Returns:
- *   NUMBER - total own power ("ownPower")
+ *   NUMBER - total own power ("ownPower"), as far as it got
  *
  * Example:
  *   [_commander] call AIC_fnc_updateGroups;
@@ -102,30 +108,32 @@
 
 #include "\z\aic\addons\main\script_component.hpp"
 
-params [["_commander", createHashMap, [createHashMap]]];
+params [["_commander", createHashMap, [createHashMap]], ["_end", 0, [0]], ["_state", [], [[]]]];
 
 if (!isServer) exitWith {0};
 if (count _commander == 0) exitWith {0};
 
-private _groups = _commander getOrDefault ["groups", []];
+// (where the call before stopped)
+_state params [["_from", 0], ["_groups", _commander getOrDefault ["groups", []]], ["_totalPower", 0], ["_recentLosses", createHashMap], ["_ownZones", []],
+    ["_friendlyGrid", createHashMap], ["_breaks", []], ["_goHome", []], ["_vehRealCrew", createHashMap],
+    ["_useMorale", ([_commander, "useMorale"] call AIC_fnc_getSetting) isEqualTo true]];
+_state resize 0;
 private _groupData = _commander getOrDefault ["groupData", createHashMap];
 if (!(_groupData isEqualType createHashMap)) then {
     _groupData = createHashMap;
     _commander set ["groupData", _groupData];
 };
 
-private _totalPower = 0;
 private _retreatThreshold = [_commander, "retreatThreshold"] call AIC_fnc_getSetting;
 
 // --- morale inputs, once per call
-private _useMorale = ([_commander, "useMorale"] call AIC_fnc_getSetting) isEqualTo true;
 // strength at or below which a calm group at a held place is reorganised
 private _reorgBar = [_retreatThreshold, _retreatThreshold max AIC_MORALE_SHAKY] select _useMorale;
-private _recentLosses = createHashMap;   // hashValue group -> men killed within AIC_LOSS_WINDOW
-private _ownZones = [];                  // [pos, radius] of the objectives the side holds
-private _friendlyGrid = createHashMap;   // [gx, gy] (400 m) -> [[grpKey, power], ...]
-private _breaks = [];                    // [group, record] that broke this cycle
-private _goHome = [];                    // [group, record] sent back to their squad instead
+// _recentLosses: hashValue group -> men killed within AIC_LOSS_WINDOW
+// _ownZones: [pos, radius] of the objectives the side holds
+// _friendlyGrid: [gx, gy] (400 m) -> [[grpKey, power], ...]
+// _breaks: [group, record] that broke this cycle
+// _goHome: [group, record] sent back to their squad instead
 private _recover = ([_commander, "recoverBroken"] call AIC_fnc_getSetting) isEqualTo true;
 private _crewsHome = _recover && {([_commander, "crewsGoHome"] call AIC_fnc_getSetting) isEqualTo true};
 if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
@@ -140,7 +148,6 @@ private _fnc_setFleeing = {
     [_grp, "allowFleeing", _value] call AIC_fnc_do;
     _record set ["fleeing", _stamp];
 };
-private _vehRealCrew = createHashMap;
 private _fnc_isRealCrew = {
     params ["_u", "_v"];
     if (isNull _v) exitWith { false };
@@ -155,7 +162,7 @@ private _fnc_isRealCrew = {
     };
     _u in _crew
 };
-if (_useMorale) then {
+if (_useMorale && {_from == 0}) then {
     {
         if (_x isEqualType [] && {count _x >= 3} && {(_x select 1) isEqualTo "U"} && {(time - (_x select 0)) < AIC_LOSS_WINDOW}) then {
             private _h = _x select 2;
@@ -195,6 +202,10 @@ if (_useMorale) then {
 };
 
 {
+    if (_end > 0 && {_forEachIndex > 0} && {diag_tickTime > _end}) then {
+        _state append [_from + _forEachIndex, _groups, _totalPower, _recentLosses, _ownZones, _friendlyGrid, _breaks, _goHome, _vehRealCrew, _useMorale];
+        break
+    };
     private _grp = _x;
     if (!isNull _grp) then {
         private _key = hashValue _grp;
@@ -224,7 +235,7 @@ if (_useMorale) then {
             }) < 0;
             private _power = 0;
             if (_onFoot) then {
-                {_power = _power + 1 - (damage _x)} forEach _alive;
+                {if ((lifeState _x) isNotEqualTo "INCAPACITATED") then {_power = _power + 1 - (damage _x)}} forEach _alive;
             } else {
                 _power = [_grp] call AIC_fnc_groupPower;
             };
@@ -562,7 +573,7 @@ if (_useMorale) then {
                 } else {
                     if (_pinned && { _nearbyGroups == 0 }) then { _cohesion = -0.06; };
                 };
-                private _consUntil = _record getOrDefault ["consolidateUntil", -1];
+                private _consUntil = (_record getOrDefault ["consolidateUntil", -1]) max (_record getOrDefault ["settles", -1]);
                 private _consBonus = [0, 0.06] select (_consUntil isEqualType 0 && { _consUntil > time });
                 // men in the houses of their own place stand more (AIC_fnc_inHouses)
                 private _housed = "holdOut" in _record || {(_pinned || {_lossTenths > 0}) && {[_commander, _grp, _record] call AIC_fnc_inHouses}};
@@ -641,13 +652,21 @@ if (_useMorale) then {
                         0
                     };
                     [_grp, _record, _flee] call _fnc_setFleeing;
+                    // who flees runs his own way and then turns back to his waypoint: farther off than the first
+                    // leg is long he goes on to the rally point from where he is, not back to the end of that leg
+                    (_grp getVariable ["AIC_retreatLeg", []]) params [["_leg", -1], ["_legFrom", _lPos]];
+                    if (_broken && {_taskNow isEqualTo "RETREAT"} && {(currentWaypoint _grp) == _leg}
+                        && {(_lPos distance2D _legFrom) > AIC_RETREAT_FIRST_LEG}) then {
+                        [_grp, "setCurrentWaypoint", [_grp, _leg + 1]] call AIC_fnc_do;
+                    };
                 };
                 _record set ["morale", _morale];
                 _record set ["moraleTime", time];
             };
         };
     };
-} forEach _groups;
+} forEach (if (_from > 0) then {_groups select [_from, count _groups]} else {_groups});
+if (_state isNotEqualTo []) exitWith {_totalPower};
 
 // --- broken groups fall back to their rally point (after the loop: issueOrder
 // may wake groups and change records); with "recoverBroken" infantry falls back
@@ -661,6 +680,7 @@ private _defSmokeOn = (([_commander, "useSmoke"] call AIC_fnc_getSetting) isEqua
     private _brLdr = [_grp, false] call AIC_fnc_groupLeader;
     if (isNull _brLdr || {!alive _brLdr}) then {continue};
     private _lPos = getPosATL _brLdr;
+    [_commander, _record, _grp] call AIC_fnc_walkInLost;
     // in the houses of its own place: only when the way out is free
     private _held = "holdOut" in _record;
     if ([_commander, _grp, _record] call AIC_fnc_holdOut) then {continue};
@@ -689,10 +709,18 @@ private _defSmokeOn = (([_commander, "useSmoke"] call AIC_fnc_getSetting) isEqua
         private _rs = [_commander, _grp, _threat] call AIC_fnc_rallySpot;
         if (_rs isEqualTo []) then {continue};
         _rs params ["_spot", "_base", "_place"];
+        // the place it falls back from, and which assault on it (AIC_fnc_backToFight);
+        // one that breaks again on its way back keeps the first
+        private _left = _record getOrDefault ["objective", ""];
+        private _earlier = _record getOrDefault ["recover", createHashMap];
+        private _from = +(_earlier getOrDefault ["from", []]);
+        if (_left isNotEqualTo "" && {count _earlier == 0}) then {
+            _from pushBack [_left, ((_commander getOrDefault ["assaults", createHashMap]) getOrDefault [_left, createHashMap]) getOrDefault ["key", ""]];
+        };
         if (_threat isNotEqualTo []) then {_grp setVariable ["AIC_retreatFrom", [_threat, time]]};
         if ([_commander, _grp, "RETREAT", _spot, "", true] call AIC_fnc_issueOrder) then {
             [_grp, _record, 0.6] call _fnc_setFleeing;
-            _record set ["recover", createHashMapFromArray [["phase", "RALLY"], ["spot", _spot], ["base", _base], ["place", _place], ["time", time]]];
+            _record set ["recover", createHashMapFromArray [["phase", "RALLY"], ["spot", _spot], ["base", _base], ["place", _place], ["time", time], ["from", _from]]];
             if (_base isNotEqualTo "" && {_base isNotEqualTo (_record getOrDefault ["home", ""])}) then {
                 _record set ["home", _base];
                 _record set ["homeTime", time];

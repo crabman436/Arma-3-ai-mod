@@ -28,17 +28,20 @@ private _ok2 = [_c, _spgG, [600, 1800] call AIC_T_at, 2] call AIC_fnc_fireMissio
 // the mortar on its way: carried, still a gun crew for the planner
 private _down = false;
 private _type = "";
+private _carried = [];
 waitUntil {
     sleep 1;
     if (isObjectHidden _mortar && { !_down }) then {
         _down = true;
         [_c] call AIC_fnc_updateGroups;
         _type = _rec get "type";
+        _carried = +(_mortarG getVariable ["AIC_gunsCarried", []]);
     };
     time - _t0 > 240 || { _down && { !(_mortarG getVariable ["AIC_gunsMoving", false]) } }
 };
 private _took = round (time - _t0);
 private _moved = _mortar distance2D _from;
+[_id, _carried isEqualTo [_mortar] && { isNil { _mortarG getVariable "AIC_gunsCarried" } }, format ["an assault can tell that it is being carried, and no longer once it stands (%1)", _carried]] call AIC_T_check;
 [_id, _down && { _type isEqualTo "ARTY" }, format ["it is taken down after the last round, the crew stays a gun crew (%1)", _type]] call AIC_T_check;
 [_id, _moved > 70 && { !isObjectHidden _mortar } && { simulationEnabled _mortar } && { (gunner _mortar) in units _mortarG },
     format ["and stands %1 m further on after %2 s, its gunner at it (%3)", round _moved, _took, gunner _mortar]] call AIC_T_check;
@@ -86,6 +89,16 @@ _t1 = time;
 waitUntil { sleep 0.5; time - _t1 > 150 || { isObjectHidden _mortar } || { !(_mortarG getVariable ["AIC_gunsMoving", false]) } };
 private _n = _rounds - ([_mortar] call AIC_fnc_gunRounds);
 [_id, _smoke && { _n == AIC_SMOKE_ROUNDS } && { isObjectHidden _mortar }, format ["it lays the screen to the end and goes then (%1 of %2 rounds, taken down after %3 s)", _n, AIC_SMOKE_ROUNDS, round (time - _t1)]] call AIC_T_check;
+
+// --- told to hold ------------------------------------------------------------------------------
+_t0 = time;
+waitUntil { sleep 1; time - _t0 > 400 || { !(_spgG getVariable ["AIC_gunsMoving", false]) } };
+_spg setVariable ["AIC_gunBusy", -1];
+_spgG setVariable ["AIC_hold", true];
+private _heldFires = [_c, _spgG, [600, 1800] call AIC_T_at, 1] call AIC_fnc_fireMission;
+sleep 2;
+[_id, _heldFires && { !(_spgG getVariable ["AIC_gunsMoving", false]) }, "a battery with AIC_hold fires and stays where it was placed"] call AIC_T_check;
+_spgG setVariable ["AIC_hold", nil];
 
 // --- off -------------------------------------------------------------------------------------
 _t0 = time;

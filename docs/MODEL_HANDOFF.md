@@ -713,6 +713,8 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
 
 ### 2026-12-23 — Claude (Opus 5.6), drafts for the next round
 
+**Update of 2026-12-24: none of these drafts is open any more.** #198 to #204 and #210 were merged; #205, #207 and #208 landed with [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215); #195 was closed, #205 has its changes and more. The rest of this section is history.
+
 12 draft pull requests were open when this was written. They pass the checks on GitHub (lint and build), but none of them has run in the game. Do not merge one before its tests have run. The state on GitHub counts, not this table.
 
 | Pull request | What it changes | Branch | Tests to run | In the game |
@@ -734,11 +736,32 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
 - **What every draft still needs:** a green run of the tests in its row, then a merge into the newest default branch. #195 and #205 also need a battle: the time of the planning step with `wholeSquads` on and off, and whether towns are lost again within minutes because the squads outside had already gone.
 - **First runs of the next round, in this order:** the battle `kavala-size` on `claude/next-round`, alone on the PC (on 2026-12-23 another battle ran beside it), then the VR tests of that branch, then the other runs named in #205.
 - **Men lost between drop-off and attack: the number that stood here was wrong.** It said 42 of 70 in the last 45-minute battle of that state on Altis (third-battle); it is 0 of 70. The script had read only one of two log lines when an attack has many squads. In the battle before (pair4-on) it is 26 of 105, and none of the 26 was on the way to the attack that was carried out: all were sent to Neochori, where no attack ever started. Another count, from the lines about deaths, stands: 47 men of both sides died in the open, more than 800 m from every town, against 38 in the battle before.
-- **Also for the next round:** the repair for F29 (alarms that repeat themselves) is not written. That for F27 is #210, those for F30 and F31 are in #205; none of the three has run.
-- **R06** (three men died in an APC while it was being freed) needs a log line first.
+- **Also for the next round:** the repair for F29 (alarms that repeat themselves) is written and in #205 (`claude/fresh-sightings`, test `t_sentry_news`), but not yet shown in the game, so F29 stays open: in that test the engine itself forgets a man who is moved 2.5 km away, so the row about his memory proves little. That for F27 is #210, those for F30 and F31 are in #205; none of the three had run when this was written.
+- **R06** (men who die in a vehicle that is hardly damaged) is reproduced for two parked trucks: when their bodies overlap, a crew dies at damage 0.00 and a truck is thrown (F34, repair written, not run). How it happens to vehicles that are driving is not explained.
 - **After the second landing** one repair went in alone: [#209](https://github.com/crabman436/Arma-3-ai-mod/pull/209) (F28). #205 has the same change. `t_depots` 21 passed, 0 failed; no battle has run with it.
 - **The landed state, checked under its own commit:** Run landed-check on `7d784c2b`, the last merge of the landing (Arma 3 2.22 dedicated server, VR, no other mods): nine tests, 86 checks passed, 1 failed, no script errors. The red one, in `t_first_plan`, is a fault of the test: it ran as the first test, 7 s after the start, and puts a time 185 s into the past, which was below 0 there. In new-vr-1 the same check passed at 6 minutes, and neither the test nor `fn_assaultCycle.sqf` has changed since. The repair of the test is in the draft #205.
 - **`t_supply_battle`:** the README no longer names this test, because its file has not landed. The file is in #205; the text in the README comes back with it.
+
+### 2026-12-24 — Claude (Opus 5.6), ready for a first test play
+
+- **Authorized scope:** the maintainer asked for no new features: repair what is broken, so that the mod can be played for a test, then join everything that was waiting and merge it.
+- **Start → result:** `894f0010b` → [#215](https://github.com/crabman436/Arma-3-ai-mod/pull/215).
+- **Work completed:** #205, #207 and #208 joined into one tree. New: F35 (a small army never attacked), F36 (the squads of its main attack were sent away), F37 (a gun set up inside a house blew up), F39 (the squad next to a village under attack marched off to the main attack). New test mission `aic_play.Stratis`: the small battle as a player sets it up, with the modules of the editor only.
+- **What a mission notices without a change:** `garrisonsFitArmy` (new, on): an army too small to guard every place guards the most important ones and attacks with the rest. The settings of #205 and #208 are in the README, "What is new".
+- **Tests run** (local Windows 11 PC, Arma 3 2.22 dedicated server, no other mods):
+  - `aic_regression.VR`, 21 tests (lead-vr-4): 266 passed, 4 failed. The four rows were faults of the tests `t_bodies` (its first run ever, see F34) and `t_take_over`; both are green since.
+  - `t_op_reserve` lost a man now and then: men who are moved about several times a second take harm as if they had fallen. It is green five times of five now.
+  - With one headless client, `t_player`, `t_player_treats`, `t_messages`, `t_module_sides` (lead-hc-1): 69 passed, 1 failed, a fault of `t_player`: it had forgotten the two minutes in which nobody takes the squad a player was in (`playerSquadWait`).
+  - `aic_play.Stratis`, `t_nothing_blows_up`: 12 passed, 0 failed (join-boom-1). 27 planner tests before #207 was joined (lead-vr-3): 389 passed, 7 failed. The seven rows were looked into one by one: one was a fault of the mod (F39), six were faults of the tests (message of `f221913cd`). All seven are green since (lead-dbg-4, lead-dbg-5, lead-vr-4).
+- **Status transitions:** F35, F36, F37, F39 created → FIXED. F38 created → OPEN.
+- **Not tested / open:**
+  - F38: after the first fight the small battle goes quiet, the winner does not take the other one's base.
+  - Kavala with CUP, RHS and 3CB loaded has not run on this tree; five VR tests with these mods had 30 checks passed and 2 failed (a wrong list in a test, the empty store below).
+  - `t_hc*` (squads run by headless clients) and most of `aic_city.Altis` did not run on this tree.
+  - A store that is empty still gives a little fuel (`t_fortify`, 21 of 22; older than this change).
+  - The place of the command post (`fn_postPlace.sqf`) is checked by the distance to the middle of a house only.
+  - Nobody has looked at any of this from a player's screen yet.
+- **Concrete next step:** the new way of testing (`docs/TESTING.md`, comes with the next pull request), then F38 with a saved situation.
 
 ### 2026-12-23 — Known and open, by reading or from logs
 
@@ -760,7 +783,7 @@ Notes of the readers of this day. None has a record in the tracker, and most wer
 
 **Seeing and fighting**
 
-- "Nobody seen" counts as "empty", and scouts are never sent to places of priority 1.
+- "Nobody seen" counts as "empty", and scouts are never sent to places of priority 1: the squad that is to walk in looks for them. In three battles those sent to the two nearest towns found the enemy there every time, after 4 to 8 minutes; five of the six squads came back with all their men, one lost five of eight while it waited in front of the town for its lorry. A scout first would cost the same time and one more squad, so that stays.
 - The search by men at their posts stops for 300 s after an alarm, and until the whole squad is in place.
 - Lookouts and ambush teams choose their place for an eye 1 m above the ground and by the terrain only. Nobody makes sure that one of them has field glasses.
 - Smoke is asked for when the assault starts and is gone before contact; later the mortars have none left.
@@ -769,7 +792,6 @@ Notes of the readers of this day. None has a record in the tracker, and most wer
 - The losses of an operation count dead men and prisoners, not the badly wounded.
 - With exactly enough spare men for an ambush, the last launcher of a place goes along too. The mines of an ambush were missed in 4 of 7 runs.
 - When an assault is called off altogether, helicopters already in the air fly on (#208 only covers an hour that is taken back).
-- Two towns in alarm count the same enemies.
 - Most enemy squads are in nobody's view: in the last battle 18 % of those 600 to 1000 m away could be seen by anybody, and the commander knew of 6 %.
 
 **Orders**

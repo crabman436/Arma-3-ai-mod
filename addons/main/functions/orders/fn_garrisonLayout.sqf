@@ -8,7 +8,9 @@
  *   AIC_fnc_garrisonVehicles (where each vehicle stands):
  *     - "builtR": the radius of the built-up area: the distance within
  *       which 90 % of the houses inside the objective radius stand (at
- *       least 60 m). A place with fewer than AIC_LAYOUT_MIN_HOUSES houses
+ *       least 60 m). Houses the mission has put there count like those of
+ *       the map (AIC_fnc_placedHouses). A place with fewer than
+ *       AIC_LAYOUT_MIN_HOUSES houses
  *       (an airfield, open ground) is built up to its whole radius.
  *     - "large": the built-up area is wider than AIC_POST_LARGE: such a
  *       place is held in posts spread over it instead of one spot in the
@@ -34,11 +36,13 @@
  *       order: the middle first, then each time the block farthest from
  *       those before it (the outer fifth later), so the first n blocks cover the place evenly for
  *       any n. Empty with fewer than AIC_BLOCKS_MIN such cells.
+ *     - "roads": the joined pieces of road the posts are looked for along,
+ *       [road, position, direction, width], no bridges or footpaths.
  *     - "slots": the posts for vehicles (AIC_fnc_garrisonVehicles), each
  *       where the roads reach: [id, position, facing, kind, bearing and
- *       distance from the centre, whether it is on a road, field of fire (m,
- *       AIC_fnc_fieldOfFire), the clearer place near by [position, field of
- *       fire] or [] (setting "fieldOfFire")]. Only roads that
+ *       distance from the centre, whether it is on a road]; with
+ *       "fieldOfFire" on also its free directions and a clearer place near
+ *       by (AIC_fnc_clearPosts, "cleared": how many have one). Only roads that
  *       lead on count (joined to at least a tenth of the roads in and round
  *       the place). Beside a road means a dry, flat spot off every road with
  *       nothing within 2.5 m and no wall, fence or house between it and the
@@ -57,8 +61,8 @@
  *
  * Returns:
  *   HASHMAP - "radius", "builtR", "ringR", "large", "houses", "approaches",
- *             "outposts", "town", "blocks", "slots" (empty map for a record
- *             without position)
+ *             "outposts", "town", "blocks", "roads", "slots" (empty map for a
+ *             record without position)
  *
  * Example:
  *   private _layout = [_objRec] call AIC_fnc_garrisonLayout;
@@ -94,6 +98,15 @@ if (_layoutKey in _layouts) exitWith {
 // --- the built-up area ---------------------------------------------------------
 // (map objects, nearest first: cheap even over a city)
 private _houses = nearestTerrainObjects [_c, ["HOUSE", "BUILDING", "CHURCH", "CHAPEL", "HOSPITAL", "FUELSTATION"], _r, true, true];
+private _placed = [_c, _r] call AIC_fnc_placedHouses;
+if (_placed isNotEqualTo []) then {
+    _houses append _placed;
+    private _byDist = _houses apply {_x distance2D _c};
+    private _order = [];
+    {_order pushBack [_x, _forEachIndex]} forEach _byDist;
+    _order sort true;
+    _houses = _order apply {_houses select (_x select 1)};
+};
 private _n = count _houses;
 private _builtR = if (_n < AIC_LAYOUT_MIN_HOUSES) then {
     _r
@@ -176,14 +189,7 @@ for "_b" from 0 to 315 step 45 do {
 };
 
 // --- a spot for a vehicle beside a road -----------------------------------------------
-private _fnc_spotOk = {
-    params ["_p", "_from"];
-    !surfaceIsWater _p && {!isOnRoad _p} && {!([_p] call AIC_fnc_onRunway)}
-    && {(_p isFlatEmpty [3, -1, 0.4, 3, 0, false]) isNotEqualTo []}
-    && {(nearestTerrainObjects [_p, ["BUILDING", "HOUSE", "WALL", "FENCE", "TREE", "ROCK", "ROCKS"], 2.5, false, true]) isEqualTo []}
-    // no wall, fence or house on the way from the road
-    && {((lineIntersectsSurfaces [(AGLToASL _from) vectorAdd [0, 0, 0.6], (AGLToASL _p) vectorAdd [0, 0, 0.6], objNull, objNull, true, 5, "GEOM", "NONE"]) findIf {!isNull (_x select 2)}) < 0}
-};
+// (AIC_fnc_vehicleSpot)
 // the nearest one with room on either side of a point of the road, from the verge
 // outwards; one with 150 m of open ground ahead goes first ([] = none)
 private _fnc_verge = {
@@ -195,7 +201,7 @@ private _fnc_verge = {
         {
             private _q = _from getPos [(_w / 2) + _off, _dir + _x];
             _q = [_q select 0, _q select 1, 0];
-            if !([_q, _from] call _fnc_spotOk) then {continue};
+            if !([_q, _from] call AIC_fnc_vehicleSpot) then {continue};
             if (_spare isEqualTo []) then {_spare = _q};
             private _ahead = _q getPos [150, _dir];
             if (!_look || {!terrainIntersectASL [(AGLToASL _q) vectorAdd [0, 0, 2], (AGLToASL [_ahead select 0, _ahead select 1, 0]) vectorAdd [0, 0, 2]]}) exitWith {_best = _q};
@@ -206,18 +212,8 @@ private _fnc_verge = {
 };
 private _slots = [];
 private _fnc_slot = {
-    params ["_slotId", "_p", "_dir", "_kind", ["_others", []]];
-    private _field = [_p, _dir] call AIC_fnc_fieldOfFire;
-    // the clearer one of the other places it could stand at: worth it from 20 m more on
-    private _clear = [];
-    private _most = _field + 20;
-    if (_field < 0.9 * AIC_FIRE_FAR) then {
-        {
-            private _f = [_x, _dir] call AIC_fnc_fieldOfFire;
-            if (_f > _most) then {_most = _f; _clear = [_x, _f]};
-        } forEach _others;
-    };
-    _slots pushBack [_slotId, _p, _dir, _kind, _c getDir _p, _c distance2D _p, isOnRoad _p, _field, _clear];
+    params ["_slotId", "_p", "_dir", "_kind"];
+    _slots pushBack [_slotId, _p, _dir, _kind, _c getDir _p, _c distance2D _p, isOnRoad _p];
 };
 {
     _x params ["", "_rp", "_dir", "_w"];
@@ -227,33 +223,11 @@ private _fnc_slot = {
         if (_q isNotEqualTo []) exitWith {_p = _q};
     } forEach [20, 35, 5];
     if (_p isEqualTo []) then {_p = (_rp getPos [20, _dir + 180]) getPos [((_w / 2) - 1.5) max 1, _dir + 90]};
-    // the nearest place with room on each side of the road, at four points of it
-    private _others = [];
-    {
-        private _from = _rp getPos [_x, _dir + 180];
-        {
-            private _side = _x;
-            {
-                private _q = _from getPos [(_w / 2) + _x, _dir + _side];
-                _q = [_q select 0, _q select 1, 0];
-                if ([_q, _from] call _fnc_spotOk) exitWith {_others pushBack _q};
-            } forEach [4, 7, 10, 14];
-        } forEach [90, -90];
-    } forEach [20, 35, 5, 50];
-    [format ["A%1", _forEachIndex], [_p select 0, _p select 1, 0], _dir, "APPROACH", _others] call _fnc_slot;
+    [format ["A%1", _forEachIndex], [_p select 0, _p select 1, 0], _dir, "APPROACH"] call _fnc_slot;
 } forEach _approaches;
 {
     _x params ["_b", "_q"];
-    private _others = [];
-    {
-        _x params ["_f", "_a"];
-        private _p = _c getPos [_ringR * _f, _b + _a];
-        _p = [_p select 0, _p select 1, 0];
-        if (surfaceIsWater _p || {isOnRoad _p} || {[_p] call AIC_fnc_onRunway} || {(_p isFlatEmpty [4, -1, 0.4, 4, 0, false]) isEqualTo []}) then {continue};
-        if (_large && {_roads isNotEqualTo []} && {(_roads findIf {((_x select 1) distance2D _p) < AIC_VEHPOST_ROAD}) < 0}) then {continue};
-        _others pushBack _p;
-    } forEach [[0.85, 0], [1, 0], [1, 12], [1, -12], [0.9, 15], [0.9, -15]];
-    [format ["O%1", _forEachIndex], _q, _b, "OUTPOST", _others] call _fnc_slot;
+    [format ["O%1", _forEachIndex], _q, _b, "OUTPOST"] call _fnc_slot;
 } forEach _outposts;
 
 // --- blocks: the cells of a map-wide grid with houses in them -----------------------
@@ -268,6 +242,7 @@ if (_large && {_n >= AIC_LAYOUT_MIN_HOUSES}) then {
             private _d = _p distance2D _c;
             if (_d > _builtR) then {continue};
             private _near = nearestTerrainObjects [_p, ["HOUSE", "BUILDING", "CHURCH", "CHAPEL", "HOSPITAL"], AIC_BLOCK_SIZE * 0.55, true, true];
+            _near append (_placed select {(_x distance2D _p) < AIC_BLOCK_SIZE * 0.55});
             if (count _near < 2) then {continue};
             private _h = getPosATL (_near select 0);
             private _post = _h getPos [6, _h getDir _c];
@@ -341,6 +316,7 @@ private _core = [];
 _layout = createHashMapFromArray [
     ["radius", _r],
     ["slots", _slots],
+    ["roads", _roads],
     ["town", _n >= AIC_TOWN_DENSITY * pi * (_builtR / 1000) ^ 2],
     ["blocks", _blocks],
     ["builtR", _builtR],

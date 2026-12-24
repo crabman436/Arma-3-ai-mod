@@ -100,6 +100,8 @@ private _facing = if (_hasSector) then {_sector} else {_threatDir};
 // the leader comes last: he takes what is left
 private _free = (units _group) select {
     alive _x && {_x != _leader} && {isNull objectParent _x} && {!isPlayer _x}
+    // (not one who is on his way to a gun already, AIC_fnc_manGun)
+    && {private _gun = _x getVariable ["AIC_gunnerOf", objNull]; !alive _gun || {(_gun getVariable ["AIC_gunner", objNull]) isNotEqualTo _x} || {!((gunner _gun) in [objNull, _x])}}
 };
 if (alive _leader && {isNull objectParent _leader} && {!isPlayer _leader}) then {_free pushBack _leader};
 if (_free isEqualTo []) exitWith {0};
@@ -220,6 +222,7 @@ if (_manStatics && {!_sentriesOnly}) then {
             && {getNumber (configOf _static >> "artilleryScanner") != 1}
             && {((magazinesAllTurrets _static) findIf {(_x select 2) > 0}) >= 0}
             && {!alive _owner || {(_owner getVariable ["AIC_gunnerOf", objNull]) isNotEqualTo _static}}
+            && {!([_cmd, _static] call AIC_fnc_deadlyGun)}
         ) then {
             private _unit = [_forGuns] call _fnc_next;
             [_unit, "batch", [["assignAsGunner", _static], ["allowGetIn", true], ["orderGetIn", true]]] call AIC_fnc_do;

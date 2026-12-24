@@ -20,6 +20,10 @@
  *        there. Record "ammoDue": when the truck on its way to that squad will
  *        have filled it up (its turn is next: now); the assault waits for it if
  *        that is soon enough (AIC_fnc_assaultCycle).
+ *     After a truck was lost or turned back no other goes to that place for
+ *     AIC_ERRAND_PAUSE s (AIC_fnc_errandPause): the squad gets no "ammoDue",
+ *     so its attack goes in without it. Commander key "ammoTrucks": the trucks
+ *     on their way, to notice one that dies with its crew.
  *   A stored squad (AIC_fnc_cacheGroup) keeps what it had left and is brought
  *   back when it is filled up.
  *   A squad in one group with its tank is looked at too (more than
@@ -48,6 +52,7 @@ private _side = _cmd getOrDefault ["side", sideUnknown];
 private _now = time;
 private _on = ([_cmd, "squadAmmo"] call AIC_fnc_getSetting) isEqualTo true;
 if (!_on) exitWith {
+    {_cmd deleteAt _x} forEach ["ammoTrucks", "errandPauses"];
     {
         _x deleteAt "ammo";
         if (((_x getOrDefault ["errand", createHashMap]) getOrDefault ["kind", ""]) isEqualTo "AMMO") then {[_cmd, _x] call AIC_fnc_errandEnd};
@@ -133,8 +138,8 @@ if (_low isNotEqualTo []) then {
                     _wanting pushBack [0, _rec get "ammo", _forEachIndex, 1e9];
                 };
             };
-            case (_task in ["IDLE", "DEFEND"] && {(_rec getOrDefault ["consolidateUntil", -1]) > _now}): {
-                _wanting pushBack [2, _rec get "ammo", _forEachIndex, _rec get "consolidateUntil"];
+            case (_task in ["IDLE", "DEFEND"] && {((_rec getOrDefault ["consolidateUntil", -1]) max (_rec getOrDefault ["settles", -1]) max (_rec getOrDefault ["rests", -1])) > _now}): {
+                _wanting pushBack [2, _rec get "ammo", _forEachIndex, (_rec getOrDefault ["consolidateUntil", -1]) max (_rec getOrDefault ["settles", -1]) max (_rec getOrDefault ["rests", -1])];
             };
             default {};
         };
@@ -145,25 +150,39 @@ if (_low isNotEqualTo []) then {
 // 2. trucks with ammunition
 // ---------------------------------------------------------------------------
 private _going = [];
+// group hash -> [where it goes, truck]: a truck that dies with its crew leaves no record behind (as in AIC_fnc_convoyCycle)
+private _sentOut = _cmd getOrDefault ["ammoTrucks", createHashMap];
+private _onWay = createHashMap;
+private _fnc_failed = {
+    params ["_to", "_why"];
+    [_cmd, "AMMO", _to, true] call AIC_fnc_errandPause;
+    ["%1: no ammunition truck to %2 for the next %3 s, the last one: %4", [_side, mapGridPosition _to, AIC_ERRAND_PAUSE, _why]] call AIC_fnc_log;
+};
 {
     private _rec = _x;
     private _errand = _rec getOrDefault ["errand", createHashMap];
     if ((_errand getOrDefault ["kind", ""]) isNotEqualTo "AMMO") then {continue};
+    private _key = hashValue (_rec get "group");
+    _sentOut deleteAt _key;
     ([_cmd, _rec] call AIC_fnc_errandState) params ["_state", "_detail"];
     if (_state isEqualTo "LOST") then {
         _rec deleteAt "errand";
+        // (with another order nothing has happened to it)
+        if (_detail isNotEqualTo "another order") then {[_errand get "pos", _detail] call _fnc_failed};
         if ((_rec getOrDefault ["task", ""]) isEqualTo "SUPPLY") then {[_rec, true] call AIC_fnc_setIdle};
         continue;
     };
     if (_state isEqualTo "BACK") then {
         ["%1: the ammunition truck turns back: %2", [_side, _detail]] call AIC_fnc_log;
+        [_errand get "pos", _detail] call _fnc_failed;
         [_cmd, _rec] call AIC_fnc_errandEnd;
         continue;
     };
-    private _truck = objectParent ([_rec get "group", false] call AIC_fnc_groupLeader);
+    // (also while its driver stands beside it: with objNull a whole truck would count as lost below)
+    private _truck = [[_rec get "group", false] call AIC_fnc_groupLeader] call AIC_fnc_vehicleOf;
     private _to = _errand get "pos";
     _going pushBack [_to, _now + AIC_SUPPLY_WORK_TIME + (if (_state isEqualTo "GO") then {(_truck distance2D _to) / AIC_AMMO_DRIVE} else {0})];
-    if (_state isEqualTo "GO" || {_detail < AIC_SUPPLY_WORK_TIME}) then {continue};
+    if (_state isEqualTo "GO" || {_detail < AIC_SUPPLY_WORK_TIME}) then {_onWay set [_key, [_to, _truck]]; continue};
     private _cargo = ([_truck] call AIC_fnc_truckCargo) select 2;
     {
         private _l = [_x get "group", false] call AIC_fnc_groupLeader;
@@ -177,9 +196,15 @@ private _going = [];
     [_cmd, _rec] call AIC_fnc_errandEnd;
 } forEach _records;
 
+{
+    _y params ["_to", "_truck"];
+    // (not one that is no longer commanded, with a player in it for example)
+    if (!alive _truck || {((crew _truck) findIf {alive _x}) < 0}) then {[_to, "destroyed with its crew"] call _fnc_failed};
+} forEach _sentOut;
+
 if (_wanting isNotEqualTo []) then {
     _wanting sort true;
-    private _none = false; // (no truck to be had)
+    private _none = 0; // (no truck to be had: perhaps only the road to that one is closed)
     private _sent = false;
     {
         _x params ["_rank", "", "_i", "_until"];
@@ -188,20 +213,23 @@ if (_wanting isNotEqualTo []) then {
         private _pos = getPosATL _l;
         private _k = _going findIf {((_x select 0) distance2D _pos) < AIC_AMMO_REACH};
         if (_k >= 0) then {_rec set ["ammoDue", (_going select _k) select 1]; continue};
-        if (_none || {_sent && {_rank != 0}} || {([_cmd, _pos, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []}) then {continue};
+        if (_none > 2 || {_sent && {_rank != 0}} || {([_cmd, _pos, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []}) then {continue};
+        if ([_cmd, "AMMO", _pos] call AIC_fnc_errandPause) then {continue};
         // (one truck at a look: this one's turn is next)
         if (_sent) then {_rec set ["ammoDue", _now]; continue};
         ([_cmd, _pos, AIC_EVAC_RANGE, "ammo"] call AIC_fnc_errandTruck) params [["_tRec", createHashMap], ["_truck", objNull]];
-        if (isNull _truck) then {_none = true; continue};
+        if (isNull _truck) then {_none = _none + 1; continue};
         private _due = _now + AIC_SUPPLY_WORK_TIME + (_truck distance2D _pos) / AIC_AMMO_DRIVE;
         if (_due > _until) then {continue};
         if ([_cmd, _tRec, "AMMO", _pos, 60] call AIC_fnc_errandStart) then {
             ["%1: %2 takes ammunition to group %3, %4 m away%5", [_side, typeOf _truck, groupId (_rec get "group"), round (_truck distance2D _pos), [" at its assembly area", "", " before it goes on"] select _rank]] call AIC_fnc_log;
             _going pushBack [_pos, _due];
+            _onWay set [hashValue (_tRec get "group"), [_pos, _truck]];
             _rec set ["ammoDue", _due];
         };
         _sent = true;
     } forEach _wanting;
 };
+_cmd set ["ammoTrucks", _onWay];
 
 _filled

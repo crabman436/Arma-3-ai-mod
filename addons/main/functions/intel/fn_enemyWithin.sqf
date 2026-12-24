@@ -26,5 +26,5 @@ if (count _pos < 2) exitWith {false};
     private _man = effectiveCommander _x;
     private _s = side group _man;
     alive _man && {_s in [west, east, independent]} && {_s isNotEqualTo _side} && {(_side getFriend _s) < AIC_HOSTILE_FRIEND}
-        && {!captive _man} && {(_man getVariable ["AIC_down", -1]) < 0}
+        && {!captive _man} && {(_man getVariable ["AIC_down", -1]) < 0} && {(lifeState _man) isNotEqualTo "INCAPACITATED"}
 }) >= 0

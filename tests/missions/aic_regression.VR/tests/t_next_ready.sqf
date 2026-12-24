@@ -238,6 +238,47 @@ private _heard = call _fnc_heard;
 private _stay = _holders - _heard;
 [_id, _wants > 0 && { _heard isNotEqualTo [] } && { (_stay call _fnc_power) >= _wants } && { ((_stay select [1]) call _fnc_power) < _wants } && { (_walkers - _heard) isEqualTo [] },
     format ["%1 squads took the town: %2 stay as its garrison (%3 of %4 power), %5 hear of the next attack, both of those still on their way in too", count _holders, count _stay, _stay call _fnc_power, _wants, count _heard]] call AIC_T_check;
+// one of the two is still outside the town, and those in there are the garrison it wants
+private _passer = _walkers select 0;
+private _pr = _passer call _fnc_rec;
+{ _x setPosATL ((_main get "pos") vectorAdd [random 20, -(_main get "radius") - 100, 0]) } forEach (units _passer);
+private _entry = (_c get "garrisons") get _mid;
+private _fnc_free = { // the two on their way in: free for another job?
+    params [["_want", _wants], ["_fit", 1], ["_on", true]];
+    _entry set ["desired", _want];
+    _pr set ["strength", _fit];
+    _set set ["briefWhileHolding", _on];
+    [_c] call AIC_fnc_briefHolders;
+    private _p = [_c] call AIC_fnc_availableGroups;
+    _walkers apply { _x in _p }
+};
+private _was1 = _pr getOrDefault ["strength", 1];
+private _without = [_set getOrDefault ["passTheTown", false], call _fnc_free];
+_set set ["passTheTown", true];
+private _free5 = [call _fnc_free, [1000] call _fnc_free, [_wants, AIC_CONSOLIDATE_WORN_AT - 0.05] call _fnc_free, [_wants, 1, false] call _fnc_free, call _fnc_free];
+_pr set ["strength", _was1];
+// (the same squads defend it, but from 300 m outside: nobody guards it yet)
+private _fnc_guards = { { { _x setPosATL (_this vectorAdd [random 20, random 20, 0]) } forEach (units _x) } forEach (_holders - _walkers) };
+((_main get "pos") vectorAdd [(_main get "radius") + 300, 0, 0]) call _fnc_guards;
+private _away = call _fnc_free;
+(_main get "pos") call _fnc_guards;
+[_id, _without isEqualTo [false, [false, false]], format ["with passTheTown as it comes nobody goes on before he has walked in (%1)", _without]] call AIC_T_check;
+// (the other one on its way in is the other half of its squad: they become one first, setting "wholeSquads")
+_set set ["wholeSquads", true];
+{ (_x call _fnc_rec) set ["teamId", 902] } forEach _walkers;
+private _halves = [call _fnc_free];
+((_walkers select 1) call _fnc_rec) set ["teamId", 0];
+_halves pushBack (call _fnc_free);
+_pr set ["teamId", 0];
+_set set ["wholeSquads", false];
+[_id, _halves isEqualTo [[false, false], [true, false]], format ["half of a squad whose other half walks in too waits for it, one that is alone goes on (%1)", _halves]] call AIC_T_check;
+[_id, _free5 isEqualTo [[true, false], [false, false], [false, false], [false, false], [true, false]] && { _away isEqualTo [false, false] },
+    format ["the town has its garrison: who is still outside is free at once, who is in it is not; nobody when it wants more, when he is worn, with the setting off (%1), or when its garrison is outside too (%2)", _free5, _away]] call AIC_T_check;
+{ _x setPosATL ((_main get "pos") vectorAdd [random 20, random 20, 0]) } forEach (units _passer);
+[_c] call AIC_fnc_briefHolders;
+// (they were put down anew above: other squads are the nearest ones now, and those are the garrison)
+_heard = call _fnc_heard;
+_stay = _holders - _heard;
 private _fnc_wait = { // s the order for this squad takes, told of the operation that long ago
     params ["_g", "_ago", "_to"];
     ((_g call _fnc_rec) getOrDefault ["briefed", [0, 0]]) set [1, time - _ago];
@@ -250,8 +291,9 @@ private _fnc_wait = { // s the order for this squad takes, told of the operation
 private _one = _heard select 0;
 private _w = _one call _fnc_whole;
 private _waits3 = [[_one, 60, _next] call _fnc_wait, [_one, 200, _next] call _fnc_wait, [_one, 60, _village] call _fnc_wait, [_stay select 0, 60, _next] call _fnc_wait];
-[_id, abs ((_waits3 select 0) - (_w - 60)) < 1 && { (_waits3 select 1) == 0 } && { abs ((_waits3 select 2) - _w) < 1 } && { abs ((_waits3 select 3) - ((_stay select 0) call _fnc_whole)) < 1 },
-    format ["told a minute ago: the rest of its %1 s, told long ago: at once; another place and a squad of the garrison: all of it (%2)", round _w, _waits3 apply { round _x }]] call AIC_T_check;
+[_id, abs ((_waits3 select 0) - (_w - 60)) < 1 && { (_waits3 select 1) == 0 } && { abs ((_waits3 select 2) - _w) < 1 } && { abs ((_waits3 select 3) - ((_stay select 0) call _fnc_whole)) < 1 }
+    && { (_stay call _fnc_power) >= _wants } && { ((_stay select [1]) call _fnc_power) < _wants },
+    format ["told a minute ago: the rest of its %1 s, told long ago: at once; another place and a squad of the garrison: all of it (%2); the garrison is as big as the town wants (%3 of %4 power, %5 squads)", round _w, _waits3 apply { round _x }, _stay call _fnc_power, _wants, count _stay]] call AIC_T_check;
 _c set ["orderQueue", []];
 _c deleteAt "orderQueueIndex";
 // what is left of those who had the town is no attack on it

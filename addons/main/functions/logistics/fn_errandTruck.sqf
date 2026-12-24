@@ -4,7 +4,8 @@
  *   The free truck best suited for an errand (server; AIC_fnc_errandStart):
  *   a group that is only a transport, idle or in garrison, its driver and
  *   nobody else aboard, no enemies known near it (it would turn back at
- *   once, AIC_fnc_errandState). Without a cargo asked for, trucks that carry none
+ *   once, AIC_fnc_errandState), and no closed road between them unless a man
+ *   dies (AIC_fnc_roadClosed). Without a cargo asked for, trucks that carry none
  *   come first and a supply truck is only taken when the side has another
  *   with the same cargo; of those the nearest. While an attack needs the
  *   trucks (AIC_fnc_spareTruck) one that could carry a squad is not sent.
@@ -37,6 +38,8 @@ private _kinds = createHashMap;
 {
     if (!(_x isEqualType createHashMap) || {!((_x getOrDefault ["transportOnly", false]) isEqualTo true)} || {isNull (_x getOrDefault ["group", grpNull])}) then {continue};
     private _g = _x get "group";
+    // (told to stay where the mission maker placed it)
+    if (!([_g] call AIC_fnc_mayTake)) then {continue};
     private _l = [_g, false] call AIC_fnc_groupLeader;
     private _v = if (isNull _l) then {objNull} else {objectParent _l};
     if (isNull _v || {!(_v isKindOf "Truck_F" || {_v isKindOf "Wheeled_APC_F"} || {_v isKindOf "Car_F"})} || {!alive _v} || {!canMove _v}
@@ -51,6 +54,7 @@ private _kinds = createHashMap;
         || {!_spare && {_roles isEqualTo []}}) then {continue};
     if (_cargo isNotEqualTo "" && {!(_cargo in _roles) || {(([_v] call AIC_fnc_truckCargo) select (["repair", "fuel", "ammo"] find _cargo)) < 0.2}}) then {continue};
     if (([_cmd, getPosATL _v, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat) isNotEqualTo []) then {continue};
+    if (!_urgent && {[_cmd, _x, _pos] call AIC_fnc_roadClosed}) then {continue};
     _trucks pushBack [_x, _v, _roles];
 } forEach (values (_cmd getOrDefault ["groupData", createHashMap]));
 

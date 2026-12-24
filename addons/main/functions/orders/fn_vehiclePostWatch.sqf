@@ -114,6 +114,8 @@ while {call _fnc_live} do {
             _slowed deleteAt (_slowed find _v);
             [_v, "doWatch", if (_hasThreat) then {_threatPos} else {_p getPos [300, _dir]}] call AIC_fnc_do;
             _v setVariable ["AIC_vehPosted", true];
+            private _cmd = [side _group] call AIC_fnc_getCommander;
+            [_cmd, (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _group, createHashMap], _v] call AIC_fnc_vehPostLog;
             _stopping pushBack _v;
             _open = _open - 1;
         } else {

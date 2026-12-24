@@ -7,7 +7,8 @@
  *   he knows its position to AIC_GUN_LOCATE_OFF m, and a battery of his that
  *   reaches it answers, one mission per cycle and AIC_GUN_ANSWER s, at the guns
  *   that fired last. A report older than AIC_GUN_REPORT_MAX s is dropped: they are long gone. He does
- *   not answer while an assault waits for its preparatory fire or its smoke.
+ *   not answer while an assault waits for its preparatory fire or its smoke,
+ *   nor with the shells kept for an assault that is forming up (AIC_fnc_gunReserve).
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -58,7 +59,8 @@ reverse _newest;
     {
         private _rec = (_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue _x, createHashMap];
         private _lastHE = _rec getOrDefault ["lastHE", -1e6];
-        if (([_x, true, "HE", _pos] call AIC_fnc_artyGuns) isNotEqualTo [] && {[_cmd, _x, _pos, AIC_GUN_ANSWER_ROUNDS, "HE", false, 0, AIC_GUN_LOCATE_OFF] call AIC_fnc_fireMission}) exitWith {
+        if (([_x, true, "HE", _pos] call AIC_fnc_artyGuns) isNotEqualTo [] && {([_cmd, _x] call AIC_fnc_gunReserve) >= AIC_GUN_ANSWER_ROUNDS}
+            && {[_cmd, _x, _pos, AIC_GUN_ANSWER_ROUNDS, "HE", false, 0, AIC_GUN_LOCATE_OFF] call AIC_fnc_fireMission}) exitWith {
             _answered = true;
             _rec set ["lastHE", _lastHE];
         };

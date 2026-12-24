@@ -6,7 +6,8 @@
  *   "STAGE": the assault starts once AIC_ASSAULT_READY of the members' power
  *   has reached the assembly area (a member already inside the objective
  *   counts as ready), AIC_ASSAULT_WAIT seconds after the first group got
- *   there while no member is still riding there (TRANSPORTED) or (setting
+ *   there while no member is still riding there (TRANSPORTED, or marching with a
+ *   truck that drives after it, record "rideMeet") or (setting
  *   "waitForRest") on foot or driving and coming near fast enough to be there
  *   within AIC_ASSAULT_COMING s, with less than AIC_ASSAULT_FEW in place before
  *   the longest wait is over (record "stageWay"; a ride that has been under way
@@ -19,12 +20,19 @@
  *   still getting closer: moved within AIC_STUCK_TIMEOUT s, or its order
  *   still queued; but never later than AIC_ASSAULT_MAX_TOTAL +
  *   AIC_NIGHT_WAIT_MAX s after it was planned, whoever is in place), or
- *   when a waiting group comes under fire (record "lastHit" younger than
+ *   when groups with AIC_ASSAULT_FIRE_SHARE of the power in place come under
+ *   fire, and as long as half that share is (record "lastHit" younger than
  *   30 s: Hit / FiredNear / UnitKilled, not a mere sighting) once half the
  *   assault's power is in place or the fire has lasted AIC_ASSAULT_WAIT s
- *   (assault "underFireSince"). With artillery of its own (setting
+ *   (assault "underFireSince"). With "waitForRest" the first three of these
+ *   times do not run while only vehicles are at the assembly area and a squad
+ *   (INF) is to come, AIC_WAVE_STAGE_WAIT s from the first arrival at most
+ *   (assault "footLag": s they stood still; the times run from there on, with a
+ *   squad in place or not). With artillery of its own (setting
  *   "useArtillery", at least one ARTY group with an alive gunner, canFire,
- *   HE ammo and range to the objective) the commander's "prepTarget" is set
+ *   HE ammo and range to the objective, or one whose guns are being carried to
+ *   the next position, group "AIC_gunsCarried", when some had the range before,
+ *   assault "artyCould") the commander's "prepTarget" is set
  *   once AIC_PREP_FIRE_READY of the power is at the assembly area (assault
  *   "prepTime"), strong enough and not waiting for its rest, and the GO waits until AIC_PREP_FIRE_DELAY s after that
  *   fire (called then if it was not yet, or is older than
@@ -36,9 +44,11 @@
  *   AIC_fnc_jevState.
  *   Strength (setting "attackStrengthCheck"): it goes with
  *   AIC_ASSAULT_SURE x the objective's "attackFull" in place, whoever is
- *   still on the road (a big force is under way for half an hour), and only with
+ *   still on the road (a big force is under way for half an hour), but not with
+ *   less than half of it while more are coming, and only with
  *   AIC_ASSAULT_ENOUGH of the objective's "attackNeed" (with "waitForRest" at
  *   least of AIC_ASSAULT_LEAST x "attackAsk") in place, under fire
+ *   or with a helicopter of its own in the air
  *   AIC_ASSAULT_LEAST if the rest is on its way; too weak for AIC_ASSAULT_WEAK_WAIT s (assault
  *   "weakSince"; AIC_WAVE_STAGE_WAIT s while enough are on their way) it is
  *   called off ("callOffWhy", "failReason" "strong"). With "callOffWhy"
@@ -65,7 +75,8 @@
  *   two others go in, and not in support by fire if another one can do that.
  *   Scouts (setting "marchWhileScouting"): while a RECON order for the
  *   objective runs it waits, until AIC_ASSAULT_SCOUT_WAIT s after the first
- *   arrival; an assembly area with the enemy within AIC_STAGE_CLEAR m that
+ *   arrival (for a base just lost no longer than its objective key
+ *   "scoutWait" says, AIC_fnc_allocateForces); an assembly area with the enemy within AIC_STAGE_CLEAR m that
  *   nobody has reached is moved (assault "stageMoves").
  *   Every member is then ordered in through AIC_fnc_issueOrder with force.
  *   "GO": the vehicles on overwatch go in when the infantry has swept the
@@ -82,8 +93,14 @@
  *   escalated once ("escalated"): the objective's "attackBoost" becomes
  *   AIC_ASSAULT_BOOST (AIC_fnc_allocateForces asks for that much more
  *   force), preparatory fire is called again and the vehicles on overwatch
- *   go in. AIC_ASSAULT_ABORT s after GO it is called off: its groups regroup
- *   like an advised abort (below). Every abort (failed, shaken, advised)
+ *   go in. AIC_ASSAULT_ABORT s after GO it is called off, unless it is
+ *   getting somewhere: it is looked at every AIC_ASSAULT_STALL s (assault
+ *   "look"), and goes on for one more such stretch when in the last one it
+ *   had more blocks clear than ever before, or when it has somebody inside
+ *   and fewer of the enemy were seen there than in the one before while it
+ *   kept its strength; at most
+ *   AIC_ASSAULT_LAST s and AIC_ASSAULT_BLOCK s for each block of a town.
+ *   Called off, its groups regroup like an advised abort (below). Every abort (failed, shaken, advised)
  *   sets the objective's "failedUntil" AIC_ASSAULT_FAIL_COOLDOWN s ahead (no
  *   new attack on it until then; AIC_fnc_assaultFor and AIC_fnc_drainOrders
  *   refuse one too) and its "failReason" ("failed", "shaken", "advice",
@@ -224,6 +241,9 @@ private _records = (values _groupData) select {
 
 // artillery of our own that can prepare an objective (alive gunner, canFire, HE ammo)
 private _artyGuns = [];
+// (a battery being carried to its next position has nobody at its guns, but
+// stands again in about a minute: AIC_fnc_moveGuns)
+private _artyCarried = false;
 if (_useArtillery) then {
     private _seenVehs = [];
     {
@@ -236,6 +256,9 @@ if (_useArtillery) then {
                     _artyGuns pushBack _x;
                 };
             } forEach ([_x get "group", false, "HE"] call AIC_fnc_artyGuns);
+            if (!_artyCarried) then {
+                _artyCarried = (((_x get "group") getVariable ["AIC_gunsCarried", []]) findIf {alive _x && {([_x, "HE"] call AIC_fnc_gunRounds) > 0}}) >= 0;
+            };
         };
     } forEach _records;
 };
@@ -557,6 +580,52 @@ private _fnc_regroupDest = {
     [_dest getOrDefault ["pos", _cmd getOrDefault ["hq", [0, 0, 0]]], _dest getOrDefault ["id", ""]]
 };
 
+// is its time up (AIC_ASSAULT_ABORT s on the GO clock)? Not while it is getting somewhere. Every AIC_ASSAULT_STALL s
+// the last stretch is held against the ones before, by what he can know: the blocks his squads report clear, the
+// enemy seen at the place and his own men. It is the most of each stretch that counts: contacts come and go, and a
+// block that is clear may be lost again. Fewer of the enemy count only with somebody of ours inside the place (else
+// nobody is there to see them), and nobody seen at all says nothing. Assault "look":
+// [stretch, most blocks clear before it, in it, most enemy power seen in the one before (-1: none yet), in it, own power at its start]
+private _fnc_timeUp = {
+    params ["_assault", "_obj", "_members", "_goAge"];
+    private _radius = _obj getOrDefault ["radius", 300];
+    private _clear = count (_assault getOrDefault ["cleared", []]);
+    private _own = 0;
+    {_own = _own + (_x getOrDefault ["power", 0])} forEach _members;
+    private _seen = 0;
+    {
+        if (_x isEqualType createHashMap && {(time - (_x getOrDefault ["lastSeen", -1e6])) <= AIC_EST_FRESH}
+            && {((_x getOrDefault ["pos", [-1e6, -1e6]]) distance2D (_assault get "pos")) <= _radius + AIC_OBJ_THREAT_RANGE}
+            && {!((_x getOrDefault ["type", ""]) in ["HELI", "PLANE"])}) then {_seen = _seen + (_x getOrDefault ["power", 0])};
+    } forEach (_cmd getOrDefault ["knownEnemies", []]);
+    private _n = floor (_goAge / AIC_ASSAULT_STALL);
+    if !("look" in _assault) exitWith {
+        _assault set ["look", [_n, 0, _clear, -1, _seen, _own]];
+        _goAge >= AIC_ASSAULT_ABORT
+    };
+    private _blocks = count (_assault getOrDefault ["blocks", []]);
+    private _over = _goAge > AIC_ASSAULT_LAST + AIC_ASSAULT_BLOCK * _blocks;
+    (_assault get "look") params ["_stretch", "_hadBefore", "_had", "_seenBefore", "_most", "_ownWas"];
+    _had = _had max _clear;
+    if (_n <= _stretch && {!_over}) exitWith {
+        _assault set ["look", [_stretch, _hadBefore, _had, _seenBefore, _most max _seen, _ownWas]];
+        false
+    };
+    _assault set ["look", [_n, _hadBefore max _had, _clear, _most, _seen, _own]];
+    if (_goAge < AIC_ASSAULT_ABORT) exitWith {false};
+    private _in = (_members findIf {
+        private _l = [_x get "group"] call AIC_fnc_groupLeader;
+        !isNull _l && {(_l distance2D (_assault get "pos")) < _radius}
+    }) >= 0;
+    private _fewer = _in && {_seenBefore > 0} && {_most > 0} && {_most <= AIC_ASSAULT_FEWER * _seenBefore * ((_own / (_ownWas max 0.1)) min 1)};
+    private _ends = _over || {_had <= _hadBefore && {!_fewer}};
+    ["%1: assault on '%2' after %3 s: %4 of %5 blocks clear at best (%6 before), %7 of the enemy seen there (%8 before), %9 of our own (%10 before), somebody inside %11: it %12", [
+        _side, _assault getOrDefault ["id", ""], round _goAge, _had, _blocks, _hadBefore, _most toFixed 1, (_seenBefore max 0) toFixed 1, round _own, round _ownWas,
+        _in, [["goes on", "gets nowhere"] select _ends, "has had its time"] select _over
+    ]] call AIC_fnc_log;
+    _ends
+};
+
 // ATTACK orders for an objective still in the order queue are dropped when
 // its assault ends badly: no late group restarts what was just called off
 private _fnc_purgeQueued = {
@@ -655,14 +724,15 @@ private _fnc_eta = {
     if ((time - _t1) >= AIC_ASSAULT_COMING_SAMPLE) then {_t0 = _t1; _d0 = _d1; _t1 = time; _d1 = _d};
     _rec set ["stageWay", [_key, _t0, _d0, _t1, _d1]];
     private _age = time - _t0;
-    private _speed = if (_age < AIC_ASSAULT_COMING_SAMPLE) then {
-        [AIC_ASSAULT_COMING_DRIVE, AIC_ASSAULT_COMING_FOOT] select ((_rec getOrDefault ["type", ""]) isEqualTo "INF" && {isNull objectParent ([_rec get "group"] call AIC_fnc_groupLeader)})
-    } else {
-        private _since = time - _t1;
-        ((_d0 - _d) / _age) max ([0, (_d1 - _d) / (_since max 1)] select (_since >= (AIC_ASSAULT_COMING_SAMPLE / 3)))
+    private _rest = (_d - 100) max 0;
+    if (_age < AIC_ASSAULT_COMING_SAMPLE) exitWith {
+        private _walks = (_rec getOrDefault ["type", ""]) isEqualTo "INF" && {isNull objectParent ([_rec get "group"] call AIC_fnc_groupLeader)};
+        [_rest, ["DRIVE", "FOOT"] select _walks] call AIC_fnc_travelTime
     };
+    private _since = time - _t1;
+    private _speed = ((_d0 - _d) / _age) max ([0, (_d1 - _d) / (_since max 1)] select (_since >= (AIC_ASSAULT_COMING_SAMPLE / 3)));
     if (_speed < 0.3) exitWith {1e6};
-    ((_d - 100) max 0) / _speed
+    _rest / _speed
 };
 
 private _started = 0;
@@ -706,7 +776,7 @@ private _started = 0;
     if (_members isNotEqualTo []) then {_assault deleteAt "roadShut"};
 
     // GO for too long without a capture: a siege that goes nowhere is called
-    // off. The GO clocks run from the first group going in that came within
+    // off (_fnc_timeUp). The GO clocks run from the first group going in that came within
     // the objective radius + AIC_ASSAULT_CONTACT ("contactTime"), not from
     // the GO order: a long approach is no failed assault. Without such a
     // group they run anyway AIC_ASSAULT_APPROACH s after GO.
@@ -716,7 +786,7 @@ private _started = 0;
     private _goTime = _assault getOrDefault ["goTime", _assault getOrDefault ["time", time]];
     if !(_goTime isEqualType 0) then {_goTime = time};
     private _goAge = (time - ([_goTime + AIC_ASSAULT_APPROACH, _contact] select (_contact >= 0))) max 0;
-    private _failed = (_assault get "state") isEqualTo "GO" && {_goAge > AIC_ASSAULT_ABORT};
+    private _failed = (_assault get "state") isEqualTo "GO" && {[_assault, _obj, _members, _goAge] call _fnc_timeUp};
     // the attackers have lost heart (AIC_fnc_updateGroups "morale")
     private _shaken = false;
     // (the groups that go in: not the reserve held back, not support by fire)
@@ -847,14 +917,16 @@ private _started = 0;
         private _suit = _suits select ((_assault getOrDefault ["urban", false]) isEqualTo true);
         private _effAll = 0;
         private _effReady = 0;
-        private _underFire = false;
+        private _hitPower = 0; // (in place and shot at)
+        private _onFoot = false; // (a squad in place, not one that still sits in its helicopter)
         // squads that wait aboard their helicopters for the hour, fly in or have just landed
         private _key = _assault getOrDefault ["key", "-"];
         private _air = if (_hHour) then {_members select {(_x getOrDefault ["airAssault", ""]) isEqualTo _key}} else {[]};
         // a group still on its way that is getting somewhere (moved within
         // AIC_STUCK_TIMEOUT s); orders still queued are on their way too
         private _progressing = _pending isNotEqualTo [];
-        private _ways = []; // [s until it is there, rides, waited for whatever the s say]
+        private _ways = []; // [s until it is there, rides, waited for whatever the s say, a squad on foot]
+        private _away = []; // (not in place, for the log)
         {
             private _p = _x getOrDefault ["power", 0];
             if !(_p isEqualType 0) then {_p = 0};
@@ -876,22 +948,28 @@ private _started = 0;
                 _ready = _ready + _p;
                 _effReady = _effReady + _eff;
                 if (_mIsInf) then { _infReady = _infReady + _p; };
+                if (_mIsInf && {(_x getOrDefault ["task", ""]) isEqualTo "ATTACK"}) then {_onFoot = true};
                 // under fire (record "lastHit": Hit / FiredNear / UnitKilled),
                 // not merely in sight of the defenders
                 // (nor a squad that still waits in its helicopter)
                 private _hit = _x getOrDefault ["lastHit", -1e6];
-                if (_hit isEqualType 0 && {(time - _hit) < 30} && {(_x getOrDefault ["task", ""]) isEqualTo "ATTACK"}) then {_underFire = true};
+                if (_hit isEqualType 0 && {(time - _hit) < 30} && {(_x getOrDefault ["task", ""]) isEqualTo "ATTACK"}) then {_hitPower = _hitPower + _p};
             } else {
+                _away pushBack _x;
                 private _moved = _x getOrDefault ["lastMoveTime", -1e6];
                 if (_moved isEqualType 0 && {(time - _moved) < AIC_STUCK_TIMEOUT}) then {_progressing = true};
                 if (_waitRest && {!isNull _gl}) then {
                     private _to = [_assault getOrDefault ["stage", []], _stagePos] select (_stagePos isEqualType [] && {count _stagePos >= 2});
                     if (count _to < 2) then {_to = _assault get "pos"};
-                    private _rides = (_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED";
+                    private _aboard = (_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED";
+                    // (it marches, and a truck drives after it: AIC_fnc_sendAfter)
+                    private _meets = !_aboard && {"rideMeet" in _x};
                     // (its lorry is still on the way to it, or has just left: AIC_fnc_transportCycle
                     // ends a ride that never comes)
-                    private _sure = _rides && {(_x getOrDefault ["transportPhase", ""]) isNotEqualTo "RIDE" || {(time - (_x getOrDefault ["phaseTime", -1e6])) < AIC_ASSAULT_COMING}};
-                    _ways pushBack [[_x, _lpos, _to, _key] call _fnc_eta, _rides, _sure];
+                    private _sure = _aboard && {(_x getOrDefault ["transportPhase", ""]) isNotEqualTo "RIDE" || {(time - (_x getOrDefault ["phaseTime", -1e6])) < AIC_ASSAULT_COMING}};
+                    private _eta = [_x, _lpos, _to, _key] call _fnc_eta;
+                    if (_meets) then {_eta = _eta min ([_x, _to] call AIC_fnc_arrivalTime)};
+                    _ways pushBack [_eta, _aboard || _meets, _sure, _mIsInf];
                 };
             };
         } forEach _members;
@@ -904,6 +982,12 @@ private _started = 0;
                 if ((_x getOrDefault ["type", ""]) isEqualTo "INF") then { _infTotal = _infTotal + _p; };
             };
         } forEach _pending;
+        // the force is under fire when a good part of those in place is shot at: of 47 groups there is always
+        // one, and it would send in a third of them. Then it stays so while half that share is: squads are hit
+        // in turns, and the time under fire must not start anew with each of them
+        private _underFire = _hitPower > 0 && {
+            _hitPower >= AIC_ASSAULT_FIRE_SHARE * _ready * ([1, 0.5] select ((_assault getOrDefault ["underFireSince", -1]) >= 0))
+        };
         private _infOk = !_hasInf || { _infTotal <= 0 }
             || { _infReady >= ([0.01, 0.5 * _infTotal] select ((_assault getOrDefault ["urban", false]) isEqualTo true)) };
 
@@ -924,7 +1008,9 @@ private _started = 0;
                 _assault set ["stageMoves", AIC_STAGE_MOVES];
             } else {
                 _new set ["stageMoves", _moves + 1];
-                {if (_x in _assault) then {_new set [_x, _assault get _x]}} forEach ["time", "weakSince", "hReady"];
+                // (the same assault for who broke in it: AIC_fnc_allocateForces)
+                _new set ["was", (_assault getOrDefault ["was", []]) + [_assault getOrDefault ["key", ""]]];
+                {if (_x in _assault) then {_new set [_x, _assault get _x]}} forEach ["time", "weakSince", "shortSince", "hReady", "help", "fell"]; // (help for a lost place stays that: AIC_fnc_helpCycle)
                 ["%1: the enemy is at the assembly area for '%2', the force assembles elsewhere", [_side, _id]] call AIC_fnc_log;
                 {
                     [_cmd, _x get "group", "ATTACK", _assault get "pos", _id, true] call AIC_fnc_issueOrder;
@@ -933,6 +1019,19 @@ private _started = 0;
             };
         };
 
+        // the waits below run from the first squad on foot (setting "waitForRest"): an armed car is there ten
+        // minutes before the squads that march, and every limit would be over before they come. So the clock
+        // stands still (assault "footLag", s) while only vehicles are in place, or squads aboard their helicopters, and a squad will be there,
+        // AIC_WAVE_STAGE_WAIT s after the first arrival at the latest
+        if (_first >= 0 && {_waitRest} && {!_onFoot} && {(time - _first) < AIC_WAVE_STAGE_WAIT} && {
+            (_pending findIf {(_x getOrDefault ["type", ""]) isEqualTo "INF"}) >= 0
+            || {(_ways findIf {
+                _x params ["_eta", "", "_sure", "_foot"];
+                _foot && {_sure || {_eta <= _first + AIC_WAVE_STAGE_WAIT - time}}
+            }) >= 0}
+        }) then {_assault set ["footLag", time - _first]};
+        private _clock = [-1, _first + (_assault getOrDefault ["footLag", 0])] select (_first >= 0);
+
         private _advGo = _attackNow && {_id isEqualTo _adviceAssault};
         // what the force has to be worth: enough for what is known of the enemy by
         // now (and half of what the planner asked for, however little is known; not the
@@ -940,6 +1039,29 @@ private _started = 0;
         private _needAll = if (_checkStrength) then {
             (_obj getOrDefault ["attackNeed", 0]) max ([0, AIC_ASSAULT_LEAST * (_obj getOrDefault ["attackAsk", 0])] select (_waitRest && {!((_assault getOrDefault ["help", false]) isEqualTo true)} && {!_oursYet}))
         } else {0};
+        // for the log: who is not in place yet, and what that is made of (AIC_fnc_needNote)
+        private _fnc_sayNeed = {
+            params ["_what"];
+            _assault set ["needSaid", time];
+            if (_away isNotEqualTo []) then {
+                private _names = _away apply {
+                    // (without "staged" its "stagePos" may be that of an earlier attack)
+                    private _to = _x getOrDefault ["stagePos", []];
+                    private _has = (_x getOrDefault ["staged", false]) isEqualTo true && {_to isEqualType []} && {count _to >= 2};
+                    private _l = [_x get "group"] call AIC_fnc_groupLeader;
+                    format ["%1 (%2, %3 m from %4)", groupId (_x get "group"), _x getOrDefault ["task", ""],
+                        if (isNull _l) then {-1} else {round (_l distance2D (if (_has) then {_to} else {_assault get "pos"}))},
+                        ["the middle", "its place"] select _has]
+                };
+                // (a long line is cut off in the log)
+                for "_i" from 0 to (count _names - 1) step 10 do {
+                    ["%1: '%2' %3, not in place: %4", [_side, _id, _what, (_names select [_i, 10]) joinString ", "]] call AIC_fnc_log;
+                };
+            };
+            private _made = [_cmd, _obj] call AIC_fnc_needNote;
+            if (_made isEqualTo "") exitWith {};
+            ["%1: '%2' %3: %4%5", [_side, _id, _what, _made, ["", format ["; %1 as part of what was asked for", round _needAll]] select (_needAll > (_obj getOrDefault ["attackNeed", 0]))]] call AIC_fnc_log;
+        };
         // the staff says attack now: those in place go without waiting for the
         // rest. Not one squad ahead of all others: half of the force, and by
         // itself strong enough
@@ -969,7 +1091,12 @@ private _started = 0;
         // the scout has not reported yet: nobody goes in blind, for
         // AIC_ASSAULT_SCOUT_WAIT s from the first arrival (not under fire)
         private _scoutOut = _id in _scouted && {!_underFire} && {!_early} && {!_maxStageOver}
-            && {_first < 0 || {(time - _first) < AIC_ASSAULT_SCOUT_WAIT}};
+            && {_first < 0 || {(time - _first) < AIC_ASSAULT_SCOUT_WAIT}}
+            // (a base just lost: the wait of its counter-attack is over, AIC_fnc_allocateForces)
+            && {
+                private _until = _obj getOrDefault ["scoutWait", []];
+                _until isEqualTo [] || {(_until select 0) isNotEqualTo (_obj getOrDefault ["lostTime", -1])} || {time < (_until select 1)}
+            };
         // preparatory fire (own artillery only, setting "useArtillery"): once
         // AIC_PREP_FIRE_READY of the force is at the assembly area, strong enough
         // and not waiting for its rest (below, where that is known), the guns take
@@ -989,6 +1116,12 @@ private _started = 0;
                     }
                 }) >= 0
             }) >= 0
+        };
+        // (its guns are being carried just now: they count if some reached this place before)
+        if (_artyReady) then {
+            _assault set ["artyCould", true];
+        } else {
+            if (_artyCarried) then {_artyReady = (_assault getOrDefault ["artyCould", false]) isEqualTo true} else {_assault deleteAt "artyCould"};
         };
         private _prepTime = _assault getOrDefault ["prepTime", -1];
         if !(_prepTime isEqualType 0) then {_prepTime = -1};
@@ -1045,7 +1178,7 @@ private _started = 0;
         // (in a town half of those who go are infantry)
         private _full = _obj getOrDefault ["attackFull", 0];
         private _enough = _checkStrength && {_full > 0} && {(_obj getOrDefault ["attackNeed", 0]) > 0}
-            && {_first >= 0} && {(time - _first) > AIC_ASSAULT_WAIT}
+            && {_clock >= 0} && {(time - _clock) > AIC_ASSAULT_WAIT}
             && {_effReady >= (AIC_ASSAULT_SURE * _full)}
             && {!((_assault getOrDefault ["urban", false]) isEqualTo true) || {_infReady >= (0.5 * _ready)}};
         // who is still to come: riding, his order on its way, or (setting
@@ -1053,7 +1186,7 @@ private _started = 0;
         // with less than AIC_ASSAULT_FEW of the force in place: before the wait is
         // over. A lorry that has been under way for that long and will not be there
         // before the wait is over is not waited for any more either
-        private _onRoad = _riding isNotEqualTo [] || {_pending isNotEqualTo []};
+        private _onRoad = _riding isNotEqualTo [] || {_pending isNotEqualTo []} || {(_attacking findIf {"rideMeet" in _x}) >= 0};
         private _coming = _onRoad;
         // the longest wait: longer with less than half in place. (A supporting attack
         // waits that long for rides only: it would come long after the main one)
@@ -1061,8 +1194,8 @@ private _started = 0;
         private _long = _few && {_coming};
         if (_waitRest && {_first >= 0}) then {
             private _besides = _id in (_opIds - [_opMain]);
-            private _left = _first + ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select _few) - time;
-            private _leftFoot = _first + ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select (_few && {!_besides})) - time;
+            private _left = _clock + ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select _few) - time;
+            private _leftFoot = _clock + ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select (_few && {!_besides})) - time;
             private _within = [AIC_ASSAULT_COMING min _leftFoot, _leftFoot] select (_ready < (AIC_ASSAULT_FEW * _power));
             private _late = _ways select {
                 _x params ["_eta", "_rides", "_sure"];
@@ -1070,30 +1203,33 @@ private _started = 0;
             };
             _coming = _pending isNotEqualTo [] || {_late isNotEqualTo []};
             _long = _few && {_coming} && {!_besides || {_pending isNotEqualTo []} || {(_late findIf {_x select 1}) >= 0}};
-            if (_coming && {!_onRoad} && {(time - _first) > AIC_ASSAULT_WAIT} && {!("restSince" in _assault)}) then {
+            if (_coming && {!_onRoad} && {(time - _clock) > AIC_ASSAULT_WAIT} && {!("restSince" in _assault)}) then {
                 _assault set ["restSince", time];
                 ["%1: assault on '%2' waits for %3 groups on foot or driving, the first there in %4 s: %5 of %6 power in place", [
                     _side, _id, count _late, round (selectMin (_late apply {_x select 0})), round _ready, round _power
                 ]] call AIC_fnc_log;
             };
         };
+        // (not with a third of the force while more are nearly there: what is known of the enemy in a large
+        // town is the smaller part of him)
+        if (_few && {_coming}) then {_enough = false};
         // (until then it may wait for its rest: the others of the operation wait with it, AIC_fnc_hHour)
         if (_waitRest && {_coming} && {_first >= 0}) then {
-            _assault set ["restUntil", _first + ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select _long)];
+            _assault set ["restUntil", _clock + ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select _long)];
         } else {_assault deleteAt "restUntil"};
         // a truck brings ammunition to a squad that has little: within the same limit
         // as the wait for the rest, and by itself only (nobody else waits for that)
         private _ammoHold = _ammoFirst && {!_underFire} && {!_early} && {!_maxStageOver} && {!_joint} && {!("hHour" in _assault)} && {_prepTime < 0}
-            && {_first >= 0} && {(time - _first) < AIC_ASSAULT_MAX_WAIT}
-            && {(_attacking findIf {[_x] call _fnc_dry && {(_x getOrDefault ["ammoDue", 1e9]) < _first + AIC_ASSAULT_MAX_WAIT}}) >= 0};
+            && {_clock >= 0} && {(time - _clock) < AIC_ASSAULT_MAX_WAIT}
+            && {(_attacking findIf {[_x] call _fnc_dry && {(_x getOrDefault ["ammoDue", 1e9]) < _clock + AIC_ASSAULT_MAX_WAIT}}) >= 0};
         private _goNow = !_nightWait && {!_scoutOut} && {
             _goFire
             || {_enough}
             || {_maxStageOver}
             || {_ready > 0 && {_infOk} && {_ready >= (AIC_ASSAULT_READY * _power)}}
-            || {_first >= 0 && {(time - _first) > AIC_ASSAULT_WAIT} && {!_coming}}
+            || {_clock >= 0 && {(time - _clock) > AIC_ASSAULT_WAIT} && {!_coming}}
             // (not with less than half the force while the next wave is on its way)
-            || {_first >= 0 && {(time - _first) > ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select _long)}}
+            || {_clock >= 0 && {(time - _clock) > ([AIC_ASSAULT_MAX_WAIT, AIC_WAVE_STAGE_WAIT] select _long)}}
             || {_totalFrom >= 0 && {(time - _totalFrom) > AIC_ASSAULT_MAX_TOTAL}}
             || {_early}
         };
@@ -1107,6 +1243,8 @@ private _started = 0;
         // everybody turns round (above, next cycle)
         private _tooWeak = false;
         private _need = [_needAll, 0] select (_maxStageOver || {_nightWait});
+        // (a night it had to wait for does not count)
+        if (_nightWait) then {_assault deleteAt "shortSince"; _assault set ["weakSince", -1]};
         // the first fire: not for a force that still waits for its rest or is not strong
         // enough yet, it would warn the defenders minutes before anybody comes
         if (_artyReady && {_prepTime < 0} && {!_joint} && {!_nightWait} && {!_scoutOut} && {!_underFire}
@@ -1115,6 +1253,7 @@ private _started = 0;
         if (_need > 0) then {
             private _allEnough = _effAll >= (AIC_ASSAULT_ENOUGH * _need);
             private _least = _effReady >= (AIC_ASSAULT_LEAST * _need);
+            if (_effReady >= (AIC_ASSAULT_ENOUGH * _need)) then {_assault deleteAt "shortSince"};
             if (_allEnough && {!_goNow || {_effReady >= (AIC_ASSAULT_ENOUGH * _need)}}) then {
                 _assault set ["weakSince", -1];
             } else {
@@ -1122,15 +1261,26 @@ private _started = 0;
                 if (_since < 0) then {
                     _since = time;
                     _assault set ["weakSince", time];
-                    ["%1: assault on '%2' is not strong enough yet: %3 in place, %4 with those on their way, %5 needed", [
-                        _side, _id, round _effReady, round _effAll, round _need
-                    ]] call AIC_fnc_log;
+                    if !("shortSince" in _assault) then {
+                        ["%1: assault on '%2' is not strong enough yet: %3 in place, %4 with those on their way, %5 needed", [
+                            _side, _id, round _effReady, round _effAll, round _need
+                        ]] call AIC_fnc_log;
+                        ["too weak"] call _fnc_sayNeed;
+                    };
                 };
+                // (enough all together, too little in place: that time goes on when one more squad sets out and
+                // is waited for, or each one the planner sends would start it anew)
+                if (_allEnough) then {_since = _assault getOrDefault ["shortSince", _since, true]};
                 private _long = (time - _since) > ([AIC_ASSAULT_WEAK_WAIT, AIC_WAVE_STAGE_WAIT] select _allEnough);
                 private _fireLong = _underFire && {(time - (_assault get "underFireSince")) > AIC_ASSAULT_WAIT};
+                // (squads that have taken off for its hour would land there alone)
+                private _flying = (_air findIf {
+                    (_x getOrDefault ["task", ""]) isEqualTo "TRANSPORTED" && {(_x getOrDefault ["transportPhase", ""]) isEqualTo "RIDE"}
+                    && {"airGone" in (_groupData getOrDefault [hashValue (_x getOrDefault ["transport", grpNull]), createHashMap])}
+                }) >= 0;
                 // (enough all together, but shot at, or the rest does not get there:
                 // with those who are there)
-                if (_goNow && {!(_allEnough && {_least} && {_underFire || {_long}})}) then {
+                if (_goNow && {!(_allEnough && {_least} && {_underFire || {_long} || {_flying}})}) then {
                     _goNow = false;
                     _tooWeak = true;
                 };
@@ -1149,7 +1299,7 @@ private _started = 0;
             _goNow = false;
             if !("ammoWait" in _assault) then {
                 _assault set ["ammoWait", time];
-                ["%1: assault on '%2' waits for the ammunition truck, %3 s at most", [_side, _id, round (_first + AIC_ASSAULT_MAX_WAIT - time)]] call AIC_fnc_log;
+                ["%1: assault on '%2' waits for the ammunition truck, %3 s at most", [_side, _id, round (_clock + AIC_ASSAULT_MAX_WAIT - time)]] call AIC_fnc_log;
             };
         };
         // its hour is off when it cannot go after all: the guns do not wait for it, and
@@ -1157,7 +1307,8 @@ private _started = 0;
         if ("hHour" in _assault && {_tooWeak || {_nightWait} || {_scoutOut}}) then {
             {
                 private _a = _assaults getOrDefault [_x, createHashMap];
-                if ((_a getOrDefault ["state", ""]) isEqualTo "STAGE") then {_a deleteAt "hHour"};
+                // (and wait for each other again as long as the first time)
+                if ((_a getOrDefault ["state", ""]) isEqualTo "STAGE") then {_a deleteAt "hHour"; _a deleteAt "hReady"};
             } forEach ([_id] + ([[], _opIds] select (_id isEqualTo _opMain)));
             _assault deleteAt "hSeen";
             ["%1: the hour of the assault on '%2' is off, it has to wait (%3)", [
@@ -1182,13 +1333,15 @@ private _started = 0;
         // the guns get their time first (not under fire, not on the staff's go,
         // and never past the absolute stage ceiling)
         private _prepWait = false;
-        if (_goNow && {_artyReady} && {!_underFire} && {!_early} && {!_maxStageOver}) then {
-            if (!_prepFresh) then {call _fnc_prepFire};
+        (_cmd getOrDefault ["prepFired", [[0, 0, 0], -1e6, 0]]) params ["_firedAt", "_shot", "_lands"];
+        private _fired = _prepTime >= 0 && {_shot >= _prepTime} && {(_firedAt distance2D (_assault get "pos")) < 50};
+        // (shells in the air are waited for whatever has become of the guns: carried away, hit, out of shells)
+        if (_goNow && {_artyReady || _fired} && {!_underFire} && {!_early} && {!_maxStageOver}) then {
+            if (_artyReady && {!_prepFresh}) then {call _fnc_prepFire; _fired = false};
             if (_prepTime >= 0) then {
                 private _until = _prepTime + AIC_PREP_FIRE_DELAY;
                 // (once it has been fired, until it has landed)
-                (_cmd getOrDefault ["prepFired", [[0, 0, 0], -1e6, 0]]) params ["_firedAt", "_shot", "_lands"];
-                if (_shot >= _prepTime && {(_firedAt distance2D (_assault get "pos")) < 50}) then {_until = (_shot + _lands + 5) min (_until + 60)};
+                if (_fired) then {_until = (_shot + _lands + 5) min (_until + 60)};
                 if (time < _until) then {_goNow = false; _prepWait = true};
             };
         };
@@ -1204,7 +1357,7 @@ private _started = 0;
             case (_prepWait): {"prep fire"};
             case (_ammoHold): {"ammunition"};
             case (_hourWait): {"h-hour"};
-            case (_riding isNotEqualTo [] || {_pending isNotEqualTo []}): {"riding"};
+            case (_onRoad): {"riding"};
             case (_ready <= 0): {"approaching"};
             case (_scoutOut): {"scouts"};
             default {"forming"};
@@ -1229,7 +1382,7 @@ private _started = 0;
             [_assault, _attacking, _objRadius] call _fnc_assignRoles;
             if (_hasInf) then {[_assault, _objRadius] call _fnc_requestSmoke};
             private _note = switch (true) do {
-                case (_underFire): {" (under fire)"};
+                case (_goFire): {format [" (under fire: %1 of those in place)", round _hitPower]};
                 case (_early && {_ready < (AIC_ASSAULT_READY * _power)}): {" (early, on the staff's advice)"};
                 case (_enough && {_ready < (AIC_ASSAULT_READY * _power)}): {" (enough for this place, the others follow)"};
                 default {""};
@@ -1237,6 +1390,7 @@ private _started = 0;
             ["%1: assault on '%2' starts, %3 groups, %4 of %5 power in place%6", [
                 _side, _id, count _members, round _ready, round _power, _note
             ]] call AIC_fnc_log;
+            [format ["start with %1", round _effReady]] call _fnc_sayNeed;
             {
                 [_cmd, _x get "group", "ATTACK", _assault get "pos", _id, true] call AIC_fnc_issueOrder;
             } forEach _attacking;
@@ -1245,6 +1399,11 @@ private _started = 0;
         // an assault planned straight in GO (AIC_fnc_assaultFor found no
         // assembly spot) gets its roles on its first cycle, and its groups
         // the orders that go with them
+        if !("needSaid" in _assault) then {
+            _assault set ["needSaid", time];
+            private _made = [_cmd, _obj] call AIC_fnc_needNote;
+            if (_made isNotEqualTo "") then {["%1: '%2' start at once: %3", [_side, _id, _made]] call AIC_fnc_log};
+        };
         if (_hasInf && {!("roles" in _assault)} && {!("rolesTried" in _assault)}
             && {(_attacking findIf {(_x getOrDefault ["type", ""]) isEqualTo "INF"}) >= 0}) then {
             _assault set ["rolesTried", true];
@@ -1263,6 +1422,8 @@ private _started = 0;
         }) >= 0}) then {
             _assault set ["contactTime", time];
             _goAge = 0;
+            // (what was seen on the way there is not held against what is seen now)
+            _assault deleteAt "look";
         };
         // support by fire that fires: the groups on overwatch suppress the
         // defenders while the infantry goes in (AIC_fnc_suppressFor)
@@ -1381,6 +1542,8 @@ private _started = 0;
             };
         };
     };
-} forEach (keys _assaults);
+// (the main attack of the operation first: if it is too weak after all in the very cycle in which the hour of a
+// supporting one has come, that one stays. The order of the keys is chance)
+} forEach (([_opMain] select {_x in _assaults}) + ((keys _assaults) - [_opMain]));
 
 _started

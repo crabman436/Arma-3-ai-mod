@@ -125,8 +125,15 @@ _joined = [_c, _c2, "DEFEND", _dest, ""] call AIC_fnc_joinRide;
 // a frame later, joinRide remembers "no ride" for the rest of the frame)
 sleep 0.1;
 _rC1 deleteAt "aborting";
+// (its drop was moved before an enemy place: who joins now walks from there, too)
+private _stop = +(_rC1 getOrDefault ["dropPos", _dest]);
+_rC1 set ["roadWalk", [_stop, _dest, "", time]];
 _joined = [_c, _c2, "DEFEND", _dest, ""] call AIC_fnc_joinRide;
 [_id, _joined, "control: only the giving up kept it off"] call AIC_T_check;
+private _walk = _rC2 getOrDefault ["roadWalk", [[0, 0, 0], [0, 0, 0]]];
+[_id, ((_walk select 0) distance2D _stop) < 1 && { ((_walk select 1) distance2D _dest) < 1 }, format ["the squad that joined knows that it walks from the drop on (%1)", _walk]] call AIC_T_check;
+_rC1 deleteAt "roadWalk";
+_rC2 deleteAt "roadWalk";
 
 // --- everybody aboard after a long wait on the pad ---------------------------
 _ok = [_c, _hA, _a1, _dest, "DEFEND", _dest, "", "LAND"] call AIC_fnc_orderTransport;

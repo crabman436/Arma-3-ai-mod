@@ -4,7 +4,8 @@
  *   Can something appear at these places without a player noticing? Not
  *   within AIC_READY_NEAR m of one, nor where he has a free line of sight to
  *   it within AIC_READY_SEEN m, whichever way he looks. (Whoever looks
- *   through a drone's camera or as Zeus is counted where his body is.)
+ *   through a drone's camera or as Zeus is counted where his body is, and at
+ *   the man he controls: AIC_fnc_zeusMen.)
  *
  * Parameters:
  *   0: ARRAY  - positions (ATL)
@@ -25,7 +26,7 @@
 params [["_spots", [], [[]]], ["_height", 2, [0]], "_watchers"];
 
 if (isNil "_watchers") then {
-    _watchers = ((allPlayers - entities "HeadlessClient_F") + (missionNamespace getVariable ["AIC_watchers", []])) select {alive _x};
+    _watchers = ((allPlayers - entities "HeadlessClient_F") + (missionNamespace getVariable ["AIC_watchers", []]) + (call AIC_fnc_zeusMen)) select {alive _x};
 };
 (_watchers findIf {
     private _man = _x;

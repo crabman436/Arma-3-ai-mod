@@ -146,4 +146,6 @@ if (_type != "PLANE") then {
 };
 
 [_group, "setCurrentWaypoint", ([_first, _wp] select (_first isEqualTo []))] call AIC_fnc_do;
+// (AIC_fnc_updateGroups: a squad that ran past it does not come back to it)
+_group setVariable ["AIC_retreatLeg", if (_first isEqualTo []) then {nil} else {[_first select 1, getPosATL _leader]}];
 true

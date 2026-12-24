@@ -95,6 +95,8 @@
 // ---------------------------------------------------------------- layered garrisons (garrisonLayout / garrisonPost / garrisonVehicles)
 // a place with fewer houses than this is built up to its whole radius
 #define AIC_LAYOUT_MIN_HOUSES 6
+// a building put there by the mission is a house with this many places for men in it (AIC_fnc_placedHouses)
+#define AIC_PLACED_ROOMS 2
 // m: a built-up area wider than this is held in posts spread over it
 #define AIC_POST_LARGE 200
 // posts of the main belt and of the core, as a share of the built-up radius
@@ -217,6 +219,8 @@
 // gets there holds where it stands after this (s); the men riding in a
 // posted vehicle take positions within this (m) of the leader's post
 #define AIC_VEHPOST_NEAR 15
+// free ground (m) kept between two hulls when a vehicle or a crate is put down (AIC_fnc_hullRoom)
+#define AIC_HULL_ROOM 0.3
 #define AIC_VEHPOST_TIMEOUT 240
 #define AIC_VEHPOST_INF_RADIUS 70
 // s: a man told to get out at a vehicle post who is still aboard after this rides along as crew
@@ -231,9 +235,15 @@
 #define AIC_VEHPOST_APART 40
 #define AIC_VEHPOST_ROAD 60
 #define AIC_CORE_POSTS_MAX 8
-// field of fire of a vehicle's post (fieldOfFire): m looked at, and the least it should have
-#define AIC_FIRE_FAR 200
-#define AIC_FIRE_MIN 40
+// field of fire of a vehicle's post (fieldOfFire): m a direction has to be free, directions looked at, how many more
+// make another spot worth it, m along the road that is looked for, the least directions a post should have, and
+// how many are enough to look no further
+#define AIC_FIRE_OPEN 80
+#define AIC_FIRE_LINES 13
+#define AIC_FIRE_WORTH 2
+#define AIC_FIRE_REACH 60
+#define AIC_FIRE_MIN 4
+#define AIC_FIRE_GOOD 11
 // a vehicle changes to its other post (garrisonStandTo) once the threat has been on that
 // side for SETTLE s, once in PAUSE s at most; a post covers this many degrees either way
 #define AIC_VEHPOST_SETTLE 90
@@ -261,6 +271,9 @@
 #define AIC_PARK_GRID 45
 #define AIC_PARK_ROAD 30
 #define AIC_PARK_SITE_GAP 35
+// m: no parked vehicle this near to a door, nor in front of a hangar's gate this near to it (blocksDoor)
+#define AIC_PARK_DOOR 2
+#define AIC_PARK_GATE 20
 // a helicopter that cannot land at its drop LZ gets this many others, each at
 // least AIC_LZ_BAD_RADIUS m from the ones before; still in the air AIC_LZ_HOME s
 // after reaching the last one it brings its squads home (AIC_fnc_transportCycle)
@@ -308,6 +321,11 @@
 #define AIC_RECOVER_TIMEOUT 1800
 // s it waits for a ride per m of the way home, at most (the walk takes about as long)
 #define AIC_RECOVER_WALK 0.6
+// "backInTheFight" (backToFight): a squad at the rally spot with this share of its men, and MEN at least, is
+// fit again and need not go home; s it waits there for an order or for its place to be quiet
+#define AIC_FIT_SHARE 0.75
+#define AIC_FIT_MEN 4
+#define AIC_FIT_WAIT 600
 // falling back together (rallySpot, recoverCycle, coverRetreat): a squad that breaks within SHARE m of
 // where another one broke goes to the same spot, up to SHARE_TIME s later; who is there waits for the
 // others MEET s at most. (joinRemnants) JOIN_SETTLE: s until the men of a squad that took others in
@@ -326,6 +344,8 @@
 #define AIC_SENTRY_RANGE 700
 #define AIC_ALARM_TIME 300
 #define AIC_ALARM_REPEAT 60
+// an enemy a sentry saw longer ago (s) is a memory, not an alarm (more than AIC_ALARM_REPEAT and a cycle)
+#define AIC_SENTRY_FRESH 90
 // what an alarm is answered with (AIC_fnc_buildTargets): a squad of which one man has been seen counts as
 // SQUAD power, also one that far (m) from where the alarm says the enemy is, and that many times
 // all of it is wanted at the place
@@ -341,6 +361,13 @@
 // aggression 0 and at aggression 1; the rest is the attack force
 #define AIC_KEEP_SHARE_LOW 0.67
 #define AIC_KEEP_SHARE_HIGH 0.33
+// setting "spareTroopsAttack": not more than this, less the aggression, x the garrisons
+// the places want is kept back, but at least this part of the share above (at aggression 0
+// and at 1). A place wants the most it has wanted in the last AIC_SPARE_MEMORY s
+#define AIC_SPARE_CAUTION 2
+#define AIC_SPARE_LEAST_LOW 0.8
+#define AIC_SPARE_LEAST_HIGH 0.5
+#define AIC_SPARE_MEMORY 180
 // a large army attacks more places at once: one per this much attack force
 // (when that is more than the numbers above), at most AIC_ATTACKS_MAX
 #define AIC_ATTACK_FORCE_PER 100
@@ -366,6 +393,9 @@
 // main one, the share of the attack force held back as reserve and when it
 // goes in at the latest (s after contact)
 #define AIC_OP_SUPPORT_RANGE 5000
+// while a scout looks at the main attack's place, its squads are not sent off to a supporting
+// attack, for so long after the operation began (s, AIC_fnc_allocateForces)
+#define AIC_MAIN_SCOUT_WAIT 300
 // a place is behind another one the enemy holds when that lies within this (m) of
 // the straight line to it (setting "frontTownsFirst")
 #define AIC_OP_BEHIND 600
@@ -400,18 +430,23 @@
 #define AIC_NEXT_WAVE 0.25
 #define AIC_NEXT_RIDES 300
 // feints (AIC_fnc_feintCycle): m between the place and the main attack, groups,
-// m from the edge of the place, m on foot / on wheels they may have to go, s for
-// the way, s they show themselves, share of the men lost that ends it, one in
-// RESERVE groups of the operation's reserve may go
-#define AIC_FEINT_APART_MIN 1200
+// m from the edge of the place (at 200 m one machine gun in it killed eight men
+// in 90 s; told to fire at something 500 m away four men of eight still do, at
+// 600 m two, and riflemen without a scope none; from more than
+// AIC_OBJ_THREAT_RANGE - 60 the enemy's planner takes no notice), m on foot /
+// on wheels they may have to go, s for the way, s they show themselves, share
+// of the men lost that ends it, one in RESERVE groups of the operation's
+// reserve may go
+#define AIC_FEINT_APART_MIN 1500
 #define AIC_FEINT_APART_MAX 8000
 #define AIC_FEINT_GROUPS 2
-#define AIC_FEINT_STANDOFF 200
+#define AIC_FEINT_STANDOFF 400
 #define AIC_FEINT_MARCH 2500
 #define AIC_FEINT_DRIVE 7000
 #define AIC_FEINT_WALK 1200
 #define AIC_FEINT_TIME 420
 #define AIC_FEINT_LOSSES 0.25
+#define AIC_FEINT_CLOSER 100
 #define AIC_FEINT_RESERVE 3
 #define AIC_MASS_PER_CYCLE 12
 // the same in the opening plan: everybody knows his task when the battle starts
@@ -425,6 +460,9 @@
 // least this much power (a squad and a half) for AIC_EST_HALF_LIFE s, however
 // little of the enemy has been seen
 #define AIC_WALKIN_GARRISON 12
+// squads within one square of this many m share the answer whether a way on foot
+// leads round the enemy to such a place (AIC_fnc_allocateForces)
+#define AIC_WALKIN_CELL 250
 // m from the edge of a place where a ride for a walk-in ends: out of reach of
 // most rifles, and within AIC_OBSERVE_RANGE, so the squad sees who holds it
 #define AIC_UNSEEN_STANDOFF 450
@@ -455,15 +493,17 @@
 #define AIC_ASSAULT_MAX_WAIT 480
 // a member on foot or driving to the assembly area is waited for when it will be
 // there within COMING s (setting "waitForRest"), by how much nearer it has come in
-// the last one to two SAMPLEs (s); before that it is taken to walk at FOOT or drive
-// at DRIVE m/s. With less than FEW of the force in place: when it can be there
+// the last one to two SAMPLEs (s); before that AIC_fnc_travelTime says how long it
+// takes. With less than FEW of the force in place: when it can be there
 // before the longest wait is over. A squad whose lorry is still coming, or left
 // less than COMING s ago, is waited for anyway
 #define AIC_ASSAULT_COMING 300
 #define AIC_ASSAULT_COMING_SAMPLE 60
-#define AIC_ASSAULT_COMING_FOOT 1.5
-#define AIC_ASSAULT_COMING_DRIVE 8
 #define AIC_ASSAULT_FEW 0.34
+// the force at the assembly area is under fire when groups with this share of the
+// power in place were shot at in the last 30 s, not when one squad of many was;
+// it stays so while half this share is
+#define AIC_ASSAULT_FIRE_SHARE 0.25
 // strong enough to go in: this share of the strength the commander wants
 // against what is known there by now (objective "attackNeed") is in place; shot
 // at in the assembly area this share, if the rest is on its way. Too weak for
@@ -589,11 +629,13 @@
 #define AIC_LOOKOUT_SEES 1300
 #define AIC_LOOKOUT_CLOSE 170
 // whoever watches for a place reports the enemy (AIC_fnc_watchReport): a force that stands within NEAR m of its
-// edge or comes towards it, a vehicle or FORCE men; the next alarm of that place AGAIN s later, the same group again
+// edge or comes towards it, a vehicle or FORCE men; the next alarm of that place AGAIN s later (sooner
+// for an enemy more than SIDE m from the one it was about), the same group again
 // after SAME s or once it is CLOSER m nearer; squads in the place look round every LOOK s
 #define AIC_WATCH_NEAR 1000
 #define AIC_WATCH_FORCE 4
 #define AIC_WATCH_AGAIN 240
+#define AIC_WATCH_SIDE 400
 #define AIC_WATCH_SAME 900
 #define AIC_WATCH_CLOSER 300
 #define AIC_WATCH_LOOK 40
@@ -604,6 +646,13 @@
 #define AIC_SCAN_DARK 120
 #define AIC_SCAN_NVG 500
 #define AIC_SCAN_LOOKS 12
+// who of a squad at its posts looks out (AIC_fnc_bestEyes): MEN at most, those who see most of the points NEAR and
+// FAR m away in DIRS directions; chosen again after AGAIN s
+#define AIC_EYES_MEN 3
+#define AIC_EYES_DIRS 24
+#define AIC_EYES_NEAR 600
+#define AIC_EYES_FAR 900
+#define AIC_EYES_AGAIN 600
 // scout drones (AIC_fnc_droneCycle, AIC_fnc_droneWatch, AIC_fnc_droneEnd): MAX of a side in the air, sent up at most
 // RANGE m from the place by a man with no enemy known within CLEAR m, his squad not hit for CALM s; for a place
 // of ours enemies seen in the last FRESH s within FRONT m count, it looks AHEAD m outside at most; HEIGHT m up
@@ -692,15 +741,39 @@
 // long (s) per operation at most (AIC_fnc_spareTruck) but for a wounded man with
 // less than DYING s left; one with LONGER times the way of another squad rides
 // before it, and that one sets out later, LATER s at most, so that both are there at
-// about the same time: a ride is reckoned with BOARD s and PER_KM s per km, the walk
-// with WALK s per km
+// about the same time (AIC_fnc_travelTime)
 #define AIC_RIDES_HOLD 600
 #define AIC_RIDES_DYING 600
 #define AIC_RIDES_LONGER 2
 #define AIC_RIDES_LATER 240
-#define AIC_RIDES_BOARD 150
-#define AIC_RIDES_PER_KM 80
-#define AIC_RIDES_WALK 250
+// all who attack a place arrive together (setting "arriveTogether",
+// AIC_fnc_setOutLater): a group that would be there early sets out so that it
+// has SPARE s in hand, SLIP s after the time reckoned first and MAX s after it was
+// asked at the latest. Vehicles wait up to BACK m behind their place at the
+// assembly area where the ground hides them from the place they attack
+#define AIC_TOGETHER_SPARE 60
+#define AIC_TOGETHER_SLIP 300
+#define AIC_TOGETHER_MAX 900
+#define AIC_TOGETHER_BACK 300
+// a squad sets off on foot and the truck comes after it (setting "walkFirst",
+// AIC_fnc_sendAfter, AIC_fnc_meetCycle): the squad halts when the truck is HALT m away; the
+// truck is where they meet within REACH m, is sent on after STEER s at the earliest when it
+// is OFF m wrong, stops for enemies when the squad is within NEAR m, HOLD s at most;
+// two squads SHARE m apart may share one
+#define AIC_MEET_HALT 300
+#define AIC_MEET_REACH 150
+#define AIC_MEET_STEER 45
+#define AIC_MEET_OFF 400
+#define AIC_MEET_NEAR 1000
+#define AIC_MEET_HOLD 180
+#define AIC_MEET_SHARE 200
+// how long it takes to get somewhere (AIC_fnc_travelTime), counted in a test battle
+// of 45 minutes: m/s on foot as the crow flies, m/s on the road and how many times
+// longer than the straight line that is, s for a squad to get aboard
+#define AIC_TRAVEL_WALK 3
+#define AIC_TRAVEL_DRIVE 10
+#define AIC_TRAVEL_ROAD 1.3
+#define AIC_TRAVEL_BOARD 60
 // trucks think ahead (AIC_fnc_ridesAhead): m a squad must have left to be picked up on the march or to
 // get a truck beforehand; a truck this near (m) to a squad is there for it already; one from
 // farther than FAR m, or with fewer SEATS, is not sent; it stops within REACH m and waits WAIT s
@@ -794,6 +867,13 @@
 #define AIC_ATTACK_SPLIT_COOLDOWN 900
 // s teams stay apart before they may merge, so a flank can develop
 #define AIC_TEAM_MIN_APART 240
+// setting "wholeSquads": s after the capture of a place until the teams in it may merge; a squad
+// of this many men or fewer, once bigger, is a weak one for a new attack and costs this much more; m between
+// teams that count as one squad
+#define AIC_TEAM_TAKEN_APART 30
+#define AIC_HALF_SQUAD 5
+#define AIC_HALF_SQUAD_COST 2
+#define AIC_TEAM_TOGETHER 500
 // s a team waits at the drop for the teams still riding
 #define AIC_TEAM_RALLY_WAIT 120
 // teams merge when their leaders are this close; after this many seconds
@@ -816,6 +896,22 @@
 #define AIC_SUPPLY_LEAST 1000
 #define AIC_SUPPLY_TIMEOUT 600
 #define AIC_SUPPLY_JOBS_PER_CYCLE 4
+// trucks at an aircraft (AIC_fnc_apronStop, AIC_fnc_apronWatch): FAR km/h at most from COME m before
+// their place, KMH from SLOW m on, and as slow until they are OUT m from the aircraft again (END s at
+// most after the job); they come and go along it from LANE m ahead or behind, wait their turn WAIT m
+// away, have LEAVE s to drive clear, and a new place when it has moved MOVED m; RUNWAY m from the
+// middle of a runway or taxiway they stand in nobody's way
+#define AIC_APRON_COME 150
+#define AIC_APRON_FAR 30
+#define AIC_APRON_SLOW 75
+#define AIC_APRON_KMH 15
+#define AIC_APRON_OUT 26
+#define AIC_APRON_END 90
+#define AIC_APRON_LANE 28
+#define AIC_APRON_WAIT 60
+#define AIC_APRON_LEAVE 45
+#define AIC_APRON_MOVED 8
+#define AIC_APRON_RUNWAY 12
 // vehicles that drive to a supply point (AIC_fnc_resupplyCycle): points within
 // RADIUS m, served within REACH m of the stop, QUEUE groups per point, a group
 // asks again after PAUSE s; a vehicle is not topped up again for TOPUP_PAUSE s
@@ -826,6 +922,13 @@
 #define AIC_RESUPPLY_PER_CYCLE 3
 #define AIC_RESUPPLY_PAUSE 300
 #define AIC_TOPUP_PAUSE 900
+// damage above which a vehicle needs a repair (AIC_fnc_vehicleNeeds); with setting "repairBeforeAttack"
+// it is kept out of new attacks for HOLD s when it can have one, and not again before AGAIN s are over;
+// asked anew after LOOK s (AIC_fnc_repairFirst)
+#define AIC_REPAIR_NEED 0.3
+#define AIC_REPAIR_HOLD 600
+#define AIC_REPAIR_AGAIN 1800
+#define AIC_REPAIR_LOOK 5
 // disabled vehicles towed home (AIC_fnc_towCycle): towers within RADIUS m, JOBS
 // at once, TIMEOUT s plus a second per metre; above HEAVY kg only a tower above
 // TRACTOR kg (measured: a truck pulls a 30 t APC, no truck moves a tank); none
@@ -835,6 +938,8 @@
 #define AIC_TOW_NEAR 35
 #define AIC_TOW_CALM 120
 #define AIC_TOW_HITCH_TIME 20
+// s its crew has to get aboard (measured once: 35 m in 17 to 19 s)
+#define AIC_TOW_BOARD 60
 #define AIC_TOW_SPEED 25
 #define AIC_TOW_LOAD 0.5
 #define AIC_TOW_HEAVY 35000
@@ -854,22 +959,28 @@
 #define AIC_CAS_IP_HELI 850
 // (AIC_fnc_gunshipPosition) m gunships keep from vehicles and static weapons seen in the last so many
 // s; m past the target a pilot comes who does not stop; m he turns away outwards; what the side of
-// the last attack costs (1 = two degrees of a way round); degrees it goes round at most
+// the last attack costs (1 = two degrees of a way round); degrees it goes round at most; m behind
+// the target and m to either side of the line (a fifth of the way more) nobody of ours is to stand
 #define AIC_CAS_KEEP_OFF 900
 #define AIC_CAS_KEEP_AGE 300
 #define AIC_CAS_PAST 600
 #define AIC_CAS_AWAY 900
 #define AIC_CAS_SAME_SIDE 40
 #define AIC_CAS_ROUND 120
+#define AIC_CAS_BEHIND 600
+#define AIC_CAS_BEHIND_WIDE 100
 // (AIC_fnc_assaultsToSupport) s after it went in an assault is supported from the air first; s after
 // that helicopters are kept for it; m beyond the place that belong to it; m round the enemy
 // picked there that the crew is shown; m from those a helicopter's strike is broken off when our own
-// men come near them meanwhile (AIC_fnc_airReveal)
+// men come near them meanwhile, the same once it has fired unguided rockets; s without a shot after
+// which the next one is a new burst in the log (AIC_fnc_airReveal)
 #define AIC_CAS_ASSAULT_TIME 900
 #define AIC_CAS_ASSAULT_WAIT 180
 #define AIC_CAS_ASSAULT_AREA 500
 #define AIC_CAS_ASSAULT_SHOW 150
-#define AIC_CAS_BREAK_OFF 120
+#define AIC_CAS_BREAK_OFF 160
+#define AIC_CAS_BREAK_OFF_ROCKETS 200
+#define AIC_CAS_BURST 3
 // a plane this near (m) to its target gets the object view distance raised on a
 // dedicated server, until s after the last such plane (AIC_fnc_airReveal)
 #define AIC_CAS_VIEW_RANGE 4000
@@ -900,6 +1011,11 @@
 #define AIC_TRANSPORT_RANGE_MULT 2
 // no ride with an enemy known this close to the waiting squad (m)
 #define AIC_PICKUP_DANGER_RADIUS 400
+// (setting "hiddenPickup") m from the edge of a place the enemy holds within which nobody is picked
+// up in its view: nine of ten vehicles shot in the test battles were hit from less than 576 m,
+// all from less than 820; m a meeting place is moved on along the squad's way at most
+#define AIC_PICKUP_SEEN 700
+#define AIC_PICKUP_ON 1000
 // a vehicle needs this much fuel for a ride
 #define AIC_RIDE_MIN_FUEL 0.2
 // least fuel of a helicopter or plane given a ride (the trip and the way home)
@@ -929,8 +1045,19 @@
 #define AIC_HELI_WALK 400
 #define AIC_DROP_OFFSET_GROUND 250
 #define AIC_DROP_OFFSET_GROUND_THREAT 400
+// degrees off straight behind an assembly area at which a vehicle still sets a squad down (setting "dropBehind")
+#define AIC_DROP_SIDE 60
+// setting "dropsApart": m between two drops of ground vehicles, m round the usual one in which another is looked
+// for, s for which a drop counts after it was ordered; m from a place where shells killed men of ours, s it counts
+#define AIC_DROP_APART 60
+#define AIC_DROP_SEARCH 300
+#define AIC_DROP_MEMORY 300
+#define AIC_SHELL_OFF 150
+#define AIC_SHELLED_TIME 180
 // squads are set down and assemble this far (m) from the edge of any other place the enemy holds, if they can
 #define AIC_PLACE_KEEP_OFF 500
+// setting "safeAssembly" (AIC_fnc_assaultFor): m of a way round the enemy's places that count one point against a side
+#define AIC_STAGE_DETOUR 20
 
 // ---------------------------------------------------------------- helicopter insertions
 // fast landing under fire (AIC_fnc_heliInsert): a known threat this close to
@@ -981,6 +1108,10 @@
 #define AIC_REPLAN_FRESH_CONTACT 60
 // s a commander waits at most while another one's cycle runs (commanderLoop: they take turns)
 #define AIC_TURN_WAIT 3
+// setting "cycleSlice": s a frame at most, whatever is set, and after so many s without a call of the
+// handler for each frame the rest of the cycle runs without it (AIC_fnc_runSteps)
+#define AIC_CYCLE_SLICE_MAX 0.05
+#define AIC_STEPS_LOST 5
 // s of real time at most for the layouts of the places before the first cycle
 #define AIC_OPENING_GROUND 1.5
 // what a mission maker is told (AIC_fnc_checkMission): the troops are looked at this long (s) after the
@@ -1103,6 +1234,25 @@
 #define AIC_ROAD_FOOT 1500
 #define AIC_ROAD_NEAR 250
 #define AIC_ROAD_SHUT 900
+// squads on foot round the places the enemy holds (AIC_fnc_footWay): OFF m from the edge of a place;
+// the point beside it is SIDE times that distance from its middle, the first that is clear; the way
+// is LONGER times and MORE m longer than the straight one at most
+#define AIC_FOOT_OFF 300
+#define AIC_FOOT_SIDE [1.15, 1.4, 1.7, 2.1, 2.6]
+#define AIC_FOOT_LONGER 2
+#define AIC_FOOT_MORE 1500
+// (setting "safeWaiting") m within which a place of the enemy may see a vehicle that waits; m
+// farther than AIC_ROAD_OFF from the edge of his main bases; m from the edge within which he hits
+// a truck he sees, and m back on the road where a squad may get off before that (AIC_fnc_getOffSpot);
+// from there it is AFOOT m to the edge of its town at most, or MORE m more than from the last safe point;
+// the way on foot is asked for every ASK m
+#define AIC_ROAD_SEEN 2000
+#define AIC_ROAD_BASE 300
+#define AIC_ROAD_SHOT 700
+#define AIC_ROAD_BACK 1200
+#define AIC_ROAD_AFOOT 1400
+#define AIC_ROAD_MORE 600
+#define AIC_ROAD_ASK 150
 // the armed vehicle that goes with it (AIC_fnc_escortFor, AIC_fnc_escortWatch): a group of
 // STRENGTH or more; speeds set every PERIOD s, GAP m ahead of the truck at SPEED km/h; in a
 // fight it stays until QUIET s after the last shot, FIGHT s at most
@@ -1169,6 +1319,10 @@
 #define AIC_AMMO_CHECK 45
 // m/s as the crow flies: when a truck will be with squads that go on or attack soon
 #define AIC_AMMO_DRIVE 8
+// a truck on an errand was lost or turned back (AIC_fnc_errandPause): for so long (s) no other of that kind goes to
+// a place within so many m of where it was going
+#define AIC_ERRAND_PAUSE 600
+#define AIC_ERRAND_PAUSE_NEAR 250
 // surrender (AIC_fnc_surrenderCycle): share of its men left that counts as broken, m
 // and s for the enemies round it, how many times as strong, widest way out (degrees),
 // s it lasts; prisoners: s until they are led away, m for their own side to free them
@@ -1208,6 +1362,11 @@
 // guns that fired are located, m that position is off at most, s between two
 // answers, rounds a gun, s after which a report is worth nothing
 #define AIC_GUN_DRIVE 400
+// a mortar whose crew is dead (AIC_fnc_manMortars): s it stands empty first (its crew was hit where it stands),
+// m to the squad that gives another one, m round it in which no enemy is known
+#define AIC_MORTAR_EMPTY 180
+#define AIC_MORTAR_NEAR 400
+#define AIC_MORTAR_CALM 500
 #define AIC_GUN_WALK 120
 #define AIC_GUN_AREA 300
 #define AIC_GUN_STAY 75
@@ -1276,6 +1435,13 @@
 // objective is left alone for the cooldown (objective key "failedUntil")
 #define AIC_ASSAULT_STALL 900
 #define AIC_ASSAULT_ABORT 1800
+// (not while it is getting somewhere: a block more clear than before in the last
+// AIC_ASSAULT_STALL s, or at most this share of the enemy seen there as in the
+// stretch before. At the latest after this long, and so much longer for each
+// block of a town)
+#define AIC_ASSAULT_FEWER 0.7
+#define AIC_ASSAULT_LAST 2700
+#define AIC_ASSAULT_BLOCK 40
 #define AIC_ASSAULT_FAIL_COOLDOWN 900
 // the attackers of an assault that was called off regroup at the nearest place
 // their side holds if their home is farther away than this (m) and that place
@@ -1290,6 +1456,21 @@
 #define AIC_GUNS_AT_ONCE 2
 #define AIC_GUN_WAIT 20
 #define AIC_GUN_NEAR 100
+// (setting "keepPosts": also where it is quiet, one a cycle, empty for QUIET s, by whoever is there)
+#define AIC_GUN_QUIET 30
+// (after so many men who did not get there nobody is sent for REST s: it cannot be reached)
+#define AIC_GUN_TRIES 2
+#define AIC_GUN_REST 600
+// (setting "gunLossPause", AIC_fnc_deadlyGun: two men hit within LOSS_TIME s, not farther than AT m from the
+// gun; whoever shot them is gone when he is seen GONE m from it and MOVED m farther than he shot from; a squad
+// within FIGHT m under fire: not over)
+#define AIC_GUN_LOSS_TIME 300
+#define AIC_GUN_AT 25
+#define AIC_GUN_GONE 1000
+#define AIC_GUN_MOVED 250
+#define AIC_GUN_FIGHT 250
+// (a squad with "AIC_hold" gives only a man who is so near to the gun)
+#define AIC_GUN_POST 40
 // a rifleman mans a gun when he is not this much farther (m) from it than a man with a launcher, a machine
 // gun or the medic's bag (AIC_fnc_manGun, setting "rolePosts")
 #define AIC_GUN_ROLE 40
@@ -1342,6 +1523,11 @@
 // m: a group left where the mission maker placed it (record "outpost") is at
 // its post within this distance (garrisonCycle, allocateForces)
 #define AIC_OUTPOST_RANGE 150
+// a group told to stay ("AIC_hold", holdPost). m: its men take their places this close to
+// the post; no enemy known this close before it goes back there; s it waits at a base for new men
+#define AIC_HOLD_RADIUS 40
+#define AIC_HOLD_CLEAR 500
+#define AIC_HOLD_REFIT 600
 // cycles a garrison deficit must last before a transfer is ordered
 // (objective key "deficitCycles", garrisonCycle)
 #define AIC_DEFICIT_CYCLES 2
@@ -1353,11 +1539,29 @@
 #define AIC_SECOND_LINE_RANGE 5000
 #define AIC_SECOND_LINE_SEEN 0.5
 #define AIC_GUARD_REST 900
+// the reserve behind the front (setting "nearReserve", AIC_fnc_nearReserve): one squad for every GROUPS groups of
+// the side, MOST at most, none below LEAST groups; about DIST m behind the place in front, a road within ROAD m;
+// taken from places within DRAW m, one every EVERY s and none for AGAIN s after it went in; another place has to
+// be in front for FRONT s before it moves; an order to within SAME m of the waiting place is one to wait there
+#define AIC_NEAR_GROUPS 10
+#define AIC_NEAR_MOST 4
+#define AIC_NEAR_LEAST 20
+#define AIC_NEAR_DIST 1200
+#define AIC_NEAR_ROAD 200
+#define AIC_NEAR_DRAW 6000
+#define AIC_NEAR_EVERY 60
+#define AIC_NEAR_AGAIN 600
+#define AIC_NEAR_FRONT 300
+#define AIC_NEAR_SAME 100
 // s after a loss for which the place is thought to be held by whoever took it (AIC_fnc_lostTo)
 #define AIC_LOST_TO_TIME 2700
 // share of that which still counts when a scout went back with the first enemies he saw: there are at
 // least these, he did not watch the place (objective "reconWatched")
 #define AIC_LOST_TO_SEEN 0.5
+// a base just lost: its counter-attack needs no scout when an enemy was seen in it within SEEN s, and waits
+// for one at most WAIT s from the first time it could have been made (objective "scoutWait")
+#define AIC_LOST_BASE_SEEN 300
+#define AIC_LOST_BASE_WAIT 240
 // below this share of loaded magazines on a real weapon's turret a vehicle
 // asks for the ammo truck (supplyCycle)
 #define AIC_SUPPLY_AMMO_LOW 0.4
@@ -1523,17 +1727,18 @@
 #define AIC_AIR_LAND 45
 #define AIC_AIR_LATE 40
 #define AIC_AIR_STAGE 600
+// that hour is taken back on the way (AIC_fnc_airBack): it turns round when there has been none for
+// so many s, but flies on when it is so many m from its landing zone or less
+#define AIC_AIR_BACK_WAIT 3
+#define AIC_AIR_BACK 1000
 // help comes together (setting "helpTogether", AIC_fnc_helpCycle): share of what an
 // assault on the fallen place needs that the help must have to retake it, s
 // over which the number of men in a place fought over is compared, s before a
-// trend counts; m/s on foot and on the road, s to get on; m from its drop a
+// trend counts; m from its drop a
 // vehicle is setting down already
 #define AIC_HELP_LEAST 0.5
 #define AIC_HELP_TREND 180
 #define AIC_HELP_LOOK 45
-#define AIC_HELP_WALK 3
-#define AIC_HELP_DRIVE 10
-#define AIC_HELP_BOARD 60
 #define AIC_HELP_LATE 150
 // the fire plan (setting "firePlan", AIC_fnc_supportCycle): high-explosive
 // rounds a side fires in half an "artyCooldown" (120 s: a minute) at most, all batteries together; power from
@@ -1627,16 +1832,27 @@
 #define AIC_FORT_HOLD 120
 // no known enemy within the place's radius plus this (m)
 #define AIC_FORT_SAFE 600
+// (setting "takeOver": only one within the radius plus NEAR m, seen in the last FRESH s; and no squad
+// there shot at in the last CALM s)
+#define AIC_FORT_NEAR 300
+#define AIC_FORT_FRESH 120
+#define AIC_FORT_CALM 60
 // objects made per pass, all places together
 #define AIC_FORT_PER_CYCLE 6
 // nothing is put down with a vehicle driving within PASS m; after TRIES passes in which something
 // stands wherever something is still to be put, the plan ends without it
 #define AIC_FORT_PASS 40
 #define AIC_FORT_TRIES 10
+// what a player could see being put there waits for UNSEEN s from the first pass at the place; then it
+// is enough that no player is within SIGHT m of the spot
+#define AIC_FORT_UNSEEN 300
+#define AIC_FORT_SIGHT 40
 // m around a service point within which standing vehicles are serviced
 #define AIC_FORT_SERVICE_RADIUS 25
 // no park vehicle is turned while a player is this close (m)
 #define AIC_FORT_PLAYER_NEAR 300
+// s between two looks at which men a Zeus controls himself (AIC_fnc_zeusMen)
+#define AIC_ZEUS_READ 5
 // runway line length each way from an airport's ilsPosition, and clearance (m)
 #define AIC_FORT_RUNWAY_LEN 1600
 #define AIC_FORT_RUNWAY_CLEAR 70
@@ -1661,6 +1877,8 @@
 #define AIC_FORT_BARRIER "Land_CncBarrier_stripes_F"
 #define AIC_FORT_FUEL ["B_Slingload_01_Fuel_F", "Land_Pod_Heli_Transport_04_fuel_F", "Land_FuelStation_Feed_F"]
 #define AIC_FORT_AMMO ["Box_NATO_AmmoVeh_F", "Box_East_AmmoVeh_F", "Box_IND_AmmoVeh_F"]
+// half the length (m) of the fuel and repair containers
+#define AIC_FORT_LONG 3.1
 #define AIC_FORT_REPAIR ["B_Slingload_01_Repair_F", "Land_Pod_Heli_Transport_04_repair_F", "Land_ToolTrolley_02_F"]
 
 // ---------------------------------------------------------------- assaults
@@ -1683,6 +1901,24 @@
 // more, he is free (the distance at which AIC_fnc_garrisonCycle gives an idle
 // group a place of ours as its home; the assembly areas lie inside it)
 #define AIC_CONSOLIDATE_RANGE 1000
+// the garrison of a place just taken is named at once (setting "settleIn", AIC_fnc_settleIn): it stays until
+// the place is dug in, TIME s after the capture at most; with a place of the enemy within NEXT m it is MORE
+// (share) stronger than the size of the place asks for; LEAST and MOST squads, none under MEN men if there are
+// others; more are named in the first JOIN s until it is complete, and when less than KEEP (share) of its power
+// is left. The others take no posts for REST s after the capture
+#define AIC_SETTLE_TIME 900
+#define AIC_SETTLE_NEXT 2500
+#define AIC_SETTLE_MORE 0.5
+#define AIC_SETTLE_LEAST 2
+#define AIC_SETTLE_MOST 4
+#define AIC_SETTLE_MEN 4
+#define AIC_SETTLE_JOIN 120
+#define AIC_SETTLE_KEEP 0.7
+#define AIC_SETTLE_REST 420
+// AIC_fnc_settleArmour: his first armed vehicle seen this near a place just taken is logged (m); a vehicle that
+// stays longer than AIC_SETTLE_TIME, because he is near, is marked for so many s at a time
+#define AIC_SETTLE_ARMOUR_SEEN 1000
+#define AIC_SETTLE_ARMOUR_HOLD 120
 // least men of one side on a place for it to change hands (2:1 as well)
 #define AIC_CAPTURE_MIN 3
 

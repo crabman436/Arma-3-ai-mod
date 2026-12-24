@@ -23,6 +23,7 @@
  *   known-objects filter — the vehicle must also hold combat ammunition via
  *   AIC_fnc_hasCombatAmmo). Vehicle value is scaled by
  *   (1 - damage); immobilised mobile vehicles are scaled by 0.6.
+ *   A man who lies unconscious counts for nothing while he does.
  *
  *   With a list of known objects (an enemy contact, AIC_fnc_gatherIntel)
  *   only what is in it counts: a man on foot or a passenger only if he is
@@ -46,9 +47,9 @@ if (isNull _group) exitWith {0};
 
 private _filter = _known isNotEqualTo [];
 private _units = if (_filter) then {
-    (units _group) select { alive _x && { _x in _known || { !isNull objectParent _x && { (objectParent _x) in _known } } } }
+    (units _group) select { alive _x && { (lifeState _x) isNotEqualTo "INCAPACITATED" } && { _x in _known || { !isNull objectParent _x && { (objectParent _x) in _known } } } }
 } else {
-    (units _group) select { alive _x }
+    (units _group) select { alive _x && { (lifeState _x) isNotEqualTo "INCAPACITATED" } }
 };
 if (_units isEqualTo []) exitWith {0};
 
@@ -99,7 +100,7 @@ _powerWeights params ["_armedValue", "_unarmedValue"];
     private _passengers = 0;
     {
         private _crewUnit = _x select 0;
-        if (alive _crewUnit && {group _crewUnit isEqualTo _group}) then {
+        if (alive _crewUnit && {(lifeState _crewUnit) isNotEqualTo "INCAPACITATED"} && {group _crewUnit isEqualTo _group}) then {
             if !([_veh, _x] call AIC_fnc_crewSeat) then {
                 // troops inside a vehicle nobody saw get out are unknown
                 if (_filter && {!(_crewUnit in _known)}) then {continue};

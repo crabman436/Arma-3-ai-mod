@@ -1,0 +1,5 @@
+// AIC play mission (Stratis): the small battle a player starts with, set up with the modules of the editor
+onLoadName = "AIC play";
+respawn = 0;
+disabledAI = 1;
+enableDebugConsole = 0;

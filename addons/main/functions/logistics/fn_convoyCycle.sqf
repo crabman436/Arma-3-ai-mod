@@ -20,7 +20,9 @@
  *        convoy was attacked (AIC_fnc_dangerSpot) it takes another road when
  *        there is one (AIC_fnc_safeRoute, setting "convoyEscorts"). Without
  *        one, a way with enemies near it is not driven: the road is cut, and
- *        that base has to make do.
+ *        that base has to make do. Looked at is the road that is driven
+ *        (AIC_fnc_roadLine), not the straight line; while it is not known
+ *        yet and an enemy may be on it, the convoy waits a cycle.
  *        One new convoy per cycle, to the base that lacks most; with
  *        "supplyDepots" on first to one where most is all but gone, such as
  *        a base just taken. An armed vehicle of the main base goes
@@ -91,28 +93,30 @@ if (_hours > 0) then {
     } forEach _things;
 };
 
-// enemies near the way (every 300 m of the line, the roads run near it)
-private _fnc_enemiesNear = {
+// may one of the enemies we know of be on the road between them? (a road AIC_ROAD_BENT times as long as the straight line)
+private _fnc_enemyBetween = {
     params ["_a", "_b"];
-    private _d = _a distance2D _b;
-    private _dir = _a getDir _b;
-    private _near = [];
-    for "_s" from 0 to _d step 300 do {
-        private _p = [_cmd, _a getPos [_s, _dir], AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat;
-        if (_p isNotEqualTo []) then {_near pushBackUnique _p};
-    };
-    _near
+    private _longest = AIC_ROAD_BENT * (_a distance2D _b) + 2 * AIC_CONVOY_DANGER;
+    (["threats", "knownEnemies"] findIf {
+        ((_cmd getOrDefault [_x, []]) findIf {
+            private _p = _x getOrDefault ["pos", []];
+            count _p >= 2 && {(_p distance2D _a) + (_p distance2D _b) < _longest}
+        }) >= 0
+    }) >= 0
 };
 
-// places near it where a convoy was attacked (distance of the place to the line)
-private _fnc_attackedBefore = {
-    params ["_a", "_b"];
-    private _d = (_a distance2D _b) max 1;
-    private _dir = _a getDir _b;
-    ([_cmd] call AIC_fnc_dangerSpot) select {
-        private _along = ((_a distance2D _x) * cos ((_a getDir _x) - _dir)) max 0 min _d;
-        (_x distance2D (_a getPos [_along, _dir])) < AIC_CONVOY_DANGER
-    }
+// enemies near the road (looked for every 300 m of it)
+private _fnc_enemiesNear = {
+    private _near = [];
+    private _last = [];
+    private _end = (count _this) - 1;
+    {
+        if (_last isNotEqualTo [] && {(_x distance2D _last) < 300} && {_forEachIndex < _end}) then {continue};
+        _last = _x;
+        private _p = [_cmd, _x, AIC_CONVOY_DANGER] call AIC_fnc_nearestThreat;
+        if (_p isNotEqualTo []) then {_near pushBackUnique _p};
+    } forEach _this;
+    _near
 };
 
 // ---------------------------------------------------------------------------
@@ -199,18 +203,29 @@ if (isNull _truck) exitWith {_running};
 
 private _cut = _cmd getOrDefault ["roadsCut", createHashMap];
 private _escorts = ([_cmd, "convoyEscorts"] call AIC_fnc_getSetting) isEqualTo true;
+// where convoys were attacked
+private _spots = if (_escorts) then {[_cmd] call AIC_fnc_dangerSpot} else {[]};
 {
     _x params ["", "", "", "_id", "_lack"];
     private _base = [_cmd, _id] call AIC_fnc_getObjective;
     private _pos = _base get "pos";
-    private _enemies = [_mainPos, _pos] call _fnc_enemiesNear;
-    private _attacked = if (_escorts) then {[_mainPos, _pos] call _fnc_attackedBefore} else {[]};
+    // the road there, asked for only when something may be on it
+    private _road = [_cmd, _mainPos, _pos, false] call AIC_fnc_roadLine;
+    if (_road isEqualTo [] && {_spots isNotEqualTo [] || {[_mainPos, _pos] call _fnc_enemyBetween}}) then {
+        [_cmd, _mainPos, _pos] call AIC_fnc_roadLine;
+        continue;
+    };
+    private _enemies = _road call _fnc_enemiesNear;
+    private _attacked = _spots select {
+        private _spot = _x;
+        (_road findIf {(_x distance2D _spot) < AIC_CONVOY_DANGER}) >= 0
+    };
     // another road that does not come near any of them
     private _via = [];
     private _long = 0;
     if (_escorts && {_enemies isNotEqualTo [] || {_attacked isNotEqualTo []}}) then {
         private _dangers = +_enemies;
-        {_dangers pushBackUnique _x} forEach ([_cmd] call AIC_fnc_dangerSpot);
+        {_dangers pushBackUnique _x} forEach _spots;
         // (round the places the enemy holds as well, if there is such a road; if not, past
         // those on the direct one, but never on a way round through another)
         private _all = [];

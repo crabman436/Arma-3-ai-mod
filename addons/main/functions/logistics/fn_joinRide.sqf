@@ -178,6 +178,12 @@ _rec set ["final", createHashMapFromArray [["task", _task], ["pos", +_pos], ["ob
 _rec set ["transportVeh", _veh];
 _rec set ["pickupPos", +_pickup];
 _rec set ["dropPos", +(_cRec getOrDefault ["dropPos", _pickup])];
+// (that drop was moved away from an enemy place or from shells: this squad walks from there as well,
+// AIC_fnc_safeRoads, AIC_fnc_dropShort)
+private _moved = (_cRec getOrDefault ["roadWalk", []]) param [0, []];
+if (_moved isNotEqualTo [] && { (_moved distance2D (_rec get "dropPos")) < 1 }) then {
+    _rec set ["roadWalk", [+_moved, +_pos, _objective, time]];
+};
 // (the pads are the ride's: a rider's abort must not delete them)
 _rec set ["lz", objNull];
 _rec set ["pickupLz", objNull];

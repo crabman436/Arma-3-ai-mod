@@ -1,5 +1,6 @@
 // an armed vehicle goes with a supply convoy (setting "convoyEscorts", AIC_fnc_escortFor /
-// escortWatch): it drives ahead, and in an ambush it fights while the truck turns round
+// escortWatch): it drives ahead, and in an ambush it fights while the truck turns round. The next
+// convoy keeps away from that place, also where the road (AIC_fnc_roadLine) is far from the straight line
 private _id = "ESCORT";
 private _from = [14600, 16760, 0];
 private _to = [16780, 12600, 0];
@@ -100,16 +101,21 @@ _c set ["threats", []];
 _c set ["threatGridTime", -1];
 [_tRec, true] call AIC_fnc_setIdle;
 [_c] call AIC_fnc_updateGroups;
-private _n = [_c] call AIC_fnc_convoyCycle;
-[_id, _n == 0, "no convoy goes that way again without an escort"] call AIC_T_check;
 private _spots = [_c] call AIC_fnc_dangerSpot;
+// (as the commander asks: once per cycle, until it knows the road and a way round)
+private _n = 0;
 _t = time;
-waitUntil { sleep 3; scriptDone (_c getOrDefault ["routeJob", scriptNull]) || { time - _t > 200 } };
+waitUntil { _n = [_c] call AIC_fnc_convoyCycle; _n > 0 || { time - _t > 200 } || { sleep 3; false } };
+private _took = round (time - _t);
 ([_c, _main get "pos", _front get "pos", _spots] call AIC_fnc_safeRoute) params ["_state", "_via", "_length"];
-[_id, _state isEqualTo "VIA", format ["the commander finds another road after %1 s (%2 %3, %4 m)", round (time - _t), _state, _via apply { mapGridPosition _x }, round _length]] call AIC_T_check;
-_n = [_c] call AIC_fnc_convoyCycle;
+private _road = [_c, _main get "pos", _front get "pos", false] call AIC_fnc_roadLine;
+// (m from the straight line between the bases)
+private _fnc_off = { private _a = (_from getDir _this) - (_from getDir _to); abs ((_from distance2D _this) * sin _a) };
+diag_log text format ["AIC_TEST|%1|INFO|the place is %2 m from the straight line and %3 m from the road (%4 points); road search %5 %6, %7 m", _id, _spots apply { round (_x call _fnc_off) },
+    _spots apply { private _s = _x; round (selectMin ([1e9] + (_road apply { _x distance2D _s }))) }, count _road, _state, _via apply { mapGridPosition _x }, round _length];
 private _errand = _tRec getOrDefault ["errand", createHashMap];
-[_id, _n == 1 && { (_errand getOrDefault ["via", []]) isEqualTo _via }, format ["and the truck takes it (%1 under way)", _n]] call AIC_T_check;
+[_id, _n == 1 && { _via isNotEqualTo [] } && { (_errand getOrDefault ["via", []]) isEqualTo _via },
+    format ["without an escort no convoy goes that way again, but by another road after %1 s (%2 under way, by way of %3)", _took, _n, (_errand getOrDefault ["via", []]) apply { mapGridPosition _x }]] call AIC_T_check;
 private _near = 1e9;
 _t = time;
 waitUntil {
@@ -131,8 +137,51 @@ sleep 2;
 [_c] call AIC_fnc_convoyCycle;
 _t = time;
 waitUntil { sleep 3; scriptDone (_c getOrDefault ["routeJob", scriptNull]) || { time - _t > 300 } };
+_c deleteAt "roadsCut";
 _n = [_c] call AIC_fnc_convoyCycle;
-[_id, _n == 0, format ["the danger is at the base itself: no road round it, no convoy (%1 s)", round (time - _t)]] call AIC_T_check;
+[_id, _n == 0 && { (_front get "id") in (_c getOrDefault ["roadsCut", createHashMap]) }, format ["the danger is at the base itself: no road round it, no convoy (%1 s)", round (time - _t)]] call AIC_T_check;
 _c set ["dangerSpots", []];
 _n = [_c] call AIC_fnc_convoyCycle;
 [_id, _n == 1, format ["once the danger is forgotten the truck goes again (%1)", _n]] call AIC_T_check;
+
+// enemies count along the road, not along the straight line (here without "convoyEscorts": no way round)
+(_c get "settings") set ["convoyEscorts", false];
+private _fnc_goes = {
+    [_tRec, true] call AIC_fnc_setIdle;
+    _tRec deleteAt "errand";
+    _c deleteAt "roadsCut";
+    (_front get "stock") set ["ammo", 0];
+    _c set ["knownEnemies", [createHashMapFromArray [["pos", _this], ["lastSeen", time], ["type", "INF"], ["power", 1], ["group", grpNull]]]];
+    _c set ["threatGridTime", -1];
+    [[_c] call AIC_fnc_convoyCycle, (_front get "id") in (_c getOrDefault ["roadsCut", createHashMap])]
+};
+private _bend = [];
+private _off = 0;
+{ private _m = _x call _fnc_off; if (_m > _off) then { _off = _m; _bend = +_x } } forEach _road;
+private _away = [];
+private _clear = 0;
+for "_m" from 1000 to ((_from distance2D _to) - 1000) step 100 do {
+    private _p = _from getPos [_m, _from getDir _to];
+    private _d = selectMin (_road apply { _x distance2D _p });
+    if (_d > _clear) then { _clear = _d; _away = _p };
+};
+if (_off < 600 || { _clear < 600 }) then { [_id, format ["the road does not bend enough here (%1 m, %2 m)", round _off, round _clear]] call AIC_T_skip } else {
+    (_bend call _fnc_goes) params ["_n1", "_cut1"];
+    (_away call _fnc_goes) params ["_n2", "_cut2"];
+    [_id, _n1 == 0 && _cut1, format ["an enemy on the road, %1 m from the straight line: no convoy (%2, road cut %3)", round _off, _n1, _cut1]] call AIC_T_check;
+    [_id, _n2 == 1 && !_cut2, format ["an enemy on the straight line, %1 m from the road: it goes (%2, road cut %3)", round _clear, _n2, _cut2]] call AIC_T_check;
+};
+
+// (a measurement: over how many km the engine still knows a road, and where its answer ends. For longer
+// ways AIC_fnc_roadLine has to do with the straight line)
+private _far = [[9200, 21700, 0], [17000, 12800, 0], [20900, 16900, 0], [12700, 14300, 0], [8600, 15800, 0], [25500, 21300, 0]] apply { [[_x, 400] call AIC_fnc_roadPos, []] };
+{
+    _x params ["_goal", "_box"];
+    private _agent = calculatePath ["wheeled_APC", "SAFE", _from, _goal];
+    if (isNull _agent) then { continue };
+    _agent setVariable ["AIC_T_box", _box];
+    _agent addEventHandler ["PathCalculated", { params ["_agent", "_path"]; (_agent getVariable ["AIC_T_box", []]) pushBack [count _path, _path select -1] }];
+} forEach _far;
+sleep 25;
+diag_log text format ["AIC_TEST|%1|INFO|engine's road, [km to go, [points, m between its end and the goal] each time it answers]: %2", _id,
+    _far apply { _x params ["_goal", "_box"]; [((_from distance2D _goal) / 1000) toFixed 1, _box apply { [_x select 0, round ((_x select 1) distance2D _goal)] }] }];

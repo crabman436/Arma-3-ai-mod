@@ -98,7 +98,7 @@ private _squads = (values (_cmd getOrDefault ["groupData", createHashMap])) sele
     && {(_x getOrDefault ["outpost", []]) isEqualTo []} && {(_x getOrDefault ["teamId", 0]) <= 0}
     && {!(_x getOrDefault ["opReserve", false])} && {count (_x getOrDefault ["recover", createHashMap]) == 0}
     && {(_x getOrDefault ["role", ""]) isNotEqualTo "QRF"} && {(_x getOrDefault ["brokenUntil", -1]) <= _now} && {(_now - (_x getOrDefault ["lastEngaged", -1e6])) >= 90}
-    && {private _g = _x getOrDefault ["group", grpNull]; !isNull _g && {!(_g getVariable ["AIC_hold", false])} && {!(_g getVariable ["AIC_exclude", false])}}
+    && {private _g = _x getOrDefault ["group", grpNull]; !isNull _g && {[_g] call AIC_fnc_mayTake}}
 };
 // (a place nobody can get to does not keep the others waiting)
 private _spot = createHashMap;
@@ -157,7 +157,7 @@ if (isNull _g) exitWith {count _spots};
 private _newRec = (_cmd get "groupData") getOrDefault [hashValue _g, createHashMap];
 {_newRec set _x} forEach [
     ["task", "CLEAR"], ["taskPos", _pos], ["taskTime", _now], ["objective", _order select 2], ["lastPos", getPosATL leader _g], ["lastMoveTime", _now],
-    ["vehPosts", false], ["garrisonToken", -1], ["garrisonDone", false]
+    ["vehPosts", false], ["garrisonToken", -1], ["garrisonDone", false], ["clearMan", _man]
 ];
 _spot set ["team", _g];
 [_cmd, _g, _spot, _man, _order] spawn AIC_fnc_clearMines;

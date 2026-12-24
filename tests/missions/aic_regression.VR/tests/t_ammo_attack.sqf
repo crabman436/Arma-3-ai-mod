@@ -142,6 +142,35 @@ waitUntil {
 };
 [_id, _now isEqualTo "GO" && { _full > 0 } && { (0 call _fnc_role) isEqualTo "ASSAULT" }, format ["filled up after %1 s, they go in after %2 s, that squad as well (%3, %4)", round _full, round (time - _t), _now, 0 call _fnc_role]] call AIC_T_check;
 
+// --- it turns back, or is lost: no other one for ten minutes, and nobody waits (AIC_fnc_errandPause) ------------------
+private _fnc_paused = { count (_c getOrDefault ["errandPauses", []]) };
+[2, 0.3] call _fnc_case;
+_now = call _fnc_look;
+private _first = call _fnc_why;
+private _went = _now isEqualTo "STAGE" && { (call _errand) isEqualTo "AMMO" };
+_tr set ["task", "IDLE"];
+[_c] call AIC_fnc_squadAmmoCycle;
+[_id, _went && { (call _fnc_paused) == 0 } && { (call _errand) isEqualTo "AMMO" }, format ["it got another order (%1): nothing has happened to it, one is sent again at once ('%2')", _first, call _errand]] call AIC_T_check;
+[2, 0.3] call _fnc_case;
+_now = call _fnc_look;
+_went = _now isEqualTo "STAGE" && { (call _errand) isEqualTo "AMMO" };
+if (_went) then { (_tr get "errand") set ["since", time - AIC_CONVOY_TIMEOUT - 1] };
+_now = call _fnc_look;
+[_id, _went && { _now isEqualTo "GO" } && { (call _errand) isEqualTo "" } && { (call _fnc_paused) == 1 }, format ["it turns back: no other one leaves for them, they go in (%1)", call _fnc_why]] call AIC_T_check;
+[2, 0.3] call _fnc_case;
+// (each attack gets an assembly area of its own, often farther from the last one than the pause reaches: the pause
+// is put where this one gathers. How far it reaches is looked at below)
+private _fnc_here = { { _x set [1, getPosATL (leader (_groups select 0))] } forEach (_c getOrDefault ["errandPauses", []]) };
+call _fnc_here;
+_now = call _fnc_look;
+private _still = _now isEqualTo "GO" && { (call _errand) isEqualTo "" };
+private _why = call _fnc_why;
+{ _x set [2, time - 1] } forEach (_c getOrDefault ["errandPauses", []]);
+[2, 0.3] call _fnc_case;
+call _fnc_here;
+_now = call _fnc_look;
+[_id, _still && { _now isEqualTo "STAGE" } && { (call _errand) isEqualTo "AMMO" }, format ["nor for the next attack from there (%1); when the ten minutes are over one goes again (%2)", _why, call _fnc_why]] call AIC_T_check;
+
 // --- not without end --------------------------------------------------------------------------------------------------
 waitUntil { sleep 1; time > AIC_ASSAULT_MAX_WAIT + 10 };
 [4, 0.3, AIC_ASSAULT_MAX_WAIT - 100] call _fnc_case;
@@ -151,3 +180,17 @@ _now = call _fnc_look;
 [4, 0.3, AIC_ASSAULT_MAX_WAIT + 5] call _fnc_case;
 _now = call _fnc_look;
 [_id, _now isEqualTo "GO" && { (call _errand) isEqualTo "AMMO" } && { (0 call _fnc_role) isEqualTo "RESERVE" }, format ["%1 s after the first arrival they go though the truck is on its way (%2, %3)", AIC_ASSAULT_MAX_WAIT + 5, call _fnc_why, 0 call _fnc_role]] call AIC_T_check;
+
+// --- it dies with its crew, and its group is gone from the list at the next look -------------------------------------------
+_c deleteAt "errandPauses";
+[2, 0.3] call _fnc_case;
+_now = call _fnc_look;
+_went = _now isEqualTo "STAGE" && { (call _errand) isEqualTo "AMMO" };
+private _to = (_tr getOrDefault ["errand", createHashMap]) getOrDefault ["pos", _tPos];
+{ _x setDamage 1 } forEach (crew _truck);
+_truck setDamage 1;
+_gd deleteAt hashValue _tg;
+_now = call _fnc_look;
+private _spots = [[0, 0, 0], [200, 0, 0], [400, 0, 0]] apply { [_c, "AMMO", _to vectorAdd _x] call AIC_fnc_errandPause };
+[_id, _went && { _now isEqualTo "GO" } && { _spots isEqualTo [true, true, false] } && { !([_c, "EVAC", _to] call AIC_fnc_errandPause) },
+    format ["it is lost with its crew: they go in (%1), no other one there and 200 m beside it, but 400 m away (%2)", call _fnc_why, _spots]] call AIC_T_check;

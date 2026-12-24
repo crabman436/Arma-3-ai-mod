@@ -50,7 +50,9 @@ if (_enemy isEqualTo []) exitWith {count _out};
 // the squads at home at each place
 private _home = createHashMap;
 {
-    if (!(_x isEqualType createHashMap) || {(_x getOrDefault ["type", ""]) isNotEqualTo "INF"} || {!((_x getOrDefault ["task", ""]) in ["DEFEND", "PATROL", "IDLE"])}) then {continue};
+    if (!(_x isEqualType createHashMap) || {(_x getOrDefault ["type", ""]) isNotEqualTo "INF"} || {!((_x getOrDefault ["task", ""]) in ["DEFEND", "PATROL", "IDLE"])}
+        // (the garrison named for a place just taken, AIC_fnc_settleIn)
+        || {(_x getOrDefault ["settles", -1]) > _now}) then {continue};
     private _id = _x getOrDefault ["home", ""];
     if (_id isEqualTo "") then {_id = _x getOrDefault ["objective", ""]};
     if (_id isNotEqualTo "") then {(_home getOrDefault [_id, [], true]) pushBack _x};
@@ -83,7 +85,7 @@ _order sort true;
     {
         private _g = _x getOrDefault ["group", grpNull];
         private _l = [_g] call AIC_fnc_groupLeader;
-        if (isNull _l || {(_l distance2D _pos) > _radius + 200} || {_g getVariable ["AIC_hold", false]} || {_g getVariable ["AIC_exclude", false]}
+        if (isNull _l || {(_l distance2D _pos) > _radius + 200} || {!([_g] call AIC_fnc_mayTake)}
             || {_g getVariable ["AIC_noSplit", false]} || {(_x getOrDefault ["outpost", []]) isNotEqualTo []} || {_x getOrDefault ["opReserve", false]}
             || {(_x getOrDefault ["role", ""]) isEqualTo "QRF"} || {(_x getOrDefault ["brokenUntil", -1]) > _now} || {(_x getOrDefault ["teamId", 0]) > 0}
             || {count (_x getOrDefault ["recover", createHashMap]) > 0}

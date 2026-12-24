@@ -93,6 +93,7 @@ private _points = [];
 private _wanted = 5 + floor random 2;
 private _start = _center getDir _leader;
 private _turn = selectRandom [1, -1];
+private _edge = !([_center] call AIC_fnc_offMap); // no points outside of the map round a place on it
 private _coverCache = createHashMap;
 if (_type == "INF") then {
     if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
@@ -134,7 +135,7 @@ for "_i" from 0 to (_wanted - 1) do {
     private _ok = switch (true) do {
         case (_isAir): {true};
         case (_isNaval): {_wet};
-        default {!_wet};
+        default {!_wet && {!_edge || {!([_p] call AIC_fnc_offMap)}}};
     };
     if (_ok && {(_points findIf {_x distance2D _p < (_radius * 0.25)}) < 0}) then {
         _points pushBack _p;

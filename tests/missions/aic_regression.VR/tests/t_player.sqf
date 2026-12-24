@@ -33,7 +33,7 @@ private _fnc_back = {
 
 private _c = [west, [
     ["useAir", true], ["useArtillery", false], ["airCooldown", 0], ["useTransport", false], ["useHeadlessClients", false],
-    ["useSupplyTrucks", true], ["manageGarrisons", false], ["jevEnabled", false], ["orderDelay", 0]
+    ["useSupplyTrucks", true], ["manageGarrisons", false], ["jevEnabled", false], ["orderDelay", 0], ["casSkill", 1]
 ]] call AIC_T_cmd;
 
 // ---------------------------------------------------------------- F12: he takes the helicopter being repaired
@@ -84,6 +84,7 @@ private _fnc_strike = {
     _c set ["lastAirTime", -1e6];
     ([_c] call AIC_fnc_supportCycle) param [1, false]
 };
+private _calm = (leader _pg) skill "courage";
 private _near = call _fnc_strike;
 [_id, _ok && { isPlayer _him } && { !_near } && { (_pRec getOrDefault ["task", ""]) == "IDLE" }, format ["F01: a player 120 m from the target holds CAS back (player %1, flown %2)", isPlayer _him, _near]] call AIC_T_check;
 [_him] call _fnc_back;
@@ -91,6 +92,8 @@ private _near = call _fnc_strike;
 sleep 0.5;
 private _clear = call _fnc_strike;
 [_id, _clear, format ["F01: with him gone it is flown (%1)", _clear]] call AIC_T_check;
+private _skill = (leader _pg) skill "courage";
+[_id, _calm < 0.95 && { _skill > 0.95 }, format ["the pilot is as good as the setting ""casSkill"" says (%1, before %2)", _skill toFixed 2, _calm toFixed 2]] call AIC_T_check;
 
 // ---------------------------------------------------------------- F10: he joins a squad on the march
 private _sq = [west, [-1500, -1500] call AIC_T_at, 4] call AIC_T_squad;
@@ -113,6 +116,15 @@ private _ai = (units _sq) - [_new];
 [_id, !(_sq getVariable ["AIC_marching", false]) && { count _ai == 4 } && { (_ai findIf { !(_x checkAIFeature "AUTOCOMBAT") }) < 0 }, "F10: and has its automatic combat back"] call AIC_T_check;
 [_c] call AIC_fnc_monitorOrders;
 [_id, count waypoints _sq <= _wps && { !((hashValue _sq) in _gd) }, "F10: it gets no more orders"] call AIC_T_check;
+// (a mission maker who wants such squads commanded: only the squads a player leads are left alone then)
+(_c get "settings") set ["excludePlayerGroups", false];
+// (a player was seen in it a second ago, as the setting was still on: that keeps it free for "playerSquadWait" s)
+_sq setVariable ["AIC_playerAt", nil];
+[_c] call AIC_fnc_registerGroups;
+private _in = (hashValue _sq) in _gd;
+(_c get "settings") set ["excludePlayerGroups", true];
+[_c] call AIC_fnc_registerGroups;
+[_id, _in && { !((hashValue _sq) in _gd) }, format ["""excludePlayerGroups"" off: it is commanded, on again: released (%1, a player leads it %2)", _in, isPlayer (leader _sq)]] call AIC_T_check;
 
 // ---------------------------------------------------------------- F11: a truck crew and its passengers with him among them
 private _was = count units _sq;

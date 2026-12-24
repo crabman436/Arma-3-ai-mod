@@ -16,7 +16,10 @@
  *       getters for limitSpeed / setConvoySeparation, each
  *       AIC-applied override is marked on the vehicle so off-march only
  *       clears what AIC set (never clobbering pre-existing single-vehicle
- *       speed limits or spacing, and guarding maxSpeed 0).
+ *       speed limits or spacing, and guarding maxSpeed 0). The limit of a
+ *       column, of the squad it goes behind or of a post near by stays
+ *       (AIC_fnc_columnWatch, AIC_fnc_followWatch, AIC_fnc_vehiclePostWatch):
+ *       they send theirs again only when it changes.
  *   The state is kept in the group variable "AIC_marching". AIC_fnc_issueOrder
  *   starts a march for long moves, AIC_fnc_monitorOrders ends it near the
  *   target, at the assembly area, or on contact. A squad that ended it for
@@ -79,6 +82,17 @@ if (!_on) then {
 
 if (_vehicles isEqualTo []) exitWith {_on};
 
+// km/h another script holds a vehicle to now, 0 none
+private _fnc_other = {
+    params ["_v"];
+    switch (true) do {
+        case ((_v getVariable ["AIC_followSpeed", 0]) > 0): {_v getVariable "AIC_followSpeed"};
+        case ((_v getVariable ["AIC_columnSpeed", 0]) > 0): {_v getVariable "AIC_columnSpeed"};
+        case (_v getVariable ["AIC_vehSlow", false]): {AIC_VEHPOST_SLOW_KMH};
+        default {0};
+    }
+};
+
 if (_on) then {
     // the convoy follows its lead vehicle (one of its own land vehicles);
     // spacing and lead speed limit apply only to multi-vehicle convoys,
@@ -92,7 +106,7 @@ if (_on) then {
         if !(_lead in _vehicles) then {_lead = _vehicles select 0};
         if ((getNumber (configOf _lead >> "maxSpeed")) > 0) then {
             _lead setVariable ["AIC_marchSpeed", true];
-            [_lead, "limitSpeed", AIC_CONVOY_SPEED] call AIC_fnc_do;
+            if (([_lead] call _fnc_other) <= 0) then {[_lead, "limitSpeed", AIC_CONVOY_SPEED] call AIC_fnc_do};
         };
     };
     _group setVariable ["AIC_marchVehicles", _vehicles];
@@ -103,8 +117,9 @@ if (_on) then {
             // documented reset: a negative value does not clear the cap (it caps at 1 km/h),
             // and maxSpeed == 0 must not pass limitSpeed 0
             private _maxSpd = getNumber (configOf _x >> "maxSpeed");
+            private _other = [_x] call _fnc_other;
             if (_maxSpd > 0) then {
-                [_x, "limitSpeed", 2 * _maxSpd] call AIC_fnc_do;
+                [_x, "limitSpeed", [2 * _maxSpd, _other] select (_other > 0)] call AIC_fnc_do;
             };
         };
         if (_x getVariable ["AIC_marchConvoy", false]) then {
