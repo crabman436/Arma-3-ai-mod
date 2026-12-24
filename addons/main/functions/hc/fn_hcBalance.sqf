@@ -93,11 +93,11 @@ private _candidates = (_cmd getOrDefault ["groups", []]) select {
             if (_drvVehs isEqualTo []) then { true } else {
                 private _realCrewMap = createHashMap;
                 {
+                    private _dv = _x;
                     private _rc = [];
                     {
-                        _x params ["_cu", "_role", "", "", ["_isFFV", false]];
-                        if (!isNull _cu && { _role != "cargo" } && { !_isFFV }) then { _rc pushBack _cu; };
-                    } forEach (fullCrew [_x, "", false]);
+                        if (!isNull (_x select 0) && { [_dv, _x] call AIC_fnc_crewSeat }) then { _rc pushBack (_x select 0); };
+                    } forEach (fullCrew [_dv, "", false]);
                     _realCrewMap set [hashValue _x, _rc];
                 } forEach _drvVehs;
                 private _riders = {

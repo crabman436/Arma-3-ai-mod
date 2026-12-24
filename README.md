@@ -478,12 +478,6 @@ Without a setting:
   way. Measured in a trial with 1200 men, one look costs the server about 1.5
   ms for each squad while the enemy is far off, and about 4 ms when he is
   within reach.
-- The mod does not see the main gun of the BTR-K, nor that of some vehicles of
-  other mods (seen with the BMP-2 of RHS and the T-55 of CUP). They fight by
-  themselves. But supply trucks bring them no ammunition, they get no orders to
-  give covering fire, the general counts them a little too weak, and a squad
-  placed in the same group as one of them becomes a group of its own. (What
-  follows from the unseen gun is read in the code, not tried in the game.)
 - A V-44 can take off again by itself right after it has dropped a squad and
   landed at its airfield, and then flies straight on for up to 15 minutes. Seen
   in three of eight such flights. It is told to land while its last move order
@@ -891,7 +885,7 @@ This is too late for what he does when he starts, such as `readyFromStart`.
 | Key | Default | In the module | Meaning |
 |---|---|---|---|
 | `useTransport` | true | Use transport | Infantry ordered far away get a vehicle ride (off: they walk; no paradrops or airlifts either) |
-| `splitPassengers` | true | Split passengers from crews | Passengers placed in the same group as a helicopter or truck crew get a squad of their own (group variable `AIC_noSplit` opts a group out) |
+| `splitPassengers` | true | Split passengers from crews | Passengers placed in the same group as a helicopter or truck crew get a squad of their own (group variable `AIC_noSplit` opts a group out). With an armed vehicle on the ground they stay one group, a mechanised squad; that goes for the BTR-K, BMP and Stryker too, whose gun was not seen before. Place the squad as a group of its own if it is to act without the vehicle |
 | `transportMinDistance` | 1200 |  | Infantry orders farther than this (m) look for a transport |
 | `transportSearchRadius` | 4000 |  | Maximum distance (m) between the infantry and a candidate transport |
 | `ridesForAttack` | true |  | Needs `useTransport`; the truck near the front needs `manageGarrisons` too. While an attack needs the trucks (ten minutes per operation at most) none goes for wounded who can wait, or tows; the squad with the longest way rides first; an empty truck on its way home takes the next squad; free trucks drive to the squads that attack next and pick up those on the march; help for a place of its own under attack comes before all of that; in calm times one truck (two of four or more) stands near the front |
@@ -3133,7 +3127,7 @@ from the RPT:
   `t_under_fire` (bullets that pass close by are noticed, and are no hit), `t_hc`, `t_path`,
   `t_cache`, `t_assault`, tanks in twos (`t_armour_pairs`), `t_posts`, `t_recover`, `t_lz`, `t_air_ways`, where gunships attack from (`t_gunship_ways`), what they do in an assault (`t_gunship_assault`), `t_support`,
   `t_i05_loadout` (per-vehicle loadout/AA cache invalidation and refresh, no anti-air vehicle without anti-air missiles),
-  `t_other_mods` (guns, shells and vehicles told apart by their config; also those of RHS and CUP if they are loaded),
+  `t_other_mods` (guns, shells and vehicles told apart by their config, and which vehicles are armed; also those of RHS and CUP if they are loaded),
   `t_setidle`, `t_fires` (one battery per HE mission, vehicles' covering fire),
   `t_hc_march` (march resumed after a handover), `t_hc_fire` (fire at a
   marching squad on a client), `t_hc_two` (`HC=2`: two clients, one of them
@@ -3144,6 +3138,7 @@ from the RPT:
   `t_crew_lost` (pilots and drivers without their vehicle go home instead of attacking on foot),
   `t_crew_vehicle` (they man an empty vehicle at the base before a squad gives men for it), `t_crew_shot` (a vehicle that waited for its driver drives again when he went down on the way),
   `t_held_driver` (the driver of a parked vehicle can walk when he has got out, and gets in again),
+  `t_crew_seats` (which seats are the crew's: a dead commander is replaced, and a squad never gets his seat),
   `t_fall_back` (squads beaten in the same fight fall back together), `t_back_in_fight` (squads that are fit again, or whose town has fallen, do not go home),
   `t_teams_home` (men sent out from their squad who have had enough go back to it), `t_asks_again` (men off duty and men who search a house go along when their squad gets a new order),
   `t_rally_intel`, field glasses (`t_scan`), a cycle with time of its own (`t_own_time`), the opening (`t_opening`), a large army (`t_army`), squads told to hold (`t_hold_post`, `t_hold_block`), operations

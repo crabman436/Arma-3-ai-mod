@@ -180,7 +180,8 @@ if (_carries) then {
     // passengers on firing-from-vehicle seats sit in a turret, not in cargo
     private _ffv = [];
     {
-        { if (_x param [4, false]) then {_ffv pushBack (_x select 0)} } forEach (fullCrew [_x, "turret", false]);
+        private _v = _x;
+        { if !([_v, _x] call AIC_fnc_crewSeat) then {_ffv pushBack (_x select 0)} } forEach (fullCrew [_v, "turret", false]);
     } forEach _vehicles;
     {
         private _rv = objectParent _x;

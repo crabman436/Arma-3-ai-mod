@@ -2,13 +2,13 @@
  * Name: AIC_fnc_vehicleWeapons
  * Description:
  *   The real weapons of a vehicle: every weapon on the driver / pilot
- *   turret [-1] and the other (non-FFV) turrets, without horns, smoke
+ *   turret [-1] and the crew's turrets (AIC_fnc_crewTurrets), without horns, smoke
  *   launchers, countermeasure flares, searchlights, laser designators, fake
  *   weapons and others that hurt nobody (AIC_fnc_isRealWeapon). The one
  *   answer for every subsystem that asks
  *   "is this vehicle armed?" (AIC_fnc_groupPower, AIC_fnc_findTransport,
  *   AIC_fnc_supportCycle), so they always agree. Static turret paths per
- *   class (AIC_ns "turretPathsClasses") and the answer per weapon class
+ *   class (AIC_ns "crewTurretClasses") and the answer per weapon class
  *   (AIC_ns "realWeaponClasses") are cached globally; each vehicle's
  *   current loadout is tracked against its live weapons/pylons signature in
  *   vehicle variable "AIC_weaponCache" so dynamic pylons or scripted
@@ -40,16 +40,7 @@ params [
 if (isNull _veh) exitWith { [] };
 
 if (isNil "AIC_ns") then { call AIC_fnc_preInit; };
-private _pathCache = AIC_ns get "turretPathsClasses";
-if (isNil "_pathCache") then {
-    _pathCache = createHashMap;
-    AIC_ns set ["turretPathsClasses", _pathCache];
-};
-private _class = typeOf _veh;
-if !(_class in _pathCache) then {
-    _pathCache set [_class, [[-1]] + (allTurrets [_veh, false])];
-};
-private _paths = _pathCache get _class;
+private _paths = [_veh] call AIC_fnc_crewTurrets;
 
 private _rawWeapons = _paths apply { _veh weaponsTurret _x };
 private _sig = [_rawWeapons, getPylonMagazines _veh];

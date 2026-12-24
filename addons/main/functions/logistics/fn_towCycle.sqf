@@ -297,7 +297,7 @@ private _pilots = false; // do any wait for an aircraft
             private _air = _v isKindOf "Air";
             if (!_air && {!(_v isKindOf "LandVehicle")}) then {continue};
             // (no drones, no parachutes, nobody who shoots from a seat in the cabin)
-            if (_air && {unitIsUAV _v || {_v isKindOf "ParachuteBase"} || {(_v unitTurret _x) isNotEqualTo [-1] && {(((fullCrew [_v, "", false]) select {(_x select 4)}) apply {_x select 0}) find _x >= 0}}}) then {continue};
+            if (_air && {unitIsUAV _v || {_v isKindOf "ParachuteBase"} || {(_v unitTurret _x) isNotEqualTo [-1] && {(((fullCrew [_v, "", false]) select {!([_v, _x] call AIC_fnc_crewSeat)}) apply {_x select 0}) find _x >= 0}}}) then {continue};
             _pool set [hashValue _v, [_v, _now]];
             if (((crew _v) findIf {isPlayer _x}) < 0) then {_v setVariable ["AIC_playerUsed", nil]};
             _x setVariable ["AIC_ownVehicle", _v];
@@ -580,7 +580,7 @@ private _back = 0;
     // men who were told to get in, but did not make it: aboard with them
     private _sent = (_w getOrDefault ["men", []]) select {alive _x};
     if (_sent isEqualTo [] && {_out isNotEqualTo []}) then {_sent = _out};
-    private _all = (fullCrew [_v, "", true]) select {!(_x select 4)};
+    private _all = (fullCrew [_v, "", true]) select {[_v, _x] call AIC_fnc_crewSeat};
     private _seats = [];
     {private _role = _x; _seats append (_all select {(_x select 1) isEqualTo _role})} forEach ["driver", "gunner", "commander", "turret"];
     _seats = _seats select [0, 3];

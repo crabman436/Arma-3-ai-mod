@@ -83,7 +83,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_regression.VR
 
-147 tests, 305 min.
+148 tests, 308 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -225,6 +225,7 @@ change needs: `python tests/choose-tests.py`.
 | t_recover_base | 0.3 | a base that falls while broken squads are on their way to it (AIC_fnc_recoverCycle): a ride on the ground ends at once and the squad goes to the other base, one in the air is flown on but not into the lost base |
 | t_flee_on | ? | a broken squad that has run its own way (allowFleeing: who flees does not keep to his waypoints) goes on to its rally spot from where it is |
 | t_crew_lost | ? | crews that have lost their vehicle (AIC_fnc_updateGroups, record "crewLost"): the pilots of a gunship and the driver of a truck fall back instead of attacking on foot, and stay out of the plans; a crew at the base stays there ... |
+| t_crew_seats | ? | whose seat is it (AIC_fnc_crewSeat, AIC_fnc_crewTurrets)? "fullCrew" calls the seats of some commanders, and of the gunner of the BTR-K, seats to fire from, like those of passengers. 1. for every vehicle of the three armies ... |
 | t_crew_vehicle | ? | a vehicle without a crew at a base (AIC_fnc_towCycle, workshop) goes to a crew that has lost its own (record "crewLost") and waits there: the tank to tank men, the gunship to pilots, the truck to the driver, and no squad ... |
 | t_crew_shot | ? | a crew that worked on its vehicle is called back in and the driver goes down on the way (AIC_fnc_crewWatch / crewBack): the vehicle is held for him, and must drive again with the next one |
 | t_held_driver | ? | a vehicle on its post or in its parking place is held (AIC_fnc_holdVehicle: the driver's movement off, speed 0) |
