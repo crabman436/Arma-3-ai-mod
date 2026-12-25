@@ -303,7 +303,7 @@ private _fnc_shift = {
     _op set ["supports", (_op get "supports") - [_to]];
     _op set ["main", _to];
     (_byId get _to) deleteAt "tooWeak";
-    {_op deleteAt _x} forEach ["next", "headway", "reserveSent", "reserveAlong", "gather", "left", "wave"];
+    {_op deleteAt _x} forEach ["next", "headway", "reserveSent", "reserveAlong", "gather", "left", "wave", "shortSince", "baseGives"];
 };
 
 // the reserve waits at the held place nearest to the main attack

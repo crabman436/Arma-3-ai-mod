@@ -87,8 +87,12 @@ private _went = { private _r = _x call _fnc_rec; (_r getOrDefault ["task", ""]) 
 
 // --- the main attack fails: the support that goes well takes over ----------------------------
 _main set ["failedUntil", time + 600];
+// (the old one lacked men and got the guard of the base, AIC_fnc_allocateForces)
+{ (_c get "operation") set _x } forEach [["shortSince", time - 200], ["baseGives", true]];
 call _fnc_plan;
 [_id, ((_c get "operation") getOrDefault ["main", ""]) == _fid, "the main attack fails, the support becomes the main attack"] call AIC_T_check;
+private _kept = ["shortSince", "baseGives"] select { _x in (_c get "operation") };
+[_id, _kept isEqualTo [], format ["what the base gave was for the old one: it has its guard again (%1)", _kept]] call AIC_T_check;
 
 // --- losses ----------------------------------------------------------------------------------
 private _sent = _squads select { ((_x call _fnc_rec) getOrDefault ["task", ""]) == "ATTACK" };

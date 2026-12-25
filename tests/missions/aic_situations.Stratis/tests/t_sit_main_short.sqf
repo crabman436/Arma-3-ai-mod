@@ -85,3 +85,12 @@ _want = (([_c2] call AIC_fnc_garrisonStatus) get "BASE_HQ") get "desired";
 ([_c2, "BASE_HQ"] call AIC_fnc_getObjective) set ["garrison", 10];
 _want = (([_c2] call AIC_fnc_garrisonStatus) get "BASE_HQ") get "desired";
 [_id, _want >= 10, format ["a garrison the mission maker has set stays (wants %1)", _want]] call AIC_T_check;
+// two bases, the enemy near one of them: the quiet one gives its men, the other one keeps its guard
+([_c2, "BASE_HQ"] call AIC_fnc_getObjective) set ["garrison", 0];
+private _second = [_c2, [(_hq select 0) - 3000, _hq select 1, 0], "SecondBase", 300, 1, "MARKER"] call AIC_fnc_addObjective;
+_second set ["owner", west];
+_second set ["isBase", true];
+_c2 set ["threats", [createHashMapFromArray [["pos", [(_hq select 0) + 600, _hq select 1, 0]], ["power", 8], ["count", 8], ["type", "INF"], ["members", []]]]];
+private _wants = [_c2] call AIC_fnc_garrisonStatus;
+private _two = ["BASE_HQ", _second get "id"] apply { (_wants getOrDefault [_x, createHashMap]) getOrDefault ["desired", -1] };
+[_id, (_two select 0) >= 8 && { (_two select 1) == 0 }, format ["two bases, an enemy squad 600 m from one: that one keeps its guard, the other one gives (they want %1)", _two]] call AIC_T_check;

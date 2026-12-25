@@ -212,7 +212,7 @@ if ((_rec getOrDefault ["garrisonDone", false]) isEqualTo true) exitWith {
     private _infPlaced = (_rec getOrDefault ["vehInfPlaced", false]) isEqualTo true;
     if (_infPlaced && {_holdPath} && {_calm}) then {
         private _backFoot = (units _group) select {
-            alive _x && {isNull objectParent _x} && {!(_x getVariable ["AIC_pathOff", false])}
+            alive _x && {isNull objectParent _x} && {!(_x getVariable ["AIC_pathOff", false])} && {!(_x getVariable ["AIC_helping", false])}
             && {private _s = _x getVariable ["AIC_garrisonSpot", []]; _s isNotEqualTo [] && {((ASLToAGL getPosASL _x) distance _s) < 3}}
         };
         if (_backFoot isNotEqualTo []) then {[_group, false, _backFoot] call AIC_fnc_garrisonPath};

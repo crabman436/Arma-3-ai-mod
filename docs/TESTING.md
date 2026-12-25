@@ -96,9 +96,9 @@ player or a battle finds a bug that quick and merge had missed, add its patch
 there together with the test that would have caught it.
 
 On 2026-12-24 the first round caught 10 of 15. The five others got a short test, a
-measured time or a rule of `tests/lint-sqf.py`, and since then all 15 are caught, 12
-of them by the quick level. So take the 15 as "none of these comes back", and the 10
-as the better guess for a bug nobody has seen yet.
+measured time or a rule of `tests/lint-sqf.py`, and F38 was added afterwards: all 16
+are caught now, 13 of them by the quick level. So take the 16 as "none of these comes
+back", and 10 of 15 as the better guess for a bug nobody has seen yet.
 
 ## What a result is worth
 

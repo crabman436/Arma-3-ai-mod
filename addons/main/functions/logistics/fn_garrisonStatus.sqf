@@ -197,8 +197,7 @@ if (([_cmd, "garrisonsFitArmy"] call AIC_fnc_getSetting) isEqualTo true) then {
         ) then { _army = _army + (_y getOrDefault ["power", 0]) };
     } forEach _groupData;
     private _left = _army * linearConversion [0, 1, [_cmd, "aggression"] call AIC_fnc_getSetting, AIC_KEEP_SHARE_LOW, AIC_KEEP_SHARE_HIGH, true];
-    if (_gave) then { _left = 0 };
-    if (_all <= _left) exitWith {};
+    if (_all <= _left && { !_gave }) exitWith {};
     _wishes sort true;
     private _held = []; // [middle, radius] of the places that have a garrison
     {
@@ -206,6 +205,8 @@ if (([_cmd, "garrisonsFitArmy"] call AIC_fnc_getSetting) isEqualTo true) then {
         private _pos = (_objById get _id) get "pos";
         private _get = call {
             if (_rank == 0) exitWith { _want };
+            // (a base has given its guard: the towns keep nothing back either, a base with an enemy near does)
+            if (_gave && { _rank > 1 }) exitWith { 0 };
             if ((_held findIf { (_pos distance2D (_x select 0)) < (_x select 1) }) >= 0) exitWith { 0 };
             if (_left >= _want) exitWith { _want };
             [0, _left] select (_left >= 0.5 * _want)

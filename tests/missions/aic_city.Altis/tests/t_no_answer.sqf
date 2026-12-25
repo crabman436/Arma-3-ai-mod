@@ -1,6 +1,8 @@
 // the game gives no road to a question (AIC_fnc_safeRoute, AIC_fnc_enginePath), as it does now and then for one it
 // answers the next time: it is asked again at once, and that there was no answer is forgotten after AIC_ROUTE_AGAIN s.
-// Vehicles drove straight past the enemy on such an answer, for a quarter of an hour. A road that was found is kept
+// Vehicles drove straight past the enemy on such an answer, for a quarter of an hour. A road that was found is kept.
+// Where there is no road at all (another island) the game never answers: after AIC_ROUTE_TRIES rounds that is kept as well.
+// Only one question is asked at a time, and that one took half of the time from all the others
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "NO_ANSWER";
 private _c = [west, [["useAir", false], ["useTransport", false], ["manageDynSim", false], ["operations", false]]] call AIC_T_cmd;
@@ -37,4 +39,11 @@ _left = _before call _fnc_left;
 [_id, _left > 0 && { _left <= AIC_ROUTE_AGAIN }, format ["and that is good for %1 s only", round _left]] call AIC_T_check;
 { if ((_x select 2) == 0) then { _x set [3, (_x select 3) - AIC_ROUTE_AGAIN] } } forEach (values (_c get "routes"));
 [_id, (([_c, _from, _sea, []] call AIC_fnc_safeRoute) select 0) isEqualTo "WAIT", "after that the game is asked again"] call AIC_T_check;
+// (the round just begun is the last one: those before it are only counted here, each takes a minute)
+private _rounds = _c getOrDefault ["routeNone", createHashMap];
+{ _rounds set [_x, AIC_ROUTE_TRIES - 1] } forEach (keys _rounds);
+_before = (values (_c get "routes")) select { (_x select 2) > 0 };
+_none = [_sea] call _fnc_ask;
+_left = _before call _fnc_left;
+[_id, (_none select 0) isEqualTo "NONE" && { _left > AIC_ROUTE_KEEP - 60 }, format ["no road in %1 rounds: there is none, and that is kept (%2 s)", AIC_ROUTE_TRIES, round _left]] call AIC_T_check;
 terminate (_c getOrDefault ["routeJob", scriptNull]);

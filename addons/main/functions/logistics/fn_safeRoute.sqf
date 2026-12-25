@@ -11,7 +11,10 @@
  *   from every danger and is not more than AIC_ROUTE_LONGER times as
  *   long as the direct one is taken. The answer is kept for AIC_ROUTE_KEEP s
  *   (commander key "routes"); other dangers are another question. No answer
- *   from the engine at all (length 0) is kept for AIC_ROUTE_AGAIN s only.
+ *   from the engine at all (length 0) is kept for AIC_ROUTE_AGAIN s only, but
+ *   the AIC_ROUTE_TRIES-th one in a row between the same two places (another
+ *   island) like any other: one question is asked at a time, and that one
+ *   would take half of the time from all others (commander key "routeNone").
  *
  * Parameters:
  *   0: HASHMAP - commander
@@ -53,8 +56,8 @@ if !(scriptDone (_cmd getOrDefault ["routeJob", scriptNull])) exitWith {["WAIT",
 {if ((time - ((_routes get _x) select 3)) > AIC_ROUTE_KEEP) then {_routes deleteAt _x}} forEach (keys _routes);
 
 private _road = ((_cmd getOrDefault ["roadLines", createHashMap]) getOrDefault [str [_from call _fnc_cell, _to call _fnc_cell], []]) param [0, []];
-_cmd set ["routeJob", [_cmd, _from, _to, +_dangers, _routes, _key, _road] spawn {
-    params ["_cmd", "_from", "_to", "_dangers", "_routes", "_key", "_direct"];
+_cmd set ["routeJob", [_cmd, _from, _to, +_dangers, _routes, _key, _road, _fnc_cell] spawn {
+    params ["_cmd", "_from", "_to", "_dangers", "_routes", "_key", "_direct", "_fnc_cell"];
     private _fnc_length = {
         private _m = 0;
         private _last = [];
@@ -114,8 +117,15 @@ _cmd set ["routeJob", [_cmd, _from, _to, +_dangers, _routes, _key, _road] spawn 
             if ((_answer select 0) isEqualTo "VIA") exitWith {};
         } forEach AIC_ROUTE_OUT;
     };
-    // (no answer from the engine, length 0, is not kept: vehicles drive straight past the enemy on it)
-    _routes set [_key, _answer + [[time - AIC_ROUTE_KEEP + AIC_ROUTE_AGAIN, time] select ((_answer select 2) > 0)]];
+    // (no answer from the engine, length 0, is not kept: vehicles drive straight past the enemy on it. Unless there never is one)
+    private _none = _cmd getOrDefault ["routeNone", createHashMap, true];
+    private _pair = str [_from call _fnc_cell, _to call _fnc_cell];
+    private _times = 0;
+    if ((_answer select 2) > 0) then {_none deleteAt _pair} else {
+        _times = (_none getOrDefault [_pair, 0]) + 1;
+        _none set [_pair, _times];
+    };
+    _routes set [_key, _answer + [[time, time - AIC_ROUTE_KEEP + AIC_ROUTE_AGAIN] select (_times > 0 && {_times < AIC_ROUTE_TRIES})]];
     ["%1: road from %2 to %3: %4 %5", [_cmd getOrDefault ["side", sideUnknown], mapGridPosition _from, mapGridPosition _to,
         _answer select 0, ((_answer select 1) select [0, 1]) apply {mapGridPosition _x}]] call AIC_fnc_log;
 }];
