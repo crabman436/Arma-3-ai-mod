@@ -3009,9 +3009,9 @@ In all the recorded battles of the day seven such trips: two reached the man, on
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | `dd9a2da53` |
-| Work branch / PR | `claude/loop` / @PR@ |
+| Work branch / PR | `claude/loop` / [#259](https://github.com/crabman436/Arma-3-ai-mod/pull/259) |
 | Fixed on / by | 2026-12-24 / Claude (Opus 5.6) |
-| Fix commit / PR | @PR@ |
+| Fix commit / PR | [#259](https://github.com/crabman436/Arma-3-ai-mod/pull/259) |
 | Verified on / by | — / — |
 | Verified commit / environment / evidence | — / — / — |
 | Related records | — |
