@@ -18,10 +18,20 @@ private _roles = (units _g) apply { [_x] call AIC_fnc_manRole };
 [_id, _roles isEqualTo ["RIFLE", "RIFLE", "LAUNCHER", "MEDIC", "MG", "RIFLE", "RIFLE", "MARKSMAN"], format ["what the men of a squad are: %1", _roles]] call AIC_T_check;
 
 private _guns = [60, 200] apply {
-    private _p = [_c getPos [40, _x], 0, 30, 4, 0, 0.5, 0, [], [_c, _c]] call BIS_fnc_findSafePos;
-    createVehicle ["B_HMG_01_high_F", [_p select 0, _p select 1, 0], [], 0, "NONE"]
+    private _at = _c getPos [40, _x];
+    private _p = _at findEmptyPosition [0, 15, "B_HMG_01_high_F"];
+    createVehicle ["B_HMG_01_high_F", if (_p isEqualTo []) then { _at } else { _p }, [], 0, "NONE"]
 };
-[_id, (_guns findIf { !alive _x || { !isNull gunner _x } || { (_x distance2D _c) > 140 } }) < 0, format ["setup: two empty guns %1 m from the centre", _guns apply { round (_x distance2D _c) }]] call AIC_T_check;
+// The order looks up the guns with nearEntities. Wait for both new objects to appear in that query.
+private _until = time + 5;
+private _nearby = [];
+waitUntil {
+    sleep 0.1;
+    _nearby = _c nearEntities [["StaticWeapon"], 150];
+    (_guns findIf { !(_x in _nearby) }) < 0 || { time >= _until }
+};
+[_id, (_guns findIf { !alive _x || { !isNull gunner _x } || { (_x distance2D _c) > 140 } || { !(_x in _nearby) } }) < 0,
+    format ["setup: two empty guns [metres from centre, damage, found] %1", _guns apply { [round (_x distance2D _c), damage _x, _x in _nearby] }]] call AIC_T_check;
 private _threat = _c getPos [700, 90];
 [_g, _c, 150, _threat, true, 90] call AIC_fnc_garrisonBuildings;
 private _fnc_who = {

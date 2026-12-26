@@ -17,6 +17,13 @@ private _helper = (units _g) select 2;
 _helper setVariable ["AIC_helping", true];
 [_id, ([_c] call AIC_fnc_hcBalance) == 0 && { local _g }, "a squad with a man who looks after a wounded one stays on the server"] call AIC_T_check;
 _helper setVariable ["AIC_helping", nil];
+// F43: the target and the hold can each exist without the other.
+_helper setVariable ["AIC_tankPost", leader _g];
+[_id, ([_c] call AIC_fnc_hcBalance) == 0 && { local _g }, "a launcher assignment keeps the squad on the server"] call AIC_T_check;
+_helper setVariable ["AIC_tankPost", nil];
+_helper setVariable ["AIC_tubeHold", ["YELLOW", "YELLOW", time, []]];
+[_id, ([_c] call AIC_fnc_hcBalance) == 0 && { local _g }, "the squad stays while the launcher waits for another post"] call AIC_T_check;
+_helper setVariable ["AIC_tubeHold", nil];
 private _moved = [_c] call AIC_fnc_hcBalance;
 private _t = time;
 waitUntil { sleep 0.5; !local _g || { time - _t > 30 } };

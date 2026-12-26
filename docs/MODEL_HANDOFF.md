@@ -840,3 +840,33 @@ Notes of the readers of this day. None has a record in the tracker, and most wer
 **Headless clients**
 
 - A client that joins late, or drops out in the middle of a ride, has never been tried.
+
+<a id="dec26-local-review"></a>
+
+## 2026-12-26 · F43–F50 local review
+
+The working tree on `claude/arma3-ai-coordination-qilgd4` contains the patch against `864f0ec92c091775d2683541cf545cf4bd3b364c`. Upstream still pointed to that commit at the final fetch. No commit or PR was published. All eight records are IN_REVIEW with the local claims released. The settings `launcherPosts` and `nearReserve` remain off by default.
+
+### Changes and reproductions
+
+- F43. In the original VR run the first shot came 19.8 m short of the assigned window and the second came from the same spot 6 seconds later. Only the launcher operator now holds fire during movement and between assignments. The watch restores his previous targeting features, respects a squad hold-fire order, and keeps a failed aim separate from the last shot. The squad stays on the server during the assignment and hold. The test counts shots and checks both positions, a search with no free window, the exposure limit and cancellation. There are two alternate houses on each side along the same street. The next one on either side is within walking range.
+- F44. The original Altis scenario required 15 squads and got no reinforcement. Keep that case. Also exercise a shortfall that can be met, with the setting off and on. The planner is unchanged. The test went from 20/21 to 22/22.
+- F45. Switching the tower to a second truck left two recovery jobs active. Bind the job to the original truck and check the driver's group. The regression checks that the affected crew is released and the unrelated tow continues.
+- F46. A different car inherited 20 seconds of roadside work and was repaired immediately. Time the current vehicle, retain the original destination and clear both work fields on interruption or idle.
+- F47. A truck with a captive driver hid a combat-ready passenger. Check all vehicle occupants for nearby threats. The test went from 10/11 to 11/11 and includes the all-captive case.
+- F48–F50 change test setup only. Skip a redundant move of the recently detached tower and allow its existing hitch retries. Place both static guns using their own model and check the assignment query before giving orders. Park planes at the taxiway marker, keep the helicopter grounded and use fuel below the dispatch threshold for repeat calls during the top-up cooldown. The first 30% top-up and the collision and clearance checks remain in place.
+
+### Test evidence
+
+Arma 3 2.22.154089, Windows x64 dedicated server with `-showScriptErrors`, no additional mods. Targeted runs used `python tests/loop.py --only` with the following selections. Counts apply to each run separately.
+
+- In an earlier two-storey layout, `t_launcher_posts` passed 15/15 before the unreachable-window change. The two shots came from 52 m apart. The operator held fire for the entire 130-second phase and the longest exposure was 25 seconds. Another run stalled at a doorway and failed the 300-second limit for a second shot. Previous runs also caught early shots and a lost squad order. Stopped or timed-out runs are failures, including two stopped after missing the second shot. One more run was stopped after the same inaccessible window was assigned each cycle. The latest code records the failed assignment and temporarily avoids that spot. Once the delay expires he may also try his own claimed window again if he has no alternative and did not last fire there. Actual doorway access still depends on engine pathfinding.
+- With the revised street layout the first two runs recorded shots 17 m and 18 m apart, with 25 s and 24 s of exposure respectively. Both game runs passed and the test selector raised a lint error. After the lint change a slower run hit the exposure setup limit. The shots were 67 m apart but the operator saw the vehicle for only 4 s during the hold-fire phase. This gave 109/110 checks. The separate hold-fire phase now starts at the first proven window after both real shots are recorded. It still requires over 5 s and less than 31 s in view within 130 s.
+- `t_f12_supply_abort,t_out_cold,t_launcher_posts,t_rides_first,t_setidle,t_role_posts,t_near_reserve,t_sit_small_start,t_sit_main_scout,t_sit_main_short` passed all 110 in-game checks (61 VR, 30 Altis, 19 Stratis) with zero script errors. The final run passed 3/3 runner checks. The rockets came from 19 m apart, within 0.2 m and 0.3 m of the assigned positions. The longest exposure under a hold-fire order was 24 s.
+- `t_role_posts,t_near_reserve` returned 30/30 and `t_sit_small_start,t_sit_main_scout,t_sit_main_short` returned 19/19. `t_hold_vehicles,t_rides_first,t_setidle,t_crew_vehicle` returned 42/42 and `t_mortar_ammo,t_stored` returned 23/23.
+- On Altis `t_tow` passed its 19 checks, including returning the car and tank with crews. Its companion `t_role_posts` failed in that run. `t_hitch` passed in a run where the initial tow-end and gun-placement setups failed. After the setup changes `t_role_posts,t_tow_ends` passed 27/27 with the HC section skipped. `t_role_posts,t_apron` passed 39/39. Earlier apron runs timed out or failed the aircraft position and truck clearance checks. Those runs do not count as passes.
+- `HC=1` with `tests/run-arma-tests.sh` and `ONLY=t_hc.sqf,t_player.sqf` passed 37/37 with no script errors on the dedicated server or client. A temporary mission name was used for the VR tests. The squad stayed local during the launcher assignment and hold, then transferred. With the client controlling the helicopter, the repair ended without service or redispatch. The headless-only section of `t_tow_ends` remains unrun.
+- Some development runs were interrupted while investigating unreachable posts. A trial rotation in a temporary test copy used an invalid loop index, and a restart during a build failed to load the mod in two missions. Both checks were repeated. The test selector also needed a lint correction from a numeric array to `parseNumber`. The final SQF lint and mission wiring checks passed across 662 SQF files. The three advisories concern unchanged test files.
+- `hemtt build` passed with HEMTT 1.24.0. A separate build of the base revision reported the same 74 warnings. `git diff --check` passed.
+
+The dedicated server skipped the local-player case in `t_f12_supply_abort`. No interactive client, optional mods, full battles or merge suite were run. Before merging, run `python tests/loop.py merge` and record any missing coverage. Repeat the launcher test in towns where pathfinding and lines of sight differ from VR.

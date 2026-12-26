@@ -56,3 +56,22 @@ waitUntil { sleep 0.1; (lifeState _man) isNotEqualTo "INCAPACITATED" || { time >
 { deleteVehicle _x; } forEach (units _g);
 deleteGroup _g;
 [west] call AIC_fnc_removeCommander;
+
+// The driver has given up, the passenger has not.
+(["B_Truck_01_transport_F", [-1500, 700] call AIC_T_at] call AIC_T_veh) params ["_truck", "_crew"];
+private _driver = driver _truck;
+private _riders = [west, [-1500, 710] call AIC_T_at, 1] call AIC_T_squad;
+private _passenger = leader _riders;
+_passenger moveInCargo _truck;
+_driver setCaptive true;
+sleep 0.2;
+[_id, (effectiveCommander _truck) isEqualTo _driver && { (objectParent _passenger) isEqualTo _truck } && { captive _driver } && { !captive _passenger },
+    "the captive driver commands the truck with a fit passenger aboard"] call AIC_T_check;
+[_id, [east, getPosATL _truck, 50] call AIC_fnc_enemyWithin, "the passenger still counts as a nearby enemy"] call AIC_T_check;
+_passenger setCaptive true;
+[_id, !([east, getPosATL _truck, 50] call AIC_fnc_enemyWithin), "no enemy nearby once both have given up"] call AIC_T_check;
+deleteVehicleCrew _truck;
+deleteVehicle _truck;
+{ deleteVehicle _x; } forEach (units _riders);
+deleteGroup _riders;
+deleteGroup _crew;

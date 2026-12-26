@@ -41,7 +41,8 @@
  *   get back in.
  *   The engine itself draws such trucks to a vehicle that has run dry and
  *   keeps them there: a truck that stands still on its way beside a vehicle
- *   it can help serves that one first (record key "supplyBy": since when).
+ *   it can help serves that one first (record keys "supplyByVehicle": which
+ *   vehicle, "supplyBy": since when).
  *   A job ends when it is done, or the target is gone, in danger, or not
  *   reached in AIC_SUPPLY_TIMEOUT seconds. After a completed service, if the
  *   truck still has stock and another safe needy vehicle is within 600 m, it
@@ -239,7 +240,7 @@ private _fnc_lead = {
 private _fnc_finish = {
     params ["_rec", ["_allowChain", false]];
     private _grp = _rec get "group";
-    {_rec deleteAt _x} forEach ["supplySide", "supplyStop", "supplyExit", "supplyAt", "supplyLeave"];
+    {_rec deleteAt _x} forEach ["supplySide", "supplyStop", "supplyExit", "supplyAt", "supplyLeave", "supplyBy", "supplyByVehicle"];
     private _prevTarget = _rec getOrDefault ["supplyTarget", objNull];
     _rec set ["supplyTarget", objNull];
     private _truck = [_grp] call _fnc_truck;
@@ -391,17 +392,27 @@ private _taken = [];
         // vehicle that has run out and keeps them there, whatever their
         // waypoint: that one is served first, then the truck drives on
         private _dry = objNull;
+        private _by = _rec getOrDefault ["supplyByVehicle", objNull];
         if ((abs (speed _truck)) < 1) then {
             private _near = ((_truck nearEntities [["LandVehicle"], AIC_SUPPLY_REACH]) - [_truck]) select {
                 (side (group (effectiveCommander _x))) isEqualTo _side && {!isPlayer (effectiveCommander _x)} && {[_x] call _fnc_serviceable}
                     && {!([_x] call _fnc_gunWorks)} && {(([_x] call _fnc_wants) findIf {_x in _stock}) >= 0}
             };
-            _dry = _near param [0, objNull];
+            // nearEntities has no fixed order. Finish the same vehicle while it is still eligible.
+            _dry = if (_by in _near) then {_by} else {_near param [0, objNull]};
         };
-        if (isNull _dry) then {_rec deleteAt "supplyBy"} else {
+        if (isNull _dry) then {
+            _rec deleteAt "supplyBy";
+            _rec deleteAt "supplyByVehicle";
+        } else {
+            if (_by isNotEqualTo _dry) then {
+                _rec set ["supplyByVehicle", _dry];
+                _rec set ["supplyBy", time];
+            };
             private _since = _rec getOrDefault ["supplyBy", time, true];
             if ((time - _since) < AIC_SUPPLY_WORK_TIME) then {continue};
             _rec deleteAt "supplyBy";
+            _rec deleteAt "supplyByVehicle";
             private _wants = ([_dry] call _fnc_wants) select {_x in _stock};
             [_truck, _dry, _wants] call _fnc_serve;
             _served = _served + 1;
@@ -414,6 +425,9 @@ private _taken = [];
         continue;
     };
 
+    // Back at the assigned vehicle, any roadside work was interrupted.
+    _rec deleteAt "supplyBy";
+    _rec deleteAt "supplyByVehicle";
     // (the truck waits beside it, AIC_SUPPLY_TIMEOUT at most)
     if ([_target] call _fnc_gunWorks) then {continue};
     private _arrive = _rec getOrDefault ["supplyArrive", -1];
@@ -577,7 +591,7 @@ private _safe = createHashMap;
     [_grp, "setBehaviour", "AWARE"] call AIC_fnc_do;
     [_grp, "setCombatMode", "YELLOW"] call AIC_fnc_do;
     [_grp, "setSpeedMode", "FULL"] call AIC_fnc_do;
-    {_rec deleteAt _x} forEach ["supplySide", "supplyStop", "supplyExit", "supplyAt", "supplyLeave"];
+    {_rec deleteAt _x} forEach ["supplySide", "supplyStop", "supplyExit", "supplyAt", "supplyLeave", "supplyBy", "supplyByVehicle"];
     private _apron = _careful && {_best isKindOf "Air"};
     private _p = [];
     private _wpIdx = -1;

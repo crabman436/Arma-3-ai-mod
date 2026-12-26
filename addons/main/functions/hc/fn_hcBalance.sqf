@@ -137,8 +137,11 @@ private _candidates = (_cmd getOrDefault ["groups", []]) select {
         private _cv = objectParent _x;
         !isNull _cv && { (_cv getVariable ["AIC_columnHeld", false]) || { !isNil { _cv getVariable "AIC_columnSpeed" } } || { !isNil { _cv getVariable "AIC_mineHeld" } } }
     }) < 0 }
-    // (a man looking after a wounded one has AI features off: AIC_fnc_treatMan)
-    && { ((units _x) findIf { isPlayer _x || { _x getVariable ["AIC_helping", false] } }) < 0 }
+    // Treatment and launcher watches temporarily disable local AI features.
+    && { ((units _x) findIf {
+        isPlayer _x || { _x getVariable ["AIC_helping", false] }
+        || { !isNull (_x getVariable ["AIC_tankPost", objNull]) } || { !isNil { _x getVariable "AIC_tubeHold" } }
+    }) < 0 }
 };
 if (_candidates isEqualTo []) exitWith { 0 };
 

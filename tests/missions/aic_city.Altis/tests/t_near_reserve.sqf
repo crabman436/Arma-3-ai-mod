@@ -4,7 +4,6 @@
 // when another place is in front, are the reserve of an operation once there is one, and go home when it is switched
 // off. The reserve of an operation helps a place near the one it waits at. Nobody walks far here: who is chosen, where
 // they are sent and what the planner does with them. Not tested: more than two squads, a reserve on trucks
-// open: F44
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "NEARRESERVE";
 private _c = [west, [["nearReserve", false], ["manageGarrisons", true], ["garrisonPerPriority", 8], ["useAir", false], ["useArtillery", false], ["useTransport", false], ["useQRF", false],
@@ -174,8 +173,25 @@ private _fnc_helps = {
     private _p = [_c] call AIC_fnc_allocateForces;
     { private _g = _x; (_p findIf { (_x get "group") isEqualTo _g && { (_x get "objective") isEqualTo (_stavros get "id") } }) >= 0 } count _two
 };
+// F44: against 150 the planner needs at least 90 infantry power (15 squads) just to try.
+// The other garrisons cannot spare that many. Even with the setting on the reserve stays put.
+private _tooStrong = [true] call _fnc_helps;
+[_id, _tooStrong == 0 && { count (call _fnc_marked) == 2 }, "against 150 the defence is infeasible: both keep the reserve mark"] call AIC_T_check;
+
+// Let only the reserve leave home. DEFEND asks for 1.2 times the threat and counts infantry
+// at 1.2, so the defenders at Stavros need half the reserve to make up the difference.
+private _guards = _all - _two;
+{ _x setVariable ["AIC_hold", true] } forEach _guards;
+private _locals = _guards select { ((_x call _fnc_rec) get "home") isEqualTo (_stavros get "id") };
+private _pressure = (_locals call _fnc_power) + 0.5 * _more;
+private _threat = (_c get "threats") select 0;
+_threat set ["power", _pressure];
+_threat set ["groundPower", _pressure];
+_c set ["threatGridTime", -1];
+_c set ["threatRev", (_c get "threatRev") + 1];
 private _without = [false] call _fnc_helps;
 private _with = [true] call _fnc_helps;
+{ _x setVariable ["AIC_hold", nil] } forEach _guards;
 [_id, _without == 0 && { _with > 0 } && { count (call _fnc_marked) == 2 - _with }, format ["the reserve at Lakka helps Stavros next to it (%1 of 2, off: %2), without the mark from then on", _with, _without]] call AIC_T_check;
 _stavros set ["posture", ""];
 _c set ["threats", []];

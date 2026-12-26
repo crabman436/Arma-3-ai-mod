@@ -1,10 +1,9 @@
 // an anti-tank man of a garrison goes where he can see the enemy's vehicle (setting "launcherPosts",
 // AIC_fnc_launcherPosts): a real squad in a house on open ground, a wall of containers in front of it, an armed APC
-// 120 m behind the wall, and a house on either side from which it can be seen. Shots are counted, not orders: none
+// 120 m behind the wall, and houses on either side from which it can be seen. Shots are counted, not orders: none
 // with the setting off; on, he fires, and the next time from another place. Who may not fire does not stand in the
 // vehicle's view for longer than AIC_TUBE_AIM s. (The scene is built so that the case comes about: when it does not,
 // that is a failure, nothing is left out)
-// open: F43
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "TUBES";
@@ -35,8 +34,9 @@ private _built = [_house];
         _built pushBack _box;
     } forEach [0, 2.6];
 } forEach [-12.2, 0, 12.2];
-private _beside = [38, -38] apply {
-    createVehicle ["Land_i_House_Big_02_V1_F", _pos vectorAdd [_x, 0, 0], [], 0, "CAN_COLLIDE"]
+// Two houses on each side. The next one is within walking range along the same street.
+private _beside = [[25, 0, 0], [-25, 0, 0], [44, 0, 0], [-44, 0, 0]] apply {
+    createVehicle ["Land_i_House_Big_02_V1_F", _pos vectorAdd _x, [], 0, "CAN_COLLIDE"]
 };
 _built append _beside;
 { _x allowDamage false } forEach _built;
@@ -74,12 +74,15 @@ private _fnc_seen = {
 // (each house beside it turned so that most of its places see the vehicle)
 private _turned = _beside apply {
     private _h = _x;
+    // Give the outer houses the same viewing angle to the APC as their neighbours.
+    private _near = _beside select (parseNumber (((getPosATL _h) select 0) < (_pos select 0)));
+    private _offset = (_h getDir _place) - (_near getDir _place);
     private _best = [-1, 0];
     {
-        _h setDir _x;
+        _h setDir (_x + _offset);
         sleep 0.1;
         private _n = { [(AGLToASL _x) vectorAdd [0, 0, AIC_VIEW_EYE], _place, objNull] call _fnc_line } count ([_h] call AIC_fnc_freePositions);
-        if (_n > (_best select 0)) then { _best = [_n, _x] };
+        if (_n > (_best select 0)) then { _best = [_n, _x + _offset] };
     } forEach [0, 45, 90, 135, 180, 225, 270, 315];
     _h setDir (_best select 1);
     _best
@@ -146,7 +149,7 @@ _apcG allowFleeing 0;
 _g setCombatMode "YELLOW";
 _g allowFleeing 0;
 
-// every rocket: [man, where he fired from, when, his eyes, m from the place he was sent to (-1: not sent)]
+// every rocket: [man, where he fired from, when, his eyes, m from the place he was sent to (-1: not sent), building, post]
 AIC_T_rockets = [];
 {
     _x addEventHandler ["Fired", {
@@ -154,7 +157,7 @@ AIC_T_rockets = [];
         if (_w isNotEqualTo (secondaryWeapon _u)) exitWith {};
         private _spot = _u getVariable ["AIC_buildingPos", []];
         private _off = if (isNull (_u getVariable ["AIC_tankPost", objNull]) || { count _spot < 3 }) then { -1 } else { (ASLToAGL getPosASL _u) distance _spot };
-        AIC_T_rockets pushBack [_u, getPosATL _u, time, eyePos _u, _off];
+        AIC_T_rockets pushBack [_u, getPosATL _u, time, eyePos _u, _off, _u getVariable ["AIC_building", objNull], _spot];
     }];
 } forEach (units _g);
 sleep 3;
@@ -206,6 +209,28 @@ if (_n > _off) then {
     (AIC_T_rockets select _off) params ["_u", "_from", "", "_eyes", "_at"];
     // (not from wherever he came by it in the fight: from the place he was sent to)
     [_id, _u in _tubes && { [_eyes, _place, _u, _apc] call _fnc_line } && { _at >= 0 && { _at < 3 } }, format ["from a place with a clear line to it, %1 m away; %2 m from the place he was sent to (-1: not sent)", round (_from distance2D _place), _at toFixed 1]] call AIC_T_check;
+    // F43: a reload fits between two commander cycles. No orders until then.
+    sleep 10;
+    [_id, count AIC_T_rockets == _off + 1, "no second rocket while waiting for another post"] call AIC_T_check;
+    [_id, (unitCombatMode _u) isEqualTo "BLUE" && { (combatMode _g) isEqualTo "YELLOW" }
+        && { !(_u checkAIFeature "TARGET") } && { !(_u checkAIFeature "AUTOTARGET") },
+        "only the launcher holds fire between posts"] call AIC_T_check;
+    // Simulate a stored squad occupying every other post for one search, then free them again.
+    private _holder = leader _g;
+    private _taken = [];
+    private _before = time;
+    {
+        private _house = _x;
+        {
+            _taken pushBack _x;
+            _holder setVariable ["AIC_storedPos", _taken];
+            [_house, _holder, _x] call AIC_fnc_claimPos;
+        } forEach ([_house] call AIC_fnc_freePositions);
+    } forEach ([_house] + _beside);
+    private _orders = call _fnc_look;
+    _holder setVariable ["AIC_storedPos", nil];
+    [_id, _orders == 0 && { ((_u getVariable ["AIC_tubeHold", []]) param [2, -1]) >= _before }
+        && { (unitCombatMode _u) isEqualTo "BLUE" }, "no window free: the search renews the hold on fire"] call AIC_T_check;
     // --- the next one from somewhere else
     ([AIC_TUBE_TIME + 120, _n + 1] call _fnc_phase) params ["", "_later"];
     private _two = count AIC_T_rockets > _n;
@@ -216,6 +241,30 @@ if (_n > _off) then {
 if (_sent == 0) exitWith { AIC_T_rockets = nil; call _fnc_clean };
 // --- they may not fire: nobody stays standing in its view --------------------------------------------------
 _g setCombatMode "BLUE";
+// Give the watcher time to see the shot before replenishing the ammunition it counts.
+private _deadline = time + 5;
+waitUntil { sleep 0.1; isNull (_man getVariable ["AIC_tankPost", objNull]) || { time >= _deadline } };
+private _lastShot = _man getVariable ["AIC_tubeSpot", []];
+private _fired = count AIC_T_rockets;
+// The two live shots above test movement. Start the separate hold-fire trial
+// at the first proven window. Otherwise an obstructed walk can use the entire
+// observation period without ever exposing the man to the APC.
+if (_fired > _off + 1) then {
+    (AIC_T_rockets select _off) params ["", "_from", "", "", "", "_building", "_spot"];
+    if (!isNull _building && {_spot isNotEqualTo []}) then {
+        doStop _man;
+        _man setPosATL _from;
+        _man setDir (_from getDir _place);
+        _man setUnitPos "UP";
+        _man setVariable ["AIC_building", _building];
+        _man setVariable ["AIC_buildingPos", _spot];
+        _man setVariable ["AIC_garrisonSpot", _spot];
+        _man setVariable ["AIC_garrisonPos", nil];
+        _man setVariable ["AIC_garrisonHalt", nil];
+        [_building, _man, _spot] call AIC_fnc_claimPos;
+        sleep 1;
+    };
+};
 // (who has none left is not sent)
 { if (alive _x && { ([_x] call AIC_fnc_rocketsLeft) == 0 }) then { _x addMagazine ((compatibleMagazines secondaryWeapon _x) select 0) } } forEach _tubes;
 private _t = time;
@@ -239,6 +288,18 @@ waitUntil {
     time - _t > 130
 };
 [_id, _jobs > 0 && { _stood > 5 } && { _stood < AIC_TUBE_AIM + 6 }, format ["not allowed to fire: %1 jobs in 130 s, the longest time in its view %2 s", _jobs, round _stood]] call AIC_T_check;
+[_id, _lastShot isNotEqualTo [] && {count AIC_T_rockets == _fired} && {(_man getVariable ["AIC_tubeSpot", []]) isEqualTo _lastShot},
+    "aiming without firing preserves the last actual firing position"] call AIC_T_check;
+// Cancellation must release any active watch without overriding the squad's new order.
+_set set ["launcherPosts", false];
+private _until = time + 5;
+waitUntil {
+    sleep 0.1;
+    (isNull (_man getVariable ["AIC_tankPost", objNull]) && { isNil { _man getVariable "AIC_tubeHold" } }) || { time >= _until }
+};
+[_id, isNull (_man getVariable ["AIC_tankPost", objNull]) && { isNil { _man getVariable "AIC_tubeHold" } }
+    && { (unitCombatMode _man) isEqualTo "BLUE" } && { _man checkAIFeature "TARGET" } && { _man checkAIFeature "AUTOTARGET" },
+    "switching off the watch restores targeting and respects the squad's hold-fire order"] call AIC_T_check;
 diag_log text format ["AIC_TEST|%1|INFO|rockets [who, m from the APC, at]: %2", _id, AIC_T_rockets apply { [name (_x select 0), round ((_x select 1) distance2D _place), round (_x select 2)] }];
 AIC_T_rockets = nil;
 call _fnc_clean;

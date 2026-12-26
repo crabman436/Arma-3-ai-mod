@@ -88,6 +88,12 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [R06](#r06) | INVESTIGATION | P2 | Three men died in an APC while it was being freed |
 | [F32](#f32) | BUG | P2 | An attack that is winning is called off after 30 minutes |
 | [F33](#f33) | BUG | P3 | A supporting attack can go in although the main one was just found too weak |
+| [F45](#f45) | BUG | P2 | A different tow vehicle can take over an active recovery without being checked |
+| [F46](#f46) | BUG | P2 | A supply truck can finish work on a different vehicle without waiting |
+| [F47](#f47) | BUG | P2 | A captive driver can hide active enemy passengers from the placement check |
+| [F48](#f48) | BUG | P3 | The tow test moves a truck again just after dropping the ropes |
+| [F49](#f49) | BUG | P3 | The garrison test starts before checking that both guns are available |
+| [F50](#f50) | BUG | P3 | The apron test asks for another top-up during the service cooldown |
 
 ## Status and completion rules
 
@@ -3103,15 +3109,15 @@ Three more things that keep a helper from getting there came up on the way, each
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | OPEN |
+| Status | IN_REVIEW |
 | Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
-| Last updated | 2026-12-24 |
-| Confidence | Seen in a test, the log shows how |
+| Last updated | 2026-12-26 |
+| Confidence | Reproduced in VR |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `44f24adc9` |
-| Work branch / PR | — / — |
+| Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
+| Work branch / PR | `claude/arma3-ai-coordination-qilgd4` (local) / — |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
 | Verified on / by | — / — |
@@ -3136,6 +3142,8 @@ Three more things that keep a helper from getting there came up on the way, each
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created as OPEN | See the evidence above. |
+| 2026-12-26T10:05:40Z | Codex | OPEN → IN_PROGRESS | Local claim `codex/1226-f43` until 2026-12-26T12:05:40Z. Recheck the failing scenario on `864f0ec92`. |
+| 2026-12-26T11:30:32Z | Codex | IN_PROGRESS → IN_REVIEW | The initial rockets were 0 m apart. The launcher now waits for arrival and holds fire while the commander looks for another post. An unsuccessful aim leaves the last shot in place. The final VR run passed all 15 launcher checks. Shots came from 19 m apart and the longest exposure under a hold-fire order was 24 s. Both ownership guards passed with a headless client. Local patch. Claim released. [Run details](MODEL_HANDOFF.md#dec26-local-review). |
 
 <a id="f44"></a>
 ### F44 · P3 · The reserve behind the front does not help the place next to it (`nearReserve`, off by default)
@@ -3143,15 +3151,15 @@ Three more things that keep a helper from getting there came up on the way, each
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | OPEN |
+| Status | IN_REVIEW |
 | Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
-| Last updated | 2026-12-24 |
-| Confidence | Red in every run of the test; the cause is not known |
+| Last updated | 2026-12-26 |
+| Confidence | Test setup reproduced on Altis |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `44f24adc9` |
-| Work branch / PR | — / — |
+| Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
+| Work branch / PR | `claude/arma3-ai-coordination-qilgd4` (local) / — |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
 | Verified on / by | — / — |
@@ -3174,7 +3182,231 @@ Three more things that keep a helper from getting there came up on the way, each
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created as OPEN | See the evidence above. |
+| 2026-12-26T10:05:40Z | Codex | OPEN → IN_PROGRESS | Local claim `codex/1226-f44` until 2026-12-26T12:05:40Z. Recheck the failing scenario on `864f0ec92`. |
+| 2026-12-26T11:30:32Z | Codex | IN_PROGRESS → IN_REVIEW | The original 150-power threat needed 15 infantry squads. The planner cannot spare that many. Kept that case and tested a feasible shortfall with the setting off and on. The planner is unchanged. `t_near_reserve` went from 20/21 to 22/22. Local patch. Claim released. [Run details](MODEL_HANDOFF.md#dec26-local-review). |
+
+<a id="f45"></a>
+### F45 · P2 · A different tow vehicle can take over an active recovery without being checked
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | IN_REVIEW |
+| Found on / reported by | 2026-12-26 / Codex |
+| Last updated | 2026-12-26 |
+| Confidence | Reproduced in VR |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
+| Work branch / PR | `claude/arma3-ai-coordination-qilgd4` (local) / — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | — |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** The job stores its original tower, but `fn_towCycle.sqf` acts on the group leader’s current vehicle. Changing vehicles can make the hitch and cleanup act on different trucks.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_rides_first` passes. Changing the tower ends the old job and frees the stranded crew and vehicle.
+
+**Activity and decision history**
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-26T10:05:40Z | Codex | Created as IN_PROGRESS | Local claim `codex/1226-f45` until 2026-12-26T12:05:40Z. Add a regression on `864f0ec92`. |
+| 2026-12-26T11:30:32Z | Codex | IN_PROGRESS → IN_REVIEW | Bind recovery to the original truck and its group’s driver. In `t_rides_first`, switching trucks left two jobs active. Now only the unrelated job remains. The Altis recovery run got both vehicles home with crews. Local patch. Claim released. [Run details](MODEL_HANDOFF.md#dec26-local-review). |
+
+<a id="f46"></a>
+### F46 · P2 · A supply truck can finish work on a different vehicle without waiting
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | IN_REVIEW |
+| Found on / reported by | 2026-12-26 / Codex |
+| Last updated | 2026-12-26 |
+| Confidence | Reproduced in VR |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
+| Work branch / PR | `claude/arma3-ai-coordination-qilgd4` (local) / — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | — |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** In `fn_supplyCycle.sqf`, the start time of work on a passing vehicle belongs to the truck alone. A second vehicle can receive service as soon as the first one’s timer expires.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_f12_supply_abort` passes. A replacement vehicle waits for its own work interval and is then serviced.
+
+**Activity and decision history**
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-26T10:05:40Z | Codex | Created as IN_PROGRESS | Local claim `codex/1226-f46` until 2026-12-26T12:05:40Z. Add a regression on `864f0ec92`. |
+| 2026-12-26T11:30:32Z | Codex | IN_PROGRESS → IN_REVIEW | Track the vehicle served beside the road and clear it with the work timer. The replacement went from instant repair to waiting its turn in `t_f12_supply_abort`. `t_setidle` also passed. Local patch. Claim released. [Run details](MODEL_HANDOFF.md#dec26-local-review). |
+
+<a id="f47"></a>
+### F47 · P2 · A captive driver can hide active enemy passengers from the placement check
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | IN_REVIEW |
+| Found on / reported by | 2026-12-26 / Codex |
+| Last updated | 2026-12-26 |
+| Confidence | Reproduced in VR |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
+| Work branch / PR | `claude/arma3-ai-coordination-qilgd4` (local) / — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | — |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** `fn_enemyWithin.sqf` checks only the effective commander of each vehicle. A fit hostile passenger should prevent unseen placement even when the driver is captive.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_out_cold` passes. An active hostile passenger counts, and an all-captive crew does not.
+
+**Activity and decision history**
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-26T10:05:40Z | Codex | Created as IN_PROGRESS | Local claim `codex/1226-f47` until 2026-12-26T12:05:40Z. Add a regression on `864f0ec92`. |
+| 2026-12-26T11:30:32Z | Codex | IN_PROGRESS → IN_REVIEW | Check all occupants. `t_out_cold` went from 10/11 to 11/11. A fit passenger counts even with a captive driver. Two captives do not count. Local patch. Claim released. [Run details](MODEL_HANDOFF.md#dec26-local-review). |
+
+<a id="f48"></a>
+### F48 · P3 · The tow test moves a truck again just after dropping the ropes
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | IN_REVIEW |
+| Found on / reported by | 2026-12-26 / Codex |
+| Last updated | 2026-12-26 |
+| Confidence | Intermittent setup failure on Altis |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
+| Work branch / PR | `claude/arma3-ai-coordination-qilgd4` (local) / — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | — |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** In the Altis test, the truck was destroyed before the last hitch. The setup moves it a second time even when it is already near the car. A collision during this move is possible.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_tow_ends` passes. The same truck can hitch again after the danger clears and drive with its new crew.
+
+**Activity and decision history**
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-26T10:20:34Z | Codex | Created as IN_PROGRESS | Local claim `codex/1226-f48` until 2026-12-26T12:20:34Z. Review the test setup on `864f0ec92`. |
+| 2026-12-26T11:30:32Z | Codex | IN_PROGRESS → IN_REVIEW | One run destroyed the truck. Another reached HITCH but had no ropes at the first check. Skip the redundant move and give the driver time to try another side when space is tight. The non-HC tow-end assertions passed on Altis. Local patch. Claim released. [Run details](MODEL_HANDOFF.md#dec26-local-review). |
+
+<a id="f49"></a>
+### F49 · P3 · The garrison test starts before checking that both guns are available
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | IN_REVIEW |
+| Found on / reported by | 2026-12-26 / Codex |
+| Last updated | 2026-12-26 |
+| Confidence | Intermittent setup failure on Altis |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
+| Work branch / PR | `claude/arma3-ai-coordination-qilgd4` (local) / — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | — |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** The Altis test saw two live, empty guns and assigned only one rifleman on one run. It calls the garrison order immediately after creation without checking whether the engine lists both guns in the area.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_role_posts` passes. Both weapons are available when the order is given and two riflemen are assigned.
+
+**Activity and decision history**
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-26T10:20:34Z | Codex | Created as IN_PROGRESS | Local claim `codex/1226-f49` until 2026-12-26T12:20:34Z. Review the test setup on `864f0ec92`. |
+| 2026-12-26T11:30:32Z | Codex | IN_PROGRESS → IN_REVIEW | Only one of the two static guns was found after 5 seconds on a repeat run. Use empty positions for the actual gun model and check the same area query before assignment. Both guns were present and the assignment checks passed on repeat runs. Local patch. Claim released. [Run details](MODEL_HANDOFF.md#dec26-local-review). |
+
+<a id="f50"></a>
+### F50 · P3 · The apron test asks for another top-up during the service cooldown
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | IN_REVIEW |
+| Found on / reported by | 2026-12-26 / Codex |
+| Last updated | 2026-12-26 |
+| Confidence | Reproduced on Altis |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
+| Work branch / PR | `claude/arma3-ai-coordination-qilgd4` (local) / — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | — |
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** The repeated rolls and cancellations in the aircraft test use 30% fuel. After the first scripted top-up the plane needs less than 25% fuel for 900 seconds. The truck is never sent. The crews can also begin taxiing or lifting off during the parked phases.
+
+**Acceptance checks for closure:**
+
+- [ ] `t_apron` passes. The planes and helicopter stay parked during service. A truck actually sets out for each cancellation. The rolling aircraft, clearance and speed checks still pass.
+
+**Activity and decision history**
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-26T10:30:25Z | Codex | Created as IN_PROGRESS | Local claim `codex/1226-f50` until 2026-12-26T12:30:25Z. Review the test setup on `864f0ec92`. |
+| 2026-12-26T11:30:32Z | Codex | IN_PROGRESS → IN_REVIEW | A prior 30% refuel suppressed the next top-up. Keep the first top-up and set 20% fuel before the later dispatches. Check the parked aircraft and log actual displacement. The final apron and role-post run passed 39/39 on Altis. Local patch. Claim released. [Run details](MODEL_HANDOFF.md#dec26-local-review). |
 
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F45, I17, or R07 as of 2026-12-24), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F51, I17, or R07 as of 2026-12-26), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
