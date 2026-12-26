@@ -94,6 +94,7 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F48](#f48) | BUG | P3 | The tow test moves a truck again just after dropping the ropes |
 | [F49](#f49) | BUG | P3 | The garrison test starts before checking that both guns are available |
 | [F50](#f50) | BUG | P3 | The apron test asks for another top-up during the service cooldown |
+| [F51](#f51) | BUG | P3 | Scripted moves can kill soldiers in the pickup and recovery tests |
 
 ## Status and completion rules
 
@@ -3410,6 +3411,39 @@ Three more things that keep a helper from getting there came up on the way, each
 | 2026-12-26T12:20:36Z | Codex | IN_REVIEW → IN_PROGRESS | The helicopter hovered at 0.56 m and 0.20 m in two merge runs. The service comparison and commander removal checks then had no truck. Resume the F50 test setup on [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) as `codex/1226-f50-parking` until 2026-12-26T14:20:36Z. |
 | 2026-12-26T12:27:42Z | Codex | IN_PROGRESS → IN_REVIEW | Order a ground stop with `landAt` for the engine-on helicopter. Check that the pilot accepts it. The dedicated Altis run passed 32/32 checks, including truck clearance after 111 s and lifting the limit 1 s after commander removal. Claim released. |
 
+<a id="f51"></a>
+### F51 · P3 · Scripted moves can kill soldiers in the pickup and recovery tests
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | IN_PROGRESS |
+| Found on / reported by | 2026-12-26 / Codex |
+| Last updated | 2026-12-26 |
+| Confidence | Reproduced in VR |
+| Owner / claim token | Codex / `codex/1226-f51` |
+| Claimed at / expires at (UTC) | 2026-12-26T12:29:15Z / 2026-12-26T14:29:15Z |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `a3574a5585a67290ce962eaf3a4352613736293f` |
+| Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | — |
+
+A simulated march in `t_meet_truck` sometimes kills a soldier when the squad is repositioned. The hit tells the commander that the squad is under fire, so its truck waits 250 m away. The recovery test also puts different squads on the same spot and assumes the original five are still alive.
+
+- [ ] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+- [ ] In repeated VR runs, all six soldiers reach the pickup and each squad keeps its own truck. The recovery case still has five soldiers before the assault and retains all its order and strength checks.
+
+**Activity and decision history**
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-26T12:29:15Z | Codex | Created as IN_PROGRESS | Claim `codex/1226-f51` until 2026-12-26T14:29:15Z for the two VR test setups. On `864f0ec92` a hit during the placement killed one of six in the fifth pickup run. In 6 of 34 recovery runs the squad was down to four before the assault. Neither scenario had enemies present. |
+
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F51, I17, or R07 as of 2026-12-26), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F52, I17, or R07 as of 2026-12-26), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
