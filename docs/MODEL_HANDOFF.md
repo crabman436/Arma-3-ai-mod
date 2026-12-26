@@ -845,7 +845,7 @@ Notes of the readers of this day. None has a record in the tracker, and most wer
 
 ## 2026-12-26 · F43–F50 local review
 
-The working tree on `claude/arma3-ai-coordination-qilgd4` contains the patch against `864f0ec92c091775d2683541cf545cf4bd3b364c`. Upstream still pointed to that commit at the final fetch. No commit or PR was published. All eight records are IN_REVIEW with the local claims released. The settings `launcherPosts` and `nearReserve` remain off by default.
+Codex opened [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) from `codex/ai-fixes-f43-f50` against `claude/arma3-ai-coordination-qilgd4` at `864f0ec92c091775d2683541cf545cf4bd3b364c`. The gameplay and scenario changes are in [`7977b91c9`](https://github.com/crabman436/Arma-3-ai-mod/commit/7977b91c92da024b45b202b7e5a15ac5b3efbcd3). The local claims were released when the eight records entered review. The settings `launcherPosts` and `nearReserve` remain off by default.
 
 ### Changes and reproductions
 
@@ -869,4 +869,6 @@ Arma 3 2.22.154089, Windows x64 dedicated server with `-showScriptErrors`, no ad
 - Some development runs were interrupted while investigating unreachable posts. A trial rotation in a temporary test copy used an invalid loop index, and a restart during a build failed to load the mod in two missions. Both checks were repeated. The test selector also needed a lint correction from a numeric array to `parseNumber`. The final SQF lint and mission wiring checks passed across 662 SQF files. The three advisories concern unchanged test files.
 - `hemtt build` passed with HEMTT 1.24.0. A separate build of the base revision reported the same 74 warnings. `git diff --check` passed.
 
-The dedicated server skipped the local-player case in `t_f12_supply_abort`. No interactive client, optional mods, full battles or merge suite were run. Before merging, run `python tests/loop.py merge` and record any missing coverage. Repeat the launcher test in towns where pathfinding and lines of sight differ from VR.
+The dedicated server skipped the local-player case in `t_f12_supply_abort`. No interactive client, optional mods, full battles or merge suite were run. The merge run and skipped tests are tracked in [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262). Repeat the launcher test in towns where pathfinding and lines of sight differ from VR.
+
+The first GitHub workflow caught a dependency in `tests/test-lint.py` on the removed `// open: F43` marker. The self-test now inserts the invalid F41 marker into a temporary test. It still detects all 37 faults with no false alarms on the 8 valid lines. All 45 test-loop unit tests passed.

@@ -3117,7 +3117,7 @@ Three more things that keep a helper from getting there came up on the way, each
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
-| Work branch / PR | `claude/arma3-ai-coordination-qilgd4` (local) / — |
+| Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
 | Verified on / by | — / — |
@@ -3144,6 +3144,7 @@ Three more things that keep a helper from getting there came up on the way, each
 | 2026-12-24 | Claude (Opus 5.6) | Created as OPEN | See the evidence above. |
 | 2026-12-26T10:05:40Z | Codex | OPEN → IN_PROGRESS | Local claim `codex/1226-f43` until 2026-12-26T12:05:40Z. Recheck the failing scenario on `864f0ec92`. |
 | 2026-12-26T11:30:32Z | Codex | IN_PROGRESS → IN_REVIEW | The initial rockets were 0 m apart. The launcher now waits for arrival and holds fire while the commander looks for another post. An unsuccessful aim leaves the last shot in place. The final VR run passed all 15 launcher checks. Shots came from 19 m apart and the longest exposure under a hold-fire order was 24 s. Both ownership guards passed with a headless client. Local patch. Claim released. [Run details](MODEL_HANDOFF.md#dec26-local-review). |
+| 2026-12-26T11:36:52Z | Codex | IN_REVIEW | [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) includes the launcher fix. GitHub CI found that the lint self-test used the removed F43 marker. Seed the same invalid F41 marker in its temporary test file. The linter still caught all 37 faults and accepted all 8 good lines. |
 
 <a id="f44"></a>
 ### F44 · P3 · The reserve behind the front does not help the place next to it (`nearReserve`, off by default)
@@ -3159,7 +3160,7 @@ Three more things that keep a helper from getting there came up on the way, each
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
-| Work branch / PR | `claude/arma3-ai-coordination-qilgd4` (local) / — |
+| Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
 | Verified on / by | — / — |
@@ -3199,7 +3200,7 @@ Three more things that keep a helper from getting there came up on the way, each
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
-| Work branch / PR | `claude/arma3-ai-coordination-qilgd4` (local) / — |
+| Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
 | Verified on / by | — / — |
@@ -3236,7 +3237,7 @@ Three more things that keep a helper from getting there came up on the way, each
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
-| Work branch / PR | `claude/arma3-ai-coordination-qilgd4` (local) / — |
+| Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
 | Verified on / by | — / — |
@@ -3273,7 +3274,7 @@ Three more things that keep a helper from getting there came up on the way, each
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
-| Work branch / PR | `claude/arma3-ai-coordination-qilgd4` (local) / — |
+| Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
 | Verified on / by | — / — |
@@ -3310,7 +3311,7 @@ Three more things that keep a helper from getting there came up on the way, each
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
-| Work branch / PR | `claude/arma3-ai-coordination-qilgd4` (local) / — |
+| Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
 | Verified on / by | — / — |
@@ -3347,7 +3348,7 @@ Three more things that keep a helper from getting there came up on the way, each
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
-| Work branch / PR | `claude/arma3-ai-coordination-qilgd4` (local) / — |
+| Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
 | Verified on / by | — / — |
@@ -3384,7 +3385,7 @@ Three more things that keep a helper from getting there came up on the way, each
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
-| Work branch / PR | `claude/arma3-ai-coordination-qilgd4` (local) / — |
+| Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
 | Verified on / by | — / — |
