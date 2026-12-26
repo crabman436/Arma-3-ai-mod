@@ -85,6 +85,29 @@ if ((_tRec getOrDefault ["supplyTarget", objNull]) isNotEqualTo _car || { _i < 0
     [_c] call AIC_fnc_supplyCycle;
     private _end = waypointPosition [_tg, _i + 1];
     [_id, (currentWaypoint _tg) == _i && { (_end distance2D _car) < 40 }, format ["the target moves 60 m: the truck still goes round first (waypoint %1, the point of the way round is %2), then to the new place (%3 m from the car)", currentWaypoint _tg, _i, round (_end distance2D _car)]] call AIC_T_check;
+    // F46: while the truck is on its way, a second car beside it needs its own work time.
+    private _truck = vehicle leader _tg;
+    private _first = (["B_MRAP_01_F", _truck getPos [20, 0]] call AIC_T_veh) select 0;
+    private _next = (["B_MRAP_01_F", _truck getPos [20, 180]] call AIC_T_veh) select 0;
+    _first setDamage 0.5;
+    _truck setVelocity [0, 0, 0];
+    [_c] call AIC_fnc_supplyCycle;
+    [_id, "supplyBy" in _tRec && {damage _first > 0.4}, "setup: the truck starts work on the first car beside it"] call AIC_T_check;
+    _tRec set ["supplyBy", time - AIC_SUPPLY_WORK_TIME - 1];
+    _first setDamage 0;
+    _next setDamage 0.5;
+    _truck setVelocity [0, 0, 0];
+    private _start = time;
+    private _early = [_c] call AIC_fnc_supplyCycle;
+    [_id, _early == 0 && {damage _next > 0.4} && {(_tRec getOrDefault ["supplyBy", -1]) >= _start},
+        format ["a second car cannot use the first car's repair time (served %1, damage %2)", _early, damage _next]] call AIC_T_check;
+    _tRec set ["supplyBy", time - AIC_SUPPLY_WORK_TIME - 1];
+    _truck setVelocity [0, 0, 0];
+    private _done = [_c] call AIC_fnc_supplyCycle;
+    [_id, _done == 1 && {damage _next < 0.05} && {!("supplyBy" in _tRec)} && {!("supplyByVehicle" in _tRec)}
+        && {(_tRec get "supplyTarget") isEqualTo _car},
+        "after its own repair time the second car is served and the truck keeps its original destination"] call AIC_T_check;
+
     // a longer way takes longer than the time for the straight one
     _tRec set ["supplyExtra", 300];
     _tRec set ["taskTime", time - AIC_SUPPLY_TIMEOUT - 60];

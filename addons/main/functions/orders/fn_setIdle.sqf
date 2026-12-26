@@ -53,6 +53,7 @@ _rec set ["supplyTarget", objNull];
 _rec set ["supplyWp", -1];
 _rec set ["supplyArrive", -1];
 _rec deleteAt "supplyBy";
+_rec deleteAt "supplyByVehicle";
 _rec set ["airfield", -1];
 _rec set ["turnaround", -1];
 _rec set ["rallyObj", ""];

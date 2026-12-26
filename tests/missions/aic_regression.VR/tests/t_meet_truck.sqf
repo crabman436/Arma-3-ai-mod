@@ -12,7 +12,7 @@ private _aim = [0, 3400] call AIC_T_at;
 private _obj = [_c, _aim, "MeetAim", 150, 1, "MARKER"] call AIC_fnc_addObjective;
 _obj set ["owner", east];
 private _oid = _obj get "id";
-(["B_Truck_01_transport_F", [0, -1675] call AIC_T_at] call AIC_T_veh) params ["_v1", "_t1"];
+(["B_Truck_01_transport_F", [0, -1475] call AIC_T_at] call AIC_T_veh) params ["_v1", "_t1"];
 private _near = [west, [0, 725] call AIC_T_at, 6] call AIC_T_squad;
 private _far = [west, [0, -600] call AIC_T_at, 6] call AIC_T_squad;
 private _beside = [west, [120, -600] call AIC_T_at, 6] call AIC_T_squad;
@@ -25,11 +25,13 @@ private _fnc_kind = { ((_this call _fnc_rec) getOrDefault ["errand", createHashM
 
 private _fnc_to = { private _r = _this call _fnc_rec; _r getOrDefault [["taskPos", "stagePos"] select ((_r getOrDefault ["staged", false]) isEqualTo true), _aim] };
 
-// --- 2000 m to the assembly area, the truck 2400 m behind: it would be faster, but they would meet 500 m before the end
+// --- About 2000 m to the assembly area. With the truck 2200 m behind, riding is still faster at the nearest staging point.
 private _task = [_near] call _fnc_order;
 private _to = _near call _fnc_to;
-[_id, [_v1, leader _near, (leader _near) distance2D _to] call AIC_fnc_rideFaster && { _task isEqualTo "ATTACK" } && { !("rideMeet" in (_near call _fnc_rec)) } && { (_t1 call _fnc_kind) isEqualTo "" },
-    format ["%1 m to go, they would meet %2 m before the end: no truck comes (task %3, errand '%4')", round ((leader _near) distance2D _to), round (([_v1, leader _near, _to] call AIC_fnc_meetPlace) distance2D _to), _task, _t1 call _fnc_kind]] call AIC_T_check;
+private _remaining = ([_v1, leader _near, _to] call AIC_fnc_meetPlace) distance2D _to;
+[_id, [_v1, leader _near, (leader _near) distance2D _to] call AIC_fnc_rideFaster && { _remaining < ([_c, "transportMinDistance"] call AIC_fnc_getSetting) }
+    && { _task isEqualTo "ATTACK" } && { !("rideMeet" in (_near call _fnc_rec)) } && { (_t1 call _fnc_kind) isEqualTo "" },
+    format ["%1 m to go, they would meet %2 m before the end: no truck comes (task %3, errand '%4')", round ((leader _near) distance2D _to), round _remaining, _task, _t1 call _fnc_kind]] call AIC_T_check;
 
 // --- 4000 m to go: it comes, and not farther forward than that
 _v1 setPosATL ([0, -3400] call AIC_T_at);
@@ -79,7 +81,11 @@ private _fnc_by = { ((_this call _fnc_rec) getOrDefault ["rideMeet", []]) param 
 private _by = [_one, _last] apply { _x call _fnc_by };
 private _vs = _by apply { vehicle leader _x };
 if (_by isNotEqualTo [_t3, _t2] && { _by isNotEqualTo [_t2, _t3] }) exitWith { [_id, false, format ["setup: a truck after each of the two squads (%1)", _by]] call AIC_T_check };
+// F51: a hit while moving the squad here makes its truck wait for danger to pass.
+{ _x allowDamage false } forEach units _one;
 [_one, (getPosATL leader _last) getPos [100, 90]] call AIC_T_put;
+{ _x allowDamage true } forEach units _one;
+[_id, ({ alive _x } count units _one) == 6, "setup: all six men survived the move to the pickup"] call AIC_T_check;
 (_vs select 0) setPosATL ((getPosATL leader _one) getPos [250, 90]);
 (_vs select 1) setPosATL ((getPosATL leader _last) getPos [900, 180]);
 [_c] call AIC_fnc_meetCycle;

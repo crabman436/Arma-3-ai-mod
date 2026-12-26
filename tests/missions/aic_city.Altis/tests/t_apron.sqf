@@ -22,8 +22,19 @@ private _fnc_air = {
     params ["_cls", "_p"];
     ([_cls, _p] call AIC_T_veh) params ["_v", "_g"];
     _v setDir _dir;
-    _v setVehiclePosition [_p, [], 0, "NONE"];
-    { _x disableAI "MOVE" } forEach crew _v;
+    if (_v isKindOf "Plane") then {
+        // The test measures movement from the taxiway marker. NONE can put a plane 17 m away.
+        _v setPosATL [_p select 0, _p select 1, 0];
+        _v setVelocity [0, 0, 0];
+        _v land "NONE";
+        _v engineOn false;
+    } else {
+        _v setVehiclePosition [_p, [], 0, "NONE"];
+    };
+    // MOVE alone does not keep a pilot parked after refuelling.
+    _g setBehaviour "CARELESS";
+    _g setCombatMode "GREEN";
+    if (_v isKindOf "Plane") then { { _x disableAI "MOVE" } forEach crew _v };
     [_v, _g]
 };
 private _plane = ["B_Plane_CAS_01_dynamicLoadout_F", _at] call _fnc_air;
@@ -183,18 +194,23 @@ private _fnc_judge = {
 };
 
 // --- a plane, another one beside it ------------------------------------------------------------------------
+private _parkedAt = getPosATL _air;
+[_id, (_air distance2D _at) < 5 && {isTouchingGround _air}, format ["setup: plane on the ground %1 m from the taxiway marker", (_air distance2D _at) toFixed 1]] call AIC_T_check;
 _air setFuel 0.3;
 _air setVehicleAmmo 0.1;
 [[_air, _other select 0], 240] call _fnc_watch;
 ["a plane with another one beside it", [-1, 2]] call _fnc_judge;
-[_id, alive _air && { alive (_other select 0) } && { damage _air < 0.05 } && { damage (_other select 0) < 0.05 } && { (_air distance2D _at) < 5 }, "nobody ran into a plane"] call AIC_T_check;
+[_id, alive _air && { alive (_other select 0) } && { damage _air < 0.05 } && { damage (_other select 0) < 0.05 } && { (_air distance2D _at) < 5 } && { (_air distance2D _parkedAt) < 5 },
+    format ["nobody ran into a plane (damage %1 and %2, moved %3 m)", damage _air, damage (_other select 0), (_air distance2D _parkedAt) toFixed 1]] call AIC_T_check;
 
 // --- the plane rolls while a truck is on its way ---------------------------------------------------------------------
+// The first 30% refill is a top-up at base. Within AIC_TOPUP_PAUSE a repeat call needs fuel below 25%.
+// Use a fresh shortage for each independent dispatch, including the later helicopter runs.
 private _fuel = _trucks select 1;
 [((_fuel select 1) call _fnc_rec), true] call AIC_fnc_setIdle;
 (((_trucks select 0) select 1) call _fnc_rec) set ["task", "HOLD"];
 (_fuel select 0) setVehiclePosition [_spots select 1, [], 0, "NONE"];
-_air setFuel 0.3;
+_air setFuel 0.2;
 sleep 1;
 [_c] call AIC_fnc_updateGroups;
 [_c] call AIC_fnc_supplyCycle;
@@ -211,8 +227,8 @@ _air setVelocityModelSpace [0, 3, 0];
 private _after = ((_fuel select 1) call _fnc_rec) getOrDefault ["task", "-"];
 _air setVelocity [0, 0, 0];
 [_id, _sent && { _rolled > 5 } && { _after isNotEqualTo "SUPPLY" }, format ["a plane that rolls (%1 km/h) is not followed: the truck was sent (%2) and is free again (%3)", round _rolled, _sent, _after]] call AIC_T_check;
-_air setVehiclePosition [_at, [], 0, "NONE"];
 _air setDir _dir;
+_air setPosATL _at;
 sleep 2;
 
 // --- a new order 40 m before it ------------------------------------------------------------------------------
@@ -223,7 +239,7 @@ _fv setVehiclePosition [_start, [], 0, "NONE"];
 _fv setDir (_start getDir _at);
 [(_fg call _fnc_rec), true] call AIC_fnc_setIdle;
 (((_trucks select 0) select 1) call _fnc_rec) set ["task", "HOLD"];
-_air setFuel 0.3;
+_air setFuel 0.2;
 AIC_T_limits = createHashMap;
 sleep 1;
 [_c] call AIC_fnc_updateGroups;
@@ -244,6 +260,10 @@ sleep 1;
 private _heli = ["B_Heli_Attack_01_dynamicLoadout_F", _at] call _fnc_air;
 private _h = _heli select 0;
 _h engineOn true;
+// F50: flyInHeight 0 can leave the helicopter hovering after refuelling.
+// Keep the rotor turning at this spot through both service runs and the cancellation.
+private _parked = _h landAt [getPosWorld _h, "GET IN", 900, true];
+[_id, _parked, "setup: the helicopter accepts the ground stop at its parking spot"] call AIC_T_check;
 {
     _x params ["_v", "_g"];
     private _p = _spots select _forEachIndex;
@@ -260,7 +280,7 @@ _h setVehicleAmmo 0.1;
 _seen = call _fnc_new;
 AIC_T_limits = createHashMap;
 [[_h], 240] call _fnc_watch;
-[_id, _turning && { isEngineOn _h } && { isTouchingGround _h }, format ["setup: its rotor turned all the time (%1, %2) and it stayed on the ground", _turning, isEngineOn _h]] call AIC_T_check;
+[_id, _turning && { isEngineOn _h } && { isTouchingGround _h }, format ["setup: its rotor turned all the time (%1, %2) and it stayed on the ground (%3 m high)", _turning, isEngineOn _h, ((getPosATL _h) select 2) toFixed 2]] call AIC_T_check;
 ["a helicopter with its rotor turning", [-1, 1]] call _fnc_judge;
 [_id, alive _h && { damage _h < 0.05 }, "nobody ran into the helicopter"] call AIC_T_check;
 
@@ -274,7 +294,7 @@ private _careful = _seen get "full";
     _v setDir (_p getDir _at);
     [(_g call _fnc_rec), true] call AIC_fnc_setIdle;
 } forEach _trucks;
-_h setFuel 0.3;
+_h setFuel 0.2;
 _h setVehicleAmmo 0.1;
 _seen = call _fnc_new;
 AIC_T_limits = createHashMap;
@@ -296,7 +316,7 @@ if (_old < 0) then { [_id, "setting off: the helicopter did not get everything, 
     _v setVehiclePosition [_p, [], 0, "NONE"];
     _v setDir (_p getDir _at);
 } forEach _trucks;
-_h setFuel 0.3;
+_h setFuel 0.2;
 _h setVehicleAmmo 0.1;
 AIC_T_limits = createHashMap;
 sleep 1;

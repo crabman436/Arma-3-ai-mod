@@ -32,6 +32,8 @@ private _fnc_goes = { private _r = _this call _fnc_rec; !("recover" in _r) && { 
 
 private _squads = [5, 4, 4] apply { [west, _spot, _x] call AIC_T_squad };
 private _whole = [west, _spot getPos [60, 0], 8] call AIC_T_squad;
+// F51: several cases put men on the same rally spot. The test sets losses by initialSize and by removing men from the split squad.
+{ { _x allowDamage false } forEach units _x } forEach (_squads + [_whole]);
 private _driver = (["B_Truck_01_transport_F", _basePos getPos [40, 0]] call AIC_T_veh) select 1;
 sleep 1;
 [_c] call AIC_fnc_registerGroups;
@@ -137,6 +139,7 @@ sleep 0.5;
 { private _r = _x call _fnc_rec; _r set ["task", "DEFEND"]; _r deleteAt "recover" } forEach [_s4, _s45, _whole];
 _c set ["assaults", createHashMap];
 { _town set _x } forEach [["owner", east], ["ownerTime", time], ["reconTime", time], ["estPower", 2], ["failedUntil", -1]];
+[_id, (_s5 call _fnc_men) == 5, "setup: all five men are still alive before the assault"] call AIC_T_check;
 private _a = [_c, _s5, _pos, _tid] call AIC_fnc_assaultFor;
 private _key = _a getOrDefault ["key", ""];
 [[_s5], east, 700, _key] call _fnc_ready;

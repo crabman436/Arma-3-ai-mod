@@ -7,6 +7,10 @@
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "TOWENDS";
 private _c = [west, []] call AIC_T_cmd;
+// F48: the server moves the crews between cases, including 500 m away from the workshop.
+// Transfer groups only in the last case, which checks fetching a crew from the client.
+private _withHC = (missionNamespace getVariable ["AIC_T_HC", 0]) >= 1;
+if (_withHC) then { (_c get "settings") set ["useHeadlessClients", false] };
 private _gd = _c get "groupData";
 private _af = +(((call AIC_fnc_airfields) select 0) select 1);
 _af = [_af select 0, _af select 1, 0];
@@ -103,7 +107,10 @@ private _fnc_hitched = {
     params ["_v", ["_crew", grpNull]];
     (_towerG call _fnc_rec) deleteAt "towFailed";
     [_c, _towerG, "DEFEND", _af, _base get "id", true] call AIC_fnc_issueOrder;
-    _tower setVehiclePosition [(getPosATL _v) getPos [15, 0], [], 0, "NONE"];
+    // After the danger clears he is still beside the car. Leave the just-detached pair where they are.
+    if ((_tower distance2D _v) > AIC_TOW_NEAR) then {
+        _tower setVehiclePosition [(getPosATL _v) getPos [15, 0], [], 0, "NONE"];
+    };
     sleep 1;
     call _fnc_cycle;
     private _job = (_towerG call _fnc_rec) getOrDefault ["tow", createHashMap];
@@ -123,7 +130,17 @@ private _fnc_hitched = {
         { if (alive _x && { isNull objectParent _x }) then { _x moveInAny _v } } forEach (units _crew);
         sleep 1;
     };
-    if (count _job > 0) then { _job set ["phase", "HITCH"]; _job set ["since", time - 300]; call _fnc_cycle; };
+    if (count _job > 0) then {
+        _job set ["phase", "HITCH"];
+        _job set ["since", time - 300];
+        call _fnc_cycle;
+        // With no room on this side the truck has an order to try another side in 15 s.
+        private _until = time + 50;
+        while { (_job get "phase") == "HITCH" && { "tow" in (_towerG call _fnc_rec) } && { time < _until } } do {
+            sleep 1;
+            call _fnc_cycle;
+        };
+    };
     (getTowParent _v) isEqualTo _tower
 };
 ([20] call _fnc_car) params ["_car2", "_carG2"];
@@ -219,9 +236,10 @@ _fast = call _fnc_pace;
 [_id, _fast > _slow + 15, format ["with a new crew the tower is as fast as before the tow (%1 km/h)", _fast]] call AIC_T_check;
 
 // --- a crew on a headless client -------------------------------------------------------------------
-if ((missionNamespace getVariable ["AIC_T_HC", 0]) < 1) exitWith { [_id, "no headless client in this run (HC=0)"] call AIC_T_skip; };
+if (!_withHC) exitWith { [_id, "no headless client in this run (HC=0)"] call AIC_T_skip; };
 { deleteVehicle _x } forEach (units _carG2) + [_car2, _tower];
 if (([] call AIC_T_waitHC) < 1) exitWith { [_id, false, "no headless client connected"] call AIC_T_check; };
+(_c get "settings") set ["useHeadlessClients", true];
 ([110] call _fnc_car) params ["_car3", "_carG3"];
 [_c] call AIC_fnc_registerGroups;
 [_c] call AIC_fnc_updateGroups;

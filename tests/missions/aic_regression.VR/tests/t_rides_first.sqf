@@ -153,3 +153,21 @@ _c set ["operation", createHashMap];
 [_c] call AIC_fnc_towCycle;
 [_id, !canMove _car && { !canMove _car2 } && { _none == 0 } && { _one == 1 } && { (call _fnc_tows) == 2 },
     format ["two broken cars: none is towed while the attack gathers (%1), after ten minutes one (%2), then both (%3)", _none, _one, call _fnc_tows]] call AIC_T_check;
+
+// A tow belongs to the truck that was sent. Its driver takes another one away from the base.
+private _towRec = _tg2 call _fnc_rec;
+private _job = _towRec getOrDefault ["tow", createHashMap];
+private _broken = _job getOrDefault ["veh", objNull];
+private _crewRec = (group ((_job getOrDefault ["men", []]) param [0, objNull])) call _fnc_rec;
+private _other = createVehicle ["B_Truck_01_transport_F", _base getPos [750, 90], [], 0, "NONE"];
+private _driver = driver _truck2;
+unassignVehicle _driver;
+moveOut _driver;
+_driver moveInDriver _other;
+[_id, (_job getOrDefault ["tower", objNull]) isEqualTo _truck2 && { (_crewRec getOrDefault ["task", ""]) isEqualTo "TOW" }
+    && { (driver _other) isEqualTo _driver } && { (leader _tg2) isEqualTo _driver }, "the leader now drives another truck during a tow"] call AIC_T_check;
+[_c] call AIC_fnc_towCycle;
+[_id, !("tow" in _towRec) && { (_towRec get "task") isEqualTo "IDLE" } && { (call _fnc_tows) == 1 }
+    && { !((hashValue _broken) in (_c get "tows")) } && { isNull (_broken getVariable ["AIC_towBy", grpNull]) }
+    && { (_crewRec getOrDefault ["task", ""]) isNotEqualTo "TOW" },
+    format ["only the original tow ends, freeing the crew without sending the replacement truck out or home (task %1, tows %2)", _towRec get "task", call _fnc_tows]] call AIC_T_check;

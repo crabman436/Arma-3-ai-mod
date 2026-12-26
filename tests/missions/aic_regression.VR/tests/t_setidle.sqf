@@ -20,6 +20,8 @@ private _rec = createHashMapFromArray [
     ["supplyTarget", leader _g],
     ["supplyWp", 2],
     ["supplyArrive", time],
+    ["supplyBy", time],
+    ["supplyByVehicle", leader _g],
     ["airfield", 1],
     ["turnaround", time],
     ["rallyObj", "BASE_HQ"],
@@ -43,6 +45,8 @@ private _ok = [_rec, true] call AIC_fnc_setIdle;
     && { !("reconPos" in _rec) }
     && { !("reconFirstSeen" in _rec) },
     format ["setIdle clears overwatchPos, rallyObj '%1', rallyHq %2, recon fields", _rec getOrDefault ["rallyObj", "?"], _rec getOrDefault ["rallyHq", "?"]]] call AIC_T_check;
+
+[_id, !("supplyBy" in _rec) && { !("supplyByVehicle" in _rec) }, "a truck going idle forgets both the roadside vehicle and the work timer"] call AIC_T_check;
 
 // AIC_fnc_clearRideFields resets pairing fields, keeps "final" as a HashMap, and deletes fast-rope / ride keys
 private _rideRec = createHashMapFromArray [

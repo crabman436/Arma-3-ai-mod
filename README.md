@@ -306,8 +306,8 @@ In a held place:
   the places towards the enemy, and the medic stays inside.
 - **The launcher goes where the tank is** (`launcherPosts`): a man with a
   launcher goes to a window or roof from which he sees the enemy's vehicle,
-  fires, and takes another place for the next rocket. Off by default for now:
-  it has not been seen working in the game yet (see the known limits below).
+  fires, and takes another place for the next rocket. He holds fire on the way
+  there. This setting is off by default.
 - **An early alarm** (`earlyAlarm`): teams in ambush and patrols report an
   enemy force that gathers up to 1000 m from a place. The men at their posts in
   houses do so only with `postsLookFar`, which is off by default for now (see
@@ -484,9 +484,9 @@ Without a setting:
   (`fieldOfFire`). In the test the places it chose saw farther along some
   lines, but not in more directions: of 13 directions across the front 4.9 were
   free for 80 m with it and without it.
-- That an anti-tank man of a garrison walks to a window from which he sees a
-  tank (`launcherPosts`) is written, not seen working in the game yet, and off
-  by default. The test found no street that suits it.
+- With `launcherPosts` on, a launcher operator fired from two different houses
+  in the VR test. In towns he still needs a second window he can reach within
+  60 m and see the vehicle from. The setting is off by default.
 - Lookouts are off by default (`lookouts`). In the test the team goes out and
   lies down in the right place, but it did not notice a squad walking towards
   it, even at 180 m.
@@ -1144,7 +1144,8 @@ groups to them and keeps the planning on the server:
   headless client running the fewest units, at most 16 groups per side and
   cycle. Air, artillery, statics, boats, transport crews, supply and recovery
   vehicles, squads with men off duty, vehicles in a column and groups on a ride stay
-  on the server.
+  on the server. A squad also stays while its launcher operator is assigned a
+  target or holds fire between posts.
   A group with `AIC_noHC` set stays too.
   When a headless client leaves, the engine gives its groups back to the
   server and AIC hands them out again. After every change of machine the men of
@@ -1273,9 +1274,12 @@ from 350 m away every man goes straight to his own position:
   launcher goes to the nearest free window or roof within 60 m that has a clear
   line to it, or takes aim at once if his own has. After his
   shot, or after 25 s in its view without one, he ducks and looks for another
-  place: he does not fire twice from the same one. He does not aim through smoke. Not
-  while enemy soldiers are within 60 m of him, and not for squads on a headless
-  client.
+  place. He alone holds fire on the way and while the commander searches for a
+  free post. If a window proves unreachable, the next search skips it. He can
+  fire again once he sees the vehicle from his new post and the squad allows it.
+  If the search stops for a minute or the target is destroyed, he returns to his usual
+  orders. Smoke blocks his view. This requires a squad on the server with no
+  known enemy soldiers within 60 m of him.
 - When the enemy is there while the men are still on their way to their windows
   and roofs, they **run** there (`runToPosts`) instead of creeping from cover to
   cover, unless he is within 60 m of them.
@@ -1479,7 +1483,9 @@ road. They come one a minute from places that have more than they need, the near
 quick-reaction force or a post of its own. When the enemy at that place is stronger than its garrison, or it falls, they all go in at
 once and are help like any other from then on. New ones follow ten minutes later. While
 they stand there the place is not given up as early. Another place has to be in front for five minutes before they move.
-When the general starts an attack they become its reserve; when nobody is wanted there any more they go home.
+When the general starts an attack they become its reserve. They can also help a nearby place
+if the available defenders, including the reserve, can meet at least 60% of the requested strength.
+When nobody is wanted there any more they go home.
 
 **When a place is lost** the next one on the enemy's way gets squads from the rear at once
 (`secondLine`). For 20 minutes it wants as many men as the lost garrison had when its fight began, on top of its own
@@ -2606,6 +2612,8 @@ than 25 % fuel, or most magazines empty. How it gets it depends on what it is:
   the store there, without a truck. A mortar carries about 32 shells of the one
   and 8 of the other; without a truck it is silent once they are gone.
 
+A truck that stops to help another vehicle on the way needs 20 seconds beside
+that vehicle. If it switches to a different one, the 20 seconds start again.
 Trucks use their cargo, a quarter per vehicle they drive to, and fill up again
 at their base. They stay away from vehicles with enemies known within 400 m and
 never carry troops. A crew that bailed out of a repaired vehicle gets back in.
@@ -2679,7 +2687,8 @@ vehicle instead. Burnt-out wrecks and vehicles that were empty from the start
 are left alone, so are vehicles with a player in them and one a player drove last,
 as long as it can move and that player lives (after a respawn it is free again). One
 that had to be fetched goes to a crew that needs one once it is repaired. At most
-three tows run at once.
+three tows run at once. If the towing crew switches trucks or loses its driver,
+the tow ends and the stranded crew is free again.
 
 ## The men and their headquarters
 

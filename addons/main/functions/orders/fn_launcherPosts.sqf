@@ -16,9 +16,10 @@
  *       nor farther than AIC_TUBE_LEAD m from his leader.
  *   AIC_fnc_launcherWatch does the rest until the rocket is out. After a shot
  *   the next cycle finds him another place: he does not fire twice from one.
- *   Who finds no such place does not look again for AIC_TUBE_TIME s, unless
- *   the vehicle moves; at most about AIC_TUBE_LINES lines are asked for in
- *   one cycle, the next one goes on with the squad after that (commander key
+ *   While a man holds fire after a shot, keep looking each cycle. Otherwise
+ *   wait AIC_TUBE_TIME s after a failed search unless the vehicle moves.
+ *   At most about AIC_TUBE_LINES lines are asked for in one cycle,
+ *   the next one goes on with the squad after that (commander key
  *   "tubeTurn").
  *   One man of a squad at a time (unit variable "AIC_tankPost", the vehicle);
  *   never the leader, a sentry, a gunner or a man busy with a wounded one,
@@ -77,7 +78,7 @@ private _sent = 0;
     if (_lines <= 0) exitWith {_turn = (_turn + _forEachIndex) mod (count _records)};
     private _rec = _x;
     private _g = if (_rec isEqualType createHashMap) then {_rec getOrDefault ["group", grpNull]} else {grpNull};
-    if (isNull _g || {!local _g} || {(_rec getOrDefault ["type", ""]) isNotEqualTo "INF"} || {(_rec getOrDefault ["task", ""]) isNotEqualTo "DEFEND"}
+    if (isNull _g || {!local _g} || {_g getVariable ["AIC_resettle", false]} || {(_rec getOrDefault ["type", ""]) isNotEqualTo "INF"} || {(_rec getOrDefault ["task", ""]) isNotEqualTo "DEFEND"}
         || {(_rec getOrDefault ["garrisonToken", -1]) isNotEqualTo (_g getVariable ["AIC_orderToken", 0])}
         || {(_rec getOrDefault ["parked", false]) isEqualTo true} || {(_rec getOrDefault ["cache", []]) isNotEqualTo []}
         || {!([_g] call AIC_fnc_mayTake)}) then {continue};
@@ -86,7 +87,7 @@ private _sent = 0;
     private _men = (units _g) select {alive _x};
     if ((_men findIf {isPlayer _x || {!isNull (_x getVariable ["AIC_tankPost", objNull])}}) >= 0) then {continue};
     private _tubes = _men select {
-        _x isNotEqualTo _leader && {secondaryWeapon _x isNotEqualTo ""} && {isNull objectParent _x} && {([_x] call AIC_fnc_rocketsLeft) > 0}
+        local _x && {_x isNotEqualTo _leader} && {secondaryWeapon _x isNotEqualTo ""} && {isNull objectParent _x} && {([_x] call AIC_fnc_rocketsLeft) > 0}
         && {([_g, [_x]] call AIC_fnc_airDefence) == 0} && {!(_x getVariable ["AIC_sentry", false])} && {isNull (_x getVariable ["AIC_gunnerOf", objNull])}
         // (on his way to his post: first there)
         && {private _to = _x getVariable ["AIC_garrisonPos", []]; _to isEqualTo [] || {_to isEqualTo (_x getVariable ["AIC_garrisonHalt", []])}}
@@ -113,9 +114,12 @@ private _sent = 0;
         (_man getVariable ["AIC_tubeNone", [-1e6, _at]]) params ["_when", "_where"];
         if ((_now - _when) < AIC_TUBE_TIME && {(_where distance2D _at) < 25}) then {continue};
         private _last = _man getVariable ["AIC_tubeSpot", [0, 0, 0]];
+        // A window he could not reach or fire from can be tried again later. Keep clear of his last shot.
+        (_man getVariable ["AIC_tubeMiss", [[], -1e6]]) params ["_miss", "_atTime"];
+        private _avoid = (_now - _atTime) < AIC_TUBE_FRESH;
         private _go = [];
         _lines = _lines - 1;
-        if ((_man distance _last) > 4 && {_d > AIC_TUBE_NEAR} && {[eyePos _man, _v, _at, _man] call _fnc_line}) then {
+        if ((_man distance _last) > 4 && {!_avoid || {(_man distance _miss) > 4}} && {_d > AIC_TUBE_NEAR} && {[eyePos _man, _v, _at, _man] call _fnc_line}) then {
             _go = [objNull, []];
         } else {
             private _spots = [];
@@ -123,7 +127,8 @@ private _sent = 0;
                 private _b = _x;
                 {
                     private _far = _x distance2D _man;
-                    if (_far < AIC_TUBE_WALK && {(_x distance _last) > 4} && {(_x distance2D _at) > AIC_TUBE_NEAR} && {(_x distance2D _leader) < AIC_TUBE_LEAD}) then {_spots pushBack [_far, _b, _x]};
+                    if (_far < AIC_TUBE_WALK && {(_x distance _last) > 4} && {!_avoid || {(_x distance _miss) > 4}}
+                        && {(_x distance2D _at) > AIC_TUBE_NEAR} && {(_x distance2D _leader) < AIC_TUBE_LEAD}) then {_spots pushBack [_far, _b, _x]};
                 } forEach ([_b] call AIC_fnc_freePositions);
             } forEach ((nearestObjects [_man, ["House", "Building"], AIC_TUBE_WALK, true]) select {alive _x});
             // (sorted by index: an object in the list cannot be compared)
@@ -136,12 +141,31 @@ private _sent = 0;
                 if ([(AGLToASL _p) vectorAdd [0, 0, AIC_VIEW_EYE], _v, _at, _man] call _fnc_line) exitWith {_go = [_b, _p]};
             } forEach (_order select [0, AIC_TUBE_TRY]);
         };
+        // His own claim is absent from freePositions. Once the failed aim has cooled
+        // down, he can stand up for another try if no other window is open.
+        if (_go isEqualTo [] && {!_avoid} && {_miss isNotEqualTo []} && {_d > AIC_TUBE_NEAR}) then {
+            private _own = _man getVariable ["AIC_buildingPos", []];
+            private _house = _man getVariable ["AIC_building", objNull];
+            if (alive _house && {_own isNotEqualTo []} && {(_own distance _miss) < 4}
+                && {(_own distance _last) > 4} && {((ASLToAGL getPosASL _man) distance _own) < 3}
+                && {(_own distance2D _at) > AIC_TUBE_NEAR} && {(_own distance2D _leader) < AIC_TUBE_LEAD}) then {
+                _lines = _lines - 1;
+                if ([(AGLToASL _own) vectorAdd [0, 0, AIC_VIEW_EYE], _v, _at, _man] call _fnc_line) then {_go = [_house, _own]};
+            };
+        };
         if (_go isEqualTo []) then {
-            // (by the time he looks again the place he fired from will do once more)
-            {_man setVariable _x} forEach [["AIC_tubeNone", [_now, _at]], ["AIC_tubeSpot", nil]];
+            // A failed search does not make his last firing position safe.
+            // While he holds fire the next cycle can try newly freed posts.
+            private _hold = _man getVariable ["AIC_tubeHold", []];
+            if (_hold isEqualTo []) then {
+                _man setVariable ["AIC_tubeNone", [_now, _at]];
+            } else {
+                _hold set [2, _now];
+            };
             continue;
         };
         _go params ["_b", "_p"];
+        _man setVariable ["AIC_tubeNone", nil];
         _man setVariable ["AIC_tankPost", _v];
         if (_p isNotEqualTo []) then {
             if (_man getVariable ["AIC_pathOff", false]) then {

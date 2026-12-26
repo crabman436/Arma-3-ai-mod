@@ -8,7 +8,7 @@
  *   is not burnt out and cannot move, or whose crew is dead. Once per
  *   commander cycle:
  *     1. Tows under way (tower group: task "TOW", record key "tow", HashMap
- *        "veh", "base", "dest", "dir", "phase", "since", "start", "tries",
+ *        "veh", "tower", "base", "dest", "dir", "phase", "since", "start", "tries",
  *        "way", "route", "roped"; vehicle variable "AIC_towBy": the tower's group). The crew
  *        rides along: its group has the task "TOW" too, and a crew that is
  *        part of a bigger group gets a group of its own (group variables
@@ -136,6 +136,15 @@ private _fnc_letGo = {
         [_v, _men] call _fnc_freeCrew;
     };
 };
+// The ropes belong to the original truck. A replacement must qualify for a new job.
+private _changedTrucks = [];
+private _fnc_tower = {
+    params ["_g", "_job"];
+    private _t = _job getOrDefault ["tower", objNull];
+    if (isNull _t || {objectParent ([_g, false] call AIC_fnc_groupLeader) isNotEqualTo _t}
+        || {!alive (driver _t)} || {(group (driver _t)) isNotEqualTo _g}) exitWith {objNull};
+    _t
+};
 private _fnc_end = {
     params ["_rec", "_why", ["_home", false]];
     private _job = _rec get "tow";
@@ -148,7 +157,8 @@ private _fnc_end = {
     _rec deleteAt "tow";
     ["%1: %2 stops towing: %3", [_side, groupId _g, _why]] call AIC_fnc_log;
     if ((_rec getOrDefault ["task", ""]) isEqualTo "TOW") then {
-        private _tower = objectParent ([_g, false] call AIC_fnc_groupLeader);
+        private _tower = [_g, _job] call _fnc_tower;
+        if (isNull _tower) then {_changedTrucks pushBack _g};
         private _base = [_cmd, _job get "base"] call AIC_fnc_getObjective;
         private _bp = _base getOrDefault ["pos", []];
         if (!isNull _tower && {count _bp >= 2} && {(_base getOrDefault ["owner", sideUnknown]) isEqualTo _side} && {(_tower distance2D _bp) > 1.5 * (_base getOrDefault ["radius", 300])}
@@ -359,7 +369,7 @@ private _fnc_toWorkshop = {
     private _rec = _x;
     private _job = _rec get "tow";
     private _g = _rec get "group";
-    private _tower = objectParent ([_g, false] call AIC_fnc_groupLeader);
+    private _tower = [_g, _job] call _fnc_tower;
     private _v = _job get "veh";
     private _base = [_cmd, _job get "base"] call AIC_fnc_getObjective;
     // (on its way home it drives away from those behind it: only who is nearer to the base stops it, or shots)
@@ -757,7 +767,8 @@ private _free = [];
 {
     if !((_x getOrDefault ["task", ""]) in ["IDLE", "DEFEND"] && {!("resupply" in _x)}) then {continue};
     private _g = _x get "group";
-    if (!([_g] call AIC_fnc_mayTake)) then {continue};
+    // Wait for the next group update before relying on transportOnly for a different vehicle.
+    if (_g in _changedTrucks || {!([_g] call AIC_fnc_mayTake)}) then {continue};
     private _l = [_g, false] call AIC_fnc_groupLeader;
     private _t = objectParent _l;
     if (isNull _t || {!(_t isKindOf "LandVehicle")} || {!local _t} || {!canMove _t} || {(fuel _t) < 0.2} || {!alive (driver _t)} || {(group (driver _t)) isNotEqualTo _g}) then {continue};
