@@ -3417,12 +3417,12 @@ Three more things that keep a helper from getting there came up on the way, each
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_PROGRESS |
+| Status | IN_REVIEW |
 | Found on / reported by | 2026-12-26 / Codex |
 | Last updated | 2026-12-26 |
 | Confidence | Reproduced in VR |
-| Owner / claim token | Codex / `codex/1226-f51` |
-| Claimed at / expires at (UTC) | 2026-12-26T12:29:15Z / 2026-12-26T14:29:15Z |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | `a3574a5585a67290ce962eaf3a4352613736293f` |
 | Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
@@ -3443,6 +3443,7 @@ A simulated march in `t_meet_truck` sometimes kills a soldier when the squad is 
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-26T12:29:15Z | Codex | Created as IN_PROGRESS | Claim `codex/1226-f51` until 2026-12-26T14:29:15Z for the two VR test setups. On `864f0ec92` a hit during the placement killed one of six in the fifth pickup run. In 6 of 34 recovery runs the squad was down to four before the assault. Neither scenario had enemies present. |
+| 2026-12-26T12:35:58Z | Codex | IN_PROGRESS → IN_REVIEW | Prevent incidental damage during simulated moves. Check the six men at pickup and the five before the assault. One trial also had only 1,829 m to go and a truck 2,400 m back, making walking faster. Start it 2,200 m back and assert that the ride is faster but the meeting point leaves too little distance. The final pair of VR tests passed 33/33 ten times in a row. Claim released. |
 
 ## Adding future findings
 
