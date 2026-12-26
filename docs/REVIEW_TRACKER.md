@@ -3304,14 +3304,14 @@ Three more things that keep a helper from getting there came up on the way, each
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | IN_PROGRESS |
 | Found on / reported by | 2026-12-26 / Codex |
 | Last updated | 2026-12-26 |
 | Confidence | Intermittent setup failure on Altis |
-| Owner / claim token | Unassigned / — |
-| Claimed at / expires at (UTC) | — / — |
+| Owner / claim token | Codex / `codex/1226-f48-tow-hc` |
+| Claimed at / expires at (UTC) | 2026-12-26T13:36:22Z / 2026-12-26T15:36:22Z |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
+| Last assessed code | `ea61f5acfa5626c260e2f627e688c8c816366c7c` |
 | Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
 | Fixed on / by | — / — |
 | Fix commit / PR | — |
@@ -3334,6 +3334,7 @@ Three more things that keep a helper from getting there came up on the way, each
 |---|---|---|---|
 | 2026-12-26T10:20:34Z | Codex | Created as IN_PROGRESS | Local claim `codex/1226-f48` until 2026-12-26T12:20:34Z. Review the test setup on `864f0ec92`. |
 | 2026-12-26T11:30:32Z | Codex | IN_PROGRESS → IN_REVIEW | One run destroyed the truck. Another reached HITCH but had no ropes at the first check. Skip the redundant move and give the driver time to try another side when space is tight. The non-HC tow-end assertions passed on Altis. Local patch. Claim released. [Run details](MODEL_HANDOFF.md#dec26-local-review). |
+| 2026-12-26T13:36:22Z | Codex | IN_REVIEW → IN_PROGRESS | Both runs with a headless client fetched its crew. The earlier workshop setup failed twice because the crew was still 2–3 m from the car after a 500 m move. Resume the F48 test setup on [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) as `codex/1226-f48-tow-hc` until 2026-12-26T15:36:22Z. |
 
 <a id="f49"></a>
 ### F49 · P3 · The garrison test starts before checking that both guns are available
