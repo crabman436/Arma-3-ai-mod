@@ -766,11 +766,11 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
 ### 2026-12-24 — Claude (Opus 5.6), a faster way to test
 
 - **Authorized scope:** the maintainer asked for a way of testing that is faster than long runs in the game, and for that to be the standard in this repository. No new features.
-- **Start → result:** `dd9a2da53` → @PR@.
+- **Start → result:** `dd9a2da53` → [#259](https://github.com/crabman436/Arma-3-ai-mod/pull/259).
 - **Work completed:** `docs/TESTING.md` and one command, `python tests/loop.py`, with the levels quick, merge and full. A test server that stays on between runs (`tests/server.py`). Saved battle situations (`aic_situations.Stratis`) that ask the general for its orders in seconds. A watcher (`tests/missions/common/watch.sqf`) that ends a battle at the first sign of trouble. Fifteen old bugs that are put back in to see whether the loop finds them (`tests/prove.py`). Eleven long tests take 68 minutes together, not 112. New rules of `tests/lint-sqf.py`: every test has a time, and the README's table of settings has the defaults of the code.
 - **What a mission notices without a change:** a base whose store is empty refuels nobody any more (F41). Nothing else in the mod changed.
 - **Tests run** (local Windows 11 PC, Arma 3 2.22 dedicated server, no other mods):
-  - `python tests/loop.py merge` on this tree: @MERGERUN@
+  - `python tests/loop.py merge` on this tree: in pieces and not in one run, on `cda2e7fc0`, `3ad756cb0` and `76ff8dac9` (the mod's code is the same as here). Green: 3 saved situations, 113 VR tests (1289 checks), `t_air_off`, `t_ropes`, `t_play` (300 s, 7 of 7), and on Altis `t_city`, `t_blocks`, `t_shut_road`, `t_secure`, `t_life`, `t_role_posts`, `t_sweep`, `t_meet_road`, `t_enemy_base`, `t_hold_houses`, `t_parking`, `t_tow`, `t_tow_ends`, `t_stragglers`. Red: `t_near_reserve` (F44, off by default); `t_lookout` (no alarm in 421 s, as on 2026-12-23; `lookouts` is off by default); `t_ambush` (16 of 18, the two weaknesses known since #194); `t_stuck` (7 of 8: the vehicle of one row had no driver, a fault of its setup; 8 of 8 when repeated on 2026-12-26).
   - `python tests/prove.py`: 15 of 15 old bugs caught, 12 by quick and 3 by merge. The first round caught 10; the other five got a short test, a measured time or a lint rule. The 15 were not run in one go but in several runs of the day, on slightly different commits of this branch.
   - The eleven shortened tests were run once each after the change, all green but for one row of `t_lookout` (below). Five of them were shown to go red with their feature switched off: `t_tow`, `t_lookout`, `t_secure`, `t_life`, `t_parking`. The other six were not: `t_ambush`, `t_heli_twice`, `t_para_flow`, `t_stuck`, `t_city`, `t_blocks`.
 - **Status transitions:** F40, F43 and F44 created → OPEN. F41 created → FIXED.
@@ -780,6 +780,7 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
   - Once, on a ride of 2.5 km, a helicopter became immobile while it set its squad down ("transport lost (vehicle immobile)"). The repeat was green.
   - About a dozen tests in `tests/minutes.tsv` still have a guess (3.0 minutes), and so have `t_next_town`, `t_stress` and `t_supply_battle`.
   - Of the 55 tests without a measured time 41 got one, and seven of those were red. Four were faults of the tests and are repaired (`t_walk_round`, `t_air_off`, `t_settle_armour`, `t_held_driver`). `t_launcher_posts` (F43), `t_near_reserve` (F44) and `t_field_of_fire` (two rows, as on 2026-12-23) are about settings that are off by default. Quick and merge leave the first two out (`// open:`, docs/TESTING.md).
+  - `t_back_in_fight`, last row, was red about one time in three (3 of 10, on `3cd27ab82` as well): `AIC_fnc_findTransport` keeps its list of trucks for 5 s, and the case began within a second of another one in which none was free. A fault of the test: it now drops the list, 20 of 20 green.
   - Tests with headless clients, with other mods and most of `aic_city.Altis` belong to the full level, which has not run as a whole.
 - **Concrete next step:** merge the repair of F38 (`claude/quiet-battle`), then F42 and F40 (`claude/no-road-answer`).
 
