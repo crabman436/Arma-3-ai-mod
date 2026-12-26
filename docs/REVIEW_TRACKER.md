@@ -95,6 +95,7 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F49](#f49) | BUG | P3 | The garrison test starts before checking that both guns are available |
 | [F50](#f50) | BUG | P3 | The apron test asks for another top-up during the service cooldown |
 | [F51](#f51) | BUG | P3 | Scripted moves can kill soldiers in the pickup and recovery tests |
+| [R07](#r07) | INVESTIGATION | P3 | A house search sometimes leaves a movement destination near the house after a new patrol order |
 
 ## Status and completion rules
 
@@ -3110,23 +3111,23 @@ Three more things that keep a helper from getting there came up on the way, each
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
 | Last updated | 2026-12-26 |
 | Confidence | Reproduced in VR |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
+| Last assessed code | `a4264026a6149df8627b81b72e110a16d1894264` |
 | Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-12-26 / Codex |
+| Fix commit / PR | [`a4264026a`](https://github.com/crabman436/Arma-3-ai-mod/commit/a4264026a6149df8627b81b72e110a16d1894264) / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
+| Verified on / by | 2026-12-26 / Codex |
+| Verified commit / environment / evidence | [`ea61f5acf`](https://github.com/crabman436/Arma-3-ai-mod/commit/ea61f5acfa5626c260e2f627e688c8c816366c7c) / Arma 3 2.22 dedicated, VR / [run details](MODEL_HANDOFF.md#dec26-merge-262) |
 | Related records | — |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Problem / impact:** with the setting `launcherPosts` on, the anti-tank man of a garrison is to fire once from a place and then go to another one (`AIC_fnc_launcherPosts`). He fires his second rocket from the first place, which the vehicle's crew knows by then. The setting is off by default, so nobody meets this who has not switched it on.
 
@@ -3136,7 +3137,7 @@ Three more things that keep a helper from getting there came up on the way, each
 
 **Acceptance checks for closure:**
 
-- [ ] `t_launcher_posts` is green: the second rocket comes from another place, or not at all while there is none.
+- [x] `t_launcher_posts` is green: the second rocket comes from another place, or not at all while there is none.
 
 **Activity and decision history** — append entries.
 
@@ -3146,6 +3147,7 @@ Three more things that keep a helper from getting there came up on the way, each
 | 2026-12-26T10:05:40Z | Codex | OPEN → IN_PROGRESS | Local claim `codex/1226-f43` until 2026-12-26T12:05:40Z. Recheck the failing scenario on `864f0ec92`. |
 | 2026-12-26T11:30:32Z | Codex | IN_PROGRESS → IN_REVIEW | The initial rockets were 0 m apart. The launcher now waits for arrival and holds fire while the commander looks for another post. An unsuccessful aim leaves the last shot in place. The final VR run passed all 15 launcher checks. Shots came from 19 m apart and the longest exposure under a hold-fire order was 24 s. Both ownership guards passed with a headless client. Local patch. Claim released. [Run details](MODEL_HANDOFF.md#dec26-local-review). |
 | 2026-12-26T11:36:52Z | Codex | IN_REVIEW | [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) includes the launcher fix. GitHub CI found that the lint self-test used the removed F43 marker. Seed the same invalid F41 marker in its temporary test file. The linter still caught all 37 faults and accepted all 8 good lines. |
+| 2026-12-26T13:48:38Z | Codex | IN_REVIEW → FIXED → VERIFIED | [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) merged as [`a4264026a`](https://github.com/crabman436/Arma-3-ai-mod/commit/a4264026a6149df8627b81b72e110a16d1894264). `t_launcher_posts` (15 passed). The two rockets came from positions 21 m apart. The squad stayed on the server during the hold and transferred afterwards. See [run details](MODEL_HANDOFF.md#dec26-merge-262). |
 
 <a id="f44"></a>
 ### F44 · P3 · The reserve behind the front does not help the place next to it (`nearReserve`, off by default)
@@ -3153,23 +3155,23 @@ Three more things that keep a helper from getting there came up on the way, each
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
 | Last updated | 2026-12-26 |
 | Confidence | Test setup reproduced on Altis |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
+| Last assessed code | `a4264026a6149df8627b81b72e110a16d1894264` |
 | Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-12-26 / Codex |
+| Fix commit / PR | [`a4264026a`](https://github.com/crabman436/Arma-3-ai-mod/commit/a4264026a6149df8627b81b72e110a16d1894264) / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
+| Verified on / by | 2026-12-26 / Codex |
+| Verified commit / environment / evidence | [`ea61f5acf`](https://github.com/crabman436/Arma-3-ai-mod/commit/ea61f5acfa5626c260e2f627e688c8c816366c7c) / Arma 3 2.22 dedicated, Altis / [run details](MODEL_HANDOFF.md#dec26-merge-262) |
 | Related records | — |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Problem / impact:** with the setting `nearReserve` on, the reserve of an operation is also to help a place near the one it waits at, when that place will not hold (`AIC_fnc_allocateForces`, `_fnc_opReserveOk`). In the test it stays where it is. The setting is off by default, so nobody meets this who has not switched it on.
 
@@ -3177,7 +3179,7 @@ Three more things that keep a helper from getting there came up on the way, each
 
 **Acceptance checks for closure:**
 
-- [ ] `t_near_reserve` is green.
+- [x] `t_near_reserve` is green.
 
 **Activity and decision history** — append entries.
 
@@ -3186,6 +3188,7 @@ Three more things that keep a helper from getting there came up on the way, each
 | 2026-12-24 | Claude (Opus 5.6) | Created as OPEN | See the evidence above. |
 | 2026-12-26T10:05:40Z | Codex | OPEN → IN_PROGRESS | Local claim `codex/1226-f44` until 2026-12-26T12:05:40Z. Recheck the failing scenario on `864f0ec92`. |
 | 2026-12-26T11:30:32Z | Codex | IN_PROGRESS → IN_REVIEW | The original 150-power threat needed 15 infantry squads. The planner cannot spare that many. Kept that case and tested a feasible shortfall with the setting off and on. The planner is unchanged. `t_near_reserve` went from 20/21 to 22/22. Local patch. Claim released. [Run details](MODEL_HANDOFF.md#dec26-local-review). |
+| 2026-12-26T13:48:38Z | Codex | IN_REVIEW → FIXED → VERIFIED | [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) merged as [`a4264026a`](https://github.com/crabman436/Arma-3-ai-mod/commit/a4264026a6149df8627b81b72e110a16d1894264). `t_near_reserve` (22 passed). The planner is unchanged. The revised case distinguishes a shortage the reserve can cover. See [run details](MODEL_HANDOFF.md#dec26-merge-262). |
 
 <a id="f45"></a>
 ### F45 · P2 · A different tow vehicle can take over an active recovery without being checked
@@ -3193,29 +3196,29 @@ Three more things that keep a helper from getting there came up on the way, each
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-12-26 / Codex |
 | Last updated | 2026-12-26 |
 | Confidence | Reproduced in VR |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
+| Last assessed code | `a4264026a6149df8627b81b72e110a16d1894264` |
 | Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-12-26 / Codex |
+| Fix commit / PR | [`a4264026a`](https://github.com/crabman436/Arma-3-ai-mod/commit/a4264026a6149df8627b81b72e110a16d1894264) / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
+| Verified on / by | 2026-12-26 / Codex |
+| Verified commit / environment / evidence | [`ea61f5acf`](https://github.com/crabman436/Arma-3-ai-mod/commit/ea61f5acfa5626c260e2f627e688c8c816366c7c) / Arma 3 2.22 dedicated, VR / [run details](MODEL_HANDOFF.md#dec26-merge-262) |
 | Related records | — |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Problem / impact:** The job stores its original tower, but `fn_towCycle.sqf` acts on the group leader’s current vehicle. Changing vehicles can make the hitch and cleanup act on different trucks.
 
 **Acceptance checks for closure:**
 
-- [ ] `t_rides_first` passes. Changing the tower ends the old job and frees the stranded crew and vehicle.
+- [x] `t_rides_first` passes. Changing the tower ends the old job and frees the stranded crew and vehicle.
 
 **Activity and decision history**
 
@@ -3223,6 +3226,7 @@ Three more things that keep a helper from getting there came up on the way, each
 |---|---|---|---|
 | 2026-12-26T10:05:40Z | Codex | Created as IN_PROGRESS | Local claim `codex/1226-f45` until 2026-12-26T12:05:40Z. Add a regression on `864f0ec92`. |
 | 2026-12-26T11:30:32Z | Codex | IN_PROGRESS → IN_REVIEW | Bind recovery to the original truck and its group’s driver. In `t_rides_first`, switching trucks left two jobs active. Now only the unrelated job remains. The Altis recovery run got both vehicles home with crews. Local patch. Claim released. [Run details](MODEL_HANDOFF.md#dec26-local-review). |
+| 2026-12-26T13:48:38Z | Codex | IN_REVIEW → FIXED → VERIFIED | [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) merged as [`a4264026a`](https://github.com/crabman436/Arma-3-ai-mod/commit/a4264026a6149df8627b81b72e110a16d1894264). `t_rides_first` (22 passed). See [run details](MODEL_HANDOFF.md#dec26-merge-262). |
 
 <a id="f46"></a>
 ### F46 · P2 · A supply truck can finish work on a different vehicle without waiting
@@ -3230,29 +3234,29 @@ Three more things that keep a helper from getting there came up on the way, each
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-12-26 / Codex |
 | Last updated | 2026-12-26 |
 | Confidence | Reproduced in VR |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
+| Last assessed code | `a4264026a6149df8627b81b72e110a16d1894264` |
 | Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-12-26 / Codex |
+| Fix commit / PR | [`a4264026a`](https://github.com/crabman436/Arma-3-ai-mod/commit/a4264026a6149df8627b81b72e110a16d1894264) / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
+| Verified on / by | 2026-12-26 / Codex |
+| Verified commit / environment / evidence | [`ea61f5acf`](https://github.com/crabman436/Arma-3-ai-mod/commit/ea61f5acfa5626c260e2f627e688c8c816366c7c) / Arma 3 2.22 dedicated, VR / [run details](MODEL_HANDOFF.md#dec26-merge-262) |
 | Related records | — |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Problem / impact:** In `fn_supplyCycle.sqf`, the start time of work on a passing vehicle belongs to the truck alone. A second vehicle can receive service as soon as the first one’s timer expires.
 
 **Acceptance checks for closure:**
 
-- [ ] `t_f12_supply_abort` passes. A replacement vehicle waits for its own work interval and is then serviced.
+- [x] `t_f12_supply_abort` passes. A replacement vehicle waits for its own work interval and is then serviced.
 
 **Activity and decision history**
 
@@ -3260,6 +3264,7 @@ Three more things that keep a helper from getting there came up on the way, each
 |---|---|---|---|
 | 2026-12-26T10:05:40Z | Codex | Created as IN_PROGRESS | Local claim `codex/1226-f46` until 2026-12-26T12:05:40Z. Add a regression on `864f0ec92`. |
 | 2026-12-26T11:30:32Z | Codex | IN_PROGRESS → IN_REVIEW | Track the vehicle served beside the road and clear it with the work timer. The replacement went from instant repair to waiting its turn in `t_f12_supply_abort`. `t_setidle` also passed. Local patch. Claim released. [Run details](MODEL_HANDOFF.md#dec26-local-review). |
+| 2026-12-26T13:48:38Z | Codex | IN_REVIEW → FIXED → VERIFIED | [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) merged as [`a4264026a`](https://github.com/crabman436/Arma-3-ai-mod/commit/a4264026a6149df8627b81b72e110a16d1894264). `t_f12_supply_abort` (10 passed). The dedicated server skipped the local-player branch. The separate client takeover passed in `t_player`. See [run details](MODEL_HANDOFF.md#dec26-merge-262). |
 
 <a id="f47"></a>
 ### F47 · P2 · A captive driver can hide active enemy passengers from the placement check
@@ -3267,29 +3272,29 @@ Three more things that keep a helper from getting there came up on the way, each
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-12-26 / Codex |
 | Last updated | 2026-12-26 |
 | Confidence | Reproduced in VR |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
+| Last assessed code | `a4264026a6149df8627b81b72e110a16d1894264` |
 | Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-12-26 / Codex |
+| Fix commit / PR | [`a4264026a`](https://github.com/crabman436/Arma-3-ai-mod/commit/a4264026a6149df8627b81b72e110a16d1894264) / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
+| Verified on / by | 2026-12-26 / Codex |
+| Verified commit / environment / evidence | [`ea61f5acf`](https://github.com/crabman436/Arma-3-ai-mod/commit/ea61f5acfa5626c260e2f627e688c8c816366c7c) / Arma 3 2.22 dedicated, VR / [run details](MODEL_HANDOFF.md#dec26-merge-262) |
 | Related records | — |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Problem / impact:** `fn_enemyWithin.sqf` checks only the effective commander of each vehicle. A fit hostile passenger should prevent unseen placement even when the driver is captive.
 
 **Acceptance checks for closure:**
 
-- [ ] `t_out_cold` passes. An active hostile passenger counts, and an all-captive crew does not.
+- [x] `t_out_cold` passes. An active hostile passenger counts, and an all-captive crew does not.
 
 **Activity and decision history**
 
@@ -3297,6 +3302,7 @@ Three more things that keep a helper from getting there came up on the way, each
 |---|---|---|---|
 | 2026-12-26T10:05:40Z | Codex | Created as IN_PROGRESS | Local claim `codex/1226-f47` until 2026-12-26T12:05:40Z. Add a regression on `864f0ec92`. |
 | 2026-12-26T11:30:32Z | Codex | IN_PROGRESS → IN_REVIEW | Check all occupants. `t_out_cold` went from 10/11 to 11/11. A fit passenger counts even with a captive driver. Two captives do not count. Local patch. Claim released. [Run details](MODEL_HANDOFF.md#dec26-local-review). |
+| 2026-12-26T13:48:38Z | Codex | IN_REVIEW → FIXED → VERIFIED | [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) merged as [`a4264026a`](https://github.com/crabman436/Arma-3-ai-mod/commit/a4264026a6149df8627b81b72e110a16d1894264). `t_out_cold` (11 passed). See [run details](MODEL_HANDOFF.md#dec26-merge-262). |
 
 <a id="f48"></a>
 ### F48 · P3 · The tow test moves a truck again just after dropping the ropes
@@ -3304,29 +3310,29 @@ Three more things that keep a helper from getting there came up on the way, each
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-12-26 / Codex |
 | Last updated | 2026-12-26 |
 | Confidence | Intermittent setup failure on Altis |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `ea61f5acfa5626c260e2f627e688c8c816366c7c` |
+| Last assessed code | `a4264026a6149df8627b81b72e110a16d1894264` |
 | Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-12-26 / Codex |
+| Fix commit / PR | [`a4264026a`](https://github.com/crabman436/Arma-3-ai-mod/commit/a4264026a6149df8627b81b72e110a16d1894264) / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
+| Verified on / by | 2026-12-26 / Codex |
+| Verified commit / environment / evidence | [`ed5f4d9c0`](https://github.com/crabman436/Arma-3-ai-mod/commit/ed5f4d9c0bcb9e9b985ab36d7124e7b2226511b8) / Arma 3 2.22 dedicated, Altis / [run details](MODEL_HANDOFF.md#dec26-merge-262) |
 | Related records | — |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Problem / impact:** In the Altis test, the truck was destroyed before the last hitch. The setup moves it a second time even when it is already near the car. A collision during this move is possible.
 
 **Acceptance checks for closure:**
 
-- [ ] `t_tow_ends` passes. The same truck can hitch again after the danger clears and drive with its new crew.
+- [x] `t_tow_ends` passes. The same truck can hitch again after the danger clears and drive with its new crew.
 
 **Activity and decision history**
 
@@ -3336,6 +3342,7 @@ Three more things that keep a helper from getting there came up on the way, each
 | 2026-12-26T11:30:32Z | Codex | IN_PROGRESS → IN_REVIEW | One run destroyed the truck. Another reached HITCH but had no ropes at the first check. Skip the redundant move and give the driver time to try another side when space is tight. The non-HC tow-end assertions passed on Altis. Local patch. Claim released. [Run details](MODEL_HANDOFF.md#dec26-local-review). |
 | 2026-12-26T13:36:22Z | Codex | IN_REVIEW → IN_PROGRESS | Both runs with a headless client fetched its crew. The earlier workshop setup failed twice because the crew was still 2–3 m from the car after a 500 m move. Resume the F48 test setup on [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) as `codex/1226-f48-tow-hc` until 2026-12-26T15:36:22Z. |
 | 2026-12-26T13:43:05Z | Codex | IN_PROGRESS → IN_REVIEW | Keep the server in charge of the scripted crew placements. Enable transfers for the headless-client case. With HC=1 all 21 checks passed on Altis. The crew transferred once, the truck left after 15 s and its new crew reached 66 km/h. Claim released. |
+| 2026-12-26T13:48:38Z | Codex | IN_REVIEW → FIXED → VERIFIED | [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) merged as [`a4264026a`](https://github.com/crabman436/Arma-3-ai-mod/commit/a4264026a6149df8627b81b72e110a16d1894264). `t_tow_ends` (19 passed). The revised `HC=1` run passed all 21 checks, including the change of owner and a new crew driving at 66 km/h. See [run details](MODEL_HANDOFF.md#dec26-merge-262). |
 
 <a id="f49"></a>
 ### F49 · P3 · The garrison test starts before checking that both guns are available
@@ -3343,29 +3350,29 @@ Three more things that keep a helper from getting there came up on the way, each
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-12-26 / Codex |
 | Last updated | 2026-12-26 |
 | Confidence | Intermittent setup failure on Altis |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `864f0ec92c091775d2683541cf545cf4bd3b364c` |
+| Last assessed code | `a4264026a6149df8627b81b72e110a16d1894264` |
 | Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-12-26 / Codex |
+| Fix commit / PR | [`a4264026a`](https://github.com/crabman436/Arma-3-ai-mod/commit/a4264026a6149df8627b81b72e110a16d1894264) / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
+| Verified on / by | 2026-12-26 / Codex |
+| Verified commit / environment / evidence | [`ea61f5acf`](https://github.com/crabman436/Arma-3-ai-mod/commit/ea61f5acfa5626c260e2f627e688c8c816366c7c) / Arma 3 2.22 dedicated, Altis / [run details](MODEL_HANDOFF.md#dec26-merge-262) |
 | Related records | — |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Problem / impact:** The Altis test saw two live, empty guns and assigned only one rifleman on one run. It calls the garrison order immediately after creation without checking whether the engine lists both guns in the area.
 
 **Acceptance checks for closure:**
 
-- [ ] `t_role_posts` passes. Both weapons are available when the order is given and two riflemen are assigned.
+- [x] `t_role_posts` passes. Both weapons are available when the order is given and two riflemen are assigned.
 
 **Activity and decision history**
 
@@ -3373,6 +3380,7 @@ Three more things that keep a helper from getting there came up on the way, each
 |---|---|---|---|
 | 2026-12-26T10:20:34Z | Codex | Created as IN_PROGRESS | Local claim `codex/1226-f49` until 2026-12-26T12:20:34Z. Review the test setup on `864f0ec92`. |
 | 2026-12-26T11:30:32Z | Codex | IN_PROGRESS → IN_REVIEW | Only one of the two static guns was found after 5 seconds on a repeat run. Use empty positions for the actual gun model and check the same area query before assignment. Both guns were present and the assignment checks passed on repeat runs. Local patch. Claim released. [Run details](MODEL_HANDOFF.md#dec26-local-review). |
+| 2026-12-26T13:48:38Z | Codex | IN_REVIEW → FIXED → VERIFIED | [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) merged as [`a4264026a`](https://github.com/crabman436/Arma-3-ai-mod/commit/a4264026a6149df8627b81b72e110a16d1894264). `t_role_posts` (8 passed). See [run details](MODEL_HANDOFF.md#dec26-merge-262). |
 
 <a id="f50"></a>
 ### F50 · P3 · The apron test asks for another top-up during the service cooldown
@@ -3380,29 +3388,29 @@ Three more things that keep a helper from getting there came up on the way, each
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-12-26 / Codex |
 | Last updated | 2026-12-26 |
 | Confidence | Reproduced on Altis |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `1d0ba19056c3cb1ecfa367a7c375f4814dece947` |
+| Last assessed code | `a4264026a6149df8627b81b72e110a16d1894264` |
 | Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-12-26 / Codex |
+| Fix commit / PR | [`a4264026a`](https://github.com/crabman436/Arma-3-ai-mod/commit/a4264026a6149df8627b81b72e110a16d1894264) / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
+| Verified on / by | 2026-12-26 / Codex |
+| Verified commit / environment / evidence | [`ea61f5acf`](https://github.com/crabman436/Arma-3-ai-mod/commit/ea61f5acfa5626c260e2f627e688c8c816366c7c) / Arma 3 2.22 dedicated, Altis / [run details](MODEL_HANDOFF.md#dec26-merge-262) |
 | Related records | — |
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
 
 **Problem / impact:** The repeated rolls and cancellations in the aircraft test use 30% fuel. After the first scripted top-up the plane needs less than 25% fuel for 900 seconds. The truck is never sent. The crews can also begin taxiing or lifting off during the parked phases.
 
 **Acceptance checks for closure:**
 
-- [ ] `t_apron` passes. The planes and helicopter stay parked during service. A truck actually sets out for each cancellation. The rolling aircraft, clearance and speed checks still pass.
+- [x] `t_apron` passes. The planes and helicopter stay parked during service. A truck actually sets out for each cancellation. The rolling aircraft, clearance and speed checks still pass.
 
 **Activity and decision history**
 
@@ -3412,6 +3420,7 @@ Three more things that keep a helper from getting there came up on the way, each
 | 2026-12-26T11:30:32Z | Codex | IN_PROGRESS → IN_REVIEW | A prior 30% refuel suppressed the next top-up. Keep the first top-up and set 20% fuel before the later dispatches. Check the parked aircraft and log actual displacement. The final apron and role-post run passed 39/39 on Altis. Local patch. Claim released. [Run details](MODEL_HANDOFF.md#dec26-local-review). |
 | 2026-12-26T12:20:36Z | Codex | IN_REVIEW → IN_PROGRESS | The helicopter hovered at 0.56 m and 0.20 m in two merge runs. The service comparison and commander removal checks then had no truck. Resume the F50 test setup on [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) as `codex/1226-f50-parking` until 2026-12-26T14:20:36Z. |
 | 2026-12-26T12:27:42Z | Codex | IN_PROGRESS → IN_REVIEW | Order a ground stop with `landAt` for the engine-on helicopter. Check that the pilot accepts it. The dedicated Altis run passed 32/32 checks, including truck clearance after 111 s and lifting the limit 1 s after commander removal. Claim released. |
+| 2026-12-26T13:48:38Z | Codex | IN_REVIEW → FIXED → VERIFIED | [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) merged as [`a4264026a`](https://github.com/crabman436/Arma-3-ai-mod/commit/a4264026a6149df8627b81b72e110a16d1894264). `t_apron` (32 passed). Both trucks cleared the grounded helicopter after 112 s. See [run details](MODEL_HANDOFF.md#dec26-merge-262). |
 
 <a id="f51"></a>
 ### F51 · P3 · Scripted moves can kill soldiers in the pickup and recovery tests
@@ -3419,26 +3428,26 @@ Three more things that keep a helper from getting there came up on the way, each
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | VERIFIED |
 | Found on / reported by | 2026-12-26 / Codex |
 | Last updated | 2026-12-26 |
 | Confidence | Reproduced in VR |
 | Owner / claim token | Unassigned / — |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
-| Last assessed code | `a3574a5585a67290ce962eaf3a4352613736293f` |
+| Last assessed code | `a4264026a6149df8627b81b72e110a16d1894264` |
 | Work branch / PR | `codex/ai-fixes-f43-f50` / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
-| Verified on / by | — / — |
-| Verified commit / environment / evidence | — / — / — |
+| Fixed on / by | 2026-12-26 / Codex |
+| Fix commit / PR | [`a4264026a`](https://github.com/crabman436/Arma-3-ai-mod/commit/a4264026a6149df8627b81b72e110a16d1894264) / [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) |
+| Verified on / by | 2026-12-26 / Codex |
+| Verified commit / environment / evidence | [`ea61f5acf`](https://github.com/crabman436/Arma-3-ai-mod/commit/ea61f5acfa5626c260e2f627e688c8c816366c7c) / Arma 3 2.22 dedicated, VR / [run details](MODEL_HANDOFF.md#dec26-merge-262) |
 | Related records | — |
 
 A simulated march in `t_meet_truck` sometimes kills a soldier when the squad is repositioned. The hit tells the commander that the squad is under fire, so its truck waits 250 m away. The recovery test also puts different squads on the same spot and assumes the original five are still alive.
 
-- [ ] Implementation or resolution landed and is linked.
-- [ ] Acceptance checks passed and verification evidence is linked.
-- [ ] In repeated VR runs, all six soldiers reach the pickup and each squad keeps its own truck. The recovery case still has five soldiers before the assault and retains all its order and strength checks.
+- [x] Implementation or resolution landed and is linked.
+- [x] Acceptance checks passed and verification evidence is linked.
+- [x] In repeated VR runs, all six soldiers reach the pickup and each squad keeps its own truck. The recovery case still has five soldiers before the assault and retains all its order and strength checks.
 
 **Activity and decision history**
 
@@ -3446,7 +3455,38 @@ A simulated march in `t_meet_truck` sometimes kills a soldier when the squad is 
 |---|---|---|---|
 | 2026-12-26T12:29:15Z | Codex | Created as IN_PROGRESS | Claim `codex/1226-f51` until 2026-12-26T14:29:15Z for the two VR test setups. On `864f0ec92` a hit during the placement killed one of six in the fifth pickup run. In 6 of 34 recovery runs the squad was down to four before the assault. Neither scenario had enemies present. |
 | 2026-12-26T12:35:58Z | Codex | IN_PROGRESS → IN_REVIEW | Prevent incidental damage during simulated moves. Check the six men at pickup and the five before the assault. One trial also had only 1,829 m to go and a truck 2,400 m back, making walking faster. Start it 2,200 m back and assert that the ride is faster but the meeting point leaves too little distance. The final pair of VR tests passed 33/33 ten times in a row. Claim released. |
+| 2026-12-26T13:48:38Z | Codex | IN_REVIEW → FIXED → VERIFIED | [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262) merged as [`a4264026a`](https://github.com/crabman436/Arma-3-ai-mod/commit/a4264026a6149df8627b81b72e110a16d1894264). `t_meet_truck` (8 passed), `t_back_in_fight` (25 passed). The two scenarios also passed all 33 checks in ten consecutive runs. See [run details](MODEL_HANDOFF.md#dec26-merge-262). |
+
+<a id="r07"></a>
+### R07 · P3 · A house search sometimes leaves a movement destination near the house after a new patrol order
+
+| Field | Value |
+|---|---|
+| Type | INVESTIGATION |
+| Status | NEEDS_REPRO |
+| Found on / reported by | 2026-12-26 / Codex |
+| Last updated | 2026-12-26 |
+| Confidence | Intermittent in VR. Cause unknown. |
+| Owner / claim token | Unassigned / — |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | [`ea61f5acf`](https://github.com/crabman436/Arma-3-ai-mod/commit/ea61f5acfa5626c260e2f627e688c8c816366c7c) |
+| Work branch / PR | — |
+| Fixed on / by | — / — |
+| Fix commit / PR | — |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | — |
+
+- [ ] Reproduce with a trace of order tokens, room assignments and actual movement after the patrol order. Establish whether the search issued another command or the engine still reported the old destination.
+- [ ] Check that the squad leaves on the new order and still searches the next room in the no-order case.
+
+**Activity and decision history**
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-26T13:48:38Z | Codex | Created as NEEDS_REPRO | In `t_asks_again` the new patrol should draw all three searchers away. On Arma 3 2.22 dedicated, the last assertion failed in two of seven isolated runs on [`ea61f5acf`](https://github.com/crabman436/Arma-3-ai-mod/commit/ea61f5acfa5626c260e2f627e688c8c816366c7c). One destination was 1 m from the house in one run and 14 m in another. All four assertions passed in the final merge suite and in 17 isolated runs on `864f0ec92`. Neither the test nor `fn_searchHouses.sqf` changed in [#262](https://github.com/crabman436/Arma-3-ai-mod/pull/262). See [run details](MODEL_HANDOFF.md#dec26-merge-262). |
 
 ## Adding future findings
 
-Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F52, I17, or R07 as of 2026-12-26), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
+Copy the record template in [MODEL_HANDOFF.md](MODEL_HANDOFF.md#new-record-template), allocate the next unused ID (F52, I17, or R08 as of 2026-12-26), and add it to the index. Check the latest tracker first: those numbers are examples, not reservations. Never renumber existing entries. If an R entry is confirmed as a bug, retain its ID and change its type/priority with a history entry. Link dependent work rather than merging unrelated bugs into one record.
