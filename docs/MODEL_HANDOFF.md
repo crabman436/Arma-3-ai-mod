@@ -787,14 +787,17 @@ Sol coordinates three Luna work packages for F02/F09/F10/F11/F12/F13. [Concrete 
 ### 2026-12-24 — Claude (Opus 5.6), quiet battles, medics, roads
 
 - **Authorized scope:** repair what is known to be broken, no new features.
-- **Start → result:** the merge of the entry above → @PR2@.
+- **Start → result:** the merge of the entry above → [#260](https://github.com/crabman436/Arma-3-ai-mod/pull/260).
 - **Work completed:**
-  - F38: a small battle no longer goes quiet after the first fight. When the main attack lacks men and nobody else can come, the base gives its guard (after two minutes; also for an attack that is under way and has lost a squad). Only while no known enemy is within 800 m of the base.
+  - F38: a small battle no longer goes quiet after the first fight. When the main attack lacks men and nobody else can come, the base gives its guard (after two minutes; also for an attack that is under way and has lost a squad). Not while known enemies within 800 m of the base have a quarter of its guard's power or more.
   - F40: helpers get to a wounded man far away. They ran crouched, were sent on their round when off duty, were held at their posts, and were called back in the middle of a long way round.
   - F42: when the game gives no answer to a road question, it is asked again, and a missing answer is kept for a minute and not for a quarter of an hour.
 - **What a mission notices without a change:** in small battles the base can stand without a guard while the main attack runs. `woundedCare`: more helpers arrive.
 - **Tests run** (local Windows 11 PC, Arma 3 2.22 dedicated server, no other mods):
-@RUNS2@
+  - `python tests/loop.py merge` on `c9e6e7c49` (the mod's code is the same as here): 111 VR tests (1246 checks passed, 1 failed), 9 tests on Altis (110 checks), 3 saved situations (19) and `t_ropes` (15) green, `t_play` (300 s) 6 of 7.
+  - The failed VR check was `t_back_in_fight`, a fault of the test and repaired (entry above). `t_play`: nobody took the empty place in the middle within five minutes. Repeated side by side, it was taken in 4 of 4 battles with the repairs and in 3 of 3 without them, after 187 to 227 s. In the red one a scout reported enemies, the base wanted more men, and the two squads 350 m from the place were called back for it. That is an older rule (`AIC_fnc_garrisonStatus`, half of a threat is added), not one of these repairs, and may be worth a look.
+  - Two battles of 20 minutes, 7 of 7 checks each: on `dfc5a6ec3` the west took Agia Marina after 14 minutes. On `c9e6e7c49` it did not fall, and nobody was killed for almost 8 minutes at one time.
+  - `t_life` was red once on `dfc5a6ec3` (one man of ten was missing and nobody went off duty), green on `c9e6e7c49`. Not looked into.
 - **Status transitions:** F38, F40, F42 → FIXED.
 - **Not tested / open:** whether small battles are decided within an evening: after 20 minutes the attacks have been fought, not the battle. No headless clients, no other mods. Nobody has looked at it from a player's screen yet.
 - **Concrete next step:** a test play in the small battle on Stratis, then Kavala.
