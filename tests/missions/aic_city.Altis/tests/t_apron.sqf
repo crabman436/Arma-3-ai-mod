@@ -30,12 +30,11 @@ private _fnc_air = {
         _v engineOn false;
     } else {
         _v setVehiclePosition [_p, [], 0, "NONE"];
-        _v flyInHeight 0;
     };
     // MOVE alone does not keep a pilot parked after refuelling.
     _g setBehaviour "CARELESS";
     _g setCombatMode "GREEN";
-    { _x disableAI "MOVE" } forEach crew _v;
+    if (_v isKindOf "Plane") then { { _x disableAI "MOVE" } forEach crew _v };
     [_v, _g]
 };
 private _plane = ["B_Plane_CAS_01_dynamicLoadout_F", _at] call _fnc_air;
@@ -261,6 +260,10 @@ sleep 1;
 private _heli = ["B_Heli_Attack_01_dynamicLoadout_F", _at] call _fnc_air;
 private _h = _heli select 0;
 _h engineOn true;
+// F50: flyInHeight 0 can leave the helicopter hovering after refuelling.
+// Keep the rotor turning at this spot through both service runs and the cancellation.
+private _parked = _h landAt [getPosWorld _h, "GET IN", 900, true];
+[_id, _parked, "setup: the helicopter accepts the ground stop at its parking spot"] call AIC_T_check;
 {
     _x params ["_v", "_g"];
     private _p = _spots select _forEachIndex;
