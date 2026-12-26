@@ -4,6 +4,7 @@
 // with the setting off; on, he fires, and the next time from another place. Who may not fire does not stand in the
 // vehicle's view for longer than AIC_TUBE_AIM s. (The scene is built so that the case comes about: when it does not,
 // that is a failure, nothing is left out)
+// open: F43
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "TUBES";
@@ -46,11 +47,12 @@ private _fnc_line = {
     params ["_eye", "_at", "_man", ["_but", objNull]];
     (lineIntersectsSurfaces [_eye, (AGLToASL _at) vectorAdd [0, 0, 1.5], _man, _but, true, 1, "VIEW", "FIRE"]) isEqualTo []
 };
-// (as AIC_fnc_launcherPosts looks: the nearest AIC_TUBE_TRY places round him, none far from his leader)
+// (as AIC_fnc_launcherPosts looks: the nearest AIC_TUBE_TRY places round him, more than 4 m from the one he fired from,
+// none far from his leader)
 private _fnc_places = {
     params ["_from"];
     private _all = [];
-    { _all append (([_x] call AIC_fnc_freePositions) select { _x distance2D _from < AIC_TUBE_WALK && { _x distance _from > 6 } && { _x distance2D (leader _g) < AIC_TUBE_LEAD } }) } forEach (nearestObjects [_from, ["House", "Building"], AIC_TUBE_WALK, true]);
+    { _all append (([_x] call AIC_fnc_freePositions) select { _x distance2D _from < AIC_TUBE_WALK && { _x distance _from > 4 } && { _x distance2D (leader _g) < AIC_TUBE_LEAD } }) } forEach (nearestObjects [_from, ["House", "Building"], AIC_TUBE_WALK, true]);
     private _order = [];
     { _order pushBack [_x distance2D _from, _forEachIndex] } forEach _all;
     _order sort true;

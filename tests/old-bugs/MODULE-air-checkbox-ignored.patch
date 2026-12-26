@@ -1,0 +1,19 @@
+ID: MODULE
+Player saw: Air support switched off in the general's module stays on.
+Repaired in: (none)
+Invented: yes
+Files: addons/main/functions/core/fn_moduleCommander.sqf
+
+diff --git a/addons/main/functions/core/fn_moduleCommander.sqf b/addons/main/functions/core/fn_moduleCommander.sqf
+index 024141f..4834bd6 100644
+--- a/addons/main/functions/core/fn_moduleCommander.sqf
++++ b/addons/main/functions/core/fn_moduleCommander.sqf
+@@ -55,7 +55,7 @@ private _settings = createHashMapFromArray [
+     ["loopInterval", [_logic, "LoopInterval", 30] call AIC_fnc_moduleAttr],
+     ["replanOnContact", [_logic, "ReplanOnContact", true] call AIC_fnc_moduleAttr],
+     ["useArtillery", [_logic, "UseArtillery", true] call AIC_fnc_moduleAttr],
+-    ["useAir", [_logic, "UseAir", true] call AIC_fnc_moduleAttr],
++    ["useAir", [_logic, "UseArtillery", true] call AIC_fnc_moduleAttr],
+     ["autoObjectives", [_logic, "AutoObjectives", true] call AIC_fnc_moduleAttr],
+     ["debugMarkers", [_logic, "DebugMarkers", false] call AIC_fnc_moduleAttr],
+     ["reportToPlayers", [_logic, "ReportToPlayers", true] call AIC_fnc_moduleAttr],

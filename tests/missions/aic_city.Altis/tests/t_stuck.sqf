@@ -51,6 +51,21 @@ sleep 2;
 [_c] call AIC_fnc_registerGroups;
 [_c] call AIC_fnc_updateGroups;
 { [_c, _x select 1, "DEFEND", _to, _base get "id", true] call AIC_fnc_issueOrder } forEach _trucks;
+// on the march along the road north of the air base, where vehicles held to the road
+// (forceFollowRoad) stood at [14599, 17000] and never got past it. Nobody helps them here:
+// the commander is not told of them. They set out now and drive while the trucks do
+private _march = [];
+{
+    (["B_APC_Wheeled_01_cannon_F", _x] call AIC_T_veh) params ["_m", "_g"];
+    [_g] call AIC_fnc_clearWaypoints;
+    [_g, true] call AIC_fnc_setMarch;
+    private _wp = _g addWaypoint [[14455, 17800, 0], 0];
+    _g setCurrentWaypoint _wp;
+    _march pushBack _m;
+} forEach [[14650, 16390, 0], [14620, 16370, 0]];
+private _tm = time;
+private _through = -1;
+
 private _helped = 0;
 private _t = time;
 private _arrived = [];
@@ -64,28 +79,15 @@ waitUntil {
         _said = _said + 1;
         diag_log text format ["AIC_TEST|%1|TRACE|t%2 %3", _id, round (time - _t), _trucks apply { format ["%1 km/h, %2 m from start, %3 m to go, wp %4, steps %5, dmg %6", round speed (_x select 0), round ((_x select 0) distance2D (_x select 2)), round ((_x select 0) distance2D (((_x select 0) getVariable ["AIC_vehPost", [_to]]) select 0)), currentWaypoint (_x select 1), ((_x select 0) getVariable ["AIC_jam", [0, 0, 0]]) select 2, (damage (_x select 0)) toFixed 2] }];
     };
-    count _arrived == count _trucks || { time - _t > 400 }
+    if (_through < 0 && { (_march findIf { (_x distance2D [14455, 17800, 0]) > 60 }) < 0 }) then { _through = time - _tm };
+    (count _arrived == count _trucks || { time - _t > 400 }) && { _through >= 0 || { time - _tm > 420 } }
 };
 [_id, count _arrived == count _trucks, format ["%1 of %2 trucks beside runway lights get to the base (%3 s, helped %4 times)", count _arrived, count _trucks, round (time - _t), _helped]] call AIC_T_check;
 [_id, (_trucks findIf { !alive (_x select 0) || { damage (_x select 0) > 0.3 } }) < 0, "none is damaged by it"] call AIC_T_check;
 { deleteVehicle _x } forEach _made;
-
-// on the march along the road north of the air base, where vehicles held to the road
-// (forceFollowRoad) stood at [14599, 17000] and never got past it. Nobody helps them here
-private _march = [];
-{
-    (["B_APC_Wheeled_01_cannon_F", _x] call AIC_T_veh) params ["_m", "_g"];
-    [_c] call AIC_fnc_registerGroups;
-    [_g] call AIC_fnc_clearWaypoints;
-    [_g, true] call AIC_fnc_setMarch;
-    private _wp = _g addWaypoint [[14455, 17800, 0], 0];
-    _g setCurrentWaypoint _wp;
-    _march pushBack _m;
-} forEach [[14650, 16390, 0], [14620, 16370, 0]];
-_t = time;
-waitUntil { sleep 2; (_march findIf { (_x distance2D [14455, 17800, 0]) > 60 }) < 0 || { time - _t > 420 } };
-[_id, (_march findIf { (_x distance2D [14455, 17800, 0]) > 60 }) < 0, format ["two on the march get through 1.5 km without help (%1 s, %2 m to go)", round (time - _t), _march apply { round (_x distance2D [14455, 17800, 0]) }]] call AIC_T_check;
+[_id, _through >= 0 && { _through <= 420 }, format ["two on the march get through 1.5 km without help (%1 s, %2 m to go)", round _through, _march apply { round (_x distance2D [14455, 17800, 0]) }]] call AIC_T_check;
 { deleteVehicleCrew _x; deleteVehicle _x } forEach _march;
+
 
 // in the streets of Kavala, where vehicles got stuck in the big battle: no clear ground, so on
 // the road, and farther along when it comes back to the same spot

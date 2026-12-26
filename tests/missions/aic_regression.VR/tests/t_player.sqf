@@ -3,6 +3,7 @@
 // him; F10: a marching squad he joins is released; F11: his group is not
 // split; F12: a helicopter he flies is no longer served by a supply truck; and
 // a squad whose player has gone is left alone for a while (he may be back)
+// needs: HC=1
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "PLAYER";

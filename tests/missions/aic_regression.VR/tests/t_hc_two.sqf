@@ -2,6 +2,7 @@
 // that comes late, and what becomes of squads, orders and posted men when one client drops out (it is really kicked).
 // (both are connected from the start; that one is late is only what AIC_fnc_hcBalance is told. What a client that
 // really joins late has got of the variables is not shown)
+// needs: HC=2
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "HCTWO";

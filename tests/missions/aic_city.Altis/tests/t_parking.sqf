@@ -89,36 +89,9 @@ private _usedSites = [];
 private _mixed = { private _s = _x; private _k = []; { if (_x == _s) then { _k pushBackUnique (switch (true) do { case (_forEachIndex < 3): { 0 }; case (_forEachIndex < 6): { 1 }; default { 2 } }) } } forEach _siteOf; count _k > 1 } count _usedSites;
 [_id, _mixed == 0, format ["no site is shared by light vehicles, trucks and armour (%1)", _siteOf]] call AIC_T_check;
 private _t0 = time;
-waitUntil { sleep 5; [_c] call AIC_fnc_monitorOrders; ({ ((_gd get hashValue _x) getOrDefault ["garrisonDone", false]) isEqualTo true } count _groups) == count _groups || { time - _t0 > 330 } };
-sleep 5;
-[_c] call AIC_fnc_monitorOrders;
-sleep 3;
-private _at = { alive _x && { (_x distance2D ((_x getVariable "AIC_vehPost") select 0)) < 20 } } count _vehs;
-[_id, _at >= (count _vehs) - 1, format ["%1 of %2 stand at their places after %3 s", _at, count _vehs, round (time - _t0)]] call AIC_T_check;
-[_id, (_vehs findIf { isOnRoad (getPosATL _x) || { [getPosATL _x, 15] call AIC_fnc_onRunway } }) < 0, "no vehicle stands on a road or a runway"] call AIC_T_check;
-private _straight = { private _d = (_x getVariable "AIC_vehPost") select 1; (abs (((getDir _x) - _d + 540) % 360 - 180)) < 12 } count _vehs;
-[_id, _straight >= (count _vehs) - 2, format ["%1 of %2 are parked straight", _straight, count _vehs]] call AIC_T_check;
-[_id, (_vehs findIf { !alive _x || { damage _x > 0.1 } || { ((vectorUp _x) select 2) < 0.9 } }) < 0, "none is damaged or tipped over"] call AIC_T_check;
-private _off = { !isEngineOn _x } count _vehs;
-[_id, _off >= (count _vehs) - 1, format ["%1 of %2 engines are off", _off, count _vehs]] call AIC_T_check;
-[_id, ([_vehs apply { getPosATL _x }] call _fnc_near) > 4, format ["the two nearest vehicles stand %1 m apart", ([_vehs apply { getPosATL _x }] call _fnc_near) toFixed 1]] call AIC_T_check;
+private _airDone = -1;
 
-// away and back: the same place
-private _g1 = _groups select 0;
-// (it may have been given another place meanwhile)
-private _was = +(((_vehs select 0) getVariable ["AIC_vehPost", [_spots select 0]]) select 0);
-[_c, _g1, "ATTACK", _af getPos [900, 200], "", true] call AIC_fnc_issueOrder;
-private _new = ["B_MRAP_01_F", _af getPos [430, 300]] call AIC_T_veh;
-sleep 1;
-[_c] call AIC_fnc_registerGroups;
-(_gd get hashValue (_new select 1)) set ["home", _baseId];
-[_c, _new select 1, "DEFEND", _af, _baseId, true] call AIC_fnc_issueOrder;
-[_id, (((_new select 0) getVariable ["AIC_vehPost", [[0, 0, 0]]]) select 0) distance2D _was > 1, "its place is kept while it is away"] call AIC_T_check;
-[_c, _g1, "DEFEND", _af, _baseId, true] call AIC_fnc_issueOrder;
-[_id, (((_vehs select 0) getVariable ["AIC_vehPost", [[0, 0, 0]]]) select 0) distance2D _was < 1, "back again it has the same place"] call AIC_T_check;
-{ { deleteVehicleCrew _x; deleteVehicle _x } forEach [_x] } forEach (_vehs + [_new select 0]);
-
-// --- trucks in a town and in a village, both at once --------------------------------------
+// --- trucks in a town and in a village, while those at the air base drive too ----------------
 private _both = [];
 {
     _x params ["_name", "_near", "_kinds", "_radius", "_n"];
@@ -146,22 +119,50 @@ private _both = [];
     ["Kavala", [3600, 13100, 0], ["NameCityCapital", "NameCity"], 500, 15],
     ["Village", [16584, 16104, 0], ["NameVillage"], 200, 3]
 ];
-// (over when two of three are in, and at their posts, at each and no new one for a minute: one now and then does not get there)
+// (one truck now and then does not get there; the air base's vehicles are waited for in the same loop)
 private _t1 = time;
 private _fnc_in = { params ["_trucks"]; { ((_gd get hashValue (_x select 1)) getOrDefault ["garrisonDone", false]) isEqualTo true } count _trucks };
 private _fnc_at = { params ["_trucks"]; { private _v = _x select 0; alive _v && { (_v distance2D ((_v getVariable ["AIC_vehPost", [[0, 0, 0]]]) select 0)) < 20 } } count _trucks };
-private _lastN = 0;
-private _lastAt = time;
 private _doneAt = [-1, -1];
 waitUntil {
     sleep 5;
     [_c] call AIC_fnc_monitorOrders;
     private _n = _both apply { [_x select 1] call _fnc_in };
     { if (_x == 3 && { (_doneAt select _forEachIndex) < 0 }) then { _doneAt set [_forEachIndex, time - _t1] } } forEach _n;
-    if ((_n select 0) + (_n select 1) != _lastN) then { _lastN = (_n select 0) + (_n select 1); _lastAt = time };
-    private _at = selectMin (_both apply { [_x select 1] call _fnc_at });
-    selectMin _n == 3 || { selectMin _n >= 2 && { _at >= 2 } && { time - _lastAt > 60 } } || { time - _t1 > 330 }
+    // (the check wants two of three at each: no longer than until both have them, parked and standing)
+    private _still = selectMin (_both apply { { private _v = _x select 0; alive _v && { (abs speed _v) < 1 } && { (_v distance2D ((_v getVariable ["AIC_vehPost", [[0, 0, 0]]]) select 0)) < 20 } } count (_x select 1) });
+    if (_airDone < 0 && { ({ ((_gd get hashValue _x) getOrDefault ["garrisonDone", false]) isEqualTo true } count _groups) == count _groups || { time - _t0 > 330 } }) then { _airDone = time - _t0 };
+    _airDone >= 0 && { (selectMin _n >= 2 && { _still >= 2 }) || { time - _t1 > 330 } }
 };
+// --- the air base, when its vehicles are in --------------------------------------
+sleep 5;
+[_c] call AIC_fnc_monitorOrders;
+sleep 3;
+private _at = { alive _x && { (_x distance2D ((_x getVariable "AIC_vehPost") select 0)) < 20 } } count _vehs;
+[_id, _at >= (count _vehs) - 1, format ["%1 of %2 stand at their places after %3 s", _at, count _vehs, round _airDone]] call AIC_T_check;
+[_id, (_vehs findIf { isOnRoad (getPosATL _x) || { [getPosATL _x, 15] call AIC_fnc_onRunway } }) < 0, "no vehicle stands on a road or a runway"] call AIC_T_check;
+private _straight = { private _d = (_x getVariable "AIC_vehPost") select 1; (abs (((getDir _x) - _d + 540) % 360 - 180)) < 12 } count _vehs;
+[_id, _straight >= (count _vehs) - 2, format ["%1 of %2 are parked straight", _straight, count _vehs]] call AIC_T_check;
+[_id, (_vehs findIf { !alive _x || { damage _x > 0.1 } || { ((vectorUp _x) select 2) < 0.9 } }) < 0, "none is damaged or tipped over"] call AIC_T_check;
+private _off = { !isEngineOn _x } count _vehs;
+[_id, _off >= (count _vehs) - 1, format ["%1 of %2 engines are off", _off, count _vehs]] call AIC_T_check;
+[_id, ([_vehs apply { getPosATL _x }] call _fnc_near) > 4, format ["the two nearest vehicles stand %1 m apart", ([_vehs apply { getPosATL _x }] call _fnc_near) toFixed 1]] call AIC_T_check;
+
+// away and back: the same place
+private _g1 = _groups select 0;
+// (it may have been given another place meanwhile)
+private _was = +(((_vehs select 0) getVariable ["AIC_vehPost", [_spots select 0]]) select 0);
+[_c, _g1, "ATTACK", _af getPos [900, 200], "", true] call AIC_fnc_issueOrder;
+private _new = ["B_MRAP_01_F", _af getPos [430, 300]] call AIC_T_veh;
+sleep 1;
+[_c] call AIC_fnc_registerGroups;
+(_gd get hashValue (_new select 1)) set ["home", _baseId];
+[_c, _new select 1, "DEFEND", _af, _baseId, true] call AIC_fnc_issueOrder;
+[_id, (((_new select 0) getVariable ["AIC_vehPost", [[0, 0, 0]]]) select 0) distance2D _was > 1, "its place is kept while it is away"] call AIC_T_check;
+[_c, _g1, "DEFEND", _af, _baseId, true] call AIC_fnc_issueOrder;
+[_id, (((_vehs select 0) getVariable ["AIC_vehPost", [[0, 0, 0]]]) select 0) distance2D _was < 1, "back again it has the same place"] call AIC_T_check;
+{ { deleteVehicleCrew _x; deleteVehicle _x } forEach [_x] } forEach (_vehs + [_new select 0]);
+
 {
     _x params ["_name", "_trucks"];
     private _after = _doneAt select _forEachIndex;

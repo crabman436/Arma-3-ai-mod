@@ -29,6 +29,10 @@ jobs:
         run: python3 tests/lint-sqf.py
       - name: Test the linter (does it still find what it is there for?)
         run: python3 tests/test-lint.py
+      - name: Test the test loop (docs/TESTING.md)
+        run: python3 tests/test-loop.py
+      - name: Do the old bugs still fit? (tests/old-bugs)
+        run: python3 tests/prove.py --no-game
 
   hemtt:
     name: HEMTT check & build

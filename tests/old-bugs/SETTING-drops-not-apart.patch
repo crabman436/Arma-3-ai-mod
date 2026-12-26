@@ -1,0 +1,19 @@
+ID: F30
+Player saw: All trucks set their squads down at one drop point, where one mortar volley hits them.
+Repaired in: ed0c4dbeb
+Invented: no
+Files: addons/main/functions/core/fn_defaultSettings.sqf
+
+diff --git a/addons/main/functions/core/fn_defaultSettings.sqf b/addons/main/functions/core/fn_defaultSettings.sqf
+index a25e888..2c24a4b 100644
+--- a/addons/main/functions/core/fn_defaultSettings.sqf
++++ b/addons/main/functions/core/fn_defaultSettings.sqf
+@@ -203,7 +203,7 @@ createHashMapFromArray [
+     ["dropBehind", true],
+     // vehicles set squads down apart from each other, out of the enemy's view if they can, and not where
+     // shells have just killed men of ours: one on its way there stops short (AIC_fnc_dropApart, AIC_fnc_dropShort)
+-    ["dropsApart", true],
++    ["dropsApart", false],
+     // the enemy's main base is known from the map, not who is in it: lookouts, ambushes and guns look that
+     // way from the start, and nobody drives past it (AIC_fnc_enemyBases)
+     ["knowEnemyBases", true],

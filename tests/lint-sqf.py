@@ -33,6 +33,8 @@ Checks:
  28. Code that copies group flags (`AIC_noDynSim`, `AIC_noCache`, `AIC_keep`, `AIC_noHC`, `AIC_hold`) to a group made from another one copies all of them.
  29. Every `tests/missions/*/tests/t_*.sqf` is named in the README.
  44. A function that goes through the groups and gives orders asks `AIC_fnc_mayTake` (a group told to stay, `AIC_hold`), or stands in STAYS_ASKED with the reason why not. So does everybody in PICKS_SOMEBODY. Only READS_HOLD reads `AIC_hold` itself.
+ 45. `AIC_T_sitCycle` (tests/missions/common/situation.sqf) plans with the same steps as `fn_commanderCycle.sqf`, in the
+     same order.
 """
 
 from __future__ import annotations
@@ -2105,6 +2107,75 @@ def check_tests_in_readme(repo: pathlib.Path) -> list[str]:
     ]
 
 
+def check_settings_in_readme(repo: pathlib.Path, default_settings: dict[str, str]) -> list[str]:
+    """The README's table and the code name the same defaults. The tests switch on what they test, so none of them
+    sees a setting whose default was changed by accident."""
+    told: dict[str, str] = {}
+    for name, value in re.findall(r"^\|\s*`(\w+)`\s*\|\s*([^|]*?)\s*\|", (repo / "README.md").read_text(encoding="utf-8"), re.M):
+        if name in default_settings:
+            told.setdefault(name, value)
+    out = []
+    for name, value in default_settings.items():
+        if name not in told:
+            out.append(f"README.md: the setting `{name}` is missing in the table of settings")
+        elif re.sub(r"[`\"' ]", "", told[name]) != re.sub(r"[`\"' ]", "", value):
+            out.append(f"README.md: the default of `{name}` is {told[name]} there, but {value} in fn_defaultSettings.sqf")
+    return out
+
+
+def check_tests_have_a_time(repo: pathlib.Path) -> list[str]:
+    """A test without a time counts as a long one: quick and merge would leave it out without a word."""
+    rows = (repo / "tests" / "minutes.tsv").read_text(encoding="utf-8").splitlines()
+    timed = {row.split("\t")[0] for row in rows if re.match(r"t_\w+\t\d", row)}
+    return [
+        f"{path.relative_to(repo).as_posix()}: no time in tests/minutes.tsv, so quick and merge leave it out "
+        "(python tests/loop.py --only <test> --measure, or a line with a good guess)"
+        for path in sorted(repo.glob("tests/missions/*/tests/t_*.sqf"))
+        if path.stem not in timed
+    ]
+
+
+def check_open_tests(repo: pathlib.Path) -> list[str]:
+    """A test that quick and merge leave out ("// open: F44") names an entry of the tracker that is still open."""
+    tracker = (repo / "docs" / "REVIEW_TRACKER.md").read_text(encoding="utf-8")
+    status = dict(re.findall(r"^### (F\d+) ·.*?^\| Status \| (\w+) \|", tracker, re.M | re.S))
+    out = []
+    for path in sorted(repo.glob("tests/missions/*/tests/t_*.sqf")):
+        known = re.search(r"(?m)^//[ \t]*open:[ \t]*(\S*)", path.read_text(encoding="utf-8"))
+        if known and status.get(known[1]) not in ("OPEN", "IN_PROGRESS", "NEEDS_REPRO"):
+            out.append(
+                f"{path.relative_to(repo).as_posix()}: `// open: {known[1]}`, but docs/REVIEW_TRACKER.md has "
+                f"{'no such entry' if known[1] not in status else 'it as ' + status[known[1]]}: take the line out, so that quick and merge run the test"
+            )
+    return out
+
+
+def check_situation_cycle(repo: pathlib.Path) -> list[str]:
+    """The saved battle situations plan with the steps of AIC_fnc_commanderCycle, in the same order."""
+    here = "tests/missions/common/situation.sqf"
+    copy = repo / here
+    if not copy.is_file():
+        return []
+    # (looks for enemies, asks outside, hands groups away: a situation has what was recorded)
+    left_out = {"gatherIntel", "jevAdvisor", "hcBalance"}
+
+    def steps(path: pathlib.Path, start: str, call: str) -> list[str]:
+        text = lex_sqf(path.read_text("utf-8-sig"), str(path))[0]
+        text = text[text.index(start):]
+        found = re.findall(call, text)
+        return [f for f in found[:found.index("allocateForces") + 1] if f not in left_out]
+
+    try:
+        mod = steps(repo / "addons/main/functions/core/fn_commanderCycle.sqf", "AIC_fnc_registerGroups", r"\[_cmd[^\]]*\] call AIC_fnc_(\w+)")
+        ours = steps(copy, "AIC_T_sitCycle = {", r"\[_c\b[^\]]*\] call AIC_fnc_(\w+)")
+    except (ValueError, OSError) as problem:
+        return [f"{here}: check 45 cannot find the planning steps ({problem})"]
+    mod = ["registerGroups"] + mod if mod[:1] != ["registerGroups"] else mod
+    if mod == ours:
+        return []
+    return [f"{here}: check 45: AIC_T_sitCycle plans with other steps than fn_commanderCycle.sqf: there {mod}, here {ours}"]
+
+
 def check_markdown_links(repo: pathlib.Path) -> list[str]:
     errors: list[str] = []
 
@@ -2169,7 +2240,11 @@ def main() -> int:
     errors.extend(check_mission_wiring(REPO))
     errors.extend(check_markdown_links(REPO))
     errors.extend(check_tests_in_readme(REPO))
+    errors.extend(check_tests_have_a_time(REPO))
+    errors.extend(check_settings_in_readme(REPO, default_settings))
+    errors.extend(check_open_tests(REPO))
     errors.extend(check_stays_lists(REPO))
+    errors.extend(check_situation_cycle(REPO))
     bash_errs, bash_warns = check_bash_syntax(REPO)
     errors.extend(bash_errs)
     warnings.extend(bash_warns)

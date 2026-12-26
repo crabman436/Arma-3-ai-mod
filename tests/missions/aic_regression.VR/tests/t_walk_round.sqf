@@ -93,15 +93,25 @@ private _off2 = (waypointPosition [_pair, currentWaypoint _pair]) distance2D ([3
 deleteGroup _pair;
 
 // --- 2. what it costs: 45 orders, twelve held places, and the worst case: no way round for any of them.
-// (each in one piece: a script of its own gets 3 ms a frame, and the clock would count the frames in between)
+// (each in one piece: a script of its own gets 3 ms a frame, and the clock would count the frames in between. The best of
+// five: other programs on the PC, or other test servers, make a single run take twice as long)
 private _twelve = [];
 for "_i" from 0 to 11 do { _twelve pushBack [_z vectorAdd [-3000 + 550 * _i, 500 * (_i % 3), 0], 500] };
-private _t = diag_tickTime;
-isNil { for "_i" from 1 to 45 do { [_on, _z vectorAdd [40 * _i, 3000, 0], _z vectorAdd [20 * _i, -3000, 0], "", [_twelve]] call AIC_fnc_footWay } };
-private _round = 1000 * (diag_tickTime - _t);
-_t = diag_tickTime;
-isNil { for "_i" from 1 to 45 do { [_on, _z vectorAdd [40 * _i, 3000, 0], _z vectorAdd [3000, 3000, 0], "", [_twelve]] call AIC_fnc_footWay } };
-private _clear = 1000 * (diag_tickTime - _t);
+private _round = 1e6;
+private _clear = 1e6;
+private _t = 0;
+for "_try" from 1 to 5 do {
+    isNil {
+        _t = diag_tickTime;
+        for "_i" from 1 to 45 do { [_on, _z vectorAdd [40 * _i, 3000, 0], _z vectorAdd [20 * _i, -3000, 0], "", [_twelve]] call AIC_fnc_footWay };
+        _round = _round min (1000 * (diag_tickTime - _t));
+    };
+    isNil {
+        _t = diag_tickTime;
+        for "_i" from 1 to 45 do { [_on, _z vectorAdd [40 * _i, 3000, 0], _z vectorAdd [3000, 3000, 0], "", [_twelve]] call AIC_fnc_footWay };
+        _clear = _clear min (1000 * (diag_tickTime - _t));
+    };
+};
 _t = diag_tickTime;
 isNil { for "_i" from 1 to 45 do { [_on, AIC_FOOT_OFF] call AIC_fnc_enemyPlaces } };
 private _ask = 1000 * (diag_tickTime - _t) / 45;

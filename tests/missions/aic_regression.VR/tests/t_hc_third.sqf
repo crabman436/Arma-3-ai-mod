@@ -7,6 +7,7 @@
 //    squad is there, and the client has the point as its waypoint
 // 4. a squad on the client that marches gets into the truck that came after it, all of them
 // 4 minutes at most
+// needs: HC=1
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "HCTHIRD";

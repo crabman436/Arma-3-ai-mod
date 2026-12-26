@@ -24,6 +24,15 @@ private _fnc_settle = {
     round (time - _t)
 };
 private _fnc_posts = { (units _g) select { (_x getVariable ["AIC_garrisonSpot", []]) isNotEqualTo [] } };
+// (the first walk into the posts is not the point, t_arrive is about that: after 10 s, set out, each is put at the
+// position he was given; the walks back after an alarm are walked)
+[_c] call AIC_fnc_updateGroups;
+[_c] call AIC_fnc_monitorOrders;
+sleep 10;
+{
+    private _p = _x getVariable ["AIC_garrisonPos", []];
+    if (_p isNotEqualTo [] && { (_x distance2D _p) > 3 }) then { _x setPosATL _p };
+} forEach units _g;
 private _s = call _fnc_settle;
 private _before = count (call _fnc_posts);
 [_id, _before >= 6, format ["the squad holds the place (%1 men at their posts after %2 s)", _before, _s]] call AIC_T_check;
@@ -39,7 +48,12 @@ private _far = [];
 _off apply { _far pushBack 0 };
 private _t = time;
 private _fast = 0;
-while { time - _t < 240 } do {
+// (until everything looked for has been seen, for 100 s at least so that the pace says something; 240 s at most)
+private _fnc_seen = {
+    time - _t >= 100 && { count _sat >= 2 } && { ({ _x > 60 } count _far) >= 2 }
+        && { private _m = _sat select 0; ({ (_x distance2D _m) < 6 } count _sat) >= 2 }
+};
+while { time - _t < 240 && { !(call _fnc_seen) } } do {
     sleep 3;
     {
         if ((animationState _x) find "sit" >= 0) then { _sat pushBackUnique _x };

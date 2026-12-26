@@ -1,0 +1,19 @@
+ID: SCRIPT
+Player saw: A fire mission at a target out of the guns' range ends in a script error on the screen.
+Repaired in: (none)
+Invented: yes
+Files: addons/main/functions/support/fn_fireMission.sqf
+
+diff --git a/addons/main/functions/support/fn_fireMission.sqf b/addons/main/functions/support/fn_fireMission.sqf
+index 9ddb044..aee737a 100644
+--- a/addons/main/functions/support/fn_fireMission.sqf
++++ b/addons/main/functions/support/fn_fireMission.sqf
+@@ -195,7 +195,7 @@ private _usedMag = "";
+ } forEach _guns;
+ 
+ if (_fired == 0) exitWith {
+-    ["fireMission (%1): target %2 out of range of %3 or no %4 ammo", [_side, mapGridPosition _target, groupId _group, _kind]] call AIC_fnc_log;
++    ["fireMission (%1): target %2 out of range of %3 or no %4 ammo", [_side, mapGridPosition _aim, groupId _group, _kind]] call AIC_fnc_log;
+     false
+ };
+ 

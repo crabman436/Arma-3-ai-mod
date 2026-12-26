@@ -3,6 +3,7 @@
 // before after another order and with a new crew; a crew that is outside when its vehicle is
 // destroyed in the workshop is under command again too; no tow starts with
 // enemies near the tower, and on its way home only enemies ahead of it end one; a crew on a headless client is fetched and stays (runner HC=1)
+// needs: HC=1 (part)
 #include "\z\aic\addons\main\script_component.hpp"
 private _id = "TOWENDS";
 private _c = [west, []] call AIC_T_cmd;

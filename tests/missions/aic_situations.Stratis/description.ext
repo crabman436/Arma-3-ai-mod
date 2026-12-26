@@ -1,0 +1,5 @@
+// AIC saved battle situations: run on a dedicated server with -autoInit (see tests/run-arma-tests.sh)
+onLoadName = "AIC situations";
+respawn = 0;
+disabledAI = 1;
+enableDebugConsole = 0;

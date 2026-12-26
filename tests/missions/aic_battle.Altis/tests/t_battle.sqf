@@ -7,7 +7,8 @@
 // Numbers, not verdicts: "AIC_TEST|BATTLE|RESULT|<name>|<value>" lines to compare
 // one version with the next; only what must never happen is a check.
 // Rows every 60 s: "AIC_TEST|SOAKSTAT|...". Give it time (SOAK=2700): the way
-// to Kavala is 11.7 km.
+// to Kavala is 11.7 km. The watcher (common/watch.sqf) ends it at the first sign of
+// trouble, so a short run is worth something too.
 private _id = "BATTLE";
 private _tFile = time;
 private _dur = missionNamespace getVariable ["AIC_T_SOAK", 2700];
@@ -46,6 +47,8 @@ private _tStart = time;
 private _cw = [west, createHashMapFromArray [["aggression", 1], ["jevEnabled", false]]] call AIC_fnc_createCommander;
 private _ci = [independent, createHashMapFromArray [["aggression", 0], ["autoObjectives", false], ["jevEnabled", false]]] call AIC_fnc_createCommander;
 private _cmds = [_cw, _ci];
+call compile preprocessFileLineNumbers "watch.sqf";
+private _watch = [_cmds] call AIC_T_watch;
 ["create_commanders_ms", round ((diag_tickTime - _tick0) * 1000)] call _fnc_result;
 
 // the groups each commander has from the start: these are followed (squads
@@ -216,8 +219,11 @@ waitUntil {
             [format ["defender_squads_stacked_%1min", _min], format ["%1 of %2", _def select 6, _def select 7]] call _fnc_result;
         };
     };
-    (time - _tFile) > (_dur + 60)
+    (time - _tFile) > (_dur + 60) || { _watch get "stopped" }
 };
+_watch call AIC_T_watchStop;
+// (stopped before the first sample)
+if (_fps isEqualTo []) then { _fps pushBack diag_fps };
 
 // --- the numbers -------------------------------------------------------------------
 removeMissionEventHandler ["EntityKilled", _killLog];

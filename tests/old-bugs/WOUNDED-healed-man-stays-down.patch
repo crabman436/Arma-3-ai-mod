@@ -1,0 +1,63 @@
+ID: WOUNDED
+Player saw: A wounded man whom you heal stays lying down.
+Repaired in: c8393cdc6
+Invented: no
+Files: addons/main/functions/groups/fn_manUp.sqf, addons/main/functions/groups/fn_woundedCycle.sqf
+
+diff --git a/addons/main/functions/groups/fn_manUp.sqf b/addons/main/functions/groups/fn_manUp.sqf
+index 7d8e495..1f5abb6 100644
+--- a/addons/main/functions/groups/fn_manUp.sqf
++++ b/addons/main/functions/groups/fn_manUp.sqf
+@@ -15,8 +15,6 @@
+  *   1: HASHMAP - entry of the commander's "wounded" list
+  *   2: NUMBER  - (optional) damage he keeps, default 0
+  *   3: GROUP   - (optional) the squad of the man who got him up
+- *   4: BOOL    - (optional) with no squad near by he gets up all the same, in
+- *                a group of his own, default false
+  *
+  * Returns:
+  *   BOOL - true when he is back in a squad
+@@ -25,7 +23,7 @@
+  *   [_cmd, _entry, 0.3] call AIC_fnc_manUp;
+  */
+ 
+-params [["_cmd", createHashMap, [createHashMap]], ["_entry", createHashMap, [createHashMap]], ["_dmg", 0, [0]], ["_by", grpNull, [grpNull]], ["_alone", false, [false]]];
++params [["_cmd", createHashMap, [createHashMap]], ["_entry", createHashMap, [createHashMap]], ["_dmg", 0, [0]], ["_by", grpNull, [grpNull]]];
+ 
+ private _u = _entry getOrDefault ["unit", objNull];
+ if (!isServer || {isNull _u} || {!alive _u}) exitWith {false};
+@@ -49,7 +47,6 @@ if (isNull _group || {(_group call _near) > 600}) then {
+         };
+     } forEach _groupData;
+ };
+-if (isNull _group && {_alone}) then {_group = createGroup [_cmd getOrDefault ["side", side _u], true]};
+ if (isNull _group) exitWith {false};
+ 
+ _u setDamage _dmg;
+diff --git a/addons/main/functions/groups/fn_woundedCycle.sqf b/addons/main/functions/groups/fn_woundedCycle.sqf
+index cf55a9a..ffa3ba4 100644
+--- a/addons/main/functions/groups/fn_woundedCycle.sqf
++++ b/addons/main/functions/groups/fn_woundedCycle.sqf
+@@ -9,8 +9,6 @@
+  *     STABLE - bandaged, but only a medic, a truck or a base can help him.
+  *              After AIC_WOUND_WAIT s without one he dies.
+  *     ABOARD - in a truck on the way to a base.
+- *   One whom somebody else heals (a player, Zeus, a script: his damage goes
+- *   down, entry key "hurt" is the highest seen) gets up at once.
+  *   1. A medic within AIC_WOUND_HELP m gets him on his feet, else anybody
+  *      of his side stops the bleeding; own squad first, not while the
+  *      helper's squad was hit in the last AIC_WOUND_CALM s. A bleeding man
+@@ -207,13 +205,6 @@ private _alone = [];
+         };
+         continue;
+     };
+-    // somebody who does not ask us has healed him (nothing here lowers the damage of a man who stays down)
+-    private _hurt = (damage _u) max (_e getOrDefault ["hurt", 0]);
+-    _e set ["hurt", _hurt];
+-    if (_state in ["BLEED", "STABLE"] && {(damage _u) < _hurt - 0.01} && {[_cmd, _e, damage _u, grpNull, true] call AIC_fnc_manUp}) then {
+-        ["%1: a wounded man of %2 was treated by somebody else at %3, he is up again", [_side, _e get "squad", mapGridPosition _u]] call AIC_fnc_log;
+-        continue;
+-    };
+     if (_state isEqualTo "TREAT") then {
+         if ((_now - (_e getOrDefault ["treatAt", _now])) > 240) then {_e set ["state", "BLEED"]};
+         continue;

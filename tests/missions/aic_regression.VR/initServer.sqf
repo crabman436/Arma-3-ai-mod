@@ -83,6 +83,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_hunt.sqf",
     "tests\t_early_alarm.sqf",
     "tests\t_sentry_news.sqf",
+    "tests\t_hidden_shooter.sqf",
     "tests\t_alarm_help.sqf",
     "tests\t_keep_guns.sqf",
     "tests\t_mortar_crew.sqf",
@@ -157,6 +158,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_flee_on.sqf",
     "tests\t_crew_lost.sqf",
     "tests\t_crew_seats.sqf",
+    "tests\t_air_seats.sqf",
     "tests\t_crew_vehicle.sqf",
     "tests\t_crew_shot.sqf",
     "tests\t_held_driver.sqf",
@@ -166,5 +168,6 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_asks_again.sqf",
     "tests\t_rally_intel.sqf",
     "tests\t_zeus_men.sqf",
+    "tests\t_watch.sqf",
     "tests\t_soak.sqf"
 ]] call AIC_T_run;

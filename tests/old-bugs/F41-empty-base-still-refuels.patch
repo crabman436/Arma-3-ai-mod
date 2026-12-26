@@ -1,0 +1,45 @@
+ID: F41
+Player saw: A base that has run out of fuel still refuels every vehicle at its service point.
+Repaired in: 67f58148f
+Invented: no
+Files: addons/main/functions/logistics/fn_fortifyCycle.sqf
+
+diff --git a/addons/main/functions/logistics/fn_fortifyCycle.sqf b/addons/main/functions/logistics/fn_fortifyCycle.sqf
+index 9a4b612fe..56acbc289 100644
+--- a/addons/main/functions/logistics/fn_fortifyCycle.sqf
++++ b/addons/main/functions/logistics/fn_fortifyCycle.sqf
+@@ -68,9 +68,7 @@
+         (AIC_fnc_baseStock, setting "limitedSupplies"): a quarter of a filling
+         for a whole tank, a whole repair or a rearmed vehicle, as in
+         AIC_fnc_resupplyCycle; what the store does not have is not given, and
+-        nobody is sent to the point for it (key "serviceHas"). The game's own
+-        filling of what stands there is taken out: from a tank it would refuel
+-        whoever is next to it, without end.
++        nobody is sent to the point for it (key "serviceHas").
+         Ammunition from a store only for a vehicle that is short of it
+         (AIC_fnc_vehicleNeeds with top up: less than nine tenths left, or less
+         than AIC_SUPPLY_AMMO_LOW within AIC_TOPUP_PAUSE s of the last time), so
+@@ -400,21 +398,14 @@ if (_start) exitWith { _made };
+     private _sp = _fort getOrDefault ["service", []];
+     if ([_sp] call _fnc_valid) then {
+         private _has = createHashMap;
+-        private _store = (_obj getOrDefault ["isBase", false]) isEqualTo true && { ([_cmd, "limitedSupplies"] call AIC_fnc_getSetting) isEqualTo true };
+         {
+             if (alive _x) then {
+                 private _t = typeOf _x;
+                 private _item = ((_fort get "items") select { (_x select 0) isEqualTo "SERVICE" && { (_x select 1) isEqualTo _t } }) param [0, []];
+-                if (_item isEqualTo []) then { continue };
+-                _has set [_item select 4, true];
+-                if (!_store) then { continue };
+-                // (as for the stacks of AIC_fnc_depotCycle: only the store gives)
+-                private _o = _x;
+-                { _x params ["_holds", "_set"]; if (_holds > 0) then { [_o, _set, 0] call AIC_fnc_do; }; } forEach [
+-                    [getAmmoCargo _o, "setAmmoCargo"], [getFuelCargo _o, "setFuelCargo"], [getRepairCargo _o, "setRepairCargo"]
+-                ];
++                if (_item isNotEqualTo []) then { _has set [_item select 4, true]; };
+             };
+         } forEach ((_fort getOrDefault ["objects", []]) select { !isNull _x && { (_x distance2D _sp) < 20 } });
++        private _store = (_obj getOrDefault ["isBase", false]) isEqualTo true && { ([_cmd, "limitedSupplies"] call AIC_fnc_getSetting) isEqualTo true };
+         // (AIC_fnc_supplyPoints sends vehicles that need something here: not for what the store has run out of)
+         _fort set ["serviceHas", (keys _has) select { !_store || { ([_cmd, _obj, toLowerANSI _x, 0] call AIC_fnc_baseStock) >= 0.25 } }];
+         if (count _has > 0) then {

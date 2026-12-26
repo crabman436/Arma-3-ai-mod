@@ -11,6 +11,7 @@
 // 6. a truck leaves without the last man of a squad on the client, as it does with one on the server: the squad
 //    stays the client's and stays aboard, only that man comes over
 // 7. INFO only: how many of those who sit in a vehicle get out when their group changes its owner
+// needs: HC=1
 #include "\z\aic\addons\main\script_component.hpp"
 
 private _id = "HCSTEPS";

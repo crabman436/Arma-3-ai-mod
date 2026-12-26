@@ -47,6 +47,9 @@ sleep 0.5;
 private _fnc_ready = {
     params ["_groups", ["_owner", west], ["_since", 700], ["_assault", ""]];
     _set set ["backInTheFight", true];
+    // (the trucks AIC_fnc_findTransport found for the same squad less than 5 s ago: none was free then, and by the clock of this case
+    // that is long past. Without this the last case is red whenever the squad of four was the last one to ask before)
+    _c deleteAt "transportPool";
     { _c set _x } forEach [["knownEnemies", []], ["threats", []], ["orderQueue", []]];
     { _y deleteAt "recover" } forEach _gd;
     { _town set _x } forEach [["owner", _owner], ["prevOwner", [west, east] select (_owner isEqualTo west)], ["takenTime", [-1e6, time - 300] select (_owner isEqualTo west)]];

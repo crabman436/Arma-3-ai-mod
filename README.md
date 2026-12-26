@@ -3146,6 +3146,13 @@ mod.cpp
 
 ### Regression tests and static checks
 
+**Every change is tested the same way, with one command**
+([docs/TESTING.md](docs/TESTING.md)): `python tests/loop.py` after every change,
+`python tests/loop.py merge` before a merge, `python tests/loop.py full`
+overnight or before a release. It runs the static checks and, on a test server
+that stays on, the tests the change needs. The rest of this section says what
+the checks and tests are.
+
 Static checks (`python3 tests/lint-sqf.py`, also run in CI via
 `.github/workflows/sqf-and-hemtt.yml`) validate balanced delimiters/quotes,
 1:1 `CfgFunctions.hpp` registration, `private` scoping, headers, `AIC_fnc_do`
@@ -3157,12 +3164,15 @@ section, and
 `python3 tests/check-missions.py` lets HEMTT parse the scripts, `mission.sqm` and
 `description.ext` of the test missions as well.
 
-`python tests/choose-tests.py --base <branch>` names the tests a change needs,
-the most telling first, within 30 minutes (`--minutes`); `tests/README.md` is
+`tests/choose-tests.py` is what `tests/loop.py` takes its tests from. By itself
+(`--base <branch>`) it names the tests a change needs, the most telling first,
+within 30 minutes (`--minutes`); `tests/README.md` is
 the table of all tests with their minutes and what they cover (written by
 `--table`, not by hand).
 
-`tests/run-arma-tests.sh` (Git Bash on Windows) runs `hemtt check` and
+`tests/run-arma-tests.sh` (Git Bash on Windows) is the ordinary run with a new
+server for every mission; the loop uses it for tests with headless clients or
+other mods. It runs `hemtt check` and
 `hemtt build`, starts a local dedicated server (`arma3server_x64.exe -autoInit`)
 for each mission in `MISSIONS` (default: `aic_regression.VR`,
 `aic_scenarios.Stratis`, `aic_city.Altis`, and `aic_airlift.Tanoa`), and reports
@@ -3190,6 +3200,7 @@ from the RPT:
   `t_crew_vehicle` (they man an empty vehicle at the base before a squad gives men for it), `t_crew_shot` (a vehicle that waited for its driver drives again when he went down on the way),
   `t_held_driver` (the driver of a parked vehicle can walk when he has got out, and gets in again),
   `t_crew_seats` (which seats are the crew's: a dead commander is replaced, and a squad never gets his seat),
+  `t_air_seats` (nobody changes seats in a helicopter that has lifted off),
   `t_fall_back` (squads beaten in the same fight fall back together), `t_back_in_fight` (squads that are fit again, or whose town has fallen, do not go home),
   `t_teams_home` (men sent out from their squad who have had enough go back to it), `t_asks_again` (men off duty and men who search a house go along when their squad gets a new order),
   `t_rally_intel`, field glasses (`t_scan`), a cycle with time of its own (`t_own_time`), the opening (`t_opening`), a large army (`t_army`), squads told to hold (`t_hold_post`, `t_hold_block`), operations
@@ -3244,7 +3255,7 @@ from the RPT:
   wait for the scout of their main attack (`t_main_squads`),
   an armed car in a base (`t_hunt`),
   an alarm that comes before the attack (`t_early_alarm`), for what the sentries see and not for what they
-  remember (`t_sentry_news`), and the help that
+  remember (`t_sentry_news`; one who shoots unseen: `t_hidden_shooter`), and the help that
   sets out with it (`t_alarm_help`),
   guns that stay manned (`t_keep_guns`), a mortar that gets another crew (`t_mortar_crew`), a place that keeps its posts when it
   sends squads away (`t_keep_posts`),
@@ -3310,6 +3321,13 @@ from the RPT:
   armies meet and somebody attacks (`t_play`, give it `SOAK=2400`). Nobody dies and
   nothing is wrecked by what the mod puts up; guns stand upright where they were
   planned and are manned (`t_nothing_blows_up`, also in `aic_city.Altis`; run it alone).
+- `tests/missions/aic_situations.Stratis`: moments of real battles, built up again
+  in seconds, and what the generals order then: the first cycle of a small battle
+  (`t_sit_small_start`), its scout on the way to the main attack (`t_sit_main_scout`),
+  and one side clearly stronger after the first fight (`t_sit_take_base`, skipped
+  while F38 is open). The recordings are in `tests/situations`.
+- The battle watcher (`tests/missions/common/watch.sqf`) ends a test battle at the
+  first sign of trouble and says what it saw; `t_watch` in `aic_regression.VR` checks it.
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from
   Tanoa's main airport to the farthest airfield, delivered with their orders,
   and the plane turned around (`t_airlift`).

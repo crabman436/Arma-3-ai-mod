@@ -2,6 +2,7 @@
 // client, the commander's commands reach it (AIC_fnc_do), its events come back
 // (AIC_fnc_hcAttach -> AIC_fnc_groupEvent) and so does what it sees
 // (AIC_fnc_hcLoop -> AIC_fnc_hcReport, AIC_fnc_gatherIntel, AIC_fnc_nearestEnemy)
+// needs: HC=1
 private _id = "HC";
 if ((missionNamespace getVariable ["AIC_T_HC", 0]) < 1) exitWith { [_id, "no headless client in this run (HC=0)"] call AIC_T_skip; };
 private _n = [] call AIC_T_waitHC;

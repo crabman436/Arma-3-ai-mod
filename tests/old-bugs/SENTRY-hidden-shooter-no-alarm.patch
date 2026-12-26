@@ -1,0 +1,44 @@
+ID: SENTRY
+Player saw: An enemy who shoots at a place without being seen again raises no alarm.
+Repaired in: c5cf48529
+Invented: no
+Files: addons/main/functions/orders/fn_sentryWatch.sqf
+
+diff --git a/addons/main/functions/orders/fn_sentryWatch.sqf b/addons/main/functions/orders/fn_sentryWatch.sqf
+index c1475f8..b521d31 100644
+--- a/addons/main/functions/orders/fn_sentryWatch.sqf
++++ b/addons/main/functions/orders/fn_sentryWatch.sqf
+@@ -8,10 +8,10 @@
+  *   sentry, AIC_fnc_hcKnown). The first target
+  *   a sentry has recognised as a hostile side raises the alarm for the
+  *   place the group defends (AIC_fnc_raiseAlarm). One alarm per place per AIC_ALARM_REPEAT seconds.
+- *   It has to be news: in the last AIC_SENTRY_FRESH s a man of the group saw him or
+- *   was shot at by him, and that since the place's last alarm, or no alarm has been
+- *   about him yet. An enemy they only remember is none, nor is a vehicle with
+- *   nobody alive in it. One they know of but never saw (heard, or told of) rings once.
++ *   It has to be news: seen by a man of the group since the place's last alarm
++ *   and in the last AIC_SENTRY_FRESH s. An enemy they remember and nobody sees
++ *   any more is none, nor is a vehicle with nobody alive in it. One they know of
++ *   but never saw (heard, or told of) rings once.
+  *   A group without a place (gathering or resting in the field) raises it for
+  *   its home only while it stands there.
+  *
+@@ -63,16 +63,8 @@ private _since = 3 + ((_obj getOrDefault ["alarmTime", -1e6]) max (_obj getOrDef
+ private _heard = _obj getOrDefault ["alarmHeard", []];
+ private _fnc_news = {
+     params ["_target", "_when", "_here"];
+-    private _fnc_new = {_this > 0 && {(time - _this) < AIC_SENTRY_FRESH} && {_this > _since || {!(_target in _heard)}}};
+-    if (_when call _fnc_new) exitWith {true};
+-    // (another man of the group saw him, or he shoots at one from where nobody sees him)
+-    if (_here) then {
+-        {
+-            private _k = _x targetKnowledge _target;
+-            _when = _when max (_k select 2) max (_k select 3);
+-        } forEach units _group;
+-    };
+-    if (_when > 0) exitWith {_when call _fnc_new};
++    if (_when <= 0 && {_here}) then {_when = selectMax ((units _group) apply {(_x targetKnowledge _target) select 2})};
++    if (_when > 0) exitWith {_when > _since && {(time - _when) < AIC_SENTRY_FRESH}};
+     !(_target in _heard)
+ };
+ private _foundKeys = [];
