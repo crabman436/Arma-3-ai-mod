@@ -13,10 +13,15 @@
  *   to the side when something is in the way. When the point is given up
  *   meanwhile (the enemy is near it) he goes on to another one; without one,
  *   or when his squad drives off or falls back, he puts the man down.
- *   He gives up when he is hit himself, or cannot get there in 60 s. One who
+ *   He gives up when he is hit himself, or is not there in 60 s and has not got
+ *   on for AIC_WOUND_STALL s (no nearer, and no AIC_WOUND_STEP m from where he
+ *   was: the way round a built-up area leads away from the man for a while),
+ *   after three times as long in any case. One who
  *   comes from farther away (AIC_fnc_woundedSearch) runs (AIC_fnc_postRun), has
- *   half a second for every metre, and turns round when his squad drives off
- *   or falls back. A new order calls everybody back to his leader: he goes on,
+ *   half a second for every metre instead of the 60 s, and turns round when his squad drives off
+ *   or falls back. One who is off duty (AIC_fnc_lifeWatch) need not walk any more, and one who kneels at
+ *   his post gets up (crouched he runs 2.9 m/s, not 5) until he is back there; whoever was not held
+ *   at one is told his old stance again when he is through with the man. A new order calls everybody back to his leader: he goes on,
  *   unless it takes his squad away from here and the man is of another one.
  *   How such a trip ended stands in the log and in the entry key "tripEnd":
  *   "reached him", "called back", "too late", "helper lost" (dead or down
@@ -56,8 +61,14 @@ private _able = {alive _h && {alive _u} && {(_h getVariable ["AIC_down", -1]) < 
 private _task = {((_cmd getOrDefault ["groupData", createHashMap]) getOrDefault [hashValue (group _h), createHashMap]) getOrDefault ["task", ""]};
 private _far = (_h distance2D _u) > AIC_WOUND_HELP;
 private _limit = 60 max ((_h distance2D _u) * 0.5);
+if ((_h getVariable ["AIC_lifePost", []]) isNotEqualTo []) then {[_h, "batch", [["setCombatBehaviour", "AWARE"], ["forceWalk", false]]] call AIC_fnc_do};
+private _stance = unitPos _h;
+[_h, "setUnitPos", "AUTO"] call AIC_fnc_do;
 if (_far) then {[_h, true] call AIC_fnc_postRun};
 private _way = _h distance2D _u;
+private _near = _way;
+private _nearAt = time;
+private _mark = getPosATL _h;
 private _squad = groupId (group _h);
 [_h, "doMove", getPosATL _u] call AIC_fnc_do;
 private _t = time;
@@ -65,6 +76,7 @@ private _order = _token;
 private _off = false;
 waitUntil {
     sleep 1;
+    _entry set ["treatAt", time]; // (still on his way: AIC_fnc_woundedCycle gives the man up after 240 s without a sign)
     if (_far && {((group _h) getVariable ["AIC_orderToken", 0]) isNotEqualTo _order}) then {
         sleep 2; // (until AIC_fnc_clearWaypoints is through with him, also on a headless client)
         _order = (group _h) getVariable ["AIC_orderToken", 0];
@@ -75,7 +87,9 @@ waitUntil {
             };
         } else {_off = true};
     };
-    _off || {!(call _able)} || {(_h distance _u) < 3} || {(time - _t) > _limit} || {_far && {(call _task) in ["TRANSPORTED", "RETREAT"]}}
+    if ((_h distance2D _u) < _near - 3) then {_near = _h distance2D _u; _nearAt = time};
+    if ((_h distance2D _mark) > AIC_WOUND_STEP) then {_mark = getPosATL _h; _nearAt = time};
+    _off || {!(call _able)} || {(_h distance _u) < 3} || {(time - _t) > _limit && {(time - _nearAt) > AIC_WOUND_STALL || {(time - _t) > 3 * _limit}}} || {_far && {(call _task) in ["TRANSPORTED", "RETREAT"]}}
 };
 if (_far) then {
     [_h, false] call AIC_fnc_postRun;
@@ -158,8 +172,11 @@ if (_pathOff && {call _same}) then {
     private _limit = 40 max ((_h distance2D _from) / 2);
     waitUntil {sleep 1; !alive _h || {!(call _same)} || {(_h distance _from) < 2} || {(time - _t) > _limit}};
     if !(call _same) exitWith {[_h, "doFollow", leader _h] call AIC_fnc_do};
+    [_h, "setUnitPos", _h getVariable ["AIC_garrisonStance", "UP"]] call AIC_fnc_do;
     if (_h getVariable ["AIC_pathOff", false]) then {[_h, "disableAI", "PATH"] call AIC_fnc_do};
 } else {
+    // (in an ambush, at a lookout, at a window in a fight. A new order has told him another one)
+    if (call _same && {(toUpperANSI _stance) isNotEqualTo "AUTO"}) then {[_h, "setUnitPos", _stance] call AIC_fnc_do};
     [_h, "doFollow", leader _h] call AIC_fnc_do;
 };
 _h setVariable ["AIC_helping", nil];

@@ -45,7 +45,7 @@ if ((time - _at) < AIC_ROUTE_KEEP) exitWith {
 if (_ask && {scriptDone (_cmd getOrDefault ["lineJob", scriptNull])}) then {
     _cmd set ["lineJob", [_lines, _key, +_from, +_to] spawn {
         params ["_lines", "_key", "_from", "_to"];
-        private _road = [_from, _to] call AIC_fnc_enginePath;
+        private _road = [_from, _to, AIC_ROUTE_TRIES] call AIC_fnc_enginePath;
         _lines set [_key, [_road, time]];
     }];
 };

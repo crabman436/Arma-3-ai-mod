@@ -219,8 +219,9 @@ waitUntil {
         [_c] call AIC_fnc_freeVehicles;
         [_c] call AIC_fnc_monitorOrders;
     };
+    // (on the way there only: the place in the middle is ours by now, and the truck may drive home through it)
     {
-        _near set [_forEachIndex, (_near select _forEachIndex) min (_x distance2D _place)];
+        if ((_there select _forEachIndex) < 0) then { _near set [_forEachIndex, (_near select _forEachIndex) min (_x distance2D _place)] };
     } forEach [_truck, _car, _help];
     if ((_there select 0) < 0 && { ((units _squad) findIf { alive _x && { !isNull objectParent _x } }) < 0 } && { ((leader _squad) distance2D _drop) < 300 }) then { _there set [0, round (time - _t)] };
     if ((_there select 1) < 0 && { (_car distance2D _target) < 350 }) then { _there set [1, round (time - _t)] };
@@ -250,6 +251,10 @@ private _sRec2 = _squad2 call _fnc_rec;
 (_c get "settings") set ["transportMinDistance", 600];
 // (on its way home it takes nobody, and it would walk for that reason alone)
 [_tRec2, true] call AIC_fnc_setIdle;
+// (nor does it take a truck that has driven too far by now, while the others were waited for: beside the squad again)
+private _beside = [getPosATL leader _squad2, 150] call AIC_fnc_roadPos;
+_truck2 setVehiclePosition [_beside, [], 0, "NONE"];
+sleep 2;
 private _tasks = [_tRec2, _sRec2] apply { _x getOrDefault ["task", ""] };
 [_c, _squad2, "DEFEND", _far, _own2 get "id", true] call AIC_fnc_issueOrder;
 [_id, (_sRec2 getOrDefault ["task", ""]) isEqualTo "DEFEND" && { "roadWalk" in _sRec2 }, format ["the same order again: it walks the rest, %1 m (%2, before %3)", round ((leader _squad2) distance2D _far), _sRec2 getOrDefault ["task", ""], _tasks]] call AIC_T_check;

@@ -2,124 +2,18 @@ ID: F35
 Player saw: A small army (three squads a side) only guards its places and never attacks.
 Repaired in: ae2f3325b
 Invented: no
-Files: addons/main/functions/core/fn_defaultSettings.sqf, addons/main/functions/logistics/fn_garrisonStatus.sqf
+Files: addons/main/functions/logistics/fn_garrisonStatus.sqf
 
-diff --git a/addons/main/functions/core/fn_defaultSettings.sqf b/addons/main/functions/core/fn_defaultSettings.sqf
-index a25e888..3e2e46b 100644
---- a/addons/main/functions/core/fn_defaultSettings.sqf
-+++ b/addons/main/functions/core/fn_defaultSettings.sqf
-@@ -67,8 +67,6 @@ createHashMapFromArray [
-     // --- logistics: garrisons
-     ["manageGarrisons", true],
-     ["garrisonPerPriority", 8],
--    // an army too small to guard every place guards the most important ones only (AIC_fnc_garrisonStatus)
--    ["garrisonsFitArmy", true],
-     ["garrisonMovesPerCycle", 2],
-     // so many squads hold a place for each one that patrols round it, the first patrol goes out from three
-     // squads on (AIC_fnc_mayPatrol); 0: one patrol for each squad that holds it, from eight squads on one for three
 diff --git a/addons/main/functions/logistics/fn_garrisonStatus.sqf b/addons/main/functions/logistics/fn_garrisonStatus.sqf
-index 59cd1ed..0cb1f75 100644
+index 8ecb86f90..568e5bd67 100644
 --- a/addons/main/functions/logistics/fn_garrisonStatus.sqf
 +++ b/addons/main/functions/logistics/fn_garrisonStatus.sqf
-@@ -20,18 +20,6 @@
-             those where he already shows up in force. Nothing is added when it
-             is a base (it has its guard, and its squads are there) or is fought
-             over itself (AIC_fnc_helpCycle).
--            An army that is too small for all that (setting "garrisonsFitArmy"):
--            when the places want more than its share of the power on the ground
--            (AIC_KEEP_SHARE_LOW at aggression 0 to AIC_KEEP_SHARE_HIGH at 1),
--            only as many get a garrison as that share is enough for, in this
--            order: a "garrison" override (always in full), bases, then by
--            priority. The last one gets what is left if that is half of what it
--            wants or more, the others none; nor does a place whose middle lies
--            inside one that has got its garrison (the same squads hold both).
--            Without a threat such a place then wants as many of the squads it has
--            as fit into that, in whole squads, one at least (key "whole").
--            What a threat adds comes on top everywhere. Otherwise every squad
--            would guard something and nobody would ever attack.
-           - "present": summed power of groups whose record "home" is this
-             objective, whose task is DEFEND / PATROL / IDLE and whose leader
-             (for a PATROL: its patrol centre, "taskPos") is within
-@@ -109,7 +97,6 @@ if !(_groupData isEqualType createHashMap) then { _groupData = createHashMap; };
- 
- private _status = createHashMap;
- private _objById = createHashMap; // id -> objective record (only the garrisoned ones)
--private _wishes = []; // [rank, -priority, turn, id, power wanted without a threat, radius]
- 
- // ------------------------------------------------------------ desired
- {
-@@ -147,7 +134,6 @@ private _wishes = []; // [rank, -priority, turn, id, power wanted without a thre
-                     if (_p isEqualType 0) then { _threat = _threat + _p; };
-                 };
-             } forEach _threats;
--            private _guard = _desired;
-             _desired = _desired + 0.5 * _threat;
- 
-             _status set [_id, createHashMapFromArray [
-@@ -163,45 +149,10 @@ private _wishes = []; // [rank, -priority, turn, id, power wanted without a thre
-                 ["released", createHashMap]
-             ]];
-             _objById set [_id, _obj];
--            _wishes pushBack [[0, [2, 1] select _isBase] select (_override <= 0), -_priority, count _wishes, _id, _guard, _obj getOrDefault ["radius", 300]];
-         };
-     };
+@@ -184,7 +184,7 @@ private _wishes = []; // [rank, -priority, turn, id, power wanted without a thre
  } forEach _objectives;
  
--// ------------------------------------------------------------ no more than the army can spare
+ // ------------------------------------------------------------ no more than the army can spare
 -if (([_cmd, "garrisonsFitArmy"] call AIC_fnc_getSetting) isEqualTo true) then {
--    private _all = 0;
--    { _all = _all + (_x select 4) } forEach _wishes;
--    private _army = 0;
--    {
--        if (
--            _y isEqualType createHashMap
--            && { (_y getOrDefault ["type", ""]) in ["INF", "MOTOR", "MECH", "ARMOR"] }
--            && { !((_y getOrDefault ["transportOnly", false]) isEqualTo true) }
--            && { ((units (_y getOrDefault ["group", grpNull])) findIf { alive _x }) >= 0 || { (_y getOrDefault ["cache", []]) isNotEqualTo [] } }
--        ) then { _army = _army + (_y getOrDefault ["power", 0]) };
--    } forEach _groupData;
--    private _left = _army * linearConversion [0, 1, [_cmd, "aggression"] call AIC_fnc_getSetting, AIC_KEEP_SHARE_LOW, AIC_KEEP_SHARE_HIGH, true];
--    if (_all <= _left) exitWith {};
--    _wishes sort true;
--    private _held = []; // [middle, radius] of the places that have a garrison
--    {
--        _x params ["_rank", "", "", "_id", "_want", "_radius"];
--        private _pos = (_objById get _id) get "pos";
--        private _get = call {
--            if (_rank == 0) exitWith { _want };
--            if ((_held findIf { (_pos distance2D (_x select 0)) < (_x select 1) }) >= 0) exitWith { 0 };
--            if (_left >= _want) exitWith { _want };
--            [0, _left] select (_left >= 0.5 * _want)
--        };
--        if (_get > 0) then { _held pushBack [_pos, _radius] };
--        _left = (_left - _get) max 0;
--        private _entry = _status get _id;
--        _entry set ["desired", (_entry get "desired") - _want + _get];
--        if (_rank > 0 && { (_entry get "threat") <= 0 }) then { _entry set ["whole", true] };
--    } forEach _wishes;
--};
--
- // ------------------------------------------------------------ the next place after a loss
- // It wants what the lost garrison had, whatever is known of the enemy: he is at least as strong
- // as those he has beaten. A place fought over counts as the next one too, so that the squads do
-@@ -403,20 +354,6 @@ private _countedReinf = createHashMap;
-     _y set ["desired", (_y get "desired") min _named];
- } forEach _status;
- 
--// ------------------------------------------------------------ in whole squads
--// (a small army: two squads of 12 for a guard of 14, and neither could ever go)
--{
--    if (!("whole" in _y) || { (_y get "secondLine") > 0 }) then { continue };
--    private _powers = (values (_guards getOrDefault [_x, createHashMap])) apply { _x select 1 };
--    _powers sort false;
--    private _stay = 0;
--    {
--        if ((_stay + _x) <= (_y get "desired")) then { _stay = _stay + _x };
--    } forEach _powers;
--    // (a hair less, or the sum of the others is not enough for the last one)
--    if (_stay > 0) then { _y set ["desired", _stay - 0.01] };
--} forEach _status;
--
- // ------------------------------------------------------------ surplus
- {
-     _y set ["surplus", (_y get "present") - (_y get "desired")];
++if (([_cmd, "garrisonsFitArmy"] call AIC_fnc_getSetting) isEqualTo "never") then {
+     private _all = 0;
+     { _all = _all + (_x select 4) } forEach _wishes;
+     private _army = 0;

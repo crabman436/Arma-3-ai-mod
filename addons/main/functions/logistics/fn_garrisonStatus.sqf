@@ -32,6 +32,12 @@
             as fit into that, in whole squads, one at least (key "whole").
             What a threat adds comes on top everywhere. Otherwise every squad
             would guard something and nobody would ever attack.
+            While the main attack of a small army lacks men (operation
+            "baseGives", AIC_fnc_allocateForces) nothing is kept back for that:
+            nor does a base want a guard, unless an enemy who counts is near
+            (AIC_BASE_GIVES_THREAT; within AIC_BASE_GIVES_NEAR m: one who fights
+            at the place in front of it would keep everybody at home, and the
+            battle stands still). A "garrison" override stays.
           - "present": summed power of groups whose record "home" is this
             objective, whose task is DEFEND / PATROL / IDLE and whose leader
             (for a PATROL: its patrol centre, "taskPos") is within
@@ -96,6 +102,8 @@ private _side = _cmd getOrDefault ["side", sideUnknown];
 
 private _perPriority = ([_cmd, "garrisonPerPriority"] call AIC_fnc_getSetting) max 0;
 private _useQRF = ([_cmd, "useQRF"] call AIC_fnc_getSetting) isEqualTo true;
+private _operation = _cmd getOrDefault ["operation", createHashMap];
+private _baseGives = _operation isEqualType createHashMap && { (_operation getOrDefault ["baseGives", false]) isEqualTo true };
 
 private _objectives = _cmd getOrDefault ["objectives", []];
 if !(_objectives isEqualType []) then { _objectives = []; };
@@ -109,6 +117,7 @@ if !(_groupData isEqualType createHashMap) then { _groupData = createHashMap; };
 
 private _status = createHashMap;
 private _objById = createHashMap; // id -> objective record (only the garrisoned ones)
+private _gave = false; // a base has given its guard to the main attack
 private _wishes = []; // [rank, -priority, turn, id, power wanted without a threat, radius]
 
 // ------------------------------------------------------------ desired
@@ -139,16 +148,22 @@ private _wishes = []; // [rank, -priority, turn, id, power wanted without a thre
 
             private _threat = 0;
             private _threatDist = 1e6;
+            private _close = 0;
             {
                 private _d = (_x getOrDefault ["pos", [0, 0, 0]]) distance2D _pos;
                 if (_d <= AIC_THREAT_RADIUS) then {
                     _threatDist = _threatDist min _d;
                     private _p = _x getOrDefault ["power", 0];
-                    if (_p isEqualType 0) then { _threat = _threat + _p; };
+                    if (_p isEqualType 0) then {
+                        _threat = _threat + _p;
+                        if (_d <= AIC_BASE_GIVES_NEAR) then { _close = _close + _p };
+                    };
                 };
             } forEach _threats;
+            private _gives = _baseGives && { _isBase } && { _override <= 0 } && { _close < AIC_BASE_GIVES_THREAT * _desired };
+            if (_gives) then { _desired = 0; _gave = true };
             private _guard = _desired;
-            _desired = _desired + 0.5 * _threat;
+            if (!_gives) then { _desired = _desired + 0.5 * _threat };
 
             _status set [_id, createHashMapFromArray [
                 ["desired", _desired],
@@ -182,7 +197,7 @@ if (([_cmd, "garrisonsFitArmy"] call AIC_fnc_getSetting) isEqualTo true) then {
         ) then { _army = _army + (_y getOrDefault ["power", 0]) };
     } forEach _groupData;
     private _left = _army * linearConversion [0, 1, [_cmd, "aggression"] call AIC_fnc_getSetting, AIC_KEEP_SHARE_LOW, AIC_KEEP_SHARE_HIGH, true];
-    if (_all <= _left) exitWith {};
+    if (_all <= _left && { !_gave }) exitWith {};
     _wishes sort true;
     private _held = []; // [middle, radius] of the places that have a garrison
     {
@@ -190,6 +205,8 @@ if (([_cmd, "garrisonsFitArmy"] call AIC_fnc_getSetting) isEqualTo true) then {
         private _pos = (_objById get _id) get "pos";
         private _get = call {
             if (_rank == 0) exitWith { _want };
+            // (a base has given its guard: the towns keep nothing back either, a base with an enemy near does)
+            if (_gave && { _rank > 1 }) exitWith { 0 };
             if ((_held findIf { (_pos distance2D (_x select 0)) < (_x select 1) }) >= 0) exitWith { 0 };
             if (_left >= _want) exitWith { _want };
             [0, _left] select (_left >= 0.5 * _want)

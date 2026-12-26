@@ -396,6 +396,13 @@
 // while a scout looks at the main attack's place, its squads are not sent off to a supporting
 // attack, for so long after the operation began (s, AIC_fnc_allocateForces)
 #define AIC_MAIN_SCOUT_WAIT 300
+// an army of no more than this power (about five squads) keeps its squads together for the main attack as long as that
+// has too few; after SHORT_WAIT s of that its bases give their guard as well, unless the enemy known within GIVES_NEAR m
+// of one has this share of its guard's power or more (operation "shortSince", "baseGives", AIC_fnc_allocateForces)
+#define AIC_SMALL_ARMY 60
+#define AIC_OP_SHORT_WAIT 120
+#define AIC_BASE_GIVES_THREAT 0.25
+#define AIC_BASE_GIVES_NEAR 800
 // a place is behind another one the enemy holds when that lies within this (m) of
 // the straight line to it (setting "frontTownsFirst")
 #define AIC_OP_BEHIND 600
@@ -1211,11 +1218,14 @@
 #define AIC_CONVOY_UNLOAD 45
 #define AIC_CONVOY_TIMEOUT 1500
 // supply routes round dangers (AIC_fnc_safeRoute): points OUT m beside one, not more than
-// LONGER times the direct way, WAIT s for an answer of the engine, KEEP s it holds
+// LONGER times the direct way, WAIT s for an answer of the engine, KEEP s it holds; no answer to the
+// question for the direct way: asked TRIES times, and again after AGAIN s
 #define AIC_ROUTE_OUT [1000, 1800, 2800]
 #define AIC_ROUTE_LONGER 2.5
 #define AIC_ROUTE_WAIT 20
 #define AIC_ROUTE_KEEP 900
+#define AIC_ROUTE_TRIES 3
+#define AIC_ROUTE_AGAIN 60
 // roads round the places the enemy holds (AIC_fnc_safeRoads, AIC_fnc_roadDangers), for drives of
 // LEAST m or more: OFF m from the edge of a place, places within a way BENT times the straight
 // line; drives that start and end within SAME m share an answer, for which WAIT s are given; one
@@ -1269,7 +1279,8 @@
 // badly wounded men (AIC_fnc_manHit, AIC_fnc_woundedCycle): share of the hits that
 // would kill, damage that always kills, s in which the rest of the burst does
 // nothing, s until they die (untreated; bandaged), m for a helper, s his squad was
-// not hit, m and s they are carried
+// not hit, m and s they are carried, s after which a helper who is late
+// gives up when he has come no nearer and is no such m (step) from where he was
 #define AIC_WOUND_SHARE 0.6
 #define AIC_WOUND_FATAL 3
 #define AIC_WOUND_GRACE 3
@@ -1279,6 +1290,8 @@
 #define AIC_WOUND_CALM 20
 #define AIC_WOUND_CARRY 60
 #define AIC_WOUND_CARRY_TIME 40
+#define AIC_WOUND_STALL 20
+#define AIC_WOUND_STEP 15
 // a helper from farther away (AIC_fnc_woundedSearch): m from another squad, m from his own whatever it does, s he has lain
 // there, s that squad was not hit, m round him and round the middle of the way without a known enemy, men it needs, m a medic
 // is worth, tries for one man

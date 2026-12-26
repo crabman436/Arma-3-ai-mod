@@ -82,6 +82,7 @@ Each record's metadata below is authoritative for its current status and owner. 
 | [F39](#f39) | BUG | P2 | The squad next to a village under attack marches off to the main attack |
 | [F40](#f40) | BUG | P2 | The medic sent to a wounded man far away gets 40 m in two and a half minutes |
 | [F41](#f41) | BUG | P2 | A base with an empty store still refuels whoever stands at its service point |
+| [F42](#f42) | BUG | P2 | Vehicles drive past the enemy for a quarter of an hour when the game gave no answer to one road question |
 | [F43](#f43) | BUG | P3 | The man with the launcher fires twice from one window (`launcherPosts`, off by default) |
 | [F44](#f44) | BUG | P3 | The reserve behind the front does not help the place next to it (`nearReserve`, off by default) |
 | [R06](#r06) | INVESTIGATION | P2 | Three men died in an APC while it was being freed |
@@ -2872,39 +2873,45 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | OPEN |
+| Status | FIXED |
 | Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
-| Last updated | 2026-12-24 |
-| Confidence | Seen in two battles, the cause not looked into |
-| Owner / claim token | Unassigned / — |
+| Last updated | 2026-12-26 |
+| Confidence | Confirmed: read from a recorded battle, rebuilt as a saved situation, repaired and seen in two battles |
+| Owner / claim token | Claude (Opus 5.6) / `claude/quiet-battle` |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | `894f0010b` |
-| Work branch / PR | — / — |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
+| Work branch / PR | `claude/quiet-battle` / [#260](https://github.com/crabman436/Arma-3-ai-mod/pull/260) |
+| Fixed on / by | 2026-12-24 / Claude (Opus 5.6) |
+| Fix commit / PR | [#260](https://github.com/crabman436/Arma-3-ai-mod/pull/260) |
 | Verified on / by | — / — |
 | Verified commit / environment / evidence | — / — / — |
 | Related records | F35, F36 |
 
-- [ ] Implementation or resolution landed and is linked.
+- [x] Implementation or resolution landed and is linked.
 - [ ] Acceptance checks passed and verification evidence is linked.
 
 **Problem / impact:** the fight of the first seven minutes decides the small battle. After that the winner guards its places and sends one squad to empty hamlets, although the enemy's main place is held by a handful of men. For a player the battle goes quiet.
 
 **Evidence:** `aic_play.Stratis` on 2026-12-24 with F35 and F36 repaired: at minute 6 West has 27 men and East 13, at minute 25 24 and 8. The operation against Agia Marina ended at minute 10 ("stalled"), the next main attack was an empty hamlet 2.6 km away, and nobody attacked Agia Marina.
 
-**Suggested change:** look at what the attack is thought to need after the scout's report (`AIC_fnc_buildTargets`, `AIC_fnc_checkAttackFeasibility`), at the squads the base keeps while an enemy is within 1500 m of it, and at the choice of the next aim (`AIC_fnc_operationCycle`).
+**Cause:** when the scout had reported, the squads of the main attack were free for anything again. The attack needed 12 power, two free squads made 9, and the strongest squad stood at the base as its guard. So the free ones went to an empty hamlet and an empty camp one after the other, the main attack never had its men, ended as "stalled" after ten minutes and was left alone for a quarter of an hour.
+
+**Repair:** only for an army of up to `AIC_SMALL_ARMY` power (about five squads) that would have enough with everybody, and whose known enemy is less than half as strong: while its main attack lacks men nobody is sent anywhere else (`AIC_fnc_allocateForces`). After `AIC_OP_SHORT_WAIT` s its bases give their guard as well (`AIC_fnc_garrisonStatus`), unless an enemy who counts is within `AIC_BASE_GIVES_NEAR` m of one (`AIC_BASE_GIVES_THREAT`). A `garrison` the mission maker has set stays. Larger armies plan as before.
 
 **Acceptance checks for closure:**
 
-- [ ] In `aic_play.Stratis` the side that is clearly stronger after the first fight attacks the other one's place.
+- [x] In `aic_play.Stratis` the side that is clearly stronger after the first fight attacks the other one's place.
 
 **Activity and decision history** — append entries.
 
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created → OPEN | Not repaired. |
+| 2026-12-24 | Claude (Opus 5.6) | OPEN → IN_REVIEW | `t_sit_main_short`: three rows red before, green after. `aic_play.Stratis` twice for 20 minutes: both times the west attacked Agia Marina (minute 10 and minute 12), in the first one it had cleared 2 of 14 blocks at the end, in neither was the place taken by then. |
+| 2026-12-24 | Claude (Opus 5.6) | Repair completed | In a third battle the watcher stopped after 11 minutes: no attack for 462 s with 27 men against 16. The base had given its guard and taken it back 30 s later, because enemies who fought a kilometre away at the place in front of it counted as near (1500 m). Now only those within 800 m do. `t_sit_main_short` has a row for it: red before, green after. |
+| 2026-12-24 | Claude (Opus 5.6) | Repair completed | Fourth battle: the attack set out after five minutes with two squads, one was shot down on the way (four men to one), and the other waited in front of the town for men who never came, because an attack under way was not asked whether it has enough. Now it is, as long as it gathers. `t_sit_main_short`: "two minutes later the base sends its squad after it", red before, green after. |
+| 2026-12-26 | Claude (Opus 5.6) | IN_REVIEW → FIXED | [#260](https://github.com/crabman436/Arma-3-ai-mod/pull/260). Merge check on `c9e6e7c49`: `t_sit_main_short` green. Four five-minute battles with it and three without: the empty place in the middle was taken in all seven, after 187 to 227 s. One earlier battle with it was red there: a scout reported enemies, the base wanted more men (as before this repair) and the two squads on their way there were called back. Two 20-minute battles: in one Agia Marina fell after 14 minutes, in the other it did not. |
 
 <a id="f39"></a>
 
@@ -2956,22 +2963,22 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | OPEN |
+| Status | FIXED |
 | Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
-| Last updated | 2026-12-24 |
-| Confidence | Seen in two battles, the cause not looked into |
-| Owner / claim token | Unassigned / — |
+| Last updated | 2026-12-26 |
+| Confidence | Recorded in a battle, step by step; repaired, red before and green after in a test |
+| Owner / claim token | Claude (Opus 5.6) / `claude/no-road-answer` |
 | Claimed at / expires at (UTC) | — / — |
 | Target branch | `claude/arma3-ai-coordination-qilgd4` |
 | Last assessed code | `dd9a2da53` |
-| Work branch / PR | — / — |
-| Fixed on / by | — / — |
-| Fix commit / PR | — |
+| Work branch / PR | `claude/no-road-answer` / [#260](https://github.com/crabman436/Arma-3-ai-mod/pull/260) |
+| Fixed on / by | 2026-12-24 / Claude (Opus 5.6) |
+| Fix commit / PR | [#260](https://github.com/crabman436/Arma-3-ai-mod/pull/260) |
 | Verified on / by | — / — |
 | Verified commit / environment / evidence | — / — / — |
 | Related records | — |
 
-- [ ] Implementation or resolution landed and is linked.
+- [x] Implementation or resolution landed and is linked.
 - [ ] Acceptance checks passed and verification evidence is linked.
 
 **Problem / impact:** a man lies wounded away from his squad, the medic of a squad that defends a place nearby sets out for him (`AIC_fnc_woundedSearch`, `AIC_fnc_treatMan`), hardly gets on and gives up when his time is over. He tries again, with the same end, until the man dies.
@@ -2983,17 +2990,27 @@ In one of 13 complete flights of `t_heli_riders` (Stratis, drop [3223,6852]) the
 
 In all the recorded battles of the day seven such trips: two reached the man, one was called back, four came too late, all four after 29 to 44 m. The time limit allows half a second for every metre.
 
-**Suggested change:** first a short test: a squad in place at a post, a wounded man 290 m off, where the medic is every 10 s and what orders he gets meanwhile. Suspects, none of them checked: the squad's own posts call him back every planning cycle (`AIC_fnc_monitorGarrison`), or he does not run because of the squad's behaviour (`AIC_fnc_postRun`).
+**Cause:** a garrison man who stands outside a building is told to kneel at his post, and nobody told him to get up again when he was called: he ran the whole way crouched, at 2.9 m/s instead of 5. And his time limit, half a second for every metre, counts the way as the crow flies. Recorded in `aic_play.Stratis`, every 3 s: 227 m to go, he starts away from the man, round something, has gone 302 m after 114 s and is called back 7 m short of him.
+
+The other half showed in the next recorded battle, with that repaired: 209 m to go, he runs upright (3.2 m/s, he is worn out), round a built-up area. For the last 45 s of the 105 the way leads away from the man, so he "comes no nearer" and is called back after 335 m of way, 153 m from him. Sent again 15 s later he is there in 31 s. This looks like the two battles above (44 m nearer after 146 s); nobody recorded the way there.
+
+Three more things that keep a helper from getting there came up on the way, each shown by `t_medic_way`: a man off duty kept walking his round (1.4 m/s); one who is slow, but comes nearer all the time, was called back; and a calm garrison was held at its posts, the one who helps with it.
+
+**Repair:** he gets up for the way and kneels again when he is back (`AIC_fnc_treatMan`); the round of those off duty leaves him alone (`AIC_fnc_lifeWatch`); he may go on as long as he has come nearer or got `AIC_WOUND_STEP` m on within the last `AIC_WOUND_STALL` s, up to three times the limit; a calm garrison does not hold him (`AIC_fnc_monitorGarrison`).
 
 **Acceptance checks for closure:**
 
-- [ ] The medic of a squad in place reaches a man 290 m away on open ground within the time limit.
+- [x] The medic of a squad in place reaches a man far off on open ground within the time limit (`t_medic_way`: 161 m in 37 s, kneeling at his post before).
 
 **Activity and decision history** — append entries.
 
 | Date/time | Actor | Change | Reference / result |
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created → OPEN | Not repaired. |
+| 2026-12-24 | Claude (Opus 5.6) | Three causes repaired, still OPEN | `t_medic_way`: 3 of 5 rows red before, all green after. |
+| 2026-12-24 | Claude (Opus 5.6) | OPEN → IN_REVIEW | The way of a medic recorded in a battle shows the cause. `t_medic_way`, "one who knelt at his post gets up and runs": red before (2.9 m/s), green after (5.1 m/s). |
+| 2026-12-24 | Claude (Opus 5.6) | Update | The next battle showed the long way round. `t_medic_way`, "one who has to go a long way round is not called back while he gets on": red before (too late after 89 s), green after (there after 180 s). |
+| 2026-12-26 | Claude (Opus 5.6) | IN_REVIEW → FIXED | [#260](https://github.com/crabman436/Arma-3-ai-mod/pull/260). Merge check on `c9e6e7c49`: `t_medic_way`, `t_wounded_edges` and `t_player_treats` are green. |
 
 <a id="f41"></a>
 ### F41 · P2 · A base with an empty store still refuels whoever stands at its service point
@@ -3001,9 +3018,9 @@ In all the recorded battles of the day seven such trips: two reached the man, on
 | Field | Value |
 |---|---|
 | Type | BUG |
-| Status | IN_REVIEW |
+| Status | FIXED |
 | Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
-| Last updated | 2026-12-24 |
+| Last updated | 2026-12-26 |
 | Confidence | Confirmed by a test, red before and green after the repair |
 | Owner / claim token | Claude (Opus 5.6) / `claude/loop` |
 | Claimed at / expires at (UTC) | — / — |
@@ -3016,7 +3033,7 @@ In all the recorded battles of the day seven such trips: two reached the man, on
 | Verified commit / environment / evidence | — / — / — |
 | Related records | — |
 
-- [ ] Implementation or resolution landed and is linked.
+- [x] Implementation or resolution landed and is linked.
 - [ ] Acceptance checks passed and verification evidence is linked.
 
 **Problem / impact:** with `limitedSupplies` (on by default) a base gives what its store holds. The fuel tank of a dug-in service point kept the game's own filling, and the game refuels whatever stands next to it. A base cut off from its supplies never ran out of fuel.
@@ -3036,6 +3053,49 @@ In all the recorded battles of the day seven such trips: two reached the man, on
 |---|---|---|---|
 | 2026-12-24 | Claude (Opus 5.6) | Created → IN_REVIEW | `t_fortify` red before. After the repair the row was still red (fuel 0.30); the test, which filled the car up before the mod had looked at the point, was changed and has to run again. |
 | 2026-12-24 | Claude (Opus 5.6) | Update | The changed `t_fortify` is green: 22 passed, 0 failed. |
+| 2026-12-26 | Claude (Opus 5.6) | IN_REVIEW → FIXED | [#259](https://github.com/crabman436/Arma-3-ai-mod/pull/259). Merged on 2026-12-26. |
+
+<a id="f42"></a>
+### F42 · P2 · Vehicles drive past the enemy for a quarter of an hour when the game gave no answer to one road question
+
+| Field | Value |
+|---|---|
+| Type | BUG |
+| Status | FIXED |
+| Found on / reported by | 2026-12-24 / Claude (Opus 5.6) |
+| Last updated | 2026-12-26 |
+| Confidence | Seen once in the log of a test; the repair is confirmed by a test, red before and green after it |
+| Owner / claim token | Claude (Opus 5.6) / `claude/no-road-answer` |
+| Claimed at / expires at (UTC) | — / — |
+| Target branch | `claude/arma3-ai-coordination-qilgd4` |
+| Last assessed code | `dd9a2da53` |
+| Work branch / PR | `claude/no-road-answer` / [#260](https://github.com/crabman436/Arma-3-ai-mod/pull/260) |
+| Fixed on / by | 2026-12-24 / Claude (Opus 5.6) |
+| Fix commit / PR | [#260](https://github.com/crabman436/Arma-3-ai-mod/pull/260) |
+| Verified on / by | — / — |
+| Verified commit / environment / evidence | — / — / — |
+| Related records | — |
+
+- [x] Implementation or resolution landed and is linked.
+- [ ] Acceptance checks passed and verification evidence is linked.
+
+**Problem / impact:** the mod asks the game for a road (`calculatePath`) before armed vehicles, rides and trucks set out past places the enemy holds. Now and then the game gives no way at all to a question it answers the next time. `AIC_fnc_safeRoute` kept that as an answer for `AIC_ROUTE_KEEP` (900 s), and `AIC_fnc_safeRoads` lets a vehicle drive on when there is no answer: straight past the enemy, and so does everybody who asks for the same road in that time.
+
+**Evidence:** `t_shut_road` on a clean tree, 2026-12-24 08:14: the first question, 3 s after the start, came back within a second as `road from 145166 to 117147: NONE []`; the gun car kept its order ("on all the same") and 7 rows were red. In none of seven recorded battles.
+
+**Repair:** the question for the direct way is asked up to `AIC_ROUTE_TRIES` (3) times (`AIC_fnc_enginePath`, third argument), and a missing answer is kept for `AIC_ROUTE_AGAIN` (60) s only. Why the game does not answer is not known.
+
+**Acceptance checks for closure:**
+
+- [x] `t_no_answer` is red before the repair (3 of 7) and green after it (7 of 7).
+- [x] `t_shut_road` and `t_safe_road` are green (2026-12-24: 37 passed, 0 failed).
+
+**Activity and decision history** — append entries.
+
+| Date/time | Actor | Change | Reference / result |
+|---|---|---|---|
+| 2026-12-24 | Claude (Opus 5.6) | Created → IN_REVIEW | See the evidence above. |
+| 2026-12-26 | Claude (Opus 5.6) | IN_REVIEW → FIXED | [#260](https://github.com/crabman436/Arma-3-ai-mod/pull/260). Merge check on `c9e6e7c49`: `t_no_answer` and `t_safe_road` are green. |
 
 <a id="f43"></a>
 ### F43 · P3 · The man with the launcher fires twice from one window (`launcherPosts`, off by default)

@@ -44,7 +44,7 @@ Everything named here is explained further down.
 |---|---|---|
 | Aggression | 0.5 | How bold he is. At 0 two thirds of his ground forces stay back, at 0.5 half, at 1 a third. Above 0.5 he also attacks without twice the enemy's strength |
 | Auto objectives | on | The size of the battle: up to 12 towns, villages and airports, those nearest to his headquarters, are fought for. Off: only what you placed |
-| Manage garrisons | on | Every base and town he holds keeps a guard. Off: a small reserve stays at the headquarters, all others attack or patrol |
+| Manage garrisons | on | Every base and town he holds keeps a guard (a small army sends the guard of its base along when its main attack lacks men). Off: a small reserve stays at the headquarters, all others attack or patrol |
 | Manage dynamic simulation | on | Fps: settled groups far from players and enemies are frozen. Leave it on in large battles |
 | Headless clients | on | Fps: ground groups move to headless clients, if any are connected (see "Headless clients") |
 | Dig in at held places | on | He builds roadblocks and gun nests, up to 400 objects a side |
@@ -1645,7 +1645,13 @@ How an attack is planned, prepared and carried out, and what follows a capture.
 The general divides his army. A share stays back as garrison and reserve: about
 a third of the ground forces at `aggression` 1, half at 0.5, two thirds at 0.
 The rest is the **attack force**. Garrisons never drop below what their place
-needs; a small army guards fewer places instead (see "Bases and garrisons"). With `spareTroopsAttack` (off by default) a
+needs; a small army guards fewer places instead (see "Bases and garrisons").
+One exception: while the main attack of a small army (up to about five squads)
+lacks men, nobody is sent anywhere else, and after two minutes its bases give
+their guard for it. Not on the defensive, not when the enemy he knows of is half
+as strong as his army, and a base keeps its guard when the enemies known within
+800 m of it are a quarter as strong as that or more. A `Garrison` set in the
+editor stays. With `spareTroopsAttack` (off by default) a
 large army with few places keeps less: as much as those places want at
 `aggression` 1, one and a half times that at 0.5, but at least half of the shares
 above, at low `aggression` four fifths. The squads that nobody needs in a town go
@@ -3219,7 +3225,7 @@ from the RPT:
   fought over (`t_contested`), late reports
   (`t_reports`), what a mission maker is told about his mistakes (`t_notes`), squads whose records a loaded game has lost (`t_after_load`),
   wounded men (`t_wounded`, `t_wounded_edges`, `t_player_treats`), helpers from farther away
-  (`t_wounded_search`) and their collecting point (`t_wounded_point`), men who lie unconscious for another mod (`t_out_cold`),
+  (`t_wounded_search`), what kept a medic from getting there (`t_medic_way`) and their collecting point (`t_wounded_point`), men who lie unconscious for another mod (`t_out_cold`),
   ammunition (`t_ammo`, before an attack `t_ammo_attack`), vehicles that are
   repaired before the next attack (`t_repair_first`), supply trucks with
   ACE3 (`t_truck_cargo`), surrender
@@ -3312,6 +3318,7 @@ from the RPT:
   (`t_drops_apart`), an attack that sets out in a
   column (`t_column`), roads round the enemy (`t_safe_road`), attacks with
   no safe road (`t_shut_road`), drives that wait for one (`t_safe_waiting`),
+  a question for a road that the game leaves open (`t_no_answer`),
   squads that wait close behind the front (`t_near_reserve`) and
   vehicles that come to the squads they pick up (`t_pickup`), out of the
   enemy's sight (`t_pickup_view`).
@@ -3323,9 +3330,9 @@ from the RPT:
   planned and are manned (`t_nothing_blows_up`, also in `aic_city.Altis`; run it alone).
 - `tests/missions/aic_situations.Stratis`: moments of real battles, built up again
   in seconds, and what the generals order then: the first cycle of a small battle
-  (`t_sit_small_start`), its scout on the way to the main attack (`t_sit_main_scout`),
-  and one side clearly stronger after the first fight (`t_sit_take_base`, skipped
-  while F38 is open). The recordings are in `tests/situations`.
+  (`t_sit_small_start`), its scout on the way to the main attack (`t_sit_main_scout`)
+  and its main attack short of men after the first fight (`t_sit_main_short`). The
+  recordings are in `tests/situations`.
 - The battle watcher (`tests/missions/common/watch.sqf`) ends a test battle at the
   first sign of trouble and says what it saw; `t_watch` in `aic_regression.VR` checks it.
 - `tests/missions/aic_airlift.Tanoa`: three squads flown by one Blackfish from

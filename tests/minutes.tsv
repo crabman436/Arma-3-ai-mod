@@ -128,6 +128,7 @@ t_lookout	7.7
 t_lz	0.1
 t_main_squads	0.1
 t_map_edge	0.0
+t_medic_way	3.2
 t_meet_road	0.1
 t_meet_truck	0.1
 t_messages	0.1
@@ -141,6 +142,7 @@ t_need_note	0.0
 t_next_attack	0.0
 t_next_ready	0.1
 t_next_town	15.0
+t_no_answer	2.1
 t_notes	0.0
 t_nothing_blows_up	1.6
 t_op_reserve	0.1
@@ -195,8 +197,8 @@ t_settle_armour	0.1
 t_settle_in	0.7
 t_shut_road	5.0
 t_sit_main_scout	0.1
+t_sit_main_short	0.1
 t_sit_small_start	0.1
-t_sit_take_base	0.0
 t_slices	3.0
 t_small_army	0.0
 t_soak	4.1

@@ -1,0 +1,18 @@
+ID: F38
+Player saw: The side that won the first fight of a small battle guards its places and does not go for the other one's base.
+Repaired in: 5735d6ffe
+Invented: no
+Files: addons/main/functions/strategy/fn_allocateForces.sqf
+
+diff --git a/addons/main/functions/strategy/fn_allocateForces.sqf b/addons/main/functions/strategy/fn_allocateForces.sqf
+index ee61bf764..e86530018 100644
+--- a/addons/main/functions/strategy/fn_allocateForces.sqf
++++ b/addons/main/functions/strategy/fn_allocateForces.sqf
+@@ -1663,7 +1663,6 @@ private _fnc_lacksMen = {
+     };
+     private _since = _op get "shortSince";
+     if ((_now - _since) >= AIC_OP_SHORT_WAIT && {!("baseGives" in _op)}) then {
+-        _op set ["baseGives", true];
+         ["%1 plan: the attack on '%2' still lacks men, the base gives its guard for it", [_side, _tid]] call AIC_fnc_log;
+     };
+ };

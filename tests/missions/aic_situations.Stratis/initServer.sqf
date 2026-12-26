@@ -4,5 +4,5 @@ call compile preprocessFileLineNumbers "harness.sqf";
 [[
     "tests\t_sit_small_start.sqf",
     "tests\t_sit_main_scout.sqf",
-    "tests\t_sit_take_base.sqf"
+    "tests\t_sit_main_short.sqf"
 ]] call AIC_T_run;

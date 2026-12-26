@@ -57,6 +57,7 @@ call compile preprocessFileLineNumbers "harness.sqf";
     "tests\t_player_treats.sqf",
     "tests\t_wounded_point.sqf",
     "tests\t_wounded_search.sqf",
+    "tests\t_medic_way.sqf",
     "tests\t_out_cold.sqf",
     "tests\t_ammo.sqf",
     "tests\t_ammo_attack.sqf",

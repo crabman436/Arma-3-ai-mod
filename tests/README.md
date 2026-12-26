@@ -27,7 +27,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_city.Altis
 
-50 tests, 200 min.
+51 tests, 202 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -52,6 +52,7 @@ change needs: `python tests/choose-tests.py`.
 | t_column | 6.0 | order of march (AIC_fnc_loadingPlace, AIC_fnc_joinColumn, AIC_fnc_columnWatch): six squads with a vehicle each and two tanks leave the airfield for Stavros, 2.3 km away |
 | t_safe_road | 4.8 | roads round the places the enemy holds (setting "safeRoads", AIC_fnc_safeRoads): a truck with a squad, an armed car and a truck for the wounded go from the airfield to a place 2 to 4 km away |
 | t_shut_road | 5.0 | no road to an attack but past other places the enemy holds (setting "shutRoads", AIC_fnc_safeRoads): the map of the battle in which five gun cars were lost that way |
+| t_no_answer | 2.1 | the game gives no road to a question (AIC_fnc_safeRoute, AIC_fnc_enginePath), as it does now and then for one it answers the next time: it is asked again at once, and that there was no answer is forgotten after AIC_ROUTE_AGAIN s |
 | t_safe_waiting | 5.3 | no road but past places the enemy holds, for drives that can wait (setting "safeWaiting", AIC_fnc_safeRoads): the map of t_shut_road, where every road from the airfield to a spot behind Stavros and Lakka leads past one of them |
 | t_near_reserve | 0.1 | a reserve close behind the front (setting "nearReserve", AIC_fnc_nearReserve), with the towns of a battle in which Athira fell while 16 squads stood in a place 4.7 km away: 20 squads hold Athira, Lakka, Stavros and Neochori ... |
 | t_pickup_view | 3.0 | nobody is picked up where a place the enemy holds looks on (setting "hiddenPickup", AIC_fnc_placeSees) |
@@ -93,7 +94,7 @@ change needs: `python tests/choose-tests.py`.
 
 ## aic_regression.VR
 
-169 tests, 199 min.
+170 tests, 202 min.
 
 | Test | Min | What it is about |
 |---|---|---|
@@ -153,6 +154,7 @@ change needs: `python tests/choose-tests.py`.
 | t_player_treats | 0.4 | a badly wounded man (AIC_fnc_manDown) healed by somebody the commander does not know, a player or Zeus: he gets up and goes back to his squad, or is a group of his own when none is near (AIC_fnc_woundedCycle) |
 | t_wounded_point | 5.5 | the collecting point for the wounded (setting "woundedPoint", AIC_fnc_woundedPoint, AIC_fnc_woundedCycle, AIC_fnc_treatMan): three wounded men of two squads in an attack are carried to one place behind the assembly area and ... |
 | t_wounded_search | 4.0 | a badly wounded man with nobody near him (AIC_fnc_woundedSearch): a medic comes from a squad 260 m away, one man at a time; not with the setting off, an enemy near him, a place of the enemy on the way or that squad under fire |
+| t_medic_way | 3.2 | the way to a wounded man far off (AIC_fnc_treatMan) |
 | t_out_cold | 0.0 | men who lie unconscious without our own wounded care having put them there (ACE medical, revive scripts): they lead nobody, count for nothing and are given no job until they wake up |
 | t_ammo | 1.6 | ammunition of squads (AIC_fnc_squadAmmo, AIC_fnc_squadAmmoCycle): a squad that has fired most of it counts for less, is not sent to attack without any, and gets it from the base or by truck |
 | t_ammo_attack | 2.2 | a squad with little ammunition before an attack (setting "ammoBeforeAttack"): a truck comes to the assembly area and the assault waits for it, but never longer than for its last squads, not in a joint start, not once the guns ... |
@@ -293,7 +295,7 @@ change needs: `python tests/choose-tests.py`.
 |---|---|---|
 | t_sit_small_start | 0.1 | situation "play_start" (tests/situations): the small battle of aic_play.Stratis before the first cycle, three squads a side (F35) |
 | t_sit_main_scout | 0.1 | the small battle when the scout of the main attack goes out (F36): the squads stay for the main attack, none is sent to another place of the operation meanwhile |
-| t_sit_take_base | 0.0 | situation "play_won" (tests/situations): the small battle after the first fight, one side clearly stronger (F38, OPEN): the stronger side should go for the other one's place |
+| t_sit_main_short | 0.1 | the small battle after the first fight ("play_won"), the main attack of the stronger side short of men (F38): its scout has reported, two small squads are free, the strongest one guards the base |
 
 ## aic_stress.Altis
 
